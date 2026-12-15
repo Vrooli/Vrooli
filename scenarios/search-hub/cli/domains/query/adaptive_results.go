@@ -5,6 +5,7 @@ import (
 	"path"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing"
@@ -27,23 +28,17 @@ var actionStopWords = map[string]struct{}{
 	"when": {}, "where": {}, "with": {}, "next": {}, "safe": {},
 }
 
-func searchedCorpusCount(msg *routingv1.QueryResponse) int {
-	if len(msg.GetCorporaSearched()) > 0 {
-		seen := make(map[string]struct{}, len(msg.GetCorporaSearched()))
-		for _, corpus := range msg.GetCorporaSearched() {
-			if corpus = strings.TrimSpace(corpus); corpus != "" {
-				seen[corpus] = struct{}{}
-			}
-		}
-		return len(seen)
-	}
-	count := 0
-	for _, group := range msg.GetGroups() {
-		if group.GetProviderId() != subscriberProviderID || !group.GetDegraded() {
-			count++
+func reportedCorpusSummary(msg *routingv1.QueryResponse) string {
+	seen := make(map[string]struct{}, len(msg.GetCorporaSearched()))
+	for _, corpus := range msg.GetCorporaSearched() {
+		if corpus = strings.TrimSpace(corpus); corpus != "" {
+			seen[corpus] = struct{}{}
 		}
 	}
-	return count
+	if len(seen) == 0 {
+		return "Corpus count unavailable"
+	}
+	return fmt.Sprintf("Reported corpora %d", len(seen))
 }
 
 func responseHitCount(msg *routingv1.QueryResponse) (int, string) {
@@ -210,117 +205,101 @@ func displayTitle(hit *routingv1.SearchHit) string {
 	if hit == nil {
 		return ""
 	}
-	if title := strings.TrimSpace(hit.GetTitle()); title != "" {
-		return title
+	title := strings.TrimSpace(hit.GetTitle())
+	if title == "" {
+		title = hit.GetId()
 	}
-	return hit.GetId()
+	// Retrieval confidence describes relevance. Only the source can declare
+	// the standing of the matched document or name its replacements.
+	fields := hit.GetMetadata().GetFields()
+	status := strings.TrimSpace(fields["knowledge_status"].GetStringValue())
+	if status != "" {
+		title = "[document " + truncate(status, 20) + "] " + title
+	}
+	if fields["truncated"].GetBoolValue() {
+		title = "[partial file] " + title
+	}
+	var successors []string
+	for _, item := range fields["superseded_by"].GetListValue().GetValues() {
+		if name := strings.TrimSpace(item.GetStringValue()); name != "" {
+			successors = append(successors, name)
+		}
+	}
+	if len(successors) > 0 {
+		title += " → " + strings.Join(successors, ", ")
+	}
+	return title
 }
 
-func directEntityMatch(ctx interface{ Positional(string) string }, msg *routingv1.QueryResponse) *routingv1.SearchHit {
-	if ctx == nil || msg == nil {
-		return nil
-	}
-	query := strings.Trim(strings.TrimSpace(ctx.Positional("text")), "\"'` ")
+// Prefer a literal entity without mutating the transport's ordering.
+// The slice is owned by the display projection returned by allResponseHits.
+func promoteExact(query string, hits []*routingv1.SearchHit) bool {
+	query = strings.Trim(strings.TrimSpace(query), "\"'` ")
 	if query == "" {
-		return nil
+		return false
 	}
-	for _, hit := range allResponseHits(msg) {
+	for i, hit := range hits {
 		for _, value := range []string{hit.GetId(), hit.GetTitle(), hit.GetPath()} {
 			if strings.EqualFold(query, strings.Trim(strings.TrimSpace(value), "\"'` ")) {
-				return hit
+				copy(hits[1:i+1], hits[:i])
+				hits[0] = hit
+				return true
 			}
 		}
 	}
-	return nil
+	return false
 }
 
-// directEntityViewHits keeps the exact match first while applying the same
-// global human hit budget to the rest of the response. The exact row is a
-// priority ordering choice, not a reason to hide every other returned hit.
-func directEntityViewHits(ctx interface {
-	Positional(string) string
-	BoolFlag(string) bool
-}, msg *routingv1.QueryResponse) []*routingv1.SearchHit {
-	if msg == nil {
+// Reserve one candidate per part before filling spare slots in response
+// order. A full-query hit can appear on every part owned by one provider,
+// so prefer the first identity-checked result from the segment itself.
+// Reservations affect visibility only, never the server's ranking or grade.
+func taskHitBudget(msg *routingv1.QueryResponse, limit int) map[string]bool {
+	parts := msg.GetQueryParts()
+	if limit <= 0 || len(parts) < 2 {
 		return nil
 	}
-	exact := directEntityMatch(ctx, msg)
-	if exact == nil {
-		return nil
-	}
-	limit := defaultVisibleHits
-	if ctx != nil && ctx.BoolFlag("show-all-results") {
-		limit = 0
-	}
-	hits := make([]*routingv1.SearchHit, 0, len(allResponseHits(msg)))
-	seen := make(map[string]struct{})
-	add := func(hit *routingv1.SearchHit) bool {
-		key := hitDedupeKey(hit)
-		if _, ok := seen[key]; ok {
-			return true
+	selected := make(map[string]bool)
+	for _, part := range parts {
+		var first *routingv1.SearchHit
+		for _, ref := range part.GetEvidence() {
+			hit := resolveHitReference(msg, ref)
+			if hit == nil {
+				continue
+			}
+			if first == nil {
+				first = hit
+			}
+			if hasRetrievalSource(ref, routingv1.SearchHitReference_RETRIEVAL_SOURCE_DERIVED_SEGMENT) {
+				first = hit
+				break
+			}
 		}
-		if limit > 0 && len(hits) >= limit {
-			return false
-		}
-		seen[key] = struct{}{}
-		hits = append(hits, hit)
-		return true
-	}
-	add(exact)
-	for _, hit := range allResponseHits(msg) {
-		if !add(hit) {
-			break
+		if first != nil {
+			selected[hitDedupeKey(first)] = true
+			if len(selected) == limit {
+				return selected
+			}
 		}
 	}
-	return hits
+	for _, part := range parts {
+		for _, ref := range part.GetEvidence() {
+			if hit := resolveHitReference(msg, ref); hit != nil {
+				selected[hitDedupeKey(hit)] = true
+				if len(selected) == limit {
+					return selected
+				}
+			}
+		}
+	}
+	return selected
 }
 
-func renderDirectEntityView(ctx interface {
-	Positional(string) string
-	BoolFlag(string) bool
-}, msg *routingv1.QueryResponse, exact *routingv1.SearchHit, maxHits int) []string {
-	hits := directEntityViewHits(ctx, msg)
-	if exact == nil || len(hits) == 0 {
-		return renderDirectMatch(exact, maxHits, msg.GetGroups())
-	}
-	out := []string{formatHit(1, hits[0])}
-	if detail := hitDegradationDetail(hits[0], msg.GetGroups()); detail != "" {
-		out[0] += " — provider coverage degraded: " + detail
-	}
-	for i, hit := range hits[1:] {
-		line := formatHit(i+2, hit)
-		if detail := hitDegradationDetail(hit, msg.GetGroups()); detail != "" {
-			line += " — provider coverage degraded: " + detail
-		}
-		out = append(out, line)
-	}
-	allCount := len(allResponseHits(msg))
-	if allCount > len(hits) {
-		out = append(out, fmt.Sprintf("… %d additional unique returned hit(s) omitted; use --show-all-results to display them", allCount-len(hits)))
-	}
-	return out
-}
-
-func renderDirectMatch(hit *routingv1.SearchHit, maxHits int, groupSets ...[]*routingv1.ProviderResultGroup) []string {
-	if hit == nil {
-		return []string{"(no exact entity match)"}
-	}
-	if maxHits == 0 {
-		return renderRankedLimit([]*routingv1.SearchHit{hit}, maxHits, groupSets...)
-	}
-	line := formatHit(1, hit)
-	if len(groupSets) > 0 {
-		if detail := hitDegradationDetail(hit, groupSets[0]); detail != "" {
-			line += " — provider coverage degraded: " + detail
-		}
-	}
-	return []string{line}
-}
-
-func renderTaskParts(msg *routingv1.QueryResponse, maxHits int) []string {
+func renderTaskParts(msg *routingv1.QueryResponse, maxHits int) resultView {
 	out := []string{}
 	seen := make(map[string]string)
-	shownHits := 0
+	var visible []*routingv1.SearchHit
+	budget := taskHitBudget(msg, maxHits)
 
 	if len(msg.GetQueryParts()) > 0 {
 		out = append(out, "Request parts:")
@@ -406,23 +385,23 @@ func renderTaskParts(msg *routingv1.QueryResponse, maxHits int) []string {
 			hit := evidence.hit
 			key := hitDedupeKey(hit)
 			if previous, ok := seen[key]; ok {
-				line := "  same candidate shown above: " + truncate(previous, 120)
+				line := "  same candidate shown above: " + previous
 				if unknown := unrecognizedRetrievalSources(evidence.ref); unknown != "" {
 					line += " — " + unknown
 				}
 				out = append(out, line)
 				continue
 			}
-			if maxHits > 0 && shownHits >= maxHits {
+			if (budget != nil && !budget[key]) || (maxHits > 0 && len(visible) >= maxHits) {
 				if _, counted := omittedKeys[key]; !counted {
 					omittedKeys[key] = struct{}{}
 					omittedEvidence++
 				}
 				continue
 			}
-			seen[key] = displayTitle(hit) + " (" + hit.GetProviderId() + ")"
-			shownHits++
-			line := "  " + truncate(displayTitle(hit), 100) + " [" + confidenceBand(hit) + " " + truncate(hit.GetProviderId(), 48) + "/" + truncate(provenance(hit), 92) + "]"
+			seen[key] = fmt.Sprintf("#%d", len(visible)+1)
+			visible = append(visible, hit)
+			line := "  " + seen[key] + " " + truncate(displayTitle(hit), 100) + " [" + confidenceBand(hit) + " " + truncate(hit.GetProviderId(), 48) + "/" + truncate(provenance(hit), 92) + "]"
 			if part.GetSource() == routingv1.QueryPartEvidence_SOURCE_DERIVED_SEGMENT && hasRetrievalSource(evidence.ref, routingv1.SearchHitReference_RETRIEVAL_SOURCE_USER_QUERY) {
 				line += " (also found for full query)"
 			}
@@ -458,7 +437,7 @@ func renderTaskParts(msg *routingv1.QueryResponse, maxHits int) []string {
 			}
 			key := hitDedupeKey(hit)
 			previous, evidenceShown := seen[key]
-			if !evidenceShown && maxHits > 0 && shownHits >= maxHits {
+			if !evidenceShown && maxHits > 0 && len(visible) >= maxHits {
 				omittedCandidates++
 				continue
 			}
@@ -478,11 +457,11 @@ func renderTaskParts(msg *routingv1.QueryResponse, maxHits int) []string {
 				line += " — weak supporting evidence"
 			}
 			if evidenceShown {
-				line += " — evidence shown above: " + truncate(previous, 120)
+				line += " — evidence shown above: " + previous
 			} else {
-				seen[key] = displayTitle(hit) + " (" + hit.GetProviderId() + ")"
-				shownHits++
-				line += " — " + truncate(displayTitle(hit), 70) + " (" + truncate(provenance(hit), 92) + ")"
+				seen[key] = fmt.Sprintf("#%d", len(visible)+1)
+				visible = append(visible, hit)
+				line += " — " + seen[key] + " " + truncate(displayTitle(hit), 70) + " (" + truncate(provenance(hit), 92) + ")"
 			}
 			out = append(out, line)
 		}
@@ -490,7 +469,7 @@ func renderTaskParts(msg *routingv1.QueryResponse, maxHits int) []string {
 			out = append(out, fmt.Sprintf("  … %d correction candidate(s) omitted (unusable evidence or over display budget)", omittedCandidates))
 		}
 	}
-	return out
+	return resultView{lines: out, hits: visible}
 }
 
 func hitDegradationDetail(hit *routingv1.SearchHit, groups []*routingv1.ProviderResultGroup) string {
@@ -553,6 +532,8 @@ func partProviderDegradation(part *routingv1.QueryPartEvidence, msg *routingv1.Q
 func partReasonText(raw string) string {
 	reason := strings.TrimSpace(raw)
 	switch reason {
+	case "no_live_state_owner":
+		return "No eligible provider reports current state. The answer is unknown."
 	case "ambiguous_provider_evidence":
 		return "multiple owners have similar evidence; owner is ambiguous"
 	case "no_positive_provider_evidence":
@@ -602,10 +583,6 @@ func unrecognizedRetrievalSources(ref *routingv1.SearchHitReference) string {
 		labels[i] = fmt.Sprint(value)
 	}
 	return "unrecognized retrieval source (" + strings.Join(labels, ", ") + ")"
-}
-
-func renderCorrections(msg *routingv1.QueryResponse, maxHits int) []string {
-	return renderTaskParts(msg, maxHits)
 }
 
 func correctionAlternativeCounts(msg *routingv1.QueryResponse, candidates []*routingv1.CorrectionCandidate) map[string]int {
@@ -684,160 +661,70 @@ func shortProviderList(providers []string) string {
 	return result
 }
 
-func nextActionHints(ctx interface {
-	Positional(string) string
-	BoolFlag(string) bool
-}, msg *routingv1.QueryResponse) []string {
-	if hit := bestCommandCandidate(ctx, msg); hit != nil {
-		if command := commandHelpSuggestion(hit); command != "" {
-			return []string{"Inspect this command's supported options before using it: `" + command + "`"}
-		}
-	}
-	for _, hit := range visibleResponseHits(ctx, msg) {
-		if actionCandidateRelevant(ctx, msg, hit) {
-			if command := sourceReadCommand(hit.GetPath()); command != "" {
-				return []string{"Read candidate evidence before relying on it: `" + command + "`"}
-			}
-			for _, location := range hit.GetLocations() {
-				if command := sourceReadCommand(location); command != "" {
-					return []string{"Read candidate evidence before relying on it: `" + command + "`"}
-				}
-			}
-		}
-	}
-	if hit := bestOperationCandidate(ctx, msg); hit != nil {
-		if operation := operationHintForHit(hit); len(operation) > 0 {
-			for _, line := range operation {
-				if strings.Contains(line, "program-runtime library run ") {
-					return []string{"Inspect the candidate program contract and required skill: `" + strings.TrimSpace(line) + "`"}
-				}
-			}
-		}
-	}
-	return nil
-}
-
-// visibleResponseHits mirrors the active human view so handoff hints never
-// point at a candidate the user cannot see in the same response.
-func visibleResponseHits(ctx interface {
-	Positional(string) string
-	BoolFlag(string) bool
-}, msg *routingv1.QueryResponse) []*routingv1.SearchHit {
-	if msg == nil {
+// Only owner-supplied evidence can support a recommendation. A part label
+// or submitted correction repeats the request, even for an unrelated hit.
+func (v resultView) actionHints() []string {
+	query := strings.TrimSpace(v.query)
+	if query == "" {
 		return nil
 	}
-	limit := defaultVisibleHits
-	if ctx != nil && ctx.BoolFlag("show-all-results") {
-		limit = 0
-	}
-	if len(msg.GetQueryParts()) > 0 || len(msg.GetCorrectionCandidates()) > 0 {
-		var visible []*routingv1.SearchHit
-		seen := make(map[string]struct{}, defaultVisibleHits)
-		add := func(hit *routingv1.SearchHit) bool {
-			if hit == nil {
-				return false
-			}
-			key := hitDedupeKey(hit)
-			if _, ok := seen[key]; ok {
-				return true
-			}
-			if limit > 0 && len(visible) >= limit {
-				return false
-			}
-			seen[key] = struct{}{}
-			visible = append(visible, hit)
-			return true
+	terms := significantWords(query)
+	minimum := max(2, min(4, len(terms)))
+	bestScore := minimum - 1
+	var best string
+	for _, hit := range v.hits {
+		if hit == nil || hit.GetConfidence().GetWeak() || hit.GetProviderId() == subscriberProviderID {
+			continue
 		}
-		for _, part := range msg.GetQueryParts() {
-			if part == nil {
-				continue
-			}
-			for _, ref := range part.GetEvidence() {
-				if hit := resolveHitReference(msg, ref); hit != nil {
-					if !add(hit) {
-						return visible
-					}
-				}
+		// Break ties in display order. A literal owner identifier outranks
+		// any number of matching title words, including for short names.
+		exact := false
+		for _, value := range []string{hit.GetId(), hit.GetTitle(), hit.GetPath()} {
+			if strings.EqualFold(query, strings.TrimSpace(value)) {
+				exact = true
+				break
 			}
 		}
-		shownCandidates := 0
-		for _, candidate := range msg.GetCorrectionCandidates() {
-			if candidate == nil || strings.TrimSpace(candidate.GetSubmittedValue()) == "" || strings.TrimSpace(candidate.GetCandidateValue()) == "" {
-				continue
+		if exact {
+			if hint := inspectionHint(hit); hint != "" {
+				return []string{hint}
 			}
-			if limit > 0 && shownCandidates >= limit {
-				break // The human correction view caps suggestion rows at the hit budget.
-			}
-			hit := resolveHitReference(msg, candidate.GetEvidence())
-			if hit == nil {
-				continue
-			}
-			_, alreadyVisible := seen[hitDedupeKey(hit)]
-			if !alreadyVisible && limit > 0 && len(visible) >= limit {
-				continue // Task-part hits own the shared budget before optional correction evidence.
-			}
-			shownCandidates++
-			if !add(hit) {
-				return visible
+			continue
+		}
+		if len(terms) <= bestScore {
+			continue
+		}
+		score := tokenOverlap(terms, significantWords(hit.GetTitle()))
+		if score > bestScore {
+			if hint := inspectionHint(hit); hint != "" {
+				best, bestScore = hint, score
 			}
 		}
-		return visible
 	}
-	if exact := directEntityMatch(ctx, msg); exact != nil {
-		return directEntityViewHits(ctx, msg)
+	if best == "" {
+		return nil
 	}
-	hits := allResponseHits(msg)
-	if limit > 0 && len(hits) > limit {
-		hits = hits[:limit]
-	}
-	return hits
+	return []string{best}
 }
 
-func actionCandidateRelevant(ctx interface{ Positional(string) string }, msg *routingv1.QueryResponse, hit *routingv1.SearchHit) bool {
-	if ctx == nil || msg == nil || hit == nil {
-		return false
+func inspectionHint(hit *routingv1.SearchHit) string {
+	if command := commandHelpSuggestion(hit); command != "" {
+		return "Inspect this command's supported options before using it: `" + command + "`"
 	}
-	queryTerms := significantWords(strings.TrimSpace(ctx.Positional("text")))
-	if len(queryTerms) == 0 {
-		return false
+	if program := operationHintForHit(hit); program != "" {
+		return program
 	}
-	minimum := len(queryTerms)
-	if minimum < 2 {
-		minimum = 2
-	}
-	if minimum > 4 {
-		minimum = 4
-	}
-	return actionCandidateScore(ctx, msg, hit) >= minimum
-}
-
-func actionCandidateScore(ctx interface{ Positional(string) string }, msg *routingv1.QueryResponse, hit *routingv1.SearchHit) int {
-	if ctx == nil || msg == nil || hit == nil {
-		return 0
-	}
-	query := strings.TrimSpace(ctx.Positional("text"))
-	for _, value := range []string{hit.GetId(), hit.GetTitle(), hit.GetPath()} {
-		if strings.EqualFold(query, strings.TrimSpace(value)) {
-			return 100
+	read := sourceReadCommand(hit.GetPath())
+	for _, location := range hit.GetLocations() {
+		if read != "" {
+			break
 		}
+		read = sourceReadCommand(location)
 	}
-	queryTerms := significantWords(query)
-	// Provider IDs are ownership/provenance, not task text (e.g. cli-health
-	// must not make an unrelated status command look relevant to a health task).
-	// Detected intent is useful to explain retrieval, but it is inferred routing
-	// metadata; it must not ground an executable follow-up recommendation.
-	candidate := hit.GetTitle()
-	for _, correction := range msg.GetCorrectionCandidates() {
-		if resolveHitReference(msg, correction.GetEvidence()) == hit {
-			candidate += " " + correction.GetSubmittedValue() + " " + correction.GetCandidateValue()
-		}
+	if read == "" {
+		return ""
 	}
-	for _, part := range msg.GetQueryParts() {
-		if part != nil && queryPartReferencesHit(msg, part, hit) {
-			candidate += " " + part.GetLabel()
-		}
-	}
-	return tokenOverlap(queryTerms, significantWords(candidate))
+	return "Read candidate evidence before relying on it: `" + read + "`"
 }
 
 func tokenOverlap(query, candidate map[string]struct{}) int {
@@ -851,51 +738,6 @@ func tokenOverlap(query, candidate map[string]struct{}) int {
 		}
 	}
 	return matched
-}
-
-func bestCommandCandidate(ctx interface {
-	Positional(string) string
-	BoolFlag(string) bool
-}, msg *routingv1.QueryResponse) *routingv1.SearchHit {
-	var selected *routingv1.SearchHit
-	bestScore := 0
-	for _, hit := range visibleResponseHits(ctx, msg) {
-		if commandHelpSuggestion(hit) == "" {
-			continue
-		}
-		score := actionCandidateScore(ctx, msg, hit)
-		if actionCandidateRelevant(ctx, msg, hit) && score > bestScore {
-			selected, bestScore = hit, score
-		}
-	}
-	return selected
-}
-
-func bestOperationCandidate(ctx interface {
-	Positional(string) string
-	BoolFlag(string) bool
-}, msg *routingv1.QueryResponse) *routingv1.SearchHit {
-	var selected *routingv1.SearchHit
-	bestScore := 0
-	for _, hit := range visibleResponseHits(ctx, msg) {
-		if len(operationHintForHit(hit)) == 0 || !actionCandidateRelevant(ctx, msg, hit) {
-			continue
-		}
-		score := actionCandidateScore(ctx, msg, hit)
-		if score > bestScore {
-			selected, bestScore = hit, score
-		}
-	}
-	return selected
-}
-
-func queryPartReferencesHit(msg *routingv1.QueryResponse, part *routingv1.QueryPartEvidence, expected *routingv1.SearchHit) bool {
-	for _, ref := range part.GetEvidence() {
-		if resolveHitReference(msg, ref) == expected {
-			return true
-		}
-	}
-	return false
 }
 
 func significantWords(value string) map[string]struct{} {
@@ -922,6 +764,9 @@ func commandHelpSuggestion(hit *routingv1.SearchHit) string {
 	command := strings.TrimSpace(hit.GetPath())
 	if command == "" {
 		command = strings.TrimSpace(hit.GetTitle())
+	}
+	if strings.ContainsAny(command, "\r\n\x00") {
+		return ""
 	}
 	tokens := strings.Fields(command)
 	if len(tokens) == 0 {
@@ -952,20 +797,25 @@ func sourceReadCommand(raw string) string {
 		return ""
 	}
 	start, end := 1, 140
-	if len(parts) == 2 {
-		if anchor := lineAnchor.FindStringSubmatch(parts[1]); len(anchor) == 3 {
-			var err error
-			if _, err = fmt.Sscanf(anchor[1], "%d", &start); err != nil {
+	// Named fragments identify sections or requirement IDs. Only a line
+	// locator changes the excerpt range.
+	if len(parts) == 2 && strings.HasPrefix(parts[1], "L") {
+		anchor := lineAnchor.FindStringSubmatch(parts[1])
+		if anchor == nil {
+			return ""
+		}
+		first, err := strconv.ParseInt(anchor[1], 10, 32)
+		if err != nil {
+			return ""
+		}
+		start = int(first)
+		end = start
+		if anchor[2] != "" {
+			last, err := strconv.ParseInt(anchor[2], 10, 32)
+			if err != nil || last < first {
 				return ""
 			}
-			if anchor[2] != "" {
-				if _, err = fmt.Sscanf(anchor[2], "%d", &end); err != nil {
-					return ""
-				}
-			}
-			if end < start || end-start > 140 {
-				end = start + 140
-			}
+			end = int(min(last, first+139))
 		}
 	}
 	return fmt.Sprintf("sed -n '%d,%dp' '%s'", start, end, file)

@@ -28,7 +28,7 @@ func (s *Service) arxivPapers(ctx context.Context, query, exact string, limit in
 	case <-ctx.Done():
 		return nil, transportFailure(ctx.Err())
 	}
-	if delay := time.Until(s.arxivNext); delay > 0 {
+	if delay := s.arxivNext.Sub(s.now()); delay > 0 {
 		timer := time.NewTimer(delay)
 		defer timer.Stop()
 		select {
@@ -63,7 +63,7 @@ func (s *Service) arxivPapers(ctx context.Context, query, exact string, limit in
 	} else {
 		params.Set("id_list", exact)
 	}
-	s.arxivNext = time.Now().Add(arxivInterval)
+	s.arxivNext = s.now().Add(arxivInterval)
 	raw, err := s.request(ctx, arxivEndpoint, params, nil, exact != "")
 	if err != nil || raw == nil {
 		return nil, err

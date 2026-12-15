@@ -164,20 +164,17 @@ provider registry's durable snapshot/change feed. The request has no recipe,
 collection, snapshot, or peak-byte fields; those values come from the trusted
 arm, owner database, and runtime/admission services.
 
-The endpoint currently returns `503 unavailable`. Search Hub's lifecycle does
-not yet register a full-recipe encoder, a trusted peak-byte estimator, or a
-resource-owned exact-operation capacity admission issuer. The stage service
-constructor refuses to build without all three. The legacy description-index
-CLI embedder does not attest artifact digest, tokenizer/runtime build, or
-precision and cannot substitute for that runtime contract. No generation or
-Qdrant request is started while these dependencies are absent.
+Startup attempts to compose the verified Ollama encoder, an owner-derived
+peak estimate and disk operation admission. Authorized requests return
+`503 unavailable` when staging cannot proceed. A staged generation requires
+a separate promotion decision. See [provider fleet staging](../internal/provider-fleet-stage.md).
 
 | | |
 |---|---|
-| **Auth** | Local lifecycle control API; no caller-selected owner namespace |
+| **Auth** | Verified principal with `search-hub:write` and `embedding_experiment.manage` on `search-hub:embedding-arm/{armID}` |
 | **Request** | Empty object; all extra request fields are ignored by the stage handler and cannot control the operation |
-| **Response** | Durable `FleetGeneration` after a future admitted stage |
-| **Errors** | `404 not_found` — missing arm; `409 conflict` — arm not allocated; `503 unavailable` — verified runtime, estimator, or admission not composed |
+| **Response** | Durable `FleetGeneration` after an admitted stage |
+| **Errors** | 401 or 403 for authorization failures, 404 for a missing arm, 409 for a state conflict, 503 for an unavailable stage or dependency |
 | **CLI** | None |
 
 ## Adding a new endpoint

@@ -48,11 +48,12 @@ type Document struct {
 }
 
 type FetchFailure struct {
-	URL       string
-	ReceiptID string
-	Code      string
-	Message   string
-	Retryable bool
+	HTTPStatus int `json:",omitempty"`
+	URL        string
+	ReceiptID  string
+	Code       string
+	Message    string
+	Retryable  bool
 }
 
 // AbstainReason explains which collapse produced an L2 abstention. The single
@@ -62,6 +63,8 @@ type FetchFailure struct {
 type AbstainReason string
 
 const (
+	// ReasonSearchBudget means the governor declined discovery before any provider call.
+	ReasonSearchBudget AbstainReason = "search_budget_exhausted"
 	// ReasonNoCandidates: the L0 candidate search returned no usable pages
 	// (also used when the L2 seams are unwired — nothing was ever searched).
 	ReasonNoCandidates AbstainReason = "no_candidates"

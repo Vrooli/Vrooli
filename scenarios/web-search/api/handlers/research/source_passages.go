@@ -35,6 +35,7 @@ func (h *connectHandler) PinSourcePassages(ctx context.Context, req *connect.Req
 		FetchedUrl: out.FetchedURL, Locator: out.Locator, Receipt: receiptToProto(out.Receipt),
 		PassageTruncated: out.PassageTruncated, HttpStatus: int32(out.HTTPStatus),
 	}
+	response.Recovery = sourceRecovery(out.RequestedURL, string(out.Access), out.HTTPStatus, response.GetReceipt().GetReceiptId())
 	if out.Passage != nil {
 		passage, err := passageToProto(*out.Passage)
 		if err != nil {

@@ -5,6 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"strings"
+	"time"
+
+	"search-hub/internal/telemetry"
 
 	registryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/registry"
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing"
@@ -34,7 +37,7 @@ type TelemetrySample struct {
 	RoutingMode           string
 	EligibleProviderCount int
 	SelectedProviderCount int
-	// SelectedLeafCount is the number of exact classifier selections before
+	// SelectedLeafCount is the number of initial candidate leaves before
 	// uncertainty widening; WidenedLeafCount is the number added by sibling
 	// widening or the bounded fallback. FanoutWidthBoundReached records whether
 	// the configured automatic width prevented further widening.
@@ -45,13 +48,13 @@ type TelemetrySample struct {
 	QueuedProviderCount     int
 	ClassifierLatencyMs     int64
 	ResolverLatencyMs       int64
-	// Resolver cache counts are scoped to this query's context and cover only
-	// api-core's outer cache. A miss can still be served by cliutil's shared
-	// cache without starting the CLI.
-	ResolverCacheHits     int64
-	ResolverCacheMisses   int64
-	FanoutLatencyMs       int64
-	RerankLatencyMs       int64
+	// Counts belong to this query. A shared port-cache miss can still be
+	// answered by a local peer record without starting the CLI.
+	ResolverCacheHits   int64
+	ResolverCacheMisses int64
+	FanoutLatencyMs     int64
+	RerankLatencyMs     int64
+	// RerankCandidateCount counts hits submitted to the result reranker once per query, including failed calls.
 	RerankCandidateCount  int
 	RerankerLeg           string
 	ResponseDegradeReason string
@@ -65,45 +68,30 @@ type TelemetrySample struct {
 	Escalated bool
 }
 
-// ResponseDegradeReason records the response-level cause categories. It is a
-// compact, closed vocabulary (comma-separated only when causes coexist), not
-// a copy of unbounded provider error text.
-func ResponseDegradeReason(classifierFailed, rerankerFailed bool, groups []*routingv1.ProviderResultGroup, resultCount int) string {
-	return ResponseDegradeReasonWithReranker(classifierFailed, rerankerFailed, "", groups, resultCount)
+// Classify the caller before aggregating. Recovery carries the background
+// marker too, and routing evaluation otherwise resembles interactive traffic.
+func telemetryMode(ctx context.Context, req *routingv1.QueryRequest, fallback bool) string {
+	switch {
+	case isRecoveryProbe(ctx):
+		return telemetry.Recovery
+	case isBackgroundEvaluation(ctx):
+		return telemetry.BackgroundEvaluation
+	case isRoutingEvaluation(ctx):
+		return telemetry.RoutingEvaluation
+	case req.GetAll():
+		return telemetry.ExplicitAll
+	case len(nonEmpty(req.GetTypes())) > 0 || strings.TrimSpace(req.GetGroup()) != "" || strings.TrimSpace(req.GetScope()) != "":
+		return telemetry.ExplicitScoped
+	case fallback:
+		return telemetry.AutomaticFallback
+	default:
+		return telemetry.Automatic
+	}
 }
 
-// ResponseDegradeReasonWithReranker retains the closed response taxonomy while
-// distinguishing a working-but-expensive LLM fallback from total reranker loss.
-func ResponseDegradeReasonWithReranker(classifierFailed, rerankerFailed bool, rerankerReason string, groups []*routingv1.ProviderResultGroup, resultCount int) string {
-	reasons := make([]string, 0, 4)
-	if classifierFailed {
-		reasons = append(reasons, "classifier")
-	}
-	if rerankerFailed {
-		if rerankerReason == "" {
-			rerankerReason = "reranker_down"
-		}
-		reasons = append(reasons, rerankerReason)
-	} else if rerankerReason != "" {
-		reasons = append(reasons, rerankerReason)
-	}
-	for _, g := range groups {
-		if g.GetDegraded() {
-			reasons = append(reasons, "provider_leg")
-			break
-		}
-	}
-	if resultCount == 0 {
-		reasons = append(reasons, "zero_result")
-	}
-	return strings.Join(reasons, ",")
-}
-
-// ResponseDegradeReasonWithSelection is the post-classifier taxonomy. The
-// legacy function above remains for older callers, while automatic routing now
-// reports a failed cross-encoder provider pick as a router selection fallback
-// rather than pretending an LLM classifier failed.
-func ResponseDegradeReasonWithSelection(selectionFallback, rerankerFailed bool, rerankerReason string, groups []*routingv1.ProviderResultGroup, resultCount int) string {
+// ResponseDegradeReason uses the closed router vocabulary. Raw provider
+// notes, request text and successful selection labels never enter it.
+func ResponseDegradeReason(selectionFallback, rerankerFailed bool, rerankerReason string, groups []*routingv1.ProviderResultGroup, resultCount int) string {
 	reasons := make([]string, 0, 4)
 	if selectionFallback {
 		reasons = append(reasons, "router_selection_fallback")
@@ -139,12 +127,10 @@ type ProviderTelemetry struct {
 	DegradeReason string
 }
 
-// TelemetryRecorder is the telemetry write seam. Production wires a bridge over
-// the metrics SQLite store; tests wire a fake. Record is best-effort by
-// contract — it returns no error, so the router's hot path never has to handle
-// a telemetry failure (the bridge logs and swallows the store error).
+// TelemetryRecorder reports write failures to diagnostics only. A dropped
+// observation never changes retrieval or the caller's query result.
 type TelemetryRecorder interface {
-	Record(ctx context.Context, s TelemetrySample)
+	Record(ctx context.Context, s TelemetrySample) error
 }
 
 // hashQuery returns the SHA-256 hex of the trimmed query text. Telemetry stores
@@ -196,6 +182,12 @@ func buildSample(query string, targets []*registryv1.ProviderDescriptor, resp *r
 // failure from one that is unreachable or returned an HTTP error, and folding
 // the typed answer into "other" hid which one a reading was measuring.
 func classifyGroupDegradeReason(g *routingv1.ProviderResultGroup) string {
+	if interruptedGroup(g) {
+		reason := g.GetDegradations()[0].GetReason()
+		if reason != "provider_call_deadline_exhausted" {
+			return reason
+		}
+	}
 	for _, degradation := range g.GetDegradations() {
 		if reason := classifyTypedDegradeReason(degradation.GetReason()); reason != "" {
 			return reason
@@ -262,4 +254,30 @@ func uniqueTypes(targets []*registryv1.ProviderDescriptor) []string {
 		out = append(out, typ)
 	}
 	return out
+}
+
+// QueryTiming partitions one local routing call into non-overlapping wall
+// intervals. Record includes sample construction and the synchronous sink.
+// Attempted is false for privacy-excluded queries and disabled sinks.
+type QueryTiming struct {
+	Setup, Plan, Retrieve, Assemble, Record time.Duration
+	Attempted, Dropped                      bool
+}
+
+type timingKey struct{}
+
+// WithQueryTiming attaches a single-use destination to one local Query.
+// Only the coordinator writes it, synchronously before returning to the caller.
+func WithQueryTiming(ctx context.Context, dst *QueryTiming) context.Context {
+	return context.WithValue(ctx, timingKey{}, dst)
+}
+
+func (r *Router) recordSample(ctx context.Context, sample TelemetrySample, timing QueryTiming, recordStart time.Time) {
+	err := r.deps.Recorder.Record(ctx, sample)
+	if dst, ok := ctx.Value(timingKey{}).(*QueryTiming); ok && dst != nil {
+		timing.Record = r.deps.Now().Sub(recordStart)
+		timing.Attempted = true
+		timing.Dropped = err != nil
+		*dst = timing
+	}
 }

@@ -122,3 +122,26 @@ BEGIN
       'Exclusions', json(COALESCE(json_extract(OLD.descriptor, '$.routing_profile.exclusions'), '[]'))
     ) END;
 END;
+
+-- List includes inactive descriptors too. The semantic change feed above
+-- deliberately omits those rows, so its watermark cannot fence registry reads.
+-- Rotate an opaque generation in the writer's transaction, including external
+-- SQL writes. A recreated registry must not reuse an old generation.
+CREATE TABLE IF NOT EXISTS provider_registry_revision (
+  singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+  revision TEXT NOT NULL
+);
+INSERT OR IGNORE INTO provider_registry_revision VALUES (1, hex(randomblob(16)));
+CREATE TRIGGER IF NOT EXISTS provider_registry_insert AFTER INSERT ON providers
+BEGIN
+  UPDATE provider_registry_revision SET revision = hex(randomblob(16));
+END;
+CREATE TRIGGER IF NOT EXISTS provider_registry_delete AFTER DELETE ON providers
+BEGIN
+  UPDATE provider_registry_revision SET revision = hex(randomblob(16));
+END;
+CREATE TRIGGER IF NOT EXISTS provider_registry_update
+AFTER UPDATE OF provider_id, provider_group, bucket, type, state, scope, descriptor ON providers
+BEGIN
+  UPDATE provider_registry_revision SET revision = hex(randomblob(16));
+END;

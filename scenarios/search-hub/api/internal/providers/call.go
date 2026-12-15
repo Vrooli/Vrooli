@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -25,6 +26,33 @@ func RenderBody(tmpl, query string, limit int32, typ string) (string, error) {
 	return RenderBodyWithScope(tmpl, query, limit, typ, "")
 }
 
+var scenarioSlug = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
+
+// resolveScenarioTemplate binds a single-catalog endpoint to a scenario.
+// A descriptor may supply an explicit default for unscoped queries. Neither
+// a path nor an invalid selector may silently search that default instead.
+// Resolve before substituting any caller text, including literal braces.
+func resolveScenarioTemplate(tmpl string, parsed aisearch.Scope) (string, error) {
+	const prefix = "{{scenario_scope"
+	_, suffix, ok := strings.Cut(tmpl, prefix)
+	if !ok {
+		return tmpl, nil
+	}
+	spec, tail, closed := strings.Cut(suffix, "}}")
+	fallback := strings.TrimPrefix(spec, ":")
+	if !closed || strings.Contains(tail, prefix) || (spec != "" && (fallback == spec || !scenarioSlug.MatchString(fallback))) {
+		return "", fmt.Errorf("invalid scenario_scope template")
+	}
+	scenario := parsed.Value
+	if parsed.Kind == aisearch.ScopeGlobal {
+		scenario = fallback
+	}
+	if parsed.Kind == aisearch.ScopePath || !scenarioSlug.MatchString(scenario) {
+		return "", fmt.Errorf("provider requires a scenario scope with a valid scenario slug")
+	}
+	return strings.Replace(tmpl, prefix+spec+"}}", scenario, 1), nil
+}
+
 // RenderBodyWithScope additionally substitutes {{scope}}, {{scope_kind}}, and
 // {{scope_value}} for providers whose public search surface accepts scoped
 // queries. Scope values use the shared corpus syntax:
@@ -34,6 +62,10 @@ func RenderBodyWithScope(tmpl, query string, limit int32, typ, scope string) (st
 		return "", fmt.Errorf("empty body_template")
 	}
 	parsedScope, err := aisearch.ParseScope(scope)
+	if err != nil {
+		return "", err
+	}
+	tmpl, err = resolveScenarioTemplate(tmpl, parsedScope)
 	if err != nil {
 		return "", err
 	}

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	internalrouting "search-hub/internal/routing"
+
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -101,7 +103,7 @@ func selectedOwnerFreshness(observedAt *timestamppb.Timestamp, health *routingv1
 	if age < 0 {
 		return selectedStatusUnknown
 	}
-	if age > budget {
+	if age > budget || internalrouting.IsStaleIndexState(health.GetIndexState()) {
 		return selectedStatusFreshnessStale
 	}
 	return selectedStatusFreshnessCurrent

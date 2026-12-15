@@ -34,6 +34,7 @@ type EvidencePolicy struct {
 }
 
 type AnswerOutcome struct {
+	FetchFailures                 []FetchFailure `json:"-"`
 	Status, Kind, Reason          string
 	Brief                         Brief
 	Results                       []livesearch.Result
@@ -257,6 +258,7 @@ func (s *Service) collectPageAnswer(ctx context.Context, p EvidencePolicy, out *
 	if err != nil {
 		return err
 	}
+	out.FetchFailures = live.FetchFailures
 	out.Brief = live.Brief
 	out.Abstained = live.Abstained
 	out.Reason = string(live.AbstainReason)
@@ -288,6 +290,11 @@ func (s *Service) collectSearchAnswer(ctx context.Context, p EvidencePolicy, out
 	if live.Degraded {
 		out.Status = "partial"
 		out.Reason = live.DegradedReason
+	}
+	if live.BudgetDeclined {
+		out.Reason = string(ReasonSearchBudget)
+	} else if len(out.Results) == 0 && len(live.Results) == 0 {
+		out.Reason = string(ReasonNoCandidates)
 	}
 	if live.Synthesis != nil {
 		copySnippetSynthesis(out, live.Synthesis)

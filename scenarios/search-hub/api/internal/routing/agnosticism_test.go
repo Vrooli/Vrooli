@@ -58,23 +58,18 @@ func TestSyntheticRegistrantUsesGenericRoutingPolicy(t *testing.T) {
 		Endpoint:      httpJSON("synthetic-registrant", "/search", `{"query":"{{query}}","limit":{{limit}}}`),
 		ResultMapping: &registryv1.ResultMapping{ResultsPath: "results", IdField: "id", TitleField: "title", ScoreField: "score", ScoreScale: registryv1.ScoreScale_SCORE_SCALE_COSINE_0_1},
 	}
-	classifier := &fakeClassifier{result: routing.ClassifyResult{ProviderIDs: []string{provider.GetProviderId()}, Confidence: 0.99}}
 	router := routing.NewRouter(routing.Deps{
 		Lister:   &fakeLister{providers: []*registryv1.ProviderDescriptor{provider}},
 		Resolver: staticResolver{urls: map[string]string{"synthetic-registrant": "http://synthetic.test"}},
 		Doer: routeDoer{byURL: map[string]cannedResponse{
 			"http://synthetic.test/search": {status: 200, body: `{"results":[{"id":"synthetic-1","title":"synthetic record","score":0.9}]}`},
 		}},
-		Classifier:    classifier,
 		QueryTimeout:  time.Second,
 		RerankTimeout: time.Second,
 	})
 	resp, err := router.Query(context.Background(), &routingv1.QueryRequest{Query: "find synthetic records"})
 	if err != nil {
 		t.Fatal(err)
-	}
-	if !classifier.called {
-		t.Fatal("synthetic registrant was not classified")
 	}
 	if len(resp.GetCorporaSearched()) != 1 || resp.GetCorporaSearched()[0] != provider.GetProviderId() {
 		t.Fatalf("synthetic registrant was not routed generically: %v", resp.GetCorporaSearched())

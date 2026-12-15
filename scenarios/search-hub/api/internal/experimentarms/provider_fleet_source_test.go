@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"math"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 
 	ownerregistry "search-hub/internal/registry"
+	"search-hub/internal/routing"
 )
 
 type providerFleetTestEncoder struct {
@@ -105,7 +107,7 @@ func TestProviderDescriptionFleetSourceSnapshotCatchUpAndTombstones(t *testing.T
 		t.Fatalf("final snapshot page points=%d cursor=%q done=%v err=%v", len(points2), cursor, done, err)
 	}
 
-	updated := providerFleetDescriptor("docs.alpha", "Alpha operations", []string{"new alpha intent"})
+	updated := providerFleetDescriptor("docs.alpha", "Alpha operations", []string{"  new alpha intent  ", "  "})
 	updateProviderDescriptor(t, db, updated)
 	if _, err := db.ExecContext(ctx, `DELETE FROM providers WHERE provider_id = ?`, second.GetProviderId()); err != nil {
 		t.Fatal(err)
@@ -120,6 +122,22 @@ func TestProviderDescriptionFleetSourceSnapshotCatchUpAndTombstones(t *testing.T
 	}
 	if len(changes[0].Deletes) != 3 || len(changes[0].Upserts) != 1 {
 		t.Fatalf("descriptor change must tombstone old segments before its new upsert: %+v", changes[0])
+	}
+	// The snapshot and change feed must agree with live routing on the exact
+	// text behind a point, even when an update reuses its provider and index.
+	request := routing.ProviderDescriptionQuery{OperationID: "read", TenantID: "tenant", ArmID: "arm", RecipeID: recipe.ID(), Text: "alpha", Limit: 1,
+		Attribution: routing.ProviderDescriptionAttribution{CallerID: "test", RightsEvidenceURI: "rights", QualityEvidenceURI: "quality",
+			RightsEvidenceSHA256: strings.Repeat("a", 64), QualityEvidenceSHA256: strings.Repeat("b", 64)}}
+	hits := []aisearch.SearchResult{{Score: 1, Payload: points1[0].Payload}, {Score: 0.4, Payload: changes[0].Upserts[0].Payload}}
+	for _, tc := range []struct {
+		descriptor *registryv1.ProviderDescriptor
+		score      float64
+	}{{first, 1}, {updated, 0.4}} {
+		live := routing.ProviderProfilesForFleet([]*registryv1.ProviderDescriptor{tc.descriptor})
+		_, result := routing.RankFleetDescriptions(request, live, hits)
+		if result.Scores[first.GetProviderId()] != tc.score {
+			t.Fatalf("wrong segment survived registry change: %+v", result)
+		}
 	}
 	if len(changes[1].Deletes) != 1 || len(changes[1].Upserts) != 0 {
 		t.Fatalf("provider deletion must emit a stable tombstone: %+v", changes[1])

@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 
 import { findingsClient, liveSearchClient } from "../../api/clients";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { errorMessage } from "../../lib/errorMessage";
@@ -15,6 +15,9 @@ import type { SearchFindingsResponse } from "@vrooli/proto-types/web-search/v1/f
 import { FindingHitList } from "./FindingHitList";
 import { SnippetCard } from "./SnippetCard";
 import { SynthesisBlock } from "./SynthesisBlock";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 const RESULT_LIMIT = 20;
 
@@ -125,7 +128,7 @@ export function SearchPanel({ replay }: { replay?: ReplayRequest | null }) {
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <span className="text-app-muted-foreground">{t(strings.search.modeLabel)}:</span>
           <div role="radiogroup" aria-label={t(strings.search.modeLabel)} className="flex gap-2">
-            <button
+            <RclButton
               type="button"
               role="radio"
               aria-checked={mode === "live"}
@@ -138,8 +141,8 @@ export function SearchPanel({ replay }: { replay?: ReplayRequest | null }) {
               }
             >
               {t(strings.search.modeLive)}
-            </button>
-            <button
+            </RclButton>
+            <RclButton
               type="button"
               role="radio"
               aria-checked={mode === "learnings"}
@@ -152,20 +155,11 @@ export function SearchPanel({ replay }: { replay?: ReplayRequest | null }) {
               }
             >
               {t(strings.search.modeLearnings)}
-            </button>
+            </RclButton>
           </div>
 
           {mode === "live" && (
-            <label className="ms-auto flex items-center gap-2 text-app-foreground">
-              <input
-                type="checkbox"
-                data-testid={selectors.search.synthesizeToggle}
-                checked={synthesize}
-                onChange={(e) => setSynthesize(e.target.checked)}
-                className="h-4 w-4 accent-app-primary"
-              />
-              {t(strings.search.synthesizeLabel)}
-            </label>
+            <RclCheckbox className="ms-auto flex items-center gap-2 text-app-foreground" label={<>{t(strings.search.synthesizeLabel)}</>} data-testid={selectors.search.synthesizeToggle} checked={synthesize} onChange={(e) => setSynthesize(e.target.checked)} />
           )}
         </div>
       </form>

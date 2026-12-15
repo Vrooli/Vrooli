@@ -12,12 +12,12 @@ package eval
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -32,7 +32,6 @@ import (
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/connectx"
 	"github.com/vrooli/api-core/database"
-	"github.com/vrooli/api-core/discovery"
 
 	aisearch "github.com/vrooli/ai-go/search"
 	evalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/eval"
@@ -49,8 +48,11 @@ import (
 
 // RoutabilityReader supplies the router's live automatic-eligibility view for
 // the second, end-to-end denominator in strategy comparisons.
-type RoutabilityReader interface {
-	Status(context.Context) (*routingv1.StatusResponse, error)
+type RoutabilityReader = internaleval.RoutabilityReader
+
+type EvaluationRouter interface {
+	RoutabilityReader
+	internaleval.QueryClient
 }
 
 // Module returns the eval domain's contribution to the API: the generated
@@ -63,7 +65,7 @@ func Module(db *database.RoutedDB, clk schedule.Clock, logger *log.Logger) modul
 
 // ModuleWithRoutability wires the optional shared router status seam. Keeping
 // Module's original signature preserves lightweight consumers and tests.
-func ModuleWithRoutability(db *database.RoutedDB, clk schedule.Clock, logger *log.Logger, routability RoutabilityReader) module.Module {
+func ModuleWithRoutability(db *database.RoutedDB, clk schedule.Clock, logger *log.Logger, routability EvaluationRouter) module.Module {
 	activeStrategy, _, strategyCatalog, strategyErr := internalrouting.LoadStrategySnapshot()
 	if strategyErr != nil {
 		panic(strategyErr)
@@ -73,11 +75,11 @@ func ModuleWithRoutability(db *database.RoutedDB, clk schedule.Clock, logger *lo
 
 // ModuleWithRoutabilityAndStrategySnapshot composes eval from the strategy
 // snapshot validated by the process startup wiring edge.
-func ModuleWithRoutabilityAndStrategySnapshot(db *database.RoutedDB, clk schedule.Clock, logger *log.Logger, routability RoutabilityReader, activeStrategy string, strategyCatalog []internalrouting.RetrievalStrategy) module.Module {
+func ModuleWithRoutabilityAndStrategySnapshot(db *database.RoutedDB, clk schedule.Clock, logger *log.Logger, routability EvaluationRouter, activeStrategy string, strategyCatalog []internalrouting.RetrievalStrategy) module.Module {
 	return moduleWithRoutabilityAndStrategySnapshot(db, clk, logger, routability, activeStrategy, strategyCatalog, true)
 }
 
-func moduleWithRoutabilityAndStrategySnapshot(db *database.RoutedDB, clk schedule.Clock, logger *log.Logger, routability RoutabilityReader, activeStrategy string, strategyCatalog []internalrouting.RetrievalStrategy, legacyTokenMigrationComplete bool) module.Module {
+func moduleWithRoutabilityAndStrategySnapshot(db *database.RoutedDB, clk schedule.Clock, logger *log.Logger, routability EvaluationRouter, activeStrategy string, strategyCatalog []internalrouting.RetrievalStrategy, legacyTokenMigrationComplete bool) module.Module {
 	store := internaleval.NewSQLiteStore(db, clk)
 	// The registry store doubles as the runner's provider resolver (its Get
 	// returns the descriptor whose endpoint the runner reuses) and the sweep's
@@ -87,9 +89,9 @@ func moduleWithRoutabilityAndStrategySnapshot(db *database.RoutedDB, clk schedul
 	if legacyTokenMigrationComplete {
 		resolver = internalregistry.NewSQLiteStoreAfterLegacyTokenMigration(db, clk)
 	}
-	routingClient := newRoutingQueryClient()
+	routingClient := newRoutingQueryClient(routability)
 	client := &providerClientWithSubstrate{
-		ProviderClient: newHTTPProviderClient(newScenarioResolver(), httpc.NewDefault()),
+		ProviderClient: NewDefaultProviderClient(),
 		substrate:      routingClient,
 	}
 	var validationReader internaleval.CorpusValidationReader
@@ -109,7 +111,7 @@ func moduleWithRoutabilityAndStrategySnapshot(db *database.RoutedDB, clk schedul
 
 	// One registry-side control client drives BOTH the sweep's index-time tier +
 	// tuning write-back AND the eval handler's corpus write-back (generate --apply).
-	controlClient := control.NewClient(control.NewDiscoveryResolver())
+	controlClient := control.NewClient(httpc.ScenarioResolver{})
 
 	// The sweep orchestrator drives the SAME runner (with per-arm overrides) and
 	// the control client. Its arm runner adapts the runner's pure RunWith into the
@@ -194,12 +196,13 @@ func evaluationIdentityEvidence(validation internaleval.CorpusValidationReader, 
 }
 
 type routingQueryClient struct {
-	resolver *scenarioResolver
-	http     connect.HTTPClient
+	evaluator internaleval.QueryClient
+	resolver  URLResolver
+	http      connect.HTTPClient
 }
 
-func newRoutingQueryClient() *routingQueryClient {
-	return &routingQueryClient{resolver: newScenarioResolver(), http: &http.Client{Timeout: 30 * time.Second}}
+func newRoutingQueryClient(evaluator internaleval.QueryClient) *routingQueryClient {
+	return &routingQueryClient{evaluator: evaluator, resolver: httpc.ScenarioResolver{}, http: httpc.NewDefault()}
 }
 
 // providerClientWithSubstrate keeps provider-direct runs honest about the
@@ -272,23 +275,20 @@ func resolveRunRerank(statusLeg string, declaredTuning *registryv1.Tuning, subst
 }
 
 func (c *routingQueryClient) Query(ctx context.Context, req *routingv1.QueryRequest) (*routingv1.QueryResponse, error) {
-	// FederatedRunner marks the composed router suite with WithRoutingEvaluation.
-	// Provider-owned suites deliberately carry no marker: their federated run
-	// must exercise the ordinary ranked path (automatic selection + reranker),
-	// so it is sent as an ordinary query. The routing handler and the federated
-	// runner are separate HTTP handlers, so Go context values cannot cross this
-	// Connect hop; carry the routing-only authorization as an internal metadata
-	// marker and let the handler rebuild it.
+	// Only the composed suite may use a strategy override. Keep that
+	// authority in process. Provider suites exercise ordinary Connect ingress.
+	if internalrouting.IsRoutingEvaluation(ctx) {
+		if c.evaluator == nil {
+			return nil, errors.New("routing evaluation requires the shared router")
+		}
+		return c.evaluator.Query(ctx, req)
+	}
 	base, err := c.resolver.ResolveScenarioURL(ctx, "search-hub")
 	if err != nil {
 		return nil, err
 	}
 	runQuery := routingconnect.NewRoutingServiceClient(c.http, base).Query
-	rpcRequest := connect.NewRequest(req)
-	if internalrouting.IsRoutingEvaluation(ctx) {
-		rpcRequest.Header().Set("X-Vrooli-Search-Hub-Evaluation", "1")
-	}
-	rpcResponse, err := runQuery(ctx, rpcRequest)
+	rpcResponse, err := runQuery(ctx, connect.NewRequest(req))
 	if err != nil {
 		return nil, err
 	}
@@ -368,20 +368,4 @@ func (a armRunner) Run(ctx context.Context, suite *evalv1.EvalSuite, tag string,
 		return nil, err
 	}
 	return run, nil
-}
-
-// scenarioResolver adapts api-core/discovery's Resolver to the eval client's
-// URLResolver seam — the same backend cross-scenario resolution the routing
-// domain uses (shells out to `vrooli scenario port` per call, no caching, so a
-// restarted provider is always reached at its current address).
-type scenarioResolver struct {
-	r *discovery.Resolver
-}
-
-func newScenarioResolver() *scenarioResolver {
-	return &scenarioResolver{r: discovery.NewResolver(discovery.ResolverConfig{})}
-}
-
-func (s *scenarioResolver) ResolveScenarioURL(ctx context.Context, scenarioID string) (string, error) {
-	return s.r.ResolveScenarioURLDefault(ctx, scenarioID)
 }

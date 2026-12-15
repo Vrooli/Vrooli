@@ -55,13 +55,14 @@ func (h *handlers) l2(ctx cliapp.RunContext) error {
 		Policy:      &researchv1.EvidencePolicy{MaxEvidenceBytes: cliutil.ParseInt32(ctx.Flag("max-evidence-bytes"))},
 	}))
 	if err != nil {
-		return cliapp.WrapAPIError("run L2 research", err, nil)
+		return cliutil.ResearchError("run L2 research", err)
 	}
 	if resp == nil || resp.Msg == nil {
 		return fmt.Errorf("server returned no L2 response")
 	}
 	msg := resp.Msg
 	summary := []string{fmt.Sprintf("L2 research for %q.", query)}
+	summary = append(summary, recoveryInstructions(msg.Recovery)...)
 	if msg.Abstained {
 		reason := strings.TrimSpace(msg.AbstainReason)
 		if reason == "" {
@@ -189,7 +190,7 @@ func (h *handlers) answer(ctx cliapp.RunContext) error {
 	}
 	resp, err := h.client.Answer(context.Background(), connect.NewRequest(&researchv1.AnswerRequest{Query: ctx.Positional("query"), Effort: ctx.Flag("effort"), MaxAgeSeconds: age, SourceDomains: domains, MinimumSources: cliutil.ParseInt32(ctx.Flag("minimum-sources")), TopN: cliutil.ParseInt32(ctx.Flag("top-n")), Capture: ctx.BoolFlag("capture"), FindingId: ctx.Flag("finding-id"), ParentRunId: ctx.Flag("parent-run-id"), Policy: &researchv1.EvidencePolicy{MaxEvidenceBytes: cliutil.ParseInt32(ctx.Flag("max-evidence-bytes"))}}))
 	if err != nil {
-		return cliapp.WrapAPIError("answer research", err, nil)
+		return cliutil.ResearchError("answer research", err)
 	}
 	m := resp.Msg
 	results := []string{}
@@ -201,7 +202,7 @@ func (h *handlers) answer(ctx cliapp.RunContext) error {
 	for _, r := range m.Results {
 		results = append(results, r.Title+" — "+r.Url)
 	}
-	return cliapp.RenderProtoList(ctx, m, cliapp.ListReport{Summary: []string{m.Status + ": " + m.AnswerKind, m.GetBrief().GetSummary(), m.Reason}, ResultsHeading: "Sources", Results: results})
+	return cliapp.RenderProtoList(ctx, m, cliapp.ListReport{Summary: append([]string{m.Status + ": " + m.AnswerKind, m.GetBrief().GetSummary(), m.Reason}, recoveryInstructions(m.Recovery)...), ResultsHeading: "Sources", Results: results})
 }
 
 func (h *handlers) wait(ctx cliapp.RunContext) error {
@@ -297,7 +298,7 @@ func (h *handlers) pinSource(ctx cliapp.RunContext) error {
 		Url: ctx.Positional("url"), MaxPassageBytes: maxBytes,
 	}))
 	if err != nil {
-		return cliapp.WrapAPIError("pin source passage", err, nil)
+		return cliutil.ResearchError("pin source passage", err)
 	}
 	if resp == nil || resp.Msg == nil {
 		return fmt.Errorf("server returned no source evidence response")
@@ -317,6 +318,7 @@ func (h *handlers) pinSource(ctx cliapp.RunContext) error {
 			summary = append(summary, "Extracted content SHA-256: "+r.ContentSha256)
 		}
 	}
+	summary = append(summary, recoveryInstructions([]*researchv1.SourceRecovery{m.Recovery})...)
 	var passages []string
 	for _, passage := range m.Passages {
 		passages = append(passages, fmt.Sprintf("%s (%s)\n%s", passage.PassageId, passage.ContentSha256, passage.Content))
@@ -390,4 +392,24 @@ func (h *handlers) methodSuspend(ctx cliapp.RunContext) error {
 		return fmt.Errorf("server returned no suspension")
 	}
 	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{Result: []string{"Suspended method " + resp.Msg.RevisionHash + "."}})
+}
+
+func recoveryInstructions(steps []*researchv1.SourceRecovery) []string {
+	var lines []string
+	skill := false
+	for _, step := range steps {
+		if step == nil {
+			continue
+		}
+		label := step.Action
+		if step.Url != "" {
+			label += fmt.Sprintf(" · %q", step.Url)
+		}
+		lines = append(lines, fmt.Sprintf("Next step · %s — %s", label, step.Instruction))
+		skill = skill || step.Skill == "browser-agent-access"
+	}
+	if skill {
+		lines = append(lines, "Browser routes by harness · prompt-manager skill read browser-agent-access")
+	}
+	return lines
 }

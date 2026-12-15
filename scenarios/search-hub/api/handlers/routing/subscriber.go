@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
-	aisearch "github.com/vrooli/ai-go/search"
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing"
 	"google.golang.org/protobuf/proto"
 
@@ -34,12 +34,12 @@ func withoutSubscriber(req *routingv1.QueryRequest) (*routingv1.QueryRequest, bo
 }
 
 func (h *connectHandler) queryWithSubscriber(ctx context.Context, request *connect.Request[routingv1.QueryRequest], local *routingv1.QueryRequest) (*connect.Response[routingv1.QueryResponse], error) {
-	query := strings.TrimSpace(request.Msg.GetQuery())
-	if query == "" || len(query) > subscriber.MaxQueryBytes {
-		return nil, toConnectError(internalrouting.ErrInvalidQuery{Reason: "subscriber query text must contain at most 4096 bytes and cannot be empty"})
+	if err := internalrouting.ValidateQuery(ctx, request.Msg); err != nil {
+		return nil, toConnectError(err)
 	}
-	if _, err := aisearch.ParseScope(strings.TrimSpace(request.Msg.GetScope())); err != nil {
-		return nil, toConnectError(internalrouting.ErrInvalidQuery{Reason: err.Error()})
+	query := strings.TrimSpace(request.Msg.GetQuery())
+	if len(query) > subscriber.MaxQueryBytes {
+		return nil, toConnectError(internalrouting.ErrInvalidQuery{Reason: "subscriber query text must contain at most 4096 bytes"})
 	}
 	start := time.Now()
 	type completed struct {
@@ -60,16 +60,24 @@ func (h *connectHandler) queryWithSubscriber(ctx context.Context, request *conne
 		result := make(chan completed, 1)
 		header := request.Header().Clone()
 		go func() { result <- call(remoteCtx, header) }()
-		localResponse, err := h.queryLocal(ctx, local)
+		var once sync.Once
+		join := func(budget context.Context) {
+			once.Do(func() {
+				select {
+				case done = <-result:
+				case <-budget.Done():
+					cancel()
+					done = completed{subscriber.Result{Err: budget.Err()}, time.Since(start)}
+				}
+			})
+		}
+		localResponse, err := h.queryLocal(internalrouting.WithFederationJoin(ctx, join), local)
 		if err != nil {
 			return nil, err
 		}
+		// A short-circuit response can bypass the router's assembly phase.
+		join(ctx)
 		response = connect.NewResponse(proto.CloneOf(localResponse.Msg))
-		select {
-		case done = <-result:
-		case <-ctx.Done():
-			done = completed{subscriber.Result{Err: ctx.Err()}, time.Since(start)}
-		}
 	}
 	group := done.result.Group(time.Now(), done.elapsed)
 	msg := response.Msg

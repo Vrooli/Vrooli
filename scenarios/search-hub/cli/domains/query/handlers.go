@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing"
 	routingconnect "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing/routing_v1connect"
@@ -115,9 +116,18 @@ func (h *handlers) queryReport(ctx cliapp.OperationContext, msg *routingv1.Query
 	showAllResults := ctx != nil && ctx.BoolFlag("show-all-results")
 	showDiagnostics := showAllResults || (ctx != nil && ctx.BoolFlag("explain"))
 
+	// A missing live owner is conclusive about coverage. Repeating the
+	// query or broadening it cannot establish the requested state.
+	if !showDiagnostics && totalHits == 0 && len(msg.GetCorporaSearched()) == 0 && len(msg.GetQueryParts()) == 1 {
+		part := msg.GetQueryParts()[0]
+		if part.GetStatus() == routingv1.QueryPartEvidence_STATUS_NOT_ROUTED && part.GetReason() == "no_live_state_owner" {
+			return cliapp.ListReport{Summary: []string{partReasonText(part.GetReason())}, RetrievalHints: []string{"Check the responsible service directly. Historical results cannot confirm current state."}}
+		}
+	}
+	degradation := responseDegradationSummary(msg)
 	summary := []string{
-		fmt.Sprintf("Searched %d corpora; %d %s%s.",
-			searchedCorpusCount(msg), totalHits, hitCountLabel, responseDegradationSummary(msg)),
+		fmt.Sprintf("%s · %d %s%s.",
+			reportedCorpusSummary(msg), totalHits, hitCountLabel, degradation),
 	}
 	if showDiagnostics {
 		summary = append(summary, fmt.Sprintf("Latency: %dms. Ranking: %s (ordered by %s descending).", msg.GetLatencyMs(), rankingMode(msg.GetReranked()), orderedBy(msg)))
@@ -129,61 +139,108 @@ func (h *handlers) queryReport(ctx cliapp.OperationContext, msg *routingv1.Query
 		}
 	}
 
-	// When the reranker produced a unified cross-provider ordering, that ranked
-	// list is the primary operator view; the by-provider grouping stays as the
-	// provenance/degradation detail beneath it. Pre-rerank (or on rerank
-	// degradation) we show the honest grouping alone.
-	resultsHeading := "Results by provider"
-	visibleLimit := defaultVisibleHits
-	if showAllResults {
-		visibleLimit = 0
-	}
-	results := renderGroupsLimit(msg.GetGroups(), visibleLimit)
-	if len(msg.GetQueryParts()) > 0 {
-		resultsHeading = "Task evidence by request part"
-		results = renderTaskParts(msg, visibleLimit)
-	} else if len(msg.GetCorrectionCandidates()) > 0 {
-		resultsHeading = "Possible entity corrections (not verified)"
-		results = renderCorrections(msg, visibleLimit)
-	} else if exact := directEntityMatch(ctx, msg); exact != nil {
-		resultsHeading = "Direct entity match"
-		results = renderDirectEntityView(ctx, msg, exact, visibleLimit)
-	} else if msg.GetReranked() && len(msg.GetRanked()) > 0 {
-		resultsHeading = fmt.Sprintf("Unified ranking (reranked across providers; ordered by %s)", orderedBy(msg))
-		results = renderRankedLimit(msg.GetRanked(), visibleLimit, msg.GetGroups())
-		if showDiagnostics {
-			results = append(results, "", "Provenance by provider:")
-			results = append(results, renderGroupSummaries(msg.GetGroups())...)
-		}
-	}
-	if resultsHeading != "Results by provider" {
-		for _, group := range msg.GetGroups() {
-			if group.GetProviderId() == subscriberProviderID {
-				results = append(results, "")
-				results = append(results, renderGroupsLimit([]*routingv1.ProviderResultGroup{group}, visibleLimit)...)
-				break
-			}
-		}
-	}
-	hints := nextActionHints(ctx, msg)
+	view := renderResults(ctx, msg)
+	hints := view.actionHints()
 	if hint := taskContinuationHint(msg); hint != "" {
 		hints = append([]string{hint}, hints...)
 	}
 	switch {
-	case totalHits == 0 && msg.GetDegraded():
+	case totalHits == 0 && degradation != "":
 		hints = append(hints, "Coverage was incomplete. Check the owner directly or use --explain to see which routes failed.")
 	case totalHits == 0:
 		hints = append(hints, "Try a broader capability phrase, or use --group if you know the owner.")
-	case allWeak(visibleResponseHits(ctx, msg)):
+	case allWeak(view.hits):
 		hints = append(hints, "The visible matches are weak. Check the owner or ask a narrower question before relying on them.")
 	}
 
 	return cliapp.ListReport{
 		Summary:        summary,
-		ResultsHeading: resultsHeading,
-		Results:        results,
+		ResultsHeading: view.heading,
+		Results:        view.lines,
 		RetrievalHints: hints,
 	}
+}
+
+// The visible rows and their evidence travel together. No second selector
+// reconstructs the display budget for warnings or next actions.
+type resultView struct {
+	heading, query string
+	lines          []string
+	hits           []*routingv1.SearchHit
+}
+
+func renderResults(ctx cliapp.OperationContext, msg *routingv1.QueryResponse) resultView {
+	limit := defaultVisibleHits
+	var query string
+	if ctx != nil {
+		query = ctx.Positional("text")
+		if ctx.BoolFlag("show-all-results") {
+			limit = 0
+		}
+	}
+	var view resultView
+	groups := msg.GetGroups()
+	ranked := msg.GetReranked() && len(msg.GetRanked()) > 0
+	if len(msg.GetQueryParts()) > 0 || len(msg.GetCorrectionCandidates()) > 0 {
+		view = renderTaskParts(msg, limit)
+		view.heading = "Task evidence by request part"
+		if len(msg.GetQueryParts()) == 0 {
+			view.heading = "Possible entity corrections (not verified)"
+		}
+	} else {
+		hits := allResponseHits(msg)
+		exact := promoteExact(query, hits)
+		if !exact && !ranked {
+			view = renderGroupsAfter(groups, limit, nil)
+			view.heading = "Results by provider"
+			view.query = query
+			return view
+		}
+		view.hits = hits
+		if limit > 0 && len(hits) > limit {
+			view.hits = hits[:limit]
+		}
+		if exact {
+			view.heading = "Direct entity match"
+			for i, hit := range view.hits {
+				line := formatHit(i+1, hit)
+				if detail := hitDegradationDetail(hit, groups); detail != "" {
+					line += " — provider coverage degraded: " + detail
+				}
+				view.lines = append(view.lines, line)
+			}
+		} else {
+			view.heading = fmt.Sprintf("Unified ranking (reranked across providers; ordered by %s)", orderedBy(msg))
+			view.lines = renderRanked(view.hits, groups)
+		}
+		if omitted := len(hits) - len(view.hits); omitted > 0 {
+			view.lines = append(view.lines, fmt.Sprintf("… %d additional unique returned hit(s) omitted; use --show-all-results to display them", omitted))
+		}
+		if !exact && (limit == 0 || ctx != nil && ctx.BoolFlag("explain")) {
+			view.lines = append(view.lines, "", "Provenance by provider:")
+			view.lines = append(view.lines, renderGroupSummaries(groups)...)
+		}
+		if exact && !ranked {
+			for _, g := range groups {
+				if g.GetProviderId() == subscriberProviderID {
+					view.lines = append(view.lines, renderGroupSummaries([]*routingv1.ProviderResultGroup{g})...)
+				}
+			}
+			view.query = query
+			return view
+		}
+	}
+	view.query = query
+	for _, g := range groups {
+		if g.GetProviderId() == subscriberProviderID {
+			private := renderGroupsAfter([]*routingv1.ProviderResultGroup{g}, limit, view.hits)
+			view.lines = append(view.lines, "")
+			view.lines = append(view.lines, private.lines...)
+			view.hits = append(view.hits, private.hits...)
+			break
+		}
+	}
+	return view
 }
 
 // taskContinuationHint identifies one explicit task-part coverage gap. It does
@@ -240,19 +297,20 @@ func taskContinuationHint(msg *routingv1.QueryResponse) string {
 	return ""
 }
 
-var programName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$`)
+var programName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*\.[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // A preparation read is a concrete next step, never an inferred authorization
 // to execute a retrieved program. Validate identifiers before printing shell text.
-func operationHintForHit(hit *routingv1.SearchHit) []string {
-	if hit == nil || hit.GetConfidence().GetWeak() || hit.GetProviderId() != "program-runtime.library" || !programName.MatchString(hit.GetId()) {
-		return nil
+func operationHintForHit(hit *routingv1.SearchHit) string {
+	if hit == nil || hit.GetConfidence().GetWeak() || hit.GetProviderId() != "program-runtime.library" ||
+		len(hit.GetId()) > 256 || !programName.MatchString(hit.GetId()) {
+		return ""
 	}
-	lines := []string{"", "Inspect the program contract and required skill:"}
+	hint := "Inspect the candidate program contract and required skill: `program-runtime library run program-runtime.prepare-operation --input name=" + hit.GetId() + "`"
 	if usage, ok := libraryUsage(hit); ok {
-		lines = append(lines, fmt.Sprintf("  recorded usage: %d", usage))
+		hint += fmt.Sprintf(" (recorded usage: %d)", usage)
 	}
-	return append(lines, "  program-runtime library run program-runtime.prepare-operation --input name="+hit.GetId())
+	return hint
 }
 
 func libraryUsage(hit *routingv1.SearchHit) (int64, bool) {
@@ -260,7 +318,7 @@ func libraryUsage(hit *routingv1.SearchHit) (int64, bool) {
 		return 0, false
 	}
 	value, ok := hit.GetMetadata().GetFields()["usage"]
-	if !ok || value == nil || value.GetKind() == nil {
+	if _, numeric := value.GetKind().(*structpb.Value_NumberValue); !ok || !numeric {
 		return 0, false
 	}
 	if number := value.GetNumberValue(); number >= 0 && number == float64(int64(number)) {
@@ -289,12 +347,20 @@ func renderGroups(groups []*routingv1.ProviderResultGroup) []string {
 }
 
 func renderGroupsLimit(groups []*routingv1.ProviderResultGroup, maxHits int) []string {
+	return renderGroupsAfter(groups, maxHits, nil).lines
+}
+
+func renderGroupsAfter(groups []*routingv1.ProviderResultGroup, maxHits int, prior []*routingv1.SearchHit) resultView {
+	var visible []*routingv1.SearchHit
 	if len(groups) == 0 {
-		return []string{"(no providers matched — pass --type, --all, or --group)"}
+		return resultView{lines: []string{"(no providers matched — pass --type, --all, or --group)"}}
 	}
 	out := make([]string, 0, len(groups)*3)
-	shown, total := 0, len(deduplicateHits(flattenGroupHits(groups)))
-	seen := make(map[string]struct{}, total)
+	seen := make(map[string]struct{}, len(prior))
+	for _, hit := range prior {
+		seen[hitDedupeKey(hit)] = struct{}{}
+	}
+	shown := len(seen)
 	for _, g := range groups {
 		if g == nil {
 			continue
@@ -330,13 +396,14 @@ func renderGroupsLimit(groups []*routingv1.ProviderResultGroup, maxHits int) []s
 		}
 		for i, hit := range hits {
 			out = append(out, formatHit(i+1, hit))
+			visible = append(visible, hit)
 			shown++
 		}
 	}
-	if total > shown {
+	if total := len(seen); total > shown {
 		out = append(out, fmt.Sprintf("… %d additional unique returned hit(s) omitted; use --show-all-results to display them", total-shown))
 	}
-	return out
+	return resultView{lines: out, hits: visible}
 }
 
 func providerGroupDegradation(group *routingv1.ProviderResultGroup) string {
@@ -394,25 +461,13 @@ func renderGroupSummaries(groups []*routingv1.ProviderResultGroup) []string {
 // renderRanked renders the unified, cross-provider ranked list (Phase 6). Each
 // line carries the rerank score plus the owning provider/leaf so a result is
 // both comparably ranked and traceable to where it came from.
-func renderRanked(hits []*routingv1.SearchHit) []string {
-	return renderRankedLimit(hits, 0)
-}
-
-func renderRankedLimit(hits []*routingv1.SearchHit, maxHits int, groupSets ...[]*routingv1.ProviderResultGroup) []string {
-	hits = deduplicateHits(hits)
+func renderRanked(hits []*routingv1.SearchHit, groupSets ...[]*routingv1.ProviderResultGroup) []string {
 	if len(hits) == 0 {
 		return []string{"(no results)"}
 	}
-	shown := len(hits)
-	if maxHits > 0 && shown > maxHits {
-		shown = maxHits
-	}
-	out := make([]string, 0, shown+1)
-	for i, hit := range hits[:shown] {
-		title := strings.TrimSpace(hit.GetTitle())
-		if title == "" {
-			title = hit.GetId()
-		}
+	out := make([]string, 0, len(hits)+1)
+	for i, hit := range hits {
+		title := displayTitle(hit)
 		line := fmt.Sprintf("%d. %s", i+1, truncate(title, 110))
 		if snippet := truncate(hit.GetSnippet(), 56); snippet != "" {
 			line += " — " + snippet
@@ -425,19 +480,13 @@ func renderRankedLimit(hits []*routingv1.SearchHit, maxHits int, groupSets ...[]
 		}
 		out = append(out, line)
 	}
-	if len(hits) > shown {
-		out = append(out, fmt.Sprintf("… %d additional unique returned hit(s) omitted; use --show-all-results to display them", len(hits)-shown))
-	}
 	return out
 }
 
 // formatHit renders one SearchHit with its provenance (provider + path/id) so
 // every result is traceable to where it came from.
 func formatHit(n int, hit *routingv1.SearchHit) string {
-	title := strings.TrimSpace(hit.GetTitle())
-	if title == "" {
-		title = hit.GetId()
-	}
+	title := displayTitle(hit)
 	line := fmt.Sprintf("    %d. %s", n, truncate(title, 110))
 	if snippet := truncate(hit.GetSnippet(), 56); snippet != "" {
 		line += " — " + snippet

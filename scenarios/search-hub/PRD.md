@@ -27,11 +27,11 @@
 - [ ] OT-P0-004 | Operator-friendly output | CLI names the corpora searched, per-corpus counts, expansion hints (`--all`/`--type`/`--limit`), and provenance on every hit; `--json` shape is stable for scripting.
 - [ ] OT-P0-005 | Routing accuracy (make-or-break) | Against the composed `router.routing` suite, automatic routing reports retained pass rate plus **routing precision** and **retrieval recall**; the target remains **recall@K ≥ 0.85** and `--type`/`--all` always override. Current live evidence is below target and is recorded rather than hidden.
 - [ ] OT-P0-006 | Thin-router boundary held | Architectural tests prove no qdrant import / no corpus tables, and that adding a fixture provider requires only a registry row (no router source change).
-- [ ] OT-P0-007 | Bounded description retrieval | Automatic routing retrieves a bounded provider-description shortlist through the shared embedding contract, persists descriptor vectors with model metadata, and names `routing_index_unavailable` when it falls back to deterministic relevance-scored enumeration.
+- [x] OT-P0-007 | Bounded description retrieval | Automatic routing retrieves a bounded provider-description shortlist through the shared embedding contract, persists descriptor vectors with model metadata, and names `routing_index_unavailable` when it falls back to deterministic relevance-scored enumeration.
 
 ### 🟠 P1 – Should have post-launch
 - [ ] OT-P1-001 | Unified cross-provider ranking | Cross-encoder/LLM reranker fuses heterogeneous candidates into one comparable ranked list; rerank-on vs rerank-off MRR reported to justify its cost. Falls back to by-provider grouping + `degraded` flag when the reranker is unavailable.
-- [ ] OT-P1-002 | Measurement backbone | Per-query telemetry (classified types, providers hit, counts, latency p50/p95, zero-result rate, and degradation reasons); insights surface under-utilized providers and zero-result queries, with declared zero-yield and corpus-validation measures.
+- [x] OT-P1-002 | Measurement backbone | Per-query telemetry (classified types, providers hit, counts, latency p50/p95, zero-result rate, and degradation reasons); insights surface under-utilized providers and zero-result queries, with declared zero-yield and corpus-validation measures.
 - [ ] OT-P1-003 | All live providers federated | cli-health.commands, ui-health.surfaces/.widgets, swarm-manager.records/.backlog/.initiative, prompt-manager.skill/.action, knowledge-observatory.docs (when its cutover lands) registered. Code and descriptor coverage exists; live registration/suite certification remains pending.
 - [ ] OT-P1-004 | Gap corpora tracked | Every corpus with no search yet (scenarios, resources, code, contracts, runs, git-provenance, requirements, config, domain-map, metrics) is a `CAPABILITY_GAP` registry stub visible in `providers list`/`status` as the live Track-A checklist.
 - [ ] OT-P1-005 | Search UI | Query box, bucket/type facets, expand-search, per-result provenance + provider freshness, loading/error/empty states. Focused UI coverage exists; scenario-level certification remains pending.
@@ -51,7 +51,7 @@
 - Non-goals / guardrails: does NOT index/cache corpus content, does NOT create `packages/ai-go/search` (the KO cutover plan does), does NOT build the gap providers themselves (their home scenarios do), does NOT remove or alter any scenario's existing search.
 
 ## 🤝 Dependencies & Launch Plan
-- Required resources: `ollama` (classifier + reranker). Storage is SQLite (embedded, no external database service required).
+- Core discovery uses embedded SQLite. Semantic retrieval and ranking can use Qdrant, Ollama and the reranker when available. Starting Search Hub leaves those shared services under their own lifecycle management.
 - Scenario dependencies (soft, degrade-if-absent): `cli-health`, `ui-health`, `swarm-manager`, `knowledge-observatory`, `prompt-manager`.
 - Operational risks: classifier mis-routing (mitigate: widen-on-uncertainty + measured recall gate); fan-out latency (bounded concurrency + per-provider timeout + partial results); data accretion (architectural test).
 - Launch sequencing: registry → explicit-type fan-out (useful from here) → classifier → rerank → metrics → register all live + stub gaps → UI/validation. Functional and useful from explicit-type federation onward.

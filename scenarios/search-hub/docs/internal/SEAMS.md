@@ -270,8 +270,8 @@ Production wiring: `main.go` and sqlite tests pass a real `*sql.DB`; the notes s
 | | |
 |---|---|
 | **Seam** | Call-time resolution of a provider's live base URL for the control plane |
-| **Interface** | `internal/control/client.go::URLResolver.ResolveScenarioURL(ctx, scenarioID)` — the same shape the routing/eval domains use. Production: `control.DiscoveryResolver` (wraps `api-core/discovery`, no caching, so a restarted/re-ported provider is always reached). |
-| **Production wiring** | The Phase-6 sweep constructs `control.NewClient(control.NewDiscoveryResolver())`; the scenario_id comes from the descriptor's `reindex_endpoint`/`config_endpoint`. |
+| **Interface** | `internal/control/client.go::URLResolver.ResolveScenarioURL(ctx, scenarioID)` — the same shape the routing/eval domains use. Production uses `httpc.ScenarioResolver` and API Core’s shared resolver. A changed port becomes visible on invalidation or cache expiry. |
+| **Production wiring** | The Phase-6 sweep constructs `control.NewClient(httpc.ScenarioResolver{})`; the scenario_id comes from the descriptor's `reindex_endpoint`/`config_endpoint`. |
 | **Test fake** | `internal/control/client_test.go::fakeResolver` (canned URL + recorded scenario id). |
 | **Why it exists** | Provider ports are lifecycle-allocated and dynamic, so the control client must resolve the live URL per call rather than hardcode it — identical to the public read path. |
 
@@ -365,15 +365,16 @@ Production wiring: `main.go` and sqlite tests pass a real `*sql.DB`; the notes s
 | **Test fake** | `internal/routing/router_test.go::fakeReranker` drives router degradation, timeout, circuit-breaker, and half-open recovery. `internal/routing/reranker_chain_test.go::stubSharedReranker` drives adapter mapping and shared-chain preference/fallback. |
 | **Why it exists** | Search Hub owns how heterogeneous provider hits are fused into its proto `SearchHit` shape, but TEI/Ollama client logic belongs in the shared AI search package. The seam keeps query failure semantics local: rerank failures degrade to by-provider grouping instead of failing the query. |
 
-### ollama.Generate / Available (the one gateway to the local LLM)
+### Local AI Gateway inference
 
-| | |
-|---|---|
-| **Seam** | The transport to the shared Ollama daemon for Search Hub-local LLM callers. Callers seam at their own `generateFn` field; this package owns the `resource-ollama gateway` shell, envelope unwrap, and think-block handling. |
-| **Interface** | `internal/ollama`: `Generate(ctx, model, prompt, maxTokens)`, `Available(ctx)`, `UnwrapResponse`, `StripThink`, `ExtractJSONObject`. |
-| **Production wiring** | No interactive routing classifier is wired; automatic provider selection uses the active retrieval strategy. `corpusgen.NewOllamaInverter` uses `ollama.Generate`. Production rerank uses the shared `ai-go/search` chain, whose LLM fallback is owned by AI Gateway; the older local `OllamaReranker` is not the routing module's default. |
-| **Test fake** | Each caller injects a deterministic `generateFn`; `internal/ollama/gateway_test.go` covers the envelope/think/JSON helpers directly. |
-| **Why it exists** | Corpus inversion uses the governed local gateway. The older local reranker remains a tested adapter, while production rerank uses the shared AI search chain. The retired classifier is not a caller. |
+`internal/aigateway.NewLocalRun` sends a typed request to the verified local
+Gateway route with confidential privacy provenance. The caller supplies the
+role, instruction, schema and source data. Unvalidated replies fail closed.
+
+The shared reranker chain uses `routing.gatewayJudge` for a positional score
+vector. Corpus inversion uses `NewTextGenerator` for a string. See
+`routing/reranker_gateway_test.go` and `corpusgen/inverter_gateway_test.go`
+for the Connect fixtures that check the requests.
 
 ## Adding a new seam
 

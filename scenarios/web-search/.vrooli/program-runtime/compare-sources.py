@@ -39,7 +39,7 @@ try:
                 envelope["signals"]["unresolved"].append(cell["cell_id"])
                 envelope["errors"].append({"class":"answer_output_limit","detail":"Answer exceeds comparison handoff; inspect this question individually","where":"act"})
                 continue
-            row={**cell,"brief":brief,"checked_at":meta.get("checkedAt"),"status":meta.get("status"),"abstained":meta.get("abstained",False),"gaps":meta.get("gaps",[])}
+            row={**cell,"brief":brief,"checked_at":meta.get("checkedAt"),"status":meta.get("status"),"abstained":meta.get("abstained",False),"gaps":meta.get("gaps",[]),"recovery":meta.get("recovery",[])}
             envelope["signals"]["answers"].append(row)
             envelope["signals"]["cells"].append(row)
             if meta.get("abstained") or meta.get("status")!="ok" or meta.get("answerKind")!="cited_synthesis":

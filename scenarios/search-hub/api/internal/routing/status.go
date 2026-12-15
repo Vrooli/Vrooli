@@ -3,6 +3,7 @@ package routing
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"search-hub/internal/providers"
 	internalregistry "search-hub/internal/registry"
 
 	registryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/registry"
@@ -22,7 +24,7 @@ import (
 )
 
 const (
-	statusCacheTTL          = 5 * time.Second
+	indexObservationTTL     = 5 * time.Second
 	statusProbeDefault      = 2 * time.Second
 	statusProbeFloor        = 250 * time.Millisecond
 	statusProbeCeiling      = 2 * time.Second
@@ -51,17 +53,12 @@ func (e ErrProviderStatusNotFound) Error() string {
 //
 // It never fails on an individual provider — an unresolvable leaf is reported
 // as unreachable+degraded rather than erroring the whole call. It returns an
-// error only on a registry read failure.
+// error if the registry read fails or the caller cancels.
 func (r *Router) Status(ctx context.Context) (*routingv1.StatusResponse, error) {
-	r.providerBreakers.restore(ctx)
-	r.statusMu.Lock()
-	if r.statusCache != nil && time.Since(r.statusCacheAt) < statusCacheTTL {
-		cached := proto.Clone(r.statusCache).(*routingv1.StatusResponse)
-		r.statusMu.Unlock()
-		return cached, nil
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
-	r.statusMu.Unlock()
-
+	r.providerBreakers.restore(ctx)
 	active, err := r.deps.Lister.List(ctx, internalregistry.ListFilter{
 		State: int32(registryv1.ProviderState_PROVIDER_STATE_ACTIVE),
 	})
@@ -72,6 +69,8 @@ func (r *Router) Status(ctx context.Context) (*routingv1.StatusResponse, error) 
 	// Provider status probes are independent, but the worker pool is bounded by
 	// the same concurrency factor as query fan-out. This keeps a fleet-sized
 	// status read from creating an unbounded goroutine/probe burst.
+	quality := r.providerQuality(ctx, active)
+	caller := callerPartition(ctx)
 	health := make([]*routingv1.ProviderHealth, len(active))
 	workerCount := r.deps.Concurrency
 	if workerCount <= 0 {
@@ -87,15 +86,23 @@ func (r *Router) Status(ctx context.Context) (*routingv1.StatusResponse, error) 
 		go func() {
 			defer wg.Done()
 			for i := range jobs {
-				health[i] = r.providerHealth(ctx, active[i])
+				health[i] = r.providerHealth(ctx, active[i], quality, caller)
 			}
 		}()
 	}
+dispatch:
 	for i := range active {
-		jobs <- i
+		select {
+		case jobs <- i:
+		case <-ctx.Done():
+			break dispatch
+		}
 	}
 	close(jobs)
 	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	resp := &routingv1.StatusResponse{Providers: health}
 	resp.ActiveStrategy = r.strategy.Name
 	resp.Strategies = strategyInfos(r.strategies)
@@ -103,6 +110,13 @@ func (r *Router) Status(ctx context.Context) (*routingv1.StatusResponse, error) 
 	for _, provider := range active {
 		registered[provider.GetProviderId()] = struct{}{}
 	}
+	r.statusMu.Lock()
+	for id := range r.indexObservations {
+		if _, ok := registered[id]; !ok {
+			delete(r.indexObservations, id)
+		}
+	}
+	r.statusMu.Unlock()
 	for providerID, stats := range r.providerBreakers.states() {
 		if _, ok := registered[providerID]; ok {
 			continue
@@ -126,7 +140,7 @@ func (r *Router) Status(ctx context.Context) (*routingv1.StatusResponse, error) 
 			TotalHits:   health[i].GetTotalHits(),
 		}
 		if r.deps.EvalQuality != nil {
-			if evidence, evidenceErr := r.deps.EvalQuality.LatestProviderEval(ctx, p.GetProviderId()); evidenceErr == nil {
+			if evidence, ok := quality[p.GetProviderId()]; ok {
 				item.SuitePresent = evidence.SuitePresent
 				item.NextAction = incubatingNextAction(evidence)
 			}
@@ -142,17 +156,21 @@ func (r *Router) Status(ctx context.Context) (*routingv1.StatusResponse, error) 
 	resp.ClassifierAvailable = false
 	resp.RerankerAvailable = r.deps.Reranker != nil && r.deps.Reranker.Available(ctx)
 	resp.RerankerLeg = activeRerankerLeg(ctx, r.deps.Reranker)
-	open, breached, err := r.CircuitOpenQuorum(ctx)
-	if err != nil {
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	resp.CircuitOpenShare = open
+	// Compute the quorum from the states actually reported in this response.
 	resp.CircuitOpenQuorum = CircuitOpenQuorumThreshold
-	resp.FederationDegraded = breached
-	r.statusMu.Lock()
-	r.statusCache = proto.Clone(resp).(*routingv1.StatusResponse)
-	r.statusCacheAt = time.Now()
-	r.statusMu.Unlock()
+	if len(health) > 0 {
+		open := 0
+		for _, h := range health {
+			if h.GetCircuitState() == "open" {
+				open++
+			}
+		}
+		resp.CircuitOpenShare = float64(open) / float64(len(health))
+		resp.FederationDegraded = resp.CircuitOpenShare >= CircuitOpenQuorumThreshold
+	}
 	return resp, nil
 }
 
@@ -173,17 +191,23 @@ func (r *Router) ProviderStatus(ctx context.Context, providerID string) (*routin
 	if len(active) != 1 || active[0].GetProviderId() != providerID {
 		return nil, ErrProviderStatusNotFound{ProviderID: providerID}
 	}
+	health := r.providerHealth(ctx, active[0], r.providerQuality(ctx, active), "")
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return &routingv1.ProviderStatusResponse{
 		ProviderId: providerID,
-		Health:     r.providerHealth(ctx, active[0]),
+		Health:     health,
 		ObservedAt: timestamppb.New(r.deps.Now().UTC()),
 	}, nil
 }
 
-func strategyInfos(catalog map[string]RetrievalStrategy) []*routingv1.RetrievalStrategyInfo {
+func strategyInfos(catalog map[string]compiledStrategy) []*routingv1.RetrievalStrategyInfo {
 	items := make([]RetrievalStrategy, 0, len(catalog))
 	for _, strategy := range catalog {
-		items = append(items, strategy)
+		if strategy.policyErr == nil {
+			items = append(items, strategy.RetrievalStrategy)
+		}
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].Name < items[j].Name })
 	result := make([]*routingv1.RetrievalStrategyInfo, 0, len(items))
@@ -214,7 +238,7 @@ func activeRerankerLeg(ctx context.Context, reranker Reranker) string {
 // path, probes the provider-declared status endpoint for index age. The probe
 // is deliberately absent from Query, so status inspection cannot add query
 // latency or turn Search Hub into the owner of provider corpus state.
-func (r *Router) providerHealth(ctx context.Context, p *registryv1.ProviderDescriptor) *routingv1.ProviderHealth {
+func (r *Router) providerHealth(ctx context.Context, p *registryv1.ProviderDescriptor, quality map[string]EvalQualityEvidence, fleetCaller string) *routingv1.ProviderHealth {
 	h := &routingv1.ProviderHealth{ProviderId: p.GetProviderId(), AutomaticEligible: true, Stuck: proto.Bool(false), Lifecycle: lifecycleName(p.GetLifecycle()), DeclaredAt: p.GetDeclaredAt()}
 	budget := effectiveFreshnessBudget(p)
 	h.FreshnessBudget = budget.String()
@@ -232,20 +256,18 @@ func (r *Router) providerHealth(ctx context.Context, p *registryv1.ProviderDescr
 		h.AutomaticExclusionReason = fmt.Sprintf("lifecycle=%s; explicit selector required", lifecycleName(lifecycle))
 	}
 	if r.deps.EvalQuality != nil {
-		if evidence, err := r.deps.EvalQuality.LatestProviderEval(ctx, p.GetProviderId()); err == nil {
-			if evidence.EvidenceAvailable {
-				if reason := automaticEvidenceExclusion(evidence); reason != "" {
-					h.AutomaticEligible = false
-					h.AutomaticExclusionReason = "evidence: " + reason
-				}
-			}
-			if evidence.Fresh && !evidence.Degraded && QualityJunkLeak(evidence.MaxGibberishScore, evidence.MeanStrongTop1) && !h.QualityGateOptedOut {
-				h.AutomaticEligible = false
-				h.QualityWithheld = true
-				h.QualityEvidenceRunId = evidence.RunID
-				h.QualityWithheldReason = fmt.Sprintf("withheld (junk leak): gibberish=%.3f exceeds strongest real=%.3f by at least %.3f", evidence.MaxGibberishScore, evidence.MeanStrongTop1, QualityJunkLeakMargin)
-				h.AutomaticExclusionReason = h.QualityWithheldReason + "; run=" + evidence.RunID
-			}
+		if evidence, ok := quality[p.GetProviderId()]; !ok {
+			h.AutomaticEligible = false
+			h.AutomaticExclusionReason = "quality evidence unavailable"
+		} else if reason := automaticEvidenceExclusion(evidence); reason != "" {
+			h.AutomaticEligible = false
+			h.AutomaticExclusionReason = "evidence: " + reason
+		} else if evidence.leaksJunk() && !h.QualityGateOptedOut {
+			h.AutomaticEligible = false
+			h.QualityWithheld = true
+			h.QualityEvidenceRunId = evidence.RunID
+			h.QualityWithheldReason = fmt.Sprintf("withheld (junk leak): gibberish=%.3f exceeds strongest real=%.3f by at least %.3f", evidence.MaxGibberishScore, evidence.MeanStrongTop1, QualityJunkLeakMargin)
+			h.AutomaticExclusionReason = h.QualityWithheldReason + "; run=" + evidence.RunID
 		}
 	}
 	r.providerBreakers.clearExpiredProbation(p.GetProviderId(), r.deps.Now())
@@ -257,7 +279,7 @@ func (r *Router) providerHealth(ctx context.Context, p *registryv1.ProviderDescr
 	if h.Demoted {
 		h.AutomaticEligible = false
 		deadline := r.providerBreakers.demotionDeadline(p.GetProviderId())
-		if stats != nil && !deadline.IsZero() && !r.deps.Now().Before(deadline) && !stats.probation {
+		if h.AutomaticExclusionReason == "" && stats != nil && !deadline.IsZero() && !r.deps.Now().Before(deadline) && !stats.probation {
 			h.AutomaticEligible = true
 			h.AutomaticExclusionReason = "graded-empty demotion decay elapsed; next automatic route is a recovery probe"
 		}
@@ -297,7 +319,8 @@ func (r *Router) providerHealth(ctx context.Context, p *registryv1.ProviderDescr
 		return h
 	}
 
-	if _, err := r.deps.Resolver.ResolveScenarioURL(ctx, hj.GetScenarioId()); err != nil {
+	base, err := r.deps.Resolver.ResolveScenarioURL(ctx, hj.GetScenarioId())
+	if err != nil {
 		h.Reachable = false
 		h.Degraded = true
 		h.Reachability = fmt.Sprintf("scenario %q unreachable: %s", hj.GetScenarioId(), oneLine(err.Error()))
@@ -307,7 +330,7 @@ func (r *Router) providerHealth(ctx context.Context, p *registryv1.ProviderDescr
 
 	h.Reachable = true
 	h.Reachability = "endpoint resolved"
-	snapshot := r.probeIndexStatus(ctx, p)
+	snapshot := r.probeIndexStatus(ctx, p, base, fleetCaller)
 	h.IndexAge, h.PointCount = snapshot.age, snapshot.documents
 	h.ActiveGeneration, h.SourceFiles = snapshot.generation, snapshot.sourceFiles
 	h.SemanticCards, h.GraphFacts = snapshot.semanticCards, snapshot.graphFacts
@@ -322,23 +345,36 @@ func (r *Router) providerHealth(ctx context.Context, p *registryv1.ProviderDescr
 		h.DegradedStages = append(h.DegradedStages, "provider_status_unavailable")
 	}
 	state := strings.ToLower(snapshot.state)
-	if (state != "" && !strings.Contains(state, "ready") && state != "healthy") || len(snapshot.degraded) > 0 {
+	ready := state == "ready" || state == "healthy" || strings.HasSuffix(state, "_state_ready")
+	if (state != "" && !ready) || len(snapshot.degraded) > 0 {
 		h.Degraded = true
 	}
-	if strings.Contains(state, "unavailable") || strings.Contains(state, "stale") {
+	stale := IsStaleIndexState(state)
+	if strings.Contains(state, "unavailable") || stale {
 		h.AutomaticEligible = false
 		h.AutomaticExclusionReason = "provider index state: " + snapshot.state
 	}
 	lastIndexedAt := snapshot.timestamp
 	if !lastIndexedAt.IsZero() {
 		h.LastIndexedAt = timestamppb.New(lastIndexedAt)
-		age := r.deps.Now().Sub(lastIndexedAt)
+		age := max(time.Duration(0), r.deps.Now().Sub(lastIndexedAt))
+		h.IndexAge = age.Round(time.Second).String()
 		if age > budget {
+			stale = true
 			h.AutomaticEligible = false
 			h.AutomaticExclusionReason = fmt.Sprintf("stale index: age=%s exceeds freshness budget=%s", age.Round(time.Second), budget)
 		}
 	}
+	if stale {
+		h.Degraded = true
+		h.DegradedStages = append(h.DegradedStages, "provider_index_stale")
+	}
 	return h
+}
+
+// IsStaleIndexState recognizes plain and enum-prefixed owner status values.
+func IsStaleIndexState(state string) bool {
+	return strings.Contains(strings.ToLower(state), "stale")
 }
 
 func effectiveFreshnessBudget(p *registryv1.ProviderDescriptor) time.Duration {
@@ -408,7 +444,21 @@ type providerIndexSnapshot struct {
 	drifted       bool
 }
 
-func (r *Router) probeIndexStatus(ctx context.Context, p *registryv1.ProviderDescriptor) providerIndexSnapshot {
+// A fleet read can reuse only a successful index measurement. Eligibility,
+// registration, reachability, age and circuit state are live decisions.
+// A selected-provider read passes an empty fleetCaller and always probes.
+type indexObservation struct {
+	binding  indexBinding
+	at       time.Time
+	snapshot providerIndexSnapshot
+}
+
+type indexBinding struct {
+	caller, base, field string
+	endpoint            [32]byte
+}
+
+func (r *Router) probeIndexStatus(ctx context.Context, p *registryv1.ProviderDescriptor, base, fleetCaller string) providerIndexSnapshot {
 	result := providerIndexSnapshot{}
 	hj := p.GetStatusEndpoint().GetHttpJson()
 	if hj == nil {
@@ -419,11 +469,49 @@ func (r *Router) probeIndexStatus(ctx context.Context, p *registryv1.ProviderDes
 		result.age = "unreported: status probe transport unavailable"
 		return result
 	}
-	base, err := r.deps.Resolver.ResolveScenarioURL(ctx, hj.GetScenarioId())
+	if hj.GetScenarioId() != p.GetEndpoint().GetHttpJson().GetScenarioId() {
+		resolved, err := r.deps.Resolver.ResolveScenarioURL(ctx, hj.GetScenarioId())
+		if err != nil {
+			return providerIndexSnapshot{age: fmt.Sprintf("unreported: status endpoint unreachable: %s", oneLine(err.Error()))}
+		}
+		base = resolved
+	}
+	fresh := fleetCaller == ""
+	if fresh {
+		fleetCaller = callerPartition(ctx)
+	}
+	raw, err := (proto.MarshalOptions{Deterministic: true}).Marshal(hj)
 	if err != nil {
-		result.age = fmt.Sprintf("unreported: status endpoint unreachable: %s", oneLine(err.Error()))
+		return providerIndexSnapshot{age: "unreported: invalid status endpoint"}
+	}
+	id := p.GetProviderId()
+	binding := indexBinding{caller: fleetCaller, base: base, field: p.GetIndexTimestampField(), endpoint: sha256.Sum256(raw)}
+	now := r.deps.Now()
+	r.statusMu.Lock()
+	previous, ok := r.indexObservations[id]
+	r.statusMu.Unlock()
+	if elapsed := now.Sub(previous.at); !fresh && ok && previous.binding == binding && elapsed >= 0 && elapsed < indexObservationTTL {
+		return previous.snapshot
+	}
+	result = r.readIndexStatus(ctx, p, base)
+	if ctx.Err() != nil {
 		return result
 	}
+	r.statusMu.Lock()
+	defer r.statusMu.Unlock()
+	if !r.indexObservations[id].at.After(now) {
+		if result.timestamp.IsZero() {
+			delete(r.indexObservations, id)
+		} else {
+			r.indexObservations[id] = indexObservation{binding: binding, at: now, snapshot: result}
+		}
+	}
+	return result
+}
+
+func (r *Router) readIndexStatus(ctx context.Context, p *registryv1.ProviderDescriptor, base string) providerIndexSnapshot {
+	var result providerIndexSnapshot
+	hj := p.GetStatusEndpoint().GetHttpJson()
 	body := strings.TrimSpace(hj.GetBodyTemplate())
 	if body == "" {
 		body = "{}"
@@ -433,14 +521,12 @@ func (r *Router) probeIndexStatus(ctx context.Context, p *registryv1.ProviderDes
 	started := time.Now()
 	defer func() { r.observeStatusProbe(p.GetProviderId(), time.Since(started)) }()
 	url := strings.TrimRight(base, "/") + hj.GetPath()
-	req, err := http.NewRequestWithContext(probeCtx, httpMethod(hj.GetMethod()), url, bytes.NewReader([]byte(body)))
+	req, err := http.NewRequestWithContext(probeCtx, providers.HTTPMethod(hj.GetMethod()), url, bytes.NewReader([]byte(body)))
 	if err != nil {
 		result.age = fmt.Sprintf("unreported: status request invalid: %s", oneLine(err.Error()))
 		return result
 	}
-	for key, value := range hj.GetHeaders() {
-		req.Header.Set(key, value)
-	}
+	providers.ApplyHeaders(req, hj.GetHeaders())
 	resp, err := r.deps.Doer.Do(req)
 	if err != nil {
 		result.age = fmt.Sprintf("unreported: status probe failed: %s", oneLine(err.Error()))
@@ -456,43 +542,22 @@ func (r *Router) probeIndexStatus(ctx context.Context, p *registryv1.ProviderDes
 		result.age = fmt.Sprintf("unreported: status response unreadable: %s", oneLine(err.Error()))
 		return result
 	}
-	readProviderIndexFields(raw, &result)
-	field := strings.TrimSpace(p.GetIndexTimestampField())
-	var timestamp time.Time
-	var pointCount int64
-	var ok bool
-	if field == "" {
-		// Legacy providers without a declared timestamp retain the key-sniff
-		// compatibility path. A declared field is authoritative and must fail
-		// closed when absent or malformed; another familiar key is not evidence
-		// for the provider's declared freshness contract.
-		if r.deps.Logger != nil {
-			r.deps.Logger.Printf("provider %q has no declared index timestamp field; using legacy key-sniff fallback", p.GetProviderId())
-		}
-		timestamp, pointCount, ok = parseIndexStatus(raw)
-	} else {
-		timestamp, pointCount, ok = parseDeclaredIndexStatus(raw, field)
-	}
-	if !ok {
-		result.age, result.documents = "unreported: status response has no usable declared index timestamp", pointCount
-		return result
-	}
-	age := r.deps.Now().Sub(timestamp)
-	if age < 0 {
-		age = 0
-	}
-	result.age, result.timestamp = age.Round(time.Second).String(), timestamp
+	status := providers.DecodeIndexStatus(raw, p.GetIndexTimestampField())
+	readProviderIndexFields(status.Fields, &result)
 	if result.documents == 0 {
-		result.documents = pointCount
+		result.documents = status.PointCount
+	}
+	if status.Timestamp.IsZero() {
+		result.age = "unreported: status response has no usable declared index timestamp"
+	} else if status.Timestamp.After(r.deps.Now()) {
+		result.age = "unreported: provider index timestamp is in the future"
+	} else {
+		result.timestamp = status.Timestamp
 	}
 	return result
 }
 
-func readProviderIndexFields(raw []byte, result *providerIndexSnapshot) {
-	var payload map[string]any
-	if result == nil || json.Unmarshal(raw, &payload) != nil {
-		return
-	}
+func readProviderIndexFields(payload map[string]any, result *providerIndexSnapshot) {
 	result.generation = firstStatusString(payload, "activeGeneration", "active_generation")
 	result.state = firstStatusString(payload, "state", "indexState", "index_state")
 	result.documents = firstStatusInt(payload, "searchDocuments", "search_documents", "indexedCount", "indexed_count")
@@ -616,100 +681,4 @@ func (r *Router) observeStatusProbe(providerID string, latency time.Duration) {
 	} else {
 		r.probeLatencies[providerID] = latency
 	}
-}
-
-func httpMethod(method registryv1.HttpMethod) string {
-	switch method {
-	case registryv1.HttpMethod_HTTP_METHOD_GET:
-		return http.MethodGet
-	default:
-		return http.MethodPost
-	}
-}
-
-func parseIndexStatus(raw []byte) (time.Time, int64, bool) {
-	var payload map[string]any
-	if err := json.Unmarshal(raw, &payload); err != nil {
-		return time.Time{}, 0, false
-	}
-	return parseIndexStatusMap(payload)
-}
-
-func parseDeclaredIndexStatus(raw []byte, field string) (time.Time, int64, bool) {
-	var payload map[string]any
-	if err := json.Unmarshal(raw, &payload); err != nil {
-		return time.Time{}, 0, false
-	}
-	field = strings.TrimSpace(field)
-	if field == "" {
-		return time.Time{}, 0, false
-	}
-	var value any = payload
-	for _, part := range strings.Split(field, ".") {
-		object, ok := value.(map[string]any)
-		if !ok {
-			return time.Time{}, 0, false
-		}
-		value, ok = object[part]
-		if !ok {
-			return time.Time{}, 0, false
-		}
-	}
-	timestamp, ok := parseTimestamp(value)
-	return timestamp, 0, ok
-}
-
-func parseIndexStatusMap(payload map[string]any) (time.Time, int64, bool) {
-	var pointCount int64
-	for _, key := range []string{"point_count", "pointCount", "indexed_count", "indexedCount", "document_count", "documentCount"} {
-		if value, ok := payload[key].(float64); ok {
-			pointCount = int64(value)
-			break
-		}
-	}
-	for _, key := range []string{"last_indexed_at", "lastIndexedAt", "last_index_at", "lastIndexAt", "index_updated_at", "indexUpdatedAt", "indexed_at", "indexedAt", "last_reindex_at", "lastReindexAt"} {
-		if value, ok := payload[key]; ok {
-			if timestamp, ok := parseTimestamp(value); ok {
-				return timestamp, pointCount, true
-			}
-		}
-	}
-	for _, key := range []string{"status", "index", "data"} {
-		if nested, ok := payload[key].(map[string]any); ok {
-			if timestamp, nestedCount, found := parseIndexStatusMap(nested); found {
-				if pointCount == 0 {
-					pointCount = nestedCount
-				}
-				return timestamp, pointCount, true
-			}
-		}
-	}
-	return time.Time{}, pointCount, false
-}
-
-func parseTimestamp(value any) (time.Time, bool) {
-	switch value := value.(type) {
-	case string:
-		for _, layout := range []string{time.RFC3339Nano, time.RFC3339, "2006-01-02 15:04:05Z07:00"} {
-			if timestamp, err := time.Parse(layout, value); err == nil {
-				return timestamp, true
-			}
-		}
-		if unix, err := strconv.ParseInt(value, 10, 64); err == nil {
-			if unix > 1e12 {
-				return time.UnixMilli(unix).UTC(), true
-			}
-			if unix > 1e9 {
-				return time.Unix(unix, 0).UTC(), true
-			}
-		}
-	case float64:
-		if value > 1e12 {
-			return time.UnixMilli(int64(value)).UTC(), true
-		}
-		if value > 1e9 {
-			return time.Unix(int64(value), 0).UTC(), true
-		}
-	}
-	return time.Time{}, false
 }

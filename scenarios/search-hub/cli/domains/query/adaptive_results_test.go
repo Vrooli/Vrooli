@@ -86,7 +86,7 @@ func TestTaskViewShowsPerPartEvidenceAndCoverage(t *testing.T) {
 		"searched; no candidates returned (derived segment)",
 		"provider degraded; coverage incomplete (derived segment)",
 		"provider timeout",
-		"same candidate shown above: HealthCard surface (ui-health.surfaces)",
+		"same candidate shown above: #1",
 	} {
 		if !strings.Contains(got, expected) {
 			t.Fatalf("task view missing %q:\n%s", expected, got)
@@ -145,7 +145,7 @@ func TestTaskHitBudgetPreservesStatusForEveryPart(t *testing.T) {
 		},
 	)
 	msg := &routingv1.QueryResponse{Groups: []*routingv1.ProviderResultGroup{group}, QueryParts: parts}
-	got := strings.Join(renderTaskParts(msg, defaultVisibleHits), "\n")
+	got := strings.Join(renderTaskParts(msg, defaultVisibleHits).lines, "\n")
 	for _, expected := range []string{
 		"Later missing requirement — not routed",
 		"multiple owners have similar evidence; owner is ambiguous",
@@ -180,24 +180,24 @@ func TestTaskPartShowsAllDistinctReferencedHitsWithinSharedBudget(t *testing.T) 
 			Status: routingv1.QueryPartEvidence_STATUS_CANDIDATES_RETURNED, Evidence: refs,
 		}},
 	}
-	limited := strings.Join(renderTaskParts(msg, defaultVisibleHits), "\n")
+	limited := strings.Join(renderTaskParts(msg, defaultVisibleHits).lines, "\n")
 	if got := strings.Count(limited, "Candidate evidence "); got != defaultVisibleHits {
 		t.Fatalf("default task view rendered %d distinct candidates, want %d:\n%s", got, defaultVisibleHits, limited)
 	}
 	if !strings.Contains(limited, "2 unique evidence hit(s) omitted by shared display budget") {
 		t.Fatalf("task view omitted candidates without an exact per-part count:\n%s", limited)
 	}
-	full := strings.Join(renderTaskParts(msg, 0), "\n")
+	full := strings.Join(renderTaskParts(msg, 0).lines, "\n")
 	if got := strings.Count(full, "Candidate evidence "); got != len(hits) {
 		t.Fatalf("unbounded task view rendered %d candidates, want %d:\n%s", got, len(hits), full)
 	}
 	if strings.Contains(full, "omitted by shared display budget") {
 		t.Fatalf("unbounded task view still omits supported candidates:\n%s", full)
 	}
-	if got := len(visibleResponseHits(queryTextContext{text: "task"}, msg)); got != defaultVisibleHits {
+	if got := len(renderResults(queryTextContext{text: "task"}, msg).hits); got != defaultVisibleHits {
 		t.Fatalf("handoff visible-hit set has %d hits, want the displayed budget %d", got, defaultVisibleHits)
 	}
-	if got := len(visibleResponseHits(queryTextContext{showAllResultsContext: showAllResultsContext{enabled: true}, text: "task"}, msg)); got != len(hits) {
+	if got := len(renderResults(queryTextContext{showAllResultsContext: showAllResultsContext{enabled: true}, text: "task"}, msg).hits); got != len(hits) {
 		t.Fatalf("--show-all-results handoff visible-hit set has %d hits, want %d", got, len(hits))
 	}
 }
@@ -248,10 +248,10 @@ func TestTaskHandoffOnlyUsesVisiblePartEvidence(t *testing.T) {
 		}},
 	}
 	ctx := queryTextContext{text: "Find the React component library draft workflow for fixing a typo"}
-	if got := nextActionHints(ctx, msg); len(got) != 0 {
+	if got := renderResults(ctx, msg).actionHints(); len(got) != 0 {
 		t.Fatalf("handoff referenced a command hidden by the task view: %v", got)
 	}
-	visible := visibleResponseHits(ctx, msg)
+	visible := renderResults(ctx, msg).hits
 	if len(visible) != 1 || visible[0] != unrelated {
 		t.Fatalf("visible task evidence = %#v, want only the referenced part hit", visible)
 	}
@@ -330,10 +330,10 @@ func TestCorrectionBudgetDoesNotHintFromAnOmittedSuggestion(t *testing.T) {
 	if strings.Contains(results, omitted.GetTitle()) || !strings.Contains(results, "1 correction candidate(s) omitted") {
 		t.Fatalf("fixed-hit correction budget did not omit the fifth candidate: %s", results)
 	}
-	if got := nextActionHints(ctx, msg); len(got) != 0 {
+	if got := renderResults(ctx, msg).actionHints(); len(got) != 0 {
 		t.Fatalf("handoff depended on the omitted fifth correction candidate: %v", got)
 	}
-	visible := visibleResponseHits(ctx, msg)
+	visible := renderResults(ctx, msg).hits
 	if len(visible) != 1 || visible[0] != first {
 		t.Fatalf("visible correction evidence = %#v, want only the displayed first hit", visible)
 	}
@@ -346,7 +346,7 @@ func TestCorrectionBudgetDoesNotHintFromAnOmittedSuggestion(t *testing.T) {
 	if !strings.Contains(fullResults, omitted.GetTitle()) {
 		t.Fatalf("--show-all-results did not expose the fifth correction candidate: %s", fullResults)
 	}
-	if hints := strings.Join(nextActionHints(showAll, msg), "\n"); !strings.Contains(hints, "react-component-library components draft-begin --help") {
+	if hints := strings.Join(renderResults(showAll, msg).actionHints(), "\n"); !strings.Contains(hints, "react-component-library components draft-begin --help") {
 		t.Fatalf("--show-all-results did not ground the visible fifth-candidate action: %s", hints)
 	}
 }
@@ -390,7 +390,7 @@ func TestTaskPartEvidencePrecedesOptionalCorrectionHintsUnderSharedBudget(t *tes
 	if strings.Contains(results, hits[4].GetTitle()) || !strings.Contains(results, "1 correction candidate(s) omitted") {
 		t.Fatalf("correction did not yield the shared budget to task evidence: %s", results)
 	}
-	visible := visibleResponseHits(ctx, msg)
+	visible := renderResults(ctx, msg).hits
 	if len(visible) != defaultVisibleHits {
 		t.Fatalf("visible evidence count = %d, want %d", len(visible), defaultVisibleHits)
 	}
@@ -399,7 +399,7 @@ func TestTaskPartEvidencePrecedesOptionalCorrectionHintsUnderSharedBudget(t *tes
 			t.Fatal("optional correction candidate was treated as visible after task evidence filled the budget")
 		}
 	}
-	if hints := nextActionHints(ctx, msg); len(hints) > 0 {
+	if hints := renderResults(ctx, msg).actionHints(); len(hints) > 0 {
 		t.Fatalf("handoff depended on a correction whose evidence was omitted: %v", hints)
 	}
 }
@@ -426,7 +426,7 @@ func TestDerivedPartIdentifiesCandidateAlsoFoundForFullQuery(t *testing.T) {
 			}}},
 		}},
 	}
-	got := strings.Join(renderTaskParts(msg, defaultVisibleHits), "\n")
+	got := strings.Join(renderTaskParts(msg, defaultVisibleHits).lines, "\n")
 	if !strings.Contains(got, "also found for full query") {
 		t.Fatalf("task view omitted useful retrieval attribution:\n%s", got)
 	}
@@ -438,7 +438,7 @@ func TestTaskViewExplainsRoutingAmbiguityReasons(t *testing.T) {
 		{PartId: "no-owner", Label: "Find a positive owner", Status: routingv1.QueryPartEvidence_STATUS_NOT_ROUTED, Reason: "no_positive_provider_evidence"},
 		{PartId: "boundary", Label: "Route at the top-k boundary", Status: routingv1.QueryPartEvidence_STATUS_NOT_ROUTED, Reason: "ambiguous_lexical_boundary"},
 	}}
-	got := strings.Join(renderTaskParts(msg, defaultVisibleHits), "\n")
+	got := strings.Join(renderTaskParts(msg, defaultVisibleHits).lines, "\n")
 	for _, expected := range []string{
 		"multiple owners have similar evidence; owner is ambiguous",
 		"no provider returned positive evidence for this part",
@@ -538,7 +538,7 @@ func TestNextActionOpensSupportedCLIHelpWithoutExecutingMutation(t *testing.T) {
 		}},
 	}}}
 	ctx := queryTextContext{text: "fix the React component library typo and find the draft workflow"}
-	got := strings.Join(nextActionHints(ctx, msg), "\n")
+	got := strings.Join(renderResults(ctx, msg).actionHints(), "\n")
 	if !strings.Contains(got, "react-component-library components draft-begin --help") {
 		t.Fatalf("next action = %q", got)
 	}
@@ -559,7 +559,7 @@ func TestNextActionSkipsUnrelatedOwnerCommands(t *testing.T) {
 			Path:       "scenarios/workflow-health/requirements/04-test-genie-workflow-migration/module.json",
 		}},
 	}}}
-	if got := nextActionHints(ctx, msg); len(got) != 0 {
+	if got := renderResults(ctx, msg).actionHints(); len(got) != 0 {
 		t.Fatalf("unrelated result produced a next action: %v", got)
 	}
 }
@@ -575,7 +575,7 @@ func TestIOSOwnerCommandIsSkippedWithoutTaskSpecificOverlap(t *testing.T) {
 			Path:       "scenario-to-ios status",
 		}},
 	}}}
-	if got := nextActionHints(ctx, msg); len(got) != 0 {
+	if got := renderResults(ctx, msg).actionHints(); len(got) != 0 {
 		t.Fatalf("unrelated owner command produced a next action: %v", got)
 	}
 }
@@ -594,7 +594,7 @@ func TestInferredIntentDoesNotGroundOperationHint(t *testing.T) {
 	}
 	msg := &routingv1.QueryResponse{Reranked: true, Ranked: []*routingv1.SearchHit{hit}}
 	ctx := queryTextContext{text: "Diagnose an Agent Manager runner transcript failure after a crash; find the recovery procedure and next safe command to inspect status"}
-	if got := nextActionHints(ctx, msg); len(got) != 0 {
+	if got := renderResults(ctx, msg).actionHints(); len(got) != 0 {
 		t.Fatalf("inferred intent grounded an unrelated operation: %v", got)
 	}
 }
@@ -608,7 +608,7 @@ func TestOperationActionSelectsBestRelevantVisibleProgramCandidate(t *testing.T)
 		ProviderId: "program-runtime.library", Id: "cleanup-manager.inspect-after-removal", Title: "Inspect cleanup manager after removal",
 	}
 	msg := &routingv1.QueryResponse{Reranked: true, Ranked: []*routingv1.SearchHit{unrelated, relevant}}
-	got := strings.Join(nextActionHints(ctx, msg), "\n")
+	got := strings.Join(renderResults(ctx, msg).actionHints(), "\n")
 	if !strings.Contains(got, "name=cleanup-manager.inspect-after-removal") {
 		t.Fatalf("operation handoff did not select the best relevant visible candidate: %q", got)
 	}
@@ -627,7 +627,7 @@ func TestOperationActionNeverUsesCandidateOutsideVisibleBudget(t *testing.T) {
 		{ProviderId: "program-runtime.library", Id: "cleanup-manager.inspect-after-removal", Title: "Inspect cleanup manager after removal"},
 	}
 	msg := &routingv1.QueryResponse{Reranked: true, Ranked: hits}
-	if got := nextActionHints(ctx, msg); len(got) != 0 {
+	if got := renderResults(ctx, msg).actionHints(); len(got) != 0 {
 		t.Fatalf("hidden fifth hit grounded an action outside the four-hit view: %v", got)
 	}
 }
@@ -642,7 +642,7 @@ func TestCommandActionSelectsTheWorkflowSpecificOwnerCommand(t *testing.T) {
 			{ProviderId: "cli-health.commands", Id: "draft-begin", Title: "react-component-library components draft-begin", Path: "react-component-library components draft-begin"},
 		},
 	}}}
-	got := strings.Join(nextActionHints(ctx, msg), "\n")
+	got := strings.Join(renderResults(ctx, msg).actionHints(), "\n")
 	if !strings.Contains(got, "react-component-library components draft-begin --help") {
 		t.Fatalf("next action did not select the task-specific workflow command: %q", got)
 	}
@@ -674,3 +674,137 @@ func TestStructuredDegradationIsRenderedWithoutLegacyBoolean(t *testing.T) {
 }
 
 func int32Ref(value int32) *int32 { return &value }
+
+func TestSubscriberSharesRankedBudgetAndKeepsNotice(t *testing.T) {
+	public := []*routingv1.SearchHit{}
+	for i := 0; i < 3; i++ {
+		public = append(public, &routingv1.SearchHit{Id: fmt.Sprint(i), ProviderId: "docs", Title: fmt.Sprintf("Public-%d", i), Path: fmt.Sprintf("doc/%d", i)})
+	}
+	sub := &routingv1.ProviderResultGroup{ProviderId: subscriberProviderID, Count: 3, Degraded: true, Note: "private coverage incomplete", Hits: []*routingv1.SearchHit{
+		{ProviderId: subscriberProviderID, Path: "doc/0#L20", Title: "Duplicate-row"},
+		{ProviderId: subscriberProviderID, Path: "private/1", Title: "Private-one"},
+		{ProviderId: subscriberProviderID, Path: "private/2", Title: "Private-two"},
+	}}
+	msg := &routingv1.QueryResponse{Reranked: true, Ranked: public, Groups: []*routingv1.ProviderResultGroup{sub}}
+	for _, expanded := range []bool{false, true} {
+		got := strings.Join((&handlers{}).queryReport(showAllResultsContext{enabled: expanded}, msg).Results, "\n")
+		if strings.Contains(got, "Duplicate-row") || !strings.Contains(got, "Private-one") || strings.Contains(got, "Private-two") != expanded || !strings.Contains(got, "private coverage incomplete") {
+			t.Fatalf("expanded=%v: %s", expanded, got)
+		}
+	}
+	msg.Ranked = append(public, &routingv1.SearchHit{ProviderId: "docs", Id: "4", Title: "Public-four"})
+	got := strings.Join((&handlers{}).queryReport(nil, msg).Results, "\n")
+	if strings.Contains(got, "Private-one") || !strings.Contains(got, "private coverage incomplete") {
+		t.Fatal(got)
+	}
+}
+
+func BenchmarkRankedReportLargeGroups(b *testing.B) {
+	g := &routingv1.ProviderResultGroup{ProviderId: "docs", Count: 500}
+	for i := 0; i < 500; i++ {
+		g.Hits = append(g.Hits, &routingv1.SearchHit{ProviderId: "docs", Id: fmt.Sprint(i), Title: "Example"})
+	}
+	msg := &routingv1.QueryResponse{Reranked: true, Ranked: g.Hits, Groups: []*routingv1.ProviderResultGroup{g}}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		(&handlers{}).queryReport(nil, msg)
+	}
+}
+
+func TestRequestTextCannotGroundUnrelatedHandoff(t *testing.T) {
+	ctx := queryTextContext{text: "recover agent manager runner transcript"}
+	hit := &routingv1.SearchHit{ProviderId: "cli-health.commands", Id: "status", Path: "invoice-manager status", Title: "Invoice Manager status"}
+	ref := &routingv1.SearchHitReference{ProviderId: hit.ProviderId, HitId: hit.Id, GroupIndex: int32Ref(0), HitIndex: int32Ref(0)}
+	for _, arm := range []string{"part", "correction"} {
+		t.Run(arm, func(t *testing.T) {
+			msg := &routingv1.QueryResponse{Groups: []*routingv1.ProviderResultGroup{{ProviderId: hit.ProviderId, Hits: []*routingv1.SearchHit{hit}}}}
+			if arm == "part" {
+				msg.QueryParts = []*routingv1.QueryPartEvidence{{Label: ctx.text, Status: routingv1.QueryPartEvidence_STATUS_CANDIDATES_RETURNED, Evidence: []*routingv1.SearchHitReference{ref}}}
+			} else {
+				msg.CorrectionCandidates = []*routingv1.CorrectionCandidate{{SubmittedValue: ctx.text, CandidateValue: "invoice manager", Evidence: ref}}
+			}
+			report := (&handlers{}).queryReport(ctx, msg)
+			if strings.Contains(strings.Join(report.RetrievalHints, "\n"), "invoice-manager status --help") {
+				t.Fatalf("query echoed back as evidence: %v", report.RetrievalHints)
+			}
+		})
+	}
+}
+
+func BenchmarkCompoundHandoff(b *testing.B) {
+	ctx := queryTextContext{text: "recover agent manager runner transcript"}
+	msg := &routingv1.QueryResponse{}
+	for i := range 8 {
+		provider := fmt.Sprintf("docs-%d", i)
+		group := &routingv1.ProviderResultGroup{ProviderId: provider}
+		part := &routingv1.QueryPartEvidence{Label: ctx.text, Status: routingv1.QueryPartEvidence_STATUS_CANDIDATES_RETURNED}
+		for j := range 24 {
+			id := fmt.Sprintf("result-%d-%d", i, j)
+			group.Hits = append(group.Hits, &routingv1.SearchHit{ProviderId: provider, Id: id, Title: "Agent Manager recovery guide"})
+			part.Evidence = append(part.Evidence, &routingv1.SearchHitReference{ProviderId: provider, HitId: id, GroupIndex: int32Ref(int32(i)), HitIndex: int32Ref(int32(j))})
+		}
+		msg.Groups = append(msg.Groups, group)
+		msg.QueryParts = append(msg.QueryParts, part)
+	}
+	for b.Loop() {
+		if len((&handlers{}).queryReport(ctx, msg).Results) == 0 {
+			b.Fatal("empty report")
+		}
+	}
+}
+
+func TestInspectionHintPrefersExactEvidenceAndSkipsPrivateOrWeak(t *testing.T) {
+	query := "agent manager transcript"
+	other := &routingv1.SearchHit{ProviderId: "cli-health.commands", Title: "agent manager transcript status", Path: "agent-manager status"}
+	exact := &routingv1.SearchHit{ProviderId: "docs", Title: query, Path: "scenarios/agent-manager/docs/recovery.md#L221-L235"}
+	view := resultView{query: query, hits: []*routingv1.SearchHit{other, exact}}
+	if got := strings.Join(view.actionHints(), " "); !strings.Contains(got, "221,235p") {
+		t.Fatal(got)
+	}
+	view.hits = []*routingv1.SearchHit{exact}
+	exact.Confidence = &commonv1.Confidence{Weak: true}
+	if got := view.actionHints(); len(got) > 0 {
+		t.Fatal(got)
+	}
+	exact.Confidence = nil
+	exact.ProviderId = subscriberProviderID
+	if got := view.actionHints(); len(got) > 0 {
+		t.Fatal(got)
+	}
+}
+
+func TestInspectionHintNeverGuessesSourceLines(t *testing.T) {
+	const file = "scenarios/search-hub/docs/guide.md"
+	for _, bad := range []string{"#L0", "#L11-L2", "#L9223372036854775807", "#L3-L", "#L3\nextra"} {
+		if got := sourceReadCommand(file + bad); got != "" {
+			t.Errorf("%q yielded %q", bad, got)
+		}
+	}
+	for anchor, want := range map[string]string{"#L20": "20,20p", "#L90-L800": "90,229p", "#L2-5": "2,5p"} {
+		if got := sourceReadCommand(file + anchor); !strings.Contains(got, want) {
+			t.Errorf("%q yielded %q", anchor, got)
+		}
+	}
+}
+
+func TestIncompleteEmptyGroupNeverSuggestsCompleteAbsence(t *testing.T) {
+	msg := &routingv1.QueryResponse{Groups: []*routingv1.ProviderResultGroup{{ProviderId: "docs", Degraded: true}}}
+	report := (&handlers{}).queryReport(nil, msg)
+	if got := strings.Join(report.RetrievalHints, " "); !strings.Contains(got, "Coverage was incomplete") {
+		t.Fatal(got)
+	}
+}
+
+func TestMissingLiveSourceDoesNotImplyAnEmptyList(t *testing.T) {
+	if !strings.Contains(partReasonText("no_live_state_owner"), "unknown") {
+		t.Fatal("missing owner must communicate uncertainty")
+	}
+}
+
+func TestLiveOwnerGapReportAvoidsUnproductiveRetry(t *testing.T) {
+	report := (&handlers{}).queryReport(nil, &routingv1.QueryResponse{Degraded: true, QueryParts: []*routingv1.QueryPartEvidence{{Reason: "no_live_state_owner", Status: routingv1.QueryPartEvidence_STATUS_NOT_ROUTED}}})
+	if len(report.Summary) != 1 || !strings.Contains(report.Summary[0], "unknown") || len(report.RetrievalHints) != 1 || !strings.Contains(report.RetrievalHints[0], "directly") {
+		t.Fatalf("missing live owner report: %v", report)
+	}
+}

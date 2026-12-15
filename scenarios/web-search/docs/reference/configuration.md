@@ -46,10 +46,16 @@ lifecycle injects each resource's endpoint from its
 | Variable | Used by | Default / source | Purpose |
 |---|---|---|---|
 | `SEARXNG_URL` | livesearch (L0/L1), research (L2 source) | local SearXNG resource endpoint | Live web search JSON API. If unreachable, `web-search.live` degrades to unavailable; learnings unaffected. |
-| `WEB_SEARCH_LIVE_PROVIDER` | `searxng` | `searxng`, `exa`, or `firecrawl` | Chooses the primary L0 provider. Hosted providers require their matching API key; invalid configuration logs a warning and falls back to SearXNG. |
+| `WEB_SEARCH_LIVE_PROVIDER` | `searxng` | `searxng`, `exa`, `tavily`, `brave-search`, `perplexity`, `semantic-scholar`, `pexels`, `unsplash`, `firecrawl` or `firecrawl-keyless` | Chooses the primary L0 provider. The explicit firecrawl-keyless option sends queries to Firecrawl’s rate-limited public MCP endpoint without credentials. Other hosted providers require their matching API key. Invalid configuration logs a warning and falls back to SearXNG. |
+| `PERPLEXITY_API_KEY` | unset | operator-provisioned secret | [Perplexity Search](https://docs.perplexity.ai/api-reference/search-post) returns ranked snippets without generation. |
+| `SEMANTIC_SCHOLAR_API_KEY` | unset | operator-provisioned secret | [Semantic Scholar](https://api.semanticscholar.org/api-docs) searches papers and returns available abstracts. |
+| `PEXELS_API_KEY` | unset | operator-provisioned secret | [Pexels](https://www.pexels.com/api/documentation/) returns credited photo page links. |
+| `UNSPLASH_ACCESS_KEY` | unset | operator-provisioned secret | [Unsplash](https://unsplash.com/documentation) returns photo and photographer links. |
+| `TAVILY_API_KEY` | unset | operator-provisioned secret | Required for [Tavily basic search](https://docs.tavily.com/documentation/api-reference/endpoint/search) when selected. |
+| `BRAVE_SEARCH_API_KEY` | unset | operator-provisioned secret | Required for [Brave Web Search](https://api-dashboard.search.brave.com/documentation/services/web-search) when selected. |
 | `EXA_API_KEY` | unset | operator-provisioned secret | Required only when Exa is selected as primary or listed in `WEB_SEARCH_EXPLICIT_PROVIDERS`. |
 | `FIRECRAWL_API_KEY` | unset | operator-provisioned secret | Required only when Firecrawl is selected as primary or listed in `WEB_SEARCH_EXPLICIT_PROVIDERS`. |
-| `WEB_SEARCH_EXPLICIT_PROVIDERS` | empty | comma-separated `exa`, `firecrawl` | Opts additional hosted providers into each live query. Credentials alone do not trigger paid calls. Results are fairly interleaved; provider scores are not compared. The governor counts each upstream call against its shared capacity. |
+| `WEB_SEARCH_EXPLICIT_PROVIDERS` | empty | comma-separated `exa`, `tavily`, `brave-search`, `perplexity`, `semantic-scholar`, `pexels`, `unsplash`, `firecrawl`, `firecrawl-keyless` | Opts additional hosted providers into each live query. Credentials alone do not trigger paid calls. Results are fairly interleaved; provider scores are not compared. The governor counts each upstream call against its shared capacity. |
 | `QDRANT_URL` | findings | local Qdrant resource endpoint | Semantic index (collection `web-search-findings`) via aisearch-go. If unreachable, recall falls back to text matching. |
 | `OLLAMA_URL` | findings (embeddings), livesearch/research (synthesis, distillation) | local Ollama resource endpoint | `embedding.default` embeddings + small chat role. If unreachable, no embeddings/synthesis; raw hits still returned. |
 | `RERANKER_URL` | findings (ranking) | local reranker resource endpoint | TEI cross-encoder (bge-reranker-v2-m3). Falls back to raw dense order. |
@@ -207,3 +213,25 @@ the doc viewer) — keep them in sync with the code they describe.
 - [`cli-commands.md`](cli-commands.md) — CLI command reference
 - [`../guides/troubleshooting.md`](../guides/troubleshooting.md) — fixes for env/port/lifecycle issues
 - [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md) — why these surfaces exist
+
+## Search with an owner connection
+
+Use [Integration Hub's connection workflow](../../../integration-hub/docs/START-HERE.md#use-a-saved-key-for-one-web-search)
+for a single explicitly authorized search with Firecrawl, Exa, Tavily,
+Brave Search, Perplexity, Semantic Scholar, Pexels or Unsplash.
+No provider secret is required in Web Search for this route.
+
+```bash
+web-search search connected "public research query" --connection research --provider firecrawl --limit 5
+```
+
+The selected provider receives the query and may charge the owner. This
+command uses the signed owner's session and requires a matching provider,
+connection ID, provider scope and `web-search` binding with context `live-search`.
+Use `papers` for Semantic Scholar, `media` for Pexels and Unsplash, and
+`search` for the other five providers.
+The default limit is 10 and the maximum is 20. The ordinary search budget
+still applies. Shared caching, secondary providers and implicit fallback are
+disabled for this command. The optional `--synthesis` flag processes returned
+snippets. Service-wide search and autonomous research keep their configured
+providers.

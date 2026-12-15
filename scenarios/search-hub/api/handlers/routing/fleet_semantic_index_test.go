@@ -3,6 +3,7 @@ package routing
 import (
 	"context"
 	"errors"
+	"math"
 	"reflect"
 	"testing"
 
@@ -38,11 +39,29 @@ func (fleetSemanticIndexResolver) ResolveProviderSemanticContext(context.Context
 }
 
 func TestFleetSemanticDescriptionIndexForwardsIdentityAndRanksUniqueProviders(t *testing.T) {
+	profiles := []internalrouting.ProviderProfile{
+		{ProviderID: "provider-a", Intents: []string{"one", "two"}},
+		{ProviderID: "provider-b", Description: "active"},
+		{ProviderID: "provider-c", Description: "changed"},
+	}
+	point := func(profile internalrouting.ProviderProfile, segment int, score float64) aisearch.SearchResult {
+		digest := internalrouting.ProviderSegmentDigest(internalrouting.ProviderDescriptionSegments(profile)[segment])
+		return aisearch.SearchResult{Score: score, Payload: map[string]any{
+			"provider_id": profile.ProviderID, "source_id": profile.ProviderID,
+			"embedding_recipe_id": "sha256:recipe", "segment_sha256": digest,
+		}}
+	}
+	obsolete := point(internalrouting.ProviderProfile{ProviderID: "provider-c", Description: "original"}, 0, 1)
+	wrongRecipe := point(profiles[0], 0, 1)
+	wrongRecipe.Payload["embedding_recipe_id"] = "other"
+	wrongSource := point(profiles[1], 0, 1)
+	wrongSource.Payload["source_id"] = "other"
+	legacy := point(profiles[2], 0, 1)
+	delete(legacy.Payload, "segment_sha256")
 	store := &fleetSemanticIndexStore{result: aisearch.FleetSemanticQueryResult{Results: []aisearch.SearchResult{
-		{ID: "point-b-0", Score: 0.93, Payload: map[string]any{"provider_id": "provider-b"}},
-		{ID: "point-a-0", Score: 0.82, Payload: map[string]any{"provider_id": "provider-a"}},
-		{ID: "point-a-1", Score: 0.88, Payload: map[string]any{"provider_id": "provider-a"}},
-		{ID: "foreign-point", Score: 1, Payload: map[string]any{"provider_id": "provider-not-in-live-registry"}},
+		point(profiles[1], 0, 0.93), point(profiles[0], 0, 0.82), point(profiles[0], 1, 0.88),
+		point(internalrouting.ProviderProfile{ProviderID: "foreign", Description: "absent"}, 0, 1),
+		obsolete, wrongRecipe, wrongSource, legacy, point(profiles[2], 0, math.Inf(1)), point(profiles[2], 0, math.NaN()),
 	}}}
 	index, err := newFleetSemanticDescriptionIndex(store)
 	if err != nil {
@@ -56,7 +75,6 @@ func TestFleetSemanticDescriptionIndexForwardsIdentityAndRanksUniqueProviders(t 
 			QualityEvidenceURI: "evidence://quality", QualityEvidenceSHA256: testDigest('b'),
 		},
 	}
-	profiles := []internalrouting.ProviderProfile{{ProviderID: "provider-a"}, {ProviderID: "provider-b"}, {ProviderID: "provider-c"}}
 	shortlist, result := index.Shortlist(context.Background(), request, profiles)
 	if !result.Available || result.Returned != 2 || len(shortlist) != 2 {
 		t.Fatalf("unexpected shortlist result: %#v, %#v", shortlist, result)
@@ -78,6 +96,17 @@ func TestFleetSemanticDescriptionIndexForwardsIdentityAndRanksUniqueProviders(t 
 	}
 	if !reflect.DeepEqual(store.request, want) || store.calls != 1 {
 		t.Fatalf("store request was not forwarded exactly: got %#v want %#v calls=%d", store.request, want, store.calls)
+	}
+	store.result.Results = []aisearch.SearchResult{point(profiles[1], 0, 0.5), point(profiles[0], 0, 0.5)}
+	request.Limit = 1
+	shortlist, result = index.Shortlist(context.Background(), request, profiles)
+	if len(shortlist) != 1 || shortlist[0].ProviderID != "provider-a" || result.Scores["provider-b"] != 0.5 {
+		t.Fatalf("bounded ranking lost tie evidence: %+v, %+v", shortlist, result)
+	}
+	store.result.Results = []aisearch.SearchResult{obsolete, wrongRecipe, wrongSource, legacy}
+	shortlist, result = index.Shortlist(context.Background(), request, profiles)
+	if result.Available || len(shortlist) != 0 || len(result.Scores) != 0 || result.Reason != "fleet_semantic_no_current_evidence" {
+		t.Fatalf("obsolete evidence must yield to lexical routing: %+v", result)
 	}
 }
 

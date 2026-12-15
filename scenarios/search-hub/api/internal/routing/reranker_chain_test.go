@@ -3,11 +3,13 @@ package routing
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 	aisearch "github.com/vrooli/ai-go/search"
+	registryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/registry"
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing"
 )
 
@@ -18,13 +20,14 @@ type stubSharedReranker struct {
 	err       error
 	onRerank  func(*stubSharedReranker)
 	called    bool
+	probes    int
 	gotQuery  string
 	got       []aisearch.RerankCandidate
 }
 
 func (s *stubSharedReranker) Name() string { return s.name }
 
-func (s *stubSharedReranker) Available(context.Context) bool { return s.available }
+func (s *stubSharedReranker) Available(context.Context) bool { s.probes++; return s.available }
 
 func (s *stubSharedReranker) Rerank(_ context.Context, query string, candidates []aisearch.RerankCandidate) ([]aisearch.RerankScore, error) {
 	s.called = true
@@ -219,4 +222,49 @@ func chainTestHits() []*routingv1.SearchHit {
 
 func singleTestHit() []*routingv1.SearchHit {
 	return []*routingv1.SearchHit{{Id: "a", Title: "a"}}
+}
+
+func TestSharedRerankerRejectsMalformedScoresBeforeApplyingAny(t *testing.T) {
+	for name, invalid := range map[string]aisearch.RerankScore{
+		"foreign":   {ID: "unknown", Score: 0.7},
+		"duplicate": {ID: rerankCandidateKey(0, "a"), Score: 0.7},
+		"negative":  {ID: rerankCandidateKey(1, "b"), Score: -1},
+		"nonfinite": {ID: rerankCandidateKey(1, "b"), Score: math.NaN()},
+		"unscaled":  {ID: rerankCandidateKey(1, "b"), Score: 1.2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			hits := chainTestHits()
+			shared := &stubSharedReranker{available: true, scores: []aisearch.RerankScore{{ID: rerankCandidateKey(0, "a"), Score: 0.8}, invalid}}
+			ranked, err := NewSharedReranker(shared).Rerank(t.Context(), "q", hits)
+			require.Error(t, err)
+			require.Empty(t, ranked)
+			for _, hit := range hits {
+				require.Zero(t, hit.RerankScore)
+			}
+		})
+	}
+}
+
+func TestResultRerankProbesOnlyAfterAdmissionAndReportsTheAnsweringLeg(t *testing.T) {
+	cross := &stubSharedReranker{name: "cross-encoder:test", available: true, onRerank: scoreCandidate("a", 0.7)}
+	llm := &stubSharedReranker{name: "llm:test", available: true, onRerank: scoreCandidate("b", 0.9)}
+	r := NewRouter(Deps{Reranker: NewSharedReranker(aisearch.NewRerankerChain(cross, llm)), Concurrency: 1})
+	groups := []*routingv1.ProviderResultGroup{{Hits: []*routingv1.SearchHit{{Id: "a"}}}, {Hits: []*routingv1.SearchHit{{Id: "b"}}}}
+	required := []*registryv1.ProviderDescriptor{{Tuning: &registryv1.Tuning{RerankPreference: aisearch.RerankPreferenceCrossEncoderRequired}}}
+	require.True(t, r.foregroundModels.tryAcquire(t.Context()))
+	denied := r.maybeRerank(t.Context(), "q", groups, required)
+	r.foregroundModels.release()
+	require.Equal(t, "reranker_capacity_exhausted", denied.reason)
+	require.Zero(t, denied.submitted)
+	require.Zero(t, cross.probes)
+	got := r.maybeRerank(t.Context(), "q", groups, required)
+	require.True(t, got.reranked)
+	require.Equal(t, cross.name, got.leg)
+	require.Equal(t, 1, cross.probes)
+	cross.available = false
+	got = r.maybeRerank(t.Context(), "q", groups, required)
+	require.True(t, got.degraded)
+	require.Equal(t, 2, cross.probes)
+	require.Zero(t, llm.probes)
+	require.False(t, llm.called)
 }

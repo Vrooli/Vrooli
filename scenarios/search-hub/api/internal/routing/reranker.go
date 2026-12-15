@@ -14,11 +14,7 @@ import (
 // interleaving heterogeneous per-provider scores, the reranker re-scores every
 // candidate against the query on one scale so they can be ordered together.
 //
-// Like the Classifier it is a swappable seam (production: local Ollama
-// qwen3:4b as an LLM-as-reranker via OllamaReranker; tests: a deterministic
-// fake) so the router stays unit-testable without a model, and so the impl can
-// be swapped for a true cross-encoder (bge-reranker-v2-m3) when that resource
-// lands — with no change to the router contract (plan Appendix A.3).
+// The production chain tries a cross-encoder then a local Gateway judge.
 type Reranker interface {
 	// Rerank scores each candidate against query and returns them as one
 	// unified list ordered most-relevant first, with each hit's RerankScore
@@ -36,31 +32,12 @@ type Reranker interface {
 // fuseGroups flattens the by-provider grouping into one candidate shortlist for
 // the reranker. Degraded groups carry no hits, so they contribute nothing; the
 // order here is irrelevant because the reranker reorders by relevance.
-func fuseGroups(groups []*routingv1.ProviderResultGroup) []*routingv1.SearchHit {
-	out := make([]*routingv1.SearchHit, 0, len(groups))
+func fuseGroups(groups []*routingv1.ProviderResultGroup, count int) []*routingv1.SearchHit {
+	out := make([]*routingv1.SearchHit, 0, count)
 	for _, g := range groups {
 		out = append(out, g.GetHits()...)
 	}
 	return out
-}
-
-type rerankHitIdentity struct {
-	providerID string
-	typeID     string
-	id         string
-	path       string
-	anonymous  *routingv1.SearchHit
-}
-
-func rerankIdentity(hit *routingv1.SearchHit) (rerankHitIdentity, bool) {
-	if hit == nil {
-		return rerankHitIdentity{}, false
-	}
-	key := rerankHitIdentity{providerID: hit.GetProviderId(), typeID: hit.GetType(), id: hit.GetId(), path: hit.GetPath()}
-	if key.typeID == "" && key.id == "" && key.path == "" {
-		key.anonymous = hit
-	}
-	return key, true
 }
 
 // reconcileRerankedCandidates accepts only a complete permutation of the
@@ -71,20 +48,20 @@ func reconcileRerankedCandidates(candidates, ranked []*routingv1.SearchHit) ([]*
 	if len(ranked) != len(candidates) {
 		return nil, false
 	}
-	available := make(map[rerankHitIdentity][]*routingv1.SearchHit, len(candidates))
+	available := make(map[providerHitKey][]*routingv1.SearchHit, len(candidates))
 	for _, candidate := range candidates {
-		key, ok := rerankIdentity(candidate)
-		if !ok {
+		if candidate == nil {
 			return nil, false
 		}
+		key := providerHitKey{candidate.GetProviderId(), passageKey(candidate)}
 		available[key] = append(available[key], candidate)
 	}
 	ordered := make([]*routingv1.SearchHit, 0, len(candidates))
 	scores := make([]float64, 0, len(candidates))
 	for _, result := range ranked {
-		key, ok := rerankIdentity(result)
+		key := providerHitKey{result.GetProviderId(), passageKey(result)}
 		score := result.GetRerankScore()
-		if !ok || len(available[key]) == 0 || math.IsNaN(score) || math.IsInf(score, 0) || score < 0 || score > 1 {
+		if result == nil || len(available[key]) == 0 || math.IsNaN(score) || math.IsInf(score, 0) || score < 0 || score > 1 {
 			return nil, false
 		}
 		candidate := available[key][0]
@@ -122,6 +99,11 @@ func applyRerank(candidates []*routingv1.SearchHit, scores []float64) []*routing
 			h.RerankScore = scores[i]
 		}
 	}
+	sortRerankedHits(ranked)
+	return ranked
+}
+
+func sortRerankedHits(ranked []*routingv1.SearchHit) {
 	sort.SliceStable(ranked, func(i, j int) bool {
 		ri, rj := ranked[i].GetRerankScore(), ranked[j].GetRerankScore()
 		if ri != rj {
@@ -129,19 +111,4 @@ func applyRerank(candidates []*routingv1.SearchHit, scores []float64) []*routing
 		}
 		return ranked[i].GetScore() > ranked[j].GetScore()
 	})
-	return ranked
-}
-
-// normalizeRerankScore clamps a raw 0–10 pointwise relevance score and maps it
-// to [0,1], so RerankScore sits on the same band as the pre-rerank, per-provider
-// normalized Score (the descriptor's ScoreScale already normalizes that to
-// [0,1]). Keeping both on one scale makes the unified list honestly comparable.
-func normalizeRerankScore(s float64) float64 {
-	switch {
-	case s < 0:
-		s = 0
-	case s > 10:
-		s = 10
-	}
-	return s / 10.0
 }

@@ -2,7 +2,6 @@ package corpusgen
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"testing"
 
@@ -28,17 +27,17 @@ func TestParseQuery_FirstNonEmptyLine(t *testing.T) {
 	require.Equal(t, "", parseQuery("   \n  \n "))
 }
 
-// stubGen returns a fixed gateway-envelope reply, asserting the prompt shape.
+// stubGen returns a fixed text reply, asserting the prompt shape.
 func stubGen(reply string, seen *string) generateFn {
-	return func(ctx context.Context, model, prompt string, maxTokens int) ([]byte, error) {
+	return func(ctx context.Context, model, prompt string, maxTokens int) (string, error) {
 		if seen != nil {
 			*seen = prompt
 		}
-		return []byte(fmt.Sprintf(`{"response":%q}`, reply)), nil
+		return reply, nil
 	}
 }
 
-func TestGatewayInverter_PositiveUnwrapsAndCleans(t *testing.T) {
+func TestGatewayInverter_PositiveCleansText(t *testing.T) {
 	var prompt string
 	inv := &GatewayInverter{role: "classify.fast", maxTokens: 64, generate: stubGen("<think></think>\nQuery: how to restart the api", &prompt)}
 	q, err := inv.InvertPositive(context.Background(), Item{ID: "x", Title: "Restart API command", Type: "command"})

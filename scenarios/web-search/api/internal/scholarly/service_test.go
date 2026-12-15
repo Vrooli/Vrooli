@@ -62,6 +62,10 @@ func TestScholarlySearchMergesOnlyExactIdentityAndPreservesProvenance(t *testing
 				t.Error("Delphi did not receive the native date scope")
 			}
 			return fakeResponse(http.StatusOK, `{"results":[{"id":"palomar/P-1","source":"palomar","title":"A verified registry entry","url":"https://github.com/leanprover-community/mathlib4/tree/abc","page":"https://delphi.science/r/palomar/P-1","published":"2026-11-30"},{"id":"hexagon/X-1","source":"hexagon","title":"Separate submission","url":"https://hexagonmath.org/abs/2607.15399v1","published":"2026-07-20"},{"id":"arxiv/2607.15399","source":"arxiv","title":"A cycle double cover","url":"https://arxiv.org/abs/2607.15399","published":"2026-07-20"}]}`)
+		case "api.crossref.org":
+			return fakeResponse(http.StatusOK, `{"message":{"items":[]}}`)
+		case "api.datacite.org":
+			return fakeResponse(http.StatusOK, `{"data":[]}`)
 		default:
 			return nil, errors.New("unexpected host")
 		}
@@ -110,7 +114,7 @@ func TestScholarlyLookupExactVersionAndDOI(t *testing.T) { // [REQ:REQ-P1-014]
 				if id := normalizeArxiv(tc.id); id != "" {
 					assert.Equal(t, id, req.URL.Query().Get("id_list"))
 				} else {
-					assert.Equal(t, "/works/https://doi.org/"+normalizeDOI(tc.id), req.URL.Path)
+					assert.Contains(t, req.URL.Path, normalizeDOI(tc.id))
 				}
 				return fakeResponse(tc.httpStatus, tc.body)
 			}))
@@ -155,6 +159,12 @@ func TestScholarlyCoverageDistinguishesFailureFromEmpty(t *testing.T) { // [REQ:
 				if req.URL.Host == "export.arxiv.org" {
 					return fakeResponse(200, arxivEmpty)
 				}
+				if req.URL.Host == "api.crossref.org" {
+					return fakeResponse(200, `{"message":{"items":[]}}`)
+				}
+				if req.URL.Host == "api.datacite.org" {
+					return fakeResponse(200, `{"data":[]}`)
+				}
 				if tc.err != nil {
 					return nil, tc.err
 				}
@@ -175,6 +185,30 @@ func TestScholarlyCoverageDistinguishesFailureFromEmpty(t *testing.T) { // [REQ:
 			}
 		})
 	}
+}
+
+func TestDefaultPaperSearchLeavesRegistryIndexesOptIn(t *testing.T) {
+	var hosts []string
+	s := NewService(fakeDoer(func(req *http.Request) (*http.Response, error) {
+		hosts = append(hosts, req.URL.Host)
+		switch req.URL.Host {
+		case "export.arxiv.org":
+			return fakeResponse(200, arxivEmpty)
+		case "api.openalex.org":
+			return fakeResponse(200, `{"results":[],"meta":{"count":0}}`)
+		case "delphi.science":
+			return fakeResponse(200, `{"results":[]}`)
+		default:
+			t.Errorf("default search contacted opt-in provider %s", req.URL.Host)
+			return fakeResponse(500, "")
+		}
+	}))
+	out, err := s.SearchPapers(t.Context(), &pb.SearchPapersRequest{Query: "public research"})
+	require.NoError(t, err)
+	require.Equal(t, []string{arxiv, openAlex, delphi}, []string{
+		out.Coverage[0].Provider, out.Coverage[1].Provider, out.Coverage[2].Provider,
+	})
+	require.ElementsMatch(t, []string{"export.arxiv.org", "api.openalex.org", "delphi.science"}, hosts)
 }
 
 func TestScholarlyLemmasKeepNativeEvidenceAndProviderChoice(t *testing.T) { // [REQ:REQ-P1-014]
@@ -249,6 +283,8 @@ func TestScholarlyCategoryUsesNativeScopeAndReportsUnsupported(t *testing.T) {
 				t.Errorf("unexpected Delphi category request %q", query.Get("q"))
 			}
 			return fakeResponse(200, `{"results":[]}`)
+		case "api.crossref.org", "api.datacite.org":
+			return fakeResponse(200, `{}`)
 		default:
 			t.Error("unsupported category escaped to another source")
 			return fakeResponse(500, "")
@@ -276,6 +312,12 @@ func TestScholarlyPaperDeadlineReturnsPartialCoverage(t *testing.T) {
 		if req.URL.Host == "export.arxiv.org" {
 			return fakeResponse(200, arxivHit)
 		}
+		if req.URL.Host == "api.crossref.org" {
+			return fakeResponse(200, `{"message":{"items":[]}}`)
+		}
+		if req.URL.Host == "api.datacite.org" {
+			return fakeResponse(200, `{"data":[]}`)
+		}
 		return fakeResponse(200, `{"results":[]}`)
 	}))
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
@@ -286,4 +328,32 @@ func TestScholarlyPaperDeadlineReturnsPartialCoverage(t *testing.T) {
 	require.Equal(t, statusOK, out.Coverage[0].Status)
 	require.Equal(t, statusTimeout, out.Coverage[1].Status)
 	require.Equal(t, statusEmpty, out.Coverage[2].Status)
+}
+
+func TestPaperSearchDeadlineBySelection(t *testing.T) {
+	for _, tc := range []struct {
+		name, provider string
+		parent, want   time.Duration
+	}{
+		{"parallel", "", time.Minute, 3400 * time.Millisecond},
+		{"selected", "arxiv", time.Minute, 12 * time.Second},
+		{"caller", "arxiv", 2 * time.Second, 2 * time.Second},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), tc.parent)
+			defer cancel()
+			s := NewService(fakeDoer(func(req *http.Request) (*http.Response, error) {
+				deadline, ok := req.Context().Deadline()
+				assert.True(t, ok)
+				assert.WithinDuration(t, time.Now().Add(tc.want), deadline, time.Second)
+				if req.URL.Host == "export.arxiv.org" {
+					return fakeResponse(200, arxivHit)
+				}
+				return fakeResponse(200, `{"results":[]}`)
+			}))
+			out, err := s.SearchPapers(ctx, &pb.SearchPapersRequest{Query: "cycle double cover", Provider: tc.provider})
+			require.NoError(t, err)
+			require.Len(t, out.Papers, 1)
+		})
+	}
 }

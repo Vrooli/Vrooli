@@ -1,6 +1,7 @@
 package eval
 
 import (
+	coremodule "github.com/vrooli/api-core/module"
 	"search-hub/internal/module"
 
 	evalconnect "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/eval/eval_v1connect"
@@ -14,14 +15,15 @@ import (
 // asserts every rpc has exactly one entry here.
 var Endpoints = []module.EndpointDescriptor{
 	{
-		ID:          "evals_code_task_corpus_build",
-		Path:        "/eval/code-task-corpus/build",
-		Method:      "POST",
-		Summary:     "Verify and project an owner-bound code-task corpus",
-		Description: "Accepts only source references and digests. Every case must pass source identity, route, rights, task-specific privacy, immutable repository, objective-suite and independent-label owner checks before projection; Search Hub production wiring remains unavailable until all owners are configured.",
-		Category:    "eval",
-		Request:     &module.Schema{Type: "CodeTaskCorpusBuildRequest (metadata references and SHA-256 digests only)"},
-		Response:    &module.Schema{Type: "CodeTaskCorpusBuildResponse (sealed metadata projection only)"},
+		ID:            "evals_code_task_corpus_build",
+		Path:          "/eval/code-task-corpus/build",
+		RESTException: coremodule.OpsJSONRESTException("Operator tooling submits owner references and digests to build a sealed corpus projection."),
+		Method:        "POST",
+		Summary:       "Verify and project an owner-bound code-task corpus",
+		Description:   "Accepts only source references and digests. Every case must pass source identity, route, rights, task-specific privacy, immutable repository, objective-suite and independent-label owner checks before projection; Search Hub production wiring remains unavailable until all owners are configured.",
+		Category:      "eval",
+		Request:       &module.Schema{Type: "CodeTaskCorpusBuildRequest (metadata references and SHA-256 digests only)"},
+		Response:      &module.Schema{Type: "CodeTaskCorpusBuildResponse (sealed metadata projection only)"},
 		Errors: []module.ErrorDesc{
 			{Status: 400, Code: "invalid_argument", Description: "Body fields are unsupported or the JSON request is malformed"},
 			{Status: 503, Code: "unavailable", Description: "All eight source/evidence owner clients are not configured"},
@@ -29,14 +31,15 @@ var Endpoints = []module.EndpointDescriptor{
 		},
 	},
 	{
-		ID:          "evals_denominator_review_template",
-		Path:        "/eval/review-template/{suite_id}",
-		Method:      "GET",
-		Summary:     "Read query-free denominator review metadata",
-		Description: "Returns case IDs, query hashes, expected IDs, and corpus identity for independent source-owner review. Query text is never returned.",
-		Category:    "eval",
-		Request:     &module.Schema{Type: "object", Properties: map[string]string{"suite_id": "string (path parameter)"}},
-		Response:    &module.Schema{Type: "IndependentReviewTemplate"},
+		ID:            "evals_denominator_review_template",
+		Path:          "/eval/review-template/{suite_id}",
+		RESTException: module.WithTextErrors(coremodule.OpsRESTException("Independent reviewers fetch a query-free JSON template by suite ID.")),
+		Method:        "GET",
+		Summary:       "Read query-free denominator review metadata",
+		Description:   "Returns case IDs, query hashes, expected IDs, and corpus identity for independent source-owner review. Query text is never returned.",
+		Category:      "eval",
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{"suite_id": "string (path parameter)"}},
+		Response:      &module.Schema{Type: "IndependentReviewTemplate"},
 		Errors: []module.ErrorDesc{
 			{Status: 404, Code: "not_found", Description: "No such suite"},
 			{Status: 409, Code: "failed_precondition", Description: "Suite has no denominator-eligible cases"},

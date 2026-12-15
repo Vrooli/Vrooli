@@ -4,15 +4,17 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 
 import { findingsClient } from "../../api/clients";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { errorMessage } from "../../lib/errorMessage";
 import { useTranslation } from "../../i18n";
 import { formatRelativeTime } from "../../i18n/format";
 import { FindingStatus, type Finding } from "@vrooli/proto-types/web-search/v1/findings/findings_pb";
-import { StatusBadge } from "./StatusBadge";
+import { findingStatusProps } from "./findingStatus";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 type ActiveForm = "none" | "edit" | "supersede" | "flag" | "correction";
 
@@ -111,7 +113,7 @@ export function FindingCard({
     >
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-medium text-app-foreground">{finding.claim}</p>
-        <StatusBadge status={finding.status} />
+        <StatusBadge {...findingStatusProps(finding.status, t)} data-testid={selectors.findings.statusBadge} />
       </div>
 
       <p className="text-xs text-app-muted-foreground">
@@ -421,19 +423,13 @@ function CorrectionForm({
     >
       <label className="flex flex-col gap-1 text-sm">
         <span className="text-app-muted-foreground">{t(strings.findings.correctionDispositionLabel)}</span>
-        <select
+        <RclSelect options={[{ value: "supported", label: "supported" }, { value: "contradicted", label: "contradicted" }, { value: "insufficient", label: "insufficient" }, { value: "unavailable", label: "unavailable" }, { value: "unknown", label: "unknown" }]}
           data-testid={selectors.findings.correctionDisposition}
           aria-label={t(strings.findings.correctionDispositionLabel)}
           value={disposition}
-          onChange={(e) => setDisposition(e.target.value)}
+          onValueChange={(selectedValue) => setDisposition(selectedValue)}
           className="rounded-control border border-app-border bg-app-surface px-2 py-1 text-app-foreground"
-        >
-          <option value="supported">supported</option>
-          <option value="contradicted">contradicted</option>
-          <option value="insufficient">insufficient</option>
-          <option value="unavailable">unavailable</option>
-          <option value="unknown">unknown</option>
-        </select>
+        ></RclSelect>
       </label>
       <Textarea
         data-testid={selectors.findings.correctionReason}

@@ -23,7 +23,8 @@ const GroupName = "insights"
 func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
 	h := newHandlers(core)
 	bindings := map[string]cliapp.PrimitiveHandler{
-		"MetricsService.Insights": cliapp.ProtoList(h.insightsCall, h.insightsReport),
+		"MetricsService.Insights":           cliapp.ProtoList(h.insightsCall, h.insightsReport),
+		"MetricsService.EmbeddingTelemetry": cliapp.ProtoList(h.embeddingsCall, h.embeddingsReport),
 	}
 	group, err := cliapp.LoadFromManifestPrimitives(manifest, GroupName, bindings)
 	if err != nil {

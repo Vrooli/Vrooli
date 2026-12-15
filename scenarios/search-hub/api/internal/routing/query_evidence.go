@@ -2,11 +2,24 @@ package routing
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
 	registryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/registry"
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing"
+)
+
+// These codes are shared by routing decisions, evidence and telemetry.
+const (
+	reasonExactProviderIdentity            = "exact_provider_identity"
+	reasonNoLexicalEvidence                = "no_lexical_evidence"
+	reasonAmbiguousLexicalBoundary         = "ambiguous_lexical_boundary"
+	reasonRoutingProfileExclusion          = "routing_profile_exclusion"
+	reasonRoutingIndexUnavailable          = "routing_index_unavailable"
+	reasonRoutingIdentityUnavailable       = "routing_identity_unavailable"
+	reasonSupplementalQueryBudgetExhausted = "supplemental_query_budget_exhausted"
+	reasonSupplementalPartBudgetExhausted  = "supplemental_part_budget_exhausted"
 )
 
 type queryPartPlan struct {
@@ -18,24 +31,11 @@ type queryPartPlan struct {
 type queryPartState struct {
 	plan      queryPartPlan
 	providers map[string]struct{}
-	hits      map[queryPartHitKey]map[routingv1.SearchHitReference_RetrievalSource]struct{}
-	// Anonymous hits have no stable document identity. Keep evidence attached
-	// to the provider and returned hit object so ranking cannot confuse offsets.
-	anonymousHits map[queryPartAnonymousHitKey]map[routingv1.SearchHitReference_RetrievalSource]struct{}
-	attempted     bool
-	degraded      bool
-	partial       bool
-	reason        string
-}
-
-type queryPartHitKey struct {
-	providerID string
-	document   string
-}
-
-type queryPartAnonymousHitKey struct {
-	providerID string
-	hit        *routingv1.SearchHit
+	hits      map[providerHitKey][]routingv1.SearchHitReference_RetrievalSource
+	attempted bool
+	degraded  bool
+	partial   bool
+	reason    string
 }
 
 func planQueryParts(query string, variants []string) []queryPartPlan {
@@ -58,7 +58,7 @@ func newQueryPartStates(query string, variants []string, targets []*registryv1.P
 	for _, plan := range plans {
 		state := &queryPartState{
 			plan: plan, providers: make(map[string]struct{}),
-			hits: make(map[queryPartHitKey]map[routingv1.SearchHitReference_RetrievalSource]struct{}),
+			hits: make(map[providerHitKey][]routingv1.SearchHitReference_RetrievalSource),
 		}
 		if len(variants) <= 1 {
 			addQueryPartTargets(state, targets)
@@ -192,73 +192,38 @@ func recordQueryPartHits(state *queryPartState, groups []*routingv1.ProviderResu
 		return
 	}
 	if state.hits == nil {
-		state.hits = make(map[queryPartHitKey]map[routingv1.SearchHitReference_RetrievalSource]struct{})
+		state.hits = make(map[providerHitKey][]routingv1.SearchHitReference_RetrievalSource)
 	}
 	for _, group := range groups {
 		if group == nil {
 			continue
 		}
-		for index, hit := range group.GetHits() {
+		for _, hit := range group.GetHits() {
 			if hit == nil {
-				continue
-			}
-			if !hasStableHitIdentity(hit) {
-				if state.anonymousHits == nil {
-					state.anonymousHits = make(map[queryPartAnonymousHitKey]map[routingv1.SearchHitReference_RetrievalSource]struct{})
-				}
-				providerID := hit.GetProviderId()
-				if providerID == "" {
-					providerID = group.GetProviderId()
-				}
-				key := queryPartAnonymousHitKey{providerID: providerID, hit: hit}
-				if state.anonymousHits[key] == nil {
-					state.anonymousHits[key] = make(map[routingv1.SearchHitReference_RetrievalSource]struct{})
-				}
-				state.anonymousHits[key][source] = struct{}{}
 				continue
 			}
 			providerID := hit.GetProviderId()
 			if providerID == "" {
 				providerID = group.GetProviderId()
 			}
-			key := queryPartHitKey{providerID: providerID, document: documentKey(hit, index)}
-			if state.hits[key] == nil {
-				state.hits[key] = make(map[routingv1.SearchHitReference_RetrievalSource]struct{})
+			key := providerHitKey{providerID: providerID, identity: documentKey(hit)}
+			origins := state.hits[key]
+			if i, found := slices.BinarySearch(origins, source); !found {
+				state.hits[key] = slices.Insert(origins, i, source)
 			}
-			state.hits[key][source] = struct{}{}
 		}
 	}
 }
 
-func queryPartHitSources(state *queryPartState, providerID string, hit *routingv1.SearchHit, index int) []routingv1.SearchHitReference_RetrievalSource {
+func queryPartHitSources(state *queryPartState, providerID string, hit *routingv1.SearchHit) []routingv1.SearchHitReference_RetrievalSource {
 	if state == nil || hit == nil {
 		return nil
 	}
-	if providerID == "" {
-		providerID = hit.GetProviderId()
-	}
-	if !hasStableHitIdentity(hit) {
-		return sortedRetrievalSources(state.anonymousHits[queryPartAnonymousHitKey{providerID: providerID, hit: hit}])
-	}
-	sourceSet := state.hits[queryPartHitKey{providerID: providerID, document: documentKey(hit, index)}]
-	return sortedRetrievalSources(sourceSet)
-}
-
-func hasStableHitIdentity(hit *routingv1.SearchHit) bool {
-	return hit != nil && (hit.GetType() != "" || hit.GetId() != "" || hit.GetPath() != "")
+	return state.hits[providerHitKey{providerID: providerID, identity: documentKey(hit)}]
 }
 
 func queryPartHasRecordedHits(state *queryPartState) bool {
-	return state != nil && (len(state.hits) > 0 || len(state.anonymousHits) > 0)
-}
-
-func sortedRetrievalSources(sourceSet map[routingv1.SearchHitReference_RetrievalSource]struct{}) []routingv1.SearchHitReference_RetrievalSource {
-	sources := make([]routingv1.SearchHitReference_RetrievalSource, 0, len(sourceSet))
-	for source := range sourceSet {
-		sources = append(sources, source)
-	}
-	sort.Slice(sources, func(i, j int) bool { return sources[i] < sources[j] })
-	return sources
+	return state != nil && len(state.hits) > 0
 }
 
 func queryPartEvidence(resp *routingv1.QueryResponse, states []*queryPartState) []*routingv1.QueryPartEvidence {
@@ -297,7 +262,7 @@ func queryPartEvidence(resp *routingv1.QueryResponse, states []*queryPartState) 
 				if providerID == "" {
 					providerID = hit.GetProviderId()
 				}
-				if sources := queryPartHitSources(state, providerID, hit, rank); len(sources) > 0 {
+				if sources := queryPartHitSources(state, providerID, hit); len(sources) > 0 {
 					part.Evidence = append(part.Evidence, &routingv1.SearchHitReference{
 						ProviderId: providerID, RankedIndex: int32Pointer(int32(rank)),
 						HitId: hit.GetId(), Type: hit.GetType(), Path: hit.GetPath(), RetrievalSources: sources,
@@ -311,7 +276,7 @@ func queryPartEvidence(resp *routingv1.QueryResponse, states []*queryPartState) 
 					if providerID == "" {
 						providerID = group.GetProviderId()
 					}
-					if sources := queryPartHitSources(state, providerID, hit, hitIndex); len(sources) > 0 {
+					if sources := queryPartHitSources(state, providerID, hit); len(sources) > 0 {
 						part.Evidence = append(part.Evidence, &routingv1.SearchHitReference{
 							ProviderId: providerID, GroupIndex: int32Pointer(int32(groupIndex)), HitIndex: int32Pointer(int32(hitIndex)),
 							HitId: hit.GetId(), Type: hit.GetType(), Path: hit.GetPath(), RetrievalSources: sources,
@@ -354,7 +319,7 @@ func applyQueryPartDegradations(resp *routingv1.QueryResponse, states []*queryPa
 		}
 	}
 	for _, state := range states {
-		if state == nil || !state.degraded || state.reason == "" || state.reason == "supplemental_query_budget_exhausted" || state.reason == "supplemental_part_budget_exhausted" || state.reason == "query_deadline_exhausted" && resp.GetPartial() {
+		if state == nil || !state.degraded || state.reason == "" || state.reason == reasonSupplementalQueryBudgetExhausted || state.reason == reasonSupplementalPartBudgetExhausted || state.reason == "query_deadline_exhausted" && resp.GetPartial() {
 			continue
 		}
 		coveredByProvider := false
@@ -379,11 +344,11 @@ func applyQueryPartDegradations(resp *routingv1.QueryResponse, states []*queryPa
 	}
 }
 
-// queryDeadlineCoverage accounts for provider and derived-part work that was
+// pendingAtDeadline accounts for provider and derived-part work that was
 // still incomplete when the caller's query context expired. PendingProviders
 // remains provider-only; pending part count is reported separately in the
 // response degradation detail.
-func queryDeadlineCoverage(groups []*routingv1.ProviderResultGroup, states []*queryPartState) (usable, pendingProviders, pendingParts int, partial bool) {
+func pendingAtDeadline(groups []*routingv1.ProviderResultGroup, states []*queryPartState) (pendingProviders, pendingParts int) {
 	for _, group := range groups {
 		if group == nil {
 			continue
@@ -391,17 +356,21 @@ func queryDeadlineCoverage(groups []*routingv1.ProviderResultGroup, states []*qu
 		if group.GetDegraded() {
 			pendingProviders++
 		}
-		if len(group.GetHits()) > 0 {
-			usable++
-		}
 	}
 	for _, state := range states {
 		if state != nil && state.reason == "query_deadline_exhausted" {
 			pendingParts++
 		}
 	}
-	partial = usable > 0 && (pendingProviders > 0 || pendingParts > 0)
-	return usable, pendingProviders, pendingParts, partial
+	return pendingProviders, pendingParts
+}
+
+// Count pending work at expiry, but only report partial success if evidence
+// survives the owner's release check.
+func partialAfterRelease(groups []*routingv1.ProviderResultGroup, providers, parts int) bool {
+	return (providers > 0 || parts > 0) && slices.ContainsFunc(groups, func(g *routingv1.ProviderResultGroup) bool {
+		return len(g.GetHits()) > 0
+	})
 }
 
 func searchDegradations(groups []*routingv1.ProviderResultGroup, selectionFallback bool, selectionReason, routingIndexReason string, rerankDegraded bool, rerankReason string, queryDeadlinePartial bool, pendingProviders, pendingParts int, supplementalBudgetExhausted, supplementalPartBudgetExhausted bool) []*routingv1.SearchDegradation {
@@ -452,13 +421,13 @@ func searchDegradations(groups []*routingv1.ProviderResultGroup, selectionFallba
 	}
 	if supplementalBudgetExhausted {
 		degradations = append(degradations, &routingv1.SearchDegradation{
-			Component: "query", Reason: "supplemental_query_budget_exhausted",
+			Component: "query", Reason: reasonSupplementalQueryBudgetExhausted,
 			Detail: "the bounded supplemental retrieval budget expired before automatic recovery or all selected derived parts completed", Retryable: true, FallbackActive: true,
 		})
 	}
 	if supplementalPartBudgetExhausted {
 		degradations = append(degradations, &routingv1.SearchDegradation{
-			Component: "query", Reason: "supplemental_part_budget_exhausted",
+			Component: "query", Reason: reasonSupplementalPartBudgetExhausted,
 			Detail: "one or more derived parts reached their fair share of the bounded supplemental query budget", Retryable: true, FallbackActive: true,
 		})
 	}

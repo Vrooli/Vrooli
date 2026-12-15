@@ -217,11 +217,11 @@ func TestTaskContinuationHintUsesScopedHumanOutputAndKeepsMachineJSON(t *testing
 
 func TestOperationHintReadsBundleWithoutExecutingRetrievedCode(t *testing.T) {
 	hit := &routingv1.SearchHit{ProviderId: "program-runtime.library", Id: "device-control.do-task"}
-	hint := strings.Join(operationHintForHit(hit), "\n")
+	hint := operationHintForHit(hit)
 	if !strings.Contains(hint, "library run program-runtime.prepare-operation --input name=device-control.do-task") {
 		t.Fatal(hint)
 	}
-	for _, unsafe := range []string{"thing;echo secret", "thing.$(whoami)", "thing.name\nnext"} {
+	for _, unsafe := range []string{"thing;echo secret", "thing.$(whoami)", "thing.name\nnext", "thing-.run", "thing.do--task", "thing." + strings.Repeat("a", 251)} {
 		hit.Id = unsafe
 		if len(operationHintForHit(hit)) != 0 {
 			t.Fatal("unsafe command suggestion", unsafe)
@@ -239,7 +239,7 @@ func TestOperationHintPrintsLibraryUsage(t *testing.T) {
 		Id:         "program-runtime.setpoint-read",
 		Metadata:   metadata,
 	}
-	hint := strings.Join(operationHintForHit(hit), "\n")
+	hint := operationHintForHit(hit)
 	if !strings.Contains(hint, "recorded usage: 4") {
 		t.Fatalf("operation hint = %q", hint)
 	}
@@ -550,5 +550,37 @@ func TestParseLimitUsesFastDefaultAndHonorsExplicitDepth(t *testing.T) {
 	}
 	if got := parseLimit("10"); got != 10 {
 		t.Fatalf("parseLimit(10) = %d, want explicit limit 10", got)
+	}
+}
+
+func TestCorpusCountOnlyUsesReportedIdentities(t *testing.T) {
+	msg := &routingv1.QueryResponse{Groups: []*routingv1.ProviderResultGroup{{ProviderId: "catalog"}, {ProviderId: "broken", Degraded: true}}}
+	if got := reportedCorpusSummary(msg); got != "Corpus count unavailable" {
+		t.Fatal(got)
+	}
+	msg.CorporaSearched = []string{"catalog", " catalog ", " "}
+	if got := reportedCorpusSummary(msg); got != "Reported corpora 1" {
+		t.Fatal(got)
+	}
+}
+
+func TestSourceStandingSurvivesGroupedRankedAndCompactViews(t *testing.T) {
+	metadata, err := structpb.NewStruct(map[string]any{"knowledge_status": "superseded", "superseded_by": []any{"current.md"}, "truncated": true, "trust": "SOURCE_TRUST_ACCEPTED"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hit := &routingv1.SearchHit{Title: "Old plan", Id: "old", Metadata: metadata}
+	for _, line := range []string{displayTitle(hit), formatHit(1, hit), renderRanked([]*routingv1.SearchHit{hit})[0]} {
+		for _, want := range []string{"document superseded", "current.md", "partial file", "Old plan"} {
+			if !strings.Contains(line, want) {
+				t.Errorf("missing %q in %q", want, line)
+			}
+		}
+		if strings.Contains(line, "accepted") {
+			t.Error("trust in a publisher does not establish an accepted decision")
+		}
+	}
+	if hit.Title != "Old plan" {
+		t.Error("rendering changed machine output")
 	}
 }

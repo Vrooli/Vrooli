@@ -11,7 +11,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { Panel } from "../components/Panel";
 import { EventLoadingIndicator } from "../components/EventLoadingIndicator";
-import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
+import { Switch } from "@vrooli/react-component-library/Switch/1";
 import {
   fetchPolicies,
   createPolicy,
@@ -20,7 +20,6 @@ import {
   type PolicyRule,
 } from "../lib/api";
 import { HEALTH_POLL_INTERVAL_MS, INPUT_CLASS } from "../lib/constants";
-import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 import { Table } from "@vrooli/react-component-library/Table/1";
@@ -84,9 +83,7 @@ export function PoliciesPage() {
   const toggleMutation = useMutation({
     mutationFn: ({ id, enabled }: { id: number; enabled: boolean }) =>
       updatePolicy(id, { enabled }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["policies"] });
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["policies"] }),
   });
 
   const handleCreate = () => {
@@ -137,6 +134,7 @@ export function PoliciesPage() {
 
       {isLoading && <EventLoadingIndicator label="Loading policies..." />}
       {error && <ErrorAlert error={error} onRetry={() => refetch()} compact />}
+      {toggleMutation.error && <ErrorAlert error={toggleMutation.error} compact />}
       {createMutation.error && <ErrorAlert error={createMutation.error} compact />}
 
       {showForm && (
@@ -221,24 +219,27 @@ export function PoliciesPage() {
                     <td className="px-3 py-2 text-[var(--color-muted-foreground)]">{renderThresholds(rule)}</td>
                     <td className="px-3 py-2 text-[var(--color-muted-foreground)]">{rule.priority}</td>
                     <td className="px-3 py-2">
-                      <RclButton type="submit" onClick={() => toggleMutation.mutate({ id: rule.id, enabled: !rule.enabled })}>
-                        <StatusBadge tone={rule.enabled ? "success" : "neutral"}>{rule.enabled ? "On" : "Off"}</StatusBadge>
-                      </RclButton>
+                      <Switch
+                        aria-label={`Enable ${rule.rule_type} from ${rule.source_scenario} to ${rule.target_scenario}, rule ${rule.id}`}
+                        checked={rule.enabled}
+                        disabled={toggleMutation.isPending}
+                        onChange={(event) => toggleMutation.mutate({ id: rule.id, enabled: event.target.checked })}
+                      />
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex gap-2">
-                        <RclButton type="submit"
+                        <Button type="submit"
                           onClick={() => navigate(`/policies/${rule.id}/edit`)}
                           className="text-xs text-[var(--color-primary)] hover:underline"
                         >
                           Edit
-                        </RclButton>
-                        <RclButton type="submit"
+                        </Button>
+                        <Button type="submit"
                           onClick={() => deleteMutation.mutate(rule.id)}
                           className="text-[var(--color-danger-foreground)] hover:text-[var(--color-danger-foreground)]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                        </RclButton>
+                        </Button>
                       </div>
                     </td>
                   </tr>

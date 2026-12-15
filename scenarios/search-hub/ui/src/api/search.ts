@@ -51,7 +51,7 @@ export type FederationStatus = Pick<StatusResponse, "activeStrategy" | "reranker
  * Run a federated query. Always requests the routing explanation so the UI can
  * show why these providers were chosen.
  */
-export async function runQuery(input: SearchInput): Promise<QueryResponse> {
+export async function runQuery(input: SearchInput, signal?: AbortSignal): Promise<QueryResponse> {
   return routingClient.query({
     query: input.query,
     types: input.types,
@@ -59,12 +59,12 @@ export async function runQuery(input: SearchInput): Promise<QueryResponse> {
     limit: input.limit ?? 0,
     explain: true,
     ...(input.scope ? { scope: input.scope } : {}),
-  });
+  }, { signal });
 }
 
 /** Fetch the active routing strategy, shared reranker state, and provider health. */
-export async function fetchFederationStatus(): Promise<FederationStatus> {
-  return routingClient.status({});
+export async function fetchFederationStatus(signal?: AbortSignal): Promise<FederationStatus> {
+  return routingClient.status({}, { signal });
 }
 
 /**

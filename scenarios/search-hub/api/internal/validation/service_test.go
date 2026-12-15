@@ -575,7 +575,8 @@ func TestValidateScenarioAcceptsUsableIndexAge(t *testing.T) {
 	root := t.TempDir()
 	writeSearchConfig(t, root, "demo", cleanSearchConfig("demo"))
 	service := New(root)
-	service.StatusProbe = fakeStatusProbe{timestamp: time.Date(2026, 8, 12, 7, 0, 0, 0, time.UTC)}
+	service.Now = func() time.Time { return time.Date(2026, 8, 12, 8, 0, 0, 0, time.UTC) }
+	service.StatusProbe = fakeStatusProbe{timestamp: service.Now().Add(-time.Hour)}
 
 	report, err := service.ValidateScenario("demo", "")
 	if err != nil {
@@ -1636,4 +1637,25 @@ func cleanSearchConfig(scenario string) string {
     ]}
   }]
 }`
+}
+
+func TestValidateScenarioReportsFailedAndFutureIndexObservations(t *testing.T) {
+	root := t.TempDir()
+	writeSearchConfig(t, root, "demo", cleanSearchConfig("demo"))
+	service := New(root)
+	service.Now = func() time.Time { return time.Date(2026, 8, 12, 8, 0, 0, 0, time.UTC) }
+	for reason, probe := range map[string]fakeStatusProbe{
+		"probe failed":  {err: context.DeadlineExceeded},
+		"in the future": {timestamp: service.Now().Add(time.Hour)},
+	} {
+		service.StatusProbe = probe
+		report, err := service.ValidateScenario("demo", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		finding := requireFinding(t, report, CodeIndexAgeUnreported)
+		if finding.Severity != SeverityWarning || !strings.Contains(finding.Message, reason) {
+			t.Errorf("want warning about %s, got %+v", reason, finding)
+		}
+	}
 }

@@ -42,3 +42,13 @@ const (
 	RESTReasonThirdPartyShape = endpoints.RESTReasonThirdPartyShape
 	RESTReasonOpsProbe        = endpoints.RESTReasonOpsProbe
 )
+
+// WithTextErrors describes handlers that respond with JSON on success and
+// use net/http.Error on failure. Leave the original descriptor unchanged.
+func WithTextErrors(base *RESTException) *RESTException {
+	result := *base
+	payloads := *base.ProtoPayloads
+	payloads.Error = RESTPayload{Transport: "text", Conformance: "external_shape"}
+	result.ProtoPayloads = &payloads
+	return &result
+}

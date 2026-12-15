@@ -1,10 +1,11 @@
+import { useState } from "react";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { partCoverage, resolveReference, sourceKey } from "./evidence";
 import type {
   CorrectionCandidate,
   ProviderResultGroup,
-  QueryPartEvidence,
   QueryResponse,
   SearchHit,
-  SearchHitReference,
 } from "@vrooli/proto-types/search-hub/v1/routing/routing_pb";
 import {
   CorrectionCandidate_StrengthBand,
@@ -23,8 +24,8 @@ const visibleHitBudget = 4;
 /** SearchResults keeps human views evidence-selected while the parent owns machine serialization. */
 export function SearchResults({ data, query = "" }: { data: QueryResponse; query?: string }) {
   const { t } = useTranslation();
-  const queryParts = data.queryParts ?? [];
-  const correctionCandidates = data.correctionCandidates ?? [];
+  const queryParts = data.queryParts;
+  const correctionCandidates = data.correctionCandidates;
   const taskView = queryParts.length > 0;
   const correctionView = !taskView && correctionCandidates.length > 0;
   const directHit = !taskView && !correctionView ? exactEntityMatch(data, query) : undefined;
@@ -41,8 +42,8 @@ export function SearchResults({ data, query = "" }: { data: QueryResponse; query
 
   return (
     <div data-testid={selectors.search.results} className="flex flex-col gap-4">
-      <h3 className="text-sm font-semibold uppercase tracking-wide text-app-muted-foreground">{heading}</h3>
-      <ResponseCoverage data={data} />
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-app-muted-foreground">{heading}</h2>
+      <ResponseCoverage data={data} includeGroups={taskView || correctionView || Boolean(directHit) || rankedView} />
       {taskView || correctionView ? (
         <TaskEvidence data={data} corrections={correctionView} />
       ) : directHit ? (
@@ -56,21 +57,35 @@ export function SearchResults({ data, query = "" }: { data: QueryResponse; query
   );
 }
 
-function ResponseCoverage({ data }: { data: QueryResponse }) {
+function ResponseCoverage({ data, includeGroups }: { data: QueryResponse; includeGroups: boolean }) {
   const { t } = useTranslation();
-  const degradations = data.degradations ?? [];
-  if (!data.degraded && !data.partial && degradations.length === 0) return null;
+  // Group-only failures still matter when ranking, task evidence or an
+  // exact match has replaced the provider cards.
+  const affected = data.groups.filter((group) => group.degraded || group.degradations.length > 0);
+  const degradations = data.degradations.filter((item) =>
+    item.fallbackActive || !affected.some((group) => group.providerId === item.providerId &&
+      group.degradations.some((cause) => cause.reason === item.reason && cause.leg === item.leg && cause.detail === item.detail)),
+  );
+  const warnings = includeGroups ? affected : [];
+  if (!data.degraded && !data.partial && degradations.length === 0 && warnings.length === 0) return null;
   return (
     <aside role="status" className="rounded border border-app-warning/40 bg-app-surface-muted p-2 text-sm">
       {data.degraded || data.partial ? (
-        <p className="font-medium text-app-warning">
+        <p className="font-medium text-app-foreground">
           {data.partial ? t(strings.search.responsePartial, { pending: data.pendingProviders }) : t(strings.search.degraded)}
         </p>
       ) : null}
+      {warnings.map((group) => (
+        <p key={group.providerId} className="mt-1 text-xs [overflow-wrap:anywhere]">
+          <bdi>{group.providerId}</bdi> · <span>{t(strings.search.providerCoverageDegraded, {
+            note: group.note || group.degradations.map((item) => item.detail || item.reason).filter(Boolean).join(", ") || t(strings.search.notReported),
+          })}</span>
+        </p>
+      ))}
       {degradations.slice(0, 3).map((item, index) => (
         <p key={`${item.component}-${item.providerId}-${index}`} className="mt-1 text-xs text-app-muted-foreground">
           {[item.component, item.providerId, item.reason, item.detail].filter(Boolean).join(": ")}
-          {item.fallbackActive ? " (fallback active)" : ""}
+          {item.fallbackActive ? ` (${t(strings.search.fallbackActive)})` : ""}
         </p>
       ))}
     </aside>
@@ -78,24 +93,25 @@ function ResponseCoverage({ data }: { data: QueryResponse }) {
 }
 
 function GroupedResults({ groups }: { groups: ProviderResultGroup[] }) {
-  const plan = limitedGroupedHits(groups);
+  const disclosure = useDisclosure(groups);
+  const plan = limitedGroupedHits(groups, disclosure.limit);
   return (
     <div className="flex flex-col gap-4">
       {groups.map((group) => (
         <GroupBlock key={group.providerId} group={group} hits={plan.byProvider.get(group.providerId) ?? []} />
       ))}
-      {plan.omitted > 0 ? <OmittedHits count={plan.omitted} /> : null}
+      <Disclosure {...disclosure} count={plan.omitted} />
     </div>
   );
 }
 
 function GroupBlock({ group, hits }: { group: ProviderResultGroup; hits: SearchHit[] }) {
   const { t } = useTranslation();
-  const degradations = group.degradations ?? [];
+  const degradations = group.degradations;
   const hasDegradation = group.degraded || degradations.length > 0;
   return (
     <section className="rounded-panel border border-app-border bg-app-surface p-3">
-      <header className="mb-2 flex items-center gap-2">
+      <header className="mb-2 flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
         <span className="font-medium">{group.providerId}</span>
         {hasDegradation ? (
           <span className="rounded-full border border-app-destructive/40 px-2 py-0.5 text-xs text-app-destructive">
@@ -107,18 +123,19 @@ function GroupBlock({ group, hits }: { group: ProviderResultGroup; hits: SearchH
       </header>
       {hasDegradation && group.note ? <p className="mb-2 text-xs text-app-destructive">{group.note}</p> : null}
       {degradations.slice(0, 2).map((item, index) => (
-        <p key={`${item.leg}-${index}`} className="mb-2 text-xs text-app-warning">
+        <p key={`${item.leg}-${index}`} className="mb-2 text-xs font-medium text-app-foreground">
           {[item.leg, item.reason, item.detail].filter(Boolean).join(": ")}
         </p>
       ))}
-      {hits.length === 0 ? (
+      {group.hits.length === 0 && group.count === 0 && !hasDegradation ? (
         <p className="text-xs text-app-muted-foreground">{t(strings.search.groupEmpty)}</p>
-      ) : (
+      ) : null}
+      {hits.length > 0 && (
         <>
           {hits.every((hit) => hit.confidence?.weak) ? (
             <p className="mb-2 text-xs font-medium text-app-muted-foreground">{t(strings.search.noConfidentMatch)}</p>
           ) : null}
-          <HitList hits={hits} groups={[group]} />
+          <HitList hits={hits} />
         </>
       )}
     </section>
@@ -126,21 +143,22 @@ function GroupBlock({ group, hits }: { group: ProviderResultGroup; hits: SearchH
 }
 
 function LimitedHitList({ hits, groups }: { hits: SearchHit[]; groups: ProviderResultGroup[] }) {
-  const limited = uniqueLimited(hits, visibleHitBudget);
+  const disclosure = useDisclosure(groups);
+  const limited = uniqueLimited(hits, disclosure.limit);
   return (
     <>
-      <HitList hits={limited.shown} groups={groups} />
-      {limited.omitted > 0 ? <OmittedHits count={limited.omitted} /> : null}
+      <HitList hits={limited.shown} />
+      <Disclosure {...disclosure} count={limited.omitted} />
     </>
   );
 }
 
-function HitList({ hits, groups }: { hits: SearchHit[]; groups: ProviderResultGroup[] }) {
+function HitList({ hits }: { hits: SearchHit[] }) {
   return (
     <ol className="flex flex-col gap-2">
       {hits.map((hit, index) => (
         <li key={`${hit.providerId}-${hit.id}-${index}`}>
-          <HitRow hit={hit} groups={groups} />
+          <HitRow hit={hit} />
         </li>
       ))}
     </ol>
@@ -149,51 +167,56 @@ function HitList({ hits, groups }: { hits: SearchHit[]; groups: ProviderResultGr
 
 function TaskEvidence({ data, corrections }: { data: QueryResponse; corrections: boolean }) {
   const { t } = useTranslation();
-  const plan = taskEvidencePlan(data);
+  const disclosure = useDisclosure(data);
+  const plan = taskEvidencePlan(data, disclosure.limit);
   return (
     <div className="flex flex-col gap-3">
-      {(data.queryParts ?? []).map((part, index) => {
+      {data.queryParts.map((part, index) => {
         const evidence = plan.parts[index];
         return (
           <section key={part.partId || index} className="rounded-panel border border-app-border p-3">
-            <h4 className="font-medium">{part.label || part.partId || t(strings.search.partStatusUnknown)}</h4>
-            <p className="mt-1 text-sm text-app-muted-foreground">{partStatus(part, data.groups, t)}</p>
+            <h3 className="font-medium">{part.label || part.partId || t(strings.search.partStatusUnknown)}</h3>
+            <p className="mt-1 text-sm text-app-muted-foreground [overflow-wrap:anywhere]">{partCoverage(part, data.groups, t).join(" · ")}</p>
             {evidence?.hits.map(({ hit, alsoFoundForFullQuery, unknownRetrievalSources }, hitIndex) => (
               <div key={`${hit.providerId}-${hit.id}-${hitIndex}`}>
-                <HitRow hit={hit} groups={data.groups} compact />
+                <div className="flex items-start gap-2">
+                  <bdi className="mt-1 text-xs font-medium text-app-muted-foreground">#{plan.ordinals.get(sourceKey(hit))}</bdi>
+                  <div className="min-w-0 flex-1"><HitRow hit={hit} compact /></div>
+                </div>
                 {alsoFoundForFullQuery ? <p className="mt-1 text-xs text-app-muted-foreground">{t(strings.search.alsoFoundForFullQuery)}</p> : null}
                 {unknownRetrievalSources.map((source) => (
-                  <p key={source} className="mt-1 text-xs text-app-warning">
+                  <p key={source} className="mt-1 text-xs font-medium text-app-foreground">
                     {t(strings.search.unknownRetrievalSource, { source })}
                   </p>
                 ))}
               </div>
             ))}
-            {evidence?.duplicate ? (
+            {evidence?.duplicates.length ? (
               <p className="mt-2 text-xs text-app-muted-foreground">
-                {t(strings.search.duplicateEvidence)}
+                {t(strings.search.duplicateEvidence)} <bdi>{evidence.duplicates.map((value) => `#${value}`).join(", ")}</bdi>
                 {evidence.duplicateAlsoFoundForFullQuery ? ` ${t(strings.search.duplicateAlsoFoundForFullQuery)}` : ""}
               </p>
             ) : null}
             {evidence?.duplicateUnknownRetrievalSources.map((source) => (
-              <p key={source} className="mt-1 text-xs text-app-warning">
+              <p key={source} className="mt-1 text-xs font-medium text-app-foreground">
                 {t(strings.search.unknownRetrievalSource, { source })}
               </p>
             ))}
             {evidence?.omitted ? <p data-omitted-count={evidence.omitted} className="mt-2 text-xs text-app-muted-foreground">{t(strings.search.evidenceOmitted, { count: evidence.omitted })}</p> : null}
-            {evidence?.missingReference ? <p className="mt-2 text-xs text-app-warning">{t(strings.search.supportUnavailable)}</p> : null}
+            {evidence?.missingReference ? <p className="mt-2 text-xs font-medium text-app-foreground">{t(strings.search.supportUnavailable)}</p> : null}
           </section>
         );
       })}
       {plan.corrections.length > 0 ? (
         <section aria-label={t(strings.search.possibleCorrections)} className="rounded-panel border border-app-border p-3">
-          <h4 className="mb-2 font-medium">{t(strings.search.possibleCorrections)}</h4>
+          <h3 className="mb-2 font-medium">{t(strings.search.possibleCorrections)}</h3>
           <ul className="flex flex-col gap-2">
             {plan.corrections.map(({ candidate, hit, duplicate }, index) => (
               <li key={`${candidate.submittedValue}-${candidate.candidateValue}-${index}`} className="text-sm">
+                <bdi className="me-2 text-xs text-app-muted-foreground">#{plan.ordinals.get(sourceKey(hit))}</bdi>
                 <span>{candidate.submittedValue} → {candidate.candidateValue}</span>
-                <span className="ms-2 text-xs text-app-warning">
-                  {t(strings.search.unverified)} · {correctionStrength(candidate)}
+                <span className="ms-2 text-xs font-medium text-app-foreground">
+                  {t(strings.search.unverified)} · {correctionStrength(candidate, t)}
                 </span>
                 {duplicate ? (
                   <p className="mt-1 text-xs text-app-muted-foreground">{t(strings.search.duplicateEvidence)}</p>
@@ -208,7 +231,7 @@ function TaskEvidence({ data, corrections }: { data: QueryResponse; corrections:
       {plan.omittedCorrections > 0 ? (
         <p className="text-xs text-app-muted-foreground">{t(strings.search.omittedCorrections, { count: plan.omittedCorrections })}</p>
       ) : null}
-      {plan.omittedHits > 0 ? <OmittedHits count={plan.omittedHits} /> : null}
+      <Disclosure {...disclosure} count={plan.omittedHits} more={plan.moreCorrections} />
       {corrections && plan.corrections.length === 0 && plan.omittedCorrections === 0 ? (
         <p className="text-sm text-app-muted-foreground">{t(strings.search.noGroundedCorrections)}</p>
       ) : null}
@@ -216,33 +239,42 @@ function TaskEvidence({ data, corrections }: { data: QueryResponse; corrections:
   );
 }
 
-function HitRow({ hit, groups, compact = false }: { hit: SearchHit; groups: ProviderResultGroup[]; compact?: boolean }) {
+function HitRow({ hit, compact = false }: { hit: SearchHit; compact?: boolean }) {
   const { t } = useTranslation();
   const title = hit.title.trim() || hit.id;
+  const status = hit.metadata?.knowledge_status;
+  const replacements = hit.metadata?.superseded_by;
+  const successors = Array.isArray(replacements)
+    ? replacements.filter((value): value is string => typeof value === "string" && Boolean(value.trim()))
+    : [];
   const locations = hit.locations.map((location) => location.trim()).filter(Boolean);
   const provenancePath = locations[0] ?? (hit.path.trim() || hit.id);
   const confidenceText = confidenceLabel(hit);
-  const group = groups.find((item) => item.providerId === hit.providerId);
-  const groupDegraded = group && (group.degraded || (group.degradations ?? []).length > 0);
 
   return (
-    <div className={`rounded-md border border-app-border bg-app-surface-muted ${compact ? "mt-2 p-2" : "p-2"}`}>
-      <div className="flex items-baseline justify-between gap-2">
+    <div className={`rounded-md border border-app-border bg-app-surface-muted [overflow-wrap:anywhere] ${compact ? "mt-2 p-2" : "p-2"}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="font-medium">{title}</span>
           {hit.confidence?.weak ? (
-            <span className="rounded-full border border-app-warning/40 px-2 py-0.5 text-xs text-app-warning">{t(strings.search.weak)}</span>
+            <span className="rounded-full border border-app-warning/40 px-2 py-0.5 text-xs font-medium text-app-foreground">{t(strings.search.weak)}</span>
           ) : null}
         </div>
-        <span className="shrink-0 text-xs text-app-muted-foreground">{confidenceText}</span>
+        <span className="min-w-0 text-xs text-app-foreground">{confidenceText}</span>
       </div>
-      {hit.snippet.trim() ? <p className="mt-1 line-clamp-2 text-sm text-app-muted-foreground">{hit.snippet}</p> : null}
-      <p className="mt-1 text-xs text-app-muted-foreground">
+      {typeof status === "string" && status.trim() ? (
+        <p className="mt-1 text-sm font-medium">{t(strings.search.documentStatus, { status })}</p>
+      ) : null}
+      {successors.length > 0 ? (
+        <p className="mt-1 text-sm">{t(strings.search.replacedBy, { paths: successors.join(", ") })}</p>
+      ) : null}
+      {hit.metadata?.truncated === true ? <p className="mt-1 text-sm">{t(strings.search.partialFile)}</p> : null}
+      {hit.snippet.trim() ? <p className="mt-1 line-clamp-2 text-sm text-app-foreground">{hit.snippet}</p> : null}
+      <p className="mt-1 text-xs text-app-foreground">
         {t(strings.search.provenance, { group: hit.providerGroup || hit.providerId, path: provenancePath })}
       </p>
-      {groupDegraded ? <p className="mt-1 text-xs text-app-warning">{t(strings.search.providerCoverageDegraded, { note: group.note || t(strings.search.notReported) })}</p> : null}
       {locations.length > 0 ? (
-        <p className="mt-1 text-xs text-app-muted-foreground">{t(strings.search.locations, { value: locationSummary(locations) })}</p>
+        <p className="mt-1 text-xs text-app-foreground">{t(strings.search.locations, { value: locationSummary(locations, t) })}</p>
       ) : null}
     </div>
   );
@@ -255,29 +287,62 @@ function HitRow({ hit, groups, compact = false }: { hit: SearchHit; groups: Prov
   }
 }
 
-function taskEvidencePlan(data: QueryResponse) {
-  const seen = new Map<string, "shown" | "omitted">();
+// Keep this selection aligned with the CLI through query-part-budget.json.
+// A shared full-query candidate is a fallback for a part with no segment hit.
+function taskHitBudget(data: QueryResponse) {
+  const selected = new Set<string>();
+  const parts = data.queryParts;
+  if (parts.length < 2) return undefined;
+  for (const part of parts) {
+    let first: SearchHit | undefined;
+    for (const ref of part.evidence) {
+      const hit = resolveReference(data, ref);
+      if (!hit) continue;
+      first ??= hit;
+      if (ref.retrievalSources.includes(SearchHitReference_RetrievalSource.DERIVED_SEGMENT)) {
+        first = hit;
+        break;
+      }
+    }
+    if (first) selected.add(sourceKey(first));
+    if (selected.size === visibleHitBudget) return selected;
+  }
+  for (const part of parts) {
+    for (const ref of part.evidence) {
+      const hit = resolveReference(data, ref);
+      if (hit) selected.add(sourceKey(hit));
+      if (selected.size === visibleHitBudget) return selected;
+    }
+  }
+  return selected;
+}
+
+function taskEvidencePlan(data: QueryResponse, limit: number) {
+  const ordinals = new Map<string, number>();
+  if (limit !== visibleHitBudget) collectTaskEvidence(data, visibleHitBudget, ordinals);
+  return collectTaskEvidence(data, limit, ordinals);
+}
+
+function collectTaskEvidence(data: QueryResponse, limit: number, ordinals: Map<string, number>) {
+  const budget = limit === visibleHitBudget ? taskHitBudget(data) : undefined;
+  const displayed = new Set<string>();
   const omittedHitKeys = new Set<string>();
-  let shown = 0;
   const add = (hit: SearchHit): "shown" | "duplicate" | "omitted" => {
-    const key = hitKey(hit);
-    const previous = seen.get(key);
-    if (previous === "shown") return "duplicate";
-    if (previous === "omitted") return "omitted";
-    if (shown >= visibleHitBudget) {
-      seen.set(key, "omitted");
+    const key = sourceKey(hit);
+    if (displayed.has(key)) return "duplicate";
+    if (ordinals.size >= limit) {
       omittedHitKeys.add(key);
       return "omitted";
     }
-    seen.set(key, "shown");
-    shown++;
+    displayed.add(key);
+    if (!ordinals.has(key)) ordinals.set(key, ordinals.size + 1);
     return "shown";
   };
 
-  const parts = (data.queryParts ?? []).map((part) => {
+  const parts = data.queryParts.map((part) => {
     const hits: { hit: SearchHit; alsoFoundForFullQuery: boolean; unknownRetrievalSources: number[] }[] = [];
     const omittedKeys = new Set<string>();
-    let duplicate = false;
+    const duplicates = new Set<number>();
     let duplicateAlsoFoundForFullQuery = false;
     const duplicateUnknownRetrievalSources = new Set<number>();
     let resolved = 0;
@@ -285,6 +350,12 @@ function taskEvidencePlan(data: QueryResponse) {
       const hit = resolveReference(data, reference);
       if (!hit) continue;
       resolved++;
+      const key = sourceKey(hit);
+      if (budget && !budget.has(key)) {
+        omittedKeys.add(key);
+        omittedHitKeys.add(key);
+        continue;
+      }
       const result = add(hit);
       const alsoFoundForFullQuery = part.source === QueryPartEvidence_Source.DERIVED_SEGMENT
         && reference.retrievalSources.includes(SearchHitReference_RetrievalSource.USER_QUERY);
@@ -295,15 +366,16 @@ function taskEvidencePlan(data: QueryResponse) {
       ].includes(source)))].sort((a, b) => a - b);
       if (result === "shown") hits.push({ hit, alsoFoundForFullQuery, unknownRetrievalSources });
       else if (result === "duplicate") {
-        duplicate = true;
+        const ordinal = ordinals.get(key);
+        if (ordinal !== undefined) duplicates.add(ordinal);
         duplicateAlsoFoundForFullQuery ||= alsoFoundForFullQuery;
         unknownRetrievalSources.forEach((source) => duplicateUnknownRetrievalSources.add(source));
       }
-      else omittedKeys.add(hitKey(hit));
+      else omittedKeys.add(sourceKey(hit));
     }
     return {
       hits,
-      duplicate,
+      duplicates: [...duplicates],
       duplicateAlsoFoundForFullQuery,
       duplicateUnknownRetrievalSources: [...duplicateUnknownRetrievalSources].sort((a, b) => a - b),
       omitted: omittedKeys.size,
@@ -313,13 +385,15 @@ function taskEvidencePlan(data: QueryResponse) {
   const corrections: { candidate: CorrectionCandidate; hit: SearchHit; duplicate: boolean }[] = [];
   let omittedCorrections = 0;
   let correctionRows = 0;
-  for (const candidate of data.correctionCandidates ?? []) {
+  let moreCorrections = false;
+  for (const candidate of data.correctionCandidates) {
     const hit = candidate.evidence ? resolveReference(data, candidate.evidence) : undefined;
     if (!hit || !candidate.submittedValue.trim() || !candidate.candidateValue.trim()) {
       omittedCorrections++;
       continue;
     }
-    if (correctionRows >= visibleHitBudget) {
+    if (correctionRows >= limit) {
+      moreCorrections = true;
       omittedCorrections++;
       continue;
     }
@@ -331,19 +405,7 @@ function taskEvidencePlan(data: QueryResponse) {
     correctionRows++;
     corrections.push({ candidate, hit, duplicate: result === "duplicate" });
   }
-  return { corrections, parts, omittedCorrections, omittedHits: omittedHitKeys.size };
-}
-
-function resolveReference(data: QueryResponse, ref: SearchHitReference): SearchHit | undefined {
-  let hit: SearchHit | undefined;
-  if (ref.rankedIndex !== undefined) hit = data.ranked[ref.rankedIndex];
-  else if (ref.groupIndex !== undefined && ref.hitIndex !== undefined) hit = data.groups[ref.groupIndex]?.hits[ref.hitIndex];
-  if (!hit) return undefined;
-  if (ref.hitId && ref.hitId !== hit.id) return undefined;
-  if (ref.providerId && ref.providerId !== hit.providerId) return undefined;
-  if (ref.type && ref.type !== hit.type) return undefined;
-  if (ref.path && ref.path !== hit.path) return undefined;
-  return hit;
+  return { corrections, parts, ordinals, moreCorrections, omittedCorrections, omittedHits: omittedHitKeys.size };
 }
 
 function exactEntityMatch(data: QueryResponse, query: string): SearchHit | undefined {
@@ -355,18 +417,10 @@ function exactEntityMatch(data: QueryResponse, query: string): SearchHit | undef
 
 function directEntityHits(data: QueryResponse, exact: SearchHit) {
   const hits = data.reranked && data.ranked.length > 0 ? data.ranked : data.groups.flatMap((group) => group.hits);
-  const seen = new Set<string>();
-  const ordered: SearchHit[] = [];
-  for (const hit of [exact, ...hits]) {
-    const key = hitKey(hit);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    ordered.push(hit);
-  }
-  return ordered;
+  return [exact, ...hits];
 }
 
-function limitedGroupedHits(groups: ProviderResultGroup[]) {
+function limitedGroupedHits(groups: ProviderResultGroup[], limit: number) {
   const seen = new Set<string>();
   const byProvider = new Map<string, SearchHit[]>();
   let shown = 0;
@@ -374,11 +428,11 @@ function limitedGroupedHits(groups: ProviderResultGroup[]) {
   for (const group of groups) {
     const selected: SearchHit[] = [];
     for (const hit of group.hits) {
-      const key = hitKey(hit);
+      const key = sourceKey(hit);
       if (seen.has(key)) continue;
       seen.add(key);
       total++;
-      if (shown < visibleHitBudget) {
+      if (shown < limit) {
         selected.push(hit);
         shown++;
       }
@@ -390,74 +444,48 @@ function limitedGroupedHits(groups: ProviderResultGroup[]) {
 
 function uniqueLimited(hits: SearchHit[], limit: number) {
   const unique = new Map<string, SearchHit>();
-  for (const hit of hits) unique.set(hitKey(hit), hit);
+  for (const hit of hits) {
+    const key = sourceKey(hit);
+    if (!unique.has(key)) unique.set(key, hit);
+  }
   const all = [...unique.values()];
   return { shown: all.slice(0, limit), omitted: Math.max(all.length - limit, 0) };
 }
 
-function hitKey(hit: SearchHit) {
-  const source = hit.path.trim().split("#", 1)[0];
-  if (source) return `path:${source}`;
-  if (hit.id) return `id:${hit.providerId}:${hit.type}:${hit.id}`;
-  return `fallback:${hit.providerId}:${hit.title}:${hit.snippet}`;
-}
-
-function partStatus(part: QueryPartEvidence, groups: ProviderResultGroup[], t: TFunction) {
-  const labels: Record<number, string> = {
-    [QueryPartEvidence_Status.CANDIDATES_RETURNED]: t(strings.search.partCandidates),
-    [QueryPartEvidence_Status.SEARCHED_EMPTY]: t(strings.search.partEmpty),
-    [QueryPartEvidence_Status.PROVIDER_DEGRADED]: t(strings.search.partDegraded),
-    [QueryPartEvidence_Status.NOT_ROUTED]: t(strings.search.partNotRouted),
-  };
-  const knownStatus = labels[part.status];
-  const statusLabel = knownStatus
-    || (part.status === QueryPartEvidence_Status.UNSPECIFIED
-      ? t(strings.search.partStatusUnknown)
-      : t(strings.search.partStatusUnknownValue, { status: part.status }));
-  const details = [statusLabel];
-  if (part.source === QueryPartEvidence_Source.DERIVED_SEGMENT) {
-    details.push(t(strings.search.derivedSegment));
-  } else if (part.source !== QueryPartEvidence_Source.USER_QUERY && part.source !== QueryPartEvidence_Source.UNSPECIFIED) {
-    details.push(t(strings.search.partSourceUnknownValue, { source: part.source }));
-  }
-  if (part.degraded && part.status !== QueryPartEvidence_Status.PROVIDER_DEGRADED) details.push(t(strings.search.partCoverageDegraded));
-  if (part.partial) details.push(t(strings.search.partCoveragePartial));
-  const searchedProviderIds = part.searchedProviderIds ?? [];
-  if (searchedProviderIds.length > 0) details.push(t(strings.search.searchedProviders, { providers: searchedProviderIds.slice(0, 3).join(", ") }));
-  const searched = new Set(searchedProviderIds);
-  const degradedProviders = groups
-    .filter((group) => searched.has(group.providerId) && (group.degraded || (group.degradations ?? []).length > 0))
-    .slice(0, 2)
-    .map((group) => `${group.providerId}: ${group.note || t(strings.search.notReported)}`);
-  if (degradedProviders.length > 0) details.push(`${t(strings.search.partCoverageDegraded)} (${degradedProviders.join("; ")})`);
-  const reason = partReason(part.reason, t);
-  if (reason) details.push(reason);
-  return details.join(" · ");
-}
-
-function partReason(reason: string, t: TFunction) {
-  switch (reason) {
-    case "ambiguous_provider_evidence": return t(strings.search.reasonAmbiguousOwners);
-    case "no_positive_provider_evidence": return t(strings.search.reasonNoPositive);
-    case "ambiguous_lexical_boundary": return t(strings.search.reasonAmbiguousBoundary);
-    default: return reason;
-  }
-}
-
-function correctionStrength(candidate: CorrectionCandidate) {
+function correctionStrength(candidate: CorrectionCandidate, t: TFunction) {
   switch (candidate.strength) {
-    case CorrectionCandidate_StrengthBand.STRONG: return "strong candidate";
-    case CorrectionCandidate_StrengthBand.POSSIBLE: return "possible candidate";
-    default: return "strength unreported";
+    case CorrectionCandidate_StrengthBand.STRONG: return t(strings.search.candidateStrong);
+    case CorrectionCandidate_StrengthBand.POSSIBLE: return t(strings.search.candidatePossible);
+    default: return t(strings.search.candidateUnknown);
   }
 }
 
-function OmittedHits({ count }: { count: number }) {
-  const { t } = useTranslation();
-  return <p data-omitted-count={count} className="text-xs text-app-muted-foreground">{t(strings.search.omittedHits, { count })}</p>;
+// Expansion is local to the returned payload and cannot change query scope.
+function useDisclosure(payload: object) {
+  // Avoid retaining a previous response after a query or permission change.
+  const [opened, setOpened] = useState<WeakSet<object>>(() => new WeakSet());
+  const expanded = opened.has(payload);
+  return {
+    expanded,
+    limit: expanded ? Infinity : visibleHitBudget,
+    toggle: () => setOpened(new WeakSet(expanded ? [] : [payload])),
+  };
 }
 
-function locationSummary(locations: string[]) {
+function Disclosure({ count, more, expanded, toggle }: ReturnType<typeof useDisclosure> & { count: number; more?: boolean }) {
+  const { t } = useTranslation();
+  if (!expanded && !count && !more) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {count > 0 ? <p data-omitted-count={count} className="text-xs text-app-muted-foreground">{t(strings.search.omittedHits, { count })}</p> : null}
+      <Button type="button" variant="secondary" aria-expanded={expanded} onClick={toggle}>
+        {expanded ? t(strings.search.collapseReturned) : t(strings.search.expandReturned)}
+      </Button>
+    </div>
+  );
+}
+
+function locationSummary(locations: string[], t: TFunction) {
   if (locations.length <= 2) return locations.join(", ");
-  return `${locations.slice(0, 2).join(", ")} (+${locations.length - 2} more)`;
+  return t(strings.search.additionalLocations, { locations: locations.slice(0, 2).join(", "), count: locations.length - 2 });
 }

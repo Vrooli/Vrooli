@@ -19,6 +19,18 @@ func TestConfiguredHostedProvidersFlowThroughServiceAndConnect(t *testing.T) {
 		name, response, header string
 	}{
 		{
+			name: "perplexity", header: "Authorization", response: `{"results":[{"url":"https://example.org/article","title":"Example article","snippet":"A useful search result."}]}`,
+		}, {
+			name: "semantic-scholar", header: "x-api-key", response: `{"data":[{"url":"https://example.org/article","title":"Example article","abstract":"A useful search result."}]}`,
+		}, {
+			name: "tavily", header: "Authorization",
+			response: `{"results":[{"url":"https://example.org/article","title":"Example article","content":"A useful search result."}]}`,
+		},
+		{
+			name: "brave-search", header: "X-Subscription-Token",
+			response: `{"web":{"results":[{"url":"https://example.org/article","title":"Example article","description":"A useful search result."}]}}`,
+		},
+		{
 			name:     "exa",
 			response: `{"results":[{"url":"https://example.org/article","title":"Example article","highlights":["A useful search result."]}]}`,
 			header:   "X-API-Key",
@@ -32,8 +44,11 @@ func TestConfiguredHostedProvidersFlowThroughServiceAndConnect(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			env := map[string]string{
 				"WEB_SEARCH_LIVE_PROVIDER": tc.name,
-				"EXA_API_KEY":              "fixture-key",
-				"FIRECRAWL_API_KEY":        "fixture-key",
+				"BRAVE_SEARCH_API_KEY":     "fixture-key",
+				"PERPLEXITY_API_KEY":       "fixture-key", "SEMANTIC_SCHOLAR_API_KEY": "fixture-key",
+				"TAVILY_API_KEY":    "fixture-key",
+				"EXA_API_KEY":       "fixture-key",
+				"FIRECRAWL_API_KEY": "fixture-key",
 			}
 			getenv := func(key string) string { return env[key] }
 			doer := &apihttptest.FakeDoer{}
@@ -58,7 +73,7 @@ func TestConfiguredHostedProvidersFlowThroughServiceAndConnect(t *testing.T) {
 			require.Equal(t, tc.name, response.Msg.Results[0].Engine)
 			require.False(t, response.Msg.Degraded)
 			require.Len(t, doer.Requests, 1)
-			if tc.name == "firecrawl" {
+			if tc.header == "Authorization" {
 				require.Equal(t, "Bearer fixture-key", doer.Requests[0].Header.Get(tc.header))
 			} else {
 				require.Equal(t, "fixture-key", doer.Requests[0].Header.Get(tc.header))

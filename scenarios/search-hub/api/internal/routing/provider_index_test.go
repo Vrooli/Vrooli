@@ -478,14 +478,14 @@ func TestAutoSelectExactProviderIdentityHonorsDeclaredExclusions(t *testing.T) {
 		},
 	}
 	r := &Router{factors: defaultRouterFactorValues()}
-	targets, _, _, _, _, _, _, _, _, reason, trace := r.autoSelect(
-		context.Background(), []*registryv1.ProviderDescriptor{provider},
+	selection := r.autoSelect(
+		context.Background(), &eligibleProviders{descriptors: []*registryv1.ProviderDescriptor{provider}},
 		"search Knowledge Observatory Docs for database schema",
-		RetrievalStrategy{Name: "test-exclusion", Stages: []RetrievalStage{{Kind: StageLexical}}},
+		RetrievalStrategy{Name: "test-exclusion", Stages: []RetrievalStage{{Kind: StageLexical}}}.snapshot(6),
 	)
-	require.Empty(t, targets, "named identity must not bypass an explicit exclusion")
-	require.Equal(t, "routing_profile_exclusion", reason)
-	require.Equal(t, "routing_profile_exclusion", trace.GetSelectionReason())
+	require.Empty(t, selection.targets, "named identity must not bypass an explicit exclusion")
+	require.Equal(t, "routing_profile_exclusion", selection.reason)
+	require.Equal(t, "routing_profile_exclusion", selection.trace.GetSelectionReason())
 }
 
 func TestAutoSelectExactProviderIdentitySkipsModelStages(t *testing.T) {
@@ -495,20 +495,20 @@ func TestAutoSelectExactProviderIdentitySkipsModelStages(t *testing.T) {
 		Endpoint:   &registryv1.Endpoint{},
 	}
 	r := &Router{}
-	targets, explain, fallback, leg, _, selected, widened, bounded, indexReason, selectionReason, trace := r.autoSelect(
-		context.Background(), []*registryv1.ProviderDescriptor{provider}, "search Knowledge Observatory Docs",
-		RetrievalStrategy{Name: "test-semantic", Stages: []RetrievalStage{{Kind: StageEmbedding}, {Kind: StageCrossEncoder}}},
+	selection := r.autoSelect(
+		WithRoutingEvaluation(context.Background()), &eligibleProviders{descriptors: []*registryv1.ProviderDescriptor{provider}}, "search Knowledge Observatory Docs",
+		RetrievalStrategy{Name: "test-semantic", Stages: []RetrievalStage{{Kind: StageEmbedding}, {Kind: StageCrossEncoder}}}.snapshot(6),
 	)
-	require.Equal(t, []string{"knowledge-observatory.docs"}, profileIDs(buildProfiles(targets)))
-	require.Contains(t, explain[0], "exact eligible provider identity")
-	require.False(t, fallback)
-	require.Equal(t, selectorLegLexical, leg)
-	require.Equal(t, 1, selected)
-	require.Zero(t, widened)
-	require.False(t, bounded)
-	require.Empty(t, indexReason)
-	require.Equal(t, "exact_provider_identity", selectionReason)
-	require.Equal(t, "exact_provider_identity", trace.GetSelectionReason())
+	require.Equal(t, []string{"knowledge-observatory.docs"}, profileIDs(buildProfiles(selection.targets)))
+	require.Contains(t, selection.explain[0], "exact eligible provider identity")
+	require.False(t, selection.fallback)
+	require.Equal(t, selectorLegLexical, selection.leg)
+	require.Equal(t, 1, selection.selected)
+	require.False(t, selection.bounded)
+	require.Empty(t, selection.indexReason)
+	require.Equal(t, "exact_provider_identity", selection.reason)
+	require.Equal(t, "exact_provider_identity", selection.trace.GetSelectionReason())
+	require.Len(t, selection.trace.GetCandidates(), 1)
 }
 
 func TestOneEditApartIsBounded(t *testing.T) {
@@ -584,13 +584,25 @@ func BenchmarkProviderRouteShortlists(b *testing.B) {
 				exactProviderIdentityMatch("find CLI Health Commands", profiles)
 			}
 		})
+		b.Run(fmt.Sprintf("providers-%d/compound", size), func(b *testing.B) {
+			router := &Router{factors: defaultRouterFactorValues()}
+			strategy := RetrievalStrategy{Name: "benchmark", Stages: []RetrievalStage{{Kind: StageLexical}}}.snapshot(6)
+			parts := []string{"find CLI commands", "search subsystem 17 documentation"}
+			b.ReportAllocs()
+			b.ResetTimer()
+			for n := 0; n < b.N; n++ {
+				pool := &eligibleProviders{descriptors: descriptors}
+				selection := router.autoSelect(context.Background(), pool, "find CLI commands and search subsystem 17 documentation", strategy)
+				addIntentProviders(selection.targets, pool, parts, "")
+			}
+		})
 		b.Run(fmt.Sprintf("providers-%d/auto-select-exact-identity", size), func(b *testing.B) {
 			b.ReportAllocs()
 			router := &Router{factors: defaultRouterFactorValues()}
-			strategy := RetrievalStrategy{Name: "benchmark", Stages: []RetrievalStage{{Kind: StageLexical}}}
+			strategy := RetrievalStrategy{Name: "benchmark", Stages: []RetrievalStage{{Kind: StageLexical}}}.snapshot(6)
 			b.ResetTimer()
 			for n := 0; n < b.N; n++ {
-				router.autoSelect(context.Background(), descriptors, "find CLI Health Commands", strategy)
+				router.autoSelect(context.Background(), &eligibleProviders{descriptors: descriptors}, "find CLI Health Commands", strategy)
 			}
 		})
 		b.Run(fmt.Sprintf("providers-%d/lexical", size), func(b *testing.B) {
@@ -611,5 +623,26 @@ func BenchmarkProviderRouteShortlists(b *testing.B) {
 				routeProviderShortlist("search subsystem 17 documentation", exclusionProfiles, 6, "")
 			}
 		})
+	}
+}
+
+func TestDescriptionRefreshPinsRequestGeneration(t *testing.T) {
+	index := NewEmbeddingDescriptionIndex(fixtureDescriptionEmbedder{})
+	first := index.refresh(t.Context(), []ProviderProfile{{ProviderID: "same", Description: "old description"}})
+	second := index.refresh(t.Context(), []ProviderProfile{{ProviderID: "same", Description: "new description"}})
+	index.refresh(t.Context(), nil)
+	require.Equal(t, "old description", first["same"].Description)
+	require.Equal(t, "new description", second["same"].Description)
+	require.Empty(t, index.entries)
+}
+
+func TestRouteShortlistKeepsTiesBeyondLimit(t *testing.T) {
+	profiles := []ProviderProfile{{ProviderID: "z.docs", Type: "workflow"}, {ProviderID: "a.docs", Type: "workflow"}, {ProviderID: "b.docs", Type: "workflow"}}
+	for _, policy := range []string{"", routeTypoPolicyOneEditUnique} {
+		ranked, scores, _ := routeProviderShortlist("workflow", profiles, 2, policy)
+		require.Equal(t, []string{"a.docs", "b.docs"}, profileIDs(ranked))
+		require.Positive(t, scores["z.docs"])
+		require.Equal(t, scores["b.docs"], scores["z.docs"])
+		require.Equal(t, "z.docs", profiles[0].ProviderID)
 	}
 }

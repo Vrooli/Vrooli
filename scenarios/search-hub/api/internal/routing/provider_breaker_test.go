@@ -180,7 +180,10 @@ func TestProviderBreakersDegradedProbationProbeReleasesAndRestartsDecay(t *testi
 	}
 	probeAt := now.Add(defaultZeroYieldDemotionWindow + time.Second)
 	require.True(t, p.eligibleAutomatic("leaf", probeAt))
-	require.True(t, p.state("leaf").probation)
+	require.False(t, p.state("leaf").probation)
+	require.True(t, p.beginRecoveryProbe("leaf", probeAt))
+	require.False(t, p.beginRecoveryProbe("leaf", probeAt))
+	require.False(t, p.eligibleAutomatic("leaf", probeAt))
 
 	p.recordResult("leaf", 0, true, false, probeAt)
 	state := p.state("leaf")
@@ -201,6 +204,9 @@ func TestProviderBreakersAutomaticProbationClaimPersists(t *testing.T) {
 	}
 	store.saved = nil
 	require.True(t, p.eligibleAutomatic("leaf", now.Add(defaultZeroYieldDemotionWindow)))
+	require.Empty(t, store.saved)
+	allowed, claimed := p.admitAutomatic("leaf", now.Add(defaultZeroYieldDemotionWindow))
+	require.True(t, allowed && claimed)
 	require.Len(t, store.saved, 1)
 	require.True(t, store.saved[0].Probation)
 }
@@ -364,4 +370,22 @@ func TestSupplementalBudgetCancellationIsNotProviderCircuitEvidence(t *testing.T
 	require.True(t, supplementalOutcomeHasCircuitEvidence(ctx, providerFailure), "provider-local failures remain visible even if the shared context later expires")
 	answered := &routingv1.ProviderResultGroup{Degraded: true, Note: "lexical results remain available", Degradations: []*routingv1.ProviderDegradation{{Detail: "dense leg unavailable"}}}
 	require.True(t, supplementalOutcomeHasCircuitEvidence(ctx, answered), "provider self-reported partial answers are not transport failures")
+}
+
+func TestDueRecoveryHasOneConcurrentOwner(t *testing.T) {
+	now := time.Now()
+	p := newProviderBreakers(rerankBreakerConfig{FailureThreshold: 3, Cooldown: time.Minute})
+	p.stats["leaf"] = &providerYieldStats{demoted: true, decayDeadline: now}
+	results := make(chan bool, 32)
+	for range cap(results) {
+		go func() { results <- p.beginRecoveryProbe("leaf", now) }()
+	}
+	winners := 0
+	for range cap(results) {
+		if <-results {
+			winners++
+		}
+	}
+	require.Equal(t, 1, winners)
+	require.False(t, p.clearExpiredProbation("leaf", now))
 }

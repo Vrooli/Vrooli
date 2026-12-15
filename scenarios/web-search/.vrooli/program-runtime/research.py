@@ -21,17 +21,19 @@ try:
         "live_calls": meta.get("liveCalls", 0),
         "cached": meta.get("cached", False),
         "gaps": meta.get("gaps", []),
+        "recovery": meta.get("recovery", []),
     }
     envelope["evidence"] = list(meta.get("findingIds", [])) + list(meta.get("capturedFindingIds", []))
 except Exception as exc:
     message = str(exc)
     klass = "invalid_input" if isinstance(exc, ValueError) else "binding_error"
-    if "unreachable" in message or "connection refused" in message or "unavailable" in message:
-        klass = "scenario_unreachable"
-        envelope["status"] = "unavailable"
-    elif "grant" in message or "not run eligible" in message:
+    if "grant" in message or "not run eligible" in message:
         klass = "no_grant"
         envelope["status"] = "refused"
+    elif "unreachable" in message or "connection refused" in message or "unavailable" in message:
+        klass = "scenario_unreachable"
+        envelope["status"] = "unavailable"
+        envelope["signals"]["recovery"] = [{"action": "browser_review", "skill": "browser-agent-access", "instruction": "Use an authorized browser for a permitted primary source. Retain the same question and evidence policy."}]
     envelope["errors"].append({"class": klass, "detail": message[:180], "where": envelope["phase"]})
 envelope["phase"] = "report"
 program.report(envelope)

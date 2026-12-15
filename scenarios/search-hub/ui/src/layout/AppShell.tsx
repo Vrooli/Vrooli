@@ -15,13 +15,13 @@ function LocaleUtility() {
   const { t } = useTranslation();
   const current = getCurrentLocale();
   return <div role="group" aria-label={t(strings.locale.switcherLabel)} data-testid={selectors.locale.switcher} className="flex gap-1">
-    {SUPPORTED_LOCALES.map((code) => <RclButton key={code} type="button" data-testid={selectors.locale.toggle({ code })} onClick={() => void setLocale(code)} aria-pressed={current === code}>{getLocaleConfig(code).nativeLabel}</RclButton>)}
+    {SUPPORTED_LOCALES.map((code) => <RclButton key={code} size="sm" variant={current === code ? "primary" : "ghost"} type="button" data-testid={selectors.locale.toggle({ code })} onClick={() => void setLocale(code)} aria-pressed={current === code}>{getLocaleConfig(code).nativeLabel}</RclButton>)}
   </div>;
 }
 function ThemeUtility() {
   const { t } = useTranslation();
   const { choice, setTheme } = useTheme();
-  return <div className="flex items-center gap-2">
+  return <div className="flex flex-wrap items-center gap-2">
     <LocaleUtility />
     <label data-testid={selectors.theme.switcher} className="flex items-center gap-2 text-xs text-app-muted-foreground">
       <span className="sr-only">{t(strings.theme.switcherLabel)}</span>

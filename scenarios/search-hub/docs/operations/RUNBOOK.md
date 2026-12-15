@@ -27,6 +27,26 @@ make test
 Do not start API/UI binaries directly. The lifecycle owns process
 naming, ports, health checks, and logs.
 
+## Compare recorded search traffic
+
+Run `search-hub insights --window 15m` to separate automatic queries,
+explicit scopes, exhaustive searches, evaluations and recovery probes.
+Each line groups calls by the number of selected providers. A registry
+answer can have zero selected providers. Older observations can have an
+unknown mode. Counts cover recorded searches only.
+
+For machine-readable results, run `search-hub insights --window 15m --json`.
+Read `routing_buckets` and check each bucket's `sample_sufficient` before
+using its latency fields. The threshold is `minimum_sample_count`.
+Absent protobuf defaults mean false or zero. With too few samples, widen
+the window. A server predating this breakdown may omit it entirely.
+
+Compare p95 within the same mode and fan-out range. The classifier, resolver,
+fan-out and rerank p95 values describe separate distributions. Calls that
+skipped a stage contribute zero. Adding the percentiles cannot recover a
+request's critical path. For caller-visible time and recording losses, use
+the [performance harness](../../scripts/performance/README.md).
+
 ## Common Incidents
 
 | Symptom | Checks | Fix | Escalation |

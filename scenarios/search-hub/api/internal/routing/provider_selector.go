@@ -3,9 +3,7 @@ package routing
 import (
 	"context"
 	"fmt"
-	"os"
 	"sort"
-	"strconv"
 	"strings"
 
 	aisearch "github.com/vrooli/ai-go/search"
@@ -14,10 +12,6 @@ import (
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/shared"
 )
 
-const defaultAutoExternalThreshold = 0.60
-
-const defaultMaxFanoutWidth = aisearch.DefaultRouterMaxFanoutWidth
-
 const routeTypoPolicyOneEditUnique = "one_edit_unique"
 
 const (
@@ -25,15 +19,6 @@ const (
 	selectorLegLLM          = "llm"
 	selectorLegLexical      = "lexical"
 )
-
-func autoExternalThreshold() float64 {
-	if raw := strings.TrimSpace(os.Getenv("SEARCH_HUB_AUTO_EXTERNAL_THRESHOLD")); raw != "" {
-		if value, err := strconv.ParseFloat(raw, 64); err == nil && value >= 0 && value <= 1 {
-			return value
-		}
-	}
-	return defaultAutoExternalThreshold
-}
 
 func truncateForErr(value string) string {
 	value = strings.Join(strings.Fields(value), " ")
@@ -61,26 +46,36 @@ type ProviderProfile struct {
 	exclusionTokens    [][]string
 }
 
+// eligibleProviders belongs to one automatic query after scope, quality and
+// demotion filtering. Selection, parts and recovery share the same candidates.
+// Keep compilation lazy so an exact match needs no fleet-wide tokenization.
+type eligibleProviders struct {
+	descriptors []*registryv1.ProviderDescriptor
+	compiled    []ProviderProfile
+}
+
+func (pool *eligibleProviders) profiles() []ProviderProfile {
+	if pool.compiled == nil {
+		pool.compiled = buildProfiles(pool.descriptors)
+	}
+	return pool.compiled
+}
+
 func buildProfiles(active []*registryv1.ProviderDescriptor) []ProviderProfile {
 	out := make([]ProviderProfile, 0, len(active))
 	for _, provider := range active {
 		if provider.GetEndpoint() == nil {
 			continue
 		}
-		id := strings.TrimSpace(provider.GetProviderId())
-		typ := strings.TrimSpace(provider.GetType())
-		if id == "" || typ == "" {
-			continue
-		}
+		facets := provider.GetRoutingProfile()
 		profile := ProviderProfile{
-			ProviderID:       id,
-			Type:             typ,
-			Group:            strings.TrimSpace(provider.GetProviderGroup()),
-			Description:      strings.TrimSpace(provider.GetDescription()),
-			AnswerSpaces:     cleanRouteValues(provider.GetRoutingProfile().GetAnswerSpaces()),
-			Intents:          cleanRouteValues(provider.GetRoutingProfile().GetIntents()),
-			PositiveExamples: cleanRouteValues(provider.GetRoutingProfile().GetPositiveExamples()),
-			Exclusions:       cleanRouteValues(provider.GetRoutingProfile().GetExclusions()),
+			ProviderID: provider.GetProviderId(), Type: provider.GetType(),
+			Group: provider.GetProviderGroup(), Description: provider.GetDescription(),
+			AnswerSpaces: facets.GetAnswerSpaces(), Intents: facets.GetIntents(),
+			PositiveExamples: facets.GetPositiveExamples(), Exclusions: facets.GetExclusions(),
+		}.Normalized()
+		if profile.ProviderID == "" || profile.Type == "" {
+			continue
 		}
 		profile.identityTokens = routeWordTokens(profile.ProviderID)
 		profile.searchTokens = routeWordTokens(providerProfileText(profile))
@@ -107,11 +102,13 @@ func routePhraseTokens(phrases []string) [][]string {
 func exactProviderDescriptorIdentityMatch(query string, active []*registryv1.ProviderDescriptor) (*registryv1.ProviderDescriptor, bool) {
 	queryTokens := routeWordTokens(query)
 	var match *registryv1.ProviderDescriptor
+	var words [8]string
+	idTokens := words[:0]
 	for _, provider := range active {
 		if provider == nil || provider.GetEndpoint() == nil || strings.TrimSpace(provider.GetType()) == "" {
 			continue
 		}
-		idTokens := routeWordTokens(strings.TrimSpace(provider.GetProviderId()))
+		idTokens = appendRouteWords(idTokens[:0], provider.GetProviderId())
 		if len(idTokens) == 0 || (len(idTokens) == 1 && len([]rune(idTokens[0])) < 6) || tokenSequenceIndex(queryTokens, idTokens) < 0 {
 			continue
 		}
@@ -119,11 +116,7 @@ func exactProviderDescriptorIdentityMatch(query string, active []*registryv1.Pro
 		// provider's explicit negative routing evidence. Abort the shortcut
 		// rather than ignoring this identity and accidentally selecting a
 		// colliding descriptor; the ordinary selector handles the request.
-		routingProfile := ProviderProfile{
-			Exclusions:      cleanRouteValues(provider.GetRoutingProfile().GetExclusions()),
-			exclusionTokens: routePhraseTokens(provider.GetRoutingProfile().GetExclusions()),
-		}
-		if routingProfileExcludesTokens(queryTokens, routingProfile) {
+		if descriptorExcludes(provider, queryTokens) {
 			return nil, false
 		}
 		if match != nil {
@@ -140,6 +133,17 @@ func exactProviderDescriptorIdentityMatch(query string, active []*registryv1.Pro
 // routing facets, or inactive providers they include.
 func ProviderProfilesForFleet(descriptors []*registryv1.ProviderDescriptor) []ProviderProfile {
 	return buildProfiles(descriptors)
+}
+
+// Normalized projects a raw descriptor or change-feed row to the same
+// scoring inputs. Derived tokens belong to the previous representation.
+func (p ProviderProfile) Normalized() ProviderProfile {
+	return ProviderProfile{
+		ProviderID: strings.TrimSpace(p.ProviderID), Type: strings.TrimSpace(p.Type),
+		Group: strings.TrimSpace(p.Group), Description: strings.TrimSpace(p.Description),
+		AnswerSpaces: cleanRouteValues(p.AnswerSpaces), Intents: cleanRouteValues(p.Intents),
+		PositiveExamples: cleanRouteValues(p.PositiveExamples), Exclusions: cleanRouteValues(p.Exclusions),
+	}
 }
 
 func cleanRouteValues(values []string) []string {
@@ -191,6 +195,52 @@ func filterRoutingProfileExclusions(query string, profiles []ProviderProfile) ([
 		filtered = append(filtered, profile)
 	}
 	return filtered, excluded
+}
+
+func descriptorExcludes(provider *registryv1.ProviderDescriptor, queryTokens []string) bool {
+	return routingProfileExcludesTokens(queryTokens, ProviderProfile{Exclusions: provider.GetRoutingProfile().GetExclusions()})
+}
+
+// selectExternal applies the same automatic eligibility checks to both
+// opt-in paths. Avoid reading evaluation evidence until an external call is
+// needed. If the eligible set does not fit, spend slots only on unambiguous
+// positive matches. Provider ID ordering alone cannot justify a paid call.
+func (r *Router) selectExternal(ctx context.Context, query string, external []*registryv1.ProviderDescriptor, remaining int) ([]*registryv1.ProviderDescriptor, bool, []string) {
+	if remaining <= 0 {
+		return nil, true, []string{"external providers withheld: automatic fan-out width exhausted"}
+	}
+	candidates, notes := r.filterAutomatic(ctx, external)
+	candidates, demotions := r.filterDemoted(candidates)
+	notes = append(notes, demotions...)
+	eligible := candidates[:0]
+	var tokens []string
+	for _, candidate := range candidates {
+		if len(candidate.GetRoutingProfile().GetExclusions()) > 0 {
+			if tokens == nil {
+				tokens = routeWordTokens(query)
+			}
+			if descriptorExcludes(candidate, tokens) {
+				continue
+			}
+		}
+		eligible = append(eligible, candidate)
+	}
+	if excluded := len(candidates) - len(eligible); excluded > 0 {
+		notes = append(notes, fmt.Sprintf("withheld %d external provider(s) by routing profile exclusion", excluded))
+	}
+	if len(eligible) <= remaining {
+		return eligible, false, notes
+	}
+	profiles := buildProfiles(eligible)
+	ranked, scores, _ := routeProviderShortlist(query, profiles, len(profiles), "")
+	positive := positiveScoredProfiles(ranked, scores, len(profiles))
+	limit := min(remaining, len(positive))
+	for scoredCutoffSplitsTie(positive, scores, limit) {
+		limit--
+	}
+	profiles = positive[:limit]
+	notes = append(notes, fmt.Sprintf("external fan-out limited to %d supported provider(s) within %d remaining slots", len(profiles), remaining))
+	return providersByID(eligible, profileIDs(profiles)), true, notes
 }
 
 // scoredCutoffSplitsTie reports when a bounded lexical window would discard
@@ -278,7 +328,7 @@ func fuseProviderRankings(primary, secondary []ProviderProfile) []ProviderProfil
 // the cross-encoder makes that signal unrecoverable.
 func boundedProviderEvidenceUnion(semantic, lexical []ProviderProfile, width int) []ProviderProfile {
 	if width <= 0 {
-		width = defaultMaxFanoutWidth
+		width = embeddedFactors.MaxFanoutWidth
 	}
 	if len(semantic) > width {
 		semantic = semantic[:width]
@@ -301,7 +351,7 @@ func boundedProviderEvidenceUnion(semantic, lexical []ProviderProfile, width int
 // provider knowledge.
 func guardedSemanticProviderSelection(query string, picked, semantic, lexical []ProviderProfile, width int, rerankScores map[string]float64) []ProviderProfile {
 	if width <= 0 {
-		width = defaultMaxFanoutWidth
+		width = embeddedFactors.MaxFanoutWidth
 	}
 	if len(lexical) > width {
 		lexical = lexical[:width]
@@ -519,58 +569,25 @@ func rerankProviderCandidates(ctx context.Context, query string, profiles []Prov
 	if reranker == nil {
 		return nil, "", nil, fmt.Errorf("cross-encoder unavailable")
 	}
-	hits := providerCandidates(profiles)
-	rank := func(preference string) ([]*routingv1.SearchHit, error) {
-		if preferred, ok := reranker.(interface {
-			RerankWithPreference(context.Context, string, []*routingv1.SearchHit, string) ([]*routingv1.SearchHit, error)
-		}); ok {
-			return preferred.RerankWithPreference(ctx, query, hits, preference)
-		}
-		return reranker.Rerank(ctx, query, hits)
+	// The shared chain owns availability caching and alternate-leg selection.
+	// A required probe here would bypass that cache and might retry the same
+	// failed model on the preferred path.
+	if err := ctx.Err(); err != nil {
+		return nil, "", nil, err
 	}
-	selectorLeg := func(fallback string) string {
-		if named, ok := reranker.(interface{ ActiveName(context.Context) string }); ok {
-			return normalizeSelectorLeg(named.ActiveName(ctx), fallback)
-		}
-		return fallback
-	}
-	var ranked []*routingv1.SearchHit
-	var err error
-	if preferred, ok := reranker.(interface {
-		RerankWithPreference(context.Context, string, []*routingv1.SearchHit, string) ([]*routingv1.SearchHit, error)
-	}); ok {
-		ranked, err = preferred.RerankWithPreference(ctx, query, hits, aisearch.RerankPreferenceCrossEncoderRequired)
-	} else {
-		ranked, err = rank(aisearch.RerankPreferenceCrossEncoderRequired)
-	}
+	ranked, active, err := runReranker(ctx, reranker, query, providerCandidates(profiles), rerankPolicy{preference: aisearch.RerankPreferenceCrossEncoderPreferred})
 	if err != nil {
-		crossEncoderErr := err
-		// The required call intentionally probes only the cross-encoder. A
-		// second preferred call lets the configured degraded policy select its
-		// next leg while preserving a deterministic lexical
-		// escape hatch if that leg also fails.
-		ranked, err = rank(aisearch.RerankPreferenceCrossEncoderPreferred)
-		fallbackLeg := selectorLeg(selectorLegLLM)
-		if err != nil {
-			return nil, "", nil, fmt.Errorf("cross-encoder: %v; %s: %w", crossEncoderErr, fallbackLeg, err)
-		}
-		selectorLeg = func(fallback string) string {
-			if named, ok := reranker.(interface{ ActiveName(context.Context) string }); ok {
-				return normalizeSelectorLeg(named.ActiveName(ctx), fallback)
-			}
-			return fallback
-		}
-		ordered := orderProviderProfiles(ranked, profiles)
-		if len(ordered) == 0 {
-			return nil, "", nil, fmt.Errorf("%s provider pick returned no provider choice", fallbackLeg)
-		}
-		return ordered, fallbackLeg, rerankScoresByProviderID(ranked), nil
+		return nil, "", nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, "", nil, err
 	}
 	ordered := orderProviderProfiles(ranked, profiles)
 	if len(ordered) == 0 {
-		return nil, "", nil, fmt.Errorf("cross-encoder provider pick returned no provider choice")
+		return nil, "", nil, fmt.Errorf("provider reranker returned no provider choice")
 	}
-	return ordered, selectorLeg(selectorLegCrossEncoder), rerankScoresByProviderID(ranked), nil
+	leg := normalizeSelectorLeg(active, selectorLegCrossEncoder)
+	return ordered, leg, rerankScoresByProviderID(ranked), nil
 }
 
 func rerankScoresByProviderID(ranked []*routingv1.SearchHit) map[string]float64 {
@@ -629,44 +646,4 @@ func queryLooksWebShaped(query string) bool {
 		}
 	}
 	return false
-}
-
-func strategyHasStage(strategy RetrievalStrategy, kind StageKind) bool {
-	for _, stage := range strategy.Stages {
-		if stage.Kind == kind {
-			return true
-		}
-	}
-	return false
-}
-
-func strategyIntParam(strategy RetrievalStrategy, kind StageKind, key string, fallback int) int {
-	for _, stage := range strategy.Stages {
-		if stage.Kind != kind || stage.Params == nil {
-			continue
-		}
-		switch value := stage.Params[key].(type) {
-		case float64:
-			if value >= 1 && value <= 128 {
-				return int(value)
-			}
-		case int:
-			if value >= 1 && value <= 128 {
-				return value
-			}
-		}
-	}
-	return fallback
-}
-
-func strategyStringParam(strategy RetrievalStrategy, kind StageKind, key, fallback string) string {
-	for _, stage := range strategy.Stages {
-		if stage.Kind != kind || stage.Params == nil {
-			continue
-		}
-		if value, ok := stage.Params[key].(string); ok && strings.TrimSpace(value) != "" {
-			return strings.TrimSpace(value)
-		}
-	}
-	return fallback
 }

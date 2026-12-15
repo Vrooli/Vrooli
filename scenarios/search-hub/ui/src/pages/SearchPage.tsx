@@ -16,12 +16,12 @@ export function SearchPage() {
     <section
       data-testid={selectors.pages.search}
       aria-labelledby="search-heading"
-      className="flex flex-col gap-4"
+      className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]"
     >
       <div className="flex flex-col gap-1">
-        <h2 id="search-heading" className="text-2xl font-semibold">
+        <h1 id="search-heading" className="text-2xl font-semibold">
           {t(strings.pages.search.title)}
-        </h2>
+        </h1>
         <p className="text-app-muted-foreground">{t(strings.pages.search.description)}</p>
       </div>
       <SearchPanel />

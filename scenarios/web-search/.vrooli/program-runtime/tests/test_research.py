@@ -59,6 +59,22 @@ def run(name, inputs, **bindings):
     return execute(path, inputs, bindings, json.loads(path.with_suffix(".json").read_text()))
 
 class Research(unittest.TestCase):
+    def test_recovery_is_not_evidence(self):
+        steps = [{"action":"user_review","skill":"browser-agent-access"}]
+        h = Handle(meta={"status":"partial","abstained":True,"recovery":steps})
+        result = run("research",{"query":"q"},web_search=NS(research=NS(answer=lambda **kw:h)))
+        self.assertEqual(result["signals"]["recovery"], steps)
+        self.assertEqual(result["evidence"], [])
+        self.assertTrue(result["signals"]["abstained"])
+
+    def test_unavailable_api_and_denied_grant_are_distinct(self):
+        for reason,expected in [("connection refused","unavailable"),("grant unavailable","refused")]:
+            def failed(**kw):
+                raise RuntimeError(reason)
+            result = run("research",{"query":"q"},web_search=NS(research=NS(answer=failed)))
+            self.assertEqual(result["status"],expected)
+            self.assertEqual(bool(result["signals"].get("recovery")),expected=="unavailable")
+
     def attempt(self,identity):
         return {'attempt_id':identity,'task_id':'research-task','operation':'research',
                 'context_key':'research/v1','started_at':'2026-09-01T00:00:00Z',

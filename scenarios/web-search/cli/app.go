@@ -2,6 +2,7 @@ package main
 
 import (
 	"web-search/cli/domains"
+	"web-search/cli/internal/cliutil"
 
 	"github.com/vrooli/cli-core/cliapp"
 )
@@ -45,6 +46,14 @@ func NewApp() (*App, error) {
 		BuildTimestamp:   buildTimestamp,
 		BuildSourceRoot:  buildSourceRoot,
 		AllowAnonymous:   true,
+		APIRecoveryHint: func(command string) string {
+			switch command {
+			case "search search", "research answer", "research l2", "research pin-source":
+				return cliutil.DiscoveryHint
+			default:
+				return ""
+			}
+		},
 		CommandGroups:    domains.CommandGroups,
 		SubcommandGroups: subcommandGroups,
 	})

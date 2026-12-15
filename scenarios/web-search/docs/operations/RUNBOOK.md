@@ -39,10 +39,12 @@ dependencies to confirm during any incident:
 - **SearXNG** (`SEARXNG_URL`) — live-web engine for `web-search.live`
   (L0/L1) and the L2 source. It remains the default provider. **Verify this
   first for any live-search issue unless a hosted provider is selected.**
-- **Exa / Firecrawl** — optional hosted providers selected through
+- **Hosted web search** — optional hosted providers selected through
   `WEB_SEARCH_LIVE_PROVIDER` or the explicit `WEB_SEARCH_EXPLICIT_PROVIDERS`
-  list. Their credentials must be present in the web-search process
-  environment. The call governor budgets every upstream request, including
+  list. The `firecrawl-keyless` provider uses the public, rate-limited MCP
+  endpoint. For service-wide hosted search, select providers and supply
+  [their keys](../reference/configuration.md) in the Web Search process.
+  For one owner-selected query, [bind a saved key](../../../integration-hub/docs/START-HERE.md#use-a-saved-key-for-one-web-search). The call governor budgets every upstream request, including
   fan-out calls.
 - **Qdrant** — semantic index `web-search-findings` for
   `web-search.learnings`.

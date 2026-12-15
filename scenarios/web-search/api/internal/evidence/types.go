@@ -66,36 +66,61 @@ type NewObservation struct {
 }
 
 func (o NewObservation) Validate() error {
+	if err := validateObservationURLs(o); err != nil {
+		return err
+	}
+	if err := validateObservationContent(o.Content); err != nil {
+		return err
+	}
+	if strings.TrimSpace(o.ExtractionRevision) == "" || len(o.ExtractionRevision) > 128 {
+		return fmt.Errorf("extraction revision is required and bounded")
+	}
+	return nil
+}
+
+func validateObservationURLs(o NewObservation) error {
 	if len(o.URL) == 0 || len(o.URL) > MaxURLBytes {
 		return fmt.Errorf("url must contain 1..%d bytes", MaxURLBytes)
 	}
-	u, err := url.Parse(o.URL)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
+	if !validHTTPURL(o.URL) {
 		return fmt.Errorf("url must be an http(s) URL without userinfo")
 	}
-	if o.FinalURL != "" {
-		final, finalErr := url.Parse(o.FinalURL)
-		if finalErr != nil || (final.Scheme != "http" && final.Scheme != "https") || final.Hostname() == "" || final.User != nil || len(o.FinalURL) > MaxURLBytes {
-			return fmt.Errorf("final url must be a bounded http(s) URL without userinfo")
-		}
+	if o.FinalURL != "" && !validBoundedHTTPURL(o.FinalURL) {
+		return fmt.Errorf("final url must be a bounded http(s) URL without userinfo")
 	}
 	if len(o.RedirectURLs) > 10 {
 		return fmt.Errorf("redirect chain exceeds ten hops")
 	}
 	for _, redirect := range o.RedirectURLs {
-		parsed, parseErr := url.Parse(redirect)
-		if parseErr != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" || parsed.User != nil || len(redirect) > MaxURLBytes {
+		if !validBoundedHTTPURL(redirect) {
 			return fmt.Errorf("redirect url must be a bounded http(s) URL without userinfo")
 		}
 	}
-	if len(o.Content) > MaxContentBytes {
+	return nil
+}
+
+func validHTTPURL(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && isHTTPURL(u)
+}
+
+func validBoundedHTTPURL(raw string) bool {
+	return len(raw) <= MaxURLBytes && validHTTPURL(raw)
+}
+
+func isHTTPURL(u *url.URL) bool {
+	if u == nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
+		return false
+	}
+	return true
+}
+
+func validateObservationContent(content []byte) error {
+	if len(content) > MaxContentBytes {
 		return fmt.Errorf("content exceeds %d bytes", MaxContentBytes)
 	}
-	if !utf8.Valid(o.Content) {
+	if !utf8.Valid(content) {
 		return fmt.Errorf("content must be valid UTF-8")
-	}
-	if strings.TrimSpace(o.ExtractionRevision) == "" || len(o.ExtractionRevision) > 128 {
-		return fmt.Errorf("extraction revision is required and bounded")
 	}
 	return nil
 }

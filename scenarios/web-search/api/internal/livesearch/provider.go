@@ -7,14 +7,14 @@ import (
 	"strings"
 	"sync"
 
-	"web-search/internal/livesearch/contracts"
+	"github.com/vrooli/api-core/hostedsearch"
 )
 
-type Provider = contracts.Provider
-type RawResult = contracts.RawResult
-type EngineIssue = contracts.EngineIssue
-type SearchPage = contracts.SearchPage
-type UpstreamStatusError = contracts.UpstreamStatusError
+type Provider = hostedsearch.Provider
+type RawResult = hostedsearch.RawResult
+type EngineIssue = hostedsearch.EngineIssue
+type SearchPage = hostedsearch.SearchPage
+type UpstreamStatusError = hostedsearch.UpstreamStatusError
 
 // NamedProvider is one explicitly selected upstream in a live-search fan-out.
 type NamedProvider struct {

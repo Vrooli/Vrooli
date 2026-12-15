@@ -4,7 +4,6 @@ import "testing"
 
 func TestAutomaticEvidenceExclusionMakesAllStaleCorpusUnusable(t *testing.T) {
 	got := automaticEvidenceExclusion(EvalQualityEvidence{
-		EvidenceAvailable:    true,
 		SuitePresent:         true,
 		LiveReviewedPositive: true,
 		RecentPassingRun:     true,

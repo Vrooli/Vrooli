@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	coremodule "github.com/vrooli/api-core/module"
 	"search-hub/internal/module"
 
 	measuresconnect "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/measures/measures_v1connect"
@@ -19,7 +20,7 @@ var Endpoints = []module.EndpointDescriptor{
 		Path:        metricsconnect.MetricsServiceInsightsProcedure,
 		Method:      "POST",
 		Summary:     "Federation telemetry insights",
-		Description: "Aggregates per-query telemetry over an optional recent duration window (for example 15m or 2h; bare integers remain day counts) into federation-health signals. The response includes auditable bounds, sample sufficiency, windowed and recent-N latency percentiles, resolver-cache hit rate, report-only registry hygiene, and per-provider utilization. The router records one hashed-query telemetry row per Query; this is the read side.",
+		Description: "Aggregates per-query telemetry over an optional recent duration window (for example 15m or 2h; bare integers remain day counts) into federation-health signals. The response includes auditable bounds, sample sufficiency, windowed and recent-N latency percentiles, resolver-cache hit rate, report-only registry hygiene, and per-provider utilization. Only recorded queries contribute. Routing mode and fan-out buckets separate automatic, scoped, exhaustive, evaluation, recovery and unknown traffic.",
 		Category:    "metrics",
 		Request: &module.Schema{
 			Type: "object",
@@ -31,6 +32,7 @@ var Endpoints = []module.EndpointDescriptor{
 		Response: &module.Schema{
 			Type: "object",
 			Properties: map[string]string{
+				"routing_buckets":         "RoutingBucket[] — counts, zero results, degradation and latency by routing mode and selected provider count",
 				"total_queries":           "int64 — queries recorded in the window",
 				"zero_result_queries":     "int64 — queries that returned no results",
 				"zero_result_rate":        "double — zero_result_queries / total_queries",
@@ -87,16 +89,13 @@ var Endpoints = []module.EndpointDescriptor{
 		},
 	},
 	{
-		ID:          "metrics_measures_declarations",
-		Path:        "/measures/declarations",
-		Method:      "GET",
-		Summary:     "List declared search-hub metrics measures",
-		Description: "Measures-go registry declarations harvested by measures-health and the central measures index.",
-		Category:    "measures",
-		RESTException: &module.RESTException{
-			Reason: module.RESTReasonOpsProbe,
-			Note:   "measures-go serves a framework-neutral harvest endpoint consumed without a generated client.",
-		},
+		ID:            "metrics_measures_declarations",
+		Path:          "/measures/declarations",
+		Method:        "GET",
+		Summary:       "List declared search-hub metrics measures",
+		Description:   "Measures-go registry declarations harvested by measures-health and the central measures index.",
+		Category:      "measures",
+		RESTException: module.WithTextErrors(coremodule.OpsRESTException("measures-go serves a framework-neutral harvest endpoint consumed without a generated client.")),
 	},
 	{
 		ID:          "metrics_measure_federated_latency",
@@ -161,15 +160,12 @@ var Endpoints = []module.EndpointDescriptor{
 		},
 	},
 	{
-		ID:          "metrics_measures_execute",
-		Path:        "/measures/execute",
-		Method:      "POST",
-		Summary:     "Execute a declared search-hub metrics measure",
-		Description: "Measures-go registry execution endpoint used by measures-health behavioral probes and search-hub federation.",
-		Category:    "measures",
-		RESTException: &module.RESTException{
-			Reason: module.RESTReasonOpsProbe,
-			Note:   "measures-go serves a uniform JSON execution endpoint shared across scenarios.",
-		},
+		ID:            "metrics_measures_execute",
+		Path:          "/measures/execute",
+		Method:        "POST",
+		Summary:       "Execute a declared search-hub metrics measure",
+		Description:   "Measures-go registry execution endpoint used by measures-health behavioral probes and search-hub federation.",
+		Category:      "measures",
+		RESTException: module.WithTextErrors(coremodule.OpsJSONRESTException("measures-go serves a uniform JSON execution endpoint shared across scenarios.")),
 	},
 }

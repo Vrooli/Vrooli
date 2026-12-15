@@ -2,8 +2,9 @@ package routing_test
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -13,48 +14,28 @@ import (
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing"
 )
 
-type selectorLadderReranker struct {
-	crossErr error
-	llmErr   error
-	active   string
+type selectorLegStub struct {
+	name      string
+	available bool
+	probes    int
 }
 
-func (r *selectorLadderReranker) Name() string { return "selector-ladder-test" }
-
-func (r *selectorLadderReranker) Available(context.Context) bool {
-	return r.crossErr == nil || r.llmErr == nil
-}
-
-func (r *selectorLadderReranker) Rerank(_ context.Context, _ string, candidates []*routingv1.SearchHit) ([]*routingv1.SearchHit, error) {
-	if r.llmErr != nil {
-		return nil, r.llmErr
+func (s *selectorLegStub) Name() string                   { return s.name }
+func (s *selectorLegStub) Available(context.Context) bool { s.probes++; return s.available }
+func (s *selectorLegStub) Rerank(_ context.Context, _ string, candidates []aisearch.RerankCandidate) ([]aisearch.RerankScore, error) {
+	if !s.available {
+		return nil, fmt.Errorf("unavailable leg selected")
 	}
-	r.active = "llm:test"
-	return candidates, nil
+	return []aisearch.RerankScore{{ID: candidates[0].ID, Score: 1}}, nil
 }
-
-func (r *selectorLadderReranker) RerankWithPreference(_ context.Context, _ string, candidates []*routingv1.SearchHit, preference string) ([]*routingv1.SearchHit, error) {
-	switch preference {
-	case aisearch.RerankPreferenceCrossEncoderRequired:
-		if r.crossErr != nil {
-			return nil, r.crossErr
-		}
-		r.active = "cross-encoder:test"
-	default:
-		if r.llmErr != nil {
-			return nil, r.llmErr
-		}
-		r.active = "llm:test"
-	}
-	return candidates, nil
+func selectionChain(cross, llm bool) *routing.SharedReranker {
+	return routing.NewSharedReranker(aisearch.NewRerankerChain(&selectorLegStub{name: "cross-encoder:test", available: cross}, &selectorLegStub{name: "llm:test", available: llm}))
 }
-
-func (r *selectorLadderReranker) ActiveName(context.Context) string { return r.active }
 
 func TestAutomaticSelectionUsesLLMLegWithoutDegrading(t *testing.T) {
 	r := routing.NewRouter(routing.Deps{
 		Lister: threeProviderLister(), Resolver: threeProviderResolver(), Doer: threeProviderDoer(),
-		Reranker: &selectorLadderReranker{crossErr: errors.New("cross-encoder down")},
+		Reranker: selectionChain(false, true),
 	})
 
 	resp, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "where is the CLI command component declared", Explain: true})
@@ -67,7 +48,7 @@ func TestAutomaticSelectionUsesLLMLegWithoutDegrading(t *testing.T) {
 func TestAutomaticSelectionUsesCrossEncoderLeg(t *testing.T) {
 	r := routing.NewRouter(routing.Deps{
 		Lister: threeProviderLister(), Resolver: threeProviderResolver(), Doer: threeProviderDoer(),
-		Reranker: &selectorLadderReranker{},
+		Reranker: selectionChain(true, true),
 	})
 
 	resp, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "where is the CLI command component declared"})
@@ -79,15 +60,33 @@ func TestAutomaticSelectionUsesCrossEncoderLeg(t *testing.T) {
 func TestAutomaticSelectionUsesLexicalLegOnlyWhenBothModelsFail(t *testing.T) {
 	r := routing.NewRouter(routing.Deps{
 		Lister: threeProviderLister(), Resolver: threeProviderResolver(), Doer: threeProviderDoer(),
-		Reranker: &selectorLadderReranker{
-			crossErr: errors.New("cross-encoder down"),
-			llmErr:   errors.New("ollama down"),
-		},
+		Reranker: selectionChain(false, false),
 	})
 
 	resp, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "where is the CLI command component declared", Explain: true})
 	require.NoError(t, err)
 	require.Equal(t, "lexical", resp.GetSelectorLeg())
 	require.True(t, resp.GetDegraded())
-	require.Contains(t, resp.GetRoutingExplanation(), "cross-encoder and configured reranker fallback unavailable (cross-encoder: cross-encoder down; llm: ollama down); lexical provider pick selected (reranker_down)")
+	require.Contains(t, resp.GetRoutingExplanation(), "cross-encoder and configured reranker fallback unavailable (reranker chain unavailable); lexical provider pick selected (reranker_down)")
+}
+
+func TestProviderSelectionSharesAvailabilityAndReservesReplyTime(t *testing.T) {
+	cross := &selectorLegStub{name: "cross-encoder:test", available: true}
+	chain := routing.NewSharedReranker(aisearch.NewRerankerChain(cross))
+	r := routing.NewRouter(routing.Deps{Lister: threeProviderLister(), Resolver: threeProviderResolver(), Doer: threeProviderDoer(), Reranker: chain})
+	req := &routingv1.QueryRequest{Query: "where is the CLI command component declared"}
+	short, cancel := context.WithTimeout(routing.WithRoutingEvaluation(t.Context()), 300*time.Millisecond)
+	defer cancel()
+	resp, err := r.Query(short, req)
+	require.NoError(t, err)
+	require.Equal(t, "lexical", resp.SelectorLeg)
+	require.NotEmpty(t, resp.Groups)
+	require.Zero(t, cross.probes)
+	for range 2 {
+		resp, err = r.Query(routing.WithRoutingEvaluation(t.Context()), req)
+		require.NoError(t, err)
+		require.Equal(t, "cross_encoder", resp.SelectorLeg)
+		require.NotEmpty(t, resp.RoutingTrace.Candidates)
+	}
+	require.Equal(t, 1, cross.probes, "provider selection must reuse the shared chain availability decision")
 }

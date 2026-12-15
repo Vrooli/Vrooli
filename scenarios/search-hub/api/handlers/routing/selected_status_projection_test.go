@@ -21,6 +21,8 @@ func TestProjectSelectedOwnerStatusKeepsFactsSeparate(t *testing.T) {
 		}
 	}
 
+	stale := status("selected.synthetic", "selected.synthetic", "5m", timestamppb.New(now.Add(-5*time.Minute)), true)
+	stale.Health.IndexState = "CONVERSATION_INDEX_STATE_STALE"
 	tests := []struct {
 		name      string
 		response  *routingv1.ProviderStatusResponse
@@ -30,6 +32,10 @@ func TestProjectSelectedOwnerStatusKeepsFactsSeparate(t *testing.T) {
 		freshness string
 	}{
 		{
+			name: "owner reports stale despite recent index time", response: stale,
+			identity: selectedStatusIdentityMatched, rpc: selectedStatusRPCReachable,
+			endpoint: selectedStatusEndpointReachable, freshness: selectedStatusFreshnessStale,
+		}, {
 			name:     "current endpoint evidence",
 			response: status("selected.synthetic", "selected.synthetic", "5m", timestamppb.New(now.Add(-5*time.Minute)), true),
 			identity: selectedStatusIdentityMatched, rpc: selectedStatusRPCReachable,

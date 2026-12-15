@@ -2,8 +2,8 @@
 
 Search Hub's provider registry is the source owner for its description-routing
 vectors. `internal/experimentarms.ProviderDescriptionFleetSource` snapshots
-the routing-profile projection from `internal/registry`, embeds the same
-segmentation used by `internal/routing.EmbeddingDescriptionIndex`, and reads
+the routing-profile projection from `internal/registry`, embeds the segments returned by
+`internal/routing.ProviderDescriptionSegments`, and reads
 durable update/tombstone rows produced by the provider registry triggers.
 Snapshots are bound to the namespace-injected arm registry and the source
 profile digest is verified before replay.
@@ -20,22 +20,31 @@ bytes. It requires the lifecycle to compose:
 3. `aisearch.FleetAdmissionGate`, which produces fresh exact-operation
    admission consumed by the shared Qdrant fleet adapter.
 
-`api/main.go` currently constructs the route through `Registry.NewFleetGenerationStage`
-with no dependencies. The constructor reports the missing trusted dependencies
-and returns nil, so the handler returns `503 unavailable` before reading or
-mutating Qdrant. This is intentional and records the current owner API gap:
+## Startup and query behavior
 
-- Search Hub has no full-recipe local embedding runtime adapter. Its existing
-  description-index CLI embedder exposes only the legacy recipe string and
-  cannot attest artifact digest, tokenizer, runtime build, or precision.
-- Search Hub has no production implementation of `FleetAdmissionGate` and no
-  trusted peak-byte estimator wired to the resource capacity owner.
-- The Qdrant resource's currently available supported read surface does not
-  establish the live collection inventory, active alias, ownership, or bytes.
-- The candidate fleet adapter has no steady-state query/upsert/delete API yet;
-  staging does not switch `EmbeddingDescriptionIndex`'s live query path.
+`api/main.go` resolves the trusted Ollama encoder, constructs the provider
+point-count peak estimator and initializes a disk job admission gate through
+the capacity broker. An authorized stage request returns 503 when a dependency
+is unavailable. Promotion, rollback and deletion require an independent human.
 
-Do not enable physical operations, infer capacity from environment variables,
-or count fake-owner tests as live migration, disk, retrieval-quality, or
-reclaimed-byte evidence. Enabling the route requires the exact dependencies
-above and an independently reviewed owner integration.
+The v6 fleet recipe stores the SHA-256 digest of each segment's text alongside
+its source, provider and recipe IDs. The snapshot and registry change feed use
+the same normalized profile fields. Query ranking takes the best finite score
+for each eligible provider among segments that still exist in its current
+profile. Removed segments, mismatched recipes and points missing a digest
+cannot contribute. If every returned point fails this check, the router records
+`fleet_semantic_no_current_evidence` and uses the lexical results.
+
+Older generations need a new admitted build under the v6 recipe before their
+content can supply this evidence. Keep the previous arm available for the
+previous build until rollback has been verified.
+
+Staging does not enable steady-state routing. Startup still supplies no
+semantic operation admission, semantic peak estimator or verified request
+identity resolver. The router therefore retains lexical selection. The
+generation gate cannot authorize query, upsert or delete operations.
+
+Run `go test -race ./internal/experimentarms ./handlers/routing ./internal/routing`
+from the API directory to exercise snapshot replay, changed descriptions,
+fallback, and missing dependencies. These checks use local fixtures and
+provide no evidence of a live cutover or storage reclamation.

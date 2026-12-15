@@ -99,6 +99,13 @@ correction, and task views. `--show-all-results` removes that human hit cap;
 task-part coverage/status rows remain visible under either setting. Titles and
 provenance fields are bounded in human output.
 
+Inspection hints use only displayed evidence. An exact title, path or ID
+takes priority. Otherwise the CLI compares terms in the query with the
+owner's title. A request label or proposed correction cannot establish
+relevance by itself. Weak hits and subscriber results cannot supply a
+command. Hints can open help, preview a workspace source or inspect a
+program contract. They grant no authority to run the retrieved operation.
+
 `--json` emits the complete typed `QueryResponse`, unaffected by the human hit
 budget. It keeps the established snake_case protobuf field names for existing
 scripts. Additive fields include `degradations`, `query_parts`, and
@@ -108,9 +115,9 @@ may omit default-valued fields). `query_parts[].evidence[]`
 contains identity-checked pointers into `ranked` or `groups`; a returned
 candidate is not an independent relevance judgment. Consumers should retain
 unknown part statuses and unresolved references rather than treating them as
-verified evidence. `--json-connect` is an explicit opt-in spelling of the same
+verified evidence. `--json --json-connect` emits the same
 typed response with lowerCamelCase ProtoJSON field names, matching Connect
-HTTP JSON; it does not replace or change `--json`.
+HTTP JSON. The casing flag alone leaves human output enabled.
 
 `--type` and `--group` narrow the provider set. `--all` explicitly fans out
 across active providers. `--scope` passes a corpus facet to providers that

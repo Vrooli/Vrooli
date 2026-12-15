@@ -472,7 +472,7 @@ func (s *ProviderDescriptionFleetSource) point(ctx context.Context, recipeID str
 	}
 	return aisearch.FleetPoint{
 		ID: providerFleetPointID(recipeID, profile.ProviderID, segmentIndex), Vector: dense,
-		Payload: map[string]any{"source_id": profile.ProviderID, "provider_id": profile.ProviderID, "embedding_recipe_id": recipeID, "segment_index": segmentIndex},
+		Payload: map[string]any{"source_id": profile.ProviderID, "provider_id": profile.ProviderID, "embedding_recipe_id": recipeID, "segment_index": segmentIndex, "segment_sha256": routing.ProviderSegmentDigest(segment)},
 	}, nil
 }
 
@@ -538,7 +538,8 @@ func profileFromStoredJSON(raw string) (routing.ProviderProfile, bool, error) {
 	if err := json.Unmarshal([]byte(raw), &profile); err != nil {
 		return routing.ProviderProfile{}, false, fmt.Errorf("decode provider-description change profile: %w", err)
 	}
-	if strings.TrimSpace(profile.ProviderID) == "" || strings.TrimSpace(profile.Type) == "" {
+	profile = profile.Normalized()
+	if profile.ProviderID == "" || profile.Type == "" {
 		return routing.ProviderProfile{}, false, errors.New("provider-description change profile lacks a stable provider identity")
 	}
 	return profile, true, nil

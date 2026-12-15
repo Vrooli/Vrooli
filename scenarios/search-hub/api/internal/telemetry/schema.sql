@@ -35,7 +35,10 @@ CREATE TABLE IF NOT EXISTS query_telemetry (
   created_at   TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_query_telemetry_created ON query_telemetry(created_at);
+-- RFC3339Nano omits trailing fractional zeros. Sort the UTC timestamp
+-- without its terminal Z so a whole second precedes its fractional parts.
+CREATE INDEX IF NOT EXISTS idx_query_telemetry_time ON query_telemetry(rtrim(created_at,'Z'), id);
+DROP INDEX IF EXISTS idx_query_telemetry_created;
 
 CREATE TABLE IF NOT EXISTS query_telemetry_provider (
   query_id       INTEGER NOT NULL REFERENCES query_telemetry(id) ON DELETE CASCADE,

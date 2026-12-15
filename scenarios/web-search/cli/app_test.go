@@ -58,3 +58,22 @@ func TestMetadata(t *testing.T) {
 		t.Fatal("appVersion must not be empty")
 	}
 }
+
+func TestPublicDiscoveryWhenPreflightCannotReachService(t *testing.T) {
+	for _, tc := range []struct {
+		command string
+		want    bool
+	}{{"research answer", true}, {"research pin-source", true}, {"research l2", true}, {"search search", true}, {"search connected", false}, {"research status", false}} {
+		t.Run(tc.command, func(t *testing.T) {
+			app, err := NewApp()
+			if err != nil {
+				t.Fatal(err)
+			}
+			args := append([]string{"--api-base", "http://127.0.0.1:1"}, strings.Fields(tc.command)...)
+			err = app.Run(append(args, "public-topic"))
+			if err == nil || !strings.Contains(err.Error(), "Unable to reach") || strings.Contains(err.Error(), "browser-agent-access") != tc.want {
+				t.Fatalf("unexpected recovery report %v", err)
+			}
+		})
+	}
+}

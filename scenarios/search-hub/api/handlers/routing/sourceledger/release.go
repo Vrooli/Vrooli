@@ -1,32 +1,45 @@
 package sourceledger
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"io"
+	"maps"
 	"net/http"
 	"sync"
 
+	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/localhttp"
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing"
+	filesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/files"
 	recallconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/recall/recall_v1connect"
+	scopesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/scopes"
 	scopesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/scopes/scopesv1connect"
 )
 
 const ledgerRevisionHeader = "X-Source-Ledger-Policy-Revision"
 
+const ledgerRecallRevisionHeader = "X-Source-Ledger-Recall-Revision"
+
+// Multiple values cannot attest to one snapshot.
+func singleRevision(header http.Header, key string) string {
+	values := header.Values(key)
+	if len(values) != 1 {
+		return ""
+	}
+	return values[0]
+}
+
 type ledgerReadSetKey struct{}
 
 type ledgerRead struct {
-	client   *http.Client
-	base     string
-	scope    string
-	revision string
+	client               *http.Client
+	base                 string
+	scope                string
+	revision, projection string
 }
 
 // A federated query can retain one corpus's results while waiting for other
 // providers. All of its recall calls must agree on one scope revision, and the
-// Ledger compares that revision with current access and trust before release.
+// Ledger compares that revision with current access, trust and recall projection before release.
 type ledgerReadSet struct {
 	mu        sync.Mutex
 	first     ledgerRead
@@ -50,49 +63,40 @@ func (s *ledgerReadSet) released(ctx context.Context) bool {
 	if conflicts || read.client == nil {
 		return false
 	}
-	body, _ := json.Marshal(map[string]string{"scope": read.scope})
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, read.base+scopesconnect.ScopesServiceGetPolicyProcedure, bytes.NewReader(body))
-	if err != nil {
-		return false
-	}
-	if proof := ledgerProof(ctx); len(proof) > 0 {
-		request.Header = proof.Clone()
-	}
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("X-Source-Ledger-Expected-Revision", read.revision)
-	request.Header.Set("X-Source-Ledger-Expected-Operation", recallconnect.RecallServiceRecallProcedure)
-	response, err := read.client.Do(request)
-	if err != nil {
-		return false
-	}
-	defer response.Body.Close()
-	_, err = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
-	return err == nil && response.StatusCode == http.StatusOK && response.Header.Get(ledgerRevisionHeader) == read.revision
+	client := scopesconnect.NewScopesServiceClient(read.client, read.base, connect.WithProtoJSON(), connect.WithReadMaxBytes(4096))
+	request := connect.NewRequest(&scopesv1.GetPolicyRequest{Scope: read.scope})
+	maps.Copy(request.Header(), ledgerProof(ctx))
+	request.Header().Set("X-Source-Ledger-Expected-Revision", read.revision)
+	request.Header().Set("X-Source-Ledger-Expected-Operation", recallconnect.RecallServiceRecallProcedure)
+	response, err := client.GetPolicy(ctx, request)
+	return err == nil &&
+		singleRevision(response.Header(), ledgerRevisionHeader) == read.revision &&
+		singleRevision(response.Header(), ledgerRecallRevisionHeader) == read.projection
 }
 
-func fenceRelease(ctx context.Context, reads *ledgerReadSet, groups []*routingv1.ProviderResultGroup) bool {
-	hasRecallResult := false
-	for _, group := range groups {
-		if group.GetProviderId() == ledgerRecallID && (!group.GetDegraded() || group.GetCount() > 0 || group.GetCoverage() != nil || group.GetNextCursor() != "") {
-			hasRecallResult = true
-			break
-		}
-	}
-	if !hasRecallResult {
+// Each returned file contributes one opaque owner revision. Never silently
+// merge two versions observed by different query parts.
+func (a *Adapter) filesCurrent(ctx context.Context, group *routingv1.ProviderResultGroup) bool {
+	if !localhttp.IsOwner(ctx) {
 		return false
 	}
-	if reads.released(ctx) {
-		return false
-	}
-	const reason = "corpus_revision_changed"
-	for _, group := range groups {
-		if group.GetProviderId() == ledgerRecallID {
-			group.Hits = nil
-			group.Count = 0
-			group.Coverage = nil
-			group.NextCursor = ""
-			ledgerDegraded(group, reason, "Source Ledger could not confirm the corpus revision at release.", true)
+	versions := map[string]string{}
+	req := &filesv1.CheckCitationsRequest{}
+	for _, hit := range group.GetHits() {
+		name := hit.GetId()
+		version := hit.GetMetadata().GetFields()["file_revision"].GetStringValue()
+		if name == "" || version == "" {
+			return false
 		}
+		if prior, ok := versions[name]; ok {
+			if prior != version {
+				return false
+			}
+			continue
+		}
+		versions[name] = version
+		req.Citations = append(req.Citations, &filesv1.FileCitation{Path: name, Revision: version})
 	}
-	return true
+	response, err := a.files.CheckCitations(ctx, connect.NewRequest(req))
+	return err == nil && response.Msg.GetCurrent()
 }

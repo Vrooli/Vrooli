@@ -64,7 +64,7 @@ func NewHTTPFetcher(timeout time.Duration, maxBodyBytes int64) *HTTPFetcher {
 func (f *HTTPFetcher) Fetch(ctx context.Context, rawURL string) (string, error) {
 	response, err := f.fetchPage(ctx, rawURL, HTTPValidators{})
 	if err != nil {
-		return "", err
+		return "", &internalresearch.SourceFetchError{Access: response.access, HTTPStatus: response.statusCode, Cause: err}
 	}
 	if response.statusCode == http.StatusNotModified {
 		return "", fmt.Errorf("research: fetch status %d", response.statusCode)
@@ -104,11 +104,7 @@ type pageResponse struct {
 func (f *HTTPFetcher) fetchPage(ctx context.Context, rawURL string, validators HTTPValidators) (pageResponse, error) {
 	rawURL = strings.TrimSpace(rawURL)
 	result := pageResponse{observation: evidence.NewObservation{URL: rawURL, ExtractionRevision: readableExtractionRevision, Retention: "metadata-only"}, access: internalresearch.SourceUnreachable}
-	timeout := f.Timeout
-	if timeout <= 0 {
-		timeout = DefaultHTTPTimeout
-	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(ctx, fetchTimeout(f.Timeout))
 	defer cancel()
 	if err := validateDestination(ctx, rawURL, f.AllowPrivateAddresses); err != nil {
 		if errors.Is(err, errBlockedDestination) {
@@ -116,56 +112,13 @@ func (f *HTTPFetcher) fetchPage(ctx context.Context, rawURL string, validators H
 		}
 		return result, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	req, err := newFetchRequest(ctx, rawURL, validators)
 	if err != nil {
-		return result, fmt.Errorf("research: build fetch request: %w", err)
+		return result, err
 	}
-	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Accept", "text/html,application/xhtml+xml;q=0.9,text/plain;q=0.8,*/*;q=0.1")
-	if validators.ETag != "" {
-		req.Header.Set("If-None-Match", validators.ETag)
-	}
-	if validators.LastModified != "" {
-		req.Header.Set("If-Modified-Since", validators.LastModified)
-	}
-	doer := f.Doer
-	if doer == nil {
-		transport := &http.Transport{DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
-			return httpc.DialValidated(ctx, network, address, f.AllowPrivateAddresses)
-		}}
-		defer transport.CloseIdleConnections()
-		doer = &http.Client{Transport: transport}
-	}
-	if client, ok := doer.(*http.Client); ok {
-		copy := *client
-		copy.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-			if len(via) > maxRedirects {
-				return fmt.Errorf("research: fetch exceeds %d redirects", maxRedirects)
-			}
-			if err := validateDestination(req.Context(), req.URL.String(), f.AllowPrivateAddresses); err != nil {
-				return err
-			}
-			if client.CheckRedirect != nil {
-				if err := client.CheckRedirect(req, via); err != nil {
-					return err
-				}
-			}
-			result.observation.RedirectURLs = append(result.observation.RedirectURLs, fetchURL(req.URL))
-			return nil
-		}
-		doer = &copy
-	}
-	resp, err := doer.Do(req)
+	resp, err := f.doFetch(ctx, req, &result.observation.RedirectURLs)
 	if resp != nil {
-		result.statusCode = resp.StatusCode
-		finalURL := req.URL
-		if resp.Request != nil && resp.Request.URL != nil {
-			finalURL = resp.Request.URL
-		}
-		result.observation.FinalURL = fetchURL(finalURL)
-		result.observation.RetrievedAt = time.Now().UTC()
-		result.observation.ETag = resp.Header.Get("ETag")
-		result.observation.LastModified = resp.Header.Get("Last-Modified")
+		captureResponseMetadata(&result, req, resp)
 	}
 	if err != nil {
 		if errors.Is(err, errBlockedDestination) {
@@ -177,49 +130,150 @@ func (f *HTTPFetcher) fetchPage(ctx context.Context, rawURL string, validators H
 	if resp.StatusCode == http.StatusNotModified {
 		return result, nil
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 || resp.StatusCode == http.StatusPartialContent {
-		switch resp.StatusCode {
-		case http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusForbidden, http.StatusUnavailableForLegalReasons:
-			result.access = internalresearch.SourceAccessRestricted
-		}
-		return result, fmt.Errorf("research: fetch status %d", resp.StatusCode)
+	if err := validateResponseStatus(resp.StatusCode, &result); err != nil {
+		return result, err
 	}
+	if err := readResponseBody(resp, fetchBodyLimit(f.MaxBodyBytes), &result); err != nil {
+		return result, err
+	}
+	if result.mediaType != "text/plain" {
+		if _, restricted := inspectSourceHTML(result.body, ""); restricted {
+			result.access = internalresearch.SourceAccessRestricted
+			return result, errors.New("research: publisher marked page as restricted")
+		}
+	}
+	result.access = internalresearch.SourceReadable
+	return result, nil
+}
+
+func fetchTimeout(timeout time.Duration) time.Duration {
+	if timeout <= 0 {
+		return DefaultHTTPTimeout
+	}
+	return timeout
+}
+
+func fetchBodyLimit(limit int64) int64 {
+	if limit <= 0 {
+		return DefaultMaxBodyBytes
+	}
+	return limit
+}
+
+func newFetchRequest(ctx context.Context, rawURL string, validators HTTPValidators) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, fmt.Errorf("research: build fetch request: %w", err)
+	}
+	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("Accept", "text/html,application/xhtml+xml;q=0.9,text/plain;q=0.8,*/*;q=0.1")
+	if validators.ETag != "" {
+		req.Header.Set("If-None-Match", validators.ETag)
+	}
+	if validators.LastModified != "" {
+		req.Header.Set("If-Modified-Since", validators.LastModified)
+	}
+	return req, nil
+}
+
+func (f *HTTPFetcher) doFetch(ctx context.Context, req *http.Request, redirects *[]string) (*http.Response, error) {
+	doer, closeIdle := f.fetchDoer(redirects)
+	defer closeIdle()
+	return doer.Do(req)
+}
+
+func (f *HTTPFetcher) fetchDoer(redirects *[]string) (httpc.Doer, func()) {
+	doer := f.Doer
+	closeIdle := func() {}
+	if doer == nil {
+		transport := &http.Transport{DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+			return httpc.DialValidated(ctx, network, address, f.AllowPrivateAddresses)
+		}}
+		doer = &http.Client{Transport: transport}
+		closeIdle = transport.CloseIdleConnections
+	}
+	if client, ok := doer.(*http.Client); ok {
+		doer = clientWithValidatedRedirects(client, f.AllowPrivateAddresses, redirects)
+	}
+	return doer, closeIdle
+}
+
+func clientWithValidatedRedirects(client *http.Client, allowPrivate bool, redirects *[]string) *http.Client {
+	copy := *client
+	copy.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) > maxRedirects {
+			return fmt.Errorf("research: fetch exceeds %d redirects", maxRedirects)
+		}
+		if err := validateDestination(req.Context(), req.URL.String(), allowPrivate); err != nil {
+			return err
+		}
+		if client.CheckRedirect != nil {
+			if err := client.CheckRedirect(req, via); err != nil {
+				return err
+			}
+		}
+		*redirects = append(*redirects, fetchURL(req.URL))
+		return nil
+	}
+	return &copy
+}
+
+func captureResponseMetadata(result *pageResponse, req *http.Request, resp *http.Response) {
+	result.statusCode = resp.StatusCode
+	finalURL := req.URL
+	if resp.Request != nil && resp.Request.URL != nil {
+		finalURL = resp.Request.URL
+	}
+	result.observation.FinalURL = fetchURL(finalURL)
+	result.observation.RetrievedAt = time.Now().UTC()
+	result.observation.ETag = resp.Header.Get("ETag")
+	result.observation.LastModified = resp.Header.Get("Last-Modified")
+}
+
+func validateResponseStatus(statusCode int, result *pageResponse) error {
+	if statusCode >= 200 && statusCode < 300 && statusCode != http.StatusPartialContent {
+		return nil
+	}
+	switch statusCode {
+	case http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusForbidden, http.StatusUnavailableForLegalReasons:
+		result.access = internalresearch.SourceAccessRestricted
+	}
+	return fmt.Errorf("research: fetch status %d", statusCode)
+}
+
+func readResponseBody(resp *http.Response, maxBytes int64, result *pageResponse) error {
 	contentType := resp.Header.Get("Content-Type")
-	result.mediaType, _, err = mime.ParseMediaType(contentType)
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	result.mediaType = mediaType
 	if err != nil && contentType != "" {
 		result.access = internalresearch.SourceUnsupportedContent
-		return result, fmt.Errorf("research: fetch content-type %q not readable", contentType)
+		return fmt.Errorf("research: fetch content-type %q not readable", contentType)
 	}
 	if result.mediaType == "application/pdf" {
 		result.access = internalresearch.SourcePDFOnly
-		return result, fmt.Errorf("research: fetch content-type %q not readable", contentType)
+		return fmt.Errorf("research: fetch content-type %q not readable", contentType)
 	}
 	switch result.mediaType {
 	case "text/html", "application/xhtml+xml", "text/plain", "":
 	default:
 		result.access = internalresearch.SourceUnsupportedContent
-		return result, fmt.Errorf("research: fetch content-type %q not readable", contentType)
-	}
-	maxBytes := f.MaxBodyBytes
-	if maxBytes <= 0 {
-		maxBytes = DefaultMaxBodyBytes
+		return fmt.Errorf("research: fetch content-type %q not readable", contentType)
 	}
 	// An exact-cap body is readable. An over-cap body is incomplete evidence.
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
 	if err != nil {
-		return result, fmt.Errorf("research: read fetch body: %w", err)
+		return fmt.Errorf("research: read fetch body: %w", err)
 	}
 	if int64(len(raw)) > maxBytes {
 		result.access = internalresearch.SourceContentTooLarge
-		return result, fmt.Errorf("research: fetch body exceeds %d-byte limit", maxBytes)
+		return fmt.Errorf("research: fetch body exceeds %d-byte limit", maxBytes)
 	}
 	if bytes.HasPrefix(raw, []byte("%PDF-")) {
 		result.access = internalresearch.SourcePDFOnly
-		return result, fmt.Errorf("research: fetch PDF body not readable")
+		return fmt.Errorf("research: fetch PDF body not readable")
 	}
 	result.body = raw
-	result.access = internalresearch.SourceReadable
-	return result, nil
+	return nil
 }
 
 func fetchURL(u *url.URL) string {
@@ -240,21 +294,28 @@ func validateDestination(ctx context.Context, rawURL string, allowPrivate bool) 
 	if allowPrivate {
 		return nil
 	}
-	host := u.Hostname()
+	return validateHostAddresses(ctx, u.Hostname())
+}
+
+func validateHostAddresses(ctx context.Context, host string) error {
 	if ip := net.ParseIP(host); ip != nil {
-		if httpc.PrivateAddress(ip) {
-			return fmt.Errorf("%w: destination resolves to a private address", errBlockedDestination)
-		}
-		return nil
+		return rejectPrivateAddress(ip)
 	}
 	ips, err := net.DefaultResolver.LookupIP(ctx, "ip", host)
 	if err != nil {
 		return fmt.Errorf("research: resolve fetch destination: %w", err)
 	}
 	for _, ip := range ips {
-		if httpc.PrivateAddress(ip) {
-			return fmt.Errorf("%w: destination resolves to a private address", errBlockedDestination)
+		if err := rejectPrivateAddress(ip); err != nil {
+			return err
 		}
+	}
+	return nil
+}
+
+func rejectPrivateAddress(ip net.IP) error {
+	if httpc.PrivateAddress(ip) {
+		return fmt.Errorf("%w: destination resolves to a private address", errBlockedDestination)
 	}
 	return nil
 }

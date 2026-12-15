@@ -20,12 +20,9 @@ func ClaimHash(claim string) string {
 }
 
 func (s *sqliteRepository) RecordCorrection(ctx context.Context, in CorrectionInput, actor string) (Correction, error) {
-	in.FindingID = strings.TrimSpace(in.FindingID)
-	in.Identity = strings.TrimSpace(in.Identity)
-	in.OriginalClaimHash = strings.TrimSpace(in.OriginalClaimHash)
-	in.Disposition = strings.TrimSpace(in.Disposition)
-	if in.FindingID == "" || in.Identity == "" || in.OriginalClaimHash == "" || in.Disposition == "" {
-		return Correction{}, ErrInvalidFinding{Field: "correction", Reason: "finding_id, identity, original_claim_hash, and disposition are required"}
+	in, err := normalizeCorrection(in)
+	if err != nil {
+		return Correction{}, err
 	}
 	finding, err := s.Get(ctx, in.FindingID)
 	if err != nil {
@@ -34,45 +31,84 @@ func (s *sqliteRepository) RecordCorrection(ctx context.Context, in CorrectionIn
 	if ClaimHash(finding.Claim) != in.OriginalClaimHash {
 		return Correction{}, ErrInvalidFinding{Field: "original_claim_hash", Reason: "does not match the finding claim"}
 	}
-	encode := func(v []string) (string, error) {
-		if v == nil {
-			v = []string{}
-		}
-		b, err := json.Marshal(v)
-		return string(b), err
-	}
-	evidence, err := encode(in.EvidenceRefs)
+	encoded, err := encodeCorrectionLists(in)
 	if err != nil {
-		return Correction{}, fmt.Errorf("encode correction evidence: %w", err)
+		return Correction{}, err
 	}
-	investigations, err := encode(in.InvestigationIDs)
+	existing, found, err := s.findCorrectionReplay(ctx, in, encoded)
 	if err != nil {
-		return Correction{}, fmt.Errorf("encode correction investigations: %w", err)
+		return Correction{}, err
 	}
-	methods, err := encode(in.MethodRevisions)
-	if err != nil {
-		return Correction{}, fmt.Errorf("encode correction methods: %w", err)
+	if found {
+		return existing, nil
 	}
+	now := s.now()
+	return s.persistCorrection(ctx, finding, in, encoded, actor, now)
+}
 
+type encodedCorrectionLists struct {
+	evidence       string
+	investigations string
+	methods        string
+}
+
+func normalizeCorrection(in CorrectionInput) (CorrectionInput, error) {
+	in.FindingID = strings.TrimSpace(in.FindingID)
+	in.Identity = strings.TrimSpace(in.Identity)
+	in.OriginalClaimHash = strings.TrimSpace(in.OriginalClaimHash)
+	in.Disposition = strings.TrimSpace(in.Disposition)
+	if in.FindingID == "" || in.Identity == "" || in.OriginalClaimHash == "" || in.Disposition == "" {
+		return CorrectionInput{}, ErrInvalidFinding{Field: "correction", Reason: "finding_id, identity, original_claim_hash, and disposition are required"}
+	}
+	return in, nil
+}
+
+func encodeCorrectionLists(in CorrectionInput) (encodedCorrectionLists, error) {
+	evidence, err := encodeCorrectionList(in.EvidenceRefs)
+	if err != nil {
+		return encodedCorrectionLists{}, fmt.Errorf("encode correction evidence: %w", err)
+	}
+	investigations, err := encodeCorrectionList(in.InvestigationIDs)
+	if err != nil {
+		return encodedCorrectionLists{}, fmt.Errorf("encode correction investigations: %w", err)
+	}
+	methods, err := encodeCorrectionList(in.MethodRevisions)
+	if err != nil {
+		return encodedCorrectionLists{}, fmt.Errorf("encode correction methods: %w", err)
+	}
+	return encodedCorrectionLists{evidence: evidence, investigations: investigations, methods: methods}, nil
+}
+
+func encodeCorrectionList(values []string) (string, error) {
+	if values == nil {
+		values = []string{}
+	}
+	encoded, err := json.Marshal(values)
+	return string(encoded), err
+}
+
+func (s *sqliteRepository) findCorrectionReplay(ctx context.Context, in CorrectionInput, encoded encodedCorrectionLists) (Correction, bool, error) {
 	var existing Correction
 	row := s.db.QueryRowContext(ctx, `SELECT id, finding_id, identity, original_claim_hash, disposition, reason, evidence_refs, investigation_ids, method_revisions, actor, created_at FROM finding_corrections WHERE finding_id = ? AND identity = ?`, in.FindingID, in.Identity)
 	if err := scanCorrection(row, &existing); err == nil {
-		if !sameCorrectionBody(existing, in, evidence, investigations, methods) {
-			return Correction{}, ErrInvalidFinding{Field: "identity", Reason: "correction replay has a different body"}
+		if !sameCorrectionBody(existing, in, encoded.evidence, encoded.investigations, encoded.methods) {
+			return Correction{}, false, ErrInvalidFinding{Field: "identity", Reason: "correction replay has a different body"}
 		}
-		return existing, nil
+		return existing, true, nil
 	} else if !errors.Is(err, sql.ErrNoRows) {
-		return Correction{}, fmt.Errorf("lookup correction: %w", err)
+		return Correction{}, false, fmt.Errorf("lookup correction: %w", err)
 	}
+	return Correction{}, false, nil
+}
 
-	now := s.now()
+func (s *sqliteRepository) persistCorrection(ctx context.Context, finding Finding, in CorrectionInput, encoded encodedCorrectionLists, actor string, now time.Time) (Correction, error) {
 	id := uuid.NewString()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Correction{}, fmt.Errorf("begin correction: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	_, err = tx.ExecContext(ctx, `INSERT INTO finding_corrections (id, finding_id, identity, original_claim_hash, disposition, reason, evidence_refs, investigation_ids, method_revisions, actor, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, in.FindingID, in.Identity, in.OriginalClaimHash, in.Disposition, in.Reason, evidence, investigations, methods, actor, now.Format(findingTimeFormat))
+	_, err = tx.ExecContext(ctx, `INSERT INTO finding_corrections (id, finding_id, identity, original_claim_hash, disposition, reason, evidence_refs, investigation_ids, method_revisions, actor, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, in.FindingID, in.Identity, in.OriginalClaimHash, in.Disposition, in.Reason, encoded.evidence, encoded.investigations, encoded.methods, actor, now.Format(findingTimeFormat))
 	if err != nil {
 		return Correction{}, fmt.Errorf("insert correction: %w", err)
 	}

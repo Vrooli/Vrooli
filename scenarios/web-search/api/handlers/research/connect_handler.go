@@ -99,6 +99,7 @@ func (h *connectHandler) RunL2(ctx context.Context, req *connect.Request[researc
 	for _, coverage := range out.Coverage {
 		resp.Coverage = append(resp.Coverage, &researchv1.QuestionCoverage{QuestionId: coverage.QuestionID, Status: coverage.Status, ClaimIds: coverage.ClaimIDs, UnresolvedReason: coverage.UnresolvedReason})
 	}
+	resp.Recovery = recoverySteps(out.FetchFailures, string(out.AbstainReason))
 	for _, failure := range out.FetchFailures {
 		resp.FetchFailures = append(resp.FetchFailures, &researchv1.FetchFailure{Url: failure.URL, Code: failure.Code, Message: failure.Message, Retryable: failure.Retryable, ReceiptId: failure.ReceiptID})
 	}
@@ -231,7 +232,7 @@ func (h *connectHandler) Answer(ctx context.Context, req *connect.Request[resear
 	if out.LiveCalls < 0 || out.LiveCalls > math.MaxInt32 {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("invalid live call count from research service"))
 	}
-	result := &researchv1.AnswerResponse{Status: out.Status, AnswerKind: out.Kind, Brief: briefToProto(out.Brief), FindingIds: out.FindingIDs, Abstained: out.Abstained, Reason: out.Reason, CheckedAt: timestamppb.New(out.CheckedAt), LiveCalls: int32(out.LiveCalls), Cached: out.Cached, Gaps: out.Gaps, CapturedFindingIds: out.CapturedIDs}
+	result := &researchv1.AnswerResponse{Recovery: recoverySteps(out.FetchFailures, out.Reason), Status: out.Status, AnswerKind: out.Kind, Brief: briefToProto(out.Brief), FindingIds: out.FindingIDs, Abstained: out.Abstained, Reason: out.Reason, CheckedAt: timestamppb.New(out.CheckedAt), LiveCalls: int32(out.LiveCalls), Cached: out.Cached, Gaps: out.Gaps, CapturedFindingIds: out.CapturedIDs}
 	for _, assessment := range out.Assessments {
 		result.Assessments = append(result.Assessments, &researchv1.ClaimAssessment{ClaimId: assessment.ClaimID, AssessmentId: assessment.AssessmentID, Disposition: assessmentDispositionToProto(assessment.Disposition), PolicyRevision: assessment.PolicyRevision, Reason: assessment.Reason})
 		for _, ref := range assessment.Evidence {

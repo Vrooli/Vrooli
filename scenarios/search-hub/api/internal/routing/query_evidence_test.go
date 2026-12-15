@@ -254,8 +254,8 @@ func TestCallerDeadlinePartialIncludesPendingCompoundParts(t *testing.T) {
 		providers: map[string]struct{}{"cli-health.commands": {}}, attempted: true, degraded: true,
 		reason: "query_deadline_exhausted",
 	}}
-	usable, pendingProviders, pendingParts, partial := queryDeadlineCoverage(groups, states)
-	require.Equal(t, 1, usable)
+	pendingProviders, pendingParts := pendingAtDeadline(groups, states)
+	partial := partialAfterRelease(groups, pendingProviders, pendingParts)
 	require.Zero(t, pendingProviders, "the original full-query provider group remains healthy")
 	require.Equal(t, 1, pendingParts)
 	require.True(t, partial, "caller deadline expiry leaves one compound part incomplete after usable evidence returned")
@@ -271,7 +271,9 @@ func TestCallerDeadlineWithoutUsableEvidenceIsNotPartial(t *testing.T) {
 		plan:      queryPartPlan{id: "part-1", label: "design a surface", source: routingv1.QueryPartEvidence_SOURCE_DERIVED_SEGMENT},
 		attempted: true, degraded: true, reason: "query_deadline_exhausted",
 	}}
-	_, _, pendingParts, partial := queryDeadlineCoverage([]*routingv1.ProviderResultGroup{{ProviderId: "ui-health.surfaces"}}, states)
+	groups := []*routingv1.ProviderResultGroup{{ProviderId: "ui-health.surfaces"}}
+	providers, pendingParts := pendingAtDeadline(groups, states)
+	partial := partialAfterRelease(groups, providers, pendingParts)
 	require.Equal(t, 1, pendingParts)
 	require.False(t, partial, "partial remains reserved for caller-deadline expiry after usable evidence")
 }
@@ -281,8 +283,8 @@ func TestCallerDeadlineTreatsDegradedGroupHitsAsUsablePartialEvidence(t *testing
 		ProviderId: "cli-health.commands", Degraded: true,
 		Hits: []*routingv1.SearchHit{{ProviderId: "cli-health.commands", Id: "restart", Type: "command", Path: "scenario restart"}},
 	}}
-	usable, pendingProviders, pendingParts, partial := queryDeadlineCoverage(groups, nil)
-	require.Equal(t, 1, usable, "degraded groups can still carry valid returned candidate hits")
+	pendingProviders, pendingParts := pendingAtDeadline(groups, nil)
+	partial := partialAfterRelease(groups, pendingProviders, pendingParts)
 	require.Equal(t, 1, pendingProviders)
 	require.Zero(t, pendingParts)
 	require.True(t, partial)
@@ -324,4 +326,14 @@ func TestQueryPartTargetIDsAreStable(t *testing.T) {
 	state := &queryPartState{providers: make(map[string]struct{})}
 	addQueryPartTargets(state, []*registryv1.ProviderDescriptor{{ProviderId: "z"}, {ProviderId: "a"}, {ProviderId: "z"}})
 	require.Equal(t, []string{"a", "z"}, queryPartProviderIDs(state))
+}
+
+func TestDeadlineWithdrawalPreservesPendingCountWithoutPartialSuccess(t *testing.T) {
+	groups := []*routingv1.ProviderResultGroup{{Hits: []*routingv1.SearchHit{{Id: "withdrawn"}}}, {Degraded: true}}
+	providers, parts := pendingAtDeadline(groups, nil)
+	groups[0] = &routingv1.ProviderResultGroup{Degraded: true}
+	require.Equal(t, 1, providers)
+	partial := partialAfterRelease(groups, providers, parts)
+	require.False(t, partial)
+	require.Equal(t, "degraded", returnedEvidenceState(groups, partial))
 }

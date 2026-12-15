@@ -51,6 +51,28 @@ Current evidence is the default: a request with zero maximum age bypasses the li
 
 `source_domains` permits matching hosts and their subdomains. `minimum_sources` counts distinct hostnames; the skill must still judge publisher independence. Responses distinguish stored findings, cited synthesis, raw hits, and unresolved evidence. Source outages, insufficient support, capture failures, and oversized output remain explicit. L0/L1 never capture; L2 capture is opt-in.
 
+### When a page cannot be read
+
+`web-search research pin-source "<public-url>" --json` returns one `recovery`
+object on access gaps. `research l2` and `research answer` return a list for
+individual failed sources. The bounded research program exposes
+`signals.recovery`. Each step identifies the reason, action, instructions and
+available receipt. A step is guidance only. A failed attempt contributes no
+support to the claim.
+
+When discovery fails before a page is identified, `source_discovery` carries
+no URL or receipt. Use only the public question and keep the original source,
+date and evidence constraints. An exhausted search budget returns `wait`.
+A disagreement between retrieved sources still requires reconciliation.
+
+Read `prompt-manager skill read browser-agent-access` to choose an authorized
+route for the current harness. Use `browser_review` for permitted pages needing
+rendering, `check_locator` for a missing section and `document_reader` for
+a PDF. For `user_review`, obtain a permitted excerpt or an explicitly shared
+tab where the publisher allows it. Honor `wait` and `alternate_source` actions.
+Record the observed section, final URL and time separately from failed fetches.
+
+
 L3 IDs identify declared workflow executions, replacing legacy raw Agent Manager run IDs. A wait timeout preserves the same execution; reattach without starting a replacement. Agent Manager owns budgets and terminal state. Successful agent completion is separate from an answered, partial, or abstained research result. Structural checks reject unsupported success-shaped output; factual correctness still requires source review.
 
 ## Scholarly retrieval

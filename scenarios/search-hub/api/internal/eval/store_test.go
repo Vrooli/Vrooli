@@ -2,6 +2,11 @@ package eval_test
 
 import (
 	"context"
+	"database/sql"
+	"fmt"
+	"github.com/vrooli/api-core/storage"
+	"google.golang.org/protobuf/proto"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -267,4 +272,91 @@ func mustUpsert(t *testing.T, store eval.Store, s *evalv1.EvalSuite) error {
 	t.Helper()
 	_, err := store.UpsertSuite(context.Background(), s)
 	return err
+}
+
+func TestRoutingRunProjectionFiltersBeforeLimitAndPreservesIdentity(t *testing.T) {
+	store, _ := newStore(t)
+	for _, id := range []string{"a", "b", "c"} {
+		run := &evalv1.EvalRun{RunId: id, SuiteId: "quality", Tier: "provider_direct", Results: []*evalv1.CaseResult{{CaseId: "detail"}}, UnavailableCases: []*evalv1.UnavailableCase{{}}, Aggregate: &evalv1.EvalAggregate{GradedCases: 1, PassRate: 1}, ComparisonIdentity: &evalv1.EvaluationIdentity{CorpusProviderId: "fixture"}}
+		if id == "c" {
+			run.Tier = "federated"
+		}
+		require.NoError(t, store.AppendRun(t.Context(), run))
+	}
+	filtered, err := store.ListRuns(t.Context(), eval.ListRunsFilter{SuiteID: "quality", Tier: "provider_direct", Limit: 1, OmitCaseDetails: true})
+	require.NoError(t, err)
+	require.Len(t, filtered, 1)
+	full, err := store.GetRun(t.Context(), "b")
+	require.NoError(t, err)
+	require.Len(t, full.Results, 1)
+	require.Len(t, full.UnavailableCases, 1)
+	full.Results = nil
+	full.UnavailableCases = nil
+	require.True(t, proto.Equal(full, filtered[0]))
+}
+
+func BenchmarkRoutingHistory(b *testing.B) {
+	dsn, err := storage.SQLiteDSNAt(filepath.Join(b.TempDir(), "runs.db"), storage.SQLiteTuning{})
+	require.NoError(b, err)
+	d, err := sql.Open("sqlite", dsn)
+	require.NoError(b, err)
+	defer d.Close()
+	d.SetMaxOpenConns(1)
+	require.NoError(b, apidb.EnsureSchemas(b.Context(), d, apidb.SchemaProviderFunc(localdb.SystemSchema), apidb.SchemaProviderFunc(eval.Schema)))
+	store := eval.NewSQLiteStore(d, scheduletest.New(time.Now()))
+	run := &evalv1.EvalRun{SuiteId: "quality", Tier: "provider_direct", Aggregate: &evalv1.EvalAggregate{GradedCases: 100, PassRate: 1}}
+	for i := range 100 {
+		run.Results = append(run.Results, &evalv1.CaseResult{CaseId: fmt.Sprint(i), Outcome: "met", ObservedTopScore: 0.85})
+	}
+	for i := range 240 {
+		run.RunId = fmt.Sprint(i)
+		if i%2 == 0 {
+			run.Tier = "provider_direct"
+		} else {
+			run.Tier = "federated"
+		}
+		require.NoError(b, store.AppendRun(b.Context(), run))
+	}
+	for _, omit := range []bool{false, true} {
+		b.Run(fmt.Sprintf("omitDetails=%t", omit), func(b *testing.B) {
+			for b.Loop() {
+				runs, err := store.ListRuns(b.Context(), eval.ListRunsFilter{SuiteID: "quality", Tier: "provider_direct", Limit: 20, OmitCaseDetails: omit})
+				if err != nil || len(runs) != 20 {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+func TestHistoryIndexUpgradeKeepsRunsAndAvoidsSorting(t *testing.T) {
+	d := db.NewSQLite(t)
+	ctx := t.Context()
+	_, err := d.ExecContext(ctx, eval.Schema())
+	require.NoError(t, err)
+	_, err = d.ExecContext(ctx, "DROP INDEX idx_eval_runs_suite_history; CREATE INDEX idx_eval_runs_suite ON eval_runs(suite_id)")
+	require.NoError(t, err)
+	store := eval.NewSQLiteStore(d, scheduletest.New(time.Now()))
+	require.NoError(t, store.AppendRun(ctx, &evalv1.EvalRun{RunId: "existing", SuiteId: "quality", Tier: "provider_direct"}))
+	for range 2 {
+		_, err = d.ExecContext(ctx, eval.Schema())
+		require.NoError(t, err)
+	}
+	rows, err := d.QueryContext(ctx, "EXPLAIN QUERY PLAN SELECT result FROM eval_runs WHERE suite_id=? AND json_extract(result, '$.tier')=? ORDER BY created_at DESC, run_id DESC LIMIT 20", "quality", "provider_direct")
+	require.NoError(t, err)
+	defer rows.Close()
+	var plan []string
+	for rows.Next() {
+		var id, parent, unused int
+		var detail string
+		require.NoError(t, rows.Scan(&id, &parent, &unused, &detail))
+		plan = append(plan, detail)
+	}
+	require.NoError(t, rows.Err())
+	require.Contains(t, strings.Join(plan, " "), "idx_eval_runs_suite_history")
+	require.NotContains(t, strings.Join(plan, " "), "TEMP B-TREE")
+	runs, err := store.ListRuns(ctx, eval.ListRunsFilter{SuiteID: "quality", Tier: "provider_direct", OmitCaseDetails: true})
+	require.NoError(t, err)
+	require.Len(t, runs, 1)
+	require.Equal(t, "existing", runs[0].RunId)
 }

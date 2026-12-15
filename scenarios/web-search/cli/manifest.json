@@ -9,7 +9,7 @@
       "commands": [
         {
           "name": "papers",
-          "description": "Search prior-work leads across arXiv, OpenAlex, and Delphi",
+          "description": "Search prior-work leads across arXiv, OpenAlex, Delphi, Crossref, DataCite, and Europe PMC",
           "positionals": [
             {
               "name": "query",
@@ -24,7 +24,10 @@
               "values": [
                 "arxiv",
                 "openalex",
-                "delphi"
+                "delphi",
+                "crossref",
+                "datacite",
+                "europepmc"
               ]
             },
             {
@@ -79,7 +82,10 @@
               "description": "Force the identifier-specific provider",
               "values": [
                 "arxiv",
-                "openalex"
+                "openalex",
+                "crossref",
+                "datacite",
+                "europepmc"
               ]
             }
           ],
@@ -677,6 +683,53 @@
           "governance": {
             "effect": "read",
             "run_eligible": true,
+            "permissions": [
+              "network:external"
+            ]
+          }
+        },
+        {
+          "name": "connected",
+          "description": "Use a saved Integration Hub key for one search. The provider receives the query and may charge for it.",
+          "positionals": [
+            {
+              "name": "query",
+              "required": true,
+              "description": "Web-search query"
+            }
+          ],
+          "flags": [
+            {
+              "name": "connection",
+              "required": true,
+              "description": "Owner connection ID bound to web-search with context live-search"
+            },
+            {
+              "name": "provider",
+              "required": true,
+              "description": "Expected provider (firecrawl, exa, tavily, brave-search, perplexity, semantic-scholar, pexels or unsplash)"
+            },
+            {
+              "name": "limit",
+              "description": "Results from 1 to 20 (default 10)"
+            },
+            {
+              "name": "synthesis",
+              "bool": true,
+              "description": "Add optional snippet synthesis",
+              "bind": {
+                "field": "synthesize"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "LiveSearchService",
+            "method": "SearchBound"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
             "permissions": [
               "network:external"
             ]

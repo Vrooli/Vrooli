@@ -10,6 +10,9 @@ import { useTranslation } from "../../i18n";
 import { FindingStatus } from "@vrooli/proto-types/web-search/v1/findings/findings_pb";
 import { AddFindingForm } from "./AddFindingForm";
 import { FindingCard } from "./FindingCard";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 type Filter = "all" | "active" | "disputed" | "superseded";
 
@@ -81,7 +84,7 @@ export function FindingsPanel() {
       <div className="flex flex-wrap items-center gap-3">
         <div role="radiogroup" aria-label={t(strings.findings.filterLabel)} className="flex flex-wrap gap-2">
           {FILTERS.map((f) => (
-            <button
+            <RclButton
               key={f}
               type="button"
               role="radio"
@@ -94,20 +97,10 @@ export function FindingsPanel() {
               }
             >
               {t(FILTER_LABEL[f])}
-            </button>
+            </RclButton>
           ))}
         </div>
-        <label className="flex items-center gap-2 text-sm text-app-foreground">
-          <input
-            type="checkbox"
-            data-testid={selectors.findings.includeArchived}
-            checked={includeArchived}
-            disabled={filter === "superseded"}
-            onChange={(e) => setIncludeArchivedPref(e.target.checked)}
-            className="h-4 w-4 accent-app-primary"
-          />
-          {t(strings.findings.includeArchivedLabel)}
-        </label>
+        <RclCheckbox className="flex items-center gap-2 text-sm text-app-foreground" label={<>{t(strings.findings.includeArchivedLabel)}</>} data-testid={selectors.findings.includeArchived} checked={includeArchived} disabled={filter === "superseded"} onChange={(e) => setIncludeArchivedPref(e.target.checked)} />
       </div>
 
       <section

@@ -289,6 +289,50 @@
           "architecture": {
             "primitive": "proto_list"
           }
+        },
+        {
+          "name": "embeddings",
+          "description": "Inspect embedding timing profiles and observation loss in a bounded window.",
+          "flags": [
+            {
+              "name": "from",
+              "description": "Inclusive RFC3339 start time.",
+              "bind": {
+                "field": "from"
+              },
+              "required": true
+            },
+            {
+              "name": "to",
+              "description": "Exclusive RFC3339 end time.",
+              "bind": {
+                "field": "to"
+              },
+              "required": true
+            },
+            {
+              "name": "limit",
+              "description": "Observation cap (default 1000, maximum 10000).",
+              "bind": {
+                "field": "limit"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "MetricsService",
+            "method": "EmbeddingTelemetry"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
         }
       ]
     },

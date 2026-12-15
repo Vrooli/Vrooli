@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -27,10 +26,11 @@ func TestStrategyCompareManifestMatchesAPIConstraints(t *testing.T) {
 		if !strings.Contains(apply.Description, "active strategy is never changed") {
 			t.Errorf("%s %s --apply description hides that it does not mutate serving strategy: %q", command.group, command.name, apply.Description)
 		}
-		strategies := cliManifestFlag(t, command.group, command.name, "strategies")
+		flagName := "strategies"
 		if command.name == "compare-strategies" {
-			strategies = cliManifestFlag(t, command.group, command.name, "strategy_names")
+			flagName = "strategy_names"
 		}
+		strategies := cliManifestFlag(t, command.group, command.name, flagName)
 		if !strings.Contains(strategies.Description, "at least three including the active strategy") {
 			t.Errorf("%s %s does not state the API's active-arm/three-arm constraint: %q", command.group, command.name, strategies.Description)
 		}
@@ -60,11 +60,7 @@ type testCLIManifest struct {
 
 func cliManifestFlag(t *testing.T, groupName, commandName, flagName string) manifestFlag {
 	t.Helper()
-	_, sourceFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve test source path")
-	}
-	manifestPath := filepath.Clean(filepath.Join(filepath.Dir(sourceFile), "..", "..", "manifest.json"))
+	manifestPath := filepath.Join("..", "..", "manifest.json")
 	data, err := os.ReadFile(manifestPath)
 	if err != nil {
 		t.Fatalf("read CLI manifest: %v", err)

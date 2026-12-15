@@ -80,6 +80,7 @@ func activeLeaf(id, group, typ string) *registryv1.ProviderDescriptor {
 	}
 }
 
+// TestInsightsReconcilesUnderUtilized [REQ:REQ-P1-004]
 func TestInsightsReconcilesUnderUtilized(t *testing.T) {
 	// cli-health routed 5×; ui-health registered but never routed-to.
 	client := newClient(t, handler.Deps{
@@ -266,4 +267,38 @@ func TestHygieneReportsRetirementAndConcentration(t *testing.T) {
 	if len(groups) != 1 || groups[0].GetProviderGroup() != "a" || groups[0].GetActiveLeaves() != 3 {
 		t.Fatalf("group advisories = %#v", groups)
 	}
+}
+
+func TestInsightsRoutingBucketsFromRecordedQueries(t *testing.T) {
+	ctx := t.Context()
+	db := databasetest.NewSQLite(t)
+	require.NoError(t, database.EnsureSchemas(ctx, db, database.SchemaProviderFunc(localdb.SystemSchema), database.SchemaProviderFunc(internalmetrics.Schema)))
+	clock := scheduletest.New(time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC))
+	store := internalmetrics.NewSQLiteStore(db, clock)
+	client := newClient(t, handler.Deps{Insights: store, Lister: &fakeLister{}})
+	for i := int64(1); i <= 20; i++ {
+		sample := internalmetrics.Sample{RoutingMode: "automatic", SelectedProviderCount: 4, ResultCount: int(i % 2), Degraded: i%5 == 0, LatencyMs: i * 10, ClassifierLatencyMs: i, ResolverLatencyMs: i * 2, FanoutLatencyMs: i * 3, RerankLatencyMs: i * 4}
+		require.NoError(t, store.Record(ctx, sample))
+	}
+	require.NoError(t, store.Record(ctx, internalmetrics.Sample{RoutingMode: "recovery", SelectedProviderCount: 1, LatencyMs: 9999}))
+	res, err := client.Insights(ctx, connect.NewRequest(&metricsv1.InsightsRequest{Window: "1"}))
+	require.NoError(t, err)
+	require.Len(t, res.Msg.RoutingBuckets, 2)
+	automatic, recovery := res.Msg.RoutingBuckets[0], res.Msg.RoutingBuckets[1]
+	require.Equal(t, res.Msg.TotalQueries, automatic.Queries+recovery.Queries)
+	require.Equal(t, res.Msg.ZeroResultQueries, automatic.ZeroResultQueries+recovery.ZeroResultQueries)
+	require.Equal(t, "automatic", automatic.RoutingMode)
+	require.Equal(t, "2-6", automatic.FanoutBucket)
+	require.EqualValues(t, 4, automatic.DegradedQueries)
+	require.EqualValues(t, 10, automatic.ZeroResultQueries)
+	require.True(t, automatic.SampleSufficient)
+	require.EqualValues(t, 100, automatic.LatencyP50Ms)
+	require.EqualValues(t, 190, automatic.LatencyP95Ms)
+	require.EqualValues(t, 19, automatic.ClassifierP95Ms)
+	require.EqualValues(t, 38, automatic.ResolverP95Ms)
+	require.EqualValues(t, 57, automatic.FanoutP95Ms)
+	require.EqualValues(t, 76, automatic.RerankP95Ms)
+	require.Equal(t, "recovery", recovery.RoutingMode)
+	require.False(t, recovery.SampleSufficient)
+	require.Zero(t, recovery.LatencyP95Ms)
 }

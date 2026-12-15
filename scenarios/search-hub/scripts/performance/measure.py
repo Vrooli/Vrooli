@@ -16,6 +16,7 @@ import argparse
 import concurrent.futures
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -28,6 +29,12 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+# Isolated Python omits the script directory. Load only the adjacent harness modules.
+if __name__ == "__main__" and sys.flags.isolated:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from observations import api_timer, digest, distribution, succeeded, summaries
 
 
 PHASES = ("idle", "cold", "warm", "concurrent", "degraded", "model-free")
@@ -288,12 +295,26 @@ def load_cases(path: Path) -> tuple[list[dict[str, Any]], str]:
             item = json.loads(line)
         except json.JSONDecodeError as exc:
             raise ValueError(f"invalid JSONL at line {line_number}: {exc}") from exc
-        if not isinstance(item, dict) or not str(item.get("query", "")).strip():
+        if not isinstance(item, dict) or not isinstance(item.get("query"), str) or not item["query"].strip():
             raise ValueError(f"line {line_number} must be an object with a non-empty query")
         item["case_id"] = str(item.get("case_id", f"case-{len(cases) + 1}"))
+        if not item["case_id"].strip():
+            raise ValueError(f"empty case_id at line {line_number}")
+        for key in ("all", "explain"):
+            if key in item and type(item[key]) is not bool:
+                raise ValueError(f"{key} must be a boolean at line {line_number}")
+        for key in ("type", "group", "scope"):
+            if item.get(key) is not None and not isinstance(item[key], str):
+                raise ValueError(f"{key} must be a string at line {line_number}")
+        if item.get("type") and not any(v.strip() for v in item["type"].split(",")):
+            raise ValueError(f"empty type selection at line {line_number}")
         if item["case_id"] in case_ids:
             raise ValueError(f"duplicate case_id {item['case_id']!r} at line {line_number}")
         case_ids.add(item["case_id"])
+        # Match the CLI contract even when Connect has a different default.
+        item.setdefault("limit", 5)
+        if type(item["limit"]) is not int or not 0 < item["limit"] <= 2147483647:
+            raise ValueError(f"invalid positive int32 limit at line {line_number}")
         cases.append(item)
     if not cases:
         raise ValueError("workload has no cases")
@@ -325,7 +346,7 @@ def summarize_response(stdout: bytes) -> dict[str, Any]:
     except (UnicodeDecodeError, json.JSONDecodeError):
         summary["json_response"] = False
         return summary
-    summary["json_response"] = True
+    summary["json_response"] = isinstance(payload, dict) and "error" not in payload and not {"code", "message"}.issubset(payload)
     if isinstance(payload, dict):
         for key in ("latencyMs", "latency_ms", "degraded", "partial", "reranked", "rerankerLeg", "selectorLeg", "orderedBy"):
             if key in payload:
@@ -475,6 +496,154 @@ def gateway_delta(before: dict[str, Any], after: dict[str, Any]) -> dict[str, An
     }
 
 
+def traffic_class(case: dict[str, Any]) -> str:
+    if case.get("all"):
+        return "exhaustive"
+    if any(str(case.get(k) or "").strip() for k in ("type", "scope", "group")):
+        return "scoped"
+    return "automatic"
+
+
+def arrival_schedule(cases: list[dict[str, Any]], enabled: bool) -> list[int]:
+    if not enabled:
+        if any("arrival_ms" in case for case in cases):
+            raise ValueError("arrival_ms requires --fixed-arrivals")
+        return []
+    offsets = [case.get("arrival_ms") for case in cases]
+    if not offsets or any(type(x) is not int or x < 0 or x > 2**31 - 1 for x in offsets):
+        raise ValueError("fixed arrivals require a nonnegative int32 arrival_ms per case")
+    if offsets[0] != 0 or any(a > b for a, b in zip(offsets, offsets[1:])):
+        raise ValueError("arrival_ms must start at zero and never decrease")
+    return offsets
+
+
+def replay_arrivals(args, cases, offsets):
+    """A zero-backlog generator. Never wait for capacity or retry a missed slot."""
+    slots = threading.BoundedSemaphore(args.concurrency)
+    results = []
+    pending = []
+    origin = time.perf_counter_ns()
+
+    def elapsed_us():
+        return (time.perf_counter_ns() - origin) // 1000
+
+    def execute(case, row):
+        try:
+            row["start_us"] = elapsed_us()
+            row.update(run_case(args, case))
+            row["finish_us"] = elapsed_us()
+        finally:
+            slots.release()
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.concurrency) as pool:
+        for case, offset in zip(cases, offsets, strict=True):
+            due = offset * 1000
+            remaining = due - elapsed_us()
+            if remaining > 0:
+                time.sleep(remaining / 1e6)
+            row = {"scheduled_us": due, "dispatch_check_us": elapsed_us()}
+            results.append(row)
+            if slots.acquire(blocking=False):
+                pending.append(pool.submit(execute, case, row))
+            else:
+                row.update(case_id=case["case_id"], exit_code=None, missed_arrival=True,
+                           query_sha256=hashlib.sha256(str(case["query"]).encode()).hexdigest())
+        for future in pending:
+            future.result()
+    return results
+
+
+def arrival_summary(rows):
+    started = [row for row in rows if "start_us" in row]
+    elapsed = max(row.get("finish_us", row["dispatch_check_us"]) for row in rows)
+    return {
+        "clock": "monotonic_us_since_replay_start",
+        "scheduled": len(rows),
+        "started": len(started),
+        "missed": len(rows) - len(started),
+        "failed_after_start": sum(not succeeded(row) for row in started),
+        "dispatch_lag_us": distribution([row["dispatch_check_us"] - row["scheduled_us"] for row in rows]),
+        "start_lag_us": distribution([row["start_us"] - row["scheduled_us"] for row in started]),
+        "scheduled_to_finish_us": distribution([row["finish_us"] - row["scheduled_us"] for row in started]),
+        "drain_us": elapsed - rows[-1]["scheduled_us"],
+        "elapsed_us": elapsed,
+        "successful_calls_per_second": sum(map(succeeded, started)) * 1e6 / elapsed if elapsed else None,
+    }
+
+
+ROUTER_STAGES = ("setup", "plan", "retrieve", "assemble", "record")
+
+
+def server_timing(header: str, summary: dict[str, Any], wall_ms: float) -> dict[str, Any]:
+    """Read only fixed numeric fields. Never keep opaque proxy descriptions."""
+    values = {}
+    for item in header.split(","):
+        if not item.strip().startswith("sh-"):
+            continue
+        match = re.fullmatch(r"sh-([a-z]+);dur=([0-9]{1,12})\.([0-9]{3})", item.strip())
+        if not match or match[1] not in ROUTER_STAGES or match[1] in values:
+            return {"timing_status": "invalid"}
+        values[match[1]] = int(match[2]) * 1000 + int(match[3])
+    if not values:
+        return {"timing_status": "missing"}
+    if len(values) != len(ROUTER_STAGES):
+        return {"timing_status": "incomplete"}
+    total = sum(values.values())
+    residual = round(wall_ms * 1000) - total
+    # ProtoJSON may omit a zero latency. Each of the four independently
+    # truncated intervals can lose less than one microsecond.
+    latency = str(summary.get("latencyMs", summary.get("latency_ms", 0)))
+    if (not re.fullmatch(r"[0-9]{1,12}", latency) or residual < 0
+            or not -3 <= total - values["record"] - int(latency) * 1000 < 1000):
+        return {"timing_status": "inconsistent"}
+    return {"timing_status": "paired", "router_stages_us": values, "outside_stages_us": residual}
+
+
+def telemetry_outcome(headers: list[str]) -> str:
+    """Only one explicit sink acknowledgement proves an attempted write."""
+    if len(headers) == 1 and headers[0] in ("recorded", "dropped"):
+        return headers[0]
+    return "unobserved"
+
+
+def timing_by_class(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        grouped.setdefault(row.get("traffic_class", "unclassified"), []).append(row)
+    result = {}
+    for name, calls in grouped.items():
+        residuals = []
+        for row in calls:
+            timer = api_timer(row)
+            if timer is not None:
+                residuals.append(round(row["wall_ms"] - int(timer), 3))
+        paired = [row for row in calls if row.get("timing_status") == "paired"]
+        outcomes = [row.get("telemetry_outcome") for row in calls if not row.get("missed_arrival")]
+        recorded = outcomes.count("recorded")
+        dropped = outcomes.count("dropped")
+        result[name] = {
+            "telemetry": {
+                "attempted": recorded + dropped,
+                "recorded": recorded,
+                "dropped": dropped,
+                "unobserved": len(outcomes) - recorded - dropped,
+            },
+            "stage_pairs": len(paired),
+            "stage_unpaired": len(calls) - len(paired),
+            "router_stages_us": {key: distribution([row["router_stages_us"][key] for row in paired])
+                                 for key in ROUTER_STAGES},
+            "outside_stages_us": distribution([row["outside_stages_us"] for row in paired]),
+            "scheduled": len(calls),
+            "failed": sum(not succeeded(row) and not row.get("missed_arrival") for row in calls),
+            "missed": sum(bool(row.get("missed_arrival")) for row in calls),
+            "paired": len(residuals),
+            "unpaired": len(calls) - len(residuals),
+            "wall_ms": distribution([row["wall_ms"] for row in calls if "wall_ms" in row]),
+            "outside_router_timer_ms": distribution(residuals),
+        }
+    return result
+
+
 def run_case(args: argparse.Namespace, case: dict[str, Any]) -> dict[str, Any]:
     started = time.perf_counter()
     try:
@@ -488,15 +657,21 @@ def run_case(args: argparse.Namespace, case: dict[str, Any]) -> dict[str, Any]:
             query = urllib.request.Request(
                 args.api_base.rstrip("/") + "/vrooli.search_hub.v1.routing.RoutingService/Query",
                 data=json.dumps(connect_query_payload(case)).encode(),
-                headers={"Content-Type": "application/json", "Connect-Protocol-Version": "1"},
+                headers={"Content-Type": "application/json", "Connect-Protocol-Version": "1", "Search-Hub-Timing": "1"},
                 method="POST",
             )
             with urllib.request.urlopen(query, timeout=args.timeout_s) as response:
+                timing = ",".join(response.headers.get_all("Server-Timing", []))
+                outcome = telemetry_outcome(response.headers.get_all("Search-Hub-Telemetry", []))
                 stdout = response.read()
                 status_code = response.status
             exit_code = 0
             stderr_bytes = 0
         elapsed_ms = round((time.perf_counter() - started) * 1000, 3)
+        summary = summarize_response(stdout)
+        if args.transport == "connect":
+            summary.update(server_timing(timing, summary, elapsed_ms))
+            summary["telemetry_outcome"] = outcome
         return {
             "case_id": case["case_id"],
             "query_sha256": hashlib.sha256(str(case["query"]).encode()).hexdigest(),
@@ -504,7 +679,7 @@ def run_case(args: argparse.Namespace, case: dict[str, Any]) -> dict[str, Any]:
             "exit_code": exit_code,
             "http_status": status_code,
             "stderr_bytes": stderr_bytes,
-            **summarize_response(stdout),
+            **summary,
         }
     except subprocess.TimeoutExpired:
         return {
@@ -577,6 +752,7 @@ def main() -> int:
     parser.add_argument("--state-receipt-id", default="", help="owner-issued receipt ID for prepared phase state")
     parser.add_argument("--admission-receipt-id", default="", help="manager-issued host-capacity/admission receipt ID")
     parser.add_argument("--serving-scope-receipt-id", default="", help="owner-issued receipt declaring Search Hub plus attributable provider/model serving scope")
+    parser.add_argument("--fixed-arrivals", action="store_true", help="replay concurrent workload arrival_ms offsets, dropping excess arrivals")
     parser.add_argument("--concurrency", type=int, default=1)
     parser.add_argument("--timeout-s", type=float, default=40)
     parser.add_argument("--evidence-timeout-s", type=float, default=10, help="timeout for optional cache and token snapshots")
@@ -591,11 +767,13 @@ def main() -> int:
         parser.error("--concurrency must be in [1,256]")
     if args.transport == "connect" and not args.api_base:
         parser.error("--transport connect requires --api-base")
-    if args.phase == "concurrent" and args.concurrency < 2:
+    if args.fixed_arrivals and args.phase != "concurrent":
+        parser.error("--fixed-arrivals requires --phase concurrent")
+    if args.phase == "concurrent" and args.concurrency < 2 and not args.fixed_arrivals:
         parser.error("--phase concurrent requires --concurrency of at least 2")
     if not all((args.build_id, args.corpus_snapshot_id, args.fault_schedule_id, args.state_receipt_id, args.admission_receipt_id)):
         parser.error("all measurement runs require --build-id, --corpus-snapshot-id, --fault-schedule-id, --state-receipt-id, and --admission-receipt-id")
-    if args.timeout_s <= 0 or args.evidence_timeout_s <= 0 or args.sample_ms < 20 or args.idle_seconds <= 0:
+    if not math.isfinite(args.timeout_s) or args.timeout_s <= 0 or args.evidence_timeout_s <= 0 or args.sample_ms < 20 or args.idle_seconds <= 0:
         parser.error("--timeout-s, --evidence-timeout-s and --idle-seconds must be positive; --sample-ms must be at least 20")
     if args.gateway_evidence_limit < 1 or args.gateway_evidence_limit > 100:
         parser.error("--gateway-evidence-limit must be in [1,100]")
@@ -608,6 +786,7 @@ def main() -> int:
             cases, workload_hash = [], hashlib.sha256(b"").hexdigest()
         else:
             parser.error("--workload is required for a non-idle phase")
+        offsets = arrival_schedule(cases, args.fixed_arrivals)
         groups = process_groups(args.process_group)
         cgroup_groups = process_groups(args.cgroup_group)
         pss_groups = process_groups(args.pss_group)
@@ -626,6 +805,8 @@ def main() -> int:
     if args.phase == "idle":
         time.sleep(args.idle_seconds)
         rows = []
+    elif offsets:
+        rows = replay_arrivals(args, cases, offsets)
     elif args.concurrency == 1:
         rows = [run_case(args, case) for case in cases]
     else:
@@ -665,28 +846,12 @@ def main() -> int:
             }
     gateway_usage = gateway_delta(gateway_before, gateway_after)
 
-    successful = [row for row in rows if row.get("exit_code") == 0]
-    latencies = sorted(float(row["wall_ms"]) for row in rows if "wall_ms" in row)
-    api_latencies = sorted(
-        float(row[key])
-        for row in rows
-        for key in ("latencyMs", "latency_ms")
-        if key in row and isinstance(row[key], (int, float, str)) and str(row[key]).replace(".", "", 1).isdigit()
-    )
+    for case, row in zip(cases if args.phase != "idle" else [], rows, strict=True):
+        row["traffic_class"] = traffic_class(case)
+        row["request_sha256"] = digest(connect_query_payload(case))
+    observed = summaries(rows)
+    successful = observed["counts"]["successful_calls"]
     response_sizes = sorted(float(row["response_bytes"]) for row in rows if isinstance(row.get("response_bytes"), (int, float)))
-
-    def percentile(values: list[float], fraction: float) -> float | None:
-        if not values:
-            return None
-        index = min(len(values) - 1, max(0, int((len(values) - 1) * fraction + 0.5)))
-        return values[index]
-
-    def distribution(values: list[float]) -> dict[str, float | None]:
-        return {
-            "p50": percentile(values, 0.50),
-            "p95": percentile(values, 0.95),
-            "max": max(values) if values else None,
-        }
 
     report = {
         "schema_version": 1,
@@ -716,9 +881,10 @@ def main() -> int:
         "pss_group_patterns": [{"name": group.name, "comm_regex": group.pattern.pattern} for group in pss_groups],
         "idle_seconds": args.idle_seconds if args.phase == "idle" else None,
         "system_context": {"start": start_context, "end": end_context},
-        "counts": {"completed": len(rows), "successful_calls": len(successful), "failed_calls": len(rows) - len(successful), "timed_out": sum(bool(row.get("timed_out")) for row in rows)},
-        "latency_ms": distribution(latencies),
-        "api_response_latency_ms": distribution(api_latencies),
+        **observed,
+        "timeout_s": args.timeout_s,
+        "timing_by_class": timing_by_class(rows),
+        "percentile_method": "nearest_rank",
         "response_bytes": distribution(response_sizes),
         "process_groups": process_stats,
         "cgroup_groups": cgroup_stats,
@@ -739,10 +905,15 @@ def main() -> int:
         "notes": args.note,
         "cases": rows,
     }
+    if offsets:
+        report["fixed_arrivals"] = arrival_summary(rows)
+        report["counts"]["completed"] = report["fixed_arrivals"]["started"]
+        report["counts"]["failed_calls"] = report["fixed_arrivals"]["failed_after_start"]
+        report["counts"]["missed_arrivals"] = report["fixed_arrivals"]["missed"]
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n")
-    print(json.dumps({"output": str(args.output), "cases": len(rows), "successful": len(successful), "wall_p50_ms": percentile(latencies, 0.50), "wall_p95_ms": percentile(latencies, 0.95), "api_p95_ms": percentile(api_latencies, 0.95)}, separators=(",", ":")))
-    return 0 if len(successful) == len(rows) else 2
+    print(json.dumps({"output": str(args.output), "cases": len(rows), "successful": successful, "wall_p50_ms": report["latency_ms"]["p50"], "wall_p95_ms": report["latency_ms"]["p95"], "api_p95_ms": report["api_response_latency_ms"]["p95"]}, separators=(",", ":")))
+    return 0 if successful == len(rows) else 2
 
 
 if __name__ == "__main__":

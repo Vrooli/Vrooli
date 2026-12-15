@@ -39,7 +39,7 @@ const defaultZeroYieldMinimumRoutes int64 = aisearch.DefaultRouterZeroYieldMinim
 const defaultZeroYieldDemotionWindow = aisearch.DefaultRouterDemotionWindow
 
 // DefaultRecoveryProbeInterval keeps unattended recovery traffic low-rate:
-// the loop checks for expired demotions once per minute, while a provider still
+// the loop waits at least one minute between sweeps, while a provider still
 // has a 15-minute decay window before it can be probed.
 const DefaultRecoveryProbeInterval = time.Minute
 
@@ -205,13 +205,30 @@ func (p *providerBreakers) record(id string, degraded bool, now time.Time) {
 	b.recordSuccess()
 }
 
+// A router interruption has no owner answer. A provider can still return
+// genuine partial results with its own degraded legs.
+func interruptedGroup(group *routingv1.ProviderResultGroup) bool {
+	if !group.GetDegraded() || len(group.GetHits()) != 0 || len(group.GetDegradations()) != 1 {
+		return false
+	}
+	d := group.GetDegradations()[0]
+	if d.GetLeg() != "provider" {
+		return false
+	}
+	switch d.GetReason() {
+	case "provider_call_deadline_exhausted", "provider_queue_deadline_exhausted", "federation_budget_exhausted", "query_deadline_exhausted", "query_cancelled":
+		return true
+	}
+	return false
+}
+
 // providerFailed reports whether a group is a failed call (transport, HTTP or
 // mapping error) rather than an answer. A provider that answers and reports a
 // partial-leg degradation of its own (for example a dense leg down while
 // lexical hits remain) answered: counting that as a failure kept such circuits
 // open indefinitely, because every recovery probe got the same honest answer.
 func providerFailed(group *routingv1.ProviderResultGroup) bool {
-	return group == nil || (group.GetDegraded() && len(group.GetDegradations()) == 0)
+	return group == nil || interruptedGroup(group) || (group.GetDegraded() && len(group.GetDegradations()) == 0)
 }
 
 // supplementalOutcomeHasCircuitEvidence separates a provider's own failed
@@ -219,6 +236,9 @@ func providerFailed(group *routingv1.ProviderResultGroup) bool {
 // queries may update transport availability, but they do not contribute
 // successful zero-yield demotion evidence.
 func supplementalOutcomeHasCircuitEvidence(ctx context.Context, group *routingv1.ProviderResultGroup) bool {
+	if interruptedGroup(group) {
+		return group.GetDegradations()[0].GetReason() == "provider_call_deadline_exhausted"
+	}
 	if !providerFailed(group) || ctx == nil || ctx.Err() == nil {
 		return true
 	}
@@ -302,46 +322,40 @@ func (p *providerBreakers) eligibleAutomatic(id string, now time.Time) bool {
 	if p == nil {
 		return true
 	}
-	p.clearExpiredProbation(id, now)
+	// Selection is read-only. An eligible leaf may never be dispatched.
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	s := p.stats[id]
+	return s == nil || !s.demoted || !now.Before(s.decayDeadline)
+}
+
+func (p *providerBreakers) beginRecoveryProbe(id string, now time.Time) bool {
+	_, claimed := p.admitAutomatic(id, now)
+	return claimed
+}
+
+// Only a dispatched graded read or scheduled recovery can own probation.
+// The expired demotion deadline cannot also serve as an in-flight lease.
+func (p *providerBreakers) admitAutomatic(id string, now time.Time) (allowed, claimed bool) {
+	if p == nil {
+		return true, false
+	}
 	p.mu.Lock()
 	s := p.stats[id]
 	if s == nil || !s.demoted {
 		p.mu.Unlock()
-		return true
+		return true, false
 	}
-	if now.Before(s.decayDeadline) || s.probation {
+	if now.Before(s.decayDeadline) {
 		p.mu.Unlock()
-		return false
+		return false, false
 	}
-	// The first automatic request after decay is the shadow/probation probe.
-	// Its result is fed back through recordResult and either restores eligibility
-	// or starts a fresh decay window.
 	s.probation = true
+	s.decayDeadline = now.Add(p.demotionWindow)
 	snapshot := *s
 	p.mu.Unlock()
 	p.persist(id, snapshot)
-	return true
-}
-
-// beginRecoveryProbe atomically claims the single probation slot for a
-// demoted provider. Returning false means the provider is not demoted, its
-// decay window has not elapsed, or another probe already owns the slot.
-func (p *providerBreakers) beginRecoveryProbe(id string, now time.Time) bool {
-	if p == nil {
-		return false
-	}
-	p.clearExpiredProbation(id, now)
-	p.mu.Lock()
-	s := p.stats[id]
-	if s == nil || !s.demoted || now.Before(s.decayDeadline) || s.probation {
-		p.mu.Unlock()
-		return false
-	}
-	s.probation = true
-	snapshot := *s
-	p.mu.Unlock()
-	p.persist(id, snapshot)
-	return true
+	return true, true
 }
 
 // beginFailureRecoveryProbe claims the same single probation discipline for a
@@ -382,6 +396,9 @@ func (p *providerBreakers) beginFailureRecoveryProbe(id string, now time.Time) b
 		return false
 	}
 	s.probation = true
+	if s.demoted {
+		s.decayDeadline = now.Add(p.demotionWindow)
+	}
 	snapshot := *s
 	p.mu.Unlock()
 	p.persist(id, snapshot)

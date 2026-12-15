@@ -2,6 +2,7 @@ package routing
 
 import (
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -30,21 +31,16 @@ func automaticSupplementalHitLimit(primaryLimit int32, partCount int) int {
 // from the already eligible automatic pool. It makes no reachability claim;
 // the caller must use it only after a selected owner's outcome warrants a
 // bounded retry.
-func uniqueAutomaticReserve(query string, eligible, selected []*registryv1.ProviderDescriptor, typoPolicy string) *registryv1.ProviderDescriptor {
-	profiles := buildProfiles(eligible)
+func uniqueAutomaticReserve(query string, pool *eligibleProviders, selected []*registryv1.ProviderDescriptor, typoPolicy string) *registryv1.ProviderDescriptor {
+	eligible := pool.descriptors
+	profiles := pool.profiles()
 	if len(profiles) == 0 {
 		return nil
 	}
 	excluded := make(map[string]struct{}, len(selected))
-	byID := make(map[string]*registryv1.ProviderDescriptor, len(eligible))
 	for _, provider := range selected {
 		if provider != nil {
 			excluded[provider.GetProviderId()] = struct{}{}
-		}
-	}
-	for _, provider := range eligible {
-		if provider != nil {
-			byID[provider.GetProviderId()] = provider
 		}
 	}
 	ranked, scores, _ := routeProviderShortlist(query, profiles, len(profiles), typoPolicy)
@@ -70,13 +66,68 @@ func uniqueAutomaticReserve(query string, eligible, selected []*registryv1.Provi
 	if best == nil {
 		return nil
 	}
-	return byID[best.ProviderID]
+	for _, provider := range eligible {
+		if provider.GetProviderId() == best.ProviderID {
+			return provider
+		}
+	}
+	return nil
+}
+
+// A declared leading action can distinguish a tied description from an
+// incidental mention. Check the whole pool, including omitted candidates.
+func uniqueDeclaredAction(query string, profiles []ProviderProfile, scores map[string]float64, best float64) string {
+	terms := routeQueryTerms(query)
+	if len(terms) == 0 {
+		return ""
+	}
+	matches := func(intent string) bool { return strings.EqualFold(strings.TrimSpace(intent), terms[0]) }
+	var id string
+	for _, profile := range profiles {
+		if scores[profile.ProviderID] != best || !slices.ContainsFunc(profile.Intents, matches) {
+			continue
+		}
+		if id != "" {
+			return ""
+		}
+		id = profile.ProviderID
+	}
+	return id
+}
+
+const noLiveStateOwner = "no_live_state_owner"
+
+// Recognize direct present-tense status questions. An imperative such as
+// "find a tutorial now" expresses urgency, not a need for current data.
+func asksLiveState(query string) bool {
+	words := routeWordTokens(query)
+	if len(words) < 3 {
+		return false
+	}
+	switch words[0] {
+	case "what", "which", "who", "where", "is", "are":
+	default:
+		return false
+	}
+	return (slices.Contains(words, "is") || slices.Contains(words, "are")) && (words[len(words)-1] == "now" || slices.Contains(words, "currently"))
+}
+
+// State includes historical evidence too. Only owners explicitly offering
+// current observations may receive live questions or their recovery reads.
+func liveStateProviders(providers []*registryv1.ProviderDescriptor) []*registryv1.ProviderDescriptor {
+	var live []*registryv1.ProviderDescriptor
+	for _, p := range providers {
+		if p.GetBucket() == registryv1.Bucket_BUCKET_STATE && slices.Contains(p.GetRoutingProfile().GetIntents(), "live_state") {
+			live = append(live, p)
+		}
+	}
+	return live
 }
 
 // Select one primary and at most one uniquely ranked reserve local provider
 // per supplemental intent. The reserve is used only if the primary fails, so
 // a variant cannot turn into an unrestricted provider sweep.
-func addIntentProviders(selected, eligible []*registryv1.ProviderDescriptor, variants []string, typoPolicies ...string) ([]*registryv1.ProviderDescriptor, []string, [][]*registryv1.ProviderDescriptor, []string) {
+func addIntentProviders(selected []*registryv1.ProviderDescriptor, pool *eligibleProviders, variants []string, typoPolicies ...string) ([]*registryv1.ProviderDescriptor, []string, [][]*registryv1.ProviderDescriptor, []string) {
 	if len(variants) == 0 {
 		return selected, nil, nil, nil
 	}
@@ -84,7 +135,8 @@ func addIntentProviders(selected, eligible []*registryv1.ProviderDescriptor, var
 	if len(typoPolicies) > 0 {
 		typoPolicy = typoPolicies[0]
 	}
-	profiles := buildProfiles(eligible)
+	eligible := pool.descriptors
+	allProfiles := pool.profiles()
 	byID := make(map[string]*registryv1.ProviderDescriptor, len(eligible))
 	for _, provider := range eligible {
 		byID[provider.GetProviderId()] = provider
@@ -97,8 +149,16 @@ func addIntentProviders(selected, eligible []*registryv1.ProviderDescriptor, var
 	byVariant := make([][]*registryv1.ProviderDescriptor, len(variants))
 	reasons := make([]string, len(variants))
 	for variantIndex, variant := range variants {
-		query := variant
-		ranked, scores, _ := routeProviderShortlist(query, profiles, len(profiles), typoPolicy)
+		profiles := allProfiles
+		if asksLiveState(variant) {
+			profiles = buildProfiles(liveStateProviders(eligible))
+			if len(profiles) == 0 {
+				reasons[variantIndex] = noLiveStateOwner
+				continue
+			}
+		}
+		// Only the primary and reserve need full profiles. Scores retain ties beyond the cutoff.
+		ranked, scores, _ := routeProviderShortlist(variant, profiles, 2, typoPolicy)
 		if len(ranked) == 0 || scores[ranked[0].ProviderID] <= 0 {
 			reasons[variantIndex] = "no_positive_provider_evidence"
 			continue
@@ -108,24 +168,21 @@ func addIntentProviders(selected, eligible []*registryv1.ProviderDescriptor, var
 		// by provider ID for determinism, but that ordering is not relevance
 		// evidence and must not resolve an ambiguous subtask.
 		bestScore := scores[ranked[0].ProviderID]
-		ambiguous := false
-		for _, profile := range profiles {
-			if profile.ProviderID != ranked[0].ProviderID && scores[profile.ProviderID] == bestScore {
-				ambiguous = true
-				break
+		id := ranked[0].ProviderID
+		tied := len(ranked) > 1 && scores[ranked[1].ProviderID] == bestScore
+		if tied {
+			id = uniqueDeclaredAction(variant, profiles, scores, bestScore)
+			if id == "" {
+				reasons[variantIndex] = "ambiguous_provider_evidence"
+				continue
 			}
 		}
-		if ambiguous {
-			reasons[variantIndex] = "ambiguous_provider_evidence"
-			continue
-		}
-		id := ranked[0].ProviderID
 		provider := byID[id]
 		if provider == nil {
 			continue
 		}
 		byVariant[variantIndex] = []*registryv1.ProviderDescriptor{provider}
-		if len(ranked) > 1 {
+		if !tied && len(ranked) > 1 {
 			reserveScore := scores[ranked[1].ProviderID]
 			reserveAmbiguous := reserveScore <= 0
 			for _, profile := range profiles {
@@ -278,34 +335,22 @@ func mergeIntentHits(groups, supplemental []*routingv1.ProviderResultGroup, limi
 		if len(extra.GetHits()) == 0 {
 			continue
 		}
-		seen := make(map[[3]string]*routingv1.SearchHit)
-		seenAnonymous := make(map[*routingv1.SearchHit]struct{})
-		key := func(hit *routingv1.SearchHit) [3]string {
-			return [3]string{hit.GetType(), hit.GetId(), hit.GetPath()}
+		seen := make(map[hitIdentity]struct{}, len(group.Hits))
+		for _, hit := range group.Hits {
+			seen[passageKey(hit)] = struct{}{}
 		}
-		for _, hit := range group.GetHits() {
-			if !hasStableHitIdentity(hit) {
-				seenAnonymous[hit] = struct{}{}
+		for _, hit := range extra.Hits {
+			if limit > 0 && len(group.Hits) >= limit {
+				break
+			}
+			if hit == nil {
 				continue
 			}
-			seen[key(hit)] = hit
-		}
-		for _, hit := range extra.GetHits() {
-			if !hasStableHitIdentity(hit) {
-				if _, exists := seenAnonymous[hit]; exists {
-					continue
-				}
-			} else if existing := seen[key(hit)]; existing != nil {
+			key := passageKey(hit)
+			if _, exists := seen[key]; exists {
 				continue
 			}
-			if len(group.Hits) >= limit {
-				continue
-			}
-			if hasStableHitIdentity(hit) {
-				seen[key(hit)] = hit
-			} else {
-				seenAnonymous[hit] = struct{}{}
-			}
+			seen[key] = struct{}{}
 			group.Hits = append(group.Hits, hit)
 		}
 		group.Count = max(group.Count, int32(len(group.Hits)))

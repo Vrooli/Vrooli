@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/connectx"
 	connectxtest "github.com/vrooli/api-core/connectxtest"
+	"github.com/vrooli/api-core/scheduletest"
 
 	registryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/registry"
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing"
@@ -471,4 +472,131 @@ func TestRepromoteInternalErrorIsOpaque(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, connect.CodeInternal, connect.CodeOf(err))
 	require.NotContains(t, err.Error(), "secret", "internal details must not leak to the client")
+}
+
+func TestPublicMetadataCannotAuthorizeStrategySelection(t *testing.T) {
+	client := newClient(t, internalrouting.NewRouter(internalrouting.Deps{}))
+	req := connect.NewRequest(&routingv1.QueryRequest{Query: "sample", StrategyName: "lexical-fallback"})
+	req.Header().Set("X-Vrooli-Search-Hub-Evaluation", "1")
+	_, err := client.Query(context.Background(), req)
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	require.ErrorContains(t, err, "restricted")
+}
+
+func TestInternalQueryFailureLogsNoSearchContent(t *testing.T) {
+	logger, logs := connectxtest.NewLogger(t)
+	h := handler.NewConnectHandler(handler.Deps{Router: &fakeRouter{err: errors.New("private backend detail")}, Logger: logger})
+	_, err := h.Query(t.Context(), connect.NewRequest(&routingv1.QueryRequest{Query: "private request text"}))
+	require.Error(t, err)
+	require.Contains(t, logs.String(), "routing.Query failed")
+	require.NotContains(t, logs.String(), "private")
+}
+
+type delayedRecorder struct {
+	advance func(time.Duration)
+	err     error
+}
+
+func (d delayedRecorder) Record(context.Context, internalrouting.TelemetrySample) error {
+	d.advance(19*time.Millisecond + 125*time.Microsecond)
+	return d.err
+}
+
+type delayedLister struct {
+	apiTestLister
+	advance func(time.Duration)
+}
+
+func (d delayedLister) List(ctx context.Context, f internalregistry.ListFilter) ([]*registryv1.ProviderDescriptor, error) {
+	d.advance(7 * time.Millisecond)
+	return d.apiTestLister.List(ctx, f)
+}
+
+type delayedProvider struct {
+	*apiTestDoer
+	advance func(time.Duration)
+}
+
+func (d delayedProvider) Do(req *http.Request) (*http.Response, error) {
+	d.advance(11 * time.Millisecond)
+	return d.apiTestDoer.Do(req)
+}
+
+func TestQueryServerTimingSeparatesRecordingFromRouterLatency(t *testing.T) {
+	clock := scheduletest.New(time.Now())
+	advance := func(d time.Duration) { clock.Advance(d) }
+	p := apiTestProvider("example.commands", "example", "Run tests", "example")
+	deps := internalrouting.Deps{
+		Now:      clock.Now,
+		Lister:   delayedLister{apiTestLister{providers: []*registryv1.ProviderDescriptor{p}}, advance},
+		Resolver: apiTestResolver{}, Doer: delayedProvider{&apiTestDoer{}, advance}, Recorder: delayedRecorder{advance: advance},
+	}
+	client := newClient(t, internalrouting.NewRouter(deps))
+	for _, tc := range []struct {
+		query, group, retrieve string
+		latency                int64
+	}{
+		{"who owns example.commands?", "", "0.000", 7},
+		{"private-term", "example", "11.000", 18},
+	} {
+		req := connect.NewRequest(&routingv1.QueryRequest{Query: tc.query, Group: tc.group})
+		req.Header().Set("Search-Hub-Timing", "1")
+		res, err := client.Query(t.Context(), req)
+		require.NoError(t, err)
+		require.Equal(t, tc.latency, res.Msg.LatencyMs)
+		require.Equal(t, "recorded", res.Header().Get("Search-Hub-Telemetry"))
+		require.Equal(t, "sh-setup;dur=7.000, sh-plan;dur=0.000, sh-retrieve;dur="+tc.retrieve+", sh-assemble;dur=0.000, sh-record;dur=19.125", res.Header().Get("Server-Timing"))
+	}
+	req := connect.NewRequest(&routingv1.QueryRequest{Query: "who owns example.commands?"})
+	res, err := client.Query(t.Context(), req)
+	require.NoError(t, err)
+	require.Empty(t, res.Header().Get("Server-Timing"))
+	require.Empty(t, res.Header().Get("Search-Hub-Telemetry"))
+	deps.Recorder = delayedRecorder{advance: advance, err: errors.New("private storage detail")}
+	req.Header().Set("Search-Hub-Timing", "1")
+	dropped, err := newClient(t, internalrouting.NewRouter(deps)).Query(t.Context(), req)
+	require.NoError(t, err)
+	require.Equal(t, res.Msg.GetCorporaSearched(), dropped.Msg.GetCorporaSearched())
+	require.False(t, dropped.Msg.GetDegraded())
+	require.Equal(t, "dropped", dropped.Header().Get("Search-Hub-Telemetry"))
+	require.Contains(t, dropped.Header().Get("Server-Timing"), "sh-record;dur=19.125")
+	require.NotContains(t, dropped.Header().Get("Server-Timing"), "private")
+	deps.Recorder = nil
+	res, err = newClient(t, internalrouting.NewRouter(deps)).Query(t.Context(), req)
+	require.NoError(t, err)
+	require.Empty(t, res.Header().Get("Search-Hub-Telemetry"))
+	require.Empty(t, res.Header().Get("Server-Timing"))
+}
+
+func TestCurrentStateRequiresLiveOwner(t *testing.T) {
+	history := apiTestProvider("archive.logs", "archive", "Which workers are stalled now in past conversations", "design")
+	history.Bucket = registryv1.Bucket_BUCKET_STATE
+	guide := apiTestProvider("docs.tasks", "docs", "Which workers are stalled now", "prototype")
+	external := apiTestProvider("web.results", "web", "Which workers are stalled now", "runtime")
+	external.Scope = registryv1.Scope_SCOPE_EXTERNAL
+	doer := &apiTestDoer{}
+	client := newClient(t, internalrouting.NewRouter(internalrouting.Deps{Lister: apiTestLister{providers: []*registryv1.ProviderDescriptor{history, guide, external}}, Resolver: apiTestResolver{}, Doer: doer, AutoRouteExternal: true}))
+	for _, query := range []string{"Which workers are stalled now?", "Who is currently waiting for approval?"} {
+		resp, err := client.Query(t.Context(), connect.NewRequest(&routingv1.QueryRequest{Query: query}))
+		require.NoError(t, err)
+		require.Empty(t, resp.Msg.CorporaSearched)
+		require.Empty(t, doer.bodies)
+		require.Len(t, resp.Msg.QueryParts, 1)
+		require.Equal(t, routingv1.QueryPartEvidence_STATUS_NOT_ROUTED, resp.Msg.QueryParts[0].Status)
+		require.Equal(t, "no_live_state_owner", resp.Msg.QueryParts[0].Reason)
+	}
+}
+
+func TestLiveQuestionIsIsolatedFromCompanionTask(t *testing.T) {
+	guide := apiTestProvider("docs.guides", "docs", "find deployment instructions", "design")
+	doer := &apiTestDoer{}
+	client := newClient(t, internalrouting.NewRouter(internalrouting.Deps{Lister: apiTestLister{providers: []*registryv1.ProviderDescriptor{guide}}, Resolver: apiTestResolver{}, Doer: doer}))
+	resp, err := client.Query(t.Context(), connect.NewRequest(&routingv1.QueryRequest{Query: "Which workers are stalled now and find deployment instructions"}))
+	require.NoError(t, err)
+	require.Len(t, resp.Msg.QueryParts, 2)
+	require.Equal(t, "no_live_state_owner", resp.Msg.QueryParts[0].Reason)
+	require.Empty(t, resp.Msg.QueryParts[0].Evidence)
+	require.NotEmpty(t, resp.Msg.QueryParts[1].Evidence)
+	require.Len(t, doer.bodies, 1)
+	require.NotContains(t, doer.bodies[0], "workers")
 }

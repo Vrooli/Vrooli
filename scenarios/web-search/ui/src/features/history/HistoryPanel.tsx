@@ -3,6 +3,7 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { clearHistory, useSearchHistory, type SearchMode } from "../../lib/searchHistory";
 import { useTranslation } from "../../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 const MODE_LABEL = {
   live: strings.history.modeLive,
@@ -53,7 +54,7 @@ export function HistoryPanel({
         <ul data-testid={selectors.history.list} className="mt-2 flex flex-col gap-1">
           {entries.map((entry) => (
             <li key={`${entry.mode}:${entry.query}`}>
-              <button
+              <RclButton
                 type="button"
                 data-testid={selectors.history.item}
                 aria-label={t(strings.history.replay)}
@@ -64,7 +65,7 @@ export function HistoryPanel({
                 <span className="shrink-0 rounded-pill border border-app-border px-1.5 py-0.5 text-xs text-app-muted-foreground">
                   {t(MODE_LABEL[entry.mode])}
                 </span>
-              </button>
+              </RclButton>
             </li>
           ))}
         </ul>

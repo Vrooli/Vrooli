@@ -190,3 +190,12 @@ func trustedNomicRole() ollamapolicy.ResolvedRole {
 		EmbeddingDimensions: trustedNomicDimensions, ContextWindowTokens: trustedNomicContextTokens, Rights: rights, RuntimeIdentity: identity,
 	}
 }
+
+func TestMissingFleetPolicyLeavesStageEncoderAbsent(t *testing.T) {
+	resolver := ollamapolicy.Resolver{Bin: t.TempDir() + "/missing-policy"}
+	var encoder FleetDescriptionEncoder
+	encoder, err := NewTrustedOllamaFleetDescriptionEncoder(context.Background(), resolver)
+	if err == nil || encoder != nil {
+		t.Fatalf("startup must leave generation unavailable when policy resolution fails: encoder=%T err=%v", encoder, err)
+	}
+}

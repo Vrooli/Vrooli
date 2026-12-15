@@ -34,7 +34,16 @@ CREATE TABLE IF NOT EXISTS eval_runs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_eval_suites_provider ON eval_suites(provider_id);
-CREATE INDEX IF NOT EXISTS idx_eval_runs_suite      ON eval_runs(suite_id);
+-- Serve newest-first history directly, including ties. The leading column
+-- also serves suite lookup and deletion.
+CREATE INDEX IF NOT EXISTS idx_eval_runs_suite_history ON eval_runs(suite_id, created_at DESC, run_id DESC);
+-- Match ReadProviderQuality's predicate exactly so the LIMIT bounds rows
+-- visited even when most recent runs are federated. Include corrupt JSON
+-- so a damaged record cannot silently expose an older passing run.
+CREATE INDEX IF NOT EXISTS idx_eval_runs_direct_history
+  ON eval_runs(suite_id, created_at DESC, run_id DESC)
+  WHERE CASE WHEN json_valid(result) THEN json_extract(result,'$.tier')='provider_direct' ELSE 1 END;
+DROP INDEX IF EXISTS idx_eval_runs_suite;
 CREATE INDEX IF NOT EXISTS idx_eval_runs_tag        ON eval_runs(tag);
 CREATE INDEX IF NOT EXISTS idx_eval_runs_created    ON eval_runs(created_at);
 

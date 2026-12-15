@@ -8,21 +8,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/schedule"
 
 	"google.golang.org/protobuf/encoding/protojson"
 
 	evalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/eval"
 )
-
-// SQLExecutor is the narrow database surface the store depends on. Declared at
-// the consumer per seam-discovery: both *sql.DB (store tests) and
-// *database.RoutedDB (production main.go) satisfy it.
-type SQLExecutor interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-}
 
 // Store is the persistence seam the eval handler and runner depend on.
 // Production wires the SQLite-backed impl; unit tests wire a fake.
@@ -55,7 +47,7 @@ type Store interface {
 // sqliteStore is the production Store impl. Unexported so callers depend on the
 // Store interface and substitute the fake without reaching inside.
 type sqliteStore struct {
-	db    SQLExecutor
+	db    database.SQLExecutor
 	clock schedule.Clock
 }
 
@@ -63,7 +55,7 @@ type sqliteStore struct {
 // opened in main.go (*database.RoutedDB in production, *sql.DB in unit tests);
 // clk supplies created_at/updated_at timestamps so tests can advance time
 // deterministically.
-func NewSQLiteStore(db SQLExecutor, clk schedule.Clock) Store {
+func NewSQLiteStore(db database.SQLExecutor, clk schedule.Clock) Store {
 	return &sqliteStore{db: db, clock: clk}
 }
 
@@ -341,6 +333,10 @@ WHERE suite_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`, suiteID).Scan(&cr
 	if err != nil {
 		return nil, fmt.Errorf("latest corpus validation: %w", err)
 	}
+	return decodeCorpusValidation(createdAt, blob)
+}
+
+func decodeCorpusValidation(createdAt, blob string) (*CorpusValidationRecord, error) {
 	when, err := time.Parse(timeFormat, createdAt)
 	if err != nil {
 		return nil, fmt.Errorf("parse corpus validation timestamp: %w", err)
@@ -361,9 +357,17 @@ func (s *sqliteStore) ListRuns(ctx context.Context, filter ListRunsFilter) ([]*e
 	}
 	// Newest first: created_at is RFC3339Nano (lexicographically sortable), with
 	// run_id as a stable tiebreaker for runs sharing a timestamp.
-	query := "SELECT result FROM eval_runs WHERE " + strings.Join(clauses, " AND ") +
+	projection := "result"
+	if filter.OmitCaseDetails {
+		projection = runSummaryProjection
+	}
+	if strings.TrimSpace(filter.Tier) != "" {
+		clauses = append(clauses, "json_extract(result, '$.tier') = ?")
+		args = append(args, filter.Tier)
+	}
+	query := "SELECT " + projection + " FROM eval_runs WHERE " + strings.Join(clauses, " AND ") +
 		" ORDER BY created_at DESC, run_id DESC"
-	if filter.Limit > 0 && strings.TrimSpace(filter.Tier) == "" {
+	if filter.Limit > 0 {
 		query += " LIMIT ?"
 		args = append(args, filter.Limit)
 	}
@@ -384,13 +388,7 @@ func (s *sqliteStore) ListRuns(ctx context.Context, filter ListRunsFilter) ([]*e
 		if uErr != nil {
 			return nil, uErr
 		}
-		if strings.TrimSpace(filter.Tier) != "" && run.GetTier() != filter.Tier {
-			continue
-		}
 		out = append(out, run)
-		if filter.Limit > 0 && len(out) >= filter.Limit {
-			break
-		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate runs: %w", err)
@@ -425,3 +423,5 @@ func unmarshalRun(blob string) (*evalv1.EvalRun, error) {
 	}
 	return r, nil
 }
+
+const runSummaryProjection = "json_remove(result, '$.results', '$.unavailable_cases', '$.unavailableCases')"

@@ -2,6 +2,7 @@ package routing
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -92,8 +93,9 @@ func TestLatestProviderEvalAggregatesDeterministicAndLiveSuites(t *testing.T) {
 	require.NoError(t, writer.AppendCorpusValidation(ctx, "agent.runs.primary", &evalv1.ValidateCorpusResponse{Rollup: &evalv1.CorpusValidationRollup{Positives: 1, Stale: 1}}, now.Add(-2*time.Hour)))
 	require.NoError(t, writer.AppendCorpusValidation(ctx, "agent.runs.live-overlay", &evalv1.ValidateCorpusResponse{Rollup: &evalv1.CorpusValidationRollup{Positives: 1, Live: 1}}, now.Add(-time.Hour)))
 
-	reader := &evalQualityReader{store: store, now: clock.Now}
-	evidence, err := reader.LatestProviderEval(ctx, "agent.runs")
+	reader := &evalQualityReader{db: database, now: clock.Now}
+	all, err := reader.ProviderEvals(ctx, []string{"agent.runs"})
+	evidence := all["agent.runs"]
 	require.NoError(t, err)
 	require.True(t, evidence.LiveReviewedPositive)
 	require.True(t, evidence.RecentPassingRun)
@@ -110,4 +112,57 @@ func directRun(id string, created time.Time, graded, met int32, degraded bool) *
 		Degraded:  degraded,
 		Aggregate: &evalv1.EvalAggregate{GradedCases: graded, Met: met, PassRate: float64(met) / float64(graded)},
 	}
+}
+
+func TestQualitySnapshotBoundsAndCorruption(t *testing.T) {
+	ctx := t.Context()
+	database := db.NewSQLite(t)
+	require.NoError(t, apidb.EnsureSchemas(ctx, database, apidb.SchemaProviderFunc(localdb.SystemSchema), apidb.SchemaProviderFunc(internaleval.Schema)))
+	now := time.Date(2026, 9, 4, 23, 0, 0, 0, time.UTC)
+	clock := scheduletest.New(now)
+	store := internaleval.NewSQLiteStore(database, clock)
+	for _, id := range []string{"good", "broken", "unselected"} {
+		_, err := store.UpsertSuite(ctx, &evalv1.EvalSuite{SuiteId: id, ProviderId: id, Name: id, Cases: []*evalv1.EvalCase{{CaseId: "positive", Query: "fixture", ExpectIds: []string{"match"}}}})
+		require.NoError(t, err)
+	}
+	reader := evalQualityReader{db: database, now: clock.Now}
+	ids := []string{"good", "broken", "missing"}
+	for i := 0; i < 21; i++ {
+		run := directRun(fmt.Sprintf("run-%02d", i), now.Add(-time.Duration(i)*time.Minute), 8, 0, false)
+		run.SuiteId = "good"
+		if i == 19 {
+			run.Aggregate = directRun("pass", now, 8, 8, false).Aggregate
+		}
+		if i == 0 {
+			run.Tier = "federated"
+		}
+		require.NoError(t, store.AppendRun(ctx, run))
+	}
+	bad := directRun("bad", now, 8, 8, false)
+	bad.SuiteId = "broken"
+	require.NoError(t, store.AppendRun(ctx, bad))
+	_, err := database.ExecContext(ctx, "UPDATE eval_runs SET result='{' WHERE run_id='bad'")
+	require.NoError(t, err)
+	all, err := reader.ProviderEvals(ctx, ids)
+	require.NoError(t, err)
+	require.Len(t, all, 2)
+	require.NotContains(t, all, "broken")
+	require.Contains(t, all, "missing")
+	require.False(t, all["missing"].SuitePresent)
+	require.True(t, all["good"].RecentPassingRun)
+	require.Equal(t, "run-01", all["good"].RunID)
+	for _, id := range []string{"a", "z"} {
+		fail := directRun(id, now, 8, 0, false)
+		fail.SuiteId = "good"
+		require.NoError(t, store.AppendRun(ctx, fail))
+	}
+	_, err = database.ExecContext(ctx, "DELETE FROM eval_runs WHERE run_id='bad'")
+	require.NoError(t, err)
+	_, err = database.ExecContext(ctx, "INSERT INTO eval_corpus_validations(suite_id,created_at,result) VALUES('broken',?,'{')", now.Format(time.RFC3339Nano))
+	require.NoError(t, err)
+	all, err = reader.ProviderEvals(ctx, ids)
+	require.NoError(t, err)
+	require.NotContains(t, all, "broken")
+	require.Equal(t, "z", all["good"].RunID)
+	require.False(t, all["good"].RecentPassingRun)
 }

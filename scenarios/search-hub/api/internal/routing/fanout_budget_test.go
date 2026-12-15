@@ -20,9 +20,9 @@ func TestDefaultFanoutBudgetFitsActiveFleet(t *testing.T) {
 	// The honest baseline counted 34 active leaves. This is intentionally a
 	// fleet-sized invariant rather than a two-provider unit fixture.
 	const activeProviders = 34
-	worst := fanoutWorstCase(activeProviders, defaultConcurrency, defaultPerProviderTimeout)
-	if worst >= defaultQueryTimeout {
-		t.Fatalf("fan-out budget exceeds query budget: %s >= %s (providers=%d concurrency=%d per-provider=%s)", worst, defaultQueryTimeout, activeProviders, defaultConcurrency, defaultPerProviderTimeout)
+	worst := fanoutWorstCase(activeProviders, embeddedFactors.Concurrency, embeddedFactors.PerProviderTimeout)
+	if worst >= embeddedFactors.QueryBudget {
+		t.Fatalf("fan-out budget exceeds query budget: %s >= %s (providers=%d concurrency=%d per-provider=%s)", worst, embeddedFactors.QueryBudget, activeProviders, embeddedFactors.Concurrency, embeddedFactors.PerProviderTimeout)
 	}
 	if got, want := worst, 20*time.Second; got != want {
 		t.Fatalf("default fleet budget = %s, want %s", got, want)
@@ -47,8 +47,8 @@ func TestDefaultCrossEncoderBudgetCoversMeasuredLoadedLatency(t *testing.T) {
 	if defaultCrossEncoderRerankTimeout >= defaultLLMRerankTimeout {
 		t.Fatalf("cross-encoder budget %s must stay below the LLM fallback budget %s", defaultCrossEncoderRerankTimeout, defaultLLMRerankTimeout)
 	}
-	if defaultCrossEncoderRerankTimeout+defaultResponseCushion >= defaultQueryTimeout {
-		t.Fatalf("cross-encoder budget %s + response cushion %s must fit the query budget %s", defaultCrossEncoderRerankTimeout, defaultResponseCushion, defaultQueryTimeout)
+	if defaultCrossEncoderRerankTimeout+defaultResponseCushion >= embeddedFactors.QueryBudget {
+		t.Fatalf("cross-encoder budget %s + response cushion %s must fit the query budget %s", defaultCrossEncoderRerankTimeout, defaultResponseCushion, embeddedFactors.QueryBudget)
 	}
 }
 
@@ -67,13 +67,13 @@ func TestRerankInsufficientBudgetDoesNotStrandHalfOpenProbe(t *testing.T) {
 	groups := []*routingv1.ProviderResultGroup{{Hits: []*routingv1.SearchHit{{Id: "a"}}}, {Hits: []*routingv1.SearchHit{{Id: "b"}}}}
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
-	_, _, degraded, reason, _, _ := r.maybeRerank(ctx, "q", groups, nil)
-	if !degraded || reason != "reranker_budget_exhausted" {
-		t.Fatalf("unexpected short budget result: %t %s", degraded, reason)
+	ranking := r.maybeRerank(ctx, "q", groups, nil)
+	if !ranking.degraded || ranking.reason != "reranker_budget_exhausted" {
+		t.Fatalf("unexpected short budget result: %t %s", ranking.degraded, ranking.reason)
 	}
-	_, reranked, degraded, reason, _, _ := r.maybeRerank(context.Background(), "q", groups, nil)
-	if !reranked || degraded {
-		t.Fatalf("healthy probe stranded: reranked=%t degraded=%t reason=%s", reranked, degraded, reason)
+	ranking = r.maybeRerank(context.Background(), "q", groups, nil)
+	if !ranking.reranked || ranking.degraded {
+		t.Fatalf("healthy probe stranded: reranked=%t degraded=%t reason=%s", ranking.reranked, ranking.degraded, ranking.reason)
 	}
 }
 

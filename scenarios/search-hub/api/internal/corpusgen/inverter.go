@@ -10,7 +10,6 @@ import (
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
 	"search-hub/internal/aigateway"
-	"search-hub/internal/ollama"
 )
 
 // Inverter turns a sampled index item into a candidate query. It is the LLM seam
@@ -78,7 +77,7 @@ func (o *GatewayInverter) ask(ctx context.Context, prompt string) (string, error
 	if err != nil {
 		return "", fmt.Errorf("AI Gateway generate: %w", err)
 	}
-	q := parseQuery(ollama.StripThink(ollama.UnwrapResponse(raw)))
+	q := parseQuery(stripThink(raw))
 	if q == "" {
 		return "", fmt.Errorf("model returned no usable query")
 	}
@@ -146,4 +145,20 @@ func buildNegativePrompt(it Item) string {
 	b.WriteString("- Keep it short (3–10 words).\n\n")
 	b.WriteString("/no_think")
 	return b.String()
+}
+
+func stripThink(s string) string {
+	for {
+		start := strings.Index(s, "<think>")
+		if start == -1 {
+			break
+		}
+		end := strings.Index(s, "</think>")
+		if end == -1 || end < start {
+			s = s[:start]
+			break
+		}
+		s = s[:start] + s[end+len("</think>"):]
+	}
+	return s
 }

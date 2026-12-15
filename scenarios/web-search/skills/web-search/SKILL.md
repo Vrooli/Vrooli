@@ -9,7 +9,7 @@ metadata:
   tags: ["web-search", "research", "findings", "citations", "searxng", "ladder", "external-world", "learning-ledger"]
   icon: "globe"
   status: "active"
-  revision: 3
+  revision: 4
   createdAt: "2026-09-02T00:00:00Z"
   updatedAt: "2026-09-02T20:00:00Z"
   requires:
@@ -53,6 +53,10 @@ Dates that are absent or in the future cannot establish freshness. Confidence do
 | Open-ended investigation needs decomposition and gap research | `run web-search.research-l3` with query and a stable idempotency_key **[S3]** |
 | Continue an existing L3 execution | Same program with run_id; never start another execution for the same attempt **[S3]** |
 | One direct operation | `web-search research answer`, `research l2`, `research l3`, `research wait`, or `research status` **[S1]** |
+
+### Continue after a retrieval failure
+
+Check `recovery` on `research answer`, `research l2` and `research pin-source`, or `signals.recovery` in the research program. Read `prompt-manager skill read browser-agent-access` for the active harness. If the API itself is down, use the same route for a permitted publisher page. A user-shared tab requires explicit consent. Keep the original question and evidence policy. Respect wait and alternate-source actions. Record the observed URL, section, date and claim separately from any failed retrieval. For `source_discovery`, no page was identified. Use the public question and the original constraints to find a permitted primary source. Ask for a shareable question if the brief is private. When the budget returns `wait`, pause until it resets. A model abstention alone calls for better evidence.
 
 Each program's sibling JSON contract owns its input, status, and error vocabulary. `research-l3` attaches once. A partial wait includes the execution identity and next action; preserve that identity across interruption. A wait timeout does not cancel the owner execution. Agent Manager owns workflow budgets and terminal state. Read its typed research result independently from lifecycle status: answered, partial, and abstained are different outcomes.
 

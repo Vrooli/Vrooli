@@ -18,22 +18,14 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
+	"search-hub/internal/telemetry"
+
+	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/schedule"
 )
-
-// SQLExecutor is the narrow database surface the store depends on. Declared at
-// the consumer per seam-discovery: both *sql.DB (store tests) and
-// *database.RoutedDB (production) satisfy it, so production wiring participates
-// in per-request routing without forcing the test fixture to wrap its handle.
-type SQLExecutor interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-}
 
 // CorpusValidationStats is the fleet rollup of the newest scheduled corpus
 // validation for each suite. The buckets are exhaustive for reviewed
@@ -155,16 +147,17 @@ type Insights struct {
 // selected fan-out, so automatic routing and explicit-all can be compared at
 // the same fleet size without retaining raw query text.
 type RoutingBucket struct {
-	RoutingMode     string
-	FanoutBucket    string
-	Queries         int64
-	DegradedQueries int64
-	LatencyP50Ms    int64
-	LatencyP95Ms    int64
-	ClassifierP95Ms int64
-	ResolverP95Ms   int64
-	FanoutP95Ms     int64
-	RerankP95Ms     int64
+	ZeroResultQueries int64
+	RoutingMode       string
+	FanoutBucket      string
+	Queries           int64
+	DegradedQueries   int64
+	LatencyP50Ms      int64
+	LatencyP95Ms      int64
+	ClassifierP95Ms   int64
+	ResolverP95Ms     int64
+	FanoutP95Ms       int64
+	RerankP95Ms       int64
 }
 
 // Store is the telemetry persistence seam. Production wires the SQLite-backed
@@ -184,14 +177,14 @@ type Store interface {
 }
 
 type sqliteStore struct {
-	db    SQLExecutor
+	db    database.SQLTxExecutor
 	clock schedule.Clock
 }
 
 // NewSQLiteStore constructs the production Store. db is the connection pool
 // opened in main.go; clk supplies created_at timestamps so tests advance time
 // deterministically.
-func NewSQLiteStore(db SQLExecutor, clk schedule.Clock) Store {
+func NewSQLiteStore(db database.SQLTxExecutor, clk schedule.Clock) Store {
 	return &sqliteStore{db: db, clock: clk}
 }
 
@@ -290,7 +283,7 @@ const RecentLatencySampleLimit int64 = 10
 
 // Migrate applies guarded SQLite migrations that must run before EnsureSchemas'
 // drift check compares declared columns against an existing table.
-func Migrate(ctx context.Context, db SQLExecutor) error {
+func Migrate(ctx context.Context, db database.SQLExecutor) error {
 	for _, col := range []struct {
 		name string
 		ddl  string
@@ -341,7 +334,7 @@ func Migrate(ctx context.Context, db SQLExecutor) error {
 	return nil
 }
 
-func columnExists(ctx context.Context, db SQLExecutor, table, column string) (bool, error) {
+func columnExists(ctx context.Context, db database.SQLExecutor, table, column string) (bool, error) {
 	rows, err := db.QueryContext(ctx, "PRAGMA table_info("+table+")")
 	if err != nil {
 		return false, err
@@ -377,13 +370,18 @@ func (s *sqliteStore) Record(ctx context.Context, sample Sample) error {
 		zero = 1
 	}
 
-	res, err := s.db.ExecContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin telemetry observation: %w", err)
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `
 INSERT INTO query_telemetry (query_hash, routed_types, result_count, zero_result, degraded, reranked, auto_routed_external, escalated, latency_ms, routing_mode, eligible_provider_count, selected_provider_count, selected_leaf_count, widened_leaf_count, fanout_width_bound_reached, withheld_external_count, queued_provider_count, classifier_latency_ms, resolver_latency_ms, resolver_cache_hits, resolver_cache_misses, resolver_cache_scope_version, fanout_latency_ms, rerank_latency_ms, rerank_candidate_count, response_degrade_reason, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 2, ?, ?, ?, ?, ?)`,
 		sample.QueryHash, strings.Join(sample.RoutedTypes, ","), sample.ResultCount, zero,
 		boolToInt(sample.Degraded), boolToInt(sample.Reranked),
 		boolToInt(sample.AutoRoutedExternal), boolToInt(sample.Escalated), sample.LatencyMs,
-		sample.RoutingMode, sample.EligibleProviderCount, sample.SelectedProviderCount,
+		telemetry.RoutingMode(sample.RoutingMode), sample.EligibleProviderCount, sample.SelectedProviderCount,
 		sample.SelectedLeafCount, sample.WidenedLeafCount, boolToInt(sample.FanoutWidthBoundReached),
 		sample.WithheldExternalCount, sample.QueuedProviderCount, sample.ClassifierLatencyMs,
 		sample.ResolverLatencyMs, sample.ResolverCacheHits, sample.ResolverCacheMisses,
@@ -398,14 +396,14 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 2, ?, ?, 
 	}
 
 	for pid, provider := range sample.ProviderResults {
-		if _, err := s.db.ExecContext(ctx, `
+		if _, err := tx.ExecContext(ctx, `
 INSERT INTO query_telemetry_provider (query_id, provider_id, hit_count, latency_ms, degraded, degrade_reason, reranker_leg)
 VALUES (?, ?, ?, ?, ?, ?, ?)`,
 			id, pid, provider.HitCount, provider.LatencyMs, boolToInt(provider.Degraded), provider.DegradeReason, sample.RerankerLeg); err != nil {
 			return fmt.Errorf("insert query_telemetry_provider %q: %w", pid, err)
 		}
 	}
-	return nil
+	return tx.Commit()
 }
 
 func (s *sqliteStore) Insights(ctx context.Context, windowDays int) (*Insights, error) {
@@ -417,465 +415,61 @@ func (s *sqliteStore) InsightsRange(ctx context.Context, from, to time.Time) (*I
 	return s.insights(ctx, s.rangeFilter(from, to))
 }
 
-func (s *sqliteStore) insights(ctx context.Context, filter telemetryFilter) (*Insights, error) {
-	out := &Insights{}
-	out.WindowFrom = filter.windowFrom
-	out.WindowTo = filter.windowTo
-	row := s.db.QueryRowContext(ctx, `
-SELECT
-  COUNT(*),
-  COALESCE(SUM(zero_result), 0),
-  COALESCE(SUM(degraded), 0),
-  COALESCE(SUM(reranked), 0),
-  COALESCE(SUM(auto_routed_external), 0),
-  COALESCE(SUM(escalated), 0)
-FROM query_telemetry`+filter.queryWhere, filter.queryArgs...)
-	if err := row.Scan(&out.TotalQueries, &out.ZeroResultQueries, &out.DegradedQueries, &out.RerankedQueries,
-		&out.AutoRoutedExternalQueries, &out.EscalatedQueries); err != nil {
-		return nil, fmt.Errorf("aggregate query_telemetry: %w", err)
-	}
-	cacheFilter := filter.queryWhere
-	if cacheFilter == "" {
-		cacheFilter = " WHERE resolver_cache_scope_version = 2"
-	} else {
-		cacheFilter += " AND resolver_cache_scope_version = 2"
-	}
-	cacheRow := s.db.QueryRowContext(ctx, `
-SELECT COALESCE(SUM(resolver_cache_hits), 0), COALESCE(SUM(resolver_cache_misses), 0)
-FROM query_telemetry`+cacheFilter, filter.queryArgs...)
-	if err := cacheRow.Scan(&out.ResolverCacheHits, &out.ResolverCacheMisses); err != nil {
-		return nil, fmt.Errorf("aggregate resolver cache telemetry: %w", err)
-	}
-	cacheLookups := out.ResolverCacheHits + out.ResolverCacheMisses
-	if cacheLookups > 0 {
-		out.ResolverCacheHitRate = float64(out.ResolverCacheHits) / float64(cacheLookups)
-	}
-
-	out.SampleCount = out.TotalQueries
-	out.MinimumSampleCount = MinimumStableSamples
-	out.SampleSufficient = out.SampleCount >= out.MinimumSampleCount
-	p50, p95, err := s.latencyPercentiles(ctx, out.TotalQueries, filter.queryWhere, filter.queryArgs)
-	if err != nil {
-		return nil, err
-	}
-	if out.SampleSufficient {
-		out.LatencyP50Ms, out.LatencyP95Ms = p50, p95
-	}
-	out.RecentSampleCount, out.RecentLatencyP50Ms, out.RecentLatencyP95Ms, err = s.recentLatencyPercentiles(ctx, filter)
-	if err != nil {
-		return nil, err
-	}
-
-	usage, err := s.providerUsage(ctx, filter)
-	if err != nil {
-		return nil, err
-	}
-	out.ProviderUsage = usage
-	out.SubstrateDegradationReasons, out.SubstrateDegradedLegs, err = s.substrateDegradation(ctx, filter)
-	if err != nil {
-		return nil, err
-	}
-	buckets, err := s.routingBuckets(ctx, filter)
-	if err != nil {
-		return nil, err
-	}
-	out.RoutingBuckets = buckets
-	return out, nil
-}
-
-func fanoutBucket(n int) string {
-	switch {
-	case n <= 1:
-		return "1"
-	case n <= 6:
-		return "2-6"
-	case n <= 12:
-		return "7-12"
-	case n <= 24:
-		return "13-24"
-	default:
-		return "25+"
-	}
-}
-
-func (s *sqliteStore) routingBuckets(ctx context.Context, filter telemetryFilter) ([]RoutingBucket, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT routing_mode, selected_provider_count, degraded, latency_ms, classifier_latency_ms, resolver_latency_ms, fanout_latency_ms, rerank_latency_ms FROM query_telemetry`+filter.queryWhere, filter.queryArgs...)
-	if err != nil {
-		return nil, fmt.Errorf("query routing buckets: %w", err)
-	}
-	defer rows.Close()
-	type values struct {
-		latency, classifier, resolver, fanout, rerank []int64
-		degraded                                      int64
-	}
-	grouped := map[string]*values{}
-	for rows.Next() {
-		var mode string
-		var selected, degraded int
-		var latency, classifier, resolver, fanout, rerank int64
-		if err := rows.Scan(&mode, &selected, &degraded, &latency, &classifier, &resolver, &fanout, &rerank); err != nil {
-			return nil, fmt.Errorf("scan routing bucket: %w", err)
-		}
-		if mode == "" {
-			mode = "unknown"
-		}
-		key := mode + "\x00" + fanoutBucket(selected)
-		v := grouped[key]
-		if v == nil {
-			v = &values{}
-			grouped[key] = v
-		}
-		v.latency = append(v.latency, latency)
-		v.classifier = append(v.classifier, classifier)
-		v.resolver = append(v.resolver, resolver)
-		v.fanout = append(v.fanout, fanout)
-		v.rerank = append(v.rerank, rerank)
-		v.degraded += int64(degraded)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate routing buckets: %w", err)
-	}
-	out := make([]RoutingBucket, 0, len(grouped))
-	for key, v := range grouped {
-		parts := strings.SplitN(key, "\x00", 2)
-		out = append(out, RoutingBucket{
-			RoutingMode:     parts[0],
-			FanoutBucket:    parts[1],
-			Queries:         int64(len(v.latency)),
-			DegradedQueries: v.degraded,
-			LatencyP50Ms:    percentile(v.latency, 0.50),
-			LatencyP95Ms:    percentile(v.latency, 0.95),
-			ClassifierP95Ms: percentile(v.classifier, 0.95),
-			ResolverP95Ms:   percentile(v.resolver, 0.95),
-			FanoutP95Ms:     percentile(v.fanout, 0.95),
-			RerankP95Ms:     percentile(v.rerank, 0.95),
-		})
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].RoutingMode != out[j].RoutingMode {
-			return out[i].RoutingMode < out[j].RoutingMode
-		}
-		return out[i].FanoutBucket < out[j].FanoutBucket
-	})
-	return out, nil
-}
-
-func percentile(values []int64, p float64) int64 {
-	if len(values) == 0 {
-		return 0
-	}
-	values = append([]int64(nil), values...)
-	sort.Slice(values, func(i, j int) bool { return values[i] < values[j] })
-	idx := int(float64(len(values))*p+0.999999) - 1
-	if idx < 0 {
-		idx = 0
-	}
-	if idx >= len(values) {
-		idx = len(values) - 1
-	}
-	return values[idx]
-}
+// All telemetry writers use UTC RFC3339Nano. Strip the final Z on both
+// sides of comparisons to match idx_query_telemetry_time.
+const queryTime = "rtrim(t.created_at,'Z')"
 
 type telemetryFilter struct {
-	queryWhere       string
-	queryArgs        []any
-	providerJoin     string
-	providerWhere    string
-	providerAndWhere string
-	providerArgs     []any
-	windowFrom       time.Time
-	windowTo         time.Time
+	where                string
+	args                 []any
+	windowFrom, windowTo time.Time
 }
 
-// daysFilter builds the optional "created_at >= ?" filter. A non-positive
-// windowDays means all-time. The cutoff is computed off the store's clock so
-// tests are deterministic.
+func telemetryBound(at time.Time) string {
+	return strings.TrimSuffix(at.UTC().Format(telemetryTimeFormat), "Z")
+}
+
 func (s *sqliteStore) daysFilter(windowDays int) telemetryFilter {
-	if windowDays <= 0 {
-		return telemetryFilter{windowTo: s.clock.Now().UTC()}
-	}
 	now := s.clock.Now().UTC()
-	from := now.AddDate(0, 0, -windowDays)
-	cutoff := from.Format(telemetryTimeFormat)
-	return telemetryFilter{
-		queryWhere:       " WHERE created_at >= ?",
-		queryArgs:        []any{cutoff},
-		providerJoin:     ` JOIN query_telemetry t ON t.id = p.query_id`,
-		providerWhere:    ` WHERE t.created_at >= ?`,
-		providerAndWhere: ` AND t.created_at >= ?`,
-		providerArgs:     []any{cutoff},
-		windowFrom:       from,
-		windowTo:         now,
+	if windowDays <= 0 {
+		return telemetryFilter{windowTo: now}
 	}
+	from := now.AddDate(0, 0, -windowDays)
+	return telemetryFilter{where: " WHERE " + queryTime + " >= ?", args: []any{telemetryBound(from)}, windowFrom: from, windowTo: now}
 }
 
 func (s *sqliteStore) rangeFilter(from, to time.Time) telemetryFilter {
-	fromText := from.UTC().Format(telemetryTimeFormat)
-	toText := to.UTC().Format(telemetryTimeFormat)
-	return telemetryFilter{
-		queryWhere:       " WHERE created_at >= ? AND created_at < ?",
-		queryArgs:        []any{fromText, toText},
-		providerJoin:     ` JOIN query_telemetry t ON t.id = p.query_id`,
-		providerWhere:    ` WHERE t.created_at >= ? AND t.created_at < ?`,
-		providerAndWhere: ` AND t.created_at >= ? AND t.created_at < ?`,
-		providerArgs:     []any{fromText, toText},
-		windowFrom:       from.UTC(),
-		windowTo:         to.UTC(),
-	}
+	return telemetryFilter{where: " WHERE " + queryTime + " >= ? AND " + queryTime + " < ?", args: []any{telemetryBound(from), telemetryBound(to)}, windowFrom: from.UTC(), windowTo: to.UTC()}
 }
 
-func (s *sqliteStore) recentLatencyPercentiles(ctx context.Context, filter telemetryFilter) (int64, int64, int64, error) {
-	q := `SELECT latency_ms FROM query_telemetry` + filter.queryWhere + ` ORDER BY created_at DESC, id DESC LIMIT ?`
-	args := append(append([]any{}, filter.queryArgs...), RecentLatencySampleLimit)
-	rows, err := s.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return 0, 0, 0, fmt.Errorf("query recent latency samples: %w", err)
-	}
-	defer rows.Close()
-	values := make([]int64, 0, RecentLatencySampleLimit)
-	for rows.Next() {
-		var value int64
-		if err := rows.Scan(&value); err != nil {
-			return 0, 0, 0, fmt.Errorf("scan recent latency sample: %w", err)
-		}
-		values = append(values, value)
-	}
-	if err := rows.Err(); err != nil {
-		return 0, 0, 0, fmt.Errorf("iterate recent latency samples: %w", err)
-	}
-	count := int64(len(values))
-	if count < MinimumStableSamples {
-		return count, 0, 0, nil
-	}
-	return count, percentile(values, 0.50), percentile(values, 0.95), nil
-}
+const providerRows = " FROM query_telemetry_provider p JOIN query_telemetry t ON t.id=p.query_id"
 
-// latencyPercentiles returns the p50 and p95 latency over the window using
-// SQLite's ORDER BY + OFFSET (nearest-rank method) so it never loads every row
-// into memory. Returns 0,0 when there is no telemetry.
-func (s *sqliteStore) latencyPercentiles(ctx context.Context, total int64, whereClause string, args []any) (p50, p95 int64, err error) {
-	if total == 0 {
-		return 0, 0, nil
-	}
-	p50, err = s.percentileAt(ctx, total, 0.50, whereClause, args)
-	if err != nil {
-		return 0, 0, err
-	}
-	p95, err = s.percentileAt(ctx, total, 0.95, whereClause, args)
-	if err != nil {
-		return 0, 0, err
-	}
-	return p50, p95, nil
-}
+// Keep local admission and caller interruptions out of owner outage counts.
+// Match each query reason once even when selection and ranking both emit it.
+const querySubstrateValues = `('reranker_down'), ('reranker_budget_exhausted'), ('reranker_circuit_open'),
+ ('reranker_capacity_exhausted'), ('routing_index_capacity_exhausted'), ('routing_index_budget_exhausted')`
 
-// percentileAt returns the latency at the nearest-rank percentile p (0..1) over
-// `total` rows. Rank index is ceil(p*total)-1, clamped to [0,total-1].
-func (s *sqliteStore) percentileAt(ctx context.Context, total int64, p float64, whereClause string, args []any) (int64, error) {
-	idx := int64(float64(total)*p+0.999999) - 1 // ceil-ish then 0-based
-	if idx < 0 {
-		idx = 0
-	}
-	if idx > total-1 {
-		idx = total - 1
-	}
-	q := `SELECT latency_ms FROM query_telemetry` + whereClause + ` ORDER BY latency_ms ASC LIMIT 1 OFFSET ?`
-	qArgs := append(append([]any{}, args...), idx)
-	var v int64
-	if err := s.db.QueryRowContext(ctx, q, qArgs...).Scan(&v); err != nil {
-		return 0, fmt.Errorf("latency percentile %.2f: %w", p, err)
-	}
-	return v, nil
-}
+const sharedSubstrateReasonSQL = `p.degrade_reason IN (VALUES ` + querySubstrateValues + `,
+ ('provider_queue_deadline_exhausted'), ('query_cancelled'), ('query_deadline_exhausted'), ('federation_budget_exhausted'))`
 
-// providerUsage returns per-provider routed counts, hit totals, latency
-// percentiles, and degradation buckets over the window, ordered by provider_id.
-func (s *sqliteStore) providerUsage(ctx context.Context, filter telemetryFilter) ([]ProviderUsage, error) {
+func (s *insightReader) substrateDegradation(ctx context.Context, filter telemetryFilter) ([]ProviderDegradationReason, int64, error) {
 	q := `
-SELECT
-  p.provider_id,
-  COUNT(*) AS times_routed,
-  COALESCE(SUM(p.hit_count), 0) AS total_hits,
-  COALESCE(SUM(CASE WHEN p.degraded = 1 AND NOT (` + sharedSubstrateReasonSQL + `) THEN 1 ELSE 0 END), 0) AS degraded_count
-FROM query_telemetry_provider p` + filter.providerJoin + filter.providerWhere + `
-GROUP BY p.provider_id
-ORDER BY p.provider_id ASC`
-
-	rows, err := s.db.QueryContext(ctx, q, filter.providerArgs...)
-	if err != nil {
-		return nil, fmt.Errorf("aggregate provider usage: %w", err)
-	}
-	defer rows.Close()
-
-	out := make([]ProviderUsage, 0)
-	for rows.Next() {
-		var u ProviderUsage
-		if err := rows.Scan(&u.ProviderID, &u.TimesRouted, &u.TotalHits, &u.DegradedCount); err != nil {
-			return nil, fmt.Errorf("scan provider usage: %w", err)
-		}
-		u.DegradationRate = rate(u.DegradedCount, u.TimesRouted)
-		out = append(out, u)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate provider usage: %w", err)
-	}
-	for i := range out {
-		p50, p95, err := s.providerLatencyPercentiles(ctx, out[i].ProviderID, out[i].TimesRouted, filter)
-		if err != nil {
-			return nil, err
-		}
-		out[i].LatencyP50Ms, out[i].LatencyP95Ms = p50, p95
-		reasons, err := s.providerDegradationReasons(ctx, out[i].ProviderID, filter)
-		if err != nil {
-			return nil, err
-		}
-		out[i].DegradationReasons = reasons
-		leg, err := s.latestRerankerLeg(ctx, out[i].ProviderID, filter)
-		if err != nil {
-			return nil, err
-		}
-		out[i].ActiveRerankerLeg = leg
-	}
-	return out, nil
-}
-
-func (s *sqliteStore) latestRerankerLeg(ctx context.Context, providerID string, filter telemetryFilter) (string, error) {
-	q := `SELECT p.reranker_leg FROM query_telemetry_provider p JOIN query_telemetry t ON t.id = p.query_id`
-	args := []any{providerID}
-	where := ` WHERE p.provider_id = ?`
-	if filter.providerJoin != "" {
-		where += filter.providerAndWhere
-		args = append(args, filter.providerArgs...)
-	}
-	q += where + ` ORDER BY t.created_at DESC, t.id DESC LIMIT 1`
-	var leg string
-	if err := s.db.QueryRowContext(ctx, q, args...).Scan(&leg); err != nil {
-		if err == sql.ErrNoRows {
-			return "", nil
-		}
-		return "", fmt.Errorf("latest reranker leg %s: %w", providerID, err)
-	}
-	return leg, nil
-}
-
-func (s *sqliteStore) providerLatencyPercentiles(ctx context.Context, providerID string, total int64, filter telemetryFilter) (int64, int64, error) {
-	if total < MinimumStableSamples {
-		return 0, 0, nil
-	}
-	p50, err := s.providerPercentileAt(ctx, providerID, total, 0.50, filter)
-	if err != nil {
-		return 0, 0, err
-	}
-	p95, err := s.providerPercentileAt(ctx, providerID, total, 0.95, filter)
-	if err != nil {
-		return 0, 0, err
-	}
-	return p50, p95, nil
-}
-
-func (s *sqliteStore) providerPercentileAt(ctx context.Context, providerID string, total int64, p float64, filter telemetryFilter) (int64, error) {
-	idx := int64(float64(total)*p+0.999999) - 1
-	if idx < 0 {
-		idx = 0
-	}
-	if idx > total-1 {
-		idx = total - 1
-	}
-
-	q := `SELECT p.latency_ms FROM query_telemetry_provider p`
-	args := []any{providerID}
-	where := ` WHERE p.provider_id = ?`
-	if filter.providerJoin != "" {
-		q += ` JOIN query_telemetry t ON t.id = p.query_id`
-		where += filter.providerAndWhere
-		args = append(args, filter.providerArgs...)
-	}
-	q += where + ` ORDER BY p.latency_ms ASC LIMIT 1 OFFSET ?`
-	args = append(args, idx)
-
-	var v int64
-	if err := s.db.QueryRowContext(ctx, q, args...).Scan(&v); err != nil {
-		return 0, fmt.Errorf("provider %s latency percentile %.2f: %w", providerID, p, err)
-	}
-	return v, nil
-}
-
-func (s *sqliteStore) providerDegradationReasons(ctx context.Context, providerID string, filter telemetryFilter) ([]ProviderDegradationReason, error) {
-	q := `
-SELECT p.degrade_reason, COUNT(*) AS count
-FROM query_telemetry_provider p`
-	args := []any{providerID}
-	where := ` WHERE p.provider_id = ? AND p.degraded = 1 AND p.degrade_reason <> '' AND NOT (` + sharedSubstrateReasonSQL + `)`
-	if filter.providerJoin != "" {
-		q += ` JOIN query_telemetry t ON t.id = p.query_id`
-		where += filter.providerAndWhere
-		args = append(args, filter.providerArgs...)
-	}
-	q += where + `
-GROUP BY p.degrade_reason
-ORDER BY count DESC, p.degrade_reason ASC`
-
-	rows, err := s.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, fmt.Errorf("aggregate provider degradation reasons %s: %w", providerID, err)
-	}
-	defer rows.Close()
-
-	out := make([]ProviderDegradationReason, 0)
-	for rows.Next() {
-		var r ProviderDegradationReason
-		if err := rows.Scan(&r.Reason, &r.Count); err != nil {
-			return nil, fmt.Errorf("scan provider degradation reason %s: %w", providerID, err)
-		}
-		out = append(out, r)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate provider degradation reasons %s: %w", providerID, err)
-	}
-	return out, nil
-}
-
-const sharedSubstrateReasonSQL = `p.degrade_reason IN ('reranker_down', 'reranker_budget_exhausted', 'reranker_circuit_open')`
-
-func (s *sqliteStore) substrateDegradation(ctx context.Context, filter telemetryFilter) ([]ProviderDegradationReason, int64, error) {
-	providerQuery := `
-SELECT p.degrade_reason AS reason, COUNT(*) AS count
-FROM query_telemetry_provider p`
-	providerArgs := make([]any, 0, len(filter.providerArgs))
-	where := ` WHERE p.degraded = 1 AND ` + sharedSubstrateReasonSQL
-	if filter.providerJoin != "" {
-		providerQuery += ` JOIN query_telemetry t ON t.id = p.query_id`
-		where += filter.providerAndWhere
-		providerArgs = append(providerArgs, filter.providerArgs...)
-	}
-	providerQuery += where + ` GROUP BY p.degrade_reason`
-
-	queryWhere := filter.queryWhere
-	if queryWhere == "" {
-		queryWhere = " WHERE "
-	} else {
-		queryWhere += " AND "
-	}
-	queryEvents := `
-SELECT 'reranker_down' AS reason, COUNT(*) AS count
-FROM query_telemetry t` + queryWhere + `instr(',' || t.response_degrade_reason || ',', ',reranker_down,') > 0
-UNION ALL
-SELECT 'reranker_budget_exhausted' AS reason, COUNT(*) AS count
-FROM query_telemetry t` + queryWhere + `instr(',' || t.response_degrade_reason || ',', ',reranker_budget_exhausted,') > 0
-UNION ALL
-SELECT 'reranker_circuit_open' AS reason, COUNT(*) AS count
-FROM query_telemetry t` + queryWhere + `instr(',' || t.response_degrade_reason || ',', ',reranker_circuit_open,') > 0`
-
-	q := `
+WITH reasons(reason) AS (VALUES ` + querySubstrateValues + `)
 SELECT reason, SUM(count) AS count
-FROM (` + providerQuery + `
-UNION ALL
-` + queryEvents + `) substrate_events
+FROM (
+ SELECT p.degrade_reason AS reason, COUNT(*) AS count` + providerRows + `
+ AND p.degraded = 1 AND ` + sharedSubstrateReasonSQL + filter.where + `
+ GROUP BY p.degrade_reason
+ UNION ALL
+ SELECT reasons.reason, COUNT(*)
+ FROM (SELECT response_degrade_reason FROM query_telemetry t` + filter.where + `) t CROSS JOIN reasons
+ WHERE instr(',' || t.response_degrade_reason || ',', ',' || reasons.reason || ',') > 0
+ GROUP BY reasons.reason
+) substrate_events
 GROUP BY reason
 HAVING SUM(count) > 0
 ORDER BY count DESC, reason ASC`
-	args := append(providerArgs, filter.queryArgs...)
-	args = append(args, filter.queryArgs...)
-	args = append(args, filter.queryArgs...)
+	args := append(filter.args, filter.args...)
 
 	rows, err := s.db.QueryContext(ctx, q, args...)
 	if err != nil {

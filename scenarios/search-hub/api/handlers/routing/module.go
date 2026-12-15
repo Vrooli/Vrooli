@@ -31,7 +31,6 @@ import (
 	aisearch "github.com/vrooli/ai-go/search"
 	"github.com/vrooli/api-core/connectx"
 	"github.com/vrooli/api-core/database"
-	"github.com/vrooli/api-core/discovery"
 
 	evalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/eval"
 	routingconnect "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing/routing_v1connect"
@@ -117,8 +116,8 @@ func newRouterWithDescriptionIndex(db *database.RoutedDB, clk schedule.Clock, lo
 	store := internalregistry.NewSQLiteStore(db, clk)
 	router := internalrouting.NewRouter(internalrouting.Deps{
 		Lister:                    store,
-		ProviderExtensions:        []internalrouting.ProviderExtension{sourceledger.New(newScenarioResolver())},
-		Resolver:                  newScenarioResolver(),
+		ProviderExtensions:        []internalrouting.ProviderExtension{sourceledger.New(httpc.ScenarioResolver{})},
+		Resolver:                  httpc.ScenarioResolver{},
 		Doer:                      httpc.NewDefault(),
 		Reranker:                  internalrouting.NewDefaultRerankerChain(),
 		Recorder:                  recorder,
@@ -184,23 +183,29 @@ func ModuleWithSubscriber(router *internalrouting.Router, provider *subscriber.P
 const evalQualityFreshnessWindow = 30 * 24 * time.Hour
 
 type evalQualityReader struct {
-	store internaleval.Store
-	now   func() time.Time
+	db  database.SchemaQuerier
+	now func() time.Time
 }
 
 func newEvalQualityReader(db *database.RoutedDB, clk schedule.Clock) internalrouting.EvalQualityReader {
-	return &evalQualityReader{store: internaleval.NewSQLiteStore(db, clk), now: clk.Now}
+	return &evalQualityReader{db: db, now: clk.Now}
 }
 
-func (r *evalQualityReader) LatestProviderEval(ctx context.Context, providerID string) (internalrouting.EvalQualityEvidence, error) {
-	suites, err := r.store.ListSuites(ctx, internaleval.ListSuitesFilter{ProviderID: strings.TrimSpace(providerID)})
+func (r *evalQualityReader) ProviderEvals(ctx context.Context, ids []string) (map[string]internalrouting.EvalQualityEvidence, error) {
+	groups, err := internaleval.ReadProviderQuality(ctx, r.db, ids)
 	if err != nil {
-		return internalrouting.EvalQualityEvidence{}, err
+		return nil, err
 	}
-	if len(suites) == 0 || suites[0] == nil {
-		return internalrouting.EvalQualityEvidence{EvidenceAvailable: true}, nil
+	now := r.now()
+	out := make(map[string]internalrouting.EvalQualityEvidence, len(groups))
+	for id, suites := range groups {
+		out[id] = providerEvidence(suites, now)
 	}
-	evidence := internalrouting.EvalQualityEvidence{EvidenceAvailable: true, SuitePresent: true}
+	return out, nil
+}
+
+func providerEvidence(suites []internaleval.SuiteQuality, now time.Time) internalrouting.EvalQualityEvidence {
+	evidence := internalrouting.EvalQualityEvidence{SuitePresent: len(suites) > 0}
 	var runs []*evalv1.EvalRun
 	var newest *evalv1.EvalRun
 	var validatedPositives, validatedStale int32
@@ -213,49 +218,37 @@ func (r *evalQualityReader) LatestProviderEval(ctx context.Context, providerID s
 	// and an operator-local live overlay; suite-id ordering must not decide which
 	// evidence controls routing. Keep a bounded history per suite so a single
 	// newer unavailable run cannot hide a recent passing direct run.
-	validator, hasValidator := r.store.(internaleval.CorpusValidationReader)
-	for _, suite := range suites {
-		if suite == nil {
-			continue
-		}
+	for _, item := range suites {
+		suite, suiteRuns, validation := item.Suite, item.Runs, item.Validation
 		for _, testCase := range suite.GetCases() {
 			if testCase != nil && !strings.EqualFold(strings.TrimSpace(testCase.GetStatus()), "candidate") && len(testCase.GetExpectIds()) > 0 {
 				evidence.LiveReviewedPositive = true
 				break
 			}
 		}
-		suiteRuns, listErr := r.store.ListRuns(ctx, internaleval.ListRunsFilter{SuiteID: suite.GetSuiteId(), Tier: "provider_direct", Limit: 20})
-		if listErr != nil {
-			return internalrouting.EvalQualityEvidence{}, listErr
-		}
 		for _, run := range suiteRuns {
 			if run != nil && (newest == nil || evalRunCreatedAt(run).After(evalRunCreatedAt(newest))) {
 				newest = run
 			}
 		}
-		var validation *internaleval.CorpusValidationRecord
-		if hasValidator {
-			var validationErr error
-			validation, validationErr = validator.LatestCorpusValidation(ctx, suite.GetSuiteId())
-			if validationErr == nil && validation != nil && validation.Result != nil && validation.Result.GetRollup() != nil {
-				rollup := validation.Result.GetRollup()
-				validatedPositives += rollup.GetPositives()
-				validatedStale += rollup.GetStale()
-			}
+		if validation != nil && validation.Result.GetRollup() != nil {
+			rollup := validation.Result.GetRollup()
+			validatedPositives += rollup.GetPositives()
+			validatedStale += rollup.GetStale()
 		}
 		for _, run := range suiteRuns {
-			if internaleval.AutomaticRoutingEvidence(suite, run, validation, r.now()) {
+			if internaleval.AutomaticRoutingEvidence(suite, run, validation, now) {
 				runs = append(runs, run)
 			}
 		}
 	}
 	evidence.CorpusAllStale = validatedPositives > 0 && validatedStale == validatedPositives
-	evidence.RecentPassingRun = hasRecentPassingDirectRun(runs, r.now()) && !evidence.CorpusAllStale
+	evidence.RecentPassingRun = hasRecentPassingDirectRun(runs, now) && !evidence.CorpusAllStale
 	if newest == nil {
-		return evidence, nil
+		return evidence
 	}
 	created := evalRunCreatedAt(newest)
-	age := r.now().UTC().Sub(created)
+	age := now.UTC().Sub(created)
 	aggregate := newest.GetAggregate()
 	evidence.RunID = newest.GetRunId()
 	evidence.Fresh = !created.IsZero() && age >= 0 && age <= evalQualityFreshnessWindow
@@ -263,9 +256,8 @@ func (r *evalQualityReader) LatestProviderEval(ctx context.Context, providerID s
 	if aggregate != nil {
 		evidence.MeanStrongTop1 = aggregate.GetMeanStrongTop1()
 		evidence.MaxGibberishScore = aggregate.GetMaxGibberishScore()
-		evidence.GibberishLeak = internalrouting.QualityJunkLeak(evidence.MaxGibberishScore, evidence.MeanStrongTop1)
 	}
-	return evidence, nil
+	return evidence
 }
 
 func evalRunCreatedAt(run *evalv1.EvalRun) time.Time {
@@ -356,21 +348,4 @@ func logConfigFallback(logger *log.Logger, key, raw string, fallback any, reason
 		logger = log.Default()
 	}
 	logger.Printf("routing config: ignoring %s=%q (%s); using default %v", key, raw, reason, fallback)
-}
-
-// scenarioResolver adapts api-core/discovery's Resolver to the router's
-// URLResolver seam. The discovery resolver uses a short-lived address cache
-// (with failure invalidation), so repeated leaves from one scenario do not
-// fork one CLI process per provider while a re-ported provider still converges
-// quickly. This is backend resolution, never a client-computed URL.
-type scenarioResolver struct {
-	r *discovery.Resolver
-}
-
-func newScenarioResolver() *scenarioResolver {
-	return &scenarioResolver{r: discovery.NewResolver(discovery.ResolverConfig{})}
-}
-
-func (s *scenarioResolver) ResolveScenarioURL(ctx context.Context, scenarioID string) (string, error) {
-	return s.r.ResolveScenarioURLDefault(ctx, scenarioID)
 }

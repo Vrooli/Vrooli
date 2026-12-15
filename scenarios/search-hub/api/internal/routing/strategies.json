@@ -2,7 +2,7 @@
   "active_strategy": "lexical-cross-encoder",
   "router_factors": {
     "max_fanout_width": 6,
-    "widen_threshold": 0.45,
+    "auto_external_threshold": 0.60,
     "per_provider_timeout": "4s",
     "concurrency": 8,
     "query_budget": "25s",
@@ -15,7 +15,7 @@
       "description": "Guarded semantic candidate: provider-description ranking over every eligible leaf, followed by cross-encoder selection and bounded fan-out.",
       "stages": [
         {"kind": "lexical", "params": {"role": "provider_description_fallback", "shortlist_width": 6}},
-        {"kind": "embedding", "params": {"role": "provider_description_shortlist", "candidate_scope": "all", "evidence_scope": "all", "fusion": "reciprocal_rank", "selection_policy": "lexical_guarded", "evidence_width": 6}},
+        {"kind": "embedding", "params": {"role": "provider_description_shortlist", "candidate_scope": "all", "evidence_scope": "all", "fusion": "reciprocal_rank", "selection_policy": "lexical_guarded"}},
         {"kind": "cross_encoder", "params": {"selection": "provider_pick", "fanout_width": 6}}
       ]
     },

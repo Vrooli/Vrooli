@@ -58,17 +58,20 @@ func (h *handlers) insightsReport(ctx cliapp.OperationContext, msg *metricsv1.In
 	scope := windowDescription(raw)
 
 	summary := []string{
-		fmt.Sprintf("%d quer(ies) recorded (%s).", msg.GetTotalQueries(), scope),
-		fmt.Sprintf("Zero-result: %d (%.1f%%). Degraded: %d. Reranked: %d.",
-			msg.GetZeroResultQueries(), msg.GetZeroResultRate()*100, msg.GetDegradedQueries(), msg.GetRerankedQueries()),
-		fmt.Sprintf("Latency in window: p50 %dms, p95 %dms.", msg.GetLatencyP50Ms(), msg.GetLatencyP95Ms()),
-		fmt.Sprintf("Evidence: %d sample(s), bounds %s to %s; recent-%d latency p50 %dms, p95 %dms.", msg.GetSampleCount(), msg.GetWindowFrom(), msg.GetWindowTo(), msg.GetRecentSampleCount(), msg.GetRecentLatencyP50Ms(), msg.GetRecentLatencyP95Ms()),
-		fmt.Sprintf("Address-resolution cache: %.1f%% hit rate (%d hits, %d misses).", msg.GetResolverCacheHitRate()*100, msg.GetResolverCacheHits(), msg.GetResolverCacheMisses()),
-		fmt.Sprintf("Shared substrate degradation: %d provider leg(s) (%s).", msg.GetSubstrateDegradedLegs(), substrateReasons(msg.GetSubstrateDegradationReasons())),
+		fmt.Sprintf("%d recorded queries (%s), %d with no results (%.1f%%), %d degraded and %d reranked.", msg.GetTotalQueries(), scope, msg.GetZeroResultQueries(), msg.GetZeroResultRate()*100, msg.GetDegradedQueries(), msg.GetRerankedQueries()),
+		fmt.Sprintf("Window from %s to %s.", msg.GetWindowFrom(), msg.GetWindowTo()),
+		fmt.Sprintf("Address resolution cache hit rate %.1f%% (%d hits, %d misses).", msg.GetResolverCacheHitRate()*100, msg.GetResolverCacheHits(), msg.GetResolverCacheMisses()),
+		fmt.Sprintf("Shared service failures affected %d provider calls (%s).", msg.GetSubstrateDegradedLegs(), substrateReasons(msg.GetSubstrateDegradationReasons())),
 	}
-	if !msg.GetSampleSufficient() {
-		summary = append(summary, fmt.Sprintf("Latency percentile is provisional: %d sample(s), minimum %d required.", msg.GetSampleCount(), msg.GetMinimumSampleCount()))
+	if msg.GetSampleSufficient() {
+		summary = append(summary, fmt.Sprintf("Window latency p50 %d ms, p95 %d ms.", msg.GetLatencyP50Ms(), msg.GetLatencyP95Ms()))
+	} else {
+		summary = append(summary, fmt.Sprintf("Latency unavailable with %d samples. At least %d are required.", msg.GetSampleCount(), msg.GetMinimumSampleCount()))
 	}
+	if msg.GetMinimumSampleCount() > 0 && msg.GetRecentSampleCount() >= msg.GetMinimumSampleCount() {
+		summary = append(summary, fmt.Sprintf("Last %d queries had p50 %d ms and p95 %d ms.", msg.GetRecentSampleCount(), msg.GetRecentLatencyP50Ms(), msg.GetRecentLatencyP95Ms()))
+	}
+	summary = append(summary, renderRoutingBuckets(msg.GetRoutingBuckets())...)
 	if len(msg.GetRetirementCandidates()) > 0 {
 		summary = append(summary, fmt.Sprintf("Retirement candidates: %d (report-only).", len(msg.GetRetirementCandidates())))
 	}
@@ -79,26 +82,45 @@ func (h *handlers) insightsReport(ctx cliapp.OperationContext, msg *metricsv1.In
 	return cliapp.ListReport{
 		Summary:        summary,
 		ResultsHeading: "Per-provider utilization",
-		Results:        renderUtilization(msg.GetProviders()),
+		Results:        renderUtilization(msg.GetProviders(), msg.GetMinimumSampleCount()),
 		RetrievalHints: []string{
 			"`--window <duration>` — use 15m, 2h, or a bare day count; bounds and sample sufficiency are reported",
+			"`--json` includes classifier, resolver, fan-out and rerank p95s for each sufficiently sampled bucket",
 			"`federation` — live provider reachability + model availability",
 			"under-utilized leaves are registered but never routed-to — check their description",
 		},
 	}
 }
 
+func renderRoutingBuckets(buckets []*metricsv1.RoutingBucket) []string {
+	var lines []string
+	for _, b := range buckets {
+		noun := "queries"
+		if b.GetQueries() == 1 {
+			noun = "query"
+		}
+		line := fmt.Sprintf("%s · fan-out %s · %d %s, %d empty, %d degraded", b.GetRoutingMode(), b.GetFanoutBucket(), b.GetQueries(), noun, b.GetZeroResultQueries(), b.GetDegradedQueries())
+		if b.GetSampleSufficient() {
+			line += fmt.Sprintf(" · p50 %d ms, p95 %d ms", b.GetLatencyP50Ms(), b.GetLatencyP95Ms())
+		}
+		lines = append(lines, line)
+	}
+	return lines
+}
+
 // renderUtilization lists each provider's routed/hit totals, flagging the
 // under-utilized (registered-but-never-routed) leaves the metrics phase exists
 // to surface.
-func renderUtilization(providers []*metricsv1.ProviderUtilization) []string {
+func renderUtilization(providers []*metricsv1.ProviderUtilization, minimum int64) []string {
 	if len(providers) == 0 {
 		return []string{"(no active providers registered)"}
 	}
 	out := make([]string, 0, len(providers))
 	for _, p := range providers {
-		line := fmt.Sprintf("• %s — window-routed %d×, %d hit(s), p95 %dms, degraded provider calls %.1f%%",
-			p.GetProviderId(), p.GetTimesRouted(), p.GetTotalHits(), p.GetLatencyP95Ms(), p.GetDegradationRate()*100)
+		line := fmt.Sprintf("• %s — %d calls, %d hits, %.1f%% degraded", p.GetProviderId(), p.GetTimesRouted(), p.GetTotalHits(), p.GetDegradationRate()*100)
+		if p.GetTimesRouted() >= minimum && minimum > 0 {
+			line += fmt.Sprintf(", p95 %d ms", p.GetLatencyP95Ms())
+		}
 		if reasons := p.GetDegradationReasons(); len(reasons) > 0 {
 			line += fmt.Sprintf(" (%s)", reasons[0].GetReason())
 		}
@@ -143,4 +165,41 @@ func windowDescription(raw string) string {
 		return fmt.Sprintf("last %d day(s)", n)
 	}
 	return "last " + raw
+}
+
+func (h *handlers) embeddingsCall(ctx cliapp.OperationContext) (*metricsv1.EmbeddingTelemetryResponse, error) {
+	req := &metricsv1.EmbeddingTelemetryRequest{From: strings.TrimSpace(ctx.Flag("from")), To: strings.TrimSpace(ctx.Flag("to"))}
+	if raw := strings.TrimSpace(ctx.Flag("limit")); raw != "" {
+		limit, err := strconv.ParseInt(raw, 10, 32)
+		if err != nil || limit < 1 || limit > 10000 {
+			return nil, fmt.Errorf("limit must be between 1 and 10000")
+		}
+		req.Limit = int32(limit)
+	}
+	resp, err := h.client.EmbeddingTelemetry(context.Background(), connect.NewRequest(req))
+	if err != nil {
+		return nil, cliapp.WrapAPIError("insights embeddings", err, nil)
+	}
+	if resp == nil || resp.Msg == nil {
+		return nil, fmt.Errorf("server returned no embedding telemetry")
+	}
+	return resp.Msg, nil
+}
+
+func (h *handlers) embeddingsReport(_ cliapp.OperationContext, msg *metricsv1.EmbeddingTelemetryResponse) cliapp.ListReport {
+	report := cliapp.ListReport{ResultsHeading: "Embedding profiles", Summary: []string{
+		fmt.Sprintf("%d observations returned.", len(msg.GetObservations())),
+		fmt.Sprintf("Since API startup, %d observations dropped and %d writes failed.", msg.GetObserverDroppedTotal(), msg.GetObserverWriteFailures()),
+	}}
+	if msg.GetTruncated() {
+		report.Summary = append(report.Summary, "Window truncated. Narrow the interval or increase --limit before comparing profiles.")
+	}
+	for _, p := range msg.GetProfiles() {
+		line := fmt.Sprintf("%s / %s / %s — %d samples, %d failed, p50 %d µs, p95 %d µs", p.GetKind(), p.GetRole(), p.GetModel(), p.GetSampleCount(), p.GetFailedCount(), p.GetDurationP50Us(), p.GetDurationP95Us())
+		if !p.GetComplete() || msg.GetTruncated() {
+			line += " (partial)"
+		}
+		report.Results = append(report.Results, line)
+	}
+	return report
 }

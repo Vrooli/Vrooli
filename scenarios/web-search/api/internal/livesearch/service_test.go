@@ -169,6 +169,7 @@ func TestServiceGovernorExhaustionDegradesWithoutClient(t *testing.T) {
 	require.True(t, out.Degraded)
 	require.NotEmpty(t, out.DegradedReason)
 	require.Empty(t, out.Results)
+	require.True(t, out.BudgetDeclined)
 	require.Equal(t, 1, client.callCount, "budget exhaustion must NOT call searxng")
 }
 

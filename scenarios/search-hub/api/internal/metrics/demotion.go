@@ -7,15 +7,16 @@ import (
 
 	"search-hub/internal/routing"
 
+	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/schedule"
 )
 
 type sqliteDemotionStore struct {
-	db    SQLExecutor
+	db    database.SQLExecutor
 	clock schedule.Clock
 }
 
-func NewSQLiteDemotionStore(db SQLExecutor, clk schedule.Clock) routing.DemotionStore {
+func NewSQLiteDemotionStore(db database.SQLExecutor, clk schedule.Clock) routing.DemotionStore {
 	return &sqliteDemotionStore{db: db, clock: clk}
 }
 

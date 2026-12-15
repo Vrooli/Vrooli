@@ -54,43 +54,72 @@ func Compare(baseline, candidate []Observation) (Report, error) {
 	if len(baseline) == 0 || len(candidate) == 0 {
 		return Report{Reason: "insufficient_population"}, nil
 	}
+	base, corpusHash, sourcePopulation, err := indexBaseline(baseline)
+	if err != nil {
+		return Report{}, err
+	}
+	report := Report{BaselineMethod: baseline[0].MethodHash, CandidateMethod: candidate[0].MethodHash, Strata: map[string]StratumReport{}}
+	if err := pairCandidates(&report, candidate, base, corpusHash, sourcePopulation); err != nil {
+		return Report{}, err
+	}
+	sort.Slice(report.Pairs, func(i, j int) bool { return report.Pairs[i].TaskID < report.Pairs[j].TaskID })
+	if !summarizePopulation(&report, len(base), len(candidate)) {
+		return report, nil
+	}
+	if !qualityPreserved(report.Pairs) {
+		report.Reason = "quality_regression"
+		return report, nil
+	}
+	if report.MeanCandidateEffort >= report.MeanBaselineEffort {
+		report.Reason = "no_effort_improvement"
+		return report, nil
+	}
+	report.Accepted = true
+	report.Reason = "quality_preserved_effort_reduced"
+	return report, nil
+}
+
+func indexBaseline(baseline []Observation) (map[string]Observation, string, string, error) {
 	base := map[string]Observation{}
 	corpusHash := ""
 	sourcePopulation := ""
 	for _, o := range baseline {
 		if o.Provenance != "test" {
-			return Report{}, fmt.Errorf("baseline observation %q is not test provenance", o.TaskID)
+			return nil, "", "", fmt.Errorf("baseline observation %q is not test provenance", o.TaskID)
 		}
 		if o.TaskID == "" || o.MethodHash == "" || o.Stratum == "" {
-			return Report{}, fmt.Errorf("observation identity is required")
+			return nil, "", "", fmt.Errorf("observation identity is required")
 		}
 		if corpusHash == "" {
 			corpusHash = o.CorpusHash
 			sourcePopulation = o.SourcePopulation
 		} else if o.CorpusHash != corpusHash || o.SourcePopulation != sourcePopulation {
-			return Report{}, fmt.Errorf("baseline population identity changed")
+			return nil, "", "", fmt.Errorf("baseline population identity changed")
 		}
 		key := o.TaskID + "\x00" + o.Stratum
 		if _, exists := base[key]; exists {
-			return Report{}, fmt.Errorf("duplicate baseline observation %q", o.TaskID)
+			return nil, "", "", fmt.Errorf("duplicate baseline observation %q", o.TaskID)
 		}
 		base[key] = o
 	}
+	return base, corpusHash, sourcePopulation, nil
+}
+
+func pairCandidates(report *Report, candidate []Observation, base map[string]Observation, corpusHash, sourcePopulation string) error {
 	seen := map[string]bool{}
-	report := Report{BaselineMethod: baseline[0].MethodHash, CandidateMethod: candidate[0].MethodHash, Strata: map[string]StratumReport{}}
 	for _, o := range candidate {
 		if o.Provenance != "test" {
-			return Report{}, fmt.Errorf("candidate observation %q is not test provenance", o.TaskID)
+			return fmt.Errorf("candidate observation %q is not test provenance", o.TaskID)
 		}
 		key := o.TaskID + "\x00" + o.Stratum
 		if o.CorpusHash != corpusHash {
-			return Report{}, fmt.Errorf("corpus hash changed within comparison")
+			return fmt.Errorf("corpus hash changed within comparison")
 		}
 		if o.SourcePopulation != sourcePopulation {
-			return Report{}, fmt.Errorf("source population changed within comparison")
+			return fmt.Errorf("source population changed within comparison")
 		}
 		if seen[key] {
-			return Report{}, fmt.Errorf("duplicate candidate observation %q", o.TaskID)
+			return fmt.Errorf("duplicate candidate observation %q", o.TaskID)
 		}
 		seen[key] = true
 		b, ok := base[key]
@@ -98,25 +127,33 @@ func Compare(baseline, candidate []Observation) (Report, error) {
 			continue
 		}
 		if report.BaselineMethod != b.MethodHash || report.CandidateMethod != o.MethodHash {
-			return Report{}, fmt.Errorf("method hash changed within population")
+			return fmt.Errorf("method hash changed within population")
 		}
 		quality := b.Support == o.Support && b.Coverage == o.Coverage
 		report.Pairs = append(report.Pairs, Pair{TaskID: o.TaskID, Baseline: b, Candidate: o, EffortDelta: o.Effort - b.Effort, QualityEqual: quality})
 		report.MeanBaselineEffort += b.Effort
 		report.MeanCandidateEffort += o.Effort
 	}
-	sort.Slice(report.Pairs, func(i, j int) bool { return report.Pairs[i].TaskID < report.Pairs[j].TaskID })
+	return nil
+}
+
+func summarizePopulation(report *Report, baselineCount, candidateCount int) bool {
 	report.Population = len(report.Pairs)
 	if report.Population == 0 {
 		report.Reason = "no_paired_population"
-		return report, nil
+		return false
 	}
-	if report.Population != len(base) || report.Population != len(candidate) {
+	if report.Population != baselineCount || report.Population != candidateCount {
 		report.Reason = "incomplete_pairs"
-		return report, nil
+		return false
 	}
 	report.MeanBaselineEffort /= float64(report.Population)
 	report.MeanCandidateEffort /= float64(report.Population)
+	aggregateStrata(report)
+	return true
+}
+
+func aggregateStrata(report *Report) {
 	for _, pair := range report.Pairs {
 		s := report.Strata[pair.Baseline.Stratum]
 		s.Population++
@@ -135,17 +172,13 @@ func Compare(baseline, candidate []Observation) (Report, error) {
 		s.EffortReduced = s.MeanCandidateEffort < s.MeanBaselineEffort
 		report.Strata[stratum] = s
 	}
-	for _, pair := range report.Pairs {
+}
+
+func qualityPreserved(pairs []Pair) bool {
+	for _, pair := range pairs {
 		if !pair.QualityEqual {
-			report.Reason = "quality_regression"
-			return report, nil
+			return false
 		}
 	}
-	if report.MeanCandidateEffort >= report.MeanBaselineEffort {
-		report.Reason = "no_effort_improvement"
-		return report, nil
-	}
-	report.Accepted = true
-	report.Reason = "quality_preserved_effort_reduced"
-	return report, nil
+	return true
 }

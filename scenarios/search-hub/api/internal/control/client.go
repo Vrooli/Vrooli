@@ -26,7 +26,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/retry"
 
 	controlv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/control"
@@ -40,10 +39,7 @@ import (
 // sweep-tunable).
 var ErrNoControlPlane = errors.New("provider declares no control endpoint")
 
-// URLResolver resolves a scenario's live base URL at call-time. The production
-// implementation shells out to discovery per call (no caching) so a restarted,
-// re-ported provider is always reached at its current address — the same
-// backend cross-scenario resolution the routing + eval domains use.
+// URLResolver resolves a scenario through the same discovery policy as routing and eval.
 type URLResolver interface {
 	ResolveScenarioURL(ctx context.Context, scenarioID string) (baseURL string, err error)
 }
@@ -256,18 +252,4 @@ func isRetryable(err error) bool {
 	default:
 		return false
 	}
-}
-
-// DiscoveryResolver is the production URLResolver: it resolves a scenario's base
-// URL through api-core/discovery at call-time. Phase-6 wiring constructs one and
-// passes it to NewClient.
-type DiscoveryResolver struct{ r *discovery.Resolver }
-
-// NewDiscoveryResolver builds the production resolver.
-func NewDiscoveryResolver() *DiscoveryResolver {
-	return &DiscoveryResolver{r: discovery.NewResolver(discovery.ResolverConfig{})}
-}
-
-func (d *DiscoveryResolver) ResolveScenarioURL(ctx context.Context, scenarioID string) (string, error) {
-	return d.r.ResolveScenarioURLDefault(ctx, scenarioID)
 }

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"search-hub/internal/control"
+	"search-hub/internal/httpc"
 	"search-hub/internal/module"
 
 	"github.com/vrooli/api-core/schedule"
@@ -44,8 +45,8 @@ func moduleWithStore(store internalregistry.Store, logger *log.Logger, repoRoot 
 		Store:    store,
 		RepoRoot: repoRoot,
 		Logger:   logger,
-		Control:  control.NewClient(control.NewDiscoveryResolver()),
-		Probe:    HTTPProbe{Resolver: control.NewDiscoveryResolver(), Client: &http.Client{Timeout: 5 * time.Second}},
+		Control:  control.NewClient(httpc.ScenarioResolver{}),
+		Probe:    HTTPProbe{Resolver: httpc.ScenarioResolver{}, Client: &http.Client{Timeout: 5 * time.Second}},
 	}))
 	return module.Module{
 		Name: "registry",

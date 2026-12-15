@@ -22,7 +22,8 @@ type Candidate struct {
 // CandidateSet is one L0 candidate query's payload: the pages worth fetching
 // plus the engine-degradation signal that rode the underlying live search.
 type CandidateSet struct {
-	Candidates []Candidate
+	BudgetDeclined bool
+	Candidates     []Candidate
 	// DegradedEngines mirrors livesearch.SearchOutcome.DegradedEngines: the
 	// upstream engines that did not answer the candidate query. A weak L2
 	// synthesis with a non-empty list usually means partial inputs.
@@ -61,7 +62,7 @@ func (l LiveSearcher) Candidates(ctx context.Context, query string, topN int) (C
 			break
 		}
 	}
-	return CandidateSet{Candidates: cands, DegradedEngines: out.DegradedEngines}, nil
+	return CandidateSet{BudgetDeclined: out.BudgetDeclined, Candidates: cands, DegradedEngines: out.DegradedEngines}, nil
 }
 
 // runL2 executes the synchronous L2 pipeline: candidates -> fetch each ->
@@ -98,6 +99,8 @@ func (s *Service) runL2(ctx context.Context, query string, topN int, capture boo
 	var questionAssessments []ClaimAssessment
 	var claimsByQuestion map[string][]string
 	switch {
+	case candSet.BudgetDeclined:
+		syn = AbstainWith(ReasonSearchBudget)
 	case len(cands) == 0:
 		syn = AbstainWith(ReasonNoCandidates)
 	case len(docs) == 0:
@@ -244,75 +247,60 @@ func (s *Service) collectDocuments(ctx context.Context, cands []Candidate, maxEv
 	if workers <= 0 || workers > len(cands) {
 		workers = len(cands)
 	}
-	jobs := make(chan int)
-	results := make([]fetchedDocument, len(cands))
-	globalPermits := make(chan struct{}, s.fetchConcurrency)
-	hostPermits := map[string]chan struct{}{}
-	var hostMu sync.Mutex
-	hostPermit := func(rawURL string) chan struct{} {
-		host := strings.ToLower(rawURL)
-		if parsed, err := url.Parse(rawURL); err == nil && parsed.Hostname() != "" {
-			host = strings.ToLower(parsed.Hostname())
-		}
-		hostMu.Lock()
-		defer hostMu.Unlock()
-		if permit, ok := hostPermits[host]; ok {
-			return permit
-		}
-		permit := make(chan struct{}, s.fetchPerHostConcurrency)
-		hostPermits[host] = permit
+	results := s.fetchCandidates(ctx, cands, workers)
+	return s.retainFetchedDocuments(ctx, results, maxEvidenceBytes)
+}
+
+type fetchAdmission struct {
+	global  chan struct{}
+	mu      sync.Mutex
+	hosts   map[string]chan struct{}
+	perHost int
+}
+
+func newFetchAdmission(globalLimit, perHostLimit int) *fetchAdmission {
+	return &fetchAdmission{
+		global:  make(chan struct{}, globalLimit),
+		hosts:   make(map[string]chan struct{}),
+		perHost: perHostLimit,
+	}
+}
+
+func (a *fetchAdmission) hostPermit(rawURL string) chan struct{} {
+	host := strings.ToLower(rawURL)
+	if parsed, err := url.Parse(rawURL); err == nil && parsed.Hostname() != "" {
+		host = strings.ToLower(parsed.Hostname())
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if permit, ok := a.hosts[host]; ok {
 		return permit
 	}
-	acquire := func(permit chan struct{}) bool {
-		select {
-		case permit <- struct{}{}:
-			return true
-		case <-ctx.Done():
-			return false
-		}
+	permit := make(chan struct{}, a.perHost)
+	a.hosts[host] = permit
+	return permit
+}
+
+func acquireFetchPermit(ctx context.Context, permit chan struct{}) bool {
+	select {
+	case permit <- struct{}{}:
+		return true
+	case <-ctx.Done():
+		return false
 	}
+}
+
+func (s *Service) fetchCandidates(ctx context.Context, cands []Candidate, workers int) []fetchedDocument {
+	jobs := make(chan int)
+	results := make([]fetchedDocument, len(cands))
+	admission := newFetchAdmission(s.fetchConcurrency, s.fetchPerHostConcurrency)
 	var wg sync.WaitGroup
 	for i := 0; i < workers; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for {
-				index, ok := <-jobs
-				if !ok {
-					return
-				}
-				candidate := cands[index]
-				if !acquire(globalPermits) {
-					results[index].failure = &FetchFailure{URL: candidate.URL, Code: "cancelled", Message: "fetch cancelled before admission", Retryable: false}
-					continue
-				}
-				permit := hostPermit(candidate.URL)
-				if !acquire(permit) {
-					<-globalPermits
-					results[index].failure = &FetchFailure{URL: candidate.URL, Code: "cancelled", Message: "fetch cancelled while queued for host", Retryable: false}
-					continue
-				}
-				// Both the permit send and ctx.Done can become ready together.
-				// Recheck after admission so cancellation never turns queued work
-				// into a network request merely because select chose the permit.
-				if ctx.Err() != nil {
-					<-permit
-					<-globalPermits
-					results[index].failure = &FetchFailure{URL: candidate.URL, Code: "cancelled", Message: "fetch cancelled after admission", Retryable: false}
-					continue
-				}
-				text, receiptID, err := s.fetchCandidate(ctx, candidate)
-				<-permit
-				<-globalPermits
-				if err != nil {
-					results[index].failure = &FetchFailure{URL: candidate.URL, ReceiptID: receiptID, Code: "fetch_failed", Message: err.Error(), Retryable: ctx.Err() == nil}
-					continue
-				}
-				if strings.TrimSpace(text) == "" {
-					results[index].failure = &FetchFailure{URL: candidate.URL, Code: "empty_content", Message: "fetch returned no readable text"}
-					continue
-				}
-				results[index] = fetchedDocument{doc: Document{URL: candidate.URL, Title: candidate.Title, Text: text, ReceiptID: receiptID}, receipt: receiptID}
+			for index := range jobs {
+				results[index] = s.fetchAdmittedCandidate(ctx, cands[index], admission)
 			}
 		}()
 	}
@@ -326,6 +314,42 @@ enqueue:
 	}
 	close(jobs)
 	wg.Wait()
+	return results
+}
+
+func (s *Service) fetchAdmittedCandidate(ctx context.Context, candidate Candidate, admission *fetchAdmission) fetchedDocument {
+	if !acquireFetchPermit(ctx, admission.global) {
+		return failedFetch(candidate, "fetch cancelled before admission")
+	}
+	permit := admission.hostPermit(candidate.URL)
+	if !acquireFetchPermit(ctx, permit) {
+		<-admission.global
+		return failedFetch(candidate, "fetch cancelled while queued for host")
+	}
+	// Both the permit send and ctx.Done can become ready together. Recheck
+	// after admission so cancellation never turns queued work into a request.
+	if ctx.Err() != nil {
+		<-permit
+		<-admission.global
+		return failedFetch(candidate, "fetch cancelled after admission")
+	}
+	text, receiptID, err := s.fetchCandidate(ctx, candidate)
+	<-permit
+	<-admission.global
+	if err != nil {
+		return fetchedDocument{failure: classifyFailure(candidate.URL, receiptID, err, ctx.Err() == nil)}
+	}
+	if strings.TrimSpace(text) == "" {
+		return fetchedDocument{failure: &FetchFailure{URL: candidate.URL, Code: "empty_content", Message: "fetch returned no readable text"}}
+	}
+	return fetchedDocument{doc: Document{URL: candidate.URL, Title: candidate.Title, Text: text, ReceiptID: receiptID}, receipt: receiptID}
+}
+
+func failedFetch(candidate Candidate, message string) fetchedDocument {
+	return fetchedDocument{failure: &FetchFailure{URL: candidate.URL, Code: "cancelled", Message: message, Retryable: false}}
+}
+
+func (s *Service) retainFetchedDocuments(ctx context.Context, results []fetchedDocument, maxEvidenceBytes int) ([]Document, []string, []FetchFailure) {
 	var docs []Document
 	var receipts []string
 	var failures []FetchFailure

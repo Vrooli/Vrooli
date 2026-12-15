@@ -2,9 +2,10 @@ package routing
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"math"
 	"net/http"
-	"sort"
 	"strings"
 	"time"
 
@@ -44,54 +45,78 @@ func NewSharedReranker(chain aisearch.Reranker) *SharedReranker {
 	return &SharedReranker{chain: chain}
 }
 
-// Rerank converts Search Hub hits to shared rerank candidates, delegates to the
-// active shared reranker leg, and applies returned scores back onto the hits.
+type rerankPolicy struct {
+	preference               string
+	crossTimeout, llmTimeout time.Duration
+}
+
+// runReranker returns the leg that actually answered. Looking up the active
+// model after the call can start another probe or report a different leg.
+func runReranker(ctx context.Context, r Reranker, query string, candidates []*routingv1.SearchHit, policy rerankPolicy) ([]*routingv1.SearchHit, string, error) {
+	if shared, ok := r.(*SharedReranker); ok {
+		return shared.rank(ctx, query, candidates, policy)
+	}
+	hits, err := r.Rerank(ctx, query, candidates)
+	return hits, "", err
+}
+
 func (r *SharedReranker) Rerank(ctx context.Context, query string, candidates []*routingv1.SearchHit) ([]*routingv1.SearchHit, error) {
-	return r.rerankWithPreference(ctx, query, candidates, aisearch.RerankPreferenceCrossEncoderPreferred)
+	hits, _, err := r.rank(ctx, query, candidates, rerankPolicy{preference: aisearch.RerankPreferenceCrossEncoderPreferred})
+	return hits, err
 }
 
-// RerankWithPreference enforces the provider-declared cross-encoder policy
-// while retaining the normal chain behavior for preferred providers.
-func (r *SharedReranker) RerankWithPreference(ctx context.Context, query string, candidates []*routingv1.SearchHit, preference string) ([]*routingv1.SearchHit, error) {
-	return r.rerankWithPreference(ctx, query, candidates, preference)
-}
-
-func (r *SharedReranker) rerankWithPreference(ctx context.Context, query string, candidates []*routingv1.SearchHit, preference string) ([]*routingv1.SearchHit, error) {
-	if r == nil || r.chain == nil {
-		return nil, fmt.Errorf("reranker chain unavailable")
+func (r *SharedReranker) rank(ctx context.Context, query string, candidates []*routingv1.SearchHit, policy rerankPolicy) ([]*routingv1.SearchHit, string, error) {
+	if r == nil || r.chain == nil || strings.TrimSpace(query) == "" || len(candidates) == 0 {
+		return nil, "", errors.New("reranking requires a model, query and candidates")
 	}
-	if strings.TrimSpace(query) == "" {
-		return nil, fmt.Errorf("empty query")
+	active := r.chain
+	chain, selectable := active.(*aisearch.RerankerChain)
+	if selectable {
+		active = chain.ActiveWithPreference(ctx, policy.preference)
 	}
-	if len(candidates) == 0 {
-		return nil, fmt.Errorf("no candidates to rerank")
+	required := policy.preference == aisearch.RerankPreferenceCrossEncoderRequired
+	if active == nil || (required && !strings.HasPrefix(active.Name(), "cross")) {
+		return nil, "", errors.New("reranker chain unavailable")
 	}
 	shared := make([]aisearch.RerankCandidate, len(candidates))
 	for i, h := range candidates {
-		shared[i] = aisearch.RerankCandidate{
-			ID:   rerankCandidateKey(i, h.GetId()),
-			Text: rerankCandidateText(h),
+		shared[i] = aisearch.RerankCandidate{ID: rerankCandidateKey(i, h.GetId()), Text: rerankCandidateText(h)}
+	}
+	call := func(leg aisearch.Reranker) ([]aisearch.RerankScore, error) {
+		timeout := policy.crossTimeout
+		if strings.HasPrefix(leg.Name(), "llm:") {
+			timeout = policy.llmTimeout
 		}
-	}
-	var scores []aisearch.RerankScore
-	var err error
-	if policy, ok := r.chain.(interface {
-		RerankWithPreference(context.Context, string, []aisearch.RerankCandidate, string) ([]aisearch.RerankScore, error)
-	}); ok {
-		scores, err = policy.RerankWithPreference(ctx, query, shared, preference)
-	} else {
-		scores, err = r.chain.Rerank(ctx, query, shared)
-	}
-	if err != nil {
-		scores, err = r.retryAfterActiveFailure(ctx, query, shared, err, preference)
-		if err != nil {
+		callCtx := ctx
+		if timeout > 0 {
+			var cancel context.CancelFunc
+			callCtx, cancel = context.WithTimeout(ctx, timeout)
+			defer cancel()
+		}
+		if err := callCtx.Err(); err != nil {
 			return nil, err
 		}
+		scores, err := leg.Rerank(callCtx, query, shared)
+		if callCtx.Err() != nil {
+			return nil, callCtx.Err()
+		}
+		return scores, err
+	}
+	scores, err := call(active)
+	if err != nil && !errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil && !required && selectable {
+		if alternate := chain.ActiveUncached(ctx); alternate != nil && alternate.Name() != active.Name() {
+			active = alternate
+			scores, err = call(active)
+		}
+	}
+	if err != nil {
+		return nil, "", err
 	}
 	if len(scores) == 0 {
-		return nil, fmt.Errorf("reranker chain unavailable")
+		return nil, "", errors.New("reranker chain unavailable")
 	}
-	return applySharedRerank(candidates, scores), nil
+	ranked, err := applySharedRerank(candidates, shared, scores)
+	return ranked, active.Name(), err
 }
 
 // Available reports whether any shared chain leg is reachable.
@@ -101,62 +126,16 @@ func (r *SharedReranker) Available(ctx context.Context) bool {
 
 // ActiveName returns the shared chain's active leg name when exposed.
 func (r *SharedReranker) ActiveName(ctx context.Context) string {
-	return r.ActiveNameWithPreference(ctx, aisearch.RerankPreferenceCrossEncoderPreferred)
-}
-
-func (r *SharedReranker) ActiveNameWithPreference(ctx context.Context, preference string) string {
 	if r == nil || r.chain == nil {
 		return "none"
 	}
-	if named, ok := r.chain.(interface {
-		ActiveNameWithPreference(context.Context, string) string
-	}); ok {
-		active := named.ActiveNameWithPreference(ctx, preference)
-		return active
-	}
-	if named, ok := r.chain.(interface{ ActiveName(context.Context) string }); ok {
-		active := named.ActiveName(ctx)
-		return active
+	if chain, ok := r.chain.(*aisearch.RerankerChain); ok {
+		return chain.ActiveName(ctx)
 	}
 	if r.chain.Available(ctx) {
 		return r.chain.Name()
 	}
 	return "none"
-}
-
-func (r *SharedReranker) retryAfterActiveFailure(ctx context.Context, query string, candidates []aisearch.RerankCandidate, firstErr error, preference string) ([]aisearch.RerankScore, error) {
-	if preference == aisearch.RerankPreferenceCrossEncoderRequired {
-		return nil, firstErr
-	}
-	refreshable, ok := r.chain.(interface {
-		ActiveName(context.Context) string
-		ActiveUncached(context.Context) aisearch.Reranker
-	})
-	if !ok {
-		return nil, firstErr
-	}
-	before := refreshable.ActiveName(ctx)
-	active := refreshable.ActiveUncached(ctx)
-	if active == nil {
-		return nil, fmt.Errorf("%w; no fallback reranker available", firstErr)
-	}
-	after := active.Name()
-	if after == "" || after == "none" || after == before {
-		return nil, fmt.Errorf("%w; no alternate fallback reranker available", firstErr)
-	}
-	var scores []aisearch.RerankScore
-	var err error
-	if policy, ok := r.chain.(interface {
-		RerankWithPreference(context.Context, string, []aisearch.RerankCandidate, string) ([]aisearch.RerankScore, error)
-	}); ok {
-		scores, err = policy.RerankWithPreference(ctx, query, candidates, preference)
-	} else {
-		scores, err = r.chain.Rerank(ctx, query, candidates)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("%w; fallback %s failed: %v", firstErr, after, err)
-	}
-	return scores, nil
 }
 
 func rerankCandidateText(h *routingv1.SearchHit) string {
@@ -180,44 +159,43 @@ func rerankCandidateText(h *routingv1.SearchHit) string {
 	return strings.Join(parts, "\n")
 }
 
-func applySharedRerank(candidates []*routingv1.SearchHit, scores []aisearch.RerankScore) []*routingv1.SearchHit {
-	scoreByID := make(map[string]float64, len(scores))
-	scoredByID := make(map[string]bool, len(scores))
+var errInvalidRerankScores = errors.New("reranker returned duplicate, foreign or invalid scores")
+
+// The LLM may omit candidates. Keep them after scored hits and reject malformed
+// output before publishing any score into the provider groups.
+func applySharedRerank(candidates []*routingv1.SearchHit, shared []aisearch.RerankCandidate, scores []aisearch.RerankScore) ([]*routingv1.SearchHit, error) {
+	positions := make(map[string]int, len(shared))
+	for i, candidate := range shared {
+		positions[candidate.ID] = i
+	}
+	values := make([]float64, len(candidates))
 	for _, s := range scores {
-		scoreByID[s.ID] = s.Score
-		scoredByID[s.ID] = true
-	}
-	type rankedHit struct {
-		hit    *routingv1.SearchHit
-		score  float64
-		scored bool
-		order  int
-	}
-	ranked := make([]rankedHit, len(candidates))
-	for i, h := range candidates {
-		score, scored := scoreByID[rerankCandidateKey(i, h.GetId())]
-		if scored {
-			h.RerankScore = score
+		i, ok := positions[s.ID]
+		if !ok || math.IsNaN(s.Score) || s.Score < 0 || s.Score > 1 {
+			return nil, errInvalidRerankScores
 		}
-		ranked[i] = rankedHit{hit: h, score: score, scored: scored, order: i}
+		delete(positions, s.ID)
+		values[i] = s.Score
 	}
-	sort.SliceStable(ranked, func(i, j int) bool {
-		if ranked[i].scored != ranked[j].scored {
-			return ranked[i].scored
-		}
-		if ranked[i].scored && ranked[i].score != ranked[j].score {
-			return ranked[i].score > ranked[j].score
-		}
-		if ranked[i].hit.GetScore() != ranked[j].hit.GetScore() {
-			return ranked[i].hit.GetScore() > ranked[j].hit.GetScore()
-		}
-		return ranked[i].order < ranked[j].order
-	})
-	out := make([]*routingv1.SearchHit, len(ranked))
-	for i, item := range ranked {
-		out[i] = item.hit
+	if len(positions) == 0 {
+		return applyRerank(candidates, values), nil
 	}
-	return out
+	// A zero from the model is distinct from an omitted score.
+	ranked := make([]*routingv1.SearchHit, len(candidates))
+	scored, omitted := 0, len(scores)
+	for i, hit := range candidates {
+		hit.RerankScore = values[i]
+		if _, missing := positions[shared[i].ID]; missing {
+			ranked[omitted] = hit
+			omitted++
+		} else {
+			ranked[scored] = hit
+			scored++
+		}
+	}
+	sortRerankedHits(ranked[:scored])
+	sortRerankedHits(ranked[scored:])
+	return ranked, nil
 }
 
 // rerankCandidateKey is intentionally positional. A provider may return

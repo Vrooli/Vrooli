@@ -226,13 +226,14 @@ func TestRunL3PropagatesTypedEvidencePolicyAndQuestions(t *testing.T) {
 // recordingSearcher captures the topN the service actually used so the
 // schema test can pin the 1..10 clamp end-to-end through the endpoint.
 type recordingSearcher struct {
+	declined bool
 	cands    []internalresearch.Candidate
 	lastTopN int
 }
 
 func (r *recordingSearcher) Candidates(_ context.Context, _ string, topN int) (internalresearch.CandidateSet, error) {
 	r.lastTopN = topN
-	return internalresearch.CandidateSet{Candidates: r.cands}, nil
+	return internalresearch.CandidateSet{Candidates: r.cands, BudgetDeclined: r.declined}, nil
 }
 
 // TestRunL2SchemaValidation [REQ:REQ-P1-001] pins the L2 endpoint schema:
@@ -291,12 +292,27 @@ func TestRunL2SchemaValidation(t *testing.T) {
 		require.LessOrEqual(t, len(resp.Msg.Excerpts[0].Excerpt), 800, "excerpts are transport-capped")
 	})
 
+	t.Run("governor refusal is not a browser fallback", func(t *testing.T) {
+		h := handler.NewConnectHandler(*newHandler(newSvc(&recordingSearcher{declined: true})))
+		resp, err := h.RunL2(t.Context(), connect.NewRequest(&researchv1.RunL2Request{Query: "q"}))
+		require.NoError(t, err)
+		require.Len(t, resp.Msg.Recovery, 1)
+		require.Equal(t, "wait", resp.Msg.Recovery[0].Action)
+		require.Empty(t, resp.Msg.Recovery[0].Skill)
+	})
 	t.Run("abstention carries the machine-readable reason", func(t *testing.T) {
 		h := handler.NewConnectHandler(*newHandler(newSvc(&recordingSearcher{}))) // zero candidates
 		resp, err := h.RunL2(context.Background(), connect.NewRequest(&researchv1.RunL2Request{Query: "q", TopN: 1}))
 		require.NoError(t, err)
 		require.True(t, resp.Msg.Abstained)
 		require.Equal(t, "no_candidates", resp.Msg.AbstainReason)
+		require.Len(t, resp.Msg.Recovery, 1)
+		require.Empty(t, resp.Msg.Recovery[0].Url)
+		require.Equal(t, "source_discovery", resp.Msg.Recovery[0].Action)
+		require.Equal(t, "browser-agent-access", resp.Msg.Recovery[0].Skill)
+		answer, err := h.Answer(t.Context(), connect.NewRequest(&researchv1.AnswerRequest{Query: "public question", Effort: "l2"}))
+		require.NoError(t, err)
+		require.Equal(t, resp.Msg.Recovery, answer.Msg.Recovery)
 		require.Empty(t, resp.Msg.Excerpts)
 	})
 }

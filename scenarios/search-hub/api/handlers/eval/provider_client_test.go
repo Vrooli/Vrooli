@@ -173,3 +173,12 @@ func readRequestBody(t *testing.T, req *http.Request) string {
 	}
 	return buf.String()
 }
+
+func TestDeclaredIndexTimestampCannotBorrowUnrelatedEvidence(t *testing.T) {
+	for _, payload := range []string{
+		`{"last_indexed_at":"2026-08-13T11:34:20Z"}`,
+		`{"last_indexed_at":"2026-08-13T11:34:20Z","metrics":{"rebuilt":"broken"}}`,
+	} {
+		require.True(t, parseIndexTimestamp([]byte(payload), "metrics.rebuilt").IsZero())
+	}
+}

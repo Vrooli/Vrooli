@@ -2,10 +2,20 @@ package routing
 
 import (
 	"context"
+	"slices"
 
 	registryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/registry"
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing"
 )
+
+type federationJoinKey struct{}
+
+// WithFederationJoin lets a request with an independently authenticated
+// provider wait for that work before releasing protected local evidence.
+// The router never receives the other provider's credentials or results.
+func WithFederationJoin(ctx context.Context, join func(context.Context)) context.Context {
+	return context.WithValue(ctx, federationJoinKey{}, join)
+}
 
 func (r *Router) providerExtension(providerID string) ProviderExtension {
 	for _, extension := range r.deps.ProviderExtensions {
@@ -28,13 +38,24 @@ func (r *Router) filterExtensionAutomatic(ctx context.Context, providers []*regi
 }
 
 func (r *Router) finalizeProviderExtensions(ctx context.Context, groups []*routingv1.ProviderResultGroup, parts []*queryPartState) {
-	finalizeCtx, cancel := context.WithTimeout(ctx, r.deps.PerProviderTimeout)
+	if len(r.deps.ProviderExtensions) == 0 {
+		return
+	}
+	finalizeCtx, cancel := federationContext(ctx, r.deps.PerProviderTimeout)
 	defer cancel()
 	for _, extension := range r.deps.ProviderExtensions {
-		if extension == nil {
+		if extension == nil || !slices.ContainsFunc(groups, func(g *routingv1.ProviderResultGroup) bool { return extension.Handles(g.GetProviderId()) }) {
 			continue
 		}
-		for _, finalized := range extension.Finalize(finalizeCtx, groups) {
+		// Even if admission expires, run the finalizer with the cancelled
+		// context so protected evidence is discarded before assembly.
+		slots := r.ownerSlots(ctx)
+		admitted := slots.acquire(finalizeCtx)
+		outcomes := extension.Finalize(finalizeCtx, groups)
+		if admitted {
+			slots.release()
+		}
+		for _, finalized := range outcomes {
 			for _, part := range parts {
 				if _, ok := part.providers[finalized.ProviderID]; !ok {
 					continue
@@ -44,11 +65,6 @@ func (r *Router) finalizeProviderExtensions(ctx context.Context, groups []*routi
 				for key := range part.hits {
 					if key.providerID == finalized.ProviderID {
 						delete(part.hits, key)
-					}
-				}
-				for key := range part.anonymousHits {
-					if key.providerID == finalized.ProviderID {
-						delete(part.anonymousHits, key)
 					}
 				}
 			}

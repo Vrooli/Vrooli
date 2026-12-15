@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
@@ -87,6 +88,7 @@ func ledgerProof(ctx context.Context) http.Header {
 // Adapter owns Source Ledger provider access. It uses private owner ingress or
 // a trusted loopback destination and never follows a registry-supplied URL.
 type Adapter struct {
+	files    filesconnect.FilesServiceClient
 	owner    *http.Client
 	shared   *http.Client
 	resolver routing.URLResolver
@@ -94,14 +96,32 @@ type Adapter struct {
 
 func New(resolver routing.URLResolver) *Adapter {
 	noRedirect := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	owner := &http.Client{Transport: localhttp.NewScenarioTransport(ledgerScenario, false), CheckRedirect: noRedirect}
 	return &Adapter{
-		owner:    &http.Client{Transport: localhttp.NewScenarioTransport(ledgerScenario, false), CheckRedirect: noRedirect},
+		owner:    owner,
+		files:    filesconnect.NewFilesServiceClient(owner, localhttp.BaseURL),
 		shared:   &http.Client{Transport: &http.Transport{DialContext: (&net.Dialer{}).DialContext, IdleConnTimeout: 90 * time.Second}, CheckRedirect: noRedirect},
 		resolver: resolver,
 	}
 }
 
 func (a *Adapter) Handles(id string) bool { return id == ledgerRecallID || id == ledgerFilesID }
+
+// The recall and files APIs have different selectors. Never turn a
+// selector that one cannot represent into an unrestricted read.
+func ledgerScope(id string, scope aisearch.Scope) (string, bool) {
+	switch id {
+	case ledgerRecallID:
+		return scope.Value, scope.Kind == aisearch.ScopeGlobal || scope.Kind == aisearch.ScopeScenario
+	case ledgerFilesID:
+		if scope.Kind == aisearch.ScopeGlobal {
+			return "", true
+		}
+		topic, ok := strings.CutPrefix(strings.TrimSuffix(scope.Value, "/"), "topics/")
+		return topic, scope.Kind == aisearch.ScopePath && ok && topic != "." && fs.ValidPath(topic) && !strings.ContainsAny(topic, "/\\")
+	}
+	return "", false
+}
 
 func ledgerCanSearch(ctx context.Context, id string, scope aisearch.Scope) bool {
 	return localhttp.IsOwner(ctx) || (id == ledgerRecallID && scope.Kind == aisearch.ScopeScenario && len(ledgerProof(ctx)) > 0)
@@ -113,7 +133,8 @@ func (a *Adapter) BeginQuery(ctx context.Context, _ string) context.Context {
 
 func (a *Adapter) AllowAutomatic(ctx context.Context, id, scope string) bool {
 	parsed, err := aisearch.ParseScope(scope)
-	return err == nil && ledgerCanSearch(ctx, id, parsed)
+	_, supported := ledgerScope(id, parsed)
+	return err == nil && supported && ledgerCanSearch(ctx, id, parsed)
 }
 
 func ledgerProviderPath(id string) string {
@@ -149,6 +170,10 @@ func (a *Adapter) Search(ctx context.Context, d *registryv1.ProviderDescriptor, 
 		return ledgerDegraded(group, "corpus_access_required", "Source Ledger search needs private owner ingress or caller proof for an explicit scenario scope.", false)
 	}
 
+	selector, supported := ledgerScope(id, parsed)
+	if !supported {
+		return ledgerDegraded(group, "corpus_scope_unsupported", "Source Ledger cannot search this corpus within the requested scope.", false)
+	}
 	client, base := a.owner, localhttp.BaseURL
 	private := localhttp.IsOwner(ctx)
 	if !private {
@@ -169,9 +194,12 @@ func (a *Adapter) Search(ctx context.Context, d *registryv1.ProviderDescriptor, 
 		Query string `json:"query"`
 		Limit int32  `json:"limit"`
 		Scope string `json:"scope,omitempty"`
+		Topic string `json:"topic,omitempty"`
 	}{Query: query, Limit: limit}
 	if id == ledgerRecallID {
-		payload.Scope = parsed.Value
+		payload.Scope = selector
+	} else {
+		payload.Topic = selector
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -211,14 +239,27 @@ func (a *Adapter) Search(ctx context.Context, d *registryv1.ProviderDescriptor, 
 	if id == ledgerRecallID {
 		reads, _ := ctx.Value(ledgerReadSetKey{}).(*ledgerReadSet)
 		if reads != nil {
-			revision := response.Header.Get(ledgerRevisionHeader)
-			if revision == "" {
-				return ledgerDegraded(group, "corpus_revision_unavailable", "Source Ledger did not report a corpus access revision.", true)
+			revision := singleRevision(response.Header, ledgerRevisionHeader)
+			projection := singleRevision(response.Header, ledgerRecallRevisionHeader)
+			if revision == "" || projection == "" {
+				return ledgerDegraded(group, "corpus_revision_unavailable", "Source Ledger did not confirm both corpus access and recall revisions.", true)
 			}
-			reads.record(ledgerRead{client: client, base: base, scope: payload.Scope, revision: revision})
+			reads.record(ledgerRead{client: client, base: base, scope: payload.Scope, revision: revision, projection: projection})
 		}
 	}
-	return routing.MapProviderGroup(group, d, responseBody, limit)
+	mapped := routing.MapProviderGroup(group, d, responseBody, limit)
+	expectedScope := payload.Scope
+	if id == ledgerRecallID && expectedScope == "" {
+		// Source Ledger normalizes an omitted selector to personal memory.
+		expectedScope = "agent-memory"
+	}
+	for _, hit := range mapped.GetHits() {
+		if expectedScope != "" && hit.GetMetadata().GetFields()["scope"].GetStringValue() != expectedScope ||
+			payload.Topic != "" && (!fs.ValidPath(hit.GetId()) || !strings.HasPrefix(hit.GetId(), "topics/"+payload.Topic+"/")) {
+			return ledgerDegraded(&routingv1.ProviderResultGroup{ProviderId: id}, "corpus_scope_mismatch", "Source Ledger could not confirm the requested scope.", false)
+		}
+	}
+	return mapped
 }
 
 func ledgerDegraded(group *routingv1.ProviderResultGroup, reason, detail string, retryable bool) *routingv1.ProviderResultGroup {
@@ -230,17 +271,34 @@ func ledgerDegraded(group *routingv1.ProviderResultGroup, reason, detail string,
 
 func (a *Adapter) Finalize(ctx context.Context, groups []*routingv1.ProviderResultGroup) []routing.ProviderFinalization {
 	reads, _ := ctx.Value(ledgerReadSetKey{}).(*ledgerReadSet)
-	if reads == nil {
-		return nil
+	var invalid []routing.ProviderFinalization
+	for _, g := range groups {
+		id := g.GetProviderId()
+		switch id {
+		case ledgerRecallID:
+			if g.GetDegraded() && len(g.GetHits()) == 0 && g.GetCount() == 0 && g.GetCoverage() == nil && g.GetNextCursor() == "" {
+				continue
+			}
+			if reads != nil && reads.released(ctx) {
+				continue
+			}
+		case ledgerFilesID:
+			if len(g.GetHits()) == 0 || a.filesCurrent(ctx, g) {
+				continue
+			}
+		default:
+			continue
+		}
+		const reason = "corpus_revision_changed"
+		g.Reset()
+		g.ProviderId = id
+		ledgerDegraded(g, reason, "Source Ledger could not confirm the corpus revision at release.", true)
+		invalid = append(invalid, routing.ProviderFinalization{ProviderID: id, Reason: reason})
 	}
-	invalid := fenceRelease(ctx, reads, groups)
-	if invalid {
-		return []routing.ProviderFinalization{{ProviderID: ledgerRecallID, Reason: "corpus_revision_changed"}}
-	}
-	return nil
+	return invalid
 }
 
-func (a *Adapter) PreserveGrouping(id string) bool { return id == ledgerRecallID }
+func (a *Adapter) PreserveGrouping(id string) bool { return a.Handles(id) }
 
 func (a *Adapter) AllowTelemetry(id string) bool { return !a.Handles(id) }
 

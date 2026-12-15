@@ -7,9 +7,9 @@ import (
 	"strings"
 
 	aisearchpkg "github.com/vrooli/ai-go/search"
+	"github.com/vrooli/api-core/hostedsearch"
 	"web-search/internal/httpc"
 	"web-search/internal/livesearch"
-	"web-search/internal/livesearch/hosted"
 	"web-search/internal/livesearch/searxng"
 )
 
@@ -34,21 +34,14 @@ func liveProviderByNameWithDoer(name string, getenv environmentLookup, doer http
 	switch name {
 	case "searxng":
 		return searxng.NewClient(getenv("SEARXNG_URL"), doer), nil
-	case "exa":
-		key := strings.TrimSpace(getenv("EXA_API_KEY"))
-		if key == "" {
-			return nil, fmt.Errorf("exa requires EXA_API_KEY")
-		}
-		return hosted.NewExa(key, doer), nil
-	case "firecrawl":
-		key := strings.TrimSpace(getenv("FIRECRAWL_API_KEY"))
-		if key == "" {
-			return nil, fmt.Errorf("firecrawl requires FIRECRAWL_API_KEY")
-		}
-		return hosted.NewFirecrawl(key, doer), nil
-	default:
+	case "firecrawl-keyless":
+		return hostedsearch.NewFirecrawlKeyless(doer)
+	}
+	env, ok := hostedsearch.KeyEnv(name)
+	if !ok {
 		return nil, fmt.Errorf("unknown live search provider %q", name)
 	}
+	return hostedsearch.Keyed(name, getenv(env), doer)
 }
 
 // configuredLiveProvider selects one primary upstream. Hosted providers are
@@ -61,7 +54,7 @@ func configuredLiveProviderWithDoer(getenv environmentLookup, doer httpc.Doer) (
 	return liveProviderByNameWithDoer(selectedLiveProviderName(getenv), getenv, doer)
 }
 
-// explicitLiveProviders constructs only named, credentialed hosted providers.
+// explicitLiveProviders constructs only explicitly named hosted providers.
 // SearXNG is the always-present base unless selected as the primary provider;
 // hosted calls require an explicit list to avoid accidental paid requests.
 func explicitLiveProviders(getenv environmentLookup) (map[string]livesearch.Provider, []error) {
@@ -125,15 +118,15 @@ func defaultFindingsTuning() aisearchpkg.TuningConfig {
 // loadFindingsTuning reads the findings provider's tuning from the scenario's
 // .vrooli/search.json (the SSOT) when it exists, falling back to the code
 // default so the API boots before the federation provider block is authored.
-func loadFindingsTuning(searchJSONPath, providerID string) aisearchpkg.TuningConfig {
+func loadFindingsTuning(searchJSONPath, providerID string, logger *log.Logger) aisearchpkg.TuningConfig {
 	file, err := aisearchpkg.LoadSearchFile(searchJSONPath)
 	if err != nil {
-		log.Printf("[web-search] search.json not loaded (%v); using default findings tuning", err)
+		logger.Printf("[web-search] search.json not loaded (%v); using default findings tuning", err)
 		return defaultFindingsTuning()
 	}
 	provider, ok := file.Provider(providerID)
 	if !ok {
-		log.Printf("[web-search] provider %q absent from search.json; using default findings tuning", providerID)
+		logger.Printf("[web-search] provider %q absent from search.json; using default findings tuning", providerID)
 		return defaultFindingsTuning()
 	}
 	return provider.ResolvedTuning()

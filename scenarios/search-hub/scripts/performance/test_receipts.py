@@ -13,6 +13,7 @@ import importlib.util
 import io
 import json
 import sys
+import subprocess
 import tempfile
 import unittest
 import math
@@ -33,11 +34,12 @@ def load_tool(module_name: str, filename: str):
     return module
 
 
+observations = load_tool("observations", "observations.py")
 measure = load_tool("sh4_measure", "measure.py")
 scope_receipts = load_tool("scope_receipts", "scope_receipts.py")
 run_telemetry = load_tool("run_telemetry", "run_telemetry.py")
 stage_telemetry = load_tool("stage_telemetry", "stage_telemetry.py")
-compare = load_tool("sh4_compare", "compare.py")
+compare = load_tool("compare", "compare.py")
 manifest = load_tool("sh4_manifest", "manifest.py")
 
 
@@ -150,7 +152,11 @@ class ReceiptContractTests(unittest.TestCase):
                 "run_ended_at_unix_ms": start + 1000,
                 "started_at_unix_ms": start + 100,
                 "ended_at_unix_ms": start + 900,
-                "cases": [{"case_id": "case-1", "query_sha256": query_hash}],
+                "timeout_s": 40,
+                "cases": [{"case_id": "case-1", "query_sha256": query_hash,
+                           "request_sha256": sha("frozen request"), "traffic_class": "automatic",
+                           "wall_ms": 40 if arm == "baseline" else 32, "exit_code": 0,
+                           "json_response": True, "latencyMs": 30 if arm == "baseline" else 25}],
                 "cgroup_group_patterns": group_pattern,
                 "cgroup_groups": {"api": {"available": True, "cpu_ms": 100 if arm == "baseline" else candidate_cpu,
                                               "peak_memory_current_bytes_sum": 10000 if arm == "baseline" else 8500},
@@ -159,10 +165,9 @@ class ReceiptContractTests(unittest.TestCase):
                 "cache_tokens_and_grades": {"search_hub_cache": {"available": True, "resolver_cache_hit_delta": 1},
                                              "ai_gateway_tokens": {"available": True, "input_tokens": 12}},
                 "telemetry_scope": {"cache": "rolling-window; not run-attributed", "tokens": "scenario-window; not request-attributed"},
-                "latency_ms": {"p50": 25 if arm == "baseline" else 20, "p95": 40 if arm == "baseline" else 32, "max": 60, "n": 1},
-                "api_response_latency_ms": {"p50": 18 if arm == "baseline" else 15, "p95": 30 if arm == "baseline" else 25, "max": 44, "n": 1},
                 "idle_seconds": None,
             }
+            body.update(observations.summaries(body["cases"]))
             return write_json(pair_dir / f"{arm}.json", body)
 
         query_hash = sha("case query")
@@ -588,6 +593,7 @@ class ReceiptContractTests(unittest.TestCase):
 
     def test_task_and_part_cpu_floors_are_independently_gated(self) -> None:
         rows = [{"receipt_id": f"task-floor-{index}", "baseline_acceptance_nonregression": True,
+                 "observations": {"all_calls_succeeded": True},
                  "budget_metrics": {"cpu_part": (100.0, 70.0), "cpu_task": (100.0, 90.0),
                                     "peak_memory": (1000.0, 800.0), "client_p95": (10.0, 9.0),
                                     "api_p95": (8.0, 7.0)}} for index in range(3)]
@@ -599,6 +605,7 @@ class ReceiptContractTests(unittest.TestCase):
 
     def test_client_p95_floor_requires_task_quality_gate_and_paired_uncertainty(self) -> None:
         rows = [{"receipt_id": f"latency-floor-{index}", "baseline_acceptance_nonregression": True,
+                 "observations": {"all_calls_succeeded": True},
                  "budget_metrics": {"cpu_part": (100.0, 90.0), "cpu_task": (100.0, 90.0),
                                     "peak_memory": (1000.0, 900.0), "client_p95": (100.0, 60.0),
                                     "api_p95": (80.0, 55.0)}} for index in range(3)]
@@ -694,6 +701,13 @@ class ReceiptContractTests(unittest.TestCase):
         duplicate.write_text('{"receipt_id":"first","receipt_id":"second"}')
         with self.assertRaisesRegex(ValueError, "duplicate JSON field"):
             scope_receipts.read_scope_receipt(duplicate)
+
+    def test_compare_rejects_fixed_arrivals_even_without_drops(self):
+        inputs = self.make_pair("concurrent", 1)["inputs"]
+        path = inputs["candidate_report"]
+        write_json(path, dict(json.loads(path.read_text()), fixed_arrivals={"missed": 0}))
+        with self.assertRaises(SystemExit):
+            self.call_compare(*inputs.values(), self.root / "bad-pair.json")
 
     def test_compare_rejects_query_hash_mismatch(self) -> None:
         # The comparator must reject before writing an output receipt.
@@ -893,6 +907,14 @@ class ReceiptContractTests(unittest.TestCase):
         with mock.patch.object(manifest, "read_json", side_effect=manifest_reader):
             self.call_manifest(plan, bundle_path)
             self.verify_manifest_bundle(plan, bundle_path)
+            stage_policy["keys"][0]["reviewer_ids"] = ["other-a", "other-b"]
+            with mock.patch.object(compare, "read_json", side_effect=compare_reader):
+                comparison_path.unlink()
+                self.call_compare(input_paths["baseline_report"], input_paths["candidate_report"],
+                    input_paths["baseline_grade_receipt"], input_paths["candidate_grade_receipt"], comparison_path,
+                    (trace_paths["baseline"], trace_paths["candidate"]))
+            with self.assertRaises(SystemExit):
+                self.call_manifest(plan, self.root / "wrong-admission.json")
         bundle = json.loads(bundle_path.read_text())
         warm_rows = bundle["phase_receipts"]["warm"]
         integrated = next(row for row in warm_rows if row["run_id"] == "warm-1")
@@ -916,21 +938,72 @@ class ReceiptContractTests(unittest.TestCase):
                          "stage_latency_incomplete_or_unavailable")
         self.assertFalse(bundle["showcase_gate_matrix"]["performance_claim_allowed"])
 
-    def test_manifest_keeps_missing_latency_unavailable_and_quality_gate_blocks_floor(self) -> None:
+    def test_manifest_replays_saved_verdicts_and_measurements(self) -> None:
         plan = self.make_manifest_plan()
-        data = json.loads(plan.read_text())
-        receipt_path = Path(data["phase_receipts"]["warm"][0]["receipt"])
-        pair = json.loads(receipt_path.read_text())
-        pair["independent_grades"]["acceptance_nonregression_gate"] = False
-        pair["comparison"].pop("latency_ms", None)
-        write_json(receipt_path, pair)
-        output = self.root / "manifest.json"
-        self.call_manifest(plan, output)
-        warm = json.loads(output.read_text())["phase_budget_rollup"]["phases"]["warm"]
-        self.assertFalse(warm["metrics"]["cpu_per_accepted_part"]["confidence_floor_eligible"])
-        self.assertFalse(warm["metrics"]["cpu_per_accepted_part"]["conditional_threshold_met"])
-        self.assertEqual(warm["metrics"]["client_latency_p95"]["status"], "unavailable")
-        self.assertIn("missing or invalid", warm["metrics"]["client_latency_p95"]["reason"])
+        entry = json.loads(plan.read_text())["phase_receipts"]["warm"][0]
+        path = Path(entry["receipt"])
+        original = path.read_text()
+        for section, key in (("comparison", "latency_ms"), ("independent_grades", "acceptance_nonregression_gate"),
+                             ("resource_attribution", "peak_memory_bytes"), ("observations", "by_traffic_class")):
+            with self.subTest(key=key), self.assertRaises(SystemExit):
+                pair = json.loads(original)
+                pair[section][key] = False
+                write_json(path, pair)
+                self.call_manifest(plan, self.root / "manifest.json")
+
+    def test_manifest_separates_incomplete_api_timers_from_execution_failures(self) -> None:
+        plan = self.make_manifest_plan()
+        entry = json.loads(plan.read_text())["phase_receipts"]["warm"][0]
+        inputs = {name: Path(value) for name, value in entry["inputs"].items()}
+        report = json.loads(inputs["candidate_report"].read_text())
+        row = report["cases"][0]
+        del row["latencyMs"]
+        for failed in (False, True):
+            row["json_response"] = not failed
+            report.update(observations.summaries(report["cases"]))
+            write_json(inputs["candidate_report"], report)
+            path = Path(entry["receipt"])
+            path.unlink()
+            self.call_compare(inputs["baseline_report"], inputs["candidate_report"],
+                              inputs["baseline_grade_receipt"], inputs["candidate_grade_receipt"], path)
+            output = self.root / f"manifest-{failed}.json"
+            self.call_manifest(plan, output)
+            warm = json.loads(output.read_text())["phase_budget_rollup"]["phases"]["warm"]
+            self.assertEqual(warm["execution_complete"], not failed)
+            traffic = warm["by_traffic_class"][row["traffic_class"]]
+            self.assertEqual(traffic["new_failures"], int(failed))
+            self.assertEqual(traffic["scheduled"], warm["repeat_count"])
+            self.assertEqual(traffic["client_p95"]["status"] == "unavailable", failed)
+            self.assertTrue(warm["quality_gate_all_repeats"])
+            self.assertEqual(warm["metrics"]["api_latency_p95"]["status"], "unavailable")
+            self.assertEqual(warm["metrics"]["client_latency_p95"]["status"] == "unavailable", failed)
+            if failed:
+                self.assertEqual(warm["metrics"]["cpu_per_accepted_task"]["status"], "unavailable")
+                pair = json.loads(path.read_text())
+                self.assertEqual(pair["resource_attribution"]["floor_status"], "ineligible_failed_calls")
+                self.assertEqual(pair["observations"]["by_traffic_class"][row["traffic_class"]]["new_failures"], 1)
+
+    def test_ordered_request_identity_and_summary_integrity(self) -> None:
+        base = json.loads(self.make_pair("warm", 1)["inputs"]["baseline_report"].read_text())
+        base["cases"].append(dict(base["cases"][0], case_id="private-second-case"))
+        base["workload"]["cases"] = 2
+        base.update(observations.summaries(base["cases"]))
+        paired = observations.paired_observations(base, base)
+        self.assertNotIn("private-second-case", json.dumps(paired))
+        for key, value in (("traffic_class", "private"), ("request_sha256", "e"*64),
+                           ("exit_code", 1), ("wall_ms", float("nan")), ("case_id", "private-second-case"),
+                           ("timeout_s", 1), ("order", None), ("successful_calls", True)):
+            candidate = json.loads(json.dumps(base))
+            if key == "timeout_s":
+                candidate[key] = value
+            elif key == "order":
+                candidate["cases"].reverse()
+            elif key == "successful_calls":
+                candidate["counts"][key] = value
+            else:
+                candidate["cases"][0][key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                observations.paired_observations(base, candidate)
 
     def test_manifest_rejects_stage_ratio_without_signed_source_receipts(self) -> None:
         plan = self.make_manifest_plan()
@@ -1143,6 +1216,118 @@ class ReceiptContractTests(unittest.TestCase):
         self.assertFalse(summary["showcase_gate_matrix"]["performance_claim_allowed"])
         self.assertEqual(summary["showcase_gate_matrix"]["status"], "incomplete_or_blocked")
         self.assertIn("approved matched-load showcase review", summary["required_review"][-1])
+
+
+class TimingTests(unittest.TestCase):
+    def test_arrival_schedule_requires_explicit_ordered_offsets(self):
+        for offsets in ([], [1], [False], [0, None], [0, 2, 1], [0, -1], [0, 1.2]):
+            with self.assertRaises(ValueError):
+                measure.arrival_schedule([dict(arrival_ms=x) for x in offsets], True)
+        with self.assertRaises(ValueError):
+            measure.arrival_schedule([dict(arrival_ms=0)], False)
+
+    def test_fixed_burst_keeps_misses_and_recovers(self):
+        import time
+        cases = [dict(query="private", case_id=str(i), arrival_ms=x) for i, x in enumerate([0, 0, 250])]
+        def slow(args, case):
+            time.sleep(.04)
+            return dict(case_id=case["case_id"], wall_ms=40, json_response=True, exit_code=0 if case["case_id"]=="2" else None)
+        with mock.patch.object(measure, "run_case", slow):
+            rows = measure.replay_arrivals(mock.Mock(concurrency=1), cases, measure.arrival_schedule(cases, True))
+        stats = measure.arrival_summary(rows)
+        self.assertEqual((stats["scheduled"], stats["started"], stats["missed"], stats["failed_after_start"]), (3, 2, 1, 1))
+        self.assertTrue(rows[1]["missed_arrival"])
+        self.assertNotIn("wall_ms", rows[1])
+        self.assertNotIn("private", json.dumps(rows))
+        self.assertGreaterEqual(rows[2]["start_us"], 250000)
+        self.assertGreaterEqual(stats["drain_us"], 40000)
+        group = measure.timing_by_class(rows)["unclassified"]
+        self.assertEqual((group["missed"], group["failed"]), (1, 1))
+        self.assertEqual(group["wall_ms"]["p99"], 40)
+
+    def test_recording_coverage_requires_one_explicit_outcome(self):
+        rows = [
+            dict(telemetry_outcome=measure.telemetry_outcome(headers), json_response=True, exit_code=0)
+            for headers in (["recorded"], ["dropped"], [], ["private"], ["recorded", "dropped"])
+        ]
+        rows.extend([dict(exit_code=None), dict(missed_arrival=True)])
+        report = measure.timing_by_class(rows)["unclassified"]
+        self.assertEqual(report["telemetry"], {
+            "attempted": 2, "recorded": 1, "dropped": 1, "unobserved": 4,
+        })
+        self.assertEqual(report["missed"], 1)
+        self.assertNotIn("private", json.dumps(rows))
+
+    def test_router_timing_is_paired_and_numeric_only(self):
+        header = ("proxy;desc=private, sh-setup;dur=7.000, sh-plan;dur=0.000, "
+                  "sh-retrieve;dur=11.000, sh-assemble;dur=0.000, sh-record;dur=19.125")
+        summary = {"latencyMs": "18"}
+        row = measure.server_timing(header, summary, 41)
+        self.assertEqual(row["outside_stages_us"], 3875)
+        self.assertNotIn("private", json.dumps(row))
+        stats = measure.timing_by_class([dict(row, wall_ms=41, json_response=True, exit_code=0), dict(wall_ms=9, exit_code=None)])["unclassified"]
+        self.assertEqual(stats["router_stages_us"]["record"]["p90"], 19125)
+        self.assertEqual(stats["stage_unpaired"], 1)
+        for value, status in [("", "missing"), ("sh-plan;dur=0.100", "incomplete"),
+                              (header + ", sh-plan;dur=0.100", "invalid"),
+                              (header.replace("7.000", "NaN"), "invalid"),
+                              (header.replace("11.000", "9.000"), "inconsistent")]:
+            self.assertEqual(measure.server_timing(value, summary, 41), {"timing_status": status})
+        self.assertEqual(measure.server_timing(header, summary, 36), {"timing_status": "inconsistent"})
+
+    def test_nearest_rank(self):
+        self.assertEqual(measure.distribution(list(range(20, 0, -1))),
+                         {"p50": 10, "p90": 18, "p95": 19, "p99": 20, "max": 20})
+
+    def test_residuals_pair_before_aggregation_and_keep_failures(self):
+        rows = [
+            dict(wall_ms=100, latency_ms="99", json_response=True, exit_code=0),
+            dict(wall_ms=90, latencyMs=1, json_response=True, exit_code=0),
+            dict(wall_ms=120, timed_out=True, exit_code=None),
+            dict(wall_ms=30, json_response=True, exit_code=0),
+        ]
+        result = measure.timing_by_class(rows)["unclassified"]
+        self.assertEqual(result["outside_router_timer_ms"]["p90"], 89)
+        self.assertEqual(result["wall_ms"]["p90"], 120)
+        self.assertEqual((result["scheduled"], result["failed"], result["paired"], result["unpaired"]), (4, 1, 2, 2))
+
+    def test_public_request_classes(self):
+        self.assertEqual(measure.traffic_class({"all": True, "group": "example"}), "exhaustive")
+        for flag in ("type", "group", "scope"):
+            self.assertEqual(measure.traffic_class({flag: "example"}), "scoped")
+        self.assertEqual(measure.traffic_class({}), "automatic")
+
+    def test_documented_isolated_entry_points(self):
+        with tempfile.TemporaryDirectory() as root:
+            for tool in ("measure.py", "compare.py", "manifest.py"):
+                with self.subTest(tool=tool):
+                    subprocess.run([sys.executable, "-I", str(HERE / tool), "--help"], cwd=root,
+                                   check=True, stdout=subprocess.DEVNULL, timeout=10)
+
+    def test_offline_report_preserves_denominators_and_equal_limits(self):
+        with tempfile.TemporaryDirectory() as root:
+            cases, report = Path(root) / "input", Path(root) / "output"
+            cases.write_text(json.dumps({"query": "synthetic sensitive text"}) + "\n")
+            argv = ["measure.py", "--phase", "warm", "--output", str(report), "--workload", str(cases)]
+            for option in ("run-id", "arm", "build-id", "corpus-snapshot-id", "fault-schedule-id",
+                           "state-receipt-id", "admission-receipt-id"):
+                argv.extend(["--" + option, "synthetic"])
+            def execute(args, case):
+                command = measure.command_for(args, case)
+                self.assertEqual(command[command.index("--limit") + 1], "5")
+                self.assertEqual(measure.connect_query_payload(case)["limit"], 5)
+                return dict(query_sha256="0"*64, case_id=case["case_id"], wall_ms=45, latency_ms="10", json_response=True, exit_code=0)
+            with mock.patch.object(sys, "argv", argv), mock.patch.object(measure, "run_case", execute), \
+                    mock.patch.object(measure, "gateway_snapshot", return_value={"available": False}), \
+                    mock.patch.object(measure, "cache_snapshot", return_value={"available": False}), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(measure.main(), 0)
+            self.assertNotIn("synthetic sensitive text", report.read_text())
+            result = json.loads(report.read_text())
+            self.assertGreater(result["timeout_s"], 0)
+            self.assertRegex(result["cases"][0]["request_sha256"], "^[0-9a-f]{64}$")
+            observations.checked_rows(result)
+            self.assertEqual(result["timing_by_class"]["automatic"]["outside_router_timer_ms"]["p90"], 35)
 
 
 if __name__ == "__main__":

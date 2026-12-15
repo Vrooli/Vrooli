@@ -267,3 +267,30 @@ func TestSubscriberRelayRespectsReleaseExpiryAndDoesNotRecurse(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "unavailable", response.Msg.GetDegradations()[0].GetReason())
 }
+
+func TestSubscriberRejectsStrategyOverrideBeforeEitherDispatch(t *testing.T) {
+	var calls atomic.Int32
+	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		calls.Add(1)
+		http.Error(w, "unexpected subscriber call", http.StatusBadGateway)
+	}))
+	t.Cleanup(host.Close)
+	provider, err := subscriber.FromEnvironment(func(key string) string {
+		if key == "SEARCH_HUB_SUBSCRIBER_HOST_URL" {
+			return host.URL
+		}
+		return ""
+	})
+	require.NoError(t, err)
+	local := &fakeRouter{out: &routingv1.QueryResponse{}}
+	server := subscriberServer(t, local, provider)
+	client := routingconnect.NewRoutingServiceClient(server.Client(), server.URL)
+	for _, types := range [][]string{{subscriber.ID}, {subscriber.ID, "doc"}} {
+		req := subscriberRequest("test-token", types...)
+		req.Msg.StrategyName = "lexical-fallback"
+		_, err = client.Query(t.Context(), req)
+		require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "types=%v", types)
+	}
+	require.Nil(t, local.lastReq)
+	require.Zero(t, calls.Load())
+}

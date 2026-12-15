@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
@@ -61,4 +62,27 @@ describe("Search Hub Connect query consumer", () => {
     expect(screen.getByText("Preserve a future request-part source")).toBeInTheDocument();
     expect(screen.getByText(/search\.partSourceUnknownValue/)).toBeInTheDocument();
   });
+});
+
+it("reserves evidence for each segment before filling remaining ranked slots", async () => {
+  const fixture = readFileSync(resolve(process.cwd(), "../api/handlers/routing/testdata/query-part-budget.json"), "utf8");
+  fetchMock.mockResolvedValueOnce(new Response(fixture, { headers: { "Content-Type": "application/json" } }));
+  const response = await runQuery({ query: "Build, check and deploy", types: [], all: false });
+  renderWithProviders(<SearchResults data={response} />);
+  for (const title of ["Shared guide", "Build command", "Check status", "Deploy workflow"]) {
+    expect(screen.getByText(title)).toBeInTheDocument();
+  }
+  expect(screen.queryByText("Extra guide")).not.toBeInTheDocument();
+  expect(screen.getByText(strings.search.omittedHits)).toHaveAttribute("data-omitted-count", "3");
+  const calls = fetchMock.mock.calls.length;
+  const user = userEvent.setup();
+  const toggle = screen.getByRole("button", { name: strings.search.expandReturned });
+  toggle.focus();
+  await user.keyboard("{Enter}");
+  expect(screen.getByText("Extra guide")).toBeInTheDocument();
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(toggle).toHaveFocus();
+  await user.keyboard("{Enter}");
+  expect(screen.queryByText("Extra guide")).not.toBeInTheDocument();
+  expect(fetchMock.mock.calls.length).toBe(calls);
 });

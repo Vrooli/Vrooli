@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/schedule"
 	"search-hub/internal/aigateway"
 )
@@ -65,7 +66,7 @@ type EmbeddingTelemetryProfile struct {
 // the Search Hub metrics owner. Record failures are best effort and never
 // change embedding behavior.
 type EmbeddingTelemetryStore struct {
-	db       SQLExecutor
+	db       database.SQLExecutor
 	clock    schedule.Clock
 	logger   *log.Logger
 	queue    chan embeddingTelemetryEvent
@@ -82,7 +83,7 @@ type embeddingTelemetryEvent struct {
 	ack chan struct{}
 }
 
-func NewEmbeddingTelemetryStore(db SQLExecutor, clock schedule.Clock, logger *log.Logger) *EmbeddingTelemetryStore {
+func NewEmbeddingTelemetryStore(db database.SQLExecutor, clock schedule.Clock, logger *log.Logger) *EmbeddingTelemetryStore {
 	if clock == nil {
 		clock = schedule.System()
 	}

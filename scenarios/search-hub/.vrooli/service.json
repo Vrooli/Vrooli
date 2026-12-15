@@ -129,32 +129,30 @@
       "ollama": {
         "type": "ollama",
         "enabled": true,
-        "required": true,
-        "startup_policy": "try_start",
-        "purpose": "Classifier (free query -> ranked provider types), LLM fallback reranker, and corpus-generation inversion. The router embeds nothing; embedding stays provider-side.",
-        "description": "Local LLMs for routing classification, best-effort rerank fallback, and corpus generation.",
-        "degraded_behavior": "TEI reranker down -> Ollama LLM rerank fallback; all rerank legs down -> by-provider grouping + degraded flag; classifier down -> explicit --type/--all still works. Both swappable behind interfaces.",
+        "required": false,
+        "startup_policy": "ignore",
+        "purpose": "Optional local models for semantic retrieval, reranking and evaluation corpus generation.",
+        "description": "Model-free routing remains available without local inference.",
+        "degraded_behavior": "Use lexical selection and preserve grouped provider results when model-based ranking is unavailable.",
         "model_roles": [
           "classify.routing",
           "rerank.llm_fallback"
-        ],
-        "supervision_precedence": "required"
+        ]
       },
       "qdrant": {
         "type": "qdrant",
         "enabled": true,
-        "required": true,
-        "startup_policy": "try_start",
-        "purpose": "Provider-owned dense and hybrid corpora use Qdrant; Search Hub observes its availability for dependency-aware readiness.",
-        "description": "Shared vector substrate required by dense provider leaves.",
-        "degraded_behavior": "Dense provider leaves become unavailable or circuit-open while the substrate is down; explicit routing remains honest and reports the dependency.",
-        "supervision_precedence": "required"
+        "required": false,
+        "startup_policy": "ignore",
+        "purpose": "Optional fleet description vectors and provider-owned dense retrieval.",
+        "description": "Vector storage for semantic search paths.",
+        "degraded_behavior": "Use bounded lexical selection when the description index is unavailable. Report provider failures on affected queries."
       },
       "reranker": {
         "type": "reranker",
         "enabled": true,
         "required": false,
-        "startup_policy": "try_start",
+        "startup_policy": "ignore",
         "description": "TEI cross-encoder primary for federation rerank.",
         "degraded_behavior": "Fall back to Ollama LLM rerank, then honest by-provider grouping."
       }

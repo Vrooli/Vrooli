@@ -181,6 +181,14 @@
       "category": "livesearch"
     },
     {
+      "id": "livesearch_search_bound",
+      "path": "/vrooli.web_search.v1.livesearch.LiveSearchService/SearchBound",
+      "method": "POST",
+      "summary": "Search with a saved provider connection",
+      "description": "Runs one budgeted owner-authorized search using a specific Integration Hub connection. Skips shared caching and default providers. The provider may charge for the query.",
+      "category": "livesearch"
+    },
+    {
       "id": "research_answer",
       "path": "/vrooli.web_search.v1.research.ResearchService/Answer",
       "method": "POST",

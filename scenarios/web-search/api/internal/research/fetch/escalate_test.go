@@ -107,3 +107,28 @@ func TestEscalatingFetcherCustomThreshold(t *testing.T) {
 	require.NoError(t, err)
 	require.Zero(t, browser.calls)
 }
+
+func TestRecoveryHonorsAccessAndAvailability(t *testing.T) {
+	for _, tc := range []struct {
+		access     research.SourceAccessStatus
+		status     int
+		useBrowser bool
+	}{
+		{research.SourceAccessRestricted, 403, false}, {research.SourceAccessRestricted, 200, false}, {research.SourceUnreachable, 429, false}, {research.SourceDestinationBlocked, 0, false}, {research.SourceUnreachable, 503, true},
+	} {
+		primary := &fakeLeg{err: &research.SourceFetchError{Access: tc.access, HTTPStatus: tc.status, Cause: errors.New("unavailable")}}
+		browser := &fakeLeg{text: "Rendered page"}
+		f := &fetch.EscalatingFetcher{HTTP: primary, Browser: browser}
+		_, err := f.Fetch(t.Context(), "https://example.org")
+		_, obsErr := f.FetchObservation(t.Context(), "https://example.org")
+		if tc.useBrowser {
+			require.NoError(t, err)
+			require.NoError(t, obsErr)
+			require.Equal(t, 2, browser.calls)
+		} else {
+			require.Error(t, err)
+			require.Error(t, obsErr)
+			require.Zero(t, browser.calls)
+		}
+	}
+}

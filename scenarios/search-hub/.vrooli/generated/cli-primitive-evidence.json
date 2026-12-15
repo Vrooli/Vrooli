@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "search-hub",
   "generator": "v1.0.0",
-  "manifest_hash": "f03d8a7d1f4d33a99f4baaa87908a960341e1be517c832b80c2090be3eeae91e",
+  "manifest_hash": "935895468f63c8cb480058ec182bed5c4ab1e98052dcd8d2fbcf131d33725f14",
   "commands": [
     {
       "path": "embedding apply-shadow",
@@ -219,6 +219,14 @@
       "group": "federation",
       "command": "status",
       "binding": "RoutingService.Status",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "insights embeddings",
+      "group": "insights",
+      "command": "embeddings",
+      "binding": "MetricsService.EmbeddingTelemetry",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },

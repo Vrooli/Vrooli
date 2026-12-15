@@ -1,6 +1,6 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-08-28T08:23:12-04:00"
+    "last_validated_at": "2026-12-15T01:23:42-05:00"
   },
   "requirements": [
     {
@@ -50,7 +50,7 @@
     {
       "id": "REQ-P0-014",
       "title": "Bounded provider-description retrieval",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-007",
       "category": "core",
       "description": "The router shall retrieve only a bounded provider-description shortlist through the shared embedding contract, persist descriptor vectors with model metadata, and name routing_index_unavailable when deterministic relevance-scored enumeration is used as the fallback.",
@@ -59,21 +59,21 @@
           "type": "test",
           "ref": "api/internal/routing/provider_index_test.go::TestEmbeddingDescriptionIndexShortlistsAndNamesOmissions",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "The index returns a bounded shortlist and records omitted providers."
         },
         {
           "type": "test",
           "ref": "api/internal/routing/provider_index_test.go::TestDescriptionIndexReembedsOnlyChangedDescriptorAndSurvivesRestart",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Persisted descriptor vectors are reused across restart and only changed descriptors are re-embedded."
         },
         {
           "type": "test",
           "ref": "api/internal/routing/provider_index_test.go::TestDescriptionIndexUnavailableUsesBoundedFallbackReason",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Unavailable embedding falls back with the stable routing_index_unavailable reason."
         }
       ]

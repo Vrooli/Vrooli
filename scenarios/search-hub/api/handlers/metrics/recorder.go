@@ -34,8 +34,8 @@ func NewTelemetryBridge(store internalmetrics.Store, logger *log.Logger) *Teleme
 var _ internalrouting.TelemetryRecorder = (*TelemetryBridge)(nil)
 
 // Record translates the router's TelemetrySample into a metrics.Sample and
-// persists it, swallowing (logging) any store error.
-func (b *TelemetryBridge) Record(ctx context.Context, s internalrouting.TelemetrySample) {
+// returns the store outcome for the timing observer.
+func (b *TelemetryBridge) Record(ctx context.Context, s internalrouting.TelemetrySample) error {
 	providerResults := make(map[string]internalmetrics.ProviderResult, len(s.ProviderResults))
 	for pid, provider := range s.ProviderResults {
 		providerResults[pid] = internalmetrics.ProviderResult{
@@ -73,6 +73,8 @@ func (b *TelemetryBridge) Record(ctx context.Context, s internalrouting.Telemetr
 		RerankerLeg:             s.RerankerLeg,
 		ResponseDegradeReason:   s.ResponseDegradeReason,
 	}); err != nil {
-		b.logger.Printf("metrics.TelemetryBridge.Record: %v", err)
+		b.logger.Printf("metrics.TelemetryBridge.Record failed (%T)", err)
+		return err
 	}
+	return nil
 }

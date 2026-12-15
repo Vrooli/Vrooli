@@ -1,7 +1,8 @@
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { StatusBadge } from "../findings/StatusBadge";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
+import { findingStatusProps } from "../findings/findingStatus";
 import { FindingStatus } from "@vrooli/proto-types/web-search/v1/findings/findings_pb";
 import type { FindingHit } from "@vrooli/proto-types/web-search/v1/findings/findings_pb";
 
@@ -26,7 +27,7 @@ export function FindingHitList({ hits }: { hits: FindingHit[] }) {
           >
             <div className="flex items-start justify-between gap-3">
               <p className="text-sm text-app-foreground">{finding?.claim ?? ""}</p>
-              <StatusBadge status={status} />
+              <StatusBadge {...findingStatusProps(status, t)} data-testid={selectors.findings.statusBadge} />
             </div>
             <p className="mt-2 text-xs text-app-muted-foreground">
               {t(strings.search.resultScore, { score: hit.score.toFixed(3) })}

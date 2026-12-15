@@ -1,6 +1,7 @@
 package routing
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -58,4 +59,57 @@ func TestCollapseDocumentHitsDoesNotCrossProviderGroups(t *testing.T) {
 	require.Len(t, got[1].GetHits(), 1)
 	require.EqualValues(t, 1, got[0].GetHits()[0].GetMergedCount())
 	require.EqualValues(t, 1, got[1].GetHits()[0].GetMergedCount())
+}
+
+func TestCategoryAloneNeverIdentifiesEvidence(t *testing.T) {
+	for _, blank := range []string{"", "   "} {
+		first := &routingv1.SearchHit{Type: "skill", Id: blank, Path: blank, Title: "first"}
+		second := &routingv1.SearchHit{Type: "skill", Id: blank, Path: blank, Title: "second"}
+		primary := []*routingv1.ProviderResultGroup{{ProviderId: "catalog", Hits: []*routingv1.SearchHit{first}}}
+		extra := []*routingv1.ProviderResultGroup{{ProviderId: "catalog", Hits: []*routingv1.SearchHit{second}}}
+		states := newQueryPartStates("compound", []string{"first", "second"}, nil)
+		recordQueryPartHits(states[0], primary, routingv1.SearchHitReference_RETRIEVAL_SOURCE_USER_QUERY)
+		recordQueryPartHits(states[1], extra, routingv1.SearchHitReference_RETRIEVAL_SOURCE_DERIVED_SEGMENT)
+		groups := collapseDocumentHits(mergeIntentHits(primary, extra, 2))
+		parts := queryPartEvidence(&routingv1.QueryResponse{Groups: groups}, states)
+		require.Len(t, groups[0].Hits, 2)
+		for i, part := range parts {
+			require.Len(t, part.Evidence, 1)
+			require.EqualValues(t, i, part.Evidence[0].GetHitIndex())
+		}
+	}
+}
+
+func BenchmarkCompoundEvidence(b *testing.B) {
+	base := make([]*routingv1.SearchHit, 120)
+	for i := range base {
+		base[i] = &routingv1.SearchHit{Type: "doc", Id: fmt.Sprint(i), Path: fmt.Sprintf("guides/%d", i/3), Score: float64(i)}
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		groups := []*routingv1.ProviderResultGroup{{ProviderId: "catalog", Hits: append([]*routingv1.SearchHit(nil), base...)}}
+		states := newQueryPartStates("compound", []string{"first", "second", "third"}, nil)
+		for _, state := range states {
+			recordQueryPartHits(state, groups, routingv1.SearchHitReference_RETRIEVAL_SOURCE_USER_QUERY)
+		}
+		parts := queryPartEvidence(&routingv1.QueryResponse{Groups: collapseDocumentHits(groups)}, states)
+		if len(parts[0].Evidence) != 40 {
+			b.Fatal("lost references")
+		}
+		for _, hit := range base {
+			hit.MergedCount = 0
+		}
+	}
+}
+
+func TestRerankCategoryAloneCannotSubstituteAnotherHit(t *testing.T) {
+	a := &routingv1.SearchHit{Type: "skill", Title: "first"}
+	b := &routingv1.SearchHit{Type: "skill", Title: "second"}
+	candidates := []*routingv1.SearchHit{a, b}
+	got, ok := reconcileRerankedCandidates(candidates, []*routingv1.SearchHit{b, a})
+	require.True(t, ok)
+	require.Same(t, b, got[0])
+	_, ok = reconcileRerankedCandidates(candidates, []*routingv1.SearchHit{a, {Type: "skill", Title: "invented"}})
+	require.False(t, ok)
 }

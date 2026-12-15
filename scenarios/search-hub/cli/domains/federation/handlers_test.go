@@ -106,3 +106,14 @@ func TestStatusReportDoesNotPresentRetiredClassifierAsFault(t *testing.T) {
 	require.Contains(t, joined, "retired, not down")
 	require.Contains(t, strings.Join(report.RetrievalHints, "\n"), "--explain")
 }
+
+func TestProviderStatusReportDoesNotClaimResolutionForUnreachableOwner(t *testing.T) {
+	payload, err := providerStatusCLIResponse(&routingv1.ProviderStatusResponse{
+		ProviderId: "skills.owner",
+		Health:     &routingv1.ProviderHealth{ProviderId: "skills.owner", Reachability: "scenario unreachable", Degraded: true, IndexAge: "unreported: provider unreachable"},
+	}, nil)
+	require.NoError(t, err)
+	report := (&handlers{}).providerStatusReport(nil, payload)
+	require.NotContains(t, strings.Join(report.Summary, " "), "resolved")
+	require.Contains(t, strings.Join(report.RetrievalHints, " "), "route is unreachable")
+}

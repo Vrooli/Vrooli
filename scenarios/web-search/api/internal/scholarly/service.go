@@ -21,6 +21,9 @@ const (
 	arxiv         = "arxiv"
 	openAlex      = "openalex"
 	delphi        = "delphi"
+	crossref      = "crossref"
+	dataCite      = "datacite"
+	europePMC     = "europepmc"
 	theoremSearch = "theoremsearch"
 	matlas        = "matlas"
 
@@ -40,11 +43,14 @@ const (
 var ErrInvalidInput = errors.New("invalid scholarly input")
 
 type Service struct {
-	doer      httpc.Doer
-	now       func() time.Time
-	arxivGate chan struct{}
-	arxivNext time.Time
-	slots     chan struct{}
+	doer          httpc.Doer
+	now           func() time.Time
+	arxivGate     chan struct{}
+	arxivNext     time.Time
+	crossrefPace  requestPace
+	dataCitePace  requestPace
+	europePMCPace requestPace
+	slots         chan struct{}
 }
 
 func NewService(doer httpc.Doer) *Service {
@@ -64,9 +70,17 @@ func (s *Service) SearchPapers(ctx context.Context, req *pb.SearchPapersRequest)
 	if err != nil {
 		return nil, err
 	}
-	providers, err := selectProviders(req.GetProvider(), arxiv, openAlex, delphi)
-	if err != nil {
-		return nil, err
+	provider := strings.TrimSpace(req.GetProvider())
+	var providers []string
+	if provider == "" {
+		// Keep the default federated route bounded; slower or domain-specific
+		// indexes remain available through explicit provider selection.
+		providers = []string{arxiv, openAlex, delphi}
+	} else {
+		providers, err = selectProviders(provider, arxiv, openAlex, delphi, crossref, dataCite, europePMC)
+		if err != nil {
+			return nil, err
+		}
 	}
 	dates, err := parseDates(req.GetPublishedFrom(), req.GetPublishedTo())
 	if err != nil {
@@ -79,10 +93,31 @@ func (s *Service) SearchPapers(ctx context.Context, req *pb.SearchPapersRequest)
 			return nil, fmt.Errorf("%w: enter a recognized arXiv category (for example math.NT)", ErrInvalidInput)
 		}
 	}
-	observations := observe(ctx, s, providers, paperSearchTimeout, func(ctx context.Context, provider string) ([]*pb.PaperCandidate, error) {
+	// Keep federated lookups responsive. An explicit retry has no other
+	// providers to wait on and may spend 3s in the arXiv pacing queue.
+	timeout := paperSearchTimeout
+	if len(providers) == 1 {
+		timeout = providerTimeout
+	}
+	observations := observe(ctx, s, providers, timeout, func(ctx context.Context, provider string) ([]*pb.PaperCandidate, error) {
 		switch provider {
 		case arxiv:
 			return s.arxivPapers(ctx, query, "", limit, dates, category)
+		case crossref:
+			if category != "" {
+				return nil, providerFailure{statusUnavailable, "Crossref does not support arXiv categories"}
+			}
+			return s.crossrefPapers(ctx, query, "", limit, dates)
+		case dataCite:
+			if category != "" {
+				return nil, providerFailure{statusUnavailable, "DataCite does not support arXiv categories"}
+			}
+			return s.dataCitePapers(ctx, query, "", limit, dates)
+		case europePMC:
+			if category != "" {
+				return nil, providerFailure{statusUnavailable, "Europe PMC does not support arXiv categories"}
+			}
+			return s.europePMCPapers(ctx, query, "", limit, dates)
 		case openAlex:
 			if category != "" {
 				return nil, providerFailure{statusUnavailable, "OpenAlex does not support the arXiv category scope"}
@@ -111,15 +146,33 @@ func (s *Service) LookupPaper(ctx context.Context, req *pb.LookupPaperRequest) (
 	if id == "" {
 		return nil, fmt.Errorf("%w: enter an arXiv identifier or DOI", ErrInvalidInput)
 	}
-	providers, err := selectProviders(req.GetProvider(), provider)
+	selected := strings.ToLower(strings.TrimSpace(req.GetProvider()))
+	if selected != "" {
+		switch {
+		case provider == arxiv && selected == arxiv:
+		case provider == openAlex && (selected == openAlex || selected == crossref || selected == dataCite || selected == europePMC):
+			provider = selected
+		default:
+			return nil, fmt.Errorf("%w: provider does not support this identifier", ErrInvalidInput)
+		}
+	}
+	providers, err := selectProviders(provider, provider)
 	if err != nil {
 		return nil, err
 	}
 	observations := observe(ctx, s, providers, providerTimeout, func(ctx context.Context, provider string) ([]*pb.PaperCandidate, error) {
-		if provider == arxiv {
+		switch provider {
+		case arxiv:
 			return s.arxivPapers(ctx, "", id, 1, dateRange{}, "")
+		case openAlex:
+			return s.openAlexPapers(ctx, "", id, 1, dateRange{})
+		case crossref:
+			return s.crossrefPapers(ctx, "", id, 1, dateRange{})
+		case dataCite:
+			return s.dataCitePapers(ctx, "", id, 1, dateRange{})
+		default:
+			return s.europePMCPapers(ctx, "", id, 1, dateRange{})
 		}
-		return s.openAlexPapers(ctx, "", id, 1, dateRange{})
 	})
 	papers, coverage, degradations := paperResponse(observations, 1)
 	return &pb.LookupPaperResponse{Papers: papers, Coverage: coverage, Degradations: degradations}, nil

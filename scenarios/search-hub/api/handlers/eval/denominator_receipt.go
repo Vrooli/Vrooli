@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/provenance"
 	evalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/eval"
@@ -19,6 +18,7 @@ import (
 	journalconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal/journal_v1connect"
 
 	internaleval "search-hub/internal/eval"
+	"search-hub/internal/httpc"
 )
 
 const denominatorReviewScope = "local-model-performance-denominator-review"
@@ -34,7 +34,7 @@ type independentDenominatorReviewVerifier struct {
 
 func newIndependentDenominatorReviewVerifier() *independentDenominatorReviewVerifier {
 	return &independentDenominatorReviewVerifier{reader: &discoveredJournalEntryReader{
-		resolver: discovery.NewResolver(discovery.ResolverConfig{}),
+		resolver: httpc.ScenarioResolver{},
 		http:     &http.Client{Timeout: 10 * time.Second, Transport: provenance.ForwardingTransport{}},
 	}}
 }
@@ -104,7 +104,7 @@ func parseDenominatorReviewURI(raw string) (entryID, digest string, err error) {
 }
 
 type discoveredJournalEntryReader struct {
-	resolver *discovery.Resolver
+	resolver URLResolver
 	http     *http.Client
 }
 
@@ -112,7 +112,7 @@ func (r *discoveredJournalEntryReader) GetEntry(ctx context.Context, req *connec
 	if r == nil || r.resolver == nil || r.http == nil {
 		return nil, fmt.Errorf("Source Ledger resolver is unavailable")
 	}
-	base, err := r.resolver.ResolveScenarioURLDefault(ctx, "source-ledger")
+	base, err := r.resolver.ResolveScenarioURL(ctx, "source-ledger")
 	if err != nil {
 		return nil, err
 	}

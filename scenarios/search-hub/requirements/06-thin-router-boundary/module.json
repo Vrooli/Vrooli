@@ -28,16 +28,23 @@
     {
       "id": "REQ-P0-013",
       "title": "No provider-specific code (a row, not a branch)",
-      "status": "complete",
+      "status": "in_progress",
       "prd_ref": "OT-P0-006",
       "category": "architecture",
       "description": "Adding a fixture provider requires only a registry row; the router has no `if type == ...` provider branches. A test registers a fixture provider and federates it with no router source change.",
       "validation": [
         {
           "type": "test",
-          "phase": "integration",
+          "phase": "unit",
           "status": "implemented",
-          "notes": "A fixture provider added purely via RegisterProvider is reachable through Query with no code change."
+          "notes": "The Go suite registers three fixture-backed providers through Connect and checks grouped HTTP hits. It registers a fourth through the same API and queries the running router again. Live deployment evidence is separate.",
+          "ref": "api/internal/registry/federation_test.go::TestRegisterThenFederate"
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Verify registry-only extension on an isolated deployment through its installed clients and confirm no provider-specific router change is needed."
         }
       ]
     }

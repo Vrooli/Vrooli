@@ -29,11 +29,11 @@ func TestProviderStatusCLIJSONPreservesProtoFieldsAndAddsPresentProjection(t *te
 	require.NotContains(t, withoutHeaders.AsMap(), "status_projection", "older servers must preserve the established JSON shape")
 
 	headers := http.Header{
-		"X-Search-Hub-Selected-Owner-Identity-Match":          {"MATCHED"},
-		"X-Search-Hub-Selected-Owner-Status-RPC-Reachability": {"REACHABLE"},
-		"X-Search-Hub-Selected-Owner-Endpoint-Reachability":   {"REACHABLE"},
-		"X-Search-Hub-Selected-Owner-Freshness":               {"CURRENT"},
-		"X-Search-Hub-Selected-Owner-Supported-Fallback":      {"UNKNOWN"},
+		"X-Search-Hub-Selected-Owner-Identity-Match":                                   {"MATCHED"},
+		http.CanonicalHeaderKey("X-Search-Hub-Selected-Owner-Status-RPC-Reachability"): {"REACHABLE"},
+		"X-Search-Hub-Selected-Owner-Endpoint-Reachability":                            {"REACHABLE"},
+		"X-Search-Hub-Selected-Owner-Freshness":                                        {"CURRENT"},
+		"X-Search-Hub-Selected-Owner-Supported-Fallback":                               {"UNKNOWN"},
 	}
 	withHeaders, err := providerStatusCLIResponse(message, headers)
 	require.NoError(t, err)

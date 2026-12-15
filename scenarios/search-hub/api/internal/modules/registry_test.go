@@ -148,3 +148,21 @@ func containsService(services []protoreflect.Name, want protoreflect.Name) bool 
 	}
 	return false
 }
+
+func TestRESTPayloadDeclarations(t *testing.T) {
+	for _, endpoint := range modules.AllEndpoints() {
+		if endpoint.RESTException == nil {
+			continue
+		}
+		t.Run(endpoint.ID, func(t *testing.T) {
+			payloads := endpoint.RESTException.ProtoPayloads
+			require.NotNil(t, payloads)
+			require.NotEmpty(t, payloads.Request.Transport)
+			require.NotEmpty(t, payloads.Request.Conformance)
+			require.NotEmpty(t, payloads.Response.Transport)
+			require.NotEmpty(t, payloads.Response.Conformance)
+			require.NotEmpty(t, payloads.Error.Transport)
+			require.NotEmpty(t, payloads.Error.Conformance)
+		})
+	}
+}

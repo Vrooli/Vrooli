@@ -42,7 +42,8 @@ import (
 // router invariant (registry, telemetry, or provider-profile lineage only).
 var knownTables = map[string]bool{
 	// Provider registry (internal/registry/schema.sql)
-	"providers": true,
+	"providers":                  true,
+	"provider_registry_revision": true, // Singleton generation for descriptor invalidation. No corpus content.
 	// W9 source lineage contains only the provider-description routing profile
 	// projection and cursor. It has no provider document content or vectors.
 	"provider_description_changes": true,

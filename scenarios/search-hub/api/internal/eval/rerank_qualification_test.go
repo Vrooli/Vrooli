@@ -10,7 +10,9 @@ import (
 	"github.com/stretchr/testify/require"
 	evalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/eval"
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing"
+	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 func TestQualifyRerankCorpusRequiresOwnerReceiptReviewedDenominatorAndFixedCandidateBytes(t *testing.T) {
@@ -165,4 +167,34 @@ func sealOwnerReceipt(suite *evalv1.EvalSuite) {
 
 func protoCloneIdentity(identity *evalv1.EvaluationIdentity) *evalv1.EvaluationIdentity {
 	return proto.Clone(identity).(*evalv1.EvaluationIdentity)
+}
+
+func TestRerankSnapshotUsesRoutingHit(t *testing.T) {
+	// Every wire boundary must use the same routing-owned message, including
+	// fields added after a particular evaluation client was generated.
+	hit := (&routingv1.SearchHit{}).ProtoReflect().Descriptor()
+	require.Equal(t, "vrooli.search_hub.v1.routing.SearchHit", string(hit.FullName()))
+	for _, field := range []struct {
+		parent proto.Message
+		number protoreflect.FieldNumber
+	}{
+		{&routingv1.QueryResponse{}, 1},
+		{&routingv1.ProviderResultGroup{}, 2},
+		{&evalv1.EvalCase{}, 15},
+		{&evalv1.RerankCandidateSet{}, 2},
+	} {
+		descriptor := field.parent.ProtoReflect().Descriptor().Fields().ByNumber(field.number)
+		require.NotNil(t, descriptor)
+		require.True(t, descriptor.IsList())
+		require.Same(t, hit, descriptor.Message())
+	}
+	suite := ownerApprovedRerankSuite()
+	before := RerankCandidateSnapshotsDigest(suite)
+	require.NotEmpty(t, before)
+	candidate := suite.Cases[0].PreRerankCandidates[0]
+	future := protowire.AppendTag(nil, 50000, protowire.BytesType)
+	candidate.ProtoReflect().SetUnknown(protowire.AppendString(future, "future routing evidence"))
+	after := RerankCandidateSnapshotsDigest(suite)
+	require.NotEmpty(t, after)
+	require.NotEqual(t, before, after)
 }

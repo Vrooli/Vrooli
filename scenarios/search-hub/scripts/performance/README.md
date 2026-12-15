@@ -426,6 +426,21 @@ tool never restarts Search Hub, stops providers, toggles models, or injects
 faults. Prepare state with the supported scenario/resource owner and cite the
 state/fault receipt with `--note`.
 
+Each call records a digest of the effective Query payload, including the limit
+and scope options. Pairing checks the ordered case IDs, query and request
+digests, traffic classes and timeout. Older reports missing these fields
+remain diagnostic only. Collect fresh reports for comparison.
+
+The comparator reconstructs counts and percentiles from individual calls.
+The `observations.by_traffic_class` section reports new failures, recoveries,
+failures in both arms, elapsed times for all calls and candidate minus
+baseline deltas for matched successes. A failed call in either arm makes
+the phase ineligible for equal-work thresholds. Missing API timers exclude
+only the API latency comparison. The manifest rebuilds every pair from
+its source artifacts and checks signed evidence and key admissions before
+aggregating repeats. Replay establishes consistency with those artifacts.
+Host admission and independent grading remain separate requirements.
+
 The harness does not grade output. Join case IDs to SH1's independent per-part
 grading and task-acceptance receipt before calculating cost per accepted result.
 Attach Search Hub resolver-cache and embedding/model token evidence separately;
@@ -523,3 +538,69 @@ RSS is summed for matched processes and can double-count shared pages. Its
 arms and corroborate peak memory with the owning cgroup's memory peak when
 available. CPU is cumulative process CPU time over the measurement interval.
 Do not treat a CLI exit code as quality acceptance.
+
+### Paired timing diagnostics
+
+Omitting the workload limit sends five results per provider on both transports.
+Use a positive int32 for an explicit limit. Reports label nearest-rank p50,
+p90, p95 and p99. Re-run both arms when comparing older reports that used a
+different estimator or transport default.
+
+`timing_by_class` separates automatic, scoped and exhaustive requests issued
+by this public harness. Evaluation and recovery are internal traffic and
+cannot be inferred from these client requests. Each class counts failures
+and unpaired observations. Wall time includes failures. For each successful
+call with a reported timer, the harness subtracts that call's router timer
+from wall time before computing percentiles. This residual includes client
+work, transport and server work outside the router timer, including recording.
+It cannot isolate CLI startup or stand in for agent dispatch-to-delivery.
+
+Direct Connect measurements request `Search-Hub-Timing: 1`. When the local
+router attempts a telemetry write, the response includes five Server-Timing
+durations. Setup runs from validated query to active registry read completion.
+Planning ends at fan-out or exact owner selection. Retrieval covers the
+parallel fan-out and supplements as one wall interval. Assembly includes
+finalization, result reranking and evidence construction. Recording includes
+sample construction and the synchronous recorder call. The local API reports
+`Search-Hub-Telemetry` as `recorded` after the query and all provider rows
+commit together or `dropped` on write failure. Retrieval still returns its result.
+
+Each traffic class reports attempted writes, recorded and dropped observations,
+and unobserved calls. A missing or ambiguous acknowledgement stays unobserved.
+This includes privacy exclusions, older servers, CLI calls and transport failures.
+Missed arrivals are counted separately. The observed attempts provide a lower
+bound on eligible traffic. The unsigned header cannot prove database retention.
+
+The harness checks the first four intervals against the response timer and
+all five against client wall time before calculating a per-call residual.
+`outside_stages_us` includes client, network, serialization and other unmeasured
+work. Reports keep missing, inconsistent and duplicate intervals out of the
+paired sample and count unpaired calls by traffic class. No query text or
+proxy descriptions are retained from the header. Subscriber requests bypass
+this diagnostic. These unsigned timings cannot satisfy stage receipt gates.
+
+For embedding diagnostics on a server supporting MetricsService.EmbeddingTelemetry,
+use `search-hub insights embeddings --from 2026-12-14T22:00:00Z --to 2026-12-14T22:15:00Z --limit 1000`.
+The interval includes the start and excludes the end. Profiles use microseconds.
+Drops and write failures count events since API startup. They cannot be
+attributed to a single workload without additional evidence.
+
+### Replay independent arrivals
+
+For a separately admitted saturation probe, use the same build, scope, state,
+workload and resource controls with `--phase concurrent --fixed-arrivals`.
+Set `--concurrency` to the approved maximum number of simultaneous calls.
+Each workload row needs an integer `arrival_ms` offset from replay start.
+Start at zero, use nondecreasing offsets and repeat an offset for a burst.
+The workload hash binds the schedule. Give repeated queries distinct case IDs.
+
+The generator checks capacity at each absolute deadline and skips a request
+when all workers are busy. There is no retry queue. Exit 2 includes missed
+arrivals. Inspect `fixed_arrivals` for start lag, dispatch lag including misses,
+scheduled-to-finish percentiles, throughput over the whole replay and elapsed
+time from the last scheduled arrival until drain. Per-case times in microseconds
+share one monotonic origin. Missed requests have no wall time. Check generator
+headroom against a local control before interpreting service load. Late dispatch
+can change the offered burst. These reports measure client-side admission and
+completion. Service queue depth and recovery require separate owner evidence.
+The equal-work comparator and manifest reject these reports.

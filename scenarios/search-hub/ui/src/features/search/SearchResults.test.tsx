@@ -14,6 +14,7 @@ import {
 import { renderWithProviders } from "../../test-utils";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
+import { i18n, setLocale } from "../../i18n";
 import { SearchResults } from "./SearchResults";
 
 const FALLBACK_ID = "fallback-id";
@@ -22,6 +23,20 @@ const DOWN_PROVIDER_NOTE = "temporarily unavailable";
 const WEAK_RESULT_TITLE = "Weak result";
 
 describe("SearchResults", () => {
+  it("keeps source standing separate from relevance and shows file limits", async () => {
+    await setLocale("en");
+    const data = create(QueryResponseSchema, {
+      ranked: [{ providerId: "docs", title: "Old plan", metadata: {
+        knowledge_status: "superseded", superseded_by: ["current.md"], truncated: true,
+      } }],
+      reranked: true,
+    });
+    renderWithProviders(<SearchResults data={data} />);
+    expect(screen.getByText(i18n.t(strings.search.documentStatus, {status:"superseded"}))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t(strings.search.replacedBy, {paths:"current.md"}))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t(strings.search.partialFile))).toBeInTheDocument();
+  });
+
   it("renders the unified ranking with a weak, located result", () => {
     const data = create(QueryResponseSchema, {
       reranked: true,
@@ -43,6 +58,33 @@ describe("SearchResults", () => {
     expect(screen.getByText(FALLBACK_ID)).toBeInTheDocument();
     expect(screen.getByText(MATCHING_SNIPPET)).toBeInTheDocument();
     expect(screen.getByText(strings.search.locations)).toBeInTheDocument();
+  });
+
+  it("preserves a withdrawn owner warning even when only unrelated ranked hits remain", async () => {
+    await setLocale("en");
+    const note = "Owner revision changed";
+    const data = create(QueryResponseSchema, {
+      reranked: true,
+      ranked: [{providerId: "docs", id: "first", title: MATCHING_SNIPPET}],
+      groups: [{providerId: "source-ledger.scopes", degraded: true, note}],
+    });
+    renderWithProviders(<SearchResults data={data} />);
+    expect(screen.getByRole("status")).toHaveTextContent(note);
+    expect(screen.getByRole("status")).toHaveTextContent("source-ledger.scopes");
+    expect(screen.getByText(MATCHING_SNIPPET)).toBeInTheDocument();
+  });
+
+  it("keeps the highest ranked representative of a shared path", () => {
+    const data = create(QueryResponseSchema, {
+      reranked: true,
+      ranked: [
+        {providerId:"first",id:"one",title:MATCHING_SNIPPET,path:"guide.md#L1"},
+        {providerId:"second",id:"two",title:WEAK_RESULT_TITLE,path:"guide.md#L5"},
+      ],
+    });
+    renderWithProviders(<SearchResults data={data} />);
+    expect(screen.getByText(MATCHING_SNIPPET)).toBeInTheDocument();
+    expect(screen.queryByText(WEAK_RESULT_TITLE)).not.toBeInTheDocument();
   });
 
   it("renders degraded, empty, and all-weak provider groups honestly", () => {
@@ -73,8 +115,8 @@ describe("SearchResults", () => {
     renderWithProviders(<SearchResults data={data} />);
 
     expect(screen.getByText(DOWN_PROVIDER_NOTE)).toBeInTheDocument();
-    expect(screen.getByText("semantic leg timed out")).toBeInTheDocument();
-    expect(screen.getByText("Valid partial result")).toBeInTheDocument();
+    expect(screen.getByText(data.groups[3]?.note ?? "")).toBeInTheDocument();
+    expect(screen.getByText(data.groups[3]?.hits[0]?.title ?? "")).toBeInTheDocument();
     expect(screen.getByText(WEAK_RESULT_TITLE)).toBeInTheDocument();
     expect(screen.getAllByText(new RegExp(strings.search.groupEmpty)).length).toBeGreaterThan(0);
     expect(screen.getAllByText(new RegExp(strings.search.noConfidentMatch)).length).toBeGreaterThan(0);
@@ -116,11 +158,11 @@ describe("SearchResults", () => {
     renderWithProviders(<SearchResults data={data} />);
 
     expect(screen.getByText(strings.search.taskHeading)).toBeInTheDocument();
-    expect(screen.getByText("Later missing requirement")).toBeInTheDocument();
+    expect(screen.getByText(parts[4]?.label ?? "")).toBeInTheDocument();
     expect(screen.getByText(/search\.partNotRouted/)).toBeInTheDocument();
-    expect(screen.getByText("Later returned requirement")).toBeInTheDocument();
+    expect(screen.getByText(parts[5]?.label ?? "")).toBeInTheDocument();
     expect(screen.getByText(strings.search.evidenceOmitted).getAttribute("data-omitted-count")).toBe("1");
-    expect(screen.queryByText("Health surface 5")).not.toBeInTheDocument();
+    expect(screen.queryByText(hits[4]?.title ?? "")).not.toBeInTheDocument();
   });
 
   it("shows all task-part hits and counts globally omitted identities once", () => {
@@ -144,13 +186,13 @@ describe("SearchResults", () => {
 
     renderWithProviders(<SearchResults data={data} />);
 
-    for (const title of ["Candidate evidence 1", "Candidate evidence 2", "Candidate evidence 3", "Candidate evidence 4"]) {
+    for (const title of ["Candidate evidence 1", "Candidate evidence 2", "Candidate evidence 4", "Candidate evidence 5"]) {
       expect(screen.getByText(title)).toBeInTheDocument();
     }
-    expect(screen.queryByText("Candidate evidence 5")).not.toBeInTheDocument();
-    expect(screen.queryByText("Candidate evidence 6")).not.toBeInTheDocument();
+    expect(screen.queryByText(hits[2]?.title ?? "")).not.toBeInTheDocument();
+    expect(screen.queryByText(hits[5]?.title ?? "")).not.toBeInTheDocument();
     const perPartOmissions = screen.getAllByText(strings.search.evidenceOmitted);
-    expect(perPartOmissions.map((element) => element.getAttribute("data-omitted-count"))).toEqual(["1", "2"]);
+    expect(perPartOmissions.map((element) => element.getAttribute("data-omitted-count"))).toEqual(["1", "1"]);
     expect(screen.getByText(strings.search.omittedHits).getAttribute("data-omitted-count")).toBe("2");
   });
 
@@ -183,7 +225,7 @@ describe("SearchResults", () => {
     for (const title of ["Task evidence 1", "Task evidence 2", "Task evidence 3", "Task evidence 4"]) {
       expect(screen.getByText(title)).toBeInTheDocument();
     }
-    expect(screen.queryByText("Task evidence 5")).not.toBeInTheDocument();
+    expect(screen.queryByText(hits[4]?.title ?? "")).not.toBeInTheDocument();
     expect(screen.queryByText(/TaskEvidenc → TaskEvidence/)).not.toBeInTheDocument();
     expect(screen.getByText((content) => content.includes(strings.search.omittedCorrections))).toBeInTheDocument();
   });
@@ -209,7 +251,7 @@ describe("SearchResults", () => {
     renderWithProviders(<SearchResults data={data} />);
 
     expect(screen.getAllByText(strings.search.supportUnavailable)).toHaveLength(2);
-    expect(screen.queryByText("A returned surface")).not.toBeInTheDocument();
+    expect(screen.queryByText(data.groups[0]?.hits[0]?.title ?? "")).not.toBeInTheDocument();
   });
 
   it("shows query provenance for visible derived-segment evidence, including duplicates", () => {
@@ -263,8 +305,22 @@ describe("SearchResults", () => {
     renderWithProviders(<SearchResults data={data} query="HealthCard surface" />);
 
     expect(screen.getByText(strings.search.directHeading)).toBeInTheDocument();
-    expect(screen.getByText("HealthCard surface")).toBeInTheDocument();
-    expect(screen.getByText("Other result")).toBeInTheDocument();
+    expect(screen.getByText(data.ranked[0]?.title ?? "")).toBeInTheDocument();
+    expect(screen.getByText(data.ranked[1]?.title ?? "")).toBeInTheDocument();
+  });
+
+  it("keeps hidden provider warnings without reporting budget omissions as empty", () => {
+    const groups = Array.from({ length: 5 }, (_, i) => ({
+      providerId: `owner-${i}`, count: 1, degraded: i === 4, note: i === 4 ? "Partial owner coverage" : "",
+      hits: [{ providerId: `owner-${i}`, id: String(i), title: `Candidate ${i}` }],
+    }));
+    const data = create(QueryResponseSchema, { groups });
+    renderWithProviders(<SearchResults data={data} />);
+    expect(screen.getByText(groups[3]?.hits[0]?.title ?? "")).toBeInTheDocument();
+    expect(screen.queryByText(groups[4]?.hits[0]?.title ?? "")).not.toBeInTheDocument();
+    expect(screen.getByText(groups[4]?.note ?? "")).toBeInTheDocument();
+    expect(screen.queryByText(strings.search.groupEmpty)).not.toBeInTheDocument();
+    expect(screen.getByText(strings.search.omittedHits).getAttribute("data-omitted-count")).toBe("1");
   });
 
   it("prioritizes an exact direct hit while keeping other unique hits under the shared cap", () => {
@@ -286,11 +342,11 @@ describe("SearchResults", () => {
     renderWithProviders(<SearchResults data={data} query="Exact target" />);
 
     expect(screen.getByText(strings.search.directHeading)).toBeInTheDocument();
-    expect(screen.getByText("Exact target")).toBeInTheDocument();
-    expect(screen.getByText("Alpha result")).toBeInTheDocument();
-    expect(screen.getByText("Gamma result")).toBeInTheDocument();
-    expect(screen.queryByText("Duplicate alpha")).not.toBeInTheDocument();
-    expect(screen.queryByText("Delta result")).not.toBeInTheDocument();
+    expect(screen.getByText(hits[2]?.title ?? "")).toBeInTheDocument();
+    expect(screen.getByText(hits[0]?.title ?? "")).toBeInTheDocument();
+    expect(screen.getByText(hits[3]?.title ?? "")).toBeInTheDocument();
+    expect(screen.queryByText(hits[6]?.title ?? "")).not.toBeInTheDocument();
+    expect(screen.queryByText(hits[4]?.title ?? "")).not.toBeInTheDocument();
     expect(screen.getByText(strings.search.omittedHits).getAttribute("data-omitted-count")).toBe("2");
   });
 
@@ -337,7 +393,7 @@ describe("SearchResults", () => {
 
     renderWithProviders(<SearchResults data={data} />);
 
-    expect(screen.getByText("Find the owning capability")).toBeInTheDocument();
+    expect(screen.getByText(data.queryParts[0]?.label ?? "")).toBeInTheDocument();
     expect(screen.getByText(/search\.partNotRouted/)).toBeInTheDocument();
   });
 
@@ -398,9 +454,67 @@ describe("SearchResults", () => {
     expect(screen.getByText(strings.search.taskHeading)).toBeInTheDocument();
     expect(screen.getByText(/HealthCar → HealthCard/)).toBeInTheDocument();
     expect(screen.getByText(/search\.supportUnavailable/)).toBeInTheDocument();
-    expect(screen.getByText("Identify the owning capability")).toBeInTheDocument();
+    expect(screen.getByText(response.queryParts[2]?.label ?? "")).toBeInTheDocument();
     expect(screen.getByText(/search\.partNotRouted/)).toBeInTheDocument();
     expect(screen.getAllByText(/HealthCard component/)).toHaveLength(1);
-    expect(screen.queryByText("Route guide")).not.toBeInTheDocument();
+    expect(screen.queryByText(hits[1]?.title ?? "")).not.toBeInTheDocument();
+  });
+});
+
+describe("Search evidence integrity", () => {
+  it("rejects stale references even when the ranked position still exists", () => {
+    const data = create(QueryResponseSchema, {
+      ranked: [{ providerId: "docs", id: "actual", path: "new", type: "guide", title: MATCHING_SNIPPET }],
+      queryParts: [
+        { providerId: "elsewhere" }, { type: "command" }, { path: "old" }, { hitId: "old" }, { rankedIndex: 1 },
+      ].map((ref, index) => ({
+        partId: String(index), status: QueryPartEvidence_Status.CANDIDATES_RETURNED,
+        evidence: [{ rankedIndex: 0, ...ref }],
+      })),
+    });
+    renderWithProviders(<SearchResults data={data} />);
+    expect(screen.getAllByText(strings.search.supportUnavailable)).toHaveLength(5);
+    expect(screen.queryByText(MATCHING_SNIPPET)).not.toBeInTheDocument();
+  });
+
+  it("keeps a valid ranked hit visible with the limits of its provider and task coverage", () => {
+    const data = create(QueryResponseSchema, {
+      partial: true, pendingProviders: 1,
+      groups: [{ providerId: "docs", degradations: [{ reason: "timeout" }] }],
+      ranked: [{ providerId: "docs", id: "guide", title: MATCHING_SNIPPET, confidence: { weak: false }, locations: ["one.md"] }],
+      queryParts: [
+        { partId: "a", degraded: true, partial: true, searchedProviderIds: ["docs"],
+          status: QueryPartEvidence_Status.CANDIDATES_RETURNED, evidence: [{ rankedIndex: 0 }] },
+        { partId: "b", reason: "no_positive_provider_evidence", status: QueryPartEvidence_Status.NOT_ROUTED },
+        { reason: "ambiguous_lexical_boundary" },
+      ],
+    });
+    renderWithProviders(<SearchResults data={data} />);
+    expect(screen.getByRole("status")).toHaveTextContent(strings.search.responsePartial);
+    expect(screen.getByText(MATCHING_SNIPPET)).toBeInTheDocument();
+    expect(screen.getByText(strings.search.providerCoverageDegraded)).toBeInTheDocument();
+    const results = screen.getByTestId(selectors.search.results);
+    for (const key of [strings.search.partCoveragePartial, strings.search.partCoverageDegraded,
+      strings.search.searchedProviders, strings.search.reasonNoPositive, strings.search.reasonAmbiguousBoundary]) {
+      expect(results).toHaveTextContent(key);
+    }
+  });
+
+  it("bounds correction rows independently of duplicate sources and excludes blank suggestions", () => {
+    const data = create(QueryResponseSchema, {
+      ranked: [{ providerId: "docs", id: "guide" }],
+      correctionCandidates: ["", "first", "second", "third", "fourth", "fifth"].map((candidateValue, index) => ({
+        submittedValue: "typo", candidateValue, evidence: { rankedIndex: 0 },
+        strength: index === 1 ? CorrectionCandidate_StrengthBand.STRONG : CorrectionCandidate_StrengthBand.UNSPECIFIED,
+      })),
+    });
+    renderWithProviders(<SearchResults data={data} />);
+    expect(screen.getByRole("heading", { name: strings.search.correctionHeading })).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
+    expect(screen.getByText(new RegExp(strings.search.candidateStrong))).toBeInTheDocument();
+    expect(screen.getAllByText(new RegExp(strings.search.candidateUnknown))).toHaveLength(3);
+    expect(screen.queryByText(/fifth/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(strings.search.duplicateEvidence)).toHaveLength(3);
+    expect(screen.getByText(strings.search.omittedCorrections)).toBeInTheDocument();
   });
 });

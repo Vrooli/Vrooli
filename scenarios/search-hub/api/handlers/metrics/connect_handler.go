@@ -199,6 +199,16 @@ func (h *connectHandler) Insights(ctx context.Context, req *connect.Request[metr
 		SubstrateDegradedLegs:       agg.SubstrateDegradedLegs,
 		Providers:                   reconcileUtilization(active, agg.ProviderUsage),
 	}
+	for _, bucket := range agg.RoutingBuckets {
+		resp.RoutingBuckets = append(resp.RoutingBuckets, &metricsv1.RoutingBucket{
+			RoutingMode: bucket.RoutingMode, FanoutBucket: bucket.FanoutBucket,
+			Queries: bucket.Queries, ZeroResultQueries: bucket.ZeroResultQueries, DegradedQueries: bucket.DegradedQueries,
+			SampleSufficient: bucket.Queries >= agg.MinimumSampleCount && agg.MinimumSampleCount > 0,
+			LatencyP50Ms:     bucket.LatencyP50Ms, LatencyP95Ms: bucket.LatencyP95Ms,
+			ClassifierP95Ms: bucket.ClassifierP95Ms, ResolverP95Ms: bucket.ResolverP95Ms,
+			FanoutP95Ms: bucket.FanoutP95Ms, RerankP95Ms: bucket.RerankP95Ms,
+		})
+	}
 	resp.RetirementCandidates, resp.GroupAdvisories = HygieneReports(resp.Providers)
 	return connect.NewResponse(resp), nil
 }

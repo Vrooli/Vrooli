@@ -108,6 +108,8 @@ func TestPinSourcePassagesPreservesAccessGaps(t *testing.T) {
 		status                         researchv1.SourceAccessStatus
 	}{
 		{"pdf", "application/pdf", "%PDF-1.7", "", http.StatusOK, researchv1.SourceAccessStatus_SOURCE_ACCESS_STATUS_PDF_ONLY},
+		{"slow down", "text/html", "Slow down", "", http.StatusTooManyRequests, researchv1.SourceAccessStatus_SOURCE_ACCESS_STATUS_UNREACHABLE},
+		{"forbidden", "text/html", "Forbidden", "", http.StatusForbidden, researchv1.SourceAccessStatus_SOURCE_ACCESS_STATUS_ACCESS_RESTRICTED},
 		{"payment", "text/html", "Subscription required", "", http.StatusPaymentRequired, researchv1.SourceAccessStatus_SOURCE_ACCESS_STATUS_ACCESS_RESTRICTED},
 		{"marked paywall", "text/html", `<script type="application/ld+json">{"@type":"ScholarlyArticle","isAccessibleForFree":false}</script><p>Preview only</p>`, "", http.StatusOK, researchv1.SourceAccessStatus_SOURCE_ACCESS_STATUS_ACCESS_RESTRICTED},
 		{"unreachable", "text/html", "Not found", "", http.StatusNotFound, researchv1.SourceAccessStatus_SOURCE_ACCESS_STATUS_UNREACHABLE},
@@ -131,6 +133,16 @@ func TestPinSourcePassagesPreservesAccessGaps(t *testing.T) {
 			got, err := client.PinSourcePassages(t.Context(), connect.NewRequest(&researchv1.PinSourcePassagesRequest{Url: server.URL + tc.locator}))
 			require.NoError(t, err)
 			require.Equal(t, tc.status, got.Msg.AccessStatus)
+			require.NotNil(t, got.Msg.Recovery)
+			require.Equal(t, got.Msg.Receipt.ReceiptId, got.Msg.Recovery.ReceiptId)
+			require.Equal(t, server.URL+tc.locator, got.Msg.Recovery.Url)
+			if tc.status == researchv1.SourceAccessStatus_SOURCE_ACCESS_STATUS_ACCESS_RESTRICTED {
+				require.Equal(t, "user_review", got.Msg.Recovery.Action)
+				require.Equal(t, "browser-agent-access", got.Msg.Recovery.Skill)
+			}
+			if tc.code == http.StatusTooManyRequests {
+				require.Equal(t, "wait", got.Msg.Recovery.Action)
+			}
 			require.EqualValues(t, tc.code, got.Msg.HttpStatus)
 			require.Equal(t, server.URL, got.Msg.FetchedUrl)
 			require.NotEmpty(t, got.Msg.Receipt.ReceiptId)
@@ -145,6 +157,8 @@ func TestPinSourcePassagesRejectsPrivateDestinationsAndInvalidInputs(t *testing.
 	privateResult, err := client.PinSourcePassages(t.Context(), connect.NewRequest(&researchv1.PinSourcePassagesRequest{Url: "http://127.0.0.1:9/papers/v1#proof"}))
 	require.NoError(t, err)
 	require.Equal(t, researchv1.SourceAccessStatus_SOURCE_ACCESS_STATUS_DESTINATION_BLOCKED, privateResult.Msg.AccessStatus)
+	require.Equal(t, "alternate_source", privateResult.Msg.Recovery.Action)
+	require.Empty(t, privateResult.Msg.Recovery.Url)
 	require.Empty(t, privateResult.Msg.FetchedUrl)
 	require.Empty(t, privateResult.Msg.Passages)
 	for _, req := range []*researchv1.PinSourcePassagesRequest{

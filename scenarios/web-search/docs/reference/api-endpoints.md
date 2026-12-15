@@ -22,6 +22,7 @@ generated Connect-RPC procedures under
 | Domain | Planned RPC / endpoint | Purpose | Requirements |
 |---|---|---|---|
 | livesearch | `LiveSearchService/Search` | L0 live web search — query SearXNG, normalize to `SearchHit`, served via cache + budget governor. Backs the `web-search.live` provider. | OT-P0-001, OT-P0-007 |
+| livesearch | `LiveSearchService/SearchBound` | Owner-only search on a specific Integration Hub connection. Uses the live budget and skips the shared cache. | [Connection setup](configuration.md#search-with-an-owner-connection) |
 | livesearch | `LiveSearchService/Synthesize` | L1 optional cited snippet synthesis over returned snippets; additive, abstains on conflict, never blocks raw hits. | OT-P0-002 |
 | findings | `FindingsService/SearchFindings` | Semantic search of the learnings corpus (active + disputed, excludes superseded). Backs the `web-search.learnings` provider. | OT-P0-005 |
 | findings | `FindingsService/ListFindings` / `GetFinding` | Browse/read findings with citations, confidence, age, status. | OT-P0-005, OT-P0-006 |

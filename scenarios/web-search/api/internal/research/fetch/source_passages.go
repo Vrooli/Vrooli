@@ -23,7 +23,7 @@ func (f *HTTPFetcher) FetchExactSource(ctx context.Context, fetchURL, locator st
 		return out
 	}
 	var locatorHTML []byte
-	if response.mediaType != "text/plain" {
+	if locator != "" && response.mediaType != "text/plain" {
 		var restricted bool
 		locatorHTML, restricted = inspectSourceHTML(response.body, locator)
 		if restricted {

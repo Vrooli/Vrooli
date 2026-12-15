@@ -1,7 +1,7 @@
 package main
 
 import (
-	"os"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -61,31 +61,31 @@ type Tuning struct {
 // tuningFromEnv reads the control surface. Malformed values are ignored (the
 // lever falls back to its compiled default) — a bad knob must never stop the
 // scenario from booting.
-func tuningFromEnv() Tuning {
+func tuningFromEnv(getenv environmentLookup) Tuning {
 	return Tuning{
-		ConfidenceGate:   envFloat("WEB_SEARCH_HIGH_CONFIDENCE_THRESHOLD"),
-		DecayHalfLife:    envDuration("WEB_SEARCH_DECAY_HALF_LIFE"),
-		GatherCap:        envInt("WEB_SEARCH_MAX_GATHER_FINDINGS"),
-		MaxResearchLoops: envInt("WEB_SEARCH_L3_MAX_LOOPS"),
-		GovernorCapacity: envInt("WEB_SEARCH_GOVERNOR_CAPACITY"),
-		CacheTTL:         envDuration("WEB_SEARCH_CACHE_TTL"),
-		FetchTimeout:     envDuration("WEB_SEARCH_FETCH_TIMEOUT"),
-		FetchMaxBytes:    envInt("WEB_SEARCH_FETCH_MAX_BYTES"),
+		ConfidenceGate:   confidenceThreshold(getenv("WEB_SEARCH_HIGH_CONFIDENCE_THRESHOLD")),
+		DecayHalfLife:    envDuration(getenv("WEB_SEARCH_DECAY_HALF_LIFE")),
+		GatherCap:        envInt(getenv("WEB_SEARCH_MAX_GATHER_FINDINGS")),
+		MaxResearchLoops: envInt(getenv("WEB_SEARCH_L3_MAX_LOOPS")),
+		GovernorCapacity: envInt(getenv("WEB_SEARCH_GOVERNOR_CAPACITY")),
+		CacheTTL:         envDuration(getenv("WEB_SEARCH_CACHE_TTL")),
+		FetchTimeout:     envDuration(getenv("WEB_SEARCH_FETCH_TIMEOUT")),
+		FetchMaxBytes:    envInt(getenv("WEB_SEARCH_FETCH_MAX_BYTES")),
 		// Note the inverted sense: the lever is "escalation on/off" (default
 		// on), the field is the off-switch so the zero value keeps the default.
-		BrowserEscalationOff: envOff("WEB_SEARCH_BROWSER_ESCALATION"),
-		MinReadableChars:     envInt("WEB_SEARCH_MIN_READABLE_CHARS"),
-		SynthExcerptChars:    envInt("WEB_SEARCH_SYNTH_EXCERPT_CHARS"),
+		BrowserEscalationOff: envOff(getenv("WEB_SEARCH_BROWSER_ESCALATION")),
+		MinReadableChars:     envInt(getenv("WEB_SEARCH_MIN_READABLE_CHARS")),
+		SynthExcerptChars:    envInt(getenv("WEB_SEARCH_SYNTH_EXCERPT_CHARS")),
 		// Same inverted sense as BrowserEscalationOff: relevance excerpting
 		// defaults ON; the lever is its off-switch.
-		RelevantExcerptsOff: envOff("WEB_SEARCH_SYNTH_RELEVANT_EXCERPTS"),
+		RelevantExcerptsOff: envOff(getenv("WEB_SEARCH_SYNTH_RELEVANT_EXCERPTS")),
 	}
 }
 
 // envOff reports whether an on/off lever is explicitly switched off. Unset or
 // unrecognized values mean "leave the default (on)".
-func envOff(key string) bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
+func envOff(value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "off", "false", "0", "no", "disabled":
 		return true
 	default:
@@ -93,22 +93,22 @@ func envOff(key string) bool {
 	}
 }
 
-// envFloat parses a positive float env var; 0 means unset/invalid.
-func envFloat(key string) float64 {
-	raw := strings.TrimSpace(os.Getenv(key))
+// confidenceThreshold accepts only finite probabilities in (0, 1]. 0 means unset/invalid.
+func confidenceThreshold(value string) float64 {
+	raw := strings.TrimSpace(value)
 	if raw == "" {
 		return 0
 	}
 	v, err := strconv.ParseFloat(raw, 64)
-	if err != nil || v <= 0 {
+	if err != nil || math.IsNaN(v) || v <= 0 || v > 1 {
 		return 0
 	}
 	return v
 }
 
 // envInt parses a positive integer env var; 0 means unset/invalid.
-func envInt(key string) int {
-	raw := strings.TrimSpace(os.Getenv(key))
+func envInt(value string) int {
+	raw := strings.TrimSpace(value)
 	if raw == "" {
 		return 0
 	}
@@ -121,8 +121,8 @@ func envInt(key string) int {
 
 // envDuration parses a positive Go duration env var (e.g. "5m", "4320h");
 // 0 means unset/invalid.
-func envDuration(key string) time.Duration {
-	raw := strings.TrimSpace(os.Getenv(key))
+func envDuration(value string) time.Duration {
+	raw := strings.TrimSpace(value)
 	if raw == "" {
 		return 0
 	}

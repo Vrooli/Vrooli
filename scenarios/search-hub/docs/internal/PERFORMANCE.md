@@ -20,7 +20,9 @@ Use this document to answer:
 | UI build | 5-10 minutes accepted for current Vite module graph | lifecycle/test-genie build logs | inherited |
 | API health | responsive under lifecycle health timeout | `/health` check | active |
 | UI health | responsive under lifecycle health timeout | `/health` check | active |
-| Federated fan-out | `ceil(active providers / concurrency) × provider timeout < query timeout` | deterministic budget invariant test | active |
+| Federated fan-out | Up to 5s across all provider waves, clipped to the remaining query budget with a reply reserve of 10% of remaining time capped at 500ms | `TestFederationReservesReplyTimeWithoutResettingCallerDeadline` | candidate |
+| Owner capacity | One shared limit per traffic class after HTTP coalescing. Later waves and first-wave transport waits count once per queued dispatch. | `TestBurstAdmissionDrainsHTTPAndMakesProgress` | candidate |
+| Optional inference | Skip a saturated model stage and retain lexical selection or grouped results. | `TestModelCapacityFallsBackWithoutClaimingProbe` | candidate |
 | Address resolution | one lookup per scenario/port within the cache TTL | resolver fake-clock/cache tests | active |
 
 ## Historical measurement snapshot — 2026-08-15

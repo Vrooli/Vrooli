@@ -54,6 +54,36 @@ func TestScholarlyPublicProvidersLive(t *testing.T) {
 		require.Equal(t, statusOK, result.Coverage[0].Status, result.Coverage[0].Detail)
 		require.NotEmpty(t, result.Papers)
 	})
+	t.Run("crossref exact DOI", func(t *testing.T) {
+		result, err := s.LookupPaper(t.Context(), &pb.LookupPaperRequest{Id: "10.3390/e18110410", Provider: crossref})
+		require.NoError(t, err)
+		require.Equal(t, statusOK, result.Coverage[0].Status, result.Coverage[0].Detail)
+		require.Len(t, result.Papers, 1)
+		require.Equal(t, "10.3390/e18110410", result.Papers[0].Doi)
+	})
+	t.Run("crossref bibliographic search", func(t *testing.T) {
+		result, err := s.SearchPapers(t.Context(), &pb.SearchPapersRequest{
+			Query: "periodic coloring tilings", Provider: crossref, Limit: 3,
+		})
+		require.NoError(t, err)
+		require.Equal(t, statusOK, result.Coverage[0].Status, result.Coverage[0].Detail)
+		require.NotEmpty(t, result.Papers)
+	})
+	t.Run("datacite exact DOI", func(t *testing.T) {
+		result, err := s.LookupPaper(t.Context(), &pb.LookupPaperRequest{Id: "10.5281/zenodo.25146862", Provider: dataCite})
+		require.NoError(t, err)
+		require.Equal(t, statusOK, result.Coverage[0].Status, result.Coverage[0].Detail)
+		require.Len(t, result.Papers, 1)
+		require.Equal(t, "10.5281/zenodo.25146862", result.Papers[0].Doi)
+	})
+	t.Run("datacite public research search", func(t *testing.T) {
+		result, err := s.SearchPapers(t.Context(), &pb.SearchPapersRequest{
+			Query: "periodic coloring tilings", Provider: dataCite, Limit: 3,
+		})
+		require.NoError(t, err)
+		require.Equal(t, statusOK, result.Coverage[0].Status, result.Coverage[0].Detail)
+		require.NotEmpty(t, result.Papers)
+	})
 	t.Run("delphi proof registry", func(t *testing.T) {
 		result, err := s.SearchPapers(t.Context(), &pb.SearchPapersRequest{
 			Query: "source:palomar", Provider: delphi, Limit: 5, ArxivCategory: "math.CO",

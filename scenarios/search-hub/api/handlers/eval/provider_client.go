@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -51,14 +50,14 @@ func newHTTPProviderClient(resolver URLResolver, doer httpc.Doer) *httpProviderC
 // NewDefaultProviderClient returns the production provider client used by both
 // eval execution and validation-time live corpus probing.
 func NewDefaultProviderClient() internaleval.ProviderClient {
-	return newHTTPProviderClient(newScenarioResolver(), httpc.NewDefault())
+	return newHTTPProviderClient(httpc.ScenarioResolver{}, httpc.NewDefault())
 }
 
 // NewDefaultStatusProbe returns the same descriptor-driven HTTP seam used by
 // eval validation, exposed separately so maturity validation can report an
 // absent index timestamp without importing routing internals.
 func NewDefaultStatusProbe() internalvalidation.StatusProbe {
-	return newHTTPProviderClient(newScenarioResolver(), httpc.NewDefault())
+	return newHTTPProviderClient(httpc.ScenarioResolver{}, httpc.NewDefault())
 }
 
 func (c *httpProviderClient) Search(ctx context.Context, d *registryv1.ProviderDescriptor, query string, limit int32, opts internaleval.SearchCallOptions) ([]*routingv1.SearchHit, error) {
@@ -218,64 +217,7 @@ func (c *httpProviderClient) ProbeIndexTimestamp(ctx context.Context, d *registr
 }
 
 func parseIndexTimestamp(raw []byte, declaredField string) time.Time {
-	var payload map[string]any
-	if err := json.Unmarshal(raw, &payload); err != nil {
-		return time.Time{}
-	}
-	if timestamp := parseTimestampValue(fieldValue(payload, declaredField)); !timestamp.IsZero() {
-		return timestamp
-	}
-	for _, key := range []string{"last_indexed_at", "lastIndexedAt", "last_index_at", "lastIndexAt", "index_updated_at", "indexUpdatedAt", "indexed_at", "indexedAt", "last_reindex_at", "lastReindexAt"} {
-		if timestamp := parseTimestampValue(payload[key]); !timestamp.IsZero() {
-			return timestamp
-		}
-	}
-	return time.Time{}
-}
-
-func fieldValue(payload map[string]any, field string) any {
-	var current any = payload
-	for _, part := range strings.Split(strings.TrimSpace(field), ".") {
-		if part == "" {
-			return nil
-		}
-		object, ok := current.(map[string]any)
-		if !ok {
-			return nil
-		}
-		current, ok = object[part]
-		if !ok {
-			return nil
-		}
-	}
-	return current
-}
-
-func parseTimestampValue(value any) time.Time {
-	switch value := value.(type) {
-	case string:
-		for _, layout := range []string{time.RFC3339Nano, time.RFC3339, "2006-01-02 15:04:05Z07:00"} {
-			if timestamp, err := time.Parse(layout, value); err == nil {
-				return timestamp
-			}
-		}
-		if unix, err := strconv.ParseInt(value, 10, 64); err == nil {
-			if unix > 1e12 {
-				return time.UnixMilli(unix).UTC()
-			}
-			if unix > 1e9 {
-				return time.Unix(unix, 0).UTC()
-			}
-		}
-	case float64:
-		if value > 1e12 {
-			return time.UnixMilli(int64(value)).UTC()
-		}
-		if value > 1e9 {
-			return time.Unix(int64(value), 0).UTC()
-		}
-	}
-	return time.Time{}
+	return providers.DecodeIndexStatus(raw, declaredField).Timestamp
 }
 
 // parseSnapshot maps a status JSON body onto a ConfigSnapshot using a small set

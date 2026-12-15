@@ -22,16 +22,14 @@ const CommandName = "search"
 func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
 	h := newHandlers(core)
 	bindings := map[string]func(cliapp.RunContext) error{
-		"LiveSearchService.Search": h.search,
+		"LiveSearchService.Search":      h.search,
+		"LiveSearchService.SearchBound": h.connected,
 	}
 	group, err := cliapp.LoadFromManifest(manifest, GroupName, bindings)
 	if err != nil {
 		return cliapp.SubcommandGroup{}, fmt.Errorf("livesearch: load from manifest: %w", err)
 	}
-	// The live-search surface is a single verb: `web-search search <query>`.
-	// Routing the group's lone command as the default subcommand lets the bare
-	// `search <query>` form dispatch to it (the query positional is args[0]),
-	// while `search help` still prints the group help.
+	// Preserve the existing bare query form. Only "connected" opts into owner billing.
 	group.DefaultSubcommand = CommandName
 	return group, nil
 }

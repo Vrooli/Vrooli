@@ -7,7 +7,8 @@
  * literals.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { create } from "@bufbuild/protobuf";
 import {
@@ -106,6 +107,8 @@ describe("SearchPanel", () => {
     wireDefaults();
     renderWithProviders(<SearchPanel />);
 
+    expect(searchApi.fetchFederationStatus).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByText(strings.search.statusHeading));
     await waitFor(() => {
       const statusBar = screen.getByTestId(selectors.search.statusBar);
       expect(statusBar).toHaveTextContent(`${strings.search.routingStrategy}: lexical-cross-encoder`);
@@ -132,7 +135,7 @@ describe("SearchPanel", () => {
 
     await waitFor(() => {
       expect(searchApi.runQuery).toHaveBeenCalledWith(
-        expect.objectContaining({ query: "restart a scenario", all: false }),
+        expect.objectContaining({ query: "restart a scenario", all: false }), expect.any(AbortSignal),
       );
     });
     const results = await screen.findByTestId(selectors.search.results);
@@ -141,26 +144,28 @@ describe("SearchPanel", () => {
   });
 
   it("retains ranked results when provider summaries are absent", async () => {
+    const rankedTitle = "Ranked-only result";
     wireDefaults();
     vi.mocked(searchApi.runQuery).mockResolvedValue(create(QueryResponseSchema, {
       reranked: true,
-      ranked: [{ providerId: "docs", id: "ranked-only", title: "Ranked-only result", snippet: "Returned hit" }],
+      ranked: [{ providerId: "docs", id: "ranked-only", title: rankedTitle, snippet: "Returned hit" }],
     }));
     const user = userEvent.setup();
     renderWithProviders(<SearchPanel />);
     await user.type(screen.getByTestId(selectors.search.input), "find the ranked result");
     await user.click(screen.getByTestId(selectors.search.submit));
 
-    expect(await screen.findByText("Ranked-only result")).toBeInTheDocument();
+    expect(await screen.findByText(rankedTitle)).toBeInTheDocument();
     expect(screen.queryByTestId(selectors.search.noResults)).not.toBeInTheDocument();
   });
 
   it("shows typed missing-part coverage even when the response has no hits", async () => {
+    const partLabel = "Find the owning capability";
     wireDefaults();
     vi.mocked(searchApi.runQuery).mockResolvedValue(create(QueryResponseSchema, {
       groups: [],
       queryParts: [{
-        partId: "owner", label: "Find the owning capability",
+        partId: "owner", label: partLabel,
         status: QueryPartEvidence_Status.NOT_ROUTED,
         reason: "ambiguous_provider_evidence",
         evidence: [],
@@ -171,7 +176,7 @@ describe("SearchPanel", () => {
     await user.type(screen.getByTestId(selectors.search.input), "find the owning capability and its docs");
     await user.click(screen.getByTestId(selectors.search.submit));
 
-    expect(await screen.findByText("Find the owning capability")).toBeInTheDocument();
+    expect(await screen.findByText(partLabel)).toBeInTheDocument();
     expect(screen.queryByTestId(selectors.search.noResults)).not.toBeInTheDocument();
   });
 
@@ -186,9 +191,109 @@ describe("SearchPanel", () => {
 
     await waitFor(() => {
       expect(searchApi.runQuery).toHaveBeenCalledWith(
-        expect.objectContaining({ all: true, types: [] }),
+        expect.objectContaining({ all: true, types: [] }), expect.any(AbortSignal),
       );
     });
+  });
+
+  it("retries an unchanged query on submit without probing the fleet", async () => {
+    wireDefaults();
+    vi.mocked(searchApi.runQuery).mockRejectedValueOnce(new Error("offline"));
+    const user = userEvent.setup();
+    renderWithProviders(<SearchPanel />);
+    await user.type(screen.getByTestId(selectors.search.input), "current state");
+    await user.click(screen.getByTestId(selectors.search.submit));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await user.click(screen.getByTestId(selectors.search.submit));
+    expect(await screen.findByTestId(selectors.search.results)).toBeInTheDocument();
+    expect(searchApi.runQuery).toHaveBeenCalledTimes(2);
+    expect(searchApi.fetchFederationStatus).not.toHaveBeenCalled();
+  });
+
+  it("cancels obsolete searches when a different query is submitted", async () => {
+    wireDefaults();
+    vi.mocked(searchApi.runQuery).mockImplementationOnce(() => new Promise(() => {}));
+    const user = userEvent.setup();
+    renderWithProviders(<SearchPanel />);
+    const input = screen.getByTestId(selectors.search.input);
+    await user.type(input, "first{Enter}");
+    await screen.findByTestId(selectors.search.loading);
+    const signal = vi.mocked(searchApi.runQuery).mock.calls[0]?.[1];
+    await user.clear(input);
+    await user.type(input, "second{Enter}");
+    await screen.findByTestId(selectors.search.results);
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it("does not restore an obsolete reply after edits, duplicate submits or page history", async () => {
+    wireDefaults();
+    let finish = () => {};
+    vi.mocked(searchApi.runQuery).mockImplementationOnce(() => new Promise((resolve) => {
+      finish = () => resolve(rerankedResponse());
+    })).mockResolvedValueOnce(create(QueryResponseSchema));
+    const user = userEvent.setup();
+    renderWithProviders(<SearchPanel />);
+    const input = screen.getByTestId(selectors.search.input);
+    const progress = screen.getByRole("status");
+    await user.type(input, "one{Enter}{Enter}");
+    expect(progress).toHaveTextContent(strings.search.searching);
+    expect(searchApi.runQuery).toHaveBeenCalledTimes(1);
+    await user.type(input, " more{Enter}");
+    expect(await screen.findByTestId(selectors.search.noResults)).toBeInTheDocument();
+    expect(progress).toHaveTextContent(strings.search.noResults);
+    await act(async () => { finish(); await Promise.resolve(); });
+    expect(screen.queryByText(HIT_TITLE)).not.toBeInTheDocument();
+    await user.click(screen.getByTestId(selectors.search.submit));
+    expect(await screen.findByText(HIT_TITLE)).toBeInTheDocument();
+    expect(progress).toHaveTextContent(strings.search.summary);
+    expect(progress).not.toHaveTextContent(HIT_TITLE);
+    fireEvent(window, new Event("pagehide"));
+    fireEvent(window, new Event("pageshow"));
+    expect(screen.queryByText(HIT_TITLE)).not.toBeInTheDocument();
+    expect(searchApi.runQuery).toHaveBeenCalledTimes(3);
+  });
+
+  it("separates a denied refresh from offline failure without disclosing transport details", async () => {
+    wireDefaults();
+    const user = userEvent.setup();
+    renderWithProviders(<SearchPanel />);
+    const input = screen.getByTestId(selectors.search.input);
+    await user.type(input, "private{Enter}");
+    expect(await screen.findByText(HIT_TITLE)).toBeInTheDocument();
+    vi.mocked(searchApi.runQuery).mockRejectedValueOnce(new ConnectError("sensitive", Code.PermissionDenied));
+    await user.click(screen.getByTestId(selectors.search.submit));
+    expect(await screen.findByRole("alert")).toHaveTextContent(strings.errors.permission_denied);
+    expect(screen.queryByText(HIT_TITLE)).not.toBeInTheDocument();
+    expect(input).toHaveValue("private");
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      vi.mocked(searchApi.runQuery).mockRejectedValueOnce(new Error("sensitive"));
+      await user.click(screen.getByTestId(selectors.search.submit));
+      expect(await screen.findByRole("alert")).toHaveTextContent(strings.search.offline);
+      expect(screen.getByRole("alert")).not.toHaveTextContent("sensitive");
+    } finally {
+      online.mockRestore();
+    }
+    fireEvent(window, new Event("online"));
+    expect(searchApi.runQuery).toHaveBeenCalledTimes(3);
+  });
+
+  it("clears evidence when a facet changes and describes the submitted scope on an empty reply", async () => {
+    wireDefaults();
+    const user = userEvent.setup();
+    renderWithProviders(<SearchPanel />);
+    await user.type(screen.getByTestId(selectors.search.input), "check{Enter}");
+    expect(await screen.findByText(HIT_TITLE)).toBeInTheDocument();
+    await user.click(screen.getByTestId(selectors.search.typeFacet({ type: "doc" })));
+    expect(screen.queryByText(HIT_TITLE)).not.toBeInTheDocument();
+    expect(searchApi.runQuery).toHaveBeenCalledTimes(1);
+    vi.mocked(searchApi.runQuery).mockResolvedValue(create(QueryResponseSchema));
+    await user.click(screen.getByTestId(selectors.search.submit));
+    expect(await screen.findByTestId(selectors.search.noResults)).toHaveTextContent(strings.search.noResultsTypes);
+    await user.click(screen.getByTestId(selectors.search.expandToggle));
+    expect(screen.queryByTestId(selectors.search.noResults)).not.toBeInTheDocument();
+    await user.click(screen.getByTestId(selectors.search.submit));
+    expect(await screen.findByTestId(selectors.search.noResults)).toHaveTextContent(strings.search.noResultsAll);
   });
 
   it("does not search on an empty query", async () => {
@@ -210,4 +315,18 @@ describe("SearchPanel", () => {
 
     expect(await screen.findByTestId(selectors.search.error)).toBeInTheDocument();
   });
+});
+
+it("preserves a group-only failure instead of suggesting a wider search", async () => {
+  const ownerNote = "Owner unavailable";
+  wireDefaults();
+  vi.mocked(searchApi.runQuery).mockResolvedValue(create(QueryResponseSchema, {
+    groups: [{ providerId: "offline", degraded: true, note: ownerNote }],
+  }));
+  const user = userEvent.setup();
+  renderWithProviders(<SearchPanel />);
+  await user.type(screen.getByTestId(selectors.search.input), "look up a command");
+  await user.click(screen.getByTestId(selectors.search.submit));
+  expect(await screen.findByText(ownerNote)).toBeInTheDocument();
+  expect(screen.queryByTestId(selectors.search.noResults)).not.toBeInTheDocument();
 });

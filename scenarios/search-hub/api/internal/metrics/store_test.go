@@ -62,6 +62,7 @@ func TestInsightsExcludesLegacyUnscopedResolverCacheSamples(t *testing.T) {
 	require.InDelta(t, 2.0/3.0, got.ResolverCacheHitRate, 1e-9)
 }
 
+// TestRecordAndAggregate [REQ:REQ-P1-004]
 func TestRecordAndAggregate(t *testing.T) {
 	store, _ := newStore(t)
 	ctx := context.Background()
@@ -156,9 +157,9 @@ func TestRecordAndAggregate(t *testing.T) {
 	auto := byMode["automatic"]
 	require.Equal(t, "7-12", auto.FanoutBucket)
 	require.Equal(t, int64(1), auto.Queries)
-	require.Equal(t, int64(200), auto.LatencyP95Ms)
-	require.Equal(t, int64(10), auto.ClassifierP95Ms)
-	require.Equal(t, int64(150), auto.FanoutP95Ms)
+	require.Zero(t, auto.LatencyP95Ms, "one observation is below the per-bucket threshold")
+	require.Zero(t, auto.ClassifierP95Ms)
+	require.Zero(t, auto.FanoutP95Ms)
 }
 
 func TestRerankerFallbackLegAndDegradationPersistToInsights(t *testing.T) {
@@ -315,6 +316,7 @@ func TestInsightsRangeFiltersExactWindow(t *testing.T) {
 	require.Equal(t, []metrics.ProviderDegradationReason{{Reason: "timeout", Count: 1}}, got.ProviderUsage[0].DegradationReasons)
 }
 
+// TestLatencyPercentilesBecomeStableAtMinimumSampleCount [REQ:REQ-P1-004]
 func TestLatencyPercentilesBecomeStableAtMinimumSampleCount(t *testing.T) {
 	store, clk := newStore(t)
 	ctx := context.Background()
@@ -378,4 +380,103 @@ CREATE TABLE IF NOT EXISTS query_telemetry_provider (
 		apidb.SchemaProviderFunc(localdb.SystemSchema),
 		apidb.SchemaProviderFunc(metrics.Schema),
 	))
+}
+
+func TestCapacityAndCancellationAttributedToRouter(t *testing.T) {
+	store, _ := newStore(t)
+	ctx := t.Context()
+	require.NoError(t, store.Record(ctx, metrics.Sample{
+		QueryHash:             "capacity",
+		ResponseDegradeReason: "reranker_capacity_exhausted,reranker_capacity_exhausted,routing_index_capacity_exhausted",
+		ProviderResults: map[string]metrics.ProviderResult{
+			"waiting": {Degraded: true, DegradeReason: "provider_queue_deadline_exhausted"},
+			"stopped": {Degraded: true, DegradeReason: "query_cancelled"},
+			"owner":   {Degraded: true, DegradeReason: "timeout"},
+		}, Degraded: true,
+	}))
+	got, err := store.Insights(ctx, 1)
+	require.NoError(t, err)
+	require.Len(t, got.ProviderUsage, 3)
+	for _, owner := range got.ProviderUsage {
+		if owner.ProviderID == "owner" {
+			require.EqualValues(t, 1, owner.DegradedCount)
+		} else {
+			require.Zero(t, owner.DegradedCount)
+		}
+	}
+	require.EqualValues(t, 4, got.SubstrateDegradedLegs)
+	require.Len(t, got.SubstrateDegradationReasons, 4)
+}
+
+// TestRecordRollsBackIncompleteProviderSet [REQ:REQ-P1-003]
+func TestRecordRollsBackIncompleteProviderSet(t *testing.T) {
+	ctx := t.Context()
+	d := db.NewSQLite(t)
+	require.NoError(t, apidb.EnsureSchemas(ctx, d, apidb.SchemaProviderFunc(localdb.SystemSchema), apidb.SchemaProviderFunc(metrics.Schema)))
+	store := metrics.NewSQLiteStore(d, scheduletest.New(time.Unix(100, 0)))
+	_, err := d.ExecContext(ctx, `CREATE TRIGGER reject_second BEFORE INSERT ON query_telemetry_provider
+ WHEN EXISTS (SELECT 1 FROM query_telemetry_provider WHERE query_id=NEW.query_id)
+ BEGIN SELECT RAISE(ABORT,'second observation rejected'); END`)
+	require.NoError(t, err)
+	sample := metrics.Sample{QueryHash: "hashed", RoutingMode: "automatic", SelectedProviderCount: 2, ProviderResults: map[string]metrics.ProviderResult{"first": {}, "second": {}}}
+	require.ErrorContains(t, store.Record(ctx, sample), "second observation rejected")
+	var queries, providers int
+	require.NoError(t, d.QueryRowContext(ctx, "SELECT (SELECT COUNT(*) FROM query_telemetry),(SELECT COUNT(*) FROM query_telemetry_provider)").Scan(&queries, &providers))
+	require.Zero(t, queries)
+	require.Zero(t, providers)
+	_, err = d.ExecContext(ctx, "DROP TRIGGER reject_second")
+	require.NoError(t, err)
+	require.NoError(t, store.Record(ctx, sample))
+	got, err := store.Insights(ctx, 0)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, got.TotalQueries)
+	require.Len(t, got.ProviderUsage, 2)
+}
+
+// TestRoutingBucketsSeparateZeroAndRejectUnboundedLabels [REQ:REQ-P1-004]
+func TestRoutingBucketsSeparateZeroAndRejectUnboundedLabels(t *testing.T) {
+	ctx := t.Context()
+	d := db.NewSQLite(t)
+	require.NoError(t, apidb.EnsureSchemas(ctx, d, apidb.SchemaProviderFunc(localdb.SystemSchema), apidb.SchemaProviderFunc(metrics.Schema)))
+	store := metrics.NewSQLiteStore(d, scheduletest.New(time.Unix(100, 0)))
+	for _, mode := range []string{"automatic", "automatic_fallback", "explicit_scoped", "explicit_all", "background_evaluation", "routing_evaluation", "recovery", "private query\x00tail"} {
+		for n := 0; n <= 1; n++ {
+			require.NoError(t, store.Record(ctx, metrics.Sample{RoutingMode: mode, SelectedProviderCount: n}))
+		}
+	}
+	var leaked int
+	require.NoError(t, d.QueryRowContext(ctx, "SELECT count(*) FROM query_telemetry WHERE routing_mode LIKE 'private%'").Scan(&leaked))
+	require.Zero(t, leaked)
+	_, err := d.ExecContext(ctx, "INSERT INTO query_telemetry(query_hash,routing_mode,created_at) VALUES ('legacy','legacy arbitrary','1970-01-01T00:01:40Z')")
+	require.NoError(t, err)
+	got, err := store.Insights(ctx, 0)
+	require.NoError(t, err)
+	require.Len(t, got.RoutingBuckets, 16)
+	for _, bucket := range got.RoutingBuckets {
+		require.Contains(t, []string{"0", "1"}, bucket.FanoutBucket)
+		if bucket.RoutingMode == "unknown" && bucket.FanoutBucket == "0" {
+			require.EqualValues(t, 2, bucket.Queries)
+		} else {
+			require.EqualValues(t, 1, bucket.Queries)
+		}
+	}
+}
+
+func TestInsightsFractionalWindowAndRecentOrder(t *testing.T) {
+	store, clock := newStore(t)
+	start := clock.Now()
+	for i := 0; i <= 11; i++ {
+		clock.SetNow(start.Add(time.Duration(i) * time.Nanosecond))
+		sample := metrics.Sample{LatencyMs: int64(100 - i), RoutingMode: "automatic", SelectedProviderCount: 1, RerankerLeg: fmt.Sprint(i), ProviderResults: map[string]metrics.ProviderResult{"one": {HitCount: 1}}}
+		require.NoError(t, store.Record(t.Context(), sample))
+	}
+	got, err := store.InsightsRange(t.Context(), start, start.Add(11*time.Nanosecond))
+	require.NoError(t, err)
+	require.EqualValues(t, 11, got.TotalQueries)
+	require.Len(t, got.RoutingBuckets, 1)
+	require.EqualValues(t, 11, got.RoutingBuckets[0].Queries)
+	require.EqualValues(t, 100, got.LatencyP95Ms)
+	require.EqualValues(t, 99, got.RecentLatencyP95Ms)
+	require.EqualValues(t, 11, got.ProviderUsage[0].TimesRouted)
+	require.Equal(t, "10", got.ProviderUsage[0].ActiveRerankerLeg)
 }

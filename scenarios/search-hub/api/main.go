@@ -2,12 +2,10 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -84,50 +82,6 @@ func resolveQdrantStoragePath(repoRoot string) (string, error) {
 		return "", fmt.Errorf("Qdrant storage owner has no storage entry")
 	}
 	return "", fmt.Errorf("Qdrant resource storage owner was not found")
-}
-
-type serviceResource struct {
-	Type     string `json:"type"`
-	Required bool   `json:"required"`
-}
-
-// requiredResourceChecks derives readiness dependencies from the scenario
-// manifest. Search Hub observes resource state but does not own remediation;
-// adding a required resource therefore changes one declarative file, not the
-// health handler. Resource-specific health paths are tied to resource type,
-// never to a provider scenario id.
-func requiredResourceChecks(repoRoot string) []apihealth.Checker {
-	raw, err := os.ReadFile(filepath.Join(repoRoot, "scenarios", "search-hub", ".vrooli", "service.json"))
-	if err != nil {
-		log.Printf("health: cannot read service resource manifest: %v", err)
-		return nil
-	}
-	var manifest struct {
-		Dependencies struct {
-			Resources map[string]serviceResource `json:"resources"`
-		} `json:"dependencies"`
-	}
-	if err := json.Unmarshal(raw, &manifest); err != nil {
-		log.Printf("health: cannot parse service resource manifest: %v", err)
-		return nil
-	}
-	checks := make([]apihealth.Checker, 0)
-	for name, resource := range manifest.Dependencies.Resources {
-		if !resource.Required {
-			continue
-		}
-		path := "/healthz"
-		if resource.Type == "ollama" {
-			path = "/api/tags"
-		}
-		envKey := strings.ToUpper(strings.ReplaceAll(name, "-", "_")) + "_URL"
-		fallback := "http://127.0.0.1:6333"
-		if resource.Type == "ollama" {
-			fallback = "http://127.0.0.1:11434"
-		}
-		checks = append(checks, apihealth.HTTP(name, envOrDefault(envKey, fallback)+path))
-	}
-	return checks
 }
 
 func main() {
@@ -246,8 +200,7 @@ func main() {
 	}
 	router := routingH.NewRouterWithFleetSemanticStoreAndSnapshot(db, schedule.System(), log.Default(), telemetryRecorder, fleetSemanticStore, nil, activeStrategy, routerFactors, strategyCatalog)
 	routingH.StartRecoveryProbes(router, log.Default())
-	resourceChecks := requiredResourceChecks(repoRoot)
-	resourceChecks = append(resourceChecks, apihealth.Func("federation", func(ctx context.Context) error {
+	federationCheck := apihealth.Func("federation", func(ctx context.Context) error {
 		share, breached, err := router.CircuitOpenQuorum(ctx)
 		if err != nil {
 			return err
@@ -256,7 +209,7 @@ func main() {
 			return fmt.Errorf("circuit-open share %.1f%% meets federation quorum %.1f%%", share*100, routingH.CircuitOpenQuorumThreshold*100)
 		}
 		return nil
-	}))
+	})
 
 	subscriberProvider, err := subscriber.FromEnvironment(os.Getenv)
 	if err != nil {
@@ -265,7 +218,7 @@ func main() {
 
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
-		healthH.Module(db, "search-hub-api", "1.0.0", resourceChecks...),
+		healthH.Module(db, "search-hub-api", "1.0.0", federationCheck),
 		metricsH.Module(db, schedule.System(), log.Default(), embeddingTelemetry),
 		registryH.ModuleAfterLegacyTokenMigration(db, schedule.System(), log.Default(), repoRoot),
 		experimentH.Module(armRegistry, fleetStage),

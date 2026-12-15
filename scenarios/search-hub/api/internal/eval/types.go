@@ -36,10 +36,11 @@ type ListSuitesFilter struct {
 // ListRunsFilter narrows ListRuns for the history view. SuiteID is required by
 // the handler; Tag and Limit are optional. Limit <= 0 means "all".
 type ListRunsFilter struct {
-	SuiteID string
-	Tag     string // empty = all tags
-	Tier    string // empty = all tiers
-	Limit   int    // <= 0 = all
+	OmitCaseDetails bool // Retain aggregate, config and comparison identity for routing.
+	SuiteID         string
+	Tag             string // empty = all tags
+	Tier            string // empty = all tiers
+	Limit           int    // <= 0 = all
 }
 
 // CorpusValidationRecord is a durable label-freshness observation retained

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { create } from "@bufbuild/protobuf";
 import {
   FindingSchema,
@@ -7,7 +8,7 @@ import {
   FindingStatus,
 } from "@vrooli/proto-types/web-search/v1/findings/findings_pb";
 
-import { interp, renderWithProviders } from "../../test-utils";
+import { expectNoA11yViolations, interp, renderWithProviders } from "../../test-utils";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { setLocale } from "../../i18n";
@@ -89,6 +90,29 @@ describe("DisputeCard", () => {
         reason: "newer evidence",
       });
     });
+  });
+
+  it("keeps the accessible native radio group keyboard and form behavior", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ul>
+        <DisputeCard finding={disputed} queueKey={queueKey} />
+      </ul>,
+    );
+
+    fireEvent.click(screen.getByTestId(selectors.disputes.resolveButton));
+    const group = screen.getByRole("radiogroup", { name: strings.disputes.resolutionLabel });
+    const keep = screen.getByRole("radio", { name: strings.disputes.resolutionKeep });
+    const supersede = screen.getByRole("radio", { name: strings.disputes.resolutionSupersede });
+    expect(keep).toBeChecked();
+    const form = screen.getByTestId(selectors.disputes.resolveForm) as HTMLFormElement;
+    expect(new FormData(form).get("resolution-d1")).toBe("keep");
+
+    await user.click(keep);
+    await user.keyboard("{ArrowRight}");
+    expect(supersede).toBeChecked();
+    expect(new FormData(form).get("resolution-d1")).toBe("supersede");
+    await expectNoA11yViolations(group);
   });
 
   it("disables resolve submit for supersede until a replacement id is entered", () => {

@@ -25,7 +25,117 @@
       ],
       "rest_exception": {
         "reason": "ops_probe",
-        "note": "Plain GET /health for lifecycle systems, load balancers, and curl probes that cannot use a generated Connect client."
+        "note": "Lifecycle probes read the same JSON health envelope on success and HTTP 503.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "evals_code_task_corpus_build",
+      "path": "/eval/code-task-corpus/build",
+      "method": "POST",
+      "summary": "Verify and project an owner-bound code-task corpus",
+      "description": "Accepts only source references and digests. Every case must pass source identity, route, rights, task-specific privacy, immutable repository, objective-suite and independent-label owner checks before projection; Search Hub production wiring remains unavailable until all owners are configured.",
+      "category": "eval",
+      "request": {
+        "type": "CodeTaskCorpusBuildRequest (metadata references and SHA-256 digests only)"
+      },
+      "response": {
+        "type": "CodeTaskCorpusBuildResponse (sealed metadata projection only)"
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Body fields are unsupported or the JSON request is malformed"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "All eight source/evidence owner clients are not configured"
+        },
+        {
+          "status": 422,
+          "code": "failed_precondition",
+          "description": "Owner evidence refused or the corpus is not sealed"
+        }
+      ],
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Operator tooling submits owner references and digests to build a sealed corpus projection.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "evals_denominator_review_template",
+      "path": "/eval/review-template/{suite_id}",
+      "method": "GET",
+      "summary": "Read query-free denominator review metadata",
+      "description": "Returns case IDs, query hashes, expected IDs, and corpus identity for independent source-owner review. Query text is never returned.",
+      "category": "eval",
+      "request": {
+        "type": "object",
+        "properties": {
+          "suite_id": "string (path parameter)"
+        }
+      },
+      "response": {
+        "type": "IndependentReviewTemplate"
+      },
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No such suite"
+        },
+        {
+          "status": 409,
+          "code": "failed_precondition",
+          "description": "Suite has no denominator-eligible cases"
+        }
+      ],
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Independent reviewers fetch a query-free JSON template by suite ID.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "text",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -93,7 +203,7 @@
       "path": "/vrooli.search_hub.v1.eval.EvalService/GetSuite",
       "method": "POST",
       "summary": "Get an eval suite",
-      "description": "Returns the suite with the given suite_id.",
+      "description": "Returns the suite, ordinary adequacy findings, and read-only reranker held-out qualification. Qualification reports why owner receipt or immutable candidate snapshots are missing without calling a provider.",
       "category": "eval",
       "request": {
         "type": "object",
@@ -104,6 +214,8 @@
       "response": {
         "type": "object",
         "properties": {
+          "adequacy": "array<AdequacyWarning>",
+          "rerank_qualification": "RerankCorpusQualification",
           "suite": "EvalSuite"
         }
       },
@@ -125,19 +237,22 @@
       "path": "/vrooli.search_hub.v1.eval.EvalService/RunSuite",
       "method": "POST",
       "summary": "Run an eval suite",
-      "description": "Executes the suite against its provider's registered endpoint and stores an immutable, tagged run. Soft labels only — never a pass/fail gate.",
+      "description": "Executes a provider-owned suite against its registered endpoint by default; the synthetic router.routing suite defaults to the federated Query path. The tier may select provider_direct or federated. Stores an immutable tagged run and returns warn-level suite adequacy. Soft labels only — never a pass/fail gate.",
       "category": "eval",
       "request": {
         "type": "object",
         "properties": {
           "limit": "int (per-case fetch depth)",
+          "strategy_name": "string (optional registered strategy for federated router.routing comparisons; rejected for provider_direct)",
           "suite_id": "string (required)",
-          "tag": "string (experiment label)"
+          "tag": "string (experiment label)",
+          "tier": "string (provider_direct default, or federated)"
         }
       },
       "response": {
         "type": "object",
         "properties": {
+          "adequacy": "array<AdequacyWarning> (warn-level suite corpus findings)",
           "run": "EvalRun"
         }
       },
@@ -149,15 +264,84 @@
         },
         {
           "status": 400,
+          "code": "invalid_argument",
+          "description": "tier must be provider_direct or federated; strategy_name is valid only for federated router.routing runs and must name an active executable strategy"
+        },
+        {
+          "status": 412,
           "code": "failed_precondition",
-          "description": "Suite's provider is not registered/reachable"
+          "description": "The suite's provider is not registered/reachable or a strategy run could not complete"
+        },
+        {
+          "status": 501,
+          "code": "unimplemented",
+          "description": "Federated evaluation is not configured"
         },
         {
           "status": 500,
           "code": "internal",
-          "description": "Eval store write failure"
+          "description": "Eval store read/write failure"
         }
       ]
+    },
+    {
+      "id": "evals_freeze_fixed_denominator",
+      "path": "/vrooli.search_hub.v1.eval.EvalService/FreezeFixedDenominator",
+      "method": "POST",
+      "summary": "Freeze a suite's reviewed denominator",
+      "description": "Requires a resolvable Source Ledger independent-review receipt bound to the current suite, case queries, expected IDs, verified reviewer and per-ID source references before recording an immutable snapshot.",
+      "category": "eval",
+      "request": {
+        "type": "object",
+        "properties": {
+          "review_evidence_uri": "string",
+          "reviewer_id": "string",
+          "suite_id": "string (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "snapshot": "FixedDenominatorSnapshot"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Missing suite identity or invalid freeze request"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "Independent source review receipt is absent or does not match the current suite"
+        },
+        {
+          "status": 501,
+          "code": "unimplemented",
+          "description": "Fixed denominator storage or receipt verification is unavailable"
+        }
+      ]
+    },
+    {
+      "id": "evals_get_fixed_denominator",
+      "path": "/vrooli.search_hub.v1.eval.EvalService/GetFixedDenominator",
+      "method": "POST",
+      "summary": "Read a suite's frozen denominator",
+      "description": "Returns the latest frozen reviewed-case snapshot for a suite.",
+      "category": "eval",
+      "request": {
+        "type": "object",
+        "properties": {
+          "suite_id": "string (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "snapshot": "FixedDenominatorSnapshot"
+        }
+      }
     },
     {
       "id": "evals_validate_corpus",
@@ -339,29 +523,37 @@
       "path": "/vrooli.search_hub.v1.eval.EvalService/CompareStrategies",
       "method": "POST",
       "summary": "Compare registered retrieval strategies",
-      "description": "Runs at least three registered strategy arms against router.routing, stores every tagged run, reports all-case and currently-routable denominators, and retains significance/held-out rejection evidence.",
+      "description": "Runs at least three registered strategy arms, including the active strategy, against router.routing and stores every tagged run. Reports all-case and currently-routable denominators with significance and held-out evidence. apply=true evaluates write-back eligibility only; it never changes the active strategy, and applied remains false.",
       "category": "eval",
       "request": {
         "type": "object",
         "properties": {
-          "apply": "bool (gate write-back eligibility)",
+          "apply": "bool (when true, calculate write-back eligibility; never mutates the active strategy)",
           "limit": "int (per-case fetch depth)",
-          "strategy_names": "array<string> (at least three)",
-          "suite_id": "string (required)"
+          "strategy_names": "array<string> (at least three registered strategies; must include the active strategy)",
+          "suite_id": "string (must be router.routing)"
         }
       },
       "response": {
         "type": "object",
         "properties": {
-          "arms": "array<StrategyComparisonArm>",
-          "writeback_reason": "string"
+          "active_strategy": "string",
+          "applied": "bool (false; this endpoint does not mutate active strategy)",
+          "arms": "array<StrategyComparisonArm> (run id, all/routable denominators, recall, significance, held-out and rejection evidence)",
+          "suite_id": "string",
+          "writeback_reason": "string (populated when apply=true)"
         }
       },
       "errors": [
         {
           "status": 400,
           "code": "invalid_argument",
-          "description": "At least three registered strategies and the active strategy are required"
+          "description": "Suite must be router.routing; at least three registered strategies are required and the active strategy must be included"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "Active strategy is not configured"
         }
       ]
     },
@@ -520,7 +712,7 @@
       "path": "/v1/embedding-experiments/arms",
       "method": "POST",
       "summary": "Create or read an immutable embedding experiment arm",
-      "description": "Persists exact recipe, caller/build identities and source evidence references. Owner identity is injected from the trusted Search Hub lifecycle namespace. Repeating an identical arm ID is idempotent; conflicting immutable identity is rejected.",
+      "description": "Requires verified Search Hub write capability and an approved embedding_experiment.manage operation for the exact arm target. Persists exact recipe, caller/build identities and source evidence references. Owner identity is injected from the trusted Search Hub lifecycle namespace. Repeating an identical arm ID is idempotent; conflicting immutable identity is rejected.",
       "category": "embedding-experiments",
       "request": {
         "type": "object",
@@ -547,6 +739,16 @@
           "description": "Arm, recipe or evidence identity is invalid"
         },
         {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Verified Search Hub identity is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "The caller lacks approved arm operation authority"
+        },
+        {
           "status": 409,
           "code": "conflict",
           "description": "Arm ID already names a different immutable identity"
@@ -554,7 +756,21 @@
       ],
       "rest_exception": {
         "reason": "ops_probe",
-        "note": "Search Hub's local lifecycle control API records immutable arm operations before provider work is scheduled."
+        "note": "Search Hub's local lifecycle control API records immutable arm operations before provider work is scheduled.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -585,7 +801,21 @@
       ],
       "rest_exception": {
         "reason": "ops_probe",
-        "note": "Search Hub lifecycle control reads the registry without requiring a generated client."
+        "note": "Search Hub lifecycle control reads the registry without requiring a generated client.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -593,7 +823,7 @@
       "path": "/v1/embedding-experiments/arms/{armID}/transitions",
       "method": "POST",
       "summary": "CAS transition an embedding experiment arm",
-      "description": "Enforces the arm state machine, expected version and idempotency key. State recording never invokes physical provider operations.",
+      "description": "Requires verified Search Hub write capability and an approved embedding_experiment.manage operation for the exact arm target. Promotion, rollback, and deletion decisions additionally require an independent verified human. Enforces the arm state machine, expected version and idempotency key. State recording never invokes physical provider operations.",
       "category": "embedding-experiments",
       "request": {
         "type": "object",
@@ -625,7 +855,21 @@
       ],
       "rest_exception": {
         "reason": "ops_probe",
-        "note": "Search Hub's local lifecycle control API records arm transitions before provider operations are run."
+        "note": "Search Hub's local lifecycle control API records arm transitions before provider operations are run.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -633,11 +877,8 @@
       "path": "/v1/embedding-experiments/arms/{armID}/generation",
       "method": "POST",
       "summary": "Stage the Search Hub descriptor generation for an immutable arm",
-      "description": "Uses the arm's persisted recipe and Search Hub's own provider registry source. The runtime encoder, trusted peak estimator, and exact-operation capacity admission gate are lifecycle dependencies; the endpoint returns 503 while any are absent. Request bodies cannot select recipe, source, Qdrant target, or peak bytes.",
+      "description": "Requires verified Search Hub write capability and an approved embedding_experiment.manage operation for the exact arm target. Uses the arm's persisted recipe and Search Hub's own provider registry source. The runtime encoder and trusted peak estimator are lifecycle dependencies; the Search Hub owner gate binds each Qdrant mutation to a shared-capacity disk job. The endpoint returns 503 while a dependency is absent. Request bodies cannot select recipe, source, Qdrant target, or peak bytes.",
       "category": "embedding-experiments",
-      "request": {
-        "type": "object"
-      },
       "response": {
         "type": "object",
         "properties": {
@@ -645,6 +886,16 @@
         }
       },
       "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Verified Search Hub identity is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "The caller lacks approved arm operation authority"
+        },
         {
           "status": 404,
           "code": "not_found",
@@ -658,7 +909,21 @@
       ],
       "rest_exception": {
         "reason": "ops_probe",
-        "note": "Generation stage is disabled until Search Hub lifecycle injects a verified encoder and resource-owned capacity admission."
+        "note": "Generation stage remains disabled until Search Hub lifecycle injects a verified encoder and trusted peak estimator; Qdrant writes require a shared-capacity disk-job receipt.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -666,7 +931,7 @@
       "path": "/vrooli.search_hub.v1.metrics.MetricsService/Insights",
       "method": "POST",
       "summary": "Federation telemetry insights",
-      "description": "Aggregates per-query telemetry over an optional recent duration window (for example 15m or 2h; bare integers remain day counts) into federation-health signals. The response includes auditable bounds, sample sufficiency, windowed and recent-N latency percentiles, resolver-cache hit rate, report-only registry hygiene, and per-provider utilization. The router records one hashed-query telemetry row per Query; this is the read side.",
+      "description": "Aggregates per-query telemetry over an optional recent duration window (for example 15m or 2h; bare integers remain day counts) into federation-health signals. The response includes auditable bounds, sample sufficiency, windowed and recent-N latency percentiles, resolver-cache hit rate, report-only registry hygiene, and per-provider utilization. Only recorded queries contribute. Routing mode and fan-out buckets separate automatic, scoped, exhaustive, evaluation, recovery and unknown traffic.",
       "category": "metrics",
       "request": {
         "type": "object",
@@ -689,9 +954,10 @@
           "recent_sample_count": "int64 — rows in the rolling recent-N view",
           "reranked_queries": "int64 — queries that produced a unified rerank",
           "resolver_cache_hit_rate": "double — hits / (hits + misses)",
-          "resolver_cache_hits": "int64 — successful address-cache lookups",
-          "resolver_cache_misses": "int64 — address-cache misses",
+          "resolver_cache_hits": "int64 — query-scoped shared Go port-cache hits, including cached stopped-target results",
+          "resolver_cache_misses": "int64 — query-scoped shared Go port-cache misses that evaluate local discovery authorities",
           "retirement_candidates": "array<ProviderRetirementCandidate> — report-only zero-yield candidates",
+          "routing_buckets": "RoutingBucket[] — counts, zero results, degradation and latency by routing mode and selected provider count",
           "sample_count": "int64 — telemetry rows in the window",
           "sample_sufficient": "bool — whether the window meets the evidence threshold",
           "total_queries": "int64 — queries recorded in the window",
@@ -720,6 +986,51 @@
       ]
     },
     {
+      "id": "metrics_embedding_telemetry",
+      "path": "/vrooli.search_hub.v1.metrics.MetricsService/EmbeddingTelemetry",
+      "method": "POST",
+      "summary": "Read bounded embedding telemetry",
+      "description": "Returns metadata-only query/document embedding observations in [from,to), plus grouped nearest-rank p50/p95 summaries, retained-window bounds and process-local observer loss counters. This rolling window is not a complete evidence archive.",
+      "category": "metrics",
+      "request": {
+        "type": "object",
+        "properties": {
+          "from": "string — inclusive RFC3339Nano bound",
+          "limit": "int32 — optional row cap; default 1000, maximum 10000",
+          "to": "string — exclusive RFC3339Nano bound"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "observations": "array<EmbeddingTelemetryObservation> — redacted role/model/duration/count/failure rows",
+          "observer_dropped_total": "uint64 — process-local dropped observer events since API start",
+          "observer_write_failures": "uint64 — process-local failed writes since API start",
+          "profiles": "array<EmbeddingTelemetryProfile> — nearest-rank p50/p95 and sample/failure counts grouped by kind, role and model; complete=false when response is truncated",
+          "retained_from": "string — oldest currently retained timestamp, empty if none",
+          "retained_to": "string — newest currently retained timestamp, empty if none",
+          "truncated": "bool — more than limit rows matched"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Invalid timestamp bounds"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "Embedding telemetry is unavailable"
+        },
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "Telemetry read failure"
+        }
+      ]
+    },
+    {
       "id": "metrics_measures_declarations",
       "path": "/measures/declarations",
       "method": "GET",
@@ -728,7 +1039,21 @@
       "category": "measures",
       "rest_exception": {
         "reason": "ops_probe",
-        "note": "measures-go serves a framework-neutral harvest endpoint consumed without a generated client."
+        "note": "measures-go serves a framework-neutral harvest endpoint consumed without a generated client.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "text",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -806,7 +1131,21 @@
       "category": "measures",
       "rest_exception": {
         "reason": "ops_probe",
-        "note": "measures-go serves a uniform JSON execution endpoint shared across scenarios."
+        "note": "measures-go serves a uniform JSON execution endpoint shared across scenarios.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "text",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -1000,7 +1339,7 @@
       "path": "/vrooli.search_hub.v1.routing.RoutingService/Query",
       "method": "POST",
       "summary": "Federated query across registered providers",
-      "description": "Fans out a query to providers selected by explicit --type, --all, or --group, or automatically via the model-free lexical strategy when no explicit selector is given; maps each response through the generic adapter, and returns results grouped by provider. Degraded providers are skipped with a note, never failing the whole query.",
+      "description": "Routes a query to explicit provider scope (--type, --all, or --group) or, without an explicit selector, through the active provider-selection strategy over eligible provider descriptions. Semantic selection requires a verified current caller context; when it is unavailable, the supported lexical fallback remains available. Provider results retain per-part evidence and degradation details. No-route and partial responses may contain no provider groups.",
       "category": "routing",
       "request": {
         "type": "object",
@@ -1010,19 +1349,30 @@
           "group": "string — scope to one scenario's leaves",
           "limit": "int32 — per-provider result cap (default 10)",
           "query": "string (required) — natural-language query text",
-          "scope": "string — optional corpus facet passed to scoped providers",
+          "scope": "string — optional corpus facet for scoped providers: global, scenario:<id>, or path:<prefix>",
           "types": "array<string> — explicit leaf types to route to"
         }
       },
       "response": {
         "type": "object",
         "properties": {
-          "corpora_searched": "array<string> — providers hit",
-          "degraded": "bool — any provider degraded",
-          "groups": "array<ProviderResultGroup> — by-provider grouping (always populated)",
-          "latency_ms": "int64",
-          "ranked": "array<SearchHit> — unified ranked list (populated when the reranker fuses the per-provider shortlists)",
-          "reranked": "bool — true when the unified list was reranked"
+          "corpora_searched": "array<string> — providers queried",
+          "correction_candidates": "array<CorrectionCandidate> — evidence-backed identifier suggestions; may be empty",
+          "degradations": "array<SearchDegradation> — per-provider and retrieval-leg failure/fallback details",
+          "degraded": "bool — any provider or retrieval leg degraded",
+          "groups": "array<ProviderResultGroup> — provider summaries when providers return results; may be empty when no provider is routed or returns results",
+          "latency_ms": "int64 — total query latency",
+          "ordered_by": "string — score field used to order ranked results",
+          "partial": "bool — deadline expired after at least one provider returned usable results",
+          "pending_providers": "int32 — provider groups that did not complete before the deadline",
+          "query_parts": "array<QueryPartEvidence> — per-request-part searched owners, evidence references, status, and coverage gaps",
+          "ranked": "array<SearchHit> — complete hit payload when reranking succeeds",
+          "reranked": "bool — unified result list was reranked",
+          "reranker_leg": "string — reranker leg that produced ranked results, or none",
+          "routing_degrade_reason": "string — stable reason for routing-path degradation",
+          "routing_explanation": "array<string> — populated when explain=true",
+          "routing_trace": "RoutingTrace — diagnostic selection trace for federated evaluation",
+          "selector_leg": "string — provider-selection stage used"
         }
       },
       "errors": [
@@ -1048,8 +1398,8 @@
       "id": "routing_status",
       "path": "/vrooli.search_hub.v1.routing.RoutingService/Status",
       "method": "POST",
-      "summary": "Federation status (per-provider health + model availability)",
-      "description": "Reports each ACTIVE provider's reachability, circuit-open share/quorum, lifecycle and quality exclusions, plus cross-encoder availability. An unreachable leaf is reported degraded rather than failing the call; only a registry read failure errors. Backs `search-hub federation status`.",
+      "summary": "Federation status (provider health, active strategy, and reranker availability)",
+      "description": "Reports ACTIVE provider reachability, circuit-open share/quorum, lifecycle and quality exclusions, the active provider-selection strategy and strategy catalog, and shared reranker state. The retired classifier field is retained as false for older clients. An unreachable leaf is reported degraded rather than failing the call; only a registry read failure errors. Backs `search-hub federation status`.",
       "category": "routing",
       "request": {
         "type": "object"
@@ -1057,12 +1407,17 @@
       "response": {
         "type": "object",
         "properties": {
+          "active_strategy": "string — configured strategy used for serving provider selection",
+          "audit_providers": "array<ProviderHealth> — accounting rows without current registry descriptors; not presented as active",
           "circuit_open_quorum": "double — declared federation-degraded threshold",
           "circuit_open_share": "double — active leaves with an open transport circuit",
           "classifier_available": "bool — retained compatibility field; false after LLM classifier retirement",
           "federation_degraded": "bool — circuit-open share meets quorum",
-          "providers": "array<ProviderHealth> — per-leaf reachability + probed index age",
-          "reranker_available": "bool — unified-rerank model reachable (false ⇒ degraded ranking mode)"
+          "incubating": "array<IncubatingProvider> — registered providers not yet active",
+          "providers": "array<ProviderHealth> — active per-leaf reachability and probed index age",
+          "reranker_available": "bool — unified-rerank model reachable (false ⇒ degraded ranking mode)",
+          "reranker_leg": "string — current shared reranker leg, or none",
+          "strategies": "array<RetrievalStrategyInfo> — registered data-defined strategy catalog"
         }
       },
       "errors": [
@@ -1076,6 +1431,51 @@
         {
           "name": "Federation status",
           "curl": "curl http://localhost:${API_PORT}/vrooli.search_hub.v1.routing.RoutingService/Status -H 'Content-Type: application/json' -d '{}'"
+        }
+      ]
+    },
+    {
+      "id": "routing_provider_status",
+      "path": "/vrooli.search_hub.v1.routing.RoutingService/ProviderStatus",
+      "method": "POST",
+      "summary": "Selected provider health",
+      "description": "Resolves exactly one active provider's scenario route and reads its declared status/freshness endpoint when available; it does not sweep the federation or execute a search. Use this when selected-owner health can change the next action, then exercise the provider for the actual task.",
+      "category": "routing",
+      "request": {
+        "type": "object",
+        "properties": {
+          "provider_id": "string (required) — exact active provider selected for the pending task"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "health": "ProviderHealth — live reachability, automatic eligibility and index freshness",
+          "observed_at": "timestamp — time this selected-provider probe ran",
+          "provider_id": "string — exact provider probed"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "provider_id is required"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "provider is not currently active"
+        },
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "Registry read failure"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Selected provider readiness",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.search_hub.v1.routing.RoutingService/ProviderStatus -H 'Content-Type: application/json' -d '{\"provider_id\":\"cli-health.commands\"}'"
         }
       ]
     },

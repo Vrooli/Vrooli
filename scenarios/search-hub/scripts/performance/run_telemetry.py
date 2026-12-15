@@ -190,5 +190,5 @@ def verify_receipt(receipt: dict[str, Any], policy: dict[str, Any], *, run_id: s
             "case_count": case_count, "gateway": gateway, "cache": cache, "source_evidence": sources,
             "key_admission_receipt_id": key["admission_receipt_id"],
             "key_admission_receipt_sha256": key["admission_receipt_sha256"],
-            "key_fingerprint_sha256": key["key_fingerprint_sha256"], "reviewer_ids": key["reviewer_ids"],
+            "purpose": key["purpose"], "key_fingerprint_sha256": key["key_fingerprint_sha256"], "reviewer_ids": key["reviewer_ids"],
             "verified": True}

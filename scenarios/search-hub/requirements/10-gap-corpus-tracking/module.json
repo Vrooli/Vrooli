@@ -66,17 +66,23 @@
     {
       "id": "REQ-P1-010",
       "title": "Agent conversation-history provider replaces the runs gap",
-      "status": "complete",
+      "status": "in_progress",
       "prd_ref": "OT-P1-004",
       "category": "gap-tracking",
       "description": "The former agent-runs CAPABILITY_GAP is replaced by production provider agent-manager.runs. The leaf searches retained attributable prompts, corrections, decisions, and outcomes while preserving stable hit identity, freshness, degradation, and privacy-safe evaluation evidence.",
       "validation": [
         {
           "type": "test",
-          "phase": "integration",
-          "status": "complete",
+          "phase": "unit",
+          "status": "implemented",
           "ref": "api/internal/routing/router_test.go::TestConversationProviderContractPropagatesScopeLimitAndNativeEvidence",
           "notes": "The owning Search Hub test proves agent-manager.runs scope and limit propagation plus stable hit identity, run/event provenance, rank evidence, cursor, coverage, and typed degradation. Agent Manager separately owns its deterministic direct-retrieval corpus; live operator evidence stays in an uncommitted overlay."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Verify the served conversation provider against approved retained evidence, including scope, freshness, degradation and privacy."
         }
       ]
     },

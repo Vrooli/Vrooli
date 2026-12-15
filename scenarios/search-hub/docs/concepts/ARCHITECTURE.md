@@ -30,15 +30,22 @@ follow and are mechanically guarded (plan §6 Validation #4/#5):
   proof or release checks cannot be expressed by that descriptor. The
   Source Ledger adapter owns only that transport boundary; Source Ledger keeps
   authority over corpus contents and access decisions. `internal/routing`
-  invokes it through generic provider-extension hooks.
+  invokes it through generic provider-extension hooks. The adapter rechecks
+  memory access and file citations before releasing grouped results. Research
+  files use private owner ingress and support `path:topics/<topic>`. A missing
+  revision, an unavailable check or a changed projection withholds the file
+  group and its query-part references. Other providers retain their evidence.
+  Publish the Source Ledger service and its revision mapping before enabling
+  this Search Hub build.
 
 Provider availability state is intentionally equally thin: the router retains
 only a short-lived circuit-breaker count and recovery time per provider ID. A
 repeatedly failing leaf is reported as unavailable without consuming the query
 budget; one half-open recovery probe later returns to the provider's live
 endpoint. Graded-empty demotions are checked by a low-rate unattended recovery
-loop (`SEARCH_HUB_ZERO_YIELD_PROBE_INTERVAL`, one minute by default) after
-their decay window, scoped to the demoted provider and recorded as automatic
+loop after their decay window. Each sweep waits for the previous one to finish,
+then waits `SEARCH_HUB_ZERO_YIELD_PROBE_INTERVAL` (one minute by default)
+plus up to 10% jitter. Probes target the demoted provider and count as automatic
 recovery evidence. It never retains prior hits, so mutable provider data is
 never shown as current while that provider is down.
 
@@ -304,9 +311,10 @@ advisory-only; `PromoteCases` flips reviewed candidates by writing through the
 provider's `search.json` before refreshing the eval mirror. The domain also
 hosts the **adequacy** grader (`eval/adequacy.go`, warn-level — distinct from
 `eval/validate.go`, the hard structural gate). The shared
-`api/internal/ollama/` client is the single path to the local Ollama daemon
-(reranker fallback and corpusgen inversion route through `resource-ollama
-gateway`, so daemon load stays governed in one place). The interactive LLM
+`api/internal/aigateway/` client sends corpus inversion and fallback reranking
+through local-only confidential requests. It requires validated responses.
+The fallback judge receives query and candidate text separately from its
+scoring instructions and returns a bounded score vector. The interactive LLM
 classifier is retired. Provider-description selection uses a bounded semantic
 index when trusted identity and storage are available, with a lexical fallback
 when that path is unavailable.

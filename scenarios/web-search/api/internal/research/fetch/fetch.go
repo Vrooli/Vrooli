@@ -75,7 +75,7 @@ func (f *EscalatingFetcher) Fetch(ctx context.Context, url string) (string, erro
 	if httpErr == nil && !thin {
 		return text, nil
 	}
-	if f.Browser == nil {
+	if f.Browser == nil || !internalresearch.AllowPublicRender(httpErr) {
 		if httpErr != nil {
 			return "", httpErr
 		}
@@ -115,7 +115,7 @@ func (f *EscalatingFetcher) FetchObservation(ctx context.Context, url string) (e
 	if httpErr == nil && len(strings.TrimSpace(text)) >= threshold {
 		return evidence.NewObservation{URL: url, RetrievedAt: time.Now().UTC(), Content: []byte(text), ExtractionRevision: "http-readable-text-v1", Retention: "metadata-and-extracted-content"}, nil
 	}
-	if f.Browser != nil {
+	if f.Browser != nil && internalresearch.AllowPublicRender(httpErr) {
 		if observed, ok := f.Browser.(interface {
 			FetchObservation(context.Context, string) (evidence.NewObservation, error)
 		}); ok {

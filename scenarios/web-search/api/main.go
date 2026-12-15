@@ -80,7 +80,7 @@ func main() {
 	// defaults in the owning packages stay the SSOT. The decay half-life is
 	// applied before any service is constructed so the GC min-age default
 	// derives from the effective value.
-	tuning := tuningFromEnv()
+	tuning := tuningFromEnv(os.Getenv)
 	if tuning.DecayHalfLife > 0 {
 		internalfindings.SetDecayHalfLife(tuning.DecayHalfLife)
 	}
@@ -98,7 +98,7 @@ func main() {
 		log.Fatalf("resolve repo root: %v", err)
 	}
 	searchJSONPath := filepath.Join(repoRoot, "scenarios", "web-search", ".vrooli", "search.json")
-	findingsTuning := loadFindingsTuning(searchJSONPath, findingsProviderID)
+	findingsTuning := loadFindingsTuning(searchJSONPath, findingsProviderID, logger)
 
 	indexFindings := internalfindings.NewService(internalfindings.NewSQLiteRepository(db, schedule.System()))
 	searcher, err := findingindex.New(findingsTuning, findingindex.Options{
@@ -117,15 +117,22 @@ func main() {
 		log.Fatalf("findings namespace: %v", err)
 	}
 
-	if err := searcher.EnsureCollection(context.Background()); err != nil {
-		logger.Printf("[web-search] qdrant collection ensure failed (continuing with degraded search): %v", err)
-	}
-
 	// Sync loop drives periodic reconcile of the findings index against qdrant.
 	// Cancelled on shutdown via the Cleanup hook below.
 	syncCtx, cancelSync := context.WithCancel(context.Background())
 	syncLoop := aisearchpkg.NewSyncLoopFunc("web-search", searcher.Reconciler, searchCfg)
-	go syncLoop.Start(syncCtx)
+	// The optional vector store can take longer than the API readiness
+	// deadline. Keep collection setup ordered before indexing, off the
+	// server startup path, and cancel it during shutdown.
+	go func() {
+		if err := searcher.EnsureCollection(syncCtx); err != nil {
+			if syncCtx.Err() != nil {
+				return
+			}
+			logger.Printf("[web-search] qdrant collection ensure failed (continuing with degraded search): %v", err)
+		}
+		syncLoop.Start(syncCtx)
+	}()
 
 	// Self-register both search providers (web-search.learnings SCOPE_PROJECT and
 	// web-search.live SCOPE_EXTERNAL) with search-hub from the same
@@ -144,8 +151,8 @@ func main() {
 	})
 
 	// Live web search (L0) + optional snippet synthesis (L1). Provider selection
-	// is explicit: SearXNG remains the default, while Exa and Firecrawl require
-	// a named provider and its credential. Additional hosted providers require
+	// is explicit. SearXNG remains the default. Only firecrawl-keyless uses
+	// unauthenticated Firecrawl. Additional hosted providers require
 	// a separate opt-in list so credentials alone never trigger paid requests.
 	// The service owns caching, budgeting, normalization, and synthesis.
 	liveClock := schedule.System()

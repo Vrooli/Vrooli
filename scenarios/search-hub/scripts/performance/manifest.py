@@ -21,8 +21,13 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+# Isolated Python omits the script directory. Load only the adjacent harness modules.
+if __name__ == "__main__" and sys.flags.isolated:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 from scope_receipts import read_scope_receipt, verify_key_admission_artifact, verify_scope_receipt
-from run_telemetry import verify_receipt as verify_run_telemetry_receipt
+import compare
+import observations
 import stage_telemetry
 
 
@@ -57,10 +62,7 @@ def student_t_975(degrees_of_freedom: int) -> float:
 
 
 def read_json(path: Path) -> dict[str, Any]:
-    data = json.loads(path.read_text())
-    if not isinstance(data, dict):
-        raise ValueError(f"{path}: expected object")
-    return data
+    return read_scope_receipt(path)
 
 
 def digest(path: Path) -> str:
@@ -111,6 +113,8 @@ def operator_audit_summary(bundle: dict[str, Any], bundle_sha256: str) -> dict[s
         stage_metrics = stage_latency.get("metrics", {})
         phases[phase] = {
             "repeat_count": len(rows),
+            "by_traffic_class": summary.get("by_traffic_class", {}),
+            "execution_complete": summary.get("execution_complete", False),
             "quality_gate_all_repeats": summary.get("quality_gate_all_repeats", False),
             "cpu_per_accepted_part": {"status": cpu.get("status", "unavailable"),
                 "confidence_floor_status": cpu.get("confidence_floor_status", "unavailable"),
@@ -387,6 +391,9 @@ def paired_ratio(rows: list[dict[str, Any]], metric_name: str, getter: Any, floo
     """Summarize matched repeat ratios; missing telemetry stays explicitly unavailable."""
     pairs = []
     for row in rows:
+        if row.get("execution_complete") is False:
+            return {"status": "unavailable", "reason": "failed calls prevent equal-work comparison",
+                    "unavailable_receipt_id": row.get("receipt_id"), "expected_pair_count": len(rows)}
         pair = getter(row)
         if not isinstance(pair, (tuple, list)) or len(pair) != 2:
             return {"status": "unavailable", "reason": f"missing or invalid {metric_name} in at least one pair", "sample_count": len(pairs), "expected_pair_count": len(rows), "unavailable_receipt_id": row.get("receipt_id")}
@@ -417,6 +424,22 @@ def paired_ratio(rows: list[dict[str, Any]], metric_name: str, getter: Any, floo
     return result
 
 
+def class_outcomes(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Keep each traffic class and matched repeat separate for latency inference."""
+    groups = [row.get("observations", {}).get("by_traffic_class", {}) for row in rows]
+    result = {}
+    for name in sorted({key for group in groups for key in group}):
+        samples = [group[name] for group in groups]
+        counts = {field: sum(sample[field] for sample in samples)
+                  for field in ("scheduled", "both_succeeded", "new_failures", "recovered", "both_failed")}
+        repeats = [{"receipt_id": row["receipt_id"],
+                    "execution_complete": sample["both_succeeded"] == sample["scheduled"],
+                    "p95": tuple(sample["all_calls_wall_ms"][arm]["p95"] for arm in ("baseline", "candidate"))}
+                   for row, sample in zip(rows, samples)]
+        result[name] = {**counts, "client_p95": paired_ratio(repeats, "client_p95", lambda row: row["p95"])}
+    return result
+
+
 def phase_budget_rollup(phases: dict[str, list[dict[str, Any]]], provider_scope_hash_present: bool) -> dict[str, Any]:
     """Keep each condition separate and avoid treating absent telemetry as zero."""
     output = {}
@@ -428,14 +451,11 @@ def phase_budget_rollup(phases: dict[str, list[dict[str, Any]]], provider_scope_
         "api_latency_p95": (lambda row: row.get("api_p95"), None),
     }
     for phase, rows in phases.items():
-        measurements = []
-        quality_gates = []
-        for row in rows:
-            measurements.append(row.get("budget_metrics", {}))
-            quality_gates.append(row.get("baseline_acceptance_nonregression"))
-        normalized = []
-        for metrics, gate in zip(measurements, quality_gates):
-            normalized.append({**metrics, "quality_gate": gate})
+        quality_gates = [row.get("baseline_acceptance_nonregression") for row in rows]
+        normalized = [{**row.get("budget_metrics", {}), "quality_gate": gate,
+                       "receipt_id": row.get("receipt_id"),
+                       "execution_complete": row.get("observations", {}).get("all_calls_succeeded") is True}
+                      for row, gate in zip(rows, quality_gates)]
         budget = {name: paired_ratio(normalized, name, getter, floor, provider_scope_hash_present,
                                      require_provider_scope=name not in ("client_latency_p95", "api_latency_p95"))
                   for name, (getter, floor) in metric_getters.items()}
@@ -514,6 +534,8 @@ def phase_budget_rollup(phases: dict[str, list[dict[str, Any]]], provider_scope_
         telemetry_available = all(item.get("status") == "summarized" for item in telemetry["metrics"].values())
         output[phase] = {
             "repeat_count": len(rows),
+            "by_traffic_class": class_outcomes(rows),
+            "execution_complete": bool(rows) and all(row["execution_complete"] for row in normalized),
             "quality_gate_all_repeats": bool(rows) and all(value is True for value in quality_gates),
             "metrics": budget,
             "tokens_and_cache": {"status": "run_attributed_summary_available" if telemetry_available else "run_attributed_summary_unavailable; ambient snapshots retained separately and never converted to serving CPU",
@@ -548,7 +570,9 @@ def showcase_gate_matrix(budget_rollup: dict[str, Any], provider_model_attributi
         gates = {}
         for name in floor_metrics:
             metric = metrics.get(name, {})
-            if not quality_ok:
+            if phase_data.get("execution_complete") is False:
+                status = "ineligible_failed_calls"
+            elif not quality_ok:
                 status = "ineligible_quality_regression"
             elif metric.get("status") != "summarized":
                 status = "unavailable_missing_or_invalid_measurements"
@@ -901,9 +925,14 @@ def main() -> int:
         seen_receipts: set[str] = set()
         all_windows: list[tuple[int, int, str]] = []
         referenced_evidence_ids = {admission, corpus}
-        telemetry_evidence_hashes: dict[str, str] = {}
-        stage_evidence_hashes: dict[str, str] = {}
-        stage_key_admission_checks: list[dict[str, Any]] = []
+        signed_evidence_hashes: dict[str, str] = {}
+        key_admission_checks = []
+
+        def bind_evidence(evidence_id, sha):
+            referenced_evidence_ids.add(evidence_id)
+            if signed_evidence_hashes.setdefault(evidence_id, sha) != sha:
+                raise ValueError(f"conflicting signed evidence hashes for {evidence_id}")
+
         for phase, files in phase_files.items():
             if not isinstance(files, list) or len(files) < minimum_repeats:
                 raise ValueError(f"phase {phase!r} requires at least {minimum_repeats} comparison receipts")
@@ -938,106 +967,35 @@ def main() -> int:
                     artifact_hash = digest(artifact) if artifact.is_file() else None
                     if not artifact.is_file() or artifact.name != metadata.get("name") or artifact_hash != metadata.get("sha256"):
                         raise ValueError(f"{path}: source artifact hash/name mismatch for {input_name}")
+                    if input_name in ("baseline_report", "candidate_report") and "fixed_arrivals" in read_json(artifact):
+                        raise ValueError(f"{path}: fixed arrivals cannot establish equal work")
                     verified_inputs[input_name] = {"name": artifact.name, "sha256": artifact_hash}
                 if comparison.get("phase") != phase:
                     raise ValueError(f"{path}: receipt phase does not match plan key {phase!r}")
-                telemetry_verified: dict[str, dict[str, Any]] = {}
-                comparison_telemetry = comparison.get("correlated_telemetry")
-                if telemetry_names.issubset(input_names):
-                    if not isinstance(comparison_telemetry, dict) or set(comparison_telemetry) != {"baseline", "candidate"}:
-                        raise ValueError(f"{path}: telemetry artifacts are present but paired receipt linkage is missing")
-                    telemetry_policy = read_json(Path(__file__).with_name("run-telemetry-trust-v1.json"))
-                    for arm_name, receipt_arm in (("baseline", comparison.get("baseline_arm")), ("candidate", comparison.get("candidate_arm"))):
-                        telemetry_path = resolve(root, item["inputs"][arm_name + "_telemetry"])
-                        telemetry_receipt = read_scope_receipt(telemetry_path)
-                        verified = verify_run_telemetry_receipt(telemetry_receipt, telemetry_policy,
-                            run_id=comparison.get("run_id"), arm=receipt_arm, phase=phase,
-                            case_query_set_sha256=comparison.get("case_query_set_sha256"), case_count=comparison.get("case_count"))
-                        linked = comparison_telemetry[arm_name]
-                        if linked.get("receipt_id") != verified["receipt_id"] or linked.get("sha256") != digest(telemetry_path):
-                            raise ValueError(f"{path}: correlated telemetry receipt identity/hash mismatch for {arm_name}")
-                        for evidence in verified["source_evidence"]:
-                            referenced_evidence_ids.add(evidence["receipt_id"])
-                            prior = telemetry_evidence_hashes.setdefault(evidence["receipt_id"], evidence["evidence_sha256"])
-                            if prior != evidence["evidence_sha256"]:
-                                raise ValueError("telemetry source receipt ID maps to multiple digests")
-                        admission_id = verified["key_admission_receipt_id"]
-                        referenced_evidence_ids.add(admission_id)
-                        stage_key_admission_checks.append(verified)
-                        pinned_hash = linked.get("key_admission_receipt_sha256")
-                        if linked.get("key_admission_receipt_id") != admission_id or pinned_hash != verified["key_admission_receipt_sha256"] or linked.get("source_evidence") != verified["source_evidence"]:
-                            raise ValueError(f"{path}: key-admission/source evidence linkage mismatch for {arm_name}")
-                        prior = telemetry_evidence_hashes.setdefault(admission_id, pinned_hash)
-                        if prior != pinned_hash:
-                            raise ValueError("telemetry key-admission ID maps to multiple digests")
-                        verified["source_receipt_verified"] = True
-                        telemetry_verified[arm_name] = verified
-                elif comparison_telemetry is not None:
-                    raise ValueError(f"{path}: pair receipt links correlated telemetry without source artifacts")
-                stage_verified: dict[str, dict[str, Any]] = {}
-                comparison_stage = comparison.get("correlated_stage_telemetry")
-                if stage_names.issubset(input_names):
-                    if not isinstance(comparison_stage, dict) or set(comparison_stage) != {"baseline", "candidate"}:
-                        raise ValueError(f"{path}: stage artifacts are present but paired receipt linkage is missing")
-                    stage_policy = read_json(Path(__file__).with_name("stage-telemetry-trust-v1.json"))
-                    reports_for_stages = {}
-                    for arm_name, report_role, receipt_arm in (("baseline", "baseline_report", comparison.get("baseline_arm")),
-                                                               ("candidate", "candidate_report", comparison.get("candidate_arm"))):
-                        report_path = resolve(root, item["inputs"][report_role])
-                        report_data = read_json(report_path)
-                        case_pairs = [{"case_id": str(row["case_id"]), "query_sha256": row["query_sha256"]}
-                                      for row in report_data.get("cases", [])]
-                        stage_path = resolve(root, item["inputs"][arm_name + "_stage_trace"])
-                        stage_receipt = read_scope_receipt(stage_path)
-                        verified = stage_telemetry.verify_receipt(stage_receipt, stage_policy,
-                            run_id=comparison.get("run_id"), arm=receipt_arm, phase=phase, query_pairs=case_pairs)
-                        linked = comparison_stage[arm_name]
-                        if linked.get("receipt_id") != verified["receipt_id"] or linked.get("sha256") != digest(stage_path):
-                            raise ValueError(f"{path}: stage receipt identity/hash mismatch for {arm_name}")
-                        scope_links = {stage_id: {"receipt_id": data["resource_scope_receipt_id"],
-                            "uri": data["resource_scope_uri"], "sha256": data["resource_scope_sha256"],
-                            "method_id": data["resource_method_id"]}
-                            for stage_id, data in verified["stages"].items()
-                            if data.get("resource_status") == "owner_attributed_diagnostic"}
-                        if linked.get("resource_scopes", {}) != scope_links:
-                            raise ValueError(f"{path}: stage resource-scope provenance linkage mismatch for {arm_name}")
-                        for evidence in [verified["source_evidence"]]:
-                            evidence_id = evidence["receipt_id"]
-                            referenced_evidence_ids.add(evidence_id)
-                            prior = stage_evidence_hashes.setdefault(evidence_id, evidence["evidence_sha256"])
-                            if prior != evidence["evidence_sha256"]:
-                                raise ValueError("stage source receipt ID maps to multiple digests")
-                        for scope in scope_links.values():
-                            referenced_evidence_ids.add(scope["receipt_id"])
-                            prior = stage_evidence_hashes.setdefault(scope["receipt_id"], scope["sha256"])
-                            if prior != scope["sha256"]:
-                                raise ValueError("stage resource-scope receipt ID maps to multiple digests")
-                        admission_id = verified["key_admission_receipt_id"]
-                        referenced_evidence_ids.add(admission_id)
-                        if (linked.get("key_admission_receipt_id") != admission_id or
-                                linked.get("key_admission_receipt_sha256") != verified["key_admission_receipt_sha256"] or
-                                linked.get("source_evidence") != verified["source_evidence"]):
-                            raise ValueError(f"{path}: stage key-admission/source evidence linkage mismatch for {arm_name}")
-                        prior = stage_evidence_hashes.setdefault(admission_id, verified["key_admission_receipt_sha256"])
-                        if prior != verified["key_admission_receipt_sha256"]:
-                            raise ValueError("stage key-admission ID maps to multiple digests")
-                        stage_verified[arm_name] = verified
-                        reports_for_stages[arm_name] = report_data
-                    computed_stage_pair = stage_telemetry.compare_verified_receipts(stage_verified["baseline"],
-                        stage_verified["candidate"], quality_gate=grades.get("acceptance_nonregression_gate") is True,
-                        baseline_accepted_parts=(grades.get("baseline") or {}).get("accepted_parts"),
-                        candidate_accepted_parts=(grades.get("candidate") or {}).get("accepted_parts"),
-                        baseline_accepted_tasks=(grades.get("baseline") or {}).get("accepted_tasks"),
-                        candidate_accepted_tasks=(grades.get("candidate") or {}).get("accepted_tasks"))
-                    if receipt.get("stage_latency") != computed_stage_pair:
-                        raise ValueError(f"{path}: stage latency pair summary does not match verified stage receipts")
-                elif comparison_stage is not None:
-                    raise ValueError(f"{path}: pair receipt links stage traces without source artifacts")
-                else:
-                    supplied_stage = receipt.get("stage_latency") or {}
-                    if any(((supplied_stage.get("stages") or {}).get(stage_id, {}).get("candidate_to_baseline_total_duration_ratio") is not None)
-                           for stage_id in stage_telemetry.STAGE_IDS):
-                        raise ValueError(f"{path}: stage latency values cannot be accepted without signed stage receipt artifacts")
+                paths = {name: resolve(root, raw) for name, raw in item["inputs"].items()}
+                tier = (grades.get("baseline") or {}).get("tier")
+                if tier not in ("federated", "provider_direct"):
+                    raise ValueError(f"{path}: invalid grade tier")
+                inputs = compare.PairInputs(
+                    baseline=paths["baseline_report"], candidate=paths["candidate_report"],
+                    baseline_grades=paths["baseline_grade_receipt"], candidate_grades=paths["candidate_grade_receipt"],
+                    resource_source=source, resource_group=group, grade_tier=tier,
+                    component_group=[f"{role}={name}" for role, name in (plan.get("component_groups") or {}).items()],
+                    baseline_telemetry=paths.get("baseline_telemetry"), candidate_telemetry=paths.get("candidate_telemetry"),
+                    baseline_stage_trace=paths.get("baseline_stage_trace"), candidate_stage_trace=paths.get("candidate_stage_trace"))
+                rebuilt, telemetry_verified, stage_verified = compare.build_pair(inputs, load_policy=read_json)
+                if observations.digest(rebuilt) != observations.digest(receipt):
+                    raise ValueError(f"{path}: paired receipt does not match source replay")
+                observed = rebuilt["observations"]
+                for verified in (*telemetry_verified.values(), *stage_verified.values()):
+                    key_admission_checks.append(verified)
+                    bind_evidence(verified["key_admission_receipt_id"], verified["key_admission_receipt_sha256"])
+                    sources = verified["source_evidence"]
+                    for evidence in sources if isinstance(sources, list) else [sources]:
+                        bind_evidence(evidence["receipt_id"], evidence["evidence_sha256"])
+                    for stage in verified.get("stages", {}).values():
+                        if stage.get("resource_status") == "owner_attributed_diagnostic":
+                            bind_evidence(stage["resource_scope_receipt_id"], stage["resource_scope_sha256"])
                 if provider_attribution.get("scope_receipt_id") != comparison.get("serving_scope_receipt_id"):
                     raise ValueError(f"{path}: provider/model scope receipt linkage mismatch")
                 if comparison.get("concurrency") != concurrency_plan[phase]:
@@ -1073,64 +1031,17 @@ def main() -> int:
                 candidate_grade_identity = (cg.get("cohort_id"), cg.get("task_set_sha256"), cg.get("total_parts"), cg.get("total_tasks"), cg.get("tier"), cg.get("case_query_set_sha256"), cg.get("acceptance_policy_id"))
                 if not all(grade_identity) or grade_identity != candidate_grade_identity:
                     raise ValueError(f"{path}: independent grade identity/denominator mismatch")
-                expected_components = plan.get("component_groups", {})
+                def arm_ratio(pair: Any) -> tuple[Any, Any] | None:
+                    if not isinstance(pair, dict):
+                        return None
+                    return pair.get("baseline"), pair.get("candidate")
                 recorded_components = resource.get("component_groups") or {}
-                if not isinstance(recorded_components, dict) or set(recorded_components) != set(expected_components):
-                    raise ValueError(f"{path}: component-group roles differ from the reviewed manifest plan")
-                component_budget_metrics: dict[str, Any] = {}
-                if expected_components:
-                    base_report = read_json(resolve(root, item["inputs"]["baseline_report"]))
-                    candidate_report = read_json(resolve(root, item["inputs"]["candidate_report"]))
-                    pattern_key = {"cgroup_groups": "cgroup_group_patterns", "process_groups": "process_group_patterns",
-                                   "pss_groups": "pss_group_patterns"}[source]
-                    for role, component_name in sorted(expected_components.items()):
-                        component = recorded_components[role]
-                        required_component_fields = {"group", "group_definition", "cpu_ms", "cpu_ms_per_accepted_part",
-                            "cpu_ms_per_accepted_task", "peak_memory_bytes", "cpu_per_accepted_part_ratio",
-                            "cpu_per_accepted_task_ratio", "peak_memory_ratio", "quality_gate", "interpretation"}
-                        if not isinstance(component, dict) or set(component) != required_component_fields or component.get("group") != component_name:
-                            raise ValueError(f"{path}: component attribution contract mismatch for role {role!r}")
-                        if component_name == group:
-                            raise ValueError(f"{path}: diagnostic component group {role!r} duplicates primary total group")
-                        baseline_component_cpu, baseline_component_memory, _ = metric(base_report, source, component_name)
-                        candidate_component_cpu, candidate_component_memory, _ = metric(candidate_report, source, component_name)
-                        patterns = []
-                        for report_data in (base_report, candidate_report):
-                            matches = [item for item in report_data.get(pattern_key, [])
-                                       if isinstance(item, dict) and item.get("name") == component_name]
-                            if len(matches) != 1:
-                                raise ValueError(f"{path}: component group {component_name!r} is not uniquely declared")
-                            patterns.append(matches[0])
-                        if patterns[0] != patterns[1] or patterns[0] != component["group_definition"]:
-                            raise ValueError(f"{path}: component group definition differs for role {role!r}")
-                        memory_scale = 1024 if source in ("process_groups", "pss_groups") else 1
-                        baseline_component_memory *= memory_scale
-                        candidate_component_memory *= memory_scale
-                        expected_values = {
-                            "cpu_ms": {"baseline": baseline_component_cpu, "candidate": candidate_component_cpu},
-                            "cpu_ms_per_accepted_part": {"baseline": baseline_component_cpu / bg["accepted_parts"], "candidate": candidate_component_cpu / cg["accepted_parts"]},
-                            "cpu_ms_per_accepted_task": {"baseline": baseline_component_cpu / bg["accepted_tasks"], "candidate": candidate_component_cpu / cg["accepted_tasks"]},
-                            "peak_memory_bytes": {"baseline": baseline_component_memory, "candidate": candidate_component_memory},
-                            "cpu_per_accepted_part_ratio": (candidate_component_cpu / cg["accepted_parts"]) / (baseline_component_cpu / bg["accepted_parts"]),
-                            "cpu_per_accepted_task_ratio": (candidate_component_cpu / cg["accepted_tasks"]) / (baseline_component_cpu / bg["accepted_tasks"]),
-                            "peak_memory_ratio": candidate_component_memory / baseline_component_memory,
-                            "quality_gate": grades.get("acceptance_nonregression_gate"),
-                        }
-                        for field, expected_value in expected_values.items():
-                            actual = component.get(field)
-                            if isinstance(expected_value, dict):
-                                if actual != expected_value:
-                                    raise ValueError(f"{path}: component {field} does not match source reports/grades for {role!r}")
-                            elif type(expected_value) in (int, float):
-                                if type(actual) not in (int, float) or not math.isclose(actual, expected_value, rel_tol=1e-12, abs_tol=1e-12):
-                                    raise ValueError(f"{path}: component {field} does not match source reports/grades for {role!r}")
-                            elif actual != expected_value:
-                                raise ValueError(f"{path}: component {field} does not match source reports/grades for {role!r}")
-                        component_budget_metrics[role] = {
-                            "cpu_part": (expected_values["cpu_ms_per_accepted_part"]["baseline"], expected_values["cpu_ms_per_accepted_part"]["candidate"]),
-                            "cpu_task": (expected_values["cpu_ms_per_accepted_task"]["baseline"], expected_values["cpu_ms_per_accepted_task"]["candidate"]),
-                            "peak_memory": (baseline_component_memory, candidate_component_memory),
-                            "group": component_name, "group_definition": patterns[0]}
+                component_budget_metrics = {
+                    role: {"cpu_part": arm_ratio(component["cpu_ms_per_accepted_part"]),
+                           "cpu_task": arm_ratio(component["cpu_ms_per_accepted_task"]),
+                           "peak_memory": arm_ratio(component["peak_memory_bytes"]),
+                           "group": component["group"], "group_definition": component["group_definition"]}
+                    for role, component in recorded_components.items()}
                 state_ids = comparison.get("state_receipt_ids") or {}
                 if not state_ids.get("baseline") or not state_ids.get("candidate"):
                     raise ValueError(f"{path}: state receipt IDs missing from phase pair")
@@ -1139,17 +1050,13 @@ def main() -> int:
                 component_signature = tuple((role, recorded_components[role]["group"],
                     json.dumps(recorded_components[role]["group_definition"], sort_keys=True, separators=(",", ":")))
                     for role in sorted(recorded_components))
-                common = (comparison.get("baseline_arm"), comparison.get("candidate_arm"), comparison.get("workload_sha256"), comparison.get("case_query_set_sha256"), comparison.get("transport"), comparison.get("sample_interval_ms"), comparison.get("corpus_snapshot_id"), grade_identity, build_ids.get("baseline"), build_ids.get("candidate"), resource.get("group_definition"), bg.get("run_tag"), cg.get("run_tag"), bg.get("evaluation_run_ids"), cg.get("evaluation_run_ids"), bg.get("evidence_uri"), bg.get("evidence_sha256"), cg.get("evidence_uri"), cg.get("evidence_sha256"), comparison.get("serving_scope_receipt_id"), component_signature)
+                common = (comparison.get("baseline_arm"), comparison.get("candidate_arm"), comparison.get("workload_sha256"), comparison.get("case_query_set_sha256"), comparison.get("transport"), comparison.get("sample_interval_ms"), comparison.get("corpus_snapshot_id"), grade_identity, build_ids.get("baseline"), build_ids.get("candidate"), resource.get("group_definition"), bg.get("run_tag"), cg.get("run_tag"), bg.get("evaluation_run_ids"), cg.get("evaluation_run_ids"), bg.get("evidence_uri"), bg.get("evidence_sha256"), cg.get("evidence_uri"), cg.get("evidence_sha256"), comparison.get("serving_scope_receipt_id"), component_signature, observed["ordered_requests_sha256"], observed["timeout_s"])
                 if shared is None:
                     shared = common
                 elif common != shared:
                     raise ValueError(f"{path}: phase receipt differs in shared cohort/arm/measurement contract")
                 latency = comparison.get("latency_ms") or {}
                 api_latency = comparison.get("api_response_latency_ms") or {}
-                def arm_ratio(pair: Any) -> tuple[Any, Any] | None:
-                    if not isinstance(pair, dict):
-                        return None
-                    return pair.get("baseline"), pair.get("candidate")
                 def p95_ratio(pair: Any) -> tuple[Any, Any] | None:
                     if not isinstance(pair, dict):
                         return None
@@ -1173,7 +1080,8 @@ def main() -> int:
                 receipt["separate_evidence"] = separate
                 rows.append({"path": path.name, "sha256": digest(path), "receipt_id": identity["id"],
                     "source_artifacts": {"pair_receipt": {"name": path.name, "sha256": digest(path)}, "inputs": verified_inputs},
-                    "phase": phase, "run_id": comparison.get("run_id"), "concurrency": comparison.get("concurrency"), "fault_schedule_id": comparison.get("fault_schedule_id"), "measurement_windows": windows, "grade_receipt_ids": {"baseline": bg.get("receipt_id"), "candidate": cg.get("receipt_id")}, "grade_run_tags": {"baseline": bg.get("run_tag"), "candidate": cg.get("run_tag")}, "grade_evidence": {"baseline_uri": bg.get("evidence_uri"), "baseline_sha256": bg.get("evidence_sha256"), "candidate_uri": cg.get("evidence_uri"), "candidate_sha256": cg.get("evidence_sha256")}, "grade_evaluation_run_ids": {"baseline": bg.get("evaluation_run_ids"), "candidate": cg.get("evaluation_run_ids")}, "grade_tier": bg.get("tier"), "grade_case_query_set_sha256": bg.get("case_query_set_sha256"), "accepted_parts": {"baseline": bg.get("accepted_parts"), "candidate": cg.get("accepted_parts")}, "state_receipt_ids": comparison.get("state_receipt_ids"), "baseline_acceptance_nonregression": grades.get("acceptance_nonregression_gate"), "point_floor_status": resource.get("floor_status"), "provider_model_scope_receipt_id": comparison.get("serving_scope_receipt_id"), "provider_model_attribution": receipt.get("provider_model_attribution"), "telemetry_scope": receipt.get("telemetry_scope"), "budget_metrics": {"cpu_part": arm_ratio(resource.get("cpu_ms_per_accepted_part")), "cpu_task": arm_ratio(resource.get("cpu_ms_per_accepted_task")), "peak_memory": arm_ratio(resource.get("peak_memory_bytes")), "client_p95": p95_ratio(latency), "api_p95": p95_ratio(api_latency)}, "stage_latency": receipt.get("stage_latency"), "component_budget_metrics": component_budget_metrics, "separate_evidence": receipt.get("separate_evidence")})
+                    "phase": phase, "run_id": comparison.get("run_id"), "concurrency": comparison.get("concurrency"), "fault_schedule_id": comparison.get("fault_schedule_id"), "measurement_windows": windows, "grade_receipt_ids": {"baseline": bg.get("receipt_id"), "candidate": cg.get("receipt_id")}, "grade_run_tags": {"baseline": bg.get("run_tag"), "candidate": cg.get("run_tag")}, "grade_evidence": {"baseline_uri": bg.get("evidence_uri"), "baseline_sha256": bg.get("evidence_sha256"), "candidate_uri": cg.get("evidence_uri"), "candidate_sha256": cg.get("evidence_sha256")}, "grade_evaluation_run_ids": {"baseline": bg.get("evaluation_run_ids"), "candidate": cg.get("evaluation_run_ids")}, "grade_tier": bg.get("tier"), "grade_case_query_set_sha256": bg.get("case_query_set_sha256"), "accepted_parts": {"baseline": bg.get("accepted_parts"), "candidate": cg.get("accepted_parts")}, "state_receipt_ids": comparison.get("state_receipt_ids"), "baseline_acceptance_nonregression": grades.get("acceptance_nonregression_gate"), "point_floor_status": resource.get("floor_status"), "provider_model_scope_receipt_id": comparison.get("serving_scope_receipt_id"), "provider_model_attribution": receipt.get("provider_model_attribution"), "telemetry_scope": receipt.get("telemetry_scope"), "budget_metrics": {"cpu_part": arm_ratio(resource.get("cpu_ms_per_accepted_part")), "cpu_task": arm_ratio(resource.get("cpu_ms_per_accepted_task")), "peak_memory": arm_ratio(resource.get("peak_memory_bytes")), "client_p95": p95_ratio(latency), "api_p95": p95_ratio(api_latency) if observed["api_timers_complete"] else None}, "stage_latency": receipt.get("stage_latency"), "component_budget_metrics": component_budget_metrics, "separate_evidence": receipt.get("separate_evidence")})
+                rows[-1]["observations"] = observed
                 rows[-1]["correlated_telemetry"] = comparison.get("correlated_telemetry")
             phases[phase] = rows
         if shared and shared[19]:
@@ -1209,16 +1117,13 @@ def main() -> int:
                 raise ValueError(f"authority receipt missing or hash mismatch: {item.get('receipt_id')}")
             authority_index[item["receipt_id"]] = {"path": evidence_path.name, "sha256": item["sha256"]}
             authority_paths[item["receipt_id"]] = evidence_path
-        for telemetry_id, telemetry_hash in telemetry_evidence_hashes.items():
-            if telemetry_id in authority_index and authority_index[telemetry_id]["sha256"] != telemetry_hash:
-                raise ValueError(f"telemetry authority receipt hash differs from signed run receipt: {telemetry_id}")
-        for evidence_id, evidence_hash in stage_evidence_hashes.items():
-            if evidence_id not in authority_index or authority_index[evidence_id]["sha256"] != evidence_hash:
-                raise ValueError(f"stage authority receipt missing or hash differs from signed stage receipt: {evidence_id}")
-        for stage_check in stage_key_admission_checks:
-            admission_id = stage_check["key_admission_receipt_id"]
-            stage_check["key_admission_verification"] = verify_key_admission_artifact(
-                read_scope_receipt(authority_paths[admission_id]), authority_index[admission_id]["sha256"], stage_check)
+        for evidence_id, sha in signed_evidence_hashes.items():
+            if evidence_id not in authority_index or authority_index[evidence_id]["sha256"] != sha:
+                raise ValueError(f"missing or mismatched signed evidence artifact for {evidence_id}")
+        for verified in key_admission_checks:
+            admission_id = verified["key_admission_receipt_id"]
+            verify_key_admission_artifact(read_scope_receipt(authority_paths[admission_id]),
+                                          authority_index[admission_id]["sha256"], verified)
         provider_scope_hash_present = bool(shared[19] and shared[19] in authority_index)
         provider_scope_verification = None
         if provider_scope_hash_present:
@@ -1244,7 +1149,7 @@ def main() -> int:
             "schema_version": 1,
             "provenance": {"plan": {"name": args.plan.name, "sha256": digest(args.plan)},
                            "source_path_policy": "artifact basenames and SHA-256 only; full paths remain in the local reviewed plan"},
-            "manifest": {"id": plan["manifest_id"], "admission_receipt_id": admission, "corpus_snapshot_id": corpus, "resource_source": source, "resource_group": group, "minimum_repeats": minimum_repeats, "concurrency_by_phase": concurrency_plan, "common_contract": {"baseline_arm": shared[0], "candidate_arm": shared[1], "workload_sha256": shared[2], "case_query_set_sha256": shared[3], "transport": shared[4], "sample_interval_ms": shared[5], "cohort_id": shared[7][0], "task_set_sha256": shared[7][1], "total_parts": shared[7][2], "total_tasks": shared[7][3], "grade_tier": shared[7][4], "grade_case_query_set_sha256": shared[7][5], "acceptance_policy_id": shared[7][6], "baseline_build_id": shared[8], "candidate_build_id": shared[9], "resource_group_definition": shared[10], "baseline_grade_run_tag": shared[11], "candidate_grade_run_tag": shared[12], "baseline_evaluation_run_ids": shared[13], "candidate_evaluation_run_ids": shared[14], "baseline_grade_evidence": {"uri": shared[15], "sha256": shared[16]}, "candidate_grade_evidence": {"uri": shared[17], "sha256": shared[18]}, "serving_scope_receipt_id": shared[19], "component_groups": [{"role": role, "group": group_name, "group_definition": json.loads(definition_json)} for role, group_name, definition_json in shared[20]]}},
+            "manifest": {"id": plan["manifest_id"], "admission_receipt_id": admission, "corpus_snapshot_id": corpus, "resource_source": source, "resource_group": group, "minimum_repeats": minimum_repeats, "concurrency_by_phase": concurrency_plan, "common_contract": {"baseline_arm": shared[0], "candidate_arm": shared[1], "workload_sha256": shared[2], "case_query_set_sha256": shared[3], "transport": shared[4], "sample_interval_ms": shared[5], "cohort_id": shared[7][0], "task_set_sha256": shared[7][1], "total_parts": shared[7][2], "total_tasks": shared[7][3], "grade_tier": shared[7][4], "grade_case_query_set_sha256": shared[7][5], "acceptance_policy_id": shared[7][6], "baseline_build_id": shared[8], "candidate_build_id": shared[9], "resource_group_definition": shared[10], "baseline_grade_run_tag": shared[11], "candidate_grade_run_tag": shared[12], "baseline_evaluation_run_ids": shared[13], "candidate_evaluation_run_ids": shared[14], "baseline_grade_evidence": {"uri": shared[15], "sha256": shared[16]}, "candidate_grade_evidence": {"uri": shared[17], "sha256": shared[18]}, "serving_scope_receipt_id": shared[19], "ordered_requests_sha256": shared[21], "timeout_s": shared[22], "component_groups": [{"role": role, "group": group_name, "group_definition": json.loads(definition_json)} for role, group_name, definition_json in shared[20]]}},
             "phase_receipts": phases,
             "provider_model_attribution": provider_model_attribution,
             "phase_budget_rollup": budget_rollup,

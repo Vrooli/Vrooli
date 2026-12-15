@@ -3,6 +3,7 @@ package routing
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"strings"
 
@@ -59,14 +60,28 @@ var _ = func() any {
 }()
 
 func (h *connectHandler) Query(ctx context.Context, req *connect.Request[routingv1.QueryRequest]) (*connect.Response[routingv1.QueryResponse], error) {
-	if req.Header().Get("X-Vrooli-Search-Hub-Evaluation") == "1" {
-		ctx = internalrouting.WithRoutingEvaluation(ctx)
-	}
 	ctx = sourceledger.WithProof(ctx, req.Header())
 	if local, selected := withoutSubscriber(req.Msg); selected {
 		return h.queryWithSubscriber(ctx, req, local)
 	}
-	return h.queryLocal(ctx, req.Msg)
+	if req.Header().Get("Search-Hub-Timing") != "1" {
+		return h.queryLocal(ctx, req.Msg)
+	}
+	var timing internalrouting.QueryTiming
+	response, err := h.queryLocal(internalrouting.WithQueryTiming(ctx, &timing), req.Msg)
+	if err == nil && timing.Attempted {
+		outcome := "recorded"
+		if timing.Dropped {
+			outcome = "dropped"
+		}
+		response.Header().Set("Search-Hub-Telemetry", outcome)
+		response.Header().Set("Server-Timing", fmt.Sprintf(
+			"sh-setup;dur=%.3f, sh-plan;dur=%.3f, sh-retrieve;dur=%.3f, sh-assemble;dur=%.3f, sh-record;dur=%.3f",
+			float64(timing.Setup.Microseconds())/1000, float64(timing.Plan.Microseconds())/1000,
+			float64(timing.Retrieve.Microseconds())/1000, float64(timing.Assemble.Microseconds())/1000,
+			float64(timing.Record.Microseconds())/1000))
+	}
+	return response, err
 }
 
 func (h *connectHandler) queryLocal(ctx context.Context, req *routingv1.QueryRequest) (*connect.Response[routingv1.QueryResponse], error) {
@@ -74,7 +89,7 @@ func (h *connectHandler) queryLocal(ctx context.Context, req *routingv1.QueryReq
 	if err != nil {
 		connectErr := toConnectError(err)
 		if connect.CodeOf(connectErr) == connect.CodeInternal {
-			h.deps.Logger.Printf("routing.Query(%q): %v", req.GetQuery(), err)
+			h.deps.Logger.Printf("routing.Query failed (%T)", err)
 		}
 		return nil, connectErr
 	}

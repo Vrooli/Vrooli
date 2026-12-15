@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 
 import { makeApiMocks, makeHealthResponse, renderWithProviders } from "../../test-utils";
 import { selectors } from "../../consts/selectors";
@@ -71,13 +71,15 @@ describe("OpsPanel", () => {
     vi.mocked(fetchHealth).mockResolvedValue(makeHealthResponse());
     renderWithProviders(<OpsPanel />);
 
-    recordLiveSearchHealth({
-      query: "vrooli",
-      cached: true,
-      degraded: true,
-      degradedReason: "budget exhausted",
-      resultCount: 3,
-      at: Date.now(),
+    act(() => {
+      recordLiveSearchHealth({
+        query: "vrooli",
+        cached: true,
+        degraded: true,
+        degradedReason: "budget exhausted",
+        resultCount: 3,
+        at: Date.now(),
+      });
     });
 
     await waitFor(() => {

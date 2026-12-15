@@ -402,14 +402,20 @@ func (s *Service) validateEndpointPosture(ctx context.Context, report *Report, p
 		})
 	} else if s.StatusProbe != nil {
 		lastIndexedAt, err := s.StatusProbe.ProbeIndexTimestamp(ctx, provider)
-		if err == nil && lastIndexedAt.IsZero() {
+		if err != nil || lastIndexedAt.IsZero() || lastIndexedAt.After(s.now()) {
+			message := "The provider did not report a usable timestamp at its declared index timestamp field."
+			if err != nil {
+				message = "The provider status probe failed, so index age is unknown."
+			} else if !lastIndexedAt.IsZero() {
+				message = "The reported index timestamp is in the future, so index age is unknown."
+			}
 			report.add(Finding{
 				Code:        CodeIndexAgeUnreported,
 				Severity:    SeverityWarning,
 				Title:       "Search provider status has no usable index timestamp",
-				Message:     "The declared status endpoint is reachable but does not report when the provider index was last rebuilt, so index age remains not_reported.",
+				Message:     message,
 				Location:    providerPath + ".status_endpoint",
-				Remediation: "Return a last_indexed_at/last_index_at timestamp from the declared status endpoint, or remove the endpoint if index age is not applicable.",
+				Remediation: "Check the status endpoint and clock, then return the last successful rebuild time at index_timestamp_field.",
 			})
 		}
 	}

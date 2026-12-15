@@ -1,14 +1,16 @@
 package routing
 
 import (
+	"cmp"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"unicode"
@@ -134,8 +136,8 @@ type descriptionVector struct {
 	Metadata    aisearch.EmbeddingMetadata `json:"metadata"`
 }
 
-// EmbeddingDescriptionIndex is the production in-process provider-description
-// index. It uses the shared ai-go Embedder contract, caches description vectors
+// EmbeddingDescriptionIndex is the local in-process provider-description
+// index. Startup uses the fleet adapter for admitted semantic routing. It uses the shared ai-go Embedder contract, caches description vectors
 // by descriptor fingerprint, and embeds only the query on steady state. A
 // failed embedding call never blocks search: it returns the full bounded
 // fallback input with the stable routing_index_unavailable reason.
@@ -145,7 +147,6 @@ type EmbeddingDescriptionIndex struct {
 	entries   map[string]descriptionVector
 	cachePath string
 	loaded    bool
-	dropped   []string
 }
 
 func NewEmbeddingDescriptionIndex(embedder aisearch.Embedder) *EmbeddingDescriptionIndex {
@@ -163,69 +164,44 @@ func NewPersistentEmbeddingDescriptionIndex(embedder aisearch.Embedder, cachePat
 
 func (i *EmbeddingDescriptionIndex) Shortlist(ctx context.Context, request ProviderDescriptionQuery, profiles []ProviderProfile) ([]ProviderProfile, DescriptionIndexResult) {
 	query, limit := request.Text, request.Limit
-	result := DescriptionIndexResult{Total: len(profiles), Scores: make(map[string]float64, len(profiles))}
 	if limit <= 0 {
-		limit = defaultMaxFanoutWidth
+		limit = embeddedFactors.MaxFanoutWidth
 	}
-	if !validProviderDescriptionQuery(request) {
-		unavailable := unavailableDescriptionIndexResult(query, profiles, limit)
-		unavailable.Reason = "routing_identity_unavailable"
-		return fallbackDescriptionProfiles(query, profiles, limit, unavailable.Reason), unavailable
+	if !request.Valid() {
+		return fallbackDescriptionProfiles(query, profiles, limit, reasonRoutingIdentityUnavailable)
 	}
 	if i == nil || i.embedder == nil {
-		return fallbackDescriptionProfiles(query, profiles, limit, "routing_index_unavailable"), unavailableDescriptionIndexResult(query, profiles, limit)
+		return fallbackDescriptionProfiles(query, profiles, limit, reasonRoutingIndexUnavailable)
 	}
 
 	queryVector, err := embedDescriptionQuery(ctx, i.embedder, query)
 	if err != nil || len(queryVector) == 0 {
-		return fallbackDescriptionProfiles(query, profiles, limit, "routing_index_unavailable"), unavailableDescriptionIndexResult(query, profiles, limit)
+		return fallbackDescriptionProfiles(query, profiles, limit, reasonRoutingIndexUnavailable)
 	}
-	if err := i.refresh(ctx, profiles); err != nil {
-		return fallbackDescriptionProfiles(query, profiles, limit, "routing_index_unavailable"), unavailableDescriptionIndexResult(query, profiles, limit)
-	}
-
-	i.mu.Lock()
+	// Score the generation built for this eligible set. Another request may
+	// publish a different set (or descriptor revision) before scoring finishes.
+	result := DescriptionIndexResult{Total: len(profiles), Scores: make(map[string]float64, len(profiles))}
+	entries := i.refresh(ctx, profiles)
 	scored := make([]scoredProfile, 0, len(profiles))
-	result.Dropped = append(result.Dropped, i.dropped...)
-	for _, profile := range profiles {
-		entry, ok := i.entries[profile.ProviderID]
+	for index, profile := range profiles {
+		entry, ok := entries[profile.ProviderID]
 		if !ok {
+			result.Dropped = append(result.Dropped, profile.ProviderID)
 			continue
 		}
 		score := descriptionVectorScore(queryVector, entry)
 		result.Scores[profile.ProviderID] = score
-		scored = append(scored, scoredProfile{profile: profile, score: score})
+		scored = append(scored, scoredProfile{profile: &profiles[index], score: score})
 	}
-	i.mu.Unlock()
 	if len(scored) == 0 {
-		return fallbackDescriptionProfiles(query, profiles, limit, "routing_index_unavailable"), unavailableDescriptionIndexResult(query, profiles, limit)
+		return fallbackDescriptionProfiles(query, profiles, limit, reasonRoutingIndexUnavailable)
 	}
-	sort.SliceStable(scored, func(a, b int) bool {
-		if scored[a].score == scored[b].score {
-			return scored[a].profile.ProviderID < scored[b].profile.ProviderID
-		}
-		return scored[a].score > scored[b].score
-	})
-	if len(scored) > limit {
-		scored = scored[:limit]
-	}
-	shortlist := make([]ProviderProfile, 0, len(scored))
-	selected := make(map[string]struct{}, len(scored))
-	for _, item := range scored {
-		shortlist = append(shortlist, item.profile)
-		selected[item.profile.ProviderID] = struct{}{}
-	}
+	sortScoredProfiles(scored)
 	result.Available = true
-	result.Returned = len(shortlist)
-	for _, profile := range profiles {
-		if _, ok := selected[profile.ProviderID]; !ok {
-			result.Omitted = append(result.Omitted, profile.ProviderID)
-		}
-	}
-	return shortlist, result
+	return descriptionShortlist(profiles, profilesFromScores(scored, limit), result)
 }
 
-func validProviderDescriptionQuery(request ProviderDescriptionQuery) bool {
+func (request ProviderDescriptionQuery) Valid() bool {
 	values := []string{
 		request.OperationID, request.TenantID, request.ArmID, request.RecipeID,
 		request.Text, request.Attribution.CallerID,
@@ -249,20 +225,29 @@ func isSHA256Hex(value string) bool {
 }
 
 type scoredProfile struct {
-	profile ProviderProfile
+	profile *ProviderProfile
 	score   float64
 }
 
-func (i *EmbeddingDescriptionIndex) refresh(ctx context.Context, profiles []ProviderProfile) error {
+// Sort references, keeping the request's compiled profiles in their original order.
+func sortScoredProfiles(scored []scoredProfile) {
+	slices.SortStableFunc(scored, func(a, b scoredProfile) int {
+		if order := cmp.Compare(b.score, a.score); order != 0 {
+			return order
+		}
+		return strings.Compare(a.profile.ProviderID, b.profile.ProviderID)
+	})
+}
+
+func (i *EmbeddingDescriptionIndex) refresh(ctx context.Context, profiles []ProviderProfile) map[string]descriptionVector {
 	i.mu.Lock()
 	if !i.loaded {
 		i.loadLocked()
 		i.loaded = true
 	}
-	previous := make(map[string]descriptionVector, len(i.entries))
-	for id, entry := range i.entries {
-		previous[id] = entry
-	}
+	// Entries are immutable after publication, including nested vectors.
+	previous := i.entries
+	unchanged := len(previous) == len(profiles)
 	i.mu.Unlock()
 
 	refreshed := make(map[string]descriptionVector, len(profiles))
@@ -272,6 +257,7 @@ func (i *EmbeddingDescriptionIndex) refresh(ctx context.Context, profiles []Prov
 			refreshed[profile.ProviderID] = entry
 			continue
 		}
+		unchanged = false
 		vectors := make([][]float64, 0)
 		for _, text := range descriptionEmbeddingSegments(profile) {
 			vector, err := embedDescriptionDocument(ctx, i.embedder, text)
@@ -288,17 +274,13 @@ func (i *EmbeddingDescriptionIndex) refresh(ctx context.Context, profiles []Prov
 			Vector: vectors[0], Vectors: vectors, Metadata: currentEmbeddingMetadata(vectors[0]),
 		}
 	}
-	i.mu.Lock()
-	i.entries = refreshed
-	i.dropped = nil
-	for _, profile := range profiles {
-		if _, ok := refreshed[profile.ProviderID]; !ok {
-			i.dropped = append(i.dropped, profile.ProviderID)
-		}
+	if !unchanged {
+		i.mu.Lock()
+		i.entries = refreshed
+		i.persistLocked()
+		i.mu.Unlock()
 	}
-	i.persistLocked()
-	i.mu.Unlock()
-	return nil
+	return refreshed
 }
 
 func embedDescriptionQuery(ctx context.Context, embedder aisearch.Embedder, query string) ([]float64, error) {
@@ -331,14 +313,13 @@ func EmbedProviderDescription(ctx context.Context, embedder aisearch.Embedder, d
 	return embedDescriptionDocument(ctx, embedder, document)
 }
 
-func fallbackDescriptionProfiles(query string, profiles []ProviderProfile, limit int, _ string) []ProviderProfile {
-	scored, _ := scoreProviderProfiles(query, profiles)
-	return profilesFromScores(scored, limit)
+func fallbackDescriptionProfiles(query string, profiles []ProviderProfile, limit int, reason string) ([]ProviderProfile, DescriptionIndexResult) {
+	return descriptionShortlist(profiles, lexicalProviderShortlist(query, profiles, limit), DescriptionIndexResult{Reason: reason})
 }
 
-func unavailableDescriptionIndexResult(query string, profiles []ProviderProfile, limit int) DescriptionIndexResult {
-	selected := fallbackDescriptionProfiles(query, profiles, limit, "routing_index_unavailable")
-	result := DescriptionIndexResult{Available: false, Reason: "routing_index_unavailable", Total: len(profiles), Returned: len(selected)}
+func descriptionShortlist(profiles, selected []ProviderProfile, result DescriptionIndexResult) ([]ProviderProfile, DescriptionIndexResult) {
+	result.Total = len(profiles)
+	result.Returned = len(selected)
 	seen := make(map[string]struct{}, len(selected))
 	for _, profile := range selected {
 		seen[profile.ProviderID] = struct{}{}
@@ -348,7 +329,7 @@ func unavailableDescriptionIndexResult(query string, profiles []ProviderProfile,
 			result.Omitted = append(result.Omitted, profile.ProviderID)
 		}
 	}
-	return result
+	return selected, result
 }
 
 func lexicalDescriptionScore(query string, profile ProviderProfile) float64 {
@@ -359,24 +340,19 @@ func lexicalDescriptionScore(query string, profile ProviderProfile) float64 {
 }
 
 func scoreProviderProfiles(query string, profiles []ProviderProfile) ([]scoredProfile, map[string]float64) {
-	queryTerms := routeQueryTerms(query)
 	queryTokens := routeWordTokens(query)
+	queryTerms := distinctRouteTerms(queryTokens)
 	scored := make([]scoredProfile, 0, len(profiles))
 	scores := make(map[string]float64, len(profiles))
-	for _, profile := range profiles {
+	for index, profile := range profiles {
 		score := lexicalProfileScore(queryTerms, providerSearchTokens(profile))
 		if routingProfileExcludesTokens(queryTokens, profile) {
 			score = 0
 		}
 		scores[profile.ProviderID] = score
-		scored = append(scored, scoredProfile{profile: profile, score: score})
+		scored = append(scored, scoredProfile{profile: &profiles[index], score: score})
 	}
-	sort.SliceStable(scored, func(i, j int) bool {
-		if scored[i].score == scored[j].score {
-			return scored[i].profile.ProviderID < scored[j].profile.ProviderID
-		}
-		return scored[i].score > scored[j].score
-	})
+	sortScoredProfiles(scored)
 	return scored, scores
 }
 
@@ -436,13 +412,16 @@ func profilesFromScores(scored []scoredProfile, limit int) []ProviderProfile {
 	}
 	out := make([]ProviderProfile, 0, limit)
 	for _, item := range scored[:limit] {
-		out = append(out, item.profile)
+		out = append(out, *item.profile)
 	}
 	return out
 }
 
 func routeQueryTerms(query string) []string {
-	terms := routeWordTokens(query)
+	return distinctRouteTerms(routeWordTokens(query))
+}
+
+func distinctRouteTerms(terms []string) []string {
 	seen := make(map[string]struct{}, len(terms))
 	unique := make([]string, 0, len(terms))
 	for _, term := range terms {
@@ -526,11 +505,8 @@ func tokenSequenceIndex(haystack, needle []string) int {
 // when a query token has one eligible owner. Ambiguous typos do not break ties
 // or widen selection; exact lexical matches retain their full incumbent score.
 func boundedTypoProviderShortlist(query string, profiles []ProviderProfile, limit int) ([]ProviderProfile, map[string]float64, bool) {
-	if limit <= 0 || limit > len(profiles) {
-		limit = len(profiles)
-	}
 	queryTokens := routeWordTokens(query)
-	queryTerms := routeQueryTerms(query)
+	queryTerms := distinctRouteTerms(queryTokens)
 	profileTokens := make([][]string, len(profiles))
 	excluded := make([]bool, len(profiles))
 	for index, profile := range profiles {
@@ -594,19 +570,10 @@ func boundedTypoProviderShortlist(query string, profiles []ProviderProfile, limi
 			score = 0
 		}
 		scores[profile.ProviderID] = score
-		scored = append(scored, scoredProfile{profile: profile, score: score})
+		scored = append(scored, scoredProfile{profile: &profiles[index], score: score})
 	}
-	sort.SliceStable(scored, func(i, j int) bool {
-		if scored[i].score == scored[j].score {
-			return scored[i].profile.ProviderID < scored[j].profile.ProviderID
-		}
-		return scored[i].score > scored[j].score
-	})
-	out := make([]ProviderProfile, 0, len(scored))
-	for _, item := range scored {
-		out = append(out, item.profile)
-	}
-	return out, scores, usedTypo
+	sortScoredProfiles(scored)
+	return profilesFromScores(scored, limit), scores, usedTypo
 }
 
 func providerProfileText(profile ProviderProfile) string {
@@ -618,23 +585,15 @@ func providerProfileText(profile ProviderProfile) string {
 }
 
 func routeWordTokens(value string) []string {
-	var tokens []string
-	var word strings.Builder
-	flush := func() {
-		if word.Len() == 0 {
-			return
-		}
-		tokens = append(tokens, word.String())
-		word.Reset()
+	return appendRouteWords(nil, value)
+}
+
+func appendRouteWords(tokens []string, value string) []string {
+	for word := range strings.FieldsFuncSeq(strings.ToLower(value), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	}) {
+		tokens = append(tokens, word)
 	}
-	for _, char := range strings.ToLower(value) {
-		if unicode.IsLetter(char) || unicode.IsDigit(char) {
-			word.WriteRune(char)
-			continue
-		}
-		flush()
-	}
-	flush()
 	return tokens
 }
 
@@ -761,7 +720,64 @@ const descriptionIndexPolicyVersion = "5"
 
 // ProviderDescriptionFleetRecipeVersion is the immutable recipe component
 // for the source-owned segment composer used by fleet generations.
-const ProviderDescriptionFleetRecipeVersion = "provider-description-segments/v" + descriptionIndexPolicyVersion
+// v6 binds each point to the exact registry text sent to the encoder.
+const ProviderDescriptionFleetRecipeVersion = "provider-description-segments/v6"
+
+// ProviderSegmentDigest identifies one document input within an embedding recipe.
+func ProviderSegmentDigest(segment string) string {
+	sum := sha256.Sum256([]byte(segment))
+	return hex.EncodeToString(sum[:])
+}
+
+// RankFleetDescriptions accepts only evidence for current, eligible registry
+// segments. A stable provider ID can outlive the description used to embed it.
+func RankFleetDescriptions(request ProviderDescriptionQuery, profiles []ProviderProfile, hits []aisearch.SearchResult) ([]ProviderProfile, DescriptionIndexResult) {
+	result := DescriptionIndexResult{Total: len(profiles), Scores: make(map[string]float64)}
+	if !request.Valid() {
+		result.Reason = reasonRoutingIdentityUnavailable
+		return nil, result
+	}
+	byID := make(map[string]*ProviderProfile, len(profiles))
+	for i := range profiles {
+		byID[profiles[i].ProviderID] = &profiles[i]
+	}
+	current := make(map[string]map[string]bool)
+	for _, hit := range hits {
+		id, _ := hit.Payload["provider_id"].(string)
+		profile := byID[id]
+		if profile == nil || id == "" || hit.Payload["source_id"] != id || hit.Payload["embedding_recipe_id"] != request.RecipeID ||
+			math.IsNaN(hit.Score) || math.IsInf(hit.Score, 0) {
+			continue
+		}
+		if current[id] == nil {
+			current[id] = make(map[string]bool)
+			for _, segment := range ProviderDescriptionSegments(*profile) {
+				current[id][ProviderSegmentDigest(segment)] = true
+			}
+		}
+		digest, _ := hit.Payload["segment_sha256"].(string)
+		if !current[id][digest] {
+			continue
+		}
+		if prior, ok := result.Scores[id]; !ok || hit.Score > prior {
+			result.Scores[id] = hit.Score
+		}
+	}
+	if len(result.Scores) == 0 {
+		result.Reason = "fleet_semantic_no_results"
+		if len(hits) > 0 {
+			result.Reason = "fleet_semantic_no_current_evidence"
+		}
+		return nil, result
+	}
+	scored := make([]scoredProfile, 0, len(result.Scores))
+	for id, score := range result.Scores {
+		scored = append(scored, scoredProfile{profile: byID[id], score: score})
+	}
+	sortScoredProfiles(scored)
+	result.Available = true
+	return descriptionShortlist(profiles, profilesFromScores(scored, request.Limit), result)
+}
 
 // descriptionEmbeddingSegments keeps each registered routing description's
 // distinct route examples and responsibilities searchable without storing

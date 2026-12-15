@@ -18,8 +18,9 @@ import (
 // the SearXNG client, cache, governor, and synthesizer; this handler only
 // translates wire <-> domain.
 type Deps struct {
-	Service *internallivesearch.Service
-	Logger  *log.Logger
+	ResolveHub func(context.Context) (string, error)
+	Service    *internallivesearch.Service
+	Logger     *log.Logger
 }
 
 type connectHandler struct {
@@ -39,12 +40,27 @@ func NewConnectHandler(d Deps) *connectHandler {
 // exhausted) is a successful response with degraded=true and empty results —
 // not a Connect error — so callers can fall back gracefully.
 func (h *connectHandler) Search(ctx context.Context, req *connect.Request[livesearchv1.SearchRequest]) (*connect.Response[livesearchv1.SearchResponse], error) {
-	outcome, err := h.deps.Service.Search(ctx, internallivesearch.SearchInput{
-		Query:      req.Msg.GetQuery(),
-		Limit:      int(req.Msg.GetLimit()),
-		Synthesize: req.Msg.GetSynthesize(),
-	})
+	return h.run(ctx, req.Msg, nil)
+}
+
+func (h *connectHandler) run(ctx context.Context, req *livesearchv1.SearchRequest, provider internallivesearch.Provider) (*connect.Response[livesearchv1.SearchResponse], error) {
+	in := internallivesearch.SearchInput{
+		Query:      req.GetQuery(),
+		Limit:      int(req.GetLimit()),
+		Synthesize: req.GetSynthesize(),
+	}
+	var outcome internallivesearch.SearchOutcome
+	var err error
+	if provider != nil {
+		outcome, err = h.deps.Service.SearchBound(ctx, in, provider)
+	} else {
+		outcome, err = h.deps.Service.Search(ctx, in)
+	}
 	if err != nil {
+		var failure *boundFailure
+		if errors.As(err, &failure) {
+			return nil, connect.NewError(failure.code, failure)
+		}
 		h.deps.Logger.Printf("livesearch.Search: %v", err)
 		if errors.Is(err, context.Canceled) {
 			return nil, connect.NewError(connect.CodeCanceled, errors.New("live search request canceled"))
@@ -71,7 +87,11 @@ func (h *connectHandler) Search(ctx context.Context, req *connect.Request[livese
 	if outcome.Synthesis != nil {
 		resp.Synthesis = synthesisToProto(outcome.Synthesis)
 	}
-	return connect.NewResponse(resp), nil
+	response := connect.NewResponse(resp)
+	if provider != nil {
+		response.Header().Set("Cache-Control", "no-store")
+	}
+	return response, nil
 }
 
 // engineIssuesToProto maps the per-query engine-degradation signal onto the

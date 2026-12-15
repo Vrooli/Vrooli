@@ -118,7 +118,7 @@ func (h *handlers) providerStatusReport(_ cliapp.OperationContext, payload *stru
 		}
 	}
 	summary := []string{
-		fmt.Sprintf("Selected provider %s health read at %s. Search Hub resolved its scenario route and read its declared status/freshness endpoint when available; it did not execute a search.", msg.GetProviderId(), observed),
+		fmt.Sprintf("Selected provider %s health read at %s. Search Hub checked readiness only, so it did not execute a search.", msg.GetProviderId(), observed),
 		fmt.Sprintf("Source freshness: age=%s budget=%s last-indexed=%s.", indexAge, freshnessBudget, lastIndexed),
 	}
 	var projection map[string]any

@@ -3,14 +3,16 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { findingsClient, researchClient } from "../../api/clients";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { RadioGroup } from "@vrooli/react-component-library/RadioGroup/1";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { errorMessage } from "../../lib/errorMessage";
 import { useTranslation } from "../../i18n";
-import { type Finding } from "@vrooli/proto-types/web-search/v1/findings/findings_pb";
-import { StatusBadge } from "../findings/StatusBadge";
+import type { Finding } from "@vrooli/proto-types/web-search/v1/findings/findings_pb";
+import { findingStatusProps } from "../findings/findingStatus";
 
 type Resolution = "keep" | "supersede";
 
@@ -79,7 +81,7 @@ export function DisputeCard({ finding, queueKey }: { finding: Finding; queueKey:
     >
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-medium text-app-foreground">{finding.claim}</p>
-        <StatusBadge status={finding.status} />
+        <StatusBadge {...findingStatusProps(finding.status, t)} data-testid={selectors.findings.statusBadge} />
       </div>
 
       {finding.disputeNote && (
@@ -165,28 +167,20 @@ export function DisputeCard({ finding, queueKey }: { finding: Finding; queueKey:
           }}
           className="mt-1 flex flex-col gap-2"
         >
-          <div role="radiogroup" aria-label={t(strings.disputes.resolutionLabel)} className="flex gap-2">
-            <label className="flex items-center gap-1 text-sm text-app-foreground">
-              <input
-                type="radio"
-                name={`resolution-${finding.id}`}
-                checked={resolution === "keep"}
-                onChange={() => setResolution("keep")}
-                className="accent-app-primary"
-              />
-              {t(strings.disputes.resolutionKeep)}
-            </label>
-            <label className="flex items-center gap-1 text-sm text-app-foreground">
-              <input
-                type="radio"
-                name={`resolution-${finding.id}`}
-                checked={resolution === "supersede"}
-                onChange={() => setResolution("supersede")}
-                className="accent-app-primary"
-              />
-              {t(strings.disputes.resolutionSupersede)}
-            </label>
-          </div>
+          <RadioGroup
+            name={`resolution-${finding.id}`}
+            label={<span className="sr-only">{t(strings.disputes.resolutionLabel)}</span>}
+            options={[
+              { value: "keep", label: t(strings.disputes.resolutionKeep) },
+              { value: "supersede", label: t(strings.disputes.resolutionSupersede) },
+            ]}
+            value={resolution}
+            onValueChange={(value) => {
+              if (value === "keep" || value === "supersede") setResolution(value);
+            }}
+            orientation="horizontal"
+            className="flex gap-2"
+          />
 
           {resolution === "supersede" && (
             <Input

@@ -16,7 +16,7 @@ func TestIntentProvidersAddOnlyRelevantEligibleOwners(t *testing.T) {
 	for _, provider := range []*registryv1.ProviderDescriptor{design, prototype} {
 		provider.Endpoint = &registryv1.Endpoint{}
 	}
-	_, added, byVariant, reasons := addIntentProviders([]*registryv1.ProviderDescriptor{design}, []*registryv1.ProviderDescriptor{design, prototype},
+	_, added, byVariant, reasons := addIntentProviders([]*registryv1.ProviderDescriptor{design}, &eligibleProviders{descriptors: []*registryv1.ProviderDescriptor{design, prototype}},
 		[]string{"design layouts", "build clickable prototypes", "build clickable prototypes", "unrelatedzzzz"})
 	if !slices.Equal(added, []string{"prototype.programs"}) {
 		t.Fatalf("additional providers = %v", added)
@@ -33,17 +33,17 @@ func TestIntentProvidersAddOnlyRelevantEligibleOwners(t *testing.T) {
 func TestIntentProvidersCanUseUniqueBoundedTypoEvidenceOnCandidatePolicy(t *testing.T) {
 	command := &registryv1.ProviderDescriptor{ProviderId: "cli-health.commands", Type: "command", Description: "run a command"}
 	command.Endpoint = &registryv1.Endpoint{}
-	selected, added, byVariant, _ := addIntentProviders(nil, []*registryv1.ProviderDescriptor{command}, []string{"commnad"}, routeTypoPolicyOneEditUnique)
+	selected, added, byVariant, _ := addIntentProviders(nil, &eligibleProviders{descriptors: []*registryv1.ProviderDescriptor{command}}, []string{"commnad"}, routeTypoPolicyOneEditUnique)
 	if !slices.Equal(added, []string{"cli-health.commands"}) || !slices.Equal(selected, []*registryv1.ProviderDescriptor{command}) {
 		t.Fatalf("typo candidate selected=%v added=%v", selected, added)
 	}
 	if len(byVariant) != 1 || !slices.Equal(byVariant[0], []*registryv1.ProviderDescriptor{command}) {
 		t.Fatalf("typo intent owners = %#v", byVariant)
 	}
-	selected, added, byVariant, _ = addIntentProviders(nil, []*registryv1.ProviderDescriptor{command, {
+	selected, added, byVariant, _ = addIntentProviders(nil, &eligibleProviders{descriptors: []*registryv1.ProviderDescriptor{command, {
 		ProviderId: "another.commands", Type: "workflow", Description: "run a command",
 		Endpoint: &registryv1.Endpoint{},
-	}}, []string{"commnad"}, routeTypoPolicyOneEditUnique)
+	}}}, []string{"commnad"}, routeTypoPolicyOneEditUnique)
 	if len(selected) != 0 || len(added) != 0 {
 		t.Fatalf("ambiguous typo candidates selected=%v added=%v", selected, added)
 	}
@@ -62,7 +62,7 @@ func TestIntentProvidersDoNotBreakEqualEvidenceTiesByProviderID(t *testing.T) {
 		Endpoint: &registryv1.Endpoint{},
 	}
 
-	selected, added, byVariant, reasons := addIntentProviders(nil, []*registryv1.ProviderDescriptor{first, second}, []string{"build clickable prototypes"})
+	selected, added, byVariant, reasons := addIntentProviders(nil, &eligibleProviders{descriptors: []*registryv1.ProviderDescriptor{first, second}}, []string{"build clickable prototypes"})
 	if len(selected) != 0 || len(added) != 0 {
 		t.Fatalf("ambiguous intent selected=%v added=%v", selected, added)
 	}
@@ -78,7 +78,7 @@ func TestIntentProvidersExposeOnlyUniquelyRankedSingleReserve(t *testing.T) {
 	primary := &registryv1.ProviderDescriptor{ProviderId: "ui.primary", Type: "surface", Description: "design a mobile interface for a fitness tracker", Endpoint: &registryv1.Endpoint{}}
 	reserve := &registryv1.ProviderDescriptor{ProviderId: "ui.reserve", Type: "page", Description: "design mobile interface", Endpoint: &registryv1.Endpoint{}}
 	other := &registryv1.ProviderDescriptor{ProviderId: "records.owner", Type: "record", Description: "find project records", Endpoint: &registryv1.Endpoint{}}
-	selected, added, byVariant, reasons := addIntentProviders(nil, []*registryv1.ProviderDescriptor{primary, reserve, other}, []string{"design a mobile interface for a fitness tracker"})
+	selected, added, byVariant, reasons := addIntentProviders(nil, &eligibleProviders{descriptors: []*registryv1.ProviderDescriptor{primary, reserve, other}}, []string{"design a mobile interface for a fitness tracker"})
 	if !slices.Equal(selected, []*registryv1.ProviderDescriptor{primary}) || !slices.Equal(added, []string{"ui.primary"}) {
 		t.Fatalf("primary selection=%v added=%v", selected, added)
 	}
@@ -87,7 +87,7 @@ func TestIntentProvidersExposeOnlyUniquelyRankedSingleReserve(t *testing.T) {
 	}
 
 	other.Description = "design mobile interface"
-	_, _, ambiguousReserve, _ := addIntentProviders(nil, []*registryv1.ProviderDescriptor{primary, reserve, other}, []string{"design a mobile interface for a fitness tracker"})
+	_, _, ambiguousReserve, _ := addIntentProviders(nil, &eligibleProviders{descriptors: []*registryv1.ProviderDescriptor{primary, reserve, other}}, []string{"design a mobile interface for a fitness tracker"})
 	if len(ambiguousReserve) != 1 || !slices.Equal(ambiguousReserve[0], []*registryv1.ProviderDescriptor{primary}) {
 		t.Fatalf("equal reserve evidence must not be broken by ID: %v", ambiguousReserve)
 	}
@@ -98,11 +98,11 @@ func TestUniqueAutomaticReserveExcludesSelectedOwnersAndAbstainsOnTies(t *testin
 	reserve := &registryv1.ProviderDescriptor{ProviderId: "ui.reserve", Type: "page", Description: "design mobile surface", Endpoint: &registryv1.Endpoint{}}
 	other := &registryv1.ProviderDescriptor{ProviderId: "ui.other", Type: "skill", Description: "surface", Endpoint: &registryv1.Endpoint{}}
 	eligible := []*registryv1.ProviderDescriptor{primary, reserve, other}
-	if got := uniqueAutomaticReserve("design a mobile surface for a fitness tracker", eligible, []*registryv1.ProviderDescriptor{primary}, ""); got != reserve {
+	if got := uniqueAutomaticReserve("design a mobile surface for a fitness tracker", &eligibleProviders{descriptors: eligible}, []*registryv1.ProviderDescriptor{primary}, ""); got != reserve {
 		t.Fatalf("reserve = %v, want unique highest unselected owner %q", got, reserve.GetProviderId())
 	}
 	other.Description = reserve.GetDescription()
-	if got := uniqueAutomaticReserve("design a mobile surface for a fitness tracker", eligible, []*registryv1.ProviderDescriptor{primary}, ""); got != nil {
+	if got := uniqueAutomaticReserve("design a mobile surface for a fitness tracker", &eligibleProviders{descriptors: eligible}, []*registryv1.ProviderDescriptor{primary}, ""); got != nil {
 		t.Fatalf("ambiguous reserve = %q, want abstention", got.GetProviderId())
 	}
 }
@@ -175,5 +175,24 @@ func TestAutomaticSupplementalHitLimitRetainsBoundedPrimaryAndReserveEvidence(t 
 	}
 	if got := len(groups[0].GetHits()); got != limit {
 		t.Fatalf("merged hits = %d, want all %d full-query + primary/reserve candidates", got, limit)
+	}
+}
+
+func TestTiedIntentRequiresUniqueDeclaredActionAcrossWholePool(t *testing.T) {
+	var providers []*registryv1.ProviderDescriptor
+	for _, id := range []string{"a", "b", "c"} {
+		providers = append(providers, &registryv1.ProviderDescriptor{ProviderId: id, Type: "record", Description: "export records", Endpoint: &registryv1.Endpoint{}})
+	}
+	providers[2].RoutingProfile = &registryv1.RoutingProfile{Intents: []string{"export"}}
+	pick := func() []*registryv1.ProviderDescriptor {
+		_, _, parts, _ := addIntentProviders(nil, &eligibleProviders{descriptors: providers}, []string{"export records"})
+		return parts[0]
+	}
+	if got := pick(); !slices.Equal(got, providers[2:]) {
+		t.Fatalf("wanted only explicit action owner, got %v", got)
+	}
+	providers[0].RoutingProfile = providers[2].RoutingProfile
+	if got := pick(); len(got) > 0 {
+		t.Fatalf("multiple declared owners must stay ambiguous: %v", got)
 	}
 }

@@ -65,6 +65,15 @@ type SearchInput struct {
 	Fresh      bool
 }
 
+// SearchBound spends the same live budget without reading or writing a shared
+// cache. The request-specific credential route is never stored on the service.
+func (s *Service) SearchBound(ctx context.Context, in SearchInput, provider Provider) (SearchOutcome, error) {
+	local := *s
+	local.client = provider
+	local.cache = nil
+	return local.Search(ctx, in)
+}
+
 // Search runs the L0 live web search and optional L1 synthesis.
 func (s *Service) Search(ctx context.Context, in SearchInput) (SearchOutcome, error) {
 	query := strings.TrimSpace(in.Query)
@@ -98,7 +107,7 @@ func (s *Service) Search(ctx context.Context, in SearchInput) (SearchOutcome, er
 		return SearchOutcome{
 			Results:        nil,
 			Degraded:       true,
-			DegradedReason: degradedBudgetReason,
+			DegradedReason: degradedBudgetReason, BudgetDeclined: true,
 		}, nil
 	}
 

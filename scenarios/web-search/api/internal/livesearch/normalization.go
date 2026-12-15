@@ -33,6 +33,7 @@ type Citation struct {
 // SearchOutcome is the full service result: the L0 results plus the optional
 // L1 synthesis and the cache/degraded provenance flags.
 type SearchOutcome struct {
+	BudgetDeclined bool
 	Results        []Result
 	Synthesis      *Synthesis
 	Cached         bool

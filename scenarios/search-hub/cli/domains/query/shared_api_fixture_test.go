@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -15,11 +14,7 @@ import (
 )
 
 func TestSharedAPIQueryFixturePreservesCLIHumanAndMachineContracts(t *testing.T) {
-	_, sourceFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve test source path")
-	}
-	fixturePath := filepath.Join(filepath.Dir(sourceFile), "../../../api/handlers/routing/testdata/query-task-response.json")
+	fixturePath := filepath.Join("../../../api/handlers/routing/testdata/query-task-response.json")
 	fixture, err := os.ReadFile(fixturePath)
 	if err != nil {
 		t.Fatalf("read shared API response fixture: %v", err)
@@ -126,5 +121,29 @@ func TestSharedAPIQueryFixturePreservesCLIHumanAndMachineContracts(t *testing.T)
 		if strings.Contains(output, "Continue with request part") || strings.Contains(output, "retrieval_hints") {
 			t.Errorf("human-only continuation leaked into machine output: %s", output)
 		}
+	}
+}
+
+func TestSharedTaskBudgetReservesSegmentEvidence(t *testing.T) {
+	raw, err := os.ReadFile("../../../api/handlers/routing/testdata/query-part-budget.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var msg routingv1.QueryResponse
+	if err := protojson.Unmarshal(raw, &msg); err != nil {
+		t.Fatal(err)
+	}
+	report := strings.Join(renderTaskParts(&msg, defaultVisibleHits).lines, "\n")
+	visible := renderResults(nil, &msg).hits
+	if len(visible) != 4 {
+		t.Fatal(report)
+	}
+	for i, id := range []string{"0", "4", "5", "6"} {
+		if visible[i].Id != id || !strings.Contains(report, visible[i].Title) {
+			t.Fatalf("wrong evidence at %d: %s\n%s", i, visible[i].Id, report)
+		}
+	}
+	if strings.Contains(report, "Extra guide") || !strings.Contains(strings.Join(renderTaskParts(&msg, 0).lines, "\n"), "Extra guide") {
+		t.Fatal(report)
 	}
 }

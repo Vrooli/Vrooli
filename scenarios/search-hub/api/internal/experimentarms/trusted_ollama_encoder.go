@@ -48,7 +48,7 @@ var _ FleetDescriptionEncoder = (*TrustedOllamaFleetDescriptionEncoder)(nil)
 // the resource owner. It does not make an inference request. Construction
 // fails closed unless rights, runtime identity, exact artifact digest, and
 // dimensions all match the locally installed Nomic manifest evidence.
-func NewTrustedOllamaFleetDescriptionEncoder(ctx context.Context, resolver ollamapolicy.Resolver, observers ...aigateway.EmbeddingObserver) (*TrustedOllamaFleetDescriptionEncoder, error) {
+func NewTrustedOllamaFleetDescriptionEncoder(ctx context.Context, resolver ollamapolicy.Resolver, observers ...aigateway.EmbeddingObserver) (FleetDescriptionEncoder, error) {
 	resolved, err := resolver.ResolveRole(ctx, ollamaEmbeddingRole)
 	if err != nil {
 		return nil, fmt.Errorf("resolve trusted Ollama embedding role: %w", err)
@@ -62,7 +62,11 @@ func NewTrustedOllamaFleetDescriptionEncoder(ctx context.Context, resolver ollam
 		"search_hub.provider_description_fleet.query_and_document_text",
 		observers...,
 	)
-	return newTrustedOllamaFleetDescriptionEncoder(resolved, embedder)
+	encoder, err := newTrustedOllamaFleetDescriptionEncoder(resolved, embedder)
+	if err != nil {
+		return nil, err
+	}
+	return encoder, nil
 }
 
 func newTrustedOllamaFleetDescriptionEncoder(resolved ollamapolicy.ResolvedRole, embedder aisearch.Embedder) (*TrustedOllamaFleetDescriptionEncoder, error) {

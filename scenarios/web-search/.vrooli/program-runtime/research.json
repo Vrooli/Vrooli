@@ -87,6 +87,7 @@
       "results": "At most ten raw hits",
       "answer_kind": "stored_finding, cited_synthesis, raw_hits, none",
       "gaps": "Unresolved evidence requirements",
+      "recovery": "Source-specific next actions for the current harness. These provide neither authorization nor evidence.",
       "checked_at": "Source retrieval time",
       "live_calls": "Live owner calls in this attempt",
       "finding_ids": "Findings contributing to answer",

@@ -7,6 +7,17 @@ The lifecycle (`vrooli scenario start`, `make start`) sets every
 required variable automatically. You only need this reference when
 running a binary by hand or when a scenario adds a new variable.
 
+## Startup and readiness
+
+Search Hub starts with SQLite and its registry. It does not start Ollama,
+Qdrant or the reranker. Their owners manage those shared resources.
+Automatic selection can use lexical evidence when the semantic index is
+unavailable. Inspect the query explanation and provider groups for degraded
+coverage. A healthy hub indicates database and federation circuit readiness.
+Use the selected provider's status to check its freshness before acting on
+time-sensitive information.
+
+
 ## Environment variables
 
 ### Required at runtime (set by the lifecycle)
@@ -26,13 +37,30 @@ scenario starts a separate listener process.
 | _(none)_ | — | The SQLite file location is **not** configurable through the environment. It is resolved from the scenario's own identity by `api-core/storage`, so no inherited variable can point one scenario at another's database. To relocate storage for a test run, set `VROOLI_STORAGE_ROOT`, which redirects the whole class tree and stays scenario-agnostic. |
 | `API_TOKEN` | unset | Shared bearer token for CLI ↔ API auth (only enforce in production deployments). |
 | `UI_BASE_URL` | (resolved by `@vrooli/api-base`) | External UI URL when the scenario is iframe-embedded. |
+| `scenarios/search-hub/api/internal/routing/strategies.json:router_factors.concurrency` | `8` | Maximum workers per fan-out. Each router also admits up to this many owner calls and this many optional model stages independently for interactive and evaluation traffic. Recovery uses evaluation capacity. |
+| `scenarios/search-hub/api/internal/routing/strategies.json:router_factors.per_provider_timeout` | `4s` | Includes resolution and waiting for shared transport capacity. Identical in-flight calls can share a transport within one traffic class and caller partition. A cancelled caller releases its interest. The last cancellation stops the transport. |
 | `scenarios/search-hub/api/internal/routing/strategies.json:router_factors.query_budget` | `25s` | Total router budget for listing providers, fan-out, optional external escalation, and reranking. Keep this below the CLI HTTP timeout so degraded responses can return before clients give up. |
 | `SEARCH_HUB_RERANK_TIMEOUT` | `10s` | Maximum reranker-chain duration. Supported range: `100ms`-`20s`; the router also clips it to the remaining query budget minus a response cushion. |
 | `SEARCH_HUB_RERANK_BREAKER_FAILURES` | `3` | Consecutive reranker failures/timeouts before the router opens the reranker circuit and skips rerank. Supported range: `1`-`20`. |
 | `SEARCH_HUB_RERANK_BREAKER_COOLDOWN` | `60s` | How long an open reranker circuit stays open before one half-open probe is allowed. Supported range: `1s`-`10m`. |
 | `SEARCH_HUB_PROVIDER_BREAKER_FAILURES` | `3` | Consecutive provider request failures before that provider's transport circuit opens. Supported range: `1`-`20`. A provider circuit is independent of zero-yield demotion. |
 | `SEARCH_HUB_PROVIDER_BREAKER_COOLDOWN` | `30s` | Base delay before one provider recovery probe. Failed probes double the delay up to `max(5m, configured base)`; a successful probe closes the circuit and resets the delay. Supported range: `1s`-`10m`. |
-| `SEARCH_HUB_AUTO_ROUTE_EXTERNAL` | `false` | Allow automatic provider selection and fallback escalation to include external providers when query evidence meets the configured web-intent threshold. Truthy values: `1`, `true`, `yes`, `on`. |
+| `SEARCH_HUB_AUTO_ROUTE_EXTERNAL` | `false` | Opt into external providers for web-shaped queries or weak project results. Explicit selectors retain their usual scope. |
+| `SEARCH_HUB_AUTO_EXTERNAL_THRESHOLD` | `0.60` | Startup override for `router_factors.auto_external_threshold`. A healthy project hit at or above this score suppresses weak-result escalation. Accepts finite values from 0 through 1. |
+
+Custom strategy files must replace the retired classifier setting
+`widen_threshold` with `auto_external_threshold`. Use `0.60` to retain the
+previous fallback behavior. The former classifier value of 0.45 had no effect
+on external routing. Startup rejects invalid overrides, duplicate keys, null
+values and unknown fields before publishing a strategy catalog.
+
+Both automatic external paths respect exclusions, demotions and the
+remaining provider width. If more external owners qualify than fit, only
+positive lexical matches above an unresolved tie can use the remaining
+slots. A strong local answer to a project query skips external evaluation
+reads. A fallback hit for the full query cannot fill separate compound
+parts without evidence for each part. Use `--explain` to inspect the
+escalation reason and effective threshold.
 
 The browser UI does not read `API_PORT` directly. It resolves API calls through
 the UI origin, and `ui/server.js` proxies `/api/*` plus the scenario's Connect
@@ -40,11 +68,18 @@ RPC namespace to the API process using the lifecycle-provided `API_PORT`.
 
 ### Reranker degradation behavior
 
-Unified reranking uses the shared `ai-go/search` chain: TEI cross-encoder
-(`RERANKER_URL`/`RERANKER_BASE_URL`, `RERANKER_MODEL`) first, then the Ollama
-`rerank.llm_fallback` role. It remains enabled when any chain leg is healthy and
-there are at least two candidates. The router skips rerank for zero or one
-candidate because there is no ordering value to add.
+Unified reranking uses the shared `ai-go/search` chain. The TEI cross-encoder
+(`RERANKER_URL`/`RERANKER_BASE_URL`, `RERANKER_MODEL`) runs first. When the
+provider policy permits fallback, AI Gateway runs `judge.default` under the
+local-only profile with confidential input. It must return one validated
+score between zero and one per candidate in input order.
+
+Result reranking requires hits from at least two groups and available model
+capacity. The `rerank_candidate_count` telemetry column measures hits submitted
+to this step, including failed calls. It excludes provider selection and
+counts a shortlist once even if a second leg is tried. Earlier builds counted
+returned hits even when reranking was skipped. Separate builds when comparing
+this measure and use model receipts to count inference calls.
 
 When the reranker times out, exits, or returns invalid output, Search Hub keeps
 the by-provider groups, marks the query response degraded, and adds a
@@ -73,9 +108,19 @@ selected network transport. To explicitly select local owner ingress, use
 Network callers can select Source Ledger recall with an explicit
 `--scope scenario:<scope>` and present proof accepted by Source Ledger.
 The ledger checks its own audience, permissions, and current policy.
-Search Hub rechecks the ledger's access and trust revision before releasing
-results, so a concurrent policy change appears as incomplete coverage.
-The research-file provider requires the owner socket.
+Search Hub requires one policy revision and one recall revision across all
+parts of a query. It rechecks both after retrieval, including any concurrent
+subscriber search. A supersession, trust change or access change can make
+the Ledger group incomplete while unrelated providers retain their hits.
+A subscriber timeout cancels the hosted request and leaves the local
+release check its own share of the query deadline.
+
+Upgrade Source Ledger first. A Ledger without the recall revision header
+produces `corpus_revision_unavailable` on Search Hub. A failed final check
+produces `corpus_revision_changed`. In either case retry the full query once
+the owner is current. Avoid reusing hits from the previous response.
+The research-file provider requires the owner socket and rechecks file
+citations separately.
 
 ### Subscriber intelligence pilot
 
@@ -376,14 +421,34 @@ A `local_index` provider declares `status_endpoint`, `index_timestamp_field`,
 RFC3339 timestamps or Unix seconds/milliseconds. Search Hub maps the generic
 generation, document/source/card/graph counts, index state, drift flag, and
 degraded-stage fields into `ProviderHealth`; it does not infer them from the
-provider name. Automatic routing withholds stale generations while explicit
-selection remains available for diagnosis.
+provider name. Evaluation and status use the declared timestamp path. Missing
+or malformed values leave freshness unknown. Only legacy descriptors without
+a path use conventional timestamp keys.
+
+Fleet status reads current registration and evaluation evidence on every call.
+It can reuse a successful index observation for up to five seconds for the
+same caller, provider, resolved address, status endpoint and timestamp field.
+It recalculates age and marks stale indexes ineligible in the status response.
+Selected-provider status always probes the named active owner when its circuit
+permits. Ordinary queries do not run a fleet readiness sweep.
 
 Provider request templates may use `{{scope}}`, `{{scope_kind}}`, and
 `{{scope_value}}`. The canonical scopes are `global`, `scenario:<id>`, and
 `path:<prefix>`. Providers must apply the scope before ranking, and should carry
 explicit stage budgets inside their request body when their internal retrieval
 pipeline has multiple bounded legs.
+
+A leaf that searches one scenario catalog can bind the scenario field to
+`{{scenario_scope}}`. It requires a valid `scenario:<id>`. A leaf with a
+documented default may use `{{scenario_scope:workflow-health}}` instead.
+An omitted scope or `global` then selects that named catalog. A path or
+invalid slug never selects the default. Such requests degrade the affected
+leaf before resolution or circuit accounting. Direct evaluation and
+federated calls use the same template renderer.
+
+Roll out renderer support before publishing descriptors with this syntax.
+Older renderers forward the literal placeholder. Restore prior descriptors
+before rolling back the renderer, and verify scoped behavior before exposure.
 
 ## Cross-references
 
@@ -392,3 +457,18 @@ pipeline has multiple bounded legs.
 - [`cli-commands.md`](cli-commands.md) — CLI command reference
 - [`../guides/troubleshooting.md`](../guides/troubleshooting.md) — fixes for env/port/lifecycle issues
 - [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md) — why these surfaces exist
+
+## Current state questions
+
+Automatic routing treats direct present-tense questions ending in “now”
+or containing “currently” as requests for a current observation. A provider
+must declare both `BUCKET_STATE` and the `live_state` intent in its
+`routing_profile`. Only declare that intent when the owner reads authorized
+current state for the caller on each request. Historical records and final
+run verdicts cannot establish who is waiting now.
+
+Search Hub keeps these questions local, including recovery reads. It sends
+companion tasks separately. Without an eligible live source, the affected
+part reports `STATUS_NOT_ROUTED` with reason `no_live_state_owner`.
+An explicit provider selection still queries the named corpus and carries
+only the evidence returned by that corpus.

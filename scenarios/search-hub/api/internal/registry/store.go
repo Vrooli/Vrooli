@@ -64,6 +64,7 @@ type Store interface {
 // sqliteStore is the production Store impl. Unexported so callers depend on
 // the Store interface and substitute the fake without reaching inside.
 type sqliteStore struct {
+	catalog              descriptorCatalog
 	db                   database.SQLTxExecutor
 	clock                schedule.Clock
 	credentials          CredentialAuthority
@@ -106,7 +107,10 @@ func NewSQLiteStoreWithCredentialAuthority(db database.SQLTxExecutor, clk schedu
 	if authorityErr == nil {
 		authorityErr = idErr
 	}
-	return &sqliteStore{db: db, clock: clk, credentials: credentials, credentialID: id, credentialErr: authorityErr}
+	return &sqliteStore{
+		catalog: descriptorCatalog{rebuild: make(chan struct{}, 1)},
+		db:      db, clock: clk, credentials: credentials, credentialID: id, credentialErr: authorityErr,
+	}
 }
 
 // Compile-time guarantee.
@@ -490,54 +494,6 @@ func newControlToken() string {
 	return hex.EncodeToString(b[:])
 }
 
-func (s *sqliteStore) List(ctx context.Context, filter ListFilter) ([]*registryv1.ProviderDescriptor, error) {
-	var (
-		clauses []string
-		args    []any
-	)
-	if strings.TrimSpace(filter.ProviderID) != "" {
-		clauses = append(clauses, "provider_id = ?")
-		args = append(args, strings.TrimSpace(filter.ProviderID))
-	}
-	if filter.Bucket != 0 {
-		clauses = append(clauses, "bucket = ?")
-		args = append(args, filter.Bucket)
-	}
-	if strings.TrimSpace(filter.Type) != "" {
-		clauses = append(clauses, "type = ?")
-		args = append(args, filter.Type)
-	}
-	if filter.State != 0 {
-		clauses = append(clauses, "state = ?")
-		args = append(args, filter.State)
-	}
-
-	query := "SELECT descriptor FROM providers"
-	if len(clauses) > 0 {
-		query += " WHERE " + strings.Join(clauses, " AND ")
-	}
-	query += " ORDER BY provider_id ASC"
-
-	rows, err := s.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("query providers: %w", err)
-	}
-	defer rows.Close()
-
-	out := make([]*registryv1.ProviderDescriptor, 0)
-	for rows.Next() {
-		d, scanErr := scanDescriptor(rows)
-		if scanErr != nil {
-			return nil, scanErr
-		}
-		out = append(out, d)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate providers: %w", err)
-	}
-	return out, nil
-}
-
 func (s *sqliteStore) Get(ctx context.Context, id string) (*registryv1.ProviderDescriptor, error) {
 	var blob string
 	err := s.db.QueryRowContext(ctx, `SELECT descriptor FROM providers WHERE provider_id = ?`, id).Scan(&blob)
@@ -610,19 +566,6 @@ func (s *sqliteStore) restoreDeletedToken(ctx context.Context, id, token string,
 		return fmt.Errorf("%w; restore provider control-token credential after failed deletion: %v", cause, err)
 	}
 	return cause
-}
-
-// scanner is satisfied by both *sql.Row and *sql.Rows.
-type scanner interface {
-	Scan(dest ...any) error
-}
-
-func scanDescriptor(s scanner) (*registryv1.ProviderDescriptor, error) {
-	var blob string
-	if err := s.Scan(&blob); err != nil {
-		return nil, fmt.Errorf("scan provider: %w", err)
-	}
-	return unmarshalDescriptor(blob)
 }
 
 func unmarshalDescriptor(blob string) (*registryv1.ProviderDescriptor, error) {

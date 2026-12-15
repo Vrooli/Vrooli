@@ -1,6 +1,9 @@
 package health
 
-import "search-hub/internal/module"
+import (
+	coremodule "github.com/vrooli/api-core/module"
+	"search-hub/internal/module"
+)
 
 // Endpoints is the machine-readable description of every route this
 // module mounts. The codegen at api/cmd/gen-endpoints reads this slice
@@ -32,9 +35,6 @@ var Endpoints = []module.EndpointDescriptor{
 			{Name: "Check health", Curl: "curl http://localhost:${API_PORT}/health"},
 		},
 
-		RESTException: &module.RESTException{
-			Reason: module.RESTReasonOpsProbe,
-			Note:   "Plain GET /health for lifecycle systems, load balancers, and curl probes that cannot use a generated Connect client.",
-		},
+		RESTException: coremodule.OpsRESTException("Lifecycle probes read the same JSON health envelope on success and HTTP 503."),
 	},
 }

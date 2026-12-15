@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	aisearch "github.com/vrooli/ai-go/search"
 	"io"
 	"math"
 	"net/http"
@@ -362,6 +363,7 @@ func TestQueryRejectsEmptyText(t *testing.T) {
 	require.ErrorAs(t, err, &routing.ErrInvalidQuery{})
 }
 
+// TestConversationProviderContractPropagatesScopeLimitAndNativeEvidence [REQ:REQ-P1-010]
 func TestConversationProviderContractPropagatesScopeLimitAndNativeEvidence(t *testing.T) {
 	provider := &registryv1.ProviderDescriptor{
 		ProviderId: "agent-manager.runs", ProviderGroup: "agent-manager", Type: "run",
@@ -417,10 +419,29 @@ func TestStrategyOverrideIsEvaluationOnlyAndRetiredLLMIsNotSilentlyExecuted(t *t
 			{Name: "llm-classifier", Stages: []routing.RetrievalStage{{Kind: routing.StageLLM}}},
 		},
 	})
+	for _, name := range []string{"unknown", "llm-classifier"} {
+		_, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "find a command", StrategyName: name, All: true})
+		require.ErrorContains(t, err, "restricted to federated evaluation")
+	}
 	_, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "find a command", StrategyName: "lexical-fallback"})
 	require.ErrorContains(t, err, "restricted to federated evaluation")
 	_, err = r.Query(routing.WithRoutingEvaluation(context.Background()), &routingv1.QueryRequest{Query: "find a command", StrategyName: "llm-classifier"})
 	require.ErrorContains(t, err, "retired")
+}
+
+func TestPublicQueryIgnoresProviderSweepOverrides(t *testing.T) {
+	r := routing.NewRouter(routing.Deps{Lister: threeProviderLister(), Resolver: threeProviderResolver(), Doer: threeProviderDoer()})
+	req := &routingv1.QueryRequest{Query: "restart a CLI command", Explain: true}
+	baseline, err := r.Query(context.Background(), req)
+	require.NoError(t, err)
+	fusion := "dbsf"
+	req.Overrides = &routingv1.SearchOverrides{HybridFusion: &fusion}
+	req.ControlToken = "example"
+	resp, err := r.Query(context.Background(), req)
+	require.NoError(t, err)
+	require.Equal(t, baseline.GetCorporaSearched(), resp.GetCorporaSearched())
+	require.Equal(t, baseline.GetRoutingExplanation(), resp.GetRoutingExplanation())
+	require.Equal(t, baseline.GetGroups()[0].GetHits()[0].GetId(), resp.GetGroups()[0].GetHits()[0].GetId())
 }
 
 func TestQueryAutomaticallyUsesModelFreeRouting(t *testing.T) {
@@ -1067,7 +1088,7 @@ func TestSemanticStrategyRanksEveryEligibleLeafBeforeBoundedSelection(t *testing
 	r := routing.NewRouter(routing.Deps{
 		Lister: threeProviderLister(), Resolver: threeProviderResolver(), Doer: threeProviderDoer(),
 		DescriptionIndex: index, DescriptionIdentity: testDescriptionIdentityResolver{verified: semanticIdentity}, Strategy: &strategy, RouterFactors: &routing.RouterFactorValues{
-			MaxFanoutWidth: 2, WidenThreshold: 0.45, PerProviderTimeout: 4 * time.Second,
+			MaxFanoutWidth: 2, AutoExternalThreshold: 0.45, PerProviderTimeout: 4 * time.Second,
 			Concurrency: 8, QueryBudget: 25 * time.Second, ZeroYieldMinimumRoutes: 5,
 			DemotionWindow: 15 * time.Minute,
 		},
@@ -1119,6 +1140,29 @@ func TestSemanticStrategyDoesNotRouteProfilesThatExplicitlyExcludeTheQuery(t *te
 	require.Equal(t, routingv1.QueryPartEvidence_STATUS_NOT_ROUTED, resp.GetQueryParts()[0].GetStatus())
 	require.Equal(t, "routing_profile_exclusion", resp.GetQueryParts()[0].GetReason())
 	require.Contains(t, strings.Join(resp.GetRoutingExplanation(), "\n"), "excluded by routing profile")
+}
+
+type staleFleetIndex struct{}
+
+func (staleFleetIndex) Shortlist(_ context.Context, request routing.ProviderDescriptionQuery, profiles []routing.ProviderProfile) ([]routing.ProviderProfile, routing.DescriptionIndexResult) {
+	return routing.RankFleetDescriptions(request, profiles, []aisearch.SearchResult{{
+		Score: 1, Payload: map[string]any{"provider_id": "cli-health.commands", "source_id": "cli-health.commands",
+			"embedding_recipe_id": request.RecipeID, "segment_sha256": routing.ProviderSegmentDigest("retired records owner")},
+	}})
+}
+
+func TestStaleSemanticEvidenceFallsBackToCurrentLexicalOwner(t *testing.T) {
+	strategy := routing.RetrievalStrategy{Name: "semantic-test", Stages: []routing.RetrievalStage{{Kind: routing.StageEmbedding, Params: map[string]interface{}{"candidate_scope": "all"}}}}
+	r := routing.NewRouter(routing.Deps{
+		Lister: threeProviderLister(), Resolver: threeProviderResolver(), Doer: threeProviderDoer(),
+		DescriptionIndex: staleFleetIndex{}, DescriptionIdentity: testDescriptionIdentityResolver{verified: semanticIdentityForTest(t)}, Strategy: &strategy,
+	})
+	ctx := identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorAgent, Subject: "agent-test", Verified: true})
+	resp, err := r.Query(ctx, &routingv1.QueryRequest{Query: "where are the records", Explain: true})
+	require.NoError(t, err)
+	require.Contains(t, strings.Join(resp.GetRoutingExplanation(), " "), "fleet_semantic_no_current_evidence")
+	require.Len(t, resp.GetGroups(), 1)
+	require.Equal(t, "swarm-manager.records", resp.GetGroups()[0].GetProviderId())
 }
 
 func TestSemanticStrategyRefusesBeforeIndexWhenOwnerIdentityIsMissing(t *testing.T) {
@@ -1289,25 +1333,27 @@ func TestDegradedProviderDoesNotFailQuery(t *testing.T) {
 	require.Empty(t, bad.GetHits())
 }
 
+// TestUnreachableProviderDegrades [REQ:REQ-P0-007]
 func TestUnreachableProviderDegrades(t *testing.T) {
-	lister := &fakeLister{providers: []*registryv1.ProviderDescriptor{cliHealthCommands()}}
-	resolver := staticResolver{errs: map[string]error{"cli-health": errors.New("scenario not running")}}
-	r := routing.NewRouter(routing.Deps{Lister: lister, Resolver: resolver, Doer: routeDoer{}})
+	lister := &fakeLister{providers: []*registryv1.ProviderDescriptor{cliHealthCommands(), swarmRecords()}}
+	resolver := staticResolver{urls: map[string]string{"swarm-manager": "http://swarm-manager.test"}, errs: map[string]error{"cli-health": errors.New("scenario not running")}}
+	r := routing.NewRouter(routing.Deps{Lister: lister, Resolver: resolver, Doer: threeProviderDoer()})
 
 	resp, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "x", All: true})
 	require.NoError(t, err)
 	require.True(t, resp.GetDegraded())
-	require.Len(t, resp.GetGroups(), 1)
-	require.True(t, resp.GetGroups()[0].GetDegraded())
-	require.Contains(t, resp.GetGroups()[0].GetNote(), "unreachable")
+	require.Len(t, resp.GetGroups(), 2)
+	require.NotEmpty(t, groupsByID(resp.Groups)["swarm-manager.records"].GetHits())
+	require.True(t, groupsByID(resp.Groups)["cli-health.commands"].GetDegraded())
+	require.Contains(t, groupsByID(resp.Groups)["cli-health.commands"].GetNote(), "unreachable")
 
 	// A resolver-level stopped signal opens the provider breaker immediately;
 	// the next automatic/explicit attempt must fail locally instead of paying
 	// the resolver's full retry/timeout path again.
 	resp, err = r.Query(context.Background(), &routingv1.QueryRequest{Query: "x", All: true})
 	require.NoError(t, err)
-	require.True(t, resp.GetGroups()[0].GetDegraded())
-	require.Contains(t, resp.GetGroups()[0].GetNote(), "circuit unavailable")
+	require.True(t, groupsByID(resp.Groups)["cli-health.commands"].GetDegraded())
+	require.Contains(t, groupsByID(resp.Groups)["cli-health.commands"].GetNote(), "circuit unavailable")
 }
 
 func TestIdenticalConcurrentProviderCallsAreCoalesced(t *testing.T) {
@@ -1469,29 +1515,6 @@ func TestListerErrorPropagates(t *testing.T) {
 
 // --- classifier (Phase 5 automatic routing) --------------------------------
 
-// fakeClassifier records whether it was consulted and returns a canned result
-// (or error). called lets a test assert the explicit-selector path bypasses it.
-type fakeClassifier struct {
-	result    routing.ClassifyResult
-	err       error
-	called    bool
-	gotQuery  string
-	gotalltyp []string
-	gotIDs    []string
-}
-
-func (f *fakeClassifier) Classify(_ context.Context, query string, profiles []routing.ProviderProfile) (routing.ClassifyResult, error) {
-	f.called = true
-	f.gotQuery = query
-	for _, p := range profiles {
-		f.gotalltyp = append(f.gotalltyp, p.Type)
-		f.gotIDs = append(f.gotIDs, p.ProviderID)
-	}
-	return f.result, f.err
-}
-
-func (f *fakeClassifier) Available(context.Context) bool { return f.err == nil }
-
 func threeProviderLister() *fakeLister {
 	return &fakeLister{providers: []*registryv1.ProviderDescriptor{
 		cliHealthCommands(), uiSurfacesFiltered(), swarmRecords(),
@@ -1512,27 +1535,6 @@ func threeProviderDoer() routeDoer {
 		"http://ui-health.test/vrooli.ui_health.v1.search.SearchService/Search":   {status: 200, body: `{"results":[{"displayName":"Settings","filePath":"s.tsx","kind":"surface","score":0.6}]}`},
 		"http://swarm-manager.test/api/v1/search/ai":                              {status: 200, body: `{"results":[{"id":"pt-1","score":0.7,"payload":{"record_id":"rec-a","scenario":"x"}}]}`},
 	}}
-}
-
-func TestLegacyClassifierCompatibilityIsNotProductionWiring(t *testing.T) {
-	clf := &fakeClassifier{result: routing.ClassifyResult{Types: []string{"command"}, Confidence: 0.9, Rationale: "CLI op"}}
-	r := routing.NewRouter(routing.Deps{
-		Lister: threeProviderLister(), Resolver: threeProviderResolver(), Doer: threeProviderDoer(), Classifier: clf,
-	})
-
-	resp, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "restart a scenario", Explain: true})
-	require.NoError(t, err)
-	require.True(t, clf.called)
-	require.Equal(t, "restart a scenario", clf.gotQuery)
-	require.ElementsMatch(t, []string{"cli-health.commands", "ui-health.surfaces", "swarm-manager.records"}, clf.gotIDs, "every active leaf is offered to the classifier")
-
-	require.Len(t, resp.GetGroups(), 1, "confident single-type route hits only that provider")
-	require.Equal(t, "cli-health.commands", resp.GetGroups()[0].GetProviderId())
-	require.False(t, resp.GetDegraded())
-
-	joined := strings.Join(resp.GetRoutingExplanation(), "\n")
-	require.Contains(t, joined, "legacy classifier compatibility path")
-	require.Contains(t, joined, "cli-health.commands")
 }
 
 func TestAutoRouteDoesNotCacheProviderSelections(t *testing.T) {
@@ -1623,16 +1625,14 @@ func TestAutomaticFanoutFusesMultipleProviderGroups(t *testing.T) {
 	}
 }
 
-func TestExplicitSelectorBypassesClassifier(t *testing.T) {
-	clf := &fakeClassifier{result: routing.ClassifyResult{Types: []string{"record"}, Confidence: 0.9}}
+func TestExplicitSelectorBypassesAutomaticSelection(t *testing.T) {
 	r := routing.NewRouter(routing.Deps{
-		Lister: threeProviderLister(), Resolver: threeProviderResolver(), Doer: threeProviderDoer(), Classifier: clf,
+		Lister: threeProviderLister(), Resolver: threeProviderResolver(), Doer: threeProviderDoer(),
 	})
 
-	// --type given: the classifier must NOT be consulted.
 	resp, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "x", Types: []string{"command"}})
 	require.NoError(t, err)
-	require.False(t, clf.called, "explicit --type overrides the classifier")
+	require.Equal(t, "none", resp.GetSelectorLeg())
 	require.Len(t, resp.GetGroups(), 1)
 	require.Equal(t, "cli-health.commands", resp.GetGroups()[0].GetProviderId())
 }
@@ -1672,8 +1672,9 @@ func (*rewritingReranker) Available(context.Context) bool { return true }
 
 type telemetryCapture struct{ sample routing.TelemetrySample }
 
-func (c *telemetryCapture) Record(_ context.Context, sample routing.TelemetrySample) {
+func (c *telemetryCapture) Record(_ context.Context, sample routing.TelemetrySample) error {
 	c.sample = sample
+	return nil
 }
 
 func (f *fakeReranker) Rerank(ctx context.Context, query string, candidates []*routingv1.SearchHit) ([]*routingv1.SearchHit, error) {
@@ -1720,7 +1721,9 @@ func TestRerankProducesUnifiedRankedList(t *testing.T) {
 		"scenario restart": 0.4, // cli-health hit (its PathField=name → id="scenario restart")
 		"pt-1":             0.95,
 	}}
+	recorder := &telemetryCapture{}
 	r := routing.NewRouter(routing.Deps{
+		Recorder: recorder,
 		Lister:   &fakeLister{providers: []*registryv1.ProviderDescriptor{cliHealthCommands(), swarmRecords()}},
 		Resolver: threeProviderResolver(),
 		Doer:     threeProviderDoer(),
@@ -1751,59 +1754,56 @@ func TestRerankProducesUnifiedRankedList(t *testing.T) {
 		require.Empty(t, group.GetHits(), "reranked hits must not be duplicated under provider groups")
 	}
 	require.Contains(t, strings.Join(resp.GetRoutingExplanation(), "\n"), "reranked 2 candidate")
+	require.Equal(t, 2, recorder.sample.RerankCandidateCount)
 }
 
 func TestBackgroundEvaluationBypassesModelsAndFansOutExplicitly(t *testing.T) {
-	clf := &fakeClassifier{}
 	rr := &fakeReranker{scoreByID: map[string]float64{}}
 	r := routing.NewRouter(routing.Deps{
-		Lister:     threeProviderLister(),
-		Resolver:   threeProviderResolver(),
-		Doer:       threeProviderDoer(),
-		Classifier: clf,
-		Reranker:   rr,
+		Lister:   threeProviderLister(),
+		Resolver: threeProviderResolver(),
+		Doer:     threeProviderDoer(),
+		Reranker: rr,
 	})
 
 	ctx := routing.WithBackgroundEvaluation(context.Background())
 	resp, err := r.Query(ctx, &routingv1.QueryRequest{Query: "restart a scenario", Explain: true})
 	require.NoError(t, err)
 	require.Len(t, resp.GetGroups(), 3)
-	require.False(t, clf.called, "background evaluation must not consume classifier capacity")
+	require.Equal(t, "none", resp.GetSelectorLeg())
 	require.False(t, rr.called, "background evaluation must not consume reranker capacity")
 	require.Contains(t, strings.Join(resp.GetRoutingExplanation(), "\n"), "background evaluation")
 }
 
 func TestBackgroundEvaluationCanScopeToOneProvider(t *testing.T) {
+	lister := threeProviderLister()
 	r := routing.NewRouter(routing.Deps{
-		Lister:   threeProviderLister(),
+		Lister:   lister,
 		Resolver: threeProviderResolver(),
 		Doer:     threeProviderDoer(),
 	})
 	ctx := routing.WithBackgroundEvaluationProvider(context.Background(), "cli-health.commands")
 	resp, err := r.Query(ctx, &routingv1.QueryRequest{Query: "restart a scenario"})
 	require.NoError(t, err)
+	require.Equal(t, "cli-health.commands", lister.lastListFilter().ProviderID)
 	require.Len(t, resp.GetGroups(), 1)
 	require.Equal(t, "cli-health.commands", resp.GetGroups()[0].GetProviderId())
 }
 
 func TestRoutingEvaluationUsesAutomaticSelectionWithoutReranking(t *testing.T) {
-	clf := &fakeClassifier{result: routing.ClassifyResult{
-		ProviderIDs: []string{"cli-health.commands"}, Confidence: 0.95,
-	}}
 	rr := &fakeReranker{scoreByID: map[string]float64{}}
 	r := routing.NewRouter(routing.Deps{
-		Lister:     threeProviderLister(),
-		Resolver:   threeProviderResolver(),
-		Doer:       threeProviderDoer(),
-		Classifier: clf,
-		Reranker:   rr,
+		Lister:   threeProviderLister(),
+		Resolver: threeProviderResolver(),
+		Doer:     threeProviderDoer(),
+		Reranker: rr,
 	})
 
 	resp, err := r.Query(routing.WithRoutingEvaluation(context.Background()), &routingv1.QueryRequest{
-		Query: "restart a scenario", Explain: true,
+		Query: "restart a CLI command", Explain: true,
 	})
 	require.NoError(t, err)
-	require.True(t, clf.called, "router evaluation must exercise automatic classification")
+	require.Equal(t, []string{"cli-health.commands"}, resp.GetRoutingTrace().GetSelectedProviderIds())
 	require.False(t, rr.called, "router evaluation should not require optional reranking")
 	require.Equal(t, []string{"cli-health.commands"}, resp.GetCorporaSearched())
 	require.Contains(t, strings.Join(resp.GetRoutingExplanation(), "\n"), "provider selection remains automatic")
@@ -1811,7 +1811,6 @@ func TestRoutingEvaluationUsesAutomaticSelectionWithoutReranking(t *testing.T) {
 
 func TestRecoveryProbeRunsUnattendedAfterDecayAndRestoresAutomaticRouting(t *testing.T) {
 	now := time.Date(2026, 8, 12, 0, 0, 0, 0, time.UTC)
-	clf := &fakeClassifier{result: routing.ClassifyResult{Types: []string{"command"}, Confidence: 0.9}}
 	doer := routeDoer{byURL: map[string]cannedResponse{
 		"http://cli-health.test/vrooli.cli_health.v1.search.SearchService/Search": {
 			status: 200,
@@ -1819,11 +1818,10 @@ func TestRecoveryProbeRunsUnattendedAfterDecayAndRestoresAutomaticRouting(t *tes
 		},
 	}}
 	r := routing.NewRouter(routing.Deps{
-		Lister:     &fakeLister{providers: []*registryv1.ProviderDescriptor{cliHealthCommands(), swarmRecords()}},
-		Resolver:   staticResolver{urls: map[string]string{"cli-health": "http://cli-health.test"}},
-		Doer:       doer,
-		Classifier: clf,
-		Now:        func() time.Time { return now },
+		Lister:   &fakeLister{providers: []*registryv1.ProviderDescriptor{cliHealthCommands(), swarmRecords()}},
+		Resolver: staticResolver{urls: map[string]string{"cli-health": "http://cli-health.test"}},
+		Doer:     doer,
+		Now:      func() time.Time { return now },
 	})
 
 	for i := 0; i < 5; i++ {
@@ -1856,16 +1854,14 @@ func TestRecoveryProbeRunsUnattendedAfterDecayAndRestoresAutomaticRouting(t *tes
 // a clean empty success.
 func TestDemotedProviderWithholdingIsAttributable(t *testing.T) {
 	now := time.Date(2026, 8, 12, 0, 0, 0, 0, time.UTC)
-	clf := &fakeClassifier{result: routing.ClassifyResult{Types: []string{"command"}, Confidence: 0.9}}
 	doer := routeDoer{byURL: map[string]cannedResponse{
 		"http://cli-health.test/vrooli.cli_health.v1.search.SearchService/Search": {status: 200, body: `{"results":[]}`},
 	}}
 	r := routing.NewRouter(routing.Deps{
-		Lister:     &fakeLister{providers: []*registryv1.ProviderDescriptor{cliHealthCommands()}},
-		Resolver:   staticResolver{urls: map[string]string{"cli-health": "http://cli-health.test"}},
-		Doer:       doer,
-		Classifier: clf,
-		Now:        func() time.Time { return now },
+		Lister:   &fakeLister{providers: []*registryv1.ProviderDescriptor{cliHealthCommands()}},
+		Resolver: staticResolver{urls: map[string]string{"cli-health": "http://cli-health.test"}},
+		Doer:     doer,
+		Now:      func() time.Time { return now },
 	})
 
 	for i := 0; i < 5; i++ {
@@ -1889,25 +1885,23 @@ func TestDemotedProviderWithholdingIsAttributable(t *testing.T) {
 // must still be named so the omission is attributable.
 func TestDemotedProviderNamedWhilePeerStillAnswers(t *testing.T) {
 	now := time.Date(2026, 8, 12, 0, 0, 0, 0, time.UTC)
-	clf := &fakeClassifier{result: routing.ClassifyResult{Types: []string{"command", "record"}, Confidence: 0.9}}
 	doer := routeDoer{byURL: map[string]cannedResponse{
 		"http://cli-health.test/vrooli.cli_health.v1.search.SearchService/Search": {status: 200, body: `{"results":[]}`},
 		"http://swarm-manager.test/api/v1/search/ai":                              {status: 200, body: `{"results":[{"id":"pt-1","score":0.7,"payload":{"record_id":"rec-a","scenario":"x"}}]}`},
 	}}
 	r := routing.NewRouter(routing.Deps{
-		Lister:     &fakeLister{providers: []*registryv1.ProviderDescriptor{cliHealthCommands(), swarmRecords()}},
-		Resolver:   staticResolver{urls: map[string]string{"cli-health": "http://cli-health.test", "swarm-manager": "http://swarm-manager.test"}},
-		Doer:       doer,
-		Classifier: clf,
-		Now:        func() time.Time { return now },
+		Lister:   &fakeLister{providers: []*registryv1.ProviderDescriptor{cliHealthCommands(), swarmRecords()}},
+		Resolver: staticResolver{urls: map[string]string{"cli-health": "http://cli-health.test", "swarm-manager": "http://swarm-manager.test"}},
+		Doer:     doer,
+		Now:      func() time.Time { return now },
 	})
 
 	for i := 0; i < 5; i++ {
-		_, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "find a command"})
+		_, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "find a CLI command and swarm record"})
 		require.NoError(t, err)
 	}
 
-	resp, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "find a command", Explain: true})
+	resp, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "find a CLI command and swarm record", Explain: true})
 	require.NoError(t, err)
 	groups := groupsByID(resp.GetGroups())
 	require.Contains(t, groups, "swarm-manager.records", "the healthy peer still answers")
@@ -1918,7 +1912,6 @@ func TestDemotedProviderNamedWhilePeerStillAnswers(t *testing.T) {
 
 func TestRecoveryProbeClearsFailureCircuitWithoutInteractiveTraffic(t *testing.T) {
 	now := time.Date(2026, 8, 12, 0, 0, 0, 0, time.UTC)
-	clf := &fakeClassifier{result: routing.ClassifyResult{Types: []string{"command"}, Confidence: 0.9}}
 	doer := routeDoer{byURL: map[string]cannedResponse{
 		"http://cli-health.test/vrooli.cli_health.v1.search.SearchService/Search": {
 			status: 200,
@@ -1926,11 +1919,10 @@ func TestRecoveryProbeClearsFailureCircuitWithoutInteractiveTraffic(t *testing.T
 		},
 	}}
 	r := routing.NewRouter(routing.Deps{
-		Lister:     &fakeLister{providers: []*registryv1.ProviderDescriptor{cliHealthCommands(), swarmRecords()}},
-		Resolver:   staticResolver{urls: map[string]string{"cli-health": "http://cli-health.test"}},
-		Doer:       doer,
-		Classifier: clf,
-		Now:        func() time.Time { return now },
+		Lister:   &fakeLister{providers: []*registryv1.ProviderDescriptor{cliHealthCommands(), swarmRecords()}},
+		Resolver: staticResolver{urls: map[string]string{"cli-health": "http://cli-health.test"}},
+		Doer:     doer,
+		Now:      func() time.Time { return now },
 	})
 	doer.byURL["http://cli-health.test/vrooli.cli_health.v1.search.SearchService/Search"] = cannedResponse{status: 503, body: `unavailable`}
 	for i := 0; i < 3; i++ {
@@ -1951,7 +1943,9 @@ func TestRecoveryProbeClearsFailureCircuitWithoutInteractiveTraffic(t *testing.T
 
 func TestRerankDegradesToGroupingOnError(t *testing.T) {
 	rr := &fakeReranker{err: errors.New("model unreachable")}
+	recorder := &telemetryCapture{}
 	r := routing.NewRouter(routing.Deps{
+		Recorder: recorder,
 		Lister:   &fakeLister{providers: []*registryv1.ProviderDescriptor{cliHealthCommands(), swarmRecords()}},
 		Resolver: threeProviderResolver(),
 		Doer:     threeProviderDoer(),
@@ -1973,6 +1967,7 @@ func TestRerankDegradesToGroupingOnError(t *testing.T) {
 		require.NotEmpty(t, group.GetHits(), "rerank failure must preserve provider hit evidence")
 	}
 	require.Contains(t, strings.Join(resp.GetRoutingExplanation(), "\n"), "reranker unavailable")
+	require.Equal(t, 2, recorder.sample.RerankCandidateCount)
 }
 
 func TestMalformedRerankerOutputPreservesMultiOwnerEvidence(t *testing.T) {
@@ -2024,7 +2019,9 @@ func TestMalformedRerankerOutputPreservesMultiOwnerEvidence(t *testing.T) {
 
 func TestRerankSkippedForSingleCandidate(t *testing.T) {
 	rr := &fakeReranker{err: errors.New("should not be called")}
+	recorder := &telemetryCapture{}
 	r := routing.NewRouter(routing.Deps{
+		Recorder: recorder,
 		Lister:   &fakeLister{providers: []*registryv1.ProviderDescriptor{cliHealthCommands()}},
 		Resolver: threeProviderResolver(),
 		Doer:     threeProviderDoer(),
@@ -2037,6 +2034,7 @@ func TestRerankSkippedForSingleCandidate(t *testing.T) {
 	require.False(t, resp.GetReranked())
 	require.False(t, resp.GetDegraded())
 	require.Contains(t, strings.Join(resp.GetRoutingExplanation(), "\n"), "reranker skipped (single provider group)")
+	require.Equal(t, 0, recorder.sample.RerankCandidateCount)
 }
 
 // TestRerankSkipKeepsDegradedPeerAttributable reproduces the wake-86 Q12/HO1
@@ -2107,7 +2105,9 @@ func TestRerankTimeoutDegradesBeforeQueryTimeout(t *testing.T) {
 
 func TestRerankBreakerOpensAfterRepeatedFailures(t *testing.T) {
 	rr := &fakeReranker{err: errors.New("model killed")}
+	recorder := &telemetryCapture{}
 	r := routing.NewRouter(routing.Deps{
+		Recorder: recorder,
 		Lister:   &fakeLister{providers: []*registryv1.ProviderDescriptor{cliHealthCommands(), swarmRecords()}},
 		Resolver: threeProviderResolver(),
 		Doer:     threeProviderDoer(),
@@ -2131,6 +2131,7 @@ func TestRerankBreakerOpensAfterRepeatedFailures(t *testing.T) {
 	require.False(t, resp.GetReranked())
 	require.Equal(t, 2, rr.calls, "open circuit skips the reranker call")
 	require.Contains(t, strings.Join(resp.GetRoutingExplanation(), "\n"), "reranker circuit open")
+	require.Equal(t, 0, recorder.sample.RerankCandidateCount)
 }
 
 func TestRerankBreakerHalfOpenSuccessClosesBreaker(t *testing.T) {
@@ -2238,7 +2239,6 @@ func webSearchLive() *registryv1.ProviderDescriptor {
 }
 
 func TestAutoRouteWithholdsExternalScope(t *testing.T) {
-	clf := &fakeClassifier{result: routing.ClassifyResult{Types: []string{"command"}, Confidence: 0.9}}
 	lister := &fakeLister{providers: []*registryv1.ProviderDescriptor{cliHealthCommands(), webSearchLive()}}
 	resolver := staticResolver{urls: map[string]string{
 		"cli-health": "http://cli-health.test",
@@ -2247,11 +2247,10 @@ func TestAutoRouteWithholdsExternalScope(t *testing.T) {
 	doer := routeDoer{byURL: map[string]cannedResponse{
 		"http://cli-health.test/vrooli.cli_health.v1.search.SearchService/Search": {status: 200, body: `{"results":[{"name":"scenario restart","description":"Restart","score":0.9}]}`},
 	}}
-	r := routing.NewRouter(routing.Deps{Lister: lister, Resolver: resolver, Doer: doer, Classifier: clf})
+	r := routing.NewRouter(routing.Deps{Lister: lister, Resolver: resolver, Doer: doer})
 
-	resp, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "restart a scenario", Explain: true})
+	resp, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "restart a CLI command", Explain: true})
 	require.NoError(t, err)
-	require.NotContains(t, clf.gotalltyp, "web", "an external provider's type is not offered to the classifier")
 	require.Contains(t, resp.GetCorporaSearched(), "cli-health.commands")
 	require.NotContains(t, resp.GetCorporaSearched(), "web-search.live", "automatic routing must never hit an external provider")
 	require.Contains(t, strings.Join(resp.GetRoutingExplanation(), "\n"), "withheld 1 external")
@@ -2260,7 +2259,6 @@ func TestAutoRouteWithholdsExternalScope(t *testing.T) {
 func TestAutoRouteWidenStillExcludesExternalScope(t *testing.T) {
 	// Even on the widen-on-low-confidence path, the external provider is never
 	// in the candidate set, so widening cannot reach it.
-	clf := &fakeClassifier{result: routing.ClassifyResult{Types: []string{"command"}, Confidence: 0.1}}
 	lister := &fakeLister{providers: []*registryv1.ProviderDescriptor{cliHealthCommands(), webSearchLive()}}
 	resolver := staticResolver{urls: map[string]string{
 		"cli-health": "http://cli-health.test",
@@ -2269,9 +2267,9 @@ func TestAutoRouteWidenStillExcludesExternalScope(t *testing.T) {
 	doer := routeDoer{byURL: map[string]cannedResponse{
 		"http://cli-health.test/vrooli.cli_health.v1.search.SearchService/Search": {status: 200, body: `{"results":[]}`},
 	}}
-	r := routing.NewRouter(routing.Deps{Lister: lister, Resolver: resolver, Doer: doer, Classifier: clf})
+	r := routing.NewRouter(routing.Deps{Lister: lister, Resolver: resolver, Doer: doer})
 
-	resp, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "something vague"})
+	resp, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "search for CLI commands on the web"})
 	require.NoError(t, err)
 	require.NotContains(t, resp.GetCorporaSearched(), "web-search.live")
 }
@@ -2320,5 +2318,113 @@ func TestConcurrentProviderCallsDoNotShareAcrossPrincipals(t *testing.T) {
 	close(doer.release)
 	for range 2 {
 		require.NoError(t, <-errs)
+	}
+}
+
+func TestRegisteredOwnershipUsesOnlyEligibleDescriptors(t *testing.T) {
+	for _, query := range []string{"Who owns cli-health?", "which scenario owns cli-health.commands", "Who owns the provider group cli-health?"} {
+		t.Run(query, func(t *testing.T) {
+			recorder := &telemetryCapture{}
+			model := &fakeReranker{}
+			r := routing.NewRouter(routing.Deps{Lister: threeProviderLister(), Recorder: recorder, Reranker: model})
+			resp, err := r.Query(routing.WithRoutingEvaluation(context.Background()), &routingv1.QueryRequest{Query: query, Explain: true})
+			require.NoError(t, err)
+			require.False(t, model.called)
+			require.Equal(t, "exact_registry_owner", resp.GetRoutingTrace().GetSelectionReason())
+			require.Equal(t, []string{"search-hub.registry"}, resp.GetCorporaSearched())
+			require.Len(t, resp.GetQueryParts(), 1)
+			require.Len(t, resp.QueryParts[0].Evidence, 1)
+			require.True(t, strings.HasSuffix(resp.Groups[0].Hits[0].Title, ": cli-health"))
+			require.Empty(t, recorder.sample.ProviderResults)
+			require.Equal(t, 1, recorder.sample.ResultCount)
+		})
+	}
+}
+
+func TestOwnershipCannotReplaceContentOrExplicitRetrieval(t *testing.T) {
+	r := routing.NewRouter(routing.Deps{Lister: threeProviderLister(), Resolver: threeProviderResolver(), Doer: threeProviderDoer()})
+	for _, req := range []*routingv1.QueryRequest{
+		{Query: "Who owns cli-health?", All: true},
+		{Query: "Who owns cli-health?", Types: []string{"command"}},
+		{Query: "Who owns cli-health?", Group: "cli-health"},
+		{Query: "Who owns cli-health and is it running?"},
+		{Query: "Who owns group cli-health.commands?"},
+		{Query: "Who owns provider cli-health?"},
+		{Query: "cli-health.commands"},
+		{Query: "Who owns cli-health.commands and how do I run it?"},
+	} {
+		resp, err := r.Query(context.Background(), req)
+		require.NoError(t, err)
+		require.NotContains(t, resp.GetCorporaSearched(), "search-hub.registry", req.String())
+	}
+}
+
+func BenchmarkRegisteredOwnership(b *testing.B) {
+	r := routing.NewRouter(routing.Deps{Lister: threeProviderLister()})
+	req := &routingv1.QueryRequest{Query: "Who owns cli-health?"}
+	for b.Loop() {
+		resp, err := r.Query(b.Context(), req)
+		if err != nil || len(resp.GetGroups()) != 1 {
+			b.Fatal(err)
+		}
+	}
+}
+
+func TestOwnershipRefusesAmbiguousExternalAndExcludedDescriptors(t *testing.T) {
+	collision := swarmRecords()
+	collision.ProviderId = "cli-health"
+	hidden := swarmRecords()
+	hidden.Scope = registryv1.Scope_SCOPE_EXTERNAL
+	hidden.ProviderId = "cli-health"
+	shadow := swarmRecords()
+	shadow.Scope = registryv1.Scope_SCOPE_EXTERNAL
+	shadow.ProviderId = "search-hub.registry"
+	external := cliHealthCommands()
+	external.Scope = registryv1.Scope_SCOPE_EXTERNAL
+	excluded := cliHealthCommands()
+	excluded.RoutingProfile = &registryv1.RoutingProfile{Exclusions: []string{"who owns"}}
+	for _, providers := range [][]*registryv1.ProviderDescriptor{{cliHealthCommands(), collision}, {external}, {excluded}, {cliHealthCommands(), hidden}, {cliHealthCommands(), shadow}} {
+		r := routing.NewRouter(routing.Deps{Lister: &fakeLister{providers: providers}, Resolver: threeProviderResolver(), Doer: threeProviderDoer()})
+		resp, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "who owns cli-health?"})
+		require.NoError(t, err)
+		require.NotContains(t, resp.GetCorporaSearched(), "search-hub.registry")
+	}
+}
+
+type segmentOwner struct{}
+
+func (segmentOwner) Do(req *http.Request) (*http.Response, error) {
+	body, err := io.ReadAll(req.Body)
+	if err != nil {
+		return nil, err
+	}
+	name := "original"
+	switch {
+	case strings.Contains(string(body), `"query":"find the build command"`):
+		name = "build"
+	case strings.Contains(string(body), `"query":"find the test command"`):
+		name = "test"
+	}
+	return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(fmt.Sprintf(`{"results":[{"name":%q,"score":0.9}]}`, name)))}, nil
+}
+
+func TestSegmentEvidenceNeverBecomesAnotherPartsPrimaryEvidence(t *testing.T) {
+	for _, group := range []string{"", "cli-health"} {
+		t.Run("group="+group, func(t *testing.T) {
+			r := routing.NewRouter(routing.Deps{Lister: &fakeLister{providers: []*registryv1.ProviderDescriptor{cliHealthCommands()}}, Resolver: threeProviderResolver(), Doer: segmentOwner{}})
+			resp, err := r.Query(t.Context(), &routingv1.QueryRequest{Query: "find the build command and find the test command", Group: group, Limit: 1})
+			require.NoError(t, err)
+			require.Len(t, resp.QueryParts, 2)
+			for i, derived := range []string{"build", "test"} {
+				got := map[string][]routingv1.SearchHitReference_RetrievalSource{}
+				for _, ref := range resp.QueryParts[i].Evidence {
+					got[ref.HitId] = ref.RetrievalSources
+				}
+				require.Equal(t, map[string][]routingv1.SearchHitReference_RetrievalSource{
+					"original": {routingv1.SearchHitReference_RETRIEVAL_SOURCE_USER_QUERY},
+					derived:    {routingv1.SearchHitReference_RETRIEVAL_SOURCE_DERIVED_SEGMENT},
+				}, got)
+			}
+		})
 	}
 }
