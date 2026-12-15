@@ -202,3 +202,61 @@ func TestMetricCyclePersistsOneLogicalSample(t *testing.T) {
 		t.Fatal("duplicate cycle was accepted")
 	}
 }
+
+func TestChartReplayReselectsWinnersAndRetainedCollectors(t *testing.T) {
+	repo := newTestRepo(t)
+	ctx := context.Background()
+	base := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	bucket := repository.TimeRange{StartTime: base, EndTime: base.Add(time.Minute)}
+	filter := repository.MetricsFilter{TimeRange: bucket, SampleBuckets: []repository.TimeRange{bucket}, TimelineView: models.TimelineChart}
+	save := func(id string, offset time.Duration, cpu float64) {
+		t.Helper()
+		if err := repo.SaveMetricCycle(ctx, id, base.Add(offset), []repository.MetricObservation{
+			{CollectorName: "cpu", Values: map[string]any{"usage_percent": cpu}},
+			{CollectorName: "memory", Values: map[string]any{"usage_percent": 42.0}},
+			{CollectorName: "network", Values: map[string]any{"tcp_connections": 3, "interfaces": []any{map[string]any{"name": "eth0"}}}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func() *models.MetricsResponse {
+		t.Helper()
+		rows, err := repo.GetMetrics(ctx, filter)
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("cycles=%d err=%v", len(rows), err)
+		}
+		return rows[0]
+	}
+	save("early", time.Second, 23)
+	first := read()
+	if first.NetworkInterfaces != nil || first.CPUUsage != 23 || first.MemoryUsage != 42 || first.TCPConnections != 3 {
+		t.Fatalf("incorrect projection: %+v", first)
+	}
+	first.CPUUsage = 99
+	first.KernelMemory.SlabBytes.Status = "mutated"
+	second := read()
+	if second.CPUUsage != 23 || second.KernelMemory.SlabBytes.Status == "mutated" {
+		t.Fatal("caller modified cached chart")
+	}
+	save("late", 2*time.Second, 83)
+	if got := read(); got.CycleID != "late" || got.CPUUsage != 83 {
+		t.Fatal("new winner was not selected")
+	}
+	if _, err := repo.PruneCollectorMetricsBefore(ctx, "memory", bucket.EndTime); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(); got.MemoryState.Status != "" || got.CPUUsage != 83 {
+		t.Fatal("pruned observation still present")
+	}
+	filter.TimelineView = models.TimelineFull
+	if got := read(); len(got.NetworkInterfaces) != 1 {
+		t.Fatal("chart projection leaked into full view")
+	}
+	filter.TimelineView = models.TimelineChart
+	if _, err := repo.PruneMetricsBefore(ctx, bucket.EndTime); err != nil {
+		t.Fatal(err)
+	}
+	if rows, err := repo.GetMetrics(ctx, filter); err != nil || len(rows) != 0 {
+		t.Fatalf("pruned cycles=%d err=%v", len(rows), err)
+	}
+}

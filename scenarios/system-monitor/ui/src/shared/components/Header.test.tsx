@@ -27,7 +27,7 @@ const renderHeader = () => {
 };
 
 describe('Header shell slot', () => {
-  it('leaves primary navigation to the RCL AppShell instead of creating a second route list', () => {
+  it('leaves primary navigation to VegaShell instead of creating a second route list', () => {
     renderHeader();
     expect(screen.queryByRole('navigation', { name: /primary navigation/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /open navigation/i })).not.toBeInTheDocument();
@@ -78,7 +78,7 @@ describe('Header shell slot', () => {
       isLoadingHealth={false}
       machines={[
         { id: '', name: 'This machine', os: 'linux', arch: 'x86_64', online: true, heartbeat_fresh: true, dispatchable: true, status: 'local' },
-        { id: 'mac-node', name: 'Mac mini', os: 'darwin', arch: 'amd64', online: true, heartbeat_fresh: true, heartbeat_age_seconds: 8, dispatchable: true, status: 'online', grant: 'Read only; changes are not permitted', scopes: ['system-monitor:read'] },
+        { id: 'mac-node', name: 'Mac mini', os: 'darwin', arch: 'amd64', online: true, heartbeat_fresh: true, heartbeat_age_seconds: 8, dispatchable: true, status: 'online', grant: 'Read only; changes are not permitted', grant_level: 'read', scopes: ['system-monitor:read', 'vrooli-bridge:read'] },
         { id: 'gone', name: 'swarminator', os: 'linux', arch: 'amd64', online: false, heartbeat_fresh: false, heartbeat_age_seconds: 639479, dispatchable: false, status: 'offline', readiness: [{ identity: 'heartbeat_fresh', passed: false }] }
       ]}
       selectedMachineID="mac-node"

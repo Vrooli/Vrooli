@@ -25,6 +25,28 @@ const settings = {
 describe('SystemSettingsModal', () => {
   beforeEach(() => mocks.protoFetch.mockReset());
 
+  it('keeps monitor edits separate from account access and notification preferences', async () => {
+    mocks.protoFetch.mockResolvedValueOnce({ success: true, settings });
+    const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 404 }));
+    vi.stubGlobal('fetch', fetch);
+    try {
+      render(<SystemSettingsModal isOpen onClose={vi.fn()} />);
+      const cpu = await screen.findByRole('spinbutton', { name: 'CPU Usage' });
+      fireEvent.change(cpu, { target: { value: '73' } });
+      expect(fetch).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('tab', {name: 'Account'}));
+      await screen.findByText(/Account sign-in isn’t enabled/);
+      expect(screen.getByText(/unsaved changes in Monitor/)).toBeVisible();
+      expect(screen.queryByRole('button', {name: 'Save Settings'})).toBeNull();
+      expect(screen.queryByRole('button', {name: 'Reset to Defaults'})).toBeNull();
+      fireEvent.click(screen.getByRole('tab', {name: 'Monitor'}));
+      expect(screen.getByRole('spinbutton', {name: 'CPU Usage'})).toHaveValue(73);
+      expect(mocks.protoFetch).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('loads settings, edits fields, saves, resets, and confirms close', async () => {
     const acceptedSettings = {
       ...settings,
@@ -43,7 +65,7 @@ describe('SystemSettingsModal', () => {
       .mockResolvedValueOnce({ success: true, settings: {} });
     const onClose = vi.fn();
     render(<SystemSettingsModal isOpen onClose={onClose} />);
-    expect(await screen.findByText('System Monitor Settings')).toBeInTheDocument();
+    expect(await screen.findByText('Vega settings')).toBeInTheDocument();
     const numbers = await screen.findAllByRole('spinbutton');
     fireEvent.click(screen.getByText('Network', { selector: 'summary' }));
     const tcpWarning = screen.getByRole('spinbutton', { name: 'TCP Connections Warning' });
@@ -92,7 +114,7 @@ describe('SystemSettingsModal', () => {
     mocks.protoFetch.mockResolvedValueOnce({ success: true, settings });
     const onClose = vi.fn();
     render(<SystemSettingsModal isOpen onClose={onClose} />);
-    await screen.findByText('System Monitor Settings');
+    await screen.findByText('Vega settings');
 
     for (const group of ['Memory', 'Disk', 'Network', 'GPU and agents']) {
       fireEvent.click(screen.getByText(group, { selector: 'summary' }));

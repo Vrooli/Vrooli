@@ -32,6 +32,7 @@ const DiskDetailView = lazy(loadDiskDetail);
 const GpuDetailView = lazy(loadGpuDetail);
 
 interface MetricDetailData {
+  historyLoading?: boolean;
   subject: { name: string; remote: boolean };
   metrics: MetricsResponse | null;
   detailedMetrics: DetailedMetrics | null;
@@ -85,7 +86,7 @@ export function MetricDetailRoutes({ data, actions }: { data: MetricDetailData; 
       {detailRoute('memory', 'Memory', data.detailFailures, <MemoryDetailView
         metrics={data.metrics} detailedMetrics={data.detailedMetrics} metricHistory={data.metricHistory} historyError={data.historyError} onBack={actions.back}
       />)}
-      {detailRoute('network', 'Network', data.detailFailures, <NetworkDetailView
+      {detailRoute('network', 'Network', data.detailFailures, <NetworkDetailView historyLoading={data.historyLoading}
         metrics={data.metrics} detailedMetrics={data.detailedMetrics} metricHistory={data.metricHistory} historyError={data.historyError} onBack={actions.back}
       />)}
       {detailRoute('gpu', 'GPU', data.detailFailures, <GpuDetailView

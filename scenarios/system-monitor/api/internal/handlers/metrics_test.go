@@ -124,7 +124,7 @@ func (machineRegistryServer) ListNodes(context.Context, *connect.Request[registr
 	return connect.NewResponse(&registryv1.ListNodesResponse{Nodes: []*registryv1.Node{{
 		Id: "minimouse", Name: "minimouse", Os: "darwin", Arch: "amd64", Online: true,
 		HeartbeatFresh: true, ChannelHeld: true, ProtocolCompatible: true, Dispatchable: true,
-		Scopes: []string{"system-monitor:read", "system-monitor:write"},
+		Scopes: []string{"system-monitor:read", "system-monitor:write", "vrooli-bridge:read", "vrooli-bridge:write"},
 		Status: registryv1.NodeStatus_NODE_STATUS_ONLINE, LastSeenAt: timestamppb.Now(),
 	}}}), nil
 }
@@ -468,8 +468,15 @@ func TestGetDiskDetailConnectReturnsCleanupManagerHandoffAndPassesScanScope(t *t
 		t.Fatalf("notes = %v, want storage-manager handoff", notes)
 	}
 	request := mock.LastDiskDetailRequest()
-	if request.Mount != "/data" || request.Depth != 3 || request.Limit != 8 || !request.IncludeFiles {
+	if request.Mount != "/data" || request.Depth != 3 || request.Limit != 8 || !request.IncludeFiles || request.VolumesOnly {
 		t.Fatalf("scan request did not reach monitor service: %+v", request)
+	}
+	_, err = handler.GetDiskDetail(context.Background(), connect.NewRequest(&metricspb.GetDiskDetailRequest{Mount: "/data", VolumesOnly: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req := mock.LastDiskDetailRequest(); !req.VolumesOnly || req.Mount != "/data" {
+		t.Fatalf("inventory request did not reach monitor service: %+v", req)
 	}
 }
 
@@ -499,3 +506,59 @@ func TestGetNetworkDiagnosticRejectsUnboundedDuration(t *testing.T) {
 }
 
 var _ MonitorQuerier = (*handlermocks.MonitorQuerier)(nil)
+
+func TestFleetTimelineKeepsTypedEvidenceOnly(t *testing.T) {
+	mock := handlermocks.NewMonitorQuerier().WithTimelineResponse(&models.MetricsTimelineResponse{
+		WindowSeconds: 600, SampleIntervalSeconds: 30,
+		Samples: []models.MetricTimelineSample{{CycleID: "sample-1", Timestamp: time.Now(), CPUUsage: 88, MemoryUsage: 94, TCPConnections: 321}},
+	})
+	handler := NewMetricsHandler(&config.Config{}, mock, slog.Default())
+	w := httptest.NewRecorder()
+	handler.HandleGetMetricsTimeline(w, httptest.NewRequest("GET", "/api/v1/metrics/timeline?view=fleet&window=600&interval=30", nil))
+	body := testutil.DecodeJSONBody[map[string]any](t, w.Body.Bytes())
+	sample := body["samples"].([]any)[0].(map[string]any)
+	if len(sample) != 4 || sample["cycle_id"] != "sample-1" || sample["timestamp"] == nil || sample["cpu"] == nil || sample["memory"] == nil {
+		t.Fatalf("unexpected fleet sample: %+v", sample)
+	}
+}
+
+func TestTimelineChartPreservesTypedStateAndOnlyRequestedRates(t *testing.T) {
+	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	measured := models.MetricState{CycleID: "cycle", Status: "measured", Units: "bytes/s", Value: 0, ObservedAt: now, Provenance: "source"}
+	missing := models.MetricState{Status: "unsupported", Reason: "no receive counter"}
+	mock := handlermocks.NewMonitorQuerier().WithTimelineResponse(&models.MetricsTimelineResponse{
+		Samples: []models.MetricTimelineSample{{CycleID: "cycle", Timestamp: now, CPUState: measured,
+			NetworkInterfaces: []models.NetworkInterface{{Name: "eth0", HardwareAddress: "private", ReceiveBytesPerSecond: missing, TransmitBytesPerSecond: measured}},
+		}},
+	})
+	handler := NewMetricsHandler(&config.Config{}, mock, slog.Default())
+	for _, view := range []string{"", "chart", "network"} {
+		t.Run("view="+view, func(t *testing.T) {
+			req := connect.NewRequest(&metricspb.GetMetricsTimelineRequest{ChartSummary: view != "", IncludeInterfaceRates: view == "network"})
+			resp, err := handler.GetMetricsTimeline(context.Background(), req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sample := resp.Msg.Timeline.Samples[0]
+			if _, ok := sample.Cpu.State.(*metricspb.MetricValue_Measured); !ok || sample.CycleId != "cycle" || !sample.Cpu.ObservedAt.AsTime().Equal(now) {
+				t.Fatal("lost typed measured zero or observation time")
+			}
+			if view == "chart" {
+				if len(sample.NetworkInterfaces) != 0 || sample.Cpu.CycleId != "" {
+					t.Fatal("unexpected detail in chart")
+				}
+				return
+			}
+			nic := sample.NetworkInterfaces[0]
+			if view == "" {
+				if nic.HardwareAddress != "private" || nic.ReceivedBytes == nil || sample.Cpu.CycleId != "cycle" {
+					t.Fatal("full view lost detail")
+				}
+				return
+			}
+			if nic.Name != "eth0" || nic.HardwareAddress != "" || nic.ReceivedBytes != nil || nic.ReceiveBytesPerSecond.GetUnsupportedReason() != missing.Reason || nic.TransmitBytesPerSecond.GetUnits() != "bytes/s" || nic.TransmitBytesPerSecond.GetCycleId() != "" {
+				t.Fatalf("rates=%v", nic)
+			}
+		})
+	}
+}

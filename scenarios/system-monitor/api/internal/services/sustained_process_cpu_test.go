@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"math"
 	"testing"
 	"time"
 
@@ -93,8 +94,12 @@ func TestSustainedProcessCPURuleRequiresFreshSustainedEvidence(t *testing.T) {
 			row := base
 			tc.mutate(&row)
 			rule := NewSustainedProcessCPURule(&processTimelineFixture{entries: []repository.ProcessTimelineEntry{row}})
-			if got := rule.Evaluate(context.Background(), AlertSnapshot{Now: now}); got.Status != RuleSupported || len(got.Conditions) != 0 {
-				t.Fatalf("evaluation = %+v, want clear supported evidence", got)
+			want := RuleSupported
+			if tc.name == "stale sample" {
+				want = RuleUnsupported
+			}
+			if got := rule.Evaluate(context.Background(), AlertSnapshot{Now: now}); got.Status != want || len(got.Conditions) != 0 {
+				t.Fatalf("evaluation = %+v, want %s with no active conditions", got, want)
 			}
 		})
 	}
@@ -110,5 +115,59 @@ func TestSustainedProcessCPURuleDoesNotTreatMissingOrFailedEvidenceAsClear(t *te
 	}
 	if !defaultSettings.AutoInvestigateCriticalRules[RuleSustainedProcessCPU] {
 		t.Fatal("sustained process CPU critical rule must trigger the native investigation path by default")
+	}
+}
+
+func TestProcessRankingOmissionCannotProveRecovery(t *testing.T) {
+	source := &processTimelineFixture{}
+	h := newEvaluatorHarness(t, NewSustainedProcessCPURule(source))
+	tick := func(owner string, bounded bool) {
+		now := h.clock.Now().Add(20 * time.Second)
+		entry := repository.ProcessTimelineEntry{Owner: owner, Comm: "worker", CPUPct: 220, SampleCount: 40, FirstSeen: now.Add(-10 * time.Minute), LastSeen: now.Add(-10 * time.Second)}
+		source.entries = []repository.ProcessTimelineEntry{entry}
+		if bounded {
+			source.entries = append(source.entries, make([]repository.ProcessTimelineEntry, sustainedProcessCPUTop-1)...)
+		}
+		h.pass(t, 20*time.Second)
+	}
+	for i := 0; i < 16; i++ {
+		tick("first", false)
+	}
+	opened := h.open(t, RuleSustainedProcessCPU)
+	if len(opened) != 1 {
+		t.Fatal("first group did not open")
+	}
+	for i := 0; i < 16; i++ {
+		tick("second", true)
+	}
+	if got := h.open(t, RuleSustainedProcessCPU); len(got) != 2 {
+		t.Fatalf("bounded results lost an active group: %d alerts", len(got))
+	}
+	// Only a fresh and complete timeline can begin the clearance window.
+	for i := 0; i < 15; i++ {
+		tick("second", false)
+	}
+	if len(h.open(t, RuleSustainedProcessCPU)) != 2 {
+		t.Fatal("cleared before five minutes of complete evidence")
+	}
+	tick("second", false)
+	remaining := h.open(t, RuleSustainedProcessCPU)
+	if len(remaining) != 1 || remaining[0].Details["owner"] != "second" {
+		t.Fatal("wrong group cleared")
+	}
+	closed, err := h.repo.GetAlert(context.Background(), opened[0].ID)
+	if err != nil || closed.ResolvedAt == nil || closed.Details["owner"] != "first" || closed.Details["sample_count"] != int64(40) {
+		t.Fatalf("missing attribution after recovery: %+v %v", closed, err)
+	}
+}
+
+func TestProcessRankingRejectsInvalidMeasurements(t *testing.T) {
+	now := time.Now()
+	for _, cpu := range []float64{math.NaN(), math.Inf(1), -1} {
+		source := &processTimelineFixture{entries: []repository.ProcessTimelineEntry{{Owner: "owner", Comm: "task", SampleCount: 30, FirstSeen: now.Add(-12 * time.Minute), LastSeen: now, CPUPct: cpu}}}
+		got := NewSustainedProcessCPURule(source).Evaluate(context.Background(), AlertSnapshot{Now: now})
+		if got.Status == RuleSupported || len(got.Conditions) != 0 {
+			t.Fatalf("accepted invalid CPU measurement %v", cpu)
+		}
 	}
 }

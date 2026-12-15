@@ -1,6 +1,6 @@
-const APP_SHELL_MAIN = '[data-rcl-app-shell-main]';
+const APP_SHELL_MAIN = '#vega-main';
 
-/** The app scrolls its own RCL main region, never the embedding document. */
+/** The app scrolls its own main region, never the embedding document. */
 export function appShellMain(): HTMLElement | null {
   return document.querySelector<HTMLElement>(APP_SHELL_MAIN);
 }

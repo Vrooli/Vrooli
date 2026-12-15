@@ -143,13 +143,29 @@ func cloneMap(source map[string]interface{}) map[string]interface{} {
 	return clone
 }
 
-// GetDiskPartitions returns information about disk partitions
-func GetDiskPartitions() ([]map[string]interface{}, error) {
+// DiskInventory keeps scan boundaries separate from user-visible volumes.
+// A filtered pseudo filesystem, bind alias or snapshot still ends a walk.
+type DiskInventory struct {
+	Partitions []map[string]interface{}
+	MountPaths []string
+}
+
+func GetDiskInventory() (DiskInventory, error) {
 	mounts, err := readPlatformMounts()
 	if err != nil {
-		return nil, err
+		return DiskInventory{}, err
 	}
-	return diskPartitionsFromMounts(mounts, ReadDiskUsage), nil
+	return diskInventory(mounts, ReadDiskUsage), nil
+}
+
+func diskInventory(mounts []procMount, readUsage func(string) (DiskUsage, error)) DiskInventory {
+	inventory := DiskInventory{Partitions: diskPartitionsFromMounts(mounts, readUsage)}
+	for _, mount := range mounts {
+		if mount.mountPoint != "" {
+			inventory.MountPaths = append(inventory.MountPaths, mount.mountPoint)
+		}
+	}
+	return inventory
 }
 
 func diskPartitionsFromMounts(mounts []procMount, readUsage func(string) (DiskUsage, error)) []map[string]interface{} {
@@ -327,6 +343,12 @@ func formatBytesHuman(bytesValue int64) string {
 	return fmt.Sprintf("%.1f %s", value, units[index])
 }
 
+// The root separator belongs to the first component, including on /.
+func directoryDepth(root, path string) int {
+	relative := strings.TrimPrefix(path, strings.TrimSuffix(root, string(filepath.Separator)))
+	return strings.Count(relative, string(filepath.Separator))
+}
+
 // GetLargestDirectories returns the heaviest directories inside mount up to
 // the specified depth, excluding nested mounts and honoring cancellation.
 func GetLargestDirectories(ctx context.Context, mount string, depth, limit int, excludedMounts []string) ([]models.DiskUsageEntry, error) {
@@ -368,11 +390,14 @@ func GetLargestDirectories(ctx context.Context, mount string, depth, limit int, 
 			}
 			return nil
 		}
-		if d.IsDir() {
-			if path != root && excluded[path] {
+		if excluded[path] {
+			if d.IsDir() {
 				return filepath.SkipDir
 			}
-			if strings.Count(strings.TrimPrefix(path, root), string(filepath.Separator)) > depth {
+			return nil
+		}
+		if d.IsDir() {
+			if directoryDepth(root, path) > depth {
 				return filepath.SkipDir
 			}
 			return nil
@@ -445,10 +470,13 @@ func GetLargestFiles(ctx context.Context, mount string, limit int, excludedMount
 			}
 			return nil
 		}
-		if d.IsDir() {
-			if path != root && excluded[path] {
+		if excluded[path] {
+			if d.IsDir() {
 				return filepath.SkipDir
 			}
+			return nil
+		}
+		if d.IsDir() {
 			return nil
 		}
 		info, e := d.Info()

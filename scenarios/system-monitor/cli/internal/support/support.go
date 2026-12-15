@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	alertspb "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/alerts"
+	metricspb "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/metrics"
 	settingspb "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/settings"
 
 	"github.com/vrooli/cli-core/cliutil"
@@ -19,12 +20,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-const (
-	DefaultCPUThreshold    = 85.0
-	DefaultMemoryThreshold = 90.0
-	DefaultDiskThreshold   = 85.0
-	DefaultUIPort          = "36232"
-)
+const DefaultUIPort = "36232"
 
 type DashboardResult struct {
 	URL    string `json:"url"`
@@ -73,11 +69,44 @@ func FormatPercent(value float64) string {
 	return fmt.Sprintf("%.1f%%", value)
 }
 
-func FormatMaybePercent(value *float64) string {
+func MetricStateSummary(value *metricspb.MetricValue) string {
 	if value == nil {
-		return "n/a"
+		return "unavailable"
 	}
-	return FormatPercent(*value)
+	switch state := value.GetState().(type) {
+	case *metricspb.MetricValue_Measured:
+		if value.GetUnits() == "" {
+			return fmt.Sprintf("measured %.2f (unit unavailable)%s", state.Measured, metricStateEvidence(value))
+		}
+		return fmt.Sprintf("measured %.2f %s%s", state.Measured, value.GetUnits(), metricStateEvidence(value))
+	case *metricspb.MetricValue_UnsupportedReason:
+		return "unsupported: " + state.UnsupportedReason + metricStateEvidence(value)
+	case *metricspb.MetricValue_NotYetSampledReason:
+		return "not_yet_sampled: " + state.NotYetSampledReason + metricStateEvidence(value)
+	case *metricspb.MetricValue_StaleReason:
+		return "stale: " + state.StaleReason + metricStateEvidence(value)
+	case *metricspb.MetricValue_FailedError:
+		return "failed: " + state.FailedError + metricStateEvidence(value)
+	default:
+		return "unavailable"
+	}
+}
+
+func metricStateEvidence(value *metricspb.MetricValue) string {
+	parts := make([]string, 0, 3)
+	if source := strings.TrimSpace(value.GetProvenance()); source != "" {
+		parts = append(parts, "source="+source)
+	}
+	if value.GetObservedAt() != nil {
+		parts = append(parts, "observed="+FormatTimestamp(value.GetObservedAt()))
+	}
+	if value.GetFreshnessSeconds() > 0 {
+		parts = append(parts, fmt.Sprintf("freshness=%.0fs", value.GetFreshnessSeconds()))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return " [" + strings.Join(parts, "; ") + "]"
 }
 
 func FormatMaybeString(value string, fallback string) string {
@@ -122,23 +151,17 @@ func OpenBrowser(target string) (bool, error) {
 	return false, nil
 }
 
-func MetricThresholds(settings *settingspb.SystemSettings) (cpu float64, memory float64, disk float64) {
-	cpu = DefaultCPUThreshold
-	memory = DefaultMemoryThreshold
-	disk = DefaultDiskThreshold
-	if settings == nil {
-		return cpu, memory, disk
+// EvaluatedWarning reports only the boundary applied during the last complete pass.
+func EvaluatedWarning(alerts *alertspb.ListAlertsResponse, id string) string {
+	for _, rule := range alerts.GetRules() {
+		if rule.GetRuleId() == id && rule.GetStatus() == "supported" &&
+			alerts.GetMonitoringActive() && alerts.GetEvaluatedAt().IsValid() &&
+			proto.Equal(rule.GetEvaluatedAt(), alerts.GetEvaluatedAt()) &&
+			rule.GetWarningPercent() > 0 && rule.GetWarningPercent() <= 100 {
+			return FormatPercent(rule.GetWarningPercent())
+		}
 	}
-	if settings.GetCpuThreshold() > 0 {
-		cpu = settings.GetCpuThreshold()
-	}
-	if settings.GetMemoryThreshold() > 0 {
-		memory = settings.GetMemoryThreshold()
-	}
-	if settings.GetDiskThreshold() > 0 {
-		disk = settings.GetDiskThreshold()
-	}
-	return cpu, memory, disk
+	return "n/a"
 }
 
 // MonitoringActive reports whether monitoring is running. The

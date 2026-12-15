@@ -17,12 +17,14 @@ The control plane installs the CLI from the Go module declared in `.vrooli/servi
 | `alerts` | Server-evaluated alerts (active by default; `--all` adds resolved, `--events` adds threshold-violation/anomaly events, `--limit N`) plus rules that cannot evaluate | `AlertsService.ListAlerts` |
 | `watch` | Streaming live metrics + server alert view | `MetricsService.GetCurrentMetrics`, `SettingsService.GetSettings`, `SettingsService.GetMaintenanceState`, `AlertsService.ListAlerts` |
 | `dashboard` | Open or print the UI URL | None |
-| `metrics current` | Current metrics snapshot | `GET /api/v1/metrics/current` |
-| `metrics detailed` | Detailed CPU, memory, GPU, network, and dependency metrics | `GET /api/v1/metrics/detailed` |
+| `metrics current` | Current metrics snapshot | `MetricsService.GetCurrentMetrics` |
+| `metrics detailed` | Detailed CPU, memory, GPU, network, and dependency metrics | `MetricsService.GetDetailedMetrics` |
+| `metrics storage` | Read mounted volumes. Add `--mount /` and `--scan-depth 1` through `4` for directory usage. Optional `--include-files` also searches the whole mount for files over 50 MiB. | `MetricsService.GetDiskDetail` |
 | `metrics network-diagnostic` | Bounded on-demand network owners and endpoint summaries | `MetricsService.GetNetworkDiagnostic` |
-| `metrics processes` | Process health and hot process matrix | `GET /api/v1/metrics/processes` |
-| `metrics infrastructure` | Pool, queue, and storage I/O metrics | `GET /api/v1/metrics/infrastructure` |
-| `metrics timeline` | Recent metrics history | `GET /api/v1/metrics/timeline` |
+| `metrics processes` | Process health and hot process matrix | `MetricsService.GetProcessMonitor` |
+| `metrics infrastructure` | Pool, queue, and storage I/O metrics | `MetricsService.GetInfrastructureMonitor` |
+| `metrics timeline` | Recent metrics history | `MetricsService.GetMetricsTimeline` |
+| `metrics process-timeline` | Rank historical samples with `--rank cpu_seconds` or `--rank rss`. Supply both `--start-utc` and `--end-utc` as RFC3339 timestamps for up to 24 hours. The start is inclusive and the end exclusive. Use `--window` only for relative queries. | `MetricsService.GetProcessTimeline` |
 | `investigations list` | List recent investigations | `GET /api/v1/investigations` |
 | `investigations latest` | Latest investigation | `GET /api/v1/investigations/latest` |
 | `investigations get <id>` | Investigation by ID | `GET /api/v1/investigations/{id}` |

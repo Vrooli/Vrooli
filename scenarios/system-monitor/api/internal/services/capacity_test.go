@@ -89,14 +89,14 @@ func TestOverview_ProjectsTheBrokersOccupancy(t *testing.T) {
 			// 13 GiB shows on the device and a 1 GiB grant has not loaded yet:
 			// the broker counts 14 occupied, so 2 free, with 8 held by claims.
 			{Pool: "vram:index-0", ResourceKind: engine.ResourceKindVRAM, GPUIndex: intPtr(0), Total: gb(16),
-				Now: &capacityapp.PoolNow{Used: gb(14), Firm: gb(14), Held: gb(8), Free: gb(2)}},
+				Now: &capacityapp.PoolNow{Measured: new(gb(13)), Used: gb(14), Firm: gb(14), Held: gb(8), Free: gb(2)}},
 		}},
 	}
 	collect := func(context.Context) (hostinventory.Snapshot, error) {
 		return hostinventory.Snapshot{
 			GPUs: []hostinventory.GPU{
-				{Index: 0, Name: "NVIDIA RTX", VRAMBytes: uint64(gb(16)), VRAMUsedBytes: uint64(gb(13)), MemoryUtilizationPercent: 81.0},
-				{Index: 1, Name: "second", VRAMBytes: uint64(gb(8)), VRAMUsedBytes: uint64(gb(1))},
+				{Index: 0, Name: "NVIDIA RTX", VRAMTotalStatus: "measured", VRAMUsedStatus: "measured", MemoryUtilizationStatus: "measured", VRAMBytes: uint64(gb(16)), VRAMUsedBytes: uint64(gb(5)), MemoryUtilizationPercent: 81.0},
+				{Index: 1, Name: "second", VRAMTotalStatus: "measured", VRAMUsedStatus: "unsupported", VRAMBytes: uint64(gb(8)), VRAMUsedBytes: uint64(gb(1))},
 			},
 			RuntimeTools: map[string]hostinventory.Tool{"nvidia-smi": {Present: true}},
 		}, nil
@@ -110,11 +110,11 @@ func TestOverview_ProjectsTheBrokersOccupancy(t *testing.T) {
 		t.Fatalf("overview = %+v", out)
 	}
 	g := out.GPUs[0]
-	if g.TotalBytes != gb(16) || g.UsedBytes != gb(13) || g.FreeBytes != gb(2) || g.ClaimedBytes != gb(8) {
-		t.Errorf("gpu 0 = %+v, want device total 16 and used 13, broker free 2 and claimed 8", g)
+	if g.TotalBytes == nil || *g.TotalBytes != gb(16) || g.UsedBytes == nil || *g.UsedBytes != gb(13) || g.FreeBytes == nil || *g.FreeBytes != gb(2) || g.ClaimedBytes == nil || *g.ClaimedBytes != gb(8) {
+		t.Errorf("gpu 0 = %+v, want broker sample total 16 and measured 13, broker free 2 and claimed 8", g)
 	}
 	// A device the broker has no reading for shows no invented free or claimed.
-	if other := out.GPUs[1]; other.FreeBytes != 0 || other.ClaimedBytes != 0 {
+	if other := out.GPUs[1]; other.TotalBytes == nil || other.UsedBytes != nil || other.MemoryUtilizationPercent != nil || other.FreeBytes != nil || other.ClaimedBytes != nil {
 		t.Errorf("gpu 1 = %+v, want no free or claimed without a broker reading", other)
 	}
 	warned := false
@@ -237,7 +237,7 @@ func TestConsumers_ForwardToTheEngine(t *testing.T) {
 	busy := engine.Consumer{Name: "service-a", Tasks: 12, MemoryBytes: gb(2), SwapBytes: engine.Unread}
 	app := &fakeCapacityApp{consumersOut: capacityapp.ConsumersOutput{Units: 5, Sort: "cpu", MostCPU: &busy, Consumers: []engine.Consumer{busy}}}
 
-	out, err := NewCapacityServiceWith(app, nil).Consumers(context.Background(), "cpu", 8)
+	out, err := NewCapacityServiceWith(app, nil).Consumers(context.Background(), capacityapp.ConsumersRequest{Sort: "cpu", Limit: 8})
 	if err != nil {
 		t.Fatalf("Consumers: %v", err)
 	}
@@ -251,7 +251,11 @@ func TestConsumers_ForwardToTheEngine(t *testing.T) {
 
 func TestConsumers_ReadFailureIsReturned(t *testing.T) {
 	app := &fakeCapacityApp{consumersErr: errors.New("cannot read the host's units")}
-	if _, err := NewCapacityServiceWith(app, nil).Consumers(context.Background(), "", 0); err == nil {
+	if _, err := NewCapacityServiceWith(app, nil).Consumers(context.Background(), capacityapp.ConsumersRequest{}); err == nil {
 		t.Fatal("want the engine's failure returned, not an empty view")
 	}
+}
+
+func (f *fakeCapacityApp) CheckJobFit(_ context.Context, demand capacityapp.JobDemand) (capacityapp.JobFit, error) {
+	return capacityapp.JobFit{Fits: demand.CPUMillis == 1500 && demand.MemoryMiB == 8192}, nil
 }

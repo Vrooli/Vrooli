@@ -1,23 +1,28 @@
-/* App composition sets the RCL shell's page width and safe gutters. */
+/* A single scroll region keeps the machine and navigation visible. */
 
 .app {
-  --app-content-width: 92.5rem;
-  --app-gutter: clamp(var(--space-sm), 2.4vw, var(--space-2xl));
-  min-height: 100dvh;
-  background: var(--color-background);
+  --app-content-width: 86rem;
+  --app-gutter: clamp(var(--space-sm), 4.5vw, 4rem);
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  --navigation-clearance: calc(6rem + env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at 8% 0%, var(--color-surface), transparent 60%), var(--color-background);
   color: var(--color-foreground);
 }
 
-.main-content[data-rcl-app-shell-main] {
+.main-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scroll-padding-block-end: var(--navigation-clearance);
   position: relative;
-  /* Page breakpoints follow the space left after shell navigation, not the
-     outer viewport. This keeps the overview from splitting too early. */
   container: app-layout / inline-size;
   width: min(100%, var(--app-content-width));
   min-width: 0;
   box-sizing: border-box;
   margin-inline: auto;
-  padding: var(--space-md) var(--app-gutter) var(--space-xl);
+  padding: var(--space-md) var(--app-gutter) var(--navigation-clearance);
 }
 .async-content-region {
   position: relative;
@@ -30,10 +35,63 @@
 .main-content .route-failure {
   border-inline-start: 3px solid var(--color-danger);
 }
-.app-shell-logo {
-  width: var(--control-size-xs);
-  height: var(--control-size-xs);
-  object-fit: contain;
+.vega-skip { position: fixed; top: -10rem; left: 1rem; z-index: var(--layer-modal); padding: 1rem; background: var(--color-surface); }
+.vega-skip:focus { top: 1rem; }
+.vega-header {
+  background: color-mix(in srgb, var(--color-background) 80%, transparent);
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding-inline-start: max(var(--app-gutter), calc((100vw - var(--app-content-width)) / 2 + var(--app-gutter)), env(safe-area-inset-left));
+  padding-inline-end: max(0px, calc((100vw - var(--app-content-width)) / 2));
+  border-bottom: 1px solid var(--color-border);
+}
+.vega-brand { display: flex; align-items: center; gap: .6rem; color: var(--color-text-heading); font-size: 1.4rem; letter-spacing: -.04em; font-weight: 600; text-decoration: none; min-height: 44px; }
+.vega-brand svg { border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent); color: var(--color-primary); background: var(--color-accent-subtle); padding: .35rem; box-sizing: content-box; border-radius: .75rem; }
+.vega-nav {
+  position: fixed;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--layer-sticky);
+  display: flex;
+  gap: .25rem;
+  padding: .35rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 2rem;
+  background: color-mix(in srgb, var(--color-surface-raised) 90%, transparent);
+  backdrop-filter: blur(22px);
+  box-shadow: var(--elev-overlay);
+}
+.vega-nav a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: .5rem;
+  padding-inline: 1.05rem;
+  text-decoration: none;
+  font-size: .875rem;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  border-radius: 2rem;
+}
+.vega-nav a:hover { background: var(--color-surface-hover); }
+.vega-nav a[aria-current] { background: var(--color-primary); color: var(--color-primary-text); font-weight: 650; }
+@media (max-width: 48rem) {
+  .vega-brand { font-size: 1.03rem; gap: .4rem; }
+  .vega-brand svg { width: 19px; height: 19px; }
+  .vega-header { gap: 0; }
+  .vega-nav {
+    bottom: calc(.45rem + env(safe-area-inset-bottom));
+    width: min(30rem, calc(100% - .75rem));
+    display: grid;
+    grid-template-columns: 1fr .75fr 1.18fr .89fr 1.08fr;
+    gap: 0;
+    padding: .25rem;
+    border-radius: 1.5rem;
+  }
+  .vega-nav a { flex-direction: column; padding: .35rem 0; gap: .22rem; font-size: clamp(.64rem, 2.9vw, .78rem); border-radius: 1.2rem; }
 }
 
 #infrastructure-workspace, #investigations-workspace { scroll-margin-top: calc(5rem + env(safe-area-inset-top)); }
@@ -54,9 +112,38 @@
   padding: .65rem .9rem;
   border: var(--border-hairline) solid var(--color-border-strong);
   border-radius: var(--radius-panel);
-  background: var(--color-surface-raised);
+  background: color-mix(in srgb, var(--color-surface-raised) 90%, transparent);
+  backdrop-filter: blur(22px);
   color: var(--color-foreground);
   box-shadow: var(--elev-modal);
 }
 .lazy-action-fallback__spinner { width: var(--icon-size-sm); height: var(--icon-size-sm); flex: 0 0 auto; }
 
+
+
+@media (max-width: 23rem) { .vega-brand span { display: none; } }
+
+.vega-nav .vega-fleet, .vega-wordmark { display: none; }
+@media (min-width: 80rem) {
+  .app { --navigation-clearance: 2rem; }
+  .vega-header { background: var(--color-surface); gap: clamp(1rem, 2.5vw, 3rem); }
+  .vega-wordmark { display: inline; }
+  .vega-page { display: none; }
+  .vega-brand svg { padding: 0; background: transparent; border: 0; }
+  .vega-nav {
+    position: static;
+    transform: none;
+    margin-inline-start: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .vega-nav .vega-fleet { display: flex; }
+  .vega-nav a { padding-inline: .75rem; border-radius: .8rem; }
+  .vega-nav a[aria-current] { background: var(--color-accent-subtle); color: var(--color-text-heading); }
+  .vega-nav a[aria-current] svg { color: var(--color-primary); }
+  .vega-header .app-header { flex: 0 1 auto; }
+  .vega-header .app-header-inner { padding-inline-start: 0; }
+}

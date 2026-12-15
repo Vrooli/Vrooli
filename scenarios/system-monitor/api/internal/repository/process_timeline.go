@@ -82,7 +82,10 @@ func (a *ProcessTimelineAccumulator) AddRollup(owner, comm string, avgCPU, maxCP
 	row.addRSS(avgRSS, count)
 	row.swapSum += float64(avgSwap) * float64(swapMeasured)
 	row.swapMeasuredSamples += swapMeasured
-	row.swapUnknownSamples += swapUnknown
+	// Older builds could stop between adding the coverage columns and
+	// backfilling them. Every unaccounted sample is unknown, even after
+	// newer measurements have been merged into the same minute.
+	row.swapUnknownSamples += max(swapUnknown, count-swapMeasured)
 	if swapMeasured > 0 {
 		row.addSwapWindow(minute, minute.Add(time.Minute))
 	}

@@ -285,24 +285,23 @@ func pressureInt64(value interface{}) int64 {
 
 // GetMetricsTimeline retrieves a windowed timeline of metric samples.
 func (s *MonitorService) GetMetricsTimeline(ctx context.Context, windowSeconds, sampleIntervalSeconds int) (*models.MetricsTimelineResponse, error) {
+	return s.GetMetricsTimelineView(ctx, windowSeconds, sampleIntervalSeconds, models.TimelineFull)
+}
+
+func (s *MonitorService) GetMetricsTimelineView(ctx context.Context, windowSeconds, sampleIntervalSeconds int, view models.TimelineView) (*models.MetricsTimelineResponse, error) {
 	if windowSeconds <= 0 {
 		windowSeconds = 120
 	}
+	// Anchor automatic chart buckets to fixed UTC boundaries. Refreshing a
+	// chart then changes only its partial edges, without moving completed
+	// observations between buckets. Keep legacy and explicit intervals intact.
+	align := sampleIntervalSeconds <= 0 && (view == models.TimelineChart || view == models.TimelineNetwork)
 	if sampleIntervalSeconds <= 0 {
-		// Keep the requested range inside the bounded bucket budget. The UI
-		// supplies the range preset but leaves sampling resolution to the
-		// service so long windows (6h/24h) are not silently truncated.
-		sampleIntervalSeconds = 5
-		buckets := repository.DefaultMetricsLimit
-		if buckets > 0 {
-			windowBuckets := windowSeconds / buckets
-			if windowSeconds%buckets != 0 {
-				windowBuckets++
-			}
-			if windowBuckets > sampleIntervalSeconds {
-				sampleIntervalSeconds = windowBuckets
-			}
-		}
+		budget := repository.DefaultMetricsLimit
+		if align {
+			budget--
+		} // two partial edge buckets can occupy one extra slot
+		sampleIntervalSeconds = max(5, 1+(windowSeconds-1)/budget)
 	}
 
 	now := s.clock.Now()
@@ -318,6 +317,9 @@ func (s *MonitorService) GetMetricsTimeline(ctx context.Context, windowSeconds, 
 	var buckets []repository.TimeRange
 	for end := now; end.After(start); {
 		begin := end.Add(-interval)
+		if align && end.Equal(now) {
+			begin = end.Add(-time.Nanosecond).Truncate(interval)
+		}
 		if begin.Before(start) {
 			begin = start
 		}
@@ -334,6 +336,7 @@ func (s *MonitorService) GetMetricsTimeline(ctx context.Context, windowSeconds, 
 			EndTime:   now,
 		},
 		SampleBuckets: buckets,
+		TimelineView:  view,
 	})
 	if err != nil {
 		return nil, err

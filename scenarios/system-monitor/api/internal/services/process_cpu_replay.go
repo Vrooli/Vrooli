@@ -22,6 +22,10 @@ var ErrInvalidProcessCPUReplayWindow = errors.New("invalid process CPU replay wi
 // ProcessCPUReplayResult is a read-only, in-memory replay of the owner CPU
 // alert evaluator over one historical 15-minute interval.
 type ProcessCPUReplayResult struct {
+	// Coverage describes rule evaluations, never completeness of every process.
+	CoverageStatus    string               `json:"coverage_status"`
+	SupportedPasses   int                  `json:"supported_passes"`
+	LastGapReason     string               `json:"last_gap_reason,omitempty"`
 	WindowStart       time.Time            `json:"window_start"`
 	WindowEnd         time.Time            `json:"window_end"`
 	EvaluatedUntil    time.Time            `json:"evaluated_until"`
@@ -107,9 +111,19 @@ func ReplayProcessCPUAlert(ctx context.Context, monitor processTimelineRangeRead
 		if source.lastErr != nil {
 			return nil, fmt.Errorf("read historical process timeline: %w", source.lastErr)
 		}
+		for _, status := range evaluator.RuleStatuses() {
+			if status.RuleID != RuleSustainedProcessCPU {
+				continue
+			}
+			if status.Status == RuleSupported {
+				result.SupportedPasses++
+			} else {
+				result.LastGapReason = status.Reason
+			}
+		}
 		entries := source.lastEntries
 		result.RowsAtEvaluation = len(entries)
-		result.PossiblyTruncated = len(entries) == processCPUReplayTopLimit
+		result.PossiblyTruncated = result.PossiblyTruncated || len(entries) >= processCPUReplayTopLimit
 		result.SampleCoverage = repository.TimeRange{}
 		for _, entry := range entries {
 			if result.SampleCoverage.StartTime.IsZero() || entry.FirstSeen.Before(result.SampleCoverage.StartTime) {
@@ -119,6 +133,14 @@ func ReplayProcessCPUAlert(ctx context.Context, monitor processTimelineRangeRead
 				result.SampleCoverage.EndTime = entry.LastSeen
 			}
 		}
+	}
+	switch result.SupportedPasses {
+	case 0:
+		result.CoverageStatus = "unavailable"
+	case result.EvaluationPasses:
+		result.CoverageStatus = "complete"
+	default:
+		result.CoverageStatus = "partial"
 	}
 	alerts, resultErr := alertsRepo.ListAlerts(ctx, repository.AlertFilter{Type: ConditionAlertType})
 	if resultErr != nil {

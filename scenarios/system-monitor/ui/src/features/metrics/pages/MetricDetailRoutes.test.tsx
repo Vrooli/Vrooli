@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
+import { renderWithProviders as render } from '../../../test-utils/renderWithProviders';
 import { describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { MetricDetailRoutes, preloadMetricDetail } from './MetricDetailRoutes';
 import { RouteContentBoundary } from '../../../shared/components/RouteBoundary';
 
@@ -14,9 +15,9 @@ describe('MetricDetailRoutes', () => {
   });
 
   it('keeps diagnosis available and presents a single retry surface for history failure', async () => {
+    window.history.replaceState({}, '', '/metrics/cpu');
     const { container } = render(
       <RouteContentBoundary routeKey="/metrics/cpu">
-        <MemoryRouter initialEntries={['/metrics/cpu']}>
           <Routes>
             <Route path="/metrics/*" element={<MetricDetailRoutes
               data={{
@@ -35,7 +36,6 @@ describe('MetricDetailRoutes', () => {
               actions={{ retry: () => undefined, back: () => undefined, returnToLocal: () => undefined }}
             />} />
           </Routes>
-        </MemoryRouter>
       </RouteContentBoundary>,
     );
 

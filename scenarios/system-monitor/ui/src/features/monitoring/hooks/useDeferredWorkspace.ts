@@ -51,8 +51,8 @@ export function useDeferredWorkspace(pathname: string, hash: string, subjectId: 
     restoredLocation.current = locationKey;
     if (pathname !== '/' || subjectId) return;
     const id = hash.slice(1);
-    if (isWorkspaceId(id)) open(id, true, true);
-  }, [hash, pathname, subjectId, open]);
+    if (isWorkspaceId(id) && (state.kind === 'closed' || state.id !== id)) open(id, true, true);
+  }, [hash, pathname, subjectId, open, state]);
 
   useEffect(() => {
     if (pathname === '/' && !subjectId) return;

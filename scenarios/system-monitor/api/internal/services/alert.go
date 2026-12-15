@@ -189,11 +189,7 @@ func (s *AlertService) NotifyTransition(ctx context.Context, alert *models.Alert
 	}
 	// Preserve the attributed workload identity in Notification Hub so the
 	// operator can route a finding to its owner without reverse-parsing prose.
-	owner, _ := alert.Details["owner_id"].(string)
-	if owner == "" {
-		owner, _ = alert.Details["owner"].(string)
-	}
-	if owner != "" && owner != "unknown" {
+	if owner := alert.OwnerID(); owner != "" {
 		correlation["owner_id"] = owner
 	}
 	for _, field := range []string{"command", "job_id", "operation", "source_alert_id", "source_rule_id"} {
@@ -372,11 +368,6 @@ func (s *AlertService) SendThresholdViolation(ctx context.Context, violation *mo
 // GetActiveAlerts retrieves all active (unresolved) alerts
 func (s *AlertService) GetActiveAlerts(ctx context.Context) ([]*models.Alert, error) {
 	return s.repo.GetActiveAlerts(ctx)
-}
-
-// AcknowledgeAlert marks an alert as acknowledged
-func (s *AlertService) AcknowledgeAlert(ctx context.Context, id string, ackedBy string) error {
-	return s.repo.AcknowledgeAlert(ctx, id, ackedBy)
 }
 
 // ResolveAlert marks an alert as resolved

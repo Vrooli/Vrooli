@@ -240,3 +240,20 @@ func TestGetMetricsLimitKeepsNewestCyclesAndClampsToMax(t *testing.T) {
 		t.Fatalf("EffectiveLimit above max = %d, want %d", got, repository.MaxMetricsLimit)
 	}
 }
+
+func TestSampledHistorySelectsIndexedCyclesBeforePayloads(t *testing.T) {
+	repo := newTestRepo(t)
+	last := seedMetricCycles(t, repo, 200)
+	filter := repository.MetricsFilter{TimeRange: repository.TimeRange{StartTime: last.Add(-24 * time.Hour), EndTime: last}}
+	for i := 0; i < repository.DefaultMetricsLimit; i++ {
+		end := last.Add(-time.Duration(i) * time.Minute)
+		filter.SampleBuckets = append(filter.SampleBuckets, repository.TimeRange{StartTime: end.Add(-time.Minute), EndTime: end})
+	}
+	for _, previous := range []chartWindow{nil, {"1,2": nil}} {
+		query, args := sampledMetricsSQL(filter, previous)
+		plan := strings.Join(queryPlan(t, repo, query, args...), " | ")
+		if strings.Contains(plan, "SCAN metrics") || !strings.Contains(plan, "idx_metrics_cycle") || !strings.Contains(plan, "idx_metrics_observed_at") {
+			t.Errorf("expected indexed bucket selection and cycle joins: %s", plan)
+		}
+	}
+}

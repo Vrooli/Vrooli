@@ -86,9 +86,13 @@ type AlertCondition struct {
 // keys whose condition currently holds; a supported rule with no conditions
 // is a clear observation.
 type RuleEvaluation struct {
-	Status     string
-	Reason     string
-	Conditions []AlertCondition
+	// PartialReason allows positive observations to advance while preventing
+	// unobserved keys from acquiring evidence of recovery.
+	PartialReason  string
+	WarningPercent float64
+	Status         string
+	Reason         string
+	Conditions     []AlertCondition
 }
 
 // AlertRule evaluates one condition family against a snapshot.
@@ -148,8 +152,8 @@ type sustainedProcessCPURule struct {
 	source ProcessTimelineSource
 }
 
-// NewSustainedProcessCPURule detects a continuously observed owner/command
-// group that consumes at least one CPU core on average. It reports only; host
+// NewSustainedProcessCPURule detects sampled owner/command groups averaging
+// at least 90% of one logical CPU. It reports only; host
 // remediation remains in the control plane, and it never stops a process.
 func NewSustainedProcessCPURule(source ProcessTimelineSource) AlertRule {
 	return sustainedProcessCPURule{source: source}
@@ -168,14 +172,24 @@ func (r sustainedProcessCPURule) Evaluate(ctx context.Context, snap AlertSnapsho
 	if len(entries) == 0 {
 		return unsupportedRule("no owner-attributed process samples are available")
 	}
-	possiblyTruncated := len(entries) == sustainedProcessCPUTop
-
+	possiblyTruncated := len(entries) >= sustainedProcessCPUTop
+	var partial string
+	fresh := false
 	var conditions []AlertCondition
 	for _, entry := range entries {
-		if entry.Owner == "" || entry.Comm == "" || entry.FirstSeen.IsZero() || entry.LastSeen.IsZero() {
+		if entry.Owner == "" || entry.Comm == "" || entry.FirstSeen.IsZero() || entry.LastSeen.IsZero() ||
+			entry.FirstSeen.After(entry.LastSeen) || entry.LastSeen.After(snap.Now) || entry.SampleCount < 1 ||
+			math.IsNaN(entry.CPUPct) || math.IsInf(entry.CPUPct, 0) || entry.CPUPct < 0 ||
+			math.IsNaN(entry.CPUSeconds) || math.IsInf(entry.CPUSeconds, 0) || entry.CPUSeconds < 0 ||
+			math.IsNaN(entry.MaxCPUPct) || math.IsInf(entry.MaxCPUPct, 0) || entry.MaxCPUPct < 0 {
+			partial = "process timeline contains invalid observations"
 			continue
 		}
-		if entry.FirstSeen.After(entry.LastSeen) || entry.LastSeen.After(snap.Now) || entry.LastSeen.Sub(entry.FirstSeen) < sustainedProcessCPUMinimumAge || snap.Now.Sub(entry.LastSeen) > sustainedProcessCPUMaximumStale || entry.SampleCount < 10 || entry.CPUPct < sustainedProcessCPUPercent {
+		if snap.Now.Sub(entry.LastSeen) > sustainedProcessCPUMaximumStale {
+			continue
+		}
+		fresh = true
+		if entry.LastSeen.Sub(entry.FirstSeen) < sustainedProcessCPUMinimumAge || entry.SampleCount < 10 || entry.CPUPct < sustainedProcessCPUPercent {
 			continue
 		}
 		owner := entry.Owner
@@ -205,13 +219,18 @@ func (r sustainedProcessCPURule) Evaluate(ctx context.Context, snap AlertSnapsho
 			},
 		})
 	}
-	if len(conditions) == 0 {
-		if possiblyTruncated {
-			return unsupportedRule("owner-attributed process timeline reached its bounded result limit")
-		}
-		return clearRule()
+	if possiblyTruncated {
+		partial = "owner-attributed process timeline reached its bounded result limit"
 	}
-	return activeRule(conditions...)
+	if partial != "" && len(conditions) == 0 {
+		return unsupportedRule(partial)
+	}
+	if !fresh {
+		return unsupportedRule("no fresh process samples are available")
+	}
+	result := activeRule(conditions...)
+	result.PartialReason = partial
+	return result
 }
 
 // ruleMetricValue returns a numeric value only when the measurement has a
@@ -343,6 +362,21 @@ func (metricsSnapshotRule) Evaluate(_ context.Context, snap AlertSnapshot) RuleE
 	return clearRule()
 }
 
+// Report the warning boundary independently of the threshold that triggered
+// a condition. A critical reading and a clear reading use the same scale.
+func evaluateUsagePercent(warning, critical float64, condition AlertCondition) RuleEvaluation {
+	result := clearRule()
+	result.WarningPercent = warning
+	if condition.Value >= warning {
+		condition.Severity, condition.Threshold = SeverityWarning, warning
+		if critical > warning && condition.Value >= critical {
+			condition.Severity, condition.Threshold = SeverityCritical, critical
+		}
+		result.Conditions = []AlertCondition{condition}
+	}
+	return result
+}
+
 type cpuUsageRule struct{}
 
 func (cpuUsageRule) ID() string { return RuleCPUUsage }
@@ -364,13 +398,10 @@ func (cpuUsageRule) Evaluate(_ context.Context, snap AlertSnapshot) RuleEvaluati
 	if critical <= threshold {
 		critical = threshold + 10
 	}
-	switch {
-	case value >= critical:
-		return activeRule(AlertCondition{Key: hostKey, Severity: SeverityCritical, Message: message, MetricName: "cpu_usage_percent", Value: value, Threshold: critical, Details: metricEvidenceDetails(snap.Metrics.CPUState, snap.Metrics, "percent")})
-	case value >= threshold:
-		return activeRule(AlertCondition{Key: hostKey, Severity: SeverityWarning, Message: message, MetricName: "cpu_usage_percent", Value: value, Threshold: threshold, Details: metricEvidenceDetails(snap.Metrics.CPUState, snap.Metrics, "percent")})
-	}
-	return clearRule()
+	return evaluateUsagePercent(threshold, critical, AlertCondition{
+		Key: hostKey, Message: message, MetricName: "cpu_usage_percent", Value: value,
+		Details: metricEvidenceDetails(snap.Metrics.CPUState, snap.Metrics, "percent"),
+	})
 }
 
 type memoryUsageRule struct{}
@@ -394,13 +425,10 @@ func (memoryUsageRule) Evaluate(_ context.Context, snap AlertSnapshot) RuleEvalu
 	if critical <= threshold {
 		critical = threshold + 5
 	}
-	switch {
-	case value >= critical:
-		return activeRule(AlertCondition{Key: hostKey, Severity: SeverityCritical, Message: message, MetricName: "memory_usage_percent", Value: value, Threshold: critical, Details: metricEvidenceDetails(snap.Metrics.MemoryState, snap.Metrics, "percent")})
-	case value >= threshold:
-		return activeRule(AlertCondition{Key: hostKey, Severity: SeverityWarning, Message: message, MetricName: "memory_usage_percent", Value: value, Threshold: threshold, Details: metricEvidenceDetails(snap.Metrics.MemoryState, snap.Metrics, "percent")})
-	}
-	return clearRule()
+	return evaluateUsagePercent(threshold, critical, AlertCondition{
+		Key: hostKey, Message: message, MetricName: "memory_usage_percent", Value: value,
+		Details: metricEvidenceDetails(snap.Metrics.MemoryState, snap.Metrics, "percent"),
+	})
 }
 
 // tcpConnectionsRule flags a high connection level and a leak-shaped climb.
@@ -561,10 +589,10 @@ func (gpuUsageRule) Evaluate(_ context.Context, snap AlertSnapshot) RuleEvaluati
 	if warning <= 0 || warning > 100 {
 		warning = GPUUsageWarning
 	}
-	if value >= warning {
-		return activeRule(AlertCondition{Key: hostKey, Severity: SeverityWarning, Message: fmt.Sprintf("GPU usage is %.1f%%.", value), MetricName: "gpu_usage_percent", Value: value, Threshold: warning, Details: metricEvidenceDetails(state, snap.Metrics, "percent")})
-	}
-	return clearRule()
+	return evaluateUsagePercent(warning, 0, AlertCondition{
+		Key: hostKey, Message: fmt.Sprintf("GPU usage is %.1f%%.", value), MetricName: "gpu_usage_percent", Value: value,
+		Details: metricEvidenceDetails(state, snap.Metrics, "percent"),
+	})
 }
 
 // memoryPressureRule alerts on the platform-neutral memory-pressure level:

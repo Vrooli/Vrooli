@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../.vrooli/schemas/cli-manifest.schema.json",
   "name": "system-monitor",
-  "description": "System Monitor CLI surface. Single source of truth for the proto-backed CLI verbs across the metrics, investigations, reports, settings, maintenance and capacity domains. Schema-validated against cli-manifest/v1 and cross-validated against the system-monitor v1 proto descriptors at test time. The runtime CLI serves these over the REST gateway (gorilla); the connect-rpc binding names the authoritative proto contract each verb fulfils.",
+  "description": "System Monitor CLI surface. Single source of truth for the proto-backed CLI verbs across the metrics, investigations, reports, settings, maintenance and capacity domains. Schema-validated against cli-manifest/v1 and cross-validated against the system-monitor v1 proto descriptors at test time. The CLI calls generated Connect clients for the bound service methods.",
   "groups": [
     {
       "name": "space",
@@ -150,6 +150,17 @@
           }
         },
         {
+          "name": "storage",
+          "description": "Read mounted volume usage or explicitly scan a mount",
+          "flags": [
+            {"name": "mount", "description": "Mounted path", "bind": {"field": "mount"}},
+            {"name": "scan-depth", "description": "Opt into directory analysis at depth 1–4", "bind": {"field": "depth"}},
+            {"name": "include-files", "description": "Also search the full mount for files over 50 MiB (requires --scan-depth)", "bool": true, "bind": {"field": "include_files"}}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "MetricsService", "method": "GetDiskDetail"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]}
+        },
+        {
           "name": "network-diagnostic",
           "description": "Run a bounded on-demand network ownership and endpoint snapshot",
           "flags": [
@@ -205,6 +216,16 @@
               "bind": {
                 "field": "window_seconds"
               }
+            },
+            {
+              "name": "start-utc",
+              "description": "Inclusive RFC3339 start of the requested interval",
+              "bind": { "field": "start_utc" }
+            },
+            {
+              "name": "end-utc",
+              "description": "Exclusive RFC3339 end, at most 24 hours after start",
+              "bind": { "field": "end_utc" }
             },
             {
               "name": "owner",
@@ -770,6 +791,59 @@
       "description": "Inspect the host capacity claim ledger and tune policy levers",
       "commands": [
         {
+          "name": "check",
+          "description": "Preview local batch fit and later windows without claiming capacity",
+          "flags": [
+            {
+              "name": "cpu-millis",
+              "description": "Required millicores",
+              "bind": {
+                "field": "cpu_millis"
+              }
+            },
+            {
+              "name": "memory-mib",
+              "description": "Required RAM in MiB",
+              "bind": {
+                "field": "memory_mib"
+              }
+            },
+            {
+              "name": "gpu-index",
+              "description": "GPU device index",
+              "bind": {
+                "field": "gpu_index"
+              }
+            },
+            {
+              "name": "gpu-memory-mib",
+              "description": "Required VRAM in MiB",
+              "bind": {
+                "field": "gpu_memory_mib"
+              }
+            },
+            {
+              "name": "duration-minutes",
+              "description": "Optional run length in minutes",
+              "bind": {
+                "field": "duration_minutes"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CapacityService",
+            "method": "CheckJobFit"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
           "name": "overview",
           "description": "Show per-GPU contention and the active claim table",
           "binding": {
@@ -861,14 +935,14 @@
   ],
   "omitted": [
     {
+      "service": "CapacityService",
+      "method": "CheckRemoteJobFit",
+      "reason": "Local Plan comparison controller. Only CheckJobFit can be the destination of a Bridge capacity preview."
+    },
+    {
       "service": "HealthService",
       "method": "Health",
       "reason": "Liveness is exposed by the cli-core built-in `status` command, not a scenario-domain verb."
-    },
-    {
-      "service": "MetricsService",
-      "method": "GetDiskDetail",
-      "reason": "Per-mount disk drill-down is surfaced in the UI metrics dashboard; there is no dedicated CLI verb."
     },
     {
       "service": "InvestigationsService",
@@ -943,7 +1017,7 @@
     {
       "service": "AlertsService",
       "method": "AcknowledgeAlert",
-      "reason": "Acknowledgement is an operator action in the UI alert panel; acknowledging does not change alert state, so there is no CLI verb."
+      "reason": "The CLI reads alerts. Attached agents acknowledge their source alert through the verified owner endpoint. Recovery follows the measured condition."
     }
   ]
 }

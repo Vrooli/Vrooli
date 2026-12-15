@@ -13,6 +13,7 @@ import (
 	devicegraphconnect "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/devicegraph/devicegraphconnect"
 	metricspb "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/metrics"
 	metricsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/metrics/metricsconnect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/vrooli/cli-core/cliapp"
 
@@ -28,9 +29,14 @@ func Register(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 		Subcommands: []cliapp.Command{
 			{Name: "current", Description: "Get the current metrics snapshot", Args: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "fresh", Description: "Collect a fresh metrics snapshot", Bool: true}}}, RunCtx: h.current},
 			{Name: "detailed", Description: "Get detailed system metrics", RunCtx: h.detailed},
+			{Name: "storage", Description: "Read mounted volume usage or explicitly scan a mount", Args: cliapp.ArgSchema{Flags: []cliapp.Flag{
+				{Name: "mount", Description: "Mounted path (defaults to the system root)"},
+				{Name: "scan-depth", Description: "Scan directories to depth 1–4 instead of reading volume usage only"},
+				{Name: "include-files", Bool: true, Description: "Also search the full mount for files over 50 MiB (requires --scan-depth)"},
+			}}, RunCtx: h.storage},
 			{Name: "network-diagnostic", Description: "Run a bounded on-demand network ownership and endpoint snapshot", Args: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "top", Description: "Maximum owners/endpoints", Default: "10"}, {Name: "timeout", Description: "Maximum diagnostic duration (e.g. 2s)", Default: "2s"}}}, RunCtx: h.networkDiagnostic},
 			{Name: "processes", Description: "Get process monitoring metrics", RunCtx: h.processes},
-			{Name: "process-timeline", Description: "Top process consumers over a window, grouped by source scenario", Args: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "window", Description: "Window duration (e.g. 5m, 1h) or bare seconds", Default: "5m"}, {Name: "owner", Description: "Filter to a single owner/scenario"}, {Name: "top", Description: "Maximum ranked consumers to return", Default: "20"}, {Name: "rank", Description: "Rank by cpu, cpu_seconds, rss, swap, or gpu", Default: "cpu"}}}, RunCtx: h.processTimeline},
+			{Name: "process-timeline", Description: "Top process consumers over a window, grouped by source scenario", Args: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "window", Description: "Window duration (e.g. 5m, 1h) or bare seconds", Default: "5m"}, {Name: "start-utc", Description: "Inclusive RFC3339 start (requires --end-utc, omit --window)"}, {Name: "end-utc", Description: "Exclusive RFC3339 end (maximum span 24h)"}, {Name: "owner", Description: "Filter to a single owner/scenario"}, {Name: "top", Description: "Maximum ranked consumers to return", Default: "20"}, {Name: "rank", Description: "Rank by cpu, cpu_seconds, rss, swap, or gpu", Default: "cpu"}}}, RunCtx: h.processTimeline},
 			{Name: "infrastructure", Description: "Get infrastructure pool and queue metrics", RunCtx: h.infrastructure},
 			{Name: "devices", Description: "Show the graded hardware device graph: every enumerated device with its per-rung observability state", RunCtx: h.devices},
 			{Name: "timeline", Description: "Get recent metrics history", Args: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "window", Description: "Timeline window in seconds", Default: "120"}, {Name: "interval", Description: "Sample interval in seconds", Default: "5"}}}, RunCtx: h.timeline},
@@ -85,14 +91,14 @@ func (h *handlers) current(ctx cliapp.RunContext) error {
 
 func currentMetricLines(response *metricspb.MetricsResponse) []string {
 	return []string{
-		"CPU usage: " + metricStateSummary(response.GetCpu()),
-		"Memory usage: " + metricStateSummary(response.GetMemory()),
-		"TCP connections: " + metricStateSummary(response.GetConnections()),
-		"GPU usage: " + metricStateSummary(response.GetGpu()),
-		"Disk usage: " + metricStateSummary(response.GetDisk()),
-		fmt.Sprintf("Swap traffic: %s", metricStateSummary(response.GetSwapTraffic())),
-		fmt.Sprintf("Major faults: %s", metricStateSummary(response.GetMajorFaults())),
-		fmt.Sprintf("Fragmentation index: %s", metricStateSummary(response.GetFragmentationIndex())),
+		"CPU usage: " + support.MetricStateSummary(response.GetCpu()),
+		"Memory usage: " + support.MetricStateSummary(response.GetMemory()),
+		"TCP connections: " + support.MetricStateSummary(response.GetConnections()),
+		"GPU usage: " + support.MetricStateSummary(response.GetGpu()),
+		"Disk usage: " + support.MetricStateSummary(response.GetDisk()),
+		fmt.Sprintf("Swap traffic: %s", support.MetricStateSummary(response.GetSwapTraffic())),
+		fmt.Sprintf("Major faults: %s", support.MetricStateSummary(response.GetMajorFaults())),
+		fmt.Sprintf("Fragmentation index: %s", support.MetricStateSummary(response.GetFragmentationIndex())),
 	}
 }
 
@@ -116,15 +122,15 @@ func (h *handlers) detailed(ctx cliapp.RunContext) error {
 
 	response := resp.Msg.GetMetrics()
 	results := []string{
-		"CPU usage: " + metricStateSummary(response.GetCpuDetails().GetUsageState()),
-		"Load average: " + metricStateSummary(response.GetCpuDetails().GetLoadAverageState()),
-		"Memory usage: " + metricStateSummary(response.GetMemoryDetails().GetUsageState()),
+		"CPU usage: " + support.MetricStateSummary(response.GetCpuDetails().GetUsageState()),
+		"Load average: " + support.MetricStateSummary(response.GetCpuDetails().GetLoadAverageState()),
+		"Memory usage: " + support.MetricStateSummary(response.GetMemoryDetails().GetUsageState()),
 		fmt.Sprintf("Top CPU processes: %s", processNames(response.GetCpuDetails().GetTopProcesses())),
 		fmt.Sprintf("Top memory processes: %s", processNames(response.GetMemoryDetails().GetTopProcesses())),
 		fmt.Sprintf("Top paging processes: %s", processNames(response.GetMemoryDetails().GetTopPagingProcesses())),
-		fmt.Sprintf("Swap traffic: %s", metricStateSummary(response.GetMemoryDetails().GetPaging().GetSwapTrafficPagesPerSecond())),
-		fmt.Sprintf("Major faults: %s", metricStateSummary(response.GetMemoryDetails().GetPaging().GetMajorFaultsPerSecond())),
-		fmt.Sprintf("Fragmentation max free order: %s", metricStateSummary(response.GetMemoryDetails().GetFragmentation().GetMaxFreeOrder())),
+		fmt.Sprintf("Swap traffic: %s", support.MetricStateSummary(response.GetMemoryDetails().GetPaging().GetSwapTrafficPagesPerSecond())),
+		fmt.Sprintf("Major faults: %s", support.MetricStateSummary(response.GetMemoryDetails().GetPaging().GetMajorFaultsPerSecond())),
+		fmt.Sprintf("Fragmentation max free order: %s", support.MetricStateSummary(response.GetMemoryDetails().GetFragmentation().GetMaxFreeOrder())),
 		fmt.Sprintf("Network bandwidth: in %.2f Mbps / out %.2f Mbps", response.GetNetworkDetails().GetNetworkStats().GetBandwidthInMbps(), response.GetNetworkDetails().GetNetworkStats().GetBandwidthOutMbps()),
 		fmt.Sprintf("File descriptors: %d / %d (%.1f%%)", response.GetSystemDetails().GetFileDescriptors().GetUsed(), response.GetSystemDetails().GetFileDescriptors().GetMax(), response.GetSystemDetails().GetFileDescriptors().GetPercent()),
 	}
@@ -269,8 +275,24 @@ func (h *handlers) timeline(ctx cliapp.RunContext) error {
 	return cliapp.RenderProtoList(ctx, resp.Msg, report)
 }
 
+func processInterval(ctx cliapp.RunContext) (*metricspb.GetProcessTimelineRequest, error) {
+	if ctx.FlagProvided("start-utc") || ctx.FlagProvided("end-utc") {
+		start, errStart := time.Parse(time.RFC3339Nano, ctx.Flag("start-utc"))
+		end, errEnd := time.Parse(time.RFC3339Nano, ctx.Flag("end-utc"))
+		if ctx.FlagProvided("window") || errStart != nil || errEnd != nil || start.IsZero() || !end.After(start) || end.Sub(start) > 24*time.Hour {
+			return nil, fmt.Errorf("use --start-utc and --end-utc together for a positive RFC3339 interval up to 24 hours, without --window")
+		}
+		return &metricspb.GetProcessTimelineRequest{StartUtc: timestamppb.New(start), EndUtc: timestamppb.New(end)}, nil
+	}
+	seconds, err := windowSecondsFlag(ctx, "window")
+	if err != nil {
+		return nil, err
+	}
+	return &metricspb.GetProcessTimelineRequest{WindowSeconds: protoInt32(seconds)}, nil
+}
+
 func (h *handlers) processTimeline(ctx cliapp.RunContext) error {
-	windowSeconds, err := windowSecondsFlag(ctx, "window")
+	req, err := processInterval(ctx)
 	if err != nil {
 		return err
 	}
@@ -284,12 +306,8 @@ func (h *handlers) processTimeline(ctx cliapp.RunContext) error {
 		rank = "cpu"
 	}
 
-	resp, err := h.client.GetProcessTimeline(context.Background(), connect.NewRequest(&metricspb.GetProcessTimelineRequest{
-		WindowSeconds: protoInt32(windowSeconds),
-		Owner:         owner,
-		Top:           protoInt32(top),
-		Rank:          rank,
-	}))
+	req.Owner, req.Top, req.Rank = owner, protoInt32(top), rank
+	resp, err := h.client.GetProcessTimeline(context.Background(), connect.NewRequest(req))
 	if err != nil {
 		return cliapp.WrapAPIError("get process timeline", err, nil)
 	}
@@ -298,6 +316,10 @@ func (h *handlers) processTimeline(ctx cliapp.RunContext) error {
 	}
 
 	response := resp.Msg.GetTimeline()
+	if req.StartUtc != nil && (response.StartUtc == nil || response.EndUtc == nil ||
+		!response.StartUtc.AsTime().Equal(req.StartUtc.AsTime()) || !response.EndUtc.AsTime().Equal(req.EndUtc.AsTime()) || response.Rank != rank) {
+		return fmt.Errorf("server did not confirm the requested historical interval and ranking")
+	}
 	report := cliapp.ListReport{
 		Summary: []string{
 			fmt.Sprintf("Window: %ds", response.GetWindowSeconds()),
@@ -312,6 +334,9 @@ func (h *handlers) processTimeline(ctx cliapp.RunContext) error {
 			"system-monitor metrics process-timeline --window 1h --json",
 			"system-monitor metrics process-timeline --owner security-health --rank cpu_seconds",
 		},
+	}
+	if req.StartUtc != nil {
+		report.Summary = append(report.Summary, fmt.Sprintf("Requested UTC interval: [%s, %s)", req.StartUtc.AsTime().Format(time.RFC3339Nano), req.EndUtc.AsTime().Format(time.RFC3339Nano)))
 	}
 	return cliapp.RenderProtoList(ctx, resp.Msg, report)
 }
@@ -448,49 +473,9 @@ func timelineRows(samples []*metricspb.MetricTimelineSample) []string {
 	start := len(samples) - limit
 	rows := make([]string, 0, limit)
 	for _, sample := range samples[start:] {
-		rows = append(rows, fmt.Sprintf("%s cpu=%s memory=%s tcp=%s gpu=%s swapTraffic=%s majorFaults=%s fragmentation=%s", support.FormatTimestamp(sample.GetTimestamp()), metricStateSummary(sample.GetCpu()), metricStateSummary(sample.GetMemory()), metricStateSummary(sample.GetConnections()), metricStateSummary(sample.GetGpu()), metricStateSummary(sample.GetSwapTraffic()), metricStateSummary(sample.GetMajorFaults()), metricStateSummary(sample.GetFragmentationIndex())))
+		rows = append(rows, fmt.Sprintf("%s cpu=%s memory=%s tcp=%s gpu=%s swapTraffic=%s majorFaults=%s fragmentation=%s", support.FormatTimestamp(sample.GetTimestamp()), support.MetricStateSummary(sample.GetCpu()), support.MetricStateSummary(sample.GetMemory()), support.MetricStateSummary(sample.GetConnections()), support.MetricStateSummary(sample.GetGpu()), support.MetricStateSummary(sample.GetSwapTraffic()), support.MetricStateSummary(sample.GetMajorFaults()), support.MetricStateSummary(sample.GetFragmentationIndex())))
 	}
 	return rows
-}
-
-func metricStateSummary(value *metricspb.MetricValue) string {
-	if value == nil {
-		return "unavailable"
-	}
-	switch state := value.GetState().(type) {
-	case *metricspb.MetricValue_Measured:
-		if value.GetUnits() == "" {
-			return fmt.Sprintf("measured %.2f (unit unavailable)%s", state.Measured, metricStateEvidence(value))
-		}
-		return fmt.Sprintf("measured %.2f %s%s", state.Measured, value.GetUnits(), metricStateEvidence(value))
-	case *metricspb.MetricValue_UnsupportedReason:
-		return "unsupported: " + state.UnsupportedReason + metricStateEvidence(value)
-	case *metricspb.MetricValue_NotYetSampledReason:
-		return "not_yet_sampled: " + state.NotYetSampledReason + metricStateEvidence(value)
-	case *metricspb.MetricValue_StaleReason:
-		return "stale: " + state.StaleReason + metricStateEvidence(value)
-	case *metricspb.MetricValue_FailedError:
-		return "failed: " + state.FailedError + metricStateEvidence(value)
-	default:
-		return "unavailable"
-	}
-}
-
-func metricStateEvidence(value *metricspb.MetricValue) string {
-	parts := make([]string, 0, 3)
-	if source := strings.TrimSpace(value.GetProvenance()); source != "" {
-		parts = append(parts, "source="+source)
-	}
-	if value.GetObservedAt() != nil {
-		parts = append(parts, "observed="+support.FormatTimestamp(value.GetObservedAt()))
-	}
-	if value.GetFreshnessSeconds() > 0 {
-		parts = append(parts, fmt.Sprintf("freshness=%.0fs", value.GetFreshnessSeconds()))
-	}
-	if len(parts) == 0 {
-		return ""
-	}
-	return " [" + strings.Join(parts, "; ") + "]"
 }
 
 func measuredMetricValue(value *metricspb.MetricValue) (float64, bool) {

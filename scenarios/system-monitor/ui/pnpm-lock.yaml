@@ -17,6 +17,9 @@ importers:
       '@monaco-editor/react':
         specifier: 4.7.0
         version: 4.7.0(monaco-editor@0.56.0)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      '@rive-app/canvas':
+        specifier: 2.55.1
+        version: 2.55.1
       '@types/node':
         specifier: ^24.3.1
         version: 24.12.2
@@ -594,6 +597,9 @@ packages:
 
   '@napi-rs/wasm-runtime@0.2.12':
     resolution: {integrity: sha512-ZVWUcfwY4E/yPitQJl481FjFo3K22D6qF0DuFH6Y/nbnE11GY5uguDxZMGXPQ8WQ0128MXQD7TnfHyK4oWoIJQ==}
+
+  '@rive-app/canvas@2.55.1':
+    resolution: {integrity: sha512-COPV4JYoE41v0t5sYh5b03LqseIFfbqVtCStBQq20oITZQj76JE0/5C2H00XeSsRLHQmq+bSfWIpPb1J8mcKKQ==}
 
   '@rolldown/pluginutils@1.0.0-rc.3':
     resolution: {integrity: sha512-eybk3TjzzzV97Dlj5c+XrBFW57eTNhzod66y9HrBlzJ6NsCrWCp/2kaPS3K9wJmurBC0Tdw4yPjXKZqlznim3Q==}
@@ -3283,6 +3289,8 @@ snapshots:
       '@emnapi/runtime': 1.10.0
       '@tybys/wasm-util': 0.10.2
     optional: true
+
+  '@rive-app/canvas@2.55.1': {}
 
   '@rolldown/pluginutils@1.0.0-rc.3': {}
 

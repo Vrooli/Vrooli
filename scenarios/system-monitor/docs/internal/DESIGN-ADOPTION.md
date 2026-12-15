@@ -4,7 +4,7 @@ Status: operator-directed redesign is active; exact-build product acceptance is 
 
 ## Authority and design direction
 
-Redesign from real diagnosis tasks. The product should be clean, professional, fast to scan, truthful under failure, and concise. Simplify composition, styling, code, and navigation; use feature-owned layout and governed RCL assets where their contracts fit. Phone and desktop are full product surfaces. No previous mockup, palette, hierarchy, or concept is an accepted visual target.
+Redesign from real diagnosis tasks. The product should be clean, professional, fast to scan, truthful under failure, and concise. Simplify composition, styling, code, and navigation; use feature-owned layout and governed RCL assets where their contracts fit. Phone and desktop are full product surfaces. The operator’s Vega Rive brief now governs composition. Follow the reference dashboard, floating navigation and compact header. Use the [route disposition](VEGA-ROUTES.md) when changing entry points. Earlier design notes below document the previous iteration.
 
 Preserve useful behavior, data, accessibility, integrations, and operator-controlled effects. The PRD, REQ-P0-007, metric contract, and dossier constrain product behavior; they do not prescribe the visual design. Source changes and passing tests are implementation evidence, not visual acceptance. Current work and evidence are summarized in [PROGRESS.md](PROGRESS.md).
 
@@ -94,15 +94,7 @@ wide layouts align identity, value, and action. Shared row separators provide
 grouping. This is a source-level composition candidate; diagnosis speed, phone
 and desktop balance, and both appearances still require exact-build review.
 
-Phone navigation now uses RCL AppShell's `menu-tabs`: Overview, Forensics, Logs,
-and Capacity stay in the thumb bar; Scripts and Reports remain in the complete
-destination menu. This replaces the drawer-only phone path without removing
-routes. The four core diagnostic routes are a design hypothesis, not a measured
-usage ranking. The [dashboard-at-375px reference](https://www.tiktok.com/@designmotionhq/video/7700917868606639393)
-reinforces keeping decision-critical content directly readable and the full
-task reachable on a phone. The consumer test checks the tab/menu route sets and
-machine-preserving navigation; fit and appearance remain unverified under the
-capture hold.
+VegaShell owns a single five-link navigation bar for desktop and phone. BrowserRouter supplies the hosted base path. Each destination preserves machine identity. Plan, Workloads, History and Incidents currently require the local host. Incident diagnostics link to the retained log, forensics, report and script routes. Time controls belong only on pages that consume them.
 
 Remote machine identity, reachability, reading freshness, and retry used to be
 split between the persistent shell strip and a second Overview card. The

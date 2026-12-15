@@ -714,7 +714,11 @@ func TestAlertAcknowledgeAndResolve(t *testing.T) {
 	}
 
 	// Acknowledge
-	if err := repo.AcknowledgeAlert(ctx, "alert-1", "admin"); err != nil {
+	expected, err := repo.GetAlert(ctx, "alert-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.AcknowledgeAlert(ctx, expected, "admin"); err != nil {
 		t.Fatalf("AcknowledgeAlert: %v", err)
 	}
 
@@ -801,7 +805,7 @@ func TestAlertNotFound(t *testing.T) {
 		t.Fatal("expected error for nonexistent alert")
 	}
 
-	err = repo.AcknowledgeAlert(ctx, "nonexistent", "admin")
+	err = repo.AcknowledgeAlert(ctx, &models.Alert{ID: "nonexistent"}, "admin")
 	if err == nil {
 		t.Fatal("expected error for nonexistent alert acknowledge")
 	}
@@ -809,5 +813,33 @@ func TestAlertNotFound(t *testing.T) {
 	err = repo.ResolveAlert(ctx, "nonexistent")
 	if err == nil {
 		t.Fatal("expected error for nonexistent alert resolve")
+	}
+}
+
+func TestRecentClearanceRetainsIndependentAcknowledgement(t *testing.T) {
+	db, err := NewRepository(filepath.Join(t.TempDir(), "recovery.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	now := time.Now().UTC()
+	for i, id := range []string{"long-running", "brief"} {
+		alert := &models.Alert{ID: id, Type: "condition", Severity: "warning", Message: "CPU", Timestamp: now.Add(time.Duration(i-3) * time.Hour)}
+		if err := db.CreateAlert(ctx, alert); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.AcknowledgeAlert(ctx, alert, "operator"); err != nil {
+			t.Fatal(err)
+		}
+		end := now.Add(-time.Duration(i) * time.Minute)
+		alert.ResolvedAt = &end
+		if err := db.UpdateAlert(ctx, alert); err != nil {
+			t.Fatal(err)
+		}
+	}
+	recent, err := db.ListAlerts(ctx, repository.AlertFilter{Status: "resolved", Limit: 1})
+	if err != nil || len(recent) != 1 || recent[0].ID != "long-running" || recent[0].AckedBy != "operator" || recent[0].AckedAt == nil {
+		t.Fatalf("incorrect recovery history: %+v %v", recent, err)
 	}
 }

@@ -11,7 +11,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
 )
 
-func populateCPUDetails(detailed *models.DetailedMetrics, cpuData, processData *collectors.MetricData, topCPUProcs, topCPUSecondsProcs []map[string]interface{}) {
+func populateCPUDetails(detailed *models.DetailedMetrics, cpuData, processData *collectors.MetricData, topCPUProcs, topCPUSecondsProcs []models.ProcessInfo) {
 	if cpuData == nil {
 		return
 	}
@@ -50,12 +50,8 @@ func populateCPUDetails(detailed *models.DetailedMetrics, cpuData, processData *
 	}
 	detailed.CPUDetails.LoadAverageState = cpuLoadState(cpuData)
 
-	for _, proc := range topCPUProcs {
-		detailed.CPUDetails.TopProcesses = append(detailed.CPUDetails.TopProcesses, convertToProcessInfo(proc))
-	}
-	for _, proc := range topCPUSecondsProcs {
-		detailed.CPUDetails.TopCPUSecondsProcesses = append(detailed.CPUDetails.TopCPUSecondsProcesses, convertToProcessInfo(proc))
-	}
+	detailed.CPUDetails.TopProcesses = topCPUProcs
+	detailed.CPUDetails.TopCPUSecondsProcesses = topCPUSecondsProcs
 }
 
 // applyDetailedMetricFreshnessBudgets carries the configured collector cadence
@@ -182,7 +178,7 @@ func cpuLoadState(data *collectors.MetricData) models.MetricState {
 
 // populateMemoryDetails fills the memory section of detailed (including disk
 // usage, which is stored under MemoryMetrics in proto).
-func populateMemoryDetails(detailed *models.DetailedMetrics, memData, diskData, pressureData *collectors.MetricData, topMemProcs, topPagingProcs []map[string]interface{}) {
+func populateMemoryDetails(detailed *models.DetailedMetrics, memData, diskData, pressureData *collectors.MetricData, topMemProcs, topPagingProcs []models.ProcessInfo) {
 	detailed.MemoryDetails.UsageState = metricState(memData, "usage_percent", "memory collector did not return usage")
 	if memData == nil {
 		return
@@ -204,12 +200,8 @@ func populateMemoryDetails(detailed *models.DetailedMetrics, memData, diskData, 
 		}
 	}
 
-	for _, proc := range topMemProcs {
-		detailed.MemoryDetails.TopProcesses = append(detailed.MemoryDetails.TopProcesses, convertToProcessInfo(proc))
-	}
-	for _, proc := range topPagingProcs {
-		detailed.MemoryDetails.TopPagingProcesses = append(detailed.MemoryDetails.TopPagingProcesses, convertToProcessInfo(proc))
-	}
+	detailed.MemoryDetails.TopProcesses = topMemProcs
+	detailed.MemoryDetails.TopPagingProcesses = topPagingProcs
 	populatePressureDetails(&detailed.MemoryDetails, pressureData)
 
 	if diskData == nil {

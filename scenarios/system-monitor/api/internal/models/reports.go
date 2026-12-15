@@ -363,10 +363,10 @@ type CurrentVRAMSnapshot struct {
 type CurrentVRAMDevice struct {
 	Index        int    `json:"index"`
 	Name         string `json:"name"`
-	TotalBytes   int64  `json:"total_bytes"`
-	UsedBytes    int64  `json:"used_bytes"`
-	FreeBytes    int64  `json:"free_bytes"`
-	ClaimedBytes int64  `json:"claimed_bytes"`
+	TotalBytes   *int64 `json:"total_bytes,omitempty"`
+	UsedBytes    *int64 `json:"used_bytes,omitempty"`
+	FreeBytes    *int64 `json:"free_bytes,omitempty"`
+	ClaimedBytes *int64 `json:"claimed_bytes,omitempty"`
 }
 
 type CurrentVRAMClaim struct {

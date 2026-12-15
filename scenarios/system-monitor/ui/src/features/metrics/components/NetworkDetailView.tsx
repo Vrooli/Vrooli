@@ -1,3 +1,6 @@
+import { useLocation, useNavigate } from 'react-router-dom';
+import { wantsPacketHistory } from '../navigationState';
+import { DetailInstrument } from './DetailInstrument';
 import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { useMemo, useState } from 'react';
 import { Select } from '@vrooli/react-component-library/Select/2';
@@ -15,7 +18,7 @@ import { useTimeRange } from '../../../shared/time/TimeRangeContext';
 import { Alert } from '@vrooli/react-component-library/Alert/1';
 import { metricHistoryChartStatus } from '../metricLineChartModel';
 
-export interface NetworkDetailViewProps { metrics: MetricsResponse | null; detailedMetrics: DetailedMetrics | null; metricHistory: MetricHistory | null; historyError?: APIError | null; onBack: () => void; }
+export interface NetworkDetailViewProps { historyLoading?: boolean; metrics: MetricsResponse | null; detailedMetrics: DetailedMetrics | null; metricHistory: MetricHistory | null; historyError?: APIError | null; onBack: () => void; }
 
 const metricLabel = (metric: MetricValue | undefined, unit: string, expectedUnit = unit): string => {
   if (!metric?.state?.case) return 'Not yet sampled';
@@ -64,12 +67,21 @@ function validTcpInventory(total: number | undefined, rows: readonly { value: nu
     && rows.reduce((sum, item) => sum + item.value, 0) === total;
 }
 
-export const NetworkDetailView = ({ metrics, detailedMetrics, metricHistory, historyError, onBack }: NetworkDetailViewProps) => {
+export const NetworkDetailView = ({ metrics, detailedMetrics, metricHistory, historyError, historyLoading, onBack }: NetworkDetailViewProps) => {
   const { range } = useTimeRange();
   const historyStatus = metricHistoryChartStatus(metricHistory, Boolean(historyError), range.seconds);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const packetsOpen = wantsPacketHistory(location.search);
+  const togglePackets = (open: boolean) => {
+    const query = new URLSearchParams(location.search);
+    if (open) query.set('packets', '1');
+    else query.delete('packets');
+    void navigate({ pathname: location.pathname, hash: location.hash, search: query.toString() },
+      { replace: true, state: location.state, preventScrollReset: true });
+  };
   const [selectedInterface, setSelectedInterface] = useState('');
-  const networkData = useMemo(() => buildSingleSeriesData(metricHistory?.network), [metricHistory?.network]);
-  const networkChartData = useMemo(() => networkData.map(point => ({ timestamp: point.timestamp, value: point.value })), [networkData]);
+  const networkChartData = useMemo(() => buildSingleSeriesData(metricHistory?.network), [metricHistory?.network]);
   const bandwidthData = useMemo(() => {
     const points = new Map<string, { timestamp: string; ingress?: number; egress?: number; gapBefore?: boolean }>();
     for (const point of metricHistory?.networkBandwidthIn ?? []) {
@@ -88,8 +100,19 @@ export const NetworkDetailView = ({ metrics, detailedMetrics, metricHistory, his
   }, [metricHistory?.networkBandwidthIn, metricHistory?.networkBandwidthOut]);
   const details = detailedMetrics?.networkDetails;
   const interfaceHistory = metricHistory?.networkInterfaces ?? EMPTY_INTERFACE_HISTORY;
-  const interfaceNames = Object.keys(interfaceHistory).sort((a, b) => a.localeCompare(b));
-  const activeInterface = interfaceNames.includes(selectedInterface) ? selectedInterface : interfaceNames[0];
+  const interfaceNames = useMemo(() => Object.keys(interfaceHistory).sort((a, b) => a.localeCompare(b)), [interfaceHistory]);
+  const activeInterface = useMemo(() => {
+    if (interfaceNames.includes(selectedInterface)) return selectedInterface;
+    // Prefer a measured, active series over an alphabetically first idle bridge.
+    const active = interfaceNames.find(name => {
+      const series = interfaceHistory[name];
+      return series?.receivePackets.some(point => point.value > 0) || series?.transmitPackets.some(point => point.value > 0);
+    });
+    return active ?? interfaceNames.find(name => {
+      const series = interfaceHistory[name];
+      return series?.receivePackets.length || series?.transmitPackets.length;
+    }) ?? interfaceNames[0];
+  }, [interfaceHistory, interfaceNames, selectedInterface]);
   const interfacePacketData = useMemo(() => {
     if (!activeInterface) return [];
     const selected = interfaceHistory[activeInterface];
@@ -127,14 +150,34 @@ export const NetworkDetailView = ({ metrics, detailedMetrics, metricHistory, his
   const coverage = details?.ownership?.attributionCoveragePercent;
   const subhead = detailedMetrics?.timestamp ? `Updated ${formatProtoTimestamp(detailedMetrics.timestamp)}` : undefined;
   return <MetricDetailLayout layoutId="network" title="Network" icon={<Network size={22} />} headline={establishedCount === undefined ? 'Established connections not measured' : `${establishedCount.toLocaleString()} established TCP connections`} subhead={subhead} onBack={onBack} chartSeries={chartSeries} historyStatus={historyStatus}>
-    <DetailSection key="connection-history" id="connection-history" title="Connection history" initiallyOpen>{sectionDescription('Established TCP connections · selected time range')}<SurfaceCard><MetricLineChart status={historyStatus} seriesLabel="established TCP connection" data={networkChartData} lines={[{ dataKey: 'value', name: 'Established TCP connections', color: 'var(--color-primary)' }]} unit="" yDomain={[0, 'auto']} valueDomains={{ value: [0, Number.MAX_VALUE] }} valueFormatter={value => `${Math.round(value).toLocaleString()} connections`} /></SurfaceCard></DetailSection>
+    <DetailSection key="connection-history" id="connection-history" title="Connection history" initiallyOpen><DetailInstrument label="TCP" count value={establishedCount}>
+          <MetricLineChart status={historyStatus} seriesLabel="established TCP connection" data={networkChartData} lines={[{ dataKey: 'value', name: 'Established TCP connections', color: 'var(--color-primary)' }]} unit="" yDomain={[0, 'auto']} valueDomains={{ value: [0, Number.MAX_VALUE] }} valueFormatter={value => `${Math.round(value).toLocaleString()} connections`} />
+        </DetailInstrument></DetailSection>
     <DetailSection key="network-overview" id="network-overview" title="Current network evidence"><div className="network-overview detail-grid detail-grid-md">{[
       { label: 'Interfaces', value: interfaceCount ? interfaceCount.toLocaleString() : '—', note: 'Native counters' },
       { label: 'Established rate', value: metricLabel(details?.establishedRate, 'connections/s', 'connections/second'), note: 'Latest sample' },
       { label: 'Attribution', value: coverage === undefined ? 'On demand' : `${coverage.toFixed(0)}%`, note: coverage === undefined ? 'Diagnostic snapshot' : 'Bounded snapshot' },
     ].map(stat => <StatCard key={stat.label} label={stat.label} value={stat.value} trend={stat.note} />)}</div></DetailSection>
     <DetailSection key="bandwidth-history" id="bandwidth-history" title="Interface traffic rate">{sectionDescription('Ingress + egress · Mbps', 'Rates sum host-reported interfaces, including virtual and loopback interfaces. Stacked interfaces can double-count traffic; this is not physical-link utilization. Gaps mark missing or invalid samples.')}<SurfaceCard><MetricLineChart status={historyStatus} seriesLabel="interface traffic rate" data={bandwidthData} lines={[{ dataKey: 'ingress', name: 'Ingress', color: 'var(--color-primary)' }, { dataKey: 'egress', name: 'Egress', color: 'var(--color-info)' }]} unit="Mbps" yDomain={[0, 'auto']} valueDomains={{ ingress: [0, Number.MAX_VALUE], egress: [0, Number.MAX_VALUE] }} valueFormatter={value => `${value.toFixed(2)} Mbps`} /></SurfaceCard></DetailSection>
-    <DetailSection key="interface-packet-history" id="interface-packet-history" title="Packet rate by interface">{sectionDescription('Receive + transmit · packets/s', 'Select one interface to distinguish packet-heavy traffic from byte-heavy traffic. Gaps mark pending, failed, or missing observations.')}{interfaceNames.length ? <SurfaceCard className="flex-col-gap-sm"><label htmlFor="network-interface-history-select">Interface</label><Select id="network-interface-history-select" variant="compact" value={activeInterface ?? ''} onValueChange={setSelectedInterface} options={interfaceNames.map(name => ({ value: name, label: name }))} /><MetricLineChart status={historyStatus} seriesLabel={`${activeInterface} packet rate`} data={interfacePacketData} lines={[{ dataKey: 'receive', name: 'Receive', color: 'var(--color-primary)' }, { dataKey: 'transmit', name: 'Transmit', color: 'var(--color-info)' }]} unit="packets/s" yDomain={[0, 'auto']} valueDomains={{ receive: [0, Number.MAX_VALUE], transmit: [0, Number.MAX_VALUE] }} valueFormatter={value => `${value.toLocaleString()} packets/s`} /></SurfaceCard> : historyStatus !== 'ready' ? <SurfaceCard><MetricLineChart status={historyStatus} seriesLabel="per-interface packet rate" data={[]} lines={[{ dataKey: 'receive', name: 'Receive', color: 'var(--color-primary)' }, { dataKey: 'transmit', name: 'Transmit', color: 'var(--color-info)' }]} unit="packets/s" yDomain={[0, 'auto']} valueDomains={{ receive: [0, Number.MAX_VALUE], transmit: [0, Number.MAX_VALUE] }} valueFormatter={value => `${value.toLocaleString()} packets/s`} /></SurfaceCard> : <SurfaceCard className="text-muted">No per-interface packet rates were measured in this time range.</SurfaceCard>}</DetailSection>
+    <DetailSection key="interface-packet-history" id="interface-packet-history" title="Packet rate by interface"
+      initiallyOpen={packetsOpen} onOpenChange={togglePackets}>
+      {sectionDescription('Receive + transmit · packets/s', 'Select an interface to compare incoming and outgoing packets. Gaps indicate missing readings.')}
+      {interfaceNames.length > 0 && <>
+        <label htmlFor="network-interface-history-select">Interface</label>
+        <Select id="network-interface-history-select" variant="compact" value={activeInterface ?? ''} onValueChange={setSelectedInterface}
+        options={interfaceNames.map(name => ({ value: name, label: name }))} />
+      </>}
+      {interfaceNames.length || historyLoading || historyError || historyStatus !== 'ready'
+        ? <MetricLineChart
+            status={interfaceNames.length ? historyStatus : historyLoading ? 'loading' : historyError ? 'error' : historyStatus}
+            seriesLabel={activeInterface ? `${activeInterface} packet rate` : 'per-interface packet rate'}
+            data={interfacePacketData}
+            lines={[{ dataKey: 'receive', name: 'Receive', color: 'var(--color-primary)' }, { dataKey: 'transmit', name: 'Transmit', color: 'var(--color-info)' }]}
+            unit="packets/s" yDomain={[0, 'auto']}
+            valueDomains={{ receive: [0, Number.MAX_VALUE], transmit: [0, Number.MAX_VALUE] }}
+            valueFormatter={value => `${value.toLocaleString()} packets/s`} />
+        : <p className="text-muted">No per-interface packet rates were measured in this time range.</p>}
+    </DetailSection>
     <DetailSection key="network-state" id="network-state" title="Network state">{sectionDescription('Current TCP connection states', 'Bars show each state as a share of the complete TCP inventory.')}<div className="network-state-layout detail-grid detail-grid-md"><SurfaceCard className="flex-col-gap-sm">{tcpStateInventoryValid ? <><div className="network-state-total text-xl font-bold">{displayedTcpTotal.toLocaleString()}<span className="text-dim-xs">TCP entries · all states</span></div><div className="network-state-bars flex-col-gap-sm">{tcpStates.map(item => {
       const share = displayedTcpTotal > 0 ? item.value / displayedTcpTotal * 100 : 0;
       return <div className="network-state-bar" key={item.state}><div className="flex-row-between text-xs text-secondary"><span>{item.state}</span><strong>{item.value.toLocaleString()}</strong></div><Progress label={`${item.state}: ${share.toFixed(1)}% of TCP state inventory`} value={share} showValue={false} size="sm" /></div>;

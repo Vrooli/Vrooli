@@ -76,10 +76,11 @@ function sourceFiles(directory = ''): string[] {
 describe('System Monitor theme contract', () => {
   it('paints the selected appearance before app code and loads typography locally', () => {
     expect(html).toContain("root.dataset.theme = theme");
+    expect(html).toContain("root.dataset.resolvedTheme = theme");
     expect(html).toContain("root.style.colorScheme = theme");
-    expect(html).toContain("matchMedia('(prefers-color-scheme: light)')");
-    expect(html).toContain('background: #101419');
-    expect(html).toContain('color: #dce3e7');
+    expect(html).not.toContain("matchMedia('(prefers-color-scheme: light)')");
+    expect(html).toContain('background: #090f18');
+    expect(html).toContain('color: #e2edff');
     expect(html).toContain('[data-theme="light"] body { background: #f6f7f8; color: #35464a; }');
     expect(html).not.toMatch(/fonts\.(?:googleapis|gstatic)\.com/);
     expect(tokensCss).toContain("font-family: Archivo;");

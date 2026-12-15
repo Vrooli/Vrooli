@@ -2,7 +2,7 @@ package handlers
 
 import (
 	"context"
-	"errors"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository/memory"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -27,29 +27,15 @@ func (f *fakeAlertSource) ListAlerts(_ context.Context, query services.AlertQuer
 }
 
 func (f *fakeAlertSource) RuleStatuses() []services.RuleStatus {
-	return []services.RuleStatus{{RuleID: "orphaned_agents", Status: "unsupported", Reason: "control plane does not classify orphans yet"}}
+	return []services.RuleStatus{{RuleID: "orphaned_agents", Status: "unsupported", Reason: "control plane does not classify orphans yet"}, {RuleID: services.RuleCPUUsage, Status: services.RuleSupported, WarningPercent: 72.5}}
 }
 
 func (f *fakeAlertSource) EvaluatedAt() time.Time {
 	return time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC)
 }
 func (f *fakeAlertSource) EvaluationInterval() time.Duration { return 20 * time.Second }
-func (f *fakeAlertSource) SustainDuration() time.Duration { return 5 * time.Minute }
-func (f *fakeAlertSource) MonitoringActive() bool         { return true }
-
-type fakeAcks struct{ acked map[string]string }
-
-func (f *fakeAcks) AcknowledgeAlert(_ context.Context, id, by string) error {
-	if id != "cond_1" {
-		return errors.New("not found")
-	}
-	f.acked[id] = by
-	return nil
-}
-
-func (f *fakeAcks) GetAlert(_ context.Context, id string) (*models.Alert, error) {
-	return &models.Alert{ID: id, AckedBy: f.acked[id]}, nil
-}
+func (f *fakeAlertSource) SustainDuration() time.Duration    { return 5 * time.Minute }
+func (f *fakeAlertSource) MonitoringActive() bool            { return true }
 
 func newAlertsClient(t *testing.T, source AlertSource, acks AlertAcknowledger) alertsconnect.AlertsServiceClient {
 	t.Helper()
@@ -67,7 +53,7 @@ func TestAlertsHandler_ListAlertsProjectsConditionAlerts(t *testing.T) {
 		ID: "cond_1", Type: "condition", Severity: "critical", Message: "Memory pressure is critical", MetricName: "memory_pressure_level", MetricValue: 3, Timestamp: opened,
 		Details: map[string]interface{}{"rule_id": "memory_pressure", "key": "host", "threshold": 0.0, "escalated": true, "anomaly_id": "anomaly_x", "contributors": []interface{}{map[string]interface{}{"pid": 42, "owner": "agent-manager"}}},
 	}}}
-	client := newAlertsClient(t, source, &fakeAcks{acked: map[string]string{}})
+	client := newAlertsClient(t, source, memory.NewRepository())
 
 	resp, err := client.ListAlerts(context.Background(), connect.NewRequest(&alertspb.ListAlertsRequest{Status: "all", IncludeEvents: true, Limit: 7}))
 	if err != nil {
@@ -96,13 +82,13 @@ func TestAlertsHandler_ListAlertsProjectsConditionAlerts(t *testing.T) {
 	if resp.Msg.GetEvaluationIntervalSeconds() != 20 {
 		t.Fatalf("evaluation interval = %ds, want 20s", resp.Msg.GetEvaluationIntervalSeconds())
 	}
-	if rules := resp.Msg.GetRules(); len(rules) != 1 || rules[0].GetStatus() != "unsupported" || rules[0].GetReason() == "" {
+	if rules := resp.Msg.GetRules(); len(rules) != 2 || rules[1].GetWarningPercent() != 72.5 || rules[0].WarningPercent != nil || rules[0].GetStatus() != "unsupported" || rules[0].GetReason() == "" {
 		t.Fatalf("rule states = %+v", rules)
 	}
 }
 
 func TestAlertsHandler_RejectsUnknownStatus(t *testing.T) {
-	client := newAlertsClient(t, &fakeAlertSource{}, &fakeAcks{acked: map[string]string{}})
+	client := newAlertsClient(t, &fakeAlertSource{}, memory.NewRepository())
 	_, err := client.ListAlerts(context.Background(), connect.NewRequest(&alertspb.ListAlertsRequest{Status: "open"}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want invalid_argument", connect.CodeOf(err))
@@ -110,7 +96,10 @@ func TestAlertsHandler_RejectsUnknownStatus(t *testing.T) {
 }
 
 func TestAlertsHandler_AcknowledgeAlert(t *testing.T) {
-	acks := &fakeAcks{acked: map[string]string{}}
+	acks := memory.NewRepository()
+	if err := acks.CreateAlert(context.Background(), &models.Alert{ID: "cond_1"}); err != nil {
+		t.Fatal(err)
+	}
 	client := newAlertsClient(t, &fakeAlertSource{}, acks)
 	resp, err := client.AcknowledgeAlert(context.Background(), connect.NewRequest(&alertspb.AcknowledgeAlertRequest{Id: "cond_1", AckedBy: "matt"}))
 	if err != nil {
@@ -122,5 +111,32 @@ func TestAlertsHandler_AcknowledgeAlert(t *testing.T) {
 	_, err = client.AcknowledgeAlert(context.Background(), connect.NewRequest(&alertspb.AcknowledgeAlertRequest{Id: "missing"}))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing alert code = %v, want not_found", connect.CodeOf(err))
+	}
+}
+
+func TestAcknowledgeAlertProtectsAttachedOwners(t *testing.T) {
+	repo := memory.NewRepository()
+	client := newAlertsClient(t, &fakeAlertSource{}, repo)
+	for _, tc := range []struct {
+		id, actor string
+		details   map[string]any
+		code      connect.Code
+	}{
+		{"owned", "operator", map[string]any{"owner_id": "agent-scope:vrooli-agent-codex-one"}, connect.CodePermissionDenied},
+		{"legacy", "operator", map[string]any{"owner": "agent-scope:vrooli-agent-codex-one"}, connect.CodePermissionDenied},
+		{"spoof", " agent-run:first", nil, connect.CodePermissionDenied},
+		{"notice", "operator", map[string]any{"rule_id": services.RuleOwnerActionAge}, connect.CodeFailedPrecondition},
+	} {
+		ctx := context.Background()
+		if err := repo.CreateAlert(ctx, &models.Alert{ID: tc.id, Details: tc.details}); err != nil {
+			t.Fatal(err)
+		}
+		_, err := client.AcknowledgeAlert(ctx, connect.NewRequest(&alertspb.AcknowledgeAlertRequest{Id: tc.id, AckedBy: tc.actor}))
+		if connect.CodeOf(err) != tc.code {
+			t.Errorf("%s: %v", tc.id, err)
+		}
+		if a, err := repo.GetAlert(ctx, tc.id); err != nil || a.AckedAt != nil {
+			t.Fatalf("unexpected write %s", tc.id)
+		}
 	}
 }

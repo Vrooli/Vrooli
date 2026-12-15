@@ -23,6 +23,7 @@ import (
 
 func buildRouter(cfg *config.Config, health *handlers.HealthHandler, metrics *handlers.MetricsHandler, investigation *handlers.InvestigationHandler, report *handlers.ReportHandler, settings *handlers.SettingsHandler, maintenance *handlers.MaintenanceHandler, capacity *handlers.CapacityHandler, forensicsH *handlers.ForensicsHandler, logsH *handlers.LogsHandler, diskPressure *handlers.DiskPressureHandler, deviceGraph *handlers.DeviceGraphHandler, alerts *handlers.AlertsHandler, ownerAlerts *handlers.OwnerAlertsHandler) http.Handler {
 	r := http.NewServeMux()
+	mountHostedAccount(r)
 	mountDebugRoutes(cfg, r)
 	mountConnectRoutes(r, health, metrics, report, settings, capacity, maintenance, investigation, deviceGraph, alerts)
 	if ownerAlerts != nil {

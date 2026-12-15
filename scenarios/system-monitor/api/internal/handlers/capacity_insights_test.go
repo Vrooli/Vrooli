@@ -48,12 +48,13 @@ func callUsage(t *testing.T, fake *fakeCapacityProvider, req *capacitypb.GetCapa
 // is carried, every week cell stays "no history" (-1, never 0) and no forecast
 // hour claims to be known.
 func TestCapacityUsage_NoHistoryKeepsTheMarkers(t *testing.T) {
+	measured := int64(16 * gib)
 	start := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	fake := &fakeCapacityProvider{usage: capacityapp.UsageOutput{
 		ObservedAt: start.Format(time.RFC3339), Since: start.Add(-30 * 24 * time.Hour).Format(time.RFC3339), QuietHours: "01:00-06:00",
 		Pools: []capacityapp.PoolUsage{{
 			Pool: "ram", ResourceKind: engine.ResourceKindRAM, Total: 64 * gib,
-			Now:  &capacityapp.PoolNow{Used: 20 * gib, Firm: 12 * gib, Held: 8 * gib, Free: 44 * gib},
+			Now:  &capacityapp.PoolNow{Measured: &measured, Used: 20 * gib, Firm: 12 * gib, Held: 8 * gib, Free: 44 * gib},
 			Week: emptyWeek(), Ahead: unknownAhead(start),
 		}},
 	}}
@@ -71,7 +72,7 @@ func TestCapacityUsage_NoHistoryKeepsTheMarkers(t *testing.T) {
 		t.Fatalf("a pool with no history must say so: hours=%d last_hour=%v", pool.GetHours(), pool.GetLastHour())
 	}
 	now := pool.GetNow()
-	if now == nil || now.GetUsed() != 20*gib || now.GetFirm() != 12*gib || now.GetHeld() != 8*gib || now.GetFree() != 44*gib {
+	if now == nil || now.GetMeasured() != measured || now.GetUsed() != 20*gib || now.GetFirm() != 12*gib || now.GetHeld() != 8*gib || now.GetFree() != 44*gib {
 		t.Fatalf("present reading not carried: %+v", now)
 	}
 	if len(pool.GetWeek()) != 7 {
@@ -111,8 +112,9 @@ func TestCapacityUsage_PoolWithHistoryAndAdmissions(t *testing.T) {
 		QuietHours: "01:00-06:00", Zone: "EST", UTCOffsetSeconds: -5 * 3600,
 		Pools: []capacityapp.PoolUsage{{
 			Pool: "vram:index-0", ResourceKind: engine.ResourceKindVRAM, GPUIndex: &gpu, Total: 24 * gib, Hours: 168,
-			LastHour: &capacityapp.HourUsage{Hour: start.Add(-time.Hour).Format(time.RFC3339), Samples: 60, UsedPeak: 20 * gib, UsedMean: 15 * gib, FirmPeak: 18 * gib, HeldPeak: 9 * gib},
-			Week:     week, Ahead: ahead, PeakUsedPct: 100, MeanUsedPct: 41,
+			RecentHours: []capacityapp.HourUsage{{Samples: 2, Total: 8 * gib, UsedMean: 3 * gib}},
+			LastHour:    &capacityapp.HourUsage{Hour: start.Add(-time.Hour).Format(time.RFC3339), Samples: 60, UsedPeak: 20 * gib, UsedMean: 15 * gib, FirmPeak: 18 * gib, HeldPeak: 9 * gib},
+			Week:        week, Ahead: ahead, PeakUsedPct: 100, MeanUsedPct: 41,
 		}},
 		Admissions: []capacityapp.AdmissionUsage{{
 			Owner: "model-forge", Pool: "vram:index-0", Tier: "batch", Granted: 4, Queued: 2, Denied: 3,
@@ -121,6 +123,13 @@ func TestCapacityUsage_PoolWithHistoryAndAdmissions(t *testing.T) {
 	}}
 
 	msg := callUsage(t, fake, &capacitypb.GetCapacityUsageRequest{Pool: "vram", Days: 14})
+	if len(msg.Pools[0].RecentHours) != 0 {
+		t.Fatal("history sent without request")
+	}
+	recent := callUsage(t, fake, &capacitypb.GetCapacityUsageRequest{Pool: "vram", Days: 14, IncludeRecent: true}).Pools[0].RecentHours
+	if len(recent) != 1 || recent[0].Total != 8*gib || recent[0].UsedMean != 3*gib {
+		t.Fatal("lost hourly evidence")
+	}
 
 	if fake.gotPool != "vram" || fake.gotDays != 14 {
 		t.Fatalf("request forwarded as pool=%q days=%d, want vram/14", fake.gotPool, fake.gotDays)
@@ -338,10 +347,10 @@ func TestCapacityFootprints_StoreFailureIsInternal(t *testing.T) {
 func TestCapacityConsumers_ForwardsOrderAndLimitAndProjectsTheView(t *testing.T) {
 	top := engine.Consumer{Scope: "/s/a", Kind: "scenario", Name: "service-a", Tasks: 30, MemoryBytes: 2 * gib, CPUMillis: 2500, SwapBytes: engine.Unread}
 	fake := &fakeCapacityProvider{consumers: capacityapp.ConsumersOutput{
-		Units: 12, Claiming: 1, Sort: "cpu", MostCPU: &top, MostTasks: &top,
+		Rankings: []capacityapp.ConsumerRanking{{Sort: "memory", Consumers: []engine.Consumer{top}}}, Units: 12, Claiming: 1, Sort: "cpu", MostCPU: &top, MostTasks: &top,
 		TotalMemory: 2 * gib, TotalCPU: 2500, TotalTasks: 30, Consumers: []engine.Consumer{top},
 	}}
-	resp, err := NewCapacityHandler(fake, slog.Default()).GetCapacityConsumers(context.Background(), connect.NewRequest(&capacitypb.GetCapacityConsumersRequest{Sort: "cpu", Limit: 8}))
+	resp, err := NewCapacityHandler(fake, slog.Default()).GetCapacityConsumers(context.Background(), connect.NewRequest(&capacitypb.GetCapacityConsumersRequest{Sort: "cpu", Limit: 8, IncludeRankings: true}))
 	if err != nil {
 		t.Fatalf("GetCapacityConsumers: %v", err)
 	}
@@ -352,6 +361,9 @@ func TestCapacityConsumers_ForwardsOrderAndLimitAndProjectsTheView(t *testing.T)
 	if !msg.GetSuccess() || msg.GetUnits() != 12 || msg.GetClaiming() != 1 || msg.GetTotalMemoryBytes() != 2*gib || msg.GetMostCpu().GetName() != "service-a" {
 		t.Fatalf("view altered: %v", msg)
 	}
+	if len(msg.Rankings) != 1 || msg.Rankings[0].Sort != "memory" || msg.Rankings[0].Consumers[0].Name != "service-a" {
+		t.Fatal("missing alternate ranking")
+	}
 	if rows := msg.GetConsumers(); len(rows) != 1 || rows[0].GetSwapBytes() != -1 || rows[0].GetCpuMillis() != 2500 {
 		t.Fatalf("rows altered: %v", rows)
 	}
@@ -360,6 +372,7 @@ func TestCapacityConsumers_ForwardsOrderAndLimitAndProjectsTheView(t *testing.T)
 func TestCapacityConsumers_RejectsUnknownOrderAndBadLimit(t *testing.T) {
 	for _, req := range []*capacitypb.GetCapacityConsumersRequest{
 		{Sort: "name"},
+		{IncludeRankings: true},
 		{Limit: -1},
 		{Limit: 1001},
 	} {

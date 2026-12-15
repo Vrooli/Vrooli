@@ -285,7 +285,16 @@ Lifecycle:
   and its timers restart when evidence returns. Rule states are returned with
   every `ListAlerts` response.
 - Open alerts are re-adopted from storage on restart, so dedup survives it.
-- A paused monitor evaluates nothing and leaves open alerts as they are.
+- A pause observed by the evaluator, a backward clock change, or a gap longer
+  than twice the configured check interval restarts the evidence windows.
+  The evaluator preserves open identities and requires fresh observations.
+- A failed startup read defers evaluation. A failed resolution write keeps the
+  same alert open for retry. Acknowledgment survives severity and resolution
+  updates. Only a successful write emits a resolution transition.
+- The Incidents page requests the ten most recently resolved conditions,
+  ordered by resolution time before limiting. Each new resolution stores
+  `clear_since` in alert details. Older records can lack that timestamp.
+  Recovery history is separate from the current active count.
 
 **Escalation.** Once per open alert, a sustained critical condition is handed
 to `AnomalyEscalator`: it records an `anomaly` event and runs the rule's native

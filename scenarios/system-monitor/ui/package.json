@@ -2,6 +2,7 @@
   "dependencies": {
     "@bufbuild/protobuf": "^2.11.0",
     "@monaco-editor/react": "4.7.0",
+    "@rive-app/canvas": "2.55.1",
     "@types/node": "^24.3.1",
     "@types/react-syntax-highlighter": "^15.5.13",
     "@vrooli/api-base": "file:../../../packages/api-base",

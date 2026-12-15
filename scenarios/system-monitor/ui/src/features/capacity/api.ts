@@ -1,5 +1,6 @@
 import { protoFetch } from '../../shared/api/apiFetch';
 import {
+  parseCheckJobFitResponse,
   parseGetCapacityOverviewResponse,
   parseReconcileCapacityResponse,
   parseGetCapacityUsageResponse,
@@ -38,8 +39,8 @@ export async function fetchCapacityReconciliation(signal?: AbortSignal): Promise
  * the next 24 hours, and how admission requests were answered. All retained
  * history is read; the week view needs every weekday.
  */
-export async function fetchCapacityUsage(signal?: AbortSignal): Promise<CapacityUsage> {
-  return protoFetch('/api/v1/capacity/usage', parseGetCapacityUsageResponse, { signal });
+export async function fetchCapacityUsage(signal?: AbortSignal, recent = false): Promise<CapacityUsage> {
+  return protoFetch(recent ? '/api/v1/capacity/usage?include_recent=true' : '/api/v1/capacity/usage', parseGetCapacityUsageResponse, { signal });
 }
 
 /** Fetch the deferred-work queue: waiting, running and recently finished jobs. */
@@ -56,10 +57,10 @@ export async function fetchCapacityFootprints(signal?: AbortSignal): Promise<Cap
 /**
  * Fetch who is using the machine now, units in the given order. The engine
  * measures CPU over a short window, so a read takes about a second. At most
- * `CONSUMERS_LIMIT` units come back; the totals cover them all.
+ * `CONSUMERS_LIMIT` units come back per ranking. Totals cover them all.
  */
 export async function fetchCapacityConsumers(order: ConsumerOrder, signal?: AbortSignal): Promise<CapacityConsumers> {
-  const query = new URLSearchParams({ sort: order, limit: String(CONSUMERS_LIMIT) });
+  const query = new URLSearchParams({ sort: order, limit: String(CONSUMERS_LIMIT), include_rankings: 'true' });
   return protoFetch(`/api/v1/capacity/consumers?${query.toString()}`, parseGetCapacityConsumersResponse, { signal });
 }
 
@@ -77,4 +78,23 @@ export async function setCapacityPolicy(key: string, value: string, signal?: Abo
     signal,
   });
   return resp.levers;
+}
+
+export function checkJobFit(
+  demand: { durationMinutes?: number; cpuMillis: number; memoryMib: number; gpuIndex?: number; gpuMemoryMib?: number },
+  signal: AbortSignal,
+) {
+  return protoFetch('/api/v1/capacity/check-job-fit', parseCheckJobFitResponse, {
+    method: 'POST', body: JSON.stringify(demand), signal,
+  });
+}
+
+export async function checkRemoteJobFit(
+  nodeId: string, binding: string, demand: Parameters<typeof checkJobFit>[0], signal: AbortSignal,
+) {
+  const result = await protoFetch('/api/v1/capacity/check-remote-job-fit', parseCheckJobFitResponse, {
+    method: 'POST', body: JSON.stringify({ nodeId, binding, demand }), signal,
+  });
+  if (result.nodeId !== nodeId) throw new Error('Machine identity changed');
+  return result;
 }

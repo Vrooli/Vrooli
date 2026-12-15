@@ -3,6 +3,8 @@ package memory
 import (
 	"context"
 	"fmt"
+	"maps"
+	"reflect"
 	"sort"
 	"time"
 
@@ -358,11 +360,27 @@ func (r *MemoryRepository) GetThresholdViolations(ctx context.Context, timeRange
 
 // AlertRepository implementation
 
+// Keep the identity fields reviewed by an acknowledger independent of
+// later evaluator updates, matching a decoded database row.
+func alertSnapshot(a *models.Alert) *models.Alert {
+	result := *a
+	result.Details = maps.Clone(a.Details)
+	if a.AckedAt != nil {
+		at := *a.AckedAt
+		result.AckedAt = &at
+	}
+	if a.ResolvedAt != nil {
+		at := *a.ResolvedAt
+		result.ResolvedAt = &at
+	}
+	return &result
+}
+
 func (r *MemoryRepository) CreateAlert(ctx context.Context, alert *models.Alert) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	r.alerts[alert.ID] = alert
+	r.alerts[alert.ID] = alertSnapshot(alert)
 	return nil
 }
 
@@ -371,7 +389,7 @@ func (r *MemoryRepository) GetAlert(ctx context.Context, id string) (*models.Ale
 	defer r.mu.RUnlock()
 
 	if alert, exists := r.alerts[id]; exists {
-		return alert, nil
+		return alertSnapshot(alert), nil
 	}
 	return nil, fmt.Errorf("alert %s: %w", id, repository.ErrNotFound)
 }
@@ -380,7 +398,15 @@ func (r *MemoryRepository) UpdateAlert(ctx context.Context, alert *models.Alert)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	r.alerts[alert.ID] = alert
+	stored, ok := r.alerts[alert.ID]
+	if !ok {
+		return repository.ErrNotFound
+	}
+	updated := alertSnapshot(alert)
+	if stored.AckedAt != nil {
+		updated.AckedAt, updated.AckedBy = stored.AckedAt, stored.AckedBy
+	}
+	r.alerts[alert.ID] = updated
 	return nil
 }
 
@@ -419,9 +445,17 @@ func (r *MemoryRepository) ListAlerts(ctx context.Context, filter repository.Ale
 				continue
 			}
 		}
-		results = append(results, alert)
+		results = append(results, alertSnapshot(alert))
 	}
-	sort.SliceStable(results, func(i, j int) bool { return results[i].Timestamp.After(results[j].Timestamp) })
+	sort.SliceStable(results, func(i, j int) bool {
+		if filter.Status == "resolved" {
+			if results[i].ResolvedAt.Equal(*results[j].ResolvedAt) {
+				return results[i].ID > results[j].ID
+			}
+			return results[i].ResolvedAt.After(*results[j].ResolvedAt)
+		}
+		return results[i].Timestamp.After(results[j].Timestamp)
+	})
 	if filter.Offset > 0 {
 		if filter.Offset >= len(results) {
 			return nil, nil
@@ -434,18 +468,38 @@ func (r *MemoryRepository) ListAlerts(ctx context.Context, filter repository.Ale
 	return results, nil
 }
 
-func (r *MemoryRepository) AcknowledgeAlert(ctx context.Context, id string, ackedBy string) error {
+func (r *MemoryRepository) AcknowledgeAlert(ctx context.Context, expected *models.Alert, ackedBy string) error {
+	if expected == nil || ackedBy == "" {
+		return repository.ErrAlertChanged
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if alert, exists := r.alerts[id]; exists {
-		now := time.Now()
-		alert.AckedAt = &now
-		alert.AckedBy = ackedBy
-		return nil
+	stored := r.alerts[expected.ID]
+	if stored == nil {
+		return repository.ErrNotFound
+	}
+	if stored.ResolvedAt != nil || stored.Type != expected.Type || stored.MetricName != expected.MetricName || !stored.Timestamp.Equal(expected.Timestamp) {
+		return repository.ErrAlertChanged
+	}
+	for _, key := range []string{"owner_id", "owner", "rule_id"} {
+		if !reflect.DeepEqual(stored.Details[key], expected.Details[key]) {
+			return repository.ErrAlertChanged
+		}
 	}
 
-	return fmt.Errorf("alert %s: %w", id, repository.ErrNotFound)
+	if stored.AckedAt != nil {
+		if stored.AckedBy == ackedBy {
+			return nil
+		}
+		return repository.ErrAlertChanged
+	}
+	now := time.Now().UTC()
+	updated := *stored
+	updated.AckedAt = &now
+	updated.AckedBy = ackedBy
+	r.alerts[expected.ID] = &updated
+	return nil
 }
 
 func (r *MemoryRepository) ResolveAlert(ctx context.Context, id string) error {
@@ -454,7 +508,9 @@ func (r *MemoryRepository) ResolveAlert(ctx context.Context, id string) error {
 
 	if alert, exists := r.alerts[id]; exists {
 		now := time.Now()
-		alert.ResolvedAt = &now
+		updated := *alert
+		updated.ResolvedAt = &now
+		r.alerts[id] = &updated
 		return nil
 	}
 

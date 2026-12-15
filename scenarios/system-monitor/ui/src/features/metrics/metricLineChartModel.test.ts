@@ -38,7 +38,7 @@ describe('datedChartSamples', () => {
     expect(datedChartSamples([
       { timestamp: 'invalid', value: 10 },
       { timestamp: '2099-01-01T00:00:00Z', value: 20 }
-    ], now)).toEqual({ points: [], invalidCount: 2 });
+    ], now)).toEqual({ points: [], times: [], invalidCount: 2 });
   });
 });
 

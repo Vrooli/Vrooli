@@ -13,7 +13,7 @@ const pressureSignal = (value: number, units: string) => ({ ...measured(value), 
 
 vi.mock('./MetricDetailViews', () => ({
   DetailSection: ({ children, id, title }: { children: React.ReactNode; id: string; title: string }) => <section data-detail-section={id} data-detail-title={title}>{children}</section>,
-  MetricDetailLayout: ({ children, onBack, headline }: { children: React.ReactNode; onBack: () => void; headline?: string }) => <div><button onClick={onBack}>back</button><div>{headline}</div>{children}</div>,
+  MetricDetailLayout: ({ children, onBack, headline }: { children: React.ReactNode; onBack: () => void; headline?: React.ReactNode }) => <div><button onClick={onBack}>back</button><div>{headline}</div>{children}</div>,
   MetricLineChart: ({ data, seriesLabel, yDomain, rightYAxisDomain }: { data?: unknown[]; seriesLabel?: string; yDomain?: unknown; rightYAxisDomain?: unknown }) => <div data-testid="chart" data-series-label={seriesLabel} data-y-domain={JSON.stringify(yDomain)} data-right-y-domain={JSON.stringify(rightYAxisDomain)}>{JSON.stringify(data ?? [])}</div>,
 }));
 vi.mock('./MetricRenderHelpers', () => ({
@@ -27,9 +27,12 @@ describe('MemoryDetailView', () => {
         memoryPressure: { level: 'elevated', levelReason: 'PSI some is elevated', levelSource: 'linux PSI', platform: 'linux', observedAt: pressureAt, signals: { psi_some_avg60: pressureSignal(12, 'percent') } },
       } } as never} />);
     const sections = Array.from(container.querySelectorAll('section'));
-    expect(sections[0]).toHaveAttribute('data-detail-section', 'memory-pressure');
-    expect(sections[0]).toHaveTextContent('linux PSI');
-    expect(sections[1]).toHaveAttribute('data-detail-section', 'memory-history');
+    const summary = screen.getByText('elevated').closest('summary')!;
+    expect(summary).toBeVisible();
+    expect(sections[0]).toHaveAttribute('data-detail-section', 'memory-history');
+    expect(summary.compareDocumentPosition(sections[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(summary);
+    expect(screen.getByText('linux PSI')).toBeVisible();
     const swapActivity = sections.find(section => section.getAttribute('data-detail-section') === 'swap-activity');
     expect(swapActivity).toBeDefined();
     expect(swapActivity).not.toHaveTextContent('Memory Pressure');

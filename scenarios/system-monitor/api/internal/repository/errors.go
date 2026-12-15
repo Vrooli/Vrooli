@@ -14,3 +14,6 @@ var ErrNotSupported = errors.New("operation not supported by this repository")
 // ErrMaintenance is returned by reads that would otherwise wait behind an
 // in-progress owner compaction. Callers fall back to in-memory state.
 var ErrMaintenance = errors.New("database compaction in progress")
+
+// ErrAlertChanged prevents a stale or competing acknowledgment.
+var ErrAlertChanged = errors.New("alert changed before acknowledgment")

@@ -92,27 +92,42 @@ func dereferenceFloat(v *float64) float64 {
 }
 
 func MetricsTimelineResponseToProto(m *models.MetricsTimelineResponse) *metricspb.MetricsTimelineResponse {
+	return TimelineView(m, models.TimelineFull)
+}
+
+// TimelineView skips device, process and kernel conversions for fleet cards.
+func TimelineView(m *models.MetricsTimelineResponse, view models.TimelineView) *metricspb.MetricsTimelineResponse {
 	if m == nil {
 		return nil
 	}
+	value := metricValue
+	if view == models.TimelineChart || view == models.TimelineNetwork {
+		value = func(state models.MetricState, fallback float64) *metricspb.MetricValue {
+			return chartValue(metricValue(state, fallback))
+		}
+	}
 	samples := make([]*metricspb.MetricTimelineSample, len(m.Samples))
 	for i, s := range m.Samples {
+		if view == models.TimelineFleet {
+			samples[i] = &metricspb.MetricTimelineSample{CycleId: s.CycleID, Timestamp: timestamppb.New(s.Timestamp), Cpu: metricValue(s.CPUState, s.CPUUsage), Memory: metricValue(s.MemoryState, s.MemoryUsage)}
+			continue
+		}
 		// A cycle can omit a slower collector entirely. Preserve absence instead
 		// of turning the nil legacy scalar into a measured zero.
 		var gpu *metricspb.MetricValue
 		if s.GPUState.Status != "" || s.GPUUsage != nil {
-			gpu = metricValue(s.GPUState, dereferenceFloat(s.GPUUsage))
+			gpu = value(s.GPUState, dereferenceFloat(s.GPUUsage))
 		}
 		var diskUsage *metricspb.MetricValue
 		if s.DiskUsageState.Status != "" {
-			diskUsage = metricValue(s.DiskUsageState, s.DiskUsage)
+			diskUsage = value(s.DiskUsageState, s.DiskUsage)
 		}
 		var diskReadRate, diskWriteRate *metricspb.MetricValue
 		if s.DiskReadRateState.Status != "" {
-			diskReadRate = metricValue(s.DiskReadRateState, s.DiskReadRateState.Value)
+			diskReadRate = value(s.DiskReadRateState, s.DiskReadRateState.Value)
 		}
 		if s.DiskWriteRateState.Status != "" {
-			diskWriteRate = metricValue(s.DiskWriteRateState, s.DiskWriteRateState.Value)
+			diskWriteRate = value(s.DiskWriteRateState, s.DiskWriteRateState.Value)
 		}
 		samples[i] = &metricspb.MetricTimelineSample{
 			CycleId:                     s.CycleID,
@@ -122,38 +137,38 @@ func MetricsTimelineResponseToProto(m *models.MetricsTimelineResponse) *metricsp
 			TcpConnections:              int32(s.TCPConnections),
 			GpuUsage:                    s.GPUUsage,
 			SwapUsage:                   s.SwapUsage,
-			Cpu:                         metricValue(s.CPUState, s.CPUUsage),
-			Memory:                      metricValue(s.MemoryState, s.MemoryUsage),
+			Cpu:                         value(s.CPUState, s.CPUUsage),
+			Memory:                      value(s.MemoryState, s.MemoryUsage),
 			KernelMemory:                kernelMemoryToProto(s.KernelMemory),
-			Connections:                 metricValue(s.ConnectionsState, float64(s.TCPConnections)),
+			Connections:                 value(s.ConnectionsState, float64(s.TCPConnections)),
 			Gpu:                         gpu,
-			Swap:                        metricValue(s.SwapState, dereferenceFloat(s.SwapUsage)),
+			Swap:                        value(s.SwapState, dereferenceFloat(s.SwapUsage)),
 			DiskUsage:                   diskUsage,
 			DiskReadRate:                diskReadRate,
 			DiskWriteRate:               diskWriteRate,
-			SwapTraffic:                 metricValue(s.SwapTrafficState, 0),
-			MajorFaults:                 metricValue(s.MajorFaultsState, 0),
-			FragmentationIndex:          metricValue(s.FragmentationIndexState, 0),
-			CpuContextSwitchesPerSecond: metricValue(s.CPUContextSwitchesPerSecond, 0),
-			CpuInterruptsPerSecond:      metricValue(s.CPUInterruptsPerSecond, 0),
-			CpuNormalizedLoad_1:         metricValue(s.CPUNormalizedLoad1, 0),
-			CpuNormalizedLoad_5:         metricValue(s.CPUNormalizedLoad5, 0),
-			CpuRunQueueDepth:            metricValue(s.CPURunQueueDepth, 0),
-			CpuStallSomeAvg10:           metricValue(s.CPUStallSomeAvg10, 0),
-			CpuStallFullAvg10:           metricValue(s.CPUStallFullAvg10, 0),
-			CpuCoreImbalanceIndex:       metricValue(s.CPUCoreImbalanceIndex, 0),
-			CpuModeIowait:               metricValue(s.CPUModeIowait, 0),
-			CpuModeSteal:                metricValue(s.CPUModeSteal, 0),
-			NetworkEstablishedRate:      metricValue(s.NetworkEstablishedRate, 0),
-			NetworkTimeWaitRate:         metricValue(s.NetworkTimeWaitRate, 0),
-			NetworkCloseWaitRate:        metricValue(s.NetworkCloseWaitRate, 0),
-			NetworkBandwidthIn:          metricValue(s.NetworkBandwidthIn, 0),
-			NetworkBandwidthOut:         metricValue(s.NetworkBandwidthOut, 0),
-			NetworkInterfaces:           networkInterfaceSliceToProto(s.NetworkInterfaces),
-			ProcessTotalCount:           metricValue(s.ProcessTotalCount, s.ProcessTotalCount.Value),
-			ProcessZombieCount:          metricValue(s.ProcessZombieCount, s.ProcessZombieCount.Value),
-			ProcessHighThreadCount:      metricValue(s.ProcessHighThreadCount, s.ProcessHighThreadCount.Value),
-			ProcessLeakCandidateCount:   metricValue(s.ProcessLeakCandidateCount, s.ProcessLeakCandidateCount.Value),
+			SwapTraffic:                 value(s.SwapTrafficState, 0),
+			MajorFaults:                 value(s.MajorFaultsState, 0),
+			FragmentationIndex:          value(s.FragmentationIndexState, 0),
+			CpuContextSwitchesPerSecond: value(s.CPUContextSwitchesPerSecond, 0),
+			CpuInterruptsPerSecond:      value(s.CPUInterruptsPerSecond, 0),
+			CpuNormalizedLoad_1:         value(s.CPUNormalizedLoad1, 0),
+			CpuNormalizedLoad_5:         value(s.CPUNormalizedLoad5, 0),
+			CpuRunQueueDepth:            value(s.CPURunQueueDepth, 0),
+			CpuStallSomeAvg10:           value(s.CPUStallSomeAvg10, 0),
+			CpuStallFullAvg10:           value(s.CPUStallFullAvg10, 0),
+			CpuCoreImbalanceIndex:       value(s.CPUCoreImbalanceIndex, 0),
+			CpuModeIowait:               value(s.CPUModeIowait, 0),
+			CpuModeSteal:                value(s.CPUModeSteal, 0),
+			NetworkEstablishedRate:      value(s.NetworkEstablishedRate, 0),
+			NetworkTimeWaitRate:         value(s.NetworkTimeWaitRate, 0),
+			NetworkCloseWaitRate:        value(s.NetworkCloseWaitRate, 0),
+			NetworkBandwidthIn:          value(s.NetworkBandwidthIn, 0),
+			NetworkBandwidthOut:         value(s.NetworkBandwidthOut, 0),
+			NetworkInterfaces:           timelineInterfaces(s.NetworkInterfaces, view),
+			ProcessTotalCount:           value(s.ProcessTotalCount, s.ProcessTotalCount.Value),
+			ProcessZombieCount:          value(s.ProcessZombieCount, s.ProcessZombieCount.Value),
+			ProcessHighThreadCount:      value(s.ProcessHighThreadCount, s.ProcessHighThreadCount.Value),
+			ProcessLeakCandidateCount:   value(s.ProcessLeakCandidateCount, s.ProcessLeakCandidateCount.Value),
 		}
 	}
 	response := &metricspb.MetricsTimelineResponse{
@@ -847,4 +862,33 @@ func measuredScalar(state models.MetricState) float64 {
 		return 0
 	}
 	return state.Value
+}
+
+// Chart samples already identify their cycle. Retain the typed state, units
+// and source observation time, including any individual failure reasons.
+func chartValue(v *metricspb.MetricValue) *metricspb.MetricValue {
+	if v == nil {
+		return nil
+	}
+	return &metricspb.MetricValue{State: v.State, Units: v.Units, ObservedAt: v.ObservedAt}
+}
+
+// InterfaceRates applies the same projection to local and older remote peers.
+func InterfaceRates(name string, rx, tx, rxPackets, txPackets *metricspb.MetricValue) *metricspb.NetworkInterface {
+	return &metricspb.NetworkInterface{Name: name, ReceiveBytesPerSecond: chartValue(rx), TransmitBytesPerSecond: chartValue(tx), ReceivePacketsPerSecond: chartValue(rxPackets), TransmitPacketsPerSecond: chartValue(txPackets)}
+}
+
+func timelineInterfaces(rows []models.NetworkInterface, view models.TimelineView) []*metricspb.NetworkInterface {
+	switch view {
+	case models.TimelineChart:
+		return nil
+	case models.TimelineNetwork:
+		out := make([]*metricspb.NetworkInterface, len(rows))
+		for i, nic := range rows {
+			out[i] = InterfaceRates(nic.Name, metricValue(nic.ReceiveBytesPerSecond, 0), metricValue(nic.TransmitBytesPerSecond, 0), metricValue(nic.ReceivePacketsPerSecond, 0), metricValue(nic.TransmitPacketsPerSecond, 0))
+		}
+		return out
+	default:
+		return networkInterfaceSliceToProto(rows)
+	}
 }

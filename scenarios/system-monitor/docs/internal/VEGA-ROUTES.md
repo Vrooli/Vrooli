@@ -1,0 +1,87 @@
+# Vega route and operation disposition
+
+The scenario owns the following routes. The browser carries the machine in the query string. A remote subject must explicitly switch to this computer before any local-only workspace mounts.
+
+| Entry | Destination | Operations and callers retained |
+|---|---|---|
+| / and /metrics/* | Overview | Live readings, device graph, metric details, alert evidence, infrastructure and investigation hashes |
+| /fleet | Fleet | Compare ten-minute CPU and memory snapshots, see owner-verified monthly terms, and open one machine. |
+| /capacity | /plan | Preserve search and fragment on replacement. Consumer and admission fragments go to their new pages. |
+| /plan | Plan | Broker occupancy, forecast, waiting jobs, claims, reconciliation, sizing and explicit policy changes |
+| /workloads | Workloads | Consumer sample and broker ordering. No claim or policy changes. |
+| /history | History | Recorded hourly summaries and admission decisions. Saved plan comparisons remain open. |
+| /incidents | Incidents | Active alerts and event timeline. Investigation requests open the existing workspace for review. |
+| /logs and /forensics | Incident evidence | Retain direct links, time filters, incident timeline links and inspection tools. |
+| /scripts | Incident diagnostics | Retain editor, execution review, results and direct links. Opening the page runs no script. |
+| /reports | Incident reports | Retain direct links, previously generated reports and explicit daily and weekly generation. |
+
+No API, CLI or saved policy is retired by the navigation change. The system-monitor owner should retain the capacity redirect until shared links have migrated and a usage observation window supports removal.
+
+## Hand a check to a coding agent
+
+On **Overview**, choose **Ask a coding agent**. Pick **Slowdown** to investigate a symptom, or **Job fit** to size a workload. Copy the prompt into an agent with access to the local machine and both CLIs. Add when you saw the problem or what you plan to run. Expect the agent to identify the observation time, limiting resources and gaps in the evidence.
+
+For repeat use, choose **Skill** and download or copy the file to `vega-machine-check/SKILL.md` under the agent’s skills directory. Ask the agent to use `vega-machine-check` before the next build.
+
+After a local **Check fit** in **Plan**, choose **Ask an agent to recheck**. The preview uses the broker’s numeric request, including device zero and optional duration. Editing the job clears the old handoff. Neither linked host identifiers nor diagnostic text belong in the prompt. The reusable skill stays independent of the selected job.
+
+## Plan a local batch run
+
+Start with the editable 2-core, 8 GiB example. Choose a memory and duration preset
+or enter exact requirements, including overhead. GPU memory is requested only
+when a device is selected. The memory forecast charts hourly room, leaves
+missing hours unknown and marks requested memory with a dashed line. Check fit
+evaluates every requested resource together. A local opening suggests when to
+recheck. Toggle the timeline to inspect individual starts in your time zone.
+
+A linked machine can lead the recommendation only after an explicit check
+returns a fit with the current binding, within a minute of the local reading.
+The local prompt is hidden while the recommendation points to another host.
+No reservation, purchase or transfer follows from a preview.
+
+Plan and the agent handoff use the same read-only operation. For example, preview two CPU cores, eight GiB of memory and two hours of work with
+
+```sh
+system-monitor capacity check --cpu-millis 2000 --memory-mib 8192 --duration-minutes 120 --json
+```
+
+Add both `--gpu-index 0` and `--gpu-memory-mib 4096` for four GiB on device zero. Omit duration for a live check alone.
+
+- `fits` reports whether every requested pool received an unqualified grant at the observation time. Read the decisions and warnings even on denial.
+- `windows` contains hourly starts after the current recording hour. Each run must finish within the next 24 complete recording hours. A 120-minute job has 23 candidates. An exact end boundary excludes the following hour.
+- `room` requires evidence for every touched hour and pool. The broker compares demand with capacity after expected firm use. Its weekly profile uses the highest hourly firm mean for CPU and highest firm peak for memory. `tight` names the limiting pools. `unknown` marks incomplete evidence. A failed history read carries a separate warning.
+- Forecasts use elapsed UTC hours. The browser shows the viewer’s local clock with offsets so repeated times remain distinct. The CLI reports UTC.
+- A forecast cannot promise future admission. Recheck the live ledger, pressure and downtime before scheduling. Checking creates no claim, queued job or charge.
+
+## Fleet
+
+Open **View fleet** from the machine picker or visit `/fleet`. The page groups four machines at a time. Each eligible machine gets one ten-minute timeline with 30-second buckets, with at most two in flight. Switching pages cancels pending reads. Refresh reloads the registry and snapshots. Background inventory checks leave unchanged snapshots alone. Times are the actual observation times in the viewer’s time zone. An older snapshot or a gap is not a current health verdict.
+
+The typed timeline request accepts `fleet_summary`. The HTTP projection uses `view=fleet`. Both keep cycle IDs, timestamps and typed CPU and memory observations. Upgraded remote peers compact before sending. Older peers may still return the full timeline to the controller, which projects it before responding to Vega.
+
+Fleet requests monthly terms through `GET /api/v1/machines?view=fleet`. The ordinary picker and Plan use unpriced discovery. Optional pricing uses one local Compute Manager read and a 1.5 second deadline covering authentication, discovery and lookup.
+
+| Session | Conditions for displaying terms |
+|---|---|
+| Personal desktop | Both services verify the presented proof against the same configured local session file. Rotating this proof changes the local subject. |
+| Scenario Authenticator | Both services verify the signed human session. Vega accepts one native provider, one bearer or configured session cookie, a signed `compute-manager:read` grant and a shared default or explicit Compute Manager audience. The token must also match Vega’s configured audience. The owner is resolved by Compute Manager. |
+
+Only the selected credential reaches the discovered loopback service, bound to the Fleet read procedure with redirects disabled. Vega never forwards a cookie jar or substitutes a server credential. An agent identity, Bridge grant or hosted subscription alone cannot unlock pricing. The browser discards prices and invalidates outstanding Fleet requests when hidden. Returning to Fleet checks the current caller again. Unavailable proof, a changed enrollment or a failed lookup leaves monitoring available without prices.
+
+The Compute Manager read joins the current owner, approved intent and quote with one active Bridge machine lineage. Vega checks the resulting node and enrollment against the readable registry entry. An owner-declared monthly amount has no cleanup deadline. A managed cleanup deadline remains a scheduled action until the provider confirms release.
+
+## Remote readings
+
+Vega rechecks inventory on machine selection, when a remote view or Plan becomes visible, and once per minute while either is visible. This is one registry lookup for the fleet. A fresh heartbeat, dispatchability and a current enrollment binding are required for remote monitoring. If discovery fails or the binding disappears, Vega hides remote readings. Retry checks discovery first for an unavailable machine. Changed enrollment or ownership clears history and cancels pending reads even if the machine ID stays the same. Vega sends the discovered binding alongside the node ID for current, timeline, detailed, device and process reads. The controller checks that one registry record before dispatch and again before releasing the response. It rejects an empty, ambiguous or outdated binding. ID-only callers retain direct Bridge dispatch. Bridge authorizes each read independently of these selection checks.
+
+## Compare a linked machine
+
+If discovery returns only this machine, choose **Open Bridge** after checking fit. Vega opens Bridge separately so the job stays in Plan. Verify the pairing words on both machines before approval. Return to Plan and choose **Refresh machines**. A failed lookup offers a retry and leaves the local result intact. Refreshing never initiates a remote check.
+
+The machine picker shares this handoff. Standalone Vega resolves the Bridge UI through a fixed, uncached redirect at `/link-machine`. The apps proxy uses its sibling Bridge route. Pairing credentials and approval stay in Bridge.
+
+On local Plan, run the local check first. Select one linked machine and press its check button to send the same CPU, RAM, optional indexed GPU and duration demand. This does not copy work or reserve a slot. The two observation times can differ. GPU indices are machine-local and the same index need not identify equivalent hardware.
+
+Machine discovery supplies the comparison binding for a fresh, dispatchable enrollment with both Vega and Bridge read access. An absent binding keeps the machine unavailable for comparison. Refresh machines to discover enrollment changes. Editing the job, switching targets or refreshing discovery discards the remote result.
+
+The local comparison controller checks the registry before and after a bounded Bridge call. Only the target's local `CapacityService.CheckJobFit` is in the governed CLI catalog for this flow. The controller rejects a replaced enrollment, changed owner revision, lost read access, unavailable target or mismatched answer. Bridge remains responsible for owner authentication and dispatch. A target running an older API may be listed but cannot answer this procedure. The UI keeps local results available on failure.

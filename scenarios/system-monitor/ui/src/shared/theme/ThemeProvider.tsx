@@ -6,7 +6,20 @@ export type Theme = 'light' | 'dark';
 interface ThemeContextValue {
   theme: Theme;
   toggleTheme: () => void;
+  motionEnabled: boolean;
+  toggleMotion: () => void;
   setTheme: (theme: Theme) => void;
+}
+
+const MOTION_KEY = 'system-monitor-gauge-motion';
+
+function initialMotion() {
+  if (new URLSearchParams(window.location.search).get('motion') === 'off') return false;
+  try {
+    return localStorage.getItem(MOTION_KEY) !== 'off';
+  } catch {
+    return true;
+  }
 }
 
 const STORAGE_KEY = 'system-monitor-theme';
@@ -14,10 +27,7 @@ const STORAGE_KEY = 'system-monitor-theme';
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 function getInitialTheme(): Theme {
-  // Capture tooling can request a deterministic theme without relying on the
-  // browser's OS preference. This is intentionally query-only: normal users
-  // still get their saved preference and the query is not persisted until the
-  // provider applies the selected theme to the document.
+  // A preview URL never changes the saved choice.
   try {
     const requested = new URLSearchParams(window.location.search).get('theme');
     if (requested === 'light' || requested === 'dark') return requested;
@@ -30,57 +40,50 @@ function getInitialTheme(): Theme {
   } catch {
     // localStorage unavailable
   }
-  if (window.matchMedia('(prefers-color-scheme: light)').matches) {
-    return 'light';
-  }
   return 'dark';
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(getInitialTheme);
 
+  const [motionEnabled, setMotionEnabled] = useState(initialMotion);
+  const toggleMotion = () => {
+    setMotionEnabled(!motionEnabled);
+    try {
+      localStorage.setItem(MOTION_KEY, motionEnabled ? 'off' : 'on');
+    } catch {
+      // The in-memory preference still applies across route changes.
+    }
+  };
+
   const applyTheme = useCallback((t: Theme) => {
     const root = document.documentElement;
     root.dataset.theme = t;
+    root.dataset.resolvedTheme = t;
     root.style.colorScheme = t;
     const background = getComputedStyle(root).getPropertyValue('--color-background').trim();
     if (background) document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', background);
-    try {
-      localStorage.setItem(STORAGE_KEY, t);
-    } catch {
-      // localStorage unavailable
-    }
   }, []);
 
   const setTheme = useCallback((t: Theme) => {
     setThemeState(t);
+    try {
+      localStorage.setItem(STORAGE_KEY, t);
+    } catch {
+      // Keep the choice in memory when storage is unavailable.
+    }
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setThemeState(prev => prev === 'dark' ? 'light' : 'dark');
-  }, []);
+    setTheme(theme === 'dark' ? 'light' : 'dark');
+  }, [setTheme, theme]);
 
-  // Keep document and storage synchronized from the single authoritative state.
   useEffect(() => {
     applyTheme(theme);
   }, [applyTheme, theme]);
 
-  // Listen for OS preference changes
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const handler = (e: MediaQueryListEvent) => {
-      // Only auto-switch if user hasn't explicitly set a preference
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (!stored) {
-        setTheme(e.matches ? 'dark' : 'light');
-      }
-    };
-    mq.addEventListener('change', handler);
-    return () => { mq.removeEventListener('change', handler); };
-  }, [setTheme]);
-
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme, motionEnabled, toggleMotion }}>
       {children}
     </ThemeContext.Provider>
   );

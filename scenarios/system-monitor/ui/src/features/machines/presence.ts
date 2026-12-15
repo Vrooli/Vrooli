@@ -43,23 +43,14 @@ export interface MachinePresence {
   grantDetail?: string;
 }
 
-/**
- * Reduce concrete Bridge scopes to the level a person acts on. Scope syntax is
- * kept out of product controls; `grantDetail` carries the API's own sentence
- * for anyone who wants the long form.
- */
-export const grantLevelFor = (machine: Machine): GrantLevel => {
-  if (!machine.id) return 'local';
-  const effects = (machine.scopes ?? [])
-    .map(scope => scope.toLowerCase().trim().split(':')[1] ?? '')
-    .filter(Boolean);
-  if (effects.includes('destructive') || effects.includes('*')) return 'full';
-  if (effects.includes('write')) return 'operate';
-  if (effects.includes('read')) return 'read';
-  // A node with no scopes at all can still be listed; say so rather than
-  // implying read access the caller does not hold.
-  return 'none';
-};
+export function readingBinding(machine?: Machine) {
+  return machine?.dispatchable && machine.heartbeat_fresh && machine.grant_level !== 'none'
+    ? machine.comparison_binding : undefined;
+}
+
+// Machine discovery applies both the scenario and transport grants.
+export const grantLevelFor = (machine: Machine): GrantLevel =>
+  machine.id ? machine.grant_level ?? 'none' : 'local';
 
 const GRANT_LABELS: Record<GrantLevel, string> = {
   local: '',

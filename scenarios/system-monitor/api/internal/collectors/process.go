@@ -71,13 +71,7 @@ func (c *ProcessCollector) Collect(ctx context.Context) (*MetricData, error) {
 	if zombieReason != "" {
 		processHealth["zombie_count_reason"] = zombieReason
 	}
-	topSamples := rankProcessSamples(samples, 10, func(a, b procsampler.ProcessSample) bool {
-		if a.CPUPct != b.CPUPct {
-			return a.CPUPct > b.CPUPct
-		}
-		return a.RSSKB > b.RSSKB
-	})
-	topProcesses := cpuProcessDetails(topSamples)
+	topProcesses := processDetails(rankProcessSamples(samples, 10, byCPU), totalMemoryKB())
 
 	now := time.Now()
 	values := map[string]interface{}{
@@ -238,42 +232,6 @@ func GetResourceLeakCandidates() []map[string]interface{} {
 	// Leak candidates require historical process observations. Do not invent
 	// candidates when that evidence has not been collected.
 	return nil
-}
-
-func topProcessSamples(limit int, less func(a, b procsampler.ProcessSample) bool) ([]procsampler.ProcessSample, error) {
-	if limit <= 0 {
-		return nil, nil
-	}
-	topProcessSamplerMu.Lock()
-	defer topProcessSamplerMu.Unlock()
-	samples, err := topProcessSampler.Sample(context.Background())
-	if err != nil {
-		if err == procsampler.ErrUnsupported {
-			return []procsampler.ProcessSample{}, nil
-		}
-		return nil, err
-	}
-	return rankProcessSamples(samples, limit, less), nil
-}
-
-func rankProcessSamples(samples []procsampler.ProcessSample, limit int, less func(a, b procsampler.ProcessSample) bool) []procsampler.ProcessSample {
-	if limit <= 0 {
-		return nil
-	}
-	filtered := make([]procsampler.ProcessSample, 0, len(samples))
-	for _, sample := range samples {
-		if sample.MetricsStatus != "unsupported" {
-			filtered = append(filtered, sample)
-		}
-	}
-	samples = filtered
-	sort.SliceStable(filtered, func(i, j int) bool {
-		return less(filtered[i], filtered[j])
-	})
-	if len(filtered) > limit {
-		filtered = filtered[:limit]
-	}
-	return filtered
 }
 
 func memoryPercent(rssKB, totalKB int64) float64 {

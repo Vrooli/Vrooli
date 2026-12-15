@@ -36,18 +36,8 @@
 .machine-discovery-fallback__subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 @media (max-width: 56.25rem) {
-  .app-header-inner > .flex-row-center:last-child { overflow: visible; flex: 1 1 100%; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; margin-left: 0; }
-  .app-header-inner > .flex-row-center:last-child > [data-rcl-popover] { margin-left: auto; }
-  .header-range-select { max-width: 6.5rem; }
-  .app-header-inner {
-    flex-wrap: wrap;
-    gap: var(--space-2xs);
-    padding: max(var(--space-2xs), env(safe-area-inset-top)) max(var(--space-sm), env(safe-area-inset-right)) var(--space-2xs) max(var(--space-sm), env(safe-area-inset-left));
-  }
-  .app-header-machine { order: 1; flex: 1 1 8rem; min-width: 8rem; margin-left: auto; }
-}
-
-@media (max-width: 48rem) {
-  .app-header { min-height: 3.5rem; }
-  .app-header-inner { min-height: 3.5rem; }
+  .app-header-inner { min-height: 4rem; gap: .25rem; padding: max(.4rem, env(safe-area-inset-top)) max(.45rem, env(safe-area-inset-right)) .4rem .45rem; }
+  .app-header-machine { flex: 0 1 auto; margin-left: auto; min-width: 0; }
+  .app-header-inner > .flex-row-center:last-child { margin-left: 0; }
+  .header-more-trigger { display: grid; place-items: center; width: 44px; padding: 0; }
 }

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/internal/hostinventory"
-	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/procsampler"
 )
 
 // CPUCollector collects CPU metrics
@@ -205,61 +204,4 @@ func ensureCPUObservationStates(values map[string]interface{}, reading platformC
 		values[signal.Key+"_reason"] = "CPU signal backend is not enabled in this collector build"
 		values[signal.Key+"_provenance"] = reading.provenance
 	}
-}
-
-// getTopProcessesByCPU returns top processes by CPU usage
-func GetTopProcessesByCPU(limit int) ([]map[string]interface{}, error) {
-	samples, err := topProcessSamples(limit, func(a, b procsampler.ProcessSample) bool {
-		if a.CPUPct != b.CPUPct {
-			return a.CPUPct > b.CPUPct
-		}
-		return a.RSSKB > b.RSSKB
-	})
-	if err != nil {
-		return nil, err
-	}
-	return cpuProcessDetails(samples), nil
-}
-
-func cpuProcessDetails(samples []procsampler.ProcessSample) []map[string]interface{} {
-	totalKB := totalMemoryKB()
-	processes := make([]map[string]interface{}, 0, len(samples))
-	for _, sample := range samples {
-		processes = append(processes, map[string]interface{}{
-			"pid":                sample.PID,
-			"name":               sample.Comm,
-			"cpu_percent":        sample.CPUPct,
-			"mem_percent":        memoryPercent(sample.RSSKB, totalKB),
-			"threads":            sample.Threads,
-			"cpu_seconds":        sample.CPUSeconds,
-			"cpu_seconds_status": sample.CPUSecondsStatus,
-			"cpu_seconds_reason": sample.CPUSecondsReason,
-		})
-	}
-
-	return processes
-}
-
-// GetTopProcessesByCPUSeconds ranks the same sampled process set by cumulative
-// CPU time in the last sampling interval. It is intentionally separate from
-// instantaneous CPU ranking so a steady low-percentage burner remains visible.
-func GetTopProcessesByCPUSeconds(limit int) ([]map[string]interface{}, error) {
-	samples, err := topProcessSamples(limit, func(a, b procsampler.ProcessSample) bool {
-		if a.CPUSeconds != b.CPUSeconds {
-			return a.CPUSeconds > b.CPUSeconds
-		}
-		return a.CPUPct > b.CPUPct
-	})
-	if err != nil {
-		return nil, err
-	}
-	processes := make([]map[string]interface{}, 0, len(samples))
-	for _, sample := range samples {
-		processes = append(processes, map[string]interface{}{
-			"pid": sample.PID, "name": sample.Comm, "cpu_percent": sample.CPUPct,
-			"cpu_seconds": sample.CPUSeconds, "cpu_seconds_status": sample.CPUSecondsStatus,
-			"cpu_seconds_reason": sample.CPUSecondsReason, "threads": sample.Threads,
-		})
-	}
-	return processes, nil
 }

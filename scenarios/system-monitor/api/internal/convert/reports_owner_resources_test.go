@@ -34,7 +34,7 @@ func TestEnhancedSystemReportToProtoIncludesOwnerResources(t *testing.T) {
 			Rankings:              models.OwnerResourceRankings{CoreHours: []models.OwnerResourceSummary{{Owner: "cpu", CoreHours: 4}}, RSSGiB: []models.OwnerResourceSummary{{Owner: "ram", MeanRSSGiBProcessSum: 5}}, SwapGiB: []models.OwnerResourceSummary{{Owner: "swap", MeanSwapGiBProcessSum: 6}}, CoreHoursProcessGroups: 31, RSSProcessGroups: 32, SwapProcessGroups: 33, SelectedProcessGroups: 29, RSSCapped: true},
 			UnknownOwnerBreakdown: models.UnattributedBreakdown{RecentCutoff: start, RecentGroups: 2, OlderGroups: 3},
 		},
-		CurrentVRAM:   models.CurrentVRAMSnapshot{Status: "measured", ObservedAt: start, SensingAvailable: true, Interpretation: "observed use and free are separate from claim reservations", Devices: []models.CurrentVRAMDevice{{Index: 0, Name: "gpu", UsedBytes: 10, FreeBytes: 90, ClaimedBytes: 40}}, Claims: []models.CurrentVRAMClaim{{OwnerID: "model-a", AmountBytes: 40}}},
+		CurrentVRAM:   models.CurrentVRAMSnapshot{Status: "measured", ObservedAt: start, SensingAvailable: true, Interpretation: "observed use and free are separate from claim reservations", Devices: []models.CurrentVRAMDevice{{Index: 0, Name: "gpu", UsedBytes: new(int64(10)), FreeBytes: new(int64(0)), ClaimedBytes: new(int64(40))}}, Claims: []models.CurrentVRAMClaim{{OwnerID: "model-a", AmountBytes: 40}}},
 		HostResources: models.HostResourceWindow{Status: "measured", CoverageStart: start, CoverageEnd: start.Add(time.Hour), SampleCount: 99, CompatibleWithReportWindow: true, MemoryStatus: "measured", AvailableRAMStartGiB: 12, AvailableRAMEndGiB: 10, SwapStatus: "measured", SwapTotalEndGiB: 32, SwapUsedStartGiB: 2, SwapUsedEndGiB: 4, SwapTrend: "increasing"},
 	}
 
@@ -58,7 +58,7 @@ func TestEnhancedSystemReportToProtoIncludesOwnerResources(t *testing.T) {
 	if got.GetRankings().GetCoreHoursProcessGroups() != 31 || got.GetRankings().GetRssProcessGroups() != 32 || got.GetRankings().GetSwapProcessGroups() != 33 || got.GetRankings().GetSelectedProcessGroups() != 29 || !got.GetRankings().GetRssCapped() {
 		t.Fatalf("ranking source coverage = %+v", got.GetRankings())
 	}
-	if reportPB := EnhancedSystemReportToProto(report); reportPB.GetCurrentVram().GetDevices()[0].GetUsedBytes() != 10 || reportPB.GetCurrentVram().GetClaims()[0].GetAmountBytes() != 40 || reportPB.GetCurrentVram().GetInterpretation() == "" {
+	if reportPB := EnhancedSystemReportToProto(report); reportPB.GetCurrentVram().GetDevices()[0].GetUsedBytes() != 10 || reportPB.CurrentVram.Devices[0].TotalBytes != nil || reportPB.CurrentVram.Devices[0].FreeBytes == nil || reportPB.GetCurrentVram().GetClaims()[0].GetAmountBytes() != 40 || reportPB.GetCurrentVram().GetInterpretation() == "" {
 		t.Fatalf("VRAM observations/claims not preserved: %+v", reportPB.GetCurrentVram())
 	}
 	pbReport := EnhancedSystemReportToProto(report)

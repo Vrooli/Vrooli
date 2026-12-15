@@ -77,6 +77,15 @@ describe('MetricDetailViews', () => {
     expect(screen.getByText('dated samples')).toBeInTheDocument();
   });
 
+  it('changes the shared history window directly on phones', () => {
+    media.phone = true;
+    render(detailLayout(null));
+    const range = screen.getByRole('combobox', { name: 'History time range' });
+    expect(range).toHaveValue('1h');
+    fireEvent.change(range, { target: { value: '15m' } });
+    expect(range).toHaveValue('15m');
+  });
+
   it('keeps phone detail sections ordered and lets the initially open section collapse', async () => {
     media.phone = true;
     const page = detailLayout(<>
@@ -232,6 +241,33 @@ describe('MetricDetailViews', () => {
     expect(plot.querySelector('.metric-chart-axis-label--time')).toBeInTheDocument();
   });
 
+  it('inspects duplicate timestamps separately and keeps the same sample as the history rolls forward', () => {
+    const samples = [{ timestamp: at(0), value: 10 }, { timestamp: at(0), value: 30 }, { timestamp: at(1), value: 40 }];
+    const { container, rerender } = render(<MetricLineChart data={samples} lines={line} unit="%" />);
+    const slider = screen.getByRole('slider', { name: 'Select metric sample' });
+    fireEvent.change(slider, { target: { value: '1' } });
+    expect(container.querySelector('.metric-chart-sample-navigator__values')).toHaveTextContent('CPU 30%');
+    fireEvent.change(slider, { target: { value: '2' } });
+    rerender(<MetricLineChart data={[...samples.slice(1), { timestamp: at(2), value: 70 }]} lines={line} unit="%" />);
+    expect(slider).toHaveValue('1');
+    expect(container.querySelector('.metric-chart-sample-navigator__values')).toHaveTextContent('CPU 40%');
+  });
+
+  it('does not rescan history on pointer movement outside a shared detail window', () => {
+    const points = Array.from({ length: 2048 }, (_, i) => ({ timestamp: new Date(i * 1000).toISOString(), value: i }));
+    render(<MetricLineChart data={points} lines={line} unit="%" />);
+    const plot = screen.getByRole('img');
+    Object.defineProperty(plot.querySelector('svg'), 'getBoundingClientRect', { value: () => ({ left: 0, width: 100 }) });
+    const parse = vi.spyOn(Date, 'parse');
+    try {
+      fireEvent.pointerMove(plot, { clientX: 95 });
+      expect(screen.getByTestId('metric-series-selected-value')).toBeInTheDocument();
+      expect(parse.mock.calls.length).toBeLessThan(20);
+    } finally {
+      parse.mockRestore();
+    }
+  });
+
   it('reuses derived plot geometry during pointer inspection', () => {
     const resolveAxis = vi.spyOn(metricLinePlotModel, 'resolveMetricAxisDomain');
     const buildPath = vi.spyOn(metricLinePlotModel, 'buildMetricLinePath');
@@ -265,7 +301,7 @@ describe('MetricDetailViews', () => {
     const { container } = render(<MetricLineChart
       data={[
         { timestamp: at(0), level: 45, traffic: 2 },
-        { timestamp: at(1), level: 50, traffic: 200 },
+        { timestamp: at(1), level: 50, traffic: 52000 },
       ]}
       lines={[
         { dataKey: 'level', name: 'Swap level', color: 'blue' },
@@ -276,6 +312,7 @@ describe('MetricDetailViews', () => {
       valueFormatter={value => `${value.toFixed(1)}%`}
     />);
 
+    expect(container.querySelector(".metric-chart-axis-label--right")?.parentElement).toHaveTextContent(/52K pages\/s/);
     fireEvent.change(screen.getByRole('slider', { name: 'Select metric sample' }), { target: { value: '0' } });
     const values = container.querySelectorAll('.metric-chart-sample-navigator__values > span');
     expect(values[0]).toHaveTextContent('Swap level 45.0%');

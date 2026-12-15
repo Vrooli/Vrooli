@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { DetailInstrument } from './DetailInstrument';
 import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { useMemo } from 'react';
 import { Cpu } from 'lucide-react';
@@ -44,8 +46,7 @@ export const CpuDetailView = ({ metrics, detailedMetrics, detailedMetricsError, 
   const cpuUsageIssue = cpuUsage === null
     ? [detailUsage.reason, overviewUsage.reason].find(reason => reason && reason !== 'No current reading available')
     : undefined;
-  const cpuData = useMemo(() => buildSingleSeriesData(metricHistory?.cpu), [metricHistory?.cpu]);
-  const cpuChartData = useMemo(() => cpuData.map(point => ({ timestamp: point.timestamp, value: point.value })), [cpuData]);
+  const cpuChartData = useMemo(() => buildSingleSeriesData(metricHistory?.cpu), [metricHistory?.cpu]);
   const topProcesses = detailedMetrics?.cpuDetails?.topProcesses;
   const topCPUSecondsProcesses = detailedMetrics?.cpuDetails?.topCpuSecondsProcesses;
   const measuredCPUProcesses = topProcesses?.filter(hasMeasuredProcessCpu);
@@ -93,7 +94,8 @@ export const CpuDetailView = ({ metrics, detailedMetrics, detailedMetricsError, 
       chartSeries={chartSeries}
       historyStatus={historyStatus}
     >
-      <DetailSection key="usage-history" id="usage-history" title="Usage history" initiallyOpen><SurfaceCard><MetricLineChart
+      <DetailSection key="usage-history" id="usage-history" title="Usage history" initiallyOpen><DetailInstrument label="CPU" value={cpuUsage}>
+          <MetricLineChart
         status={historyStatus}
 
         seriesLabel="CPU"
@@ -103,7 +105,8 @@ export const CpuDetailView = ({ metrics, detailedMetrics, detailedMetricsError, 
         yDomain={[0, 100]}
         valueDomains={{ value: [0, 100] }}
         valueFormatter={value => `${value.toFixed(1)}%`}
-      /></SurfaceCard></DetailSection>
+      />
+        </DetailInstrument></DetailSection>
 
       <DetailSection key="cpu-attribution" id="cpu-attribution" title="Top CPU consumers" initiallyOpen><SurfaceCard className="flex-col-gap-md" data-testid="cpu-attribution-panel">
         <div className="card-subtitle">Ranked by measured CPU use</div>
@@ -123,8 +126,8 @@ export const CpuDetailView = ({ metrics, detailedMetrics, detailedMetricsError, 
           <summary className="card-subtitle">Cumulative CPU time</summary>
           <p className="card-subtitle">CPU-seconds accumulated during the sampling interval.</p>
           <ProcessEvidenceList processes={topCPUSecondsProcesses} valueLabel="CPU seconds" valueAccessor={processCpuSeconds} />
-          <p className="card-subtitle">Historical owner attribution: <code>metrics process-timeline --rank cpu_seconds</code>.</p>
         </details>
+        {!processUnavailableReason && <Link className="cpu-history-link" to="/history?period=day">Compare processes by hour →</Link>}
       </SurfaceCard></DetailSection>
 
       <DetailSection key="process-monitor" id="process-monitor" title="Process monitor"><SurfaceCard>

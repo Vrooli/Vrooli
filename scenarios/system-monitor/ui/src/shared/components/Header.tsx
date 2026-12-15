@@ -1,4 +1,4 @@
-import { Moon, MoreHorizontal, Pause, Play, Settings, Sun, Terminal } from 'lucide-react';
+import { Activity, Moon, Pause, Play, Settings, Sun, Terminal } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { StatusIndicator } from './StatusIndicator';
 import { AgentDropdown } from './AgentDropdown';
@@ -6,8 +6,8 @@ import { useTheme } from '../theme/ThemeProvider';
 import { MachinePicker } from '../../features/machines/components/MachinePicker';
 import type { InvestigationAgentState, Machine } from '../../types';
 import type { SystemHealthStatus } from '../../features/monitoring/model';
-import { isTimeRangeKey, TIME_RANGE_OPTIONS, useTimeRange } from '../time/TimeRangeContext';
-import { Select } from '@vrooli/react-component-library/Select/2';
+import { useTimeRange } from '../time/TimeRangeContext';
+import { TimeRangeSelect } from '../time/TimeRangeSelect';
 import { Popover, PopoverParts } from '@vrooli/react-component-library/Popover/1';
 import { IconButton } from '@vrooli/react-component-library/IconButton/3';
 import { ActionButton } from './ActionButton';
@@ -15,6 +15,7 @@ import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
 import './Header.css';
 
 interface HeaderProps {
+  showTimeControls?: boolean;
   agents: InvestigationAgentState[];
   onStopAgent: (agentId: string) => Promise<void>;
   stoppingAgentIds: ReadonlySet<string>;
@@ -31,6 +32,7 @@ interface HeaderProps {
   machines?: Machine[];
   selectedMachineID?: string;
   onSelectMachine?: (machineID: string) => void;
+  onFleet?: () => void;
   onAddMachine?: () => void;
   machineDiscovery?: 'loading' | 'ready' | 'error';
   onRetryMachines?: () => void;
@@ -38,6 +40,7 @@ interface HeaderProps {
 }
 
 export const Header = ({
+  showTimeControls = true,
   agents,
   onStopAgent,
   stoppingAgentIds,
@@ -54,13 +57,15 @@ export const Header = ({
   machines = [],
   selectedMachineID = '',
   onSelectMachine,
+  onFleet,
   onAddMachine,
   machineDiscovery = 'ready',
   onRetryMachines,
   terminalDisabledReason
 }: HeaderProps) => {
-  const { theme, toggleTheme } = useTheme();
-  const { range, setRange, paused, setPaused } = useTimeRange();
+  const { theme, toggleTheme, motionEnabled, toggleMotion } = useTheme();
+  const { paused, setPaused } = useTimeRange();
+  const desktopNav = useMediaQuery('(min-width: 80rem)');
   const compact = useMediaQuery('(max-width: 56.25rem)');
   const headerRef = useRef<HTMLElement>(null);
   const retryFocusPending = useRef(false);
@@ -109,6 +114,9 @@ export const Header = ({
       <ActionButton type="button" onClick={toggleTheme} icon={theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}>
         Switch to {theme === 'dark' ? 'light' : 'dark'} appearance
       </ActionButton>
+      <ActionButton type="button" onClick={toggleMotion} icon={<Activity size={16} />}>
+        {motionEnabled ? 'Disable gauge motion' : 'Enable gauge motion'}
+      </ActionButton>
       <ActionButton
         type="button"
         onClick={onOpenSettings}
@@ -132,11 +140,12 @@ export const Header = ({
     </div>
   );
 
-  const compactControls = <div className="header-controls">{operationalControls}{utilityActions}</div>;
+  const rangeSelector = <TimeRangeSelect />;
+  const compactControls = <div className="header-controls">{showTimeControls && rangeSelector}{operationalControls}{utilityActions}</div>;
 
   return (
     <div className="app-header" ref={node => { headerRef.current = node; }}>
-      <div className="app-header-inner">
+      <div className="app-header-inner" data-time-controls={showTimeControls}>
 
         {onSelectMachine && (
           <div className="app-header-machine">
@@ -145,6 +154,7 @@ export const Header = ({
                 machines={machines}
                 selectedMachineID={selectedMachineID}
                 onSelectMachine={onSelectMachine}
+                onFleet={onFleet}
                 onAddMachine={onAddMachine}
               />
             ) : (
@@ -159,15 +169,8 @@ export const Header = ({
 
         <div className="flex-row-center">
           {/* View-scope: these change WHAT THE PAGE SHOWS. */}
-          <div className="header-group">
-            <Select
-              aria-label="Shared time range"
-              className="header-range-select"
-              variant="toolbar"
-              value={range.key}
-              onValueChange={key => { if (isTimeRangeKey(key)) setRange(key); }}
-              options={TIME_RANGE_OPTIONS.map(option => ({ value: option.key, label: option.label }))}
-            />
+          {showTimeControls && <div className="header-group">
+            {!compact && rangeSelector}
             <IconButton
               surface="ghost"
               size="sm"
@@ -178,12 +181,12 @@ export const Header = ({
             >
               {paused ? <Play size={16} /> : <Pause size={16} />}
             </IconButton>
-          </div>
+          </div>}
 
           {compact ? (
             <Popover placement="bottom-end" responsive="auto">
               <PopoverParts.Trigger className="header-more-trigger" aria-label="Open controls">
-                Controls
+                <Settings size={18} aria-hidden="true" />
               </PopoverParts.Trigger>
               <PopoverParts.Content className="header-more-content" aria-label="System controls" initialFocus="none">
                 {compactControls}
@@ -191,15 +194,15 @@ export const Header = ({
             </Popover>
           ) : (
             <div className="header-controls">
-              {operationalControls}
+              {!desktopNav && operationalControls}
               <Popover placement="bottom-end" responsive="auto">
                 <PopoverParts.Trigger asChild>
                   <IconButton surface="ghost" size="sm" aria-label="Open tools" title="Open tools">
-                    <MoreHorizontal size={16} />
+                    <Settings size={18} />
                   </IconButton>
                 </PopoverParts.Trigger>
                 <PopoverParts.Content className="header-more-content" aria-label="System tools" initialFocus="none">
-                  {utilityActions}
+                  {desktopNav ? <div className="header-controls">{operationalControls}{utilityActions}</div> : utilityActions}
                 </PopoverParts.Content>
               </Popover>
             </div>

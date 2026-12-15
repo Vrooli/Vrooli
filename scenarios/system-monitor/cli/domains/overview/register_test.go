@@ -104,3 +104,30 @@ func TestAlertsCommandRequestsServerFilters(t *testing.T) {
 	}
 	testutil.Equal(t, report.Results[0], "No active alerts.")
 }
+
+func TestStatusUsesEvaluatedBoundariesOnly(t *testing.T) {
+	at := timestamppb.Now()
+	warning := 72.5
+	alerts := &alertspb.ListAlertsResponse{MonitoringActive: true, EvaluatedAt: at, Rules: []*alertspb.RuleState{
+		{RuleId: "cpu_usage", Status: "supported", EvaluatedAt: at, WarningPercent: &warning},
+		{RuleId: "gpu_usage", Status: "supported", EvaluatedAt: timestamppb.New(at.AsTime().Add(-time.Minute)), WarningPercent: &warning},
+	}}
+	report := buildStatusReport(&metricspb.MetricsResponse{}, &settingspb.SystemSettings{Active: true, CpuThreshold: 90, MemoryThreshold: 80}, "active", alerts)
+	testutil.Equal(t, report.CPUThreshold, "72.5%")
+	testutil.Equal(t, report.MemoryThreshold, "n/a")
+	testutil.Equal(t, report.GPUThreshold, "n/a")
+}
+
+func TestStatusReportsWarmupAndRealZeroSeparately(t *testing.T) {
+	metrics := &metricspb.MetricsResponse{
+		Cpu:    &metricspb.MetricValue{State: &metricspb.MetricValue_NotYetSampledReason{NotYetSampledReason: "waiting for a counter delta"}},
+		Memory: &metricspb.MetricValue{Units: "percent", State: &metricspb.MetricValue_Measured{Measured: 0}},
+	}
+	report := buildStatusReport(metrics, &settingspb.SystemSettings{}, "active", &alertspb.ListAlertsResponse{})
+	got := strings.Join(report.Status, "\n")
+	for _, want := range []string{"CPU: not_yet_sampled: waiting for a counter delta", "Memory: measured 0.00 percent", "TCP connections: unavailable", "GPU: unavailable"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in %s", want, got)
+		}
+	}
+}

@@ -176,6 +176,7 @@ type Repository struct {
 	// behind it, so health checks keep answering from in-memory state.
 	compacting    atomic.Bool
 	mu            sync.RWMutex // Serialize SQLite writes and ordinary writer-pool access
+	chartWindow   atomic.Pointer[chartWindow]
 	maintenanceMu sync.RWMutex // Long read-pool timelines exclude VACUUM, not normal writes
 	thMu          sync.RWMutex
 	th            map[string]*models.Threshold
@@ -240,8 +241,13 @@ func NewRepository(dbPath string) (*Repository, error) {
 }
 
 func ensureProcessRollupColumns(ctx context.Context, db *sql.DB) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
 	columns := map[string]string{}
-	rows, err := db.QueryContext(ctx, "PRAGMA table_info(process_sample_rollups)")
+	rows, err := tx.QueryContext(ctx, "PRAGMA table_info(process_sample_rollups)")
 	if err != nil {
 		return err
 	}
@@ -272,14 +278,21 @@ func ensureProcessRollupColumns(ctx context.Context, db *sql.DB) error {
 		if _, exists := columns[name]; exists {
 			continue
 		}
-		if _, err := db.ExecContext(ctx, "ALTER TABLE process_sample_rollups ADD COLUMN "+name+" "+definition); err != nil {
+		if _, err := tx.ExecContext(ctx, "ALTER TABLE process_sample_rollups ADD COLUMN "+name+" "+definition); err != nil {
 			return fmt.Errorf("add %s: %w", name, err)
 		}
 	}
-	_, err = db.ExecContext(ctx, `UPDATE process_sample_rollups
-		SET swap_unknown_samples = sample_count
-		WHERE swap_measured_samples = 0 AND swap_unknown_samples = 0 AND sample_count > 0`)
-	return err
+	// Backfill only when introducing coverage. Scanning every retained
+	// minute on every open delays the health listener on large histories.
+	// The column additions and their backfill must commit together.
+	if _, known := columns["swap_unknown_samples"]; !known {
+		if _, err := tx.ExecContext(ctx, `UPDATE process_sample_rollups
+      SET swap_unknown_samples = sample_count - swap_measured_samples
+      WHERE sample_count > swap_measured_samples`); err != nil {
+			return fmt.Errorf("backfill process swap coverage: %w", err)
+		}
+	}
+	return tx.Commit()
 }
 
 func ensureProcessSampleColumns(ctx context.Context, db *sql.DB) error {

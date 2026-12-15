@@ -7,7 +7,18 @@ export type CardType = 'cpu' | 'memory' | 'network' | 'disk' | 'gpu';
 
 export type PanelType = 'process' | 'infrastructure';
 
+export interface PressureContributor {
+  name: string;
+  owner: string;
+  pid: number;
+  faults?: number;
+  swapKiB?: number;
+}
+
 export interface Alert {
+  pressure?: { observedAt: string; contributors: PressureContributor[] };
+  acknowledged?: boolean;
+  sourceAlertId?: string;
   id: string;
   timestamp: string;
   severity: AlertSeverity;

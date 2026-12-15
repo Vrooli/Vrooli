@@ -71,6 +71,9 @@ func RuleStatusesToProto(statuses []services.RuleStatus) []*alertspb.RuleState {
 	out := make([]*alertspb.RuleState, 0, len(statuses))
 	for _, s := range statuses {
 		state := &alertspb.RuleState{RuleId: s.RuleID, Status: s.Status, Reason: s.Reason, ConditionActive: s.ConditionActive}
+		if s.Status == services.RuleSupported && s.WarningPercent > 0 && s.WarningPercent <= 100 {
+			state.WarningPercent = &s.WarningPercent
+		}
 		if !s.PendingSince.IsZero() {
 			state.PendingSince = timestamppb.New(s.PendingSince)
 		}

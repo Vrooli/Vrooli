@@ -1,7 +1,7 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithProviders as render } from '../../test-utils/renderWithProviders';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ToastManagerProvider, useToastActions } from '@vrooli/react-component-library/ToastManager/1';
-import { Toast } from '@vrooli/react-component-library/Toast/1';
+import { useToastActions } from '@vrooli/react-component-library/ToastManager/1';
 import { useApiErrorNotification } from '../notifications/useApiErrorNotification';
 import { StatusIndicator } from './StatusIndicator';
 import { ConnectionStatusBanner } from './ConnectionStatusBanner';
@@ -14,7 +14,6 @@ function ToastHarness() {
     <button type="button" onClick={() => { actions.push({ tone: 'success', title: 'Success message' }); }}>success</button>
     <button type="button" onClick={() => { showApiError({ error: 'Needs auth', detail: { recovery: 'authenticate', retryable: false, code: 'unauthorized', message: 'Needs auth' } }); }}>auth</button>
     <button type="button" onClick={() => { showApiError(new Error('ordinary')); }}>ordinary</button>
-    <Toast />
   </>;
 }
 
@@ -30,7 +29,7 @@ describe('operator feedback surfaces', () => {
       const showApiError = useApiErrorNotification();
       return <button type="button" onClick={() => { showApiError({ error: 'Retry me', detail: { recovery: 'wait', retryable: true, code: 'unavailable', message: 'Retry me' } }, retry); }}>retry</button>;
     }
-    render(<ToastManagerProvider><RetryHarness /><ToastHarness /></ToastManagerProvider>);
+    render(<><RetryHarness /><ToastHarness /></>);
     fireEvent.click(screen.getByRole('button', { name: 'info' }));
     fireEvent.click(screen.getByRole('button', { name: 'info' }));
     expect(screen.getAllByTestId('feedback.toast')).toHaveLength(1);
@@ -180,7 +179,7 @@ describe('operator feedback surfaces', () => {
 
   it('renders stale connection age and calls manual refresh', () => {
     const refresh = vi.fn();
-    render(<ConnectionStatusBanner isStale lastSuccessfulFetch={new Date(Date.now() - 65000)} onRefresh={refresh} />);
+    const { rerender } = render(<ConnectionStatusBanner isStale lastSuccessfulFetch={new Date(Date.now() - 65000)} onRefresh={refresh} />);
     expect(screen.getByText('Updates delayed', { exact: true })).toBeInTheDocument();
     expect(screen.getByText(/1m ago/)).toBeInTheDocument();
     expect(screen.queryByText(/retrying every/)).not.toBeInTheDocument();
@@ -188,8 +187,8 @@ describe('operator feedback surfaces', () => {
     expect(document.querySelector('[data-rcl-alert]')).toHaveAttribute('aria-live', 'polite');
     fireEvent.click(screen.getByRole('button', { name: 'Refresh now' }));
     expect(refresh).toHaveBeenCalledOnce();
-    const { container } = render(<ConnectionStatusBanner isStale={false} lastSuccessfulFetch={null} onRefresh={refresh} />);
-    expect(container).toBeEmptyDOMElement();
+    rerender(<ConnectionStatusBanner isStale={false} lastSuccessfulFetch={null} onRefresh={refresh} />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it('keeps automatic age refreshes out of the live announcement', () => {

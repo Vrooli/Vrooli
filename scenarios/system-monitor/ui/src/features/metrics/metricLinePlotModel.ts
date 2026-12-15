@@ -1,4 +1,4 @@
-import type { MetricChartPoint } from './metricLineChartModel';
+import { sampleBoundary, type MetricChartPoint } from './metricLineChartModel';
 
 export type MetricChartAxis = 'left' | 'right';
 export type MetricAxisDomain = [number | 'auto', number | 'auto'];
@@ -30,6 +30,10 @@ export function resolveMetricAxisDomain(
   scale: MetricChartScale,
   valueDomains: Readonly<Record<string, [number, number] | undefined>> = {},
 ): [number, number] {
+  if (requested[0] !== 'auto' && requested[1] !== 'auto'
+    && requested[1] > requested[0] && (scale === 'linear' || requested[0] > 0)) {
+    return [requested[0], requested[1]];
+  }
   let observedMin = Number.POSITIVE_INFINITY;
   let observedMax = Number.NEGATIVE_INFINITY;
   for (const point of data) {
@@ -58,10 +62,9 @@ export function resolveMetricAxisDomain(
   return [min, max];
 }
 
-function pointX(point: MetricChartPoint, start: number, end: number): number {
+function pointX(time: number, start: number, end: number): number {
   const { left, right } = METRIC_PLOT_BOUNDS;
-  if (end <= start) return (left + right) / 2;
-  const time = Date.parse(point.timestamp);
+  if (end <= start) return (left + METRIC_PLOT_SIZE.width - right) / 2;
   return left + ((time - start) / (end - start)) * (METRIC_PLOT_SIZE.width - left - right);
 }
 
@@ -89,7 +92,7 @@ export function metricChartTimePosition(
   if (!data.length || !Number.isFinite(Date.parse(timestamp))) return undefined;
   const { start, end } = resolveTimeDomain(data, timeDomain);
   if (!Number.isFinite(start) || !Number.isFinite(end)) return undefined;
-  return pointX({ timestamp }, start, end);
+  return pointX(Date.parse(timestamp), start, end);
 }
 
 export function metricChartPointPosition(
@@ -104,7 +107,7 @@ export function metricChartPointPosition(
   const value = point[dataKey];
   if (!finiteValue(value) || (valueDomain && (value < valueDomain[0] || value > valueDomain[1])) || (scale === 'log' && value <= 0)) return undefined;
   const { start, end } = resolveTimeDomain(data, timeDomain);
-  return { x: pointX(point, start, end), y: metricAxisY(value, domain, scale) };
+  return { x: pointX(Date.parse(point.timestamp), start, end), y: metricAxisY(value, domain, scale) };
 }
 
 export function metricAxisY(value: number, domain: [number, number], scale: MetricChartScale): number {
@@ -124,27 +127,58 @@ export function buildMetricLinePath(
   scale: MetricChartScale,
   valueDomain?: [number, number],
   timeDomain?: MetricChartTimeDomain,
-): string {
-  if (!data.length) return '';
+  times?: readonly number[],
+) {
   const { start, end } = resolveTimeDomain(data, timeDomain);
-  const commands: string[] = [];
-  let open = false;
-  for (const point of data) {
-    if (point.gapBefore) open = false;
+  const strokes: string[] = [];
+  const areas: string[] = [];
+  const dots: string[] = [];
+  const baseline = METRIC_PLOT_SIZE.height - METRIC_PLOT_BOUNDS.bottom;
+  let segment = '';
+  let singleton = false;
+  let firstX = '';
+  let lastX = '';
+  const finish = () => {
+    if (!segment) return;
+    strokes.push(segment);
+    if (singleton) dots.push(segment + 'h0');
+    else areas.push(`${segment} V${String(baseline)} H${firstX} Z`);
+    segment = '';
+  };
+  for (let i = 0; i < data.length; i++) {
+    const point = data[i];
+    if (!point) continue;
+    if (point.gapBefore) finish();
     const value = point[line.dataKey];
     if (!finiteValue(value) || (valueDomain && (value < valueDomain[0] || value > valueDomain[1])) || (scale === 'log' && value <= 0)) {
-      open = false;
+      finish();
       continue;
     }
-    const x = pointX(point, start, end);
-    const y = metricAxisY(value, domain, scale);
-    commands.push(`${open ? 'L' : 'M'}${x.toFixed(2)},${y.toFixed(2)}`);
-    open = true;
+    lastX = pointX(times?.[i] ?? Date.parse(point.timestamp), start, end).toFixed(2);
+    singleton = !segment;
+    if (singleton) firstX = lastX;
+    segment += `${segment ? ' L' : 'M'}${lastX},${metricAxisY(value, domain, scale).toFixed(2)}`;
   }
-  return commands.join(' ');
+  finish();
+  return { path: strokes.join(' '), area: areas.join(' '), dots: dots.join(' ') };
 }
 
+// Always show both bounds. Auto-ranging often puts the final round number
+// just beneath the maximum, where two labels would occupy the same row.
 export function metricAxisTicks(domain: [number, number], scale: MetricChartScale): number[] {
+  const ticks = axisCandidates(domain, scale);
+  if (ticks.length <= 2) return ticks;
+  const { top, bottom } = METRIC_PLOT_BOUNDS;
+  const height = METRIC_PLOT_SIZE.height - top - bottom;
+  const spacing = height * .12;
+  return ticks.filter((value, index) => {
+    if (index === 0 || index === ticks.length - 1) return true;
+    const y = metricAxisY(value, domain, scale) - top;
+    return y >= spacing && height - y >= spacing;
+  });
+}
+
+function axisCandidates(domain: [number, number], scale: MetricChartScale): number[] {
   const [min, max] = domain;
   if (scale === 'linear') {
     const span = max - min;
@@ -186,39 +220,13 @@ export function metricChartTimeTicks(
   }));
 }
 
-/** Find the nearest observation in the chronological, dated series used by the chart. */
-export function nearestMetricSample(data: readonly MetricChartPoint[], timestamp: number): MetricChartPoint | undefined {
-  if (!data.length || !Number.isFinite(timestamp)) return undefined;
-  let low = 0;
-  let high = data.length;
-  while (low < high) {
-    const middle = low + Math.floor((high - low) / 2);
-    const time = Date.parse(data[middle]?.timestamp ?? '');
-    if (!Number.isFinite(time)) return nearestMetricSampleLinear(data, timestamp);
-    if (time < timestamp) low = middle + 1;
-    else high = middle;
-  }
-
-  const after = data[low];
-  const before = data[low - 1];
-  if (!before) return after;
-  if (!after) return before;
-  const beforeTime = Date.parse(before.timestamp);
-  const afterTime = Date.parse(after.timestamp);
-  if (!Number.isFinite(beforeTime) || !Number.isFinite(afterTime)) return nearestMetricSampleLinear(data, timestamp);
-  return timestamp - beforeTime <= afterTime - timestamp ? before : after;
-}
-
-function nearestMetricSampleLinear(data: readonly MetricChartPoint[], timestamp: number): MetricChartPoint | undefined {
-  let nearest: MetricChartPoint | undefined;
-  let distance = Number.POSITIVE_INFINITY;
-  for (const point of data) {
-    const time = Date.parse(point.timestamp);
-    const nextDistance = Math.abs(time - timestamp);
-    if (Number.isFinite(time) && nextDistance < distance) {
-      nearest = point;
-      distance = nextDistance;
-    }
-  }
-  return nearest;
+/** Use the earlier observation when two samples are equidistant. */
+export function nearestMetricSample(times: readonly number[], target: number): number {
+  if (!times.length || !Number.isFinite(target)) return -1;
+  const index = sampleBoundary(times, target);
+  if (index === 0) return 0;
+  const before = times[index - 1] ?? -Infinity;
+  const after = times[index] ?? Infinity;
+  if (target - before <= after - target) return index - 1;
+  return index;
 }

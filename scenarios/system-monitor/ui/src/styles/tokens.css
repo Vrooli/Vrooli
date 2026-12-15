@@ -10,21 +10,21 @@
 
 /* ═══════════════════════════════════════════════════════════
    DARK THEME (default)
-   Graphite work surface; sea-glass teal is reserved for action and focus.
+   Navy work surface; sea-glass teal is reserved for action and focus.
    ═══════════════════════════════════════════════════════════ */
 :root,
 [data-theme="dark"] {
-  --color-primary: #79ddce;
+  --color-primary: #5ce9d3;
   --color-primary-hover: #93e9dc;
-  --color-accent-subtle: rgba(121, 221, 206, 0.1);
+  --color-accent-subtle: rgba(92, 233, 211, 0.1);
   --color-primary-text: #102420;
 
   /* ── Backgrounds ── */
-  --color-background: #101419;
-  --color-surface-muted: #171c22;
-  --color-surface: #171c22;
-  --color-surface-raised: #22282f;
-  --color-surface-hover: #293139;
+  --color-background: #090f18;
+  --color-surface-muted: #101b29;
+  --color-surface: #101b29;
+  --color-surface-raised: #152334;
+  --color-surface-hover: #1b3044;
 
   /* ── Borders ── */
   --color-border: rgba(224, 232, 236, 0.1);
@@ -32,28 +32,32 @@
   --color-focus: var(--color-primary);
 
   /* ── Text ── */
-  --color-foreground: #dce3e7;
-  --color-text-secondary: #aab5bc;
-  --color-text-muted: #8b99a2;
-  --color-text-heading: #f1f4f6;
-  --color-text-inverse: #101419;
+  --color-foreground: #e2edff;
+  --color-text-secondary: #a9bbd2;
+  --color-text-muted: #96aac4;
+  --color-text-heading: #f1f6ff;
+  --color-text-inverse: #090f18;
 
   /* ── Semantic status ── */
   --color-success: #78d2a5;
   --color-success-muted: rgba(120, 210, 165, 0.1);
   --color-success-foreground: #8be0b4;
-  --color-warning: #edbd70;
+  --color-warning: #ffaf54;
   --color-warning-subtle: rgba(237, 189, 112, 0.1);
   --color-warning-foreground: #f2ca8d;
   --color-danger: #ee8c83;
   --color-danger-subtle: rgba(238, 140, 131, 0.1);
   --color-danger-foreground: #ffa69e;
   --color-info: #a6bde2;
+  --color-gpu: #bba4ff;
+  --focus-blue: #57bdff;
+  --focus-disk: #78baff;
+  --focus-network: #55deff;
   --color-info-muted: rgba(166, 189, 226, 0.1);
   --color-info-foreground: #c3d4ef;
 
   /* ── Focus ── */
-  --focus-ring: 0 0 0 3px rgba(121, 221, 206, 0.36);
+  --focus-ring: 0 0 0 3px rgba(92, 233, 211, 0.36);
 
   /* ── Overlays ── */
   --overlay-backdrop: rgba(5, 8, 10, 0.76);
@@ -66,7 +70,7 @@
   --elev-modal: 0 20px 48px rgba(0, 0, 0, 0.42);
 
   /* ── Scrollbar ── */
-  --scrollbar-track: #171c22;
+  --scrollbar-track: #101b29;
   --scrollbar-thumb: #414b55;
   --scrollbar-thumb-hover: #59656f;
 
@@ -123,6 +127,10 @@
   --color-danger-subtle: rgba(160, 62, 58, 0.08);
   --color-danger-foreground: #913632;
   --color-info: #4f6096;
+  --color-gpu: #6445ac;
+  --focus-blue: #1371b4;
+  --focus-disk: #1667b0;
+  --focus-network: #007797;
   --color-info-muted: rgba(79, 96, 150, 0.08);
   --color-info-foreground: #465684;
 

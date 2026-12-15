@@ -67,7 +67,34 @@ describe('DiskDetailView', () => {
     mocks.protoFetch.mockResolvedValue(diskResponse);
   });
 
+  it('reads only volume health until a directory scan is requested', async () => {
+    mocks.protoFetch.mockResolvedValueOnce({ ...diskResponse, depth: 0, topDirectories: [], largestFiles: [] });
+    render(<DiskDetailView detailedMetrics={detailedMetrics} storageIO={storageIO} metricHistory={history} onBack={vi.fn()} />);
+    expect(await screen.findByText('Volumes · 3')).toBeInTheDocument();
+    expect(mocks.protoFetch.mock.calls[0]?.[0]).toBe('/metrics/disk/details?mount=%2F&volumes_only=true');
+    expect(window.location.search).not.toContain('disk_depth');
+    expect(screen.queryByText('Top directories')).toBeNull();
+    expect(screen.queryByText('Largest files')).toBeNull();
+    await openSection('Directory scan');
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '3' } });
+    expect(mocks.protoFetch).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Scan directories' }));
+    await screen.findByRole('button', { name: 'Refresh Scan' });
+    expect(mocks.protoFetch.mock.calls[1]?.[0]).toBe('/metrics/disk/details?mount=%2F&depth=3&limit=8');
+    await openSection('Top directories');
+    expect(screen.getByText('/var')).toBeVisible();
+  });
+
+  it('retries inventory failures without starting a scan', async () => {
+    mocks.protoFetch.mockRejectedValueOnce(new Error('Volume read failed'));
+    render(<DiskDetailView detailedMetrics={null} metricHistory={null} onBack={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry volumes' }));
+    expect(await screen.findByText('Volumes · 3')).toBeVisible();
+    expect(mocks.protoFetch.mock.calls[1]?.[0]).toContain('volumes_only=true');
+  });
+
   it('renders disk evidence, mounted volumes, analysis controls, and scan results', async () => {
+    window.history.replaceState({}, '', '?disk_depth=2');
     const onBack = vi.fn();
     render(<DiskDetailView detailedMetrics={detailedMetrics} storageIO={storageIO} metricHistory={history} onBack={onBack} />);
     expect(Array.from(document.querySelectorAll('[data-detail-section]')).slice(0, 3).map(section => section.getAttribute('data-detail-section')))
@@ -235,6 +262,7 @@ describe('DiskDetailView', () => {
   });
 
   it('does not report a healthy empty scan when filesystem attribution is unavailable', async () => {
+    window.history.replaceState({}, '', '?disk_depth=2');
     mocks.protoFetch.mockResolvedValue({
       ...diskResponse,
       topDirectories: [],
@@ -283,6 +311,7 @@ describe('DiskDetailView', () => {
   });
 
   it('keeps the last successful mount results and retries only the failed mount scan', async () => {
+    window.history.replaceState({}, '', '?disk_depth=2');
     const recovered = {
       ...diskResponse,
       activeMount: '/data',
@@ -312,6 +341,7 @@ describe('DiskDetailView', () => {
   });
 
   it('cancels an in-flight mount walk while retaining the last successful results', async () => {
+    window.history.replaceState({}, '', '?disk_depth=2');
     let scanSignal: AbortSignal | undefined;
     const recovered = { ...diskResponse, activeMount: '/data', topDirectories: [{ path: '/data/cache', sizeHuman: '1 GiB' }] };
     mocks.protoFetch
@@ -392,6 +422,7 @@ describe('DiskDetailView', () => {
   });
 
   it('ends a stalled scan at the shared deadline and exposes the retry action', async () => {
+    window.history.replaceState({}, '', '?disk_depth=2');
     render(<DiskDetailView detailedMetrics={detailedMetrics} storageIO={storageIO} metricHistory={history} onBack={vi.fn()} />);
     expect(await screen.findByText('Volumes · 3')).toBeInTheDocument();
     await openSection('Directory scan');
@@ -400,7 +431,7 @@ describe('DiskDetailView', () => {
     vi.useFakeTimers();
     try {
       fireEvent.click(screen.getByRole('button', { name: 'Refresh Scan' }));
-      expect(screen.getByRole('button', { name: 'Scanning...' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Scanning…' })).toBeDisabled();
       await act(async () => { await vi.advanceTimersByTimeAsync(REQUEST_DEADLINE_MS); });
 
       expect(screen.getByRole('alert')).toHaveTextContent('Request timed out');

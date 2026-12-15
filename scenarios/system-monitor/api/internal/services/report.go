@@ -146,7 +146,7 @@ func (s *ReportService) GenerateReport(ctx context.Context, reportType string) (
 		timeRange.StartTime.Format("January 2, 2006 3:04 PM MST"),
 		timeRange.EndTime.Format("January 2, 2006 3:04 PM MST"))
 
-	currentVRAM := models.CurrentVRAMSnapshot{Status: "unavailable", ObservedAt: s.clock.Now(), Interpretation: "Device used/free are live observations; claim bytes are capacity reservations and must not be added to observed use."}
+	currentVRAM := models.CurrentVRAMSnapshot{Status: "unavailable", ObservedAt: s.clock.Now(), Interpretation: "Used is measured on the device. Free is broker headroom after accounting for reservations. Reservations can overlap measured use."}
 	if s.currentVRAMSource != nil {
 		if overview, err := s.currentVRAMSource.Overview(ctx); err != nil {
 			currentVRAM.Warnings = []string{err.Error()}
@@ -157,6 +157,9 @@ func (s *ReportService) GenerateReport(ctx context.Context, reportType string) (
 				currentVRAM.Status = "partial"
 			}
 			for _, gpu := range overview.GPUs {
+				if gpu.TotalBytes == nil || gpu.UsedBytes == nil || gpu.FreeBytes == nil || gpu.ClaimedBytes == nil {
+					currentVRAM.Status = "partial"
+				}
 				currentVRAM.Devices = append(currentVRAM.Devices, models.CurrentVRAMDevice{Index: gpu.Index, Name: gpu.Name, TotalBytes: gpu.TotalBytes, UsedBytes: gpu.UsedBytes, FreeBytes: gpu.FreeBytes, ClaimedBytes: gpu.ClaimedBytes})
 			}
 			for _, claim := range overview.Claims {

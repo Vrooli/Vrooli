@@ -160,10 +160,17 @@ func TestAlertEvaluatorStopContextAndIdempotentStart(t *testing.T) {
 	}
 }
 
-// pass advances the clock and runs one evaluation, keeping the metric
+// pass advances through regular evaluation ticks, keeping the metric
 // snapshot fresh so the snapshot rule stays clear.
 func (h *evaluatorHarness) pass(t *testing.T, advance time.Duration) {
 	t.Helper()
+	for interval := h.eval.EvaluationInterval(); advance > interval; advance -= interval {
+		h.tick(interval)
+	}
+	h.tick(advance)
+}
+
+func (h *evaluatorHarness) tick(advance time.Duration) {
 	h.clock.Advance(advance)
 	h.source.mu.Lock()
 	if h.source.metrics != nil {
@@ -735,8 +742,10 @@ func TestAlertEvaluatorDoesNotResolveOpenSnapshotAlertWhenTimestampDisappears(t 
 	h.source.metrics = &models.MetricsResponse{Timestamp: start.Add(-5 * time.Minute)}
 	h.source.mu.Unlock()
 	h.eval.RunOnce(context.Background())
-	h.clock.Advance(5 * time.Minute)
-	h.eval.RunOnce(context.Background())
+	for elapsed := time.Duration(0); elapsed < 5*time.Minute; elapsed += 20 * time.Second {
+		h.clock.Advance(20 * time.Second)
+		h.eval.RunOnce(context.Background())
+	}
 	if got := h.open(t, RuleMetricsSnapshot); len(got) != 1 {
 		t.Fatalf("stale snapshot alerts = %d, want one open alert", len(got))
 	}
@@ -894,5 +903,156 @@ func TestAnomalyEscalator_RecordsAnomalyAndTaggedInvestigationRun(t *testing.T) 
 	}
 	if len(events) != 1 || events[0].ResolvedAt == nil || events[0].Details["alert_id"] != alert.ID {
 		t.Fatalf("anomaly events = %+v, want one resolved event linked to the alert", events)
+	}
+}
+
+func TestAlertEvaluatorWarningFollowsAppliedSettings(t *testing.T) {
+	h := newEvaluatorHarness(t, cpuUsageRule{})
+	h.source.setCPU(20, h.clock.Now())
+	h.pass(t, 0)
+	if got := h.eval.RuleStatuses()[0]; got.WarningPercent != 85 || got.ConditionActive {
+		t.Fatalf("clear CPU should retain the evaluated boundary: %+v", got)
+	}
+	settings := h.settings.GetSettings()
+	settings.CPUThreshold = 72.5
+	if err := h.settings.UpdateSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.eval.RuleStatuses()[0].WarningPercent; got != 85 {
+		t.Fatalf("unevaluated settings leaked: %v", got)
+	}
+	h.source.setCPU(99, h.clock.Now())
+	h.pass(t, time.Minute)
+	if got := h.eval.RuleStatuses()[0]; got.WarningPercent != 72.5 || !got.ConditionActive {
+		t.Fatalf("critical CPU lost its warning boundary: %+v", got)
+	}
+}
+
+func TestAlertContinuityBreaksAcrossSilenceAndPause(t *testing.T) {
+	for _, pause := range []bool{false, true} {
+		name := "missing passes"
+		if pause {
+			name = "paused"
+		}
+		t.Run(name, func(t *testing.T) {
+			h := newEvaluatorHarness(t, cpuUsageRule{})
+			breakWindow := func() {
+				if pause {
+					if err := h.settings.SetActive(false); err != nil {
+						t.Fatal(err)
+					}
+					h.pass(t, 10*time.Second)
+					if err := h.settings.SetActive(true); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					h.clock.Advance(6 * time.Minute)
+				}
+				h.pass(t, 20*time.Second)
+			}
+			h.source.setCPU(90, h.clock.Now())
+			h.pass(t, 0)
+			h.pass(t, 280*time.Second)
+			breakWindow()
+			if len(h.open(t, RuleCPUUsage)) != 0 {
+				t.Fatal("silence counted toward opening")
+			}
+			h.pass(t, 5*time.Minute)
+			opened := h.open(t, RuleCPUUsage)
+			if len(opened) != 1 {
+				t.Fatalf("expected one incident after fresh evidence, got %d", len(opened))
+			}
+			h.source.setCPU(10, h.clock.Now())
+			h.pass(t, 20*time.Second)
+			h.pass(t, 280*time.Second)
+			breakWindow()
+			if active := h.open(t, RuleCPUUsage); len(active) != 1 || active[0].ID != opened[0].ID {
+				t.Fatal("silence counted toward recovery")
+			}
+			since := h.clock.Now()
+			h.pass(t, 5*time.Minute)
+			closed, err := h.repo.GetAlert(context.Background(), opened[0].ID)
+			if err != nil || closed.ResolvedAt == nil || closed.Details["clear_since"] != since.UTC().Format(time.RFC3339Nano) {
+				t.Fatalf("missing sustained clearance evidence: %+v err=%v", closed, err)
+			}
+			h.source.setCPU(90, h.clock.Now())
+			h.pass(t, 20*time.Second)
+			h.pass(t, 5*time.Minute)
+			if next := h.open(t, RuleCPUUsage); len(next) != 1 || next[0].ID == closed.ID {
+				t.Fatal("relapse must open a distinct incident")
+			}
+		})
+	}
+}
+
+type faultingAlertRepo struct {
+	repository.AlertRepository
+	failLoad, failResolve bool
+}
+
+func (r *faultingAlertRepo) ListAlerts(ctx context.Context, filter repository.AlertFilter) ([]*models.Alert, error) {
+	if r.failLoad {
+		return nil, errors.New("load failed")
+	}
+	return r.AlertRepository.ListAlerts(ctx, filter)
+}
+func (r *faultingAlertRepo) UpdateAlert(ctx context.Context, alert *models.Alert) error {
+	if alert.ResolvedAt != nil && r.failResolve {
+		return errors.New("write failed")
+	}
+	return r.AlertRepository.UpdateAlert(ctx, alert)
+}
+func TestAlertPersistenceFailureDoesNotLoseOpenIdentity(t *testing.T) {
+	h := newEvaluatorHarness(t, cpuUsageRule{})
+	repo := &faultingAlertRepo{AlertRepository: h.repo, failLoad: true}
+	h.eval.repo = repo
+	h.source.setCPU(90, h.clock.Now())
+	h.pass(t, 0)
+	h.pass(t, 5*time.Minute)
+	if len(h.open(t, RuleCPUUsage)) != 0 || !h.eval.EvaluatedAt().IsZero() {
+		t.Fatal("evaluated without restoring open identities")
+	}
+	repo.failLoad = false
+	h.pass(t, 20*time.Second)
+	h.pass(t, 5*time.Minute)
+	if len(h.open(t, RuleCPUUsage)) != 1 {
+		t.Fatal("missing open incident")
+	}
+	h.source.setCPU(10, h.clock.Now())
+	repo.failResolve = true
+	h.pass(t, 20*time.Second)
+	h.pass(t, 5*time.Minute)
+	if len(h.open(t, RuleCPUUsage)) != 1 {
+		t.Fatal("failed write cleared alert")
+	}
+	repo.failResolve = false
+	h.pass(t, 20*time.Second)
+	if len(h.open(t, RuleCPUUsage)) != 0 {
+		t.Fatal("failed resolution was forgotten")
+	}
+}
+
+func TestAlertEvaluationGapRequiresNewCriticalWindowButPreservesCriticalIdentity(t *testing.T) {
+	h := newEvaluatorHarness(t, cpuUsageRule{})
+	h.source.setCPU(90, h.clock.Now())
+	h.pass(t, 0)
+	h.pass(t, 5*time.Minute)
+	opened := h.open(t, RuleCPUUsage)
+	if len(opened) != 1 {
+		t.Fatal("missing initial warning")
+	}
+	h.source.setCPU(99, h.clock.Now())
+	h.pass(t, 20*time.Second)
+	h.pass(t, 4*time.Minute)
+	h.clock.Advance(time.Minute)
+	h.pass(t, 0)
+	if got := h.open(t, RuleCPUUsage); len(got) != 1 || got[0].Severity != SeverityWarning || h.escalator.count() != 0 {
+		t.Fatal("escalated across an evidence gap")
+	}
+	h.pass(t, 5*time.Minute)
+	h.clock.Advance(time.Minute)
+	h.pass(t, 0)
+	if got := h.open(t, RuleCPUUsage); len(got) != 1 || got[0].ID != opened[0].ID || got[0].Severity != SeverityCritical || h.escalator.count() != 1 {
+		t.Fatal("gap downgraded or duplicated a still-critical incident")
 	}
 }

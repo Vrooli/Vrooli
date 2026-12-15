@@ -468,6 +468,16 @@ type DiskUsageEntry struct {
 	Category  string `json:"category,omitempty"`
 }
 
+// DiskDetailRequest selects either a volume snapshot or bounded attribution.
+// VolumesOnly takes precedence over every scan option, including IncludeFiles.
+type DiskDetailRequest struct {
+	Mount        string
+	Depth        int
+	Limit        int
+	IncludeFiles bool
+	VolumesOnly  bool
+}
+
 // DiskDetailResponse aggregates disk usage insights for the UI
 type DiskDetailResponse struct {
 	Partitions     []DiskPartitionInfo `json:"partitions"`
@@ -668,3 +678,14 @@ type StorageIOInfo struct {
 	ReadMBPerSec    float64     `json:"read_mb_per_sec"`
 	WriteMBPerSec   float64     `json:"write_mb_per_sec"`
 }
+
+// TimelineView selects an opt-in history projection. The zero value preserves
+// the full response used by existing clients and reports.
+type TimelineView string
+
+const (
+	TimelineFull    TimelineView = ""
+	TimelineFleet   TimelineView = "fleet"
+	TimelineChart   TimelineView = "chart"
+	TimelineNetwork TimelineView = "network"
+)

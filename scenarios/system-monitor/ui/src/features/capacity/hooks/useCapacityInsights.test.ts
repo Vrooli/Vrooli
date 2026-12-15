@@ -1,6 +1,6 @@
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useCapacityInsights } from './useCapacityInsights';
+import { useCapacityInsights, useWorkloads } from './useCapacityInsights';
 
 const mocks = vi.hoisted(() => ({ fetchCapacityUsage: vi.fn(), fetchCapacityQueue: vi.fn(), fetchCapacityFootprints: vi.fn(), fetchCapacityConsumers: vi.fn(), usePolling: vi.fn() }));
 vi.mock('../api', () => ({ fetchCapacityUsage: mocks.fetchCapacityUsage, fetchCapacityQueue: mocks.fetchCapacityQueue, fetchCapacityFootprints: mocks.fetchCapacityFootprints, fetchCapacityConsumers: mocks.fetchCapacityConsumers }));
@@ -15,7 +15,7 @@ describe('useCapacityInsights', () => {
     mocks.fetchCapacityUsage.mockResolvedValue({ quietHours: '23:00-07:00', pools: [] });
     mocks.fetchCapacityQueue.mockResolvedValue({ waiting: [], running: [], finished: [] });
     mocks.fetchCapacityFootprints.mockResolvedValue([{ resource: 'ollama', samples: 4n }]);
-    mocks.fetchCapacityConsumers.mockResolvedValue({ units: 2, sort: 'memory', consumers: [] });
+    mocks.fetchCapacityConsumers.mockResolvedValue({ units: 2, sort: 'memory', rankings: [], consumers: [] });
   });
 
   afterEach(() => { vi.useRealTimers(); });
@@ -26,8 +26,7 @@ describe('useCapacityInsights', () => {
     expect(result.current.usage).toEqual({ quietHours: '23:00-07:00', pools: [] });
     expect(result.current.queue).toEqual({ waiting: [], running: [], finished: [] });
     expect(result.current.footprints).toEqual([{ resource: 'ollama', samples: 4n }]);
-    await waitFor(() => { expect(result.current.consumers).toEqual({ units: 2, sort: 'memory', consumers: [] }); });
-    expect(mocks.fetchCapacityConsumers).toHaveBeenCalledWith('memory', expect.any(AbortSignal));
+    expect(mocks.fetchCapacityConsumers).not.toHaveBeenCalled();
     expect(mocks.usePolling).toHaveBeenCalledWith(expect.any(Function), 60_000, true);
   });
 
@@ -57,24 +56,37 @@ describe('useCapacityInsights', () => {
     expect(result.current.usageError).toBeNull();
   });
 
+  it('switches between complete server rankings without sampling again', async () => {
+    mocks.fetchCapacityConsumers.mockResolvedValue({ sort: 'memory', consumers: [{ name: 'largest' }],
+      rankings: [{ sort: 'cpu', consumers: [{ name: 'busiest' }] }, { sort: 'tasks', consumers: [{ name: 'most' }] }] });
+    const { result } = renderHook(() => useWorkloads());
+    await waitFor(() => { expect(result.current.consumers?.sort).toBe('memory'); });
+    for (const order of ['cpu', 'tasks', 'memory'] as const) {
+      act(() => { result.current.chooseConsumersOrder(order); });
+      expect(result.current.consumersOrder).toBe(order);
+      expect(result.current.consumers?.consumers[0]?.name).toBe('largest');
+    }
+    expect(mocks.fetchCapacityConsumers).toHaveBeenCalledTimes(1);
+  });
+
   it('re-reads only the units, in the order chosen, and keeps polling in that order', async () => {
-    const { result } = renderHook(() => useCapacityInsights());
+    const { result } = renderHook(() => useWorkloads());
     await waitFor(() => { expect(result.current.consumers).not.toBeNull(); });
     expect(result.current.consumersOrder).toBe('memory');
 
-    mocks.fetchCapacityConsumers.mockResolvedValue({ units: 2, sort: 'cpu', consumers: [] });
+    mocks.fetchCapacityConsumers.mockResolvedValue({ units: 2, sort: 'cpu', rankings: [], consumers: [] });
     act(() => { result.current.chooseConsumersOrder('cpu'); });
     expect(result.current.consumersOrder).toBe('cpu');
     await waitFor(() => { expect(result.current.consumers?.sort).toBe('cpu'); });
     expect(mocks.fetchCapacityConsumers).toHaveBeenLastCalledWith('cpu', expect.any(AbortSignal));
-    expect(mocks.fetchCapacityUsage).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchCapacityUsage).not.toHaveBeenCalled();
 
     await act(async () => { await result.current.refresh(); });
     expect(mocks.fetchCapacityConsumers).toHaveBeenLastCalledWith('cpu', expect.any(AbortSignal));
   });
 
   it('reports a failed units read on its own and keeps the last good reading', async () => {
-    const { result } = renderHook(() => useCapacityInsights());
+    const { result } = renderHook(() => useWorkloads());
     await waitFor(() => { expect(result.current.consumers).not.toBeNull(); });
 
     mocks.fetchCapacityConsumers.mockRejectedValueOnce(new Error('host units unreadable'));
@@ -82,7 +94,7 @@ describe('useCapacityInsights', () => {
     expect(result.current.consumersError).toBe('host units unreadable');
     expect(result.current.consumers?.units).toBe(2);
     expect(result.current.isConsumersLoading).toBe(false);
-    expect(result.current.usageError).toBeNull();
+    expect(mocks.fetchCapacityQueue).not.toHaveBeenCalled();
 
     await act(async () => { await result.current.refresh(); });
     expect(result.current.consumersError).toBeNull();
@@ -97,13 +109,14 @@ describe('useCapacityInsights', () => {
     mocks.fetchCapacityConsumers.mockImplementation(stalled);
     const { result } = renderHook(() => useCapacityInsights());
 
+    const workloads = renderHook(() => useWorkloads());
     await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
 
     expect(result.current.isLoading).toBe(false);
-    expect(result.current.isConsumersLoading).toBe(false);
+    expect(workloads.result.current.isConsumersLoading).toBe(false);
     expect(result.current.usageError).toBe('Request timed out');
     expect(result.current.queueError).toBe('Request timed out');
     expect(result.current.footprintsError).toBe('Request timed out');
-    expect(result.current.consumersError).toBe('Request timed out');
+    expect(workloads.result.current.consumersError).toBe('Request timed out');
   });
 });

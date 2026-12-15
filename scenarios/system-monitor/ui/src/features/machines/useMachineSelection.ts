@@ -11,28 +11,10 @@ export function useMachineSelection() {
   const location = useLocation();
   const navigate = useNavigate();
   const selectedMachineID = new URLSearchParams(location.search).get('machine') ?? '';
-  const [machines, setMachines] = useState<Machine[]>([]);
-  const [discovery, setDiscovery] = useState<DiscoveryState>('loading');
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let current = true;
-    const controller = new AbortController();
-    setDiscovery('loading');
-    void requestWithDeadline(controller, fetchMachines).then(result => {
-      if (!current || result.kind === 'aborted') return;
-      if (result.kind === 'timeout') {
-        setDiscovery('error');
-        return;
-      }
-      setMachines(result.value);
-      setDiscovery('ready');
-    }).catch(() => {
-      if (current) setDiscovery('error');
-    });
-    return () => { current = false; controller.abort(); };
-  }, [attempt]);
-
+  const fleet = location.pathname === '/fleet';
+  const { machines, discovery: state, retryDiscovery } = useMachineInventory(
+    selectedMachineID, fleet, Boolean(selectedMachineID) || location.pathname === '/plan' || fleet,
+  );
   const selectMachine = useCallback((machineID: string) => {
     const next = new URLSearchParams(location.search);
     if (machineID) next.set('machine', machineID);
@@ -44,17 +26,70 @@ export function useMachineSelection() {
       hash: location.hash,
     });
   }, [location.hash, location.pathname, location.search, navigate]);
+  return {
+    selectedMachineID,
+    selectedMachine: state === 'ready' ? machines.find(machine => machine.id === selectedMachineID) : undefined,
+    machines,
+    discovery: state,
+    retryDiscovery,
+    selectMachine,
+  };
+}
+
+/** Only Fleet and the billing panel request owner-scoped rental terms. */
+export function useMachineInventory(selectedMachineID: string, fleet: boolean, watchInventory: boolean) {
+  const [machines, setMachines] = useState<Machine[]>([]);
+  const [discovery, setDiscovery] = useState<DiscoveryState>('loading');
+  const scope = JSON.stringify([selectedMachineID, fleet]);
+  const [verifiedScope, setVerifiedScope] = useState(scope);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (fleet && document.visibilityState !== 'visible') return;
+    let current = true;
+    const controller = new AbortController();
+    void requestWithDeadline(controller, signal => fetchMachines(signal, fleet)).then(result => {
+      if (!current || result.kind === 'aborted' || (fleet && document.visibilityState !== 'visible')) return;
+      setVerifiedScope(scope);
+      if (result.kind === 'timeout') {
+        setDiscovery('error');
+        return;
+      }
+      setMachines(result.value);
+      setDiscovery('ready');
+    }).catch(() => {
+      if (current) { setVerifiedScope(scope); setDiscovery('error'); }
+    });
+    return () => { current = false; controller.abort(); };
+  }, [attempt, scope, fleet]);
+
+  // Revalidate the shared inventory, never poll each machine. Background
+  // reads preserve the current selection until discovery settles.
+  useEffect(() => {
+    if (!watchInventory) return;
+    const recheck = () => {
+      if (document.visibilityState === 'visible') setAttempt(value => value + 1);
+    };
+    const timer = window.setInterval(recheck, 60_000);
+    // Invalidate the request as well as its result. A late response from
+    // the previous owner must never repopulate a hidden or restored page.
+    const visibility = () => {
+      if (!fleet) { recheck(); return; }
+      setMachines(rows => rows.map(({ rental: _rental, ...machine }) => machine));
+      setAttempt(value => value + 1);
+    };
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, [watchInventory, fleet]);
+
   const retryDiscovery = useCallback(() => {
     setDiscovery('loading');
     setAttempt(value => value + 1);
   }, []);
 
-  return {
-    selectedMachineID,
-    selectedMachine: machines.find(machine => machine.id === selectedMachineID),
-    machines,
-    discovery,
-    retryDiscovery,
-    selectMachine,
-  };
+  const state = verifiedScope === scope ? discovery : 'loading';
+  return { machines, discovery: state, retryDiscovery };
 }

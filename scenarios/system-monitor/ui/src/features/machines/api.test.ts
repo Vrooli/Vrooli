@@ -29,3 +29,32 @@ describe('parseMachineList', () => {
     expect(() => parseMachineList([{ id: 'node-a' }])).toThrow('machine.name must be a string');
   });
 });
+
+describe('fleet rental terms', () => {
+  const machine = { id: 'mini', name: 'Mini', status: 'online', online: true, heartbeat_fresh: true, dispatchable: true };
+  const rental = { provider: 'hetzner', region: 'fsn1', currency: 'EUR', monthly_minor: 599, tax_basis: 'pre-tax',
+    price_observed_at: '2025-10-31T12:00:00Z', cleanup_due_at: '2025-11-01T12:00:00Z' };
+  it('keeps a scheduled deadline only for a managed rental', () => {
+    const [managed, linked] = parseMachineList([{ ...machine, rental }, { ...machine, rental: { ...rental, provider: 'adopted-vps' } }]);
+    expect(managed?.rental).toEqual(rental);
+    expect(linked?.rental?.monthly_minor).toBe(599);
+    expect(linked?.rental?.cleanup_due_at).toBeUndefined();
+    expect(linked?.rental?.region).toBeUndefined();
+  });
+  it('preserves DigitalOcean terms only with a verified cleanup deadline', () => {
+    const terms = { ...rental, provider: 'digitalocean', region: 'nyc3', currency: 'USD' };
+    const [active, incomplete] = parseMachineList([
+      { ...machine, rental: terms }, { ...machine, rental: { ...terms, cleanup_due_at: undefined } },
+    ]);
+    expect(active?.rental).toEqual(terms);
+    expect(incomplete?.rental).toBeUndefined();
+  });
+  it('leaves monitoring usable when cost or deadline evidence is ambiguous', () => {
+    for (const change of [{ monthly_minor: 0 }, { monthly_minor: 2.1 }, { currency: '$' }, { cleanup_due_at: 'unknown' },
+      { tax_basis: null }, { provider: 'unknown' }, { price_observed_at: '2099-01-01T00:00:00Z' }]) {
+      const [row] = parseMachineList([{ ...machine, rental: { ...rental, ...change } }]);
+      expect(row?.id).toBe('mini');
+      expect(row?.rental).toBeUndefined();
+    }
+  });
+});

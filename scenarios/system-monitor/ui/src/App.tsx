@@ -1,16 +1,16 @@
 // DOC: docs/concepts/ARCHITECTURE.md#ui
-import { lazy, startTransition, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, startTransition, Suspense, useEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
-import { BrowserRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { getProxyInfo } from '@vrooli/api-base/client/detect';
-import { Activity, BarChart, Code2, FileText, HardDrive, Search } from 'lucide-react';
-import { AppShell } from '@vrooli/react-component-library/AppShell/2';
 import { Spinner } from '@vrooli/react-component-library/Spinner/1';
+import { VegaShell } from './shared/components/VegaShell';
+import { readingBinding } from './features/machines/presence';
 import { useMachineSelection } from './features/machines/useMachineSelection';
 import { Header } from './shared/components/Header';
 import type { WorkspaceId } from './features/monitoring/model/deferredWorkspace';
 import { useDeferredWorkspace } from './features/monitoring/hooks/useDeferredWorkspace';
-import { readMetricNavigationState } from './features/metrics/navigationState';
+import { readMetricNavigationState, wantsPacketHistory } from './features/metrics/navigationState';
 import { MetricNavigationContext } from './features/metrics/components/MetricNavigationContext';
 import { SystemMonitorErrorBoundary } from './shared/components/SystemMonitorErrorBoundary';
 import { RouteBoundary, RouteContentBoundary } from './shared/components/RouteBoundary';
@@ -58,6 +58,10 @@ const loadInvestigationScriptsPage = () => import('./features/investigations/pag
 const loadForensicsPage = () => import('./features/forensics/pages/ForensicsPage').then(m => ({ default: m.ForensicsPage }));
 const loadLogsPage = () => import('./features/logs/pages/LogsPage').then(m => ({ default: m.LogsPage }));
 const loadCapacityPage = () => import('./features/capacity/pages/CapacityPage').then(m => ({ default: m.CapacityPage }));
+const loadIncidentsPage = () => import('./features/monitoring/pages/IncidentsPage').then(m => ({ default: m.IncidentsPage }));
+const IncidentsPage = lazy(loadIncidentsPage);
+const WorkloadsPage = lazy(() => import('./features/capacity/pages/CapacityPage').then(m => ({ default: m.WorkloadsPage })));
+const HistoryPage = lazy(() => import('./features/capacity/pages/CapacityPage').then(m => ({ default: m.HistoryPage })));
 const ReportsPanel = lazy(loadReportsPanel);
 const OverviewPage = lazy(loadOverviewPage);
 const MetricDetailRoutes = lazy(() => loadMetricDetailRoutes().then(module => ({ default: module.MetricDetailRoutes })));
@@ -65,6 +69,7 @@ const Terminal = lazy(() => import('./shared/components/Terminal').then(m => ({ 
 const InvestigationScriptsPage = lazy(loadInvestigationScriptsPage);
 const ForensicsPage = lazy(loadForensicsPage);
 const LogsPage = lazy(loadLogsPage);
+const FleetPage = lazy(() => import('./features/machines/FleetPage'));
 const CapacityPage = lazy(loadCapacityPage);
 const ModalsContainer = lazy(() => import('./features/investigations/modals/ModalsContainer').then(m => ({ default: m.ModalsContainer })));
 const SystemSettingsModal = lazy(() => import('./features/settings/components/SystemSettingsModal').then(m => ({ default: m.SystemSettingsModal })));
@@ -74,7 +79,10 @@ const navigationChunks: Record<string, () => Promise<unknown>> = {
   metrics: loadMetricDetailRoutes,
   forensics: loadForensicsPage,
   logs: loadLogsPage,
-  capacity: loadCapacityPage,
+  plan: loadCapacityPage,
+  history: loadCapacityPage,
+  workloads: loadCapacityPage,
+  incidents: loadIncidentsPage,
   scripts: loadInvestigationScriptsPage,
   reports: loadReportsPanel,
 };
@@ -86,7 +94,7 @@ function preloadNavigation(id: string) {
 
 function preloadMetricDetail(type: CardType) {
   void loadMetricDetailRoutes()
-    .then(module => module.preloadMetricDetail(type))
+    .then<unknown>(module => module.preloadMetricDetail(type))
     .catch(() => undefined);
 }
 
@@ -142,7 +150,7 @@ function AppContent() {
   const navigate = useNavigate();
   const location = useLocation();
   const navigationState = readMetricNavigationState(location.state);
-  const overviewReturn = useRef<{ subject: string; scrollY: number; focusName?: string; focusAlertId?: string } | null>(null);
+  const inspectionReturn = useRef<{ path: string; subject: string; scrollY: number; focusName?: string; focusAlertId?: string } | null>(null);
   const [incidentInvestigationNote, setIncidentInvestigationNote] = useState<string | null>(null);
   const [expandedPanels, setExpandedPanels] = useState<Set<PanelType>>(() => new Set());
   const [terminalVisible, setTerminalVisible] = useState(false);
@@ -159,32 +167,15 @@ function AppContent() {
   const { state: deferredWorkspaceState, announcement: workspaceAnnouncement, open: openDeferredWorkspace,
     mounted: workspaceMounted, failed: workspaceFailed } = deferredWorkspace;
   const subjectSearch = selectedMachineID ? `?${new URLSearchParams({ machine: selectedMachineID }).toString()}` : '';
-  const proxyInfo = getProxyInfo();
-  const logoBase = (proxyInfo?.primary.path ?? proxyInfo?.basePath ?? '').replace(/\/+$/, '');
-  const subjectHref = (path: string) => `${logoBase}${path}${subjectSearch}`;
-  const routeTarget = (href: string) => logoBase && href.startsWith(`${logoBase}/`)
-    ? href.slice(logoBase.length)
-    : href;
   const path = location.pathname;
-  const navItems = useMemo(() => {
-    const href = (route: string) => `${logoBase}${route}${subjectSearch}`;
-    return [
-      { id: 'dashboard', label: 'Overview', shortLabel: 'Overview', href: href('/'), icon: <Activity size={18} />, current: path === '/' || path.startsWith('/metrics/'), testId: 'nav-dashboard' },
-      { id: 'forensics', label: 'Forensics', href: href('/forensics'), icon: <Search size={18} />, current: path.startsWith('/forensics'), testId: 'nav-forensics' },
-      { id: 'logs', label: 'Logs', href: href('/logs'), icon: <FileText size={18} />, current: path.startsWith('/logs'), testId: 'nav-logs' },
-      { id: 'capacity', label: 'Capacity', href: href('/capacity'), icon: <HardDrive size={18} />, current: path.startsWith('/capacity'), testId: 'nav-capacity' },
-      { id: 'scripts', label: 'Scripts', href: href('/scripts'), icon: <Code2 size={18} />, current: path.startsWith('/scripts'), mobile: false, testId: 'nav-scripts' },
-      { id: 'reports', label: 'Reports', href: href('/reports'), icon: <BarChart size={18} />, current: path.startsWith('/reports'), mobile: false, testId: 'nav-reports' },
-    ] as const;
-  }, [logoBase, path, subjectSearch]);
   useEffect(() => {
-    if (location.pathname !== '/' || !overviewReturn.current) return;
-    const context = overviewReturn.current;
-    overviewReturn.current = null;
-    if (context.subject !== selectedMachineID) return;
+    const context = inspectionReturn.current;
+    const returning = context?.path === location.pathname && context.subject === selectedMachineID;
+    if (!location.pathname.startsWith('/metrics/') || context?.subject !== selectedMachineID) inspectionReturn.current = null;
+    if (!returning && location.pathname === '/') return;
     const frame = window.requestAnimationFrame(() => {
-      setAppShellScrollTop(context.scrollY);
-      if (context.focusName) {
+      setAppShellScrollTop(returning ? context.scrollY : 0);
+      if (returning && (context.focusName || context.focusAlertId)) {
         const controls = Array.from(document.querySelectorAll<HTMLElement>('main button, main a'));
         const control = context.focusAlertId ? controls.find(item => item.dataset.alertId === context.focusAlertId) : controls.find(item => controlName(item) === context.focusName);
         control?.focus({ preventScroll: true });
@@ -192,13 +183,6 @@ function AppContent() {
     });
     return () => { window.cancelAnimationFrame(frame); };
   }, [location.pathname, selectedMachineID]);
-  useEffect(() => {
-    if (!location.pathname.startsWith('/metrics/')) return;
-    const frame = window.requestAnimationFrame(() => {
-      setAppShellScrollTop(0);
-    });
-    return () => { window.cancelAnimationFrame(frame); };
-  }, [location.pathname]);
   useEffect(() => {
     const section = location.hash.slice(1);
     if (!section || !location.pathname.startsWith('/metrics/')) return;
@@ -209,30 +193,43 @@ function AppContent() {
   }, [location.hash, location.pathname]);
   const { range, paused } = useTimeRange();
   const viewingRemote = Boolean(selectedMachineID);
-  const monitoringActive = location.pathname === '/' || location.pathname.startsWith('/metrics/');
+  const readsAlerts = path === '/' || (path === '/incidents' && !viewingRemote);
+  const monitoringActive = readsAlerts || location.pathname.startsWith('/metrics/');
   const unknownSubject = viewingRemote && !selectedMachine;
   // Alerts are evaluated and persisted by the API; the dashboard only reads
   // them. They describe the local host, so they are not fetched for a remote
   // subject.
-  const serverAlerts = useServerAlerts(!viewingRemote && !paused && location.pathname === '/');
+  const serverAlerts = useServerAlerts(!viewingRemote && !paused && readsAlerts);
 
   const revealOverviewWorkspace = (id: WorkspaceId, event: ReactMouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    // Commit the fragment through the router. A delayed native hashchange from
+    // the previous click must never reopen an already superseded workspace.
+    event.preventDefault();
+    if (location.hash !== '#' + id) void navigate({ pathname: '/', search: location.search, hash: '#' + id });
     const target = document.getElementById(id);
     const announce = event.detail === 0 && (!target || Boolean(target.querySelector('[aria-busy="true"]')));
     openDeferredWorkspace(id, announce, event.detail === 0);
   };
 
+  const ownerLink = (scenario: 'vrooli-bridge' | 'compute-manager') => {
+    const base = getRouterBasename();
+    if (base.startsWith('/apps/')) return '/apps/' + scenario + '/proxy/';
+    return base + (scenario === 'vrooli-bridge' ? '/link-machine' : '/manage-rentals');
+  };
+  const rentalReview = getRouterBasename().startsWith('/apps/') ? '/apps/compute-manager/proxy/request' : getRouterBasename() + '/rent-compute';
   const openAddMachine = () => {
-    // Bridge owns pairing approval and the pending-request words. Keep this
-    // entry in the machine control so an operator never has to leave the
-    // monitoring context to begin linking another machine.
-    window.open('/apps/vrooli-bridge/proxy/', '_blank', 'noopener,noreferrer');
+    window.open(ownerLink('vrooli-bridge'), '_blank', 'noopener,noreferrer');
   };
 
+  const binding = readingBinding(selectedMachine);
+  const noReadingsPossible = viewingRemote && !binding;
   const monitor = useSystemMonitor(range.seconds, {
     enabled: !paused,
-    active: monitoringActive,
+    active: monitoringActive && !noReadingsPossible,
+    binding,
     processes: location.pathname === '/metrics/cpu',
+    interfaceHistory: path === '/metrics/network' && wantsPacketHistory(location.search),
     node: selectedMachineID || undefined,
   });
   const {
@@ -266,11 +263,6 @@ function AppContent() {
   // frozen moment. Dimming the whole region says so once, instead of leaving
   // each card to look independently live.
   const readingsFrozen = viewingRemote && isStale;
-
-  // A machine that cannot be dispatched to has no readings to render at all.
-  // The identity strip states that and why; four empty metric cards under it
-  // would read as measurements of zero.
-  const noReadingsPossible = viewingRemote && (!selectedMachine || !selectedMachine.dispatchable);
 
   const {
     agents,
@@ -309,17 +301,17 @@ function AppContent() {
   const openDetailPage = (cardType: CardType, condition?: { alert: Alert; revalidated: boolean }) => {
     preloadMetricDetail(cardType);
     const active = document.activeElement;
-    overviewReturn.current = { subject: selectedMachineID, scrollY: appShellScrollTop(), focusName: active instanceof HTMLElement ? controlName(active) : undefined, focusAlertId: active instanceof HTMLElement ? active.dataset.alertId : undefined };
+    inspectionReturn.current = { path: location.pathname, subject: selectedMachineID, scrollY: appShellScrollTop(), focusName: active instanceof HTMLElement ? controlName(active) : undefined, focusAlertId: active instanceof HTMLElement ? active.dataset.alertId : undefined };
     startTransition(() => {
       void navigate(
-        { pathname: `/metrics/${cardType}`, search: window.location.search },
-        { state: condition ? { condition: { ...condition, subject: selectedMachineID, target: cardType, windowStart: metricHistory?.windowStart, windowEnd: metricHistory?.windowEnd, evaluatedAt: serverAlerts.feed.evaluatedAt } } : null },
+        { pathname: `/metrics/${cardType}`, search: subjectSearch },
+        { state: condition ? { condition: { ...condition, fromIncidents: location.pathname === '/incidents', subject: selectedMachineID, target: cardType, windowStart: metricHistory?.windowStart, windowEnd: metricHistory?.windowEnd, evaluatedAt: serverAlerts.feed.evaluatedAt } } : null },
       );
     });
   };
 
   const handleBackToDashboard = () => {
-    startTransition(() => { void navigate({ pathname: '/', search: window.location.search }); });
+    startTransition(() => { void navigate({ pathname: '/', search: subjectSearch }); });
   };
 
   const localOnlyRoute = (name: string, content: ReactNode) => viewingRemote ? (
@@ -356,8 +348,8 @@ function AppContent() {
       `Dashboard window: ${range.label} (${windowStartIso} to ${windowEndIso})`,
       'This note does not start an investigation or enable auto-fix.'
     ].join('\n'));
-    openDeferredWorkspace('investigations-workspace');
-    if (location.pathname !== '/') startTransition(() => { void navigate('/', { state: { incidentId: entry.id, since: windowStartIso, until: windowEndIso } }); });
+    if (location.pathname === '/') openDeferredWorkspace('investigations-workspace');
+    else startTransition(() => { void navigate('/#investigations-workspace', { state: { incidentId: entry.id, since: windowStartIso, until: windowEndIso } }); });
   };
 
   const togglePanel = (panelType: PanelType) => {
@@ -370,31 +362,9 @@ function AppContent() {
 
   return (
     <SystemMonitorErrorBoundary>
-      <AppShell
-        className="app"
-        density="sidebar"
-        brand="Vega"
-        brandHref={subjectHref('/')}
-        brandMark={<img src={`${logoBase}/public/logo.svg`} alt="" className="app-shell-logo" />}
-        items={navItems}
-        renderLink={(item, props) => (
-          <a
-            data-rcl-selector="navigation.app-shell"
-            {...props}
-            href={props['aria-disabled'] ? undefined : props.href}
-            role={props['aria-disabled'] ? 'link' : undefined}
-            onPointerDown={() => { preloadNavigation(item.id); }}
-            onPointerEnter={() => { preloadNavigation(item.id); }}
-            onFocus={() => { preloadNavigation(item.id); }}
-          >
-            {props.children}
-          </a>
-        )}
-        mobileNav="menu-tabs"
-        mainClassName="main-content"
-        sidebarStorageKey="system-monitor.primary-navigation"
-        onNavigate={item => { startTransition(() => { void navigate(routeTarget(item.href)); }); }}
+      <VegaShell subjectSearch={subjectSearch} prepare={preloadNavigation}
         header={<Header
+          showTimeControls={monitoringActive || path === '/logs'}
           agents={agents}
           onStopAgent={stopAgent}
           stoppingAgentIds={stoppingAgentIds}
@@ -412,7 +382,8 @@ function AppContent() {
           machineDiscovery={machineDiscovery}
           onRetryMachines={retryDiscovery}
           selectedMachineID={selectedMachineID}
-          onSelectMachine={setSelectedMachineID}
+          onSelectMachine={path === '/fleet' ? id => { void navigate({ pathname: '/', search: id ? '?' + new URLSearchParams({ machine: id }).toString() : '' }); } : setSelectedMachineID}
+          onFleet={() => { void navigate('/fleet'); }}
           onAddMachine={openAddMachine}
           terminalDisabledReason={selectedMachineID ? 'System output is local to this computer; remote terminal actions are not granted by system-monitor.' : undefined}
         />}
@@ -433,10 +404,10 @@ function AppContent() {
             paused={paused}
             lastSuccessfulFetch={lastSuccessfulFetch}
             retryIntervalSeconds={monitor.retryIntervalSeconds}
-            firstSamplePending={monitoringActive && selectedMachine.dispatchable && !isStale && !metrics && !subsystemErrors.metrics}
-            refreshing={monitor.isLoading}
+            firstSamplePending={monitoringActive && !noReadingsPossible && !isStale && !metrics && !subsystemErrors.metrics}
+            refreshing={!noReadingsPossible && monitor.isLoading}
             refreshError={subsystemErrors.metrics?.error}
-            onRetry={refreshMetrics}
+            onRetry={noReadingsPossible ? retryDiscovery : refreshMetrics}
             onBackToLocal={() => { setSelectedMachineID(''); }}
           />
         ) : (
@@ -547,6 +518,7 @@ function AppContent() {
                   processError: subsystemErrors.processes ?? null,
                   currentFailures: metricSourceFailures,
                   detailFailures: metricDetailFailures,
+                  historyLoading: monitor.historyLoading,
                 }}
                 actions={{
                   retry: refresh,
@@ -571,14 +543,30 @@ function AppContent() {
                 </RouteBoundary>
               ))}
             />
-            <Route
-              path="/capacity"
-              element={localOnlyRoute('Capacity', (
-                <RouteBoundary message="Capacity page failed to render.">
-                  <CapacityPage />
-                </RouteBoundary>
-              ))}
-            />
+            <Route path="/capacity" element={<Navigate replace to={{
+              pathname: location.hash === '#capacity-consumers' ? '/workloads' : location.hash === '#capacity-answers' ? '/history' : '/plan',
+              search: location.search, hash: location.hash,
+            }} />} />
+            <Route path="/fleet" element={<FleetPage rentalReview={rentalReview} machines={machines} discovery={machineDiscovery} refresh={retryDiscovery} link={openAddMachine} rentals={ownerLink('compute-manager')} />} />
+            <Route path="/plan"  element={localOnlyRoute('Plan', <CapacityPage rentalReview={rentalReview} discovery={machineDiscovery} linkMachine={openAddMachine} machines={machines} refreshMachines={retryDiscovery} />)} />
+            <Route path="/workloads" element={localOnlyRoute('Workloads', <WorkloadsPage />)} />
+            <Route path="/history" element={localOnlyRoute('History', <HistoryPage />)} />
+            <Route path="/incidents" element={localOnlyRoute('Incidents', (
+              <IncidentsPage
+                details={detailedMetrics} stale={isStale || Boolean(subsystemErrors.detailedMetrics)}
+                panel={{
+                  alerts: serverAlerts.alerts, feed: serverAlerts.feed, viewPaused: paused,
+                  onRefresh: paused || !serverAlerts.refresh ? undefined : () => { void serverAlerts.refresh?.(); },
+                  onInspect: (card, alert, revalidated) => { openDetailPage(card, { alert, revalidated }); },
+                  onInspectOther: () => { void navigate('/#investigations-workspace'); },
+                }}
+                timeline={{
+                  history: metricHistory, historyLoading: monitor.historyLoading, historyError: subsystemErrors.history?.error,
+                  onRetryHistory: refresh, investigations: monitor.investigations,
+                  onOpenSource: handleOpenIncidentSource, onInvestigate: handleInvestigateIncident,
+                }}
+              />
+            ))} />
           </Routes>
         </RouteContentBoundary>
 
@@ -615,13 +603,14 @@ function AppContent() {
             <Suspense fallback={<LazyActionFallback label="system settings" />}>
               <SystemSettingsModal
                 isOpen={systemSettingsModalOpen}
+                billing={{ manage: ownerLink('compute-manager'), receipts: rentalReview }}
                 onClose={() => { setSystemSettingsModalOpen(false); }}
               />
             </Suspense>
           </SystemMonitorErrorBoundary>
         ) : null}
         </>
-      </AppShell>
+      </VegaShell>
     </SystemMonitorErrorBoundary>
   );
 }

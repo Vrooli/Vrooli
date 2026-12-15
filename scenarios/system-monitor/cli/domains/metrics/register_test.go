@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	"github.com/vrooli/cli-core/cliapp"
 	"strings"
 	"testing"
 	"time"
@@ -82,5 +83,48 @@ func TestTimelineRowsDoNotTurnMissingStateScalarsIntoMeasurements(t *testing.T) 
 	}
 	if strings.Contains(joined, "87.0%") || strings.Contains(joined, "92.0%") || strings.Contains(joined, "tcp=300") {
 		t.Fatalf("compatibility scalars leaked into timeline states: %s", joined)
+	}
+}
+
+func TestStorageIsInventoryUnlessScanExplicit(t *testing.T) {
+	req, err := storageRequest("/data", "", false)
+	if err != nil || !req.VolumesOnly || req.Mount != "/data" || req.Depth != 0 || req.IncludeFiles {
+		t.Fatalf("unexpected inventory %v %v", req, err)
+	}
+	for _, d := range []string{"", "0", "-1", "5", "1.5", "abc"} {
+		if _, err := storageRequest("/", d, true); err == nil {
+			t.Fatalf("accepted file walk with depth %q", d)
+		}
+	}
+	req, err = storageRequest("/data", "3", true)
+	if err != nil || req.VolumesOnly || req.Depth != 3 || !req.IncludeFiles {
+		t.Fatalf("unexpected scan %v %v", req, err)
+	}
+	line := volumeLine(&metricspb.DiskPartitionInfo{MountPoint: "/offline", Status: "stale", UsePercent: 55, SizeBytes: 1024})
+	if strings.Contains(line, "%") || !strings.Contains(line, "stale") {
+		t.Fatalf("invalid volume reading %q", line)
+	}
+}
+
+func TestProcessInterval(t *testing.T) {
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "window", Default: "5m"}, {Name: "start-utc"}, {Name: "end-utc"}}}
+	const start, end = "2026-12-15T06:00:00.000Z", "2026-12-15T07:00:00.000Z"
+	interval := func(args ...string) (*metricspb.GetProcessTimelineRequest, error) {
+		ctx, err := cliapp.NewTestRunContextFromArgs(schema, args, nil, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return processInterval(ctx)
+	}
+	if req, err := interval(); err != nil || req.GetWindowSeconds() != 300 {
+		t.Fatalf("default: %v %v", req, err)
+	}
+	if req, err := interval("--start-utc", start, "--end-utc", end); err != nil || req.WindowSeconds != nil || req.EndUtc.AsTime().Sub(req.StartUtc.AsTime()) != time.Hour {
+		t.Fatalf("absolute: %v %v", req, err)
+	}
+	for _, args := range [][]string{{"--start-utc", start}, {"--end-utc", end}, {"--start-utc", end, "--end-utc", start}, {"--start-utc", start, "--end-utc", end, "--window", "5m"}, {"--start-utc", start, "--end-utc", "2026-12-17T06:00:00Z"}} {
+		if _, err := interval(args...); err == nil {
+			t.Fatalf("accepted %v", args)
+		}
 	}
 }

@@ -31,17 +31,17 @@ func (r ownerActionAgeRule) Evaluate(ctx context.Context, snap AlertSnapshot) Ru
 	}
 	conditions := make([]AlertCondition, 0)
 	for _, alert := range active {
-		if !eligibleOwnerActionSource(alert) || alert.AckedAt != nil || alert.Timestamp.IsZero() || alert.Timestamp.After(snap.Now) {
+		if !EligibleOwnerActionSource(alert) || alert.AckedAt != nil || alert.Timestamp.IsZero() || alert.Timestamp.After(snap.Now) {
 			continue
 		}
 		age := snap.Now.Sub(alert.Timestamp)
 		if age < ownerActionResponseWindow {
 			continue
 		}
-		owner := ownerFromAlert(alert)
+		owner := alert.OwnerID()
 		conditions = append(conditions, AlertCondition{
 			Key: owner + ":" + alert.ID, Severity: SeverityWarning,
-			Message:    fmt.Sprintf("Owner %s has not acknowledged alert %s after %s; route the source alert to its owner for a fix or decision.", owner, alert.ID, age.Round(time.Minute)),
+			Message:    fmt.Sprintf("The workload owner missed the %s acknowledgment window.", ownerActionResponseWindow),
 			MetricName: RuleOwnerActionAge, Value: age.Minutes(), Threshold: ownerActionResponseWindow.Minutes(),
 			Details: map[string]interface{}{
 				"rule_id": RuleOwnerActionAge, "owner_id": owner, "source_alert_id": alert.ID,
@@ -58,11 +58,11 @@ func (r ownerActionAgeRule) Evaluate(ctx context.Context, snap AlertSnapshot) Ru
 	return activeRule(conditions...)
 }
 
-func eligibleOwnerActionSource(alert *models.Alert) bool {
-	if alert == nil || alert.Type != ConditionAlertType || alert.ID == "" || alert.ResolvedAt != nil || alertRuleID(alert) == RuleOwnerActionAge || alert.MetricName == RuleOwnerActionAge {
+func EligibleOwnerActionSource(alert *models.Alert) bool {
+	if alert == nil || alert.Type != ConditionAlertType || alert.ID == "" || alert.ResolvedAt != nil || IsOwnerActionNotice(alert) {
 		return false
 	}
-	return ownerFromAlert(alert) != ""
+	return alert.OwnerID() != ""
 }
 
 func alertRuleID(alert *models.Alert) string {
@@ -75,14 +75,6 @@ func alertRuleID(alert *models.Alert) string {
 	return ""
 }
 
-func ownerFromAlert(alert *models.Alert) string {
-	if alert == nil || alert.Details == nil {
-		return ""
-	}
-	for _, key := range []string{"owner_id", "owner"} {
-		if owner, ok := alert.Details[key].(string); ok && owner != "" && owner != "unknown" {
-			return owner
-		}
-	}
-	return ""
+func IsOwnerActionNotice(alert *models.Alert) bool {
+	return alert != nil && (alertRuleID(alert) == RuleOwnerActionAge || alert.MetricName == RuleOwnerActionAge)
 }

@@ -229,3 +229,15 @@ func TestOrphanedAgentsRule_InventoryFailureIsFailedNotClear(t *testing.T) {
 		t.Fatalf("status = %s, want failed", eval.Status)
 	}
 }
+
+func TestOrphanAlertReadability(t *testing.T) {
+	if got := sessionCount(1, "orphaned session") + " older than " + sessionAge(time.Hour); got != "1 orphaned session older than 1 hour" {
+		t.Fatal(got)
+	}
+	if got := sessionCount(2, "session"); got != "2 sessions" {
+		t.Fatal(got)
+	}
+	if got := sessionAge(90 * time.Minute); got != "90 minutes" {
+		t.Fatal(got)
+	}
+}

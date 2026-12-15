@@ -14,7 +14,7 @@ import { usePendingIndicator } from '../../../shared/hooks/usePendingIndicator';
 import { useSingleFlightAction } from '../../../shared/hooks/useSingleFlightAction';
 import { StatusBadge } from '@vrooli/react-component-library/StatusBadge/1';
 import { formatDurationSeconds } from '../../../shared/utils/formatters';
-import { describeMachine, machinePresenceTone } from '../presence';
+import { readingBinding, describeMachine, machinePresenceTone } from '../presence';
 import type { Machine } from '../../../types';
 import './machine-presence.css';
 
@@ -45,18 +45,20 @@ export const MachineIdentityStrip = ({
   onBackToLocal
 }: MachineIdentityStripProps) => {
   const unreachable = !machine.dispatchable;
-  const needsRetry = unreachable || isStale || firstSamplePending || Boolean(refreshError);
+  const unverified = !unreachable && !readingBinding(machine);
+  const needsRetry = unverified || unreachable || isStale || firstSamplePending || Boolean(refreshError);
   const { pending: retryPending, run: retry } = useSingleFlightAction(onRetry);
   const retrying = refreshing || retryPending;
   const showRetrying = usePendingIndicator(retrying, LOADING_INDICATOR_DELAY_MS);
   const presence = describeMachine(machine);
   const tone = machinePresenceTone(presence, isStale);
   const losing = tone === 'stale';
-  const stateLabel = tone === 'unreachable' ? 'Unavailable' : paused ? 'Paused' : losing ? 'Updates delayed' : 'Remote';
-  const badgeTone = tone === 'unreachable' || losing || refreshError ? 'warning' : 'neutral';
+  const stateLabel = unverified ? 'Access unverified' : tone === 'unreachable' ? 'Unavailable' : paused ? 'Paused' : losing ? 'Updates delayed' : 'Remote';
+  const badgeTone = unverified || tone === 'unreachable' || losing || refreshError ? 'warning' : 'neutral';
   const readiness = machine.readiness ?? [];
 
-  const freshness = unreachable
+  const freshness = unverified ? 'No readings · Check the heartbeat and read access in Bridge'
+    : unreachable
     ? `No readings · ${presence.age ? `last seen ${presence.age} ago` : 'never seen'}`
     : firstSamplePending
       ? 'Waiting for the first reading'

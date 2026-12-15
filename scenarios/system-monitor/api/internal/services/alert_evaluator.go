@@ -64,6 +64,7 @@ const (
 )
 
 type conditionAction struct {
+	stateID   string
 	kind      conditionActionKind
 	state     *conditionState
 	condition AlertCondition
@@ -95,6 +96,7 @@ func phaseForSeverity(severity string) conditionPhase {
 
 // RuleStatus is the evaluator's latest view of one rule.
 type RuleStatus struct {
+	WarningPercent  float64
 	RuleID          string
 	Status          string
 	Reason          string
@@ -122,6 +124,7 @@ type AlertEvaluator struct {
 	clock     Clock
 	log       logx.Logger
 
+	passMu      sync.Mutex // Serialize observation through durable transition.
 	mu          sync.Mutex
 	states      map[string]*conditionState
 	ruleStatus  map[string]RuleStatus
@@ -252,14 +255,21 @@ func stateKey(ruleID, key string) string { return ruleID + "\x00" + key }
 // RunOnce performs one evaluation pass.
 func (e *AlertEvaluator) RunOnce(ctx context.Context) {
 	defer e.signal()
+	e.passMu.Lock()
+	defer e.passMu.Unlock()
 	settings := e.settings.GetSettings()
-	// A paused monitor observes nothing; open alerts stay as they are rather
-	// than resolving on the absence of evidence.
-	if !settings.Active {
+	now := e.clock.Now()
+	// One missed tick is tolerable. A longer gap, clock reversal or pause
+	// breaks the evidence chain for opening, escalation and recovery.
+	interval := e.interval()
+	e.mu.Lock()
+	if !settings.Active || (!e.evaluatedAt.IsZero() && (now.Before(e.evaluatedAt) || now.Sub(e.evaluatedAt) > 2*interval)) {
+		e.breakContinuityLocked("", nil)
+	}
+	e.mu.Unlock()
+	if !settings.Active || !e.adoptOpenAlerts(ctx) {
 		return
 	}
-	now := e.clock.Now()
-	e.adoptOpenAlerts(ctx)
 
 	snapshot := AlertSnapshot{Now: now, Settings: settings}
 	snapshot.Metrics, snapshot.MetricsErr = e.source.GetCurrentMetricsFresh(ctx)
@@ -276,14 +286,14 @@ func (e *AlertEvaluator) RunOnce(ctx context.Context) {
 }
 
 func (e *AlertEvaluator) apply(ctx context.Context, ruleID string, eval RuleEvaluation, now time.Time, sustain time.Duration, investigateCritical bool) {
-	status := RuleStatus{RuleID: ruleID, Status: eval.Status, Reason: eval.Reason, EvaluatedAt: now}
+	status := RuleStatus{RuleID: ruleID, WarningPercent: eval.WarningPercent, Status: eval.Status, Reason: eval.Reason, EvaluatedAt: now}
 	if status.Status == "" {
 		status.Status = RuleSupported
 	}
 
 	e.mu.Lock()
 	if status.Status != RuleSupported {
-		e.resetUnsupportedRuleLocked(ruleID)
+		e.breakContinuityLocked(ruleID, nil)
 		e.ruleStatus[ruleID] = status
 		e.mu.Unlock()
 		return
@@ -292,7 +302,12 @@ func (e *AlertEvaluator) apply(ctx context.Context, ruleID string, eval RuleEval
 	var actions []conditionAction
 	active := keyedConditions(ruleID, eval.Conditions)
 	actions = append(actions, e.updateActiveConditionsLocked(active, now, sustain, investigateCritical, &status)...)
-	actions = append(actions, e.resolveMissingConditionsLocked(ruleID, active, now, sustain)...)
+	if eval.PartialReason != "" {
+		status.Status, status.Reason = RuleUnsupported, eval.PartialReason
+		e.breakContinuityLocked(ruleID, active)
+	} else {
+		actions = append(actions, e.resolveMissingConditionsLocked(ruleID, active, now, sustain)...)
+	}
 	e.ruleStatus[ruleID] = status
 	e.mu.Unlock()
 	e.executeConditionActions(ctx, ruleID, actions, now, sustain)
@@ -309,11 +324,14 @@ func keyedConditions(ruleID string, conditions []AlertCondition) map[string]Aler
 	return active
 }
 
-// resetUnsupportedRuleLocked breaks pending/clearing continuity while
+// breakContinuityLocked breaks pending/clearing continuity while
 // retaining open alerts until fresh evidence can resolve them.
-func (e *AlertEvaluator) resetUnsupportedRuleLocked(ruleID string) {
+func (e *AlertEvaluator) breakContinuityLocked(ruleID string, observed map[string]AlertCondition) {
 	for id, state := range e.states {
-		if !strings.HasPrefix(id, ruleID+"\x00") {
+		if _, ok := observed[id]; ok {
+			continue
+		}
+		if ruleID != "" && !strings.HasPrefix(id, ruleID+"\x00") {
 			continue
 		}
 		state.activeSince, state.criticalSince, state.clearSince = time.Time{}, time.Time{}, time.Time{}
@@ -402,8 +420,7 @@ func (e *AlertEvaluator) resolveMissingConditionsLocked(ruleID string, active ma
 		}
 		st.phase = conditionClearing
 		if now.Sub(st.clearSince) >= sustain {
-			actions = append(actions, conditionAction{kind: conditionActionResolve, state: st})
-			delete(e.states, id)
+			actions = append(actions, conditionAction{kind: conditionActionResolve, state: st, stateID: id})
 		}
 	}
 	return actions
@@ -420,7 +437,7 @@ func (e *AlertEvaluator) executeConditionActions(ctx context.Context, ruleID str
 		case conditionActionEscalate:
 			e.escalate(ctx, action.state, now)
 		case conditionActionResolve:
-			e.resolve(ctx, action.state, now)
+			e.resolve(ctx, action.stateID, action.state, now)
 		}
 	}
 }
@@ -428,7 +445,7 @@ func (e *AlertEvaluator) executeConditionActions(ctx context.Context, ruleID str
 // sustainedSeverity is critical only once the critical condition itself has
 // held for the sustain duration; otherwise a held condition is a warning.
 func sustainedSeverity(st *conditionState, now time.Time, sustain time.Duration) string {
-	if !st.criticalSince.IsZero() && now.Sub(st.criticalSince) >= sustain {
+	if !st.criticalSince.IsZero() && ((st.open != nil && st.open.Severity == SeverityCritical) || now.Sub(st.criticalSince) >= sustain) {
 		return SeverityCritical
 	}
 	return SeverityWarning
@@ -539,7 +556,7 @@ func (e *AlertEvaluator) escalate(ctx context.Context, st *conditionState, now t
 	e.alerts.NotifyTransition(ctx, &updated, AlertTransitionEscalated)
 }
 
-func (e *AlertEvaluator) resolve(ctx context.Context, st *conditionState, now time.Time) {
+func (e *AlertEvaluator) resolve(ctx context.Context, id string, st *conditionState, now time.Time) {
 	resolved := *st.open
 	resolvedAt := now
 	resolved.ResolvedAt = &resolvedAt
@@ -548,10 +565,16 @@ func (e *AlertEvaluator) resolve(ctx context.Context, st *conditionState, now ti
 		resolved.Details[key] = value
 	}
 	resolved.Details["lifecycle_phase"] = conditionResolved.String()
+	resolved.Details["clear_since"] = st.clearSince.UTC().Format(time.RFC3339Nano)
 	if err := e.repo.UpdateAlert(ctx, &resolved); err != nil {
 		e.log.Error("resolve condition alert failed", "alert_id", resolved.ID, "error", err)
 		return
 	}
+	// Delay removal until persistence succeeds. A failed write leaves
+	// the original identity in place for retry on the next supported pass.
+	e.mu.Lock()
+	delete(e.states, id)
+	e.mu.Unlock()
 	e.alerts.NotifyTransition(ctx, &resolved, AlertTransitionResolved)
 	e.log.Info("alert resolved", "alert_id", resolved.ID)
 }
@@ -559,17 +582,17 @@ func (e *AlertEvaluator) resolve(ctx context.Context, st *conditionState, now ti
 // adoptOpenAlerts restores open condition alerts after a restart so dedup
 // holds across process lifetimes. An adopted alert is treated as a condition
 // that has already been sustained.
-func (e *AlertEvaluator) adoptOpenAlerts(ctx context.Context) {
+func (e *AlertEvaluator) adoptOpenAlerts(ctx context.Context) bool {
 	e.mu.Lock()
 	if e.adopted {
 		e.mu.Unlock()
-		return
+		return true
 	}
 	e.mu.Unlock()
 	open, err := e.repo.ListAlerts(ctx, repository.AlertFilter{Type: ConditionAlertType, Status: "active"})
 	if err != nil {
 		e.log.Error("load open condition alerts failed", "error", err)
-		return
+		return false
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -594,6 +617,7 @@ func (e *AlertEvaluator) adoptOpenAlerts(ctx context.Context) {
 		}
 		e.states[id] = st
 	}
+	return true
 }
 
 func (e *AlertEvaluator) signal() {
@@ -660,6 +684,9 @@ func (e *AlertEvaluator) ListAlerts(ctx context.Context, query AlertQuery) ([]*m
 	alerts, err := e.repo.ListAlerts(ctx, filter)
 	if err != nil {
 		return nil, err
+	}
+	if status == "resolved" {
+		return alerts, nil
 	}
 	sort.SliceStable(alerts, func(i, j int) bool {
 		if severityRank(alerts[i].Severity) != severityRank(alerts[j].Severity) {

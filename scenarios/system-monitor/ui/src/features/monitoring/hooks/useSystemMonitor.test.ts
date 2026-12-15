@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createElement, StrictMode, startTransition, Suspense, useLayoutEffect, useState, type ReactNode } from 'react';
-import { fireEvent, render, renderHook, screen, waitFor, act } from '@testing-library/react';
+import { fireEvent, renderHook, screen, waitFor, act } from '@testing-library/react';
+import { renderWithProviders as render } from '../../../test-utils/renderWithProviders';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { useSystemMonitor } from './useSystemMonitor';
@@ -125,6 +126,31 @@ describe('useSystemMonitor', () => {
     });
   });
 
+  it.each([
+    [['notYetSampledReason'], 2],
+    [['measured', 'notYetSampledReason'], 1],
+    [['unsupportedReason'], 1],
+    [[], 1],
+  ] as [string[], number][])('bounds detail warmup for CPU evidence %j', async (states, expected) => {
+    const payloads = successPayloads();
+    const topProcesses = states.map(kind => ({ cpuSecondsState: { state: { case: kind } } }));
+    let reads = 0;
+    mocks.protoFetch.mockImplementation((url: string) => {
+      if (url === '/metrics/detailed') {
+        reads++;
+        return Promise.resolve({ ...payloads.detailed, cpuDetails: { topProcesses } });
+      }
+      return Promise.resolve(url === '/metrics/current' ? payloads.metrics : {});
+    });
+    const { result } = renderHook(() => useSystemMonitor(300));
+    await waitFor(() => expect(result.current.detailedMetrics).toBeTruthy());
+    expect(reads).toBe(1);
+    const tick = mocks.usePolling.mock.calls.filter(([, interval]) => interval === 5000).at(-1)?.[0] as () => Promise<unknown>;
+    await act(async () => { await tick(); });
+    await act(async () => { await tick(); });
+    expect(reads).toBe(expected);
+  });
+
   it('loads supplemental telemetry independently, updates history, and refreshes', async () => {
     const { result } = renderHook(() => useSystemMonitor(300));
 
@@ -140,7 +166,7 @@ describe('useSystemMonitor', () => {
     });
     expect(result.current.metrics).toBeTruthy();
     expect(mocks.fetchMetricsTimeline).toHaveBeenCalledTimes(1);
-    expect(mocks.fetchMetricsTimeline).toHaveBeenCalledWith(300, undefined);
+    expect(mocks.fetchMetricsTimeline).toHaveBeenCalledWith(300, undefined, undefined);
 
     await act(async () => { await result.current.refresh(); });
 
@@ -153,7 +179,7 @@ describe('useSystemMonitor', () => {
     expect(mocks.appendGpuPoint).toHaveBeenCalled();
     expect(mocks.protoFetch).toHaveBeenCalledWith('/metrics/detailed', expect.anything(), requestWithSignal);
     expect(mocks.appendDiskPoints).toHaveBeenCalledWith(expect.any(String), 1, 2, false, 'disk-cycle');
-    expect(mocks.fetchMetricsTimeline).toHaveBeenCalledWith(300, undefined);
+    expect(mocks.fetchMetricsTimeline).toHaveBeenCalledWith(300, undefined, undefined);
   });
 
   it('retries infrastructure without refetching unrelated telemetry or history', async () => {
@@ -368,7 +394,7 @@ describe('useSystemMonitor', () => {
 
     await waitFor(() => { expect(result.current.isLoading).toBe(false); });
     expect(result.current.metrics).toBeTruthy();
-    expect(mocks.fetchMetricsTimeline).toHaveBeenCalledWith(300, undefined);
+    expect(mocks.fetchMetricsTimeline).toHaveBeenCalledWith(300, undefined, undefined);
 
     await act(async () => { resolveHistory(); await Promise.resolve(); });
   });
@@ -468,7 +494,7 @@ describe('useSystemMonitor', () => {
     rerender({ active: true });
     await waitFor(() => { expect(result.current.metrics?.gpuUsage).toBe(12); });
     expect(mocks.protoFetch).toHaveBeenCalledWith('/metrics/current', expect.anything(), requestWithSignal);
-    expect(mocks.fetchMetricsTimeline).toHaveBeenCalledWith(300, undefined);
+    expect(mocks.fetchMetricsTimeline).toHaveBeenCalledWith(300, undefined, undefined);
   });
 
   it('clears investigations while suspended so old results cannot flash on route return', async () => {
@@ -918,6 +944,31 @@ describe('useSystemMonitor', () => {
     expect(result.current.error?.error).not.toBe('machine A relay timed out');
   });
 
+  it('clears the old enrollment and ignores late reads when a node ID is reused', async () => {
+    let finishOld!: (value: unknown) => void;
+    let finishNew!: (value: unknown) => void;
+    let reads = 0;
+    mocks.protoFetch.mockImplementation((url: string) => {
+      if (!url.startsWith('/metrics/current?node=mini&binding=')) return Promise.resolve({});
+      reads++;
+      if (reads === 1) return Promise.resolve({ timestamp: ts, cpuUsage: 82 });
+      if (reads === 2) return new Promise(resolve => { finishOld = resolve; });
+      return new Promise(resolve => { finishNew = resolve; });
+    });
+    const { result, rerender } = renderHook((binding: string) =>
+      useSystemMonitor(120, { node: 'mini', binding }), { initialProps: 'mini/1/1' });
+    await waitFor(() => { expect(result.current.metrics?.cpuUsage).toBe(82); });
+    act(() => { void result.current.refreshMetrics(); });
+    await waitFor(() => { expect(finishOld).toBeDefined(); });
+    rerender('mini/2/1');
+    expect(mocks.fetchMetricsTimeline).toHaveBeenCalledWith(120, "mini", "mini/2/1");
+    expect(result.current.metrics).toBeNull();
+    await waitFor(() => { expect(finishNew).toBeDefined(); });
+    await act(async () => { finishNew({ timestamp: ts, cpuUsage: 12 }); await Promise.resolve(); });
+    await act(async () => { finishOld({ timestamp: ts, cpuUsage: 94 }); await Promise.resolve(); });
+    expect(result.current.metrics?.cpuUsage).toBe(12);
+  });
+
   it('clears remote detail snapshots before the local host finishes loading', async () => {
     let resolveLocalDetail!: (value: unknown) => void;
     let resolveLocalProcesses!: (value: unknown) => void;
@@ -1103,7 +1154,7 @@ describe('useSystemMonitor', () => {
     await waitFor(() => {
       expect(mocks.protoFetch.mock.calls.some(([url]) => url === '/metrics/current?node=minimouse')).toBe(true);
     });
-    expect(mocks.fetchMetricsTimeline).toHaveBeenCalledWith(120, 'minimouse');
+    expect(mocks.fetchMetricsTimeline).toHaveBeenCalledWith(120, 'minimouse', undefined);
     const requested = mocks.protoFetch.mock.calls.map(([url]) => String(url));
     expect(requested).toContain('/metrics/detailed?node=minimouse');
     expect(requested).toContain('/metrics/processes?node=minimouse');

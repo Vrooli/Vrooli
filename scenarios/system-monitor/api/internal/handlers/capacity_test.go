@@ -77,15 +77,15 @@ func (f *fakeCapacityProvider) Footprints(_ context.Context, resource string) ([
 	return f.footprints, f.footprintErr
 }
 
-func (f *fakeCapacityProvider) Consumers(_ context.Context, order string, limit int) (capacityapp.ConsumersOutput, error) {
-	f.gotOrder, f.gotLimit = order, limit
+func (f *fakeCapacityProvider) Consumers(_ context.Context, req capacityapp.ConsumersRequest) (capacityapp.ConsumersOutput, error) {
+	f.gotOrder, f.gotLimit = req.Sort, req.Limit
 	return f.consumers, f.consumersErr
 }
 
 func TestCapacity_Overview_OK(t *testing.T) {
 	h := NewCapacityHandler(&fakeCapacityProvider{
 		overview: services.CapacityOverview{
-			GPUs:             []services.GpuContention{{Index: 0, Name: "RTX", TotalBytes: 16, FreeBytes: 3, ClaimedBytes: 8}},
+			GPUs:             []services.GpuContention{{Index: 0, Name: "RTX", TotalBytes: new(int64(16)), FreeBytes: new(int64(0)), ClaimedBytes: new(int64(8))}},
 			Claims:           []capacityapp.ClaimView{{ClaimID: "a", OwnerID: "whisper"}},
 			SensingAvailable: true,
 		},
@@ -99,7 +99,10 @@ func TestCapacity_Overview_OK(t *testing.T) {
 		t.Errorf("success=%v sensing_available=%v, want both true", resp.Msg.GetSuccess(), resp.Msg.GetSensingAvailable())
 	}
 	if len(resp.Msg.GetGpus()) != 1 || len(resp.Msg.GetClaims()) != 1 {
-		t.Errorf("gpus=%d claims=%d, want 1 and 1", len(resp.Msg.GetGpus()), len(resp.Msg.GetClaims()))
+		t.Fatalf("gpus=%d claims=%d, want 1 and 1", len(resp.Msg.GetGpus()), len(resp.Msg.GetClaims()))
+	}
+	if gpu := resp.Msg.Gpus[0]; gpu.UsedBytes != nil || gpu.FreeBytes == nil || *gpu.FreeBytes != 0 || gpu.MemoryUtilizationPercent != nil {
+		t.Fatalf("missing sensors and measured zero must stay distinct: %v", gpu)
 	}
 }
 
@@ -140,4 +143,8 @@ func TestCapacity_SetPolicy_InvalidValueIsInvalidArgument(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code %v, want invalid argument", connect.CodeOf(err))
 	}
+}
+
+func (f *fakeCapacityProvider) CheckJobFit(_ context.Context, demand capacityapp.JobDemand) (capacityapp.JobFit, error) {
+	return capacityapp.JobFit{Fits: demand.CPUMillis == 1500 && demand.MemoryMiB == 8192}, nil
 }

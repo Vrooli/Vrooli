@@ -5,7 +5,6 @@ package services
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -182,17 +181,15 @@ func NewMonitorService(cfg *config.Config, repo repository.MetricsRepository, in
 	return svc
 }
 
-// registerCollectors registers all metric collectors, sharing one cached host
-// snapshot provider across the cpu/memory/gpu collectors so a cycle probes the
-// host once instead of three times.
 func (s *MonitorService) registerCollectors() {
+	readings := collectors.NewLoadAndMemoryProvider(s.snapshots)
 	cpu := collectors.NewCPUCollector()
 	configureCollectorProfile(cpu, s.collectionProfile, "cpu")
-	cpu.SetSnapshotProvider(s.snapshots)
+	cpu.SetSnapshotProvider(readings)
 	cpu.SetDeviceGraphProvider(s.deviceGraphs)
 	mem := collectors.NewMemoryCollector()
 	configureCollectorProfile(mem, s.collectionProfile, "memory")
-	mem.SetSnapshotProvider(s.snapshots)
+	mem.SetSnapshotProvider(readings)
 
 	network := collectors.NewNetworkCollector(s.config.Monitoring.SocketAttributionThreshold)
 	configureCollectorProfile(network, s.collectionProfile, "network")
@@ -789,19 +786,15 @@ func (s *MonitorService) GetDetailedMetrics(ctx context.Context) (*models.Detail
 	pressureData := latest["pressure"]
 	processData := latest["process"]
 
-	// Get top processes
-	topCPUProcs, _ := collectors.GetTopProcessesByCPU(5)
-	topCPUSecondsProcs, _ := collectors.GetTopProcessesByCPUSeconds(5)
-	topMemProcs, _ := collectors.GetTopProcessesByMemory(5)
-	topPagingProcs, _ := collectors.GetTopProcessesByPaging(5)
+	rankings, _ := collectors.GetProcessRankings(ctx, 5)
 
 	// Build detailed metrics response
 	detailed := &models.DetailedMetrics{
 		Timestamp: s.clock.Now(),
 	}
 
-	populateCPUDetails(detailed, cpuData, processData, topCPUProcs, topCPUSecondsProcs)
-	populateMemoryDetails(detailed, memData, diskData, pressureData, topMemProcs, topPagingProcs)
+	populateCPUDetails(detailed, cpuData, processData, rankings.CPU, rankings.CPUSeconds)
+	populateMemoryDetails(detailed, memData, diskData, pressureData, rankings.Memory, rankings.Paging)
 	diskInterval := s.EffectiveCollectionInterval()
 	if collector, ok := s.collectors.Get("disk"); ok && collector.GetInterval() > 0 {
 		diskInterval = collector.GetInterval()
@@ -933,10 +926,58 @@ func (s *MonitorService) latestCollectorSnapshot() map[string]*collectors.Metric
 // GetDiskDetail returns a bounded, read-only inspection for a currently
 // mounted path plus storage-manager remediation guidance. Cleanup execution
 // remains owned by storage-manager policy/audit.
-func (s *MonitorService) GetDiskDetail(ctx context.Context, mount string, depth, limit int, includeFiles bool) (*models.DiskDetailResponse, error) {
+func (s *MonitorService) GetDiskDetail(ctx context.Context, request models.DiskDetailRequest) (*models.DiskDetailResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	inventory, err := collectors.GetDiskInventory()
+	if err != nil {
+		return nil, err
+	}
+	diskPartitions := diskPartitionsFromMaps(inventory.Partitions)
+	diskInterval := s.EffectiveCollectionInterval()
+	if collector, ok := s.collectors.Get("disk"); ok && collector.GetInterval() > 0 {
+		diskInterval = collector.GetInterval()
+	}
+	if diskInterval <= 0 {
+		diskInterval = 30 * time.Second
+	}
+	now := s.clock.Now()
+	markDiskPartitionsStale(diskPartitions, now, diskInterval)
+	return diskDetailForMount(ctx, request, diskPartitions, inventory.MountPaths, now)
+}
+
+func diskDetailForMount(ctx context.Context, request models.DiskDetailRequest, diskPartitions []models.DiskPartitionInfo, excludedMounts []string, now time.Time) (*models.DiskDetailResponse, error) {
+	mount := request.Mount
 	if mount == "" || mount == "/" {
 		mount = collectors.RootMountPath()
 	}
+	selected := diskPartitionForMount(diskPartitions, mount)
+	if selected == nil {
+		return nil, apierrors.NotFound("disk mount", mount)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	detail := &models.DiskDetailResponse{
+		Partitions:  diskPartitions,
+		ActiveMount: mount,
+		Timestamp:   now,
+		Notes: []string{
+			"Disk detail is observational only; broad cleanup is delegated to storage-manager plan/apply.",
+			"Suggested handoff: storage-manager cleanup plan --profile conservative",
+		},
+	}
+	if selected.Status == "measured" && selected.UsePercent >= 85 && selected.UsePercent <= 100 {
+		detail.Notes = append(detail.Notes, fmt.Sprintf("High disk pressure on %s; preview cleanup options in storage-manager before any apply.", mount))
+	}
+
+	if request.VolumesOnly {
+		return detail, nil
+	}
+
+	depth, limit := request.Depth, request.Limit
 	if depth < 1 {
 		depth = 2
 	} else if depth > 4 {
@@ -947,48 +988,7 @@ func (s *MonitorService) GetDiskDetail(ctx context.Context, mount string, depth,
 	} else if limit > 50 {
 		limit = 50
 	}
-	partitions, err := collectors.GetDiskPartitions()
-	if err != nil {
-		return nil, err
-	}
-	diskPartitions := diskPartitionsFromMaps(partitions)
-	diskInterval := s.EffectiveCollectionInterval()
-	if collector, ok := s.collectors.Get("disk"); ok && collector.GetInterval() > 0 {
-		diskInterval = collector.GetInterval()
-	}
-	if diskInterval <= 0 {
-		diskInterval = 30 * time.Second
-	}
-	markDiskPartitionsStale(diskPartitions, s.clock.Now(), diskInterval)
-	knownMount := false
-	for _, partition := range diskPartitions {
-		if partition.MountPoint == mount {
-			knownMount = true
-			break
-		}
-	}
-	if !knownMount {
-		return nil, apierrors.NotFound("disk mount", mount)
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-
-	detail := &models.DiskDetailResponse{
-		Partitions:  diskPartitions,
-		ActiveMount: mount,
-		Depth:       depth,
-		Timestamp:   s.clock.Now(),
-		Notes: []string{
-			"Disk detail is observational only; broad cleanup is delegated to storage-manager plan/apply.",
-			"Suggested handoff: storage-manager cleanup plan --profile conservative",
-		},
-	}
-	if pressure, ok := diskPressureForMount(detail.Partitions, mount); ok && pressure >= 85 {
-		detail.Notes = append(detail.Notes, fmt.Sprintf("High disk pressure on %s; preview cleanup options in storage-manager before any apply.", mount))
-	}
-
-	excludedMounts := nestedMountPaths(detail.ActiveMount, detail.Partitions)
+	detail.Depth = depth
 	topDirs, dirErr := collectors.GetLargestDirectories(ctx, detail.ActiveMount, detail.Depth, limit, excludedMounts)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
@@ -1001,7 +1001,7 @@ func (s *MonitorService) GetDiskDetail(ctx context.Context, mount string, depth,
 		}
 		detail.Notes = append(detail.Notes, "Directory attribution is "+state+": "+dirErr.Error())
 	}
-	if includeFiles {
+	if request.IncludeFiles {
 		largestFiles, fileErr := collectors.GetLargestFiles(ctx, detail.ActiveMount, limit, excludedMounts)
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -1027,19 +1027,6 @@ func (s *MonitorService) GetDiskReadActivity(ctx context.Context) (procsampler.R
 	}
 	defer s.readActivityMu.Unlock()
 	return procsampler.InvestigateReadActivity(ctx)
-}
-
-func nestedMountPaths(root string, partitions []models.DiskPartitionInfo) []string {
-	root = filepath.Clean(root)
-	var nested []string
-	for _, partition := range partitions {
-		mount := filepath.Clean(partition.MountPoint)
-		rel, err := filepath.Rel(root, mount)
-		if err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			nested = append(nested, mount)
-		}
-	}
-	return nested
 }
 
 func diskPartitionsFromMaps(rows []map[string]interface{}) []models.DiskPartitionInfo {
@@ -1077,13 +1064,13 @@ func getTimeValue(row map[string]interface{}, key string) time.Time {
 	}
 }
 
-func diskPressureForMount(partitions []models.DiskPartitionInfo, mount string) (float64, bool) {
-	for _, partition := range partitions {
-		if partition.MountPoint == mount {
-			return partition.UsePercent, true
+func diskPartitionForMount(partitions []models.DiskPartitionInfo, mount string) *models.DiskPartitionInfo {
+	for i := range partitions {
+		if partitions[i].MountPoint == mount {
+			return &partitions[i]
 		}
 	}
-	return 0, false
+	return nil
 }
 
 // populateCPUDetails fills the CPU section of detailed from the cpu collector data.

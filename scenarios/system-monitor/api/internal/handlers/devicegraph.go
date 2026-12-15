@@ -87,7 +87,7 @@ func (h *DeviceGraphHandler) handleRemoteDeviceGraph(w http.ResponseWriter, r *h
 		handleDeviceGraphError(w, r, h.log, apierrors.Internal("encode device graph request", err))
 		return
 	}
-	client := devicegraphconnect.NewDeviceGraphServiceClient(h.bridge.ConnectTransport(callCtx, baseURL), baseURL)
+	client := devicegraphconnect.NewDeviceGraphServiceClient(h.bridge.ConnectTransport(callCtx, baseURL), baseURL, readingGuard(r, h.bridge, nodeID))
 	resp, err := client.GetDeviceGraph(callCtx, connect.NewRequest(&devicegraphpb.GetDeviceGraphRequest{}))
 	if err != nil {
 		handleDeviceGraphError(w, r, h.log, apierrors.Unavailable("remote node"))

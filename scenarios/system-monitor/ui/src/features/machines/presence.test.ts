@@ -31,13 +31,14 @@ describe('formatCompactAge', () => {
 });
 
 describe('grantLevelFor', () => {
-  it('reduces concrete scopes to the level a person acts on', () => {
-    expect(grantLevelFor(machine({ scopes: ['*:read'] }))).toBe('read');
-    expect(grantLevelFor(machine({ scopes: ['*:read', '*:write'] }))).toBe('operate');
-    expect(grantLevelFor(machine({ scopes: ['*:destructive'] }))).toBe('full');
+  it('uses the effective grant from discovery', () => {
+    expect(grantLevelFor(machine({ grant_level: 'read', scopes: ['*:read'] }))).toBe('read');
+    expect(grantLevelFor(machine({ grant_level: 'operate', scopes: ['*:read', '*:write'] }))).toBe('operate');
+    expect(grantLevelFor(machine({ grant_level: 'full', scopes: ['*'] }))).toBe('full');
   });
 
   it('does not imply read access for a node that holds no scopes', () => {
+    expect(grantLevelFor(machine({ scopes: ['other:write'] }))).toBe('none');
     expect(grantLevelFor(machine({ scopes: [] }))).toBe('none');
     expect(grantLevelFor(machine({}))).toBe('none');
   });
@@ -49,7 +50,7 @@ describe('grantLevelFor', () => {
 
 describe('describeMachine', () => {
   it('states platform and age for a machine that is answering', () => {
-    const presence = describeMachine(machine({ heartbeat_age_seconds: 8, scopes: ['*:read'] }));
+    const presence = describeMachine(machine({ heartbeat_age_seconds: 8, grant_level: 'read', scopes: ['*:read'] }));
     expect(presence.tone).toBe('live');
     expect(presence.meta).toBe('darwin · amd64 · 8s ago');
     expect(presence.platform).toBe('darwin/amd64');

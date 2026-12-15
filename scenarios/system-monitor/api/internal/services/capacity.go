@@ -20,6 +20,7 @@ type capacityApp interface {
 	Usage(ctx context.Context, req capacityapp.UsageRequest) (capacityapp.UsageOutput, error)
 	Queue(ctx context.Context, home string) (capacityapp.QueueOutput, error)
 	Footprint(ctx context.Context, req capacityapp.FootprintRequest) (capacityapp.FootprintOutput, error)
+	CheckJobFit(context.Context, capacityapp.JobDemand) (capacityapp.JobFit, error)
 	Consumers(ctx context.Context, req capacityapp.ConsumersRequest) (capacityapp.ConsumersOutput, error)
 }
 
@@ -54,11 +55,11 @@ func NewCapacityServiceWith(app capacityApp, collect func(ctx context.Context) (
 type GpuContention struct {
 	Index                    int
 	Name                     string
-	TotalBytes               int64
-	UsedBytes                int64
-	FreeBytes                int64
-	ClaimedBytes             int64
-	MemoryUtilizationPercent float64
+	TotalBytes               *int64
+	UsedBytes                *int64
+	FreeBytes                *int64
+	ClaimedBytes             *int64
+	MemoryUtilizationPercent *float64
 }
 
 // CapacityOverview is the dashboard payload: per-GPU contention, the active
@@ -98,27 +99,29 @@ func (s *CapacityService) Overview(ctx context.Context) (CapacityOverview, error
 	// Occupancy comes from the broker, read with the sampler its usage record
 	// is written with. If that reading is unavailable the card shows the
 	// device figures alone and says so.
-	occupancy := map[int]capacityapp.PoolNow{}
+	occupancy := map[int]capacityapp.PoolUsage{}
 	if usage, usageErr := s.app.Usage(ctx, capacityapp.UsageRequest{Pool: engine.ResourceKindVRAM}); usageErr != nil {
 		out.Warnings = append(out.Warnings, "broker occupancy unavailable: "+usageErr.Error())
 	} else {
 		for _, pool := range usage.Pools {
 			if pool.GPUIndex != nil && pool.Now != nil {
-				occupancy[*pool.GPUIndex] = *pool.Now
+				occupancy[*pool.GPUIndex] = pool
 			}
 		}
 	}
 	out.GPUs = make([]GpuContention, 0, len(snapshot.GPUs))
 	for _, gpu := range snapshot.GPUs {
-		contention := GpuContention{
-			Index:                    gpu.Index,
-			Name:                     gpu.Name,
-			TotalBytes:               int64(gpu.VRAMBytes),
-			UsedBytes:                int64(gpu.VRAMUsedBytes),
-			MemoryUtilizationPercent: gpu.MemoryUtilizationPercent,
+		contention := GpuContention{Index: gpu.Index, Name: gpu.Name}
+		contention.TotalBytes, contention.UsedBytes = gpu.MeasuredVRAM()
+		if gpu.MemoryUtilizationStatus == "measured" {
+			contention.MemoryUtilizationPercent = &gpu.MemoryUtilizationPercent
 		}
-		if now, ok := occupancy[gpu.Index]; ok {
-			contention.FreeBytes, contention.ClaimedBytes = now.Free, now.Held
+		if pool, ok := occupancy[gpu.Index]; ok {
+			// Keep the bytes in one sampling interval. A separately cached
+			// inventory reading can predate admission by several seconds.
+			now := pool.Now
+			contention.TotalBytes, contention.UsedBytes = &pool.Total, now.Measured
+			contention.FreeBytes, contention.ClaimedBytes = &now.Free, &now.Held
 		} else {
 			out.Warnings = append(out.Warnings, fmt.Sprintf("gpu %d: the broker has no current reading; free and claimed are not shown", gpu.Index))
 		}
@@ -156,8 +159,8 @@ func (s *CapacityService) Footprints(ctx context.Context, resource string) ([]ca
 // engine's orderings (memory when empty); limit keeps the first that many
 // units (all when zero). CPU is measured over the engine's default window.
 // Every figure is the engine's; this adapter only forwards the request.
-func (s *CapacityService) Consumers(ctx context.Context, order string, limit int) (capacityapp.ConsumersOutput, error) {
-	return s.app.Consumers(ctx, capacityapp.ConsumersRequest{Sort: order, Limit: limit})
+func (s *CapacityService) Consumers(ctx context.Context, req capacityapp.ConsumersRequest) (capacityapp.ConsumersOutput, error) {
+	return s.app.Consumers(ctx, req)
 }
 
 // ListClaims returns claims, optionally filtered to one owner / active only.
@@ -194,4 +197,8 @@ func (s *CapacityService) SetPolicy(ctx context.Context, key, value string) ([]c
 		return nil, err
 	}
 	return out.Entries, nil
+}
+
+func (s *CapacityService) CheckJobFit(ctx context.Context, demand capacityapp.JobDemand) (capacityapp.JobFit, error) {
+	return s.app.CheckJobFit(ctx, demand)
 }

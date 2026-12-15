@@ -7,7 +7,7 @@ import type { Machine } from '../../../types';
 const machine: Machine = {
   id: '25c7e426', name: 'minimouse', os: 'darwin', arch: 'amd64', online: true,
   heartbeat_fresh: true, heartbeat_age_seconds: 4, dispatchable: true,
-  status: 'NODE_STATUS_ONLINE', scopes: ['*:read', '*:write'],
+  status: 'NODE_STATUS_ONLINE', grant_level: 'operate', comparison_binding: 'mini/1/1', scopes: ['*:read', '*:write'],
   grant: 'Read and operate; destructive actions withheld',
 };
 const unreachable: Machine = {

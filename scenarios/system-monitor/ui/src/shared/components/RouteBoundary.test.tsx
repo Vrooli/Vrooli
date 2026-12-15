@@ -1,5 +1,6 @@
 import { lazy } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
+import { renderWithProviders as render } from '../../test-utils/renderWithProviders';
 import { describe, expect, it, vi } from 'vitest';
 import { RouteContentBoundary } from './RouteBoundary';
 

@@ -1,3 +1,4 @@
+import { DetailInstrument } from './DetailInstrument';
 import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { useMemo } from 'react';
 import { MemoryStick } from 'lucide-react';
@@ -97,25 +98,28 @@ export const MemoryDetailView = ({ metrics, detailedMetrics, metricHistory, hist
       layoutId="memory"
       title="Memory"
       icon={<MemoryStick size={22} />}
-      headline={memoryUsage === null ? memoryUsageIssue ?? 'Utilization not measured' : `${memoryUsage.toFixed(1)}% used`}
+      headline={<div className="memory-reading">
+        <span>{memoryUsage === null ? memoryUsageIssue ?? 'Utilization not measured' : `${memoryUsage.toFixed(1)}% used`}</span>
+        <details className="pressure-sources">
+          <summary>Pressure <strong style={{ color: pressureColor }}>{pressureLevel}</strong></summary>
+          <div className="pressure-evidence">
+            <div role="status">{pressureIssue || pressure?.levelReason || 'Memory pressure has not been measured.'}</div>
+            {pressure?.levelSource && <DetailRow label="Pressure source" value={pressure.levelSource} />}
+            {pressure?.observedAt && <DetailRow label="Observed" value={formatProtoTimestamp(pressure.observedAt)} />}
+            <DetailRow label="Swap in" value={pressureSignalLabel(pressure?.signals?.swap_in_bytes_per_second, 'MiB/s')} />
+            <DetailRow label="Swap out" value={pressureSignalLabel(pressure?.signals?.swap_out_bytes_per_second, 'MiB/s')} />
+            <DetailRow label="Memory stalls, some (60s)" value={pressureSignalLabel(pressure?.signals?.psi_some_avg60, '%')} />
+            <DetailRow label="Memory stalls, full (60s)" value={pressureSignalLabel(pressure?.signals?.psi_full_avg60, '%')} />
+          </div>
+        </details>
+      </div>}
       subhead={subhead}
       onBack={onBack}
       chartSeries={chartSeries}
       historyStatus={historyStatus}
     >
-      <DetailSection key="memory-pressure" id="memory-pressure" title="Memory pressure" initiallyOpen><SurfaceCard className="flex-col-gap-sm">
-        <div className="card-subtitle">Host assessment · paging and stall evidence</div>
-        <DetailRow label="Pressure level" value={pressureLevel} valueColor={pressureColor} />
-        <div className="text-muted" role="status">{pressureIssue || pressure?.levelReason || 'Memory pressure has not been measured.'}</div>
-        {pressure?.levelSource && <DetailRow label="Pressure source" value={pressure.levelSource} />}
-        {pressure?.observedAt && <DetailRow label="Observed" value={formatProtoTimestamp(pressure.observedAt)} />}
-        <DetailRow label="Swap in" value={pressureSignalLabel(pressure?.signals?.swap_in_bytes_per_second, 'MiB/s')} />
-        <DetailRow label="Swap out" value={pressureSignalLabel(pressure?.signals?.swap_out_bytes_per_second, 'MiB/s')} />
-        <DetailRow label="Memory stalls, some (60s)" value={pressureSignalLabel(pressure?.signals?.psi_some_avg60, '%')} />
-        <DetailRow label="Memory stalls, full (60s)" value={pressureSignalLabel(pressure?.signals?.psi_full_avg60, '%')} />
-      </SurfaceCard></DetailSection>
-
-      <DetailSection key="memory-history" id="memory-history" title="Memory and swap history"><SurfaceCard><MetricLineChart
+      <DetailSection key="memory-history" id="memory-history" title="Memory and swap history" initiallyOpen><DetailInstrument label="Memory" value={memoryUsage}>
+          <MetricLineChart
         status={historyStatus}
         seriesLabel="memory"
         data={memoryData}
@@ -127,7 +131,8 @@ export const MemoryDetailView = ({ metrics, detailedMetrics, metricHistory, hist
         yDomain={[0, 100]}
         valueDomains={{ memory: [0, 100], swap: [0, 100] }}
         valueFormatter={value => `${value.toFixed(1)}%`}
-      /></SurfaceCard></DetailSection>
+      />
+        </DetailInstrument></DetailSection>
 
       <DetailSection key="swap-flow" id="swap-flow" title="Swap flow"><SurfaceCard><MetricLineChart
         status={historyStatus}

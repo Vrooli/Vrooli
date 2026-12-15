@@ -276,7 +276,10 @@ export function formatConsumerBytes(amount: bigint | number): string {
 }
 
 export function formatConsumerCores(millis: bigint | number): string {
-  return isUnread(millis) ? NOT_READ : formatPoolAmount('cpu', millis);
+  if (isUnread(millis)) return NOT_READ;
+  const value = toNumber(millis);
+  if (value === 1000) return '1 core';
+  return (value / MILLI_PER_CORE).toFixed(value % 10 ? 3 : value % 100 ? 2 : 1) + ' cores';
 }
 
 export function formatConsumerTasks(tasks: bigint | number): string {

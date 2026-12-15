@@ -1,3 +1,4 @@
+import { DetailInstrument } from './DetailInstrument';
 import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { useMemo, useReducer, useState, useCallback, useEffect, useRef } from 'react';
 import { HardDrive } from 'lucide-react';
@@ -30,6 +31,7 @@ import { metricHistoryChartStatus } from '../metricLineChartModel';
 import { DiskVolumeList } from './DiskVolumeList';
 import { ProcessReadActivitySection } from './ProcessReadActivitySection';
 import { DiskStorageOverview } from './DiskStorageOverview';
+import { AgentHandoff } from '../../agents/AgentHandoff';
 import { DiskAnalysisSections } from './DiskAnalysisSections';
 
 
@@ -57,12 +59,15 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
   const [initialDiskRequest] = useState(() => {
     const requestedDepth = Number(searchParams.get('disk_depth'));
     return {
+      volumesOnly: !searchParams.has('disk_depth') && searchParams.get('disk_files') !== 'true',
       mount: searchParams.get('disk_mount') || '/',
       depth: Number.isInteger(requestedDepth) && requestedDepth >= 1 && requestedDepth <= 4 ? requestedDepth : DEFAULT_DEPTH,
       includeFiles: searchParams.get('disk_files') === 'true',
     };
   });
-  const [diskDetails, setDiskDetails] = useState<DiskDetailResponse | null>(null);
+  const [snapshot, setSnapshot] = useState<{ data: DiskDetailResponse; volumesOnly: boolean } | null>(null);
+  const diskDetails = snapshot?.data ?? null;
+  const analysis = snapshot?.volumesOnly ? null : diskDetails;
   const [scanState, dispatchScan] = useReducer(diskScanReducer, initialDiskScanState);
   const [selectedMount, setSelectedMount] = useState<string>(initialDiskRequest.mount);
   const [depth, setDepth] = useState<number>(initialDiskRequest.depth);
@@ -70,30 +75,27 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
   const activeRequestRef = useRef<AbortController | null>(null);
 
   const diskUsage = detailedMetrics?.memoryDetails?.diskUsage;
-  const diskIoHistory = useMemo(
+  const diskIoChartData = useMemo(
     () => combineDiskSeries(metricHistory?.diskRead, metricHistory?.diskWrite),
     [metricHistory?.diskRead, metricHistory?.diskWrite]
   );
-  const diskUsageHistory = useMemo(() => buildSingleSeriesData(metricHistory?.diskUsage), [metricHistory?.diskUsage]);
-  const diskUsageChartData = useMemo(
-    () => diskUsageHistory.map(point => ({ timestamp: point.timestamp, value: point.value, gapBefore: point.gapBefore })),
-    [diskUsageHistory],
-  );
-  const diskIoChartData = useMemo(
-    () => diskIoHistory.map(point => ({ timestamp: point.timestamp, read: point.read, write: point.write, gapBefore: point.gapBefore })),
-    [diskIoHistory],
-  );
+  const diskUsageChartData = useMemo(() => buildSingleSeriesData(metricHistory?.diskUsage), [metricHistory?.diskUsage]);
   const historyStatus = metricHistoryChartStatus(metricHistory, Boolean(historyError), range.seconds);
   const chartSeries = useMemo(() => [diskUsageChartData, diskIoChartData], [diskUsageChartData, diskIoChartData]);
   const detailsLoading = scanState.status === 'running';
   const scanFailure = scanState.status === 'failed' || scanState.status === 'stopped' ? scanState : null;
   const detailsError = scanFailure?.message ?? null;
   const fetchDiskDetails = useCallback(
-    async (mount: string, nextDepth: number, includeFilesValue: boolean) => {
+    async (mount: string, nextDepth: number, includeFilesValue: boolean, volumesOnly = false) => {
       const nextSearch = new URLSearchParams(searchParamsRef.current);
       nextSearch.set('disk_mount', mount);
-      nextSearch.set('disk_depth', String(nextDepth));
-      nextSearch.set('disk_files', String(includeFilesValue));
+      if (volumesOnly) {
+        nextSearch.delete('disk_depth');
+        nextSearch.delete('disk_files');
+      } else {
+        nextSearch.set('disk_depth', String(nextDepth));
+        nextSearch.set('disk_files', String(includeFilesValue));
+      }
       searchParamsRef.current = nextSearch;
       const query = nextSearch.toString();
       void navigateRef.current({ pathname: locationPathRef.current, search: query ? `?${query}` : '' }, { replace: true });
@@ -102,16 +104,18 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
       }
       const controller = new AbortController();
       activeRequestRef.current = controller;
-      dispatchScan({ type: 'start', request: { mount, depth: nextDepth, includeFiles: includeFilesValue } });
+      dispatchScan({ type: 'start', request: { mount, depth: nextDepth, includeFiles: includeFilesValue, volumesOnly } });
       try {
         const params = new URLSearchParams();
         if (mount) {
           params.set('mount', mount);
         }
-        params.set('depth', String(nextDepth));
-        params.set('limit', '8');
-        if (includeFilesValue) {
-          params.set('include_files', 'true');
+        if (volumesOnly) {
+          params.set('volumes_only', 'true');
+        } else {
+          params.set('depth', String(nextDepth));
+          params.set('limit', '8');
+          if (includeFilesValue) params.set('include_files', 'true');
         }
 
         const data = await requestValueWithDeadline(controller, signal => protoFetch(
@@ -120,9 +124,9 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
           { signal },
         ));
         if (activeRequestRef.current !== controller) return;
-        setDiskDetails(data);
+        setSnapshot({ data, volumesOnly });
         setSelectedMount(data.activeMount || mount);
-        setDepth(data.depth);
+        setDepth(volumesOnly ? nextDepth : data.depth);
         setIncludeFiles(includeFilesValue);
         dispatchScan({ type: 'succeed' });
         activeRequestRef.current = null;
@@ -136,7 +140,7 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
   );
 
   useEffect(() => {
-    void fetchDiskDetails(initialDiskRequest.mount, initialDiskRequest.depth, initialDiskRequest.includeFiles);
+    void fetchDiskDetails(initialDiskRequest.mount, initialDiskRequest.depth, initialDiskRequest.includeFiles, initialDiskRequest.volumesOnly);
     return () => {
       const controller = activeRequestRef.current;
       activeRequestRef.current = null;
@@ -187,19 +191,20 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
   if (summaryDiskInfo?.observedAt) {
     subheadParts.push(`Usage ${formatTimeLabel(timestampDate(summaryDiskInfo.observedAt).toISOString())}`);
   }
-  const scanTimestamp = diskDetails?.timestamp
-    ? timestampDate(diskDetails.timestamp).toISOString()
+  const scanTimestamp = analysis?.timestamp
+    ? timestampDate(analysis.timestamp).toISOString()
     : diskLastUpdated ?? (detailedMetrics?.timestamp ? timestampDate(detailedMetrics.timestamp).toISOString() : undefined);
-  if (scanTimestamp) {
-    subheadParts.push(`${diskDetails?.timestamp ? 'Scan' : 'Updated'} ${formatTimeLabel(scanTimestamp)}`);
+  if (scanTimestamp && (analysis || !summaryDiskInfo?.observedAt)) {
+    subheadParts.push(`${analysis?.timestamp ? 'Scan' : 'Updated'} ${formatTimeLabel(scanTimestamp)}`);
   }
   const handleMountSelect = (mountPoint: string) => {
-    void fetchDiskDetails(mountPoint, depth, includeFiles);
+    void fetchDiskDetails(mountPoint, depth, includeFiles, !analysis);
   };
 
   const handleDepthChange = (value: string) => {
     const nextDepth = Number(value);
-    void fetchDiskDetails(selectedMount, nextDepth, includeFiles);
+    if (analysis) void fetchDiskDetails(selectedMount, nextDepth, includeFiles);
+    else setDepth(nextDepth);
   };
 
   const handleRefresh = () => {
@@ -213,7 +218,7 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
   const handleRetryScan = () => {
     if (scanState.status === 'failed' || scanState.status === 'stopped') {
       const { mount, depth, includeFiles: retryFiles } = scanState.request;
-      void fetchDiskDetails(mount, depth, retryFiles);
+      void fetchDiskDetails(mount, depth, retryFiles, scanState.request.volumesOnly);
     }
   };
 
@@ -243,7 +248,7 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
       onBack={onBack}
     >
       <DetailSection key="disk-usage-history" id="disk-usage-history" title="Root volume history" initiallyOpen>
-        <SurfaceCard className="flex-col-gap-sm">
+        <DetailInstrument label={selectedMountLabel} value={summaryDiskMeasured ? summaryDiskInfo.percent : undefined}>
           <MetricLineChart
             status={historyStatus}
 
@@ -255,9 +260,8 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
             valueFormatter={formatPercentage}
             yDomain={[0, 100]}
             valueDomains={{ value: [0, 100] }}
-            height={260}
           />
-        </SurfaceCard>
+        </DetailInstrument>
       </DetailSection>
       <DetailSection key="mounted-volumes" id="mounted-volumes" title={volumeTitle}>
         <DiskVolumeList
@@ -268,6 +272,7 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
           error={detailsError}
           onSelect={handleMountSelect}
         />
+        <div><AgentHandoff storageContext /></div>
       </DetailSection>
       {partitions.length === 0 && (diskDetails !== null || scanState.status === 'failed') && (
         <DetailSection key="disk-overview" id="disk-overview" title="Capacity">
@@ -290,7 +295,6 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
           valueFormatter={formatMbPerSecond}
           yDomain={[0, 'auto']}
           valueDomains={{ read: [0, Number.MAX_VALUE], write: [0, Number.MAX_VALUE] }}
-          height={260}
         />
       </SurfaceCard></DetailSection>
       <ProcessReadActivitySection mount={selectedMountLabel} />
@@ -298,7 +302,7 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
       <DiskStorageOverview detailedMetrics={detailedMetrics} storageIO={storageIO} />
 
       <DiskAnalysisSections
-        result={diskDetails}
+        result={analysis}
         scan={scanState}
         mount={selectedMountLabel}
         depth={depth}
@@ -309,7 +313,7 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
         onFindLargeFiles={handleScanLargestFiles}
         onStop={handleStopScan}
         onRetry={handleRetryScan}
-        onInspectRoot={() => { setSelectedMount('/'); void fetchDiskDetails('/', depth, false); }}
+        onInspectRoot={() => { setSelectedMount('/'); void fetchDiskDetails('/', depth, false, true); }}
       />
 
     </MetricDetailLayout>

@@ -1,5 +1,5 @@
 import { Progress } from '@vrooli/react-component-library/Progress/1';
-import { Button } from '@vrooli/react-component-library/Button/2';
+import { HardDrive, CheckCircle2 } from 'lucide-react';
 import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { getUtilizationTone } from '../../../shared/utils/formatters';
 import './DiskProgress.css';
@@ -32,7 +32,7 @@ export function DiskVolumeList({ partitions, selectedMount, loading, hasResponse
   }
 
   return (
-    <SurfaceCard className="flex-col-gap-2xs" aria-label="Mounted volumes">
+    <div className="disk-volumes" role="group" aria-label="Mounted volumes">
       {partitions.map(partition => {
         const isActive = partition.mountPoint === selectedMount;
         const issue = diskUsageEvidenceIssue({
@@ -49,17 +49,16 @@ export function DiskVolumeList({ partitions, selectedMount, loading, hasResponse
         const percent = measured ? partition.usePercent : 0;
         const identity = [partition.device, partition.filesystemType].filter(Boolean).join(' · ');
         return (
-          <Button
+          <button
             key={`${partition.device}-${partition.mountPoint}`}
             type="button"
             className="disk-partition-button"
-            variant={isActive ? 'secondary' : 'ghost'}
-            shape="square"
             aria-pressed={isActive}
             onClick={() => { onSelect(partition.mountPoint); }}
             disabled={loading && isActive}
           >
-            <span className="flex-row-baseline">
+            <span className="disk-volume-title">
+              {isActive ? <CheckCircle2 size={18} aria-hidden="true" /> : <HardDrive size={18} aria-hidden="true" />}
               <span className="text-bright font-semibold">{partition.mountPoint}</span>
               <span className={`text-sm ${measured ? 'text-bright' : 'text-muted'} utilization-percent`} data-utilization={measured ? getUtilizationTone(percent) ?? 'neutral' : undefined}>
                 {measured ? `${percent.toFixed(1)}%` : partition.reason ? 'Unavailable' : 'Not sampled'}
@@ -76,14 +75,14 @@ export function DiskVolumeList({ partitions, selectedMount, loading, hasResponse
                 tone={getUtilizationTone(percent) ?? 'accent'}
               />
             )}
-            <span className="flex-row-baseline text-dim-xs">
+            <span className="disk-volume-space text-dim-xs">
               {measured
                 ? <><span>{partition.usedHuman} of {partition.sizeHuman} used</span><span>{partition.availableHuman} available</span></>
                 : <span role="status">{partition.reason || issue || observationMetadataIssue(partition.observedAt, partition.provenance) || 'Capacity not measured'}</span>}
             </span>
-          </Button>
+          </button>
         );
       })}
-    </SurfaceCard>
+    </div>
   );
 }

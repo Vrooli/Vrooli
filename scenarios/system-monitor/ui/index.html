@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Vega</title>
-    <meta name="theme-color" content="#101419" />
+    <meta name="theme-color" content="#090f18" />
     <meta name="color-scheme" content="light dark" />
     <meta name="description" content="Live, durable system observability for Vrooli operators." />
     <meta name="application-name" content="Vega" />
@@ -36,12 +36,13 @@
           const stored = localStorage.getItem('system-monitor-theme');
           theme = requested === 'light' || requested === 'dark' ? requested
             : stored === 'light' || stored === 'dark' ? stored
-              : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+              : 'dark';
         } catch { theme = 'dark'; }
         const root = document.documentElement;
         root.dataset.theme = theme;
+        root.dataset.resolvedTheme = theme;
         root.style.colorScheme = theme;
-        document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#f6f7f8' : '#101419';
+        document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#f6f7f8' : '#090f18';
       })();
     </script>
     <style>
@@ -49,8 +50,8 @@
       body {
         margin: 0;
         padding: 0;
-        background: #101419;
-        color: #dce3e7;
+        background: #090f18;
+        color: #e2edff;
         font-family: 'Archivo', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       }
       [data-theme="light"] body { background: #f6f7f8; color: #35464a; }

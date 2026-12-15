@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { buildMetricLinePath, metricAxisTicks, metricAxisY, metricChartPointPosition, metricChartTimePosition, metricChartTimeTicks, nearestMetricSample, resolveMetricAxisDomain } from './metricLinePlotModel';
 import type { MetricChartPoint } from './metricLineChartModel';
 
@@ -24,10 +24,15 @@ describe('metricLinePlotModel', () => {
 
   it.each([
     [[0, 100], [0, 25, 50, 75, 100]],
-    [[0, 1.6], [0, 0.5, 1, 1.5, 1.6]],
+    [[0, 1.6], [0, 0.5, 1, 1.6]],
+    [[490, 1010], [490, 600, 800, 1010]],
     [[0, 0.4], [0, 0.1, 0.2, 0.3, 0.4]],
   ] as Array<[[number, number], number[]]>)('uses readable linear intervals for %j', (domain, expected) => {
     expect(metricAxisTicks(domain, 'linear')).toEqual(expected);
+  });
+
+  it('leaves room beside both endpoints on logarithmic axes', () => {
+    expect(metricAxisTicks([.99, 101], 'log')).toEqual([.99, 10, 101]);
   });
 
   it('keeps axis ticks finite, ordered, unique, and inside the requested domain', () => {
@@ -36,7 +41,7 @@ describe('metricLinePlotModel', () => {
       expect(ticks[0]).toBe(domain[0]);
       expect(ticks.at(-1)).toBe(domain[1]);
       expect(ticks.every(Number.isFinite)).toBe(true);
-      expect(ticks.every((tick, index) => tick >= domain[0] && tick <= domain[1] && (index === 0 || tick > ticks[index - 1]!))).toBe(true);
+      expect(ticks.every((tick, index) => tick >= domain[0] && tick <= domain[1] && (index === 0 || tick > (ticks[index - 1] ?? -Infinity)))).toBe(true);
     }
   });
 
@@ -51,7 +56,8 @@ describe('metricLinePlotModel', () => {
       { timestamp: lastTimestamp, value: 80 },
       { timestamp: firstTimestamp, value: 20 },
     ];
-    const latest = outOfOrder[0]!;
+    const latest = outOfOrder[0];
+    if (!latest) throw new Error("Missing fixture");
 
     expect(metricChartPointPosition(outOfOrder, latest, 'value', [0, 100], 'linear')?.x).toBe(1000);
     expect(metricChartTimeTicks(outOfOrder, 2).map(tick => tick.timestamp)).toEqual([
@@ -71,7 +77,7 @@ describe('metricLinePlotModel', () => {
     ];
     const single = { timestamp: '2026-01-01T00:00:05Z', value: 30 };
 
-    expect(buildMetricLinePath(sparse, { dataKey: 'value' }, [0, 100], 'linear', undefined, window))
+    expect(buildMetricLinePath(sparse, { dataKey: 'value' }, [0, 100], 'linear', undefined, window).path)
       .toMatch(/^M200\.00,[\d.]+ L800\.00,[\d.]+$/);
     expect(metricChartPointPosition([single], single, 'value', [0, 100], 'linear', undefined, window)?.x).toBe(500);
     expect(metricChartTimeTicks(sparse, 5, window).map(tick => [tick.x, tick.timestamp])).toEqual([
@@ -86,24 +92,32 @@ describe('metricLinePlotModel', () => {
   });
 
   it('finds nearest ordered samples at the edges and preserves the earlier sample on a tie', () => {
-    expect(nearestMetricSample(samples, Date.parse(firstTimestamp) - 1)?.timestamp).toBe(firstTimestamp);
-    expect(nearestMetricSample(samples, Date.parse('2026-01-01T00:00:05Z'))?.timestamp).toBe(firstTimestamp);
-    expect(nearestMetricSample(samples, Date.parse(lastTimestamp) + 1)?.timestamp).toBe(lastTimestamp);
-    expect(nearestMetricSample(samples, Number.NaN)).toBeUndefined();
+    const times = samples.map(sample => Date.parse(sample.timestamp));
+    expect(nearestMetricSample(times, Date.parse(firstTimestamp) - 1)).toBe(0);
+    expect(nearestMetricSample(times, Date.parse('2026-01-01T00:00:05Z'))).toBe(0);
+    expect(nearestMetricSample(times, Date.parse(lastTimestamp) + 1)).toBe(1);
+    expect(nearestMetricSample(times, Number.NaN)).toBe(-1);
   });
 
   it('keeps pointer lookup logarithmic for long histories', () => {
-    const start = Date.parse(firstTimestamp);
-    const history = Array.from({ length: 1024 }, (_, index) => ({
-      timestamp: new Date(start + index * 1_000).toISOString(), value: index,
+    let reads = 0;
+    const history = new Proxy(Array.from({ length: 65536 }, (_, i) => i * 1000), {
+      get(target, key, receiver): unknown {
+        if (key !== 'length') reads++;
+        return Reflect.get(target, key, receiver);
+      }
+    });
+    expect(nearestMetricSample(history, 777200)).toBe(777);
+    expect(reads).toBeLessThanOrEqual(18);
+  });
+
+  it('returns independent closed fills and visible singleton dots around gaps', () => {
+    const points = [20, 40, 50, 60, null, 30].map((cpu, i) => ({
+      cpu, timestamp: new Date(i * 1000).toISOString(), gapBefore: i === 2,
     }));
-    const parse = vi.spyOn(Date, 'parse');
-    try {
-      expect(nearestMetricSample(history, start + 777_200)?.value).toBe(777);
-      expect(parse).toHaveBeenCalledTimes(12);
-    } finally {
-      parse.mockRestore();
-    }
+    const { area, dots } = buildMetricLinePath(points, { dataKey: 'cpu' }, [0, 100], 'linear');
+    expect(area).toBe('M0.00,220.00 L200.00,168.00 V272 H0.00 Z M400.00,142.00 L600.00,116.00 V272 H400.00 Z');
+    expect(dots).toBe('M1000.00,194.00h0');
   });
 
   it('starts a new path at missing observations and explicit collector gaps', () => {
@@ -112,7 +126,7 @@ describe('metricLinePlotModel', () => {
       { timestamp: '2026-01-01T00:00:05Z', cpu: null },
       { timestamp: lastTimestamp, cpu: 30, gapBefore: true },
     ];
-    const path = buildMetricLinePath(points, { dataKey: 'cpu' }, [0, 40], 'linear');
+    const path = buildMetricLinePath(points, { dataKey: 'cpu' }, [0, 40], 'linear').path;
     expect((path.match(/M/g) ?? [])).toHaveLength(2);
     expect((path.match(/L/g) ?? [])).toHaveLength(0);
   });
@@ -123,6 +137,6 @@ describe('metricLinePlotModel', () => {
       { timestamp: '2026-01-01T00:00:05Z', cpu: 0 },
       { timestamp: lastTimestamp, cpu: 10 },
     ];
-    expect((buildMetricLinePath(points, { dataKey: 'cpu' }, [1, 10], 'log').match(/M/g) ?? [])).toHaveLength(2);
+    expect((buildMetricLinePath(points, { dataKey: 'cpu' }, [1, 10], 'log').path.match(/M/g) ?? [])).toHaveLength(2);
   });
 });

@@ -91,3 +91,39 @@ func TestEnsureProcessSampleColumnsMarksLegacySwapUnknown(t *testing.T) {
 		t.Fatalf("legacy swap status = %q, want unknown", status)
 	}
 }
+
+func TestRollupMigrationDoesNotRewriteHistoryOnReopen(t *testing.T) {
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "coverage.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err = db.Exec(`CREATE TABLE process_sample_rollups (sample_count INTEGER NOT NULL, swap_measured_samples INTEGER NOT NULL);
+ INSERT INTO process_sample_rollups VALUES (5,2);
+ CREATE TRIGGER reject_backfill BEFORE UPDATE ON process_sample_rollups BEGIN SELECT RAISE(ABORT,'injected'); END;`); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := ensureProcessRollupColumns(ctx, db); err == nil {
+		t.Fatal("backfill failure must abort migration")
+	}
+	if _, err := db.Exec("DROP TRIGGER reject_backfill"); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureProcessRollupColumns(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	var missing int
+	if err := db.QueryRow("SELECT swap_unknown_samples FROM process_sample_rollups").Scan(&missing); err != nil || missing != 3 {
+		t.Fatalf("retry lost existing measurements: missing=%d err=%v", missing, err)
+	}
+	// A partially backfilled row from the previous implementation must
+	// remain readable even when the database cannot accept any writes.
+	if _, err := db.Exec(`INSERT INTO process_sample_rollups(sample_count,swap_measured_samples) VALUES (4,0); PRAGMA query_only=ON`); err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(1)
+	if err := ensureProcessRollupColumns(ctx, db); err != nil {
+		t.Fatalf("current schema should open without writes: %v", err)
+	}
+}

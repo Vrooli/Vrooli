@@ -20,7 +20,7 @@ type MonitorQuerier struct {
 	networkDiagnostic  *models.NetworkDiagnosticSnapshot
 	diskDetail         *models.DiskDetailResponse
 	diskReadActivity   procsampler.ReadActivity
-	diskDetailRequest  DiskDetailRequest
+	diskDetailRequest  models.DiskDetailRequest
 	timelineResponse   *models.MetricsTimelineResponse
 	processData        *models.ProcessMonitorData
 	processTimeline    []repository.ProcessTimelineEntry
@@ -43,14 +43,7 @@ func (m *MonitorQuerier) GetDiskReadActivity(_ context.Context) (procsampler.Rea
 	return m.diskReadActivity, m.err
 }
 
-type DiskDetailRequest struct {
-	Mount        string
-	Depth        int
-	Limit        int
-	IncludeFiles bool
-}
-
-func (m *MonitorQuerier) LastDiskDetailRequest() DiskDetailRequest { return m.diskDetailRequest }
+func (m *MonitorQuerier) LastDiskDetailRequest() models.DiskDetailRequest { return m.diskDetailRequest }
 
 func (m *MonitorQuerier) WithPressureSnapshot(snapshot *models.PressureSnapshot) *MonitorQuerier {
 	m.pressureSnapshot = snapshot
@@ -148,8 +141,8 @@ func (m *MonitorQuerier) GetDetailedMetrics(_ context.Context) (*models.Detailed
 	return m.detailedMetrics, m.err
 }
 
-func (m *MonitorQuerier) GetDiskDetail(_ context.Context, mount string, depth, limit int, includeFiles bool) (*models.DiskDetailResponse, error) {
-	m.diskDetailRequest = DiskDetailRequest{Mount: mount, Depth: depth, Limit: limit, IncludeFiles: includeFiles}
+func (m *MonitorQuerier) GetDiskDetail(_ context.Context, request models.DiskDetailRequest) (*models.DiskDetailResponse, error) {
+	m.diskDetailRequest = request
 	return m.diskDetail, m.err
 }
 
@@ -157,7 +150,7 @@ func (m *MonitorQuerier) GetNetworkDiagnostic(_ context.Context, _ int, _ time.D
 	return m.networkDiagnostic, m.err
 }
 
-func (m *MonitorQuerier) GetMetricsTimeline(_ context.Context, _, _ int) (*models.MetricsTimelineResponse, error) {
+func (m *MonitorQuerier) GetMetricsTimelineView(_ context.Context, _, _ int, _ models.TimelineView) (*models.MetricsTimelineResponse, error) {
 	return m.timelineResponse, m.err
 }
 

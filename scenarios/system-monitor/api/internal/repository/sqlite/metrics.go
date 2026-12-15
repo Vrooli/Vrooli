@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/apierrors"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
@@ -100,22 +101,127 @@ func metricsSelectSQL(where string) string {
 	return "SELECT cycle_id, collector_name, metric_data, observed_at FROM metrics" + where + " ORDER BY observed_at ASC"
 }
 
+// chartWindow is an immutable snapshot of at most one normal chart request.
+// Every read reselects winners and checks the complete set of retained row
+// IDs. Samples are insert-only with AUTOINCREMENT IDs, so a partial retention
+// purge, a new cycle or a reused cycle name cannot return stale values.
+type chartWindow map[string]*models.MetricsResponse
+
+func cloneChartCycle(m *models.MetricsResponse) *models.MetricsResponse {
+	c := *m
+	if m.GPUUsage != nil {
+		v := *m.GPUUsage
+		c.GPUUsage = &v
+	}
+	if m.SwapUsage != nil {
+		v := *m.SwapUsage
+		c.SwapUsage = &v
+	}
+	if m.KernelMemory != nil {
+		v := *m.KernelMemory
+		c.KernelMemory = &v
+	}
+	return &c
+}
+
+// sampledMetricsSQL performs one backward seek per bucket. The small set of
+// winning row IDs drives the joins, so SQLite never walks the entire time
+// range looking for matches. Deduplicate IDs for overlapping report buckets.
+// At MaxMetricsLimit this uses 20,004 parameters (modernc SQLite allows 32,766).
+func sampledMetricsSQL(filter repository.MetricsFilter, previous chartWindow) (string, []any) {
+	buckets := filter.SampleBuckets
+	if limit := filter.EffectiveLimit(); len(buckets) > limit {
+		buckets = buckets[len(buckets)-limit:]
+	}
+	args := make([]any, 0, len(buckets)*2+4)
+	for _, bucket := range buckets {
+		args = append(args, bucket.StartTime.UTC(), bucket.EndTime.UTC())
+	}
+	collector := ""
+	if filter.CollectorName != "" {
+		collector = " AND collector_name = ?"
+		args = append(args, filter.CollectorName)
+	}
+	where, filters := metricsWhere(filter)
+	// Preserve cycle identity even when the only collector has no chart
+	// fields. Avoid transferring large graph and interface JSON to Go.
+	payload := "CASE WHEN collector_name = 'device_graph' THEN '{}' ELSE metric_data END"
+	switch filter.TimelineView {
+	case models.TimelineFleet:
+		payload = "CASE WHEN collector_name IN ('cpu','memory') THEN metric_data ELSE '{}' END"
+	case models.TimelineChart:
+		payload = `CASE collector_name WHEN 'device_graph' THEN '{}'
+           WHEN 'network' THEN json_remove(metric_data, '$.interfaces')
+           ELSE metric_data END`
+	}
+	query := `WITH buckets(lo, hi) AS (VALUES ` + strings.Repeat("(?, ?),", len(buckets)-1) + `(?, ?)),
+    chosen AS MATERIALIZED (
+        SELECT DISTINCT (SELECT id FROM metrics WHERE observed_at > lo AND observed_at <= hi` + collector + `
+            ORDER BY observed_at DESC, cycle_id DESC LIMIT 1) AS winner FROM buckets
+    )`
+	if previous != nil {
+		// On a hit the left join produces a single row with NULL data.
+		// Only misses visit the collector payloads, in the same snapshot.
+		query += `, cycles AS MATERIALIZED (
+            SELECT cycle_id AS selected_cycle, observed_at AS selected_time,
+                (SELECT group_concat(m.id) FROM metrics m
+                 WHERE m.cycle_id=metrics.cycle_id AND m.observed_at=metrics.observed_at) AS token
+            FROM chosen CROSS JOIN metrics ON id = winner` + where + `
+        )
+        SELECT selected_cycle, coalesce(collector_name,''), ` + payload + `, selected_time,token
+        FROM cycles LEFT JOIN metrics ON cycle_id = selected_cycle AND observed_at = selected_time`
+		args = append(args, filters...)
+		if len(previous) > 0 {
+			query += " AND token NOT IN (" + strings.Repeat("?,", len(previous)-1) + "?)"
+			for token := range previous {
+				args = append(args, token)
+			}
+		}
+		return query, args
+	}
+	query += `, cycles AS MATERIALIZED (
+        SELECT cycle_id AS selected_cycle, observed_at AS selected_time
+        FROM chosen CROSS JOIN metrics ON id = winner
+    )
+    SELECT cycle_id, collector_name,
+            ` + payload + `, observed_at
+    FROM cycles CROSS JOIN metrics ON cycle_id = selected_cycle AND observed_at = selected_time` + where
+	return query, append(args, filters...)
+}
+
 func (r *Repository) GetMetrics(ctx context.Context, filter repository.MetricsFilter) ([]*models.MetricsResponse, error) {
 	if r.compacting.Load() {
 		return nil, repository.ErrMaintenance
 	}
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-
-	where, args := metricsWhere(filter)
-	limit := filter.EffectiveLimit()
-
-	// Bound the read in SQL, not after loading every matching row: keep only
-	// the newest `limit` cycles by locating the oldest one to include.
-	var cutoff sql.NullString
 	if len(filter.SampleBuckets) == 0 {
+		// The unsampled cutoff and select must observe the same writes.
+		r.mu.RLock()
+		defer r.mu.RUnlock()
+	} else {
+		r.maintenanceMu.RLock()
+		defer r.maintenanceMu.RUnlock()
+	}
+	reader := r.db.Reader()
+	limit := filter.EffectiveLimit()
+	cache := filter.TimelineView == models.TimelineChart && len(filter.SampleBuckets) > 0 && limit <= repository.DefaultMetricsLimit && filter.CollectorName == "" && !database.IsTestMode(ctx)
+	var previous, next chartWindow
+	if cache {
+		previous = make(chartWindow)
+		if snapshot := r.chartWindow.Load(); snapshot != nil {
+			previous = *snapshot
+		}
+		next = make(chartWindow)
+	}
+	var query string
+	var args []any
+	if len(filter.SampleBuckets) > 0 {
+		query, args = sampledMetricsSQL(filter, previous)
+	} else {
+		where, filters := metricsWhere(filter)
+		args = filters
+		var cutoff sql.NullString
 		cutoffArgs := append(append([]interface{}{}, args...), limit-1)
-		if err := r.db.QueryRowContext(ctx, metricsCutoffSQL(where), cutoffArgs...).Scan(&cutoff); err != nil && err != sql.ErrNoRows {
+		if err := reader.QueryRowContext(ctx, metricsCutoffSQL(where), cutoffArgs...).Scan(&cutoff); err != nil && err != sql.ErrNoRows {
 			return nil, err
 		}
 		if cutoff.Valid {
@@ -128,87 +234,76 @@ func (r *Repository) GetMetrics(ctx context.Context, filter repository.MetricsFi
 			where += " AND observed_at >= ?"
 			args = append(args, cutoffAt.UTC())
 		}
+
+		query = metricsSelectSQL(where)
 	}
 
-	// Group by explicit cycle identity, never by wall-clock coincidence.
-	type entry struct {
-		CycleID       string
-		CollectorName string
-		Values        map[string]interface{}
-		Timestamp     time.Time
+	rows, err := reader.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
 	}
-	var entries []entry
-	readRows := func(query string, queryArgs ...interface{}) error {
-		rows, err := r.db.QueryContext(ctx, query, queryArgs...)
-		if err != nil {
-			return err
+	defer rows.Close()
+	// Hydrate as rows arrive so only one collector payload is live at a time.
+	metricsMap := make(map[string]*models.MetricsResponse)
+	for rows.Next() {
+		var cycle, collector string
+		var ts time.Time
+		var data sql.RawBytes
+		var token string
+		dest := []any{&cycle, &collector, &data, &ts}
+		if cache {
+			dest = append(dest, &token)
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var e entry
-			var data string
-			if err := rows.Scan(&e.CycleID, &e.CollectorName, &data, &e.Timestamp); err != nil {
-				return err
-			}
-			if err := json.Unmarshal([]byte(data), &e.Values); err != nil {
-				return err
-			}
-			entries = append(entries, e)
-		}
-		return rows.Err()
-	}
-	if len(filter.SampleBuckets) == 0 {
-		if err := readRows(metricsSelectSQL(where), args...); err != nil {
+		if err := rows.Scan(dest...); err != nil {
 			return nil, err
 		}
-	} else {
-		// Each inner SELECT is a backward seek on idx_metrics_observed_at.
-		// Chunk UNION terms to stay below SQLite's compound-select and bind limits.
-		buckets := filter.SampleBuckets
-		if len(buckets) > limit {
-			buckets = buckets[len(buckets)-limit:]
-		}
-		for offset := 0; offset < len(buckets); offset += 200 {
-			end := min(offset+200, len(buckets))
-			parts := make([]string, 0, end-offset)
-			queryArgs := append([]interface{}{}, args...)
-			for _, bucket := range buckets[offset:end] {
-				collector := ""
-				if filter.CollectorName != "" {
-					collector = " AND collector_name = ?"
-				}
-				parts = append(parts, "SELECT cycle_id, observed_at FROM (SELECT cycle_id, observed_at FROM metrics WHERE observed_at > ? AND observed_at <= ?"+collector+" ORDER BY observed_at DESC, cycle_id DESC LIMIT 1)")
-				queryArgs = append(queryArgs, bucket.StartTime.UTC(), bucket.EndTime.UTC())
-				if filter.CollectorName != "" {
-					queryArgs = append(queryArgs, filter.CollectorName)
-				}
-			}
-			query := "SELECT cycle_id, collector_name, metric_data, observed_at FROM metrics" + where + " AND (cycle_id, observed_at) IN (" + strings.Join(parts, " UNION ALL ") + ") ORDER BY observed_at ASC"
-			if err := readRows(query, queryArgs...); err != nil {
-				return nil, err
-			}
-		}
-	}
-
-	metricsMap := make(map[string]*models.MetricsResponse)
-	for _, e := range entries {
-		key := e.CycleID
+		key := cycle
 		if key == "" {
-			key = e.Timestamp.UTC().Format(time.RFC3339Nano)
+			key = ts.UTC().Format(time.RFC3339Nano)
 		}
-		resp, exists := metricsMap[key]
-		if !exists {
-			resp = &models.MetricsResponse{CycleID: e.CycleID, Timestamp: e.Timestamp}
+		if cache && data == nil {
+			cached := previous[token]
+			if cached == nil {
+				return nil, fmt.Errorf("missing cached metric cycle %q", cycle)
+			}
+			metricsMap[key] = cloneChartCycle(cached)
+			next[token] = cached
+			continue
+		}
+		resp := metricsMap[key]
+		if resp == nil {
+			resp = &models.MetricsResponse{CycleID: cycle, Timestamp: ts}
 			metricsMap[key] = resp
 		}
-		repository.HydrateMetricObservation(resp, e.CycleID, e.Timestamp, e.CollectorName, e.Values)
+		if cache {
+			next[token] = resp
+		}
+		var values map[string]any
+		if err := json.Unmarshal(data, &values); err != nil {
+			return nil, err
+		}
+		repository.HydrateMetricObservation(resp, cycle, ts, collector, values)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
+	if cache {
+		for token, resp := range next {
+			if previous[token] != resp {
+				next[token] = cloneChartCycle(resp)
+			}
+		}
+		r.chartWindow.Store(&next)
+	}
 	var results []*models.MetricsResponse
 	for _, resp := range metricsMap {
 		results = append(results, resp)
 	}
 	sort.Slice(results, func(i, j int) bool {
+		if results[i].Timestamp.Equal(results[j].Timestamp) {
+			return results[i].CycleID < results[j].CycleID
+		}
 		return results[i].Timestamp.Before(results[j].Timestamp)
 	})
 

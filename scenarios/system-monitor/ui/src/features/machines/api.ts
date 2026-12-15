@@ -21,8 +21,28 @@ function optionalString(record: Record<string, unknown>, field: string): string 
   return value;
 }
 
+// A missing or malformed financial projection must not disable monitoring.
+function rental(value: unknown): Machine['rental'] {
+  if (!isRecord(value)) return;
+  const { provider, region, monthly_minor, currency, tax_basis, price_observed_at, cleanup_due_at } = value;
+  if ((provider !== 'hetzner' && provider !== 'digitalocean' && provider !== 'adopted-vps') ||
+    typeof monthly_minor !== 'number' || !Number.isSafeInteger(monthly_minor) || monthly_minor <= 0 ||
+    typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency) ||
+    (tax_basis !== 'pre-tax' && tax_basis !== 'tax-inclusive') ||
+    typeof price_observed_at !== 'string' || !Number.isFinite(Date.parse(price_observed_at)) ||
+    Date.parse(price_observed_at) > Date.now()) return;
+  const terms = { monthly_minor, currency, price_observed_at };
+  if (provider === 'adopted-vps') return { ...terms, provider, tax_basis };
+  if (typeof cleanup_due_at !== 'string' || !Number.isFinite(Date.parse(cleanup_due_at))) return;
+  return { ...terms, provider, tax_basis, cleanup_due_at, region: typeof region === 'string' ? region : undefined };
+}
+
 function parseMachine(value: unknown): Machine {
   if (!isRecord(value)) throw new TypeError('machine must be an object');
+  const level = optionalString(value, 'grant_level');
+  if (level !== undefined && level !== 'none' && level !== 'read' && level !== 'operate' && level !== 'full') {
+    throw new TypeError('machine.grant_level is invalid');
+  }
   const heartbeatAge = value['heartbeat_age_seconds'];
   if (heartbeatAge !== undefined && heartbeatAge !== null && (typeof heartbeatAge !== 'number' || !Number.isFinite(heartbeatAge))) {
     throw new TypeError('machine.heartbeat_age_seconds must be a finite number');
@@ -51,6 +71,7 @@ function parseMachine(value: unknown): Machine {
 
   return {
     id: requiredString(value, 'id'),
+    rental: rental(value['rental']),
     name: requiredString(value, 'name'),
     os: optionalString(value, 'os'),
     arch: optionalString(value, 'arch'),
@@ -59,6 +80,8 @@ function parseMachine(value: unknown): Machine {
     heartbeat_age_seconds: typeof heartbeatAge === 'number' ? heartbeatAge : undefined,
     dispatchable: requiredBoolean(value, 'dispatchable'),
     status: requiredString(value, 'status'),
+    comparison_binding: optionalString(value, 'comparison_binding'),
+    grant_level: level,
     grant: optionalString(value, 'grant'),
     scopes: Array.isArray(scopes) ? scopes : undefined,
     readiness,
@@ -70,6 +93,6 @@ export function parseMachineList(value: unknown): Machine[] {
   return value.map(parseMachine);
 }
 
-export function fetchMachines(signal?: AbortSignal): Promise<Machine[]> {
-  return apiFetch('/machines', parseMachineList, { signal });
+export function fetchMachines(signal?: AbortSignal, fleet = false): Promise<Machine[]> {
+  return apiFetch(fleet ? '/machines?view=fleet' : '/machines', parseMachineList, { signal, cache: 'no-store' });
 }

@@ -86,6 +86,8 @@ type statusReport struct {
 	OverallStatus            string `json:"overall_status"`
 	CPUThreshold             string `json:"cpu_threshold"`
 	MemoryThreshold          string `json:"memory_threshold"`
+	GPUThreshold             string `json:"gpu_threshold"`
+	ThresholdsEvaluatedAt    string `json:"thresholds_evaluated_at"`
 	// MaintenanceState is the raw maintenance-orchestrator wire value
 	// ("active" = monitoring running). MonitoringState is its plain reading.
 	MaintenanceState string `json:"maintenance_state"`
@@ -96,7 +98,9 @@ type statusReport struct {
 // buildStatusReport assembles the status view from server state only; no
 // alert is derived client-side.
 func buildStatusReport(metrics *metricspb.MetricsResponse, settings *settingspb.SystemSettings, maintenanceState string, alerts *alertspb.ListAlertsResponse) statusReport {
-	cpuThreshold, memoryThreshold, _ := support.MetricThresholds(settings)
+	cpuThreshold := support.EvaluatedWarning(alerts, "cpu_usage")
+	memoryThreshold := support.EvaluatedWarning(alerts, "memory_usage")
+	gpuThreshold := support.EvaluatedWarning(alerts, "gpu_usage")
 	monitoring := support.MonitoringActive(settings, maintenanceState)
 	overall := support.OverallStatus(monitoring, alerts)
 	alertItems := support.AlertLines(alerts.GetAlerts())
@@ -109,10 +113,10 @@ func buildStatusReport(metrics *metricspb.MetricsResponse, settings *settingspb.
 			Status: []string{
 				fmt.Sprintf("Overall status: %s", overall),
 				fmt.Sprintf("Snapshot time: %s", support.FormatTimestamp(metrics.GetTimestamp())),
-				fmt.Sprintf("CPU: %s", support.FormatPercent(metrics.GetCpuUsage())),
-				fmt.Sprintf("Memory: %s", support.FormatPercent(metrics.GetMemoryUsage())),
-				fmt.Sprintf("TCP connections: %d", metrics.GetTcpConnections()),
-				fmt.Sprintf("GPU: %s", support.FormatMaybePercent(metrics.GpuUsage)),
+				fmt.Sprintf("CPU: %s", support.MetricStateSummary(metrics.GetCpu())),
+				fmt.Sprintf("Memory: %s", support.MetricStateSummary(metrics.GetMemory())),
+				fmt.Sprintf("TCP connections: %s", support.MetricStateSummary(metrics.GetConnections())),
+				fmt.Sprintf("GPU: %s", support.MetricStateSummary(metrics.GetGpu())),
 			},
 			Triage: []cliapp.TriageGroup{
 				{
@@ -128,10 +132,12 @@ func buildStatusReport(metrics *metricspb.MetricsResponse, settings *settingspb.
 					},
 				},
 				{
-					Heading: "Thresholds",
+					Heading: "Warning thresholds at last evaluation",
 					Items: []string{
-						fmt.Sprintf("CPU threshold: %.1f%%", cpuThreshold),
-						fmt.Sprintf("Memory threshold: %.1f%%", memoryThreshold),
+						"Evaluated: " + support.FormatTimestamp(alerts.GetEvaluatedAt()),
+						"CPU threshold: " + cpuThreshold,
+						"Memory threshold: " + memoryThreshold,
+						"GPU threshold: " + gpuThreshold,
 					},
 				},
 				{
@@ -147,12 +153,14 @@ func buildStatusReport(metrics *metricspb.MetricsResponse, settings *settingspb.
 				"system-monitor investigations list --limit 5",
 			},
 		},
-		OverallStatus:    overall,
-		CPUThreshold:     fmt.Sprintf("%.1f%%", cpuThreshold),
-		MemoryThreshold:  fmt.Sprintf("%.1f%%", memoryThreshold),
-		MaintenanceState: support.FormatMaybeString(maintenanceState, "inactive"),
-		MonitoringState:  support.MonitoringStateLabel(monitoring),
-		ActiveAlerts:     len(alerts.GetAlerts()),
+		OverallStatus:         overall,
+		CPUThreshold:          cpuThreshold,
+		MemoryThreshold:       memoryThreshold,
+		GPUThreshold:          gpuThreshold,
+		ThresholdsEvaluatedAt: support.FormatTimestamp(alerts.GetEvaluatedAt()),
+		MaintenanceState:      support.FormatMaybeString(maintenanceState, "inactive"),
+		MonitoringState:       support.MonitoringStateLabel(monitoring),
+		ActiveAlerts:          len(alerts.GetAlerts()),
 	}
 }
 
@@ -294,10 +302,10 @@ func runWatch(h *handlers, args []string) error {
 		fmt.Println("System Monitor Watch")
 		fmt.Printf("Time: %s\n", h.Now().Format("2006-01-02 15:04:05 MST"))
 		fmt.Printf("Overall: %s\n", support.OverallStatus(monitoring, alerts))
-		fmt.Printf("CPU: %s\n", support.FormatPercent(metrics.GetCpuUsage()))
-		fmt.Printf("Memory: %s\n", support.FormatPercent(metrics.GetMemoryUsage()))
-		fmt.Printf("TCP Connections: %d\n", metrics.GetTcpConnections())
-		fmt.Printf("GPU: %s\n", support.FormatMaybePercent(metrics.GpuUsage))
+		fmt.Printf("CPU: %s\n", support.MetricStateSummary(metrics.GetCpu()))
+		fmt.Printf("Memory: %s\n", support.MetricStateSummary(metrics.GetMemory()))
+		fmt.Printf("TCP Connections: %s\n", support.MetricStateSummary(metrics.GetConnections()))
+		fmt.Printf("GPU: %s\n", support.MetricStateSummary(metrics.GetGpu()))
 		fmt.Printf("Monitoring: %s\n", support.MonitoringStateLabel(monitoring))
 		fmt.Println()
 		fmt.Println("Alerts:")

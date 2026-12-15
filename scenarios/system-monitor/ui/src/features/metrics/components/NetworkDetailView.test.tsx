@@ -7,8 +7,8 @@ import { useTimeRange } from '../../../shared/time/TimeRangeContext';
 vi.mock('./MetricDetailViews', () => ({
   DetailSection: ({ id, title, children }: { id: string; title: string; children: React.ReactNode }) => <section data-detail-section={id} aria-label={title}>{children}</section>,
   MetricDetailLayout: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
-  MetricLineChart: ({ seriesLabel, yDomain, className, status }: { seriesLabel?: string; yDomain?: unknown; className?: string; status?: string }) => (
-    <div className={className} data-testid="metric-chart" data-status={status} data-series-label={seriesLabel} data-y-domain={JSON.stringify(yDomain)} />
+  MetricLineChart: ({ data, seriesLabel, yDomain, className, status }: { data: { gapBefore?: boolean }[]; seriesLabel?: string; yDomain?: unknown; className?: string; status?: string }) => (
+    <div className={className} data-testid="metric-chart" data-status={status} data-gap={data.some(point => point.gapBefore)} data-series-label={seriesLabel} data-y-domain={JSON.stringify(yDomain)} />
   ),
 }));
 
@@ -40,17 +40,22 @@ describe('NetworkDetailView chart scales', () => {
       interfaces: [{ name: 'eth0', up: true }],
     } } as never} metricHistory={{
       windowSeconds: 3600,
-      network: [{ timestamp: '2026-12-08T00:00:00Z', value: 12 }],
+      network: [{ timestamp: '2026-12-08T00:00:00Z', value: 12 }, { timestamp: "2026-12-08T00:10:00Z", value: 18, gapBefore: true }],
       networkBandwidthIn: [{ timestamp: '2026-12-08T00:00:00Z', value: 8 }],
       networkBandwidthOut: [{ timestamp: '2026-12-08T00:00:00Z', value: 4 }],
-      networkInterfaces: { eth0: {
+      networkInterfaces: { 'br-idle': {
+        receivePackets: [{ timestamp: '2026-12-08T00:00:00Z', value: 0 }],
+        transmitPackets: [],
+      }, eth0: {
         receivePackets: [{ timestamp: '2026-12-08T00:00:00Z', value: 20 }],
         transmitPackets: [{ timestamp: '2026-12-08T00:00:00Z', value: 10 }],
       } },
     } as never} onBack={() => undefined} />);
 
     const charts = screen.getAllByTestId('metric-chart');
+    expect(charts[0]).toHaveAttribute("data-gap", "true");
     expect(screen.getByRole('combobox', { name: 'Interface' })).toHaveAttribute('data-variant', 'compact');
+    expect(screen.getByRole('combobox', { name: 'Interface' })).toHaveValue('eth0');
     for (const label of ['established TCP connection', 'interface traffic rate', 'eth0 packet rate']) {
       const chart = charts.find(candidate => candidate.getAttribute('data-series-label') === label);
       if (!chart) throw new Error(`${label} chart was not rendered`);

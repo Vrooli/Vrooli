@@ -6,6 +6,7 @@ export interface MetricChartPoint {
 
 export interface DatedChartSamples {
   points: MetricChartPoint[];
+  times: number[];
   invalidCount: number;
 }
 
@@ -24,19 +25,36 @@ export function metricHistoryChartStatus(
 
 /** Keep the chart and sample navigator on real, non-future observations in time order. */
 export function datedChartSamples(data: MetricChartPoint[], nowMs: number): DatedChartSamples {
-  let gapBeforeNext = false;
-  const dated = data.map((point, index) => {
+  const points: MetricChartPoint[] = [];
+  const times: number[] = [];
+  let sorted = true;
+  let gap = false;
+  for (const point of data) {
     const time = Date.parse(point.timestamp);
-    const valid = Number.isFinite(time) && time <= nowMs;
-    const datedPoint = valid && gapBeforeNext && !point.gapBefore
-      ? { ...point, gapBefore: true }
-      : point;
-    gapBeforeNext = !valid;
-    return { point: datedPoint, index, time, valid };
-  });
-  const valid = dated.filter(({ valid }) => valid);
-  return {
-    points: valid.sort((a, b) => a.time - b.time || a.index - b.index).map(({ point }) => point),
-    invalidCount: dated.length - valid.length
-  };
+    if (!Number.isFinite(time) || time > nowMs) {
+      gap = true;
+      continue;
+    }
+    if (time < (times.at(-1) ?? -Infinity)) sorted = false;
+    points.push(gap && !point.gapBefore ? { ...point, gapBefore: true } : point);
+    times.push(time);
+    gap = false;
+  }
+  const invalidCount = data.length - points.length;
+  if (sorted) return { points, times, invalidCount };
+  const order = points.map((point, i) => ({ point, time: times[i] ?? NaN })).sort((a, b) => a.time - b.time);
+  return { points: order.map(item => item.point), times: order.map(item => item.time), invalidCount };
+}
+
+/** Lower bound for inclusive starts, upper bound for inclusive ends with duplicate times. */
+export function sampleBoundary(times: readonly number[], target: number, afterEqual = false): number {
+  let low = 0;
+  let high = times.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    const time = times[middle] ?? Infinity;
+    if (time < target || (afterEqual && time === target)) low = middle + 1;
+    else high = middle;
+  }
+  return low;
 }

@@ -8,9 +8,18 @@ import './PoolNowList.css';
 interface PoolNowListProps {
   /** Pools in reading order (GPUs, memory, CPU). */
   pools: PoolUsage[];
-  /** The device's own GPU readings, for names and what the device reports. */
+  /** Inventory can supply a direct measurement when broker headroom is unavailable. */
   gpus: GpuCapacity[];
 }
+
+const UnavailableCapacity = ({ gpu }: { gpu?: GpuCapacity }) => (
+  <p className="pool-now__note">
+    {gpu?.usedBytes !== undefined
+      ? <>Measured on device <span className="cap-number">{formatAmountBytes(gpu.usedBytes)}</span>. Available capacity is unknown.</>
+      : gpu ? 'GPU memory usage is unavailable. Check the device sensor before planning a job.'
+        : 'Current usage and available capacity are unknown.'}
+  </p>
+);
 
 const poolTitle = (pool: PoolUsage) => {
   const short = poolShortLabel(pool.pool, pool.gpuIndex);
@@ -41,17 +50,17 @@ export const PoolNowList = ({ pools, gpus }: PoolNowListProps) => {
               <h4 className="pool-now__title">GPU {gpu.index} memory</h4>
               <span className="pool-now__device" title={gpu.name}>{gpu.name || 'unknown device'}</span>
             </div>
-            <p className="pool-now__note">
-              The broker has no reading for this GPU yet. The device reports{' '}
-              <span className="cap-number">{formatAmountBytes(gpu.usedBytes)}</span> in use of{' '}
-              <span className="cap-number">{formatAmountBytes(gpu.totalBytes)}</span>.
-            </p>
+            <UnavailableCapacity gpu={gpu} />
           </li>
         ))}
       </ul>
+      <p className="pool-now__note">
+        The broker counts measured use plus any reserved capacity the sensors haven’t seen yet.
+        Reservations can overlap measured use.
+      </p>
       <p className="pool-now__key" aria-hidden="true">
-        <span><span className="cap-swatch" data-meaning="firm" /> In use, will not give way</span>
-        <span><span className="cap-swatch" data-meaning="yields" /> In use, gives way (idle models, deferred work)</span>
+        <span><span className="cap-swatch" data-meaning="firm" /> Cannot yield</span>
+        <span><span className="cap-swatch" data-meaning="yields" /> Gives way (idle models, deferred work)</span>
         <span><span className="cap-swatch" data-meaning="free" /> Free</span>
       </p>
     </SurfaceCard>
@@ -76,11 +85,7 @@ const PoolNowRow = ({ pool, title, gpu }: PoolNowRowProps) => {
           <h4 className="pool-now__title">{title}</h4>
           {gpu?.name && <span className="pool-now__device" title={gpu.name}>{gpu.name}</span>}
         </div>
-        <p className="pool-now__note">
-          Not readable right now: the broker could not sense this pool, so no present reading is shown.
-          {total > 0 && <> The pool holds <span className="cap-number">{amount(total)}</span>.</>}
-          {gpu && <> The device reports <span className="cap-number">{formatAmountBytes(gpu.usedBytes)}</span> in use.</>}
-        </p>
+        <UnavailableCapacity gpu={gpu} />
       </li>
     );
   }
@@ -92,29 +97,28 @@ const PoolNowRow = ({ pool, title, gpu }: PoolNowRowProps) => {
   const firmPct = percentOf(firm, total);
   const yieldsPct = Math.min(percentOf(yields, total), 100 - firmPct);
   const usedPct = Math.round(percentOf(used, total));
-  const summary = `${title}: ${amount(firm)} in use that will not give way, ${amount(yields)} in use that gives way, ${amount(free)} free, of ${amount(total)}.`;
+  const summary = `${title}: ${amount(firm)} cannot yield, ${amount(yields)} can yield, ${amount(free)} free, of ${amount(total)}.`;
 
   return (
     <li className="pool-now__row">
       <div className="pool-now__head">
         <h4 className="pool-now__title">{title}</h4>
         {gpu?.name && <span className="pool-now__device" title={gpu.name}>{gpu.name}</span>}
-        <span className="pool-now__headline cap-number">{usedPct}% in use</span>
+        <span className="pool-now__headline cap-number">{usedPct}% accounted for</span>
       </div>
       <div className="cap-bar" role="img" aria-label={summary}>
         <span data-meaning="firm" style={{ width: `${String(firmPct)}%` }} />
         <span data-meaning="yields" style={{ width: `${String(yieldsPct)}%` }} />
       </div>
       <DescriptionList appearance="plain" density="compact" entries={[
-        { term: 'Firm', description: amount(firm) },
+        { term: 'Measured', description: now.measured === undefined ? 'Unavailable' : amount(now.measured) },
+        { term: 'Accounted for', description: amount(now.used) },
+        { term: 'Reserved', description: amount(now.held) },
+        { term: 'Cannot yield', description: amount(firm) },
         { term: 'Gives way', description: amount(yields) },
         { term: 'Free', description: amount(free) },
         { term: 'Total', description: amount(total) },
       ].map(entry => ({ ...entry, description: <span className="cap-number">{entry.description}</span> }))} />
-      <p className="pool-now__note">
-        Claims hold <span className="cap-number">{amount(now.held)}</span>
-        {gpu && <> · the device reports <span className="cap-number">{formatAmountBytes(gpu.usedBytes)}</span> in use</>}
-      </p>
     </li>
   );
 };

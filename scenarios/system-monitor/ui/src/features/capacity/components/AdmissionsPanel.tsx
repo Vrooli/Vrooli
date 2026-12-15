@@ -39,7 +39,8 @@ export const AdmissionsPanel = ({ admissions, since, clock, topFamilies = 5 }: A
   const sinceText = formatWhen(since, clock);
   if (admissions.length === 0) {
     return (
-      <SurfaceCard className="admissions cap-meaning">
+      <SurfaceCard className="admissions cap-meaning record-card">
+        <h2>Requests answered</h2>
         <p className="admissions__empty">
           No requests counted{sinceText ? ` since ${sinceText}` : ''}. Every claim and deferred start the broker answers is counted here.
         </p>
@@ -50,7 +51,8 @@ export const AdmissionsPanel = ({ admissions, since, clock, topFamilies = 5 }: A
   const shown = all.slice(0, topFamilies);
   const folded = all.slice(topFamilies);
   return (
-    <SurfaceCard className="admissions cap-meaning">
+    <SurfaceCard className="admissions cap-meaning record-card">
+      <h2>Requests answered</h2>
       {sinceText && <p className="admissions__since">Counted since {sinceText}.</p>}
       <ul className="admissions__families">
         {shown.map(family => <FamilyRow key={family.owner} family={family} />)}

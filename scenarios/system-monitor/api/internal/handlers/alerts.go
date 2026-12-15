@@ -4,6 +4,7 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/convert"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/logx"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/services"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -29,7 +31,7 @@ type AlertSource interface {
 
 // AlertAcknowledger records operator acknowledgements.
 type AlertAcknowledger interface {
-	AcknowledgeAlert(ctx context.Context, id string, ackedBy string) error
+	AcknowledgeAlert(ctx context.Context, expected *models.Alert, ackedBy string) error
 	GetAlert(ctx context.Context, id string) (*models.Alert, error)
 }
 
@@ -61,9 +63,9 @@ func (h *AlertsHandler) ListAlerts(ctx context.Context, req *connect.Request[ale
 		return nil, connectError(apierrors.Internal("failed to list alerts", err))
 	}
 	resp := &alertspb.ListAlertsResponse{
-		Rules:            convert.RuleStatusesToProto(h.source.RuleStatuses()),
-		SustainSeconds:   int32(h.source.SustainDuration() / time.Second),
-		MonitoringActive: h.source.MonitoringActive(),
+		Rules:                     convert.RuleStatusesToProto(h.source.RuleStatuses()),
+		SustainSeconds:            int32(h.source.SustainDuration() / time.Second),
+		MonitoringActive:          h.source.MonitoringActive(),
 		EvaluationIntervalSeconds: int32(h.source.EvaluationInterval() / time.Second),
 	}
 	for _, alert := range alerts {
@@ -85,12 +87,25 @@ func (h *AlertsHandler) AcknowledgeAlert(ctx context.Context, req *connect.Reque
 	if ackedBy == "" {
 		ackedBy = "operator"
 	}
-	if err := h.acks.AcknowledgeAlert(ctx, id, ackedBy); err != nil {
+	expected, err := h.acks.GetAlert(ctx, id)
+	if err != nil || expected == nil {
 		return nil, connectError(apierrors.NotFound("alert", id))
 	}
+	if strings.HasPrefix(strings.ToLower(ackedBy), "agent-run:") || strings.HasPrefix(expected.OwnerID(), "agent-scope:") {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("attached agents must use verified owner acknowledgment"))
+	}
+	if services.IsOwnerActionNotice(expected) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("acknowledge the source alert instead"))
+	}
+	if err := h.acks.AcknowledgeAlert(ctx, expected, ackedBy); err != nil {
+		if errors.Is(err, repository.ErrAlertChanged) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
+		return nil, connect.NewError(connect.CodeInternal, errors.New("could not record acknowledgment"))
+	}
 	alert, err := h.acks.GetAlert(ctx, id)
-	if err != nil {
-		return nil, connectError(apierrors.NotFound("alert", id))
+	if err != nil || alert == nil || alert.AckedAt == nil || alert.AckedBy != ackedBy || alert.OwnerID() != expected.OwnerID() {
+		return nil, connect.NewError(connect.CodeInternal, errors.New("acknowledgment readback unavailable"))
 	}
 	return connect.NewResponse(&alertspb.AcknowledgeAlertResponse{Alert: convert.AlertToProto(alert)}), nil
 }

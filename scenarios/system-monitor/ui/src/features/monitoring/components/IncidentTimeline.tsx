@@ -64,6 +64,7 @@ function investigationTime(investigation: Investigation): string | null {
 }
 
 interface IncidentTimelineProps {
+  initialCount?: number;
   history: MetricHistory | null;
   historyLoading?: boolean;
   historyError?: string;
@@ -158,6 +159,7 @@ function combinedDiskRates(read: ChartDataPoint[], write: ChartDataPoint[]): Cha
 }
 
 export function IncidentTimeline({
+  initialCount = 1,
   history,
   historyLoading = false,
   historyError,
@@ -241,7 +243,7 @@ export function IncidentTimeline({
 
   const visibleEntries = historyExpanded
     ? entries
-    : entries.filter((entry, index) => index === 0 || entry.id === selectedEntryId);
+    : entries.filter((entry, index) => index < initialCount || entry.id === selectedEntryId);
   const hiddenEntryCount = entries.length - visibleEntries.length;
 
   return (

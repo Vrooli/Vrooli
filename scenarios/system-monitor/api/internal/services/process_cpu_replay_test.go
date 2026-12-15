@@ -112,3 +112,30 @@ func TestReplayProcessCPUAlertRejectsUnboundedOrFutureWindows(t *testing.T) {
 		})
 	}
 }
+
+func TestReplayDistinguishesQuietFromMissingObservations(t *testing.T) {
+	start := time.Date(2026, 11, 12, 22, 22, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		want      string
+		supported int
+	}{{"unavailable", 0}, {"partial", 18}, {"complete", 37}} {
+		t.Run(tc.want, func(t *testing.T) {
+			reader := &capturedTimelineReader{}
+			for i := 0; i < 37; i++ {
+				frame := retainedTimelineFrame{ElapsedSeconds: i * 25}
+				if i < tc.supported {
+					now := start.Add(time.Duration(i) * 25 * time.Second)
+					frame.Entries = []retainedTimelineEntry{{Owner: "example", Comm: "idle", SampleCount: 30, CPUPct: 1, FirstSeen: now.Add(-10 * time.Minute), LastSeen: now}}
+				}
+				reader.frames = append(reader.frames, frame)
+			}
+			got, err := ReplayProcessCPUAlert(context.Background(), reader, start, start.Add(15*time.Minute))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.CoverageStatus != tc.want || got.SupportedPasses != tc.supported || got.EvaluationPasses != 37 || len(got.Alerts) != 0 || (got.LastGapReason == "") != (tc.supported == 37) {
+				t.Fatalf("unexpected replay evidence: %+v", got)
+			}
+		})
+	}
+}

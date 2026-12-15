@@ -1325,11 +1325,11 @@ func TestDiskPressureIsScopedToSelectedMount(t *testing.T) {
 		{MountPoint: "/var", UsePercent: 91.25},
 		{MountPoint: "/tmp", UsePercent: 12},
 	}
-	pressure, ok := diskPressureForMount(partitions, "/")
-	if !ok || pressure != 72.5 {
-		t.Fatalf("root pressure = %v, found=%v, want 72.5", pressure, ok)
+	selected := diskPartitionForMount(partitions, "/")
+	if selected == nil || selected.UsePercent != 72.5 {
+		t.Fatalf("unexpected root volume: %+v", selected)
 	}
-	if _, ok := diskPressureForMount(partitions, "/missing"); ok {
+	if diskPartitionForMount(partitions, "/missing") != nil {
 		t.Fatal("missing mount pressure was treated as a measurement")
 	}
 }
@@ -1349,5 +1349,53 @@ func TestDiskPartitionsFromMapsPreservesFailedStateAndTimestamp(t *testing.T) {
 	}
 	if row.UsePercent != 0 || row.SizeBytes != 0 || row.AvailableBytes != 0 {
 		t.Fatalf("failed mount gained healthy numeric values: %+v", row)
+	}
+}
+
+type recordingTimelineRepository struct {
+	repository.MetricsRepository
+	buckets []repository.TimeRange
+}
+
+func (r *recordingTimelineRepository) GetMetrics(_ context.Context, filter repository.MetricsFilter) ([]*models.MetricsResponse, error) {
+	r.buckets = filter.SampleBuckets
+	return nil, nil
+}
+
+func TestChartRefreshKeepsCompletedBucketsAndBothPartialEdges(t *testing.T) {
+	clock := NewStubClock(time.Date(2026, 12, 14, 5, 47, 2, 3, time.UTC))
+	repo := &recordingTimelineRepository{MetricsRepository: memory.NewRepository()}
+	svc := NewMonitorService(&config.Config{}, repo, infrastructure.NewStaticProvider(), WithMonitorClock(clock))
+	read := func(seconds int) []repository.TimeRange {
+		t.Helper()
+		res, err := svc.GetMetricsTimelineView(context.Background(), seconds, 0, models.TimelineChart)
+		if err != nil {
+			t.Fatal(err)
+		}
+		buckets := repo.buckets
+		if len(buckets) == 0 || len(buckets) > repository.DefaultMetricsLimit || !buckets[0].StartTime.Equal(clock.Now().Add(-time.Duration(seconds)*time.Second)) || !buckets[len(buckets)-1].EndTime.Equal(clock.Now()) {
+			t.Fatalf("window %d returned invalid bounds or %d buckets", seconds, len(buckets))
+		}
+		for i, bucket := range buckets {
+			if !bucket.EndTime.After(bucket.StartTime) || bucket.EndTime.Sub(bucket.StartTime) > time.Duration(res.SampleIntervalSeconds)*time.Second || (i > 0 && !buckets[i-1].EndTime.Equal(bucket.StartTime)) {
+				t.Fatalf("window %d invalid bucket %d", seconds, i)
+			}
+		}
+		return buckets
+	}
+	for _, seconds := range []int{3600, 5000, 21600, 86400} {
+		first := read(seconds)
+		target := first[len(first)/2]
+		clock.Advance(3 * time.Second)
+		found := false
+		for _, bucket := range read(seconds) {
+			if bucket == target {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("completed bucket moved on refresh of %ds history", seconds)
+		}
 	}
 }

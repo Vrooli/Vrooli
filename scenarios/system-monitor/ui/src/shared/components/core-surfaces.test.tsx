@@ -1,13 +1,12 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { renderWithProviders as render } from "../../test-utils/renderWithProviders";
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePolling } from '../hooks/usePolling';
 import { usePendingIndicator } from '../hooks/usePendingIndicator';
-import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
+import { useTheme } from '../theme/ThemeProvider';
 import { Terminal } from './Terminal';
 import { LoadingSkeleton } from './LoadingSkeleton';
-import { ToastManagerProvider } from '@vrooli/react-component-library/ToastManager/1';
-import { Toast } from '@vrooli/react-component-library/Toast/1';
 import { useApiErrorNotification } from '../notifications/useApiErrorNotification';
 import { SurfaceCard } from './SurfaceCard';
 
@@ -143,7 +142,7 @@ describe('shared runtime surfaces', () => {
     unmount();
   });
 
-  it('supports theme persistence, toggling, OS preference changes, and guard errors', () => {
+  it('supports theme persistence, toggling and missing provider errors', () => {
     function ThemeHarness() {
       const { theme, toggleTheme, setTheme } = useTheme();
       return <>
@@ -153,44 +152,38 @@ describe('shared runtime surfaces', () => {
       </>;
     }
     localStorage.setItem('system-monitor-theme', 'dark');
-    render(<ThemeProvider><ThemeHarness /></ThemeProvider>);
+    render(<ThemeHarness />);
     expect(screen.getByText('dark')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'toggle theme' }));
     expect(screen.getByText('light')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'set light' }));
     expect(document.documentElement).toHaveAttribute('data-theme', 'light');
 
-    expect(() => render(<ThemeHarness />)).toThrow('useTheme must be used within ThemeProvider');
+    expect(() => renderHook(useTheme)).toThrow('useTheme must be used within ThemeProvider');
   });
 
-  it('honors an explicit capture theme and persists the applied result', () => {
+  it('previews a capture theme without overwriting the saved choice', () => {
     localStorage.setItem('system-monitor-theme', 'light');
     window.history.replaceState({}, '', '/?theme=dark');
     function ThemeValue() { return <span>{useTheme().theme}</span>; }
-    render(<ThemeProvider><ThemeValue /></ThemeProvider>);
+    render(<ThemeValue />);
     expect(screen.getByText('dark')).toBeInTheDocument();
-    expect(localStorage.getItem('system-monitor-theme')).toBe('dark');
+    expect(localStorage.getItem('system-monitor-theme')).toBe('light');
     window.history.replaceState({}, '', '/');
   });
 
-  it('falls back to OS preference and honors preference change events', async () => {
+  it('uses the dark study palette for an invalid preference and saves an explicit change', () => {
     localStorage.setItem('system-monitor-theme', 'invalid');
-    let handler: ((event: Pick<MediaQueryListEvent, 'matches'>) => void) | undefined;
-    Object.defineProperty(window, 'matchMedia', { configurable: true, value: () => ({
-      matches: true,
-      addEventListener: (_name: string, callback: (event: Pick<MediaQueryListEvent, 'matches'>) => void) => { handler = callback; },
-      removeEventListener: vi.fn(),
-    }) });
-    function ThemeValue() { return <span>{useTheme().theme}</span>; }
-    render(<ThemeProvider><ThemeValue /></ThemeProvider>);
-    expect(screen.getByText('light')).toBeInTheDocument();
+    function ThemeChoice() {
+      const { theme, toggleTheme } = useTheme();
+      return <button onClick={toggleTheme}>{theme}</button>;
+    }
+    render(<ThemeChoice />);
+    fireEvent.click(screen.getByRole('button', { name: 'dark' }));
+    expect(screen.getByRole('button', { name: 'light' })).toBeVisible();
+    expect(document.documentElement.dataset.resolvedTheme).toBe('light');
+    expect(localStorage.getItem('system-monitor-theme')).toBe('light');
     localStorage.removeItem('system-monitor-theme');
-    await act(async () => { handler?.({ matches: true }); await Promise.resolve(); });
-    expect(screen.getByText('dark')).toBeInTheDocument();
-    localStorage.setItem('system-monitor-theme', 'dark');
-    act(() => { handler?.({ matches: true }); });
-    expect(screen.getByText('dark')).toBeInTheDocument();
-    vi.unstubAllGlobals();
   });
 
   it('maps recovery metadata into actionable toast messages', () => {
@@ -207,10 +200,9 @@ describe('shared runtime surfaces', () => {
       return <>
         {errors.map((error, index) => <button key={error.error} type="button" onClick={() => { showApiError(error); }}>error-{index}</button>)}
         <button type="button" onClick={() => { showApiError('ordinary'); }}>ordinary</button>
-        <Toast />
       </>;
     }
-    render(<ToastManagerProvider><Harness /></ToastManagerProvider>);
+    render(<Harness />);
     const expected = [
       'ref: 12345678', 'Please correct the "limit" field', 'Please check your input',
       'Check your configuration', 'Contact your administrator', 'contact support', 'An unknown error occurred',

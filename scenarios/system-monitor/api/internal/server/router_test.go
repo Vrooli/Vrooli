@@ -217,6 +217,11 @@ func TestMountConnectRoutesCapacity(t *testing.T) {
 		t.Fatalf("sensing_available = false, want true")
 	}
 
+	fit, err := client.CheckJobFit(context.Background(), connect.NewRequest(&capacitypb.CheckJobFitRequest{CpuMillis: 1500, MemoryMib: 8192}))
+	if err != nil || !fit.Msg.GetFits() || fit.Msg.GetDemand().GetMemoryMib() != 8192 {
+		t.Fatalf("CheckJobFit response=%v err=%v", fit, err)
+	}
+
 	usage, err := client.GetCapacityUsage(context.Background(), connect.NewRequest(&capacitypb.GetCapacityUsageRequest{Pool: "vram"}))
 	if err != nil {
 		t.Fatalf("GetCapacityUsage Connect call failed: %v", err)
@@ -388,7 +393,7 @@ type fakeCapacityProvider struct {
 func newFakeCapacityProvider() *fakeCapacityProvider {
 	return &fakeCapacityProvider{
 		overview: services.CapacityOverview{
-			GPUs:             []services.GpuContention{{Index: 0, Name: "RTX", TotalBytes: 16, FreeBytes: 4, ClaimedBytes: 8}},
+			GPUs:             []services.GpuContention{{Index: 0, Name: "RTX", TotalBytes: new(int64(16)), FreeBytes: new(int64(4)), ClaimedBytes: new(int64(8))}},
 			Claims:           []capacityapp.ClaimView{{ClaimID: "claim-1", OwnerID: "system-monitor"}},
 			SensingAvailable: true,
 		},
@@ -822,4 +827,8 @@ type routerOwnerVerifier struct{}
 
 func (routerOwnerVerifier) Validate(context.Context, string) (owneridentity.Identity, error) {
 	return owneridentity.Identity{Subject: "router-owner", Scopes: []string{"agent-manager:write"}, ExpiresAt: time.Now().Add(time.Hour)}, nil
+}
+
+func (f *fakeCapacityProvider) CheckJobFit(_ context.Context, demand capacityapp.JobDemand) (capacityapp.JobFit, error) {
+	return capacityapp.JobFit{Fits: demand.CPUMillis == 1500 && demand.MemoryMiB == 8192}, nil
 }

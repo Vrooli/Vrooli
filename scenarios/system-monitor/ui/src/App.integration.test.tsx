@@ -159,7 +159,7 @@ const forensicsSummary = {
 
 const fleet = [
   { id: '', name: 'This machine', os: 'linux', arch: 'x86_64', online: true, heartbeat_fresh: true, dispatchable: true, status: 'local' },
-  { id: 'minimouse-id', name: 'minimouse', os: 'darwin', arch: 'amd64', online: true, heartbeat_fresh: true, heartbeat_age_seconds: 8, dispatchable: true, status: 'NODE_STATUS_ONLINE', grant: 'Read and operate; destructive actions withheld', scopes: ['*:read', '*:write'] },
+  { id: 'minimouse-id', name: 'minimouse', os: 'darwin', arch: 'amd64', online: true, heartbeat_fresh: true, heartbeat_age_seconds: 8, dispatchable: true, status: 'NODE_STATUS_ONLINE', grant: 'Read and operate; destructive actions withheld', grant_level: 'operate', comparison_binding: 'mini/1/1', scopes: ['*:read', '*:write'] },
   { id: 'swarminator-id', name: 'swarminator', os: 'linux', arch: 'amd64', online: false, heartbeat_fresh: false, heartbeat_age_seconds: 639479, dispatchable: false, status: 'NODE_STATUS_OFFLINE', readiness: [{ identity: 'registry_record', passed: true }, { identity: 'heartbeat_fresh', passed: false }] },
 ];
 
@@ -217,7 +217,7 @@ function installFixtures() {
   mocks.fetchCapacityUsage.mockResolvedValue({ success: true, observedAt: '', since: '', quietHours: '23:00-07:00', zone: 'UTC', utcOffsetSeconds: 0, pools: [], admissions: [] });
   mocks.fetchCapacityQueue.mockResolvedValue({ success: true, observedAt: '', waiting: [], running: [], finished: [] });
   mocks.fetchCapacityFootprints.mockResolvedValue([]);
-  mocks.fetchCapacityConsumers.mockResolvedValue({ success: true, observedAt: '', windowSeconds: 1, sort: 'memory', units: 0, claiming: 0, consumers: [] });
+  mocks.fetchCapacityConsumers.mockResolvedValue({ success: true, observedAt: '', windowSeconds: 1, sort: 'memory', units: 0, claiming: 0, totalMemoryBytes: 0n, totalCpuMillis: 0n, totalTasks: 0n, consumers: [] });
   mocks.fetchCapacityPolicy.mockResolvedValue([]);
   mocks.setCapacityPolicy.mockResolvedValue([]);
   mocks.fetchUnits.mockResolvedValue({ available: true, units: ['systemd'] });
@@ -372,6 +372,25 @@ describe('App production surfaces', () => {
     expect(summary.parentElement).not.toHaveAttribute('open');
   });
 
+  it('keeps the originating process group evidence and returns to its incident action', async () => {
+    window.history.replaceState({}, '', '/incidents');
+    mocks.useServerAlerts.mockReturnValue({
+      alerts: [{id: 'process-1', category: 'sustained_process_cpu', severity: 'critical',
+        message: 'image-tools · sd-cli · 509.0% average CPU at opening', details: '161 samples', timestamp: '2026-11-12T22:36:00Z', resolved: false}],
+      feed: {status: 'error', ruleIssues: []},
+    });
+    render(<App />);
+    const inspect = await screen.findByRole('button', {name: 'Inspect last known CPU'});
+    inspect.focus();
+    fireEvent.click(inspect);
+    const context = await screen.findByRole('region', {name: 'Originating condition'}, {timeout: 5000});
+    expect(context).toHaveTextContent('image-tools · sd-cli');
+    expect(screen.getByText('161 samples')).toBeVisible();
+    fireEvent.click(screen.getByRole('link', {name: 'Back to incidents'}));
+    await waitFor(() => expect(screen.getByRole('button', {name: 'Inspect last known CPU'})).toHaveFocus());
+    expect(window.location.pathname).toBe('/incidents');
+  });
+
   it('carries the selected condition snapshot into detail and restores its action on return', async () => {
     mocks.useServerAlerts.mockReturnValue({ alerts: [{ id: 'cpu-other', category: 'cpu_other', severity: 'critical', message: 'Other CPU condition', timestamp: '2026-02-02T00:01:00Z', resolved: false }, { id: 'cpu-alert', category: 'cpu_usage', severity: 'critical', message: 'CPU elevated', timestamp: '2026-02-02T00:00:00Z', resolved: false }], feed: { status: 'error', error: 'offline', ruleIssues: [] } });
     render(<App />);
@@ -500,6 +519,36 @@ describe('App production surfaces', () => {
     });
   });
 
+  it('suspends monitoring on revocation and retries discovery before reading again', async () => {
+    window.history.replaceState({}, '', '/?machine=minimouse-id');
+    render(<App />);
+    await screen.findByTestId('machine-identity-strip');
+    expect(mocks.useSystemMonitor).toHaveBeenLastCalledWith(expect.anything(),
+      expect.objectContaining({ active: true, binding: 'mini/1/1' }));
+    mocks.apiFetch.mockResolvedValueOnce(fleet.map(machine => ({
+      ...machine, comparison_binding: undefined, grant_level: 'none',
+    })));
+    fireEvent(document, new Event('visibilitychange'));
+    await screen.findByText('Access unverified');
+    expect(mocks.useSystemMonitor).toHaveBeenLastCalledWith(expect.anything(),
+      expect.objectContaining({ active: false, binding: undefined }));
+    fireEvent.click(screen.getByTestId('machine-strip-retry'));
+    await waitFor(() => { expect(mocks.useSystemMonitor).toHaveBeenLastCalledWith(expect.anything(),
+      expect.objectContaining({ active: true, binding: 'mini/1/1' })); });
+  });
+
+  it('checks the registry again when an unreachable machine recovers', async () => {
+    window.history.replaceState({}, '', '/?machine=swarminator-id');
+    render(<App />);
+    const retry = await screen.findByTestId('machine-strip-retry');
+    expect(mocks.useSystemMonitor).toHaveBeenLastCalledWith(expect.anything(),
+      expect.objectContaining({ active: false }));
+    mocks.apiFetch.mockResolvedValueOnce([{ ...fleet[1], id: 'swarminator-id', comparison_binding: 'swarminator/2/1' }]);
+    fireEvent.click(retry);
+    await waitFor(() => { expect(mocks.useSystemMonitor).toHaveBeenLastCalledWith(expect.anything(),
+      expect.objectContaining({ active: true, binding: 'swarminator/2/1' })); });
+  });
+
   it('keeps remote retry single-flight until the selected-machine refresh settles', async () => {
     let finishRefresh!: () => void;
     const current = mocks.useSystemMonitor();
@@ -589,8 +638,10 @@ describe('App production surfaces', () => {
       fireEvent.click(screen.getByRole('link', { name: 'Investigations' }));
       expect(await screen.findByLabelText('Investigations workspace')).toBeInTheDocument();
       await waitFor(() => { expect(mocks.useInvestigationAgents.mock.calls.at(-1)?.[0]?.enabled).toBe(true); });
+      expect(window.location.hash).toBe('#investigations-workspace');
       expect(screen.queryByLabelText('Infrastructure workspace')).not.toBeInTheDocument();
-      fireEvent.click(screen.getByTestId('nav-logs'));
+      fireEvent.click(screen.getByTestId('nav-incidents'));
+      fireEvent.click(await screen.findByTestId('nav-logs'));
       await waitFor(() => { expect(window.location.pathname).toBe('/logs'); });
       await waitFor(() => { expect(mocks.useServerAlerts.mock.calls.at(-1)?.[0]).toBe(false); });
       await waitFor(() => { expect(mocks.useInvestigationAgents.mock.calls.at(-1)?.[0]?.enabled).toBe(false); });
@@ -712,7 +763,8 @@ describe('App production surfaces', () => {
     await openDiagnosisTools();
     fireEvent.click(screen.getByRole('link', { name: 'Investigations' }), { detail: 0 });
     expect(await screen.findByText('Investigations panel loaded. Data may still be loading.')).toHaveAttribute('role', 'status');
-    fireEvent.click(screen.getByTestId('nav-logs'));
+    fireEvent.click(screen.getByTestId('nav-incidents'));
+    fireEvent.click(await screen.findByTestId('nav-logs'));
     await waitFor(() => { expect(window.location.pathname).toBe('/logs'); });
     await waitFor(() => expect(screen.queryByText('Investigations panel loaded. Data may still be loading.')).not.toBeInTheDocument());
     fireEvent.click(screen.getByTestId('nav-dashboard'));
@@ -721,7 +773,7 @@ describe('App production surfaces', () => {
     await waitFor(() => expect(screen.queryByText('Investigations panel loaded. Data may still be loading.')).not.toBeInTheDocument());
   });
 
-  it('keeps primary phone routes in thumb tabs and secondary routes in the menu', async () => {
+  it('keeps five machine-scoped destinations in one phone navigation bar', async () => {
     window.history.replaceState({}, '', '/?machine=minimouse-id');
     vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
       matches: query === '(max-width: 48rem)',
@@ -735,7 +787,7 @@ describe('App production surfaces', () => {
     }));
     render(<App />);
 
-    expect(screen.getByTestId('app-shell')).toHaveAttribute('data-mobile-nav', 'menu-tabs');
+    expect(screen.getAllByRole('navigation', { name: 'Primary' })).toHaveLength(1);
     const compositions = await screen.findAllByTestId('overview-composition');
     expect(compositions).toHaveLength(1);
     expect(compositions[0]).toHaveClass('overview-composition');
@@ -746,31 +798,19 @@ describe('App production surfaces', () => {
     const tabs = screen.getByTestId('app-shell-tabs');
     const tabDestinations = destinations(tabs);
     expect(tabDestinations).toEqual([
-      ['nav-dashboard-tab', '/', '?machine=minimouse-id'],
-      ['nav-forensics-tab', '/forensics', '?machine=minimouse-id'],
-      ['nav-logs-tab', '/logs', '?machine=minimouse-id'],
-      ['nav-capacity-tab', '/capacity', '?machine=minimouse-id'],
-    ]);
-
-    fireEvent.click(screen.getByTestId('app-shell-menu'));
-    const menu = await screen.findByTestId('app-shell-menu-panel');
-    expect(destinations(menu)).toEqual([
       ['nav-dashboard', '/', '?machine=minimouse-id'],
-      ['nav-forensics', '/forensics', '?machine=minimouse-id'],
-      ['nav-logs', '/logs', '?machine=minimouse-id'],
-      ['nav-capacity', '/capacity', '?machine=minimouse-id'],
-      ['nav-scripts', '/scripts', '?machine=minimouse-id'],
-      ['nav-reports', '/reports', '?machine=minimouse-id'],
+      ['nav-plan', '/plan', '?machine=minimouse-id'],
+      ['nav-workloads', '/workloads', '?machine=minimouse-id'],
+      ['nav-history', '/history', '?machine=minimouse-id'],
+      ['nav-incidents', '/incidents', '?machine=minimouse-id'],
     ]);
-    const logsLink = menu.querySelector('[data-testid="nav-logs"]');
-    if (!logsLink) throw new Error('Logs route is missing from the phone menu');
-    fireEvent.click(logsLink);
 
+    fireEvent.click(screen.getByTestId('nav-incidents'));
     await waitFor(() => {
-      expect(window.location.pathname).toBe('/logs');
+      expect(window.location.pathname).toBe('/incidents');
       expect(window.location.search).toBe('?machine=minimouse-id');
     });
-    expect(await screen.findByText('Logs is local only')).toBeInTheDocument();
+    expect(await screen.findByText('Incidents is local only')).toBeInTheDocument();
   });
 
   it('keeps copied navigation links inside the hosted proxy and on the selected machine', async () => {
@@ -782,16 +822,17 @@ describe('App production surfaces', () => {
     window.history.replaceState({}, '', '/apps/system-monitor/proxy/?machine=minimouse-id');
     render(<App />);
 
-    const logsLink = await screen.findByTestId('nav-logs');
-    expect(logsLink).toHaveAttribute('href', '/apps/system-monitor/proxy/logs?machine=minimouse-id');
-    fireEvent.click(logsLink);
-    await waitFor(() => { expect(window.location.pathname).toBe('/apps/system-monitor/proxy/logs'); });
+    const incidentsLink = await screen.findByTestId('nav-incidents');
+    expect(incidentsLink).toHaveAttribute('href', '/apps/system-monitor/proxy/incidents?machine=minimouse-id');
+    fireEvent.click(incidentsLink);
+    await waitFor(() => { expect(window.location.pathname).toBe('/apps/system-monitor/proxy/incidents'); });
     expect(window.location.search).toBe('?machine=minimouse-id');
   });
 
-  it('follows and restores Logs scroll in the RCL main pane', async () => {
+  it('follows and restores Logs scroll in the main pane', async () => {
     render(<App />);
-    fireEvent.click(screen.getByTestId('nav-logs'));
+    fireEvent.click(screen.getByTestId('nav-incidents'));
+    fireEvent.click(await screen.findByTestId('nav-logs'));
     await screen.findByRole('heading', { name: 'Logs' });
 
     const main = screen.getByTestId('app-shell-main');
@@ -804,7 +845,8 @@ describe('App production surfaces', () => {
 
   it('makes Reports a single directly navigable workspace', async () => {
     render(<App />);
-    fireEvent.click(screen.getByTestId('nav-reports'));
+    fireEvent.click(screen.getByTestId('nav-incidents'));
+    fireEvent.click(await screen.findByTestId('nav-reports'));
     await waitFor(() => { expect(window.location.pathname).toBe('/reports'); });
     expect(await screen.findByRole('heading', { name: 'Reports' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Generate daily' })).toBeInTheDocument();
@@ -859,7 +901,7 @@ describe('App production surfaces', () => {
   });
 
   it.each([
-    ['/logs', 'Logs'], ['/forensics', 'Forensics'], ['/capacity', 'Capacity'],
+    ['/logs', 'Logs'], ['/forensics', 'Forensics'], ['/capacity', 'Plan'], ['/history', 'History'], ['/workloads', 'Workloads'], ['/incidents', 'Incidents'],
     ['/scripts', 'Scripts'], ['/metrics/disk', 'Disk detail'],
   ])('keeps %s local-only for a remote subject and offers deliberate return', async (path, name) => {
     window.history.replaceState({}, '', `${path}?machine=minimouse-id`);
@@ -888,8 +930,8 @@ describe('App production surfaces', () => {
   it('renders the live dashboard and deferred operator sections', async () => {
     render(<App />);
 
-    expect(screen.getByTestId('app-shell')).toHaveTextContent('Vega');
-    expect(screen.getByTestId('app-shell')).toHaveAttribute('data-density', 'sidebar');
+    expect(within(screen.getByTestId('app-shell')).getByRole('link', { name: 'Vega home' })).toHaveTextContent('Overview');
+    expect(screen.getByTestId('nav-dashboard')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByText('CPU usage')).toBeInTheDocument();
     expect(screen.getByText('Disk I/O')).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Disk I/O' })).not.toHaveTextContent('space used');
@@ -1018,7 +1060,7 @@ describe('App production surfaces', () => {
   it('loads every governed route and returns to the dashboard', async () => {
     render(<App />);
     const routes: Array<[string, RegExp]> = [
-      ['/forensics', /Crash Forensics/], ['/logs', /Logs/], ['/capacity', /Capacity/], ['/scripts', /^Scripts$/],
+      ['/forensics', /Crash Forensics/], ['/logs', /Logs/], ['/capacity', /^Plan$/], ['/workloads', /^Workloads$/], ['/history', /^History$/], ['/incidents', /^Incidents$/], ['/scripts', /^Scripts$/],
       ['/metrics/cpu', /^CPU$/], ['/metrics/memory', /^Memory$/], ['/metrics/network', /^Network$/],
       ['/metrics/gpu', /^GPU$/], ['/metrics/disk', /^Storage$/],
     ];
@@ -1026,7 +1068,7 @@ describe('App production surfaces', () => {
       await openPath(route);
       await waitFor(() => {
         const landmark = route.startsWith('/metrics/')
-          ? screen.getByText(title)
+          ? screen.getByRole('heading', { level: 1, name: title })
           : screen.getByText(title, { selector: 'h1, h2, h3' });
         expect(landmark).toBeInTheDocument();
       }, { timeout: 5000 });
@@ -1058,6 +1100,27 @@ describe('App production surfaces', () => {
     expect(screen.getByText('Utilization not measured')).toBeInTheDocument();
     expect(screen.getByText('Memory pressure has not been measured.')).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Opening view' })).not.toBeInTheDocument();
+  });
+
+  it('requests interface history only while the packet chart is open and supports deep links', async () => {
+    render(<App />);
+    await openPath('/metrics/network');
+    const title = 'Packet rate by interface';
+    await screen.findByText(title);
+    const requested = (enabled: boolean) => expect(mocks.useSystemMonitor).toHaveBeenLastCalledWith(
+      expect.any(Number), expect.objectContaining({ interfaceHistory: enabled }),
+    );
+    requested(false);
+    await openDetailSection(title);
+    await waitFor(() => requested(true));
+    expect(new URLSearchParams(window.location.search).get('packets')).toBe('1');
+    fireEvent.click(screen.getByText(title));
+    await waitFor(() => requested(false));
+    await openPath('/metrics/network?packets=1');
+    await waitFor(() => requested(true));
+    expect(screen.getByText(title).closest('details')).toHaveAttribute('open');
+    await openPath('/metrics/cpu?packets=1');
+    await waitFor(() => requested(false));
   });
 
   it('opens disk diagnosis with history, switches mounted volumes, and shares its time range', async () => {
@@ -1111,7 +1174,7 @@ describe('App production surfaces', () => {
     await user.click(screen.getByTitle('Toggle system output'));
     await user.click(screen.getByRole('button', { name: 'Open tools' }));
     await user.click(screen.getByTitle('Open system settings'));
-    await waitFor(() => expect(screen.getByText('System Monitor Settings')).toBeInTheDocument(), { timeout: 5000 });
+    await waitFor(() => expect(screen.getByText('Vega settings')).toBeInTheDocument(), { timeout: 5000 });
   }, 15000);
 
   it('toggles dashboard cards and deferred panels in both directions', async () => {

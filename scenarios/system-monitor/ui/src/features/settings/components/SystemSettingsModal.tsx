@@ -1,3 +1,5 @@
+import { Tabs } from '@vrooli/react-component-library/Tabs/1';
+import { VegaAccount, type ProviderBilling } from './VegaAccount';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import './SystemSettingsModal.css';
 import { Save, RotateCcw, AlertTriangle, CheckCircle, Settings, Activity } from 'lucide-react';
@@ -21,6 +23,7 @@ import {
 import type { MessageShape } from '@bufbuild/protobuf';
 
 interface SystemSettingsModalProps {
+  billing?: ProviderBilling;
   isOpen: boolean;
   onClose: () => void;
 }
@@ -169,7 +172,8 @@ function NumericSettings({ fields, settings, onChange, className = 'settings-thr
   ))}</div>;
 }
 
-export const SystemSettingsModal = ({ isOpen, onClose }: SystemSettingsModalProps) => {
+export const SystemSettingsModal = ({ isOpen, onClose, billing }: SystemSettingsModalProps) => {
+  const [section, setSection] = useState('monitor');
   const [settings, setSettings] = useState<ProtoSettings>(defaultSettings);
   const [originalSettings, setOriginalSettings] = useState<ProtoSettings>(defaultSettings);
   const [loading, setLoading] = useState(false);
@@ -346,6 +350,153 @@ export const SystemSettingsModal = ({ isOpen, onClose }: SystemSettingsModalProp
   const cancelResetConfirmation = () => { setResetConfirmationOpen(false); };
   const cancelCloseConfirmation = () => { setCloseConfirmationOpen(false); };
 
+  const monitorPanel = (
+    <div className="vega-settings-panel">
+      {loading && (
+        <div className="settings-loading">
+          Loading settings...
+        </div>
+      )}
+
+      {error && (
+        <div className="error-banner mb-lg">
+          <AlertTriangle size={16} />
+          {error}
+        </div>
+      )}
+
+      {successMessage && (
+        <div className="settings-success mb-lg">
+          <CheckCircle size={16} />
+          {successMessage}
+        </div>
+      )}
+
+      {!loading && !settingsAvailable && (
+        <div className="settings-unavailable-note" role="status">
+          {unknownWriteOutcome
+            ? 'The last write may or may not have applied. Values below show the submitted draft and are not confirmed host settings. The last confirmed settings remain available here; controls stay read-only until you check the host again.'
+            : hasConfirmedSettings
+            ? 'Current host settings could not be confirmed. Values below are the last confirmed settings and are read-only until a successful read.'
+            : 'Current host settings could not be loaded. Defaults below are for reference only and are not confirmed host settings.'}
+          {' '}Save and reset stay disabled until a successful read.
+          {unknownWriteOutcome && hasConfirmedSettings && (
+            <details className="settings-last-confirmed">
+              <summary>Show last confirmed settings</summary>
+              <pre>{toJsonString(SystemSettingsSchema, originalSettings)}</pre>
+            </details>
+          )}
+          <RclButton
+            type="button"
+            onClick={() => { void loadSettings(); }}
+            disabled={saving}
+            variant="secondary"
+            size="sm"
+          >
+            Check current settings
+          </RclButton>
+        </div>
+      )}
+
+      {!loading && (
+        <fieldset className="settings-fields flex-col-gap-lg" disabled={!settingsAvailable || saving}>
+          {/* System Status Section */}
+          <div>
+            <h3 className="icon-text section-heading settings-section-heading">
+              <Activity size={18} />
+              System Status
+            </h3>
+
+            <RclSwitch
+              label="Monitoring active"
+              description="Automatic monitoring, threshold checks, and anomaly detection"
+              labelPlacement="end"
+              checked={settings.active}
+              onCheckedChange={(active) => { setSettings(previous => ({ ...previous, active })); }}
+            />
+          </div>
+
+          <div>
+            <h3 className="section-heading settings-section-heading">Collection cadence</h3>
+            <NumericSettings fields={numericFields.cadence} settings={settings} onChange={setNumber} className="detail-grid detail-grid-compact" />
+          </div>
+
+          <div>
+            <h3 className="section-heading settings-section-heading">Alert thresholds</h3>
+            <div className="settings-groups">
+              {([
+                ['CPU', numericFields.cpu],
+                ['Memory', numericFields.memory],
+                ['Disk', numericFields.disk],
+                ['Network', numericFields.network],
+                ['GPU and agents', numericFields.gpuAndAgents],
+              ] as const).map(([label, fields], index) => (
+                <details className="settings-group" key={label} open={index === 0}>
+                  <summary>{label}</summary>
+                  <NumericSettings fields={fields} settings={settings} onChange={setNumber} />
+                </details>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h3 className="section-heading settings-section-heading">Investigations</h3>
+
+            <div className="flex-col-gap-sm" aria-label="Automatic investigations">
+              <h4 className="text-sm font-medium">Investigate sustained critical alerts</h4>
+              <p className="text-xs text-muted-foreground">Run the native investigation after a critical alert persists. No remediation is performed.</p>
+              {([
+                ['metrics_snapshot', 'Metrics collection unavailable'],
+                ['cpu_usage', 'CPU usage'],
+                ['memory_usage', 'Memory usage'],
+                ['tcp_connections', 'TCP connections'],
+                ['gpu_usage', 'GPU usage'],
+                ['memory_pressure', 'Memory pressure'],
+                ['orphaned_agents', 'Orphaned agents'],
+              ] as const).map(([ruleId, label]) => (
+                <RclCheckbox
+                  key={ruleId}
+                  label={label}
+                  checked={settings.autoInvestigateCriticalRules[ruleId] ?? true}
+                  onCheckedChange={(checked) => {
+                    setSettings((previous) => ({
+                      ...previous,
+                      autoInvestigateCriticalRules: {
+                        ...previous.autoInvestigateCriticalRules,
+                        [ruleId]: checked,
+                      },
+                    }));
+                  }}
+                />
+              ))}
+            </div>
+
+            <NumericSettings
+              fields={[
+                { key: 'alertSustainSeconds', label: 'Alert sustain and clear duration', min: 1, max: 86400, suffix: 'seconds' },
+                { key: 'cooldownPeriodSeconds', label: 'Cooldown period', min: 1, max: 86400, suffix: 'seconds', fallback: 300 },
+              ]}
+              settings={settings}
+              onChange={setNumber}
+              className="detail-grid detail-grid-compact"
+            />
+          </div>
+        </fieldset>
+      )}
+    </div>
+  );
+  const notificationsPanel = (
+    <section className="vega-settings-panel flex-col-gap-sm" aria-labelledby="app-notification-settings-heading">
+      <h3 id="app-notification-settings-heading" className="section-heading">
+        App notifications
+      </h3>
+      <p className="text-xs text-muted-foreground">
+        Choose where Vega alerts appear on this device and which alert categories are enabled.
+      </p>
+      {section === 'alerts' && <AppNotificationSettings />}
+    </section>
+  );
+
   return (
     <DialogRoot open={isOpen} onOpenChange={open => { if (!open) handleClose(); }} fullScreenMobile contentClassName="system-monitor-modal system-monitor-modal--sm">
       <DialogContent>
@@ -354,160 +505,36 @@ export const SystemSettingsModal = ({ isOpen, onClose }: SystemSettingsModalProp
         <div className="icon-text">
           <Settings size={24} className="text-accent" />
           <h2 className="section-heading text-xl">
-            System Monitor Settings
+            Vega settings
           </h2>
         </div>
       </DialogHeader>
 
       {/* Body */}
       <DialogBody>
-      <div>
-        {loading && (
-          <div className="settings-loading">
-            Loading settings...
-          </div>
-        )}
-
-        {error && (
-          <div className="error-banner mb-lg">
-            <AlertTriangle size={16} />
-            {error}
-          </div>
-        )}
-
-        {successMessage && (
-          <div className="settings-success mb-lg">
-            <CheckCircle size={16} />
-            {successMessage}
-          </div>
-        )}
-
-        {!loading && !settingsAvailable && (
-          <div className="settings-unavailable-note" role="status">
-            {unknownWriteOutcome
-              ? 'The last write may or may not have applied. Values below show the submitted draft and are not confirmed host settings. The last confirmed settings remain available here; controls stay read-only until you check the host again.'
-              : hasConfirmedSettings
-              ? 'Current host settings could not be confirmed. Values below are the last confirmed settings and are read-only until a successful read.'
-              : 'Current host settings could not be loaded. Defaults below are for reference only and are not confirmed host settings.'}
-            {' '}Save and reset stay disabled until a successful read.
-            {unknownWriteOutcome && hasConfirmedSettings && (
-              <details className="settings-last-confirmed">
-                <summary>Show last confirmed settings</summary>
-                <pre>{toJsonString(SystemSettingsSchema, originalSettings)}</pre>
-              </details>
-            )}
-            <RclButton
-              type="button"
-              onClick={() => { void loadSettings(); }}
-              disabled={saving}
-              variant="secondary"
-              size="sm"
-            >
-              Check current settings
-            </RclButton>
-          </div>
-        )}
-
-        {!loading && (
-          <fieldset className="settings-fields flex-col-gap-lg" disabled={!settingsAvailable || saving}>
-            {/* System Status Section */}
-            <div>
-              <h3 className="icon-text section-heading settings-section-heading">
-                <Activity size={18} />
-                System Status
-              </h3>
-
-              <RclSwitch
-                label="System Monitor active"
-                description="Automatic monitoring, threshold checks, and anomaly detection"
-                labelPlacement="end"
-                checked={settings.active}
-                onCheckedChange={(active) => { setSettings(previous => ({ ...previous, active })); }}
-              />
-            </div>
-
-            <div>
-              <h3 className="section-heading settings-section-heading">Collection cadence</h3>
-              <NumericSettings fields={numericFields.cadence} settings={settings} onChange={setNumber} className="detail-grid detail-grid-compact" />
-            </div>
-
-            <div>
-              <h3 className="section-heading settings-section-heading">Alert thresholds</h3>
-              <div className="settings-groups">
-                {([
-                  ['CPU', numericFields.cpu],
-                  ['Memory', numericFields.memory],
-                  ['Disk', numericFields.disk],
-                  ['Network', numericFields.network],
-                  ['GPU and agents', numericFields.gpuAndAgents],
-                ] as const).map(([label, fields], index) => (
-                  <details className="settings-group" key={label} open={index === 0}>
-                    <summary>{label}</summary>
-                    <NumericSettings fields={fields} settings={settings} onChange={setNumber} />
-                  </details>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <h3 className="section-heading settings-section-heading">Investigations</h3>
-
-              <div className="flex-col-gap-sm" aria-label="Automatic investigations">
-                <h4 className="text-sm font-medium">Investigate sustained critical alerts</h4>
-                <p className="text-xs text-muted-foreground">Run the native investigation after a critical alert persists. No remediation is performed.</p>
-                {([
-                  ['metrics_snapshot', 'Metrics collection unavailable'],
-                  ['cpu_usage', 'CPU usage'],
-                  ['memory_usage', 'Memory usage'],
-                  ['tcp_connections', 'TCP connections'],
-                  ['gpu_usage', 'GPU usage'],
-                  ['memory_pressure', 'Memory pressure'],
-                  ['orphaned_agents', 'Orphaned agents'],
-                ] as const).map(([ruleId, label]) => (
-                  <RclCheckbox
-                    key={ruleId}
-                    label={label}
-                    checked={settings.autoInvestigateCriticalRules[ruleId] ?? true}
-                    onCheckedChange={(checked) => {
-                      setSettings((previous) => ({
-                        ...previous,
-                        autoInvestigateCriticalRules: {
-                          ...previous.autoInvestigateCriticalRules,
-                          [ruleId]: checked,
-                        },
-                      }));
-                    }}
-                  />
-                ))}
-              </div>
-
-              <NumericSettings
-                fields={[
-                  { key: 'alertSustainSeconds', label: 'Alert sustain and clear duration', min: 1, max: 86400, suffix: 'seconds' },
-                  { key: 'cooldownPeriodSeconds', label: 'Cooldown period', min: 1, max: 86400, suffix: 'seconds', fallback: 300 },
-                ]}
-                settings={settings}
-                onChange={setNumber}
-                className="detail-grid detail-grid-compact"
-              />
-            </div>
-          </fieldset>
-        )}
-
-        <section className="flex-col-gap-sm" aria-labelledby="app-notification-settings-heading">
-          <h3 id="app-notification-settings-heading" className="section-heading">
-            App notifications
-          </h3>
-          <p className="text-xs text-muted-foreground">
-            Choose where System Monitor alerts appear on this device and which alert categories are enabled.
-          </p>
-          <AppNotificationSettings />
-        </section>
-      </div>
+      <Tabs
+        ariaLabel="Settings sections"
+        mode="controlled"
+        active={section}
+        onChange={setSection}
+        density="compact"
+        variant="segmented"
+        items={[
+          { id: 'monitor', label: 'Monitor' },
+          { id: 'alerts', label: 'Alerts' },
+          { id: 'account', label: 'Account' },
+        ]}
+        panels={{
+          monitor: monitorPanel,
+          alerts: notificationsPanel,
+          account: section === 'account' ? <VegaAccount billing={billing} /> : null,
+        }}
+      />
+      {section !== 'monitor' && hasChanges && <p role="status">You have unsaved changes in Monitor.</p>}
       </DialogBody>
 
       {/* Footer */}
-      <DialogFooter>
+      {section === 'monitor' && <DialogFooter>
       <div className="settings-footer-actions">
         <RclButton
           onClick={openResetConfirmation}
@@ -543,12 +570,12 @@ export const SystemSettingsModal = ({ isOpen, onClose }: SystemSettingsModalProp
           </RclButton>
         </div>
       </div>
-      </DialogFooter>
+      </DialogFooter>}
       </DialogContent>
       <AlertDialog
         open={resetConfirmationOpen}
         title="Reset system settings?"
-        description="All settings will return to their defaults. This cannot be undone."
+        description="Monitoring settings will return to their defaults. Your account and notification destinations will stay connected."
         destructive
         confirmLabel="Reset settings"
         onConfirm={async () => { setResetConfirmationOpen(false); await resetSettings(); }}

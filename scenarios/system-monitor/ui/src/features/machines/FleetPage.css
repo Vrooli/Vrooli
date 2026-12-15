@@ -1,0 +1,30 @@
+.fleet { max-width: 65rem; margin: 1.5rem auto; color: var(--color-text-heading); }
+.fleet-kicker { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; color: var(--color-primary); }
+.fleet h1 { margin: .5rem 0; font-size: clamp(1.85rem,4vw,2.85rem); letter-spacing: -.04em; }
+.fleet p, .fleet small { color: var(--color-text-secondary); margin: .6rem 0; }
+.fleet-label, .fleet-actions, .fleet-card header, .fleet-card footer, .fleet a { display: flex; align-items: center; gap: .6rem; }
+.fleet-actions { margin: 1.25rem 0; flex-wrap: wrap; }
+.fleet a { text-decoration: none; color: inherit; font-weight: 600; border: 1px solid var(--color-border); padding: .7rem .88rem; border-radius: .9rem; font-size: .9rem; }
+.fleet a:hover { border-color: var(--color-primary); }
+.fleet a.fleet-primary { color: var(--color-primary-text); background: var(--color-primary); }
+.fleet-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,26rem),1fr)); gap: 1.25rem; }
+.fleet-card { --ink: var(--color-primary); min-width: 0; padding: clamp(1rem,2vw,1.5rem); border-radius: 1.35rem; border: 1px solid var(--color-border); background: var(--color-surface); }
+.fleet-card[data-muted=true] { --ink: var(--color-text-secondary); }
+.fleet-card header, .fleet-card footer { justify-content: space-between; flex-wrap: wrap; }
+.fleet-card h2 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; line-height: 1.25; }
+.fleet-card header span { padding: .4rem .7rem; border-radius: 2rem; font-size: .78rem; font-weight: 600; color: color-mix(in srgb, var(--ink) 76%, var(--color-text-heading)); background: color-mix(in srgb,var(--ink) 12%,transparent); }
+.fleet-card p, .fleet-card small, .fleet-chart, .fleet-alignment { font-size: .86rem; overflow-wrap: anywhere; }
+.fleet-reading { display: grid; grid-template-columns: 28% minmax(0,1fr); align-items: center; gap: 6%; margin-block: 1.7rem; color: var(--ink); }
+.fleet-dial { aspect-ratio: 1; display: grid; place-items: center; position: relative; background: radial-gradient(closest-side,transparent 64%,color-mix(in srgb,var(--ink) 14%,transparent) 68%,transparent 93%); }
+.fleet-dial svg { width: 100%; position: absolute; }
+.fleet-dial strong { position: relative; color: var(--color-text-heading); font-size: clamp(1rem,4.7vw,1.55rem); }
+.fleet-chart span { color: var(--color-text-secondary); }
+.fleet-chart svg,.fleet-empty { display: block; width: 100%; height: 3.35rem; margin-top: .75rem; background: repeating-linear-gradient(to bottom, transparent 0 calc(25% - 1px),color-mix(in srgb,currentColor 9%,transparent) calc(25% - 1px) 25%); }
+.fleet-card footer { font-variant-numeric: tabular-nums; }
+@media(max-width: 30rem) { .fleet { margin-top: 0; } .fleet-actions { margin: 1rem 0; gap: .4rem; } .fleet > p { font-size: .89rem; } .fleet-grid { gap: .8rem; } .fleet-reading { margin-block: 1rem; } }
+.fleet-title { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+@media (max-width: 30rem) {
+  .fleet-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fleet-tools > :is(a, button) { padding-inline: .25rem; justify-content: center; min-height: 44px; font-size: .84rem; }
+  .fleet-tools a, .fleet-tools .fleet-label { gap: .35rem; }
+}

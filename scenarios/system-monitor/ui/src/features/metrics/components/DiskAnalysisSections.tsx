@@ -27,6 +27,8 @@ export function DiskAnalysisSections({
 }: DiskAnalysisSectionsProps) {
   const failure = scan.status === 'failed' || scan.status === 'stopped' ? scan : null;
   const active = scan.status === 'running' ? scan.request : null;
+  const inspecting = active && !active.volumesOnly;
+  const showResults = result || inspecting || (failure && !failure.request.volumesOnly);
   const topDirectories = result?.topDirectories ?? [];
   const largestFiles = result?.largestFiles ?? [];
   const directoryUnavailable = result?.notes.some(note => note.startsWith('Directory attribution is unavailable')) ?? false;
@@ -43,6 +45,7 @@ export function DiskAnalysisSections({
 
     <DetailSection id="directory-scan" title="Directory scan">
       <SurfaceCard className="flex-col-gap-md">
+        {!result && !inspecting && <p className="text-muted">Scan {mount} to find which folders use the most space. Files stay on this machine.</p>}
         <label className="analysis-select-label flex-col-gap-sm text-xs text-secondary">
           Depth
           <Select value={String(depth)} onValueChange={onDepthChange} disabled={loading} options={[
@@ -53,27 +56,28 @@ export function DiskAnalysisSections({
           ]} />
         </label>
         <div className="analysis-btn-row flex flex-wrap gap-sm">
-          <ActionButton type="button" onClick={onRefresh} disabled={loading} variant="secondary">{loading ? 'Scanning...' : 'Refresh Scan'}</ActionButton>
-          <ActionButton type="button" onClick={onFindLargeFiles} disabled={loading} variant="primary">{includeFiles ? 'Rescan Largest Files' : 'Find Largest Files (>50MB)'}</ActionButton>
-          {active && <ActionButton type="button" onClick={onStop} variant="danger">Stop scan</ActionButton>}
+          <ActionButton type="button" onClick={onRefresh} disabled={loading} variant="primary">{inspecting ? 'Scanning…' : result ? 'Refresh Scan' : 'Scan directories'}</ActionButton>
+          <ActionButton type="button" onClick={onFindLargeFiles} disabled={loading} variant="secondary">{includeFiles ? 'Rescan Largest Files' : 'Find Largest Files (>50MB)'}</ActionButton>
+          {inspecting && <ActionButton type="button" onClick={onStop} variant="danger">Stop scan</ActionButton>}
         </div>
-        {active && <div role="status" aria-live="polite" className="text-dim-xs">Scanning {active.mount} · depth {active.depth}{active.includeFiles ? ' · large files' : ''}</div>}
+        {inspecting && <div role="status" aria-live="polite" className="text-dim-xs">Scanning {active.mount} · depth {active.depth}{active.includeFiles ? ' · large files' : ''}</div>}
       </SurfaceCard>
     </DetailSection>
 
     {failure && (
       <DetailSection id="analysis-error" title="Analysis could not be completed" initiallyOpen>
         <SurfaceCard className="disk-analysis-error" role="alert">
-          <p>Disk analysis was not completed for {failure.request.mount} at depth {failure.request.depth}{failure.request.includeFiles ? ' with large-file discovery' : ''}: {failure.message}</p>
+          {failure.request.volumesOnly ? <p>Couldn’t read volumes for {failure.request.mount}. {failure.message}</p> : <p>Disk analysis was not completed for {failure.request.mount} at depth {failure.request.depth}{failure.request.includeFiles ? ' with large-file discovery' : ''}: {failure.message}</p>}
           {result
             ? <p>Still showing the last successful results for {result.activeMount || mount} at depth {result.depth}{result.largestFiles.length > 0 ? ', including large files' : ''}. This failed request did not replace them.</p>
             : <p>No successful scan is available yet.</p>}
-          <ActionButton type="button" onClick={onRetry}>Retry this scan</ActionButton>
+          <ActionButton type="button" onClick={onRetry}>{failure.request.volumesOnly ? 'Retry volumes' : 'Retry this scan'}</ActionButton>
           {!result && failure.request.mount !== '/' && <Button type="button" onClick={onInspectRoot} disabled={loading} variant="secondary" size="sm" shape="square">Inspect the root mount instead</Button>}
         </SurfaceCard>
       </DetailSection>
     )}
 
+    {showResults && <>
     <DetailSection id="top-directories" title="Top directories">
       <SurfaceCard className="flex-col-gap-md">
         <div className="card-subtitle">Largest paths · {mount} · depth {depth}</div>
@@ -101,5 +105,6 @@ export function DiskAnalysisSections({
           : <div className="text-muted">Run a large-file scan to view results.</div>}
       </SurfaceCard>
     </DetailSection>
+    </>}
   </>;
 }

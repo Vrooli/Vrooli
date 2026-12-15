@@ -1,3 +1,6 @@
+import { ProcessSnapshot } from '../components/ProcessSnapshot';
+import { ResourceFocus } from '../components/ResourceFocus';
+import { AgentHandoff } from '../../agents/AgentHandoff';
 import { lazy, Suspense, useEffect, type MouseEvent, type ReactNode } from 'react';
 import { OverviewComposition } from '../components/OverviewComposition';
 import { MetricsGrid } from '../../metrics/components/MetricsGrid';
@@ -155,6 +158,7 @@ export function OverviewPage({ data, actions }: OverviewPageProps) {
     <>
       <OverviewAssessment
           key={id || 'local'}
+          help={!remote && !id ? <AgentHandoff /> : undefined}
           metrics={metrics}
           metricsError={errors.metrics}
           alerts={serverAlerts}
@@ -169,19 +173,28 @@ export function OverviewPage({ data, actions }: OverviewPageProps) {
           onRefresh={actions.refreshMetrics}
           nowMs={nowMs}
       >
-        {showAlertPanel ? (
-          <div className="overview-assessment__alerts">
-            <AlertPanel
-              alerts={serverAlerts}
-              feed={alerts.feed}
-              onInspect={(card, alert, revalidated) => { actions.openDetail(card, { alert, revalidated }); }}
-              onRefresh={alerts.feed.status === 'error' && !paused && actions.refreshAlerts ? () => { void actions.refreshAlerts?.(); } : undefined}
-              viewPaused={paused}
-              nowMs={nowMs}
-              onInspectOther={() => { actions.openWorkspace('investigations-workspace'); }}
-            />
-          </div>
-        ) : null}
+        {!remote && !noReadingsPossible && (
+          <ResourceFocus key={id || 'local'} onOpenDetail={actions.openDetail} alerts={serverAlerts} feed={alerts.feed} metrics={metrics} history={metricHistory} frozen={readingsFrozen || paused || isStale}
+            loading={historyLoading} failed={Boolean(errors.history)} />
+        )}
+        <div className="overview-evidence">
+          {!remote && !noReadingsPossible && detailedMetrics && (
+            <ProcessSnapshot key={id || 'local'} data={detailedMetrics} frozen={readingsFrozen || paused || isStale} />
+          )}
+          {showAlertPanel ? (
+            <div className="overview-assessment__alerts">
+              <AlertPanel
+                alerts={serverAlerts}
+                feed={alerts.feed}
+                onInspect={(card, alert, revalidated) => { actions.openDetail(card, { alert, revalidated }); }}
+                onRefresh={alerts.feed.status === 'error' && !paused && actions.refreshAlerts ? () => { void actions.refreshAlerts?.(); } : undefined}
+                viewPaused={paused}
+                nowMs={nowMs}
+                onInspectOther={() => { actions.openWorkspace('investigations-workspace'); }}
+              />
+            </div>
+          ) : null}
+        </div>
       </OverviewAssessment>
 
       <OverviewComposition

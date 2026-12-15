@@ -556,14 +556,21 @@ func (r *Repository) UpdateAlert(ctx context.Context, alert *models.Alert) error
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	_, err := r.db.ExecContext(ctx,
-		`UPDATE alerts SET type=?, severity=?, message=?, metric_name=?, metric_value=?, threshold=?, details=?, timestamp=?, acked_at=?, resolved_at=?, acked_by=?
+	result, err := r.db.ExecContext(ctx,
+		`UPDATE alerts SET type=?, severity=?, message=?, metric_name=?, metric_value=?, threshold=?, details=?, timestamp=?, acked_at=COALESCE(acked_at,?), resolved_at=?, acked_by=CASE WHEN acked_at IS NULL THEN ? ELSE acked_by END
 		 WHERE id=?`,
 		alert.Type, alert.Severity, alert.Message,
 		alert.MetricName, alert.MetricValue, string(threshold), string(details),
 		alert.Timestamp.UTC(), nullTime(alert.AckedAt), nullTime(alert.ResolvedAt), alert.AckedBy,
 		alert.ID,
 	)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err == nil && n == 0 {
+		return repository.ErrNotFound
+	}
 	return err
 }
 
@@ -601,7 +608,11 @@ func (r *Repository) ListAlerts(ctx context.Context, filter repository.AlertFilt
 		query += " AND metric_name = ?"
 		args = append(args, filter.MetricName)
 	}
-	query += " ORDER BY timestamp DESC"
+	if filter.Status == "resolved" {
+		query += " ORDER BY resolved_at DESC, id DESC"
+	} else {
+		query += " ORDER BY timestamp DESC"
+	}
 	if filter.Limit > 0 {
 		query += " LIMIT ?"
 		args = append(args, filter.Limit)
@@ -628,21 +639,31 @@ func (r *Repository) ListAlerts(ctx context.Context, filter repository.AlertFilt
 	return results, rows.Err()
 }
 
-func (r *Repository) AcknowledgeAlert(ctx context.Context, id string, ackedBy string) error {
+func (r *Repository) AcknowledgeAlert(ctx context.Context, expected *models.Alert, ackedBy string) error {
+	if expected == nil || ackedBy == "" {
+		return repository.ErrAlertChanged
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	res, err := r.db.ExecContext(ctx, "UPDATE alerts SET acked_at = ?, acked_by = ? WHERE id = ?",
-		time.Now().UTC(), ackedBy, id,
-	)
+	// Bind the write to the reviewed identity and condition. Identical
+	// retries retain the first timestamp, including across process restarts.
+	res, err := r.db.ExecContext(ctx, `UPDATE alerts SET acked_at=COALESCE(acked_at,?),acked_by=?
+ WHERE id=? AND timestamp=? AND type=? AND metric_name=? AND resolved_at IS NULL
+ AND (acked_at IS NULL OR acked_by=?)
+ AND json_extract(details,'$.owner_id') IS ?
+ AND json_extract(details,'$.owner') IS ?
+ AND json_extract(details,'$.rule_id') IS ?`,
+		time.Now().UTC(), ackedBy, expected.ID, expected.Timestamp.UTC(), expected.Type, expected.MetricName, ackedBy,
+		expected.Details["owner_id"], expected.Details["owner"], expected.Details["rule_id"])
 	if err != nil {
 		return err
 	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
-		return apierrors.NotFound("alert", id)
+	n, err := res.RowsAffected()
+	if err == nil && n != 1 {
+		return repository.ErrAlertChanged
 	}
-	return nil
+	return err
 }
 
 func (r *Repository) ResolveAlert(ctx context.Context, id string) error {

@@ -5,16 +5,27 @@ package collectors
 import (
 	"context"
 	"errors"
+	"runtime"
 	"sync"
 	"time"
 
 	"github.com/vrooli/vrooli/internal/hostinventory"
 )
 
-// SnapshotProvider returns a host-inventory snapshot. The cpu/memory/gpu
-// collectors share one provider so a collection cycle probes the host
-// (/proc/meminfo, /proc/loadavg, nvidia-smi) ONCE instead of three independent
-// uncached hostinventory.Collect calls.
+// Linux procfs readings expire before the shared hardware inventory does.
+// Share one short-lived sample between CPU and memory. Keep hardware discovery
+// on its own cadence for GPU and profile selection.
+func NewLoadAndMemoryProvider(inventory SnapshotProvider) SnapshotProvider {
+	if runtime.GOOS != "linux" {
+		return inventory
+	}
+	p := NewCachedSnapshotProvider(0)
+	p.collect = func(context.Context) (hostinventory.Snapshot, error) {
+		return hostinventory.SystemCollector().CollectLoadAndMemory(), nil
+	}
+	return p
+}
+
 type SnapshotProvider interface {
 	Snapshot(ctx context.Context) (hostinventory.Snapshot, error)
 }

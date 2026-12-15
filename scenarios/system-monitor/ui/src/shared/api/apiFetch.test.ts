@@ -1,3 +1,6 @@
+import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
+import { GetMetricsTimelineRequestSchema, GetMetricsTimelineResponseSchema } from '@vrooli/proto-types/system-monitor/v1/metrics/metrics_pb';
+import { parseMetricsTimelineResponse } from './proto-contracts/metrics-snapshot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiErrorException, apiFetch, extractErrorMessage, isApiError, protoFetch, toApiError } from './apiFetch';
 
@@ -61,6 +64,37 @@ describe('apiFetch and protoFetch', () => {
     expect(JSON.parse(firstInit.body)).toEqual({ fresh: false });
   });
 
+  it.each([
+    ['chart', true, false, false],
+    ['network', true, true, false],
+    ['fleet', false, false, true],
+  ] as const)('requests the %s projection over binary Connect', async (view, chartSummary, includeInterfaceRates, fleetSummary) => {
+    const payload = create(GetMetricsTimelineResponseSchema, {
+      timeline: { windowSeconds: 600, samples: [{ cycleId: 'zero', cpu: { units: 'percent', state: { case: 'measured', value: 0 } } }] },
+    });
+    fetchMock.mockResolvedValueOnce(new Response(new Uint8Array(toBinary(GetMetricsTimelineResponseSchema, payload))));
+    const result = await protoFetch(`/metrics/timeline?window=600&interval=30&view=${view}`, parseMetricsTimelineResponse);
+    expect(result).toEqual(payload.timeline);
+    const request = fetchMock.mock.calls[0]?.[1];
+    expect(request?.headers).toMatchObject({ 'Content-Type': 'application/proto' });
+    if (!(request?.body instanceof Uint8Array)) throw new Error('Missing binary request');
+    expect(fromBinary(GetMetricsTimelineRequestSchema, request.body)).toMatchObject({
+      windowSeconds: 600, sampleIntervalSeconds: 30, chartSummary, includeInterfaceRates, fleetSummary,
+    });
+  });
+
+  it('rejects missing binary timeline envelopes and keeps remote projections on bound JSON reads', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(new Uint8Array()));
+    await expect(protoFetch('/metrics/timeline?window=120&view=chart', parseMetricsTimelineResponse))
+      .rejects.toMatchObject({ error: 'Invalid response format' });
+    const path = '/metrics/timeline?window=120&node=mini&binding=mini%2F1&view=network';
+    fetchMock.mockResolvedValueOnce(ok({ windowSeconds: 120, samples: [{ cycleId: 'remote' }] }));
+    const remote = await protoFetch(path, parseMetricsTimelineResponse);
+    expect(remote.samples[0]?.cycleId).toBe('remote');
+    expect(fetchMock.mock.calls.at(-1)?.[0]).toContain(path);
+    expect(fetchMock.mock.calls.at(-1)?.[1]?.method).toBeUndefined();
+  });
+
   it('keeps selected-node reads on the REST transport so node identity reaches the relay', async () => {
     const parser = (value: unknown) => value;
     for (const path of [
@@ -82,7 +116,9 @@ describe('apiFetch and protoFetch', () => {
     const routes: Array<[string, RequestInit | undefined, string, Record<string, unknown>]> = [
       ['/metrics/detailed', undefined, 'GetDetailedMetrics', {}],
       ['/metrics/disk/details?mount=%2Fdata&depth=3&limit=8&include_files=true', undefined, 'GetDiskDetail', { mount: '/data', depth: 3, limit: 8, includeFiles: true }],
+      ['/metrics/disk/details?mount=%2F&volumes_only=true', undefined, 'GetDiskDetail', { mount: '/', volumesOnly: true, includeFiles: false }],
       ['/metrics/timeline?window=10&interval=2', undefined, 'GetMetricsTimeline', { windowSeconds: 10, sampleIntervalSeconds: 2 }],
+      ['/metrics/timeline?window=600&interval=30&view=fleet', undefined, 'GetMetricsTimeline', { windowSeconds: 600, sampleIntervalSeconds: 30, fleetSummary: true }],
       ['/metrics/processes/timeline?window=2m&owner=alice&top=5', undefined, 'GetProcessTimeline', { windowSeconds: 120, owner: 'alice', top: 5 }],
       ['/settings', undefined, 'GetSettings', {}],
       ['/settings', { method: 'PUT', body: JSON.stringify({ enabled: true }) }, 'UpdateSettings', { settings: { enabled: true } }],
@@ -93,11 +129,13 @@ describe('apiFetch and protoFetch', () => {
       ['/reports/generate', { method: 'POST', body: JSON.stringify({ format: 'json' }) }, 'GenerateReport', { format: 'json' }],
       ['/capacity/overview', undefined, 'GetCapacityOverview', {}],
       ['/capacity/reconcile', { method: 'POST' }, 'ReconcileCapacity', {}],
+      ['/capacity/usage?include_recent=true', undefined, 'GetCapacityUsage', { pool: '', includeRecent: true }],
       ['/capacity/usage', undefined, 'GetCapacityUsage', { pool: '' }],
       ['/capacity/usage?pool=vram&days=14', undefined, 'GetCapacityUsage', { pool: 'vram', days: 14 }],
       ['/capacity/queue', undefined, 'GetCapacityQueue', {}],
       ['/capacity/footprints', undefined, 'GetCapacityFootprints', { resource: '' }],
       ['/capacity/footprints?resource=ollama', undefined, 'GetCapacityFootprints', { resource: 'ollama' }],
+      ['/capacity/consumers?sort=memory&limit=40&include_rankings=true', undefined, 'GetCapacityConsumers', { sort: 'memory', limit: 40, includeRankings: true }],
       ['/capacity/consumers', undefined, 'GetCapacityConsumers', { sort: '' }],
       ['/capacity/consumers?sort=cpu&limit=40', undefined, 'GetCapacityConsumers', { sort: 'cpu', limit: 40 }],
       ['/capacity/policy', undefined, 'GetCapacityPolicy', {}],

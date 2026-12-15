@@ -49,3 +49,12 @@ func TestProcessTimelineAccumulatorCarriesSwapCountsThroughRollups(t *testing.T)
 		t.Fatalf("rollup swap window = [%s, %s]", got[0].SwapCoverageStart, got[0].SwapCoverageEnd)
 	}
 }
+
+func TestPartialMigrationDoesNotInventSwapCoverage(t *testing.T) {
+	a := NewProcessTimelineAccumulator()
+	a.AddRollup("editor", "worker", 1, 2, 3, 1024, 32, 5, 2, 0, 0, time.Now())
+	got := a.Entries(1, "swap")[0]
+	if got.SwapKB != 32 || got.SwapMeasuredSamples != 2 || got.SwapUnknownSamples != 3 {
+		t.Fatalf("partial coverage = %+v", got)
+	}
+}

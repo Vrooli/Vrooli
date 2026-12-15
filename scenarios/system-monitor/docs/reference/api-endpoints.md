@@ -36,7 +36,7 @@ process read activity, and attached-session owner alert actions.
 | GET | `/api/v1/metrics/detailed` | Comprehensive metrics (CPU, memory, network, GPU, disk, processes, system health); optional `node` relays to that machine |
 | GET | `/api/v1/metrics/timeline` | Bounded history; `window` selects seconds, optional `interval` selects bucket seconds, and an omitted interval is chosen to cover the requested window in at most 1,000 buckets (minimum 5 seconds); optional `node` relays the request to that machine's System Monitor instance. The response reports actual bounds and effective interval. |
 | GET | `/api/v1/metrics/processes` | Process monitoring data (zombies, high-thread, leak candidates); optional `node` relays to that machine |
-| GET | `/api/v1/metrics/processes/timeline` | Ranked process consumers over a time window, grouped by owner/scenario |
+| GET | `/api/v1/metrics/processes/timeline` | Ranked process consumers grouped by owner or scenario. The Connect method `GetProcessTimeline` also accepts paired `start_utc` and `end_utc` timestamps instead of `window_seconds` for up to 24 hours. The returned interval includes the start and excludes the end. Coverage timestamps describe the first and last returned samples only. |
 | GET | `/api/v1/forensics/processes` | Bounded CPU, RSS, or GPU-VRAM-ranked process attribution (`rank=cpu|rss|gpu`); accepts a 24-hour max explicit `start_utc`/`end_utc` RFC3339 interval |
 | GET | `/api/v1/forensics/process-cpu-replay` | Read-only 15-minute historical replay of the sustained owner CPU alert rule; requires exact RFC3339 `start_utc` and `end_utc`, ends in the past, does not persist alerts or notify |
 | GET | `/api/v1/forensics/process-samples` | Timestamped raw process observations for one required `owner` and exact RFC3339 `start_utc`/`end_utc` interval (maximum 24 hours); `limit` defaults to 1000 and is capped at 5000. Returns `truncated` when the result limit omits rows and `raw_retention_seconds` for the configured raw-sample window. Older observations may already be rolled up and are not returned here. Command lines and working directories are excluded. |
@@ -76,9 +76,9 @@ never relabeled as remote evidence.
 | Connect procedure | HTTP annotation | Description |
 |-------------------|-----------------|-------------|
 | `AlertsService/ListAlerts` | `GET /api/v1/alerts` | Persisted alerts plus per-rule evaluation state. `status`: `active` (default), `resolved`, `all`; `include_events` adds point-in-time `threshold_violation` and `anomaly` records; `limit` (default 100, max 1000). The response carries `evaluated_at`, `evaluation_interval_seconds`, `sustain_seconds`, and `monitoring_active`. A client can use the configured cadence to withdraw an all-clear when the last evaluation becomes stale. |
-| `AlertsService/AcknowledgeAlert` | `POST /api/v1/alerts/{id}/acknowledge` | Records an acknowledgement; resolution still follows the condition. |
+| `AlertsService/AcknowledgeAlert` | `POST /api/v1/alerts/{id}/acknowledge` | Records the first acknowledgment for an active alert outside agent scopes. Agent scopes require the verified owner endpoint. The agent-run prefix is reserved. Overdue notices are read-only. |
 | `GET` | `/api/v1/owner/alerts` | Lists active condition alerts for the caller's exact attached Agent Manager session. Requires one `X-Agent-Identity-Token`; Agent Manager verifies the token and persisted Web Console session binding. `complete=false` means the 1000-row global bound was reached before owner filtering. |
-| `POST` | `/api/v1/owner/alerts/{id}/acknowledge` | Acknowledges only an active condition alert whose owner matches the verified attached session. The server records `agent-run:<run-id>`; acknowledging does not resolve the alert or count as an owner fix receipt. |
+| `POST` | `/api/v1/owner/alerts/{id}/acknowledge` | Acknowledges only an active condition alert whose owner matches the verified attached session. Identical retries preserve the first timestamp. Competing runs receive 409. The server records `agent-run:<run-id>`. acknowledging does not resolve the alert or count as an owner fix receipt. |
 
 An attached coding session can use its injected `VROOLI_AGENT_IDENTITY_TOKEN` to
 read and acknowledge its own alerts. Keep the token in the header; do not print
@@ -88,6 +88,7 @@ or copy it into logs. Resolve the local API port through the control plane:
 export SYSTEM_MONITOR_API_URL="http://localhost:$(vrooli scenario port system-monitor --json | jq -r '.ports[] | select(.key == "API_PORT") | .port')"
 
 python3 - <<'PY'
+import json
 import os
 import urllib.request
 
@@ -96,23 +97,37 @@ token = os.environ["VROOLI_AGENT_IDENTITY_TOKEN"]
 request = urllib.request.Request(base + "/api/v1/owner/alerts")
 request.add_header("X-Agent-Identity-Token", token)
 with urllib.request.urlopen(request, timeout=5) as response:
-    print(response.read().decode())
+    result = json.load(response)
+print("Complete listing:", result["complete"])
+for alert in result["alerts"]:
+    rule = alert.get("details", {}).get("rule_id") or alert["metric_name"]
+    if rule != "owner_action_age" and alert["type"] == "condition":
+        print(alert["id"], rule, alert["severity"], alert.get("acked_at", "pending"))
 PY
 
+```
+
+After reviewing the pending source condition, use its ID only if you intend
+to take responsibility. A partial listing cannot establish that all is clear.
+
+```sh
 ALERT_ID="<alert-id>" python3 - <<'PY'
+import json
 import os
 import urllib.request
 
 base = os.environ["SYSTEM_MONITOR_API_URL"].rstrip("/")
 token = os.environ["VROOLI_AGENT_IDENTITY_TOKEN"]
-alert_id = os.environ["ALERT_ID"]
+from urllib.parse import quote
+alert_id = quote(os.environ["ALERT_ID"], safe="")
 request = urllib.request.Request(
     base + "/api/v1/owner/alerts/" + alert_id + "/acknowledge",
     method="POST",
 )
 request.add_header("X-Agent-Identity-Token", token)
 with urllib.request.urlopen(request, timeout=5) as response:
-    print(response.read().decode())
+    receipt = json.load(response)
+print("Acknowledged:", receipt["acknowledged"], "Fix receipt needed:", receipt["fix_receipt_needed"])
 PY
 ```
 
@@ -240,6 +255,14 @@ Compaction on a non-SQLite backend returns `503` (unsupported).
 
 ## Capacity
 
+GPU byte counters and memory utilization in the overview are optional. Reports
+also preserve absent byte counters. Check field presence before reading a value.
+A measured zero is valid. A missing or inconsistent device usage reading leaves
+GPU job fit unconfirmed (`unsensed`). It cannot support admission or supply a
+usage sample. Free capacity comes from the broker. For example, 12 GiB measured
+with 10 GiB reserved and 6 GiB already visible accounts for 16 GiB in total.
+Use the returned `free` for the current pool and `room` for forecast hours.
+
 Read surface over the platform capacity engine (`internal/app/capacity`).
 Every figure is the engine's own; system-monitor projects it and mutates only
 policy. Procedures are served only over Connect, at
@@ -251,10 +274,10 @@ is mounted at them.
 |-----------|-----------------|---------|
 | `GetCapacityOverview` | `GET /api/v1/capacity/overview` | Per-GPU contention (device used, broker free/claimed), active claims, sensing warnings |
 | `ListCapacityClaims` | `GET /api/v1/capacity/claims` | Claims with sizing: `rung`, `basis` (measured/sourced), `declared_bytes`, `sized_bytes`, `sizing_note`, observed and peak bytes |
-| `GetCapacityUsage` | `GET /api/v1/capacity/usage?pool=&days=` | Usage record per pool: `now` (used/firm/held/free), `week` (7 host-local weekdays × 24 hours, firm % of pool, -1 = no history), `ahead` (next 24 h forecast), quiet hours, the host's `zone` and `utc_offset_seconds` at the reading (the week and quiet hours are host local time), and admission answers by owner family with denial reasons |
+| `GetCapacityUsage` | `GET /api/v1/capacity/usage?pool=&days=` | Usage record per pool: `now` (measured/used/firm/held/free), `week` (7 host-local weekdays × 24 hours, firm % of pool, -1 = no history), `ahead` (next 24 h forecast), quiet hours, the host's `zone` and `utc_offset_seconds` at the reading (the week and quiet hours are host local time), and admission answers by owner family with denial reasons. Optional `include_recent=true` adds the current and preceding 23 UTC hour slots in `recent_hours`. Only sampled hours appear. Each carries its own capacity and sample count. Missing hours have unknown usage. |
 | `GetCapacityQueue` | `GET /api/v1/capacity/queue` | Deferred-work queue: waiting and running jobs (hold kind and reason, demand, due, deadline, run estimate) and recently finished jobs (estimated vs actual seconds) |
 | `GetCapacityFootprints` | `GET /api/v1/capacity/footprints?resource=` | Sizing evidence: per resource and rung, the measured peak, sample count, first/last seen, and the engine's markers `seed_equal` (not a measurement) and `partial` (measured in part; raises only). Read only |
-| `GetCapacityConsumers` | `GET /api/v1/capacity/consumers?sort=&limit=` | Who is using the machine now: every unit (service, resource, agent session) with memory that cannot be dropped, cache, swap, CPU over a one second window and threads, beside what its claims reserve. `sort` is `memory` (default), `cpu` or `tasks`; `limit` keeps the first n units (0 keeps all) while totals cover every unit. A figure the host did not expose is `-1`, never 0. The read takes about a second. Read only |
+| `GetCapacityConsumers` | `GET /api/v1/capacity/consumers?sort=&limit=&include_rankings=true` | Who is using the machine now: every unit (service, resource, agent session) with memory that cannot be dropped, cache, swap, CPU over a one second window and threads, beside what its claims reserve. `sort` is `memory` (default), `cpu` or `tasks`; `limit` keeps the first n units (0 keeps all) while totals cover every unit. A figure the host did not expose is `-1`, never 0. With a positive limit, optional `include_rankings=true` returns the other two rankings from the same one-second sample. Each ranking is limited separately after sorting all units. Read only |
 | `ReconcileCapacity` | `GET /api/v1/capacity/reconcile` | Observed GPU consumers classified against the ledger |
 | `GetCapacityPolicy` / `SetCapacityPolicy` | `GET`/`POST /api/v1/capacity/policy` | Policy levers; set validates through the engine |
 
@@ -281,16 +304,19 @@ its integration availability and active investigation count.
 
 ---
 
-## Missing Product Endpoints
+## Volume health and analysis
 
-The following endpoints are referenced by the UI but do not exist in the API:
+Call `/vrooli.system_monitor.v1.metrics.MetricsService/GetDiskDetail` with
+`{"volumesOnly":true}` for mounted volume readings and pressure notes. The
+response has depth zero, which protobuf JSON may omit. Empty directory and
+file arrays in this mode say nothing about space consumption.
 
-- `POST /api/v1/processes/{pid}/kill` -- referenced by UI process kill dialog (silently fails)
-
-Disk detail is implemented through `MetricsService.GetDiskDetail`
-(`/vrooli.system_monitor.v1.metrics.MetricsService/GetDiskDetail`) and is
-read-only. Its response may include storage-manager handoff notes when disk
-pressure is high; system-monitor does not delete files or apply cleanup.
+For a read-only directory scan, supply a known mount and a depth from one
+through four. The default depth is two. Setting `includeFiles` also walks the
+selected filesystem for files over 50 MiB. That search has no depth limit.
+Inventory takes precedence if both options are true. Nested mounts, including
+virtual filesystems and bind mounts, are excluded. Check notes for partial
+results and individual partition status before interpreting percentages.
 
 ## Connect Migration Notes
 

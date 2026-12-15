@@ -197,26 +197,39 @@ export async function apiFetch<T>(
   }
 }
 
-/**
- * Fetch + proto-parse in one step.
- *
- * Works like `apiFetch` but passes the raw JSON through a proto `parser`
- * function (from proto-contracts.ts) before returning, giving callers a
- * fully-typed protobuf message shape.
- */
+// Connect's binary codec is opt-in per generated contract. The REST relay
+// always keeps the JSON parser, along with the node and binding in its URL.
+interface ProtoParser<T> {
+  (data: unknown): T;
+  binary?: {
+    encode: (body: Record<string, unknown>) => Uint8Array;
+    decode: (bytes: Uint8Array) => T;
+  };
+}
+
 export async function protoFetch<T>(
   path: string,
-  parser: (data: unknown) => T,
+  parser: ProtoParser<T>,
   options?: RequestInit,
 ): Promise<T> {
   const connectCall = buildConnectCall(path, options);
+  const binary = connectCall && parser.binary;
   const url = connectCall ? buildRootUrl(connectCall.procedure) : buildApiUrl(path);
   const response = await fetchSuccessfulResponse(url, {
     ...options,
     method: connectCall ? 'POST' : options?.method,
-    body: connectCall ? JSON.stringify(connectCall.body) : options?.body,
-    headers: mergeHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: connectCall && binary ? new Uint8Array(binary.encode(connectCall.body))
+      : connectCall ? JSON.stringify(connectCall.body) : options?.body,
+    headers: mergeHeaders({ 'Content-Type': binary ? 'application/proto' : 'application/json' }, options?.headers),
   });
+  if (binary) {
+    const bytes = await response.arrayBuffer();
+    try {
+      return binary.decode(new Uint8Array(bytes));
+    } catch {
+      throw invalidResponseFormat();
+    }
+  }
   const json = await readJsonResponse(response);
   try {
     return parser(connectCall?.unwrap(json) ?? json);
@@ -315,24 +328,33 @@ function buildConnectCall(rawPath: string, options?: RequestInit): ConnectCall |
           depth: intParam(url.searchParams.get('depth')),
           limit: intParam(url.searchParams.get('limit')),
           includeFiles: boolParam(url.searchParams.get('include_files')),
+          ...(boolParam(url.searchParams.get('volumes_only')) && { volumesOnly: true }),
         },
         unwrap: field('data'),
       };
-    case '/metrics/timeline':
+    case '/metrics/timeline': {
       if (url.searchParams.has('node')) return null;
+      const view = url.searchParams.get('view');
       return {
         procedure: `${metrics}/GetMetricsTimeline`,
         body: {
           windowSeconds: intParam(url.searchParams.get('window')),
           sampleIntervalSeconds: intParam(url.searchParams.get('interval')),
+          ...(view === 'fleet' ? { fleetSummary: true } : {}),
+          ...(view === 'chart' || view === 'network' ? { chartSummary: true } : {}),
+          ...(view === 'network' ? { includeInterfaceRates: true } : {}),
         },
         unwrap: field('timeline'),
       };
+    }
     case '/metrics/processes/timeline':
       return {
         procedure: `${metrics}/GetProcessTimeline`,
         body: {
           windowSeconds: secondsFromWindow(url.searchParams.get('window')),
+          ...(url.searchParams.has('rank') ? { rank: url.searchParams.get('rank') } : {}),
+          ...(url.searchParams.has('start_utc') ? { startUtc: url.searchParams.get('start_utc') } : {}),
+          ...(url.searchParams.has('end_utc') ? { endUtc: url.searchParams.get('end_utc') } : {}),
           owner: url.searchParams.get('owner') ?? '',
           top: intParam(url.searchParams.get('top')),
         },
@@ -371,7 +393,10 @@ function buildConnectCall(rawPath: string, options?: RequestInit): ConnectCall |
     case '/capacity/usage':
       return {
         procedure: `${capacity}/GetCapacityUsage`,
-        body: { pool: url.searchParams.get('pool') ?? '', days: intParam(url.searchParams.get('days')) },
+        body: {
+          pool: url.searchParams.get('pool') ?? '', days: intParam(url.searchParams.get('days')),
+          ...(boolParam(url.searchParams.get('include_recent')) ? { includeRecent: true } : {}),
+        },
         unwrap: identity,
       };
     case '/capacity/queue':
@@ -381,9 +406,16 @@ function buildConnectCall(rawPath: string, options?: RequestInit): ConnectCall |
     case '/capacity/consumers':
       return {
         procedure: `${capacity}/GetCapacityConsumers`,
-        body: { sort: url.searchParams.get('sort') ?? '', limit: intParam(url.searchParams.get('limit')) },
+        body: {
+          sort: url.searchParams.get('sort') ?? '', limit: intParam(url.searchParams.get('limit')),
+          ...(boolParam(url.searchParams.get('include_rankings')) ? { includeRankings: true } : {}),
+        },
         unwrap: identity,
       };
+    case '/capacity/check-remote-job-fit':
+      return { procedure: `${capacity}/CheckRemoteJobFit`, body, unwrap: identity };
+    case '/capacity/check-job-fit':
+      return { procedure: `${capacity}/CheckJobFit`, body, unwrap: identity };
     case '/capacity/policy':
       if (method === 'POST' || method === 'PUT') {
         return { procedure: `${capacity}/SetCapacityPolicy`, body, unwrap: identity };

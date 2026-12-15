@@ -1,3 +1,4 @@
+import { DetailInstrument } from './DetailInstrument';
 import { useMemo } from 'react';
 import { CircuitBoard } from 'lucide-react';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
@@ -99,12 +100,8 @@ export const GpuDetailView = ({ detailedMetrics, metricHistory, historyError, on
       onBack={onBack}
     >
       <DetailSection key="gpu-overview" id="gpu-overview" title="GPU overview" initiallyOpen><div className="flex-col-gap-lg">
-        <div className="card-subtitle" role="status">
-          {utilization !== undefined
-            ? `Average${deviceCount === undefined ? '' : ` across ${deviceCount} detected ${deviceCount === 1 ? 'device' : 'devices'}`} · ${utilizationEvidence?.provenance} · observed ${utilizationEvidence?.observedAt ? formatProtoTimestamp(utilizationEvidence.observedAt) : 'time unavailable'} · observation age ${utilizationEvidence?.freshnessSeconds.toFixed(1)}s`
-            : currentUtilizationIssue || utilizationEvidence?.state?.value || 'GPU utilization source and freshness are unavailable.'}
-        </div>
-        <MetricLineChart
+        <DetailInstrument label="GPU" value={utilization}>
+          <MetricLineChart
         status={historyStatus}
         seriesLabel="GPU"
           data={gpuHistory}
@@ -114,7 +111,13 @@ export const GpuDetailView = ({ detailedMetrics, metricHistory, historyError, on
           valueDomains={{ value: [0, 100] }}
           valueFormatter={formatPercentage}
         />
+        </DetailInstrument>
 
+        <div className="card-subtitle" role="status">
+          {utilization !== undefined
+            ? `Average${deviceCount === undefined ? '' : ` across ${deviceCount} detected ${deviceCount === 1 ? 'device' : 'devices'}`} · ${utilizationEvidence?.provenance} · observed ${utilizationEvidence?.observedAt ? formatProtoTimestamp(utilizationEvidence.observedAt) : 'time unavailable'} · observation age ${utilizationEvidence?.freshnessSeconds.toFixed(1)}s`
+            : currentUtilizationIssue || utilizationEvidence?.state?.value || 'GPU utilization source and freshness are unavailable.'}
+        </div>
         {gpuMetrics ? (
           <div className="flex-col-gap-lg">
             {gpuMetrics.summary && (

@@ -3,6 +3,7 @@ import { isRecord } from '../../shared/utils/typeGuards';
 
 export interface ConditionNavigationState {
   alert: Alert;
+  fromIncidents?: boolean;
   revalidated: boolean;
   subject: string;
   target: CardType;
@@ -61,6 +62,7 @@ function readCondition(value: unknown): ConditionNavigationState | undefined {
   if (optionalFields.some(field => condition[field] !== undefined && typeof condition[field] !== 'string')) return undefined;
   return {
     alert,
+    ...(condition['fromIncidents'] === true ? { fromIncidents: true } : {}),
     revalidated: condition['revalidated'],
     subject: condition['subject'],
     target: condition['target'],
@@ -76,4 +78,8 @@ export function readMetricNavigationState(value: unknown): MetricNavigationState
   if (!state) return {};
   const condition = readCondition(state['condition']);
   return condition ? { condition } : {};
+}
+
+export function wantsPacketHistory(search: string) {
+  return new URLSearchParams(search).get('packets') === '1';
 }

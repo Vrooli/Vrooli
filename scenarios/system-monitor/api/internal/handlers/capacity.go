@@ -5,6 +5,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"time"
 
 	"connectrpc.com/connect"
 	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
@@ -19,6 +20,7 @@ import (
 // system-monitor governance surface. Reads are advisory observability; the only
 // mutation is policy (claim mutation flows through the broker, not here).
 type CapacityHandler struct {
+	bridge   comparisonBridge
 	log      logx.Logger
 	capacity CapacityProvider
 }
@@ -26,6 +28,12 @@ type CapacityHandler struct {
 // NewCapacityHandler creates a capacity handler.
 func NewCapacityHandler(capacity CapacityProvider, log logx.Logger) *CapacityHandler {
 	return &CapacityHandler{log: log, capacity: capacity}
+}
+
+// WithMachineAccess shares the same registry and authenticated transport as machine discovery.
+func (h *CapacityHandler) WithMachineAccess(m *MetricsHandler) *CapacityHandler {
+	h.bridge = m.bridge
+	return h
 }
 
 // GetCapacityOverview handles the typed Connect-RPC capacity overview contract.
@@ -88,7 +96,7 @@ func (h *CapacityHandler) GetCapacityUsage(ctx context.Context, req *connect.Req
 	if err != nil {
 		return nil, connectError(apierrors.Internal("failed to read capacity usage", err))
 	}
-	return connect.NewResponse(convert.CapacityUsageToProto(usage)), nil
+	return connect.NewResponse(convert.CapacityUsageToProto(usage, req.Msg.IncludeRecent)), nil
 }
 
 // GetCapacityQueue handles the typed Connect-RPC deferred-queue contract.
@@ -124,7 +132,10 @@ func (h *CapacityHandler) GetCapacityConsumers(ctx context.Context, req *connect
 	if limit := req.Msg.GetLimit(); limit < 0 || limit > maxConsumersLimit {
 		return nil, connectError(apierrors.Validation("limit", "must be 0 (all units) to 1000"))
 	}
-	consumers, err := h.capacity.Consumers(ctx, req.Msg.GetSort(), int(req.Msg.GetLimit()))
+	if req.Msg.GetIncludeRankings() && req.Msg.GetLimit() == 0 {
+		return nil, connectError(apierrors.Validation("limit", "additional rankings require a positive limit"))
+	}
+	consumers, err := h.capacity.Consumers(ctx, capacityapp.ConsumersRequest{Sort: req.Msg.GetSort(), Limit: int(req.Msg.GetLimit()), IncludeRankings: req.Msg.GetIncludeRankings()})
 	if err != nil {
 		return nil, connectError(apierrors.Internal("failed to read who is using the machine", err))
 	}
@@ -162,4 +173,27 @@ func (h *CapacityHandler) SetCapacityPolicy(ctx context.Context, req *connect.Re
 		Success: true,
 		Levers:  convert.PolicyLeversToProto(entries),
 	}), nil
+}
+
+func (h *CapacityHandler) CheckJobFit(ctx context.Context, req *connect.Request[capacitypb.CheckJobFitRequest]) (*connect.Response[capacitypb.CheckJobFitResponse], error) {
+	input := req.Msg
+	fit, err := h.capacity.CheckJobFit(ctx, capacityapp.JobDemand{
+		DurationMinutes: input.DurationMinutes, CPUMillis: input.CpuMillis, MemoryMiB: input.MemoryMib, GPUMemoryMiB: input.GpuMemoryMib, GPUIndex: input.GpuIndex,
+	})
+	if err != nil {
+		if errors.Is(err, engine.ErrInvalidClaim) {
+			return nil, connectError(apierrors.Validation("demand", err.Error()))
+		}
+		return nil, connectError(apierrors.Internal("could not check job fit", err))
+	}
+	result := &capacitypb.CheckJobFitResponse{Demand: input, Fits: fit.Fits, ObservedAt: fit.ObservedAt.UTC().Format(time.RFC3339Nano)}
+	result.ForecastWarning = fit.ForecastWarning
+	for _, w := range fit.Windows {
+		result.Windows = append(result.Windows, &capacitypb.JobWindow{Start: w.Start.Format(time.RFC3339), End: w.End.Format(time.RFC3339), Outlook: w.Outlook, LimitingPools: w.LimitingPools, MissingPools: w.MissingPools})
+	}
+	for _, part := range fit.Decisions {
+		v := part.Verdict
+		result.Decisions = append(result.Decisions, &capacitypb.JobPoolDecision{ResourceKind: part.ResourceKind, Verdict: v.Kind, Refusal: v.Refusal, Reason: v.Reason, Warnings: v.Warnings})
+	}
+	return connect.NewResponse(result), nil
 }

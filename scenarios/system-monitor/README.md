@@ -1,14 +1,13 @@
 # Vega (System Monitor)
 
-Vega is Vrooli's local operations monitor. It brings machine health, metric
-history, investigations, reports, logs, storage analysis and capacity evidence
-into one responsive dashboard. Its records can include private host metrics,
-process details, logs and investigation notes.
+Vega shows what is using a machine and whether there is room for the next
+job. Its records can include private host metrics, process details, logs and
+investigation notes.
 
 ## Privacy and deployment
 
-The API has no authentication middleware. Run Vega only in a trusted local or
-private deployment; do not expose its API to a public or untrusted network.
+Some monitoring routes are accessible without authentication. Run Vega only
+in a trusted local or private deployment. Keep its API off public networks.
 Metrics and investigation records use the scenario-owned SQLite store by
 default. In-memory storage is a development mode and is not accepted for
 production.
@@ -29,30 +28,25 @@ offers `overview`, `metrics`, `investigations`, `reports`, `settings`,
 `maintenance` and `capacity` command groups. Use `system-monitor <group>
 --help` for the current command contract.
 
-## Dashboard and routes
+## Start with this machine
 
-The dashboard is designed for desktop and phone. Its main workspaces cover
-alerts and metric cards; machine and collection state; process ownership;
-infrastructure and capacity; investigation history and scripts; reports; and
-settings. The five metric detail routes, logs, forensics, capacity and scripts
-are directly addressable:
+On **Overview**, choose **Quick start** for guided checks. To work with an
+agent, choose **Ask a coding agent** and copy a slowdown or job fit prompt.
+Paste it into a coding agent on this machine with access to the Vrooli and
+system-monitor CLIs. The **Skill** option packages both checks as SKILL.md.
 
-| Route | Purpose |
+| Question | Open |
 |---|---|
-| `/` | Dashboard, alerts, machine state and monitoring workspaces |
-| `/metrics/cpu` | CPU history, load and process evidence |
-| `/metrics/memory` | Memory, swap and pressure evidence |
-| `/metrics/network` | Network state and connection detail |
-| `/metrics/disk` | System disk history and read-only mount analysis |
-| `/metrics/gpu` | GPU utilization and device detail |
-| `/forensics` | Boot, hardware-error and persistent-store evidence |
-| `/logs` | Filterable host log records |
-| `/capacity` | Resource findings and policy state |
-| `/scripts` | Read-only investigation catalog and supported scripts |
+| Where is the pressure? | **Overview** (`/`) shows CPU, memory and GPU readings over time. |
+| Can I run this job? | **Plan** (`/plan`) previews resource fit and lets you copy the exact check for your agent. |
+| What is using resources now? | **Workloads** (`/workloads`) identifies current consumers. |
+| When was it busy? | **History** (`/history`) shows recorded usage and admission decisions. |
+| What triggered an alert? | **Incidents** (`/incidents`) shows alerts and their timeline. |
+| How do my machines compare? | Open **Fleet** (`/fleet`) from the machine picker. |
 
-The dashboard uses HTTP polling. See the
-[metric contract](docs/internal/METRIC_CONTRACT.md) for value-state, timeline,
-and system-history versus mount-snapshot semantics.
+See the [route and agent guide](docs/internal/VEGA-ROUTES.md) for machine
+access, deep links and handoff instructions. The [metric contract](docs/internal/METRIC_CONTRACT.md)
+explains how Vega handles stale samples, timelines and mount snapshots.
 
 ## Investigation and safety boundaries
 

@@ -94,12 +94,13 @@ export const AlertPanel = ({ alerts, feed, onInspect, onInspectOther, onRefresh,
             const actionLabel = target ? `Inspect${revalidated ? '' : ' last known'} ${inspectLabel(target)}` : '';
             const age = alertAge(alert.timestamp, nowMs);
             return (
-              <div key={alert.id} className="alert-item" data-severity={alert.severity.toLowerCase()}>
+              <div key={alert.id} className="alert-item" tabIndex={-1} data-condition-id={alert.id} data-severity={alert.severity.toLowerCase()}>
                 <StatusBadge className="alert-item__severity" tone={severityTone[alert.severity]}>
                   {alert.severity.toUpperCase()}
                 </StatusBadge>
                 <div className="alert-item__content">
                   <div>{alert.message}</div>
+                  {alert.acknowledged && <small>{degraded || viewPaused ? 'Acknowledged · last known' : 'Acknowledged · still active'}</small>}
                 </div>
                 <div className="alert-item__time text-muted text-sm">
                   <time dateTime={age.dateTime} aria-label={age.accessibleLabel} title={age.accessibleLabel}>{age.label}</time>
@@ -109,7 +110,15 @@ export const AlertPanel = ({ alerts, feed, onInspect, onInspectOther, onRefresh,
                     Inspect
                   </Button>
                 ) : null}
-                {!target && onInspectOther ? <Button type="button" variant="secondary" size="sm" onClick={onInspectOther}>View investigations</Button> : null}
+                {alert.sourceAlertId && ranked.some(row => row.id === alert.sourceAlertId) && (
+                  <Button type="button" variant="secondary" size="sm" onClick={event => {
+                    const rows = event.currentTarget.closest('.alert-panel')?.querySelectorAll<HTMLElement>('[data-condition-id]');
+                    const source = Array.from(rows ?? []).find(row => row.dataset.conditionId === alert.sourceAlertId);
+                    source?.focus();
+                    source?.scrollIntoView({ block: 'center' });
+                  }}>View source alert</Button>
+                )}
+                {!target && alert.category !== 'owner_action_age' && onInspectOther ? <Button type="button" variant="secondary" size="sm" onClick={onInspectOther}>View investigations</Button> : null}
               </div>
             );
           })

@@ -64,7 +64,11 @@ interface UseSystemMonitorOptions {
   active?: boolean;
   /** Process inventory is collected only while its CPU diagnosis surface is visible. */
   processes?: boolean;
+  /** Only Network detail plots rates for individual interfaces. */
+  interfaceHistory?: boolean;
   node?: string;
+  /** The same node ID can be re-enrolled or transferred. */
+  binding?: string;
 }
 
 export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemMonitorOptions = {}): UseSystemMonitorReturn => {
@@ -74,6 +78,7 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
   const processesActiveRef = useRef(processesActive);
   const contextRef = useRef({
     node: options.node,
+    binding: options.binding,
     enabled: pollingEnabled,
     active: monitorActive,
     generation: 0,
@@ -182,17 +187,18 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
 
   const { healthStatus, healthStale, healthError, isCheckingHealth, checkHealth, refreshHealth, toggleMonitoring } = useHealthCheck();
   const setHistoryError = useCallback((err: APIError | null) => { setSubsystemError('history', err); }, [setSubsystemError]);
-  const { metricHistory, historyLoading, fetchMetricsTimeline, clearHistory, invalidatePending, appendGpuPoint, appendDiskPoints } = useMetricHistory(setHistoryError);
+  const { metricHistory, historyLoading, fetchMetricsTimeline, clearHistory, invalidatePending, appendGpuPoint, appendDiskPoints } = useMetricHistory(setHistoryError, options.interfaceHistory);
   // Request generations describe committed views. Updating refs during render
   // lets an interrupted navigation invalidate requests for the still-visible
   // subject, so advance them only after React commits the new context.
   useLayoutEffect(() => {
     const previous = contextRef.current;
-    const subjectChanged = previous.node !== options.node;
+    const subjectChanged = previous.node !== options.node || previous.binding !== options.binding;
     const viewChanged = previous.enabled !== pollingEnabled || previous.active !== monitorActive;
     if (subjectChanged || viewChanged) {
       contextRef.current = {
         node: options.node,
+        binding: options.binding,
         enabled: pollingEnabled,
         active: monitorActive,
         generation: previous.generation + 1,
@@ -204,7 +210,7 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
     }
     processesActiveRef.current = processesActive;
     if (subjectChanged || viewChanged) cancelRequests();
-  }, [options.node, pollingEnabled, monitorActive, processesActive, invalidatePending, cancelRequests]);
+  }, [options.binding, options.node, pollingEnabled, monitorActive, processesActive, invalidatePending, cancelRequests]);
   useEffect(() => { if (!pollingEnabled) setIsLoading(false); }, [pollingEnabled]);
   const remoteNodeSelected = Boolean(options.node);
   // Remote readings cross a relay, so they are polled less often than local
@@ -219,11 +225,15 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
     && Date.now() - lastSuccessfulFetch.getTime() > metricsPollIntervalMs * 3
   );
 
+  const params = new URLSearchParams();
+  if (options.node) {
+    params.set('node', options.node);
+    if (options.binding !== undefined) params.set('binding', options.binding);
+  }
+  const query = params.size ? `?${params}` : '';
+
   const fetchMetrics = useCallback(async () => {
-    const params = new URLSearchParams();
-    if (options.node) params.set('node', options.node);
-    const query = params.toString();
-    const url = `/metrics/current${query ? `?${query}` : ''}`;
+    const url = `/metrics/current${query}`;
     const result = await request('metrics', signal => protoFetch(url, parseMetricsResponse, { signal }));
     if (result.status === 'stale') return;
     if (result.status === 'failed') {
@@ -248,12 +258,11 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
       gpuGapRef.current = true;
     }
     return true;
-  }, [options.node, appendGpuPoint, request]);
+  }, [query, appendGpuPoint, request]);
 
   const fetchDeviceGraph = useCallback(async () => {
     const requestGeneration = ++deviceGraphRequestGeneration.current;
     setDeviceGraphLoading(true);
-    const query = options.node ? `?node=${encodeURIComponent(options.node)}` : '';
     const url = `/metrics/devices${query}`;
     try {
       const result = await request('deviceGraph', signal => protoFetch(url, parseDeviceGraph, { signal }));
@@ -262,27 +271,36 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
     } finally {
       if (requestGeneration === deviceGraphRequestGeneration.current) setDeviceGraphLoading(false);
     }
-  }, [options.node, request]);
+  }, [query, request]);
 
+  // Local CPU rates require two observations. Give a cold sampler one extra
+  // read on the normal value loop, without accelerating other inventories.
+  const processWarmup = useRef<'initial' | 'pending' | 'done'>('initial');
   const fetchDetailedMetrics = useCallback(async () => {
-    const query = options.node ? `?node=${encodeURIComponent(options.node)}` : '';
     const url = `/metrics/detailed${query}`;
     const result = await request('detailedMetrics', async signal => {
       const { parseDetailedMetrics } = await import('../../../shared/api/proto-contracts/metrics-details');
       return protoFetch(url, parseDetailedMetrics, { signal });
     });
-    if (result.status === 'ready') setDetailedMetrics(result.value);
-  }, [options.node, request]);
+    if (result.status !== 'ready') return;
+    setDetailedMetrics(result.value);
+    const rows = result.value.cpuDetails?.topProcesses;
+    if (processWarmup.current === 'initial' && rows?.length &&
+      rows.every(row => row.cpuSecondsState?.state.case === 'notYetSampledReason')) {
+      processWarmup.current = 'pending';
+    } else {
+      processWarmup.current = 'done';
+    }
+  }, [query, request]);
 
   const fetchProcessMonitorData = useCallback(async () => {
-    const query = options.node ? `?node=${encodeURIComponent(options.node)}` : '';
     const url = `/metrics/processes${query}`;
     const result = await request('processes', async signal => {
       const { parseProcessMonitorData } = await import('../../../shared/api/proto-contracts/metrics-details');
       return protoFetch(url, parseProcessMonitorData, { signal });
     });
     if (result.status === 'ready') setProcessMonitorData(result.value);
-  }, [options.node, request]);
+  }, [query, request]);
 
   const fetchInfrastructureData = useCallback(async () => {
     if (remoteNodeSelected) return;
@@ -359,9 +377,13 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
     // The initial read starts outside the poll loop. If it is still running
     // when the first timer fires, skip this tick instead of aborting it.
     if (requestControllersRef.current.metrics) return;
+    if (!remoteNodeSelected && processWarmup.current === 'pending' && !requestControllersRef.current.detailedMetrics) {
+      processWarmup.current = 'done';
+      void fetchDetailedMetrics();
+    }
     setLastAttemptAt(new Date());
     return fetchMetrics();
-  }, [fetchMetrics]);
+  }, [fetchMetrics, fetchDetailedMetrics, remoteNodeSelected]);
 
   const fetchDeferredData = useCallback(async () => {
     if (remoteNodeSelected) {
@@ -400,14 +422,15 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
   }, [checkHealth, fetchDeviceGraph, fetchMetrics, mountedRef]);
 
   const refresh = useCallback(async () => {
+    if (!monitorActive) return;
     const requests = [
       refreshPrimary(),
       fetchDeferredData(),
-      fetchMetricsTimeline(historyWindowSeconds, options.node),
+      fetchMetricsTimeline(historyWindowSeconds, options.node, options.binding),
     ];
     if (processesActiveRef.current) requests.push(fetchProcessMonitorData());
     await Promise.all(requests);
-  }, [refreshPrimary, fetchDeferredData, fetchMetricsTimeline, fetchProcessMonitorData, historyWindowSeconds, options.node]);
+  }, [monitorActive, refreshPrimary, fetchDeferredData, fetchMetricsTimeline, fetchProcessMonitorData, historyWindowSeconds, options.node, options.binding]);
 
   const refreshInfrastructure = useCallback(async () => {
     if (!monitorActive || remoteNodeSelected) return;
@@ -424,6 +447,7 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
   // values cannot be silently presented as if they belonged to that machine.
   useEffect(() => {
     initialMetricsReadSettledRef.current = false;
+    processWarmup.current = 'initial';
     diskGapRef.current = false;
     lastDiskObservationRef.current = null;
     gpuGapRef.current = false;
@@ -446,12 +470,7 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
     setProcessMonitorData(null);
     setInfrastructureData(null);
     setInvestigations([]);
-    if (!remoteNodeSelected) return;
-    // Keyed on the node id, not on `remoteNodeSelected`: moving between two
-    // remote machines is also a change of subject, and leaving the previous
-    // machine's readings on screen under the new machine's name is the exact
-    // failure the identity strip exists to prevent.
-  }, [clearHistory, options.node, remoteNodeSelected]);
+  }, [clearHistory, options.node, options.binding]);
 
   // Process attribution is the most expensive supplemental inventory and only
   // the CPU diagnosis surface can display it. Cancel it immediately on route
@@ -465,7 +484,7 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
     requestControllersRef.current.processes = undefined;
     setProcessMonitorData(null);
     setSubsystemError('processes', null);
-  }, [processesActive, options.node, fetchProcessMonitorData, setSubsystemError]);
+  }, [processesActive, fetchProcessMonitorData, setSubsystemError]);
 
   // Initial load
   useEffect(() => {
@@ -499,8 +518,8 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
   // does not repeat current metrics and device inventory reads.
   useEffect(() => {
     if (!monitorActive) return;
-    void fetchMetricsTimeline(historyWindowSeconds, options.node);
-  }, [monitorActive, fetchMetricsTimeline, historyWindowSeconds, options.node]);
+    void fetchMetricsTimeline(historyWindowSeconds, options.node, options.binding);
+  }, [monitorActive, fetchMetricsTimeline, historyWindowSeconds, options.node, options.binding]);
 
   // Set up polling for metrics (every 5 seconds for responsive graphs)
   const effectiveMetricsPollIntervalMs = usePolling(
@@ -517,14 +536,14 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
     if (remoteNodeSelected) return Promise.all([
       fetchDetailedMetrics(),
       ...(processesActiveRef.current ? [fetchProcessMonitorData()] : []),
-      fetchMetricsTimeline(historyWindowSeconds, options.node),
+      fetchMetricsTimeline(historyWindowSeconds, options.node, options.binding),
     ]).then(() => undefined);
     void checkHealth();
     return Promise.all([
       fetchDeviceGraph(), fetchDeferredData(), fetchMetricsTimeline(historyWindowSeconds),
       ...(processesActiveRef.current ? [fetchProcessMonitorData()] : []),
     ]).then(() => undefined);
-  }, [monitorActive, fetchDeferredData, fetchDetailedMetrics, fetchProcessMonitorData, fetchDeviceGraph, fetchMetricsTimeline, historyWindowSeconds, checkHealth, options.node, remoteNodeSelected]);
+  }, [monitorActive, fetchDeferredData, fetchDetailedMetrics, fetchProcessMonitorData, fetchDeviceGraph, fetchMetricsTimeline, historyWindowSeconds, checkHealth, options.node, options.binding, remoteNodeSelected]);
   // Device inventory, detailed projections, process inventory, infrastructure,
   // and history change more slowly. Keep them off the five-second value loop.
   usePolling(refreshDeferredData, 60000, pollingEnabled, { enabled: true, maxIntervalMs: 300000 });
@@ -532,6 +551,7 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
   // A new subject renders before the reset effect runs. Never expose the old
   // subject's evidence during that render, even for a single commit.
   const subjectReady = contextRef.current.node === options.node
+    && contextRef.current.binding === options.binding
     && stateGeneration === contextRef.current.subjectGeneration;
   // Route changes commit before effects run. Hide telemetry off-route in the
   // transition frame; qualified readings remain cached for an honest return.

@@ -35,6 +35,7 @@ type MetricsHandler struct {
 	config     *config.Config
 	monitorSvc MonitorQuerier
 	bridge     *nodereach.Client
+	rentals    *fleetRentalReader
 }
 
 // NewMetricsHandler creates a new metrics handler
@@ -43,6 +44,7 @@ func NewMetricsHandler(cfg *config.Config, monitorSvc MonitorQuerier, log logx.L
 		log:        log,
 		config:     cfg,
 		monitorSvc: monitorSvc,
+		rentals:    newFleetRentalReader(),
 		bridge: nodereach.New(nodereach.Config{
 			Token:         cfg.Server.BridgeToken,
 			TokenProvider: operatorsession.LocalOwnerTokenProvider(),
@@ -127,13 +129,29 @@ func (h *MetricsHandler) GetProcessTimeline(ctx context.Context, req *connect.Re
 		rank = "cpu"
 	}
 
-	entries, err := h.monitorSvc.GetProcessTimelineRanked(ctx, window, owner, top, rank)
+	var entries []repository.ProcessTimelineEntry
+	var err error
+	from, to := req.Msg.StartUtc, req.Msg.EndUtc
+	if from != nil || to != nil {
+		if !from.IsValid() || !to.IsValid() || req.Msg.WindowSeconds != nil || !validProcessRange(from.AsTime(), to.AsTime()) {
+			return nil, connectError(apierrors.Validation("start_utc/end_utc", "provide a positive range up to 24 hours and omit window_seconds"))
+		}
+		start, end := from.AsTime(), to.AsTime()
+		window = end.Sub(start)
+		entries, err = h.monitorSvc.GetProcessTimelineInRange(ctx, start, end, owner, top, rank)
+	} else {
+		entries, err = h.monitorSvc.GetProcessTimelineRanked(ctx, window, owner, top, rank)
+	}
 	if err != nil {
 		return nil, connectError(err)
 	}
-	return connect.NewResponse(&metricspb.GetProcessTimelineResponse{
-		Timeline: convert.ProcessTimelineResponseToProto(int(window.Seconds()), owner, top, rank, entries),
-	}), nil
+	timeline := convert.ProcessTimelineResponseToProto(int(window.Seconds()), owner, top, rank, entries)
+	timeline.StartUtc, timeline.EndUtc = from, to
+	return connect.NewResponse(&metricspb.GetProcessTimelineResponse{Timeline: timeline}), nil
+}
+
+func validProcessRange(start, end time.Time) bool {
+	return !start.IsZero() && end.After(start) && end.Sub(start) <= 24*time.Hour
 }
 
 // GetInfrastructureMonitor handles the typed Connect-RPC infrastructure metrics contract.
@@ -160,18 +178,33 @@ func (h *MetricsHandler) GetMetricsTimeline(ctx context.Context, req *connect.Re
 		sampleInterval = int(req.Msg.GetSampleIntervalSeconds())
 	}
 
-	timeline, err := h.monitorSvc.GetMetricsTimeline(ctx, windowSeconds, sampleInterval)
+	view := models.TimelineFull
+	switch {
+	case req.Msg.GetFleetSummary():
+		view = models.TimelineFleet
+	case req.Msg.GetChartSummary() && req.Msg.GetIncludeInterfaceRates():
+		view = models.TimelineNetwork
+	case req.Msg.GetChartSummary():
+		view = models.TimelineChart
+	}
+	timeline, err := h.monitorSvc.GetMetricsTimelineView(ctx, windowSeconds, sampleInterval, view)
 	if err != nil {
 		return nil, connectError(err)
 	}
 	return connect.NewResponse(&metricspb.GetMetricsTimelineResponse{
-		Timeline: convert.MetricsTimelineResponseToProto(timeline),
+		Timeline: convert.TimelineView(timeline, view),
 	}), nil
 }
 
 // GetDiskDetail handles the typed Connect-RPC disk detail contract.
 func (h *MetricsHandler) GetDiskDetail(ctx context.Context, req *connect.Request[metricspb.GetDiskDetailRequest]) (*connect.Response[metricspb.GetDiskDetailResponse], error) {
-	detail, err := h.monitorSvc.GetDiskDetail(ctx, req.Msg.GetMount(), int(req.Msg.GetDepth()), int(req.Msg.GetLimit()), req.Msg.GetIncludeFiles())
+	detail, err := h.monitorSvc.GetDiskDetail(ctx, models.DiskDetailRequest{
+		Mount:        req.Msg.GetMount(),
+		Depth:        int(req.Msg.GetDepth()),
+		Limit:        int(req.Msg.GetLimit()),
+		IncludeFiles: req.Msg.GetIncludeFiles(),
+		VolumesOnly:  req.Msg.GetVolumesOnly(),
+	})
 	if err != nil {
 		return nil, connectError(err)
 	}
@@ -234,28 +267,37 @@ func (h *MetricsHandler) HandleGetMachines(w http.ResponseWriter, r *http.Reques
 		h.handleNodeClientError(w, r, err)
 		return
 	}
+	var rentals map[string]*fleetRental
+	w.Header().Set("Cache-Control", "private, no-store")
+	if r.URL.Query().Get("view") == "fleet" && len(nodes) > 0 {
+		rentals = h.rentals.read(r, nodes)
+	}
 	result := make([]machineView, 0, len(nodes)+1)
 	result = append(result, machineView{ID: "", Name: "This machine", OS: runtimeOS(), Arch: runtimeArch(), Online: true, HeartbeatFresh: true, Dispatchable: true, Status: "local"})
 	for _, node := range nodes {
 		if node == nil {
 			continue
 		}
+		level, summary := grantSummary(node.GetScopes())
 		result = append(result, machineView{
-			ID: node.GetId(), Name: firstNonEmpty(node.GetName(), node.GetId()), OS: node.GetOs(), Arch: node.GetArch(),
+			Rental: rentals[node.GetId()], ID: node.GetId(), Name: firstNonEmpty(node.GetName(), node.GetId()), OS: node.GetOs(), Arch: node.GetArch(),
 			Online: node.GetOnline(), HeartbeatFresh: node.GetHeartbeatFresh(), HeartbeatAgeSeconds: heartbeatAge(node),
-			Dispatchable: node.GetDispatchable(), Status: node.GetStatus().String(), Grant: grantSummary(node.GetScopes()), Scopes: append([]string(nil), node.GetScopes()...), Readiness: nodeReadiness(node),
+			Dispatchable: node.GetDispatchable(), Status: node.GetStatus().String(), ComparisonBinding: comparisonBinding(node), GrantLevel: level, Grant: summary, Scopes: append([]string(nil), node.GetScopes()...), Readiness: nodeReadiness(node),
 		})
 	}
 	_ = httputil.JSON(w, result)
 }
 
 type machineView struct {
-	ID             string `json:"id"`
-	Name           string `json:"name"`
-	OS             string `json:"os,omitempty"`
-	Arch           string `json:"arch,omitempty"`
-	Online         bool   `json:"online"`
-	HeartbeatFresh bool   `json:"heartbeat_fresh"`
+	Rental            *fleetRental `json:"rental,omitempty"`
+	GrantLevel        string       `json:"grant_level,omitempty"`
+	ComparisonBinding string       `json:"comparison_binding,omitempty"`
+	ID                string       `json:"id"`
+	Name              string       `json:"name"`
+	OS                string       `json:"os,omitempty"`
+	Arch              string       `json:"arch,omitempty"`
+	Online            bool         `json:"online"`
+	HeartbeatFresh    bool         `json:"heartbeat_fresh"`
 	// A pointer, not an int with omitempty: a heartbeat that arrived this
 	// second has age 0, and `omitempty` would drop that as if the node had
 	// never reported — which reads on the UI as "no age known" for the
@@ -283,31 +325,19 @@ func heartbeatAge(node *registryv1.Node) *int64 {
 // the raw scopes beside it for audit, but make the common permission level
 // legible in product controls without requiring an operator to parse scope
 // syntax.
-func grantSummary(scopes []string) string {
-	hasRead, hasWrite, hasDestructive := false, false, false
-	for _, raw := range scopes {
-		parts := strings.SplitN(strings.ToLower(strings.TrimSpace(raw)), ":", 2)
-		if len(parts) != 2 {
-			continue
-		}
-		switch parts[1] {
-		case "read", "*":
-			hasRead = true
-		case "write":
-			hasWrite = true
-		case "destructive":
-			hasDestructive = true
-		}
-	}
+func grantSummary(scopes []string) (string, string) {
+	hasRead := hasMachineScope(scopes, "read")
+	hasWrite := hasMachineScope(scopes, "write")
+	hasDestructive := hasMachineScope(scopes, "destructive")
 	switch {
-	case hasDestructive:
-		return "Full control, including destructive actions"
-	case hasWrite:
-		return "Read and operate; destructive actions withheld"
+	case hasDestructive && hasWrite && hasRead:
+		return "full", "Full control, including destructive actions"
+	case hasWrite && hasRead:
+		return "operate", "Read and operate; destructive actions withheld"
 	case hasRead:
-		return "Read only; changes are not permitted"
+		return "read", "Read only; changes are not permitted"
 	default:
-		return "No remote actions granted"
+		return "none", "No remote actions granted"
 	}
 }
 
@@ -334,7 +364,7 @@ func (h *MetricsHandler) handleRemoteCurrentMetrics(w http.ResponseWriter, r *ht
 		h.handleNodeClientError(w, r, err)
 		return
 	}
-	client := metricsconnect.NewMetricsServiceClient(h.bridge.ConnectTransport(callCtx, baseURL), baseURL)
+	client := metricsconnect.NewMetricsServiceClient(h.bridge.ConnectTransport(callCtx, baseURL), baseURL, readingGuard(r, h.bridge, nodeID))
 	resp, err := client.GetCurrentMetrics(callCtx, connect.NewRequest(&metricspb.GetCurrentMetricsRequest{Fresh: fresh}))
 	if err != nil {
 		h.handleNodeClientError(w, r, err)
@@ -437,13 +467,14 @@ func (h *MetricsHandler) HandleGetMetricsTimeline(w http.ResponseWriter, r *http
 		}
 	}
 
-	timeline, err := h.monitorSvc.GetMetricsTimeline(ctx, windowSeconds, sampleInterval)
+	view := models.TimelineView(r.URL.Query().Get("view"))
+	timeline, err := h.monitorSvc.GetMetricsTimelineView(ctx, windowSeconds, sampleInterval, view)
 	if err != nil {
 		httputil.HandleError(w, h.log, r, err)
 		return
 	}
 
-	httputil.SafeProtoJSON(w, h.log, r, convert.MetricsTimelineResponseToProto(timeline))
+	httputil.SafeProtoJSON(w, h.log, r, convert.TimelineView(timeline, view))
 }
 
 // handleRemoteMetricsTimeline reads history from the selected machine's own
@@ -490,15 +521,20 @@ func (h *MetricsHandler) handleRemoteMetricsTimeline(w http.ResponseWriter, r *h
 		h.handleNodeClientError(w, r, err)
 		return
 	}
-	client := metricsconnect.NewMetricsServiceClient(h.bridge.ConnectTransport(callCtx, baseURL), baseURL)
+	client := metricsconnect.NewMetricsServiceClient(h.bridge.ConnectTransport(callCtx, baseURL), baseURL, readingGuard(r, h.bridge, nodeID))
 	window := int32(windowSeconds)
 	var interval *int32
 	if sampleInterval > 0 {
 		value := int32(sampleInterval)
 		interval = &value
 	}
+	view := models.TimelineView(r.URL.Query().Get("view"))
 	resp, err := client.GetMetricsTimeline(callCtx, connect.NewRequest(&metricspb.GetMetricsTimelineRequest{
-		WindowSeconds: &window, SampleIntervalSeconds: interval,
+		WindowSeconds:         &window,
+		SampleIntervalSeconds: interval,
+		FleetSummary:          view == models.TimelineFleet,
+		ChartSummary:          view == models.TimelineChart || view == models.TimelineNetwork,
+		IncludeInterfaceRates: view == models.TimelineNetwork,
 	}))
 	if err != nil {
 		h.handleNodeClientError(w, r, err)
@@ -508,7 +544,29 @@ func (h *MetricsHandler) handleRemoteMetricsTimeline(w http.ResponseWriter, r *h
 		h.handleNodeClientError(w, r, errors.New("remote metrics timeline response was empty"))
 		return
 	}
-	httputil.SafeProtoJSON(w, h.log, r, resp.Msg.GetTimeline())
+	timeline := resp.Msg.GetTimeline()
+	// Older peers ignore unknown request fields. Strip unrequested interface
+	// details here too during a rolling upgrade.
+	if view == models.TimelineFleet {
+		for i, s := range timeline.Samples {
+			timeline.Samples[i] = &metricspb.MetricTimelineSample{CycleId: s.GetCycleId(), Timestamp: s.GetTimestamp(), Cpu: s.GetCpu(), Memory: s.GetMemory()}
+		}
+	}
+	if view == models.TimelineChart || view == models.TimelineNetwork {
+		for _, sample := range timeline.Samples {
+			if sample == nil {
+				continue
+			}
+			if view == models.TimelineChart {
+				sample.NetworkInterfaces = nil
+				continue
+			}
+			for i, nic := range sample.NetworkInterfaces {
+				sample.NetworkInterfaces[i] = convert.InterfaceRates(nic.GetName(), nic.GetReceiveBytesPerSecond(), nic.GetTransmitBytesPerSecond(), nic.GetReceivePacketsPerSecond(), nic.GetTransmitPacketsPerSecond())
+			}
+		}
+	}
+	httputil.SafeProtoJSON(w, h.log, r, timeline)
 }
 
 // HandleGetDetailedMetrics handles GET /api/v1/metrics/detailed.
@@ -540,7 +598,7 @@ func (h *MetricsHandler) handleRemoteDetailedMetrics(w http.ResponseWriter, r *h
 		h.handleNodeClientError(w, r, err)
 		return
 	}
-	client := metricsconnect.NewMetricsServiceClient(h.bridge.ConnectTransport(callCtx, baseURL), baseURL)
+	client := metricsconnect.NewMetricsServiceClient(h.bridge.ConnectTransport(callCtx, baseURL), baseURL, readingGuard(r, h.bridge, nodeID))
 	resp, err := client.GetDetailedMetrics(callCtx, connect.NewRequest(&metricspb.GetDetailedMetricsRequest{}))
 	if err != nil {
 		h.handleNodeClientError(w, r, err)
@@ -582,7 +640,7 @@ func (h *MetricsHandler) handleRemoteProcessMonitor(w http.ResponseWriter, r *ht
 		h.handleNodeClientError(w, r, err)
 		return
 	}
-	client := metricsconnect.NewMetricsServiceClient(h.bridge.ConnectTransport(callCtx, baseURL), baseURL)
+	client := metricsconnect.NewMetricsServiceClient(h.bridge.ConnectTransport(callCtx, baseURL), baseURL, readingGuard(r, h.bridge, nodeID))
 	resp, err := client.GetProcessMonitor(callCtx, connect.NewRequest(&metricspb.GetProcessMonitorRequest{}))
 	if err != nil {
 		h.handleNodeClientError(w, r, err)
@@ -700,7 +758,7 @@ func (h *MetricsHandler) HandleGetProcessTimeline(w http.ResponseWriter, r *http
 	if startText != "" {
 		start, startErr := time.Parse(time.RFC3339Nano, startText)
 		end, endErr := time.Parse(time.RFC3339Nano, endText)
-		if startErr != nil || endErr != nil || !end.After(start) || end.Sub(start) > 24*time.Hour {
+		if startErr != nil || endErr != nil || !validProcessRange(start, end) {
 			httputil.HandleError(w, h.log, r, apierrors.Validation("start_utc/end_utc", "must be valid RFC3339 timestamps with end after start and a range no longer than 24 hours"))
 			return
 		}
@@ -772,7 +830,7 @@ func (h *MetricsHandler) HandleGetProcessSamples(w http.ResponseWriter, r *http.
 	}
 	start, startErr := time.Parse(time.RFC3339Nano, startText)
 	end, endErr := time.Parse(time.RFC3339Nano, endText)
-	if startErr != nil || endErr != nil || !end.After(start) || end.Sub(start) > 24*time.Hour {
+	if startErr != nil || endErr != nil || !validProcessRange(start, end) {
 		httpErr := apierrors.Validation("start_utc/end_utc", "must be valid RFC3339 timestamps with end after start and a range no longer than 24 hours")
 		httputil.HandleError(w, h.log, r, httpErr)
 		return

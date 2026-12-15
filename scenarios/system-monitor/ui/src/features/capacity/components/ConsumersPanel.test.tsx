@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import { renderWithProviders as render } from '../../../test-utils/renderWithProviders';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { ConsumersPanel } from './ConsumersPanel';
@@ -40,6 +41,9 @@ describe('ConsumersPanel', () => {
 
     const row = screen.getByText('resource:ollama').closest('li');
     if (!row) throw new Error('unit row missing');
+    expect(row.querySelector('.consumers__detail')).toBeNull();
+    await userEvent.setup().click(within(row).getByText(/^(resource:ollama|other:stranger)$/));
+    await within(row).findByText('Cache');
     const figure = (name: string) => within(row).getByText(name)
       .closest('[data-rcl-description-list-row]')
       ?.querySelector('[data-rcl-description-list-value]');
@@ -54,12 +58,15 @@ describe('ConsumersPanel', () => {
     expectNoMissingValueText(container);
   });
 
-  it('reads an unread figure as not read, never as zero', () => {
+  it('reads an unread figure as not read, never as zero', async () => {
     const unit = consumer({ kind: 'other', name: 'stranger', tasks: -1n, memoryBytes: -1n, cacheBytes: -1n, swapBytes: -1n, cpuMillis: -1n });
     const { container } = render(<ConsumersPanel consumers={consumersResponse({ units: 1, consumers: [unit] })} order="memory" onOrderChange={noop} isLoading={false} />);
 
     const row = screen.getByText('other:stranger').closest('li');
     if (!row) throw new Error('unit row missing');
+    expect(row.querySelector('.consumers__detail')).toBeNull();
+    await userEvent.setup().click(within(row).getByText(/^(resource:ollama|other:stranger)$/));
+    await within(row).findByText('Cache');
     for (const name of ['Memory', 'Cache', 'Swap', 'CPU', 'Tasks']) {
       const value = within(row).getByText(name)
         .closest('[data-rcl-description-list-row]')
@@ -92,11 +99,31 @@ describe('ConsumersPanel', () => {
 
     const folded = screen.getByText('Show 3 more units').closest('details');
     expect(folded).not.toHaveAttribute('open');
-    expect(container.querySelectorAll('.consumers__unit')).toHaveLength(11);
-    expect(container.querySelectorAll('details .consumers__unit')).toHaveLength(3);
+    expect(container.querySelectorAll('.consumers__unit')).toHaveLength(8);
+
     expect(screen.getByText('39 more units rank lower and are not listed.')).toBeInTheDocument();
     await user.click(screen.getByText('Show 3 more units'));
     expect(folded).toHaveAttribute('open');
+    await screen.findByText('scenario:unit-10');
+  });
+
+  it('keeps the memory breakdown fixed when CPU leaders differ', () => {
+    const sample = consumersResponse({ units: 2, totalMemoryBytes: 9n * GiB,
+      consumers: [consumer({ name: 'model', memoryBytes: 8n * GiB, claims: 1 })],
+      rankings: [{ sort: 'cpu', consumers: [consumer({ name: 'builder', memoryBytes: GiB, cpuMillis: 1250n })] }] });
+    const { container } = render(<ConsumersPanel consumers={sample} order="cpu" onOrderChange={noop} isLoading={false} />);
+    expect(container.querySelector('.consumers__name')).toHaveTextContent('builder');
+    expect(container.querySelector('.record-card--lead')).toHaveTextContent('With claims 8.00 GiB');
+    expect(container.querySelector('.record-card--lead')).toHaveTextContent('Unlisted 1.00 GiB');
+  });
+
+  it('compares CPU with the CPU claim even when the unit has ample reserved RAM', () => {
+    const unit = consumer({ cpuMillis: 1025n, claims: 2, claimed: { cpu: 1000n, ram: 8n * GiB } });
+    const { container } = render(<ConsumersPanel consumers={consumersResponse({ sort: 'cpu', units: 1, consumers: [unit] })} order="cpu" onOrderChange={noop} isLoading={false} />);
+    const row = container.querySelector('.record-row');
+    expect(row).toHaveTextContent('1.025 cores');
+    expect(row).toHaveTextContent('0.025 cores over');
+    expect(row).not.toHaveTextContent('GiB reserved');
   });
 
   it('orders the units by what the reader chooses, through the engine', async () => {
@@ -109,6 +136,28 @@ describe('ConsumersPanel', () => {
     expect(within(group).getByRole('button', { name: 'Memory' })).toHaveAttribute('aria-pressed', 'false');
     await user.click(within(group).getByRole('button', { name: 'Tasks' }));
     expect(onOrderChange).toHaveBeenCalledWith('tasks');
+  });
+
+  it('keeps unlisted memory separate and scopes reservations to the resource being compared', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<ConsumersPanel consumers={consumersResponse({
+      units: 4, claiming: 2, totalMemoryBytes: 10n * GiB, consumers: [
+        consumer({ scope: '/a', name: 'gpu', memoryBytes: 4n * GiB, claims: 1, claimed: { vram: 2n * GiB } }),
+        consumer({ scope: '/b', name: 'worker', memoryBytes: 2n * GiB }),
+        consumer({ scope: '/c', name: 'model', memoryBytes: -1n, claims: 1, claimed: { ram: GiB } }),
+      ],
+    })} order="memory" onOrderChange={noop} isLoading={false} />);
+    const key = container.querySelector('.record-key');
+    expect(key).toHaveTextContent('With claims 4.00 GiB');
+    expect(key).toHaveTextContent('No claims 2.00 GiB');
+    expect(key).toHaveTextContent('Unlisted 4.00 GiB');
+    expect(screen.getByText('scenario:gpu').closest('summary')?.querySelector('i')).toBeNull();
+    expect(screen.getByText('scenario:model').closest('summary')?.querySelector('i')).toHaveStyle({ left: '25%' });
+    await user.click(screen.getByRole('button', { name: 'No claims' }));
+    expect(screen.queryByText('scenario:gpu')).not.toBeInTheDocument();
+    await user.click(screen.getByText('scenario:worker'));
+    expect(screen.getByText('/b')).toBeVisible();
+    expect(key).toHaveTextContent('Unlisted 4.00 GiB');
   });
 
   it('says plainly when the host has no units', () => {

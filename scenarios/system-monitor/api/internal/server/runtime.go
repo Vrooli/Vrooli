@@ -166,7 +166,7 @@ func Run(cfg *config.Config) error {
 	reportHandler := handlers.NewReportHandler(cfg, reportSvc, apiLog.With("handler", "reports"))
 	settingsHandler := handlers.NewSettingsHandler(settingsMgr, apiLog.With("handler", "settings"))
 	maintenanceHandler := handlers.NewMaintenanceHandler(maintenanceSvc, apiLog.With("handler", "maintenance"))
-	capacityHandler := handlers.NewCapacityHandler(capacitySvc, apiLog.With("handler", "capacity"))
+	capacityHandler := handlers.NewCapacityHandler(capacitySvc, apiLog.With("handler", "capacity")).WithMachineAccess(metricsHandler)
 
 	// Forensics + logs wiring.
 	executor := shellExec{}

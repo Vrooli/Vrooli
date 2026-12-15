@@ -23,9 +23,9 @@ type MonitorQuerier interface {
 	GetPressureHistory(ctx context.Context, window time.Duration) (*models.PressureHistory, error)
 	GetDetailedMetrics(ctx context.Context) (*models.DetailedMetrics, error)
 	GetNetworkDiagnostic(ctx context.Context, topN int, maxDuration time.Duration, includeAddresses bool) (*models.NetworkDiagnosticSnapshot, error)
-	GetDiskDetail(ctx context.Context, mount string, depth, limit int, includeFiles bool) (*models.DiskDetailResponse, error)
+	GetDiskDetail(ctx context.Context, request models.DiskDetailRequest) (*models.DiskDetailResponse, error)
 	GetDiskReadActivity(ctx context.Context) (procsampler.ReadActivity, error)
-	GetMetricsTimeline(ctx context.Context, windowSeconds, sampleIntervalSeconds int) (*models.MetricsTimelineResponse, error)
+	GetMetricsTimelineView(ctx context.Context, windowSeconds, sampleIntervalSeconds int, view models.TimelineView) (*models.MetricsTimelineResponse, error)
 	GetProcessMonitorData(ctx context.Context) (*models.ProcessMonitorData, error)
 	GetProcessTimeline(ctx context.Context, window time.Duration, owner string, top int) ([]repository.ProcessTimelineEntry, error)
 	GetProcessTimelineRanked(ctx context.Context, window time.Duration, owner string, top int, rank string) ([]repository.ProcessTimelineEntry, error)
@@ -98,7 +98,8 @@ type CapacityProvider interface {
 	Usage(ctx context.Context, pool string, days int) (capacityapp.UsageOutput, error)
 	Queue(ctx context.Context) (capacityapp.QueueOutput, error)
 	Footprints(ctx context.Context, resource string) ([]capacityapp.FootprintView, error)
-	Consumers(ctx context.Context, order string, limit int) (capacityapp.ConsumersOutput, error)
+	CheckJobFit(context.Context, capacityapp.JobDemand) (capacityapp.JobFit, error)
+	Consumers(ctx context.Context, req capacityapp.ConsumersRequest) (capacityapp.ConsumersOutput, error)
 }
 
 // SettingsProvider provides settings management.

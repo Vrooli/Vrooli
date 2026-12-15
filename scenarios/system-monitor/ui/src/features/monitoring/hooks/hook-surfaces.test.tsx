@@ -91,7 +91,7 @@ describe('monitoring hook surfaces', () => {
     const { result } = renderHook(() => useMetricHistory(vi.fn()));
     await act(async () => { await result.current.fetchMetricsTimeline(3600, 'machine / west'); });
     expect(mocks.protoFetch).toHaveBeenCalledWith(
-      '/metrics/timeline?window=3600&node=machine+%2F+west',
+      '/metrics/timeline?window=3600&node=machine+%2F+west&view=chart',
       expect.anything(),
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
@@ -301,8 +301,9 @@ describe('monitoring hook surfaces', () => {
       { timestamp: at(10), networkInterfaces: [{ name: 'eth0', receivePacketsPerSecond: { units: 'packets/second', state: { case: 'notYetSampledReason', value: 'counter baseline pending' } }, transmitPacketsPerSecond: { units: 'packets/second', state: { case: 'failedError', value: 'counter reset' } } }] },
       { timestamp: at(20), networkInterfaces: [{ name: 'eth0', receivePacketsPerSecond: { units: 'packets/second', state: { case: 'measured', value: 8 } }, transmitPacketsPerSecond: { units: 'packets/second', state: { case: 'measured', value: 3 } } }] },
     ] });
-    const { result } = renderHook(() => useMetricHistory(vi.fn()));
+    const { result } = renderHook(() => useMetricHistory(vi.fn(), true));
     await act(async () => { await result.current.fetchMetricsTimeline(60); });
+    expect(mocks.protoFetch.mock.calls[0]?.[0]).toBe('/metrics/timeline?window=60&view=network');
     expect(result.current.metricHistory?.networkInterfaces?.eth0?.receivePackets).toEqual([
       { timestamp: '2026-01-01T00:00:00.000Z', value: 4 },
       { timestamp: '2026-01-01T00:00:20.000Z', value: 8, gapBefore: true },
@@ -330,6 +331,26 @@ describe('monitoring hook surfaces', () => {
       { timestamp: '2026-01-01T00:00:05.000Z', value: 4 },
       { timestamp: '2026-01-01T00:00:35.000Z', value: 0, gapBefore: true },
     ]);
+  });
+
+  it('marks a returning interface after an absent cycle and preserves zero rates for arbitrary interface names', async () => {
+    const sample = (seconds: number, names: string[]) => ({
+      timestamp: timestampFromDate(new Date(Date.UTC(2026, 0, 1, 0, 0, seconds))),
+      networkInterfaces: names.map(name => ({
+        name, receiveBytesPerSecond: { units: 'bytes/second', state: { case: 'measured', value: 0 } },
+      })),
+    });
+    mocks.protoFetch.mockResolvedValue({ windowSeconds: 60, samples: [
+      sample(0, ['constructor', 'eth0']), sample(10, ['eth0']), sample(20, ['constructor', 'eth0']),
+    ] });
+    const { result } = renderHook(() => useMetricHistory(vi.fn(), true));
+    await act(async () => { await result.current.fetchMetricsTimeline(60); });
+    const interfaces = result.current.metricHistory?.networkInterfaces;
+    expect(interfaces?.['constructor']?.receiveBytes).toEqual([
+      { timestamp: '2026-01-01T00:00:00.000Z', value: 0 },
+      { timestamp: '2026-01-01T00:00:20.000Z', value: 0, gapBefore: true },
+    ]);
+    expect(interfaces?.eth0?.receiveBytes.map(point => point.gapBefore ?? false)).toEqual([false, false, false]);
   });
 
   it('does not treat cycles without a GPU observation as failed probes', async () => {
@@ -493,8 +514,8 @@ describe('monitoring hook surfaces', () => {
     });
     await waitFor(() => { expect(finishB).toBeDefined(); });
     expect(mocks.protoFetch.mock.calls.map(([url]) => url)).toEqual([
-      '/metrics/timeline?window=60&node=machine-a',
-      '/metrics/timeline?window=60&node=machine-b',
+      '/metrics/timeline?window=60&node=machine-a&view=chart',
+      '/metrics/timeline?window=60&node=machine-b&view=chart',
     ]);
 
     await act(async () => {

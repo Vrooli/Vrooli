@@ -3,6 +3,7 @@ package capacity
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -10,6 +11,7 @@ import (
 	capacityconnect "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/capacity/capacityconnect"
 
 	"github.com/vrooli/cli-core/cliapp"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
 	"system-monitor/cli/internal/support"
@@ -26,6 +28,7 @@ func Register(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 		Description: "Inspect the host capacity claim ledger and tune policy levers",
 		NeedsAPI:    true,
 		Subcommands: []cliapp.Command{
+			{Name: "check", Description: "Preview local batch fit without claiming capacity", Args: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "duration-minutes", Description: "Estimate later windows for a run of 1–1440 minutes"}, {Name: "cpu-millis", Description: "Required millicores (1000 per core)"}, {Name: "memory-mib", Description: "Required RAM in MiB"}, {Name: "gpu-index", Description: "Optional GPU device index"}, {Name: "gpu-memory-mib", Description: "Required VRAM in MiB when selecting a GPU"}}}, RunCtx: h.check},
 			{Name: "overview", Description: "Show per-GPU contention and the active claim table", RunCtx: h.overview},
 			{Name: "claims", Description: "List capacity claims (--owner, --active)", Args: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "owner", Description: "Filter to a single owner id"}, {Name: "active", Description: "Only show active claims", Bool: true}}}, RunCtx: h.claims},
 			{Name: "reconcile", Description: "Classify observed GPU consumers against the ledger", RunCtx: h.reconcile},
@@ -58,13 +61,7 @@ func (h *handlers) overview(ctx cliapp.RunContext) error {
 	for _, g := range resp.Msg.GetGpus() {
 		gpuGroups = append(gpuGroups, cliapp.TriageGroup{
 			Heading: fmt.Sprintf("GPU %d (%s)", g.GetIndex(), support.FormatMaybeString(g.GetName(), "unknown")),
-			Items: []string{
-				fmt.Sprintf("Total: %s", formatBytes(g.GetTotalBytes())),
-				fmt.Sprintf("Used (observed): %s", formatBytes(g.GetUsedBytes())),
-				fmt.Sprintf("Free: %s", formatBytes(g.GetFreeBytes())),
-				fmt.Sprintf("Claimed: %s", formatBytes(g.GetClaimedBytes())),
-				fmt.Sprintf("Mem util: %.1f%%", g.GetMemoryUtilizationPercent()),
-			},
+			Items:   gpuReadings(g),
 		})
 	}
 	if len(gpuGroups) == 0 {
@@ -223,6 +220,20 @@ func leverLines(levers []*capacitypb.PolicyLever) []string {
 	return lines
 }
 
+func gpuReadings(g *capacitypb.GpuCapacity) []string {
+	amount := func(n *int64) string {
+		if n == nil {
+			return "unavailable"
+		}
+		return formatBytes(*n)
+	}
+	util := "unavailable"
+	if g.MemoryUtilizationPercent != nil {
+		util = fmt.Sprintf("%.1f%%", *g.MemoryUtilizationPercent)
+	}
+	return []string{"Total: " + amount(g.TotalBytes), "Measured: " + amount(g.UsedBytes), "Free: " + amount(g.FreeBytes), "Reserved: " + amount(g.ClaimedBytes), "Memory utilization: " + util}
+}
+
 func formatBytes(b int64) string {
 	const unit = 1024
 	if b < unit {
@@ -234,4 +245,70 @@ func formatBytes(b int64) string {
 		exp++
 	}
 	return fmt.Sprintf("%.1f %ciB", float64(b)/float64(div), "KMGTPE"[exp])
+}
+
+func jobDemand(flag func(string) string) (*capacitypb.CheckJobFitRequest, error) {
+	req := &capacitypb.CheckJobFitRequest{}
+	for _, field := range []struct {
+		name string
+		dst  *int32
+	}{
+		{"duration-minutes", &req.DurationMinutes}, {"cpu-millis", &req.CpuMillis}, {"memory-mib", &req.MemoryMib}, {"gpu-memory-mib", &req.GpuMemoryMib}, {"gpu-index", nil},
+	} {
+		raw := flag(field.name)
+		if raw == "" && (strings.HasPrefix(field.name, "gpu-") || field.name == "duration-minutes") {
+			continue
+		}
+		value, err := strconv.ParseInt(raw, 10, 32)
+		if err != nil || value < 0 || (value == 0 && field.dst != nil) {
+			return nil, fmt.Errorf("invalid or missing --%s (use whole units)", field.name)
+		}
+		if field.dst == nil {
+			req.GpuIndex = proto.Int32(int32(value))
+		} else {
+			*field.dst = int32(value)
+		}
+	}
+	if req.DurationMinutes > 1440 {
+		return nil, fmt.Errorf("--duration-minutes cannot exceed 1440")
+	}
+	if (req.GpuIndex != nil) != (req.GpuMemoryMib > 0) {
+		return nil, fmt.Errorf("provide --gpu-index and --gpu-memory-mib together")
+	}
+	return req, nil
+}
+
+func (h *handlers) check(ctx cliapp.RunContext) error {
+	req, err := jobDemand(ctx.Flag)
+	if err != nil {
+		return err
+	}
+	resp, err := h.client.CheckJobFit(context.Background(), connect.NewRequest(req))
+	if err != nil {
+		return err
+	}
+	lines := []string{fmt.Sprintf("Local batch fit at %s: %t (no reservation)", resp.Msg.ObservedAt, resp.Msg.Fits)}
+	for _, d := range resp.Msg.Decisions {
+		lines = append(lines, strings.TrimSpace(fmt.Sprintf("%s: %s %s", d.ResourceKind, d.Verdict, d.Reason)))
+		lines = append(lines, d.Warnings...)
+	}
+	hints := []string{"Recheck live capacity before starting. No reservation is made."}
+	if req.DurationMinutes > 0 {
+		summary := resp.Msg.ForecastWarning
+		if summary == "" {
+			summary = "No later window with enough forecast room."
+			for _, w := range resp.Msg.Windows {
+				if w.Outlook == "room" {
+					summary = fmt.Sprintf("First forecast match: %s to %s", w.Start, w.End)
+					break
+				}
+				if w.Outlook == "unknown" {
+					summary = "Incomplete history. No later match confirmed."
+				}
+			}
+		}
+		lines = append(lines, summary)
+		hints = append(hints, "Use --json for each hourly start and limiting or missing pools.")
+	}
+	return cliapp.RenderProtoListWithJSONOptions(ctx, resp.Msg, cliapp.ListReport{Summary: lines[:1], ResultsHeading: "Capacity decisions", Results: lines[1:], RetrievalHints: hints}, protojson.MarshalOptions{UseProtoNames: true, Indent: "  ", EmitDefaultValues: true})
 }

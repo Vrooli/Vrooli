@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import { renderWithProviders as render } from '../../../test-utils/renderWithProviders';
 import axe from 'axe-core';
 import { DeferredQueuePanel } from './DeferredQueuePanel';
 import { describeNeeds, formatWhen } from '../capacityFormat';

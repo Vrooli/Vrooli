@@ -18,7 +18,7 @@ const severityRank: Record<Alert['severity'], number> = {
 };
 
 export function getAlertInspectTarget(category: string): CardType | undefined {
-  if (category.startsWith('cpu')) return 'cpu';
+  if (category === 'sustained_process_cpu' || category.startsWith('cpu')) return 'cpu';
   if (category.startsWith('memory')) return 'memory';
   if (category.startsWith('disk')) return 'disk';
   if (category.startsWith('gpu')) return 'gpu';

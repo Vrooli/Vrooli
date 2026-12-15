@@ -11,6 +11,7 @@ import (
 
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/agentmanager"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/services"
 )
 
@@ -66,7 +67,7 @@ func (h *OwnerAlertsHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	owned := make([]*models.Alert, 0)
 	for _, alert := range alerts {
-		if ownerAlertOwnerID(alert) == identity.OwnerID {
+		if alert.OwnerID() == identity.OwnerID {
 			owned = append(owned, alert)
 		}
 	}
@@ -99,30 +100,26 @@ func (h *OwnerAlertsHandler) Acknowledge(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	alert, err := h.acks.GetAlert(r.Context(), alertID)
-	if err != nil || !ownerAckEligible(alert) {
+	if err != nil || !services.EligibleOwnerActionSource(alert) {
 		writeOwnerAlertError(w, http.StatusNotFound)
 		return
 	}
-	if ownerAlertOwnerID(alert) != identity.OwnerID {
+	if alert.OwnerID() != identity.OwnerID {
 		// Do not reveal whether an alert owned by another session exists.
 		writeOwnerAlertError(w, http.StatusNotFound)
 		return
 	}
 	actor := "agent-run:" + identity.RunID
-	if alert.AckedAt != nil {
-		if alert.AckedBy != actor {
+	if err := h.acks.AcknowledgeAlert(r.Context(), alert, actor); err != nil {
+		if errors.Is(err, repository.ErrAlertChanged) {
 			writeOwnerAlertError(w, http.StatusConflict)
-			return
+		} else {
+			writeOwnerAlertError(w, http.StatusInternalServerError)
 		}
-		writeOwnerJSON(w, http.StatusOK, ownerAlertAckResponse{AlertID: alert.ID, OwnerID: identity.OwnerID, AcknowledgedByRun: identity.RunID, Acknowledged: true, FixReceiptNeeded: true})
-		return
-	}
-	if err := h.acks.AcknowledgeAlert(r.Context(), alert.ID, actor); err != nil {
-		writeOwnerAlertError(w, http.StatusConflict)
 		return
 	}
 	updated, err := h.acks.GetAlert(r.Context(), alert.ID)
-	if err != nil || updated.AckedAt == nil || updated.AckedBy != actor {
+	if err != nil || !services.EligibleOwnerActionSource(updated) || updated.OwnerID() != identity.OwnerID || updated.AckedAt == nil || updated.AckedBy != actor {
 		writeOwnerAlertError(w, http.StatusInternalServerError)
 		return
 	}
@@ -166,33 +163,6 @@ func attachedSessionOwnerID(identity *agentmanager.AttachedIdentity) (string, bo
 		return "", false
 	}
 	return "agent-scope:vrooli-agent-" + identity.HarnessSession, true
-}
-
-func ownerAlertOwnerID(alert *models.Alert) string {
-	if alert == nil || alert.Details == nil {
-		return ""
-	}
-	for _, key := range []string{"owner_id", "owner"} {
-		if owner, ok := alert.Details[key].(string); ok && owner != "" && owner != "unknown" {
-			return owner
-		}
-	}
-	return ""
-}
-
-func ownerAckEligible(alert *models.Alert) bool {
-	if alert == nil || alert.Type != services.ConditionAlertType || alert.ID == "" || alert.ResolvedAt != nil || ownerAlertOwnerID(alert) == "" {
-		return false
-	}
-	if alert.MetricName == services.RuleOwnerActionAge {
-		return false
-	}
-	if alert.Details != nil {
-		if ruleID, ok := alert.Details["rule_id"].(string); ok && ruleID == services.RuleOwnerActionAge {
-			return false
-		}
-	}
-	return true
 }
 
 func writeOwnerAlertError(w http.ResponseWriter, status int) {

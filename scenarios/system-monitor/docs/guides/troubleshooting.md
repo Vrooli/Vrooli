@@ -42,21 +42,18 @@ cannot start, inspect the startup error and the Vrooli-managed data path. See
 
 The `--quiet` flag is parsed but never checked in any command implementation. It is effectively a no-op.
 
-### Process kill silently fails
+### Storage takes a long time to load
 
-The UI's process kill dialog references `POST /api/v1/processes/{pid}/kill`, but this endpoint does not exist in the API router. The kill action completes without error in the UI but has no effect.
+Use `system-monitor metrics storage --json` for capacity by mounted volume.
+Check the status, observation time and available bytes on the volume that
+holds the job. An unreadable volume can appear alongside measured ones.
 
-## Missing API Endpoints
-
-The following endpoints are referenced by the UI but are not implemented:
-
-| Endpoint | Referenced By |
-|----------|--------------|
-| `POST /api/v1/processes/{pid}/kill` | Process kill dialog |
-
-Disk detail is served by the generated Connect path
-`/vrooli.system_monitor.v1.metrics.MetricsService/GetDiskDetail`. It is
-read-only and points cleanup remediation to storage-manager.
+Open Storage without a scan query to load only inventory. Saved links with
+`disk_depth` or `disk_files=true` request a scan on entry. A large-file search
+walks the whole selected filesystem and can time out independently of the
+volume readings. For a narrower inspection, run
+`system-monitor metrics storage --mount / --scan-depth 1`.
+An incomplete walk cannot establish that a directory is empty.
 
 ## No Authentication
 

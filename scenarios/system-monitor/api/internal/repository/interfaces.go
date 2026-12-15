@@ -246,7 +246,7 @@ type AlertRepository interface {
 	ListAlerts(ctx context.Context, filter AlertFilter) ([]*models.Alert, error)
 
 	// AcknowledgeAlert marks an alert as acknowledged
-	AcknowledgeAlert(ctx context.Context, id string, ackedBy string) error
+	AcknowledgeAlert(ctx context.Context, expected *models.Alert, ackedBy string) error
 
 	// ResolveAlert marks an alert as resolved
 	ResolveAlert(ctx context.Context, id string) error
@@ -296,6 +296,7 @@ type MetricsFilter struct {
 	// bucket. Buckets are ordered oldest first and are (StartTime, EndTime].
 	// Empty retains the ordinary newest-cycles behavior.
 	SampleBuckets []TimeRange
+	TimelineView  models.TimelineView
 	// Limit is the maximum number of collection cycles returned, newest kept.
 	// Zero or negative selects DefaultMetricsLimit; values above
 	// MaxMetricsLimit are clamped. See EffectiveLimit.

@@ -6,7 +6,9 @@
 ## Integration Seams
 
 - **Shared host snapshot seam** (`api/internal/collectors/hostsnapshot.go`):
-  CPU, memory, and GPU collectors share one short-lived hostinventory snapshot.
+  Linux CPU and memory share a five-second procfs sample. Hardware inventory
+  can outlive their freshness budget and remains separate for GPU and host
+  profile selection. Other platforms share the hardware snapshot.
   A failed refresh retains cached facts only with `ErrStaleHostSnapshot`; the
   collectors suppress stale numeric values and preserve source observation
   times. Failed probes are coalesced behind a one-second retry backoff so one

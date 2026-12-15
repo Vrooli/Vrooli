@@ -2,6 +2,7 @@ export interface DiskScanRequest {
   mount: string;
   depth: number;
   includeFiles: boolean;
+  volumesOnly?: boolean;
 }
 
 export type DiskScanState =

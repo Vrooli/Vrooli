@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithProviders as render } from '../../../test-utils/renderWithProviders';
 import { describe, expect, it, vi } from 'vitest';
 import { MetricValueSchema, MetricsResponseSchema } from '@vrooli/proto-types/system-monitor/v1/metrics/metrics_snapshot_pb';
 import type { Alert } from '../../../types';

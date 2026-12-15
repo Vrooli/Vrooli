@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startScenarioServer } from '@vrooli/api-base/server';
+import { createPortResolver, resolveExternalUrl, startScenarioServer } from '@vrooli/api-base/server';
 
 // Both ports come from the scenario lifecycle. createScenarioServer already
 // rejects either one when it is missing or unparseable, so these guards change
@@ -23,7 +23,29 @@ if (!apiPort) {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+const resolvePort = createPortResolver();
+
 startScenarioServer({
+  setupRoutes(app) {
+    // The owner handles authentication and confirmation on its own origin.
+    // Only fixed destinations are allowed. Never forward a machine ID or session.
+    for (const [route, scenario, label, suffix = ''] of [
+      ['/link-machine', 'vrooli-bridge', 'Bridge'],
+      ['/manage-rentals', 'compute-manager', 'Compute Manager'],
+      ['/rent-compute', 'compute-manager', 'Compute Manager', '/request'],
+    ]) {
+      app.get(route, (req, res) => {
+        res.set('Cache-Control', 'no-store');
+        const port = resolvePort(scenario);
+        if (!port) {
+          res.status(503).type('text').send(`${label} is unavailable. Start it with vrooli scenario start ${scenario} and reload this page.`);
+          return;
+        }
+        const url = resolveExternalUrl(req, scenario, port);
+        res.redirect(suffix ? url.replace(/\/+$/, '') + suffix : url);
+      });
+    }
+  },
   uiPort,
   apiPort,
   apiHost: (process.env.API_HOST || '127.0.0.1').trim() || '127.0.0.1',

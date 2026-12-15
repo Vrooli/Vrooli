@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
+import { renderWithProviders as render } from '../../../test-utils/renderWithProviders';
 import { UsageHeatmap } from './UsageHeatmap';
 import { heatLevel } from '../capacityFormat';
 import { GiB, aheadFrom, emptyWeek, poolUsage, weekFrom, withHours } from '../../../test-utils/factories/capacity';

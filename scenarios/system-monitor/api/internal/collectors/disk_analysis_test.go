@@ -66,3 +66,29 @@ func TestDiskAttributionSkipsNestedMountRoots(t *testing.T) {
 		}
 	}
 }
+
+func TestInventoryRetainsHiddenWalkBoundaries(t *testing.T) {
+	inventory := diskInventory([]procMount{
+		{mountPoint: "/proc", filesystemType: "proc"},
+		{mountPoint: "/mnt/.snapshots/old", filesystemType: "btrfs"},
+	}, func(string) (DiskUsage, error) {
+		t.Fatal("filtered volumes should never be sampled")
+		return DiskUsage{}, nil
+	})
+	if len(inventory.Partitions) != 0 || len(inventory.MountPaths) != 2 {
+		t.Fatalf("inventory = %+v", inventory)
+	}
+}
+
+func TestDiskDirectoryDepthAtFilesystemRoot(t *testing.T) {
+	if collectorOS != "linux" {
+		t.Skip("Linux path semantics")
+	}
+	for _, root := range []string{"/", "/mnt/data"} {
+		for depth, path := range []string{"a", "a/b", "a/b/c"} {
+			if got := directoryDepth(root, filepath.Join(root, path)); got != depth+1 {
+				t.Fatalf("root %s path %s depth %d", root, path, got)
+			}
+		}
+	}
+}

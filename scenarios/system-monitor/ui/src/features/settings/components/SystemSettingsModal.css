@@ -66,3 +66,43 @@
   .settings-footer-primary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .settings-footer-primary > button { min-inline-size: 0; }
 }
+
+.vega-settings-panel { margin-top: 1rem; }
+.vega-account {
+  container: account / inline-size;
+  margin-bottom: 1.25rem;
+  font-size: .9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.vega-account__actions { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; }
+.vega-account p, .vega-account dl { margin: .8rem 0; }
+.vega-account .account-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--color-primary) 9%, var(--color-surface)), var(--color-surface));
+}
+.account-summary dt { font-size: .8rem; color: var(--color-text-secondary); }
+.account-summary dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.account-summary div:nth-child(-n+2) dd { font-size: clamp(1.1rem, 5cqi, 1.4rem); color: var(--color-primary); letter-spacing: -.03em; }
+.account-summary div:nth-child(n+3) { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.vega-account .account-summary code { font-size: .85rem; letter-spacing: .05em; }
+.vega-account .vega-account__actions button { min-height: 44px; }
+@container account (max-width: 23rem) {
+  .account-disconnect .vega-account__actions button { flex: 1 1 100%; }
+}
+.vega-account code { letter-spacing: .15em; font-size: 1.1rem; }
+.vega-account a { display: block; padding-block: .75rem; text-decoration: underline; }
+.provider-charges { margin-block: 1.25rem; padding-block-start: 1rem; border-top: 1px solid var(--color-border); }
+.provider-charges h4, .provider-charges h5 { margin: 0; color: var(--color-text-heading); font-weight: 600; font-size: 1rem; }
+.provider-charges p, .provider-charges li > span { color: var(--color-text-secondary); font-size: .85rem; }
+.provider-charges ul { list-style: none; padding: 0; display: grid; gap: .65rem; }
+.provider-charges li { border: 1px solid var(--color-border); border-radius: 1rem; padding: .95rem; background: var(--color-surface-raised); }
+.provider-charges .fleet-terms { margin-top: .5rem; padding-bottom: 0; }
+.vega-account .provider-charges a { display: inline-flex; gap: .35rem; align-items: center; color: var(--color-primary); }
+.account-disconnect { padding: 1rem; background: var(--color-warning-subtle); border-radius: 1rem; }
+.account-disconnect p { margin-top: 0; }

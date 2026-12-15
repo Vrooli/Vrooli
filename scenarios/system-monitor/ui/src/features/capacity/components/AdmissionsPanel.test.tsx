@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
+import { renderWithProviders as render } from '../../../test-utils/renderWithProviders';
 import { AdmissionsPanel } from './AdmissionsPanel';
 import { formatWhen } from '../capacityFormat';
 import { GiB, admission } from '../../../test-utils/factories/capacity';

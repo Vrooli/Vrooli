@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
@@ -41,11 +40,8 @@ type combinedReplayFixture struct {
 // high measured CPU opens a condition, collector loss becomes unknown, and a
 // fresh measured zero clears it. Discarded late responses never enter the rule.
 func TestCombinedMachineReplayMatchesProductionCPUAlertRule(t *testing.T) {
-	_, sourceFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("locate test source")
-	}
-	fixturePath := filepath.Join(filepath.Dir(sourceFile), "../../../bas/presentation/combined-machine-replay.json")
+	// Go runs tests in the package directory, including with -trimpath.
+	fixturePath := filepath.Join("..", "..", "..", "bas", "presentation", "combined-machine-replay.json")
 	data, err := os.ReadFile(fixturePath)
 	if err != nil {
 		t.Fatalf("read combined replay fixture: %v", err)

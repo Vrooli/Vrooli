@@ -10,6 +10,7 @@ import (
 
 	"connectrpc.com/connect"
 	metricspb "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/metrics"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/config"
 	handlermocks "github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/handlers/mocks"
@@ -259,4 +260,31 @@ func TestGetProcessTimelineConnect_RankedWindow(t *testing.T) {
 
 func ptrInt32(v int32) *int32 {
 	return &v
+}
+
+func TestProcessTimelineConnectHistoricalHour(t *testing.T) {
+	start := time.Date(2026, 12, 1, 4, 0, 0, 0, time.UTC)
+	end := start.Add(time.Hour)
+	from, to := timestamppb.New(start), timestamppb.New(end)
+	mock := handlermocks.NewMonitorQuerier()
+	handler := NewMetricsHandler(&config.Config{}, mock, slog.Default())
+	for _, req := range []*metricspb.GetProcessTimelineRequest{
+		{StartUtc: from}, {EndUtc: to}, {StartUtc: to, EndUtc: from}, {StartUtc: from, EndUtc: from},
+		{StartUtc: from, EndUtc: to, WindowSeconds: new(int32)},
+		{StartUtc: from, EndUtc: timestamppb.New(end.Add(24 * time.Hour))},
+	} {
+		_, err := handler.GetProcessTimeline(context.Background(), connect.NewRequest(req))
+		if connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("invalid range accepted: %v", err)
+		}
+	}
+	resp, err := handler.GetProcessTimeline(context.Background(), connect.NewRequest(&metricspb.GetProcessTimelineRequest{StartUtc: from, EndUtc: to, Rank: "cpu_seconds"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b, ok := mock.ProcessTimelineRange()
+	timeline := resp.Msg.Timeline
+	if !ok || !a.Equal(start) || !b.Equal(end) || !timeline.StartUtc.AsTime().Equal(start) || !timeline.EndUtc.AsTime().Equal(end) || timeline.WindowSeconds != 3600 || timeline.Rank != "cpu_seconds" {
+		t.Fatalf("wrong interval %v", timeline)
+	}
 }

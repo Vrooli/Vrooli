@@ -133,7 +133,20 @@ export interface APIResponse<T> {
   status: number;
 }
 
+export interface FleetRental {
+  provider: 'hetzner' | 'digitalocean' | 'adopted-vps';
+  region?: string;
+  monthly_minor: number;
+  currency: string;
+  tax_basis: 'pre-tax' | 'tax-inclusive';
+  price_observed_at: string;
+  cleanup_due_at?: string;
+}
+
 export interface Machine {
+  rental?: FleetRental;
+  comparison_binding?: string;
+  grant_level?: 'none' | 'read' | 'operate' | 'full';
   id: string;
   name: string;
   os?: string;

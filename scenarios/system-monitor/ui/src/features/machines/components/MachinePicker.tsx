@@ -8,7 +8,7 @@
 // second machine inherits a detour through an app the user has no other reason
 // to open.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Check, Plus } from 'lucide-react';
+import { ChevronDown, Check, Plus, Layers } from 'lucide-react';
 import { Button } from '@vrooli/react-component-library/Button/2';
 import { Popover, PopoverContent, PopoverTrigger } from '@vrooli/react-component-library/Popover/1';
 import { StatusBadge } from '@vrooli/react-component-library/StatusBadge/1';
@@ -21,6 +21,7 @@ interface MachinePickerProps {
   machines: Machine[];
   selectedMachineID: string;
   onSelectMachine: (machineID: string) => void;
+  onFleet?: () => void;
   onAddMachine?: () => void;
 }
 
@@ -28,6 +29,7 @@ export const MachinePicker = ({
   machines,
   selectedMachineID,
   onSelectMachine,
+  onFleet,
   onAddMachine
 }: MachinePickerProps) => {
   const [open, setOpen] = useState(false);
@@ -168,6 +170,10 @@ export const MachinePicker = ({
           })}
           </div>
 
+          {onFleet && <Button type="button" className="machine-picker__add" variant="ghost" size="sm" density="compact" shape="square"
+            onClick={() => { setOpen(false); onFleet(); }}>
+            <Layers size={14} aria-hidden="true" />View fleet
+          </Button>}
           {onAddMachine && (
             <Button
               type="button"

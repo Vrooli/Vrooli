@@ -2,6 +2,7 @@ package collectors
 
 import (
 	"context"
+	"sort"
 	"testing"
 
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/procsampler"
@@ -127,6 +128,74 @@ func TestRankProcessSamplesPreservesSnapshot(t *testing.T) {
 	for i := range original {
 		if snapshot[i] != original[i] {
 			t.Fatalf("ranking mutated shared sample at index %d: got %#v, want %#v", i, snapshot[i], original[i])
+		}
+	}
+}
+
+func BenchmarkDetailedProcessRankings(b *testing.B) {
+	samples := make([]procsampler.ProcessSample, 4096)
+	for i := range samples {
+		samples[i] = procsampler.ProcessSample{PID: i + 1, Comm: "worker", MetricsStatus: "measured", CPUSecondsStatus: "measured", RSSKB: int64(i * 17 % 4096), CPUPct: float64(i * 319 % 997), CPUSeconds: float64(i * 113 % 997), MajorFaultsPerSecond: float64(i * 239 % 101)}
+	}
+	SetTopProcessSampler(&fixedProcessSampler{samples: samples})
+	b.Cleanup(func() { SetTopProcessSampler(nil) })
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := GetProcessRankings(context.Background(), 5); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func TestProcessRankingsShareEvidenceAndPreserveTies(t *testing.T) {
+	sampler := &fixedProcessSampler{samples: []procsampler.ProcessSample{
+		{PID: 1, Comm: "compiler", RSSKB: 1024, CPUPct: 125, CPUSeconds: 2, CPUSecondsStatus: "measured", MetricsStatus: "measured"},
+		{PID: 2, Comm: "db", RSSKB: 4096, CPUPct: 50, CPUSeconds: 3, CPUSecondsStatus: "measured", MetricsStatus: "measured"},
+		{PID: 3, Comm: "cold", RSSKB: 4096, CPUSecondsStatus: "not_yet_sampled", CPUSecondsReason: "first observation", MetricsStatus: "measured"},
+		{PID: 4, Comm: "other", RSSKB: 4096, MetricsStatus: "measured"},
+		{PID: 5, Comm: "unsupported", RSSKB: 9999, CPUPct: 999, MetricsStatus: "unsupported"},
+	}}
+	previous := topProcessSampler
+	SetTopProcessSampler(sampler)
+	t.Cleanup(func() { SetTopProcessSampler(previous) })
+	r, err := GetProcessRankings(context.Background(), 2)
+	if err != nil || sampler.calls != 1 {
+		t.Fatalf("samples=%d err=%v", sampler.calls, err)
+	}
+	if len(r.Memory) != 2 || r.Memory[0].PID != 2 || r.Memory[1].PID != 3 || r.Memory[0].CPUSecondsState.Status != "measured" || r.Memory[0].CPUPercent != 50.0 || r.Memory[1].CPUSecondsState.Reason != "first observation" {
+		t.Fatalf("memory=%v", r.Memory)
+	}
+	if len(r.CPU) != 2 || r.CPU[0].PID != 1 || r.CPU[0].MemoryMB != 1.0 || r.CPUSeconds[0].PID != 2 {
+		t.Fatalf("cpu=%v seconds=%v", r.CPU, r.CPUSeconds)
+	}
+}
+
+func TestBoundedRankMatchesStableSort(t *testing.T) {
+	samples := make([]procsampler.ProcessSample, 257)
+	for i := range samples {
+		samples[i] = procsampler.ProcessSample{PID: i + 1, CPUPct: float64(i * 17 % 11), RSSKB: int64(i * 13 % 9), CPUSeconds: float64(i % 4), SwapKB: int64(i % 8), MajorFaultsPerSecond: float64(i % 5)}
+		if i%23 == 0 {
+			samples[i].MetricsStatus = "unsupported"
+		}
+	}
+	for _, before := range []func(a, b procsampler.ProcessSample) bool{byCPU, byCPUSeconds, byMemory, byPaging} {
+		var ordered []procsampler.ProcessSample
+		for _, sample := range samples {
+			if sample.MetricsStatus != "unsupported" {
+				ordered = append(ordered, sample)
+			}
+		}
+		sort.SliceStable(ordered, func(i, j int) bool { return before(ordered[i], ordered[j]) })
+		for _, limit := range []int{0, 1, 5, 10, 100, 300} {
+			got := rankProcessSamples(samples, limit, before)
+			if len(got) != min(limit, len(ordered)) {
+				t.Fatalf("limit %d returned %d", limit, len(got))
+			}
+			for i, row := range got {
+				if row.PID != ordered[i].PID {
+					t.Fatalf("limit %d row %d got PID %d want %d", limit, i, row.PID, ordered[i].PID)
+				}
+			}
 		}
 	}
 }

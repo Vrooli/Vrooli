@@ -46,3 +46,17 @@ type Alert struct {
 	ResolvedAt  *time.Time             `json:"resolved_at,omitempty"`
 	AckedBy     string                 `json:"acked_by,omitempty"`
 }
+
+// OwnerID returns the canonical attribution shared by notification routing,
+// response deadlines and attached-session verification.
+func (a *Alert) OwnerID() string {
+	if a == nil {
+		return ""
+	}
+	for _, key := range []string{"owner_id", "owner"} {
+		if owner, ok := a.Details[key].(string); ok && owner != "" && owner != "unknown" {
+			return owner
+		}
+	}
+	return ""
+}

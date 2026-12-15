@@ -71,6 +71,38 @@ describe('useMachineSelection', () => {
     expect(result.current.selectedMachine).toBeUndefined();
   });
 
+  it('discards late rental terms while hidden and rechecks ownership on return', async () => {
+    const pending = deferred<Machine[]>();
+    const old: Machine = { ...machine('vm'), rental: {
+      provider: 'adopted-vps', currency: 'EUR', monthly_minor: 599,
+      tax_basis: 'pre-tax', price_observed_at: '2026-10-01T00:00:00Z',
+    } };
+    fetchMachines.mockReset().mockResolvedValueOnce([old]).mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce([machine('vm')]);
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <MemoryRouter initialEntries={['/fleet']}>{children}</MemoryRouter>
+    );
+    try {
+      const { result } = renderHook(useMachineSelection, { wrapper });
+      await waitFor(() => { expect(result.current.machines[0]?.rental).toBeDefined(); });
+      act(() => { result.current.retryDiscovery(); });
+      expect(fetchMachines).toHaveBeenCalledTimes(2);
+      visibility.mockReturnValue('hidden');
+      act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+      await act(async () => { pending.resolve([old]); await pending.promise; });
+      expect(result.current.machines[0]).toEqual(machine('vm'));
+      expect(fetchMachines).toHaveBeenCalledTimes(2);
+      visibility.mockReturnValue('visible');
+      act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+      await waitFor(() => { expect(result.current.discovery).toBe('ready'); });
+      expect(fetchMachines).toHaveBeenCalledTimes(3);
+      expect(result.current.machines[0]).toEqual(machine('vm'));
+    } finally {
+      visibility.mockRestore();
+    }
+  });
+
   it('ends a stalled machine inventory read instead of waiting forever', async () => {
     vi.useFakeTimers();
     fetchMachines.mockReset().mockReturnValue(new Promise(() => {}));

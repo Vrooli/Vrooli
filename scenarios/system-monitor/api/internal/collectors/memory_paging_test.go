@@ -32,11 +32,12 @@ func TestGetTopProcessesByPagingRanksFaultsBeforeRSS(t *testing.T) {
 		{PID: 1, Comm: "quiet-large", RSSKB: 900000, MetricsStatus: "measured"},
 		{PID: 2, Comm: "faulting-small", RSSKB: 100, MajorFaultsPerSecond: 12, MetricsStatus: "measured"},
 	}}
-	got, err := GetTopProcessesByPaging(1)
+	rankings, err := GetProcessRankings(context.Background(), 1)
+	got := rankings.Paging
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got[0]["name"] != "faulting-small" {
+	if len(got) != 1 || got[0].Name != "faulting-small" {
 		t.Fatalf("paging ranking = %#v", got)
 	}
 }

@@ -249,6 +249,23 @@ curl 'http://localhost:8080/api/v1/forensics/pressure?window=1h'
 system-monitor metrics processes --json
 ```
 
+### Interpret a CPU incident replay
+
+The replay evaluates the sustained CPU rule every 25 seconds across exactly
+15 minutes. It keeps alerts in memory and sends no notifications. Read
+`coverage_status` and `supported_passes` alongside `alerts`. A complete run
+has 37 supported rule evaluations. Partial runs have gaps, and unavailable
+runs have no fully supported passes. Inspect `last_gap_reason` before drawing
+a conclusion from an empty alert list. `possibly_truncated` records whether
+any pass reached the ranking limit.
+
+A positive observation in a bounded ranking can identify a busy group.
+A missing group in that ranking cannot establish recovery. Coverage describes
+the sampled rule inputs. It cannot establish the identity of a live process.
+In **Incidents**, inspect a sustained CPU alert to compare its opening samples
+with current CPU readings. **Back to incidents** returns to the selected
+alert. Recovery history preserves the opening group and observation interval.
+
 ### Manual maintenance
 
 Retention deletes rows; compaction (`VACUUM`) reclaims the freed file space and
@@ -271,3 +288,26 @@ See [operations/RUNBOOK.md](../operations/RUNBOOK.md) for the full safe workflow
 and backup posture.
 
 `[CODE: api/internal/services/maintenance.go, api/internal/services/retention_scheduler.go]`
+
+## Optional account connection
+
+Settings → Vrooli account shows a verified read-only plan, subscription state and credit balance for the current installation and signed-in operator. The user approves access for one hour in a separate browser page. Check the product, tenant, machine and matching reference before approving. Disconnect ends this connection only. Running rentals and subscription renewals continue independently.
+
+Local monitoring and planning work without this integration. An unconfigured installation does not expose the hosted account endpoint. To qualify a deployment in isolation, use the following owner configuration.
+
+| Owner | Configuration | Purpose |
+|---|---|---|
+| Vega | `VEGA_HOSTED_ORIGIN` | Exact public HTTPS origin of the Vega UI without a trailing slash |
+| Vega | `VEGA_HOSTED_ACCOUNT_SOURCE` | Unique registered source beginning with `system-monitor-` |
+| Vega | `LPBS_URL` | Trusted HTTPS origin of the account authority without a trailing slash |
+| Operator authentication | `VROOLI_AUTH_PROVIDERS` and provider configuration | Independent human with `system-monitor:write`. Managed Access requires an explicit operator binding. |
+| Credential authority | Service principal for the registered source and the shared HostedAccount role | Resolve the principal credential server-side. Never put it in browser configuration. |
+| Landing Page Business Suite | `LPBS_HOSTED_INSTALLATIONS` | JSON object keyed by verified source with `tenant` and `installation` labels. The legacy `LPBS_HOSTED_WEB_CONSOLES` map cannot enable Vega. |
+
+The local endpoint accepts same-origin POST requests at `/api/v1/auth/hosted/account` for the fixed workspace `vega`. Only `begin`, `resume` and `disconnect` are supported. The initiating server retains the verifier and approval credential in the credential authority. The account summary grants no compute, subscription change or spending authority.
+
+The isolated integration test exercises both products with a temporary ledger and local TLS authority. Run from `scenarios/landing-page-business-suite/api` with Docker available.
+
+```sh
+HOSTED_INTEROP=1 TEST_DATABASE_URL= go test -count=1 . -run '^TestHostedWebConsoleInterop$'
+```

@@ -228,6 +228,29 @@ func sessionKey(s AgentSessionRecord) string {
 	return s.Session
 }
 
+func sessionCount(count int, noun string) string {
+	if count == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", count, noun)
+}
+
+func sessionAge(limit time.Duration) string {
+	for _, unit := range []struct {
+		duration time.Duration
+		name     string
+	}{{time.Hour, "hour"}, {time.Minute, "minute"}, {time.Second, "second"}} {
+		if limit%unit.duration == 0 {
+			n := limit / unit.duration
+			if n == 1 {
+				return "1 " + unit.name
+			}
+			return fmt.Sprintf("%d %ss", n, unit.name)
+		}
+	}
+	return limit.String()
+}
+
 func (r *orphanedAgentsRule) Evaluate(ctx context.Context, snapshot AlertSnapshot) RuleEvaluation {
 	if r.source == nil {
 		return unsupportedRule("no agent inventory source is configured")
@@ -302,7 +325,7 @@ func (r *orphanedAgentsRule) Evaluate(ctx context.Context, snapshot AlertSnapsho
 	severity := SeverityWarning
 	var reasons []string
 	if len(old) > 0 {
-		reasons = append(reasons, fmt.Sprintf("%d orphaned session(s) older than %s", len(old), ageLimit))
+		reasons = append(reasons, sessionCount(len(old), "orphaned session")+" older than "+sessionAge(ageLimit))
 	}
 	if heavy {
 		severity = SeverityCritical
@@ -310,10 +333,10 @@ func (r *orphanedAgentsRule) Evaluate(ctx context.Context, snapshot AlertSnapsho
 	}
 	if len(stuckReapable) > 0 {
 		severity = SeverityCritical
-		reasons = append(reasons, fmt.Sprintf("%d session(s) reapable for over %s (auto-reap is off or failing)", len(stuckReapable), ageLimit))
+		reasons = append(reasons, sessionCount(len(stuckReapable), "session")+" awaiting cleanup for over "+sessionAge(ageLimit)+" (automatic cleanup is off or failing)")
 	}
 	if unknownMemory > 0 {
-		reasons = append(reasons, fmt.Sprintf("memory unknown for %d orphaned session(s)", unknownMemory))
+		reasons = append(reasons, "memory unknown for "+sessionCount(unknownMemory, "orphaned session"))
 	}
 
 	listed := make([]interface{}, 0, len(orphans)+len(stuckReapable))
@@ -328,7 +351,7 @@ func (r *orphanedAgentsRule) Evaluate(ctx context.Context, snapshot AlertSnapsho
 			listed = append(listed, orphanDetail(session))
 		}
 	}
-	message := strings.Join(reasons, "; ") + ". Reclaim them through the control plane; system-monitor does not terminate processes."
+	message := strings.Join(reasons, ". ") + ". Review cleanup in the control plane. System Monitor does not terminate processes."
 	memoryDetail := interface{}(knownBytes)
 	if unknownMemory == len(orphans) && len(orphans) > 0 {
 		memoryDetail = "unknown"

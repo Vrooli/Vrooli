@@ -129,7 +129,7 @@ func PolicyLeversToProto(entries []capacityapp.PolicyEntry) []*capacitypb.Policy
 
 // CapacityUsageToProto converts the engine's usage record to the API message.
 // It copies figures only; nothing is summed or derived here.
-func CapacityUsageToProto(u capacityapp.UsageOutput) *capacitypb.GetCapacityUsageResponse {
+func CapacityUsageToProto(u capacityapp.UsageOutput, includeRecent bool) *capacitypb.GetCapacityUsageResponse {
 	out := &capacitypb.GetCapacityUsageResponse{
 		Success:    true,
 		ObservedAt: u.ObservedAt,
@@ -142,7 +142,7 @@ func CapacityUsageToProto(u capacityapp.UsageOutput) *capacitypb.GetCapacityUsag
 		Admissions:       make([]*capacitypb.AdmissionUsage, 0, len(u.Admissions)),
 	}
 	for _, pool := range u.Pools {
-		out.Pools = append(out.Pools, poolUsageToProto(pool))
+		out.Pools = append(out.Pools, poolUsageToProto(pool, includeRecent))
 	}
 	for _, a := range u.Admissions {
 		out.Admissions = append(out.Admissions, &capacitypb.AdmissionUsage{
@@ -154,7 +154,7 @@ func CapacityUsageToProto(u capacityapp.UsageOutput) *capacitypb.GetCapacityUsag
 	return out
 }
 
-func poolUsageToProto(p capacityapp.PoolUsage) *capacitypb.PoolUsage {
+func poolUsageToProto(p capacityapp.PoolUsage, includeRecent bool) *capacitypb.PoolUsage {
 	out := &capacitypb.PoolUsage{
 		Pool:         p.Pool,
 		ResourceKind: p.ResourceKind,
@@ -167,12 +167,17 @@ func poolUsageToProto(p capacityapp.PoolUsage) *capacitypb.PoolUsage {
 		MeanUsedPct:  int32(p.MeanUsedPct),
 	}
 	if p.Now != nil {
-		out.Now = &capacitypb.PoolNow{Used: p.Now.Used, Firm: p.Now.Firm, Held: p.Now.Held, Free: p.Now.Free}
+		out.Now = &capacitypb.PoolNow{Measured: p.Now.Measured, Used: p.Now.Used, Firm: p.Now.Firm, Held: p.Now.Held, Free: p.Now.Free}
+	}
+	project := func(h capacityapp.HourUsage) *capacitypb.UsageHour {
+		return &capacitypb.UsageHour{Hour: h.Hour, Samples: h.Samples, Total: h.Total, UsedPeak: h.UsedPeak, UsedMean: h.UsedMean, FirmPeak: h.FirmPeak, HeldPeak: h.HeldPeak}
 	}
 	if p.LastHour != nil {
-		out.LastHour = &capacitypb.UsageHour{
-			Hour: p.LastHour.Hour, Samples: p.LastHour.Samples, UsedPeak: p.LastHour.UsedPeak,
-			UsedMean: p.LastHour.UsedMean, FirmPeak: p.LastHour.FirmPeak, HeldPeak: p.LastHour.HeldPeak,
+		out.LastHour = project(*p.LastHour)
+	}
+	if includeRecent {
+		for _, h := range p.RecentHours {
+			out.RecentHours = append(out.RecentHours, project(h))
 		}
 	}
 	for day, hours := range p.Week {
@@ -230,6 +235,13 @@ func CapacityConsumersToProto(c capacityapp.ConsumersOutput) *capacitypb.GetCapa
 	}
 	if c.MostTasks != nil {
 		out.MostTasks = consumerToProto(*c.MostTasks)
+	}
+	for _, ranking := range c.Rankings {
+		extra := &capacitypb.CapacityConsumerRanking{Sort: ranking.Sort}
+		for _, row := range ranking.Consumers {
+			extra.Consumers = append(extra.Consumers, consumerToProto(row))
+		}
+		out.Rankings = append(out.Rankings, extra)
 	}
 	for _, consumer := range c.Consumers {
 		out.Consumers = append(out.Consumers, consumerToProto(consumer))

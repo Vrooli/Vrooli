@@ -1,9 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { render } from '@testing-library/react';
+import { renderWithProviders as render } from '../../../test-utils/renderWithProviders';
 import { createElement } from 'react';
 import { useState } from 'react';
-import { TimeRangeProvider, useTimeRange } from '../../../shared/time/TimeRangeContext';
+import { useTimeRange } from '../../../shared/time/TimeRangeContext';
 import { clearLogsRouteSnapshot, LogsPage } from './LogsPage';
 
 async function readEntryButton() {
@@ -21,7 +21,7 @@ async function twoReadEntryButtons() {
 
 const renderInAppShell = (ui: React.ReactElement) => {
   const shell = document.createElement('main');
-  shell.setAttribute('data-rcl-app-shell-main', '');
+  shell.id = 'vega-main';
   document.body.append(shell);
   return { ...render(ui, { container: shell }), shell };
 };
@@ -86,7 +86,7 @@ describe('LogsPage', () => {
   });
 
   it('renders entries from initial fetch and fires on filter change', async () => {
-    render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    render(<LogsPage />);
 
     await waitFor(() => { expect(fetchLogs).toHaveBeenCalledTimes(1); });
     expect(screen.getByText('first')).toBeInTheDocument();
@@ -112,7 +112,7 @@ describe('LogsPage', () => {
   it('shows the stable log-table loading state until the first request completes', async () => {
     let finish!: (value: Awaited<ReturnType<typeof fetchLogs>>) => void;
     vi.mocked(fetchLogs).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-    render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    render(<LogsPage />);
 
     await waitFor(() => { expect(fetchLogs).toHaveBeenCalledTimes(1); });
     expect(screen.getByRole('status', { name: 'Loading log entries' })).toHaveAttribute('aria-busy', 'true');
@@ -126,7 +126,7 @@ describe('LogsPage', () => {
 
   it('does not call an unrequested page empty when the initial query is paused', async () => {
     vi.mocked(fetchLogs).mockImplementationOnce(() => new Promise(() => {}));
-    render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    render(<LogsPage />);
     await waitFor(() => { expect(fetchLogs).toHaveBeenCalledTimes(1); });
 
     fireEvent.click(screen.getByRole('button', { name: 'Pause log updates' }));
@@ -140,7 +140,7 @@ describe('LogsPage', () => {
       reason: 'journal reader not configured',
       generatedAt: '2026-05-07T10:00:00Z',
     });
-    render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    render(<LogsPage />);
     await waitFor(() =>
       expect(screen.getByText(/journal reader not configured/i)).toBeInTheDocument(),
     );
@@ -149,7 +149,7 @@ describe('LogsPage', () => {
 
   it('keeps log-query recovery actions available in the shared failure notice', async () => {
     vi.mocked(fetchLogs).mockRejectedValueOnce(new Error('journal query failed'));
-    render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    render(<LogsPage />);
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not load this page'));
     expect(screen.getByRole('alert')).toHaveTextContent('journal query failed');
@@ -162,7 +162,7 @@ describe('LogsPage', () => {
     vi.mocked(fetchLogs).mockResolvedValueOnce({ available: true, generatedAt: '2026-05-07T10:00:00Z', entries: [
       { timestamp: 'not-a-time', realtime: 1, priority: 4, cursor: 'bad-time', unit: 'systemd', message: 'complete evidence' },
     ] });
-    render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    render(<LogsPage />);
     fireEvent.click(await screen.findByRole('button', { name: /Read entry time unrecognized/ }));
     const detail = screen.getByRole('article', { name: 'Selected log entry' });
     expect(detail).toHaveTextContent('Time unrecognized');
@@ -178,7 +178,7 @@ describe('LogsPage', () => {
       available: true, generatedAt: '2026-05-07T10:00:00Z',
       entries: [{ timestamp: '2026-05-07T10:00:00Z', realtime: 1, priority: 4, cursor: 'entry-1', hostname: 'host-a', pid: 42, message: 'Complete message\nsecond line' }],
     });
-    render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    render(<LogsPage />);
     fireEvent.click(await screen.findByRole('button', { name: /Read entry/ }));
     expect(screen.getByRole('article', { name: 'Selected log entry' })).toHaveTextContent('Complete message');
     expect(screen.getByText('host-a')).toBeInTheDocument();
@@ -193,7 +193,7 @@ describe('LogsPage', () => {
     vi.mocked(fetchLogs).mockResolvedValueOnce({ available: true, generatedAt: '2026-05-07T10:00:00Z', entries: [
       { timestamp: '2026-05-07T10:00:00Z', realtime: 1, priority: 4, cursor: 'entry-1', message: 'message', raw: '{"EXTRA":"preserved"}' },
     ] });
-    render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    render(<LogsPage />);
     fireEvent.click(await screen.findByRole('button', { name: /Read entry/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Raw metadata' }));
     expect(await screen.findByLabelText('Journal metadata')).toHaveTextContent('preserved');
@@ -207,7 +207,7 @@ describe('LogsPage', () => {
     const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'));
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     try {
-      render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+      render(<LogsPage />);
       fireEvent.click(await readEntryButton());
       fireEvent.click(screen.getByRole('button', { name: 'Copy message' }));
       await screen.findByText('Message copied');
@@ -226,7 +226,7 @@ describe('LogsPage', () => {
     const writeText = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     try {
-      render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+      render(<LogsPage />);
       const [first, second] = await twoReadEntryButtons();
       fireEvent.click(first);
       fireEvent.click(screen.getByRole('button', { name: 'Copy message' }));
@@ -247,7 +247,7 @@ describe('LogsPage', () => {
     const writeText = vi.fn().mockResolvedValueOnce(undefined).mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     try {
-      render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+      render(<LogsPage />);
       fireEvent.click(await readEntryButton());
       fireEvent.click(screen.getByRole('button', { name: 'Copy message' }));
       await screen.findByText('Message copied');
@@ -263,14 +263,14 @@ describe('LogsPage', () => {
   });
 
   it('holds automatic updates while a desktop entry is selected', async () => {
-    render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    render(<LogsPage />);
     fireEvent.click(await readEntryButton());
     expect(screen.getByText(/Log updates paused/)).toHaveTextContent('Host collection continues');
     expect(screen.getByRole('button', { name: 'Return to latest' })).toBeInTheDocument();
   });
 
   it('keeps the view paused after page scrolling until return to latest', async () => {
-    const { shell } = renderInAppShell(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    const { shell } = renderInAppShell(<LogsPage />);
     await screen.findByText('first');
     shell.scrollTop = 20;
     fireEvent.scroll(shell);
@@ -283,11 +283,11 @@ describe('LogsPage', () => {
     expect(screen.getByRole('button', { name: 'Return to latest' })).toBeInTheDocument();
   });
 
-  it('tracks the RCL AppShell main scroll container', async () => {
+  it('tracks the Vega main scroll container', async () => {
     const shellMain = document.createElement('main');
-    shellMain.setAttribute('data-rcl-app-shell-main', '');
+    shellMain.id = 'vega-main';
     document.body.append(shellMain);
-    const view = render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>, { container: shellMain });
+    const view = render(<LogsPage />, { container: shellMain });
     try {
       await screen.findByText('first');
       shellMain.scrollTop = 24;
@@ -309,7 +309,7 @@ describe('LogsPage', () => {
       const { paused, setPaused } = useTimeRange();
       return <button onClick={() => { setPaused(!paused); }}>Toggle global pause</button>;
     };
-    render(<TimeRangeProvider><GlobalPause /><LogsPage /></TimeRangeProvider>);
+    render(<><GlobalPause /><LogsPage /></>);
     await screen.findByText('first');
     fireEvent.click(screen.getByRole('button', { name: 'Toggle global pause' }));
     fireEvent.click(screen.getByRole('button', { name: 'Toggle global pause' }));
@@ -326,7 +326,7 @@ describe('LogsPage', () => {
       const { paused, setPaused } = useTimeRange();
       return <button onClick={() => { setPaused(!paused); }}>Toggle global pause</button>;
     };
-    const { shell } = renderInAppShell(<TimeRangeProvider><GlobalPause /><LogsPage /></TimeRangeProvider>);
+    const { shell } = renderInAppShell(<><GlobalPause /><LogsPage /></>);
     await screen.findByText('first');
     shell.scrollTop = 100;
     fireEvent.scroll(shell);
@@ -338,7 +338,7 @@ describe('LogsPage', () => {
   });
 
   it('fetches immediately when resuming at the live edge and reports the pending fetch', async () => {
-    render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    render(<LogsPage />);
     await screen.findByText('first');
     let finish!: (value: Awaited<ReturnType<typeof fetchLogs>>) => void;
     vi.mocked(fetchLogs).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
@@ -354,7 +354,7 @@ describe('LogsPage', () => {
   });
 
   it('does not fetch on resume while the reader is away from the live edge', async () => {
-    const { shell } = renderInAppShell(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    const { shell } = renderInAppShell(<LogsPage />);
     await screen.findByText('first');
     fireEvent.click(screen.getByRole('button', { name: 'Pause log updates' }));
     shell.scrollTop = 100;
@@ -366,7 +366,7 @@ describe('LogsPage', () => {
   });
 
   it('retains the query, selection and pause when the route is remounted', async () => {
-    const first = render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    const first = render(<LogsPage />);
     fireEvent.click(await readEntryButton());
     fireEvent.click(screen.getByRole('button', { name: 'Pause log updates' }));
     const grep = screen.getByLabelText(/Grep/i);
@@ -376,7 +376,7 @@ describe('LogsPage', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled());
     first.unmount();
     const calls = vi.mocked(fetchLogs).mock.calls.length;
-    render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    render(<LogsPage />);
     expect(screen.getByLabelText(/Grep/i)).toHaveValue('dbus');
     expect(screen.getByRole('button', { name: 'Resume log updates' })).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Selected log entry' })).toHaveTextContent('first');
@@ -389,7 +389,7 @@ describe('LogsPage', () => {
       const { setRange } = useTimeRange();
       return <><button onClick={() => { setVisible(!visible); }}>Switch route</button><button onClick={() => { setRange('6h'); }}>Change range</button>{visible && <LogsPage />}</>;
     };
-    render(<TimeRangeProvider><Navigation /></TimeRangeProvider>);
+    render(<Navigation />);
     await screen.findByText('first');
     fireEvent.click(screen.getByRole('button', { name: 'Pause log updates' }));
     fireEvent.click(screen.getByRole('button', { name: 'Switch route' }));
@@ -403,20 +403,20 @@ describe('LogsPage', () => {
   it('retains the loaded older page and cursor across a route remount', async () => {
     vi.mocked(fetchLogs).mockResolvedValueOnce({ available: true, generatedAt: '2026-05-07T10:00:00Z', nextCursor: 'older-cursor', entries: [{ timestamp: '2026-05-07T10:00:00Z', realtime: 1, priority: 4, cursor: 'entry-a', message: 'newer' }] });
     vi.mocked(fetchLogs).mockResolvedValueOnce({ available: true, generatedAt: '2026-05-07T10:00:00Z', nextCursor: 'next-cursor', entries: [{ timestamp: '2026-05-07T09:00:00Z', realtime: 2, priority: 4, cursor: 'entry-b', message: 'older' }] });
-    const first = render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    const first = render(<LogsPage />);
     await screen.findByText('newer');
     fireEvent.click(screen.getByRole('button', { name: /Older/ }));
     await screen.findByText('older');
     fireEvent.click(screen.getByRole('button', { name: /Read entry/ }));
     first.unmount();
-    render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    render(<LogsPage />);
     expect(screen.getByText(/page 2/)).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Selected log entry' })).toHaveTextContent('entry-b');
     expect(fetchLogs).toHaveBeenCalledTimes(2);
   });
 
   it('restarts an interrupted query on remount and ignores the old response', async () => {
-    const first = render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    const first = render(<LogsPage />);
     await screen.findByText('first');
     let finish!: (value: Awaited<ReturnType<typeof fetchLogs>>) => void;
     vi.mocked(fetchLogs).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
@@ -425,7 +425,7 @@ describe('LogsPage', () => {
     fireEvent.keyDown(grep, { key: 'Enter', code: 'Enter' });
     await waitFor(() => { expect(fetchLogs).toHaveBeenCalledTimes(2); });
     first.unmount();
-    render(<TimeRangeProvider><LogsPage /></TimeRangeProvider>);
+    render(<LogsPage />);
     await waitFor(() => { expect(fetchLogs).toHaveBeenCalledTimes(3); });
     await act(async () => { finish({ available: true, generatedAt: '2026-05-07T10:00:00Z', entries: [{ timestamp: '2026-05-07T10:00:00Z', realtime: 0, priority: 4, message: 'stale result' }] }); await Promise.resolve(); });
     expect(screen.queryByText('stale result')).not.toBeInTheDocument();
