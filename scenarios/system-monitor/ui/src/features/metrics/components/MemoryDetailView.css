@@ -28,3 +28,5 @@
   padding: var(--space-xs);
   font-size: var(--text-xs);
 }
+
+.memory-reading > span { font-variant-numeric: tabular-nums; font-weight: 550; }

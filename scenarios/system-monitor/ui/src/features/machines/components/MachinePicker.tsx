@@ -170,6 +170,7 @@ export const MachinePicker = ({
           })}
           </div>
 
+          {ordered.some(machine => machine.remote_unavailable) && <p role="status">Linked machines unavailable. Check Bridge and refresh Fleet.</p>}
           {onFleet && <Button type="button" className="machine-picker__add" variant="ghost" size="sm" density="compact" shape="square"
             onClick={() => { setOpen(false); onFleet(); }}>
             <Layers size={14} aria-hidden="true" />View fleet

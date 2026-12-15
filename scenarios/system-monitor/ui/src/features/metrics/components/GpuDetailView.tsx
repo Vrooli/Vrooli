@@ -99,7 +99,7 @@ export const GpuDetailView = ({ detailedMetrics, metricHistory, historyError, on
       subhead={subheadParts.length > 0 ? subheadParts.join(' \u2022 ') : undefined}
       onBack={onBack}
     >
-      <DetailSection key="gpu-overview" id="gpu-overview" title="GPU overview" initiallyOpen><div className="flex-col-gap-lg">
+      <DetailSection key="gpu-overview" id="gpu-overview" placement="trend" initiallyOpen title="GPU overview"><div className="flex-col-gap-lg">
         <DetailInstrument label="GPU" value={utilization}>
           <MetricLineChart
         status={historyStatus}
@@ -118,6 +118,8 @@ export const GpuDetailView = ({ detailedMetrics, metricHistory, historyError, on
             ? `Average${deviceCount === undefined ? '' : ` across ${deviceCount} detected ${deviceCount === 1 ? 'device' : 'devices'}`} · ${utilizationEvidence?.provenance} · observed ${utilizationEvidence?.observedAt ? formatProtoTimestamp(utilizationEvidence.observedAt) : 'time unavailable'} · observation age ${utilizationEvidence?.freshnessSeconds.toFixed(1)}s`
             : currentUtilizationIssue || utilizationEvidence?.state?.value || 'GPU utilization source and freshness are unavailable.'}
         </div>
+      </div></DetailSection>
+      <DetailSection key="gpu-summary" id="gpu-summary" placement="summary" initiallyOpen title="Device readings"><div>
         {gpuMetrics ? (
           <div className="flex-col-gap-lg">
             {gpuMetrics.summary && (

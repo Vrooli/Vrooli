@@ -4,6 +4,7 @@ package main
 // DOC: docs/concepts/ARCHITECTURE.md
 
 import (
+	"github.com/vrooli/vrooli/internal/buildinfo"
 	"log/slog"
 	"os"
 
@@ -16,6 +17,12 @@ import (
 )
 
 func main() {
+	if buildinfo.RuntimeHomeSnapshotBase64 != "" {
+		if err := buildinfo.PinCompiledRuntimeHome(); err != nil {
+			slog.Error("Invalid compiled runtime home", "error", err)
+			os.Exit(1)
+		}
+	}
 	eventpublishing.Register()
 	// preflight.Run performs the staleness/rebuild check and the lifecycle
 	// guard (direct execution outside `vrooli scenario start` is rejected).

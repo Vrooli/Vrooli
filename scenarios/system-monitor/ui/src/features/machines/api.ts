@@ -68,10 +68,13 @@ function parseMachine(value: unknown): Machine {
       recovery_action: typeof item['recovery_action'] === 'string' ? item['recovery_action'] : undefined,
     };
   }) : undefined;
+  const terms = value.rental_unavailable === true ? undefined : rental(value.rental);
 
   return {
     id: requiredString(value, 'id'),
-    rental: rental(value['rental']),
+    remote_unavailable: value.remote_unavailable === true || undefined,
+    rental: terms,
+    rental_unavailable: value.rental_unavailable === true || (value.rental != null && !terms) || undefined,
     name: requiredString(value, 'name'),
     os: optionalString(value, 'os'),
     arch: optionalString(value, 'arch'),
@@ -90,7 +93,11 @@ function parseMachine(value: unknown): Machine {
 
 export function parseMachineList(value: unknown): Machine[] {
   if (!Array.isArray(value)) throw new TypeError('machines response must be an array');
-  return value.map(parseMachine);
+  const machines = value.map(parseMachine);
+  if (new Set(machines.map(m => m.id)).size !== machines.length) {
+    throw new TypeError('machine inventory contains duplicate IDs');
+  }
+  return machines;
 }
 
 export function fetchMachines(signal?: AbortSignal, fleet = false): Promise<Machine[]> {

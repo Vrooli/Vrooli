@@ -144,7 +144,9 @@ export interface FleetRental {
 }
 
 export interface Machine {
+  remote_unavailable?: boolean;
   rental?: FleetRental;
+  rental_unavailable?: boolean;
   comparison_binding?: string;
   grant_level?: 'none' | 'read' | 'operate' | 'full';
   id: string;

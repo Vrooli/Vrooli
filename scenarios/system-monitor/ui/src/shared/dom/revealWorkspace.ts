@@ -1,5 +1,5 @@
 // Keep a deferred destination visible until it is ready or the operator moves on.
-import { appShellMain } from './appShellScroll';
+import { appShellMain, revealInMain } from './appShellScroll';
 
 export function revealWorkspace(findTarget: () => HTMLElement | null, focusTarget = false): () => void {
   let frame = 0;
@@ -19,13 +19,9 @@ export function revealWorkspace(findTarget: () => HTMLElement | null, focusTarge
     }
     target.querySelector(':scope > details:not([open])')?.setAttribute('open', '');
     if (first && focusTarget) target.focus({ preventScroll: true });
+    const viewport = appShellMain()?.getBoundingClientRect();
     const top = target.getBoundingClientRect().top;
-    const headerBottom = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
-    if (first || top < headerBottom || top > window.innerHeight - 48) {
-      // Some embedded WebViews and test DOMs omit this optional browser method.
-      const scrollIntoView = Reflect.get(target, 'scrollIntoView');
-      if (typeof scrollIntoView === 'function') Reflect.apply(scrollIntoView, target, [{ block: 'start' }]);
-    }
+    if (first || (viewport && (top < viewport.top || top > viewport.bottom - 48))) revealInMain(target);
     first = false;
   };
   const schedule = () => { if (!stopped && !frame) frame = window.requestAnimationFrame(update); };

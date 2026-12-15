@@ -6,8 +6,7 @@ import { SignalDial } from './SignalDial';
 import { getAlertInspectTarget, isAlertRevalidated, rankActiveAlerts } from '../../../shared/utils/alertRouting';
 import type { Alert, CardType, MetricHistory, MetricsResponse } from '../../../types';
 import { useTimeRange } from '../../../shared/time/TimeRangeContext';
-import { resolveMetricCardMeasurement } from '../../metrics/metricCardModel';
-import { measuredUnitEvidenceIssue, measuredValueInUnit } from '../../metrics/metricEvidence';
+import { overviewReading, formatReading as format } from '../../metrics/overviewReadings';
 import { warningBoundary, type AlertFeed } from '../serverAlerts';
 import { TrendLine, Sparkline } from './TrendLine';
 import { trendSegments, type Segments } from './trendSegments';
@@ -21,21 +20,6 @@ const resources = [
   { type: 'network', label: 'Network', Icon: Network },
 ] as const;
 
-function measurement(type: CardType, metrics: MetricsResponse | null, now: number) {
-  if (type !== 'disk' && type !== 'network') {
-    return resolveMetricCardMeasurement({ type, metric: metrics?.[type], nowMs: now });
-  }
-  // The detail cards track I/O and connection counts. This strip tracks capacity and ingress.
-  const metric = type === 'disk' ? metrics?.disk : metrics?.networkBandwidthIn;
-  const units = type === 'disk' ? 'percent' : 'Mbps';
-  const value = measuredValueInUnit(metric, units, now);
-  if (value !== undefined && value >= 0 && (type !== 'disk' || value <= 100)) return { resolvedValue: value };
-  const state = metric?.state;
-  return { resolvedValue: null, reason: measuredUnitEvidenceIssue(metric, units, now)
-    ?? (state?.case && state.case !== 'measured' ? state.value : 'No valid reading available') };
-}
-
-const format = (value: number) => value > 0 && value < .1 ? '<0.1' : String(Number(value.toFixed(1)));
 const clock = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 // A moving cursor should not rebuild the SVG paths for a day of samples.
@@ -137,7 +121,7 @@ export function ResourceFocus({ alerts = [], feed, metrics, history, frozen, loa
   }), [series, start, end]);
   const readings = trends.map(resource => {
     const { type } = resource;
-    const { resolvedValue: value, reason } = measurement(type, metrics, now);
+    const { resolvedValue: value, reason } = overviewReading(type, metrics, now);
     const threshold = frozen || type === 'disk' || type === 'network' ? undefined : warningBoundary(feed, type, now);
     const elevated = threshold !== undefined && value !== null && value >= threshold;
     return { ...resource, value, reason, threshold, elevated };

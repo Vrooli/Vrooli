@@ -1,5 +1,5 @@
 import { cleanupState, linkedTerms, providerLabel, useRentalClock } from './rentalDeadlines';
-import { RentalTerms } from './RentalTerms';
+import { RentalSummary, RentalTerms } from './RentalTerms';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarClock, ExternalLink, Plus, RefreshCw } from 'lucide-react';
@@ -17,8 +17,8 @@ interface Props {
   machines: Machine[];
   discovery: 'loading' | 'ready' | 'error';
   refresh: () => void;
-  link: () => void;
-  rentals: string;
+  link?: () => void;
+  rentals?: string;
   rentalReview?: string;
 }
 const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -49,15 +49,18 @@ export default function FleetPage({ machines, discovery, refresh, link, rentals,
     <p>10-minute RAM trends · Local time</p>
     <div className="fleet-actions fleet-tools">
       <Link className="fleet-primary" to="/plan"><CalendarClock size={16} />Find capacity</Link>
-      <ActionButton variant="secondary" type="button" onClick={link}><span className="fleet-label"><Plus size={16} />Link a machine</span></ActionButton>
+      {link && <ActionButton variant="secondary" type="button" onClick={link}><span className="fleet-label"><Plus size={16} />Link a machine</span></ActionButton>}
       {rentalReview && <a href={rentalReview} target="_blank" rel="noopener noreferrer">Rent compute <ExternalLink aria-hidden="true" size={15} /></a>}
-      <a href={rentals} target="_blank" rel="noopener noreferrer">Manage rentals <ExternalLink aria-hidden="true" size={15} /></a>
+      {rentals && <a href={rentals} target="_blank" rel="noopener noreferrer">Manage rentals <ExternalLink aria-hidden="true" size={15} /></a>}
     </div>
+    {!link && !rentals && <p>Use Vrooli Bridge to link a machine or Compute Manager to review rentals. Refresh here after making changes.</p>}
+    {discovery === 'ready' && <RentalSummary machines={machines} />}
     {discovery === 'ready' && elsewhere && <div className="fleet-actions">
       <span role="status">{elsewhere.state === 'overdue' ? 'Cleanup overdue' : 'Cleanup within 30 minutes'} · {elsewhere.name}</span>
       <ActionButton type="button" onClick={() => { setIndex(elsewhere.target); }}>View rental</ActionButton>
     </div>}
-    {discovery === 'ready' && visible.length ? <FleetSnapshot key={key} machines={visible} /> :
+    {discovery === 'error' && visible[0]?.remote_unavailable && <p role="status">Showing this machine only. Connect Vrooli Bridge and refresh to check linked machines and rentals.</p>}
+    {(discovery === 'ready' || (discovery === 'error' && visible[0]?.remote_unavailable)) && visible.length ? <FleetSnapshot key={key} machines={visible} /> :
       <p role="status">{discovery === 'loading' ? 'Checking machines…' : 'Machine list unavailable. Refresh to try again. You can still check rental receipts in Compute Manager.'}</p>}
     {pages > 1 && <div className="fleet-actions">
       <ActionButton type="button" disabled={!page} onClick={() => { setIndex(page - 1); }}>Previous</ActionButton>

@@ -1,3 +1,4 @@
+// INTEROP-CRITICAL: scenarioViteConfig owns the proxy base path and iframe routing.
 import react from "@vitejs/plugin-react";
 import { scenarioViteConfig } from "../../../packages/react-component-library/tooling/scenario-vite-config.mjs";
 

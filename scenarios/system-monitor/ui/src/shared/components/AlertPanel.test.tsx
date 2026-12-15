@@ -152,6 +152,15 @@ describe('AlertPanel feed states', () => {
     expect(container.querySelector('.alert-panel')).not.toBeInTheDocument();
   });
 
+  it('keeps current findings distinct from rules missing fresh evidence', () => {
+    const alert: Alert = { id: 'cpu', timestamp: new Date().toISOString(), severity: 'critical', category: 'cpu_usage', message: 'CPU elevated', resolved: false, acknowledged: true };
+    render(<AlertPanel alerts={[alert, { ...alert, id: 'ram', category: 'memory_pressure', message: 'Memory elevated', acknowledged: false }]}
+      feed={readyFeed([{ ruleId: 'memory_pressure', status: 'unsupported', reason: 'missing sample' }])} />);
+    expect(screen.getByRole('group', { name: '1 current, 1 last known' })).toBeInTheDocument();
+    expect(screen.getByText('Acknowledged · still active')).toBeInTheDocument();
+    expect(screen.getByText('Last known')).toBeInTheDocument();
+  });
+
   it('lists server alerts with escalation detail and rules that cannot evaluate', () => {
     render(
       <AlertPanel
@@ -160,7 +169,7 @@ describe('AlertPanel feed states', () => {
       />,
     );
     expect(screen.getByText('CRITICAL')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Some checks unavailable');
+    expect(screen.getByRole('status')).toHaveTextContent('Some checks unavailable · displayed alerts are current');
     expect(screen.queryByText('Evaluation at')).not.toBeInTheDocument();
     expect(screen.getByText('memory_pressure').closest('details')).not.toHaveAttribute('open');
     fireEvent.click(screen.getByText('Alert diagnostics'));

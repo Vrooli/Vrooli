@@ -105,3 +105,26 @@
   text-decoration: none;
 }
 .handoff-paths a:hover { text-decoration: underline; }
+
+.handoff-snapshot {
+  cursor: pointer;
+  margin-block-end: var(--space-xs);
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 2.75rem;
+  font-weight: 600;
+  font-size: var(--font-size-sm);
+}
+.handoff-snapshot input[type="checkbox"] {
+  /* The enclosing label supplies the full touch target. */
+  --tap-target-min: 1.2rem;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+  min-block-size: 0;
+  inline-size: 1.2rem;
+  block-size: 1.2rem;
+  flex: none;
+  accent-color: var(--color-primary);
+}

@@ -1,1 +1,56 @@
-{ "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json", "kind": "experience-page", "schemaVersion": "1.0.0", "page": { "id": "capacity", "title": "Capacity", "routes": ["/capacity"], "purpose": "Show observed and claimed capacity with explicit sensing warnings.", "prd_refs": ["OT-P0-005"] } }
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "capacity",
+    "title": "Plan",
+    "routes": [
+      "/plan",
+      "/capacity"
+    ],
+    "purpose": "Check local capacity, preview a job and compare alternatives before committing resources.",
+    "prd_refs": [
+      "OT-P0-007"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Keep measured demand, reservations, forecast uncertainty and paid options distinct. Checking fit must not start work."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "The operator opens this route on the local machine."
+    }
+  ],
+  "elements": [
+    {
+      "id": "page-heading",
+      "role": "heading",
+      "name": "Plan"
+    }
+  ],
+  "claims": [
+    {
+      "id": "route-identity",
+      "type": "element-present",
+      "statement": "The Plan heading identifies the destination.",
+      "tier": "machine",
+      "elements": [
+        "page-heading"
+      ],
+      "states": [
+        "default"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "page-heading": {
+        "selector": "[data-testid=\"system-monitor-capacity\"]"
+      }
+    }
+  }
+}

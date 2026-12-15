@@ -1,3 +1,4 @@
+import { motionActivity } from './motionActivity';
 import { Rive, RuntimeLoader, type StateMachineInput, StateMachineInputType } from '@rive-app/canvas';
 import wasm from '@rive-app/canvas/rive.wasm?url';
 import signal from './signal.riv?url';
@@ -55,9 +56,12 @@ export function mountSignal(canvas: HTMLCanvasElement, art: ArrayBuffer, initial
   let active = initial;
   let disposed = false;
   let ready = false;
+  let activity: ReturnType<typeof motionActivity> | undefined;
   let input: StateMachineInput | undefined;
   const resize = () => {
-    if (ready && !disposed) player.resizeDrawingSurfaceToCanvas(Math.min(window.devicePixelRatio || 1, 2));
+    if (!ready || disposed) return;
+    activity?.wake();
+    player.resizeDrawingSurfaceToCanvas(Math.min(window.devicePixelRatio || 1, 2));
   };
   const observer = new ResizeObserver(resize);
   const dispose = () => {
@@ -65,6 +69,7 @@ export function mountSignal(canvas: HTMLCanvasElement, art: ArrayBuffer, initial
     disposed = true;
     observer.disconnect();
     window.removeEventListener('resize', resize);
+    activity?.dispose();
     player.cleanup();
     delete canvas.dataset.playing;
   };
@@ -82,6 +87,7 @@ export function mountSignal(canvas: HTMLCanvasElement, art: ArrayBuffer, initial
       observer.observe(canvas);
       window.addEventListener('resize', resize);
       player.play('Motion');
+      activity = motionActivity(() => player.startRendering(), () => player.stopRendering());
     },
     onAdvance: () => {
       if (ready && !disposed && !canvas.dataset.playing) canvas.dataset.playing = 'true';
@@ -90,8 +96,10 @@ export function mountSignal(canvas: HTMLCanvasElement, art: ArrayBuffer, initial
   return {
     dispose,
     update(next: boolean) {
+      if (disposed || next === active) return;
       active = next;
-      if (input && !disposed) input.value = active;
+      activity?.wake();
+      if (input) input.value = active;
     },
   };
 }

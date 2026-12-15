@@ -1,51 +1,66 @@
-# Quick Start
+# Getting started with Vega
 
-## Prerequisites
+## Check this machine
 
-- Go 1.22+
-- Node.js 20+
-- Vrooli lifecycle system installed (`vrooli` CLI available)
+Open **Overview**. If monitoring is off, choose **Start monitoring** when
+you are ready to collect local readings. Leave the app open for the first
+samples. Choose **Memory** to see its history. A gap means Vega lacks
+evidence for that time. Open **Workloads** to see current consumers.
 
-## Start
+## Ask a coding agent
+
+On this machine, open **Ask a coding agent** in Overview.
+
+- **Without the CLI**, choose **Slowdown** and select **Use a snapshot
+  without the CLI** once local readings are available. Review the values and
+  UTC times, then choose **Copy prompt**. If clipboard access is denied,
+  select and copy the text manually. Paste it into your agent and add what
+  you were doing when the slowdown happened. The snapshot stays fixed as
+  readings change. Clear and reselect the option for a new sample.
+- **With the CLIs**, check that both tools target the intended local
+  installation. Choose **Slowdown**, **Storage** or **Job fit**. To reuse
+  these checks, choose **Skill** and save the download under
+  `vega-machine-check/SKILL.md` in your agent’s skills directory. Ask
+  “Use vega-machine-check before my next build.”
+- **For a specific job**, enter its requirements in **Plan**, choose
+  **Check fit**, then **Ask an agent to recheck**. This previews capacity
+  without starting a job, reserving resources or placing an order.
+
+Snapshot prompts omit names, paths and logs. Measurements and timestamps
+can still reveal work patterns. Review them before sharing with an external
+service. For troubleshooting, follow the [support checklist](operations/RUNBOOK.md#support-diagnostics).
+
+## Run from a Vrooli checkout
+
+Use the repository toolchain and the Vrooli CLI. From the repository root run
 
 ```bash
-cd scenarios/system-monitor && make start
-```
-
-This starts both the API server and UI dashboard via the Vrooli lifecycle system.
-
-## Verify
-
-```bash
+make -C scenarios/system-monitor start
+vrooli scenario wait system-monitor
+vrooli scenario port system-monitor UI_PORT
 system-monitor health
 ```
 
-Expected output: `System monitor is healthy` with uptime and status details.
+Open the reported UI port on localhost. A healthy service can still have
+collection paused. Check the monitoring control in Vega.
 
-## Open the Dashboard
-
-```bash
-system-monitor dashboard
-```
-
-Or navigate to `http://localhost:${UI_PORT}` in your browser (default port assigned by lifecycle).
-
-## Common CLI Commands
+## Read-only checks
 
 ```bash
-system-monitor metrics current --json  # Current CPU/memory/TCP metrics
-system-monitor status           # HEALTHY / WARNING / CRITICAL / OFFLINE
-system-monitor alerts           # Active threshold alerts
-system-monitor investigate      # Latest investigation results
-system-monitor report daily     # Generate a daily report
-system-monitor watch            # Live monitoring with ASCII bars (2s refresh)
+system-monitor status
+system-monitor metrics current --json
+system-monitor metrics process-timeline --window 5m --rank cpu --json
+system-monitor metrics storage --json
+system-monitor alerts --json
+vrooli capacity usage --json
+system-monitor capacity check --cpu-millis 1000 --memory-mib 1024 --duration-minutes 20 --json
 ```
 
-## Stop
+The example checks one CPU core and 1 GiB for 20 minutes. Replace those
+values with your job requirements. Keep raw command output private.
 
-```bash
-cd scenarios/system-monitor && make stop
-```
+To stop a checkout you started, run `make -C scenarios/system-monitor stop`
+from the repository root.
 
 ## Next Steps
 

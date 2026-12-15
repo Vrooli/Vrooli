@@ -1,4 +1,7 @@
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
+import { ActionButton } from '../../../shared/components/ActionButton';
+import { requestValueWithDeadline } from '../../../shared/asyncRequest';
+import { acknowledgeCondition, type AlertFeed } from '../serverAlerts';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarClock, Layers } from 'lucide-react';
 import type { Alert, CardType, DetailedMetrics, MetricHistory } from '../../../types';
@@ -8,8 +11,10 @@ import { ProcessSnapshot } from '../components/ProcessSnapshot';
 import { RecoveryHistory } from '../components/RecoveryHistory';
 import { trendSegments } from '../components/trendSegments';
 import { TrendLine } from '../components/TrendLine';
-import { getAlertInspectTarget, isAlertEvaluationCurrent, rankActiveAlerts } from '../../../shared/utils/alertRouting';
+import { getAlertInspectTarget, isAlertEvaluationCurrent, isAlertRevalidated, rankActiveAlerts } from '../../../shared/utils/alertRouting';
 import { useTimeRange } from '../../../shared/time/TimeRangeContext';
+import { AgentHandoff } from '../../agents/AgentHandoff';
+import { incidentInterval, incidentLogsSearch } from '../incidentSources';
 import './IncidentsPage.css';
 
 interface Props {
@@ -64,7 +69,37 @@ function Contributors({ sample }: { sample: NonNullable<Alert['pressure']> }) {
   </section>;
 }
 
+function Acknowledge({ alert, refresh, feed }: { alert: Alert; refresh: () => void; feed: AlertFeed }) {
+  const [state, set] = useState<'idle' | 'confirm' | 'pending' | 'saved' | 'unknown'>('idle');
+  async function submit() {
+    if (!isAlertRevalidated(feed, alert.category)) {
+      set('idle');
+      refresh();
+      return;
+    }
+    set('pending');
+    try {
+      await requestValueWithDeadline(new AbortController(), signal => acknowledgeCondition(alert, signal));
+      set('saved');
+    } catch {
+      set('unknown');
+    }
+    refresh();
+  }
+  if (state === 'idle') return <ActionButton type="button" onClick={() => set('confirm')}>Acknowledge</ActionButton>;
+  return <div className="incident-ack">
+    {state === 'confirm' ? <>
+      <p>Record that you’ve seen this alert? It stays active until the condition clears.</p>
+      <ActionButton type="button" variant="secondary" onClick={() => { void submit(); }}>Confirm acknowledgment</ActionButton>
+      <ActionButton type="button" onClick={() => set('idle')}>Cancel</ActionButton>
+    </> : <span role="status">{state === 'pending' ? 'Recording…' : state === 'saved' ?
+      'Acknowledged. Checking current status…' : 'Acknowledgment unconfirmed. Check the latest status before retrying.'}</span>}
+    {state === 'unknown' && <ActionButton type="button" onClick={refresh}>Refresh status</ActionButton>}
+  </div>;
+}
+
 export function IncidentsPage({ panel, timeline, details, stale }: Props) {
+  const { range } = useTimeRange();
   const current = !panel.viewPaused && isAlertEvaluationCurrent(panel.feed);
   const first = rankActiveAlerts(panel.alerts)[0];
   const target = first && getAlertInspectTarget(first.category);
@@ -77,7 +112,18 @@ export function IncidentsPage({ panel, timeline, details, stale }: Props) {
     <div className="incident-columns">
       <div>
         <section className="incident-findings">
-          {empty ? <p role="status">{message}</p> : <AlertPanel {...panel} />}
+          {empty ? <p role="status">{message}</p> : <AlertPanel {...panel} renderEvidence={(alert, revalidated) => {
+            const interval = incidentInterval(alert.timestamp, range.seconds);
+            return interval && <div className="incident-evidence">
+              <Link className="incident-log-link" aria-label={`Logs around alert · ${alert.message}`}
+                to={{ pathname: '/logs', search: incidentLogsSearch('', alert.timestamp, range) }}>
+                Logs around alert
+              </Link>
+              <AgentHandoff interval={interval} />
+              {alert.operatorAck && revalidated && panel.feed && panel.onRefresh &&
+                <Acknowledge feed={panel.feed} key={alert.timestamp + alert.severity} alert={alert} refresh={panel.onRefresh} />}
+            </div>;
+          }} />}
         </section>
         <IncidentTimeline {...timeline} initialCount={3} />
       </div>

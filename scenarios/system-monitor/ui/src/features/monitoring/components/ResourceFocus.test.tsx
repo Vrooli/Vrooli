@@ -5,13 +5,21 @@ import { MetricsResponseSchema } from '../../../shared/api/proto-contracts/metri
 import { renderWithProviders } from '../../../test-utils/renderWithProviders';
 import { describe, expect, it } from 'vitest';
 import { ResourceFocus } from './ResourceFocus';
-import { trendSegments } from './trendSegments';
+import { sparkSegments, trendSegments } from './trendSegments';
 
 const sample = (second: number, value = 50, gapBefore = false) => ({
   timestamp: new Date(second * 1000).toISOString(), value, gapBefore,
 });
 
 describe('Resource focus history', () => {
+  it('keeps measured extrema, endpoints and gaps in compact previews', () => {
+    const run = Array.from({ length: 3600 }, (_, i) => ({ x: i / 6, y: i === 51 ? 100 : i === 52 ? 0 : 50 }));
+    const [preview, isolated] = sparkSegments([run, [{ x: 600, y: 50 }]]);
+    expect(preview?.length).toBeLessThanOrEqual(34);
+    expect(preview?.slice(0, 3)).toEqual([run[0], run[51], run[52]]);
+    expect(preview?.at(-1)).toBe(run.at(-1));
+    expect(isolated).toEqual([{ x: 600, y: 50 }]);
+  });
   it('places real zero and full usage on a fixed percentage scale', () => {
     expect(trendSegments([sample(0, 0), sample(1, 100)], 0, 2000, 1))
       .toEqual([[{ x: 0, y: 100 }, { x: 300, y: 0 }]]);

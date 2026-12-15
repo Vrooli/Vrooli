@@ -44,7 +44,19 @@ func (reader *fleetRentalReader) read(r *http.Request, nodes []*registry.Node) m
 		return nil
 	}
 	eligible := map[string]int64{}
+	out := map[string]*fleetRental{}
+	seen := make(map[string]bool, len(nodes))
 	for _, n := range nodes {
+		id := n.GetId()
+		if id == "" {
+			continue
+		}
+		if seen[id] {
+			delete(eligible, id)
+			out[id] = nil
+			continue
+		}
+		seen[id] = true
 		if comparisonBinding(n) != "" {
 			eligible[n.Id] = n.EnrollmentGeneration
 		}
@@ -64,12 +76,11 @@ func (reader *fleetRentalReader) read(r *http.Request, nodes []*registry.Node) m
 	if err != nil {
 		return nil
 	}
-	out := map[string]*fleetRental{}
 	for _, row := range resp.Msg.GetRentals() {
-		if row.GetEnrollmentGeneration() <= 0 || eligible[row.GetNodeId()] != row.GetEnrollmentGeneration() || !row.PriceObservedAt.IsValid() || row.MonthlyMinor <= 0 {
+		if row.GetEnrollmentGeneration() <= 0 || eligible[row.GetNodeId()] != row.GetEnrollmentGeneration() {
 			continue
 		}
-		if _, dup := out[row.NodeId]; dup {
+		if _, dup := out[row.NodeId]; dup || !row.PriceObservedAt.IsValid() || row.MonthlyMinor <= 0 {
 			out[row.NodeId] = nil
 			continue
 		}
@@ -81,4 +92,14 @@ func (reader *fleetRentalReader) read(r *http.Request, nodes []*registry.Node) m
 		out[row.NodeId] = term
 	}
 	return out
+}
+
+// A successful lookup can return no terms for a privately owned machine.
+// Report incomplete evidence separately so it cannot imply zero cost.
+func rentalView(rentals map[string]*fleetRental, id, binding string, fleet bool) (*fleetRental, bool) {
+	if !fleet || id == "" || binding == "" {
+		return nil, false
+	}
+	term, found := rentals[id]
+	return term, rentals == nil || (found && term == nil)
 }

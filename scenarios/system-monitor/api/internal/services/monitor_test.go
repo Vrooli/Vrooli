@@ -1245,14 +1245,44 @@ func TestMonitorService_StartStop(t *testing.T) {
 	}
 }
 
-func TestMonitorService_StopContextWaitsForCycleAndAllowsRestart(t *testing.T) {
+func TestMonitorService_ActivationWakesIdleCollector(t *testing.T) {
 	collector := &blockingLifecycleCollector{
-		BaseCollector: collectors.NewBaseCollector("lifecycle-test", time.Second),
+		BaseCollector: collectors.NewBaseCollector("lifecycle-test", 30*time.Second),
 		started:       make(chan struct{}),
 		release:       make(chan struct{}),
 	}
 	svc := NewMonitorService(
-		&config.Config{Monitoring: config.MonitoringConfig{MetricsInterval: time.Second}},
+		&config.Config{Monitoring: config.MonitoringConfig{MetricsInterval: 30 * time.Second}},
+		memory.NewRepository(), infrastructure.NewStaticProvider(), WithCollectors(collector),
+	)
+	svc.SetActive(false)
+	defer svc.Stop()
+	defer close(collector.release)
+	if err := svc.Start(); err != nil {
+		t.Fatalf("start monitor: %v", err)
+	}
+	select {
+	case <-collector.started:
+		t.Fatal("collected before opt-in")
+	case <-time.After(50 * time.Millisecond):
+	}
+	svc.SetActive(true)
+	select {
+	case <-collector.started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("collector cycle did not start")
+	}
+
+}
+
+func TestMonitorService_StopContextWaitsForCycleAndAllowsRestart(t *testing.T) {
+	collector := &blockingLifecycleCollector{
+		BaseCollector: collectors.NewBaseCollector("lifecycle-test", 30*time.Second),
+		started:       make(chan struct{}),
+		release:       make(chan struct{}),
+	}
+	svc := NewMonitorService(
+		&config.Config{Monitoring: config.MonitoringConfig{MetricsInterval: 30 * time.Second}},
 		memory.NewRepository(), infrastructure.NewStaticProvider(), WithCollectors(collector),
 	)
 	if err := svc.Start(); err != nil {

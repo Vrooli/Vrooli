@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatCompactAge } from '../../shared/utils/formatters';
-import { describeMachine, grantLevelFor, machinePresenceTone, sortMachinesForPicker } from './presence';
+import { distinguishMachines, describeMachine, grantLevelFor, machinePresenceTone, sortMachinesForPicker } from './presence';
 import type { Machine } from '../../types';
 
 const machine = (overrides: Partial<Machine>): Machine => ({
@@ -156,5 +156,18 @@ describe('sortMachinesForPicker', () => {
       machine({ id: 'a', name: 'alpha' })
     ]);
     expect(ordered.map(entry => entry.name)).toEqual(['This machine', 'alpha', 'zeta', 'swarminator']);
+  });
+});
+
+describe('machine display identity', () => {
+  it('distinguishes duplicate labels across pages without mutating routing identities', () => {
+    const hosts = ['12345678a', '12345678b', 'aabbccddx'].map((id, i) => ({
+      id, name: i === 1 ? 'MINI' : 'Mini', dispatchable: false, heartbeat_fresh: false, online: false, status: 'offline',
+    }));
+    const named = distinguishMachines(hosts);
+    expect(named.map(m => m.name)).toEqual(['Mini · 12345678a', 'MINI · 12345678b', 'Mini · aabbccdd']);
+    expect(named.map(m => m.id)).toEqual(hosts.map(m => m.id));
+    expect(hosts[0]?.name).toBe('Mini');
+    expect(distinguishMachines([...hosts].reverse())).toEqual([...named].reverse());
   });
 });

@@ -212,15 +212,17 @@ function AppContent() {
     openDeferredWorkspace(id, announce, event.detail === 0);
   };
 
-  const ownerLink = (scenario: 'vrooli-bridge' | 'compute-manager') => {
-    const base = getRouterBasename();
-    if (base.startsWith('/apps/')) return '/apps/' + scenario + '/proxy/';
-    return base + (scenario === 'vrooli-bridge' ? '/link-machine' : '/manage-rentals');
+  const base = getRouterBasename();
+  const hosted = base.startsWith('/apps/');
+  // Bundled Electron serves static files without the Node server's sibling
+  // routes. Hosted sessions have their own proxy routes to the same owners.
+  const desktop = (window as Window & { desktopUtils?: { isDesktop?: boolean } }).desktopUtils?.isDesktop;
+  const owners = hosted ? {
+    link: '/apps/vrooli-bridge/proxy/', manage: '/apps/compute-manager/proxy/', receipts: '/apps/compute-manager/proxy/request',
+  } : desktop ? undefined : {
+    link: base + '/link-machine', manage: base + '/manage-rentals', receipts: base + '/rent-compute',
   };
-  const rentalReview = getRouterBasename().startsWith('/apps/') ? '/apps/compute-manager/proxy/request' : getRouterBasename() + '/rent-compute';
-  const openAddMachine = () => {
-    window.open(ownerLink('vrooli-bridge'), '_blank', 'noopener,noreferrer');
-  };
+  const openAddMachine = owners && (() => { window.open(owners.link, '_blank', 'noopener,noreferrer'); });
 
   const binding = readingBinding(selectedMachine);
   const noReadingsPossible = viewingRemote && !binding;
@@ -255,6 +257,8 @@ function AppContent() {
       hasPreviousData: metricHistory?.windowSeconds === range.seconds && Boolean(metricHistory.windowStart),
     }]
     : metricSourceFailures;
+  // The detail view already owns retry and per-source diagnostics.
+  const detailReportsFailure = path.startsWith('/metrics/') && !!subsystemErrors.metrics;
   useEffect(() => {
     if (!isLoading && !performance.getEntriesByName("app-interactive").length) performance.mark("app-interactive");
   }, [isLoading]);
@@ -412,7 +416,7 @@ function AppContent() {
           />
         ) : (
           <ConnectionStatusBanner
-            isStale={isStale}
+            isStale={isStale && (paused || !detailReportsFailure)}
             paused={paused}
             lastSuccessfulFetch={lastSuccessfulFetch}
             onRefresh={() => { void refresh(); }}
@@ -462,6 +466,7 @@ function AppContent() {
                       },
                     }}
                     actions={{
+                      startMonitoring: toggleMonitoring,
                       refresh,
                       refreshDeviceGraph: monitor.refreshDeviceGraph,
                       refreshInfrastructure: monitor.refreshInfrastructure,
@@ -516,7 +521,6 @@ function AppContent() {
                   metricHistory,
                   historyError: subsystemErrors.history ?? null,
                   processError: subsystemErrors.processes ?? null,
-                  currentFailures: metricSourceFailures,
                   detailFailures: metricDetailFailures,
                   historyLoading: monitor.historyLoading,
                 }}
@@ -547,8 +551,8 @@ function AppContent() {
               pathname: location.hash === '#capacity-consumers' ? '/workloads' : location.hash === '#capacity-answers' ? '/history' : '/plan',
               search: location.search, hash: location.hash,
             }} />} />
-            <Route path="/fleet" element={<FleetPage rentalReview={rentalReview} machines={machines} discovery={machineDiscovery} refresh={retryDiscovery} link={openAddMachine} rentals={ownerLink('compute-manager')} />} />
-            <Route path="/plan"  element={localOnlyRoute('Plan', <CapacityPage rentalReview={rentalReview} discovery={machineDiscovery} linkMachine={openAddMachine} machines={machines} refreshMachines={retryDiscovery} />)} />
+            <Route path="/fleet" element={<FleetPage rentalReview={owners?.receipts} machines={machines} discovery={machineDiscovery} refresh={retryDiscovery} link={openAddMachine} rentals={owners?.manage} />} />
+            <Route path="/plan"  element={localOnlyRoute('Plan', <CapacityPage rentalReview={owners?.receipts} discovery={machineDiscovery} linkMachine={openAddMachine} machines={machines} refreshMachines={retryDiscovery} />)} />
             <Route path="/workloads" element={localOnlyRoute('Workloads', <WorkloadsPage />)} />
             <Route path="/history" element={localOnlyRoute('History', <HistoryPage />)} />
             <Route path="/incidents" element={localOnlyRoute('Incidents', (
@@ -603,7 +607,7 @@ function AppContent() {
             <Suspense fallback={<LazyActionFallback label="system settings" />}>
               <SystemSettingsModal
                 isOpen={systemSettingsModalOpen}
-                billing={{ manage: ownerLink('compute-manager'), receipts: rentalReview }}
+                billing={owners}
                 onClose={() => { setSystemSettingsModalOpen(false); }}
               />
             </Suspense>

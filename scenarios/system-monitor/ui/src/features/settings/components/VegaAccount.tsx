@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore, useState } from 'react';
 import { createHostedAccount } from '@vrooli/api-base/hosted-account';
 import { useMachineInventory } from '../../machines/useMachineSelection';
 import { linkedTerms, providerLabel, useRentalClock } from '../../machines/rentalDeadlines';
-import { RentalTerms } from '../../machines/RentalTerms';
+import { RentalSummary, RentalTerms } from '../../machines/RentalTerms';
 import { ExternalLink, Server, UserRound } from 'lucide-react';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { buildUrl } from '../../../lib/api-client';
@@ -27,6 +27,7 @@ function ProviderCharges({ billing, reviewing }: { billing: ProviderBilling; rev
   return <section className="provider-charges" aria-labelledby="billing-heading">
     <h4 ref={reviewing ? focusReview : undefined} tabIndex={-1} className="icon-text" id="billing-heading"><Server size={18} aria-hidden />Provider billing</h4>
     <p>Your provider bills you separately from Vrooli credits.</p>
+    {discovery === 'ready' && <RentalSummary machines={machines} />}
     {rows.length ? <ul>{rows.map(({ machine, rental }) => <li key={machine.id}>
       <h5>{machine.name}</h5>
       <span>{providerLabel[rental.provider]}{rental.region && ' · ' + rental.region}</span>
@@ -35,7 +36,7 @@ function ProviderCharges({ billing, reviewing }: { billing: ProviderBilling; rev
       : discovery === 'error' ? 'Couldn’t check linked machines.' : 'No linked rental terms could be verified.'}</p>}
     <p>Offline or unlinked rentals may still incur charges.</p>
     <div className="vega-account__actions">
-      {discovery === 'error' && <ActionButton type="button" onClick={retryDiscovery}>Retry machine check</ActionButton>}
+      {(discovery === 'error' || machines.some(m => m.rental_unavailable)) && <ActionButton type="button" onClick={retryDiscovery}>Retry machine check</ActionButton>}
       <a href={manage} target="_blank" rel="noopener noreferrer">Manage rentals <ExternalLink size={14} aria-hidden /></a>
       <a href={receipts} target="_blank" rel="noopener noreferrer">Rental requests <ExternalLink size={14} aria-hidden /></a>
     </div>

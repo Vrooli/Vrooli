@@ -54,7 +54,9 @@ installChunkReloadGuard();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('./sw.js', { scope: './' });
+    void navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
+      console.warn('Vega offline navigation is unavailable');
+    });
   }, { once: true });
 }
 

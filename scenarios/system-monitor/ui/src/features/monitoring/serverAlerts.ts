@@ -4,7 +4,7 @@ import { isAlertRevalidated } from '../../shared/utils/alertRouting';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import type { ListAlertsResponse } from '@vrooli/proto-types/system-monitor/v1/alerts/alerts_pb';
 import { protoFetch } from '../../shared/api/apiFetch';
-import { parseListAlertsResponse } from '../../shared/api/proto-contracts/alerts';
+import { parseAcknowledgment, parseListAlertsResponse } from '../../shared/api/proto-contracts/alerts';
 import type { Alert, AlertSeverity } from '../../types';
 
 /**
@@ -62,6 +62,8 @@ export const toAlertFeed = (response: ListAlertsResponse): { alerts: Alert[]; fe
       severity: toSeverity(alert.severity),
       category: alert.ruleId || alert.type,
       acknowledged: alert.ackedAt ? true : undefined,
+      operatorAck: !notice && !!alert.openedAt && !alert.ackedAt && !alert.resolvedAt && alert.type === 'condition' &&
+        ![alert.details?.owner_id, alert.details?.owner].some(owner => typeof owner === 'string' && owner.startsWith('agent-scope:')) || undefined,
       sourceAlertId: linked?.id,
       message: notice
         ? linked?.ackedAt ? 'Owner responded after the deadline' : 'Owner missed the acknowledgment deadline'
@@ -109,3 +111,11 @@ export const fetchServerAlerts = (signal?: AbortSignal) =>
 /** A separate, bounded history read keeps closed alerts out of active counts. */
 export const fetchResolvedAlerts = (signal: AbortSignal) =>
   protoFetch('/api/v1/alerts?status=resolved&limit=10', parseListAlertsResponse, { signal });
+
+export async function acknowledgeCondition(alert: Alert, signal: AbortSignal) {
+  if (!alert.operatorAck || !alert.id || alert.id === '.' || alert.id === '..') throw new Error('Invalid alert');
+  const { alert: receipt } = await protoFetch('/api/v1/alerts/' + encodeURIComponent(alert.id) + '/acknowledge',
+    parseAcknowledgment, { method: 'POST', signal });
+  if (!receipt?.ackedAt || receipt.ackedBy !== 'operator' || receipt.id !== alert.id || !receipt.openedAt ||
+      timestampDate(receipt.openedAt).toISOString() !== alert.timestamp) throw new Error('Unverified acknowledgment');
+}

@@ -3,7 +3,6 @@ import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } fr
 import { timestampMs } from '@bufbuild/protobuf/wkt';
 import { protoFetch, toApiError } from '../../../shared/api/apiFetch';
 import { parseDeviceGraph, parseMetricsResponse } from '../../../shared/api/current-metrics-contract';
-import { useApiErrorNotification } from '../../../shared/notifications/useApiErrorNotification';
 import { toIsoString } from '../../../shared/utils/timestamps';
 import { usePolling } from '../../../shared/hooks/usePolling';
 import { useMountedRef } from '../../../shared/hooks/useMountedRef';
@@ -99,8 +98,6 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
   const [lastAttemptAt, setLastAttemptAt] = useState<Date | null>(null);
   const [consecutiveFailures, setConsecutiveFailures] = useState(0);
   const mountedRef = useMountedRef();
-  const showApiError = useApiErrorNotification();
-  const lastMetricsErrorRef = useRef<string | null>(null);
   const requestControllersRef = useRef<Partial<Record<Subsystem, AbortController>>>({});
   const initialMetricsReadSettledRef = useRef(false);
   const diskGapRef = useRef(false);
@@ -167,23 +164,6 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
     const values = Object.values(subsystemErrors);
     return values.length > 0 ? values[0] ?? null : null;
   }, [subsystemErrors]);
-
-  // Only show toast for metrics errors (primary data source).
-  //
-  // Not while a remote machine is the subject: the identity strip states that
-  // condition persistently, names the machine, and offers the retry. A toast
-  // beside it repeats the same fact in a form that disappears, and carries an
-  // internal reference code the reader cannot act on.
-  useEffect(() => {
-    if (options.node) return;
-    const metricsError = subsystemErrors.metrics;
-    if (metricsError && metricsError.error !== lastMetricsErrorRef.current) {
-      lastMetricsErrorRef.current = metricsError.error;
-      showApiError(metricsError);
-    } else if (!metricsError) {
-      lastMetricsErrorRef.current = null;
-    }
-  }, [options.node, subsystemErrors, showApiError]);
 
   const { healthStatus, healthStale, healthError, isCheckingHealth, checkHealth, refreshHealth, toggleMonitoring } = useHealthCheck();
   const setHistoryError = useCallback((err: APIError | null) => { setSubsystemError('history', err); }, [setSubsystemError]);
@@ -520,6 +500,24 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
     if (!monitorActive) return;
     void fetchMetricsTimeline(historyWindowSeconds, options.node, options.binding);
   }, [monitorActive, fetchMetricsTimeline, historyWindowSeconds, options.node, options.binding]);
+
+  // A fresh local install starts with collection off. Once the CPU has
+  // its first measured interval, the initial timeline predates that sample.
+  const awaitingFirstCpu = useRef(false);
+  useEffect(() => {
+    if (!monitorActive || remoteNodeSelected || !pollingEnabled) {
+      awaitingFirstCpu.current = false;
+      return;
+    }
+    if (metrics?.cpu?.state.case === 'notYetSampledReason') {
+      awaitingFirstCpu.current = true;
+    } else if (awaitingFirstCpu.current && measuredValueInUnit(metrics?.cpu, 'percent') !== undefined) {
+      awaitingFirstCpu.current = false;
+      if (!historyLoading && metricHistory?.windowSeconds === historyWindowSeconds && !metricHistory.cpu.length) {
+        void fetchMetricsTimeline(historyWindowSeconds);
+      }
+    }
+  }, [monitorActive, remoteNodeSelected, pollingEnabled, metrics, historyLoading, metricHistory, historyWindowSeconds, fetchMetricsTimeline]);
 
   // Set up polling for metrics (every 5 seconds for responsive graphs)
   const effectiveMetricsPollIntervalMs = usePolling(

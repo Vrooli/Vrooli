@@ -399,6 +399,28 @@ describe('useSystemMonitor', () => {
     await act(async () => { resolveHistory(); await Promise.resolve(); });
   });
 
+  it('refreshes empty local history once when CPU collection warms up', async () => {
+    let ready = false;
+    const original = mocks.protoFetch.getMockImplementation()!;
+    mocks.protoFetch.mockImplementation((url: string, ...args: unknown[]) => {
+      if (url !== '/metrics/current') return original(url, ...args);
+      const observedAt = new Date().toISOString();
+      return Promise.resolve(parseMetricsResponse({
+        timestamp: observedAt,
+        cpu: { units: 'percent', observedAt, freshnessBudgetSeconds: 60, provenance: 'fixture/proc-stat',
+          ...(ready ? { measured: 37 } : { notYetSampledReason: 'Waiting for the first interval' }) },
+      }));
+    });
+    const { result } = renderHook(() => useSystemMonitor(60));
+    await waitFor(() => expect(result.current.metrics?.cpu?.state.case).toBe('notYetSampledReason'));
+    expect(mocks.fetchMetricsTimeline).toHaveBeenCalledTimes(1);
+    ready = true;
+    await act(async () => { await result.current.refreshMetrics(); });
+    expect(mocks.fetchMetricsTimeline).toHaveBeenCalledTimes(2);
+    await act(async () => { await result.current.refreshMetrics(); });
+    expect(mocks.fetchMetricsTimeline).toHaveBeenCalledTimes(2);
+  });
+
   it('reloads only timeline history when the selected window changes', async () => {
     const { result, rerender } = renderHook(({ windowSeconds }: { windowSeconds: number }) => useSystemMonitor(windowSeconds), { initialProps: { windowSeconds: 120 } });
     await waitFor(() => {
@@ -589,7 +611,8 @@ describe('useSystemMonitor', () => {
     });
     act(() => { void result.current.refresh(); });
     await waitFor(() => { expect(result.current.error?.error).toBe('metrics unavailable'); });
-    expect(mocks.showApiError).toHaveBeenCalled();
+    expect(result.current.subsystemErrors.metrics?.error).toBe('metrics unavailable');
+    expect(mocks.showApiError).not.toHaveBeenCalled();
   });
 
   it('does not change collection state on entry or exit', async () => {

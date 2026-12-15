@@ -27,10 +27,12 @@ describe('MemoryDetailView', () => {
         memoryPressure: { level: 'elevated', levelReason: 'PSI some is elevated', levelSource: 'linux PSI', platform: 'linux', observedAt: pressureAt, signals: { psi_some_avg60: pressureSignal(12, 'percent') } },
       } } as never} />);
     const sections = Array.from(container.querySelectorAll('section'));
-    const summary = screen.getByText('elevated').closest('summary')!;
+    const summary = screen.getByText('elevated').closest('summary');
+    if (!summary || !sections[0]) throw new Error('Missing pressure summary or history');
     expect(summary).toBeVisible();
     expect(sections[0]).toHaveAttribute('data-detail-section', 'memory-history');
-    expect(summary.compareDocumentPosition(sections[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sections[1]).toHaveAttribute('data-detail-section', 'memory-consumers');
+    expect(summary.compareDocumentPosition(sections[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(summary);
     expect(screen.getByText('linux PSI')).toBeVisible();
     const swapActivity = sections.find(section => section.getAttribute('data-detail-section') === 'swap-activity');
@@ -47,6 +49,7 @@ describe('MemoryDetailView', () => {
         hostTotalBytes: measured(64 * 1024 ** 3, 'bytes')
       } } } as never}
       metricHistory={{ kernelSlab: [{ timestamp: 'now', value: 18 * 1024 ** 3 }], kernelUnreclaimable: [{ timestamp: 'now', value: 13 * 1024 ** 3 }] } as never} />);
+    expect(screen.getByText('30.7 / 64.0 GiB')).toBeVisible();
     expect(screen.getByText('Slab total')).toBeInTheDocument();
     expect(screen.getByText('20.3% of physical RAM')).toBeInTheDocument();
     const chart = screen.getAllByTestId('chart').find(node => node.getAttribute('data-series-label') === 'kernel slab bytes');

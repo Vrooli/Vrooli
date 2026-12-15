@@ -10,12 +10,12 @@ describe('MetricSourceFailureNotice', () => {
       onRetry={vi.fn()}
     />);
 
-    expect(screen.getByRole('status')).toHaveTextContent('Showing last successful readings');
+    expect(screen.getByRole('status')).toHaveTextContent('Readings may be out of date');
     expect(screen.getByText('Could not refresh current readings.')).toBeInTheDocument();
     expect(screen.queryByText('relay timed out')).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('Failure details'));
     expect(screen.getByText(/relay timed out/)).toBeInTheDocument();
-    expect(screen.getByText(/Last successful values remain visible/)).toBeInTheDocument();
+    expect(screen.getByText(/Previous values may be out of date/)).toBeInTheDocument();
   });
 
   it('raises unavailable readings as an alert and keeps retry direct', () => {

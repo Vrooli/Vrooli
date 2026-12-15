@@ -9,7 +9,7 @@ The scenario owns the following routes. The browser carries the machine in the q
 | /capacity | /plan | Preserve search and fragment on replacement. Consumer and admission fragments go to their new pages. |
 | /plan | Plan | Broker occupancy, forecast, waiting jobs, claims, reconciliation, sizing and explicit policy changes |
 | /workloads | Workloads | Consumer sample and broker ordering. No claim or policy changes. |
-| /history | History | Recorded hourly summaries and admission decisions. Saved plan comparisons remain open. |
+| /history | History | Recorded hourly summaries and admission decisions. Compare one tab-local RAM forecast by issue time with completed hourly readings. Missing or partial hours do not count. |
 | /incidents | Incidents | Active alerts and event timeline. Investigation requests open the existing workspace for review. |
 | /logs and /forensics | Incident evidence | Retain direct links, time filters, incident timeline links and inspection tools. |
 | /scripts | Incident diagnostics | Retain editor, execution review, results and direct links. Opening the page runs no script. |
@@ -19,11 +19,22 @@ No API, CLI or saved policy is retired by the navigation change. The system-moni
 
 ## Hand a check to a coding agent
 
-On **Overview**, choose **Ask a coding agent**. Pick **Slowdown** to investigate a symptom, or **Job fit** to size a workload. Copy the prompt into an agent with access to the local machine and both CLIs. Add when you saw the problem or what you plan to run. Expect the agent to identify the observation time, limiting resources and gaps in the evidence.
+On local **Overview**, choose **Ask a coding agent**. For a text-only review, select **Slowdown** and **Use a snapshot without the CLI**. The prompt captures fresh, unit-checked readings at selection time. It excludes provenance strings, host identifiers and raw diagnostics. A snapshot cannot identify a cause or establish current status later.
+
+For a live check, pick **Slowdown** to investigate a symptom, or **Job fit** to size a workload. Copy the prompt into an agent with access to the local machine and both CLIs. Add when you saw the problem or what you plan to run. Expect the agent to identify the observation time, limiting resources and gaps in the evidence.
 
 For repeat use, choose **Skill** and download or copy the file to `vega-machine-check/SKILL.md` under the agent’s skills directory. Ask the agent to use `vega-machine-check` before the next build.
 
 After a local **Check fit** in **Plan**, choose **Ask an agent to recheck**. The preview uses the broker’s numeric request, including device zero and optional duration. Editing the job clears the old handoff. Neither linked host identifiers nor diagnostic text belong in the prompt. The reusable skill stays independent of the selected job.
+
+## Move waiting work
+
+Use **Plan** to read the waiting reason, start time and deadline. Inspect the
+same job with `vrooli capacity queue show <id>`. An operator can move its
+earliest start with `vrooli capacity queue reschedule <id> --after 2h` or
+withdraw it with `vrooli capacity queue cancel <id>`. Refresh Plan to verify.
+Neither operation orders a rental. A job fit preview creates no queue entry.
+See the [host queue guide](../../../../docs/configuration/host/capacity.md).
 
 ## Plan a local batch run
 

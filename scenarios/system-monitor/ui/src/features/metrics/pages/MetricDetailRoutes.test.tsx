@@ -30,7 +30,6 @@ describe('MetricDetailRoutes', () => {
                 metricHistory: null,
                 historyError: { error: 'history disconnected' },
                 processError: null,
-                currentFailures: [],
                 detailFailures: [{ source: 'Metric history', message: 'history disconnected', hasPreviousData: false }],
               }}
               actions={{ retry: () => undefined, back: () => undefined, returnToLocal: () => undefined }}

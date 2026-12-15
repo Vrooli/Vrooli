@@ -144,3 +144,28 @@ export const sortMachinesForPicker = (machines: Machine[]): Machine[] => {
     return byRank !== 0 ? byRank : a.name.localeCompare(b.name);
   });
 };
+
+// Resolve names before sorting or paging so every surface uses the same
+// label. The full ID and grant binding remain the only routing inputs.
+export function distinguishMachines(machines: Machine[]): Machine[] {
+  const key = (text: string) => text.trim().normalize('NFKC').toLowerCase();
+  const names = new Set<string>();
+  const duplicates = new Set<string>();
+  const prefixes = new Set<string>();
+  const shared = new Set<string>();
+  for (const machine of machines) {
+    const name = key(machine.name);
+    if (names.has(name)) duplicates.add(name);
+    names.add(name);
+    const prefix = machine.id.slice(0, 8);
+    if (prefixes.has(prefix)) shared.add(prefix);
+    prefixes.add(prefix);
+  }
+  if (!duplicates.size) return machines;
+  return machines.map(machine => {
+    if (!machine.id || !duplicates.has(key(machine.name))) return machine;
+    const prefix = machine.id.slice(0, 8);
+    const suffix = shared.has(prefix) ? machine.id : prefix;
+    return { ...machine, name: machine.name + ' · ' + suffix };
+  });
+}

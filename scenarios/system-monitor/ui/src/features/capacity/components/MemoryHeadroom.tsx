@@ -1,3 +1,4 @@
+import { SaveForecast } from './SavedForecast';
 import { useId, useState } from 'react';
 import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { formatAmountBytes, formatClock } from '../capacityFormat';
@@ -41,7 +42,7 @@ function runReading(hours: Point[], run: Run) {
 }
 
 /** One step per broker hour. Unknown hours are gaps, never interpolated. */
-export function MemoryHeadroom({ pool, ram, run, windows }: { pool: PoolUsage; ram: string; run?: Run; windows?: Run[] }) {
+export function MemoryHeadroom({ pool, ram, run, windows, observedAt }: { observedAt?: string; pool: PoolUsage; ram: string; run?: Run; windows?: Run[] }) {
   const gradient = useId();
   const [selected, select] = useState(0);
   const hours = forecastHours(pool.ahead, windows);
@@ -96,6 +97,9 @@ export function MemoryHeadroom({ pool, ram, run, windows }: { pool: PoolUsage; r
       <p aria-live={band ? "polite" : undefined} aria-atomic="true">{band?.text ?? reading}</p>
       <p className="text-muted job-fit__legend">{request > 0 && <span className="job-fit__reference">{formatAmountBytes(request)} requested</span>}
         {missing > 0 && <span>{missing} of {hours.length} hours unknown</span>}</p>
+      <SaveForecast observedAt={observedAt} request={request}
+        hours={band ? hours.slice(band.offset, band.offset + Math.ceil(band.count)) : hours}
+        runEnd={band && run ? Date.parse(run.end) : undefined} />
     </> : <p>No memory forecast for these hours. Check current capacity again before starting.</p>}
   </SurfaceCard>;
 }

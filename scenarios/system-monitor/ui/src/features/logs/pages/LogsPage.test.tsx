@@ -85,6 +85,20 @@ describe('LogsPage', () => {
     });
   });
 
+  it('fetches an incident window even after visiting the log reader', async () => {
+    const previous = render(<LogsPage />);
+    await screen.findByText('first');
+    previous.unmount();
+    const since = '2026-05-07T09:00:00.000Z';
+    const until = '2026-05-07T09:15:00.000Z';
+    window.history.replaceState({}, '', '/logs?' + new URLSearchParams({ since, until }));
+    const next = render(<LogsPage />);
+    await waitFor(() => expect(fetchLogs).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(fetchLogs).mock.calls[1]?.[0].filters).toMatchObject({ since, until });
+    next.unmount();
+    window.history.replaceState({}, '', '/');
+  });
+
   it('renders entries from initial fetch and fires on filter change', async () => {
     render(<LogsPage />);
 

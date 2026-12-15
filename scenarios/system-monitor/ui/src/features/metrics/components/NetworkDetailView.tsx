@@ -150,10 +150,10 @@ export const NetworkDetailView = ({ metrics, detailedMetrics, metricHistory, his
   const coverage = details?.ownership?.attributionCoveragePercent;
   const subhead = detailedMetrics?.timestamp ? `Updated ${formatProtoTimestamp(detailedMetrics.timestamp)}` : undefined;
   return <MetricDetailLayout layoutId="network" title="Network" icon={<Network size={22} />} headline={establishedCount === undefined ? 'Established connections not measured' : `${establishedCount.toLocaleString()} established TCP connections`} subhead={subhead} onBack={onBack} chartSeries={chartSeries} historyStatus={historyStatus}>
-    <DetailSection key="connection-history" id="connection-history" title="Connection history" initiallyOpen><DetailInstrument label="TCP" count value={establishedCount}>
+    <DetailSection key="connection-history" id="connection-history" placement="trend" initiallyOpen title="Connection history"><DetailInstrument label="TCP" count value={establishedCount}>
           <MetricLineChart status={historyStatus} seriesLabel="established TCP connection" data={networkChartData} lines={[{ dataKey: 'value', name: 'Established TCP connections', color: 'var(--color-primary)' }]} unit="" yDomain={[0, 'auto']} valueDomains={{ value: [0, Number.MAX_VALUE] }} valueFormatter={value => `${Math.round(value).toLocaleString()} connections`} />
         </DetailInstrument></DetailSection>
-    <DetailSection key="network-overview" id="network-overview" title="Current network evidence"><div className="network-overview detail-grid detail-grid-md">{[
+    <DetailSection key="network-overview" id="network-overview" placement="summary" initiallyOpen title="Current network evidence"><div className="network-overview detail-grid detail-grid-md">{[
       { label: 'Interfaces', value: interfaceCount ? interfaceCount.toLocaleString() : '—', note: 'Native counters' },
       { label: 'Established rate', value: metricLabel(details?.establishedRate, 'connections/s', 'connections/second'), note: 'Latest sample' },
       { label: 'Attribution', value: coverage === undefined ? 'On demand' : `${coverage.toFixed(0)}%`, note: coverage === undefined ? 'Diagnostic snapshot' : 'Bounded snapshot' },

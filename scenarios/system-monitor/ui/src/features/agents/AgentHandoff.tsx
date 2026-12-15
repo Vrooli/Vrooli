@@ -1,3 +1,5 @@
+import type { MetricsResponse } from '../../types';
+import { snapshotPrompt } from './snapshotPrompt';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Copy, MessageSquareCode } from 'lucide-react';
@@ -39,7 +41,11 @@ const prompts = {
 
 type Task = keyof typeof prompts;
 
-function HandoffText({ text, task, contextual }: { text: string; task: Task; contextual: boolean }) {
+function HandoffText({ text: original, task, contextual, readings }: {
+  text: string; task: Task; contextual: boolean; readings?: MetricsResponse | null;
+}) {
+  const [snapshot, setSnapshot] = useState<string>();
+  const text = snapshot ?? original;
   const skill = task === 'skill';
   const [status, setStatus] = useState<'idle' | 'pending' | 'copied' | 'manual'>('idle');
   async function copy() {
@@ -53,7 +59,17 @@ function HandoffText({ text, task, contextual }: { text: string; task: Task; con
   }
   return <>
     <DialogBody className="handoff-body">
-      <p className="handoff-guide">{skill
+      {task === 'diagnosis' && (snapshot || readings) && <label className="handoff-snapshot">
+        <input type="checkbox" checked={!!snapshot} disabled={status === 'pending' || (!snapshot && !snapshotPrompt(readings))}
+          onChange={event => {
+            setSnapshot(event.target.checked ? snapshotPrompt(readings) : undefined);
+            setStatus('idle');
+          }} />
+        Use a snapshot without the CLI
+      </label>}
+      <p className="handoff-guide">{snapshot
+        ? 'Review before sharing. Only readings and times are included.'
+        : skill
         ? 'Save as vega-machine-check/SKILL.md in your agent’s skills folder. Ask “Use vega-machine-check before my next build.”'
         : contextual && task === 'plan'
           ? 'Paste this into your coding agent on this machine to recheck the same job. No machine names or logs are included.'
@@ -111,14 +127,17 @@ function focusCurrentTask(group: HTMLDivElement | null) {
 }
 
 interface HandoffProps {
+  readings?: MetricsResponse | null;
   jobCommand?: string;
   storageContext?: boolean;
-  interval?: { start: number; end: number };
+  triggerLabel?: string;
+  interval?: { start: number; end: number; alertAt?: number };
 }
 
-function historyPrompt({ start, end }: NonNullable<HandoffProps['interval']>) {
+function historyPrompt({ start, end, alertAt }: NonNullable<HandoffProps['interval']>) {
   const period = '--start-utc ' + new Date(start).toISOString() + ' --end-utc ' + new Date(end).toISOString();
-  return `Investigate this exact UTC interval on the local machine. Run both read-only queries.
+  const context = alertAt === undefined ? '' : `An alert opened at ${new Date(alertAt).toISOString()}. Check what the samples support around that time. If the interval extends into the future, report partial coverage. Do not infer causation from a top ranking.\n\n`;
+  return context + `Investigate this exact UTC interval on the local machine. Run both read-only queries.
 
 system-monitor metrics process-timeline ${period} --rank cpu_seconds --top 5 --json
 system-monitor metrics process-timeline ${period} --rank rss --top 5 --json
@@ -126,8 +145,9 @@ system-monitor metrics process-timeline ${period} --rank rss --top 5 --json
 Verify the returned bounds and ranking. If the CLI or server cannot confirm the interval, stop and explain the mismatch. Compare sampled CPU time with average resident memory. Report the first and last samples and gaps. Grouped readings and reused PIDs cannot establish an exact culprit. Distinguish resource reservations from measured usage. Suggest one low-risk next check.`;
 }
 
-export function AgentHandoff({ jobCommand, storageContext = false, interval }: HandoffProps) {
+export function AgentHandoff({ readings, jobCommand, storageContext = false, interval, triggerLabel }: HandoffProps) {
   const [page, show] = useState<Task | 'guide' | null>(null);
+  const incident = interval?.alertAt !== undefined;
   const task = page && page !== 'guide' ? page : 'diagnosis';
   const request = jobCommand && task === 'plan'
     ? `Recheck this job on the local machine. Read vrooli capacity usage --json, then run this exact preview.\n\n${jobCommand}\n\n${review}`
@@ -135,8 +155,8 @@ export function AgentHandoff({ jobCommand, storageContext = false, interval }: H
   const text = task === 'skill' ? skill : [scope, request, limits].join('\n\n');
   return <>
     {!jobCommand && !storageContext && !interval && <ActionButton type="button" onClick={() => { show('guide'); }}>Quick start</ActionButton>}
-    <ActionButton type="button" variant="secondary" icon={<MessageSquareCode size={16} />} onClick={() => { show(jobCommand ? 'plan' : storageContext ? 'storage' : 'diagnosis'); }}>
-      {interval ? 'Ask an agent about this hour' : jobCommand ? 'Ask an agent to recheck' : storageContext ? 'Ask an agent about space' : 'Ask a coding agent'}
+    <ActionButton type="button" variant={incident ? 'ghost' : 'secondary'} icon={<MessageSquareCode size={16} />} onClick={() => { show(jobCommand ? 'plan' : storageContext ? 'storage' : 'diagnosis'); }}>
+      {triggerLabel ?? (incident ? 'Ask an agent' : interval ? 'Ask an agent about this hour' : jobCommand ? 'Ask an agent to recheck' : storageContext ? 'Ask an agent about space' : 'Ask a coding agent')}
     </ActionButton>
     <DialogRoot open={page !== null} onOpenChange={open => { if (!open) show(null); }} fullScreenMobile contentClassName="system-monitor-modal system-monitor-modal--sm">
       <DialogContent>
@@ -146,9 +166,9 @@ export function AgentHandoff({ jobCommand, storageContext = false, interval }: H
         {page && (page === 'guide' ? <QuickStart choose={show} /> : <>
           <div ref={focusCurrentTask} className="handoff-options" role="group" aria-label="Agent task">
             {(Object.keys(prompts) as Task[]).map(id => <ActionButton key={id} aria-pressed={task === id}
-              variant={task === id ? 'secondary' : 'ghost'} onClick={() => { show(id); }}>{interval && id === 'diagnosis' ? 'Selected hour' : prompts[id].label}</ActionButton>)}
+              variant={task === id ? 'secondary' : 'ghost'} onClick={() => { show(id); }}>{interval && id === 'diagnosis' ? (incident ? 'Alert' : 'Selected hour') : prompts[id].label}</ActionButton>)}
           </div>
-          <HandoffText key={text} task={task} contextual={!!jobCommand} text={text} />
+          <HandoffText readings={readings} key={text} task={task} contextual={!!jobCommand} text={text} />
         </>)}
       </DialogContent>
     </DialogRoot>

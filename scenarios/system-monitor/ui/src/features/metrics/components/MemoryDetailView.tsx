@@ -89,6 +89,11 @@ export const MemoryDetailView = ({ metrics, detailedMetrics, metricHistory, hist
   const pressureColor = pressureIssue ? undefined : pressure?.level === 'critical' ? 'var(--color-danger)'
     : pressure?.level === 'elevated' ? 'var(--color-warning)' : undefined;
 
+  // Only the detail reading shares the collector snapshot with physical RAM.
+  const gib = 1024 ** 3;
+  const ramAmount = detailUsage.resolvedValue !== null && hostTotal !== undefined && hostTotal > 0
+    ? `${(hostTotal / gib * detailUsage.resolvedValue / 100).toFixed(1)} / ${(hostTotal / gib).toFixed(1)} GiB`
+    : undefined;
   const subhead = detailedMetrics?.timestamp
     ? `Updated ${formatProtoTimestamp(detailedMetrics.timestamp)}`
     : undefined;
@@ -99,7 +104,7 @@ export const MemoryDetailView = ({ metrics, detailedMetrics, metricHistory, hist
       title="Memory"
       icon={<MemoryStick size={22} />}
       headline={<div className="memory-reading">
-        <span>{memoryUsage === null ? memoryUsageIssue ?? 'Utilization not measured' : `${memoryUsage.toFixed(1)}% used`}</span>
+        <span>{memoryUsage === null ? memoryUsageIssue ?? 'Utilization not measured' : ramAmount ?? `${memoryUsage.toFixed(1)}% used`}</span>
         <details className="pressure-sources">
           <summary>Pressure <strong style={{ color: pressureColor }}>{pressureLevel}</strong></summary>
           <div className="pressure-evidence">
@@ -118,7 +123,7 @@ export const MemoryDetailView = ({ metrics, detailedMetrics, metricHistory, hist
       chartSeries={chartSeries}
       historyStatus={historyStatus}
     >
-      <DetailSection key="memory-history" id="memory-history" title="Memory and swap history" initiallyOpen><DetailInstrument label="Memory" value={memoryUsage}>
+      <DetailSection key="memory-history" id="memory-history" placement="trend" initiallyOpen title="Memory and swap history"><DetailInstrument label="Memory" value={memoryUsage}>
           <MetricLineChart
         status={historyStatus}
         seriesLabel="memory"
@@ -133,6 +138,11 @@ export const MemoryDetailView = ({ metrics, detailedMetrics, metricHistory, hist
         valueFormatter={value => `${value.toFixed(1)}%`}
       />
         </DetailInstrument></DetailSection>
+
+      <DetailSection key="memory-consumers" id="memory-consumers" placement="summary" initiallyOpen title="Top memory consumers">
+        <ProcessEvidenceList processes={topProcesses} valueLabel="Resident (MiB)" valueAccessor={process => process.memoryMb} />
+        {Boolean(topProcesses?.length) && <small className="text-muted">Shared pages can appear in more than one process.</small>}
+      </DetailSection>
 
       <DetailSection key="swap-flow" id="swap-flow" title="Swap flow"><SurfaceCard><MetricLineChart
         status={historyStatus}
@@ -259,10 +269,6 @@ export const MemoryDetailView = ({ metrics, detailedMetrics, metricHistory, hist
             : metricStateReason(fragmentation?.maxFreeOrder?.state) ?? 'Fragmentation is not yet measured.'}
         </div>}
       </DetailSection>
-
-      <DetailSection key="memory-consumers" id="memory-consumers" title="Top memory consumers"><SurfaceCard className="flex-col-gap-md">
-        <ProcessEvidenceList processes={topProcesses} valueLabel="Memory (MB)" valueAccessor={process => process.memoryMb} />
-      </SurfaceCard></DetailSection>
 
       <DetailSection key="paging-consumers" id="paging-consumers" title="Top paging consumers"><SurfaceCard className="flex-col-gap-md">
         <ProcessEvidenceList processes={topPagingProcesses} valueLabel="Major faults/sec" valueAccessor={process => process.majorFaultsPerSecond} />

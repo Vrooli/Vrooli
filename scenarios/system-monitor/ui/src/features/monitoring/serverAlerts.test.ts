@@ -36,6 +36,7 @@ describe('toAlertFeed', () => {
       timestamp: '2026-10-07T11:50:00.000Z',
       severity: 'critical',
       category: 'memory_pressure',
+      operatorAck: true,
       message: 'Memory pressure is critical: swap-in 47.0 MiB/s.',
       resolved: false,
       details: 'Escalated to investigation (anomaly_memory_pressure_1)',
@@ -43,6 +44,19 @@ describe('toAlertFeed', () => {
     expect(feed.status).toBe('ready');
     expect(feed.evaluationIntervalSeconds).toBe(20);
     expect(feed.ruleIssues).toEqual([{ ruleId: 'orphaned_agents', status: 'unsupported', reason: 'control plane does not classify orphans yet' }]);
+  });
+
+  it('limits operator acknowledgments to open, unacknowledged conditions outside agent scopes', () => {
+    const base = { type: 'condition', ruleId: 'cpu_usage', openedAt: evaluatedAt };
+    const rows = [
+      { details: { owner_id: 'agent-scope:private' } },
+      { details: { owner: 'agent-scope:private' } },
+      { ruleId: 'owner_action_age' }, { ackedAt: evaluatedAt }, { resolvedAt: evaluatedAt }, { type: 'event' },
+    ];
+    const response = create(ListAlertsResponseSchema, {
+      alerts: rows.map((row, i) => create(AlertSchema, { ...base, id: String(i), ...row })),
+    });
+    expect(toAlertFeed(response).alerts.some(a => a.operatorAck)).toBe(false);
   });
 
   it('keeps the warning severity the evaluator emits', () => {

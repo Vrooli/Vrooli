@@ -92,7 +92,7 @@ describe('health segment', () => {
 
   it('falls back to the maintenance state when the processor flag is absent', () => {
     indicator({ healthStatus: { status: 'healthy', maintenance_state: 'inactive' } });
-    expect(screen.getByRole('button', { name: 'Monitoring inactive. Activate monitoring' })).toHaveTextContent('Inactive');
+    expect(screen.getByRole('button', { name: 'Start monitoring' })).toHaveTextContent('Start monitoring');
   });
 
   it('opens the detail popover from the lamp half of the segment', () => {

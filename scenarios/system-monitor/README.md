@@ -30,10 +30,11 @@ offers `overview`, `metrics`, `investigations`, `reports`, `settings`,
 
 ## Start with this machine
 
-On **Overview**, choose **Quick start** for guided checks. To work with an
-agent, choose **Ask a coding agent** and copy a slowdown or job fit prompt.
-Paste it into a coding agent on this machine with access to the Vrooli and
-system-monitor CLIs. The **Skill** option packages both checks as SKILL.md.
+On **Overview**, choose **Quick start** for guided checks. Under **Ask a coding
+agent**, select **Slowdown** and **Use a snapshot without the CLI** to review
+timestamped readings before copying. For a live investigation, storage check or
+job preview, use the local CLIs. **Skill** downloads the reusable instructions.
+See [the first-run guide](docs/QUICKSTART.md) for setup and privacy details.
 
 | Question | Open |
 |---|---|

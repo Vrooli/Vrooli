@@ -258,37 +258,47 @@ func (h *MetricsHandler) HandleGetCurrentMetrics(w http.ResponseWriter, r *http.
 // other target surfaces. The local machine is implicit; Bridge nodes are
 // listed from the durable registry with freshness already computed by Bridge.
 func (h *MetricsHandler) HandleGetMachines(w http.ResponseWriter, r *http.Request) {
-	if h.bridge == nil {
-		http.Error(w, "Bridge client is unavailable", http.StatusServiceUnavailable)
-		return
+	w.Header().Set("Cache-Control", "private, no-store")
+	// The local host is authoritative even without a Bridge installation.
+	// Distinguish incomplete discovery from a verified empty remote registry.
+	local := machineView{ID: "", Name: "This machine", OS: runtimeOS(), Arch: runtimeArch(), Online: true, HeartbeatFresh: true, Dispatchable: true, Status: "local"}
+	var nodes []*registryv1.Node
+	local.RemoteUnavailable = h.bridge == nil
+	if h.bridge != nil {
+		var err error
+		nodes, err = h.bridge.List(r.Context(), 5*time.Second)
+		local.RemoteUnavailable = err != nil
 	}
-	nodes, err := h.bridge.List(r.Context(), 5*time.Second)
-	if err != nil {
-		h.handleNodeClientError(w, r, err)
+	if local.RemoteUnavailable {
+		_ = httputil.JSON(w, []machineView{local})
 		return
 	}
 	var rentals map[string]*fleetRental
-	w.Header().Set("Cache-Control", "private, no-store")
-	if r.URL.Query().Get("view") == "fleet" && len(nodes) > 0 {
+	fleet := r.URL.Query().Get("view") == "fleet"
+	if fleet && len(nodes) > 0 {
 		rentals = h.rentals.read(r, nodes)
 	}
-	result := make([]machineView, 0, len(nodes)+1)
-	result = append(result, machineView{ID: "", Name: "This machine", OS: runtimeOS(), Arch: runtimeArch(), Online: true, HeartbeatFresh: true, Dispatchable: true, Status: "local"})
+	result := make([]machineView, 1, len(nodes)+1)
+	result[0] = local
 	for _, node := range nodes {
 		if node == nil {
 			continue
 		}
 		level, summary := grantSummary(node.GetScopes())
+		binding := comparisonBinding(node)
+		term, unavailable := rentalView(rentals, node.Id, binding, fleet)
 		result = append(result, machineView{
-			Rental: rentals[node.GetId()], ID: node.GetId(), Name: firstNonEmpty(node.GetName(), node.GetId()), OS: node.GetOs(), Arch: node.GetArch(),
+			Rental: term, RentalUnavailable: unavailable, ID: node.GetId(), Name: firstNonEmpty(node.GetName(), node.GetId()), OS: node.GetOs(), Arch: node.GetArch(),
 			Online: node.GetOnline(), HeartbeatFresh: node.GetHeartbeatFresh(), HeartbeatAgeSeconds: heartbeatAge(node),
-			Dispatchable: node.GetDispatchable(), Status: node.GetStatus().String(), ComparisonBinding: comparisonBinding(node), GrantLevel: level, Grant: summary, Scopes: append([]string(nil), node.GetScopes()...), Readiness: nodeReadiness(node),
+			Dispatchable: node.GetDispatchable(), Status: node.GetStatus().String(), ComparisonBinding: binding, GrantLevel: level, Grant: summary, Scopes: append([]string(nil), node.GetScopes()...), Readiness: nodeReadiness(node),
 		})
 	}
 	_ = httputil.JSON(w, result)
 }
 
 type machineView struct {
+	RemoteUnavailable bool         `json:"remote_unavailable,omitempty"`
+	RentalUnavailable bool         `json:"rental_unavailable,omitempty"`
 	Rental            *fleetRental `json:"rental,omitempty"`
 	GrantLevel        string       `json:"grant_level,omitempty"`
 	ComparisonBinding string       `json:"comparison_binding,omitempty"`

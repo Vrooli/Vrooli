@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Activity, Loader2 } from 'lucide-react';
+import { Activity, Loader2, Play } from 'lucide-react';
 import type { SystemHealthStatus } from '../../features/monitoring/model';
 import { healthPresentation } from '../../features/monitoring/healthPresentation';
 import { ActionButton } from './ActionButton';
@@ -151,14 +151,15 @@ export const StatusIndicator = ({
         onClick={() => { void handleToggle(); }}
         type="button"
         aria-pressed={isActive}
-        aria-label={isActive === undefined ? 'Monitoring state unavailable' : isActive ? 'Monitoring active. Pause monitoring' : 'Monitoring inactive. Activate monitoring'}
-        title={isActive === undefined ? 'Monitoring state unavailable' : isActive ? 'Pause monitoring' : 'Activate monitoring'}
+        aria-label={isActive === undefined ? 'Monitoring state unavailable' : isActive ? 'Monitoring active. Pause monitoring' : 'Start monitoring'}
+        title={isActive === undefined ? 'Monitoring state unavailable' : isActive ? 'Pause monitoring' : 'Start monitoring'}
         disabled={isLoading || isToggling || isActive === undefined}
       >
         {isToggling
           ? <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+          : isActive === false ? <Play size={14} aria-hidden="true" />
           : <Activity size={14} aria-hidden="true" />}
-        <span className="hdr-label">{isActive === undefined ? 'Unknown' : isActive ? 'Active' : 'Inactive'}</span>
+        <span className="hdr-label">{isActive === undefined ? 'Unknown' : isActive ? 'Active' : 'Start monitoring'}</span>
       </ActionButton>
     </div>
   );

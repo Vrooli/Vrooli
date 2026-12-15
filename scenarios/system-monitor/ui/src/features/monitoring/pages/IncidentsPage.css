@@ -48,3 +48,9 @@
 .incident-contributors ul { list-style: none; margin: .65rem 0; padding: 0; }
 .incident-contributors li { display: flex; justify-content: space-between; gap: .65rem; padding: .85rem 0; border-top: 1px solid var(--color-border); }
 .incident-contributors li div:last-child { text-align: right; font-variant-numeric: tabular-nums; color: var(--color-primary); font-size: .9rem; }
+
+.incident-evidence { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .75rem; }
+.incident-log-link { display: inline-flex; align-items: center; min-height: 2rem; font-size: .8rem; color: var(--color-primary); }
+.incident-ack { flex: 1 0 100%; font-size: .88rem; color: var(--color-text); line-height: 1.45; }
+.incident-ack p { margin: .5rem 0; }
+.incident-ack button { max-width: 100%; }

@@ -12,34 +12,28 @@ import (
 // GPUCollector adapts shared host inventory GPU facts into system-monitor metrics.
 type GPUCollector struct {
 	BaseCollector
-	snapshots        SnapshotProvider
-	refreshProcesses func(context.Context, hostinventory.Snapshot) (hostinventory.Snapshot, error)
+	snapshots SnapshotProvider
+}
+
+type liveGPUProvider struct{}
+
+func (liveGPUProvider) Snapshot(ctx context.Context) (hostinventory.Snapshot, error) {
+	return hostinventory.SystemCollector().CollectNvidiaTelemetry(ctx)
 }
 
 // NewGPUCollector constructs a GPU collector. The collector is disabled when the
 // shared host inventory reports no NVIDIA probe tool.
 func NewGPUCollector() *GPUCollector {
 	collector := &GPUCollector{
-		BaseCollector:    NewBaseCollector("gpu", 15*time.Second),
-		snapshots:        defaultSnapshotProvider(),
-		refreshProcesses: hostinventory.RefreshNvidiaGPUProcesses,
+		BaseCollector: NewBaseCollector("gpu", 15*time.Second),
+		snapshots:     liveGPUProvider{},
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	snapshot, err := hostinventory.Collect(ctx)
-	if err != nil || !snapshot.RuntimeTools["nvidia-smi"].Present {
+	if _, err := hostinventory.SystemCollector().Commands.LookPath("nvidia-smi"); err != nil {
 		collector.SetEnabled(false)
 	}
 
 	return collector
-}
-
-// SetSnapshotProvider injects the shared host-inventory provider.
-func (c *GPUCollector) SetSnapshotProvider(p SnapshotProvider) {
-	if p != nil {
-		c.snapshots = p
-	}
 }
 
 // Collect retrieves GPU metrics. When no GPUs are present, the collector emits an
@@ -81,15 +75,6 @@ func (c *GPUCollector) Collect(ctx context.Context) (*MetricData, error) {
 			return &MetricData{CollectorName: c.GetName(), Timestamp: observedAt, Type: "gpu", Values: values, Tags: map[string]string{"source": "hostinventory/nvidia_gpu"}}, nil
 		}
 		return nil, err
-	}
-	// The shared host inventory intentionally caches stable device facts. GPU
-	// process occupancy changes much faster, so refresh just that bounded probe
-	// before attributing VRAM to process-timeline owners or evaluating placement.
-	if c.refreshProcesses != nil {
-		snapshot, err = c.refreshProcesses(ctx, snapshot)
-		if err != nil {
-			return nil, err
-		}
 	}
 	devices, summary, driverVersion, primaryModel := adaptGPUInventory(snapshot)
 	if summary.DeviceCount == 0 {

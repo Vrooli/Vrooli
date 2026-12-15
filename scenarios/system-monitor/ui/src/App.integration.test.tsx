@@ -2,9 +2,11 @@
 import { act, fireEvent, render, screen, waitFor, cleanup, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App, { LazyActionFallback } from './App';
+import * as shellScroll from './shared/dom/appShellScroll';
 import { revealWorkspace } from './shared/dom/revealWorkspace';
 import { LOADING_INDICATOR_DELAY_MS } from './shared/asyncPresentation';
-import { fromJson } from '@bufbuild/protobuf';
+import { GetCapacityConsumersResponseSchema } from './shared/api/proto-contracts/capacity';
+import { create, fromJson } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { GraphSchema } from '@vrooli/proto-types/system-monitor/v1/devicegraph/devicegraph_pb';
 import type { Alert } from './types';
@@ -217,7 +219,7 @@ function installFixtures() {
   mocks.fetchCapacityUsage.mockResolvedValue({ success: true, observedAt: '', since: '', quietHours: '23:00-07:00', zone: 'UTC', utcOffsetSeconds: 0, pools: [], admissions: [] });
   mocks.fetchCapacityQueue.mockResolvedValue({ success: true, observedAt: '', waiting: [], running: [], finished: [] });
   mocks.fetchCapacityFootprints.mockResolvedValue([]);
-  mocks.fetchCapacityConsumers.mockResolvedValue({ success: true, observedAt: '', windowSeconds: 1, sort: 'memory', units: 0, claiming: 0, totalMemoryBytes: 0n, totalCpuMillis: 0n, totalTasks: 0n, consumers: [] });
+  mocks.fetchCapacityConsumers.mockResolvedValue(create(GetCapacityConsumersResponseSchema, { success: true, windowSeconds: 1, sort: 'memory' }));
   mocks.fetchCapacityPolicy.mockResolvedValue([]);
   mocks.setCapacityPolicy.mockResolvedValue([]);
   mocks.fetchUnits.mockResolvedValue({ available: true, units: ['systemd'] });
@@ -410,6 +412,23 @@ describe('App production surfaces', () => {
     expect(screen.queryByRole('region', { name: 'Originating condition' })).not.toBeInTheDocument();
   }, 15000);
 
+  it('centers the logs link on each individual incident', async () => {
+    window.history.replaceState({}, '', '/incidents');
+    const cpu: Alert = { id: 'cpu-critical', category: 'cpu_usage', severity: 'critical', message: 'CPU elevated', timestamp: '2026-02-02T00:00:00Z', resolved: false };
+    const memory: Alert = { ...cpu, id: 'memory-warning', category: 'memory_pressure', severity: 'warning', message: 'Memory elevated', timestamp: '2026-02-02T00:01:00Z' };
+    mocks.useServerAlerts.mockReturnValue({ alerts: [memory, cpu], feed: { status: 'error', error: 'offline', ruleIssues: [] } });
+    render(<App />);
+    for (const alert of [cpu, memory]) {
+      const link = await screen.findByRole('link', { name: 'Logs around alert · ' + alert.message }, { timeout: 5000 });
+      if (!(link instanceof HTMLAnchorElement)) throw new Error("Missing incident link");
+      const url = new URL(link.href);
+      expect(url.pathname).toBe('/logs');
+      const since = Date.parse(url.searchParams.get('since') ?? '');
+      const until = Date.parse(url.searchParams.get('until') ?? '');
+      expect((since + until) / 2).toBe(Date.parse(alert.timestamp));
+    }
+  }, 15000);
+
   it('offers one alert-list path to the highest-severity last-known condition', async () => {
     const cpu: Alert = { id: 'cpu-critical', category: 'cpu_usage', severity: 'critical', message: 'CPU elevated', timestamp: '2026-02-02T00:00:00Z', resolved: false };
     const memory: Alert = { id: 'memory-warning', category: 'memory_pressure', severity: 'warning', message: 'Memory elevated', timestamp: '2026-02-02T00:01:00Z', resolved: false };
@@ -589,10 +608,10 @@ describe('App production surfaces', () => {
     mocks.useSystemMonitor.mockReturnValue({ ...current, metricHistory: { ...history, windowStart: '2026-02-01T23:00:00Z' }, subsystemErrors: { history: { error: 'timeline unavailable' } }, refresh });
     render(<App />);
     await screen.findByTestId('system-monitor-dashboard', {}, { timeout: 5000 });
-    expect(await screen.findByText('Showing last successful readings')).toBeInTheDocument();
+    expect(await screen.findByText('Readings may be out of date')).toBeInTheDocument();
     expect(screen.getByText('Could not refresh metric history.')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Failure details'));
-    expect(screen.getByText(/timeline unavailable.*Last successful values remain visible/)).toBeInTheDocument();
+    expect(screen.getByText(/timeline unavailable.*Previous values may be out of date/)).toBeInTheDocument();
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Retry' })); });
     expect(refresh).toHaveBeenCalledOnce();
   });
@@ -661,24 +680,19 @@ describe('App production surfaces', () => {
   });
 
   it('opens the ownership workspace at the existing process section', async () => {
-    const scroll = vi.fn();
-    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
-    HTMLElement.prototype.scrollIntoView = scroll;
+    const scroll = vi.spyOn(shellScroll, 'revealInMain');
     render(<App />);
     await screen.findByTestId('system-monitor-dashboard', {}, { timeout: 15_000 });
     fireEvent.click(await screen.findByRole('link', { name: 'Top processes' }, { timeout: 5000 }));
     const destination = await screen.findByLabelText('Process monitor', {}, { timeout: 10_000 });
     expect(destination).toHaveAttribute('tabindex', '-1');
     await waitFor(() => { expect(destination).toHaveFocus(); });
-    await waitFor(() => { expect(scroll).toHaveBeenCalled(); });
-    if (original) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', original);
-    else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    await waitFor(() => { expect(scroll).toHaveBeenCalledWith(destination); });
+    scroll.mockRestore();
   });
 
   it('opens CPU and memory investigation fragments on direct load', async () => {
-    const scroll = vi.fn();
-    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
-    HTMLElement.prototype.scrollIntoView = scroll;
+    const scroll = vi.spyOn(shellScroll, 'revealInMain');
     try {
       for (const [path, section] of [
         ['/metrics/cpu#process-monitor', 'process-monitor'],
@@ -689,38 +703,38 @@ describe('App production surfaces', () => {
         render(<App />);
         const destination = await screen.findByLabelText(section === 'process-monitor' ? 'Process monitor' : 'Top memory consumers', {}, { timeout: 10_000 });
         await waitFor(() => { expect(destination).toHaveFocus(); });
-        await waitFor(() => { expect(scroll).toHaveBeenCalled(); });
+        await waitFor(() => { expect(scroll).toHaveBeenCalledWith(destination); });
         scroll.mockClear();
       }
     } finally {
-      if (original) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', original);
-      else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+      scroll.mockRestore();
     }
   }, 15000);
 
   it('keeps a delayed workspace visible until the user takes control', async () => {
     const target = document.createElement('section');
-    target.scrollIntoView = vi.fn();
     target.getBoundingClientRect = () => new DOMRect(0, window.innerHeight + 100, 0, 0);
-    document.body.appendChild(target);
-    const scrollIntoView = vi.fn();
-    target.scrollIntoView = scrollIntoView;
+    const main = document.createElement('main');
+    main.id = 'vega-main';
+    document.body.appendChild(main);
+    main.appendChild(target);
+    const scrollMain = vi.spyOn(main, 'scrollTop', 'set');
     const stop = revealWorkspace(() => target);
-    await waitFor(() => { expect(scrollIntoView).toHaveBeenCalledTimes(1); });
+    await waitFor(() => { expect(scrollMain).toHaveBeenCalledTimes(1); });
     const unrelated = document.createElement('div');
     document.body.appendChild(unrelated);
     unrelated.appendChild(document.createElement('p'));
     await new Promise(resolve => setTimeout(resolve, 50));
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollMain).toHaveBeenCalledTimes(1);
     unrelated.remove();
     target.appendChild(document.createElement('p'));
-    await waitFor(() => { expect(scrollIntoView).toHaveBeenCalledTimes(2); });
+    await waitFor(() => { expect(scrollMain).toHaveBeenCalledTimes(2); });
     window.dispatchEvent(new Event('wheel'));
     target.appendChild(document.createElement('p'));
     await new Promise(resolve => setTimeout(resolve, 50));
-    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    expect(scrollMain).toHaveBeenCalledTimes(2);
     stop();
-    target.remove();
+    main.remove();
   });
 
   it('opens a phone detail disclosure before revealing a deep-linked section', async () => {
@@ -739,7 +753,6 @@ describe('App production surfaces', () => {
   it('focuses a delayed keyboard destination without reclaiming focus after user input', async () => {
     const target = document.createElement('section');
     target.tabIndex = -1;
-    target.scrollIntoView = vi.fn();
     let mounted = false;
     const stop = revealWorkspace(() => mounted ? target : null, true);
     document.body.appendChild(target);
@@ -1043,6 +1056,20 @@ describe('App production surfaces', () => {
     expect(await screen.findByRole('heading', { name: 'Checks incomplete' })).toBeInTheDocument();
     fireEvent.click(screen.getByText('Why?'));
     expect(screen.getByText(/monitoring processor status is stale/)).toBeInTheDocument();
+  });
+
+  it('keeps one retry and source diagnostics when a detail page loses its connection', async () => {
+    window.history.replaceState({}, '', '/metrics/memory');
+    const error = { error: 'connection interrupted' };
+    mocks.useSystemMonitor.mockReturnValue({
+      ...mocks.useSystemMonitor(), isStale: true,
+      subsystemErrors: { metrics: error, history: error, detailedMetrics: error },
+    });
+    render(<App />);
+    expect(await screen.findByText('Failure details')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Retry$/ })).toHaveLength(1);
+    expect(screen.queryByText('Updates delayed')).toBeNull();
+    expect(screen.queryByText('Refresh now')).toBeNull();
   });
 
   it('keeps the global stale notice and refresh action after removing duplicate overview labels', async () => {

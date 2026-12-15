@@ -7,3 +7,5 @@ The installed @rive-app/canvas 2.55.1 package supplies both JavaScript and WASM.
 ResourceFocus owns the exact reading, warning line, text and SVG. The optional canvas is clipped to the same percentage. The signal artboard has a Motion state machine with a single legacy Boolean input named active for elevated speed. Retire this adapter when an authored data-bound export replaces the archive. No motion event changes monitoring or authorizes an action.
 
 Use the gauge motion control in Tools or Controls to disable playback. A fresh launch with ?motion=off starts without requesting motion assets. Reduced motion, forced colors, unavailable integrity checking and failed loads preserve the independent SVG. Re-entering the viewport or remounting the page retries failed loads.
+
+Visible ambient playback rests on its last frame after 15 seconds without interaction. Pointer, keyboard, wheel, focus, resize and transitions into or out of elevated status resume it. The DOM reading, SVG arc, clipping mask and sampling remain live. The renderer uses one inactivity timer. Hidden, covered and reduced-motion views still release the player.

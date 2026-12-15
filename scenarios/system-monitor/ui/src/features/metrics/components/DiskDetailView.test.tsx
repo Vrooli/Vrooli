@@ -100,7 +100,7 @@ describe('DiskDetailView', () => {
     expect(Array.from(document.querySelectorAll('[data-detail-section]')).slice(0, 3).map(section => section.getAttribute('data-detail-section')))
       .toEqual(['disk-usage-history', 'mounted-volumes', 'disk-io-history']);
     expect(document.querySelector('[data-detail-section="disk-usage-history"] details')).toHaveAttribute('open');
-    expect(document.querySelector('[data-detail-section="mounted-volumes"] details')).not.toHaveAttribute('open');
+    expect(document.querySelector('[data-detail-section="mounted-volumes"] details')).toHaveAttribute('open');
     expect(await screen.findByText('Volumes · 3')).toBeInTheDocument();
     expect(screen.getByTestId('chart')).toBeVisible();
     expect(screen.getAllByText('1 chart points')).toHaveLength(1);

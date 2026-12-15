@@ -37,7 +37,7 @@ export function MetricSourceFailureNotice({ failures, onRetry }: MetricSourceFai
   return (
     <Alert
       tone={hasUnavailableSource ? 'danger' : 'warning'}
-      title={hasUnavailableSource ? 'Some readings unavailable' : 'Showing last successful readings'}
+      title={hasUnavailableSource ? 'Some readings unavailable' : 'Readings may be out of date'}
       descriptionAs="div"
       description={(
         <>
@@ -48,7 +48,7 @@ export function MetricSourceFailureNotice({ failures, onRetry }: MetricSourceFai
               {failures.map(({ source, message, hasPreviousData }) => (
                 <li key={source}>
                   <strong>{source}:</strong> {message} {hasPreviousData
-                    ? 'Last successful values remain visible.'
+                    ? 'Previous values may be out of date.'
                     : 'No successful reading is available yet.'}
                 </li>
               ))}

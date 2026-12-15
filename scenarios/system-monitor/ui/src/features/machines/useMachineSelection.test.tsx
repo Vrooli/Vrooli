@@ -21,6 +21,21 @@ const deferred = <T,>() => {
 describe('useMachineSelection', () => {
   afterEach(() => { vi.useRealTimers(); });
 
+  it('keeps only local evidence while Bridge is unavailable and recovers on retry', async () => {
+    const local = { ...machine(''), remote_unavailable: true };
+    fetchMachines.mockReset().mockResolvedValueOnce([local, machine('node-a')])
+      .mockResolvedValueOnce([machine(''), machine('node-a')]);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <MemoryRouter initialEntries={['/fleet?machine=node-a']}>{children}</MemoryRouter>
+    );
+    const { result } = renderHook(useMachineSelection, { wrapper });
+    await waitFor(() => expect(result.current.discovery).toBe('error'));
+    expect(result.current.machines).toEqual([local]);
+    expect(result.current.selectedMachine).toBeUndefined();
+    act(() => { result.current.retryDiscovery(); });
+    await waitFor(() => expect(result.current.selectedMachine?.id).toBe('node-a'));
+  });
+
   it('keeps the URL as scope and ignores inventory responses from a superseded retry', async () => {
     const first = deferred<Machine[]>();
     const second = deferred<Machine[]>();
@@ -55,6 +70,20 @@ describe('useMachineSelection', () => {
     expect(result.current.location.pathname).toBe('/logs');
     expect(result.current.location.search).toBe('?range=1h');
     expect(result.current.location.hash).toBe('#diagnostics');
+  });
+
+  it.each([
+    ['/metrics/disk', 'disk_mount=%2Fprivate&disk_depth=4&disk_files=true'],
+    ['/logs', 'unit=a&unit=b&grep=private&boot=previous&cursor=private'],
+  ])('clears host-specific requests when switching from a remote %s link', (path, query) => {
+    fetchMachines.mockReset().mockReturnValue(new Promise(() => {}));
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <MemoryRouter initialEntries={[`${path}?machine=node-a&${query}&range=1h&motion=off`]}>{children}</MemoryRouter>
+    );
+    const { result } = renderHook(() => ({ selection: useMachineSelection(), location: useLocation() }), { wrapper });
+    act(() => { result.current.selection.selectMachine(''); });
+    expect(result.current.location.search).toBe('?range=1h&motion=off');
+    expect(result.current.location.pathname).toBe(path);
   });
 
   it('preserves an unverified requested machine when inventory lookup fails', async () => {

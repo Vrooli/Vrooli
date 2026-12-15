@@ -42,7 +42,6 @@ interface MetricDetailData {
   metricHistory: MetricHistory | null;
   historyError: APIError | null;
   processError: APIError | null;
-  currentFailures: MetricSourceFailure[];
   detailFailures: MetricSourceFailure[];
 }
 

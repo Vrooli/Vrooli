@@ -18,6 +18,7 @@ export interface PressureContributor {
 export interface Alert {
   pressure?: { observedAt: string; contributors: PressureContributor[] };
   acknowledged?: boolean;
+  operatorAck?: boolean;
   sourceAlertId?: string;
   id: string;
   timestamp: string;

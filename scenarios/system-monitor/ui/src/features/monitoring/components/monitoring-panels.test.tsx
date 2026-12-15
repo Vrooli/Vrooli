@@ -274,7 +274,7 @@ describe('monitoring panels', () => {
     rerender(<InfrastructureMonitor state={{ kind: 'stale', data, message: 'collector offline' }} isExpanded onToggle={vi.fn()} onRetry={onRetry} />);
     expect(screen.getByText('db-last-good')).toBeInTheDocument();
     expect(screen.getByText('Stale', { selector: '.monitoring-tone' })).toHaveAttribute('title', 'Last known risk: low');
-    expect(screen.getByText(/Last successful values remain visible/)).toBeInTheDocument();
+    expect(screen.getByText(/Previous values may be out of date/)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'db-last-good health: Stale' })).toHaveAttribute('data-tone', 'unknown');
 
     rerender(<InfrastructureMonitor state={{ kind: 'current', data }} isExpanded onToggle={vi.fn()} onRetry={onRetry} />);

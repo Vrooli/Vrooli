@@ -53,3 +53,31 @@ it('uses wall time when a suspended page returns', () => {
   fireEvent(document, new Event('visibilitychange'));
   expect(screen.getByText('Cleanup overdue')).toBeVisible();
 });
+
+it('groups only verified rates across pages without merging currencies, tax bases or owner estimates', () => {
+  const machines = Array.from({ length: 6 }, (_, i) => machine(String(i), 7200));
+  Object.assign(machines[1]?.rental ?? {}, { currency: 'JPY' });
+  Object.assign(machines[2]?.rental ?? {}, { tax_basis: 'tax-inclusive' });
+  Object.assign(machines[3]?.rental ?? {}, { provider: 'adopted-vps' });
+  Object.assign(machines[4] ?? {}, { heartbeat_fresh: false });
+  const { rerender } = renderWithProviders(fleet(machines));
+  const summary = screen.getByRole('region', { name: 'Linked monthly estimates' });
+  expect(summary).toHaveTextContent('5 linked machines');
+  expect(summary.querySelectorAll('dd')).toHaveLength(4);
+  expect(summary).toHaveTextContent(/EUR\s*11.00/);
+  expect(summary).toHaveTextContent(/JPY\s*550/);
+  rerender(fleet(machines.slice(0, 1)));
+  expect(screen.queryByRole('region', { name: 'Linked monthly estimates' })).toBeNull();
+});
+
+it('keeps a missed lookup visible alongside partial estimates and removes it after recovery', () => {
+  const first = machine('A', 7200);
+  const second = machine('B', 7200);
+  const third = machine('C', 7200);
+  const { rerender } = renderWithProviders(fleet([first, second, { ...third, rental: undefined, rental_unavailable: true }]));
+  expect(screen.getByText(/Partial monthly estimates/)).toBeVisible();
+  expect(screen.getByText(/rates or cleanup dates for C/)).toBeVisible();
+  rerender(fleet([first, second, third]));
+  expect(screen.queryByText(/Partial monthly estimates/)).toBeNull();
+  expect(screen.queryByText(/rates or cleanup dates/)).toBeNull();
+});

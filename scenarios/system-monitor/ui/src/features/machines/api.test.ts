@@ -34,8 +34,11 @@ describe('fleet rental terms', () => {
   const machine = { id: 'mini', name: 'Mini', status: 'online', online: true, heartbeat_fresh: true, dispatchable: true };
   const rental = { provider: 'hetzner', region: 'fsn1', currency: 'EUR', monthly_minor: 599, tax_basis: 'pre-tax',
     price_observed_at: '2025-10-31T12:00:00Z', cleanup_due_at: '2025-11-01T12:00:00Z' };
+  it('rejects duplicate route identities even with different labels', () => {
+    expect(() => parseMachineList([machine, { ...machine, name: 'Other' }])).toThrow('duplicate IDs');
+  });
   it('keeps a scheduled deadline only for a managed rental', () => {
-    const [managed, linked] = parseMachineList([{ ...machine, rental }, { ...machine, rental: { ...rental, provider: 'adopted-vps' } }]);
+    const [managed, linked] = parseMachineList([{ ...machine, rental }, { ...machine, id: 'second', rental: { ...rental, provider: 'adopted-vps' } }]);
     expect(managed?.rental).toEqual(rental);
     expect(linked?.rental?.monthly_minor).toBe(599);
     expect(linked?.rental?.cleanup_due_at).toBeUndefined();
@@ -44,10 +47,14 @@ describe('fleet rental terms', () => {
   it('preserves DigitalOcean terms only with a verified cleanup deadline', () => {
     const terms = { ...rental, provider: 'digitalocean', region: 'nyc3', currency: 'USD' };
     const [active, incomplete] = parseMachineList([
-      { ...machine, rental: terms }, { ...machine, rental: { ...terms, cleanup_due_at: undefined } },
+      { ...machine, rental: terms }, { ...machine, id: 'second', rental: { ...terms, cleanup_due_at: undefined } },
     ]);
     expect(active?.rental).toEqual(terms);
     expect(incomplete?.rental).toBeUndefined();
+    expect(incomplete?.rental_unavailable).toBe(true);
+    const [unavailable] = parseMachineList([{ ...machine, rental: terms, rental_unavailable: true }]);
+    expect(unavailable?.rental_unavailable).toBe(true);
+    expect(unavailable?.rental).toBeUndefined();
   });
   it('leaves monitoring usable when cost or deadline evidence is ambiguous', () => {
     for (const change of [{ monthly_minor: 0 }, { monthly_minor: 2.1 }, { currency: '$' }, { cleanup_due_at: 'unknown' },

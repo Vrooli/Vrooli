@@ -5,6 +5,7 @@ package services
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -90,13 +91,16 @@ func NewAlertService(cfg *config.Config, repo repository.AlertRepository, opts .
 		cooldown = cfg.Alerts.CooldownMinutes
 	}
 	s := &AlertService{
-		logger:     logx.Default(),
-		config:     cfg,
-		repo:       repo,
-		clock:      RealClock{},
-		httpClient: &http.Client{Timeout: 10 * time.Second},
-		cooldown:   time.Duration(cooldown) * time.Minute,
-		cooldowns:  make(map[string]time.Time),
+		logger: logx.Default(),
+		config: cfg,
+		repo:   repo,
+		clock:  RealClock{},
+		httpClient: &http.Client{
+			Timeout:       10 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+		cooldown:  time.Duration(cooldown) * time.Minute,
+		cooldowns: make(map[string]time.Time),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -108,7 +112,7 @@ func NewAlertService(cfg *config.Config, repo repository.AlertRepository, opts .
 func (s *AlertService) CreateAlert(ctx context.Context, alert *models.Alert) error {
 	// Generate ID if not set
 	if alert.ID == "" {
-		alert.ID = fmt.Sprintf("alert_%d", s.clock.Now().Unix())
+		alert.ID = "alert_" + rand.Text()
 	}
 
 	// Check cooldown
@@ -157,10 +161,19 @@ func (s *AlertService) NotifyTransition(ctx context.Context, alert *models.Alert
 		category = "alert.investigation"
 	}
 	if (transition == AlertTransitionOpened || transition == AlertTransitionOccurred) && s.shouldNotify(alert) {
+		// Snapshot only the external contract before the evaluator resumes.
+		// Never share mutable evidence or send operator notes and command lines.
+		snapshot := models.Alert{ID: alert.ID, Type: alert.Type, Severity: alert.Severity,
+			MetricName: alert.MetricName, MetricValue: alert.MetricValue, Timestamp: alert.Timestamp,
+			Message: alert.MetricName + " alert " + string(transition)}
+		if alert.ResolvedAt != nil {
+			resolved := *alert.ResolvedAt
+			snapshot.ResolvedAt = &resolved
+		}
 		s.notificationWG.Add(1)
 		go func() {
 			defer s.notificationWG.Done()
-			s.sendNotifications(alert)
+			s.sendNotifications(&snapshot)
 		}()
 	}
 	if category == "" {
@@ -248,6 +261,9 @@ func (s *AlertService) shouldNotify(alert *models.Alert) bool {
 	if s == nil || s.config == nil || alert == nil {
 		return false
 	}
+	if !s.config.Alerts.EnableEmail && (!s.config.Alerts.EnableWebhooks || s.config.Alerts.WebhookURL == "") {
+		return false
+	}
 	severity, ok := map[string]int{"low": 1, "warning": 2, "medium": 2, "high": 3, "critical": 4}[alert.Severity]
 	if !ok {
 		severity = 1
@@ -275,19 +291,21 @@ func (s *AlertService) sendWebhook(alert *models.Alert) {
 	}
 	req, err := http.NewRequest(http.MethodPost, s.config.Alerts.WebhookURL, bytes.NewReader(data))
 	if err != nil {
-		s.logger.Error("failed to create webhook request", "error", err)
+		s.logger.Error("invalid webhook configuration", "alert_id", alert.ID)
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
-		s.logger.Error("failed to send webhook", "error", err, "alert_id", alert.ID)
+		s.logger.Error("webhook delivery unconfirmed", "alert_id", alert.ID)
 		return
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode >= http.StatusBadRequest {
-		s.logger.Warn("webhook returned error status", "status_code", resp.StatusCode, "alert_id", alert.ID)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		s.logger.Warn("webhook rejected", "status_code", resp.StatusCode, "alert_id", alert.ID)
+		return
 	}
+	s.logger.Info("webhook accepted", "status_code", resp.StatusCode, "alert_id", alert.ID)
 }
 
 func alertNotificationCategory(alert *models.Alert) string {
@@ -343,7 +361,7 @@ func (s *AlertService) SendAnomaly(ctx context.Context, anomaly *models.Anomaly)
 func (s *AlertService) SendThresholdViolation(ctx context.Context, violation *models.ThresholdViolation) error {
 	resolvedAt := violation.Timestamp
 	alert := &models.Alert{
-		ID:          fmt.Sprintf("alert_threshold_%s_%d", violation.MetricName, s.clock.Now().Unix()),
+		ID:          "alert_threshold_" + violation.MetricName + "_" + rand.Text(),
 		Type:        "threshold_violation",
 		Severity:    violation.Severity,
 		Message:     fmt.Sprintf("%s threshold violated: %.2f (threshold: %.2f)", violation.MetricName, violation.CurrentValue, violation.ThresholdValue),

@@ -33,6 +33,7 @@ export interface MetricDetailLayoutProps {
 }
 
 export interface DetailSectionProps {
+  placement?: 'trend' | 'summary';
   id: string;
   title: string;
   /** Keep recovery or other time-critical evidence visible on initial entry. */
@@ -43,7 +44,7 @@ export interface DetailSectionProps {
 
 const PhoneDetailContext = createContext(false);
 
-export function DetailSection({ id, title, initiallyOpen = false, onOpenChange, children }: DetailSectionProps) {
+export function DetailSection({ id, title, placement, initiallyOpen = false, onOpenChange, children }: DetailSectionProps) {
   const phone = useContext(PhoneDetailContext);
   const Icon = id.includes('history') ? ChartNoAxesCombined
     : ['memory-consumers', 'paging-consumers', 'cpu-attribution', 'ownership', 'process-monitor'].includes(id) ? ListTree
@@ -51,6 +52,7 @@ export function DetailSection({ id, title, initiallyOpen = false, onOpenChange, 
   return (
     <section
       data-detail-section={id}
+      data-placement={placement}
       data-testid={`detail-section-${id}`}
       data-detail-title={title}
       className={`detail-layout-section min-w-0${phone ? ' metric-detail-phone-section' : ''}`}
@@ -446,7 +448,7 @@ export const MetricLineChart = ({
         const stroke = solo ? `url(#${id}-spectrum)` : line.color;
         return (
           <g key={line.dataKey}>
-            {solo ? <SignalArea id={id} width={1000} baseline={272} color={line.color} area={area} /> : <>
+            {solo ? <SignalArea id={id} width={1000} color={line.color} area={area} /> : <>
               <defs>
                 <linearGradient id={`${id}-wash`} x1="0" y1="0" x2="0" y2="1">
                   <stop stopColor={line.color} stopOpacity=".12" />

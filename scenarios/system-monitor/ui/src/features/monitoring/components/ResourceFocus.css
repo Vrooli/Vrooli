@@ -1,5 +1,5 @@
 .resource-focus {
-  --focus-stroke: 3;
+  --focus-stroke: 2.2;
   display: grid;
   min-width: 0;
   container: instrument / inline-size;

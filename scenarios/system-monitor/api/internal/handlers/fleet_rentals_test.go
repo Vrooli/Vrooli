@@ -53,6 +53,10 @@ func TestFleetTermsBoundToSessionAndEnrollment(t *testing.T) {
 	if got == nil || got.MonthlyMinor != 599 || got.CleanupDue == nil {
 		t.Fatal("missing approved terms")
 	}
+	duplicate := &registry.Node{Id: node.Id, EnrollmentGeneration: 1}
+	if reader.read(r, []*registry.Node{duplicate, node, node}) != nil || calls.Load() != 1 {
+		t.Fatal("ambiguous node ID caused a billing read")
+	}
 	node.EnrollmentGeneration++
 	if reader.read(r, nodes)["mini"] != nil {
 		t.Fatal("price from previous enrollment")
@@ -61,5 +65,23 @@ func TestFleetTermsBoundToSessionAndEnrollment(t *testing.T) {
 	nodes = nodes[:1]
 	if reader.read(r, nodes) != nil || calls.Load() != 2 {
 		t.Fatal("unreachable node caused a billing read")
+	}
+}
+
+func TestRentalViewDistinguishesMissingEvidence(t *testing.T) {
+	if _, missing := rentalView(nil, "host", "binding", true); !missing {
+		t.Fatal("failed lookup appeared complete")
+	}
+	if _, missing := rentalView(map[string]*fleetRental{}, "host", "binding", true); missing {
+		t.Fatal("successful empty lookup marked unavailable")
+	}
+	if _, missing := rentalView(map[string]*fleetRental{"host": nil}, "host", "binding", true); !missing {
+		t.Fatal("ambiguous terms appeared complete")
+	}
+	if _, missing := rentalView(nil, "host", "binding", false); missing {
+		t.Fatal("ordinary discovery reported rental failure")
+	}
+	if term, missing := rentalView(map[string]*fleetRental{"host": {}}, "host", "", true); term != nil || missing {
+		t.Fatal("unbound host showed rental information")
 	}
 }

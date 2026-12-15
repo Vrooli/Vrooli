@@ -2,14 +2,14 @@
   "$schema": "../../../.vrooli/schemas/scenario-ui-manifest.schema.json",
   "schemaVersion": "2.0.0",
   "title": "System Monitor UI manifest",
-  "description": "Declares the production React entry and its RCL-owned application shell.",
+  "description": "Declares the Vega navigation frame and its closest library archetype.",
   "targets": ["react-vite"],
   "idiom": "react-typescript",
   "shell": {
     "archetype": "navigated-console",
     "asset": "AppShell",
-    "entry": "ui/src/App.tsx",
-    "export": "default"
+    "entry": "ui/src/shared/components/VegaShell.tsx",
+    "export": "VegaShell"
   },
   "contract": {
     "kind": "scenario-ui",
@@ -19,7 +19,7 @@
   "slots": {
     "layout-shell": {
       "dir": "ui/src",
-      "description": "The application entry composes RCL AppShell with route-owned feature surfaces.",
+      "description": "VegaShell composes the shared machine controls and route-owned feature surfaces.",
       "multiFile": true
     }
   }

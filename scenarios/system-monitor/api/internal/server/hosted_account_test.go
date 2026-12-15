@@ -40,5 +40,5 @@ func TestVegaOwner(t *testing.T) {
 func TestVegaAccountInterop(t *testing.T) {
 	t.Setenv("VEGA_HOSTED_ACCOUNT_SOURCE", "system-monitor-one")
 	t.Setenv("VEGA_HOSTED_ORIGIN", "https://vega.example")
-	hostedtest.CheckInstallation(t, vegaInstallation(), vegaHuman(), "vega-fixture", "vega-machine")
+	hostedtest.CheckInstallation(t, vegaInstallation(), vegaHuman(), "vega-machine")
 }

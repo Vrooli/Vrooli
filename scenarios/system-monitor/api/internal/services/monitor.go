@@ -32,6 +32,7 @@ type MonitorService struct {
 	infra          infrastructure.Provider
 	clock          Clock
 	active         bool
+	activated      chan struct{}
 	metricInterval time.Duration // live baseline collection interval (mu-protected)
 	lastRun        map[string]time.Time
 	mu             sync.RWMutex
@@ -138,6 +139,7 @@ func NewMonitorService(cfg *config.Config, repo repository.MetricsRepository, in
 		infra:                  infra,
 		clock:                  RealClock{},
 		active:                 true,
+		activated:              make(chan struct{}, 1),
 		metricInterval:         baseInterval,
 		lastRun:                make(map[string]time.Time),
 		lastCollectorDurations: make(map[string]time.Duration),
@@ -211,7 +213,6 @@ func (s *MonitorService) registerCollectors() {
 	s.collectors.Register(deviceGraph)
 	if gpuCollector := collectors.NewGPUCollector(); gpuCollector.IsEnabled() && s.collectionProfile != CollectionProfileLowPower {
 		configureCollectorProfile(gpuCollector, s.collectionProfile, "gpu")
-		gpuCollector.SetSnapshotProvider(s.snapshots)
 		s.collectors.Register(gpuCollector)
 	}
 }
@@ -312,6 +313,12 @@ func (s *MonitorService) DeviceGraphs() collectors.DeviceGraphProvider { return 
 func (s *MonitorService) SetActive(active bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if active && !s.active && s.loopDone != nil {
+		select {
+		case s.activated <- struct{}{}:
+		default:
+		}
+	}
 	s.active = active
 }
 
@@ -360,17 +367,20 @@ func (s *MonitorService) EffectiveCollectionInterval() time.Duration {
 // collectionLoop continuously collects metrics. The tick interval is recomputed
 // each cycle so live settings changes take effect without a restart.
 func (s *MonitorService) collectionLoop(ctx context.Context) {
-	for {
+	// Prime the snapshot asynchronously on start. The normal cadence and last-run
+	// checks still govern every collector, including after a quick restart.
+	for ctx.Err() == nil {
+		if s.IsActive() {
+			s.collectMetrics()
+		}
 		timer := time.NewTimer(s.collectionTickInterval())
 		select {
 		case <-ctx.Done():
 			timer.Stop()
 			return
+		case <-s.activated:
+			timer.Stop()
 		case <-timer.C:
-			if !s.IsActive() {
-				continue
-			}
-			s.collectMetrics()
 		}
 	}
 }

@@ -161,6 +161,9 @@ it('promotes an explicitly checked alternative only while its binding is current
   }]} />;
   const { rerender } = render(view('v1'));
   fireEvent.click(screen.getByText('Check fit'));
+  expect(await screen.findByText(/Insufficient RAM/)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Compare a linked machine/ }));
+  expect(screen.getByLabelText('Machine')).toHaveFocus();
   fireEvent.change(await screen.findByLabelText('Machine'), {target:{value:'mini'}});
   expect(await screen.findByText(/Review rental prices/)).toHaveAttribute("href", "/rent-compute#job?cpuMillis=2000&memoryMib=8192");
   fireEvent.click(screen.getByText('Check Mini'));

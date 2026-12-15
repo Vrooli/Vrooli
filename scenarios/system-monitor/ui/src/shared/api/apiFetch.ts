@@ -452,6 +452,10 @@ function buildConnectCall(rawPath: string, options?: RequestInit): ConnectCall |
       break;
   }
 
+  const acknowledgment = path.match(/^\/alerts\/([^/]+)\/acknowledge$/);
+  if (method === 'POST' && acknowledgment?.[1]) {
+    return { procedure: `${alerts}/AcknowledgeAlert`, body: { id: decodeURIComponent(acknowledgment[1]) }, unwrap: identity };
+  }
   let match = path.match(/^\/reports\/([^/]+)$/);
   if (match?.[1]) {
     return { procedure: `${reports}/GetReport`, body: { id: decodeURIComponent(match[1]) }, unwrap: identity };

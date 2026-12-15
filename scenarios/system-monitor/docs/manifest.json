@@ -239,6 +239,18 @@
           "completion": "required"
         },
         {
+          "path": "internal/VEGA-ROUTES.md",
+          "docType": "guide",
+          "title": "Vega routes and agent checks",
+          "aliases": ["vega-routes", "vega-machine-check"],
+          "description": "Machine scope, local snapshots, read-only agent prompts and job previews.",
+          "audience": ["operators", "developers", "agents"],
+          "canonicalFor": ["vega-navigation", "vega-agent-handoff"],
+          "maturity": "active",
+          "requiredBy": ["implemented"],
+          "completion": "required"
+        },
+        {
           "path": "internal/SEAMS.md",
           "docType": "seams",
           "title": "Seams & Architecture Boundaries",

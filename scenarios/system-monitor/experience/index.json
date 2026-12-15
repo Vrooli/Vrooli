@@ -7,7 +7,7 @@
   },
   "schemaVersion": "1.0.0",
   "scenario": "system-monitor",
-  "description": "Vega full-redesign experience contract; current target: docs/internal/DESIGN-ADOPTION.md. Existing routes remain subject to current implementation evidence.",
+  "description": "Vega machine health, incident review and capacity planning. Route ownership and retained links are documented in docs/internal/VEGA-ROUTES.md.",
   "pages": [
     {
       "id": "dashboard",
@@ -60,7 +60,7 @@
     {
       "id": "capacity",
       "path": "pages/capacity.json",
-      "title": "Capacity",
+      "title": "Plan",
       "status": "active"
     },
     {
@@ -68,6 +68,36 @@
       "path": "pages/scripts.json",
       "title": "Scripts",
       "status": "active"
+    },
+    {
+      "id": "workloads",
+      "path": "pages/workloads.json",
+      "status": "active",
+      "title": "Workloads"
+    },
+    {
+      "id": "history",
+      "path": "pages/history.json",
+      "status": "active",
+      "title": "History"
+    },
+    {
+      "id": "incidents",
+      "path": "pages/incidents.json",
+      "status": "active",
+      "title": "Incidents"
+    },
+    {
+      "id": "fleet",
+      "path": "pages/fleet.json",
+      "status": "active",
+      "title": "Your fleet"
+    },
+    {
+      "id": "reports",
+      "path": "pages/reports.json",
+      "status": "active",
+      "title": "Reports"
     }
   ]
 }

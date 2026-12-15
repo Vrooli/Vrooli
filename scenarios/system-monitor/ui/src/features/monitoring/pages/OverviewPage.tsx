@@ -1,3 +1,4 @@
+import { MonitoringWelcome } from '../components/MonitoringWelcome';
 import { ProcessSnapshot } from '../components/ProcessSnapshot';
 import { ResourceFocus } from '../components/ResourceFocus';
 import { AgentHandoff } from '../../agents/AgentHandoff';
@@ -68,6 +69,7 @@ export interface OverviewPageData {
 }
 
 export interface OverviewPageActions {
+  startMonitoring?: () => Promise<void>;
   refresh: () => Promise<void>;
   refreshDeviceGraph: () => Promise<void>;
   refreshInfrastructure: () => Promise<void>;
@@ -146,6 +148,14 @@ export function OverviewPage({ data, actions }: OverviewPageProps) {
     || alerts.feed.ruleIssues.length > 0
     || alerts.feed.status === 'error'
   );
+  // An empty, inactive local monitor has no values to plot. Preserve the
+  // dashboard on pause, on errors and for links to diagnostic workspaces.
+  if (actions.startMonitoring && !id && !remote && !paused && !activeWorkspace && !showAlertPanel
+    && processorActive === false && !processorStale && !isStale && !errors.metrics && !errors.history && !errors.deviceGraph && !errors.infrastructure
+    && ![metrics?.cpu, metrics?.memory, metrics?.gpu, metrics?.disk, metrics?.networkBandwidthIn].some(value => value?.state?.case === 'measured')
+    && ![metricHistory?.cpu, metricHistory?.memory, metricHistory?.gpu, metricHistory?.diskUsage, metricHistory?.networkBandwidthIn].some(series => series?.length)) {
+    return <MonitoringWelcome start={actions.startMonitoring} checking={processorLoading} />;
+  }
   const infrastructureState = errors.infrastructure
     ? infrastructureData
       ? { kind: 'stale' as const, data: infrastructureData, message: errors.infrastructure }
@@ -158,7 +168,7 @@ export function OverviewPage({ data, actions }: OverviewPageProps) {
     <>
       <OverviewAssessment
           key={id || 'local'}
-          help={!remote && !id ? <AgentHandoff /> : undefined}
+          help={!remote && !id ? <AgentHandoff readings={paused || isStale || errors.metrics || processorActive === false ? null : metrics} /> : undefined}
           metrics={metrics}
           metricsError={errors.metrics}
           alerts={serverAlerts}

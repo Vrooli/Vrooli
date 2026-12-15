@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -560,5 +561,17 @@ func TestTimelineChartPreservesTypedStateAndOnlyRequestedRates(t *testing.T) {
 				t.Fatalf("rates=%v", nic)
 			}
 		})
+	}
+}
+
+func TestMachinesPreserveLocalWhenBridgeUnavailable(t *testing.T) {
+	h := &MetricsHandler{bridge: nodereach.New(nodereach.Config{ResolveBridgeURL: func(context.Context) (string, error) { return "", fmt.Errorf("no bridge") }})}
+	for _, path := range []string{"/api/v1/machines", "/api/v1/machines?view=fleet"} {
+		w := httptest.NewRecorder()
+		h.HandleGetMachines(w, httptest.NewRequest(http.MethodGet, path, nil))
+		var rows []machineView
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &rows) != nil || len(rows) != 1 || rows[0].ID != "" || !rows[0].Online || !rows[0].RemoteUnavailable || rows[0].Rental != nil {
+			t.Fatalf("unexpected partial inventory %d %s", w.Code, w.Body.String())
+		}
 	}
 }

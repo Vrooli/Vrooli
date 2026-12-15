@@ -1,3 +1,4 @@
+import { distinguishMachines } from './presence';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { Machine } from '../../types';
@@ -16,7 +17,13 @@ export function useMachineSelection() {
     selectedMachineID, fleet, Boolean(selectedMachineID) || location.pathname === '/plan' || fleet,
   );
   const selectMachine = useCallback((machineID: string) => {
+    if (machineID === selectedMachineID) return;
+    // Only presentation choices travel between hosts. A disk scan or log
+    // query from a deep link must never be replayed on a different machine.
     const next = new URLSearchParams(location.search);
+    for (const key of Array.from(next.keys())) {
+      if (!['machine', 'range', 'motion', 'period', 'packets'].includes(key)) next.delete(key);
+    }
     if (machineID) next.set('machine', machineID);
     else next.delete('machine');
     const search = next.toString();
@@ -25,7 +32,7 @@ export function useMachineSelection() {
       search: search ? `?${search}` : '',
       hash: location.hash,
     });
-  }, [location.hash, location.pathname, location.search, navigate]);
+  }, [location.hash, location.pathname, location.search, navigate, selectedMachineID]);
   return {
     selectedMachineID,
     selectedMachine: state === 'ready' ? machines.find(machine => machine.id === selectedMachineID) : undefined,
@@ -55,8 +62,9 @@ export function useMachineInventory(selectedMachineID: string, fleet: boolean, w
         setDiscovery('error');
         return;
       }
-      setMachines(result.value);
-      setDiscovery('ready');
+      const localOnly = result.value.find(machine => !machine.id && machine.remote_unavailable);
+      setMachines(localOnly ? [localOnly] : distinguishMachines(result.value));
+      setDiscovery(localOnly ? 'error' : 'ready');
     }).catch(() => {
       if (current) { setVerifiedScope(scope); setDiscovery('error'); }
     });

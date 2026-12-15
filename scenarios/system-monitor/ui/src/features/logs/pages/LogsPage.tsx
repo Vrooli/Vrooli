@@ -44,14 +44,20 @@ export const clearLogsRouteSnapshot = () => { routeSnapshot = undefined; };
 
 export const LogsPage = () => {
   const { range, paused: globalPaused } = useTimeRange();
-  const [restored] = useState(() => routeSnapshot?.range.since === range.since && routeSnapshot.range.until === range.until ? routeSnapshot : undefined);
-  const [urlQuery] = useState<LogQueryState>(() => ({
-    ...initialState,
-    filters: routeSnapshot && !restored
-      ? { ...emptyFilters, since: range.since, until: range.until }
-      : filtersFromLogUrl(window.location.search),
-  }));
-  const [rangeReset] = useState(() => !!routeSnapshot && !restored);
+  const [{ restored, urlQuery, rangeReset }] = useState(() => {
+    const filters = filtersFromLogUrl(window.location.search);
+    // A linked time window takes precedence over the previous reader and its cursor.
+    const requested = logUrlWithFilters('', '', filters);
+    const linked = Boolean(requested) &&
+      (!routeSnapshot || requested !== logUrlWithFilters('', '', routeSnapshot.query.filters));
+    const rangeReset = !linked && !!routeSnapshot &&
+      (routeSnapshot.range.since !== range.since || routeSnapshot.range.until !== range.until);
+    return {
+      restored: linked || rangeReset ? undefined : routeSnapshot,
+      rangeReset,
+      urlQuery: { ...initialState, filters: rangeReset ? { ...emptyFilters, since: range.since, until: range.until } : filters },
+    };
+  });
   const [previousPause] = useState(() => routeSnapshot?.paused ?? false);
   const query = useLogQuery(range, restored?.query ?? urlQuery, !!restored?.query);
   const [units, setUnits] = useState<string[]>([]);

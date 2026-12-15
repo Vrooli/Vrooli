@@ -1,3 +1,4 @@
+import { SavedForecast } from '../components/SavedForecast';
 import { useSearchParams } from 'react-router-dom';
 import { HourlyHistory } from '../components/HourlyHistory';
 import { JobFitCheck, type MachineOptions } from "../components/JobFitCheck";
@@ -74,7 +75,7 @@ export const CapacityPage = (options: MachineOptions) => {
           {busy ? 'Refreshing…' : 'Refresh'}
         </ActionButton>
       </header>
-      <JobFitCheck pools={insights.usageError ? [] : pools} {...options} gpus={overview?.gpus ?? []} />
+      <JobFitCheck observedAt={usage?.observedAt} pools={insights.usageError ? [] : pools} {...options} gpus={overview?.gpus ?? []} />
 
       {(readAt || clockNote) && <p className="text-xs text-muted page-context">
         {readAt && <>Usage snapshot · {readAt}</>}
@@ -287,6 +288,7 @@ export function HistoryPage() {
         description={error + (usage ? ' Showing the last successful reading.' : '')} />}
       {loading && !usage && <LoadingSkeleton variant="list" count={2} label="Loading usage history" />}
       {usage && <>
+        <SavedForecast pool={usage.pools.find(p => p.resourceKind === 'ram')} observedAt={usage.observedAt} />
         {period === 'day' ? <HourlyHistory pools={usage.pools} observedAt={usage.observedAt} /> : (
         <SurfaceCard className="record-card record-card--lead">
           <div className="record-heading">

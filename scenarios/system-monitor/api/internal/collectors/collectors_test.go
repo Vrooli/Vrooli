@@ -599,19 +599,19 @@ func TestGPUCollectorRefreshesDynamicProcessOccupancyBeforeProjection(t *testing
 	at := time.Date(2026, 12, 4, 18, 0, 0, 0, time.UTC)
 	collector := &GPUCollector{
 		BaseCollector: NewBaseCollector("gpu", time.Second),
-		snapshots: fixedHostSnapshot{snapshot: hostinventory.Snapshot{
-			GPUs:         []hostinventory.GPU{{Index: 0, UUID: "GPU-test", Name: "test", VRAMBytes: 8 << 30, Source: "nvidia-smi", UtilizationStatus: "measured", MemoryUtilizationStatus: "measured", VRAMTotalStatus: "measured", VRAMUsedStatus: "measured"}},
-			RuntimeTools: map[string]hostinventory.Tool{"nvidia-smi": {Present: true}},
-			FieldProvenance: map[string]hostinventory.Provenance{
-				"gpus": {ObservedAt: at},
-			},
-		}},
-		refreshProcesses: func(_ context.Context, snapshot hostinventory.Snapshot) (hostinventory.Snapshot, error) {
+		snapshots: gpuSnapshotProviderFunc(func(context.Context) (hostinventory.Snapshot, error) {
+			snapshot := hostinventory.Snapshot{
+				GPUs:         []hostinventory.GPU{{Index: 0, UUID: "GPU-test", Name: "test", VRAMBytes: 8 << 30, Source: "nvidia-smi", UtilizationStatus: "measured", MemoryUtilizationStatus: "measured", VRAMTotalStatus: "measured", VRAMUsedStatus: "measured"}},
+				RuntimeTools: map[string]hostinventory.Tool{"nvidia-smi": {Present: true}},
+				FieldProvenance: map[string]hostinventory.Provenance{
+					"gpus": {ObservedAt: at},
+				},
+			}
 			snapshot.GPUProcesses = []hostinventory.GPUProcess{{GPUIndex: 0, GPUUUID: "GPU-test", PID: 42, ProcessName: "sd-cli", UsedBytes: 256 << 20}}
 			snapshot.ProbeStatuses = map[string]string{"nvidia_gpu_processes": "ok", "nvidia_gpu": "ok"}
-			snapshot.FieldProvenance = map[string]hostinventory.Provenance{"gpu_processes": {ObservedAt: at}}
+			snapshot.FieldProvenance["gpu_processes"] = hostinventory.Provenance{ObservedAt: at}
 			return snapshot, nil
-		},
+		}),
 	}
 	data, err := collector.Collect(context.Background())
 	if err != nil {

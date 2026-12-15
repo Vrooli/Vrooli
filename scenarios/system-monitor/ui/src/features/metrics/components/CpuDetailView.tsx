@@ -94,7 +94,7 @@ export const CpuDetailView = ({ metrics, detailedMetrics, detailedMetricsError, 
       chartSeries={chartSeries}
       historyStatus={historyStatus}
     >
-      <DetailSection key="usage-history" id="usage-history" title="Usage history" initiallyOpen><DetailInstrument label="CPU" value={cpuUsage}>
+      <DetailSection key="usage-history" id="usage-history" placement="trend" initiallyOpen title="Usage history"><DetailInstrument label="CPU" value={cpuUsage}>
           <MetricLineChart
         status={historyStatus}
 
@@ -108,8 +108,7 @@ export const CpuDetailView = ({ metrics, detailedMetrics, detailedMetricsError, 
       />
         </DetailInstrument></DetailSection>
 
-      <DetailSection key="cpu-attribution" id="cpu-attribution" title="Top CPU consumers" initiallyOpen><SurfaceCard className="flex-col-gap-md" data-testid="cpu-attribution-panel">
-        <div className="card-subtitle">Ranked by measured CPU use</div>
+      <DetailSection key="cpu-attribution" id="cpu-attribution" placement="summary" initiallyOpen title="Top CPU consumers"><div className="flex-col-gap-sm" data-testid="cpu-attribution-panel">
         <ProcessEvidenceList
           processes={measuredCPUProcesses}
           valueLabel="CPU %"
@@ -128,7 +127,7 @@ export const CpuDetailView = ({ metrics, detailedMetrics, detailedMetricsError, 
           <ProcessEvidenceList processes={topCPUSecondsProcesses} valueLabel="CPU seconds" valueAccessor={processCpuSeconds} />
         </details>
         {!processUnavailableReason && <Link className="cpu-history-link" to="/history?period=day">Compare processes by hour →</Link>}
-      </SurfaceCard></DetailSection>
+      </div></DetailSection>
 
       <DetailSection key="process-monitor" id="process-monitor" title="Process monitor"><SurfaceCard>
         <ProcessMonitor

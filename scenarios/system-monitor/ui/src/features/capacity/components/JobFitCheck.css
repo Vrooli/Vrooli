@@ -21,7 +21,7 @@
 .job-fit__answer { display: grid; gap: 1rem; overflow-wrap: anywhere; scroll-margin-top: 6rem; }
 .job-fit__answer:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; border-radius: 1rem; }
 .job-fit__answer > button { justify-self: start; }
-.job-fit .job-fit__decision, .job-fit .job-fit__requirements, .job-fit .job-fit__options {
+.job-fit .job-fit__decision, .job-fit .job-fit__requirements, .job-fit .job-fit__options, .job-fit .job-fit__choices {
   padding: clamp(.95rem, 2.6cqi, 1.6rem); border-radius: 1.25rem; min-width: 0;
 }
 .job-fit .job-fit__decision {
@@ -35,7 +35,7 @@
 .job-fit__free:empty { display: none; }
 .job-fit__free dt, .job-fit__options time { font-size: .8rem; }
 .job-fit__free dd { margin: .25rem 0 0; font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.job-fit__options h4 { font-size: 1.05rem; margin: 0 0 .25rem; }
+.job-fit__choices h4, .job-fit__options h4 { font-size: 1.05rem; margin: 0 0 .25rem; }
 .job-fit__options p { margin-top: .55rem; }
 .job-fit form { display: grid; gap: 1rem; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 .job-fit__wide { grid-column: 1/-1; min-width: 0; }
@@ -85,3 +85,14 @@
 .job-fit__missing { margin-top: .65rem; }
 .job-fit__missing summary { padding-block: .75rem; color: var(--color-text-secondary); font-size: .875rem; cursor: pointer; }
 .job-fit__missing .job-windows { margin-top: 0; }
+.job-fit__choices > :is(button, a) {
+  display: flex; align-items: center; gap: .8rem; background: none; border: none;
+  width: 100%; padding: .85rem 0; color: var(--color-text-heading); text-align: start;
+  font: inherit; font-size: .93rem; cursor: pointer; text-decoration: none;
+}
+.job-fit__choices > :is(button, a) + :is(button, a) { border-top: 1px solid var(--color-border); }
+.job-fit__choices > :is(button, a):hover { color: var(--color-primary); }
+.job-fit__choices > :is(button, a) > svg { width: 1.15rem; flex: none; color: var(--color-primary); }
+.job-fit__choices small { display: inline-flex; align-items: center; gap: .25rem; margin-inline-start: auto; white-space: nowrap; color: var(--color-text-secondary); }
+.job-fit__choices small svg { width: .95rem; height: .95rem; }
+.job-fit__choices p { font-size: .81rem; }

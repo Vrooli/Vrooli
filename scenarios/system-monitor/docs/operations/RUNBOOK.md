@@ -65,21 +65,24 @@ system-monitor settings update --metric-interval 10   # example settings edit
 system-monitor maintenance retention preview --days 90
 ```
 
-## Backup Posture
+## Vega desktop update and recovery
 
-Treat the metrics history as tiered when deciding what to back up:
+1. Record the installed artifact digest, the selected machine and a known history interval privately. Record open incident IDs and any pending Compute Manager request references. Keep the previous installer. Verify the replacement against the checksum from the trusted distribution channel.
+2. Use the normal Quit action and wait for Vega to exit. Forcing the process to stop can lose recent preferences even when the database survives. Pause retention and compaction work during the backup. Copy the stopped profile to private storage, including database sidecars and preferences. The bundled Linux profile stores the database under `runtime/storage/data/vrooli/system-monitor/system-monitor.db`. A managed scenario uses its routed data root. Keep a separate SQLite backup if the database must be copied while open.
+3. Verify the backup independently. With the SQLite CLI available, run `sqlite3 -readonly "$BACKUP_DB" 'PRAGMA quick_check;'` on the copy and require `ok`. Keep historical observations intact until recovery checks pass. Pruning and vacuuming are separate maintenance operations.
+4. Launch the replacement against the same profile. Verify the selected machine, monitoring state, a known observation interval, an open incident and a saved preference. Confirm that the expected build loaded. Check pending rentals through Compute Manager using the existing reference. Never resubmit an order to test recovery.
+5. If the update is interrupted or these checks fail, quit Vega and preserve a second copy of the affected profile for diagnosis. Test the previous binary on a private copy before reverting. If the schema is incompatible, use the verified pre-update backup with the prior binary and separately reconcile newer evidence. Restoring local history cannot undo provider activity.
+6. After recovery, check current provider receipts and the original observations again. Keep rollout on hold for a missing incident, a changed machine, a duplicate order or an unresolved provider result.
 
-- **Recent metrics (within the retention window):** useful and worth backing up.
-  They power `/api/v1/metrics/current` and `/api/v1/metrics/timeline` and recent
-  investigations.
-- **Stale, high-frequency metrics (older than the retention window):** low value
-  and effectively reconstructable noise. Prune and compact *before* backup so
-  `system-monitor.db` backup payload reflects meaningful data, not abandoned
-  history.
+## Support diagnostics
 
-Recommended pre-backup sequence: preview retention → apply retention → compact →
-back up. This keeps Data Backup Manager from treating gigabytes of stale metrics
-as meaningful payload.
+For a managed instance, confirm the CLI targets the affected installation. This projection allows only service status and collection flags through.
+
+```bash
+system-monitor health --json | jq -e '{version,status,readiness,processor_active,metrics_connected:.dependencies.metrics_collection.connected}'
+```
+
+For an isolated desktop, use the status control in the header tools menu. Report the platform, app version, affected screen, approximate time and the smallest repeatable sequence. Check screenshots for machine names, service addresses, paths, usernames, prompts, process names, billing references and account details before sharing. Keep the full profile, session files, raw telemetry, SQLite databases and logs private. Never attach credentials.
 
 ## Disk Pressure: Detection and Escalation
 
@@ -239,3 +242,35 @@ payload carries `fill_rate_bytes_per_hour`, `hot_writers`, and `trigger`.
 
 Use `storage-manager storage writers --top 10 --json` to inspect persisted
 writer snapshots. The storage-manager recovery controller owns deletion.
+
+## Recover an interrupted Vega session
+
+1. Confirm the selected machine and account before acting. Reopen Incidents and check the alert time, resource, severity and acknowledgement. Acknowledgement leaves the alert active until the condition clears.
+2. For a rental, open Account → Rental requests → Find a previous request. Use the original reference. A lost response can follow a successful order. Keep new orders and destructive retries on hold until the provider and receipt agree.
+3. In an authorized local session, the equivalent read-only lookups are `compute-manager instance spend-receipt <original-request-key>` and `compute-manager instance release-receipt <original-release-key>`. Keep keys private. A pending or ambiguous response, a missing local record, a disconnected account or an unreachable machine leaves the charge unresolved. Check the provider's resource list and billing record for the same target. Escalate conflicting records to the account owner.
+4. Preserve the latest databases and journals before recovery. Use the owning service's consistent snapshot procedure. Keep restored copies isolated from real credentials and workers until the last known transactions and later provider activity have been reconciled. Rolling back local storage cannot undo an external order.
+5. For support, send only the app version, operating system, UTC time range, affected screen, visible status category and reproduction steps. Remove account and machine identifiers, reference keys, command lines, paths, access tokens, provider URLs and notification contents. Keep raw databases, screenshots and logs local.
+
+### Local recovery drill
+
+Run these commands from the repository root. They create temporary databases and use a simulated provider and Bridge.
+
+```sh
+(cd scenarios/system-monitor/api && go test ./internal/repository/sqlite -count=1 -run 'TestAlertCheckpoint|TestEnsureProcessRollupColumnsMigratesExistingStore')
+(cd scenarios/compute-manager/api && go test ./handlers/instance -count=1 -run 'TestManaged(Acquire|Enrollment)|TestReleaseRestart|TestRequestToDestroy|TestReviewTracksExactOwner')
+```
+
+Expect the restored alert to retain its acknowledgement, the existing spend receipt to identify the same instance, and recovery to issue no duplicate create, enrollment or destroy. The lost release response should remain ambiguous. These checks do not verify an external invoice or a packaged application downgrade.
+
+### Trace an optional webhook
+
+Use the alert ID to correlate a persisted finding with service logs. An enabled direct webhook sends a single POST for a qualifying opening or threshold event. Notification Hub manages its own channels separately.
+
+| Service log | Meaning |
+| --- | --- |
+| `webhook accepted` | The configured receiver returned HTTP 2xx. Human acknowledgement remains separate. |
+| `webhook rejected` | Check the status code. Configure the final URL directly because Vega does not follow redirects. |
+| `webhook delivery unconfirmed` | Check the receiver before retrying manually. A lost response can follow a successful delivery. |
+| `invalid webhook configuration` | Check the endpoint configuration locally. Keep secret URLs out of support exports. |
+
+Receivers should treat IDs as opaque. The `system_alert` envelope retains system name and timestamp. Its alert includes ID, type, severity, metric name and value, timestamp, resolution time when present and a generated summary. Integrations that parsed free text or diagnostic details should retrieve evidence locally by ID. The original message and evidence stay in the incident record.

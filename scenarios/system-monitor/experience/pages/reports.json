@@ -1,0 +1,55 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "reports",
+    "title": "Reports",
+    "routes": [
+      "/reports"
+    ],
+    "purpose": "Review generated diagnostic reports and request daily or weekly reports.",
+    "prd_refs": [
+      "OT-P0-006"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Distinguish previously generated reports from a new generation request."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "The operator opens this route on the local machine."
+    }
+  ],
+  "elements": [
+    {
+      "id": "page-heading",
+      "role": "heading",
+      "name": "Reports"
+    }
+  ],
+  "claims": [
+    {
+      "id": "route-identity",
+      "type": "element-present",
+      "statement": "The Reports heading identifies the destination.",
+      "tier": "machine",
+      "elements": [
+        "page-heading"
+      ],
+      "states": [
+        "default"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "page-heading": {
+        "selector": "#reports-panel-title"
+      }
+    }
+  }
+}

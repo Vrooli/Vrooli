@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { revealInMain } from '../dom/appShellScroll';
+import { useMemo, type ReactNode } from 'react';
 import { Button } from '@vrooli/react-component-library/Button/2';
 import { Badge } from '@vrooli/react-component-library/Badge/1';
 import { StatusBadge } from '@vrooli/react-component-library/StatusBadge/1';
@@ -16,6 +17,7 @@ interface AlertPanelProps {
   viewPaused?: boolean;
   nowMs?: number;
   onInspectOther?: () => void;
+  renderEvidence?: (alert: Alert, revalidated: boolean) => ReactNode;
   onRefresh?: () => void;
 }
 
@@ -39,9 +41,12 @@ const inspectLabel = (target: CardType): string => ({
   network: 'network',
 })[target];
 
-const degradedMessage = (feed?: AlertFeed): string => {
+const degradedMessage = (feed: AlertFeed | undefined, current: boolean, staleCount: number): string => {
   if (feed?.status === 'error') return 'Alert check failed · showing last known results';
-  if (feed?.ruleIssues.length) return 'Some checks unavailable · showing last known alerts';
+  if (current && feed?.ruleIssues.length) {
+    if (!staleCount) return 'Some checks unavailable · displayed alerts are current';
+    return 'Some checks unavailable · ' + String(staleCount) + ' last known';
+  }
   return 'Evaluation is stale · showing last known alerts · not revalidated';
 };
 
@@ -59,9 +64,16 @@ function alertAge(timestamp: string | undefined, nowMs: number) {
   };
 }
 
-export const AlertPanel = ({ alerts, feed, onInspect, onInspectOther, onRefresh, viewPaused = false, nowMs = Date.now() }: AlertPanelProps) => {
-  const degraded = Boolean(feed && (feed.ruleIssues.length > 0 || !isAlertEvaluationCurrent(feed, nowMs)));
+export const AlertPanel = ({ alerts, feed, onInspect, onInspectOther, renderEvidence, onRefresh, viewPaused = false, nowMs = Date.now() }: AlertPanelProps) => {
+  const current = !viewPaused && isAlertEvaluationCurrent(feed, nowMs);
+  const degraded = Boolean(feed && (feed.ruleIssues.length > 0 || !current));
   const ranked = useMemo(() => rankActiveAlerts(alerts), [alerts]);
+  const staleCount = degraded ? ranked.filter(a => !current || feed?.ruleIssues.some(issue => issue.ruleId === a.category)).length : 0;
+  const countLabel = staleCount === 0
+    ? `${String(ranked.length)} active ${ranked.length === 1 ? 'alert' : 'alerts'}`
+    : staleCount === ranked.length
+      ? `${String(staleCount)} last known ${staleCount === 1 ? 'alert' : 'alerts'}; current count unavailable`
+      : `${String(ranked.length - staleCount)} current, ${String(staleCount)} last known`;
   const hasDiagnostics = Boolean(feed?.ruleIssues.length);
   const needsRecovery = feed?.status === 'error';
   if (ranked.length === 0 && !hasDiagnostics && !needsRecovery) return null;
@@ -73,7 +85,7 @@ export const AlertPanel = ({ alerts, feed, onInspect, onInspectOther, onRefresh,
         <Badge
           variant="danger"
           role="group"
-          aria-label={degraded ? `${String(ranked.length)} last known ${ranked.length === 1 ? 'alert' : 'alerts'}; current count unavailable` : `${String(ranked.length)} active ${ranked.length === 1 ? 'alert' : 'alerts'}`}
+          aria-label={countLabel}
         >
           {ranked.length}
         </Badge>
@@ -81,7 +93,7 @@ export const AlertPanel = ({ alerts, feed, onInspect, onInspectOther, onRefresh,
 
       {degraded && ranked.length > 0 ? (
         <div className="text-muted text-sm mb-sm" role="status">
-          {degradedMessage(feed)}
+          {degradedMessage(feed, current, staleCount)}
         </div>
       ) : null}
 
@@ -100,7 +112,8 @@ export const AlertPanel = ({ alerts, feed, onInspect, onInspectOther, onRefresh,
                 </StatusBadge>
                 <div className="alert-item__content">
                   <div>{alert.message}</div>
-                  {alert.acknowledged && <small>{degraded || viewPaused ? 'Acknowledged · last known' : 'Acknowledged · still active'}</small>}
+                  {current && !revalidated && !alert.acknowledged && <small>Last known</small>}
+                  {alert.acknowledged && <small>{!revalidated && Boolean(feed || viewPaused) ? 'Acknowledged · last known' : 'Acknowledged · still active'}</small>}
                 </div>
                 <div className="alert-item__time text-muted text-sm">
                   <time dateTime={age.dateTime} aria-label={age.accessibleLabel} title={age.accessibleLabel}>{age.label}</time>
@@ -114,11 +127,12 @@ export const AlertPanel = ({ alerts, feed, onInspect, onInspectOther, onRefresh,
                   <Button type="button" variant="secondary" size="sm" onClick={event => {
                     const rows = event.currentTarget.closest('.alert-panel')?.querySelectorAll<HTMLElement>('[data-condition-id]');
                     const source = Array.from(rows ?? []).find(row => row.dataset.conditionId === alert.sourceAlertId);
-                    source?.focus();
-                    source?.scrollIntoView({ block: 'center' });
+                    source?.focus({ preventScroll: true });
+                    revealInMain(source, 'center');
                   }}>View source alert</Button>
                 )}
                 {!target && alert.category !== 'owner_action_age' && onInspectOther ? <Button type="button" variant="secondary" size="sm" onClick={onInspectOther}>View investigations</Button> : null}
+                {renderEvidence?.(alert, revalidated)}
               </div>
             );
           })

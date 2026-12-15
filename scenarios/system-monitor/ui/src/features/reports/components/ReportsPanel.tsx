@@ -1,3 +1,4 @@
+import { revealInMain } from '../../../shared/dom/appShellScroll';
 import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { BarChart, TrendingUp, RefreshCw, Loader } from 'lucide-react';
@@ -74,7 +75,7 @@ export const ReportsPanel = () => {
   useEffect(() => {
     if (detail.kind === 'closed') return;
     const frame = window.requestAnimationFrame(() => {
-      detailHeadingRef.current?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+      revealInMain(detailHeadingRef.current);
       detailHeadingRef.current?.focus({ preventScroll: true });
     });
     return () => { window.cancelAnimationFrame(frame); };

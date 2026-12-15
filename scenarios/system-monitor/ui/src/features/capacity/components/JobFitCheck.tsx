@@ -1,4 +1,6 @@
+import { revealInMain } from '../../../shared/dom/appShellScroll';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { ArrowUpRight, Monitor, Server, SlidersHorizontal } from 'lucide-react';
 import { AgentHandoff } from '../../agents/AgentHandoff';
 import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -36,7 +38,7 @@ export interface MachineOptions {
   linkMachine?: () => void;
 }
 
-export function JobFitCheck({ gpus, pools = [], ...options }: MachineOptions & { gpus: CapacityOverview['gpus']; pools?: PoolUsage[] }) {
+export function JobFitCheck({ gpus, pools = [], observedAt, ...options }: MachineOptions & { gpus: CapacityOverview['gpus']; pools?: PoolUsage[]; observedAt?: string }) {
   const [device, setDevice] = useState('');
   const [state, setState] = useState<Result | 'pending' | 'failed'>();
   const [inspected, inspect] = useState<StartWindow>();
@@ -71,6 +73,7 @@ export function JobFitCheck({ gpus, pools = [], ...options }: MachineOptions & {
   const [ram, setRam] = useState('8');
   const [duration, setDuration] = useState('');
   const memory = pools.find(pool => pool.resourceKind === 'ram');
+  const form = useRef<HTMLFormElement>(null);
   const report = useRef<HTMLDivElement>(null);
   const valid = !device || available;
   useEffect(() => {
@@ -82,9 +85,7 @@ export function JobFitCheck({ gpus, pools = [], ...options }: MachineOptions & {
     if (!result && state !== 'failed') return;
     const element = report.current;
     element?.focus({ preventScroll: true });
-    if (element && (element.getBoundingClientRect().top > window.innerHeight / 2 || element.getBoundingClientRect().top < 64)) {
-      element.scrollIntoView({ block: 'start' });
-    }
+    revealInMain(element, 'report');
   }, [result, state]);
 
   return <section className="job-fit" aria-label="Job planner">
@@ -92,7 +93,7 @@ export function JobFitCheck({ gpus, pools = [], ...options }: MachineOptions & {
     <p className="text-muted">Check this machine first. Nothing starts or gets reserved.</p>
     <div className="job-fit__layout" data-checked={Boolean(result)}>
       <SurfaceCard className="job-fit__requirements">
-        <form onChange={clear} onSubmit={event => { void submit(event); }}>
+        <form ref={form} onChange={clear} onSubmit={event => { void submit(event); }}>
           <label>CPU cores<input required name="cores" type="number" step="0.001" min="0.001" max="2147483" defaultValue="2" /></label>
           <label>GPU<select value={device} onChange={e => { setDevice(e.target.value); }}>
             <option value="">None required</option>
@@ -111,7 +112,13 @@ export function JobFitCheck({ gpus, pools = [], ...options }: MachineOptions & {
         </form>
       </SurfaceCard>
       <div className="job-fit__answer" ref={report} tabIndex={-1} aria-label="Capacity preview" role="region">
-        {result ? <JobOptions key={result.observedAt} result={result} selected={selection} inspect={inspect} {...options} /> :
+        {result ? <JobOptions edit={name => {
+          const field = form.current?.elements.namedItem(name);
+          if (field instanceof HTMLInputElement) {
+            field.focus({ preventScroll: true });
+            revealInMain(field, 'center');
+          }
+        }} key={result.observedAt} result={result} selected={selection} inspect={inspect} {...options} /> :
           <SurfaceCard className="job-fit__decision">
             <div className="job-fit__eyebrow">This machine</div>
             <div role="status"><strong>{!valid ? 'Choose an available GPU to check again.' :
@@ -125,7 +132,7 @@ export function JobFitCheck({ gpus, pools = [], ...options }: MachineOptions & {
             <p>{pools.length ? 'Free after reservations. Check the whole job before starting.' : 'Check the job to request a fresh reading.'}</p>
           </SurfaceCard>}
       </div>
-      {memory && memory.ahead.length > 0 && <MemoryHeadroom pool={memory} ram={ram} run={selection} windows={result?.windows} />}
+      {memory && memory.ahead.length > 0 && <MemoryHeadroom observedAt={observedAt} pool={memory} ram={ram} run={selection} windows={result?.windows} />}
     </div>
   </section>;
 }
@@ -212,7 +219,7 @@ function rentalLink(base: string, demand: Result['demand']) {
   return base + '#job?' + hints.toString();
 }
 
-function JobOptions({ rentalReview, result, selected, inspect, machines = [], discovery = 'ready', refreshMachines: refresh, linkMachine }: MachineOptions & WindowControl & { result: Result }) {
+function JobOptions({ edit, rentalReview, result, selected, inspect, machines = [], discovery = 'ready', refreshMachines: refresh, linkMachine }: MachineOptions & WindowControl & { result: Result; edit: (name: string) => void }) {
   const linked = discovery === 'ready' ? machines.filter(m => m.id) : [];
   const [timelineFirst, setTimelineFirst] = useState(false);
   const [id, select] = useState('');
@@ -224,6 +231,13 @@ function JobOptions({ rentalReview, result, selected, inspect, machines = [], di
   const comparable = remote && Math.abs(Date.parse(result.observedAt) - Date.parse(remote.observedAt)) <= 60_000;
   const alternative = !result.fits && comparable && remote.fits;
   const later = result.windows.find(w => w.outlook === 'room');
+  const compare = useRef<HTMLSelectElement>(null);
+  const shortages = new Set(result.decisions.filter(d => d.refusal === 'insufficient').map(d => d.resourceKind));
+  const adjustments = [
+    { resource: 'ram', field: 'ram', label: 'RAM' },
+    { resource: 'cpu', field: 'cores', label: 'CPU cores' },
+    { resource: 'vram', field: 'vram', label: 'GPU memory' },
+  ].filter(item => shortages.has(item.resource));
   const uncertain = !result.fits && !hasMeasuredShortage(result);
   const recommendation = result.fits ? 'Fits at check time' :
     alternative ? 'Fits on ' + (target?.name || id) :
@@ -233,7 +247,9 @@ function JobOptions({ rentalReview, result, selected, inspect, machines = [], di
     alternative ? 'The linked machine had room. Your job has not moved.' :
     uncertain ? 'Verify missing readings before choosing a machine.' :
     later ? 'The first forecast opening covers your run. It does not reserve capacity.' :
-    result.windows.length ? 'Try a smaller job or compare another machine.' : 'Add a duration to check later starts or adjust your requirements.';
+    adjustments.length ? 'Insufficient ' + adjustments.map(item => item.label).join(' and ') + '. ' +
+      (result.windows.length ? 'Try a smaller job or check again later.' : 'Add a duration to check later starts.') :
+    result.windows.length ? 'Try a smaller job or check again later.' : 'Add a duration to check later starts or adjust your requirements.';
   const hasForecast = result.windows.some(w => w.outlook !== 'unknown');
   const timeline = hasForecast && <WindowTimeline key="local" windows={result.windows} selected={selected} inspect={inspect} />;
   const demand = result.demand;
@@ -258,6 +274,22 @@ function JobOptions({ rentalReview, result, selected, inspect, machines = [], di
       {!alternative && demand && !result.nodeId &&
         <div className="job-fit__handoff"><AgentHandoff jobCommand={previewCommand(demand)} /></div>}
     </SurfaceCard>
+    {adjustments.length > 0 && !result.fits && !alternative && !result.nodeId && <SurfaceCard className="job-fit__choices">
+      <h4>Other options</h4>
+      {adjustments.map(({ field, label }) => <button key={field} type="button" onClick={() => { edit(field); }}>
+        <SlidersHorizontal /><span>Adjust {label}</span><small>Local</small>
+      </button>)}
+      {linked.some(m => m.comparison_binding) && <button type="button" onClick={() => {
+        compare.current?.focus({ preventScroll: true });
+        revealInMain(compare.current, 'center');
+      }}>
+        <Monitor /><span>Compare a linked machine</span><small>Check fit</small>
+      </button>}
+      {rentalReview && <a href={rentalLink(rentalReview, demand)} target="_blank" rel="noopener noreferrer">
+        <Server />Review rental prices in Compute Manager<small>Paid <ArrowUpRight /></small>
+      </a>}
+      {rentalReview && demand && <p className="text-muted">Only resource amounts and duration are shared. Check the size and cleanup time before renting.</p>}
+    </SurfaceCard>}
     {!timelineFirst && timeline}
     <SurfaceCard className="job-fit__options">
       <h4>This machine</h4>
@@ -275,10 +307,10 @@ function JobOptions({ rentalReview, result, selected, inspect, machines = [], di
           </> : <>
             <strong>Compare a linked machine</strong>
             <p className="text-muted">Only resource amounts and duration are sent. Your work stays here.</p>
-            <label>Machine<select value={target?.id ?? ''} onChange={event => { setComparison(undefined); select(event.target.value); }}>
+            <label>Machine<select ref={compare} value={target?.id ?? ''} onChange={event => { setComparison(undefined); select(event.target.value); }}>
               <option value="">Choose a machine</option>
-              {linked.map(m => <option key={m.id} value={m.id} disabled={!m.comparison_binding}>
-                {m.name} · {m.id}{!m.comparison_binding && (m.dispatchable && m.heartbeat_fresh ? ' · access unavailable' : ' · unreachable')}
+              {linked.map(m => <option key={m.id} value={m.id} title={m.id} disabled={!m.comparison_binding}>
+                {m.name}{!m.comparison_binding && (m.dispatchable && m.heartbeat_fresh ? ' · access unavailable' : ' · unreachable')}
               </option>)}
             </select></label>
             {target?.comparison_binding && <RemotePreview key={target.comparison_binding} id={target.id} binding={target.comparison_binding}
@@ -290,11 +322,6 @@ function JobOptions({ rentalReview, result, selected, inspect, machines = [], di
           refresh();
         }}>Refresh machines</ActionButton>}
       </section>}
-      {rentalReview && !result.fits && !alternative && !result.nodeId && result.decisions.some(d => d.refusal === 'insufficient') &&
-        <div>
-          <a href={rentalLink(rentalReview, demand)} target="_blank" rel="noopener noreferrer">Review rental prices in Compute Manager ↗</a>
-          {demand && <p className="text-muted">The link includes resource amounts and any run time you entered. Review the size and cleanup time before renting.</p>}
-        </div>}
     </SurfaceCard>
   </>;
 }

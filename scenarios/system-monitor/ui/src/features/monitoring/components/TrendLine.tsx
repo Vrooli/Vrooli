@@ -1,6 +1,6 @@
 import { SignalArea } from '../../../shared/components/SignalArea';
 import { useId } from 'react';
-import type { Segments } from './trendSegments';
+import { sparkSegments, type Segments } from './trendSegments';
 
 function paths(segments: Segments) {
   let line = '';
@@ -26,7 +26,7 @@ function paths(segments: Segments) {
 
 export function Sparkline({ segments }: { segments: Segments }) {
   return <svg className="focus-spark" viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true">
-    <path d={paths(segments).line} fill="none" strokeLinecap="round" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+    <path d={paths(sparkSegments(segments)).line} fill="none" strokeLinecap="round" stroke="currentColor" strokeWidth="1.7" vectorEffect="non-scaling-stroke" />
   </svg>;
 }
 
@@ -38,7 +38,7 @@ export function TrendLine({ segments, summary, threshold, contours = false }: {
   const color = contours ? 'url(#' + id + '-spectrum)' : 'currentColor';
   const last = segments.at(-1)?.at(-1);
   return <svg viewBox="0 0 600 100" preserveAspectRatio="none" role="img" aria-label={summary}>
-    {contours ? <SignalArea id={id} width={600} baseline={100} color="currentColor" area={area} />
+    {contours ? <SignalArea id={id} width={600} color="currentColor" area={area} />
       : <path d={area} fill="currentColor" opacity=".1" />}
     {isolated && <path d={isolated} stroke={color} strokeWidth="1" opacity=".18" fill="none" vectorEffect="non-scaling-stroke" />}
     <path d={line} fill="none" stroke={color} strokeLinejoin="round" strokeLinecap="round"

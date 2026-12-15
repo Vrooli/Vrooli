@@ -4,7 +4,7 @@ interface ProcessAlertItemProps {
   pid: number;
   name: string;
   variant: 'zombie' | 'high_thread' | 'leak_candidate';
-  /** Extra info displayed before the kill button (e.g. thread count, memory) */
+  /** Additional process evidence such as thread count or memory usage */
   detail?: string;
 }
 

@@ -247,7 +247,7 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
       subhead={subheadParts.length > 0 ? subheadParts.join(' \u2022 ') : undefined}
       onBack={onBack}
     >
-      <DetailSection key="disk-usage-history" id="disk-usage-history" title="Root volume history" initiallyOpen>
+      <DetailSection key="disk-usage-history" id="disk-usage-history" placement="trend" initiallyOpen title="Root volume history">
         <DetailInstrument label={selectedMountLabel} value={summaryDiskMeasured ? summaryDiskInfo.percent : undefined}>
           <MetricLineChart
             status={historyStatus}
@@ -263,7 +263,7 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
           />
         </DetailInstrument>
       </DetailSection>
-      <DetailSection key="mounted-volumes" id="mounted-volumes" title={volumeTitle}>
+      <DetailSection key="mounted-volumes" id="mounted-volumes" placement="summary" initiallyOpen title={volumeTitle}>
         <DiskVolumeList
           partitions={partitions}
           selectedMount={selectedMount}

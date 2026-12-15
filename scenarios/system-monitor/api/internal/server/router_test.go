@@ -434,7 +434,7 @@ func (f *fakeCapacityProvider) Footprints(context.Context, string) ([]capacityap
 	return []capacityapp.FootprintView{{SeedEqual: true}}, nil
 }
 
-func (f *fakeCapacityProvider) Consumers(context.Context, string, int) (capacityapp.ConsumersOutput, error) {
+func (f *fakeCapacityProvider) Consumers(context.Context, capacityapp.ConsumersRequest) (capacityapp.ConsumersOutput, error) {
 	return capacityapp.ConsumersOutput{Units: 3}, nil
 }
 

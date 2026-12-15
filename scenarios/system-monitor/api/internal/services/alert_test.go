@@ -1,9 +1,16 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -11,6 +18,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/config"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository/memory"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository/sqlite"
 )
 
 type recordingDomainPublisher struct {
@@ -306,5 +314,90 @@ func TestThresholdEventPublishesOccurredTransition(t *testing.T) {
 	correlation, ok := payload["correlation"].(map[string]string)
 	if !ok || correlation["transition"] != string(AlertTransitionOccurred) {
 		t.Fatalf("threshold transition = %#v", payload["correlation"])
+	}
+}
+
+func TestWebhookDeliveryBoundary(t *testing.T) {
+	for _, tc := range []struct {
+		status  int
+		outcome string
+	}{
+		{202, "webhook accepted"}, {307, "webhook rejected"}, {503, "webhook rejected"}, {0, "webhook delivery unconfirmed"},
+	} {
+		name := http.StatusText(tc.status)
+		if tc.status == 0 {
+			name = "connection refused"
+		}
+		t.Run(name, func(t *testing.T) {
+			var requests atomic.Int32
+			receiver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				data, err := io.ReadAll(r.Body)
+				if err != nil || r.Method != "POST" || !bytes.Contains(data, []byte(`"metric_name":"cpu"`)) || bytes.Contains(data, []byte("private")) {
+					t.Errorf("unexpected payload %s, err %v", data, err)
+				}
+				if r.URL.Path == "/other" {
+					w.WriteHeader(204)
+					return
+				}
+				w.Header().Set("Location", "/other")
+				w.WriteHeader(tc.status)
+			}))
+			defer receiver.Close()
+			if tc.status == 0 {
+				receiver.Close()
+			}
+			path := filepath.Join(t.TempDir(), "alerts.sqlite")
+			repo, err := sqlite.NewRepository(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = repo.Close() })
+			var logs bytes.Buffer
+			svc := NewAlertService(&config.Config{Alerts: config.AlertConfig{EnableWebhooks: true, WebhookURL: receiver.URL + "/private-url", MinSeverity: 2}}, repo, WithAlertLogger(slog.New(slog.NewTextHandler(&logs, nil))))
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			a := &models.Alert{MetricName: "cpu", Severity: "critical", Message: "private argument", AckedBy: "private user", Details: map[string]any{"command": "private token"}}
+			if err := svc.CreateAlert(ctx, a); err != nil {
+				t.Fatal(err)
+			}
+			svc.NotifyTransition(ctx, a, AlertTransitionResolved)
+			svc.NotifyTransition(ctx, &models.Alert{Severity: "low"}, AlertTransitionOpened)
+			if err := svc.WaitNotifications(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if tc.status != 0 && requests.Load() != 1 {
+				t.Fatalf("requests %d", requests.Load())
+			}
+			if !strings.Contains(logs.String(), tc.outcome) || !strings.Contains(logs.String(), a.ID) || strings.Contains(logs.String(), "private") {
+				t.Fatal(logs.String())
+			}
+			if err := repo.Close(); err != nil {
+				t.Fatal(err)
+			}
+			reopened, err := sqlite.NewRepository(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer reopened.Close()
+			rows, err := reopened.GetActiveAlerts(ctx)
+			if err != nil || len(rows) != 1 || rows[0].ID != a.ID || rows[0].Message != a.Message || rows[0].Details["command"] != "private token" {
+				t.Fatalf("durable alert changed %v %v", rows, err)
+			}
+		})
+	}
+}
+
+func TestSimultaneousAlertIdentity(t *testing.T) {
+	clock := NewStubClock(time.Now())
+	publisher := &recordingDomainPublisher{}
+	svc := NewAlertService(&config.Config{}, memory.NewRepository(), WithAlertClock(clock), WithAlertEventPublisher(publisher))
+	for _, metric := range []string{RuleCPUUsage, RuleMemoryUsage} {
+		if err := svc.CreateAlert(context.Background(), &models.Alert{MetricName: metric}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(publisher.events) != 2 || publisher.events[0].Payload["dedupe_key"] == publisher.events[1].Payload["dedupe_key"] {
+		t.Fatal("same-second events collapsed")
 	}
 }
