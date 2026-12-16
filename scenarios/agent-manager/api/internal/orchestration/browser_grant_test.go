@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"agent-manager/internal/browsercapability"
+	"agent-manager/internal/domain"
+	"agent-manager/internal/rolepolicy"
 )
 
 func TestResolveBrowserSessionProfileModePersistsCanonicalMode(t *testing.T) {
@@ -84,5 +86,63 @@ func TestResolveRunConfigBindsBrowserGrantToExplicitRoleProfileBudgetAndModelCan
 	}
 	if len(cfg.PolicySnapshot.BrowserCandidates) != 1 || !cfg.PolicySnapshot.BrowserCandidates[0].Available || cfg.PolicySnapshot.BrowserCandidates[0].ResourceRole != browsercapability.ResourceRoleSession {
 		t.Fatalf("browser candidate was not separately persisted: %+v", cfg.PolicySnapshot.BrowserCandidates)
+	}
+}
+
+func shippingBrowserPolicy(t *testing.T) *rolepolicy.State {
+	t.Helper()
+	state, err := rolepolicy.NewState("../../../config/role-policy-catalog.json", rolepolicy.Requirement{Required: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return state
+}
+
+func TestManagedBrowserDefault(t *testing.T) {
+	f := newModeFixture(t, nil)
+	f.o.rolePolicy = shippingBrowserPolicy(t)
+	role := "code.default"
+	disabled := false
+	none := domain.NetworkAccessNone
+	local := domain.NetworkAccessLocalhost
+	for _, req := range []CreateRunRequest{{}, {EnableBrowser: &disabled}, {NetworkAccess: &none}, {NetworkAccess: &local}, {SandboxConfig: &domain.SandboxConfig{NetworkMode: local}}} {
+		req.RoleRef = &role
+		cfg, _, err := f.o.resolveRunConfig(context.Background(), req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := cfg.Features.BrowserCapability
+		if req.EnableBrowser != nil || req.NetworkAccess != nil || req.SandboxConfig != nil {
+			if c != nil {
+				t.Fatal("restricted run received browser capability")
+			}
+			continue
+		}
+		if c == nil || !c.SelectedTabBrowser || !c.Permissions.View || !c.Permissions.Control || c.Mode != browsercapability.ModeManaged || c.Permissions.ProfileMode != browsercapability.SessionProfileFresh || c.Permissions.AllowHistory || c.GrantReceipt == "" || len(c.Permissions.CredentialRefs) != 0 {
+			t.Fatalf("unexpected default %+v", c)
+		}
+	}
+	cfg, _, err := f.o.resolveRunConfig(context.Background(), CreateRunRequest{RoleRef: &role})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Features.BrowserCapability = nil
+	f.o.applyManagedBrowser(cfg, CreateRunRequest{}, &domain.AgentProfile{NetworkAccess: local})
+	if cfg.Features.BrowserCapability != nil {
+		t.Fatal("localhost profile received browser")
+	}
+	resumed, _, err := f.o.resolveRunConfig(context.Background(), CreateRunRequest{RoleRef: &role, NetworkAccess: &local, BrowserCapability: managedBrowser(domain.RunnerTypeCodex), recoveringManagedBrowser: true})
+	if err != nil || resumed.Features.BrowserCapability == nil {
+		t.Fatalf("resume lost managed browser: %v", err)
+	}
+	escalated := managedBrowser(domain.RunnerTypeCodex)
+	escalated.SelectedTabBrowser = true
+	if _, _, err := f.o.resolveRunConfig(context.Background(), CreateRunRequest{RoleRef: &role, BrowserCapability: escalated}); err == nil {
+		t.Fatal("request supplied a role-owned selected-tab grant")
+	}
+	escalated.SelectedTabBrowser = false
+	escalated.Permissions.AllowHistory = true
+	if _, _, err := f.o.resolveRunConfig(context.Background(), CreateRunRequest{RoleRef: &role, BrowserCapability: escalated}); err == nil {
+		t.Fatal("ordinary role granted personal history")
 	}
 }

@@ -240,3 +240,31 @@ func TestRemoteProfileOpenRemainsFailClosedBeforeDriverEffect(t *testing.T) {
 		t.Fatalf("remote fallback caused effects: driver starts=%d open-owner calls=%d", starts, len(openAuthorizer.requests))
 	}
 }
+
+func TestDefaultBackendFollowsSelectedTabGrantWithoutAttaching(t *testing.T) {
+	profile := sessionpermission.Profile{ID: "shared", ProfileID: "shared", ProfileMode: "user_attached", Effect: sessionpermission.EffectAct, Approval: sessionpermission.ApprovalNone, View: true, Control: true, URLAllow: []string{"https://safe.test/*"}}
+	policy, err := sessionpermission.NewWithVerifiers(profile, nil, allowSelectedTabConsent{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := NewBroker(&session.Manager{}, bridgeProfileResolver{profile: profile, authorizer: policy}, &bridgeOpenRecorder{}, bridgeCaller("caller"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.SetTrustedOpenContextResolver(fixedOpenContext(TrustedBrowserOpenContext{CallerID: "caller", GrantReceipt: "grant", IdentityToken: "signed", PermissionRef: "shared"}))
+	ctx := context.Background()
+	if _, err = b.Open(ctx, OpenRequest{}); err == nil || !strings.Contains(err.Error(), "not capability-qualified") {
+		t.Fatalf("unqualified tab: %v", err)
+	}
+	b.SetCapabilityReporter(staticCapabilityReporter{{Backend: sessionpermission.BackendUserAttached, Qualified: true, EvidenceID: "test-only", Capabilities: requiredCapabilities(profile, "user_attached")}})
+	info, err := b.Open(ctx, OpenRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode != "user_attached" || info.PairingCode == "" || info.Role != "pending_user_consent" {
+		t.Fatal("expected a pending pairing only")
+	}
+	if _, err = b.Open(ctx, OpenRequest{Backend: "managed", StartURL: "https://safe.test/"}); err == nil {
+		t.Fatal("grant did not constrain explicit backend")
+	}
+}

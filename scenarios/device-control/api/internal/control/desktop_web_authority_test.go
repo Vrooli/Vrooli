@@ -64,3 +64,32 @@ func TestForwardedDesktopIdentityRequiresPinScopesAndActorBinding(t *testing.T) 
 	_, err = owner.authenticateForwarded(context.Background(), "Bearer token")
 	require.Error(t, err, "provider failure never falls back to local peer authority")
 }
+
+func TestDesktopPairingRequiresExplicitLocalConfirmation(t *testing.T) {
+	ctx := context.Background()
+	id := owneridentity.Identity{Subject: "one", Scopes: []string{"device-control:read"}, ExpiresAt: time.Now().Add(time.Minute)}
+	calls := 0
+	approve := false
+	a := LocalDesktopAdmission{pair: func(context.Context, owneridentity.Identity) bool { calls++; return approve }}
+	auth := func(pair bool) error {
+		a.webIdentity = desktopIdentityFixture{identity: id}
+		_, err := a.authenticateAccount(ctx, "Bearer token", pair)
+		return err
+	}
+	require.Error(t, auth(true))
+	id.Scopes = append(id.Scopes, "device-control:write")
+	require.Error(t, auth(false))
+	require.Zero(t, calls)
+	require.Error(t, auth(true))
+	require.Empty(t, a.webSubject)
+	approve = true
+	require.Error(t, auth(true))
+	require.Equal(t, 1, calls)
+	a.retryPairAfter = time.Time{}
+	require.NoError(t, auth(true))
+	require.NoError(t, auth(false))
+	id.Subject = "two"
+	require.Error(t, auth(true))
+	require.Equal(t, 2, calls)
+	require.Equal(t, "one", a.webSubject)
+}

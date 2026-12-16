@@ -10,6 +10,8 @@ suite chat, app discovery, and app loading work belongs here; feature parity is
 still maturing. See the [successor path](docs/concepts/SUCCESSOR-PATH.md) for
 ownership boundaries, Offer Desk placement, and the Portal work entry points.
 
+Use the [voice and device guide](docs/guides/voice-and-device-use.md) to open an app, dictate into Web Console and choose a speech provider.
+
 ## What You Get
 
 - A Go API, React/Vite UI, and Go CLI wired through generated

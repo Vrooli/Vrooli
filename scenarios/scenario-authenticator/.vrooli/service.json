@@ -26,7 +26,7 @@
     "parent": "vrooli",
     "name": "scenario-authenticator",
     "displayName": "Scenario Authenticator",
-    "description": "Multi-tenant identity provider (IdP) for the Vrooli fleet: realm-scoped accounts, RS256/JWKS token issuance with stateless local verification, sessions, MFA, federation, and API keys — consumed API-to-API by other scenarios and deployable as the auth backend for hosted products.",
+    "description": "Multi-tenant identity provider (IdP) for the Vrooli fleet: realm-scoped accounts, RS256/JWKS token issuance with stateless local verification, sessions, MFA, federation, and API keys \u2014 consumed API-to-API by other scenarios and deployable as the auth backend for hosted products.",
     "version": "0.0.1",
     "type": "business-application",
     "category": "general",
@@ -132,8 +132,8 @@
     }
   },
   "environment": {
-    "VROOLI_AUTH_RESOURCE_AUDIENCES": "device-sync-hub=scenario-authenticator:device-sync-hub,web-console=scenario-authenticator:web-console,agent-manager=scenario-authenticator:agent-manager,notification-hub-provider-decision=scenario-authenticator:notification-hub-provider-decision,lighting-control=scenario-authenticator:lighting-control",
-    "VROOLI_AUTH_SERVICE_PRINCIPALS": "[{\"name\":\"agent-manager\",\"resource\":\"web-console\",\"scopes\":[\"web-console:read\",\"web-console:write\"],\"issuers\":[\"9022b304-9a76-4e72-829c-1f5bc101359a\"]},{\"name\":\"prompt-manager\",\"resource\":\"agent-manager\",\"scopes\":[\"agent-manager:write\"],\"issuers\":[\"9022b304-9a76-4e72-829c-1f5bc101359a\"]}]"
+    "VROOLI_AUTH_RESOURCE_AUDIENCES": "device-sync-hub=scenario-authenticator:device-sync-hub,web-console=scenario-authenticator:web-console,agent-manager=scenario-authenticator:agent-manager,notification-hub-provider-decision=scenario-authenticator:notification-hub-provider-decision,lighting-control=scenario-authenticator:lighting-control,vrooli-mail=scenario-authenticator:vrooli-mail,portal=scenario-authenticator:portal,prompt-manager=scenario-authenticator:prompt-manager",
+    "VROOLI_AUTH_SERVICE_PRINCIPALS": "[{\"name\":\"agent-manager\",\"resource\":\"web-console\",\"scopes\":[\"web-console:read\",\"web-console:write\"],\"issuers\":[\"9022b304-9a76-4e72-829c-1f5bc101359a\"]},{\"name\":\"prompt-manager\",\"resource\":\"agent-manager\",\"scopes\":[\"agent-manager:write\"],\"issuers\":[\"9022b304-9a76-4e72-829c-1f5bc101359a\"]},{\"name\":\"research-desk\",\"resource\":\"web-console\",\"scopes\":[\"web-console:read\",\"web-console:write\"],\"issuers\":[\"9022b304-9a76-4e72-829c-1f5bc101359a\"]}]"
   },
   "components": {
     "api": {

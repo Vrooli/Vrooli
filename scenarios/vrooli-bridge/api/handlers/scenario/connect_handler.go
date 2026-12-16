@@ -134,6 +134,11 @@ func classifyScenarioProxyFailure(err error, scenario, procedure string) scenari
 		failure.classification = "contract_mismatch"
 		failure.retry = false
 		failure.message = fmt.Sprintf("target scenario %q rejected API procedure %s because its contract is incompatible; refresh or redeploy the target scenario", scenario, procedure)
+	case status == http.StatusNotImplemented:
+		failure.code = connect.CodeUnimplemented
+		failure.classification = "target_unsupported"
+		failure.retry = false
+		failure.message = fmt.Sprintf("target scenario %q does not support API procedure %s on the target's platform", scenario, procedure)
 	case status >= http.StatusInternalServerError:
 		failure.classification = "target_service_failure"
 		failure.message = fmt.Sprintf("target scenario %q failed while answering %s; retry after checking the target service", scenario, procedure)
@@ -187,10 +192,11 @@ func writeDesktopOwnerOutcome(w http.ResponseWriter, request internal.Request, r
 		return false
 	}
 	var status int
+	closeCode := desktopowner.CloseSessionErrorCode(outcome.Code, outcome.Message)
 	switch {
-	case request.Method == "CloseSession" && outcome.Code == "not_found" && outcome.Message == desktopowner.SessionAbsentMessage:
+	case request.Method == "CloseSession" && closeCode == desktopowner.CloseSessionAbsentCode:
 		status = http.StatusNotFound
-	case request.Method == "CloseSession" && outcome.Code == "failed_precondition" && outcome.Message == desktopowner.CleanupPendingMessage:
+	case request.Method == "CloseSession" && closeCode == desktopowner.CloseSessionCleanupPendingCode:
 		status = http.StatusBadRequest
 	case request.Method == "ReadFrame" && outcome.Code == "failed_precondition" && (outcome.Message == desktopowner.PreviewProtectedMessage || outcome.Message == desktopowner.PreviewFocusUnknownMessage || outcome.Message == desktopowner.PreviewPausedMessage):
 		status = http.StatusBadRequest
@@ -207,6 +213,9 @@ func writeDesktopOwnerOutcome(w http.ResponseWriter, request internal.Request, r
 		return false
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if closeCode != "" {
+		w.Header().Set(desktopowner.ErrorCodeHeader, closeCode)
+	}
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(outcome)
 	return true

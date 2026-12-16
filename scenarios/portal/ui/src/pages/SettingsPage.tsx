@@ -1,3 +1,4 @@
+import { VoiceSettings } from "../features/voice/VoiceSettings";
 import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
@@ -82,6 +83,7 @@ export function SettingsPage() {
         </div>
       </div>
 
+      <VoiceSettings />
       <IntegrationsPanel />
     </section>
   );

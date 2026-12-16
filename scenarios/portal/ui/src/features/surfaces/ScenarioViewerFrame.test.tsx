@@ -200,7 +200,7 @@ it("opens Portal's explicit report form and never routes report entry to App Mon
   ready(frame);
   fireEvent.click(screen.getByRole("button", { name: "Report issue" }));
   expect(await screen.findByRole("dialog")).toBeInTheDocument();
-  expect(screen.getByLabelText("Severity")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Severity" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Submit report to Notification Hub" })).toBeDisabled();
   expect(scenarioTools.resolve).not.toHaveBeenCalledWith("app-monitor", expect.anything(), expect.anything(), expect.anything());
 });
@@ -216,12 +216,12 @@ it("submits the explicit report context with the owner screenshot and correlated
   const pull = post.mock.calls.map(call=>call[0] as Record<string,unknown>).filter(message=>message.t==="LOGS").at(-1);
   send(frame,{v:1,t:"SCREENSHOT_RESULT",id:capture?.id,ok:true,data:"iVBORw0KGgo="});
   send(frame,{v:1,t:"LOG_BATCH",requestId:pull?.requestId,events:[{seq:4,level:"error",message:"save failed",timestamp:"now"}]});
-  fireEvent.change(screen.getByLabelText("Severity"),{target:{value:"high"}});
+  fireEvent.change(screen.getByLabelText("Severity", { selector: "select" }), { target: { value: "high" } });
   fireEvent.change(screen.getByLabelText("Title"),{target:{value:"Save fails"}});
   fireEvent.change(screen.getByLabelText("Description"),{target:{value:"Saving an item reports an error."}});
   fireEvent.click(screen.getByRole("button",{name:"Submit report to Notification Hub"}));
   await waitFor(()=>expect(reportTools.submit).toHaveBeenCalledWith(expect.objectContaining({scenario:"notes",ownerUrl:target,variant:"live",severity:"high",title:"Save fails",description:"Saving an item reports an error.",screenshotPng:expect.any(Uint8Array),logs:[expect.objectContaining({message:"save failed"})]}),expect.objectContaining({account:expect.objectContaining({token:"test-token"})})));
-  expect(await within(screen.getByRole("dialog")).findByRole("status")).toHaveTextContent("Report status: submitted");
+  expect(await within(screen.getByRole("dialog")).findByText(/Report status: submitted/)).toHaveAttribute("role", "status");
 });
 
 it("[REQ:OT-P0-007] offers a separate Swarm fix action with inspector/log evidence and retries with the same request identity", async () => {
@@ -235,7 +235,7 @@ it("[REQ:OT-P0-007] offers a separate Swarm fix action with inspector/log eviden
   const pull = post.mock.calls.map(call=>call[0] as Record<string,unknown>).filter(message=>message.t==="LOGS").at(-1);
   send(frame,{v:1,t:"SCREENSHOT_RESULT",id:capture?.id,ok:true,data:"iVBORw0KGgo="});
   send(frame,{v:1,t:"LOG_BATCH",requestId:pull?.requestId,events:[{seq:4,level:"error",message:"save failed",timestamp:"now"}]});
-  fireEvent.change(screen.getByLabelText("Severity"),{target:{value:"high"}});
+  fireEvent.change(screen.getByLabelText("Severity", { selector: "select" }), { target: { value: "high" } });
   fireEvent.change(screen.getByLabelText("Title"),{target:{value:"Save fails"}});
   fireEvent.change(screen.getByLabelText("Description"),{target:{value:"Saving an item reports an error."}});
   const submitFix = screen.getByTestId("scenario-viewer-swarm-fix");
@@ -305,7 +305,7 @@ it("recovers the same report ID after a lost reply and clears its locator after 
   first.unmount();
   reportTools.reconcile.mockResolvedValueOnce({reportId,status:"submitted",notificationId:"notification-recovered"});
   render(<ScenarioViewerFrame scenario="notes" src={target} title="Notes" variant="live" />);
-  expect(await within(screen.getByRole("dialog")).findByRole("status")).toHaveTextContent("Report status: submitted");
+  expect(await within(screen.getByRole("dialog")).findByText(/Report status: submitted/)).toHaveAttribute("role", "status");
   expect(reportTools.reconcile).toHaveBeenCalledTimes(1);
   expect(reportTools.reconcile).toHaveBeenCalledWith(reportId, expect.objectContaining({account:expect.objectContaining({token:"test-token"})}));
   expect(reportTools.submit).toHaveBeenCalledTimes(1);
@@ -323,7 +323,7 @@ it("closes an absent recovered ID, explains no-row recovery, and captures a fres
   render(<ScenarioViewerFrame scenario="notes" src={target} title="Notes" variant="live" />);
   const frame = screen.getByTitle("Notes") as HTMLIFrameElement;
   const post = ready(frame);
-  expect(await within(screen.getByRole("dialog")).findByRole("status")).toHaveTextContent("No report was recorded");
+  expect(await within(screen.getByRole("dialog")).findByText(/No report was recorded/)).toHaveAttribute("role", "status");
   expect(screen.getByRole("button",{name:"Capture a new report"})).toBeEnabled();
   expect(window.localStorage.getItem(key)).toBeNull();
   expect(reportTools.submit).not.toHaveBeenCalled();
@@ -339,7 +339,7 @@ it("closes an absent recovered ID, explains no-row recovery, and captures a fres
   fireEvent.click(screen.getByRole("button",{name:"Submit report to Notification Hub"}));
   await waitFor(()=>expect(reportTools.submit).toHaveBeenCalledTimes(1));
   expect(reportTools.submit.mock.calls[0]?.[0].reportId).not.toBe(lostId);
-  expect(await within(screen.getByRole("dialog")).findByRole("status")).toHaveTextContent("Report status: submitted");
+  expect(await within(screen.getByRole("dialog")).findByText(/Report status: submitted/)).toHaveAttribute("role", "status");
 });
 
 it("fails closed before report submission when the recovery locator cannot be persisted", async () => {

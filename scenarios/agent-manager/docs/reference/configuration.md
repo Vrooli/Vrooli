@@ -109,12 +109,25 @@ posture, and unavailable-candidate diagnostics.
 A role may also declare ordered `browserCandidates` with the resource role
 `browser.session`. Each browser candidate must use a runner already declared
 for that role's ordinary execution. It is kept separate from model candidates:
-a `code.*` candidate never grants browser access. The immutable snapshot marks
-the browser candidate eligible only when that runner's execution candidate is
-available. This is role eligibility evidence, not proof of an active BAS
-session, a browser entitlement, or a successful broker open; BAS still owns
-session creation and action authorization. Use an explicit role such as
-`browser.agent` only with a saved permission profile and bounded run grant.
+the role's `managedBrowser` flag enables a fresh isolated browser for ordinary
+eligible top-level runs. Explicit tool, effect and network restrictions take
+precedence. Profileless Web Console agents use the default role and must have
+a verified, live session binding. Agent Manager checks that binding when the
+CLI resolves context. A browser opens only on demand.
+
+The managed default permits HTTP and HTTPS, including local sites, with a
+60-minute, 1000-action, 256 MiB budget. The shipping catalog also sets
+`selectedTabBrowser` to `true` on roles with `managedBrowser`. Set it to
+`false` or omit it to keep the isolated browser alone. The same eligibility
+checks apply to both. A run cannot enable this option through request JSON.
+
+The default stays isolated. Requesting `profile_mode=user_attached` from
+Agent Manager selects `selected-tab-default` for an eligible run. The user
+must still share a specific tab through the extension. The grant excludes
+history, credential references and extension administration. Custom browser
+modes use explicit candidates,
+a saved permission profile and a bounded run grant. BAS owns session creation
+and action authorization.
 
 | Variable | Default | Effect |
 |---|---|---|

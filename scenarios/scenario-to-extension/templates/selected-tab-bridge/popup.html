@@ -17,16 +17,24 @@
 </head>
 <body>
   <h1>Share one selected tab</h1>
-  <p class="muted">Vrooli can see and act only in the tab you choose. Other tabs, sign-ins, cookies, history and extension data stay in this browser.</p>
+  <p class="muted">Sharing allows Vrooli to show snapshots of this tab in the run pane, including sensitive information visible on screen. The agent can act within its approved scope. Switching tabs stops sharing unless you choose to keep this tab shared.</p>
+  <div id="pair">
+  <p hidden id="request" style="white-space:pre-line"></p>
+  <div id="manual">
   <label for="origin">Vrooli browser bridge origin</label>
   <input id="origin" type="url" placeholder="http://127.0.0.1:8080" autocomplete="url">
   <label for="pairing-code">One-time pairing code</label>
   <input id="pairing-code" type="password" autocomplete="one-time-code">
-  <button id="share">Review and share this tab</button>
-  <button id="revoke">Revoke current tab share</button>
+  </div>
+  <label><input type="checkbox" style="width:auto" id="background"> Keep sharing this tab when I switch to Web Console or another tab</label>
+  <button id="share">Share this tab</button>
+  </div>
+  <button hidden id="revoke">Revoke current tab share</button>
   <p id="status" role="status" aria-live="polite"></p>
-  <h2>Installed extension permissions</h2>
+  <details><summary>Installed extension permissions</summary>
+  <button id="inspect">Review installed extensions</button>
   <div id="inventory" class="muted">Inventory is read only and requires the extension management permission.</div>
+  </details>
   <script src="popup.js"></script>
 </body>
 </html>

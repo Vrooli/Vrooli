@@ -36,12 +36,15 @@ type completionImageResolver interface {
 
 func (r *contextImageResolver) ResolveMessageImages(ctx context.Context, chatID, messageID string) ([][]byte, error) {
 	owner := internalchat.RequestOwner(ctx)
-	if owner == "" {
-		return nil, errors.New("owned context requires an authenticated account")
-	}
 	ids, err := r.chat.ListMessageContextDocumentIDs(ctx, chatID, messageID)
 	if err != nil {
 		return nil, err
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	if owner == "" {
+		return nil, errors.New("owned context requires an authenticated account")
 	}
 	images := make([][]byte, 0, len(ids))
 	for _, id := range ids {

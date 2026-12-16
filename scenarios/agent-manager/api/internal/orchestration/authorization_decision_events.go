@@ -138,17 +138,20 @@ func (o *Orchestrator) RaiseAuthorizationApproval(ctx context.Context, req Autho
 	if !validAuthorizationApprovalRequest(req) {
 		return false, domain.NewValidationError("authorization_request", "operation and target are outside supported approval paths")
 	}
-	if strings.TrimSpace(req.Operation) == browserEvidenceRecordOperation {
-		runID, err := uuid.Parse(strings.TrimPrefix(strings.TrimSpace(req.Target), "agent-manager:run/"))
-		if err != nil || !o.IsBrowserEvidenceRun(ctx, runID) {
+	var sessionID string
+	operation := strings.TrimSpace(req.Operation)
+	if operation == browserEvidenceRecordOperation || isBrowserWorkflowOperation(operation) {
+		var browserRunID uuid.UUID
+		if operation == browserEvidenceRecordOperation {
+			browserRunID, _ = uuid.Parse(strings.TrimPrefix(strings.TrimSpace(req.Target), "agent-manager:run/"))
+		} else {
+			_, browserRunID, _ = browserWorkflowTarget(req.Target)
+		}
+		run := o.browserEvidenceRun(ctx, browserRunID)
+		if run == nil {
 			return false, domain.NewValidationError("authorization_request", "active browser-capable run required")
 		}
-	}
-	if isBrowserWorkflowOperation(req.Operation) {
-		_, runID, ok := browserWorkflowTarget(req.Target)
-		if !ok || !o.IsBrowserEvidenceRun(ctx, runID) {
-			return false, domain.NewValidationError("authorization_request", "active browser-capable run required")
-		}
+		sessionID = run.WebConsoleSessionID
 	}
 	now := o.now()
 	id := authorizationCorrelationID(subject, req.Operation, req.Target)
@@ -190,18 +193,19 @@ func (o *Orchestrator) RaiseAuthorizationApproval(ctx context.Context, req Autho
 		ttl = oneTimeGrantIssueTTL
 	}
 	pending := &domain.PendingAuthorizationRequest{
-		ID:                id,
-		Subject:           subject,
-		Operation:         strings.TrimSpace(req.Operation),
-		Target:            strings.TrimSpace(req.Target),
-		Kind:              kind,
-		SessionID:         strings.TrimSpace(req.SessionID),
-		GrantTTL:          ttl,
-		MaxConcurrentRuns: req.MaxConcurrentRuns,
-		State:             domain.PendingAuthorizationPending,
-		SubjectKey:        authorizationSubjectKey(id),
-		RaisedAt:          now.UTC(),
-		ExpiresAt:         now.Add(pendingAuthorizationWindow).UTC(),
+		WebConsoleSessionID: sessionID,
+		ID:                  id,
+		Subject:             subject,
+		Operation:           strings.TrimSpace(req.Operation),
+		Target:              strings.TrimSpace(req.Target),
+		Kind:                kind,
+		SessionID:           strings.TrimSpace(req.SessionID),
+		GrantTTL:            ttl,
+		MaxConcurrentRuns:   req.MaxConcurrentRuns,
+		State:               domain.PendingAuthorizationPending,
+		SubjectKey:          authorizationSubjectKey(id),
+		RaisedAt:            now.UTC(),
+		ExpiresAt:           now.Add(pendingAuthorizationWindow).UTC(),
 	}
 	freezeAuthorizationDecision(pending)
 	pending.EventID = operatordecision.EventID(o.authorizationDecisionEvent(ctx, pending))
@@ -297,14 +301,21 @@ func (o *Orchestrator) createBrowserWorkflowGrant(ctx context.Context, pending *
 // run that actually has a resolved browser capability. It is rechecked when an
 // operator answers so a stopped run cannot receive stale authority.
 func (o *Orchestrator) IsBrowserEvidenceRun(ctx context.Context, runID uuid.UUID) bool {
+	return o.browserEvidenceRun(ctx, runID) != nil
+}
+
+func (o *Orchestrator) browserEvidenceRun(ctx context.Context, runID uuid.UUID) *domain.Run {
 	if o == nil || runID == uuid.Nil {
-		return false
+		return nil
 	}
-	run, err := o.GetStoredRun(ctx, runID)
+	run, err := o.GetBrowserRun(ctx, runID)
 	if err != nil || run == nil || run.ID != runID || run.Status != domain.RunStatusRunning || run.ResolvedConfig == nil || run.ResolvedConfig.Features.BrowserCapability == nil {
-		return false
+		return nil
 	}
-	return browsercapability.Validate(*run.ResolvedConfig.Features.BrowserCapability) == nil
+	if browsercapability.Validate(*run.ResolvedConfig.Features.BrowserCapability) != nil {
+		return nil
+	}
+	return run
 }
 
 func (o *Orchestrator) createBrowserEvidenceRecordGrant(ctx context.Context, pending *domain.PendingAuthorizationRequest, approver string) (*domain.StandingGrant, error) {
@@ -680,7 +691,7 @@ func (o *Orchestrator) authorizationNotificationSnapshot(ctx context.Context, g 
 	}
 	// The request is the operator's decision, with its page; the consent page
 	// stays the only place it is approved (authorization_consent_decision.go).
-	event := operatordecision.BuildEventTyped(runApprovalSource, ConsentDecisionEventType, g.CreatedAt.UTC(), consentFacts(g, consentURL, o.consentSessionLabel(ctx, g)))
+	event := operatordecision.BuildEventTyped(runApprovalSource, ConsentDecisionEventType, g.CreatedAt.UTC(), o.sessionConsentFacts(ctx, g, consentURL))
 	event.Payload["consent_presentation"] = "exact-scope"
 	return &domain.AuthorizationNotificationSnapshot{Source: event.Source, EventType: event.EventType, EventID: operatordecision.EventID(event), Occurred: event.Occurred, Payload: event.Payload}, nil
 }
@@ -695,7 +706,7 @@ func (o *Orchestrator) refreshConsentPresentation(ctx context.Context, g *domain
 	if !ok || consentURL == "" {
 		return errors.New("stored consent notification has no approval link")
 	}
-	facts := consentFacts(g, consentURL, o.consentSessionLabel(ctx, g))
+	facts := o.sessionConsentFacts(ctx, g, consentURL)
 	payload := facts.Payload()
 	for _, field := range []string{"question", "options", "technical_details", "explainer_html"} {
 		snapshot.Payload[field] = payload[field]
@@ -957,19 +968,23 @@ func (o *Orchestrator) ResolveAuthorizationFromHub(ctx context.Context, res supe
 	return true, nil
 }
 
-// consentSessionLabel is the label or tag of the run that asked, so the
-// decision says what the session is working on. Empty when the request names no
-// run Agent Manager knows; the decision then names the harness and session.
-func (o *Orchestrator) consentSessionLabel(ctx context.Context, g *domain.AuthorizationGrant) string {
-	if o == nil || o.runs == nil || g == nil || g.RunID == uuid.Nil {
-		return ""
+// Tie consent to verified launcher or run metadata without changing the grant.
+func (o *Orchestrator) sessionConsentFacts(ctx context.Context, g *domain.AuthorizationGrant, consentURL string) operatordecision.Facts {
+	sessionID, label := g.WebConsoleSessionID, ""
+	if o != nil && o.runs != nil && g.RunID != uuid.Nil {
+		if run, err := o.runs.Get(ctx, g.RunID); err == nil && run != nil && run.ID == g.RunID {
+			if sessionID == "" {
+				sessionID = run.WebConsoleSessionID
+			}
+			label = run.Label
+			if strings.TrimSpace(label) == "" {
+				label = run.Tag
+			}
+		}
 	}
-	run, err := o.runs.Get(ctx, g.RunID)
-	if err != nil || run == nil {
-		return ""
+	facts := consentFacts(g, consentURL, label)
+	if sessionID != "" {
+		facts.Correlation[operatordecision.CorrelationWebConsoleSessionID] = sessionID
 	}
-	if strings.TrimSpace(run.Label) != "" {
-		return run.Label
-	}
-	return run.Tag
+	return facts
 }

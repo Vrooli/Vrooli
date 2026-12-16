@@ -341,7 +341,9 @@ func (m *Manager) RotateRefresh(ctx context.Context, presented string) (newToken
 	}
 
 	// Not a live token. If it was rotated out, this is a replay → revoke family.
-	if famID, used, err := m.store.Get(ctx, refreshUsedKey(hash)); err == nil && used {
+	if famID, used, err := m.store.Get(ctx, refreshUsedKey(hash)); err != nil {
+		return "", "", "", err
+	} else if used {
 		_ = m.revokeFamily(ctx, famID)
 		return "", "", "", ErrRefreshReuse
 	}

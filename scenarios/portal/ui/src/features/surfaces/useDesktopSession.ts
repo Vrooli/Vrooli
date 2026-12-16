@@ -1,3 +1,4 @@
+import { voiceSessionOptions } from "../voice/session";
 import { OwnerOpenRequestSchema, type OwnerOpenRequest } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
 import { readDesktopRecovery, writeDesktopRecovery, type RecoveryActor } from "./desktopRecoveryMarker";
 import { createContext, createElement, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -6,9 +7,9 @@ import { SessionRefSchema, SurfaceRefSchema, type SessionRef, type SurfaceRef } 
 import { desktopClient, operatorClient, operatorHeaders } from "../../api/desktop";
 import { useCompanionStop } from "../companion/CompanionPresentation";
 
-export type DesktopAccount = { id: string; realm: string; token: string; refresh: string; expires: number; email: string };
+export type DesktopAccount = { deviceScopes?: readonly string[]; id: string; realm: string; token: string; refresh: string; expires: number; email: string };
 export type DesktopSession = { ref: SessionRef; control: boolean; expires: number };
-type Snapshot = { account?: DesktopAccount; active?: DesktopSession; opening: boolean; stopping: boolean; stopRequested: boolean; uncertain: boolean; recoveryRequired: boolean; recovering: boolean; needsAuthentication: boolean; refreshing: boolean; restored: boolean; persistenceFailed: boolean; recovered: Map<string, DesktopSession> };
+type Snapshot = { desktopCheckDeferred?: boolean; account?: DesktopAccount; active?: DesktopSession; opening: boolean; stopping: boolean; stopRequested: boolean; uncertain: boolean; recoveryRequired: boolean; recovering: boolean; needsAuthentication: boolean; refreshing: boolean; restored: boolean; persistenceFailed: boolean; recovered: Map<string, DesktopSession> };
 
 const sessionIdentity = (ref: SessionRef) => JSON.stringify([ref.surface?.target?.ownerScenario, ref.surface?.target?.resourceId, ref.surface?.target?.hostNodeId, ref.surface?.ownerScenario, ref.surface?.surfaceId, ref.sessionId, ref.desktopSessionId]);
 
@@ -55,14 +56,18 @@ class DesktopSessions {
     this.listeners.forEach(listener => listener());
     return persisted;
   }
-  setAccount = (account?: DesktopAccount) => {
+  setAccount = (account?: DesktopAccount, purpose: "desktop" | "portal" = "desktop") => {
     const current = this.snapshot.account ?? this.expectedActor;
     if (this.snapshot.opening || this.snapshot.refreshing) throw new Error("Desktop account operation in progress");
     if (!account && (this.snapshot.active || this.snapshot.recoveryRequired)) throw new Error("Desktop session remains unresolved");
     if (account && (!account.id || !account.realm || account.expires <= Date.now() || (current && (current.id !== account.id || current.realm !== account.realm)))) throw new Error("Original desktop actor authentication required");
     this.expectedActor = account ? { id: account.id, realm: account.realm } : undefined;
-    this.publish({ account, needsAuthentication: false, recoveryRequired: Boolean(account) });
-    if (account) void this.recover();
+    // A Portal login needs no desktop owner. Never defer an existing recovery,
+    // and make an initial admissions check mandatory before desktop access.
+    const desktopCheckDeferred = Boolean(account && purpose === "portal" && !this.snapshot.active &&
+      !this.snapshot.recoveryRequired && !this.snapshot.recovered.size && !this.openUnknown && !this.pendingOpen);
+    this.publish({ account, desktopCheckDeferred, needsAuthentication: false, recoveryRequired: Boolean(account) && !desktopCheckDeferred });
+    if (account && !desktopCheckDeferred) void this.recover();
   };
   refresh = (): Promise<boolean> => {
     if (this.refreshing) return this.refreshing;
@@ -72,7 +77,7 @@ class DesktopSessions {
     this.publish({ refreshing: true });
     this.refreshing = (async () => {
       try {
-        const response = await operatorClient.refresh({ refreshToken: account.refresh });
+        const response = await operatorClient.refresh({ refreshToken: account.refresh }, voiceSessionOptions);
         const tokens = response.tokens;
         const expires = Number(tokens?.accessTokenExpiresAt?.seconds ?? 0n) * 1000;
         if (!tokens?.accessToken || !tokens.refreshToken || expires <= Date.now()) throw new Error("Invalid refreshed credentials");
@@ -96,7 +101,7 @@ class DesktopSessions {
   };
   open = async (surface: SurfaceRef, control: boolean): Promise<DesktopSession> => {
     const { account, active, opening, recoveryRequired } = this.snapshot;
-    if (!account || this.snapshot.needsAuthentication || account.expires <= Date.now() || active || opening || recoveryRequired) throw new Error("Desktop admission unavailable");
+    if (!account || this.snapshot.desktopCheckDeferred || this.snapshot.needsAuthentication || account.expires <= Date.now() || active || opening || recoveryRequired) throw new Error("Desktop admission unavailable");
     const request = clone(OwnerOpenRequestSchema, create(OwnerOpenRequestSchema, { surface, ttlSeconds: 120, control, requestId: crypto.randomUUID() }));
     this.pendingOpen = request;
     if (!this.publish({ opening: true })) {
@@ -123,7 +128,7 @@ class DesktopSessions {
   recover = (): Promise<boolean> => {
     if (this.recovery) return this.recovery;
     if (!this.snapshot.account || this.snapshot.needsAuthentication || this.snapshot.opening) return Promise.resolve(false);
-    this.publish({ recovering: true, recoveryRequired: true });
+    this.publish({ desktopCheckDeferred: false, recovering: true, recoveryRequired: true });
     this.recovery = this.readAdmissions().finally(() => {
       this.recovery = undefined;
       this.publish({ recovering: false });

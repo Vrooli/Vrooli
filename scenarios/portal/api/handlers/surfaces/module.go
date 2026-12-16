@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/connectx"
 	"github.com/vrooli/api-core/targetmodel"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
@@ -29,7 +31,19 @@ type Handler struct{ Catalog *surfaces.Catalog }
 
 func Module(catalog *surfaces.Catalog) module.Module {
 	path, handler := surfacesconnect.NewSurfaceCatalogServiceHandler(&Handler{Catalog: catalog}, connect.WithReadMaxBytes(16<<10))
-	return module.Module{Name: "surfaces", Endpoints: Endpoints, Mount: func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler}) }}
+	cfg, _ := authn.WithDesktopSessionFromEnvironment(os.Getenv)
+	secured := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if token := cfg.VerifiedDesktopSession(r); token != "" {
+			r = r.WithContext(surfaces.WithComputeSession(r.Context(), token))
+			if r.Header.Get("X-Vrooli-Local-Session") == "" {
+				// A desktop proof in Authorization is never a Bridge bearer.
+				r = r.Clone(r.Context())
+				r.Header.Del("Authorization")
+			}
+		}
+		handler.ServeHTTP(w, r)
+	})
+	return module.Module{Name: "surfaces", Endpoints: Endpoints, Mount: func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: secured}) }}
 }
 
 func project(snapshot surfaces.Snapshot) ([]*commonv1.SurfaceDescriptor, []*surfacesv1.SourceStatus, error) {

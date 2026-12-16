@@ -399,6 +399,11 @@ func (m *Manager) buildRequest(spec Spec) *driver.CreateSessionRequest {
 			Quality: spec.FrameStreaming.Quality,
 			FPS:     spec.FrameStreaming.FPS,
 		}
+		if spec.Mode == ModeHybrid {
+			// The recording frame protocol binds input to the captured page. This
+			// selects the wire format only and does not start action recording.
+			req.Options.FrameStreaming.StreamKind = "recording"
+		}
 	}
 
 	// Storage state for authenticated sessions (all modes support this)

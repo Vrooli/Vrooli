@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -377,7 +378,7 @@ func TestAgentManagerProfileResolverDoesNotInferUnsupportedExtensionAccess(t *te
 
 type identityEvidenceRecorder struct{}
 
-func (identityEvidenceRecorder) RecordBrowserSession(context.Context, string, sessionpermission.Backend, string, string) error {
+func (identityEvidenceRecorder) RecordBrowserSession(context.Context, string, sessionpermission.Backend, string, string, int64) error {
 	return nil
 }
 func (identityEvidenceRecorder) RecordBrowserAction(context.Context, string, sessionpermission.Backend, string, string, string) error {
@@ -567,6 +568,10 @@ func TestAgentManagerEvidenceRecorderSendsOnlyBoundedRunMetadata(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 			t.Error(err)
 		}
+		if payload["state"] == "closed" && payload["actions"] != float64(2) {
+			http.Error(w, "reported action count below recorded action events", http.StatusConflict)
+			return
+		}
 		for _, forbidden := range []string{"url", "title", "text", "typed_value", "caller_id", "owner_id", "run_id", "grant_receipt", "input"} {
 			if _, found := payload[forbidden]; found {
 				t.Errorf("evidence payload contains forbidden field %q: %#v", forbidden, payload)
@@ -577,14 +582,21 @@ func TestAgentManagerEvidenceRecorderSendsOnlyBoundedRunMetadata(t *testing.T) {
 	defer server.Close()
 	recorder := AgentManagerEvidenceRecorder{RunContext: &AgentManagerRunContext{BaseURL: server.URL, Client: server.Client()}}
 	ctx := WithBrowserAgentCredentials(context.Background(), "signed-agent-token", "browser-grant:opaque")
-	if err := recorder.RecordBrowserSession(ctx, "session-1", sessionpermission.BackendManaged, "profile-1", "opened"); err != nil {
+	broker := &Broker{evidence: &recorder}
+	session := &entry{sessionID: "session-1", backend: "managed", permissionRef: "profile-1"}
+	if err := broker.recordSessionEvidence(ctx, session, "opened"); err != nil {
 		t.Fatal(err)
 	}
-	if err := recorder.RecordBrowserAction(ctx, "session-1", sessionpermission.BackendManaged, "profile-1", "type", "completed"); err != nil {
+	for _, action := range []string{"navigate", "observe"} {
+		if err := broker.recordActionEvidence(ctx, session, action, "completed"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := broker.recordSessionEvidence(ctx, session, "closed"); err != nil {
 		t.Fatal(err)
 	}
-	if requests != 2 {
-		t.Fatalf("recorded %d evidence events; want 2", requests)
+	if requests != 4 {
+		t.Fatalf("recorded %d evidence events; want 4", requests)
 	}
 }
 
@@ -636,6 +648,8 @@ func TestOpenFailsClosedForUnqualifiedManagedAndInstalledBackends(t *testing.T) 
 		{name: "installed has no qualification receipt", backend: "installed", reuse: "fresh", profileMode: "isolated", want: "not capability-qualified"},
 		{name: "remote has no qualification receipt", backend: "remote", reuse: "fresh", profileMode: "remote", want: "not capability-qualified"},
 		{name: "installed refuses reuse", backend: "installed", reuse: "reuse", profileMode: "isolated", want: "fresh isolated"},
+		{name: "managed refuses reuse", backend: "managed", reuse: "reuse", profileMode: "fresh", want: "fresh isolated"},
+		{name: "managed refuses clean reuse", backend: "managed", reuse: "clean", profileMode: "fresh", want: "fresh isolated"},
 		{name: "installed rejects managed profile", backend: "installed", reuse: "fresh", profileMode: "fresh", want: "matching Agent Manager profile mode"},
 		{name: "managed rejects installed profile", backend: "managed", reuse: "fresh", profileMode: "isolated", want: "matching Agent Manager profile mode"},
 	} {
@@ -996,5 +1010,43 @@ func TestCapabilitiesHideUnconfiguredExtensionAuthorityAndPreserveObserveOnly(t 
 		if row.Accepted || row.Qualified {
 			t.Fatalf("unreported backend inherited observer qualification: %#v", row)
 		}
+	}
+}
+
+func TestControlInputResolvesCallerAndProfileOncePerEvent(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.URL.Path != "/api/v1/browser/resolve-profile" {
+			t.Errorf("unexpected endpoint %s", r.URL.Path)
+			http.Error(w, "unexpected", 400)
+			return
+		}
+		_, _ = w.Write([]byte(`{"status":"active","run_id":"run-1","grant_receipt":"browser:run-1","mode":"managed","permission_profile":{"profileId":"profile-1","profileMode":"fresh","level":"act","view":true,"control":true,"allowedOrigins":["https://example.test"]},"session_permission_mapping":{"view":true,"control":true,"profile_mode":"fresh"},"budget":{"sessionMinutes":5,"actions":7},"unsupported_sessionpermission_fields":[]}`))
+	}))
+	defer server.Close()
+	caller := &AgentManagerRunContext{BaseURL: server.URL, Client: server.Client()}
+	resolver := &AgentManagerProfileResolver{RunContext: caller}
+	b := &Broker{caller: caller, profiles: resolver}
+	e := &entry{callerID: "run:run-1", permissionRef: "profile-1"}
+	ctx := WithBrowserAgentCredentials(context.Background(), "token", "browser:run-1")
+	for i := int32(1); i <= 2; i++ {
+		event, err := b.inputContext(ctx, e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if id, err := caller.BrowserCallerID(event); err != nil || id != e.callerID {
+			t.Fatalf("caller=%q err=%v", id, err)
+		}
+		if p, policy, err := resolver.Resolve(event, e.permissionRef); err != nil || policy == nil || p.ID != e.permissionRef {
+			t.Fatalf("profile=%q err=%v", p.ID, err)
+		}
+		if calls.Load() != i {
+			t.Fatalf("%d calls for %d inputs", calls.Load(), i)
+		}
+	}
+	e.callerID = "run:other"
+	if _, err := b.inputContext(ctx, e); err == nil {
+		t.Fatal("accepted a different run")
 	}
 }

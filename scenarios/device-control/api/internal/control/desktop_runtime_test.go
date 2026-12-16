@@ -17,7 +17,7 @@ func TestDesktopOwnerUnavailableCanStopWithoutBlockingAPI(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		svc.RunDesktopOwner(ctx, filepath.Join(t.TempDir(), "missing.json"), func(err error) { reported <- err })
+		svc.RunDesktopOwner(ctx, filepath.Join(t.TempDir(), "missing.json"), nil, func(err error) { reported <- err })
 	}()
 	select {
 	case err := <-reported:

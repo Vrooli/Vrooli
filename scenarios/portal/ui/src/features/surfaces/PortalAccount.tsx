@@ -1,3 +1,4 @@
+import { voiceSessionOptions } from "../voice/session";
 import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { Form as RclForm } from "@vrooli/react-component-library/Form/1";
 import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
@@ -21,7 +22,7 @@ type PortalAccountContextValue = {
   clearError: () => void;
 };
 
-const voiceSessionOptions = { headers: { "X-Portal-Voice-Session": "1" } };
+
 
 const PortalAccountContext = createContext<PortalAccountContextValue | null>(null);
 

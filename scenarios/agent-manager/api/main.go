@@ -111,6 +111,8 @@ type Server struct {
 	fileRoots                *filerouting.RoutedRoots
 	router                   *mux.Router
 	workspaceProviderMux     *http.ServeMux
+	browserViewerMux         *http.ServeMux
+	browserConsentMux        *http.ServeMux
 	orchestrator             *orchestration.Orchestrator
 	statsRepo                repository.StatsRepository
 	pricingService           pricing.Service
@@ -597,6 +599,8 @@ func (s *Server) recoverySteps() []maintenance.RecoveryStep {
 
 func (s *Server) setupRoutes() {
 	s.workspaceProviderMux = http.NewServeMux()
+	s.browserViewerMux = http.NewServeMux()
+	s.browserConsentMux = http.NewServeMux()
 	wiring.SetupRoutes(s.router, wiring.RouteDependencies{
 		Recovery:           s.recovery,
 		CapabilityRegistry: s.capabilityRegistry, DB: s.db, Orchestrator: s.orchestrator, StatsRepository: s.statsRepo,
@@ -620,6 +624,8 @@ func (s *Server) setupRoutes() {
 		DecisionEffects:          s.decisionEffects(),
 		LifecycleContext:         s.eventsCtx,
 		WorkspaceProviderMux:     s.workspaceProviderMux,
+		BrowserViewerMux:         s.browserViewerMux,
+		BrowserConsentMux:        s.browserConsentMux,
 	})
 	if s.annotationsScheduler != nil {
 		s.annotationsScheduler.RegisterRoutes(s.router)
@@ -726,6 +732,20 @@ func main() {
 		log.Printf("device target status listener unavailable: %v", err)
 	} else {
 		defer stopWorkspaceProvider()
+	}
+	if workspaceipc.PrivateEnabled() {
+		stopConsent, consentErr := workspaceipc.ServePrivate(srv.eventsCtx, "agent-manager", "browser-automation-studio", srv.browserConsentMux)
+		if consentErr != nil {
+			log.Printf("private browser consent unavailable: %v", consentErr)
+		} else {
+			defer stopConsent()
+		}
+		stop, err := workspaceipc.ServePrivate(srv.eventsCtx, "agent-manager", "web-console", srv.browserViewerMux)
+		if err != nil {
+			log.Printf("private browser viewer unavailable: %v", err)
+		} else {
+			defer stop()
+		}
 	}
 	srv.startHostLifecycle()
 	if err := server.Run(server.Config{Handler: srv.Router(), WriteTimeout: 3 * time.Minute, ReadTimeout: time.Minute, Cleanup: func(context.Context) error { return srv.Cleanup() }}); err != nil {

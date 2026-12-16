@@ -20,6 +20,19 @@ describe('driver second-layer browser permission policy', () => {
     expect(authorizeInstruction(scoped, navigate('https://private.example.test/app/cart'), 'about:blank').allowed).toBe(false);
   });
 
+  it.each([
+    ['http://*/*', 'http://127.0.0.1:21794/', true],
+    ['https://*/*', 'https://example.test/', true],
+    ['https://*/*', 'http://example.test/', false],
+    ['https://*/*', 'https://private.example.test/', false],
+    ['https://*:443/*', 'https://example.test:8443/', false],
+    ['http://localhost:8080/*', 'http://localhost:8080/', true],
+    ['http://localhost:8080/*', 'http://localhost:8081/', false],
+    ['https://*.example.test/*', 'https://app.example.test:8081/', false],
+  ] as const)('matches BAS origin pattern %s against %s', (pattern, url, allowed) => {
+    expect(authorizeOperation({ ...scoped, url_allow: [pattern] }, 'observe', url).allowed).toBe(allowed);
+  });
+
   it('requires view/control and applies budgets to the selected session', () => {
     const observe = { ...scoped, effect: 'observe' as const, control: false };
     expect(authorizeInstruction(observe, instruction(ActionType.CLICK), 'https://shop.example.test/app/').allowed).toBe(false);

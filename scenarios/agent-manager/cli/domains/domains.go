@@ -126,6 +126,7 @@ func taskGroup(deps support.Dependencies) cliapp.SubcommandGroup {
 				{Name: "scope-path", Description: "Scope path for agent operations"},
 				{Name: "project-root", Description: "Project root directory"},
 				{Name: "created-by", Description: "Creator identifier"},
+				{Name: "local-owner", Bool: true, LocalOnly: true, Description: "Use verified local human authentication, unavailable inside agent sessions"},
 			}
 			command.HelpText = "Creates a task with its title and optional description, scope, project root, and creator."
 		}

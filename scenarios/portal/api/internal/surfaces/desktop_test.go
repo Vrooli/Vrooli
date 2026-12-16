@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"portal/internal/testutil"
 	"testing"
@@ -54,4 +55,20 @@ func TestDesktopProviderPreservesExactHostAndRejectsWrongOwner(t *testing.T) {
 	}
 	_, err := (DesktopProvider{}).List(context.Background())
 	require.Error(t, err)
+}
+
+func TestDesktopOwnerSocketHonorsExplicitRouteAndPrivateRuntime(t *testing.T) {
+	runtimeDir := testutil.SocketDir(t)
+	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
+	t.Setenv("PORTAL_DESKTOP_OWNER_SOCKET", "")
+	path := filepath.Join(runtimeDir, "vrooli-desktop-owner", "desktop-owner.sock")
+	require.NoError(t, os.Mkdir(filepath.Dir(path), 0700))
+	listener, err := net.Listen("unix", path)
+	require.NoError(t, err)
+	defer listener.Close()
+	require.Equal(t, path, DesktopOwnerSocket())
+	t.Setenv("PORTAL_DESKTOP_OWNER_SOCKET", "/explicit/desktop-owner.sock")
+	require.Equal(t, "/explicit/desktop-owner.sock", DesktopOwnerSocket())
+	t.Setenv("PORTAL_DESKTOP_OWNER_SOCKET", "invalid-relative")
+	require.False(t, filepath.IsAbs(DesktopOwnerSocket()))
 }

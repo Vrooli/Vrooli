@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { AuthSection } from "@vrooli/react-component-library/AuthSection/1.0.5";
-import { PermissionState } from "@vrooli/react-component-library/PermissionState/1.0.8";
+import { AuthSection } from "@vrooli/react-component-library/AuthSection/1";
+import { PermissionState } from "@vrooli/react-component-library/PermissionState/1";
 
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";

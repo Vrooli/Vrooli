@@ -5486,6 +5486,12 @@
       "publishedAt": "2026-11-27T08:47:21Z"
     },
     {
+      "libraryId": "react-component-library:GoogleAccountConnect",
+      "version": "1.0.0",
+      "draftVersion": "1.0.0-draft.1",
+      "publishedAt": "2026-12-15T23:23:19Z"
+    },
+    {
       "libraryId": "react-component-library:Heading",
       "version": "1.0.0",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -6834,6 +6840,18 @@
       "version": "1.0.7",
       "draftVersion": "1.0.7-draft.1",
       "publishedAt": "2026-11-27T03:00:32Z"
+    },
+    {
+      "libraryId": "react-component-library:NotificationBadge",
+      "version": "1.1.0",
+      "draftVersion": "1.1.0-draft.1",
+      "publishedAt": "2026-12-16T02:47:33Z"
+    },
+    {
+      "libraryId": "react-component-library:NotificationBadge",
+      "version": "1.1.1",
+      "draftVersion": "1.1.1-draft.1",
+      "publishedAt": "2026-12-16T03:32:50Z"
     },
     {
       "libraryId": "react-component-library:NumberField",

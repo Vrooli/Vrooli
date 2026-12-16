@@ -84,6 +84,12 @@ func resolveAllowedOrigins() CorsConfig {
 }
 
 func CorsMiddleware(log *logrus.Logger) func(http.Handler) http.Handler {
+	return CorsWithSelectedTab(log, "")
+}
+
+// The approved extension can reach only the pairing and lease endpoints.
+// Their handlers independently validate the code, tab consent and socket ticket.
+func CorsWithSelectedTab(log *logrus.Logger, extensionOrigin string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			cfg := GetCachedCorsConfig()
@@ -92,7 +98,10 @@ func CorsMiddleware(log *logrus.Logger) func(http.Handler) http.Handler {
 			w.Header().Add("Vary", "Origin")
 
 			if origin != "" {
-				if isOriginAllowed(origin, cfg.AllowedOrigins) {
+				bridge := extensionOrigin != "" && origin == extensionOrigin &&
+					((r.URL.Path == "/api/v1/browser/bridge/pair" && (r.Method == "POST" || r.Method == "OPTIONS")) ||
+						(r.URL.Path == "/api/v1/browser/bridge/socket" && r.Method == "GET"))
+				if bridge || isOriginAllowed(origin, cfg.AllowedOrigins) {
 					w.Header().Set("Access-Control-Allow-Origin", origin)
 					w.Header().Set("Access-Control-Allow-Credentials", "true")
 				} else {

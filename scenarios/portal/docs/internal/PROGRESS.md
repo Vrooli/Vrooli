@@ -1,5 +1,121 @@
 # Progress — Portal
 
+## Secure TV gateway and voice overlay completion — 2026-12-15
+
+Portal now provisions a private LAN CA and rotating server leaf in scenario data
+and serves the same lifecycle UI gateway as loopback HTTP plus per-LAN-address
+HTTPS on `UI_PORT`. The Android shell trusts only that public CA through its
+network security config and automatically upgrades a saved private-LAN HTTP
+origin by probing the same-authority HTTPS route (with DNS-SD as fallback).
+Signed daily `0.4.71`/code89 was installed on the physical TV; the library
+shows `Secure Portal · Connected` with no manual address entry or HTTPS setup
+dialog. Injected assistant key `219` launches the real transparent hold
+overlay on daily. `node:https` tests cover TLS provisioning, CA/leaf rotation,
+split binding and fail-closed behavior.
+
+The hold surface enables VAD so a remote entry that loses the key-up edge
+still settles on speech silence instead of waiting for the bounded release.
+Native frosted screenshot backdrops match the concept (bottom-third blur for
+hold, full blur for sidebar), the live transcript shows the soft no-audio hint
+in place, the sidebar has a real date stamp, and dismissing from Back, gesture
+or the close button clears native gesture state. Host Chromium with a synthetic
+speech WAV verified the complete WebView capture -> Audio Tools streaming STT
+(partials + final) -> Portal chat -> TTS path.
+
+The physical TV's remote microphone remains behind Google TV Remote's
+`BIND_TV_REMOTE_SERVICE` audio bridge (observed privileged service and
+`android.hardware.microphone=false`); a normal Portal APK cannot bind it.
+Standard input devices through WebView capture work and the TV reports silence
+honestly when no input signal exists. See `android-tv/README.md`.
+
+Device Control added `DEVICE_CONTROL_MAX_VOLUME_PERCENT` (default 15, also set
+in its scenario manifest) with unit coverage; absolute requests above the
+ceiling are refused and upward remote-key operations are bounded by state and
+transport step. The TV is left at 4% and rejects a 50% request without moving.
+
+## TV connection recovery and same-origin voice — 2026-12-15
+
+The physical TV's "Portal unavailable / Not connected" state traced to the
+Vrooli root API on `127.0.0.1:8092` being down: Portal API spawned
+`vrooli scenario list --json`, so a root-API failure became a Portal API 503
+for the application catalogue. Portal API's application inventory and
+start/restart/stop lifecycle now use the typed Connect
+`ScenarioControlPlaneService` at `VROOLI_API_BASE_URL` (default
+`http://127.0.0.1:8092`) instead of CLI subprocesses. Warm
+`ListApplications` latency dropped from roughly 0.8–1.2 s to about 0.1 s, and
+Portal API returns HTTP 200 for the catalogue after the root API recovered.
+Portal's DNS-SD responder also prefers the default-route home-LAN interface
+(exact configured IP when set) so it no longer advertises unroutable container
+bridges to the TV.
+
+Portal TV now retries catalogue requests with bounded 1.5–30 s backoff while
+the app is resumed, refreshes on resume and every 60 s, keeps a saved catalogue
+visible while reconnecting, and only shows an error after repeated failures.
+The UI treats both `stopped` and `available` runtime states as not running so
+Start actions appear; a stopped app tile requests the existing lifecycle start
+and opens after confirmation when Portal is secure and the operator is signed
+in, otherwise it explains the HTTPS prerequisite with a Portal settings action.
+Portal API's voice module proxies Audio Tools TTS `Synthesize` and
+`RecordPlaybackEvent` under same-origin `/api/v1/portal/voice`, and Portal UI
+defaults its speech runtime to that proxy instead of a build-time Audio Tools
+URL. `useTvVoiceChat` skips a pre-stream message-tree roundtrip, shows the
+accepted user turn immediately, the waveform uses transform-only `scaleY` bars,
+and stop fallback is 6 s.
+
+Verified locally: focused Portal API surface/discovery/voice tests pass,
+Portal UI `TvVoiceOverlay`, `useTvVoiceChat`, `portalVoice` and
+`portalRemoteVoice` tests pass (14 tests), API and UI build/restart healthy,
+and `ListApplications` returns 200. Signed daily `0.4.67`/code85
+(`android-release:0871247e810e47bd1ad897d3a158a0312a5e685c0b5beaf2917c0598995add12`)
+is installed on the physical TV; the captured Home screen shows
+`Home LAN · unencrypted fallback · Connected` with the catalogue loaded and a
+stopped app marked `Not running`. Physical speech capture/transcript and a
+post-change physical remote press remain unqualified; daily still uses the
+plain HTTP LAN fallback, so the voice overlay remains behind the HTTPS setup
+requirement. The pre-existing shared-tree failures in
+`partial_inventory_test.go`, `handlers/surfaces/operator_voice_test.go`,
+locales and `ApplicationLibrary.test.tsx` are outside this change.
+
+## TV voice overlay — 2026-12-14
+
+Implemented the Portal TV voice surface in existing Portal owners: native
+`KEYCODE_VOICE_ASSIST` down/up routing and a scoped transparent WebView host with
+runtime `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS` permissions; Portal React
+`TvVoiceOverlay` hold state (waveform + transcript only over a bottom-third
+fade) and floating sidebar (chat, quick prompts, typing, speech, new-chat/close);
+canonical remote-voice gesture protocol. Fixed debug voice intents so down/up
+gestures do not dismiss an open overlay before delivery, kept soft microphone
+warnings from collapsing the hold surface, and allowed legacy messages without
+context attachments to complete without an account.
+
+Verified on the physical TV with final `0.4.66`/code84 preview and signed
+daily builds: debug down/up/dismiss rendered the hold and sidebar over Home,
+runtime audio capture started live on the TV built-in mic input (no speech
+signal was present, so the honest no-audio warning was shown), and real Portal
+chat completion and TTS playback worked from the sidebar. The operator's
+physical assistant press before pairing was logged as Hisense
+`KEYCODE_IR_VOICE` (`keyCode=4355`), which Portal handles through the IR path
+and the Pair remote accessory flow. The operator then paired the remote; after
+pairing the button sends standard `KEYCODE_VOICE_ASSIST` (`219`), which Android
+routes to the system default assistant role before app dispatch. Portal now
+provides the exported `VoiceAssistActivity` ACTION_ASSIST trampoline and a
+default-on `Settings > Portal > Assistant button` preference. Vrooli setup
+assigned the system `android.app.role.ASSISTANT` role to
+`com.vrooli.portal.tv.home` with
+`cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.vrooli.portal.tv.home`.
+Injecting `219` on daily opened Portal's Portal Voice HTTPS setup dialog, and on
+preview opened the real transparent hold overlay over Home. Toggling the
+assistant button off disables Portal's own assistant component so Android
+falls back to native Google Assistant (verified with injected `219`); toggling
+on re-enables Portal's component and the Check again dialog confirmed the
+restored Portal role. Android TV disables the generic role request and its
+Default apps assistant picker crashes because `VOICE_INPUT_SETTINGS` has no
+handler, so restoring the role after toggling off still needs Vrooli setup.
+The remote is paired per the operator, but no live speech transcript or
+post-change physical button press was independently captured, and daily uses
+the HTTP fallback without a secure microphone context; see
+`android-tv/README.md` and `docs/internal/DECISIONS.md`.
+
 ## TV app-management guidance — 2026-11-03
 
 Portal TV Settings now explains an unset address, HTTP browse-only connection,

@@ -221,7 +221,64 @@ func TestAttachedIdentityProjectsOnlyItsPersistedSession(t *testing.T) {
 	if err != nil || !verified.Valid || verified.Claims.Meta["verified_web_console_session_id"] != session {
 		t.Fatalf("own session not verified: %+v %v", verified, err)
 	}
+	o.rolePolicy = shippingBrowserPolicy(t)
+	browser, err := o.GetBrowserRun(ctx, attached.Run.ID)
+	if err != nil || browser.ResolvedConfig == nil || browser.ResolvedConfig.Features.BrowserCapability == nil {
+		t.Fatalf("verified attachment missing browser: %v", err)
+	}
+	panes, err := o.ListBrowserPaneRuns(ctx, session, "native-transcript-uuid")
+	if err != nil || len(panes) != 1 || panes[0].ResolvedConfig.Features.BrowserCapability.GrantReceipt != browser.ResolvedConfig.Features.BrowserCapability.GrantReceipt {
+		t.Fatalf("missing projected pane: %v", err)
+	}
+	again, err := o.GetBrowserRun(ctx, attached.Run.ID)
+	if err != nil || again.ResolvedConfig.Features.BrowserCapability.GrantReceipt != browser.ResolvedConfig.Features.BrowserCapability.GrantReceipt {
+		t.Fatal("unstable attachment receipt")
+	}
+	cap := browser.ResolvedConfig.Features.BrowserCapability
+	pane := BrowserPaneControlBinding{RunID: browser.ID, AttachedLeaseID: browser.HarnessSessionID, OwnerSubject: "human", WebConsoleSessionID: session, ThreadID: "native-transcript-uuid", BASSessionID: "bas", GrantReceipt: cap.GrantReceipt, ProfileID: cap.Permissions.ProfileID}
+	y, err := o.YieldBrowserPaneControl(ctx, pane)
+	if err != nil || y.Receipt == "" {
+		t.Fatalf("attached yield: %v", err)
+	}
+	wrong := pane
+	wrong.ThreadID = "different"
+	if err := o.ReturnBrowserPaneControl(ctx, wrong, y.Receipt); err == nil {
+		t.Fatal("wrong thread returned control")
+	}
+	if err := o.ReturnBrowserPaneControl(ctx, pane, y.Receipt); err != nil {
+		t.Fatal(err)
+	}
+	y, err = o.YieldBrowserPaneControl(ctx, pane)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{"opencode", "claude-code", "unknown-harness"} {
+		other, err := o.AttachRun(ctx, AttachRunRequest{HarnessKind: kind, HarnessSession: kind + "-session", WebConsoleSessionID: session, ProcessID: os.Getpid()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := o.GetBrowserRun(ctx, other.Run.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if kind == "unknown-harness" {
+			if got.ResolvedConfig != nil {
+				t.Fatal("unknown attachment received browser")
+			}
+		} else if got.ResolvedConfig == nil || got.ResolvedConfig.Features.BrowserCapability.Candidates[0].Harness != kind {
+			t.Fatalf("wrong browser harness for %s", kind)
+		}
+	}
 	proofSession = "different-session"
+	if err := o.ReturnBrowserPaneControl(ctx, pane, y.Receipt); err == nil {
+		t.Fatal("stale lease returned control")
+	}
+	if _, err := o.YieldBrowserPaneControl(ctx, pane); err == nil {
+		t.Fatal("stale lease reused control")
+	}
+	if denied, err := o.GetBrowserRun(ctx, attached.Run.ID); err != nil || denied.ResolvedConfig != nil {
+		t.Fatal("stale attachment granted browser")
+	}
 	forged, err := o.VerifyIdentityToken(proofCtx, attached.Token)
 	if err != nil {
 		t.Fatal(err)

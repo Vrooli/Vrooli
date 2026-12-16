@@ -167,10 +167,28 @@ func (s *service) Expose(ctx context.Context, in ExposeInput) (Lease, string, in
 	if err := s.runner.EnsureRunning(ctx, scenario); err != nil {
 		return Lease{}, "", 0, false, err
 	}
-	if err := s.ingress.Reconcile(ctx); err != nil {
-		return Lease{}, "", 0, false, err
+	// Saved addresses must not become reachable before their expiry is durable.
+	if route.Enabled {
+		if err := s.ingress.Reconcile(ctx); err != nil {
+			return Lease{}, "", 0, false, err
+		}
 	}
-
+	finish := func(lease Lease) (Lease, string, int, bool, error) {
+		if !route.Enabled {
+			enabled := true
+			_, applyErr := s.manifest.Update(ctx, route.ID, manifest.UpdateInput{Enabled: &enabled})
+			if applyErr == nil {
+				applyErr = s.ingress.Reconcile(ctx)
+			}
+			if applyErr != nil {
+				cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+				defer cancel()
+				_, revokeErr := s.RevokeLease(cleanup, lease.ID)
+				return Lease{}, "", 0, false, errors.Join(applyErr, revokeErr)
+			}
+		}
+		return lease, route.PublicURL(), route.LocalPort, assigned, nil
+	}
 	now := s.clock.Now().UTC()
 
 	// Idempotency: an already-active lease is extended, not duplicated.
@@ -190,7 +208,7 @@ func (s *service) Expose(ctx context.Context, in ExposeInput) (Lease, string, in
 		if uerr != nil {
 			return Lease{}, "", 0, false, uerr
 		}
-		return updated, route.PublicURL(), route.LocalPort, assigned, nil
+		return finish(updated)
 	case errors.As(err, &ErrLeaseNotFound{}):
 		// fall through to create
 	default:
@@ -206,7 +224,7 @@ func (s *service) Expose(ctx context.Context, in ExposeInput) (Lease, string, in
 	if err != nil {
 		return Lease{}, "", 0, false, err
 	}
-	return lease, route.PublicURL(), route.LocalPort, assigned, nil
+	return finish(lease)
 }
 
 func (s *service) ExtendLease(ctx context.Context, leaseID string, ttl time.Duration) (Lease, error) {
@@ -244,11 +262,8 @@ func (s *service) RevokeLease(ctx context.Context, leaseID string) (bool, error)
 	if _, err := s.repo.Save(ctx, lease, expected); err != nil {
 		return false, err
 	}
-	// Retract ingress unless the scenario is also CORE (stays exposed).
-	if s.isCore(lease.Scenario) {
-		return false, nil
-	}
-	if err := s.retractRoute(ctx, lease.Scenario); err != nil {
+	retracted, err := s.retractRoute(ctx, lease.Scenario)
+	if err != nil || !retracted {
 		return false, err
 	}
 	if err := s.ingress.Reconcile(ctx); err != nil {
@@ -349,7 +364,13 @@ func (s *service) Reconcile(ctx context.Context) (int, int, error) {
 	for _, scenario := range sortedUnique(s.coreSet()) {
 		existing, ok := bySubdomain[scenario]
 		if ok {
-			// Promote to CORE + enable if it drifted.
+			// Explicit lease-only access takes precedence over the default core set.
+			// Keep the saved hostname after revoke so the next sweep cannot recreate
+			// it as a permanent route.
+			if existing.Tier == manifest.TierLeased && existing.Scenario == scenario {
+				continue
+			}
+			// Repair other CORE drift.
 			if existing.Tier != manifest.TierCore || !existing.Enabled {
 				core := manifest.TierCore
 				enabled := true
@@ -398,10 +419,11 @@ func (s *service) Reconcile(ctx context.Context) (int, int, error) {
 			return coreEnsured, reaped, uerr
 		}
 		reaped++
-		if !s.isCore(lease.Scenario) {
-			if err := s.retractRoute(ctx, lease.Scenario); err != nil {
-				return coreEnsured, reaped, err
-			}
+		retracted, err := s.retractRoute(ctx, lease.Scenario)
+		if err != nil {
+			return coreEnsured, reaped, err
+		}
+		if retracted {
 			s.releaseAssignedPort(ctx, lease.Scenario)
 			changed = true
 		}
@@ -463,10 +485,6 @@ func (s *service) ensureRoute(ctx context.Context, scenario string) (manifest.Ro
 	}
 	for _, r := range routes {
 		if r.Scenario == scenario {
-			if !r.Enabled {
-				enabled := true
-				return s.manifest.Update(ctx, r.ID, manifest.UpdateInput{Enabled: &enabled})
-			}
 			return r, nil
 		}
 	}
@@ -495,22 +513,33 @@ func (s *service) healthPath(ctx context.Context, scenario string) string {
 	return path
 }
 
-// retractRoute disables the LEASED route(s) for a scenario. CORE routes are
-// never retracted here (callers gate on isCore first).
-func (s *service) retractRoute(ctx context.Context, scenario string) error {
+// Core services can have an explicitly lease-only address. Preserve that
+// entry disabled so automatic core reconciliation respects the operator choice.
+func (s *service) retractRoute(ctx context.Context, scenario string) (bool, error) {
 	routes, err := s.manifest.List(ctx, "")
 	if err != nil {
-		return err
+		return false, err
 	}
+	core := s.isCore(scenario)
+	changed := false
 	for _, r := range routes {
 		if r.Scenario != scenario || r.Tier == manifest.TierCore {
 			continue
 		}
-		if _, derr := s.manifest.Delete(ctx, r.ID); derr != nil {
-			return derr
+		if core && r.Subdomain == scenario {
+			disabled := false
+			_, err = s.manifest.Update(ctx, r.ID, manifest.UpdateInput{Enabled: &disabled})
+		} else if !core {
+			_, err = s.manifest.Delete(ctx, r.ID)
+		} else {
+			continue
 		}
+		if err != nil {
+			return false, err
+		}
+		changed = true
 	}
-	return nil
+	return changed, nil
 }
 
 func (s *service) isCore(scenario string) bool {

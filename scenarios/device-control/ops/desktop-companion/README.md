@@ -47,3 +47,35 @@ clears after submit. Linux clipboard transfer is currently unavailable.
 Inspect with `systemctl --user status vrooli-desktop-companion.socket
 vrooli-desktop-companion.service`. To withdraw access, stop the service and
 disable its socket. A fresh connection after restart requires a new lease.
+
+### Verify the live Wayland login
+
+From the repository root on an unlocked Wayland desktop, check that the CLI
+on the companion's PATH supports the login probe. Both lines must describe
+the same active local login with fresh observation times.
+
+```sh
+printf 'check\ncheck\n' | vrooli host desktop-session --session-id active-user --wayland-user-peer --stdio --json
+(cd scenarios/device-control/api && DEVICE_CONTROL_TEST_WAYLAND_LOGIN=1 go test -count=1 -v ./internal/desktopcompanion -run '^TestLiveWaylandLoginProbe$')
+```
+
+An unknown flag means the installed host CLI and the companion disagree.
+To check a checkout without replacing the shared host bundle, build
+`go build -o "$stage/vrooli" ./cmd/vrooli` in a private temporary directory
+created with `stage=$(mktemp -d)` and prepend that directory to PATH for the
+test. The probe reads host facts only. Screen sharing and input still require
+the compositor grant and the appropriate desktop session authority.
+
+The private Device Control helper also checks the exact login from its
+bootstrap against the active Wayland peer. The helper requires a numeric or
+otherwise exact logind ID. The companion's dynamic `active-user` selector is
+not a valid helper binding. To verify acceptance, mismatch rejection and probe
+cleanup, run the following from the repository root with your current login
+ID and compositor (`gnome` or `kde`).
+
+```sh
+(cd scenarios/device-control/api && DEVICE_CONTROL_TEST_WAYLAND_SESSION="$XDG_SESSION_ID" DEVICE_CONTROL_TEST_WAYLAND_BACKEND=gnome go test -count=1 -v ./internal/native/wayland -run '^TestLiveWaylandHelperLoginBinding$')
+```
+
+If your shell lacks XDG_SESSION_ID, use the graphical session ID from
+`loginctl list-sessions`. An empty test session ID skips the live check.

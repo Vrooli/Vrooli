@@ -70,6 +70,23 @@ public final class MainActivity extends Activity {
     private String discoveryStatus = "Looking for Portal on your home network…";
     private boolean discovering;
     private FrameLayout root, content, browser;
+    private VoiceOverlayHost voiceOverlay;
+    private boolean voiceKeyDown;
+    private AlertDialog voiceRemoteDialog;
+    private String voiceRequestId;
+    private final android.os.Handler voiceAssistHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final android.os.Handler connectionHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private int catalogueFailures;
+    private long lastSecureDiscoveryAt;
+    private long lastSecureUpgradeAt;
+    private final Runnable assistantVoiceRelease = () -> {
+        if (voiceKeyDown) {
+            voiceKeyDown = false;
+            String requestId = voiceRequestId;
+            voiceRequestId = null;
+            if (requestId != null && voiceOverlay != null) voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_KEY_UP, requestId);
+        }
+    };
     private LinearLayout shell;
     private View libraryShade;
     private View ambientWash;
@@ -125,6 +142,7 @@ public final class MainActivity extends Activity {
     private Future<?> weatherPending;
     private volatile int requestVersion;
     private boolean destroyed, catalogueLoaded, staleCatalogue, webIsSignIn;
+    private final Runnable connectionRetry = () -> { if (!destroyed && activityResumed) ensurePortalConnection(false); };
     private boolean nativeRefreshPending;
     private boolean retainTabFocus;
     private String catalogueError;
@@ -170,8 +188,10 @@ public final class MainActivity extends Activity {
         if (isHomeIntent(getIntent())) state.systemHome();
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         buildShell();
+        refreshVoiceOverlay();
         render(true);
         handleConnection(getIntent());
+        maybeOfferAssistantRole();
         refreshTvApps();
         refreshWeather(false);
         android.os.Looper.myQueue().addIdleHandler(() -> { if (!destroyed) prewarmPage(LIBRARY); return false; });
@@ -722,7 +742,176 @@ public final class MainActivity extends Activity {
         updateTimerDisplay();
     }
     private void resetTimer() { timerRunning = false; timerRemainingMs = 5 * 60 * 1000L; timerCompletionPending = false; persistTimerState(); updateTimerDisplay(); }
+    private boolean voiceOverlayOriginAllowed() {
+        if (client == null || server.isEmpty()) return false;
+        if (client.secure()) return true;
+        if (!BuildConfig.DEBUG) return false;
+        try {
+            URI origin = new URI(server);
+            return "http".equals(origin.getScheme()) && ("localhost".equalsIgnoreCase(origin.getHost()) || "127.0.0.1".equals(origin.getHost()));
+        } catch (Exception ignored) { return false; }
+    }
+    private void refreshVoiceOverlay() {
+        if (voiceOverlay != null) { voiceOverlay.destroy(); voiceOverlay = null; }
+        voiceKeyDown = false; voiceRequestId = null;
+        if (root != null && voiceOverlayOriginAllowed()) {
+            voiceOverlay = VoiceOverlayHost.create(this, root, server, BuildConfig.DEBUG);
+        }
+    }
+    private void showVoiceRemoteSetup() {
+        if (voiceRemoteDialog != null && voiceRemoteDialog.isShowing()) return;
+        voiceRemoteDialog = new AlertDialog.Builder(this)
+                .setTitle("Voice remote")
+                .setMessage("Your remote's assistant button was recognized, but its microphone needs the Bluetooth remote paired.\n\n" +
+                        "1. Keep the remote near the TV.\n2. Hold Back and Home together until the remote light pulses.\n3. Select your remote when it appears.\n\n" +
+                        "Portal voice also needs a secure HTTPS connection to Portal.")
+                .setPositiveButton("Pair remote", (dialog, which) -> openRemotePairing())
+                .setNegativeButton("Close", null)
+                .create();
+        voiceRemoteDialog.setOnShowListener(ignored -> {
+            android.widget.Button pair = voiceRemoteDialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (pair != null) pair.requestFocus();
+        });
+        voiceRemoteDialog.show();
+    }
+    private void openRemotePairing() {
+        try { startActivity(new Intent("com.google.android.intent.action.CONNECT_INPUT")); return; }
+        catch (RuntimeException ignored) { }
+        try { startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)); return; }
+        catch (RuntimeException ignored) { }
+        notice("Open Android Remotes & accessories settings to pair the remote.");
+    }
+    private void maybeOfferAssistantRole() {
+        if (!BuildConfig.HOME_ENABLED) return;
+        boolean available = VoiceAssistantRole.available(this);
+        boolean held = VoiceAssistantRole.held(this);
+        boolean enabled = VoiceAssistantRole.enabled(this);
+        boolean prompted = preferences.getBoolean(VoiceAssistantPolicy.PROMPTED, false);
+        if (!VoiceAssistantPolicy.shouldOfferRole(enabled, available, held, prompted)) return;
+        preferences.edit().putBoolean(VoiceAssistantPolicy.PROMPTED, true).apply();
+        root.post(() -> { if (!destroyed && !isFinishing()) showAssistantSetupDialog(); });
+    }
+    // The assistant role is assigned by device setup; Android TV disables the
+    // general role-request flow and its Default apps picker is incomplete here.
+    private void showAssistantSetupDialog() {
+        if (voiceRemoteDialog != null && voiceRemoteDialog.isShowing()) return;
+        voiceRemoteDialog = new AlertDialog.Builder(this)
+                .setTitle("Assistant button")
+                .setMessage("To open Portal voice from the remote's assistant button, this TV needs Portal set as its Digital assistant app. Android TV does not allow apps to assign that role from inside Portal, so Vrooli setup applies it. Portal will take the button automatically once the role is active.")
+                .setPositiveButton("Check again", (dialog, which) -> {
+                    if (VoiceAssistantRole.held(this)) {
+                        VoiceAssistantRole.setEnabled(this, true);
+                        VoiceAssistantRole.setAssistActivityEnabled(this, true);
+                        notice("Portal voice is your assistant button.");
+                        if ("Settings".equals(state.page)) render(false);
+                    } else notice("Portal is not the TV's Digital assistant app yet.");
+                })
+                .setNegativeButton("Close", null)
+                .create();
+        voiceRemoteDialog.setOnShowListener(ignored -> {
+            android.widget.Button check = voiceRemoteDialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (check != null) check.requestFocus();
+        });
+        voiceRemoteDialog.show();
+    }
+    private void toggleAssistantButton() {
+        if (!VoiceAssistantRole.available(this)) { notice("This TV does not support changing the assistant app."); return; }
+        boolean active = VoiceAssistantRole.held(this) && VoiceAssistantRole.enabled(this) && VoiceAssistantRole.assistActivityEnabled(this);
+        if (active) {
+            VoiceAssistantRole.setEnabled(this, false);
+            VoiceAssistantRole.setAssistActivityEnabled(this, false);
+            notice("Google Assistant will handle the button.");
+        } else {
+            VoiceAssistantRole.setEnabled(this, true);
+            VoiceAssistantRole.setAssistActivityEnabled(this, true);
+            if (VoiceAssistantRole.held(this)) notice("Portal voice is your assistant button.");
+            else showAssistantSetupDialog();
+        }
+        if ("Settings".equals(state.page)) render(false);
+    }
+    private void showVoiceAssistantUnavailable() {
+        if (voiceRemoteDialog != null && voiceRemoteDialog.isShowing()) return;
+        String message = voiceOverlayOriginAllowed()
+                ? "Portal voice is unavailable right now. Try again, or switch the assistant button back to Google Assistant in Settings > Portal."
+                : "The assistant button is set to Portal, but TV voice needs a secure HTTPS connection to Portal.\n\nConnect Portal over trusted HTTPS to use the voice overlay, or switch the assistant button back to Google Assistant in Settings > Portal.";
+        voiceRemoteDialog = new AlertDialog.Builder(this)
+                .setTitle("Portal Voice")
+                .setMessage(message)
+                .setPositiveButton("Portal settings", (dialog, which) -> {
+                    settingsSection = "Portal"; state.focused.put("Settings", "settings-category:Portal"); navigate("Settings");
+                })
+                .setNegativeButton("Close", null)
+                .create();
+        voiceRemoteDialog.setOnShowListener(ignored -> {
+            android.widget.Button settings = voiceRemoteDialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (settings != null) settings.requestFocus();
+        });
+        voiceRemoteDialog.show();
+    }
+    private void dismissVoice() {
+        voiceKeyDown = false;
+        voiceRequestId = null;
+        voiceAssistHandler.removeCallbacks(assistantVoiceRelease);
+        if (voiceOverlay != null) voiceOverlay.dismiss();
+    }
+    private void openVoiceFromAssistant() {
+        if (!VoiceAssistantRole.enabled(this)) return;
+        if (voiceOverlay == null) refreshVoiceOverlay();
+        if (voiceOverlay == null) { showVoiceAssistantUnavailable(); return; }
+        voiceAssistHandler.removeCallbacks(assistantVoiceRelease);
+        if (voiceKeyDown) {
+            voiceKeyDown = false;
+            String previous = voiceRequestId;
+            if (previous != null) voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_KEY_UP, previous);
+        }
+        voiceKeyDown = true;
+        voiceRequestId = RemoteVoiceKeyPolicy.newRequestId();
+        voiceOverlay.show();
+        voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_KEY_DOWN, voiceRequestId);
+        // The system consumes KEYCODE_VOICE_ASSIST before app key-up dispatch, so
+        // the overlay's VAD ends a spoken turn and this bounded release avoids a
+        // permanently open listening surface when no speech arrives.
+        voiceAssistHandler.postDelayed(assistantVoiceRelease, 20_000L);
+    }
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        int keyCode = event.getKeyCode();
+        if (voiceOverlay != null && voiceOverlay.isVisible() && (keyCode == android.view.KeyEvent.KEYCODE_BACK || keyCode == android.view.KeyEvent.KEYCODE_ESCAPE)) {
+            if (event.getAction() == android.view.KeyEvent.ACTION_UP) dismissVoice();
+            return true;
+        }
+        boolean portalShell = RemoteVoiceKeyPolicy.portalSurface(browser == null, web == null ? null : web.getUrl(), server, BuildConfig.DEBUG);
+        boolean portalSurfaceForVoice = voiceOverlay != null && portalShell;
+        if (voiceOverlay != null && RemoteVoiceKeyPolicy.consume(keyCode, portalSurfaceForVoice)) {
+            if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                if (RemoteVoiceKeyPolicy.shouldStart(voiceKeyDown, keyCode, event.getAction(), event.getRepeatCount(), portalSurfaceForVoice)) {
+                    voiceKeyDown = true;
+                    voiceRequestId = RemoteVoiceKeyPolicy.newRequestId();
+                    voiceOverlay.show();
+                    voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_KEY_DOWN, voiceRequestId);
+                }
+                return true;
+            }
+            if (event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                if (RemoteVoiceKeyPolicy.shouldFinish(voiceKeyDown, keyCode, event.getAction())) {
+                    voiceKeyDown = false;
+                    String requestId = voiceRequestId;
+                    voiceRequestId = null;
+                    if (requestId != null) voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_KEY_UP, requestId);
+                }
+                return true;
+            }
+            return true;
+        }
+        // The TV remote sends the Hisense/MediaTek IR voice key (4355). When
+        // the Portal voice overlay is unavailable (for example, daily HTTP),
+        // guide setup in Portal instead of leaving only the stock pairing toast.
+        if (voiceOverlay == null && keyCode == RemoteVoiceKeyPolicy.KEYCODE_IR_VOICE &&
+                RemoteVoiceKeyPolicy.consume(keyCode, portalShell)) {
+            if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                showVoiceAssistantUnavailable();
+            }
+            return true;
+        }
         if (weatherTimePopup != null && weatherTimePopup.isShowing()
                 && (event.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK || event.getKeyCode() == android.view.KeyEvent.KEYCODE_ESCAPE)) {
             if (event.getAction() == android.view.KeyEvent.ACTION_UP) {
@@ -942,6 +1131,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (voiceOverlay != null && voiceOverlay.onPermissionResult(requestCode, grantResults)) return;
         if (requestCode != WEATHER_LOCATION_PERMISSION_REQUEST) return;
         if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             preferences.edit().putString("weather-location-mode", "device").remove("weather-attempted-at-ms").remove("weather-error").apply();
@@ -1014,9 +1204,7 @@ public final class MainActivity extends Activity {
         UiTimings.page(cached); UiTimings.surface(state.page, browser != null, openingPanel != null && openingPanel.getVisibility() == View.VISIBLE);
         if (refresh && LIBRARY.equals(state.page)) content.post(() -> {
             if (destroyed || !LIBRARY.equals(state.page) || browser != null) return;
-            if (!catalogueLoaded || catalogueCheckedAt == 0 || android.os.SystemClock.elapsedRealtime() - catalogueCheckedAt >= (catalogueError == null ? 60000 : 5000)) {
-                beginDiscovery(); if (!server.isEmpty()) refreshCatalogue();
-            }
+            ensurePortalConnection(false);
         });
     }
     private void prewarmPage(String name) {
@@ -1170,22 +1358,41 @@ public final class MainActivity extends Activity {
             if (event.getAction() == android.view.KeyEvent.ACTION_UP) appOptions(app);
             return true;
         });
-        tile.setOnClickListener(v -> {
-            try {
-                launchExternal(tvApplications.launch(app));
-                nativeRefreshPending = true;
-                recentApps.remove(identity); recentApps.add(0, identity);
-                while (recentApps.size() > 128) recentApps.remove(recentApps.size() - 1);
-                saveList("recent-apps", recentApps);
-                dirtyPages.add("Home");
-            }
-            catch (Exception ignored) {
-                nativeRefreshPending = true;
-                refreshTvApps();
-                notice("This app is unavailable. Refreshing your TV apps list.");
-            }
-        });
+        tile.setOnClickListener(v -> launchTvApp(app));
         return tile;
+    }
+
+    private void launchTvApp(ResolveInfo app) {
+        String identity = app.activityInfo.packageName;
+        try {
+            launchExternal(tvApplications.launch(app));
+            nativeRefreshPending = true;
+            recentApps.remove(identity); recentApps.add(0, identity);
+            while (recentApps.size() > 128) recentApps.remove(recentApps.size() - 1);
+            saveList("recent-apps", recentApps);
+            dirtyPages.add("Home");
+        }
+        catch (Exception ignored) {
+            nativeRefreshPending = true;
+            refreshTvApps();
+            notice("This app is unavailable. Refreshing your TV apps list.");
+        }
+    }
+
+    void openVoiceApplication(String key) {
+        VoiceAssistantPolicy.ApplicationMatch match = new VoiceAssistantPolicy.ApplicationMatch(key);
+        for (ResolveInfo app : installedApps()) {
+            match.consider(app.activityInfo.packageName, tvApplications.label(app), () -> launchTvApp(app));
+        }
+        for (JSONObject app : catalogue) {
+            String identity = app.optString("scenario");
+            if ("portal".equals(identity)) continue;
+            match.consider(identity, app.optString("label"), () -> {
+                savePosition();
+                openApplication(identity);
+            });
+        }
+        if (!match.launchUnique()) notice("No unique app found. Check TV apps and the Portal library.");
     }
     private void home() {
         LinearLayout body = column(); body.setClipChildren(false); body.setClipToPadding(false);
@@ -1375,8 +1582,10 @@ public final class MainActivity extends Activity {
         if (server.isEmpty()) status = discoveryStatus;
         else if (catalogueError != null) status = catalogueError + (catalogueLoaded ? " Showing saved apps." : "");
         else if (!catalogueLoaded) status = "Connecting to Portal…";
+        else if (catalogueRefreshing || (staleCatalogue && catalogueFailures == 0)) status = "Refreshing Portal library…";
+        else if (catalogueFailures > 0) status = "Reconnecting to Portal… · showing saved apps";
         else if (matches.isEmpty()) status = "No matches";
-        else status = (server.startsWith("http://") ? "Home LAN · unencrypted fallback · " : "Secure Portal · ") + (staleCatalogue ? "Saved library · reconnect to check availability" : "Connected");
+        else status = (server.startsWith("http://") ? "Home LAN · unencrypted fallback · " : "Secure Portal · ") + "Connected";
         librarySummary = text(status, 14, TvTheme.SECONDARY); librarySummary.setPadding(dp(3), dp(12), 0, dp(9)); body.addView(librarySummary);
         int restoredIndex = -1;
         for (int i = 0; i < matches.size(); i++) if (("experience:" + matches.get(i).optString("scenario")).equals(state.focused.get(LIBRARY))) restoredIndex = i;
@@ -1499,14 +1708,28 @@ public final class MainActivity extends Activity {
         }).setNegativeButton("Cancel", null).show();
     }
     private void unavailableApp(String identity, String label) {
-        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle(label).setMessage("This app is not running.")
-                .setNegativeButton("Cancel", null);
-        if (!"portal".equals(identity)) dialog.setPositiveButton("Start app", (d, w) -> requestAppAction(identity, "start", true));
-        dialog.show();
+        if ("portal".equals(identity)) {
+            new AlertDialog.Builder(this).setTitle(label).setMessage("This app is not running.").setNegativeButton("Close", null).show();
+            return;
+        }
+        // Open should feel like one action: start a stopped app immediately
+        // when the secure operator connection is ready, or ask for the one
+        // missing prerequisite instead of leaving a dead end.
+        if (client.secure()) {
+            requestAppAction(identity, "start", true);
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle(label)
+                .setMessage("This app is not running. Connect Portal over trusted HTTPS to start it from the TV.")
+                .setPositiveButton("Portal settings", (d, w) -> {
+                    settingsSection = "Portal"; state.focused.put("Settings", "settings-category:Portal"); navigate("Settings");
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
     private void requestAppAction(String identity, String action, boolean openAfter) {
         PortalClient connection = client;
-        if (!connection.secure()) { notice("Connect to Portal over trusted HTTPS to manage apps."); return; }
+        if (!connection.secure()) { showAppManagementRequiresSecure(); return; }
         if (!connection.signedIn()) { operatorSignIn(connection, () -> requestAppAction(identity, action, openAfter)); return; }
         notice("Requesting app " + action + "…");
         network.execute(() -> {
@@ -1557,6 +1780,45 @@ public final class MainActivity extends Activity {
             } catch (Exception ignored) { runOnUiThread(() -> { if (!destroyed && connection == client) notice("Sign-in failed. Check your account and connection."); }); }
         });
     }
+    private void ensurePortalConnection(boolean force) {
+        if (destroyed || !activityResumed || browser != null) return;
+        if (server.isEmpty()) {
+            if (!discovering) beginDiscovery();
+            return;
+        }
+        // A saved cleartext fallback is upgraded automatically when the same
+        // host exposes HTTPS, and by discovery when the port or address moved.
+        // Keep the saved library visible until the secure catalogue probe
+        // confirms the new route.
+        if (server.startsWith("http://")) {
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (!discovering && (lastSecureUpgradeAt == 0 || now - lastSecureUpgradeAt >= 30_000L)) {
+                String secure = PortalOrigin.secureSameAuthority(server);
+                if (!secure.isEmpty()) {
+                    lastSecureUpgradeAt = now;
+                    boolean fallback = preferences.getBoolean("allow-home-http", false);
+                    cancelRequest();
+                    fetchCatalogue(new PortalClient(secure, fallback), true);
+                    return;
+                }
+            }
+            if (discovering) return;
+            if (lastSecureDiscoveryAt == 0 || now - lastSecureDiscoveryAt >= 30_000L) {
+                lastSecureDiscoveryAt = now;
+                beginDiscovery();
+                return;
+            }
+        }
+        long age = catalogueCheckedAt == 0 ? Long.MAX_VALUE : android.os.SystemClock.elapsedRealtime() - catalogueCheckedAt;
+        boolean stale = catalogueError != null || !catalogueLoaded || age >= 60_000L;
+        if (force || stale) refreshCatalogue();
+    }
+    private void scheduleConnectionRetry() {
+        connectionHandler.removeCallbacks(connectionRetry);
+        if (destroyed || !activityResumed) return;
+        long delay = Math.min(30_000L, 1_500L << Math.min(catalogueFailures, 4));
+        connectionHandler.postDelayed(connectionRetry, delay);
+    }
     private void beginDiscovery() {
         if (discovering || destroyed) return;
         discovering = true; discoveryStatus = "Looking for Portal on your home network…";
@@ -1566,24 +1828,36 @@ public final class MainActivity extends Activity {
             String paired = preferences.getString("home-server", server);
             List<String> matches = new ArrayList<>();
             for (String origin : origins) if (PortalOrigin.sameHost(paired, origin) || (server.startsWith("http://") && PortalOrigin.secureUpgrade(paired, origin))) matches.add(origin);
-            if (matches.isEmpty() && preferences.getBoolean("allow-home-http", false) && server.startsWith("http://")) for (String origin : origins) if (PortalOrigin.sameLocalFallback(paired, origin)) matches.add(origin);
-            if (browser == null && LIBRARY.equals(state.page) && matches.size() == 1 && !server.equals(matches.get(0))) {
-                cancelRequest(); fetchCatalogue(new PortalClient(matches.get(0), preferences.getBoolean("allow-home-http", false)), true);
+            boolean fallback = preferences.getBoolean("allow-home-http", false);
+            if (matches.isEmpty() && fallback && server.startsWith("http://")) for (String origin : origins) if (PortalOrigin.sameLocalFallback(paired, origin)) matches.add(origin);
+            if (matches.isEmpty() && server.isEmpty()) {
+                List<String> secure = new ArrayList<>();
+                for (String origin : origins) if (origin.startsWith("https://")) secure.add(origin);
+                if (secure.size() == 1) matches.add(secure.get(0));
+                else if (secure.isEmpty() && fallback) for (String origin : origins) if (origin.startsWith("http://")) matches.add(origin);
+            }
+            if (browser == null && matches.size() == 1 && !server.equals(matches.get(0))) {
+                cancelRequest(); fetchCatalogue(new PortalClient(matches.get(0), fallback), true);
+            } else if (browser == null && server.startsWith("http://")) {
+                refreshCatalogue();
+            } else if (browser == null && LIBRARY.equals(state.page) && server.isEmpty() && librarySummary != null) {
+                librarySummary.setText(discoveryStatus);
             }
             if (browser == null && "Settings".equals(state.page) && !(getCurrentFocus() instanceof EditText)) { savePosition(); render(false); }
-            else if (browser == null && LIBRARY.equals(state.page) && server.isEmpty() && librarySummary != null) librarySummary.setText(discoveryStatus);
+            if (server.isEmpty() && matches.isEmpty() && origins.isEmpty()) connectionHandler.postDelayed(connectionRetry, 10_000L);
         });
     }
     private void selectPortal(String origin, boolean home) {
         if (!server.equals(origin)) {
             cancelRequest(); server = origin; client = new PortalClient(origin, preferences.getBoolean("allow-home-http", false));
+            refreshVoiceOverlay();
             catalogue.clear(); catalogueLoaded = false; staleCatalogue = false; catalogueError = null;
             dirtyPages.add(LIBRARY); catalogueCheckedAt = 0;
             preferences.edit().putString("server", origin).apply(); loadCachedCatalogue();
         }
         if (home) preferences.edit().putString("home-server", origin).apply();
     }
-    private void refreshCatalogue() { if (!catalogueRefreshing) fetchCatalogue(client, false); }
+    private void refreshCatalogue() { if (!catalogueRefreshing && !server.isEmpty()) fetchCatalogue(client, false); }
     private void fetchCatalogue(PortalClient connection, boolean adopt) {
         final int generation = ++requestVersion;
         catalogueRefreshing = true;
@@ -1597,6 +1871,7 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (destroyed || generation != requestVersion) return;
                     catalogueRefreshing = false; catalogueCheckedAt = android.os.SystemClock.elapsedRealtime();
+                    catalogueFailures = 0; connectionHandler.removeCallbacks(connectionRetry);
                     if (adopt) selectPortal(connection.origin, true);
                     boolean changed = !catalogueLoaded || staleCatalogue || catalogueError != null || !payload.equals(cataloguePayload);
                     savePosition(); catalogue.clear(); catalogue.addAll(apps); catalogueLoaded = true; staleCatalogue = false; catalogueError = null;
@@ -1606,11 +1881,30 @@ public final class MainActivity extends Activity {
                         dirtyPages.add(LIBRARY);
                         if (LIBRARY.equals(state.page) && browser == null) showPage(false);
                         else android.os.Looper.myQueue().addIdleHandler(() -> { if (!destroyed) prewarmPage(LIBRARY); return false; });
+                        if ("Settings".equals(state.page) && "Portal".equals(settingsSection)) { dirtyPages.add("Settings"); showPage(false); }
                     }
                 });
             } catch (Exception error) {
                 String message = failure(error);
-                runOnUiThread(() -> { if (!destroyed && generation == requestVersion) { catalogueRefreshing = false; catalogueCheckedAt = android.os.SystemClock.elapsedRealtime(); if (adopt) { discoveryStatus = "The discovered connection could not be verified. Keeping your saved connection."; } else { catalogueError = message; staleCatalogue = catalogueLoaded; } dirtyPages.add(LIBRARY); if (LIBRARY.equals(state.page) && browser == null) showPage(false); } });
+                runOnUiThread(() -> {
+                    if (destroyed || generation != requestVersion) return;
+                    catalogueRefreshing = false; catalogueCheckedAt = android.os.SystemClock.elapsedRealtime();
+                    catalogueFailures++;
+                    if (adopt) {
+                        discoveryStatus = "The discovered connection could not be verified. Keeping your saved connection.";
+                        if (server.startsWith("http://") && connection.origin.startsWith("https://")) {
+                            lastSecureDiscoveryAt = android.os.SystemClock.elapsedRealtime();
+                            connectionHandler.post(() -> { if (!destroyed && activityResumed) { refreshCatalogue(); beginDiscovery(); } });
+                        }
+                    } else {
+                        staleCatalogue = catalogueLoaded;
+                        catalogueError = catalogueFailures >= 2 ? message : null;
+                    }
+                    dirtyPages.add(LIBRARY);
+                    if (LIBRARY.equals(state.page) && browser == null && !(getCurrentFocus() instanceof EditText)) showPage(false);
+                    else if ("Settings".equals(state.page) && "Portal".equals(settingsSection)) { dirtyPages.add("Settings"); showPage(false); }
+                    scheduleConnectionRetry();
+                });
             }
         });
     }
@@ -1698,10 +1992,30 @@ public final class MainActivity extends Activity {
             settingsAction(body, "default-home", "Default Home app", "Android settings", () -> { try { homeIntegration.chooseHome(); } catch (Exception ignored) { notice("Open Android default app settings."); } });
             settingsAction(body, "accessibility", "Accessibility", "Android service settings", () -> { try { homeIntegration.openAccessibilitySettings(); } catch (Exception ignored) { notice("Open Android accessibility settings."); } });
         } else if ("Portal".equals(section)) {
-            String status = server.isEmpty() ? "Not configured" : catalogueError != null ? "Unavailable" : catalogueLoaded && !staleCatalogue ? "Connected" : "Not connected";
+            String status = server.isEmpty() ? "Not configured"
+                    : catalogueError != null ? "Unavailable"
+                    : catalogueLoaded && !staleCatalogue ? "Connected"
+                    : catalogueLoaded && catalogueFailures > 0 ? "Reconnecting…"
+                    : "Connecting…";
             settingsStatus(body, status, "Connected".equals(status) ? TvTheme.ACCENT : TvTheme.SECONDARY);
             settingsStatus(body, ApplicationActionPolicy.managementGuidance(!server.isEmpty(), client.secure(), client.signedIn()), TvTheme.SECONDARY);
             settingsAction(body, "address", "Portal address", server.isEmpty() ? "Not set" : server, this::editPortalAddress);
+            boolean assistantAvailable = VoiceAssistantRole.available(this);
+            boolean assistantEnabled = VoiceAssistantRole.enabled(this) && VoiceAssistantRole.assistActivityEnabled(this);
+            boolean assistantHeld = VoiceAssistantRole.held(this);
+            String assistantStatus = VoiceAssistantPolicy.status(assistantAvailable, assistantEnabled, assistantHeld);
+            LinearLayout assistantRow = row(); assistantRow.setPadding(dp(18), dp(12), dp(18), dp(12));
+            LinearLayout assistantLabels = column(); assistantLabels.addView(text("Assistant button", 17, TvTheme.TEXT));
+            TextView assistantDetail = text(assistantStatus, 13, TvTheme.SECONDARY); assistantDetail.setPadding(0, dp(5), 0, 0); assistantLabels.addView(assistantDetail);
+            assistantRow.addView(assistantLabels, new LinearLayout.LayoutParams(0, -2, 1));
+            Switch assistantToggle = new Switch(this);
+            assistantToggle.setChecked(assistantEnabled && assistantHeld);
+            assistantToggle.setFocusable(false); assistantToggle.setClickable(false); assistantToggle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            assistantRow.addView(assistantToggle);
+            remember(assistantRow, "settings-control:assistant-button", "Assistant button, " + assistantStatus);
+            assistantRow.setOnClickListener(view -> toggleAssistantButton());
+            settingsRow(body, assistantRow);
+            settingsAction(body, "voice-remote", "Voice remote", "Pair the Bluetooth remote for the assistant button", this::showVoiceRemoteSetup);
             if (client.signedIn()) settingsAction(body, "operator-signout", "Sign out of app management", "This TV", () -> { client.signOut(); render(false); });
             settingsAction(body, "discovery", "Find Portal", discovering ? "Searching…" : discoveredOrigins.isEmpty() ? "Home network" : discoveredOrigins.size() + " found", () -> { beginDiscovery(); savePosition(); render(false); });
             if (!discoveredOrigins.isEmpty()) settingsAction(body, "found", "Available Portals", Integer.toString(discoveredOrigins.size()), this::chooseDiscoveredPortal);
@@ -1839,6 +2153,7 @@ public final class MainActivity extends Activity {
         if (!allowed && server.startsWith("http://")) { cancelRequest(); server = ""; preferences.edit().remove("server").apply(); catalogue.clear(); catalogueLoaded = false; staleCatalogue = false; catalogueError = null; }
         dirtyPages.add(LIBRARY);
         client = new PortalClient(server, allowed);
+        refreshVoiceOverlay();
     }
     private void chooseDiscoveredPortal() {
         List<String> origins = new ArrayList<>();
@@ -1862,10 +2177,24 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); handleConnection(intent); }
     private void handleConnection(Intent intent) {
+        Uri debugVoice = intent == null ? null : intent.getData();
+        if (BuildConfig.DEBUG && debugVoice != null && "vrooli-portal".equals(debugVoice.getScheme()) &&
+                "connect".equals(debugVoice.getHost()) && debugVoice.getQueryParameter("voice") != null) {
+            // Debug voice intents drive the same down/up gesture as the remote
+            // key. They must not dismiss an open surface before delivering the
+            // gesture, otherwise up cannot collapse hold into the sidebar.
+            handleDebugVoice(debugVoice.getQueryParameter("voice"));
+            return;
+        }
+        if (voiceOverlay != null && voiceOverlay.isVisible()) dismissVoice();
         if (BuildConfig.HOME_ENABLED && intent != null && HomeOverrideService.SETTINGS_ACTION.equals(intent.getAction())) {
             cancelRequest(); closeWeb(false); settingsSection = "Home";
             String focus = homeIntegration.overrideRequested() ? "settings-control:override" : "settings-control:default-home";
             state.focused.put("Settings", focus); navigate("Settings"); return;
+        }
+        if (intent != null && VoiceAssistantPolicy.ACTION_OPEN.equals(intent.getAction())) {
+            openVoiceFromAssistant();
+            return;
         }
         if (isHomeIntent(intent)) {
             savePosition(); cancelRequest(); closeWeb(false); state.systemHome(); showPage(false); refreshTvApps(); HomeOverrideService.homeArrived(); return;
@@ -1875,9 +2204,41 @@ public final class MainActivity extends Activity {
             closeWeb(false); savePosition(); cancelRequest(); connectionDraft = uri.getQueryParameter("server"); settingsSection = "Portal"; state.focused.put("Settings", "settings-category:Portal"); navigate("Settings");
         }
     }
+    private void handleDebugVoice(String action) {
+        if (voiceOverlay == null) refreshVoiceOverlay();
+        if (voiceOverlay == null) { notice("Voice overlay unavailable"); return; }
+        if (RemoteVoiceKeyPolicy.ACTION_LEGACY_PRESS.equals(action)) {
+            voiceOverlay.show();
+            voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_LEGACY_PRESS, RemoteVoiceKeyPolicy.newRequestId());
+        } else if (RemoteVoiceKeyPolicy.ACTION_KEY_DOWN.equals(action)) {
+            if (!voiceKeyDown) {
+                voiceKeyDown = true; voiceRequestId = RemoteVoiceKeyPolicy.newRequestId();
+                voiceOverlay.show(); voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_KEY_DOWN, voiceRequestId);
+            }
+        } else if (RemoteVoiceKeyPolicy.ACTION_KEY_UP.equals(action)) {
+            if (voiceKeyDown) {
+                voiceKeyDown = false; String requestId = voiceRequestId; voiceRequestId = null;
+                if (requestId != null) voiceOverlay.sendKey(RemoteVoiceKeyPolicy.ACTION_KEY_UP, requestId);
+            }
+        } else if ("dismiss".equals(action)) {
+            dismissVoice();
+        }
+    }
     private boolean isHomeIntent(Intent intent) {
         return BuildConfig.HOME_ENABLED && intent != null && Intent.ACTION_MAIN.equals(intent.getAction()) &&
             (intent.hasCategory(Intent.CATEGORY_HOME) || (intent.getComponent() != null && "com.vrooli.portal.tv.HomeActivity".equals(intent.getComponent().getClassName())));
+    }
+    private void showAppManagementRequiresSecure() {
+        if (voiceRemoteDialog != null && voiceRemoteDialog.isShowing()) return;
+        voiceRemoteDialog = new AlertDialog.Builder(this)
+                .setTitle("Portal connection")
+                .setMessage("Connect Portal over trusted HTTPS to start apps from this TV.")
+                .setPositiveButton("Portal settings", (dialog, which) -> {
+                    settingsSection = "Portal"; state.focused.put("Settings", "settings-category:Portal"); navigate("Settings");
+                })
+                .setNegativeButton("Close", null)
+                .create();
+        voiceRemoteDialog.show();
     }
     private void openApplication(String identity) {
         cancelRequest();
@@ -1989,6 +2350,7 @@ public final class MainActivity extends Activity {
         if (manager != null) manager.hideSoftInputFromWindow(input.getWindowToken(), 0);
     }
     @Override public void onBackPressed() {
+        if (voiceOverlay != null && voiceOverlay.isVisible()) { dismissVoice(); return; }
         if (browser != null) { if (web != null && web.canGoBack()) web.goBack(); else { cancelRequest(); closeWeb(true); } }
         else if (!"Home".equals(state.page)) { String destination = state.back(); savePosition(); cancelRequest(); state.page = destination; render(false); }
         else if (state.exitsOnBack(BuildConfig.HOME_ENABLED)) super.onBackPressed();
@@ -2001,7 +2363,7 @@ public final class MainActivity extends Activity {
         super.onSaveInstanceState(out);
     }
     @Override protected void onPause() {
-        activityResumed = false; persistTimerState();
+        activityResumed = false; connectionHandler.removeCallbacks(connectionRetry); persistTimerState();
         if (preferences != null) preferences.edit().putBoolean("launcher.foreground", false)
                 .putLong("launcher.last_paused_at_ms", System.currentTimeMillis()).apply();
         if (timeReceiverRegistered) { unregisterReceiver(timeChanged); timeReceiverRegistered = false; }
@@ -2023,6 +2385,8 @@ public final class MainActivity extends Activity {
             else registerReceiver(timeChanged, filter);
             timeReceiverRegistered = true;
         }
+        connectionHandler.removeCallbacks(connectionRetry);
+        if (browser == null && activityResumed) connectionHandler.post(connectionRetry);
         if (web != null) web.onResume();
         else if (browser == null && content != null) {
             boolean returning = state.appReturn != null; String before = state.page; state.appReturned();
@@ -2042,11 +2406,12 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onStop() {
         if (weatherTimePopup != null && weatherTimePopup.isShowing()) weatherTimePopup.dismiss();
+        if (voiceOverlay != null && voiceOverlay.isVisible()) dismissVoice();
         super.onStop();
     }
     @Override protected void onDestroy() {
-        destroyed = true; persistTimerState(); weatherTimeHandler.removeCallbacksAndMessages(null);
+        destroyed = true; persistTimerState(); weatherTimeHandler.removeCallbacksAndMessages(null); voiceAssistHandler.removeCallbacksAndMessages(null); connectionHandler.removeCallbacksAndMessages(null);
         if (weatherTimePopup != null && weatherTimePopup.isShowing()) weatherTimePopup.dismiss();
-        cancelWeatherRequest(); discovery.stop(); cancelRequest(); network.shutdownNow(); packageWorker.shutdownNow(); weatherWorker.shutdownNow(); artwork.close(); destroyWeb(); super.onDestroy();
+        cancelWeatherRequest(); discovery.stop(); cancelRequest(); network.shutdownNow(); packageWorker.shutdownNow(); weatherWorker.shutdownNow(); artwork.close(); if (voiceOverlay != null) { voiceOverlay.destroy(); voiceOverlay = null; } destroyWeb(); super.onDestroy();
     }
 }

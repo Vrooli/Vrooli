@@ -15,11 +15,12 @@ import { fetchHealth } from "../api/health";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { getCurrentLocale, getLocaleConfig, setLocale, SUPPORTED_LOCALES, useTranslation } from "../i18n";
-import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import type { ThemeChoice } from "../theme/themeContext";
 import { THEME_CHOICE_LABEL } from "../theme/themeChoiceLabels";
 import { useTheme } from "../theme/useTheme";
 import { NAV_ITEMS } from "./navItems";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 const THEME_CHOICES: readonly ThemeChoice[] = ["light", "dark", "system"];
 
@@ -45,7 +46,7 @@ export function AppShell() {
     staleTime: 15_000,
     retry: 1,
   });
-  const apiStatus = healthQuery.data?.status ?? (healthQuery.isError ? "unreachable" : "checking");
+  const apiStatus = healthQuery.isError ? "unreachable" : healthQuery.data?.status ?? "checking";
   const apiTone = healthQuery.isError ? "danger" : apiStatus === "healthy" ? "success" : "warning";
   const apiStatusLabel = apiStatus === "healthy"
     ? strings.health.statusHealthy
@@ -82,17 +83,17 @@ export function AppShell() {
       }))}
       utility={(
         <div className="flex max-w-full flex-wrap items-center gap-2">
-          <button
+          <RclButton
             type="button"
-            className="rounded-pill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-primary/50"
-            aria-label={`${t(strings.health.statusLabel)} ${t(apiStatusLabel)}`}
+            shape="pill"
+            variant={apiTone}
+            data-testid={selectors.health.statusBadge}
+            aria-label={`${t(strings.common.refresh)} · ${t(strings.health.statusLabel)} ${t(apiStatusLabel)}`}
+            disabled={healthQuery.isFetching}
             onClick={() => void healthQuery.refetch()}
           >
-            <StatusBadge tone={apiTone} className="min-h-11 items-center px-3" data-testid={selectors.health.statusBadge}>
-              <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
-              {t(apiStatusLabel)}
-            </StatusBadge>
-          </button>
+            {t(apiStatusLabel)}
+          </RclButton>
           <div
             role="group"
             aria-label={t(strings.locale.switcherLabel)}
@@ -100,7 +101,7 @@ export function AppShell() {
             className="flex items-center gap-0.5 rounded-control border border-app-border bg-app-surface-muted p-0.5 text-xs"
           >
             {SUPPORTED_LOCALES.map((locale) => (
-              <button
+              <RclButton
                 key={locale}
                 type="button"
                 data-testid={selectors.locale.toggle({ code: locale })}
@@ -111,22 +112,18 @@ export function AppShell() {
                   : "min-h-11 min-w-11 rounded-control px-1.5 py-1 text-app-muted-foreground hover:text-app-foreground"}
               >
                 {getLocaleConfig(locale).nativeLabel}
-              </button>
+              </RclButton>
             ))}
           </div>
           <label data-testid={selectors.theme.switcher} className="flex items-center gap-2 text-xs text-app-muted-foreground">
             <span className="sr-only">{t(strings.theme.switcherLabel)}</span>
-            <select
+            <RclSelect options={[...THEME_CHOICES.map((theme) => ({ value: String(theme), label: String(t(THEME_CHOICE_LABEL[theme])) }))]}
               value={choice}
-              onChange={(event) => setTheme(event.target.value as ThemeChoice)}
+              onValueChange={(selectedValue) => setTheme(selectedValue as ThemeChoice)}
               data-testid={selectors.theme.select}
               aria-label={t(strings.theme.switcherLabel)}
               className="min-h-11 max-w-[7rem] rounded-control border border-app-border bg-app-surface px-2 py-1 text-app-foreground sm:max-w-none"
-            >
-              {THEME_CHOICES.map((theme) => (
-                <option key={theme} value={theme}>{t(THEME_CHOICE_LABEL[theme])}</option>
-              ))}
-            </select>
+            ></RclSelect>
           </label>
         </div>
       )}

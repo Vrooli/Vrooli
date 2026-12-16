@@ -8,7 +8,12 @@
     "sidebarLabel": "Primary navigation",
     "bottomNavLabel": "Primary navigation (compact)",
     "mainLabel": "Main content",
-    "navGroup": { "operations": "Operations", "diagnostics": "Diagnostics", "governance": "Governance", "settings": "Settings" },
+    "navGroup": {
+      "operations": "Operations",
+      "diagnostics": "Diagnostics",
+      "governance": "Governance",
+      "settings": "Settings"
+    },
     "nav": {
       "overview": "Overview",
       "exposure": "Exposure",
@@ -76,7 +81,12 @@
     "readinessFallback": "Tunnel Manager can run locally until remote credentials are available.",
     "configure": "Open setup",
     "tunnelHeading": "Tunnel health",
-    "tunnelStatus": { "healthy": "Healthy", "degraded": "Degraded", "unhealthy": "Unhealthy", "unknown": "Unknown" },
+    "tunnelStatus": {
+      "healthy": "Healthy",
+      "degraded": "Degraded",
+      "unhealthy": "Unhealthy",
+      "unknown": "Unknown"
+    },
     "scoreLabel": "Health score",
     "exposureHeading": "Exposure",
     "coreLabel": "Core scenarios",
@@ -100,16 +110,41 @@
     "mobileRoutesHeading": "Live routes",
     "mobileRoutesEmpty": "No live routes are available yet.",
     "topologyLegendLabel": "Evidence layers",
-    "topologyLegend": { "local": "Local listener", "ingress": "Tunnel ingress", "external": "External probe", "access": "Access policy" },
+    "topologyLegend": {
+      "local": "Local listener",
+      "ingress": "Tunnel ingress",
+      "external": "External probe",
+      "access": "Access policy"
+    },
     "portFinding": "{{count}} route(s) have port-compliance findings.",
     "leaseFinding": "{{count}} lease(s) expire within 24 hours.",
     "staleFinding": "Exposure data is older than 5 minutes. Refresh before acting.",
     "urlStateLive": "live",
-    "urlStateDesired": "desired"
+    "urlStateDesired": "desired",
+    "quickSetup": {
+      "title": "Use an app on your phone",
+      "intro": "Choose an app with a protected address. Open its link on your phone and sign in. Keep this computer awake while you use it.",
+      "open": "Connection settings",
+      "localTitle": "Choose an app",
+      "domainTitle": "Set up your own domain",
+      "domainBody": "Use a domain managed by Cloudflare. Add a route for your app and restrict who can sign in with Cloudflare Access before enabling it.",
+      "remoteBody": "Save the Cloudflare account, tunnel, and API token in Settings, then verify credentials before syncing.",
+      "addDomain": "add your domain",
+      "createTunnel": "create a tunnel",
+      "checking": "Checking sign-in protection…",
+      "scan": "Scan with your phone’s camera",
+      "unavailable": "We couldn’t confirm a protected address for this app.",
+      "review": "Review app access",
+      "connect": "Connect {{app}} to your phone",
+      "firstRun": "To create a new protected address, start with a domain you own.",
+      "protect": "Restrict sign-in to your account in Cloudflare Access",
+      "recheck": "Check address again",
+      "homeScreen": "Add to Home Screen"
+    }
   },
   "config": {
     "setupHeading": "Tunnel setup",
-    "setupDescription": "Choose local or remote ingress management, verify Cloudflare credential readiness, and reconcile ingress from the manifest.",
+    "setupDescription": "Connect an app to Cloudflare, verify sign-in and preview changes before making it available.",
     "loading": "Loading configuration…",
     "error": "Unable to load configuration.",
     "mode": {

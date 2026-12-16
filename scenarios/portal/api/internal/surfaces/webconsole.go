@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"os"
 	"time"
 
 	"connectrpc.com/connect"
@@ -58,10 +57,10 @@ func (p WebConsoleProvider) List(ctx context.Context) (ProviderResult, error) {
 	return result, nil
 }
 
-func DefaultCatalog(now func() time.Time) *Catalog {
+func DefaultCatalog(now func() time.Time, desktopSocket string) *Catalog {
 	catalog, err := NewCatalog([]Source{
 		{Owner: "web-console", Provider: WebConsoleProvider{ResolveURL: discovery.ResolveScenarioURLDefault, Client: &http.Client{Timeout: 2 * time.Second}, Now: now}},
-		{Owner: "device-control", Provider: DesktopProvider{Socket: os.Getenv("PORTAL_DESKTOP_OWNER_SOCKET")}},
+		{Owner: "device-control", Provider: DesktopProvider{Socket: desktopSocket}},
 		{Owner: "vrooli-bridge", Provider: BridgeAttachedProvider{ResolveURL: discovery.ResolveScenarioURLDefault, Client: &http.Client{Timeout: 2 * time.Second}, Now: now}},
 		{Owner: "compute-manager", Provider: ComputeProvider{ResolveURL: discovery.ResolveScenarioURLDefault, Client: &http.Client{Timeout: 2 * time.Second}, Now: now}},
 	}, 3*time.Second, now)

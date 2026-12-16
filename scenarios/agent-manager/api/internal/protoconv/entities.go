@@ -43,6 +43,7 @@ func AgentProfileToProto(p *domain.AgentProfile) *pb.AgentProfile {
 	}
 	return &pb.AgentProfile{
 		Id:                    UUIDToString(p.ID),
+		Revision:              domain.ProfileRevision(p),
 		Name:                  p.Name,
 		ProfileKey:            p.ProfileKey,
 		Description:           p.Description,

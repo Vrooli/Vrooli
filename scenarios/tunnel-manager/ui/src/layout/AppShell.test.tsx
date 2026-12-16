@@ -41,11 +41,16 @@ describe("AppShell structure (cimode)", () => {
     expect(screen.getByTestId(selectors.locale.toggle({ code: "ar" }))).toBeInTheDocument();
   });
 
-  it("renders the canonical nav links in both sidebar and bottom nav", () => {
+  it("keeps all destinations in the menu and the four primary actions in phone tabs", () => {
     renderShell();
     for (const key of ["overview", "exposure", "recovery", "metrics", "audit", "drift", "settings"] as const) {
       expect(screen.getByTestId(selectors.layout.sidebarLink({ key }))).toBeInTheDocument();
-      expect(screen.getByTestId(`${selectors.layout.sidebarLink({ key })}-tab`)).toBeInTheDocument();
+      const tab = screen.queryByTestId(`${selectors.layout.sidebarLink({ key })}-tab`);
+      if (["overview", "exposure", "recovery", "metrics"].includes(key)) {
+        expect(tab).toBeInTheDocument();
+      } else {
+        expect(tab).toBeNull();
+      }
     }
   });
 });

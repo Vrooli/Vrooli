@@ -374,7 +374,7 @@ func (s *desktopRPC) Observe(ctx context.Context, r *connect.Request[desktopv1.O
 		}
 		semantic = &desktopv1.SemanticObservation{Revision: source.Revision, ExpiresAt: timestamppb.New(source.ExpiresAt), ProcessId: source.ProcessID, RefreshEpoch: source.RefreshEpoch}
 		for _, element := range source.Elements {
-			semantic.Elements = append(semantic.Elements, &desktopv1.SemanticElement{ElementId: element.ID, Name: element.Name, Editable: element.Editable, ParentId: element.ParentID, WindowId: element.WindowID, Role: element.Role, Label: element.Label, States: append([]string(nil), element.States...), X: element.X, Y: element.Y, Width: element.Width, Height: element.Height, SupportedActions: append([]string(nil), element.SupportedActions...), BoundsKnown: element.BoundsKnown, StateKnown: element.StateKnown, Fingerprint: element.Fingerprint})
+			semantic.Elements = append(semantic.Elements, &desktopv1.SemanticElement{ElementId: element.ID, Name: element.Name, Editable: element.Editable, ParentId: element.ParentID, WindowId: element.WindowID, Role: element.Role, Label: element.Label, States: append([]string(nil), element.States...), X: element.X, Y: element.Y, Width: element.Width, Height: element.Height, SupportedActions: append([]string(nil), element.SupportedActions...), BoundsKnown: element.BoundsKnown, StateKnown: element.StateKnown, Fingerprint: element.Fingerprint, EndOffset: element.EndOffset})
 		}
 	}
 	return connect.NewResponse(&desktopv1.ObserveResponse{Semantic: semantic, Png: encoded.Bytes(), DisplayId: snapshot.DisplayID, GeometryRevision: snapshot.GeometryRevision, CapturedAt: timestamppb.New(snapshot.CapturedAt), Width: uint32(snapshot.Image.Bounds().Dx()), Height: uint32(snapshot.Image.Bounds().Dy())}), nil

@@ -36,6 +36,12 @@ type HTTPHandler struct {
 }
 
 func (h *HTTPHandler) RegisterRoutes(r chi.Router) {
+	if h.Broker != nil && h.BridgeOrigin != "" && h.BridgeExtensionOrigin != "" {
+		h.Broker.mu.Lock()
+		h.Broker.pairingEnabled = true
+		h.Broker.bridgeOrigin = h.BridgeOrigin
+		h.Broker.mu.Unlock()
+	}
 	r.Route("/browser/internal/evidence-proof", func(internal chi.Router) {
 		internal.Use(h.evidenceVerifierMiddleware)
 		internal.Post("/verify", h.verifyEvidenceProof)
@@ -551,6 +557,14 @@ func (h *HTTPHandler) replayPromotedWorkflow(w http.ResponseWriter, r *http.Requ
 
 func (h *HTTPHandler) close(w http.ResponseWriter, r *http.Request) {
 	if err := h.Broker.Close(r.Context(), chi.URLParam(r, "sessionID")); err != nil {
+		if errors.Is(err, errClosedWithoutAttestation) {
+			// The driver lease has ended and the run transcript is recorded.
+			// Never claim attested evidence or invite a retry of the browser operation.
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(map[string]any{"closed": true, "evidence_warning": "Trusted service attestation unavailable. No settlement confirmed."})
+			return
+		}
 		writeError(w, err)
 		return
 	}

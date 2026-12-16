@@ -22,7 +22,7 @@ import (
 	stt "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 	audioConnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt/stt_v1connect"
 
-	"github.com/vrooli/api-core/module"
+	"portal/internal/module"
 )
 
 const (

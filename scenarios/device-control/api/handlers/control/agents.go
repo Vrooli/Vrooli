@@ -66,7 +66,7 @@ func (h *handler) executeAgentStart(ctx context.Context, headers http.Header, in
 		}
 		authorize, session, err := h.authorizeAgentRun(ctx, strings.TrimSpace(identityValues[0]), strings.TrimSpace(in.DeviceID))
 		if err != nil || authorize == nil {
-			return internal.AgentRun{}, "agent_run_refused", errors.New("the current Agent Manager run is not authorized for this exact device")
+			return internal.AgentRun{}, "agent_run_refused", errors.New("the current Agent Manager run is not authorized for this exact device. In Web Console, open Devices, choose the device and select Share with this conversation. Then run device-control agent attach <device-id> and retry.")
 		}
 		ctx = internal.WithAgentEffectAuthority(ctx, authorize)
 		ctx = internal.WithAgentExecutionSession(ctx, session)

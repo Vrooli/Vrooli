@@ -2,7 +2,7 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { HealthCard } from "../features/health/HealthCard";
 import { useTranslation } from "../i18n";
-import { AuditTrail } from "@vrooli/react-component-library/AuditTrail/1.0.7";
+import { AuditTrail } from "@vrooli/react-component-library/AuditTrail/1";
 
 /**
  * Dashboard / home page. Composes the health card plus stat placeholders.

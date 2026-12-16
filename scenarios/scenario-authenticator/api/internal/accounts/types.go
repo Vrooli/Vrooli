@@ -65,6 +65,8 @@ type Repository interface {
 	FindByID(ctx context.Context, id string) (Account, error)
 	// SetLoginSuccess resets the failure counter + lock and records last_login.
 	SetLoginSuccess(ctx context.Context, id string, now time.Time) error
+	// RecordLoginFailure atomically counts concurrent password and MFA failures.
+	RecordLoginFailure(context.Context, string, time.Time, int, time.Duration) (int, time.Time, error)
 	// SetLoginFailure records the new failed-attempt count and lock expiry
 	// (zero lockedUntil clears the lock).
 	SetLoginFailure(ctx context.Context, id string, attempts int, lockedUntil time.Time) error

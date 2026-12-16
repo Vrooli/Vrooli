@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/targetmodel"
 	instancev1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance"
@@ -19,11 +20,22 @@ import (
 // shown as a relationship, but a compute lease does not grant a GUI.
 type ComputeProvider struct {
 	ResolveURL func(context.Context, string) (string, error)
-	Client     connect.HTTPClient
+	Client     *http.Client
 	Now        func() time.Time
 }
 
+type computeSessionKey struct{}
+
+// WithComputeSession carries a verified desktop proof only for this catalog request.
+func WithComputeSession(ctx context.Context, token string) context.Context {
+	return context.WithValue(ctx, computeSessionKey{}, token)
+}
+
 func (p ComputeProvider) List(ctx context.Context) (ProviderResult, error) {
+	token, _ := ctx.Value(computeSessionKey{}).(string)
+	if token == "" {
+		return ProviderResult{}, fmt.Errorf("compute inventory requires a verified desktop session")
+	}
 	resolve := p.ResolveURL
 	if resolve == nil {
 		resolve = discovery.ResolveScenarioURLDefault
@@ -40,7 +52,12 @@ func (p ComputeProvider) List(ctx context.Context) (ProviderResult, error) {
 	if err != nil {
 		return ProviderResult{}, err
 	}
-	response, err := instanceconnect.NewInstanceServiceClient(client, base, connect.WithReadMaxBytes(2<<20)).ListInstances(ctx, connect.NewRequest(&instancev1.ListInstancesRequest{}))
+	local, err := authn.NewDesktopClient(client, base, token)
+	if err != nil {
+		return ProviderResult{}, err
+	}
+	req := connect.NewRequest(&instancev1.ListInstancesRequest{})
+	response, err := instanceconnect.NewInstanceServiceClient(local, local.BaseURL(), connect.WithReadMaxBytes(2<<20)).ListInstances(ctx, req)
 	if err != nil {
 		return ProviderResult{}, err
 	}

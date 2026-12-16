@@ -2,7 +2,9 @@ package targets
 
 import (
 	"context"
+	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
@@ -36,7 +38,7 @@ func TestProbeMacToolchainUsesInjectedTools(t *testing.T) {
 	for _, tc := range []struct {
 		family string
 		ready  bool
-	}{{"iOS", true}, {"tvOS", false}} {
+	}{{"iOS", true}, {"tvOS", false}, {"iOS-invalid", false}} {
 		p := Prober{GOOS: "darwin", LookPath: func(name string) (string, error) { return name, nil }, Run: func(_ context.Context, name string, args ...string) ([]byte, error) {
 			return []byte(`{"runtimes":[{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-16","isAvailable":false},{"identifier":"com.apple.CoreSimulator.SimRuntime.` + tc.family + `-18","isAvailable":true}]}`), nil
 		}}
@@ -48,5 +50,21 @@ func TestProbeMacToolchainUsesInjectedTools(t *testing.T) {
 		if target.Available != tc.ready || slices.Contains(target.Capabilities, CapabilityWebDriver) {
 			t.Fatalf("unexpected target %+v", target)
 		}
+	}
+}
+
+type failedFleet struct{}
+
+func (failedFleet) Discover(context.Context) ([]deliveryramp.Target, error) {
+	return nil, errors.New("registry unreachable")
+}
+func TestFailedFleetIdentifiesMacHostAndPreservesCause(t *testing.T) {
+	inv, err := Discover(context.Background(), Prober{GOOS: "linux"}, failedFleet{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := inv.Targets[1]
+	if b.Available || b.Platform != "ios" || b.DeviceKind != "host" || b.OS != "macOS" || !strings.Contains(b.Reason, "registry unreachable") || b.BridgeTrust == nil || b.NextAction == "" {
+		t.Fatalf("unexpected fleet failure: %+v", b)
 	}
 }

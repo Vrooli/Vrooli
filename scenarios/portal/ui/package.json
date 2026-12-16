@@ -69,6 +69,7 @@
     "strings:gen": "node scripts/gen-strings.mjs",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "tls:sync-ca": "node scripts/sync-lan-ca.mjs",
     "type-check": "pnpm strings:check && tsc --noEmit"
   },
   "type": "module",

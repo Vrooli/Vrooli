@@ -27,3 +27,31 @@ func DialBound(ctx context.Context, path, busID string, peerGuard func(context.C
 	}
 	return conn, nil
 }
+
+// RegistryID is used only at explicit local enrollment. A session bus also
+// answers GetId, so require the AT-SPI registry without activating it. Runtime
+// callers use DialBound with this pin and never refresh it on an ID mismatch.
+func RegistryID(ctx context.Context, path string, check func(context.Context) error) (string, error) {
+	if check == nil {
+		return "", ErrRefused
+	}
+	conn, err := Dial(ctx, path, func(ctx context.Context, _, _ uint32) error { return check(ctx) })
+	if err != nil {
+		return "", err
+	}
+	defer conn.Close()
+	bounded, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	var registry bool
+	if err = conn.BusObject().CallWithContext(bounded, "org.freedesktop.DBus.NameHasOwner", dbus.FlagNoAutoStart, "org.a11y.atspi.Registry").Store(&registry); err != nil || !registry {
+		return "", ErrRefused
+	}
+	var busID string
+	if err = conn.BusObject().CallWithContext(bounded, "org.freedesktop.DBus.GetId", dbus.FlagNoAutoStart).Store(&busID); err != nil {
+		return "", ErrRefused
+	}
+	if id, err := hex.DecodeString(busID); err != nil || len(id) != 16 {
+		return "", ErrRefused
+	}
+	return busID, nil
+}

@@ -9,6 +9,7 @@ package ratelimit
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/http"
 	"strconv"
@@ -130,4 +131,28 @@ func identifier(r *http.Request) string {
 		return "ip:" + host
 	}
 	return "ip:" + r.RemoteAddr
+}
+
+// Take counts a fixed UTC window shared by all replicas. The window in the
+// key determines reset even if physical cleanup lags behind the deadline.
+func (l *Limiter) Take(ctx context.Context, key string) (time.Duration, error) {
+	if l.store == nil {
+		return 0, errors.New("rate limit store unavailable")
+	}
+	now := l.now().UTC()
+	start := now.Truncate(l.cfg.Window)
+	bucket := "ratelimit:window:" + key + ":" + strconv.FormatInt(start.UnixNano(), 10)
+	n, err := l.store.Incr(ctx, bucket)
+	if err != nil {
+		return 0, err
+	}
+	if n == 1 {
+		if err := l.store.Expire(ctx, bucket, l.cfg.Window*2); err != nil {
+			return 0, err
+		}
+	}
+	if n > int64(l.cfg.Limit) {
+		return start.Add(l.cfg.Window).Sub(now), nil
+	}
+	return 0, nil
 }

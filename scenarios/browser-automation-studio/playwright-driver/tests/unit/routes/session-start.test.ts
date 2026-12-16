@@ -207,6 +207,25 @@ describe('Session Start Route', () => {
       readiness.mockRestore();
     });
 
+    it('preserves the input-aware stream kind for a hybrid lease', async () => {
+      const body = {
+        execution_id: 'hybrid-preview',
+        workflow_id: 'preview',
+        session_options: {
+          viewport: { width: 640, height: 480 },
+          reuse_mode: 'fresh',
+          frame_scale: 'css',
+          frame_streaming: { url: 'http://127.0.0.1:65534/frames', stream_kind: 'recording', fps: 24 },
+        },
+      };
+      const response = createMockHttpResponse();
+      await handleSessionStart(createMockHttpRequest({ body }), response, sessionManager, config);
+      expect(response.statusCode).toBe(200);
+      completeReadiness(true);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(startPreview.mock.calls[0]?.[2]).toMatchObject({ streamKind: 'recording', fps: 24 });
+    });
+
     it.each([undefined, 'css', 'device'] as const)(
       'retains the admitted %s scale for deferred preview and later recording [REQ:BAS-RH-J23]',
       async (scale) => {

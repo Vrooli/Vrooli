@@ -48,7 +48,7 @@ func (a *App) declarationsReconcile(args []string, procedure string, forceDry bo
 		if *scenario != "math-research" || forceDry || *dry || *validateOnly || *localOwner || *digest == "" || *activeDigest == "" {
 			return fmt.Errorf("reviewed reconciliation requires --scenario math-research and both workflow digests")
 		}
-	} else if !forceDry {
+	} else if !forceDry || *localOwner {
 		if !*localOwner {
 			return fmt.Errorf("reconciliation requires --local-owner; Web Console browser verification is not inherited by terminal commands")
 		}

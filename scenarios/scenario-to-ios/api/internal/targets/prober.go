@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -59,7 +60,7 @@ func (p Prober) Probe(ctx context.Context, request deliveryramp.ProbeRequest) (d
 			Platform: "ios", OS: "iOS", Architecture: runtime.GOARCH, DeviceKind: "emulator", Mode: "simulator",
 			Transport: deliveryramp.Transport{Kind: deliveryramp.TransportLocal, ID: goos, Available: false},
 			Available: false, Reason: "iOS Simulator requires Apple tooling and cannot run on " + hostLabel(goos),
-			MissingCapability: "macOS iOS Simulator runtime", NextAction: "register a macOS bridge node",
+			MissingCapability: "macOS iOS Simulator runtime", NextAction: "For native apps use a macOS target below. For web checks run python3 scenarios/device-control/ops/mobile-webkit.py portal",
 			Health: deliveryramp.TargetHealth{Status: "unsupported", Reason: "Apple simulator is unsupported on " + hostLabel(goos)},
 		})
 	}
@@ -78,10 +79,36 @@ func (p Prober) Probe(ctx context.Context, request deliveryramp.ProbeRequest) (d
 func Discover(ctx context.Context, p Prober, sources ...deliveryramp.BridgeSource) (deliveryramp.Inventory, error) {
 	p.discoveringBridge = true
 	inv, err := deliveryramp.Discover(ctx, p, sources...)
-	if err == nil && len(inv.Targets) == 1 {
+	if err != nil {
+		return inv, err
+	}
+	// Fleet-level failures use a generic desktop placeholder. Preserve the
+	// failure and trust evidence while identifying the host this ramp needs.
+	for i := range inv.Targets {
+		t := &inv.Targets[i]
+		if !t.Available && t.Transport.Kind == deliveryramp.TransportBridge && t.MissingCapability == "bridge inventory" && t.Platform == "desktop" {
+			host := unavailableBridgeTarget()
+			t.ID, t.Ramp, t.Label = host.ID, host.Ramp, host.Label
+			t.Platform, t.OS, t.DeviceKind, t.Mode = host.Platform, host.OS, host.DeviceKind, host.Mode
+		}
+	}
+	// Keep the local unsupported disposition and fleet errors. A known
+	// non-Apple remote host cannot supply an iOS Simulator.
+	relevant := inv.Targets[:0]
+	for _, target := range inv.Targets {
+		if target.Transport.Kind == deliveryramp.TransportBridge && target.NodeID != "" && target.BridgeTrust != nil && !target.BridgeTrust.Registered {
+			continue
+		}
+		if target.Transport.Kind == deliveryramp.TransportBridge && target.OS != "" && !strings.EqualFold(target.OS, "darwin") && !strings.EqualFold(target.OS, "macOS") && !strings.EqualFold(target.OS, "iOS") {
+			continue
+		}
+		relevant = append(relevant, target)
+	}
+	inv.Targets = relevant
+	if len(inv.Targets) == 1 {
 		inv.Targets = append(inv.Targets, unavailableBridgeTarget())
 	}
-	return inv, err
+	return inv, inv.Validate()
 }
 
 func (p Prober) localMacTarget(ctx context.Context, lookPath LookPath, required []string) deliveryramp.Target {
@@ -110,10 +137,10 @@ func (p Prober) localMacTarget(ctx context.Context, lookPath LookPath, required 
 		}
 	}
 	if path, err := lookPath("xcrun"); err == nil {
-		if out, err := run(ctx, path, "simctl", "list", "runtimes", "--json"); err == nil && json.Unmarshal(out, &list) == nil {
+		if out, err := run(ctx, path, "simctl", "list", "runtimes", "--json"); err == nil && json.Unmarshal(out, &list) == nil && list.Runtimes != nil {
 			caps = append(caps, CapabilitySimctl)
 			for _, r := range list.Runtimes {
-				if r.IsAvailable && strings.HasPrefix(r.Identifier, "com.apple.CoreSimulator.SimRuntime.iOS-") {
+				if r.IsAvailable && iosRuntimeID.MatchString(r.Identifier) {
 					caps = append(caps, validationmatrix.CapabilityIOSSimulator)
 					break
 				}
@@ -137,6 +164,8 @@ func (p Prober) localMacTarget(ctx context.Context, lookPath LookPath, required 
 		Health: deliveryramp.TargetHealth{Status: healthStatus(available)},
 	}
 }
+
+var iosRuntimeID = regexp.MustCompile(`^com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9]+(-[0-9]+)*$`)
 
 func unavailableBridgeTarget() deliveryramp.Target {
 	return deliveryramp.Target{

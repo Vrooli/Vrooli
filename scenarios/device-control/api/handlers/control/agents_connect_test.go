@@ -2,6 +2,10 @@ package control
 
 import (
 	"context"
+	internal "device-control/internal/control"
+	"errors"
+	"github.com/vrooli/cli-core/cliutil"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -41,5 +45,17 @@ func TestAgentConnectRequiresConsentForRemoteInference(t *testing.T) {
 	_, err := (&agentConnect{h: &handler{}}).StartAgent(context.Background(), request)
 	if got := connect.CodeOf(err); got != connect.CodeInvalidArgument {
 		t.Fatalf("Connect error code = %s, want invalid_argument for missing consent (error=%v)", got, err)
+	}
+}
+
+func TestAgentConnectRefusedTurnExplainsHandoff(t *testing.T) {
+	h := &handler{authorizeAgentRun: func(context.Context, string, string) (func(context.Context) error, internal.Session, error) {
+		return nil, internal.Session{}, errors.New("private details")
+	}}
+	req := connect.NewRequest(&agentsv1.StartAgentRequest{DeviceId: "android-0123456789abcdef"})
+	req.Header().Set(cliutil.HeaderAgentIdentityToken, "fixture")
+	_, err := (&agentConnect{h: h}).StartAgent(context.Background(), req)
+	if connect.CodeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "Share with") || !strings.Contains(err.Error(), "agent attach") || strings.Contains(err.Error(), "private details") {
+		t.Fatalf("unexpected refusal: %v", err)
 	}
 }

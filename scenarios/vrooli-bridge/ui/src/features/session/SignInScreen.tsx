@@ -6,6 +6,8 @@ import { SUPPORTED_LOCALES, getCurrentLocale, getLocaleConfig, setLocale, useTra
 import { useTheme, type ThemeChoice } from "../../theme/ThemeProvider";
 import { OwnerSignIn } from "./OwnerSignIn";
 import { useSession } from "./sessionContext";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 const THEME_CHOICES: readonly ThemeChoice[] = ["light", "dark", "system"];
 
@@ -15,13 +17,11 @@ function SignInUtility() {
   const { choice, setTheme } = useTheme();
   return <div className="flex flex-wrap items-center gap-3">
     <div role="group" aria-label={t(strings.locale.switcherLabel)} data-testid={selectors.locale.switcher} className="flex gap-1">
-      {SUPPORTED_LOCALES.map((code) => <button key={code} type="button" data-testid={selectors.locale.toggle({ code })} onClick={() => void setLocale(code)} aria-pressed={currentLocale === code}>{getLocaleConfig(code).nativeLabel}</button>)}
+      {SUPPORTED_LOCALES.map((code) => <RclButton key={code} type="button" data-testid={selectors.locale.toggle({ code })} onClick={() => void setLocale(code)} aria-pressed={currentLocale === code}>{getLocaleConfig(code).nativeLabel}</RclButton>)}
     </div>
     <label data-testid={selectors.theme.switcher}>
       <span className="sr-only">{t(strings.theme.switcherLabel)}</span>
-      <select value={choice} onChange={(event) => setTheme(event.target.value as ThemeChoice)} data-testid={selectors.theme.select} aria-label={t(strings.theme.switcherLabel)}>
-        {THEME_CHOICES.map((theme) => <option key={theme} value={theme}>{t(strings.theme.choice[theme])}</option>)}
-      </select>
+      <RclSelect options={[...THEME_CHOICES.map((theme) => ({ value: String(theme), label: String(t(strings.theme.choice[theme])) }))]} value={choice} onValueChange={(selectedValue) => setTheme(selectedValue as ThemeChoice)} data-testid={selectors.theme.select} aria-label={t(strings.theme.switcherLabel)}></RclSelect>
     </label>
   </div>;
 }

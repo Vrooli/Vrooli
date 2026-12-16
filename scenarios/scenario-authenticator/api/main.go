@@ -278,6 +278,10 @@ func main() {
 		ResourceAudiences: parseResourceAudiences(os.Getenv("VROOLI_AUTH_RESOURCE_AUDIENCES")),
 		ServicePrincipals: servicePrincipals,
 		ServiceCustody:    authorityServiceCustodian{authority: credentialAuthority},
+		ExchangeLimits: accounts.ExchangeLimits{
+			PerPrincipal: ratelimit.New(authRedisStore, ratelimit.Config{Limit: 20, Window: time.Minute}, nil),
+			Rejected:     ratelimit.New(authRedisStore, ratelimit.Config{Limit: 20, Window: time.Minute}, nil),
+		},
 		// A tunnel operator authenticates via Cloudflare Access, not an account
 		// bearer. Verify through the existing Web Console binding and shared
 		// agent-manager OwnerBindings; an absent binding supplies no scopes.
@@ -337,7 +341,7 @@ func main() {
 		PathPrefixes: []string{
 			"/vrooli.scenario_authenticator.v1.accounts.AccountsService/Login",
 			"/vrooli.scenario_authenticator.v1.accounts.AccountsService/Register",
-			"/vrooli.scenario_authenticator.v1.accounts.AccountsService/ExchangeServiceCredential",
+			// Service credential exchanges use separate verified-principal and rejection budgets.
 		},
 	}, nil)
 

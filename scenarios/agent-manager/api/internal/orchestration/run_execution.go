@@ -424,6 +424,7 @@ func (o *Orchestrator) executeInteractiveRun(ctx context.Context, run *domain.Ru
 		DisplayLabel:          run.GetTag(),
 		Prompt:                deliveredPrompt,
 		NativeObjective:       nativeObjective,
+		FreshRecovery:         !managedResearch && len(run.SourceRunIDs) == 1 && run.IdempotencyKey == freshRecoveryKey(run.SourceRunIDs[0]),
 		NativeGoalOrigin:      initialNativeGoalOrigin(run),
 		PromptCarriedFallback: promptCarriedFallback,
 		Model:                 run.ResolvedConfig.Model,

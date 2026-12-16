@@ -325,3 +325,34 @@ absent while the dispatcher reservation is held. Legacy queued attempts without
 launch evidence and attempts with ambiguous effects require owner review.
 Startup reattaches or reconciles evidence for already-running executors through
 the normal recovery path. Resting review rows require explicit recovery.
+
+## Native Codex initial prompt failure
+
+A successful goal installation can start a provider turn while two consecutive
+thread reads still say idle. If a new native session fails on initial delivery,
+inspect its run report and Web Console delivery events first. Reproduce it from
+the repository root without asking the operator to launch another run.
+
+```bash
+python3 scenarios/agent-manager/api/internal/orchestration/interactive/testdata/native-handoff/check.py --count 12
+```
+
+This test uses the installed Codex app-server in a temporary home, an isolated
+environment, a loopback model endpoint and an in-process Connect bridge.
+It exercises the real Agent Manager sender and Web Console managed owner
+through turn acceptance. It does not test model completion or delegated
+authority. Use `--codex PATH` to select the installed executable.
+
+Before a live recovery, verify the original run failed and inspect the task
+for replacement runs and possible side effects. If the operator authorized
+recovery and the source authority remains current, use the server's recovery
+operation. It retains the source lifecycle claim and replay key.
+
+```bash
+agent-manager run resume-from-failed RUN_ID --json
+```
+
+An agent needs management authority for the source run and creation authority
+for the replacement. Request both in one review when missing. Inspect the
+returned run and its transcript. Never infer that a failed delivery response
+proves no task effects, or replay a payment based on a launch error.

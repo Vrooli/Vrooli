@@ -55,6 +55,15 @@ func (s *Service) resolveExactOrUniqueDevice(ctx context.Context, selector strin
 	if selector == "" {
 		return Device{}, fmt.Errorf("device is required")
 	}
+	// A caller that already selected an inventory row must never fall back
+	// to another device whose display name resembles a forgotten identity.
+	if id, pinned := strings.CutPrefix(selector, "id:"); pinned {
+		record, found := s.devices.Get(id)
+		if !found || id == "" {
+			return Device{}, fmt.Errorf("selected device identity is no longer known")
+		}
+		return deviceFromRecord(record), nil
+	}
 	var matches []Device
 	if record, found := s.devices.Get(selector); found {
 		// Exact durable identity is already unambiguous. The selected adapter is

@@ -71,14 +71,14 @@ func KnownAppNames() []string {
 }
 
 func appCandidates(app string) ([]string, error) {
-	app = strings.ToLower(strings.TrimSpace(app))
+	app = strings.TrimSpace(app)
 	if app == "" {
 		return nil, fmt.Errorf("app is required: a name such as %q or an exact package", "netflix")
 	}
-	if androidPackageName.MatchString(app) {
+	if len(app) <= 256 && androidPackageName.MatchString(app) {
 		return []string{app}, nil
 	}
-	if candidates, ok := knownApps[app]; ok {
+	if candidates, ok := knownApps[strings.ToLower(strings.Join(strings.Fields(app), " "))]; ok {
 		return candidates, nil
 	}
 	return nil, fmt.Errorf("unknown app name %q; pass the exact Android package (for example com.netflix.ninja) or one of: %s", app, strings.Join(KnownAppNames(), ", "))
@@ -238,17 +238,16 @@ func (s *Service) launchGapNextActions(ctx context.Context, device Device) []str
 // focused window) rather than one package; the package is trusted only when
 // every signal that is present agrees, and is "" when they disagree or none exists.
 func observedForegroundPackage(result strategy.AppLifecycleResult) string {
-	if result.ForegroundPackage != "" {
-		return result.ForegroundPackage
+	observed := result.ForegroundPackage
+	for _, component := range []string{result.ResumedActivity, result.FocusedWindowActivity} {
+		if component == "" {
+			continue
+		}
+		pkg, _, _ := strings.Cut(component, "/")
+		if pkg == "" || (observed != "" && observed != pkg) {
+			return ""
+		}
+		observed = pkg
 	}
-	packageOf := func(component string) string { return strings.SplitN(component, "/", 2)[0] }
-	resumed, focused := packageOf(result.ResumedActivity), packageOf(result.FocusedWindowActivity)
-	switch {
-	case resumed != "" && focused != "" && resumed != focused:
-		return ""
-	case resumed != "":
-		return resumed
-	default:
-		return focused
-	}
+	return observed
 }

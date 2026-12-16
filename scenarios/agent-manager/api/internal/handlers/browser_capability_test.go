@@ -666,17 +666,41 @@ func TestAuthorizeBrowserOpenRequiresVerifiedRunIdentity(t *testing.T) {
 }
 
 func TestBrowserTabConsentRequiresRunGrantAndExactLeaseBinding(t *testing.T) {
+	t.Run("hosted", func(t *testing.T) { testTabConsentBinding(t, false) })
+	t.Run("private", func(t *testing.T) { testTabConsentBinding(t, true) })
+}
+
+// Attached sessions receive their browser capability at read time.
+type attachedConsentRun struct{ browserRunFake }
+
+func (f attachedConsentRun) GetBrowserRun(context.Context, uuid.UUID) (*domain.Run, error) {
+	return f.run, nil
+}
+func (f attachedConsentRun) GetRun(context.Context, uuid.UUID) (*domain.Run, error) {
+	return &domain.Run{ID: f.run.ID, Status: f.run.Status}, nil
+}
+
+func testTabConsentBinding(t *testing.T, private bool) {
 	id := uuid.New()
 	server := browserHandlerForTest(id)
-	server.svc.RunService = browserRunWithPermissions(id, true, true)
+	server.svc.RunService = attachedConsentRun{browserRunWithPermissions(id, true, true)}
 	server.svc.IdentityService = browserIdentityFake{result: &orchestration.IdentityVerifyResult{Valid: true, Claims: &identity.Claims{RunID: id}, RunStatus: domain.RunStatusRunning}}
+	serve := func(handle http.HandlerFunc, w http.ResponseWriter, r *http.Request) {
+		if private {
+			mux := http.NewServeMux()
+			server.RegisterPrivateBrowserConsent(mux)
+			mux.ServeHTTP(w, r)
+			return
+		}
+		handle(w, withBrowserTabConsentBroker(r))
+	}
 	issue := `{"session_id":"session-1","lease_id":"lease-1","owner_id":"run:` + id.String() + `","profile_id":"profile-browser-act","tab_id":"tab-5","url":"https://example.test/form","pairing_nonce":"nonce-1","expires_at":"` + time.Now().UTC().Add(time.Minute).Format(time.RFC3339Nano) + `"}`
 	issueReq := httptest.NewRequest(http.MethodPost, "/api/v1/browser/tab-consent/issue", strings.NewReader(issue))
-	issueReq = withBrowserTabConsentBroker(issueReq)
+
 	issueReq.Header.Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
 	issueReq.Header.Set(browserGrantReceiptHeader, browserTestGrantReceipt(id))
 	issueResp := httptest.NewRecorder()
-	server.IssueBrowserTabConsent(issueResp, issueReq)
+	serve(server.IssueBrowserTabConsent, issueResp, issueReq)
 	if issueResp.Code != http.StatusOK {
 		t.Fatalf("issue status=%d body=%s", issueResp.Code, issueResp.Body.String())
 	}
@@ -692,11 +716,11 @@ func TestBrowserTabConsentRequiresRunGrantAndExactLeaseBinding(t *testing.T) {
 			"owner_id": "run:" + id.String(), "tab_id": tabID, "current_url": currentURL,
 		})
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/browser/tab-consent/verify", bytes.NewReader(body))
-		req = withBrowserTabConsentBroker(req)
+
 		req.Header.Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
 		req.Header.Set(browserGrantReceiptHeader, browserTestGrantReceipt(id))
 		response := httptest.NewRecorder()
-		server.VerifyBrowserTabConsent(response, req)
+		serve(server.VerifyBrowserTabConsent, response, req)
 		return response
 	}
 	if got := verify("tab-5", "https://example.test/next"); got.Code != http.StatusNoContent {
@@ -710,9 +734,9 @@ func TestBrowserTabConsentRequiresRunGrantAndExactLeaseBinding(t *testing.T) {
 	}
 	revokeBody, _ := json.Marshal(map[string]string{"consent_receipt": issued.Receipt, "run_id": id.String(), "session_id": "session-1"})
 	revokeReq := httptest.NewRequest(http.MethodPost, "/api/v1/browser/tab-consent/revoke", bytes.NewReader(revokeBody))
-	revokeReq = withBrowserTabConsentBroker(revokeReq)
+
 	revokeResp := httptest.NewRecorder()
-	server.RevokeBrowserTabConsent(revokeResp, revokeReq)
+	serve(server.RevokeBrowserTabConsent, revokeResp, revokeReq)
 	if revokeResp.Code != http.StatusNoContent {
 		t.Fatalf("bound consent revoke status=%d body=%s", revokeResp.Code, revokeResp.Body.String())
 	}
@@ -1058,5 +1082,77 @@ func TestResolveBrowserProfileKeepsMissingPersistedModeUnsupported(t *testing.T)
 	server.ResolveBrowserProfile(response, req)
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"profile_mode":""`) || !strings.Contains(response.Body.String(), `"ProfileMode"`) {
 		t.Fatalf("profile mode must remain default-deny when absent from persisted run: %d %s", response.Code, response.Body.String())
+	}
+}
+
+func TestManagedBrowserSelfReportBoundToActiveRun(t *testing.T) {
+	id := uuid.New()
+	server := browserHandlerForTest(id)
+	evidence := &browserEvidenceFake{}
+	server.svc.BrowserEvidenceService = evidence
+	server.svc.EventService = browserEventReaderFake{}
+	run := server.svc.RunService.(browserRunFake).run
+	capability := run.ResolvedConfig.Features.BrowserCapability
+	capability.Mode = browsercapability.ModeManaged
+	capability.Permissions.ProfileMode = browsercapability.SessionProfileFresh
+	body := `{"kind":"session","session_id":"s","mode":"managed","permission_profile":"profile-browser-act","state":"opened"}`
+	call := func(subject uuid.UUID, receipt string, want int) {
+		t.Helper()
+		evidence.called = false
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/browser/record-evidence", strings.NewReader(body))
+		req.Header.Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
+		req.Header.Set(browserGrantReceiptHeader, receipt)
+		req = req.WithContext(coreidentity.WithPrincipal(req.Context(), coreidentity.Principal{Kind: coreidentity.ActorAgent, Subject: subject.String(), Verified: true}))
+		rr := httptest.NewRecorder()
+		server.RecordBrowserEvidence(rr, req)
+		if rr.Code != want || evidence.called != (want == http.StatusAccepted) {
+			t.Fatalf("got %d, expected %d: %s", rr.Code, want, rr.Body)
+		}
+	}
+	call(id, capability.GrantReceipt, http.StatusAccepted)
+	call(uuid.New(), capability.GrantReceipt, http.StatusForbidden)
+	call(id, "wrong", http.StatusForbidden)
+	body = `{"kind":"session","session_id":"t","mode":"user-attached","permission_profile":"selected-tab-default","state":"opened"}`
+	call(id, capability.GrantReceipt, http.StatusForbidden)
+	capability.SelectedTabBrowser = true
+	call(id, capability.GrantReceipt, http.StatusAccepted)
+	call(uuid.New(), capability.GrantReceipt, http.StatusForbidden)
+	call(id, "wrong", http.StatusForbidden)
+	capability.Enabled = false
+	call(id, capability.GrantReceipt, http.StatusForbidden)
+	capability.Enabled = true
+	capability.GrantReceipt = ""
+	call(id, "", http.StatusForbidden)
+}
+
+func TestSelectedTabRequiresRoleGrant(t *testing.T) {
+	id := uuid.New()
+	h := browserHandlerForTest(id)
+	c := h.svc.RunService.(browserRunFake).run.ResolvedConfig.Features.BrowserCapability
+	c.Mode = browsercapability.ModeManaged
+	c.Permissions.ProfileID = "managed-default"
+	c.Permissions.ProfileMode = browsercapability.SessionProfileFresh
+	c.Permissions.View = true
+	c.Permissions.Control = true
+	for _, enabled := range []bool{false, true} {
+		c.SelectedTabBrowser = enabled
+		for _, tc := range []struct {
+			handler     http.HandlerFunc
+			query, body string
+		}{
+			{h.ResolveBrowserContext, "?profile_mode=user_attached", ""},
+			{h.ResolveBrowserCaller, "?profile_mode=user_attached", ""},
+			{h.ResolveBrowserProfile, "", `{"profile_ref":"selected-tab-default"}`},
+			{h.AuthorizeBrowserOpen, "", `{"mode":"user-attached","profile_id":"selected-tab-default","initial_url":"https://example.test/"}`},
+		} {
+			req := httptest.NewRequest(http.MethodPost, "/"+tc.query, strings.NewReader(tc.body))
+			req.Header.Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
+			req.Header.Set(browserGrantReceiptHeader, c.GrantReceipt)
+			w := httptest.NewRecorder()
+			tc.handler(w, req)
+			if !enabled && w.Code != 403 || enabled && (w.Code != 200 || !strings.Contains(w.Body.String(), "selected-tab-default") || strings.Contains(w.Body.String(), "extension-safe")) {
+				t.Fatalf("enabled=%v %s %s: %d %s", enabled, tc.query, tc.body, w.Code, w.Body.String())
+			}
+		}
 	}
 }

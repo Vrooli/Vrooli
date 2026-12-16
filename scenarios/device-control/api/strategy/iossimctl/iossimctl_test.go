@@ -42,3 +42,11 @@ func TestSelectBootedDeviceRequiresExactPresentBootedUDID(t *testing.T) {
 	require.ErrorAs(t, err, &unavailable)
 	require.Contains(t, unavailable.Reason, "not present")
 }
+
+func TestSelectBootedDeviceRequiresIOSRuntime(t *testing.T) {
+	for _, family := range []string{"iOS", "watchOS", "tvOS"} {
+		listed := simctlDeviceList{Devices: map[string][]simctlDeviceInfo{"com.apple.CoreSimulator.SimRuntime." + family + "-18-0": {{UDID: "selected", State: "Booted"}}}}
+		_, err := selectBootedDevice(listed, "selected")
+		require.Equal(t, family == "iOS", err == nil)
+	}
+}

@@ -8,7 +8,7 @@
     "routes": [
       "/setup/integrations"
     ],
-    "purpose": "State that Onboarding binding is deferred although Integration Hub has an OpenRouter pilot, and create nothing.",
+    "purpose": "State that manifest-to-connection setup is deferred, despite Integration Hub supporting owner-managed connections, and create nothing.",
     "prd_refs": [
       "OT-P2-002"
     ]
@@ -24,7 +24,7 @@
   "states": [
     {
       "id": "deferred",
-      "description": "The OpenRouter Hub pilot exists, but Onboarding does not resolve manifest declarations to Hub bindings.",
+      "description": "Integration Hub supports owner-managed connections, but Onboarding does not resolve manifest declarations to Hub bindings.",
       "setup": {
         "route": "/setup/integrations"
       }

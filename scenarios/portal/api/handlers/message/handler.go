@@ -63,10 +63,7 @@ func (h *Handler) agentRun(ctx context.Context, req *connect.Request[messagev1.A
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, connect.NewError(connect.CodeNotFound, errors.New("no agent admission for this message"))
 		}
-		if errors.Is(err, agentmanager.ErrStopUnconfirmed) || errors.Is(err, agentmanager.ErrUnavailable) {
-			return nil, connect.NewError(connect.CodeUnavailable, err)
-		}
-		return nil, connectError(err)
+		return nil, agentRunError(err)
 	}
 	return connect.NewResponse(&messagev1.AgentRunResponse{RunId: state.RunID, Status: state.Status, Terminal: state.Terminal}), nil
 }
@@ -145,11 +142,11 @@ func (h *Handler) StreamCompletion(ctx context.Context, req *connect.Request[mes
 		return h.streamAgent(ctx, req.Msg, stream)
 	}
 	if h.completion == nil {
-		return streamError(stream, "openrouter_unconfigured", "OpenRouter completion service is not configured")
+		return streamError(stream, "completion_unconfigured", "Chat completion service is not configured")
 	}
 	if err := stream.Send(&messagev1.CompletionEvent{
 		Kind: messagev1.CompletionEventKind_COMPLETION_EVENT_KIND_STATUS,
-		Text: "starting OpenRouter completion",
+		Text: "starting chat completion",
 	}); err != nil {
 		return err
 	}
@@ -172,6 +169,14 @@ func (h *Handler) StreamCompletion(ctx context.Context, req *connect.Request[mes
 		return nil
 	})
 	if err != nil {
+		for _, failure := range []error{completion.ErrGatewayUnavailable, completion.ErrGatewayInput, completion.ErrGatewayModel} {
+			if errors.Is(err, failure) {
+				return streamError(stream, "gateway_completion_failed", failure.Error())
+			}
+		}
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
 		if openrouter.IsMissingKey(err) {
 			return streamError(stream, "openrouter_api_key_missing", err.Error())
 		}
@@ -216,17 +221,8 @@ func (h *Handler) streamAgent(ctx context.Context, req *messagev1.StreamCompleti
 		})
 	})
 	if err != nil {
-		if errors.Is(err, agentmanager.ErrUnavailable) {
-			return streamError(stream, "agent_manager_unavailable", err.Error())
-		}
-		if errors.Is(err, agentchat.ErrAgentImagesUnsupported) {
-			return streamError(stream, "agent_images_unsupported", "the selected agent does not support image context")
-		}
-		var notFound internalchat.ErrNotFound
-		if errors.As(err, &notFound) || errors.Is(err, internalchat.ErrInvalidInput) || errors.Is(err, agentchat.ErrNoAgentPrompt) {
-			return streamError(stream, "agent_request_invalid", err.Error())
-		}
-		return streamError(stream, "agent_manager_run_failed", err.Error())
+		code, message := agentStreamError(err)
+		return streamError(stream, code, message)
 	}
 	return stream.Send(&messagev1.CompletionEvent{
 		Kind:      messagev1.CompletionEventKind_COMPLETION_EVENT_KIND_DONE,

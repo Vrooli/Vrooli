@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"sort"
 	"strings"
 	"time"
 
@@ -175,16 +174,14 @@ func (s *Service) buildOpenRouterRequest(ctx context.Context, input StreamInput)
 		Messages: orMessages,
 		Stream:   true,
 	}
-	if input.WebSearchEnabled || chat.WebSearchEnabled || pathEnablesWebSearch(path) {
+	// Historical web searches do not authorize a new search on a text-only route.
+	if input.WebSearchEnabled || (!isGatewayModel(model) && (chat.WebSearchEnabled || pathEnablesWebSearch(path))) {
 		req.Plugins = []openrouter.Plugin{{ID: "web", MaxResults: 5}}
 	}
 	return req, fromID, briefID, nil
 }
 
 func (s *Service) Stream(ctx context.Context, input StreamInput, emit func(openrouter.StreamEvent) error) (StreamResult, error) {
-	if s.openRouter == nil {
-		return StreamResult{}, openrouter.ErrAPIKeyMissing
-	}
 	req, parentID, briefID, err := s.buildOpenRouterRequest(ctx, input)
 	if err != nil {
 		return StreamResult{}, err
@@ -192,14 +189,34 @@ func (s *Service) Stream(ctx context.Context, input StreamInput, emit func(openr
 
 	var content strings.Builder
 	var last openrouter.StreamEvent
-	if err := s.openRouter.StreamCompletion(ctx, req, func(ev openrouter.StreamEvent) error {
-		last = ev
-		if ev.Token != "" {
-			content.WriteString(ev.Token)
+	provider, usageModel := openRouterProvider, req.Model
+	if isGatewayModel(req.Model) {
+		reply, err := gatewayCompletion(ctx, req)
+		if err != nil {
+			return StreamResult{}, err
 		}
-		return emit(ev)
-	}); err != nil {
-		return StreamResult{}, err
+		provider = reply.provider
+		if reply.model != "" {
+			usageModel = reply.model
+		}
+		last = openrouter.StreamEvent{Token: reply.text, Model: usageModel, Usage: reply.usage}
+		if err := emit(last); err != nil {
+			return StreamResult{}, err
+		}
+		content.WriteString(reply.text)
+	} else {
+		if s.openRouter == nil {
+			return StreamResult{}, openrouter.ErrAPIKeyMissing
+		}
+		if err := s.openRouter.StreamCompletion(ctx, req, func(ev openrouter.StreamEvent) error {
+			last = ev
+			if ev.Token != "" {
+				content.WriteString(ev.Token)
+			}
+			return emit(ev)
+		}); err != nil {
+			return StreamResult{}, err
+		}
 	}
 	if strings.TrimSpace(content.String()) == "" {
 		return StreamResult{}, errors.New("openrouter returned an empty completion")
@@ -219,8 +236,8 @@ func (s *Service) Stream(ctx context.Context, input StreamInput, emit func(openr
 	usage, err := s.chat.CreateUsageRecord(ctx, internalchat.CreateUsageInput{
 		ChatID:           input.ChatID,
 		MessageID:        assistant.ID,
-		Provider:         openRouterProvider,
-		Model:            req.Model,
+		Provider:         provider,
+		Model:            usageModel,
 		PromptTokens:     last.Usage.PromptTokens,
 		CompletionTokens: last.Usage.CompletionTokens,
 	})
@@ -293,10 +310,7 @@ func activePath(messages []internalchat.Message, leafID string) ([]internalchat.
 		byID[msg.ID] = msg
 	}
 	if strings.TrimSpace(leafID) == "" {
-		sort.SliceStable(messages, func(i, j int) bool {
-			return messages[i].CreatedAt.Before(messages[j].CreatedAt)
-		})
-		leafID = messages[len(messages)-1].ID
+		return nil, internalchat.ErrInvalidInput
 	}
 	var reversed []internalchat.Message
 	seen := make(map[string]bool)

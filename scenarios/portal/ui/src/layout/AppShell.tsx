@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { VoiceShortcutProvider } from "../features/companion/VoiceShortcut";
 import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 import { ChatAccountProvider } from "../features/chat/ChatAccount";
@@ -22,8 +25,16 @@ function PortalUtility() {
   const { t } = useTranslation();
   const currentLocale = getCurrentLocale();
   const { choice, setTheme } = useTheme();
-  return <div className="flex flex-wrap items-center gap-3">
+  const [expanded, setExpanded] = useState(false);
+  return <div className="portal-utility flex flex-wrap items-center gap-3">
     <ModeIndicator />
+    <RclButton type="button" variant="ghost" className="portal-preference-toggle"
+      aria-expanded={expanded} aria-controls="portal-preferences"
+      aria-label={`${t(strings.locale.switcherLabel)} · ${t(strings.theme.switcherLabel)}`}
+      onClick={() => setExpanded(!expanded)}>
+      {getLocaleConfig(currentLocale).nativeLabel}<ChevronDown aria-hidden className="h-4 w-4" />
+    </RclButton>
+    <div id="portal-preferences" data-expanded={expanded}>
     <div role="group" aria-label={t(strings.locale.switcherLabel)} data-testid={selectors.locale.switcher} className="flex items-center gap-1">
       {SUPPORTED_LOCALES.map((code) => <RclButton key={code} type="button" data-testid={selectors.locale.toggle({ code })} onClick={() => void setLocale(code)} aria-pressed={currentLocale === code}>{getLocaleConfig(code).nativeLabel}</RclButton>)}
     </div>
@@ -31,6 +42,7 @@ function PortalUtility() {
       <span className="sr-only">{t(strings.theme.switcherLabel)}</span>
       <RclSelect value={choice} onValueChange={(value) => setTheme(value as ThemeChoice)} data-testid={selectors.theme.select} aria-label={t(strings.theme.switcherLabel)} options={THEME_CHOICES.map((theme) => ({ value: theme, label: t(strings.theme.choice[theme]) }))} />
     </label>
+    </div>
   </div>;
 }
 
@@ -54,7 +66,7 @@ export function AppShell() {
         items={NAV_ITEMS.map((item) => ({ id: item.key, href: item.path, label: t(item.labelKey), icon: <item.icon size={16} aria-hidden />, current: item.end ? pathname === item.path : pathname === item.path || pathname.startsWith(`${item.path}/`), testId: selectors.layout.navLink({ key: item.key }) }))}
         utility={<div className="flex items-center gap-3"><CompanionToolbar /><PortalUtility /></div>}
         onNavigate={(item) => navigate(item.href)} navigationLabel={t(strings.layout.sidebarLabel)} mobileNavigationLabel={t(strings.layout.bottomNavLabel)} sidebarStorageKey="portal.sidebar-width" testId={selectors.layout.shell}>
-        <div className="companion-content"><DesktopRecoveryPanel /><ContextRetentionActions /><Outlet /></div>
+        <div className="companion-content"><DesktopRecoveryPanel /><ContextRetentionActions /><VoiceShortcutProvider><Outlet /></VoiceShortcutProvider></div>
       </LibraryAppShell>
     </RetainedContextShell></DesktopSessionsProvider></CompanionPresentation>
   );

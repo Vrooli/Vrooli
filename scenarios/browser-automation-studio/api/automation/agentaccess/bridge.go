@@ -88,11 +88,19 @@ func (WebSocketSelectedTabBridge) Attach(_ context.Context, req PairRequest, con
 		return nil, err
 	}
 	var lease struct {
-		Type    string `json:"type"`
-		Receipt string `json:"lease_receipt"`
+		Type       string `json:"type"`
+		Receipt    string `json:"lease_receipt"`
+		TabID      string `json:"tab_id"`
+		DocumentID string `json:"document_id"`
+		Origin     string `json:"origin"`
 	}
 	if err := json.Unmarshal(payload, &lease); err != nil || lease.Type != "lease" || lease.Receipt == "" || subtleToken(lease.Receipt, req.LeaseReceipt) == false {
 		return nil, errors.New("selected-tab lease handshake did not match the issued receipt")
+	}
+	if req.confirmDocument != nil {
+		if err := req.confirmDocument(lease.TabID, lease.DocumentID, lease.Origin); err != nil {
+			return nil, err
+		}
 	}
 	_ = conn.SetReadDeadline(time.Time{})
 	if err := conn.WriteJSON(map[string]string{"type": "lease_accepted"}); err != nil {
@@ -285,6 +293,7 @@ type TabAction struct {
 }
 
 type PairRequest struct {
+	confirmDocument                                                func(string, string, string) error
 	SessionID, LeaseID, OwnerID, CallerID                          string
 	PermissionRef, PairingNonce, TabID, URL, Title, ConsentReceipt string
 	Profile                                                        sessionpermission.Profile
@@ -389,7 +398,7 @@ func (b *Broker) PairSelectedTab(ctx context.Context, req PairTabRequest, socket
 	}
 	defer e.opMu.Unlock()
 	ctx = WithBrowserAgentCredentials(ctx, e.identityToken, e.grantReceipt)
-	e.identityToken = ""
+	ctx = context.WithValue(ctx, selectedTabRequest{}, true)
 	if bridge == nil {
 		return PairGrant{}, errors.New("selected-tab bridge owner unavailable")
 	}
@@ -504,7 +513,13 @@ func makeWebSocketURL(raw, ticket string) (string, error) {
 	} else {
 		u.Scheme = "wss"
 	}
-	u.Path = strings.TrimRight(u.Path, "/") + "/browser/bridge/socket"
+	// The extension pairs at /api/v1/browser/bridge/pair on a bare origin.
+	// Preserve existing deployments that already configure an API base path.
+	base := strings.TrimRight(u.Path, "/")
+	if base == "" {
+		base = "/api/v1"
+	}
+	u.Path = base + "/browser/bridge/socket"
 	q := u.Query()
 	q.Set("ticket", ticket)
 	u.RawQuery = q.Encode()
@@ -534,6 +549,9 @@ func (b *Broker) ConnectSelectedTab(w http.ResponseWriter, r *http.Request, exte
 	e.socketConnected = true
 	bridge := b.bridge
 	request := PairRequest{SessionID: e.sessionID, LeaseID: e.leaseID, OwnerID: e.ownerID, CallerID: e.leaseCaller, PermissionRef: e.permissionRef, PairingNonce: e.pairingNonce, TabID: e.tabID, URL: e.tabURL, Title: e.tabTitle, ConsentReceipt: e.consentReceipt, Profile: e.profile, LeaseReceipt: e.leaseReceipt}
+	if b.pairingEnabled {
+		request.confirmDocument = func(tab, document, origin string) error { return b.confirmDocument(e, tab, document, origin) }
+	}
 	b.mu.Unlock()
 	if bridge == nil {
 		http.Error(w, "bridge owner unavailable", http.StatusServiceUnavailable)
@@ -548,8 +566,8 @@ func (b *Broker) ConnectSelectedTab(w http.ResponseWriter, r *http.Request, exte
 		if err != nil {
 			return false
 		}
-		if extensionOrigin != "" && origin == extensionOrigin {
-			return true
+		if extensionOrigin != "" {
+			return origin == extensionOrigin
 		}
 		return parsed.Host == r.Host && (parsed.Scheme == "https" || parsed.Hostname() == "localhost" || parsed.Hostname() == "127.0.0.1" || parsed.Hostname() == "::1")
 	}}
@@ -565,6 +583,11 @@ func (b *Broker) ConnectSelectedTab(w http.ResponseWriter, r *http.Request, exte
 		return
 	}
 	attached, err := bridge.Attach(r.Context(), request, conn)
+	if errors.Is(err, errReconnect) {
+		_ = conn.WriteJSON(map[string]string{"type": "reconnect_required"})
+		_ = conn.Close()
+		return
+	}
 	if err != nil {
 		_ = conn.WriteMessage(websocket.TextMessage, mustJSON(map[string]string{"type": "lease_denied"}))
 		_ = conn.Close()
@@ -595,6 +618,7 @@ func (b *Broker) ConnectSelectedTab(w http.ResponseWriter, r *http.Request, exte
 				}
 			}
 			b.mu.Unlock()
+			b.RevokeStreamCookie(e.sessionID)
 			e.opMu.Unlock()
 			if attached.Revoked() && !consentWasAlreadyRevoked {
 				b.revokeTabConsent(e)

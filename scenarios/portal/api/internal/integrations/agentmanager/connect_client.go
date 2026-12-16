@@ -41,13 +41,24 @@ type createCallerInterceptor struct{}
 
 func (createCallerInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-		if req.Spec().Procedure == apiconnect.AgentManagerServiceCreateRunProcedure {
+		switch req.Spec().Procedure {
+		// The owner admits task and run creation as one run.create operation.
+		case apiconnect.AgentManagerServiceCreateTaskProcedure,
+			apiconnect.AgentManagerServiceReconcileScenarioProfilesProcedure,
+			apiconnect.AgentManagerServiceCreateRunProcedure:
 			if err := RequireCreateCaller(ctx); err != nil {
 				return nil, err
 			}
 			req.Header().Set("Authorization", createCallerAuthorization(ctx))
+		case apiconnect.AgentManagerServiceGetRunByTagProcedure,
+			apiconnect.AgentManagerServiceGetRunProcedure,
+			apiconnect.AgentManagerServiceStopRunProcedure:
+			if RequireCreateCaller(ctx) == nil {
+				req.Header().Set("Authorization", createCallerAuthorization(ctx))
+			}
 		}
 		resp, err := next(ctx, req)
+		err = redactCreateCallerError(ctx, err)
 		if err != nil && req.Spec().Procedure == apiconnect.AgentManagerServiceCreateRunProcedure {
 			return resp, mapApprovalPending(ctx, err)
 		}
@@ -188,6 +199,9 @@ func (c *ConnectClient) Stop(ctx context.Context, runID string) (RunState, error
 		} else {
 			err = ErrStopUnconfirmed
 		}
+	}
+	if code := connect.CodeOf(err); code == connect.CodeUnauthenticated || code == connect.CodePermissionDenied {
+		return RunState{}, err
 	}
 	// A lost reply may follow an applied stop. Reconcile with an authoritative
 	// read and never repeat the mutation automatically.

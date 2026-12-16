@@ -1,3 +1,12 @@
+import { deviceCommand, useDeviceLaunch } from "../voice/useDeviceLaunch";
+import { desktopAdmissionCommand, useDesktopAdmission } from "../surfaces/useDesktopAdmission";
+import { useVoiceSubmission } from "../voice/useVoiceSubmission";
+import { isDesktopCommand, useDesktopCommands } from "../surfaces/useDesktopCommands";
+import { composerRequest } from "../voice/composerTarget";
+import { useComposerTarget } from "../voice/useComposerTarget";
+import { desktopLaunchRequest, openApplication } from "../voice/openApplication";
+import { ScenarioViewerFrame } from "../surfaces/ScenarioViewerFrame";
+import type { ApplicationTarget } from "../../api/applications";
 import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
 import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
@@ -34,6 +43,7 @@ import {
   sendPortalMessage,
   streamPortalCompletion,
   updatePortalGroupCollapsed,
+  updatePortalChatModel,
   type Chat,
   type ChatGroup,
   type Message,
@@ -55,8 +65,8 @@ import { VoiceComposerButton } from "./VoiceComposerButton";
 import { MessageSpeechButton } from "./MessageSpeechButton";
 import { portalLearningSensor } from "../../lib/learningSensors";
 import { BriefInspector, BriefMessage } from "../brief/BriefInspector";
+import { defaultModel, supportsWebSearch } from "./chatModels";
 
-const defaultModel = "openai/gpt-4.1-mini";
 const fallbackGroupId = "__ungrouped__";
 const groupColors = [
   "var(--color-primary)",
@@ -137,8 +147,11 @@ function branchSiblingId(message: Message, messages: Message[], offset: number):
   return siblings.at(index + offset)?.id ?? message.id;
 }
 
-export function ChatWorkspace(){const access=useChatAccess();return <ChatWorkspaceBody key={access?.actor??"legacy"}/>;}
-function ChatWorkspaceBody() {
+export function ChatWorkspace({ voiceVisible = true }: { voiceVisible?: boolean }) {
+  const access = useChatAccess();
+  return <ChatWorkspaceBody key={access?.actor ?? "legacy"} voiceVisible={voiceVisible} />;
+}
+function ChatWorkspaceBody({ voiceVisible }: { voiceVisible: boolean }) {
   const access=useChatAccess();
   const contextRetention=useContextRetention();
   const contextMarkerActor=contextRetention?.state?.marker?.actor;
@@ -148,18 +161,16 @@ function ChatWorkspaceBody() {
   const composerStore = useMemo(() => createFormStore({ initialValues: { draft: "", skillDraft: "" } }), []);
   const draftField = useFormStore(composerStore, "draft");
   const skillField = useFormStore(composerStore, "skillDraft");
-  const appendVoiceTranscript = useCallback((text: string) => {
-    const current = composerStore.getField("draft").value;
-    composerStore.setValue("draft", current.trim().length > 0 ? `${current.trim()} ${text}` : text);
-  }, [composerStore]);
+  const [panel, setPanel] = useState<"history" | "settings" | null>(null);
   const [chats, setChats] = useState<Chat[]>([]);
   const [groups, setGroups] = useState<ChatGroup[]>([]);
   const [selectedChatId, setSelectedChatId] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [activeLeafMessageId, setActiveLeafMessageId] = useState("");
-  const [model, setModel] = useState(defaultModel);
+  const [modelChoices, setModelChoices] = useState<Record<string, string>>({});
+  const [savingModel, setSavingModel] = useState(false);
   const [mode, setMode] = useState<ChatMode>(ChatMode.LLM);
-  const [webSearchEnabled, setWebSearchEnabled] = useState(true);
+  const [searchRequested, setWebSearchEnabled] = useState(true);
   const [streamText, setStreamText] = useState("");
   const [activityText, setActivityText] = useState("");
   const [loading, setLoading] = useState(false);
@@ -180,6 +191,24 @@ function ChatWorkspaceBody() {
     () => chats.find((chat) => chat.id === selectedChatId),
     [chats, selectedChatId],
   );
+
+  const model = modelChoices[selectedChatId] || selectedChat?.model || defaultModel;
+  const webSearchEnabled = supportsWebSearch(model) && searchRequested;
+
+  async function chooseModel(value: string) {
+    if (!selectedChatId || savingModel) return;
+    // Keep the requested route even if saving fails or a stale list arrives.
+    setModelChoices(previous => ({ ...previous, [selectedChatId]: value }));
+    setSavingModel(true);
+    setError("");
+    try {
+      await updatePortalChatModel(selectedChatId, value, access);
+    } catch (err) {
+      setError(t(strings.chat.controls.modelSaveFailed) + " " + errorMessage(err, t));
+    } finally {
+      setSavingModel(false);
+    }
+  }
 
   const groupedChats = useMemo(() => {
     const knownGroups = [...groups].sort((a, b) => a.sortOrder - b.sortOrder);
@@ -275,7 +304,6 @@ function ChatWorkspaceBody() {
     if (!selectedChat) {
       return;
     }
-    setModel(selectedChat.model || defaultModel);
     setMode(selectedChat.mode === ChatMode.AGENT ? ChatMode.AGENT : ChatMode.LLM);
     setWebSearchEnabled(selectedChat.webSearchEnabled);
   }, [selectedChat]);
@@ -290,17 +318,18 @@ function ChatWorkspaceBody() {
             ? t(strings.chat.sidebar.newAgentTitle)
             : t(strings.chat.sidebar.newChatTitle),
         mode: nextMode,
-        model,
-        webSearchEnabled,
+        model: defaultModel,
+        webSearchEnabled: false,
       },access);
       await refreshChats();
+      setPanel(null);
       setSelectedChatId(chat.id);
     } catch (err: unknown) {
       setError(errorMessage(err, t));
     } finally {
       setLoading(false);
     }
-  }, [access, model, refreshChats, t, webSearchEnabled]);
+  }, [access, refreshChats, t]);
 
   const handleCreateGroup = useCallback(async () => {
     setError("");
@@ -326,9 +355,141 @@ function ChatWorkspaceBody() {
     }
   }, [access, refreshChats, t]);
 
+  const [viewer, setViewer] = useState<ApplicationTarget | null>(null);
+  const launch = useRef<AbortController | null>(null);
+  useEffect(() => () => launch.current?.abort(), [selectedChatId]);
+  useEffect(() => { setViewer(null); }, [selectedChatId]);
+
+  const tryLaunch = useCallback(async (text: string) => {
+    const intent = desktopLaunchRequest(text);
+    if (!intent) return false;
+    if (launch.current) return "busy";
+    const request = new AbortController();
+    launch.current = request;
+    const signal = access ? AbortSignal.any([request.signal, access.signal]) : request.signal;
+    try {
+      const target = await openApplication(intent.name, signal, access, intent.installed);
+      if (signal.aborted) return "cancelled";
+      if (typeof target === "string") {
+        if (target === "accepted") {
+          setError("");
+          setViewer(null);
+          return "native";
+        }
+        const labels = strings.chat.composer;
+        setError(t(target === "uncertain" ? labels.actionUnconfirmed : target === "ambiguous" ?
+          labels.launchAmbiguous : target === "missing" ? labels.launchMissing : labels.launchUnavailable));
+        return "failed";
+      }
+      setError("");
+      setViewer(target);
+      return true;
+    } catch (err) {
+      if (!signal.aborted) setError(errorMessage(err, t));
+      return "failed";
+    } finally {
+      if (launch.current === request) launch.current = null;
+    }
+  }, [access, t]);
+
+  const { bind, route, focused, pending, ready: viewerReady } = useComposerTarget();
+  const routeToViewer = useCallback(async (text: string, speech: boolean) => {
+    const result = await route(text, speech);
+    if (result === "failed") setError(t(strings.chat.composer.actionUnconfirmed));
+    else if (result !== "changed" && result !== "unhandled") setError("");
+    return result;
+  }, [route, t]);
+
+  const { route: desktopRoute, focused: desktopFocused, spokenTarget, cancelSpoken } = useDesktopCommands(selectedChatId);
+  const admission = useDesktopAdmission(selectedChatId, !viewer && !desktopFocused);
+  const { route: admit, cancel: cancelAdmission, request: admissionRequest } = admission;
+  const routeAdmission = useCallback(async (text: string, speech: boolean, following = false) => {
+    const result = await admit(text, speech, following);
+    setError(result === "unavailable" ? t(strings.chat.composer.desktopUnavailable) : result === "signin" ? t(strings.chat.composer.desktopSignIn) : result === "failed" ? t(strings.desktop.failed) : "");
+    return result;
+  }, [admit, t]);
+  const routeDesktopCommand = useCallback(async (text: string, source: "typed" | "speech" | "followup" = "typed") => {
+    const result = await desktopRoute(text, source);
+    setError(result === "applied" ? "" : t(strings.chat.composer.actionUnconfirmed));
+    return result === "applied";
+  }, [desktopRoute, t]);
+  const wantsDesktop = useCallback((text: string) => !focused && composerRequest(text, false, true)?.action !== "focus" &&
+    (isDesktopCommand(text, desktopFocused) || /^dictate\s/i.test(text.trim())), [focused, desktopFocused]);
+
+  const { request: deviceRequest, route: routeDevice, status: deviceStatus, cancel: cancelDevice } =
+    useDeviceLaunch(selectedChatId, access, !focused && !desktopFocused && !admissionRequest);
+
+  const deviceFollowup = deviceStatus === "deviceOpened" || deviceStatus === "deviceSelected";
+  const appendVoiceTranscript = useCallback(async (text: string, following: boolean) => {
+    if (desktopAdmissionCommand(text) || admissionRequest) {
+      const result = await routeAdmission(text, true, following);
+      return result === "confirm" || result === "opened";
+    }
+    if (wantsDesktop(text) || (following && spokenTarget)) {
+      const ok = await routeDesktopCommand(text, following ? "followup" : "speech");
+      return ok && /^focus\s/i.test(text.trim());
+    }
+    if (desktopFocused) {
+      setError(t(strings.chat.composer.desktopTarget));
+      return false;
+    }
+    if (viewer && composerRequest(text, focused, true)) {
+      const result = await routeToViewer(text, true);
+      return result === "focus" || result === "insert" || result === "send";
+    }
+    if (deviceRequest || deviceCommand(text)) {
+      setError("");
+      return routeDevice(text, true, following);
+    }
+    if (desktopLaunchRequest(text)) {
+      const result = await tryLaunch(text);
+      if (result === true) return true;
+      if (result === "cancelled" || result === "native") return false;
+    }
+    const current = composerStore.getField("draft").value;
+    composerStore.setValue("draft", current.trim().length > 0 ? `${current.trim()} ${text}` : text);
+    return false;
+  }, [deviceRequest, routeDevice, admissionRequest, routeAdmission, composerStore, tryLaunch, viewer, focused, routeToViewer, wantsDesktop, desktopFocused, spokenTarget, routeDesktopCommand, t]);
+
+  const controlDraft = !!deviceRequest || deviceCommand(draftField.value) || !!desktopAdmissionCommand(draftField.value) || wantsDesktop(draftField.value) || !!desktopLaunchRequest(draftField.value) ||
+    (!!viewer && !!composerRequest(draftField.value, focused, false));
+
   const handleSubmit = useCallback(async (values: { draft: string; skillDraft: string }) => {
     const content = values.draft.trim();
-    if (agentRecovering || !content || !selectedChatId || streaming || abortRef.current || agentCurrent.current) {
+    if (desktopAdmissionCommand(content) || admissionRequest) {
+      const result = await routeAdmission(content, false);
+      if (["confirm", "opened", "stopped"].includes(result) && composerStore.getField("draft").value === values.draft) composerStore.setValue("draft", "");
+      return;
+    }
+    if (wantsDesktop(content)) {
+      if (await routeDesktopCommand(content) && composerStore.getField("draft").value === values.draft) composerStore.setValue("draft", "");
+      return;
+    }
+    if (desktopFocused) {
+      setError(t(strings.chat.composer.desktopTarget));
+      return;
+    }
+    if (viewer && composerRequest(content, focused, false)) {
+      const result = await routeToViewer(content, false);
+      if (["focus", "insert", "send", "release"].includes(result) &&
+          composerStore.getField("draft").value === values.draft) composerStore.setValue("draft", "");
+      return;
+    }
+    if (deviceRequest || deviceCommand(content)) {
+      setError("");
+      const accepted = await routeDevice(content, false);
+      if ((accepted || (deviceRequest && deviceCommand(content))) && composerStore.getField("draft").value === values.draft) composerStore.setValue("draft", "");
+      return;
+    }
+    if (desktopLaunchRequest(content)) {
+      const result = await tryLaunch(content);
+      if (result) {
+        if ((result === true || result === "native") && composerStore.getField("draft").value === values.draft) composerStore.setValue("draft", "");
+        return;
+      }
+      if (composerStore.getField("draft").value !== values.draft) return;
+    }
+    if ((mode === ChatMode.AGENT && (agentRecovering || agentCurrent.current)) || !content || !selectedChatId || streaming || abortRef.current) {
       return;
     }
     const controller = new AbortController();
@@ -378,6 +539,7 @@ function ChatWorkspaceBody() {
           setActivityText((current) => `${current}${current ? "\n" : ""}${event.text}`);
         } else if (event.kind === CompletionEventKind.ERROR) {
           setError(event.errorMessage || event.errorCode);
+          return;
         } else if (event.kind === CompletionEventKind.SEARCH_ATTACHMENT) {
           await refreshTree(selectedChatId);
         }
@@ -404,14 +566,14 @@ function ChatWorkspaceBody() {
         setError(errorMessage(err, t));
       }
     } finally {
-      await inspectAgent();
+      if (agentStreamStarted.current) await inspectAgent();
       agentStreamStarted.current = false;
       abortRef.current = null;
       setStreaming(false);
       setStreamText("");
     }
   }, [
-    access, attachedContextDocumentId, agentRecovering, agentCurrent, beginAgent, inspectAgent,
+    deviceRequest, routeDevice, admissionRequest, routeAdmission, viewer, focused, routeToViewer, desktopFocused, wantsDesktop, routeDesktopCommand, tryLaunch, access, attachedContextDocumentId, agentRecovering, agentCurrent, beginAgent, inspectAgent,
     activeLeafMessageId,
     composerStore,
     mode,
@@ -423,13 +585,35 @@ function ChatWorkspaceBody() {
     webSearchEnabled,
   ]);
 
-  const handleStop = useCallback(async () => {
-    if (agentCurrent.current) {
-      if (await stopAgent()) abortRef.current?.abort();
-    } else abortRef.current?.abort();
-  }, [agentCurrent, stopAgent]);
+  const voiceSubmission = useVoiceSubmission({
+    kind: mode === ChatMode.AGENT ? "browser" : "chat",
+    scope: JSON.stringify([selectedChatId, activeLeafMessageId, model, webSearchEnabled]),
+    enabled: !deviceRequest && !admissionRequest && voiceVisible && !!selectedChatId && !savingModel &&
+      (mode === ChatMode.LLM || (mode === ChatMode.AGENT && !agentRecovering && !agentTask)) &&
+      !streaming && !loading && !viewer && !desktopFocused && !attachedContextDocumentId && !skillField.value,
+    draft: draftField.value,
+    read: () => composerStore.getField("draft").value,
+    stage: value => composerStore.setValue("draft", value),
+    submit: draft => handleSubmit({ draft, skillDraft: "" }),
+  });
 
-  useCompanionStop("chat", "chat", streaming && !agentTask, handleStop, agentUncertain);
+  const { cancel: cancelSubmission } = voiceSubmission;
+  const cancelVoice = useCallback(() => {
+    cancelDevice();
+    cancelAdmission();
+    cancelSubmission();
+    cancelSpoken();
+  }, [cancelDevice, cancelAdmission, cancelSubmission, cancelSpoken]);
+
+  // Switching composer modes must never redirect Stop for an in-flight request.
+  const showAgentStop = !!agentTask && (streaming ? agentStreamStarted.current : mode === ChatMode.AGENT);
+  const handleStop = useCallback(async () => {
+    if (showAgentStop && agentCurrent.current) {
+      await stopAgent();
+    } else abortRef.current?.abort();
+  }, [showAgentStop, agentCurrent, stopAgent]);
+
+  useCompanionStop("chat", "chat", streaming && !showAgentStop, handleStop);
 
   const handleEdit = useCallback((message: Message) => {
     setEditDraft(message.content);
@@ -462,8 +646,18 @@ function ChatWorkspaceBody() {
     }
   }, [access, model, refreshTree, t]);
 
+  const modelOptions = [
+    { value: defaultModel, label: t(strings.chat.controls.modelLocal) },
+    { value: "gateway/auto", label: t(strings.chat.controls.modelAuto) },
+    { value: "gateway/cloud", label: t(strings.chat.controls.modelCloud) },
+    { value: "openai/gpt-4.1-mini", label: `OpenRouter · ${t(strings.chat.controls.modelFast)}` },
+    { value: "anthropic/claude-3.5-sonnet", label: `OpenRouter · ${t(strings.chat.controls.modelReasoning)}` },
+  ];
+  const activeRoute = mode === ChatMode.AGENT ? t(strings.chat.controls.modeAgent)
+    : modelOptions.find(option => option.value === model)?.label ?? model;
   return (
     <section
+      data-panel={panel ?? (!selectedChatId ? "history" : "chat")}
       data-testid={selectors.chat.workspace}
       aria-labelledby="portal-chat-heading"
       className="companion-chat grid min-h-[42rem] gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]"
@@ -472,7 +666,7 @@ function ChatWorkspaceBody() {
         open={messageToEdit !== null}
         title={t(strings.chat.message.editPrompt)}
         description="Update the message text."
-        confirmLabel="Save"
+        confirmLabel={t(strings.chat.composer.saveEdit)}
         onCancel={() => setMessageToEdit(null)}
         onConfirm={saveEdit}
       >
@@ -482,6 +676,19 @@ function ChatWorkspaceBody() {
           onChange={(event) => setEditDraft(event.target.value)}
         />
       </AlertDialog>
+      <div className="chat-mobile-switcher">
+        <RclButton variant="outline" type="button" aria-label={t(strings.chat.sidebar.label)}
+          aria-expanded={panel === "history" || !selectedChatId}
+          onClick={() => setPanel(panel === "history" ? null : "history")}>
+          <span className="truncate">{selectedChat?.title || t(strings.chat.sidebar.label)}</span>
+          <ChevronDown aria-hidden className="h-4 w-4 shrink-0" />
+        </RclButton>
+        <RclButton variant="outline" type="button" disabled={!selectedChatId} aria-expanded={panel === "settings"}
+          onClick={() => setPanel(panel === "settings" ? null : "settings")}>
+          <span className="truncate">{activeRoute}</span>
+          <ChevronDown aria-hidden className="h-4 w-4 shrink-0" />
+        </RclButton>
+      </div>
       <div
         data-testid={selectors.chat.sidebar}
         aria-label={t(strings.chat.sidebar.label)}
@@ -526,7 +733,6 @@ function ChatWorkspaceBody() {
             {t(strings.chat.sidebar.newAgent)}
           </Button>
         </div>
-        {error ? <p className="rounded-control bg-app-danger/10 p-2 text-sm text-app-danger">{error}</p> : null}
         <div className="min-h-0 flex-1 space-y-3 overflow-auto pr-1">
           {groupedChats.map((group) => (
             <div key={group.id} data-testid={selectors.chat.group({ id: group.id })} className="space-y-1">
@@ -554,7 +760,7 @@ function ChatWorkspaceBody() {
                       key={chat.id}
                       type="button"
                       data-testid={selectors.chat.chat({ id: chat.id })}
-                      onClick={() => setSelectedChatId(chat.id)}
+                      onClick={() => { setPanel(null); setSelectedChatId(chat.id); }}
                       className={cn(
                         "flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm hover:bg-app-surface-muted",
                         chat.id === selectedChatId ? "bg-app-primary/10 text-app-primary" : "text-app-foreground",
@@ -579,8 +785,8 @@ function ChatWorkspaceBody() {
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-3">
-        <div className="grid gap-3 rounded-panel border border-app-border bg-app-surface p-3 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="chat-thread flex min-w-0 flex-col gap-3" data-viewer={!!viewer}>
+        <div className="chat-route-settings grid gap-3 rounded-panel border border-app-border bg-app-surface p-3 xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             <label className="flex flex-col gap-1 text-xs font-medium text-app-muted-foreground">
               <span>{t(strings.chat.controls.mode)}</span>
@@ -598,15 +804,17 @@ function ChatWorkspaceBody() {
               <RclSelect
                 data-testid={selectors.chat.modelSelect}
                 value={model}
-                onValueChange={setModel}
+                disabled={!selectedChatId || savingModel || streaming || mode === ChatMode.AGENT}
+                onValueChange={value => { void chooseModel(value); }}
                 className="rounded-control border border-app-border bg-app-background px-3 py-2 text-sm text-app-foreground"
                 aria-label={t(strings.chat.controls.model)}
-                options={[{ value: "openai/gpt-4.1-mini", label: t(strings.chat.controls.modelFast) }, { value: "anthropic/claude-3.5-sonnet", label: t(strings.chat.controls.modelReasoning) }]}
+                options={modelOptions}
               />
             </label>
             <label className="flex items-center gap-2 self-end rounded-control border border-app-border bg-app-background px-3 py-2 text-sm">
               <RclCheckbox
                 data-testid={selectors.chat.webSearchToggle}
+                disabled={!supportsWebSearch(model)}
                 checked={webSearchEnabled}
                 onChange={(event) => setWebSearchEnabled(event.target.checked)}
               />
@@ -616,11 +824,12 @@ function ChatWorkspaceBody() {
           <EcosystemOmnibox />
         </div>
 
-        <BriefInspector chatId={selectedChatId} />
+        <div className="chat-brief"><BriefInspector chatId={selectedChatId} /></div>
 
         <div
           data-testid={selectors.chat.messageList}
-          className="min-h-[24rem] flex-1 overflow-auto rounded-panel border border-app-border bg-app-surface p-4"
+          style={{ minHeight: "var(--chat-history-min, 24rem)" }}
+          className="chat-transcript flex-1 overflow-auto rounded-panel border border-app-border bg-app-surface p-4"
         >
           {activeMessages.length === 0 ? (
             <div
@@ -690,7 +899,7 @@ function ChatWorkspaceBody() {
                             variant="outline"
                             data-testid={selectors.chat.editButton}
                             aria-label={t(strings.chat.message.edit)}
-                            onClick={() => void handleEdit(message)}
+                            onClick={() => handleEdit(message)}
 
                             ><Pencil aria-hidden className="h-4 w-4" />
                           </Button>
@@ -737,13 +946,24 @@ function ChatWorkspaceBody() {
           )}
         </div>
 
+        {viewer && <ScenarioViewerFrame key={viewer.application.scenario}
+          scenario={viewer.application.scenario} src={viewer.url} title={viewer.application.label}
+          variant={viewer.variant} shadowAvailable={viewer.shadowAvailable}
+          onComposerTarget={bind} onTargetChange={setViewer} onClose={() => setViewer(null)} />}
         <RclForm
           store={composerStore}
           data-testid={selectors.chat.composer}
-          className="rounded-panel border border-app-border bg-app-surface p-3"
+          className="chat-draft rounded-panel border border-app-border bg-app-surface p-3"
           onSubmit={handleSubmit}
         >
-          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_14rem]">
+          {error ? <p role="alert" className="rounded-control bg-app-danger/10 p-2 text-sm text-app-danger">{error}</p> : null}
+          {deviceRequest && <p role="status">{t(deviceRequest.selecting ? strings.chat.composer.confirmSelection : deviceRequest.speech ? strings.chat.composer.deviceConfirm : strings.chat.composer.deviceConfirmTyped, { app: deviceRequest.app, label: deviceRequest.label })}</p>}
+          {deviceStatus && <p role="status">{t(strings.chat.composer[deviceStatus])}</p>}
+          {admissionRequest && <p role="status">{t(admissionRequest.speech ? strings.chat.composer.desktopConfirm : strings.chat.composer.desktopConfirmTyped, { label: admissionRequest.label, host: admissionRequest.host })}</p>}
+          {admission.controlling && <p role="status">{t(strings.chat.composer.desktopStop)}</p>}
+          {desktopFocused && <p role="status">{spokenTarget ? t(strings.chat.composer.desktopSpoken, spokenTarget) : t(strings.chat.composer.desktopTarget)}</p>}
+          {focused && viewer && <p role="status">{t(strings.chat.composer.dictating, { app: viewer.application.label })}</p>}
+          <div className="chat-entry grid gap-3 md:grid-cols-[minmax(0,1fr)_14rem]">
             <label className="flex flex-col gap-2 text-sm font-medium">
               <span>{t(strings.chat.composer.label)}</span>
               <Textarea
@@ -754,10 +974,25 @@ function ChatWorkspaceBody() {
                 rows={4}
                 className="border-app-border bg-app-background text-app-foreground placeholder:text-app-muted-foreground focus:ring-app-primary"
               />
-              <VoiceComposerButton onTranscript={appendVoiceTranscript} disabled={loading || streaming || Boolean(agentTask)} />
+              {voiceSubmission.ready && <span role="status">{t(mode === ChatMode.AGENT ? strings.chat.composer.confirmBrowserTask : strings.chat.composer.confirmChat)}</span>}
+              {voiceVisible && <VoiceComposerButton key={selectedChatId}
+                viewerReady={viewerReady || deviceFollowup || !!deviceRequest || !!admissionRequest || admission.controlling || desktopFocused || voiceSubmission.ready}
+                onCancel={cancelVoice}
+                onTranscript={async (text, following) => {
+                  if (following && deviceFollowup && !deviceCommand(text) && desktopAdmissionCommand(text) !== "stop") {
+                    cancelDevice();
+                    return false;
+                  }
+                  if (desktopAdmissionCommand(text) === "stop") {
+                    cancelSubmission();
+                    return appendVoiceTranscript(text, following);
+                  }
+                  return voiceSubmission.receive(text, following) ?? appendVoiceTranscript(text, following);
+                }}
+                disabled={loading || pending} />}
             </label>
             <div className="flex flex-col gap-3">
-              <label className="flex flex-col gap-2 text-sm font-medium">
+              <label className="chat-skills flex flex-col gap-2 text-sm font-medium">
                 <span>{t(strings.chat.composer.skills)}</span>
                 <RclInput
                   data-testid={selectors.chat.skillInput}
@@ -767,26 +1002,27 @@ function ChatWorkspaceBody() {
                   className="rounded-control border border-app-border bg-app-background px-3 py-2 text-sm text-app-foreground"
                 />
               </label>
-              {agentRecovering && <p role="status">{t(agentRecoveryFailed ? strings.companion.recoveryFailed : strings.companion.recovering)}</p>}
-              {agentRecoveryFailed && <Button size="lg" shape="square" type="button" variant="outline" onClick={() => void recoverAgents()}>{t(strings.companion.checkStatus)}</Button>}
-              {agentUncertain && <p role="status">{t(strings.companion.agentUncertain)}</p>}
+              {mode === ChatMode.AGENT && agentRecovering && <p role="status">{t(agentRecoveryFailed ? strings.companion.recoveryFailed : strings.companion.recovering)}</p>}
+              {mode === ChatMode.AGENT && agentRecoveryFailed && <Button size="lg" shape="square" type="button" variant="outline" onClick={() => void recoverAgents()}>{t(strings.companion.checkStatus)}</Button>}
+              {showAgentStop && agentUncertain && <p role="status">{t(strings.companion.agentUncertain)}</p>}
               <div className="mt-auto flex gap-2">
-                {streaming || agentTask ? (
+                {controlDraft && (streaming || showAgentStop) && <Button type="submit" disabled={pending}>{t(strings.chat.composer.controlApp)}</Button>}
+                {streaming || showAgentStop ? (
                   <Button size="lg" shape="square"
                     type="button"
                     variant="outline"
                     data-testid={selectors.chat.stopButton}
-                    disabled={agentBusy}
+                    disabled={showAgentStop && agentBusy}
                     onClick={() => void handleStop()}
 
                     ><Square aria-hidden className="mr-2 h-4 w-4" />
-                    {t(agentUncertain ? strings.companion.checkStatus : strings.chat.composer.stop)}
+                    {t(showAgentStop && agentUncertain ? strings.companion.checkStatus : strings.chat.composer.stop)}
                   </Button>
                 ) : (
                   <Button variant="primary" size="lg" shape="square"
                     type="submit"
                     data-testid={selectors.chat.sendButton}
-                    disabled={agentRecovering || !selectedChatId || draftField.value.trim().length === 0}
+                    disabled={pending || (!controlDraft && ((mode === ChatMode.AGENT && agentRecovering) || !selectedChatId)) || draftField.value.trim().length === 0}
                   >
                     <Send aria-hidden className="mr-2 h-4 w-4" />
                     {t(strings.chat.composer.send)}

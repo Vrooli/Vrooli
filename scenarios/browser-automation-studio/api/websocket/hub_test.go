@@ -44,7 +44,10 @@ func newTestHub(t *testing.T) *Hub {
 func testStreamGrant(hub *Hub, sessionID string) recordingStreamGrant {
 	hub.mu.RLock()
 	defer hub.mu.RUnlock()
-	return hub.recordingGrants[sessionID]
+	for _, g := range hub.recordingGrants[sessionID] {
+		return g
+	}
+	return recordingStreamGrant{}
 }
 
 func testAddHubClient(hub *Hub, client *Client) {
@@ -1208,7 +1211,7 @@ func TestSessionStreamGrantReceivesSanitizedBoundFrame(t *testing.T) {
 	sessionID, executionID := uuid.NewString(), uuid.NewString()
 	cookieHash := sha256.Sum256([]byte("opaque-cookie"))
 	hub.mu.Lock()
-	hub.recordingGrants[sessionID] = recordingStreamGrant{executionID: executionID, leaseID: uuid.NewString(), role: "observe", expiresAt: time.Now().Add(time.Minute), secretHash: cookieHash}
+	hub.recordingGrants[sessionID] = streamGrants{cookieHash: {executionID: executionID, leaseID: uuid.NewString(), role: "observe", expiresAt: time.Now().Add(time.Minute), secretHash: cookieHash}}
 	hub.mu.Unlock()
 	client := &Client{ID: uuid.New(), Send: make(chan any, 1), BinarySend: make(chan []byte, 1), Hub: hub,
 		RecordingGrantSessionID: sessionID, RecordingGrantExecutionID: executionID, RecordingGrantRole: "observe",
@@ -2005,5 +2008,37 @@ func TestRecordingFrameSubscriptionChoiceReplacesPreviousChoice(t *testing.T) {
 		if got := hub.HasRecordingFrameSubscribers(sessionID); got != enabled {
 			t.Errorf("replacement choice=%v, want %v", got, enabled)
 		}
+	}
+}
+
+func TestConcurrentPaneObserversExpireIndependently(t *testing.T) {
+	h := newTestHub(t)
+	session, execution, lease := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	observe := func() string {
+		_, value, err := h.IssueSessionStreamCookieRole(session, execution, lease, "observe", time.Now().Add(time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	first := observe()
+	second := observe()
+	if first == second || !h.ValidateSessionStreamCookie(session, first) || !h.ValidateSessionStreamCookie(session, second) {
+		t.Fatal("opening another pane displaced an observer")
+	}
+	viewer := &Client{RecordingGrantSessionID: session, RecordingGrantExecutionID: execution, RecordingGrantRole: "observe", recordingGrantHash: sha256.Sum256([]byte(second)), Send: make(chan any, 2)}
+	testAddHubClient(h, viewer)
+	h.expireSessionStreamCookie(session, sha256.Sum256([]byte(first)))
+	if h.ValidateSessionStreamCookie(session, first) || !h.authorizesRecordingSession(viewer, session) || h.authorizesRecordingInput(viewer, session) {
+		t.Fatal("expiry changed another viewer's authority")
+	}
+	_, control, err := h.IssueSessionStreamCookie(session, execution, lease)
+	if err != nil || !h.ValidateSessionStreamCookie(session, control) || !h.authorizesRecordingSession(viewer, session) {
+		t.Fatal("control handoff interrupted viewer", err)
+	}
+	h.SetInputStateReleaser(func(string, string, string) error { return nil })
+	h.RevokeSessionStreamCookie(session)
+	if h.ValidateSessionStreamCookie(session, second) || h.ValidateSessionStreamCookie(session, control) {
+		t.Fatal("session revocation retained a grant")
 	}
 }

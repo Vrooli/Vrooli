@@ -105,8 +105,23 @@ func (b *Broker) CapabilityPreview(ctx context.Context, requested []sessionpermi
 	}
 	modes := make([]ModeCapabilityPreview, 0, len(negotiated))
 	for _, row := range negotiated {
+		profile := profile
 		expectedMode, _ := profileModeForBackend(string(row.Backend))
 		compatible := row.Backend == grantedBackend && profile.ProfileMode == expectedMode
+		if row.Backend == sessionpermission.BackendUserAttached && !compatible {
+			b.mu.RLock()
+			enabled := b.pairingEnabled
+			b.mu.RUnlock()
+			if enabled {
+				selected, err := openContext.ResolveBrowserOpen(context.WithValue(ctx, selectedTabRequest{}, true))
+				if err == nil && selected.GrantReceipt == trusted.GrantReceipt && selected.RunID == trusted.RunID && selected.CallerID == trusted.CallerID {
+					if candidate, auth, err := profiles.Resolve(ctx, selected.PermissionRef); err == nil && auth != nil && candidate.ProfileMode == expectedMode {
+						profile = candidate
+						compatible = true
+					}
+				}
+			}
+		}
 		mode := ModeCapabilityPreview{CapabilityNegotiation: row, ProfileCompatible: compatible, IdentityBehavior: identityBehavior(row.Backend)}
 		mode.UnsupportedOperations = unsupportedProfileOperations(profile, row.Backend)
 		for _, capability := range requested {
@@ -127,6 +142,9 @@ func (b *Broker) CapabilityPreview(ctx context.Context, requested []sessionpermi
 			mode.ProfileReason = "remote browser backend adapter is unavailable; BAS will not fall back to a local session"
 		}
 		if row.Backend == sessionpermission.BackendUserAttached && compatible {
+			if len(mode.PermissionDenied) == 0 && b.canPair(profile, append(requiredCapabilities(profile, string(row.Backend)), requested...)) {
+				mode.OpenRequestAllowed = true
+			}
 			mode.NextStep = "a person must select the tab and complete the existing popup consent flow before attachment"
 		}
 		modes = append(modes, mode)
@@ -253,7 +271,7 @@ func summarizePermissionProfile(profile sessionpermission.Profile) CapabilityPro
 	return CapabilityProfileSummary{
 		ProfileID: profile.ProfileID, ProfileMode: profile.ProfileMode, Effect: profile.Effect, Approval: profile.Approval,
 		RequireApprovalFor: append([]string(nil), profile.RequireApprovalFor...),
-		URLAllow: append([]string(nil), profile.URLAllow...), URLDeny: append([]string(nil), profile.URLDeny...),
+		URLAllow:           append([]string(nil), profile.URLAllow...), URLDeny: append([]string(nil), profile.URLDeny...),
 		View: profile.View, Control: profile.Control, Handoff: profile.Handoff,
 		CredentialRefs:  append([]string(nil), profile.CredentialIDs...),
 		ExtensionAccess: profile.ExtensionAccess, ExtensionInstall: profile.ExtensionInstall, ExtensionLoad: profile.ExtensionLoad,

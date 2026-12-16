@@ -284,7 +284,7 @@ func (c crossSurfaceCapabilities) BackendReports(context.Context) ([]sessionperm
 
 type crossSurfaceEvidenceRecorder struct{}
 
-func (crossSurfaceEvidenceRecorder) RecordBrowserSession(context.Context, string, sessionpermission.Backend, string, string) error {
+func (crossSurfaceEvidenceRecorder) RecordBrowserSession(context.Context, string, sessionpermission.Backend, string, string, int64) error {
 	return nil
 }
 

@@ -215,3 +215,19 @@ Python tool cannot enforce that all actions pass through BAS. A `Browser`
 subclass/no-op `start` would depend on undocumented internals and still would
 not remove the model's Python/CDP escape path. The same-session REST/Connect
 task path alone does not qualify either upstream harness.
+
+## Browser field tasks from the CLI
+
+The session broker’s HTTP task vocabulary supports the following two requests through `vrooli browser task SESSION` on stdin or `browser-automation-studio browser task --session SESSION --request-file FILE`. These operations use the broker’s accessibility observation and typed action checks. They have no separate Program Runtime binding.
+
+```json
+{"operation":"focus_field","origin":"https://app.example","field":"Message"}
+```
+
+```json
+{"operation":"dictate","origin":"https://app.example","field":"Message","value":"Draft only"}
+```
+
+Observe the authorized page first. Supply the exact observed origin and a unique accessible name. Require a successful focus receipt before dictating once within 60 seconds. Dictation accepts plain single-line text for an empty, nonsensitive native text field. It never submits the form. Stop on an unconfirmed write. The driver checks the active document, session lease, workspace control epoch, field identity, focus and resulting value. A page reload or element replacement invalidates the binding. Attached personal tabs without accessibility support cannot use this path. The temporary references are excluded from replay.
+
+Run `scripts/check-browser-fields.sh` from the scenario directory to test the CLI, BAS workspace authority, broker and Chromium together. The isolated fixture uses a local page and synthetic Agent Manager policy.

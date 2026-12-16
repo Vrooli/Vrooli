@@ -1407,6 +1407,26 @@
   },
   "omitted": [
     {
+      "service": "ApplicationPinService",
+      "method": "ListPinnedApplications",
+      "reason": "Read the signed-in user’s Portal launcher preferences for the application picker."
+    },
+    {
+      "service": "ApplicationPinService",
+      "method": "SetPinnedApplication",
+      "reason": "Change an account preference from the Portal application picker."
+    },
+    {
+      "service": "DeviceService",
+      "method": "ListDevices",
+      "reason": "Portal lists launch targets for the signed-in composer. Device Control owns device list in the CLI."
+    },
+    {
+      "service": "DeviceService",
+      "method": "LaunchApp",
+      "reason": "Portal forwards the signed-in operator request. Device Control owns device open in the CLI."
+    },
+    {
       "service": "ApplicationLifecycleService",
       "method": "Act",
       "reason": "TV operator transport. Local CLI lifecycle operations are owned by vrooli scenario start, restart, and stop."

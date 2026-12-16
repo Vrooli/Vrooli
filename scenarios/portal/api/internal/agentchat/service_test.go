@@ -425,3 +425,27 @@ func TestAuth01PortalStreamRejectsBeforeAdmissionOrUpload(t *testing.T) {
 		require.ErrorIs(t, err, agentmanager.ErrCreateCaller)
 	}
 }
+
+func TestBrowserTaskSelectsBrokerOnlyFromUserMessage(t *testing.T) {
+	for _, text := range []string{"Browser task. Draft hello in Message", "Explain this browser task"} {
+		ctx := context.Background()
+		chats, d := newChatService(t)
+		t.Cleanup(func() { require.NoError(t, d.Close()) })
+		chat, err := chats.CreateChat(ctx, internalchat.CreateChatInput{Title: "Browser", Mode: internalchat.ChatModeAgent, AgentHarness: internalchat.AgentHarnessCodex})
+		require.NoError(t, err)
+		user, err := chats.SendUserMessage(ctx, internalchat.SendMessageInput{ChatID: chat.ID, Content: text})
+		require.NoError(t, err)
+		fake := &fakeAgentManager{events: []agentmanager.ActivityEvent{{Kind: agentmanager.EventKindDone, Text: "Finished", Done: true}}}
+		briefs := &fakeBriefProvider{record: internalbrief.Record{ID: "brief", Rendered: "Browser task. Context only"}}
+		svc := agentchat.NewService(agentchat.Config{Chat: chats, AgentManager: fake, Runs: agentchat.NewSQLiteRepository(d), Briefs: briefs})
+		_, err = svc.Stream(auth01PortalCaller(ctx), agentchat.StreamInput{ChatID: chat.ID, FromMessageID: user.ID}, func(agentmanager.ActivityEvent) error { return nil })
+		require.NoError(t, err)
+		require.Contains(t, fake.startInput.Prompt, text)
+		if text[0] == 'B' {
+			require.Contains(t, fake.startInput.Prompt, "focus_field")
+			require.Contains(t, fake.startInput.Prompt, "dictate")
+		} else {
+			require.NotContains(t, fake.startInput.Prompt, "focus_field")
+		}
+	}
+}

@@ -26,6 +26,17 @@ func TestClassifyScenarioProxyFailureDistinguishesMissingRoute(t *testing.T) {
 	require.Contains(t, failure.message, "missing the required API procedure")
 }
 
+func TestClassifyScenarioProxyFailureReportsPlatformUnsupported(t *testing.T) {
+	failure := classifyScenarioProxyFailure(errors.New("target scenario: scenario API returned HTTP 501"), "system-monitor", "/vrooli.system_monitor.v1.capacity.CapacityService/GetCapacityConsumers")
+
+	require.Equal(t, connect.CodeUnimplemented, failure.code)
+	require.Equal(t, "target_unsupported", failure.classification)
+	require.False(t, failure.retry)
+	require.Equal(t, http.StatusNotImplemented, failure.upstreamStatus)
+	require.Contains(t, failure.message, "does not support API procedure")
+	require.Contains(t, failure.message, "target's platform")
+}
+
 func TestClassifyScenarioProxyFailureKeepsTransientFailureRetryable(t *testing.T) {
 	failure := classifyScenarioProxyFailure(errors.New("target scenario: scenario API returned HTTP 503"), "vrooli-onboarding", "/ReadinessService/GetReadiness")
 
@@ -200,6 +211,13 @@ func TestDesktopScenarioProxyPreservesOnlyKnownOwnerOutcomes(t *testing.T) {
 			h.Call(rec, req)
 
 			require.Equal(t, tc.wantStatus, rec.Code)
+			wantDesktopCode := ""
+			if tc.name == "reaped session" {
+				wantDesktopCode = desktopowner.CloseSessionAbsentCode
+			} else if tc.name == "draining capture" {
+				wantDesktopCode = desktopowner.CloseSessionCleanupPendingCode
+			}
+			require.Equal(t, wantDesktopCode, rec.Header().Get(desktopowner.ErrorCodeHeader))
 			if tc.wantBody != "" {
 				require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
 				require.JSONEq(t, tc.wantBody, rec.Body.String())

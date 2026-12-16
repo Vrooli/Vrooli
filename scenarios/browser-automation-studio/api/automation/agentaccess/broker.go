@@ -275,6 +275,8 @@ type ExtensionValidation struct {
 }
 
 type Broker struct {
+	pairingEnabled       bool
+	bridgeOrigin         string
 	manager              *session.Manager
 	workspace            *browsertargets.Service
 	workspaceAuthority   *AgentManagerRunContext
@@ -308,7 +310,7 @@ func (b *Broker) recordSessionEvidence(ctx context.Context, e *entry, state stri
 	if recorder == nil {
 		return errors.New("Agent Manager browser evidence recorder is unavailable")
 	}
-	return recorder.RecordBrowserSession(ctx, e.sessionID, sessionpermission.Backend(e.backend), e.permissionRef, state)
+	return recorder.RecordBrowserSession(ctx, e.sessionID, sessionpermission.Backend(e.backend), e.permissionRef, state, e.evidenceActions)
 }
 
 func (b *Broker) recordActionEvidence(ctx context.Context, e *entry, action, outcome string) error {
@@ -349,16 +351,23 @@ func (b *Broker) ForwardControlInput(sessionID string, input []byte) (*driver.Fo
 		}
 		return nil, true, err
 	}
-	if err := b.lockEntry(e); err != nil {
+	if err := b.lockStreamEntry(e); err != nil {
 		return nil, true, err
 	}
 	defer e.opMu.Unlock()
+	if !time.Now().Before(e.humanControlUntil) {
+		return nil, true, errors.New("human browser control has expired")
+	}
 	if e.session == nil || e.identityToken == "" || e.grantReceipt == "" {
 		return nil, true, errors.New("browser session has no managed control-input authority")
 	}
 	b.addEvidenceBytes(e, len(input))
 	ctx := WithBrowserAgentCredentials(context.Background(), e.identityToken, e.grantReceipt)
-	receipt, err := e.session.ForwardInput(ctx, input)
+	var receipt *driver.ForwardInputResponse
+	inputCtx, err := b.inputContext(ctx, e)
+	if err == nil {
+		receipt, err = e.session.ForwardInput(inputCtx, input)
+	}
 	category := inputEvidenceCategory(input)
 	if err != nil {
 		if category != "" {
@@ -400,6 +409,8 @@ func inputEvidenceCategory(raw []byte) string {
 }
 
 type entry struct {
+	challengeDocument                                                  string
+	continuityVerified                                                 bool
 	session                                                            *session.Session
 	runtimeEvidence                                                    *BrowserRuntimeEvidence
 	permissionRef                                                      string
@@ -415,6 +426,7 @@ type entry struct {
 	openedAt                                                           time.Time
 	pairingConsumed, closed                                            bool
 	handedOff                                                          bool
+	humanControlUntil                                                  time.Time // guarded by opMu
 	tabID, tabURL, tabTitle, consentReceipt                            string
 	socketTicketHash                                                   string
 	socketTicketExpiry                                                 time.Time
@@ -959,14 +971,14 @@ func ensureManagedExtensionSession(e *entry) error {
 // Open creates through the existing BAS session.Manager and only then makes
 // the returned lease available through this access surface.
 func (b *Broker) Open(ctx context.Context, req OpenRequest) (SessionInfo, error) {
-	if req.StartURL == "" && req.Backend != string(sessionpermission.BackendUserAttached) {
-		return SessionInfo{}, errors.New("start_url is required so the permission owner can check the target origin")
-	}
 	b.mu.RLock()
 	openContext := b.openContext
 	b.mu.RUnlock()
 	if openContext == nil {
 		return SessionInfo{}, errors.New("trusted Agent Manager open context resolver is required")
+	}
+	if req.Backend == "user_attached" {
+		ctx = context.WithValue(ctx, selectedTabRequest{}, true)
 	}
 	trusted, err := openContext.ResolveBrowserOpen(ctx)
 	if err != nil {
@@ -977,6 +989,9 @@ func (b *Broker) Open(ctx context.Context, req OpenRequest) (SessionInfo, error)
 	}
 	if strings.TrimSpace(trusted.PermissionRef) == "" {
 		return SessionInfo{}, errors.New("trusted Agent Manager browser profile reference is required")
+	}
+	if info, ok := b.preferredTab(ctx, trusted, req); ok {
+		return info, nil
 	}
 	if req.PermissionRef != "" && req.PermissionRef != trusted.PermissionRef {
 		return SessionInfo{}, errors.New("requested permission profile does not match the trusted Agent Manager run context")
@@ -1004,8 +1019,17 @@ func (b *Broker) Open(ctx context.Context, req OpenRequest) (SessionInfo, error)
 	}
 	execID, workflowID := uuid.New(), uuid.New()
 	backend := req.Backend
+	// Follow the same trusted profile as capability preview. A selected-tab
+	// grant starts pairing only. The extension still has to supply consent.
 	if backend == "" {
-		backend = "managed"
+		granted, ok := backendForProfileMode(profile.ProfileMode)
+		if !ok {
+			return SessionInfo{}, fmt.Errorf("unsupported Agent Manager browser profile mode %q", profile.ProfileMode)
+		}
+		backend = string(granted)
+	}
+	if req.StartURL == "" && backend != string(sessionpermission.BackendUserAttached) {
+		return SessionInfo{}, errors.New("start_url is required so the permission owner can check the target origin")
 	}
 	if backend != "managed" && backend != string(sessionpermission.BackendInstalled) && backend != string(sessionpermission.BackendUserAttached) && backend != string(sessionpermission.BackendRemote) {
 		return SessionInfo{}, fmt.Errorf("unsupported browser backend %q", backend)
@@ -1014,8 +1038,8 @@ func (b *Broker) Open(ctx context.Context, req OpenRequest) (SessionInfo, error)
 	if !profileModeSupported || profile.ProfileMode != expectedProfileMode {
 		return SessionInfo{}, fmt.Errorf("browser backend %q requires an explicitly matching Agent Manager profile mode", backend)
 	}
-	if backend == string(sessionpermission.BackendInstalled) && reuseMode != "fresh" {
-		return SessionInfo{}, errors.New("installed-binary sessions require a fresh isolated browser context")
+	if (profile.ProfileMode == "fresh" || profile.ProfileMode == "isolated") && reuseMode != "fresh" {
+		return SessionInfo{}, fmt.Errorf("%s sessions require a fresh isolated browser context", backend)
 	}
 	if (profile.AppMonitorMetrics || profile.AppMonitorTrace) && backend != string(sessionpermission.BackendManaged) {
 		return SessionInfo{}, errors.New("App Monitor capture requires the managed browser backend")
@@ -1040,15 +1064,17 @@ func (b *Broker) Open(ctx context.Context, req OpenRequest) (SessionInfo, error)
 			required = append(required, sessionpermission.CapabilityAudioDeviceEvidence)
 		}
 	}
-	negotiated, err := b.Capabilities(ctx, required)
-	if err != nil {
-		return SessionInfo{}, err
-	}
-	accepted := false
-	for _, candidate := range negotiated {
-		if string(candidate.Backend) == backend {
-			accepted = candidate.Accepted
-			break
+	accepted := backend == "user_attached" && b.canPair(profile, required)
+	if !accepted {
+		negotiated, err := b.Capabilities(ctx, required)
+		if err != nil {
+			return SessionInfo{}, err
+		}
+		for _, candidate := range negotiated {
+			if string(candidate.Backend) == backend {
+				accepted = candidate.Accepted
+				break
+			}
 		}
 	}
 	if !accepted {
@@ -1111,6 +1137,7 @@ func (b *Broker) Open(ctx context.Context, req OpenRequest) (SessionInfo, error)
 		})
 		info := b.info(e)
 		info.PairingCode, info.PairingExpires, info.Role = code, expires, "pending_user_consent"
+		info.Capabilities = nil
 		return info, nil
 	}
 	open := &sessionpermission.OpenRequest{OwnerID: execID.String(), CallerID: trusted.CallerID, Backend: sessionpermission.Backend(backend), ProfileID: req.PermissionRef, InitialURL: req.StartURL, GrantReceipt: trusted.GrantReceipt, TabID: req.TabID, ConsentReceipt: req.ConsentReceipt}
@@ -1136,6 +1163,11 @@ func (b *Broker) Open(ctx context.Context, req OpenRequest) (SessionInfo, error)
 	var frameStreaming *session.FrameStreamingConfig
 	if profile.View {
 		frameStreaming = &session.FrameStreamingConfig{Quality: 55, FPS: 6, Scale: "css"}
+		if profile.Control {
+			// Keep low-rate observation cheap. Interactive sessions need a shorter
+			// feedback interval for typing and scrolling on the same browser lease.
+			frameStreaming.FPS = 24
+		}
 	}
 	viewportWidth, viewportHeight := req.ViewportWidth, req.ViewportHeight
 	if backend == string(sessionpermission.BackendInstalled) && profile.IdentityProfile != nil && profile.IdentityProfile.ViewportWidth > 0 {
@@ -1908,8 +1940,10 @@ func instructionUsesEphemeralAccessibilityRef(instruction contracts.CompiledInst
 		selector = click.GetSelector()
 	} else if input := instruction.Action.GetInput(); input != nil {
 		selector = input.GetSelector()
+	} else if focus := instruction.Action.GetFocus(); focus != nil {
+		selector = focus.GetSelector()
 	}
-	return strings.HasPrefix(selector, "@bas-ref:")
+	return strings.HasPrefix(selector, "@bas-ref:") || strings.HasPrefix(selector, "@bas-field-")
 }
 
 func (b *Broker) Close(ctx context.Context, sessionID string) error {
@@ -2077,6 +2111,8 @@ func (b *Broker) revokeTabConsent(e *entry) error {
 	return nil
 }
 
+var errClosedWithoutAttestation = errors.New("browser session closed, but trusted Agent Manager evidence is pending")
+
 func (b *Broker) finishCloseEvidence(ctx context.Context, sessionID string, e *entry, proof *closedBrowserEvidenceProof) error {
 	b.RevokeStreamCookie(sessionID)
 
@@ -2110,7 +2146,7 @@ func (b *Broker) finishCloseEvidence(ctx context.Context, sessionID string, e *e
 		return fmt.Errorf("browser session closed, but Agent Manager evidence recording failed: %w", evidenceErr)
 	}
 	if proofErr != nil {
-		return fmt.Errorf("browser session closed, but trusted Agent Manager evidence is pending: %w", proofErr)
+		return fmt.Errorf("%w: %w", errClosedWithoutAttestation, proofErr)
 	}
 	return nil
 }
@@ -2119,7 +2155,9 @@ func instructionEvidenceCategory(kind actionsv1.ActionType) string {
 	switch kind {
 	case actionsv1.ActionType_ACTION_TYPE_NAVIGATE:
 		return "navigate"
-	case actionsv1.ActionType_ACTION_TYPE_CLICK:
+	case actionsv1.ActionType_ACTION_TYPE_CLICK, actionsv1.ActionType_ACTION_TYPE_FOCUS:
+		// The evidence vocabulary groups point and focus interactions as click.
+		// The trace retains the exact typed action.
 		return "click"
 	case actionsv1.ActionType_ACTION_TYPE_INPUT, actionsv1.ActionType_ACTION_TYPE_SELECT:
 		return "type"
@@ -2279,7 +2317,20 @@ func (b *Broker) get(sessionID string) (*entry, error) {
 	return e, nil
 }
 
+// Agent calls and stream cookie rotation serialize on the same operation lock.
+// A human sign-in excludes reads (including screenshots) as well as input.
 func (b *Broker) lockEntry(e *entry) error {
+	if err := b.lockStreamEntry(e); err != nil {
+		return err
+	}
+	if time.Now().Before(e.humanControlUntil) {
+		e.opMu.Unlock()
+		return errors.New("browser is under human control; wait for the user to return it")
+	}
+	return nil
+}
+
+func (b *Broker) lockStreamEntry(e *entry) error {
 	e.opMu.Lock()
 	b.mu.Lock()
 	owned := b.entries[e.sessionID] == e && !e.closed && !e.revoking.Load()
@@ -2311,6 +2362,9 @@ func (b *Broker) lockEntry(e *entry) error {
 }
 
 func (b *Broker) authorize(ctx context.Context, e *entry, request sessionpermission.ActionRequest) error {
+	if e.backend == "user_attached" {
+		ctx = context.WithValue(ctx, selectedTabUsage{}, e)
+	}
 	executionID, leaseID := e.ownerID, e.leaseID
 	if e.session != nil {
 		executionID, leaseID = e.session.OwnerIdentity()

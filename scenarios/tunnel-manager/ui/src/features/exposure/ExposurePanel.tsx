@@ -26,6 +26,11 @@ import { PublicExposure, routesClient, Tier } from "../../api/routes";
 import { configClient } from "../../api/config";
 import { failureClassLabel, failureClassTone, probeKindLabel, probeStatusLabel, probeStatusTone } from "../metrics/labels";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 const EXPOSURES_QUERY_KEY = ["exposures"] as const;
 const CLASSIFY_QUERY_KEY = ["exposure-classify"] as const;
@@ -137,7 +142,6 @@ export function ExposurePanel() {
     when?: string;
     state?: string;
   } | null>(null);
-  const reviewFocusRef = useRef<HTMLInputElement>(null);
   const detailFocusRef = useRef<HTMLButtonElement>(null);
   const revokeFocusRef = useRef<HTMLButtonElement>(null);
 
@@ -165,7 +169,6 @@ export function ExposurePanel() {
 
   useEffect(() => {
     if (revokeLeaseId) revokeFocusRef.current?.focus();
-    else if (reviewOpen) reviewFocusRef.current?.focus();
     else if (selectedExposure || selectedExpiredLease) detailFocusRef.current?.focus();
   }, [reviewOpen, revokeLeaseId, selectedExposure, selectedExpiredLease]);
 
@@ -456,7 +459,7 @@ export function ExposurePanel() {
       >
         <label className="flex flex-1 flex-col gap-1 text-sm">
           <span className="font-medium">{t(strings.exposure.exposeHeading)}</span>
-          <select
+          <RclSelect
             data-testid={selectors.exposure.exposeInput}
             value={scenario}
             onChange={(e) => setScenario(e.target.value)}
@@ -464,16 +467,14 @@ export function ExposurePanel() {
             aria-describedby="exposure-route-selection-hint"
             disabled={!routeCatalogReady}
             className="min-h-11 rounded-control border border-app-border bg-app-surface px-3 py-2 text-app-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-primary/50"
-          >
-            <option value="">
-              {routesQuery.isLoading ? t(strings.exposure.routeCatalogLoading) : t(strings.exposure.exposePlaceholder)}
-            </option>
-            {routes.filter((route) => route.scenario).map((route) => (
-              <option key={route.scenario} value={route.scenario}>
-                {route.scenario} · {route.publicUrl}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: "", label: routesQuery.isLoading ? t(strings.exposure.routeCatalogLoading) : t(strings.exposure.exposePlaceholder) },
+              ...routes.filter((route) => route.scenario).map((route) => ({
+                value: route.scenario,
+                label: `${route.scenario} · ${route.publicUrl}`,
+              })),
+            ]}
+          />
           <span id="exposure-route-selection-hint" className="text-xs text-app-muted-foreground">
             {routesQuery.isLoading
               ? t(strings.exposure.routeCatalogLoading)
@@ -483,7 +484,7 @@ export function ExposurePanel() {
                   ? t(strings.exposure.chooseKnownRoute)
                   : t(strings.exposure.reviewDescription)}
           </span>
-          {routes.length > 0 ? <div className="mt-2" aria-label={t(strings.exposure.knownRoutesLabel)}><span className="text-xs font-semibold uppercase tracking-wide text-app-muted-foreground">{t(strings.exposure.knownRoutesLabel)}</span><div className="mt-1 flex flex-wrap gap-1.5">{routes.filter((route) => route.scenario).slice(0, 6).map((route) => <button key={route.scenario} type="button" onClick={() => setScenario(route.scenario)} className={`min-h-11 rounded-pill border px-2.5 py-1 text-xs font-medium transition-colors ${route.scenario === scenario.trim() ? "border-app-primary bg-app-primary/10 text-app-primary" : "border-app-border bg-app-surface-muted text-app-muted-foreground hover:border-app-primary hover:text-app-primary"}`}>{route.scenario}</button>)}</div></div> : null}
+          {routes.length > 0 ? <div className="mt-2" aria-label={t(strings.exposure.knownRoutesLabel)}><span className="text-xs font-semibold uppercase tracking-wide text-app-muted-foreground">{t(strings.exposure.knownRoutesLabel)}</span><div className="mt-1 flex flex-wrap gap-1.5">{routes.filter((route) => route.scenario).slice(0, 6).map((route) => <RclButton key={route.scenario} type="button" onClick={() => setScenario(route.scenario)} className={`min-h-11 rounded-pill border px-2.5 py-1 text-xs font-medium transition-colors ${route.scenario === scenario.trim() ? "border-app-primary bg-app-primary/10 text-app-primary" : "border-app-border bg-app-surface-muted text-app-muted-foreground hover:border-app-primary hover:text-app-primary"}`}>{route.scenario}</RclButton>)}</div></div> : null}
           {routesQuery.error ? <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => void routesQuery.refetch()} shape="square">{t(strings.common.refresh)}</Button> : null}
         </label>
         <Button
@@ -512,7 +513,7 @@ export function ExposurePanel() {
             <StatusBadge tone="warning">{expiredLeases.length}</StatusBadge>
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {expiredLeases.slice(0, showAllExpired ? expiredLeases.length : 6).map((lease) => <div key={lease.scenario} className="flex items-center justify-between gap-3 rounded-control border border-app-warning/20 bg-app-surface p-3"><button type="button" className="min-w-0 truncate text-left text-sm font-medium text-app-primary hover:underline" onClick={() => setSelectedExpiredLease(lease)}>{lease.scenario}</button><Button variant="outline" size="sm" className="min-h-11" data-testid={selectors.exposure.reExposeButton} onClick={() => { setScenario(lease.scenario); setPolicyAcknowledged(false); setReviewOpen(true); }} shape="square">{t(strings.exposure.reExposeButton)}</Button></div>)}
+          {expiredLeases.slice(0, showAllExpired ? expiredLeases.length : 6).map((lease) => <div key={lease.scenario} className="flex items-center justify-between gap-3 rounded-control border border-app-warning/20 bg-app-surface p-3"><RclButton type="button" className="min-w-0 truncate text-left text-sm font-medium text-app-primary hover:underline" onClick={() => setSelectedExpiredLease(lease)}>{lease.scenario}</RclButton><Button variant="outline" size="sm" className="min-h-11" data-testid={selectors.exposure.reExposeButton} onClick={() => { setScenario(lease.scenario); setPolicyAcknowledged(false); setReviewOpen(true); }} shape="square">{t(strings.exposure.reExposeButton)}</Button></div>)}
           </div>
           {expiredLeases.length > 6 ? <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => setShowAllExpired((current) => !current)} shape="square">{showAllExpired ? t(strings.exposure.showFewerExpired) : t(strings.exposure.showAllExpired, { count: expiredLeases.length })}</Button> : null}
         </section>
@@ -564,7 +565,7 @@ export function ExposurePanel() {
           >
             <div className="flex items-start justify-between gap-4">
               <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-app-primary">{t(strings.exposure.reviewTitle)}</p><h2 id="exposure-review-title" className="mt-1 text-2xl font-semibold">{scenario.trim()}</h2><p className="mt-2 text-sm text-app-muted-foreground">{t(strings.exposure.reviewDescription)}</p></div>
-              <button type="button" aria-label={t(strings.common.close)} onClick={() => setReviewOpen(false)} className="touch-target rounded-full text-2xl text-app-muted-foreground hover:bg-app-surface-muted">×</button>
+              <RclButton type="button" aria-label={t(strings.common.close)} onClick={() => setReviewOpen(false)} className="touch-target rounded-full text-2xl text-app-muted-foreground hover:bg-app-surface-muted">×</RclButton>
             </div>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <ReviewField label={t(strings.exposure.targetLabel)} value={selectedRoute?.scenario || scenario.trim()} />
@@ -573,10 +574,10 @@ export function ExposurePanel() {
               <ReviewField label={t(strings.exposure.routeLabel)} value={selectedRoute?.healthPath || t(strings.exposure.healthUnknown)} />
               <ReviewField label={t(strings.exposure.colUrl)} value={selectedRoute?.publicUrl || t(strings.exposure.healthUnknown)} />
               <ReviewField label={t(strings.exposure.colTier)} value={selectedRoute ? t(strings.exposure.tier.leased) : t(strings.exposure.healthUnknown)} />
-              <label className="rounded-control border border-app-border bg-app-surface-muted p-3 text-sm"><span className="block text-xs font-semibold uppercase tracking-wide text-app-muted-foreground">{t(strings.exposure.colLease)}</span><select data-testid={selectors.exposure.durationSelect} value={duration} onChange={(event) => setDuration(event.target.value)} className="mt-2 w-full bg-transparent font-semibold text-app-foreground"><option value="3600">{t(strings.exposure.durationHour)}</option><option value="86400">{t(strings.exposure.durationDay)}</option><option value="604800">{t(strings.exposure.durationWeek)}</option><option value="custom">{t(strings.exposure.durationCustom)}</option></select>{duration === "custom" ? <><span className="mt-2 block text-xs text-app-muted-foreground">{t(strings.exposure.durationCustomHelp)}</span><input data-testid={selectors.exposure.customDurationInput} type="number" min="1" max="168" step="1" value={customHours} onChange={(event) => setCustomHours(event.target.value)} placeholder={t(strings.exposure.durationCustomPlaceholder)} className="mt-2 min-h-11 w-full rounded-control border border-app-border bg-app-surface px-3 text-app-foreground" aria-label={t(strings.exposure.durationCustomHours)} /></> : null}</label>
+              <label className="rounded-control border border-app-border bg-app-surface-muted p-3 text-sm"><span className="block text-xs font-semibold uppercase tracking-wide text-app-muted-foreground">{t(strings.exposure.colLease)}</span><RclSelect options={[{ value: "3600", label: String(t(strings.exposure.durationHour)) }, { value: "86400", label: String(t(strings.exposure.durationDay)) }, { value: "604800", label: String(t(strings.exposure.durationWeek)) }, { value: "custom", label: String(t(strings.exposure.durationCustom)) }]} data-testid={selectors.exposure.durationSelect} value={duration} onValueChange={(selectedValue) => setDuration(selectedValue)} className="mt-2 w-full bg-transparent font-semibold text-app-foreground"></RclSelect>{duration === "custom" ? <><span className="mt-2 block text-xs text-app-muted-foreground">{t(strings.exposure.durationCustomHelp)}</span><RclInput data-testid={selectors.exposure.customDurationInput} type="number" min="1" max="168" step="1" value={customHours} onChange={(event) => setCustomHours(event.target.value)} placeholder={t(strings.exposure.durationCustomPlaceholder)} className="mt-2 min-h-11 w-full rounded-control border border-app-border bg-app-surface px-3 text-app-foreground" aria-label={t(strings.exposure.durationCustomHours)} /></> : null}</label>
               <ReviewField label={t(strings.exposure.projectedExpiry)} value={projectedExpiry} />
             </div>
-            <div className="mt-4 rounded-control border border-app-primary/30 bg-app-primary/5 p-4 text-sm"><p className="font-semibold">{t(strings.exposure.authLabel)}</p><p className="mt-1 font-medium text-app-foreground">{!accessStatus ? t(strings.exposure.authUnavailable) : selectedAccessHost?.effectiveBypass ? t(strings.config.publicExposureOn) : t(strings.exposure.authProtected)}</p><p className="mt-2 text-app-muted-foreground">{t(strings.config.publicExposureBody)}</p><label className="mt-4 flex cursor-pointer items-start gap-3 rounded-control border border-app-primary/20 bg-app-surface/70 p-3"><input ref={reviewFocusRef} data-testid={selectors.exposure.policyAcknowledgement} type="checkbox" checked={policyAcknowledged} onChange={(event) => setPolicyAcknowledged(event.target.checked)} className="mt-0.5 h-4 w-4 accent-app-primary" /><span className="text-sm font-medium">{t(strings.exposure.policyAcknowledgement)}</span></label></div>
+            <div className="mt-4 rounded-control border border-app-primary/30 bg-app-primary/5 p-4 text-sm"><p className="font-semibold">{t(strings.exposure.authLabel)}</p><p className="mt-1 font-medium text-app-foreground">{!accessStatus ? t(strings.exposure.authUnavailable) : selectedAccessHost?.effectiveBypass ? t(strings.config.publicExposureOn) : t(strings.exposure.authProtected)}</p><p className="mt-2 text-app-muted-foreground">{t(strings.config.publicExposureBody)}</p><RclCheckbox autoFocus className="mt-4 flex cursor-pointer items-start gap-3 rounded-control border border-app-primary/20 bg-app-surface/70 p-3" label={<><span className="text-sm font-medium">{t(strings.exposure.policyAcknowledgement)}</span></>} data-testid={selectors.exposure.policyAcknowledgement} checked={policyAcknowledged} onChange={(event) => setPolicyAcknowledged(event.target.checked)} /></div>
             <div className="mt-4 rounded-control border border-app-border bg-app-surface-muted/60 p-4"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-app-muted-foreground">{t(strings.exposure.verificationHeading)}</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{[strings.exposure.verificationLocal, strings.exposure.verificationTunnel, strings.exposure.verificationPublic, strings.exposure.verificationPolicy].map((label) => <div key={label} className="flex items-center justify-between gap-2 rounded-control border border-app-border bg-app-surface p-3 text-sm"><span>{t(label)}</span><StatusBadge tone="neutral">{t(strings.exposure.verificationPending)}</StatusBadge></div>)}</div><p className="mt-3 text-xs text-app-muted-foreground">{t(strings.exposure.verificationHint)}</p></div>
             {exposeMutation.isPending ? <div className="mt-4 rounded-control border border-app-primary/30 bg-app-primary/5 p-4" role="status" aria-live="polite"><p className="text-sm font-semibold text-app-primary">{t(strings.exposure.provisioningTitle)}</p><div className="mt-3 grid gap-2 sm:grid-cols-2"><div className="rounded-control border border-app-primary/30 bg-app-surface p-3 text-sm"><span className="block font-medium">{t(strings.exposure.provisioningStageRequest)}</span><span className="mt-1 block text-xs text-app-primary">{t(strings.exposure.provisioningInProgress)}</span></div><div className="rounded-control border border-app-border bg-app-surface p-3 text-sm"><span className="block font-medium">{t(strings.exposure.provisioningStageVerification)}</span><span className="mt-1 block text-xs text-app-muted-foreground">{t(strings.exposure.provisioningPending)}</span></div></div></div> : null}
             {exposeMutation.error ? <div data-testid={selectors.exposure.exposeError} className="mt-4 rounded-control border border-app-danger/30 bg-app-danger/5 p-4" role="alert"><p className="text-sm font-semibold text-app-danger">{t(strings.exposure.provisioningFailure)}</p><p className="mt-1 text-sm text-app-danger">{errorMessage(exposeMutation.error, t)}</p><p className="mt-2 text-xs text-app-muted-foreground">{provisioningRemediation(exposeMutation.error, t)}</p></div> : null}
@@ -598,46 +599,28 @@ export function ExposurePanel() {
           </label>
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium">{t(strings.exposure.tierFilterLabel)}</span>
-            <select
+            <RclSelect options={[{ value: "all", label: String(t(strings.exposure.tierFilterAll)) }, { value: "core", label: String(t(strings.exposure.tierFilterCore)) }, { value: "leased", label: String(t(strings.exposure.tierFilterLeased)) }]}
               data-testid={selectors.exposure.tierFilter}
               value={tierFilter}
-              onChange={(e) => setTierFilter(e.target.value as TierFilter)}
+              onValueChange={(selectedValue) => setTierFilter(selectedValue as TierFilter)}
               className="h-11 rounded-control border border-app-border bg-app-surface px-3 text-sm text-app-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-primary/50"
-            >
-              <option value="all">{t(strings.exposure.tierFilterAll)}</option>
-              <option value="core">{t(strings.exposure.tierFilterCore)}</option>
-              <option value="leased">{t(strings.exposure.tierFilterLeased)}</option>
-            </select>
+            ></RclSelect>
           </label>
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium">{t(strings.exposure.colHealth)}</span>
-            <select data-testid={selectors.exposure.healthFilter} value={healthFilter} onChange={(e) => setHealthFilter(e.target.value as HealthFilter)} className="h-11 rounded-control border border-app-border bg-app-surface px-3 text-sm text-app-foreground">
-              <option value="all">{t(strings.exposure.tierFilterAll)}</option><option value="healthy">{t(strings.overview.readinessReady)}</option><option value="attention">{t(strings.overview.readinessSetupRequired)}</option><option value="unknown">{t(strings.exposure.healthUnknown)}</option>
-            </select>
+            <RclSelect options={[{ value: "all", label: String(t(strings.exposure.tierFilterAll)) }, { value: "healthy", label: String(t(strings.overview.readinessReady)) }, { value: "attention", label: String(t(strings.overview.readinessSetupRequired)) }, { value: "unknown", label: String(t(strings.exposure.healthUnknown)) }]} data-testid={selectors.exposure.healthFilter} value={healthFilter} onValueChange={(selectedValue) => setHealthFilter(selectedValue as HealthFilter)} className="h-11 rounded-control border border-app-border bg-app-surface px-3 text-sm text-app-foreground"></RclSelect>
           </label>
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium">{t(strings.exposure.colLease)}</span>
-            <select data-testid={selectors.exposure.leaseFilter} value={leaseFilter} onChange={(e) => setLeaseFilter(e.target.value as LeaseFilter)} className="h-11 rounded-control border border-app-border bg-app-surface px-3 text-sm text-app-foreground">
-              <option value="all">{t(strings.exposure.tierFilterAll)}</option><option value="active">{t(strings.exposure.leaseActive, { when: t(strings.common.never) })}</option><option value="none">{t(strings.exposure.leaseNone)}</option>
-            </select>
+            <RclSelect options={[{ value: "all", label: String(t(strings.exposure.tierFilterAll)) }, { value: "active", label: String(t(strings.exposure.leaseActive, { when: t(strings.common.never) })) }, { value: "none", label: String(t(strings.exposure.leaseNone)) }]} data-testid={selectors.exposure.leaseFilter} value={leaseFilter} onValueChange={(selectedValue) => setLeaseFilter(selectedValue as LeaseFilter)} className="h-11 rounded-control border border-app-border bg-app-surface px-3 text-sm text-app-foreground"></RclSelect>
           </label>
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium">{t(strings.exposure.policyFilterLabel)}</span>
-            <select data-testid={selectors.exposure.policyFilter} value={policyFilter} onChange={(e) => setPolicyFilter(e.target.value as PolicyFilter)} className="h-11 rounded-control border border-app-border bg-app-surface px-3 text-sm text-app-foreground">
-              <option value="all">{t(strings.exposure.policyFilterAll)}</option>
-              <option value="protected">{t(strings.exposure.policyFilterProtected)}</option>
-              <option value="public">{t(strings.exposure.policyFilterPublic)}</option>
-              <option value="unknown">{t(strings.exposure.policyFilterUnknown)}</option>
-            </select>
+            <RclSelect options={[{ value: "all", label: String(t(strings.exposure.policyFilterAll)) }, { value: "protected", label: String(t(strings.exposure.policyFilterProtected)) }, { value: "public", label: String(t(strings.exposure.policyFilterPublic)) }, { value: "unknown", label: String(t(strings.exposure.policyFilterUnknown)) }]} data-testid={selectors.exposure.policyFilter} value={policyFilter} onValueChange={(selectedValue) => setPolicyFilter(selectedValue as PolicyFilter)} className="h-11 rounded-control border border-app-border bg-app-surface px-3 text-sm text-app-foreground"></RclSelect>
           </label>
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium">{t(strings.exposure.readinessFilterLabel)}</span>
-            <select data-testid={selectors.exposure.readinessFilter} value={readinessFilter} onChange={(e) => setReadinessFilter(e.target.value as ReadinessFilter)} className="h-11 rounded-control border border-app-border bg-app-surface px-3 text-sm text-app-foreground">
-              <option value="all">{t(strings.exposure.readinessFilterAll)}</option>
-              <option value="ready">{t(strings.exposure.readinessFilterReady)}</option>
-              <option value="attention">{t(strings.exposure.readinessFilterAttention)}</option>
-              <option value="unknown">{t(strings.exposure.readinessFilterUnknown)}</option>
-            </select>
+            <RclSelect options={[{ value: "all", label: String(t(strings.exposure.readinessFilterAll)) }, { value: "ready", label: String(t(strings.exposure.readinessFilterReady)) }, { value: "attention", label: String(t(strings.exposure.readinessFilterAttention)) }, { value: "unknown", label: String(t(strings.exposure.readinessFilterUnknown)) }]} data-testid={selectors.exposure.readinessFilter} value={readinessFilter} onValueChange={(selectedValue) => setReadinessFilter(selectedValue as ReadinessFilter)} className="h-11 rounded-control border border-app-border bg-app-surface px-3 text-sm text-app-foreground"></RclSelect>
           </label>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -717,9 +700,9 @@ export function ExposurePanel() {
             return (
               <article key={`mobile-${exposure.scenario}`} className="rounded-panel border border-app-border bg-app-surface p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
-                  <button type="button" className="min-w-0 truncate text-left text-base font-semibold text-app-primary hover:underline" onClick={() => setSelectedExposure(exposure)}>
+                  <RclButton type="button" className="min-w-0 truncate text-left text-base font-semibold text-app-primary hover:underline" onClick={() => setSelectedExposure(exposure)}>
                     {exposure.scenario}
-                  </button>
+                  </RclButton>
                   {classification ? <StatusBadge tone={failureClassTone(classification.classification)}>{t(failureClassLabel(classification.classification))}</StatusBadge> : <StatusBadge tone="neutral">{t(strings.exposure.healthUnknown)}</StatusBadge>}
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -747,7 +730,7 @@ export function ExposurePanel() {
       {selectedExposure && (
         <div className="fixed inset-0 z-50 flex items-stretch justify-end bg-slate-950/60 backdrop-blur-sm" role="presentation">
           <aside data-testid={selectors.exposure.detailDialog} role="dialog" aria-modal="true" aria-labelledby="exposure-detail-title" className="h-full w-full max-w-xl overflow-y-auto border-l border-app-border bg-app-surface p-6 shadow-2xl sm:p-8">
-            <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-app-primary">{t(strings.exposure.heading)}</p><h2 id="exposure-detail-title" className="mt-1 text-2xl font-semibold">{selectedExposure.scenario}</h2><p className="mt-1 text-sm text-app-muted-foreground">{selectedExposure.publicUrl}</p></div><button ref={detailFocusRef} type="button" data-testid={selectors.exposure.detailCloseButton} aria-label={t(strings.common.close)} onClick={() => setSelectedExposure(null)} className="touch-target rounded-full text-2xl text-app-muted-foreground">×</button></div>
+            <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-app-primary">{t(strings.exposure.heading)}</p><h2 id="exposure-detail-title" className="mt-1 text-2xl font-semibold">{selectedExposure.scenario}</h2><p className="mt-1 text-sm text-app-muted-foreground">{selectedExposure.publicUrl}</p></div><RclButton ref={detailFocusRef} type="button" data-testid={selectors.exposure.detailCloseButton} aria-label={t(strings.common.close)} onClick={() => setSelectedExposure(null)} className="touch-target rounded-full text-2xl text-app-muted-foreground">×</RclButton></div>
             <div className="mt-6 grid gap-3 sm:grid-cols-2"><ReviewField label={t(strings.exposure.colPort)} value={String(selectedExposure.localPort)} /><ReviewField label={t(strings.exposure.hostnameLabel)} value={hostnameFor(selectedExposure.publicUrl)} /><ReviewField label={t(strings.exposure.colTier)} value={t(tierLabel(selectedExposure.tier))} /><ReviewField label={t(strings.exposure.routeLabel)} value={selectedExposureRoute?.healthPath ?? t(strings.exposure.healthUnknown)} /><ReviewField label={t(strings.exposure.colHealth)} value={selectedExposureClassification ? t(failureClassLabel(selectedExposureClassification.classification)) : t(strings.exposure.healthUnknown)} /><ReviewField label={t(strings.exposure.colLease)} value={selectedExposure.lease?.expiresAt ? formatDate(timestampDate(selectedExposure.lease.expiresAt), { dateStyle: "medium", timeStyle: "short" }) : t(strings.exposure.leaseNone)} /><ReviewField label={t(strings.exposure.authLabel)} value={selectedExposureAccessHost ? (selectedExposureAccessHost.effectiveBypass ? t(strings.config.publicExposureOn) : t(strings.exposure.authProtected)) : t(strings.exposure.authUnavailable)} /></div>
             <div className="mt-5 flex flex-wrap gap-2"><Button variant="outline" data-testid={selectors.exposure.detailCopyButton} onClick={() => void copySelectedUrl()} shape="square" size="lg">{copied ? t(strings.common.copied) : t(strings.common.copyUrl)}</Button><Button data-testid={selectors.exposure.detailProbeButton} disabled={detailProbesQuery.isFetching || runDetailProbesMutation.isPending} onClick={() => runDetailProbesMutation.mutate()} shape="square" size="lg">{runDetailProbesMutation.isPending ? t(strings.common.loading) : t(strings.metrics.runProbesButton)}</Button>{selectedExposureLease ? <><Button variant="outline" data-testid={selectors.exposure.detailExtendButton} disabled={extendMutation.isPending} onClick={() => extendMutation.mutate(selectedExposureLease.id)} shape="square" size="lg">{t(strings.exposure.extendButton)}</Button><Button variant="outline" data-testid={selectors.exposure.detailRevokeButton} disabled={revokeMutation.isPending} onClick={() => setRevokeLeaseId(selectedExposureLease.id)} shape="square" size="lg">{t(strings.exposure.revokeButton)}</Button></> : null}<a href={selectedExposure.publicUrl} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center rounded-control border border-app-border px-5 text-sm font-medium text-app-foreground hover:bg-app-surface-muted">{t(strings.common.openUrl)}</a></div>
             {(actionError || leaseNotice || copyError) ? <div className="mt-4" role={actionError || copyError ? "alert" : "status"}>{copyError ? <p className="text-sm text-app-danger">{t(strings.exposure.copyError)}</p> : actionError ? <p className="text-sm text-app-danger">{t(strings.exposure.actionError)}</p> : <p className="text-sm text-app-success">{leaseNotice?.kind === "extend" ? t(strings.exposure.extendResult, { when: leaseNotice.when ?? t(strings.common.never) }) : t(strings.exposure.revokeResult, { state: leaseNotice?.state ?? "" })}</p>}</div> : null}
@@ -765,7 +748,7 @@ export function ExposurePanel() {
                 <h2 id="expired-exposure-detail-title" className="mt-1 text-2xl font-semibold">{selectedExpiredLease.scenario}</h2>
                 <p className="mt-1 text-sm text-app-muted-foreground">{t(strings.exposure.expiredDescription)}</p>
               </div>
-              <button ref={detailFocusRef} type="button" data-testid={selectors.exposure.detailCloseButton} aria-label={t(strings.common.close)} onClick={() => setSelectedExpiredLease(null)} className="touch-target rounded-full text-2xl text-app-muted-foreground">×</button>
+              <RclButton ref={detailFocusRef} type="button" data-testid={selectors.exposure.detailCloseButton} aria-label={t(strings.common.close)} onClick={() => setSelectedExpiredLease(null)} className="touch-target rounded-full text-2xl text-app-muted-foreground">×</RclButton>
             </div>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <ReviewField label={t(strings.exposure.colScenario)} value={selectedExpiredLease.scenario} />

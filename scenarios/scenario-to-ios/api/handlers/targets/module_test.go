@@ -100,3 +100,24 @@ func TestModule_KeepsLinuxSimulatorUnsupportedAlongsideBridge(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyRegisteredAppleHostsAppearAsRemoteTargets(t *testing.T) {
+	mac := availableMacTarget()
+	retired := availableMacTarget()
+	retired.ID, retired.NodeID, retired.Transport.ID = "bridge:old", "old", "old"
+	retired.Available, retired.Transport.Available = false, false
+	retired.Reason = "revoked"
+	retired.MissingCapability, retired.NextAction = "trusted bridge node", "register a new node"
+	retired.BridgeTrust = &deliveryramp.BridgeTrust{Registered: false}
+	linux := availableMacTarget()
+	linux.ID, linux.NodeID, linux.Transport.ID, linux.OS = "bridge:linux", "linux", "linux", "linux"
+	module := Module(targets.Prober{GOOS: "linux"}, stubBridgeSource{targets: []deliveryramp.Target{mac, retired, linux}})
+	router := mux.NewRouter()
+	module.Mount(router)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/ios/targets", nil))
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	require.Contains(t, response.Body.String(), "bridge:mac-1")
+	require.NotContains(t, response.Body.String(), "bridge:old")
+	require.NotContains(t, response.Body.String(), "bridge:linux")
+}

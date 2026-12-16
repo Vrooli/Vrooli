@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"runtime"
@@ -73,7 +74,7 @@ func main() {
 	if preflight.Run(preflight.Config{ScenarioName: "device-control"}) {
 		return
 	}
-	processEnv := environment.OSReader{}
+	processEnv := desktophelper.WithRuntimeOwner(environment.OSReader{})
 	configPath := flag.String("config", "", "user-scoped companion configuration path")
 	flag.Parse()
 	if *configPath != "" {
@@ -117,6 +118,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("device-control state initialization failed: %v", err)
 	}
+	maxVolumePercent, err := control.ParseMaxVolumePercent(environment.Value(processEnv, "DEVICE_CONTROL_MAX_VOLUME_PERCENT"))
+	if err != nil {
+		log.Fatalf("volume safety configuration failed: %v", err)
+	}
+	if err := controlService.SetMaxVolumePercent(maxVolumePercent); err != nil {
+		log.Fatalf("volume safety configuration failed: %v", err)
+	}
 	webViewBrokerDir, err := control.DefaultWebViewBrokerDirectory()
 	if err != nil {
 		log.Fatalf("WebView owner broker path resolution failed: %v", err)
@@ -159,13 +167,14 @@ func main() {
 	}
 	controlService.SetSemanticOptionController(semanticOptionController)
 	desktopOwnerBootstrap := environment.Value(processEnv, "DEVICE_CONTROL_DESKTOP_OWNER_CONFIG")
+	startup := lifecycleProvider.StartupAdmission()
 	desktopCtx, stopDesktop := context.WithCancel(context.Background())
 	desktopDone := make(chan struct{})
 	var desktopOwnerErr error // Read only after desktopDone closes.
 	if desktopOwnerBootstrap != "" {
 		go func() {
 			defer close(desktopDone)
-			desktopOwnerErr = controlService.RunDesktopOwner(desktopCtx, desktopOwnerBootstrap, func(err error) { log.Printf("desktop admission owner unavailable: %v", err) })
+			desktopOwnerErr = controlService.RunDesktopOwner(desktopCtx, desktopOwnerBootstrap, startup, func(err error) { log.Printf("desktop admission owner unavailable: %v", err) })
 		}()
 	} else {
 		close(desktopDone)
@@ -192,11 +201,24 @@ func main() {
 				blockers = append(blockers, &commonv1.LifecycleBlocker{Code: "desktop_owner_cleanup_uncertain", Message: "API desktop owner cleanup did not finish successfully", Disposition: commonv1.LifecycleBlockerDisposition_LIFECYCLE_BLOCKER_DISPOSITION_UNKNOWN, Observed: true})
 			}
 		default:
-			blockers = append(blockers, &commonv1.LifecycleBlocker{Code: "desktop_owner_active", Message: "API desktop owner has not joined its accepted RPC handlers", Disposition: commonv1.LifecycleBlockerDisposition_LIFECYCLE_BLOCKER_DISPOSITION_BLOCKING, Observed: true})
+			select {
+			case <-startup:
+				blockers = append(blockers, &commonv1.LifecycleBlocker{Code: "desktop_owner_active", Message: "API desktop owner has not joined its accepted RPC handlers", Disposition: commonv1.LifecycleBlockerDisposition_LIFECYCLE_BLOCKER_DISPOSITION_BLOCKING, Observed: true})
+			default:
+			}
 		}
 		return work, blockers, controlComplete && desktopComplete
 	})
 	lifecycleProvider.SetComponentMaintenance(func(ctx context.Context, exits map[string]string) ([]*commonv1.LifecycleManagedComponent, []*commonv1.LifecycleWorkItem, []*commonv1.LifecycleBlocker, bool) {
+		select {
+		case <-startup:
+		default:
+			if desktopOwnerBootstrap != "" && len(exits) == 0 {
+				if component := idleReplacementHelper(ctx, desktopOwnerBootstrap); component != nil {
+					return []*commonv1.LifecycleManagedComponent{component}, []*commonv1.LifecycleWorkItem{{Id: "owner/desktop-helper-startup", Kind: "desktop-helper-startup", Status: "idle"}}, nil, true
+				}
+			}
+		}
 		return desktopHelperManagedInventory(ctx, desktopOwnerBootstrap, exits)
 	}, func(ctx context.Context) error {
 		if err := controlService.QuiesceObservers(ctx); err != nil {
@@ -419,4 +441,28 @@ func validateCompanionConfig(path string) error {
 		return fmt.Errorf("display_id exceeds 256 bytes")
 	}
 	return nil
+}
+
+// idleReplacementHelper is only used before initial admission. A matching
+// live helper is waiting for the new owner, not a shutdown receipt from the
+// previous generation. Unknown, busy or unreconciled state stays blocking.
+func idleReplacementHelper(ctx context.Context, path string) *commonv1.LifecycleManagedComponent {
+	cfg, err := desktophelper.LoadOwnerBootstrap(path)
+	if err != nil {
+		return nil
+	}
+	receipt, err := desktophelper.ReadLifecycleReceipt(ctx, cfg.HelperConfigPath)
+	if err != nil || receipt.ComponentGeneration == "" || receipt.Status != "running" || receipt.ActiveRequests != 0 || receipt.ErrorCode != "" {
+		return nil
+	}
+	reg, err := desktophelper.ReadRegistration(ctx, cfg.HelperConfigPath)
+	if err != nil || reg.HelperID != receipt.HelperID || reg.Epoch != receipt.Epoch || reg.ComponentGeneration != receipt.ComponentGeneration {
+		return nil
+	}
+	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", reg.SocketPath)
+	if err != nil {
+		return nil
+	}
+	conn.Close()
+	return &commonv1.LifecycleManagedComponent{Name: "desktop-helper", Generation: receipt.ComponentGeneration}
 }

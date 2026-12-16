@@ -13,7 +13,8 @@ import { InvalidInstructionError } from '../utils';
 import { MAX_EXECUTED_INSTRUCTIONS_PER_SESSION } from '../constants';
 import type winston from 'winston';
 import { authorizeInstruction } from '../session/permission-policy';
-import { getInputParams } from '../proto';
+import { runFieldAction } from './field-action';
+import { getFocusParams, getInputParams } from '../proto';
 import { getFrameSwitchParams } from '../proto';
 import { getDocument } from '../handlers/base';
 import { isWorkspaceTarget, workspaceControl, workspaceOperationAllowed } from '../session/workspace-scope';
@@ -98,7 +99,7 @@ export async function handleSessionRun(
       const reference = match?.[1];
       const target = reference ? session.accessibilityReferenceTargets?.get(reference) : undefined;
       const currentPageId = session.pageBindings.getId(session.page);
-      if (!target || target.expiresAt <= Date.now() || target.pageId !== currentPageId || target.url !== session.page.url()) {
+      if (!target?.selector || target.expiresAt <= Date.now() || target.pageId !== currentPageId || target.url !== session.page.url()) {
         sendJson(res, 409, { error: { code: 'ACCESSIBILITY_REFERENCE_STALE', message: 'Accessibility reference is unknown, expired, or belongs to another page', kind: 'orchestration', retryable: true } });
         return;
       }
@@ -107,7 +108,16 @@ export async function handleSessionRun(
       action.params!.value!.selector = target.selector;
     }
     const typedInput = validation.instruction.action ? getInputParams(validation.instruction.action) : undefined;
-    if ((session.spec?.permission_profile || isWorkspaceTarget(session)) && typedInput) {
+    const fieldSelector = typeof requestedSelector === 'string' && requestedSelector.startsWith('@bas-field-');
+    const field = fieldSelector && /^@bas-field-(focus|dictate):(e[0-9]{1,90})$/.exec(requestedSelector);
+    const scoped = session.spec?.permission_profile || isWorkspaceTarget(session);
+    if (fieldSelector && (!field || !scoped || body.attempt !== 1 ||
+        (field[1] === 'focus' ? !getFocusParams(validation.instruction.action) :
+          !typedInput || typeof typedInput.value !== 'string' || typedInput.isSensitive || typedInput.submit || typedInput.clearFirst))) {
+      sendJson(res, 403, { error: { code: 'BROWSER_PERMISSION_DENIED', message: 'Unsupported field operation', kind: 'auth', retryable: false } });
+      return;
+    }
+    if (!fieldSelector && scoped && typedInput) {
       if (typedInput.isSensitive || await isSensitiveInputTarget(session.page, typedInput.selector)) {
         sendJson(res, 403, { error: { code: 'BROWSER_PERMISSION_DENIED', message: 'raw sensitive input is unsupported; use the credential authority reference flow', kind: 'auth', retryable: false } });
         return;
@@ -200,14 +210,26 @@ export async function handleSessionRun(
     let response: string;
     let uncertain = false;
     try {
-      const result = await executeInstruction(instruction, executionContext, handlerRegistry, sessionManager.getInstrumentation());
+      let driverOutcome;
+      if (field && field[2]) {
+        const success = await runFieldAction(session, field[2], typedInput?.value, workspaceAllowed, workspaceControl(req));
+        driverOutcome = toDriverOutcome(buildStepOutcome({
+          instruction, startedAt, completedAt: new Date(), finalUrl: session.page.url(),
+          result: success ? { success } : { success, error: {
+            code: 'FIELD_ACTION_UNVERIFIED', kind: 'engine', retryable: false,
+            message: 'Field identity, editability or result could not be verified',
+          } },
+        }));
+      } else {
+        driverOutcome = (await executeInstruction(instruction, executionContext, handlerRegistry, sessionManager.getInstrumentation())).driverOutcome;
+      }
       if (session.instructionInterrupted) {
         throw new Error('Session close interrupted the browser operation before its outcome was retained');
       }
       sessionManager.incrementInstructionCount(sessionId);
       // Serialize before retaining: a getter/cycle/decoration failure after a
       // browser effect must also become one stable, nonretryable receipt.
-      response = JSON.stringify(withAudioCapability(result.driverOutcome, session));
+      response = JSON.stringify(withAudioCapability(driverOutcome, session));
     } catch (error) {
       uncertain = true;
       response = JSON.stringify(toDriverOutcome(buildStepOutcome({

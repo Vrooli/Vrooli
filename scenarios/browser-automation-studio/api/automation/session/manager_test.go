@@ -834,3 +834,23 @@ func TestRouteSessionRequestRequiresManagerOwnedSession(t *testing.T) {
 	_, err := manager.RouteSessionRequest(context.Background(), "unowned", http.MethodGet, "/record/debug", nil, nil)
 	require.Error(t, err)
 }
+
+func TestHybridPreviewBindsInputToCapturedPage(t *testing.T) {
+	m := &Manager{}
+	for _, mode := range []Mode{ModeHybrid, ModeExecution} {
+		req := m.buildRequest(Spec{Mode: mode, FrameStreaming: &FrameStreamingConfig{URL: "ws://127.0.0.1:39000/frames", FPS: 24}})
+		require.Equal(t, mode == ModeHybrid, req.Options.FrameStreaming.StreamKind == "recording")
+	}
+}
+
+func TestHybridViewerAdmission(t *testing.T) {
+	s := &Session{mode: ModeHybrid, id: "s", executionID: "e", leaseID: "l", activeDriverPageID: "p"}
+	source := driver.FrameSource{StreamKind: "recording", SessionID: "s", ExecutionID: "e", LeaseID: "l", PageID: "p"}
+	require.True(t, s.OwnsHybridFrame(&source))
+	for _, field := range []*string{&source.SessionID, &source.ExecutionID, &source.LeaseID, &source.PageID, &source.StreamKind} {
+		original := *field
+		*field = "foreign"
+		require.False(t, s.OwnsHybridFrame(&source))
+		*field = original
+	}
+}

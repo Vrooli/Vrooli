@@ -160,6 +160,51 @@
       ]
     },
     {
+      "id": "auth_verify_decision",
+      "path": "/vrooli.scenario_authenticator.v1.accounts.AccountsService/VerifyDecision",
+      "method": "POST",
+      "summary": "Verify credentials for one decision",
+      "description": "Verifies fresh password and any enrolled MFA without creating a login session. A successful response contains a short-lived proof bound to the supplied SHA-256 decision digest and no capability scopes.",
+      "category": "authorization",
+      "request": {
+        "type": "object",
+        "properties": {
+          "credentials": "LoginRequest (required)",
+          "decision_digest": "lowercase SHA-256 hex (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "mfa_challenge": "string",
+          "mfa_required": "bool",
+          "proof": "short-lived decision-scoped proof"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Credentials or decision digest are invalid"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Invalid email, password, or MFA code"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Account temporarily locked"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "MFA enrollment is required for this realm"
+        }
+      ]
+    },
+    {
       "id": "auth_change_password",
       "path": "/vrooli.scenario_authenticator.v1.accounts.AccountsService/ChangePassword",
       "method": "POST",
@@ -348,6 +393,43 @@
       ]
     },
     {
+      "id": "auth_set_roles",
+      "path": "/vrooli.scenario_authenticator.v1.accounts.AccountsService/SetRoles",
+      "method": "POST",
+      "summary": "Replace principal roles",
+      "description": "Replaces coarse realm roles. Only administrators may target another principal, and the last realm administrator cannot remove its own administrator role.",
+      "category": "authorization",
+      "request": {
+        "type": "object",
+        "properties": {
+          "access_token": "string (required)",
+          "principal_id": "string",
+          "roles": "array<string> (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "email": "string",
+          "id": "string",
+          "realm": "string",
+          "roles": "array<string>"
+        }
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Invalid access token or unauthorized target"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "The operation would remove the last realm administrator"
+        }
+      ]
+    },
+    {
       "id": "auth_link_machine_account",
       "path": "/vrooli.scenario_authenticator.v1.accounts.AccountsService/LinkMachineAccount",
       "method": "POST",
@@ -385,6 +467,36 @@
           "status": 401,
           "code": "unauthenticated",
           "description": "Invalid access token"
+        }
+      ]
+    },
+    {
+      "id": "auth_revoke_machine_account",
+      "path": "/vrooli.scenario_authenticator.v1.accounts.AccountsService/RevokeMachineAccount",
+      "method": "POST",
+      "summary": "Revoke a machine binding",
+      "description": "Removes the caller's machine binding, or a selected account binding for an administrator. The operation is idempotent and audited.",
+      "category": "auth",
+      "request": {
+        "type": "object",
+        "properties": {
+          "access_token": "string (required)",
+          "local_principal": "string (required)",
+          "machine_id": "string (required)",
+          "principal_id": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "revoked_count": "int64"
+        }
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Invalid access token or unauthorized target"
         }
       ]
     },
@@ -452,6 +564,103 @@
           "status": 400,
           "code": "invalid_argument",
           "description": "Requested scope exceeds account ceiling"
+        }
+      ]
+    },
+    {
+      "id": "auth_issue_service_principal",
+      "path": "/vrooli.scenario_authenticator.v1.accounts.AccountsService/IssueServicePrincipal",
+      "method": "POST",
+      "summary": "Issue or rotate a service-principal credential",
+      "description": "A verified human named as a profile issuer (or a realm administrator) mints the credential for an operator-configured service principal. Audience and scopes come only from the profile. The credential is stored in the credential authority and never returned.",
+      "category": "auth",
+      "request": {
+        "type": "object",
+        "properties": {
+          "access_token": "string (required)",
+          "name": "string (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "audience": "string",
+          "credential_field": "string",
+          "credential_identity": "string",
+          "issued_at": "timestamp",
+          "name": "string",
+          "scopes": "array<string>"
+        }
+      },
+      "errors": [
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Caller is not a verified authorized issuer"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No profile names this principal"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "Credential authority unavailable"
+        }
+      ]
+    },
+    {
+      "id": "auth_mint_session_delegation",
+      "path": "/vrooli.scenario_authenticator.v1.accounts.AccountsService/MintSessionDelegation",
+      "method": "POST",
+      "summary": "Mint a session-bound delegation from verified operator proof",
+      "description": "",
+      "category": "auth",
+      "request": {
+        "type": "object",
+        "properties": {
+          "access_token": "string",
+          "resource": "string",
+          "wc_session_id": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "delegation_token": "string",
+          "expires_at": "timestamp"
+        }
+      }
+    },
+    {
+      "id": "auth_exchange_service_credential",
+      "path": "/vrooli.scenario_authenticator.v1.accounts.AccountsService/ExchangeServiceCredential",
+      "method": "POST",
+      "summary": "Exchange a service credential for a short-lived service token",
+      "description": "Returns an access token with actor_kind service, bound to the principal's single resource audience and fixed scopes. No refresh token is issued.",
+      "category": "auth",
+      "request": {
+        "type": "object",
+        "properties": {
+          "credential": "string (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "access_token": "string",
+          "access_token_expires_at": "timestamp",
+          "audience": "string",
+          "scopes": "array<string>",
+          "subject": "string"
+        }
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Credential is not the currently issued one, or the principal is revoked/unconfigured"
         }
       ]
     },
@@ -653,6 +862,31 @@
         {
           "name": "Revoke all",
           "curl": "curl http://localhost:${API_PORT}/vrooli.scenario_authenticator.v1.sessions.SessionsService/RevokeAllSessions -H 'Content-Type: application/json' -d '{\"access_token\":\"...\"}'"
+        }
+      ]
+    },
+    {
+      "id": "sessions_revoke_authorized",
+      "path": "/vrooli.scenario_authenticator.v1.sessions.SessionsService/RevokeAuthorizedSession",
+      "method": "POST",
+      "summary": "Revoke an owned or administered session",
+      "description": "Drops a single session after verifying that the access token owns it or carries the realm administrator role. Missing sessions are idempotent.",
+      "category": "sessions",
+      "request": {
+        "type": "object",
+        "properties": {
+          "access_token": "string (required)",
+          "session_id": "string"
+        }
+      },
+      "response": {
+        "type": "object"
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Invalid token or unauthorized target session"
         }
       ]
     }

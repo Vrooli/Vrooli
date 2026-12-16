@@ -46,8 +46,9 @@ func (s *Service) serveFrameStream(w http.ResponseWriter, req *http.Request, own
 	w.Header().Set("Content-Type", frameStreamMediaType)
 	w.Header().Set("Cache-Control", "no-store, no-transform")
 	w.Header().Set("X-Accel-Buffering", "no")
+	var reader driver.LiveFrameReader
 	for {
-		frame, err := driver.ReadLiveFrame(stream)
+		frame, err := reader.Read(stream)
 		if err != nil {
 			return
 		}

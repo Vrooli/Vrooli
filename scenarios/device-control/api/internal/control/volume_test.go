@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -114,6 +115,59 @@ func TestParseVolumeIntentDistinguishesAbsolutePercentage(t *testing.T) {
 	}
 	if intent.Kind != "absolute" || intent.ChangeKind != "absolute_normalized" || intent.Value != 0.5 {
 		t.Fatalf("unexpected absolute intent: %#v", intent)
+	}
+}
+
+func TestParseMaxVolumePercentDefaultsAndRejectsInvalidValues(t *testing.T) {
+	if got, err := ParseMaxVolumePercent(""); err != nil || got != DefaultMaxVolumePercent {
+		t.Fatalf("default max volume = %d err=%v", got, err)
+	}
+	if got, err := ParseMaxVolumePercent("15"); err != nil || got != 15 {
+		t.Fatalf("configured max volume = %d err=%v", got, err)
+	}
+	for _, raw := range []string{"-1", "101", "fifteen"} {
+		if _, err := ParseMaxVolumePercent(raw); err == nil {
+			t.Fatalf("expected invalid max volume %q to fail", raw)
+		}
+	}
+}
+
+func TestClampVolumePlanRejectsAbsoluteAboveMaximum(t *testing.T) {
+	intent := VolumeIntent{Kind: "absolute", Value: 0.5, Target: "physical_output"}
+	plan := VolumePlan{Intent: intent, Action: "property:volume", AbsoluteSetpoint: floatPtr(0.5)}
+	_, err := clampVolumePlan(intent, strategy.DeviceState{}, plan, 15)
+	var typed *VolumeError
+	if !errors.As(err, &typed) || typed.Class != "max_volume_exceeded" {
+		t.Fatalf("expected max_volume_exceeded, got %v", err)
+	}
+}
+
+func TestClampVolumePlanClampsPropertySetpointAndRemoteUpKeys(t *testing.T) {
+	intent := VolumeIntent{Kind: "relative", ChangeKind: "fraction_of_current", Value: 0.5, Direction: "up", Repeat: 5, Target: "physical_output"}
+	before := strategy.DeviceState{Properties: map[string]strategy.PropertyValue{"volume": {Value: 0.1, Status: strategy.StatusAvailable, SourceTransport: "android-tv-remote", StateDomain: "physical_output"}}}
+	setter := VolumePlan{Intent: intent, Action: "property:volume", AbsoluteSetpoint: floatPtr(0.15)}
+	clamped, err := clampVolumePlan(intent, before, setter, 15)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if clamped.AbsoluteSetpoint == nil || *clamped.AbsoluteSetpoint != 0.15 {
+		t.Fatalf("setpoint = %v, want 0.15", clamped.AbsoluteSetpoint)
+	}
+	remote := VolumePlan{Intent: intent, Action: "volume-up", Repeat: 5}
+	clamped, err = clampVolumePlan(intent, before, remote, 15)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if clamped.Repeat != 5 {
+		t.Fatalf("remote repeat = %d, want 5 (0.10 -> 0.15 at 1%% per key)", clamped.Repeat)
+	}
+	high := strategy.DeviceState{Properties: map[string]strategy.PropertyValue{"volume": {Value: 0.15, Status: strategy.StatusAvailable, SourceTransport: "android-tv-remote"}}}
+	if _, err := clampVolumePlan(intent, high, VolumePlan{Intent: intent, Action: "volume-up", Repeat: 1}, 15); err == nil {
+		t.Fatal("expected upward key press at the ceiling to be refused")
+	}
+	unknown := strategy.DeviceState{}
+	if _, err := clampVolumePlan(intent, unknown, VolumePlan{Intent: intent, Action: "volume-up", Repeat: 1}, 15); err == nil {
+		t.Fatal("expected upward key press without state to be refused")
 	}
 }
 

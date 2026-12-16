@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -204,6 +205,14 @@ func TestInitSchemaCreatesRunIndexesAndUpgradesLegacyColumnsIdempotently(t *test
 	}
 	if _, ok := columns["max_weighted_tokens"]; !ok {
 		t.Fatal("max_weighted_tokens was not restored")
+	}
+	var id, parent, unused int
+	var detail string
+	if err := db.QueryRowContext(ctx, "EXPLAIN QUERY PLAN SELECT "+runColumns+" FROM runs WHERE identity_token_hash = ?", "test-hash").Scan(&id, &parent, &unused, &detail); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(detail, "SEARCH runs USING INDEX idx_runs_identity_token_hash") {
+		t.Fatalf("token verification must not scan historical runs: %s", detail)
 	}
 	for _, index := range []string{"idx_runs_import_provenance", "idx_runs_status_created_at_id", "idx_runs_web_console_session", "idx_runs_identity_renewal_anchor"} {
 		var count int

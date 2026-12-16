@@ -1,6 +1,7 @@
 package phases
 
 import (
+	"context"
 	"testing"
 
 	"agent-manager/internal/browsercapability"
@@ -198,5 +199,26 @@ func TestAssembleRunEnv_NonSandboxedDropsSandboxVars(t *testing.T) {
 		if _, ok := got[k]; ok {
 			t.Errorf("non-sandboxed/no-token run should not carry %s: %v", k, got)
 		}
+	}
+}
+
+func TestBrowserGrantEndpoint(t *testing.T) {
+	calls := 0
+	resolve := func(_ context.Context, slug string) (string, error) {
+		calls++
+		if slug != "browser-automation-studio" {
+			t.Fatal(slug)
+		}
+		return "http://localhost:12345/", nil
+	}
+	id := uuid.New()
+	cfg := &domain.RunConfig{Features: domain.FeatureFlags{BrowserCapability: &browsercapability.Capability{Enabled: true}}}
+	if got := browserGrantEnv(id, cfg, resolve); got != nil || calls != 0 {
+		t.Fatal("ungranted run attempted browser discovery")
+	}
+	cfg.Features.BrowserCapability.GrantReceipt = "browser-grant:test"
+	got := browserGrantEnv(id, cfg, resolve)
+	if calls != 1 || got["BAS_BROWSER_API_URL"] != "http://localhost:12345/api/v1" || got["VROOLI_BROWSER_GRANT_RECEIPT"] != "browser-grant:test" {
+		t.Fatal("incomplete browser environment")
 	}
 }

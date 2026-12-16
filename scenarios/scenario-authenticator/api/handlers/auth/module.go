@@ -91,6 +91,26 @@ var Endpoints = []module.EndpointDescriptor{
 		Examples:    []module.Example{{Name: "Refresh", Curl: "curl http://localhost:${API_PORT}/vrooli.scenario_authenticator.v1.accounts.AccountsService/Refresh -H 'Content-Type: application/json' -d '{\"refresh_token\":\"...\"}'"}},
 	},
 	{
+		ID:          "auth_verify_decision",
+		Path:        accountsconnect.AccountsServiceVerifyDecisionProcedure,
+		Method:      "POST",
+		Summary:     "Verify credentials for one decision",
+		Description: "Verifies fresh password and any enrolled MFA without creating a login session. A successful response contains a short-lived proof bound to the supplied SHA-256 decision digest and no capability scopes.",
+		Category:    "authorization",
+		Request: &module.Schema{Type: "object", Properties: map[string]string{
+			"credentials": "LoginRequest (required)", "decision_digest": "lowercase SHA-256 hex (required)",
+		}},
+		Response: &module.Schema{Type: "object", Properties: map[string]string{
+			"proof": "short-lived decision-scoped proof", "mfa_required": "bool", "mfa_challenge": "string",
+		}},
+		Errors: []module.ErrorDesc{
+			{Status: 400, Code: "invalid_argument", Description: "Credentials or decision digest are invalid"},
+			{Status: 401, Code: "unauthenticated", Description: "Invalid email, password, or MFA code"},
+			{Status: 403, Code: "permission_denied", Description: "Account temporarily locked"},
+			{Status: 412, Code: "failed_precondition", Description: "MFA enrollment is required for this realm"},
+		},
+	},
+	{
 		ID:          "auth_change_password",
 		Path:        accountsconnect.AccountsServiceChangePasswordProcedure,
 		Method:      "POST",
@@ -229,6 +249,12 @@ var Endpoints = []module.EndpointDescriptor{
 		Request:     &module.Schema{Type: "object", Properties: map[string]string{"access_token": "string (required)", "name": "string (required)"}},
 		Response:    &module.Schema{Type: "object", Properties: map[string]string{"name": "string", "audience": "string", "scopes": "array<string>", "credential_identity": "string", "credential_field": "string", "issued_at": "timestamp"}},
 		Errors:      []module.ErrorDesc{{Status: 403, Code: "permission_denied", Description: "Caller is not a verified authorized issuer"}, {Status: 404, Code: "not_found", Description: "No profile names this principal"}, {Status: 503, Code: "unavailable", Description: "Credential authority unavailable"}},
+	},
+	{
+		ID: "auth_mint_session_delegation", Path: accountsconnect.AccountsServiceMintSessionDelegationProcedure, Method: "POST", Category: "auth",
+		Summary:  "Mint a session-bound delegation from verified operator proof",
+		Request:  &module.Schema{Type: "object", Properties: map[string]string{"access_token": "string", "wc_session_id": "string", "resource": "string"}},
+		Response: &module.Schema{Type: "object", Properties: map[string]string{"delegation_token": "string", "expires_at": "timestamp"}},
 	},
 	{
 		ID:          "auth_exchange_service_credential",

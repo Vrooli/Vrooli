@@ -208,3 +208,26 @@ func TestValidateEmbeddingContract(t *testing.T) {
 		})
 	}
 }
+
+// TestWriteHumanIncludesLocalWritingBeforeHosted keeps the measured stronger
+// local writer ahead of hosted general fallbacks while retaining Prose as the
+// specialist first candidate in catalog order. The specialized local
+// human-voice writer stays installed as the second local fallback.
+func TestWriteHumanIncludesLocalWritingBeforeHosted(t *testing.T) {
+	catalog := mustLoadRepositoryRoleCatalog(t)
+	role := catalog["write.human"]
+	if len(role.Candidates) < 3 {
+		t.Fatalf("write.human candidates = %+v", role.Candidates)
+	}
+	if role.Candidates[1].Provider != "ollama" || role.Candidates[1].ResourceRole != "write.default" {
+		t.Fatalf("write.human second candidate = %+v, want the measured stronger local writer first", role.Candidates[1])
+	}
+	if role.Candidates[2].Provider != "ollama" || role.Candidates[2].ResourceRole != "write.human.local" {
+		t.Fatalf("write.human third candidate = %+v, want the specialized local writer as fallback", role.Candidates[2])
+	}
+	for _, candidate := range role.Candidates[:3] {
+		if candidate.Provider == "openrouter" || candidate.Provider == "orcarouter" || candidate.Provider == "lpbs" {
+			t.Fatalf("hosted fallback %+v unexpectedly precedes a local writer", candidate)
+		}
+	}
+}

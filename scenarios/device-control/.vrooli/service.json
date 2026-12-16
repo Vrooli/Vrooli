@@ -216,7 +216,9 @@
     }
   },
   "credentials": {},
-  "environment": {},
+  "environment": {
+    "DEVICE_CONTROL_MAX_VOLUME_PERCENT": "15"
+  },
   "build_identity": {
     "exclude_paths": [
       "ui/src/consts/selectors.manifest.json"

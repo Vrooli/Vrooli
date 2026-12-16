@@ -29,6 +29,7 @@ tasks.register('compilePortalPolicyVerification', JavaCompile) {
  source file('src/main/java/com/vrooli/portal/tv/LivingSceneModel.java'), rootProject.file('verification/LivingSceneModelTest.java')
  source file('src/main/java/com/vrooli/portal/tv/ProcessDiagnosticsPolicy.java'), rootProject.file('verification/ProcessDiagnosticsPolicyTest.java')
  source file('src/main/java/com/vrooli/portal/tv/RemoteVoiceKeyPolicy.java'), rootProject.file('verification/RemoteVoiceKeyTest.java')
+ source file('src/main/java/com/vrooli/portal/tv/VoiceAssistantPolicy.java'), rootProject.file('verification/VoiceAssistantPolicyTest.java')
  source file('src/main/java/com/vrooli/portal/tv/TvAppsMetadataPolicy.java'), rootProject.file('verification/TvAppsMetadataPolicyTest.java')
  source file('src/main/java/com/vrooli/portal/tv/StatusValuePolicy.java'), rootProject.file('verification/StatusValuePolicyTest.java')
  classpath = files()
@@ -102,6 +103,12 @@ tasks.register('verifyRemoteVoiceKeyPolicy', JavaExec) {
  mainClass = 'com.vrooli.portal.tv.RemoteVoiceKeyTest'
 }
 tasks.named('preBuild').configure { dependsOn 'verifyRemoteVoiceKeyPolicy' }
+tasks.register('verifyVoiceAssistantPolicy', JavaExec) {
+ dependsOn 'compilePortalPolicyVerification'
+ classpath = files(policyClasses)
+ mainClass = 'com.vrooli.portal.tv.VoiceAssistantPolicyTest'
+}
+tasks.named('preBuild').configure { dependsOn 'verifyVoiceAssistantPolicy' }
 tasks.register('verifyTvAppsMetadataPolicy', JavaExec) {
  dependsOn 'compilePortalPolicyVerification'
  classpath = files(policyClasses)

@@ -54,7 +54,13 @@ type LiveFrame struct {
 	CapturedAt time.Time
 }
 
-func ReadLiveFrame(r io.Reader) (LiveFrame, error) {
+// LiveFrameReader reuses JPEG storage within one viewer stream.
+// The returned JPEG is valid until the next Read call.
+type LiveFrameReader struct {
+	jpeg []byte
+}
+
+func (reader *LiveFrameReader) Read(r io.Reader) (LiveFrame, error) {
 	invalid := errors.New("invalid managed browser driver frame")
 	var length [4]byte
 	if _, err := io.ReadFull(r, length[:]); err != nil {
@@ -93,7 +99,15 @@ func ReadLiveFrame(r io.Reader) (LiveFrame, error) {
 	if jpegSize > maxLiveJPEGBytes {
 		return LiveFrame{}, invalid
 	}
-	jpeg := make([]byte, jpegSize)
+	// Avoid retaining unusually large frames for the lifetime of a viewer.
+	jpeg := reader.jpeg
+	if cap(jpeg) < jpegSize {
+		jpeg = make([]byte, jpegSize)
+		if jpegSize <= 1<<20 {
+			reader.jpeg = jpeg
+		}
+	}
+	jpeg = jpeg[:jpegSize]
 	if _, err := io.ReadFull(r, jpeg); err != nil {
 		return LiveFrame{}, err
 	}

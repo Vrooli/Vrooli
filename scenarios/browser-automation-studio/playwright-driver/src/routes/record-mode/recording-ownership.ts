@@ -38,12 +38,18 @@ export function recordingPermissionDenied(
     return 'current page URL unavailable';
   }
   const now = Date.now();
-  const current = authorizeUnreceiptedOperation(profile, kind, currentURL, undefined, now, session.createdAt.getTime(), session.instructionCount);
+  const check = (operation: string, source: string, target?: string) =>
+    authorizeUnreceiptedOperation(profile, operation, source, target, now, session.createdAt.getTime(), session.instructionCount);
+  // Navigation validates its destination. The first navigation starts at
+  // about:blank, which is never itself an allowed destination.
+  if (kind === 'navigate' && currentURL !== 'about:blank') {
+    const source = check(kind, currentURL, currentURL);
+    if (!source.allowed) return source.reason;
+  }
+  const current = check(kind, currentURL, targetURL);
   if (!current.allowed) return current.reason;
-  if (targetURL) {
-    const target = kind === 'navigate'
-      ? authorizeUnreceiptedOperation(profile, 'navigate', currentURL, targetURL, now, session.createdAt.getTime(), session.instructionCount)
-      : authorizeUnreceiptedOperation(profile, kind === 'history_read' || kind === 'observe' || kind === 'screenshot' ? kind : 'navigate', targetURL, undefined, now, session.createdAt.getTime(), session.instructionCount);
+  if (targetURL && kind !== 'navigate') {
+    const target = check(kind, targetURL);
     if (!target.allowed) return target.reason;
   }
   return undefined;

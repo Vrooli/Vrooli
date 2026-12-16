@@ -71,6 +71,8 @@ type Backend struct {
 	requestFn      func(context.Context, string, string, ...any) (map[string]dbus.Variant, error)
 	callFn         func(context.Context, string, ...any) error
 	sessionCheckFn func(context.Context) error
+	login          *SessionProbe
+	loginID        string
 	openRemoteFn   func(context.Context, dbus.ObjectPath) (*os.File, error)
 }
 
@@ -101,6 +103,25 @@ func New(ctx context.Context, compositor string) (*Backend, error) {
 		return nil, ErrUnavailable
 	}
 	return &Backend{conn: conn, busID: busID, compositor: compositor, displayID: "wayland-" + compositor + "-portal", heldKeys: make(map[int32]bool), heldButtons: make(map[uint32]bool)}, nil
+}
+
+// NewForSession binds a helper to the exact login in its private bootstrap.
+// The per-user D-Bus can survive a graphical logout and login.
+func NewForSession(ctx context.Context, compositor, sessionID string) (*Backend, error) {
+	if sessionID == "" || sessionID == "active-user" {
+		return nil, ErrUnavailable
+	}
+	b, err := New(ctx, compositor)
+	if err != nil {
+		return nil, err
+	}
+	b.login = &SessionProbe{}
+	b.loginID = sessionID
+	if err = b.CheckSession(ctx); err != nil {
+		_ = b.Close()
+		return nil, err
+	}
+	return b, nil
 }
 
 func (b *Backend) CheckSession(ctx context.Context) error {
@@ -194,6 +215,12 @@ func (b *Backend) checkSessionLocked(ctx context.Context) error {
 	}
 	if b.conn == nil && b.requestFn == nil {
 		return ErrUnavailable
+	}
+	if b.login != nil {
+		facts, err := b.login.Check(ctx)
+		if err != nil || VerifySession(facts, b.loginID, 0, uint32(os.Getuid()), time.Now()) != nil {
+			return ErrUnavailable
+		}
 	}
 	if b.conn != nil && b.busID != "" {
 		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -306,6 +333,9 @@ func (b *Backend) Close() error {
 		cancel()
 		b.mu.Lock()
 		defer b.mu.Unlock()
+		if b.login != nil {
+			b.login.Close()
+		}
 		if b.started && b.session != "" && (b.conn != nil || b.callFn != nil) {
 			ctx, cancel := context.WithTimeout(context.Background(), portalTimeout)
 			b.closeErr = errors.Join(b.closeErr, b.closeSession(ctx, b.session))

@@ -3644,6 +3644,22 @@
           }
         },
         {
+          "name": "review-access",
+          "flags": [{"name":"local-owner","bool":true,"local_only":true,"description":"Authenticate the local operator for interactive consent"},{"name":"request","description":"Require this exact request ID"}],
+          "description": "Review pending run permissions as the local owner",
+          "positionals": [{"name":"id","required":true,"description":"Run UUID"}],
+          "binding": {"kind":"local"},
+          "governance": {"effect":"write","run_eligible":false,"permissions":["network:internal"]}
+        },
+        {
+          "name": "resume-from-failed",
+          "flags": [{"name": "context", "description": "Additional context for the recovery attempt"}],
+          "description": "Create a recovery run from a failed or cancelled run",
+          "positionals": [{"name": "id", "required": true, "description": "Source run UUID"}],
+          "binding": {"kind": "local"},
+          "governance": {"effect": "write", "run_eligible": true, "permissions": ["network:internal"]}
+        },
+        {
           "name": "continue",
           "description": "Continue a run, or type into its running interactive session",
           "positionals": [

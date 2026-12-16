@@ -3,6 +3,7 @@ import json
 
 is_agent = False
 identity = {}
+report_inputs = {}
 envelope = {"program": "device-control.do-task", "version": "2", "status": "failed",
             "phase": "validate", "signals": {"outcome": "unknown"}, "errors": [], "evidence": []}
 
@@ -83,6 +84,7 @@ try:
     if not isinstance(raw_inputs, dict):
         raise ValueError("Object inputs required")
     inputs = raw_inputs
+    report_inputs = inputs
     is_agent = bool(str(inputs.get("goal", "")).strip())
     task_key = {"device": inputs.get("device", ""), "context_key": inputs.get("context_key", "")}
     if str(inputs.get("goal", "")).strip():
@@ -257,10 +259,10 @@ envelope["phase"] = "report"
 envelope["signals"].setdefault("learning", {}).update({"attempt_id": identity.get("attempt_id"), "task_id": identity.get("task_id"),
     "feedback_ref": learn.result("task")})
 status = envelope["signals"].get("outcome", "unknown")
-earlier = inputs.get("advice_attempt_id", "")
+earlier = report_inputs.get("advice_attempt_id", "")
 if earlier and status in ("verified_success", "failed") and envelope["evidence"]:
     envelope["signals"]["learning"]["feedback"] = learn.feedback(earlier, "supported" if status == "verified_success" else "contradicted", envelope["evidence"][:20])
-measurements = {"reused_workflow": bool(inputs.get("flow_id"))}
+measurements = {"reused_workflow": bool(report_inputs.get("flow_id"))}
 if is_agent and envelope.get("signals", {}).get("agent_run_id"):
     measurements.update({"agent_run_id": envelope["signals"]["agent_run_id"],
         "duration_ms": envelope["signals"].get("duration_ms"),

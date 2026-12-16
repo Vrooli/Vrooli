@@ -65,12 +65,12 @@ func (b *Broker) IssueStreamCookie(ctx context.Context, sessionID, receipt strin
 	if err != nil {
 		return StreamCookie{}, err
 	}
-	if err := b.lockEntry(e); err != nil {
+	if err := b.lockStreamEntry(e); err != nil {
 		return StreamCookie{}, err
 	}
 	defer e.opMu.Unlock()
-	if e.session == nil {
-		return StreamCookie{}, errors.New("selected-tab bridge has no BAS Hub frame stream")
+	if e.session == nil && (role != StreamObserve || !activeTabPreview(e)) {
+		return StreamCookie{}, sessionpermission.ErrDenied
 	}
 	b.mu.RLock()
 	verifier, cookies := b.streamVerifier, b.streamCookies
@@ -98,9 +98,22 @@ func (b *Broker) IssueStreamCookie(ctx context.Context, sessionID, receipt strin
 	if e.profile.Approval != sessionpermission.ApprovalNone {
 		return StreamCookie{}, errors.New("stream receipt cannot replace a per-action approval requirement")
 	}
+	preview, ok := cookies.(tabPreviewHub)
+	if e.session == nil && (!ok || claims.ExpiresAt.After(e.socketTicketExpiry)) {
+		return StreamCookie{}, sessionpermission.ErrDenied
+	}
 	name, value, err := cookies.IssueSessionStreamCookieRole(sessionID, executionID, leaseID, string(role), claims.ExpiresAt)
 	if err != nil {
 		return StreamCookie{}, err
+	}
+	if e.session == nil {
+		go b.previewSelectedTab(e, preview, value, claims.ExpiresAt)
+	}
+	// Hub rotation synchronously releases the former controller. Never unlock
+	// agent operations if rotation failed or while the control grant is valid.
+	e.humanControlUntil = time.Time{}
+	if role == StreamControl {
+		e.humanControlUntil = claims.ExpiresAt
 	}
 	return StreamCookie{Name: name, Value: value, Path: "/ws/sessions/" + sessionID, Role: role, SessionID: sessionID, ExpiresAt: claims.ExpiresAt}, nil
 }

@@ -1,3 +1,5 @@
+import { DomainSteps, PhoneHandoff } from "./PhoneHandoff";
+import { Stack } from "@vrooli/react-component-library/Stack/1";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
@@ -17,6 +19,7 @@ import { probesClient } from "../../api/probes";
 import { auditClient } from "../../api/audit";
 import { FailureClass, ProbeStatus } from "@vrooli/proto-types/tunnel-manager/v1/probes/probes_pb";
 import { failureClassLabel, failureClassTone } from "../metrics/labels";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 type ModeCalloutKey =
   | typeof strings.overview.modeLocal
@@ -192,6 +195,18 @@ export function OverviewPanel() {
 
   return (
     <div className="flex flex-col gap-5" data-experience-surface="overview-results" data-experience-state={overviewState}>
+      <Stack gap="md" role="region" aria-labelledby="quick-setup-heading">
+        <h2 id="quick-setup-heading">{t(strings.overview.quickSetup.title)}</h2>
+        <p>{t(strings.overview.quickSetup.intro)}</p>
+        <PhoneHandoff exposures={exposures} />
+        <details>
+          <summary>{t(strings.overview.quickSetup.domainTitle)}</summary>
+          <Stack gap="md">
+            <p>{t(strings.overview.quickSetup.domainBody)}</p>
+            <DomainSteps />
+          </Stack>
+        </details>
+      </Stack>
       <section
         data-testid={selectors.overview.constellation}
         aria-label={t(strings.overview.exposureHeading)}
@@ -208,14 +223,14 @@ export function OverviewPanel() {
             <div data-testid={selectors.overview.constellationError} className="absolute inset-8 z-20 flex flex-col items-center justify-center gap-3 rounded-[1.25rem] border border-app-danger/30 bg-app-surface/95 p-6 text-center shadow-lg" role="alert">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-app-danger/10 text-lg text-app-danger" aria-hidden="true">!</span>
               <p className="max-w-md text-sm font-medium text-app-foreground">{t(strings.overview.constellationUnavailable)}</p>
-              <button
+              <RclButton
                 type="button"
                 data-testid={selectors.overview.constellationRetry}
                 className="min-h-11 rounded-control border border-app-primary/40 px-4 text-sm font-medium text-app-primary transition-colors hover:bg-app-primary/10"
                 onClick={retryConstellation}
               >
                 {t(strings.common.refresh)}
-              </button>
+              </RclButton>
             </div>
           ) : null}
           <svg className={`absolute inset-0 h-full w-full transition-opacity ${constellationLoading || constellationError ? "opacity-15" : "opacity-100"}`} viewBox="120 0 480 400" role="img" aria-label={`${t(strings.overview.tunnelHeading)}: ${t(tunnelStatusLabel(constellationStatus))}, ${exposures.length} exposed routes`}>
@@ -268,9 +283,9 @@ export function OverviewPanel() {
           ) : constellationError ? (
             <div data-testid={selectors.overview.mobileTopologyError} className="flex flex-col items-start gap-3 rounded-panel border border-app-danger/30 bg-app-danger/5 p-4" role="alert">
               <p className="text-sm text-app-danger">{t(strings.overview.constellationUnavailable)}</p>
-              <button type="button" className="min-h-11 rounded-control border border-app-primary/40 px-4 text-sm font-medium text-app-primary" onClick={retryConstellation}>
+              <RclButton type="button" className="min-h-11 rounded-control border border-app-primary/40 px-4 text-sm font-medium text-app-primary" onClick={retryConstellation}>
                 {t(strings.common.refresh)}
-              </button>
+              </RclButton>
             </div>
           ) : exposures.length === 0 ? (
             <p className="rounded-panel border border-dashed border-app-border p-4 text-sm text-app-muted-foreground">{t(strings.overview.mobileRoutesEmpty)}</p>

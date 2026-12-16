@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../.vrooli/schemas/cli-manifest.schema.json",
   "name": "scenario-authenticator",
-  "description": "scenario-authenticator CLI surface. Single source of truth for the auth + sessions domains: schema-validated against cli-manifest/v1 and cross-validated against the AccountsService/SessionsService proto descriptors at test time. Loaded by cli/main.go via cliapp.LoadFromManifest.",
+  "description": "scenario-authenticator CLI surface. Single source of truth for the CLI command groups: schema-validated against cli-manifest/v1 and cross-validated against the AccountsService/SessionsService proto descriptors at test time. Loaded by cli/main.go via cliapp.LoadFromManifest.",
   "groups": [
     {
       "name": "auth",
@@ -228,7 +228,8 @@
           "name": "grant-scope",
           "description": "Grant an opaque scope to the authenticated principal",
           "flags": [
-            {"name": "access-token", "required": true, "description": "Access token identifying the principal"},
+            {"name": "access-token", "description": "Access token identifying the principal, required unless --local-owner"},
+            {"name": "local-owner", "bool": true, "description": "Use the verified local human account for its own scopes only"},
             {"name": "principal-id", "description": "Principal id (defaults to the token subject)"},
             {"name": "scope", "required": true, "description": "Opaque scope string"}
           ],
@@ -239,7 +240,8 @@
           "name": "revoke-scope",
           "description": "Revoke an opaque scope from the authenticated principal",
           "flags": [
-            {"name": "access-token", "required": true, "description": "Access token identifying the principal"},
+            {"name": "access-token", "description": "Access token identifying the principal, required unless --local-owner"},
+            {"name": "local-owner", "bool": true, "description": "Use the verified local human account for its own scopes only"},
             {"name": "principal-id", "description": "Principal id (defaults to the token subject)"},
             {"name": "scope", "required": true, "description": "Opaque scope string"}
           ],
@@ -250,7 +252,8 @@
           "name": "list-scopes",
           "description": "List opaque scopes assigned to the authenticated principal",
           "flags": [
-            {"name": "access-token", "required": true, "description": "Access token identifying the principal"},
+            {"name": "access-token", "description": "Access token identifying the principal, required unless --local-owner"},
+            {"name": "local-owner", "bool": true, "description": "Use the verified local human account for its own scopes only"},
             {"name": "principal-id", "description": "Principal id (defaults to the token subject)"}
           ],
           "binding": {"kind": "connect-rpc", "service": "AccountsService", "method": "ListScopes"},
@@ -394,12 +397,45 @@
           "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]}
         }
       ]
+    },
+    {
+      "name": "service-principals",
+      "description": "Reconcile declared service principal policy and credential metadata",
+      "commands": [
+        {
+          "name": "sync",
+          "description": "Preview reconciliation by default; apply requires an operator decision",
+          "needs_api": false,
+          "flags": [
+            {"name": "only", "repeatable": true, "description": "Limit reconciliation to the named principal"},
+            {"name": "apply", "bool": true, "description": "Apply the reviewed changes as an operator"},
+            {"name": "root", "description": "Repository root containing the service declarations"},
+            {"name": "issuer", "repeatable": true, "description": "Additional intended token issuer"},
+            {"name": "rotate", "repeatable": true, "description": "Plan credential rotation for the named principal"},
+            {"name": "retain-runtime", "description": "Verified runtime release used for policy activation"},
+            {"name": "expected-plan-digest", "description": "Expected digest of the reviewed reconciliation plan"},
+            {"name": "access-token", "description": "Operator access token used for issuance during apply"}
+          ],
+          "binding": {"kind": "local"},
+          "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]}
+        }
+      ]
     }
   ],
   "measures": {
     "domains": []
   },
   "omitted": [
+    {
+      "service": "AccountsService",
+      "method": "MintSessionDelegation",
+      "reason": "Bound to a verified Web Console session. Its delegation token must stay inside the authenticated bridge."
+    },
+    {
+      "service": "AccountsService",
+      "method": "VerifyDecision",
+      "reason": "Interactive decision proof is handled by the owner approval surface and must not be printed as a CLI result."
+    },
     {
       "service": "AccountsService",
       "method": "ExchangeMachinePrincipal",

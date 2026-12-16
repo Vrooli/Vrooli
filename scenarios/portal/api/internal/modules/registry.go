@@ -56,6 +56,8 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, searchH.Endpoints...)
 	out = append(out, surfacesH.Endpoints...)
 	out = append(out, surfacesH.ApplicationEndpoints...)
+	out = append(out, surfacesH.ApplicationPinEndpoints...)
+	out = append(out, surfacesH.DeviceAppEndpoints...)
 	out = append(out, surfacesH.DesktopEndpoints...)
 	out = append(out, surfacesH.OperatorEndpoints...)
 	return out
@@ -111,5 +113,6 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(integrationsH.Schema),
 		apidb.SchemaProviderFunc(messageH.Schema),
 		apidb.SchemaProviderFunc(searchH.Schema),
+		apidb.SchemaProviderFunc(surfacesH.ApplicationPinsSchema),
 	}
 }

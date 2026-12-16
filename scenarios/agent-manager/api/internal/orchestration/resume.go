@@ -158,6 +158,7 @@ func (o *Orchestrator) resumeFromFailedRun(ctx context.Context, req ResumeFromFa
 		if cfg.Features.BrowserCapability != nil {
 			capability := cfg.Features.BrowserCapability.Clone()
 			createReq.BrowserCapability = &capability
+			createReq.recoveringManagedBrowser = true
 		}
 		createReq.NetworkAccess, createReq.ExtraFlags = &cfg.NetworkAccess, cfg.ExtraFlags
 		createReq.ResultSpec, createReq.Until = cfg.ResultSpec, cfg.Until

@@ -724,7 +724,15 @@ The local owner IPC/proxy is implemented; configured X11 observation launch is n
 The API starts optional desktop owner provisioning/publication when
 `DEVICE_CONTROL_DESKTOP_OWNER_CONFIG` names a private JSON file. Its fields are
 `device_id`, `helper_config_path`, and `helper` (the helper configuration above,
-with `public_key` omitted). Set the lifecycle sidecar's
+with `public_key` omitted). For Portal access, pin the signed-in account using
+[Wayland desktop confirmation](../guides/portal-desktop-owner.md) or set
+`operator_subject` during provisioning. Without either, web admission is denied. Observation requires `device-control:read` and
+control additionally requires `device-control:write`. The owner checks the
+subject and token expiry independently of the local socket peer. On Wayland,
+set `helper.wayland_backend` to `gnome` or `kde` and omit `xauthority_file`.
+Keep compositor consent with the signed-in desktop user.
+
+Set the lifecycle sidecar's
 `DEVICE_CONTROL_DESKTOP_HELPER_CONFIG` to that `helper_config_path`. Configuration
 failures remain optional availability failures and retry every five seconds.
 API shutdown cancels publication before closing the database. The owner mounts
@@ -769,7 +777,7 @@ Portal can consume this projection with server-side
 in the surface descriptor. Live Portal catalog discovery is verified; opening
 and routing a desktop session from Portal remains unfinished.
 
-For a future browser-mediated caller, protected owner bootstrap can pin
+For browser-mediated access the protected owner bootstrap pins
 `operator_subject`. A forwarded `Authorization: Bearer` token must verify
 through the shared owneridentity validator, match that subject, and carry
 `device-control:read`; control Open/Act also require `device-control:write`.

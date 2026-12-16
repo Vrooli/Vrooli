@@ -351,7 +351,7 @@ func TestSync_PruneRemovesOrphanedOnly(t *testing.T) {
 	ingress := &fakeIngress{live: []config.IngressRule{
 		{Hostname: "agent-manager.example.invalid", Service: "http://localhost:21100"},
 		{Hostname: "orphan.example.invalid", Service: "http://localhost:2"}, // ledger MANAGED, route gone
-		{Hostname: "foreign.example.com", Service: "http://localhost:3"},   // UNMANAGED
+		{Hostname: "foreign.example.com", Service: "http://localhost:3"},    // UNMANAGED
 		{Service: "http_status:404"},
 	}}
 	ledger := newFakeLedger(config.LedgerEntry{Hostname: "orphan.example.invalid", Owner: config.OwnerManaged})
@@ -498,7 +498,7 @@ func TestGetDrift_ClassifiesDesiredLiveAndLedger(t *testing.T) {
 	}}
 	ingress := &fakeIngress{live: []config.IngressRule{
 		{Hostname: "agent-manager.example.invalid", Service: "http://localhost:21100"},
-		{Hostname: "foreign.example.com", Service: "http://localhost:1"}, // UNMANAGED
+		{Hostname: "foreign.example.com", Service: "http://localhost:1"},  // UNMANAGED
 		{Hostname: "kept.example.invalid", Service: "http://localhost:2"}, // IGNORED
 		{Service: "http_status:404"},
 	}}
@@ -878,4 +878,21 @@ func TestGetConfigState_ReportsLocalReadinessByDefault(t *testing.T) {
 	require.Equal(t, "missing", state.Readiness.CredentialSource)
 	require.NotEmpty(t, state.Readiness.LocalConfigPath)
 	require.ElementsMatch(t, []string{"CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_TUNNEL_ID", "CLOUDFLARE_API_TOKEN"}, state.Readiness.MissingFields)
+}
+
+func TestLeasePreviewDoesNotActivateOrAuthenticateDisabledRoute(t *testing.T) {
+	routes := &fakeRoutes{routes: []internalroutes.Route{route("web-console", 21233, false)}}
+	metadata := &fakeAccessMetadata{binding: config.AccessRuntimeBinding{TeamDomain: "https://team.example", Audience: "console"}}
+	svc := config.NewService(config.Deps{Repo: &fakeRepo{}, Routes: routes, AccessMetadata: metadata})
+	_, err := svc.GetAuthenticationBinding(context.Background(), "web-console", "")
+	require.Error(t, err)
+	binding, err := svc.PreviewLeaseBinding(context.Background(), "web-console")
+	require.NoError(t, err)
+	require.Equal(t, metadata.binding, binding)
+	require.False(t, routes.routes[0].Enabled)
+	_, err = svc.GetAuthenticationBinding(context.Background(), "web-console", "")
+	require.Error(t, err)
+	routes.routes = append(routes.routes, route("web-console", 21234, true))
+	_, err = svc.PreviewLeaseBinding(context.Background(), "web-console")
+	require.Error(t, err)
 }

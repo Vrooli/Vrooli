@@ -62,12 +62,12 @@ func (h *Handler) readBrowserCapabilityRequest(w http.ResponseWriter, r *http.Re
 		return "", "", nil, false
 	}
 	runID := verified.Claims.RunID
-	run, err := reader.GetRun(r.Context(), runID)
+	run, err := readBrowserRun(reader, r.Context(), runID)
 	if err != nil || run == nil || run.ID != runID || run.ResolvedConfig == nil || run.ResolvedConfig.Features.BrowserCapability == nil {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "browser_capability_not_enabled"})
 		return "", "", nil, false
 	}
-	capability := run.ResolvedConfig.Features.BrowserCapability.Clone()
+	capability := browsercapability.ForMode(run.ResolvedConfig.Features.BrowserCapability, browsercapability.ModeAttached).Clone()
 	grantReceipt := browserGrantReceipt(&capability)
 	if !capability.Enabled || grantReceipt == "" || strings.TrimSpace(r.Header.Get(browserGrantReceiptHeader)) != grantReceipt {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "browser_grant_mismatch"})
@@ -209,4 +209,18 @@ func requireBrowserTabConsentBroker(w http.ResponseWriter, r *http.Request) bool
 		return false
 	}
 	return true
+}
+
+// RegisterPrivateBrowserConsent is exclusively for the workspaceipc listener
+// that authenticates BAS. Run identity and grant checks remain in the handlers.
+func (h *Handler) RegisterPrivateBrowserConsent(mux *http.ServeMux) {
+	register := func(action string, handle http.HandlerFunc) {
+		mux.HandleFunc("POST /api/v1/browser/tab-consent/"+action, func(w http.ResponseWriter, r *http.Request) {
+			principal := requestidentity.Principal{Kind: requestidentity.ActorService, Subject: BrowserTabConsentBrokerServiceSubject, Verified: true, Scopes: []string{BrowserTabConsentBrokerScope}}
+			handle(w, r.WithContext(requestidentity.WithPrincipal(r.Context(), principal)))
+		})
+	}
+	register("issue", h.IssueBrowserTabConsent)
+	register("verify", h.VerifyBrowserTabConsent)
+	register("revoke", h.RevokeBrowserTabConsent)
 }

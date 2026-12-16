@@ -1013,7 +1013,7 @@ func withBridgeContextCaller(ctx context.Context, caller string) context.Context
 
 type bridgeNoopEvidence struct{}
 
-func (bridgeNoopEvidence) RecordBrowserSession(context.Context, string, sessionpermission.Backend, string, string) error {
+func (bridgeNoopEvidence) RecordBrowserSession(context.Context, string, sessionpermission.Backend, string, string, int64) error {
 	return nil
 }
 func (bridgeNoopEvidence) RecordBrowserAction(context.Context, string, sessionpermission.Backend, string, string, string) error {

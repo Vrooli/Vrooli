@@ -220,8 +220,9 @@ aspirational; they are not represented as machine-proven claims.
 ### Explicitly deferred scope
 
 Onboarding's manifest-to-Hub binding flow remains outside this scenario's shipped
-scope and is intentionally deferred. Integration Hub has an OpenRouter metadata
-pilot; Onboarding does not consume its bindings. Mobile tiers and credential lifecycle/recovery
+scope and is intentionally deferred. Integration Hub supports owner-scoped
+connections and explicit bindings; Onboarding does not consume its bindings.
+Mobile tiers and credential lifecycle/recovery
 operations remain owned by their accountable scenarios; onboarding now exposes
 their conditional manifest contracts and truthful readiness states, but native,
 remote, provider, and recovery qualification still require owner evidence.

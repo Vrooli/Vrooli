@@ -19,7 +19,7 @@ var ErrTrustedEvidenceUnavailable = errors.New("trusted browser evidence service
 // EvidenceRecorder forwards bounded browser lifecycle/action metadata to the
 // existing Agent Manager run transcript. It never receives page or input data.
 type EvidenceRecorder interface {
-	RecordBrowserSession(context.Context, string, sessionpermission.Backend, string, string) error
+	RecordBrowserSession(context.Context, string, sessionpermission.Backend, string, string, int64) error
 	RecordBrowserAction(context.Context, string, sessionpermission.Backend, string, string, string) error
 }
 
@@ -142,7 +142,7 @@ func (r *AgentManagerEvidenceRecorder) RecordClosedBrowserSession(ctx context.Co
 	return result, nil
 }
 
-func (r *AgentManagerEvidenceRecorder) RecordBrowserSession(ctx context.Context, sessionID string, backend sessionpermission.Backend, profileID, state string) error {
+func (r *AgentManagerEvidenceRecorder) RecordBrowserSession(ctx context.Context, sessionID string, backend sessionpermission.Backend, profileID, state string, actions int64) error {
 	if state != "opened" && state != "closed" {
 		return errors.New("browser session evidence state must be opened or closed")
 	}
@@ -150,7 +150,7 @@ func (r *AgentManagerEvidenceRecorder) RecordBrowserSession(ctx context.Context,
 	if err != nil {
 		return err
 	}
-	return r.record(ctx, map[string]any{"kind": "session", "session_id": sessionID, "mode": mode, "permission_profile": profileID, "state": state})
+	return r.record(ctx, map[string]any{"kind": "session", "session_id": sessionID, "mode": mode, "permission_profile": profileID, "state": state, "actions": actions})
 }
 
 func (r *AgentManagerEvidenceRecorder) RecordBrowserAction(ctx context.Context, sessionID string, backend sessionpermission.Backend, profileID, action, outcome string) error {

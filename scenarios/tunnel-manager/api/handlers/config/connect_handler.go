@@ -313,7 +313,16 @@ func (h *connectHandler) GetAccessStatus(ctx context.Context, _ *connect.Request
 }
 
 func (h *connectHandler) GetAuthenticationBinding(ctx context.Context, req *connect.Request[configv1.GetAuthenticationBindingRequest]) (*connect.Response[configv1.GetAuthenticationBindingResponse], error) {
-	binding, err := h.deps.Service.GetAuthenticationBinding(ctx, req.Msg.Scenario, req.Msg.Hostname)
+	var binding internalconfig.AccessRuntimeBinding
+	var err error
+	if req.Msg.PreviewLease {
+		if err := h.deps.Authorizer.Authorize(ctx, authz.OperationRoutesCreate, req.Header()); err != nil {
+			return nil, authz.ToConnectError(err)
+		}
+		binding, err = h.deps.Service.PreviewLeaseBinding(ctx, req.Msg.Scenario)
+	} else {
+		binding, err = h.deps.Service.GetAuthenticationBinding(ctx, req.Msg.Scenario, req.Msg.Hostname)
+	}
 	if err != nil {
 		h.deps.Logger.Printf("config.GetAuthenticationBinding: %v", err)
 		return nil, internalconfig.ToConnectError(err)

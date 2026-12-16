@@ -61,6 +61,7 @@ func (i *interceptor) authorize(ctx context.Context, header http.Header) (contex
 	if err != nil {
 		return nil, noop, denied
 	}
+	owned = context.WithValue(owned, verifiedAccountKey{}, principal)
 	owned = agentmanager.WithVerifiedCreateCaller(owned, token, principal, len(header.Values("X-Agent-Identity-Token")) != 0)
 	owned, cancel := context.WithDeadline(owned, principal.ExpiresAt)
 	return owned, cancel, nil
@@ -95,4 +96,12 @@ func (i *interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) co
 
 func (i *interceptor) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
 	return next
+}
+
+// VerifiedAccount returns only a human verified by this request's account interceptor.
+type verifiedAccountKey struct{}
+
+func VerifiedAccount(ctx context.Context) (identity.Principal, bool) {
+	p, ok := ctx.Value(verifiedAccountKey{}).(identity.Principal)
+	return p, ok && ctx.Err() == nil
 }

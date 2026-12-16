@@ -122,6 +122,10 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 	}
 	goal = strings.TrimSpace(goal)
 	expectSelected := strings.TrimSpace(assertions.SelectedControl)
+	exactSelection := goal == "select_visible_control"
+	if exactSelection && (expectSelected == "" || mode != AgentPlanningDirect || !directAgentSemanticGoalSafe(normalizeAgentMatchText(expectSelected))) {
+		return AgentRun{}, fmt.Errorf("select_visible_control requires direct planning and a permitted selected-control label")
+	}
 	expectForegroundPackage := strings.TrimSpace(assertions.ForegroundPackage)
 	expectScreenState := strings.TrimSpace(assertions.ScreenState)
 	if len(expectSelected) > 256 {
@@ -208,7 +212,7 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 		}
 	}
 	directPlan, hasTypedDirectRoute := directAgentGoalPlanForAssertion(goal, expectForegroundPackage, allowed)
-	minimalAgentState := hasTypedDirectRoute || mode == AgentPlanningDirect && directAgentSemanticLabelIntent(goal, allowed)
+	minimalAgentState := hasTypedDirectRoute || mode == AgentPlanningDirect && (exactSelection || directAgentSemanticLabelIntent(goal, allowed))
 	result := RunResult{RunID: uuid.NewString(), Disposition: "passed", Chapters: []Chapter{}}
 	appendChapter := func(id, disposition, message string) {
 		result.Chapters = append(result.Chapters, Chapter{ID: id, Title: "Agent " + id, Disposition: disposition, Message: message})
@@ -322,7 +326,7 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 				break
 			}
 			worldModel := internalflows.AgentWorld{Goal: goal, Capabilities: declaration.Capabilities, StepKinds: stepKinds, State: state, FrameAvailable: false, App: internalflows.AgentAppContext{ApplicationID: declaration.DeviceID, Revision: declaration.StrategyID}, Policy: policy, DPadNavigation: dpadEnabled}
-			needDirectSemanticLabels := mode == AgentPlanningDirect && directAgentSemanticLabelIntent(goal, allowed)
+			needDirectSemanticLabels := mode == AgentPlanningDirect && (exactSelection || directAgentSemanticLabelIntent(goal, allowed))
 			directRouteApplies := hasTypedDirectRoute && (iteration == 1 || navigationMemoryDisabledForRun)
 			wantSemantic := observationPlan.ObserveAccessibility
 			if !directRouteApplies && wantSemantic && (planner != nil || semanticOptions != nil || needDirectSemanticLabels) && declaration.Capabilities[strategy.CapSemanticTree].Status == strategy.StatusAvailable {
@@ -488,6 +492,24 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 			var replayedEdge *navigationmemory.Transition
 			replayedPathLength := 0
 			usedDirectRoute := false
+			if exactSelection {
+				// A missing or ambiguous label must never fall through to a guessed action.
+				semanticDecisionUsed = true
+				if iteration != 1 || worldModel.Semantics == nil || !allowed["semantic-target"] {
+					planningErr = fmt.Errorf("visible selection requires semantic input")
+				} else if label, ok := exactVisibleLabel(*worldModel.Semantics, expectSelected); ok {
+					expectSelected = label
+					if verifySelectedSemanticControl(worldModel.Semantics, label) == nil {
+						plan = internalflows.AgentPlan{GoalMet: true}
+					} else {
+						plan = internalflows.AgentPlan{StepKind: "semantic-target", Action: label}
+					}
+					usedDirectRoute = true
+					stageMetrics.DirectSemanticLabelMatches++
+				} else {
+					planningErr = fmt.Errorf("expected one visible actionable label")
+				}
+			}
 			if dpadExpectedFocus != "" {
 				if worldModel.Semantics != nil && focusedSemanticLabel(*worldModel.Semantics) == dpadExpectedFocus {
 					// A D-pad route is only a prediction from the prior snapshot.
@@ -1571,6 +1593,26 @@ func agentHasCompletedHome(history []internalflows.AgentHistory) bool {
 
 func isDirectHomeIntermediateStep(plan internalflows.AgentPlan, goal, expectedForeground string, hasTypedAssertion bool) bool {
 	return hasTypedAssertion && strings.TrimSpace(expectedForeground) != "" && plan.StepKind == "key" && fmt.Sprint(plan.Value) == "KEYCODE_HOME" && strings.Contains(normalizeAgentMatchText(goal), "home screen")
+}
+
+func exactVisibleLabel(snapshot strategy.SemanticSnapshot, target string) (string, bool) {
+	if snapshot.Truncated || strings.TrimSpace(target) == "" {
+		return "", false
+	}
+	match := ""
+	for _, e := range snapshot.Elements {
+		if !strings.EqualFold(strings.TrimSpace(e.Text), target) && !strings.EqualFold(strings.TrimSpace(e.Description), target) {
+			continue
+		}
+		if match != "" || !e.Enabled || (!e.Clickable && !e.Focusable) || e.Editable || e.Checked != nil || e.TextRedacted {
+			return "", false
+		}
+		match = strings.TrimSpace(e.Text)
+		if !strings.EqualFold(match, target) {
+			match = strings.TrimSpace(e.Description)
+		}
+	}
+	return match, match != ""
 }
 
 func directAgentSemanticLabelPlan(goal string, snapshot strategy.SemanticSnapshot, allowed map[string]bool) (internalflows.AgentPlan, bool) {

@@ -57,3 +57,18 @@ func TestContextImageResolverUsesOwnedOpaqueReferencesAndFreshRender(t *testing.
 	require.Error(t, err)
 	require.NoError(t, db.Close())
 }
+
+func TestContextImageResolverAllowsLegacyMessageWithoutAttachments(t *testing.T) {
+	service, db, _, _ := newMessageImageChat(t)
+	legacy, err := service.CreateChat(context.Background(), chat.CreateChatInput{Title: "local"})
+	require.NoError(t, err)
+	message, err := service.SendUserMessage(context.Background(), chat.SendMessageInput{ChatID: legacy.ID, Content: "hello"})
+	require.NoError(t, err)
+	renderer := &fakeContextRenderer{}
+	resolver := newContextImageResolver(service, renderer)
+	images, err := resolver.ResolveMessageImages(context.Background(), legacy.ID, message.ID)
+	require.NoError(t, err)
+	require.Empty(t, images)
+	require.Empty(t, renderer.ids)
+	require.NoError(t, db.Close())
+}

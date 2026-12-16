@@ -3,10 +3,8 @@ package surfaces
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -42,9 +40,6 @@ type DesktopHandler struct {
 
 func DesktopModule(socket string) module.Module {
 	h := &DesktopHandler{}
-	if strings.TrimSpace(socket) == "" {
-		socket = defaultDesktopOwnerSocket()
-	}
 	if filepath.IsAbs(socket) {
 		transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
@@ -57,23 +52,6 @@ func DesktopModule(socket string) module.Module {
 		handler.ServeHTTP(w, r)
 	})
 	return module.Module{Name: "desktop-sessions", Endpoints: DesktopEndpoints, Mount: func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: private}) }}
-}
-
-// defaultDesktopOwnerSocket keeps the local companion usable when the
-// lifecycle manager does not inject an override. XDG_RUNTIME_DIR can point at
-// the supervisor's uid in a managed process, so prefer the process uid when
-// the advertised socket is absent; callers can still supply an explicit path.
-func defaultDesktopOwnerSocket() string {
-	runtimeDir := strings.TrimSpace(os.Getenv("XDG_RUNTIME_DIR"))
-	if runtimeDir == "" || !fileExists(filepath.Join(runtimeDir, "vrooli-desktop-owner", "desktop-owner.sock")) {
-		runtimeDir = fmt.Sprintf("/run/user/%d", os.Getuid())
-	}
-	return filepath.Join(runtimeDir, "vrooli-desktop-owner", "desktop-owner.sock")
-}
-
-func fileExists(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && !info.IsDir()
 }
 
 // Only the caller's bearer reaches destination admission. Cookies, actor

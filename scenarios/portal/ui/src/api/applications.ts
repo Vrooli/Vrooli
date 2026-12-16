@@ -13,6 +13,11 @@ const LIFECYCLE_ACTION_TIMEOUT_MS = 180_000;
 
 export const listApplications = (signal?: AbortSignal) => catalog.listApplications({}, { signal });
 
+/** Vrooli's control plane reports stopped work as both `available` and `stopped`. */
+export function isApplicationStopped(runtimeState: string): boolean {
+  return runtimeState === "stopped" || runtimeState === "available";
+}
+
 export type ApplicationStartResult = { application: Application; outcome: string };
 
 export class ApplicationStartAuthenticationError extends Error {
@@ -109,14 +114,18 @@ function safeApplicationTarget(value: string, scenario: string, mode: Applicatio
     const isPrivateIPv4 = Boolean(octets && octets.every(value => value <= 255)
       && (first === 10 || first === 172 && second !== undefined && second >= 16 && second <= 31 || first === 192 && second === 168));
     const labels = currentHost.split(".");
-    const localTarget = isLoopback || !isPrivateIPv4 && labels.length < 3;
-    const expectedHost = isLoopback ? "localhost" : isPrivateIPv4 ? currentHost : labels.length >= 3 ? `${scenario}.${labels.slice(1).join(".")}` : "localhost";
-    const expectedProtocol = localTarget ? "http:" : "https:";
-    if (url.hostname.toLowerCase() !== expectedHost || url.protocol !== expectedProtocol) return null;
-    const explicitPort = Number(url.port);
-    if (localTarget || isPrivateIPv4) {
+    const privateLAN = isPrivateIPv4 || /^\[f[cd][0-9a-f]{2}:/u.test(currentHost);
+    // A remote browser's localhost is a different device. Only accept a
+    // port on the same LAN host, or a sibling HTTPS origin for a tunnel.
+    const portTarget = isLoopback || privateLAN;
+    if (!portTarget && (labels.length < 3 || octets || currentHost.includes(":"))) return null;
+    const expectedHost = isLoopback ? "localhost" : privateLAN ? currentHost : `${scenario}.${labels.slice(1).join(".")}`;
+    if (url.hostname.toLowerCase() !== expectedHost) return null;
+    if (portTarget) {
+      const explicitPort = Number(url.port);
+      if (url.protocol === "http:" && !isLoopback && window.location.protocol === "https:") return null;
       if (!url.port || explicitPort < 1024 || explicitPort > 65535) return null;
-    } else if (url.port) {
+    } else if (url.protocol !== "https:" || url.port) {
       return null;
     }
     return url.href;

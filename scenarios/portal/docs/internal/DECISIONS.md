@@ -1,5 +1,111 @@
 # Decisions — Portal
 
+## Private LAN TLS on the single UI gateway — 2026-12-15
+
+The secure-context requirement for TV microphone capture is met on the existing
+lifecycle `UI_PORT` without exposing a new listener or turning off certificate
+validation. The UI gateway binds HTTPS per non-loopback IPv4 address and plain
+HTTP only on loopback for host health checks/local owner components. Portal
+owns a private LAN CA and a short-lived server leaf under scenario data; the
+leaf rotates to match current LAN addresses while the CA public certificate is
+bundled as an Android trust anchor. Private keys never enter the repository or
+the APK. The TV client automatically upgrades its saved private-LAN HTTP
+fallback by probing `https://` on the same authority, then falls back to DNS-SD.
+This follows the earlier trusted-HTTPS gateway direction without adding a
+reverse proxy, global certificate bypass, public exposure, or host firewall
+changes.
+
+The TV remote microphone audio is not exposed to third-party apps by this
+platform: the Google TV Remote service exposes its decoded microphone stream to
+the system assistant through a `BIND_TV_REMOTE_SERVICE` protected bridge that
+the preinstalled assistant holds, while the TV's own microphone feature is
+false. Portal keeps using standard WebView audio capture and Audio Tools streaming
+STT/TTS for any real Android input device and reports silence honestly instead
+of faking capture. No privileged Google remote service binding or signature
+permission bypass is added.
+
+## Typed control-plane inventory and same-origin voice — 2026-12-15
+
+Portal API owns the application catalogue and lifecycle through the typed
+Connect `ScenarioControlPlaneService` client rather than spawning the Vrooli
+CLI. This keeps one failure boundary at the root API: a down root API is a
+typed upstream failure, not a hidden subprocess parse error, and warm catalogue
+requests avoid process-start cost. Discovery advertisements stay hints on the
+default-route private interface; authentication remains the configured Portal
+origin/origin checks.
+
+The TV shell polls the existing catalogue with bounded backoff while resumed,
+keeps the saved catalogue during reconnects and only reports errors after
+repeated failures, so brief root-API or Wi-Fi interruptions do not replace the
+Home screen with a false "not connected" state. `available` and `stopped` are
+both non-running runtime states in Portal UI; start/restart/stop stay owned by
+the authenticated Portal API lifecycle and the native shell only requests the
+same action when its secure signed-in connection is ready. On the plain HTTP
+fallback, native shows the HTTPS prerequisite instead of attempting an
+unauthenticated or insecure start.
+
+Portal speech uses the same-origin `/api/v1/portal/voice` Connect proxy to
+Audio Tools TTS and playback-event recording, so TV and browser clients do not
+need a build-time Audio Tools URL or cross-origin credentials. The proxy is
+authorized by the existing Portal voice auth mode; it does not bypass Audio
+Tools ownership.
+
+## TV voice overlay ownership — 2026-12-14
+
+Implement the Portal TV voice overlay in Portal's existing owners: the native
+`android-tv` shell owns `KEYCODE_VOICE_ASSIST` routing, the transparent WebView
+surface, runtime audio permission and Back/Escape lifecycle; Portal's React UI
+owns the hold-to-talk overlay, floating chat sidebar and use of the existing
+`portalVoice`/Audio Tools STT/TTS path; Portal's chat APIs remain the
+conversation owner. The native shell must not duplicate chat or voice UI in
+Java, and Device Control remains verification-only rather than a launcher
+runtime dependency. The overlay requires the exact configured HTTPS Portal
+origin because WebView audio capture needs a secure context; HTTP fallback
+leaves stock Assistant behavior. Do not add Compose, Rive or a new scenario for
+this surface. `KEYCODE_VOICE_ASSIST` delivery and remote-mic availability on
+the physical TV remain an explicit hardware gate; no Assistant-role or
+accessibility key-filter change is implied.
+
+The overlay WebView declares `MODIFY_AUDIO_SETTINGS` alongside `RECORD_AUDIO`
+because the physical TV could not select an input device without it. A soft
+microphone warning during an active capture must not end the held listening
+surface; the overlay stays in hold and reports that warning in the sidebar after
+release. Debug voice deep links deliver their down/up gesture before any
+dismissal so the debug route matches the physical key lifecycle. Portal's
+context-image resolver returns no images for legacy messages that have no
+context attachments; messages with attachments still require an authenticated
+account. No physical speech qualification is claimed from successful microphone
+track acquisition alone.
+
+The operator's physical remote assistant button sends Hisense/MediaTek IR key
+`4355` (`KEYCODE_IR_VOICE`) before Bluetooth pairing and triggers the system
+AutoPair hint; after pairing it sends standard `KEYCODE_VOICE_ASSIST` (`219`).
+Android routes `219` through the default assistant role before app key dispatch
+and `4355` through Portal's own key dispatch. Portal handles `4355` while a
+Portal surface is active, keeps the Voice remote pairing flow in
+`Settings > Portal > Voice remote`, and handles `219` through the exported
+`VoiceAssistActivity` (`android.intent.action.ASSIST`) trampoline. That
+trampoline opens `MainActivity` in the transparent voice overlay; the overlay
+starts a hold and uses VAD plus a bounded release because the system consumes
+the matching key-up edge.
+
+Android TV disables the generic `ROLE_ASSISTANT` request UI (`RequestRoleActivity`
+reports "Role is not requestable"), its Default apps -> Digital assistant app
+path crashes because `android.settings.VOICE_INPUT_SETTINGS` has no handler,
+and the specific `DefaultAppActivity` requires `MANAGE_ROLE_HOLDERS`. Vrooli
+setup therefore assigns the role with
+`adb shell cmd role add-role-holder --user 0 android.app.role.ASSISTANT <package>`.
+The Portal `Assistant button` setting defaults on. Turning it off disables
+Portal's own `VoiceAssistActivity` component, which makes RoleManager fall back
+to the default Google Assistant role automatically and restores native `219`
+handling (verified); turning it on re-enables Portal's component and requires
+Vrooli setup to reassign the role. Portal never changes another app's role,
+requests an accessibility key filter (the Home override service keeps
+`canRequestFilterKeyEvents="false"`), changes device policy, or scans Bluetooth
+devices; `BLUETOOTH_ADMIN` remains maxSdkVersion 30 only for the exported
+accessory pairing launch. System AutoPair's pairing hint is superseded by the
+operator's completed pairing and the launcher-owned Voice remote flow.
+
 ## Native interaction and unified libraries — 2026-10-23
 
 The operator replaces separate All apps/Favorites/TV-ready modes with one list

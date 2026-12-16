@@ -529,7 +529,7 @@ const onboarding = {
   integrations: {
     heading: "Integrations",
     deferred: "Integration setup is deferred",
-    intro: "Integration Hub currently supports an OpenRouter connection pilot. This step reports declared requirements as deferred; it does not look up Hub connections or create bindings.",
+    intro: "Integration Hub supports owner-managed connections. This step reports declared requirements as deferred; it does not look up Hub connections or create bindings.",
     required: "required",
     none: "No selected capability declares an external integration requirement.",
     readContract: "Read the integration contract",

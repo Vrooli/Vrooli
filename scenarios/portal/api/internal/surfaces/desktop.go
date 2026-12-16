@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -14,7 +16,25 @@ import (
 	"github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop/desktopv1connect"
 )
 
-// DesktopProvider uses an explicitly configured destination-owner Unix socket.
+// DesktopOwnerSocket resolves one endpoint at startup for both discovery and
+// account-authorized actions. Never substitute the separate Bridge companion
+// protocol or silently fall back from an invalid explicit override.
+func DesktopOwnerSocket() string {
+	if override := os.Getenv("PORTAL_DESKTOP_OWNER_SOCKET"); strings.TrimSpace(override) != "" {
+		return override
+	}
+	const directory = "vrooli-desktop-owner"
+	const name = "desktop-owner.sock"
+	if runtimeDir := strings.TrimSpace(os.Getenv("XDG_RUNTIME_DIR")); filepath.IsAbs(runtimeDir) {
+		path := filepath.Join(runtimeDir, directory, name)
+		if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSocket != 0 {
+			return path
+		}
+	}
+	return filepath.Join(fmt.Sprintf("/run/user/%d", os.Getuid()), directory, name)
+}
+
+// DesktopProvider uses the destination-owner Unix socket.
 // The socket stays server-side; neither a browser argument nor API-host identity
 // chooses the desktop. Describe grants no observation or control session.
 type DesktopProvider struct{ Socket string }

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	agentbrief "github.com/vrooli/agentbrief-go"
@@ -16,6 +17,7 @@ import (
 	"portal/internal/server"
 	internalsurfaces "portal/internal/surfaces"
 
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/schedule"
 
 	"github.com/vrooli/api-core/apihttp"
@@ -32,9 +34,11 @@ import (
 	messageH "portal/handlers/message"
 	searchH "portal/handlers/search"
 	surfacesH "portal/handlers/surfaces"
+	voiceH "portal/handlers/voice"
 	internalagentchat "portal/internal/agentchat"
 	internalbrief "portal/internal/brief"
 	internalchat "portal/internal/chat"
+	"portal/internal/voicesession"
 )
 
 func main() {
@@ -85,6 +89,12 @@ func main() {
 		Registry: integrationRegistry,
 		Clock:    clk,
 	})
+	authConfig, err := authn.FromEnvironment(os.Getenv)
+	if err != nil {
+		fatal("authentication configuration failed", err)
+	}
+	voiceMode := strings.TrimSpace(os.Getenv("VROOLI_AUTH_MODE"))
+	desktopSocket := internalsurfaces.DesktopOwnerSocket()
 	srv := server.New(
 		server.Deps{Clock: clk, Logger: runtimeLogger},
 		chatH.Module(db, clk),
@@ -94,10 +104,13 @@ func main() {
 		integrationsH.Module(integrationRegistry),
 		messageH.Module(db, clk, searchService, briefService, contextService),
 		searchH.Module(searchService),
-		surfacesH.Module(internalsurfaces.DefaultCatalog(clk.Now)),
+		surfacesH.Module(internalsurfaces.DefaultCatalog(clk.Now, desktopSocket)),
 		surfacesH.ApplicationsModule(internalsurfaces.DefaultApplications()),
-		surfacesH.DesktopModule(os.Getenv("PORTAL_DESKTOP_OWNER_SOCKET")),
-		surfacesH.OperatorModule(),
+		surfacesH.ApplicationPinsModule(db, clk),
+		surfacesH.DeviceAppsModule(),
+		surfacesH.DesktopModule(desktopSocket),
+		surfacesH.OperatorModule(voiceMode),
+		voiceH.Module(voiceMode, voicesession.WithCookie(authConfig, voicesession.Authenticator())),
 	)
 
 	// Top-level mux that mounts the API handler plus, when in development

@@ -47,7 +47,7 @@ func TestHarnessTaskMapsOnlyTypedBrokerActions(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if instruction.Action == nil || instruction.Action.Type != test.wantType || targetURL != test.wantURL {
+			if instruction.NodeID == "" || instruction.Action == nil || instruction.Action.Type != test.wantType || targetURL != test.wantURL {
 				t.Fatalf("instruction=%+v target=%q", instruction, targetURL)
 			}
 			if test.request.Ref != "" {

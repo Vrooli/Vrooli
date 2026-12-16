@@ -153,6 +153,8 @@ CREATE INDEX IF NOT EXISTS idx_runs_import_session ON runs(import_source_session
 CREATE INDEX IF NOT EXISTS idx_runs_status_created_at_id ON runs(status, created_at DESC, id DESC);
 -- The reconciler resolves web-console sessions back to their runs.
 CREATE INDEX IF NOT EXISTS idx_runs_web_console_session ON runs(web_console_session_id) WHERE web_console_session_id <> '';
+-- Live token verification runs on each browser input, including pointer motion.
+CREATE INDEX IF NOT EXISTS idx_runs_identity_token_hash ON runs(identity_token_hash) WHERE identity_token_hash IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_runs_identity_renewal_anchor ON runs(identity_renewal_anchor_hash) WHERE identity_renewal_anchor_hash <> '';
 -- ============================================================================
 -- Run Checkpoints - For resumption after interruption

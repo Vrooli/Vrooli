@@ -103,3 +103,21 @@ it("normalizes the catalog owner's failed-precondition availability response", a
   await expect(resolveApplication("notes")).rejects.toBeInstanceOf(ApplicationTargetUnavailableError);
   await expect(resolveApplication("notes")).rejects.toHaveProperty("scenario", "notes");
 });
+
+it.each([
+  ["http://192.168.1.2:24965", "http://192.168.1.2:21233/", true],
+  ["https://192.168.1.2:24965", "http://192.168.1.2:21233/", false],
+  ["http://[fd00::2]:24965", "http://[fd00::2]:21233/", true],
+  ["http://10.1.1.2:24965", "http://10.1.1.3:21233/", false],
+  ["http://portal.local:24965", "http://localhost:21233/", false],
+  ["https://portal.example.test", "https://notes.example.test/", true],
+  ["https://portal.example.test", "http://notes.example.test/", false],
+])("checks the invoking origin %s before accepting %s", (origin, url, accepted) => {
+  vi.stubGlobal("location", new URL(origin));
+  try {
+    const application = create(ApplicationSchema, { scenario: "notes", label: "Notes" });
+    expect(Boolean(validateApplicationTarget({ application, url }))).toBe(accepted);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

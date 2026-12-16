@@ -9,8 +9,10 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/vrooli/api-core/principalrole"
+	"github.com/vrooli/api-core/workspaceipc"
 	"github.com/vrooli/browser-automation-studio/internal/sessionpermission"
 )
 
@@ -35,6 +37,11 @@ type AgentManagerTabConsentAuthority struct {
 	RunContext    *AgentManagerRunContext
 	ServiceTokens BrowserEvidenceTokenSource
 	Client        *http.Client
+	private       *http.Client
+}
+
+func NewAgentManagerTabConsentAuthority(run *AgentManagerRunContext, tokens BrowserEvidenceTokenSource) *AgentManagerTabConsentAuthority {
+	return &AgentManagerTabConsentAuthority{RunContext: run, ServiceTokens: tokens, private: workspaceipc.PrivateClient("agent-manager", "browser-automation-studio", 8*time.Second)}
 }
 
 func (a *AgentManagerTabConsentAuthority) IssueBrowserTabConsent(ctx context.Context, consent TabConsentRequest) (string, error) {
@@ -87,15 +94,23 @@ func (a *AgentManagerTabConsentAuthority) call(ctx context.Context, credentials 
 	if a == nil || a.RunContext == nil {
 		return nil, errors.New("Agent Manager tab consent authority is unavailable")
 	}
-	endpoint, defaultClient, err := a.RunContext.endpoint(path)
-	if err != nil {
-		return nil, err
+	client, target := a.private, workspaceipc.BaseURL+path
+	if client == nil {
+		endpoint, defaultClient, err := a.RunContext.endpoint(path)
+		if err != nil {
+			return nil, err
+		}
+		target = endpoint.String()
+		client = a.Client
+		if client == nil {
+			client = defaultClient
+		}
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint.String(), bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
@@ -103,20 +118,18 @@ func (a *AgentManagerTabConsentAuthority) call(ctx context.Context, credentials 
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("X-Agent-Identity-Token", credentials.identityToken)
 	req.Header.Set("X-Vrooli-Browser-Grant-Receipt", credentials.grantReceipt)
-	if a.ServiceTokens == nil {
-		return nil, ErrTabConsentServiceUnavailable
-	}
-	serviceToken, err := a.ServiceTokens.Token(ctx)
-	if err != nil || strings.TrimSpace(serviceToken) == "" {
-		if err == nil {
-			err = errors.New("service identity returned an empty token")
+	if a.private == nil {
+		if a.ServiceTokens == nil {
+			return nil, ErrTabConsentServiceUnavailable
 		}
-		return nil, fmt.Errorf("resolve BAS selected-tab consent service identity: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+serviceToken)
-	client := a.Client
-	if client == nil {
-		client = defaultClient
+		serviceToken, err := a.ServiceTokens.Token(ctx)
+		if err != nil || strings.TrimSpace(serviceToken) == "" {
+			if err == nil {
+				err = errors.New("service identity returned an empty token")
+			}
+			return nil, fmt.Errorf("resolve BAS selected-tab consent service identity: %w", err)
+		}
+		req.Header.Set("Authorization", "Bearer "+serviceToken)
 	}
 	resp, err := client.Do(req)
 	if err != nil {

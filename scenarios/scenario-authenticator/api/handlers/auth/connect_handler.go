@@ -75,6 +75,23 @@ func (h *connectHandler) Login(ctx context.Context, req *connect.Request[account
 	return response, nil
 }
 
+func (h *connectHandler) VerifyDecision(ctx context.Context, req *connect.Request[accountsv1.VerifyDecisionRequest]) (*connect.Response[accountsv1.VerifyDecisionResponse], error) {
+	credentials := req.Msg.GetCredentials()
+	if credentials == nil {
+		return nil, h.toConnectErr("VerifyDecision", accounts.InvalidInputError{Msg: "credentials are required"})
+	}
+	result, err := h.deps.Service.VerifyDecision(ctx, accounts.LoginParams{
+		Email: credentials.GetEmail(), Password: credentials.GetPassword(), Realm: credentials.GetRealm(),
+		TOTPCode: credentials.GetTotpCode(), RecoveryCode: credentials.GetRecoveryCode(), MFAChallenge: credentials.GetMfaChallenge(),
+	}, req.Msg.GetDecisionDigest(), metaFrom(req))
+	if err != nil {
+		return nil, h.toConnectErr("VerifyDecision", err)
+	}
+	return connect.NewResponse(&accountsv1.VerifyDecisionResponse{
+		Proof: result.AccessToken, MfaRequired: result.MFARequired, MfaChallenge: result.MFAChallenge,
+	}), nil
+}
+
 func (h *connectHandler) ChangePassword(ctx context.Context, req *connect.Request[accountsv1.ChangePasswordRequest]) (*connect.Response[accountsv1.ChangePasswordResponse], error) {
 	revoked, err := h.deps.Service.ChangePassword(ctx, req.Msg.GetAccessToken(), req.Msg.GetCurrentPassword(), req.Msg.GetNewPassword(), metaFrom(req))
 	if err != nil {
@@ -243,7 +260,14 @@ func (h *connectHandler) MintSessionDelegation(ctx context.Context, req *connect
 // failures collapse to a single code+message (anti-enumeration); unexpected
 // errors are logged and surfaced as Internal without leaking detail.
 func (h *connectHandler) toConnectErr(op string, err error) error {
+	var limited *accounts.ExchangeRateLimitedError
 	switch {
+	case errors.As(err, &limited):
+		result := connect.NewError(connect.CodeResourceExhausted, limited)
+		result.Meta().Set("Retry-After", strconv.Itoa(int((limited.RetryAfter+time.Second-1)/time.Second)))
+		return result
+	case errors.Is(err, accounts.ErrRefreshUnavailable), errors.Is(err, accounts.ErrExchangeLimitUnavailable):
+		return connect.NewError(connect.CodeUnavailable, errors.New("authentication state unavailable"))
 	case errors.Is(err, accounts.ErrEmailTaken):
 		return connect.NewError(connect.CodeAlreadyExists, errors.New("email already registered"))
 	case errors.Is(err, accounts.ErrInvalidCredentials):

@@ -46,7 +46,7 @@ class MockSocket {
     const message = JSON.parse(raw);
     this.sent.push(message);
     if (message.type === 'lease') {
-      setImmediate(() => this.emit('message', { data: JSON.stringify({ type: 'lease_accepted' }) }));
+      setImmediate(() => this.emit('message', { data: JSON.stringify({ type: this.challenge ? 'reconnect_required' : 'lease_accepted' }) }));
     }
   }
 
@@ -63,9 +63,9 @@ class MockSocket {
 
 function createHarness(options = {}) {
   let now = Date.now();
-  let runtimeListener;
+  let runtimeListener, externalListener, alarmListener, pending;
   let updatedListener;
-  let activatedListener;
+  let activatedListener, removedListener;
   let queryOverride = null;
   let scriptCalls = 0;
   let managementCalls = 0;
@@ -100,12 +100,17 @@ function createHarness(options = {}) {
   };
 
   const chrome = {
+    storage: { session: { async get() { return { pending }; }, async set(values) { pending = values.pending; }, async remove() { pending = undefined; } } },
+    alarms: { async create() {}, onAlarm: { addListener(listener) { alarmListener = listener; } } },
     runtime: {
       id: 'bridge-extension',
+      onMessageExternal: { addListener(listener) { externalListener = listener; } },
       onMessage: { addListener(listener) { runtimeListener = listener; } },
     },
     tabs: {
       onUpdated: { addListener(listener) { updatedListener = listener; } },
+      onRemoved: { addListener(listener) { removedListener = listener; } },
+      async get(id) { assert.equal(id, tab.id); return { ...tab }; },
       onActivated: { addListener(listener) { activatedListener = listener; } },
       async query() {
         if (queryOverride) return queryOverride();
@@ -124,6 +129,10 @@ function createHarness(options = {}) {
     },
     scripting: {
       async executeScript(options) {
+        if (options.func.toString().includes('location.origin')) {
+          assert.equal(options.target.tabId, tab.id);
+          return [{ documentId: 'doc', result: new URL(tab.url).origin }];
+        }
         scriptCalls += 1;
         scriptTargets.push(options.target?.tabId);
         return [{ result: { ok: true, title: 'Public page', url: tab.url, text: 'ok' } }];
@@ -133,7 +142,7 @@ function createHarness(options = {}) {
       managementCalls += 1;
       return typeof options.inventory === 'function' ? options.inventory() : (options.inventory || []);
     } },
-    permissions: { async request() { return true; } },
+    permissions: { async request() { return options.permission !== false; } },
     cookies: {
       async set() { cookieWriteCalls += 1; return { value: signInState.sessionCookie }; },
       async remove() { cookieWriteCalls += 1; return { value: signInState.sessionCookie }; },
@@ -142,6 +151,7 @@ function createHarness(options = {}) {
   class TrackedSocket extends MockSocket {
     constructor(url, protocols) {
       super(url, protocols);
+      this.challenge = options.challenge && !sockets.length;
       sockets.push(this);
     }
   }
@@ -166,10 +176,10 @@ function createHarness(options = {}) {
     return new Promise(resolve => runtimeListener(payload, {}, resolve));
   }
 
-  async function pair() {
+  async function pair(background = false) {
     const result = await message({
       type: 'PAIR_SELECTED_TAB', origin: 'http://localhost:9000', pairingCode: 'one-time-code',
-      tabId: tab.id, tabURL: tab.url, tabTitle: 'Public page',
+      background, tabId: tab.id, tabURL: tab.url, tabTitle: 'Public page',
     });
     assert.equal(result.error, undefined, result.error);
     return sockets.at(-1);
@@ -177,6 +187,9 @@ function createHarness(options = {}) {
 
   return {
     chrome,
+    external(payload, sender) { return new Promise(resolve => { if (!externalListener(payload, sender, resolve)) resolve(undefined); }); },
+    expire() { alarmListener({ name: "pending" }); },
+    isAllowed: sandbox.isAllowed,
     get sockets() { return sockets; },
     get grantCount() { return grantNumber; },
     get scriptCalls() { return scriptCalls; },
@@ -193,9 +206,11 @@ function createHarness(options = {}) {
     set now(value) { now = value; },
     setQueryOverride(callback) { queryOverride = callback; },
     pair,
+    message,
     async revoke() { return message({ type: 'REVOKE_SELECTED_TAB' }); },
     async compete() { return message({ type: 'PAIR_SELECTED_TAB', origin: 'http://localhost:9000', pairingCode: 'second-run', tabId: tab.id, tabURL: tab.url, tabTitle: 'Public page' }); },
     sendScopeEscape() { updatedListener(tab.id, { url: 'https://example.test/private/secret' }); },
+    removeTab(id) { removedListener(id); },
     sendActivation(tabId) { activatedListener({ tabId }); },
   };
 }
@@ -225,7 +240,7 @@ test('temporary socket loss reconnects the same lease within its expiry', async 
   }
   assert.equal(reconnected.readyState, MockSocket.OPEN);
   assert.equal(h.grantCount, 1, 'reconnect must not mint a second browser grant');
-  assert.deepEqual(reconnected.sent[0], { type: 'lease', lease_receipt: 'lease-1' });
+  assert.deepEqual(reconnected.sent[0], { type: 'lease', lease_receipt: 'lease-1', tab_id: '9', document_id: 'doc', origin: 'https://example.test' });
   await h.revoke();
   assert.equal(reconnected.readyState, 3);
 });
@@ -367,4 +382,112 @@ test('handoff and broker revoke block later input while preserving other tabs an
   assert.equal(h.cookieWriteCalls, 0);
   assert.deepEqual(h.otherTabState, originalOtherTab, 'unrelated tab state must remain intact');
   assert.deepEqual(h.signInState, originalSignInState, 'sign-in state must remain intact');
+});
+
+test('preview targets the approved tab and drops a frame on tab switch', async () => {
+  const h = createHarness();
+  const socket = await h.pair();
+  const targets = [];
+  h.chrome.offscreen = { async hasDocument() { return true; }, async closeDocument() {} };
+  h.chrome.tabCapture = { async getMediaStreamId({ targetTabId }) { targets.push(targetTabId); return 'stream'; } };
+  h.chrome.runtime.sendMessage = async () => ({ data: 'frame' });
+  socket.serverSend({ type: 'preview', request_id: 'one' });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(socket.sent.at(-1).selected_tab.screenshot.data, 'frame');
+  h.chrome.runtime.sendMessage = async () => {
+    h.setQueryOverride(async () => [h.otherTabState]);
+    return { data: 'discard' };
+  };
+  socket.serverSend({ type: 'preview', request_id: 'two' });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(targets, [9, 9]);
+  assert.equal(socket.sent.filter(m => m.type === 'previewed').length, 1);
+  await h.revoke();
+});
+
+test('switching tabs stops the default share', async () => {
+  const h = createHarness();
+  const socket = await h.pair();
+  h.sendActivation(10);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(socket.readyState, 3);
+});
+
+test('background opt-in stays pinned to the original tab until closed', async () => {
+  const h = createHarness();
+  const socket = await h.pair(true);
+  h.setQueryOverride(async () => [h.otherTabState]);
+  h.sendActivation(10);
+  socket.serverSend({ type: 'scope_check', request_id: 'pinned' });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(socket.sent.find(msg => msg.request_id === 'pinned')?.url, 'https://example.test/public/start');
+  h.removeTab(9);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(socket.readyState, 3);
+});
+
+test('pair confirms the same document on a second socket when challenged', async () => {
+  const h = createHarness({ challenge: true });
+  const second = await h.pair();
+  assert.equal(h.sockets.length, 2);
+  assert.equal(h.sockets[0].readyState, 3);
+  assert.deepEqual(second.sent[0], h.sockets[0].sent[0]);
+  second.serverSend({ type: 'revoke' });
+});
+
+test('declining the Chrome prompt leaves the pairing code unused', async () => {
+  const h = createHarness({ permission: false });
+  const reply = await h.message({
+    type: 'PAIR_SELECTED_TAB', origin: 'http://localhost:9000', pairingCode: 'one-time-code',
+    tabId: 9, tabURL: 'https://example.test/public/start',
+  });
+  assert.match(reply.error, /permission was not granted/);
+  assert.equal(h.grantCount, 0);
+  assert.equal(h.sockets.length, 0);
+});
+
+test('matches the granted origin and port exactly unless the owner granted wildcard hosts', () => {
+  const { isAllowed } = createHarness();
+  const check = (pattern, url) => isAllowed({ url_allow: [pattern] }, url);
+  assert.equal(check('http://*/*', 'http://127.0.0.1:37961/'), true);
+  assert.equal(check('https://*/*', 'http://example.org/'), false);
+  assert.equal(check('https://example.org/*', 'https://example.org:8443/'), false);
+  assert.equal(check('https://example.org:8443/*', 'https://example.org:8443/'), true);
+  assert.equal(check('https://*:443/*', 'https://example.org:8443/'), false);
+});
+
+test('popup can recover sharing status after Chrome closes it for permission approval', async () => {
+  const h = createHarness();
+  const status = () => h.message({ type: 'SELECTED_TAB_STATUS' });
+  assert.equal((await status()).sharing, false);
+  await h.pair();
+  assert.equal((await status()).connected, true);
+  assert.deepEqual(Object.keys(await status()).sort(), ['connected', 'expiresAt', 'sharing']);
+  await h.revoke();
+  assert.equal((await status()).sharing, false);
+});
+
+test('only top-level local apps can prepare a short-lived request, never start sharing', async () => {
+  const h = createHarness();
+  const sender = { frameId: 0, tab: {}, origin: 'http://localhost:8000', url: 'http://localhost:8000/app' };
+  const request = { type: 'VROOLI_BRIDGE_PREPARE', pairing_code: 'abc', bridge_origin: 'http://localhost:9000', expires_at: new Date(h.now + 5000).toISOString() };
+  assert.equal(await h.external(request, { ...sender, frameId: 1 }), undefined);
+  assert.equal(await h.external(request, { ...sender, origin: 'https://example.com', url: 'https://example.com/' }), undefined);
+  assert.equal((await h.external({ ...request, bridge_origin: 'https://example.com' }, sender)).ok, false);
+  assert.equal((await h.external(request, sender)).ok, true);
+  assert.equal((await h.external({ ...request, pairing_code: 'xyz' }, sender)).ok, false);
+  assert.equal(h.grantCount, 0);
+  h.now += 6000;
+  h.expire();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal((await h.chrome.storage.session.get()).pending, undefined);
+  assert.equal((await h.external(request, sender)).ok, false);
+  const next = { ...request, expires_at: new Date(h.now + 5000).toISOString() };
+  assert.equal((await h.external(next, sender)).ok, true);
+  try {
+    const result = await h.message({ type: 'PAIR_SELECTED_TAB', prepared: true, source: sender.origin, origin: next.bridge_origin, pairingCode: 'abc', expiresAt: Date.parse(next.expires_at), tabId: h.tabState.id, tabURL: h.tabState.url });
+    assert.equal(result.ok, true);
+    assert.equal((await h.chrome.storage.session.get()).pending, undefined);
+    assert.equal((await h.external(next, sender)).ok, false);
+  } finally { await h.revoke(); }
 });

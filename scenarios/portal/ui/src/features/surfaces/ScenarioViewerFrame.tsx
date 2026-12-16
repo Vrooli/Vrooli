@@ -1,3 +1,4 @@
+import { ComposerTarget } from "../voice/composerTarget";
 import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
@@ -92,6 +93,7 @@ type Props = {
   shadowAvailable?: boolean;
   className?: string;
   onClose?: () => void;
+  onComposerTarget?: (target: ComposerTarget | null) => void;
   compact?: boolean;
   onTargetChange?: (target: ApplicationTarget) => void;
   pinned?: boolean;
@@ -160,7 +162,7 @@ function inspectSummary(value: unknown): InspectSummary | null {
 
 /** Real owner UI on a distinct origin. Its bridge accepts only owner-origin
  * messages from the current frame and has no native or top-level privileges. */
-export function ScenarioViewerFrame({ scenario, src, title, variant = "live", shadowAvailable = false, className = "", onClose, compact = false, onTargetChange, pinned = false, pinDisabled = false, onTogglePin }: Props) {
+export function ScenarioViewerFrame({ scenario, src, title, variant = "live", shadowAvailable = false, className = "", onClose, onComposerTarget, compact = false, onTargetChange, pinned = false, pinDisabled = false, onTogglePin }: Props) {
   const { t } = useTranslation();
   const access = useChatAccess();
   const frame = useRef<HTMLIFrameElement | null>(null);
@@ -207,6 +209,20 @@ export function ScenarioViewerFrame({ scenario, src, title, variant = "live", sh
   const bridgeHandshakeTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const frameLoadTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const expectedOrigin = expected?.origin ?? "";
+  useEffect(() => {
+    const child = frame.current?.contentWindow;
+    if (!child || !bridgeReady || !expectedOrigin || failed || !onComposerTarget) return;
+    // A voice launch has no preceding scroll gesture. Bring the live owner
+    // into view before asking its editor to focus or displaying a draft.
+    frame.current?.scrollIntoView?.({ block: "nearest" });
+    const target = new ComposerTarget(child, expectedOrigin);
+    onComposerTarget(target);
+    return () => {
+      target.dispose();
+      onComposerTarget(null);
+    };
+  }, [bridgeReady, expectedOrigin, failed, onComposerTarget, bridgeNonce]);
+
   const pendingLogRequest = useRef("");
   const logStreamRequest = useRef("");
   const pendingPingTs = useRef(0);
@@ -562,12 +578,14 @@ export function ScenarioViewerFrame({ scenario, src, title, variant = "live", sh
       src={expected.href}
       className={`min-h-72 w-full flex-1 rounded border border-app-border ${compact ? "min-h-48" : "min-h-[480px]"}`}
       sandbox="allow-forms allow-scripts allow-same-origin"
+      allow={scenario === "web-console" && onComposerTarget ? `focus-without-user-activation ${expectedOrigin}` : undefined}
       // Owner bridges bind to the exact parent origin from document.referrer.
       // Origin policy shares only Portal's origin, not its route or query.
       referrerPolicy="origin"
       onLoad={() => {
         if (frameLoadTimeout.current) clearTimeout(frameLoadTimeout.current);
         frameLoadTimeout.current = null;
+        setBridgeReady(false);
         const ts = Date.now();
         pendingPingTs.current = ts;
         post({ v: 1, t: "PING", ts });

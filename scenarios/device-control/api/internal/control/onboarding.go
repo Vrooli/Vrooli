@@ -33,14 +33,25 @@ func (s *Service) Onboarding(kind string) []map[string]string {
 			map[string]string{"id": "remote-pairing", "prerequisite": "The owner has opened the Android TV Remote pairing prompt and has its six-character hexadecimal code.", "owner": "owner", "status": "unavailable", "next_action": "Open the pairing prompt on the television, then run device pair with the displayed six-character hexadecimal code."},
 			map[string]string{"id": "paired-transport", "prerequisite": "The Android TV Remote certificate is stored in the credential authority and reconnects.", "owner": "scenario", "status": "unavailable", "next_action": "Complete pairing once; subsequent discovery should show the remote as paired."})
 	}
-	if kind == "ios" {
-		return append(common, map[string]string{"id": "xcode", "prerequisite": "Xcode and the requested simulator runtime are installed on a macOS node.", "owner": "owner", "status": "unavailable", "next_action": "Install Xcode and an iOS Simulator runtime."}, map[string]string{"id": "device-trust", "prerequisite": "The iPhone is attached and trusted.", "owner": "owner", "status": "unavailable", "next_action": "Connect the iPhone to the macOS node and tap Trust."})
+	switch kind {
+	case "ios-simulator":
+		return []map[string]string{{"id": "ios-simctl", "prerequisite": "The selected iOS Simulator is booted and supports screenshots and URL navigation.", "owner": "owner", "status": strategy.StatusUnavailable, "next_action": "Run scenario-to-ios ios targets, then select a booted simulator with IOS_SIMULATOR_UDID on the macOS Device Control host."}}
+	case "ios":
+		return []map[string]string{{"id": "ios-xcuitest", "prerequisite": "A trusted physical iPhone has a signed WebDriverAgent and a semantic control adapter.", "owner": "owner", "status": strategy.StatusUnavailable, "next_action": "Connect the iPhone to a trusted Mac and check the ios-xcuitest strategy. Physical control is unavailable until the adapter is connected."}}
 	}
 	return append(common, map[string]string{"id": "kind", "prerequisite": "A supported device kind is selected.", "owner": "owner", "status": "unavailable", "next_action": "Select a supported onboarding kind."})
 }
 
 func (s *Service) OnboardingLive(ctx context.Context, kind string) []map[string]string {
 	rungs := s.Onboarding(kind)
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "ios-simulator":
+		s.probeAppleTarget(ctx, rungs[0], strategy.CapScreenshot, strategy.CapInput)
+		return rungs
+	case "ios":
+		s.probeAppleTarget(ctx, rungs[0], strategy.CapSemanticTree)
+		return rungs
+	}
 	if strings.ToLower(strings.TrimSpace(kind)) == "google-tv" || strings.ToLower(strings.TrimSpace(kind)) == "googletv" {
 		services, err := s.DiscoverLAN(ctx)
 		return applyGoogleTVOnboardingProbe(rungs, services, err)
@@ -343,4 +354,41 @@ var androidUSBVendorIDs = map[string]bool{
 	"2a45:": true, // Meizu
 	"2a70:": true, // OnePlus
 	"2d95:": true, // Vivo
+}
+
+// A registered host or installed runtime alone does not prove that this
+// Device Control instance can operate the selected Apple target.
+func (s *Service) probeAppleTarget(ctx context.Context, rung map[string]string, required ...string) {
+	if s.registry == nil {
+		return
+	}
+	adapter, ok := s.registry.Get(rung["id"])
+	if !ok {
+		return
+	}
+	d, err := adapter.Describe(ctx)
+	if err != nil || d.StrategyID != rung["id"] {
+		return
+	}
+	if d.Status == strategy.StatusUnsupported {
+		rung["status"] = strategy.StatusUnsupported
+		return
+	}
+	if d.Status != strategy.StatusAvailable {
+		if len(d.NextActions) > 0 {
+			rung["next_action"] = strings.Join(d.NextActions, " ")
+		}
+		return
+	}
+	for _, name := range required {
+		cap := d.Capabilities[name]
+		if cap.Status != strategy.StatusAvailable {
+			if cap.NextAction != "" {
+				rung["next_action"] = cap.NextAction
+			}
+			return
+		}
+	}
+	rung["status"] = strategy.StatusAvailable
+	rung["next_action"] = "No action required."
 }

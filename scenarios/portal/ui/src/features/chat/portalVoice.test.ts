@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/require-await, @typescript-eslint/no-extraneous-class */
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
+import { TranscribeStreamEventSchema, TranscribeStreamRequestSchema, type TranscribeStreamEvent } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -21,14 +23,15 @@ mocks.createClient.mockReturnValue(mocks.client);
 vi.mock("@connectrpc/connect", () => ({ createClient: mocks.createClient }));
 vi.mock("@connectrpc/connect-web", () => ({ createConnectTransport: mocks.createTransport }));
 vi.mock("@vrooli/audio-capture-browser", async () => {
-  const { openConnectVoiceStream } = await import("../../../../../../packages/audio-capture-browser/src/connectVoiceTransport");
+  const { openWebSocketVoiceStream } = await import("../../../../../../packages/audio-capture-browser/src/webSocketVoiceTransport");
   return {
     PcmVoiceStreamProvider: class {},
+    UnaryWhisperProvider: class {},
     PassiveListener: class {},
     bytesToFeatures: mocks.bytesToFeatures,
     createAudioFilterChain: mocks.createAudioFilterChain,
     createWakeWordEngine: mocks.createWakeWordEngine,
-    openConnectVoiceStream,
+    openWebSocketVoiceStream,
     playRecordingFaultCue: vi.fn(),
     playRecordingStartCue: vi.fn(),
     playRecordingStopCue: vi.fn(),
@@ -38,6 +41,41 @@ vi.mock("@vrooli/audio-capture-browser", async () => {
 
 import { createPortalSpeechRuntime, createPortalVoiceServices } from "./portalVoice";
 import type { VoiceTransport } from "@vrooli/audio-capture-browser";
+
+class FakeWebSocket {
+  static readonly OPEN = 1;
+  static readonly CLOSED = 3;
+  static instances: FakeWebSocket[] = [];
+  readonly url: string;
+  readyState = 0;
+  binaryType = "blob";
+  bufferedAmount = 0;
+  sent: Uint8Array[] = [];
+  onopen: ((event: Event) => void) | null = null;
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
+  onclose: ((event: CloseEvent) => void) | null = null;
+  constructor(url: string) {
+    this.url = url;
+    FakeWebSocket.instances.push(this);
+    queueMicrotask(() => {
+      if (this.readyState !== 0) return;
+      this.readyState = FakeWebSocket.OPEN;
+      this.onopen?.(new Event("open"));
+    });
+  }
+  send(data: Uint8Array) { this.sent.push(data); }
+  close(code = 1000, reason = "") {
+    if (this.readyState === FakeWebSocket.CLOSED) return;
+    this.readyState = FakeWebSocket.CLOSED;
+    this.onclose?.({ code, reason } as CloseEvent);
+  }
+  receive(event: TranscribeStreamEvent) {
+    const bytes = toBinary(TranscribeStreamEventSchema, event);
+    const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    this.onmessage?.({ data } as MessageEvent);
+  }
+}
 
 describe("portal voice services", () => {
   beforeEach(() => {
@@ -99,7 +137,10 @@ describe("portal voice services", () => {
     const voice = createPortalVoiceServices("https://audio.example/");
     const blobTypes = ["audio/wav", "audio/ogg", "audio/mpeg", "audio/flac", "audio/webm"];
 
+    await expect(voice.capabilityCheck()).resolves.toEqual({ whisperHealthy: true, streamingAvailable: false });
+    localStorage.setItem("portal.voice.input.v1", "stream");
     await expect(voice.capabilityCheck()).resolves.toEqual({ whisperHealthy: true, streamingAvailable: true });
+    localStorage.removeItem("portal.voice.input.v1");
     for (const type of blobTypes) {
       await voice.services.transcribeAudio({ type, arrayBuffer: async () => new ArrayBuffer(5) } as unknown as Blob);
     }
@@ -111,24 +152,19 @@ describe("portal voice services", () => {
     voice.services.createWakeWordEngine();
 
     const transportRegistration = mocks.registerVoiceTransport.mock.calls.at(-1)?.[0] as unknown as VoiceTransport;
-    await expect(transportRegistration.transcribeRetained({ type: "audio/mp3", arrayBuffer: async () => new ArrayBuffer(5) } as unknown as Blob, "fr"))
-      .resolves.toBe(" transcribed ");
+    await expect(transportRegistration.transcribeRetained(
+      { type: "audio/mp3", arrayBuffer: async () => new ArrayBuffer(5) } as unknown as Blob,
+      "fr",
+      { providerTier: "local", modelId: "tiny" },
+    )).resolves.toBe(" transcribed ");
     expect(mocks.client.transcribe).toHaveBeenCalled();
   });
 
-  it("streams PCM through the generated Connect bidi client and maps final events", async () => {
+  it("streams PCM through the Portal WebSocket voice ingress and maps final events", async () => {
+    FakeWebSocket.instances = [];
+    vi.stubGlobal("WebSocket", FakeWebSocket);
     const received: unknown[] = [];
-    const requests: Array<{ payload: { case?: string; value?: Record<string, unknown> } }> = [];
-    mocks.client.transcribeStream.mockImplementation((input: AsyncIterable<unknown>) => {
-      void (async () => { for await (const request of input) requests.push(request as typeof requests[number]); })();
-      return (async function* () {
-        yield { event: { case: "partial", value: { text: "hello" } } };
-        yield { event: { case: "segment", value: { text: "hello", segmentId: "stable-segment", speakerPolicy: "applied", startSample: 0n, endSample: 1600n } } };
-        yield { event: { case: "acknowledgement", value: { processedSequence: 0n } } };
-        yield { event: { case: "done", value: { finalText: "hello", providerId: "local", modelId: "tiny" } } };
-      })();
-    });
-    const voice = createPortalVoiceServices("https://audio.example");
+    createPortalVoiceServices("https://audio.example");
     const registered = mocks.registerVoiceTransport.mock.calls.at(-1)?.[0] as unknown as VoiceTransport;
     const ready = vi.fn();
     const closed = vi.fn();
@@ -137,44 +173,42 @@ describe("portal voice services", () => {
       onEvent: (event) => received.push(event),
       onClose: closed,
     });
+    const socket = FakeWebSocket.instances[0];
+    if (!socket) throw new Error("missing voice socket");
+    expect(socket.url).toBe("wss://audio.example/ws/stt/transcribe-stream-v2");
+    await vi.waitFor(() => expect(socket.sent).toHaveLength(1));
+    socket.receive(create(TranscribeStreamEventSchema, { event: { case: "sessionStatus", value: { state: "accepted", recoveryGuidance: "" } } }));
+    await vi.waitFor(() => expect(ready).toHaveBeenCalledOnce());
+
     connection.sendAudio({ sequence: 0n, startSample: 0n, endSample: 1600n, audio: new Uint8Array([1, 2]), sha256: new Uint8Array([3]) });
     connection.end();
-
-    await vi.waitFor(() => expect(requests).toHaveLength(3));
-    await vi.waitFor(() => expect(received).toHaveLength(4));
-    expect(ready).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(socket.sent).toHaveLength(3));
+    const requests = socket.sent.map((bytes) => fromBinary(TranscribeStreamRequestSchema, bytes));
     expect(requests.map((request) => request.payload.case)).toEqual(["start", "audioChunk", "end"]);
     expect(requests[0]?.payload.value).toMatchObject({
       language: "en", protocolVersion: 2, sessionId: "s1", resumeToken: "r1", generation: 3n, inputSampleRateHz: 16000,
+      initialPrompt: expect.stringContaining("message input"),
     });
     expect(requests[1]?.payload.value).toMatchObject({ sequence: 0n, startSample: 0n, endSample: 1600n, audio: new Uint8Array([1, 2]) });
+
+    socket.receive(create(TranscribeStreamEventSchema, { event: { case: "partial", value: { text: "hello" } } }));
+    socket.receive(create(TranscribeStreamEventSchema, { event: { case: "segment", value: { text: "hello", segmentId: "stable-segment", speakerPolicy: "applied", startSample: 0n, endSample: 1600n } } }));
+    socket.receive(create(TranscribeStreamEventSchema, { event: { case: "acknowledgement", value: { processedSequence: 0n } } }));
+    socket.receive(create(TranscribeStreamEventSchema, { event: { case: "done", value: { finalText: "hello", providerId: "local", modelId: "tiny" } } }));
+    socket.close(1000);
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
     expect(received).toEqual([
+      { type: "status", code: "session_accepted", text: "" },
       { type: "partial", text: "hello" },
       { type: "segment-final", text: "hello", segmentId: "stable-segment", segmentIndex: 0, speakerPolicy: "applied" },
       { type: "status", code: "processed_acknowledgement", processedSequence: 0 },
       { type: "final", text: "hello", providerId: "local", modelId: "tiny" },
     ]);
-    await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
-    expect(mocks.client.transcribeStream).toHaveBeenCalledOnce();
-    expect(voice.services.PcmVoiceStreamProvider).toBeDefined();
   });
 
   it("keeps segment ordinals stable when a reconnect replays committed IDs", async () => {
-    let call = 0;
-    mocks.client.transcribeStream.mockImplementation(() => {
-      call += 1;
-      if (call === 1) {
-        return (async function* () {
-          yield { event: { case: "segment", value: { text: "first", segmentId: "seg-a", speakerPolicy: "", startSample: 0n, endSample: 1600n } } };
-          throw new Error("stream interrupted");
-        })();
-      }
-      return (async function* () {
-        yield { event: { case: "segment", value: { text: "first", segmentId: "seg-a", speakerPolicy: "", startSample: 0n, endSample: 1600n } } };
-        yield { event: { case: "segment", value: { text: "second", segmentId: "seg-b", speakerPolicy: "", startSample: 1600n, endSample: 3200n } } };
-        yield { event: { case: "done", value: { finalText: "first second" } } };
-      })();
-    });
+    FakeWebSocket.instances = [];
+    vi.stubGlobal("WebSocket", FakeWebSocket);
     createPortalVoiceServices("https://audio.example");
     const registered = mocks.registerVoiceTransport.mock.calls.at(-1)?.[0] as unknown as VoiceTransport;
     const onEvent = vi.fn();
@@ -184,9 +218,23 @@ describe("portal voice services", () => {
     });
     const firstClose = vi.fn();
     registered.openStream(makeStart(), { onReady: vi.fn(), onEvent, onClose: firstClose });
+    const first = FakeWebSocket.instances[0];
+    if (!first) throw new Error("missing first socket");
+    await vi.waitFor(() => expect(first.sent).toHaveLength(1));
+    first.receive(create(TranscribeStreamEventSchema, { event: { case: "sessionStatus", value: { state: "accepted", recoveryGuidance: "" } } }));
+    first.receive(create(TranscribeStreamEventSchema, { event: { case: "segment", value: { text: "first", segmentId: "seg-a", speakerPolicy: "", startSample: 0n, endSample: 1600n } } }));
+    first.close(1006);
     await vi.waitFor(() => expect(firstClose).toHaveBeenCalledOnce());
+
     registered.openStream(makeStart(), { onReady: vi.fn(), onEvent, onClose: vi.fn() });
-    await vi.waitFor(() => expect(onEvent).toHaveBeenCalledTimes(4));
+    const second = FakeWebSocket.instances[1];
+    if (!second) throw new Error("missing second socket");
+    await vi.waitFor(() => expect(second.sent).toHaveLength(1));
+    second.receive(create(TranscribeStreamEventSchema, { event: { case: "sessionStatus", value: { state: "accepted", recoveryGuidance: "" } } }));
+    second.receive(create(TranscribeStreamEventSchema, { event: { case: "segment", value: { text: "first", segmentId: "seg-a", speakerPolicy: "", startSample: 0n, endSample: 1600n } } }));
+    second.receive(create(TranscribeStreamEventSchema, { event: { case: "segment", value: { text: "second", segmentId: "seg-b", speakerPolicy: "", startSample: 1600n, endSample: 3200n } } }));
+    second.receive(create(TranscribeStreamEventSchema, { event: { case: "done", value: { finalText: "first second" } } }));
+    await vi.waitFor(() => expect(onEvent.mock.calls.filter(([event]) => event.type === "segment-final")).toHaveLength(3));
 
     expect(onEvent.mock.calls.map(([event]) => event).filter((event) => event.type === "segment-final")).toEqual([
       { type: "segment-final", text: "first", segmentId: "seg-a", segmentIndex: 0, speakerPolicy: "" },

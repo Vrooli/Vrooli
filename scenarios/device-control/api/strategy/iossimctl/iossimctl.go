@@ -39,7 +39,10 @@ func selectBootedDevice(listed simctlDeviceList, udid string) (string, error) {
 	if strings.TrimSpace(udid) == "" {
 		return "", &strategy.AvailabilityError{Reason: "no iOS simulator UDID is selected", NextAction: "Set IOS_SIMULATOR_UDID to the UDID of an already booted simulator on this macOS host."}
 	}
-	for _, devices := range listed.Devices {
+	for runtimeID, devices := range listed.Devices {
+		if !strings.HasPrefix(runtimeID, "com.apple.CoreSimulator.SimRuntime.iOS-") && !strings.HasPrefix(runtimeID, "iOS ") {
+			continue
+		}
 		for _, device := range devices {
 			if device.UDID != udid {
 				continue

@@ -12,6 +12,8 @@ import (
 // ErrRefreshRejected — the presented refresh token was invalid or a detected
 // replay. Both surface as UNAUTHENTICATED; the replay case additionally revoked
 // the token family and wrote an audit event.
+var ErrRefreshUnavailable = errors.New("refresh state unavailable")
+
 var ErrRefreshRejected = errors.New("refresh token rejected")
 
 // Refresh rotates a refresh token single-use and mints a new access token.
@@ -20,6 +22,9 @@ var ErrRefreshRejected = errors.New("refresh token rejected")
 func (s *Service) Refresh(ctx context.Context, refreshToken string, meta RequestMeta) (AuthResult, error) {
 	newRefresh, userID, aud, err := s.sessions.RotateRefresh(ctx, strings.TrimSpace(refreshToken))
 	if err != nil {
+		if !errors.Is(err, sessions.ErrRefreshReuse) && !errors.Is(err, sessions.ErrInvalidRefresh) {
+			return AuthResult{}, errors.Join(ErrRefreshUnavailable, err)
+		}
 		if errors.Is(err, sessions.ErrRefreshReuse) {
 			s.logEvent(ctx, "", "", "token.refresh.reuse", meta, false,
 				map[string]any{"reason": "refresh_token_reuse_family_revoked"})

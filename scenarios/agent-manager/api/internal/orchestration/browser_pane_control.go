@@ -27,6 +27,7 @@ const (
 // control yield. BAS separately binds the stream receipt to its immutable lease.
 type BrowserPaneControlBinding struct {
 	RunID               uuid.UUID
+	AttachedLeaseID     string
 	OwnerSubject        string
 	WebConsoleSessionID string
 	ThreadID            string
@@ -60,6 +61,9 @@ func (o *Orchestrator) YieldBrowserPaneControl(ctx context.Context, binding Brow
 	o.browserPaneControlMu.Lock()
 	defer o.browserPaneControlMu.Unlock()
 	o.pruneBrowserPaneControlsLocked()
+	if binding.AttachedLeaseID != "" {
+		return o.yieldAttachedBrowserLocked(ctx, binding)
+	}
 	if current := o.browserPaneControls[binding.RunID]; current != nil {
 		if !sameBrowserPaneControlBinding(current.binding, binding) {
 			return BrowserPaneControlYield{}, errors.New("another browser pane controls this run")
@@ -124,13 +128,54 @@ func (o *Orchestrator) YieldBrowserPaneControl(ctx context.Context, binding Brow
 	if err := o.awaitParkedTurnEnd(ctx, binding.RunID); err != nil {
 		return BrowserPaneControlYield{}, fmt.Errorf("Agent Manager could not confirm the agent turn stopped before browser control: %w", err)
 	}
+	return o.recordBrowserLeaseLocked(binding, secret, key, deadline, parked.LifecycleVersion), err
+}
+
+// Attached processes keep running. BAS excludes agent commands while the
+// human holds the stream. Revalidate the process lease even on exact retries.
+func (o *Orchestrator) verifyAttachedBrowser(ctx context.Context, b BrowserPaneControlBinding) error {
+	run, err := o.GetBrowserRun(ctx, b.RunID)
+	if err != nil || run == nil || run.ID != b.RunID || run.ExecutionMode != domain.ExecutionModeAttached || run.Status != domain.RunStatusRunning ||
+		run.HarnessSessionID != b.AttachedLeaseID || run.WebConsoleSessionID != b.WebConsoleSessionID || (run.OwnerSubject != "" && run.OwnerSubject != b.OwnerSubject) ||
+		run.ResolvedConfig == nil || (run.ApprovalState != "" && run.ApprovalState != domain.ApprovalStateNone) {
+		return errors.New("attached browser lease changed")
+	}
+	cap := run.ResolvedConfig.Features.BrowserCapability
+	if cap == nil || !cap.Enabled || !cap.Permissions.View || !cap.Permissions.Control || cap.Permissions.ProfileID != b.ProfileID || subtle.ConstantTimeCompare([]byte(cap.GrantReceipt), []byte(b.GrantReceipt)) != 1 {
+		return errors.New("attached browser grant changed")
+	}
+	return nil
+}
+
+func (o *Orchestrator) yieldAttachedBrowserLocked(ctx context.Context, b BrowserPaneControlBinding) (BrowserPaneControlYield, error) {
+	if err := o.verifyAttachedBrowser(ctx, b); err != nil {
+		return BrowserPaneControlYield{}, err
+	}
+	if current := o.browserPaneControls[b.RunID]; current != nil {
+		if current.closedAt.IsZero() {
+			if !sameBrowserPaneControlBinding(current.binding, b) || !current.expires.After(o.now()) {
+				return BrowserPaneControlYield{}, errors.New("another browser pane controls this run")
+			}
+			return BrowserPaneControlYield{Receipt: current.token, ExpiresAt: current.expires}, nil
+		}
+	} else if len(o.browserPaneControls) >= maxBrowserPaneControlLeases {
+		return BrowserPaneControlYield{}, errors.New("browser control lease capacity reached")
+	}
+	secret := make([]byte, 32)
+	if _, err := rand.Read(secret); err != nil {
+		return BrowserPaneControlYield{}, err
+	}
+	return o.recordBrowserLeaseLocked(b, secret, "", o.now().Add(BrowserPaneControlLeaseTTL), 0), nil
+}
+
+func (o *Orchestrator) recordBrowserLeaseLocked(binding BrowserPaneControlBinding, secret []byte, key string, deadline time.Time, version int64) BrowserPaneControlYield {
 	hash := sha256.Sum256(secret)
 	if o.browserPaneControls == nil {
 		o.browserPaneControls = make(map[uuid.UUID]*browserPaneControlLease)
 	}
-	lease := &browserPaneControlLease{binding: binding, tokenHash: hash, token: base64.RawURLEncoding.EncodeToString(secret), awaitKey: key, expires: deadline, parkedLifecycleVersion: parked.LifecycleVersion}
+	lease := &browserPaneControlLease{binding: binding, tokenHash: hash, token: base64.RawURLEncoding.EncodeToString(secret), awaitKey: key, expires: deadline, parkedLifecycleVersion: version}
 	o.browserPaneControls[binding.RunID] = lease
-	return BrowserPaneControlYield{Receipt: lease.token, ExpiresAt: deadline}, err
+	return BrowserPaneControlYield{Receipt: lease.token, ExpiresAt: deadline}
 }
 
 func (o *Orchestrator) ReturnBrowserPaneControl(ctx context.Context, binding BrowserPaneControlBinding, receipt string) error {
@@ -142,6 +187,18 @@ func (o *Orchestrator) ReturnBrowserPaneControl(ctx context.Context, binding Bro
 	lease := o.browserPaneControls[binding.RunID]
 	if lease == nil || !sameBrowserPaneControlBinding(lease.binding, binding) || !validBrowserPaneControlReceipt(lease, receipt) {
 		return errors.New("browser control return receipt does not match the active human and run binding")
+	}
+	if binding.AttachedLeaseID != "" {
+		if !lease.expires.After(o.now()) {
+			return errors.New("attached browser control expired")
+		}
+		if err := o.verifyAttachedBrowser(ctx, binding); err != nil {
+			return err
+		}
+		if lease.closedAt.IsZero() {
+			lease.closedAt = o.now()
+		}
+		return nil
 	}
 	run, err := o.runs.Get(ctx, binding.RunID)
 	if err != nil || run == nil {
@@ -189,7 +246,7 @@ func validateBrowserPaneControlBinding(b BrowserPaneControlBinding) error {
 }
 
 func sameBrowserPaneControlBinding(a, b BrowserPaneControlBinding) bool {
-	return a.RunID == b.RunID && a.OwnerSubject == b.OwnerSubject && a.WebConsoleSessionID == b.WebConsoleSessionID && a.ThreadID == b.ThreadID && a.BASSessionID == b.BASSessionID && a.ProfileID == b.ProfileID && subtle.ConstantTimeCompare([]byte(a.GrantReceipt), []byte(b.GrantReceipt)) == 1
+	return a.AttachedLeaseID == b.AttachedLeaseID && a.RunID == b.RunID && a.OwnerSubject == b.OwnerSubject && a.WebConsoleSessionID == b.WebConsoleSessionID && a.ThreadID == b.ThreadID && a.BASSessionID == b.BASSessionID && a.ProfileID == b.ProfileID && subtle.ConstantTimeCompare([]byte(a.GrantReceipt), []byte(b.GrantReceipt)) == 1
 }
 
 func validBrowserPaneControlReceipt(lease *browserPaneControlLease, receipt string) bool {

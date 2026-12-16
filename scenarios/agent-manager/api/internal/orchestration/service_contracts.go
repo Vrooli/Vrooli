@@ -94,6 +94,9 @@ type PurgeResult struct {
 
 // CreateRunRequest contains parameters for creating a new run.
 type CreateRunRequest struct {
+	// Recovery copies effective defaults into the inline config. Preserve
+	// the source browser grant ceiling without inferring a fresh grant.
+	recoveringManagedBrowser bool
 	// This live owner callback is available only to a scoped Research Desk
 	// dispatch. It must be rechecked at the native effect boundary.
 	researchDispatchStart func(context.Context) error
@@ -132,7 +135,8 @@ type CreateRunRequest struct {
 	OwnerExpiresAt       *time.Time `json:"-"`
 
 	// Profile-based config (optional - can be nil if inline config provided)
-	AgentProfileID *uuid.UUID `json:"agentProfileId,omitempty"`
+	AgentProfileID          *uuid.UUID `json:"agentProfileId,omitempty"`
+	ExpectedProfileRevision string     `json:"expectedProfileRevision,omitempty"`
 
 	// ProfileRef resolves a profile by key with fallback defaults.
 	ProfileRef *ProfileRef `json:"profileRef,omitempty"`

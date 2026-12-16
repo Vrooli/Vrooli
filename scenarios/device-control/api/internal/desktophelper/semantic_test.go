@@ -122,6 +122,8 @@ func TestSemanticElementCacheIsLeaseScopedAndSingleUse(t *testing.T) {
 	require.NotEmpty(t, snapshot.Semantic.Revision)
 	require.NotZero(t, snapshot.Semantic.RefreshEpoch)
 	require.NotEmpty(t, snapshot.Semantic.Elements[0].Fingerprint)
+	require.NotNil(t, snapshot.Semantic.Elements[0].EndOffset)
+	require.Equal(t, uint32(len([]rune("é|日本語 🧪tail"))), *snapshot.Semantic.Elements[0].EndOffset)
 }
 
 func TestSemanticInvokeUsesObservedElementAndInvalidatesLease(t *testing.T) {

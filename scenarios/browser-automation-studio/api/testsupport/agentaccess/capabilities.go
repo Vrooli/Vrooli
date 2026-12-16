@@ -71,7 +71,7 @@ func VerifiedExtensionInventoryReceipt(binding basaccess.ExtensionSessionBinding
 
 type evidenceRecorder struct{}
 
-func (evidenceRecorder) RecordBrowserSession(context.Context, string, sessionpermission.Backend, string, string) error {
+func (evidenceRecorder) RecordBrowserSession(context.Context, string, sessionpermission.Backend, string, string, int64) error {
 	return nil
 }
 func (evidenceRecorder) RecordBrowserAction(context.Context, string, sessionpermission.Backend, string, string, string) error {

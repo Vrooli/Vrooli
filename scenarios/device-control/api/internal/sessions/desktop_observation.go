@@ -31,6 +31,7 @@ type DesktopSemanticElement struct {
 	BoundsKnown        bool
 	StateKnown         bool
 	Fingerprint        string
+	EndOffset          *uint32
 }
 type DesktopSemanticObservation struct {
 	Revision     string

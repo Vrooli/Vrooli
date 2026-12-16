@@ -58,3 +58,13 @@ func TestMetadata(t *testing.T) {
 		t.Fatal("appVersion must not be empty")
 	}
 }
+
+func TestServicePrincipalsSyncIsRegistered(t *testing.T) {
+	app, err := NewApp()
+	if err != nil {
+		t.Fatalf("NewApp() error: %v", err)
+	}
+	if err := app.Run([]string{"service-principals", "sync", "--help"}); err != nil {
+		t.Fatalf("service-principals sync help: %v", err)
+	}
+}

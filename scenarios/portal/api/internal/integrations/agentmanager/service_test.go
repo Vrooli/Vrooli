@@ -27,6 +27,7 @@ type portalAgentManagerFixture struct {
 	tagRun                                                               *domain.Run
 	gotTask                                                              *domain.Task
 	gotCreate                                                            *api.CreateRunRequest
+	profileAuth, tagAuth, readAuth, stopAuth                             string
 	createAuth                                                           string
 	taskAuth                                                             string
 	createTaskErr                                                        error
@@ -34,6 +35,7 @@ type portalAgentManagerFixture struct {
 
 func (f *portalAgentManagerFixture) ReconcileScenarioProfiles(_ context.Context, req *connect.Request[api.ReconcileScenarioProfilesRequest]) (*connect.Response[api.ReconcileScenarioProfilesResponse], error) {
 	f.profileCalls++
+	f.profileAuth = req.Header().Get("Authorization")
 	if req.Msg.GetScenario() != "portal" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("wrong scenario"))
 	}
@@ -62,6 +64,7 @@ func (f *portalAgentManagerFixture) CreateRun(_ context.Context, req *connect.Re
 
 func (f *portalAgentManagerFixture) GetRunByTag(_ context.Context, req *connect.Request[api.GetRunByTagRequest]) (*connect.Response[api.GetRunByTagResponse], error) {
 	f.tagCalls++
+	f.tagAuth = req.Header().Get("Authorization")
 	if req.Msg.GetTag() == "" || f.tagRun == nil {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("missing"))
 	}
@@ -70,6 +73,7 @@ func (f *portalAgentManagerFixture) GetRunByTag(_ context.Context, req *connect.
 
 func (f *portalAgentManagerFixture) StopRun(_ context.Context, req *connect.Request[api.StopRunRequest]) (*connect.Response[api.StopRunResponse], error) {
 	f.stopCalls++
+	f.stopAuth = req.Header().Get("Authorization")
 	if f.stopErr != nil {
 		return nil, f.stopErr
 	}
@@ -81,6 +85,7 @@ func (f *portalAgentManagerFixture) StopRun(_ context.Context, req *connect.Requ
 
 func (f *portalAgentManagerFixture) GetRun(_ context.Context, req *connect.Request[api.GetRunRequest]) (*connect.Response[api.GetRunResponse], error) {
 	f.readCalls++
+	f.readAuth = req.Header().Get("Authorization")
 	if req.Msg.GetRunId() == "" || f.getRun == nil {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("missing"))
 	}
@@ -113,7 +118,7 @@ func TestStartUsesGeneratedConnectAndTypedContextAttachments(t *testing.T) {
 	require.Len(t, fixture.gotTask.GetContextAttachments(), 1)
 	require.Equal(t, "image", fixture.gotTask.GetContextAttachments()[0].GetType())
 	require.Equal(t, "image-1", fixture.gotTask.GetContextAttachments()[0].GetAttachmentId())
-	require.Empty(t, fixture.taskAuth)
+	require.Equal(t, "Bearer fixture-owner", fixture.taskAuth)
 	require.Equal(t, "123e4567-e89b-12d3-a456-426614174002", fixture.gotCreate.GetParentRunId())
 	require.Equal(t, "portal/agent-chat", fixture.gotCreate.GetProfileRef().GetProfileKey())
 	require.Equal(t, "portal-admission-"+ownedRunID, fixture.gotCreate.GetTag())
@@ -220,4 +225,24 @@ func TestUploadAttachmentKeepsMultipartRESTOnlyForBinaryUpload(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "attachment-1", id)
 	require.Equal(t, 1, calls)
+}
+
+func TestRecoveryProofIsRequestScopedAndDeniedStopIsDefinitive(t *testing.T) {
+	for _, code := range []connect.Code{connect.CodeUnauthenticated, connect.CodePermissionDenied} {
+		f := &portalAgentManagerFixture{stopErr: connect.NewError(code, errors.New("fixture-owner"))}
+		c := servePortalAgentManager(t, f)
+		ctx := auth01Caller(context.Background(), nil, false)
+		_, err := c.Stop(ctx, ownedRunID)
+		require.Equal(t, code, connect.CodeOf(err))
+		require.NotContains(t, err.Error(), "fixture-owner")
+		require.Equal(t, 1, f.stopCalls)
+		require.Zero(t, f.readCalls)
+		require.Equal(t, "Bearer fixture-owner", f.stopAuth)
+		_, _ = c.Run(ctx, ownedRunID)
+		require.Equal(t, "Bearer fixture-owner", f.readAuth)
+		_, _ = c.Run(context.Background(), ownedRunID)
+		require.Empty(t, f.readAuth)
+		_, _ = c.FindAdmission(auth01Caller(context.Background(), nil, true), ownedRunID)
+		require.Empty(t, f.tagAuth)
+	}
 }

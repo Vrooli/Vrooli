@@ -357,6 +357,38 @@
       }
     },
     {
+      "id": "application_pins_list",
+      "path": "/vrooli.portal.v1.surfaces.ApplicationPinService/ListPinnedApplications",
+      "method": "POST",
+      "summary": "List pinned applications",
+      "description": "Read the caller's durable Portal-owned application pins.",
+      "category": "surfaces"
+    },
+    {
+      "id": "application_pins_set",
+      "path": "/vrooli.portal.v1.surfaces.ApplicationPinService/SetPinnedApplication",
+      "method": "POST",
+      "summary": "Update a pinned application",
+      "description": "Set or clear a caller-owned Portal application pin without changing the app itself.",
+      "category": "surfaces"
+    },
+    {
+      "id": "device_apps_list",
+      "path": "/vrooli.device_control.v1.devices.DeviceService/ListDevices",
+      "method": "POST",
+      "summary": "List connected app launch targets",
+      "description": "",
+      "category": "devices"
+    },
+    {
+      "id": "device_apps_launch",
+      "path": "/vrooli.device_control.v1.devices.DeviceService/LaunchApp",
+      "method": "POST",
+      "summary": "Open an app on an exact connected device",
+      "description": "",
+      "category": "devices"
+    },
+    {
       "id": "desktop_reconcile_open",
       "path": "/vrooli.portal.v1.surfaces.DesktopSessionService/ReconcileOpen",
       "method": "POST",

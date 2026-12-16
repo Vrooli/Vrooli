@@ -1,8 +1,9 @@
+import { voiceSessionOptions } from "../voice/session";
 import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { Form as RclForm } from "@vrooli/react-component-library/Form/1";
 import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
-import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 import { useDesktopSession, type DesktopAccount as Account, type DesktopSession as Active } from "./useDesktopSession";
 import { useEffect, useRef, useState } from "react";
 import type { SurfaceRef } from "@vrooli/proto-types/common/v1/surface_pb";
@@ -18,10 +19,16 @@ import { DesktopFlowPanel } from "./DesktopFlowPanel";
 const fieldClass = "block w-full rounded border border-app-border bg-app-background p-2 text-app-foreground";
 
 
-export function DesktopSessionPanel({ surface, onActive }: { surface?: SurfaceRef; onActive: (active: boolean) => void }) {
+export function DesktopSessionPanel({ surface, onActive, accountOnly = false }: { accountOnly?: boolean; surface?: SurfaceRef; onActive: (active: boolean) => void }) {
   const { t } = useTranslation();
   const { account, active, uncertain, stopping, stopRequested, opening, recoveryRequired, recovering, needsAuthentication, store } = useDesktopSession();
   const setAccount = store.setAccount;
+  const missingRead = account?.deviceScopes?.includes("device-control:read") === false;
+  const missingControl = missingRead || account?.deviceScopes?.includes("device-control:write") === false;
+  const title = t(accountOnly ? strings.desktop.portalAccount : strings.desktop.title);
+  useEffect(() => {
+    if (surface && account && !missingRead && store.getSnapshot().desktopCheckDeferred) void store.recover();
+  }, [surface, account, store, missingRead]);
   const setUncertain = (value: boolean) => store.setUncertain(value, active?.ref);
   const [frame, setFrame] = useState<ObserveResponse>();
   const [imageURL, setImageURL] = useState<string>();
@@ -63,13 +70,34 @@ export function DesktopSessionPanel({ surface, onActive }: { surface?: SurfaceRe
     return () => clearInterval(timer);
   }, []);
 
+  async function enableDeviceControl() {
+    if (!account || busy || active || !surface) return;
+    setBusy(true);
+    setError(false);
+    try {
+      const result = await operatorClient.enableDeviceControl({ accessToken: account.token });
+      if (result.principalId !== account.id || !result.scopes.includes("device-control:read") ||
+          !result.scopes.includes("device-control:write") || store.getSnapshot().account !== account) {
+        throw new Error("Device permissions were not confirmed");
+      }
+      if (!await store.refresh()) return;
+      const current = store.getSnapshot().account;
+      if (current?.id === account.id && current.realm === account.realm) {
+        setAccount({ ...current, deviceScopes: result.scopes });
+      }
+    } catch { setError(true); }
+    finally { setBusy(false); }
+  }
+
   async function signIn() {
     setBusy(true); setError(false);
     try {
-      const result = register ? await operatorClient.register({ email: email.trim(), password }) : await operatorClient.login({ email: email.trim(), password });
+      const options = voiceSessionOptions;
+      const result = register ? await operatorClient.register({ email: email.trim(), password }, options) : await operatorClient.login({ email: email.trim(), password }, options);
       const tokens = result.tokens;
       if (!tokens?.accessToken || !tokens.accessTokenExpiresAt) throw new Error("missing account session");
-      setAccount({ id: result.account?.id ?? "", realm: result.account?.realm ?? "", token: tokens.accessToken, refresh: tokens.refreshToken, expires: Number(tokens.accessTokenExpiresAt.seconds) * 1000, email: result.account?.email ?? email.trim() });
+      const deviceScopes = result.account?.scopes ?? [];
+      setAccount({ deviceScopes, id: result.account?.id ?? "", realm: result.account?.realm ?? "", token: tokens.accessToken, refresh: tokens.refreshToken, expires: Number(tokens.accessTokenExpiresAt.seconds) * 1000, email: result.account?.email ?? email.trim() }, accountOnly || !deviceScopes.includes("device-control:read") ? "portal" : "desktop");
     } catch { setError(true); }
     finally { setPassword(""); setBusy(false); }
   }
@@ -166,15 +194,16 @@ export function DesktopSessionPanel({ surface, onActive }: { surface?: SurfaceRe
   async function signOut() {
     if (active || !account) return;
     setBusy(true);
-    try { await operatorClient.logout({ accessToken: account.token }); }
+    try { await operatorClient.logout({ accessToken: account.token }, voiceSessionOptions); }
     catch { /* Local logout still clears in-memory credentials. */ }
     finally { setAccount(undefined); setFrame(undefined); setBusy(false); }
   }
 
-  return <section className="mt-4 space-y-3 border-t border-app-border pt-3" aria-label={t(strings.desktop.title)}>
-    <h4 className="font-semibold">{t(strings.desktop.title)}</h4>
+  return <section className="mt-4 space-y-3 border-t border-app-border pt-3" aria-label={title}>
+    <h4 className="font-semibold">{title}</h4>
     {needsAuthentication && <p role="alert">{t(account ? strings.desktop.reauthenticate : strings.desktop.recoverSignIn, { email: account?.email ?? "" })}</p>}
     {error && <p role="alert">{t(strings.desktop.failed)}</p>}
+    {surface && !account && <p className="text-sm">{t(strings.desktop.pairHelp)}</p>}
     {(!account || needsAuthentication) ? <RclForm aria-label={t(strings.desktop.signIn)} idleStatus={t(strings.desktop.signIn)} onSubmit={() => { void signIn(); }}>
       <div className="space-y-2">
       <label className="block">{t(strings.desktop.email)}<RclInput className="block w-full rounded border border-app-border bg-app-background p-2 text-app-foreground" type="email" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} disabled={busy} /></label>
@@ -184,10 +213,14 @@ export function DesktopSessionPanel({ surface, onActive }: { surface?: SurfaceRe
       </div>
     </RclForm> : <>
       <p>{t(strings.desktop.signedIn, { email: account.email })}</p>
-      {recoveryRequired && !active && <Button variant="primary" size="lg" shape="square" type="button" disabled={recovering || opening} onClick={() => void store.recover()}>{t(strings.companion.checkStatus)}</Button>}
+      {surface && missingControl && !active && <>
+        <p>{t(strings.desktop.permissionHelp)}</p>
+        <Button size="lg" type="button" disabled={busy || opening || recovering} onClick={() => void enableDeviceControl()}>{t(strings.desktop.enableAccess)}</Button>
+      </>}
+      {recoveryRequired && !active && !missingRead && <Button variant="primary" size="lg" shape="square" type="button" disabled={recovering || opening} onClick={() => void store.recover()}>{t(strings.companion.checkStatus)}</Button>}
       {!active ? <div className="flex flex-wrap gap-2">
-        <Button variant="primary" size="lg" shape="square" type="button" disabled={!surface || busy || opening || recoveryRequired} onClick={() => void open(false)}>{t(strings.desktop.observe)}</Button>
-        <Button size="lg" shape="square" type="button" variant="outline" disabled={!surface || busy || opening || recoveryRequired} onClick={() => void open(true)}>{t(strings.desktop.control)}</Button>
+        {!accountOnly && !missingRead && <><Button variant="primary" size="lg" shape="square" type="button" disabled={!surface || busy || opening || recoveryRequired} onClick={() => void open(false)}>{t(strings.desktop.observe)}</Button>
+        <Button size="lg" shape="square" type="button" variant="outline" disabled={!surface || busy || opening || recoveryRequired || missingControl} onClick={() => void open(true)}>{t(strings.desktop.control)}</Button></>}
         <Button size="lg" shape="square" type="button" variant="outline" disabled={busy || opening || recoveryRequired} onClick={() => void signOut()}>{t(strings.desktop.signOut)}</Button>
       </div> : <div className="flex flex-wrap gap-2">
         <p>{t(active.control ? strings.desktop.controlActive : strings.desktop.observeActive)}</p>

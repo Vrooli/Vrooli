@@ -25,6 +25,7 @@ import (
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/filerouting"
+	"github.com/vrooli/api-core/operatorsession"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
@@ -94,11 +95,14 @@ func main() {
 	// normal execution path rather than a fallback. Without a bridge source the
 	// inventory can only ever answer "no registered macOS bridge node",
 	// regardless of what the fleet actually holds.
-	bridgeClient := validationmatrix.NewClient("", os.Getenv("VROOLI_BRIDGE_API_TOKEN"), nil, validationmatrix.WithPlatform("ios"))
-	var bridgeSources []deliveryramp.BridgeSource
-	if bridgeClient != nil {
-		bridgeSources = append(bridgeSources, bridgeClient)
-	}
+	bridgeToken := os.Getenv("VROOLI_BRIDGE_API_TOKEN")
+	// Discovery can use this machine's enrolled operator session for the
+	// fixed host probe. Release execution keeps its own configured authority.
+	inventoryClient := validationmatrix.NewClient("", bridgeToken, nil,
+		validationmatrix.WithPlatform("ios"),
+		validationmatrix.WithTokenProvider(operatorsession.LocalOwnerTokenProvider()))
+	bridgeSources := []deliveryramp.BridgeSource{inventoryClient}
+	bridgeClient := validationmatrix.NewClient("", bridgeToken, nil, validationmatrix.WithPlatform("ios"))
 	discoverTargets := func(ctx context.Context) (deliveryramp.Inventory, error) {
 		return targets.Discover(ctx, prober, bridgeSources...)
 	}

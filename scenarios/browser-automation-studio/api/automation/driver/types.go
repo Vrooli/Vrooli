@@ -95,9 +95,10 @@ type IdentityEvidence struct {
 
 // FrameStreamingConfig configures live frame streaming for recording mode.
 type FrameStreamingConfig struct {
-	URL     string `json:"url"`
-	Quality int    `json:"quality"`
-	FPS     int    `json:"fps"`
+	StreamKind string `json:"stream_kind,omitempty"`
+	URL        string `json:"url"`
+	Quality    int    `json:"quality"`
+	FPS        int    `json:"fps"`
 }
 
 // CapabilityRequest specifies required browser capabilities for execution.

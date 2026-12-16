@@ -1,3 +1,4 @@
+import { voicePreference } from "../voice/preferences";
 import { createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import {
@@ -11,6 +12,7 @@ import {
   PcmVoiceStreamProvider,
   PassiveListener,
   bytesToFeatures,
+  UnaryWhisperProvider,
   createAudioFilterChain,
   createWakeWordEngine,
   playRecordingFaultCue,
@@ -19,16 +21,17 @@ import {
   registerVoiceTransport,
   type StreamMessage,
   type VoiceTransport,
-  type VoiceConnectCodec,
-  openConnectVoiceStream,
+  type VoiceWebSocketCodec,
+  openWebSocketVoiceStream,
   type AudioFeatures,
-  type TranscriptionProvider,
   type VoiceCoreServices,
   type VoiceCapabilityProbe,
   type WakeWordEngine,
 } from "@vrooli/audio-capture-browser";
-import { create } from "@bufbuild/protobuf";
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
+import { resolveApiBase } from "@vrooli/api-base";
 import {
+  TranscribeStreamEventSchema,
   TranscribeStreamRequestSchema,
   type TranscribeStreamRequest,
   type TranscribeStreamEvent,
@@ -42,6 +45,10 @@ const configuredAudioToolsURL = (
   ?? ""
 ).trim();
 
+function portalVoiceBase(): string {
+  return `${resolveApiBase({ appendSuffix: true }).replace(/\/$/, "")}/portal/voice`;
+}
+
 function audioFormat(blob: Blob): AudioFormat {
   const type = blob.type.toLowerCase();
   if (type.includes("wav")) return AudioFormat.WAV;
@@ -51,11 +58,11 @@ function audioFormat(blob: Blob): AudioFormat {
   return AudioFormat.WEBM;
 }
 
-async function transcribe(client: ReturnType<typeof createAudioToolsClients>["stt"], blob: Blob): Promise<TranscribeResponse> {
+async function transcribe(client: ReturnType<typeof createAudioToolsClients>["stt"], blob: Blob, language = ""): Promise<TranscribeResponse> {
   return client.transcribe({
     audio: new Uint8Array(await blob.arrayBuffer()),
     format: audioFormat(blob),
-    language: "",
+    language,
     skipSpeakerVerification: false,
     initialPrompt: "",
   });
@@ -81,7 +88,7 @@ export interface PortalSpeechRuntime {
  * is started. When Audio Tools is absent, callers can choose browser speech
  * synthesis without changing the text composer.
  */
-export function createPortalSpeechRuntime(baseURL = configuredAudioToolsURL): PortalSpeechRuntime {
+export function createPortalSpeechRuntime(baseURL = configuredAudioToolsURL || portalVoiceBase()): PortalSpeechRuntime {
   const enabled = baseURL.length > 0;
   const client = createClient(TTSService, createConnectTransport({ baseUrl: baseURL || API_BASE }));
   return {
@@ -89,6 +96,7 @@ export function createPortalSpeechRuntime(baseURL = configuredAudioToolsURL): Po
     synthesize: async (text, signal) => {
       if (!enabled) throw new Error("Audio Tools is not configured.");
       const response = await client.synthesize({ text, voice: "", voiceOverrides: [], speed: 0, responseFormat: ResponseFormat.MP3, eventId: "", version: "", chunkIndex: 0 }, { signal });
+      if (response.audio.length === 0) throw new Error("Audio Tools returned no audio.");
       return new Blob([response.audio as Uint8Array<ArrayBuffer>], { type: response.contentType || "audio/mpeg" });
     },
     capabilityCheck: async () => {
@@ -156,12 +164,23 @@ function connectEventMessage(event: TranscribeStreamEvent, ordinal: SegmentOrdin
   }
 }
 
-function createConnectVoiceTransport(client: ReturnType<typeof createAudioToolsClients>["stt"]): Pick<VoiceTransport, "openStream"> {
+function voiceSocketUrl(baseURL: string): string {
+  const resolved = new URL(baseURL, typeof window === "undefined" ? "http://localhost" : window.location.href);
+  if (resolved.protocol === "http:") resolved.protocol = "ws:";
+  else if (resolved.protocol === "https:") resolved.protocol = "wss:";
+  const path = resolved.pathname.replace(/\/+$/, "");
+  const target = path.endsWith("/portal/voice")
+    ? `${path}/transcribe-stream-v2`
+    : `${path}/ws/stt/transcribe-stream-v2`;
+  return `${resolved.origin}${target}`;
+}
+
+function createWebSocketVoiceTransport(baseURL: string): Pick<VoiceTransport, "openStream"> {
   const segmentOrdinals = new Map<string, SegmentOrdinalState>();
-  const codec: VoiceConnectCodec<TranscribeStreamRequest, TranscribeStreamEvent> = {
+  const codec: VoiceWebSocketCodec<TranscribeStreamRequest, TranscribeStreamEvent> = {
     start: (start) => create(TranscribeStreamRequestSchema, { payload: { case: "start", value: {
       language: start.language,
-      initialPrompt: start.initialPrompt ?? "",
+      initialPrompt: start.initialPrompt || (start.language === "en" ? "Vrooli, Portal, Web Console, message input, text input, desktop." : ""),
       skipSpeakerVerification: start.skipSpeakerVerification ?? false,
       inputFormat: AudioFormat.PCM_S16LE,
       inputSampleRateHz: start.sampleRateHz,
@@ -170,15 +189,11 @@ function createConnectVoiceTransport(client: ReturnType<typeof createAudioToolsC
       generation: start.generation,
       resumeToken: start.resumeToken,
     } } }),
-    audio: (chunk) => create(TranscribeStreamRequestSchema, { payload: { case: "audioChunk", value: {
-      audio: chunk.audio,
-      sequence: chunk.sequence,
-      startSample: chunk.startSample,
-      endSample: chunk.endSample,
-      sha256: chunk.sha256,
-    } } }),
+    audio: (chunk) => create(TranscribeStreamRequestSchema, { payload: { case: "audioChunk", value: chunk } }),
     end: () => create(TranscribeStreamRequestSchema, { payload: { case: "end", value: {} } }),
-    isStart: (request) => request.payload.case === "start",
+    encode: (request) => toBinary(TranscribeStreamRequestSchema, request),
+    decode: (bytes) => fromBinary(TranscribeStreamEventSchema, bytes),
+    isReady: (response) => response.event.case === "sessionStatus" && response.event.value.state === "accepted",
     event: (event, start) => {
       const ordinalKey = `${start.sessionId}:${start.generation}`;
       const ordinal = segmentOrdinals.get(ordinalKey) ?? { byID: new Map<string, number>(), next: 0 };
@@ -188,71 +203,12 @@ function createConnectVoiceTransport(client: ReturnType<typeof createAudioToolsC
       return message;
     },
   };
+  const url = voiceSocketUrl(baseURL);
   return {
     openStream(start, handlers) {
-      return openConnectVoiceStream(client, codec, start, handlers);
+      return openWebSocketVoiceStream(url, codec, start, handlers);
     },
   };
-}
-
-class AudioToolsBatchProvider implements TranscriptionProvider {
-  private recorder: MediaRecorder | null = null;
-  private stream: MediaStream | null = null;
-  private chunks: Blob[] = [];
-  private lastTurn: { blob: Blob; mimeType: string; durationMs: number; capturedAt: number } | null = null;
-  private startedAt = 0;
-  language = "en";
-  onResult: ((text: string) => void) | null = null;
-  onError: ((error: string) => void) | null = null;
-  onPartial: ((text: string) => void) | null = null;
-  onStatus: ((status: { code: string; message: string }) => void) | null = null;
-
-  constructor(private readonly client: ReturnType<typeof createAudioToolsClients>["stt"]) {}
-
-  getStream() { return this.stream; }
-  getLastTurnAudio() { return this.lastTurn; }
-  disposeLastTurn() { this.lastTurn = null; }
-  dropTail() {}
-
-  async start(preWarmedStream?: MediaStream) {
-    this.lastTurn = null;
-    this.stream = preWarmedStream?.getTracks().every((track) => track.readyState === "live")
-      ? preWarmedStream
-      : await navigator.mediaDevices.getUserMedia({ audio: true });
-    this.chunks = [];
-    this.startedAt = Date.now();
-    const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
-    this.recorder = new MediaRecorder(this.stream, { mimeType });
-    this.recorder.ondataavailable = (event) => { if (event.data.size > 0) this.chunks.push(event.data); };
-    this.recorder.onstop = () => {
-      const blob = new Blob(this.chunks, { type: mimeType });
-      const durationMs = Date.now() - this.startedAt;
-      this.stream?.getTracks().forEach((track) => track.stop());
-      this.stream = null;
-      this.chunks = [];
-      if (blob.size === 0) {
-        this.onResult?.("");
-        return;
-      }
-      this.lastTurn = { blob, mimeType, durationMs, capturedAt: Date.now() };
-      void transcribe(this.client, blob)
-        .then((response) => this.onResult?.(response.text.trim()))
-        .catch(() => this.onError?.("Voice transcription is unavailable; your typed message is still available."));
-    };
-    this.recorder.start();
-  }
-
-  stop() {
-    if (this.recorder?.state === "recording") this.recorder.stop();
-    else this.stream?.getTracks().forEach((track) => track.stop());
-  }
-
-  dispose() {
-    if (this.recorder?.state === "recording") this.recorder.stop();
-    this.stream?.getTracks().forEach((track) => track.stop());
-    this.stream = null;
-    this.lastTurn = null;
-  }
 }
 
 export interface PortalVoiceServices {
@@ -261,12 +217,12 @@ export interface PortalVoiceServices {
   capabilityCheck: () => Promise<VoiceCapabilityProbe>;
 }
 
-export function createPortalVoiceServices(baseURL = configuredAudioToolsURL): PortalVoiceServices {
+export function createPortalVoiceServices(baseURL = configuredAudioToolsURL || portalVoiceBase()): PortalVoiceServices {
   const enabled = baseURL.length > 0;
-  const clients = createAudioToolsClients(baseURL || API_BASE);
+  const clients = createAudioToolsClients((baseURL || portalVoiceBase()).replace(/\/$/, ""));
   registerVoiceTransport({
-    ...createConnectVoiceTransport(clients.stt),
-    transcribeRetained: async (blob, language) => {
+    ...createWebSocketVoiceTransport((baseURL || portalVoiceBase()).replace(/\/$/, "")),
+    transcribeRetained: async (blob, language, _route) => {
       const response = await clients.stt.transcribe({
         audio: new Uint8Array(await blob.arrayBuffer()),
         format: audioFormat(blob),
@@ -287,8 +243,11 @@ export function createPortalVoiceServices(baseURL = configuredAudioToolsURL): Po
     playRecordingStartCue,
     playRecordingStopCue,
     playRecordingFaultCue,
-    WhisperProvider: class extends AudioToolsBatchProvider {
-      constructor() { super(clients.stt); }
+    WhisperProvider: class extends UnaryWhisperProvider {
+      constructor() {
+        super(async (blob, _attempts, language) => (await transcribe(clients.stt, blob, language)).text.trim(),
+          { settleEmptyCapture: true, discardOnDispose: true });
+      }
     },
     bytesToFeatures: (bytes: Uint8Array, engine: WakeWordEngine): Promise<AudioFeatures> => bytesToFeatures(bytes, engine),
     createWakeWordEngine,
@@ -299,7 +258,7 @@ export function createPortalVoiceServices(baseURL = configuredAudioToolsURL): Po
     try {
       const response = await fetch(`${baseURL.replace(/\/$/, "")}/health`, { cache: "no-store" });
       if (!response.ok) return { whisperHealthy: false, streamingAvailable: false, capabilityReason: `Audio Tools health returned HTTP ${response.status}.` };
-      return { whisperHealthy: true, streamingAvailable: true };
+      return { whisperHealthy: true, streamingAvailable: voicePreference() !== "batch" };
     } catch {
       return { whisperHealthy: false, streamingAvailable: false, capabilityReason: "Audio Tools is unavailable." };
     }

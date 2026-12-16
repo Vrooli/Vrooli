@@ -461,7 +461,14 @@ func main() {
 	r.Use(middleware.SecurityHeaders)
 
 	// CORS middleware - secure by default, configurable via environment
-	r.Use(middleware.CorsMiddleware(log))
+	bridgeOrigin, extensionOrigin := os.Getenv("BAS_BROWSER_BRIDGE_ORIGIN"), os.Getenv("BAS_BROWSER_BRIDGE_EXTENSION_ORIGIN")
+	if workspaceipc.PrivateEnabled() && bridgeOrigin == "" && extensionOrigin == "" {
+		if port, err := strconv.ParseUint(os.Getenv("API_PORT"), 10, 16); err == nil && port > 0 {
+			bridgeOrigin = fmt.Sprintf("http://127.0.0.1:%d", port)
+			extensionOrigin = agentaccess.SelectedTabExtensionOrigin
+		}
+	}
+	r.Use(middleware.CorsWithSelectedTab(log, extensionOrigin))
 
 	// Entitlement middleware - injects user identity and entitlement into context
 	r.Use(entitlementMiddleware.InjectEntitlement)
@@ -510,8 +517,11 @@ func main() {
 		}
 		agentManagerRunContext = &agentaccess.AgentManagerRunContext{BaseURL: agentManagerURL}
 		openAuthorizer := &agentaccess.AgentManagerOpenAuthorizer{BaseURL: agentManagerURL, Context: agentManagerRunContext}
-		tabConsent := &agentaccess.AgentManagerTabConsentAuthority{RunContext: agentManagerRunContext, ServiceTokens: browserTabConsentTokens}
+		tabConsent := agentaccess.NewAgentManagerTabConsentAuthority(agentManagerRunContext, browserTabConsentTokens)
 		profiles := &agentaccess.AgentManagerProfileResolver{RunContext: agentManagerRunContext, ConsentVerifier: tabConsent}
+		if driverClient != nil {
+			profiles.ByteBudgetVerifier = agentaccess.DriverTransferBudget{Client: driverClient}
+		}
 		extensionArtifactURL := strings.TrimSpace(os.Getenv("SCENARIO_TO_EXTENSION_API_URL"))
 		if extensionArtifactURL == "" {
 			resolved, resolveErr := discovery.ResolveScenarioURLDefault(context.Background(), "scenario-to-extension")
@@ -535,6 +545,9 @@ func main() {
 			log.WithError(brokerErr).Error("Agent browser access services unavailable")
 		} else {
 			accessBroker = broker
+			if driverClient != nil {
+				accessBroker.SetCapabilityReporter(agentaccess.NewManagedCapabilityReporter(driverClient, profiles.ByteBudgetVerifier))
+			}
 			accessBroker.SetTabConsentIssuer(tabConsent)
 			paneStreamReceipts = agentaccess.NewPaneStreamReceiptAuthority(accessBroker)
 			accessBroker.SetStreamAuthority(paneStreamReceipts, hub)
@@ -814,8 +827,8 @@ func main() {
 				Broker: accessBroker, Harnesses: agentAccessHarnesses, Workflows: deps.CatalogService,
 				ProjectScopes:         &agentaccess.AgentManagerProjectScopeAuthorizer{RunContext: agentManagerRunContext},
 				EvidenceTokenVerifier: agentaccess.NewBrowserEvidenceTokenVerifier(),
-				BridgeOrigin:          os.Getenv("BAS_BROWSER_BRIDGE_ORIGIN"),
-				BridgeExtensionOrigin: os.Getenv("BAS_BROWSER_BRIDGE_EXTENSION_ORIGIN"),
+				BridgeOrigin:          bridgeOrigin,
+				BridgeExtensionOrigin: extensionOrigin,
 			}).RegisterRoutes(r)
 			agentaccess.RegisterPaneStreamReceiptRoutes(r, paneStreamReceipts, agentaccess.NewBrowserPaneIssuerTokenVerifier())
 			log.Info("Agent browser access routes mounted under /api/v1/browser")
@@ -1245,6 +1258,15 @@ func main() {
 		}
 	}
 
+	var stopPaneReceipts func()
+	if paneStreamReceipts != nil && workspaceipc.PrivateEnabled() {
+		var err error
+		stopPaneReceipts, err = workspaceipc.ServePrivate(checkpointCtx, "browser-automation-studio", "agent-manager", agentaccess.PrivatePaneReceiptHandler(paneStreamReceipts))
+		if err != nil {
+			log.WithError(err).Warn("Private browser pane receipt transport unavailable")
+		}
+	}
+
 	// Start server with graceful shutdown
 	// WriteTimeout is extended to allow long-running automation requests
 	if err := server.Run(server.Config{
@@ -1256,6 +1278,9 @@ func main() {
 		ShutdownTimeout: managedShutdownTimeout,
 		CleanupTimeout:  managedCleanupTimeout,
 		Cleanup: func(ctx context.Context) error {
+			if stopPaneReceipts != nil {
+				stopPaneReceipts()
+			}
 			if stopBrowserWorkspace != nil {
 				stopBrowserWorkspace()
 			}

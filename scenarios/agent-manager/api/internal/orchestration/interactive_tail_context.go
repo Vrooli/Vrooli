@@ -3,7 +3,10 @@ package orchestration
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"agent-manager/internal/domain"
@@ -51,6 +54,19 @@ func loadInteractiveTailContextForRun(ctx context.Context, run *domain.Run, reso
 			return tailContext, fmt.Errorf("Codex interactive run requires its run-scoped transcript directory: %w", err)
 		}
 		return tailContext, fmt.Errorf("Codex interactive run requires its run-scoped transcript directory")
+	}
+	// App-server launches can retain only the run-scoped Codex directory.
+	// Recover discovery inputs from the durable row only for a bound native
+	// session. Discovery and replay still have to prove the exact thread.
+	if errors.Is(err, os.ErrNotExist) && run.ResolvedConfig != nil && run.ResolvedConfig.RunnerType == domain.RunnerTypeCodex &&
+		run.GoalDelivery == interactive.GoalDeliveryNativeVerified && run.SessionID != "" && run.WebConsoleSessionID != "" &&
+		run.StartedAt != nil && filepath.IsAbs(tailContext.RunDir) {
+		root := filepath.Join(tailContext.RunDir, "codex", "sessions")
+		relative, relErr := filepath.Rel(root, run.TranscriptPath)
+		if relErr == nil && filepath.IsLocal(relative) && relative != "." {
+			tailContext.LaunchedAt = *run.StartedAt
+			return tailContext, nil
+		}
 	}
 	return tailContext, err
 }

@@ -1,5 +1,7 @@
+import { usePresentationMode } from "../features/companion/CompanionPresentation";
+import { VoiceShortcut } from "../features/companion/VoiceShortcut";
 import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
-import { useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { SurfaceCatalog } from "../features/surfaces/SurfaceCatalog";
@@ -7,13 +9,19 @@ import { ChatWorkspace } from "../features/chat/ChatWorkspace";
 import { ModeIndicator } from "../features/integrations/ModeIndicator";
 import { useTranslation } from "../i18n";
 
-/**
- * Dashboard / home page. Composes the health card plus stat placeholders.
- * Replace the cards with real surfaces when the scenario grows them.
- */
 export function DashboardPage() {
   const { t } = useTranslation();
   const [compactTab, setCompactTab] = useState("chat");
+  const mode = usePresentationMode();
+  const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width: 63.99rem)").matches);
+  useEffect(() => {
+    const screen = window.matchMedia("(max-width: 63.99rem)");
+    const update = () => setNarrow(screen.matches);
+    screen.addEventListener("change", update);
+    return () => screen.removeEventListener("change", update);
+  }, []);
+  const shortcut = useContext(VoiceShortcut);
+  useEffect(() => { if (shortcut) setCompactTab("chat"); }, [shortcut]);
 
   return (
     <section
@@ -32,11 +40,11 @@ export function DashboardPage() {
         <ModeIndicator />
       </div>
       <div className="companion-tabs" role="group" aria-label={t(strings.companion.workspace)}>
-        <RclButton type="button" aria-pressed={compactTab === "chat"} onClick={() => setCompactTab("chat")}>{t(strings.companion.chat)}</RclButton>
-        <RclButton type="button" aria-pressed={compactTab === "desktop"} onClick={() => setCompactTab("desktop")}>{t(strings.companion.desktop)}</RclButton>
+        <RclButton variant={compactTab === "chat" ? "primary" : "outline"} type="button" aria-pressed={compactTab === "chat"} onClick={() => setCompactTab("chat")}>{t(strings.companion.chat)}</RclButton>
+        <RclButton variant={compactTab === "desktop" ? "primary" : "outline"} type="button" aria-pressed={compactTab === "desktop"} onClick={() => setCompactTab("desktop")}>{t(strings.companion.desktop)}</RclButton>
       </div>
       <div className="companion-desktop-workspace"><SurfaceCatalog /></div>
-      <div className="companion-chat-workspace"><ChatWorkspace /></div>
+      <div className="companion-chat-workspace"><ChatWorkspace voiceVisible={mode !== "pill" && ((mode === "expanded" && !narrow) || compactTab === "chat")} /></div>
     </section>
   );
 }

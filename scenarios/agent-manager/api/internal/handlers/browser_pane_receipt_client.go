@@ -6,10 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vrooli/api-core/workspaceipc"
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -30,6 +30,7 @@ const (
 // principal; the credential must be separately declared and operator-issued.
 type DiscoveredBrowserPaneReceiptIssuer struct {
 	Tokens     *servicetoken.Tokens
+	private    *http.Client
 	Client     *http.Client
 	ResolveURL func(context.Context) (string, error)
 }
@@ -56,7 +57,7 @@ func NewDiscoveredBrowserPaneReceiptIssuer() *DiscoveredBrowserPaneReceiptIssuer
 		RefreshMargin: time.Minute,
 	})
 	return &DiscoveredBrowserPaneReceiptIssuer{
-		Tokens: tokens, Client: &http.Client{
+		private: workspaceipc.PrivateClient("browser-automation-studio", "agent-manager", 8*time.Second), Tokens: tokens, Client: &http.Client{
 			Timeout: 8 * time.Second, Transport: transport,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
@@ -78,18 +79,6 @@ func (c *DiscoveredBrowserPaneReceiptIssuer) issueBrowserPaneReceipt(ctx context
 	if c == nil || c.Tokens == nil || c.Client == nil || c.ResolveURL == nil {
 		return BrowserPaneReceipt{}, errors.New("BAS pane receipt issuer unavailable")
 	}
-	base, err := c.ResolveURL(ctx)
-	if err != nil {
-		return BrowserPaneReceipt{}, errors.New("BAS pane receipt endpoint unavailable")
-	}
-	parsed, err := url.Parse(strings.TrimSpace(base))
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return BrowserPaneReceipt{}, errors.New("BAS pane receipt endpoint invalid")
-	}
-	token, err := c.Tokens.Token(ctx)
-	if err != nil {
-		return BrowserPaneReceipt{}, errors.New("BAS pane issuer service identity unavailable")
-	}
 	requestBody := map[string]any{"run_id": runID.String(), "grant_receipt": grant, "profile_id": profileID, "session_id": sessionID, "role": role}
 	if !notAfter.IsZero() {
 		requestBody["not_after"] = notAfter.UTC()
@@ -98,13 +87,7 @@ func (c *DiscoveredBrowserPaneReceiptIssuer) issueBrowserPaneReceipt(ctx context
 	if err != nil {
 		return BrowserPaneReceipt{}, errors.New("BAS pane receipt request invalid")
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(parsed.String(), "/")+"/api/v1/browser/internal/pane-stream-receipts/issue", bytes.NewReader(body))
-	if err != nil {
-		return BrowserPaneReceipt{}, errors.New("BAS pane receipt request unavailable")
-	}
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Authorization", "Bearer "+token)
-	response, err := c.Client.Do(request)
+	response, err := workspaceipc.PostJSON(ctx, c.private, c.Client, c.ResolveURL, c.Tokens.Token, "/api/v1/browser/internal/pane-stream-receipts/issue", body)
 	if err != nil {
 		return BrowserPaneReceipt{}, errors.New("BAS pane receipt request failed")
 	}
@@ -136,29 +119,11 @@ func (c *DiscoveredBrowserPaneReceiptIssuer) ListBrowserPaneSessions(ctx context
 	if c == nil || c.Tokens == nil || c.Client == nil || c.ResolveURL == nil {
 		return nil, errors.New("BAS pane session issuer unavailable")
 	}
-	base, err := c.ResolveURL(ctx)
-	if err != nil {
-		return nil, errors.New("BAS pane session endpoint unavailable")
-	}
-	parsed, err := url.Parse(strings.TrimSpace(base))
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return nil, errors.New("BAS pane session endpoint invalid")
-	}
-	token, err := c.Tokens.Token(ctx)
-	if err != nil {
-		return nil, errors.New("BAS pane issuer service identity unavailable")
-	}
 	body, err := json.Marshal(map[string]string{"run_id": runID.String(), "grant_receipt": grant, "profile_id": profileID})
 	if err != nil {
 		return nil, errors.New("BAS pane session request invalid")
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(parsed.String(), "/")+"/api/v1/browser/internal/pane-stream-receipts/list", bytes.NewReader(body))
-	if err != nil {
-		return nil, errors.New("BAS pane session request unavailable")
-	}
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Authorization", "Bearer "+token)
-	response, err := c.Client.Do(request)
+	response, err := workspaceipc.PostJSON(ctx, c.private, c.Client, c.ResolveURL, c.Tokens.Token, "/api/v1/browser/internal/pane-stream-receipts/list", body)
 	if err != nil {
 		return nil, errors.New("BAS pane session request failed")
 	}
@@ -185,10 +150,47 @@ func (c *DiscoveredBrowserPaneReceiptIssuer) ListBrowserPaneSessions(ctx context
 	if len(result.Sessions) > 64 {
 		return nil, errors.New("BAS pane session list exceeded count")
 	}
-	for _, session := range result.Sessions {
+	for index, session := range result.Sessions {
+		result.Sessions[index].ExclusiveControl = response.Header.Get("Vrooli-Browser-Exclusive-Control") == "1"
 		if strings.TrimSpace(session.SessionID) == "" || strings.TrimSpace(session.Mode) == "" {
 			return nil, errors.New("BAS pane session binding invalid")
 		}
 	}
 	return result.Sessions, nil
+}
+
+type panePairing struct {
+	Code      string    `json:"pairing_code"`
+	Origin    string    `json:"bridge_origin"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+var errNoPendingPairing = errors.New("no pending selected-tab pairing")
+
+func (c *DiscoveredBrowserPaneReceiptIssuer) PairBrowserPane(ctx context.Context, runID uuid.UUID, grant, profile string) (panePairing, error) {
+	unavailable := errors.New("BAS pane pairing unavailable")
+	if c == nil || c.Tokens == nil || c.Client == nil || c.ResolveURL == nil {
+		return panePairing{}, unavailable
+	}
+	body, err := json.Marshal(map[string]string{"run_id": runID.String(), "grant_receipt": grant, "profile_id": profile})
+	if err != nil {
+		return panePairing{}, unavailable
+	}
+	response, err := workspaceipc.PostJSON(ctx, c.private, c.Client, c.ResolveURL, c.Tokens.Token, "/api/v1/browser/internal/pane-stream-receipts/pair", body)
+	if err != nil {
+		return panePairing{}, unavailable
+	}
+	defer response.Body.Close()
+	if response.StatusCode == http.StatusConflict {
+		return panePairing{}, errNoPendingPairing
+	}
+	if response.StatusCode != http.StatusOK {
+		return panePairing{}, unavailable
+	}
+	var result panePairing
+	data, err := io.ReadAll(io.LimitReader(response.Body, 4097))
+	if err != nil || len(data) > 4096 || json.Unmarshal(data, &result) != nil || result.Code == "" || result.Origin == "" || !result.ExpiresAt.After(time.Now()) {
+		return panePairing{}, unavailable
+	}
+	return result, nil
 }

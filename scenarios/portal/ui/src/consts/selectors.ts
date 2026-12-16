@@ -9,6 +9,17 @@ import { createSelectorRegistry, defineDynamicSelector, type LiteralSelectorTree
 export { createSelectorRegistry, defineDynamicSelector } from "@vrooli/ui-selectors";
 
 const literalSelectors = {
+  appLibrary: {
+    viewerDirectOpen: "scenario-viewer-direct-open",
+    viewerFullscreen: "scenario-viewer-fullscreen",
+    viewerInspect: "scenario-viewer-inspect",
+    viewerInspectResult: "scenario-viewer-inspect-result",
+    viewerLogs: "scenario-viewer-logs",
+    viewerPin: "scenario-viewer-pin",
+    viewerReport: "scenario-viewer-report",
+    viewerSwarmFix: "scenario-viewer-swarm-fix",
+    viewerVariant: "scenario-viewer-variant",
+  },
   app: {
     title: "app-title",
     eyebrow: "app-eyebrow",

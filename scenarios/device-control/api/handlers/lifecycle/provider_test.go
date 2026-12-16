@@ -188,6 +188,11 @@ func TestLifecycleDurableFenceRequiresExactResumeIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	setEmptyCompleteInventory(p2)
+	select {
+	case <-p2.StartupAdmission():
+		t.Fatal("replacement opened before resume")
+	default:
+	}
 	status, err := p2.Status(ctx, connect.NewRequest(&commonv1.LifecycleStatusRequest{OperationId: "op-1", FenceToken: a.GetFenceToken(), Revision: a.GetRevision()}))
 	if err != nil {
 		t.Fatal(err)
@@ -199,6 +204,11 @@ func TestLifecycleDurableFenceRequiresExactResumeIdentity(t *testing.T) {
 		t.Fatalf("wrong token accepted: %v", err)
 	}
 	resumed, err := p2.Resume(ctx, connect.NewRequest(&commonv1.LifecycleResumeRequest{OperationId: "op-1", FenceToken: a.GetFenceToken(), Revision: a.GetRevision()}))
+	select {
+	case <-p2.StartupAdmission():
+	default:
+		t.Fatal("replacement did not open on resume")
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

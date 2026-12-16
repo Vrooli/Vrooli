@@ -16,7 +16,7 @@ import (
 // payload to the originating run. The transcript is not BAS attestation;
 // callers must not use these counters as trusted billing measurements.
 func (o *Orchestrator) RecordBrowserEvidence(ctx context.Context, runID uuid.UUID, payload eventlog.Payload) error {
-	run, err := o.runs.Get(ctx, runID)
+	run, err := o.GetBrowserRun(ctx, runID)
 	if err != nil {
 		return err
 	}

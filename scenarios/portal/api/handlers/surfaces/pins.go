@@ -8,12 +8,12 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
 	"github.com/vrooli/api-core/database"
-	"github.com/vrooli/api-core/module"
 	"github.com/vrooli/api-core/schedule"
 	wire "github.com/vrooli/vrooli/packages/proto/gen/go/portal/v1/surfaces"
 	rpc "github.com/vrooli/vrooli/packages/proto/gen/go/portal/v1/surfaces/surfacesv1connect"
 	"portal/internal/chat"
 	"portal/internal/chatauth"
+	"portal/internal/module"
 	"portal/internal/pins"
 )
 

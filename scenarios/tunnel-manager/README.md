@@ -42,8 +42,21 @@ Exposure is split into two tiers, reconciled against the manifest
 
 | Tier | Source | Lifetime | Behavior |
 |---|---|---|---|
-| **CORE** | `packages/api-core/coreset` | Always-on | Every coreset member is guaranteed exposed and never auto-expired. |
-| **LEASED** | On-demand request | Time-bounded (default TTL ≈ 1 week) | Requested by the operator or another scenario ("expose me, I'll be used soon"); extendable, revocable, and auto-reaped on expiry unless the scenario is also CORE. |
+| **CORE** | `packages/api-core/coreset` | Always-on | Reconciliation creates a missing core route. An explicitly leased route for that app takes precedence. |
+| **LEASED** | On-demand request | Time-bounded (default TTL ≈ 1 week) | Extendable and revocable. Expiry retracts access. For a core app, its saved leased address remains disabled so the next reconciliation cannot recreate it as always-on. |
+
+### Phone access from Web Console
+
+In **Settings → Use on your phone**, enter a domain you manage in Cloudflare.
+Saving the address creates a disabled leased route for the discovered Web
+Console UI port. It does not change an existing address. In Cloudflare Access,
+restrict the hostname to the intended identities. The preview checks for
+verifier metadata and cannot attest to which users your policy admits.
+
+Choose **Allow access for one hour** after verifying the policy. The QR code
+contains the address only. End access from the same account or let the lease
+expire. Keep the disabled address if you want future connections to remain
+temporary. Deleting a core app's route restores automatic core provisioning.
 
 ## Domains
 

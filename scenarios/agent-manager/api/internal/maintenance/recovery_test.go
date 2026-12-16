@@ -16,6 +16,9 @@ import (
 )
 
 func TestRecoveryServesInitializingWhileHistoryIsBlocked(t *testing.T) {
+	t.Setenv("VROOLI_START_OPERATION_ID", "start-1")
+	t.Setenv("VROOLI_RUNTIME_RELEASE_ID", "release-1")
+	t.Setenv("VROOLI_RUNTIME_RELEASE_OPERATION_ID", "select-1")
 	recovery := NewRecovery()
 	entered, release := make(chan struct{}), make(chan struct{})
 	t.Cleanup(func() { close(release); recovery.Stop() })
@@ -42,6 +45,10 @@ func TestRecoveryServesInitializingWhileHistoryIsBlocked(t *testing.T) {
 	handler := recovery.Health(next)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/health", nil))
+	var observed health.Response
+	if err := json.Unmarshal(response.Body.Bytes(), &observed); err != nil || observed.StartOperationID != "start-1" || observed.RuntimeReleaseID != "release-1" || observed.RuntimeReleaseOperationID != "select-1" {
+		t.Fatal("initialization lost lifecycle provenance", err)
+	}
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"status":"initializing"`) || !strings.Contains(response.Body.String(), `"readiness":false`) || !strings.Contains(response.Body.String(), "workflow_accounting") {
 		t.Fatalf("initializing health=%d %s", response.Code, response.Body.String())
 	}

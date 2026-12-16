@@ -1,3 +1,12 @@
+import { deviceApps } from "../../api/deviceApps";
+import { ChatAccountProvider } from "./ChatAccount";
+import { LaunchAppResponseSchema, ListDevicesResponseSchema } from "@vrooli/proto-types/device-control/v1/devices/devices_pb";
+import { desktopClient } from "../../api/desktop";
+import * as surfaces from "../../api/surfaces";
+import { OwnerListAdmissionsResponseSchema, OwnerOpenResponseSchema, StopResponseSchema } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
+import { ListResponseSchema } from "@vrooli/proto-types/portal/v1/surfaces/surfaces_pb";
+import * as desktopCommands from "../surfaces/useDesktopCommands";
+import { DesktopSessionsProvider, useDesktopSession } from "../surfaces/useDesktopSession";
 import { AgentTasksProvider } from "./useAgentTask";
 import { create } from "@bufbuild/protobuf";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -28,6 +37,7 @@ const chatApiMock = vi.hoisted(() => {
     stopPortalAgentRun: vi.fn(),
     listChats: vi.fn(),
     createPortalChat: vi.fn(),
+    updatePortalChatModel: vi.fn(),
     createPortalGroup: vi.fn(),
     updatePortalGroupCollapsed: vi.fn(),
     getMessageTree: vi.fn(),
@@ -163,6 +173,138 @@ describe("ChatWorkspace", () => {
     delete window.desktopPresentation;
   });
 
+  it("routes a typed TV launch through the selected inventory identity without sending chat", async () => {
+    const list = vi.spyOn(deviceApps, "listDevices").mockResolvedValue(create(ListDevicesResponseSchema, {
+      devices: [{ id: "tv-id", name: "SmartTV 4K" }],
+    }));
+    const launch = vi.spyOn(deviceApps, "launchApp").mockResolvedValue(create(LaunchAppResponseSchema, {
+      deviceId: "tv-id", package: "com.player", foregroundPackage: "com.player", status: "foreground_verified",
+    }));
+    try {
+      const user = userEvent.setup();
+      const account = { id: "user", realm: "local", token: "account", expires: Date.now() + 60000 };
+      renderWithProviders(<DesktopSessionsProvider><ChatAccountProvider account={account}><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></ChatAccountProvider></DesktopSessionsProvider>);
+      await screen.findByTestId(selectors.chat.message({ id: userMessage.id }));
+      const input = screen.getByTestId(selectors.chat.composerInput);
+      const submit = async (value: string) => {
+        fireEvent.change(input, { target: { value } });
+        await user.click(screen.getByTestId(selectors.chat.sendButton));
+      };
+      await submit("Open YouTube on Smart TV 4K");
+      await screen.findByText(strings.chat.composer.deviceConfirmTyped);
+      expect(launch).not.toHaveBeenCalled();
+      await submit("Confirm app launch");
+      await screen.findByText(strings.chat.composer.deviceOpened);
+      expect(launch).toHaveBeenCalledWith({ device: "id:tv-id", app: "YouTube" }, expect.anything());
+      expect(chatApiMock.sendPortalMessage).not.toHaveBeenCalled();
+    } finally {
+      list.mockRestore();
+      launch.mockRestore();
+    }
+  });
+
+  it("routes signed-in desktop confirmation and stop through the panel owner without sending chat", async () => {
+    const ref = { ownerScenario: "device-control", surfaceId: "desktop", target: {
+      ownerScenario: "vrooli-bridge", resourceId: "host", hostNodeId: "host",
+    } };
+    const list = vi.spyOn(surfaces, "listSurfaces").mockResolvedValue(create(ListResponseSchema, {
+      surfaces: [{ ref, desktopSessionId: "2", displayLabel: "Office", kind: surfaces.SurfaceKind.DESKTOP }],
+    }));
+    const recover = vi.spyOn(desktopClient, "listAdmissions").mockResolvedValue(create(OwnerListAdmissionsResponseSchema));
+    const open = vi.spyOn(desktopClient, "open").mockResolvedValue(create(OwnerOpenResponseSchema, {
+      session: { surface: ref, sessionId: "lease", desktopSessionId: "2" }, control: true,
+      expiresAt: { seconds: BigInt(Math.floor(Date.now() / 1000) + 120) },
+    }));
+    const stop = vi.spyOn(desktopClient, "stop").mockResolvedValue(create(StopResponseSchema));
+    let store!: ReturnType<typeof useDesktopSession>["store"];
+    function Session() {
+      store = useDesktopSession().store;
+      return <ChatWorkspace />;
+    }
+    try {
+      const user = userEvent.setup();
+      renderWithProviders(<DesktopSessionsProvider><AgentTasksProvider><Session /></AgentTasksProvider></DesktopSessionsProvider>);
+      await screen.findByTestId(selectors.chat.message({ id: userMessage.id }));
+      const input = screen.getByTestId(selectors.chat.composerInput);
+      const submit = async (value: string) => {
+        fireEvent.change(input, { target: { value } });
+        await user.click(screen.getByTestId(selectors.chat.sendButton));
+      };
+      list.mockResolvedValueOnce(create(ListResponseSchema));
+      await submit("Start desktop control");
+      await screen.findByText(strings.chat.composer.desktopUnavailable);
+      expect(input).toHaveValue("Start desktop control");
+      await submit("Start desktop control");
+      await screen.findByText(strings.chat.composer.desktopSignIn);
+      expect(open).not.toHaveBeenCalled();
+      await act(async () => {
+        store.setAccount({ id: "owner", realm: "local", token: "account", email: "", refresh: "", expires: Date.now() + 120000 });
+        await store.recover();
+      });
+      await submit("Start desktop control");
+      await screen.findByText(strings.chat.composer.desktopConfirmTyped);
+      expect(open).not.toHaveBeenCalled();
+      await submit("Confirm desktop control");
+      await screen.findByText(strings.chat.composer.desktopStop);
+      expect(open).toHaveBeenCalledOnce();
+      await submit("Stop desktop control");
+      expect(stop).toHaveBeenCalledOnce();
+      expect(chatApiMock.sendPortalMessage).not.toHaveBeenCalled();
+    } finally {
+      for (const spy of [list, recover, open, stop]) spy.mockRestore();
+    }
+  });
+
+  it("keeps plain typed text local while a desktop editor is selected", async () => {
+    const route = vi.fn().mockResolvedValue("applied");
+    const selection = vi.spyOn(desktopCommands, "useDesktopCommands").mockReturnValue({
+      focused: true, route, spokenTarget: undefined, cancelSpoken: vi.fn(),
+    });
+    try {
+      const user = userEvent.setup();
+      renderWithProviders(<DesktopSessionsProvider><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></DesktopSessionsProvider>);
+      await screen.findByTestId(selectors.chat.message({ id: userMessage.id }));
+      const input = screen.getByTestId(selectors.chat.composerInput);
+      await user.type(input, "Draft for the editor");
+      await user.click(screen.getByTestId(selectors.chat.sendButton));
+      expect(input).toHaveValue("Draft for the editor");
+      expect(route).not.toHaveBeenCalled();
+      expect(chatApiMock.sendPortalMessage).not.toHaveBeenCalled();
+      await user.clear(input);
+      await user.type(input, "Dictate at start Draft for the editor");
+      await user.click(screen.getByTestId(selectors.chat.sendButton));
+      expect(route).toHaveBeenCalledWith("Dictate at start Draft for the editor", "typed");
+      expect(chatApiMock.sendPortalMessage).not.toHaveBeenCalled();
+    } finally {
+      selection.mockRestore();
+    }
+  });
+
+  it("saves local routing and uses it for the message and completion without web search", async () => {
+    const user = userEvent.setup();
+    chatApiMock.listChats.mockResolvedValue({ chats: [chat, { ...chat, id: "second", model: "gateway/cloud" }], groups: [group] });
+    const providerError = "Local provider unavailable";
+    chatApiMock.streamPortalCompletion.mockImplementationOnce(async function* () {
+      yield await Promise.resolve(create(CompletionEventSchema, { kind: CompletionEventKind.ERROR, errorMessage: providerError }));
+    });
+    renderWithProviders(<DesktopSessionsProvider><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></DesktopSessionsProvider>);
+    await screen.findByTestId(selectors.chat.message({ id: userMessage.id }));
+    const model = screen.getByTestId(selectors.chat.modelSelect).closest("label")!.querySelector("select")!;
+    fireEvent.change(model, { target: { value: "gateway/local" } });
+    expect(chatApiMock.updatePortalChatModel).toHaveBeenCalledWith(chat.id, "gateway/local", undefined);
+    await user.click(screen.getByTestId(selectors.chat.chat({ id: "second" })));
+    expect(model.value).toBe("gateway/cloud");
+    await user.click(screen.getByTestId(selectors.chat.chat({ id: chat.id })));
+    expect(model.value).toBe("gateway/local");
+    await user.type(screen.getByTestId(selectors.chat.composerInput), "Next turn");
+    await user.click(screen.getByTestId(selectors.chat.sendButton));
+    const expected = expect.objectContaining({ model: "gateway/local", webSearchEnabled: false });
+    await waitFor(() => expect(chatApiMock.streamPortalCompletion).toHaveBeenCalledWith(expected, undefined));
+    expect(chatApiMock.sendPortalMessage).toHaveBeenCalledWith(expected, undefined);
+    await screen.findByText(providerError);
+    expect(chatApiMock.streamPortalCompletion).toHaveBeenCalledOnce();
+  });
+
   it("keeps the selected branch and unsent draft across companion views", async () => {
     const user = userEvent.setup();
     window.desktopPresentation = {
@@ -173,7 +315,7 @@ describe("ChatWorkspace", () => {
       messages: [userMessage, assistantMessage, alternateAssistantMessage],
       activeLeafMessageId: assistantMessage.id,
     });
-    renderWithProviders(<CompanionPresentation><CompanionToolbar /><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></CompanionPresentation>);
+    renderWithProviders(<CompanionPresentation><CompanionToolbar /><DesktopSessionsProvider><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></DesktopSessionsProvider></CompanionPresentation>);
     await screen.findByTestId(selectors.chat.message({ id: "msg-assistant" }));
     await user.click(screen.getByTestId(selectors.chat.branchNext));
     const branch = await screen.findByTestId(selectors.chat.message({ id: "msg-alt" }));
@@ -181,7 +323,7 @@ describe("ChatWorkspace", () => {
     await user.type(input, "Preserve this draft");
     const treeReads = chatApiMock.getMessageTree.mock.calls.length;
     for (const mode of ["palette", "pill", "expanded"]) {
-      await user.selectOptions(screen.getByLabelText(strings.companion.presentation), mode);
+      fireEvent.change(screen.getByLabelText(strings.companion.presentation, { selector: "select" }), { target: { value: mode } });
       await waitFor(() => expect(screen.getByLabelText(strings.companion.presentation)).toHaveValue(mode));
       expect(screen.getByTestId(selectors.chat.composerInput)).toBe(input);
       expect(input).toHaveValue("Preserve this draft");
@@ -192,7 +334,7 @@ describe("ChatWorkspace", () => {
   });
 
   it("renders grouped chats and the active message tree", async () => {
-    renderWithProviders(<AgentTasksProvider><ChatWorkspace /></AgentTasksProvider>);
+    renderWithProviders(<DesktopSessionsProvider><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></DesktopSessionsProvider>);
 
     await waitFor(() => {
       expect(screen.getByTestId(selectors.chat.chat({ id: "chat-1" }))).toBeInTheDocument();
@@ -207,16 +349,51 @@ describe("ChatWorkspace", () => {
     let resolveMessage!: (message: typeof sentMessage) => void;
     chatApiMock.sendPortalMessage.mockImplementation(() => new Promise(resolve => { resolveMessage = resolve; }));
     const user = userEvent.setup();
-    renderWithProviders(<CompanionPresentation><CompanionToolbar /><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></CompanionPresentation>);
+    renderWithProviders(<CompanionPresentation><CompanionToolbar /><DesktopSessionsProvider><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></DesktopSessionsProvider></CompanionPresentation>);
     const input = await screen.findByTestId(selectors.chat.composerInput);
     await user.type(input, "Cancel before generation");
     await user.click(screen.getByTestId(selectors.chat.sendButton));
     await waitFor(() => expect(chatApiMock.sendPortalMessage).toHaveBeenCalledOnce());
-    await user.click(await screen.findByRole("button", { name: strings.companion.stopChat }));
+    await user.click(await screen.findByText(strings.companion.stopChat));
     expect(chatApiMock.sendPortalMessage.mock.calls[0]?.[0]?.signal.aborted).toBe(true);
     act(() => { resolveMessage(sentMessage); });
     await waitFor(() => expect(screen.queryByTestId(selectors.chat.stopButton)).not.toBeInTheDocument());
     expect(chatApiMock.streamPortalCompletion).not.toHaveBeenCalled();
+  });
+
+  it("keeps LLM generation and Stop independent of unresolved agent work", async () => {
+    chatApiMock.listPortalAgentAdmissions.mockResolvedValue({
+      admissions: [{ chatId: "other", messageId: "pending" }], nextPageToken: "",
+    });
+    chatApiMock.getPortalAgentRun.mockRejectedValue(new Error("Unavailable"));
+    const token = "Generating";
+    chatApiMock.streamPortalCompletion.mockImplementation(async function* ({ signal }: { signal: AbortSignal }) {
+      yield create(CompletionEventSchema, { kind: CompletionEventKind.TOKEN, text: token });
+      await new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true }));
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<DesktopSessionsProvider><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></DesktopSessionsProvider>);
+    await user.type(await screen.findByTestId(selectors.chat.composerInput), "LLM request");
+    await waitFor(() => expect(chatApiMock.getPortalAgentRun).toHaveBeenCalledOnce());
+    await user.click(screen.getByTestId(selectors.chat.sendButton));
+    await screen.findByText(token);
+    await user.click(screen.getByTestId(selectors.chat.stopButton));
+    await screen.findByTestId(selectors.chat.sendButton);
+    expect(chatApiMock.streamPortalCompletion.mock.calls[0]?.[0].signal.aborted).toBe(true);
+    expect(chatApiMock.stopPortalAgentRun).not.toHaveBeenCalled();
+    expect(chatApiMock.getPortalAgentRun).toHaveBeenCalledOnce();
+  });
+
+  it("keeps Agent mode blocked while owner status is unknown", async () => {
+    chatApiMock.listChats.mockResolvedValue({ chats: [{ ...chat, mode: ChatMode.AGENT }], groups: [group] });
+    chatApiMock.listPortalAgentAdmissions.mockResolvedValue({
+      admissions: [{ chatId: "other", messageId: "pending" }], nextPageToken: "",
+    });
+    chatApiMock.getPortalAgentRun.mockRejectedValue(new Error("Unavailable"));
+    renderWithProviders(<DesktopSessionsProvider><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></DesktopSessionsProvider>);
+    await screen.findByTestId(selectors.chat.stopButton);
+    expect(screen.getByTestId(selectors.chat.stopButton)).toHaveTextContent(strings.companion.checkStatus);
+    expect(screen.queryByTestId(selectors.chat.sendButton)).toBeNull();
   });
 
   it("allows the active task to be stopped from the keyboard", async () => { // UI-08
@@ -226,7 +403,7 @@ describe("ChatWorkspace", () => {
       yield create(CompletionEventSchema, { kind: CompletionEventKind.AGENT_ACTIVITY, text: "Running fixture" });
       await new Promise<void>(resolve => { if (input.signal.aborted) resolve(); else input.signal.addEventListener("abort", () => resolve(), { once: true }); });
     });
-    renderWithProviders(<CompanionPresentation><CompanionToolbar /><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></CompanionPresentation>);
+    renderWithProviders(<CompanionPresentation><CompanionToolbar /><DesktopSessionsProvider><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></DesktopSessionsProvider></CompanionPresentation>);
     const input = await screen.findByTestId(selectors.chat.composerInput);
     await user.type(input, "Keyboard stop");
     await user.click(screen.getByTestId(selectors.chat.sendButton));
@@ -241,7 +418,7 @@ describe("ChatWorkspace", () => {
     let resolveTree!: (value: typeof tree) => void;
     chatApiMock.getMessageTree.mockResolvedValueOnce(tree).mockImplementationOnce(() => new Promise(resolve => { resolveTree = resolve; }));
     const user = userEvent.setup();
-    renderWithProviders(<AgentTasksProvider><ChatWorkspace /></AgentTasksProvider>);
+    renderWithProviders(<DesktopSessionsProvider><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></DesktopSessionsProvider>);
     await user.type(await screen.findByTestId(selectors.chat.composerInput), "Stop during refresh");
     await user.click(screen.getByTestId(selectors.chat.sendButton));
     await waitFor(() => expect(chatApiMock.getMessageTree).toHaveBeenCalledTimes(2));
@@ -260,15 +437,15 @@ describe("ChatWorkspace", () => {
       await new Promise<void>(resolve => { if(input.signal.aborted)resolve();else input.signal.addEventListener("abort",()=>resolve(),{once:true}); });
     });
     const user=userEvent.setup();
-    const {container}=renderWithProviders(<CompanionPresentation><CompanionToolbar /><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></CompanionPresentation>);
+    const {container}=renderWithProviders(<CompanionPresentation><CompanionToolbar /><DesktopSessionsProvider><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></DesktopSessionsProvider></CompanionPresentation>);
     await user.type(await screen.findByTestId(selectors.chat.composerInput),"Run fixture");
-    await user.click(screen.getByTestId(selectors.chat.modeSelect));
-    await user.click(screen.getByRole("option", { name: strings.chat.controls.modeAgent }));
+    const mode = screen.getByTestId(selectors.chat.modeSelect).closest("label")!.querySelector("select")!;
+    fireEvent.change(mode, { target: { value: String(ChatMode.AGENT) } });
     await user.click(screen.getByTestId(selectors.chat.sendButton));
     await waitFor(()=>expect(chatApiMock.streamPortalCompletion).toHaveBeenCalledOnce());
     await user.click(screen.getByTestId(selectors.chat.stopButton));
     await waitFor(()=>expect(screen.getByTestId(selectors.chat.stopButton)).toHaveTextContent(strings.companion.checkStatus));
-    await user.selectOptions(screen.getByLabelText(strings.companion.presentation),"pill");
+    fireEvent.change(screen.getByLabelText(strings.companion.presentation, { selector: "select" }), { target: { value: "pill" } });
     const toolbar=container.querySelector<HTMLElement>(".companion-toolbar");
     if (!toolbar) throw new Error("expected companion toolbar");
     await user.click(within(toolbar).getByRole("button",{name:strings.companion.checkStatus}));
@@ -279,7 +456,7 @@ describe("ChatWorkspace", () => {
   });
 
   it("sends a message and consumes streamed completion events", async () => {
-    renderWithProviders(<AgentTasksProvider><ChatWorkspace /></AgentTasksProvider>);
+    renderWithProviders(<DesktopSessionsProvider><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></DesktopSessionsProvider>);
 
     await waitFor(() => {
       expect(screen.getByTestId(selectors.chat.composerInput)).toBeInTheDocument();
@@ -310,7 +487,7 @@ describe("ChatWorkspace", () => {
 
   it("creates chats, agent chats, groups, and toggles group collapse", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<AgentTasksProvider><ChatWorkspace /></AgentTasksProvider>);
+    renderWithProviders(<DesktopSessionsProvider><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></DesktopSessionsProvider>);
 
     await screen.findByTestId(selectors.chat.chat({ id: "chat-1" }));
     await user.click(screen.getByTestId(selectors.chat.newChatButton));
@@ -339,19 +516,22 @@ describe("ChatWorkspace", () => {
 
   it("edits user messages and regenerates assistant branches", async () => {
     const user = userEvent.setup();
-    const promptSpy = vi.spyOn(window, "prompt").mockReturnValue("Edited text");
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     chatApiMock.getMessageTree.mockResolvedValue({
       messages: [userMessage, assistantMessage, alternateAssistantMessage],
       activeLeafMessageId: assistantMessage.id,
     });
-    renderWithProviders(<AgentTasksProvider><ChatWorkspace /></AgentTasksProvider>);
+    renderWithProviders(<DesktopSessionsProvider><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></DesktopSessionsProvider>);
 
     await screen.findByTestId(selectors.chat.message({ id: "msg-assistant" }));
     await user.click(screen.getByTestId(selectors.chat.editButton));
+    const edit = await screen.findByDisplayValue(userMessage.content);
+    fireEvent.change(edit, { target: { value: "Edited text" } });
+    await user.click(screen.getByLabelText(strings.chat.composer.saveEdit));
     await user.click(screen.getByTestId(selectors.chat.regenerateButton));
     await user.click(screen.getByTestId(selectors.chat.branchNext));
 
-    expect(promptSpy).toHaveBeenCalledWith(expect.any(String), "Hello Portal");
+    scroll.mockRestore();
     expect(chatApiMock.editPortalMessage).toHaveBeenCalledWith("msg-1", "Edited text", undefined);
     expect(chatApiMock.regeneratePortalMessage).toHaveBeenCalledWith("msg-assistant", "openai/gpt-4.1-mini", undefined);
     expect(await screen.findByTestId(selectors.chat.message({ id: "msg-alt" }))).toBeInTheDocument();

@@ -2,6 +2,7 @@ package accounts
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"strings"
 	"time"
@@ -127,6 +128,7 @@ type Service struct {
 	resourceAudiences map[string]string
 	servicePrincipals map[string]ServicePrincipalProfile
 	serviceCustody    ServiceCredentialCustodian
+	exchangeLimits    ExchangeLimits
 	humanAssertion    HumanAssertionVerifier
 }
 
@@ -162,6 +164,7 @@ type ServiceConfig struct {
 	ServicePrincipals []ServicePrincipalProfile
 	// ServiceCustody stores issued service-principal credentials.
 	ServiceCustody ServiceCredentialCustodian
+	ExchangeLimits ExchangeLimits
 	// HumanAssertion optionally verifies a Cloudflare Access assertion as human
 	// proof for MintSessionDelegation. Nil disables the Cf-Access mint path (the
 	// account-bearer path still works).
@@ -191,6 +194,7 @@ func NewService(cfg ServiceConfig) *Service {
 		resourceAudiences: copyStringMap(cfg.ResourceAudiences),
 		servicePrincipals: indexServicePrincipals(cfg.ServicePrincipals),
 		serviceCustody:    cfg.ServiceCustody,
+		exchangeLimits:    cfg.ExchangeLimits,
 		humanAssertion:    cfg.HumanAssertion,
 	}
 }
@@ -557,7 +561,9 @@ func (s *Service) Login(ctx context.Context, p LoginParams, meta RequestMeta) (A
 
 	ok, _ := VerifyPassword(p.Password, hash)
 	if !ok {
-		s.recordFailedLogin(ctx, acc, realmID, meta)
+		if err := s.recordFailedLogin(ctx, acc, realmID, meta); err != nil {
+			return AuthResult{}, err
+		}
 		return AuthResult{}, ErrInvalidCredentials
 	}
 
@@ -587,6 +593,9 @@ func (s *Service) Login(ctx context.Context, p LoginParams, meta RequestMeta) (A
 			}
 			valid, verifyErr := s.mfa.VerifyLogin(ctx, acc.ID, challenge, p.TOTPCode, p.RecoveryCode)
 			if verifyErr != nil || !valid {
+				if err := s.recordFailedLogin(ctx, acc, realmID, meta); err != nil {
+					return AuthResult{}, err
+				}
 				s.logEvent(ctx, acc.ID, realmID, "user.login.mfa_failed", meta, false, map[string]any{"reason": "invalid_code"})
 				return AuthResult{}, ErrMFACode
 			}
@@ -596,12 +605,100 @@ func (s *Service) Login(ctx context.Context, p LoginParams, meta RequestMeta) (A
 	if err := s.repo.SetLoginSuccess(ctx, acc.ID, now); err != nil {
 		return AuthResult{}, err
 	}
-	res, err := s.issueTokens(ctx, acc, aud, meta)
+	// Attest only the completed password flow. Machine exchange, registration
+	// and refresh must never imply a fresh password proof.
+	var methods []string
+	if aud == sourceLedgerReviewAudience {
+		methods = []string{"pwd"}
+	}
+	res, err := s.issueTokensWithMethods(ctx, acc, aud, meta, methods)
 	if err != nil {
 		return AuthResult{}, err
 	}
 	s.logEvent(ctx, acc.ID, realmID, "user.logged_in", meta, true, nil)
 	return res, nil
+}
+
+// VerifyDecision verifies fresh account credentials for one relying-party
+// decision and returns a short-lived proof scoped to that decision. It never
+// creates a session or refresh token and the proof carries no capability
+// scopes. MFA challenges use the same one-time verifier and account lockout as
+// ordinary login.
+func (s *Service) VerifyDecision(ctx context.Context, p LoginParams, digest string, meta RequestMeta) (AuthResult, error) {
+	digest = strings.TrimSpace(digest)
+	decoded, err := hex.DecodeString(digest)
+	if err != nil || len(decoded) != 32 || hex.EncodeToString(decoded) != digest {
+		return AuthResult{}, InvalidInputError{Msg: "decision digest must be a lowercase SHA-256 hex value"}
+	}
+	email := strings.TrimSpace(p.Email)
+	realmID := resolveRealm(p.Realm)
+	acc, hash, err := s.repo.FindByEmail(ctx, realmID, email)
+	if err != nil {
+		if errors.Is(err, ErrAccountNotFound) {
+			s.logEvent(ctx, "", realmID, "user.decision_verification.failed", meta, false, map[string]any{"reason": "invalid_credentials"})
+			return AuthResult{}, ErrInvalidCredentials
+		}
+		return AuthResult{}, err
+	}
+	now := s.clock.Now()
+	if acc.Locked(now) {
+		s.logEvent(ctx, acc.ID, realmID, "user.decision_verification.locked", meta, false, map[string]any{"reason": "account_locked"})
+		return AuthResult{}, ErrAccountLocked
+	}
+	ok, _ := VerifyPassword(p.Password, hash)
+	if !ok {
+		if err := s.recordFailedLogin(ctx, acc, realmID, meta); err != nil {
+			return AuthResult{}, err
+		}
+		return AuthResult{}, ErrInvalidCredentials
+	}
+	if s.mfa != nil {
+		required, err := s.mfa.Required(ctx, realmID)
+		if err != nil {
+			return AuthResult{}, err
+		}
+		enrolled, err := s.mfa.Enrolled(ctx, acc.ID)
+		if err != nil {
+			return AuthResult{}, err
+		}
+		if required && !enrolled {
+			s.logEvent(ctx, acc.ID, realmID, "user.decision_verification.mfa_required", meta, false, map[string]any{"reason": "mfa_not_enrolled"})
+			return AuthResult{}, ErrMFARequired
+		}
+		if enrolled {
+			challenge := strings.TrimSpace(p.MFAChallenge)
+			if challenge == "" {
+				challenge, _, err = s.mfa.StartChallenge(ctx, acc.ID)
+				if err != nil {
+					return AuthResult{}, err
+				}
+			}
+			if strings.TrimSpace(p.TOTPCode) == "" && strings.TrimSpace(p.RecoveryCode) == "" {
+				return AuthResult{Account: acc, MFARequired: true, MFAChallenge: challenge}, nil
+			}
+			valid, verifyErr := s.mfa.VerifyLogin(ctx, acc.ID, challenge, p.TOTPCode, p.RecoveryCode)
+			if verifyErr != nil || !valid {
+				if err := s.recordFailedLogin(ctx, acc, realmID, meta); err != nil {
+					return AuthResult{}, err
+				}
+				s.logEvent(ctx, acc.ID, realmID, "user.decision_verification.mfa_failed", meta, false, map[string]any{"reason": "invalid_code"})
+				return AuthResult{}, ErrMFACode
+			}
+		}
+	}
+	if err := s.repo.SetLoginSuccess(ctx, acc.ID, now); err != nil {
+		return AuthResult{}, err
+	}
+	audience := "scenario-authenticator:decision:" + digest
+	proof, err := s.signer.Sign(authcrypto.TokenInput{
+		UserID: acc.ID, Email: acc.Email, Audience: audience,
+		ActorKind: HumanActorKind, ExpiresIn: min(2*time.Minute, s.signer.Expiry()),
+	})
+	if err != nil {
+		return AuthResult{}, err
+	}
+	s.logEvent(ctx, acc.ID, realmID, "user.decision_verification.accepted", meta, true, nil)
+	return AuthResult{Account: acc, AccessToken: proof, AccessExpiresAt: now.Add(min(2*time.Minute, s.signer.Expiry())), Audience: audience}, nil
 }
 
 // Validate verifies an access token server-side against the default realm's
@@ -663,7 +760,13 @@ func (s *Service) Validate(ctx context.Context, accessToken string) (ValidatedTo
 	}, true, nil
 }
 
+const sourceLedgerReviewAudience = "scenario-authenticator:source-ledger"
+
 func (s *Service) issueTokens(ctx context.Context, acc Account, aud string, meta RequestMeta) (AuthResult, error) {
+	return s.issueTokensWithMethods(ctx, acc, aud, meta, nil)
+}
+
+func (s *Service) issueTokensWithMethods(ctx context.Context, acc Account, aud string, meta RequestMeta, methods []string) (AuthResult, error) {
 	scopes, err := s.scopes(ctx, acc)
 	if err != nil {
 		return AuthResult{}, err
@@ -687,7 +790,7 @@ func (s *Service) issueTokens(ctx context.Context, acc Account, aud string, meta
 	}
 	access, err := s.signer.Sign(authcrypto.TokenInput{
 		UserID: acc.ID, Email: acc.Email, Roles: acc.Roles, Scopes: scopes, Audience: aud,
-		SessionID: sessionID, AuthVersion: authVersion,
+		SessionID: sessionID, AuthVersion: authVersion, AuthenticationMethods: methods,
 	})
 	if err != nil {
 		return AuthResult{}, err
@@ -754,15 +857,12 @@ func nonNilStrings(values []string) []string {
 	return append([]string(nil), values...)
 }
 
-func (s *Service) recordFailedLogin(ctx context.Context, acc Account, realmID string, meta RequestMeta) {
-	attempts := acc.FailedLoginAttempts + 1
-	var lockedUntil time.Time
-	locked := false
-	if attempts >= s.lockThreshold {
-		lockedUntil = s.clock.Now().Add(s.lockDuration)
-		locked = true
+func (s *Service) recordFailedLogin(ctx context.Context, acc Account, realmID string, meta RequestMeta) error {
+	attempts, lockedUntil, err := s.repo.RecordLoginFailure(ctx, acc.ID, s.clock.Now(), s.lockThreshold, s.lockDuration)
+	if err != nil {
+		return err
 	}
-	_ = s.repo.SetLoginFailure(ctx, acc.ID, attempts, lockedUntil)
+	locked := !lockedUntil.IsZero()
 	md := map[string]any{"reason": "invalid_password", "attempts": attempts}
 	action := "user.login.failed"
 	if locked {
@@ -770,6 +870,7 @@ func (s *Service) recordFailedLogin(ctx context.Context, acc Account, realmID st
 		md["locked_until"] = lockedUntil.UTC().Format(time.RFC3339)
 	}
 	s.logEvent(ctx, acc.ID, realmID, action, meta, false, md)
+	return nil
 }
 
 func (s *Service) logEvent(ctx context.Context, userID, realmID, action string, meta RequestMeta, success bool, md map[string]any) {

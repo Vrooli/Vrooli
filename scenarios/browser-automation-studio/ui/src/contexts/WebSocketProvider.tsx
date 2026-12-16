@@ -7,6 +7,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { buildRecordingWebSocketUrl } from './recordingSocketUrl';
 import { logger } from '../utils/logger';
 import { safeParse } from '../shared/api/safeParse';
 import { LooseWebSocketMessageSchema } from '../shared/api/schemas';
@@ -40,12 +41,6 @@ function buildWebSocketUrl(): string {
 
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${protocol}//${window.location.host}/ws`;
-}
-
-function buildRecordingWebSocketUrl(sessionId: string): string {
-  if (typeof window === 'undefined') return '';
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${protocol}//${window.location.host}/ws/sessions/${encodeURIComponent(sessionId)}`;
 }
 
 export function WebSocketProvider({ children }: { children: React.ReactNode }) {

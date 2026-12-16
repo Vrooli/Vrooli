@@ -24,7 +24,7 @@ func NewWayland(sessionID string, peerPID int, compositor, version string) (*Way
 	}
 	uid := uint32(os.Getuid())
 	pin := &waylandSessionPin{requested: sessionID, peerPID: peerPID, uid: uid}
-	probe := &waylandSessionProbe{}
+	probe := &wayland.SessionProbe{}
 	guard := func(ctx context.Context) error {
 		bounded, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
@@ -98,11 +98,7 @@ func (b *waylandProbeOutput) Write(data []byte) (int, error) {
 	return b.Buffer.Write(data)
 }
 func verifyWaylandSession(f *cliv1.CliDesktopSessionFacts, sessionID string, peerPID int, uid uint32, now time.Time) error {
-	if f == nil {
-		return desktopwebrtc.ErrNotReady
-	}
-	observed, err := time.Parse(time.RFC3339Nano, f.ObservedAt)
-	if err != nil || observed.After(now) || now.Sub(observed) > 2*time.Second || !f.Matched || f.SessionId != sessionID || f.PeerPid <= 0 || (peerPID > 0 && f.PeerPid != int64(peerPID)) || f.Uid != uid || f.PeerUid != uid || f.Type != "wayland" || !f.Active || f.Locked || f.Remote {
+	if wayland.VerifySession(f, sessionID, peerPID, uid, now) != nil {
 		return desktopwebrtc.ErrNotReady
 	}
 	return nil

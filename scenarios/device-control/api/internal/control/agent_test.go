@@ -1995,3 +1995,59 @@ func TestAgentExcludesAmbiguousCachedTransitionAndReplansWithoutModelCall(t *tes
 	require.NotNil(t, base.Actuations[0].Pointer)
 	require.Equal(t, "semantic-target", base.Actuations[0].Pointer.Kind)
 }
+
+func TestExactVisibleLabel(t *testing.T) {
+	e := strategy.SemanticElement{Text: "Library", Enabled: true, Clickable: true}
+	other := e
+	other.Text = "My Library"
+	s := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{other, e}}
+	label, ok := exactVisibleLabel(s, "library")
+	require.True(t, ok)
+	require.Equal(t, "Library", label)
+	_, ok = exactVisibleLabel(s, "My")
+	require.False(t, ok)
+	s.Truncated = true
+	_, ok = exactVisibleLabel(s, "Library")
+	require.False(t, ok)
+	s.Truncated = false
+	s.Elements = append(s.Elements, e)
+	_, ok = exactVisibleLabel(s, "Library")
+	require.False(t, ok)
+	e.Editable = true
+	_, ok = exactVisibleLabel(strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{e}}, "Library")
+	require.False(t, ok)
+}
+
+type selectionFixture struct {
+	*semanticAgentFixture
+	already bool
+}
+
+func (f *selectionFixture) ObserveSemantics(ctx context.Context) (strategy.SemanticSnapshot, error) {
+	selected := f.already || f.calls > 0
+	f.selected = &selected
+	return f.semanticSnapshotFixture.ObserveSemantics(ctx)
+}
+
+func TestExactVisibleSelectionUsesNoInference(t *testing.T) {
+	for _, label := range []string{"Settings", "Quick Settings", "settings"} {
+		already := label == "settings"
+		fixture := &selectionFixture{already: already, semanticAgentFixture: &semanticAgentFixture{semanticSnapshotFixture: &semanticSnapshotFixture{Strategy: fakes.New("selected-agent", strategy.StatusAvailable, strategy.CapSemanticTree, strategy.CapInput)}}}
+		svc := New(strategyregistry.New(fixture))
+		svc.devices.Upsert(devicedomain.Record{ID: "target", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+		planner := &capturingAgentPlanner{}
+		svc.SetAgentPlanner(planner)
+		policy := internalflows.DefaultAgentPolicy()
+		policy.MaxIterations = 1
+		policy.ObservationPreference = "semantic-only"
+		run, err := svc.StartAgentWithPlanningMode(context.Background(), "select_visible_control", "target", "operator", true, false, policy, false, AgentOutcomeAssertions{SelectedControl: label}, AgentPlanningDirect)
+		require.NoError(t, err)
+		require.Empty(t, planner.worlds)
+		require.Equal(t, label != "Quick Settings", run.GoalVerified, "%+v", run.Result.Chapters)
+		if label != "Settings" {
+			require.Zero(t, run.ActionAttempts)
+		} else {
+			require.Equal(t, 1, run.ActionAttempts)
+		}
+	}
+}

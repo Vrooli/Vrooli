@@ -12,6 +12,7 @@ import {
 
 import { artifactDownloadUrl } from "../../api/client";
 import { Button } from "@vrooli/react-component-library/Button/2";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { formatDate } from "../../i18n/format";
@@ -109,12 +110,9 @@ function RunProgress({ run }: { run: Run }) {
   const active = isRunActive(run.status);
   const eta = etaSeconds(run, now);
   const pct = Math.round(progressFraction(run, now) * 100);
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
-  const handleCancel = () => {
-    if (window.confirm(t(strings.runs.cancelConfirm))) {
-      abort.mutate(run.id);
-    }
-  };
+  const handleCancel = () => setConfirmCancel(true);
 
   return (
     <div className="mt-2 flex flex-col gap-1">
@@ -153,7 +151,9 @@ function RunProgress({ run }: { run: Run }) {
             aria-label={t(strings.runs.progressLabel)}
             className="h-1.5 w-full overflow-hidden rounded-pill bg-app-border"
           >
-            <div className="h-full rounded-pill bg-app-primary transition-all" style={{ width: `${pct}%` }} />
+            <div className="h-full rounded-pill bg-app-primary transition-all" style={{
+              width: `${pct}%`,
+            }} />
           </div>
           <p className="text-xs text-app-muted-foreground">
             {t(strings.runs.etaLabel)}:{" "}
@@ -163,6 +163,7 @@ function RunProgress({ run }: { run: Run }) {
           </p>
         </>
       )}
+      <AlertDialog open={confirmCancel} title={t(strings.runs.cancel)} description={t(strings.runs.cancelConfirm)} destructive onCancel={() => setConfirmCancel(false)} onConfirm={() => { abort.mutate(run.id); setConfirmCancel(false); }} confirmLabel={t(strings.runs.cancel)} cancelLabel="Keep running" />
     </div>
   );
 }

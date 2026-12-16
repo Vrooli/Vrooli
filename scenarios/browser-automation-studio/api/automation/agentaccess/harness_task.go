@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/vrooli/browser-automation-studio/automation/contracts"
 	basactions "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/actions"
 )
@@ -23,6 +24,8 @@ func validScreenshotTestID(value string) bool {
 // launch, close, browser object, or driver endpoint field.
 type HarnessTaskRequest struct {
 	Operation string   `json:"operation"`
+	Field     string   `json:"field,omitempty"`
+	Origin    string   `json:"origin,omitempty"`
 	TestID    string   `json:"test_id,omitempty"`
 	WaitUntil string   `json:"wait_until,omitempty"`
 	SettleMs  int      `json:"settle_ms,omitempty"`
@@ -44,7 +47,17 @@ func (h *HTTPHandler) runHarnessTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sessionID := chi.URLParam(r, "sessionID")
-	switch strings.TrimSpace(request.Operation) {
+	operation := strings.TrimSpace(request.Operation)
+	if operation == "focus_field" || operation == "dictate" {
+		result, err := runFieldTask(r.Context(), h.Broker, sessionID, request)
+		writeResponse(w, result, err)
+		return
+	}
+	if request.Field != "" || request.Origin != "" || strings.HasPrefix(strings.TrimSpace(request.Selector), "@bas-field-") {
+		writeErrorStatus(w, http.StatusBadRequest, errors.New("field targeting requires focus_field or dictate"))
+		return
+	}
+	switch operation {
 	case "receipt":
 		result, err := h.Broker.SettlementReceipt(r.Context(), sessionID)
 		if err != nil {
@@ -111,7 +124,7 @@ func harnessTaskInstruction(request HarnessTaskRequest) (contracts.CompiledInstr
 			return contracts.CompiledInstruction{}, "", errors.New("navigate requires only url")
 		}
 		action = &basactions.ActionDefinition{Type: basactions.ActionType_ACTION_TYPE_NAVIGATE, Params: &basactions.ActionDefinition_Navigate{Navigate: &basactions.NavigateParams{Url: request.URL}}}
-		return contracts.CompiledInstruction{Action: action}, request.URL, nil
+		return contracts.CompiledInstruction{NodeID: uuid.NewString(), Action: action}, request.URL, nil
 	case "click":
 		if selector == "" || request.URL != "" || request.Value != "" {
 			return contracts.CompiledInstruction{}, "", errors.New("click requires only selector")
@@ -157,5 +170,5 @@ func harnessTaskInstruction(request HarnessTaskRequest) (contracts.CompiledInstr
 	default:
 		return contracts.CompiledInstruction{}, "", errors.New("operation is not an action")
 	}
-	return contracts.CompiledInstruction{Action: action}, "", nil
+	return contracts.CompiledInstruction{NodeID: uuid.NewString(), Action: action}, "", nil
 }

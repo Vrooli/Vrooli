@@ -180,12 +180,15 @@ func (b *semanticBackend) observeRoot(ctx context.Context, root atspi.Ref, lease
 			return sessions.DesktopObservation{}, err
 		}
 		entry := semanticEntry{ref: ref, editable: editable}
+		var endOffset *uint32
 		if editable {
 			entry.text, err = b.access.ReadText(ctx, ref)
 			if err != nil {
 				return sessions.DesktopObservation{}, err
 			}
 			textBytes += len(entry.text)
+			length := uint32(utf8.RuneCountInString(entry.text))
+			endOffset = &length
 			if textBytes > 64*1024 {
 				return sessions.DesktopObservation{}, atspi.ErrRefused
 			}
@@ -217,7 +220,7 @@ func (b *semanticBackend) observeRoot(ctx context.Context, root atspi.Ref, lease
 		if label == "" {
 			label = name
 		}
-		observation.Elements = append(observation.Elements, sessions.DesktopSemanticElement{ID: id, Name: name, Label: label, Editable: editable, ParentID: item.parent, WindowID: window, Role: role, States: states, X: x, Y: y, Width: width, Height: height, SupportedActions: actions, BoundsKnown: boundsKnown, StateKnown: stateKnown, Fingerprint: semanticFingerprint(ref)})
+		observation.Elements = append(observation.Elements, sessions.DesktopSemanticElement{ID: id, Name: name, Label: label, Editable: editable, ParentID: item.parent, WindowID: window, Role: role, States: states, X: x, Y: y, Width: width, Height: height, SupportedActions: actions, BoundsKnown: boundsKnown, StateKnown: stateKnown, Fingerprint: semanticFingerprint(ref), EndOffset: endOffset})
 		children, err := b.access.Children(ctx, ref)
 		if err != nil {
 			return sessions.DesktopObservation{}, err

@@ -20,20 +20,27 @@ func attachedIdentityAlive(hash string) bool {
 		if !entry.IsDir() {
 			continue
 		}
-		if _, err := strconv.Atoi(entry.Name()); err != nil {
-			continue
+		pid, err := strconv.Atoi(entry.Name())
+		if err == nil && processHasRunIdentity(pid, hash) {
+			return true
 		}
-		data, err := os.ReadFile(filepath.Join("/proc", entry.Name(), "environ"))
-		if err != nil {
-			continue
-		}
-		for _, value := range strings.Split(string(data), "\x00") {
-			if strings.HasPrefix(value, "VROOLI_AGENT_IDENTITY_TOKEN=") {
-				token := strings.TrimPrefix(value, "VROOLI_AGENT_IDENTITY_TOKEN=")
-				if token != "" && identity.HashToken(token) == hash {
-					return true
-				}
-			}
+	}
+	return false
+}
+
+// Compare the exact inherited baseline locally. Never return the process environment.
+func processHasRunIdentity(pid int, hash string) bool {
+	if pid <= 1 || hash == "" {
+		return false
+	}
+	data, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "environ"))
+	if err != nil {
+		return false
+	}
+	defer clear(data)
+	for _, value := range strings.Split(string(data), "\x00") {
+		if token, ok := strings.CutPrefix(value, "VROOLI_AGENT_IDENTITY_TOKEN="); ok {
+			return token != "" && identity.HashToken(token) == hash
 		}
 	}
 	return false

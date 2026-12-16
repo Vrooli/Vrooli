@@ -284,8 +284,11 @@ func (r *Recovery) health(next http.Handler, rpc, strict bool) http.Handler {
 		}{Response: health.Response{
 			Status: health.StatusDegraded, Service: "agent-manager",
 			Timestamp: time.Now().UTC().Format(time.RFC3339), Readiness: false,
-			BuildIdentity: os.Getenv("VROOLI_BUILD_IDENTITY"),
-			Functional:    &health.FunctionalStatus{Healthy: false, Reason: "startup " + state.Status + ": " + state.Phase + " " + strings.Join(state.Failures, "; ")},
+			BuildIdentity:             os.Getenv("VROOLI_BUILD_IDENTITY"),
+			RuntimeReleaseID:          os.Getenv("VROOLI_RUNTIME_RELEASE_ID"),
+			RuntimeReleaseOperationID: os.Getenv("VROOLI_RUNTIME_RELEASE_OPERATION_ID"),
+			StartOperationID:          os.Getenv("VROOLI_START_OPERATION_ID"),
+			Functional:                &health.FunctionalStatus{Healthy: false, Reason: "startup " + state.Status + ": " + state.Phase + " " + strings.Join(state.Failures, "; ")},
 		}, Recovery: state})
 	})
 }

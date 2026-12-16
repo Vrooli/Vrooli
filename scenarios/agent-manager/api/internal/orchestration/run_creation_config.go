@@ -216,6 +216,12 @@ func (o *Orchestrator) resolveRunConfig(ctx context.Context, req CreateRunReques
 			return nil, nil, domain.NewValidationErrorWithHint("features.inferenceCapability", err.Error(), "select an exact source-scoped request; a run-bound grant is issued separately")
 		}
 	}
+	// The secondary grant is role-owned. Explicit capability requests use
+	// their own single backend and cannot add a second via profile JSON.
+	if c := cfg.Features.BrowserCapability; c != nil && c.SelectedTabBrowser && !req.recoveringManagedBrowser {
+		return nil, nil, domain.NewValidationErrorWithHint("features.browserCapability.selectedTabBrowser", "selected-tab access is assigned by role policy", "omit selectedTabBrowser")
+	}
+	o.applyManagedBrowser(cfg, req, profile)
 	if capability := cfg.Features.BrowserCapability; capability != nil {
 		var eligibleHarnesses []string
 		if cfg.PolicySnapshot != nil {

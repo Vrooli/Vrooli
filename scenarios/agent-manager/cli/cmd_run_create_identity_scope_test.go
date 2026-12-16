@@ -158,3 +158,20 @@ func TestRunCreateRejectsEmptyRequestedScopeBeforeOwnerCall(t *testing.T) {
 		t.Fatalf("invalid scope request reached the owner: calls=%d", calls)
 	}
 }
+
+func TestLaunchPrerequisitesRejectAgentOwnerExchange(t *testing.T) {
+	t.Setenv(cliutil.EnvIdentityToken, "identified-agent-fixture")
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls++ }))
+	defer server.Close()
+	api := cliutil.NewAPIClient(cliutil.NewHTTPClient(cliutil.HTTPClientOptions{}), func() cliutil.APIBaseOptions { return cliutil.APIBaseOptions{DefaultBase: server.URL} }, nil)
+	app := &App{services: NewServices(api)}
+	for _, err := range []error{app.cmdDeclarations([]string{"plan", "--scenario", "treasury", "--local-owner"}), runRegisteredTaskCommand(t, app, "create", "--title", "readiness", "--local-owner")} {
+		if err == nil || !strings.Contains(err.Error(), "unavailable inside an identified agent run") {
+			t.Fatalf("unexpected refusal %v", err)
+		}
+	}
+	if calls != 0 {
+		t.Fatal("agent used owner route")
+	}
+}

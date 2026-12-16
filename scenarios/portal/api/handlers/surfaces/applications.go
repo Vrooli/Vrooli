@@ -113,7 +113,9 @@ func (h *applicationLifecycleHandler) Act(ctx context.Context, req *connect.Requ
 	}
 	verified := action == "stop" && (app.RuntimeState == "available" || app.RuntimeState == "stopped") || action != "stop" && app.RuntimeState == "running"
 	outcome := "unverified"
-	if verified { outcome = "completed" }
+	if verified {
+		outcome = "completed"
+	}
 	response := connect.NewResponse(&wire.ApplicationLifecycleResponse{Application: applicationProto(app), Outcome: outcome, ObservedAt: timestamppb.Now()})
 	response.Header().Set("Cache-Control", "no-store")
 	return response, nil
@@ -136,16 +138,9 @@ func (h *applicationHandler) ListApplications(ctx context.Context, _ *connect.Re
 }
 
 func (h *applicationHandler) ResolveApplication(ctx context.Context, req *connect.Request[wire.ResolveApplicationRequest]) (*connect.Response[wire.ResolveApplicationResponse], error) {
-	var app surfaces.Application
-	var address string
-	var err error
-	if req.Msg.UseGateway {
-		app, address, err = h.catalog.ResolveGateway(ctx, req.Msg.Scenario)
-	} else {
-		app, address, err = h.catalog.Resolve(ctx, req.Msg.Scenario, discovery.ExternalHostFromContext(ctx))
-	}
+	route, err := h.catalog.ResolveRoute(ctx, req.Msg.Scenario, discovery.ExternalHostFromContext(ctx), req.Msg.InstanceVariant, req.Msg.UseGateway)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
-	return connect.NewResponse(&wire.ResolveApplicationResponse{Application: applicationProto(app), Url: address, ObservedAt: timestamppb.New(time.Now().UTC())}), nil
+	return connect.NewResponse(&wire.ResolveApplicationResponse{Application: applicationProto(route.Application), Url: route.URL, InstanceVariant: route.Variant, ShadowAvailable: route.ShadowAvailable, ObservedAt: timestamppb.New(time.Now().UTC())}), nil
 }

@@ -364,11 +364,13 @@ func registerPairingSteps(s *gherkin.Suite[featureWorld]) {
 }
 
 func registerUnlockSteps(s *gherkin.Suite[featureWorld]) {
+	// Longer than the fractional seconds in a serialized audit timestamp.
+	const fixturePIN = "8372946195"
 	s.Step(`a locked phone "(.+)"`, func(t *testing.T, w *featureWorld, a []string) {
 		w.phone = &semanticScreenFixture{Strategy: fakes.New("screen-fixture", strategy.StatusAvailable, strategy.CapScreenControl), state: strategy.DeviceState{ScreenState: "off", LockState: "locked"}}
 		w.svc = New(strategyregistry.New(w.phone))
 		w.svc.devices.Upsert(devicedomain.Record{ID: a[0], Name: "moto", Kind: "physical", StrategyID: w.phone.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
-		store, err := authdomain.NewStore(nil, &flowAuthResolver{value: "1234"})
+		store, err := authdomain.NewStore(nil, &flowAuthResolver{value: fixturePIN})
 		require.NoError(t, err)
 		w.svc.auth = store
 		w.castID = a[0]
@@ -389,8 +391,8 @@ func registerUnlockSteps(s *gherkin.Suite[featureWorld]) {
 		require.Equal(t, "unlocked", w.readyRes.After.LockState)
 	})
 	s.Step(`the result never contains the PIN`, func(t *testing.T, w *featureWorld, _ []string) {
-		require.NotContains(t, string(mustJSON(t, w.readyRes)), "1234")
-		require.NotContains(t, string(mustJSON(t, w.svc.Audit())), "1234")
+		require.NotContains(t, string(mustJSON(t, w.readyRes)), fixturePIN)
+		require.NotContains(t, string(mustJSON(t, w.svc.Audit())), fixturePIN)
 	})
 	s.Step(`making it ready is refused as still locked`, func(t *testing.T, w *featureWorld, _ []string) {
 		require.ErrorContains(t, w.readyErr, "unlocked device")
@@ -400,7 +402,7 @@ func registerUnlockSteps(s *gherkin.Suite[featureWorld]) {
 	})
 	s.Step(`profiles for "(.+)" with last outcomes (\S+)`, func(t *testing.T, w *featureWorld, a []string) {
 		w.svc = New(strategyregistry.New(fakes.New("x", strategy.StatusAvailable)))
-		store, err := authdomain.NewStore(nil, &flowAuthResolver{value: "1234"})
+		store, err := authdomain.NewStore(nil, &flowAuthResolver{value: fixturePIN})
 		require.NoError(t, err)
 		w.svc.auth, w.castID = store, a[0]
 		for i, outcome := range strings.Split(a[1], ",") {

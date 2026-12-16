@@ -354,7 +354,8 @@ func (a *LocalDesktopAdmission) serveDesktopOwner(ctx context.Context, listener 
 				http.Error(w, "operator authentication required", http.StatusUnauthorized)
 				return
 			}
-			requestCtx, err := a.authenticateForwarded(r.Context(), r.Header.Get("Authorization"))
+			canPair := r.Method == http.MethodPost && (r.URL.Path == desktopv1connect.DesktopAccountServiceListAdmissionsProcedure || r.URL.Path == desktopv1connect.DesktopAccountServiceOpenProcedure)
+			requestCtx, err := a.authenticateAccount(r.Context(), r.Header.Get("Authorization"), canPair)
 			if err != nil {
 				http.Error(w, "desktop admission refused", http.StatusUnauthorized)
 				return

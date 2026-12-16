@@ -121,7 +121,44 @@ type AgentManagerProfileResolver struct {
 	ByteBudgetVerifier    sessionpermission.ByteBudgetVerifier
 }
 
+// The profile endpoint verifies the same active run token and grant as
+// resolve-caller. Bind that response to one ForwardInput call only, so the
+// session still checks the caller, current URL, profile drift and budgets.
+type inputGrantKey struct{}
+type inputGrant struct {
+	resolver      *AgentManagerProfileResolver
+	credentials   browserCredentials
+	callerID, ref string
+	profile       sessionpermission.Profile
+	policy        sessionpermission.Authorizer
+}
+
+func (b *Broker) inputContext(ctx context.Context, e *entry) (context.Context, error) {
+	resolver, ok := b.profiles.(*AgentManagerProfileResolver)
+	if !ok || resolver == nil || resolver.RunContext == nil || resolver.RunContext != b.caller {
+		return ctx, nil
+	}
+	credentials, err := credentialsFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	profile, policy, err := resolver.resolve(ctx, e.permissionRef, e.callerID)
+	if err != nil {
+		return nil, err
+	}
+	return context.WithValue(ctx, inputGrantKey{}, inputGrant{resolver, credentials, e.callerID, e.permissionRef, profile, policy}), nil
+}
+
 func (a *AgentManagerProfileResolver) Resolve(ctx context.Context, profileRef string) (sessionpermission.Profile, sessionpermission.Authorizer, error) {
+	if grant, ok := ctx.Value(inputGrantKey{}).(inputGrant); ok && grant.resolver == a && grant.ref == profileRef {
+		if creds, err := credentialsFromContext(ctx); err == nil && creds == grant.credentials {
+			return grant.profile, grant.policy, nil
+		}
+	}
+	return a.resolve(ctx, profileRef, "")
+}
+
+func (a *AgentManagerProfileResolver) resolve(ctx context.Context, profileRef, expectedCaller string) (sessionpermission.Profile, sessionpermission.Authorizer, error) {
 	if a == nil || a.RunContext == nil {
 		return sessionpermission.Profile{}, nil, errors.New("Agent Manager profile resolver unavailable")
 	}
@@ -207,6 +244,9 @@ func (a *AgentManagerProfileResolver) Resolve(ctx context.Context, profileRef st
 	}
 	if response.Status != "active" || response.GrantReceipt != credentials.grantReceipt || response.PermissionProfile.ProfileID != profileRef {
 		return sessionpermission.Profile{}, nil, errors.New("Agent Manager profile is inactive or not bound to the selected grant")
+	}
+	if expectedCaller != "" && (strings.TrimSpace(response.RunID) == "" || expectedCaller != "run:"+response.RunID) {
+		return sessionpermission.Profile{}, nil, errors.New("browser profile belongs to a different run")
 	}
 	wantMode, supportedMode := agentManagerProfileMode(response.Mode)
 	if !supportedMode || response.PermissionProfile.ProfileMode == "" || response.PermissionProfile.ProfileMode != wantMode || response.SessionPermissionMapping.ProfileMode != response.PermissionProfile.ProfileMode {
@@ -307,7 +347,11 @@ func (a *AgentManagerProfileResolver) Resolve(ctx context.Context, profileRef st
 	}
 	policy.SetCredentialUseVerifier(a.CredentialUseVerifier)
 	policy.SetCreditBudgetVerifier(a.CreditBudgetVerifier)
-	policy.SetByteBudgetVerifier(a.ByteBudgetVerifier)
+	if profile.ProfileMode == "user_attached" {
+		policy.SetByteBudgetVerifier(bridgeTransferBudget{})
+	} else {
+		policy.SetByteBudgetVerifier(a.ByteBudgetVerifier)
+	}
 	return profile, policy, nil
 }
 
@@ -351,6 +395,9 @@ func (a *AgentManagerRunContext) resolveContext(ctx context.Context, credentials
 	if err != nil {
 		return TrustedBrowserOpenContext{}, err
 	}
+	if ctx.Value(selectedTabRequest{}) == true {
+		endpoint.RawQuery = "profile_mode=user_attached"
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint.String(), strings.NewReader("{}"))
 	if err != nil {
 		return TrustedBrowserOpenContext{}, err
@@ -393,6 +440,9 @@ func (a *AgentManagerRunContext) BrowserCallerID(ctx context.Context) (string, e
 	credentials, err := credentialsFromContext(ctx)
 	if err != nil {
 		return "", err
+	}
+	if grant, ok := ctx.Value(inputGrantKey{}).(inputGrant); ok && grant.resolver.RunContext == a && grant.credentials == credentials {
+		return grant.callerID, nil
 	}
 	return a.resolveCaller(ctx, credentials)
 }

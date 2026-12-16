@@ -110,6 +110,22 @@ func viewerFrame(sessionID string, pageID uuid.UUID, title, pageURL string, sour
 		InputSource:   source.Source.InputSource,
 		CapturedAt:    source.CapturedAt,
 	})
+	return packViewerFrame(header, jpeg)
+}
+
+// Web Console accepts only session-scoped metadata. Never export the driver's page or lease IDs.
+func hybridViewerFrame(source *driverFrameHeader, jpeg []byte) []byte {
+	header, _ := json.Marshal(struct {
+		frameViewport
+		Version     int       `json:"version"`
+		SessionID   string    `json:"session_id"`
+		InputSource string    `json:"input_source,omitempty"`
+		CapturedAt  time.Time `json:"captured_at"`
+	}{source.frameViewport, 1, source.Source.SessionID, source.Source.InputSource, source.CapturedAt})
+	return packViewerFrame(header, jpeg)
+}
+
+func packViewerFrame(header, jpeg []byte) []byte {
 	packet := make([]byte, 4+len(header)+len(jpeg))
 	binary.BigEndian.PutUint32(packet, uint32(len(header)))
 	copy(packet[4:], header)

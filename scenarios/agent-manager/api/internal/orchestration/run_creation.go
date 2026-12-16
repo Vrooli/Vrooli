@@ -4,6 +4,7 @@ package orchestration
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -401,6 +402,9 @@ func (f *createRunFlow) resolveConfiguration(ctx context.Context) error {
 		return domain.NewValidationErrorWithHint("agentProfileId/profileRef", "only one profile reference is allowed",
 			"provide either agentProfileId or profileRef")
 	}
+	if req.ExpectedProfileRevision != "" && req.ProfileRef != nil && (req.ProfileRef.Defaults != nil || req.ProfileRef.UpdateExisting) {
+		return domain.NewValidationError("expectedProfileRevision", "cannot combine a reviewed revision with profile creation or update")
+	}
 	if req.caller != nil && req.ProfileRef != nil {
 		var err error
 		req.profileAdmission, err = o.planProfileAdmission(ctx, req.ProfileRef)
@@ -412,6 +416,9 @@ func (f *createRunFlow) resolveConfiguration(ctx context.Context) error {
 	resolvedConfig, profile, err := o.resolveRunConfig(ctx, *req)
 	if err != nil {
 		return err
+	}
+	if req.ExpectedProfileRevision != "" && (profile == nil || domain.ProfileRevision(profile) != req.ExpectedProfileRevision) {
+		return domain.NewStateErrorWithID("AgentProfile", "", "changed", "start run", "profile changed; review it again")
 	}
 	if resolvedConfig == nil {
 		return domain.NewInternalError("run configuration resolver returned nil configuration", nil)
@@ -795,12 +802,26 @@ func (f *createRunFlow) reserveIdempotency(ctx context.Context) error {
 		return nil
 	}
 	// Reserve only after owner admission; accepted replays above remain reads.
-	if _, err := o.idempotency.Reserve(ctx, key, 1*time.Hour); err != nil {
-		// If reservation fails, another request beat us to it
-		return domain.NewStateError("Run", "creating", "create",
-			"a run creation with this idempotency key is already in progress")
+	// Only retry a failed atomic insert. Never repeat dispatch, an uncertain
+	// result, or a reservation held by another caller.
+	for attempt := 0; ; attempt++ {
+		_, err := o.idempotency.Reserve(ctx, key, time.Hour)
+		if err == nil {
+			return nil
+		}
+		if errors.Is(err, domain.ErrReservationHeld) {
+			return domain.NewStateError("Run", "creating", "create", "a run creation with this idempotency key is already in progress")
+		}
+		var dbErr *domain.DatabaseError
+		if attempt >= 2 || !errors.As(err, &dbErr) || dbErr.Operation != "reserve_idempotency" || !dbErr.Retryable() {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Duration(attempt+1) * 100 * time.Millisecond):
+		}
 	}
-	return nil
 }
 
 // buildRun assembles the pending run record from the admitted contract.
@@ -906,7 +927,19 @@ func (f *createRunFlow) persistAttempt(ctx context.Context) error {
 		f.failReservation(ctx)
 		return domain.NewConfigMissingError("runs", "repository not configured", nil)
 	}
-	if err := o.runs.CreateTaskAttempt(ctx, f.task, &f.expectedTaskSnapshot, run, f.task.CurrentRunID); err != nil {
+	persist := func() error {
+		if f.req.ExpectedProfileRevision == "" {
+			return o.runs.CreateTaskAttempt(ctx, f.task, &f.expectedTaskSnapshot, run, f.task.CurrentRunID)
+		}
+		guarded, ok := o.runs.(interface {
+			CreateTaskAttemptWithProfile(context.Context, *domain.Task, *domain.Task, *domain.Run, *uuid.UUID, uuid.UUID, string) error
+		})
+		if !ok || f.profile == nil {
+			return fmt.Errorf("profile revision admission is unavailable")
+		}
+		return guarded.CreateTaskAttemptWithProfile(ctx, f.task, &f.expectedTaskSnapshot, run, f.task.CurrentRunID, f.profile.ID, f.req.ExpectedProfileRevision)
+	}
+	if err := persist(); err != nil {
 		f.failReservation(ctx)
 		return err
 	}

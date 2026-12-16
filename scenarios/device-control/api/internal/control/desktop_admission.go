@@ -21,17 +21,20 @@ import (
 // authenticated identity. A caller must present an accepted Unix connection.
 // Remote admission needs Bridge's authenticated actor and scoped grant path.
 type LocalDesktopAdmission struct {
-	admissions   sessions.DesktopAdmissions
-	webIdentity  owneridentity.Validator
-	webSubject   string
-	mu           sync.Mutex
-	service      *Service
-	key          ed25519.PrivateKey
-	principal    localprincipal.Principal
-	deviceID     string
-	surface      targetmodel.SurfaceRef
-	registration func(context.Context) (desktophelper.Registration, error)
-	grants       map[string]Session
+	admissions     sessions.DesktopAdmissions
+	webIdentity    owneridentity.Validator
+	webSubject     string
+	pairingMu      sync.Mutex
+	pair           func(context.Context, owneridentity.Identity) bool
+	retryPairAfter time.Time
+	mu             sync.Mutex
+	service        *Service
+	key            ed25519.PrivateKey
+	principal      localprincipal.Principal
+	deviceID       string
+	surface        targetmodel.SurfaceRef
+	registration   func(context.Context) (desktophelper.Registration, error)
+	grants         map[string]Session
 }
 
 // The binding and registration reader come from protected owner provisioning,
@@ -66,7 +69,7 @@ func (a *LocalDesktopAdmission) acquire(ctx context.Context, peer *net.UnixConn,
 	}
 	actor := principal.String()
 	if identity, ok := ctx.Value(desktopWebIdentityKey{}).(owneridentity.Identity); ok {
-		if !desktopIdentityAllows(identity, control, time.Now()) || identity.Subject != a.webSubject {
+		if !desktopIdentityAllows(identity, control, time.Now()) || !a.pinned(identity.Subject) {
 			return deny()
 		}
 		actor = identity.Subject

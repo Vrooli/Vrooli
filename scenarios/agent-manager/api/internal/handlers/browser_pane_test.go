@@ -18,13 +18,14 @@ import (
 )
 
 type paneReceiptIssuerFake struct {
-	called  bool
-	listed  bool
-	grant   string
-	profile string
-	session string
-	role    string
-	err     error
+	exclusive bool
+	called    bool
+	listed    bool
+	grant     string
+	profile   string
+	session   string
+	role      string
+	err       error
 }
 
 func (f *paneReceiptIssuerFake) IssueBrowserPaneReceipt(_ context.Context, _ uuid.UUID, grant, profile, session, role string) (BrowserPaneReceipt, error) {
@@ -43,7 +44,7 @@ func (f *paneReceiptIssuerFake) ListBrowserPaneSessions(_ context.Context, _ uui
 	f.listed = true
 	f.grant = grant
 	f.profile = profile
-	return []BrowserPaneSession{{SessionID: "bas-active", Mode: "managed", CanControl: true}}, nil
+	return []BrowserPaneSession{{SessionID: "bas-active", Mode: "managed", CanControl: true, ExclusiveControl: f.exclusive}}, nil
 }
 
 type paneListRunService struct {
@@ -51,6 +52,9 @@ type paneListRunService struct {
 	runs []*domain.Run
 }
 
+func (f paneListRunService) ListBrowserPaneRuns(context.Context, string, string) ([]*domain.Run, error) {
+	return f.runs, nil
+}
 func (f paneListRunService) ListRunsByWebConsoleThread(_ context.Context, webSession, thread string) ([]*domain.Run, error) {
 	matched := make([]*domain.Run, 0, len(f.runs))
 	for _, run := range f.runs {
@@ -101,6 +105,14 @@ func TestResolveBrowserPaneRequiresExactHumanOwnedRunThreadAndPermissions(t *tes
 	if strings.Contains(got.Body.String(), grant) || strings.Contains(got.Body.String(), "lease") {
 		t.Fatalf("response disclosed authority internals: %s", got.Body.String())
 	}
+	run.ExecutionMode, run.HarnessSessionID, run.SessionID = domain.ExecutionModeAttached, "thread-1", ""
+	if got := call("human-1", "web-1", "thread-1", "observe"); got.Code != http.StatusOK {
+		t.Fatal(got.Body)
+	}
+	if got := call("human-1", "web-1", "thread-1", "control"); got.Code != http.StatusForbidden {
+		t.Fatal(got.Body)
+	}
+	run.ExecutionMode, run.SessionID = domain.ExecutionModeInteractive, "thread-1"
 	run.ApprovalState = domain.ApprovalStatePending
 	issuer.called = false
 	if got := call("human-1", "web-1", "thread-1", "control"); got.Code != http.StatusForbidden || issuer.called {
@@ -166,6 +178,24 @@ func TestResolveBrowserPaneAcceptsOnlyDedicatedWebConsoleServiceRole(t *testing.
 	if got := call(BrowserPaneDelegatorRole.Principal("web-console")); got.Code != http.StatusOK || !issuer.called {
 		t.Fatalf("Web Console role: status=%d issuer_called=%t body=%s", got.Code, issuer.called, got.Body.String())
 	}
+	run.ExecutionMode, run.OwnerSubject, run.SessionID, run.HarnessSessionID = domain.ExecutionModeAttached, "", "", "codex-random-lease"
+	service := BrowserPaneDelegatorRole.Principal("web-console")
+	h.svc.RunService = paneListRunService{RunService: browserRunFake{run: run}, runs: []*domain.Run{run}}
+	if got := call(service); got.Code != http.StatusOK {
+		t.Fatalf("live owner-attested attachment: %s", got.Body)
+	}
+	issuer.called = false
+	run.OwnerSubject = "different-owner"
+	if got := call(service); got.Code != http.StatusForbidden || issuer.called {
+		t.Fatal("foreign attachment accepted")
+	}
+	run.OwnerSubject = ""
+	for _, candidates := range [][]*domain.Run{nil, {run, run}} {
+		h.svc.RunService = paneListRunService{RunService: browserRunFake{run: run}, runs: candidates}
+		if got := call(service); got.Code != http.StatusForbidden || issuer.called {
+			t.Fatal("absent or ambiguous attachment accepted")
+		}
+	}
 }
 
 func TestListBrowserPaneSessionsRequiresOneExactRunningOwnerRun(t *testing.T) {
@@ -190,6 +220,11 @@ func TestListBrowserPaneSessionsRequiresOneExactRunningOwnerRun(t *testing.T) {
 	if !strings.Contains(got.Body.String(), `"can_control":true`) {
 		t.Fatalf("AM control permission was not reflected in candidate: %s", got.Body.String())
 	}
+	run.ExecutionMode, run.HarnessSessionID, run.SessionID = domain.ExecutionModeAttached, "thread-1", ""
+	if got := call(); got.Code != http.StatusOK || !strings.Contains(got.Body.String(), `"can_control":false`) {
+		t.Fatal(got.Body)
+	}
+	run.ExecutionMode, run.SessionID = domain.ExecutionModeInteractive, "thread-1"
 	capability := run.ResolvedConfig.Features.BrowserCapability
 	capability.Permissions.Control = false
 	issuer.listed = false
@@ -220,5 +255,147 @@ func TestListBrowserPaneSessionsRequiresOneExactRunningOwnerRun(t *testing.T) {
 	got = call()
 	if got.Code != http.StatusGone || issuer.listed || !strings.Contains(got.Body.String(), "browser_run_not_active") {
 		t.Fatalf("finished exact run retained browser discovery: status=%d listed=%t body=%s", got.Code, issuer.listed, got.Body.String())
+	}
+}
+
+func TestPrivateBrowserViewer(t *testing.T) {
+	run := &domain.Run{ID: uuid.New(), Status: domain.RunStatusRunning, ExecutionMode: domain.ExecutionModeAttached, HarnessSessionID: "lease", OwnerSubject: "human-1", WebConsoleSessionID: "web-1", ResolvedConfig: &domain.RunConfig{Features: domain.FeatureFlags{BrowserCapability: &browsercapability.Capability{Enabled: true, GrantReceipt: "private-grant", Permissions: browsercapability.PermissionProfileSpec{ProfileID: "profile-1", View: true, Control: true}}}}}
+	issuer := &paneReceiptIssuerFake{}
+	h := &Handler{svc: orchestration.HandlerServices{RunService: paneListRunService{runs: []*domain.Run{run}}}, browserPaneReceipts: issuer}
+	mux := http.NewServeMux()
+	h.RegisterPrivateBrowserViewer(mux)
+	for _, tc := range []struct {
+		path, header string
+		status       int
+	}{
+		{"sessions", "", 200}, {"sessions", "Cookie", 400}, {"sessions", "Authorization", 400}, {"yield", "", 400}, {"return", "", 400},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/browser/pane/"+tc.path, strings.NewReader(`{"web_console_session_id":"web-1","thread_id":"thread-1","owner_subject":"human-1"}`))
+		if tc.header != "" {
+			req.Header.Set(tc.header, "unexpected")
+		}
+		res := httptest.NewRecorder()
+		mux.ServeHTTP(res, req)
+		if res.Code != tc.status || strings.Contains(res.Body.String(), `"can_control":true`) {
+			t.Fatalf("%s %s: %d %s", tc.path, tc.header, res.Code, res.Body)
+		}
+	}
+}
+
+type attachedPaneService struct{ paneListRunService }
+
+func (s attachedPaneService) GetRun(context.Context, uuid.UUID) (*domain.Run, error) {
+	return s.runs[0], nil
+}
+func (s attachedPaneService) YieldBrowserPaneControl(_ context.Context, b orchestration.BrowserPaneControlBinding) (orchestration.BrowserPaneControlYield, error) {
+	if b.AttachedLeaseID != "lease" || b.ThreadID != "native" {
+		panic("wrong binding")
+	}
+	return orchestration.BrowserPaneControlYield{Receipt: "human", ExpiresAt: time.Now().Add(time.Minute)}, nil
+}
+func (s attachedPaneService) ReturnBrowserPaneControl(_ context.Context, b orchestration.BrowserPaneControlBinding, r string) error {
+	if b.AttachedLeaseID != "lease" || r != "human" {
+		panic("wrong return")
+	}
+	return nil
+}
+func TestPrivateBrowserViewerAttachedYield(t *testing.T) {
+	run := &domain.Run{ID: uuid.New(), Status: domain.RunStatusRunning, ExecutionMode: domain.ExecutionModeAttached, HarnessSessionID: "lease", WebConsoleSessionID: "wc", ResolvedConfig: &domain.RunConfig{Features: domain.FeatureFlags{BrowserCapability: &browsercapability.Capability{Enabled: true, GrantReceipt: "private", Permissions: browsercapability.PermissionProfileSpec{ProfileID: "profile", View: true, Control: true}}}}}
+	issuer := &paneReceiptIssuerFake{}
+	h := &Handler{svc: orchestration.HandlerServices{RunService: attachedPaneService{paneListRunService{runs: []*domain.Run{run}}}}, browserPaneReceipts: issuer}
+	mux := http.NewServeMux()
+	h.RegisterPrivateBrowserViewer(mux)
+	call := func(path, role string, status int) {
+		body, _ := json.Marshal(browserPaneResolveRequest{RunID: run.ID.String(), OwnerSubject: "owner", WebConsoleSessionID: "wc", ThreadID: "native", SessionID: "bas-active", Role: role, YieldReceipt: "human"})
+		res := httptest.NewRecorder()
+		mux.ServeHTTP(res, httptest.NewRequest("POST", "/api/v1/browser/pane/"+path, strings.NewReader(string(body))))
+		if res.Code != status {
+			t.Fatalf("%s: %d %s", path, res.Code, res.Body)
+		}
+	}
+	call("yield", "control", 403)
+	issuer.exclusive = true
+	call("yield", "control", 200)
+	call("return", "observe", 200)
+}
+
+type sharedPaneIssuer struct {
+	paneReceiptIssuerFake
+	shared bool
+}
+
+func (f *sharedPaneIssuer) ListBrowserPaneSessions(ctx context.Context, id uuid.UUID, grant, profile string) ([]BrowserPaneSession, error) {
+	if profile == browsercapability.SelectedTabProfileID {
+		if f.shared {
+			return []BrowserPaneSession{{SessionID: "tab", Mode: "user_attached", CanControl: true, ExclusiveControl: true}}, nil
+		}
+		return nil, nil
+	}
+	return f.paneReceiptIssuerFake.ListBrowserPaneSessions(ctx, id, grant, profile)
+}
+
+func TestBrowserPanePrefersActiveSelectedTab(t *testing.T) {
+	c := &browsercapability.Capability{Enabled: true, Mode: browsercapability.ModeManaged, GrantReceipt: "private", Permissions: browsercapability.PermissionProfileSpec{ProfileID: "managed-default", ProfileMode: browsercapability.SessionProfileFresh, View: true, Control: true}}
+	run := &domain.Run{ID: uuid.New(), Status: domain.RunStatusRunning, ExecutionMode: domain.ExecutionModeAttached, HarnessSessionID: "lease", WebConsoleSessionID: "wc", ResolvedConfig: &domain.RunConfig{Features: domain.FeatureFlags{BrowserCapability: c}}}
+	issuer := &sharedPaneIssuer{}
+	h := &Handler{svc: orchestration.HandlerServices{RunService: attachedPaneService{paneListRunService{runs: []*domain.Run{run}}}}, browserPaneReceipts: issuer}
+	mux := http.NewServeMux()
+	h.RegisterPrivateBrowserViewer(mux)
+	call := func(path string, body any) string {
+		data, _ := json.Marshal(body)
+		res := httptest.NewRecorder()
+		mux.ServeHTTP(res, httptest.NewRequest("POST", "/api/v1/browser/pane/"+path, strings.NewReader(string(data))))
+		if res.Code != 200 {
+			t.Fatalf("%s: %d %s", path, res.Code, res.Body)
+		}
+		return res.Body.String()
+	}
+	for _, tc := range []struct {
+		allowed, shared  bool
+		session, profile string
+	}{
+		{true, true, "tab", "selected-tab-default"}, {true, false, "bas-active", "managed-default"}, {false, true, "bas-active", "managed-default"},
+	} {
+		c.SelectedTabBrowser = tc.allowed
+		issuer.shared = tc.shared
+		result := call("sessions", map[string]string{"owner_subject": "owner", "web_console_session_id": "wc", "thread_id": "native"})
+		var list struct{ Sessions []BrowserPaneSession }
+		if json.Unmarshal([]byte(result), &list) != nil || len(list.Sessions) != 1 || list.Sessions[0].SessionID != tc.session || list.Sessions[0].CanControl {
+			t.Fatalf("%+v: %s", tc, result)
+		}
+		call("resolve", browserPaneResolveRequest{RunID: run.ID.String(), OwnerSubject: "owner", WebConsoleSessionID: "wc", ThreadID: "native", SessionID: tc.session, Role: "observe"})
+		if issuer.profile != tc.profile || issuer.grant != "private" {
+			t.Fatalf("%+v: wrong receipt profile %q", tc, issuer.profile)
+		}
+	}
+}
+
+func (f *paneReceiptIssuerFake) PairBrowserPane(_ context.Context, _ uuid.UUID, grant, profile string) (panePairing, error) {
+	f.grant, f.profile = grant, profile
+	return panePairing{Code: "new-code", Origin: "http://127.0.0.1:5000", ExpiresAt: time.Now().Add(time.Minute)}, nil
+}
+
+func TestBrowserPanePairRequiresOwnerAndSelectedTab(t *testing.T) {
+	c := &browsercapability.Capability{Enabled: true, Mode: browsercapability.ModeManaged, GrantReceipt: "secret-grant", Permissions: browsercapability.PermissionProfileSpec{ProfileID: "managed", ProfileMode: browsercapability.SessionProfileFresh, View: true}}
+	run := &domain.Run{ID: uuid.New(), Status: domain.RunStatusRunning, ExecutionMode: domain.ExecutionModeInteractive, OwnerSubject: "owner", WebConsoleSessionID: "web", SessionID: "thread", ResolvedConfig: &domain.RunConfig{Features: domain.FeatureFlags{BrowserCapability: c}}}
+	issuer := &paneReceiptIssuerFake{}
+	h := &Handler{svc: orchestration.HandlerServices{RunService: paneListRunService{runs: []*domain.Run{run}}}, browserPaneReceipts: issuer}
+	call := func(subject string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/browser/pane/pair", strings.NewReader(`{"web_console_session_id":"web","thread_id":"thread"}`))
+		req = req.WithContext(identity.WithPrincipal(req.Context(), identity.Principal{Kind: identity.ActorHuman, Subject: subject, Verified: true, Scopes: []string{"agent-manager:write"}}))
+		res := httptest.NewRecorder()
+		h.PairBrowserPane(res, req)
+		return res
+	}
+	if call("owner").Code != 403 {
+		t.Fatal("accepted disabled selected tab")
+	}
+	c.SelectedTabBrowser = true
+	if call("other").Code == 200 || issuer.grant != "" {
+		t.Fatal("accepted foreign owner")
+	}
+	res := call("owner")
+	if res.Code != 200 || issuer.grant != "secret-grant" || issuer.profile != browsercapability.SelectedTabProfileID || res.Header().Get("Cache-Control") != "no-store" || strings.Contains(res.Body.String(), "secret-grant") || !strings.Contains(res.Body.String(), "new-code") {
+		t.Fatal("wrong pairing response", res.Code)
 	}
 }

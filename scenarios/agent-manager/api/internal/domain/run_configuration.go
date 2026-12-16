@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -1188,3 +1189,6 @@ func (p RunPhase) Description() string {
 		return "Unknown phase"
 	}
 }
+
+// ErrReservationHeld indicates that an atomic reserve found a live record.
+var ErrReservationHeld = errors.New("idempotency reservation held")

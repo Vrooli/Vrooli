@@ -8,6 +8,7 @@ import { SessionManager, SessionCleanup } from './session';
 import * as handlers from './handlers';
 import * as routes from './routes';
 import * as observability from './observability';
+import { recordingOwner } from './routes/record-mode/recording-ownership';
 import { sendError, sendJson } from './middleware';
 import { createLogger, setLogger, logger, metrics, createMetricsServer } from './utils';
 import { SERVER_DRAIN_TIMEOUT_MS, SERVER_DRAIN_INTERVAL_MS } from './constants';
@@ -448,6 +449,20 @@ export function setupRoutes(
       appLogger,
       metrics
     );
+  });
+  router.get('/session/:id/status', async (req, res, params) => {
+    const sessionId = requireRouteParam(res, params, 'id');
+    if (!sessionId) return;
+    const query = Object.fromEntries(new URL(req.url ?? '', 'http://driver').searchParams);
+    const owner = recordingOwner(query, sessionId, sessionManager);
+    const { readTransfers } = owner();
+    if (!readTransfers) {
+      sendJson(res, 503, { error: 'Transfer measurements unavailable' });
+      return;
+    }
+    const totals = await readTransfers();
+    owner();
+    sendJson(res, 200, { session_id: sessionId, ...totals });
   });
   router.get('/session/:id/accessibility-tree', async (req, res, params) => {
     const sessionId = requireRouteParam(res, params, 'id');

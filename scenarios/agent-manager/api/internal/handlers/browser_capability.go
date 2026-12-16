@@ -35,6 +35,7 @@ type browserRunReader interface {
 // which resolves an opaque proof reference against the active broker entry.
 // Agent Manager never copies measurements from the BAS append request body.
 type BrowserEvidenceObservation struct {
+	Mode           browsercapability.Mode  `json:"mode,omitempty"`
 	Kind           string                  `json:"kind"`
 	SessionID      string                  `json:"session_id"`
 	State          string                  `json:"state"`
@@ -97,6 +98,20 @@ type resolveBrowserCallerResponse struct {
 	ProfileID    string `json:"profile_id"`
 }
 
+func browserContextProfile(w http.ResponseWriter, r *http.Request, c *browsercapability.Capability) *browsercapability.Capability {
+	requested := browsercapability.SessionProfileMode(r.URL.Query().Get("profile_mode"))
+	mode := c.Mode
+	if requested == browsercapability.SessionProfileUserAttached {
+		mode = browsercapability.ModeAttached
+	}
+	projected := browsercapability.ForMode(c, mode)
+	if requested != "" && requested != projected.Permissions.ProfileMode {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "browser_profile_not_granted"})
+		return nil
+	}
+	return projected
+}
+
 // ResolveBrowserContext is the trusted relay entry for Program Runtime and
 // other server-side bindings: an active signed run token alone resolves the
 // principal and receipt. No JSON caller/run/grant data is accepted.
@@ -135,12 +150,16 @@ func (h *Handler) ResolveBrowserContext(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	runID := verified.Claims.RunID
-	run, err := reader.GetRun(r.Context(), runID)
+	run, err := readBrowserRun(reader, r.Context(), runID)
 	if err != nil || run == nil || run.ID != runID || run.ResolvedConfig == nil || run.ResolvedConfig.Features.BrowserCapability == nil {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "browser_capability_not_enabled"})
 		return
 	}
-	capability := run.ResolvedConfig.Features.BrowserCapability.Clone()
+	profile := browserContextProfile(w, r, run.ResolvedConfig.Features.BrowserCapability)
+	if profile == nil {
+		return
+	}
+	capability := profile.Clone()
 	if !capability.Enabled || browserGrantReceipt(&capability) == "" {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "browser_grant_not_available"})
 		return
@@ -249,7 +268,7 @@ func (h *Handler) AttestBrowserSettlement(w http.ResponseWriter, r *http.Request
 		writeSimpleError(w, r, "unavailable", "Agent Manager cannot read the authorized run")
 		return
 	}
-	run, err := reader.GetRun(r.Context(), runID)
+	run, err := readBrowserRun(reader, r.Context(), runID)
 	if err != nil || run == nil || run.ID != runID || run.Status != domain.RunStatusRunning || run.ResolvedConfig == nil || run.ResolvedConfig.Features.BrowserCapability == nil {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "active_browser_capability_required"})
 		return
@@ -351,7 +370,7 @@ func (h *Handler) AuthorizeBrowserWorkflowScope(w http.ResponseWriter, r *http.R
 		writeSimpleError(w, r, "unavailable", "Agent Manager cannot read the authorized run")
 		return
 	}
-	run, err := reader.GetRun(r.Context(), runID)
+	run, err := readBrowserRun(reader, r.Context(), runID)
 	if err != nil || run == nil || run.ID != runID || run.Status != domain.RunStatusRunning || run.ResolvedConfig == nil || run.ResolvedConfig.Features.BrowserCapability == nil || browsercapability.Validate(*run.ResolvedConfig.Features.BrowserCapability) != nil {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "active_browser_capability_required"})
 		return
@@ -446,7 +465,7 @@ func (h *Handler) AuthorizeBrowserEvidence(w http.ResponseWriter, r *http.Reques
 		writeSimpleError(w, r, "unavailable", "Agent Manager cannot read the authorized run")
 		return
 	}
-	run, err := reader.GetRun(r.Context(), runID)
+	run, err := readBrowserRun(reader, r.Context(), runID)
 	if err != nil || run == nil || run.Status != domain.RunStatusRunning || run.ResolvedConfig == nil || run.ResolvedConfig.Features.BrowserCapability == nil || browsercapability.Validate(*run.ResolvedConfig.Features.BrowserCapability) != nil {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "active_browser_capability_required"})
 		return
@@ -542,7 +561,7 @@ func (h *Handler) RecordBASBrowserEvidence(w http.ResponseWriter, r *http.Reques
 		writeSimpleError(w, r, "unavailable", "Agent Manager cannot read the authorized run")
 		return
 	}
-	run, err := reader.GetRun(r.Context(), runID)
+	run, err := readBrowserRun(reader, r.Context(), runID)
 	if err != nil || run == nil || run.Status != domain.RunStatusRunning || run.ResolvedConfig == nil || run.ResolvedConfig.Features.BrowserCapability == nil || browsercapability.Validate(*run.ResolvedConfig.Features.BrowserCapability) != nil {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "active_browser_capability_required"})
 		return
@@ -569,6 +588,13 @@ func (h *Handler) RecordBASBrowserEvidence(w http.ResponseWriter, r *http.Reques
 	if observation.Kind != "session" || observation.State != "closed" {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "closed_broker_session_summary_required"})
 		return
+	}
+	if observation.Mode != "" {
+		capability = browsercapability.ForMode(capability, observation.Mode)
+		if capability.Mode != observation.Mode {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "browser_mode_not_granted"})
+			return
+		}
 	}
 	request := browserEvidenceRequest{
 		Kind: observation.Kind, SessionID: observation.SessionID, Mode: capability.Mode,
@@ -725,13 +751,16 @@ func (h *Handler) ResolveBrowserProfile(w http.ResponseWriter, r *http.Request) 
 		writeSimpleError(w, r, "unavailable", "Agent Manager cannot read the authorized run")
 		return
 	}
-	run, err := reader.GetRun(r.Context(), runID)
+	run, err := readBrowserRun(reader, r.Context(), runID)
 	if err != nil || run == nil || run.ID != runID || run.ResolvedConfig == nil || run.ResolvedConfig.Features.BrowserCapability == nil || browsercapability.Validate(*run.ResolvedConfig.Features.BrowserCapability) != nil {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "browser_capability_not_enabled"})
 		return
 	}
 	capability := run.ResolvedConfig.Features.BrowserCapability
-	receipt := browserGrantReceipt(run.ResolvedConfig.Features.BrowserCapability)
+	if strings.TrimSpace(req.ProfileRef) == browsercapability.SelectedTabProfileID && capability.SelectedTabBrowser {
+		capability = browsercapability.ForMode(capability, browsercapability.ModeAttached)
+	}
+	receipt := browserGrantReceipt(capability)
 	if strings.TrimSpace(r.Header.Get(browserGrantReceiptHeader)) != receipt || strings.TrimSpace(req.ProfileRef) != capability.Permissions.ProfileID {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "browser_profile_or_grant_mismatch"})
 		return
@@ -804,21 +833,31 @@ func (h *Handler) RecordBrowserEvidence(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "matching_verified_run_identity_required"})
 		return
 	}
-	if _, err := authn.RequireCapability(r.Context(), "agent-manager:write"); err != nil {
-		writeJSON(w, http.StatusForbidden, map[string]any{"error": "run_write_capability_required"})
-		return
-	}
 	reader, ok := h.svc.RunService.(browserRunReader)
 	if !ok {
 		writeSimpleError(w, r, "unavailable", "Agent Manager cannot read the authorized run")
 		return
 	}
-	run, err := reader.GetRun(r.Context(), runID)
+	run, err := readBrowserRun(reader, r.Context(), runID)
 	if err != nil || run == nil || run.ResolvedConfig == nil || run.ResolvedConfig.Features.BrowserCapability == nil {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "browser_capability_not_enabled"})
 		return
 	}
-	capability := run.ResolvedConfig.Features.BrowserCapability
+	grant := run.ResolvedConfig.Features.BrowserCapability
+	capability := browsercapability.ForMode(grant, req.Mode)
+	// The active managed grant authorizes bounded run-agent transcript
+	// entries for this run only. Do not give an agent management write scope
+	// to report its own actions. Trusted BAS settlement remains separate.
+	if run.ID != runID || run.Status != domain.RunStatusRunning || !capability.Enabled || browserGrantReceipt(capability) == "" {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "browser_grant_not_available"})
+		return
+	}
+	if grant.Mode != browsercapability.ModeManaged || grant.Permissions.ProfileMode != browsercapability.SessionProfileFresh {
+		if _, err := authn.RequireCapability(r.Context(), "agent-manager:write"); err != nil {
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": "run_write_capability_required"})
+			return
+		}
+	}
 	if strings.TrimSpace(r.Header.Get(browserGrantReceiptHeader)) != browserGrantReceipt(capability) || req.Mode != capability.Mode || req.PermissionProfile != capability.Permissions.ProfileID {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "browser_grant_or_profile_mismatch"})
 		return
@@ -989,12 +1028,15 @@ func (h *Handler) ResolveBrowserCaller(w http.ResponseWriter, r *http.Request) {
 		writeSimpleError(w, r, "unavailable", "Agent Manager cannot read the authorized run")
 		return
 	}
-	run, err := reader.GetRun(r.Context(), verified.Claims.RunID)
+	run, err := readBrowserRun(reader, r.Context(), verified.Claims.RunID)
 	if err != nil || run == nil || run.ID != verified.Claims.RunID || run.ResolvedConfig == nil || run.ResolvedConfig.Features.BrowserCapability == nil {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "browser_capability_not_enabled"})
 		return
 	}
-	capability := run.ResolvedConfig.Features.BrowserCapability
+	capability := browserContextProfile(w, r, run.ResolvedConfig.Features.BrowserCapability)
+	if capability == nil {
+		return
+	}
 	receipt := browserGrantReceipt(capability)
 	if !capability.Enabled || receipt == "" {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "browser_grant_not_available"})
@@ -1052,12 +1094,12 @@ func (h *Handler) AuthorizeBrowserOpen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	runID := verified.Claims.RunID
-	run, err := reader.GetRun(r.Context(), runID)
+	run, err := readBrowserRun(reader, r.Context(), runID)
 	if err != nil || run == nil || run.ID != runID || run.ResolvedConfig == nil || run.ResolvedConfig.Features.BrowserCapability == nil {
 		writeJSON(w, http.StatusForbidden, map[string]any{"authorized": false, "error": "browser_capability_not_enabled"})
 		return
 	}
-	capability := run.ResolvedConfig.Features.BrowserCapability.Clone()
+	capability := browsercapability.ForMode(run.ResolvedConfig.Features.BrowserCapability, req.Mode).Clone()
 	selectedRole, ok := selectBrowserResourceRole(capability, string(run.ResolvedConfig.RunnerType), req.ResourceRole)
 	if !ok {
 		writeJSON(w, http.StatusForbidden, map[string]any{"authorized": false, "error": "no_eligible_browser_candidate"})
@@ -1113,4 +1155,13 @@ func browserGrantReceipt(capability *browsercapability.Capability) string {
 		return ""
 	}
 	return strings.TrimSpace(capability.GrantReceipt)
+}
+
+func readBrowserRun(reader browserRunReader, ctx context.Context, id uuid.UUID) (*domain.Run, error) {
+	if service, ok := reader.(interface {
+		GetBrowserRun(context.Context, uuid.UUID) (*domain.Run, error)
+	}); ok {
+		return service.GetBrowserRun(ctx, id)
+	}
+	return reader.GetRun(ctx, id)
 }

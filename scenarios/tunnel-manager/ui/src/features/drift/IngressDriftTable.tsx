@@ -6,6 +6,7 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { ownershipStateLabel, ownershipStateTone, ingressSourceLabel } from "./labels";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 interface IngressDriftTableProps {
   entries: readonly IngressEntry[];
@@ -21,7 +22,7 @@ export function IngressDriftTable({ entries, actionPending, onAdopt, onIgnore, o
 
   return (
     <div className="overflow-x-auto rounded-panel border border-app-border">
-      <table data-testid={selectors.drift.table} className="w-full text-left text-sm">
+      <Table mode="semantic" data-testid={selectors.drift.table} className="w-full text-left text-sm">
         <caption className="sr-only">{t(strings.drift.heading)}</caption>
         <thead className="border-b border-app-border bg-app-surface-muted text-xs uppercase text-app-muted-foreground">
           <tr>
@@ -53,7 +54,7 @@ export function IngressDriftTable({ entries, actionPending, onAdopt, onIgnore, o
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }

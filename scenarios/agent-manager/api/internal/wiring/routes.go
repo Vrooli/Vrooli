@@ -76,6 +76,8 @@ import (
 type RouteDependencies struct {
 	LifecycleContext         context.Context
 	WorkspaceProviderMux     *http.ServeMux
+	BrowserViewerMux         *http.ServeMux
+	BrowserConsentMux        *http.ServeMux
 	RuntimeActivityReader    handlers.RuntimeActivityReader
 	UtilizationHistory       *utilizationhistory.Repository
 	Recovery                 *maintenance.Recovery
@@ -126,11 +128,10 @@ func SetupRoutes(router *mux.Router, deps RouteDependencies) {
 	router.Use(httpmw.Logging)
 	router.Use(httpmw.SecurityHeaders)
 	router.Use(httpmw.CORS)
-	authConfig, err := authn.FromEnvironment(os.Getenv)
+	authConfig, _, err := agentAuthentication(os.Getenv)
 	if err != nil {
 		panic(fmt.Errorf("authentication configuration: %w", err))
 	}
-	authConfig = authConfig.WithScenarioAuthenticator("agent-manager")
 	authConfig = authConfig.WithCreateRunCallerAudience("swarm-manager")
 	authConfig = authConfig.WithManagedCloudflare("agent-manager")
 	router.Use(authn.Middleware(authConfig))
@@ -257,6 +258,12 @@ func SetupRoutes(router *mux.Router, deps RouteDependencies) {
 		handlerOptions...,
 	)
 	handler.SetWebSocketHub(deps.WebSocketHub)
+	if deps.BrowserConsentMux != nil {
+		handler.RegisterPrivateBrowserConsent(deps.BrowserConsentMux)
+	}
+	if deps.BrowserViewerMux != nil {
+		handler.RegisterPrivateBrowserViewer(deps.BrowserViewerMux)
+	}
 	if deps.WorkspaceProviderMux != nil {
 		handler.RegisterDeviceTargetStatus(deps.WorkspaceProviderMux)
 	}

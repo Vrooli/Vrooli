@@ -9,6 +9,7 @@ import {
 import { AppShell } from "../layout/AppShell";
 import { DashboardPage } from "../pages/DashboardPage";
 import { SettingsPage } from "../pages/SettingsPage";
+import { TvVoiceOverlay } from "../features/voice/TvVoiceOverlay";
 
 const routerFuture = {
   v7_relativeSplatPath: true,
@@ -25,6 +26,7 @@ const routerProviderFuture = {
  * Add new pages by appending to the `children` array.
  */
 export const routes: RouteObject[] = [
+  { path: "/tv-voice", element: <TvVoiceOverlay /> },
   {
     path: "/",
     element: <AppShell />,

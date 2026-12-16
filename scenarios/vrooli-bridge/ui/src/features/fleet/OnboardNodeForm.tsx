@@ -17,6 +17,10 @@ import {
   type OnboardingStepEvent,
 } from "../../api/onboard";
 import { isTerminalOnboarding, useOnboardingQuery, useStartOnboardingMutation } from "./queries";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 const DEFAULT_REVISION = "@cp";
 
@@ -281,7 +285,7 @@ function SecretField({
           autoComplete="new-password"
           className="pe-9"
         />
-        <button
+        <RclButton
           type="button"
           data-testid={toggleTestId}
           aria-label={revealed ? hideLabel : showLabel}
@@ -295,7 +299,7 @@ function SecretField({
           ) : (
             <Eye aria-hidden="true" className="h-4 w-4" />
           )}
-        </button>
+        </RclButton>
       </div>
       {help && <p className="text-[0.65rem] text-app-muted-foreground">{help}</p>}
     </div>
@@ -567,7 +571,7 @@ export function OnboardNodeForm({ retryTarget }: { retryTarget?: OnboardingOp | 
               {t(strings.fleet.onboard.macHint)}
             </p>
             <div>
-              <button
+              <RclButton
                 type="button"
                 data-testid={selectors.fleet.onboard.moreToggle}
                 aria-expanded={moreOpen}
@@ -575,7 +579,7 @@ export function OnboardNodeForm({ retryTarget }: { retryTarget?: OnboardingOp | 
                 className="text-xs font-medium text-app-muted-foreground hover:text-app-foreground"
               >
                 {t(strings.fleet.onboard.moreLabel)}
-              </button>
+              </RclButton>
               {moreOpen && (
                 <div className="mt-2">
                   <Field
@@ -610,17 +614,7 @@ export function OnboardNodeForm({ retryTarget }: { retryTarget?: OnboardingOp | 
               {t(strings.fleet.onboard.passwordOptionalNote)}
             </p>
             <div className="flex min-w-0 flex-col gap-1">
-              <label className="flex items-start gap-2 text-xs text-app-foreground">
-                <input
-                  id="fleet-onboard-provision-sudo-input"
-                  data-testid={selectors.fleet.onboard.provisionSudo}
-                  type="checkbox"
-                  className="mt-0.5 h-4 w-4 shrink-0"
-                  checked={provisionSudo}
-                  onChange={(e) => setProvisionSudo(e.target.checked)}
-                />
-                <span>{t(strings.fleet.onboard.provisionSudoLabel)}</span>
-              </label>
+              <RclCheckbox className="flex items-start gap-2 text-xs text-app-foreground" label={<><span>{t(strings.fleet.onboard.provisionSudoLabel)}</span></>} data-testid={selectors.fleet.onboard.provisionSudo} checked={provisionSudo} onChange={(e) => setProvisionSudo(e.target.checked)} />
               <p className="text-[0.65rem] text-app-muted-foreground">
                 {t(strings.fleet.onboard.provisionSudoHelp)}
               </p>
@@ -646,7 +640,7 @@ export function OnboardNodeForm({ retryTarget }: { retryTarget?: OnboardingOp | 
             </div>
 
             <div className="rounded-panel border border-app-border p-3">
-              <button
+              <RclButton
                 type="button"
                 data-testid={selectors.fleet.onboard.advancedToggle}
                 aria-expanded={advancedOpen}
@@ -658,7 +652,7 @@ export function OnboardNodeForm({ retryTarget }: { retryTarget?: OnboardingOp | 
                   aria-hidden="true"
                   className={`h-4 w-4 transition-transform ${advancedOpen ? "rotate-90" : ""}`}
                 />
-              </button>
+              </RclButton>
               <p className="mt-1 text-[0.65rem] text-app-muted-foreground">
                 {t(strings.fleet.onboard.advancedHelp)}
               </p>
@@ -703,15 +697,11 @@ export function OnboardNodeForm({ retryTarget }: { retryTarget?: OnboardingOp | 
                     {controlPlaneUrl.trim() && <p className="text-xs text-app-muted-foreground">{t(strings.fleet.onboard.endpointEvidence, { endpoint: controlPlaneUrl.trim(), mode: reachabilityMode })}</p>}
                     <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
                       <span className="font-medium text-app-foreground">{t(strings.fleet.onboard.reachabilityModeLabel)}</span>
-                      <select
+                      <RclSelect options={[{ value: "lan", label: String(t(strings.fleet.onboard.reachabilityLan)) }, { value: "tunnel", label: String(t(strings.fleet.onboard.reachabilityTunnel)) }, { value: "manual", label: String(t(strings.fleet.onboard.reachabilityManual)) }]}
                         value={reachabilityMode}
-                        onChange={(event) => setReachabilityMode(event.target.value)}
+                        onValueChange={(selectedValue) => setReachabilityMode(selectedValue)}
                         className="h-9 rounded-control border border-app-border bg-app-background px-2 text-sm text-app-foreground"
-                      >
-                        <option value="lan">{t(strings.fleet.onboard.reachabilityLan)}</option>
-                        <option value="tunnel">{t(strings.fleet.onboard.reachabilityTunnel)}</option>
-                        <option value="manual">{t(strings.fleet.onboard.reachabilityManual)}</option>
-                      </select>
+                      ></RclSelect>
                       <span>{t(strings.fleet.onboard.reachabilityModeHelp)}</span>
                     </label>
                     <Field
@@ -724,17 +714,7 @@ export function OnboardNodeForm({ retryTarget }: { retryTarget?: OnboardingOp | 
                       help={t(strings.fleet.onboard.setupPresetHelp)}
                     />
                   </div>
-                  <label className="flex items-start gap-2 text-xs text-app-foreground">
-                    <input
-                      id="fleet-onboard-source-working-tree-input"
-                      data-testid={selectors.fleet.onboard.sourceWorkingTree}
-                      type="checkbox"
-                      className="mt-0.5 h-4 w-4 shrink-0"
-                      checked={workingTree}
-                      onChange={(e) => setWorkingTree(e.target.checked)}
-                    />
-                    <span>{t(strings.fleet.onboard.sourceModeLabel)}</span>
-                  </label>
+                  <RclCheckbox className="flex items-start gap-2 text-xs text-app-foreground" label={<><span>{t(strings.fleet.onboard.sourceModeLabel)}</span></>} data-testid={selectors.fleet.onboard.sourceWorkingTree} checked={workingTree} onChange={(e) => setWorkingTree(e.target.checked)} />
                   <p className="text-[0.65rem] text-app-muted-foreground">
                     {t(strings.fleet.onboard.sourceModeHelp)}
                   </p>

@@ -66,6 +66,9 @@ func (c *agentConnect) StartAgent(ctx context.Context, req *connect.Request[agen
 	}
 	agent, code, err := c.h.executeAgentStart(ctx, req.Header(), input)
 	if err != nil {
+		if code == "agent_run_refused" || code == "agent_authority_unavailable" {
+			return nil, connect.NewError(connect.CodePermissionDenied, err)
+		}
 		if code == "invalid_inference_routing" || code == "invalid_semantic_calibration" || code == "invalid_agent_bounds" || code == "invalid_observation_preference" {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}

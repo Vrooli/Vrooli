@@ -71,3 +71,9 @@ func TestConnectRetainsSelectedReferenceThroughItsOwnerLossAndRecovery(t *testin
 		t.Fatalf("same selected owner reference did not recover: %+v", recovered.Msg)
 	}
 }
+
+type catalogProviderFunc func(context.Context) (surfaces.ProviderResult, error)
+
+func (f catalogProviderFunc) List(ctx context.Context) (surfaces.ProviderResult, error) {
+	return f(ctx)
+}

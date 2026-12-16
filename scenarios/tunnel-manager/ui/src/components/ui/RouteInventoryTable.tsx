@@ -9,6 +9,8 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { formatDate } from "../../i18n/format";
 import { failureClassLabel, failureClassTone } from "../../features/metrics/labels";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 /**
  * Custom route inventory primitive.
@@ -58,7 +60,7 @@ export function RouteInventoryTable({
 }: RouteInventoryTableProps) {
   return (
     <div className="hidden overflow-x-auto rounded-panel border border-app-border md:block">
-      <table data-testid={selectors.exposure.table} className="w-full text-left text-sm">
+      <Table mode="semantic" data-testid={selectors.exposure.table} className="w-full text-left text-sm">
         <caption className="sr-only">{t(strings.exposure.heading)}</caption>
         <thead className="border-b border-app-border bg-app-surface-muted text-xs uppercase text-app-muted-foreground">
           <tr>
@@ -77,9 +79,9 @@ export function RouteInventoryTable({
             return (
               <tr key={exposure.scenario} data-testid={selectors.exposure.row} className="border-b border-app-border last:border-0">
                 <th scope="row" className="px-3 py-3 font-medium">
-                  <button type="button" className="break-words text-left text-app-primary underline-offset-2 hover:underline" onClick={() => onSelect(exposure)}>
+                  <RclButton type="button" className="break-words text-left text-app-primary underline-offset-2 hover:underline" onClick={() => onSelect(exposure)}>
                     {exposure.scenario}
-                  </button>
+                  </RclButton>
                 </th>
                 <td className="px-3 py-3">
                   <StatusBadge tone={tierTone(exposure.tier)} data-testid={selectors.exposure.tierBadge}>{t(tierLabel(exposure.tier))}</StatusBadge>
@@ -101,7 +103,7 @@ export function RouteInventoryTable({
             );
           })}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }

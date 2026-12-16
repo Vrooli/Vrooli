@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { formatDate } from "../../i18n/format";
@@ -191,13 +192,12 @@ export function FleetPanel({
   const removeFailedOnboarding = useRemoveFailedOnboardingMutation();
   const revoke = useRevokeNodeMutation();
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);
+  const [confirmation, setConfirmation] = useState<{ title: string; description: string; confirmLabel: string; destructive?: boolean; run: () => void } | null>(null);
   const hasNodes = (nodesQuery.data?.length ?? 0) > 0;
 
   const handleRevoke = (node: Node) => {
     const name = node.name || node.id;
-    if (window.confirm(t(strings.fleet.revokeConfirm, { name }))) {
-      revoke.mutate(node.id);
-    }
+    setConfirmation({ title: t(strings.fleet.revoke), description: t(strings.fleet.revokeConfirm, { name }), confirmLabel: t(strings.fleet.revoke), destructive: true, run: () => revoke.mutate(node.id) });
   };
 
   const unknown = t(strings.fleet.unknownValue);
@@ -252,12 +252,8 @@ export function FleetPanel({
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Button size="sm" type="button" variant="secondary" disabled={firewallAction.isPending} onClick={() => firewallAction.mutate({ action: "preview", candidateIP: readinessCandidateIP, confirm: false })}>{t(strings.fleet.bridgeReadinessPreview)}</Button>
                   <Button size="sm" type="button" disabled={firewallAction.isPending} onClick={() => firewallAction.mutate({ action: "verify", candidateIP: readinessCandidateIP, confirm: false })}>{t(strings.fleet.bridgeReadinessVerify)}</Button>
-                  <Button size="sm" type="button" disabled={firewallAction.isPending} onClick={() => {
-                    if (window.confirm(t(strings.fleet.bridgeReadinessAllowConfirm, { source: readinessCandidateIP }))) firewallAction.mutate({ action: "allow", candidateIP: readinessCandidateIP, confirm: true });
-                  }}>{t(strings.fleet.bridgeReadinessAllow)}</Button>
-                  {readinessQuery.data.firewall.rule_found ? <Button size="sm" type="button" variant="secondary" disabled={firewallAction.isPending} onClick={() => {
-                    if (window.confirm(t(strings.fleet.bridgeReadinessRevokeConfirm, { source: readinessCandidateIP }))) firewallAction.mutate({ action: "revoke", candidateIP: readinessCandidateIP, confirm: true });
-                  }}>{t(strings.fleet.bridgeReadinessRevoke)}</Button> : null}
+                  <Button size="sm" type="button" disabled={firewallAction.isPending} onClick={() => setConfirmation({ title: t(strings.fleet.bridgeReadinessAllow), description: t(strings.fleet.bridgeReadinessAllowConfirm, { source: readinessCandidateIP }), confirmLabel: t(strings.fleet.bridgeReadinessAllow), run: () => firewallAction.mutate({ action: "allow", candidateIP: readinessCandidateIP, confirm: true }) })}>{t(strings.fleet.bridgeReadinessAllow)}</Button>
+                  {readinessQuery.data.firewall.rule_found ? <Button size="sm" type="button" variant="secondary" disabled={firewallAction.isPending} onClick={() => setConfirmation({ title: t(strings.fleet.bridgeReadinessRevoke), description: t(strings.fleet.bridgeReadinessRevokeConfirm, { source: readinessCandidateIP }), confirmLabel: t(strings.fleet.bridgeReadinessRevoke), destructive: true, run: () => firewallAction.mutate({ action: "revoke", candidateIP: readinessCandidateIP, confirm: true }) })}>{t(strings.fleet.bridgeReadinessRevoke)}</Button> : null}
                 </div>
               ) : <p className="mt-1 text-app-muted-foreground">{t(strings.fleet.bridgeReadinessBrokerUnavailable)}</p>}
               {firewallAction.data ? <p className="mt-1 text-app-muted-foreground">{t(strings.fleet.bridgeReadinessActionResult, { status: firewallAction.data.status })}</p> : null}
@@ -373,6 +369,7 @@ export function FleetPanel({
       )}
 
       {selectedNode && <div data-testid={selectors.fleet.management} className="mt-4"><NodeManagementPanel node={selectedNode} onClose={() => setSelectedNode(null)} /></div>}
+      <AlertDialog open={confirmation !== null} title={confirmation?.title ?? "Confirm action"} description={confirmation?.description ?? ""} destructive={confirmation?.destructive} onCancel={() => setConfirmation(null)} onConfirm={() => { confirmation?.run(); setConfirmation(null); }} confirmLabel={confirmation?.confirmLabel} />
 
       {failedOnboardingsQuery.data && failedOnboardingsQuery.data.length > 0 && (
         <section data-testid={selectors.fleet.failedOnboardings} className="mt-3 rounded-panel border border-app-warning/40 bg-app-warning/10 p-3">

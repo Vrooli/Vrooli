@@ -7,6 +7,9 @@ import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { errorMessage } from "../../lib/errorMessage";
 import { useApprovePairingMutation, usePairingRequestsQuery } from "./queries";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 function presetLabel(name: string, t: TFunction): string {
   switch (name) {
@@ -99,17 +102,13 @@ export function PendingPairingPanel() {
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
                   {t(strings.fleet.pairing.permissionLabel)}
-                  <select
+                  <RclSelect options={[...presets.map((candidate) => ({ value: String(candidate.name), label: String(presetLabel(candidate.name, t)) }))]}
                     data-testid={selectors.fleet.pairingRequests.preset({ id: request.id })}
                     className="h-9 rounded-control border border-app-border bg-app-surface px-2 text-sm text-app-foreground"
                     value={presetName}
-                    onChange={(event) => setSelectedPreset((current) => ({ ...current, [request.id]: event.target.value }))}
+                    onValueChange={(selectedValue) => setSelectedPreset((current) => ({ ...current, [request.id]: selectedValue }))}
                     disabled={isPending}
-                  >
-                      {presets.map((candidate) => (
-                      <option key={candidate.name} value={candidate.name}>{presetLabel(candidate.name, t)}</option>
-                    ))}
-                  </select>
+                  ></RclSelect>
                 </label>
                 <div className="text-xs text-app-muted-foreground">
                   <p>{t(strings.fleet.pairing.permissionScopes)}: {preset?.scopes.join(", ") || "none"}</p>
@@ -117,16 +116,7 @@ export function PendingPairingPanel() {
                 </div>
               </div>
 
-              <label className="mt-3 flex items-start gap-2 text-xs text-app-foreground">
-                <input
-                  type="checkbox"
-                  data-testid={selectors.fleet.pairingRequests.wordsMatch({ id: request.id })}
-                  checked={isConfirmed}
-                  onChange={(event) => setConfirmed((current) => ({ ...current, [request.id]: event.target.checked }))}
-                  disabled={isPending}
-                />
-                {t(strings.fleet.pairing.wordsMatch)}
-              </label>
+              <RclCheckbox className="mt-3 flex items-start gap-2 text-xs text-app-foreground" label={<>{t(strings.fleet.pairing.wordsMatch)}</>} data-testid={selectors.fleet.pairingRequests.wordsMatch({ id: request.id })} checked={isConfirmed} onChange={(event) => setConfirmed((current) => ({ ...current, [request.id]: event.target.checked }))} disabled={isPending} />
 
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button

@@ -20,6 +20,8 @@ import {
   publicExposureLabel,
   publicExposureTone,
 } from "./labels";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const ROUTES_QUERY_KEY = ["routes"] as const;
 
@@ -158,19 +160,13 @@ export function ExternalRoutesPanel() {
         </label>
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium">{t(strings.routes.publicExposure.label)}</span>
-          <select
+          <RclSelect options={[...PUBLIC_EXPOSURE_OPTIONS.map((option) => ({ value: String(option), label: String(t(publicExposureLabel(option))) }))]}
             data-testid={selectors.routes.publicExposureSelect}
             value={publicExposure}
-            onChange={(e) => setPublicExposure(Number(e.target.value))}
+            onValueChange={(selectedValue) => setPublicExposure(Number(selectedValue))}
             aria-label={t(strings.routes.publicExposure.label)}
             className="h-11 rounded-control border border-app-border bg-app-surface px-3 text-sm text-app-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-primary/50"
-          >
-            {PUBLIC_EXPOSURE_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                {t(publicExposureLabel(option))}
-              </option>
-            ))}
-          </select>
+          ></RclSelect>
         </label>
         <Button type="submit" data-testid={selectors.routes.addButton} disabled={!canSubmit} shape="square" size="lg">
           {t(strings.routes.addButton)}
@@ -202,7 +198,7 @@ export function ExternalRoutesPanel() {
         emptyLabel={t(strings.routes.empty)}
       >
         <div className="overflow-x-auto rounded-panel border border-app-border">
-          <table data-testid={selectors.routes.table} className="w-full text-left text-sm">
+          <Table mode="semantic" data-testid={selectors.routes.table} className="w-full text-left text-sm">
             <thead className="border-b border-app-border bg-app-surface-muted text-xs uppercase text-app-muted-foreground">
               <tr>
                 <th className="px-3 py-2">{t(strings.routes.colSubdomain)}</th>
@@ -235,25 +231,19 @@ export function ExternalRoutesPanel() {
                       >
                         {t(publicExposureLabel(normalizeExposure(route.publicExposure)))}
                       </StatusBadge>
-                      <select
+                      <RclSelect options={[...PUBLIC_EXPOSURE_OPTIONS.map((option) => ({ value: String(option), label: String(t(publicExposureLabel(option))) }))]}
                         data-testid={selectors.routes.publicExposureRowSelect({ id: route.id })}
                         value={normalizeExposure(route.publicExposure)}
                         disabled={exposureMutation.isPending}
                         aria-label={t(strings.routes.publicExposure.rowLabel)}
-                        onChange={(e) =>
+                        onValueChange={(selectedValue) =>
                           exposureMutation.mutate({
                             route,
-                            value: Number(e.target.value),
+                            value: Number(selectedValue),
                           })
                         }
                         className="h-9 rounded-control border border-app-border bg-app-surface px-2 text-sm text-app-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-primary/50"
-                      >
-                        {PUBLIC_EXPOSURE_OPTIONS.map((option) => (
-                          <option key={option} value={option}>
-                            {t(publicExposureLabel(option))}
-                          </option>
-                        ))}
-                      </select>
+                      ></RclSelect>
                     </div>
                   </td>
                   <td className="px-3 py-2">
@@ -280,7 +270,7 @@ export function ExternalRoutesPanel() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       </QueryState>
     </section>

@@ -10,7 +10,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -292,6 +291,13 @@ func bootstrapScriptCandidates(workDir, scenarioDir, scenarioPath, repoRoot, exe
 // localhost) with the port this process serves on — the same API_PORT
 // resolution api-core/server uses. The Bridge manifest reserves 18767; retain
 // the same value here for direct binary runs outside lifecycle injection.
+//
+// Do not replace the address with "<hostname>.local" automatically. A local
+// self-check cannot prove how remote macOS nodes resolve mDNS: with multiple
+// interfaces Avahi can advertise a Docker bridge or IPv6-only records, which
+// leaves nodes dialing an unreachable address after an upgrade. Operators who
+// want a stable hostname configure a managed DNS name or DHCP reservation via
+// BRIDGE_CONTROL_PLANE_URL or the readiness endpoint instead.
 func deriveControlPlaneURL() string {
 	port := strings.TrimSpace(os.Getenv("API_PORT"))
 	if port == "" {
@@ -301,57 +307,14 @@ func deriveControlPlaneURL() string {
 	if err != nil {
 		log.Printf("control-plane address is not routable: %v; using loopback for local onboarding", err)
 	}
-	if host := localMDNSName(ip, os.Hostname, lookupHostIPv4); host != "" {
-		return "http://" + net.JoinHostPort(host, port)
+	return controlPlaneURLForIP(ip, port)
+}
+
+func controlPlaneURLForIP(ip, port string) string {
+	if strings.TrimSpace(ip) == "" {
+		ip = "127.0.0.1"
 	}
 	return "http://" + net.JoinHostPort(ip, port)
-}
-
-// localMDNSName returns "<hostname>.local" when this host's mDNS name
-// resolves to ip, the address nodes would otherwise be given. A node that
-// dials the name keeps finding Bridge after a DHCP address change; one given
-// the raw address silently disconnects (minimouse dialed 192.168.1.173).
-// Candidate admission still proves the name resolves from each node.
-func localMDNSName(ip string, hostname func() (string, error), lookup func(context.Context, string) ([]string, error)) string {
-	if ip == "" || ip == "127.0.0.1" {
-		return ""
-	}
-	name, err := hostname()
-	if err != nil {
-		return ""
-	}
-	short, _, _ := strings.Cut(strings.TrimSpace(name), ".")
-	if short == "" || strings.EqualFold(short, "localhost") {
-		return ""
-	}
-	host := short + ".local"
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	addrs, err := lookup(ctx, host)
-	if err != nil {
-		return ""
-	}
-	for _, addr := range addrs {
-		if addr == ip {
-			return host
-		}
-	}
-	return ""
-}
-
-// lookupHostIPv4 resolves through the host's name service switch (getent),
-// which carries mDNS on Linux, and falls back to Go's resolver.
-func lookupHostIPv4(ctx context.Context, host string) ([]string, error) {
-	if out, err := exec.CommandContext(ctx, "getent", "ahostsv4", host).Output(); err == nil {
-		var addrs []string
-		for _, line := range strings.Split(string(out), "\n") {
-			if fields := strings.Fields(line); len(fields) > 0 {
-				addrs = append(addrs, fields[0])
-			}
-		}
-		return addrs, nil
-	}
-	return net.DefaultResolver.LookupHost(ctx, host)
 }
 
 func canonicalControlPlaneEndpoint() (string, string) {

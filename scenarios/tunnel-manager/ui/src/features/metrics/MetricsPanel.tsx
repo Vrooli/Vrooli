@@ -20,6 +20,7 @@ import {
   failureClassLabel,
   failureClassTone,
 } from "./labels";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const METRICS_KEY = ["metrics"] as const;
 const PROBES_KEY = ["probes"] as const;
@@ -137,7 +138,7 @@ export function MetricsPanel() {
           emptyLabel={t(strings.metrics.empty)}
         >
           <div className="overflow-x-auto rounded-panel border border-app-border">
-            <table data-testid={selectors.metrics.table} className="w-full text-left text-sm">
+            <Table mode="semantic" data-testid={selectors.metrics.table} className="w-full text-left text-sm">
               <thead className="border-b border-app-border bg-app-surface-muted text-xs uppercase text-app-muted-foreground">
                 <tr>
                   <th className="px-3 py-2">{t(strings.metrics.colTime)}</th>
@@ -166,7 +167,7 @@ export function MetricsPanel() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         </QueryState>
       </section>
@@ -259,7 +260,7 @@ export function MetricsPanel() {
           emptyLabel={t(strings.metrics.probesEmpty)}
         >
           <div className="overflow-x-auto rounded-panel border border-app-border">
-            <table data-testid={selectors.metrics.probesTable} className="w-full text-left text-sm">
+            <Table mode="semantic" data-testid={selectors.metrics.probesTable} className="w-full text-left text-sm">
               <thead className="border-b border-app-border bg-app-surface-muted text-xs uppercase text-app-muted-foreground">
                 <tr>
                   <th className="px-3 py-2">{t(strings.metrics.colTime)}</th>
@@ -292,7 +293,7 @@ export function MetricsPanel() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         </QueryState>
       </section>

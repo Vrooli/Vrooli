@@ -477,7 +477,7 @@ func TestWindowsUIAutomationEnumeratesResolvesAndSetsText(t *testing.T) {
 			return []byte(pngData), nil
 		case strings.Contains(script, "parent_index"):
 			return []byte(`[ {"name":"Editor","runtime_id":"1,2","editable":false,"value":"","parent_index":-1,"window_index":0}, {"name":"Title","runtime_id":"1,3","editable":true,"value":"before","parent_index":0,"window_index":0} ]`), nil
-		case strings.Contains(script, "FromRuntimeId") && strings.Contains(script, "ValuePattern") && strings.Contains(script, "ConvertTo-Json"):
+		case strings.Contains(script, "$window.FindFirst") && strings.Contains(script, "ValuePattern") && strings.Contains(script, "ConvertTo-Json"):
 			return []byte(`"before"`), nil
 		case strings.Contains(script, "SetValue"):
 			return nil, nil
@@ -879,4 +879,23 @@ func TestMacOSSemanticCommandSeparatesWindowOrdinalFromRootIndex(t *testing.T) {
 func TestWindowsRuntimeIDRejectsNegativeComponent(t *testing.T) {
 	require.False(t, validRuntimeID("1,-2"))
 	require.True(t, validRuntimeID("1,2"))
+}
+
+func TestWindowsUIACommandsResolveInsideObservedWindow(t *testing.T) {
+	e := windowsElement{windowRuntimeID: "42,100", runtimeID: "42,101"}
+	for _, cmd := range [][]string{windowsSemanticCommand(e.windowRuntimeID, 7), windowsReadTextCommand(e, 7), windowsSetTextCommand(e, 7, "hello"), windowsInvokeCommand(e, 7)} {
+		script := cmd[len(cmd)-1]
+		require.NotContains(t, script, "FromRuntimeId")
+		require.Contains(t, script, "::RuntimeIdProperty")
+		require.Contains(t, script, "$root.FindFirst([System.Windows.Automation.TreeScope]::Children")
+		require.Contains(t, script, "[int[]]@(42,100)")
+		require.Contains(t, script, "$window.Current.ProcessId -ne 7")
+		if strings.Contains(script, "parent_index") {
+			require.Contains(t, script, "$c.IsPassword")
+			continue
+		}
+		require.Contains(t, script, "[int[]]@(42,101)")
+		require.Contains(t, script, "$window.FindFirst([System.Windows.Automation.TreeScope]::Subtree")
+		require.Contains(t, script, "$e.Current.IsPassword")
+	}
 }

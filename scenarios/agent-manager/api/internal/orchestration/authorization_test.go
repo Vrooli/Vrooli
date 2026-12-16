@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -124,6 +125,24 @@ func TestExistingTokenlessProcessCanAdoptDurableGrantAndRevocationIsImmediate(t 
 	verified, err = o.VerifyIdentityToken(ctx, token)
 	if err != nil || verified.Valid {
 		t.Fatal("revoked bearer remained active")
+	}
+}
+
+func TestAuthorizationApprovalExplainsTerminalRunLink(t *testing.T) {
+	o, ctx, owner, run, _ := newCredentialPairFixture(t)
+	run.Status = domain.RunStatusComplete
+	if err := o.runs.Update(ctx, run); err != nil {
+		t.Fatal(err)
+	}
+	grant, err := o.RequestAuthorization(ctx, AuthorizationRequest{
+		RunID: run.ID, PID: os.Getpid(), HarnessKind: "codex", HarnessSession: "pair-fixture",
+		Policy: "swarm-bookkeeping", Targets: []string{"swarm-manager:backlog/execute/obsolete"}, DurationSeconds: 3600,
+	})
+	if err != nil {
+		t.Fatalf("request authorization for terminal run: %v", err)
+	}
+	if _, err := o.ApproveAuthorization(owner, grant.ID); err == nil || !strings.Contains(err.Error(), "run has ended (complete)") || !strings.Contains(err.Error(), "prepare a new request") {
+		t.Fatalf("terminal run link error = %v, want a clear stale-run message", err)
 	}
 }
 

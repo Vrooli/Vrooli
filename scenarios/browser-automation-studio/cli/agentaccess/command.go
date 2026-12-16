@@ -69,6 +69,8 @@ type actInput struct {
 	TargetURL   string          `json:"target_url,omitempty"`
 }
 type taskInput struct {
+	Field     string `json:"field,omitempty"`
+	Origin    string `json:"origin,omitempty"`
 	Operation string `json:"operation"`
 	Selector  string `json:"selector,omitempty"`
 	Value     string `json:"value,omitempty"`
@@ -117,6 +119,8 @@ func Commands(ctx *appctx.Context) cliapp.CommandGroup {
 		RunCtx: func(rc cliapp.RunContext) error {
 			operation := rc.Positional("operation")
 			switch operation {
+			case "capabilities":
+				return errors.New("run vrooli browser capabilities or call browser_capabilities via MCP to check the current grant before opening a session. For other harnesses, run prompt-manager skill read browser-agent-access")
 			case "harnesses":
 				if strings.TrimSpace(rc.Flag("session")) != "" || strings.TrimSpace(rc.Flag("adapter")) != "" {
 					return errors.New("--session and --adapter are only valid with browser qualify")
@@ -445,12 +449,19 @@ func qualify(ctx *appctx.Context, sessionID, adapterID string, out io.Writer) er
 
 func request(ctx *appctx.Context, method, path string, body []byte) (int, []byte, error) {
 	identityToken := strings.TrimSpace(os.Getenv(identityTokenEnv))
-	grantReceipt := strings.TrimSpace(os.Getenv(grantReceiptEnv))
-	if identityToken == "" || grantReceipt == "" {
-		return 0, nil, fmt.Errorf("Agent Manager browser context is unavailable; require %s and %s", identityTokenEnv, grantReceiptEnv)
+	if identityToken == "" {
+		return 0, nil, fmt.Errorf("Agent Manager browser access requires %s", identityTokenEnv)
 	}
 	if cliutil.IsWorkspaceTargetCredential(identityToken) {
 		return 0, nil, errors.New("ordinary Agent Manager browser identity is required")
+	}
+	grantReceipt := strings.TrimSpace(os.Getenv(grantReceiptEnv))
+	if grantReceipt == "" {
+		var err error
+		grantReceipt, err = cliutil.ResolveBrowserGrant(context.Background(), identityToken)
+		if err != nil {
+			return 0, nil, err
+		}
 	}
 	return api.Do(ctx, method, path, nil, body, map[string]string{
 		"X-Agent-Identity-Token":         identityToken,

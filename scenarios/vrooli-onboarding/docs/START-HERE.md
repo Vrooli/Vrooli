@@ -57,7 +57,7 @@ with its `[REQ:ID]`. Statuses are earned by requirement sync from passing
 evidence, never set by hand.
 
 The integrations step reports declared requirements as deferred and creates no
-bindings. Integration Hub now owns an OpenRouter connection pilot, but Onboarding
+bindings. Integration Hub now owns supported owner-scoped connections and explicit bindings, but Onboarding
 does not query it or connect manifest declarations to its bindings. See
 [Integrations](concepts/INTEGRATIONS.md) for the current owner boundary.
 

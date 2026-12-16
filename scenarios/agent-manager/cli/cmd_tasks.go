@@ -174,7 +174,15 @@ func (a *App) taskCreate(ctx cliapp.RunContext) error {
 		CreatedBy:   ctx.Flag("created-by"),
 	}
 
-	body, task, err := a.services.Tasks.Create(req)
+	service := a.services.Tasks
+	if ctx.BoolFlag("local-owner") {
+		ownerAPI, err := localOwnerAPIForResource(service.api, standingGrantResource)
+		if err != nil {
+			return err
+		}
+		service = &TaskService{api: ownerAPI}
+	}
+	body, task, err := service.Create(req)
 	if err != nil {
 		return err
 	}

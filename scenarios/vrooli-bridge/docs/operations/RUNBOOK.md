@@ -51,8 +51,20 @@ If readiness says the broker is unavailable, re-run `sudo vrooli setup` from
 the account that runs Bridge, then use the same UI/CLI flow—do not paste a
 manual sudo rule into a scenario terminal. A hostname or `hostname.local` is only valid when the node can resolve it;
 `.local` depends on mDNS, not on macOS. Prefer a DHCP reservation or managed
-DNS for stable LAN addressing. Tunnel and manual URLs are also probed from the
-candidate; Bridge does not silently select a tunnel to evade a blocked firewall.
+DNS for stable LAN addressing. The derived endpoint uses the control plane's
+concrete outbound IPv4 address rather than auto-selecting `hostname.local`,
+because multi-homed hosts can advertise a Docker bridge or IPv6-only mDNS
+records that remote nodes cannot reach. Tunnel and manual URLs are also probed
+from the candidate; Bridge does not silently select a tunnel to evade a blocked
+firewall.
+
+On macOS 15 and later, Local Network privacy can block a healthy node agent
+with `connect: no route to host` even when `curl` from the same host works.
+Check the agent context first: a non-root LaunchAgent/LaunchDaemon without an
+approved app identity is dropped at the NECP layer. Keep the agent in a
+permitted context (the signed app-bundle approval path, or the read-only-compatible
+root LaunchDaemon compatibility path) instead of widening scopes; confirm the
+node's registry generation is positive before relying on remote compare in Vega.
 
 
 Use this document to answer:
@@ -79,8 +91,9 @@ make stop
 make test
 ```
 
-The CLI alternative is `vrooli scenario start vrooli-bridge` /
-`vrooli scenario status vrooli-bridge`. Do not start the API/UI binaries
+The CLI alternative is `vrooli scenario start vrooli-bridge`, followed once by
+`vrooli scenario wait vrooli-bridge`; use `vrooli scenario status vrooli-bridge`
+only for a point-in-time diagnostic snapshot. Do not start the API/UI binaries
 directly — the lifecycle owns process naming, ports, health checks, and
 logs.
 

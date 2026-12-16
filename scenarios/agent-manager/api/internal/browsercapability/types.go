@@ -170,7 +170,8 @@ type IdentityProfile struct {
 
 // Capability is the immutable run request resolved against policy candidates.
 type Capability struct {
-	Enabled bool `json:"enabled"`
+	SelectedTabBrowser bool `json:"selectedTabBrowser,omitempty"`
+	Enabled            bool `json:"enabled"`
 	// GrantReceipt is minted by Agent Manager for the persisted run and is
 	// copied to the executor environment as an opaque run-scoped reference.
 	GrantReceipt string                `json:"grantReceipt,omitempty"`
@@ -178,6 +179,25 @@ type Capability struct {
 	Mode         Mode                  `json:"mode,omitempty"`
 	Permissions  PermissionProfileSpec `json:"permissions,omitempty"`
 	Budget       Budget                `json:"budget,omitempty"`
+}
+
+const SelectedTabProfileID = "selected-tab-default"
+
+// ForMode projects only the requested backend. Callers still compare the
+// returned mode and profile against the request. The bridge must independently
+// obtain consent for the specific tab before any personal content is available.
+func ForMode(c *Capability, mode Mode) *Capability {
+	projected := *c
+	projected.SelectedTabBrowser = false
+	if mode == ModeAttached && c.SelectedTabBrowser && c.Mode == ModeManaged && c.Permissions.ProfileMode == SessionProfileFresh {
+		projected.Mode = ModeAttached
+		projected.Permissions = PermissionProfileSpec{
+			ProfileID: SelectedTabProfileID, ProfileMode: SessionProfileUserAttached,
+			Level: c.Permissions.Level, View: c.Permissions.View, Control: c.Permissions.Control,
+			AllowedOrigins: c.Permissions.AllowedOrigins, RequireApprovalFor: c.Permissions.RequireApprovalFor,
+		}
+	}
+	return &projected
 }
 
 // Clone detaches the mutable slices when profiles are copied into a run.
@@ -751,6 +771,9 @@ func Within(parent, child *Capability) bool {
 		return true
 	}
 	if parent == nil || !parent.Enabled || parent.Mode != child.Mode || Validate(*child) != nil {
+		return false
+	}
+	if child.SelectedTabBrowser && !parent.SelectedTabBrowser {
 		return false
 	}
 	if permissionRank(child.Permissions.Level) > permissionRank(parent.Permissions.Level) ||

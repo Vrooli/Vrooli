@@ -415,3 +415,21 @@ func formatNullable(t time.Time) string {
 func isUniqueViolation(err error) bool {
 	return err != nil && strings.Contains(strings.ToUpper(err.Error()), "UNIQUE CONSTRAINT")
 }
+
+// RecordLoginFailure increments at the database so simultaneous failures
+// cannot overwrite one another using an earlier account snapshot.
+func (s *sqliteRepository) RecordLoginFailure(ctx context.Context, id string, now time.Time, threshold int, duration time.Duration) (int, time.Time, error) {
+	var count int
+	until := now.Add(duration)
+	err := s.db.QueryRowContext(ctx, `
+UPDATE accounts SET failed_login_attempts=failed_login_attempts+1,
+locked_until=CASE WHEN failed_login_attempts+1 >= ? THEN ? ELSE '' END,
+updated_at=? WHERE id=? RETURNING failed_login_attempts`, threshold, formatNullable(until), now.UTC().Format(timeFormat), id).Scan(&count)
+	if err != nil {
+		return 0, time.Time{}, fmt.Errorf("record login failure: %w", err)
+	}
+	if count < threshold {
+		until = time.Time{}
+	}
+	return count, until, nil
+}

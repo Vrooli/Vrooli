@@ -6,10 +6,9 @@ import { useFrameStream } from './useFrameStream';
 import { useSessionStore } from '../stores/sessionStore';
 
 const mocks = vi.hoisted(() => ({
-  config: vi.fn(), recordFrame: vi.fn(), reset: vi.fn(),
+  recordFrame: vi.fn(), reset: vi.fn(),
   stats: {currentFps:0,avgFps:0,lastFrameSize:0,avgFrameSize:0,totalFrames:0,totalBytes:0,bytesPerSecond:0},
 }));
-vi.mock('@/config', () => ({getConfig:mocks.config}));
 vi.mock('../hooks/useFrameStats', () => ({useFrameStats:() => ({stats:mocks.stats,recordFrame:mocks.recordFrame,reset:mocks.reset})}));
 
 function deferred<T>() {
@@ -21,7 +20,6 @@ function deferred<T>() {
 const decodes:Array<ReturnType<typeof deferred<ImageBitmap>>> = [];
 const sockets:Socket[] = [];
 const draw = vi.fn();
-const config = {WS_URL:'ws://fixture.test/ws'};
 
 class Socket {
   readyState = 0;
@@ -63,7 +61,7 @@ describe('live viewer WebSocket transport and lifetime',()=>{
   beforeEach(()=>{
     vi.useFakeTimers();vi.setSystemTime(new Date('2026-09-23T03:00:00Z'));
     sockets.length=0;decodes.length=0;draw.mockReset();mocks.recordFrame.mockReset();mocks.reset.mockReset();
-    mocks.config.mockReset().mockResolvedValue(config);useSessionStore.setState({sessionId:null,isValidated:false});
+    useSessionStore.setState({sessionId:null,isValidated:false});
     vi.stubGlobal('fetch',vi.fn());
     vi.stubGlobal('WebSocket',Socket);
     vi.stubGlobal('createImageBitmap',vi.fn(()=>{const d=deferred<ImageBitmap>();decodes.push(d);return d.promise;}));
@@ -71,8 +69,8 @@ describe('live viewer WebSocket transport and lifetime',()=>{
   });
   afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();vi.restoreAllMocks();});
 
-  it('subscribes through the configured API socket and never fetches screenshots',async()=>{
-    await mount();expect(sockets[0]?.url).toBe(config.WS_URL);
+  it('subscribes through the session cookie path and never fetches screenshots',async()=>{
+    await mount();expect(sockets[0]?.url).toBe(`ws://${window.location.host}/ws/sessions/session-a`);
     act(()=>sockets[0]!.open());
     expect(sockets[0]!.send).toHaveBeenCalledWith(JSON.stringify({type:'subscribe_recording',session_id:'session-a'}));
     expect(fetch).not.toHaveBeenCalled();

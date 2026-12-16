@@ -203,3 +203,24 @@ describe("SettingsPage", () => {
     expect(screen.getByTestId(selectors.settingsPage.reconcileResult)).toHaveTextContent("added 1");
   });
 });
+
+it("keeps the requested app in phone setup without enabling access", async () => {
+  await setLocale("en");
+  const { exposureClient } = await import("../api/exposure");
+  const status = vi.spyOn(exposureClient,"isExposed").mockResolvedValue({exposed:false,publicUrl:""} as never);
+  const grant = vi.spyOn(exposureClient,"expose");
+  try {
+    renderWithProviders(<SettingsPage />, { initialEntries: ["/settings?phone=web-console"] });
+    expect(await screen.findByRole("heading", {name:"Connect web-console to your phone"})).toBeVisible();
+    await userEvent.click(await screen.findByText("Check address again"));
+    expect(screen.getByTestId(selectors.settingsPage.credentialsForm)).toBeVisible();
+    expect(screen.queryByTestId(selectors.settingsPage.currentMode)).toBeNull();
+    expect(screen.getByRole("link", { name: "Connection settings" })).toHaveAttribute("href", "/settings");
+    expect(status).toHaveBeenCalledWith({scenario:"web-console"},expect.anything());
+    expect(grant).not.toHaveBeenCalled();
+  } finally {
+    status.mockRestore();
+    grant.mockRestore();
+    cleanup();
+  }
+});

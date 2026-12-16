@@ -83,8 +83,9 @@ stateDiagram-v2
   Validation --> Credentials: fix a required gap
 
   note right of Integrations
-    Hub owns the current OpenRouter connection pilot. Onboarding reports
-    declarations as deferred and creates no bindings. See concepts/INTEGRATIONS.md.
+    Hub owns supported owner-scoped connections and explicit bindings.
+    Onboarding reports declarations as deferred and creates no bindings.
+    See concepts/INTEGRATIONS.md.
   end note
   note right of Apply
     The only step that changes host state.
@@ -513,7 +514,7 @@ path. Profile data grants no permissions and cannot execute code.
 
 ### What is deferred
 
-- **Onboarding-to-Hub binding** — remains deferred until a tested manifest-to-connection workflow exists; Integration Hub already owns the OpenRouter pilot.
+- **Onboarding-to-Hub binding** — remains deferred until a tested manifest-to-connection workflow exists; Integration Hub owns supported connection lifecycles and explicit bindings.
 
 ## See also
 

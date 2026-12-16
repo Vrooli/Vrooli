@@ -99,6 +99,7 @@ func (s *Service) Stream(ctx context.Context, input StreamInput, emit func(agent
 	if err != nil {
 		return StreamResult{}, err
 	}
+	browserTask := browserTaskPrefix.MatchString(prompt)
 	briefID := ""
 	if s.briefs != nil {
 		record, buildErr := s.briefs.Build(ctx, internalbrief.BuildInput{Prompt: prompt, Consumer: agentbrief.ConsumerPortalAgent, ChatID: input.ChatID, MessageID: fromID, Harness: string(chat.AgentHarness), BudgetMS: 2500})
@@ -108,6 +109,9 @@ func (s *Service) Stream(ctx context.Context, input StreamInput, emit func(agent
 				prompt = record.Rendered + "\n\n" + prompt
 			}
 		}
+	}
+	if browserTask {
+		prompt = browserTaskInstructions + "\n\n" + prompt
 	}
 	binding, err := s.runs.Reserve(ctx, input.ChatID, fromID)
 	if err != nil {

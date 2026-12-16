@@ -167,3 +167,20 @@ func lifecycleBlockerCode(blockers []*commonv1.LifecycleBlocker, code string) st
 	}
 	return ""
 }
+
+func TestDesktopReplacementInventoryWithIdleHelper(t *testing.T) {
+	path := os.Getenv("DEVICE_CONTROL_TEST_IDLE_OWNER")
+	if path == "" {
+		t.Skip("requires an idle managed helper")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	component := idleReplacementHelper(ctx, path)
+	require.NotNil(t, component)
+	require.NotEmpty(t, component.Generation)
+	// The same helper must still block shutdown until the process owner proves exit.
+	components, _, blockers, complete := desktopHelperManagedInventory(ctx, path, nil)
+	require.True(t, complete)
+	require.Equal(t, []*commonv1.LifecycleManagedComponent{component}, components)
+	require.NotEmpty(t, blockers)
+}

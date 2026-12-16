@@ -67,7 +67,7 @@ decision is a patch to a service onboarding does not own.
 | What this install chose | `internal/operatorstate` | Patches through the service |
 | Credential values | Credential authority | Relays; never stores or reads |
 | Host detection and remediation | Control plane | Orders the work, reports the outcome |
-| Connection metadata and explicit bindings | Integration Hub (OpenRouter pilot) | Reports manifest requirements as deferred; no Hub lookup or binding |
+| Connection metadata and explicit bindings | Integration Hub (supported connector catalog and specialized Google flow) | Reports manifest requirements as deferred; no Hub lookup or binding |
 | Purpose profiles | onboarding profile data + bounded evaluator | Recommends scenario choices; never grants permissions |
 | Requirement status | Requirement sync from test evidence | Never asserts |
 

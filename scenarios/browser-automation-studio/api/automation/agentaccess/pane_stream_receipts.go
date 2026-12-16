@@ -39,11 +39,11 @@ func NewBrowserPaneIssuerTokenVerifier() authn.TokenVerifier {
 }
 
 type paneReceiptIssueRequest struct {
-	RunID        string `json:"run_id"`
-	GrantReceipt string `json:"grant_receipt"`
-	ProfileID    string `json:"profile_id"`
-	SessionID    string `json:"session_id"`
-	Role         string `json:"role"`
+	RunID        string    `json:"run_id"`
+	GrantReceipt string    `json:"grant_receipt"`
+	ProfileID    string    `json:"profile_id"`
+	SessionID    string    `json:"session_id"`
+	Role         string    `json:"role"`
 	NotAfter     time.Time `json:"not_after,omitempty"`
 }
 
@@ -53,41 +53,57 @@ type paneSessionListRequest struct {
 	ProfileID    string `json:"profile_id"`
 }
 
+const paneReceiptPath = "/browser/internal/pane-stream-receipts"
+
+// PrivatePaneReceiptHandler is exclusively for the workspaceipc listener
+// that authenticates Agent Manager before dispatch.
+func PrivatePaneReceiptHandler(authority *PaneStreamReceiptAuthority) http.Handler {
+	r := chi.NewRouter()
+	registerPaneReceiptHandlers(r, "/api/v1"+paneReceiptPath, authority)
+	return r
+}
+
 // RegisterPaneStreamReceiptRoutes adds the narrow AM delegation endpoint.
 // Its verifier is nil-safe and the route stays unavailable until the dedicated
 // Agent Manager principal is provisioned by the operator.
 func RegisterPaneStreamReceiptRoutes(r chi.Router, authority *PaneStreamReceiptAuthority, verifier authn.TokenVerifier) {
-	r.Route("/browser/internal/pane-stream-receipts", func(route chi.Router) {
+	r.Route(paneReceiptPath, func(route chi.Router) {
 		route.Use(paneIssuerMiddleware(verifier))
-		route.Post("/issue", func(w http.ResponseWriter, req *http.Request) {
-			if authority == nil {
-				writeErrorStatus(w, http.StatusServiceUnavailable, errors.New("browser pane receipt authority unavailable"))
-				return
-			}
-			var body paneReceiptIssueRequest
-			decoder := json.NewDecoder(http.MaxBytesReader(w, req.Body, 8<<10))
-			decoder.DisallowUnknownFields()
-			if err := decoder.Decode(&body); err != nil {
-				writeError(w, err)
-				return
-			}
-			if err := decoder.Decode(new(any)); err != io.EOF {
-				writeError(w, errors.New("request body must contain one JSON value"))
-				return
-			}
-			runID, err := uuid.Parse(strings.TrimSpace(body.RunID))
-			if err != nil {
-				writeErrorStatus(w, http.StatusBadRequest, errors.New("run_id is invalid"))
-				return
-			}
-			receipt, expiresAt, err := authority.IssueBrowserPaneReceiptUntil(req.Context(), runID, body.GrantReceipt, body.ProfileID, body.SessionID, body.Role, body.NotAfter)
-			if err != nil {
-				writeError(w, err)
-				return
-			}
-			writeResponse(w, map[string]any{"session_id": body.SessionID, "role": body.Role, "receipt": receipt, "expires_at": expiresAt}, nil)
-		})
-		route.Post("/list", func(w http.ResponseWriter, req *http.Request) {
+		registerPaneReceiptHandlers(route, "", authority)
+	})
+}
+
+func registerPaneReceiptHandlers(route chi.Router, prefix string, authority *PaneStreamReceiptAuthority) {
+	route.Post(prefix+"/issue", func(w http.ResponseWriter, req *http.Request) {
+		if authority == nil {
+			writeErrorStatus(w, http.StatusServiceUnavailable, errors.New("browser pane receipt authority unavailable"))
+			return
+		}
+		var body paneReceiptIssueRequest
+		decoder := json.NewDecoder(http.MaxBytesReader(w, req.Body, 8<<10))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&body); err != nil {
+			writeError(w, err)
+			return
+		}
+		if err := decoder.Decode(new(any)); err != io.EOF {
+			writeError(w, errors.New("request body must contain one JSON value"))
+			return
+		}
+		runID, err := uuid.Parse(strings.TrimSpace(body.RunID))
+		if err != nil {
+			writeErrorStatus(w, http.StatusBadRequest, errors.New("run_id is invalid"))
+			return
+		}
+		receipt, expiresAt, err := authority.IssueBrowserPaneReceiptUntil(req.Context(), runID, body.GrantReceipt, body.ProfileID, body.SessionID, body.Role, body.NotAfter)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeResponse(w, map[string]any{"session_id": body.SessionID, "role": body.Role, "receipt": receipt, "expires_at": expiresAt}, nil)
+	})
+	selector := func(pair bool) http.HandlerFunc {
+		return func(w http.ResponseWriter, req *http.Request) {
 			if authority == nil {
 				writeErrorStatus(w, http.StatusServiceUnavailable, errors.New("browser pane receipt authority unavailable"))
 				return
@@ -108,9 +124,23 @@ func RegisterPaneStreamReceiptRoutes(r chi.Router, authority *PaneStreamReceiptA
 				writeErrorStatus(w, http.StatusBadRequest, errors.New("browser pane run selector invalid"))
 				return
 			}
+			if pair {
+				w.Header().Set("Cache-Control", "no-store")
+				handoff, err := authority.pairSelectedTab(req.Context(), runID, body.GrantReceipt, body.ProfileID)
+				if err != nil {
+					writeErrorStatus(w, http.StatusConflict, err)
+					return
+				}
+				writeResponse(w, handoff, nil)
+				return
+			}
+			// Preserve the strict list schema for older Agent Manager clients.
+			w.Header().Set("Vrooli-Browser-Exclusive-Control", "1")
 			writeResponse(w, map[string]any{"sessions": authority.ListBrowserPaneSessions(runID, body.GrantReceipt, body.ProfileID)}, nil)
-		})
-	})
+		}
+	}
+	route.Post(prefix+"/list", selector(false))
+	route.Post(prefix+"/pair", selector(true))
 }
 
 func paneIssuerMiddleware(verifier authn.TokenVerifier) func(http.Handler) http.Handler {
@@ -184,11 +214,11 @@ func (a *PaneStreamReceiptAuthority) IssueBrowserPaneReceiptUntil(_ context.Cont
 	if err != nil {
 		return "", time.Time{}, err
 	}
-	if err := a.broker.lockEntry(e); err != nil {
+	if err := a.broker.lockStreamEntry(e); err != nil {
 		return "", time.Time{}, err
 	}
 	defer e.opMu.Unlock()
-	if e.session == nil || e.closed || e.callerID != "run:"+runID.String() || e.profile.ProfileID != profileID || subtle.ConstantTimeCompare([]byte(e.grantReceipt), []byte(grantReceipt)) != 1 {
+	if (e.session == nil && (!activeTabPreview(e) || role != string(StreamObserve))) || e.closed || e.callerID != "run:"+runID.String() || e.profile.ProfileID != profileID || subtle.ConstantTimeCompare([]byte(e.grantReceipt), []byte(grantReceipt)) != 1 {
 		return "", time.Time{}, errors.New("selected BAS session does not match the AM run grant and profile")
 	}
 	if e.profile.Approval != sessionpermission.ApprovalNone {
@@ -212,6 +242,9 @@ func (a *PaneStreamReceiptAuthority) IssueBrowserPaneReceiptUntil(_ context.Cont
 		return "", time.Time{}, err
 	}
 	expires := time.Now().Add(BrowserPaneReceiptTTL)
+	if e.session == nil && e.socketTicketExpiry.Before(expires) {
+		expires = e.socketTicketExpiry
+	}
 	if !notAfter.IsZero() && notAfter.Before(expires) {
 		expires = notAfter
 	}
@@ -231,11 +264,11 @@ func (a *PaneStreamReceiptAuthority) IssueBrowserPaneReceiptUntil(_ context.Cont
 	return receipt, expires, nil
 }
 
-// ListBrowserPaneSessions returns only active, view-enabled manager sessions
+// ListBrowserPaneSessions returns only active, view-enabled owned sessions
 // admitted for this exact run grant and profile. It is a server-side selector
 // discovery method; clients receive no lease, owner, caller, URL, or receipt.
 func (a *PaneStreamReceiptAuthority) ListBrowserPaneSessions(runID uuid.UUID, grantReceipt, profileID string) []map[string]any {
-	if a == nil || a.broker == nil || a.broker.manager == nil || runID == uuid.Nil || strings.TrimSpace(grantReceipt) == "" || strings.TrimSpace(profileID) == "" {
+	if a == nil || a.broker == nil || runID == uuid.Nil || strings.TrimSpace(grantReceipt) == "" || strings.TrimSpace(profileID) == "" {
 		return []map[string]any{}
 	}
 	a.broker.mu.RLock()
@@ -249,17 +282,20 @@ func (a *PaneStreamReceiptAuthority) ListBrowserPaneSessions(runID uuid.UUID, gr
 		if e == nil {
 			continue
 		}
-		if err := a.broker.lockEntry(e); err != nil {
+		if err := a.broker.lockStreamEntry(e); err != nil {
 			continue
 		}
 		active := browserPaneEntryMatches(e, runID, grantReceipt, profileID)
-		if active {
+		if active && e.session != nil && a.broker.manager == nil {
+			active = false
+		}
+		if active && e.session != nil {
 			if owned, ok := a.broker.manager.Get(e.sessionID); !ok || owned != e.session {
 				active = false
 			}
 		}
 		if active {
-			out = append(out, map[string]any{"session_id": e.sessionID, "mode": e.backend, "can_control": e.profile.Control && e.profile.Effect != sessionpermission.EffectObserve && !e.handedOff})
+			out = append(out, map[string]any{"session_id": e.sessionID, "mode": e.backend, "can_control": e.session != nil && e.profile.Control && e.profile.Effect != sessionpermission.EffectObserve && !e.handedOff})
 		}
 		e.opMu.Unlock()
 	}
@@ -269,7 +305,7 @@ func (a *PaneStreamReceiptAuthority) ListBrowserPaneSessions(runID uuid.UUID, gr
 func browserPaneEntryMatches(e *entry, runID uuid.UUID, grantReceipt, profileID string) bool {
 	return e != nil && runID != uuid.Nil && strings.TrimSpace(grantReceipt) != "" && strings.TrimSpace(profileID) != "" && !e.closed && !e.revoking.Load() && e.callerID == "run:"+runID.String() &&
 		subtle.ConstantTimeCompare([]byte(e.grantReceipt), []byte(grantReceipt)) == 1 && e.permissionRef == profileID &&
-		e.profile.ProfileID == profileID && e.profile.View && e.profile.Approval == sessionpermission.ApprovalNone && e.session != nil
+		e.profile.ProfileID == profileID && e.profile.View && e.profile.Approval == sessionpermission.ApprovalNone && (e.session != nil || activeTabPreview(e))
 }
 
 func (a *PaneStreamReceiptAuthority) VerifyBrowserStreamReceipt(_ context.Context, receipt, sessionID string, role StreamRole) (StreamReceiptClaims, error) {
@@ -293,3 +329,78 @@ func (a *PaneStreamReceiptAuthority) VerifyBrowserStreamReceipt(_ context.Contex
 // BrowserPaneIssuerPrincipalIdentity is documented for the corresponding
 // Agent Manager service-principal declaration and credential packet.
 const BrowserPaneIssuerPrincipalIdentity = "scenario-authenticator/service-principal/agent-manager-browser-pane-issuer/browser-automation-studio"
+
+// Rotate under the same lock as PairSelectedTab. A retry invalidates the old
+// code without extending the original consent window or touching active tabs.
+func (a *PaneStreamReceiptAuthority) rotatePendingPairing(runID uuid.UUID, grant, profile string) (map[string]any, error) {
+	unavailable := errors.New("no pending selected-tab request")
+	b := a.broker
+	if b == nil || runID == uuid.Nil || grant == "" || profile == "" {
+		return nil, unavailable
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if !b.pairingEnabled || b.bridgeOrigin == "" {
+		return nil, unavailable
+	}
+	now := time.Now()
+	var newest *entry
+	for _, e := range b.entries {
+		if e == nil || e.backend != "user_attached" || e.runID != runID.String() || e.callerID != "run:"+runID.String() || e.permissionRef != profile || e.profile.ProfileID != profile || !e.profile.View || subtle.ConstantTimeCompare([]byte(e.grantReceipt), []byte(grant)) != 1 {
+			continue
+		}
+		if e.pairingConsumed || e.pairingCodeHash == "" || !e.pairingExpires.After(now) || e.revoking.Load() || e.closed {
+			continue
+		}
+		if newest == nil || e.openedAt.After(newest.openedAt) {
+			newest = e
+		}
+	}
+	if newest == nil {
+		return nil, unavailable
+	}
+	code, err := randomBridgeToken()
+	if err != nil {
+		return nil, unavailable
+	}
+	newest.pairingCodeHash = bridgeDigest(code)
+	return map[string]any{"pairing_code": code, "bridge_origin": b.bridgeOrigin, "expires_at": newest.pairingExpires}, nil
+}
+
+// A human can initiate sharing before the agent asks. Only a live managed
+// session can supply the run credentials. Open resolves the selected-tab
+// profile again through AM, and the extension still owns tab consent.
+func (a *PaneStreamReceiptAuthority) pairSelectedTab(ctx context.Context, id uuid.UUID, grant, profile string) (map[string]any, error) {
+	result, unavailable := a.rotatePendingPairing(id, grant, profile)
+	b := a.broker
+	if unavailable == nil || b == nil || b.manager == nil || profile == "" || id == uuid.Nil || grant == "" {
+		return result, unavailable
+	}
+	b.mu.RLock()
+	var source *entry
+	origin := b.bridgeOrigin
+	if b.pairingEnabled && b.bridgeOrigin != "" {
+		for _, e := range b.entries {
+			if e != nil && e.backend == "managed" && e.identityToken != "" && browserPaneEntryMatches(e, id, grant, e.permissionRef) && (source == nil || source.openedAt.Before(e.openedAt)) {
+				source = e
+			}
+		}
+	}
+	b.mu.RUnlock()
+	if source == nil || b.lockStreamEntry(source) != nil {
+		return nil, unavailable
+	}
+	defer source.opMu.Unlock()
+	if owned, ok := b.manager.Get(source.sessionID); !ok || owned != source.session {
+		return nil, unavailable
+	}
+	if retry, err := a.rotatePendingPairing(id, grant, profile); err == nil {
+		return retry, nil
+	}
+	credentials := WithBrowserAgentCredentials(ctx, source.identityToken, grant)
+	info, err := b.Open(credentials, OpenRequest{Backend: "user_attached", PermissionRef: profile})
+	if err != nil || info.PairingCode == "" {
+		return nil, unavailable
+	}
+	return map[string]any{"pairing_code": info.PairingCode, "bridge_origin": origin, "expires_at": info.PairingExpires}, nil
+}

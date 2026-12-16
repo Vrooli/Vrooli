@@ -2,6 +2,7 @@ package agentaccess
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 
 	"browser-automation-studio/cli/internal/appctx"
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/cliutil"
 )
 
 func TestBrowserCommandDiscoversAndQualifiesOnlyAnExistingSession(t *testing.T) {
@@ -37,7 +39,21 @@ func TestBrowserCommandDiscoversAndQualifiesOnlyAnExistingSession(t *testing.T) 
 	}))
 	t.Cleanup(server.Close)
 	t.Setenv(identityTokenEnv, "trusted-run-token")
-	t.Setenv(grantReceiptEnv, "trusted-grant")
+	t.Setenv(grantReceiptEnv, "")
+	t.Setenv("VROOLI_HOME", t.TempDir())
+	manager := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/browser/resolve-context" || r.Header.Get("X-Agent-Identity-Token") != "trusted-run-token" {
+			t.Errorf("unexpected browser context request %s %s", r.Method, r.URL.Path)
+		}
+		_, _ = w.Write([]byte(`{"grant_receipt":"trusted-grant"}`))
+	}))
+	t.Cleanup(manager.Close)
+	t.Cleanup(cliutil.SetPortLookupRunner(func(_ context.Context, target, portVar string) cliutil.ScenarioPortOutcome {
+		if target != "agent-manager" || portVar != "API_PORT" {
+			t.Errorf("unexpected discovery %s %s", target, portVar)
+		}
+		return cliutil.ScenarioPortOutcome{Port: strings.TrimPrefix(manager.URL, "http://127.0.0.1:")}
+	}))
 	t.Setenv("BAS_BROWSER_CLI_TEST_CONFIG", t.TempDir())
 	app, err := cliapp.NewScenarioApp(cliapp.ScenarioOptions{
 		Name: "bas-browser-cli-test", DefaultAPIBase: server.URL, APIPrefix: "/api/v1", AllowAnonymous: true,
@@ -47,6 +63,14 @@ func TestBrowserCommandDiscoversAndQualifiesOnlyAnExistingSession(t *testing.T) 
 		t.Fatal(err)
 	}
 	command := Commands(&appctx.Context{Core: app}).Commands[0]
+
+	preview, err := cliapp.NewTestRunContextFromArgs(command.Args, []string{"capabilities"}, app, io.Discard, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := command.RunCtx(preview); err == nil || !strings.Contains(err.Error(), "vrooli browser capabilities") || !strings.Contains(err.Error(), "browser-agent-access") || len(paths) != 0 {
+		t.Fatalf("expected local grant discovery instructions, got %v and requests %v", err, paths)
+	}
 
 	var listing bytes.Buffer
 	rc, err := cliapp.NewTestRunContextFromArgs(command.Args, []string{"harnesses"}, app, &listing, &bytes.Buffer{})

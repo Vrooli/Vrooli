@@ -350,14 +350,44 @@ The adapter never starts, stops, installs, or repairs Home Assistant. If the
 endpoint or token is unavailable, the strategy remains visible with an honest
 unavailable reason and a next action.
 
+## Local mobile web checks
+
+From the repository root, with Python Playwright and its WebKit browser
+installed, run the following against a running Portal.
+
+```sh
+python3 scenarios/device-control/ops/mobile-webkit.py portal
+python3 scenarios/device-control/ops/mobile-webkit.py portal --profile 'iPhone 13 landscape'
+```
+
+Use `--webkit PATH` for an existing Playwright WebKit launcher. To exercise a
+different local scenario, pass its name and `--selector` for an empty text
+control. Use a test page where edits have no side effects. The check taps the
+first matching control, inserts sample text, verifies focus and clears the
+field without submitting. It uses a fresh browser context. This covers web
+interaction only. Native keyboard, dictation, Safari and app behavior still
+require Apple testing.
+
 ## iOS Simulator
 
-The simulator path is owned by a macOS bridge host. Install Xcode and the
-requested iOS Simulator runtime, boot a simulator, then run
-`device-control strategy verify ios-simctl`. Missing Xcode components are
-reported as `unavailable` with the exact install action.
+Use `scenario-to-ios ios targets` for native target discovery. It checks whether
+the host has an available iOS runtime. `device-control devices connect --kind
+ios-simulator` checks the Device Control instance's selected simulator. A
+physical iPhone and a developer signing identity are unnecessary for that
+probe. A Linux host reports the simulator strategy as unsupported. The mobile
+WebKit check above is available independently. Remote discovery
+requires the macOS Bridge node to permit the read-only `host inventory` verb with `vrooli:read`. A Bridge write grant alone cannot authorize the probe. Use `scenario-to-ios ios targets --json` to inspect the structured `targets` array. Release execution checks its permissions separately.
+On the Mac, install Xcode and the required runtime, select a booted device
+from `xcrun simctl list devices available`, and set `IOS_SIMULATOR_UDID` in
+the Device Control API environment. Run `device-control strategy list` on
+that host to inspect the probe. The simctl strategy supports screenshots
+and URL navigation. It never starts a simulator or selects one implicitly.
 
 ## Physical iPhone
+
+Use `device-control devices connect --kind ios` for the physical device path.
+It does not require a simulator runtime. The current XCUITest adapter reports
+unavailable until physical device control is implemented.
 
 For semantic XCUITest control, enroll in the Apple Developer Program, configure
 WebDriverAgent signing, attach the iPhone to a trusted macOS node, and accept

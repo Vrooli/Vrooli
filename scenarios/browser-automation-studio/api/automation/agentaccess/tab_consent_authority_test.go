@@ -12,9 +12,17 @@ import (
 )
 
 func TestAgentManagerTabConsentAuthorityUsesDedicatedServiceRoleAndRunGrant(t *testing.T) {
+	t.Run("hosted", func(t *testing.T) { testConsentTransport(t, false) })
+	t.Run("private", func(t *testing.T) { testConsentTransport(t, true) })
+}
+func testConsentTransport(t *testing.T, private bool) {
+	wantAuthorization := "Bearer tab-consent-service-token"
+	if private {
+		wantAuthorization = ""
+	}
 	var issueSeen, verifySeen, revokeSeen bool
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer tab-consent-service-token" {
+		if r.Header.Get("Authorization") != wantAuthorization {
 			t.Errorf("request omitted separate service and run credentials: headers=%v", r.Header)
 		}
 		var body map[string]any
@@ -53,6 +61,10 @@ func TestAgentManagerTabConsentAuthorityUsesDedicatedServiceRoleAndRunGrant(t *t
 	}))
 	defer server.Close()
 	authority := &AgentManagerTabConsentAuthority{RunContext: &AgentManagerRunContext{BaseURL: server.URL}, ServiceTokens: browserEvidenceTestTokenSource("tab-consent-service-token")}
+	if private {
+		authority.ServiceTokens = nil
+		authority.private = &http.Client{Transport: consentTestTransport{server.Config.Handler}}
+	}
 	ctx := WithBrowserAgentCredentials(context.Background(), "signed-run-token", "grant-1")
 	receipt, err := authority.IssueBrowserTabConsent(ctx, TabConsentRequest{
 		CallerID: "run:run-1", GrantReceipt: "grant-1", SessionID: "session-1", LeaseID: "lease-1",
@@ -81,4 +93,15 @@ func TestAgentManagerTabConsentAuthorityFailsClosedWithoutServiceIdentity(t *tes
 	if err == nil {
 		t.Fatal("missing BAS service identity unexpectedly authorized consent issue")
 	}
+}
+
+type consentTestTransport struct{ handler http.Handler }
+
+func (c consentTestTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Host != "workspace-provider.local" {
+		return nil, ErrTabConsentServiceUnavailable
+	}
+	w := httptest.NewRecorder()
+	c.handler.ServeHTTP(w, r)
+	return w.Result(), nil
 }

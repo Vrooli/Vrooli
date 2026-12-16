@@ -290,7 +290,7 @@ func AgentOperationMiddleware(next http.Handler) http.Handler {
 			}
 			// The workspace gateway may resolve an exact target turn for a
 			// human-owned run. Each handler checks the conversation and run.
-			if r.Method == http.MethodPost && (r.URL.Path == "/api/v1/browser/pane/resolve" || r.URL.Path == "/api/v1/browser/pane/sessions" ||
+			if r.Method == http.MethodPost && (r.URL.Path == "/api/v1/browser/pane/resolve" || r.URL.Path == "/api/v1/browser/pane/pair" || r.URL.Path == "/api/v1/browser/pane/sessions" ||
 				r.URL.Path == browserTargetAuthorizePath || r.URL.Path == deviceTargetAuthorizePath) && p.IsVerified() && isBrowserPaneDelegator(p) {
 				next.ServeHTTP(w, r)
 				return

@@ -239,7 +239,7 @@ func TestResearchBudgetAskRejectsUnrelatedOrBroadScope(t *testing.T) {
 func TestBrowserEvidenceAskIssuesExactOneRunGrantAfterHumanApproval(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	runID := uuid.New()
-	run := &domain.Run{ID: runID, Status: domain.RunStatusRunning, ResolvedConfig: &domain.RunConfig{
+	run := &domain.Run{ID: runID, WebConsoleSessionID: "wc-browser", Status: domain.RunStatusRunning, ResolvedConfig: &domain.RunConfig{
 		Features: domain.FeatureFlags{BrowserCapability: &browsercapability.Capability{
 			Enabled: true, Mode: browsercapability.ModeAttached,
 			Candidates:  []browsercapability.Candidate{{Harness: "claude-code", ResourceRole: browsercapability.ResourceRoleSession}},
@@ -263,6 +263,13 @@ func TestBrowserEvidenceAskIssuesExactOneRunGrantAfterHumanApproval(t *testing.T
 	row := pending.byID[authorizationCorrelationID(req.Subject, req.Operation, req.Target)]
 	if row == nil || !isBrowserEvidenceRecordRequest(row) || row.GrantTTL != time.Hour {
 		t.Fatalf("unexpected browser evidence approval request: %+v", row)
+	}
+	if authorizationFacts(row).Correlation["web_console_session_id"] != "wc-browser" {
+		t.Fatal("browser approval missing session correlation")
+	}
+	consent := &domain.AuthorizationGrant{ID: uuid.New(), RunID: runID, Policy: "browser-workflow-reading", CreatedAt: now, RequestExpiresAt: now.Add(time.Hour)}
+	if o.sessionConsentFacts(context.Background(), consent, "").Correlation["web_console_session_id"] != "wc-browser" {
+		t.Fatal("run consent missing session correlation")
 	}
 	if row.DecisionSubject == "" || !strings.Contains(row.DecisionBigPicture, "does not open a browser") ||
 		!strings.Contains(row.DecisionBigPicture, "broker") || len(publisher.events) != 1 {

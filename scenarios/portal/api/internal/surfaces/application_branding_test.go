@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
 	"github.com/stretchr/testify/require"
 )
 
@@ -37,9 +38,11 @@ func TestApplicationBrandingPreservesIdentityAndAppliedProductName(t *testing.T)
 	b, root := brandingFixture(t)
 	writeBranding(t, root, "web-console", "Aquila")
 	writeBranding(t, root, "nutrition-planner", "Nooch")
-	apps := &Applications{Branding: b, Run: func(context.Context) ([]byte, error) {
-		return []byte(`{"success":true,"scenarios":[{"name":"web-console","status":"running"},{"name":"nutrition-planner","status":"running"},{"name":"unbranded","status":"running"}]}`), nil
-	}}
+	apps := &Applications{Branding: b, ListScenarios: scenarioListFixture(
+		&cliv1.Scenario{Name: "web-console", Status: "running"},
+		&cliv1.Scenario{Name: "nutrition-planner", Status: "running"},
+		&cliv1.Scenario{Name: "unbranded", Status: "running"},
+	)}
 	values, err := apps.List(context.Background())
 	require.NoError(t, err)
 	require.Equal(t, "web-console", values[0].Scenario)

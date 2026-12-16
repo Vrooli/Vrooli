@@ -1,1 +1,14 @@
-<network-security-config><base-config cleartextTrafficPermitted="true"/><debug-overrides><trust-anchors><certificates src="system"/></trust-anchors></debug-overrides></network-security-config>
+<network-security-config>
+ <base-config cleartextTrafficPermitted="true">
+  <trust-anchors>
+   <certificates src="system"/>
+   <certificates src="@raw/portal_lan_ca"/>
+  </trust-anchors>
+ </base-config>
+ <debug-overrides>
+  <trust-anchors>
+   <certificates src="system"/>
+   <certificates src="@raw/portal_lan_ca"/>
+  </trust-anchors>
+ </debug-overrides>
+</network-security-config>

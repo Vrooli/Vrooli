@@ -372,8 +372,12 @@ func (r *idempotencyRepository) Reserve(ctx context.Context, key string, ttl tim
 	if err != nil {
 		return nil, wrapDBError("reserve_idempotency", "IdempotencyRecord", key, err)
 	}
-	if affected, err := res.RowsAffected(); err == nil && affected == 0 {
-		return nil, fmt.Errorf("reserve_idempotency: key %q is held by an in-flight or completed request", key)
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return nil, wrapDBError("reserve_idempotency_result", "IdempotencyRecord", key, err)
+	}
+	if affected == 0 {
+		return nil, domain.ErrReservationHeld
 	}
 	return record, nil
 }

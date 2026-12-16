@@ -4,6 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { acceptFinalTranscript, VoiceComposerButton } from "./VoiceComposerButton";
 
+vi.mock("./portalVoice", async importOriginal => {
+  const actual = await importOriginal<typeof import("./portalVoice")>();
+  return { ...actual, portalVoice: actual.createPortalVoiceServices("") };
+});
+
 describe("VoiceComposerButton", () => {
   it("keeps the text composer usable when Audio Tools is not configured", () => { // OPT-02
     render(<VoiceComposerButton onTranscript={vi.fn()} />);

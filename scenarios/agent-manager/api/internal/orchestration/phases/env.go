@@ -29,12 +29,15 @@
 package phases
 
 import (
+	"context"
 	"strconv"
 	"strings"
+	"time"
 
 	"agent-manager/internal/domain"
 
 	"github.com/google/uuid"
+	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/cli-core/usagemode"
 )
 
@@ -171,10 +174,21 @@ func AssembleRunEnv(in AssembleRunEnvInput) map[string]string {
 // only when it owns an explicit typed browser capability. The signed identity
 // token remains mandatory; BAS must verify both.
 func BrowserGrantEnvVars(runID uuid.UUID, cfg *domain.RunConfig) map[string]string {
+	return browserGrantEnv(runID, cfg, discovery.ResolveScenarioURLDefault)
+}
+
+func browserGrantEnv(runID uuid.UUID, cfg *domain.RunConfig, resolve func(context.Context, string) (string, error)) map[string]string {
 	if runID == uuid.Nil || cfg == nil || cfg.Features.BrowserCapability == nil || !cfg.Features.BrowserCapability.Enabled || strings.TrimSpace(cfg.Features.BrowserCapability.GrantReceipt) == "" {
 		return nil
 	}
-	return map[string]string{"VROOLI_BROWSER_GRANT_RECEIPT": cfg.Features.BrowserCapability.GrantReceipt}
+	env := map[string]string{"VROOLI_BROWSER_GRANT_RECEIPT": cfg.Features.BrowserCapability.GrantReceipt}
+	// The compact CLI and stdio MCP expect the versioned BAS API root.
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if base, err := resolve(ctx, "browser-automation-studio"); err == nil && base != "" {
+		env["BAS_BROWSER_API_URL"] = strings.TrimRight(base, "/") + "/api/v1"
+	}
+	return env
 }
 
 // MergeEnvVars combines the three env-var sources with sandbox + identity

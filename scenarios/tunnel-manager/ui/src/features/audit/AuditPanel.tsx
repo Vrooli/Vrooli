@@ -13,6 +13,8 @@ import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 
 import { auditClient } from "../../api/audit";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const AUDIT_KEY = ["audit"] as const;
 type AuditFilter =
@@ -149,19 +151,12 @@ export function AuditPanel() {
       {results.length > 0 && (
         <label className="flex w-full flex-col gap-1 text-sm text-app-muted-foreground sm:max-w-xs">
           <span>{t(strings.audit.filterLabel)}</span>
-          <select
+          <RclSelect options={[{ value: "all", label: String(t(strings.audit.filter.all)) }, { value: "violations", label: String(t(strings.audit.filter.violations)) }, { value: "compliant", label: String(t(strings.audit.filter.compliant)) }, { value: "mismatch", label: String(t(strings.audit.filter.mismatch)) }, { value: "missing-scenario", label: String(t(strings.audit.filter.missingScenario)) }, { value: "missing-port", label: String(t(strings.audit.filter.missingPort)) }]}
             data-testid={selectors.audit.statusFilter}
             className="min-h-11 rounded-control border border-app-border bg-app-surface px-3 py-2 text-app-foreground"
             value={filter}
-            onChange={(event) => setFilter(event.target.value as AuditFilter)}
-          >
-            <option value="all">{t(strings.audit.filter.all)}</option>
-            <option value="violations">{t(strings.audit.filter.violations)}</option>
-            <option value="compliant">{t(strings.audit.filter.compliant)}</option>
-            <option value="mismatch">{t(strings.audit.filter.mismatch)}</option>
-            <option value="missing-scenario">{t(strings.audit.filter.missingScenario)}</option>
-            <option value="missing-port">{t(strings.audit.filter.missingPort)}</option>
-          </select>
+            onValueChange={(selectedValue) => setFilter(selectedValue as AuditFilter)}
+          ></RclSelect>
         </label>
       )}
 
@@ -183,7 +178,7 @@ export function AuditPanel() {
         ) : (
           <div data-testid={selectors.audit.table} className="min-w-0 w-full max-w-full overflow-hidden rounded-panel border border-app-border">
             <div className="hidden overflow-x-auto md:block">
-            <table className="w-full text-left text-sm">
+            <Table mode="semantic" className="w-full text-left text-sm">
               <thead className="border-b border-app-border bg-app-surface-muted text-xs uppercase text-app-muted-foreground">
                 <tr>
                   <th className="px-3 py-2">{t(strings.audit.colScenario)}</th>
@@ -221,7 +216,7 @@ export function AuditPanel() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
             </div>
             <div className="grid gap-3 p-3 md:hidden">
               {filteredResults.map((result: PortAuditResult) => (

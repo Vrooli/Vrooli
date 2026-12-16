@@ -116,12 +116,13 @@ func (h *Handler) CreateRun(w http.ResponseWriter, r *http.Request) {
 	}
 
 	req := orchestration.CreateRunRequest{
-		TaskID:             taskID,
-		Force:              protoReq.Force,
-		OwnerToken:         bearerToken(r.Header.Get("Authorization")),
-		RunIdentityToken:   identityToken,
-		WorkReferences:     protoReq.GetWorkReferences(),
-		AdmissionContracts: protoconv.AdmissionContractsFromProto(protoReq.GetAdmissionContracts()),
+		TaskID:                  taskID,
+		ExpectedProfileRevision: protoReq.GetExpectedProfileRevision(),
+		Force:                   protoReq.Force,
+		OwnerToken:              bearerToken(r.Header.Get("Authorization")),
+		RunIdentityToken:        identityToken,
+		WorkReferences:          protoReq.GetWorkReferences(),
+		AdmissionContracts:      protoconv.AdmissionContractsFromProto(protoReq.GetAdmissionContracts()),
 	}
 	if protoReq.ParentContractId != nil {
 		value := protoReq.GetParentContractId()

@@ -2,6 +2,7 @@ package surfaces
 
 import (
 	"context"
+	"errors"
 	"net/http/httptest"
 	"testing"
 	"time"
@@ -16,7 +17,10 @@ type computeFixture struct {
 	instances []*instancev1.Instance
 }
 
-func (f computeFixture) ListInstances(context.Context, *connect.Request[instancev1.ListInstancesRequest]) (*connect.Response[instancev1.ListInstancesResponse], error) {
+func (f computeFixture) ListInstances(_ context.Context, req *connect.Request[instancev1.ListInstancesRequest]) (*connect.Response[instancev1.ListInstancesResponse], error) {
+	if req.Header().Get("X-Vrooli-Local-Session") != "fixture" {
+		return nil, errors.New("missing session")
+	}
 	return connect.NewResponse(&instancev1.ListInstancesResponse{Instances: f.instances}), nil
 }
 
@@ -26,7 +30,10 @@ func TestComputeProviderProjectsScreenlessNodesWithoutDesktop(t *testing.T) {
 	server := httptest.NewServer(handler)
 	defer server.Close()
 	provider := ComputeProvider{ResolveURL: func(context.Context, string) (string, error) { return server.URL, nil }, Client: server.Client(), Now: func() time.Time { return now }}
-	result, err := provider.List(context.Background())
+	if _, err := provider.List(context.Background()); err == nil {
+		t.Fatal("unverified request reached inventory")
+	}
+	result, err := provider.List(WithComputeSession(context.Background(), "fixture"))
 	if err != nil {
 		t.Fatal(err)
 	}

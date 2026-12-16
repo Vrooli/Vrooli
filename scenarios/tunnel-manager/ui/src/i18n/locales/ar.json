@@ -8,7 +8,12 @@
     "sidebarLabel": "التنقل الرئيسي",
     "bottomNavLabel": "التنقل الرئيسي (مضغوط)",
     "mainLabel": "المحتوى الرئيسي",
-    "navGroup": { "operations": "العمليات", "diagnostics": "التشخيص", "governance": "الحوكمة", "settings": "الإعدادات" },
+    "navGroup": {
+      "operations": "العمليات",
+      "diagnostics": "التشخيص",
+      "governance": "الحوكمة",
+      "settings": "الإعدادات"
+    },
     "nav": {
       "overview": "نظرة عامة",
       "exposure": "الإتاحة",
@@ -76,7 +81,12 @@
     "readinessFallback": "يمكن لـ Tunnel Manager العمل محليًا حتى تتوفر بيانات اعتماد التشغيل البعيد.",
     "configure": "فتح الإعداد",
     "tunnelHeading": "حالة النفق",
-    "tunnelStatus": { "healthy": "سليم", "degraded": "متدهور", "unhealthy": "غير سليم", "unknown": "غير معروف" },
+    "tunnelStatus": {
+      "healthy": "سليم",
+      "degraded": "متدهور",
+      "unhealthy": "غير سليم",
+      "unknown": "غير معروف"
+    },
     "scoreLabel": "درجة الصحة",
     "exposureHeading": "الإتاحة",
     "coreLabel": "السيناريوهات الأساسية",
@@ -100,16 +110,41 @@
     "mobileRoutesHeading": "المسارات الحية",
     "mobileRoutesEmpty": "لا تتوفر مسارات حية بعد.",
     "topologyLegendLabel": "طبقات الأدلة",
-    "topologyLegend": { "local": "المستمع المحلي", "ingress": "إدخال النفق", "external": "الفحص الخارجي", "access": "سياسة Access" },
+    "topologyLegend": {
+      "local": "المستمع المحلي",
+      "ingress": "إدخال النفق",
+      "external": "الفحص الخارجي",
+      "access": "سياسة Access"
+    },
     "portFinding": "مسارات بها مشاكل توافق المنافذ: {{count}}",
     "leaseFinding": "إيجارات تنتهي خلال 24 ساعة: {{count}}",
     "staleFinding": "بيانات الإتاحة أقدم من 5 دقائق. حدّثها قبل اتخاذ إجراء.",
     "urlStateLive": "حيّ",
-    "urlStateDesired": "مطلوب"
+    "urlStateDesired": "مطلوب",
+    "quickSetup": {
+      "title": "استخدم تطبيقًا على هاتفك",
+      "intro": "اختر تطبيقًا بعنوان محمي وافتح الرابط على هاتفك وسجّل الدخول. أبق الكمبيوتر قيد التشغيل.",
+      "open": "إعدادات الاتصال",
+      "localTitle": "اختر تطبيقًا",
+      "domainTitle": "إعداد نطاقك",
+      "domainBody": "أضف نطاقك إلى Cloudflare وقيّد تسجيل الدخول باستخدام Cloudflare Access قبل تفعيل المسار.",
+      "remoteBody": "احفظ حساب Cloudflare والنفق ورمز API في الإعدادات، ثم تحقّق من بيانات الاعتماد قبل المزامنة.",
+      "addDomain": "أضف نطاقك",
+      "createTunnel": "أنشئ نفقًا",
+      "checking": "جارٍ التحقق من حماية تسجيل الدخول…",
+      "scan": "امسح الرمز بكاميرا هاتفك",
+      "unavailable": "تعذر تأكيد عنوان محمي لهذا التطبيق.",
+      "review": "مراجعة الوصول للتطبيق",
+      "connect": "توصيل {{app}} بهاتفك",
+      "firstRun": "لإنشاء عنوان محمي جديد، ابدأ بنطاق تملكه.",
+      "protect": "قيّد تسجيل الدخول بحسابك في Cloudflare Access",
+      "recheck": "تحقق من العنوان مجددًا",
+      "homeScreen": "إضافة إلى الشاشة الرئيسية"
+    }
   },
   "config": {
     "setupHeading": "إعداد النفق",
-    "setupDescription": "اختر إدارة ingress المحلية أو البعيدة، وتحقق من جاهزية بيانات اعتماد Cloudflare، ووفّق ingress من البيان.",
+    "setupDescription": "اربط التطبيق بخدمة Cloudflare وتحقق من تسجيل الدخول وعاين التغييرات قبل النشر.",
     "loading": "جارٍ تحميل الإعدادات…",
     "error": "تعذّر تحميل الإعدادات.",
     "mode": {

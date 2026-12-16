@@ -1,32 +1,19 @@
 package main
 
-import (
-	"context"
-	"errors"
-	"testing"
-)
+import "testing"
 
-func TestLocalMDNSNameIsUsedOnlyWhenItResolvesToTheRouteAddress(t *testing.T) {
-	hostname := func() (string, error) { return "swarminator.lan", nil }
-	resolves := func(addrs ...string) func(context.Context, string) ([]string, error) {
-		return func(_ context.Context, host string) ([]string, error) {
-			if host != "swarminator.local" {
-				t.Fatalf("looked up %q, want the short name under .local", host)
-			}
-			return addrs, nil
-		}
+// The derived endpoint stays on the concrete LAN IPv4 address. Auto-selecting
+// "<hostname>.local" looked convenient on the control-plane host but failed on
+// minimouse when macOS mDNS resolved the name to an unreachable IPv6 address;
+// stable names belong in explicit operator configuration or managed DNS.
+func TestControlPlaneURLForIPStaysOnConcreteAddress(t *testing.T) {
+	if got := controlPlaneURLForIP("192.168.1.173", "18767"); got != "http://192.168.1.173:18767" {
+		t.Fatalf("derived URL = %q", got)
 	}
-	if got := localMDNSName("192.168.1.173", hostname, resolves("172.17.0.1", "192.168.1.173")); got != "swarminator.local" {
-		t.Fatalf("got %q, want swarminator.local", got)
+	if got := controlPlaneURLForIP("", "18767"); got != "http://127.0.0.1:18767" {
+		t.Fatalf("empty IP fallback = %q", got)
 	}
-	if got := localMDNSName("192.168.1.173", hostname, resolves("172.17.0.1")); got != "" {
-		t.Fatalf("a name that does not reach the route address must not be used, got %q", got)
-	}
-	failing := func(context.Context, string) ([]string, error) { return nil, errors.New("no mdns") }
-	if got := localMDNSName("192.168.1.173", hostname, failing); got != "" {
-		t.Fatalf("an unresolvable name must not be used, got %q", got)
-	}
-	if got := localMDNSName("127.0.0.1", hostname, resolves("127.0.0.1")); got != "" {
-		t.Fatalf("loopback keeps the address, got %q", got)
+	if got := controlPlaneURLForIP("2001:db8::1", "18767"); got != "http://[2001:db8::1]:18767" {
+		t.Fatalf("IPv6 URL = %q", got)
 	}
 }

@@ -533,29 +533,23 @@ describe('interactive input feedback diagnostic (real Chromium)', () => {
         networkSession = await page.context().newCDPSession(page) as unknown as NetworkSession;
         await networkSession.send('Network.enable');
       }
-      const created = await fetch(`${apiBase}/api/v1/recordings/live/session`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      // The API issues a session-scoped HttpOnly stream cookie on creation.
+      // Use the viewer's cookie jar so the real socket handshake can use it.
+      const created = await page.request.post(`${apiBase}/api/v1/recordings/live/session`, {
+        data: {
           viewport_width: 1080,
           viewport_height: 836,
           initial_url: `data:text/html,${encodeURIComponent(fixture)}`,
           restore_tabs: false,
           stream_fps: 30,
-        }),
+        },
       });
-      if (!created.ok) throw new Error(`Session creation failed (${created.status}): ${await created.text()}`);
+      if (!created.ok()) throw new Error(`Session creation failed (${created.status()}): ${await created.text()}`);
       const createdSession = await created.json() as { session_id?: string };
       if (!createdSession.session_id) throw new Error('Session creation returned no session_id');
       sessionId = createdSession.session_id;
 
-      const started = await fetch(`${apiBase}/api/v1/recordings/live/start`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ session_id: sessionId, frame_fps: 30 }),
-      });
-      if (!started.ok) throw new Error(`Recording start failed (${started.status}): ${await started.text()}`);
-
+      // The recording view starts the stream itself on mount.
       await page.goto(`${uiBase}/record/${sessionId}`, { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => {
         const canvas = document.querySelector('canvas');
@@ -565,7 +559,18 @@ describe('interactive input feedback diagnostic (real Chromium)', () => {
         const background = context.getImageData(5, 5, 1, 1).data;
         const firstCell = context.getImageData(42, 42, 1, 1).data;
         return background[0] > 90 && background[0] < 150 && firstCell[0] > 180;
-      }, { timeout: 30000 });
+      }, undefined, { timeout: 12000 }).catch(async error => {
+        const state = await page.evaluate(() => ({
+          draws: (window as FeedbackProbeWindow).__basFrameDrawTimes?.length,
+          arrivals: (window as FeedbackProbeWindow).__basFrameArrivalTimes?.length,
+          canvases: [...document.querySelectorAll('canvas')].map(canvas => ({
+            width: canvas.width, height: canvas.height,
+            background: canvas.getContext('2d')?.getImageData(5, 5, 1, 1).data[0],
+            cell: canvas.getContext('2d')?.getImageData(42, 42, 1, 1).data[0],
+          })),
+        }));
+        throw new Error(`No feedback marker: ${JSON.stringify(state)} (${String(error)})`);
+      });
       await page.waitForFunction(() => {
         const probeWindow = window as FeedbackProbeWindow;
         return (probeWindow.__basOpenedWebSockets ?? 0) > 0;
@@ -782,6 +787,7 @@ describe('interactive input feedback diagnostic (real Chromium)', () => {
       // eslint-disable-next-line no-console
       console.log(`BAS_INTERACTIVE_FEEDBACK_LIVE_DIAGNOSTIC ${JSON.stringify(report)}`);
       expect(samplesMs).toHaveLength(count);
+      expect(report.maxMs).toBeLessThan(500);
       expect(appliedSequences).toHaveLength(count);
       expect(report.receiptSequencesMonotonic).toBe(true);
       expect(report.correlationComplete).toBe(true);

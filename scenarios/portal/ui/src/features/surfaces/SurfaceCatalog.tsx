@@ -87,12 +87,12 @@ export function SurfaceCatalog() {
   const effectiveRef = desktop.active?.ref.surface ?? selectedRef;
   const selectedKey = surfaceKey(effectiveRef);
   const selected = surfaces.find(surface => surfaceKey(surface.ref) === selectedKey);
+  const kindLabel = (kind: SurfaceKind) => t(kind === SurfaceKind.TERMINAL ? strings.surfaces.terminal : kind === SurfaceKind.DESKTOP ? strings.surfaces.desktop : kind === SurfaceKind.BROWSER ? strings.surfaces.browser : kind === SurfaceKind.SCENARIO ? strings.surfaces.scenario : strings.surfaces.device);
   const selectionOptions: Array<{ value: string; label: string }> = [
     { value: "", label: t(strings.surfaces.none) },
     ...(effectiveRef && !selected ? [{ value: selectedKey, label: t(strings.surfaces.unavailableSelection) }] : []),
     ...surfaces.map(surface => ({ value: surfaceKey(surface.ref), label: `${surface.displayLabel} — ${kindLabel(surface.kind)} · ${surface.ref?.target?.ownerScenario}/${surface.ref?.target?.resourceId}` })),
   ];
-  const kindLabel = (kind: SurfaceKind) => t(kind === SurfaceKind.TERMINAL ? strings.surfaces.terminal : kind === SurfaceKind.DESKTOP ? strings.surfaces.desktop : kind === SurfaceKind.BROWSER ? strings.surfaces.browser : kind === SurfaceKind.SCENARIO ? strings.surfaces.scenario : strings.surfaces.device);
   return <section aria-labelledby="surfaces-heading" className="rounded-xl border border-app-border bg-app-card p-4">
     <div className="flex items-center justify-between gap-3">
       <h3 id="surfaces-heading" className="font-semibold">{t(strings.surfaces.title)}</h3>
@@ -103,8 +103,21 @@ export function SurfaceCatalog() {
     {query.isError && <p role="alert" className="mt-2 text-sm">{t(strings.surfaces.refreshFailed)}</p>}
     {query.data?.sources.filter(source => source.state !== "ready").map(source => <p role="status" key={source.ownerScenario} className="mt-2 text-sm">{t(strings.surfaces.sourceUnavailable, { owner: source.ownerScenario })}</p>)}
     {!query.isPending && !surfaces.length && <p className="mt-3 text-sm">{t(strings.surfaces.empty)}</p>}
-    <label htmlFor="surface-selection" className="mt-3 block text-sm font-medium">{t(strings.surfaces.select)}</label>
+    <label id="surface-selection-label" htmlFor="surface-selection" className="mt-3 block text-sm font-medium">{t(strings.surfaces.select)}</label>
     <RclSelect disabled={desktopActive || Boolean(desktop.active) || desktop.opening || desktop.recoveryRequired} id="surface-selection" aria-label={t(strings.surfaces.select)} className="mt-1 w-full rounded-control border border-app-border bg-app-background p-2 text-app-foreground" value={selectedKey} onValueChange={value => setSelectedRef(surfaces.find(surface => surfaceKey(surface.ref) === value)?.ref)} options={selectionOptions} />
+    {!desktop.active && selected?.kind !== SurfaceKind.DESKTOP && !(desktop.restored && desktop.recoveryRequired) &&
+      <details className="mt-3 text-sm">
+        <summary className="cursor-pointer font-medium">{t(strings.desktop.portalAccount)}</summary>
+        <DesktopSessionPanel accountOnly onActive={setDesktopActive} />
+      </details>}
+    {!query.isPending && !surfaces.some(surface => surface.kind === SurfaceKind.DESKTOP) &&
+      !(desktop.restored && desktop.recoveryRequired) && (
+        desktop.active ? <DesktopSessionPanel onActive={setDesktopActive} /> :
+          <details className="mt-3 text-sm">
+            <summary className="cursor-pointer font-medium">{t(strings.desktop.setup)}</summary>
+            <p className="mt-2 text-app-muted-foreground">{t(strings.desktop.setupHelp)}</p>
+          </details>
+      )}
     {effectiveRef && !selected && <p role="status" className="mt-2 text-sm">{t(strings.surfaces.selectionMissing)}</p>}
     {selected && <div className="mt-3 space-y-2 text-sm" aria-live="polite">
       <p className="font-medium">{selected.displayLabel} — {kindLabel(selected.kind)}</p>

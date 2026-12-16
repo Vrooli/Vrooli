@@ -16,6 +16,7 @@ import {
   saveBrowserEnrollment,
 } from "./browser_session";
 import { clearEnrollmentBootstrapToken, setEnrollmentBootstrapToken } from "./store";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 type Mode = "signin" | "register";
 
@@ -195,7 +196,7 @@ export function OwnerSignIn() {
       <p className="mt-1 text-sm text-app-muted-foreground">{t(strings.session.login.intro)}</p>
 
       <div role="tablist" aria-label={t(strings.session.login.title)} className="mt-5 flex gap-2">
-        <button
+        <RclButton
           type="button"
           role="tab"
           data-testid={selectors.session.login.tabSignIn}
@@ -204,8 +205,8 @@ export function OwnerSignIn() {
           onClick={() => switchMode("signin")}
         >
           {t(strings.session.login.tabSignIn)}
-        </button>
-        <button
+        </RclButton>
+        <RclButton
           type="button"
           role="tab"
           data-testid={selectors.session.login.tabCreate}
@@ -214,7 +215,7 @@ export function OwnerSignIn() {
           onClick={() => switchMode("register")}
         >
           {t(strings.session.login.tabCreate)}
-        </button>
+        </RclButton>
       </div>
 
       <form

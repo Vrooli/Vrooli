@@ -2,6 +2,7 @@
 package ios
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
@@ -15,7 +16,7 @@ import (
 // requests and render report-shaped responses.
 func Register(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 	return cliapp.SubcommandGroup{Name: "ios", Description: "Operate the iOS delivery ramp", NeedsAPI: true, Subcommands: []cliapp.Command{
-		{Name: "targets", Description: "Probe iOS targets and macOS bridge readiness", NeedsAPI: true, RunCtx: get(core, "/ios/targets")},
+		{Name: "targets", Description: "Probe iOS targets and macOS bridge readiness", NeedsAPI: true, RunCtx: targets(core)},
 		{Name: "generate", Description: "Generate a deterministic Capacitor iOS project", NeedsAPI: true, RunCtx: post(core, "/ios/generate", "IOS_SOURCE_REF")},
 		{Name: "build", Description: "Build an iOS artifact on a macOS bridge host", NeedsAPI: true, RunCtx: post(core, "/ios/build", "IOS_SOURCE_REF")},
 		{Name: "conformance-plan", Description: "Show the twelve iOS conformance chapters", NeedsAPI: true, RunCtx: get(core, "/ios/conformance-plan")},
@@ -138,4 +139,50 @@ func matrixRerun(core *cliapp.ScenarioApp) func(cliapp.RunContext) error {
 		}
 		return ctx.RenderOperational(cliapp.OperationalReport{Status: []string{strings.TrimSpace(string(body))}, NextSteps: []string{"Start the returned server-owned iOS run."}})
 	}
+}
+
+func targets(core *cliapp.ScenarioApp) func(cliapp.RunContext) error {
+	return func(ctx cliapp.RunContext) error {
+		body, err := core.Get("/ios/targets", nil)
+		if err != nil {
+			return fmt.Errorf("probe iOS targets: %w", err)
+		}
+		if ctx.JSON() {
+			_, err = ctx.Stdout().Write(append(body, '\n'))
+			return err
+		}
+		rows, err := targetRows(body)
+		if err != nil {
+			return err
+		}
+		return ctx.RenderList(cliapp.ListReport{Summary: []string{"iOS runtime inventory"}, ResultsHeading: "Targets", Results: rows})
+	}
+}
+func targetRows(body []byte) ([]string, error) {
+	var inventory struct {
+		Targets []struct {
+			Label      string
+			Available  bool
+			Reason     string
+			NextAction string `json:"next_action"`
+		}
+	}
+	if err := json.Unmarshal(body, &inventory); err != nil {
+		return nil, fmt.Errorf("read iOS targets: %w", err)
+	}
+	var rows []string
+	for _, target := range inventory.Targets {
+		status := "available"
+		if !target.Available {
+			status = "unavailable"
+			if target.Reason != "" {
+				status += " — " + target.Reason
+			}
+			if target.NextAction != "" {
+				status += ". " + target.NextAction
+			}
+		}
+		rows = append(rows, target.Label+" — "+status)
+	}
+	return rows, nil
 }

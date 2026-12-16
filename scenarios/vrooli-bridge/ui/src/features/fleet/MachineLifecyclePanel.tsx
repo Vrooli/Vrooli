@@ -1,9 +1,16 @@
+import { useState } from "react";
 import { Button } from "@vrooli/react-component-library/Button/2";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { errorMessage } from "../../lib/errorMessage";
+import type { Machine } from "../../api/machines";
 import { useApplyMachinePolicyMutation, useArchiveMachineMutation, useMachineDetailQuery, useMachinesQuery, useMachineTrustQuery, useRemoveMachineMutation, useRequestMachineCleanupMutation, useReviewMachineHostKeyMutation, useRevokeMachineNodeMutation } from "./queries";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 const POLICY_PROFILES = ["managed-connection", "presence", "deployment-target", "production-runtime", "development-runner", "custom"] as const;
 
@@ -18,6 +25,7 @@ export function MachineLifecyclePanel() {
   const [profileID, setProfileID] = useState("managed-connection");
   const [reason, setReason] = useState("");
   const [confirmRemoval, setConfirmRemoval] = useState(false);
+  const [removeCandidate, setRemoveCandidate] = useState<Machine | null>(null);
   const [replacementFingerprint, setReplacementFingerprint] = useState("");
   const machines = useMachinesQuery();
   const detail = useMachineDetailQuery(selectedID);
@@ -47,7 +55,7 @@ export function MachineLifecyclePanel() {
           <Button size="sm" type="button" variant="secondary" disabled={busy} onClick={() => archive.mutate(machine)}>{t(strings.fleet.machines.archive)}</Button>
           <Button size="sm" type="button" variant="secondary" disabled={busy} onClick={() => revoke.mutate(machine.id)}>{t(strings.fleet.machines.revokeNode)}</Button>
           <Button size="sm" type="button" variant="secondary" disabled={busy} onClick={() => cleanup.mutate(machine.id)}>{t(strings.fleet.machines.cleanup)}</Button>
-          <Button size="sm" type="button" variant="secondary" disabled={busy} onClick={() => { if (window.confirm(t(strings.fleet.machines.removeConfirm, { id: machine.id }))) remove.mutate(machine); }}>{t(strings.fleet.machines.remove)}</Button>
+          <Button size="sm" type="button" variant="secondary" disabled={busy} onClick={() => setRemoveCandidate(machine)}>{t(strings.fleet.machines.remove)}</Button>
         </div>
       </li>)}
     </ul>
@@ -63,9 +71,9 @@ export function MachineLifecyclePanel() {
         {(detail.data.drift ?? []).length > 0 && <div data-testid="machine-drift" className="mt-2 text-xs text-app-warning"><span className="font-medium">Drift:</span> {(detail.data.drift ?? []).map((item) => `${item.name}: ${item.reason}`).join("; ")}</div>}
         {detail.data.readiness && <p className={detail.data.readiness.ready ? "mt-1 text-xs text-app-success" : "mt-1 text-xs text-app-warning"}>{detail.data.readiness.ready ? t(strings.fleet.machines.ready) : t(strings.fleet.machines.notReady, { reasons: detail.data.readiness.reasons.join(", ") })}</p>}
       </>}
-      {trust.data && <div className="mt-3 border-t border-app-border pt-3 text-xs text-app-muted-foreground"><p>{t(strings.fleet.machines.hostTrust, { state: trust.data.hostKeyState || t(strings.fleet.unknownValue) })}</p><p className="mt-1 break-all">{t(strings.fleet.machines.hostFingerprint, { fingerprint: trust.data.hostKeyFingerprint || t(strings.fleet.unknownValue) })}</p><p className="mt-1 break-all">{t(strings.fleet.machines.clientFingerprint, { fingerprint: trust.data.clientKeyFingerprint || t(strings.fleet.unknownValue) })}</p><label className="mt-2 block" htmlFor="machine-host-key">{t(strings.fleet.machines.replacementHostKey)}</label><input id="machine-host-key" value={replacementFingerprint} onChange={(event) => setReplacementFingerprint(event.target.value)} className="mt-1 w-full rounded-control border border-app-border bg-app-surface px-2 py-1 text-app-foreground"/><Button className="mt-2" size="sm" type="button" variant="secondary" disabled={busy || replacementFingerprint.trim() === ""} onClick={() => reviewHostKey.mutate({ machineID: selectedID, fingerprint: replacementFingerprint.trim() })}>{t(strings.fleet.machines.reviewHostKey)}</Button></div>}
-      {selectedMachine && <form className="mt-3 border-t border-app-border pt-3" onSubmit={(event) => { event.preventDefault(); policy.mutate({ machine: selectedMachine, profileID, reason, confirmRemoval }); }}><label className="block text-xs text-app-muted-foreground" htmlFor="machine-policy">{t(strings.fleet.machines.policy)}</label><select id="machine-policy" value={profileID} onChange={(event) => setProfileID(event.target.value)} className="mt-1 w-full rounded-control border border-app-border bg-app-surface px-2 py-1 text-app-foreground">{POLICY_PROFILES.map((profile) => <option key={profile} value={profile}>{profile}</option>)}</select><label className="mt-2 block text-xs text-app-muted-foreground" htmlFor="machine-policy-reason">{t(strings.fleet.machines.policyReason)}</label><input id="machine-policy-reason" value={reason} onChange={(event) => setReason(event.target.value)} className="mt-1 w-full rounded-control border border-app-border bg-app-surface px-2 py-1 text-app-foreground"/><label className="mt-2 flex items-center gap-2 text-xs text-app-muted-foreground" htmlFor="machine-confirm-removal"><input id="machine-confirm-removal" type="checkbox" checked={confirmRemoval} onChange={(event) => setConfirmRemoval(event.target.checked)}/>{t(strings.fleet.machines.confirmRemoval)}</label><Button className="mt-2" size="sm" type="submit" disabled={busy}>{t(strings.fleet.machines.applyPolicy)}</Button></form>}
+      {trust.data && <div className="mt-3 border-t border-app-border pt-3 text-xs text-app-muted-foreground"><p>{t(strings.fleet.machines.hostTrust, { state: trust.data.hostKeyState || t(strings.fleet.unknownValue) })}</p><p className="mt-1 break-all">{t(strings.fleet.machines.hostFingerprint, { fingerprint: trust.data.hostKeyFingerprint || t(strings.fleet.unknownValue) })}</p><p className="mt-1 break-all">{t(strings.fleet.machines.clientFingerprint, { fingerprint: trust.data.clientKeyFingerprint || t(strings.fleet.unknownValue) })}</p><label className="mt-2 block" htmlFor="machine-host-key">{t(strings.fleet.machines.replacementHostKey)}</label><RclInput id="machine-host-key" value={replacementFingerprint} onChange={(event) => setReplacementFingerprint(event.target.value)} className="mt-1 w-full rounded-control border border-app-border bg-app-surface px-2 py-1 text-app-foreground"/><Button className="mt-2" size="sm" type="button" variant="secondary" disabled={busy || replacementFingerprint.trim() === ""} onClick={() => reviewHostKey.mutate({ machineID: selectedID, fingerprint: replacementFingerprint.trim() })}>{t(strings.fleet.machines.reviewHostKey)}</Button></div>}
+      {selectedMachine && <form className="mt-3 border-t border-app-border pt-3" onSubmit={(event) => { event.preventDefault(); policy.mutate({ machine: selectedMachine, profileID, reason, confirmRemoval }); }}><label className="block text-xs text-app-muted-foreground" htmlFor="machine-policy">{t(strings.fleet.machines.policy)}</label><RclSelect options={[...POLICY_PROFILES.map((profile) => ({ value: String(profile), label: String(profile) }))]} id="machine-policy" value={profileID} onValueChange={(selectedValue) => setProfileID(selectedValue)} className="mt-1 w-full rounded-control border border-app-border bg-app-surface px-2 py-1 text-app-foreground"></RclSelect><label className="mt-2 block text-xs text-app-muted-foreground" htmlFor="machine-policy-reason">{t(strings.fleet.machines.policyReason)}</label><RclInput id="machine-policy-reason" value={reason} onChange={(event) => setReason(event.target.value)} className="mt-1 w-full rounded-control border border-app-border bg-app-surface px-2 py-1 text-app-foreground"/><RclCheckbox id="machine-confirm-removal" className="mt-2 flex items-center gap-2 text-xs text-app-muted-foreground" label={<>{t(strings.fleet.machines.confirmRemoval)}</>} checked={confirmRemoval} onChange={(event) => setConfirmRemoval(event.target.checked)} /><Button className="mt-2" size="sm" type="submit" disabled={busy}>{t(strings.fleet.machines.applyPolicy)}</Button></form>}
     </section>}
+    <AlertDialog open={removeCandidate !== null} title={t(strings.fleet.machines.remove)} description={removeCandidate ? t(strings.fleet.machines.removeConfirm, { id: removeCandidate.id }) : ""} destructive onCancel={() => setRemoveCandidate(null)} onConfirm={() => { if (removeCandidate) remove.mutate(removeCandidate); setRemoveCandidate(null); }} confirmLabel={t(strings.fleet.machines.remove)} />
   </section>;
 }
-import { useState } from "react";

@@ -128,6 +128,7 @@ device-control device list [--all|--full]            # compact rows: id, name, s
 device-control device screenshot "<name>" [--home] [--out file]
 device-control device record "<name>" --seconds 8 [--out file]
 device-control device open "<name>" --app netflix    # name or exact package; verifies the foreground
+device-control device open "id:<device-id>" --app com.Example.Player  # pin an inventory ID, preserve package case
 device-control device evidence <evidence-id> [--out file]
 device-control device relations                      # same-host transport candidates
 device-control device relation-confirm <candidate-id> [--force]

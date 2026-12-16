@@ -123,6 +123,12 @@
       "range": "20000-24999"
     }
   },
+  "environment": {
+    "PORTAL_TLS_CERT_FILE": "${SCENARIO_DATA_DIR}/tls/portal-lan.crt",
+    "PORTAL_TLS_KEY_FILE": "${SCENARIO_DATA_DIR}/tls/portal-lan.key",
+    "PORTAL_LAN_CA_CERT_FILE": "${SCENARIO_DATA_DIR}/tls/portal-lan-ca.crt",
+    "PORTAL_LAN_CA_KEY_FILE": "${SCENARIO_DATA_DIR}/tls/portal-lan-ca.key"
+  },
   "lifecycle": {
     "version": "2.0.0",
     "health": {
@@ -163,6 +169,14 @@
       }
     },
     "scenarios": {
+      "ai-gateway": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "description": "Routes Portal chat to local or hosted models according to the selected profile.",
+        "startup_policy": "try_start",
+        "degraded_behavior": "Gateway chat reports an unavailable route. Native commands, Agent mode and explicit OpenRouter models remain independent."
+      },
       "search-hub": {
         "type": "scenario",
         "enabled": true,

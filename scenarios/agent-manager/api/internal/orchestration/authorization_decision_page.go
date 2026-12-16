@@ -165,7 +165,7 @@ func authorizationFacts(p *domain.PendingAuthorizationRequest) operatordecision.
 	} else if isBrowserWorkflowRequest(p) {
 		allow, reason = "Allow this one workflow operation", "Allow only if the named project and active run are correct; BAS independently enforces browser and workflow ownership."
 	}
-	return operatordecision.Facts{
+	facts := operatordecision.Facts{
 		SubjectKey: p.SubjectKey, Subject: p.DecisionSubject, Question: p.DecisionQuestion,
 		BigPicture: p.DecisionBigPicture, TechnicalDetails: p.DecisionTechnicalDetails, Explainer: p.DecisionExplainer,
 		Options:     []operatordecision.Option{{Key: "approve", Label: allow}, {Key: "reject", Label: "Refuse"}},
@@ -186,6 +186,10 @@ func authorizationFacts(p *domain.PendingAuthorizationRequest) operatordecision.
 			"kind":                     p.Kind,
 		},
 	}
+	if p.WebConsoleSessionID != "" {
+		facts.Correlation[operatordecision.CorrelationWebConsoleSessionID] = p.WebConsoleSessionID
+	}
+	return facts
 }
 
 func htmlList(items []string) string {

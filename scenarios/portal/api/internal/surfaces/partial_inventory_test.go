@@ -63,3 +63,32 @@ func TestCatalogPartialInventoryRetainsOmittedSurfaceUntilRecovery(t *testing.T)
 		t.Fatalf("owner recovery did not restore the same reference: snapshot=%+v match=%+v err=%v", recovered, retained, err)
 	}
 }
+
+func TestCatalogRetentionIsCredentialScopedAndCompleteRemovalWins(t *testing.T) {
+	now := time.Now()
+	result := ProviderResult{Surfaces: []targetmodel.SurfaceDescriptor{offered("device-control", "private", now)}}
+	provider := providerFunc(func(context.Context) (ProviderResult, error) { return result, nil })
+	catalog, err := NewCatalog([]Source{{Owner: "device-control", Provider: provider}}, time.Second, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := WithBearerToken(context.Background(), "alice")
+	initial := catalog.List(ctx)
+	initial.Surfaces[0].Capabilities[0].Capability = "mutated"
+	result = ProviderResult{Partial: true}
+	for _, token := range []string{"", "bob"} {
+		if len(catalog.List(WithBearerToken(context.Background(), token)).Surfaces) != 0 {
+			t.Fatal("retained inventory crossed credentials")
+		}
+	}
+	rows := catalog.List(ctx).Surfaces
+	if len(rows) != 1 || rows[0].Capabilities[0].Capability == "mutated" {
+		t.Fatal("lost or aliased retained inventory")
+	}
+	result.Partial = false
+	catalog.List(ctx)
+	result.Partial = true
+	if len(catalog.List(ctx).Surfaces) != 0 {
+		t.Fatal("complete removal was ignored")
+	}
+}

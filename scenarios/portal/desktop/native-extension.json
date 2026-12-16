@@ -1,10 +1,11 @@
 {
-  "version": 3,
+  "version": 4,
   "module": "presentation",
   "permissions": [
     "window.presentation",
     "global-shortcut",
-    "desktop.context"
+    "desktop.context",
+    "desktop.launch"
   ],
   "platforms": [
     "linux",

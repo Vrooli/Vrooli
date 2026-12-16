@@ -23,6 +23,9 @@ import {
   eventOutcomeLabel,
   eventOutcomeTone,
 } from "./labels";
+import { Table } from "@vrooli/react-component-library/Table/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 const STATE_KEY = ["recovery-state"] as const;
 const EVENTS_KEY = ["recovery-events"] as const;
@@ -190,15 +193,7 @@ export function RecoveryPanel() {
             <Button data-testid={selectors.recovery.recoverButton} onClick={() => setConfirming(true)} shape="square" size="lg">
               {t(strings.recovery.recoverButton)}
             </Button>
-            <label className="flex items-center gap-2 text-sm text-app-muted-foreground">
-              <input
-                type="checkbox"
-                data-testid={selectors.recovery.forceToggle}
-                checked={force}
-                onChange={(e) => setForce(e.target.checked)}
-              />
-              {t(strings.recovery.recoverForce)}
-            </label>
+            <RclCheckbox className="flex items-center gap-2 text-sm text-app-muted-foreground" label={<>{t(strings.recovery.recoverForce)}</>} data-testid={selectors.recovery.forceToggle} checked={force} onChange={(e) => setForce(e.target.checked)} />
           </div>
         </div>
         {force && (
@@ -252,7 +247,7 @@ export function RecoveryPanel() {
           emptyLabel={t(strings.recovery.timelineEmpty)}
         >
           <div className="overflow-x-auto rounded-panel border border-app-border">
-            <table data-testid={selectors.recovery.timeline} className="w-full text-left text-sm">
+            <Table mode="semantic" data-testid={selectors.recovery.timeline} className="w-full text-left text-sm">
               <thead className="border-b border-app-border bg-app-surface-muted text-xs uppercase text-app-muted-foreground">
                 <tr>
                   <th className="px-3 py-2">{t(strings.recovery.colWhen)}</th>
@@ -288,7 +283,7 @@ export function RecoveryPanel() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         </QueryState>
       </section>

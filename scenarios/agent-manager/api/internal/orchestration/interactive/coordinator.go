@@ -704,7 +704,8 @@ func (c *Coordinator) tailLoop(ctx context.Context, run *domain.Run, tc TailCont
 				StructuredResultSatisfied: func() bool {
 					return c.structuredResultSatisfied(ctx, run)
 				},
-				CompleteAfterFirstSuccessfulTurnWithoutGoalMarker: options.CompleteAfterFirstSuccessfulTurnWithoutGoalMarker,
+				CompleteAfterFirstSuccessfulTurnWithoutGoalMarker: options.CompleteAfterFirstSuccessfulTurnWithoutGoalMarker ||
+					(run.GoalDelivery == GoalDeliveryPromptCarried && run.ResolvedConfig.RunnerType == domain.RunnerTypeCodex && run.StartedAt != nil && run.InteractiveInvocationStartedAt != nil && run.InteractiveInvocationStartedAt.Equal(*run.StartedAt)),
 			})
 		}()
 

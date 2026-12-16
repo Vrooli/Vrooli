@@ -21,11 +21,13 @@ type Metadata struct {
 }
 
 type Role struct {
-	Description       string             `json:"description"`
-	Intent            string             `json:"intent"`
-	OrderingReason    string             `json:"orderingReason"`
-	Candidates        []Candidate        `json:"candidates"`
-	BrowserCandidates []BrowserCandidate `json:"browserCandidates,omitempty"`
+	ManagedBrowser     bool               `json:"managedBrowser,omitempty"`
+	SelectedTabBrowser bool               `json:"selectedTabBrowser,omitempty"`
+	Description        string             `json:"description"`
+	Intent             string             `json:"intent"`
+	OrderingReason     string             `json:"orderingReason"`
+	Candidates         []Candidate        `json:"candidates"`
+	BrowserCandidates  []BrowserCandidate `json:"browserCandidates,omitempty"`
 }
 
 // Candidate selects a resource-owned role on one runner. The resource CLI

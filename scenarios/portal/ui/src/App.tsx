@@ -1,5 +1,10 @@
 import { Providers } from "./app/providers";
 import { AppRouter } from "./app/routes";
+import { TvVoiceOverlay } from "./features/voice/TvVoiceOverlay";
+
+function isTvVoiceSurface() {
+  return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tvVoice") === "1";
+}
 
 /**
  * Top-level app composition. The shell, routing, theme provider, and pages
@@ -9,7 +14,7 @@ import { AppRouter } from "./app/routes";
 export default function App() {
   return (
     <Providers>
-      <AppRouter />
+      {isTvVoiceSurface() ? <TvVoiceOverlay /> : <AppRouter />}
     </Providers>
   );
 }

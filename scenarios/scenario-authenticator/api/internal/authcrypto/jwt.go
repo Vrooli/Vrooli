@@ -18,12 +18,13 @@ import (
 // `aud`, `exp`, `iat` and — additively per the contract — `sub` is mirrored to
 // `user_id` for OIDC friendliness without disturbing the frozen claim.
 type Claims struct {
-	UserID      string   `json:"user_id"`
-	Email       string   `json:"email"`
-	Roles       []string `json:"roles"`
-	Scopes      []string `json:"scope"`
-	SessionID   string   `json:"sid,omitempty"`
-	AuthVersion int64    `json:"auth_version,omitempty"`
+	AuthenticationMethods []string `json:"amr,omitempty"`
+	UserID                string   `json:"user_id"`
+	Email                 string   `json:"email"`
+	Roles                 []string `json:"roles"`
+	Scopes                []string `json:"scope"`
+	SessionID             string   `json:"sid,omitempty"`
+	AuthVersion           int64    `json:"auth_version,omitempty"`
 	// ActorKind is empty for human account tokens. Service-principal tokens
 	// carry "service" so relying parties never mistake them for a person.
 	ActorKind string `json:"actor_kind,omitempty"`
@@ -37,13 +38,14 @@ type Claims struct {
 
 // TokenInput is the subject material for minting an access token.
 type TokenInput struct {
-	UserID      string
-	Email       string
-	Roles       []string
-	Scopes      []string
-	Audience    string // realm-qualified aud; empty is rejected by Sign
-	SessionID   string
-	AuthVersion int64
+	AuthenticationMethods []string
+	UserID                string
+	Email                 string
+	Roles                 []string
+	Scopes                []string
+	Audience              string // realm-qualified aud; empty is rejected by Sign
+	SessionID             string
+	AuthVersion           int64
 	// ActorKind is empty for human accounts and "service" for service principals.
 	ActorKind string
 	// WCSessionID, when set, stamps the wc_session_id claim (Web Console session
@@ -121,14 +123,15 @@ func (s *Signer) Sign(in TokenInput) (string, error) {
 		expiry = in.ExpiresIn
 	}
 	claims := &Claims{
-		UserID:      in.UserID,
-		Email:       in.Email,
-		Roles:       in.Roles,
-		Scopes:      nonNilStrings(in.Scopes),
-		SessionID:   in.SessionID,
-		AuthVersion: in.AuthVersion,
-		ActorKind:   in.ActorKind,
-		WCSessionID: in.WCSessionID,
+		UserID:                in.UserID,
+		Email:                 in.Email,
+		Roles:                 in.Roles,
+		Scopes:                nonNilStrings(in.Scopes),
+		AuthenticationMethods: in.AuthenticationMethods,
+		SessionID:             in.SessionID,
+		AuthVersion:           in.AuthVersion,
+		ActorKind:             in.ActorKind,
+		WCSessionID:           in.WCSessionID,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   in.UserID, // additive mirror of user_id for OIDC friendliness
 			Issuer:    s.issuer,

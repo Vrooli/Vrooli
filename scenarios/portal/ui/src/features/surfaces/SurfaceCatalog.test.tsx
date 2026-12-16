@@ -28,21 +28,21 @@ beforeEach(() => { sessionStorage.clear(); vi.mocked(listSurfaces).mockReset(); 
 afterEach(cleanup);
 it("distinguishes duplicate names and retains exact selection when a source disappears", async () => { // [REQ:PORTAL-EVERYWHERE-CAT-03]
  const data = fixture(); vi.mocked(listSurfaces).mockResolvedValueOnce(data).mockResolvedValueOnce(create(ListResponseSchema));
- mount(); const choice = await screen.findByRole("option", { name: /Office PC.*node-b/ });
- expect(screen.getByRole("option", { name: /Office PC.*node-a/ })).toBeInTheDocument();
- fireEvent.change(screen.getByRole("combobox"), { target: { value: (choice as HTMLOptionElement).value } });
+ mount(); const choice = await screen.findByRole("option", { hidden: true, name: /Office PC.*node-b/ });
+ expect(screen.getByRole("option", { hidden: true, name: /Office PC.*node-a/ })).toBeInTheDocument();
+ fireEvent.change(screen.getByRole("combobox", { hidden: true }), { target: { value: (choice as HTMLOptionElement).value } });
  expect(screen.getByText(/terminal.session: surfaces.stale/)).toBeInTheDocument();
  fireEvent.click(screen.getByRole("button", { name: strings.surfaces.refresh }));
  await screen.findByText(strings.surfaces.selectionMissing);
- expect(screen.getByRole("combobox")).toHaveValue((choice as HTMLOptionElement).value);
+ expect(screen.getByRole("combobox", { hidden: true })).toHaveValue((choice as HTMLOptionElement).value);
  expect(sessionStorage.getItem("portal.selected-surface.v1")).toContain("node-b");
 });
 it("retains loaded entries and reports a failed refresh without raw provider errors", async () => { // [REQ:PORTAL-EVERYWHERE-CAT-02]
  vi.mocked(listSurfaces).mockResolvedValueOnce(fixture()).mockRejectedValueOnce(new Error("private provider detail"));
- mount(); await screen.findByRole("option", { name: /node-a/ });
+ mount(); await screen.findByRole("option", { hidden: true, name: /node-a/ });
  fireEvent.click(screen.getByRole("button", { name: strings.surfaces.refresh }));
  await screen.findByRole("alert");
- expect(screen.getByRole("option", { name: /node-b/ })).toBeInTheDocument();
+ expect(screen.getByRole("option", { hidden: true, name: /node-b/ })).toBeInTheDocument();
  expect(screen.queryByText(/private provider detail/)).not.toBeInTheDocument();
 });
 it("keeps the catalog usable without browser storage or providers", async () => { // [REQ:PORTAL-EVERYWHERE-OPT-01]
@@ -50,7 +50,7 @@ it("keeps the catalog usable without browser storage or providers", async () => 
  try {
   vi.mocked(listSurfaces).mockResolvedValue(create(ListResponseSchema)); mount();
   await screen.findByText(strings.surfaces.empty);
-  expect(screen.getByRole("combobox")).toHaveAccessibleName(strings.surfaces.select);
+  expect(screen.getByRole("button", { name: strings.surfaces.select })).toHaveAccessibleName(strings.surfaces.select);
  } finally { storage.mockRestore(); }
 });
 
@@ -63,8 +63,8 @@ it("renders a screenless device panel from buttons and properties", async () => 
  );
  vi.mocked(listSurfaces).mockResolvedValue(data);
  mount();
- const choice = await screen.findByRole("option", { name: /Office PC.*node-a/ });
- fireEvent.change(screen.getByRole("combobox"), { target: { value: (choice as HTMLOptionElement).value } });
+ const choice = await screen.findByRole("option", { hidden: true, name: /Office PC.*node-a/ });
+ fireEvent.change(screen.getByRole("combobox", { hidden: true }), { target: { value: (choice as HTMLOptionElement).value } });
  expect(await screen.findByRole("region", { name: strings.surfaces.devicePanelTitle })).toBeInTheDocument();
  expect(screen.getByText(/^power$/)).toBeInTheDocument();
  expect(screen.getByText(/^volume$/)).toBeInTheDocument();
@@ -80,8 +80,8 @@ it("embeds only provider-opted-in scenario surfaces through the same-origin prox
  data.surfaces[0]!.protocolVersions = ["vrooli.scenario.embed.v1"];
  vi.mocked(listSurfaces).mockResolvedValue(data);
  mount();
- const choice = await screen.findByRole("option", { name: /Office PC.*node-a/ });
- fireEvent.change(screen.getByRole("combobox"), { target: { value: (choice as HTMLOptionElement).value } });
+ const choice = await screen.findByRole("option", { hidden: true, name: /Office PC.*node-a/ });
+ fireEvent.change(screen.getByRole("combobox", { hidden: true }), { target: { value: (choice as HTMLOptionElement).value } });
  const frame = await screen.findByTitle(desktopTitle);
  expect(frame).toHaveAttribute("src", "/embedded/demo-scenario/");
  expect(frame).toHaveAttribute("sandbox", "allow-forms allow-scripts allow-same-origin");
@@ -96,8 +96,8 @@ it("does not invent an embed URL for a scenario without the provider contract", 
  data.surfaces[0]!.protocolVersions = ["vrooli.scenario.v1"];
  vi.mocked(listSurfaces).mockResolvedValue(data);
  mount();
- const choice = await screen.findByRole("option", { name: /Office PC.*node-a/ });
- fireEvent.change(screen.getByRole("combobox"), { target: { value: (choice as HTMLOptionElement).value } });
+ const choice = await screen.findByRole("option", { hidden: true, name: /Office PC.*node-a/ });
+ fireEvent.change(screen.getByRole("combobox", { hidden: true }), { target: { value: (choice as HTMLOptionElement).value } });
  expect(await screen.findByText(strings.surfaces.inspectOnly)).toBeInTheDocument();
  expect(screen.queryByTitle(desktopTitle)).not.toBeInTheDocument();
 });

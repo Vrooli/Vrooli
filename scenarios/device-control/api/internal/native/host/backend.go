@@ -94,13 +94,14 @@ type windowsApplication struct {
 }
 
 type windowsElement struct {
-	runtimeID string
-	name      string
-	text      string
-	editable  bool
-	role      uint32
-	parentID  string
-	windowID  string
+	windowRuntimeID string
+	runtimeID       string
+	name            string
+	text            string
+	editable        bool
+	role            uint32
+	parentID        string
+	windowID        string
 }
 
 type windowsApplicationRecord struct {
@@ -443,7 +444,7 @@ func (b *Backend) observeWindowsSemanticLocked(ctx context.Context, runtimeID st
 	if !b.validRuntimeID(runtimeID) {
 		return nil, ErrUnavailable
 	}
-	semanticCommand := windowsSemanticCommand(runtimeID)
+	semanticCommand := windowsSemanticCommand(runtimeID, processID)
 	if b.platform == "darwin" {
 		semanticCommand = macOSSemanticCommand(runtimeID)
 	}
@@ -472,7 +473,7 @@ func (b *Backend) observeWindowsSemanticLocked(ctx context.Context, runtimeID st
 			parentID = ids[record.ParentIndex]
 		}
 		windowID := ids[record.WindowIndex]
-		elements[ids[i]] = windowsElement{runtimeID: record.RuntimeID, name: record.Name, text: record.Value, editable: record.Editable, role: roleFromRuntimeRecord(record), parentID: parentID, windowID: windowID}
+		elements[ids[i]] = windowsElement{windowRuntimeID: runtimeID, runtimeID: record.RuntimeID, name: record.Name, text: record.Value, editable: record.Editable, role: roleFromRuntimeRecord(record), parentID: parentID, windowID: windowID}
 		elementOrder[i] = ids[i]
 		semantic.Elements = append(semantic.Elements, sessions.DesktopSemanticElement{ID: ids[i], Name: record.Name, Editable: record.Editable, ParentID: parentID, WindowID: windowID, Role: roleFromRuntimeRecord(record)})
 	}
@@ -569,7 +570,7 @@ func (b *Backend) Apply(ctx context.Context, command sessions.DesktopCommand) er
 			if err := b.verifySemanticElementLocked(ctx, invoke.ElementId); err != nil {
 				return err
 			}
-			err := b.invokeSemantic(ctx, element.runtimeID)
+			err := b.invokeSemantic(ctx, element)
 			b.elements = nil
 			b.elementOrder = nil
 			b.semanticRev, b.semanticLease, b.semanticGeometry, b.semanticProcessID = "", "", "", 0
@@ -592,7 +593,7 @@ func (b *Backend) Apply(ctx context.Context, command sessions.DesktopCommand) er
 		if err := b.verifySemanticElementLocked(ctx, text.ElementId); err != nil {
 			return err
 		}
-		current, err := b.readSemanticText(ctx, element.runtimeID)
+		current, err := b.readSemanticText(ctx, element)
 		if err != nil {
 			return err
 		}
@@ -610,7 +611,7 @@ func (b *Backend) Apply(ctx context.Context, command sessions.DesktopCommand) er
 		if err := b.verifySemanticElementLocked(ctx, text.ElementId); err != nil {
 			return err
 		}
-		if err := b.setSemanticText(ctx, element.runtimeID, updated); err != nil {
+		if err := b.setSemanticText(ctx, element, updated); err != nil {
 			return err
 		}
 		b.elements = nil
@@ -764,13 +765,13 @@ func (b *Backend) validateSemanticAction(ctx context.Context, command sessions.D
 		if text.Position < 0 {
 			return ErrUnavailable
 		}
-		current, err := b.readSemanticText(ctx, element.runtimeID)
+		current, err := b.readSemanticText(ctx, element)
 		if err != nil || current != element.text || text.Position > int32(len([]rune(current))) {
 			return ErrUnavailable
 		}
 	}
 	if assertion := action.GetAssertText(); assertion != nil {
-		current, err := b.readSemanticText(ctx, element.runtimeID)
+		current, err := b.readSemanticText(ctx, element)
 		if err != nil || current != expected {
 			return ErrUnavailable
 		}
@@ -1331,33 +1332,52 @@ func macOSSemanticCommand(runtimeID string) []string {
 	return []string{"osascript", "-l", "JavaScript", "-e", script}
 }
 
-func windowsSemanticCommand(runtimeID string) []string {
-	script := fmt.Sprintf(`$ErrorActionPreference='Stop'; Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes; $rid=[int[]]@(%s); $window=[System.Windows.Automation.AutomationElement]::FromRuntimeId($rid); if($null -eq $window){ throw 'window not found' }; $out=New-Object System.Collections.Generic.List[object]; function Walk([System.Windows.Automation.AutomationElement]$e,[int]$parent,[int]$depth){ if($out.Count -ge 128 -or $depth -gt 16){ return }; try { $c=$e.Current; $id=$out.Count; $editable=$false; $pattern=$null; try { $editable=$e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$pattern) } catch {}; $value=''; if($editable){ try { $value=[string]$pattern.Current.Value } catch {} }; $out.Add([pscustomobject]@{name=[string]$c.Name; runtime_id=([string]::Join(',',($e.GetRuntimeId()))); value=$value; editable=[bool]$editable; role=[int]$c.ControlType.Id; parent_index=$parent; window_index=0}); $children=$e.FindAll([System.Windows.Automation.TreeScope]::Children,[System.Windows.Automation.Condition]::TrueCondition); foreach($child in $children){ Walk $child $id ($depth+1) } } catch {} }; Walk $window -1 0; if($out.Count -eq 0){ '[]' } else { $out | ConvertTo-Json -Compress -Depth 5 }`, runtimeID)
+// Reacquire the observed top-level window before resolving an element.
+// Restrict the desktop search to direct children and verify its process.
+func windowsWindowLookup(windowID string, processID uint32) string {
+	return fmt.Sprintf(`$ErrorActionPreference='Stop'; Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes;
+$property=[System.Windows.Automation.AutomationElement]::RuntimeIdProperty
+$root=[System.Windows.Automation.AutomationElement]::RootElement
+$condition=[System.Windows.Automation.PropertyCondition]::new($property,[int[]]@(%s))
+$window=$root.FindFirst([System.Windows.Automation.TreeScope]::Children,$condition)
+if($null -eq $window -or $window.Current.ProcessId -ne %d){ throw 'window unavailable' }
+`, windowID, processID)
+}
+
+func windowsElementLookup(element windowsElement, processID uint32) string {
+	return windowsWindowLookup(element.windowRuntimeID, processID) + fmt.Sprintf(`$condition=[System.Windows.Automation.PropertyCondition]::new($property,[int[]]@(%s))
+$e=$window.FindFirst([System.Windows.Automation.TreeScope]::Subtree,$condition)
+if($null -eq $e -or $e.Current.IsPassword){ throw 'element unavailable' }
+`, element.runtimeID)
+}
+
+func windowsSemanticCommand(runtimeID string, processID uint32) []string {
+	script := windowsWindowLookup(runtimeID, processID) + `$out=New-Object System.Collections.Generic.List[object]; function Walk([System.Windows.Automation.AutomationElement]$e,[int]$parent,[int]$depth){ if($out.Count -ge 128 -or $depth -gt 16){ return }; try { $c=$e.Current; $id=$out.Count; $editable=$false; $pattern=$null; try { $editable=$e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$pattern) } catch {}; $value=''; if($c.IsPassword){ $editable=$false }; if($editable){ try { $value=[string]$pattern.Current.Value } catch {} }; $out.Add([pscustomobject]@{name=[string]$c.Name; runtime_id=([string]::Join(',',($e.GetRuntimeId()))); value=$value; editable=[bool]$editable; role=[int]$c.ControlType.Id; parent_index=$parent; window_index=0}); $children=$e.FindAll([System.Windows.Automation.TreeScope]::Children,[System.Windows.Automation.Condition]::TrueCondition); foreach($child in $children){ Walk $child $id ($depth+1) } } catch {} }; Walk $window -1 0; if($out.Count -eq 0){ '[]' } else { $out | ConvertTo-Json -Compress -Depth 5 }`
 	return []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script}
 }
 
-func windowsReadTextCommand(runtimeID string) []string {
-	script := fmt.Sprintf(`$ErrorActionPreference='Stop'; Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes; $rid=[int[]]@(%s); $e=[System.Windows.Automation.AutomationElement]::FromRuntimeId($rid); if($null -eq $e){ throw 'element not found' }; $p=$null; if(-not $e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$p)){ throw 'value pattern unavailable' }; ([string]$p.Current.Value) | ConvertTo-Json -Compress`, runtimeID)
+func windowsReadTextCommand(element windowsElement, processID uint32) []string {
+	script := windowsElementLookup(element, processID) + `$p=$null; if(-not $e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$p)){ throw 'value pattern unavailable' }; ([string]$p.Current.Value) | ConvertTo-Json -Compress`
 	return []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script}
 }
 
-func windowsSetTextCommand(runtimeID, value string) []string {
-	script := fmt.Sprintf(`$ErrorActionPreference='Stop'; Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes; $rid=[int[]]@(%s); $e=[System.Windows.Automation.AutomationElement]::FromRuntimeId($rid); if($null -eq $e){ throw 'element not found' }; $p=$null; if(-not $e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$p)){ throw 'value pattern unavailable' }; $p.SetValue(%s)`, runtimeID, powershellString(value))
+func windowsSetTextCommand(element windowsElement, processID uint32, value string) []string {
+	script := windowsElementLookup(element, processID) + fmt.Sprintf(`$p=$null; if(-not $e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$p)){ throw 'value pattern unavailable' }; $p.SetValue(%s)`, powershellString(value))
 	return []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script}
 }
 
-func windowsInvokeCommand(runtimeID string) []string {
-	script := fmt.Sprintf(`$ErrorActionPreference='Stop'; Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes; $rid=[int[]]@(%s); $e=[System.Windows.Automation.AutomationElement]::FromRuntimeId($rid); if($null -eq $e){ throw 'element not found' }; $p=$null; if(-not $e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$p)){ throw 'invoke pattern unavailable' }; $p.Invoke()`, runtimeID)
+func windowsInvokeCommand(element windowsElement, processID uint32) []string {
+	script := windowsElementLookup(element, processID) + `$p=$null; if(-not $e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$p)){ throw 'invoke pattern unavailable' }; $p.Invoke()`
 	return []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script}
 }
 
-func (b *Backend) readSemanticText(ctx context.Context, runtimeID string) (string, error) {
-	if !b.validRuntimeID(runtimeID) {
+func (b *Backend) readSemanticText(ctx context.Context, element windowsElement) (string, error) {
+	if !b.validRuntimeID(element.runtimeID) || (b.platform == "windows" && !validRuntimeID(element.windowRuntimeID)) {
 		return "", ErrUnavailable
 	}
-	command := windowsReadTextCommand(runtimeID)
+	command := windowsReadTextCommand(element, b.semanticProcessID)
 	if b.platform == "darwin" {
-		command = macOSReadTextCommand(runtimeID)
+		command = macOSReadTextCommand(element.runtimeID)
 	}
 	data, err := b.commandWithTimeout(ctx, command)
 	if err != nil || len(data) > 64*1024 {
@@ -1370,27 +1390,27 @@ func (b *Backend) readSemanticText(ctx context.Context, runtimeID string) (strin
 	return value, nil
 }
 
-func (b *Backend) setSemanticText(ctx context.Context, runtimeID, value string) error {
+func (b *Backend) setSemanticText(ctx context.Context, element windowsElement, value string) error {
 	if len(value) > 64*1024 {
 		return ErrUnavailable
 	}
-	if !b.validRuntimeID(runtimeID) {
+	if !b.validRuntimeID(element.runtimeID) || (b.platform == "windows" && !validRuntimeID(element.windowRuntimeID)) {
 		return ErrUnavailable
 	}
-	command := windowsSetTextCommand(runtimeID, value)
+	command := windowsSetTextCommand(element, b.semanticProcessID, value)
 	if b.platform == "darwin" {
-		command = macOSSetTextCommand(runtimeID, value)
+		command = macOSSetTextCommand(element.runtimeID, value)
 	}
 	return b.runWithTimeout(ctx, command)
 }
 
-func (b *Backend) invokeSemantic(ctx context.Context, runtimeID string) error {
-	if !b.validRuntimeID(runtimeID) {
+func (b *Backend) invokeSemantic(ctx context.Context, element windowsElement) error {
+	if !b.validRuntimeID(element.runtimeID) || (b.platform == "windows" && !validRuntimeID(element.windowRuntimeID)) {
 		return ErrUnavailable
 	}
-	command := windowsInvokeCommand(runtimeID)
+	command := windowsInvokeCommand(element, b.semanticProcessID)
 	if b.platform == "darwin" {
-		command = macOSInvokeCommand(runtimeID)
+		command = macOSInvokeCommand(element.runtimeID)
 	}
 	return b.runWithTimeout(ctx, command)
 }

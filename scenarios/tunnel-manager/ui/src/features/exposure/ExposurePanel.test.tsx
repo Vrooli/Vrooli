@@ -154,6 +154,7 @@ describe("ExposurePanel", () => {
     await user.selectOptions(screen.getByTestId(selectors.exposure.exposeInput), "agent-manager");
     await user.click(screen.getByTestId(selectors.exposure.exposeButton));
     expect(screen.getByTestId(selectors.exposure.reviewDialog)).toBeInTheDocument();
+    expect(screen.getByTestId(selectors.exposure.policyAcknowledgement)).toHaveFocus();
     expect(screen.getByText(i18n.t(strings.config.publicExposureBody))).toBeInTheDocument();
     expect(screen.getByTestId(selectors.exposure.confirmExposeButton)).toBeDisabled();
     await user.click(screen.getByTestId(selectors.exposure.policyAcknowledgement));

@@ -8,7 +8,12 @@
     "sidebarLabel": "メインナビゲーション",
     "bottomNavLabel": "メインナビゲーション（コンパクト）",
     "mainLabel": "メインコンテンツ",
-    "navGroup": { "operations": "運用", "diagnostics": "診断", "governance": "ガバナンス", "settings": "設定" },
+    "navGroup": {
+      "operations": "運用",
+      "diagnostics": "診断",
+      "governance": "ガバナンス",
+      "settings": "設定"
+    },
     "nav": {
       "overview": "概要",
       "exposure": "公開",
@@ -76,7 +81,12 @@
     "readinessFallback": "リモート資格情報が利用可能になるまで、Tunnel Manager はローカルで実行できます。",
     "configure": "セットアップを開く",
     "tunnelHeading": "トンネルの状態",
-    "tunnelStatus": { "healthy": "正常", "degraded": "低下", "unhealthy": "異常", "unknown": "不明" },
+    "tunnelStatus": {
+      "healthy": "正常",
+      "degraded": "低下",
+      "unhealthy": "異常",
+      "unknown": "不明"
+    },
     "scoreLabel": "ヘルススコア",
     "exposureHeading": "公開",
     "coreLabel": "コアシナリオ",
@@ -100,16 +110,41 @@
     "mobileRoutesHeading": "ライブ・ルート",
     "mobileRoutesEmpty": "ライブ・ルートはまだありません。",
     "topologyLegendLabel": "証拠レイヤー",
-    "topologyLegend": { "local": "ローカル・リスナー", "ingress": "トンネル・イングレス", "external": "外部プローブ", "access": "Access ポリシー" },
+    "topologyLegend": {
+      "local": "ローカル・リスナー",
+      "ingress": "トンネル・イングレス",
+      "external": "外部プローブ",
+      "access": "Access ポリシー"
+    },
     "portFinding": "ポート準拠の問題があるルート: {{count}} 件",
     "leaseFinding": "24時間以内に期限切れとなるリース: {{count}} 件",
     "staleFinding": "公開データが5分以上古くなっています。操作前に更新してください。",
     "urlStateLive": "稼働中",
-    "urlStateDesired": "予定"
+    "urlStateDesired": "予定",
+    "quickSetup": {
+      "title": "スマートフォンでアプリを使う",
+      "intro": "保護されたアプリを選び、スマートフォンでリンクを開いてログインします。パソコンはスリープさせないでください。",
+      "open": "接続設定",
+      "localTitle": "アプリを選択",
+      "domainTitle": "独自ドメインを設定",
+      "domainBody": "Cloudflare でドメインを管理し、ルートを有効にする前に Cloudflare Access でログインを制限してください。",
+      "remoteBody": "設定で Cloudflare アカウント、トンネル、API トークンを保存し、同期前に認証情報を検証します。",
+      "addDomain": "ドメインを追加",
+      "createTunnel": "トンネルを作成",
+      "checking": "ログイン保護を確認中…",
+      "scan": "スマートフォンのカメラでスキャン",
+      "unavailable": "このアプリの保護されたアドレスを確認できませんでした。",
+      "review": "アクセス設定を確認",
+      "connect": "{{app}} をスマートフォンに接続",
+      "firstRun": "新しい保護済みアドレスを作成するには、所有しているドメインを使います。",
+      "protect": "Cloudflare Access で自分のアカウントだけにログインを許可",
+      "recheck": "アドレスを再確認",
+      "homeScreen": "ホーム画面に追加"
+    }
   },
   "config": {
     "setupHeading": "トンネル設定",
-    "setupDescription": "ローカルまたはリモートの ingress 管理を選び、Cloudflare 資格情報の準備状況を確認し、マニフェストから ingress を同期します。",
+    "setupDescription": "Cloudflare に接続し、ログインを確認して公開前に変更をプレビューします。",
     "loading": "設定を読み込み中…",
     "error": "設定を読み込めません。",
     "mode": {

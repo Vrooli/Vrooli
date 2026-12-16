@@ -25,7 +25,7 @@ const (
 )
 
 var (
-	ErrAgentRunRefused     = errors.New("current Agent Manager identity does not hold this device turn")
+	ErrAgentRunRefused     = errors.New("current Agent Manager identity does not hold this device turn. In Web Console, open Devices, choose the device and select Share with this conversation. Then run device-control agent attach <device-id> and retry.")
 	ErrAgentRunUnavailable = errors.New("Agent Manager device authority is unavailable")
 )
 

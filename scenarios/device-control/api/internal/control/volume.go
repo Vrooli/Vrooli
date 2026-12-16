@@ -50,6 +50,7 @@ type VolumePlan struct {
 	StateDomain      string       `json:"state_domain,omitempty"`
 	StateAvailable   bool         `json:"state_available"`
 	PhysicalMapping  string       `json:"physical_mapping,omitempty"`
+	MaxVolumePercent int          `json:"max_volume_percent"`
 }
 
 type VolumeResult struct {
@@ -75,10 +76,118 @@ type VolumeError struct {
 
 func (e *VolumeError) Error() string { return e.Class + ": " + e.Message }
 
+const DefaultMaxVolumePercent = 15
+
 var (
 	percentPattern = regexp.MustCompile(`(?i)([-+]?\d+(?:\.\d+)?)\s*(?:%|percent(?:age)?)`)
 	numberPattern  = regexp.MustCompile(`(?i)(?:^|\s)([-+]?\d+(?:\.\d+)?)(?:\s|$)`)
 )
+
+// ParseMaxVolumePercent reads the configured volume ceiling. Empty input uses
+// the safe 15% default so an accidental full-volume operation is refused even
+// on hosts that have not configured an override.
+func ParseMaxVolumePercent(raw string) (int, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return DefaultMaxVolumePercent, nil
+	}
+	value, err := strconv.Atoi(trimmed)
+	if err != nil || value < 0 || value > 100 {
+		return 0, &VolumeError{Class: "invalid_config", Message: "DEVICE_CONTROL_MAX_VOLUME_PERCENT must be an integer between 0 and 100"}
+	}
+	return value, nil
+}
+
+func (s *Service) SetMaxVolumePercent(percent int) error {
+	if percent < 0 || percent > 100 {
+		return &VolumeError{Class: "invalid_config", Message: "max volume percent must be between 0 and 100"}
+	}
+	s.mu.Lock()
+	s.maxVolumePercent = percent
+	s.mu.Unlock()
+	return nil
+}
+
+// clampVolumePlan enforces the configured ceiling before any actuator runs.
+// Upward remote-key operations require known state and are bounded by the
+// largest plausible key step for the selected transport; absolute and
+// property-setter operations are rejected or clamped to the exact ceiling.
+func clampVolumePlan(intent VolumeIntent, before strategy.DeviceState, plan VolumePlan, maxPercent int) (VolumePlan, error) {
+	capRatio := float64(maxPercent) / 100
+	plan.MaxVolumePercent = maxPercent
+	if maxPercent >= 100 && intent.Kind != "absolute" {
+		return plan, nil
+	}
+	switch intent.Kind {
+	case "absolute":
+		if intent.Value > capRatio+1e-9 {
+			return plan, &VolumeError{Class: "max_volume_exceeded", Message: fmt.Sprintf("requested volume %d%% exceeds the configured maximum %d%%", int(math.Round(intent.Value*100)), maxPercent), NextAction: "Request a volume at or below the configured maximum"}
+		}
+		return plan, nil
+	case "mute":
+		return plan, nil
+	case "relative", "directional":
+		if intent.Direction != "up" {
+			return plan, nil
+		}
+		current, ok := numericStateProperty(before, "volume")
+		if !ok {
+			return plan, &VolumeError{Class: "unavailable_state", Message: "volume state is unavailable, so the configured maximum volume cannot be guaranteed", NextAction: "Read the device state, then retry with a volume at or below the configured maximum"}
+		}
+		if current > capRatio+1e-9 {
+			return plan, &VolumeError{Class: "max_volume_exceeded", Message: fmt.Sprintf("current volume %d%% is above the configured maximum %d%%; lower it before raising volume", int(math.Round(current*100)), maxPercent), NextAction: "Turn the volume down or mute first"}
+		}
+		if plan.Action == "property:volume" {
+			if plan.AbsoluteSetpoint == nil {
+				return plan, &VolumeError{Class: "internal_error", Message: "volume setter plan is missing a target setpoint"}
+			}
+			if *plan.AbsoluteSetpoint > capRatio {
+				clamped := capRatio
+				plan.AbsoluteSetpoint = &clamped
+				note := fmt.Sprintf("clamped to configured maximum %d%%", maxPercent)
+				plan.MathBasis = strings.TrimSpace(plan.MathBasis + "; " + note)
+				plan.Approximation = strings.TrimSpace(plan.Approximation + "; volume setpoint clamped to configured maximum")
+			}
+			return plan, nil
+		}
+		if plan.Action == "volume-up" {
+			step := volumeKeyStep(before, plan)
+			if step <= 0 {
+				return plan, &VolumeError{Class: "max_volume_exceeded", Message: "volume is at the configured maximum", NextAction: "Lower the volume before raising it"}
+			}
+			maxKeys := int(math.Floor((capRatio - current + 1e-9) / step))
+			if maxKeys <= 0 {
+				return plan, &VolumeError{Class: "max_volume_exceeded", Message: fmt.Sprintf("volume is already at the configured maximum of %d%%", maxPercent), NextAction: "Lower the volume before raising it"}
+			}
+			if plan.Repeat <= 0 || plan.Repeat > maxKeys {
+				plan.Repeat = maxKeys
+				plan.Approximation = strings.TrimSpace(plan.Approximation + fmt.Sprintf("; bounded to %d key(s) by the configured %d%% maximum", maxKeys, maxPercent))
+			}
+			return plan, nil
+		}
+	}
+	return plan, nil
+}
+
+func numericStateProperty(state strategy.DeviceState, name string) (float64, bool) {
+	property, ok := state.Properties[name]
+	if !ok || property.Status != strategy.StatusAvailable {
+		return 0, false
+	}
+	return asNumber(property.Value)
+}
+
+func volumeKeyStep(state strategy.DeviceState, plan VolumePlan) float64 {
+	property := state.Properties["volume"]
+	reason := strings.ToLower(property.Reason + " " + property.SourceTransport + " " + plan.ActionTransport)
+	if strings.Contains(reason, "android-tv-remote") || strings.Contains(reason, "android tv remote") {
+		// Android TV exposes a 0-100 volume scale; one remote key is 1%.
+		return 0.01
+	}
+	// Unknown remote-key transports may use coarser steps. Stay conservative
+	// rather than risk overshooting the ceiling with one key press.
+	return 1.0 / 15.0
+}
 
 // ParseVolumeIntent turns natural language into a typed operation. Percent
 // signs are never silently treated as normalized absolute values: "by 50%"
@@ -379,6 +488,20 @@ func (s *Service) ExecuteVolume(ctx context.Context, request VolumeRequest) (Vol
 	plan, err := PlanVolume(deviceRecord(device), before, intent)
 	if err != nil {
 		result := VolumeResult{Status: "failed", OperationID: strings.TrimSpace(request.OperationID), DeviceID: device.ID, DeviceName: device.Name, Before: before, VerificationClass: "unavailable"}
+		if typed, ok := err.(*VolumeError); ok {
+			result.NextAction = typed.NextAction
+		}
+		if result.OperationID == "" {
+			result.OperationID = uuid.NewString()
+		}
+		return result, err
+	}
+	s.mu.Lock()
+	maxVolumePercent := s.maxVolumePercent
+	s.mu.Unlock()
+	plan, err = clampVolumePlan(intent, before, plan, maxVolumePercent)
+	if err != nil {
+		result := VolumeResult{Status: "failed", OperationID: strings.TrimSpace(request.OperationID), DeviceID: device.ID, DeviceName: device.Name, Plan: plan, Before: before, VerificationClass: "unavailable"}
 		if typed, ok := err.(*VolumeError); ok {
 			result.NextAction = typed.NextAction
 		}

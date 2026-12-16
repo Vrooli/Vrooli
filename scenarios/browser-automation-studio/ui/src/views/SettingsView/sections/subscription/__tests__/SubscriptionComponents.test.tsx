@@ -19,25 +19,6 @@ vi.mock('@stores/entitlementStore', () => ({
 vi.mock('@stores/authStore', () => ({
   useAuthStore: () => auth,
 }));
-vi.mock('@vrooli/react-component-library/MonetizationAccount/2', () => ({
-  MonetizationAccountPanel: ({ configured, plan, statusLabel, creditsLabel, onSignIn, onSignOut, onRefresh, onManageAccount, onComparePlans }: {
-    configured: boolean; plan: string; statusLabel: string; creditsLabel: string;
-    onSignIn: () => void; onSignOut: () => void; onRefresh: () => void;
-    onManageAccount: () => void; onComparePlans: () => void;
-  }) => (
-    <section data-testid="account-panel" data-configured={configured}>
-      <span>{plan}:{statusLabel}:{creditsLabel}</span>
-      <button type="button" onClick={onSignIn}>Sign in</button>
-      <button type="button" onClick={onSignOut}>Sign out</button>
-      <button type="button" onClick={onRefresh}>Refresh</button>
-      <button type="button" onClick={onManageAccount}>Manage billing</button>
-      <button type="button" onClick={onComparePlans}>Compare plans</button>
-    </section>
-  ),
-  UpgradePrompt: ({ feature, requiredPlan, href }: { feature: string; requiredPlan: string; href: string }) => (
-    <a href={href}>{feature} requires {requiredPlan}</a>
-  ),
-}));
 vi.mock('../UnifiedUsageSection', () => ({ UnifiedUsageSection: () => null }));
 vi.mock('../UsageHistorySection', () => ({ UsageHistorySection: () => null }));
 vi.mock('../OperationLogModal', () => ({ OperationLogModal: () => null }));
@@ -64,12 +45,11 @@ describe('shared monetization account adapters', () => {
     auth.isAuthenticated = true;
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     render(<SubscriptionTab />);
-    expect(screen.getByTestId('account-panel')).toHaveAttribute('data-configured', 'true');
-    expect(screen.getByText('pro:Active:75 remaining')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(screen.getByTestId('account-status')).toHaveTextContent('Active');
+    expect(screen.getByText('75 remaining')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    expect(auth.signIn).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh account status' }));
     expect(auth.signOut).toHaveBeenCalledOnce();
     expect(state.refreshEntitlement).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Manage billing' }));
@@ -79,11 +59,18 @@ describe('shared monetization account adapters', () => {
     open.mockRestore();
   });
 
+  it('offers sign-in without a sign-out action when disconnected', () => {
+    render(<SubscriptionTab />);
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(auth.signIn).toHaveBeenCalledOnce();
+  });
+
   it('uses the shared upgrade prompt and hides it for the highest plans', () => {
     state.status = { tier: 'free', status: 'inactive', monthly_remaining: 0, ai_credits_limit: 100, ai_credits_remaining: 0 };
     state.userEmail = 'buyer@example.com';
     render(<UpgradePromptSection />);
-    expect(screen.getByRole('link')).toHaveAttribute('href', expect.stringContaining('email=buyer%40example.com'));
+    expect(screen.getByRole('link', { name: 'Manage subscription' })).toHaveAttribute('href', 'https://vrooli.com/checkout?plan=pro');
 
     state.status = { tier: 'business', status: 'active', monthly_remaining: 100, ai_credits_limit: 100, ai_credits_remaining: 100 };
     const { container } = render(<UpgradePromptSection />);

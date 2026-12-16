@@ -17,8 +17,7 @@ vi.mock("../../api/desktop", () => ({ desktopClient: { reconcileOpen: vi.fn(), l
 const render = (ui: React.ReactNode) => renderUI(ui, { wrapper: DesktopSessionsProvider });
 const chooseOption = async (label: string, option: string) => {
  const user = userEvent.setup();
- await user.click(screen.getByRole("button", { name: label }));
- await user.click(await screen.findByRole("option", { name: option }));
+ await user.selectOptions(screen.getByRole("combobox", { name: label }), option);
 };
 const surface = create(SurfaceRefSchema, { ownerScenario: "device-control", surfaceId: "desktop", target: { ownerScenario: "vrooli-bridge", resourceId: "host", hostNodeId: "host" } });
 const opened = (control = false) => create(OwnerOpenResponseSchema, { session: { surface, sessionId: "lease", desktopSessionId: "2" }, control, expiresAt: { seconds: BigInt(Math.floor(Date.now() / 1000) + 60) } });
@@ -27,7 +26,7 @@ const catalog = () => create(ApplicationsResponseSchema, { revision: "catalog", 
 beforeEach(() => {
  vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear();
  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:frame"), revokeObjectURL: vi.fn() }));
- vi.mocked(operatorClient.login).mockResolvedValue(create(LoginResponseSchema, { account: { id: "owner-id", realm: "default", email: "owner@example.test" }, tokens: { accessToken: "account-token", refreshToken: "refresh-token", accessTokenExpiresAt: { seconds: BigInt(Math.floor(Date.now() / 1000) + 120) } } }));
+ vi.mocked(operatorClient.login).mockResolvedValue(create(LoginResponseSchema, { account: { id: "owner-id", realm: "default", email: "owner@example.test", scopes: ["device-control:read", "device-control:write"] }, tokens: { accessToken: "account-token", refreshToken: "refresh-token", accessTokenExpiresAt: { seconds: BigInt(Math.floor(Date.now() / 1000) + 120) } } }));
  vi.mocked(desktopClient.reconcileOpen).mockRejectedValue(new Error("reconciliation unavailable"));
  vi.mocked(desktopClient.listAdmissions).mockResolvedValue(create(OwnerListAdmissionsResponseSchema));
  vi.mocked(desktopClient.open).mockResolvedValue(opened());
@@ -73,13 +72,15 @@ it("rejects malformed retained desktop references before recovery", () => {
  }
 });
 async function login() {
+ const before = vi.mocked(operatorClient.login).mock.calls.length;
  const user = userEvent.setup();
  const email = screen.getByLabelText(strings.desktop.email);
  await user.click(email);
  await user.keyboard("{Enter}");
- expect(operatorClient.login).not.toHaveBeenCalled();
+ expect(operatorClient.login).toHaveBeenCalledTimes(before);
  await user.type(email, "owner@example.test");
  await user.type(screen.getByLabelText(strings.desktop.password), "password{Enter}");
+ expect(operatorClient.login).toHaveBeenCalledTimes(before + 1);
  await waitFor(() => expect(screen.getByRole("button", { name: strings.desktop.observe })).toBeEnabled());
 }
 it("keeps account tokens in memory and observation cannot inject input", async () => {
@@ -146,12 +147,12 @@ it("inserts prepared Unicode into the exact observed field", async () => {
  fireEvent.change(screen.getByLabelText(strings.desktop.insertDraft), { target: { value: "日本語 🧪" } });
  vi.mocked(desktopClient.observe).mockResolvedValue(create(ObserveResponseSchema, { png: new Uint8Array([1, 2]), width: 1000, height: 500, displayId: "display", geometryRevision: "revision", semantic: { revision: "semantic-revision", processId: 42, expiresAt: { seconds: BigInt(Math.floor(Date.now()/1000)+5) }, elements: [{ elementId: "window-1", name: "Editor", windowId: "window-1" }, { elementId: "window-2", name: "Editor", windowId: "window-2" }, { elementId: "first", name: "Entry", editable: true, parentId: "window-1", windowId: "window-1" }, { elementId: "second", name: "Entry", editable: true, parentId: "window-2", windowId: "window-2" }] } }));
  fireEvent.click(screen.getByRole("button", { name: strings.desktop.inspectApplication }));
- await screen.findByRole("button", { name: strings.desktop.window });
- expect(screen.getByRole("button", { name: strings.desktop.editableField })).toBeDisabled();
+ await screen.findByRole("combobox", { name: strings.desktop.window });
+ expect(screen.getByRole("combobox", { name: strings.desktop.editableField })).toBeDisabled();
  await chooseOption(strings.desktop.window, "Editor · 1");
  await chooseOption(strings.desktop.editableField, "Entry · 1");
  await chooseOption(strings.desktop.window, "Editor · 2");
- expect(screen.getByRole("button", { name: strings.desktop.editableField })).toHaveTextContent(strings.desktop.chooseField);
+ expect(screen.getByRole("combobox", { name: strings.desktop.editableField })).toHaveDisplayValue(strings.desktop.chooseField);
  expect(screen.getByRole("button", { name: strings.desktop.insertText })).toBeDisabled();
  expect(desktopClient.observe).toHaveBeenLastCalledWith({ session: opened(true).session, applicationId: "app-2", applicationRevision: "catalog" }, expect.anything());
  await chooseOption(strings.desktop.editableField, "Entry · 1");
@@ -162,7 +163,7 @@ it("inserts prepared Unicode into the exact observed field", async () => {
  await waitFor(() => expect(screen.getByLabelText(strings.desktop.insertDraft)).toHaveValue(""));
  expect(desktopClient.observe).toHaveBeenLastCalledWith({ session: opened(true).session }, expect.anything());
  await chooseOption(strings.desktop.application, "Editor · 1");
- expect(screen.queryByRole("button", { name: strings.desktop.editableField })).not.toBeInTheDocument();
+ expect(screen.queryByRole("combobox", { name: strings.desktop.editableField })).not.toBeInTheDocument();
 
 });
 it("refuses insertion through expired semantic observations", async () => {
@@ -187,7 +188,7 @@ it("requires rediscovery after catalog expiry and never guesses an application",
  fireEvent.click(screen.getByText(strings.desktop.applicationFields));
  fireEvent.click(screen.getByRole("button",{name:strings.desktop.discoverApplications}));
  await screen.findByText(strings.desktop.applicationsExpired);
- expect(screen.getByRole("button", { name: strings.desktop.application })).toBeDisabled();
+ expect(screen.getByRole("combobox", { name: strings.desktop.application })).toBeDisabled();
  expect(screen.getByRole("button",{name:strings.desktop.inspectApplication})).toBeDisabled();
  expect(desktopClient.observe).toHaveBeenCalledTimes(1);
 });
@@ -200,7 +201,7 @@ it("discards a catalog returned after Stop", async () => {
  fireEvent.click(screen.getByRole("button",{name:strings.desktop.discoverApplications}));
  fireEvent.click(screen.getByRole("button",{name:strings.desktop.stop}));
  await act(async()=>{resolve(catalog());await Promise.resolve();});
- expect(screen.queryByRole("button", { name: strings.desktop.application })).not.toBeInTheDocument();
+ expect(screen.queryByRole("combobox", { name: strings.desktop.application })).not.toBeInTheDocument();
  expect(screen.queryByRole("img")).not.toBeInTheDocument();
 });
 
@@ -378,7 +379,7 @@ it("serializes refresh token rotation and preserves the live lease", async () =>
  fireEvent.click(screen.getByRole("button", { name: strings.desktop.observe })); await screen.findByRole("img");
  const refresh = screen.getByRole("button", { name: "Refresh account" }); fireEvent.click(refresh); fireEvent.click(refresh);
  expect(operatorClient.refresh).toHaveBeenCalledTimes(1);
- expect(operatorClient.refresh).toHaveBeenCalledWith({ refreshToken: "refresh-token" });
+ expect(operatorClient.refresh).toHaveBeenCalledWith({ refreshToken: "refresh-token" }, { headers: { "X-Portal-Voice-Session": "1" } });
  await act(async () => { finish(create(RefreshResponseSchema, { tokens: { accessToken: "rotated-access", refreshToken: "rotated-refresh", accessTokenExpiresAt: { seconds: BigInt(Math.floor(Date.now()/1000)+120) } } })); });
  fireEvent.click(screen.getByRole("button", { name: strings.desktop.stop }));
  await screen.findByRole("button", { name: strings.desktop.observe });
@@ -542,7 +543,29 @@ it("clears local credentials even when remote sign-out fails", async () => {
  await login();
  fireEvent.click(screen.getByRole("button", { name: strings.desktop.signOut }));
  await screen.findByRole("button", { name: strings.desktop.signIn });
- expect(operatorClient.logout).toHaveBeenCalledWith({ accessToken: "account-token" });
+ expect(operatorClient.logout).toHaveBeenCalledWith({ accessToken: "account-token" }, { headers: { "X-Portal-Voice-Session": "1" } });
  expect(localStorage.getItem(desktopRecoveryKey)).toBeNull();
+ expect(desktopClient.open).not.toHaveBeenCalled();
+});
+
+it("allows Portal account access without a desktop and checks admissions before a later desktop open", async () => {
+ const onActive = vi.fn();
+ const user = userEvent.setup();
+ let store!: ReturnType<typeof useDesktopSession>["store"];
+ function Session({ desktop }: { desktop: boolean }) {
+   store = useDesktopSession().store;
+   return <DesktopSessionPanel accountOnly={!desktop} surface={desktop ? surface : undefined} onActive={onActive} />;
+ }
+ const view = render(<Session desktop={false} />);
+ await user.type(screen.getByLabelText(strings.desktop.email), "owner@example.test");
+ await user.type(screen.getByLabelText(strings.desktop.password), "password{Enter}");
+ await screen.findByRole("button", { name: strings.desktop.signOut });
+ expect(desktopClient.listAdmissions).not.toHaveBeenCalled();
+ expect(readDesktopRecovery()).toBeFalsy();
+ await expect(store.open(surface, true)).rejects.toThrow("Desktop admission unavailable");
+ expect(desktopClient.open).not.toHaveBeenCalled();
+ view.rerender(<Session desktop />);
+ await waitFor(() => expect(screen.getByRole("button", { name: strings.desktop.control })).toBeEnabled());
+ expect(desktopClient.listAdmissions).toHaveBeenCalledOnce();
  expect(desktopClient.open).not.toHaveBeenCalled();
 });

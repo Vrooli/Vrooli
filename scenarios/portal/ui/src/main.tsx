@@ -34,6 +34,11 @@ if (!rootEl) {
 }
 const appRoot = rootEl;
 
+if (new URLSearchParams(window.location.search).get("tvVoice") === "1") {
+  document.documentElement.classList.add("tv-voice-document");
+  document.body.classList.add("tv-voice-document");
+}
+
 const queryClient = new QueryClient();
 
 async function bootstrap() {

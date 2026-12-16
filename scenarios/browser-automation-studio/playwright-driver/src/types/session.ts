@@ -65,6 +65,7 @@ export interface SessionSpec {
   frame_scale?: 'css' | 'device';
   /** Resolved preview stream configuration admitted with the current lease. */
   frame_streaming?: {
+    stream_kind?: 'execution' | 'recording';
     url: string;
     quality?: number;
     fps?: number;
@@ -324,6 +325,7 @@ export interface SessionState {
   /** Returns a playback failure observed after session creation, if any. */
   audioPlaybackFailure?: () => string | undefined;
   context: BrowserContext;
+  readTransfers?: ReturnType<typeof import('../session/transfer-meter').monitorTransfers>;
   /** Imported and visited origins whose browser state an explicit reset must clear. */
   storageOrigins: Set<string>;
   page: Page;
@@ -471,6 +473,7 @@ export type SessionOptions = Omit<
 > & {
   frame_scale: 'css' | 'device';
   frame_streaming?: {
+    stream_kind?: 'execution' | 'recording';
     url: string;
     quality?: number;
     fps?: number;

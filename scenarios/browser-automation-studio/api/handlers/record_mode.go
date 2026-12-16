@@ -617,6 +617,7 @@ func (h *Handler) HandleDriverFrameStream(w http.ResponseWriter, r *http.Request
 	// Allocate telemetry only for accepted frames carrying timing data.
 	var collector *performance.Collector
 	var streamSessionID string
+	var hybridSessionID string
 
 	// Read binary frames from driver and broadcast to browser clients
 	for {
@@ -648,11 +649,17 @@ func (h *Handler) HandleDriverFrameStream(w http.ResponseWriter, r *http.Request
 		streamSessionID = sessionID
 		broadcastStart := time.Now()
 		if source.StreamKind == "recording" {
-			pageID, title, pageURL, accepted := h.framePageMetadata(sessionID, source)
-			if !accepted {
-				continue
+			owner, exists := h.recordModeService.GetSession(sessionID)
+			if exists && owner != nil && owner.OwnsHybridFrame(source) {
+				hybridSessionID = sessionID
+				h.wsHub.BroadcastBinaryFrame(sessionID, hybridViewerFrame(driverHeader, frameData))
+			} else {
+				pageID, title, pageURL, accepted := h.framePageMetadata(sessionID, source)
+				if !accepted {
+					continue
+				}
+				h.wsHub.BroadcastBinaryFrame(sessionID, viewerFrame(sessionID, pageID, title, pageURL, driverHeader, frameData))
 			}
-			h.wsHub.BroadcastBinaryFrame(sessionID, viewerFrame(sessionID, pageID, title, pageURL, driverHeader, frameData))
 		} else if source.StreamKind == "execution" {
 			executionID, parseErr := uuid.Parse(source.ExecutionID)
 			if parseErr != nil || source.SessionID == "" || source.LeaseID == "" || source.PageID == "" {
@@ -730,6 +737,11 @@ func (h *Handler) HandleDriverFrameStream(w http.ResponseWriter, r *http.Request
 		}
 	}
 
+	if hybridSessionID != "" {
+		if slots, ok := h.wsHub.(interface{ ClearRecordingFrames(string) }); ok {
+			slots.ClearRecordingFrames(hybridSessionID)
+		}
+	}
 	// Cleanup collector when stream disconnects
 	if collector != nil {
 		h.perfRegistry.Remove(streamSessionID)

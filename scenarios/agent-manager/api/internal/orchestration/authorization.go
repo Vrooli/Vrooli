@@ -690,6 +690,7 @@ func (o *Orchestrator) ApproveAuthorization(ctx context.Context, id uuid.UUID) (
 	if managedID != uuid.Nil && managedID != g.RunID {
 		return nil, errors.New("managed run appeared or changed after consent preparation; prepare a new request")
 	}
+	managedLease := false
 	if o.sessionBindingProofReader != nil {
 		proof, proofErr := o.sessionBindingProofReader.ReadSessionBinding(ctx, SessionBindingRequest{RunID: g.RunID, HarnessSessionID: g.HarnessSession, WebConsoleSessionID: g.WebConsoleSessionID, HarnessKind: g.HarnessKind, ProcessID: g.Binding.PID})
 		if proofErr == nil && !validSessionBindingTuple(proof, g.RunID, g.HarnessSession, g.WebConsoleSessionID, g.HarnessKind, g.Binding) {
@@ -702,6 +703,7 @@ func (o *Orchestrator) ApproveAuthorization(ctx context.Context, id uuid.UUID) (
 		// Resolve it from the same host-session lease and immutable process proof
 		// at approval time; never backfill a run that already exists.
 		g.WebConsoleSessionID = proof.WebConsoleSessionID
+		managedLease = proof.OwnerKind == "agent-manager-run" && proof.LeaseSessionID == g.HarnessSession
 	} else if g.WebConsoleSessionID != "" {
 		return nil, errors.New("authorization launcher session binding verifier is unavailable")
 	}
@@ -717,8 +719,17 @@ func (o *Orchestrator) ApproveAuthorization(ctx context.Context, id uuid.UUID) (
 		if err != nil {
 			return nil, err
 		}
-		if run == nil || run.Status.IsTerminal() || !cliutil.ProcessDescendsFrom(run.RunnerPID, g.Binding) || run.OwnerSubject != p.Subject {
-			return nil, errors.New("run is not live and bound to this owner and process")
+		if run == nil {
+			return nil, errors.New("authorization run was not found; prepare a new request")
+		}
+		if run.Status.IsTerminal() {
+			return nil, fmt.Errorf("authorization run has ended (%s); prepare a new request for a live run", run.Status)
+		}
+		if run.OwnerSubject != p.Subject {
+			return nil, errors.New("authorization run is not owned by the verified approver")
+		}
+		if !cliutil.ProcessDescendsFrom(run.RunnerPID, g.Binding) && !(managedLease && nativeGrantProcess(run, g)) {
+			return nil, errors.New("authorization process is not bound to this run")
 		}
 		if run.ParentRunID != nil {
 			return nil, errors.New("delegated runs retain their original authority; interactive grants cannot replace it")
@@ -984,6 +995,21 @@ func (o *Orchestrator) VerifyIdentityPair(ctx context.Context, baselineToken, op
 	return &IdentityPairVerifyResult{Valid: true, Operation: operation}, nil
 }
 
+// Web Console owns the interactive process and does not record a runner
+// PID on the run. A lease selector alone is insufficient. Require the exact
+// live process incarnation to carry this run's persisted baseline as well.
+func nativeGrantProcess(run *domain.Run, g *domain.AuthorizationGrant) bool {
+	if run.ID == uuid.Nil || g.RunID != run.ID || run.RunnerPID != 0 || run.ParentRunID != nil ||
+		run.ExecutionMode.Normalized() != domain.ExecutionModeInteractive || run.Status != domain.RunStatusRunning ||
+		run.IdentityTokenRevokedAt != nil || run.WebConsoleSessionID == "" || run.SessionID == "" ||
+		run.ResolvedConfig == nil || run.ResolvedConfig.RunnerType != domain.RunnerTypeCodex ||
+		g.HarnessKind != "codex" || g.HarnessSession == "" || !processHasRunIdentity(g.Binding.PID, run.IdentityTokenHash) {
+		return false
+	}
+	live, err := cliutil.ObserveProcessBinding(g.Binding.PID)
+	return err == nil && live == g.Binding
+}
+
 // pairedGrantProcess decides whether a grant's bound process belongs to the
 // baseline run. A baseline that recorded its runner pid must equal the grant's
 // bound pid. A waiting launcher attached before it reported its pid left an
@@ -995,6 +1021,9 @@ func (o *Orchestrator) VerifyIdentityPair(ctx context.Context, baselineToken, op
 func pairedGrantProcess(baselineRun, operationRun *domain.Run, grant *domain.AuthorizationGrant) bool {
 	if baselineRun.RunnerPID > 0 {
 		return grant.Binding.PID == baselineRun.RunnerPID
+	}
+	if baselineRun.ID == operationRun.ID && baselineRun.ExecutionMode.Normalized() == domain.ExecutionModeInteractive {
+		return baselineRun.IdentityTokenHash == operationRun.IdentityTokenHash && baselineRun.WebConsoleSessionID == operationRun.WebConsoleSessionID && baselineRun.SessionID == operationRun.SessionID && nativeGrantProcess(operationRun, grant)
 	}
 	session := strings.TrimSpace(baselineRun.HarnessSessionID)
 	return baselineRun.RunnerPID == 0 && session != "" &&

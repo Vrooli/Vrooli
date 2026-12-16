@@ -659,13 +659,11 @@ func (e *RunExecutor) MergedEnvVars() map[string]string {
 		RunID:         e.run.ID,
 		Config:        e.run.ResolvedConfig,
 	})
+	// Keep the run-bound browser context authoritative without a second BAS lookup.
 	for key, value := range e.sessionEnv {
-		if env == nil {
-			env = make(map[string]string)
+		if key == "BAS_BROWSER_API_URL" || key == "VROOLI_BROWSER_GRANT_RECEIPT" {
+			continue
 		}
-		env[key] = value
-	}
-	for key, value := range phases.BrowserGrantEnvVars(e.run.ID, e.run.ResolvedConfig) {
 		if env == nil {
 			env = make(map[string]string)
 		}

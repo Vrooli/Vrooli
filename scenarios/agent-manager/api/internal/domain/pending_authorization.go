@@ -46,6 +46,8 @@ type PendingAuthorizationRequest struct {
 	Kind string `json:"kind"`
 	// SessionID scopes a one-time grant to a session when present.
 	SessionID string `json:"session_id,omitempty"`
+	// WebConsoleSessionID routes review to the verified run without changing grant scope.
+	WebConsoleSessionID string `json:"web_console_session_id,omitempty"`
 	// SubjectKey is the hub subject key this ask was raised under, so the one open
 	// decision is updated rather than duplicated and can be closed by key. Empty
 	// for an ask raised before keys existed; its event bytes must not change.

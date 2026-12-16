@@ -209,9 +209,10 @@ func NewOrchestratorWithTerminalEvents(db *database.DB, hub *handlers.WebSocketH
 	}
 	extractor := structuredresult.NewGatewayExtractor(nil)
 	receiptsClient, receiptReader := newReceiptsClient(bootLog)
-	ownerIdentity := authn.NewScenarioAuthenticatorProvider(authn.JWTConfig{
-		Audience: strings.TrimSpace(os.Getenv("VROOLI_AUTH_SCENARIO_AUDIENCE")),
-	})
+	_, ownerIdentity, err := agentAuthentication(os.Getenv)
+	if err != nil {
+		return OrchestratorDependencies{}, err
+	}
 	runtimeOwnerIdentity := "agent-manager:" + uuid.NewString()
 	actionAuthorizer := watchActionAuthorizer{orchestrator: nil, owners: ownerIdentity}
 	opts := []orchestration.Option{

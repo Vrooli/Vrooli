@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, PanelsTopLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { listApplications } from "../../api/applications";
+import { isApplicationStopped, listApplications } from "../../api/applications";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -30,7 +30,7 @@ export function ApplicationTiles() {
         <Link to={`/apps/${encodeURIComponent(app.scenario)}`} aria-label={`${t(strings.appLibrary.openFullApp)}: ${app.label}`}>
           {app.iconPath ? <img src={app.iconPath} alt="" loading="lazy" /> : <span className="studio-app-tile-icon" aria-hidden="true"><PanelsTopLeft size={18} /></span>}
           <span className="studio-app-tile-copy"><strong>{app.label}</strong><span>{app.description || app.scenario}</span></span>
-          <span className="studio-app-tile-state" data-state={app.runtimeState}>{t(app.runtimeState === "running" ? strings.appLibrary.running : app.runtimeState === "stopped" ? strings.appLibrary.stopped : strings.appLibrary.unknown)}</span>
+          <span className="studio-app-tile-state" data-state={app.runtimeState}>{t(app.runtimeState === "running" ? strings.appLibrary.running : isApplicationStopped(app.runtimeState) ? strings.appLibrary.stopped : strings.appLibrary.unknown)}</span>
           <ArrowUpRight size={16} aria-hidden="true" />
         </Link>
       </li>)}

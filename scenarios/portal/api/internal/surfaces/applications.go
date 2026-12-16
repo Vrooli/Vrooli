@@ -2,15 +2,18 @@ package surfaces
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"net/http"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
-	vroolicli "github.com/vrooli/vrooli-cli-go"
+	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
+	cliv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1/cliv1connect"
 )
 
 type Application struct {
@@ -22,22 +25,62 @@ type Application struct {
 }
 
 type Applications struct {
-	Run          func(context.Context) ([]byte, error)
-	ResolveURL   func(context.Context, string, string) (string, error)
-	ResolvePort  func(context.Context, string, string) (int, error)
-	Branding     *ApplicationBranding
-	RunLifecycle func(context.Context, string, string) error
-	lifecycleMu  sync.Mutex
+	ListScenarios func(context.Context) (*cliv1.ScenarioListResponse, error)
+	ResolvePort   func(context.Context, string, string) (int, error)
+	Branding      *ApplicationBranding
+	RunLifecycle  func(context.Context, string, string) error
+	lifecycleMu   sync.Mutex
+}
+
+func projectAPIBase() string {
+	if base := strings.TrimSpace(os.Getenv("VROOLI_API_BASE_URL")); base != "" {
+		return strings.TrimRight(base, "/")
+	}
+	port := strings.TrimSpace(os.Getenv("VROOLI_API_PORT"))
+	if port == "" {
+		port = "8092"
+	}
+	return "http://127.0.0.1:" + port
 }
 
 func DefaultApplications() *Applications {
-	cli := vroolicli.New()
-	return &Applications{Run: func(ctx context.Context) ([]byte, error) {
-		return cli.Output(ctx, "scenario", "list", "--json")
-	}, ResolveURL: discovery.ResolveExternalURL, ResolvePort: discovery.ResolveScenarioPort, Branding: DefaultApplicationBranding(), RunLifecycle: func(ctx context.Context, name, action string) error {
-		_, err := cli.Output(ctx, "scenario", action, name, "--json")
-		return err
-	}}
+	client := cliv1connect.NewScenarioControlPlaneServiceClient(&http.Client{}, projectAPIBase())
+	lifecycle := func(ctx context.Context, name, action string) error {
+		var response *connect.Response[cliv1.ScenarioLifecycleResponse]
+		var err error
+		switch action {
+		case "start":
+			response, err = client.StartScenario(ctx, connect.NewRequest(&cliv1.StartScenarioRequest{Name: name}))
+		case "restart":
+			response, err = client.RestartScenario(ctx, connect.NewRequest(&cliv1.RestartScenarioRequest{Name: name}))
+		case "stop":
+			response, err = client.StopScenario(ctx, connect.NewRequest(&cliv1.StopScenarioRequest{Name: name}))
+		default:
+			return fmt.Errorf("invalid application lifecycle action")
+		}
+		if err != nil {
+			return err
+		}
+		if response == nil || response.Msg == nil || !response.Msg.GetSuccess() {
+			return fmt.Errorf("application lifecycle did not report success")
+		}
+		return nil
+	}
+	return &Applications{
+		ListScenarios: func(ctx context.Context) (*cliv1.ScenarioListResponse, error) {
+			response, err := client.ListScenarios(ctx, connect.NewRequest(&cliv1.ListScenariosRequest{}))
+			if err != nil {
+				return nil, err
+			}
+			if response == nil {
+				return nil, fmt.Errorf("empty scenario inventory response")
+			}
+			return response.Msg, nil
+		},
+		ResolvePort:  discovery.ResolveScenarioPort,
+		Branding:     DefaultApplicationBranding(),
+		RunLifecycle: lifecycle,
+	}
 }
 
 // Act only accepts an exact, currently inventoried application. The control
@@ -89,29 +132,26 @@ var scenarioName = regexp.MustCompile(`^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$`)
 func (a *Applications) List(ctx context.Context) ([]Application, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	data, err := a.Run(ctx)
-	if err != nil || len(data) > 2<<20 {
+	if a.ListScenarios == nil {
 		return nil, fmt.Errorf("application inventory unavailable")
 	}
-	var inventory struct {
-		Success   bool `json:"success"`
-		Scenarios []struct {
-			Name        string `json:"name"`
-			Description string `json:"description"`
-			Status      string `json:"status"`
-		} `json:"scenarios"`
+	inventory, err := a.ListScenarios(ctx)
+	if err != nil || inventory == nil || !inventory.GetSuccess() || len(inventory.GetScenarios()) > 512 {
+		return nil, fmt.Errorf("application inventory unavailable")
 	}
-	if err := json.Unmarshal(data, &inventory); err != nil || !inventory.Success || len(inventory.Scenarios) > 512 {
-		return nil, fmt.Errorf("invalid application inventory")
-	}
-	result := []Application{}
-	for _, item := range inventory.Scenarios {
-		if !scenarioName.MatchString(item.Name) {
+	result := make([]Application, 0, len(inventory.GetScenarios()))
+	for _, item := range inventory.GetScenarios() {
+		if item == nil || !scenarioName.MatchString(item.GetName()) {
 			continue
 		}
-		app := Application{Scenario: item.Name, Label: strings.ReplaceAll(item.Name, "-", " "), Description: item.Description, RuntimeState: item.Status}
+		app := Application{
+			Scenario:     item.GetName(),
+			Label:        strings.ReplaceAll(item.GetName(), "-", " "),
+			Description:  item.GetDescription(),
+			RuntimeState: item.GetStatus(),
+		}
 		if a.Branding != nil {
-			if brand, err := a.Branding.Metadata(ctx, item.Name); err == nil {
+			if brand, err := a.Branding.Metadata(ctx, app.Scenario); err == nil {
 				if brand.Label != "" {
 					app.Label = brand.Label
 				}
@@ -123,25 +163,82 @@ func (a *Applications) List(ctx context.Context) ([]Application, error) {
 	return result, nil
 }
 
-func (a *Applications) Resolve(ctx context.Context, name, host string) (Application, string, error) {
-	if !scenarioName.MatchString(name) {
-		return Application{}, "", fmt.Errorf("invalid application identity")
+type ApplicationRoute struct {
+	Application     Application
+	URL             string
+	Variant         string
+	ShadowAvailable bool
+}
+
+// ResolveRoute keeps the scenario slug separate from the instance used for
+// port discovery. A sibling tunnel hostname cannot encode a shadow port.
+func (a *Applications) ResolveRoute(ctx context.Context, name, host, variant string, gateway bool) (ApplicationRoute, error) {
+	var route ApplicationRoute
+	if variant != "" && variant != "auto" && variant != "live" && variant != "shadow" {
+		return route, fmt.Errorf("unknown application variant")
 	}
-	items, err := a.List(ctx)
+	app, path, err := a.ResolveGateway(ctx, name)
 	if err != nil {
-		return Application{}, "", err
+		return route, err
 	}
-	for _, item := range items {
-		if item.Scenario != name {
-			continue
+	route.Application = app
+	if gateway {
+		if variant == "shadow" {
+			return route, fmt.Errorf("gateway cannot address a shadow instance")
 		}
-		if item.RuntimeState != "running" {
-			return item, "", fmt.Errorf("application is stopped; start it through the control plane")
-		}
-		address, err := a.ResolveURL(ctx, name, host)
-		return item, address, err
+		route.URL, route.Variant = path, "live"
+		return route, nil
 	}
-	return Application{}, "", fmt.Errorf("unknown application")
+	if a.ResolvePort == nil {
+		return route, fmt.Errorf("application port discovery unavailable")
+	}
+	lookup := func(suffix string) (int, error) {
+		port, err := a.ResolvePort(ctx, name+suffix, discovery.UIPortKey)
+		if err != nil {
+			return 0, err
+		}
+		if port < 1024 || port > 65535 {
+			return 0, fmt.Errorf("invalid application UI port")
+		}
+		return port, nil
+	}
+	suffix := ""
+	if variant == "shadow" || variant == "live" {
+		suffix = "@" + variant
+	}
+	port, err := lookup(suffix)
+	if err != nil {
+		return route, err
+	}
+	route.URL = discovery.BrowserURLForHost(host, name, port)
+	if variant == "" || variant == "auto" {
+		live, liveErr := lookup("@live")
+		if liveErr == nil && live == port {
+			variant = "live"
+		} else {
+			shadow, shadowErr := lookup("@shadow")
+			if shadowErr != nil || shadow != port {
+				return route, fmt.Errorf("cannot verify selected application instance")
+			}
+			variant = "shadow"
+		}
+	}
+	route.Variant = variant
+	if strings.HasPrefix(route.URL, "https://") {
+		if variant == "shadow" {
+			return route, fmt.Errorf("tunnel cannot address a shadow instance")
+		}
+		return route, nil
+	}
+	if variant == "shadow" {
+		route.ShadowAvailable = true
+	} else {
+		probe, cancel := context.WithTimeout(ctx, 350*time.Millisecond)
+		defer cancel()
+		shadow, err := a.ResolvePort(probe, name+"@shadow", discovery.UIPortKey)
+		route.ShadowAvailable = err == nil && shadow >= 1024 && shadow <= 65535 && shadow != port
+	}
+	return route, ctx.Err()
 }
 
 // ResolveGateway keeps all browser traffic on the caller's existing Portal
@@ -177,12 +274,12 @@ func (a *Applications) ProxyTarget(ctx context.Context, name string) (map[string
 	if a.ResolvePort == nil {
 		return nil, fmt.Errorf("application port discovery unavailable")
 	}
-	ui, err := a.ResolvePort(ctx, name, discovery.UIPortKey)
+	ui, err := a.ResolvePort(ctx, name+"@live", discovery.UIPortKey)
 	if err != nil || ui < 1024 || ui > 65535 {
 		return nil, fmt.Errorf("application UI unavailable")
 	}
 	ports := map[string]int{"UI_PORT": ui}
-	if api, err := a.ResolvePort(ctx, name, "API_PORT"); err == nil && api >= 1024 && api <= 65535 {
+	if api, err := a.ResolvePort(ctx, name+"@live", "API_PORT"); err == nil && api >= 1024 && api <= 65535 {
 		ports["API_PORT"] = api
 	}
 	return map[string]any{"id": name, "scenario_name": name, "port_mappings": ports}, nil

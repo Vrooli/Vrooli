@@ -36,7 +36,9 @@ export function contextImageSource(value:unknown, id:string, expiresAt:number, b
   return {surface:{ownerScenario:surface.ownerScenario,surfaceId:surface.surfaceId,target:{ownerScenario:target.ownerScenario,resourceId:target.resourceId,hostNodeId:target.hostNodeId}},
     captureId:id,capturedAt:new Date(captured).toISOString(),displayId:source.displayId,geometryRevision:source.geometryRevision,bounds:{...bounds}};
 }
-type Bridge = { readContextImage?: () => Promise<unknown>; dismissContext?: () => Promise<Snapshot>; setShortcut?: (accelerator: string) => Promise<Snapshot>; onQuit?: (listener: (id: number) => void) => () => void; decideQuit?: (id: number, decision: "quit" | "cancel" | "background") => Promise<unknown>; get: () => Promise<Snapshot>; set: (mode: PresentationMode) => Promise<Snapshot>; subscribe?: (listener: (snapshot: Snapshot) => void) => () => void };
+type Bridge = {
+  launchApplication?: (name: string) => Promise<"accepted" | "missing" | "ambiguous" | "unavailable" | "uncertain">;
+  onShortcut?: (listener: () => void) => () => void; readContextImage?: () => Promise<unknown>; dismissContext?: () => Promise<Snapshot>; setShortcut?: (accelerator: string) => Promise<Snapshot>; onQuit?: (listener: (id: number) => void) => () => void; decideQuit?: (id: number, decision: "quit" | "cancel" | "background") => Promise<unknown>; get: () => Promise<Snapshot>; set: (mode: PresentationMode) => Promise<Snapshot>; subscribe?: (listener: (snapshot: Snapshot) => void) => () => void };
 declare global { interface Window { desktopPresentation?: Bridge } }
 type Task = { checking?: boolean; kind: "chat" | "desktop"; stop: () => void | Promise<void> };
 type State = {
@@ -224,6 +226,10 @@ export function CompanionPresentation({ children }: { children: ReactNode }) {
       </div>
     </div>}
   </Context.Provider>;
+}
+
+export function usePresentationMode() {
+  return useContext(Context)?.mode ?? "expanded";
 }
 
 export function useCompanionStop(id: string, kind: Task["kind"], active: boolean, stop: Task["stop"], checking = false) {

@@ -199,7 +199,14 @@ func (s *Service) RunAgent(ctx context.Context, policy AgentPolicy, controlID st
 		if action.GetClick().GetSelector() == "" {
 			return contracts.StepOutcome{}, sessionpermission.ErrDenied
 		}
+	case actions.ActionType_ACTION_TYPE_FOCUS:
+		if !policy.View || policy.NativeOrigin != "" || !strings.HasPrefix(action.GetFocus().GetSelector(), "@bas-field-focus:") {
+			return contracts.StepOutcome{}, sessionpermission.ErrDenied
+		}
 	case actions.ActionType_ACTION_TYPE_INPUT:
+		if strings.HasPrefix(action.GetInput().GetSelector(), "@bas-field-") && (!policy.View || policy.NativeOrigin != "") {
+			return contracts.StepOutcome{}, sessionpermission.ErrDenied
+		}
 		if action.GetInput().GetSelector() == "" || action.GetInput().GetIsSensitive() {
 			return contracts.StepOutcome{}, sessionpermission.ErrDenied
 		}

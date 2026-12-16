@@ -316,7 +316,9 @@ function navigationReadHandler(stack: boolean) {
       const query = Object.fromEntries(new URL(req.url ?? '', 'http://driver').searchParams);
       const ownedSession = recordingOwner(query, sessionId, sessionManager);
       const session = ownedSession();
-      const permissionDenied = recordingPermissionDenied(session, 'history_read');
+      const urlOnly = !stack && query.url_only === 'true';
+      const currentOnly = urlOnly || (!stack && session.spec?.permission_profile && !session.spec.permission_profile.history_read);
+      const permissionDenied = recordingPermissionDenied(session, currentOnly ? 'observe' : 'history_read');
       if (permissionDenied) {
         sendJson(res, 403, { error: { code: 'BROWSER_PERMISSION_DENIED', message: permissionDenied, kind: 'auth', retryable: false } });
         return;
@@ -333,6 +335,21 @@ function navigationReadHandler(stack: boolean) {
         }
       };
       assertCurrent();
+      if (currentOnly) {
+        // Current-page authorization needs the URL, never another history entry.
+        const url = page.url();
+        const title = urlOnly ? '' : await page.title().catch(() => '');
+        assertCurrent();
+        if (page.url() !== url || recordingPermissionDenied(ownedSession(), 'observe')) {
+          sendJson(res, 409, { error: 'PAGE_CHANGED', message: 'The current page changed during observation' });
+          return;
+        }
+        const response: NavigationStateResponse = {
+          session_id: sessionId, url, title, can_go_back: false, can_go_forward: false,
+        };
+        sendJson(res, 200, response);
+        return;
+      }
       const title = stack ? '' : await page.title().catch(() => '');
       assertCurrent();
       const history = await readBrowserHistory(page, assertCurrent);

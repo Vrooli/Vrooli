@@ -16,17 +16,6 @@
         "scenario": "browser-automation-studio",
         "app_key": "browser-automation-studio",
         "feature": {
-          "id": "browser-automation-studio.ai-navigation",
-          "gateway_roles": [
-            "browser.extract",
-            "extract.structured"
-          ]
-        }
-      },
-      {
-        "scenario": "browser-automation-studio",
-        "app_key": "browser-automation-studio",
-        "feature": {
           "id": "browser-automation-studio.ai-writing",
           "gateway_roles": [
             "write.default"
@@ -6748,6 +6737,35 @@
               "observed_at": "2026-12-08",
               "sample_count": 1
             }
+          },
+          "write.human.local": {
+            "model": "amkemma-write:3.3-q4",
+            "fallbacks": [
+              "gemma4:12b",
+              "qwen3.5:9b",
+              "qwen3.5:4b"
+            ],
+            "required_capabilities": [
+              "generate",
+              "chat"
+            ],
+            "description": "Local human-voice writing role for reader-facing English short-form prose when the hosted Prose lane is unavailable or local-first is preferred: emails, posts, social copy, marketing drafts and rewrites. Primary is AMKemma 3.3 Write (Apache-2.0); general local prose fallbacks remain available.",
+            "preference": 72,
+            "sampling_defaults": {
+              "temperature": 0.8,
+              "top_p": 0.95
+            },
+            "sampling_support": {
+              "temperature": "honored"
+            },
+            "max_tokens": 4096,
+            "provenance": {
+              "source_kind": "manual_policy",
+              "confidence": "medium",
+              "source": "https://huggingface.co/amkkk/AMKemma-3.3-Write revision ed759ac40a16ac99a118bbcad0b46d5661278d46; model card recommends thinking off, temperature 0.8, top_p 0.95, top_k 50, repetition penalty 1.0",
+              "observed_at": "2026-12-15",
+              "sample_count": 0
+            }
           }
         },
         "models": {
@@ -8571,6 +8589,103 @@
               "source": "ollama /api/tags",
               "observed_at": "2026-12-08"
             }
+          },
+          "amkemma-write:3.3-q4": {
+            "family": "gemma4",
+            "tags": [
+              "3.3",
+              "write",
+              "q4_k_m"
+            ],
+            "capabilities": [
+              "generate",
+              "chat"
+            ],
+            "modalities": {
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "context_window_tokens": 16384,
+            "disk_size_gb_estimate": 3.43,
+            "ram_gb_estimate": 6.5,
+            "vram_gb_estimate": 5.5,
+            "default_eligible": true,
+            "use_case_notes": "AMKemma 3.3 Write (Apache-2.0), a Gemma 4 E2B-based weight-space-programmed local writing model, Q4_K_M GGUF (3.43 GB). Local human-voice drafting and rewriting: short emails, posts, marketing copy and rewrites. Thinking off; recommended sampling temperature 0.8, top_p 0.95, top_k 50. The model card's benchmark tables describe BF16 weights, not this Q4_K_M file.",
+            "caveats": [
+              "Model-card benchmark tables are BF16 evaluations, not this Q4_K_M GGUF; verify local outputs before production use.",
+              "Writing/rewriting model, not a general agent: do not use for tools, long-form reasoning or non-English work without measurement."
+            ],
+            "provenance": {
+              "identity": {
+                "source_kind": "manual_policy",
+                "confidence": "medium",
+                "source": "https://huggingface.co/amkkk/AMKemma-3.3-Write at revision ed759ac40a16ac99a118bbcad0b46d5661278d46; Q4_K_M GGUF size 3,427,879,936 bytes",
+                "observed_at": "2026-12-15",
+                "sample_count": 0
+              },
+              "modalities": {
+                "source_kind": "manual_policy",
+                "confidence": "medium",
+                "source": "https://huggingface.co/amkkk/AMKemma-3.3-Write config.json and README (text-only writing/rewriting; model card gives GGUF llama.cpp instructions)",
+                "observed_at": "2026-12-15",
+                "sample_count": 0
+              },
+              "capacity_estimates": {
+                "source_kind": "static_estimate",
+                "confidence": "medium",
+                "source": "Q4_K_M GGUF 3.43 GB; local 16k context budget pending measured profile ingestion",
+                "observed_at": "2026-12-15",
+                "sample_count": 0
+              }
+            },
+            "rights": {
+              "artifact_id": "registry.ollama.ai/library/amkemma-write:3.3-q4",
+              "classification": "unrestricted",
+              "evidence": {
+                "observed_at": "2026-12-16",
+                "revision": "ed759ac40a16ac99a118bbcad0b46d5661278d46",
+                "sha256": "",
+                "url": "https://huggingface.co/amkkk/AMKemma-3.3-Write/blob/ed759ac40a16ac99a118bbcad0b46d5661278d46/LICENSE.txt"
+              },
+              "license_id": "Apache-2.0",
+              "lineage": [
+                {
+                  "kind": "upstream_model",
+                  "identity": "amkkk/AMKemma-3.3-Write",
+                  "revision": "ed759ac40a16ac99a118bbcad0b46d5661278d46"
+                },
+                {
+                  "kind": "upstream_model",
+                  "identity": "google/gemma-4-E2B-it",
+                  "revision": "3e22461f65e89153144f8adb70e3b8c2cc9845a7"
+                }
+              ],
+              "obligations": [
+                "retain the supplied Apache License 2.0 text and any supplied NOTICE when redistributing the artifact"
+              ],
+              "review_triggers": [
+                "license_source_revision_changed",
+                "artifact_revision_changed",
+                "business_context_changed",
+                "use_changed"
+              ],
+              "revision": "ollama-manifest:sha256:4727f82992011f36b5b6dbd794f1b63432f3b6e5383cb792de7351efe4e86532",
+              "sha256": "4727f82992011f36b5b6dbd794f1b63432f3b6e5383cb792de7351efe4e86532"
+            },
+            "runtime_identity": {
+              "provider": "ollama",
+              "model": "amkemma-write:3.3-q4",
+              "artifact_id": "registry.ollama.ai/library/amkemma-write:3.3-q4",
+              "artifact_revision": "ollama-manifest:sha256:4727f82992011f36b5b6dbd794f1b63432f3b6e5383cb792de7351efe4e86532",
+              "digest_kind": "ollama_model_contents",
+              "digest": "4727f82992011f36b5b6dbd794f1b63432f3b6e5383cb792de7351efe4e86532",
+              "source": "ollama /api/tags",
+              "observed_at": "2026-12-16"
+            }
           }
         },
         "constraints": {
@@ -8590,6 +8705,7 @@
             "code.local",
             "vision.default",
             "write.default",
+            "write.human.local",
             "chat.uncensored"
           ],
           "direct_model_exception_required_fields": [
@@ -13910,8 +14026,18 @@
             "resource_role": "write.human"
           },
           {
+            "provider": "ollama",
+            "reason": "Local-first writing lane: the measured stronger local writer serves reader-facing short-form drafts on this host before hosted fallbacks. The concrete model stays an Ollama policy decision.",
+            "resource_role": "write.default"
+          },
+          {
+            "provider": "ollama",
+            "reason": "Specialized local human-voice writer kept as an explicit fallback while it matures; review evidence showed its Q4 output failing multi-part instruction following, so it no longer leads the local-first lane.",
+            "resource_role": "write.human.local"
+          },
+          {
             "provider": "openrouter",
-            "reason": "General hosted prose fallback when Prose has no credential, no access, or no capacity.",
+            "reason": "General hosted prose fallback when local and Prose routes are unavailable.",
             "resource_role": "write.default"
           },
           {
@@ -13923,14 +14049,9 @@
             "provider": "lpbs",
             "reason": "Subscription-backed metered fallback when local and operator BYOK routes are unavailable.",
             "resource_role": "write.default"
-          },
-          {
-            "provider": "ollama",
-            "reason": "Local last resort for a host that keeps all reader-facing text on the machine.",
-            "resource_role": "write.default"
           }
         ],
-        "description": "Human-voice prose for reader-facing short-form writing: emails, posts, social copy, marketing drafts, and rewrites. Prose is first because it is trained for writing that reads like a person wrote it; the general hosted and local prose rungs remain fallbacks when the provider or key is unavailable. Not for long-form fiction, non-English work, tools, or technical argument where a reasoning model is the binding constraint.",
+        "description": "Human-voice prose for reader-facing short-form writing: emails, posts, social copy, marketing drafts, and rewrites. On a local-first host the measured stronger local writer is preferred automatically when installed and within capacity; the specialized local human-voice model remains a fallback while it matures. Prose remains the hosted specialist candidate for remote-only profiles, with hosted general prose fallbacks behind it. Not for long-form fiction, non-English work, tools, or technical argument where a reasoning model is the binding constraint.",
         "sampling": {
           "overridable": true,
           "temperature": 1

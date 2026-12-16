@@ -914,8 +914,18 @@
           "resource_role": "write.human"
         },
         {
+          "provider": "ollama",
+          "reason": "Local-first writing lane: the measured stronger local writer serves reader-facing short-form drafts on this host before hosted fallbacks. The concrete model stays an Ollama policy decision.",
+          "resource_role": "write.default"
+        },
+        {
+          "provider": "ollama",
+          "reason": "Specialized local human-voice writer kept as an explicit fallback while it matures; review evidence showed its Q4 output failing multi-part instruction following, so it no longer leads the local-first lane.",
+          "resource_role": "write.human.local"
+        },
+        {
           "provider": "openrouter",
-          "reason": "General hosted prose fallback when Prose has no credential, no access, or no capacity.",
+          "reason": "General hosted prose fallback when local and Prose routes are unavailable.",
           "resource_role": "write.default"
         },
         {
@@ -927,14 +937,9 @@
           "provider": "lpbs",
           "reason": "Subscription-backed metered fallback when local and operator BYOK routes are unavailable.",
           "resource_role": "write.default"
-        },
-        {
-          "provider": "ollama",
-          "reason": "Local last resort for a host that keeps all reader-facing text on the machine.",
-          "resource_role": "write.default"
         }
       ],
-      "description": "Human-voice prose for reader-facing short-form writing: emails, posts, social copy, marketing drafts, and rewrites. Prose is first because it is trained for writing that reads like a person wrote it; the general hosted and local prose rungs remain fallbacks when the provider or key is unavailable. Not for long-form fiction, non-English work, tools, or technical argument where a reasoning model is the binding constraint.",
+      "description": "Human-voice prose for reader-facing short-form writing: emails, posts, social copy, marketing drafts, and rewrites. On a local-first host the measured stronger local writer is preferred automatically when installed and within capacity; the specialized local human-voice model remains a fallback while it matures. Prose remains the hosted specialist candidate for remote-only profiles, with hosted general prose fallbacks behind it. Not for long-form fiction, non-English work, tools, or technical argument where a reasoning model is the binding constraint.",
       "sampling": {
         "overridable": true,
         "temperature": 1

@@ -123,6 +123,7 @@ type Service interface {
 	// is the lifecycle's shared binding seam; callers never provide an audience
 	// tag per scenario.
 	GetAuthenticationBinding(ctx context.Context, scenario, hostname string) (AccessRuntimeBinding, error)
+	PreviewLeaseBinding(ctx context.Context, scenario string) (AccessRuntimeBinding, error)
 }
 
 // DerivedCredentialBootstrapper is an optional lifecycle seam for the
@@ -1324,6 +1325,16 @@ func (s *service) GetAccessStatus(ctx context.Context) (AccessStatus, error) {
 // Tunnel Manager, so lifecycle callers identify a scenario rather than
 // carrying a hostname/audience configuration for every application.
 func (s *service) GetAuthenticationBinding(ctx context.Context, scenario, hostname string) (AccessRuntimeBinding, error) {
+	return s.authenticationBinding(ctx, scenario, hostname, false)
+}
+
+// PreviewLeaseBinding verifies a prospective hostname without granting a lease.
+// Expose selects by scenario, so an ambiguous route must never pass this check.
+func (s *service) PreviewLeaseBinding(ctx context.Context, scenario string) (AccessRuntimeBinding, error) {
+	return s.authenticationBinding(ctx, scenario, "", true)
+}
+
+func (s *service) authenticationBinding(ctx context.Context, scenario, hostname string, preview bool) (AccessRuntimeBinding, error) {
 	scenario = strings.TrimSpace(scenario)
 	hostname = strings.TrimSpace(strings.ToLower(hostname))
 	if scenario == "" && hostname == "" {
@@ -1342,7 +1353,10 @@ func (s *service) GetAuthenticationBinding(ctx context.Context, scenario, hostna
 	var matched string
 	count := 0
 	for _, route := range routes {
-		if !route.Enabled || route.Source == manifest.SourceExternal {
+		if preview && route.Scenario == scenario && (route.Source == manifest.SourceExternal || (!route.Enabled && route.Tier != manifest.TierLeased)) {
+			return AccessRuntimeBinding{}, ErrInvalidConfig{Field: "route", Reason: "only managed leased routes can be previewed before activation"}
+		}
+		if (!route.Enabled && !preview) || route.Source == manifest.SourceExternal {
 			continue
 		}
 		routeHost := strings.ToLower(extractHostname(route.PublicURL()))

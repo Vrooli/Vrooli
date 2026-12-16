@@ -324,3 +324,13 @@ func TestHTTPFrameSourceAdmission(t *testing.T) {
 		})
 	}
 }
+
+func TestHybridViewerFrame(t *testing.T) {
+	w, h := 640, 480
+	source := &driver.FrameSource{SessionID: "s", ExecutionID: "private", LeaseID: "private", PageID: "private", InputSource: "e4277e56ed6bb92f8a5fa0445f1d3fd9"}
+	jpeg := testJPEG(t)
+	packet := hybridViewerFrame(&driverFrameHeader{Source: source, frameViewport: frameViewport{&w, &h}, CapturedAt: time.Unix(0, 0).UTC()}, jpeg)
+	end := 4 + binary.BigEndian.Uint32(packet)
+	require.JSONEq(t, `{"version":1,"session_id":"s","viewport_width":640,"viewport_height":480,"input_source":"e4277e56ed6bb92f8a5fa0445f1d3fd9","captured_at":"1970-01-01T00:00:00Z"}`, string(packet[4:end]))
+	require.Equal(t, jpeg, packet[end:])
+}

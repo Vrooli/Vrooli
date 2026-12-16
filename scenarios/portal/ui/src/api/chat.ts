@@ -178,3 +178,9 @@ export async function stopPortalAgentRun(chatId: string, messageId: string,acces
 export async function listPortalAgentAdmissions(pageToken = "",access?:ChatAccess) {
   const inputMessage={ pageToken, pageSize: 50 };const request=options(access);const response=request?await messageClient.listAgentAdmissions(inputMessage,request):await messageClient.listAgentAdmissions(inputMessage);checkChatAccess(access);return response;
 }
+
+export async function updatePortalChatModel(id: string, model: string, access?: ChatAccess) {
+  const response = await chatClient.updateChat({ id, model, hasModel: true }, options(access));
+  checkChatAccess(access);
+  if (response.chat?.model !== model) throw new Error("Chat model was not saved");
+}

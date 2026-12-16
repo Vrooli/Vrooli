@@ -1,6 +1,42 @@
 {
   "schemaVersion": 1,
   "selectors": {
+    "appLibrary.viewerDirectOpen": {
+      "testId": "scenario-viewer-direct-open",
+      "selector": "[data-testid=\"scenario-viewer-direct-open\"]"
+    },
+    "appLibrary.viewerFullscreen": {
+      "testId": "scenario-viewer-fullscreen",
+      "selector": "[data-testid=\"scenario-viewer-fullscreen\"]"
+    },
+    "appLibrary.viewerInspect": {
+      "testId": "scenario-viewer-inspect",
+      "selector": "[data-testid=\"scenario-viewer-inspect\"]"
+    },
+    "appLibrary.viewerInspectResult": {
+      "testId": "scenario-viewer-inspect-result",
+      "selector": "[data-testid=\"scenario-viewer-inspect-result\"]"
+    },
+    "appLibrary.viewerLogs": {
+      "testId": "scenario-viewer-logs",
+      "selector": "[data-testid=\"scenario-viewer-logs\"]"
+    },
+    "appLibrary.viewerPin": {
+      "testId": "scenario-viewer-pin",
+      "selector": "[data-testid=\"scenario-viewer-pin\"]"
+    },
+    "appLibrary.viewerReport": {
+      "testId": "scenario-viewer-report",
+      "selector": "[data-testid=\"scenario-viewer-report\"]"
+    },
+    "appLibrary.viewerSwarmFix": {
+      "testId": "scenario-viewer-swarm-fix",
+      "selector": "[data-testid=\"scenario-viewer-swarm-fix\"]"
+    },
+    "appLibrary.viewerVariant": {
+      "testId": "scenario-viewer-variant",
+      "selector": "[data-testid=\"scenario-viewer-variant\"]"
+    },
     "app.title": {
       "testId": "app-title",
       "selector": "[data-testid=\"app-title\"]"
@@ -345,7 +381,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "a86dcb2275ded483acf76c320914cb0f46616c5b67535e607f230168344b5f13",
-    "ui/src/consts/selectors.ts": "67398c6c5564d6038dc8f6add9a32cf542bd8e0363805c44a5d0acb2796170fb",
+    "ui/src/consts/selectors.ts": "b6b61d23cb830029a2072a81b05d4593821a1fa1c97a225f49d68b6fe095c5da",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

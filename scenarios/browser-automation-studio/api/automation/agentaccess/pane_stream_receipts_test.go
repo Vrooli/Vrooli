@@ -132,3 +132,155 @@ func TestPaneReceiptRouteRequiresDedicatedIssuerRole(t *testing.T) {
 		t.Fatalf("dedicated issuer should read only an empty safe candidate list: status=%d body=%s", res.Code, res.Body.String())
 	}
 }
+
+func TestPrivatePaneReceiptRoutes(t *testing.T) {
+	handler := PrivatePaneReceiptHandler(NewPaneStreamReceiptAuthority(&Broker{}))
+	const base = "/api/v1/browser/internal/pane-stream-receipts"
+	for _, tc := range []struct {
+		method, path, body string
+		status             int
+	}{
+		{"POST", base + "/list", `{"run_id":"` + uuid.NewString() + `","grant_receipt":"grant","profile_id":"profile"}`, http.StatusOK},
+		{"POST", base + "/issue", "{}", http.StatusBadRequest},
+		{"GET", base + "/list", "", http.StatusMethodNotAllowed},
+		{"POST", base + "/revoke", "", http.StatusNotFound},
+		{"POST", "/browser/internal/pane-stream-receipts/list", "", http.StatusNotFound},
+	} {
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body)))
+		if res.Code != tc.status {
+			t.Errorf("%s %s got %d want %d", tc.method, tc.path, res.Code, tc.status)
+		}
+	}
+}
+
+func TestHumanPaneExcludesAgentUntilReturnOrExpiry(t *testing.T) {
+	e := &entry{sessionID: "a", humanControlUntil: time.Now().Add(time.Minute)}
+	b := &Broker{entries: map[string]*entry{"a": e}}
+	if err := b.lockEntry(e); err == nil {
+		t.Fatal("agent entered during human input")
+	}
+	if err := b.lockStreamEntry(e); err != nil {
+		t.Fatal(err)
+	}
+	e.humanControlUntil = time.Now().Add(-time.Second)
+	e.opMu.Unlock()
+	if err := b.lockEntry(e); err != nil {
+		t.Fatal(err)
+	}
+	e.opMu.Unlock()
+}
+
+type paneTestCookies struct{}
+
+func (paneTestCookies) RevokeSessionStreamCookie(string) {}
+func (paneTestCookies) IssueSessionStreamCookieRole(string, string, string, string, time.Time) (string, string, error) {
+	return "stream", "test", nil
+}
+
+func TestPaneCookieRotationExcludesOnlyControllingSession(t *testing.T) {
+	b, _, infos, _, callers := newCrossRunHarness(t, string(sessionpermission.BackendManaged))
+	authority := NewPaneStreamReceiptAuthority(b)
+	b.SetStreamAuthority(authority, paneTestCookies{})
+	e := b.entries[infos["A"].SessionID]
+	ctx := crossRunContext(callers["A"], e.permissionRef)
+	rotate := func(role StreamRole) {
+		receipt, _, err := authority.IssueBrowserPaneReceipt(ctx, uuid.MustParse(strings.TrimPrefix(e.callerID, "run:")), e.grantReceipt, e.profile.ProfileID, e.sessionID, string(role))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = b.IssueStreamCookie(ctx, e.sessionID, receipt, role); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rotate(StreamControl)
+	if _, err := b.Observe(ctx, e.sessionID, ObserveRequest{}); err == nil || !strings.Contains(err.Error(), "human control") {
+		t.Fatalf("agent observation during control: %v", err)
+	}
+	if _, handled, err := b.ForwardControlInput(e.sessionID, []byte("{}")); !handled || err == nil || !strings.Contains(err.Error(), "trusted caller identity unavailable") {
+		t.Fatalf("human input must reach the fixture's independent caller check: %v", err)
+	}
+	if _, err := b.Observe(crossRunContext(callers["B"], "profile:B"), infos["B"].SessionID, ObserveRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	rotate(StreamObserve)
+	if _, err := b.Observe(ctx, e.sessionID, ObserveRequest{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPanePairingRotatesOnlyNewestPendingCode(t *testing.T) {
+	id := uuid.New()
+	now := time.Now()
+	pending := func(offset time.Duration) *entry {
+		return &entry{backend: "user_attached", runID: id.String(), callerID: "run:" + id.String(), grantReceipt: "grant", permissionRef: "tab", profile: sessionpermission.Profile{ProfileID: "tab", View: true}, openedAt: now.Add(offset), pairingExpires: now.Add(time.Minute), pairingCodeHash: "old"}
+	}
+	older, current, paired, expired := pending(-time.Minute), pending(0), pending(time.Second), pending(time.Second)
+	paired.pairingConsumed = true
+	expired.pairingExpires = now
+	b := &Broker{pairingEnabled: true, bridgeOrigin: "http://127.0.0.1:5000", entries: map[string]*entry{"a": older, "b": current, "c": paired, "d": expired}}
+	a := NewPaneStreamReceiptAuthority(b)
+	for _, args := range []struct {
+		id             uuid.UUID
+		grant, profile string
+	}{{uuid.New(), "grant", "tab"}, {id, "other", "tab"}, {id, "grant", "other"}} {
+		if _, err := a.rotatePendingPairing(args.id, args.grant, args.profile); err == nil {
+			t.Fatal("wrong selector accepted")
+		}
+	}
+	previous := "old"
+	for i := 0; i < 2; i++ {
+		res, err := a.rotatePendingPairing(id, "grant", "tab")
+		if err != nil || res["expires_at"] != now.Add(time.Minute) || current.pairingCodeHash == previous || current.pairingCodeHash != bridgeDigest(res["pairing_code"].(string)) {
+			t.Fatal("rotation failed")
+		}
+		previous = current.pairingCodeHash
+	}
+	if older.pairingCodeHash != "old" || paired.pairingCodeHash != "old" || expired.pairingCodeHash != "old" {
+		t.Fatal("unrelated code rotated")
+	}
+	current.pairingConsumed = true
+	older.revoking.Store(true)
+	if _, err := a.rotatePendingPairing(id, "grant", "tab"); err == nil {
+		t.Fatal("accepted inactive request")
+	}
+}
+
+type paneOpenResolver struct {
+	t      *testing.T
+	caller string
+}
+
+func (r paneOpenResolver) ResolveBrowserOpen(ctx context.Context) (TrustedBrowserOpenContext, error) {
+	c, err := credentialsFromContext(ctx)
+	if err != nil || ctx.Value(selectedTabRequest{}) != true || c.identityToken != "signed:"+r.caller || c.grantReceipt != "grant:"+r.caller {
+		r.t.Fatal("wrong managed credentials")
+	}
+	return TrustedBrowserOpenContext{RunID: strings.TrimPrefix(r.caller, "run:"), CallerID: r.caller, GrantReceipt: c.grantReceipt, IdentityToken: c.identityToken, PermissionRef: "tab"}, nil
+}
+
+func TestPanePairingOpensWithLiveManagedCredentials(t *testing.T) {
+	b, _, _, _, callers := newCrossRunHarness(t, "managed")
+	b.bridgeOrigin = "http://127.0.0.1:5000"
+	b.pairingEnabled = true
+	b.tabConsentIssuer = &bridgeConsentRecorder{}
+	b.SetTrustedOpenContextResolver(paneOpenResolver{t, callers["A"]})
+	profiles := b.profiles.(*crossRunProfileResolver)
+	profile := sessionpermission.Profile{ID: "tab", ProfileID: "tab", ProfileMode: "user_attached", View: true, Control: true, Approval: sessionpermission.ApprovalNone, Effect: sessionpermission.EffectAct, URLAllow: []string{"https://safe.test/*"}}
+	policy, err := sessionpermission.New(profile, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profiles.rows["tab"], profiles.policies["tab"] = profile, policy
+	a := NewPaneStreamReceiptAuthority(b)
+	id := uuid.MustParse(strings.TrimPrefix(callers["A"], "run:"))
+	if _, err := a.pairSelectedTab(context.Background(), id, "grant:"+callers["B"], "tab"); err == nil {
+		t.Fatal("accepted foreign grant")
+	}
+	for i := 0; i < 2; i++ {
+		result, err := a.pairSelectedTab(context.Background(), id, "grant:"+callers["A"], "tab")
+		if err != nil || result["pairing_code"] == "" || len(b.entries) != 3 {
+			t.Fatal("expected one pending request", err)
+		}
+	}
+}

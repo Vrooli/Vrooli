@@ -473,11 +473,18 @@ func (s *Session) authorizeActionRequestForPage(ctx context.Context, request ses
 		if expectedPageID == "" {
 			expectedPageID = s.currentDriverPageID()
 		}
-		state, err := s.client.GetNavigationState(ctx, s.id, s.executionID, s.leaseID, expectedPageID)
+		if request.Kind == "input" {
+			currentURL, err = s.client.GetInputURL(ctx, s.id, s.executionID, s.leaseID, expectedPageID)
+		} else {
+			var state *driver.NavigationStateResponse
+			state, err = s.client.GetNavigationState(ctx, s.id, s.executionID, s.leaseID, expectedPageID)
+			if err == nil {
+				currentURL = state.URL
+			}
+		}
 		if err != nil {
 			return fmt.Errorf("resolve current browser URL before authorization: %w", err)
 		}
-		currentURL = state.URL
 	}
 	return authorizer.Authorize(ctx, sessionpermission.ActionRequest{
 		SessionID: s.id, LeaseID: s.leaseID, OwnerID: s.executionID,
@@ -979,4 +986,15 @@ func (s *Session) ReportFrame(frame *FrameInfo) {
 	if s.recording != nil && s.recording.OnFrame != nil {
 		s.recording.OnFrame(s.id, frame)
 	}
+}
+
+// OwnsHybridFrame checks the driver's active page without requiring a recording page tracker.
+func (s *Session) OwnsHybridFrame(source *driver.FrameSource) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.mode == ModeHybrid && s.terminal == nil && source != nil &&
+		source.StreamKind == "recording" && source.SessionID == s.id &&
+		source.ExecutionID != "" && source.ExecutionID == s.executionID &&
+		source.LeaseID != "" && source.LeaseID == s.leaseID &&
+		source.PageID != "" && source.PageID == s.activeDriverPageID
 }

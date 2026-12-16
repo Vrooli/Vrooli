@@ -50,6 +50,7 @@ func NewBrowserEvidenceTokenVerifier() authn.TokenVerifier {
 }
 
 type BrowserEvidenceObservation struct {
+	Mode           string                  `json:"mode,omitempty"`
 	Kind           string                  `json:"kind"`
 	SessionID      string                  `json:"session_id"`
 	State          string                  `json:"state"`
@@ -106,6 +107,9 @@ func (b *Broker) issueClosedEvidenceProof(e *entry, now time.Time) error {
 		Kind: "session", SessionID: e.sessionID, State: "closed",
 		SessionMinutes: minutes, Actions: e.evidenceActions, Bytes: e.evidenceBytes,
 		Runtime: e.runtimeEvidence,
+	}
+	if e.backend == "user_attached" {
+		observation.Mode = "user-attached"
 	}
 	proof := &closedBrowserEvidenceProof{
 		Reference: reference, RunID: runID, GrantReceipt: e.grantReceipt,

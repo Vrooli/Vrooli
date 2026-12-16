@@ -88,6 +88,25 @@ describe('handleSessionRun', () => {
     } as never);
   });
 
+  it.each([
+    ['click', '@bas-field-focus:e123', {}],
+    ['focus', '@bas-field-focus:#fake', {}],
+    ['input', '@bas-field-dictate:e123', { submit: true }],
+    ['input', '@bas-field-dictate:e123', { clearFirst: true }],
+    ['input', '@bas-field-dictate:e123', { isSensitive: true }],
+  ] as const)('rejects unsafe field operation %s %s %j', async (kind, selector, flags) => {
+    const session = buildSession();
+    Object.assign(session.spec, { permission_profile: { control: true } });
+    mockValidateInstruction.mockReturnValue({
+      valid: true, instruction: createTypedInstruction(kind, { selector, value: 'private', ...flags }),
+    } as never);
+    const run = request(buildSessionManager(session));
+    await run.done;
+    expect(run.res.statusCode).toBe(403);
+    expect(mockExecuteInstruction).not.toHaveBeenCalled();
+    expect(session.instructionCount).toBe(0);
+  });
+
   it('resolves a short-lived opaque accessibility reference inside its exact leased session', async () => {
     const session = buildSession();
     session.pageBindings.getId = () => 'page-1';

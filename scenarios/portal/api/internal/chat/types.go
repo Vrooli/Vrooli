@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	DefaultModel        = "anthropic/claude-3.5-sonnet"
+	DefaultModel        = "gateway/local"
 	DefaultAgentHarness = AgentHarnessClaudeCode
 )
 

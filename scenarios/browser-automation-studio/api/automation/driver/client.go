@@ -730,18 +730,28 @@ func (c *Client) NavigateHistory(ctx context.Context, sessionID, executionID, le
 }
 
 // readNavigation attributes browser observations to the admitted lease and page.
-func (c *Client) readNavigation(ctx context.Context, sessionID, executionID, leaseID, expectedPageID, kind string, response any) error {
+func (c *Client) readNavigation(ctx context.Context, sessionID, executionID, leaseID, expectedPageID, kind string, urlOnly bool, response any) error {
 	if strings.TrimSpace(executionID) == "" || strings.TrimSpace(leaseID) == "" || strings.TrimSpace(expectedPageID) == "" {
 		return errors.New("navigation read requires execution ID, lease ID and page ID")
 	}
 	query := url.Values{"execution_id": {executionID}, "lease_id": {leaseID}, "expected_page_id": {expectedPageID}}
+	if urlOnly {
+		query.Set("url_only", "true")
+	}
 	return c.get(ctx, fmt.Sprintf("/session/%s/record/navigation-%s?%s", url.PathEscape(sessionID), kind, query.Encode()), response)
+}
+
+// GetInputURL checks the live page without asking the renderer for title or history.
+func (c *Client) GetInputURL(ctx context.Context, sessionID, executionID, leaseID, expectedPageID string) (string, error) {
+	var resp NavigationStateResponse
+	err := c.readNavigation(ctx, sessionID, executionID, leaseID, expectedPageID, "state", true, &resp)
+	return resp.URL, err
 }
 
 // GetNavigationState retrieves the current navigation state (recording mode).
 func (c *Client) GetNavigationState(ctx context.Context, sessionID, executionID, leaseID, expectedPageID string) (*NavigationStateResponse, error) {
 	var resp NavigationStateResponse
-	if err := c.readNavigation(ctx, sessionID, executionID, leaseID, expectedPageID, "state", &resp); err != nil {
+	if err := c.readNavigation(ctx, sessionID, executionID, leaseID, expectedPageID, "state", false, &resp); err != nil {
 		return nil, err
 	}
 	return &resp, nil
@@ -750,7 +760,7 @@ func (c *Client) GetNavigationState(ctx context.Context, sessionID, executionID,
 // GetNavigationStack retrieves the navigation history stack for back/forward popup.
 func (c *Client) GetNavigationStack(ctx context.Context, sessionID, executionID, leaseID, expectedPageID string) (*NavigationStackResponse, error) {
 	var resp NavigationStackResponse
-	if err := c.readNavigation(ctx, sessionID, executionID, leaseID, expectedPageID, "stack", &resp); err != nil {
+	if err := c.readNavigation(ctx, sessionID, executionID, leaseID, expectedPageID, "stack", false, &resp); err != nil {
 		return nil, err
 	}
 	return &resp, nil

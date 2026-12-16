@@ -176,7 +176,8 @@ async function addOpaqueReferences(
     if (backendNodeId != null && node.role && actionableRoles.has(node.role.toLowerCase())) {
       const info = domInfo.get(backendNodeId);
       const selector = await uniqueSelector(page, info);
-      if (selector) {
+      // Selectorless fields are usable only through the strict field route.
+      if (selector || (node.name && ['textbox', 'searchbox'].includes(node.role))) {
         const ref = `e${BigInt(`0x${randomBytes(16).toString('hex')}`).toString()}`;
         node.ref = ref;
         targets.set(ref, { selector, role: node.role, name: node.name });

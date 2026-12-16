@@ -260,7 +260,7 @@ export async function handleSessionStart(
           const session = provider.getSession(sessionId);
           startFrameStreaming(sessionId, provider, {
             streamUrl: frameStreaming.url,
-            streamKind: 'execution',
+            streamKind: frameStreaming.stream_kind === 'recording' ? 'recording' : 'execution',
             quality: frameStreaming.quality,
             fps: frameStreaming.fps,
             scale: session.spec.frame_scale!,

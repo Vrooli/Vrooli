@@ -334,3 +334,67 @@ func TestSubstrateLaunch_ClaudeWaitsForCurrentActiveGoalBeforePrompt(t *testing.
 		t.Fatalf("Claude prompt submissions = %d, want 1 after marker", fs.sendPrompts)
 	}
 }
+
+func (s *goalInstallSessions) SendPromptForNativeOwner(ctx context.Context, sessionID, threadID, owner, prompt, source string) (webconsole.PromptSubmission, error) {
+	if owner != "fixture-generation" || threadID != "native-thread-goal" {
+		return webconsole.PromptSubmission{}, errors.New("wrong native owner")
+	}
+	return s.SendPrompt(ctx, sessionID, prompt, source)
+}
+
+func TestCarryRecoveredGoalRequiresConfirmedEmptyThread(t *testing.T) {
+	p := LaunchParams{FreshRecovery: true, NativeGoalOrigin: webconsole.NativeGoalAutomatic, PromptCarriedFallback: "task and completion criteria"}
+	idle := webconsole.NativeAgentObservation{State: webconsole.NativeAgentIdle, GoalAvailable: true}
+	if !carryRecoveredGoal(p, idle) {
+		t.Fatal("missing recovery instructions")
+	}
+	for _, state := range []webconsole.NativeAgentObservation{
+		{State: webconsole.NativeAgentBusy, GoalAvailable: true},
+		{State: webconsole.NativeAgentIdle, GoalAvailable: true, ActiveTurnID: "other"},
+		{State: webconsole.NativeAgentIdle, GoalAvailable: true, HasGoal: true},
+		{State: webconsole.NativeAgentIdle},
+	} {
+		if carryRecoveredGoal(p, state) {
+			t.Errorf("unsafe recovery on %+v", state)
+		}
+	}
+	for _, change := range []func(*LaunchParams){
+		func(q *LaunchParams) { q.FreshRecovery = false },
+		func(q *LaunchParams) { q.ManagedResearchReview = true },
+		func(q *LaunchParams) { q.PromptCarriedFallback = " " },
+		func(q *LaunchParams) { q.NativeGoalOrigin = webconsole.NativeGoalUserDirected },
+	} {
+		q := p
+		change(&q)
+		if carryRecoveredGoal(q, idle) {
+			t.Error("unexpected fallback")
+		}
+	}
+}
+
+type emptyGoalOwner struct {
+	*goalInstallSessions
+	dir, delivered string
+}
+
+func (s *emptyGoalOwner) ObserveNativeAgent(context.Context, string, string) (webconsole.NativeAgentObservation, error) {
+	return webconsole.NativeAgentObservation{State: webconsole.NativeAgentIdle, Generation: "fixture-generation", GoalAvailable: true}, nil
+}
+func (s *emptyGoalOwner) SendPromptForNativeOwner(ctx context.Context, id, thread, owner, prompt, source string) (webconsole.PromptSubmission, error) {
+	s.delivered = prompt
+	return s.goalInstallSessions.SendPromptForNativeOwner(ctx, id, thread, owner, prompt, source)
+}
+func TestRecoveryGoalDeliveredOnceToEmptyNativeOwner(t *testing.T) {
+	fs := &emptyGoalOwner{goalInstallSessions: &goalInstallSessions{fakeSessions: newFakeSessions("web-session")}, dir: t.TempDir()}
+	fs.onSendPrompt = func(int) {
+		goalInstallTranscript(t, filepath.Join(fs.dir, "codex", "sessions", "2026", "10", "17", "rollout-current.jsonl"), "native-thread-goal", "", "", "")
+	}
+	sub := NewSubstrate(fs, fakeResolver(codexGoalLaunchInfo{fakeLaunchInfo{rt: domain.RunnerTypeCodex, tagKey: "CODEX_AGENT_TAG", binary: "/fixture/codex"}}), WithHomeDir(t.TempDir()))
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	const full = "task and completion criteria"
+	got, err := sub.Launch(ctx, LaunchParams{RunID: uuid.New(), RunnerType: domain.RunnerTypeCodex, WorkingDir: "/fixture/work", RunDir: fs.dir, Prompt: "short", NativeObjective: "completion criteria", PromptCarriedFallback: full, NativeGoalOrigin: webconsole.NativeGoalAutomatic, FreshRecovery: true, Config: &domain.RunConfig{NetworkAccess: domain.NetworkAccessFull}})
+	if err != nil || got.GoalDelivery != GoalDeliveryPromptCarried || fs.delivered != full || fs.goalSendCommands != 0 || fs.sendPrompts != 1 {
+		t.Fatalf("delivery=%v err=%v prompt=%q mutations=%d sends=%d", got.GoalDelivery, err, fs.delivered, fs.goalSendCommands, fs.sendPrompts)
+	}
+}

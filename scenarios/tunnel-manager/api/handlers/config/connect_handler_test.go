@@ -519,3 +519,23 @@ func TestHandlerPruneIngressReturnsPruned(t *testing.T) {
 	require.Equal(t, "legacy.example.invalid", fake.pruneHost)
 	require.True(t, resp.Msg.Pruned)
 }
+
+func (f *fakeService) PreviewLeaseBinding(ctx context.Context, scenario string) (internalconfig.AccessRuntimeBinding, error) {
+	return f.GetAuthenticationBinding(ctx, scenario, "")
+}
+
+func TestPhonePreviewRequiresRouteAuthority(t *testing.T) {
+	fake := &fakeService{bindingOut: internalconfig.AccessRuntimeBinding{TeamDomain: "https://team.example", Audience: "console"}}
+	client := newClientWithAuthorizer(t, fake, authz.StaticTokenAuthorizer{Enforced: true, Token: "secret"})
+	req := connect.NewRequest(&configv1.GetAuthenticationBindingRequest{Scenario: "web-console", PreviewLease: true})
+	_, err := client.GetAuthenticationBinding(context.Background(), req)
+	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	req.Header().Set("Authorization", "Bearer wrong")
+	_, err = client.GetAuthenticationBinding(context.Background(), req)
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+	require.Empty(t, fake.bindingScenario)
+	req.Header().Set("Authorization", "Bearer secret")
+	resp, err := client.GetAuthenticationBinding(context.Background(), req)
+	require.NoError(t, err)
+	require.Equal(t, "console", resp.Msg.Binding.Audience)
+}

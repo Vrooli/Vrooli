@@ -219,7 +219,7 @@ A refused replacement preserves the currently registered shortcut. Restart resto
 the packaged default. Older companion builds expose manual presentation controls
 without this setting; the browser does not register global shortcuts.
 
-Native extension version 3 enables optional pre-focus desktop context capture.
+Native extension version 3 or later enables optional pre-focus desktop context capture.
 `VROOLI_DESKTOP_ACTIVATION_CONFIG` names an absolute, user-owned mode-0600 JSON
 file containing `socket` and the exact camelCase owner `session` reference.
 The session must already be admitted to the local owner. The binding is reread on
@@ -229,3 +229,9 @@ that window on the selected active, unlocked X11 desktop before and after captur
 the palette without context after at most 750ms. This path currently supports
 Linux logind X11; it does not infer a desktop from the Portal API host.
 The context permission does not authorize automatic session admission or input.
+
+Version 4 adds `desktop.launch` for installed application lookup and launch from
+the focused main frame. Rebuild desktop packages with the current
+[extension declaration](../../desktop/native-extension.json) to use it.
+Versions 1 through 3 and browser-only clients have no installed app launch bridge.
+See [voice and device use](../guides/voice-and-device-use.md).

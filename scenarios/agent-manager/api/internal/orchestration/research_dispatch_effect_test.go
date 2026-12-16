@@ -54,6 +54,13 @@ func (s *researchNativeReceiver) SetNativeGoalForSession(_ context.Context, _, t
 	return status, nil
 }
 
+func (s *researchNativeReceiver) SendPromptForNativeOwner(ctx context.Context, session, thread, owner, prompt, source string) (webconsole.PromptSubmission, error) {
+	if owner == "" || owner != s.nativeOwner {
+		return webconsole.PromptSubmission{}, errors.New("wrong native owner")
+	}
+	return s.SendPromptForNativeSession(ctx, session, thread, prompt, source)
+}
+
 func (s *researchNativeReceiver) SendPromptForNativeSession(ctx context.Context, session, thread, prompt, source string) (webconsole.PromptSubmission, error) {
 	if thread != s.nativeThread {
 		return webconsole.PromptSubmission{}, errors.New("wrong native thread")

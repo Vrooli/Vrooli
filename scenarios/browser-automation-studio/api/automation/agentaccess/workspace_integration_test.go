@@ -207,6 +207,8 @@ func TestWorkspaceAgentUsesOrdinaryBrowserCLI(t *testing.T) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			_, _ = io.WriteString(w, `<!doctype html><title>Workspace fixture</title><button id="continue"
 				onclick="localStorage.setItem('progress','yes'); document.title='Agent continued'">Continue</button>
+                <label>Message<textarea id="draft" oninput="document.title=this.value==='Draft only'?'Draft verified':'Unexpected input'"></textarea></label>
+                <div role="textbox" contenteditable="true" aria-label="Reply" oninput="document.title=this.textContent==='Draft only'?'Reply verified':'Unexpected input'"><p><br></p></div>
 				<script>if (localStorage.getItem('progress')) document.title='Agent continued';</script>
 				<div data-redact="true" style="position:fixed;left:300px;top:10px;width:140px;height:80px;background:#ff0000">Synthetic secret</div>`)
 		}
@@ -273,7 +275,7 @@ func TestWorkspaceAgentUsesOrdinaryBrowserCLI(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"target_id": request.TargetID, "run_id": run, "owner_key": owner, "grant_receipt": grant,
 			"profile_id": "fixture-grant-profile", "allowed_origins": []string{fixture.URL}, "view": true,
-			"max_actions": 20, "max_bytes": 4 << 20, "invocation_started_at": invocation, "expires_at": deadline, "native": isNative,
+			"max_actions": 23, "max_bytes": 4 << 20, "invocation_started_at": invocation, "expires_at": deadline, "native": isNative,
 		})
 	}))
 	defer authority.Close()
@@ -283,7 +285,7 @@ func TestWorkspaceAgentUsesOrdinaryBrowserCLI(t *testing.T) {
 	legacyProfile := sessionpermission.Profile{
 		ID: "fixture-grant-profile", ProfileMode: "fresh", View: true, Control: true,
 		Effect: sessionpermission.EffectAct, Approval: sessionpermission.ApprovalNone,
-		URLAllow: []string{legacyOrigin + "/*"}, MaxDuration: 2 * time.Minute, MaxActions: 20, MaxBytes: 4 << 20,
+		URLAllow: []string{legacyOrigin + "/*"}, MaxDuration: 2 * time.Minute, MaxActions: 23, MaxBytes: 4 << 20,
 	}
 	legacyPolicy, err := sessionpermission.New(legacyProfile, nil)
 	require.NoError(t, err)
@@ -424,6 +426,22 @@ func TestWorkspaceAgentUsesOrdinaryBrowserCLI(t *testing.T) {
 	output, err = first("task", "--session", handle, "--request-file", writeTask("read.json", map[string]string{"operation": "read"}))
 	require.NoError(t, err, "%s", output)
 	require.Contains(t, string(output), "Continue")
+	for _, editor := range []struct{ field, title string }{{"Message", "Draft verified"}, {"Reply", "Reply verified"}} {
+		for _, operation := range []string{"focus_field", "dictate"} {
+			body := map[string]string{"operation": operation, "field": editor.field, "origin": fixture.URL}
+			if operation == "dictate" {
+				body["value"] = "Draft only"
+			}
+			data, taskErr := first("task", "--session", handle, "--request-file", writeTask(editor.field+operation+".json", body))
+			require.NoError(t, taskErr, "%s", data)
+			var receipt fieldReceipt
+			require.NoError(t, json.Unmarshal(data, &receipt))
+			require.True(t, receipt.Success, "%s", data)
+			require.Equal(t, operation, receipt.Operation)
+			require.NotContains(t, string(data), "Draft only")
+		}
+		observe(first, handle, editor.title)
+	}
 	actFile := filepath.Join(root, "click.json")
 	require.NoError(t, os.WriteFile(actFile, []byte(`{"instruction":{"action":{"type":"ACTION_TYPE_CLICK","click":{"selector":"#continue"}}}}`), 0o600))
 	output, err = first("act", "--session", handle, "--request-file", actFile)

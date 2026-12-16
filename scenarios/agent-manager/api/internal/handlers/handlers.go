@@ -408,6 +408,7 @@ func (h *Handler) RegisterRoutes(r *mux.Router) {
 	r.HandleFunc("/api/v1/browser/pane/yield", h.YieldBrowserPaneControl).Methods("POST")
 	r.HandleFunc("/api/v1/browser/pane/return", h.ReturnBrowserPaneControl).Methods("POST")
 	r.HandleFunc("/api/v1/browser/pane/sessions", h.ListBrowserPaneSessions).Methods("POST")
+	r.HandleFunc("/api/v1/browser/pane/pair", h.PairBrowserPane).Methods("POST")
 }
 
 // =============================================================================

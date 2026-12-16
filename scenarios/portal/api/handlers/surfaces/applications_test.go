@@ -15,7 +15,9 @@ import (
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/identity"
+	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
 	wire "github.com/vrooli/vrooli/packages/proto/gen/go/portal/v1/surfaces"
 	domain "portal/internal/surfaces"
 )
@@ -28,8 +30,8 @@ func (v lifecycleVerifier) Verify(context.Context, string) (identity.Principal, 
 
 func TestApplicationLifecycleRequiresVerifiedScopedOperator(t *testing.T) {
 	calls := 0
-	catalog := &domain.Applications{Run: func(context.Context) ([]byte, error) {
-		return []byte(`{"success":true,"scenarios":[{"name":"example","status":"running"}]}`), nil
+	catalog := &domain.Applications{ListScenarios: func(context.Context) (*cliv1.ScenarioListResponse, error) {
+		return &cliv1.ScenarioListResponse{Success: true, Scenarios: []*cliv1.Scenario{{Name: "example", Status: "running"}}}, nil
 	}, RunLifecycle: func(context.Context, string, string) error { calls++; return nil }}
 	principal := identity.Principal{Kind: identity.ActorHuman, Subject: "owner", Verified: true, Scopes: []string{"vrooli:write"}, ExpiresAt: time.Now().Add(time.Hour)}
 	h := &applicationLifecycleHandler{catalog: catalog, verifier: lifecycleVerifier{principal}}
@@ -92,5 +94,43 @@ func TestApplicationArtworkEndpointAndMetadata(t *testing.T) {
 	require.Equal(t, "unverified", app.TvQualification)
 	require.NotEmpty(t, app.IconPath)
 	_, _, err := catalog.Branding.Icon(context.Background(), "../web-console")
+	require.Error(t, err)
+}
+
+func TestResolveApplicationReportsSelectedInstance(t *testing.T) {
+	ports := map[string]int{"notes": 22001, "notes@live": 22000, "notes@shadow": 22001}
+	h := applicationHandler{catalog: &domain.Applications{ListScenarios: func(context.Context) (*cliv1.ScenarioListResponse, error) {
+		return &cliv1.ScenarioListResponse{Success: true, Scenarios: []*cliv1.Scenario{{Name: "notes", Status: "running"}}}, nil
+	}, ResolvePort: func(_ context.Context, name, key string) (int, error) {
+		require.Equal(t, "UI_PORT", key)
+		return ports[name], nil
+	}}}
+	resolve := func(host, variant string, gateway bool) (*connect.Response[wire.ResolveApplicationResponse], error) {
+		return h.ResolveApplication(discovery.ContextWithExternalHost(context.Background(), host), connect.NewRequest(&wire.ResolveApplicationRequest{Scenario: "notes", InstanceVariant: variant, UseGateway: gateway}))
+	}
+	for _, tc := range []struct {
+		host, requested, selected, url string
+		gateway, shadow                bool
+	}{
+		{"localhost", "live", "live", "http://localhost:22000", false, true},
+		{"localhost", "auto", "shadow", "http://localhost:22001", false, true},
+		{"192.168.1.2", "shadow", "shadow", "http://192.168.1.2:22001", false, true},
+		{"portal.example.test", "live", "live", "https://notes.example.test", false, false},
+		{"localhost", "live", "live", "/apps/notes/proxy/", true, false},
+	} {
+		response, err := resolve(tc.host, tc.requested, tc.gateway)
+		require.NoError(t, err)
+		require.Equal(t, tc.selected, response.Msg.InstanceVariant)
+		require.Equal(t, tc.url, response.Msg.Url)
+		require.Equal(t, tc.shadow, response.Msg.ShadowAvailable)
+	}
+	_, err := resolve("portal.example.test", "shadow", false)
+	require.Error(t, err)
+	_, err = resolve("localhost", "shadow", true)
+	require.Error(t, err)
+	_, err = resolve("localhost", "bogus", false)
+	require.Error(t, err)
+	delete(ports, "notes@shadow")
+	_, err = resolve("localhost", "shadow", false)
 	require.Error(t, err)
 }

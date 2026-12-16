@@ -32,6 +32,7 @@ func Schema() string {
 }
 
 type Provider struct {
+	startup chan struct{}
 	commonconnect.UnimplementedLifecycleMaintenanceServiceHandler
 	db                 *sql.DB
 	mu                 sync.Mutex
@@ -79,7 +80,7 @@ func New(ctx context.Context, db *sql.DB) (*Provider, error) {
 	if err := ensureQuiescenceReceiptColumns(ctx, db); err != nil {
 		return nil, fmt.Errorf("ensure lifecycle quiescence receipt schema: %w", err)
 	}
-	p := &Provider{db: db, changed: make(chan struct{})}
+	p := &Provider{db: db, startup: make(chan struct{}), changed: make(chan struct{})}
 	var instance string
 	err := db.QueryRowContext(ctx, `SELECT provider_instance_id FROM device_control_lifecycle_fence WHERE singleton=1`).Scan(&instance)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -97,8 +98,15 @@ func New(ctx context.Context, db *sql.DB) (*Provider, error) {
 	if err := p.refreshLocked(ctx); err != nil {
 		return nil, err
 	}
+	if !p.closed {
+		close(p.startup)
+	}
 	return p, nil
 }
+
+// StartupAdmission opens once, after any inherited durable fence is resumed.
+// Later maintenance uses the ordinary owner quiescence and exit protocol.
+func (p *Provider) StartupAdmission() <-chan struct{} { return p.startup }
 
 func (p *Provider) refreshLocked(ctx context.Context) error {
 	var closed int
@@ -378,6 +386,13 @@ func (p *Provider) Resume(ctx context.Context, req *connect.Request[commonv1.Lif
 		return nil, connect.NewError(connect.CodeAborted, errors.New("lifecycle fence changed"))
 	}
 	p.closed = false
+	if p.startup != nil {
+		select {
+		case <-p.startup:
+		default:
+			close(p.startup)
+		}
+	}
 	p.componentQuiesced, p.componentStopBegun, p.componentExits = false, false, nil
 	p.operation = ""
 	p.token = ""

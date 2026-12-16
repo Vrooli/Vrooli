@@ -14,8 +14,9 @@ import (
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/endpoints"
 	audioConnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt/stt_v1connect"
+	ttsConnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/tts/tts_v1connect"
 
-	"github.com/vrooli/api-core/module"
+	"portal/internal/module"
 	"portal/internal/integrations/baseurl"
 	"portal/internal/integrations/registry"
 	"portal/internal/voicesession"
@@ -28,6 +29,8 @@ const (
 	healthPath      = prefix + "/health"
 	transcribePath  = prefix + audioConnect.STTServiceTranscribeProcedure
 	configPath      = prefix + audioConnect.STTAdminServiceGetStreamConfigProcedure
+	synthesizePath  = prefix + ttsConnect.TTSServiceSynthesizeProcedure
+	playbackPath    = prefix + ttsConnect.TTSServiceRecordPlaybackEventProcedure
 )
 
 func Module(mode string, auth authn.Config) module.Module {
@@ -55,6 +58,8 @@ func voiceModule(mode string, auth authn.Config, resolve func(context.Context) (
 			r.Handle(healthPath, authorize(mode, auth, unaryProxy(resolve, "/health"))).Methods(http.MethodGet)
 			r.Handle(transcribePath, authorize(mode, auth, unaryProxy(resolve, audioConnect.STTServiceTranscribeProcedure))).Methods(http.MethodPost)
 			r.Handle(configPath, authorize(mode, auth, unaryProxy(resolve, audioConnect.STTAdminServiceGetStreamConfigProcedure))).Methods(http.MethodPost)
+			r.Handle(synthesizePath, authorize(mode, auth, unaryProxy(resolve, ttsConnect.TTSServiceSynthesizeProcedure))).Methods(http.MethodPost)
+			r.Handle(playbackPath, authorize(mode, auth, unaryProxy(resolve, ttsConnect.TTSServiceRecordPlaybackEventProcedure))).Methods(http.MethodPost)
 		},
 		Endpoints: Endpoints,
 	}
@@ -165,6 +170,10 @@ var Endpoints = []module.EndpointDescriptor{
 		"vrooli.audio_tools.v1.stt.TranscribeRequest", "vrooli.audio_tools.v1.stt.TranscribeResponse"),
 	browserUnaryEndpoint("voice.stream_config", configPath, "Read Audio Tools stream configuration",
 		"vrooli.audio_tools.v1.stt.GetStreamConfigRequest", "vrooli.audio_tools.v1.stt.GetStreamConfigResponse"),
+	browserUnaryEndpoint("voice.synthesize", synthesizePath, "Synthesize Portal speech through Audio Tools",
+		"vrooli.audio_tools.v1.tts.SynthesizeRequest", "vrooli.audio_tools.v1.tts.SynthesizeResponse"),
+	browserUnaryEndpoint("voice.record_playback", playbackPath, "Record Portal speech playback through Audio Tools",
+		"vrooli.audio_tools.v1.tts.RecordPlaybackEventRequest", "vrooli.audio_tools.v1.tts.RecordPlaybackEventResponse"),
 	{
 		ID: "voice.transcribe_stream", Path: StreamPath, Method: http.MethodGet,
 		Summary: "Relay browser dictation to Audio Tools", Category: "voice",

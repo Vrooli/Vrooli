@@ -550,3 +550,24 @@ func TestCodexGoalReadAcceptsTheDelegationInstalledForALongUntil(t *testing.T) {
 		t.Fatalf("the delegated native goal's completion was not accepted: %+v", got)
 	}
 }
+
+func TestNamespacedCodexGoalReceipt(t *testing.T) {
+	for _, tc := range []struct {
+		call   string
+		accept bool
+	}{
+		{`const r=await tools.goals__update_goal({status:"complete"}); text(r);`, true},
+		{`const r = await tools.goals__update_goal({status:"complete"}); text(JSON.stringify(r));`, true},
+		{`text(await tools.goals__update_goal({status:"complete"}))`, true},
+		{`text(await tools.other__update_goal({status:"complete"}))`, false},
+		{`const r=await tools.goals__update_goal({status:"complete"}); text(fake);`, false},
+	} {
+		parser := NewCodexForTest().NewTranscriptParser()
+		id := uuid.New()
+		parser.ParseTranscriptLine(id, goalRequestLine("id", tc.call))
+		got := parser.ParseTranscriptLine(id, goalReceiptLine("id", acceptedGoalReceipt()))
+		if (got.Goal != nil && got.Goal.Status == runner.GoalStatusComplete) != tc.accept {
+			t.Errorf("wrong verdict for %s", tc.call)
+		}
+	}
+}

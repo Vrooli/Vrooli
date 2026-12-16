@@ -278,6 +278,8 @@ func TestSignedHelperInsertsUnicodeIntoGTK(t *testing.T) {
 		}
 	}
 	require.NotNil(t, checkedElement)
+	require.NotNil(t, checkedElement.EndOffset)
+	require.Equal(t, uint32(len([]rune("é|"+text+"tail"))), checkedElement.GetEndOffset())
 	check := &desktopv1.AssertTextAction{ExpectedText: "incorrect", ElementId: checkedElement.ElementId, ObservationRevision: checkedSnapshot.Msg.Semantic.Revision}
 	assertion := &desktopv1.ActRequest{Lease: wireLease, CommandId: "assert-wrong", GeometryRevision: checkedSnapshot.Msg.GeometryRevision, Action: &desktopv1.Action{Action: &desktopv1.Action_AssertText{AssertText: check}}}
 	_, err = wire.Act(ctx, semanticRequest(assertion, token))

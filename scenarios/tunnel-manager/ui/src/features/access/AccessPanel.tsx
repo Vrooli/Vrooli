@@ -8,6 +8,7 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { configClient } from "../../api/config";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const ACCESS_QUERY_KEY = ["access-status"] as const;
 
@@ -128,7 +129,7 @@ export function AccessPanel() {
         </div>
 
         <div className="overflow-x-auto rounded-panel border border-app-border">
-          <table data-testid={selectors.access.table} className="w-full text-left text-sm">
+          <Table mode="semantic" data-testid={selectors.access.table} className="w-full text-left text-sm">
             <thead className="border-b border-app-border bg-app-surface-muted text-xs uppercase text-app-muted-foreground">
               <tr>
                 <th className="px-3 py-2">{t(strings.access.colHost)}</th>
@@ -169,7 +170,7 @@ export function AccessPanel() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       </QueryState>
     </section>

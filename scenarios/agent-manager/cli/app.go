@@ -230,6 +230,8 @@ func (a *App) runCommands() []cliapp.Command {
 		{"park", "Park a run", "agent-manager run park <id> --producer <p> --key <k> [--timeout 15m]\n  For a supervisor review, use --producer review-timer --key <RFC3339-time> and a timeout later than that time; requires the owning managed run's identity.", a.runPark},
 		{"wake", "Wake a parked run", "agent-manager run wake (<id> | --key <key> [--producer children]) [--result <r>]", a.runWake},
 		{"await-result", "Read a run's awaited result", "agent-manager run await-result <id>", a.runAwaitResult},
+		{"review-access", "Review pending run permissions as the local owner", "agent-manager run review-access <id> --local-owner", a.runReviewAccess},
+		{"resume-from-failed", "Create a recovery run from a failed or cancelled run", "agent-manager run resume-from-failed <id> [--context text] [--json]", a.runResumeFromFailed},
 		{"recover", "Reconcile execution or retry failed sandbox finalization", "agent-manager run recover <id>", a.runRecover},
 		{"apply-investigation", "Apply investigation recommendations", "agent-manager run apply-investigation <id>", a.runApplyInvestigation},
 		{"sandbox-sync", "Sync run state from sandbox", "agent-manager run sandbox-sync <id>", a.runSandboxSync},

@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -664,7 +665,7 @@ func TestIdempotencyReserveReclaimsExpiredAndFailed(t *testing.T) {
 	if _, err := repos.Idempotency.Reserve(ctx, live, time.Hour); err != nil {
 		t.Fatalf("Reserve live: %v", err)
 	}
-	if _, err := repos.Idempotency.Reserve(ctx, live, time.Hour); err == nil {
+	if _, err := repos.Idempotency.Reserve(ctx, live, time.Hour); !errors.Is(err, domain.ErrReservationHeld) {
 		t.Fatal("second reserve on a live key must fail")
 	}
 
@@ -676,7 +677,7 @@ func TestIdempotencyReserveReclaimsExpiredAndFailed(t *testing.T) {
 	if err := repos.Idempotency.Complete(ctx, done, uuid.New(), "run", nil); err != nil {
 		t.Fatalf("Complete: %v", err)
 	}
-	if _, err := repos.Idempotency.Reserve(ctx, done, time.Hour); err == nil {
+	if _, err := repos.Idempotency.Reserve(ctx, done, time.Hour); !errors.Is(err, domain.ErrReservationHeld) {
 		t.Fatal("reserve on a completed key must fail")
 	}
 

@@ -46,7 +46,9 @@ Use this document to answer:
 
 Bridge reserves API port `18767`. The endpoint selection order is an explicit
 saved owner configuration, `BRIDGE_CONTROL_PLANE_URL`, `BRIDGE_TUNNEL_URL`,
-then a derived LAN address. Set and inspect the saved default through
+then the control plane's concrete outbound IPv4 derived address. Auto-mDNS
+names are not selected because remote nodes can resolve them differently. Set
+and inspect the saved default through
 `vrooli-bridge readiness configure` and `vrooli-bridge readiness status`.
 `swarminator.local` is only a candidate name an operator may choose; Bridge
 never enables mDNS or silently changes host naming. Tunnel mode is for

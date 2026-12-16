@@ -17,6 +17,7 @@ import (
 	"agent-manager/internal/runreport"
 
 	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
 	"github.com/sirupsen/logrus"
 )
 
@@ -615,6 +616,14 @@ func taskRunIDsTx(ctx context.Context, tx *Tx, taskID uuid.UUID) ([]string, erro
 // Run plus its idempotency receipt only if the prompt-bearing fields still
 // match the exact persisted snapshot used to prepare that Run.
 func (r *runRepository) CreateTaskAttempt(ctx context.Context, task, expectedTaskSnapshot *domain.Task, run *domain.Run, expectedCurrentRunID *uuid.UUID) error {
+	return r.createTaskAttempt(ctx, task, expectedTaskSnapshot, run, expectedCurrentRunID, uuid.Nil, "")
+}
+
+func (r *runRepository) CreateTaskAttemptWithProfile(ctx context.Context, task, expectedTaskSnapshot *domain.Task, run *domain.Run, expectedCurrentRunID *uuid.UUID, profileID uuid.UUID, revision string) error {
+	return r.createTaskAttempt(ctx, task, expectedTaskSnapshot, run, expectedCurrentRunID, profileID, revision)
+}
+
+func (r *runRepository) createTaskAttempt(ctx context.Context, task, expectedTaskSnapshot *domain.Task, run *domain.Run, expectedCurrentRunID *uuid.UUID, profileID uuid.UUID, revision string) error {
 	if task == nil || run == nil || run.TaskID == uuid.Nil || run.TaskID != task.ID {
 		return fmt.Errorf("task attempt requires a matching task and run")
 	}
@@ -693,6 +702,27 @@ func (r *runRepository) CreateTaskAttempt(ctx context.Context, task, expectedTas
 			return wrapDBError("read_task_attempt_conflict", "Task", task.ID.String(), err)
 		}
 		return domain.NewStateErrorWithID("Task", task.ID.String(), status, "start run", "task attempt changed or is not eligible; no run was admitted")
+	}
+	if revision != "" {
+		var row profileRow
+		rows, err := tx.QueryContext(ctx, fmt.Sprintf("SELECT %s FROM agent_profiles WHERE id = ?", profileColumns), profileID)
+		if err == nil {
+			var found []profileRow
+			err = sqlx.StructScan(rows, &found)
+			rows.Close()
+			if err == nil && len(found) == 0 {
+				err = sql.ErrNoRows
+			}
+			if err == nil {
+				row = found[0]
+			}
+		}
+		if errors.Is(err, sql.ErrNoRows) || (err == nil && domain.ProfileRevision(row.toDomain()) != revision) {
+			return domain.NewStateErrorWithID("AgentProfile", profileID.String(), "changed", "start run", "profile changed; review it again")
+		}
+		if err != nil {
+			return wrapDBError("check_profile_revision", "AgentProfile", profileID.String(), err)
+		}
 	}
 	if err := r.insertRun(ctx, tx, run); err != nil {
 		return err

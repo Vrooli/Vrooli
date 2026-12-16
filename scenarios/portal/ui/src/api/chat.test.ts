@@ -4,6 +4,7 @@ const clients = vi.hoisted(() => ({
   chat: {
     listChats: vi.fn(),
     createChat: vi.fn(),
+    updateChat: vi.fn(),
     createGroup: vi.fn(),
     updateGroup: vi.fn(),
   },
@@ -38,6 +39,7 @@ import {
   regeneratePortalMessage,
   sendPortalMessage,
   streamPortalCompletion,
+  updatePortalChatModel,
   updatePortalGroupCollapsed,
   type ChatAccess,
 } from "./chat";
@@ -49,6 +51,14 @@ describe("api/chat Connect wrappers", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("updates just the model and rejects a different route in the response", async () => {
+    clients.chat.updateChat.mockResolvedValueOnce({ chat: { model: "gateway/local" } });
+    await updatePortalChatModel("chat", "gateway/local");
+    expect(clients.chat.updateChat).toHaveBeenCalledWith({ id: "chat", model: "gateway/local", hasModel: true }, undefined);
+    clients.chat.updateChat.mockResolvedValueOnce({ chat: { model: "gateway/cloud" } });
+    await expect(updatePortalChatModel("chat", "gateway/local")).rejects.toThrow("not saved");
   });
 
   it("preserves recovery page tokens and never launches or stops while listing", async () => {

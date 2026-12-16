@@ -265,7 +265,7 @@ type Hub struct {
 	inputForwarder     InputForwarder // Optional: forwards input events to playwright-driver
 	inputStateReleaser InputStateReleaser
 	latestFrames       map[string]latestLiveFrame
-	recordingGrants    map[string]recordingStreamGrant
+	recordingGrants    map[string]streamGrants
 	// sessionExecutionOwners outlives the short stream cookie so generic hub
 	// subscriptions cannot regain access while a browser session remains live.
 	sessionExecutionOwners map[string]sessionExecutionOwner // session ID -> exact run/session lifecycle
@@ -279,6 +279,8 @@ type Hub struct {
 	lastDropLogTime     time.Time // Last time we logged about dropped frames
 	droppedFrameCountMu sync.Mutex
 }
+
+type streamGrants map[[sha256.Size]byte]recordingStreamGrant
 
 type recordingStreamGrant struct {
 	executionID string
@@ -309,7 +311,7 @@ func NewHub(log *logrus.Logger) *Hub {
 	return &Hub{
 		clients:                make(map[*Client]bool),
 		latestFrames:           make(map[string]latestLiveFrame),
-		recordingGrants:        make(map[string]recordingStreamGrant),
+		recordingGrants:        make(map[string]streamGrants),
 		sessionExecutionOwners: make(map[string]sessionExecutionOwner),
 		broadcast:              make(chan any, MaxPendingBroadcastEvents),
 		register:               make(chan *Client),
@@ -350,7 +352,7 @@ func (h *Hub) IssueSessionStreamCookieRole(sessionID, executionID, leaseID, role
 	if alreadyBound && (boundExecution.executionID != executionID || boundExecution.sessionClosed || boundExecution.executionFinished) {
 		return "", "", ErrSessionStreamGrantUnavailable
 	}
-	if err := h.revokeSessionStreamCookie(sessionID); err != nil {
+	if err := h.revokeStreamGrants(sessionID, func(g recordingStreamGrant) bool { return g.role == "control" || g.leaseID != leaseID }); err != nil {
 		return "", "", fmt.Errorf("release old session input before stream receipt rotation: %w", err)
 	}
 	secret := make([]byte, 32)
@@ -360,7 +362,14 @@ func (h *Hub) IssueSessionStreamCookieRole(sessionID, executionID, leaseID, role
 	value := base64.RawURLEncoding.EncodeToString(secret)
 	grant := recordingStreamGrant{executionID: executionID, leaseID: leaseID, role: role, expiresAt: expiresAt, secretHash: sha256.Sum256([]byte(value))}
 	h.mu.Lock()
-	h.recordingGrants[sessionID] = grant
+	if owner := h.sessionExecutionOwners[sessionID]; owner.executionFinished || owner.sessionClosed {
+		h.mu.Unlock()
+		return "", "", ErrSessionStreamGrantUnavailable
+	}
+	if h.recordingGrants[sessionID] == nil {
+		h.recordingGrants[sessionID] = make(streamGrants)
+	}
+	h.recordingGrants[sessionID][grant.secretHash] = grant
 	h.sessionExecutionOwners[sessionID] = sessionExecutionOwner{executionID: executionID}
 	// Generic clients may have selected this execution before the browser
 	// session was created. Drop those selectors as soon as the live owner is
@@ -402,7 +411,7 @@ func (h *Hub) RevokeSessionStreamCookie(sessionID string) {
 func (h *Hub) RevokeSessionStreamCookieChecked(sessionID string) error {
 	h.streamGrantMu.Lock()
 	defer h.streamGrantMu.Unlock()
-	if err := h.revokeSessionStreamCookie(sessionID); err != nil {
+	if err := h.revokeStreamGrants(sessionID, nil); err != nil {
 		return err
 	}
 	h.mu.Lock()
@@ -421,46 +430,57 @@ func (h *Hub) RevokeSessionStreamCookieChecked(sessionID string) error {
 func (h *Hub) expireSessionStreamCookie(sessionID string, expectedHash [sha256.Size]byte) {
 	h.streamGrantMu.Lock()
 	defer h.streamGrantMu.Unlock()
-	h.mu.RLock()
-	grant, exists := h.recordingGrants[sessionID]
-	h.mu.RUnlock()
-	if !exists || grant.secretHash != expectedHash {
-		return
-	}
-	if err := h.revokeSessionStreamCookie(sessionID); err != nil {
+	if err := h.revokeStreamGrants(sessionID, func(g recordingStreamGrant) bool { return g.secretHash == expectedHash }); err != nil {
 		h.log.WithError(err).WithField("session_id", sessionID).Error("Could not release held browser input during stream grant expiry")
 	}
 }
 
-func (h *Hub) revokeSessionStreamCookie(sessionID string) error {
+// Called under streamGrantMu. Observers on the same lease expire independently.
+// A handoff still fences the sole controller before releasing held input.
+func (h *Hub) revokeStreamGrants(sessionID string, matches func(recordingStreamGrant) bool) error {
 	h.mu.Lock()
-	grant, exists := h.recordingGrants[sessionID]
-	releaser := h.inputStateReleaser
-	if exists {
-		grant.revoking = true
-		h.recordingGrants[sessionID] = grant
+	grants := h.recordingGrants[sessionID]
+	var controller recordingStreamGrant
+	selected := make(streamGrants)
+	for hash, g := range grants {
+		if matches != nil && !matches(g) {
+			continue
+		}
+		g.revoking = true
+		grants[hash] = g
+		selected[hash] = g
+		if g.role == "control" {
+			controller = g
+		}
 	}
+	releaser := h.inputStateReleaser
 	h.mu.Unlock()
+	if len(selected) == 0 {
+		return nil
+	}
 	var releaseErr error
-	if exists && grant.role == "control" {
+	if controller.role == "control" {
 		if releaser == nil {
 			releaseErr = fmt.Errorf("control stream input owner is unavailable")
 		} else {
-			releaseErr = releaser(sessionID, grant.executionID, grant.leaseID)
+			releaseErr = releaser(sessionID, controller.executionID, controller.leaseID)
 		}
 	}
 	h.mu.Lock()
-	if !exists || releaseErr == nil {
+	for hash, g := range selected {
+		// Keep a failed control release fenced for retry.
+		if g.role != "control" || releaseErr == nil {
+			delete(grants, hash)
+		}
+	}
+	if len(grants) == 0 {
 		delete(h.recordingGrants, sessionID)
-	} else {
-		// Keep the unusable, revoking grant so the next cleanup/rotation retries
-		// release against the same lease. Deleting it here would make a retry
-		// look like there was no held input to release.
-		grant.revoking = true
-		h.recordingGrants[sessionID] = grant
 	}
 	for client := range h.clients {
 		if client.RecordingGrantSessionID != sessionID {
+			continue
+		}
+		if _, ok := selected[client.recordingGrantHash]; !ok {
 			continue
 		}
 		client.RecordingSessionID = nil
@@ -490,7 +510,7 @@ func (h *Hub) ServeRecordingWS(conn *websocket.Conn, sessionID, cookieValue stri
 	}
 	hash := sha256.Sum256([]byte(cookieValue))
 	h.mu.RLock()
-	grant, ok := h.recordingGrants[sessionID]
+	grant, ok := h.recordingGrants[sessionID][hash]
 	valid := ok && subtle.ConstantTimeCompare(hash[:], grant.secretHash[:]) == 1
 	h.mu.RUnlock()
 	if !valid {
@@ -526,7 +546,7 @@ func (h *Hub) ValidateSessionStreamCookie(sessionID, cookieValue string) bool {
 	}
 	hash := sha256.Sum256([]byte(cookieValue))
 	h.mu.RLock()
-	grant, ok := h.recordingGrants[sessionID]
+	grant, ok := h.recordingGrants[sessionID][hash]
 	h.mu.RUnlock()
 	return ok && !grant.revoking && grant.expiresAt.After(time.Now()) && subtle.ConstantTimeCompare(hash[:], grant.secretHash[:]) == 1
 }
@@ -541,13 +561,15 @@ func (h *Hub) authorizesRecordingSessionLocked(client *Client, sessionID string)
 	if client == nil || client.RecordingGrantSessionID == "" || client.RecordingGrantSessionID != sessionID {
 		return false
 	}
-	grant, ok := h.recordingGrants[sessionID]
+	grant, ok := h.recordingGrants[sessionID][client.recordingGrantHash]
 	return ok && !grant.revoking && grant.expiresAt.After(time.Now()) && grant.executionID == client.RecordingGrantExecutionID && grant.role == client.RecordingGrantRole &&
 		subtle.ConstantTimeCompare(client.recordingGrantHash[:], grant.secretHash[:]) == 1
 }
 
 func (h *Hub) authorizesRecordingInput(client *Client, sessionID string) bool {
-	return client != nil && client.RecordingGrantRole == "control" && h.authorizesRecordingSession(client, sessionID)
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return client != nil && client.RecordingGrantRole == "control" && h.authorizesRecordingSessionLocked(client, sessionID)
 }
 
 func (h *Hub) executionBelongsToRecordingLocked(executionID string) bool {
@@ -659,11 +681,11 @@ func (h *Hub) Run() {
 					}
 					owner.executionFinished = true
 					h.sessionExecutionOwners[sessionID] = owner
-					if grant, exists := h.recordingGrants[sessionID]; exists {
+					for hash, grant := range h.recordingGrants[sessionID] {
 						// Fence frame delivery and input admission atomically with the
 						// terminal owner state, before potentially slow input release.
 						grant.revoking = true
-						h.recordingGrants[sessionID] = grant
+						h.recordingGrants[sessionID][hash] = grant
 					}
 					sessionIDs = append(sessionIDs, sessionID)
 				}
@@ -772,8 +794,26 @@ func (h *Hub) BroadcastTimelineEntry(sessionID string, entry *bastimeline.Timeli
 func (h *Hub) BroadcastBinaryFrame(sessionID string, jpegData []byte) {
 	h.mu.Lock()
 	h.latestFrames["recording:"+sessionID] = latestLiveFrame{binary: append([]byte(nil), jpegData...)}
+	h.broadcastRecordingLocked(sessionID, jpegData, nil)
+	h.mu.Unlock()
+}
 
+// BroadcastTabPreview never caches personal tab pixels for subsequent subscribers.
+func (h *Hub) BroadcastTabPreview(sessionID, cookie string, frame []byte) {
+	hash := sha256.Sum256([]byte(cookie))
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	grant, ok := h.recordingGrants[sessionID][hash]
+	if ok && !grant.revoking && grant.role == "observe" && grant.expiresAt.After(time.Now()) && subtle.ConstantTimeCompare(hash[:], grant.secretHash[:]) == 1 {
+		h.broadcastRecordingLocked(sessionID, frame, &hash)
+	}
+}
+
+func (h *Hub) broadcastRecordingLocked(sessionID string, jpegData []byte, previewGrant *[sha256.Size]byte) {
 	for client := range h.clients {
+		if previewGrant != nil && (client.recordingGrantHash != *previewGrant || !h.authorizesRecordingSessionLocked(client, sessionID)) {
+			continue
+		}
 		// Only send to clients subscribed to this recording session
 		if client.RecordingFrames && client.RecordingSessionID != nil && *client.RecordingSessionID == sessionID {
 			accepted, replaced := client.enqueueBinaryFrame(jpegData)
@@ -787,7 +827,6 @@ func (h *Hub) BroadcastBinaryFrame(sessionID string, jpegData []byte) {
 			}
 		}
 	}
-	h.mu.Unlock()
 }
 
 // HasRecordingFrameSubscribers returns true if any clients are subscribed to the given session.
@@ -1120,12 +1159,12 @@ func (c *Client) readPump() {
 			// Forward input event to playwright-driver via the hub's forwarder
 			// The shared forwarder owns its request deadline and session lease.
 			sessionID, hasSession := msg["session_id"].(string)
-			if !hasSession || sessionID == "" || !c.Hub.authorizesRecordingSession(c, sessionID) {
+			if !hasSession || sessionID == "" {
 				c.Hub.log.Warn("recording_input missing session_id")
 				continue
 			}
 			if !c.Hub.authorizesRecordingInput(c, sessionID) {
-				c.Hub.log.WithField("session_id", sessionID).Warn("Denied input on observe-only stream cookie")
+				c.Hub.log.WithField("session_id", sessionID).Warn("Denied recording input without a matching active control grant")
 				continue
 			}
 			input, hasInput := msg["input"].(map[string]any)

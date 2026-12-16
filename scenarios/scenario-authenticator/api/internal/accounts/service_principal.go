@@ -192,18 +192,30 @@ func (s *Service) ExchangeServiceCredential(ctx context.Context, credential stri
 	rest, ok := strings.CutPrefix(credential, serviceCredentialPrefix)
 	name, _, found := strings.Cut(rest, ".")
 	if !ok || !found {
+		if limitErr := s.exchangeLimits.check(ctx, ""); errors.Is(limitErr, ErrExchangeRateLimited) {
+			return ServiceAccess{}, limitErr
+		}
 		s.logEvent(ctx, "", realm.DefaultID, "service_principal.exchange.refused", meta, false, map[string]any{"reason": "malformed"})
 		return ServiceAccess{}, ErrServiceCredentialRejected
 	}
 	profile, configured := s.servicePrincipals[name]
 	if !configured || s.serviceCustody == nil {
+		if limitErr := s.exchangeLimits.check(ctx, ""); errors.Is(limitErr, ErrExchangeRateLimited) {
+			return ServiceAccess{}, limitErr
+		}
 		s.logEvent(ctx, "", realm.DefaultID, "service_principal.exchange.refused", meta, false, map[string]any{"name": name, "reason": "unconfigured"})
 		return ServiceAccess{}, ErrServiceCredentialRejected
 	}
 	stored, err := s.serviceCustody.Resolve(profile.Name, profile.Resource)
 	if err != nil || stored == "" || subtle.ConstantTimeCompare([]byte(stored), []byte(credential)) != 1 {
+		if limitErr := s.exchangeLimits.check(ctx, ""); errors.Is(limitErr, ErrExchangeRateLimited) {
+			return ServiceAccess{}, limitErr
+		}
 		s.logEvent(ctx, "", realm.DefaultID, "service_principal.exchange.refused", meta, false, map[string]any{"name": name, "reason": "credential_mismatch_or_revoked"})
 		return ServiceAccess{}, ErrServiceCredentialRejected
+	}
+	if err := s.exchangeLimits.check(ctx, profile.Name); err != nil {
+		return ServiceAccess{}, err
 	}
 	aud, err := s.resolveAudience(ctx, realm.DefaultID, profile.Resource)
 	if err != nil {

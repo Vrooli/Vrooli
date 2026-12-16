@@ -1,0 +1,7 @@
+{
+  "agent-browser": {
+    "owner_version": "1.0.0",
+    "service": "api",
+    "port": "api"
+  }
+}

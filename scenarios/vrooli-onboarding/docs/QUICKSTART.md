@@ -20,8 +20,9 @@ Open the lifecycle-managed UI and work through the ten steps:
 4. **Resources** — required resources are already selected; add optional ones.
 5. **Credentials** — each card explains what the credential unlocks and links to
    where you get one. Values go straight to the credential authority.
-6. **Integrations** — review declared requirements as deferred. The current
-   OpenRouter Hub pilot is separate; this step does not create bindings.
+6. **Integrations** — review declared requirements as deferred. Integration Hub
+   manages supported owner connections separately; this step does not create
+   bindings.
 7. **Host** — consent to the tools and safeguards your selection needs. Risk and
    privilege are shown before you choose.
 8. **Operating mode** — confirm lifecycle auto-restart preferences; this does

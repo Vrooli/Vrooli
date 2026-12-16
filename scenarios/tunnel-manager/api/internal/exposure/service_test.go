@@ -365,3 +365,49 @@ func TestExpose_IngressFailurePropagates(t *testing.T) {
 	_, _, _, _, err := svc.Expose(context.Background(), exposure.ExposeInput{Scenario: "x"})
 	require.Error(t, err)
 }
+
+func TestSavedPhoneLeaseSurvivesCoreReconciliationWithoutPermanentAccess(t *testing.T) {
+	for _, expire := range []bool{false, true} {
+		ctx := context.Background()
+		m := newFakeManifest(internalroutes.Route{ID: "phone", Scenario: "web-console", Subdomain: "web-console", Domain: "example.com", Tier: internalroutes.TierLeased, LocalPort: 21233})
+		svc, clk := newSvc(t, m, newFakeRepo(), &fakeIngress{}, &fakeRunner{}, &fakePorts{port: 21233}, []string{"web-console"})
+		_, _, err := svc.Reconcile(ctx)
+		require.NoError(t, err)
+		require.False(t, m.routes["phone"].Enabled)
+		lease, _, _, _, err := svc.Expose(ctx, exposure.ExposeInput{Scenario: "web-console", TTL: time.Hour})
+		require.NoError(t, err)
+		require.True(t, m.routes["phone"].Enabled)
+		if expire {
+			clk.Advance(2 * time.Hour)
+		} else {
+			_, err = svc.RevokeLease(ctx, lease.ID)
+			require.NoError(t, err)
+		}
+		for range 2 {
+			_, _, err = svc.Reconcile(ctx)
+			require.NoError(t, err)
+		}
+		require.Len(t, m.routes, 1)
+		require.Equal(t, internalroutes.TierLeased, m.routes["phone"].Tier)
+		require.False(t, m.routes["phone"].Enabled)
+	}
+}
+
+func TestSavedPhoneAddressStaysDisabledWhenActivationFails(t *testing.T) {
+	for _, failure := range []string{"runner", "ingress"} {
+		m := newFakeManifest(internalroutes.Route{ID: "phone", Scenario: "web-console", Subdomain: "web-console", Domain: "example.com", Tier: internalroutes.TierLeased, LocalPort: 21233})
+		ing, runner := &fakeIngress{}, &fakeRunner{}
+		if failure == "runner" {
+			runner.err = fmt.Errorf("offline")
+		} else {
+			ing.err = fmt.Errorf("cannot sync")
+		}
+		repo := newFakeRepo()
+		svc, _ := newSvc(t, m, repo, ing, runner, &fakePorts{port: 21233}, []string{"web-console"})
+		_, _, _, _, err := svc.Expose(context.Background(), exposure.ExposeInput{Scenario: "web-console", TTL: time.Hour})
+		require.Error(t, err)
+		require.False(t, m.routes["phone"].Enabled)
+		_, err = repo.ActiveForScenario(context.Background(), "web-console")
+		require.Error(t, err)
+	}
+}

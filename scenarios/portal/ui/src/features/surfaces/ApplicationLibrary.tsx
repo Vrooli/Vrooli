@@ -8,7 +8,7 @@ import { strings } from "../../consts/strings";
 import { selectors } from "../../consts/selectors";
 import { useTranslation } from "../../i18n";
 import { errorMessage } from "../../lib/errorMessage";
-import { ApplicationStartAuthenticationError, ApplicationTargetUnavailableError, InvalidApplicationTargetError, listApplications, resolveApplication, startApplication, type Application, type ApplicationTarget, type ApplicationTargetMode } from "../../api/applications";
+import { ApplicationStartAuthenticationError, ApplicationTargetUnavailableError, InvalidApplicationTargetError, isApplicationStopped, listApplications, resolveApplication, startApplication, type Application, type ApplicationTarget, type ApplicationTargetMode } from "../../api/applications";
 import { useChatAccess } from "../chat/ChatAccount";
 import { ScenarioViewerFrame } from "./ScenarioViewerFrame";
 import { usePinnedApplications } from "./StudioSession";
@@ -157,6 +157,7 @@ export function ApplicationLibrary({ onOpenInChat, layout, targetMode = "direct"
     onPin?.(application.scenario, !isPinned);
   };
   const compact = layout === "home";
+  const runtimeLabel = (runtimeState: string) => t(runtimeState === "running" ? strings.appLibrary.running : isApplicationStopped(runtimeState) ? strings.appLibrary.stopped : strings.appLibrary.unknown);
 
   return <section data-testid={selectors.appLibrary.panel} aria-labelledby="application-library-heading" className={`studio-app-library rounded-xl border border-app-border bg-app-card p-4${compact ? " studio-app-library-compact" : ""}`}>
     <div className="flex items-center justify-between gap-3">
@@ -172,7 +173,7 @@ export function ApplicationLibrary({ onOpenInChat, layout, targetMode = "direct"
     {layout && previewApplication && <section data-testid={selectors.appLibrary.feature} className="mt-4 rounded-xl border border-app-border p-3" aria-label={t(strings.appLibrary.featuredApp, { app: previewApplication.label })}>
       <div className="mb-3 flex items-center gap-3">
         {previewApplication.iconPath ? <img src={previewApplication.iconPath} alt="" className="h-10 w-10 rounded object-cover" /> : null}
-        <div className="min-w-0 flex-1"><h3 className="truncate font-semibold">{previewApplication.label}</h3><p data-testid={selectors.appLibrary.readiness({ scenario: previewApplication.scenario })} className="text-xs text-app-muted-foreground">{previewApplication.runtimeState === "running" ? t(strings.appLibrary.running) : t(strings.appLibrary.unknown)}</p></div>
+        <div className="min-w-0 flex-1"><h3 className="truncate font-semibold">{previewApplication.label}</h3><p data-testid={selectors.appLibrary.readiness({ scenario: previewApplication.scenario })} className="text-xs text-app-muted-foreground">{runtimeLabel(previewApplication.runtimeState)}</p></div>
         <Button  type="button" variant="secondary" size="sm" onClick={() => void open(previewApplication)} disabled={Boolean(opening)}>{t(strings.appLibrary.openInChat)}</Button>
       </div>
       {preview.data ? <div data-testid={selectors.appLibrary.preview({ scenario: previewApplication.scenario })}><ScenarioViewerFrame scenario={previewApplication.scenario} src={preview.data.url} variant={preview.data.variant} shadowAvailable={preview.data.shadowAvailable} title={previewApplication.label} compact={compact} /></div> : <p data-testid={selectors.appLibrary.state({ kind: preview.isError ? "preview-unavailable" : "preview-loading" })} role="status" className="text-sm text-app-muted-foreground">{t(preview.isError ? strings.appLibrary.previewUnavailable : strings.appLibrary.previewResolving)}</p>}
@@ -191,14 +192,14 @@ export function ApplicationLibrary({ onOpenInChat, layout, targetMode = "direct"
           <div className="min-w-0 flex-1">
             <h3 className="truncate font-medium">{application.label}</h3>
             <p className="text-xs text-app-muted-foreground">{application.description || application.scenario}</p>
-            <p data-testid={selectors.appLibrary.readiness({ scenario: application.scenario })} className="text-xs text-app-muted-foreground">{t(application.runtimeState === "running" ? strings.appLibrary.running : application.runtimeState === "stopped" ? strings.appLibrary.stopped : strings.appLibrary.unknown)}</p>
+            <p data-testid={selectors.appLibrary.readiness({ scenario: application.scenario })} className="text-xs text-app-muted-foreground">{runtimeLabel(application.runtimeState)}</p>
             {error?.scenario === application.scenario && <p role="alert" className="mt-2 text-sm">{error.message}</p>}
-            {application.runtimeState === "stopped" && !access?.account && <p role="status" className="mt-2 text-xs">{t(strings.appLibrary.startRequiresAccount)}</p>}
+            {isApplicationStopped(application.runtimeState) && !access?.account && <p role="status" className="mt-2 text-xs">{t(strings.appLibrary.startRequiresAccount)}</p>}
             {error?.scenario === application.scenario && error.requiresRefresh && <Button  type="button" variant="secondary" size="sm" className="mt-2" onClick={() => void retryUnavailableTarget(application)} disabled={query.isFetching || Boolean(opening || starting)}>{t(strings.appLibrary.retry)}</Button>}
           </div>
           {layout === "gallery" && <Button  type="button" variant="secondary" size="sm" aria-label={t(previewApplication?.scenario === application.scenario ? strings.appLibrary.previewingApp : strings.appLibrary.previewApp, { app: application.label })} aria-pressed={previewApplication?.scenario === application.scenario} disabled={application.runtimeState !== "running" || requiresRefresh} className="disabled:cursor-not-allowed disabled:opacity-50" onClick={() => setPreviewScenario(current => current === application.scenario ? "" : application.scenario)}>{t(previewApplication?.scenario === application.scenario ? strings.appLibrary.previewing : strings.appLibrary.preview)}</Button>}
           <Button  type="button" variant="secondary" size="sm" data-testid={selectors.appLibrary.pinButton({ scenario: application.scenario })} aria-label={t(isPinned ? strings.appLibrary.unpinTarget : strings.appLibrary.pinTarget, { app: application.label })} aria-pressed={isPinned} disabled={pinsRequireAuthentication || pinsLoading || pinsUpdating || Boolean(pinsError)} onClick={() => pin(application)}>{isPinned ? <PinOff size={17} aria-hidden /> : <Pin size={17} aria-hidden />}</Button>
-          {application.runtimeState === "stopped" && <Button  type="button" size="sm" variant="secondary" data-testid={selectors.appLibrary.startButton({ scenario: application.scenario })} aria-label={t(strings.appLibrary.startInChatFor, { scenario: application.label })} disabled={query.isFetching || query.isError || Boolean(opening || starting) || !access?.account || access.account.expires <= Date.now()} onClick={() => void start(application)}>
+          {isApplicationStopped(application.runtimeState) && <Button  type="button" size="sm" variant="secondary" data-testid={selectors.appLibrary.startButton({ scenario: application.scenario })} aria-label={t(strings.appLibrary.startInChatFor, { scenario: application.label })} disabled={query.isFetching || query.isError || Boolean(opening || starting) || !access?.account || access.account.expires <= Date.now()} onClick={() => void start(application)}>
             {starting === application.scenario ? t(strings.appLibrary.starting) : t(strings.appLibrary.start)}
           </Button>}
           {layout === "gallery" && application.runtimeState === "running" && (requiresRefresh

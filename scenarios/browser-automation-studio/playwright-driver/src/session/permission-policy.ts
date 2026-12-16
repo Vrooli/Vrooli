@@ -93,12 +93,16 @@ function matches(pattern: string, candidate: URL): boolean {
   const scheme = match?.[1];
   const hostValue = match?.[2];
   if (!scheme || !hostValue || `${scheme.toLowerCase()}:` !== candidate.protocol) return false;
-  const hostPattern = hostValue.toLowerCase();
+  // Match BAS sessionpermission.matches. Only a bare * spans ports.
+  const port = /:(\d+)$/.exec(hostValue)?.[1];
+  const hostPattern = hostValue.replace(/:\d+$/, '').toLowerCase();
+  const defaultPort = candidate.protocol === 'https:' ? '443' : '80';
+  if ((hostPattern !== '*' || port) && (port ?? defaultPort) !== (candidate.port || defaultPort)) return false;
   const host = candidate.hostname.toLowerCase();
   if (hostPattern.startsWith('*.')) {
     const suffix = hostPattern.slice(1);
     if (!host.endsWith(suffix) || host === suffix.slice(1)) return false;
-  } else if (host !== hostPattern) return false;
+  } else if (hostPattern !== '*' && host !== hostPattern) return false;
   const pathPattern = match[3] ?? '/*';
   if (pathPattern === '/*') return true;
   const prefix = pathPattern.endsWith('*') ? pathPattern.slice(0, -1) : pathPattern;

@@ -1,6 +1,6 @@
 /** Recording and execution previews share one bounded WebSocket decoder. */
 import { useContext, useEffect, useRef, useState } from 'react';
-import { getConfig } from '@/config';
+import { buildRecordingWebSocketUrl } from '@/contexts/recordingSocketUrl';
 import { WebSocketContext } from '@/contexts/WebSocketContext';
 import { useFrameStats, type FrameStats } from '../hooks/useFrameStats';
 import { useSessionStore } from '../stores';
@@ -268,11 +268,10 @@ export function useFrameStream(options: UseFrameStreamOptions): UseFrameStreamRe
     const matchesSource = (frame: FrameIdentity) => frame.session_id === sessionId &&
       (pageId === undefined || frame.page_id === pageId);
     const start = async () => {
-      const config = await getConfig();
       if (disposed || !sessionId) return;
       const connect = () => {
         if (disposed) return;
-        const connection = new WebSocket(config.WS_URL);
+        const connection = new WebSocket(buildRecordingWebSocketUrl(sessionId));
         socket = connection;
         connection.binaryType = 'arraybuffer';
         connection.onopen = () => {

@@ -46,7 +46,7 @@ func TestAuth01PortalRejectsBeforeAnyOwnerEffect(t *testing.T) {
 	}
 }
 
-func TestAuth01ConnectCarriesHumanProofOnlyOnCreateRun(t *testing.T) {
+func TestAuth01ConnectCarriesHumanProofAcrossRunAdmission(t *testing.T) {
 	fixture := &portalAgentManagerFixture{}
 	client := servePortalAgentManager(t, fixture)
 	parent := "123e4567-e89b-12d3-a456-426614174003"
@@ -55,7 +55,9 @@ func TestAuth01ConnectCarriesHumanProofOnlyOnCreateRun(t *testing.T) {
 	require.Equal(t, 1, fixture.profileCalls)
 	require.Equal(t, 1, fixture.taskCalls)
 	require.Equal(t, 1, fixture.createCalls)
-	require.Equal(t, "", fixture.taskAuth)
+	require.Equal(t, "Bearer fixture-owner", fixture.taskAuth)
+	require.Equal(t, "Bearer fixture-owner", fixture.tagAuth)
+	require.Equal(t, "Bearer fixture-owner", fixture.profileAuth)
 	require.Equal(t, "Bearer fixture-owner", fixture.createAuth)
 	require.Equal(t, parent, fixture.gotCreate.GetParentRunId())
 	body, err := proto.Marshal(fixture.gotCreate)

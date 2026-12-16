@@ -3658,6 +3658,22 @@
       "sha256": "7d51cc6abdd0584c1a3de2b130c4c879978c9580d5619f8be1e862955bf32841"
     },
     {
+      "path": "components/GoogleAccountConnect/versions/1.0.0/GoogleAccountConnect.tsx",
+      "sha256": "5bff026f6ab08ae394225f05d7dcd2c3cbfc35aaccef9e2f37b8d90adcbf3e84"
+    },
+    {
+      "path": "components/GoogleAccountConnect/versions/1.0.0/story.json",
+      "sha256": "e114070afba4a71d11059f36b797c48d11b2670a50e3227d49e5eebe3d38a754"
+    },
+    {
+      "path": "components/GoogleAccountConnect/versions/1.0.0/story.tsx",
+      "sha256": "bc029e436e27ec188b595bc7306e69a6ad1b6fbb0d5e394fc7e7b6e9cae492ad"
+    },
+    {
+      "path": "components/GoogleAccountConnect/versions/1.0.0/usage-contract.json",
+      "sha256": "29006ca281f6e605526fe13f870e9df4e0a56c877de64f8ed329e8c8e8217353"
+    },
+    {
       "path": "components/HealthCard/versions/0.1.6/HealthCard.tsx",
       "sha256": "8943160b4a48dcb0d4979d03bb5aa1c1876733f3322e23068d3aaa252e426387"
     },
@@ -4424,6 +4440,38 @@
     {
       "path": "components/NotificationBadge/versions/1.0.7/usage-contract.json",
       "sha256": "be012f1cf0e6df0765413dd1398a78cff664d6a8e91215b1fc2ebc63ad2af291"
+    },
+    {
+      "path": "components/NotificationBadge/versions/1.1.0/NotificationBadge.tsx",
+      "sha256": "1f2408b09cb69f861db83adc3e818da530d99981c0584288d64ffaf642e3f1fa"
+    },
+    {
+      "path": "components/NotificationBadge/versions/1.1.0/story.json",
+      "sha256": "5522b0f6e14b451effd52955fb9d58f5b72d3d90a4e49f5fa267d6cd69f4dce6"
+    },
+    {
+      "path": "components/NotificationBadge/versions/1.1.0/story.tsx",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "components/NotificationBadge/versions/1.1.0/usage-contract.json",
+      "sha256": "df50d783577e90bcc3a0f3cbf8fccce642d57ae853e55400997bf5e6f7c8cfe8"
+    },
+    {
+      "path": "components/NotificationBadge/versions/1.1.1/NotificationBadge.tsx",
+      "sha256": "5ae08fd6f67c8d00371196b7267eff5c4106daae8a8f6f0ac0561a47056019cc"
+    },
+    {
+      "path": "components/NotificationBadge/versions/1.1.1/story.json",
+      "sha256": "5522b0f6e14b451effd52955fb9d58f5b72d3d90a4e49f5fa267d6cd69f4dce6"
+    },
+    {
+      "path": "components/NotificationBadge/versions/1.1.1/story.tsx",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "components/NotificationBadge/versions/1.1.1/usage-contract.json",
+      "sha256": "ee3a8733ce66706437cf62cf1ac600ae0f3f702860c7d46ad596c1920984d387"
     },
     {
       "path": "components/NumberField/versions/1.0.7/NumberField.tsx",

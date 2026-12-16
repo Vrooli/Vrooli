@@ -49,14 +49,13 @@ func RunBound(ctx context.Context, path, ownerPath string, session SessionEnviro
 	}
 	defer unlock()
 	var native sessions.DesktopNative
-	var closeNative func() error
 	if runtime.GOOS == "linux" {
 		if activeWaylandSession(session) {
-			backend, backendErr := wayland.New(ctx, config.WaylandBackend)
+			backend, backendErr := wayland.NewForSession(ctx, config.WaylandBackend, config.SessionID)
 			if backendErr != nil {
 				return ErrBootstrap
 			}
-			closeNative = backend.Close
+			defer backend.Close()
 			native = backend
 			if config.AccessibilitySocket != "" {
 				conn, dialErr := atspi.DialBound(ctx, config.AccessibilitySocket, config.AccessibilityBusID, func(check context.Context, _, _ uint32) error { return backend.CheckSession(check) })
@@ -83,7 +82,7 @@ func RunBound(ctx context.Context, path, ownerPath string, session SessionEnviro
 			if backendErr != nil {
 				return ErrBootstrap
 			}
-			closeNative = backend.Close
+			defer backend.Close()
 			native = backend
 			if config.AccessibilitySocket != "" {
 				conn, dialErr := atspi.DialBound(ctx, config.AccessibilitySocket, config.AccessibilityBusID, func(check context.Context, _, _ uint32) error { return backend.CheckSession(check) })
@@ -112,12 +111,11 @@ func RunBound(ctx context.Context, path, ownerPath string, session SessionEnviro
 		if backendErr != nil {
 			return ErrBootstrap
 		}
-		closeNative = backend.Close
+		defer backend.Close()
 		native = backend
 		// The lifecycle monitor checks the same logged-in user session used by
 		// the platform backend before retaining a lease.
 	}
-	defer func() { _ = closeNative() }()
 	key, err := base64.StdEncoding.DecodeString(config.PublicKey)
 	if err != nil {
 		return ErrBootstrap

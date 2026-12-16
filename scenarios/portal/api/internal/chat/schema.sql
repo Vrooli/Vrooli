@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS chats (
   preview                TEXT NOT NULL DEFAULT '',
   group_id               TEXT REFERENCES chat_groups(id) ON DELETE SET NULL,
   sort_order             INTEGER NOT NULL DEFAULT 0,
-  model                  TEXT NOT NULL DEFAULT 'anthropic/claude-3.5-sonnet',
+  model                  TEXT NOT NULL DEFAULT 'gateway/local',
   web_search_enabled     INTEGER NOT NULL DEFAULT 0,
   mode                   TEXT NOT NULL DEFAULT 'llm' CHECK (mode IN ('llm', 'agent')),
   agent_harness          TEXT NOT NULL DEFAULT 'claude-code' CHECK (agent_harness IN ('claude-code', 'codex', 'opencode', 'grok')),

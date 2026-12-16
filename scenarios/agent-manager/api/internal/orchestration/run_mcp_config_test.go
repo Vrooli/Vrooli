@@ -116,7 +116,7 @@ func TestPrepareRunMCPConfigReplacesCodexMCPsInPrivateHome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	servers, err := catalog.Select([]string{"firecrawl"})
+	servers, err := catalog.Select([]string{"firecrawl", "firecrawl-oauth", "vrooli-hub"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestPrepareRunMCPConfigReplacesCodexMCPsInPrivateHome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := &domain.RunConfig{RunnerType: domain.RunnerTypeCodex, NetworkAccess: domain.NetworkAccessFull, MCPServers: []string{"firecrawl"}, MCPCatalogDigest: digest}
+	cfg := &domain.RunConfig{RunnerType: domain.RunnerTypeCodex, NetworkAccess: domain.NetworkAccessFull, MCPServers: []string{"firecrawl", "firecrawl-oauth", "vrooli-hub"}, MCPCatalogDigest: digest}
 	if err := PrepareRunMCPConfig(root, runID, cfg, env); err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestPrepareRunMCPConfigReplacesCodexMCPsInPrivateHome(t *testing.T) {
 		t.Fatal(err)
 	}
 	entries := got["mcp_servers"].(map[string]any)
-	if len(entries) != 1 || entries["vrooli_firecrawl"] == nil || entries["personal"] != nil || got["model"] != "gpt-test" {
+	if len(entries) != 3 || entries["vrooli_vrooli-hub"].(map[string]any)["command"] != "integration-hub" || entries["vrooli_firecrawl-oauth"].(map[string]any)["command"] != "integration-hub" || entries["vrooli_firecrawl"] == nil || entries["personal"] != nil || got["model"] != "gpt-test" {
 		t.Fatalf("run config did not preserve settings and replace MCP selection: %s", data)
 	}
 	if info, err := os.Stat(configPath); err != nil || info.Mode().Perm() != 0o600 {

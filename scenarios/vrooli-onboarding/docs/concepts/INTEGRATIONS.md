@@ -3,11 +3,17 @@
 ## Current ownership
 
 Scenario requirements are declared in `service.json#integrations[]`. Integration
-Hub owns connection metadata and explicit scenario/context bindings. Its shipped
-connector is an OpenRouter API-key pilot; provider OAuth, device flows, and
-automatic manifest-driven onboarding remain unimplemented. See its owner guide
-at [`scenarios/integration-hub/docs/START-HERE.md`](../../../../scenarios/integration-hub/docs/START-HERE.md)
-and the user-facing [connection contract](../../../../docs/configuration/integrations/connections.md).
+Hub owns owner-scoped connection metadata and explicit scenario/context
+bindings. Its reviewed key catalog covers model, search, research, media,
+payments, deployment, data, analytics, and other portfolio services; selected
+providers have fixed-endpoint acceptance checks. Google account selection is a
+specialized Hub flow. A catalog entry alone does not promise an OAuth/device
+driver, tool implementation, or supported scenario binding. API Library owns
+searchable external API, MCP, and repository discovery, including unreviewed
+leads that cannot create Hub connections. See the Hub owner guide at
+[`scenarios/integration-hub/docs/START-HERE.md`](../../../../scenarios/integration-hub/docs/START-HERE.md),
+the [connection contract](../../../../docs/configuration/integrations/connections.md),
+and [API Library discovery](../../../api-library/README.md#search-outside-the-built-in-directory).
 
 Onboarding reads declared requirements in
 [`api/readiness.go`](../../api/readiness.go#L394). It emits a deferred readiness
@@ -26,10 +32,10 @@ Web Console consumer uses Integration Hub directly through
 ## Deferred onboarding flow
 
 The deferred step is intentional: it reports what a scenario declares but does
-not invent a connection or imply that a supported provider flow exists. The Hub
-pilot and the onboarding step have different scopes. A caller may use the Hub's
-current OpenRouter operations directly, but onboarding does not turn other
-connector declarations into Hub bindings.
+not invent a connection or imply that a supported provider flow exists. Hub
+connection management and onboarding's manifest resolution have different
+scopes. Owners can manage supported Hub connections directly, but onboarding
+does not turn scenario declarations into Hub bindings.
 
 For the manifest field and its present readiness behavior, see
 [`docs/configuration/scenarios.md`](../../../../docs/configuration/scenarios.md#scenario-integration-declarations).

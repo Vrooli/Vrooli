@@ -1,3 +1,4 @@
+import { monitorTransfers } from './transfer-meter';
 import type {
   SessionSpec,
   SessionState,
@@ -712,6 +713,7 @@ export class SessionManager {
         identityConfiguration,
       } = await buildContext(browser, spec, this.config, audioStrategy);
       contextForCleanup = context;
+      const readTransfers = monitorTransfers(context);
 
       const page = await context.newPage();
       await ensureNavigationScopeForPage(page);
@@ -849,6 +851,7 @@ export class SessionManager {
           : undefined,
         audioPlaybackRestart,
         audioPlaybackFailure: () => audioPlaybackFailure,
+        readTransfers,
         context,
         storageOrigins,
         page,
@@ -1067,6 +1070,7 @@ export class SessionManager {
         leaseId: uuidv4(),
         browser,
         externalTarget: true,
+        readTransfers: monitorTransfers(context),
         audioStrategy: 'host_device',
         context,
         storageOrigins: new Set(),

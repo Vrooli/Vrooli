@@ -165,12 +165,12 @@ func codexGoalToolStatus(s *codexGoalContext, envelope codexGoalEnvelope) (runne
 }
 
 var (
-	codexGoalAssignedCall           = regexp.MustCompile(`^\s*(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*await\s+tools\.update_goal\(\s*(\{[^{}]*\})\s*\)\s*;\s*text\(\s*((?:[A-Za-z_$][A-Za-z0-9_$]*)|(?:JSON\.stringify\(\s*[A-Za-z_$][A-Za-z0-9_$]*\s*(?:,\s*null(?:\s*,\s*2\s*)?)?\)))\s*\)\s*;?\s*$`)
+	codexGoalAssignedCall           = regexp.MustCompile(`^\s*(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*await\s+tools\.(?:goals__)?update_goal\(\s*(\{[^{}]*\})\s*\)\s*;\s*text\(\s*((?:[A-Za-z_$][A-Za-z0-9_$]*)|(?:JSON\.stringify\(\s*[A-Za-z_$][A-Za-z0-9_$]*\s*(?:,\s*null(?:\s*,\s*2\s*)?)?\)))\s*\)\s*;?\s*$`)
 	codexGoalAssignedResultVariable = regexp.MustCompile(`^\s*(?:([A-Za-z_$][A-Za-z0-9_$]*)|JSON\.stringify\(\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:,\s*null(?:\s*,\s*2\s*)?)?\))\s*$`)
-	codexGoalReturnedCall           = regexp.MustCompile(`^\s*text\(\s*await\s+tools\.update_goal\(\s*(\{[^{}]*\})\s*\)\s*\)\s*;?\s*$`)
-	codexGoalReadReturnedCall       = regexp.MustCompile(`^\s*text\(\s*JSON\.stringify\(\s*await\s+tools\.get_goal\(\s*\{\s*\}\s*\)\s*\)\s*\)\s*;?\s*$`)
-	codexGoalDirectReadCall         = regexp.MustCompile(`^\s*text\(\s*await\s+tools\.get_goal\(\s*\{\s*\}\s*\)\s*\)\s*;?\s*$`)
-	codexGoalAssignedReadCall       = regexp.MustCompile(`^\s*(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*await\s+tools\.get_goal\(\s*\{\s*\}\s*\)\s*;\s*text\(\s*((?:[A-Za-z_$][A-Za-z0-9_$]*)|(?:JSON\.stringify\(\s*[A-Za-z_$][A-Za-z0-9_$]*\s*(?:,\s*null(?:,\s*2\s*)?)?\)))\s*\)\s*;?\s*$`)
+	codexGoalReturnedCall           = regexp.MustCompile(`^\s*text\(\s*await\s+tools\.(?:goals__)?update_goal\(\s*(\{[^{}]*\})\s*\)\s*\)\s*;?\s*$`)
+	codexGoalReadReturnedCall       = regexp.MustCompile(`^\s*text\(\s*JSON\.stringify\(\s*await\s+tools\.(?:goals__)?get_goal\(\s*\{\s*\}\s*\)\s*\)\s*\)\s*;?\s*$`)
+	codexGoalDirectReadCall         = regexp.MustCompile(`^\s*text\(\s*await\s+tools\.(?:goals__)?get_goal\(\s*\{\s*\}\s*\)\s*\)\s*;?\s*$`)
+	codexGoalAssignedReadCall       = regexp.MustCompile(`^\s*(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*await\s+tools\.(?:goals__)?get_goal\(\s*\{\s*\}\s*\)\s*;\s*text\(\s*((?:[A-Za-z_$][A-Za-z0-9_$]*)|(?:JSON\.stringify\(\s*[A-Za-z_$][A-Za-z0-9_$]*\s*(?:,\s*null(?:,\s*2\s*)?)?\)))\s*\)\s*;?\s*$`)
 	codexGoalStatusArg              = regexp.MustCompile(`^\{\s*(?:status|"status"|'status')\s*:\s*(?:"([a-z_]+)"|'([a-z_]+)')\s*,?\s*\}$`)
 )
 

@@ -224,6 +224,7 @@ type LaunchParams struct {
 	// delivered before the task prompt only when the resolved runner capability
 	// explicitly supports it.
 	NativeObjective  string
+	FreshRecovery    bool
 	NativeGoalOrigin webconsole.NativeGoalOrigin
 	// PromptCarriedFallback is the same task prompt with the complete finish line
 	// included. If native objective acknowledgement fails after command submission
@@ -437,7 +438,7 @@ func (s *Substrate) Launch(ctx context.Context, p LaunchParams) (LaunchResult, e
 		if !ok {
 			return result, errors.New("managed Codex session has no native goal controller")
 		}
-		sender, ok := s.sessions.(webconsole.NativeBoundPromptSender)
+		sender, ok := s.sessions.(webconsole.NativeOwnerPromptSender)
 		if !ok {
 			return result, errors.New("managed Codex session has no receiver-bound native prompt sender")
 		}
@@ -459,23 +460,34 @@ func (s *Substrate) Launch(ctx context.Context, p LaunchParams) (LaunchResult, e
 			}
 			return result, fmt.Errorf("verify created Codex native owner before goal installation: %w", err)
 		}
-		objective := runner.NativeGoalObjective(p.NativeObjective)
-		goalStatus, err := controller.SetNativeGoalForSession(ctx, sessionID, info.NativeThreadID, observation.Generation, objective, "active", p.NativeGoalOrigin, nil)
-		if err != nil {
-			return result, fmt.Errorf("install Codex provider-owned goal: %w", err)
-		}
-		if goalStatus != "active" {
-			return result, fmt.Errorf("Codex provider goal status = %q, want active", goalStatus)
-		}
-		observation, err = probe.ObserveNativeAgent(ctx, sessionID, info.NativeThreadID)
-		if err != nil || observation.State == webconsole.NativeAgentUnknown || observation.Generation != info.NativeOwner || !observation.GoalAvailable || !observation.HasGoal || observation.GoalStatus != "active" {
-			if err == nil {
-				err = fmt.Errorf("native owner did not confirm the exact active goal (state=%q goalAvailable=%t hasGoal=%t status=%q)", observation.State, observation.GoalAvailable, observation.HasGoal, observation.GoalStatus)
+		if carryRecoveredGoal(p, observation) {
+			promptToDeliver = p.PromptCarriedFallback
+			result.GoalDelivery = GoalDeliveryPromptCarried
+		} else {
+			objective := runner.NativeGoalObjective(p.NativeObjective)
+			goalStatus, err := controller.SetNativeGoalForSession(ctx, sessionID, info.NativeThreadID, observation.Generation, objective, "active", p.NativeGoalOrigin, nil)
+			if err != nil {
+				return result, fmt.Errorf("install Codex provider-owned goal: %w", err)
 			}
-			return result, fmt.Errorf("verify Codex provider-owned goal: %w", err)
+			if goalStatus != "active" {
+				return result, fmt.Errorf("Codex provider goal status = %q, want active", goalStatus)
+			}
+			observation, err = probe.ObserveNativeAgent(ctx, sessionID, info.NativeThreadID)
+			if err != nil || observation.State == webconsole.NativeAgentUnknown || observation.Generation != info.NativeOwner || !observation.GoalAvailable || !observation.HasGoal || observation.GoalStatus != "active" {
+				if err == nil {
+					err = fmt.Errorf("native owner did not confirm the exact active goal (state=%q goalAvailable=%t hasGoal=%t status=%q)", observation.State, observation.GoalAvailable, observation.HasGoal, observation.GoalStatus)
+				}
+				return result, fmt.Errorf("verify Codex provider-owned goal: %w", err)
+			}
+			if promptToDeliver != "" {
+				if err := awaitGoalTurn(ctx, probe, info, observation); err != nil {
+					return result, err
+				}
+			}
+			result.GoalDelivery = GoalDeliveryNativeUnverified
 		}
 		if promptToDeliver != "" {
-			submission, submitErr := sender.SendPromptForNativeSession(ctx, sessionID, info.NativeThreadID, promptToDeliver, interactivePromptSource(p.RunID))
+			submission, submitErr := sender.SendPromptForNativeOwner(ctx, sessionID, info.NativeThreadID, info.NativeOwner, promptToDeliver, interactivePromptSource(p.RunID))
 			if submitErr != nil {
 				return result, fmt.Errorf("deliver initial task through Codex native owner: %w", submitErr)
 			}
@@ -483,7 +495,7 @@ func (s *Substrate) Launch(ctx context.Context, p LaunchParams) (LaunchResult, e
 				return result, errors.New("initial Codex native prompt delivery was not verified")
 			}
 		}
-		result.GoalDelivery = GoalDeliveryNativeUnverified
+
 		result.LaunchCommand = ""
 		transcriptPath, err := s.discoverTranscript(ctx, DiscoverParams{RunnerType: p.RunnerType, WorkingDir: p.WorkingDir, RunDir: p.RunDir, LaunchedAt: launchedAt, HomeDir: s.homeDir}, nil)
 		if err != nil {
@@ -1032,4 +1044,12 @@ func ApplyToRun(run *domain.Run, res LaunchResult) {
 	if res.GoalDelivery != "" {
 		run.GoalDelivery = res.GoalDelivery
 	}
+}
+
+// A recovery inherits completion criteria, not authority to create a new native
+// goal. Decide before any mutation, never replay a failed or uncertain write.
+func carryRecoveredGoal(p LaunchParams, state webconsole.NativeAgentObservation) bool {
+	return p.FreshRecovery && !p.ManagedResearchReview && p.NativeGoalOrigin == webconsole.NativeGoalAutomatic &&
+		state.State == webconsole.NativeAgentIdle && state.ActiveTurnID == "" && state.GoalAvailable && !state.HasGoal &&
+		strings.TrimSpace(p.PromptCarriedFallback) != ""
 }

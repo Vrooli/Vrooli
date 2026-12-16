@@ -13,6 +13,8 @@ import (
 	accountsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-authenticator/v1/accounts/accounts_v1connect"
 
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/cliutil"
+	"scenario-authenticator/cli/internal/operatortoken"
 )
 
 type handlers struct {
@@ -56,27 +58,44 @@ func (h *handlers) register(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) login(ctx cliapp.RunContext) error {
-	if resp, err := exchangeLocal(context.Background()); err == nil {
-		return cliapp.RenderProtoMutation(ctx, resp, cliapp.MutationReport{
-			Result:      []string{"Signed in through the local machine binding."},
-			Changes:     tokenLines(resp.Tokens),
-			NextCommand: []string{"`sessions list --access-token <token>` — show active sessions"},
-		})
+	if strings.TrimSpace(ctx.Flag("resource")) == "" {
+		if resp, err := exchangeLocal(context.Background()); err == nil {
+			return cliapp.RenderProtoMutation(ctx, resp, cliapp.MutationReport{
+				Result:      []string{"Signed in through the local machine binding."},
+				Changes:     tokenLines(resp.Tokens),
+				NextCommand: []string{"`sessions list --access-token <token>` — show active sessions"},
+			})
+		}
 	}
 	password, err := h.password.one(ctx.BoolFlag("password-stdin"))
 	if err != nil {
 		return err
 	}
 	defer clear(password)
-	resp, err := h.client.Login(context.Background(), connect.NewRequest(&accountsv1.LoginRequest{
-		Email:    ctx.Flag("email"),
-		Password: string(password),
-		Realm:    ctx.Flag("realm"), Resource: ctx.Flag("resource"),
-	}))
+	login := func(challenge, code string) (*connect.Response[accountsv1.LoginResponse], error) {
+		return h.client.Login(context.Background(), connect.NewRequest(&accountsv1.LoginRequest{
+			Email: ctx.Flag("email"), Password: string(password), Realm: ctx.Flag("realm"), Resource: ctx.Flag("resource"),
+			MfaChallenge: challenge, TotpCode: code,
+		}))
+	}
+	resp, err := login("", "")
+	if err == nil && resp != nil && resp.Msg.GetMfaRequired() {
+		if resp.Msg.GetMfaChallenge() == "" || !h.password.isTerminal() {
+			return fmt.Errorf("multi-factor login requires a challenge and an interactive terminal")
+		}
+		fmt.Fprint(h.password.prompt, "Authenticator code: ")
+		code, readErr := h.password.readSecret()
+		defer clear(code)
+		fmt.Fprintln(h.password.prompt)
+		if readErr != nil || len(code) == 0 {
+			return fmt.Errorf("authenticator code unavailable")
+		}
+		resp, err = login(resp.Msg.GetMfaChallenge(), string(code))
+	}
 	if err != nil {
 		return cliapp.WrapAPIError("login", err, nil)
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Account == nil {
+	if resp == nil || resp.Msg == nil || resp.Msg.GetMfaRequired() || resp.Msg.Account == nil || resp.Msg.GetTokens().GetAccessToken() == "" {
 		return fmt.Errorf("server returned no account")
 	}
 	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
@@ -161,9 +180,32 @@ func (h *handlers) validate(ctx cliapp.RunContext) error {
 	})
 }
 
+func scopeToken(ctx cliapp.RunContext) (string, error) {
+	token := strings.TrimSpace(ctx.Flag("access-token"))
+	if !ctx.BoolFlag("local-owner") {
+		if token == "" {
+			return "", fmt.Errorf("provide --access-token or --local-owner")
+		}
+		return token, nil
+	}
+	if token != "" || ctx.Flag("principal-id") != "" {
+		return "", fmt.Errorf("--local-owner cannot be combined with --access-token or --principal-id")
+	}
+	c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if operatortoken.InAgentRun() || cliutil.ConfirmLocalOwnerEligible(c) != nil {
+		return "", fmt.Errorf("--local-owner requires an independent human terminal")
+	}
+	return operatortoken.Resolve(c, "")
+}
+
 func (h *handlers) grantScope(ctx cliapp.RunContext) error {
+	token, err := scopeToken(ctx)
+	if err != nil {
+		return err
+	}
 	resp, err := h.client.GrantScope(context.Background(), connect.NewRequest(&accountsv1.GrantScopeRequest{
-		AccessToken: ctx.Flag("access-token"), PrincipalId: ctx.Flag("principal-id"), Scope: ctx.Flag("scope"),
+		AccessToken: token, PrincipalId: ctx.Flag("principal-id"), Scope: ctx.Flag("scope"),
 	}))
 	if err != nil {
 		return cliapp.WrapAPIError("grant scope", err, nil)
@@ -172,8 +214,12 @@ func (h *handlers) grantScope(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) revokeScope(ctx cliapp.RunContext) error {
+	token, err := scopeToken(ctx)
+	if err != nil {
+		return err
+	}
 	resp, err := h.client.RevokeScope(context.Background(), connect.NewRequest(&accountsv1.RevokeScopeRequest{
-		AccessToken: ctx.Flag("access-token"), PrincipalId: ctx.Flag("principal-id"), Scope: ctx.Flag("scope"),
+		AccessToken: token, PrincipalId: ctx.Flag("principal-id"), Scope: ctx.Flag("scope"),
 	}))
 	if err != nil {
 		return cliapp.WrapAPIError("revoke scope", err, nil)
@@ -182,8 +228,12 @@ func (h *handlers) revokeScope(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) listScopes(ctx cliapp.RunContext) error {
+	token, err := scopeToken(ctx)
+	if err != nil {
+		return err
+	}
 	resp, err := h.client.ListScopes(context.Background(), connect.NewRequest(&accountsv1.ListScopesRequest{
-		AccessToken: ctx.Flag("access-token"), PrincipalId: ctx.Flag("principal-id"),
+		AccessToken: token, PrincipalId: ctx.Flag("principal-id"),
 	}))
 	if err != nil {
 		return cliapp.WrapAPIError("list scopes", err, nil)

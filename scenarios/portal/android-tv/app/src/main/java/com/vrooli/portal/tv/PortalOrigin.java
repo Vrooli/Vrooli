@@ -19,6 +19,14 @@ final class PortalOrigin {
         try { for (int i = 0; i < 4; i++) { if (!parts[i].matches("0|[1-9][0-9]{0,2}")) return false; octets[i] = Integer.parseInt(parts[i]); if (octets[i] > 255) return false; } } catch (NumberFormatException ignored) { return false; }
         return octets[0] == 10 || (octets[0] == 192 && octets[1] == 168) || (octets[0] == 172 && octets[1] >= 16 && octets[1] <= 31);
     }
+    /** Same host/port HTTPS candidate for a saved private-LAN HTTP fallback. */
+    static String secureSameAuthority(String saved) {
+        try {
+            URI previous = new URI(discovered(saved, "portal-catalog-v1"));
+            if (!"http".equals(previous.getScheme()) || !privateIPv4(previous.getHost())) return "";
+            return "https://" + previous.getRawAuthority();
+        } catch (Exception ignored) { return ""; }
+    }
     static boolean sameLocalFallback(String saved, String candidate) {
         try {
             URI previous = new URI(discovered(saved, "portal-catalog-v1")), next = new URI(discovered(candidate, "portal-catalog-v1"));

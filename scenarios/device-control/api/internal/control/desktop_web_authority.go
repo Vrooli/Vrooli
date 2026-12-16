@@ -37,15 +37,18 @@ func desktopIdentityAllows(identity owneridentity.Identity, control bool, now ti
 // The locally configured operator pin authorizes an account to this desktop;
 // possession of some valid account token is not destination authorization.
 func (a *LocalDesktopAdmission) authenticateForwarded(ctx context.Context, authorization string) (context.Context, error) {
+	return a.authenticateAccount(ctx, authorization, false)
+}
+func (a *LocalDesktopAdmission) authenticateAccount(ctx context.Context, authorization string, canPair bool) (context.Context, error) {
 	if authorization == "" {
 		return ctx, nil
 	}
 	token, ok := strings.CutPrefix(authorization, "Bearer ")
-	if !ok || len(token) > 16*1024 || a.webSubject == "" || a.webIdentity == nil {
+	if !ok || len(token) > 16*1024 || a.webIdentity == nil {
 		return nil, sessions.ErrDesktopAdmission
 	}
 	identity, err := a.webIdentity.Validate(ctx, token)
-	if err != nil || identity.Subject != a.webSubject || !desktopIdentityAllows(identity, false, time.Now()) {
+	if err != nil || !desktopIdentityAllows(identity, false, time.Now()) || !a.acceptOperator(ctx, identity, canPair) {
 		return nil, sessions.ErrDesktopAdmission
 	}
 	return context.WithValue(ctx, desktopWebIdentityKey{}, identity), nil
@@ -53,7 +56,7 @@ func (a *LocalDesktopAdmission) authenticateForwarded(ctx context.Context, autho
 
 func (a *LocalDesktopAdmission) sessionActorAllowed(ctx context.Context, actor string, control bool) bool {
 	if identity, ok := ctx.Value(desktopWebIdentityKey{}).(owneridentity.Identity); ok {
-		return identity.Subject == actor && identity.Subject == a.webSubject && desktopIdentityAllows(identity, control, time.Now())
+		return identity.Subject == actor && a.pinned(identity.Subject) && desktopIdentityAllows(identity, control, time.Now())
 	}
 	return actor == a.principal.String()
 }

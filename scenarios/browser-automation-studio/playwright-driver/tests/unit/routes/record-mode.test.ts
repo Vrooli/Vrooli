@@ -94,6 +94,32 @@ describe('recording navigation ownership and browser history [REQ:BAS-RH-J17] [R
     return { id, page, session, manager, call, read, history, cdp, attach };
   }
 
+  it('checks input URL and page ownership without renderer or history work', async () => {
+    const f = fixture();
+    const title = jest.spyOn(f.session.page, 'title');
+    expect((await f.read(false, { url_only: 'true' })).getJSON()).toMatchObject({ url: 'https://b.test', title: '' });
+    expect((await f.read(false, { url_only: 'true', expected_page_id: 'other' })).statusCode).toBe(409);
+    expect(title).not.toHaveBeenCalled();
+    expect(f.attach).not.toHaveBeenCalled();
+  });
+
+  it('permits current-page observation without reading or exposing the history stack', async () => {
+    const f = fixture();
+    Object.assign(f.session, {
+      createdAt: new Date(), instructionCount: 0,
+      spec: { permission_profile: { view: true, effect: 'observe', approval: 'none', url_allow: ['https://b.test/*'] } },
+    });
+    const result = await f.read();
+    expect(result.statusCode).toBe(200);
+    expect(result.getJSON()).toEqual({
+      session_id: f.id, url: 'https://b.test', title: 'fixture title', can_go_back: false, can_go_forward: false,
+    });
+    expect((await f.read(true)).statusCode).toBe(403);
+    f.history.currentIndex = 0;
+    expect((await f.read()).statusCode).toBe(403);
+    expect(f.attach).not.toHaveBeenCalled();
+  });
+
   function deferred(): { promise: Promise<void>; resolve: () => void } {
     let resolve!: () => void;
     const promise = new Promise<void>(done => { resolve = done; });

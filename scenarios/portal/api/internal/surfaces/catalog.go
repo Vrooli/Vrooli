@@ -4,9 +4,11 @@ package surfaces
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/vrooli/api-core/targetmodel"
@@ -52,6 +54,8 @@ type Catalog struct {
 	timeout time.Duration
 	now     func() time.Time
 	slots   chan struct{}
+	mu      sync.Mutex
+	history map[[32]byte][]targetmodel.SurfaceDescriptor
 }
 
 func NewCatalog(sources []Source, timeout time.Duration, now func() time.Time) (*Catalog, error) {
@@ -126,6 +130,7 @@ func (c *Catalog) List(ctx context.Context) Snapshot {
 			pending = nil
 		}
 	}
+	c.reconcile(sha256.Sum256([]byte(bearerToken(ctx))), &snapshot)
 	snapshot.ObservedAt = c.now()
 	for i := range snapshot.Surfaces {
 		for j, fact := range snapshot.Surfaces[i].Capabilities {
@@ -139,6 +144,63 @@ func (c *Catalog) List(ctx context.Context) Snapshot {
 		return surfaceKey(snapshot.Surfaces[i].Ref) < surfaceKey(snapshot.Surfaces[j].Ref)
 	})
 	return snapshot
+}
+
+// Keep a bounded last-known inventory per credential. A complete inventory
+// replaces its owner's rows, including when it is empty. Missing rows never
+// retain a ready capability, even if their original observation is still fresh.
+func (c *Catalog) reconcile(key [32]byte, snapshot *Snapshot) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	states := map[string]string{}
+	counts := map[string]int{}
+	seen := map[string]bool{}
+	for _, source := range snapshot.Sources {
+		states[source.Owner] = source.State
+	}
+	for _, row := range snapshot.Surfaces {
+		counts[row.Ref.OwnerScenario]++
+		seen[surfaceKey(row.Ref)] = true
+	}
+	for _, row := range c.history[key] {
+		owner := row.Ref.OwnerScenario
+		state := states[owner]
+		if state == "ready" || counts[owner] >= 256 || seen[surfaceKey(row.Ref)] {
+			continue
+		}
+		for i := range row.Capabilities {
+			row.Capabilities[i].State = targetmodel.CapabilityUnknown
+			row.Capabilities[i].ReasonCode = "source_" + state
+		}
+		snapshot.Surfaces = append(snapshot.Surfaces, row)
+		counts[owner]++
+	}
+	delete(c.history, key)
+	if len(snapshot.Surfaces) == 0 {
+		return
+	}
+	if c.history == nil {
+		c.history = make(map[[32]byte][]targetmodel.SurfaceDescriptor)
+	}
+	if len(c.history) >= 16 {
+		for k := range c.history {
+			delete(c.history, k)
+			break
+		}
+	}
+	// Keep independent copies so callers can mutate their snapshots safely.
+	saved := make([]targetmodel.SurfaceDescriptor, 0, len(snapshot.Surfaces))
+	for _, row := range snapshot.Surfaces {
+		wire, err := row.Proto()
+		if err != nil {
+			continue
+		}
+		clone, err := targetmodel.SurfaceDescriptorFromProto(wire)
+		if err == nil {
+			saved = append(saved, clone)
+		}
+	}
+	c.history[key] = saved
 }
 
 func surfaceKey(ref targetmodel.SurfaceRef) string {

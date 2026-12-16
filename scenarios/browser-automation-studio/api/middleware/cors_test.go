@@ -128,3 +128,23 @@ func TestCORSMiddlewareRejectsWildcardConfiguration(t *testing.T) {
 		t.Fatalf("expected no wildcard origin header, got %q", got)
 	}
 }
+
+func TestExtensionOriginIsScopedToBridge(t *testing.T) {
+	const origin = "chrome-extension://approved"
+	h := CorsWithSelectedTab(logrus.New(), origin)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }))
+	for _, tc := range []struct {
+		method, path, origin string
+		want                 int
+	}{
+		{"POST", "bridge/pair", origin, 200}, {"GET", "bridge/socket", origin, 200},
+		{"POST", "bridge/pair", "chrome-extension://other", 403}, {"GET", "sessions", origin, 403},
+	} {
+		r := httptest.NewRequest(tc.method, "/api/v1/browser/"+tc.path, nil)
+		r.Header.Set("Origin", tc.origin)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != tc.want {
+			t.Errorf("%s %s: %d", tc.method, tc.path, w.Code)
+		}
+	}
+}
