@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { SavedForecast } from '../components/SavedForecast';
 import { useSearchParams } from 'react-router-dom';
 import { HourlyHistory } from '../components/HourlyHistory';
@@ -7,7 +8,7 @@ import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { Alert } from '@vrooli/react-component-library/Alert/1';
 import { ButtonGroup } from '@vrooli/react-component-library/ButtonGroup/1';
 import { Button } from '@vrooli/react-component-library/Button/2';
-import { ChevronRight, RefreshCw } from 'lucide-react';
+import { ChevronRight, Layers, RefreshCw } from 'lucide-react';
 import { useCapacity } from '../hooks/useCapacity';
 import { useCapacityInsights, useWorkloads, useUsageRecord } from '../hooks/useCapacityInsights';
 import { PoolNowList } from '../components/PoolNowList';
@@ -19,6 +20,8 @@ import { ClaimsTable } from '../components/ClaimsTable';
 import { FootprintEvidence } from '../components/FootprintEvidence';
 import { FindingsPanel } from '../components/FindingsPanel';
 import { PolicyPanel } from '../components/PolicyPanel';
+import { CapacityTimeline, type PlanDemand } from '../components/CapacityTimeline';
+import { RunHistoryPanel } from '../components/RunHistoryPanel';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { LoadingSkeleton } from '../../../shared/components/LoadingSkeleton';
 import type { PoolUsage } from '../types';
@@ -61,26 +64,50 @@ export const CapacityPage = (options: MachineOptions) => {
   const clock = hostClockOf(usage);
   const readAt = usage?.observedAt ? formatClock(usage.observedAt, clock) : '';
   const clockNote = hostClockNote(clock, (usage && parseInstant(usage.observedAt)) ?? new Date());
+  const [planView, setPlanView] = useState<'timeline' | 'run-history'>('timeline');
+  const [planDemand, setPlanDemand] = useState<PlanDemand>();
+  const [inspectedWindow, setInspectedWindow] = useState<{ start: string; end: string }>();
+  const [compareRequested, setCompareRequested] = useState(0);
 
   return (
     <section className="capacity-page capacity-page--plan">
-      <header className="capacity-page__plan-header">
-        <h1 data-testid="system-monitor-capacity">Plan</h1>
-        <ActionButton
-          type="button"
-          onClick={() => { void refresh(); void refreshPolicy(); void insights.refresh(); }}
-          disabled={busy}
-          variant="secondary"
-        >
-          {busy ? 'Refreshing…' : 'Refresh'}
-        </ActionButton>
-      </header>
-      <JobFitCheck observedAt={usage?.observedAt} pools={insights.usageError ? [] : pools} {...options} gpus={overview?.gpus ?? []} />
+      <h1 className="rcl-visually-hidden" data-testid="system-monitor-capacity">Capacity plan</h1>
+      <div className="capacity-page__plan-bar">
+        <div className="capacity-page__view-switch" role="group" aria-label="Capacity plan views">
+          <button type="button" aria-pressed={planView === 'timeline'} onClick={() => { setPlanView('timeline'); }}>Timeline</button>
+          <button type="button" aria-pressed={planView === 'run-history'} onClick={() => { setPlanView('run-history'); }}>Run history</button>
+        </div>
+        {planView === 'timeline' && <div className="capacity-page__plan-actions">
+          <ActionButton type="button" variant="secondary" icon={<Layers size={15} aria-hidden="true" />}
+            onClick={() => { setCompareRequested(count => count + 1); }}>Compare machines</ActionButton>
+          <ActionButton
+            type="button"
+            onClick={() => { void refresh(); void refreshPolicy(); void insights.refresh(); }}
+            disabled={busy}
+            variant="secondary"
+          >
+            {busy ? 'Refreshing…' : 'Refresh'}
+          </ActionButton>
+        </div>}
+      </div>
 
-      {(readAt || clockNote) && <p className="text-xs text-muted page-context">
+      {(readAt || clockNote) && <p className="text-xs text-muted page-context capacity-page__plan-context">
         {readAt && <>Usage snapshot · {readAt}</>}
         {clockNote && <> <span className="capacity-page__clock-note">{clockNote}</span></>}
       </p>}
+
+      {planView === 'timeline' ? <>
+        <CapacityTimeline pools={insights.usageError ? [] : pools} observedAt={usage?.observedAt} clock={clock}
+          demand={planDemand} selectedWindow={inspectedWindow} />
+        <JobFitCheck observedAt={usage?.observedAt} pools={insights.usageError ? [] : pools} {...options}
+          gpus={overview?.gpus ?? []} clock={clock} onDemandChange={setPlanDemand} onInspectWindow={setInspectedWindow}
+          compareRequested={compareRequested} />
+      </> : <RunHistoryPanel queue={insights.queue ?? undefined} error={insights.queueError} clock={clock}
+        loading={insights.isLoading && !insights.queue} onRetry={() => { void insights.refresh(); }}
+        onShowWindow={() => {
+          setPlanView('timeline');
+          window.requestAnimationFrame(() => { document.getElementById('job-fit')?.scrollIntoView({ block: 'start' }); });
+        }} />}
 
       {error && (
         <Alert
@@ -113,6 +140,7 @@ export const CapacityPage = (options: MachineOptions) => {
         )} />
       )}
 
+      {planView === 'timeline' && <>
       <Section id="now" title={insights.usageError ? (usage ? "Last known capacity" : "Capacity unavailable") : "Right now"}>
         {insights.usageError && (
           <Alert
@@ -223,6 +251,7 @@ export const CapacityPage = (options: MachineOptions) => {
           />
         </Section>
       )}
+      </>}
     </section>
   );
 };

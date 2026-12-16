@@ -17,6 +17,21 @@ import (
 	rc "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/registry/registry_v1connect"
 )
 
+func TestComparisonBindingKeepsLegacyGenerationZeroSelectable(t *testing.T) {
+	node := &registry.Node{Id: "legacy", RegistryRecordPresent: true, HeartbeatFresh: true, Dispatchable: true, EnrollmentGeneration: 0, OwnerRevision: 4, Scopes: []string{"system-monitor:read", "vrooli-bridge:read"}}
+	if got := comparisonBinding(node); got != "legacy/0/4" {
+		t.Fatalf("legacy binding = %q", got)
+	}
+	node.OwnerRevision = 5
+	if got := comparisonBinding(node); got != "legacy/0/5" {
+		t.Fatalf("owner revision change must change the binding: %q", got)
+	}
+	node.EnrollmentGeneration = -1
+	if got := comparisonBinding(node); got != "" {
+		t.Fatalf("negative generation must be refused: %q", got)
+	}
+}
+
 func TestRemoteReadPinnedAcrossBridgeDispatch(t *testing.T) {
 	for _, tc := range []struct {
 		name, query     string
@@ -24,6 +39,7 @@ func TestRemoteReadPinnedAcrossBridgeDispatch(t *testing.T) {
 		calls           int32
 	}{
 		{"stable", "&binding=mini%2F2%2F3", false, true, 1},
+		{"legacy", "&binding=mini%2F0%2F3", false, true, 1},
 		{"old", "&binding=mini/1/3", false, false, 0},
 		{"missing value", "&binding=", false, false, 0},
 		{"ambiguous", "&binding=mini/2/3&binding=mini/2/3", false, false, 0},
@@ -37,7 +53,11 @@ func TestRemoteReadPinnedAcrossBridgeDispatch(t *testing.T) {
 				if req.Msg.Id != "mini" {
 					t.Errorf("unexpected id %q", req.Msg.Id)
 				}
-				node := &registry.Node{Id: "mini", RegistryRecordPresent: true, HeartbeatFresh: true, Dispatchable: true, EnrollmentGeneration: 2, OwnerRevision: 3, Scopes: []string{"system-monitor:read", "vrooli-bridge:read"}}
+				generation := int64(2)
+				if tc.name == "legacy" {
+					generation = 0
+				}
+				node := &registry.Node{Id: "mini", RegistryRecordPresent: true, HeartbeatFresh: true, Dispatchable: true, EnrollmentGeneration: generation, OwnerRevision: 3, Scopes: []string{"system-monitor:read", "vrooli-bridge:read"}}
 				if tc.relink && calls.Load() > 0 {
 					node.EnrollmentGeneration++
 				}

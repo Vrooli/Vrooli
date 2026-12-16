@@ -283,10 +283,9 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
   }, [query, request]);
 
   const fetchInfrastructureData = useCallback(async () => {
-    if (remoteNodeSelected) return;
     const result = await request('infrastructure', async signal => {
       const { parseInfrastructureMonitorData } = await import('../../../shared/api/proto-contracts/metrics-details');
-      return protoFetch('/metrics/infrastructure', parseInfrastructureMonitorData, { signal });
+      return protoFetch(`/metrics/infrastructure${query}`, parseInfrastructureMonitorData, { signal });
     });
     if (result.status === 'stale') return;
     if (result.status === 'failed') {
@@ -312,13 +311,17 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
     } else {
       diskGapRef.current = true;
     }
-  }, [appendDiskPoints, remoteNodeSelected, request]);
+  }, [appendDiskPoints, query, request]);
 
   const fetchInvestigations = useCallback(async () => {
-    if (remoteNodeSelected) return;
     const result = await request('investigations', async signal => {
       const { parseInvestigations } = await import('../../../shared/api/proto-contracts/investigations');
-      const data = await protoFetch('/investigations?limit=10', parseInvestigations, { signal });
+      const params = new URLSearchParams({ limit: '10' });
+      if (options.node) {
+        params.set('node', options.node);
+        if (options.binding !== undefined) params.set('binding', options.binding);
+      }
+      const data = await protoFetch(`/investigations?${params.toString()}`, parseInvestigations, { signal });
       return [...data].sort((a, b) => {
         const aTime = a.startTime ? timestampMs(a.startTime) : NaN;
         const bTime = b.startTime ? timestampMs(b.startTime) : NaN;
@@ -332,7 +335,7 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
       });
     });
     if (result.status === 'ready') setInvestigations(result.value);
-  }, [remoteNodeSelected, request]);
+  }, [options.binding, options.node, request]);
 
   const refreshMetrics = useCallback(async () => {
     const generation = contextRef.current.generation;
@@ -367,7 +370,7 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
 
   const fetchDeferredData = useCallback(async () => {
     if (remoteNodeSelected) {
-      await fetchDetailedMetrics();
+      await Promise.all([fetchDetailedMetrics(), fetchInfrastructureData(), fetchInvestigations()]);
       return;
     }
     await Promise.all([
@@ -413,14 +416,14 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
   }, [monitorActive, refreshPrimary, fetchDeferredData, fetchMetricsTimeline, fetchProcessMonitorData, historyWindowSeconds, options.node, options.binding]);
 
   const refreshInfrastructure = useCallback(async () => {
-    if (!monitorActive || remoteNodeSelected) return;
+    if (!monitorActive) return;
     await fetchInfrastructureData();
-  }, [fetchInfrastructureData, monitorActive, remoteNodeSelected]);
+  }, [fetchInfrastructureData, monitorActive]);
 
   const refreshDeviceGraph = useCallback(async () => {
-    if (!monitorActive || remoteNodeSelected) return;
+    if (!monitorActive) return;
     await fetchDeviceGraph();
-  }, [fetchDeviceGraph, monitorActive, remoteNodeSelected]);
+  }, [fetchDeviceGraph, monitorActive]);
 
   // A machine switch is a new observation context. Do not retain local
   // histories or detailed panels while the selected target is remote; those
@@ -533,6 +536,8 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
     if (!monitorActive) return checkHealth().then(() => undefined);
     if (remoteNodeSelected) return Promise.all([
       fetchDetailedMetrics(),
+      fetchInfrastructureData(),
+      fetchInvestigations(),
       ...(processesActiveRef.current ? [fetchProcessMonitorData()] : []),
       fetchMetricsTimeline(historyWindowSeconds, options.node, options.binding),
     ]).then(() => undefined);
@@ -541,7 +546,7 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
       fetchDeviceGraph(), fetchDeferredData(), fetchMetricsTimeline(historyWindowSeconds),
       ...(processesActiveRef.current ? [fetchProcessMonitorData()] : []),
     ]).then(() => undefined);
-  }, [monitorActive, fetchDeferredData, fetchDetailedMetrics, fetchProcessMonitorData, fetchDeviceGraph, fetchMetricsTimeline, historyWindowSeconds, checkHealth, options.node, options.binding, remoteNodeSelected]);
+  }, [monitorActive, fetchDeferredData, fetchDetailedMetrics, fetchInfrastructureData, fetchInvestigations, fetchProcessMonitorData, fetchDeviceGraph, fetchMetricsTimeline, historyWindowSeconds, checkHealth, options.node, options.binding, remoteNodeSelected]);
   // Device inventory, detailed projections, process inventory, infrastructure,
   // and history change more slowly. Keep them off the five-second value loop.
   usePolling(refreshDeferredData, 60000, pollingEnabled, { enabled: true, maxIntervalMs: 300000 });

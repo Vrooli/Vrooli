@@ -141,6 +141,25 @@ describe('CapacityPage', () => {
     expectNoMissingValueText(container);
   });
 
+  it('shows the capacity timeline and switches between plan views', async () => {
+    const user = userEvent.setup();
+    render(<CapacityPage />);
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Memory · GiB' })).toBeInTheDocument());
+    expect(screen.queryByText('Where can this run?')).toBeNull();
+    expect(screen.getByRole('slider', { name: 'Inspect capacity timeline' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Compare machines' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Run history' }));
+    expect(screen.getByRole('heading', { name: 'Estimate accuracy' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Right now' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Compare machines' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Timeline' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Right now' })).toBeInTheDocument());
+    expect(screen.queryByText('Where can this run?')).toBeNull();
+  });
+
   it('keeps the claims and policy when the usage record and queue cannot be read', async () => {
     vi.mocked(fetchCapacityUsage).mockRejectedValue(new Error('capacity store does not keep a usage record'));
     vi.mocked(fetchCapacityQueue).mockRejectedValue(new Error('queue database locked'));

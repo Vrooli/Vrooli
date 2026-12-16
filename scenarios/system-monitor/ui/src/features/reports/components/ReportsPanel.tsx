@@ -16,6 +16,7 @@ import { ReportInline } from '../../../shared/report/ReportBody';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { useMountedRef } from '../../../shared/hooks/useMountedRef';
 import { requestValueWithDeadline } from '../../../shared/asyncRequest';
+import { useRemoteReadOnly } from '../../machines/subjectContext';
 import './ReportsPanel.css';
 
 
@@ -63,6 +64,7 @@ export const ReportsPanel = () => {
       return searchable.some(value => String(value ?? '').toLocaleLowerCase().includes(query));
     });
   }, [reports, search]);
+  const readOnly = useRemoteReadOnly();
   const mountedRef = useMountedRef();
   const reportListRequestRef = useRef(0);
   const detailRequestRef = useRef(0);
@@ -184,7 +186,8 @@ export const ReportsPanel = () => {
             className="reports-action"
             icon={generatingType === 'daily' ? <Loader size={16} className="spinning-loader" /> : <BarChart size={16} />}
             onClick={() => { void generateReport('daily'); }}
-            disabled={isGenerating || isReportsBusy || hasUnknownGeneration}
+            disabled={readOnly || isGenerating || isReportsBusy || hasUnknownGeneration}
+            title={readOnly ? 'Read-only access: report generation is disabled for this machine' : undefined}
           >
             {generatingType === 'daily' ? 'Generating…' : 'Generate daily'}
           </Button>
@@ -195,7 +198,8 @@ export const ReportsPanel = () => {
             className="reports-action"
             icon={generatingType === 'weekly' ? <Loader size={16} className="spinning-loader" /> : <TrendingUp size={16} />}
             onClick={() => { void generateReport('weekly'); }}
-            disabled={isGenerating || isReportsBusy || hasUnknownGeneration}
+            disabled={readOnly || isGenerating || isReportsBusy || hasUnknownGeneration}
+            title={readOnly ? 'Read-only access: report generation is disabled for this machine' : undefined}
           >
             {generatingType === 'weekly' ? 'Generating…' : 'Generate weekly'}
           </Button>

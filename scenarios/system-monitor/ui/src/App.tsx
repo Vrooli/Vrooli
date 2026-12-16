@@ -6,6 +6,8 @@ import { getProxyInfo } from '@vrooli/api-base/client/detect';
 import { Spinner } from '@vrooli/react-component-library/Spinner/1';
 import { VegaShell } from './shared/components/VegaShell';
 import { readingBinding } from './features/machines/presence';
+import { resetRemoteSubject, setRemoteSubject } from './shared/api/remoteSubject';
+import { RemoteReadOnlyContext } from './features/machines/subjectContext';
 import { useMachineSelection } from './features/machines/useMachineSelection';
 import { Header } from './shared/components/Header';
 import type { WorkspaceId } from './features/monitoring/model/deferredWorkspace';
@@ -26,6 +28,8 @@ import type { TimelineEntry } from './features/monitoring/components/IncidentTim
 import { incidentLogsSearch } from './features/monitoring/incidentSources';
 import { TimeRangeProvider, useTimeRange } from './shared/time/TimeRangeContext';
 import { MachineIdentityStrip } from './features/machines/components/MachineIdentityStrip';
+import { MachineConnectDialog } from './features/machines/components/MachineConnectDialog';
+import { fetchMachineConnect, grantMachineMonitorAccess } from './features/machines/api';
 import type { Alert, CardType, PanelType } from './types';
 import './styles/tokens.css';
 import './styles/base.css';
@@ -156,6 +160,9 @@ function AppContent() {
   const [terminalVisible, setTerminalVisible] = useState(false);
 
   const [systemSettingsModalOpen, setSystemSettingsModalOpen] = useState(false);
+  const [machineConnectOpen, setMachineConnectOpen] = useState(false);
+  const [pendingJoinCount, setPendingJoinCount] = useState(0);
+  const [pendingJoinCheck, setPendingJoinCheck] = useState(0);
   // The machine lives in the URL, not in component state. It is the subject of
   // everything on screen, so it has to survive a reload, be reachable by Back,
   // and be shareable: "look at what minimouse is doing" should be a link.
@@ -163,11 +170,36 @@ function AppContent() {
     selectedMachineID, selectedMachine, machines, discovery: machineDiscovery,
     retryDiscovery, selectMachine: setSelectedMachineID,
   } = useMachineSelection();
+  useEffect(() => {
+    let controller: AbortController | null = null;
+    const check = () => {
+      if (document.visibilityState !== 'visible') return;
+      controller?.abort();
+      const current = new AbortController();
+      controller = current;
+      void fetchMachineConnect(current.signal)
+        .then(state => { if (!current.signal.aborted) setPendingJoinCount(state.pending_requests.length); })
+        .catch(() => { if (!current.signal.aborted) setPendingJoinCount(0); });
+    };
+    check();
+    const timer = window.setInterval(check, 30_000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+      controller?.abort();
+    };
+  }, [pendingJoinCheck]);
+  const refreshMachineData = () => {
+    retryDiscovery();
+    setPendingJoinCheck(value => value + 1);
+  };
   const deferredWorkspace = useDeferredWorkspace(location.pathname, location.hash, selectedMachineID);
   const { state: deferredWorkspaceState, announcement: workspaceAnnouncement, open: openDeferredWorkspace,
     mounted: workspaceMounted, failed: workspaceFailed } = deferredWorkspace;
   const subjectSearch = selectedMachineID ? `?${new URLSearchParams({ machine: selectedMachineID }).toString()}` : '';
   const path = location.pathname;
+  useEffect(() => () => { resetRemoteSubject(); }, []);
   useEffect(() => {
     const context = inspectionReturn.current;
     const returning = context?.path === location.pathname && context.subject === selectedMachineID;
@@ -193,13 +225,14 @@ function AppContent() {
   }, [location.hash, location.pathname]);
   const { range, paused } = useTimeRange();
   const viewingRemote = Boolean(selectedMachineID);
-  const readsAlerts = path === '/' || (path === '/incidents' && !viewingRemote);
+  const binding = readingBinding(selectedMachine);
+  const readsAlerts = path === '/' || path === '/incidents';
   const monitoringActive = readsAlerts || location.pathname.startsWith('/metrics/');
   const unknownSubject = viewingRemote && !selectedMachine;
-  // Alerts are evaluated and persisted by the API; the dashboard only reads
-  // them. They describe the local host, so they are not fetched for a remote
-  // subject.
-  const serverAlerts = useServerAlerts(!viewingRemote && !paused && readsAlerts);
+  // Alerts are evaluated and persisted by each host's API. When another
+  // machine is selected the same read is relayed to that node.
+  const alertSubjectKey = viewingRemote ? `${selectedMachineID}:${binding ?? ''}` : 'local';
+  const serverAlerts = useServerAlerts(!paused && readsAlerts, alertSubjectKey);
 
   const revealOverviewWorkspace = (id: WorkspaceId, event: ReactMouseEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -222,9 +255,9 @@ function AppContent() {
   } : desktop ? undefined : {
     link: base + '/link-machine', manage: base + '/manage-rentals', receipts: base + '/rent-compute',
   };
-  const openAddMachine = owners && (() => { window.open(owners.link, '_blank', 'noopener,noreferrer'); });
+  const openAddMachine = () => { setMachineConnectOpen(true); };
 
-  const binding = readingBinding(selectedMachine);
+  setRemoteSubject(viewingRemote ? { node: selectedMachineID, binding } : undefined);
   const noReadingsPossible = viewingRemote && !binding;
   const monitor = useSystemMonitor(range.seconds, {
     enabled: !paused,
@@ -281,8 +314,7 @@ function AppContent() {
     spawnAgent,
     stopAgent
   } = useInvestigationAgents({
-    enabled: !viewingRemote
-      && location.pathname === '/'
+    enabled: location.pathname === '/'
       && deferredWorkspaceState.kind !== 'closed'
       && deferredWorkspaceState.kind !== 'failed'
       && deferredWorkspaceState.id === 'investigations-workspace',
@@ -366,7 +398,7 @@ function AppContent() {
 
   return (
     <SystemMonitorErrorBoundary>
-      <VegaShell subjectSearch={subjectSearch} prepare={preloadNavigation}
+      <VegaShell subjectSearch={subjectSearch} prepare={preloadNavigation} pendingJoinRequests={pendingJoinCount}
         header={<Header
           showTimeControls={monitoringActive || path === '/logs'}
           agents={agents}
@@ -384,7 +416,7 @@ function AppContent() {
           isLoadingHealth={isCheckingHealth}
           machines={machines}
           machineDiscovery={machineDiscovery}
-          onRetryMachines={retryDiscovery}
+          onRetryMachines={refreshMachineData}
           selectedMachineID={selectedMachineID}
           onSelectMachine={path === '/fleet' ? id => { void navigate({ pathname: '/', search: id ? '?' + new URLSearchParams({ machine: id }).toString() : '' }); } : setSelectedMachineID}
           onFleet={() => { void navigate('/fleet'); }}
@@ -412,6 +444,10 @@ function AppContent() {
             refreshing={!noReadingsPossible && monitor.isLoading}
             refreshError={subsystemErrors.metrics?.error}
             onRetry={noReadingsPossible ? retryDiscovery : refreshMetrics}
+            onGrantAccess={selectedMachine.id ? async () => {
+              await grantMachineMonitorAccess(selectedMachine.id);
+              retryDiscovery();
+            } : undefined}
             onBackToLocal={() => { setSelectedMachineID(''); }}
           />
         ) : (
@@ -426,6 +462,7 @@ function AppContent() {
         {/* A machine switch must discard remote-scoped UI immediately, even
             when the newly local route is still loading its code chunk. */}
         <RouteContentBoundary routeKey={`${selectedMachineID}:${location.pathname}`}>
+          <RemoteReadOnlyContext.Provider value={viewingRemote}>
           <MetricNavigationContext state={navigationState} subject={selectedMachineID} pathname={location.pathname} />
           <Routes>
             <Route
@@ -444,8 +481,10 @@ function AppContent() {
                         historyLoading: monitor.historyLoading,
                         loading: monitor.isLoading,
                         stale: monitor.isStale,
-                        processorActive: monitor.healthStatus?.processor_active,
-                        processorStale: monitor.healthStale,
+                        processorActive: viewingRemote
+                          ? (serverAlerts.feed.status === 'paused' ? false : serverAlerts.feed.status === 'ready' || serverAlerts.feed.status === 'unevaluated' ? true : undefined)
+                          : monitor.healthStatus?.processor_active,
+                        processorStale: viewingRemote ? false : monitor.healthStale,
                         processorLoading: monitor.isCheckingHealth,
                         errors: {
                           metrics: monitor.subsystemErrors.metrics?.error,
@@ -492,27 +531,32 @@ function AppContent() {
 
             <Route
               path="/scripts"
-              element={localOnlyRoute('Scripts', (
+              element={(
                 <RouteBoundary message="Scripts page failed to render.">
                   <InvestigationScriptsPage
                     onOpenScriptEditor={openScriptEditor}
                   />
                 </RouteBoundary>
-              ))}
+              )}
             />
             <Route
               path="/reports"
-              element={localOnlyRoute('Reports', (
+              element={(
                 <RouteBoundary message="Reports failed to render.">
                   <ReportsPanel />
                 </RouteBoundary>
-              ))}
+              )}
             />
 
             <Route path="/metrics/*" element={(
               <MetricDetailRoutes
                 data={{
-                  subject: { name: selectedMachine?.name ?? (selectedMachineID || 'This computer'), remote: viewingRemote },
+                  subject: {
+                    name: selectedMachine?.name ?? (selectedMachineID || 'This computer'),
+                    remote: viewingRemote,
+                    node: selectedMachine?.id,
+                    binding: selectedMachine?.id ? readingBinding(selectedMachine) : undefined,
+                  },
                   metrics,
                   detailedMetrics,
                   detailedMetricsError: subsystemErrors.detailedMetrics ?? null,
@@ -551,11 +595,11 @@ function AppContent() {
               pathname: location.hash === '#capacity-consumers' ? '/workloads' : location.hash === '#capacity-answers' ? '/history' : '/plan',
               search: location.search, hash: location.hash,
             }} />} />
-            <Route path="/fleet" element={<FleetPage rentalReview={owners?.receipts} machines={machines} discovery={machineDiscovery} refresh={retryDiscovery} link={openAddMachine} rentals={owners?.manage} />} />
-            <Route path="/plan"  element={localOnlyRoute('Plan', <CapacityPage rentalReview={owners?.receipts} discovery={machineDiscovery} linkMachine={openAddMachine} machines={machines} refreshMachines={retryDiscovery} />)} />
-            <Route path="/workloads" element={localOnlyRoute('Workloads', <WorkloadsPage />)} />
-            <Route path="/history" element={localOnlyRoute('History', <HistoryPage />)} />
-            <Route path="/incidents" element={localOnlyRoute('Incidents', (
+            <Route path="/fleet" element={<FleetPage rentalReview={owners?.receipts} machines={machines} discovery={machineDiscovery} refresh={refreshMachineData} link={openAddMachine} pendingRequests={pendingJoinCount} rentals={owners?.manage} />} />
+            <Route path="/plan"  element={<CapacityPage rentalReview={owners?.receipts} discovery={machineDiscovery} linkMachine={openAddMachine} machines={machines} refreshMachines={refreshMachineData} />} />
+            <Route path="/workloads" element={<WorkloadsPage />} />
+            <Route path="/history" element={<HistoryPage />} />
+            <Route path="/incidents" element={(
               <IncidentsPage
                 details={detailedMetrics} stale={isStale || Boolean(subsystemErrors.detailedMetrics)}
                 panel={{
@@ -570,9 +614,19 @@ function AppContent() {
                   onOpenSource: handleOpenIncidentSource, onInvestigate: handleInvestigateIncident,
                 }}
               />
-            ))} />
+            )} />
           </Routes>
+          </RemoteReadOnlyContext.Provider>
         </RouteContentBoundary>
+
+        <MachineConnectDialog
+          open={machineConnectOpen}
+          onClose={() => { setMachineConnectOpen(false); }}
+          onRefresh={refreshMachineData}
+          localMachine={machines.find(machine => !machine.id)}
+          machines={machines}
+          bridgeURL={owners?.link}
+        />
 
         {terminalVisible ? (
           <SystemMonitorErrorBoundary fallback={null}>
@@ -585,20 +639,22 @@ function AppContent() {
           </SystemMonitorErrorBoundary>
         ) : null}
 
-        {hasOpenScriptModal && !viewingRemote ? (
-          <SystemMonitorErrorBoundary fallback={null}>
-            <Suspense fallback={<LazyActionFallback label="script tools" />}>
-              <ModalsContainer
-                modalState={modalState}
-                onCloseScriptEditor={closeScriptEditor}
-                onCloseScriptResults={closeScriptResults}
-                onExecuteScript={executeScript}
-                onSaveScript={saveScript}
-                executionOutcomeUnknown={executionOutcomeUnknown}
-                onAcknowledgeExecutionOutcome={acknowledgeExecutionOutcome}
-              />
-            </Suspense>
-          </SystemMonitorErrorBoundary>
+        {hasOpenScriptModal ? (
+          <RemoteReadOnlyContext.Provider value={viewingRemote}>
+            <SystemMonitorErrorBoundary fallback={null}>
+              <Suspense fallback={<LazyActionFallback label="script tools" />}>
+                <ModalsContainer
+                  modalState={modalState}
+                  onCloseScriptEditor={closeScriptEditor}
+                  onCloseScriptResults={closeScriptResults}
+                  onExecuteScript={executeScript}
+                  onSaveScript={saveScript}
+                  executionOutcomeUnknown={executionOutcomeUnknown}
+                  onAcknowledgeExecutionOutcome={acknowledgeExecutionOutcome}
+                />
+              </Suspense>
+            </SystemMonitorErrorBoundary>
+          </RemoteReadOnlyContext.Provider>
         ) : null}
 
         {/* System Settings Modal */}

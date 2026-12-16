@@ -192,7 +192,8 @@ func Run(cfg *config.Config) error {
 	if routedDB != nil && fileRoots != nil {
 		devrouting.RegisterWithFileRoots(rootMux, routedDB, fileRoots)
 	}
-	rootMux.Handle("/", router)
+	remoteRelay := handlers.NewRemoteConnectRelay(cfg, apiLog.With("handler", "remote-connect"))
+	rootMux.Handle("/", remoteRelay.Wrap(router))
 	handler := apihttp.TestModeMiddleware(buildMiddleware(cfg, rootMux, apiLog))
 
 	srv := &http.Server{

@@ -7,8 +7,10 @@
 //
 // Identity, reading freshness, and recovery live together here so a remote
 // subject has one persistent, unambiguous context on every route.
-import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { ArrowLeft, RefreshCw, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
 import { ActionButton } from '../../../shared/components/ActionButton';
+import { isApiError, toApiError } from '../../../shared/api/apiFetch';
 import { LOADING_INDICATOR_DELAY_MS } from '../../../shared/asyncPresentation';
 import { usePendingIndicator } from '../../../shared/hooks/usePendingIndicator';
 import { useSingleFlightAction } from '../../../shared/hooks/useSingleFlightAction';
@@ -29,6 +31,7 @@ interface MachineIdentityStripProps {
   refreshing?: boolean;
   refreshError?: string;
   onRetry: () => void | Promise<void>;
+  onGrantAccess?: () => void | Promise<void>;
   onBackToLocal: () => void;
 }
 
@@ -42,14 +45,29 @@ export const MachineIdentityStrip = ({
   refreshing = false,
   refreshError,
   onRetry,
+  onGrantAccess,
   onBackToLocal
 }: MachineIdentityStripProps) => {
   const unreachable = !machine.dispatchable;
   const unverified = !unreachable && !readingBinding(machine);
   const needsRetry = unverified || unreachable || isStale || firstSamplePending || Boolean(refreshError);
   const { pending: retryPending, run: retry } = useSingleFlightAction(onRetry);
+  const [granting, setGranting] = useState(false);
+  const [grantError, setGrantError] = useState<string | null>(null);
   const retrying = refreshing || retryPending;
   const showRetrying = usePendingIndicator(retrying, LOADING_INDICATOR_DELAY_MS);
+  const grant = async () => {
+    if (!onGrantAccess) return;
+    setGranting(true);
+    setGrantError(null);
+    try {
+      await onGrantAccess();
+    } catch (error) {
+      setGrantError(isApiError(error) ? toApiError(error).error : error instanceof Error ? error.message : 'Could not grant access.');
+    } finally {
+      setGranting(false);
+    }
+  };
   const presence = describeMachine(machine);
   const tone = machinePresenceTone(presence, isStale);
   const losing = tone === 'stale';
@@ -57,7 +75,7 @@ export const MachineIdentityStrip = ({
   const badgeTone = unverified || tone === 'unreachable' || losing || refreshError ? 'warning' : 'neutral';
   const readiness = machine.readiness ?? [];
 
-  const freshness = unverified ? 'No readings · Check the heartbeat and read access in Bridge'
+  const freshness = unverified ? 'No readings · Grant Vega read access to this machine'
     : unreachable
     ? `No readings · ${presence.age ? `last seen ${presence.age} ago` : 'never seen'}`
     : firstSamplePending
@@ -98,11 +116,18 @@ export const MachineIdentityStrip = ({
               <p>{refreshError}</p>
             </details>
           )}
+          {grantError && <p role="alert" className="machine-strip__error">{grantError}</p>}
         </div>
 
         <div className="machine-strip__actions">
           {presence.grantLabel && tone !== 'unreachable' ? (
             <StatusBadge title={presence.grantDetail}>{presence.grantLabel}</StatusBadge>
+          ) : null}
+          {unverified && onGrantAccess ? (
+            <ActionButton type="button" variant="primary" disabled={granting} pending={granting} pendingLabel="Granting…" onClick={() => { void grant(); }}>
+              <ShieldCheck size={13} aria-hidden="true" />
+              Grant read access
+            </ActionButton>
           ) : null}
           {needsRetry ? (
             <ActionButton type="button" data-testid="machine-strip-retry" disabled={retrying} pending={showRetrying} pendingLabel={refreshing && firstSamplePending ? 'Reading…' : 'Retrying…'} onClick={() => { void retry().catch(() => undefined); }}>

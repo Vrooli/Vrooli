@@ -105,4 +105,17 @@ describe('remote machine context', () => {
     expect(strip).not.toHaveTextContent('retrying every');
     expect(screen.getByRole('button', { name: 'Retry now' })).toBeInTheDocument();
   });
+
+  it('offers a monitor grant for an online machine missing read access', async () => {
+    const onGrantAccess = vi.fn().mockResolvedValue(undefined);
+    renderWithProviders(<MachineIdentityStrip {...props}
+      machine={{ ...machine, grant_level: 'none', comparison_binding: undefined, scopes: ['vrooli-bridge:write'] }}
+      onGrantAccess={onGrantAccess} />);
+    const strip = screen.getByTestId('machine-identity-strip');
+    expect(strip).toHaveTextContent('Access unverified');
+    expect(strip).toHaveTextContent('Grant Vega read access');
+    fireEvent.click(screen.getByRole('button', { name: 'Grant read access' }));
+    await act(async () => { await onGrantAccess.mock.results[0]?.value; });
+    expect(onGrantAccess).toHaveBeenCalledOnce();
+  });
 });

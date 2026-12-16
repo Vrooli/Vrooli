@@ -5,20 +5,18 @@ package collectors
 import (
 	"context"
 	"errors"
-	"runtime"
 	"sync"
 	"time"
 
 	"github.com/vrooli/vrooli/internal/hostinventory"
 )
 
-// Linux procfs readings expire before the shared hardware inventory does.
-// Share one short-lived sample between CPU and memory. Keep hardware discovery
-// on its own cadence for GPU and profile selection.
-func NewLoadAndMemoryProvider(inventory SnapshotProvider) SnapshotProvider {
-	if runtime.GOOS != "linux" {
-		return inventory
-	}
+// Load and memory readings expire before the shared hardware inventory does.
+// Share one short-lived sample between CPU and memory and keep hardware
+// discovery on its own cadence for GPU and profile selection. This also avoids
+// walking the full device tree on every CPU cycle on macOS/Windows, where that
+// inventory probe is much heavier than reading load and memory counters.
+func NewLoadAndMemoryProvider(_ SnapshotProvider) SnapshotProvider {
 	p := NewCachedSnapshotProvider(0)
 	p.collect = func(context.Context) (hostinventory.Snapshot, error) {
 		return hostinventory.SystemCollector().CollectLoadAndMemory(), nil

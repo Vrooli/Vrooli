@@ -14,7 +14,7 @@ import type {
 import { DetailSection, MetricDetailLayout, MetricLineChart } from './MetricDetailViews';
 import { buildSingleSeriesData, combineFlowSeries, combineMemorySeries } from '../../../shared/utils/chartData';
 import { ProcessEvidenceList } from './MetricRenderHelpers';
-import { measuredValueInUnit, measuredUnitEvidenceIssue, measuredEvidenceIssue, memoryPressureEvidenceIssue } from '../metricEvidence';
+import { measuredValueInUnit, measuredUnitEvidenceIssue, measuredEvidenceIssue, memoryPressureEvidenceIssue, platformInapplicableState } from '../metricEvidence';
 import { resolveMetricCardMeasurement } from '../metricCardModel';
 import type { APIError } from '../../../types';
 import { useTimeRange } from '../../../shared/time/TimeRangeContext';
@@ -74,13 +74,28 @@ export const MemoryDetailView = ({ metrics, detailedMetrics, metricHistory, hist
   const fragmentation = memoryDetails?.fragmentation;
   const buddyInfoRows = parseBuddyInfoDistribution(fragmentation?.buddyinfo);
   const showFragmentation = measuredValueInUnit(fragmentation?.maxFreeOrder, 'order') !== undefined;
+  const fragmentationUnavailableOnPlatform = platformInapplicableState(fragmentation?.maxFreeOrder?.state);
+  const kernelSignals = [kernel?.slabBytes, kernel?.reclaimableBytes, kernel?.unreclaimableBytes, kernel?.hostTotalBytes];
+  const showKernelMemory = kernelSignals.some(signal => signal && (
+    signal.state?.case === 'measured'
+    || signal.state?.case === 'notYetSampledReason'
+    || signal.state?.case === 'failedError'
+    || (signal.state?.case === 'unsupportedReason' && !platformInapplicableState(signal.state))
+  ));
+  const majorFaultsUnavailableOnPlatform = platformInapplicableState(paging?.majorFaultsPerSecond?.state);
   const chartSeries = useMemo(
-    () => [memoryData, swapFlowData, majorFaultData, kernelData, ...(showFragmentation ? [fragmentationData] : [])],
-    [memoryData, swapFlowData, majorFaultData, kernelData, fragmentationData, showFragmentation],
+    () => [memoryData, swapFlowData, ...(majorFaultsUnavailableOnPlatform ? [] : [majorFaultData]), ...(showKernelMemory ? [kernelData] : []), ...(showFragmentation ? [fragmentationData] : [])],
+    [memoryData, swapFlowData, majorFaultData, majorFaultsUnavailableOnPlatform, kernelData, fragmentationData, showFragmentation, showKernelMemory],
   );
   const swapTraffic = measuredValueInUnit(paging?.swapTrafficPagesPerSecond, 'pages per second');
   const swapTrafficState = paging?.swapTrafficPagesPerSecond?.state;
   const pressure = memoryDetails?.memoryPressure;
+  const pageFaultsPerSecond = measuredValueInUnit(paging?.pageFaultsPerSecond, 'faults per second');
+  const pageInsPerSecond = measuredValueInUnit(pressure?.signals?.page_ins_per_second, 'pages per second');
+  const compressionsPerSecond = measuredValueInUnit(pressure?.signals?.compressions_per_second, 'per second');
+  const decompressionsPerSecond = measuredValueInUnit(pressure?.signals?.decompressions_per_second, 'per second');
+  const hasPageActivity = [pageFaultsPerSecond, pageInsPerSecond, compressionsPerSecond, decompressionsPerSecond]
+    .some(value => value !== undefined);
   const validPressureLevel = pressure && ['normal', 'elevated', 'critical', 'unknown'].includes(pressure.level);
   const pressureIssue = pressure && !validPressureLevel
     ? 'Pressure level is invalid'
@@ -113,8 +128,12 @@ export const MemoryDetailView = ({ metrics, detailedMetrics, metricHistory, hist
             {pressure?.observedAt && <DetailRow label="Observed" value={formatProtoTimestamp(pressure.observedAt)} />}
             <DetailRow label="Swap in" value={pressureSignalLabel(pressure?.signals?.swap_in_bytes_per_second, 'MiB/s')} />
             <DetailRow label="Swap out" value={pressureSignalLabel(pressure?.signals?.swap_out_bytes_per_second, 'MiB/s')} />
-            <DetailRow label="Memory stalls, some (60s)" value={pressureSignalLabel(pressure?.signals?.psi_some_avg60, '%')} />
-            <DetailRow label="Memory stalls, full (60s)" value={pressureSignalLabel(pressure?.signals?.psi_full_avg60, '%')} />
+            {!platformInapplicableState(pressure?.signals?.psi_some_avg60?.state) && (
+              <DetailRow label="Memory stalls, some (60s)" value={pressureSignalLabel(pressure?.signals?.psi_some_avg60, '%')} />
+            )}
+            {!platformInapplicableState(pressure?.signals?.psi_full_avg60?.state) && (
+              <DetailRow label="Memory stalls, full (60s)" value={pressureSignalLabel(pressure?.signals?.psi_full_avg60, '%')} />
+            )}
           </div>
         </details>
       </div>}
@@ -160,7 +179,7 @@ export const MemoryDetailView = ({ metrics, detailedMetrics, metricHistory, hist
         valueFormatter={value => `${value.toFixed(1)}%`}
       /></SurfaceCard></DetailSection>
 
-      <DetailSection key="major-faults" id="major-faults" title="Major faults"><SurfaceCard><MetricLineChart
+      {!majorFaultsUnavailableOnPlatform && <DetailSection key="major-faults" id="major-faults" title="Major faults"><SurfaceCard><MetricLineChart
         status={historyStatus}
         seriesLabel="major faults"
         data={majorFaultData}
@@ -172,7 +191,7 @@ export const MemoryDetailView = ({ metrics, detailedMetrics, metricHistory, hist
         valueDomains={{ value: [0, Number.MAX_VALUE] }}
         yAxisScale="log"
         valueFormatter={value => `${value.toFixed(1)}/sec`}
-      /></SurfaceCard></DetailSection>
+      /></SurfaceCard></DetailSection>}
 
       <DetailSection key="swap-activity" id="swap-activity" title="Swap activity"><div className="detail-grid detail-grid-lg gap-lg">
         <SurfaceCard className="flex-col-gap-sm">
@@ -200,9 +219,20 @@ export const MemoryDetailView = ({ metrics, detailedMetrics, metricHistory, hist
           </details>
         </SurfaceCard>
 
+        {hasPageActivity && <SurfaceCard className="flex-col-gap-sm">
+          <h3 className="section-heading">Page activity</h3>
+          <div className="detail-grid detail-grid-md">
+            {pageFaultsPerSecond !== undefined && <DetailRow label="Page faults" value={`${pageFaultsPerSecond.toFixed(1)} /sec`} />}
+            {pageInsPerSecond !== undefined && <DetailRow label="Page ins" value={`${pageInsPerSecond.toFixed(1)} pages/sec`} />}
+            {compressionsPerSecond !== undefined && <DetailRow label="Pages compressed" value={`${compressionsPerSecond.toFixed(1)} /sec`} />}
+            {decompressionsPerSecond !== undefined && <DetailRow label="Pages decompressed" value={`${decompressionsPerSecond.toFixed(1)} /sec`} />}
+          </div>
+          <div className="card-subtitle">Counters come from each host's native memory API. Page-ins count pages read from storage, which can include mapped-file reads.</div>
+        </SurfaceCard>}
+
       </div></DetailSection>
 
-      <DetailSection key="kernel-memory" id="kernel-memory" title="Kernel memory"><SurfaceCard className="flex-col-gap-sm">
+      {showKernelMemory && <DetailSection key="kernel-memory" id="kernel-memory" title="Kernel memory"><SurfaceCard className="flex-col-gap-sm">
         <DetailRow label="Slab total" value={kernelBytesLabel(kernel?.slabBytes)} />
         <DetailRow label="Reclaimable slab" value={kernelBytesLabel(kernel?.reclaimableBytes)} />
         <DetailRow label="Unreclaimable slab" value={kernelBytesLabel(kernel?.unreclaimableBytes)} />
@@ -221,9 +251,9 @@ export const MemoryDetailView = ({ metrics, detailedMetrics, metricHistory, hist
           ]}
           unit="bytes" valueDomains={{ slab: [0, Number.MAX_VALUE], reclaimable: [0, Number.MAX_VALUE], unreclaimable: [0, Number.MAX_VALUE] }} valueFormatter={value => formatBytes(value)}
         />
-      </SurfaceCard></DetailSection>
+      </SurfaceCard></DetailSection>}
 
-      <DetailSection key="fragmentation" id="fragmentation" title="Memory fragmentation">
+      {!fragmentationUnavailableOnPlatform && <DetailSection key="fragmentation" id="fragmentation" title="Memory fragmentation">
         {fragmentation && showFragmentation ? <SurfaceCard className="flex-col-gap-sm">
             <MetricLineChart
               status={historyStatus}
@@ -268,7 +298,7 @@ export const MemoryDetailView = ({ metrics, detailedMetrics, metricHistory, hist
             ? measuredUnitEvidenceIssue(fragmentation.maxFreeOrder, 'order') ?? 'Fragmentation measurement is unavailable.'
             : metricStateReason(fragmentation?.maxFreeOrder?.state) ?? 'Fragmentation is not yet measured.'}
         </div>}
-      </DetailSection>
+      </DetailSection>}
 
       <DetailSection key="paging-consumers" id="paging-consumers" title="Top paging consumers"><SurfaceCard className="flex-col-gap-md">
         <ProcessEvidenceList processes={topPagingProcesses} valueLabel="Major faults/sec" valueAccessor={process => process.majorFaultsPerSecond} />

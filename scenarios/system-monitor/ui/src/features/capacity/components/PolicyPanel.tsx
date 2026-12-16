@@ -5,6 +5,7 @@ import { Input } from '@vrooli/react-component-library/Input/1';
 import { useEffect, useState } from 'react';
 import type { PolicyLever } from '../types';
 import { ActionButton } from '../../../shared/components/ActionButton';
+import { useRemoteReadOnly } from '../../machines/subjectContext';
 import './PolicyPanel.css';
 
 
@@ -70,6 +71,7 @@ const POLICY_OPTIONS: Record<string, string[]> = {
  * is a constrained select since it is an enum.
  */
 export const PolicyPanel = ({ levers, isSaving, error, outcomeUnknown, onSave, onRefresh, onAcknowledgeReadback }: PolicyPanelProps) => {
+  const readOnly = useRemoteReadOnly();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [reviewKey, setReviewKey] = useState<string | null>(null);
 
@@ -157,7 +159,7 @@ export const PolicyPanel = ({ levers, isSaving, error, outcomeUnknown, onSave, o
                 )}
                 <ActionButton
                   type="button"
-                  disabled={!dirty || isSaving || Boolean(outcomeUnknown)}
+                  disabled={readOnly || !dirty || isSaving || Boolean(outcomeUnknown)}
                   onClick={() => { setReviewKey(reviewKey === lever.key ? null : lever.key); }}
                   variant="secondary"
                 >
@@ -175,7 +177,7 @@ export const PolicyPanel = ({ levers, isSaving, error, outcomeUnknown, onSave, o
                   <p><span>Current</span> <code>{lever.value}</code></p>
                   <p><span>New</span> <code>{draft}</code></p>
                   <div className="flex-row-center gap-sm">
-                    <ActionButton type="button" variant="primary" disabled={isSaving || Boolean(outcomeUnknown)} onClick={() => { onSave(lever.key, draft); setReviewKey(null); }}>Save</ActionButton>
+                    <ActionButton type="button" variant="primary" disabled={readOnly || isSaving || Boolean(outcomeUnknown)} onClick={() => { onSave(lever.key, draft); setReviewKey(null); }}>Save</ActionButton>
                     <ActionButton type="button" onClick={() => { setReviewKey(null); }} variant="secondary">Edit</ActionButton>
                   </div>
                 </SurfaceCard>

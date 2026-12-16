@@ -36,6 +36,13 @@ func buildRouter(cfg *config.Config, health *handlers.HealthHandler, metrics *ha
 	r.HandleFunc("GET /api/v1/health", health.Handle)
 	r.HandleFunc("GET /api/v1/reports/schedule-runs", report.HandleListWeeklyScheduleRuns)
 	r.HandleFunc("GET /api/v1/machines", metrics.HandleGetMachines)
+	r.HandleFunc("GET /api/v1/machines/connect", metrics.HandleMachineConnect)
+	r.HandleFunc("POST /api/v1/machines/connect/pairing-code", metrics.HandleIssueMachinePairingCode)
+	r.HandleFunc("POST /api/v1/machines/connect/requests/{id}/decision", metrics.HandleDecideMachinePairing)
+	r.HandleFunc("POST /api/v1/machines/{id}/monitor-access", metrics.HandleGrantMachineMonitorAccess)
+	r.HandleFunc("POST /api/v1/machines/{id}/rename", metrics.HandleRenameMachine)
+	r.HandleFunc("POST /api/v1/machines/{id}/permissions", metrics.HandleApplyMachinePermissions)
+	r.HandleFunc("POST /api/v1/machines/{id}/forget", metrics.HandleForgetMachine)
 	r.HandleFunc("GET /api/v1/metrics/devices", deviceGraph.HandleGetDeviceGraph)
 	// Remote machine selection uses the REST query form so the node id can
 	// remain a transport concern of the system-monitor API. Local metrics still
@@ -45,6 +52,8 @@ func buildRouter(cfg *config.Config, health *handlers.HealthHandler, metrics *ha
 	// Local reads continue using their canonical typed Connect operations.
 	r.HandleFunc("GET /api/v1/metrics/detailed", metrics.HandleGetDetailedMetrics)
 	r.HandleFunc("GET /api/v1/metrics/processes", metrics.HandleGetProcessMonitor)
+	r.HandleFunc("GET /api/v1/metrics/infrastructure", metrics.HandleGetInfrastructureMonitor)
+	r.HandleFunc("GET /api/v1/metrics/disk/details", metrics.HandleGetDiskDetail)
 	r.HandleFunc("GET /api/v1/metrics/pressure", metrics.HandleGetPressureSnapshot)
 	// Documented in docs/reference/api-endpoints.md and implemented by
 	// HandleGetMetricsTimeline, but never mounted — the endpoint 404'd while

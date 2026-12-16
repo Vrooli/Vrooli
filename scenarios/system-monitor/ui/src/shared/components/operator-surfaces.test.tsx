@@ -158,7 +158,7 @@ describe('operator feedback surfaces', () => {
       healthStatus={{ status: 'healthy', processor_active: false, maintenance_state: 'inactive' }} healthError={null}
       onToggleMonitoring={noop} onRefreshHealth={noop} isLoading={false}
     />);
-    const unpressed = screen.getByRole('button', { name: /Monitoring inactive\. Activate monitoring/i });
+    const unpressed = screen.getByRole('button', { name: 'Start monitoring' });
     expect(unpressed).toHaveAttribute('aria-pressed', 'false');
   });
 

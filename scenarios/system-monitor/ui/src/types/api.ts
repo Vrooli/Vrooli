@@ -143,10 +143,27 @@ export interface FleetRental {
   cleanup_due_at?: string;
 }
 
+export interface MachineBridge {
+  id: string;
+  name: string;
+  online: boolean;
+  heartbeat_fresh: boolean;
+  heartbeat_age_seconds?: number;
+  dispatchable: boolean;
+  status: string;
+  read_access: boolean;
+  grant_level?: 'none' | 'read' | 'operate' | 'full';
+  grant?: string;
+  scopes?: string[];
+  readiness?: Array<{ identity: string; passed: boolean; detail?: string; recovery_action?: string }>;
+}
+
 export interface Machine {
   remote_unavailable?: boolean;
   rental?: FleetRental;
   rental_unavailable?: boolean;
+  bridge?: MachineBridge;
+  read_access?: boolean;
   comparison_binding?: string;
   grant_level?: 'none' | 'read' | 'operate' | 'full';
   id: string;

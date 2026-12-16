@@ -74,7 +74,7 @@ func TestStaticProviderDoesNotInventStorageMeasurements(t *testing.T) {
 
 func TestMeasuredProviderRequiresConsecutiveValidCounters(t *testing.T) {
 	now := time.Date(2026, 10, 28, 0, 0, 0, 0, time.UTC)
-	samples := []diskCounters{{"sda": {100, 200, 2}}, {"sda": {200, 400, 3}}, {"sda": {1, 2, 1}}, {"other": {3, 4, 0}}}
+	samples := []diskCounters{{"sda": {100, 200, 2, true}}, {"sda": {200, 400, 3, true}}, {"sda": {1, 2, 1, true}}, {"other": {3, 4, 0, true}}}
 	p := NewMeasuredProvider()
 	p.now = func() time.Time { return now }
 	p.read = func() (diskCounters, error) { sample := samples[0]; samples = samples[1:]; return sample, nil }
@@ -119,7 +119,7 @@ func TestMeasuredProviderRequiresConsecutiveValidCounters(t *testing.T) {
 func TestMeasuredProviderDoesNotInventInfrastructureHealth(t *testing.T) {
 	p := NewMeasuredProvider()
 	p.now = func() time.Time { return time.Date(2026, 10, 28, 0, 0, 0, 0, time.UTC) }
-	p.read = func() (diskCounters, error) { return diskCounters{"sda": {10, 20, 0}}, nil }
+	p.read = func() (diskCounters, error) { return diskCounters{"sda": {10, 20, 0, true}}, nil }
 	data, err := p.GetInfrastructureMonitorData(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -150,7 +150,7 @@ func TestMeasuredProviderSharesObservationAcrossRapidReaders(t *testing.T) {
 	p.now = func() time.Time { return now }
 	p.read = func() (diskCounters, error) {
 		calls++
-		return diskCounters{"sda": {uint64(calls * 100), uint64(calls * 200), uint64(calls)}}, nil
+		return diskCounters{"sda": {uint64(calls * 100), uint64(calls * 200), uint64(calls), true}}, nil
 	}
 	first, _ := p.GetInfrastructureMonitorData(context.Background())
 	now = now.Add(500 * time.Millisecond)
@@ -166,8 +166,8 @@ func TestMeasuredProviderSharesObservationAcrossRapidReaders(t *testing.T) {
 }
 
 func TestDiskCounterDeltasRejectsIndividualResetHiddenByOtherDevice(t *testing.T) {
-	previous := diskCounters{"a": {100, 100, 0}, "b": {100, 100, 0}}
-	current := diskCounters{"a": {1, 1, 0}, "b": {500, 500, 0}}
+	previous := diskCounters{"a": {100, 100, 0, true}, "b": {100, 100, 0, true}}
+	current := diskCounters{"a": {1, 1, 0, true}, "b": {500, 500, 0, true}}
 	if _, _, ok := diskCounterDeltas(previous, current); ok {
 		t.Fatal("individual reset was hidden by aggregate growth")
 	}

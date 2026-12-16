@@ -23,11 +23,13 @@ var (
 	libc_mach_host_self_trampoline_addr    uintptr
 	libc_host_statistics64_trampoline_addr uintptr
 	libc_proc_pid_rusage_trampoline_addr   uintptr
+	libc_proc_pidinfo_trampoline_addr      uintptr
 )
 
 //go:cgo_import_dynamic libc_mach_host_self mach_host_self "/usr/lib/libSystem.B.dylib"
 //go:cgo_import_dynamic libc_host_statistics64 host_statistics64 "/usr/lib/libSystem.B.dylib"
 //go:cgo_import_dynamic libc_proc_pid_rusage proc_pid_rusage "/usr/lib/libSystem.B.dylib"
+//go:cgo_import_dynamic libc_proc_pidinfo proc_pidinfo "/usr/lib/libSystem.B.dylib"
 
 // mach_host_self allocates a send right on every call, so the port is
 // resolved once and reused for the life of the process.
@@ -67,6 +69,25 @@ func ProcPIDRusage(pid int) (RusageInfoV0, error) {
 			errno = syscall.EINVAL
 		}
 		return RusageInfoV0{}, fmt.Errorf("proc_pid_rusage(%d): %w", pid, errno)
+	}
+	return info, nil
+}
+
+// ProcPIDTaskInfo returns task counters and thread count for pid. Processes
+// owned by other users may fail with EPERM unless the caller is privileged.
+func ProcPIDTaskInfo(pid int) (ProcTaskInfo, error) {
+	var info ProcTaskInfo
+	size := unsafe.Sizeof(info)
+	r, _, errno := syscall_syscall6(libc_proc_pidinfo_trampoline_addr, uintptr(pid), ProcPIDTaskInfoFlavor, 0,
+		uintptr(unsafe.Pointer(&info)), size, 0)
+	if int32(r) == -1 {
+		if errno == 0 {
+			errno = syscall.EINVAL
+		}
+		return ProcTaskInfo{}, fmt.Errorf("proc_pidinfo(%d, PROC_PIDTASKINFO): %w", pid, errno)
+	}
+	if uintptr(r) != size {
+		return ProcTaskInfo{}, fmt.Errorf("proc_pidinfo(%d, PROC_PIDTASKINFO): short read %d of %d bytes", pid, int(r), int(size))
 	}
 	return info, nil
 }

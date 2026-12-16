@@ -1,8 +1,8 @@
 // DOC: docs/concepts/ARCHITECTURE.md#machine-selection-and-remote-presence
 //
-// Incident history, alerts, infrastructure and investigations are computed from
-// this computer's own collectors. A remote machine reports live vitals over the
-// bridge and nothing else, so the panels that depend on local history must say
+// Incident history, alerts and investigations are computed from this
+// computer's own collectors. A remote machine reports live vitals and device
+// inventory over the bridge, so panels that depend on local history must say
 // they are not describing the machine in view — an empty "no incidents" panel
 // under another machine's name reads as a finding about that machine.
 //
@@ -19,9 +19,9 @@ export const LocalOnlyPanels = ({ machineName }: LocalOnlyPanelsProps) => (
   <p className="machine-local-only" data-testid="local-only-panels">
     <Info size={14} aria-hidden="true" />
     <span>
-      Incident history, alerts, infrastructure and investigations are produced by this
-      computer&rsquo;s own collectors, so they are not shown for {machineName}. The vitals above come
-      from {machineName} itself.
+      Incident history, alerts and investigations are produced by this computer&rsquo;s own
+      collectors, so they are not shown for {machineName}. The vitals and device inventory above
+      come from {machineName} itself.
     </span>
   </p>
 );

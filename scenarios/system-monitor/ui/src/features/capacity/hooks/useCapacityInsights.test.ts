@@ -26,6 +26,7 @@ describe('useCapacityInsights', () => {
     expect(result.current.usage).toEqual({ quietHours: '23:00-07:00', pools: [] });
     expect(result.current.queue).toEqual({ waiting: [], running: [], finished: [] });
     expect(result.current.footprints).toEqual([{ resource: 'ollama', samples: 4n }]);
+    expect(mocks.fetchCapacityUsage).toHaveBeenCalledWith(expect.any(AbortSignal), true);
     expect(mocks.fetchCapacityConsumers).not.toHaveBeenCalled();
     expect(mocks.usePolling).toHaveBeenCalledWith(expect.any(Function), 60_000, true);
   });

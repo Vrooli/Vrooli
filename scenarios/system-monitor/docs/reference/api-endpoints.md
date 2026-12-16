@@ -46,6 +46,26 @@ process read activity, and attached-session owner alert actions.
 | GET | `/api/v1/metrics/disk` | Disk partition and usage detail through the generated Connect method |
 | GET | `/api/v1/metrics/disk/read-activity` | Explicit bounded two-sample host-wide process read activity; reports process identity, coverage and partial/unsupported states |
 
+### Machine inventory and connection
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/machines` | Local machine plus one reconciled current Bridge node per active machine. The local control-plane node is projected as `bridge` on the local row. `?view=fleet` joins verified owner rental terms. |
+| GET | `/api/v1/machines/connect` | Local Bridge enrollment, pending pairing requests, and permission presets with their resolved grant level and whether they require explicit write/destructive confirmation. Bridge or pairing failure is reported without hiding local monitoring. |
+| POST | `/api/v1/machines/connect/pairing-code` | Mints a one-time pairing code for a named machine using a server-resolved permission preset. |
+| POST | `/api/v1/machines/connect/requests/{id}/decision` | Approves or rejects one pending join request. Approval requires the confirmation words and a server-resolved preset scopes; Bridge validates both. |
+| POST | `/api/v1/machines/{id}/monitor-access` | Adds the minimum `system-monitor:read` and transport read scopes to an active node, preserving existing grants and never granting write or destructive authority. Revoked nodes must be relinked first. |
+| POST | `/api/v1/machines/{id}/rename` | Renames one linked remote node through Bridge's revision-guarded update, preserving its scopes and transport fields. The local control-plane enrollment is managed in Bridge. |
+| POST | `/api/v1/machines/{id}/permissions` | Replaces one linked node's grant with a server-resolved Bridge preset. Presets that add write or destructive authority require `confirm: true`. The local control-plane node is not managed here. |
+| POST | `/api/v1/machines/{id}/forget` | Revokes and removes one linked remote Bridge node after `confirm_name` matches the machine name. Bridge keeps the durable machine history. |
+
+`[CODE: api/internal/handlers/machines_inventory.go]`
+`[CODE: api/internal/handlers/machines_connect.go]`
+
+These REST routes are the explicit machine-connection exceptions beside the
+Connect metrics/capacity APIs. They use the same owner-authenticated Bridge
+client as remote reads; pairing credentials and approval stay in Bridge.
+
 ### GET /api/v1/metrics/current
 
 Query parameters:
@@ -65,9 +85,13 @@ Response:
 `[CODE: api/internal/handlers/metrics.go]`
 
 The `node` parameter is supported on current metrics, detailed metrics,
-process-monitor, and timeline reads. Remote details, process snapshots, and
-history come from the selected machine's System Monitor instance; local data is
-never relabeled as remote evidence.
+process-monitor, timeline, disk-detail, disk read-activity (unsupported on macOS),
+infrastructure, device-graph and process-timeline reads. Governed read-only
+system-monitor Connect procedures (alerts, investigations, scripts, reports and
+capacity reads) also relay through Bridge when the request carries
+`node=<id>` and the optional `binding=<node>/<generation>/<owner-revision>`
+stale-selection guard. Mutating procedures stay denied on remote nodes; local
+data is never relabeled as remote evidence.
 
 ---
 

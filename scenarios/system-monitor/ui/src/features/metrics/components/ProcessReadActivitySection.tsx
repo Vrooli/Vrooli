@@ -8,7 +8,7 @@ import type { DiskReadActivity } from '../diskReadActivity';
 import { requestWithDeadline } from '../../../shared/asyncRequest';
 
 /** On-demand host-wide process sampling, kept separate from volume-attributed disk evidence. */
-export function ProcessReadActivitySection({ mount }: { mount: string }) {
+export function ProcessReadActivitySection({ mount, disabledReason }: { mount: string; disabledReason?: string }) {
   const [sample, setSample] = useState<DiskReadActivity | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -49,10 +49,11 @@ export function ProcessReadActivitySection({ mount }: { mount: string }) {
       <SurfaceCard className="flex-col-gap-md">
         <div className="card-subtitle">On-demand host-wide comparison · not attributed to {mount}</div>
         <div className="flex-row-baseline">
-          <ActionButton type="button" onClick={() => { void runSample(); }} disabled={loading} variant="primary">
+          <ActionButton type="button" onClick={() => { void runSample(); }} disabled={loading || Boolean(disabledReason)} title={disabledReason} variant="primary">
             {loading ? 'Sampling process reads…' : error ? 'Retry process-read sample' : 'Sample process reads (2-second sample)'}
           </ActionButton>
           {loading && <span role="status" aria-live="polite" className="text-dim-xs">Sampling up to 4,096 processes. This does not change system state.</span>}
+          {disabledReason && !loading && <span role="status" className="text-dim-xs">{disabledReason}</span>}
         </div>
         {error && <div role="alert" className="card-subtitle">Read activity could not be refreshed: {error}. {sample ? 'The previous dated sample remains visible.' : 'No process sample is available yet.'}</div>}
         {sample && (

@@ -3,6 +3,7 @@ package collectors
 import (
 	"context"
 	"errors"
+	"runtime"
 	"time"
 
 	"github.com/vrooli/vrooli/internal/hostinventory"
@@ -18,19 +19,25 @@ type GPUCollector struct {
 type liveGPUProvider struct{}
 
 func (liveGPUProvider) Snapshot(ctx context.Context) (hostinventory.Snapshot, error) {
+	if runtime.GOOS == "darwin" {
+		return hostinventory.SystemCollector().CollectDarwinTelemetry(ctx)
+	}
 	return hostinventory.SystemCollector().CollectNvidiaTelemetry(ctx)
 }
 
-// NewGPUCollector constructs a GPU collector. The collector is disabled when the
-// shared host inventory reports no NVIDIA probe tool.
+// NewGPUCollector constructs a GPU collector. Non-Darwin hosts are disabled
+// when the shared host inventory reports no NVIDIA probe tool; macOS uses
+// native IOKit IOAccelerator counters instead.
 func NewGPUCollector() *GPUCollector {
 	collector := &GPUCollector{
 		BaseCollector: NewBaseCollector("gpu", 15*time.Second),
 		snapshots:     liveGPUProvider{},
 	}
 
-	if _, err := hostinventory.SystemCollector().Commands.LookPath("nvidia-smi"); err != nil {
-		collector.SetEnabled(false)
+	if runtime.GOOS != "darwin" {
+		if _, err := hostinventory.SystemCollector().Commands.LookPath("nvidia-smi"); err != nil {
+			collector.SetEnabled(false)
+		}
 	}
 
 	return collector
@@ -203,7 +210,9 @@ func adaptGPUInventory(snapshot hostinventory.Snapshot) ([]models.GPUDeviceMetri
 			summary.AverageTemperatureC += *device.TemperatureC
 			tempSamples++
 		}
-		if gpu.UtilizationStatus == "measured" && gpu.MemoryUtilizationStatus == "measured" && gpu.VRAMTotalStatus == "measured" && gpu.VRAMUsedStatus == "measured" {
+		utilMeasured := gpu.UtilizationStatus == "measured"
+		memoryMeasured := gpu.MemoryUtilizationStatus == "measured" && gpu.VRAMTotalStatus == "measured" && gpu.VRAMUsedStatus == "measured"
+		if utilMeasured || memoryMeasured {
 			devices = append(devices, device)
 		}
 	}

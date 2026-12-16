@@ -26,7 +26,9 @@ export function buildDiskSignal({
   const writeState = write?.state;
   const readValue = measuredValueInUnit(read, diskRateUnit, nowMs);
   const writeValue = measuredValueInUnit(write, diskRateUnit, nowMs);
-  const sameCycle = Boolean(read?.cycleId && write?.cycleId && read.cycleId === write.cycleId);
+  const sameCycle = !read?.cycleId && !write?.cycleId
+    ? true
+    : Boolean(read?.cycleId && write?.cycleId && read.cycleId === write.cycleId);
   const readAt = read?.observedAt;
   const writeAt = write?.observedAt;
   const sameObservation = Boolean(sameCycle && readAt && writeAt

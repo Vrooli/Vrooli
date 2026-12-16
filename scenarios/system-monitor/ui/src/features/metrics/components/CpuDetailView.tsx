@@ -18,7 +18,7 @@ import { formatDurationSeconds, formatProtoTimestamp } from '../../../shared/uti
 import { buildSingleSeriesData } from '../../../shared/utils/chartData';
 import { hasMeasuredProcessCpu, ProcessEvidenceList, processCpuPercent, processCpuSeconds } from './MetricRenderHelpers';
 import type { APIError } from '../../../types';
-import { formatMetricValueLabel, measuredValueInUnit } from '../metricEvidence';
+import { formatMetricValueLabel, measuredValueInUnit, platformInapplicableState } from '../metricEvidence';
 import { resolveMetricCardMeasurement } from '../metricCardModel';
 import { useTimeRange } from '../../../shared/time/TimeRangeContext';
 import { metricHistoryChartStatus } from '../metricLineChartModel';
@@ -74,9 +74,12 @@ export const CpuDetailView = ({ metrics, detailedMetrics, detailedMetricsError, 
   const processHistory = useMemo(() => mergeProcessHistory(
     metricHistory?.processTotalCount, metricHistory?.processZombieCount, metricHistory?.processHighThreadCount
   ), [metricHistory?.processTotalCount, metricHistory?.processZombieCount, metricHistory?.processHighThreadCount]);
+  const showModeAndStallHistory = !platformInapplicableState(cpuDetails?.cpuPsiSomeAvg10?.state)
+    || cpuDetails?.modeBreakdown?.steal !== undefined
+    || cpuDetails?.modeBreakdown?.iowait !== undefined;
   const chartSeries = useMemo(
-    () => [cpuChartData, modeHistory, stallHistory, processHistory],
-    [cpuChartData, modeHistory, stallHistory, processHistory],
+    () => [cpuChartData, ...(showModeAndStallHistory ? [modeHistory, stallHistory] : []), processHistory],
+    [cpuChartData, modeHistory, stallHistory, processHistory, showModeAndStallHistory],
   );
 
   const subhead = detailedMetrics?.timestamp
@@ -139,7 +142,7 @@ export const CpuDetailView = ({ metrics, detailedMetrics, detailedMetricsError, 
         />
       </SurfaceCard></DetailSection>
 
-      <DetailSection key="mode-history" id="mode-history" title="Mode and stall history"><div className="detail-grid detail-grid-lg">
+      {showModeAndStallHistory && <DetailSection key="mode-history" id="mode-history" title="Mode and stall history"><div className="detail-grid detail-grid-lg">
         <SurfaceCard  data-testid="cpu-mode-chart">
           <h3 className="section-heading">Mode Breakdown History</h3>
           <MetricLineChart
@@ -172,7 +175,7 @@ export const CpuDetailView = ({ metrics, detailedMetrics, detailedMetricsError, 
             valueDomains={{ some: [0, 100], full: [0, 100] }}
           />
         </SurfaceCard>
-      </div></DetailSection>
+      </div></DetailSection>}
 
       <DetailSection key="process-count-history" id="process-count-history" title="Process count history"><SurfaceCard  data-testid="cpu-process-history">
         <h3 className="section-heading">Process snapshots</h3>
@@ -206,12 +209,18 @@ export const CpuDetailView = ({ metrics, detailedMetrics, detailedMetricsError, 
       <DetailSection key="stall-saturation" id="stall-saturation" title="Stall and saturation"><div className="detail-grid detail-grid-lg">
         <SurfaceCard className="flex-col-gap-sm" data-testid="cpu-stall-panel">
           <h3 className="section-heading">Stall Evidence</h3>
-          <DetailRow label="CPU pressure some" value={metricLabel(cpuDetails?.cpuPsiSomeAvg10, 'percent')} />
-          <DetailRow label="CPU pressure full" value={metricLabel(cpuDetails?.cpuPsiFullAvg10, 'percent')} />
+          {!platformInapplicableState(cpuDetails?.cpuPsiSomeAvg10?.state) && (
+            <DetailRow label="CPU pressure some" value={metricLabel(cpuDetails?.cpuPsiSomeAvg10, 'percent')} />
+          )}
+          {!platformInapplicableState(cpuDetails?.cpuPsiFullAvg10?.state) && (
+            <DetailRow label="CPU pressure full" value={metricLabel(cpuDetails?.cpuPsiFullAvg10, 'percent')} />
+          )}
         </SurfaceCard>
         <SurfaceCard className="flex-col-gap-sm">
           <h3 className="section-heading">Saturation</h3>
-          <DetailRow label="Run queue" value={metricLabel(cpuDetails?.runQueueDepth, 'processes')} />
+          {!platformInapplicableState(cpuDetails?.runQueueDepth?.state) && (
+            <DetailRow label="Run queue" value={metricLabel(cpuDetails?.runQueueDepth, 'processes')} />
+          )}
           <DetailRow label="Normalized load 1m" value={metricLabel(cpuDetails?.normalizedLoad1, 'load/core')} />
           <DetailRow label="Normalized load 5m" value={metricLabel(cpuDetails?.normalizedLoad5, 'load/core')} />
         </SurfaceCard>

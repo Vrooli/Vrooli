@@ -62,7 +62,9 @@ export function useWorkloads(intervalMs = 60_000) {
 }
 
 export function useCapacityInsights(intervalMs = 60_000) {
-  const usage = useUsageRecord(intervalMs);
+  // The plan timeline draws the recorded hours beside the forecast, so the
+  // usage read includes the rolling 24-hour series.
+  const usage = useUsageRecord(intervalMs, true);
   const queue = useObservation(fetchCapacityQueue, 'Failed to read the deferred-work queue', intervalMs);
   const footprints = useObservation(fetchCapacityFootprints, 'Failed to read the sizing evidence', intervalMs);
   return {

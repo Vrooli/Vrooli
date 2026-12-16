@@ -114,7 +114,7 @@ describe('deriveOverviewAssessment', () => {
                         }));
                         const allEvidenceCurrent = cpuMeasured && memoryMeasured && processorActive
                           && processorStatusFresh && evaluatorReady && evaluationFresh && rulesComplete && noActiveAlert
-                          && localSubject && viewLive;
+                          && viewLive;
 
                         expect(result.state === 'clear', JSON.stringify({
                           cpuMeasured,
@@ -145,7 +145,6 @@ describe('deriveOverviewAssessment', () => {
     ['warning alerts', input({ alerts: [activeAlert('disk-warn', 'warning')] }), 'attention', 'warning', 'System needs attention'],
     ['incomplete checks', input({ currentReadingsStale: true }), 'unknown', undefined, 'Checks incomplete'],
     ['paused snapshots', input({ viewPaused: true }), 'snapshot', undefined, 'Paused view · no active alerts'],
-    ['remote subjects', input({ remoteSubject: true }), 'remote', undefined, "Remote alerts aren't evaluated"],
     ['startup loading', input({ metrics: null, feed: { status: 'loading', ruleIssues: [] }, processorActive: undefined, processorStatusLoading: true, currentReadingsLoading: true }), 'loading', undefined, 'Collecting readings'],
   ] as const)('exposes %s in one assessment region and headline', (_name, props, state, severity, headline) => {
     render(<OverviewAssessment {...props} />);
@@ -330,13 +329,13 @@ describe('deriveOverviewAssessment', () => {
     expect(result.detail).toBe(detail);
   });
 
-  it('never applies the local alert evaluator to a selected remote machine', () => {
-    const result = deriveOverviewAssessment(input({ remoteSubject: true }));
-    expect(result.state).toBe('remote');
-    expect(result.title).toBe("Remote alerts aren't evaluated");
-    expect(result.summary).toBe('');
-    expect(result.detail).toBe('');
-    expect(result.detail).not.toContain('No active alerts');
+  it('evaluates relayed remote alerts with the same assessment contract', () => {
+    const clear = deriveOverviewAssessment(input({ remoteSubject: true }));
+    expect(clear.state).toBe('clear');
+    expect(clear.title).toBe('No active alerts');
+    const attention = deriveOverviewAssessment(input({ remoteSubject: true, alerts: [activeAlert()] }));
+    expect(attention.state).toBe('attention');
+    expect(attention.title).toBe('System needs attention');
   });
 
   it('does not count resolved alerts as active conditions', () => {
@@ -545,8 +544,8 @@ describe('OverviewAssessment presentation', () => {
     expect(screen.getByText(/CPU has not been measured/)).toBeVisible();
   });
 
-  it('does not offer local alert actions for remote subjects', () => {
-    render(<OverviewAssessment {...input({ remoteSubject: true })} onRefresh={vi.fn()} />);
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  it('offers refresh actions for stale remote readings', () => {
+    render(<OverviewAssessment {...input({ remoteSubject: true, currentReadingsStale: true })} onRefresh={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Retry readings' })).toBeInTheDocument();
   });
 });

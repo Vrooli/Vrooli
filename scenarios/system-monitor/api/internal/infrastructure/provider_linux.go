@@ -9,6 +9,10 @@ import (
 	"strings"
 )
 
+const diskCounterProvenance = "Linux physical devices /proc/diskstats"
+
+const diskQueueUnavailableReason = ""
+
 // Linux diskstats sectors are fixed 512-byte units. Enumerate whole physical
 // sysfs devices only, excluding partitions and virtual/stacked devices so the
 // same I/O is not counted twice. Refuse a partial inventory rather than report

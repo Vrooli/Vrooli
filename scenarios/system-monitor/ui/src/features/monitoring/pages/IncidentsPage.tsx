@@ -15,6 +15,7 @@ import { getAlertInspectTarget, isAlertEvaluationCurrent, isAlertRevalidated, ra
 import { useTimeRange } from '../../../shared/time/TimeRangeContext';
 import { AgentHandoff } from '../../agents/AgentHandoff';
 import { incidentInterval, incidentLogsSearch } from '../incidentSources';
+import { useRemoteReadOnly } from '../../machines/subjectContext';
 import './IncidentsPage.css';
 
 interface Props {
@@ -70,7 +71,9 @@ function Contributors({ sample }: { sample: NonNullable<Alert['pressure']> }) {
 }
 
 function Acknowledge({ alert, refresh, feed }: { alert: Alert; refresh: () => void; feed: AlertFeed }) {
+  const readOnly = useRemoteReadOnly();
   const [state, set] = useState<'idle' | 'confirm' | 'pending' | 'saved' | 'unknown'>('idle');
+  if (readOnly) return <ActionButton type="button" disabled title="Read-only access: acknowledgment requires write access to this machine">Acknowledge</ActionButton>;
   async function submit() {
     if (!isAlertRevalidated(feed, alert.category)) {
       set('idle');

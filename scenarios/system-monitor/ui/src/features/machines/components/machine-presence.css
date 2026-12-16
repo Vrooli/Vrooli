@@ -53,6 +53,12 @@
   gap: var(--space-2xs);
 }
 
+.machine-strip__error {
+  margin: 0;
+  color: var(--color-danger-foreground);
+  font-size: var(--text-xs);
+}
+
 .machine-local-only {
   display: flex;
   align-items: flex-start;

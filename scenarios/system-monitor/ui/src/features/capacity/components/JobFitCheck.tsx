@@ -1,20 +1,31 @@
 import { revealInMain } from '../../../shared/dom/appShellScroll';
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
-import { ArrowUpRight, Monitor, Server, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from 'react';
+import { ArrowRight, ArrowUpRight, Clock3, Monitor, Server, SlidersHorizontal } from 'lucide-react';
 import { AgentHandoff } from '../../agents/AgentHandoff';
 import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { settleRequestWithDeadline } from '../../../shared/asyncRequest';
 import type { Machine } from '../../../types';
 import { checkJobFit, checkRemoteJobFit } from '../api';
-import { formatPoolAmount, poolShortLabel } from '../capacityFormat';
+import {
+  formatClock,
+  formatPoolAmount,
+  percentOf,
+  poolKind,
+  poolShortLabel,
+  toNumber,
+  type HostClock,
+} from '../capacityFormat';
 import type { CapacityOverview, PoolUsage } from '../types';
+import type { PlanDemand } from './CapacityTimeline';
 import { MemoryHeadroom } from './MemoryHeadroom';
 import './JobFitCheck.css';
 
 type Result = Awaited<ReturnType<typeof checkJobFit>>;
 type StartWindow = Result['windows'][number];
 type WindowControl = { selected?: StartWindow; inspect: (window: StartWindow) => void };
+
+const hourMs = 3_600_000;
 
 function initialWindow(windows: StartWindow[]) {
   return windows.find(w => w.outlook === 'room') ?? windows[0];
@@ -38,12 +49,36 @@ export interface MachineOptions {
   linkMachine?: () => void;
 }
 
-export function JobFitCheck({ gpus, pools = [], observedAt, ...options }: MachineOptions & { gpus: CapacityOverview['gpus']; pools?: PoolUsage[]; observedAt?: string }) {
+export interface JobFitCheckProps extends MachineOptions {
+  gpus: CapacityOverview['gpus'];
+  pools?: PoolUsage[];
+  observedAt?: string;
+  clock?: HostClock;
+  onDemandChange?: (demand: PlanDemand | undefined) => void;
+  onInspectWindow?: (window: { start: string; end: string } | undefined) => void;
+  compareRequested?: number;
+}
+
+function positive(value: string): number {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : 0;
+}
+
+export function JobFitCheck({
+  gpus, pools = [], observedAt, clock, onDemandChange, onInspectWindow, compareRequested,
+  ...options
+}: JobFitCheckProps) {
   const [device, setDevice] = useState('');
+  const [cores, setCores] = useState('2');
+  const [ram, setRam] = useState('8');
+  const [vram, setVram] = useState('');
+  const [duration, setDuration] = useState('');
   const [state, setState] = useState<Result | 'pending' | 'failed'>();
   const [inspected, inspect] = useState<StartWindow>();
   const active = useRef<AbortController | undefined>(undefined);
+  const compareSeen = useRef(compareRequested ?? 0);
   const available = gpus.some(gpu => String(gpu.index) === device);
+  const valid = !device || available;
   useEffect(() => () => active.current?.abort(), []);
 
   function clear() {
@@ -52,6 +87,26 @@ export function JobFitCheck({ gpus, pools = [], observedAt, ...options }: Machin
     inspect(undefined);
     setState(undefined);
   }
+
+  const demandPreview = useMemo<PlanDemand | undefined>(() => {
+    const coresValue = positive(cores);
+    const ramValue = positive(ram);
+    if (!valid || coresValue <= 0 || ramValue <= 0) return undefined;
+    const durationValue = positive(duration);
+    const vramValue = device && available ? positive(vram) : 0;
+    return {
+      cpuMillis: Math.ceil(coresValue * 1000),
+      memoryMib: Math.ceil(ramValue * 1024),
+      ...(durationValue > 0 ? { durationMinutes: durationValue } : {}),
+      ...(device && available ? {
+        gpuIndex: Number(device),
+        ...(vramValue > 0 ? { gpuMemoryMib: Math.ceil(vramValue * 1024) } : {}),
+      } : {}),
+    };
+  }, [cores, ram, duration, device, vram, available, valid]);
+  useEffect(() => {
+    onDemandChange?.(demandPreview);
+  }, [demandPreview, onDemandChange]);
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -70,12 +125,8 @@ export function JobFitCheck({ gpus, pools = [], observedAt, ...options }: Machin
     if (active.current === controller) setState(result.status === 'fulfilled' ? result.value : 'failed');
   }
 
-  const [ram, setRam] = useState('8');
-  const [duration, setDuration] = useState('');
-  const memory = pools.find(pool => pool.resourceKind === 'ram');
   const form = useRef<HTMLFormElement>(null);
   const report = useRef<HTMLDivElement>(null);
-  const valid = !device || available;
   useEffect(() => {
     if (!valid) clear();
   }, [valid]);
@@ -87,20 +138,40 @@ export function JobFitCheck({ gpus, pools = [], observedAt, ...options }: Machin
     element?.focus({ preventScroll: true });
     revealInMain(element, 'report');
   }, [result, state]);
+  useEffect(() => {
+    onInspectWindow?.(selection ? { start: selection.start, end: selection.end } : undefined);
+  }, [selection?.start, selection?.end, onInspectWindow]);
+  useEffect(() => {
+    if (!compareRequested || compareRequested === compareSeen.current) return;
+    compareSeen.current = compareRequested;
+    const compare = report.current?.querySelector<HTMLElement>('[data-job-compare]');
+    const focusable = compare?.querySelector<HTMLElement>('select, button, input') ?? compare;
+    if (focusable) {
+      revealInMain(focusable, 'center');
+      focusable.focus({ preventScroll: true });
+      return;
+    }
+    const first = form.current?.querySelector<HTMLElement>('input, select');
+    revealInMain(first ?? form.current, 'center');
+    first?.focus({ preventScroll: true });
+  }, [compareRequested]);
 
-  return <section className="job-fit" aria-label="Job planner">
-    <h2>Where can this run?</h2>
-    <p className="text-muted">Check this machine first. Nothing starts or gets reserved.</p>
+  const memory = pools.find(pool => poolKind(pool.pool) === 'ram');
+
+  return <section className="job-fit" id="job-fit" aria-label="Job planner">
     <div className="job-fit__layout" data-checked={Boolean(result)}>
       <SurfaceCard className="job-fit__requirements">
         <form ref={form} onChange={clear} onSubmit={event => { void submit(event); }}>
-          <label>CPU cores<input required name="cores" type="number" step="0.001" min="0.001" max="2147483" defaultValue="2" /></label>
-          <label>GPU<select value={device} onChange={e => { setDevice(e.target.value); }}>
+          <h4 className="job-fit__form-title">Job requirements</h4>
+          <label>CPU cores<input required name="cores" type="number" step="0.001" min="0.001" max="2147483"
+            value={cores} onChange={event => { setCores(event.target.value); }} /></label>
+          <label>GPU<select value={device} onChange={e => { setDevice(e.target.value); if (!e.target.value) setVram(''); }}>
             <option value="">None required</option>
             {device && !available && <option value={device}>GPU {device} unavailable</option>}
             {gpus.map(gpu => <option key={gpu.index} value={gpu.index}>{gpu.index} · {gpu.name}</option>)}
           </select></label>
-          {device && <label className="job-fit__wide">VRAM (GiB)<input required name="vram" type="number" step="any" min="0.0009765625" max="2097151" placeholder="4" /></label>}
+          {device && <label className="job-fit__wide">VRAM (GiB)<input required name="vram" type="number" step="any" min="0.0009765625" max="2097151" placeholder="4"
+            value={vram} onChange={event => { setVram(event.target.value); }} /></label>}
           <PresetField name="ram" label="RAM (GiB)" value={ram} options={[8,12,16,32]}
             change={setRam} clear={clear} />
           <PresetField name="duration" label="Minutes (optional)" value={duration} options={[60,120,240]}
@@ -118,7 +189,7 @@ export function JobFitCheck({ gpus, pools = [], observedAt, ...options }: Machin
             field.focus({ preventScroll: true });
             revealInMain(field, 'center');
           }
-        }} key={result.observedAt} result={result} selected={selection} inspect={inspect} {...options} /> :
+        }} key={result.observedAt} result={result} selected={selection} inspect={inspect} pools={pools} clock={clock} {...options} /> :
           <SurfaceCard className="job-fit__decision">
             <div className="job-fit__eyebrow">This machine</div>
             <div role="status"><strong>{!valid ? 'Choose an available GPU to check again.' :
@@ -152,28 +223,60 @@ function PresetField({ name, label, value, options, change, clear }: {
   </div>;
 }
 
-const clock = new Intl.DateTimeFormat(undefined, {
+const stampFormat = new Intl.DateTimeFormat(undefined, {
   weekday: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'shortOffset',
 });
-const stamp = (iso: string) => clock.format(new Date(iso));
+const stamp = (iso: string) => stampFormat.format(new Date(iso));
 
-function WindowTimeline({ windows, selected, inspect }: Pick<Result, 'windows'> & WindowControl) {
+type WindowForecast = { known: true; firm: number; room: number } | { known: false };
+
+function forecastAcross(pool: PoolUsage | undefined, window: StartWindow): WindowForecast | undefined {
+  if (!pool) return undefined;
+  const start = Date.parse(window.start);
+  const count = Math.max(1, Math.ceil((Date.parse(window.end) - start) / hourMs));
+  let firm = 0;
+  let room = Infinity;
+  for (let index = 0; index < count; index += 1) {
+    const at = start + index * hourMs;
+    const hour = pool.ahead.find(candidate => Date.parse(candidate.hour) === at);
+    if (!hour || !hour.known) return { known: false };
+    firm = Math.max(firm, toNumber(hour.firm));
+    room = Math.min(room, toNumber(hour.room));
+  }
+  return Number.isFinite(room) ? { known: true, firm, room } : { known: false };
+}
+
+function WindowTimeline({ windows, selected, inspect, pools = [], clock, demand }: Pick<Result, 'windows'> & WindowControl & {
+  pools?: PoolUsage[]; clock?: HostClock; demand?: Result['demand'];
+}) {
   const first = windows.findIndex(w => w.outlook === 'room');
   const gaps = windows.some(w => w.outlook === 'unknown');
   if (!selected) return null;
   const index = windows.indexOf(selected);
   const match = windows[first];
-  const span = (w: Result['windows'][number]) => stamp(w.start) + ' – ' + stamp(w.end);
+  const span = (w: StartWindow) => stamp(w.start) + ' – ' + stamp(w.end);
   const description = [
     selected.outlook === 'room' ? 'Forecast room across all requested resources' : '',
     selected.limitingPools.length ? 'Tight on ' + selected.limitingPools.join(', ').toUpperCase() : '',
     selected.missingPools.length ? 'Missing evidence for ' + selected.missingPools.join(', ').toUpperCase() : '',
   ].filter(Boolean).join(' · ');
+  const optionLabel = (w: StartWindow) => w.outlook === 'room' ? 'Room' : w.outlook === 'tight' ? 'Tight' : 'Unknown';
 
   return <section className="job-windows" aria-label="Later start times">
+    <div className="job-windows__head">
+      <h4>Find a window</h4>
+      <span className="job-windows__count">What if · next {windows.length} hourly {windows.length === 1 ? 'start' : 'starts'}</span>
+    </div>
     <strong>{match ? 'First forecast match · ' + span(match) :
       gaps ? 'Later starts uncertain · incomplete history' : 'No forecast match in the next 24 full hours'}</strong>
     <p className="text-muted">Hourly starts in your time zone · based on weekly usage patterns. Recheck before starting.</p>
+    <div className="job-windows__options" role="group" aria-label="Hourly start options">
+      {windows.map((window, option) => <button key={window.start} type="button" data-outlook={window.outlook}
+        aria-pressed={option === index} onClick={() => { inspect(window); }}>
+        <span>{formatClock(window.start, clock) || stamp(window.start)}</span>
+        <small>{optionLabel(window)}</small>
+      </button>)}
+    </div>
     <div className="job-windows__track">
       {windows.map((w, i) => <span key={w.start} data-outlook={w.outlook} data-active={i === index} />)}
       <input type="range" aria-label="Inspect hourly start" min={0} max={windows.length-1} value={index}
@@ -186,7 +289,98 @@ function WindowTimeline({ windows, selected, inspect }: Pick<Result, 'windows'> 
       <span data-outlook="room">Room</span><span data-outlook="tight">Tight</span><span data-outlook="unknown">Unknown</span>
     </div>
     <p><b>{span(selected)}</b> · {description}</p>
+    <SelectedWindowDetail selected={selected} demand={demand} pools={pools} clock={clock} />
   </section>;
+}
+
+interface ResourceRow {
+  kind: 'ram' | 'vram' | 'cpu';
+  label: string;
+  amount: number;
+  pool?: PoolUsage;
+  forecast?: WindowForecast;
+}
+
+function resourceRows(selected: StartWindow, demand: NonNullable<Result['demand']>, pools: PoolUsage[]): ResourceRow[] {
+  const ramPool = pools.find(pool => poolKind(pool.pool) === 'ram');
+  const cpuPool = pools.find(pool => poolKind(pool.pool) === 'cpu');
+  const vramPool = demand.gpuIndex === undefined ? undefined
+    : pools.find(pool => poolKind(pool.pool) === 'vram' && pool.gpuIndex === demand.gpuIndex)
+      ?? pools.find(pool => poolKind(pool.pool) === 'vram');
+  const rows: ResourceRow[] = [
+    { kind: 'ram', label: 'Memory', amount: Math.max(0, demand.memoryMib) * 1024 * 1024, pool: ramPool },
+  ];
+  if (demand.gpuIndex !== undefined && demand.gpuMemoryMib && demand.gpuMemoryMib > 0) {
+    rows.push({ kind: 'vram', label: 'GPU memory', amount: demand.gpuMemoryMib * 1024 * 1024, pool: vramPool });
+  }
+  rows.push({ kind: 'cpu', label: 'CPU', amount: Math.max(0, demand.cpuMillis), pool: cpuPool });
+  return rows.filter(row => row.amount > 0).map(row => ({
+    ...row,
+    forecast: forecastAcross(row.pool, selected),
+  }));
+}
+
+function SelectedWindowDetail({ selected, demand, pools, clock }: {
+  selected: StartWindow; demand?: Result['demand']; pools: PoolUsage[]; clock?: HostClock;
+}) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const rows = demand ? resourceRows(selected, demand, pools) : [];
+  const note = selected.outlook === 'room' ? 'Forecast room across all requested resources'
+    : selected.outlook === 'tight' ? `Tight on ${selected.limitingPools.join(', ').toUpperCase() || 'requested resources'}`
+      : selected.missingPools.length ? `Missing evidence for ${selected.missingPools.join(', ').toUpperCase()}`
+        : 'Forecast evidence is incomplete';
+  return <div className="job-windows__detail">
+    <div className="job-windows__detail-head">
+      <div>
+        <span className="job-windows__detail-eyebrow">{selected.outlook === 'room' ? 'Available in forecast' : selected.outlook === 'tight' ? 'Tight forecast' : 'Forecast incomplete'}</span>
+        <strong>{formatClock(selected.start, clock) || stamp(selected.start)} – {formatClock(selected.end, clock) || stamp(selected.end)}</strong>
+      </div>
+      <Clock3 size={22} aria-hidden="true" />
+    </div>
+    <p className="job-windows__detail-note">{note}. Recheck with the broker before starting.</p>
+    {rows.length > 0 && <ul className="job-windows__budgets">
+      {rows.map(row => {
+        const total = toNumber(row.pool?.total);
+        const unitPool = row.kind === 'cpu' ? 'cpu' : 'ram';
+        const amountText = formatPoolAmount(unitPool, row.amount);
+        const forecast = row.forecast?.known ? row.forecast : null;
+        const known = forecast !== null;
+        const firm = forecast?.firm ?? 0;
+        const room = forecast?.room ?? 0;
+        const firmPct = known && total > 0 ? percentOf(firm, total) : 0;
+        const requestPct = known && total > 0 ? Math.min(100 - firmPct, percentOf(row.amount, total)) : 0;
+        const over = known && row.amount > room;
+        const summary = known
+          ? `${row.label}: ${amountText} requested; ${formatPoolAmount(unitPool, room)} forecast room after ${formatPoolAmount(unitPool, firm)} committed${over ? `; exceeds forecast room by ${formatPoolAmount(unitPool, row.amount - room)}` : ''}`
+          : `${row.label}: ${amountText} requested; hourly forecast unknown`;
+        return <li key={row.kind} className="job-windows__budget">
+          <span className="job-windows__budget-label">{row.label}</span>
+          <div className="job-windows__budget-track" role="img" aria-label={summary}>
+            {known && total > 0
+              ? <>
+                <span className="job-windows__budget-committed" style={{ width: `${firmPct}%` }} />
+                <span className="job-windows__budget-request" data-over={over || undefined} style={{ width: `${requestPct}%` }} />
+              </>
+              : <span className="job-windows__budget-unknown" />}
+          </div>
+          <span className="job-windows__budget-amount">
+            <strong>+{amountText}</strong>
+            <small>{known ? `${formatPoolAmount(unitPool, room)} room${over ? ' · short' : ''}` : 'forecast unknown'}</small>
+          </span>
+        </li>;
+      })}
+    </ul>}
+    <ActionButton type="button" variant="secondary" className="job-windows__assumptions-button"
+      aria-expanded={open} aria-controls={panelId} onClick={() => { setOpen(value => !value); }}>
+      {open ? 'Hide assumptions' : 'Check assumptions'} <ArrowRight size={15} aria-hidden="true" />
+    </ActionButton>
+    {open && <div id={panelId} className="job-windows__assumptions" role="region" aria-label="Window assumptions">
+      <p>This window is an estimate from the machine’s weekly usage record, not a reservation. A full broker check runs before placement.</p>
+      <p>Forecast room is what remains after forecast firm use and the configured safety margin. Unknown hours stay as gaps and are never counted as zero.</p>
+      <p>Insufficient evidence is reported as unknown. Recheck capacity after any change to the job or machine.</p>
+    </div>}
+  </div>;
 }
 
 
@@ -219,7 +413,9 @@ function rentalLink(base: string, demand: Result['demand']) {
   return base + '#job?' + hints.toString();
 }
 
-function JobOptions({ edit, rentalReview, result, selected, inspect, machines = [], discovery = 'ready', refreshMachines: refresh, linkMachine }: MachineOptions & WindowControl & { result: Result; edit: (name: string) => void }) {
+function JobOptions({ edit, rentalReview, result, selected, inspect, machines = [], discovery = 'ready', refreshMachines: refresh, linkMachine, pools = [], clock }: MachineOptions & WindowControl & {
+  result: Result; edit: (name: string) => void; pools?: PoolUsage[]; clock?: HostClock;
+}) {
   const linked = discovery === 'ready' ? machines.filter(m => m.id) : [];
   const [timelineFirst, setTimelineFirst] = useState(false);
   const [id, select] = useState('');
@@ -251,8 +447,9 @@ function JobOptions({ edit, rentalReview, result, selected, inspect, machines = 
       (result.windows.length ? 'Try a smaller job or check again later.' : 'Add a duration to check later starts.') :
     result.windows.length ? 'Try a smaller job or check again later.' : 'Add a duration to check later starts or adjust your requirements.';
   const hasForecast = result.windows.some(w => w.outlook !== 'unknown');
-  const timeline = hasForecast && <WindowTimeline key="local" windows={result.windows} selected={selected} inspect={inspect} />;
   const demand = result.demand;
+  const timeline = hasForecast && <WindowTimeline key="local" windows={result.windows} selected={selected} inspect={inspect}
+    pools={pools} clock={clock} demand={demand} />;
 
   return <>
     {timeline && <ActionButton type="button" onClick={() => { setTimelineFirst(!timelineFirst); }}>
@@ -296,9 +493,9 @@ function JobOptions({ edit, rentalReview, result, selected, inspect, machines = 
       <FitSummary result={result} />
       {!hasForecast && result.windows.length > 0 && <details className="job-fit__missing">
         <summary>Later starts unavailable · incomplete history</summary>
-        <WindowTimeline windows={result.windows} selected={selected} inspect={inspect} />
+        <WindowTimeline windows={result.windows} selected={selected} inspect={inspect} pools={pools} clock={clock} demand={demand} />
       </details>}
-      {demand && (linked.length > 0 || linkMachine || refresh) && <section className="job-windows" aria-label="Compare machines">
+      {demand && (linked.length > 0 || linkMachine || refresh) && <section className="job-windows" aria-label="Compare machines" data-job-compare="true">
         {discovery !== 'ready' ? <p role="status">{discovery === 'loading' ? 'Checking linked machines…' : 'Couldn’t load linked machines. Refresh to try again.'}</p> :
           linked.length === 0 ? <>
             <strong>Have another machine?</strong>
@@ -361,6 +558,6 @@ function RemotePreview({ id, binding, name, local, demand, result: response, onR
           <p>Readings are over a minute apart. Check both machines again before comparing.</p>}
       </>}
     </div>
-    {response && response.windows.length > 0 && <WindowTimeline key={response.observedAt} windows={response.windows} selected={remoteStart ?? initialWindow(response.windows)} inspect={inspectRemote} />}
+    {response && response.windows.length > 0 && <WindowTimeline key={response.observedAt} windows={response.windows} selected={remoteStart ?? initialWindow(response.windows)} inspect={inspectRemote} demand={response.demand} />}
   </>;
 }

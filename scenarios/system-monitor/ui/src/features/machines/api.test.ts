@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { parseMachineList } from './api';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { applyMachinePermissions, forgetMachine, parseMachineList, renameMachine } from './api';
 
 describe('parseMachineList', () => {
   it('preserves machine capabilities and optional readiness details', () => {
@@ -27,6 +27,23 @@ describe('parseMachineList', () => {
   it('rejects malformed machine inventory instead of exposing unvalidated fields', () => {
     expect(() => parseMachineList({ machines: [] })).toThrow('machines response must be an array');
     expect(() => parseMachineList([{ id: 'node-a' }])).toThrow('machine.name must be a string');
+  });
+
+  it('parses the local bridge enrollment without creating a second route identity', () => {
+    const [local] = parseMachineList([{
+      id: '', name: 'This machine', online: true, heartbeat_fresh: true, dispatchable: true, status: 'local',
+      read_access: true,
+      bridge: {
+        id: 'control', name: 'swarminator', online: true, heartbeat_fresh: true, heartbeat_age_seconds: 2,
+        dispatchable: true, status: 'NODE_STATUS_ONLINE', read_access: false, grant_level: 'none',
+        scopes: ['vrooli-bridge:write'], readiness: [{ identity: 'heartbeat_fresh', passed: true }],
+      },
+    }]);
+    expect(local?.id).toBe('');
+    expect(local?.read_access).toBe(true);
+    expect(local?.bridge).toMatchObject({ id: 'control', name: 'swarminator', read_access: false, grant_level: 'none' });
+    expect(() => parseMachineList([{ id: '', name: 'This machine', online: true, heartbeat_fresh: true, dispatchable: true, status: 'local', bridge: { id: 'x' } }]))
+      .toThrow(TypeError);
   });
 });
 
@@ -63,5 +80,45 @@ describe('fleet rental terms', () => {
       expect(row?.id).toBe('mini');
       expect(row?.rental).toBeUndefined();
     }
+  });
+});
+
+describe('machine lifecycle API', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('posts rename, preset permission and confirmed forget payloads', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      if (url.endsWith('/rename')) {
+        return new Response(JSON.stringify({ id: 'mini', name: 'mini-renamed', read_access: true, grant_level: 'read', grant: 'Read only', scopes: ['system-monitor:read'] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url.endsWith('/permissions')) {
+        return new Response(JSON.stringify({ id: 'mini', name: 'mini-renamed', read_access: true, grant_level: 'operate', grant: 'Read and operate', scopes: ['system-monitor:read', 'system-monitor:write'] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url.endsWith('/forget')) {
+        return new Response(JSON.stringify({ id: 'mini', removed: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      throw new Error(`unexpected request ${url}`);
+    }));
+
+    expect((await renameMachine('mini', 'mini-renamed')).name).toBe('mini-renamed');
+    expect((await applyMachinePermissions('mini', { preset: 'operate', confirm: true })).grant_level).toBe('operate');
+    expect((await forgetMachine('mini', 'mini-renamed')).removed).toBe(true);
+
+    expect(calls.map(call => call.url.split('/api/v1')[1])).toEqual([
+      '/machines/mini/rename',
+      '/machines/mini/permissions',
+      '/machines/mini/forget',
+    ]);
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ name: 'mini-renamed' });
+    expect(JSON.parse(String(calls[1]?.init?.body))).toEqual({ preset: 'operate', confirm: true });
+    expect(JSON.parse(String(calls[2]?.init?.body))).toEqual({ confirm_name: 'mini-renamed' });
+    expect(calls.every(call => call.init?.method === 'POST')).toBe(true);
+  });
+
+  it('rejects a malformed machine removal response', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id: 'mini', removed: 'yes' }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+    await expect(forgetMachine('mini', 'mini')).rejects.toThrow();
   });
 });

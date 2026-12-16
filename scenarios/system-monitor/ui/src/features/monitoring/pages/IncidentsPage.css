@@ -51,6 +51,6 @@
 
 .incident-evidence { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .75rem; }
 .incident-log-link { display: inline-flex; align-items: center; min-height: 2rem; font-size: .8rem; color: var(--color-primary); }
-.incident-ack { flex: 1 0 100%; font-size: .88rem; color: var(--color-text); line-height: 1.45; }
+.incident-ack { flex: 1 0 100%; font-size: .88rem; color: var(--color-text-secondary); line-height: 1.45; }
 .incident-ack p { margin: .5rem 0; }
 .incident-ack button { max-width: 100%; }

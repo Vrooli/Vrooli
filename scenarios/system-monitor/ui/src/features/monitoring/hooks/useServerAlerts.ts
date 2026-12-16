@@ -21,7 +21,7 @@ const initialState: ServerAlertsState = { alerts: [], feed: { status: 'loading',
  * on screen but marks the feed as errored, so a lost API is never rendered
  * as "no active alerts".
  */
-export function useServerAlerts(enabled: boolean): ServerAlertsState {
+export function useServerAlerts(enabled: boolean, subjectKey = 'local'): ServerAlertsState {
   const [state, setState] = useState<ServerAlertsState>(initialState);
   const inFlight = useRef<AbortController | null>(null);
 
@@ -41,15 +41,19 @@ export function useServerAlerts(enabled: boolean): ServerAlertsState {
   }, []);
 
   useEffect(() => {
+    setState(initialState);
+  }, [subjectKey]);
+
+  useEffect(() => {
     if (!enabled) return undefined;
     void load().catch(() => undefined);
     return () => {
       inFlight.current?.abort();
       inFlight.current = null;
     };
-  }, [enabled, load]);
+  }, [enabled, load, subjectKey]);
 
-  usePolling(load, SERVER_ALERT_POLL_MS, enabled, { enabled: true, maxIntervalMs: 120_000 });
+  usePolling(load, SERVER_ALERT_POLL_MS, enabled, { enabled: true, maxIntervalMs: 120_000 }, subjectKey);
 
   const refresh = useCallback(async () => { await load().catch(() => undefined); }, [load]);
   return { ...state, refresh };

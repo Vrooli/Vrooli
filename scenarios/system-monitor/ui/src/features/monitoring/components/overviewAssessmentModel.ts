@@ -5,7 +5,7 @@ import type { AlertFeed } from '../serverAlerts';
 import { alertEvaluationFreshnessIssue, rankActiveAlerts } from '../../../shared/utils/alertRouting';
 import { formatCompactAge } from '../../../shared/utils/formatters';
 
-export type OverviewAssessmentState = 'clear' | 'attention' | 'unknown' | 'snapshot' | 'remote' | 'loading';
+export type OverviewAssessmentState = 'clear' | 'attention' | 'unknown' | 'snapshot' | 'loading';
 
 export interface OverviewAssessmentResult {
   state: OverviewAssessmentState;
@@ -105,15 +105,6 @@ function assessmentIssues(input: OverviewAssessmentInput, nowMs: number): string
 }
 
 function assessmentWithoutPause(input: OverviewAssessmentInput, nowMs: number): OverviewAssessmentResult {
-  if (input.remoteSubject) {
-    return {
-      state: 'remote',
-      title: "Remote alerts aren't evaluated",
-      summary: '',
-      detail: '',
-    };
-  }
-
   const rankedActive = rankActiveAlerts(input.alerts);
   const active = rankedActive.length;
   const issues = assessmentIssues(input, nowMs);
@@ -179,7 +170,7 @@ function assessmentWithoutPause(input: OverviewAssessmentInput, nowMs: number): 
 
 export function deriveOverviewAssessment(input: OverviewAssessmentInput, nowMs = Date.now()): OverviewAssessmentResult {
   const assessment = assessmentWithoutPause(input, nowMs);
-  if (!input.viewPaused || input.remoteSubject) return assessment;
+  if (!input.viewPaused) return assessment;
 
   const hasActiveConditions = input.alerts.some(alert => !alert.resolved);
   const snapshotTitle = assessment.state === 'clear'

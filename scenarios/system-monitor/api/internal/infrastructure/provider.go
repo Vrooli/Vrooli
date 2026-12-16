@@ -130,7 +130,10 @@ type MeasuredProvider struct {
 }
 
 type (
-	diskCounter  struct{ readSectors, writeSectors, inFlight uint64 }
+	diskCounter struct {
+		readSectors, writeSectors, inFlight uint64
+		queueKnown                          bool
+	}
 	diskCounters map[string]diskCounter
 )
 
@@ -165,9 +168,9 @@ func (p *MeasuredProvider) GetInfrastructureMonitorData(ctx context.Context) (*m
 		return result, nil
 	}
 	counters, err := p.read()
-	state := models.MetricState{Status: "not_yet_sampled", Reason: "A second disk counter sample is required", Provenance: "Linux physical devices /proc/diskstats", Units: "MB/s", ObservedAt: now}
+	state := models.MetricState{Status: "not_yet_sampled", Reason: "A second disk counter sample is required", Provenance: diskCounterProvenance, Units: "MB/s", ObservedAt: now}
 	read, write := state, state
-	queue := models.MetricState{Status: "not_yet_sampled", Reason: "Disk queue depth is not yet sampled", Provenance: "Linux physical devices /proc/diskstats", Units: "requests", ObservedAt: now}
+	queue := models.MetricState{Status: "not_yet_sampled", Reason: "Disk queue depth is not yet sampled", Provenance: diskCounterProvenance, Units: "requests", ObservedAt: now}
 	if err != nil {
 		state.Status = "failed"
 		if errors.Is(err, errDiskUnsupported) {
@@ -185,7 +188,7 @@ func (p *MeasuredProvider) GetInfrastructureMonitorData(ctx context.Context) (*m
 			read.Reason, write.Reason = "", ""
 			read.Value = float64(readDelta) * 512 / seconds / 1_000_000
 			write.Value = float64(writeDelta) * 512 / seconds / 1_000_000
-			read.Provenance = fmt.Sprintf("Linux physical devices /proc/diskstats, averaged over %.2f seconds", seconds)
+			read.Provenance = fmt.Sprintf("%s, averaged over %.2f seconds", diskCounterProvenance, seconds)
 			write.Provenance = read.Provenance
 		} else {
 			read.Reason, write.Reason = "Disk counters reset or inventory changed", "Disk counters reset or inventory changed"
@@ -194,6 +197,8 @@ func (p *MeasuredProvider) GetInfrastructureMonitorData(ctx context.Context) (*m
 	if err == nil {
 		if inFlight, ok := diskQueueDepth(counters); ok {
 			queue.Status, queue.Reason, queue.Value = "measured", "", inFlight
+		} else if diskQueueUnavailableReason != "" {
+			queue.Status, queue.Reason, queue.Value = "unsupported", diskQueueUnavailableReason, 0
 		}
 		p.previous = &counters
 		p.previousAt = now
@@ -229,7 +234,7 @@ func parsePhysicalDiskCounters(data string, names map[string]bool) (diskCounters
 		if err1 != nil || err2 != nil || err3 != nil {
 			return diskCounters{}, fmt.Errorf("invalid disk counters for %s", fields[2])
 		}
-		result[fields[2]] = diskCounter{readSectors: read, writeSectors: write, inFlight: inFlight}
+		result[fields[2]] = diskCounter{readSectors: read, writeSectors: write, inFlight: inFlight, queueKnown: true}
 	}
 	if len(result) != len(names) {
 		return nil, errors.New("disk counter inventory incomplete")
@@ -244,6 +249,9 @@ func diskQueueDepth(counters diskCounters) (float64, bool) {
 	}
 	var total uint64
 	for _, counter := range counters {
+		if !counter.queueKnown {
+			return 0, false
+		}
 		if ^uint64(0)-total < counter.inFlight {
 			return 0, false
 		}

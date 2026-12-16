@@ -2,7 +2,7 @@
 .capacity-page__empty-card { padding: var(--space-sm); color: var(--color-text-muted); }
 .capacity-page__warning-list { display: grid; gap: var(--space-3xs); margin: 0; padding-inline-start: var(--space-sm); overflow-wrap: break-word; }
 .main-content .capacity-page { display: grid; align-content: start; gap: 1.4rem; min-inline-size: 0; }
-.main-content .capacity-page > header.flex-row-center + .page-context { margin-block-start: -1rem; }
+
 .capacity-page__section { display: grid; gap: .55rem; min-inline-size: 0; }
 .capacity-page__section-heading {
   margin: 0;
@@ -15,9 +15,34 @@
 .capacity-hour dl { display: grid; grid-template-columns: 1fr auto; gap: .6rem; font-size: .875rem; }
 .capacity-hour dt { color: var(--color-text-secondary); }
 .capacity-hour dd { text-align: right; margin: 0; font-variant-numeric: tabular-nums; }
-.main-content .capacity-page--plan { max-inline-size: 66rem; inline-size: 100%; margin-inline: auto; gap: 1.15rem; }
-.capacity-page__plan-header { display: flex; align-items: center; justify-content: space-between; }
-.capacity-page__plan-header h1 { margin: 0; font-size: .75rem; text-transform: uppercase; letter-spacing: .14em; color: var(--color-primary); }
+.main-content .capacity-page--plan { max-inline-size: 78rem; inline-size: 100%; margin-inline: auto; gap: 1rem; }
+.capacity-page__plan-bar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.capacity-page__view-switch {
+  display: inline-flex;
+  gap: .2rem;
+  padding: .22rem;
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  background: var(--color-surface);
+}
+.capacity-page__view-switch button {
+  min-block-size: 2.25rem;
+  padding-inline: .9rem;
+  border: 0;
+  border-radius: .75rem;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.capacity-page__view-switch button:hover { background: var(--color-surface-hover); }
+.capacity-page__view-switch button[aria-pressed="true"] { background: var(--color-surface-raised); color: var(--color-text-heading); box-shadow: inset 0 0 0 1px var(--color-border-strong); }
+.capacity-page__view-switch button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.capacity-page__plan-actions { display: inline-flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.capacity-page__plan-actions [data-rcl-button] { display: inline-flex; align-items: center; gap: .35rem; }
+.capacity-page__plan-context { margin: 0; }
 
 .main-content .capacity-record, .consumers { gap: .95rem; }
 .capacity-record .record-card {
@@ -73,6 +98,11 @@ details[open] > .record-row svg { transform: rotate(90deg); }
 .capacity-record .admissions__bar { margin-block: .3rem; }
 .capacity-record .admissions__reasons { color: var(--color-warning-foreground); }
 .capacity-record .admissions__asked, .capacity-record .admissions__reasons { font-size: .8rem; }
+@media (max-width: 34rem) {
+  .capacity-page__plan-bar { align-items: stretch; }
+  .capacity-page__view-switch { align-self: flex-start; }
+  .capacity-page__plan-actions { justify-content: space-between; }
+}
 @container app-layout (max-width: 42rem) {
   .record-card h2 { font-size: 1.12rem; }
   .record-key { gap: .95rem 1.3rem; font-size: .75rem; }

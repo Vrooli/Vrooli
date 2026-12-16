@@ -21,4 +21,10 @@ func TestNativeStructLayoutsMatchMacOSHeaders(t *testing.T) {
 	if got := unsafe.Offsetof(RusageInfoV0{}.PageIns); got != 48 {
 		t.Fatalf("rusage_info_v0.ri_pageins offset = %d, want 48", got)
 	}
+	if got := unsafe.Sizeof(ProcTaskInfo{}); got != 96 {
+		t.Fatalf("proc_taskinfo size = %d, want 96", got)
+	}
+	if got := unsafe.Offsetof(ProcTaskInfo{}.ThreadNum); got != 84 {
+		t.Fatalf("proc_taskinfo.pti_threadnum offset = %d, want 68", got)
+	}
 }

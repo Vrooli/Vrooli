@@ -165,14 +165,26 @@ const fleet = [
   { id: 'swarminator-id', name: 'swarminator', os: 'linux', arch: 'amd64', online: false, heartbeat_fresh: false, heartbeat_age_seconds: 639479, dispatchable: false, status: 'NODE_STATUS_OFFLINE', readiness: [{ identity: 'registry_record', passed: true }, { identity: 'heartbeat_fresh', passed: false }] },
 ];
 
+const machineConnect = {
+  bridge_available: true,
+  enrollment_available: true,
+  error: undefined,
+  local: { id: 'control', name: 'swarminator', online: true, heartbeat_fresh: true, dispatchable: true, status: 'NODE_STATUS_ONLINE', read_access: true },
+  pending_requests: [],
+  presets: [],
+};
+
 function installFixtures() {
   mocks.useServerAlerts.mockReset();
   mocks.useServerAlerts.mockReturnValue({ alerts: [], feed: { status: 'loading', ruleIssues: [] } });
-  // The dashboard asks for the fleet on mount. An unmocked apiFetch resolves to
-  // undefined, which the machine control cannot tell apart from "no machines".
-  mocks.apiFetch.mockImplementation((path: string) =>
-    path === '/machines' ? Promise.resolve(fleet) : Promise.resolve(undefined)
-  );
+  // The dashboard asks for the fleet on mount and checks pending join requests.
+  // An unmocked apiFetch resolves to undefined, which the machine control
+  // cannot tell apart from "no machines".
+  mocks.apiFetch.mockImplementation((path: string) => {
+    if (path === '/machines') return Promise.resolve(fleet);
+    if (path === '/machines/connect') return Promise.resolve(machineConnect);
+    return Promise.resolve(undefined);
+  });
   mocks.useSystemMonitor.mockReturnValue({
     metrics: systemMetrics,
     detailedMetrics,
@@ -544,9 +556,16 @@ describe('App production surfaces', () => {
     await screen.findByTestId('machine-identity-strip');
     expect(mocks.useSystemMonitor).toHaveBeenLastCalledWith(expect.anything(),
       expect.objectContaining({ active: true, binding: 'mini/1/1' }));
-    mocks.apiFetch.mockResolvedValueOnce(fleet.map(machine => ({
-      ...machine, comparison_binding: undefined, grant_level: 'none',
-    })));
+    let refreshed = false;
+    mocks.apiFetch.mockImplementation((path: string) => {
+      if (path === '/machines/connect') return Promise.resolve(machineConnect);
+      if (path === '/machines' && !refreshed) {
+        refreshed = true;
+        return Promise.resolve(fleet.map(machine => ({ ...machine, comparison_binding: undefined, grant_level: 'none' })));
+      }
+      if (path === '/machines') return Promise.resolve(fleet);
+      return Promise.resolve(undefined);
+    });
     fireEvent(document, new Event('visibilitychange'));
     await screen.findByText('Access unverified');
     expect(mocks.useSystemMonitor).toHaveBeenLastCalledWith(expect.anything(),
@@ -823,7 +842,7 @@ describe('App production surfaces', () => {
       expect(window.location.pathname).toBe('/incidents');
       expect(window.location.search).toBe('?machine=minimouse-id');
     });
-    expect(await screen.findByText('Incidents is local only')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Incidents' })).toBeInTheDocument();
   });
 
   it('keeps copied navigation links inside the hosted proxy and on the selected machine', async () => {
@@ -898,24 +917,48 @@ describe('App production surfaces', () => {
     render(<App />);
 
     await screen.findByTestId('machine-identity-strip');
-    // Incident history and alerts are computed from local collectors. Left in
-    // place they would read as findings about minimouse.
-    expect(screen.queryByText('Recent changes')).not.toBeInTheDocument();
-    expect(screen.queryByText(/ACTIVE ALERTS/i)).not.toBeInTheDocument();
-    expect(await screen.findByTestId('local-only-panels')).toHaveTextContent('not shown for minimouse');
+    // Remote overview renders the same machine-scoped evidence panels as local,
+    // using the selected node's own alerts, investigations and history.
+    expect(screen.queryByTestId('local-only-panels')).not.toBeInTheDocument();
+    expect(screen.queryByText('Remote alerts aren\'t evaluated')).not.toBeInTheDocument();
   });
 
-  it('does not carry the local process snapshot into a remote CPU detail route', async () => {
+  it('loads process detail on a remote CPU detail route through the relay', async () => {
     window.history.replaceState({}, '', '/metrics/cpu?machine=minimouse-id');
     render(<App />);
     await openDetailSection('Process monitor');
-    expect(await screen.findByText(/Process detail is not available for remote machines/)).toBeInTheDocument();
-    expect(screen.queryByText(/Total Processes/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/Total Processes/)).toBeInTheDocument();
+    expect(screen.queryByText(/Process detail is not available for remote machines/)).not.toBeInTheDocument();
   });
 
+  it('opens remote disk detail without the local-only notice', async () => {
+    window.history.replaceState({}, '', '/metrics/disk?machine=minimouse-id');
+    render(<App />);
+    expect(await screen.findByText('Storage', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByText('Disk detail is local only')).not.toBeInTheDocument();
+  }, 15000);
+
+  it('renders machine workspaces for a remote subject with writes disabled', async () => {
+    window.history.replaceState({}, '', '/incidents?machine=minimouse-id');
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Incidents' })).toBeInTheDocument();
+    expect(screen.queryByText('Incidents is local only')).not.toBeInTheDocument();
+
+    await openPath('/plan?machine=minimouse-id');
+    expect(await screen.findByTestId('system-monitor-capacity', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByText('Plan is local only')).not.toBeInTheDocument();
+
+    await openPath('/scripts?machine=minimouse-id');
+    expect(await screen.findByRole('heading', { name: 'Scripts' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /New script/i })).toBeDisabled();
+
+    await openPath('/reports?machine=minimouse-id');
+    expect(await screen.findByRole('heading', { name: 'Reports' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Generate daily' })).toBeDisabled();
+  }, 15000);
+
   it.each([
-    ['/logs', 'Logs'], ['/forensics', 'Forensics'], ['/capacity', 'Plan'], ['/history', 'History'], ['/workloads', 'Workloads'], ['/incidents', 'Incidents'],
-    ['/scripts', 'Scripts'], ['/metrics/disk', 'Disk detail'],
+    ['/logs', 'Logs'], ['/forensics', 'Forensics'],
   ])('keeps %s local-only for a remote subject and offers deliberate return', async (path, name) => {
     window.history.replaceState({}, '', `${path}?machine=minimouse-id`);
     render(<App />);
@@ -1087,7 +1130,7 @@ describe('App production surfaces', () => {
   it('loads every governed route and returns to the dashboard', async () => {
     render(<App />);
     const routes: Array<[string, RegExp]> = [
-      ['/forensics', /Crash Forensics/], ['/logs', /Logs/], ['/capacity', /^Plan$/], ['/workloads', /^Workloads$/], ['/history', /^History$/], ['/incidents', /^Incidents$/], ['/scripts', /^Scripts$/],
+      ['/forensics', /Crash Forensics/], ['/logs', /Logs/], ['/capacity', /^Capacity plan$/], ['/workloads', /^Workloads$/], ['/history', /^History$/], ['/incidents', /^Incidents$/], ['/scripts', /^Scripts$/],
       ['/metrics/cpu', /^CPU$/], ['/metrics/memory', /^Memory$/], ['/metrics/network', /^Network$/],
       ['/metrics/gpu', /^GPU$/], ['/metrics/disk', /^Storage$/],
     ];

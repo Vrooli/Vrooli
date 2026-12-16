@@ -51,6 +51,32 @@ type VMStatistics64 struct {
 	TotalUncompressedPagesInCompressor uint64
 }
 
+// ProcPIDTaskInfo is the libproc PROC_PIDTASKINFO flavor.
+const ProcPIDTaskInfoFlavor = 4
+
+// ProcTaskInfo mirrors struct proc_taskinfo from <sys/proc_info.h>. The
+// kernel fills 96 bytes: six uint64 fields followed by twelve int32 fields.
+type ProcTaskInfo struct {
+	VirtualSize   uint64
+	ResidentSize  uint64
+	TotalUser     uint64
+	TotalSystem   uint64
+	ThreadsUser   uint64
+	ThreadsSystem uint64
+	Policy        int32
+	Faults        int32
+	PageIns       int32
+	CowFaults     int32
+	MessagesSent  int32
+	MessagesRecv  int32
+	SyscallsMach  int32
+	SyscallsUnix  int32
+	ContextSwitch int32
+	ThreadNum     int32
+	NumRunning    int32
+	Priority      int32
+}
+
 // RusageInfoV0 mirrors struct rusage_info_v0 from <sys/resource.h>
 // (RUSAGE_INFO_V0). PageIns counts pages read from disk for the process,
 // which is the closest macOS analogue of Linux major faults.

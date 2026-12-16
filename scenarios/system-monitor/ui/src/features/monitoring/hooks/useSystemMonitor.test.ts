@@ -1114,6 +1114,7 @@ describe('useSystemMonitor', () => {
       }
       if (url === '/metrics/current?node=machine-b') return Promise.resolve(sample(healthyControl));
       if (url.startsWith('/metrics/devices?node=')) return Promise.resolve({ available: true, devices: [], subsystems: [] });
+      if (url.startsWith('/investigations')) return Promise.resolve([]);
       return Promise.resolve({});
     });
 
@@ -1181,7 +1182,8 @@ describe('useSystemMonitor', () => {
     const requested = mocks.protoFetch.mock.calls.map(([url]) => String(url));
     expect(requested).toContain('/metrics/detailed?node=minimouse');
     expect(requested).toContain('/metrics/processes?node=minimouse');
-    for (const localOnly of ['/metrics/detailed', '/metrics/processes', '/metrics/infrastructure', '/investigations']) {
+    expect(requested).toContain('/investigations?limit=10&node=minimouse');
+    for (const localOnly of ['/metrics/detailed', '/metrics/processes', '/metrics/infrastructure', '/investigations?limit=10']) {
       expect(requested).not.toContain(localOnly);
     }
     // The remote identity strip reports the failure persistently; no toast repeats it.

@@ -3,6 +3,17 @@ import type { Timestamp } from '@bufbuild/protobuf/wkt';
 import type { MemoryPressureReading } from '@vrooli/proto-types/system-monitor/v1/metrics/metrics_pb';
 import type { DiskInfo, MetricValue } from '../../types';
 
+const PLATFORM_INAPPLICABLE_REASON = /(Linux|Windows|win32|darwin|macOS).*(PSI|slab|inotify|buddy|paging|commit charge|concept|specific|unavailable|keeps no|counter)|Linux-specific|Windows-specific|is a Linux|Linux PSI|Linux slab|unavailable on darwin|vm\.loadavg has no runnable-process field/i;
+
+/** True when a signal is unavailable because the current OS does not define it. */
+export function platformInapplicableReason(reason: string | undefined): boolean {
+  return typeof reason === 'string' && PLATFORM_INAPPLICABLE_REASON.test(reason);
+}
+
+export function platformInapplicableState(state: MetricValue['state'] | undefined): boolean {
+  return state?.case === 'unsupportedReason' && platformInapplicableReason(String(state.value ?? ''));
+}
+
 export function observationMetadataIssue(observedAt: Timestamp | undefined, provenance: string | undefined, nowMs = Date.now()): string | undefined {
   if (typeof provenance !== 'string' || !provenance.trim()) return 'Measurement source is unavailable';
   if (!observedAt) return 'Observation time is unavailable or invalid';

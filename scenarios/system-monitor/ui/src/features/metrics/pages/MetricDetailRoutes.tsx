@@ -6,7 +6,6 @@ import type { CardType, DetailedMetrics, MetricHistory, MetricsResponse, Process
 import { MetricSourceFailureNotice } from '../components/MetricSourceFailureNotice';
 import type { MetricSourceFailure } from '../components/MetricSourceFailureNotice';
 import { RouteBoundary } from '../../../shared/components/RouteBoundary';
-import { LocalOnlyRouteNotice } from '../../machines/components/LocalOnlyRouteNotice';
 
 const loadCpuDetail = () => import('../components/CpuDetailView').then(module => ({ default: module.CpuDetailView }));
 const loadMemoryDetail = () => import('../components/MemoryDetailView').then(module => ({ default: module.MemoryDetailView }));
@@ -33,7 +32,7 @@ const GpuDetailView = lazy(loadGpuDetail);
 
 interface MetricDetailData {
   historyLoading?: boolean;
-  subject: { name: string; remote: boolean };
+  subject: { name: string; remote: boolean; node?: string; binding?: string };
   metrics: MetricsResponse | null;
   detailedMetrics: DetailedMetrics | null;
   detailedMetricsError: APIError | null;
@@ -74,9 +73,9 @@ export function MetricDetailRoutes({ data, actions }: { data: MetricDetailData; 
         metrics={data.metrics}
         detailedMetrics={data.detailedMetrics}
         detailedMetricsError={data.detailedMetricsError}
-        processMonitorData={data.subject.remote ? null : data.processMonitorData}
+        processMonitorData={data.processMonitorData}
         processError={data.processError}
-        processUnavailableReason={data.subject.remote ? 'Process detail is not available for remote machines through the current relay.' : null}
+        processUnavailableReason={null}
         onRetryProcesses={() => { void actions.retry(); }}
         metricHistory={data.metricHistory}
         historyError={data.historyError}
@@ -91,23 +90,17 @@ export function MetricDetailRoutes({ data, actions }: { data: MetricDetailData; 
       {detailRoute('gpu', 'GPU', data.detailFailures, <GpuDetailView
         detailedMetrics={data.detailedMetrics} metricHistory={data.metricHistory} historyError={data.historyError} onBack={actions.back}
       />)}
-      <Route path="disk" element={data.subject.remote ? (
-        <LocalOnlyRouteNotice
-          workspace="Disk detail"
-          machineName={data.subject.name}
-          onViewThisComputer={actions.returnToLocal}
-          onBackToOverview={actions.back}
-        />
-      ) : (
-        detailPage('Disk', data.detailFailures, <DiskDetailView
-            detailedMetrics={data.detailedMetrics}
-            storageIO={data.infrastructureData?.storageIo}
-            metricHistory={data.metricHistory}
-            historyError={data.historyError}
-            diskLastUpdated={data.infrastructureData?.timestamp ? timestampDate(data.infrastructureData.timestamp).toISOString() : undefined}
-            onBack={actions.back}
-          />)
-      )} />
+      {detailRoute('disk', 'Disk', data.detailFailures, <DiskDetailView
+        detailedMetrics={data.detailedMetrics}
+        storageIO={data.infrastructureData?.storageIo}
+        metricHistory={data.metricHistory}
+        historyError={data.historyError}
+        diskLastUpdated={data.infrastructureData?.timestamp ? timestampDate(data.infrastructureData.timestamp).toISOString() : undefined}
+        node={data.subject.node}
+        binding={data.subject.binding}
+        remote={data.subject.remote}
+        onBack={actions.back}
+      />)}
     </Routes>
   );
 }

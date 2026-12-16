@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { extractErrorMessage, protoFetch } from '../../../shared/api/apiFetch';
 import { parseGetCooldownStatusResponse } from '../../../shared/api/proto-contracts/investigations';
 import { REQUEST_DEADLINE_MS, requestTimeoutError, requestWithDeadline } from '../../../shared/asyncRequest';
+import { useRemoteReadOnly } from '../../machines/subjectContext';
 import './InvestigationsSection.css';
 
 const COOLDOWN_POLL_MS = REQUEST_DEADLINE_MS * 2;
@@ -126,6 +127,7 @@ export const InvestigationsSection = ({
   onRetryUnknownSpawn,
 }: InvestigationsSectionProps) => {
   const navigate = useNavigate();
+  const readOnly = useRemoteReadOnly();
   const {
     reportsSearch,
     setReportsSearch,
@@ -185,7 +187,7 @@ export const InvestigationsSection = ({
                 onCheckedChange={setAutoFixEnabled}
                 label="Auto-fix"
                 labelPlacement="end"
-                disabled={Boolean(spawnOutcome) || isSpawningAgent}
+                disabled={readOnly || Boolean(spawnOutcome) || isSpawningAgent}
               />
 
               <RclButton
@@ -195,7 +197,7 @@ export const InvestigationsSection = ({
                 shape="square"
                 onClick={() => { setShowNoteField(!showNoteField); }}
                 title="Add note for agent context"
-                disabled={Boolean(spawnOutcome) || isSpawningAgent}
+                disabled={readOnly || Boolean(spawnOutcome) || isSpawningAgent}
               >
                 <MessageCircle size={16} />
               </RclButton>
@@ -203,7 +205,7 @@ export const InvestigationsSection = ({
               <RclButton
                 className="text-xs"
                 onClick={() => { void handleSpawnAgent(); }}
-                disabled={isSpawningAgent || Boolean(spawnOutcome)} variant="primary" size="sm" shape="square"
+                disabled={readOnly || isSpawningAgent || Boolean(spawnOutcome)} title={readOnly ? 'Read-only access: investigation agents are disabled for this machine' : undefined} variant="primary" size="sm" shape="square"
               >
                 <Play size={14} className={isSpawningAgent ? 'animate-spin' : ''} />
                 {isSpawningAgent ? 'Sending request…' : spawnOutcome ? 'Request needs receipt' : 'Spawn Agent'}
@@ -262,7 +264,7 @@ export const InvestigationsSection = ({
                 value={agentNote}
                 onChange={(event) => { setAgentNote(event.target.value); }}
                 rows={3}
-                disabled={Boolean(spawnOutcome) || isSpawningAgent}
+                disabled={readOnly || Boolean(spawnOutcome) || isSpawningAgent}
               />
             </div>
           )}

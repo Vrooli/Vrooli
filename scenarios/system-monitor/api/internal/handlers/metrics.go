@@ -213,6 +213,74 @@ func (h *MetricsHandler) GetDiskDetail(ctx context.Context, req *connect.Request
 	}), nil
 }
 
+// HandleGetDiskDetail handles GET /api/v1/metrics/disk/details. Local reads
+// use the same service path as the Connect verb; node reads relay the typed
+// request through Bridge so remote disk detail pages are not forced local-only.
+func (h *MetricsHandler) HandleGetDiskDetail(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	request := models.DiskDetailRequest{
+		Mount:        strings.TrimSpace(query.Get("mount")),
+		IncludeFiles: query.Get("include_files") == "true" || query.Get("include_files") == "1",
+		VolumesOnly:  query.Get("volumes_only") == "true" || query.Get("volumes_only") == "1",
+	}
+	if raw := strings.TrimSpace(query.Get("depth")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+			request.Depth = parsed
+		}
+	}
+	if raw := strings.TrimSpace(query.Get("limit")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+			request.Limit = parsed
+		}
+	}
+	if nodeID := strings.TrimSpace(query.Get("node")); nodeID != "" {
+		h.handleRemoteDiskDetail(w, r, nodeID, request)
+		return
+	}
+	detail, err := h.monitorSvc.GetDiskDetail(r.Context(), request)
+	if err != nil {
+		httputil.HandleError(w, h.log, r, err)
+		return
+	}
+	httputil.SafeProtoJSON(w, h.log, r, convert.DiskDetailResponseToProto(detail))
+}
+
+func (h *MetricsHandler) handleRemoteDiskDetail(w http.ResponseWriter, r *http.Request, nodeID string, detailRequest models.DiskDetailRequest) {
+	if h.bridge == nil {
+		http.Error(w, "Bridge client is unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	callCtx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	baseURL, err := h.bridge.ScenarioURL(callCtx, nodeID, "system-monitor")
+	if err != nil {
+		h.handleNodeClientError(w, r, err)
+		return
+	}
+	client := metricsconnect.NewMetricsServiceClient(h.bridge.ConnectTransport(callCtx, baseURL), baseURL, readingGuard(r, h.bridge, nodeID))
+	req := &metricspb.GetDiskDetailRequest{
+		Mount:        detailRequest.Mount,
+		IncludeFiles: detailRequest.IncludeFiles,
+		VolumesOnly:  detailRequest.VolumesOnly,
+	}
+	if detailRequest.Depth > 0 {
+		req.Depth = int32(detailRequest.Depth)
+	}
+	if detailRequest.Limit > 0 {
+		req.Limit = int32(detailRequest.Limit)
+	}
+	resp, err := client.GetDiskDetail(callCtx, connect.NewRequest(req))
+	if err != nil {
+		h.handleNodeClientError(w, r, err)
+		return
+	}
+	if resp == nil || resp.Msg == nil || resp.Msg.GetData() == nil {
+		h.handleNodeClientError(w, r, errors.New("remote disk detail response was empty"))
+		return
+	}
+	httputil.SafeProtoJSON(w, h.log, r, resp.Msg.GetData())
+}
+
 // HandleGetDiskReadActivity runs a bounded, explicit host-wide process I/O
 // observation for the Disk detail's hot-writer inspection.
 func (h *MetricsHandler) HandleGetDiskReadActivity(w http.ResponseWriter, r *http.Request) {
@@ -261,13 +329,16 @@ func (h *MetricsHandler) HandleGetMachines(w http.ResponseWriter, r *http.Reques
 	w.Header().Set("Cache-Control", "private, no-store")
 	// The local host is authoritative even without a Bridge installation.
 	// Distinguish incomplete discovery from a verified empty remote registry.
-	local := machineView{ID: "", Name: "This machine", OS: runtimeOS(), Arch: runtimeArch(), Online: true, HeartbeatFresh: true, Dispatchable: true, Status: "local"}
-	var nodes []*registryv1.Node
+	local := machineView{ID: "", Name: "This machine", OS: runtimeOS(), Arch: runtimeArch(), Online: true, HeartbeatFresh: true, Dispatchable: true, Status: "local", ReadAccess: true}
 	local.RemoteUnavailable = h.bridge == nil
+	var nodes []*registryv1.Node
 	if h.bridge != nil {
-		var err error
-		nodes, err = h.bridge.List(r.Context(), 5*time.Second)
-		local.RemoteUnavailable = err != nil
+		listed, machines, err, lineageUnavailable := h.fetchBridgeInventory(r.Context())
+		if err != nil {
+			local.RemoteUnavailable = true
+		} else {
+			local, nodes = reconcileMachineNodes(local, listed, machines, lineageUnavailable)
+		}
 	}
 	if local.RemoteUnavailable {
 		_ = httputil.JSON(w, []machineView{local})
@@ -290,24 +361,27 @@ func (h *MetricsHandler) HandleGetMachines(w http.ResponseWriter, r *http.Reques
 		result = append(result, machineView{
 			Rental: term, RentalUnavailable: unavailable, ID: node.GetId(), Name: firstNonEmpty(node.GetName(), node.GetId()), OS: node.GetOs(), Arch: node.GetArch(),
 			Online: node.GetOnline(), HeartbeatFresh: node.GetHeartbeatFresh(), HeartbeatAgeSeconds: heartbeatAge(node),
-			Dispatchable: node.GetDispatchable(), Status: node.GetStatus().String(), ComparisonBinding: binding, GrantLevel: level, Grant: summary, Scopes: append([]string(nil), node.GetScopes()...), Readiness: nodeReadiness(node),
+			Dispatchable: node.GetDispatchable(), Status: node.GetStatus().String(), ComparisonBinding: binding, ReadAccess: hasMachineScope(node.GetScopes(), "read"),
+			GrantLevel: level, Grant: summary, Scopes: append([]string(nil), node.GetScopes()...), Readiness: nodeReadiness(node),
 		})
 	}
 	_ = httputil.JSON(w, result)
 }
 
 type machineView struct {
-	RemoteUnavailable bool         `json:"remote_unavailable,omitempty"`
-	RentalUnavailable bool         `json:"rental_unavailable,omitempty"`
-	Rental            *fleetRental `json:"rental,omitempty"`
-	GrantLevel        string       `json:"grant_level,omitempty"`
-	ComparisonBinding string       `json:"comparison_binding,omitempty"`
-	ID                string       `json:"id"`
-	Name              string       `json:"name"`
-	OS                string       `json:"os,omitempty"`
-	Arch              string       `json:"arch,omitempty"`
-	Online            bool         `json:"online"`
-	HeartbeatFresh    bool         `json:"heartbeat_fresh"`
+	RemoteUnavailable bool               `json:"remote_unavailable,omitempty"`
+	RentalUnavailable bool               `json:"rental_unavailable,omitempty"`
+	Rental            *fleetRental       `json:"rental,omitempty"`
+	Bridge            *machineBridgeView `json:"bridge,omitempty"`
+	ReadAccess        bool               `json:"read_access"`
+	GrantLevel        string             `json:"grant_level,omitempty"`
+	ComparisonBinding string             `json:"comparison_binding,omitempty"`
+	ID                string             `json:"id"`
+	Name              string             `json:"name"`
+	OS                string             `json:"os,omitempty"`
+	Arch              string             `json:"arch,omitempty"`
+	Online            bool               `json:"online"`
+	HeartbeatFresh    bool               `json:"heartbeat_fresh"`
 	// A pointer, not an int with omitempty: a heartbeat that arrived this
 	// second has age 0, and `omitempty` would drop that as if the node had
 	// never reported — which reads on the UI as "no age known" for the
@@ -899,6 +973,10 @@ func (h *MetricsHandler) HandleGetProcessSamples(w http.ResponseWriter, r *http.
 // HandleGetInfrastructureMonitor handles GET /api/v1/metrics/infrastructure.
 func (h *MetricsHandler) HandleGetInfrastructureMonitor(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	if nodeID := strings.TrimSpace(r.URL.Query().Get("node")); nodeID != "" {
+		h.handleRemoteInfrastructureMonitor(w, r, nodeID)
+		return
+	}
 
 	data, err := h.monitorSvc.GetInfrastructureMonitorData(ctx)
 	if err != nil {
@@ -907,6 +985,31 @@ func (h *MetricsHandler) HandleGetInfrastructureMonitor(w http.ResponseWriter, r
 	}
 
 	httputil.SafeProtoJSON(w, h.log, r, convert.InfrastructureMonitorDataToProto(data))
+}
+
+func (h *MetricsHandler) handleRemoteInfrastructureMonitor(w http.ResponseWriter, r *http.Request, nodeID string) {
+	if h.bridge == nil {
+		http.Error(w, "Bridge client is unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	callCtx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	baseURL, err := h.bridge.ScenarioURL(callCtx, nodeID, "system-monitor")
+	if err != nil {
+		h.handleNodeClientError(w, r, err)
+		return
+	}
+	client := metricsconnect.NewMetricsServiceClient(h.bridge.ConnectTransport(callCtx, baseURL), baseURL, readingGuard(r, h.bridge, nodeID))
+	resp, err := client.GetInfrastructureMonitor(callCtx, connect.NewRequest(&metricspb.GetInfrastructureMonitorRequest{}))
+	if err != nil {
+		h.handleNodeClientError(w, r, err)
+		return
+	}
+	if resp == nil || resp.Msg == nil || resp.Msg.GetData() == nil {
+		h.handleNodeClientError(w, r, errors.New("remote infrastructure response was empty"))
+		return
+	}
+	httputil.SafeProtoJSON(w, h.log, r, resp.Msg.GetData())
 }
 
 func connectError(err error) error {

@@ -3,6 +3,7 @@
 .fleet h1 { margin: .5rem 0; font-size: clamp(1.85rem,4vw,2.85rem); letter-spacing: -.04em; }
 .fleet p, .fleet small { color: var(--color-text-secondary); margin: .6rem 0; }
 .fleet-label, .fleet-actions, .fleet-card header, .fleet-card footer, .fleet a { display: flex; align-items: center; gap: .6rem; }
+.fleet-pending { padding: .05rem .4rem; border-radius: 2rem; background: color-mix(in srgb,var(--color-warning) 20%,transparent); color: var(--color-warning-foreground); font-size: .72rem; font-weight: 700; white-space: nowrap; }
 .fleet-actions { margin: 1.25rem 0; flex-wrap: wrap; }
 .fleet a { text-decoration: none; color: inherit; font-weight: 600; border: 1px solid var(--color-border); padding: .7rem .88rem; border-radius: .9rem; font-size: .9rem; }
 .fleet a:hover { border-color: var(--color-primary); }
@@ -10,6 +11,10 @@
 .fleet-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,26rem),1fr)); gap: 1.25rem; }
 .fleet-card { --ink: var(--color-primary); min-width: 0; padding: clamp(1rem,2vw,1.5rem); border-radius: 1.35rem; border: 1px solid var(--color-border); background: var(--color-surface); }
 .fleet-card[data-muted=true] { --ink: var(--color-text-secondary); }
+.fleet-card[data-health=warn] { --ink: var(--color-warning); }
+.fleet-card[data-health=ok] { --ink: var(--color-success); }
+.fleet-card-actions { display: flex; align-items: center; gap: .5rem; }
+.fleet-error { color: var(--color-danger-foreground) !important; }
 .fleet-card header, .fleet-card footer { justify-content: space-between; flex-wrap: wrap; }
 .fleet-card h2 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; line-height: 1.25; }
 .fleet-card header span { padding: .4rem .7rem; border-radius: 2rem; font-size: .78rem; font-weight: 600; color: color-mix(in srgb, var(--ink) 76%, var(--color-text-heading)); background: color-mix(in srgb,var(--ink) 12%,transparent); }

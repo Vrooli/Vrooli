@@ -251,3 +251,42 @@ it('separates a current grant from missing history without throwing away hourly 
   fireEvent.click(screen.getByText('Later starts unavailable · incomplete history'));
   expect(screen.getByLabelText('Inspect hourly start')).toHaveAttribute('aria-valuetext', expect.stringContaining('Missing evidence for RAM'));
 });
+
+it('shows forecast budgets for the selected window and explains assumptions on request', async () => {
+  vi.mocked(checkJobFit).mockResolvedValueOnce(create(CheckJobFitResponseSchema, {
+    observedAt: '2026-12-15T02:00:00Z',
+    fits: true,
+    demand: { cpuMillis: 2000, memoryMib: 16384, durationMinutes: 120 },
+    windows: [
+      { start: '2026-12-15T03:00:00Z', end: '2026-12-15T05:00:00Z', outlook: 'room' },
+      { start: '2026-12-15T04:00:00Z', end: '2026-12-15T06:00:00Z', outlook: 'tight', limitingPools: ['cpu'] },
+    ],
+  }));
+  render(<JobFitCheck gpus={[]} pools={[
+    poolUsage({ pool: 'ram', resourceKind: 'ram', total: 64n * GiB, ahead: [
+      { hour: '2026-12-15T03:00:00Z', known: true, firm: 16n * GiB, room: 48n * GiB },
+      { hour: '2026-12-15T04:00:00Z', known: true, firm: 20n * GiB, room: 44n * GiB },
+    ] }),
+    poolUsage({ pool: 'cpu', resourceKind: 'cpu', total: 16000n, ahead: [
+      { hour: '2026-12-15T03:00:00Z', known: true, firm: 4000n, room: 12000n },
+      { hour: '2026-12-15T04:00:00Z', known: true, firm: 6000n, room: 10000n },
+    ] }),
+  ]} />);
+  fireEvent.click(screen.getByText('16 GiB'));
+  fireEvent.click(screen.getByText('2 hrs'));
+  fireEvent.click(screen.getByText('Check fit'));
+
+  expect(await screen.findByRole('heading', { name: 'Find a window' })).toBeVisible();
+  expect(screen.getByText('Available in forecast')).toBeVisible();
+  // Each row takes the minimum forecast room across the run's hours.
+  expect(screen.getByRole('img', { name: /Memory: 16\.0 GiB requested; 44\.0 GiB forecast room after 20\.0 GiB committed/ })).toBeVisible();
+  expect(screen.getByRole('img', { name: /CPU: 2\.0 cores requested; 10 cores forecast room after 6\.0 cores committed/ })).toBeVisible();
+
+  fireEvent.click(screen.getByRole('button', { name: /Tight/ }));
+  expect(screen.getByText('Tight forecast')).toBeVisible();
+
+  const assumptions = screen.getByRole('button', { name: 'Check assumptions' });
+  fireEvent.click(assumptions);
+  expect(screen.getByRole('region', { name: 'Window assumptions' })).toHaveTextContent('not a reservation');
+  expect(assumptions).toHaveAttribute('aria-expanded', 'true');
+});

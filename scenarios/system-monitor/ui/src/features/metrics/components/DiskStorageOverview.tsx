@@ -3,7 +3,7 @@ import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { Progress } from '@vrooli/react-component-library/Progress/1';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { formatTimeLabel, getUtilizationTone } from '../../../shared/utils/formatters';
-import { formatMetricValueLabel, observationMetadataIssue } from '../metricEvidence';
+import { formatMetricValueLabel, observationMetadataIssue, platformInapplicableReason } from '../metricEvidence';
 import { DetailSection } from './MetricDetailViews';
 import type { DetailedMetrics, StorageIOInfo } from '../../../types';
 import './DiskProgress.css';
@@ -25,12 +25,14 @@ export function DiskStorageOverview({ detailedMetrics, storageIO }: {
   storageIO?: StorageIOInfo | null;
 }) {
   const fileDescriptors = detailedMetrics?.systemDetails?.fileDescriptors;
+  const showFileDescriptors = Boolean(fileDescriptors && !platformInapplicableReason(fileDescriptors.reason));
   const fileDescriptorsMeasured = fileDescriptors?.status === 'measured'
     && !observationMetadataIssue(fileDescriptors.observedAt, fileDescriptors.provenance)
     && Number.isInteger(fileDescriptors.used) && fileDescriptors.used >= 0
     && Number.isInteger(fileDescriptors.max) && fileDescriptors.max > 0 && fileDescriptors.used <= fileDescriptors.max
     && getUtilizationTone(fileDescriptors.percent) !== undefined;
   const watchers = detailedMetrics?.systemDetails?.inotifyWatchers;
+  const showWatchers = Boolean(watchers && !platformInapplicableReason(watchers.reason));
   const watchersMeasured = watchers?.supported === true && watchers.status === 'measured'
     && !observationMetadataIssue(watchers.observedAt, watchers.provenance)
     && Number.isInteger(watchers.watchesUsed) && watchers.watchesUsed >= 0
@@ -58,7 +60,7 @@ export function DiskStorageOverview({ detailedMetrics, storageIO }: {
           ) : <div className="text-muted">Storage I/O metrics unavailable.</div>}
         </SurfaceCard>
 
-        {fileDescriptors && (
+        {showFileDescriptors && fileDescriptors && (
           <SurfaceCard className="flex-col-gap-md">
             <div>
               <h3 className="section-heading">File Descriptor Utilization</h3>
@@ -79,7 +81,7 @@ export function DiskStorageOverview({ detailedMetrics, storageIO }: {
           </SurfaceCard>
         )}
 
-        {watchers && (
+        {showWatchers && watchers && (
           <SurfaceCard className="flex-col-gap-md">
             <div>
               <h3 className="section-heading">Inotify Watcher Utilization</h3>

@@ -41,10 +41,13 @@ export interface DiskDetailViewProps {
   metricHistory: MetricHistory | null;
   historyError?: APIError | null;
   diskLastUpdated?: string;
+  node?: string;
+  binding?: string;
+  remote?: boolean;
   onBack: () => void;
 }
 
-export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, historyError, diskLastUpdated, onBack }: DiskDetailViewProps) => {
+export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, historyError, diskLastUpdated, node, binding, remote = false, onBack }: DiskDetailViewProps) => {
   const { range } = useTimeRange();
   const DEFAULT_DEPTH = 2;
   const [searchParams] = useSearchParams();
@@ -107,6 +110,10 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
       dispatchScan({ type: 'start', request: { mount, depth: nextDepth, includeFiles: includeFilesValue, volumesOnly } });
       try {
         const params = new URLSearchParams();
+        if (node) {
+          params.set('node', node);
+          if (binding !== undefined) params.set('binding', binding);
+        }
         if (mount) {
           params.set('mount', mount);
         }
@@ -136,7 +143,7 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
         dispatchScan({ type: 'fail', message: extractErrorMessage(error, 'Disk analysis failed') });
       }
     },
-    []
+    [binding, node]
   );
 
   useEffect(() => {
@@ -297,7 +304,7 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
           valueDomains={{ read: [0, Number.MAX_VALUE], write: [0, Number.MAX_VALUE] }}
         />
       </SurfaceCard></DetailSection>
-      <ProcessReadActivitySection mount={selectedMountLabel} />
+      <ProcessReadActivitySection mount={selectedMountLabel} disabledReason={remote ? 'On-demand process read sampling is not available for remote machines in this build.' : undefined} />
 
       <DiskStorageOverview detailedMetrics={detailedMetrics} storageIO={storageIO} />
 

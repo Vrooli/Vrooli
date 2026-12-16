@@ -14,6 +14,7 @@ import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { Button as RclButton } from '@vrooli/react-component-library/Button/2';
 import { requestValueWithDeadline } from '../../../shared/asyncRequest';
 import { filterScripts, useScriptCatalog } from '../hooks/useScriptCatalog';
+import { useRemoteReadOnly } from '../../machines/subjectContext';
 import './InvestigationScriptsPanel.css';
 
 
@@ -33,6 +34,7 @@ export const InvestigationScriptsPanel = ({
   onShowAll
 }: InvestigationScriptsPanelProps) => {
   const showApiError = useApiErrorNotification();
+  const readOnly = useRemoteReadOnly();
   const { scripts, pending, inventoryError, openingScriptId, refresh, open } = useScriptCatalog();
   const loading = pending && scripts === null;
   const refreshing = pending && scripts !== null;
@@ -140,6 +142,8 @@ export const InvestigationScriptsPanel = ({
         <div className="investigation-script-controls flex gap-sm">
           <ActionButton
             variant="primary"
+            disabled={readOnly}
+            title={readOnly ? 'Read-only access: new scripts are disabled for this machine' : undefined}
             onClick={() => { onOpenScriptEditor(undefined, '', 'create'); }}
           >
             <Plus size={16} />

@@ -57,12 +57,13 @@ describe('MemoryDetailView', () => {
     expect(screen.getByText(/Slab growth alone is not a leak/i)).toBeInTheDocument();
   });
 
-  it('preserves unsupported kernel slab state instead of displaying zero', () => {
+  it('omits Linux-only kernel slab accounting on platforms where it does not exist', () => {
     render(<MemoryDetailView metrics={null} onBack={vi.fn()} metricHistory={null}
       detailedMetrics={{ memoryDetails: { usage: 48, usageState: measured(48), kernelMemory: {
         slabBytes: { state: { case: 'unsupportedReason', value: 'Linux slab accounting unavailable on darwin' } }
       } } } as never} />);
-    expect(screen.getByText('Linux slab accounting unavailable on darwin')).toBeInTheDocument();
+    expect(screen.queryByText('Kernel memory')).not.toBeInTheDocument();
+    expect(screen.queryByText('Linux slab accounting unavailable on darwin')).not.toBeInTheDocument();
   });
 
   it('uses the server pressure verdict instead of declaring thrashing from swap traffic', () => {
@@ -195,8 +196,8 @@ describe('MemoryDetailView', () => {
       }),
     }) });
     const { rerender } = render(<MemoryDetailView metrics={null} detailedMetrics={base} metricHistory={{ fragmentation: [] } as never} onBack={vi.fn()} />);
-    expect(screen.getByText('Linux buddyinfo unavailable')).toBeInTheDocument();
-    expect(screen.queryByText('Memory Fragmentation')).not.toBeInTheDocument();
+    expect(screen.queryByText('Linux buddyinfo unavailable')).not.toBeInTheDocument();
+    expect(screen.queryByText('Memory fragmentation')).not.toBeInTheDocument();
     rerender(<MemoryDetailView metrics={null} detailedMetrics={create(DetailedMetricsSchema, { memoryDetails: create(MemoryMetricsSchema, {
       usage: 55,
       usageState: measured(55),

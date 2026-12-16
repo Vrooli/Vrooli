@@ -20,7 +20,6 @@ interface MetricsGridProps {
   storageIO?: StorageIOInfo | null;
   onOpenDetail: (cardType: CardType) => void;
   onPrepareDetails?: (cardType: CardType) => void;
-  remoteSubject?: boolean;
   infrastructureUnavailable?: boolean;
   /** Search context for the two high-frequency local diagnosis jumps. */
   diagnosticSearch?: string;
@@ -34,7 +33,6 @@ export const MetricsGrid = ({
   storageIO,
   onOpenDetail,
   onPrepareDetails,
-  remoteSubject = false,
   infrastructureUnavailable = false,
   diagnosticSearch,
 }: MetricsGridProps) => {
@@ -57,7 +55,7 @@ export const MetricsGrid = ({
       type,
       metric,
       currentReadingsLoading: loading,
-      ...(remoteSubject || options.quickProcesses === undefined ? {} : { quickProcesses: options.quickProcesses }),
+      ...(options.quickProcesses === undefined ? {} : { quickProcesses: options.quickProcesses }),
       onOpenDetails: () => { onOpenDetail(type); },
       onPrepareDetails,
       ...(loading || options.unavailableReason === undefined ? {} : { currentUnavailableReason: options.unavailableReason }),
@@ -83,7 +81,7 @@ export const MetricsGrid = ({
         <div className="metrics-grid__heading flex-row-between gap-sm">
           <h3 id="current-signals-title" className="section-heading text-lg">Current signals</h3>
           <div className="metrics-grid__context flex flex-wrap gap-lg">
-            {diagnosticSearch !== undefined && !remoteSubject && (
+            {diagnosticSearch !== undefined && (
               <nav className="metrics-grid__diagnostics flex flex-wrap gap-sm" aria-label="Quick diagnosis">
                 <Link className="flex-row-center gap-sm" to={{ pathname: '/metrics/cpu', search: diagnosticSearch, hash: '#process-monitor' }}><Cpu aria-hidden="true" /><span>Top processes</span></Link>
                 <Link className="flex-row-center gap-sm" to={{ pathname: '/metrics/memory', search: diagnosticSearch, hash: '#memory-consumers' }}><MemoryStick aria-hidden="true" /><span>Memory consumers</span></Link>

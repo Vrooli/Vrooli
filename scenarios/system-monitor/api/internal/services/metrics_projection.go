@@ -35,6 +35,14 @@ func populateCPUDetails(detailed *models.DetailedMetrics, cpuData, processData *
 		ThermalTemperatureCelsius: metricState(cpuData, "thermal_temperature_celsius", "thermal temperature is unavailable"),
 		ForkRate:                  metricState(processData, "fork_rate", "fork-rate counter is unavailable"),
 	}
+	for name, state := range detailed.CPUDetails.ModeBreakdown {
+		state.Units = "percent by mode"
+		detailed.CPUDetails.ModeBreakdown[name] = state
+	}
+	for name, state := range detailed.CPUDetails.PerCoreUtilization {
+		state.Units = "percent/core"
+		detailed.CPUDetails.PerCoreUtilization[name] = state
+	}
 	for _, thermalState := range []*models.MetricState{
 		&detailed.CPUDetails.ThermalTemperatureCelsius,
 		&detailed.CPUDetails.ThermalTripPointCelsius,
@@ -154,11 +162,54 @@ func metricStateMap(data *collectors.MetricData, key, reason string) map[string]
 }
 
 func cpuLoadState(data *collectors.MetricData) models.MetricState {
-	state := metricState(data, "load_average", "load average is unavailable")
+	state := models.MetricState{Status: "not_yet_sampled", Reason: "load average is unavailable", Units: "load"}
 	if data == nil {
 		return state
 	}
+	state.ObservedAt = data.Timestamp
+	if data.Tags != nil {
+		state.Provenance = data.Tags["source"]
+		state.CycleID = data.Tags["cycle_id"]
+	}
+	if state.Provenance == "" {
+		state.Provenance = "system-monitor/cpu"
+	}
+	if rawObservedAt, present := data.Values["load_average_observed_at"]; present {
+		observedAt, ok := metricObservedAt(rawObservedAt)
+		if !ok || observedAt.IsZero() {
+			state.Status, state.Reason = "failed", "collector returned an invalid observation time for load_average"
+			return state
+		}
+		state.ObservedAt = observedAt
+	}
+	if rawStatus, present := data.Values["load_average_status"]; present {
+		status, ok := rawStatus.(string)
+		if !ok || !validMetricStatus(status) {
+			state.Status, state.Reason = "failed", "collector returned an unknown state for load_average"
+			return state
+		}
+		state.Status = status
+	}
+	if reason, ok := data.Values["load_average_reason"].(string); ok && reason != "" {
+		state.Reason = reason
+	}
+	if provenance, ok := data.Values["load_average_provenance"].(string); ok && provenance != "" {
+		state.Provenance = provenance
+	}
 	if state.Status != "measured" {
+		if state.Status != "not_yet_sampled" && state.Status != "stale" && state.Status != "unsupported" && state.Status != "failed" {
+			state.Status = "failed"
+		}
+		if state.ObservedAt.IsZero() {
+			return state
+		}
+		if state.Status != "stale" {
+			state.ObservedAt = time.Time{}
+		}
+		return state
+	}
+	if state.ObservedAt.IsZero() {
+		state.Status, state.Value, state.Reason = "failed", 0, "collector returned load_average without an observation time"
 		return state
 	}
 	loads, ok := data.Values["load_average"].([]float64)
@@ -681,7 +732,7 @@ func networkCapabilityState(data *collectors.MetricData, key, provenance string)
 			}
 		}
 	}
-	state := models.MetricState{Status: "not_yet_sampled", Reason: "collector has not reported this capability", Provenance: provenance, ObservedAt: data.Timestamp}
+	state := models.MetricState{Status: "not_yet_sampled", Reason: "collector has not reported this capability", Provenance: provenance, Units: "capability", ObservedAt: data.Timestamp}
 	if source, ok := data.Values[key+"_provenance"].(string); ok && source != "" {
 		state.Provenance = source
 	}

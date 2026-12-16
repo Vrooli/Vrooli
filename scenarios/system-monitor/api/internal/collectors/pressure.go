@@ -208,6 +208,21 @@ func (c *PressureCollector) applyPaging(values map[string]interface{}, paging pa
 		values[key+"_status"] = "unsupported"
 		values[key+"_reason"] = reason
 	}
+	if _, exists := values["swap_traffic_pages_per_second"]; !exists {
+		inRate, inMeasured := values["swap_in_per_second"].(float64)
+		outRate, outMeasured := values["swap_out_per_second"].(float64)
+		switch {
+		case inMeasured && outMeasured:
+			values["swap_traffic_pages_per_second"] = inRate + outRate
+			values["swap_traffic_rate_status"] = "measured"
+		case values["swap_in_per_second_status"] == "unsupported" || values["swap_out_per_second_status"] == "unsupported":
+			values["swap_traffic_rate_status"] = "unsupported"
+			values["swap_traffic_rate_reason"] = "swap traffic is not available from this paging backend"
+		default:
+			values["swap_traffic_rate_status"] = "not_yet_sampled"
+			values["swap_traffic_rate_reason"] = "swap in and swap out rates require two comparable samples"
+		}
+	}
 }
 
 // pagingAliases are the stable cross-platform paging rate names.

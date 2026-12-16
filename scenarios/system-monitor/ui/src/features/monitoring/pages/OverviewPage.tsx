@@ -11,7 +11,6 @@ import { AlertPanel } from '../../../shared/components/AlertPanel';
 import { SystemMonitorErrorBoundary } from '../../../shared/components/SystemMonitorErrorBoundary';
 import { RouteBoundary, RouteFailure } from '../../../shared/components/RouteBoundary';
 import { AsyncProgress } from '../../../shared/components/AsyncProgress';
-import { LocalOnlyPanels } from '../../machines/components/LocalOnlyPanels';
 import { IncidentTimeline, type TimelineEntry } from '../components/IncidentTimeline';
 import { OverviewAssessment } from '../components/OverviewAssessment';
 import { Alert as RclAlert } from '@vrooli/react-component-library/Alert/1';
@@ -129,7 +128,7 @@ function DeferredWorkspaceSection({
 
 /** Owns all Overview presentation. App supplies current evidence and navigation actions. */
 export function OverviewPage({ data, actions }: OverviewPageProps) {
-  const { readings, alerts, machine, subject, view } = data;
+  const { readings, alerts, subject, view } = data;
   const {
     metrics, deviceGraph, deviceGraphLoading, detailedMetrics, infrastructureData, investigations,
     metricHistory, historyLoading, loading, stale: isStale,
@@ -143,7 +142,7 @@ export function OverviewPage({ data, actions }: OverviewPageProps) {
   const serverAlerts = alerts.alerts;
   const nowMs = Date.now();
   // Keep the attention region only when it carries an incident or a recovery action.
-  const showAlertPanel = !remote && (
+  const showAlertPanel = (
     serverAlerts.some(alert => !alert.resolved)
     || alerts.feed.ruleIssues.length > 0
     || alerts.feed.status === 'error'
@@ -183,12 +182,12 @@ export function OverviewPage({ data, actions }: OverviewPageProps) {
           onRefresh={actions.refreshMetrics}
           nowMs={nowMs}
       >
-        {!remote && !noReadingsPossible && (
+        {!noReadingsPossible && (
           <ResourceFocus key={id || 'local'} onOpenDetail={actions.openDetail} alerts={serverAlerts} feed={alerts.feed} metrics={metrics} history={metricHistory} frozen={readingsFrozen || paused || isStale}
             loading={historyLoading} failed={Boolean(errors.history)} />
         )}
         <div className="overview-evidence">
-          {!remote && !noReadingsPossible && detailedMetrics && (
+          {!noReadingsPossible && detailedMetrics && (
             <ProcessSnapshot key={id || 'local'} data={detailedMetrics} frozen={readingsFrozen || paused || isStale} />
           )}
           {showAlertPanel ? (
@@ -211,7 +210,7 @@ export function OverviewPage({ data, actions }: OverviewPageProps) {
         readingsFrozen={readingsFrozen}
         signals={!noReadingsPossible ? (
           <>
-            {!remote && metricHistory && ((metricHistory.missingTimestampCount ?? 0) + (metricHistory.invalidTimestampCount ?? 0)) > 0 && (
+            {metricHistory && ((metricHistory.missingTimestampCount ?? 0) + (metricHistory.invalidTimestampCount ?? 0)) > 0 && (
               <RclAlert
                 tone="warning"
                 title="Data quality"
@@ -232,14 +231,13 @@ export function OverviewPage({ data, actions }: OverviewPageProps) {
                 currentReadingsLoading={loading}
                 diagnosticSearch={window.location.search}
                 diskReadingLoading={
-                  !remote && !infrastructureData && !errors.infrastructure
+                  !infrastructureData && !errors.infrastructure
                   && (loading || Boolean(metrics))
                 }
                 storageIO={infrastructureData?.storageIo}
                 infrastructureUnavailable={Boolean(errors.infrastructure)}
                 onOpenDetail={actions.openDetail}
                 onPrepareDetails={actions.preloadMetricDetails}
-                remoteSubject={remote}
               />
             </RouteBoundary>
           </>
@@ -247,14 +245,13 @@ export function OverviewPage({ data, actions }: OverviewPageProps) {
         workspaces={!noReadingsPossible ? (
           <OverviewTools
             announcement={workspaceAnnouncement}
-            showRoutes={!remote}
             deviceGraph={<div className={readingsFrozen ? 'evidence-stale' : undefined}><RouteBoundary message="Device graph failed to render."><DeviceGraphPanel graph={deviceGraph} error={errors.deviceGraph} loading={deviceGraphLoading} onRetry={actions.refreshDeviceGraph} /></RouteBoundary></div>}
             deviceGraphStatus={deviceGraphSummary(deviceGraph, errors.deviceGraph)}
             onInfrastructureClick={event => { actions.revealWorkspace('infrastructure-workspace', event); }}
             onInvestigationsClick={event => { actions.revealWorkspace('investigations-workspace', event); }}
           />
         ) : null}
-        chronology={!remote ? (
+        chronology={(
           <IncidentTimeline
             history={metricHistory}
             historyLoading={historyLoading}
@@ -264,10 +261,7 @@ export function OverviewPage({ data, actions }: OverviewPageProps) {
             onOpenSource={actions.openIncidentSource}
             onInvestigate={actions.investigateIncident}
           />
-        ) : null}
-        localOnly={remote && !noReadingsPossible ? (
-          <LocalOnlyPanels machineName={machine?.name ?? 'this machine'} />
-        ) : null}
+        )}
       />
 
       {activeWorkspace?.id === 'infrastructure-workspace' && (

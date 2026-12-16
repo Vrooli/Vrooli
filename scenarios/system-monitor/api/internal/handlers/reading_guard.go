@@ -19,8 +19,12 @@ func hasMachineScope(scopes []string, effect string) bool {
 }
 
 // The binding is a stale-selection check, never an authorization credential.
+// Generation zero is reserved for legacy nodes enrolled before Bridge began
+// recording lineage generations. They still have a unique node id and owner
+// revision, and any re-enrollment creates a new node id, so the binding keeps
+// guarding stale selections instead of hiding an otherwise healthy legacy node.
 func comparisonBinding(n *registry.Node) string {
-	if n.GetEnrollmentGeneration() <= 0 || !n.GetRegistryRecordPresent() || !n.GetDispatchable() || !n.GetHeartbeatFresh() || n.GetRevokedAt() != nil || !hasMachineScope(n.GetScopes(), "read") {
+	if n.GetEnrollmentGeneration() < 0 || !n.GetRegistryRecordPresent() || !n.GetDispatchable() || !n.GetHeartbeatFresh() || n.GetRevokedAt() != nil || !hasMachineScope(n.GetScopes(), "read") {
 		return ""
 	}
 	return fmt.Sprintf("%s/%d/%d", n.GetId(), n.GetEnrollmentGeneration(), n.GetOwnerRevision())

@@ -29,11 +29,11 @@ describe('useMachineSelection', () => {
       <MemoryRouter initialEntries={['/fleet?machine=node-a']}>{children}</MemoryRouter>
     );
     const { result } = renderHook(useMachineSelection, { wrapper });
-    await waitFor(() => expect(result.current.discovery).toBe('error'));
+    await waitFor(() => { expect(result.current.discovery).toBe('error'); });
     expect(result.current.machines).toEqual([local]);
     expect(result.current.selectedMachine).toBeUndefined();
     act(() => { result.current.retryDiscovery(); });
-    await waitFor(() => expect(result.current.selectedMachine?.id).toBe('node-a'));
+    await waitFor(() => { expect(result.current.selectedMachine?.id).toBe('node-a'); });
   });
 
   it('keeps the URL as scope and ignores inventory responses from a superseded retry', async () => {

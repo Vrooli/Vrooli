@@ -3,6 +3,7 @@ import { buildRootUrl, buildUrl as buildApiUrl } from '../../lib/api-client';
 import type { APIError, ErrorCode, ErrorDetail, RecoveryAction } from '../../types';
 import { isAbortError } from '../utils/errors';
 import { isRecord } from '../utils/typeGuards';
+import { applyRemoteSubject, remoteSubjectQuery } from './remoteSubject';
 
 /**
  * Error subclass that also carries the normalized APIError fields.
@@ -187,7 +188,7 @@ export async function apiFetch<T>(
 ): Promise<T | unknown> {
   const parser = typeof parserOrOptions === 'function' ? parserOrOptions : undefined;
   const requestOptions = typeof parserOrOptions === 'function' ? options : parserOrOptions;
-  const response = await fetchSuccessfulResponse(buildApiUrl(path), requestOptions);
+  const response = await fetchSuccessfulResponse(buildApiUrl(applyRemoteSubject(path)), requestOptions);
   const json = await readJsonResponse(response);
   if (!parser) return json;
   try {
@@ -214,7 +215,7 @@ export async function protoFetch<T>(
 ): Promise<T> {
   const connectCall = buildConnectCall(path, options);
   const binary = connectCall && parser.binary;
-  const url = connectCall ? buildRootUrl(connectCall.procedure) : buildApiUrl(path);
+  const url = connectCall ? buildRootUrl(connectCall.procedure + remoteSubjectQuery(path)) : buildApiUrl(applyRemoteSubject(path));
   const response = await fetchSuccessfulResponse(url, {
     ...options,
     method: connectCall ? 'POST' : options?.method,
@@ -319,8 +320,10 @@ function buildConnectCall(rawPath: string, options?: RequestInit): ConnectCall |
       if (url.searchParams.has('node')) return null;
       return { procedure: `${metrics}/GetProcessMonitor`, body: {}, unwrap: field('data') };
     case '/metrics/infrastructure':
+      if (url.searchParams.has('node')) return null;
       return { procedure: `${metrics}/GetInfrastructureMonitor`, body: {}, unwrap: field('data') };
     case '/metrics/disk/details':
+      if (url.searchParams.has('node')) return null;
       return {
         procedure: `${metrics}/GetDiskDetail`,
         body: {

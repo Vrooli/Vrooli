@@ -12,6 +12,7 @@ import { InvestigationScriptSchema } from '@vrooli/proto-types/system-monitor/v1
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { Button as RclButton } from '@vrooli/react-component-library/Button/2';
 import { extractErrorMessage } from '../../../shared/api/apiFetch';
+import { useRemoteReadOnly } from '../../machines/subjectContext';
 import './ScriptModal.css';
 
 const makeScriptData = (script?: InvestigationScript): InvestigationScript => create(InvestigationScriptSchema, {
@@ -45,6 +46,7 @@ export const ScriptEditorModal = ({
   onExecute,
   onSave
 }: ScriptEditorModalProps) => {
+  const readOnly = useRemoteReadOnly();
   const [currentMode, setCurrentMode] = useState<'view' | 'edit'>(mode === 'create' ? 'edit' : 'view');
   const [scriptContent, setScriptContent] = useState(initialContent || '');
   const [isExecuting, setIsExecuting] = useState(false);
@@ -110,6 +112,7 @@ export const ScriptEditorModal = ({
               <ActionButton
 
                 onClick={toggleMode}
+                disabled={readOnly}
                 title={currentMode === 'view' ? 'Edit Script' : 'View Script'}
               >
                 {currentMode === 'view' ? <Edit size={16} /> : <Eye size={16} />}
@@ -121,8 +124,8 @@ export const ScriptEditorModal = ({
               <RclButton
 
                 onClick={() => { void handleExecute(); }}
-                disabled={isExecuting}
-                title="Execute Script" variant="primary" size="sm" shape="square"
+                disabled={readOnly || isExecuting}
+                title={readOnly ? 'Read-only access: script execution is disabled for this machine' : 'Execute Script'} variant="primary" size="sm" shape="square"
               >
                 {isExecuting ? <Loader size={16} className="animate-spin" /> : <Play size={16} />}
                 {isExecuting ? 'RUNNING...' : 'RUN'}
@@ -133,8 +136,8 @@ export const ScriptEditorModal = ({
               <ActionButton
                 variant="primary"
                 onClick={() => { void handleSave(); }}
-                disabled={isSaving}
-                title="Save Script"
+                disabled={readOnly || isSaving}
+                title={readOnly ? 'Read-only access: script edits are disabled for this machine' : 'Save Script'}
               >
                 {isSaving ? <Loader size={16} className="animate-spin" /> : <Save size={16} />}
                 {isSaving ? 'SAVING...' : 'SAVE'}

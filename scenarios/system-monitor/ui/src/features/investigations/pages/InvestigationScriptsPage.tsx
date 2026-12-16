@@ -8,6 +8,7 @@ import { LoadingSkeleton } from '../../../shared/components/LoadingSkeleton';
 import { useScriptCatalog, filterScripts } from '../hooks/useScriptCatalog';
 import { ScriptListItem } from '../components/ScriptListItem';
 import { ActionButton } from '../../../shared/components/ActionButton';
+import { useRemoteReadOnly } from '../../machines/subjectContext';
 import './InvestigationScriptsPage.css';
 
 interface InvestigationScriptsPageProps {
@@ -17,6 +18,7 @@ interface InvestigationScriptsPageProps {
 const EMPTY_SCRIPTS: InvestigationScript[] = [];
 
 export const InvestigationScriptsPage = ({ onOpenScriptEditor }: InvestigationScriptsPageProps) => {
+  const readOnly = useRemoteReadOnly();
   const { scripts: inventory, pending, inventoryError, openingScriptId, sourceError, refresh, open } = useScriptCatalog();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedScriptId, setSelectedScriptId] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export const InvestigationScriptsPage = ({ onOpenScriptEditor }: InvestigationSc
           value={searchTerm}
           onValueChange={setSearchTerm}
         />
-        <ActionButton type="button" variant="primary" onClick={() => { onOpenScriptEditor(undefined, '', 'create'); }}>
+        <ActionButton type="button" variant="primary" disabled={readOnly} title={readOnly ? 'Read-only access: new scripts are disabled for this machine' : undefined} onClick={() => { onOpenScriptEditor(undefined, '', 'create'); }}>
           <Plus size={16} /> New script
         </ActionButton>
         <ActionButton type="button" onClick={() => { void refresh(); }}>

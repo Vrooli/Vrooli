@@ -89,7 +89,15 @@
               "network:internal"
             ]
           },
-          "semantics": {"kind": "query", "blocks": {"replaces": ["system-monitor metrics current", "system-monitor alerts"]}}
+          "semantics": {
+            "kind": "query",
+            "blocks": {
+              "replaces": [
+                "system-monitor metrics current",
+                "system-monitor alerts"
+              ]
+            }
+          }
         },
         {
           "name": "dashboard",
@@ -153,12 +161,41 @@
           "name": "storage",
           "description": "Read mounted volume usage or explicitly scan a mount",
           "flags": [
-            {"name": "mount", "description": "Mounted path", "bind": {"field": "mount"}},
-            {"name": "scan-depth", "description": "Opt into directory analysis at depth 1–4", "bind": {"field": "depth"}},
-            {"name": "include-files", "description": "Also search the full mount for files over 50 MiB (requires --scan-depth)", "bool": true, "bind": {"field": "include_files"}}
+            {
+              "name": "mount",
+              "description": "Mounted path",
+              "bind": {
+                "field": "mount"
+              }
+            },
+            {
+              "name": "scan-depth",
+              "description": "Opt into directory analysis at depth 1\u20134",
+              "bind": {
+                "field": "depth"
+              }
+            },
+            {
+              "name": "include-files",
+              "description": "Also search the full mount for files over 50 MiB (requires --scan-depth)",
+              "bool": true,
+              "bind": {
+                "field": "include_files"
+              }
+            }
           ],
-          "binding": {"kind": "connect-rpc", "service": "MetricsService", "method": "GetDiskDetail"},
-          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]}
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "MetricsService",
+            "method": "GetDiskDetail"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
         },
         {
           "name": "network-diagnostic",
@@ -220,12 +257,16 @@
             {
               "name": "start-utc",
               "description": "Inclusive RFC3339 start of the requested interval",
-              "bind": { "field": "start_utc" }
+              "bind": {
+                "field": "start_utc"
+              }
             },
             {
               "name": "end-utc",
               "description": "Exclusive RFC3339 end, at most 24 hours after start",
-              "bind": { "field": "end_utc" }
+              "bind": {
+                "field": "end_utc"
+              }
             },
             {
               "name": "owner",
@@ -474,12 +515,51 @@
           }
         },
         {
+          "name": "triggers",
+          "description": "Show investigation trigger configuration",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "InvestigationsService",
+            "method": "GetTriggers"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
           "name": "catalog",
           "description": "List portable investigation catalog entries",
           "binding": {
             "kind": "connect-rpc",
             "service": "ScriptsService",
             "method": "ListScripts"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "script",
+          "description": "Show one portable investigation catalog entry",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Catalog entry id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ScriptsService",
+            "method": "GetScript"
           },
           "governance": {
             "effect": "read",
@@ -908,6 +988,118 @@
           }
         },
         {
+          "name": "usage",
+          "description": "Show recorded capacity usage and admission history",
+          "flags": [
+            {
+              "name": "pool",
+              "description": "Pool filter: vram, ram, or cpu",
+              "bind": {
+                "field": "pool"
+              }
+            },
+            {
+              "name": "days",
+              "description": "History window in elapsed days"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CapacityService",
+            "method": "GetCapacityUsage"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "queue",
+          "description": "Show the deferred-work queue and recent completions",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CapacityService",
+            "method": "GetCapacityQueue"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "footprints",
+          "description": "Show measured workload footprints behind capacity sizing",
+          "flags": [
+            {
+              "name": "resource",
+              "description": "Optional resource id filter",
+              "bind": {
+                "field": "resource"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CapacityService",
+            "method": "GetCapacityFootprints"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "consumers",
+          "description": "Show who is using the machine and current claims",
+          "flags": [
+            {
+              "name": "sort",
+              "description": "memory, cpu, or tasks"
+            },
+            {
+              "name": "limit",
+              "description": "Maximum units returned"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CapacityService",
+            "method": "GetCapacityConsumers"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "policy-show",
+          "description": "Show current capacity policy levers",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CapacityService",
+            "method": "GetCapacityPolicy"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
           "name": "policy",
           "description": "Show or set capacity policy levers (get|set <key> <value>)",
           "positionals": [
@@ -996,11 +1188,6 @@
     },
     {
       "service": "ScriptsService",
-      "method": "GetScript",
-      "reason": "The remediation-scripts catalog is surfaced through the API/UI; there is no CLI scripts domain."
-    },
-    {
-      "service": "ScriptsService",
       "method": "ExecuteScript",
       "reason": "Script execution is driven by the investigation runner and UI; there is no CLI scripts domain."
     },
@@ -1008,11 +1195,6 @@
       "service": "ScriptsService",
       "method": "UpdateScript",
       "reason": "Script source persistence is owned by the Scripts UI/editor API; there is no user-facing CLI scripts domain."
-    },
-    {
-      "service": "CapacityService",
-      "method": "GetCapacityPolicy",
-      "reason": "Read via the `get` positional of the `capacity policy` command, whose binding names the consequential set method."
     },
     {
       "service": "AlertsService",

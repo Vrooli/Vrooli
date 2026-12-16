@@ -51,6 +51,15 @@ describe('disk signal model', () => {
     expect(result.unavailableReason).toBe('Read and write rates do not share a collection cycle');
   });
 
+  it('accepts paired rates when the collector omits optional cycle ids but shares observation time', () => {
+    const result = buildDiskSignal({
+      storageIO: storage(measured(1, 'MB/s', timestamp, ''), measured(3, 'MB/s', timestamp, '')),
+      nowMs: now.getTime(),
+    });
+    expect(result.metric).toMatchObject({ state: { case: 'measured', value: 4 } });
+    expect(result.unavailableReason).toBeUndefined();
+  });
+
   it('does not surface cached or invalid rates as current after refresh failure', () => {
     const result = buildDiskSignal({
       storageIO: storage(measured(1), measured(3)),
