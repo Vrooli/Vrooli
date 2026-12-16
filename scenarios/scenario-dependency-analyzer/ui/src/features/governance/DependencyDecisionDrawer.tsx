@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ShieldCheck, ShieldX, X } from "lucide-react";
 
 import type { DependencyUsageGroup, UpsertApprovedDependencyResponse, VulnerabilityRemediationResponse } from "../../api/governance";
-import { Button } from "../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../../components/ui/label";
 import { selectors } from "../../consts/selectors";
 import { cn } from "../../lib/utils";
@@ -71,7 +71,7 @@ export function DependencyDecisionDrawer({
             <p className="text-xs uppercase text-muted-foreground">{group.ecosystem}</p>
             <h2 className="break-all text-lg font-semibold">{group.packageName}</h2>
           </div>
-          <Button size="icon" variant="ghost" onClick={onClose} aria-label="Close dependency decision">
+          <Button size="icon" variant="ghost" onClick={onClose} aria-label="Close dependency decision" shape="square">
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
@@ -117,8 +117,8 @@ export function DependencyDecisionDrawer({
               <Input id="governance-replacement" value={replacement} onChange={(event) => setReplacement(event.target.value)} placeholder="Required for denied or deprecated dependencies when known" />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button disabled={busy || !rationale.trim()} type="submit">Dry-run preview</Button>
-              <Button disabled={busy || !previewMatches || !rationale.trim()} onClick={() => record && previewMatches && onApply(record)} type="button" variant="secondary">
+              <Button disabled={busy || !rationale.trim()} type="submit" shape="square" size="md">Dry-run preview</Button>
+              <Button disabled={busy || !previewMatches || !rationale.trim()} onClick={() => record && previewMatches && onApply(record)} type="button" variant="secondary" shape="square" size="md">
                 Apply decision
               </Button>
             </div>
@@ -178,7 +178,7 @@ export function VulnerabilityRemediationDrawer({
             <p className="text-xs uppercase text-muted-foreground">Security Health evidence decision</p>
             <h2 className="break-all text-lg font-semibold">{group.ecosystem}/{group.packageName}</h2>
           </div>
-          <Button size="icon" variant="ghost" onClick={onClose} aria-label="Close vulnerability remediation">
+          <Button size="icon" variant="ghost" onClick={onClose} aria-label="Close vulnerability remediation" shape="square">
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
@@ -196,13 +196,13 @@ export function VulnerabilityRemediationDrawer({
               <Input id="governance-vulnerability-id" value={vulnerabilityId} onChange={(event) => setVulnerabilityId(event.target.value)} placeholder="GHSA, CVE, GO, or OSV id" />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button disabled={busy || !vulnerabilityId.trim()} type="submit">Preview remediation</Button>
+              <Button disabled={busy || !vulnerabilityId.trim()} type="submit" shape="square" size="md">Preview remediation</Button>
               <Button
                 disabled={busy || !previewMatches || !rationale.trim()}
                 onClick={() => previewMatches && onApply({ vulnerabilityId, affectedRange, fixedRange, rationale, approvedBy })}
                 type="button"
                 variant="secondary"
-              >
+               shape="square" size="md">
                 Apply denied range
               </Button>
             </div>

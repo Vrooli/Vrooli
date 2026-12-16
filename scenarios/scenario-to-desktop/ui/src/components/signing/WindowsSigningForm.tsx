@@ -4,9 +4,9 @@ import type {
   WindowsSigningConfig,
 } from "../../domain/signing";
 import { Label } from "../ui/label";
-import { Input } from "../ui/input";
-import { Checkbox } from "../ui/checkbox";
-import { Select } from "../ui/select";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Select } from "@vrooli/react-component-library/Select/1";
 import { SigningFormWrapper } from "./SigningFormWrapper";
 import { DiscoveredCertSelector } from "./DiscoveredCertSelector";
 import { selectors } from "../../consts/selectors";
@@ -58,7 +58,7 @@ export function WindowsSigningForm({
       platform="Windows"
       platformId="windows"
       icon={Monitor}
-      iconClassName="h-4 w-4 text-blue-400"
+      iconClassName="h-4 w-4 text-app-primary"
       isConfigured={!!config}
       onToggle={handleEnable}
       disabledMessage="Enable Windows signing to configure certificate settings."
@@ -81,6 +81,12 @@ export function WindowsSigningForm({
         <Select
           id="win-cert-source"
           value={config?.certificate_source ?? "file"}
+          options={[
+            { value: "file", label: "File (.pfx/.p12)" },
+            { value: "store", label: "Windows Certificate Store" },
+            { value: "azure_keyvault", label: "Azure Key Vault (coming soon)", disabled: true },
+            { value: "aws_kms", label: "AWS KMS (coming soon)", disabled: true },
+          ]}
           onChange={(e) => {
             handleChange({
               certificate_source: e.target
@@ -88,17 +94,8 @@ export function WindowsSigningForm({
             });
           }}
           className="mt-1 text-sm"
-        >
-          <option value="file">File (.pfx/.p12)</option>
-          <option value="store">Windows Certificate Store</option>
-          <option value="azure_keyvault" disabled>
-            Azure Key Vault (coming soon)
-          </option>
-          <option value="aws_kms" disabled>
-            AWS KMS (coming soon)
-          </option>
-        </Select>
-        <p className="mt-1 text-xs text-slate-500">
+        />
+        <p className="mt-1 text-xs text-[color:var(--color-neutral-slate-500)]">
           Cloud certificate signing is not available in this signer yet. Use a
           local certificate file or the Windows Certificate Store.
         </p>
@@ -134,7 +131,7 @@ export function WindowsSigningForm({
               placeholder="WIN_CERT_PASSWORD"
               className="mt-1 text-sm"
             />
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-[color:var(--color-neutral-slate-500)] mt-1">
               Name of environment variable containing the certificate password
             </p>
           </div>
@@ -167,17 +164,12 @@ export function WindowsSigningForm({
         <Select
           id="win-timestamp"
           value={config?.timestamp_server || "http://timestamp.digicert.com"}
+          options={TIMESTAMP_SERVERS.map((server) => ({ value: server.value, label: server.label }))}
           onChange={(e) => {
             handleChange({ timestamp_server: e.target.value });
           }}
           className="mt-1 text-sm"
-        >
-          {TIMESTAMP_SERVERS.map((server) => (
-            <option key={server.value} value={server.value}>
-              {server.label}
-            </option>
-          ))}
-        </Select>
+        />
       </div>
 
       {/* Sign Algorithm */}
@@ -188,6 +180,11 @@ export function WindowsSigningForm({
         <Select
           id="win-algorithm"
           value={config?.sign_algorithm || "sha256"}
+          options={[
+            { value: "sha256", label: "SHA-256 (Recommended)" },
+            { value: "sha384", label: "SHA-384" },
+            { value: "sha512", label: "SHA-512" },
+          ]}
           onChange={(e) => {
             handleChange({
               sign_algorithm: e.target
@@ -195,11 +192,7 @@ export function WindowsSigningForm({
             });
           }}
           className="mt-1 text-sm"
-        >
-          <option value="sha256">SHA-256 (Recommended)</option>
-          <option value="sha384">SHA-384</option>
-          <option value="sha512">SHA-512</option>
-        </Select>
+        />
       </div>
 
       {/* Dual Sign */}

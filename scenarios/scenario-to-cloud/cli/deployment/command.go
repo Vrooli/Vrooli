@@ -27,6 +27,8 @@ func Run(client *Client, args []string) error {
 	switch args[0] {
 	case "create":
 		return runCreate(client, args[1:])
+	case "create-from-json":
+		return runCreateFromJSON(client, args[1:])
 	case "list":
 		return runList(client, args[1:])
 	case "get":
@@ -69,6 +71,7 @@ An ambiguous selector is refused (exit 2) with the candidate ids listed.
 
 Commands:
   create <manifest.json>          Create or update a deployment record from a manifest
+  create-from-json <json>         Create or update through the typed deployment API
   resolve <selector>              Resolve a selector to its stable identity
   list                            List deployments (--scenario, --environment, --status)
   get <selector>                  Read a deployment record
@@ -90,6 +93,39 @@ stale plan, authority), 3 pending (operation admitted, input required),
 124 observer timeout (operation unchanged; reattach command printed).
 
 Run 'scenario-to-cloud deployment <command> -h' for command-specific options.`)
+	return nil
+}
+
+func runCreateFromJSON(client *Client, args []string) error {
+	fs := flag.NewFlagSet("deployment create-from-json", flag.ContinueOnError)
+	name := fs.String("name", "", "Optional deployment name")
+	jsonOutput := fs.Bool("json", false, "Output raw proto JSON")
+	if err := cliutil.ParseInterspersed(fs, args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return fmt.Errorf("usage: scenario-to-cloud deployment create-from-json '<manifest-json>' [--name <name>]")
+	}
+	manifestJSON := strings.TrimSpace(fs.Arg(0))
+	var manifest map[string]any
+	if err := json.Unmarshal([]byte(manifestJSON), &manifest); err != nil || manifest == nil {
+		return fmt.Errorf("manifest must be a JSON object")
+	}
+	response, err := client.CreateFromJSON(context.Background(), &deploymentsv1.CreateDeploymentRequest{Name: *name, ManifestJson: manifestJSON})
+	if err != nil {
+		return err
+	}
+	if *jsonOutput {
+		return protoout.Print(response)
+	}
+	if response.GetRef() == nil || response.GetRef().GetId() == "" {
+		return fmt.Errorf("typed create returned no deployment identity")
+	}
+	action := "Created"
+	if !response.GetCreated() {
+		action = "Updated or already present"
+	}
+	fmt.Printf("%s deployment record: %s\n", action, response.GetRef().GetId())
 	return nil
 }
 

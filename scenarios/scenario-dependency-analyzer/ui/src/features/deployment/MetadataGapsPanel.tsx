@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, FileText, Layers, Package } from "lucide-react";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { statusTone } from "../../theme/status";
 import type { DeploymentMetadataGaps, ScenarioGapInfo } from "../../types";
 
@@ -50,8 +50,8 @@ function GapItem({ gap, onFix }: { gap: ScenarioGapInfo; onFix?: (scenarioName: 
             variant="outline"
             className={`h-7 text-xs ${statusTone("danger").badge} hover:bg-destructive/20`}
             onClick={() => onFix?.(gap.scenario_name, "deployment_block")}
-          >
-            <FileText className="mr-1 h-3 w-3" />
+           shape="square"
+            ><FileText className="mr-1 h-3 w-3" />
             Add deployment block
           </Button>
         </div>
@@ -72,8 +72,8 @@ function GapItem({ gap, onFix }: { gap: ScenarioGapInfo; onFix?: (scenarioName: 
             variant="outline"
             className={`h-7 text-xs ${statusTone("warning").badge} hover:bg-warning/20`}
             onClick={() => onFix?.(gap.scenario_name, "dependency_catalog")}
-          >
-            <Package className="mr-1 h-3 w-3" />
+           shape="square"
+            ><Package className="mr-1 h-3 w-3" />
             Add dependency catalog
           </Button>
         </div>
@@ -98,8 +98,8 @@ function GapItem({ gap, onFix }: { gap: ScenarioGapInfo; onFix?: (scenarioName: 
             variant="outline"
             className={`h-7 text-xs ${statusTone("warning").badge} hover:bg-warning/20`}
             onClick={() => onFix?.(gap.scenario_name, "tier_definitions")}
-          >
-            <Layers className="mr-1 h-3 w-3" />
+           shape="square"
+            ><Layers className="mr-1 h-3 w-3" />
             Define tiers
           </Button>
         </div>
@@ -131,8 +131,8 @@ function GapItem({ gap, onFix }: { gap: ScenarioGapInfo; onFix?: (scenarioName: 
             variant="outline"
             className={`h-7 text-xs ${statusTone("warning").badge} hover:bg-warning/20`}
             onClick={() => onFix?.(gap.scenario_name, "resource_metadata")}
-          >
-            <Package className="mr-1 h-3 w-3" />
+           shape="square"
+            ><Package className="mr-1 h-3 w-3" />
             Add resource metadata
           </Button>
         </div>
@@ -164,8 +164,8 @@ function GapItem({ gap, onFix }: { gap: ScenarioGapInfo; onFix?: (scenarioName: 
             variant="outline"
             className={`h-7 text-xs ${statusTone("warning").badge} hover:bg-warning/20`}
             onClick={() => onFix?.(gap.scenario_name, "scenario_metadata")}
-          >
-            <FileText className="mr-1 h-3 w-3" />
+           shape="square"
+            ><FileText className="mr-1 h-3 w-3" />
             Add scenario metadata
           </Button>
         </div>

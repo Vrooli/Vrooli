@@ -3,6 +3,7 @@ package targets
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os/exec"
 	"runtime"
@@ -10,32 +11,33 @@ import (
 	"time"
 
 	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
+	"github.com/vrooli/vrooli/packages/delivery-ramp-go/validationmatrix"
 )
 
 const (
 	CapabilityMacOSBridge = "macos-bridge-node"
-	CapabilityXcode       = "xcodebuild"
-	CapabilitySimctl      = "simctl"
+	CapabilityXcode       = validationmatrix.CapabilityXcode
+	CapabilitySimctl      = validationmatrix.CapabilitySimctl
 	CapabilityWebDriver   = "ios-webdriver"
 )
 
 // LookPath is injectable so target probing remains deterministic in tests.
 type LookPath func(string) (string, error)
 
-// Prober observes host tooling and registered macOS bridge capabilities. It
+// Prober observes host tooling. It
 // never infers Apple readiness from the host OS alone.
 type Prober struct {
-	LookPath LookPath
-	GOOS     string
-	Now      func() time.Time
-	Bridge   []deliveryramp.Target
+	discoveringBridge bool
+	LookPath          LookPath
+	GOOS              string
+	Now               func() time.Time
+	Run               func(context.Context, string, ...string) ([]byte, error)
 }
 
 var _ deliveryramp.Prober = Prober{}
 
-// Probe returns an explicit unsupported simulator target on Linux and an
-// unavailable bridge target when no qualifying macOS node is registered.
-func (p Prober) Probe(_ context.Context, request deliveryramp.ProbeRequest) (deliveryramp.Inventory, error) {
+// Probe returns an explicit unsupported simulator target on non-Apple hosts.
+func (p Prober) Probe(ctx context.Context, request deliveryramp.ProbeRequest) (deliveryramp.Inventory, error) {
 	goos := p.GOOS
 	if goos == "" {
 		goos = runtime.GOOS
@@ -48,25 +50,21 @@ func (p Prober) Probe(_ context.Context, request deliveryramp.ProbeRequest) (del
 	if p.Now != nil {
 		now = p.Now
 	}
-	targets := make([]deliveryramp.Target, 0, len(p.Bridge)+2)
+	targets := make([]deliveryramp.Target, 0, 1)
 	if goos == "darwin" {
-		targets = append(targets, localMacTarget(lookPath, request.RequiredCapability))
+		targets = append(targets, p.localMacTarget(ctx, lookPath, request.RequiredCapability))
 	} else {
 		targets = append(targets, deliveryramp.Target{
-			ID: "ios:simulator:linux", Ramp: "scenario-to-ios", Label: "iOS simulator (Linux host)",
+			ID: "ios:simulator:" + goos, Ramp: "scenario-to-ios", Label: "iOS simulator (" + goos + " host)",
 			Platform: "ios", OS: "iOS", Architecture: runtime.GOARCH, DeviceKind: "emulator", Mode: "simulator",
-			Transport: deliveryramp.Transport{Kind: deliveryramp.TransportLocal, ID: "linux", Available: false},
-			Available: false, Reason: "iOS Simulator requires Apple tooling and cannot run on Linux",
+			Transport: deliveryramp.Transport{Kind: deliveryramp.TransportLocal, ID: goos, Available: false},
+			Available: false, Reason: "iOS Simulator requires Apple tooling and cannot run on " + hostLabel(goos),
 			MissingCapability: "macOS iOS Simulator runtime", NextAction: "register a macOS bridge node",
-			Health: deliveryramp.TargetHealth{Status: "unsupported", Reason: "Apple simulator is unsupported on Linux"},
+			Health: deliveryramp.TargetHealth{Status: "unsupported", Reason: "Apple simulator is unsupported on " + hostLabel(goos)},
 		})
 	}
-	if len(p.Bridge) == 0 {
+	if !p.discoveringBridge {
 		targets = append(targets, unavailableBridgeTarget())
-	} else {
-		for _, target := range p.Bridge {
-			targets = append(targets, normalizeBridgeTarget(target, request.RequiredCapability))
-		}
 	}
 	for i := range targets {
 		if err := targets[i].Validate(); err != nil {
@@ -76,22 +74,66 @@ func (p Prober) Probe(_ context.Context, request deliveryramp.ProbeRequest) (del
 	return deliveryramp.Inventory{Targets: targets, Observed: now().UTC()}, nil
 }
 
-func localMacTarget(lookPath LookPath, required []string) deliveryramp.Target {
+// Discover adds a placeholder only after all bridge sources have answered.
+func Discover(ctx context.Context, p Prober, sources ...deliveryramp.BridgeSource) (deliveryramp.Inventory, error) {
+	p.discoveringBridge = true
+	inv, err := deliveryramp.Discover(ctx, p, sources...)
+	if err == nil && len(inv.Targets) == 1 {
+		inv.Targets = append(inv.Targets, unavailableBridgeTarget())
+	}
+	return inv, err
+}
+
+func (p Prober) localMacTarget(ctx context.Context, lookPath LookPath, required []string) deliveryramp.Target {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 	missing := make([]string, 0, 2)
-	for _, tool := range []string{"xcodebuild", "xcrun"} {
-		if _, err := lookPath(tool); err != nil {
-			missing = append(missing, tool)
+	run := p.Run
+	if run == nil {
+		run = func(ctx context.Context, name string, args ...string) ([]byte, error) {
+			return exec.CommandContext(ctx, name, args...).Output()
 		}
 	}
-	available := len(missing) == 0 && supports(required, []string{CapabilityXcode, CapabilitySimctl})
+	var caps []string
+	if path, err := lookPath("xcodebuild"); err == nil {
+		if _, err := run(ctx, path, "-version"); err == nil {
+			caps = append(caps, CapabilityXcode)
+		}
+	}
+	if len(caps) == 0 {
+		missing = append(missing, CapabilityXcode)
+	}
+	var list struct {
+		Runtimes []struct {
+			Identifier  string
+			IsAvailable bool
+		}
+	}
+	if path, err := lookPath("xcrun"); err == nil {
+		if out, err := run(ctx, path, "simctl", "list", "runtimes", "--json"); err == nil && json.Unmarshal(out, &list) == nil {
+			caps = append(caps, CapabilitySimctl)
+			for _, r := range list.Runtimes {
+				if r.IsAvailable && strings.HasPrefix(r.Identifier, "com.apple.CoreSimulator.SimRuntime.iOS-") {
+					caps = append(caps, validationmatrix.CapabilityIOSSimulator)
+					break
+				}
+			}
+		}
+	}
+	if !supports([]string{CapabilitySimctl}, caps) {
+		missing = append(missing, CapabilitySimctl)
+	} else if !supports([]string{validationmatrix.CapabilityIOSSimulator}, caps) {
+		missing = append(missing, validationmatrix.CapabilityIOSSimulator)
+	}
+	available := len(missing) == 0 && supports(required, caps)
 	if len(missing) == 0 && !available {
 		missing = append(missing, "requested iOS capability")
 	}
 	return deliveryramp.Target{
 		ID: "ios:macos:local", Ramp: "scenario-to-ios", Label: "Local macOS iOS toolchain", Platform: "ios", OS: "macOS", Architecture: runtime.GOARCH,
 		DeviceKind: "host", Mode: "xcode", Transport: deliveryramp.Transport{Kind: deliveryramp.TransportLocal, ID: "local-macos", Available: available},
-		Capabilities: []string{CapabilityXcode, CapabilitySimctl, CapabilityWebDriver}, Available: available,
-		Reason: availabilityReason(available, missing), MissingCapability: strings.Join(missing, ", "), NextAction: nextAction(available, "install Xcode and expose simctl, then probe again"),
+		Capabilities: caps, Available: available,
+		Reason: availabilityReason(available, missing), MissingCapability: strings.Join(missing, ", "), NextAction: nextAction(available, "install Xcode and an available iOS Simulator runtime or select a node with the requested capability, then probe again"),
 		Health: deliveryramp.TargetHealth{Status: healthStatus(available)},
 	}
 }
@@ -103,22 +145,6 @@ func unavailableBridgeTarget() deliveryramp.Target {
 		Reason: "no registered macOS bridge node is available", MissingCapability: CapabilityMacOSBridge, NextAction: "register a trusted macOS bridge node and probe again",
 		Health: deliveryramp.TargetHealth{Status: "unavailable", Reason: "no macOS bridge node"},
 	}
-}
-
-func normalizeBridgeTarget(target deliveryramp.Target, required []string) deliveryramp.Target {
-	target.Ramp, target.Platform = "scenario-to-ios", "ios"
-	if target.MissingCapability == "" && !target.Available {
-		target.MissingCapability = CapabilityMacOSBridge
-	}
-	if target.NextAction == "" && !target.Available {
-		target.NextAction = "restore the macOS bridge node and probe again"
-	}
-	if target.Available && !supports(required, target.Capabilities) {
-		target.Available = false
-		target.MissingCapability = "required iOS capability"
-		target.NextAction = "advertise the required iOS capability and probe again"
-	}
-	return target
 }
 
 func supports(required, observed []string) bool {
@@ -156,4 +182,11 @@ func healthStatus(available bool) string {
 		return "ready"
 	}
 	return "unavailable"
+}
+
+func hostLabel(os string) string {
+	if os == "linux" {
+		return "Linux"
+	}
+	return os
 }

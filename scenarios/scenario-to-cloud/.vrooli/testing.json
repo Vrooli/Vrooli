@@ -221,6 +221,22 @@
     }
   },
   "phases": {
+    "unit": {
+      "external_inputs": [
+        {"name": "scenario-to-cloud-api", "path": "scenarios/scenario-to-cloud/api", "inputs": ["go.mod", "go.sum"], "go_module": true},
+        {"name": "scenario-to-cloud-cli", "path": "scenarios/scenario-to-cloud/cli", "inputs": ["go.mod", "go.sum"], "go_module": true},
+        {"name": "lpbs-api", "path": "scenarios/landing-page-business-suite/api", "inputs": ["**"], "go_module": true, "tags": ["lpbs_qualification"]},
+        {"name": "lpbs-release-config", "path": "scenarios/landing-page-business-suite", "inputs": ["cloud-manifest.json", ".vrooli/service.json", "config/**", "ui/package.json"]},
+        {"name": "gateway-api", "path": "scenarios/ai-gateway/api", "inputs": ["**"], "go_module": true},
+        {"name": "gateway-supplier-config", "path": "scenarios/ai-gateway/config/suppliers", "inputs": ["**"]},
+        {"name": "gateway-service", "path": "scenarios/ai-gateway", "inputs": [".vrooli/service.json"]},
+        {"name": "backup-manager-build", "path": "scenarios/data-backup-manager/api", "inputs": ["main.go", "go.mod"]},
+        {"name": "autoheal-build", "path": "scenarios/vrooli-autoheal/api", "inputs": ["main.go", "go.mod"]},
+        {"name": "scenario-service-catalog", "path": "scenarios", "inputs": ["**/.vrooli/service.json", "**/cloud-manifest.json"]},
+        {"name": "resource-catalog", "path": "resources", "inputs": ["**/resource.json"]},
+        {"name": "root-go-module", "path": ".", "inputs": ["go.mod", "go.sum"]}
+      ]
+    },
     "tidiness": {
       "budgets": {
         "ratchet": true,

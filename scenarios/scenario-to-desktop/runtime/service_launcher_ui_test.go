@@ -570,3 +570,47 @@ func TestStartService_ProcessStartFails(t *testing.T) {
 		t.Fatal("startService() expected error when process start fails")
 	}
 }
+
+func TestBuildUIHandlerRollbackServesInstalledEntry(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "index.html"), []byte("installed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s := &Supervisor{portAllocator: testutil.NewMockPortAllocator()}
+	handler := s.buildUIHandler(manifest.Service{}, root)
+	for _, path := range []string{"/", "/metrics/cpu"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Accept", "text/html")
+		req.Header.Set("If-Modified-Since", "Sat, 01 Jan 2050 00:00:00 GMT")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != 200 || rec.Body.String() != "installed" || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("%s %d %v %s", path, rec.Code, rec.Header(), rec.Body.String())
+		}
+	}
+}
+
+func TestBuildUIHandlerHistoryBase(t *testing.T) {
+	root := t.TempDir()
+	s := &Supervisor{portAllocator: testutil.NewMockPortAllocator()}
+	for _, tc := range []struct{ head, want string }{
+		{`<head>`, `<head><base href="/">`},
+		{`<HEAD lang="en">`, `<HEAD lang="en"><base href="/">`},
+		{`<head><base href="/owner/">`, `<head><base href="/owner/">`},
+	} {
+		const script = `<script type="module" src="./assets/index.js"></script></head>`
+		if err := os.WriteFile(filepath.Join(root, "index.html"), []byte(tc.head+script), 0600); err != nil {
+			t.Fatal(err)
+		}
+		handler := s.buildUIHandler(manifest.Service{}, root)
+		for _, path := range []string{"/metrics/memory", "/instances/id", "/index.html", "/"} {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req.Header.Set("Accept", "text/html")
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != 200 || rec.Body.String() != tc.want+script || rec.Header().Get("Cache-Control") != "no-store" {
+				t.Fatalf("%s: %d %s", path, rec.Code, rec.Body.String())
+			}
+		}
+	}
+}

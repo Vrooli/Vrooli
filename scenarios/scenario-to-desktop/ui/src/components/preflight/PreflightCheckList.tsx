@@ -19,8 +19,8 @@ export function PreflightCheckList({ checks }: PreflightCheckListProps) {
   }
 
   return (
-    <details className="rounded-md border border-slate-800/70 bg-slate-950/70 p-3 text-[11px] text-slate-200">
-      <summary className="cursor-pointer text-xs font-semibold text-slate-100">
+    <details className="rounded-md border border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/70 p-3 text-[11px] text-[color:var(--color-neutral-slate-200)]">
+      <summary className="cursor-pointer text-xs font-semibold text-[color:var(--color-neutral-slate-100)]">
         Test cases ({checks.length})
       </summary>
       <ul className="mt-2 space-y-2">
@@ -29,7 +29,7 @@ export function PreflightCheckList({ checks }: PreflightCheckListProps) {
           return (
             <li
               key={check.id}
-              className="rounded-md border border-slate-800/70 bg-slate-950/70 px-3 py-2 space-y-1"
+              className="rounded-md border border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/70 px-3 py-2 space-y-1"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span
@@ -37,14 +37,14 @@ export function PreflightCheckList({ checks }: PreflightCheckListProps) {
                 >
                   {PREFLIGHT_CHECK_LABELS[check.status]}
                 </span>
-                <span className="text-slate-200">{check.name}</span>
+                <span className="text-[color:var(--color-neutral-slate-200)]">{check.name}</span>
               </div>
               {check.detail && (
-                <p className="text-slate-400">
+                <p className="text-app-muted-foreground">
                   <span>{check.detail}</span>
                   {listenURL && (
                     <a
-                      className="ml-2 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-sky-300 hover:text-sky-200"
+                      className="ml-2 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-[color:var(--color-primary-sky-300)] hover:text-[color:var(--color-primary-sky-200)]"
                       href={listenURL}
                       target="_blank"
                       rel="noreferrer"

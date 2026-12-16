@@ -166,7 +166,7 @@ func TestGetDeploymentNotFoundUsesTypedError(t *testing.T) {
 // same scenario, environment and host updates the record in place with the
 // same id, and a different environment creates a distinct record.
 func TestCreateDeploymentKeepsIdentityAcrossManifestResubmit(t *testing.T) {
-	srv, _ := newIdentityTestServer(t, "handlers-create-identity")
+	srv, repo := newIdentityTestServer(t, "handlers-create-identity")
 	manifest := func(environment string) map[string]any {
 		return map[string]any{
 			"version":     "1",
@@ -213,6 +213,43 @@ func TestCreateDeploymentKeepsIdentityAcrossManifestResubmit(t *testing.T) {
 	if third["deployment"].(map[string]any)["environment"] != "staging" {
 		t.Fatalf("environment not persisted: %v", third["deployment"])
 	}
+	deployed, err := repo.GetDeployment(context.Background(), firstID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.UpdateDeploymentStatus(context.Background(), deployed.ID, domain.StatusSetupRunning, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.UpdateDeploymentStatus(context.Background(), deployed.ID, domain.StatusDeployed, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.UpdateDeploymentDeployResult(context.Background(), deployed.ID, json.RawMessage(`{"ok":true}`)); err != nil {
+		t.Fatal(err)
+	}
+	before, err := repo.GetDeployment(context.Background(), deployed.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, refused := post("production")
+	if apierrors.FromHTTP(status, mustMarshalTest(t, refused)).Code != apierrors.CodePreviewRequired {
+		t.Fatalf("upserting an already deployed target must require a candidate review: status=%d body=%v", status, refused)
+	}
+	after, err := repo.GetDeployment(context.Background(), deployed.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before.Manifest) != string(after.Manifest) || before.UpdatedAt != after.UpdatedAt {
+		t.Fatal("refused legacy upsert changed the deployed record")
+	}
+}
+
+func mustMarshalTest(t *testing.T, value any) []byte {
+	t.Helper()
+	raw, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
 }
 
 func TestCreateDeploymentBindsAndValidatesComputeManagerInstance(t *testing.T) {

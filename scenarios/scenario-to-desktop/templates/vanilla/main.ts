@@ -15,19 +15,20 @@
  * - window-state/ - Window position persistence
  */
 
-import { app, autoUpdater as electronAutoUpdater, BrowserWindow, net as electronNet, protocol, session, shell, Menu, ipcMain, dialog, Tray, nativeImage, clipboard, safeStorage, screen, contentTracing } from "electron";
+import { app, BrowserWindow, net as electronNet, protocol, session, shell, Menu, ipcMain, dialog, Tray, nativeImage, clipboard, safeStorage, screen, contentTracing } from "electron";
 import { type ChildProcess, fork, spawn } from "node:child_process";
 import { inheritedPanInsertionOwner, installPanInsertion } from "./native/pan-insertion";
 import { configuredLocalActivationCapture } from "./native/activation-owner";
 import { installPresentation, type PresentationController } from "./native/presentation";
 import * as nodeNet from "node:net";
 import { createHash, randomUUID } from "node:crypto";
-import { createServer } from "node:http";
+import { createLoopbackAuthorization } from "./auth/loopback-authorization";
 import * as fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { autoUpdater } from "electron-updater";
 import { createUpdateApplyTransition } from "./storage/update-apply";
+import { installVerifiedAppImage } from "./storage/appimage-install";
 
 // DOC: docs/internal/SEAMS.md#splash-window-module
 import {
@@ -262,38 +263,7 @@ let appSessionFailureMessage: string | null = null;
 let appSessionRecorded = false;
 let runtimeAppDataRoot: string | null = null;
 
-async function runLoopbackAuthorization(
-    buildAuthorizationURL: (redirectURI: string) => string,
-): Promise<{ code: string; state: string; redirectURI: string }> {
-    let listenerRedirectURI = "";
-    return new Promise((resolve, reject) => {
-        const server = createServer((request, response) => {
-            const callbackURL = new URL(request.url || "/", "http://127.0.0.1");
-            if (callbackURL.pathname !== "/callback") {
-                response.statusCode = 404;
-                response.end();
-                return;
-            }
-            response.end("Authentication complete. You may return to the app.");
-            server.close();
-            resolve({
-                code: callbackURL.searchParams.get("code") || "",
-                state: callbackURL.searchParams.get("state") || "",
-                redirectURI: listenerRedirectURI,
-            });
-        });
-        server.once("error", reject);
-        server.listen(0, "127.0.0.1", () => {
-            const address = server.address();
-            if (!address || typeof address === "string") {
-                reject(new Error("loopback listener did not expose a port"));
-                return;
-            }
-            listenerRedirectURI = `http://127.0.0.1:${address.port}/callback`;
-            void shell.openExternal(buildAuthorizationURL(listenerRedirectURI)).catch(reject);
-        });
-    });
-}
+const runLoopbackAuthorization = createLoopbackAuthorization(url => shell.openExternal(url));
 
 // Derived configuration
 const SERVER_URL = APP_CONFIG.SERVER_TYPE === "external"
@@ -527,8 +497,18 @@ function getUpdateStatePath(): string {
 async function installedExecutableDigest(): Promise<string | undefined> {
     try {
         const digest = createHash("sha256");
-        digest.update(await fs.promises.readFile(process.execPath));
+        digest.update(await fs.promises.readFile(process.env.APPIMAGE || process.execPath));
         return `sha256:${digest.digest("hex")}`;
+    } catch {
+        return undefined;
+    }
+}
+
+async function installedExecutableArtifactRef(): Promise<string | undefined> {
+    try {
+        const digest = createHash("sha512");
+        digest.update(await fs.promises.readFile(process.env.APPIMAGE || process.execPath));
+        return `sha512:${digest.digest("base64")}`;
     } catch {
         return undefined;
     }
@@ -622,7 +602,8 @@ async function recoverUpdateIntent(): Promise<void> {
         await recordTelemetry("update_recovery_corrupt", {}, "warn");
         return;
     }
-    const disposition = classifyUpdateRecovery(intent, APP_CONFIG.APP_VERSION);
+    const observedArtifactRef = await installedExecutableArtifactRef();
+    const disposition = classifyUpdateRecovery(intent, APP_CONFIG.APP_VERSION, observedArtifactRef);
     await recordTelemetry(`update_recovery_${disposition}`, {
         from_version: intent.fromVersion,
         to_version: intent.toVersion,
@@ -670,8 +651,9 @@ async function recoverUpdateIntent(): Promise<void> {
         toVersion: intent.toVersion,
         fromArtifactRef: intent.fromArtifactRef,
         toArtifactRef: intent.toArtifactRef,
-        installedExecutable: process.execPath,
+        installedExecutable: process.env.APPIMAGE || process.execPath,
         installedExecutableDigest: await installedExecutableDigest(),
+        installedArtifactRef: observedArtifactRef,
         health: "failed",
         observedAt: new Date().toISOString(),
         reason: recoveryReason,
@@ -682,6 +664,43 @@ async function recoverUpdateIntent(): Promise<void> {
 async function finalizeUpdateReceipt(): Promise<void> {
     if (!pendingUpdateIntent) return;
     const intent = pendingUpdateIntent;
+    const installedArtifactRef = await installedExecutableArtifactRef();
+    if (!intent.toArtifactRef || installedArtifactRef !== intent.toArtifactRef) {
+        const reason = "installed executable digest did not match the approved successor artifact";
+        await persistUpdateState("failed", {
+            applicationId: intent.applicationId,
+            channel: intent.channel,
+            platform: intent.platform,
+            arch: intent.arch,
+            fromVersion: intent.fromVersion,
+            toVersion: intent.toVersion,
+            artifactRef: intent.toArtifactRef,
+            reason,
+        });
+        const persisted = await persistUpdateReceipt({
+            schemaVersion: 1,
+            outcome: "unknown",
+            applicationId: intent.applicationId,
+            channel: intent.channel,
+            platform: intent.platform,
+            arch: intent.arch,
+            fromVersion: intent.fromVersion,
+            toVersion: intent.toVersion,
+            fromArtifactRef: intent.fromArtifactRef,
+            toArtifactRef: intent.toArtifactRef,
+            installedExecutable: process.env.APPIMAGE || process.execPath,
+            installedExecutableDigest: await installedExecutableDigest(),
+            installedArtifactRef,
+            health: "failed",
+            observedAt: new Date().toISOString(),
+            reason,
+        });
+        if (persisted) {
+            await clearUpdateIntent(createUpdateRecoveryFileSystem(fs.promises), getUpdateIntentPath());
+            pendingUpdateIntent = null;
+        }
+        return;
+    }
     const receipt: InstalledUpdateReceipt = {
         schemaVersion: 1,
         outcome: "applied",
@@ -693,8 +712,9 @@ async function finalizeUpdateReceipt(): Promise<void> {
         toVersion: intent.toVersion,
         fromArtifactRef: intent.fromArtifactRef,
         toArtifactRef: intent.toArtifactRef,
-        installedExecutable: process.execPath,
+        installedExecutable: process.env.APPIMAGE || process.execPath,
         installedExecutableDigest: await installedExecutableDigest(),
+        installedArtifactRef,
         health: "passed",
         observedAt: new Date().toISOString(),
     };
@@ -1320,7 +1340,16 @@ async function startBundledRuntime(): Promise<string> {
     await fs.promises.mkdir(appData, { recursive: true });
     runtimeAppDataRoot = appData;
     const stagedManifestPath = path.join(appData, "bundle.json");
-    await fs.promises.writeFile(stagedManifestPath, JSON.stringify(manifestContent, null, 2), "utf-8");
+    const stagedManifest = JSON.stringify(manifestContent, null, 2);
+    // A previous build may have cached its entry document at this same
+    // loopback origin. Clear only the HTTP cache when replacing its bundle.
+    // Preserve cookies, preferences, IndexedDB and the runtime data root.
+    const previous = await fs.promises.readFile(stagedManifestPath, "utf-8").catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return undefined;
+        throw error;
+    });
+    if (previous !== undefined && previous !== stagedManifest) await session.defaultSession.clearCache();
+    await fs.promises.writeFile(stagedManifestPath, stagedManifest, "utf-8");
     // Remove any port published by a previous launch so the value read below can
     // only be the one this runtime binds.
     const portPath = path.join(appData, "runtime", "ipc_port");
@@ -1648,7 +1677,7 @@ async function createMainWindow(rendererURL: string = ownedRendererURL ?? ""): P
     mainWindow.once("closed", () => ipcMain.removeListener("packaged-launch-mark", onPackagedLaunchMark));
     await packagedLaunch.emit("main_window_created", "electron", "renderer");
     const companionWindow = mainWindow;
-    const presentation = installPresentation(mainWindow, NATIVE_EXTENSION_CONFIG, NATIVE_EXTENSION_CONFIG?.version === 3 ? configuredLocalActivationCapture(process.env.VROOLI_DESKTOP_ACTIVATION_CONFIG, () => companionWindow.getNativeWindowHandle()) : undefined);
+    const presentation = installPresentation(mainWindow, NATIVE_EXTENSION_CONFIG, NATIVE_EXTENSION_CONFIG?.version >= 3 ? configuredLocalActivationCapture(process.env.VROOLI_DESKTOP_ACTIVATION_CONFIG, () => companionWindow.getNativeWindowHandle()) : undefined);
     presentationController = presentation;
     if (app.isPackaged && LOCAL_VROOLI_BOOTSTRAP.SCENARIO_NAME === "audio-tools") {
         if (panInsertionOwner === null) panInsertionOwner = inheritedPanInsertionOwner(process.argv);
@@ -1782,31 +1811,24 @@ function setupAutoUpdater(): void {
             await persistUpdateState("installing", {}, true);
             await recordTelemetry("update_apply_requested", { version: update.version, channel: UPDATE_CONFIG.CHANNEL, to_artifact_ref: update.artifactRef });
         },
-        install: restart => {
-            autoUpdater.autoRunAppAfterInstall = restart;
-            // AppImageUpdater replaces the file but its default restart drops
-            // argv, including a selected user-data-dir. Electron owns the
-            // relaunch so the same profile (and validation target) survives.
-            if (restart && process.platform === "linux" && process.env.APPIMAGE) {
-                let successor = process.env.APPIMAGE;
-                const renamed = (destination: string) => { successor = destination; };
-                const cleanup = () => {
-                    autoUpdater.removeListener("appimage-filename-updated", renamed);
-                    autoUpdater.removeListener("error", cleanup);
-                    electronAutoUpdater.removeListener("before-quit-for-update", relaunch);
-                };
-                const relaunch = () => {
-                    cleanup();
-                    app.relaunch({ execPath: successor, args: process.argv.slice(1) });
-                };
-                autoUpdater.once("appimage-filename-updated", renamed);
-                autoUpdater.once("error", cleanup);
-                electronAutoUpdater.once("before-quit-for-update", relaunch);
-                autoUpdater.autoRunAppAfterInstall = false;
-                autoUpdater.quitAndInstall(false, false);
-            } else {
-                autoUpdater.quitAndInstall(!restart, restart);
+        install: async (restart, update) => {
+            if (process.platform === "linux" && process.env.APPIMAGE) {
+                if (!update.downloadedFile) throw new Error("verified AppImage download path is unavailable");
+                const successor = await installVerifiedAppImage({
+                    fileSystem: fs.promises,
+                    currentPath: process.env.APPIMAGE,
+                    downloadedFile: update.downloadedFile,
+                    artifactRef: update.artifactRef,
+                });
+                // AppImageUpdater's quitAndInstall executes the new image as a
+                // verification step. That can fail after replacement. Install
+                // the verified bytes atomically, then let Electron close or
+                // relaunch with the selected profile arguments.
+                if (restart) app.relaunch({ execPath: successor, args: process.argv.slice(1) });
+                app.quit();
+                return;
             }
+            autoUpdater.quitAndInstall(!restart, restart);
         },
         onFailure: error => { void persistUpdateState("failed", { reason: String(error) }); void recordTelemetry("update_apply_failed", { error: String(error) }, "error"); },
     });
@@ -2144,6 +2166,7 @@ app.on("before-quit", (event) => {
     }
     if (presentationController && !presentationController.requestQuit()) { event.preventDefault(); return; }
     if (updateApplyTransition?.beforeQuit(event)) return;
+    runLoopbackAuthorization.cancel();
     presentationController?.prepareQuit();
     if (runtimeProcess || runtimeQuitPending) {
         event.preventDefault();

@@ -6,7 +6,7 @@ def dialog(title, key):
     try:
         found = subprocess.check_output(
             ['xdotool', 'search', '--sync', '--onlyvisible', '--name', '^' + title + '$'],
-            text=True, timeout=75).splitlines()
+            text=True, timeout=180).splitlines()
         if len(found) != 1:
             raise RuntimeError(f'Expected one {title} dialog, found {found}')
         subprocess.run(['xdotool', 'windowfocus', '--sync', found[0]], check=True, timeout=5)

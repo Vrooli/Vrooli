@@ -1,6 +1,6 @@
 /** Every update installation shares this validation and durable apply boundary. */
 export type UpdateTarget = { applicationId: string; serverURL: string; channel: string; platform: string; arch: string };
-export type VerifiedUpdate = { version: string; artifactRef: string };
+export type VerifiedUpdate = { version: string; artifactRef: string; downloadedFile?: string };
 export type UpdateVerification = { ok: true; update: VerifiedUpdate } | { ok: false; reason: string };
 type ApplyState =
     | { phase: "idle" }
@@ -45,19 +45,23 @@ export function validateUpdateBinding(info: unknown, config: UpdateTarget): { ok
 
 
 export function verifyDownloadedUpdate(info: unknown, config: UpdateTarget): UpdateVerification {
-    const candidate = info as { version?: unknown; sha512?: unknown } | null;
+    const candidate = info as { version?: unknown; sha512?: unknown; downloadedFile?: unknown } | null;
     if (!candidate || typeof candidate.version !== "string" || !candidate.version.trim()) return { ok: false, reason: "successor version is missing" };
     if (typeof candidate.sha512 !== "string" || !candidate.sha512.trim()) return { ok: false, reason: "successor artifact digest is missing" };
     const binding = validateUpdateBinding(info, config);
     if (!binding.ok) return { ok: false, reason: binding.reason ?? "update binding mismatch" };
-    return { ok: true, update: { version: candidate.version, artifactRef: `sha512:${candidate.sha512.trim()}` } };
+    return { ok: true, update: {
+        version: candidate.version,
+        artifactRef: `sha512:${candidate.sha512.trim()}`,
+        ...(typeof candidate.downloadedFile === "string" ? { downloadedFile: candidate.downloadedFile } : {}),
+    } };
 }
 
 export function createUpdateApplyTransition(options: {
     updater: { autoInstallOnAppQuit: boolean };
     target: UpdateTarget;
     prepare(update: VerifiedUpdate): Promise<void>;
-    install(restart: boolean): void;
+    install(restart: boolean, update: VerifiedUpdate): void | Promise<void>;
     onFailure(error: unknown): void;
 }) {
     // electron-updater's quit hook does not consult application validation or
@@ -74,7 +78,7 @@ export function createUpdateApplyTransition(options: {
             await options.prepare(update);
             if (state.phase !== "applying" || state.completion !== completion) throw new Error("update application was cancelled by an updater failure");
             state = { phase: "installing" };
-            options.install(restart);
+            await options.install(restart, update);
         }).catch(error => {
             state = { phase: "failed" };
             throw error;

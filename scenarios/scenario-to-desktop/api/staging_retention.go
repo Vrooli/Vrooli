@@ -6,11 +6,13 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/vrooli/api-core/retention"
 	"github.com/vrooli/api-core/storage"
 	"github.com/vrooli/vrooli/packages/scheduler"
+	"scenario-to-desktop-api/artifactcustody"
 	"scenario-to-desktop-api/build"
 	"scenario-to-desktop-api/generation"
 	"scenario-to-desktop-api/livedesktop"
@@ -86,6 +88,47 @@ func startStagingRetention(ctx context.Context, manifestPath, root string, owner
 	})
 	runner.Start(ctx)
 	logger.Info("desktop staging retention configured", "root", filepath.Clean(root), "max_bytes", budget.MaxBytes, "max_age", budget.MaxAge, "interval", interval)
+	return nil
+}
+
+func startArtifactCustodyRetention(ctx context.Context, manifestPath string, store *artifactcustody.Store, logger *slog.Logger) error {
+	if store == nil {
+		return fmt.Errorf("release artifact custody store is unavailable")
+	}
+	specs, err := retention.LoadSpecs(retention.ScenarioConfig{ManifestPath: manifestPath})
+	if err != nil {
+		return err
+	}
+	var age time.Duration
+	for _, spec := range specs {
+		if spec.Budget.Name == "release-artifacts" {
+			age = spec.Budget.MaxAge
+			break
+		}
+	}
+	if age <= 0 {
+		return fmt.Errorf("release-artifacts max_age budget is required")
+	}
+	interval := 24 * time.Hour
+	if raw := os.Getenv("DESKTOP_RELEASE_ARTIFACT_RETENTION_INTERVAL"); strings.TrimSpace(raw) != "" {
+		interval, err = time.ParseDuration(raw)
+		if err != nil || interval <= 0 {
+			return fmt.Errorf("invalid release artifact retention interval %q", raw)
+		}
+	}
+	prune := func(ctx context.Context) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		removed, err := store.PruneExpired(age)
+		logger.Info("release artifact custody retention cycle", "max_age", age, "removed_references", removed, "error", err)
+		return err
+	}
+	if err := prune(ctx); err != nil {
+		return err
+	}
+	scheduler.New(interval, prune).Start(ctx)
+	logger.Info("release artifact custody retention configured", "max_age", age, "interval", interval)
 	return nil
 }
 

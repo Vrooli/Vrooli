@@ -11,6 +11,7 @@
 package deployment
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -167,7 +168,7 @@ func PersistReport(scenarioPath string, report *types.DeploymentAnalysisReport) 
 		// durable per-run files in the global scenario data root. An oversized
 		// legacy report for this exact subject cannot be loaded or reused, so
 		// retire it only after the caller has successfully rebuilt the report.
-		reportPath, err := reportPathForScenario(scenarioPath)
+		reportPath, err := legacyReportPathForScenario(scenarioPath)
 		if err != nil {
 			return err
 		}
@@ -198,13 +199,35 @@ func PersistReport(scenarioPath string, report *types.DeploymentAnalysisReport) 
 		return err
 	}
 	if existingData, err := readReportBytes(reportPath); err == nil && string(existingData) == string(data) {
-		return nil
+		return retireLegacyReport(scenarioPath, reportPath)
 	}
 	tmpPath := reportPath + ".tmp"
 	if err := os.WriteFile(tmpPath, data, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmpPath, reportPath)
+	if err := os.Rename(tmpPath, reportPath); err != nil {
+		return err
+	}
+	return retireLegacyReport(scenarioPath, reportPath)
+}
+
+// retireLegacyReport removes the old subject-owned copy only after the
+// canonical owner copy has been persisted and read back successfully.
+func retireLegacyReport(scenarioPath, reportPath string) error {
+	legacyPath, err := legacyReportPathForScenario(scenarioPath)
+	if err != nil {
+		return err
+	}
+	if filepath.Clean(legacyPath) == filepath.Clean(reportPath) {
+		return nil
+	}
+	if _, err := readReportBytes(reportPath); err != nil {
+		return fmt.Errorf("verify owner deployment report before retiring subject copy: %w", err)
+	}
+	if err := os.Remove(legacyPath); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("retire subject-owned deployment report copy: %w", err)
+	}
+	return nil
 }
 
 func isSyntheticReportSubject(scenarioPath string, report *types.DeploymentAnalysisReport) bool {
@@ -321,6 +344,15 @@ func LoadReport(scenarioPath string) (*types.DeploymentAnalysisReport, error) {
 		return nil, err
 	}
 	data, err := readReportBytes(reportPath)
+	legacy := false
+	if os.IsNotExist(err) {
+		legacyPath, pathErr := legacyReportPathForScenario(scenarioPath)
+		if pathErr != nil {
+			return nil, pathErr
+		}
+		data, err = readReportBytes(legacyPath)
+		legacy = err == nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -333,7 +365,54 @@ func LoadReport(scenarioPath string) (*types.DeploymentAnalysisReport, error) {
 	// authored report whose inputs were never proven. Keep the report available
 	// for diagnostics, but make the stale state explicit to every consumer.
 	report.Stale = report.ReportVersion != ReportVersion || strings.TrimSpace(report.Provenance.InputDigest) == "" || report.Provenance.InputDigest != currentDigest
+	if legacy && !isSyntheticReportSubject(scenarioPath, &report) {
+		legacyPath, pathErr := legacyReportPathForScenario(scenarioPath)
+		if pathErr != nil {
+			return nil, pathErr
+		}
+		if err := moveLegacyReport(reportPath, legacyPath, data); err != nil {
+			return nil, fmt.Errorf("move scenario dependency report into its owner storage: %w", err)
+		}
+	}
 	return &report, nil
+}
+
+func moveLegacyReport(destination, source string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(destination), 0o750); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(destination), ".deployment-report-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmp.Name()
+	defer os.Remove(tmpPath)
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpPath, destination); err != nil {
+		return err
+	}
+	verified, err := readReportBytes(destination)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(verified, data) {
+		return fmt.Errorf("migrated report verification failed")
+	}
+	return os.Remove(source)
 }
 
 func readReportBytes(path string) ([]byte, error) {
@@ -372,8 +451,20 @@ func reportPathForScenario(scenarioPath string) (string, error) {
 		return "", fmt.Errorf("create storage resolver: %w", err)
 	}
 	return resolver.Path(
-		storage.Options{ScenarioID: scenarioName},
+		storage.Options{ScenarioID: "scenario-dependency-analyzer"},
 		storage.ClassData,
-		filepath.Join("deployment", "deployment-report.json"),
+		filepath.Join("deployment-reports", scenarioName, "deployment-report.json"),
 	)
+}
+
+func legacyReportPathForScenario(scenarioPath string) (string, error) {
+	scenarioName := filepath.Base(filepath.Clean(scenarioPath))
+	if scenarioName == "." || scenarioName == string(filepath.Separator) || scenarioName == "" {
+		return "", fmt.Errorf("resolve legacy scenario report path: invalid scenario path %q", scenarioPath)
+	}
+	resolver, err := storage.NewResolver(storage.ResolverConfig{AppID: "vrooli", Profile: storage.ProfileAuto})
+	if err != nil {
+		return "", fmt.Errorf("create storage resolver: %w", err)
+	}
+	return resolver.Path(storage.Options{ScenarioID: scenarioName}, storage.ClassData, filepath.Join("deployment", "deployment-report.json"))
 }

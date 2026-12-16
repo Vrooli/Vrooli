@@ -97,6 +97,7 @@ Deployment lifecycle over identities, executable plans and durable operations
 | Command | Effect | Agent-runnable | Binding | Description |
 |---|---|---|---|---|
 | `deployment create` | write | true | local | Create or update a deployment record from a manifest |
+| `deployment create-from-json` | write | true | DeploymentsService.CreateDeployment | Create or update a deployment through the typed owner API using canonical manifest JSON |
 | `deployment resolve` | read | true | DeploymentsService.ResolveDeployment | Resolve a selector to its stable identity (the facets fill the nested selector message); ambiguity is refused (exit 2) with candidates (--deployment <id> \| <id> \| --scenario <id> --environment <env> \| --scenario <id> --domain <domain> \| --scenario <id> --host <host>) |
 | `deployment list` | read | true | DeploymentsService.ListDeployments | List deployments (proto JSON with --json) |
 | `deployment get` | read | true | DeploymentsService.GetDeployment | Read a deployment record (--deployment <id> \| <id> \| --scenario <id> --environment <env> \| --scenario <id> --domain <domain> \| --scenario <id> --host <host>) |
@@ -114,6 +115,7 @@ Examples:
 
 ```bash
 scenario-to-cloud deployment create "<manifest>" [--name "<value>"] [--json]
+scenario-to-cloud deployment create-from-json "<manifest_json>" [--name "<value>"]
 scenario-to-cloud deployment resolve [deployment_id] [--deployment "<value>"] [--scenario "<value>"] [--environment "<value>"] [--domain "<value>"] [--host "<value>"] [--json]
 scenario-to-cloud deployment list [--scenario "<value>"] [--environment "<value>"] [--status "<value>"] [--page-size "<value>"] [--page-token "<value>"]
 scenario-to-cloud deployment get [deployment_id] [--deployment "<value>"] [--scenario "<value>"] [--environment "<value>"] [--domain "<value>"] [--host "<value>"] [--json]

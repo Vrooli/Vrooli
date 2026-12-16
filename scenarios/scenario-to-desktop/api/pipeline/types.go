@@ -281,7 +281,8 @@ func (c *PipelineConfig) ValidateFramework() error {
 
 // DeployConfig configures the deploy stage for LPBS deployment.
 type DeployConfig struct {
-	AppImageSignatures map[string]deploy.AppImageSignatureIdentity `json:"appimage_signatures,omitempty"`
+	CandidateQualification *CandidateQualificationBinding              `json:"candidate_qualification,omitempty"`
+	AppImageSignatures     map[string]deploy.AppImageSignatureIdentity `json:"appimage_signatures,omitempty"`
 	// TargetName is the saved deploy target key from deploy-targets.json.
 	TargetName string `json:"target_name,omitempty"`
 
@@ -337,6 +338,21 @@ type DeployConfig struct {
 	GatePollInterval string `json:"gate_poll_interval,omitempty"`
 }
 
+// CandidateQualificationBinding is the immutable DM-approved identity for
+// retained preapproval target artifacts.
+type CandidateQualificationBinding struct {
+	Scenario               string   `json:"scenario"`
+	ProfileID              string   `json:"profile_id"`
+	CandidateCommit        string   `json:"candidate_commit"`
+	ArtifactManifestDigest string   `json:"artifact_manifest_digest"`
+	Targets                []string `json:"targets"`
+	Channel                string   `json:"channel"`
+	PolicyVersion          int32    `json:"policy_version"`
+	CandidateID            string   `json:"candidate_id"`
+	DestinationRevisionID  string   `json:"destination_revision_id"`
+	AuthorizationEpoch     uint64   `json:"authorization_epoch"`
+}
+
 // DeployResult contains the outcome of the deploy stage.
 type DeployResult struct {
 	// Artifacts lists the uploaded artifacts.
@@ -352,6 +368,7 @@ type DeployArtifactResult struct {
 	Platform          string `json:"platform"`
 	SHA512            string `json:"sha512,omitempty"`
 	DestinationObject string `json:"destination_object,omitempty"`
+	CustodyObjectID   string `json:"custody_object_id,omitempty"`
 }
 
 // VersionUpdateRequest controls how a scenario version is resolved for a pipeline run.

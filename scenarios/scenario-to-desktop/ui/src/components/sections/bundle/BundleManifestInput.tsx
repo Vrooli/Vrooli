@@ -3,7 +3,7 @@
  * Allows users to specify or view the bundle manifest path.
  */
 
-import { Input } from "../../ui/input";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../../ui/label";
 
 interface BundleManifestInputProps {
@@ -21,7 +21,7 @@ export function BundleManifestInput({
     <div className="space-y-2">
       <div>
         <Label htmlFor="bundleManifest">Bundle manifest path</Label>
-        <p className="text-[11px] text-slate-400 mt-0.5">
+        <p className="text-[11px] text-app-muted-foreground mt-0.5">
           Path to the bundle.json file. Generated automatically when you run the
           bundle stage.
         </p>
@@ -36,7 +36,7 @@ export function BundleManifestInput({
         disabled={disabled}
       />
       {value.trim() && (
-        <p className="text-[11px] text-slate-400">
+        <p className="text-[11px] text-app-muted-foreground">
           Expect this file to live alongside staged binaries/assets in the
           bundle directory.
         </p>

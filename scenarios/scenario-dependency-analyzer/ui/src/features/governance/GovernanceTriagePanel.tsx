@@ -7,7 +7,7 @@ import type {
   SecurityGovernanceGap,
   SecurityGovernanceGapsResponse
 } from "../../api/governance";
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../../consts/selectors";
 import { DecisionStatusBadge } from "./DecisionStatusBadge";
 
@@ -182,7 +182,7 @@ function SecurityGapRow({
         />
       </div>
       <div className="flex flex-wrap gap-2 lg:justify-end">
-        <Button size="sm" onClick={() => onStartRemediation(gap.ecosystem, gap.packageName, vulnerabilityId)}>
+        <Button size="sm" onClick={() => onStartRemediation(gap.ecosystem, gap.packageName, vulnerabilityId)} shape="square">
           Deny range
         </Button>
       </div>

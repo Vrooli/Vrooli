@@ -73,11 +73,14 @@ material (it changes the plan digest):
 | `maintenance` | persistent data or legacy preserve paths declared, or the manifest pins listener ports | `workload.stop` declares `downtime.expected_seconds` (policy default 60) and the presentation states the bound |
 | `side_by_side` | no persistent data and no pinned ports (the lifecycle owner allocates candidate ports) | no downtime declared |
 
-Limitation: the target activator delegates candidate allocation to the
-lifecycle owner's `vrooli scenario restart --path <release>/scenarios/<id>`;
-a candidate does not yet run beside the current release, so `side_by_side`
-is a declared intent without a concurrent candidate. Every production
-manifest pins ports, so production activations are `maintenance`.
+The activator uses `vrooli scenario start --path <release>/scenarios/<id>`
+and waits for readiness. Maintenance first stops the workload. A
+`side_by_side` activation cannot yet run a second candidate concurrently.
+If start reuses an existing instance, the activator refuses to promote a
+different release and leaves the prior pointer intact. Plan a maintenance
+activation for that cutover. A resume of the same active digest can reuse
+the instance when lifecycle reports current identity. Production manifests
+that pin ports select maintenance.
 
 Listener ports are pinned as `<NAME>_PORT` environment for the lifecycle
 owner (`--port ui=3000`), never as argv to the scenario.

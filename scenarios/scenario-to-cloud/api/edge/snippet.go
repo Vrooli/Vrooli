@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 
 	"scenario-to-cloud/domain"
@@ -31,7 +32,11 @@ func SnippetPath(deploymentID string) string {
 // block, and the provider token is referenced through an environment
 // placeholder the credential authority populates on the target; no secret
 // is ever rendered.
-func RenderSnippet(spec domain.EdgeSpec) string {
+func RenderSnippet(spec domain.EdgeSpec) string { return RenderSnippetForOperation(spec, "") }
+
+// RenderSnippetForOperation emits the fixed target identity route only when
+// the typed plan carries an activated release identity.
+func RenderSnippetForOperation(spec domain.EdgeSpec, operationID string) string {
 	routes := append([]domain.EdgeRoute(nil), spec.Routes...)
 	sort.Slice(routes, func(i, j int) bool {
 		if routes[i].Host != routes[j].Host {
@@ -58,6 +63,13 @@ func RenderSnippet(spec domain.EdgeSpec) string {
 			fmt.Fprintf(&b, "    dns %s {env.%s}\n", spec.DNSProvider.Provider, spec.DNSProvider.EnvVar)
 		}
 		b.WriteString("  }\n")
+		if spec.PublicRelease != nil && strings.EqualFold(host, strings.TrimSpace(spec.Domain)) {
+			body, _ := json.Marshal(map[string]string{"deployment_id": spec.DeploymentID, "release_digest": spec.PublicRelease.ReleaseDigest, "bundle_sha256": spec.PublicRelease.BundleSHA256, "operation_id": operationID})
+			b.WriteString("  handle /.well-known/vrooli/release {\n")
+			b.WriteString("    header Cache-Control \"no-store, no-cache, must-revalidate, max-age=0\"\n")
+			fmt.Fprintf(&b, "    respond %s 200\n", strconv.Quote(string(body)))
+			b.WriteString("  }\n")
+		}
 		for k := i; k < j; k++ {
 			route := routes[k]
 			if strings.TrimSpace(route.PathPrefix) != "" {
@@ -78,17 +90,23 @@ func RenderSnippet(spec domain.EdgeSpec) string {
 // consumes (internal/cloudtarget.EdgeRouteSpec). It carries the rendered
 // snippet so the target owner can verify scope without a second renderer.
 type TargetSpec struct {
-	SchemaVersion   int                `json:"schema_version"`
-	DeploymentID    string             `json:"deployment_id"`
-	Domain          string             `json:"domain"`
-	Routes          []domain.EdgeRoute `json:"routes"`
-	Snippet         string             `json:"snippet"`
-	ACMEEnvironment string             `json:"acme_environment"`
+	SchemaVersion      int                           `json:"schema_version"`
+	DeploymentID       string                        `json:"deployment_id"`
+	Domain             string                        `json:"domain"`
+	Routes             []domain.EdgeRoute            `json:"routes"`
+	Snippet            string                        `json:"snippet"`
+	ACMEEnvironment    string                        `json:"acme_environment"`
+	PublicRelease      *domain.PublicReleaseIdentity `json:"public_release,omitempty"`
+	ReleaseOperationID string                        `json:"release_operation_id,omitempty"`
 }
 
 // TargetSpecJSON renders the target verb input for a spec.
-func TargetSpecJSON(spec domain.EdgeSpec) ([]byte, error) {
-	return json.Marshal(TargetSpec{SchemaVersion: 1, DeploymentID: spec.DeploymentID, Domain: spec.Domain, Routes: spec.Routes, Snippet: RenderSnippet(spec), ACMEEnvironment: spec.ACMEEnvironment})
+func TargetSpecJSON(spec domain.EdgeSpec, operationID ...string) ([]byte, error) {
+	op := ""
+	if len(operationID) > 0 {
+		op = operationID[0]
+	}
+	return json.Marshal(TargetSpec{SchemaVersion: 1, DeploymentID: spec.DeploymentID, Domain: spec.Domain, Routes: spec.Routes, Snippet: RenderSnippetForOperation(spec, op), ACMEEnvironment: spec.ACMEEnvironment, PublicRelease: spec.PublicRelease, ReleaseOperationID: op})
 }
 
 // RouteHosts lists the public hosts in sorted order.

@@ -30,7 +30,8 @@ describe("BundleSection", () => {
     act(() => usePipelineStore.setState({ runBundleStage } as never));
     render(<BundleSection scenarioName="test-scenario" isBundled={true} />);
     fireEvent.change(screen.getByLabelText("Verified tool artifact root"), { target: { value: "/release" } });
-    fireEvent.change(screen.getByLabelText("Artifact trust mode"), { target: { value: "development-local" } });
+    fireEvent.click(screen.getByRole("button", { name: "Artifact trust mode" }));
+    fireEvent.click(screen.getByRole("option", { name: "development-local (not promotable)" }));
     fireEvent.click(screen.getByLabelText("blender"));
     fireEvent.click(screen.getByRole("button", { name: "Generate bundle" }));
     await waitFor(() => expect(runBundleStage).toHaveBeenCalledWith({

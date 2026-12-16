@@ -13,8 +13,8 @@ import {
   Clock,
   GitCommit,
 } from "lucide-react";
-import { Button } from "../ui/button";
-import { Badge } from "../ui/badge";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { DebugJsonModal } from "./DebugJsonModal";
 import { PipelineHistoryDropdown } from "./PipelineHistoryDropdown";
 import {
@@ -126,9 +126,9 @@ export function SidebarHeader() {
 
   return (
     <>
-      <div className="border-b border-white/10 p-4 space-y-3">
+      <div className="border-b border-[color:var(--color-contrast-light)]/10 p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-200">Pipeline</h2>
+          <h2 className="text-sm font-semibold text-[color:var(--color-neutral-slate-200)]">Pipeline</h2>
           <div className="flex items-center gap-1">
             <Button
               variant="ghost"
@@ -136,10 +136,10 @@ export function SidebarHeader() {
               onClick={() => {
                 setHistoryOpen(true);
               }}
-              className="h-7 w-7 p-0 text-slate-400 hover:text-slate-200"
+              className="h-7 w-7 p-0 text-app-muted-foreground hover:text-[color:var(--color-neutral-slate-200)]"
               title="Pipeline History"
               aria-label="Open pipeline history"
-            >
+             shape="square">
               <History className="h-4 w-4" />
             </Button>
             <Button
@@ -148,10 +148,10 @@ export function SidebarHeader() {
               onClick={() => {
                 setDebugModalOpen(true);
               }}
-              className="h-7 w-7 p-0 text-slate-400 hover:text-slate-200"
+              className="h-7 w-7 p-0 text-app-muted-foreground hover:text-[color:var(--color-neutral-slate-200)]"
               title="Debug JSON"
               aria-label="Open pipeline debug JSON"
-            >
+             shape="square">
               <Bug className="h-4 w-4" />
             </Button>
           </div>
@@ -160,15 +160,15 @@ export function SidebarHeader() {
         {/* Scenario name */}
         {scenarioName && (
           <div className="space-y-1">
-            <span className="text-xs text-slate-500">Scenario</span>
-            <p className="text-sm text-slate-200 truncate">{scenarioName}</p>
+            <span className="text-xs text-[color:var(--color-neutral-slate-500)]">Scenario</span>
+            <p className="text-sm text-[color:var(--color-neutral-slate-200)] truncate">{scenarioName}</p>
           </div>
         )}
 
         {/* Pipeline ID with New Pipeline button */}
         <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500">Pipeline ID</span>
+            <span className="text-xs text-[color:var(--color-neutral-slate-500)]">Pipeline ID</span>
             <Button
               variant="ghost"
               size="sm"
@@ -181,19 +181,19 @@ export function SidebarHeader() {
                 isLoadingActivePipeline ||
                 !scenarioName
               }
-              className="h-6 px-2 text-xs text-slate-400 hover:text-slate-200 disabled:opacity-50"
+              className="h-6 px-2 text-xs text-app-muted-foreground hover:text-[color:var(--color-neutral-slate-200)] disabled:opacity-50"
               title={
                 isRunning
                   ? "Cannot create while running"
                   : "Create new pipeline"
               }
-            >
+             shape="square">
               <Plus className="h-3 w-3 mr-1" />
               New
             </Button>
           </div>
           <div className="flex items-center gap-2">
-            <code className="flex-1 truncate rounded bg-slate-900/50 px-2 py-1 text-xs text-slate-300 font-mono">
+            <code className="flex-1 truncate rounded bg-app-surface/50 px-2 py-1 text-xs text-[color:var(--color-neutral-slate-300)] font-mono">
               {isLoadingActivePipeline
                 ? "Loading..."
                 : (pipelineId ?? "No active pipeline")}
@@ -205,12 +205,12 @@ export function SidebarHeader() {
                 onClick={() => {
                   void handleCopyId();
                 }}
-                className="h-6 w-6 p-0 text-slate-400 hover:text-slate-200"
+                className="h-6 w-6 p-0 text-app-muted-foreground hover:text-[color:var(--color-neutral-slate-200)]"
                 title="Copy ID"
                 aria-label={copied ? "Pipeline ID copied" : "Copy pipeline ID"}
-              >
+               shape="square">
                 {copied ? (
-                  <Check className="h-3 w-3 text-green-400" />
+                  <Check className="h-3 w-3 text-[color:var(--color-success-green-400)]" />
                 ) : (
                   <Copy className="h-3 w-3" />
                 )}
@@ -221,9 +221,9 @@ export function SidebarHeader() {
 
         {/* Pipeline Status */}
         <div className="space-y-1">
-          <span className="text-xs text-slate-500">Status</span>
+          <span className="text-xs text-[color:var(--color-neutral-slate-500)]">Status</span>
           <Badge
-            variant="outline"
+            tone="neutral"
             className={cn("flex w-fit items-center gap-1.5", className)}
           >
             <StatusIcon
@@ -235,7 +235,7 @@ export function SidebarHeader() {
 
         {/* Build Provenance */}
         {pipelineStatus?.startedAt ? (
-          <div className="flex items-center gap-2 text-xs text-slate-500">
+          <div className="flex items-center gap-2 text-xs text-[color:var(--color-neutral-slate-500)]">
             <GitCommit className="h-3 w-3" />
             <span>No provenance — run a new pipeline to capture git info</span>
           </div>
@@ -245,13 +245,13 @@ export function SidebarHeader() {
         {(startedAt || completedAt) && (
           <div className="space-y-1.5 text-xs">
             {startedAt && (
-              <div className="flex items-center gap-2 text-slate-400">
+              <div className="flex items-center gap-2 text-app-muted-foreground">
                 <Clock className="h-3 w-3" />
                 <span>Started: {formatTimestamp(startedAt)}</span>
               </div>
             )}
             {completedAt && (
-              <div className="flex items-center gap-2 text-slate-400">
+              <div className="flex items-center gap-2 text-app-muted-foreground">
                 <Check className="h-3 w-3" />
                 <span>Completed: {formatTimestamp(completedAt)}</span>
               </div>
@@ -263,14 +263,14 @@ export function SidebarHeader() {
         {isRunning && (
           <div className="space-y-1">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-400">
+              <span className="text-app-muted-foreground">
                 {currentStage ? formatStageName(currentStage) : "Starting..."}
               </span>
-              <span className="text-slate-500">{String(progressPercent)}%</span>
+              <span className="text-[color:var(--color-neutral-slate-500)]">{String(progressPercent)}%</span>
             </div>
-            <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+            <div className="h-1.5 w-full rounded-full bg-app-surface-muted overflow-hidden">
               <div
-                className="h-full bg-blue-500 transition-all duration-300 ease-out"
+                className="h-full bg-[color:var(--color-primary-blue-500)] transition-all duration-300 ease-out"
                 style={{ width: `${String(progressPercent)}%` }}
               />
             </div>
@@ -279,7 +279,7 @@ export function SidebarHeader() {
 
         {/* Current stage info when running */}
         {isRunning && currentStage && (
-          <p className="text-xs text-blue-400">
+          <p className="text-xs text-app-primary">
             Running {formatStageName(currentStage)} stage...
           </p>
         )}

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Book, List, Monitor, Zap, Folder, Shield, CheckCircle2 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
-import { useIsMobile } from "./hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { GeneratorPage } from "./pages";
 import { ScenarioInventory } from "./components/scenario-inventory";
 import { DocsPanel } from "./components/docs/DocsPanel";
@@ -10,7 +10,7 @@ import { SpawnAgentButton } from "./components/state/SpawnAgentButton";
 import {
   ErrorBoundary,
   SectionErrorBoundary,
-} from "./components/ui/ErrorBoundary";
+} from "./components/ui/AppErrorBoundary";
 import { LiveDesktopDrawer } from "./components/livedesktop";
 import { CapturesDrawer } from "./components/captures";
 import type { ScenarioDesktopStatus } from "./components/scenario-inventory/types";
@@ -159,7 +159,7 @@ function AppContent() {
     setViewMode("generator");
   };
 
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 767px)");
 
   /** Tab definitions — single source of truth for the view-mode selector. */
   const tabs: { mode: ViewMode; icon: typeof List; label: string }[] = useMemo(
@@ -177,18 +177,18 @@ function AppContent() {
   return (
     <div
       data-testid={selectors.app.root}
-      className="min-h-full w-full overflow-x-clip bg-[var(--color-background)] text-slate-50 scroll-smooth"
+      className="min-h-full w-full overflow-x-clip bg-[var(--color-background)] text-app-foreground scroll-smooth"
     >
       <div className="mx-auto max-w-7xl p-2 md:p-6">
         {/* Header + tabs — merged into a compact strip on mobile */}
         <div className="mb-3 md:mb-8 text-center">
           <div className="mb-1.5 md:mb-3 flex items-center justify-center gap-2 md:gap-3">
-            <Monitor className="hidden md:block h-10 w-10 text-blue-400" />
+            <Monitor className="hidden md:block h-10 w-10 text-app-primary" />
             <h1 className="text-xl md:text-4xl font-bold">
               Scenario to Desktop
             </h1>
           </div>
-          <p className="hidden md:block text-lg text-slate-300">
+          <p className="hidden md:block text-lg text-[color:var(--color-neutral-slate-300)]">
             Transform Vrooli scenarios into professional desktop applications
           </p>
         </div>
@@ -196,7 +196,7 @@ function AppContent() {
         {/* View Mode Selector — compact icon-only pills on mobile */}
         <div className="mb-3 md:mb-6 flex justify-center">
           <div
-            className="flex items-center gap-0.5 md:gap-1 rounded-full border border-slate-800 bg-slate-900/60 p-0.5 md:p-1 shadow-lg shadow-blue-950/40 overflow-x-auto scrollbar-hide max-w-full"
+            className="flex items-center gap-0.5 md:gap-1 rounded-full border border-[color:var(--color-neutral-slate-800)] bg-app-surface/60 p-0.5 md:p-1 shadow-lg shadow-[color:var(--color-primary-blue-950)]/40 overflow-x-auto scrollbar-hide max-w-full"
             role="tablist"
           >
             {tabs.map(({ mode, icon: Icon, label }) => (
@@ -215,8 +215,8 @@ function AppContent() {
                 className={cn(
                   "flex items-center gap-1.5 md:gap-2 rounded-full px-2.5 md:px-4 py-1.5 md:py-2 text-sm font-semibold transition whitespace-nowrap shrink-0",
                   viewMode === mode
-                    ? "bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow"
-                    : "text-slate-300 hover:text-white",
+                    ? "bg-gradient-to-r from-[color:var(--color-primary-blue-600)] to-[color:var(--color-primary-blue-500)] text-[color:var(--color-contrast-light)] shadow"
+                    : "text-[color:var(--color-neutral-slate-300)] hover:text-[color:var(--color-contrast-light)]",
                 )}
                 onClick={() => {
                   setViewMode(mode);
@@ -294,7 +294,7 @@ function AppContent() {
 
       {/* Fixed Bottom Action Bar - shows when there's an active build */}
       {viewMode === "generator" && storePipelineId && uiBuildStatus && (
-        <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-700/80 bg-slate-900/95 backdrop-blur-md shadow-lg shadow-slate-950/50">
+        <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-app-border/80 bg-app-surface/95 backdrop-blur-md shadow-lg shadow-[color:var(--color-neutral-slate-950)]/50">
           <div className="mx-auto max-w-7xl px-3 md:px-6 py-3">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
@@ -310,7 +310,7 @@ function AppContent() {
                 >
                   {selectedScenarioName || "Build"}: {uiBuildStatus.status}
                 </StatusBadge>
-                <span className="text-xs text-slate-400 hidden sm:inline">
+                <span className="text-xs text-app-muted-foreground hidden sm:inline">
                   {uiBuildStatus.status === "failed"
                     ? "Build failed - spawn an agent to investigate"
                     : uiBuildStatus.status === "ready"

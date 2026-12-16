@@ -7,6 +7,9 @@
  * Provides secure token storage and magic link authentication.
  */
 
+import type { LoopbackAuthorizationCallback } from "./session-types";
+export type { LoopbackAuthorizationCallback, LoopbackAuthorizationResult } from "./session-types";
+
 // ===== Auth Data Types =====
 
 /**
@@ -165,18 +168,6 @@ export type WindowFocusCallback = () => void;
  * Callback for protocol URL handling.
  */
 export type ProtocolUrlCallback = (url: string) => void;
-
-/** Result delivered by a process-owned loopback authorization listener. */
-export interface LoopbackAuthorizationResult {
-    code: string;
-    state: string;
-    redirectURI: string;
-}
-
-/** Binds a browser authorization request to an ephemeral loopback listener. */
-export type LoopbackAuthorizationCallback = (
-    buildAuthorizationURL: (redirectURI: string) => string,
-) => Promise<LoopbackAuthorizationResult>;
 
 /**
  * Storage operations needed by auth module.

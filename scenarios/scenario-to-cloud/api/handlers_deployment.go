@@ -11,6 +11,7 @@ import (
 
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	"scenario-to-cloud/apierrors"
+	"scenario-to-cloud/computemanager"
 	"scenario-to-cloud/authz"
 	"scenario-to-cloud/bundle"
 	"scenario-to-cloud/credentials"
@@ -111,7 +112,7 @@ func (s *Server) handleCreateDeployment(w http.ResponseWriter, r *http.Request) 
 		})
 		return
 	}
-	if err := s.validateComputeManagerManifestTarget(r.Context(), normalized); err != nil {
+	if err := s.validateComputeManagerManifestTarget(computemanager.WithLocalSession(r.Context(), r.Header), normalized); err != nil {
 		apierrors.Write(w, err)
 		return
 	}
@@ -141,6 +142,10 @@ func (s *Server) handleCreateDeployment(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if existing != nil {
+		if requiresReviewedCandidateUpdate(existing) {
+			apierrors.Write(w, apierrors.New(apierrors.CodePreviewRequired, "Existing deployed targets require the reviewed candidate update operation").WithDetail("deployment_id", existing.ID).WithNextAction(apierrors.NextAction{Owner: "scenario-to-cloud", Kind: "preview", Reference: "/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/PreviewDeploymentUpdate", Label: "Review the exact candidate before applying"}))
+			return
+		}
 		// Update existing deployment in-place
 		existing.Manifest = manifestJSON
 		existing.Environment = environment
@@ -593,6 +598,10 @@ func (s *Server) handleExecuteDeployment(w http.ResponseWriter, r *http.Request)
 		apierrors.Write(w, denied)
 		return
 	}
+	if requiresReviewedCandidateUpdate(dep) {
+		apierrors.Write(w, apierrors.New(apierrors.CodePreviewRequired, "Existing deployed targets require the reviewed candidate update operation").WithDetail("deployment_id", dep.ID).WithNextAction(apierrors.NextAction{Owner: "scenario-to-cloud", Kind: "preview", Reference: "/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/PreviewDeploymentUpdate", Label: "Review the exact candidate before applying"}))
+		return
+	}
 
 	// Parse manifest before attempting to start (fail fast on invalid manifest)
 	var m domain.CloudManifest
@@ -689,6 +698,10 @@ func (s *Server) handleExecuteDeployment(w http.ResponseWriter, r *http.Request)
 		"deployment_id": id, "operation_id": op.ID, "request_key": requestKey, "replayed": !created, "plan_digest": op.PlanDigest,
 	})
 	writeOperationAccepted(w, dep, op, !created, "Operation admitted. Wait on /operations/{id}/wait or subscribe to /deployments/{id}/progress?operation_id=<id>.")
+}
+
+func requiresReviewedCandidateUpdate(dep *domain.Deployment) bool {
+	return dep != nil && (dep.Status == domain.StatusDeployed || dep.LastDeployedAt != nil)
 }
 
 // handleInspectDeployment fetches status and logs from the deployed VPS.

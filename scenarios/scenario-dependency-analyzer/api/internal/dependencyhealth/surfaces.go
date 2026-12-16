@@ -91,9 +91,8 @@ func fallbackSurfaceInventory(scenarioDir, reason string) surfaceInventory {
 			RootPath:       root,
 			ParseUnitRoot:  root,
 			ConfigPath:     configPathFromRoot(root),
-			Status:         "known",
+			Status:         "unknown",
 			PackageManager: packageManagerFromRoot(root),
-			Confidence:     0.4,
 		})
 	}
 	return surfaceInventory{Surfaces: surfaces, DegradedReason: reason}

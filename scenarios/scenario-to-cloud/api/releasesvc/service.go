@@ -8,13 +8,16 @@ package releasesvc
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/structpb"
 
 	"scenario-to-cloud/apierrors"
+	"scenario-to-cloud/closure"
 	"scenario-to-cloud/deploymentsvc"
 	"scenario-to-cloud/domain"
 	"scenario-to-cloud/release"
@@ -25,6 +28,11 @@ import (
 
 // SchemaVersion is the response schema version clients negotiate on.
 const SchemaVersion = "1"
+
+const (
+	defaultPageSize = 25
+	maxPageSize     = 100
+)
 
 // Config binds the service to a repository and a store.
 type Config struct {
@@ -39,7 +47,8 @@ type Config struct {
 	// PublicKeyPath is the trust anchor; empty means RepoRoot/install/vrooli-release.pub.
 	PublicKeyPath string
 	// TrustMode overrides configuration when set.
-	TrustMode release.TrustMode
+	TrustMode       release.TrustMode
+	ClosureTemplate *closure.Service
 }
 
 // Service implements releasesv1connect.ReleasesServiceHandler.
@@ -49,6 +58,12 @@ type Service struct {
 
 // New builds the service.
 func New(cfg Config) *Service { return &Service{cfg: cfg} }
+
+// WithClosureTemplate configures source-root closure derivation for pinned builds.
+func (s *Service) WithClosureTemplate(template *closure.Service) *Service {
+	s.cfg.ClosureTemplate = template
+	return s
+}
 
 // Handler returns the Connect mount path and handler.
 func (s *Service) Handler(opts ...connect.HandlerOption) (string, http.Handler) {
@@ -66,6 +81,8 @@ type BuildRequest struct {
 	GOARCH             string               `json:"goarch"`
 	TrustMode          string               `json:"trust_mode,omitempty"`
 	VerifyReproducible bool                 `json:"verify_reproducible,omitempty"`
+	SourceCommit       string               `json:"source_commit,omitempty"`
+	ScenarioID         string               `json:"scenario_id,omitempty"`
 }
 
 // Build builds (or returns the identical existing) release.
@@ -77,24 +94,135 @@ func (s *Service) Build(ctx context.Context, req BuildRequest) (release.Release,
 	if strings.TrimSpace(req.TrustMode) != "" {
 		mode = release.TrustMode(strings.TrimSpace(req.TrustMode))
 	}
+	repoRoot := s.cfg.RepoRoot
 	native := s.cfg.NativeCLI
+	var resolvedClosure *domain.Closure
+	pinned := strings.TrimSpace(req.SourceCommit) != ""
+	if pinned {
+		source, err := release.CheckoutPinnedSource(ctx, s.cfg.RepoRoot, req.SourceCommit, req.ScenarioID, native.ModuleDir)
+		if err != nil {
+			var sourceErr *release.PinnedSourceError
+			if errors.As(err, &sourceErr) && sourceErr.Manifest {
+				return release.Release{}, apierrors.New(apierrors.CodeManifestInvalid, err.Error())
+			}
+			return release.Release{}, apierrors.New(apierrors.CodeInvalidRequest, err.Error())
+		}
+		defer source.Close()
+		repoRoot = source.Root
+		native.ModuleDir = source.NativeModuleDir
+		req.Manifest = source.Manifest
+		if strings.TrimSpace(req.ClosureDigest) == "" && strings.TrimSpace(req.Manifest.Dependencies.ClosureDigest) == "" {
+			if s.cfg.ClosureTemplate == nil {
+				return release.Release{}, apierrors.New(apierrors.CodeClosureUnavailable, "pinned build requires a closure resolver or closure_digest")
+			}
+			catalog, err := closure.NewRepoCatalog(repoRoot)
+			if err != nil {
+				return release.Release{}, apierrors.Internal("build pinned source catalog", err)
+			}
+			template := s.cfg.ClosureTemplate
+			resolver := &closure.Service{RepoRoot: repoRoot, Catalog: catalog, Analyzer: template.Analyzer, HostRequirements: template.HostRequirements, DefaultPlatform: template.DefaultPlatform}
+			platformOS, platformArch := req.GOOS, req.GOARCH
+			if platformOS == "" {
+				platformOS = template.DefaultPlatform.OS
+			}
+			if platformArch == "" {
+				platformArch = template.DefaultPlatform.Arch
+			}
+			resolved, err := resolver.Derive(ctx, closure.Request{ScenarioID: req.ScenarioID, Environment: req.Manifest.Environment, OS: platformOS, Arch: platformArch, Scope: string(closure.ScopeBundle)})
+			if err != nil {
+				return release.Release{}, apierrors.Internal("resolve pinned source closure", err)
+			}
+			resolvedClosure = &resolved
+			req.ClosureDigest, req.Manifest.Dependencies.ClosureDigest = resolved.Digest, resolved.Digest
+		}
+	}
 	native.VerifyReproducible = req.VerifyReproducible
 	return release.Build(ctx, release.BuildInputs{
-		RepoRoot:      s.cfg.RepoRoot,
+		RepoRoot:      repoRoot,
 		StoreDir:      s.cfg.StoreDir,
 		Manifest:      req.Manifest,
 		ClosureDigest: req.ClosureDigest,
+		Closure:       resolvedClosure,
 		Platform:      release.Platform{GOOS: req.GOOS, GOARCH: req.GOARCH},
 		NativeCLI:     native,
 		TrustMode:     mode,
 		Signer:        s.cfg.Signer,
 		PublicKeyPath: s.cfg.PublicKeyPath,
+		SourceSnapshot: func() string {
+			if pinned {
+				return domain.ReleaseSnapshotPinnedGitCommit
+			}
+			return ""
+		}(),
 	})
 }
 
 // Get reads one complete release.
 func (s *Service) Get(digest string) (release.Release, error) {
 	return s.Store().Load(digest)
+}
+
+// VerifiedBundle returns the existing bundle in one complete release after
+// re-running all release trust and archive checks. The digest is the only
+// selector; callers never supply a local path.
+func (s *Service) VerifiedBundle(ctx context.Context, digest string) (release.Release, error) {
+	rel, err := s.Get(digest)
+	if err != nil {
+		return release.Release{}, err
+	}
+	if _, err := s.Verify(ctx, digest, VerifyRequest{}); err != nil {
+		return release.Release{}, err
+	}
+	return rel, nil
+}
+
+// List returns one bounded page of release candidates. The store is local and
+// read-only; the response contains identity metadata only.
+func (s *Service) List(pageSize int, pageToken, sourceCommit string, requireCleanSource bool) ([]release.Release, string, error) {
+	if pageSize <= 0 {
+		pageSize = defaultPageSize
+	}
+	if pageSize > maxPageSize {
+		pageSize = maxPageSize
+	}
+	offset := 0
+	if strings.TrimSpace(pageToken) != "" {
+		parsed, err := strconv.Atoi(pageToken)
+		if err != nil || parsed < 0 {
+			return nil, "", apierrors.New(apierrors.CodeInvalidRequest, "page_token must be a nonnegative numeric offset")
+		}
+		offset = parsed
+	}
+	all, err := s.Store().List()
+	if err != nil {
+		return nil, "", apierrors.Internal("list releases", err)
+	}
+	sourceCommit = strings.TrimSpace(sourceCommit)
+	if sourceCommit != "" || requireCleanSource {
+		filtered := all[:0]
+		for _, item := range all {
+			if sourceCommit != "" && item.Inputs.Source.Commit != sourceCommit {
+				continue
+			}
+			if requireCleanSource && item.Inputs.Source.Dirty {
+				continue
+			}
+			filtered = append(filtered, item)
+		}
+		all = filtered
+	}
+	if offset >= len(all) {
+		return []release.Release{}, "", nil
+	}
+	end := offset + pageSize
+	if end > len(all) {
+		end = len(all)
+	}
+	next := ""
+	if end < len(all) {
+		next = strconv.Itoa(end)
+	}
+	return all[offset:end], next, nil
 }
 
 // VerifyRequest is the transport-neutral verify request.
@@ -139,7 +267,7 @@ func (s *Service) BuildRelease(ctx context.Context, req *connect.Request[release
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		return nil, deploymentsvc.ConnectError(apierrors.Newf(apierrors.CodeManifestInvalid, "decode manifest: %v", err))
 	}
-	rel, err := s.Build(ctx, BuildRequest{Manifest: manifest, ClosureDigest: req.Msg.GetClosureDigest(), GOOS: req.Msg.GetGoos(), GOARCH: req.Msg.GetGoarch(), TrustMode: req.Msg.GetTrustMode(), VerifyReproducible: req.Msg.GetVerifyReproducible()})
+	rel, err := s.Build(ctx, BuildRequest{Manifest: manifest, ClosureDigest: req.Msg.GetClosureDigest(), GOOS: req.Msg.GetGoos(), GOARCH: req.Msg.GetGoarch(), TrustMode: req.Msg.GetTrustMode(), VerifyReproducible: req.Msg.GetVerifyReproducible(), SourceCommit: req.Msg.GetSourceCommit(), ScenarioID: req.Msg.GetScenarioId()})
 	if err != nil {
 		return nil, deploymentsvc.ConnectError(err)
 	}
@@ -153,6 +281,25 @@ func (s *Service) GetRelease(_ context.Context, req *connect.Request[releasesv1.
 		return nil, deploymentsvc.ConnectError(err)
 	}
 	return connect.NewResponse(&releasesv1.GetReleaseResponse{SchemaVersion: SchemaVersion, Release: ReleaseProto(rel)}), nil
+}
+
+// ListReleases implements the bounded candidate-picker RPC.
+func (s *Service) ListReleases(_ context.Context, req *connect.Request[releasesv1.ListReleasesRequest]) (*connect.Response[releasesv1.ListReleasesResponse], error) {
+	items, next, err := s.List(int(req.Msg.GetPageSize()), req.Msg.GetPageToken(), req.Msg.GetSourceCommit(), req.Msg.GetRequireCleanSource())
+	if err != nil {
+		return nil, deploymentsvc.ConnectError(err)
+	}
+	out := &releasesv1.ListReleasesResponse{SchemaVersion: SchemaVersion, NextPageToken: next}
+	for _, rel := range items {
+		m := rel.Manifest
+		out.Releases = append(out.Releases, &releasesv1.ReleaseCandidate{
+			ReleaseDigest: rel.Digest, Complete: rel.Complete, BuiltAt: rel.Inputs.BuiltAt,
+			BundleSha256: m.BundleSHA256, ClosureDigest: m.ClosureDigest, ConfigurationDigest: m.ConfigurationDigest,
+			Goos: m.NativeCLI.GOOS, Goarch: m.NativeCLI.GOARCH, Policy: m.Provenance.Policy,
+			SourceCommit: rel.Inputs.Source.Commit, SourceDirty: rel.Inputs.Source.Dirty,
+		})
+	}
+	return connect.NewResponse(out), nil
 }
 
 // VerifyRelease implements the Connect RPC.

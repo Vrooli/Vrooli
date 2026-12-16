@@ -27,45 +27,189 @@ func nodeDependencyDrift(surface *healthv1.DependencyHealthSurface) ([]string, e
 		return nil, err
 	}
 	if len(lock) == 0 {
-		return nil, nil
+		// Older pnpm locks can omit root specifiers, but lockfile v9 still
+		// carries enough importer/snapshot data to validate local file packages.
+		if manager != "pnpm" {
+			return nil, nil
+		}
 	}
 	var drift []string
-	for name, want := range manifest {
-		got, ok := lock[name]
-		if !ok || strings.TrimSpace(got) != strings.TrimSpace(want) {
-			drift = append(drift, name)
+	if len(lock) > 0 {
+		for name, want := range manifest {
+			got, ok := lock[name]
+			if !ok || strings.TrimSpace(got) != strings.TrimSpace(want) {
+				drift = append(drift, name)
+			}
+		}
+		for name := range lock {
+			if _, ok := manifest[name]; !ok {
+				drift = append(drift, name)
+			}
 		}
 	}
-	for name := range lock {
-		if _, ok := manifest[name]; !ok {
-			drift = append(drift, name)
+	if manager == "pnpm" {
+		localDrift, err := pnpmLocalRuntimeDependencyDrift(root, manifest)
+		if err != nil {
+			return nil, err
 		}
+		drift = append(drift, localDrift...)
 	}
 	sort.Strings(drift)
 	return uniqueStrings(drift), nil
 }
 
-func readNodeManifest(path string) (map[string]string, error) {
-	data, err := os.ReadFile(path)
+// pnpmLocalRuntimeDependencyDrift detects a lockfile class that root
+// specifier comparisons cannot see: a local file dependency can keep the same
+// file: range while its own runtime dependency graph changes. In that case
+// pnpm's importer still matches package.json, but the consumer snapshot is
+// stale and a frozen install refuses to proceed.
+func pnpmLocalRuntimeDependencyDrift(root string, manifest map[string]string) ([]string, error) {
+	lockPath := filepath.Join(root, "pnpm-lock.yaml")
+	data, err := os.ReadFile(lockPath)
 	if err != nil {
-		return nil, fmt.Errorf("read package manifest %s: %w", path, err)
+		return nil, fmt.Errorf("read pnpm lockfile %s: %w", lockPath, err)
 	}
-	var raw struct {
-		Dependencies         map[string]string `json:"dependencies"`
-		DevDependencies      map[string]string `json:"devDependencies"`
-		OptionalDependencies map[string]string `json:"optionalDependencies"`
-		PeerDependencies     map[string]string `json:"peerDependencies"`
+	var lock struct {
+		Importers map[string]struct {
+			Dependencies         map[string]pnpmImporterDependency `yaml:"dependencies"`
+			DevDependencies      map[string]pnpmImporterDependency `yaml:"devDependencies"`
+			OptionalDependencies map[string]pnpmImporterDependency `yaml:"optionalDependencies"`
+		} `yaml:"importers"`
+		Snapshots map[string]struct {
+			Dependencies         map[string]string `yaml:"dependencies"`
+			OptionalDependencies map[string]string `yaml:"optionalDependencies"`
+		} `yaml:"snapshots"`
 	}
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return nil, fmt.Errorf("decode package manifest %s: %w", path, err)
+	if err := yaml.Unmarshal(data, &lock); err != nil {
+		return nil, fmt.Errorf("decode pnpm lockfile %s: %w", lockPath, err)
+	}
+	importer, ok := lock.Importers["."]
+	if !ok || len(lock.Snapshots) == 0 {
+		return nil, nil // Legacy/minimal fixtures have no comparable snapshot contract.
+	}
+	imports := map[string]pnpmImporterDependency{}
+	for _, group := range []map[string]pnpmImporterDependency{importer.Dependencies, importer.DevDependencies, importer.OptionalDependencies} {
+		for name, dep := range group {
+			imports[name] = dep
+		}
+	}
+	var drift []string
+	for name, spec := range manifest {
+		if !strings.HasPrefix(spec, "file:") {
+			continue
+		}
+		dependency, ok := imports[name]
+		if !ok || !strings.HasPrefix(dependency.Version, "file:") {
+			continue
+		}
+		localRoot := filepath.Clean(filepath.Join(root, strings.TrimPrefix(spec, "file:")))
+		localManifest, err := readNodeManifestParts(filepath.Join(localRoot, "package.json"))
+		if err != nil {
+			// Not every file: package is a Vrooli workspace package. Only inspect
+			// local packages with a readable package manifest; other file links
+			// remain governed by the package manager's ordinary lock behavior.
+			if os.IsNotExist(err) {
+				continue
+			}
+			return nil, err
+		}
+		snapshot, found := pnpmLocalSnapshot(name, dependency.Version, lock.Snapshots)
+		if !found {
+			drift = append(drift, name)
+			continue
+		}
+		locked := map[string]struct{}{}
+		for depName := range snapshot.Dependencies {
+			locked[depName] = struct{}{}
+		}
+		for depName := range snapshot.OptionalDependencies {
+			locked[depName] = struct{}{}
+		}
+		// pnpm may materialize auto-installed peers in snapshot dependencies;
+		// peers are a separate manifest contract and are not runtime deps here.
+		for depName := range localManifest.PeerDependencies {
+			delete(locked, depName)
+		}
+		declared := map[string]struct{}{}
+		for _, group := range []map[string]string{localManifest.Dependencies, localManifest.OptionalDependencies} {
+			for depName := range group {
+				declared[depName] = struct{}{}
+			}
+		}
+		if !sameDependencyNames(declared, locked) {
+			drift = append(drift, name)
+		}
+	}
+	return uniqueStrings(drift), nil
+}
+
+type pnpmImporterDependency struct {
+	Specifier string `yaml:"specifier"`
+	Version   string `yaml:"version"`
+}
+
+func pnpmLocalSnapshot(name, version string, snapshots map[string]struct {
+	Dependencies         map[string]string `yaml:"dependencies"`
+	OptionalDependencies map[string]string `yaml:"optionalDependencies"`
+}) (struct {
+	Dependencies         map[string]string `yaml:"dependencies"`
+	OptionalDependencies map[string]string `yaml:"optionalDependencies"`
+}, bool) {
+	prefix := name + "@" + version
+	for key, snapshot := range snapshots {
+		if key == prefix || strings.HasPrefix(key, prefix+"(") {
+			return snapshot, true
+		}
+	}
+	return struct {
+		Dependencies         map[string]string `yaml:"dependencies"`
+		OptionalDependencies map[string]string `yaml:"optionalDependencies"`
+	}{}, false
+}
+
+func sameDependencyNames(left, right map[string]struct{}) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for name := range left {
+		if _, ok := right[name]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func readNodeManifest(path string) (map[string]string, error) {
+	parts, err := readNodeManifestParts(path)
+	if err != nil {
+		return nil, err
 	}
 	out := map[string]string{}
-	for _, group := range []map[string]string{raw.Dependencies, raw.DevDependencies, raw.OptionalDependencies, raw.PeerDependencies} {
+	for _, group := range []map[string]string{parts.Dependencies, parts.DevDependencies, parts.OptionalDependencies, parts.PeerDependencies} {
 		for name, spec := range group {
 			out[name] = spec
 		}
 	}
 	return out, nil
+}
+
+type nodeManifestParts struct {
+	Dependencies         map[string]string `json:"dependencies"`
+	DevDependencies      map[string]string `json:"devDependencies"`
+	OptionalDependencies map[string]string `json:"optionalDependencies"`
+	PeerDependencies     map[string]string `json:"peerDependencies"`
+}
+
+func readNodeManifestParts(path string) (nodeManifestParts, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nodeManifestParts{}, fmt.Errorf("read package manifest %s: %w", path, err)
+	}
+	var raw nodeManifestParts
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nodeManifestParts{}, fmt.Errorf("decode package manifest %s: %w", path, err)
+	}
+	return raw, nil
 }
 
 func readLockSpecifiers(manager, path string) (map[string]string, error) {

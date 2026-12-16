@@ -1,4 +1,4 @@
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { Download, Copy, Check, FileDown } from "lucide-react";
 import { useState, useCallback } from "react";
 import { getDownloadUrl } from "../../lib/api";
@@ -59,9 +59,9 @@ export function DownloadButtons({
   }
 
   return (
-    <div className="rounded-lg border border-slate-700 bg-slate-900/40 p-4 space-y-4">
+    <div className="rounded-lg border border-app-border bg-app-surface/40 p-4 space-y-4">
       {/* Platform selector tabs */}
-      <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-800/60 w-fit">
+      <div className="flex items-center gap-1 p-1 rounded-lg bg-app-surface-muted/60 w-fit">
         {availablePlatforms.map((platform) => (
           <button
             key={platform}
@@ -74,8 +74,8 @@ export function DownloadButtons({
               flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors
               ${
                 selectedPlatform === platform
-                  ? "bg-blue-600 text-white shadow-sm"
-                  : "text-slate-300 hover:text-white hover:bg-slate-700/60"
+                  ? "bg-[color:var(--color-primary-blue-600)] text-[color:var(--color-contrast-light)] shadow-sm"
+                  : "text-[color:var(--color-neutral-slate-300)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-slate-700)]/60"
               }
             `}
           >
@@ -96,11 +96,11 @@ export function DownloadButtons({
               onClick={() => {
                 handleDownload(selectedPlatform);
               }}
-            >
+             shape="square">
               <Download className="h-4 w-4" />
               Download {getPlatformName(selectedPlatform)} installer
             </Button>
-            <span className="text-sm text-slate-400">
+            <span className="text-sm text-app-muted-foreground">
               {formatBytes(selectedGroup.totalSizeBytes)}
               {selectedGroup.artifacts.length > 1 && (
                 <span className="ml-1">
@@ -111,8 +111,8 @@ export function DownloadButtons({
           </div>
 
           {/* File list */}
-          <div className="rounded border border-slate-800 bg-black/30 p-3 space-y-2">
-            <p className="text-xs font-medium text-slate-400 flex items-center gap-1.5">
+          <div className="rounded border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-contrast-dark)]/30 p-3 space-y-2">
+            <p className="text-xs font-medium text-app-muted-foreground flex items-center gap-1.5">
               <FileDown className="h-3 w-3" />
               Included files
             </p>
@@ -122,9 +122,9 @@ export function DownloadButtons({
                   key={artifact.absolute_path || artifact.file_name}
                   className="flex flex-wrap items-center gap-2 text-xs"
                 >
-                  <span className="text-slate-200">{artifact.file_name}</span>
+                  <span className="text-[color:var(--color-neutral-slate-200)]">{artifact.file_name}</span>
                   {artifact.size_bytes !== undefined && (
-                    <span className="text-slate-500">
+                    <span className="text-[color:var(--color-neutral-slate-500)]">
                       ({formatBytes(artifact.size_bytes)})
                     </span>
                   )}
@@ -137,9 +137,9 @@ export function DownloadButtons({
                       onClick={() => {
                         void handleCopyPath(artifact.relative_path);
                       }}
-                    >
+                     shape="square">
                       {copiedPath === artifact.relative_path ? (
-                        <Check className="h-3 w-3 text-green-400" />
+                        <Check className="h-3 w-3 text-[color:var(--color-success-green-400)]" />
                       ) : (
                         <Copy className="h-3 w-3" />
                       )}

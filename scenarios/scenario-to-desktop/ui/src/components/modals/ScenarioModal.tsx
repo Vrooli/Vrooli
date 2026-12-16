@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import { Clock, Search, X } from "lucide-react";
-import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
-import { Input } from "../ui/input";
+import { Clock, Search } from "lucide-react";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import type { ScenarioDesktopStatus } from "../scenario-inventory/types";
 
 const RECENTS_KEY = "scenario-to-desktop:recents";
@@ -119,124 +118,102 @@ export function ScenarioModal({
     onSelect(name);
   };
 
-  if (!open) return null;
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
+  return (
+    <ResponsiveDialog
+      open={open}
+      onClose={onClose}
+      title="Choose a scenario"
+      closeLabel="Close scenario chooser"
+      size="lg"
+      panelClassName="border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/90 text-[color:var(--color-neutral-slate-100)] shadow-xl"
+      contentClassName="space-y-5"
     >
-      <Card className="w-full max-w-5xl border-slate-800 bg-slate-950/90 shadow-xl max-h-[90vh] flex flex-col">
-        <CardHeader className="flex flex-row items-start justify-between gap-4">
-          <div className="space-y-1">
-            <CardTitle className="text-lg text-slate-100">
-              Choose a scenario
-            </CardTitle>
-            <p className="text-sm text-slate-400">
-              Search by name or slug. Recent scenarios are highlighted for
-              faster access.
-            </p>
-          </div>
+      <p className="-mt-3 text-sm text-app-muted-foreground">
+        Search by name or slug. Recent scenarios are highlighted for faster
+        access.
+      </p>
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[color:var(--color-neutral-slate-800)]/80 bg-[color:var(--color-neutral-slate-950)]/60 p-3">
+        <div className="flex flex-1 items-center gap-2 text-app-muted-foreground">
+          <Search className="h-4 w-4" />
+          <Input
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+            }}
+            placeholder="Search scenarios..."
+            aria-label="Search scenarios"
+            className="h-9 border-0 bg-transparent p-0 text-sm text-[color:var(--color-neutral-slate-100)] focus-visible:ring-0"
+          />
+        </div>
+        {normalized && !hasExactMatch && (
           <Button
             type="button"
-            variant="outline"
             size="sm"
-            onClick={onClose}
-            className="h-8 w-8 p-0"
-            aria-label="Close scenario chooser"
+            onClick={() => {
+              handleSelect(search.trim());
+            }}
+            shape="square"
           >
-            <X className="h-4 w-4" />
+            Use "{search.trim()}" slug
           </Button>
-        </CardHeader>
-        <CardContent className="space-y-5 overflow-y-auto">
-          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-800/80 bg-slate-950/60 p-3">
-            <div className="flex flex-1 items-center gap-2 text-slate-400">
-              <Search className="h-4 w-4" />
-              <Input
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value);
+        )}
+      </div>
+
+      {recentsData.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-app-muted-foreground">
+            <Clock className="h-3.5 w-3.5" />
+            Recents
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {recentsData.map((scenario) => (
+              <ScenarioCard
+                key={`recent-${scenario.name}`}
+                scenario={scenario}
+                selected={selectedScenarioName === scenario.name}
+                onSelect={() => {
+                  handleSelect(scenario.name);
                 }}
-                placeholder="Search scenarios..."
-                aria-label="Search scenarios"
-                className="h-9 border-0 bg-transparent p-0 text-sm text-slate-100 focus-visible:ring-0"
               />
-            </div>
-            {normalized && !hasExactMatch && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  handleSelect(search.trim());
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between text-xs uppercase tracking-wide text-app-muted-foreground">
+          <span>All scenarios</span>
+          {!loading && <span>{filteredScenarios.length} total</span>}
+        </div>
+        {loading ? (
+          <div className="rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/60 p-6 text-center text-sm text-app-muted-foreground">
+            Loading scenarios...
+          </div>
+        ) : filteredScenarios.length === 0 ? (
+          <div className="rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/60 p-6 text-center text-sm text-app-muted-foreground">
+            No scenarios match that search.
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredScenarios.map((scenario) => (
+              <ScenarioCard
+                key={scenario.name}
+                scenario={{
+                  name: scenario.name,
+                  displayName: scenario.display_name,
+                  hasDesktop: scenario.has_desktop,
+                  isKnown: true,
                 }}
-              >
-                Use "{search.trim()}" slug
-              </Button>
-            )}
+                selected={selectedScenarioName === scenario.name}
+                onSelect={() => {
+                  handleSelect(scenario.name);
+                }}
+              />
+            ))}
           </div>
-
-          {recentsData.length > 0 && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-slate-400">
-                <Clock className="h-3.5 w-3.5" />
-                Recents
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {recentsData.map((scenario) => (
-                  <ScenarioCard
-                    key={`recent-${scenario.name}`}
-                    scenario={scenario}
-                    selected={selectedScenarioName === scenario.name}
-                    onSelect={() => {
-                      handleSelect(scenario.name);
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="space-y-3">
-            <div className="flex items-center justify-between text-xs uppercase tracking-wide text-slate-400">
-              <span>All scenarios</span>
-              {!loading && <span>{filteredScenarios.length} total</span>}
-            </div>
-            {loading ? (
-              <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-6 text-center text-sm text-slate-400">
-                Loading scenarios...
-              </div>
-            ) : filteredScenarios.length === 0 ? (
-              <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-6 text-center text-sm text-slate-400">
-                No scenarios match that search.
-              </div>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredScenarios.map((scenario) => (
-                  <ScenarioCard
-                    key={scenario.name}
-                    scenario={{
-                      name: scenario.name,
-                      displayName: scenario.display_name,
-                      hasDesktop: scenario.has_desktop,
-                      isKnown: true,
-                    }}
-                    selected={selectedScenarioName === scenario.name}
-                    onSelect={() => {
-                      handleSelect(scenario.name);
-                    }}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-    </div>,
-    document.body,
+        )}
+      </div>
+    </ResponsiveDialog>
   );
 }
 
@@ -251,21 +228,21 @@ function ScenarioCard({ scenario, selected, onSelect }: ScenarioCardProps) {
     <button
       type="button"
       onClick={onSelect}
-      className={`rounded-lg border border-white/10 p-4 text-left transition-all hover:scale-[1.01] ${
+      className={`rounded-lg border border-[color:var(--color-contrast-light)]/10 p-4 text-left transition-all hover:scale-[1.01] ${
         selected
-          ? "bg-blue-900/20 shadow-[inset_0_0_0_2px_rgba(59,130,246,0.9)] shadow-blue-900/40"
-          : "bg-white/5 hover:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.35)]"
+          ? "bg-[color:var(--color-primary-blue-900)]/20 shadow-[inset_0_0_0_2px_rgba(59,130,246,0.9)] shadow-[color:var(--color-primary-blue-900)]/40"
+          : "bg-[color:var(--color-contrast-light)]/5 hover:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.35)]"
       }`}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-slate-100">
+          <p className="text-sm font-semibold text-[color:var(--color-neutral-slate-100)]">
             {scenario.displayName || scenario.name}
           </p>
-          <p className="text-xs text-slate-400">Slug: {scenario.name}</p>
+          <p className="text-xs text-app-muted-foreground">Slug: {scenario.name}</p>
         </div>
         {scenario.hasDesktop && (
-          <Badge variant="info" className="text-[10px]">
+          <Badge tone="info" className="text-[10px]">
             Desktop ready
           </Badge>
         )}

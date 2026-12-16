@@ -151,6 +151,7 @@ func ApplyPlaywrightConventions(cfg PlaywrightConfig, svc manifest.Service, env 
 		}
 	}
 	env["PLAYWRIGHT_BROWSERS_PATH"] = browserDir
+	env["BAS_SIDECAR_DRIVER_DIR"] = manifest.ResolvePath(cfg.BundlePath, svc.Env["BAS_SIDECAR_DRIVER_DIR"])
 	env["BROWSER_EXECUTABLE_PATH"] = resolved
 	return nil
 }
@@ -288,4 +289,44 @@ func ServiceUsesPlaywright(svc manifest.Service) bool {
 		}
 	}
 	return false
+}
+
+// ValidateBrowserPayload checks the transferred tree using the runtime's
+// executable, revision and hash checks. One browser tree serves one target.
+func ValidateBrowserPayload(root string, svc manifest.Service, targets []string) error {
+	for _, target := range targets {
+		if target != runtime.GOOS+"-"+runtime.GOARCH {
+			return fmt.Errorf("browser payload for %s cannot serve %s", browserPlatform(), target)
+		}
+	}
+	cfg := PlaywrightConfig{BundlePath: root, FS: infra.RealFileSystem{}, Ports: &ports.Manager{}}
+	env := make(map[string]string, len(svc.Env))
+	for key, value := range svc.Env {
+		env[key] = value
+	}
+	if env["PLAYWRIGHT_BROWSERS_PATH"] == "" {
+		return fmt.Errorf("missing packaged browser directory")
+	}
+	if err := ApplyPlaywrightConventions(cfg, svc, env); err != nil {
+		return err
+	}
+	for _, file := range []string{"dist/server.js", "node_modules/rebrowser-playwright/package.json"} {
+		path := filepath.Join(env["BAS_SIDECAR_DRIVER_DIR"], file)
+		resolved, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			return fmt.Errorf("packaged driver %s: %w", file, err)
+		}
+		base, err := filepath.EvalSymlinks(root)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(base, resolved)
+		if err != nil || !filepath.IsLocal(rel) {
+			return fmt.Errorf("packaged driver %s escapes bundle", file)
+		}
+		if info, err := os.Stat(resolved); err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+			return fmt.Errorf("invalid packaged driver %s", file)
+		}
+	}
+	return nil
 }

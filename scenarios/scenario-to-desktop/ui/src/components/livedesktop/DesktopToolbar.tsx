@@ -6,10 +6,10 @@ import { DesktopControlsMenu } from "./DesktopControlsMenu";
 import { MetricsBar } from "./MetricsBar";
 
 const STATUS_COLORS: Record<ConnectionStatus, string> = {
-  disconnected: "bg-slate-500",
-  connecting: "bg-amber-400 animate-pulse",
-  connected: "bg-emerald-400",
-  error: "bg-red-400",
+  disconnected: "bg-[color:var(--color-neutral-slate-500)]",
+  connecting: "bg-[color:var(--color-warning-amber-400)] animate-pulse",
+  connected: "bg-[color:var(--color-success-emerald-400)]",
+  error: "bg-app-danger",
 };
 
 interface DesktopToolbarProps {
@@ -49,14 +49,14 @@ export function DesktopToolbar({
   }, [fullscreenTargetRef]);
 
   return (
-    <div className="border-b border-slate-800 bg-slate-900/80 shrink-0">
+    <div className="border-b border-[color:var(--color-neutral-slate-800)] bg-app-surface/80 shrink-0">
       {/* Single compact bar: identity | status | actions | close */}
       <div className="flex items-center gap-2 px-3 py-1.5">
         {/* Left: scenario identity + connection status */}
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <Monitor className="h-3.5 w-3.5 text-blue-400 shrink-0" />
+          <Monitor className="h-3.5 w-3.5 text-app-primary shrink-0" />
           {scenarioName && (
-            <span className="text-xs font-medium text-slate-300 truncate">
+            <span className="text-xs font-medium text-[color:var(--color-neutral-slate-300)] truncate">
               {scenarioName}
             </span>
           )}
@@ -65,7 +65,7 @@ export function DesktopToolbar({
               className={`h-2 w-2 rounded-full ${STATUS_COLORS[connectionStatus]}`}
             />
             {activeSession && (
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-[color:var(--color-neutral-slate-500)]">
                 {activeSession.width}&times;{activeSession.height}
               </span>
             )}
@@ -81,7 +81,7 @@ export function DesktopToolbar({
           <button
             type="button"
             onClick={toggleFullscreen}
-            className="rounded p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition"
+            className="rounded p-1.5 text-app-muted-foreground hover:bg-app-surface-muted hover:text-[color:var(--color-neutral-slate-200)] transition"
             title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
             aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
           >
@@ -96,7 +96,7 @@ export function DesktopToolbar({
           <button
             type="button"
             onClick={() => void stopSession()}
-            className="rounded p-1.5 text-red-400 hover:bg-red-950/40 hover:text-red-300 transition"
+            className="rounded p-1.5 text-app-danger hover:bg-[color:var(--color-danger-red-950)]/40 hover:text-[color:var(--color-danger-red-300)] transition"
             title="Stop session"
             aria-label="Stop session"
           >
@@ -104,13 +104,13 @@ export function DesktopToolbar({
           </button>
 
           {/* Divider */}
-          <div className="w-px h-4 bg-slate-700 mx-0.5" />
+          <div className="w-px h-4 bg-[color:var(--color-neutral-slate-700)] mx-0.5" />
 
           {/* Close drawer */}
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition"
+            className="rounded p-1.5 text-app-muted-foreground hover:bg-app-surface-muted hover:text-[color:var(--color-neutral-slate-200)] transition"
             aria-label="Close"
           >
             <X className="h-3.5 w-3.5" />

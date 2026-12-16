@@ -94,3 +94,57 @@ func TestPipYTDLPApplyFailsClosedWithoutSurfaceOwnedEnvironment(t *testing.T) {
 		t.Fatalf("requirements changed before disk admission: %q, %v", got, err)
 	}
 }
+
+// The yt-dlp route follows the release the request names; the record's open
+// range decides admission, and the result carries no licence label.
+func TestPipYTDLPInstallFollowsTheApprovalRange(t *testing.T) {
+	cases := []struct {
+		requested, release, verdict string
+		installed                   bool
+	}{
+		{"2026.12.01", "2026.12.1", "approved", true},
+		{"2026.10.26", "2026.10.26", "approved", true},
+		{"2026.10.01", "2026.10.1", "out_of_range", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.requested, func(t *testing.T) {
+			repo := t.TempDir()
+			writeRegistry(t, repo, `{"records":[{"ecosystem":"pip","package_name":"yt-dlp","version_range":">=2026.10.26","range_policy":"minimum","state":"approved","rationale":"Free download for reference."}]}`)
+			apiRoot := filepath.Join(repo, "scenarios", "demo", "api")
+			if err := os.MkdirAll(apiRoot, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(apiRoot, "requirements.txt"), []byte("# research surface\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			installer := &recordingInstaller{}
+			h := withTestDiskAdmission(t, &connectHandler{scenariosDir: func() string { return filepath.Join(repo, "scenarios") }, installer: installer})
+			response, err := h.InstallDependency(context.Background(), connect.NewRequest(&governancev1.InstallDependencyRequest{
+				Scenario: "demo", Surface: "api", Ecosystem: "pip", PackageName: "yt-dlp", Version: tc.requested, ExactVersion: true, Apply: true,
+			}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			msg := response.Msg
+			if msg.GetVerdict() != tc.verdict || installer.called != tc.installed || msg.GetBlocked() == tc.installed {
+				t.Fatalf("verdict=%s installed=%t blocked=%t: %v", msg.GetVerdict(), installer.called, msg.GetBlocked(), msg)
+			}
+			if msg.GetPackageManager() != "pip-local-wheel" || !strings.Contains(msg.GetCommand(), filepath.Join(".sda-python-packages", "yt-dlp", tc.release)) {
+				t.Fatalf("request did not take the local wheel route for %s: %v", tc.release, msg)
+			}
+			if !tc.installed {
+				if !strings.Contains(strings.Join(msg.GetNextSteps(), " "), "outside the approved range >=2026.10.26") {
+					t.Fatalf("refusal does not name the approved range: %v", msg.GetNextSteps())
+				}
+				return
+			}
+			if got := installer.plan.Argv[len(installer.plan.Argv)-1]; got != "yt-dlp=="+tc.release {
+				t.Fatalf("installer received %q, want yt-dlp==%s", got, tc.release)
+			}
+			steps := strings.Join(msg.GetNextSteps(), " ")
+			if !strings.Contains(steps, "python3 -m yt_dlp") || strings.Contains(steps, "local-research-only") || strings.Contains(strings.ToLower(steps), "licen") {
+				t.Fatalf("next steps should say how to run yt-dlp and nothing about labels: %q", steps)
+			}
+		})
+	}
+}

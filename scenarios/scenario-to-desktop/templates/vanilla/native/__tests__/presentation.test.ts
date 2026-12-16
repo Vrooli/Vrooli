@@ -7,25 +7,51 @@ vi.mock('electron', () => ({
     ipcMain: { handle: (name: string, handler: (...args: any[]) => any) => mocks.handlers.set(name, handler), removeHandler: (name: string) => mocks.handlers.delete(name) },
     screen: { getDisplayMatching: () => ({ workArea: mocks.display }), on: (name: string, fn: (...args: any[]) => void) => mocks.listeners.set(name, fn), removeListener: (name: string) => mocks.listeners.delete(name) },
 }));
+vi.mock('../applications', () => ({ launchApplication: vi.fn() }));
+import { launchApplication } from '../applications';
 import { installPresentation, type ActivationCapture } from '../presentation';
 import { WindowStateManager } from '../../window-state/manager';
 import type { IManagedWindow, WindowState } from '../../window-state/types';
 describe('presentation shell', () => {
     beforeEach(() => { mocks.quit.mockClear(); mocks.register.mockReset().mockImplementation((_key: string, callback: () => void) => { mocks.activate = callback; return true; }); mocks.unregister.mockClear(); mocks.handlers.clear(); mocks.listeners.clear(); mocks.display = { x: 0, y: 0, width: 1920, height: 1080 }; });
-    function setup(enabled = true, shortcut = false, capture?: ActivationCapture) {
+    function setup(enabled = true, shortcut = false, capture?: ActivationCapture, deferLoad = false, launch = false) {
+        let finishLoad = () => {};
         let bounds = { x: 200, y: 100, width: 1000, height: 800 };
         let close = () => {};
         const events = new Map<string, (...args: any[]) => void>();
-        const webContents = { mainFrame: {}, send: vi.fn(), getURL: () => "https://app.example/chat", on: (_name: string, fn: () => void) => { fn(); }, loadURL: vi.fn(), reload: vi.fn() };
-        const window = { webContents, on: (name: string, fn: (...args: any[]) => void) => { events.set(name, fn); }, removeListener: (name: string) => { events.delete(name); }, getBounds: () => bounds, getNormalBounds: () => bounds,
+        const webContents = { mainFrame: {}, send: vi.fn(), getURL: () => "https://app.example/chat", on: (_name: string, fn: () => void) => { if (deferLoad && _name === "did-finish-load") finishLoad = fn; else fn(); }, loadURL: vi.fn(), reload: vi.fn() };
+        const window = { isFocused: () => true, webContents, on: (name: string, fn: (...args: any[]) => void) => { events.set(name, fn); }, removeListener: (name: string) => { events.delete(name); }, getBounds: () => bounds, getNormalBounds: () => bounds,
             setBounds: (value: typeof bounds) => { bounds = value; }, getMinimumSize: () => [400, 300],
             isMenuBarVisible: () => true, setMenuBarVisibility: vi.fn(), isResizable: () => true, isAlwaysOnTop: () => false, isDestroyed: () => false,
             maximize: vi.fn(), unmaximize: vi.fn(), isMinimized: () => false, restore: vi.fn(), hide: vi.fn(), show: vi.fn(), focus: vi.fn(), isFullScreen: () => false, isMaximized: () => false, setMinimumSize: vi.fn(), setResizable: vi.fn(),
             setAlwaysOnTop: vi.fn(), once: (_name: string, fn: () => void) => { close = fn; } };
-        const presentation = installPresentation(window as unknown as BrowserWindow, enabled ? { version: capture ? 3 : shortcut ? 2 : 1, module: 'presentation', permissions: capture ? ['window.presentation', 'global-shortcut', 'desktop.context'] : shortcut ? ['window.presentation', 'global-shortcut'] : ['window.presentation'], ...(shortcut ? { activation_shortcut: 'CommandOrControl+Shift+Space' } : {}) } : null, capture);
+        const presentation = installPresentation(window as unknown as BrowserWindow, enabled ? { version: launch ? 4 : capture ? 3 : shortcut ? 2 : 1, module: 'presentation', permissions: launch ? ['window.presentation', 'global-shortcut', 'desktop.context', 'desktop.launch'] : capture ? ['window.presentation', 'global-shortcut', 'desktop.context'] : shortcut ? ['window.presentation', 'global-shortcut'] : ['window.presentation'], ...(shortcut ? { activation_shortcut: 'CommandOrControl+Shift+Space' } : {}) } : null, capture);
         const event = { sender: webContents, senderFrame: webContents.mainFrame };
-        return { window, event, events, presentation, close: () => close(), set: (mode: unknown) => mocks.handlers.get('native:presentation:set')!(event, mode) };
+        return { window, event, events, presentation, finishLoad, close: () => close(), set: (mode: unknown) => mocks.handlers.get('native:presentation:set')!(event, mode) };
     }
+    it('limits installed app launches to the focused main frame with explicit launch permission', async () => {
+        const key = 'native:presentation:launch';
+        setup(true, true);
+        expect(mocks.handlers.has(key)).toBe(false);
+        const { event, window, close } = setup(true, true, undefined, false, true);
+        const launch = mocks.handlers.get(key)!;
+        await expect(launch({ ...event, senderFrame: {} }, 'notes')).rejects.toThrow('main frame');
+        for (const name of ['../notes', 'notes --foo', 'https://example.org', 'A', '', 'x'.repeat(97), {}]) {
+            expect(await launch(event, name)).toBe('unavailable');
+        }
+        window.isFocused = () => false;
+        expect(await launch(event, 'notes')).toBe('unavailable');
+        expect(launchApplication).not.toHaveBeenCalled();
+        window.isFocused = () => true;
+        vi.mocked(launchApplication).mockResolvedValueOnce('accepted').mockRejectedValueOnce(new Error());
+        const first = launch(event, 'notes');
+        expect(await launch(event, 'notes')).toBe('unavailable');
+        expect(await first).toBe('accepted');
+        expect(await launch(event, 'notes')).toBe('uncertain');
+        expect(launchApplication).toHaveBeenCalledTimes(2);
+        close();
+        expect(mocks.handlers.has(key)).toBe(false);
+    });
     it.each(['pill', 'palette'])('restarts expanded after closing %s without saving compact bounds', async compact => {
         const { window, set, events, presentation } = setup();
         let saved: WindowState | null = null;
@@ -164,6 +190,28 @@ describe('presentation shell', () => {
         expect(window.webContents.reload).not.toHaveBeenCalled();
         close(); expect(mocks.unregister).toHaveBeenCalledWith('CommandOrControl+Shift+Space');
     });
+    it.each([100, 6000])('coalesces startup shortcuts and expires stale requests after %i ms', delay => {
+        vi.useFakeTimers();
+        try {
+            const { window, finishLoad } = setup(true, true, undefined, true);
+            mocks.activate();
+            mocks.activate();
+            expect(window.focus).not.toHaveBeenCalled();
+            vi.advanceTimersByTime(delay);
+            finishLoad();
+            finishLoad();
+            expect(window.webContents.send.mock.calls.filter(([name]) => name === 'native:presentation:activated')).toHaveLength(delay < 5000 ? 1 : 0);
+        } finally { vi.useRealTimers(); }
+    });
+    it('only signals explicit shortcut presses, including repeated presses in palette', () => {
+        const { window, presentation } = setup(true, true);
+        presentation?.reveal('palette');
+        const events = () => window.webContents.send.mock.calls.filter(([name]) => name === 'native:presentation:activated');
+        expect(events()).toHaveLength(0);
+        mocks.activate();
+        mocks.activate();
+        expect(events()).toHaveLength(2);
+    });
     it('reports a refused shortcut without stealing or unregistering another binding', () => {
         mocks.register.mockReturnValue(false);
         const { event, set, close } = setup(true, true);
@@ -240,6 +288,7 @@ describe('presentation shell', () => {
         const { window, event } = setup(true, true, { capture });
         mocks.activate(); mocks.activate();
         expect(capture).toHaveBeenCalledOnce(); expect(window.focus).not.toHaveBeenCalled();
+        expect(window.webContents.send).not.toHaveBeenCalledWith('native:presentation:activated');
         resolve({ contextId: '59a6140b-a9cd-43d5-992b-2506b0177424', expiresAt: Date.now()+20000 });
         await new Promise(done => setTimeout(done, 0));
         expect(window.focus).toHaveBeenCalledOnce();
@@ -254,6 +303,7 @@ describe('presentation shell', () => {
             mocks.activate();
             await vi.advanceTimersByTimeAsync(750);
             expect(window.focus).toHaveBeenCalledOnce(); expect(signal.aborted).toBe(true);
+            expect(window.webContents.send).toHaveBeenCalledWith('native:presentation:activated');
             resolve({ contextId: '59a6140b-a9cd-43d5-992b-2506b0177424', expiresAt: Date.now()+20000 });
             await vi.advanceTimersByTimeAsync(0);
             expect(window.focus).toHaveBeenCalledOnce();

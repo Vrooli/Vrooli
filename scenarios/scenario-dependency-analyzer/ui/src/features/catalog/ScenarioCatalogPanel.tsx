@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
-import { Button } from "../../components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import type { ScenarioSummary } from "../../types";
 
 interface ScenarioCatalogPanelProps {
@@ -28,7 +28,7 @@ export function ScenarioCatalogPanel({ scenarios, selected, loading, onSelect, o
     <Card className="glass border border-border/40">
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="text-base">Scenario Catalog</CardTitle>
-        <Button variant="ghost" size="icon" onClick={onRefresh} disabled={loading} aria-label="Refresh scenario list">
+        <Button variant="ghost" size="icon" onClick={onRefresh} disabled={loading} aria-label="Refresh scenario list" shape="square">
           <RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
         </Button>
       </CardHeader>

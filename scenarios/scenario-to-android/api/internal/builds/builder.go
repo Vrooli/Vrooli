@@ -241,9 +241,19 @@ func (b Builder) prepareProject(ctx context.Context, request deliveryramp.BuildR
 	if err != nil {
 		return GeneratedProject{}, projectConfig{}, fmt.Errorf("fingerprint Android web bundle: %w", err)
 	}
-	digest := sha256.Sum256([]byte(request.SourceRef + "\x00" + bundleDigest + "\x00" + config.PackageName + "\x00" + strconv.Itoa(config.TargetSDK) + "\x00" + config.BrandID + "\x00" + config.Primary))
+	channel, err := deliveryramp.MobileDistribution(request.Parameters["distribution"], "google-play")
+	if err != nil {
+		return GeneratedProject{}, projectConfig{}, err
+	}
+	digest := sha256.Sum256([]byte(channel + "\x00" + request.SourceRef + "\x00" + bundleDigest + "\x00" + config.PackageName + "\x00" + strconv.Itoa(config.TargetSDK) + "\x00" + config.BrandID + "\x00" + config.Primary))
 	projectRoot := filepath.Join(root, hex.EncodeToString(digest[:8]))
 	if err := renderProject(projectRoot, request.SourceRef, config); err != nil {
+		return GeneratedProject{}, projectConfig{}, err
+	}
+	if err := deliveryramp.StampMobileDistribution(filepath.Join(projectRoot, "app/src/main/assets/public"), channel); err != nil {
+		return GeneratedProject{}, projectConfig{}, err
+	}
+	if err := deliveryramp.StampMobileDistribution(filepath.Join(projectRoot, "web"), channel); err != nil {
 		return GeneratedProject{}, projectConfig{}, err
 	}
 	return GeneratedProject{ProjectPath: projectRoot, SourceRef: request.SourceRef, PackageName: config.PackageName, AppName: config.AppName, TargetSDK: config.TargetSDK, BrandID: config.BrandID, BrandName: config.BrandName, BrandSource: config.BrandSource, GeneratedAt: b.now()}, config, nil

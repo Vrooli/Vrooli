@@ -1,5 +1,8 @@
 import { contextBridge, ipcRenderer } from "electron";
 
+// Store-safe renderer hint; no Node or IPC surface is exposed for this value.
+contextBridge.exposeInMainWorld("__VROOLI_DISTRIBUTION__", "{{DISTRIBUTION_CHANNEL}}");
+
 // The packaged-launch producer receives renderer-owned readiness marks without
 // exposing an additional page API. A scenario may declare
 // performance.mark("app-interactive"); otherwise the bounded fallback waits
@@ -827,7 +830,8 @@ console.log('[Desktop API] Available features:', {
 });
 
 // This narrow bridge never accepts native code, paths, channel names or credentials.
-if (JSON.parse("{{NATIVE_EXTENSION_CONFIG}}")) {
+const presentationExtension = JSON.parse("{{NATIVE_EXTENSION_CONFIG}}");
+if (presentationExtension) {
     const ready = new Promise<void>(resolve => {
         ipcRenderer.once("native:presentation:ready", () => resolve());
     });
@@ -839,7 +843,31 @@ if (JSON.parse("{{NATIVE_EXTENSION_CONFIG}}")) {
             })]);
         } finally { if (timer) clearTimeout(timer); }
     };
+    // The first shortcut may arrive before React mounts. Coalesce startup
+    // presses and expire them so a later remount cannot unexpectedly listen.
+    const shortcutListeners = new Set<() => void>();
+    let pendingUntil = 0;
+    ipcRenderer.on("native:presentation:activated", () => {
+        if (!shortcutListeners.size) pendingUntil = Date.now() + 5000;
+        else { pendingUntil = 0; shortcutListeners.forEach(listener => listener()); }
+    });
     contextBridge.exposeInMainWorld("desktopPresentation", {
+        ...(presentationExtension.version === 4 ? {
+            launchApplication: async (name: string) => {
+                await awaitReady();
+                return ipcRenderer.invoke("native:presentation:launch", name);
+            },
+        } : {}),
+        onShortcut: (listener: () => void) => {
+            shortcutListeners.add(listener);
+            queueMicrotask(() => {
+                if (shortcutListeners.has(listener) && pendingUntil > Date.now()) {
+                    pendingUntil = 0;
+                    listener();
+                }
+            });
+            return () => { shortcutListeners.delete(listener); };
+        },
         onQuit: (listener: (id: number) => void) => {
             let disposed = false;
             const receive = (_event: Electron.IpcRendererEvent, id: number) => { if (!disposed) listener(id); };

@@ -31,9 +31,9 @@ import {
   parseTimestamp,
 } from "../../../lib/preflight-utils";
 import { presentPreflight } from "../../../lib/preflightPresentation";
-import { Button } from "../../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../../../consts/selectors";
-import { Checkbox } from "../../ui/checkbox";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 import type { StageResult } from "@vrooli/proto-types/scenario-to-desktop/v1/pipeline/types_pb";
 import type { ResourceDeploymentPlan } from "@vrooli/proto-types/scenario-to-desktop/v1/pipeline/types_pb";
 import { StageStatus } from "@vrooli/proto-types/scenario-to-desktop/v1/shared/common_pb";
@@ -425,16 +425,16 @@ export const PreflightSection = forwardRef<
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-slate-100">
+            <p className="text-sm font-semibold text-[color:var(--color-neutral-slate-100)]">
               Preflight validation
             </p>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-app-muted-foreground">
               Validates the bundle manifest + staged assets by running the
               bundled runtime (no desktop wrapper needed).
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-full border border-slate-800/70 bg-slate-950/60 p-1 text-[11px]">
+            <div className="flex items-center gap-1 rounded-full border border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/60 p-1 text-[11px]">
               <Button
                 type="button"
                 size="sm"
@@ -444,7 +444,7 @@ export const PreflightSection = forwardRef<
                 }}
                 aria-label="Show preflight summary"
                 className="h-10 w-10 p-0"
-              >
+               shape="square">
                 <LayoutList className="h-4 w-4" />
               </Button>
               <Button
@@ -456,7 +456,7 @@ export const PreflightSection = forwardRef<
                 }}
                 aria-label="Show preflight JSON"
                 className="h-10 w-10 p-0"
-              >
+               shape="square">
                 <Braces className="h-4 w-4" />
               </Button>
             </div>
@@ -470,7 +470,7 @@ export const PreflightSection = forwardRef<
               disabled={preflightPending || !bundleManifestPath.trim()}
               className="gap-2"
               data-testid={selectors.generator.preflightRun}
-            >
+             shape="square">
               {preflightPending ? "Running..." : "Run preflight"}
             </Button>
             {preflightPending && (
@@ -481,7 +481,7 @@ export const PreflightSection = forwardRef<
                 onClick={() => {
                   void cancelPipeline();
                 }}
-              >
+               shape="square">
                 Cancel
               </Button>
             )}
@@ -490,14 +490,14 @@ export const PreflightSection = forwardRef<
 
         {/* Warnings */}
         {!bundleManifestPath.trim() && (
-          <p className="text-xs text-amber-200">
+          <p className="text-xs text-[color:var(--color-warning-amber-200)]">
             Configure the bundle manifest path in the Configuration section
             above to enable preflight checks.
           </p>
         )}
 
         {preflightError && (
-          <div className="rounded-md border border-red-800 bg-red-950/40 p-3 text-sm text-red-200">
+          <div className="rounded-md border border-[color:var(--color-danger-red-800)] bg-[color:var(--color-danger-red-950)]/40 p-3 text-sm text-[color:var(--color-danger-red-200)]">
             {preflightError}
           </div>
         )}
@@ -506,32 +506,32 @@ export const PreflightSection = forwardRef<
         {viewMode === "summary" && (
           <div className="space-y-4">
             {/* Bundle Context */}
-            <div className="rounded-md border border-slate-800 bg-slate-950/40 p-3 text-xs text-slate-200 space-y-2">
-              <p className="font-semibold text-slate-100">Bundle context</p>
-              <div className="space-y-1 text-[11px] text-slate-300">
+            <div className="rounded-md border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/40 p-3 text-xs text-[color:var(--color-neutral-slate-200)] space-y-2">
+              <p className="font-semibold text-[color:var(--color-neutral-slate-100)]">Bundle context</p>
+              <div className="space-y-1 text-[11px] text-[color:var(--color-neutral-slate-300)]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-slate-400">Manifest</span>
-                  <span className="text-slate-200">
+                  <span className="text-app-muted-foreground">Manifest</span>
+                  <span className="text-[color:var(--color-neutral-slate-200)]">
                     {bundleManifestPath.trim() || "Not set"}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-slate-400">Bundle root</span>
-                  <span className="text-slate-200">
+                  <span className="text-app-muted-foreground">Bundle root</span>
+                  <span className="text-[color:var(--color-neutral-slate-200)]">
                     {bundleRootPreview || "Unknown"}
                   </span>
                 </div>
               </div>
               {likelyRootMismatch && (
-                <p className="text-[11px] text-amber-200">
+                <p className="text-[11px] text-[color:var(--color-warning-amber-200)]">
                   Missing artifacts detected. If your bundle assets live
                   elsewhere, re-export the bundle so the manifest and staged
                   files sit in the same directory.
                 </p>
               )}
               {preflightErrors.length > 0 && (
-                <div className="rounded-md border border-amber-800/60 bg-amber-950/20 p-2 text-[11px] text-amber-100">
-                  <p className="font-semibold text-amber-100">
+                <div className="rounded-md border border-[color:var(--color-warning-amber-800)]/60 bg-[color:var(--color-warning-amber-950)]/20 p-2 text-[11px] text-[color:var(--color-warning-amber-100)]">
+                  <p className="font-semibold text-[color:var(--color-warning-amber-100)]">
                     Preflight warnings
                   </p>
                   <ul className="mt-1 space-y-1">
@@ -547,16 +547,16 @@ export const PreflightSection = forwardRef<
             {runtimeInfo && <RuntimeInfoPanel runtimeInfo={runtimeInfo} />}
 
             {deploymentPlan && (
-              <div className="rounded-md border border-slate-800 bg-slate-950/40 p-3 text-xs text-slate-200">
+              <div className="rounded-md border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/40 p-3 text-xs text-[color:var(--color-neutral-slate-200)]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-semibold text-slate-100">
+                  <p className="font-semibold text-[color:var(--color-neutral-slate-100)]">
                     Target deployment eligibility
                   </p>
                   <span
                     className={
                       deploymentPlan.promotable
-                        ? "text-emerald-200"
-                        : "text-amber-200"
+                        ? "text-[color:var(--color-success-emerald-200)]"
+                        : "text-[color:var(--color-warning-amber-200)]"
                     }
                   >
                     {deploymentPlan.promotable
@@ -564,7 +564,7 @@ export const PreflightSection = forwardRef<
                       : "Non-promotable"}
                   </span>
                 </div>
-                <p className="mt-1 text-[11px] text-slate-400">
+                <p className="mt-1 text-[11px] text-app-muted-foreground">
                   This is the resolved resource substrate for the selected
                   target. Unsupported resources remain recorded here, but make
                   the resulting bundle non-promotable.
@@ -573,17 +573,17 @@ export const PreflightSection = forwardRef<
                   {deploymentPlan.resources.map((resource) => (
                     <div
                       key={`${resource.requestedResource}-${resource.os}-${resource.architecture}`}
-                      className="rounded border border-slate-800/70 bg-slate-950/70 p-2 text-[11px]"
+                      className="rounded border border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/70 p-2 text-[11px]"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-medium text-slate-100">
+                        <span className="font-medium text-[color:var(--color-neutral-slate-100)]">
                           {resource.requestedResource || resource.resource}
                         </span>
                         <span
                           className={
                             resource.eligibility === "eligible"
-                              ? "text-emerald-200"
-                              : "text-amber-200"
+                              ? "text-[color:var(--color-success-emerald-200)]"
+                              : "text-[color:var(--color-warning-amber-200)]"
                           }
                         >
                           {resource.eligibility ||
@@ -591,18 +591,18 @@ export const PreflightSection = forwardRef<
                             "unknown"}
                         </span>
                       </div>
-                      <p className="mt-1 text-slate-400">
+                      <p className="mt-1 text-app-muted-foreground">
                         {resource.os}/{resource.architecture} · bundling:{" "}
                         {resource.bundling || "unspecified"} · privilege:{" "}
                         {resource.privilege || "unspecified"}
                       </p>
                       {resource.eligibilityReason && (
-                        <p className="mt-1 text-amber-100">
+                        <p className="mt-1 text-[color:var(--color-warning-amber-100)]">
                           {resource.eligibilityReason}
                         </p>
                       )}
                       {resource.requires.length > 0 && (
-                        <p className="mt-1 text-slate-300">
+                        <p className="mt-1 text-[color:var(--color-neutral-slate-300)]">
                           Requires: {resource.requires.join(", ")}
                         </p>
                       )}
@@ -610,8 +610,8 @@ export const PreflightSection = forwardRef<
                   ))}
                 </div>
                 {deploymentPlan.hostRequirements.length > 0 && (
-                  <div className="mt-3 border-t border-slate-800 pt-3">
-                    <p className="font-medium text-slate-100">
+                  <div className="mt-3 border-t border-[color:var(--color-neutral-slate-800)] pt-3">
+                    <p className="font-medium text-[color:var(--color-neutral-slate-100)]">
                       Host requirements
                     </p>
                     <div className="mt-2 space-y-2">
@@ -619,28 +619,28 @@ export const PreflightSection = forwardRef<
                         (requirement) => (
                           <div
                             key={`${requirement.kind}-${requirement.name}-${requirement.os}`}
-                            className="rounded border border-slate-800/70 bg-slate-950/70 p-2 text-[11px]"
+                            className="rounded border border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/70 p-2 text-[11px]"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-medium text-slate-100">
+                              <span className="font-medium text-[color:var(--color-neutral-slate-100)]">
                                 {requirement.kind}: {requirement.name}
                               </span>
                               <span
                                 className={
                                   requirement.verdict === "eligible"
-                                    ? "text-emerald-200"
-                                    : "text-amber-200"
+                                    ? "text-[color:var(--color-success-emerald-200)]"
+                                    : "text-[color:var(--color-warning-amber-200)]"
                                 }
                               >
                                 {requirement.verdict}
                               </span>
                             </div>
-                            <p className="mt-1 text-slate-400">
+                            <p className="mt-1 text-app-muted-foreground">
                               {requirement.os} · bundling:{" "}
                               {requirement.bundling} · privilege:{" "}
                               {requirement.privilege}
                             </p>
-                            <p className="mt-1 text-amber-100">
+                            <p className="mt-1 text-[color:var(--color-warning-amber-100)]">
                               {requirement.reason}
                             </p>
                           </div>
@@ -655,29 +655,29 @@ export const PreflightSection = forwardRef<
             {/* Steps */}
             <div className="space-y-3">
               {/* Step 1: Validation */}
-              <div className="rounded-md border border-slate-800 bg-slate-950/40 p-3 space-y-3">
+              <div className="rounded-md border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/40 p-3 space-y-3">
                 <PreflightStepHeader
                   index={1}
                   title="Load bundle + validate"
                   subtitle="Manifest structure and staged binaries/assets"
                   status={resolvedValidationStatus}
                 />
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-app-muted-foreground">
                   Confirms the manifest is valid and staged files exist with
                   matching checksums.
                 </p>
                 {resolveJobStepDetail("validation") && (
-                  <p className="text-[11px] text-slate-300">
+                  <p className="text-[11px] text-[color:var(--color-neutral-slate-300)]">
                     {resolveJobStepDetail("validation")}
                   </p>
                 )}
                 {validation?.valid && !preflightError && (
-                  <p className="text-[11px] text-slate-300">
+                  <p className="text-[11px] text-[color:var(--color-neutral-slate-300)]">
                     No validation issues detected.
                   </p>
                 )}
                 {preflightError && !validation && (
-                  <p className="text-[11px] text-red-200">
+                  <p className="text-[11px] text-[color:var(--color-danger-red-200)]">
                     Validation did not complete. Review the error above and
                     re-run preflight.
                   </p>
@@ -692,7 +692,7 @@ export const PreflightSection = forwardRef<
               </div>
 
               {/* Step 2: Secrets */}
-              <div className="rounded-md border border-slate-800 bg-slate-950/40 p-3 space-y-3">
+              <div className="rounded-md border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/40 p-3 space-y-3">
                 <PreflightStepHeader
                   index={2}
                   title="Apply secrets"
@@ -700,22 +700,22 @@ export const PreflightSection = forwardRef<
                   status={resolvedSecretsStatus}
                 />
                 {!hasRun && (
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-app-muted-foreground">
                     Run preflight to detect required secrets.
                   </p>
                 )}
                 {resolveJobStepDetail("secrets") && (
-                  <p className="text-[11px] text-slate-300">
+                  <p className="text-[11px] text-[color:var(--color-neutral-slate-300)]">
                     {resolveJobStepDetail("secrets")}
                   </p>
                 )}
                 {preflightError && (
-                  <p className="text-[11px] text-red-200">
+                  <p className="text-[11px] text-[color:var(--color-danger-red-200)]">
                     Secrets were not checked because preflight failed.
                   </p>
                 )}
                 {hasRun && !preflightError && missingSecrets.length === 0 && (
-                  <p className="text-[11px] text-slate-300">
+                  <p className="text-[11px] text-[color:var(--color-neutral-slate-300)]">
                     All required secrets are present for this run.
                   </p>
                 )}
@@ -732,7 +732,7 @@ export const PreflightSection = forwardRef<
               </div>
 
               {/* Step 3: Runtime */}
-              <div className="rounded-md border border-slate-800 bg-slate-950/40 p-3 space-y-3">
+              <div className="rounded-md border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/40 p-3 space-y-3">
                 <PreflightStepHeader
                   index={3}
                   title="Start runtime control API"
@@ -740,28 +740,28 @@ export const PreflightSection = forwardRef<
                   status={resolvedRuntimeStatus}
                 />
                 {preflightPending && (
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-app-muted-foreground">
                     Starting the runtime supervisor and waiting for the control
                     API.
                   </p>
                 )}
                 {resolveJobStepDetail("runtime") && (
-                  <p className="text-[11px] text-slate-300">
+                  <p className="text-[11px] text-[color:var(--color-neutral-slate-300)]">
                     {resolveJobStepDetail("runtime")}
                   </p>
                 )}
                 {!preflightPending && preflightResult && (
-                  <p className="text-[11px] text-slate-300">
+                  <p className="text-[11px] text-[color:var(--color-neutral-slate-300)]">
                     Control API is responding. Runtime supervisor initialized.
                   </p>
                 )}
                 {!preflightPending && !preflightResult && !preflightError && (
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-app-muted-foreground">
                     Run preflight to boot the runtime supervisor.
                   </p>
                 )}
                 {preflightError && (
-                  <p className="text-[11px] text-red-200">
+                  <p className="text-[11px] text-[color:var(--color-danger-red-200)]">
                     Control API failed to start. Review the error above.
                   </p>
                 )}
@@ -769,7 +769,7 @@ export const PreflightSection = forwardRef<
               </div>
 
               {/* Step 4: Services */}
-              <div className="rounded-md border border-slate-800 bg-slate-950/40 p-3 space-y-3">
+              <div className="rounded-md border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/40 p-3 space-y-3">
                 <PreflightStepHeader
                   index={4}
                   title="Services ready"
@@ -778,13 +778,13 @@ export const PreflightSection = forwardRef<
                 />
                 {readiness && readinessDetails.length > 0 && (
                   <details
-                    className="rounded-md border border-slate-800/70 bg-slate-950/70 p-3 text-xs text-slate-200"
+                    className="rounded-md border border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/70 p-3 text-xs text-[color:var(--color-neutral-slate-200)]"
                     open={!readiness.ready}
                   >
-                    <summary className="cursor-pointer text-xs font-semibold text-slate-100">
+                    <summary className="cursor-pointer text-xs font-semibold text-[color:var(--color-neutral-slate-100)]">
                       Readiness details
                     </summary>
-                    <p className="mt-1 text-[11px] text-slate-400">
+                    <p className="mt-1 text-[11px] text-app-muted-foreground">
                       Snapshot{" "}
                       {snapshotLabel
                         ? `at ${snapshotLabel}`
@@ -803,7 +803,7 @@ export const PreflightSection = forwardRef<
                       tick={tick}
                     />
                     {!readiness.ready && (
-                      <p className="mt-2 text-[11px] text-slate-300">
+                      <p className="mt-2 text-[11px] text-[color:var(--color-neutral-slate-300)]">
                         Readiness is a snapshot from preflight. Services shut
                         down after this run, so re-run to refresh status or
                         inspect log tails for why a service is waiting.
@@ -812,13 +812,13 @@ export const PreflightSection = forwardRef<
                   </details>
                 )}
                 {(!readiness || readinessDetails.length === 0) && (
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-app-muted-foreground">
                     No service readiness details yet. Re-run preflight or verify
                     the bundle defines services for this target.
                   </p>
                 )}
                 {resolveJobStepDetail("services") && (
-                  <p className="text-[11px] text-slate-300">
+                  <p className="text-[11px] text-[color:var(--color-neutral-slate-300)]">
                     {resolveJobStepDetail("services")}
                   </p>
                 )}
@@ -826,7 +826,7 @@ export const PreflightSection = forwardRef<
               </div>
 
               {/* Step 5: Diagnostics */}
-              <div className="rounded-md border border-slate-800 bg-slate-950/40 p-3 space-y-3">
+              <div className="rounded-md border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/40 p-3 space-y-3">
                 <PreflightStepHeader
                   index={5}
                   title="Diagnostics"
@@ -834,17 +834,17 @@ export const PreflightSection = forwardRef<
                   status={resolvedDiagnosticsStatus}
                 />
                 {!hasRun && (
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-app-muted-foreground">
                     Run preflight to collect diagnostics.
                   </p>
                 )}
                 {resolveJobStepDetail("diagnostics") && (
-                  <p className="text-[11px] text-slate-300">
+                  <p className="text-[11px] text-[color:var(--color-neutral-slate-300)]">
                     {resolveJobStepDetail("diagnostics")}
                   </p>
                 )}
                 {hasRun && !diagnosticsAvailable && (
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-app-muted-foreground">
                     No diagnostics reported yet.
                   </p>
                 )}
@@ -865,7 +865,7 @@ export const PreflightSection = forwardRef<
 
             {/* Override */}
             {!preflightOk && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-800 bg-amber-950/20 p-3 text-xs text-amber-100">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[color:var(--color-warning-amber-800)] bg-[color:var(--color-warning-amber-950)]/20 p-3 text-xs text-[color:var(--color-warning-amber-100)]">
                 <span>Override preflight and allow generation anyway.</span>
                 <Checkbox
                   checked={preflightOverride}
@@ -881,9 +881,9 @@ export const PreflightSection = forwardRef<
 
         {/* JSON View */}
         {viewMode === "json" && (
-          <div className="rounded-md border border-slate-800 bg-slate-950/60 p-3 space-y-2">
+          <div className="rounded-md border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/60 p-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-slate-200">
+              <p className="text-xs font-semibold text-[color:var(--color-neutral-slate-200)]">
                 Preflight JSON
               </p>
               <div className="flex items-center gap-2">
@@ -897,7 +897,7 @@ export const PreflightSection = forwardRef<
                   disabled={!preflightResult && !preflightError}
                   aria-label="Copy preflight JSON"
                   className="h-10 w-10 p-0"
-                >
+                 shape="square">
                   <Copy className="h-4 w-4" />
                 </Button>
                 <Button
@@ -908,22 +908,22 @@ export const PreflightSection = forwardRef<
                   disabled={!preflightResult && !preflightError}
                   aria-label="Download preflight JSON"
                   className="h-10 w-10 p-0"
-                >
+                 shape="square">
                   <Download className="h-4 w-4" />
                 </Button>
               </div>
             </div>
-            <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-md border border-slate-800/70 bg-slate-950/80 p-3 text-[11px] text-slate-200">
+            <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-md border border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/80 p-3 text-[11px] text-[color:var(--color-neutral-slate-200)]">
               {JSON.stringify(preflightPayload, null, 2)}
             </pre>
             {copyStatus !== "idle" && (
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-app-muted-foreground">
                 {copyStatus === "copied"
                   ? "Copied to clipboard."
                   : "Copy failed."}
               </p>
             )}
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-app-muted-foreground">
               Use this view to share the full preflight snapshot with an agent
               or teammate.
             </p>

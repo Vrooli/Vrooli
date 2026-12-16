@@ -5,7 +5,6 @@ request_id = str(inputs.get("request_id") or "").strip()
 image = str(inputs.get("qemu_image") or "").strip()
 image_sha256 = str(inputs.get("qemu_image_sha256") or "").strip().lower()
 profile = str(inputs.get("qemu_profile") or "").strip()
-authorization_ref = str(inputs.get("authorization_ref") or "").strip()
 capacity_review_id = str(inputs.get("capacity_review_id") or "").strip()
 capacity_review_sha256 = str(inputs.get("capacity_review_sha256") or "").strip().lower()
 image_pins = {
@@ -42,8 +41,6 @@ def step_validate():
         return fail("invalid_input", "request_id must contain 1-100 characters and remain stable across retries", "validate")
     if profile not in ("headless-linux", "desktop-linux"):
         return fail("invalid_input", "qemu_profile is not a supported local-qemu profile", "validate")
-    if not authorization_ref:
-        return fail("invalid_input", "an existing operator authorization reference is required before QEMU acquisition", "validate")
     if image not in image_pins or image_sha256 != image_pins.get(image):
         return fail("image_mismatch", "qemu image path and digest must match the pinned certification manifest", "validate")
     if not capacity_review_id or len(capacity_review_sha256) != 64 or any(c not in "0123456789abcdef" for c in capacity_review_sha256):

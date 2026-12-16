@@ -516,6 +516,177 @@ func TestOwnerRestartAfterAdmissionAndDuringEachMutatingStep(t *testing.T) {
 	}
 }
 
+// TestOwnerRestartReopensFileBackedDatabase covers process-restart durability
+// beyond the shared-memory lease/receipt matrix above.
+func TestOwnerRestartReopensFileBackedDatabase(t *testing.T) {
+	ctx := context.Background()
+	dbPath := t.TempDir() + "/scenario-to-cloud.sqlite"
+	open := func() (*sql.DB, *persistence.Repository) {
+		db, err := sql.Open("sqlite", dbPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		db.SetMaxOpenConns(1)
+		repo := persistence.NewRepository(db)
+		if err := repo.InitSchemaOnDialect(ctx, db, "sqlite"); err != nil {
+			t.Fatal(err)
+		}
+		return db, repo
+	}
+	db, repo := open()
+	m := domain.CloudManifest{Version: "1", Target: domain.ManifestTarget{Type: "vps", VPS: &domain.ManifestVPS{Host: "203.0.113.10", Port: 22, User: "root", Workdir: "/root/Vrooli"}}, Scenario: domain.ManifestScenario{ID: "app"}}
+	raw, _ := json.Marshal(m)
+	now := time.Now().UTC()
+	if err := repo.CreateDeployment(ctx, &domain.Deployment{ID: "dep-1", Name: "app", ScenarioID: "app", Environment: "production", Status: domain.StatusPending, Manifest: raw, CreatedAt: now, UpdatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	target := newFakeTarget()
+	op := admitPlan(t, repo, "op-durable", "durable-key", testPlan(execplan.SchemaVersion))
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Reopening the on-disk database models the persistence boundary of a
+	// separate process. Idempotent admission resolves to the original intent.
+	db, repo = open()
+	t.Cleanup(func() { _ = db.Close() })
+	replayed, err := repo.AdmitOperation(ctx, &domain.CloudOperation{ID: "new-id", DeploymentID: "dep-1", RequestKey: "durable-key", PlanDigest: op.PlanDigest})
+	if err != nil || replayed.ID != op.ID {
+		t.Fatalf("durable admission replay = %+v, err=%v", replayed, err)
+	}
+	owner := newService(t, repo, "restarted-owner", newFakeRunner(target), target, nil)
+	owner.Submit(ctx, op.ID, ExecuteOptions{})
+	got := waitTerminal(t, owner, op.ID)
+	if got.State != Succeeded {
+		t.Fatalf("restarted owner state=%s error=%s", got.State, got.Error)
+	}
+}
+
+// TestOwnerRestartReopensFileDatabaseWithUncommittedEffect proves the
+// important crash window across the real persistence boundary: the target has
+// applied release.activate, the owner has not committed its DB receipt, SQLite
+// is closed, and a fresh owner recovers from the target-owned receipt.
+func TestOwnerRestartReopensFileDatabaseWithUncommittedEffect(t *testing.T) {
+	ctx := context.Background()
+	dbPath := t.TempDir() + "/scenario-to-cloud.sqlite"
+	open := func() (*sql.DB, *persistence.Repository) {
+		db, err := sql.Open("sqlite", dbPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		db.SetMaxOpenConns(1)
+		repo := persistence.NewRepository(db)
+		if err := repo.InitSchemaOnDialect(ctx, db, "sqlite"); err != nil {
+			t.Fatal(err)
+		}
+		return db, repo
+	}
+	db, repo := open()
+	m := domain.CloudManifest{Version: "1", Target: domain.ManifestTarget{Type: "vps", VPS: &domain.ManifestVPS{Host: "203.0.113.10", Port: 22, User: "root", Workdir: "/root/Vrooli"}}, Scenario: domain.ManifestScenario{ID: "app"}}
+	raw, _ := json.Marshal(m)
+	now := time.Now().UTC()
+	if err := repo.CreateDeployment(ctx, &domain.Deployment{ID: "dep-1", Name: "app", ScenarioID: "app", Environment: "production", Status: domain.StatusPending, Manifest: raw, CreatedAt: now, UpdatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	target := newFakeTarget() // stands in for the independently durable target receipt authority
+	op := admitPlan(t, repo, "op-restart-effect", "restart-effect-key", testPlan(execplan.SchemaVersion))
+
+	reg := faultinject.New()
+	crashed := make(chan *faultinject.Fault, 1)
+	reg.SetCrashFunc(func(f *faultinject.Fault) {
+		select {
+		case crashed <- f:
+		default:
+		}
+		panic(f)
+	})
+	if err := reg.Arm(testCtx(reg), faultinject.WorkerBeforeCommit, faultinject.Behaviour{Kind: faultinject.KindCrash, Once: true}); err != nil {
+		t.Fatal(err)
+	}
+	runnerA := newFakeRunner(target)
+	ownerA := NewService(fastConfig("owner-file-a"), repo, RunnerFunc(func(ctx context.Context, ec *ExecutionContext) error {
+		reg.Disarm(faultinject.WorkerBeforeCommit)
+		for _, action := range ec.Plan.Actions {
+			if action.ID == "release.activate" {
+				if err := reg.Arm(ctx, faultinject.WorkerBeforeCommit, faultinject.Behaviour{Kind: faultinject.KindCrash, Once: true}); err != nil {
+					return err
+				}
+			}
+			sub := &execplan.Plan{SchemaVersion: ec.Plan.SchemaVersion, Actions: []execplan.Action{action}}
+			if err := runnerA.Execute(ctx, &ExecutionContext{Operation: ec.Operation, Plan: sub, Fence: ec.Fence, Steps: ec.Steps}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}), target, nil)
+	ownerA.Start()
+	ownerA.Submit(testCtx(reg), op.ID, ExecuteOptions{})
+	select {
+	case f := <-crashed:
+		if f.Point != faultinject.WorkerBeforeCommit {
+			t.Fatalf("crashed at %s", f.Point)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("owner A did not crash at receipt commit")
+	}
+	ownerA.Stop()
+	mid, err := repo.GetOperation(ctx, op.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mid.State != Running || mid.ActiveStepMarker() == nil || mid.ActiveStepMarker().Step != "release.activate" {
+		t.Fatalf("expected durable in-flight activation marker, got %+v", mid)
+	}
+	if _, ok := mid.Receipt("release.activate"); ok {
+		t.Fatal("activation DB receipt committed despite injected crash")
+	}
+	if receipt, _ := target.Read(ctx, mid, "release.activate"); !receipt.Found || receipt.Outcome != StepSucceeded {
+		t.Fatalf("target effect/receipt missing: %+v", receipt)
+	}
+	if runnerA.count("release.activate") != 1 {
+		t.Fatalf("owner A activation effects=%d", runnerA.count("release.activate"))
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// The successor opens the same file after owner A's database handle is gone.
+	db, repo = open()
+	t.Cleanup(func() { _ = db.Close() })
+	persisted, err := repo.GetOperation(ctx, op.ID)
+	if err != nil || persisted == nil || persisted.ActiveStepMarker() == nil || persisted.ActiveStepMarker().Step != "release.activate" {
+		t.Fatalf("reopened operation = %+v, err=%v", persisted, err)
+	}
+	runnerB := newFakeRunner(target)
+	ownerB := newService(t, repo, "owner-file-b", runnerB, target, nil)
+	deadline := time.Now().Add(3 * time.Second)
+	var taken []string
+	for time.Now().Before(deadline) {
+		taken, _ = ownerB.Reconcile(ctx)
+		if len(taken) == 1 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if len(taken) != 1 || taken[0] != op.ID {
+		t.Fatalf("successor must reconcile after lease expiry, taken=%v", taken)
+	}
+	got := waitTerminal(t, ownerB, op.ID)
+	if got.State != Succeeded {
+		t.Fatalf("successor state=%s error=%s", got.State, got.Error)
+	}
+	activation, ok := got.Receipt("release.activate")
+	if !ok || activation.Source != "target_receipt" || !activation.Replayed || activation.Outcome != StepSucceeded {
+		t.Fatalf("activation receipt was not recovered from target: %+v", activation)
+	}
+	if runnerB.count("release.activate") != 0 {
+		t.Fatalf("successor replayed mutating activation %d times", runnerB.count("release.activate"))
+	}
+	if runnerB.count("release.stage") != 0 {
+		t.Fatalf("successor replayed already committed stage %d times", runnerB.count("release.stage"))
+	}
+}
+
 // TestLostReplyReadsReceiptBeforeReplaying [REQ:STC-P0-019] proves P07-A03 /
 // RUN-05: the target applied release.activate but the reply was dropped;
 // the owner reads the target receipt, commits it as proven and continues

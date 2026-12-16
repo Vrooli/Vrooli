@@ -286,6 +286,9 @@ func (s *GenerateStage) applyBundleConfig(input *StageInput, desktopConfig *gene
 	if input.BundleResult.ManifestContent == nil {
 		return
 	}
+	if distribution, ok := input.BundleResult.ManifestContent["distribution"].(string); ok {
+		desktopConfig.DistributionChannel = distribution
+	}
 
 	desktopConfig.BundleIPC = extractBundleIPCConfig(input.BundleResult.ManifestContent)
 	if desktopConfig.BundleIPC != nil {

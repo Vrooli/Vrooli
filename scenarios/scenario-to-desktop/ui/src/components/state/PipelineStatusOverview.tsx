@@ -14,12 +14,7 @@ import {
 import { StageStatusBadge, type StageStatusType } from "./StageStatusBadge";
 import type { ValidationStatus, ScenarioStageStatus } from "../../lib/api";
 import { cn } from "../../lib/utils";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "../ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
 
 interface PipelineStatusOverviewProps {
   validationStatus: ValidationStatus | null;
@@ -61,10 +56,10 @@ function StageNode({ stageName, stageStatus, compact }: StageNodeProps) {
   const { Icon } = config;
 
   const statusColors: Record<StageStatusType, string> = {
-    valid: "border-green-600 bg-green-950/30 text-green-400",
-    stale: "border-yellow-600 bg-yellow-950/30 text-yellow-400",
-    invalid: "border-red-600 bg-red-950/30 text-red-400",
-    none: "border-slate-600 bg-slate-950/30 text-slate-400",
+    valid: "border-[color:var(--color-success-green-600)] bg-[color:var(--color-success-green-950)]/30 text-[color:var(--color-success-green-400)]",
+    stale: "border-[color:var(--color-warning-yellow-600)] bg-[color:var(--color-warning-yellow-950)]/30 text-[color:var(--color-warning-yellow-400)]",
+    invalid: "border-[color:var(--color-danger-red-600)] bg-[color:var(--color-danger-red-950)]/30 text-app-danger",
+    none: "border-[color:var(--color-neutral-slate-600)] bg-[color:var(--color-neutral-slate-950)]/30 text-app-muted-foreground",
   };
 
   const content = (
@@ -88,25 +83,23 @@ function StageNode({ stageName, stageStatus, compact }: StageNodeProps) {
 
   if (compact) {
     return (
-      <TooltipProvider>
-        <Tooltip>
+        <Tooltip placement="bottom">
           <TooltipTrigger asChild>{content}</TooltipTrigger>
-          <TooltipContent side="bottom" className="text-xs">
+          <TooltipContent className="text-xs">
             <div className="font-medium">{config.label}</div>
-            <div className="text-slate-400 capitalize">{status}</div>
+            <div className="text-app-muted-foreground capitalize">{status}</div>
             {stageStatus?.staleness_reason && (
-              <div className="mt-1 text-yellow-300 text-[10px]">
+              <div className="mt-1 text-[color:var(--color-warning-yellow-300)] text-[10px]">
                 {stageStatus.staleness_reason}
               </div>
             )}
             {stageStatus?.last_run && (
-              <div className="mt-1 text-slate-500 text-[10px]">
+              <div className="mt-1 text-[color:var(--color-neutral-slate-500)] text-[10px]">
                 Last run: {new Date(stageStatus.last_run).toLocaleString()}
               </div>
             )}
           </TooltipContent>
         </Tooltip>
-      </TooltipProvider>
     );
   }
 
@@ -130,7 +123,7 @@ export function PipelineStatusOverview({
             compact={compact}
           />
           {index < STAGE_ORDER.length - 1 && (
-            <ChevronRight className="mx-1 h-4 w-4 text-slate-600" />
+            <ChevronRight className="mx-1 h-4 w-4 text-[color:var(--color-neutral-slate-600)]" />
           )}
         </div>
       ))}
@@ -154,7 +147,7 @@ export function PipelineStatusSummary({
     return (
       <div
         className={cn(
-          "flex items-center gap-2 text-xs text-slate-400",
+          "flex items-center gap-2 text-xs text-app-muted-foreground",
           className,
         )}
       >
@@ -174,13 +167,13 @@ export function PipelineStatusSummary({
 
   return (
     <div className={cn("flex items-center gap-2 text-xs", className)}>
-      <span className="text-slate-400">Pipeline:</span>
+      <span className="text-app-muted-foreground">Pipeline:</span>
       <StageStatusBadge status={overallStatus} showLabel size="sm" />
       {staleCount > 0 && (
-        <span className="text-yellow-400/80">({staleCount} stale)</span>
+        <span className="text-[color:var(--color-warning-yellow-400)]/80">({staleCount} stale)</span>
       )}
       {validCount > 0 && staleCount === 0 && (
-        <span className="text-green-400/80">({validCount} cached)</span>
+        <span className="text-[color:var(--color-success-green-400)]/80">({validCount} cached)</span>
       )}
     </div>
   );

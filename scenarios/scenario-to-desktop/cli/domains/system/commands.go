@@ -110,12 +110,17 @@ func CommandGroups(deps support.Dependencies) []cliapp.CommandGroup {
 // part of the Bridge contract.
 func validateArtifact(artifact, expected, scenario, journey, profile, output string, now func() time.Time) error {
 	artifact = strings.TrimSpace(artifact)
-	data, err := os.ReadFile(artifact)
+	file, err := os.Open(artifact)
 	if err != nil {
 		return fmt.Errorf("artifact_read_failed: %w", err)
 	}
-	sum := sha256.Sum256(data)
-	digest := "sha256:" + hex.EncodeToString(sum[:])
+	hash := sha256.New()
+	_, err = io.Copy(hash, file)
+	_ = file.Close()
+	if err != nil {
+		return fmt.Errorf("artifact_read_failed: %w", err)
+	}
+	digest := "sha256:" + hex.EncodeToString(hash.Sum(nil))
 	if !strings.EqualFold(strings.TrimSpace(expected), digest) {
 		return fmt.Errorf("artifact_digest_mismatch: want %s got %s", expected, digest)
 	}
@@ -160,9 +165,22 @@ func launchArtifact(artifact string, now func() time.Time) launchResult {
 	started := now()
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
+	appImage := runtime.GOOS == "linux" && strings.EqualFold(filepath.Ext(artifact), ".appimage")
+	if appImage {
+		profile, err := os.MkdirTemp("", "s2d-validate-")
+		if err != nil {
+			return launchResult{Err: err}
+		}
+		defer os.RemoveAll(profile)
+		args = append(args, "--user-data-dir="+profile)
+	}
 	cmd := exec.CommandContext(ctx, command, args...)
+	cmd.WaitDelay = 2 * time.Second
 	cmd.Dir = filepath.Dir(artifact)
 	output, err := cmd.CombinedOutput()
+	if appImage && err == nil && !strings.Contains(string(output), "SMOKE_TEST_RESULT=passed") {
+		err = fmt.Errorf("desktop smoke protocol did not confirm readiness")
+	}
 	result := launchResult{Command: strings.Join(append([]string{command}, args...), " "), Output: truncate(string(output), 8192), Duration: time.Since(started), Err: err}
 	if cmd.ProcessState != nil {
 		result.ExitCode = cmd.ProcessState.ExitCode()
@@ -358,7 +376,10 @@ func artifactCommand(artifact string) (string, []string) {
 			return artifact, nil
 		}
 	default:
-		if ext == ".appimage" || ext == ".bin" {
+		if ext == ".appimage" {
+			return artifact, []string{"--smoke-test"}
+		}
+		if ext == ".bin" {
 			return artifact, []string{"--version"}
 		}
 	}

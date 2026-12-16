@@ -5,12 +5,14 @@
 
 import {
   forwardRef,
+  useImperativeHandle,
+  useRef,
   useState,
   type ReactNode,
   type HTMLAttributes,
 } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Card } from "../../ui/card";
+import { Card } from "@vrooli/react-component-library/Card/1";
 import { SectionHeader } from "./SectionHeader";
 import {
   useSidebarStore,
@@ -19,17 +21,17 @@ import {
   type SectionId,
 } from "../../../store/sidebarStore";
 import { usePipelineStore, selectStageStatus } from "../../../store";
-import { useIsMobile } from "../../../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { cn } from "../../../lib/utils";
 import { StageStatus } from "@vrooli/proto-types/scenario-to-desktop/v1/shared/common_pb";
 
 /** Status-based border colors for pipeline variant */
 const STATUS_BORDER_STYLES: Partial<Record<StageStatus, string>> = {
-  [StageStatus.PENDING]: "border-slate-700/50",
-  [StageStatus.RUNNING]: "border-blue-500/50 shadow-blue-500/10 shadow-lg",
-  [StageStatus.COMPLETED]: "border-green-500/30",
-  [StageStatus.FAILED]: "border-red-500/30",
-  [StageStatus.SKIPPED]: "border-slate-700/50",
+  [StageStatus.PENDING]: "border-app-border/50",
+  [StageStatus.RUNNING]: "border-[color:var(--color-primary-blue-500)]/50 shadow-[color:var(--color-primary-blue-500)]/10 shadow-lg",
+  [StageStatus.COMPLETED]: "border-app-success/30",
+  [StageStatus.FAILED]: "border-[color:var(--color-danger-red-500)]/30",
+  [StageStatus.SKIPPED]: "border-app-border/50",
 };
 
 interface SectionCardProps extends HTMLAttributes<HTMLDivElement> {
@@ -56,25 +58,31 @@ interface SectionCardProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 export const SectionCard = forwardRef<HTMLDivElement, SectionCardProps>(
-  (
-    {
-      title,
-      children,
-      icon,
-      subtitle,
-      variant = "simple",
-      sectionId,
-      showHeader = true,
-      collapsible = false,
-      defaultCollapsed = false,
-      contentClassName,
-      className,
-      ...props
-    },
-    ref,
-  ) => {
+  function SectionCard({
+    title,
+    children,
+    icon,
+    subtitle,
+    variant = "simple",
+    sectionId,
+    showHeader = true,
+    collapsible = false,
+    defaultCollapsed = false,
+    contentClassName,
+    className,
+    ...props
+  },
+  forwardedRef,
+) {
+    const hostRef = useRef<HTMLDivElement>(null);
+    useImperativeHandle(
+      forwardedRef,
+      () =>
+        hostRef.current?.querySelector<HTMLDivElement>("[data-rcl-card]") ?? hostRef.current!,
+      [],
+    );
     const [collapsed, setCollapsed] = useState(defaultCollapsed);
-    const isMobile = useIsMobile();
+    const isMobile = useMediaQuery("(max-width: 767px)");
 
     // Pipeline-specific state (only used when variant='pipeline' and sectionId is provided)
     const activeSection = useSidebarStore((s) => s.activeSection);
@@ -104,12 +112,12 @@ export const SectionCard = forwardRef<HTMLDivElement, SectionCardProps>(
     };
 
     return (
+      <div className="contents" ref={hostRef}>
       <Card
-        ref={ref}
         className={cn(
           "transition-all duration-200",
           borderStyle,
-          isActive && "ring-2 ring-blue-500/20",
+          isActive && "ring-2 ring-[color:var(--color-primary-blue-500)]/20",
           className,
         )}
         {...props}
@@ -139,6 +147,7 @@ export const SectionCard = forwardRef<HTMLDivElement, SectionCardProps>(
           </div>
         )}
       </Card>
+      </div>
     );
   },
 );

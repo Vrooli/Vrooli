@@ -16,7 +16,7 @@ import {
   AlertCircle,
   X,
 } from "lucide-react";
-import { Popover, PopoverTrigger, PopoverContent } from "../ui/popover";
+import { Popover, PopoverTrigger, PopoverContent } from "@vrooli/react-component-library/Popover/1";
 import { useLiveDesktopStore } from "../../store/liveDesktopStore";
 import {
   executeDesktopControl,
@@ -52,7 +52,7 @@ function MenuItem({
       onClick={onClick}
       disabled={disabled || loading}
       className={`flex items-center gap-2 w-full px-3 py-1.5 text-xs text-left rounded transition
-        ${dimmed ? "text-slate-500 cursor-not-allowed" : "text-slate-300 hover:bg-slate-800 hover:text-slate-100"}
+        ${dimmed ? "text-[color:var(--color-neutral-slate-500)] cursor-not-allowed" : "text-[color:var(--color-neutral-slate-300)] hover:bg-app-surface-muted hover:text-[color:var(--color-neutral-slate-100)]"}
         ${disabled ? "opacity-50 cursor-not-allowed" : ""}
       `}
     >
@@ -64,8 +64,8 @@ function MenuItem({
         <span
           className={`w-3 h-3 rounded-full border ${
             toggleActive
-              ? "bg-emerald-400 border-emerald-500"
-              : "bg-transparent border-slate-600"
+              ? "bg-[color:var(--color-success-emerald-400)] border-[color:var(--color-success-emerald-500)]"
+              : "bg-transparent border-[color:var(--color-neutral-slate-600)]"
           }`}
         />
       )}
@@ -80,15 +80,15 @@ interface InlineFormProps {
 
 function InlineForm({ children, onClose }: InlineFormProps) {
   return (
-    <div className="px-3 py-2 border-t border-slate-800 bg-slate-950/50">
+    <div className="px-3 py-2 border-t border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/50">
       <div className="flex items-center justify-between mb-2">
-        <span className="text-[10px] text-slate-500 uppercase tracking-wider">
+        <span className="text-[10px] text-[color:var(--color-neutral-slate-500)] uppercase tracking-wider">
           Settings
         </span>
         <button
           type="button"
           onClick={onClose}
-          className="text-slate-500 hover:text-slate-300"
+          className="text-[color:var(--color-neutral-slate-500)] hover:text-[color:var(--color-neutral-slate-300)]"
         >
           <X className="h-3 w-3" />
         </button>
@@ -158,25 +158,24 @@ export function DesktopControlsMenu() {
 
   return (
     <Popover>
-      <PopoverTrigger>
+      <PopoverTrigger asChild>
         <button
           type="button"
-          className="flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium text-blue-300 border border-blue-800/50 hover:bg-blue-950/30 hover:text-blue-200 transition"
+          className="flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium text-[color:var(--color-primary-blue-300)] border border-[color:var(--color-primary-blue-800)]/50 hover:bg-[color:var(--color-primary-blue-950)]/30 hover:text-[color:var(--color-primary-blue-200)] transition"
         >
           <Settings className="h-3.5 w-3.5" />
           Controls
         </button>
       </PopoverTrigger>
       <PopoverContent
-        align="end"
-        side="bottom"
+        placement="bottom-end"
         className="max-h-[70vh] overflow-y-auto"
       >
         {/* Error banner */}
         {error && (
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-red-950/40 border-b border-red-800/40">
-            <AlertCircle className="h-3 w-3 text-red-400 shrink-0" />
-            <span className="text-[11px] text-red-300 truncate flex-1">
+          <div className="flex items-center gap-2 px-3 py-1.5 bg-[color:var(--color-danger-red-950)]/40 border-b border-[color:var(--color-danger-red-800)]/40">
+            <AlertCircle className="h-3 w-3 text-app-danger shrink-0" />
+            <span className="text-[11px] text-[color:var(--color-danger-red-300)] truncate flex-1">
               {error}
             </span>
             <button
@@ -184,7 +183,7 @@ export function DesktopControlsMenu() {
               onClick={() => {
                 setError(null);
               }}
-              className="text-red-400 hover:text-red-200 p-0.5"
+              className="text-app-danger hover:text-[color:var(--color-danger-red-200)] p-0.5"
             >
               <X className="h-3 w-3" />
             </button>
@@ -193,7 +192,7 @@ export function DesktopControlsMenu() {
 
         {/* App section */}
         <div className="py-1.5">
-          <div className="px-3 py-1 text-[10px] text-slate-500 uppercase tracking-wider font-medium">
+          <div className="px-3 py-1 text-[10px] text-[color:var(--color-neutral-slate-500)] uppercase tracking-wider font-medium">
             App
           </div>
           <MenuItem
@@ -221,7 +220,7 @@ export function DesktopControlsMenu() {
           <MenuItem
             icon={
               <Circle
-                className={`h-3.5 w-3.5 ${isRecording ? "text-red-400 fill-red-400" : ""}`}
+                className={`h-3.5 w-3.5 ${isRecording ? "text-app-danger fill-app-danger" : ""}`}
               />
             }
             label={isRecording ? "Stop Recording" : "Record"}
@@ -237,8 +236,8 @@ export function DesktopControlsMenu() {
         </div>
 
         {/* Environment section */}
-        <div className="border-t border-slate-800 py-1.5">
-          <div className="px-3 py-1 text-[10px] text-slate-500 uppercase tracking-wider font-medium">
+        <div className="border-t border-[color:var(--color-neutral-slate-800)] py-1.5">
+          <div className="px-3 py-1 text-[10px] text-[color:var(--color-neutral-slate-500)] uppercase tracking-wider font-medium">
             Environment
           </div>
           <MenuItem
@@ -284,10 +283,10 @@ export function DesktopControlsMenu() {
                   onChange={(e) => {
                     setBandwidthInput(Number(e.target.value));
                   }}
-                  className="w-20 rounded border border-white/20 bg-white/5 px-2 py-1 text-xs text-slate-200"
+                  className="w-20 rounded border border-[color:var(--color-contrast-light)]/20 bg-[color:var(--color-contrast-light)]/5 px-2 py-1 text-xs text-[color:var(--color-neutral-slate-200)]"
                   placeholder="kbps"
                 />
-                <span className="text-[10px] text-slate-500">kbps</span>
+                <span className="text-[10px] text-[color:var(--color-neutral-slate-500)]">kbps</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -297,7 +296,7 @@ export function DesktopControlsMenu() {
                     });
                     setSubForm(null);
                   }}
-                  className="rounded bg-blue-600 px-2 py-1 text-xs text-white hover:bg-blue-500"
+                  className="rounded bg-[color:var(--color-primary-blue-600)] px-2 py-1 text-xs text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-primary-blue-500)]"
                 >
                   Apply
                 </button>
@@ -328,9 +327,9 @@ export function DesktopControlsMenu() {
                   onChange={(e) => {
                     setResizeWidth(Number(e.target.value));
                   }}
-                  className="w-16 rounded border border-white/20 bg-white/5 px-2 py-1 text-xs text-slate-200"
+                  className="w-16 rounded border border-[color:var(--color-contrast-light)]/20 bg-[color:var(--color-contrast-light)]/5 px-2 py-1 text-xs text-[color:var(--color-neutral-slate-200)]"
                 />
-                <span className="text-slate-500">&times;</span>
+                <span className="text-[color:var(--color-neutral-slate-500)]">&times;</span>
                 <input
                   type="number"
                   aria-label="Desktop height"
@@ -340,7 +339,7 @@ export function DesktopControlsMenu() {
                   onChange={(e) => {
                     setResizeHeight(Number(e.target.value));
                   }}
-                  className="w-16 rounded border border-white/20 bg-white/5 px-2 py-1 text-xs text-slate-200"
+                  className="w-16 rounded border border-[color:var(--color-contrast-light)]/20 bg-[color:var(--color-contrast-light)]/5 px-2 py-1 text-xs text-[color:var(--color-neutral-slate-200)]"
                 />
                 <button
                   type="button"
@@ -351,7 +350,7 @@ export function DesktopControlsMenu() {
                     });
                     setSubForm(null);
                   }}
-                  className="rounded bg-blue-600 px-2 py-1 text-xs text-white hover:bg-blue-500"
+                  className="rounded bg-[color:var(--color-primary-blue-600)] px-2 py-1 text-xs text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-primary-blue-500)]"
                 >
                   Apply
                 </button>
@@ -380,7 +379,7 @@ export function DesktopControlsMenu() {
                 }}
                 placeholder={"KEY=VALUE\nANOTHER=VALUE"}
                 rows={3}
-                className="w-full rounded border border-white/20 bg-white/5 px-2 py-1 text-xs text-slate-200 mb-2 font-mono"
+                className="w-full rounded border border-[color:var(--color-contrast-light)]/20 bg-[color:var(--color-contrast-light)]/5 px-2 py-1 text-xs text-[color:var(--color-neutral-slate-200)] mb-2 font-mono"
               />
               <button
                 type="button"
@@ -397,7 +396,7 @@ export function DesktopControlsMenu() {
                   void execute("inject_env", { vars });
                   setSubForm(null);
                 }}
-                className="rounded bg-blue-600 px-2 py-1 text-xs text-white hover:bg-blue-500"
+                className="rounded bg-[color:var(--color-primary-blue-600)] px-2 py-1 text-xs text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-primary-blue-500)]"
               >
                 Inject
               </button>
@@ -406,8 +405,8 @@ export function DesktopControlsMenu() {
         </div>
 
         {/* Advanced section */}
-        <div className="border-t border-slate-800 py-1.5">
-          <div className="px-3 py-1 text-[10px] text-slate-500 uppercase tracking-wider font-medium">
+        <div className="border-t border-[color:var(--color-neutral-slate-800)] py-1.5">
+          <div className="px-3 py-1 text-[10px] text-[color:var(--color-neutral-slate-500)] uppercase tracking-wider font-medium">
             Advanced
           </div>
           <MenuItem
@@ -439,7 +438,7 @@ export function DesktopControlsMenu() {
                 }}
                 placeholder="Clipboard content..."
                 rows={2}
-                className="w-full rounded border border-white/20 bg-white/5 px-2 py-1 text-xs text-slate-200 mb-2"
+                className="w-full rounded border border-[color:var(--color-contrast-light)]/20 bg-[color:var(--color-contrast-light)]/5 px-2 py-1 text-xs text-[color:var(--color-neutral-slate-200)] mb-2"
               />
               <button
                 type="button"
@@ -449,7 +448,7 @@ export function DesktopControlsMenu() {
                   });
                   setSubForm(null);
                 }}
-                className="rounded bg-blue-600 px-2 py-1 text-xs text-white hover:bg-blue-500"
+                className="rounded bg-[color:var(--color-primary-blue-600)] px-2 py-1 text-xs text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-primary-blue-500)]"
               >
                 Write
               </button>
@@ -487,7 +486,7 @@ export function DesktopControlsMenu() {
                     setLocaleInput(e.target.value);
                   }}
                   placeholder="e.g., fr_FR.UTF-8"
-                  className="flex-1 rounded border border-white/20 bg-white/5 px-2 py-1 text-xs text-slate-200"
+                  className="flex-1 rounded border border-[color:var(--color-contrast-light)]/20 bg-[color:var(--color-contrast-light)]/5 px-2 py-1 text-xs text-[color:var(--color-neutral-slate-200)]"
                 />
                 <button
                   type="button"
@@ -495,7 +494,7 @@ export function DesktopControlsMenu() {
                     void execute("locale", { locale: localeInput });
                     setSubForm(null);
                   }}
-                  className="rounded bg-blue-600 px-2 py-1 text-xs text-white hover:bg-blue-500"
+                  className="rounded bg-[color:var(--color-primary-blue-600)] px-2 py-1 text-xs text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-primary-blue-500)]"
                 >
                   Apply
                 </button>

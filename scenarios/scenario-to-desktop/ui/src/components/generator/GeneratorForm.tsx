@@ -98,11 +98,11 @@ export function GeneratorForm({
         className="space-y-4"
       >
         {selectionSource === "inventory" && scenarioName && (
-          <div className="rounded-md border border-blue-800/60 bg-blue-950/30 px-2.5 py-1.5 text-xs md:text-sm text-blue-100">
-            <span className="font-semibold text-blue-50">
+          <div className="rounded-md border border-[color:var(--color-primary-blue-800)]/60 bg-[color:var(--color-primary-blue-950)]/30 px-2.5 py-1.5 text-xs md:text-sm text-[color:var(--color-primary-blue-100)]">
+            <span className="font-semibold text-[color:var(--color-primary-blue-50)]">
               Loaded: {scenarioName}.
             </span>{" "}
-            <span className="text-blue-100/90">
+            <span className="text-[color:var(--color-primary-blue-100)]/90">
               Settings below regenerate the desktop wrapper&mdash;scenario code
               stays the same.
             </span>

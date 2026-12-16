@@ -4,9 +4,9 @@
  */
 
 import { RotateCcw } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { PipelineStatusSummary } from "../state/PipelineStatusOverview";
-import { useIsMobile } from "../../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import type { ValidationStatus } from "../../lib/api";
 
 export interface GeneratorFormHeaderProps {
@@ -26,7 +26,7 @@ export function GeneratorFormHeader({
   isSaving,
   onReset,
 }: GeneratorFormHeaderProps) {
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 767px)");
 
   return (
     <div className="flex items-center justify-between gap-2">
@@ -35,17 +35,17 @@ export function GeneratorFormHeader({
           <PipelineStatusSummary validationStatus={validationStatus} />
         )}
         {(createdLabel || updatedLabel) && (
-          <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-400">
+          <div className="flex flex-wrap items-center gap-x-2 text-xs text-app-muted-foreground">
             {createdLabel && <span>Started {createdLabel}</span>}
             {updatedLabel && (
               <>
                 {createdLabel && (
-                  <span className="text-slate-600">&middot;</span>
+                  <span className="text-[color:var(--color-neutral-slate-600)]">&middot;</span>
                 )}
                 <span>Saved {updatedLabel}</span>
               </>
             )}
-            {isSaving && <span className="text-blue-400">Saving...</span>}
+            {isSaving && <span className="text-app-primary">Saving...</span>}
           </div>
         )}
       </div>
@@ -56,7 +56,7 @@ export function GeneratorFormHeader({
         className="shrink-0"
         disabled={!scenarioName}
         onClick={onReset}
-      >
+       shape="square">
         {isMobile ? (
           <>
             <RotateCcw className="h-3.5 w-3.5 mr-1" />

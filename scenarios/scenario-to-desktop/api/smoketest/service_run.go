@@ -524,10 +524,7 @@ func (s *DefaultService) executeSmokeTest(ctx context.Context, smokeTestID, arti
 		env = append(env, s.validationRendererEnvForStatus(ctx, status)...)
 	}
 
-	// When screen recording manages the display, tell Electron to render on it.
-	if displayID != "" {
-		env = append(env, fmt.Sprintf("DISPLAY=%s", displayID))
-	}
+	args, env = captureDisplay(args, env, displayID)
 
 	// Set up process monitor if factory is available.
 	var monitor procmetrics.Monitor
@@ -606,7 +603,6 @@ func (s *DefaultService) executeDemoLaunch(ctx context.Context, smokeTestID, sce
 	holdMs, demoTimeout := demoHoldTiming(measured)
 
 	env := []string{
-		fmt.Sprintf("DISPLAY=%s", rec.displayID),
 		"SMOKE_TEST_DEMO=1",
 		fmt.Sprintf("SMOKE_TEST_DEMO_HOLD_MS=%d", holdMs),
 		fmt.Sprintf("SMOKE_TEST_RUN_ID=%s", smokeTestID),
@@ -616,6 +612,7 @@ func (s *DefaultService) executeDemoLaunch(ctx context.Context, smokeTestID, sce
 		fmt.Sprintf("S2D_BUNDLED_TARGET_PATH=%s", bundledTargetPath(smokeTestID)),
 		fmt.Sprintf("SMOKE_TEST_DEMO_RELEASE_FILE=%s", releaseFile),
 	}
+	args, env = captureDisplay(args, env, rec.displayID)
 	if runtime.GOOS == "linux" {
 		env = append(env, "TMPDIR="+smokeUserDataDirPath(smokeTestID, "", nil))
 	}
@@ -1471,4 +1468,18 @@ func localHostFingerprint() string {
 	identity := strings.Join([]string{runtime.GOOS, runtime.GOARCH, hostname}, "|")
 	digest := sha256.Sum256([]byte(identity))
 	return "sha256:" + hex.EncodeToString(digest[:])
+}
+
+// The capture display and input driver share an X server. Electron can
+// otherwise prefer the host Wayland compositor even with DISPLAY set.
+func captureDisplay(args, env []string, display string) ([]string, []string) {
+	if display == "" {
+		return args, env
+	}
+	env = append(env, "DISPLAY="+display)
+	if runtime.GOOS == "linux" {
+		args = append(args, "--ozone-platform=x11")
+		env = append(env, "WAYLAND_DISPLAY=", "XDG_SESSION_TYPE=x11", "GDK_BACKEND=x11")
+	}
+	return args, env
 }

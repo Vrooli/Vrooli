@@ -10,6 +10,15 @@ import (
 	"scenario-to-desktop-api/generation"
 )
 
+func TestApplyBundleConfigCarriesDistributionIntoDesktopTemplateConfig(t *testing.T) {
+	for _, channel := range []string{"direct", "apple-store", "google-play", "microsoft-store"} {
+		config := &generation.DesktopConfig{}
+		input := &StageInput{BundleResult: &bundle.PackageResult{ManifestPath: "bundle.json", ManifestContent: map[string]interface{}{"distribution": channel}}}
+		(&GenerateStage{}).applyBundleConfig(input, config, newStageResult(StageGenerate, NewRealTimeProvider()))
+		if config.DistributionChannel != channel { t.Fatalf("channel %q propagated as %q", channel, config.DistributionChannel) }
+	}
+}
+
 // =============================================================================
 // Bundled mode tests
 // =============================================================================

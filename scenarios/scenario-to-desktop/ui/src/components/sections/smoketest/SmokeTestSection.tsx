@@ -41,7 +41,7 @@ import {
   selectIsBusy,
   selectIsSubmitting,
 } from "../../../store";
-import { Button } from "../../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { formatStageName } from "../../../lib/status-display";
 import { selectors } from "../../../consts/selectors";
 import { useLiveDesktopStore } from "../../../store/liveDesktopStore";
@@ -160,31 +160,31 @@ function ScreenRecordingError({ error }: { error: string }) {
   })();
 
   return (
-    <div className="rounded-lg border border-amber-900/50 bg-amber-950/20 p-3 space-y-2">
+    <div className="rounded-lg border border-[color:var(--color-warning-amber-900)]/50 bg-[color:var(--color-warning-amber-950)]/20 p-3 space-y-2">
       <div className="flex items-start gap-2">
-        <Video className="h-4 w-4 mt-0.5 shrink-0 text-amber-400" />
+        <Video className="h-4 w-4 mt-0.5 shrink-0 text-[color:var(--color-warning-amber-400)]" />
         <div className="space-y-1.5 min-w-0">
-          <p className="text-sm font-medium text-amber-300">
+          <p className="text-sm font-medium text-[color:var(--color-warning-amber-300)]">
             Screen Recording Failed
           </p>
-          <p className="text-xs text-amber-400/80">{diagnostics.cause}</p>
-          <div className="rounded bg-slate-950/60 p-2">
-            <pre className="text-xs text-slate-400 font-mono whitespace-pre-wrap break-all">
+          <p className="text-xs text-[color:var(--color-warning-amber-400)]/80">{diagnostics.cause}</p>
+          <div className="rounded bg-[color:var(--color-neutral-slate-950)]/60 p-2">
+            <pre className="text-xs text-app-muted-foreground font-mono whitespace-pre-wrap break-all">
               {error}
             </pre>
           </div>
           <div>
-            <p className="text-xs text-slate-400 mb-1">Troubleshooting:</p>
-            <ul className="text-xs text-slate-400 space-y-0.5">
+            <p className="text-xs text-app-muted-foreground mb-1">Troubleshooting:</p>
+            <ul className="text-xs text-app-muted-foreground space-y-0.5">
               {diagnostics.suggestions.map((s, i) => (
                 <li key={i} className="flex items-start gap-1.5">
-                  <span className="text-slate-500 shrink-0">-</span>
+                  <span className="text-[color:var(--color-neutral-slate-500)] shrink-0">-</span>
                   <span className="font-mono">{s}</span>
                 </li>
               ))}
             </ul>
           </div>
-          <p className="text-xs text-slate-500 italic">
+          <p className="text-xs text-[color:var(--color-neutral-slate-500)] italic">
             Note: Screen recording is optional — the smoke test result is not
             affected.
           </p>
@@ -225,23 +225,23 @@ function EvidenceReviewPanel({
     <StageDetailCard icon={FileText} label="Evidence Review">
       <div className="space-y-3" data-testid="evidence-review">
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className={isPass ? "text-emerald-300" : "text-amber-300"}>
+          <span className={isPass ? "text-[color:var(--color-success-emerald-300)]" : "text-[color:var(--color-warning-amber-300)]"}>
             Verdict: {statusLabel}
           </span>
-          <span className="text-slate-500">Capability: {review.capability}</span>
+          <span className="text-[color:var(--color-neutral-slate-500)]">Capability: {review.capability}</span>
           {reviewWithSelection.capabilitySelection && (
-            <span className="text-slate-500">
+            <span className="text-[color:var(--color-neutral-slate-500)]">
               Selected: {reviewWithSelection.capabilitySelection.capability} ({reviewWithSelection.capabilitySelection.reason})
             </span>
           )}
-          {review.profile && <span className="text-slate-500">Profile: {review.profile}</span>}
-          {review.providerTier && <span className="text-slate-500">Provider: {review.providerTier}</span>}
-          {review.safeRouteClass && <span className="text-slate-500">Route: {review.safeRouteClass}</span>}
+          {review.profile && <span className="text-[color:var(--color-neutral-slate-500)]">Profile: {review.profile}</span>}
+          {review.providerTier && <span className="text-[color:var(--color-neutral-slate-500)]">Provider: {review.providerTier}</span>}
+          {review.safeRouteClass && <span className="text-[color:var(--color-neutral-slate-500)]">Route: {review.safeRouteClass}</span>}
         </div>
         {!isPass && (
-          <div className="rounded border border-amber-900/60 bg-amber-950/20 p-2 text-xs text-amber-200">
+          <div className="rounded border border-[color:var(--color-warning-amber-900)]/60 bg-[color:var(--color-warning-amber-950)]/20 p-2 text-xs text-[color:var(--color-warning-amber-200)]">
             <p>{review.reason || "The selected claim was not proven."}</p>
-            <p className="mt-1 text-amber-300/80">Next action: inspect the failed chapter and raw journey capture.</p>
+            <p className="mt-1 text-[color:var(--color-warning-amber-300)]/80">Next action: inspect the failed chapter and raw journey capture.</p>
           </div>
         )}
         <ol className="space-y-1" aria-label="Evidence chapters">
@@ -249,15 +249,15 @@ function EvidenceReviewPanel({
             <li key={chapter.id}>
               <button
                 type="button"
-                className={`w-full rounded border p-2 text-left text-xs transition-colors ${selectedChapter === chapter.id ? "border-blue-500 bg-blue-950/30" : "border-slate-800 hover:border-slate-700"}`}
+                className={`w-full rounded border p-2 text-left text-xs transition-colors ${selectedChapter === chapter.id ? "border-[color:var(--color-primary-blue-500)] bg-[color:var(--color-primary-blue-950)]/30" : "border-[color:var(--color-neutral-slate-800)] hover:border-app-border"}`}
                 onClick={() => { seekToChapter(chapter); }}
                 aria-label={`Review chapter ${String(index + 1)}: ${chapter.purpose}`}
               >
                 <span className="flex items-center justify-between gap-2">
-                  <span className="text-slate-200">{String(index + 1)}. {chapter.purpose}</span>
-                  <span className={chapter.disposition === "passed" ? "text-emerald-300" : chapter.disposition === "not_run" ? "text-slate-400" : "text-amber-300"}>{chapter.disposition === "not_run" ? "not run" : chapter.disposition}</span>
+                  <span className="text-[color:var(--color-neutral-slate-200)]">{String(index + 1)}. {chapter.purpose}</span>
+                  <span className={chapter.disposition === "passed" ? "text-[color:var(--color-success-emerald-300)]" : chapter.disposition === "not_run" ? "text-app-muted-foreground" : "text-[color:var(--color-warning-amber-300)]"}>{chapter.disposition === "not_run" ? "not run" : chapter.disposition}</span>
                 </span>
-                <span className="mt-1 block text-slate-500">
+                <span className="mt-1 block text-[color:var(--color-neutral-slate-500)]">
                   {chapter.expected ? `Expected: ${chapter.expected}` : "Action"}
                   {chapter.observed ? ` · Observed: ${chapter.observed}` : ""}
                   {chapter.videoStartOffsetMs == null ? " · No video offset recorded" : ` · Video ${((Number(chapter.videoStartOffsetMs) || 0) / 1000).toFixed(1)}s`}
@@ -266,8 +266,8 @@ function EvidenceReviewPanel({
             </li>
           ))}
         </ol>
-        {selected?.error && <pre className="max-h-24 overflow-auto whitespace-pre-wrap break-words rounded bg-slate-950 p-2 text-xs text-red-300">{selected.error}</pre>}
-        <p className="text-[11px] text-slate-600">Timeline events: {String(review.eventCount)}. Raw captures remain available from the captures drawer.</p>
+        {selected?.error && <pre className="max-h-24 overflow-auto whitespace-pre-wrap break-words rounded bg-[color:var(--color-neutral-slate-950)] p-2 text-xs text-[color:var(--color-danger-red-300)]">{selected.error}</pre>}
+        <p className="text-[11px] text-[color:var(--color-neutral-slate-600)]">Timeline events: {String(review.eventCount)}. Raw captures remain available from the captures drawer.</p>
       </div>
     </StageDetailCard>
   );
@@ -439,20 +439,18 @@ export const SmokeTestSection = forwardRef<
               {/* Progress bar when pipeline is running */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-blue-400 flex items-center gap-1.5">
+                  <span className="text-app-primary flex items-center gap-1.5">
                     <Loader2 className="h-3 w-3 animate-spin" />
                     {currentStage
                       ? `Running ${formatStageName(currentStage)} stage...`
                       : "Starting pipeline..."}
                   </span>
-                  <span className="text-slate-400">{progressPercent}%</span>
+                  <span className="text-app-muted-foreground">{progressPercent}%</span>
                 </div>
-                <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+                <div className="h-2 w-full rounded-full bg-app-surface-muted overflow-hidden">
                   <div
-                    className="h-full bg-blue-500 transition-all duration-500 ease-out rounded-full"
-                    style={{
-                      width: `${String(Math.max(progressPercent, 2))}%`,
-                    }}
+                    className="h-full bg-[color:var(--color-primary-blue-500)] transition-all duration-500 ease-out rounded-full"
+                    style={{ width: `${String(Math.max(progressPercent, 2))}%` }}
                   />
                 </div>
               </div>
@@ -464,7 +462,7 @@ export const SmokeTestSection = forwardRef<
                   label={`Live Logs (${String(displayLogs.length)} lines)`}
                 >
                   <div className="max-h-32 overflow-y-auto">
-                    <pre className="text-xs text-slate-400 font-mono whitespace-pre-wrap">
+                    <pre className="text-xs text-app-muted-foreground font-mono whitespace-pre-wrap">
                       {displayLogs.slice(-10).join("\n")}
                     </pre>
                   </div>
@@ -476,8 +474,8 @@ export const SmokeTestSection = forwardRef<
                 type="button"
                 variant="outline"
                 onClick={handleCancel}
-                className="w-full border-red-800/60 text-red-300 hover:bg-red-950/30 hover:text-red-200"
-              >
+                className="w-full border-[color:var(--color-danger-red-800)]/60 text-[color:var(--color-danger-red-300)] hover:bg-[color:var(--color-danger-red-950)]/30 hover:text-[color:var(--color-danger-red-200)]"
+               shape="square">
                 <Square className="mr-2 h-3.5 w-3.5" />
                 Cancel Smoke Test
               </Button>
@@ -490,7 +488,7 @@ export const SmokeTestSection = forwardRef<
               className="w-full"
               disabled={isBusy}
               data-testid={selectors.generator.smokeTestRun}
-            >
+             shape="square">
               {isSubmitting ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -506,8 +504,8 @@ export const SmokeTestSection = forwardRef<
 
           {/* Inline mutation error */}
           {mutationError && !isRunning && (
-            <div className="flex items-start gap-2 rounded-lg border border-red-800/60 bg-red-950/30 p-3 text-sm text-red-300">
-              <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-red-400" />
+            <div className="flex items-start gap-2 rounded-lg border border-[color:var(--color-danger-red-800)]/60 bg-[color:var(--color-danger-red-950)]/30 p-3 text-sm text-[color:var(--color-danger-red-300)]">
+              <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-app-danger" />
               <div>
                 <strong>Error:</strong> {mutationError}
               </div>
@@ -519,12 +517,12 @@ export const SmokeTestSection = forwardRef<
       {/* Pipeline failed/cancelled before smoketest — show warning and New Pipeline button */}
       {pipelineFailedBeforeSmoketest && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-900/50 bg-amber-950/20 p-4">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-[color:var(--color-warning-amber-900)]/50 bg-[color:var(--color-warning-amber-950)]/20 p-4">
             <div>
-              <p className="text-sm font-medium text-amber-300">
+              <p className="text-sm font-medium text-[color:var(--color-warning-amber-300)]">
                 Build artifacts available
               </p>
-              <p className="text-xs text-amber-400/70">
+              <p className="text-xs text-[color:var(--color-warning-amber-400)]/70">
                 The previous pipeline{" "}
                 {pipelineOverallStatus === StageStatus.CANCELLED
                   ? "was cancelled"
@@ -540,8 +538,8 @@ export const SmokeTestSection = forwardRef<
                 void handleNewPipeline();
               }}
               disabled={isCreatingPipeline}
-              className="shrink-0 border-emerald-800/50 text-emerald-400 hover:bg-emerald-900/40 hover:text-emerald-300"
-            >
+              className="shrink-0 border-[color:var(--color-success-emerald-800)]/50 text-[color:var(--color-success-emerald-400)] hover:bg-[color:var(--color-success-emerald-900)]/40 hover:text-[color:var(--color-success-emerald-300)]"
+             shape="square">
               <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
               {isCreatingPipeline ? "Creating..." : "New Pipeline"}
             </Button>
@@ -554,26 +552,26 @@ export const SmokeTestSection = forwardRef<
         <div className="space-y-3">
           <div className="grid gap-2 sm:grid-cols-2">
             {platform !== undefined && platform !== Platform.UNSPECIFIED && (
-              <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/50 p-3">
-                <Monitor className="h-4 w-4 text-slate-400" />
+              <div className="flex items-center gap-2 rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/50 p-3">
+                <Monitor className="h-4 w-4 text-app-muted-foreground" />
                 <div>
-                  <p className="text-xs text-slate-500">Platform</p>
-                  <p className="text-sm text-slate-300">
+                  <p className="text-xs text-[color:var(--color-neutral-slate-500)]">Platform</p>
+                  <p className="text-sm text-[color:var(--color-neutral-slate-300)]">
                     {platformLabel(platform)}
                   </p>
                 </div>
               </div>
             )}
             {telemetryUploaded !== undefined && (
-              <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/50 p-3">
+              <div className="flex items-center gap-2 rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/50 p-3">
                 {telemetryUploaded ? (
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
+                  <CheckCircle2 className="h-4 w-4 text-[color:var(--color-success-green-400)]" />
                 ) : (
-                  <XCircle className="h-4 w-4 text-slate-400" />
+                  <XCircle className="h-4 w-4 text-app-muted-foreground" />
                 )}
                 <div>
-                  <p className="text-xs text-slate-500">Telemetry</p>
-                  <p className="text-sm text-slate-300">
+                  <p className="text-xs text-[color:var(--color-neutral-slate-500)]">Telemetry</p>
+                  <p className="text-sm text-[color:var(--color-neutral-slate-300)]">
                     {telemetryUploaded ? "Uploaded" : "Not uploaded"}
                   </p>
                 </div>
@@ -583,7 +581,7 @@ export const SmokeTestSection = forwardRef<
 
           {artifactPath && (
             <StageDetailCard icon={FileText} label="Tested Artifact">
-              <code className="text-xs text-slate-300 font-mono break-all">
+              <code className="text-xs text-[color:var(--color-neutral-slate-300)] font-mono break-all">
                 {artifactPath}
               </code>
             </StageDetailCard>
@@ -595,7 +593,7 @@ export const SmokeTestSection = forwardRef<
               label={`Test Logs (${String(logs.length)} lines)`}
             >
               <div className="max-h-32 overflow-y-auto">
-                <pre className="text-xs text-slate-400 font-mono whitespace-pre-wrap">
+                <pre className="text-xs text-app-muted-foreground font-mono whitespace-pre-wrap">
                   {logs.slice(-10).join("\n")}
                 </pre>
               </div>
@@ -609,14 +607,14 @@ export const SmokeTestSection = forwardRef<
                   <video
                     ref={evidenceVideoRef}
                     controls
-                    className="w-full rounded border border-slate-700"
+                    className="w-full rounded border border-app-border"
                     src={buildUrl(
                       `/captures/${encodeURIComponent(scenarioName)}/${encodeURIComponent(smokeTestResult.screenRecording.captureId)}/file`,
                     )}
                   >
                     Your browser does not support the video tag.
                   </video>
-                  <div className="flex gap-4 text-xs text-slate-500">
+                  <div className="flex gap-4 text-xs text-[color:var(--color-neutral-slate-500)]">
                     {smokeTestResult.screenRecording.durationMs != null && (
                       <span>
                         Duration:{" "}
@@ -671,12 +669,12 @@ export const SmokeTestSection = forwardRef<
         <Button
           type="button"
           variant="outline"
-          className="w-full border-blue-800/60 text-blue-300 hover:bg-blue-950/30 hover:text-blue-200"
+          className="w-full border-[color:var(--color-primary-blue-800)]/60 text-[color:var(--color-primary-blue-300)] hover:bg-[color:var(--color-primary-blue-950)]/30 hover:text-[color:var(--color-primary-blue-200)]"
           onClick={() => {
             useLiveDesktopStore.getState().open(scenarioName, artifactPath);
           }}
           data-testid={selectors.generator.liveDesktopLaunch}
-        >
+         shape="square">
           <ScreenShare className="mr-2 h-4 w-4" />
           Launch Interactive Desktop
         </Button>

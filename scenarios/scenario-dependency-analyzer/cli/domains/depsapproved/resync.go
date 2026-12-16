@@ -72,7 +72,7 @@ func runResync(core *cliapp.ScenarioApp, args []string) error {
 	results := make([]*governancev1.InstallDependencyResponse, 0, len(packages))
 	client := governanceClient(core)
 	for _, name := range packages {
-		resp, callErr := client.InstallDependency(context.Background(), connect.NewRequest(&governancev1.InstallDependencyRequest{Scenario: scenario, Surface: surface, Ecosystem: "npm", PackageName: name, Version: specs[name], Apply: apply}))
+		resp, callErr := client.InstallDependency(context.Background(), connect.NewRequest(resyncInstallRequest(scenario, surface, name, specs[name], apply)))
 		if callErr != nil {
 			return cliapp.WrapAPIError("resync dependency", callErr, nil)
 		}
@@ -83,15 +83,23 @@ func runResync(core *cliapp.ScenarioApp, args []string) error {
 			Scenario string                                    `json:"scenario"`
 			Surface  string                                    `json:"surface"`
 			Apply    bool                                      `json:"apply"`
+			LockOnly bool                                      `json:"lock_only"`
 			Packages []string                                  `json:"packages"`
 			Results  []*governancev1.InstallDependencyResponse `json:"results"`
-		}{scenario, surface, apply, packages, results})
+		}{scenario, surface, apply, true, packages, results})
 	}
-	lines := []string{fmt.Sprintf("Lockfile resync: %s/%s", scenario, surface), fmt.Sprintf("Packages: %d", len(packages)), fmt.Sprintf("Mode: %s", map[bool]string{true: "apply", false: "dry-run"}[apply])}
+	lines := []string{fmt.Sprintf("Lockfile resync: %s/%s", scenario, surface), fmt.Sprintf("Packages: %d", len(packages)), fmt.Sprintf("Mode: %s", map[bool]string{true: "apply", false: "dry-run"}[apply]), "Lockfile only: yes"}
 	for _, result := range results {
 		lines = append(lines, fmt.Sprintf("%s: %s", result.GetPackageManager(), result.GetCommand()))
 	}
 	return support.PrintList(false, cliapp.ListReport{Summary: lines, ResultsHeading: "Governed Resync"}, nil)
+}
+
+func resyncInstallRequest(scenario, surface, name, version string, apply bool) *governancev1.InstallDependencyRequest {
+	return &governancev1.InstallDependencyRequest{
+		Scenario: scenario, Surface: surface, Ecosystem: "npm",
+		PackageName: name, Version: version, LockOnly: true, Apply: apply,
+	}
 }
 
 func resyncManifestSpecs(scenario, surface string) (map[string]string, error) {

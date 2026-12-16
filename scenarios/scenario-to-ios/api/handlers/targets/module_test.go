@@ -67,6 +67,7 @@ func TestModule_IncludesBridgeDiscoveredIOSTargets(t *testing.T) {
 	require.Equal(t, http.StatusOK, response.Code)
 	body := response.Body.String()
 	require.Contains(t, body, "bridge:mac-1")
+	require.NotContains(t, body, "bridge-unavailable")
 	// The terminal Linux row must survive alongside the reachable bridge row.
 	require.Contains(t, body, "ios:simulator:linux")
 }

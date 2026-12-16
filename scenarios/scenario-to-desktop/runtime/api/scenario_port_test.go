@@ -96,13 +96,45 @@ func TestNativeScenarioPortHonorsPeerPrecedenceAndConstraints(t *testing.T) {
 	for _, tc := range []struct {
 		version string
 		want    int
-	}{{"1.3.0", 23456}, {"2.0.0", 12345}} {
+	}{{"1.3.0", 23456}, {"2.0.0", 12345}, {"1.5.0", 23456}} {
 		if err := peerrecord.Write(home, peerrecord.Record{Scenario: "audio-tools", Version: tc.version, OwnerPID: os.Getpid(), Ports: map[string]int{"api": 23456}}); err != nil {
 			t.Fatal(err)
 		}
 		if code, port := lookup("secret"); code != 200 || port != tc.want {
 			t.Fatalf("version %s: %d %d", tc.version, code, port)
 		}
+	}
+	path := peerrecord.Path(home, "audio-tools")
+	record, err := peerrecord.Read(home, "audio-tools")
+	if err != nil {
+		t.Fatal(err)
+	}
+	record.Incarnation = "previous-process"
+	data, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if code, port := lookup("secret"); code != 200 || port != 12345 {
+		t.Fatalf("stale peer: %d %d", code, port)
+	}
+	if err := peerrecord.Remove(home, "audio-tools", os.Getpid()); err != nil {
+		t.Fatal(err)
+	}
+	if code, port := lookup("secret"); code != 200 || port != 12345 {
+		t.Fatalf("removed peer: %d %d", code, port)
+	}
+	t.Run("unavailable registry", func(t *testing.T) {
+		t.Setenv("HOME", "")
+		t.Setenv("USERPROFILE", "")
+		if code, port := lookup("secret"); code != 200 || port != 12345 {
+			t.Fatalf("registry unavailable: %d %d", code, port)
+		}
+	})
+	if err := peerrecord.Write(home, peerrecord.Record{Scenario: "audio-tools", Version: "2.0.0", OwnerPID: os.Getpid(), Ports: map[string]int{"api": 23456}}); err != nil {
+		t.Fatal(err)
 	}
 	bundle.Peers[0].EmbeddedVersion = "2.0.0"
 	if code, _ := lookup("secret"); code != 404 {

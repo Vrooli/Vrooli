@@ -34,6 +34,7 @@ interface DesktopConfig {
     api_endpoint: string;
     scenario_dist_path?: string;
     deployment_mode?: 'external-server' | 'cloud-api' | 'bundled';
+    distribution_channel?: 'direct' | 'apple-store' | 'google-play' | 'microsoft-store';
     scenario_name?: string;
     auto_manage_vrooli?: boolean;
     auto_manage_tier1?: boolean; // Legacy alias from early builds
@@ -436,12 +437,19 @@ class DesktopTemplateGenerator {
     private buildTemplateVariables(templateConfig: any): Record<string, any> {
         const currentYear = new Date().getFullYear();
         const templateVariables = templateConfig.template_variables ?? {};
+        const channel = this.config.distribution_channel === undefined ? 'direct' : this.config.distribution_channel;
+        if (!['direct', 'apple-store', 'google-play', 'microsoft-store'].includes(channel)) {
+            throw new Error('Unsupported desktop distribution channel');
+        }
         
         const variables: Record<string, any> = {
             // Keep template-only capabilities, while derived identity/security
             // values below remain authoritative. Configurable presentation
             // fields use explicit caller > selected template > safe fallback.
             ...templateVariables,
+            MAC_USAGE_DESCRIPTIONS: JSON.stringify(this.config.features?.microphone === true || this.config.scenario_name === 'portal'
+                ? { NSMicrophoneUsageDescription: 'Use the microphone for voice commands and dictation when you start voice input.' }
+                : {}),
             NATIVE_EXTENSION_CONFIG: JSON.stringify(JSON.stringify(this.config.native_extension ?? null)).slice(1, -1),
             // Basic app info
             APP_NAME: this.config.app_name,
@@ -464,6 +472,7 @@ class DesktopTemplateGenerator {
             API_ENDPOINT: this.config.api_endpoint,
             SCENARIO_DIST_PATH: this.config.scenario_dist_path || '../ui/dist',
             DEPLOYMENT_MODE: this.config.deployment_mode || 'external-server',
+            DISTRIBUTION_CHANNEL: channel,
             SCENARIO_NAME: this.config.scenario_name || this.config.app_name,
             AUTO_MANAGE_VROOLI: this.config.auto_manage_vrooli === true || this.config.auto_manage_tier1 === true,
             VROOLI_BINARY_PATH: this.config.vrooli_binary_path || 'vrooli',

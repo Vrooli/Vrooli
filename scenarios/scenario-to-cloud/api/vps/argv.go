@@ -190,7 +190,7 @@ func edgeActionCommands(action execplan.Action, cc CommandContext, timeout time.
 		if err != nil {
 			return nil, true, err
 		}
-		raw, err := edge.TargetSpecJSON(spec)
+		raw, err := edge.TargetSpecJSON(spec, cc.Identity.OperationID)
 		if err != nil {
 			return nil, true, err
 		}

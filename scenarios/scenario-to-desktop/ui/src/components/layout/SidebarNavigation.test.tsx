@@ -39,7 +39,7 @@ describe("SidebarNavigation", () => {
     renderWithProviders(<SidebarNavigation onSectionClick={onSectionClick} />);
 
     expect(screen.getByText("Configuration")).toBeInTheDocument();
-    expect(screen.getByText("Build")).toHaveClass("text-blue-400");
+    expect(screen.getByText("Build")).toHaveClass("text-app-primary");
     expect(screen.getByText("Running...")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Deploy/ }));
     expect(onSectionClick).toHaveBeenCalledWith("deploy");
@@ -78,7 +78,7 @@ describe("SidebarNavigation", () => {
     });
     rerender(<SidebarNavigation onSectionClick={vi.fn()} />);
     expect(screen.getByText("Configuration").closest("button")).toHaveClass(
-      "bg-green-950/30",
+      "bg-[color:var(--color-success-green-950)]/30",
     );
   });
 });

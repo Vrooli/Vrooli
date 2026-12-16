@@ -699,6 +699,36 @@
           }
         },
         {
+          "name": "create-from-json",
+          "description": "Create or update a deployment through the typed owner API using canonical manifest JSON",
+          "positionals": [
+            {
+              "name": "manifest_json",
+              "required": true,
+              "description": "Canonical deployment manifest JSON object"
+            }
+          ],
+          "flags": [
+            {
+              "name": "name",
+              "description": "Optional deployment name"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "DeploymentsService",
+            "method": "CreateDeployment"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "network:external"
+            ]
+          }
+        },
+        {
           "name": "resolve",
           "description": "Resolve a selector to its stable identity (the facets fill the nested selector message); ambiguity is refused (exit 2) with candidates (--deployment <id> | <id> | --scenario <id> --environment <env> | --scenario <id> --domain <domain> | --scenario <id> --host <host>)",
           "positionals": [

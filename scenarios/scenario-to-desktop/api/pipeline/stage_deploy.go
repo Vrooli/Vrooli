@@ -6,10 +6,12 @@ import (
 	"crypto/sha512"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
 
+	"scenario-to-desktop-api/artifactcustody"
 	"scenario-to-desktop-api/build"
 	"scenario-to-desktop-api/deploy"
 	"scenario-to-desktop-api/shared/errors"
@@ -32,7 +34,20 @@ type DeployStage struct {
 	dmClientFactory DMClientFactory
 	targetRepo      *deploy.TargetRepository
 	buildStore      build.Store
-	timeProvider    TimeProvider
+	custody         interface {
+		Import(context.Context, artifactcustody.QualificationIdentity, io.Reader, string) (artifactcustody.ArtifactRef, error)
+	}
+	timeProvider TimeProvider
+}
+
+// WithDeployArtifactCustody retains exact reviewed release bytes before
+// publication so downstream post-approval verification can read them. The
+// deploy-only path requires an approved readiness review; it is not the
+// pre-review candidate artifact producer.
+func WithDeployArtifactCustody(store interface {
+	Import(context.Context, artifactcustody.QualificationIdentity, io.Reader, string) (artifactcustody.ArtifactRef, error)
+}) DeployStageOption {
+	return func(s *DeployStage) { s.custody = store }
 }
 
 // DeployStageOption configures a DeployStage.
@@ -276,9 +291,58 @@ func (s *DeployStage) Execute(ctx context.Context, input *StageInput) *StageResu
 		}
 	}
 	appendInfo(result, "Found %d artifact(s) to deploy", len(artifacts))
+	var custodyRefs map[string]string
+	if releaseBound {
+		if s.custody == nil {
+			failStage(result, s.timeProvider, errors.New(errors.CodeServiceHealthError, "release artifact custody is unavailable").InDomain("deploy"))
+			return result
+		}
+		q := cfg.CandidateQualification
+		if q == nil || q.Scenario != input.Config.ScenarioName || q.ArtifactManifestDigest != input.Config.ArtifactManifestDigest || q.CandidateID != cfg.CandidateID || q.DestinationRevisionID != cfg.DestinationRevisionID || q.AuthorizationEpoch != cfg.AuthorizationEpoch || q.Channel != cfg.Channel || q.PolicyVersion <= 0 || strings.TrimSpace(q.ProfileID) == "" || strings.TrimSpace(q.CandidateCommit) == "" || len(q.Targets) != len(artifacts) {
+			failStage(result, s.timeProvider, errors.New(errors.CodeValidation, "release-bound deploy requires a complete candidate qualification binding matching the artifact set").InDomain("deploy"))
+			return result
+		}
+		custodyRefs = make(map[string]string, len(artifacts))
+		qualifiedTargets := make(map[string]bool, len(q.Targets))
+		for _, target := range q.Targets {
+			qualifiedTargets[target] = true
+		}
+		for target, path := range artifacts {
+			if !qualifiedTargets[target] {
+				failStage(result, s.timeProvider, errors.New(errors.CodeValidation, fmt.Sprintf("candidate qualification does not authorize target %q", target)).InDomain("deploy"))
+				return result
+			}
+			expected := strings.TrimSpace(input.Config.ExpectedArtifactDigests[target])
+			if !strings.HasPrefix(expected, "sha256:") {
+				failStage(result, s.timeProvider, errors.New(errors.CodeValidation, fmt.Sprintf("custody requires a SHA256 candidate digest for %s", target)).InDomain("deploy"))
+				return result
+			}
+			if err := verifyExpectedArtifactDigest(path, expected); err != nil {
+				failStage(result, s.timeProvider, errors.New(errors.CodeValidation, fmt.Sprintf("candidate artifact binding failed for %s: %v", target, err)).InDomain("deploy"))
+				return result
+			}
+			file, err := os.Open(path)
+			if err != nil {
+				failStage(result, s.timeProvider, errors.New(errors.CodeValidation, fmt.Sprintf("open candidate artifact for custody: %v", err)).InDomain("deploy"))
+				return result
+			}
+			identity := artifactcustody.QualificationIdentity{Scenario: q.Scenario, ProfileID: q.ProfileID, CandidateCommit: q.CandidateCommit, ArtifactManifestDigest: q.ArtifactManifestDigest, Target: target, Channel: q.Channel, PolicyVersion: q.PolicyVersion, CandidateID: q.CandidateID, DestinationRevisionID: q.DestinationRevisionID, AuthorizationEpoch: q.AuthorizationEpoch}
+			ref, importErr := s.custody.Import(ctx, identity, file, expected)
+			closeErr := file.Close()
+			if importErr != nil {
+				failStage(result, s.timeProvider, errors.New(errors.CodeValidation, fmt.Sprintf("retain candidate artifact %s: %v", target, importErr)).InDomain("deploy"))
+				return result
+			}
+			if closeErr != nil {
+				failStage(result, s.timeProvider, errors.New(errors.CodeValidation, fmt.Sprintf("close candidate artifact %s: %v", target, closeErr)).InDomain("deploy"))
+				return result
+			}
+			custodyRefs[target] = ref.ObjectID
+		}
+	}
 
 	// Upload each artifact
-	uploadResults, err := s.uploadArtifacts(ctx, client, input, result, cfg, remoteProfile, artifacts)
+	uploadResults, err := s.uploadArtifacts(ctx, client, input, result, cfg, remoteProfile, artifacts, custodyRefs)
 	if err != nil {
 		return result
 	}
@@ -324,7 +388,7 @@ func (s *DeployStage) collectArtifacts(input *StageInput) map[string]string {
 	return selected
 }
 
-func (s *DeployStage) uploadArtifacts(ctx context.Context, client *deploy.LPBSClient, input *StageInput, result *StageResult, cfg *DeployConfig, remoteProfile string, artifacts map[string]string) ([]DeployArtifactResult, error) {
+func (s *DeployStage) uploadArtifacts(ctx context.Context, client *deploy.LPBSClient, input *StageInput, result *StageResult, cfg *DeployConfig, remoteProfile string, artifacts map[string]string, custodyRefs map[string]string) ([]DeployArtifactResult, error) {
 	var uploadResults []DeployArtifactResult
 	releaseVersion := ""
 	if input.Config != nil {
@@ -381,6 +445,7 @@ func (s *DeployStage) uploadArtifacts(ctx context.Context, client *deploy.LPBSCl
 			Platform:          uploadResult.Platform,
 			SHA512:            uploadResult.SHA512,
 			DestinationObject: uploadResult.DestinationObject,
+			CustodyObjectID:   custodyRefs[platform],
 		})
 	}
 	if cfg.ReleaseID != "" {

@@ -37,9 +37,9 @@ import {
   selectStageStatus,
   selectIsRunning,
 } from "../../../store";
-import { Button } from "../../ui/button";
-import { Input } from "../../ui/input";
-import { Select } from "../../ui/select";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select } from "@vrooli/react-component-library/Select/1";
 import { Progress } from "../../ui/progress";
 import { BundleStepHeader } from "./BundleStepHeader";
 import { BundleManifestInput } from "./BundleManifestInput";
@@ -334,16 +334,16 @@ export const BundleSection = forwardRef<HTMLDivElement, BundleSectionProps>(
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-slate-100">
+            <p className="text-sm font-semibold text-[color:var(--color-neutral-slate-100)]">
               Bundle generation
             </p>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-app-muted-foreground">
               Packages scenario assets, runtime binaries, and dependencies for
               offline desktop use.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-full border border-slate-800/70 bg-slate-950/60 p-1 text-[11px]">
+            <div className="flex items-center gap-1 rounded-full border border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/60 p-1 text-[11px]">
               <Button
                 type="button"
                 size="sm"
@@ -353,7 +353,7 @@ export const BundleSection = forwardRef<HTMLDivElement, BundleSectionProps>(
                 }}
                 aria-label="Show bundle summary"
                 className="h-10 w-10 p-0"
-              >
+               shape="square">
                 <LayoutList className="h-4 w-4" />
               </Button>
               <Button
@@ -365,7 +365,7 @@ export const BundleSection = forwardRef<HTMLDivElement, BundleSectionProps>(
                 }}
                 aria-label="Show bundle JSON"
                 className="h-10 w-10 p-0"
-              >
+               shape="square">
                 <Braces className="h-4 w-4" />
               </Button>
             </div>
@@ -373,7 +373,7 @@ export const BundleSection = forwardRef<HTMLDivElement, BundleSectionProps>(
         </div>
 
         {artifactTrustMode === "development-local" && (
-          <div className="rounded-md border border-amber-700 bg-amber-950/40 p-3 text-sm text-amber-100">
+          <div className="rounded-md border border-[color:var(--color-warning-amber-700)] bg-[color:var(--color-warning-amber-950)]/40 p-3 text-sm text-[color:var(--color-warning-amber-100)]">
             Development-local trust: staged bytes were verified for local use,
             but this bundle is non-promotable and cannot be published. This is
             separate from installer code signing.
@@ -381,7 +381,7 @@ export const BundleSection = forwardRef<HTMLDivElement, BundleSectionProps>(
         )}
 
         {artifactTrustMode === "production" && (
-          <div className="rounded-md border border-emerald-700 bg-emerald-950/40 p-3 text-sm text-emerald-100">
+          <div className="rounded-md border border-[color:var(--color-success-emerald-700)] bg-[color:var(--color-success-emerald-950)]/40 p-3 text-sm text-[color:var(--color-success-emerald-100)]">
             Production release trust: the staged release manifest must be
             authorized by the Vrooli release authority. Installer code signing
             remains a separate platform step.
@@ -390,7 +390,7 @@ export const BundleSection = forwardRef<HTMLDivElement, BundleSectionProps>(
 
         {/* Error display */}
         {pipelineError && (
-          <div className="rounded-md border border-red-800 bg-red-950/40 p-3 text-sm text-red-200">
+          <div className="rounded-md border border-[color:var(--color-danger-red-800)] bg-[color:var(--color-danger-red-950)]/40 p-3 text-sm text-[color:var(--color-danger-red-200)]">
             {pipelineError}
           </div>
         )}
@@ -399,34 +399,33 @@ export const BundleSection = forwardRef<HTMLDivElement, BundleSectionProps>(
         {viewMode === "summary" && (
           <div className="space-y-4">
             {/* Step 1: Bundle Context */}
-            <div className="rounded-md border border-slate-800 bg-slate-950/40 p-3 space-y-3">
+            <div className="rounded-md border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/40 p-3 space-y-3">
               <BundleStepHeader
                 index={1}
                 title="Bundle context"
                 subtitle="Scenario and manifest configuration"
                 status={getContextStatus()}
               />
-              <div className="space-y-2 text-[11px] text-slate-300">
+              <div className="space-y-2 text-[11px] text-[color:var(--color-neutral-slate-300)]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-slate-400">Scenario</span>
-                  <span className="text-slate-200">
+                  <span className="text-app-muted-foreground">Scenario</span>
+                  <span className="text-[color:var(--color-neutral-slate-200)]">
                     {scenarioName || "Not selected"}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-slate-400">Tier</span>
+                  <span className="text-app-muted-foreground">Tier</span>
                   <Select
                     value={tier}
+                    options={[
+                      { value: "tier-2-desktop", label: "tier-2-desktop" },
+                      { value: "tier-3-mobile", label: "tier-3-mobile (coming soon)", disabled: true },
+                    ]}
                     onChange={(e) => {
                       setTier(e.target.value);
                     }}
                     className="h-7 text-[11px] w-auto min-w-[140px]"
-                  >
-                    <option value="tier-2-desktop">tier-2-desktop</option>
-                    <option value="tier-3-mobile" disabled>
-                      tier-3-mobile (coming soon)
-                    </option>
-                  </Select>
+                  />
                 </div>
               </div>
               {onBundleManifestChange && (
@@ -436,17 +435,17 @@ export const BundleSection = forwardRef<HTMLDivElement, BundleSectionProps>(
                   disabled={isBusy}
                 />
               )}
-              <div className="space-y-2 border-t border-slate-800 pt-3">
-                <p className="text-xs font-medium text-slate-200">Optional renderer packs</p>
-                <p className="text-[11px] text-slate-400">Select pinned renderer trees from an existing verified release directory.</p>
+              <div className="space-y-2 border-t border-[color:var(--color-neutral-slate-800)] pt-3">
+                <p className="text-xs font-medium text-[color:var(--color-neutral-slate-200)]">Optional renderer packs</p>
+                <p className="text-[11px] text-app-muted-foreground">Select pinned renderer trees from an existing verified release directory.</p>
                 <Input aria-label="Verified tool artifact root" value={toolArtifactRoot} onChange={(event) => setToolArtifactRoot(event.target.value)} placeholder="Verified release directory" disabled={isBusy} />
-                <Select aria-label="Artifact trust mode" value={artifactTrust} onChange={(event) => setArtifactTrust(event.target.value as typeof artifactTrust)} disabled={isBusy}>
-                  <option value="">Choose trust mode</option>
-                  <option value="development-local">development-local (not promotable)</option>
-                  <option value="production">production (signed release)</option>
-                </Select>
+                <Select aria-label="Artifact trust mode" value={artifactTrust} options={[
+                  { value: "", label: "Choose trust mode" },
+                  { value: "development-local", label: "development-local (not promotable)" },
+                  { value: "production", label: "production (signed release)" },
+                ]} onChange={(event) => setArtifactTrust(event.target.value as typeof artifactTrust)} disabled={isBusy} />
                 {(["blender", "ffmpeg-video"] as const).map((profile) => (
-                  <label key={profile} className="flex items-center gap-2 text-xs text-slate-300">
+                  <label key={profile} className="flex items-center gap-2 text-xs text-[color:var(--color-neutral-slate-300)]">
                     <input type="checkbox" checked={rendererProfiles.includes(profile)} disabled={isBusy} onChange={(event) => setRendererProfiles((current) => event.target.checked ? [...current, profile] : current.filter((item) => item !== profile))} />
                     {profile}
                   </label>
@@ -455,14 +454,14 @@ export const BundleSection = forwardRef<HTMLDivElement, BundleSectionProps>(
             </div>
 
             {/* Step 2: Generate Bundle */}
-            <div className="rounded-md border border-slate-800 bg-slate-950/40 p-3 space-y-3">
+            <div className="rounded-md border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/40 p-3 space-y-3">
               <BundleStepHeader
                 index={2}
                 title="Generate bundle"
                 subtitle="Run the bundle pipeline stage"
                 status={getGenerateStatus()}
               />
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-app-muted-foreground">
                 Runs the pipeline bundle stage to collect assets and generate
                 the manifest.
               </p>
@@ -475,7 +474,7 @@ export const BundleSection = forwardRef<HTMLDivElement, BundleSectionProps>(
                   }}
                   disabled={isBusy || !scenarioName}
                   className="gap-2"
-                >
+                 shape="square">
                   {isBusy ? (
                     <>
                       <Loader2 className="h-3 w-3 animate-spin" />
@@ -493,15 +492,15 @@ export const BundleSection = forwardRef<HTMLDivElement, BundleSectionProps>(
               {/* Progress indicator */}
               {(isBusy || (hasResult && runStatus === "completed")) && (
                 <div className="space-y-2">
-                  <div className="flex justify-between text-[11px] text-slate-400">
+                  <div className="flex justify-between text-[11px] text-app-muted-foreground">
                     <span>Progress</span>
-                    <span className="text-slate-300">{progress}%</span>
+                    <span className="text-[color:var(--color-neutral-slate-300)]">{progress}%</span>
                   </div>
                   <Progress value={progress} />
                   {pipelineId && (
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-[11px] text-app-muted-foreground">
                       Pipeline ID:{" "}
-                      <span className="font-mono text-slate-300">
+                      <span className="font-mono text-[color:var(--color-neutral-slate-300)]">
                         {pipelineId.slice(0, 8)}...
                       </span>
                     </div>
@@ -512,10 +511,10 @@ export const BundleSection = forwardRef<HTMLDivElement, BundleSectionProps>(
               {/* Build logs */}
               {bundleLogs.length > 0 && (
                 <div>
-                  <p className="text-[11px] uppercase tracking-wide text-slate-500 mb-1">
+                  <p className="text-[11px] uppercase tracking-wide text-[color:var(--color-neutral-slate-500)] mb-1">
                     Build log
                   </p>
-                  <div className="max-h-32 overflow-auto rounded-md border border-slate-800/70 bg-slate-950/80 p-2 font-mono text-[11px] text-slate-300">
+                  <div className="max-h-32 overflow-auto rounded-md border border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/80 p-2 font-mono text-[11px] text-[color:var(--color-neutral-slate-300)]">
                     {bundleLogs.map((line, idx) => (
                       <div key={idx}>{line}</div>
                     ))}
@@ -525,7 +524,7 @@ export const BundleSection = forwardRef<HTMLDivElement, BundleSectionProps>(
             </div>
 
             {/* Step 3: Bundle Results */}
-            <div className="rounded-md border border-slate-800 bg-slate-950/40 p-3 space-y-3">
+            <div className="rounded-md border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/40 p-3 space-y-3">
               <BundleStepHeader
                 index={3}
                 title="Bundle results"
@@ -533,18 +532,18 @@ export const BundleSection = forwardRef<HTMLDivElement, BundleSectionProps>(
                 status={getResultsStatus()}
               />
               {!hasRun && (
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-app-muted-foreground">
                   Run the bundle stage to generate results.
                 </p>
               )}
               {displayDetails && <BundleResultsCard result={displayDetails} />}
               {displayManifestPath && !isBusy && (
-                <p className="text-[11px] text-emerald-300">
+                <p className="text-[11px] text-[color:var(--color-success-emerald-300)]">
                   Bundle saved to {displayManifestPath}
                 </p>
               )}
               {hasRun && !displayDetails && !pipelineError && (
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-app-muted-foreground">
                   No bundle results yet. The bundle stage may still be running.
                 </p>
               )}
@@ -554,9 +553,9 @@ export const BundleSection = forwardRef<HTMLDivElement, BundleSectionProps>(
 
         {/* JSON View */}
         {viewMode === "json" && (
-          <div className="rounded-md border border-slate-800 bg-slate-950/60 p-3 space-y-2">
+          <div className="rounded-md border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/60 p-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-slate-200">
+              <p className="text-xs font-semibold text-[color:var(--color-neutral-slate-200)]">
                 Bundle JSON
               </p>
               <div className="flex items-center gap-2">
@@ -570,7 +569,7 @@ export const BundleSection = forwardRef<HTMLDivElement, BundleSectionProps>(
                   disabled={!displayDetails && !pipelineError}
                   aria-label="Copy bundle JSON"
                   className="h-10 w-10 p-0"
-                >
+                 shape="square">
                   <Copy className="h-4 w-4" />
                 </Button>
                 <Button
@@ -581,22 +580,22 @@ export const BundleSection = forwardRef<HTMLDivElement, BundleSectionProps>(
                   disabled={!displayDetails && !pipelineError}
                   aria-label="Download bundle JSON"
                   className="h-10 w-10 p-0"
-                >
+                 shape="square">
                   <Download className="h-4 w-4" />
                 </Button>
               </div>
             </div>
-            <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-md border border-slate-800/70 bg-slate-950/80 p-3 text-[11px] text-slate-200">
+            <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-md border border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/80 p-3 text-[11px] text-[color:var(--color-neutral-slate-200)]">
               {JSON.stringify(bundlePayload, null, 2)}
             </pre>
             {copyStatus !== "idle" && (
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-app-muted-foreground">
                 {copyStatus === "copied"
                   ? "Copied to clipboard."
                   : "Copy failed."}
               </p>
             )}
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-app-muted-foreground">
               Use this view to share the full bundle snapshot with an agent or
               teammate.
             </p>

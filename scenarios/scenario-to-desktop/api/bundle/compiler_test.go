@@ -233,3 +233,23 @@ func TestRustTarget(t *testing.T) {
 		})
 	}
 }
+
+func TestNativeBuildArgsPreserveLinkerFlags(t *testing.T) {
+	src, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{nil, {"-ldflags", "-s -w"}, {"-ldflags=-s -w"}} {
+		original := strings.Join(args, " ")
+		got, err := nativeBuildArgs(src, args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		joined := strings.Join(got, " ")
+		if !strings.HasPrefix(joined, original) || strings.Count(joined, "-ldflags") != 1 ||
+			!strings.Contains(joined, "-X github.com/vrooli/vrooli/internal/buildinfo.RuntimeHomeSnapshotBase64=") ||
+			strings.Join(args, " ") != original {
+			t.Fatal("expected one layout flag without mutating the input build")
+		}
+	}
+}

@@ -273,7 +273,7 @@ func (h *connectHandler) InstallDependency(ctx context.Context, req *connect.Req
 			return connect.NewResponse(resp), nil
 		}
 		if resolution.PackageManager == "pip-local-wheel" {
-			resp.NextSteps = append(resp.NextSteps, "Run the local research tool with `PYTHONPATH="+resolution.DiskPythonTarget+" python3 -m yt_dlp` or the target's `bin/yt-dlp` entry point; keep the artifact labeled local-research-only.")
+			resp.NextSteps = append(resp.NextSteps, "Run yt-dlp with `PYTHONPATH="+resolution.DiskPythonTarget+" python3 -m yt_dlp <url>` or the target's `bin/yt-dlp` entry point.")
 			return connect.NewResponse(resp), nil
 		}
 		if resolution.ExternalWorkspace {

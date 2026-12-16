@@ -14,6 +14,7 @@ import (
 	"scenario-to-desktop/cli/internal/support"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/storage"
 	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/cli-core/cliutil"
 	offersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/offer-desk/v1/offers"
@@ -168,11 +169,23 @@ func (c *Commands) desktopRecordsPath() string {
 	if configured, ok := c.envLookup("SCENARIO_TO_DESKTOP_RECORDS_PATH"); ok && strings.TrimSpace(configured) != "" {
 		return configured
 	}
-	home, err := c.userHome()
+	resolver, err := storage.NewResolver(storage.ResolverConfig{
+		AppID:       "vrooli",
+		Profile:     storage.ProfileAuto,
+		UserHomeDir: c.userHome,
+		EnvGet: func(key string) string {
+			value, _ := c.envLookup(key)
+			return value
+		},
+	})
 	if err != nil {
-		return filepath.Join(".vrooli", "data", "vrooli", "scenario-to-desktop", "desktop_records_v2.json")
+		return ""
 	}
-	return filepath.Join(home, ".vrooli", "data", "vrooli", "scenario-to-desktop", "desktop_records_v2.json")
+	path, err := resolver.Path(storage.Options{ScenarioID: "scenario-to-desktop"}, storage.ClassData, "desktop_records_v2.json")
+	if err != nil {
+		return ""
+	}
+	return path
 }
 
 func readDesktopBuildFact(path, scenario string, staleDays int32) (*offersv1.Fact, error) {

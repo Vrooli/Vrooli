@@ -97,6 +97,35 @@ describe('DesktopTemplateGenerator update configuration', () => {
             const values = (new DesktopTemplateGenerator(createMinimalConfig()) as any).buildTemplateVariables({});
             expect(values).toMatchObject({ WINDOW_WIDTH: 1200, WINDOW_HEIGHT: 800, WINDOW_BACKGROUND: '#f5f5f5', ENABLE_SINGLE_INSTANCE: true, ENABLE_DEV_TOOLS: true });
         });
+
+        it.each(['direct', 'apple-store', 'google-play', 'microsoft-store'] as const)('sets the renderer distribution hint for %s', (channel) => {
+            const values = (new DesktopTemplateGenerator(createMinimalConfig({ distribution_channel: channel })) as any).buildTemplateVariables({});
+            expect(values.DISTRIBUTION_CHANNEL).toBe(channel);
+        });
+
+        it('defaults only an omitted distribution to direct and rejects invalid channels', () => {
+            expect((new DesktopTemplateGenerator(createMinimalConfig()) as any).buildTemplateVariables({}).DISTRIBUTION_CHANNEL).toBe('direct');
+            for (const invalid of ['unknown', '', null, 'apple_store']) {
+                expect(() => (new DesktopTemplateGenerator(createMinimalConfig({ distribution_channel: invalid as any })) as any).buildTemplateVariables({})).toThrow('Unsupported desktop distribution channel');
+            }
+        });
+
+        it.each(['direct', 'apple-store', 'google-play', 'microsoft-store'] as const)(
+            'ships the %s channel in the generated preload', async (channel) => {
+                const previous = process.env.SKIP_DESKTOP_DEPENDENCY_INSTALL;
+                process.env.SKIP_DESKTOP_DEPENDENCY_INSTALL = '1';
+                try {
+                    await new DesktopTemplateGenerator(createMinimalConfig({
+                        distribution_channel: channel, scenario_dist_path: '', platforms: ['linux'],
+                    })).generate();
+                    const preload = await fs.readFile(path.join(tempDir, 'src', 'preload.ts'), 'utf8');
+                    expect(preload).toContain(`contextBridge.exposeInMainWorld("__VROOLI_DISTRIBUTION__", "${channel}")`);
+                } finally {
+                    if (previous === undefined) delete process.env.SKIP_DESKTOP_DEPENDENCY_INSTALL;
+                    else process.env.SKIP_DESKTOP_DEPENDENCY_INSTALL = previous;
+                }
+            },
+        );
     });
 
     it('renders identical deterministic port configuration regardless of input insertion order', () => {

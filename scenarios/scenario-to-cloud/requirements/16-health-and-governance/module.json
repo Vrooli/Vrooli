@@ -64,10 +64,10 @@
     {
       "id": "STC-P0-035",
       "title": "Delivery-ramp evidence and exact review binding",
-      "status": "complete",
+      "status": "in_progress",
       "prd_ref": "OT-P0-015",
       "category": "health-and-governance",
-      "description": "Cloud implements the shared ramp seams; review, approval and publication bind to source, artifact, configuration, target set, environment, channel and policy; forged, stale or mismatched receipts are rejected.",
+      "description": "Release and recovery operations persist target-bound evidence; review, approval and publication bind to source, artifact, configuration, target set, environment, channel and policy; independent public observations prove the exact serving revision and enabled profile journeys after release or recovery. Forged, stale, mismatched, missing or unavailable evidence never passes.",
       "tags": [
         "governance",
         "evidence"
@@ -81,7 +81,14 @@
         {
           "type": "test",
           "ref": "api/ramp/ramp_test.go",
-          "status": "implemented"
+          "status": "implemented",
+          "notes": "Fake adapters prove the shared interface contract only; they do not prove production wiring or target journey execution."
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers_deployment_recovery_contract_test.go",
+          "status": "planned",
+          "notes": "The ramp adapter currently has fake-only coverage and no production constructor. Add post-release and post-recovery tests proving independent served revision and profile journey evidence are required; a green health observation alone must not pass."
         },
         {
           "type": "test",

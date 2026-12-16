@@ -517,7 +517,7 @@ func TestFreshnessDependencyFingerprintStopsAtNestedModules(t *testing.T) {
 	key := func() string {
 		t.Helper()
 		surfaces := []goSurface{surface}
-		attachFreshnessCacheFingerprints(surfaces, modules)
+		attachFreshnessCacheFingerprints(root, surfaces, modules, nil)
 		value, ok := freshnessCacheKey(surfaces[0])
 		if !ok {
 			t.Fatal("freshnessCacheKey unexpectedly refused complete module inputs")
@@ -533,6 +533,55 @@ func TestFreshnessDependencyFingerprintStopsAtNestedModules(t *testing.T) {
 	writeFreshnessFile(t, filepath.Join(dependencyDir, "shared.go"), "package shared\n\nconst Changed = true\n")
 	if parentChanged := key(); parentChanged == initial {
 		t.Fatalf("owning module source change did not change cache key: %s", parentChanged)
+	}
+}
+
+func TestFreshnessNeedsDownloadCacheExpiresQuickly(t *testing.T) {
+	root := t.TempDir()
+	const key = "needs-download"
+	storeFreshnessCache(root, key, freshnessSurfaceReport{Status: "needs_download"})
+	if _, ok := loadFreshnessCache(root, key); !ok {
+		t.Fatal("fresh needs_download result was not cached")
+	}
+	cachePath := filepath.Join(freshnessCacheDir(root), key+".json")
+	old := time.Now().Add(-freshnessNeedsDownloadCacheTTL - time.Second)
+	if err := os.Chtimes(cachePath, old, old); err != nil {
+		t.Fatalf("age needs_download cache entry: %v", err)
+	}
+	if _, ok := loadFreshnessCache(root, key); ok {
+		t.Fatal("expired needs_download result was reused")
+	}
+}
+
+func TestFreshnessWorkspaceStatusSupportsUnbornGitRepository(t *testing.T) {
+	root := t.TempDir()
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = root
+		if output, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, output)
+		}
+	}
+	run("init", "-q")
+	writeFreshnessFile(t, filepath.Join(root, "go.mod"), "module example.test/root\n\ngo 1.23\n")
+	writeFreshnessFile(t, filepath.Join(root, "main.go"), "package root\n")
+	run("add", "go.mod")
+	status, err := readFreshnessWorkspaceStatus(root)
+	if err != nil {
+		t.Fatalf("read freshness status before first commit: %v", err)
+	}
+	for _, want := range []string{"go.mod", "main.go"} {
+		found := false
+		for _, path := range status.paths {
+			if path == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("freshness paths = %#v, missing %q", status.paths, want)
+		}
 	}
 }
 
@@ -633,7 +682,7 @@ func freshnessCacheKeyForModule(t *testing.T, root, module string) string {
 	if len(surfaces) != 1 {
 		t.Fatalf("selected surfaces = %d, want 1 for %s", len(surfaces), module)
 	}
-	attachFreshnessCacheFingerprints(surfaces, modules)
+	attachFreshnessCacheFingerprints(root, surfaces, modules, nil)
 	key, ok := freshnessCacheKey(surfaces[0])
 	if !ok {
 		t.Fatalf("cache identity unavailable for %s", module)
@@ -997,5 +1046,22 @@ func TestCheckFreshnessStaleActionAcrossModulesConvergesFleet(t *testing.T) {
 	}
 	if got.Summary.Stale != 2 || len(got.NextActions) != 1 || got.NextActions[0].Command != "scenario-dependency-analyzer deps reconcile --all-modules --apply" {
 		t.Fatalf("report = %+v, want one fleet reconcile action", got)
+	}
+}
+
+func TestDiscoverySkipsRemovedModuleDirectoryButReportsMissingActiveManifest(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "scenarios", "removed", "api")
+	writeFreshnessFile(t, filepath.Join(dir, "go.mod"), "module example.test/removed\n\ngo 1.23\n")
+	initFreshnessGitRepo(t, root)
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	if modules, err := discoverGoModules(root); err != nil || len(modules) != 0 {
+		t.Fatalf("removed module still in inventory: %+v, %v", modules, err)
+	}
+	writeFreshnessFile(t, filepath.Join(dir, "api.go"), "package api\n")
+	if _, err := discoverGoModules(root); err == nil || !strings.Contains(err.Error(), "removed/api/go.mod") {
+		t.Fatalf("missing active manifest error = %v", err)
 	}
 }

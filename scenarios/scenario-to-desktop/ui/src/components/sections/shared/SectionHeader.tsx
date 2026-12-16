@@ -5,15 +5,15 @@
 
 import { ChevronDown, ChevronUp } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Badge } from "../../ui/badge";
-import { Button } from "../../ui/button";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import {
   SECTION_IDS,
   SECTION_TO_STAGE,
   type SectionId,
 } from "../../../store/sidebarStore";
 import { usePipelineStore, selectStageStatus } from "../../../store";
-import { useIsMobile } from "../../../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { cn } from "../../../lib/utils";
 import { HEADER_STATUS_CONFIG as HEADER_STATUS_DISPLAY } from "../../../lib/status-display";
 import { StageStatus } from "@vrooli/proto-types/scenario-to-desktop/v1/shared/common_pb";
@@ -47,7 +47,7 @@ export function SectionHeader({
   collapsed,
   onToggleCollapse,
 }: SectionHeaderProps) {
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 767px)");
 
   // Only show section number for pipeline variant (hidden on mobile to save space)
   const showSectionNumber = variant === "pipeline" && sectionId && !isMobile;
@@ -75,7 +75,7 @@ export function SectionHeader({
       <div className="flex items-center gap-2 md:gap-3 min-w-0">
         {/* Section number (pipeline variant, desktop only) */}
         {showSectionNumber && sectionIndex >= 0 && (
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-800 text-sm font-semibold text-slate-300">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-app-surface-muted text-sm font-semibold text-[color:var(--color-neutral-slate-300)]">
             {sectionIndex}
           </div>
         )}
@@ -86,14 +86,14 @@ export function SectionHeader({
             {Icon && (
               <Icon
                 className={cn(
-                  "shrink-0 text-slate-400",
+                  "shrink-0 text-app-muted-foreground",
                   isMobile ? "h-4 w-4" : "h-5 w-5",
                 )}
               />
             )}
             <h2
               className={cn(
-                "font-semibold text-slate-100 truncate",
+                "font-semibold text-[color:var(--color-neutral-slate-100)] truncate",
                 isMobile ? "text-base" : "text-lg",
               )}
             >
@@ -103,7 +103,7 @@ export function SectionHeader({
           {subtitle && (
             <p
               className={cn(
-                "text-slate-400 truncate",
+                "text-app-muted-foreground truncate",
                 isMobile ? "text-xs" : "text-sm",
               )}
             >
@@ -118,7 +118,7 @@ export function SectionHeader({
         {/* Status badge (pipeline variant only) */}
         {statusDisplay && (
           <Badge
-            variant="outline"
+            tone="neutral"
             className={cn(
               "flex items-center gap-1 md:gap-1.5 text-xs",
               statusDisplay.badgeClass,
@@ -138,11 +138,11 @@ export function SectionHeader({
             size="sm"
             onClick={onToggleCollapse}
             className={cn(
-              "p-0 text-slate-400 hover:text-slate-200",
+              "p-0 text-app-muted-foreground hover:text-[color:var(--color-neutral-slate-200)]",
               isMobile ? "h-7 w-7" : "h-8 w-8",
             )}
             aria-label={collapsed ? "Expand section" : "Collapse section"}
-          >
+           shape="square">
             {collapsed ? (
               <ChevronDown className={cn(isMobile ? "h-4 w-4" : "h-5 w-5")} />
             ) : (

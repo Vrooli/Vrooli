@@ -32,5 +32,9 @@ with sync_playwright() as p:
         session._impl_obj._channel.send_no_reply(
             "send", None, {"method": "Browser.close", "params": None}
         )
-    else:
+    elif mode == "observe":
+        # This mode seeds a durable profile before an interruption journey.
         browser.close()
+    # "before" is a read/write observation while the updater is still active.
+    # Exiting Playwright disconnects CDP; Browser.close would quit Electron and
+    # trigger autoInstallOnAppQuit before the explicit Restart/Later decision.

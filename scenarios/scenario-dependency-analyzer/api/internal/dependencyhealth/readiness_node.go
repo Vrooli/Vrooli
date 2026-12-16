@@ -24,7 +24,7 @@ func checkNodeSurface(surface *healthv1.DependencyHealthSurface) []*healthv1.Dep
 		if drift, err := nodeDependencyDrift(surface); err != nil {
 			findings = append(findings, readinessFinding("node."+surfaceID(surface)+".lockfile-drift-unreadable", "WARNING", "JavaScript lockfile drift could not be checked", err.Error(), "Repair or replace the lockfile through the governed dependency analyzer before starting this surface.", surface, "dependency.node.lockfile_drift", "probe failed", "manifest and lockfile specifiers comparable"))
 		} else if len(drift) > 0 {
-			findings = append(findings, readinessFinding("node."+surfaceID(surface)+".lockfile-drift", "ERROR", "JavaScript lockfile specifiers diverge", "The package manifest and lockfile declare different dependency ranges: "+strings.Join(drift, ", ")+".", "Run `scenario-dependency-analyzer deps resync --scenario <name> --surface "+surfaceID(surface)+"` and review the dry-run verdict before applying.", surface, "dependency.node.lockfile_drift", strings.Join(drift, ", "), "manifest and lockfile specifiers match"))
+			findings = append(findings, readinessFinding("node."+surfaceID(surface)+".lockfile-drift", "ERROR", "JavaScript lockfile dependency graph diverges", "The consumer manifest and lockfile specifiers differ, or a local file dependency's runtime graph no longer matches its pnpm lock snapshot: "+strings.Join(drift, ", ")+".", "Run `scenario-dependency-analyzer deps resync --scenario <name> --surface "+surfaceID(surface)+"` and review the dry-run verdict before applying.", surface, "dependency.node.lockfile_drift", strings.Join(drift, ", "), "consumer specifiers and local file dependency snapshots match their manifests"))
 		}
 	}
 	if !dirExists(filepath.Join(root, "node_modules")) {

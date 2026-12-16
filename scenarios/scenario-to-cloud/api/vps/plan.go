@@ -64,11 +64,15 @@ func CompilePlan(ctx context.Context, req PlanRequest) (*execplan.Plan, error) {
 	if err != nil {
 		return nil, err
 	}
+	releaseArtifacts := ReleaseArtifactsFor(req.BundlePath)
+	if releaseArtifacts.BundleSHA256 == "" && req.Deployment != nil && req.Deployment.BundleSHA256 != nil {
+		releaseArtifacts.BundleSHA256 = strings.TrimPrefix(strings.TrimSpace(*req.Deployment.BundleSHA256), "sha256:")
+	}
 	return execplan.Compile(ctx, execplan.CompileInputs{
 		Deployment:       deploymentRefFor(req),
 		DesiredRevision:  req.Observations.DeploymentRevision + 1,
 		Release:          release,
-		ReleaseArtifacts: ReleaseArtifactsFor(req.BundlePath),
+		ReleaseArtifacts: releaseArtifacts,
 		Closure:          req.Closure,
 		Manifest:         req.Manifest,
 		ArtifactPath:     strings.TrimSpace(req.BundlePath),
@@ -119,7 +123,7 @@ func ReleaseArtifactsFor(bundlePath string) execplan.ReleaseArtifacts {
 	if err != nil {
 		return execplan.ReleaseArtifacts{}
 	}
-	return execplan.ReleaseArtifacts{ID: rel.Digest, ManifestPath: rel.ManifestPath(), NativeCLI: rel.NativeCLIPath()}
+	return execplan.ReleaseArtifacts{ID: rel.Digest, BundleSHA256: rel.Manifest.BundleSHA256, ManifestPath: rel.ManifestPath(), NativeCLI: rel.NativeCLIPath()}
 }
 
 // releaseRefFor pins the release identity. Until the release domain binds a

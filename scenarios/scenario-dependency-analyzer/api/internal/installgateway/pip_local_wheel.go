@@ -15,11 +15,65 @@ import (
 	"os/exec"
 	pathpkg "path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
 
 const ytDlpUnpackedLimit = int64(512 << 20)
+
+// ytDlpReleasePattern admits a plain numeric release. That is all the local
+// wheel route needs, and it keeps the version safe as a path segment, a wheel
+// file name and a PyPI URL segment. Which releases are approved is decided by
+// the governance version range before this route is planned, never here.
+var ytDlpReleasePattern = regexp.MustCompile(`^[0-9]{1,8}(?:\.[0-9]{1,8}){0,3}$`)
+
+// ytDlpHTTPTransport carries the PyPI metadata probe and the wheel download.
+// Nil uses the default transport; tests substitute a local responder.
+var ytDlpHTTPTransport http.RoundTripper
+
+// ytDlpRelease returns the PEP 440 normalized spelling of a numeric release
+// (2026.12.01 becomes 2026.12.1), which is how PyPI publishes the version,
+// the wheel file name and the installed METADATA.
+func ytDlpRelease(version string) (string, bool) {
+	version = strings.TrimSpace(version)
+	if !ytDlpReleasePattern.MatchString(version) {
+		return "", false
+	}
+	parts := strings.Split(version, ".")
+	for i, part := range parts {
+		if parts[i] = strings.TrimLeft(part, "0"); parts[i] == "" {
+			parts[i] = "0"
+		}
+	}
+	return strings.Join(parts, "."), true
+}
+
+// ytDlpRequestedRelease reads the release from the resolved plan
+// (yt-dlp==<release>), the one place a Resolution carries the request's version.
+func ytDlpRequestedRelease(r Resolution) (string, bool) {
+	if r.PackageName != "yt-dlp" || len(r.Argv) == 0 {
+		return "", false
+	}
+	name, version, ok := strings.Cut(r.Argv[len(r.Argv)-1], "==")
+	if !ok || name != "yt-dlp" {
+		return "", false
+	}
+	release, valid := ytDlpRelease(version)
+	return release, valid && release == version
+}
+
+func ytDlpWheelName(release string) string {
+	return "yt_dlp-" + release + "-py3-none-any.whl"
+}
+
+func ytDlpTargetPath(surfaceRoot, release string) string {
+	return filepath.Join(surfaceRoot, ".sda-python-packages", "yt-dlp", release)
+}
+
+func ytDlpStagePath(surfaceRoot, release string) string {
+	return filepath.Join(surfaceRoot, ".sda-python-staging", "yt-dlp", release)
+}
 
 type ytDlpInstallReceipt struct {
 	Package string `json:"package"`
@@ -28,17 +82,21 @@ type ytDlpInstallReceipt struct {
 	Wheel   string `json:"wheel"`
 }
 
-// installLocalYtDlpWheel installs one approved pure-Python wheel into a
+// installLocalYtDlpWheel installs one requested pure-Python wheel into a
 // surface-owned directory. Its only network read is the exact wheel already
 // sized and hashed by PlanDiskAdmission; dependency resolution and caches are
 // disabled, and the caller holds the full disk lease across download, unpack,
 // verification, and staging cleanup.
 func installLocalYtDlpWheel(ctx context.Context, r Resolution) (output string, retErr error) {
-	if r.PackageName != "yt-dlp" || !r.ExactVersion || r.DiskPythonExecutable == "" || r.DiskPythonWheelURL == "" || r.DiskPythonWheelSHA256 == "" || r.DiskPythonWheelBytes <= 0 || r.DiskPythonTarget == "" || r.DiskPythonStage == "" {
+	release, ok := ytDlpRequestedRelease(r)
+	if !ok || !r.ExactVersion || r.DiskPythonExecutable == "" || r.DiskPythonWheelURL == "" || r.DiskPythonWheelSHA256 == "" || r.DiskPythonWheelBytes <= 0 || r.DiskPythonTarget == "" || r.DiskPythonStage == "" {
 		return "", fmt.Errorf("surface-local yt-dlp install plan is incomplete")
 	}
 	if !pathWithin(r.SurfaceRoot, r.DiskPythonTarget) || !pathWithin(r.SurfaceRoot, r.DiskPythonStage) {
 		return "", fmt.Errorf("surface-local yt-dlp install path escapes its governed surface")
+	}
+	if filepath.Clean(r.DiskPythonTarget) != ytDlpTargetPath(r.SurfaceRoot, release) || filepath.Clean(r.DiskPythonStage) != ytDlpStagePath(r.SurfaceRoot, release) {
+		return "", fmt.Errorf("surface-local yt-dlp paths differ from the planned release %s", release)
 	}
 	if err := validateNoSymlinkPathComponents(r.SurfaceRoot, r.DiskPythonTarget); err != nil {
 		return "", fmt.Errorf("surface-local yt-dlp target became unsafe: %w", err)
@@ -86,7 +144,7 @@ func installLocalYtDlpWheel(ctx context.Context, r Resolution) (output string, r
 		return "", fmt.Errorf("create yt-dlp target parent: %w", err)
 	}
 	targetCreated = true
-	wheelPath := filepath.Join(r.DiskPythonStage, "yt-dlp-2026.10.26-py3-none-any.whl")
+	wheelPath := filepath.Join(r.DiskPythonStage, ytDlpWheelName(release))
 	if err := downloadVerifiedWheel(ctx, r.DiskPythonWheelURL, r.DiskPythonWheelSHA256, r.DiskPythonWheelBytes, wheelPath); err != nil {
 		return "", err
 	}
@@ -116,10 +174,10 @@ func installLocalYtDlpWheel(ctx context.Context, r Resolution) (output string, r
 		return diagnostic.String(), fmt.Errorf("verify installed yt-dlp wheel metadata: expected one dist-info METADATA")
 	}
 	metadata, err := readRegularBounded(metadataPath[0], 1<<20)
-	if err != nil || !strings.Contains(string(metadata), "Name: yt-dlp\n") || !strings.Contains(string(metadata), "Version: 2026.10.26\n") {
-		return diagnostic.String(), fmt.Errorf("installed yt-dlp wheel identity differs from the approved pin")
+	if err != nil || !strings.Contains(string(metadata), "Name: yt-dlp\n") || !strings.Contains(string(metadata), "Version: "+release+"\n") {
+		return diagnostic.String(), fmt.Errorf("installed yt-dlp wheel identity differs from the requested release %s", release)
 	}
-	receipt := ytDlpInstallReceipt{Package: "yt-dlp", Version: "2026.10.26", SHA256: r.DiskPythonWheelSHA256, Wheel: filepath.Base(wheelPath)}
+	receipt := ytDlpInstallReceipt{Package: "yt-dlp", Version: release, SHA256: r.DiskPythonWheelSHA256, Wheel: filepath.Base(wheelPath)}
 	receiptBytes, _ := json.MarshalIndent(receipt, "", "  ")
 	if err := os.WriteFile(filepath.Join(r.DiskPythonTarget, "sda-install-receipt.json"), append(receiptBytes, '\n'), 0o600); err != nil {
 		return diagnostic.String(), fmt.Errorf("write local yt-dlp installation receipt: %w", err)
@@ -139,10 +197,10 @@ func downloadVerifiedWheel(ctx context.Context, source, wantSHA string, wantByte
 	if err != nil {
 		return err
 	}
-	client := &http.Client{Timeout: 2 * time.Minute, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Timeout: 2 * time.Minute, Transport: ytDlpHTTPTransport, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
 	response, err := client.Do(request)
 	if err != nil {
-		return fmt.Errorf("download approved yt-dlp wheel: %w", err)
+		return fmt.Errorf("download requested yt-dlp wheel: %w", err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK || response.ContentLength != wantBytes {

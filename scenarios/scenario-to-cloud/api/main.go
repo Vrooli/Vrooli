@@ -283,6 +283,9 @@ func NewServer() (*Server, error) {
 	srv.closureSvc = closureSvc
 	releaseSvc, releaseErr := newDefaultReleaseService()
 	srv.releaseSvc, srv.releaseErr = releaseSvc, releaseErr
+	if releaseSvc != nil {
+		releaseSvc.WithClosureTemplate(closureSvc)
+	}
 	srv.backupSvc, srv.backupErr = srv.newDefaultBackupService()
 	detection, detectionSource := stchealth.LoadDetection()
 	srv.log("deployment alerting configured", map[string]interface{}{"budgets": detectionSource, "stale_after_seconds": detection.StaleObservationAfterSeconds, "certificate_warning_days": detection.CertificateExpiryWarningDays})
@@ -531,7 +534,7 @@ func (s *Server) setupRoutes() {
 	// Typed DeploymentsService (Connect) beside the REST routes. Later phases
 	// migrate the remaining slices onto generated contracts.
 	if s.repo != nil {
-		path, handler := deploymentsvc.New(s.repo, s.createDeploymentForConnect, s).Handler()
+		path, handler := deploymentsvc.New(s.repo, s.createDeploymentForConnect, s).WithUpdatePreview(s).WithUpdateApply(s).Handler()
 		s.router.PathPrefix(path).Handler(handler)
 	}
 }

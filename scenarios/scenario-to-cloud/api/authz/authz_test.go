@@ -240,6 +240,26 @@ func TestTypedDeploymentCreateIsWorkloadWrite(t *testing.T) {
 	}
 }
 
+func TestTypedReleaseBuildAndBrowseUseDistinctAuthorization(t *testing.T) {
+	build, ok := Lookup("POST", ReleasesServicePrefix+"BuildRelease")
+	if !ok || build.Effect != EffectWorkloadMutation || build.Scope != ScopeWrite || build.ServiceAllowed {
+		t.Fatalf("typed release build authorization = %+v", build)
+	}
+	for _, method := range []string{"ListReleases", "GetRelease", "VerifyRelease"} {
+		route, found := Lookup("POST", ReleasesServicePrefix+method)
+		if !found || route.Effect != EffectRead || route.Scope != ScopeRead || !route.ServiceAllowed {
+			t.Fatalf("typed release read %s authorization = %+v", method, route)
+		}
+	}
+	if _, ok := Lookup("POST", ReleasesServicePrefix+"UnknownReleaseMethod"); ok {
+		t.Fatal("unknown ReleasesService method must not inherit a mutation route")
+	}
+	stream, ok := Lookup("GET", "/api/v1/releases/{digest}/bundle")
+	if !ok || stream.Effect != EffectRead || stream.Scope != ScopeRead || !stream.ServiceAllowed {
+		t.Fatalf("release bundle stream authorization = %+v", stream)
+	}
+}
+
 func TestTypedRecoveryAuthorizationKeepsStartHumanOnlyAndReadbackServiceAllowed(t *testing.T) {
 	preview, ok := Lookup("POST", DeploymentsServicePrefix+"PreviewDeploymentRecovery")
 	if !ok || preview.Effect != EffectHost || preview.Scope != ScopeDestructive || preview.ServiceAllowed || !preview.HandlerTargetBound {
@@ -254,6 +274,13 @@ func TestTypedRecoveryAuthorizationKeepsStartHumanOnlyAndReadbackServiceAllowed(
 		if !found || route.Effect != EffectRead || !route.ServiceAllowed || !route.HandlerTargetBound {
 			t.Fatalf("typed recovery readback %s has unsafe authorization: %+v", method, route)
 		}
+	}
+}
+
+func TestTypedCandidateUpdateApplyIsHumanAndTargetBound(t *testing.T) {
+	apply, ok := Lookup("POST", DeploymentsServicePrefix+"ApplyDeploymentUpdate")
+	if !ok || apply.Effect != EffectWorkloadMutation || apply.Scope != ScopeDestructive || !apply.HandlerTargetBound || !apply.RemoteReach || apply.ServiceAllowed {
+		t.Fatalf("candidate update apply must be a target-bound human mutation: %+v", apply)
 	}
 }
 

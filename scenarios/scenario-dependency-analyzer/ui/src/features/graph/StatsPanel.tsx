@@ -1,6 +1,6 @@
 import { Activity, AlertTriangle, CheckCircle, Server } from "lucide-react";
-import { Badge } from "../../components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { Separator } from "../../components/ui/separator";
 import type { DependencyGraphNode } from "../../types";
@@ -36,7 +36,7 @@ export function StatsPanel({ stats, apiHealthy, influentialNodes }: StatsPanelPr
           </div>
           <Badge
             className="ml-auto"
-            variant={apiHealthy ? "default" : apiHealthy === null ? "secondary" : "outline"}
+            variant={apiHealthy ? "primary" : apiHealthy === null ? "secondary" : "outline"}
           >
             {apiHealthy === null ? "Checking" : apiHealthy ? "Healthy" : "Degraded"}
           </Badge>

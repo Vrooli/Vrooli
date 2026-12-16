@@ -74,6 +74,14 @@ type EdgeSpec struct {
 	DNSProvider      *EdgeDNSProvider      `json:"dns_provider,omitempty"`
 	// Digest is sha256 over the canonical JSON of everything above.
 	Digest string `json:"digest"`
+	// PublicRelease is the typed release identity published by the target
+	// edge owner at the fixed well-known route after activation.
+	PublicRelease *PublicReleaseIdentity `json:"public_release,omitempty"`
+}
+
+type PublicReleaseIdentity struct {
+	ReleaseDigest string `json:"release_digest"`
+	BundleSHA256  string `json:"bundle_sha256"`
 }
 
 // EdgeAddressBinding compares one address family of a host with the target.

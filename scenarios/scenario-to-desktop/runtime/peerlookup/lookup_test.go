@@ -310,3 +310,23 @@ func TestSM11LookupRangeAndRouteReplay(t *testing.T) {
 	}
 	assert("full app closed", 0)
 }
+
+func TestPrivateProviderStaysWithSupervisor(t *testing.T) {
+	home := t.TempDir()
+	const owner = "agent-manager"
+	record := peerrecord.Record{Scenario: owner, OwnerPID: os.Getpid(), StartedAt: time.Now(), Version: "1.0.0", Provides: []string{"api"}, Ports: map[string]int{"api": 24567}, Features: map[string]peerrecord.Feature{"usage.live": {OwnerVersion: "1.0.0", Port: "api"}}}
+	if err := peerrecord.Write(home, record); err != nil {
+		t.Fatal(err)
+	}
+	m := &runtimemanifest.Manifest{App: runtimemanifest.App{Scenario: "web-console"}, Authentication: &runtimemanifest.AuthenticationProfile{Mode: "personal_local"}, Peers: []runtimemanifest.Peer{{Scenario: owner, BundlePolicy: "embed"}}}
+	if port, err := External(m, home, owner, "API_PORT"); port != 0 || err == nil {
+		t.Fatal("redirected private API to another installation")
+	}
+	if port, err := FeatureExternal(m, home, owner, "usage.live", ""); port != 0 || err == nil {
+		t.Fatal("redirected private feature to another installation")
+	}
+	m.Peers[0].BundlePolicy = "either"
+	if port, err := External(m, home, owner, "API_PORT"); port != 24567 || err != nil {
+		t.Fatalf("compatible shared provider unavailable: %v", err)
+	}
+}

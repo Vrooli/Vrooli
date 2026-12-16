@@ -1,12 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { render, screen, fireEvent } from "@/test-utils";
-import { Popover, PopoverTrigger, PopoverContent } from "./popover";
+import { render, screen, fireEvent, waitFor } from "@/test-utils";
+import { Popover, PopoverTrigger, PopoverContent } from "@vrooli/react-component-library/Popover/1";
 
 describe("Popover", () => {
   it("renders trigger but not content initially", () => {
     render(
       <Popover>
-        <PopoverTrigger>
+        <PopoverTrigger asChild>
           <button>Open</button>
         </PopoverTrigger>
         <PopoverContent>
@@ -22,7 +22,7 @@ describe("Popover", () => {
   it("opens on trigger click", () => {
     render(
       <Popover>
-        <PopoverTrigger>
+        <PopoverTrigger asChild>
           <button>Open</button>
         </PopoverTrigger>
         <PopoverContent>
@@ -35,12 +35,12 @@ describe("Popover", () => {
     expect(screen.getByText("Content")).toBeInTheDocument();
   });
 
-  it("closes on outside click", () => {
+  it("closes on outside click", async () => {
     render(
       <div>
         <div data-testid="outside">Outside</div>
         <Popover>
-          <PopoverTrigger>
+          <PopoverTrigger asChild>
             <button>Open</button>
           </PopoverTrigger>
           <PopoverContent>
@@ -53,14 +53,14 @@ describe("Popover", () => {
     fireEvent.click(screen.getByText("Open"));
     expect(screen.getByText("Content")).toBeInTheDocument();
 
-    fireEvent.mouseDown(screen.getByTestId("outside"));
-    expect(screen.queryByText("Content")).not.toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByTestId("outside"));
+    await waitFor(() => expect(screen.queryByText("Content")).not.toBeInTheDocument());
   });
 
-  it("closes on Escape key", () => {
+  it("closes on Escape key", async () => {
     render(
       <Popover>
-        <PopoverTrigger>
+        <PopoverTrigger asChild>
           <button>Open</button>
         </PopoverTrigger>
         <PopoverContent>
@@ -72,14 +72,14 @@ describe("Popover", () => {
     fireEvent.click(screen.getByText("Open"));
     expect(screen.getByText("Content")).toBeInTheDocument();
 
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByText("Content")).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByText("Content")).not.toBeInTheDocument());
   });
 
   it("renders content with dialog role", () => {
     render(
       <Popover>
-        <PopoverTrigger>
+        <PopoverTrigger asChild>
           <button>Open</button>
         </PopoverTrigger>
         <PopoverContent>

@@ -1,4 +1,4 @@
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 import { Label } from "../ui/label";
 
 type PlatformSelection = {

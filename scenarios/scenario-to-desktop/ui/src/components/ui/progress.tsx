@@ -16,13 +16,13 @@ export function Progress({
   return (
     <div
       className={cn(
-        "relative h-2 w-full overflow-hidden rounded-full bg-white/10",
+        "relative h-2 w-full overflow-hidden rounded-full bg-[color:var(--color-contrast-light)]/10",
         className,
       )}
       {...props}
     >
       <div
-        className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-300"
+        className="h-full bg-gradient-to-r from-[color:var(--color-primary-blue-500)] to-[color:var(--color-accent-indigo-500)] transition-all duration-300"
         style={{ width: `${String(percentage)}%` }}
       />
     </div>

@@ -1,6 +1,6 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactElement, ReactNode } from "react";
-import { Button as RclButton } from "@vrooli/react-component-library/Button/2.2.14";
-import { Link as RclLink } from "@vrooli/react-component-library/Link/1.0.3";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Link as RclLink } from "@vrooli/react-component-library/Link/1";
 import { cn } from "../../lib/utils";
 
 type LegacyVariant = "default" | "outline" | "ghost" | "destructive";
@@ -19,13 +19,16 @@ type ButtonLinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "children">
 };
 
 const variantMap = { default: "primary", outline: "secondary", ghost: "ghost", destructive: "danger" } as const;
-const buttonClass = "inline-flex items-center justify-center rounded-full text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 disabled:pointer-events-none disabled:opacity-60";
-const variantClass = { default: "bg-slate-50 text-slate-900 hover:bg-white", outline: "border border-white/30 text-white hover:bg-white/10", ghost: "text-slate-400 hover:text-slate-200 hover:bg-white/5", destructive: "bg-red-600 text-white hover:bg-red-500" } as const;
+const buttonClass = "inline-flex items-center justify-center rounded-full text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-contrast-light)]/50 disabled:pointer-events-none disabled:opacity-60";
+const variantClass = { default: "bg-[color:var(--color-neutral-slate-50)] text-[color:var(--color-neutral-slate-900)] hover:bg-[color:var(--color-contrast-light)]", outline: "border border-[color:var(--color-contrast-light)]/30 text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-contrast-light)]/10", ghost: "text-[color:var(--color-neutral-slate-400)] hover:text-[color:var(--color-neutral-slate-200)] hover:bg-[color:var(--color-contrast-light)]/5", destructive: "bg-[color:var(--color-danger-red-600)] text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-danger-red-500)]" } as const;
 const sizeClass = { default: "h-11 px-5", sm: "h-9 px-4" } as const;
 
 export function Button(props: ButtonProps | ButtonLinkProps) {
-  const { variant = "default", size = "default", className, children } = props;
+  const variant = props.variant ?? "default";
+  const size = props.size ?? "default";
+  const className = props.className;
   if (props.asChild) {
+    const { children } = props;
     if (children.type !== "a") {
       throw new Error("Button asChild currently supports a single anchor child.");
     }
@@ -35,5 +38,5 @@ export function Button(props: ButtonProps | ButtonLinkProps) {
     return <RclLink {...children.props} className={rclClass}>{children.props.children}</RclLink>;
   }
   const { asChild: _asChild, ...buttonProps } = props;
-  return <RclButton {...buttonProps} variant={variantMap[variant]} size={size === "default" ? "lg" : "sm"}>{children}</RclButton>;
+  return <RclButton {...buttonProps} variant={variantMap[variant]} size={size === "default" ? "lg" : "sm"}>{props.children}</RclButton>;
 }

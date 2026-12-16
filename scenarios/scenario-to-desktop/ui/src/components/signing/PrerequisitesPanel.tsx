@@ -139,12 +139,12 @@ export function PrerequisitesPanel({
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-sm text-amber-200 flex items-center gap-2">
+            <p className="text-sm text-[color:var(--color-warning-amber-200)] flex items-center gap-2">
               <AlertCircle className="h-4 w-4" />
               Signing tools missing on this machine. Install the CLI for a
               platform, then re-scan.
             </p>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-app-muted-foreground mt-1">
               Auto-selected {PLATFORM_LABELS[selectedPlatform] || "platform"}{" "}
               based on your OS. You can view others to prep ahead.
             </p>
@@ -152,7 +152,7 @@ export function PrerequisitesPanel({
           {onRefresh && (
             <button
               onClick={onRefresh}
-              className="inline-flex items-center gap-1 rounded border border-slate-700 px-3 py-1 text-xs text-slate-200 hover:border-slate-500"
+              className="inline-flex items-center gap-1 rounded border border-app-border px-3 py-1 text-xs text-[color:var(--color-neutral-slate-200)] hover:border-[color:var(--color-neutral-slate-500)]"
               disabled={refreshing}
             >
               <RefreshCw
@@ -173,8 +173,8 @@ export function PrerequisitesPanel({
               className={cn(
                 "px-3 py-1 rounded-full border text-xs",
                 selectedPlatform === p
-                  ? "border-blue-500 text-blue-100 bg-blue-900/40"
-                  : "border-slate-700 text-slate-200 hover:border-slate-500",
+                  ? "border-[color:var(--color-primary-blue-500)] text-[color:var(--color-primary-blue-100)] bg-[color:var(--color-primary-blue-900)]/40"
+                  : "border-app-border text-[color:var(--color-neutral-slate-200)] hover:border-[color:var(--color-neutral-slate-500)]",
               )}
             >
               {PLATFORM_LABELS[p]}
@@ -183,30 +183,30 @@ export function PrerequisitesPanel({
         </div>
 
         {selectedPlatform !== "all" && (
-          <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-4 space-y-2">
-            <div className="flex items-center gap-2 text-sm text-slate-200">
-              <Info className="h-4 w-4 text-blue-300" />
+          <div className="rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/40 p-4 space-y-2">
+            <div className="flex items-center gap-2 text-sm text-[color:var(--color-neutral-slate-200)]">
+              <Info className="h-4 w-4 text-[color:var(--color-primary-blue-300)]" />
               {PLATFORM_INSTRUCTIONS[selectedPlatform].title} setup
             </div>
-            <ul className="list-disc list-inside text-sm text-slate-300 space-y-1">
+            <ul className="list-disc list-inside text-sm text-[color:var(--color-neutral-slate-300)] space-y-1">
               {PLATFORM_INSTRUCTIONS[selectedPlatform].steps.map((step) => (
                 <li key={step}>{step}</li>
               ))}
             </ul>
             {PLATFORM_INSTRUCTIONS[selectedPlatform].command && (
-              <p className="text-xs font-mono text-slate-400">
+              <p className="text-xs font-mono text-app-muted-foreground">
                 {PLATFORM_INSTRUCTIONS[selectedPlatform].command}
               </p>
             )}
             {PLATFORM_INSTRUCTIONS[selectedPlatform].note && (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-app-muted-foreground">
                 {PLATFORM_INSTRUCTIONS[selectedPlatform].note}
               </p>
             )}
           </div>
         )}
 
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-[color:var(--color-neutral-slate-500)]">
           Need full details? See SIGNING.md for platform requirements and
           notarization/EV notes.
         </p>
@@ -236,7 +236,7 @@ export function PrerequisitesPanel({
       icon={Wrench}
       contentClassName="space-y-4"
     >
-      <p className="text-sm text-slate-400">
+      <p className="text-sm text-app-muted-foreground">
         The following signing tools have been detected on this system:
       </p>
 
@@ -244,7 +244,7 @@ export function PrerequisitesPanel({
         {sortedPlatforms.map((platform) => (
           <div
             key={platform}
-            className="p-3 rounded-lg border border-slate-800 bg-slate-950/30"
+            className="p-3 rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/30"
           >
             <h4 className="font-medium text-sm mb-3">
               {PLATFORM_LABELS[platform] || platform}
@@ -262,17 +262,17 @@ export function PrerequisitesPanel({
       </div>
 
       {/* Legend */}
-      <div className="flex items-center gap-4 pt-3 border-t border-slate-800 text-xs text-slate-500">
+      <div className="flex items-center gap-4 pt-3 border-t border-[color:var(--color-neutral-slate-800)] text-xs text-[color:var(--color-neutral-slate-500)]">
         <span className="flex items-center gap-1">
-          <CheckCircle className="h-3 w-3 text-green-400" />
+          <CheckCircle className="h-3 w-3 text-[color:var(--color-success-green-400)]" />
           Installed
         </span>
         <span className="flex items-center gap-1">
-          <XCircle className="h-3 w-3 text-slate-500" />
+          <XCircle className="h-3 w-3 text-[color:var(--color-neutral-slate-500)]" />
           Not found
         </span>
         <span className="flex items-center gap-1">
-          <AlertCircle className="h-3 w-3 text-amber-400" />
+          <AlertCircle className="h-3 w-3 text-[color:var(--color-warning-amber-400)]" />
           Issue detected
         </span>
       </div>
@@ -289,52 +289,52 @@ function ToolStatus({ tool }: { tool: ToolDetectionResult }) {
       className={cn(
         "p-2 rounded border",
         tool.installed
-          ? "border-green-800/50 bg-green-950/20"
+          ? "border-[color:var(--color-success-green-800)]/50 bg-[color:var(--color-success-green-950)]/20"
           : tool.error
-            ? "border-amber-800/50 bg-amber-950/20"
-            : "border-slate-800 bg-slate-950/20",
+            ? "border-[color:var(--color-warning-amber-800)]/50 bg-[color:var(--color-warning-amber-950)]/20"
+            : "border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/20",
       )}
     >
       <div className="flex items-start gap-2">
         {tool.installed ? (
-          <CheckCircle className="h-4 w-4 text-green-400 mt-0.5 flex-shrink-0" />
+          <CheckCircle className="h-4 w-4 text-[color:var(--color-success-green-400)] mt-0.5 flex-shrink-0" />
         ) : tool.error ? (
-          <AlertCircle className="h-4 w-4 text-amber-400 mt-0.5 flex-shrink-0" />
+          <AlertCircle className="h-4 w-4 text-[color:var(--color-warning-amber-400)] mt-0.5 flex-shrink-0" />
         ) : (
-          <XCircle className="h-4 w-4 text-slate-500 mt-0.5 flex-shrink-0" />
+          <XCircle className="h-4 w-4 text-[color:var(--color-neutral-slate-500)] mt-0.5 flex-shrink-0" />
         )}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <span className="font-mono text-xs">{tool.tool}</span>
             {tool.version && (
-              <span className="text-xs text-slate-500">v{tool.version}</span>
+              <span className="text-xs text-[color:var(--color-neutral-slate-500)]">v{tool.version}</span>
             )}
           </div>
           <p
-            className="text-xs text-slate-500 mt-0.5 truncate"
+            className="text-xs text-[color:var(--color-neutral-slate-500)] mt-0.5 truncate"
             title={description}
           >
             {description}
           </p>
           {tool.path && (
             <p
-              className="text-xs text-slate-600 mt-0.5 font-mono truncate"
+              className="text-xs text-[color:var(--color-neutral-slate-600)] mt-0.5 font-mono truncate"
               title={tool.path}
             >
               {tool.path}
             </p>
           )}
           {tool.error && (
-            <p className="text-xs text-amber-300 mt-1">{tool.error}</p>
+            <p className="text-xs text-[color:var(--color-warning-amber-300)] mt-1">{tool.error}</p>
           )}
           {tool.remediation && !tool.installed && (
-            <p className="text-xs text-slate-400 mt-1">{tool.remediation}</p>
+            <p className="text-xs text-app-muted-foreground mt-1">{tool.remediation}</p>
           )}
           {!tool.installed && installHint(tool) && (
-            <p className="text-xs text-slate-400 mt-1">{installHint(tool)}</p>
+            <p className="text-xs text-app-muted-foreground mt-1">{installHint(tool)}</p>
           )}
           {!tool.installed && installCommand(tool) && (
-            <p className="text-xs text-slate-500 mt-1 font-mono">
+            <p className="text-xs text-[color:var(--color-neutral-slate-500)] mt-1 font-mono">
               {installCommand(tool)}
             </p>
           )}

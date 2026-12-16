@@ -24,16 +24,19 @@ func (s *Server) handleScenarioPort(w http.ResponseWriter, r *http.Request) {
 	if source, ok := s.runtime.(interface{ PeerHomeDir() (string, error) }); ok {
 		home, err = source.PeerHomeDir()
 	}
-	if err != nil {
-		http.Error(w, "peer registry unavailable", http.StatusServiceUnavailable)
-		return
-	}
 	bundle := s.runtime.Manifest()
-	port, _ := peerlookup.External(bundle, home, scenario, key)
+	var port int
+	if err == nil {
+		port, _ = peerlookup.External(bundle, home, scenario, key)
+	}
 	if port == 0 {
-		service, name, err := peerlookup.Local(bundle, scenario, key)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusNotFound)
+		service, name, localErr := peerlookup.Local(bundle, scenario, key)
+		if localErr != nil {
+			if err != nil {
+				http.Error(w, "peer registry unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			http.Error(w, localErr.Error(), http.StatusNotFound)
 			return
 		}
 		port = s.runtime.PortMap()[service][name]

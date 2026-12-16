@@ -206,6 +206,48 @@ func TestCD5QEMUQualificationReleasesOwnedAcquireThroughComputeManager(t *testin
 	}
 }
 
+func TestQEMUQualificationUsesStandardProgramPhases(t *testing.T) {
+	source, err := os.ReadFile(qemuProgramPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(source)
+	if !strings.Contains(text, `scenario_to_cloud.deployment.create_from_json(`) {
+		t.Fatal("QEMU acquisition must create its deployment through the typed owner Connect binding")
+	}
+	for _, invalid := range []string{
+		`envelope["phase"] = "acquire"`,
+		`envelope["phase"] = "cleanup"`,
+	} {
+		if strings.Contains(text, invalid) {
+			t.Errorf("QEMU program phase must use the Program Runtime vocabulary; found %q", invalid)
+		}
+	}
+	if regexp.MustCompile(`(?:fail|finish_failure)\([^\n]*, "(?:acquire|cleanup)"\)`).Match(source) {
+		t.Fatal("QEMU program failure outcomes must use the standard act phase for acquire/release work")
+	}
+	contract, err := os.ReadFile("../../.vrooli/program-runtime/cloud-qemu-qualification.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed struct {
+		Outputs struct {
+			Phase struct {
+				Enum []string `json:"enum"`
+			} `json:"phase"`
+		} `json:"outputs"`
+	}
+	if err := json.Unmarshal(contract, &parsed); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(parsed.Outputs.Phase.Enum, ","); got != "validate,collect,classify,decide,act,delegate,report" {
+		t.Fatalf("QEMU contract phases = %q, want standard Program Runtime vocabulary", got)
+	}
+	if !strings.Contains(string(contract), `"id": "scenario-to-cloud/deployment/create-from-json"`) {
+		t.Fatal("QEMU contract must pin the governed typed deployment-create binding")
+	}
+}
+
 func TestCD5QEMUQualificationDefersReleaseForUnknownOperationStanding(t *testing.T) {
 	source, err := os.ReadFile(qemuProgramPath)
 	if err != nil {

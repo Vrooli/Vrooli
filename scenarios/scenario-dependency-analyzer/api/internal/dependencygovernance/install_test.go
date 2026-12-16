@@ -114,12 +114,47 @@ func TestNpmAliasTarget(t *testing.T) {
 type recordingInstaller struct {
 	called bool
 	plan   installgateway.Resolution
+	output string
+	err    error
 }
 
 func (r *recordingInstaller) Install(_ context.Context, res installgateway.Resolution) (string, error) {
 	r.called = true
 	r.plan = res
-	return "ok", nil
+	if r.output == "" {
+		r.output = "ok"
+	}
+	return r.output, r.err
+}
+
+func TestInstallDependencyPostconditionFailureIsNotInstalledAndCleansAdmission(t *testing.T) {
+	repo := t.TempDir()
+	writeRegistry(t, repo, `{"records":[{"ecosystem":"npm","package_name":"react-hook-form","version_range":">=7.0.0 <8.0.0","state":"approved","rationale":"Approved fixture.","allowed_surfaces":["ui"]}]}`)
+	ui := filepath.Join(repo, "scenarios", "demo", "ui")
+	if err := os.MkdirAll(ui, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{"package.json": `{"name":"demo-ui"}`, "pnpm-lock.yaml": ""} {
+		if err := os.WriteFile(filepath.Join(ui, name), []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	installer := &recordingInstaller{output: "pnpm installed but local package postcondition failed: export target missing"}
+	installer.err = fmt.Errorf("local package postcondition failed: export target missing")
+	h := withTestDiskAdmission(t, &connectHandler{scenariosDir: func() string { return filepath.Join(repo, "scenarios") }, installer: installer})
+	request := installRequest(true)
+	response, err := h.InstallDependency(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := response.Msg
+	receipt := strings.Join(msg.GetSecurityNotes(), "\n")
+	if !installer.called || msg.GetInstalled() || !strings.Contains(msg.GetMessage(), "Install failed") || !strings.Contains(msg.GetMessage(), "local package postcondition failed") {
+		t.Fatalf("failed package postcondition was reported as installed: called=%t response=%v", installer.called, msg)
+	}
+	if !strings.Contains(receipt, "status=completed cleanup_verified=true") {
+		t.Fatalf("failed postcondition did not preserve verified disk-admission cleanup: %s", receipt)
+	}
 }
 
 func TestInstallDependencyDryRunDoesNotInstall(t *testing.T) {

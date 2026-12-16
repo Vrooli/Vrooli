@@ -66,10 +66,11 @@ export function createRuntimeControlClient(
             }
 
             // Build request options
-            const requestOpts: { method: string; headers: Record<string, string>; body?: string } = {
+            const requestOpts: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal } = {
                 method: opts?.method ?? "GET",
                 headers,
             };
+            if (opts?.signal) requestOpts.signal = opts.signal;
 
             // Add content type and body for POST requests
             if (opts?.body !== undefined) {
@@ -115,7 +116,10 @@ export function createRuntimeControlClient(
         async waitForReady(timeoutMs: number, criticalOnly = false): Promise<RuntimeReadyResponse> {
             const boundedTimeout = Math.max(1, Math.min(120000, Math.floor(timeoutMs)));
             const criticalQuery = criticalOnly ? "&critical_only=true" : "";
-            const result = await client.request<RuntimeReadyResponse>(`/readyz/wait?timeout_ms=${boundedTimeout}${criticalQuery}`);
+            const result = await client.request<RuntimeReadyResponse>(
+                `/readyz/wait?timeout_ms=${boundedTimeout}${criticalQuery}`,
+                { signal: AbortSignal.timeout(boundedTimeout) },
+            );
             if (typeof result === "string") return { ready: false };
             return result;
         },
@@ -195,9 +199,10 @@ export function createRuntimeControlClient(
  */
 export function createFetchRuntimeHttpClient(): IRuntimeHttpClient {
     return {
-        async request<T>(url: string, opts?: { method?: string; headers?: Record<string, string>; body?: string }) {
+        async request<T>(url: string, opts?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }) {
             const init: RequestInit = {
                 method: opts?.method ?? "GET",
+                ...(opts?.signal ? { signal: opts.signal } : {}),
             };
             if (opts?.headers) {
                 init.headers = opts.headers;
@@ -235,4 +240,27 @@ export function createNodeRuntimeFileSystem(fsPromises: typeof import("node:fs")
         access: (path) => fsPromises.access(path),
         stat: (path) => fsPromises.stat(path),
     };
+}
+
+/** Keep the complete desktop startup window while respecting the API's 120s request cap. */
+export async function waitForRuntimeStartup(
+    client: Pick<IRuntimeControlClient, "waitForReady">,
+    timeoutMs: number,
+    criticalOnly = false,
+    timer: ITimer = createRealTimer(),
+): Promise<boolean> {
+    const deadline = timer.now() + Math.max(0, timeoutMs);
+    while (timer.now() < deadline) {
+        const remaining = deadline - timer.now();
+        try {
+            const result = await client.waitForReady(Math.min(120000, Math.max(1, Math.ceil(remaining))), criticalOnly);
+            if (result.ready) return true;
+        } catch {
+            // Transient control API failures do not reset the startup deadline.
+        }
+        const afterRequest = deadline - timer.now();
+        if (afterRequest <= 0) return false;
+        await timer.sleep(Math.min(200, afterRequest));
+    }
+    return false;
 }

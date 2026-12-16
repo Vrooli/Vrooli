@@ -335,6 +335,139 @@ func TestStageMeasuresSharedLocalPackageFromItsOwnSourceNotItsDependencyClosure(
 	}
 }
 
+func TestSameSpecLocalPackageChangeForcesRelinkAndVerifiesExportFiles(t *testing.T) {
+	const spec = "file:../../../packages/viewer"
+	manifest := `{"name":"demo-ui","packageManager":"pnpm@10.34.9","dependencies":{"@vrooli/viewer":"` + spec + `"}}`
+	lock := "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      '@vrooli/viewer':\n        specifier: " + spec + "\n        version: " + spec + "\npackages:\n  '@vrooli/viewer@" + spec + "':\n    resolution: {directory: ../../../packages/viewer, type: directory}\nsnapshots:\n  '@vrooli/viewer@" + spec + "': {}\n"
+	fixture := newPnpmFixture(t, manifest, lock, "@vrooli/viewer", spec)
+	fixture.installedLock(t, lock)
+	source := filepath.Join(fixture.repo, "packages", "viewer")
+	for name, body := range map[string]string{
+		"package.json":     `{"name":"@vrooli/viewer","version":"1.0.0","exports":{"./widget":{"types":"./dist/widget.d.ts","import":"./dist/widget.js"}}}`,
+		"dist/widget.js":   "export const widget = true;\n",
+		"dist/widget.d.ts": "export declare const widget: boolean;\n",
+	} {
+		path := filepath.Join(source, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	installed := filepath.Join(fixture.surface, "node_modules", "@vrooli", "viewer")
+	if err := os.MkdirAll(filepath.Join(installed, "dist"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{
+		"package.json": `{"name":"@vrooli/viewer","version":"1.0.0","exports":{"./old":"./dist/old.js"}}`,
+		"dist/old.js":  "export const old = true;\n",
+	} {
+		if err := os.WriteFile(filepath.Join(installed, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	fake := &fakePnpm{add: func(pnpmCall) ([]byte, error) { return []byte("resolved unchanged file spec"), nil }}
+	fake.install = func(call pnpmCall, _ int) ([]byte, error) {
+		if !containsArg(call.Args, "--force") {
+			t.Fatalf("same-spec source change did not request a forced relink: %v", call.Args)
+		}
+		return []byte("relinked"), copyPackageFiles(t, source, installed)
+	}
+	useFakePnpm(t, fake)
+	useFakeSizer(t, &fakeSizer{})
+	stage, err := stageJSResolution(context.Background(), fixture.resolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stage.Release()
+	if stage.LocalPackage == nil || stage.Measured.PackageCount != 1 || stage.Measured.PackageBytes == 0 {
+		t.Fatalf("changed local source was not admitted as a relink: projection=%+v measurement=%+v", stage.LocalPackage, stage.Measured)
+	}
+	if !strings.Contains(strings.Join(stage.Notes, "\n"), "force a frozen-lockfile relink") {
+		t.Fatalf("preview omitted the local relink operation: %v", stage.Notes)
+	}
+	if _, err := stage.publish(context.Background(), fixture.resolution); err != nil {
+		t.Fatalf("publish verified source projection: %v", err)
+	}
+	if err := verifyLocalPackageProjection(stage.LocalPackage, fixture.surface); err != nil {
+		t.Fatalf("exported JS and type targets did not resolve after relink: %v", err)
+	}
+	if len(fake.commands("install")) != 1 {
+		t.Fatalf("expected exactly one scenario-local install: %+v", fake.calls)
+	}
+}
+
+func TestSameSpecLocalPackagePostconditionFailureDoesNotPublishSuccess(t *testing.T) {
+	const spec = "file:../../../packages/viewer"
+	manifest := `{"name":"demo-ui","packageManager":"pnpm@10.34.9","dependencies":{"@vrooli/viewer":"` + spec + `"}}`
+	lock := "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      '@vrooli/viewer':\n        specifier: " + spec + "\n        version: " + spec + "\npackages:\n  '@vrooli/viewer@" + spec + "':\n    resolution: {directory: ../../../packages/viewer, type: directory}\nsnapshots:\n  '@vrooli/viewer@" + spec + "': {}\n"
+	fixture := newPnpmFixture(t, manifest, lock, "@vrooli/viewer", spec)
+	fixture.installedLock(t, lock)
+	source := filepath.Join(fixture.repo, "packages", "viewer")
+	for name, body := range map[string]string{
+		"package.json":     `{"name":"@vrooli/viewer","version":"1.0.0","exports":{"./widget":{"types":"./dist/widget.d.ts","import":"./dist/widget.js"}}}`,
+		"dist/widget.js":   "export const widget = true;\n",
+		"dist/widget.d.ts": "export declare const widget: boolean;\n",
+	} {
+		path := filepath.Join(source, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	installed := filepath.Join(fixture.surface, "node_modules", "@vrooli", "viewer")
+	if err := os.MkdirAll(installed, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(installed, "package.json"), []byte(`{"name":"@vrooli/viewer","version":"1.0.0","exports":{}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fake := &fakePnpm{add: func(pnpmCall) ([]byte, error) { return []byte("resolved unchanged file spec"), nil }, install: func(pnpmCall, int) ([]byte, error) { return []byte("manager exited successfully"), nil }}
+	useFakePnpm(t, fake)
+	useFakeSizer(t, &fakeSizer{})
+	stage, err := stageJSResolution(context.Background(), fixture.resolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = stage.publish(context.Background(), fixture.resolution)
+	if err == nil || !strings.Contains(err.Error(), "local package postcondition failed") || !strings.Contains(err.Error(), "does not match") {
+		t.Fatalf("stale export projection was reported as installed: %v", err)
+	}
+	stage.Release()
+	if left := stageLeftovers(t, fixture); len(left) != 0 {
+		t.Fatalf("failed postcondition left staged files: %v", left)
+	}
+	if fixture.read(t, "package.json") != manifest || fixture.read(t, "pnpm-lock.yaml") != lock {
+		t.Fatal("failed postcondition changed the scenario manifest or lock")
+	}
+}
+
+func copyPackageFiles(t *testing.T, from, to string) error {
+	t.Helper()
+	return filepath.WalkDir(from, func(source string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(from, source)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(to, rel)
+		if entry.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		data, err := os.ReadFile(source)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(target, data, 0o644)
+	})
+}
+
 func TestStageRefusesLocalPackageOutsidePackagesDirectory(t *testing.T) {
 	spec := "file:../../../elsewhere"
 	nextLock := lockPlus("  '@vrooli/viewer@" + spec + "':\n    resolution: {directory: ../../../elsewhere, type: directory}\n")

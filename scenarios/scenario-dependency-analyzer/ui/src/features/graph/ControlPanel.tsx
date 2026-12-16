@@ -1,18 +1,10 @@
 import { RefreshCw, Scan, Share2, Workflow } from "lucide-react";
 import { useState } from "react";
-import { Button } from "../../components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { Label } from "../../components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue
-} from "../../components/ui/select";
 import type { EdgeStatusFilter, GraphType, LayoutMode } from "../../types";
 
 interface ControlPanelProps {
@@ -80,21 +72,12 @@ export function ControlPanel({
             <span className="text-[11px] text-muted-foreground">Pick what to visualize</span>
           </div>
           <Select
+            id="graph-type"
+            aria-label="Select graph focus"
             value={graphType}
+            options={Object.entries(graphTypeLabels).map(([value, label]) => ({ value, label }))}
             onValueChange={(value) => onGraphTypeChange(value as GraphType)}
-          >
-            <SelectTrigger id="graph-type" aria-label="Select graph focus">
-              <SelectValue placeholder="Select a graph" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectLabel>Available Graphs</SelectLabel>
-                <SelectItem value="combined">{graphTypeLabels.combined}</SelectItem>
-                <SelectItem value="resource">{graphTypeLabels.resource}</SelectItem>
-                <SelectItem value="scenario">{graphTypeLabels.scenario}</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          />
         </div>
 
         <div className="space-y-2">
@@ -126,19 +109,13 @@ export function ControlPanel({
                 <Label htmlFor="layout-mode">Layout Strategy</Label>
                 <span className="text-[11px] text-muted-foreground">Force = auto organize</span>
               </div>
-              <Select value={layout} onValueChange={(value) => onLayoutChange(value as LayoutMode)}>
-                <SelectTrigger id="layout-mode" aria-label="Select layout strategy">
-                  <SelectValue placeholder="Select a layout" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectLabel>Visual Architectures</SelectLabel>
-                    <SelectItem value="force">{layoutLabels.force}</SelectItem>
-                    <SelectItem value="radial">{layoutLabels.radial}</SelectItem>
-                    <SelectItem value="grid">{layoutLabels.grid}</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+              <Select
+                id="layout-mode"
+                aria-label="Select layout strategy"
+                value={layout}
+                options={Object.entries(layoutLabels).map(([value, label]) => ({ value, label }))}
+                onValueChange={(value) => onLayoutChange(value as LayoutMode)}
+              />
             </div>
 
             <div className="space-y-2">
@@ -147,21 +124,12 @@ export function ControlPanel({
                 <span className="text-[11px] text-muted-foreground">Show missing vs declared-only</span>
               </div>
               <Select
+                id="drift-filter"
+                aria-label="Highlight drift status"
                 value={driftFilter}
+                options={Object.entries(driftLabels).map(([value, label]) => ({ value, label }))}
                 onValueChange={(value) => onDriftFilterChange(value as EdgeStatusFilter)}
-              >
-                <SelectTrigger id="drift-filter" aria-label="Highlight drift status">
-                  <SelectValue placeholder="Select drift filter" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectLabel>Highlight</SelectLabel>
-                    <SelectItem value="all">{driftLabels.all}</SelectItem>
-                    <SelectItem value="missing">{driftLabels.missing}</SelectItem>
-                    <SelectItem value="declared-only">{driftLabels["declared-only"]}</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+              />
               <p className="text-[11px] text-muted-foreground">
                 Missing = detected in code but absent from service.json. Declared-only = listed but not observed.
               </p>
@@ -170,15 +138,15 @@ export function ControlPanel({
         ) : null}
 
         <div className="grid grid-cols-1 gap-3 pt-1">
-          <Button variant="outline" onClick={onRefresh} disabled={loading} className="gap-2">
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+          <Button variant="outline" onClick={onRefresh} disabled={loading} className="gap-2" shape="square" size="md"
+            ><RefreshCw className="h-4 w-4" aria-hidden="true" />
             Refresh Graph
           </Button>
           <Button
             onClick={() => void onAnalyzeAll()}
             disabled={loading}
             className="gap-2"
-          >
+           shape="square" size="md">
             <Scan className="h-4 w-4" aria-hidden="true" /> Analyze All Scenarios
           </Button>
           <Button
@@ -186,7 +154,7 @@ export function ControlPanel({
             className="gap-2"
             onClick={onExport}
             type="button"
-          >
+           shape="square" size="md">
             <Share2 className="h-4 w-4" aria-hidden="true" /> Export Graph JSON
           </Button>
         </div>

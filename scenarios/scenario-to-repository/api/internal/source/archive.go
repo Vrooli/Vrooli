@@ -17,6 +17,10 @@ import (
 )
 
 func Assemble(root, output string, closure Closure, recipe Recipe) (Artifact, error) {
+	if err := recipe.Validate(); err != nil {
+		return Artifact{}, err
+	}
+	recipe = normalizeRecipeTarget(recipe)
 	if !recipe.Deterministic || recipe.ArchiveFormat != "tar_gzip" {
 		return Artifact{}, fmt.Errorf("only deterministic tar_gzip recipes are supported")
 	}
@@ -37,8 +41,9 @@ func Assemble(root, output string, closure Closure, recipe Recipe) (Artifact, er
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Path < entries[j].Path })
 	manifestBytes, err := json.Marshal(struct {
 		SchemaVersion int             `json:"schemaVersion"`
+		LayoutProfile string          `json:"layoutProfile"`
 		Files         []ManifestEntry `json:"files"`
-	}{1, entries})
+	}{1, recipe.LayoutProfile, entries})
 	if err != nil {
 		return Artifact{}, err
 	}
@@ -60,9 +65,19 @@ func Assemble(root, output string, closure Closure, recipe Recipe) (Artifact, er
 		if err := validateArchivePath(entry.Path); err != nil {
 			return Artifact{}, err
 		}
+		if entry.Path == "SOURCE-MANIFEST.json" {
+			return Artifact{}, fmt.Errorf("source path collides with reserved manifest name")
+		}
 		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(entry.SourcePath)))
 		if err != nil {
 			return Artifact{}, err
+		}
+		if int64(len(data)) != entry.SizeBytes {
+			return Artifact{}, fmt.Errorf("source changed after closure capture: %s size mismatch", entry.SourcePath)
+		}
+		contentDigest := sha256.Sum256(data)
+		if hex.EncodeToString(contentDigest[:]) != entry.SHA256 {
+			return Artifact{}, fmt.Errorf("source changed after closure capture: %s digest mismatch", entry.SourcePath)
 		}
 		h := &tar.Header{Name: entry.Path, Mode: int64(entry.Mode), Size: int64(len(data)), ModTime: time.Unix(0, 0), Typeflag: tar.TypeReg}
 		if err := tw.WriteHeader(h); err != nil {
@@ -97,13 +112,12 @@ func Assemble(root, output string, closure Closure, recipe Recipe) (Artifact, er
 		return Artifact{}, err
 	}
 	artifactID := "artifact-" + hex.EncodeToString(ah[:8])
-	return Artifact{ArtifactID: artifactID, SourceDigest: closure.SourceDigest, RecipeDigest: recipeDigest(recipe), ClosureDigest: closure.ClosureDigest, Files: entries, ManifestDigest: "sha256:" + hex.EncodeToString(mh[:]), ArchiveDigest: "sha256:" + hex.EncodeToString(ah[:]), ArchivePath: output, Status: "assembled"}, nil
+	return Artifact{ArtifactID: artifactID, SourceDigest: closure.SourceDigest, RecipeDigest: recipeDigest(recipe), ClosureDigest: closure.ClosureDigest, Files: entries, ManifestDigest: "sha256:" + hex.EncodeToString(mh[:]), ArchiveDigest: "sha256:" + hex.EncodeToString(ah[:]), ArchivePath: output, Status: "assembled", LayoutProfile: recipe.LayoutProfile}, nil
 }
 
 func recipeDigest(recipe Recipe) string {
-	data, _ := json.Marshal(recipe)
-	h := sha256.Sum256(data)
-	return "sha256:" + hex.EncodeToString(h[:])
+	digest, _ := recipeDigestCanonical(recipe)
+	return digest
 }
 
 func validateArchivePath(path string) error {
@@ -115,13 +129,17 @@ func validateArchivePath(path string) error {
 }
 
 func VerifyArchive(artifact Artifact) (Verification, error) {
-	v := Verification{VerificationID: "verification-" + artifact.ArtifactID, ArtifactID: artifact.ArtifactID, VerifiedAt: time.Now().UTC()}
 	data, err := os.ReadFile(artifact.ArchivePath)
 	if err != nil {
-		v.Status = "unavailable"
-		v.Failures = []string{err.Error()}
-		return v, nil
+		return Verification{VerificationID: "verification-" + artifact.ArtifactID, ArtifactID: artifact.ArtifactID, VerifiedAt: time.Now().UTC(), Status: "unavailable", Failures: []string{err.Error()}}, nil
 	}
+	return VerifyArchiveBytes(artifact, data)
+}
+
+// VerifyArchiveBytes verifies one immutable byte snapshot. Callers that stream
+// an artifact can verify and send the same bytes without reopening its path.
+func VerifyArchiveBytes(artifact Artifact, data []byte) (Verification, error) {
+	v := Verification{VerificationID: "verification-" + artifact.ArtifactID, ArtifactID: artifact.ArtifactID, VerifiedAt: time.Now().UTC()}
 	h := sha256.Sum256(data)
 	digest := "sha256:" + hex.EncodeToString(h[:])
 	if digest != artifact.ArchiveDigest {
@@ -156,6 +174,7 @@ func validateArchiveBytes(data []byte, artifact Artifact) error {
 	tr := tar.NewReader(gr)
 	seen := map[string]struct{}{}
 	lower := map[string]string{}
+	archivedFiles := map[string]ManifestEntry{}
 	manifestBytes := []byte(nil)
 	total := int64(0)
 	for {
@@ -194,6 +213,11 @@ func validateArchiveBytes(data []byte, artifact Artifact) error {
 		}
 		if header.Name == "SOURCE-MANIFEST.json" {
 			manifestBytes = content
+		} else {
+			contentDigest := sha256.Sum256(content)
+			archivedFiles[header.Name] = ManifestEntry{
+				Path: header.Name, SHA256: hex.EncodeToString(contentDigest[:]), SizeBytes: int64(len(content)),
+			}
 		}
 	}
 	if len(manifestBytes) == 0 {
@@ -205,6 +229,7 @@ func validateArchiveBytes(data []byte, artifact Artifact) error {
 	}
 	var manifest struct {
 		SchemaVersion int             `json:"schemaVersion"`
+		LayoutProfile string          `json:"layoutProfile"`
 		Files         []ManifestEntry `json:"files"`
 	}
 	if err := json.Unmarshal(manifestBytes, &manifest); err != nil {
@@ -213,10 +238,26 @@ func validateArchiveBytes(data []byte, artifact Artifact) error {
 	if manifest.SchemaVersion != 1 || len(manifest.Files) != len(artifact.Files) {
 		return fmt.Errorf("source manifest does not match artifact")
 	}
+	if manifest.LayoutProfile != artifact.LayoutProfile {
+		return fmt.Errorf("source manifest layout profile does not match artifact")
+	}
+	if manifest.LayoutProfile != "" && manifest.LayoutProfile != LayoutProfileVrooliWorkspaceSlice {
+		return fmt.Errorf("unsupported source manifest layout profile %q", manifest.LayoutProfile)
+	}
 	for i := range manifest.Files {
 		if manifest.Files[i] != artifact.Files[i] {
 			return fmt.Errorf("source manifest entry mismatch: %s", manifest.Files[i].Path)
 		}
+		archived, ok := archivedFiles[manifest.Files[i].Path]
+		if !ok {
+			return fmt.Errorf("archive is missing manifested file: %s", manifest.Files[i].Path)
+		}
+		if archived.SHA256 != manifest.Files[i].SHA256 || archived.SizeBytes != manifest.Files[i].SizeBytes {
+			return fmt.Errorf("archived file content does not match manifest: %s", manifest.Files[i].Path)
+		}
+	}
+	if len(archivedFiles) != len(manifest.Files) {
+		return fmt.Errorf("archive file set does not match source manifest")
 	}
 	return nil
 }

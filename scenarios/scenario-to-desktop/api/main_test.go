@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -226,6 +227,25 @@ func TestConnectFailuresCarryOneTypedRemediationEnvelope(t *testing.T) {
 	}
 	if envelope == nil || envelope.GetCode() == "" || envelope.GetCategory() == "" || envelope.GetRecovery() == "" || envelope.GetRecoveryHint() == "" {
 		t.Fatalf("missing actionable error envelope: %#v", envelope)
+	}
+}
+
+func TestPipelineMaterializeRouteReachesAuthenticationHandler(t *testing.T) {
+	server := NewServer(0)
+	ts := httptest.NewServer(server.Router())
+	defer ts.Close()
+	request, err := http.NewRequest(http.MethodPost, ts.URL+pipelineconnect.PipelineServiceMaterializeCandidateArtifactProcedure, strings.NewReader(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err := ts.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode == http.StatusNotFound || response.StatusCode == http.StatusOK {
+		t.Fatalf("unauthenticated materialization route returned %d, want auth/availability refusal instead of missing-route or success", response.StatusCode)
 	}
 }
 

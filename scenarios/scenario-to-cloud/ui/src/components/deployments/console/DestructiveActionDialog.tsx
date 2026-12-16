@@ -1,3 +1,5 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { ActivityIndicator } from "./ConsolePrimitives";
@@ -85,7 +87,7 @@ export function DestructiveActionDialog({
   }, [isPending, onCancel]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" data-testid="console-destructive-dialog-backdrop">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--color-contrast-dark)]/60 p-4" data-testid="console-destructive-dialog-backdrop">
       <div
         ref={dialogRef}
         role="dialog"
@@ -93,32 +95,32 @@ export function DestructiveActionDialog({
         aria-labelledby={titleId}
         aria-describedby={descId}
         data-testid="console-destructive-dialog"
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-lg border border-red-500/40 bg-slate-900 p-5 shadow-xl"
+        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-lg border border-[color:var(--color-danger-red-500)]/40 bg-[color:var(--color-neutral-slate-900)] p-5 shadow-xl"
       >
         <div className="flex items-start gap-3">
-          <span className="rounded-lg bg-red-500/20 p-2" aria-hidden="true">
-            <AlertTriangle className="h-5 w-5 text-red-300" />
+          <span className="rounded-lg bg-[color:var(--color-danger-red-500)]/20 p-2" aria-hidden="true">
+            <AlertTriangle className="h-5 w-5 text-[color:var(--color-danger-red-300)]" />
           </span>
           <div className="min-w-0">
-            <h2 id={titleId} className="text-lg font-semibold text-red-200">
+            <h2 id={titleId} className="text-lg font-semibold text-[color:var(--color-danger-red-200)]">
               {title}
             </h2>
-            <p id={descId} className="mt-1 text-sm text-slate-200">
+            <p id={descId} className="mt-1 text-sm text-[color:var(--color-neutral-slate-200)]">
               {description}
             </p>
           </div>
         </div>
 
-        <dl className="mt-4 space-y-2 rounded-md border border-white/10 bg-slate-950/60 p-3 text-sm">
+        <dl className="mt-4 space-y-2 rounded-md border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-950)]/60 p-3 text-sm">
           <div className="flex flex-wrap gap-x-3">
-            <dt className="text-slate-300 w-32 shrink-0">Target</dt>
-            <dd className="font-mono text-xs text-slate-100 break-all" data-testid="console-destructive-target">
+            <dt className="text-[color:var(--color-neutral-slate-300)] w-32 shrink-0">Target</dt>
+            <dd className="font-mono text-xs text-[color:var(--color-neutral-slate-100)] break-all" data-testid="console-destructive-target">
               {target}
             </dd>
           </div>
           <div className="flex flex-wrap gap-x-3">
-            <dt className="text-slate-300 w-32 shrink-0">Affected data</dt>
-            <dd className="text-slate-100 min-w-0" data-testid="console-destructive-data">
+            <dt className="text-[color:var(--color-neutral-slate-300)] w-32 shrink-0">Affected data</dt>
+            <dd className="text-[color:var(--color-neutral-slate-100)] min-w-0" data-testid="console-destructive-data">
               {affectedData.length === 0 ? (
                 <span>No declared data bindings</span>
               ) : (
@@ -134,16 +136,16 @@ export function DestructiveActionDialog({
           </div>
           {details.map((row) => (
             <div key={row.label} className="flex flex-wrap gap-x-3">
-              <dt className="text-slate-300 w-32 shrink-0">{row.label}</dt>
-              <dd className="text-slate-100 min-w-0">{row.value}</dd>
+              <dt className="text-[color:var(--color-neutral-slate-300)] w-32 shrink-0">{row.label}</dt>
+              <dd className="text-[color:var(--color-neutral-slate-100)] min-w-0">{row.value}</dd>
             </div>
           ))}
         </dl>
 
-        <label className="mt-4 block text-sm text-slate-200" htmlFor={`${titleId}-confirm`}>
-          Type <code className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-amber-200">{confirmText}</code> to confirm
+        <label className="mt-4 block text-sm text-[color:var(--color-neutral-slate-200)]" htmlFor={`${titleId}-confirm`}>
+          Type <code className="rounded bg-[color:var(--color-neutral-slate-800)] px-1.5 py-0.5 font-mono text-[color:var(--color-warning-amber-200)]">{confirmText}</code> to confirm
         </label>
-        <input
+        <RclInput
           id={`${titleId}-confirm`}
           ref={inputRef}
           type="text"
@@ -152,37 +154,37 @@ export function DestructiveActionDialog({
           disabled={isPending}
           autoComplete="off"
           data-testid="console-destructive-confirm-input"
-          className="mt-1 w-full rounded-lg border border-white/15 bg-slate-800 px-3 py-2 font-mono text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+          className="mt-1 w-full rounded-lg border border-[color:var(--color-contrast-light)]/15 bg-[color:var(--color-neutral-slate-800)] px-3 py-2 font-mono text-sm text-[color:var(--color-contrast-light)] focus:outline-none focus:ring-2 focus:ring-[color:var(--color-primary-blue-400)]"
         />
 
         {error && (
-          <p role="alert" className="mt-3 text-sm text-red-200" data-testid="console-destructive-error">
+          <p role="alert" className="mt-3 text-sm text-[color:var(--color-danger-red-200)]" data-testid="console-destructive-error">
             {error}
           </p>
         )}
 
         <div className="mt-5 flex flex-wrap justify-end gap-3">
-          <button
+          <RclButton
             type="button"
             onClick={onCancel}
             disabled={isPending}
             data-testid="console-destructive-cancel"
-            className="rounded-lg px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-60"
+            className="rounded-lg px-4 py-2 text-sm font-medium text-[color:var(--color-neutral-slate-200)] hover:bg-[color:var(--color-contrast-light)]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-primary-blue-400)] disabled:opacity-60"
           >
             Keep everything as is
-          </button>
-          <button
+          </RclButton>
+          <RclButton
             type="button"
             onClick={onConfirm}
             disabled={!canConfirm}
             data-testid="console-destructive-confirm"
             className={cn(
-              "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400",
-              "bg-red-600 hover:bg-red-500 disabled:opacity-60 disabled:cursor-not-allowed",
+              "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-[color:var(--color-contrast-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-primary-blue-400)]",
+              "bg-[color:var(--color-danger-red-600)] hover:bg-[color:var(--color-danger-red-500)] disabled:opacity-60 disabled:cursor-not-allowed",
             )}
           >
             {isPending ? <ActivityIndicator label="Working" /> : confirmLabel}
-          </button>
+          </RclButton>
         </div>
       </div>
     </div>

@@ -469,6 +469,21 @@
   "version": "1.0.0",
   "storage": {
     "entries": {
+      "release-artifacts": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "release-artifacts",
+        "regenerable": false,
+        "reclaim": {
+          "pruner": "custom"
+        },
+        "budget": {
+          "max_age": "30d",
+          "rationale": "Retain candidate-bound desktop bytes through resumable qualification and release recovery; active qualification and promotion leases prevent reclamation, then the owner prunes expired references and unshared objects after 30 days."
+        },
+        "rationale": "Immutable content-addressed desktop release artifacts and their candidate identity/lease index are owned by scenario-to-desktop."
+      },
       "logs": {
         "rung": "owned",
         "kind": "dir",

@@ -54,7 +54,7 @@ describe("LiveDesktopDrawer", () => {
         platform: Platform.LINUX,
       });
     });
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByTestId("overlays.full-page-drawer.close"));
     expect(close).toHaveBeenCalledOnce();
   });
 

@@ -226,10 +226,14 @@ func (s *BuildStage) Execute(ctx context.Context, input *StageInput) *StageResul
 
 	buildCtx, cancel := context.WithTimeout(ctx, build.DefaultBuildTimeout)
 	defer cancel()
-	s.service.PerformScenarioDesktopBuild(buildCtx, buildID, build.ScenarioBuildRequest{
+	buildStatus, buildErr := build.ExecuteScenarioBuild(buildCtx, s.service, s.store, buildID, build.ScenarioBuildRequest{
 		ScenarioName: scenarioName, DesktopPath: desktopPath, Platforms: platforms,
 		Clean: input.Config.Clean, Unsigned: ShouldSkipSigning(input.Config),
 	})
+	if buildErr != nil {
+		failStage(result, s.timeProvider, errors.ErrBuildStoreNotConfigured())
+		return result
+	}
 	if checkCancellation(ctx, result, s.timeProvider) {
 		return result
 	}
@@ -237,12 +241,6 @@ func (s *BuildStage) Execute(ctx context.Context, input *StageInput) *StageResul
 		failStage(result, s.timeProvider, errors.ErrBuildTimedOut(buildID, build.DefaultBuildTimeout.String()))
 		return result
 	}
-	buildStatus, ok := s.store.Get(buildID)
-	if !ok {
-		failStage(result, s.timeProvider, errors.ErrBuildStoreNotConfigured())
-		return result
-	}
-
 	// Check build result
 	if failed := s.handleBuildResult(result, buildStatus); failed {
 		return result
@@ -282,24 +280,8 @@ func (s *BuildStage) initBuildStore(buildID, scenarioName string, platforms []st
 		metadata["built_at"] = provenance.BuiltAt
 		metadata["version"] = provenance.Version
 	}
-	initialStatus := &build.Status{
-		BuildID:            buildID,
-		ScenarioName:       scenarioName,
-		Status:             "building",
-		RequestedPlatforms: platforms,
-		PlatformResults:    make(map[string]*build.PlatformResult),
-		CreatedAt:          now,
-		BuildLog:           []string{},
-		ErrorLog:           []string{},
-		Artifacts:          map[string]string{},
-		Metadata:           metadata,
-	}
-	for _, plt := range platforms {
-		initialStatus.PlatformResults[plt] = &build.PlatformResult{
-			Platform: plt,
-			Status:   "pending",
-		}
-	}
+	initialStatus := build.NewBuildStatus(buildID, scenarioName, "", platforms, now)
+	initialStatus.Metadata = metadata
 	s.store.Save(initialStatus)
 }
 

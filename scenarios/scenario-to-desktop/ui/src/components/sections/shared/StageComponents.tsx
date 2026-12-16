@@ -5,7 +5,7 @@
 
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Badge } from "../../ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { cn } from "../../../lib/utils";
 import type { StatusDisplayConfig } from "../../../lib/status-display";
 import { PipelineErrorRecovery } from "../../pipeline/PipelineErrorDisplay";
@@ -30,16 +30,16 @@ export function StageStatusOverview({
 }: StageStatusOverviewProps) {
   const StatusIcon = statusDisplay.icon;
   return (
-    <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/50 p-4">
+    <div className="flex items-center justify-between rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-app-surface/50 p-4">
       <div className="flex items-center gap-3">
-        <Icon className="h-5 w-5 text-slate-400" />
+        <Icon className="h-5 w-5 text-app-muted-foreground" />
         <div>
-          <p className="text-sm font-medium text-slate-200">{title}</p>
-          <p className="text-xs text-slate-400">{description}</p>
+          <p className="text-sm font-medium text-[color:var(--color-neutral-slate-200)]">{title}</p>
+          <p className="text-xs text-app-muted-foreground">{description}</p>
         </div>
       </div>
       <Badge
-        variant="outline"
+        tone="neutral"
         className={cn("flex items-center gap-1.5", statusDisplay.className)}
       >
         <StatusIcon className="h-3 w-3" />
@@ -64,8 +64,8 @@ export function StagePlaceholder({
   withoutScenarioText = "Select a scenario to begin.",
 }: StagePlaceholderProps) {
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-4 text-center">
-      <p className="text-sm text-slate-400">
+    <div className="rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/50 p-4 text-center">
+      <p className="text-sm text-app-muted-foreground">
         {scenarioName ? withScenarioText : withoutScenarioText}
       </p>
     </div>
@@ -107,8 +107,8 @@ export function StageError({
 
   // Fallback to simple error display
   return (
-    <div className="rounded-lg border border-red-900/50 bg-red-950/20 p-4">
-      <p className="text-sm text-red-300">
+    <div className="rounded-lg border border-[color:var(--color-danger-red-900)]/50 bg-[color:var(--color-danger-red-950)]/20 p-4">
+      <p className="text-sm text-[color:var(--color-danger-red-300)]">
         {children ??
           `${stageName} stage failed. Check the pipeline logs for details.`}
       </p>
@@ -126,8 +126,8 @@ interface StageAboutProps {
  */
 export function StageAbout({ title, children }: StageAboutProps) {
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3 text-sm text-slate-300">
-      <p className="font-semibold text-slate-200">{title}</p>
+    <div className="rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/50 p-3 text-sm text-[color:var(--color-neutral-slate-300)]">
+      <p className="font-semibold text-[color:var(--color-neutral-slate-200)]">{title}</p>
       {children}
     </div>
   );
@@ -148,8 +148,8 @@ export function StageDetailCard({
   children,
 }: StageDetailCardProps) {
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
-      <div className="flex items-center gap-2 text-xs text-slate-400 mb-1">
+    <div className="rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/50 p-3">
+      <div className="flex items-center gap-2 text-xs text-app-muted-foreground mb-1">
         <Icon className="h-3.5 w-3.5" />
         {label}
       </div>
@@ -167,7 +167,7 @@ interface StageWarningProps {
  */
 export function StageWarning({ children }: StageWarningProps) {
   return (
-    <div className="rounded-lg border border-yellow-900/50 bg-yellow-950/20 p-3 text-sm text-yellow-300">
+    <div className="rounded-lg border border-[color:var(--color-warning-yellow-900)]/50 bg-[color:var(--color-warning-yellow-950)]/20 p-3 text-sm text-[color:var(--color-warning-yellow-300)]">
       {children}
     </div>
   );

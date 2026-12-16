@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	harnesscatalog "github.com/vrooli/cli-core/agentcatalog/harness"
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/assets"
 	bundlemanifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 )
 
@@ -440,6 +441,10 @@ func (p *DefaultPackager) Package(appPath, manifestPath, framework string, reque
 		return nil, fmt.Errorf("load manifest: %w", err)
 	}
 
+	if err := m.ValidateDistribution(); err != nil {
+		return nil, err
+	}
+
 	platformMatrix, platforms, err := p.planPlatformMatrix(m, requestedPlatforms, filepath.Dir(paths.manifestAbs))
 	if err != nil {
 		return nil, err
@@ -471,6 +476,13 @@ func (p *DefaultPackager) Package(appPath, manifestPath, framework string, reque
 		return nil, err
 	}
 	copied = append(copied, svcCopied...)
+	for _, svc := range m.Services {
+		if svc.Env["BAS_SIDECAR_DRIVER_DIR"] != "" && svc.Env["PLAYWRIGHT_BROWSERS_PATH"] != "" {
+			if err := assets.ValidateBrowserPayload(bundleDir, svc, platforms); err != nil {
+				return nil, fmt.Errorf("validate staged browser for %s: %w", svc.ID, err)
+			}
+		}
+	}
 
 	// Desktop applications do not receive VROOLI_ROOT. Stage a deliberately
 	// narrow, read-only manifest catalog so manifest-driven applications (such
@@ -508,8 +520,16 @@ func (p *DefaultPackager) Package(appPath, manifestPath, framework string, reque
 	sizeWarning := p.sizeCalculator.CheckWarning(totalSize, largeFiles)
 
 	var manifestContent map[string]interface{}
-	if manifestData, readErr := os.ReadFile(destManifest); readErr == nil {
-		_ = json.Unmarshal(manifestData, &manifestContent)
+	manifestData, err := os.ReadFile(destManifest)
+	if err != nil {
+		return nil, fmt.Errorf("read staged manifest: %w", err)
+	}
+	if err := json.Unmarshal(manifestData, &manifestContent); err != nil {
+		return nil, fmt.Errorf("decode staged manifest: %w", err)
+	}
+	channel, explicit := manifestContent["distribution"]
+	if (explicit || m.Distribution != "") && (channel != m.Distribution || m.Distribution == "") {
+		return nil, fmt.Errorf("invalid or changed distribution in staged manifest")
 	}
 
 	return &PackageResult{

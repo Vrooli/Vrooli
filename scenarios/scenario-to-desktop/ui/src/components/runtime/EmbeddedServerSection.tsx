@@ -1,4 +1,4 @@
-import { Input } from "../ui/input";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../ui/label";
 import { DEFAULT_LOCAL_API_ENDPOINT } from "../../store/formTypes";
 
@@ -20,8 +20,8 @@ export function EmbeddedServerSection({
   onLocalApiEndpointChange,
 }: EmbeddedServerSectionProps) {
   return (
-    <div className="rounded-lg border border-yellow-800 bg-yellow-950/10 p-4 space-y-3">
-      <p className="text-sm text-yellow-200">
+    <div className="rounded-lg border border-[color:var(--color-warning-yellow-800)] bg-[color:var(--color-warning-yellow-950)]/10 p-4 space-y-3">
+      <p className="text-sm text-[color:var(--color-warning-yellow-200)]">
         Embedded servers require more manual work. Make sure the scenario's API
         can run within the wrapper (Node script or executable) and that resource
         usage fits the target machine.

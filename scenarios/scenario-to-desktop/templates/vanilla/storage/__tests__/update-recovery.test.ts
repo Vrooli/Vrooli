@@ -76,7 +76,7 @@ describe("update recovery marker", () => {
         const { fs, files } = fixture();
         await writeUpdateIntent(fs, "/user/update-intent.json", intent);
         expect(fs.rename).toHaveBeenCalledTimes(1);
-        expect((await consumeUpdateIntent(fs, "/user/update-intent.json", "1.1.0")).disposition).toBe("applied");
+        expect((await consumeUpdateIntent(fs, "/user/update-intent.json", "1.1.0", "sha512:new")).disposition).toBe("applied");
         expect(files.has("/user/update-intent.json")).toBe(false);
     });
 
@@ -90,6 +90,13 @@ describe("update recovery marker", () => {
         const { toArtifactRef: _missingArtifactRef, ...missingIdentity } = intent;
         expect(classifyUpdateRecovery(missingIdentity, "1.1.0")).toBe("unknown");
         const recovery = await consumeUpdateIntent(fixture(JSON.stringify(missingIdentity)).fs, "/user/update-intent.json", "1.1.0");
+        expect(recovery.disposition).toBe("unknown");
+    });
+
+    it("does not claim applied when the installed successor bytes have a different digest", async () => {
+        expect(classifyUpdateRecovery(intent, "1.1.0", "sha512:other")).toBe("unknown");
+        expect(classifyUpdateRecovery(intent, "1.1.0")).toBe("unknown");
+        const recovery = await consumeUpdateIntent(fixture(JSON.stringify(intent)).fs, "/user/update-intent.json", "1.1.0", "sha512:other");
         expect(recovery.disposition).toBe("unknown");
     });
 
@@ -144,10 +151,26 @@ describe("update recovery marker", () => {
             toArtifactRef: "sha512:new",
             installedExecutable: "/opt/portal/portal",
             installedExecutableDigest: "sha256:installed",
+            installedArtifactRef: "sha512:new",
             health: "passed",
             observedAt: "2026-09-08T00:00:00Z",
         });
         expect(JSON.parse(files.get("/user/update-receipt.json") ?? "null")).toMatchObject({ outcome: "applied", health: "passed", toArtifactRef: "sha512:new" });
+    });
+
+    it("refuses an applied and healthy receipt when the installed artifact differs from the candidate", async () => {
+        const { fs } = fixture();
+        await expect(writeInstalledUpdateReceipt(fs, "/user/update-receipt.json", {
+            schemaVersion: 1,
+            outcome: "applied",
+            fromVersion: "1.0.0",
+            toVersion: "1.1.0",
+            toArtifactRef: "sha512:new",
+            installedExecutable: "/opt/portal/portal",
+            installedArtifactRef: "sha512:other",
+            health: "passed",
+            observedAt: "2026-09-08T00:00:00Z",
+        })).rejects.toThrow("invalid installed update receipt");
     });
 
     it("refuses an invalid receipt outcome or health", async () => {

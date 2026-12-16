@@ -38,7 +38,7 @@ func TestConnectServiceReturnsScenarioMetadata(t *testing.T) {
 }
 
 func TestConnectServiceSynthesizesDesktopConfig(t *testing.T) {
-	handler := NewConnectService(connectAnalyzerFake{config: &DesktopConfig{AppName: "desktop-demo", AppDisplayName: "Desktop Demo", Version: "1.0.0", ServerType: "external", Framework: "electron", TemplateType: "advanced", Platforms: []string{"linux"}, Features: map[string]interface{}{"systemTray": true}}})
+	handler := NewConnectService(connectAnalyzerFake{config: &DesktopConfig{AppName: "desktop-demo", AppDisplayName: "Desktop Demo", Version: "1.0.0", ServerType: "external", Framework: "electron", TemplateType: "advanced", DistributionChannel: "apple-store", Platforms: []string{"linux"}, Features: map[string]interface{}{"systemTray": true}}})
 
 	response, err := handler.CreateDesktopConfig(context.Background(), connect.NewRequest(&domainv1.CreateDesktopConfigRequest{Metadata: &sharedv1.ScenarioMetadata{Name: "desktop-demo", HasUi: true}, TemplateType: sharedv1.TemplateType_TEMPLATE_TYPE_ADVANCED}))
 	if err != nil {
@@ -49,5 +49,8 @@ func TestConnectServiceSynthesizesDesktopConfig(t *testing.T) {
 	}
 	if !response.Msg.GetFeatures()["systemTray"] {
 		t.Fatalf("config features = %#v, want systemTray", response.Msg.GetFeatures())
+	}
+	if response.Msg.GetDistributionChannel() != "apple-store" {
+		t.Fatalf("distribution channel = %q, want apple-store", response.Msg.GetDistributionChannel())
 	}
 }

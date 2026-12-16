@@ -13,6 +13,8 @@ with the owning plan.
 
 | Date | Author | Status | Summary |
 |---|---|---|---|
+| 2026-12-07 | codex | done | Added the typed `DownloadVerifiedExport` server stream for persisted, owner-verified artifacts. It checks the requested digest and stored receipt, re-verifies one bounded byte snapshot, sends ordered 256 KiB chunks, and finishes with the archive digest. Artifact paths remain source-owned; `VerifyExport` now refuses a caller path that differs from the recorded path. Focused handler and archive tests pass with temporary module/cache files and no Git operations. |
+| 2026-12-07 | codex | done | Source export assembly now refuses source drift and reserved-manifest collisions; verification checks each archived file against the exact manifest and file set. Focused temporary-filesystem tests passed without Git operations. |
 
 ## Entry Template
 

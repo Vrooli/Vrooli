@@ -203,3 +203,12 @@ func TestOfflineRendererProfileResolverHasTwentySecondDeadline(t *testing.T) {
 		t.Fatalf("unexpected total resolver deadline: %s", remaining)
 	}
 }
+
+func TestEmbeddedPeerWithoutRegistryHome(t *testing.T) {
+	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	handled, err := runPeerScenarioPort([]string{"scenario", "port", "vrooli-memory", "API_PORT"}, embeddedPeerFixture("1.3.0"), &bytes.Buffer{})
+	if handled || err != nil {
+		t.Fatalf("expected local resolution, handled=%v err=%v", handled, err)
+	}
+}

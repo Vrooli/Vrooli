@@ -130,6 +130,7 @@ Columns: **target** = `id` (deployment resolved and policy-checked before the ha
 | GET | `/api/v1/preflight/requirements` | read | `scenario-to-cloud:read` | - | no | yes | no | Preflight requirement catalog. |
 | POST | `/api/v1/releases/build` | workload_mutation | `scenario-to-cloud:write` | - | no | no | no | Build a verified release on this host. |
 | GET | `/api/v1/releases/{digest}` | read | `scenario-to-cloud:read` | - | no | yes | no | Read a release manifest by digest. |
+| GET | `/api/v1/releases/{digest}/bundle` | read | `scenario-to-cloud:read` | - | no | yes | no | Stream the verified bundle from one immutable release. |
 | GET | `/api/v1/releases/{digest}/evidence` | read | `scenario-to-cloud:read` | - | no | yes | no | Per-cell capability-profile dispositions for a release (P17). |
 | POST | `/api/v1/releases/{digest}/verify` | read | `scenario-to-cloud:read` | - | no | yes | no | Verify a release against its manifest. |
 | GET | `/api/v1/scenarios` | read | `scenario-to-cloud:read` | - | no | yes | no | List deployable scenarios on this host. |
@@ -147,10 +148,12 @@ Columns: **target** = `id` (deployment resolved and policy-checked before the ha
 | * | `/vrooli.dev_routing.v1.routing.RoutingService/*` | workload_mutation | `scenario-to-cloud:write` | - | no | no | no | Test Genie routed-pool leases (development only). |
 | * | `/vrooli.scenario_to_cloud.v1.credentials.CredentialsService/*` | secret | `scenario-to-cloud:destructive` | - | yes | no | yes | Connect CredentialsService (bindings, rotate, revoke, recover, resume, break-glass). |
 | * | `/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/*` | read | `scenario-to-cloud:read` | - | no | yes | no | Connect DeploymentsService (resolve, get, list). |
+| POST | `/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/ApplyDeploymentUpdate` | workload_mutation | `scenario-to-cloud:destructive` | handler-checked | yes | no | no | Atomically stage and admit one exact reviewed candidate update; human authorization is required. |
 | POST | `/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/CreateDeployment` | workload_mutation | `scenario-to-cloud:write` | - | no | no | no | Create or update a deployment record through the typed Connect API. |
 | POST | `/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/FindDeploymentRecoveryOperation` | read | `scenario-to-cloud:read` | handler-checked | yes | yes | no | Reconcile a lost recovery response by deployment and stable idempotency key. |
 | POST | `/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/GetDeploymentRecoveryOperation` | read | `scenario-to-cloud:read` | handler-checked | yes | yes | no | Read one exact recovery operation for its authorized deployment. |
 | POST | `/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/PreviewDeploymentRecovery` | host | `scenario-to-cloud:destructive` | handler-checked | yes | no | no | Read the canonical rollback preview for one authorized deployment; only a verified human may mint the preview used by Start. |
+| POST | `/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/PreviewDeploymentUpdate` | read | `scenario-to-cloud:read` | handler-checked | yes | yes | no | Compile a read-only candidate update preview bound to one existing deployment and target. |
 | POST | `/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/StartDeploymentRecovery` | host | `scenario-to-cloud:destructive` | handler-checked | yes | no | no | Admit a reviewed rollback through the typed recovery contract; human authorization is required. |
 | * | `/vrooli.scenario_to_cloud.v1.edge.EdgeService/*` | read | `scenario-to-cloud:read` | - | no | yes | no | Connect EdgeService (typed edge observations). |
 | * | `/vrooli.scenario_to_cloud.v1.evidence.EvidenceService/*` | host | `scenario-to-cloud:destructive` | - | no | no | no | Connect EvidenceService (evidence reads are reads; ApplyPublication activates a release, so the mount requires the destructive scope). |
@@ -159,6 +162,10 @@ Columns: **target** = `id` (deployment resolved and policy-checked before the ha
 | POST | `/vrooli.scenario_to_cloud.v1.operations.OperationsService/GetTargetReceipt` | read | `scenario-to-cloud:read` | handler-checked | yes | no | yes | Fresh target receipt read; the typed handler binds and authorizes its deployment_id before target reach. |
 | * | `/vrooli.scenario_to_cloud.v1.plans.PlansService/*` | workload_mutation | `scenario-to-cloud:destructive` | - | no | no | no | Connect PlansService (CompilePlan is a read; ApplyPlan admits an operation, so the mount requires the destructive scope). |
 | * | `/vrooli.scenario_to_cloud.v1.qemu.QEMUService/*` | host | `scenario-to-cloud:destructive` | - | no | no | no | Connect QEMUService (acquire/release disposable Compute Manager instances; Get resolves a manager-owned reference). |
-| * | `/vrooli.scenario_to_cloud.v1.releases.ReleasesService/*` | workload_mutation | `scenario-to-cloud:write` | - | no | no | no | Connect ReleasesService (build, get, verify). |
+| * | `/vrooli.scenario_to_cloud.v1.releases.ReleasesService/*` | workload_mutation | `scenario-to-cloud:write` | - | no | no | no | Connect ReleasesService; exact build/read/verify methods use their stricter method policies above. |
+| POST | `/vrooli.scenario_to_cloud.v1.releases.ReleasesService/BuildRelease` | workload_mutation | `scenario-to-cloud:write` | - | no | no | no | Build a verified immutable release on this host. |
+| POST | `/vrooli.scenario_to_cloud.v1.releases.ReleasesService/GetRelease` | read | `scenario-to-cloud:read` | - | no | yes | no | Read one immutable release. |
+| POST | `/vrooli.scenario_to_cloud.v1.releases.ReleasesService/ListReleases` | read | `scenario-to-cloud:read` | - | no | yes | no | List immutable release identity metadata. |
+| POST | `/vrooli.scenario_to_cloud.v1.releases.ReleasesService/VerifyRelease` | read | `scenario-to-cloud:read` | - | no | yes | no | Verify one immutable release without writing. |
 
 The same table is served at `GET /api/v1/authz/matrix` (read scope) for UI and CLI parity.

@@ -1,11 +1,12 @@
 import "@testing-library/jest-dom";
+import { expectNoA11yViolations } from "@vrooli/api-base/testing";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { AutoFixPanel } from "./AutoFixPanel";
 import { InvestigationProgress } from "./InvestigationProgress";
 import { InvestigationReport } from "./InvestigationReport";
-import { ValidationSummary } from "./ValidationSummary";
+import { ManifestValidationStatus } from "./ManifestValidationStatus";
 import type { Investigation } from "../../types/investigation";
 import type { DeploymentManifest } from "../../types/deployment";
 import type { ValidationIssue } from "../../lib/api";
@@ -27,11 +28,11 @@ describe("wizard status views", () => {
 
   it("renders validation states, expands issues, and opens JSON view", () => {
     const onViewInJson = vi.fn();
-    const { rerender } = render(<ValidationSummary issues={null} error={null} isValidating={false} />);
+    const { rerender } = render(<ManifestValidationStatus issues={null} error={null} isValidating={false} />);
     expect(screen.queryByText("Manifest is valid")).not.toBeInTheDocument();
-    rerender(<ValidationSummary issues={null} error={null} isValidating />);
+    rerender(<ManifestValidationStatus issues={null} error={null} isValidating />);
     expect(screen.getByText("Validating...")).toBeInTheDocument();
-    rerender(<ValidationSummary issues={issues} error={null} isValidating={false} onViewInJson={onViewInJson} />);
+    rerender(<ManifestValidationStatus issues={issues} error={null} isValidating={false} onViewInJson={onViewInJson} />);
     expect(screen.getByText("1 error, 1 warning")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Show details/ }));
     expect(screen.getByText("Host is required")).toBeInTheDocument();
@@ -39,9 +40,9 @@ describe("wizard status views", () => {
     fireEvent.click(screen.getByRole("button", { name: /Hide details/ }));
     fireEvent.click(screen.getByRole("button", { name: /View in JSON/ }));
     expect(onViewInJson).toHaveBeenCalledOnce();
-    rerender(<ValidationSummary issues={[]} error={null} isValidating={false} />);
+    rerender(<ManifestValidationStatus issues={[]} error={null} isValidating={false} />);
     expect(screen.getByText("Manifest is valid")).toBeInTheDocument();
-    rerender(<ValidationSummary issues={null} error="Validation service unavailable" isValidating={false} />);
+    rerender(<ManifestValidationStatus issues={null} error="Validation service unavailable" isValidating={false} />);
     expect(screen.getByText("Validation service unavailable")).toBeInTheDocument();
   });
 
@@ -72,16 +73,24 @@ describe("wizard status views", () => {
     updated_at: "2026-08-14T12:01:00.000Z",
   });
 
-  it("renders investigation lifecycle states and actions", () => {
+  it("renders investigation lifecycle states and keyboard-accessible actions", async () => {
     const onViewReport = vi.fn();
     const onStop = vi.fn();
-    const { rerender } = render(<InvestigationProgress investigation={null} onViewReport={onViewReport} />);
+    const { container, rerender } = render(<InvestigationProgress investigation={null} onViewReport={onViewReport} />);
     expect(screen.queryByText("Deployment Investigation")).not.toBeInTheDocument();
     rerender(<InvestigationProgress investigation={investigation("running")} isRunning onStop={onStop} />);
     expect(screen.getByText("Agent investigating VPS...")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    const stopButton = screen.getByRole("button", { name: "Stop" });
+    expect(stopButton).toHaveAttribute("type", "button");
+    expect(stopButton).not.toHaveAttribute("tabindex", "-1");
+    stopButton.focus();
+    expect(stopButton).toHaveFocus();
+    fireEvent.click(stopButton);
     expect(onStop).toHaveBeenCalledOnce();
+    await expectNoA11yViolations(container);
+    expect(container.querySelector(".transition-all")).toHaveStyle({ width: "45%" });
     rerender(<InvestigationProgress investigation={investigation("completed")} onViewReport={onViewReport} isOutdated />);
+    expect(container.querySelector(".transition-all")).toHaveStyle({ width: "100%" });
     fireEvent.click(screen.getByRole("button", { name: "View Report" }));
     expect(onViewReport).toHaveBeenCalledWith("investigation-123456");
     rerender(<InvestigationProgress investigation={{ ...investigation("failed"), findings: undefined, error_message: undefined }} />);

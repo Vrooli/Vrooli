@@ -49,6 +49,19 @@ class BridgeTargetIdentityTests(unittest.TestCase):
 
 
 class TargetReceiptBindingTests(unittest.TestCase):
+    def test_operation_phase_uses_identity_persisted_by_collect_phase(self):
+        tree = ast.parse(RUNNER.read_text())
+        step_act = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "step_act")
+        loaded_names = {
+            node.id for node in ast.walk(step_act)
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)
+        }
+        self.assertNotIn("ref", loaded_names, "step_collect's local deployment reference cannot cross into step_act")
+        source = ast.get_source_segment(RUNNER.read_text(), step_act)
+        self.assertIn('observed.get("deployment")', source)
+        self.assertIn('deployment_observation.get("node_id")', source)
+        self.assertIn("admitted_target_node_id", source)
+
     def test_requires_exact_operation_plan_step_and_bridge_identity(self):
         validate = load_receipt_validator()
         row = {

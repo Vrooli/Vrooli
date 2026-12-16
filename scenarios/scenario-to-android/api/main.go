@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -253,7 +254,7 @@ func main() {
 	rootMux := http.NewServeMux()
 	devrouting.RegisterWithFileRoots(rootMux, db, fileRoots)
 	apiHandler := srv.Handler()
-	rootMux.Handle("/api/v1/android/artifacts/metadata", requireAndroidCapability("scenario-to-android:read", apiHandler))
+	registerAndroidArtifactRoutes(rootMux, apiHandler)
 	rootMux.Handle("/api/v1/android/matrices", requireAndroidCapability("scenario-to-android:write", apiHandler))
 	rootMux.Handle("/api/v1/validation/catalog", requireAndroidCapability("scenario-to-android:read", apiHandler))
 	rootMux.Handle("/api/v1/validation/matrices", requireAndroidCapabilityByMethod(apiHandler))
@@ -276,6 +277,34 @@ func main() {
 	}); err != nil {
 		log.Fatalf("Server error: %v", err)
 	}
+}
+
+func registerAndroidArtifactRoutes(mux *http.ServeMux, apiHandler http.Handler) {
+	artifactReadHandler := requireAndroidArtifactRead(apiHandler)
+	mux.Handle("/api/v1/android/artifacts/metadata", artifactReadHandler)
+	mux.Handle("/api/v1/android/artifacts/apk", artifactReadHandler)
+}
+
+// requireAndroidArtifactRead permits the local Device Control producer client
+// to read immutable artifacts without provisioning another operator-owned
+// credential. The API binds to loopback; the network-facing UI proxy is
+// explicitly rejected. Any non-loopback caller must present the normal read
+// capability.
+func requireAndroidArtifactRead(next http.Handler) http.Handler {
+	remote := requireAndroidCapability("scenario-to-android:read", next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Vrooli-Scenario-UI-Proxy") == "scenario-to-android" {
+			http.Error(w, "Android artifact downloads are available only on the local producer API", http.StatusForbidden)
+			return
+		}
+		host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
+		ip := net.ParseIP(strings.Trim(host, "[]"))
+		if err == nil && ip != nil && ip.IsLoopback() {
+			next.ServeHTTP(w, r)
+			return
+		}
+		remote.ServeHTTP(w, r)
+	})
 }
 
 func requireAndroidCapability(capability string, next http.Handler) http.Handler {

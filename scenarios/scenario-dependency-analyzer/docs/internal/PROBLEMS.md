@@ -1,5 +1,9 @@
 # Problems and Solutions - Scenario Dependency Analyzer
 
+## 2026-12-10 — yt-dlp version pin removed
+
+- The surface-local yt-dlp wheel route was hard-coded to 2026.10.26, which breaks within weeks when sites change and left agents unable to fetch references; it now installs the release the request names (PEP 440 normalized; probe URL, wheel name, paths, metadata check and receipt all derive from it), the `pip/yt-dlp` record admits `>=2026.10.26` (policy `minimum`) as the only range check, and the install no longer applies a `local-research-only` label because licensing is decided per use, never at download (operator stance 2026-12-10, quoted in the record's rationale).
+
 ## 2026-11-13 — Install gateway reliability pass
 
 Agents were falling back to raw package managers because the governed gateway
@@ -479,3 +483,12 @@ separate work; a repaired route alone does not prove that runtime installed.
 ## 2026-09-07 — Shared selector consolidation
 
 W3 implementation review under the existing selector contract; no W0–W2 maturity promotion is claimed. The install gateway now supports template/<id> UI surfaces. It regenerates the template lock in a temporary scenario-shaped directory and preserves file dependencies relative to generated scenarios. Both template installs succeeded; focused gateway/governance tests pass. Unit run 20260907-213240-942054bc returned PASS with advisory findings. An existing missing protovalidate CLI dependency was repaired through the gateway so lifecycle rebuilding could proceed. Shared evidence and limitations: `packages/ui-selectors/README.md`.
+
+## 2026-12-10 — Two test packages do not compile (open)
+
+`go test ./internal/installgateway/` and `./internal/dependencyhealth/` fail to build:
+
+- In `installgateway`, `go_metadata_test.go` (2026-12-06) reads `DiskAdmissionPlan.GoMetadataStage`, but no such field exists. `go_metadata.go` defines `stageGoMetadata` and has no callers, so the Go metadata stage was never wired into the plan.
+- In `dependencyhealth`, `surfaces_test.go` calls `skipReadinessSurface`, which no longer exists.
+
+Until both are fixed, no test in these packages runs, including the yt-dlp route tests. Next step: wire `stageGoMetadata` into the disk-admission plan, or delete the unfinished stage together with its test. Then restore or retire `skipReadinessSurface`.

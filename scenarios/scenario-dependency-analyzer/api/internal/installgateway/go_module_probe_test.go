@@ -14,7 +14,7 @@ import (
 
 	"golang.org/x/mod/modfile"
 
-	"github.com/vrooli/vrooli/scenarios/scenario-dependency-analyzer/api/internal/gomodreconcile"
+	"github.com/vrooli/vrooli/internal/gomodreconcile"
 )
 
 func TestProbeBoundsEveryProxyResponse(t *testing.T) {

@@ -83,7 +83,10 @@ func CheckPublishabilityWithPolicy(root string, closure Closure, policy PublishP
 	if totalBytes > policy.Limits.MaxBytes {
 		decision.Violations = append(decision.Violations, "source bytes exceed scan budget")
 	}
-	decision.Allowed = len(decision.Violations) == 0 && len(closure.Unresolved) == 0
+	for _, obligation := range closure.Unresolved {
+		decision.Violations = append(decision.Violations, "unresolved source closure obligation: "+obligation)
+	}
+	decision.Allowed = len(decision.Violations) == 0
 	return decision, nil
 }
 

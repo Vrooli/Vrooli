@@ -16,7 +16,7 @@ import { X } from "lucide-react";
 import { PipelineSidebar } from "./PipelineSidebar";
 import { MobilePipelineSummary } from "./MobilePipelineSummary";
 import { useSidebarStore, type SectionId } from "../../store/sidebarStore";
-import { useIsMobile } from "../../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { cn } from "../../lib/utils";
 
 interface GeneratorLayoutProps {
@@ -34,7 +34,7 @@ export function GeneratorLayout({
   const mobileDrawerOpen = useSidebarStore((s) => s.mobileDrawerOpen);
   const setMobileDrawerOpen = useSidebarStore((s) => s.setMobileDrawerOpen);
   const mainContentRef = useRef<HTMLDivElement>(null);
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 767px)");
 
   const handleSectionClick = useCallback(
     (section: SectionId) => {
@@ -67,7 +67,7 @@ export function GeneratorLayout({
         {/* Drawer overlay */}
         {mobileDrawerOpen && (
           <div
-            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 z-40 bg-[color:var(--color-contrast-dark)]/60 backdrop-blur-sm"
             onClick={() => {
               setMobileDrawerOpen(false);
             }}
@@ -78,17 +78,17 @@ export function GeneratorLayout({
         {/* Slide-out drawer */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-50 w-72 transform transition-transform duration-300 ease-in-out bg-slate-950 shadow-2xl",
+            "fixed inset-y-0 left-0 z-50 w-72 transform transition-transform duration-300 ease-in-out bg-[color:var(--color-neutral-slate-950)] shadow-2xl",
             mobileDrawerOpen ? "translate-x-0" : "-translate-x-full",
           )}
         >
-          <div className="flex items-center justify-end p-2 border-b border-white/10">
+          <div className="flex items-center justify-end p-2 border-b border-[color:var(--color-contrast-light)]/10">
             <button
               type="button"
               onClick={() => {
                 setMobileDrawerOpen(false);
               }}
-              className="rounded-lg p-2 text-slate-400 hover:text-slate-200 hover:bg-white/5"
+              className="rounded-lg p-2 text-app-muted-foreground hover:text-[color:var(--color-neutral-slate-200)] hover:bg-[color:var(--color-contrast-light)]/5"
               aria-label="Close pipeline sidebar"
             >
               <X className="h-5 w-5" />

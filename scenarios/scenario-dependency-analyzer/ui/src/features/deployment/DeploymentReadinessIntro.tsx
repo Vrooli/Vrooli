@@ -1,7 +1,7 @@
 import { Info, LifeBuoy } from "lucide-react";
 
-import { Button } from "../../components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { statusTone } from "../../theme/status";
 import type { DeploymentTierOption } from "./deploymentStatus";
 
@@ -55,7 +55,7 @@ export function DeploymentReadinessIntro({
                 variant={targetTier === tier.value ? "secondary" : "outline"}
                 className="h-8 text-xs"
                 onClick={() => onSelectTargetTier(tier.value)}
-              >
+               shape="square">
                 {tier.label}
               </Button>
             ))}

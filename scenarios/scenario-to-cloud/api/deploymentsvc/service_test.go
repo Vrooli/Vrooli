@@ -324,7 +324,7 @@ func TestRecoveryOperationContractProjectsExactOwnerIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	wire := resp.Msg
-	if wire.GetOperationId() != op.ID || wire.GetDeploymentId() != op.DeploymentID || wire.GetIdempotencyKey() != op.IdempotencyKey || wire.GetStatus() != "running" || wire.GetExpectedCurrentBundleSha256() != op.ExpectedBundleSHA || wire.GetLastGoodReleaseDigest() != "last-good-release" || wire.GetReviewRef() != "review-1" || wire.GetPreviewRef() != "preview-1" {
+	if wire.GetOperationId() != op.ID || wire.GetDeploymentId() != op.DeploymentID || wire.GetIdempotencyKey() != op.IdempotencyKey || wire.GetStatus() != "running" || wire.GetExpectedCurrentBundleSha256() != op.ExpectedBundleSHA || wire.GetLastGoodReleaseDigest() != "last-good-release" || wire.GetReleaseDigest() != "last-good-release" || wire.GetReviewRef() != "review-1" || wire.GetPreviewRef() != "preview-1" {
 		t.Fatalf("recovery operation lost owner identity: %+v", wire)
 	}
 }

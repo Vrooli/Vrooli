@@ -3,7 +3,7 @@
  */
 
 import { Label } from "../ui/label";
-import { Input } from "../ui/input";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import type { OutputLocation } from "../../domain/generator";
 
 export interface OutputLocationSelectorProps {
@@ -23,7 +23,7 @@ export function OutputLocationSelector({
     <div className="space-y-2">
       <Label>Output location</Label>
       <div className="space-y-1.5">
-        <label className="flex gap-3 text-sm text-slate-200">
+        <label className="flex gap-3 text-sm text-[color:var(--color-neutral-slate-200)]">
           <input
             type="radio"
             name="outputLocation"
@@ -38,7 +38,7 @@ export function OutputLocationSelector({
             <code className="text-xs">{standardPath}</code>
           </span>
         </label>
-        <label className="flex gap-3 text-sm text-slate-200">
+        <label className="flex gap-3 text-sm text-[color:var(--color-neutral-slate-200)]">
           <input
             type="radio"
             name="outputLocation"
@@ -53,7 +53,7 @@ export function OutputLocationSelector({
             <code className="text-xs">{stagingPreview}</code>
           </span>
         </label>
-        <label className="flex gap-3 text-sm text-slate-200">
+        <label className="flex gap-3 text-sm text-[color:var(--color-neutral-slate-200)]">
           <input
             type="radio"
             name="outputLocation"
@@ -66,7 +66,7 @@ export function OutputLocationSelector({
           <span>Custom path</span>
         </label>
       </div>
-      <p className="text-xs text-slate-400">
+      <p className="text-xs text-app-muted-foreground">
         Proper keeps wrappers beside their scenarios. Temporary routes output to
         a gitignored staging area so you can review before moving. Custom is for
         one-off locations.
@@ -96,7 +96,7 @@ export function OutputPathField({
         placeholder="/absolute/or/relative/path"
         className="mt-1.5"
       />
-      <p className="mt-1 text-xs text-slate-400">
+      <p className="mt-1 text-xs text-app-muted-foreground">
         Used only when choosing a custom location. Leave blank to fall back to
         the selected mode&apos;s default.
       </p>

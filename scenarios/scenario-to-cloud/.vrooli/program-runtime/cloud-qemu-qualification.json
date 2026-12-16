@@ -52,11 +52,6 @@
       "required": true,
       "description": "Declaration-derived fixture id from fixtures/workloads or fixtures/coexistence."
     },
-    "authorization_ref": {
-      "type": "string",
-      "default": "",
-      "description": "Operator grant reference designating target_ref as a disposable owned fixture; absent means refused."
-    },
     "matrix_revision": {
       "type": "string",
       "default": "cloud-launch-v2-two-grounds"
@@ -117,7 +112,7 @@
     }
   },
   "assumptions": [
-    "scenario-to-cloud is running and its generated Connect bindings qemu/acquire, qemu/get, qemu/release, deployment/create, deployment/get, deployment/resolve, deployment/plan, deployment/apply, operation/wait, deployment/health and edge/status are governed",
+    "scenario-to-cloud is running and its generated Connect bindings qemu/acquire, qemu/get, qemu/release, deployment/create-from-json, deployment/get, deployment/resolve, deployment/plan, deployment/apply, operation/wait, deployment/health and edge/status are governed",
     "either the supplied Compute Manager instance exists and is local-qemu with a matching deployment, or acquire_target=true and the explicit grant covers one disposable instance plus its deployment binding",
     "the session holds the destructive grant for deployment/apply (effect:destructive or the binding's permission); without it the act phase ends refused/no_grant and nothing was mutated",
     "QEMU_LANE_CASES is checked against every matrix case/lane pair applicable to the QEMU ground; qemu.json remains the separate qemu-lane manifest",
@@ -159,7 +154,7 @@
       "note": "Cleanup for the exact manager instance acquired by this program. Uses the generated S2C release API and a deterministic Compute Manager destroy key; a successful journey is not returned until a matching destroyed receipt is observed."
     },
     {
-      "id": "scenario-to-cloud/deployment/create",
+      "id": "scenario-to-cloud/deployment/create-from-json",
       "effect": "write",
       "optional": true,
       "note": "Optional acquire branch binds the verified manager-owned SSH locator into a deployment record; it does not execute the deployment."
@@ -221,10 +216,10 @@
       "enum": [
         "validate",
         "collect",
-        "decide",
+      "classify",
+      "decide",
         "act",
-        "classify",
-        "cleanup",
+      "delegate",
         "report"
       ]
     },
@@ -260,7 +255,7 @@
         "invalid_input",
         "journey_failed",
         "kernel_runtime",
-        "no_authorization",
+        "spend_ceiling_exceeded",
         "no_governed_binding",
         "no_grant",
         "not_run_eligible",
@@ -291,7 +286,7 @@
   },
   "fixtures": [
     {
-      "id": "missing-authorization",
+      "id": "owned-target-limit-exceeded",
       "inputs": {
         "request_id": "fixture-qemu-001",
         "release_ref": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
@@ -300,14 +295,15 @@
         "workload_ref": "stateless-web",
         "cases": [
           "RUN-01"
-        ]
+        ],
+        "limits": {"owned_target_count": 2, "spend_ceiling_minor_units": 0}
       },
       "expect": {
         "status": [
           "refused"
         ]
       },
-      "note": "Admission refuses before any binding is called, so this fixture needs no running scenario."
+      "note": "Admission refuses before any binding is called because one qualification request may own at most one disposable target."
     },
     {
       "id": "unknown-fault-capability",
@@ -317,7 +313,6 @@
         "target_ref": "compute-manager:fixture",
         "environment_ref": "env:fixture",
         "workload_ref": "stateless-web",
-        "authorization_ref": "grant:fixture",
         "cases": [
           "RUN-03"
         ],
@@ -341,7 +336,6 @@
         "target_ref": "203.0.113.10",
         "environment_ref": "env:fixture",
         "workload_ref": "stateless-web",
-        "authorization_ref": "grant:fixture",
         "cases": [
           "RUN-01"
         ]
@@ -360,7 +354,6 @@
         "target_ref": "compute-manager:fixture",
         "environment_ref": "env:fixture",
         "workload_ref": "stateless-web",
-        "authorization_ref": "grant:fixture",
         "cases": [
           "RUN-01"
         ]
@@ -379,7 +372,6 @@
         "target_ref": "compute-manager:fixture",
         "environment_ref": "env:fixture",
         "workload_ref": "stateless-web",
-        "authorization_ref": "grant:fixture",
         "cases": [
           "AUTH-01"
         ]
@@ -398,7 +390,6 @@
         "target_ref": "compute-manager:fixture",
         "environment_ref": "env:fixture",
         "workload_ref": "stateless-web",
-        "authorization_ref": "grant:fixture",
         "cases": [
           "RUN-01"
         ],
@@ -429,7 +420,6 @@
         },
         "environment_ref": "env:fixture",
         "workload_ref": "stateless-web",
-        "authorization_ref": "grant:fixture",
         "cases": ["RUN-01"]
       },
       "expect": {
@@ -445,7 +435,6 @@
         "target_ref": "compute-manager:fixture",
         "environment_ref": "env:fixture",
         "workload_ref": "stateless-web",
-        "authorization_ref": "grant:fixture",
         "cases": [
           "RUN-01",
           "RUN-03",
@@ -479,7 +468,6 @@
         "target_ref": "compute-manager:fixture",
         "environment_ref": "env:fixture",
         "workload_ref": "stateless-web",
-        "authorization_ref": "grant:fixture",
         "deployment_id": "00000000-0000-0000-0000-000000000000",
         "cases": [
           "RUN-01"

@@ -134,6 +134,16 @@ func (l *Locator) CapturesDir() (string, error) {
 	return l.path(storage.ClassData, filepath.Join("captures", "files"))
 }
 
+// ArtifactCustodyDir returns durable ClassData storage for finalized release
+// artifacts. It intentionally does not use the staging cache.
+func (l *Locator) ArtifactCustodyDir() (string, error) {
+	path, err := l.path(storage.ClassData, "release-artifacts")
+	if err != nil {
+		return "", err
+	}
+	return ensurePath(path)
+}
+
 func (l *Locator) StagingRoot() (string, error) {
 	return l.path(storage.ClassCache, "staging")
 }

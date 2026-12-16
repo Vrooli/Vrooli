@@ -1,9 +1,11 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { useEffect, useState } from "react";
 import { Play, FileArchive, Hash, HardDrive, Clock, CheckCircle2, History, Trash2, Server, ChevronDown, ChevronRight, Info, ArrowLeft } from "lucide-react";
 import { Button } from "../ui/button-adapter";
-import { Alert } from "../ui/alert";
-import { LoadingState, Spinner } from "../ui/spinner";
-import { Card, CardContent } from "../ui/card";
+import { Alert } from "@vrooli/react-component-library/Alert/1";
+import { LoadingState } from "@vrooli/react-component-library/LoadingState/1";
+import { Spinner } from "@vrooli/react-component-library/Spinner/1";
+import { Card, CardContent } from "@vrooli/react-component-library/Card/1";
 import { selectors } from "../../consts/selectors";
 import type { useDeployment } from "../../hooks/useDeployment";
 import { listBundles, cleanupBundles, deleteBundle, listVPSBundles, deleteVPSBundle, type BundleInfo, type VPSBundleInfo } from "../../lib/api";
@@ -90,7 +92,7 @@ export function BuildStatusPanel({
             {isBuilding ? "Building..." : "Build New Bundle"}
           </Button>
           {!bundleArtifact && !isBuilding && (
-            <span className="text-sm text-slate-400">
+            <span className="text-sm text-[color:var(--color-neutral-slate-400)]">
               Creates a fresh deployable tarball with required dependencies
             </span>
           )}
@@ -98,40 +100,40 @@ export function BuildStatusPanel({
       )}
 
       {isBuilding && (
-        <LoadingState message="Building mini-Vrooli bundle..." />
+        <LoadingState label="Building mini-Vrooli bundle..." />
       )}
 
       {bundleError && (
-        <Alert variant="error" title="Bundle Build Failed">
+        <Alert tone="danger" title="Bundle Build Failed" descriptionAs="div" description={<>
           {bundleError}
-        </Alert>
+        </>} />
       )}
 
       {!isBuilding && !bundleError && !hasBundleDetails && (
-        <Alert variant="info" title="Bundle Status">
+        <Alert tone="info" title="Bundle Status" descriptionAs="div" description={<>
           {isInteractive
             ? "Build a new bundle or select an existing one to continue."
             : "Bundle details will appear here once the build completes."}
-        </Alert>
+        </>} />
       )}
 
       {hasBundleDetails && !isBuilding && (
         <div data-testid={bundleResultTestId} className="space-y-4">
-          <Alert variant="success" title="Bundle Ready" className="flex-1">
+          <Alert tone="success" title="Bundle Ready" className="flex-1" descriptionAs="div" description={<>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4" />
               {isInteractive
                 ? "Your deployment bundle is ready for upload to the target server."
                 : "Bundle is ready for deployment."}
             </div>
-          </Alert>
+          </>} />
 
           {isInteractive && onClearBundle && (
             <Button
               variant="ghost"
               size="sm"
               onClick={onClearBundle}
-              className="text-slate-400"
+              className="text-[color:var(--color-neutral-slate-400)]"
             >
               <ArrowLeft className="h-4 w-4 mr-1.5" />
               Change Build
@@ -140,15 +142,15 @@ export function BuildStatusPanel({
 
           <Card>
             <CardContent className="py-4">
-              <h4 className="text-sm font-medium text-slate-300 mb-4">Bundle Artifact</h4>
+              <h4 className="text-sm font-medium text-[color:var(--color-neutral-slate-300)] mb-4">Bundle Artifact</h4>
 
               <div className="space-y-4">
                 {bundlePath && (
                   <div className="flex items-start gap-3">
-                    <FileArchive className="h-5 w-5 text-slate-400 flex-shrink-0 mt-0.5" />
+                    <FileArchive className="h-5 w-5 text-[color:var(--color-neutral-slate-400)] flex-shrink-0 mt-0.5" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs text-slate-500 mb-1">File Path</p>
-                      <code className="block text-sm text-slate-200 font-mono break-all bg-slate-800/50 rounded px-2 py-1">
+                      <p className="text-xs text-[color:var(--color-neutral-slate-500)] mb-1">File Path</p>
+                      <code className="block text-sm text-[color:var(--color-neutral-slate-200)] font-mono break-all bg-[color:var(--color-neutral-slate-800)]/50 rounded px-2 py-1">
                         {bundlePath}
                       </code>
                     </div>
@@ -157,10 +159,10 @@ export function BuildStatusPanel({
 
                 {bundleSha && (
                   <div className="flex items-start gap-3">
-                    <Hash className="h-5 w-5 text-slate-400 flex-shrink-0 mt-0.5" />
+                    <Hash className="h-5 w-5 text-[color:var(--color-neutral-slate-400)] flex-shrink-0 mt-0.5" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs text-slate-500 mb-1">SHA256 Checksum</p>
-                      <code className="block text-sm text-slate-200 font-mono break-all bg-slate-800/50 rounded px-2 py-1">
+                      <p className="text-xs text-[color:var(--color-neutral-slate-500)] mb-1">SHA256 Checksum</p>
+                      <code className="block text-sm text-[color:var(--color-neutral-slate-200)] font-mono break-all bg-[color:var(--color-neutral-slate-800)]/50 rounded px-2 py-1">
                         {bundleSha}
                       </code>
                     </div>
@@ -169,12 +171,12 @@ export function BuildStatusPanel({
 
                 {typeof bundleSizeBytes === "number" && (
                   <div className="flex items-start gap-3">
-                    <HardDrive className="h-5 w-5 text-slate-400 flex-shrink-0 mt-0.5" />
+                    <HardDrive className="h-5 w-5 text-[color:var(--color-neutral-slate-400)] flex-shrink-0 mt-0.5" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs text-slate-500 mb-1">Bundle Size</p>
-                      <p className="text-sm text-slate-200">
+                      <p className="text-xs text-[color:var(--color-neutral-slate-500)] mb-1">Bundle Size</p>
+                      <p className="text-sm text-[color:var(--color-neutral-slate-200)]">
                         {formatBytes(bundleSizeBytes)}
-                        <span className="text-slate-500 text-xs ml-2">
+                        <span className="text-[color:var(--color-neutral-slate-500)] text-xs ml-2">
                           ({bundleSizeBytes.toLocaleString()} bytes)
                         </span>
                       </p>
@@ -386,32 +388,32 @@ export function StepBuild({ deployment }: StepBuildProps) {
       {!bundleArtifact && (
         <div className={`space-y-3 ${isBuildingBundle ? "opacity-50 pointer-events-none" : ""}`}>
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm text-slate-400">
+            <div className="flex items-center gap-2 text-sm text-[color:var(--color-neutral-slate-400)]">
               <History className="h-4 w-4" />
               <span>
                 {matchingBundles.length} build{matchingBundles.length !== 1 ? "s" : ""} for {scenarioId || "this scenario"}
                 {matchingBundles.length > 0 && (
-                  <span className="text-slate-500 ml-1">({formatBytes(scenarioStorageBytes)})</span>
+                  <span className="text-[color:var(--color-neutral-slate-500)] ml-1">({formatBytes(scenarioStorageBytes)})</span>
                 )}
               </span>
             </div>
           </div>
 
           {isLoadingBundles && (
-            <div className="flex items-center gap-2 text-sm text-slate-500 py-2">
-              <Spinner size="sm" />
+            <div className="flex items-center gap-2 text-sm text-[color:var(--color-neutral-slate-500)] py-2">
+              <Spinner className="h-4 w-4" />
               <span>Loading existing builds...</span>
             </div>
           )}
 
           {bundlesError && (
-            <Alert variant="warning" title="Could not load existing builds">
+            <Alert tone="warning" title="Could not load existing builds" descriptionAs="div" description={<>
               {bundlesError}
-            </Alert>
+            </>} />
           )}
 
           {!isLoadingBundles && !bundlesError && matchingBundles.length === 0 && (
-            <p className="text-sm text-slate-500 py-2">
+            <p className="text-sm text-[color:var(--color-neutral-slate-500)] py-2">
               No existing builds found{scenarioId ? ` for "${scenarioId}"` : ""}. Click "Build Bundle" to create one.
             </p>
           )}
@@ -421,18 +423,18 @@ export function StepBuild({ deployment }: StepBuildProps) {
               {matchingBundles.map((bundle) => (
                 <Card
                   key={bundle.sha256}
-                  className="cursor-pointer hover:border-blue-500/50 transition-colors"
+                  className="cursor-pointer hover:border-[color:var(--color-primary-blue-500)]/50 transition-colors"
                   onClick={() => selectBundle(bundle)}
                 >
                   <CardContent className="py-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3 min-w-0">
-                        <FileArchive className="h-5 w-5 text-slate-400 flex-shrink-0" />
+                        <FileArchive className="h-5 w-5 text-[color:var(--color-neutral-slate-400)] flex-shrink-0" />
                         <div className="min-w-0">
-                          <p className="text-sm text-slate-200 truncate">
+                          <p className="text-sm text-[color:var(--color-neutral-slate-200)] truncate">
                             {bundle.filename}
                           </p>
-                          <div className="flex items-center gap-3 text-xs text-slate-500">
+                          <div className="flex items-center gap-3 text-xs text-[color:var(--color-neutral-slate-500)]">
                             <span className="flex items-center gap-1">
                               <Clock className="h-3 w-3" />
                               {formatDate(bundle.created_at)}
@@ -445,12 +447,12 @@ export function StepBuild({ deployment }: StepBuildProps) {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-slate-400 hover:text-red-400"
+                          className="text-[color:var(--color-neutral-slate-400)] hover:text-[color:var(--color-danger-red-400)]"
                           onClick={(e) => handleDeleteBundle(bundle.sha256, e)}
                           disabled={deletingBundleId === bundle.sha256}
                         >
                           {deletingBundleId === bundle.sha256 ? (
-                            <Spinner size="sm" />
+                            <Spinner className="h-4 w-4" />
                           ) : (
                             <Trash2 className="h-4 w-4" />
                           )}
@@ -468,10 +470,10 @@ export function StepBuild({ deployment }: StepBuildProps) {
 
           {/* Storage Summary - now shows total across all scenarios */}
           {!isLoadingBundles && existingBundles.length > 0 && (
-            <Card className="bg-slate-800/30 border-slate-700/50">
+            <Card className="bg-[color:var(--color-neutral-slate-800)]/30 border-[color:var(--color-neutral-slate-700)]/50">
               <CardContent className="py-3">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-sm text-slate-400">
+                  <div className="flex items-center gap-2 text-sm text-[color:var(--color-neutral-slate-400)]">
                     <HardDrive className="h-4 w-4" />
                     <span>
                       Total: {existingBundles.length} bundle{existingBundles.length !== 1 ? "s" : ""} across all scenarios using{" "}
@@ -479,7 +481,7 @@ export function StepBuild({ deployment }: StepBuildProps) {
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-500 hidden sm:inline" title="Keeps the 3 most recent builds per scenario, deletes older ones">
+                    <span className="text-xs text-[color:var(--color-neutral-slate-500)] hidden sm:inline" title="Keeps the 3 most recent builds per scenario, deletes older ones">
                       <Info className="h-3 w-3 inline mr-1" />
                       Keeps 3 latest per scenario
                     </span>
@@ -492,7 +494,7 @@ export function StepBuild({ deployment }: StepBuildProps) {
                     >
                       {isCleaningUp ? (
                         <>
-                          <Spinner size="sm" className="mr-1.5" />
+                          <Spinner className="mr-1.5 h-4 w-4" />
                           Cleaning...
                         </>
                       ) : (
@@ -505,7 +507,7 @@ export function StepBuild({ deployment }: StepBuildProps) {
                   </div>
                 </div>
                 {cleanupMessage && (
-                  <p className="text-xs text-slate-500 mt-2">{cleanupMessage}</p>
+                  <p className="text-xs text-[color:var(--color-neutral-slate-500)] mt-2">{cleanupMessage}</p>
                 )}
               </CardContent>
             </Card>
@@ -513,9 +515,9 @@ export function StepBuild({ deployment }: StepBuildProps) {
 
           {/* VPS Bundles Section */}
           {hasVpsConfig && (
-            <Card className="bg-slate-800/30 border-slate-700/50">
+            <Card className="bg-[color:var(--color-neutral-slate-800)]/30 border-[color:var(--color-neutral-slate-700)]/50">
               <CardContent className="py-3">
-                <button
+                <RclButton
                   type="button"
                   className="w-full flex items-center justify-between text-left"
                   onClick={() => {
@@ -525,32 +527,32 @@ export function StepBuild({ deployment }: StepBuildProps) {
                     }
                   }}
                 >
-                  <div className="flex items-center gap-2 text-sm text-slate-400">
+                  <div className="flex items-center gap-2 text-sm text-[color:var(--color-neutral-slate-400)]">
                     <Server className="h-4 w-4" />
                     <span>VPS Bundles ({vpsConfig?.host})</span>
                   </div>
                   {vpsExpanded ? (
-                    <ChevronDown className="h-4 w-4 text-slate-500" />
+                    <ChevronDown className="h-4 w-4 text-[color:var(--color-neutral-slate-500)]" />
                   ) : (
-                    <ChevronRight className="h-4 w-4 text-slate-500" />
+                    <ChevronRight className="h-4 w-4 text-[color:var(--color-neutral-slate-500)]" />
                   )}
-                </button>
+                </RclButton>
 
                 {vpsExpanded && (
                   <div className="mt-3 space-y-3">
                     {isLoadingVpsBundles && (
-                      <div className="flex items-center gap-2 text-sm text-slate-500">
-                        <Spinner size="sm" />
+                      <div className="flex items-center gap-2 text-sm text-[color:var(--color-neutral-slate-500)]">
+                        <Spinner className="h-4 w-4" />
                         <span>Connecting to VPS...</span>
                       </div>
                     )}
 
                     {vpsBundlesError && (
-                      <p className="text-sm text-red-400">{vpsBundlesError}</p>
+                      <p className="text-sm text-[color:var(--color-danger-red-400)]">{vpsBundlesError}</p>
                     )}
 
                     {!isLoadingVpsBundles && !vpsBundlesError && vpsBundles.length === 0 && (
-                      <p className="text-sm text-slate-500">No bundles found on VPS.</p>
+                      <p className="text-sm text-[color:var(--color-neutral-slate-500)]">No bundles found on VPS.</p>
                     )}
 
                     {!isLoadingVpsBundles && vpsBundles.length > 0 && (
@@ -559,30 +561,30 @@ export function StepBuild({ deployment }: StepBuildProps) {
                           {vpsBundles.map((bundle) => (
                             <div key={bundle.sha256} className="flex items-center justify-between text-sm py-1 group">
                               <div className="flex items-center gap-2 min-w-0">
-                                <FileArchive className="h-4 w-4 text-slate-500 flex-shrink-0" />
-                                <span className="text-slate-300 truncate">{bundle.filename}</span>
+                                <FileArchive className="h-4 w-4 text-[color:var(--color-neutral-slate-500)] flex-shrink-0" />
+                                <span className="text-[color:var(--color-neutral-slate-300)] truncate">{bundle.filename}</span>
                               </div>
                               <div className="flex items-center gap-2">
-                                <span className="text-slate-500 text-xs">{formatBytes(bundle.size_bytes)}</span>
-                                <button
+                                <span className="text-[color:var(--color-neutral-slate-500)] text-xs">{formatBytes(bundle.size_bytes)}</span>
+                                <RclButton
                                   type="button"
                                   onClick={() => handleDeleteVpsBundle(bundle.filename)}
                                   disabled={deletingVpsBundleId === bundle.filename}
-                                  className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-red-400 transition-opacity p-1"
+                                  className="opacity-0 group-hover:opacity-100 text-[color:var(--color-neutral-slate-400)] hover:text-[color:var(--color-danger-red-400)] transition-opacity p-1"
                                   title="Delete this bundle from VPS"
                                 >
                                   {deletingVpsBundleId === bundle.filename ? (
-                                    <Spinner size="sm" />
+                                    <Spinner className="h-4 w-4" />
                                   ) : (
                                     <Trash2 className="h-3.5 w-3.5" />
                                   )}
-                                </button>
+                                </RclButton>
                               </div>
                             </div>
                           ))}
                         </div>
-                        <div className="flex items-center justify-between pt-2 border-t border-slate-700/50">
-                          <span className="text-xs text-slate-500">
+                        <div className="flex items-center justify-between pt-2 border-t border-[color:var(--color-neutral-slate-700)]/50">
+                          <span className="text-xs text-[color:var(--color-neutral-slate-500)]">
                             {vpsBundles.length} bundle{vpsBundles.length !== 1 ? "s" : ""} using {formatBytes(vpsTotalBytes)}
                           </span>
                           <Button
@@ -594,7 +596,7 @@ export function StepBuild({ deployment }: StepBuildProps) {
                           >
                             {isCleaningVps ? (
                               <>
-                                <Spinner size="sm" className="mr-1.5" />
+                                <Spinner className="mr-1.5 h-4 w-4" />
                                 Cleaning...
                               </>
                             ) : (
@@ -606,7 +608,7 @@ export function StepBuild({ deployment }: StepBuildProps) {
                           </Button>
                         </div>
                         {vpsCleanupMessage && (
-                          <p className="text-xs text-slate-500">{vpsCleanupMessage}</p>
+                          <p className="text-xs text-[color:var(--color-neutral-slate-500)]">{vpsCleanupMessage}</p>
                         )}
                       </>
                     )}
@@ -621,9 +623,9 @@ export function StepBuild({ deployment }: StepBuildProps) {
       {/* Divider when bundles exist */}
       {!bundleArtifact && !isBuildingBundle && matchingBundles.length > 0 && (
         <div className="flex items-center gap-4">
-          <div className="flex-1 border-t border-slate-700" />
-          <span className="text-xs text-slate-500 uppercase">or</span>
-          <div className="flex-1 border-t border-slate-700" />
+          <div className="flex-1 border-t border-[color:var(--color-neutral-slate-700)]" />
+          <span className="text-xs text-[color:var(--color-neutral-slate-500)] uppercase">or</span>
+          <div className="flex-1 border-t border-[color:var(--color-neutral-slate-700)]" />
         </div>
       )}
 

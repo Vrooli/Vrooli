@@ -1,10 +1,11 @@
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Circle, XCircle } from "lucide-react";
 import { ApiError } from "../../../lib/apiErrors";
 import { cancelActionFor, formatAge, isTerminalState } from "../../../lib/consoleActions";
 import type { AuthzMatrix, OperationStanding } from "../../../types/console";
 import { Collapsible } from "../../ui/collapsible";
-import { ActionButton, ActivityIndicator, CopyButton, KeyValue, LiveRegion, Panel, SkeletonRows, StatusPill, type Tone } from "./ConsolePrimitives";
+import { ActionButton, ActivityIndicator, CopyButton, KeyValue, LiveRegion, Panel, SkeletonRows, type Tone } from "./ConsolePrimitives";
 import { DeniedState } from "./DeniedState";
 import { DestructiveActionDialog } from "./DestructiveActionDialog";
 import { NextActionControl, type NextActionHandlers } from "./NextActionControl";
@@ -52,13 +53,13 @@ function stateTone(state: string | undefined): Tone {
 function stepIcon(outcome: "done" | "active" | "failed" | "pending") {
   switch (outcome) {
     case "done":
-      return <CheckCircle2 className="h-4 w-4 text-emerald-300" aria-hidden="true" />;
+      return <CheckCircle2 className="h-4 w-4 text-[color:var(--color-success-emerald-300)]" aria-hidden="true" />;
     case "failed":
-      return <XCircle className="h-4 w-4 text-red-300" aria-hidden="true" />;
+      return <XCircle className="h-4 w-4 text-[color:var(--color-danger-red-300)]" aria-hidden="true" />;
     case "active":
       return <ActivityIndicator label="" />;
     default:
-      return <Circle className="h-4 w-4 text-slate-500" aria-hidden="true" />;
+      return <Circle className="h-4 w-4 text-[color:var(--color-neutral-slate-500)]" aria-hidden="true" />;
   }
 }
 
@@ -119,13 +120,13 @@ export function OperationPanel({
       actions={
         standing ? (
           <>
-            <StatusPill tone={stateTone(standing.state)} testId="console-operation-state">
+            <Badge tone={stateTone(standing.state)} data-testid="console-operation-state">
               {standing.state}
-            </StatusPill>
+            </Badge>
             {resumed && (
-              <StatusPill tone="warning" testId="console-operation-resumed">
+              <Badge tone="warning" data-testid="console-operation-resumed">
                 resumed from durable state
-              </StatusPill>
+              </Badge>
             )}
           </>
         ) : null
@@ -135,40 +136,40 @@ export function OperationPanel({
       {loading && <SkeletonRows rows={4} />}
       {denied && <DeniedState error={error} matrix={matrix} method="GET" path={`/api/v1/operations/${standing?.operation_id ?? "unknown"}`} target={target} testId="console-operation-denied" />}
       {!loading && !denied && Boolean(error) && (
-        <p role="alert" className="text-sm text-amber-200" data-testid="console-operation-error">
+        <p role="alert" className="text-sm text-[color:var(--color-warning-amber-200)]" data-testid="console-operation-error">
           Standing unavailable: {error instanceof ApiError ? `${error.code}: ${error.message}` : String(error)}
         </p>
       )}
       {!loading && !standing && !error && (
         <div className="space-y-3" data-testid="console-operation-empty">
-          <p className="text-sm text-slate-200">No operation is running or waiting for this deployment.</p>
+          <p className="text-sm text-[color:var(--color-neutral-slate-200)]">No operation is running or waiting for this deployment.</p>
           {emptyAction}
         </div>
       )}
       {standing && (
         <div className="space-y-4">
           <ol className="space-y-1" aria-label="Operation steps" data-testid="console-operation-steps">
-            {steps.length === 0 && <li className="text-sm text-slate-300">No steps have been recorded yet.</li>}
+            {steps.length === 0 && <li className="text-sm text-[color:var(--color-neutral-slate-300)]">No steps have been recorded yet.</li>}
             {steps.map((step) => (
               <li key={step.id} data-outcome={step.outcome} className="flex items-center gap-2 text-sm">
                 {stepIcon(step.outcome)}
-                <span className={step.outcome === "active" ? "font-medium text-slate-100" : step.outcome === "failed" ? "text-red-200" : "text-slate-200"}>{step.id}</span>
-                {step.outcome === "active" && <span className="text-xs text-slate-300">(active)</span>}
+                <span className={step.outcome === "active" ? "font-medium text-[color:var(--color-neutral-slate-100)]" : step.outcome === "failed" ? "text-[color:var(--color-danger-red-200)]" : "text-[color:var(--color-neutral-slate-200)]"}>{step.id}</span>
+                {step.outcome === "active" && <span className="text-xs text-[color:var(--color-neutral-slate-300)]">(active)</span>}
               </li>
             ))}
           </ol>
           {liveMessage && !terminal && (
-            <p className="text-xs text-slate-300" data-testid="console-operation-live-message">
+            <p className="text-xs text-[color:var(--color-neutral-slate-300)]" data-testid="console-operation-live-message">
               {liveMessage}
             </p>
           )}
           {standing.result?.message && (
-            <p className="text-sm text-slate-100" data-testid="console-operation-result">
+            <p className="text-sm text-[color:var(--color-neutral-slate-100)]" data-testid="console-operation-result">
               {standing.result.message}
             </p>
           )}
           {standing.error && (
-            <div role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-100" data-testid="console-operation-refusal">
+            <div role="alert" className="rounded-md border border-[color:var(--color-danger-red-500)]/40 bg-[color:var(--color-danger-red-500)]/10 p-3 text-sm text-[color:var(--color-danger-red-100)]" data-testid="console-operation-refusal">
               <p className="font-medium">
                 {standing.error.code}: {standing.error.message}
               </p>
@@ -176,9 +177,9 @@ export function OperationPanel({
             </div>
           )}
           {standing.unknown_effects && standing.unknown_effects.length > 0 && (
-            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3" data-testid="console-operation-unknown-effects">
-              <p className="text-sm font-medium text-amber-100">Effects with unknown outcome</p>
-              <ul className="mt-1 space-y-1 text-xs text-amber-100/90">
+            <div className="rounded-md border border-[color:var(--color-warning-amber-500)]/40 bg-[color:var(--color-warning-amber-500)]/10 p-3" data-testid="console-operation-unknown-effects">
+              <p className="text-sm font-medium text-[color:var(--color-warning-amber-100)]">Effects with unknown outcome</p>
+              <ul className="mt-1 space-y-1 text-xs text-[color:var(--color-warning-amber-100)]/90">
                 {standing.unknown_effects.map((effect) => (
                   <li key={`${effect.step}-${effect.recorded_at}`}>
                     <span className="font-mono">{effect.step}</span>: {effect.reason}. Retry policy {effect.retry}. {effect.next_action}
@@ -188,11 +189,11 @@ export function OperationPanel({
             </div>
           )}
           <div className="space-y-2" data-testid="console-operation-next">
-            <p className="text-xs uppercase tracking-wide text-slate-400">Next</p>
+            <p className="text-xs uppercase tracking-wide text-[color:var(--color-neutral-slate-400)]">Next</p>
             {standing.next_action ? (
               <NextActionControl next={standing.next_action} handlers={handlers} testId="console-operation-next-action" />
             ) : (
-              <p className="text-sm text-slate-200">{terminal ? `The operation is ${standing.state}; no further action was named.` : "The API named no next action."}</p>
+              <p className="text-sm text-[color:var(--color-neutral-slate-200)]">{terminal ? `The operation is ${standing.state}; no further action was named.` : "The API named no next action."}</p>
             )}
           </div>
           <dl className="space-y-1">
@@ -220,12 +221,12 @@ export function OperationPanel({
               <ul className="mt-2 space-y-1 text-xs" data-testid="console-operation-receipts">
                 {standing.step_receipts.map((receipt) => (
                   <li key={`${receipt.step}-${receipt.completed_at}`} className="flex flex-wrap gap-2">
-                    <span className="font-mono text-slate-100">{receipt.step}</span>
-                    <span className="text-slate-300">{receipt.outcome}</span>
-                    <span className="text-slate-400">fence {receipt.fence}</span>
-                    {receipt.replayed && <span className="text-slate-400">replayed</span>}
-                    {receipt.detail && <span className="text-slate-300 break-words min-w-0">{receipt.detail}</span>}
-                    {receipt.error && <span className="text-red-200 break-words min-w-0">{receipt.error}</span>}
+                    <span className="font-mono text-[color:var(--color-neutral-slate-100)]">{receipt.step}</span>
+                    <span className="text-[color:var(--color-neutral-slate-300)]">{receipt.outcome}</span>
+                    <span className="text-[color:var(--color-neutral-slate-400)]">fence {receipt.fence}</span>
+                    {receipt.replayed && <span className="text-[color:var(--color-neutral-slate-400)]">replayed</span>}
+                    {receipt.detail && <span className="text-[color:var(--color-neutral-slate-300)] break-words min-w-0">{receipt.detail}</span>}
+                    {receipt.error && <span className="text-[color:var(--color-danger-red-200)] break-words min-w-0">{receipt.error}</span>}
                   </li>
                 ))}
               </ul>

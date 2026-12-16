@@ -1,11 +1,12 @@
 import { SpatialNavProvider } from "@vrooli/iframe-bridge/react";
 import React from "react";
 import ReactDOM from "react-dom/client";
+import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge/child";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import { installChunkReloadGuard } from "@vrooli/api-base";
 import App from "./App";
-import { ErrorBoundary } from "./components/ErrorBoundary";
+import { ErrorBoundary } from "./components/AppErrorBoundary";
 import { onProfilerRender } from "./lib/profiler";
 import "./i18n";
 import "./styles/global.css";
@@ -48,6 +49,7 @@ if (
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <SpatialNavProvider controller={spatialNav}>
+      <BaseStyles />
       <ErrorBoundary>
         <React.Profiler id="App" onRender={onProfilerRender}>
           <App />

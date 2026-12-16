@@ -18,6 +18,30 @@ remediation is worth. The command matters because `internal/app/hygiene`
 executes it as a provider on every `make hygiene`, which is the repository
 precommit path.
 
+## 2026-12-10 implementation follow-up
+
+The measured warm path is now **0.726 seconds** for 325/325 cache hits on the
+current dirty checkout: 310 clean, 12 stale, 0 errors, and 3
+`needs_download`. The earlier repeat in this effort took 92.34 seconds, a
+127× improvement. Warm phase timings were 0.462 s for changed-input discovery,
+0.039 s for module inventory, 0.020 s for impact analysis, and 0.176 s for
+cache fingerprinting.
+
+The implementation uses input-scoped Git queries, Git index object IDs for
+unchanged tracked Go files, and content hashes for changed or nonignored
+untracked Go files. It shares module discovery with touched-path analysis,
+fixes cache eviction to use age rather than filename order, and gives
+`needs_download` a 30-second negative-cache TTL. `--timings` provides opt-in
+phase/surface traces. Hygiene now has its own 60-second dependency-freshness
+budget instead of borrowing the 45-second supervisor health cadence.
+
+Cold behavior is not yet at the documented six-second target. Fresh or
+invalidated passes took 13.2–48.8 seconds in this checkout; the root module's
+`go mod tidy -diff` took 8.9–45.9 seconds in those runs. The next optimization
+should profile that Go command and the roughly 0.46-second warm Git input query
+before changing impact semantics. Full measurement and test logs are retained
+in `.vrooli/work/sda-freshness-100x/`.
+
 ## Host and tree
 
 | Fact | Value |
@@ -206,7 +230,7 @@ Four distinct defects:
 - `cli/domains/health/freshness.go:parseGoModFile` is a line scanner. It ignores
   `replace` entirely and does `strings.Fields(rest)[0]` with no length check
   (panics on a bare `module ` line).
-- `api/internal/gomodreconcile/reconcile.go:parseGoMod` shells out to
+- `internal/gomodreconcile/reconcile.go:parseGoMod` shells out to
   `go mod edit -json` per file, with a package doc that explicitly rejects
   `golang.org/x/mod` on the grounds that "the go binary is authoritative".
 

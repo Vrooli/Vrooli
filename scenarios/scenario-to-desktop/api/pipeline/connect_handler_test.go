@@ -157,9 +157,9 @@ func TestStageDetailsToProtoPreservesEveryPipelineResultKind(t *testing.T) {
 		},
 		{
 			name:  "deploy",
-			input: &DeployResult{UpdateURL: "https://updates.example.test", Artifacts: []DeployArtifactResult{{ArtifactID: 7, Platform: "linux"}}},
+			input: &DeployResult{UpdateURL: "https://updates.example.test", Artifacts: []DeployArtifactResult{{ArtifactID: 7, Platform: "linux", CustodyObjectID: "opaque-object"}}},
 			check: func(value *pipelinev1.StageDetails) bool {
-				return value.GetDeploy().GetUpdateUrl() == "https://updates.example.test" && value.GetDeploy().GetArtifacts()[0].GetPlatform() == sharedv1.Platform_PLATFORM_LINUX
+				return value.GetDeploy().GetUpdateUrl() == "https://updates.example.test" && value.GetDeploy().GetArtifacts()[0].GetPlatform() == sharedv1.Platform_PLATFORM_LINUX && value.GetDeploy().GetArtifacts()[0].GetCustodyObjectId() == "opaque-object"
 			},
 		},
 	}
@@ -413,14 +413,14 @@ func TestPipelineConfigProtoRoundTripPreservesExplicitControls(t *testing.T) {
 		ResumeFromStage: StagePreflight, ParentPipelineID: "parent", IdempotencyKey: "key", Stages: []string{StageBundle, StageBuild},
 		ArtifactManifestDigest: "artifact-manifest-1", ExpectedArtifactDigests: map[string]string{"linux-x64": "sha256:artifact"},
 		RendererToolProfiles: []string{"blender", "ffmpeg-video"},
-		DeployConfig:         &DeployConfig{AppKey: "qualified-app", ReleaseID: "release-1", CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7, ReadinessReviewKey: "review-1"},
+		DeployConfig:         &DeployConfig{AppKey: "qualified-app", ReleaseID: "release-1", CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7, ReadinessReviewKey: "review-1", Channel: "stable", CandidateQualification: &CandidateQualificationBinding{Scenario: "example", ProfileID: "profile-1", CandidateCommit: "commit-1", ArtifactManifestDigest: "artifact-manifest-1", Targets: []string{"linux", "mac"}, Channel: "stable", PolicyVersion: 4, CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7}},
 		UpdateConfig:         &generation.UpdateConfig{Provider: "generic", Channel: "stable", AutoCheck: true, Generic: &generation.GenericUpdateConfig{URL: "http://127.0.0.1:8765/updates"}},
 	}
 	value, err := configFromProto(configToProto(config))
 	if err != nil {
 		t.Fatalf("config round trip: %v", err)
 	}
-	if value.DeploymentMode != DeploymentModeProxy || !value.SkipPreflight || !value.Clean || value.StopAfterStage != StageBuild || value.IdempotencyKey != "key" || len(value.Platforms) != 2 || value.ArtifactManifestDigest != "artifact-manifest-1" || value.ExpectedArtifactDigests["linux-x64"] != "sha256:artifact" || strings.Join(value.RendererToolProfiles, ",") != "blender,ffmpeg-video" || value.DeployConfig == nil || value.DeployConfig.CandidateID != "candidate-1" || value.DeployConfig.DestinationRevisionID != "destination-1" || value.DeployConfig.AuthorizationEpoch != 7 || value.DeployConfig.ReadinessReviewKey != "review-1" || value.UpdateConfig == nil || value.UpdateConfig.Generic == nil || value.UpdateConfig.Generic.URL != "http://127.0.0.1:8765/updates" {
+	if value.DeploymentMode != DeploymentModeProxy || !value.SkipPreflight || !value.Clean || value.StopAfterStage != StageBuild || value.IdempotencyKey != "key" || len(value.Platforms) != 2 || value.ArtifactManifestDigest != "artifact-manifest-1" || value.ExpectedArtifactDigests["linux-x64"] != "sha256:artifact" || strings.Join(value.RendererToolProfiles, ",") != "blender,ffmpeg-video" || value.DeployConfig == nil || value.DeployConfig.CandidateID != "candidate-1" || value.DeployConfig.DestinationRevisionID != "destination-1" || value.DeployConfig.AuthorizationEpoch != 7 || value.DeployConfig.ReadinessReviewKey != "review-1" || value.DeployConfig.CandidateQualification == nil || value.DeployConfig.CandidateQualification.ProfileID != "profile-1" || value.DeployConfig.CandidateQualification.PolicyVersion != 4 || value.DeployConfig.CandidateQualification.CandidateCommit != "commit-1" || value.UpdateConfig == nil || value.UpdateConfig.Generic == nil || value.UpdateConfig.Generic.URL != "http://127.0.0.1:8765/updates" {
 		t.Fatalf("round-tripped config = %#v", value)
 	}
 }
@@ -440,6 +440,25 @@ func TestConfigFromProtoRejectsInsecureProductionUpdateFeed(t *testing.T) {
 	})
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("configFromProto() code = %v, want invalid argument (err=%v)", connect.CodeOf(err), err)
+	}
+}
+
+func TestValidateCandidateQualificationRejectsIdentityMismatch(t *testing.T) {
+	config := &PipelineConfig{ScenarioName: "demo", Platforms: []string{"linux-x64"}, ArtifactManifestDigest: "sha256:manifest", DeployConfig: &DeployConfig{
+		ReleaseID: "release-1", Channel: "stable", CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 2,
+		CandidateQualification: &CandidateQualificationBinding{Scenario: "demo", ProfileID: "profile-1", CandidateCommit: "commit-1", ArtifactManifestDigest: "sha256:manifest", Targets: []string{"linux-x64"}, Channel: "stable", PolicyVersion: 3, CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 2},
+	}}
+	if err := validateCandidateQualification(config); err != nil {
+		t.Fatalf("valid qualification rejected: %v", err)
+	}
+	config.DeployConfig.CandidateQualification.ProfileID = ""
+	if err := validateCandidateQualification(config); err == nil {
+		t.Fatal("qualification without profile was accepted")
+	}
+	config.DeployConfig.CandidateQualification.ProfileID = "profile-1"
+	config.DeployConfig.CandidateQualification.ArtifactManifestDigest = "sha256:other"
+	if err := validateCandidateQualification(config); err == nil {
+		t.Fatal("qualification for a different manifest was accepted")
 	}
 }
 

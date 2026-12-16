@@ -1,3 +1,5 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
 import { memo, useEffect, useState, useRef } from "react";
 import { Check, Copy, AlertCircle, AlertTriangle } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -241,29 +243,29 @@ export const AnnotatedCodeBlock = memo(function AnnotatedCodeBlock({
     <div
       ref={containerRef}
       className={cn(
-        "relative group rounded-lg overflow-hidden border border-slate-700",
+        "relative group rounded-lg overflow-hidden border border-[color:var(--color-neutral-slate-700)]",
         className
       )}
       data-testid={!editable ? testId : undefined}
     >
       {/* Header with language label, annotation summary, and copy button */}
       {showHeader && (
-        <div className="flex items-center justify-between px-4 py-2 bg-slate-900 border-b border-slate-700">
+        <div className="flex items-center justify-between px-4 py-2 bg-[color:var(--color-neutral-slate-900)] border-b border-[color:var(--color-neutral-slate-700)]">
           <div className="flex items-center gap-3">
-            <span className="text-xs text-slate-400 font-mono uppercase">
+            <span className="text-xs text-[color:var(--color-neutral-slate-400)] font-mono uppercase">
               {displayLang}
             </span>
             {/* Annotation summary */}
             {(errorCount > 0 || warnCount > 0) && (
               <div className="flex items-center gap-2">
                 {errorCount > 0 && (
-                  <span className="flex items-center gap-1 text-xs text-red-400">
+                  <span className="flex items-center gap-1 text-xs text-[color:var(--color-danger-red-400)]">
                     <AlertCircle className="h-3 w-3" />
                     {errorCount} error{errorCount !== 1 ? "s" : ""}
                   </span>
                 )}
                 {warnCount > 0 && (
-                  <span className="flex items-center gap-1 text-xs text-amber-400">
+                  <span className="flex items-center gap-1 text-xs text-[color:var(--color-warning-amber-400)]">
                     <AlertTriangle className="h-3 w-3" />
                     {warnCount} warning{warnCount !== 1 ? "s" : ""}
                   </span>
@@ -271,13 +273,13 @@ export const AnnotatedCodeBlock = memo(function AnnotatedCodeBlock({
               </div>
             )}
           </div>
-          <button
+          <RclButton
             onClick={handleCopy}
             className={cn(
               "flex items-center gap-1.5 text-xs transition-colors",
               copied
-                ? "text-emerald-400"
-                : "text-slate-400 hover:text-slate-200"
+                ? "text-[color:var(--color-success-emerald-400)]"
+                : "text-[color:var(--color-neutral-slate-400)] hover:text-[color:var(--color-neutral-slate-200)]"
             )}
             aria-label={copied ? "Copied" : "Copy code"}
           >
@@ -292,20 +294,20 @@ export const AnnotatedCodeBlock = memo(function AnnotatedCodeBlock({
                 <span>Copy</span>
               </>
             )}
-          </button>
+          </RclButton>
         </div>
       )}
 
       {/* Code content */}
       <div
         ref={codeContentRef}
-        className="bg-slate-950 overflow-auto relative"
+        className="bg-[color:var(--color-neutral-slate-950)] overflow-auto relative"
         style={{ maxHeight }}
         onScroll={editable ? handleScroll : undefined}
       >
         {/* Editable textarea overlay */}
         {editable && (
-          <textarea
+          <RclTextarea
             ref={textareaRef}
             data-testid={testId}
             value={code}
@@ -315,7 +317,7 @@ export const AnnotatedCodeBlock = memo(function AnnotatedCodeBlock({
             spellCheck={false}
             className={cn(
               "absolute inset-0 w-full h-full resize-none",
-              "bg-transparent text-transparent caret-white",
+              "bg-transparent text-transparent caret-[color:var(--color-contrast-light)]",
               "font-mono text-sm leading-relaxed",
               "p-4 pl-[calc(theme(spacing.2)+theme(spacing.5)+theme(spacing.2)+3ch+theme(spacing.2)+1px)]",
               "focus:outline-none z-10",
@@ -349,10 +351,10 @@ export const AnnotatedCodeBlock = memo(function AnnotatedCodeBlock({
                     onClick={() => mostSevere && handleAnnotationClick(mostSevere)}
                   >
                     {mostSevere?.severity === "error" && (
-                      <AlertCircle className="h-4 w-4 text-red-500" />
+                      <AlertCircle className="h-4 w-4 text-[color:var(--color-danger-red-500)]" />
                     )}
                     {mostSevere?.severity === "warn" && !lineAnnotations.some(a => a.severity === "error") && (
-                      <AlertTriangle className="h-4 w-4 text-amber-500" />
+                      <AlertTriangle className="h-4 w-4 text-[color:var(--color-warning-amber-500)]" />
                     )}
                   </div>
                 );
@@ -362,8 +364,8 @@ export const AnnotatedCodeBlock = memo(function AnnotatedCodeBlock({
 
           {/* Line numbers */}
           {showLineNumbers && (
-            <div className="flex-shrink-0 py-4 pr-2 select-none border-r border-slate-800">
-              <div className="text-sm font-mono text-slate-600 text-right leading-relaxed">
+            <div className="flex-shrink-0 py-4 pr-2 select-none border-r border-[color:var(--color-neutral-slate-800)]">
+              <div className="text-sm font-mono text-[color:var(--color-neutral-slate-600)] text-right leading-relaxed">
                 {lines.map((_, i) => (
                   <div
                     key={i}
@@ -393,8 +395,8 @@ export const AnnotatedCodeBlock = memo(function AnnotatedCodeBlock({
                       key={i}
                       className={cn(
                         "h-[1.625rem]",
-                        hasError && "bg-red-500/10",
-                        !hasError && hasWarn && "bg-amber-500/10"
+                        hasError && "bg-[color:var(--color-danger-red-500)]/10",
+                        !hasError && hasWarn && "bg-[color:var(--color-warning-amber-500)]/10"
                       )}
                     />
                   );
@@ -427,15 +429,15 @@ export const AnnotatedCodeBlock = memo(function AnnotatedCodeBlock({
                       key={i}
                       className={cn(
                         "h-[1.625rem]",
-                        hasError && "bg-red-500/10",
-                        !hasError && hasWarn && "bg-amber-500/10"
+                        hasError && "bg-[color:var(--color-danger-red-500)]/10",
+                        !hasError && hasWarn && "bg-[color:var(--color-warning-amber-500)]/10"
                       )}
                     />
                   );
                 })}
               </div>
 
-              <pre className="relative p-4 text-sm text-slate-200 font-mono whitespace-pre overflow-x-auto leading-relaxed">
+              <pre className="relative p-4 text-sm text-[color:var(--color-neutral-slate-200)] font-mono whitespace-pre overflow-x-auto leading-relaxed">
                 {code}
               </pre>
             </div>
@@ -446,7 +448,7 @@ export const AnnotatedCodeBlock = memo(function AnnotatedCodeBlock({
       {/* Tooltip */}
       {tooltip.visible && tooltip.annotation && (
         <div
-          className="absolute z-50 max-w-xs p-3 rounded-lg bg-slate-800 border border-slate-600 shadow-lg"
+          className="absolute z-50 max-w-xs p-3 rounded-lg bg-[color:var(--color-neutral-slate-800)] border border-[color:var(--color-neutral-slate-600)] shadow-lg"
           style={{
             left: tooltip.x,
             top: tooltip.y,
@@ -454,9 +456,9 @@ export const AnnotatedCodeBlock = memo(function AnnotatedCodeBlock({
         >
           <div className="flex items-start gap-2">
             {tooltip.annotation.severity === "error" ? (
-              <AlertCircle className="h-4 w-4 text-red-400 flex-shrink-0 mt-0.5" />
+              <AlertCircle className="h-4 w-4 text-[color:var(--color-danger-red-400)] flex-shrink-0 mt-0.5" />
             ) : (
-              <AlertTriangle className="h-4 w-4 text-amber-400 flex-shrink-0 mt-0.5" />
+              <AlertTriangle className="h-4 w-4 text-[color:var(--color-warning-amber-400)] flex-shrink-0 mt-0.5" />
             )}
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -464,26 +466,26 @@ export const AnnotatedCodeBlock = memo(function AnnotatedCodeBlock({
                   className={cn(
                     "text-xs font-medium px-1.5 py-0.5 rounded",
                     tooltip.annotation.severity === "error"
-                      ? "bg-red-500/20 text-red-300"
-                      : "bg-amber-500/20 text-amber-300"
+                      ? "bg-[color:var(--color-danger-red-500)]/20 text-[color:var(--color-danger-red-300)]"
+                      : "bg-[color:var(--color-warning-amber-500)]/20 text-[color:var(--color-warning-amber-300)]"
                   )}
                 >
                   {tooltip.annotation.severity.toUpperCase()}
                 </span>
-                <code className="text-xs text-slate-400 font-mono truncate">
+                <code className="text-xs text-[color:var(--color-neutral-slate-400)] font-mono truncate">
                   {tooltip.annotation.path}
                 </code>
               </div>
-              <p className="mt-1.5 text-sm text-slate-200">
+              <p className="mt-1.5 text-sm text-[color:var(--color-neutral-slate-200)]">
                 {tooltip.annotation.message}
               </p>
               {tooltip.annotation.hint && (
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-[color:var(--color-neutral-slate-400)]">
                   {tooltip.annotation.hint}
                 </p>
               )}
               {tooltip.annotation.fixable && (
-                <p className="mt-1.5 text-xs text-blue-400">
+                <p className="mt-1.5 text-xs text-[color:var(--color-primary-blue-400)]">
                   Click to auto-fix
                 </p>
               )}
@@ -494,8 +496,8 @@ export const AnnotatedCodeBlock = memo(function AnnotatedCodeBlock({
 
       {/* Error message */}
       {error && (
-        <div className="px-4 py-2 bg-red-950/50 border-t border-red-500/30">
-          <p className="text-xs text-red-400 font-mono">{error}</p>
+        <div className="px-4 py-2 bg-[color:var(--color-danger-red-950)]/50 border-t border-[color:var(--color-danger-red-500)]/30">
+          <p className="text-xs text-[color:var(--color-danger-red-400)] font-mono">{error}</p>
         </div>
       )}
     </div>

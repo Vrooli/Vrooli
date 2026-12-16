@@ -2,7 +2,7 @@
  * Crash-safe update intent persistence.
  *
  * The updater cannot make an external application replacement transactional.
- * This marker records the intended transition before quitAndInstall and is
+ * This marker records the intended transition before the external install step and is
  * consumed exactly once on the following launch. It contains versions and a
  * nonce only; it never contains credentials or user content.
  */
@@ -35,6 +35,7 @@ export type InstalledUpdateReceipt = {
     toArtifactRef?: string;
     installedExecutable: string;
     installedExecutableDigest?: string;
+    installedArtifactRef?: string;
     health: "passed" | "failed";
     observedAt: string;
     reason?: string;
@@ -110,11 +111,10 @@ export type UpdateRecovery =
     | { disposition: "unknown"; intent: UpdateIntent }
     | { disposition: "corrupt" };
 
-export function classifyUpdateRecovery(intent: UpdateIntent, currentVersion: string): Exclude<UpdateRecovery["disposition"], "none" | "corrupt"> {
+export function classifyUpdateRecovery(intent: UpdateIntent, currentVersion: string, installedArtifactRef?: string): Exclude<UpdateRecovery["disposition"], "none" | "corrupt"> {
     // A matching version is insufficient for a release-bound receipt. The
-    // successor must carry the immutable artifact identity verified before
-    // quitAndInstall.
-    if (currentVersion === intent.toVersion && intent.toArtifactRef) return "applied";
+    // installed executable must match the exact feed-bound artifact digest.
+    if (currentVersion === intent.toVersion && intent.toArtifactRef && installedArtifactRef === intent.toArtifactRef) return "applied";
     if (currentVersion === intent.fromVersion) return "interrupted";
     return "unknown";
 }
@@ -208,7 +208,8 @@ export async function clearUpdateIntent(fs: UpdateRecoveryFileSystem, markerPath
 export async function writeInstalledUpdateReceipt(fs: UpdateRecoveryFileSystem, receiptPath: string, receipt: InstalledUpdateReceipt): Promise<void> {
     if (!receipt.fromVersion || !receipt.toVersion || !receipt.installedExecutable || !receipt.observedAt ||
         !["applied", "interrupted", "unknown", "corrupt", "failed"].includes(receipt.outcome) ||
-        !["passed", "failed"].includes(receipt.health)) {
+        !["passed", "failed"].includes(receipt.health) ||
+        (receipt.outcome === "applied" && receipt.health === "passed" && (!receipt.toArtifactRef || receipt.installedArtifactRef !== receipt.toArtifactRef))) {
         throw new Error("invalid installed update receipt");
     }
     const encoded = JSON.stringify(receipt);
@@ -247,7 +248,7 @@ export async function writeUpdateState(fs: UpdateRecoveryFileSystem, statePath: 
     }
 }
 
-export async function consumeUpdateIntent(fs: UpdateRecoveryFileSystem, markerPath: string, currentVersion: string): Promise<UpdateRecovery> {
+export async function consumeUpdateIntent(fs: UpdateRecoveryFileSystem, markerPath: string, currentVersion: string, installedArtifactRef?: string): Promise<UpdateRecovery> {
     const intent = await readUpdateIntent(fs, markerPath);
     if (!intent) {
         let exists = true;
@@ -258,7 +259,7 @@ export async function consumeUpdateIntent(fs: UpdateRecoveryFileSystem, markerPa
         await clearUpdateIntent(fs, markerPath);
         return { disposition: exists ? "corrupt" : "none" };
     }
-    const disposition = classifyUpdateRecovery(intent, currentVersion);
+    const disposition = classifyUpdateRecovery(intent, currentVersion, installedArtifactRef);
     await clearUpdateIntent(fs, markerPath);
     return { disposition, intent };
 }

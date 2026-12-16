@@ -1,7 +1,7 @@
 import { Network } from "lucide-react";
 
-import { Button } from "../../components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import type { DependencyGraph, DependencyGraphNode, EdgeStatusFilter } from "../../types";
 import { buildDegreeMap, matchesDriftFilter } from "./graphUtils";
 
@@ -79,7 +79,7 @@ export function GraphDataTable({
                         variant={selectedNodeId === node.id ? "secondary" : "outline"}
                         className="h-8 text-xs"
                         onClick={() => onSelectNode(selectedNodeId === node.id ? null : node)}
-                      >
+                       shape="square">
                         {selectedNodeId === node.id ? "Clear" : "Select"}
                       </Button>
                     </td>

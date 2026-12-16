@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "../test-utils";
-import { ErrorBoundary } from "./ErrorBoundary";
+import { ErrorBoundary } from "./AppErrorBoundary";
 
 function BrokenComponent(): React.ReactElement {
   throw new Error("broken component");
@@ -27,7 +27,7 @@ describe("ErrorBoundary", () => {
       window.removeEventListener("error", preventExpectedError);
     }
 
-    expect(screen.getByTestId("sda-error-boundary")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(onError).toHaveBeenCalledTimes(1);
   });
 });

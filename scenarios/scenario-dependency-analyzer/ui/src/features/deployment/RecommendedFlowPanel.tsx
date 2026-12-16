@@ -13,9 +13,9 @@ import {
   ChevronDown,
   ChevronRight
 } from "lucide-react";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { statusTone } from "../../theme/status";
 
 interface RecommendedFlowPanelProps {
@@ -104,8 +104,8 @@ export function RecommendedFlowPanel({
               variant="outline"
               className="h-8 gap-2 text-xs"
               onClick={() => setOpen((prev) => !prev)}
-            >
-              {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+             shape="square"
+              >{open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
               {open ? "Hide workflow" : "Show workflow"}
             </Button>
           </div>
@@ -159,7 +159,7 @@ export function RecommendedFlowPanel({
                       className="mt-1 w-fit gap-2"
                       onClick={step.onClick}
                       disabled={!step.onClick}
-                    >
+                     shape="square">
                       <Play className="h-3 w-3" aria-hidden="true" />
                       {step.ctaLabel}
                     </Button>

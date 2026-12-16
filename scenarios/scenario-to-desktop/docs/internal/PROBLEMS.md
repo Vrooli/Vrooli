@@ -1131,6 +1131,12 @@ Create end-to-end tests that:
 **Last Updated**: 2025-10-19 (Session 22 - Ecosystem Manager)
 **Maintained By**: Ecosystem Manager
 
+## Candidate artifact read boundary — 2026-12-08
+
+Scenario-to-Desktop now exposes `GET /api/v1/release-artifacts/{objectID}` only through the scenario-authenticator middleware and the declared `scenario-to-desktop:read` capability. It serves a byte stream only after the durable store verifies the complete object digest and size, and includes the stored digest and qualification identity in response headers so the consumer can bind downloaded bytes to the requested candidate. If S2D auth providers are not configured, the endpoint cannot authenticate a caller and the capability check denies access. The capability vocabulary currently supports only scenario-wide `read`, `write`, and `destructive`; do not claim this is a dedicated operation scope.
+
+The route tests cover missing capability denial, successful authenticated streaming with exact digest and qualification headers, and unknown-object privacy. Each active stream creates a persisted two-hour lease that is released when the response finishes and expires during normal pruning if the reader process exits early. Focused `go test ./artifactcustody ./storagepaths -count=1` and API package compile passed. This does not provision the Test Genie principal or credential, connect a client to the LPBS producer, populate custody from the finalized pipeline artifact, or prove a candidate journey. Those remain open.
+
 
 ## Work ladder — staging retention, 2026-09-05
 
@@ -1160,3 +1166,9 @@ change plan status or establish release readiness.
 
 The originating installation must retain these artifacts with its durable backups.
 Exact originals and SHA-256 hashes are in `backups/docs-html-progress-20260908/manifest.json`.
+
+## Work ladder — candidate-bound release artifact custody, 2026-12-08
+
+W0: LPBS qualification requires the exact preapproval candidate AppImage, and S2D build staging is cache-retained. W1: S2D now has `api/artifactcustody` rooted under durable `ClassData/release-artifacts`, with the complete preapproval qualification identity, target-specific SHA-256 and size, content-addressed bytes, persisted leases, verification on open, and idempotent later promotion association. Streamed file and index writes use `api-core/storage` atomic helpers. `service.json` declares the data directory and 30-day owner-pruned retention budget. Focused `go test -count=1 ./storage` and `go test -count=1 ./artifactcustody ./storagepaths` passed; storage-manager reduced from 260 to 253 findings and no longer reports a release-artifacts class conflict. The scenario-wide storage audit still fails on pre-existing uncovered cache bytes and unrelated filesystem findings. The S2D API constructs the store at startup and schedules daily pruning from the declared 30-day age budget. W2/W3 remain open: no build-stage import, authenticated retrieval route, or TG consumer/lease exists; no candidate bytes or LPBS journey have run through this store. The primitive is not release proof until those owner seams are integrated.
+
+The read API is a separate security boundary: Test Genie has a client using the credential-authority and service-token path, but no grant has been issued. Its service-principal request names only `scenario-to-desktop:read`; scenario-authenticator issuance remains operator-owned. Do not treat the declaration as an issued grant or make the byte store public.

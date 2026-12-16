@@ -9,6 +9,7 @@
 
 import type { RuntimeExitInfo } from "./types";
 import { createInitialExitInfo } from "./types";
+import type { ChildProcess } from "node:child_process";
 
 /**
  * Create an exit tracker instance.
@@ -107,4 +108,33 @@ export function matchErrorPattern(
         }
     }
     return null;
+}
+
+/** Throw a stable startup error as soon as the runtime process exits. */
+export function ensureRuntimeStarting(tracker: { info: RuntimeExitInfo }): void {
+    if (!tracker.info.exited) return;
+    const outcome = tracker.info.code !== null ? `exit ${tracker.info.code}` : `signal ${tracker.info.signal ?? "unknown"}`;
+    throw new Error(`Bundled runtime stopped during startup (${outcome}).`);
+}
+
+export function observeRuntimeProcess(
+    child: ChildProcess,
+    tracker: ReturnType<typeof createExitTracker>,
+    callbacks: {
+        onSpawn(): void;
+        onExit(code: number | null, signal: NodeJS.Signals | null): void;
+        onError(error: Error): void;
+        smokeError?: (kind: "config" | "network" | "runtime" | "validation", message: string) => void;
+    },
+): void {
+    child.once("spawn", callbacks.onSpawn);
+    child.on("exit", (code, signal) => {
+        tracker.recordExit(code, signal);
+        callbacks.onExit(code, signal);
+    });
+    child.on("error", error => {
+        callbacks.onError(error);
+        callbacks.smokeError?.("runtime", `Bundled runtime failed to start: ${error.message}`);
+    });
+    child.stderr?.on("data", (chunk: Buffer | string) => tracker.appendStderr(chunk.toString()));
 }

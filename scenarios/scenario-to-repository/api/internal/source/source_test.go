@@ -1,10 +1,17 @@
 package source
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -46,6 +53,81 @@ func TestAssembleIsByteDeterministic(t *testing.T) {
 	require.Equal(t, a.ManifestDigest, b.ManifestDigest)
 }
 
+func TestAssembleRefusesSourceChangedAfterClosureCapture(t *testing.T) {
+	root := t.TempDir()
+	sourcePath := filepath.Join(root, "main.go")
+	require.NoError(t, os.WriteFile(sourcePath, []byte("package main\n"), 0o644))
+	closure, err := AnalyzeClosure(root, "demo", "")
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(sourcePath, []byte("package main // changed\n"), 0o644))
+
+	_, err = Assemble(root, filepath.Join(t.TempDir(), "export.tar.gz"), closure, Recipe{SchemaVersion: 1, Scenario: "demo", Mode: "buildable_source", ArchiveFormat: "tar_gzip", Deterministic: true})
+	require.ErrorContains(t, err, "source changed after closure capture")
+}
+
+func TestAssembleRefusesReservedManifestPathCollision(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "SOURCE-MANIFEST.json"), []byte("source file"), 0o644))
+	closure, err := AnalyzeClosure(root, "demo", "")
+	require.NoError(t, err)
+
+	_, err = Assemble(root, filepath.Join(t.TempDir(), "export.tar.gz"), closure, Recipe{SchemaVersion: 1, Scenario: "demo", Mode: "buildable_source", ArchiveFormat: "tar_gzip", Deterministic: true})
+	require.ErrorContains(t, err, "reserved manifest name")
+}
+
+func TestVerifyArchiveChecksFileBytesAgainstManifest(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("captured content"), 0o644))
+	closure, err := AnalyzeClosure(root, "demo", "")
+	require.NoError(t, err)
+	artifact, err := Assemble(root, filepath.Join(t.TempDir(), "export.tar.gz"), closure, Recipe{SchemaVersion: 1, Scenario: "demo", Mode: "buildable_source", ArchiveFormat: "tar_gzip", Deterministic: true})
+	require.NoError(t, err)
+
+	rewriteArchiveFile(t, &artifact, "README.md", []byte("different bytes"))
+	verification, err := VerifyArchive(artifact)
+	require.NoError(t, err)
+	require.Equal(t, "failed", verification.Status)
+	require.Contains(t, verification.Failures, "archived file content does not match manifest: README.md")
+}
+
+func rewriteArchiveFile(t *testing.T, artifact *Artifact, target string, replacement []byte) {
+	t.Helper()
+	archive, err := os.ReadFile(artifact.ArchivePath)
+	require.NoError(t, err)
+	reader, err := gzip.NewReader(bytes.NewReader(archive))
+	require.NoError(t, err)
+	defer reader.Close()
+	input := tar.NewReader(reader)
+
+	var rewritten bytes.Buffer
+	writer := gzip.NewWriter(&rewritten)
+	writer.Header.ModTime = time.Unix(0, 0)
+	writer.Header.OS = 255
+	output := tar.NewWriter(writer)
+	for {
+		header, nextErr := input.Next()
+		if nextErr == io.EOF {
+			break
+		}
+		require.NoError(t, nextErr)
+		content, readErr := io.ReadAll(input)
+		require.NoError(t, readErr)
+		if header.Name == target {
+			content = replacement
+		}
+		copyHeader := *header
+		copyHeader.Size = int64(len(content))
+		require.NoError(t, output.WriteHeader(&copyHeader))
+		_, writeErr := output.Write(content)
+		require.NoError(t, writeErr)
+	}
+	require.NoError(t, output.Close())
+	require.NoError(t, writer.Close())
+	require.NoError(t, os.WriteFile(artifact.ArchivePath, rewritten.Bytes(), 0o600))
+	digest := sha256.Sum256(rewritten.Bytes())
+	artifact.ArchiveDigest = "sha256:" + hex.EncodeToString(digest[:])
+}
+
 func TestPublishabilityRefusesSecretLikeGeneratedContent(t *testing.T) {
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("api_key = '"+strings.Repeat("1", 16)+"'"), 0o644))
@@ -75,7 +157,7 @@ func TestVerifyArchiveDetectsChangedArtifact(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("public"), 0o644))
 	closure, err := AnalyzeClosure(root, "demo", "sha256:source")
 	require.NoError(t, err)
-	artifact, err := Assemble(root, filepath.Join(t.TempDir(), "one.tar.gz"), closure, Recipe{SchemaVersion: 1, Scenario: "demo", ArchiveFormat: "tar_gzip", Deterministic: true})
+	artifact, err := Assemble(root, filepath.Join(t.TempDir(), "one.tar.gz"), closure, Recipe{SchemaVersion: 1, Scenario: "demo", Mode: "buildable_source", ArchiveFormat: "tar_gzip", Deterministic: true})
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(artifact.ArchivePath, []byte("changed"), 0o644))
 	verification, err := VerifyArchive(artifact)
@@ -91,6 +173,48 @@ func TestParseRecipeRequiresVersionedDeterministicMode(t *testing.T) {
 	require.True(t, len(digest) > len("sha256:"))
 	_, _, err = ParseRecipe([]byte("schema_version: 1\nscenario: demo\nmode: mirror\narchive: tar_gzip\ndeterministic: true\n"))
 	require.ErrorContains(t, err, "unsupported recipe mode")
+	_, _, err = ParseRecipe([]byte("schema_version: 1\nscenario: demo\nmode: buildable_source\narchive: tar_gzip\ndeterministic: true\nlayout_profile: standalone_go_module_v1\n"))
+	require.ErrorContains(t, err, "unsupported source layout profile")
+}
+
+func TestLayoutProfileIsBoundToRecipeAndArchiveManifest(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("slice"), 0o644))
+	closure, err := AnalyzeClosure(root, "demo", "sha256:source")
+	require.NoError(t, err)
+	artifact, err := Assemble(root, filepath.Join(t.TempDir(), "slice.tar.gz"), closure, Recipe{SchemaVersion: 1, Scenario: "demo", Mode: "buildable_source", ArchiveFormat: "tar_gzip", Deterministic: true, LayoutProfile: LayoutProfileVrooliWorkspaceSlice})
+	require.NoError(t, err)
+	require.Equal(t, LayoutProfileVrooliWorkspaceSlice, artifact.LayoutProfile)
+	verified, err := VerifyArchive(artifact)
+	require.NoError(t, err)
+	require.Equal(t, "passed", verified.Status)
+
+	legacy := Recipe{SchemaVersion: 1, Scenario: "demo", Mode: "buildable_source", ArchiveFormat: "tar_gzip", Deterministic: true}
+	profiled := legacy
+	profiled.LayoutProfile = LayoutProfileVrooliWorkspaceSlice
+	legacyDigest, err := recipeDigestCanonical(legacy)
+	require.NoError(t, err)
+	profiledDigest, err := recipeDigestCanonical(profiled)
+	require.NoError(t, err)
+	require.Equal(t, legacyDigest, profiledDigest)
+}
+
+func TestRecipeDigestCanonicalizesLegacyScenarioTargetAndSeparatesResourceTarget(t *testing.T) {
+	legacy := Recipe{SchemaVersion: 1, Scenario: "demo", Mode: "buildable_source", ArchiveFormat: "tar_gzip", Deterministic: true}
+	explicit := legacy
+	explicit.Scenario = ""
+	explicit.TargetKind, explicit.TargetID = "scenario", "demo"
+	legacyDigest, err := recipeDigestCanonical(legacy)
+	require.NoError(t, err)
+	explicitDigest, err := recipeDigestCanonical(explicit)
+	require.NoError(t, err)
+	require.Equal(t, legacyDigest, explicitDigest)
+	resource := legacy
+	resource.Scenario = ""
+	resource.TargetKind, resource.TargetID = "resource", "demo"
+	resourceDigest, err := recipeDigestCanonical(resource)
+	require.NoError(t, err)
+	require.NotEqual(t, legacyDigest, resourceDigest)
 }
 
 func TestCaptureSnapshotHasStableSourceDigest(t *testing.T) {

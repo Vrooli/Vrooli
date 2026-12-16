@@ -66,7 +66,7 @@ export async function loadBundleManifest(
 /**
  * Check if a path exists.
  */
-async function pathExists(filePath: string, fs: IBundleFileSystem): Promise<boolean> {
+export async function pathExists(filePath: string, fs: IBundleFileSystem): Promise<boolean> {
     try {
         await fs.access(filePath);
         return true;
@@ -187,6 +187,14 @@ export async function validateBundlePreFlight(
     }
 
     return result;
+}
+
+/** Render pre-flight issues in the format used by startup errors and diagnostics. */
+export function formatValidationErrors(result: BundleValidationResult): string {
+    const details = [...result.errors];
+    for (const item of result.missingBinaries) details.push(`Missing binary for ${item.serviceId} (${item.platform}): ${item.path}`);
+    for (const item of result.missingAssets) details.push(`Missing asset for ${item.serviceId}: ${item.path}`);
+    return details.length ? details.join("\n") : "Bundle validation failed";
 }
 
 /**

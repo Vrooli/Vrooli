@@ -71,6 +71,16 @@ func (c *Client) List(ctx context.Context, req *deploymentsv1.ListDeploymentsReq
 	return resp.Msg, nil
 }
 
+// CreateFromJSON uses the owner Connect API for callers that already hold a
+// canonical manifest value, including governed Program Runtime operations.
+func (c *Client) CreateFromJSON(ctx context.Context, req *deploymentsv1.CreateDeploymentRequest) (*deploymentsv1.CreateDeploymentResponse, error) {
+	response, err := c.Deployments.CreateDeployment(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, err
+	}
+	return response.Msg, nil
+}
+
 // CompileOptions are the compile-time inputs: the scope and whether the
 // release bundle must be rebuilt before the plan pins its digest.
 type CompileOptions struct {

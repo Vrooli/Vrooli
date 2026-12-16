@@ -4,8 +4,8 @@ import type {
   MacOSSigningConfig,
 } from "../../domain/signing";
 import { Label } from "../ui/label";
-import { Input } from "../ui/input";
-import { Checkbox } from "../ui/checkbox";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 import { SigningFormWrapper } from "./SigningFormWrapper";
 import { DiscoveredCertSelector } from "./DiscoveredCertSelector";
 import { selectors } from "../../consts/selectors";
@@ -52,7 +52,7 @@ export function MacOSSigningForm({
       platform="macOS"
       platformId="macos"
       icon={Apple}
-      iconClassName="h-4 w-4 text-slate-300"
+      iconClassName="h-4 w-4 text-[color:var(--color-neutral-slate-300)]"
       isConfigured={!!config}
       onToggle={handleEnable}
       disabledMessage="Enable macOS signing to configure Developer ID and notarization."
@@ -81,7 +81,7 @@ export function MacOSSigningForm({
           placeholder="Developer ID Application: Company Name (TEAMID)"
           className="mt-1 text-sm"
         />
-        <p className="text-xs text-slate-500 mt-1">
+        <p className="text-xs text-[color:var(--color-neutral-slate-500)] mt-1">
           Full identity string from your Developer ID certificate
         </p>
       </div>
@@ -100,7 +100,7 @@ export function MacOSSigningForm({
           placeholder="TEAMID1234"
           className="mt-1 text-sm font-mono"
         />
-        <p className="text-xs text-slate-500 mt-1">
+        <p className="text-xs text-[color:var(--color-neutral-slate-500)] mt-1">
           10-character Apple Developer Team ID
         </p>
       </div>
@@ -136,7 +136,7 @@ export function MacOSSigningForm({
       </div>
 
       {/* Notarization Section */}
-      <div className="pt-3 border-t border-slate-800">
+      <div className="pt-3 border-t border-[color:var(--color-neutral-slate-800)]">
         <div className="flex items-center gap-2 mb-3">
           <Checkbox
             id="macos-notarize"
@@ -152,13 +152,13 @@ export function MacOSSigningForm({
 
         {config?.notarize && (
           <div className="space-y-4 pl-6">
-            <p className="text-xs text-slate-400 mb-3">
+            <p className="text-xs text-app-muted-foreground mb-3">
               Choose an authentication method for notarization:
             </p>
 
             {/* API Key Authentication (Recommended) */}
-            <div className="p-3 rounded-lg border border-slate-700 bg-slate-900/50">
-              <p className="text-xs font-medium text-slate-300 mb-2">
+            <div className="p-3 rounded-lg border border-app-border bg-app-surface/50">
+              <p className="text-xs font-medium text-[color:var(--color-neutral-slate-300)] mb-2">
                 App Store Connect API Key (Recommended)
               </p>
               <div className="space-y-3">
@@ -208,8 +208,8 @@ export function MacOSSigningForm({
             </div>
 
             {/* App-Specific Password Authentication */}
-            <div className="p-3 rounded-lg border border-slate-800 bg-slate-950/30">
-              <p className="text-xs font-medium text-slate-400 mb-2">
+            <div className="p-3 rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/30">
+              <p className="text-xs font-medium text-app-muted-foreground mb-2">
                 Or: Apple ID with App-Specific Password
               </p>
               <div className="space-y-3">

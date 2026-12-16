@@ -41,21 +41,21 @@ export function MobilePipelineSummary({
 
   const statusColor =
     status === "completed"
-      ? "text-green-400"
+      ? "text-[color:var(--color-success-green-400)]"
       : status === "failed"
-        ? "text-red-400"
+        ? "text-app-danger"
         : isRunning
-          ? "text-blue-400"
-          : "text-slate-500";
+          ? "text-app-primary"
+          : "text-[color:var(--color-neutral-slate-500)]";
 
   return (
     <button
       type="button"
       onClick={onOpenDrawer}
-      className="flex w-full items-center gap-2 rounded-md border border-white/10 bg-slate-900/60 px-2.5 py-1.5 text-left"
+      className="flex w-full items-center gap-2 rounded-md border border-[color:var(--color-contrast-light)]/10 bg-app-surface/60 px-2.5 py-1.5 text-left"
       aria-label="Open pipeline sidebar"
     >
-      <Menu className="h-4 w-4 shrink-0 text-slate-400" />
+      <Menu className="h-4 w-4 shrink-0 text-app-muted-foreground" />
 
       <StatusIcon
         className={cn(
@@ -64,20 +64,20 @@ export function MobilePipelineSummary({
           isRunning && "animate-spin",
         )}
       />
-      <span className="text-xs font-medium text-slate-200 truncate flex-1 min-w-0">
+      <span className="text-xs font-medium text-[color:var(--color-neutral-slate-200)] truncate flex-1 min-w-0">
         {scenarioName || "No scenario selected"}
       </span>
 
       {/* Inline progress when running */}
       {isRunning && (
         <div className="flex items-center gap-1.5 shrink-0">
-          <div className="h-1 w-16 rounded-full bg-slate-800 overflow-hidden">
+          <div className="h-1 w-16 rounded-full bg-app-surface-muted overflow-hidden">
             <div
-              className="h-full bg-blue-500 transition-all duration-300 ease-out"
+              className="h-full bg-[color:var(--color-primary-blue-500)] transition-all duration-300 ease-out"
               style={{ width: `${String(progressPercent)}%` }}
             />
           </div>
-          <span className="text-[10px] text-slate-500">
+          <span className="text-[10px] text-[color:var(--color-neutral-slate-500)]">
             {currentStage
               ? formatStageName(currentStage)
               : `${String(progressPercent)}%`}

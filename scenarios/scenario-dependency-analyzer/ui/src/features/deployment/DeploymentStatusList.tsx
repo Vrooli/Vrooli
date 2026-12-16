@@ -1,8 +1,8 @@
 import type { Ref } from "react";
 import { Info, Loader2, RefreshCw } from "lucide-react";
 
-import { Button } from "../../components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { statusTone } from "../../theme/status";
 import type { ScenarioDeploymentStatus } from "./deploymentStatus";
 import { DeploymentStatusBadge, TierFitnessBadge } from "./DeploymentStatusBadge";
@@ -50,8 +50,8 @@ export function DeploymentStatusList({
             onClick={onRefresh}
             disabled={loading || loadingReports}
             className="gap-2"
-          >
-            {loading || loadingReports ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+           shape="square"
+            >{loading || loadingReports ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             Refresh
           </Button>
         </CardHeader>
@@ -135,8 +135,8 @@ export function DeploymentStatusList({
                         }}
                         className="h-8 text-xs"
                         disabled={status.loading}
-                      >
-                        {status.loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Scan"}
+                       shape="square"
+                        >{status.loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Scan"}
                       </Button>
                       <Button
                         variant="secondary"
@@ -147,7 +147,7 @@ export function DeploymentStatusList({
                         }}
                         className="h-8 text-xs"
                         disabled={status.loading}
-                      >
+                       shape="square">
                         {status.loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Scan & Apply"}
                       </Button>
                     </span>

@@ -1,7 +1,7 @@
 import { AlertTriangle, Clock, Download, ExternalLink, Info } from "lucide-react";
 
-import { Button } from "../../components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { statusTone } from "../../theme/status";
 import type { ScenarioDeploymentStatus, DeploymentTierOption } from "./deploymentStatus";
 import { MetadataGapsPanel } from "./MetadataGapsPanel";
@@ -41,8 +41,8 @@ export function DeploymentDetailsPanel({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" className="gap-2" onClick={() => onExportDag(selectedScenario.scenario.name)}>
-            <Download className="h-4 w-4" />
+          <Button size="sm" variant="outline" className="gap-2" onClick={() => onExportDag(selectedScenario.scenario.name)} shape="square"
+            ><Download className="h-4 w-4" />
             Export DAG JSON
           </Button>
           <Button
@@ -50,8 +50,8 @@ export function DeploymentDetailsPanel({
             variant="outline"
             className="gap-2"
             onClick={() => window.open("/docs/deployment/guides/deployment-checklist.md", "_blank")}
-          >
-            <Info className="h-4 w-4" />
+           shape="square"
+            ><Info className="h-4 w-4" />
             Deployment checklist
           </Button>
           <Button
@@ -59,7 +59,7 @@ export function DeploymentDetailsPanel({
             variant="secondary"
             className="gap-2"
             onClick={() => window.open("/docs/deployment/tiers/tier-2-desktop.md", "_blank")}
-          >
+           shape="square">
             <ExternalLink className="h-4 w-4" />
             Tier guide
           </Button>
@@ -173,25 +173,25 @@ export function DeploymentDetailsPanel({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" onClick={() => onScan(selectedScenario.scenario.name, false)}>
+          <Button size="sm" variant="secondary" onClick={() => onScan(selectedScenario.scenario.name, false)} shape="square">
             Re-scan
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => onScan(selectedScenario.scenario.name, true)}>
+          <Button size="sm" variant="secondary" onClick={() => onScan(selectedScenario.scenario.name, true)} shape="square">
             Scan & Apply (write metadata)
           </Button>
           <Button
             size="sm"
             variant="outline"
             onClick={() => window.open("/docs/deployment/guides/dependency-swapping.md", "_blank")}
-          >
-            Read: Dependency swapping
+           shape="square"
+            >Read: Dependency swapping
           </Button>
           <Button
             size="sm"
             variant="outline"
             onClick={() => onOpenCatalog(selectedScenario.scenario.name)}
-          >
-            Open in catalog view
+           shape="square"
+            >Open in catalog view
           </Button>
         </div>
       </CardContent>

@@ -131,6 +131,7 @@ func desktopConfigToProto(value *DesktopConfig) *domainv1.DesktopConfig {
 		},
 		Framework:    sharedv1.Framework_FRAMEWORK_ELECTRON,
 		TemplateType: templateTypeProto(value.TemplateType),
+		DistributionChannel: value.DistributionChannel,
 		OutputPath:   optionalString(value.OutputPath),
 		Features:     boolFeatures(value.Features),
 		Styling:      stringStyling(value.Styling),

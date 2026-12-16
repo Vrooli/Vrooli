@@ -2,6 +2,8 @@ package deploy
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +16,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	component "github.com/vrooli/vrooli/packages/desktop-component"
+	release "github.com/vrooli/vrooli/packages/resource-deployment"
 )
 
 type staticServiceAuthorization struct {
@@ -384,6 +389,115 @@ func TestUploadArtifact(t *testing.T) {
 		if metadata["sha256"] == "" || metadata["sha512"] == "" {
 			t.Errorf("%s metadata missing checksums: %#v", name, metadata)
 		}
+	}
+}
+
+func TestPublishComponentUsesVerifiedUploadAndRegistrationSequence(t *testing.T) {
+	archive := []byte("signed component archive")
+	digest := sha256.Sum256(archive)
+	archivePath := filepath.Join(t.TempDir(), "component.tar.gz")
+	if err := os.WriteFile(archivePath, archive, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	entry := component.Entry{
+		SchemaVersion: 1, ID: "sample-component", Owner: "sample-component", Version: "1.2.3", OS: "linux", Arch: "amd64",
+		HostRange: ">=0.1.0 <1.0.0", StateClass: "stateless", License: "MIT",
+		ArtifactURL: "https://downloads.example.test/api/v1/components?id=sample-component",
+		SHA256:      hex.EncodeToString(digest[:]), TreeSHA256: strings.Repeat("a", 64), Size: int64(len(archive)),
+		Provides: []component.Feature{{ID: "sample-feature", Service: "sample-component--api", Port: "api"}},
+		Manifest: json.RawMessage(`{"app":{"scenario":"sample-component","version":"1.2.3"},"services":[{"id":"sample-component--api","ports":{"requested":[{"name":"api"}]},"health":{"type":"tcp","port_name":"api"},"readiness":{"type":"health_success"}}]}`),
+	}
+	if _, err := entry.CanonicalBytes(); err != nil {
+		t.Fatal(err)
+	}
+	signed := component.SignedEntry{Entry: entry, Signature: release.ReleaseSignature{SchemaVersion: "v1", KeyID: "fixture", Algorithm: "rsa-pkcs1v15-sha256", Signature: "fixture-signature"}}
+	var steps []string
+	s3 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		steps = append(steps, "put")
+		got, _ := io.ReadAll(r.Body)
+		if r.Method != http.MethodPut || string(got) != string(archive) {
+			t.Errorf("unexpected upload %s %q", r.Method, got)
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer s3.Close()
+	lpbs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/admin/remote-profiles":
+			_ = json.NewEncoder(w).Encode([]RemoteProfile{{ID: 5, Tag: "prod", APIBase: "https://prod.example.test"}})
+		case "/api/v1/admin/remote-profiles/5/proxy":
+			var outer struct {
+				Path string          `json:"path"`
+				Body json.RawMessage `json:"body"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&outer); err != nil {
+				t.Error(err)
+			}
+			var body map[string]any
+			if len(outer.Body) > 0 {
+				_ = json.Unmarshal(outer.Body, &body)
+			}
+			switch outer.Path {
+			case "/admin/download-artifacts/presign-upload":
+				steps = append(steps, "presign")
+				if body["idempotency_key"] != entry.SHA256 {
+					t.Errorf("presign idempotency key = %#v, want archive digest", body["idempotency_key"])
+				}
+				_ = json.NewEncoder(w).Encode(presignResponse{UploadURL: s3.URL, Bucket: "bucket", ObjectKey: "components/sample.tar.gz"})
+			case "/admin/download-artifacts/commit":
+				steps = append(steps, "commit")
+				if body["sha256"] != entry.SHA256 || body["content_type"] != "application/gzip" {
+					t.Errorf("commit payload = %#v", body)
+				}
+				_, _ = w.Write([]byte(`{"id":41}`))
+			case "/admin/download-components/register":
+				steps = append(steps, "register")
+				if body["artifact_id"] != float64(41) {
+					t.Errorf("register payload = %#v", body)
+				}
+				_, _ = w.Write([]byte(`{"artifact_id":41,"sha256":"` + entry.SHA256 + `","size":` + fmt.Sprint(entry.Size) + `}`))
+			default:
+				t.Errorf("unexpected remote proxy path %q", outer.Path)
+				http.Error(w, "unexpected", http.StatusBadRequest)
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer lpbs.Close()
+	client := NewLPBSClientWithResolver(staticResolver(lpbs.URL), http.DefaultClient, "fixture")
+	result, err := client.PublishComponent(context.Background(), ComponentPublishRequest{RemoteProfile: "prod", Entry: signed, ArchivePath: archivePath, Platform: "linux-x64"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.ArtifactID != 41 || result.SHA256 != entry.SHA256 || result.Size != entry.Size {
+		t.Fatalf("result=%+v", result)
+	}
+	want := []string{"presign", "put", "commit", "register"}
+	if strings.Join(steps, ",") != strings.Join(want, ",") {
+		t.Fatalf("sequence=%v, want %v", steps, want)
+	}
+
+	if err := os.WriteFile(archivePath, []byte("tampered"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	steps = nil
+	if _, err := client.PublishComponent(context.Background(), ComponentPublishRequest{RemoteProfile: "prod", Entry: signed, ArchivePath: archivePath, Platform: "linux-x64"}); err == nil || !strings.Contains(err.Error(), "size") && !strings.Contains(err.Error(), "sha256") {
+		t.Fatalf("tampered archive was accepted: %v", err)
+	}
+	if len(steps) != 0 {
+		t.Fatalf("tampered archive caused network effects: %v", steps)
+	}
+}
+
+func TestPresignedUploadDoesNotFollowRedirect(t *testing.T) {
+	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://redirect-target.invalid/collect", http.StatusTemporaryRedirect)
+	}))
+	defer redirect.Close()
+	client := NewLPBSClientWithResolver(staticResolver("http://unused"), http.DefaultClient, "fixture")
+	if err := client.uploadToS3(context.Background(), &presignResponse{UploadURL: redirect.URL}, strings.NewReader("capability"), "application/gzip"); err == nil || !strings.Contains(err.Error(), "status 307") {
+		t.Fatalf("redirect response accepted or followed: %v", err)
 	}
 }
 

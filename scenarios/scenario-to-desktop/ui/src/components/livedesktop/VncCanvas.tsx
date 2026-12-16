@@ -77,7 +77,7 @@ export function VncCanvas({ sessionId }: VncCanvasProps) {
   return (
     <div
       ref={containerRef}
-      className="absolute inset-0 bg-black overflow-hidden"
+      className="absolute inset-0 bg-[color:var(--color-contrast-dark)] overflow-hidden"
     />
   );
 }

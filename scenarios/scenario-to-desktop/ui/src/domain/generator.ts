@@ -318,7 +318,7 @@ export function buildDesktopConfig(
     window: {
       width: 1200,
       height: 800,
-      background: "#f5f5f5",
+      background: "var(--color-neutral-stone-100)",
     },
     deployment_mode: options.deploymentMode,
     auto_manage_vrooli: options.autoManageTier1,

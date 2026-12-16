@@ -73,9 +73,12 @@ describe("SpawnAgentButton", () => {
     });
     expect(onTaskStarted).toHaveBeenCalledWith("task-1");
     expect(mocks.refresh).toHaveBeenCalled();
-    expect(
-      screen.queryByRole("heading", { name: "Spawn Agent" }),
-    ).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole("dialog", { name: "Spawn Agent" })).toHaveAttribute(
+        "data-state",
+        "closed",
+      );
+    });
   });
 
   it("switches to fix and sends selected permissions", async () => {
@@ -110,6 +113,24 @@ describe("SpawnAgentButton", () => {
     expect(
       screen.getByRole("heading", { name: "Spawn Agent" }),
     ).toBeInTheDocument();
+  });
+
+  it("classifies the options surface as modal and restores focus after explicit close", async () => {
+    render(<SpawnAgentButton pipelineId="pipe-modal" />);
+    const trigger = screen.getByRole("button", { name: "Spawn Agent" });
+
+    trigger.focus();
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole("dialog", { name: "Spawn Agent" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByTestId("overlays.dialog.backdrop"));
+    expect(dialog).toHaveAttribute("data-state", "open");
+
+    fireEvent.click(screen.getByTestId("overlays.dialog.close"));
+    await waitFor(() => expect(dialog).toHaveAttribute("data-state", "closed"));
+    expect(trigger).toHaveFocus();
   });
 
   it("surfaces unavailable agents and opens the already-running task", () => {

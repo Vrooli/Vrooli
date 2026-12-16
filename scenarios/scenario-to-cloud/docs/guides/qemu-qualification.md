@@ -27,4 +27,6 @@ No terminal command sequence is required for this lane. QEMU host requirements a
 
 The 54-cell lane must wait for the capacity owner to review real broker-backed RAM/CPU and disk receipts, process-bound recovery, lease heartbeat, restart reattachment and release after process reaping. The current code and fake-admission tests do not satisfy that review. No QEMU guest or lease has been started for the current CD5 slice, and no showcase claim is made.
 
+Qualification runners do not require per-run operator approval. Program Runtime still requires the existing exact binding grants, and each acquisition still passes the shared capacity admission plus Compute Manager's broker checks. The qualification limit remains one owned target and zero spend; these controls are not expanded by removing the approval prompt.
+
 After that gate closes, qualification must run against a real guest and record fresh target-bound receipts. Test Genie phases and all 54 cells remain outstanding.

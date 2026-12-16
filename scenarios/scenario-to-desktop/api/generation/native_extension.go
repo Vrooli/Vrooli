@@ -62,15 +62,18 @@ func (c *DesktopConfig) ValidateNativeExtension() error {
 	if e == nil {
 		return nil
 	}
-	if c.Framework != "electron" || (e.Version != 1 && e.Version != 2 && e.Version != 3) || e.Module != "presentation" {
+	if c.Framework != "electron" || (e.Version < 1 || e.Version > 4) || e.Module != "presentation" {
 		return nativeExtensionError("NATIVE_EXTENSION_UNSUPPORTED_CONTRACT", "unsupported native extension contract, module or framework")
 	}
 	required := map[string]bool{"window.presentation": true}
 	if e.Version >= 2 {
 		required["global-shortcut"] = true
 	}
-	if e.Version == 3 {
+	if e.Version >= 3 {
 		required["desktop.context"] = true
+	}
+	if e.Version >= 4 {
+		required["desktop.launch"] = true
 	}
 	if len(e.Permissions) != len(required) {
 		err := nativeExtensionError("NATIVE_EXTENSION_PERMISSION_MISMATCH", "native extension permissions do not match contract")
@@ -102,7 +105,7 @@ func (c *DesktopConfig) ValidateNativeExtension() error {
 	}
 	if e.Version >= 2 {
 		if !regexp.MustCompile(`^(CommandOrControl|Control|Alt|Super)(\+(Shift|Alt))?\+(Space|[A-Z0-9])$`).MatchString(e.ActivationShortcut) {
-			err := nativeExtensionError("NATIVE_EXTENSION_SHORTCUT_INVALID", "version 2 requires a supported activation shortcut")
+			err := nativeExtensionError("NATIVE_EXTENSION_SHORTCUT_INVALID", "version 2 or later requires a supported activation shortcut")
 			err.Field = "activation_shortcut"
 			return err
 		}

@@ -20,6 +20,15 @@ bash scenarios/scenario-dependency-analyzer/test/perf/freshness-bench.sh \
 
 Scenario test artifacts under `coverage/logs` hold the latest Lighthouse measurements.
 
+SDA freshness follow-up on 2026-12-10: a repeat touched run completed in 0.726 s
+with 325/325 result-cache hits (310 clean, 12 stale, 0 errors, 3
+`needs_download`). Against the 92.34 s repeat observed during the investigation,
+that is 127× faster. See
+[`docs/perf/2026-08-23-sda-freshness-cost.md`](../perf/2026-08-23-sda-freshness-cost.md)
+for phase timings, cold-run limits, and retained benchmark evidence. The
+warm-under-1-second target is met; the cold-under-6-second target remains open
+for the root module's expensive `go mod tidy -diff` path.
+
 ## Known Constraints
 
 D3 force layouts can become expensive for large graphs.

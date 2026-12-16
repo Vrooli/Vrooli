@@ -107,26 +107,15 @@ func (p installDiskPlan) reserve(ctx context.Context, broker diskJobBroker) (cap
 		return nil, fmt.Errorf("create disk admission job identity: %w", err)
 	}
 	lease, err := broker.ReserveDiskJob(ctx, capacity.DiskJobRequest{
-		OwnerID:    diskJobOwnerID,
-		JobID:      "install-" + hex.EncodeToString(nonce[:]),
-		Paths:      p.paths,
-		FloorBytes: p.floorBytes(),
-		Class:      p.class,
+		OwnerID: diskJobOwnerID,
+		JobID:   "install-" + hex.EncodeToString(nonce[:]),
+		Paths:   p.paths,
+		Class:   p.class,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("host disk admission refused install before writes: %w", err)
 	}
 	return lease, nil
-}
-
-// floorBytes is the floor the job asks to be held to: the install-sized floor,
-// or none of its own for a metadata job, which the capacity owner holds to its
-// metadata floor.
-func (p installDiskPlan) floorBytes() int64 {
-	if p.class == capacity.DiskJobClassMetadata {
-		return 0
-	}
-	return installgateway.DiskJobFloorBytes
 }
 
 // summary is the preview line reviewers see in a dry run.

@@ -1,7 +1,7 @@
 import { AlertCircle, ArrowRight, BarChart3, Compass, Network, Shield, MousePointerClick, Map, LifeBuoy } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
-import { Badge } from "../components/ui/badge";
-import { Button } from "../components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { statusTone } from "../theme/status";
 
 interface OrientationPageProps {
@@ -176,8 +176,8 @@ function StepCard({
         className="mt-3 w-full justify-center"
         disabled={disabled}
         onClick={onClick}
-        variant={disabled ? "secondary" : "default"}
-      >
+        variant={disabled ? "secondary" : "primary"}
+       shape="square" size="md">
         {ctaLabel}
       </Button>
     </div>
@@ -217,7 +217,7 @@ function ClickRow({
           <p className="text-xs text-muted-foreground">{body}</p>
         </div>
       </div>
-      <Button variant="ghost" size="sm" disabled={disabled} onClick={onClick} className="gap-2">
+      <Button variant="ghost" size="sm" disabled={disabled} onClick={onClick} className="gap-2" shape="square">
         {actionLabel}
         <ArrowRight className="h-3 w-3" aria-hidden="true" />
       </Button>

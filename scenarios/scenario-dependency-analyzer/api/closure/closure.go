@@ -4,6 +4,7 @@
 package closure
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -15,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/vrooli/vrooli/internal/baselinefloor"
+	"github.com/vrooli/vrooli/internal/lifecycle"
 	resourcemanifest "github.com/vrooli/vrooli/internal/resources/manifest"
 	scenariomodel "github.com/vrooli/vrooli/internal/scenario"
 )
@@ -44,6 +47,13 @@ type Target struct {
 	Architecture string `json:"architecture"`
 }
 
+// SourceTarget identifies a source tree selected for distribution. It is
+// separate from Target, which constrains a deployment platform.
+type SourceTarget struct {
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
+}
+
 type InclusionReason struct {
 	Capability string `json:"capability"`
 	Parent     string `json:"parent,omitempty"`
@@ -69,18 +79,19 @@ type Footprint struct {
 }
 
 type SourceClosure struct {
-	SourceDigest  string    `json:"sourceDigest"`
-	Scenario      string    `json:"scenario"`
-	Selections    []string  `json:"selections,omitempty"`
-	Target        Target    `json:"target,omitempty"`
-	Nodes         []Node    `json:"nodes"`
-	Items         []Item    `json:"items,omitempty"`
-	Files         []File    `json:"files"`
-	Rewrites      []Rewrite `json:"rewrites"`
-	Unresolved    []string  `json:"unresolved"`
-	Complete      bool      `json:"complete"`
-	Footprint     Footprint `json:"footprint,omitempty"`
-	ClosureDigest string    `json:"closureDigest"`
+	SourceDigest  string         `json:"sourceDigest"`
+	Scenario      string         `json:"scenario"`
+	Selections    []string       `json:"selections,omitempty"`
+	SourceTargets []SourceTarget `json:"sourceTargets,omitempty"`
+	Target        Target         `json:"target,omitempty"`
+	Nodes         []Node         `json:"nodes"`
+	Items         []Item         `json:"items,omitempty"`
+	Files         []File         `json:"files"`
+	Rewrites      []Rewrite      `json:"rewrites"`
+	Unresolved    []string       `json:"unresolved"`
+	Complete      bool           `json:"complete"`
+	Footprint     Footprint      `json:"footprint,omitempty"`
+	ClosureDigest string         `json:"closureDigest"`
 }
 
 type Resolver struct{}
@@ -141,7 +152,7 @@ func (Resolver) ResolveSelection(root string, selections []string, target Target
 		return SourceClosure{}, fmt.Errorf("at least one scenario selection is required")
 	}
 	result := SourceClosure{Scenario: selected[0], Selections: selected, Target: target}
-	state := selectionState{root: root, target: target, result: &result, items: map[string]*Item{}, visiting: map[string]bool{}, visited: map[string]bool{}, resourceVisiting: map[string]bool{}, resourceVisited: map[string]bool{}, files: map[string]struct{}{}}
+	state := selectionState{ctx: context.Background(), root: root, target: target, result: &result, items: map[string]*Item{}, visiting: map[string]bool{}, visited: map[string]bool{}, resourceVisiting: map[string]bool{}, resourceVisited: map[string]bool{}, files: map[string]struct{}{}}
 	for _, name := range selected {
 		if err := state.visitScenario(name, name, "selected"); err != nil {
 			return SourceClosure{}, err
@@ -153,7 +164,92 @@ func (Resolver) ResolveSelection(root string, selections []string, target Target
 		result.Nodes = append(result.Nodes, Node{ID: item.ID, Kind: item.Kind})
 	}
 	result.Nodes = append(result.Nodes, Node{ID: "runtime:declared", Kind: "runtime_requirement"})
-	result.Complete = true
+	result.Complete = len(result.Unresolved) == 0
+	if err := finalize(&result); err != nil {
+		return SourceClosure{}, err
+	}
+	return result, nil
+}
+
+// ResolveTargets computes source closure for typed scenario or resource roots.
+// Unlike ResolveSelection, it does not require a deployment platform because
+// source identity is independent of the destination machine.
+func (r Resolver) ResolveTargets(root string, selections []SourceTarget) (SourceClosure, error) {
+	return r.ResolveTargetsContext(context.Background(), root, selections)
+}
+
+// ResolveTargetsContext computes the verified source closure for typed targets
+// and lets callers cancel bounded build-input analysis.
+func (Resolver) ResolveTargetsContext(ctx context.Context, root string, selections []SourceTarget) (SourceClosure, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	root, err := filepath.Abs(root)
+	if err != nil {
+		return SourceClosure{}, fmt.Errorf("resolve repository root: %w", err)
+	}
+	info, err := os.Stat(root)
+	if err != nil {
+		return SourceClosure{}, fmt.Errorf("repository root: %w", err)
+	}
+	if !info.IsDir() {
+		return SourceClosure{}, fmt.Errorf("repository root is not a directory")
+	}
+	selected := make([]SourceTarget, 0, len(selections))
+	seen := make(map[string]struct{}, len(selections))
+	for _, target := range selections {
+		target.Kind = strings.ToLower(strings.TrimSpace(target.Kind))
+		target.ID = strings.TrimSpace(target.ID)
+		if target.Kind != "scenario" && target.Kind != "resource" {
+			return SourceClosure{}, fmt.Errorf("unsupported source target kind %q", target.Kind)
+		}
+		if target.ID == "" || strings.ContainsAny(target.ID, "/\\\x00") || target.ID == "." || target.ID == ".." {
+			return SourceClosure{}, fmt.Errorf("source target %s has an invalid id", target.Kind)
+		}
+		key := target.Kind + ":" + target.ID
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		selected = append(selected, target)
+	}
+	if len(selected) == 0 {
+		return SourceClosure{}, fmt.Errorf("at least one source target is required")
+	}
+	sort.Slice(selected, func(i, j int) bool {
+		if selected[i].Kind != selected[j].Kind {
+			return selected[i].Kind < selected[j].Kind
+		}
+		return selected[i].ID < selected[j].ID
+	})
+	result := SourceClosure{SourceTargets: selected}
+	for _, target := range selected {
+		result.Selections = append(result.Selections, target.Kind+":"+target.ID)
+		if target.Kind == "scenario" && result.Scenario == "" {
+			result.Scenario = target.ID
+		}
+	}
+	state := selectionState{ctx: ctx, includeBuildSources: true, allowScenarioCycles: true, root: root, result: &result, items: map[string]*Item{}, visiting: map[string]bool{}, visited: map[string]bool{}, resourceVisiting: map[string]bool{}, resourceVisited: map[string]bool{}, files: map[string]struct{}{}}
+	for _, target := range selected {
+		capability := target.Kind + ":" + target.ID
+		switch target.Kind {
+		case "scenario":
+			if err := state.visitScenario(target.ID, capability, "selected"); err != nil {
+				return SourceClosure{}, err
+			}
+		case "resource":
+			if err := state.visitResource(target.ID, "", true, capability, ""); err != nil {
+				return SourceClosure{}, err
+			}
+		}
+	}
+	result.Items = sortedItems(state.items)
+	result.Nodes = make([]Node, 0, len(result.Items)+1)
+	for _, item := range result.Items {
+		result.Nodes = append(result.Nodes, Node{ID: item.ID, Kind: item.Kind})
+	}
+	result.Nodes = append(result.Nodes, Node{ID: "runtime:declared", Kind: "runtime_requirement"})
+	result.Complete = len(result.Unresolved) == 0
 	if err := finalize(&result); err != nil {
 		return SourceClosure{}, err
 	}
@@ -161,17 +257,194 @@ func (Resolver) ResolveSelection(root string, selections []string, target Target
 }
 
 type selectionState struct {
-	root             string
-	target           Target
-	result           *SourceClosure
-	items            map[string]*Item
-	visiting         map[string]bool
-	visited          map[string]bool
-	resourceVisiting map[string]bool
-	resourceVisited  map[string]bool
-	resourceStack    []string
-	stack            []string
-	files            map[string]struct{}
+	ctx                 context.Context
+	includeBuildSources bool
+	allowScenarioCycles bool
+	root                string
+	target              Target
+	result              *SourceClosure
+	items               map[string]*Item
+	visiting            map[string]bool
+	visited             map[string]bool
+	resourceVisiting    map[string]bool
+	resourceVisited     map[string]bool
+	resourceStack       []string
+	stack               []string
+	files               map[string]struct{}
+}
+
+func (s *selectionState) appendScenarioBuildSources(name string, manifest scenariomodel.ServiceManifest) error {
+	sourceRoot := filepath.Join(s.root, "scenarios", name)
+	if !hasBuildSurface(sourceRoot) {
+		return nil
+	}
+	if len(manifest.Components) == 0 {
+		s.result.Unresolved = append(s.result.Unresolved, "shared build dependencies are unknown: scenario "+name+" has source build files but no component build contract")
+		return nil
+	}
+	builders := lifecycle.BuilderRegistry()
+	for componentName, component := range manifest.Components {
+		spec, ok := builders[strings.TrimSpace(component.Build.Kind)]
+		if !ok || spec.Reserved || (spec.ClosureResolver != "go_list" && !spec.FollowsWorkspaceFileDeps) {
+			s.result.Unresolved = append(s.result.Unresolved, fmt.Sprintf("shared build dependency analysis is unsupported for scenario %s component %s (%s)", name, componentName, component.Build.Kind))
+		}
+	}
+	item := scenariomodel.Scenario{Slug: name, Path: sourceRoot, ServicePath: filepath.Join(sourceRoot, ".vrooli", "service.json"), Manifest: manifest}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		s.result.Unresolved = append(s.result.Unresolved, fmt.Sprintf("shared build dependency environment failed for scenario %s: resolve user home: %v", name, err))
+		return nil
+	}
+	buildEnvironment, err := lifecycle.ResolveCompilerBuildEnvironment(s.ctx, s.root, home, item)
+	if err != nil {
+		s.result.Unresolved = append(s.result.Unresolved, fmt.Sprintf("shared build dependency environment failed for scenario %s: %v", name, err))
+		return nil
+	}
+	roots, err := lifecycle.SharedSourceRootsWithBuildEnvironment(s.ctx, s.root, item, buildEnvironment)
+	if err != nil {
+		s.result.Unresolved = append(s.result.Unresolved, fmt.Sprintf("shared build dependency closure failed for scenario %s: %v", name, err))
+		return nil
+	}
+	return s.appendSharedRoots(roots)
+}
+
+func (s *selectionState) appendResourceBuildSources(name string, manifest resourcemanifest.ResourceManifest) error {
+	sourceRoot := filepath.Join(s.root, "resources", name)
+	components := map[string]scenariomodel.Component{}
+	unsupported := false
+	hasGoSource := false
+	hasGoModule := false
+	err := filepath.WalkDir(sourceRoot, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() {
+			if path != sourceRoot && excludedSourceArtifactDirectory(entry.Name()) {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		dir := filepath.Dir(path)
+		rel, relErr := filepath.Rel(sourceRoot, dir)
+		if relErr != nil {
+			return relErr
+		}
+		if rel == "." {
+			rel = ""
+		}
+		kind := ""
+		switch entry.Name() {
+		case "go.mod":
+			kind = "go_module"
+			hasGoModule = true
+		case "package.json":
+			kind = "node_bundle"
+		case "Cargo.toml", "pyproject.toml":
+			unsupported = true
+		default:
+			if strings.HasSuffix(strings.ToLower(entry.Name()), ".go") {
+				hasGoSource = true
+			}
+		}
+		if kind != "" {
+			key := filepath.ToSlash(rel) + ":" + kind
+			components[key] = scenariomodel.Component{Build: scenariomodel.ComponentBuild{Kind: kind, Dir: rel, Entry: "."}}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if unsupported {
+		s.result.Unresolved = append(s.result.Unresolved, "shared build dependency analysis is unsupported for resource "+name+" build manifests")
+	}
+	if hasGoSource && !hasGoModule {
+		if cli := manifest.CLI; cli != nil && cli.Enabled && cli.Adapter.Kind == "go_module" && cli.SourceBuild != nil && cli.SourceBuild.Kind == "go_module" && strings.TrimSpace(cli.Adapter.ModuleDir) != "" {
+			// Resource CLIs may intentionally build from the repository's root Go
+			// module instead of owning a nested go.mod. The resource manifest is
+			// the build contract; analyze its declared module directory with the
+			// same compiler-closure resolver used for scenario components.
+			dir := filepath.ToSlash(filepath.Clean(filepath.FromSlash(cli.Adapter.ModuleDir)))
+			if filepath.IsAbs(dir) || dir == ".." || strings.HasPrefix(dir, "../") {
+				s.result.Unresolved = append(s.result.Unresolved, fmt.Sprintf("resource %s Go CLI module directory escapes its source tree: %q", name, cli.Adapter.ModuleDir))
+			} else {
+				key := dir + ":go_module"
+				components[key] = scenariomodel.Component{Build: scenariomodel.ComponentBuild{Kind: "go_module", Dir: dir}}
+			}
+		} else {
+			s.result.Unresolved = append(s.result.Unresolved, "shared Go module dependency analysis is unavailable for resource "+name+": Go sources have no go.mod or declared Go CLI source-build contract")
+		}
+	}
+	if len(components) == 0 {
+		return nil
+	}
+	item := scenariomodel.Scenario{Slug: "resource-" + name, Path: sourceRoot, Manifest: scenariomodel.ServiceManifest{Components: components}}
+	roots, err := lifecycle.SharedSourceRoots(s.ctx, s.root, item)
+	if err != nil {
+		s.result.Unresolved = append(s.result.Unresolved, fmt.Sprintf("shared build dependency closure failed for resource %s: %v", name, err))
+		return nil
+	}
+	return s.appendSharedRoots(roots)
+}
+
+func hasBuildSurface(root string) bool {
+	found := false
+	_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if path != root && excludedSourceArtifactDirectory(entry.Name()) {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		switch entry.Name() {
+		case "go.mod", "package.json", "Cargo.toml", "pyproject.toml":
+			found = true
+		default:
+			if strings.HasSuffix(strings.ToLower(entry.Name()), ".go") {
+				found = true
+			}
+		}
+		return nil
+	})
+	return found
+}
+
+func (s *selectionState) appendSharedRoots(roots []lifecycle.SharedSourceRoot) error {
+	for _, root := range roots {
+		rel := filepath.Clean(filepath.FromSlash(root.Path))
+		if filepath.IsAbs(rel) || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return fmt.Errorf("shared dependency root escapes the source repository: %q", root.Path)
+		}
+		exportRoot := filepath.ToSlash(rel)
+		full := filepath.Join(s.root, rel)
+		info, err := os.Stat(full)
+		if err != nil {
+			return fmt.Errorf("shared dependency root %q: %w", root.Path, err)
+		}
+		reason := "shared_build:" + root.Reason
+		if info.IsDir() {
+			if err := s.appendFiles(full, exportRoot, reason); err != nil {
+				return fmt.Errorf("shared dependency root %q: %w", root.Path, err)
+			}
+		} else if err := s.addFile(full, exportRoot, reason); err != nil {
+			return err
+		}
+		nodeID := "shared_source:" + exportRoot
+		present := false
+		for _, node := range s.result.Nodes {
+			if node.ID == nodeID {
+				present = true
+				break
+			}
+		}
+		if !present {
+			s.result.Nodes = append(s.result.Nodes, Node{ID: nodeID, Kind: "shared_source"})
+		}
+	}
+	return nil
 }
 
 func (s *selectionState) visitScenario(name, capability, relation string) error {
@@ -180,6 +453,9 @@ func (s *selectionState) visitScenario(name, capability, relation string) error 
 		return fmt.Errorf("scenario dependency declared by %q has an empty name", capability)
 	}
 	if s.visiting[name] {
+		if s.allowScenarioCycles {
+			return nil
+		}
 		start := 0
 		for i, value := range s.stack {
 			if value == name {
@@ -205,7 +481,12 @@ func (s *selectionState) visitScenario(name, capability, relation string) error 
 	}
 	s.addItem("scenario", name, manifest.Version, "", capability, parentOf(s.stack), relation, true, "")
 	if err := s.appendFiles(filepath.Join(s.root, "scenarios", name), filepath.Join("scenarios", name), "scenario:"+name); err != nil {
-		return err
+		return fmt.Errorf("scenario %s source tree: %w", name, err)
+	}
+	if s.includeBuildSources {
+		if err := s.appendScenarioBuildSources(name, manifest); err != nil {
+			return err
+		}
 	}
 	if s.visited[name] {
 		return nil
@@ -267,7 +548,10 @@ func (s *selectionState) visitResource(name, constraint string, required bool, c
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		return fmt.Errorf("decode resource declaration %q: %w", name, err)
 	}
-	status, compatible := resourcePlatformStatus(raw, s.target)
+	status, compatible := "source-only", true
+	if s.target.OS != "" {
+		status, compatible = resourcePlatformStatus(raw, s.target)
+	}
 	if !compatible {
 		return fmt.Errorf("resource %q is incompatible with %s/%s (chain %s -> resource:%s): %s", name, s.target.OS, s.target.Architecture, strings.Join(s.stack, " -> "), name, status)
 	}
@@ -292,8 +576,16 @@ func (s *selectionState) visitResource(name, constraint string, required bool, c
 	if s.resourceVisited[name] {
 		return nil
 	}
-	if err := s.addFile(path, filepath.Join("resources", name, "resource.json"), "resource:"+name); err != nil {
-		return err
+	// A resource dependency is source, not just a runtime manifest. Include its
+	// complete admitted tree so selected scenarios and resource roots carry the
+	// implementation they depend on.
+	if err := s.appendFiles(filepath.Join(s.root, "resources", name), filepath.Join("resources", name), "resource:"+name); err != nil {
+		return fmt.Errorf("resource %s source tree: %w", name, err)
+	}
+	if s.includeBuildSources {
+		if err := s.appendResourceBuildSources(name, manifest); err != nil {
+			return err
+		}
 	}
 	s.resourceVisiting[name] = true
 	s.resourceStack = append(s.resourceStack, name)
@@ -325,14 +617,27 @@ func (s *selectionState) addHostRequirement(kind, name string, required bool, ca
 	if name == "" {
 		return fmt.Errorf("%s declared by %q has no name", kind, parent)
 	}
+	catalogPath := filepath.Join(s.root, catalog)
+	if _, err := os.Stat(catalogPath); err != nil {
+		// Catalog IDs use underscores while source directories conventionally use
+		// kebab case. Resolve that canonical spelling before reporting absence.
+		candidate := filepath.Join(filepath.Dir(filepath.Dir(catalogPath)), strings.ReplaceAll(name, "_", "-"), filepath.Base(catalogPath))
+		if _, candidateErr := os.Stat(candidate); candidateErr == nil {
+			catalogPath = candidate
+		}
+	}
 	if required {
-		if _, err := os.Stat(filepath.Join(s.root, catalog)); err != nil {
+		if _, err := os.Stat(catalogPath); err != nil {
 			return fmt.Errorf("missing required %s declaration %q (chain %s -> %s:%s): %w", kind, name, strings.Join(s.stack, " -> "), kind, name, err)
 		}
 	}
 	s.addItem(kind, name, "", "", capability, parent, "host_requirement", required, "")
-	if _, err := os.Stat(filepath.Join(s.root, catalog)); err == nil {
-		if err := s.addFile(filepath.Join(s.root, catalog), catalog, kind+":"+name); err != nil {
+	if _, err := os.Stat(catalogPath); err == nil {
+		relativePath, err := filepath.Rel(s.root, catalogPath)
+		if err != nil {
+			return fmt.Errorf("resolve %s declaration path: %w", kind, err)
+		}
+		if err := s.addFile(catalogPath, filepath.ToSlash(relativePath), kind+":"+name); err != nil {
 			return err
 		}
 	}
@@ -410,6 +715,13 @@ func (s *selectionState) mergeConstraint(id, constraint, capability, parent stri
 }
 
 func (s *selectionState) appendFiles(root, exportRoot, reason string) error {
+	patterns := append(baselinefloor.FloorIgnorePatterns(), "**/.git/", "**/node_modules/", "**/dist/", "**/build/", "**/.runtime-artifacts/", "**/.tmp/", "**/.tmp-artifacts/", "**/.tmp-proto-artifacts/", "**/.proto-artifacts-*/", "**/.proto-compatibility-*/")
+	ignored := baselinefloor.NewIgnoreMatcher(baselinefloor.IgnoreSpec{
+		RepoRoot:   s.root,
+		TreeRoot:   root,
+		NestedRoot: root,
+		Patterns:   patterns,
+	})
 	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -421,10 +733,13 @@ func (s *selectionState) appendFiles(root, exportRoot, reason string) error {
 		if rel == "." {
 			return nil
 		}
-		if entry.IsDir() {
-			if rel == ".git" || rel == "node_modules" || rel == "dist" || rel == "build" {
+		if ignored.Ignored(rel, entry.IsDir()) {
+			if entry.IsDir() {
 				return fs.SkipDir
 			}
+			return nil
+		}
+		if entry.IsDir() {
 			return nil
 		}
 		if entry.Type()&os.ModeSymlink != 0 {
@@ -438,8 +753,24 @@ func (s *selectionState) appendFiles(root, exportRoot, reason string) error {
 			}
 			return nil
 		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return nil
+		}
 		return s.addFile(path, filepath.ToSlash(filepath.Join(exportRoot, rel)), reason)
 	})
+}
+
+func excludedSourceArtifactDirectory(name string) bool {
+	switch name {
+	case ".git", "node_modules", "dist", "build", ".runtime-artifacts", ".tmp", ".tmp-artifacts", ".tmp-proto-artifacts":
+		return true
+	default:
+		return strings.HasPrefix(name, ".proto-artifacts-") || strings.HasPrefix(name, ".proto-compatibility-")
+	}
 }
 
 func (s *selectionState) addFile(path, exportPath, reason string) error {
@@ -524,6 +855,13 @@ func appendTree(result *SourceClosure, root, exportRoot, reason string) error {
 }
 
 func finalize(result *SourceClosure) error {
+	result.Unresolved = uniqueSorted(result.Unresolved)
+	sort.Slice(result.Nodes, func(i, j int) bool {
+		if result.Nodes[i].Kind != result.Nodes[j].Kind {
+			return result.Nodes[i].Kind < result.Nodes[j].Kind
+		}
+		return result.Nodes[i].ID < result.Nodes[j].ID
+	})
 	sort.Slice(result.Files, func(i, j int) bool { return result.Files[i].ExportPath < result.Files[j].ExportPath })
 	for i := range result.Files {
 		result.Files[i].Reasons = uniqueSorted(result.Files[i].Reasons)
@@ -532,13 +870,16 @@ func finalize(result *SourceClosure) error {
 	result.Footprint.RequiredSafeguards = uniqueSorted(result.Footprint.RequiredSafeguards)
 	result.Footprint.Privileges = uniqueSorted(result.Footprint.Privileges)
 	canonical, err := json.Marshal(struct {
-		Selections []string  `json:"selections"`
-		Target     Target    `json:"target"`
-		Items      []Item    `json:"items"`
-		Files      []File    `json:"files"`
-		Footprint  Footprint `json:"footprint"`
-		Unresolved []string  `json:"unresolved"`
-	}{result.Selections, result.Target, result.Items, result.Files, result.Footprint, result.Unresolved})
+		Selections    []string       `json:"selections"`
+		SourceTargets []SourceTarget `json:"sourceTargets,omitempty"`
+		Target        Target         `json:"target"`
+		Nodes         []Node         `json:"nodes"`
+		Items         []Item         `json:"items"`
+		Files         []File         `json:"files"`
+		Rewrites      []Rewrite      `json:"rewrites"`
+		Footprint     Footprint      `json:"footprint"`
+		Unresolved    []string       `json:"unresolved"`
+	}{result.Selections, result.SourceTargets, result.Target, result.Nodes, result.Items, result.Files, result.Rewrites, result.Footprint, result.Unresolved})
 	if err != nil {
 		return err
 	}

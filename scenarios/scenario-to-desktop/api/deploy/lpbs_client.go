@@ -26,6 +26,7 @@ import (
 	"github.com/vrooli/api-core/servicetoken"
 	"github.com/vrooli/api-core/targetmodel"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
+	component "github.com/vrooli/vrooli/packages/desktop-component"
 )
 
 // BaseURLResolver abstracts URL resolution for testability.
@@ -91,13 +92,9 @@ func scenarioToDesktopLPBSTokens() *servicetoken.Tokens {
 			if strings.TrimSpace(before.Version) == "" {
 				return "", fmt.Errorf("LPBS scoped credential has no active version")
 			}
-			credential, err := authority.Resolve(identity, "credential")
+			credential, _, err := authority.ReadActiveExpected(identity, "credential", before.Version)
 			if err != nil {
-				return "", fmt.Errorf("resolve LPBS scoped credential")
-			}
-			after := authority.Status(identity, "credential")
-			if string(after.ProviderState) != "available" || !after.Configured || after.Version != before.Version {
-				return "", fmt.Errorf("LPBS scoped credential changed during resolution")
+				return "", fmt.Errorf("resolve LPBS scoped credential: %w", err)
 			}
 			return credential, nil
 		},
@@ -226,6 +223,19 @@ type UploadResult struct {
 	DestinationObject string `json:"destination_object,omitempty"`
 }
 
+type ComponentPublishRequest struct {
+	RemoteProfile string
+	Entry         component.SignedEntry
+	ArchivePath   string
+	Platform      string
+}
+
+type ComponentPublishResult struct {
+	ArtifactID int64  `json:"artifact_id"`
+	SHA256     string `json:"sha256"`
+	Size       int64  `json:"size"`
+}
+
 // ListRemoteProfiles returns all remote profiles from the local LPBS.
 func (c *LPBSClient) ListRemoteProfiles(ctx context.Context) ([]RemoteProfile, error) {
 	body, err := c.adminRequest(ctx, "GET", "/api/v1/admin/remote-profiles", nil)
@@ -296,6 +306,92 @@ func (c *LPBSClient) ProxyRequest(ctx context.Context, profileTag, method, path 
 	return c.adminRequest(ctx, "POST",
 		"/api/v1/admin/remote-profiles/"+url.PathEscape(profileID)+"/proxy",
 		proxyPayload)
+}
+
+// PublishComponent stores an already signed component through LPBS's managed
+// object storage and registers its signed metadata in the public component
+// catalog. The release authority signs locally; LPBS only stores and serves.
+func (c *LPBSClient) PublishComponent(ctx context.Context, req ComponentPublishRequest) (*ComponentPublishResult, error) {
+	if strings.TrimSpace(req.RemoteProfile) == "" || strings.TrimSpace(req.Platform) == "" || strings.TrimSpace(req.ArchivePath) == "" {
+		return nil, fmt.Errorf("remote profile, platform, and archive path are required")
+	}
+	entry := req.Entry.Entry
+	if _, err := entry.CanonicalBytes(); err != nil {
+		return nil, fmt.Errorf("validate signed component entry: %w", err)
+	}
+	info, err := os.Stat(req.ArchivePath)
+	if err != nil || !info.Mode().IsRegular() || info.Size() != entry.Size {
+		return nil, fmt.Errorf("component archive size does not match the signed entry")
+	}
+	file, err := os.Open(req.ArchivePath)
+	if err != nil {
+		return nil, fmt.Errorf("open component archive: %w", err)
+	}
+	defer file.Close()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return nil, fmt.Errorf("hash component archive: %w", err)
+	}
+	digest := hex.EncodeToString(hash.Sum(nil))
+	if digest != entry.SHA256 {
+		return nil, fmt.Errorf("component archive sha256 does not match signed entry")
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return nil, fmt.Errorf("rewind component archive: %w", err)
+	}
+	filename := filepath.Base(req.ArchivePath)
+	presignBody, err := c.ProxyRequest(ctx, req.RemoteProfile, http.MethodPost, "/admin/download-artifacts/presign-upload", map[string]any{
+		"filename": filename, "content_type": "application/gzip", "app_key": entry.ID, "platform": req.Platform, "release_version": entry.Version,
+		"idempotency_key": digest,
+		"metadata": map[string]any{"kind": "component"},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("presign component artifact: %w", err)
+	}
+	var presigned presignResponse
+	if err := json.Unmarshal(presignBody, &presigned); err != nil {
+		return nil, fmt.Errorf("decode component presign response: %w", err)
+	}
+	if err := c.uploadToS3(ctx, &presigned, file, "application/gzip"); err != nil {
+		return nil, err
+	}
+	verifiedSHA, _, err := hashArtifact(req.ArchivePath)
+	if err != nil || verifiedSHA != digest {
+		return nil, fmt.Errorf("component archive changed during upload")
+	}
+	commitBody, err := c.ProxyRequest(ctx, req.RemoteProfile, http.MethodPost, "/admin/download-artifacts/commit", map[string]any{
+		"bucket": presigned.Bucket, "object_key": presigned.ObjectKey, "original_filename": filename, "content_type": "application/gzip",
+		"app_key": entry.ID, "platform": req.Platform, "release_version": entry.Version, "sha256": digest,
+		"metadata": map[string]any{"kind": "component"},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("commit component artifact: %w", err)
+	}
+	var committed struct {
+		ID int64 `json:"id"`
+	}
+	if err := json.Unmarshal(commitBody, &committed); err != nil || committed.ID <= 0 {
+		return nil, fmt.Errorf("invalid committed component artifact response")
+	}
+	registerBody, err := c.ProxyRequest(ctx, req.RemoteProfile, http.MethodPost, "/admin/download-components/register", map[string]any{
+		"artifact_id": committed.ID, "platform": req.Platform, "entry": req.Entry,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("register component catalog entry: %w", err)
+	}
+	var response struct {
+		ArtifactID int64  `json:"artifact_id"`
+		SHA256     string `json:"sha256"`
+		Size       int64  `json:"size"`
+	}
+	if err := json.Unmarshal(registerBody, &response); err != nil {
+		return nil, fmt.Errorf("decode component registration response: %w", err)
+	}
+	if response.ArtifactID != committed.ID || response.SHA256 != digest || response.Size != entry.Size {
+		return nil, fmt.Errorf("component registration identity mismatch")
+	}
+	result := ComponentPublishResult{ArtifactID: response.ArtifactID, SHA256: response.SHA256, Size: response.Size}
+	return &result, nil
 }
 
 // UploadArtifact orchestrates staging for one artifact:
@@ -611,13 +707,21 @@ func (c *LPBSClient) uploadToS3(ctx context.Context, presign *presignResponse, b
 		httpReq.Header.Set("Content-Type", contentType)
 	}
 
-	resp, err := c.httpClient.Do(httpReq)
+	doer := c.httpClient
+	if client, ok := c.httpClient.(*http.Client); ok {
+		// A presigned upload URL is a bearer capability. Never forward it through
+		// a redirect to a host outside the storage provider's signed destination.
+		copy := *client
+		copy.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		doer = &copy
+	}
+	resp, err := doer.Do(httpReq)
 	if err != nil {
 		return fmt.Errorf("S3 upload: %w", err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode >= 400 {
-		errBody, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		return fmt.Errorf("S3 upload failed (status %d): %s", resp.StatusCode, string(errBody))
 	}
 	return nil

@@ -26,6 +26,18 @@ async function fixture() {
 }
 
 describe("verified update apply boundary", () => {
+    it("carries the updater-verified downloaded artifact path through the apply callback", async () => {
+        const f = await fixture();
+        try {
+            const event = { ...offer, downloadedFile: "/cache/verified-update.AppImage" };
+            f.transition.downloaded(event);
+            await f.transition.apply(false);
+            expect(f.install).toHaveBeenCalledWith(false, {
+                version: "0.0.2", artifactRef: "sha512:successor", downloadedFile: "/cache/verified-update.AppImage",
+            });
+        } finally { await f.cleanup(); }
+    });
+
     it.each([
         ["application", { ...offer, vrooli: { ...offer.vrooli, applicationId: "unrelated.app" } }],
         ["channel", { ...offer, vrooli: { ...offer.vrooli, channel: "beta" } }],
@@ -69,7 +81,7 @@ describe("verified update apply boundary", () => {
             expect(f.install).toHaveBeenCalledOnce();
             expect(f.transition.phase).toBe("installing");
             expect(f.transition.beforeQuit({ preventDefault: vi.fn() })).toBe(false);
-            expect((await consumeUpdateIntent(fs, f.marker, "0.0.2")).disposition).toBe("applied");
+            expect((await consumeUpdateIntent(fs, f.marker, "0.0.2", "sha512:successor")).disposition).toBe("applied");
         } finally { await f.cleanup(); }
     });
 

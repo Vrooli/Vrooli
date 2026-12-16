@@ -1,4 +1,4 @@
-import { Badge } from "../../components/ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { cn } from "../../lib/utils";
 
 const toneByStatus: Record<string, string> = {

@@ -88,6 +88,9 @@ func External(bundle *runtimemanifest.Manifest, home, scenario, portName string)
 	if bundle != nil && scenario == bundle.App.Scenario {
 		return 0, nil
 	}
+	if bundle.PrivateProvider(scenario) {
+		return 0, errors.New("provider is restricted to this bundle")
+	}
 	record, err := peerrecord.Read(home, scenario)
 	if err != nil {
 		return 0, err
@@ -168,6 +171,9 @@ func FeaturePeer(bundle *runtimemanifest.Manifest, home, owner, feature, version
 	}
 	if bundle != nil && owner == bundle.App.Scenario {
 		return peerrecord.Record{}, 0, errors.New("feature peer is the current runtime")
+	}
+	if bundle.PrivateProvider(owner) {
+		return peerrecord.Record{}, 0, errors.New("provider is restricted to this bundle")
 	}
 	record, err := peerrecord.Read(home, owner)
 	if err != nil {

@@ -67,12 +67,8 @@ describe("TemplateModal", () => {
         onClose={onClose}
       />,
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Close template chooser" }),
-    );
-    const backdrop = screen.getByText("Choose a template").closest("div.fixed");
-    if (!backdrop) throw new Error("template backdrop is not mounted");
-    fireEvent.click(backdrop);
+    fireEvent.click(screen.getByTestId("overlays.responsive-dialog.grabber"));
+    fireEvent.click(screen.getByTestId("overlays.responsive-dialog.backdrop"));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

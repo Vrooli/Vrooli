@@ -1,6 +1,7 @@
 package bundleruntime
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -341,6 +343,7 @@ func (s *Supervisor) prepareServiceEnv(ctx context.Context, svc manifest.Service
 		return nil, err
 	}
 
+	s.bindWorkspaceLinks(svc, envMap)
 	return envMap, nil
 }
 
@@ -519,6 +522,26 @@ func (s *Supervisor) resolveUIPort(svc manifest.Service) (int, error) {
 	return port, nil
 }
 
+var (
+	documentHead = regexp.MustCompile(`(?i)<head(?:[[:space:]][^>]*)?>`)
+	documentBase = regexp.MustCompile(`(?i)<base[[:space:]][^>]*\bhref[[:space:]]*=`)
+)
+
+// Bundles are mounted at the origin root. A history navigation such as
+// /metrics/memory otherwise resolves Vite's ./assets relative to /metrics/.
+// Preserve explicit application bases and serve the installed files unchanged.
+func desktopEntry(document []byte) []byte {
+	head := documentHead.FindIndex(document)
+	if head == nil || documentBase.Match(document) {
+		return document
+	}
+	const base = `<base href="/">`
+	result := make([]byte, 0, len(document)+len(base))
+	result = append(result, document[:head[1]]...)
+	result = append(result, base...)
+	return append(result, document[head[1]:]...)
+}
+
 // buildUIHandler creates the HTTP handler for a UI bundle service with health, API proxy, and SPA fallback.
 func (s *Supervisor) buildUIHandler(svc manifest.Service, serveRoot string) http.Handler {
 	healthPath := svc.Health.Path
@@ -538,7 +561,7 @@ func (s *Supervisor) buildUIHandler(svc manifest.Service, serveRoot string) http
 		}
 
 		path := filepath.Join(serveRoot, filepath.Clean("/"+strings.TrimPrefix(r.URL.Path, "/")))
-		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+		if info, err := os.Stat(path); err == nil && !info.IsDir() && path != filepath.Join(serveRoot, "index.html") {
 			fileServer.ServeHTTP(w, r)
 			return
 		}
@@ -550,8 +573,13 @@ func (s *Supervisor) buildUIHandler(svc manifest.Service, serveRoot string) http
 			strings.Contains(strings.ToLower(r.Header.Get("Accept")), "text/html")
 		if isNavigation {
 			indexPath := filepath.Join(serveRoot, "index.html")
-			if _, err := os.Stat(indexPath); err == nil {
-				http.ServeFile(w, r, indexPath)
+			if document, err := os.ReadFile(indexPath); err == nil {
+				// Upgrades and rollbacks reuse the same origin. An older
+				// document can point at chunks missing from this bundle.
+				// File modification time cannot order installed versions.
+				w.Header().Set("Cache-Control", "no-store")
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(desktopEntry(document)))
 				return
 			}
 		}

@@ -4,7 +4,7 @@ import {
   type PlatformBuildResult,
 } from "@vrooli/proto-types/scenario-to-desktop/v1/shared/operation_results_pb";
 import { Platform } from "@vrooli/proto-types/scenario-to-desktop/v1/shared/common_pb";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import {
   CheckCircle,
   XCircle,
@@ -95,24 +95,24 @@ export function PlatformChip({
   let statusText = "";
 
   if (!result || result.status === PlatformBuildStatus.UNSPECIFIED) {
-    chipClass += " bg-slate-800 border-slate-600 text-slate-400";
-    icon = <div className="h-2 w-2 rounded-full bg-slate-500" />;
+    chipClass += " bg-app-surface-muted border-[color:var(--color-neutral-slate-600)] text-app-muted-foreground";
+    icon = <div className="h-2 w-2 rounded-full bg-[color:var(--color-neutral-slate-500)]" />;
     statusText = "Pending";
   } else if (result.status === PlatformBuildStatus.BUILDING) {
-    chipClass += " bg-blue-950/30 border-blue-700 text-blue-300 animate-pulse";
+    chipClass += " bg-[color:var(--color-primary-blue-950)]/30 border-[color:var(--color-primary-blue-700)] text-[color:var(--color-primary-blue-300)] animate-pulse";
     icon = <Loader2 className="h-3 w-3 animate-spin" />;
     statusText = "Building";
   } else if (result.status === PlatformBuildStatus.READY) {
     chipClass +=
-      " bg-green-950/30 border-green-700 text-green-300 hover:border-green-600 cursor-pointer";
+      " bg-[color:var(--color-success-green-950)]/30 border-[color:var(--color-success-green-700)] text-[color:var(--color-success-green-300)] hover:border-[color:var(--color-success-green-600)] cursor-pointer";
     icon = <CheckCircle className="h-3 w-3" />;
     statusText = "Ready";
   } else if (result.status === PlatformBuildStatus.FAILED) {
-    chipClass += " bg-red-950/30 border-red-700 text-red-300";
+    chipClass += " bg-[color:var(--color-danger-red-950)]/30 border-[color:var(--color-danger-red-700)] text-[color:var(--color-danger-red-300)]";
     icon = <XCircle className="h-3 w-3" />;
     statusText = "Failed";
   } else {
-    chipClass += " bg-yellow-950/30 border-yellow-700 text-yellow-300";
+    chipClass += " bg-[color:var(--color-warning-yellow-950)]/30 border-[color:var(--color-warning-yellow-700)] text-[color:var(--color-warning-yellow-300)]";
     icon = <AlertCircle className="h-3 w-3" />;
     statusText = "Skipped";
   }
@@ -158,7 +158,7 @@ export function PlatformChip({
 
       {/* Show skip reason for skipped platforms */}
       {result?.status === PlatformBuildStatus.SKIPPED && result.skipReason && (
-        <div className="bg-yellow-950/20 border border-yellow-800/30 rounded p-2 text-xs text-yellow-300">
+        <div className="bg-[color:var(--color-warning-yellow-950)]/20 border border-[color:var(--color-warning-yellow-800)]/30 rounded p-2 text-xs text-[color:var(--color-warning-yellow-300)]">
           <div className="flex items-start gap-2">
             <AlertCircle className="h-3 w-3 flex-shrink-0 mt-0.5" />
             <div className="flex-1">{result.skipReason}</div>
@@ -178,7 +178,7 @@ export function PlatformChip({
                 onClick={() => {
                   setShowError(!showError);
                 }}
-              >
+               shape="square">
                 {showError ? (
                   <ChevronUp className="h-3 w-3" />
                 ) : (
@@ -193,9 +193,9 @@ export function PlatformChip({
                 onClick={() => {
                   void handleCopyErrors();
                 }}
-              >
+               shape="square">
                 {copied ? (
-                  <Check className="h-3 w-3 text-green-400" />
+                  <Check className="h-3 w-3 text-[color:var(--color-success-green-400)]" />
                 ) : (
                   <Copy className="h-3 w-3" />
                 )}
@@ -203,7 +203,7 @@ export function PlatformChip({
               </Button>
             </div>
             {showError && (
-              <div className="bg-red-950/20 border border-red-800/30 rounded p-2 text-[10px] font-mono text-red-300 max-h-32 overflow-y-auto">
+              <div className="bg-[color:var(--color-danger-red-950)]/20 border border-[color:var(--color-danger-red-800)]/30 rounded p-2 text-[10px] font-mono text-[color:var(--color-danger-red-300)] max-h-32 overflow-y-auto">
                 {result.errorLog.map((error, idx) => (
                   <div
                     key={idx}

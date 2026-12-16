@@ -8,4 +8,4 @@ export { PlanReview } from "./PlanReview";
 export { DeniedState } from "./DeniedState";
 export { DestructiveActionDialog } from "./DestructiveActionDialog";
 export { NextActionControl } from "./NextActionControl";
-export { ActionButton, ActivityIndicator, CopyButton, KeyValue, LiveRegion, Panel, SkeletonRows, StatusPill } from "./ConsolePrimitives";
+export { ActionButton, ActivityIndicator, CopyButton, KeyValue, LiveRegion, Panel, SkeletonRows } from "./ConsolePrimitives";

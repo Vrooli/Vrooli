@@ -1,6 +1,6 @@
 /** Versioned, closed registry. Extensions select owner-provided code, never imports. */
 export interface NativeExtension {
-    version: 1 | 2 | 3;
+    version: 1 | 2 | 3 | 4;
     module: 'presentation';
     permissions: string[];
     activation_shortcut?: string;
@@ -44,17 +44,17 @@ export function validateNativeExtension(value: unknown, framework: string, targe
     if (undeclared) {
         reject('NATIVE_EXTENSION_UNDECLARED_FIELD', 'native_extension contains undeclared fields', { field: undeclared });
     }
-    if (framework !== 'electron' || (config.version !== 1 && config.version !== 2 && config.version !== 3) || config.module !== 'presentation') {
+    if (framework !== 'electron' || (config.version !== 1 && config.version !== 2 && config.version !== 3 && config.version !== 4) || config.module !== 'presentation') {
         reject('NATIVE_EXTENSION_UNSUPPORTED_CONTRACT', 'unsupported native extension contract, module or framework');
     }
-    const expectedPermissions = config.version === 3 ? ['window.presentation', 'global-shortcut', 'desktop.context'] : config.version === 2 ? ['window.presentation', 'global-shortcut'] : ['window.presentation'];
+    const expectedPermissions = ['window.presentation', 'global-shortcut', 'desktop.context', 'desktop.launch'].slice(0, config.version as number);
     if (!Array.isArray(config.permissions) || config.permissions.length !== expectedPermissions.length || expectedPermissions.some(p => !(config.permissions as unknown[]).includes(p))) {
         reject('NATIVE_EXTENSION_PERMISSION_MISMATCH', 'native extension permissions do not match the selected contract', { field: 'permissions' });
     }
     const shortcut = config.activation_shortcut;
     if (config.version === 1 && shortcut !== undefined) reject('NATIVE_EXTENSION_SHORTCUT_INVALID', 'shortcut requires native extension version 2', { field: 'activation_shortcut' });
-    if ((config.version === 2 || config.version === 3) && (typeof shortcut !== 'string' || !/^(CommandOrControl|Control|Alt|Super)(\+(Shift|Alt))?\+(Space|[A-Z0-9])$/.test(shortcut) || new Set(shortcut.split('+')).size !== shortcut.split('+').length)) {
-        reject('NATIVE_EXTENSION_SHORTCUT_INVALID', 'version 2 requires a supported activation shortcut', { field: 'activation_shortcut' });
+    if (config.version !== 1 && (typeof shortcut !== 'string' || !/^(CommandOrControl|Control|Alt|Super)(\+(Shift|Alt))?\+(Space|[A-Z0-9])$/.test(shortcut) || new Set(shortcut.split('+')).size !== shortcut.split('+').length)) {
+        reject('NATIVE_EXTENSION_SHORTCUT_INVALID', 'version 2 or later requires a supported activation shortcut', { field: 'activation_shortcut' });
     }
     const providers = config.helper_providers;
     if (providers !== undefined) {

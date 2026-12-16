@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, Clock, TrendingDown, TrendingUp } from "lucide-react";
 
-import { Badge } from "../../components/ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { statusTone } from "../../theme/status";
 import type { DeploymentStatusKind } from "./deploymentStatus";
 
@@ -8,7 +8,7 @@ export function DeploymentStatusBadge({ status }: { status: DeploymentStatusKind
   switch (status) {
     case "ready":
       return (
-        <Badge className={statusTone("success").badge}>
+        <Badge variant="success" className={statusTone("success").badge}>
           <CheckCircle2 className="mr-1 h-3 w-3" />
           Ready
         </Badge>

@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { Check } from "lucide-react";
 import { cn } from "../../lib/utils";
 
@@ -58,13 +59,13 @@ export function Stepper({
                   <div
                     className={cn(
                       "h-full transition-colors duration-300",
-                      isCompleted ? "bg-emerald-500" : isSkipped ? "bg-slate-500/70" : "bg-slate-700"
+                      isCompleted ? "bg-[color:var(--color-success-emerald-500)]" : isSkipped ? "bg-[color:var(--color-neutral-slate-500)]/70" : "bg-[color:var(--color-neutral-slate-700)]"
                     )}
                   />
                 </div>
               )}
 
-              <button
+              <RclButton
                 type="button"
                 onClick={() => {
                   if (isClickable && onStepClick) {
@@ -82,21 +83,21 @@ export function Stepper({
                 <span
                   className={cn(
                     "relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 transition-all duration-300",
-                    isCompleted && "bg-emerald-500 border-emerald-500",
-                    isCurrent && "bg-slate-900 border-blue-500 ring-4 ring-blue-500/20",
-                    isSkipped && "bg-slate-800 border-slate-500",
-                    !isCompleted && !isCurrent && !isSkipped && "bg-slate-900 border-slate-600",
-                    isDisplayed && !isCurrent && "ring-2 ring-slate-500/40 border-slate-400",
-                    isClickable && !isCurrent && "group-hover:border-slate-400"
+                    isCompleted && "bg-[color:var(--color-success-emerald-500)] border-[color:var(--color-success-emerald-500)]",
+                    isCurrent && "bg-[color:var(--color-neutral-slate-900)] border-[color:var(--color-primary-blue-500)] ring-4 ring-[color:var(--color-primary-blue-500)]/20",
+                    isSkipped && "bg-[color:var(--color-neutral-slate-800)] border-[color:var(--color-neutral-slate-500)]",
+                    !isCompleted && !isCurrent && !isSkipped && "bg-[color:var(--color-neutral-slate-900)] border-[color:var(--color-neutral-slate-600)]",
+                    isDisplayed && !isCurrent && "ring-2 ring-[color:var(--color-neutral-slate-500)]/40 border-[color:var(--color-neutral-slate-400)]",
+                    isClickable && !isCurrent && "group-hover:border-[color:var(--color-neutral-slate-400)]"
                   )}
                 >
                   {isCompleted ? (
-                    <Check className="h-4 w-4 text-white" />
+                    <Check className="h-4 w-4 text-[color:var(--color-contrast-light)]" />
                   ) : (
                     <span
                       className={cn(
                         "text-sm font-medium",
-                        isCurrent ? "text-blue-400" : isDisplayed ? "text-slate-200" : isSkipped ? "text-slate-300" : "text-slate-400"
+                        isCurrent ? "text-[color:var(--color-primary-blue-400)]" : isDisplayed ? "text-[color:var(--color-neutral-slate-200)]" : isSkipped ? "text-[color:var(--color-neutral-slate-300)]" : "text-[color:var(--color-neutral-slate-400)]"
                       )}
                     >
                       {index + 1}
@@ -108,16 +109,16 @@ export function Stepper({
                 <span
                   className={cn(
                     "mt-2 text-xs font-medium text-center transition-colors hidden sm:block",
-                    isCompleted && "text-emerald-400",
-                    isCurrent && "text-blue-400",
-                    isDisplayed && !isCurrent && "text-slate-200",
-                    isSkipped && "text-slate-400",
-                    !isCompleted && !isCurrent && !isSkipped && "text-slate-500"
+                    isCompleted && "text-[color:var(--color-success-emerald-400)]",
+                    isCurrent && "text-[color:var(--color-primary-blue-400)]",
+                    isDisplayed && !isCurrent && "text-[color:var(--color-neutral-slate-200)]",
+                    isSkipped && "text-[color:var(--color-neutral-slate-400)]",
+                    !isCompleted && !isCurrent && !isSkipped && "text-[color:var(--color-neutral-slate-500)]"
                   )}
                 >
                   {step.label}
                 </span>
-              </button>
+              </RclButton>
             </li>
           );
         })}
@@ -153,13 +154,13 @@ export function VerticalStepper({ steps, currentStep, onStepClick, className }: 
                   <div
                     className={cn(
                       "h-full transition-colors duration-300",
-                      isCompleted ? "bg-emerald-500" : "bg-slate-700"
+                      isCompleted ? "bg-[color:var(--color-success-emerald-500)]" : "bg-[color:var(--color-neutral-slate-700)]"
                     )}
                   />
                 </div>
               )}
 
-              <button
+              <RclButton
                 type="button"
                 onClick={() => isClickable && onStepClick(index)}
                 disabled={!isClickable}
@@ -173,19 +174,19 @@ export function VerticalStepper({ steps, currentStep, onStepClick, className }: 
                 <span
                   className={cn(
                     "relative z-10 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border-2 transition-all duration-300",
-                    isCompleted && "bg-emerald-500 border-emerald-500",
-                    isCurrent && "bg-slate-900 border-blue-500 ring-4 ring-blue-500/20",
-                    !isCompleted && !isCurrent && "bg-slate-900 border-slate-600",
-                    isClickable && !isCurrent && "group-hover:border-slate-400"
+                    isCompleted && "bg-[color:var(--color-success-emerald-500)] border-[color:var(--color-success-emerald-500)]",
+                    isCurrent && "bg-[color:var(--color-neutral-slate-900)] border-[color:var(--color-primary-blue-500)] ring-4 ring-[color:var(--color-primary-blue-500)]/20",
+                    !isCompleted && !isCurrent && "bg-[color:var(--color-neutral-slate-900)] border-[color:var(--color-neutral-slate-600)]",
+                    isClickable && !isCurrent && "group-hover:border-[color:var(--color-neutral-slate-400)]"
                   )}
                 >
                   {isCompleted ? (
-                    <Check className="h-4 w-4 text-white" />
+                    <Check className="h-4 w-4 text-[color:var(--color-contrast-light)]" />
                   ) : (
                     <span
                       className={cn(
                         "text-sm font-medium",
-                        isCurrent ? "text-blue-400" : "text-slate-400"
+                        isCurrent ? "text-[color:var(--color-primary-blue-400)]" : "text-[color:var(--color-neutral-slate-400)]"
                       )}
                     >
                       {index + 1}
@@ -198,20 +199,20 @@ export function VerticalStepper({ steps, currentStep, onStepClick, className }: 
                   <span
                     className={cn(
                       "text-sm font-medium transition-colors",
-                      isCompleted && "text-emerald-400",
-                      isCurrent && "text-blue-400",
-                      !isCompleted && !isCurrent && "text-slate-500"
+                      isCompleted && "text-[color:var(--color-success-emerald-400)]",
+                      isCurrent && "text-[color:var(--color-primary-blue-400)]",
+                      !isCompleted && !isCurrent && "text-[color:var(--color-neutral-slate-500)]"
                     )}
                   >
                     {step.label}
                   </span>
                   {step.description && (
-                    <p className="mt-0.5 text-xs text-slate-500">
+                    <p className="mt-0.5 text-xs text-[color:var(--color-neutral-slate-500)]">
                       {step.description}
                     </p>
                   )}
                 </div>
-              </button>
+              </RclButton>
             </li>
           );
         })}

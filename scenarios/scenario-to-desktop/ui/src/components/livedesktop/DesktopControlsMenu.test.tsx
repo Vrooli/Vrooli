@@ -98,8 +98,8 @@ describe("DesktopControlsMenu", () => {
     // Offline toggle indicator should be active (emerald dot)
     const offlineButton = screen.getByText("Offline Mode").closest("button");
     expect(offlineButton).toBeInTheDocument();
-    const toggleDot = offlineButton?.querySelector(".bg-emerald-400");
-    expect(toggleDot).toBeInTheDocument();
+    const toggleDot = offlineButton?.querySelector("span.w-3.h-3");
+    expect(toggleDot?.className).toContain("bg-[color:var(--color-success-emerald-400)]");
 
     mockState.activeSession.networkMode = DesktopNetworkMode.NORMAL;
   });

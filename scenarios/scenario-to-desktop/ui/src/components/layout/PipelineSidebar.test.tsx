@@ -11,7 +11,7 @@ import {
 
 const isMobile = vi.hoisted(() => vi.fn(() => false));
 
-vi.mock("../../hooks/useMediaQuery", () => ({ useIsMobile: isMobile }));
+vi.mock("@vrooli/react-component-library/useMediaQuery/1", () => ({ useMediaQuery: isMobile }));
 vi.mock("./SidebarHeader", () => ({
   SidebarHeader: () => <div>pipeline header</div>,
 }));

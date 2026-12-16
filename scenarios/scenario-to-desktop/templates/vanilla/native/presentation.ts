@@ -1,5 +1,6 @@
 import { app, globalShortcut, ipcMain, screen, type BrowserWindow, type IpcMainInvokeEvent, type Rectangle } from 'electron';
 
+import { launchApplication } from './applications';
 import type { WindowState } from '../window-state/types';
 
 export interface PresentationController {
@@ -40,22 +41,26 @@ interface Extension { version: number; module: string; permissions: string[]; ac
 /** One window and one renderer: no reload, navigation or duplicate application state. */
 export function installPresentation(window: BrowserWindow, extension: Extension | null, activationCapture?: ActivationCapture): PresentationController | undefined {
     if (!extension) return;
-    const permissions = extension.version === 3 ? ['window.presentation', 'global-shortcut', 'desktop.context'] : extension.version === 2 ? ['window.presentation', 'global-shortcut'] : ['window.presentation'];
-    if ((extension.version !== 1 && extension.version !== 2 && extension.version !== 3) || extension.module !== 'presentation' ||
+    const permissions = ['window.presentation', 'global-shortcut', 'desktop.context', 'desktop.launch'].slice(0, extension.version);
+    if (![1, 2, 3, 4].includes(extension.version) || extension.module !== 'presentation' ||
         extension.permissions.length !== permissions.length || permissions.some(p => !extension.permissions.includes(p)) ||
         (extension.version === 1 && extension.activation_shortcut !== undefined) ||
         (extension.version >= 2 && (!extension.activation_shortcut || !/^(CommandOrControl|Control|Alt|Super)(\+(Shift|Alt))?\+(Space|[A-Z0-9])$/.test(extension.activation_shortcut)))) {
         throw new Error('unsupported native presentation extension');
     }
-    if (activationCapture && extension.version !== 3) throw new Error('activation capture requires desktop.context permission');
+    if (activationCapture && extension.version < 3) throw new Error('activation capture requires desktop.context permission');
     let trustedDocument: string | null = null;
     const documentIdentity = () => {
         const url = new URL(window.webContents.getURL());
         return url.protocol === 'file:' ? `${url.origin}${url.pathname}` : url.origin;
     };
+    let pendingShortcutUntil = 0;
     window.webContents.on('did-finish-load', () => {
         if (trustedDocument === null) trustedDocument = documentIdentity();
-        if (documentIdentity() === trustedDocument) window.webContents.send('native:presentation:ready');
+        if (documentIdentity() !== trustedDocument) return;
+        window.webContents.send('native:presentation:ready');
+        if (pendingShortcutUntil > Date.now()) activate();
+        pendingShortcutUntil = 0;
     });
     let activationAbort: AbortController | undefined;
     let activationContext: ActivationReference | undefined;
@@ -131,6 +136,24 @@ export function installPresentation(window: BrowserWindow, extension: Extension 
         publish();
         return snapshot();
     };
+    if (extension.version === 4) {
+        let launching = false;
+        ipcMain.handle('native:presentation:launch', async (event, name: unknown) => {
+            authorized(event);
+            if (launching || quitting || !window.isFocused() || typeof name !== 'string' ||
+                name.length > 96 || !/^[\p{L}\p{N}]+$/u.test(name) ||
+                name !== name.normalize('NFKC').toLowerCase()) return 'unavailable';
+            launching = true;
+            try {
+                return await launchApplication(name);
+            } catch {
+                // An OS handoff may already have happened. Never try a second launch.
+                return 'uncertain';
+            } finally {
+                launching = false;
+            }
+        });
+    }
     ipcMain.handle('native:presentation:get', event => { authorized(event); return snapshot(); });
     let previewRead: Promise<ActivationImagePreview> | undefined;
     ipcMain.handle('native:presentation:read-context-image', async event => {
@@ -158,7 +181,7 @@ export function installPresentation(window: BrowserWindow, extension: Extension 
         return snapshot();
     });
     ipcMain.handle('native:presentation:set', (event, requested: unknown) => { authorized(event); cancelActivation(); return applyMode(requested); });
-    const reveal = (requested: 'expanded' | 'palette' | 'pill') => {
+    const reveal = (requested: 'expanded' | 'palette' | 'pill', shortcut = false) => {
         cancelActivation();
         if (window.isDestroyed() || trustedDocument === null || documentIdentity() !== trustedDocument) return;
         if (window.isMinimized()) window.restore();
@@ -167,6 +190,10 @@ export function installPresentation(window: BrowserWindow, extension: Extension 
         window.show();
         window.focus();
         publish();
+        // An explicit press is distinct from a tray reveal or a snapshot replay.
+        if (shortcut && !window.isDestroyed() && documentIdentity() === trustedDocument) {
+            window.webContents.send('native:presentation:activated');
+        }
     };
     const requestQuit = () => {
         if (quitting || !quitGuard) return true;
@@ -190,8 +217,13 @@ export function installPresentation(window: BrowserWindow, extension: Extension 
         return snapshot();
     });
     const activate = () => {
-        if (!activationCapture) { reveal('palette'); return; }
-        if (quitting || window.isDestroyed() || trustedDocument === null || documentIdentity() !== trustedDocument) return;
+        if (quitting || window.isDestroyed()) return;
+        if (trustedDocument === null) {
+            pendingShortcutUntil = Date.now() + 5000;
+            return;
+        }
+        if (!activationCapture) { reveal('palette', true); return; }
+        if (documentIdentity() !== trustedDocument) return;
         if (activationAbort) return; // Repeated shortcut presses share one capture.
         const abort = new AbortController(); activationAbort = abort;
         activationContext = undefined; activationStatus = 'capturing'; revision++; publish();
@@ -218,7 +250,7 @@ export function installPresentation(window: BrowserWindow, extension: Extension 
                 if (activationAbort === abort) {
                     cancelActivation();
                     revision++;
-                    reveal('palette');
+                    reveal('palette', true);
                 }
             }
         })();
@@ -263,6 +295,7 @@ export function installPresentation(window: BrowserWindow, extension: Extension 
         cancelActivation();
         activationContext = undefined;
         if (shortcutStatus === 'registered') globalShortcut.unregister(accelerator);
+        if (extension.version === 4) ipcMain.removeHandler('native:presentation:launch');
         ipcMain.removeHandler('native:presentation:shortcut');
         ipcMain.removeHandler('native:presentation:get');
         ipcMain.removeHandler('native:presentation:dismiss-context');

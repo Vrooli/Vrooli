@@ -53,6 +53,9 @@ type BuildInputs struct {
 	LeaseTTL time.Duration
 	// Now is the clock; defaults to time.Now.
 	Now func() time.Time
+	// SourceSnapshot overrides the default working-tree identity when the caller
+	// has prepared and verified an isolated immutable source checkout.
+	SourceSnapshot string
 }
 
 func (in *BuildInputs) normalize() error {
@@ -325,7 +328,13 @@ func buildInputsRecord(ctx context.Context, in BuildInputs, manifest cloudreleas
 	if repro.NativeCLI != domain.ReproducibilityReproducible {
 		limitations = append(limitations, "native_cli reproducibility: "+repro.NativeCLI+": "+repro.Reason)
 	}
-	limitations = append(limitations, "the builder reads the working tree in place; no isolated source snapshot is claimed")
+	snapshot := in.SourceSnapshot
+	if snapshot == "" {
+		snapshot = domain.ReleaseSnapshotWorkingTree
+	}
+	if snapshot == domain.ReleaseSnapshotWorkingTree {
+		limitations = append(limitations, "the builder reads the working tree in place; no isolated source snapshot is claimed")
+	}
 	if provenance.Policy == cloudrelease.PolicyDevelopmentLocalUnsigned {
 		limitations = append(limitations, "release manifest is unsigned under development-local trust; production verification will refuse it")
 	}
@@ -337,7 +346,7 @@ func buildInputsRecord(ctx context.Context, in BuildInputs, manifest cloudreleas
 		BuiltAt:       now.Format(time.RFC3339Nano),
 		Builder:       domain.ReleaseBuilder{Identity: in.Builder, Node: owner.Node, User: owner.User},
 		Source: domain.ReleaseSource{
-			Commit: commit, Dirty: dirty, DirtyPaths: dirtyPaths, Snapshot: domain.ReleaseSnapshotWorkingTree,
+			Commit: commit, Dirty: dirty, DirtyPaths: dirtyPaths, Snapshot: snapshot,
 			ContentManifestSHA256: bundle.ContentManifestDigest(content), FileCount: len(content),
 			IncludeRoots: append([]string{}, spec.IncludeRoots...), Excludes: append([]string{}, spec.Excludes...),
 		},

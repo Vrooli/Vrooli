@@ -136,6 +136,16 @@ func measurePnpmStage(ctx context.Context, s *JSStage, r Resolution) error {
 			return fmt.Errorf("the resolved lock adds %s with a resolution (%s) that cannot be sized for disk admission; install a published registry release instead", key, describePnpmResolution(res))
 		}
 	}
+	if s.LocalPackage != nil && localPackageLocked(previous, s.LocalPackage) {
+		size, err := localPnpmPackageSize(s.LocalPackage.sourceRoot)
+		if err != nil {
+			return fmt.Errorf("size changed local package %s: %w", s.LocalPackage.name, err)
+		}
+		if localBytes, err = addBoundedBytes(localBytes, size, DiskJobPlanningCeilingBytes); err != nil {
+			return fmt.Errorf("changed local package exceeds the bounded size: %w", err)
+		}
+		s.Measured.PackageCount++
+	}
 	if len(jobs) > 0 {
 		if sizer, err = newRegistrySizer(); err != nil {
 			return err
@@ -177,6 +187,16 @@ func measurePnpmStage(ctx context.Context, s *JSStage, r Resolution) error {
 		}
 	}
 	return s.finishMeasurement(s.Measured.PackageCount+len(jobs), total)
+}
+
+func localPackageLocked(previous map[string]pnpmLockPackage, local *localPackageProjection) bool {
+	for key := range previous {
+		name, spec, ok := splitPnpmPackageKey(key)
+		if ok && name == local.name && strings.SplitN(spec, "(", 2)[0] == local.spec {
+			return true
+		}
+	}
+	return false
 }
 
 // finishMeasurement records sized packages, the allowance for writing

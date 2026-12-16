@@ -9,7 +9,7 @@ import {
   type RouteObject
 } from "react-router-dom";
 
-import { Card, CardContent } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent } from "@vrooli/react-component-library/Card/1";
 import { AppShell } from "../layout/AppShell";
 import {
   type AppRoute,

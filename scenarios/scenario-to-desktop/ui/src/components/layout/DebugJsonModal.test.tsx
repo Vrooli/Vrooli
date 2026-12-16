@@ -54,15 +54,9 @@ describe("DebugJsonModal", () => {
     const onClose = vi.fn();
     renderWithProviders(<DebugJsonModal open onClose={onClose} />);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Close pipeline store debug" }),
-    );
+    fireEvent.click(screen.getByTestId("overlays.responsive-dialog.close"));
     expect(onClose).toHaveBeenCalledOnce();
-    const backdrop = screen
-      .getByText("Pipeline Store Debug")
-      .closest("div.fixed");
-    if (!backdrop) throw new Error("debug backdrop is not mounted");
-    fireEvent.click(backdrop);
+    fireEvent.click(screen.getByTestId("overlays.responsive-dialog.backdrop"));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

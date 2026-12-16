@@ -10,12 +10,12 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
+	vroolicli "github.com/vrooli/vrooli-cli-go"
 	healthv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-dependency-analyzer/v1/dependency_health"
 )
 
@@ -129,25 +129,17 @@ func evidenceSource(runtimeVerified bool) string {
 func fetchRuntimeRegistryDescription(ctx context.Context, scenario string) ([]byte, error) {
 	statusCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(statusCtx, "vrooli", "scenario", "status", scenario, "--json").Output()
+	status, err := vroolicli.New().ScenarioStatus(statusCtx, scenario)
 	if err != nil {
 		return nil, err
 	}
-	var payload struct {
-		Scenario struct {
-			Ports []struct {
-				Key  string `json:"key"`
-				Port int    `json:"port"`
-			} `json:"ports"`
-		} `json:"scenario"`
+	if !status.GetSuccess() || status.GetScenario() == nil {
+		return nil, fmt.Errorf("scenario %q status is unavailable", scenario)
 	}
-	if err := json.Unmarshal(out, &payload); err != nil {
-		return nil, err
-	}
-	var apiPort int
-	for _, port := range payload.Scenario.Ports {
-		if strings.EqualFold(port.Key, "API_PORT") {
-			apiPort = port.Port
+	var apiPort int32
+	for key, port := range status.GetScenario().GetPorts() {
+		if strings.EqualFold(key, "API_PORT") {
+			apiPort = port
 			break
 		}
 	}

@@ -38,7 +38,7 @@ omit the `enabled` field, and none sets it to false.
 | `vrooli-bridge` | omitted | yes | `must_start` | Device and node reach plane: fleet registry, per-node scopes, allowlisted dispatch, and durable runs for remote Android targets. | Remote targets report unavailable carrying the reach reason and are never silently omitted from inventory. The local emulator target remains usable. |
 | `deployment-manager` | omitted | yes | `must_start` | Consumes this ramp's reference-only common.v1.TargetVerdict and owns the cross-ramp release gate. | The local gate still computes and evidence is retained; verdict emission retries. Evidence is never discarded because the consumer is down. |
 | `browser-automation-studio` | omitted | yes | `must_start` | Executes a scenario's own named web-content flows against the generated app's WebView, so an author writes a flow once and it replays on Android unchanged. | Web-content chapters report unavailable; native shell chapters still execute and the run reports partial honestly rather than passing. |
-| `backdrop-studio` | omitted | yes | `must_start` | Provides the typed backdrop composition contract used by the Android journey adapter for scenario-owned web-content flows. | Journey web-content chapters report unavailable with the missing backdrop capability; the ramp never silently replaces the typed client. |
+| `graphics-studio` | omitted | yes | `must_start` | Provides the typed backdrop composition contract used by the Android journey adapter for scenario-owned web-content flows. | Journey web-content chapters report unavailable with the missing backdrop capability; the ramp never silently replaces the typed client. |
 | `secrets-manager` | omitted | yes | `must_start` | Holds the upload signing key by reference so no key material exists in this repository, in a generated project, or in evidence. | Builds requiring a signed artifact report unavailable naming the signing rung. The ramp never generates an ad-hoc local key as a fallback. |
 | `hello-mobile` | omitted | no | `try_start` | Conformance fixture. The ramp must be provable end to end without depending on any product scenario's correctness. | The ramp's own conformance proof cannot run. Product scenario deliveries are unaffected. |
 | `scenario-to-desktop` | omitted | no | `try_start` | Compile-time shared target-verdict domain contract used by the release matrix; the Android ramp does not call the desktop scenario at runtime. | The local release matrix cannot compile until the shared desktop-domain package is available; no desktop process is required at runtime. |
@@ -46,15 +46,15 @@ omit the `enabled` field, and none sets it to false.
 ## Backdrop listing assets
 
 This scenario owns journey capture and the Play submission relationship. For
-imagery, it supplies a captured screenshot and a Backdrop Studio surface id to
-`ComposeDeviceFrame`; Backdrop Studio returns PNG bytes at the surface's exact
+imagery, it supplies a captured screenshot and a Graphics Studio surface id to
+`ComposeDeviceFrame`; Graphics Studio returns PNG bytes at the surface's exact
 geometry plus the reserved device-frame region. This client never captures
 screenshots and never reimplements treatment or surface rules. Publishing stays
 owned by the existing listing pipeline.
 
 | Input | Contract |
 |---|---|
-| `surface_id` | Backdrop Studio surface identifier, such as `play_phone_screenshot`. |
+| `surface_id` | Graphics Studio surface identifier, such as `play_phone_screenshot`. |
 | `screenshot_png` | Screenshot captured by this scenario's journey/device seam. |
 | `arrangement` | `device_center`, `caption_above_device`, `caption_below_device`, or `caption_only`. |
 | Output | Composed PNG, exact `width`/`height`, and an occlusion region. |

@@ -71,6 +71,15 @@ export interface UseSigningPageReturn {
   // Key generation
   keygenMessage: string | undefined;
   keygenPending: boolean;
+  keyForm: { name: string; email: string; logicalId: string } | null;
+  setKeyForm: (value: { name: string; email: string; logicalId: string } | null) => void;
+  requestGenerateKey: () => void;
+  confirmRotate: boolean;
+  setConfirmRotate: (value: boolean) => void;
+  submitGenerateKey: (force?: boolean) => Promise<void>;
+  confirmDelete: boolean;
+  setConfirmDelete: (value: boolean) => void;
+  confirmDeleteConfig: () => void;
 
   // Validation
   validationResult: SigningValidationResult | undefined;
@@ -88,7 +97,7 @@ export interface UseSigningPageReturn {
   handleSave: () => void;
   handleValidate: () => void;
   handleDelete: () => void;
-  handleGenerateKey: () => Promise<void>;
+  handleGenerateKey: () => void;
   applyCertificate: (cert: DiscoveredCertificate) => void;
   refetchConfig: () => void;
   refetchReadiness: () => void;
@@ -113,6 +122,9 @@ export function useSigningPage(
   const [discoverPlatform, setDiscoverPlatform] =
     useState<SigningPlatform>("windows");
   const [discovered, setDiscovered] = useState<DiscoveredCertificate[]>([]);
+  const [keyForm, setKeyForm] = useState<{ name: string; email: string; logicalId: string } | null>(null);
+  const [confirmRotate, setConfirmRotate] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [keygenMessage, setKeygenMessage] = useState<string | undefined>();
 
   // ========== Queries ==========
@@ -316,56 +328,37 @@ export function useSigningPage(
     setHasUnsavedChanges(true);
   }, []);
 
-  const handleGenerateKey = useCallback(async () => {
+  const handleGenerateKey = useCallback(() => {
     if (!selectedScenario) return;
     const currentLogicalId = localConfig.linux?.managed_key?.logical_id;
-    const name =
-      typeof window !== "undefined"
-        ? window.prompt("Name for GPG UID (required)", selectedScenario)
-        : "";
-    if (name === null) return;
-    const email =
-      typeof window !== "undefined"
-        ? window.prompt("Email for GPG UID (optional)", "")
-        : "";
-    if (email === null) return;
-    const logicalId =
-      typeof window !== "undefined"
-        ? window.prompt(
-            "Shared credential identity (optional; blank keeps a key private to this scenario)",
-            currentLogicalId ?? "",
-          )
-        : "";
-    if (logicalId === null) return;
-    const rotate =
-      typeof window !== "undefined" &&
-      currentLogicalId !== undefined &&
-      currentLogicalId === (logicalId || undefined)
-        ? window.confirm(
-            "Rotate the existing key at this identity? Other scenarios sharing it must re-run generate-key afterward.",
-          )
-        : false;
+    setKeyForm({ name: selectedScenario, email: "", logicalId: currentLogicalId ?? "" });
+  }, [selectedScenario, localConfig]);
 
+  const submitGenerateKey = useCallback(async (force = false) => {
+    if (!keyForm) return;
     try {
       await generateKeyMutation.mutateAsync({
-        name: name || undefined,
-        email: email || undefined,
+        name: keyForm.name || undefined,
+        email: keyForm.email || undefined,
         expiry: "1y",
-        logical_id: logicalId || undefined,
-        force: rotate,
+        logical_id: keyForm.logicalId || undefined,
+        force,
       });
+      setKeyForm(null);
+      setConfirmRotate(false);
       await refetchConfig();
       await refetchReadiness();
     } catch (err) {
       console.error(err);
     }
-  }, [
-    selectedScenario,
-    localConfig,
-    generateKeyMutation,
-    refetchConfig,
-    refetchReadiness,
-  ]);
+  }, [keyForm, generateKeyMutation, refetchConfig, refetchReadiness]);
+
+  const requestGenerateKey = useCallback(() => {
+    if (!keyForm?.name.trim()) return;
+    const currentLogicalId = localConfig.linux?.managed_key?.logical_id;
+    if (currentLogicalId && currentLogicalId === (keyForm.logicalId || undefined)) setConfirmRotate(true);
+    else void submitGenerateKey(false);
+  }, [keyForm, localConfig, submitGenerateKey]);
 
   const applyCertificate = useCallback(
     (cert: DiscoveredCertificate) => {
@@ -386,11 +379,7 @@ export function useSigningPage(
   }, [validateMutation]);
 
   const handleDelete = useCallback(() => {
-    if (
-      confirm("Are you sure you want to delete this signing configuration?")
-    ) {
-      deleteMutation.mutate();
-    }
+    setConfirmDelete(true);
   }, [deleteMutation]);
 
   // ========== Return ==========
@@ -449,6 +438,15 @@ export function useSigningPage(
     handleValidate,
     handleDelete,
     handleGenerateKey,
+    keyForm,
+    setKeyForm,
+    requestGenerateKey,
+    confirmRotate,
+    setConfirmRotate,
+    submitGenerateKey,
+    confirmDelete,
+    setConfirmDelete,
+    confirmDeleteConfig: () => { deleteMutation.mutate(); setConfirmDelete(false); },
     applyCertificate,
     refetchConfig: () => {
       void refetchConfig();

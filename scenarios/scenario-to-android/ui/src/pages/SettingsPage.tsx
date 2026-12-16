@@ -74,7 +74,7 @@ export function SettingsPage() {
 
       <p role="note" data-testid={selectors.settingsPage.signingIdentity}>{danglingSigningReference ? "Signing identity: unresolved secret reference" : "Signing identity: vrooli/scenario-to-android/android-upload-signing-key"}</p>
       <p role="note" data-testid={selectors.settingsPage.defaultTransport}>Default transport: local host</p>
-      <button type="button" className="min-h-11" data-testid={selectors.settingsPage.localeControl}>Locale control</button>
+      <Button type="button" data-testid={selectors.settingsPage.localeControl}>Locale control</Button>
       </div>
     </section>
   );

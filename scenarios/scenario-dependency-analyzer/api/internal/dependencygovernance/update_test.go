@@ -350,13 +350,12 @@ func TestAdmissionIsAMetadataJobOnlyWhenApplyWritesInputsAlone(t *testing.T) {
 		inputsOnly bool // the planner says apply downloads nothing and writes no package store
 		peak       int64
 		wantClass  string
-		wantFloor  int64
 	}{
-		{"a lock-only or link-skipped JavaScript apply", true, 4 << 20, capacity.DiskJobClassMetadata, 0},
-		{"a Go install whose modules are cached or first-party", true, 20 << 20, capacity.DiskJobClassMetadata, 0},
-		{"an apply that links node_modules", false, 300 << 20, "", installgateway.DiskJobFloorBytes},
-		{"a small apply that still fetches", false, 4 << 20, "", installgateway.DiskJobFloorBytes},
-		{"an inputs-only plan whose size is somehow large", true, capacity.DiskJobMetadataMaxPeakBytes + 1, "", installgateway.DiskJobFloorBytes},
+		{"a lock-only or link-skipped JavaScript apply", true, 4 << 20, capacity.DiskJobClassMetadata},
+		{"a Go install whose modules are cached or first-party", true, 20 << 20, capacity.DiskJobClassMetadata},
+		{"an apply that links node_modules", false, 300 << 20, ""},
+		{"a small apply that still fetches", false, 4 << 20, ""},
+		{"an inputs-only plan whose size is somehow large", true, capacity.DiskJobMetadataMaxPeakBytes + 1, ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			broker := &testDiskJobBroker{}
@@ -374,8 +373,10 @@ func TestAdmissionIsAMetadataJobOnlyWhenApplyWritesInputsAlone(t *testing.T) {
 			if _, err := plan.reserve(context.Background(), broker); err != nil {
 				t.Fatal(err)
 			}
-			if got := broker.requests[0]; got.Class != test.wantClass || got.FloorBytes != test.wantFloor {
-				t.Fatalf("reserved class %q floor %d, want %q and %d", got.Class, got.FloorBytes, test.wantClass, test.wantFloor)
+			// The capacity owner holds the job to the host or metadata floor;
+			// the gateway never names one.
+			if got := broker.requests[0]; got.Class != test.wantClass || got.FloorBytes != 0 {
+				t.Fatalf("reserved class %q floor %d, want %q and no named floor", got.Class, got.FloorBytes, test.wantClass)
 			}
 			if metadata := strings.Contains(plan.summary(), "metadata job"); metadata != (test.wantClass != "") {
 				t.Fatalf("the preview must say a metadata job exactly when one will be reserved: %s", plan.summary())

@@ -23,7 +23,10 @@ export function NodeTooltip({ hover }: NodeTooltipProps) {
   return (
     <div
       className="pointer-events-none absolute z-20 min-w-[220px] rounded-lg border border-border/40 bg-background/80 p-4 text-sm shadow-xl shadow-black/20 backdrop-blur"
-      style={{ left: position.x, top: position.y }}
+      style={{
+        left: String(position.x) + "px",
+        top: String(position.y) + "px",
+      }}
     >
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {node.type}
@@ -58,7 +61,10 @@ export function EdgeTooltip({ hover }: EdgeTooltipProps) {
   return (
     <div
       className="pointer-events-none absolute z-20 min-w-[240px] rounded-lg border border-border/40 bg-background/90 p-4 text-xs shadow-2xl shadow-black/40 backdrop-blur"
-      style={{ left: position.x, top: position.y }}
+      style={{
+        left: String(position.x) + "px",
+        top: String(position.y) + "px",
+      }}
     >
       <p className="font-semibold text-foreground">{edge.label || edge.type}</p>
       <p className="mt-1 text-[11px] uppercase tracking-widest text-muted-foreground">

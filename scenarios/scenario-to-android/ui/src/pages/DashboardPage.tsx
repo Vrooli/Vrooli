@@ -1,10 +1,11 @@
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { HealthCard } from "../features/health/HealthCard";
 import { useTranslation } from "../i18n";
 import { DeliveryOverview } from "../features/delivery/ExperienceSurfaces";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 /**
  * Dashboard / home page. Composes the health card plus stat placeholders.
  * Replace the cards with real surfaces when the scenario grows them.
@@ -29,7 +30,7 @@ export function DashboardPage() {
         <span role="status" data-testid={selectors.delivery.readinessSummary}>release readiness: unknown</span>
         <span role="note" data-testid={selectors.delivery.executingNode}>executing node: local host</span>
         <span role="status" data-testid={selectors.delivery.rowPromotability}>evidence grade: semantic</span>
-        <button type="button" className="min-h-11" data-testid={selectors.delivery.generateProject}>Generate project</button>
+        <Button type="button" data-testid={selectors.delivery.generateProject}>Generate project</Button>
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <HealthCard />

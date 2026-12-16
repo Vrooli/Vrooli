@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -210,9 +211,9 @@ func TestJ13_TarballContainsGatewayCode(t *testing.T) {
 	}
 }
 
-func TestJ13_OllamaAndRouterResourcesNotPulled(t *testing.T) {
+func TestJ13_OptionalProviderClientsNotPulled(t *testing.T) {
 	f := hostedBundle(t)
-	for _, id := range []string{"ollama", "ollaya", "openrouter", "orcarouter", "abliteration"} {
+	for _, id := range []string{"abliteration", "ollama", "ollaya", "openrouter", "orcarouter", "prose", "subq"} {
 		for _, component := range f.closure.Components {
 			if component.Kind == domain.ClosureKindResource && component.ID == id {
 				t.Errorf("excluded resource %s in closure", id)
@@ -339,5 +340,9 @@ func compileHostedFixture(t *testing.T, f hostedBundleFixture, m domain.CloudMan
 			satisfied = append(satisfied, secret.ID)
 		}
 	}
-	return vps.CompilePlan(context.Background(), vps.PlanRequest{Manifest: m, Closure: &f.closure, BundlePath: f.artifact.Path, Observations: execplan.Observations{SatisfiedInputs: satisfied}})
+	plan, err := vps.CompilePlan(context.Background(), vps.PlanRequest{Manifest: m, Closure: &f.closure, BundlePath: f.artifact.Path, Observations: execplan.Observations{SatisfiedInputs: satisfied}})
+	if err != nil && len(f.closure.Unsupported) > 0 {
+		return nil, fmt.Errorf("%w; unresolved closure components: %+v", err, f.closure.Unsupported)
+	}
+	return plan, err
 }

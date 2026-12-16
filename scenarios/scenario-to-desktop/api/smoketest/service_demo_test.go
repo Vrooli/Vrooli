@@ -129,6 +129,9 @@ func TestService_DemoLaunch_RunsAfterPassedTest(t *testing.T) {
 	}
 
 	for _, call := range executor.ExecuteCalls {
+		if runtime.GOOS == "linux" && (!slices.Contains(call.Args, "--ozone-platform=x11") || !slices.Contains(call.Env, "WAYLAND_DISPLAY=")) {
+			t.Fatal("managed recording must keep both launches on the capture X server")
+		}
 		if runtime.GOOS == "linux" && !slices.Contains(call.Env, "TMPDIR="+userData) {
 			t.Errorf("launch temporary directory is not job-owned: %v", call.Env)
 		}

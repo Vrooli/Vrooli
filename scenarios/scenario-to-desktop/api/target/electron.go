@@ -4,6 +4,7 @@
 package target
 
 import (
+	"encoding/base64"
 	"fmt"
 	"net"
 	"net/url"
@@ -29,7 +30,10 @@ type ElectronLaunchOptions struct {
 	ProfileID        string
 	IsolationLeaseID string
 	BundledRuntime   bool
-	OfflineNetwork   bool
+	// ForceX11 pins Linux validation launches to the supplied X11 display. It
+	// is useful for Xvfb runs on hosts that also expose a Wayland session.
+	ForceX11       bool
+	OfflineNetwork bool
 	// OfflineDataRoot optionally assigns the private root used by one offline
 	// validation session. It must not exist yet; the target creates and owns it.
 	// This lets fixtures point app data at a known private path before launch.
@@ -47,6 +51,9 @@ type ElectronLaunchOptions struct {
 	// Service inside the offline target. It is intended for synthetic fixture
 	// credentials only; the host user bus and keyring are masked from the app.
 	PrivateSecretService bool
+	// TrustedCertificateSPKI permits exact certificate public-key pins for
+	// synthetic HTTPS fixtures. It never disables certificate validation.
+	TrustedCertificateSPKI []string
 }
 
 // OfflineLoopbackUpstream is an explicitly allowlisted test service that a
@@ -147,6 +154,12 @@ func BuildElectronLaunchArguments(opts ElectronLaunchOptions) ([]string, map[str
 			return nil, nil, fmt.Errorf("electron validation %s is required", item.name)
 		}
 	}
+	for _, pin := range opts.TrustedCertificateSPKI {
+		decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(pin))
+		if err != nil || len(decoded) != 32 {
+			return nil, nil, fmt.Errorf("electron test certificate SPKI pin must be base64-encoded SHA-256")
+		}
+	}
 
 	args := []string{
 		"--remote-debugging-address=127.0.0.1",
@@ -160,6 +173,16 @@ func BuildElectronLaunchArguments(opts ElectronLaunchOptions) ([]string, map[str
 	// select Chromium's supported unsandboxed mode for this launch seam.
 	if runtime.GOOS == "linux" {
 		args = append(args, "--no-sandbox")
+		if opts.ForceX11 {
+			args = append(args, "--ozone-platform=x11")
+		}
+	}
+	if len(opts.TrustedCertificateSPKI) > 0 {
+		pins := make([]string, 0, len(opts.TrustedCertificateSPKI))
+		for _, pin := range opts.TrustedCertificateSPKI {
+			pins = append(pins, strings.TrimSpace(pin))
+		}
+		args = append(args, "--ignore-certificate-errors-spki-list="+strings.Join(pins, ","))
 	}
 	env := map[string]string{
 		"VROOLI_VALIDATION_CONTEXT_ID":      opts.ContextID,

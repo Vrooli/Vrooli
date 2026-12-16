@@ -20,12 +20,13 @@ class FakeBindingError(Exception):
 class FakeProgram:
     BindingError = FakeBindingError
 
-    def __init__(self):
+    def __init__(self, input_values=None):
+        self.input_values = input_values or {}
         self.envelope_value = None
         self.states = None
 
     def inputs(self):
-        return {}
+        return self.input_values
 
     def envelope(self, name, version):
         self.envelope_value = {"name": name, "version": version, "status": "running", "errors": [], "evidence": [], "signals": {}}
@@ -87,14 +88,31 @@ class FakeS2C:
         self.qemu = qemu
 
 
-def load_program():
-    fake_program = FakeProgram()
+def load_program(input_values=None):
+    fake_program = FakeProgram(input_values)
     scope = {"program": fake_program, "scenario_to_cloud": None, "validate": lambda *_args, **_kwargs: None}
     exec(compile(PROGRAM_SOURCE.read_text(), str(PROGRAM_SOURCE), "exec"), scope)
     return scope, fake_program
 
 
 class QEMUCleanupProgramTests(unittest.TestCase):
+    def test_missing_authorization_refuses_before_any_target_binding(self):
+        scope, program = load_program({
+            "request_id": "qemu-no-auth-test",
+            "release_ref": "sha256:" + "a" * 64,
+            "target_ref": "compute-manager:fixture-1",
+            "environment_ref": "fixture:staging",
+            "workload_ref": "lpbs:rehearsal",
+        })
+
+        self.assertEqual(scope["step_validate"](), "report")
+        self.assertEqual(program.envelope_value["status"], "refused")
+        self.assertEqual(program.envelope_value["errors"][0]["class"], "no_authorization")
+        self.assertEqual(program.envelope_value["errors"][0]["where"], "validate")
+        self.assertEqual(program.envelope_value["evidence"], [])
+        self.assertEqual(program.envelope_value["signals"]["standing"], "refused")
+        self.assertIsNone(scope["scenario_to_cloud"])
+
     def prepare_owned(self, qemu, *, provider="local-qemu", region="local"):
         scope, program = load_program()
         scope["scenario_to_cloud"] = FakeS2C(qemu)

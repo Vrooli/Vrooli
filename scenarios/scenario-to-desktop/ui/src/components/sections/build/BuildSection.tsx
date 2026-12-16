@@ -33,7 +33,7 @@ import {
   selectIsBusy,
   selectIsSubmitting,
 } from "../../../store";
-import { Button } from "../../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { formatStageName } from "../../../lib/status-display";
 import { selectors } from "../../../consts/selectors";
 import {
@@ -167,22 +167,20 @@ export const BuildSection = forwardRef<HTMLDivElement, BuildSectionProps>(
                 {/* Progress bar when pipeline is running */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-blue-400 flex items-center gap-1.5">
+                    <span className="text-app-primary flex items-center gap-1.5">
                       <Loader2 className="h-3 w-3 animate-spin" />
                       {currentStage
                         ? `Running ${formatStageName(currentStage)} stage...`
                         : "Starting pipeline..."}
                     </span>
-                    <span className="text-slate-400">
+                    <span className="text-app-muted-foreground">
                       {String(progressPercent)}%
                     </span>
                   </div>
-                  <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+                  <div className="h-2 w-full rounded-full bg-app-surface-muted overflow-hidden">
                     <div
-                      className="h-full bg-blue-500 transition-all duration-500 ease-out rounded-full"
-                      style={{
-                        width: `${String(Math.max(progressPercent, 2))}%`,
-                      }}
+                      className="h-full bg-[color:var(--color-primary-blue-500)] transition-all duration-500 ease-out rounded-full"
+                      style={{ width: `${String(Math.max(progressPercent, 2))}%` }}
                     />
                   </div>
                 </div>
@@ -192,8 +190,8 @@ export const BuildSection = forwardRef<HTMLDivElement, BuildSectionProps>(
                   type="button"
                   variant="outline"
                   onClick={handleCancel}
-                  className="w-full border-red-800/60 text-red-300 hover:bg-red-950/30 hover:text-red-200"
-                >
+                  className="w-full border-[color:var(--color-danger-red-800)]/60 text-[color:var(--color-danger-red-300)] hover:bg-[color:var(--color-danger-red-950)]/30 hover:text-[color:var(--color-danger-red-200)]"
+                 shape="square">
                   <Square className="mr-2 h-3.5 w-3.5" />
                   Cancel Build
                 </Button>
@@ -206,7 +204,7 @@ export const BuildSection = forwardRef<HTMLDivElement, BuildSectionProps>(
                 className="w-full"
                 disabled={isBusy}
                 data-testid={selectors.generator.buildStart}
-              >
+               shape="square">
                 {isSubmitting ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -222,8 +220,8 @@ export const BuildSection = forwardRef<HTMLDivElement, BuildSectionProps>(
 
             {/* Inline mutation error */}
             {mutationError && !isRunning && (
-              <div className="flex items-start gap-2 rounded-lg border border-red-800/60 bg-red-950/30 p-3 text-sm text-red-300">
-                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-red-400" />
+              <div className="flex items-start gap-2 rounded-lg border border-[color:var(--color-danger-red-800)]/60 bg-[color:var(--color-danger-red-950)]/30 p-3 text-sm text-[color:var(--color-danger-red-300)]">
+                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-app-danger" />
                 <div>
                   <strong>Error:</strong> {mutationError}
                 </div>
@@ -237,7 +235,7 @@ export const BuildSection = forwardRef<HTMLDivElement, BuildSectionProps>(
           <div className="space-y-3">
             {outputPath && (
               <StageDetailCard icon={FolderOpen} label="Output Path">
-                <code className="text-xs text-slate-300 font-mono break-all">
+                <code className="text-xs text-[color:var(--color-neutral-slate-300)] font-mono break-all">
                   {outputPath}
                 </code>
               </StageDetailCard>
@@ -245,8 +243,8 @@ export const BuildSection = forwardRef<HTMLDivElement, BuildSectionProps>(
 
             {/* Build artifacts */}
             {artifactEntries.length > 0 && (
-              <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
-                <p className="text-xs text-slate-400 mb-2">Built Artifacts</p>
+              <div className="rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/50 p-3">
+                <p className="text-xs text-app-muted-foreground mb-2">Built Artifacts</p>
                 <div className="space-y-2">
                   {artifactEntries.map(([platform, path]) => {
                     const PlatformIcon =
@@ -254,15 +252,15 @@ export const BuildSection = forwardRef<HTMLDivElement, BuildSectionProps>(
                     return (
                       <div
                         key={platform}
-                        className="flex items-center justify-between rounded-md border border-slate-700 bg-slate-900/50 p-2"
+                        className="flex items-center justify-between rounded-md border border-app-border bg-app-surface/50 p-2"
                       >
                         <div className="flex items-center gap-2">
-                          <PlatformIcon className="h-4 w-4 text-slate-400" />
-                          <span className="text-sm text-slate-300">
+                          <PlatformIcon className="h-4 w-4 text-app-muted-foreground" />
+                          <span className="text-sm text-[color:var(--color-neutral-slate-300)]">
                             {platform}
                           </span>
                         </div>
-                        <code className="text-xs text-slate-400 font-mono truncate max-w-[200px]">
+                        <code className="text-xs text-app-muted-foreground font-mono truncate max-w-[200px]">
                           {path.split("/").pop()}
                         </code>
                       </div>

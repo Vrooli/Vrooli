@@ -13,16 +13,17 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/discovery"
+	actor "github.com/vrooli/api-core/identity"
 	instancev1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance"
 	instancev1connect "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance/instance_v1connect"
 	"scenario-to-cloud/identity"
 )
 
 const (
-	ScenarioName  = "compute-manager"
-	QEMUProvider  = "local-qemu"
-	QEMURequester = "scenario-to-cloud:qemu-certification"
+	ScenarioName = "compute-manager"
+	QEMUProvider = "local-qemu"
 )
 
 // URLResolver resolves the current scenario URL on every call. This keeps
@@ -35,10 +36,7 @@ type Client struct {
 	ResolveURL URLResolver
 }
 
-// New creates a client that uses the canonical discovery resolver. Compute
-// Manager's current Connect instance service does not require a service token;
-// if that transport contract changes, auth must be wired through credential
-// authority rather than an environment variable or caller-supplied secret.
+// New resolves Compute Manager through scenario discovery.
 func New() *Client {
 	return NewWithResolver(&http.Client{}, func(ctx context.Context) (string, error) {
 		return discovery.ResolveScenarioURLDefault(ctx, ScenarioName)
@@ -72,6 +70,13 @@ func (c *Client) instanceService(ctx context.Context) (instancev1connect.Instanc
 	httpClient := c.HTTP
 	if httpClient == nil {
 		httpClient = http.DefaultClient
+	}
+	if token, ok := ctx.Value(sessionKey{}).(string); ok {
+		local, err := authn.NewDesktopClient(httpClient, baseURL, token)
+		if err != nil {
+			return nil, err
+		}
+		return instancev1connect.NewInstanceServiceClient(local, local.BaseURL()), nil
 	}
 	return instancev1connect.NewInstanceServiceClient(httpClient, baseURL), nil
 }
@@ -133,7 +138,6 @@ func (c *Client) RequestQEMU(ctx context.Context, request QEMURequest) (Instance
 		Size:             request.Size,
 		Image:            request.Image,
 		LifetimeSeconds:  request.LifetimeSeconds,
-		RequestedBy:      QEMURequester,
 		Memory:           request.Memory,
 		Cpus:             request.CPUs,
 		SshUser:          request.SSHUser,
@@ -147,11 +151,18 @@ func (c *Client) RequestQEMU(ctx context.Context, request QEMURequest) (Instance
 	return referenceFromProto(response.Msg.GetInstance())
 }
 
+func (c *Client) inventoryService(ctx context.Context) (instancev1connect.InstanceServiceClient, error) {
+	if token, _ := ctx.Value(sessionKey{}).(string); token == "" {
+		return nil, connect.NewError(connect.CodeUnauthenticated, fmt.Errorf("compute inventory requires a verified desktop session"))
+	}
+	return c.instanceService(ctx)
+}
+
 func (c *Client) GetInstance(ctx context.Context, id string) (InstanceReference, error) {
 	if strings.TrimSpace(id) == "" {
 		return InstanceReference{}, fmt.Errorf("compute-manager instance ID is required")
 	}
-	service, err := c.instanceService(ctx)
+	service, err := c.inventoryService(ctx)
 	if err != nil {
 		return InstanceReference{}, err
 	}
@@ -163,7 +174,7 @@ func (c *Client) GetInstance(ctx context.Context, id string) (InstanceReference,
 }
 
 func (c *Client) ListInstances(ctx context.Context) ([]InstanceReference, error) {
-	service, err := c.instanceService(ctx)
+	service, err := c.inventoryService(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -257,4 +268,27 @@ func (r InstanceReference) TargetRef() (identity.TargetRef, error) {
 		return identity.TargetRef{}, fmt.Errorf("compute-manager instance %q has invalid SSH port %d", r.ManagerInstanceID, r.SSHPort)
 	}
 	return target, nil
+}
+
+type sessionKey struct{}
+
+// WithLocalSession relays only the proof used by a verified desktop operator.
+// Compute Manager verifies it independently. Never substitute a server token
+// for an unauthenticated, agent, or shared-account request.
+func WithLocalSession(ctx context.Context, headers http.Header) context.Context {
+	principal, ok := actor.PrincipalFromContext(ctx)
+	if !ok || !principal.IsHuman() || principal.Source != actor.SourcePersonalLocal {
+		return ctx
+	}
+	token := strings.TrimSpace(headers.Get("X-Vrooli-Local-Session"))
+	if token == "" {
+		scheme, value, found := strings.Cut(strings.TrimSpace(headers.Get("Authorization")), " ")
+		if found && (strings.EqualFold(scheme, "localsession") || strings.EqualFold(scheme, "bearer")) {
+			token = strings.TrimSpace(value)
+		}
+	}
+	if token == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, sessionKey{}, token)
 }

@@ -1,6 +1,7 @@
 package target
 
 import (
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -96,16 +97,19 @@ func TestValidateElectronContextBindsLeaseAndArtifact(t *testing.T) {
 }
 
 func TestBuildElectronLaunchArgumentsBindsLoopbackAndScopedIdentity(t *testing.T) {
+	fixturePin := base64.StdEncoding.EncodeToString(make([]byte, 32))
 	args, env, err := BuildElectronLaunchArguments(ElectronLaunchOptions{
-		CDPPort:          9223,
-		UserDataDir:      "/tmp/vrooli-validation/profile",
-		ContextID:        "ctx-1",
-		ScenarioName:     "example-app",
-		ArtifactDigest:   "sha256:artifact",
-		TargetID:         "local-linux",
-		JourneyID:        "create-item",
-		ProfileID:        "normal",
-		IsolationLeaseID: "lease-1",
+		CDPPort:                9223,
+		UserDataDir:            "/tmp/vrooli-validation/profile",
+		ContextID:              "ctx-1",
+		ScenarioName:           "example-app",
+		ArtifactDigest:         "sha256:artifact",
+		TargetID:               "local-linux",
+		JourneyID:              "create-item",
+		ProfileID:              "normal",
+		IsolationLeaseID:       "lease-1",
+		ForceX11:               true,
+		TrustedCertificateSPKI: []string{fixturePin},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -116,13 +120,25 @@ func TestBuildElectronLaunchArgumentsBindsLoopbackAndScopedIdentity(t *testing.T
 		"--user-data-dir=/tmp/vrooli-validation/profile",
 	}
 	if runtime.GOOS == "linux" {
-		wantArgs = append(wantArgs, "--no-sandbox")
+		wantArgs = append(wantArgs, "--no-sandbox", "--ozone-platform=x11")
 	}
+	wantArgs = append(wantArgs, "--ignore-certificate-errors-spki-list="+fixturePin)
 	if !reflect.DeepEqual(args, wantArgs) {
 		t.Fatalf("launch args = %#v, want %#v", args, wantArgs)
 	}
 	if env["VROOLI_VALIDATION_CONTEXT_ID"] != "ctx-1" || env["VROOLI_VALIDATION_ISOLATION_LEASE"] != "lease-1" {
 		t.Fatalf("scoped validation environment = %#v", env)
+	}
+}
+
+func TestBuildElectronLaunchArgumentsRejectsInvalidCertificatePin(t *testing.T) {
+	_, _, err := BuildElectronLaunchArguments(ElectronLaunchOptions{
+		CDPPort: 9223, UserDataDir: "/tmp/profile", ContextID: "ctx-1", ScenarioName: "example-app",
+		ArtifactDigest: "sha256:artifact", TargetID: "local-linux", JourneyID: "update", ProfileID: "fixture",
+		IsolationLeaseID: "lease-1", TrustedCertificateSPKI: []string{"not-a-pin"},
+	})
+	if err == nil || !strings.Contains(err.Error(), "SPKI pin") {
+		t.Fatalf("invalid certificate pin error = %v", err)
 	}
 }
 

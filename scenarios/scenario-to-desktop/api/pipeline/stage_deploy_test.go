@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"scenario-to-desktop-api/artifactcustody"
 	"scenario-to-desktop-api/build"
 	"scenario-to-desktop-api/deploy"
 )
@@ -97,6 +98,58 @@ func TestDeployStageCollectsOnlyMatchingDurableCandidateArtifacts(t *testing.T) 
 	}
 }
 
+func TestReleaseDeployRetainsCandidateAndDurableResultCarriesRefAcrossRetry(t *testing.T) {
+	s3 := newTestS3Server()
+	defer s3.Close()
+	lpbs := newTestDeployServer(t, s3.URL)
+	defer lpbs.Close()
+	path := filepath.Join(t.TempDir(), "candidate.bin")
+	contents := []byte("qualified final candidate")
+	if err := os.WriteFile(path, contents, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(contents)
+	want := "sha256:" + hex.EncodeToString(sum[:])
+	manifest := "sha256:" + strings.Repeat("a", 64)
+	custody, err := artifactcustody.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := &CandidateQualificationBinding{Scenario: "demo", ProfileID: "profile-1", CandidateCommit: "commit-1", ArtifactManifestDigest: manifest, Targets: []string{"linux-x64"}, Channel: "stable", PolicyVersion: 3, CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7}
+	input := &StageInput{Config: &PipelineConfig{ScenarioName: "demo", ArtifactManifestDigest: manifest, ExpectedArtifactDigests: map[string]string{"linux-x64": want}, DeployConfig: &DeployConfig{ScenarioName: "lpbs", RemoteProfile: "prod", AppKey: "demo-app", ReleaseID: "release-1", CandidateID: q.CandidateID, DestinationRevisionID: q.DestinationRevisionID, AuthorizationEpoch: q.AuthorizationEpoch, ReadinessReviewKey: "review-1", Channel: q.Channel, CandidateQualification: q}}, BuildResult: &build.Status{PlatformResults: map[string]*build.PlatformResult{"linux-x64": {Status: BuildStatusReady, Artifact: path}}}}
+	stage := newTestDeployStage(t, lpbs.URL, WithDeployArtifactCustody(custody))
+	var priorObject string
+	for attempt := 0; attempt < 2; attempt++ {
+		got := stage.Execute(context.Background(), input)
+		if got.Status != StatusCompleted {
+			t.Fatalf("attempt %d: status=%s err=%s", attempt, got.Status, got.Error)
+		}
+		deployResult, ok := got.Details.(*DeployResult)
+		if !ok || len(deployResult.Artifacts) != 1 || deployResult.Artifacts[0].CustodyObjectID == "" {
+			t.Fatalf("durable custody ref missing: %#v", got.Details)
+		}
+		encoded, err := json.Marshal(got)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var decoded struct {
+			Details struct {
+				Artifacts []DeployArtifactResult `json:"artifacts"`
+			} `json:"details"`
+		}
+		if err := json.Unmarshal(encoded, &decoded); err != nil {
+			t.Fatal(err)
+		}
+		if len(decoded.Details.Artifacts) != 1 || decoded.Details.Artifacts[0].CustodyObjectID != deployResult.Artifacts[0].CustodyObjectID {
+			t.Fatalf("custody ref did not survive durable serialization: %s", encoded)
+		}
+		if attempt == 1 && deployResult.Artifacts[0].CustodyObjectID != priorObject {
+			t.Fatal("retry rebound candidate to a different custody object")
+		}
+		priorObject = deployResult.Artifacts[0].CustodyObjectID
+	}
+}
+
 // newTestDeployServer creates an LPBS test server that handles profile listing,
 // profile testing, and proxy requests (presign/commit/apply).
 func newTestDeployServer(t *testing.T, s3URL string) *httptest.Server {
@@ -125,6 +178,10 @@ func newTestDeployServer(t *testing.T, s3URL string) *httptest.Server {
 				_, _ = w.Write([]byte(`{"id":42}`))
 			case strings.Contains(path, "apply"):
 				_, _ = w.Write([]byte(`{"ok":true}`))
+			case strings.Contains(path, "/admin/download-channels/head"):
+				_, _ = w.Write([]byte(`{"revision":0}`))
+			case strings.Contains(path, "/admin/download-channels/promote"):
+				_, _ = w.Write([]byte(`{"app_key":"demo-app","variant_key":"default","predecessor_revision":0,"revision":1,"artifact_ids":{"linux":42},"release_id":"release-1","artifact_manifest_digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","candidate_id":"candidate-1","destination_revision_id":"destination-1","authorization_epoch":7,"readiness_review_key":"review-1"}`))
 			default:
 				t.Errorf("unexpected proxy path: %s", path)
 				w.WriteHeader(http.StatusBadRequest)

@@ -23,18 +23,19 @@ type DesktopConfig struct {
 	AppURL         string `json:"app_url"`
 
 	// Server configuration
-	ServerType        string `json:"server_type" validate:"required,oneof=node static external executable"`
-	ServerPort        int    `json:"server_port"`
-	ServerPath        string `json:"server_path"`
-	APIEndpoint       string `json:"api_endpoint" validate:"required,url"`
-	ScenarioPath      string `json:"scenario_dist_path"`
-	ScenarioName      string `json:"scenario_name"`
-	AutoManageVrooli  bool   `json:"auto_manage_vrooli"`
-	VrooliBinaryPath  string `json:"vrooli_binary_path"`
-	DeploymentMode    string `json:"deployment_mode"`
-	ProxyURL          string `json:"proxy_url,omitempty"`
-	ExternalServerURL string `json:"external_server_url"`
-	ExternalAPIURL    string `json:"external_api_url"`
+	ServerType          string `json:"server_type" validate:"required,oneof=node static external executable"`
+	ServerPort          int    `json:"server_port"`
+	ServerPath          string `json:"server_path"`
+	APIEndpoint         string `json:"api_endpoint" validate:"required,url"`
+	ScenarioPath        string `json:"scenario_dist_path"`
+	ScenarioName        string `json:"scenario_name"`
+	AutoManageVrooli    bool   `json:"auto_manage_vrooli"`
+	VrooliBinaryPath    string `json:"vrooli_binary_path"`
+	DeploymentMode      string `json:"deployment_mode"`
+	DistributionChannel string `json:"distribution_channel,omitempty"`
+	ProxyURL            string `json:"proxy_url,omitempty"`
+	ExternalServerURL   string `json:"external_server_url"`
+	ExternalAPIURL      string `json:"external_api_url"`
 
 	// Template configuration
 	// Framework remains as a compatibility field for historical callers; new
@@ -215,17 +216,18 @@ type ConnectionConfig struct {
 
 // QuickGenerateRequest is the request for quick desktop generation.
 type QuickGenerateRequest struct {
-	ScenarioName     string   `json:"scenario_name"`
-	TemplateType     string   `json:"template_type"`
-	DeploymentMode   string   `json:"deployment_mode"`
-	AutoManageVrooli *bool    `json:"auto_manage_vrooli"`
-	LegacyAutoManage *bool    `json:"auto_manage_tier1"`
-	ProxyURL         string   `json:"proxy_url"`
-	LegacyServerURL  string   `json:"server_url"`
-	LegacyAPIURL     string   `json:"api_url"`
-	BundleManifest   string   `json:"bundle_manifest_path"`
-	VrooliBinary     string   `json:"vrooli_binary_path"`
-	Platforms        []string `json:"platforms"`
+	ScenarioName        string   `json:"scenario_name"`
+	TemplateType        string   `json:"template_type"`
+	DeploymentMode      string   `json:"deployment_mode"`
+	AutoManageVrooli    *bool    `json:"auto_manage_vrooli"`
+	LegacyAutoManage    *bool    `json:"auto_manage_tier1"`
+	ProxyURL            string   `json:"proxy_url"`
+	LegacyServerURL     string   `json:"server_url"`
+	LegacyAPIURL        string   `json:"api_url"`
+	BundleManifest      string   `json:"bundle_manifest_path"`
+	DistributionChannel string   `json:"distribution_channel,omitempty"`
+	VrooliBinary        string   `json:"vrooli_binary_path"`
+	Platforms           []string `json:"platforms"`
 }
 
 // GenerateResponse is the response from generation endpoints.

@@ -156,6 +156,8 @@ type Supervisor struct {
 	resourcePlan       *resourceplan.Plan
 	resourceServer     *resourceplan.ServiceSupervisor
 	authModes          *authenticationModeManager
+	workspaceLinksOnce sync.Once
+	workspaceLinks     map[string]string
 
 	// Runtime state.
 	serviceStatus   map[string]ServiceStatus

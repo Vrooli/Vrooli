@@ -227,6 +227,9 @@ type Plan struct {
 	Handoff             *Handoff       `json:"handoff,omitempty"`
 	Advisories          []Advisory     `json:"advisories,omitempty"`
 	Presentation        Presentation   `json:"presentation"`
+	// CandidateUpdateBindingDigest binds S2C update-only caller identities
+	// (candidate id, target, bundle size and data declaration) into review.
+	CandidateUpdateBindingDigest string `json:"candidate_update_binding_digest,omitempty"`
 }
 
 // Action returns the action with the given id, or nil.

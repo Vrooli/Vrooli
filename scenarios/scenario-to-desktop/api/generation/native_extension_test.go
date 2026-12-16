@@ -112,3 +112,19 @@ func TestNativeContextPermission(t *testing.T) {
 		t.Fatal("missing context permission accepted")
 	}
 }
+
+func TestNativeLaunchPermission(t *testing.T) {
+	e := &NativeExtension{Version: 4, Module: "presentation", Permissions: []string{"window.presentation", "global-shortcut", "desktop.context"}, Platforms: []string{"linux"}, ActivationShortcut: "Control+Shift+Space"}
+	c := DesktopConfig{Framework: "electron", Platforms: []string{"linux"}, NativeExtension: e}
+	if c.ValidateNativeExtension() == nil {
+		t.Fatal("missing launch permission accepted")
+	}
+	e.Permissions = append(e.Permissions, "desktop.launch")
+	if err := c.ValidateNativeExtension(); err != nil {
+		t.Fatal(err)
+	}
+	e.Version = 3
+	if c.ValidateNativeExtension() == nil {
+		t.Fatal("older contract granted launch")
+	}
+}

@@ -36,12 +36,10 @@ describe("WindowsSigningForm", () => {
     fireEvent.change(screen.getByLabelText("Password Environment Variable"), {
       target: { value: "WINDOWS_SIGNING_SECRET_ENV" },
     });
-    fireEvent.change(screen.getByLabelText("Timestamp Server"), {
-      target: { value: "http://timestamp.sectigo.com" },
-    });
-    fireEvent.change(screen.getByLabelText("Signing Algorithm"), {
-      target: { value: "sha512" },
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Timestamp Server" }));
+    fireEvent.click(screen.getByRole("option", { name: "Sectigo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Signing Algorithm" }));
+    fireEvent.click(screen.getByRole("option", { name: "SHA-512" }));
     fireEvent.click(screen.getByLabelText(/Dual Sign/));
     expect(onChange).toHaveBeenNthCalledWith(1, {
       certificate_source: "file",
@@ -89,6 +87,7 @@ describe("WindowsSigningForm", () => {
     fireEvent.change(screen.getByLabelText("Certificate Thumbprint"), {
       target: { value: "NEW-THUMBPRINT" },
     });
+    fireEvent.click(screen.getByRole("button", { name: "Certificate Source" }));
     const cloudOption = screen.getByRole("option", {
       name: "Azure Key Vault (coming soon)",
     });

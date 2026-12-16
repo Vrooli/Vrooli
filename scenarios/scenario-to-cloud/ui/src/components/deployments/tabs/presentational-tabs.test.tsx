@@ -28,7 +28,7 @@ describe("presentational deployment tabs", () => {
 
     expect(screen.getByRole("heading", { name: "Quick Access" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "manifest.json" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: ".env" })).toHaveClass("text-blue-400");
+    expect(screen.getByRole("button", { name: ".env" })).toHaveClass("text-[color:var(--color-primary-blue-400)]");
     fireEvent.click(screen.getByRole("button", { name: "Caddyfile" }));
     expect(onSelect).toHaveBeenCalledWith("/etc/caddy/Caddyfile");
   });

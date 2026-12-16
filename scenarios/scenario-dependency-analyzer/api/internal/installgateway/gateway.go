@@ -21,11 +21,11 @@ import (
 	"unicode"
 
 	"github.com/vrooli/cli-core/cliutil"
+	"github.com/vrooli/vrooli/internal/gomodreconcile"
 	"github.com/vrooli/vrooli/internal/tools/akt"
 	"github.com/vrooli/vrooli/internal/tools/hyperframes"
 	"github.com/vrooli/vrooli/internal/tools/kubo"
 	triposrsource "github.com/vrooli/vrooli/internal/tools/triposr-source"
-	"github.com/vrooli/vrooli/scenarios/scenario-dependency-analyzer/api/internal/gomodreconcile"
 )
 
 // Resolution is the resolved install plan for a request: where it runs, which
@@ -118,7 +118,8 @@ func ValidateProtectedBuildException(exception ProtectedBuildException) error {
 // string to a shell.
 func (r Resolution) Command() string {
 	if r.PackageManager == "pip-local-wheel" {
-		return "install exact yt-dlp wheel into " + filepath.Join(r.SurfaceRoot, ".sda-python-packages", "yt-dlp", "2026.10.26") + " with no dependencies or package cache"
+		release, _ := ytDlpRequestedRelease(r)
+		return "install exact yt-dlp " + release + " wheel into " + ytDlpTargetPath(r.SurfaceRoot, release) + " with no dependencies or package cache"
 	}
 	if r.PythonBootstrap != nil {
 		return "uv pip compile --only-binary :all: --generate-hashes " + filepath.Base(r.PythonBootstrap.InputPath) + " into " + strings.Join(baseNames(r.PythonLockfiles), ", ")
@@ -477,8 +478,9 @@ func ApplyExactVersion(r *Resolution, version string) error {
 		return nil
 	}
 	if r.PackageManager == "pip-local-wheel" {
-		if r.PackageName != "yt-dlp" || version != "2026.10.26" {
-			return fmt.Errorf("surface-local yt-dlp install requires the approved exact version 2026.10.26")
+		requested, ok := ytDlpRequestedRelease(*r)
+		if release, valid := ytDlpRelease(version); !ok || !valid || release != requested {
+			return fmt.Errorf("surface-local yt-dlp install requires the exact numeric release the request resolved (%s)", requested)
 		}
 		r.ExactVersion = true
 		return nil
@@ -962,10 +964,12 @@ func planForEcosystem(surfaceRoot, ecosystem, packageName, version string) (mana
 		if v := strings.TrimSpace(version); v != "" {
 			spec = packageName + "==" + v
 		}
-		if packageName == "yt-dlp" && strings.TrimSpace(version) == "2026.10.26" && fileExists(filepath.Join(surfaceRoot, "requirements.txt")) {
+		if release, ok := ytDlpRelease(version); packageName == "yt-dlp" && ok && fileExists(filepath.Join(surfaceRoot, "requirements.txt")) {
+			// The governance version range decides which releases are
+			// admitted; this route only needs one concrete numeric release.
 			manager = "pip-local-wheel"
 			manifest = filepath.Join(surfaceRoot, "requirements.txt")
-			argv = []string{"pip-local-wheel", "install", "--no-deps", "--no-index", "--only-binary=:all:", spec}
+			argv = []string{"pip-local-wheel", "install", "--no-deps", "--no-index", "--only-binary=:all:", packageName + "==" + release}
 		} else if fileExists(filepath.Join(surfaceRoot, "uv.lock")) {
 			// A committed uv.lock is authoritative package-manager evidence.
 			// Keep uv projects on uv instead of routing pyproject.toml through

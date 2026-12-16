@@ -1,7 +1,8 @@
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { useEffect, useState } from "react";
 import { formatAge } from "../../../lib/consoleActions";
 import type { HealthObservation } from "../../../lib/api";
-import { KeyValue, LiveRegion, Panel, SkeletonRows, StatusPill, type Tone } from "./ConsolePrimitives";
+import { KeyValue, LiveRegion, Panel, SkeletonRows, type Tone } from "./ConsolePrimitives";
 import { NextActionControl } from "./NextActionControl";
 
 export interface HealthPanelProps {
@@ -75,12 +76,12 @@ export function HealthPanel({ observation, loading, error, now = () => Date.now(
       actions={
         observation ? (
           <>
-            <StatusPill tone={status.tone} testId="console-health-status">
+            <Badge tone={status.tone} data-testid="console-health-status">
               {status.text}
-            </StatusPill>
-            <StatusPill tone={freshness.tone} testId="console-health-freshness">
+            </Badge>
+            <Badge tone={freshness.tone} data-testid="console-health-freshness">
               {freshness.text}
-            </StatusPill>
+            </Badge>
           </>
         ) : null
       }
@@ -88,7 +89,7 @@ export function HealthPanel({ observation, loading, error, now = () => Date.now(
       <LiveRegion message={announcement} testId="console-health-live" />
       {loading && <SkeletonRows rows={4} />}
       {!loading && !observation && (
-        <p className="text-sm text-slate-200" data-testid="console-health-empty">
+        <p className="text-sm text-[color:var(--color-neutral-slate-200)]" data-testid="console-health-empty">
           {error ? `No health observation: ${error instanceof Error ? error.message : String(error)}` : "No health observation has been produced for this deployment yet."}
         </p>
       )}
@@ -97,7 +98,7 @@ export function HealthPanel({ observation, loading, error, now = () => Date.now(
           <dl className="space-y-1">
             <KeyValue label="Observed" testId="console-health-observed-at">
               {age || "time unknown"}
-              {observation.observed_at && <span className="ml-2 text-xs text-slate-300">({observation.observed_at})</span>}
+              {observation.observed_at && <span className="ml-2 text-xs text-[color:var(--color-neutral-slate-300)]">({observation.observed_at})</span>}
             </KeyValue>
             <KeyValue label="Producer" mono testId="console-health-producer">
               {observation.producer_ref || "unknown"}
@@ -107,18 +108,18 @@ export function HealthPanel({ observation, loading, error, now = () => Date.now(
             </KeyValue>
             {observation.partial && (
               <KeyValue label="Partial" testId="console-health-partial">
-                <span className="text-amber-200">missing {(observation.missing_dependencies ?? []).join(", ") || "unnamed dependencies"}</span>
+                <span className="text-[color:var(--color-warning-amber-200)]">missing {(observation.missing_dependencies ?? []).join(", ") || "unnamed dependencies"}</span>
               </KeyValue>
             )}
           </dl>
           {observation.checks && observation.checks.length > 0 && (
             <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2" aria-label="Health checks" data-testid="console-health-checks">
               {observation.checks.map((check) => (
-                <li key={check.id} className="flex flex-wrap items-center gap-2 rounded border border-white/10 px-2 py-1 text-xs">
-                  <StatusPill tone={checkTone(check.status)}>{(check.status ?? "").replace("CHECK_STATUS_", "").toLowerCase() || "unknown"}</StatusPill>
-                  <span className="font-mono text-slate-100">{check.id}</span>
-                  {check.reason_code && <span className="text-slate-300">{check.reason_code}</span>}
-                  {check.detail && <span className="text-slate-300 break-words min-w-0">{check.detail}</span>}
+                <li key={check.id} className="flex flex-wrap items-center gap-2 rounded border border-[color:var(--color-contrast-light)]/10 px-2 py-1 text-xs">
+                  <Badge tone={checkTone(check.status)}>{(check.status ?? "").replace("CHECK_STATUS_", "").toLowerCase() || "unknown"}</Badge>
+                  <span className="font-mono text-[color:var(--color-neutral-slate-100)]">{check.id}</span>
+                  {check.reason_code && <span className="text-[color:var(--color-neutral-slate-300)]">{check.reason_code}</span>}
+                  {check.detail && <span className="text-[color:var(--color-neutral-slate-300)] break-words min-w-0">{check.detail}</span>}
                 </li>
               ))}
             </ul>

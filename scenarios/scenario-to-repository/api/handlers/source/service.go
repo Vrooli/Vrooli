@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -15,6 +16,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	repocontract "github.com/vrooli/repo-contract-go"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	sourcev1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-repository/v1/source"
@@ -156,10 +158,17 @@ func (s *Store) listDistributions(ctx context.Context, scenario string, limit in
 }
 
 type Handler struct {
-	store     *Store
-	logger    *log.Logger
-	outputDir string
+	store             *Store
+	logger            *log.Logger
+	outputDir         string
+	canonicalRepoRoot bool
+	sourceRoot        string
 }
+
+const (
+	maxVerifiedExportBytes  = 600 << 20
+	verifiedExportChunkSize = 256 << 10
+)
 
 func NewHandler(store *Store, outputDir string, logger *log.Logger) *Handler {
 	if store == nil {
@@ -171,49 +180,173 @@ func NewHandler(store *Store, outputDir string, logger *log.Logger) *Handler {
 	return &Handler{store: store, outputDir: outputDir, logger: logger}
 }
 
-func (h *Handler) AnalyzeClosure(ctx context.Context, req *connect.Request[sourcev1.AnalyzeClosureRequest]) (*connect.Response[sourcev1.ClosureResponse], error) {
-	if req.Msg.GetScenario() == "" || req.Msg.GetSourceRoot() == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("scenario and source_root are required"))
+func NewHandlerAtRoot(store *Store, outputDir string, logger *log.Logger, root string) *Handler {
+	handler := NewHandler(store, outputDir, logger)
+	handler.sourceRoot = filepath.Clean(root)
+	return handler
+}
+
+func (h *Handler) resolvedSourceRoot(requested string) (string, error) {
+	if h.canonicalRepoRoot || h.sourceRoot != "" {
+		root := h.sourceRoot
+		var err error
+		if h.canonicalRepoRoot {
+			root, err = repocontract.ResolveRepoRoot()
+		}
+		if err != nil {
+			return "", fmt.Errorf("resolve canonical source repository: %w", err)
+		}
+		if requested != "" {
+			requestedRoot, resolveErr := filepath.EvalSymlinks(requested)
+			rootResolved, rootResolveErr := filepath.EvalSymlinks(root)
+			if resolveErr != nil || rootResolveErr != nil || filepath.Clean(requestedRoot) != filepath.Clean(rootResolved) {
+				return "", fmt.Errorf("source_root is server-owned and does not match the active repository")
+			}
+		}
+		return filepath.Abs(root)
 	}
-	closure, err := domain.AnalyzeClosure(req.Msg.GetSourceRoot(), req.Msg.GetScenario(), req.Msg.GetSourceDigest())
+	if strings.TrimSpace(requested) != "" {
+		return filepath.Clean(requested), nil
+	}
+	return repocontract.ResolveRepoRoot()
+}
+
+func (h *Handler) ListSourceTargets(ctx context.Context, req *connect.Request[sourcev1.ListSourceTargetsRequest]) (*connect.Response[sourcev1.ListSourceTargetsResponse], error) {
+	if req == nil || req.Msg == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("source target list request is required"))
+	}
+	kind := strings.ToLower(strings.TrimSpace(req.Msg.GetKind()))
+	if kind != "" && kind != "scenario" && kind != "resource" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("kind must be scenario or resource"))
+	}
+	root, err := h.resolvedSourceRoot("")
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("canonical source repository unavailable: %w", err))
+	}
+	contract, err := repocontract.LoadDefault(root)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("load source repository contract: %w", err))
+	}
+	query := strings.ToLower(strings.TrimSpace(req.Msg.GetQuery()))
+	limit := int(req.Msg.GetLimit())
+	if limit <= 0 || limit > 500 {
+		limit = 500
+	}
+	targets := make([]*sourcev1.SourceTarget, 0)
+	for _, targetKind := range []string{"scenario", "resource"} {
+		if kind != "" && targetKind != kind {
+			continue
+		}
+		layoutKey := map[string]string{"scenario": "scenarios", "resource": "resources"}[targetKind]
+		targetRoot, rootErr := contract.TopLevelDir(root, layoutKey)
+		if rootErr != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("resolve %s catalog: %w", targetKind, rootErr))
+		}
+		entries, readErr := os.ReadDir(targetRoot)
+		if readErr != nil {
+			return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("read %s catalog: %w", targetKind, readErr))
+		}
+		for _, entry := range entries {
+			if !entry.IsDir() {
+				continue
+			}
+			id := entry.Name()
+			if query != "" && !strings.Contains(strings.ToLower(id), query) {
+				continue
+			}
+			var exists bool
+			if targetKind == "scenario" {
+				exists, err = repocontract.ScenarioExists(root, id)
+			} else {
+				exists, err = repocontract.ResourceExists(root, id)
+			}
+			if err != nil {
+				return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("validate %s target %q: %w", targetKind, id, err))
+			}
+			if exists {
+				targets = append(targets, &sourcev1.SourceTarget{Kind: targetKind, Id: id, Label: id})
+			}
+		}
+	}
+	sort.Slice(targets, func(i, j int) bool {
+		if targets[i].Kind == targets[j].Kind {
+			return targets[i].Id < targets[j].Id
+		}
+		return targets[i].Kind < targets[j].Kind
+	})
+	if len(targets) > limit {
+		targets = targets[:limit]
+	}
+	return connect.NewResponse(&sourcev1.ListSourceTargetsResponse{Targets: targets, SourceOfTruth: "scenario-to-repository", ObservedAt: timestamp(time.Now().UTC()), Freshness: "current"}), nil
+}
+
+func (h *Handler) AnalyzeClosure(ctx context.Context, req *connect.Request[sourcev1.AnalyzeClosureRequest]) (*connect.Response[sourcev1.ClosureResponse], error) {
+	if req == nil || req.Msg == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("closure request is required"))
+	}
+	kind, id, err := normalizeSourceTarget(req.Msg.GetTargetKind(), req.Msg.GetTargetId(), req.Msg.GetScenario())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	root, err := h.resolvedSourceRoot(req.Msg.GetSourceRoot())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	closure, err := domain.AnalyzeSourceTargetContext(ctx, root, kind, id, req.Msg.GetSourceDigest())
+	if err != nil {
+		return nil, connect.NewError(sourceClosureErrorCode(err), err)
 	}
 	return connect.NewResponse(&sourcev1.ClosureResponse{Closure: closureProto(closure)}), nil
 }
 
 func (h *Handler) AssembleExport(ctx context.Context, req *connect.Request[sourcev1.AssembleExportRequest]) (*connect.Response[sourcev1.ArtifactResponse], error) {
-	if req.Msg.GetScenario() == "" || req.Msg.GetSourceRoot() == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("scenario and source_root are required"))
+	if req == nil || req.Msg == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("export request is required"))
 	}
-	closure, err := domain.AnalyzeClosure(req.Msg.GetSourceRoot(), req.Msg.GetScenario(), req.Msg.GetSourceDigest())
+	kind, id, err := normalizeSourceTarget(req.Msg.GetTargetKind(), req.Msg.GetTargetId(), req.Msg.GetScenario())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
+	root, err := h.resolvedSourceRoot(req.Msg.GetSourceRoot())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	closure, err := domain.AnalyzeSourceTargetContext(ctx, root, kind, id, req.Msg.GetSourceDigest())
+	if err != nil {
+		return nil, connect.NewError(sourceClosureErrorCode(err), err)
+	}
 	policy := domain.DefaultPublishPolicy()
-	decision, policyErr := domain.CheckPublishabilityWithPolicy(req.Msg.GetSourceRoot(), closure, policy)
+	decision, policyErr := domain.CheckPublishabilityWithPolicy(root, closure, policy)
 	if policyErr != nil {
 		return nil, connect.NewError(connect.CodeInternal, policyErr)
 	}
 	if !decision.Allowed {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("source distribution refused by publishability policy: %s", strings.Join(decision.Violations, "; ")))
 	}
-	recipe := domain.Recipe{SchemaVersion: 1, Scenario: req.Msg.GetScenario(), Mode: "buildable_source", ArchiveFormat: "tar_gzip", Deterministic: true}
+	recipe := domain.Recipe{SchemaVersion: 1, Scenario: legacyScenario(kind, id), TargetKind: kind, TargetID: id, Mode: "buildable_source", ArchiveFormat: "tar_gzip", Deterministic: true, LayoutProfile: domain.LayoutProfileVrooliWorkspaceSlice}
 	if recipeYAML := req.Msg.GetRecipeYaml(); recipeYAML != "" {
 		parsed, _, parseErr := domain.ParseRecipe([]byte(recipeYAML))
 		if parseErr != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, parseErr)
 		}
-		if parsed.Scenario != req.Msg.GetScenario() {
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("recipe scenario %q does not match requested scenario %q", parsed.Scenario, req.Msg.GetScenario()))
+		parsedKind, parsedID := parsed.TargetKind, parsed.TargetID
+		if parsedKind == "" && parsedID == "" {
+			parsedKind, parsedID = "scenario", parsed.Scenario
 		}
+		if parsedKind != kind || parsedID != id {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("recipe target %s:%s does not match requested target %s:%s", parsedKind, parsedID, kind, id))
+		}
+		parsed.TargetKind, parsed.TargetID, parsed.Scenario = kind, id, legacyScenario(kind, id)
 		recipe = parsed
 	}
 	output := req.Msg.GetOutputPath()
+	if h.canonicalRepoRoot && strings.TrimSpace(output) != "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("output_path is server-owned"))
+	}
 	if output == "" {
 		output = filepath.Join(h.outputDir, uuid.NewString()+".tar.gz")
 	}
-	artifact, err := domain.Assemble(req.Msg.GetSourceRoot(), output, closure, recipe)
+	artifact, err := domain.Assemble(root, output, closure, recipe)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
@@ -222,7 +355,10 @@ func (h *Handler) AssembleExport(ctx context.Context, req *connect.Request[sourc
 	}
 	distribution := domain.Distribution{
 		DistributionID:        "distribution-" + artifact.ArtifactID,
-		Scenario:              req.Msg.GetScenario(),
+		Scenario:              legacyScenario(kind, id),
+		TargetKind:            kind,
+		TargetID:              id,
+		LayoutProfile:         artifact.LayoutProfile,
 		SourceDigest:          artifact.SourceDigest,
 		ClosureDigest:         artifact.ClosureDigest,
 		RecipeDigest:          artifact.RecipeDigest,
@@ -247,6 +383,9 @@ func (h *Handler) AssembleExport(ctx context.Context, req *connect.Request[sourc
 }
 
 func (h *Handler) VerifyExport(ctx context.Context, req *connect.Request[sourcev1.VerifyExportRequest]) (*connect.Response[sourcev1.VerificationResponse], error) {
+	if req == nil || req.Msg == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("verification request is required"))
+	}
 	artifact, ok, err := h.store.loadArtifact(ctx, req.Msg.GetArtifactId())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -254,10 +393,16 @@ func (h *Handler) VerifyExport(ctx context.Context, req *connect.Request[sourcev
 	if !ok {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("artifact %q not found", req.Msg.GetArtifactId()))
 	}
-	if req.Msg.GetArchivePath() != "" {
-		artifact.ArchivePath = req.Msg.GetArchivePath()
+	if expected := strings.TrimSpace(req.Msg.GetExpectedArchiveDigest()); expected != "" && expected != artifact.ArchiveDigest {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("requested archive digest does not match the recorded artifact"))
 	}
-	verification, _ := domain.VerifyArchive(artifact)
+	if requestedPath := strings.TrimSpace(req.Msg.GetArchivePath()); requestedPath != "" && filepath.Clean(requestedPath) != filepath.Clean(artifact.ArchivePath) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("archive path is owned by the source service"))
+	}
+	verification, err := domain.VerifyArchive(artifact)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("verify recorded artifact: %w", err))
+	}
 	distributionID := "distribution-" + artifact.ArtifactID
 	if distribution, found, loadErr := h.store.loadDistribution(ctx, distributionID); loadErr == nil && found {
 		distribution.VerificationStatus = verification.Status
@@ -270,6 +415,70 @@ func (h *Handler) VerifyExport(ctx context.Context, req *connect.Request[sourcev
 		}
 	}
 	return connect.NewResponse(&sourcev1.VerificationResponse{VerificationId: verification.VerificationID, ArtifactId: verification.ArtifactID, Status: verification.Status, GatesPassed: verification.GatesPassed, Failures: verification.Failures, ReceiptDigest: verification.ReceiptDigest, VerifiedAt: timestamp(verification.VerifiedAt)}), nil
+}
+
+// DownloadVerifiedExport sends a bounded sequence of chunks from the exact
+// persisted artifact bytes. The owner receipt and digest are checked before
+// any data is sent; the archive is then read once, verified, and streamed from
+// that same in-memory snapshot so a path replacement cannot change the bytes.
+func (h *Handler) DownloadVerifiedExport(ctx context.Context, req *connect.Request[sourcev1.DownloadVerifiedExportRequest], stream *connect.ServerStream[sourcev1.ExportChunk]) error {
+	return h.downloadVerifiedExport(ctx, req.Msg, stream.Send)
+}
+
+func (h *Handler) downloadVerifiedExport(ctx context.Context, req *sourcev1.DownloadVerifiedExportRequest, send func(*sourcev1.ExportChunk) error) error {
+	if req == nil || send == nil {
+		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("download request and stream sender are required"))
+	}
+	artifactID := strings.TrimSpace(req.GetArtifactId())
+	expectedDigest := strings.TrimSpace(req.GetExpectedArchiveDigest())
+	if artifactID == "" || expectedDigest == "" {
+		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("artifact_id and expected_archive_digest are required"))
+	}
+	artifact, ok, err := h.store.loadArtifact(ctx, artifactID)
+	if err != nil {
+		return connect.NewError(connect.CodeInternal, err)
+	}
+	if !ok {
+		return connect.NewError(connect.CodeNotFound, fmt.Errorf("artifact %q not found", artifactID))
+	}
+	if expectedDigest != artifact.ArchiveDigest {
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("requested digest does not match the persisted artifact"))
+	}
+	distribution, ok, err := h.store.loadDistribution(ctx, "distribution-"+artifactID)
+	if err != nil {
+		return connect.NewError(connect.CodeInternal, err)
+	}
+	if !ok || distribution.ArtifactID != artifactID || distribution.ArtifactDigest != expectedDigest || distribution.VerificationStatus != "passed" || strings.TrimSpace(distribution.VerificationReceipt) == "" {
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("artifact does not have a current passing verification receipt"))
+	}
+	info, err := os.Lstat(artifact.ArchivePath)
+	if err != nil {
+		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("recorded artifact is unavailable"))
+	}
+	if !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > maxVerifiedExportBytes {
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("recorded artifact is not a bounded regular file"))
+	}
+	archive, err := os.ReadFile(artifact.ArchivePath)
+	if err != nil {
+		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("recorded artifact is unavailable"))
+	}
+	if int64(len(archive)) != info.Size() || int64(len(archive)) > maxVerifiedExportBytes {
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("recorded artifact changed while being read"))
+	}
+	verification, err := domain.VerifyArchiveBytes(artifact, archive)
+	if err != nil {
+		return connect.NewError(connect.CodeInternal, fmt.Errorf("verify recorded artifact: %w", err))
+	}
+	if verification.Status != "passed" {
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("recorded artifact no longer matches its verification receipt"))
+	}
+	for offset := 0; offset < len(archive); offset += verifiedExportChunkSize {
+		end := min(offset+verifiedExportChunkSize, len(archive))
+		if err := send(&sourcev1.ExportChunk{Offset: uint64(offset), Data: archive[offset:end]}); err != nil {
+			return err
+		}
+	}
+	return send(&sourcev1.ExportChunk{Offset: uint64(len(archive)), Complete: true, ArchiveDigest: expectedDigest})
 }
 
 func (h *Handler) PreparePublication(ctx context.Context, req *connect.Request[sourcev1.PreparePublicationRequest]) (*connect.Response[sourcev1.PublicationPreviewResponse], error) {
@@ -378,6 +587,9 @@ func (h *Handler) GetDistributionDrift(ctx context.Context, req *connect.Request
 
 func closureProto(c domain.Closure) *sourcev1.SourceClosure {
 	out := &sourcev1.SourceClosure{SourceDigest: c.SourceDigest, Scenario: c.Scenario, ClosureDigest: c.ClosureDigest, Unresolved: c.Unresolved}
+	for _, target := range c.SourceTargets {
+		out.SourceTargets = append(out.SourceTargets, &sourcev1.SourceTarget{Kind: target.Kind, Id: target.ID})
+	}
 	for _, n := range c.Nodes {
 		out.Nodes = append(out.Nodes, &sourcev1.ClosureNode{Id: n.ID, Kind: n.Kind})
 	}
@@ -388,7 +600,7 @@ func closureProto(c domain.Closure) *sourcev1.SourceClosure {
 }
 
 func artifactProto(a domain.Artifact) *sourcev1.Artifact {
-	out := &sourcev1.Artifact{ArtifactId: a.ArtifactID, SourceDigest: a.SourceDigest, RecipeDigest: a.RecipeDigest, ClosureDigest: a.ClosureDigest, ManifestDigest: a.ManifestDigest, ArchiveDigest: a.ArchiveDigest, ArchivePath: a.ArchivePath, Status: a.Status}
+	out := &sourcev1.Artifact{ArtifactId: a.ArtifactID, SourceDigest: a.SourceDigest, RecipeDigest: a.RecipeDigest, ClosureDigest: a.ClosureDigest, ManifestDigest: a.ManifestDigest, ArchiveDigest: a.ArchiveDigest, ArchivePath: a.ArchivePath, Status: a.Status, LayoutProfile: a.LayoutProfile}
 	for _, f := range a.Files {
 		out.Files = append(out.Files, &sourcev1.ArtifactManifestEntry{Path: f.Path, Sha256: f.SHA256, Mode: f.Mode, SourcePath: f.SourcePath, SizeBytes: uint64(f.SizeBytes)})
 	}
@@ -396,7 +608,35 @@ func artifactProto(a domain.Artifact) *sourcev1.Artifact {
 }
 
 func distributionProto(d domain.Distribution) *sourcev1.Distribution {
-	return &sourcev1.Distribution{DistributionId: d.DistributionID, Scenario: d.Scenario, SourceDigest: d.SourceDigest, ClosureDigest: d.ClosureDigest, RecipeDigest: d.RecipeDigest, PolicyDigest: d.PolicyDigest, ArtifactId: d.ArtifactID, ArtifactDigest: d.ArtifactDigest, VerificationStatus: d.VerificationStatus, VerificationReceipt: d.VerificationReceipt, DeploymentManagerDecision: d.DeploymentDecision, PublicationStatus: d.PublicationStatus, DestinationKind: d.DestinationKind, DestinationReference: d.DestinationRef, LastVerifiedRevision: d.DestinationRevision, UpdatedAt: timestamp(d.UpdatedAt), SourceOfTruth: d.SourceOfTruth, SourceTimestamp: timestamp(d.SourceTimestamp), Freshness: "current", DriftState: d.DriftState, DestinationRevision: d.DestinationRevision, ReadbackReceipt: d.ReadbackReceipt, WorkflowUrl: d.WorkflowURL}
+	return &sourcev1.Distribution{DistributionId: d.DistributionID, Scenario: d.Scenario, SourceDigest: d.SourceDigest, ClosureDigest: d.ClosureDigest, RecipeDigest: d.RecipeDigest, PolicyDigest: d.PolicyDigest, ArtifactId: d.ArtifactID, ArtifactDigest: d.ArtifactDigest, VerificationStatus: d.VerificationStatus, VerificationReceipt: d.VerificationReceipt, DeploymentManagerDecision: d.DeploymentDecision, PublicationStatus: d.PublicationStatus, DestinationKind: d.DestinationKind, DestinationReference: d.DestinationRef, LastVerifiedRevision: d.DestinationRevision, UpdatedAt: timestamp(d.UpdatedAt), SourceOfTruth: d.SourceOfTruth, SourceTimestamp: timestamp(d.SourceTimestamp), Freshness: "current", DriftState: d.DriftState, DestinationRevision: d.DestinationRevision, ReadbackReceipt: d.ReadbackReceipt, WorkflowUrl: d.WorkflowURL, TargetKind: d.TargetKind, TargetId: d.TargetID, LayoutProfile: d.LayoutProfile}
+}
+
+func normalizeSourceTarget(kind, id, scenario string) (string, string, error) {
+	kind, id, scenario = strings.ToLower(strings.TrimSpace(kind)), strings.TrimSpace(id), strings.TrimSpace(scenario)
+	if kind == "" && id == "" && scenario != "" {
+		return "scenario", scenario, nil
+	}
+	if (kind != "scenario" && kind != "resource") || id == "" {
+		return "", "", fmt.Errorf("a scenario or resource target_kind and target_id are required")
+	}
+	if scenario != "" && (kind != "scenario" || id != scenario) {
+		return "", "", fmt.Errorf("scenario and typed source target disagree")
+	}
+	return kind, id, nil
+}
+
+func sourceClosureErrorCode(err error) connect.Code {
+	if errors.Is(err, domain.ErrSourceChanged) {
+		return connect.CodeFailedPrecondition
+	}
+	return connect.CodeInvalidArgument
+}
+
+func legacyScenario(kind, id string) string {
+	if kind == "scenario" {
+		return id
+	}
+	return ""
 }
 
 func distributionContents(a domain.Artifact) []domain.DistributionContent {

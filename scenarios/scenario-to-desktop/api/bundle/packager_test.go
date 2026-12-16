@@ -110,6 +110,7 @@ func TestPackagerPackageStagesManifestServiceAndRuntime(t *testing.T) {
 			"linux-amd64": {Path: "bin/api"},
 		}}},
 	}
+	manifest.Distribution = "apple-store"
 	manifestPath := filepath.Join(app, "bundle.json")
 	data, err := json.Marshal(manifest)
 	if err != nil {
@@ -127,6 +128,9 @@ func TestPackagerPackageStagesManifestServiceAndRuntime(t *testing.T) {
 	).Package(app, manifestPath, "electron", []string{"linux-amd64"})
 	if err != nil {
 		t.Fatalf("package: %v", err)
+	}
+	if result.ManifestContent["distribution"] != "apple-store" {
+		t.Fatal("staged manifest lost store channel")
 	}
 	if result.TotalSizeBytes != 42 || result.RuntimeBinaries["linux-amd64"] == "" || len(stager.platforms) != 1 {
 		t.Fatalf("package result = %#v; staged=%v", result, stager.platforms)

@@ -236,6 +236,9 @@ func runPeerScenarioPort(args []string, bundle *bundleInfo, output io.Writer) (b
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
+		if peerlookup.HasEmbedded(bundle, scenario) {
+			return false, nil
+		}
 		return true, err
 	}
 	port, err := peerlookup.External(bundle, home, scenario, portName)

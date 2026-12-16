@@ -117,9 +117,9 @@ describe("ScenarioDetails", () => {
       screen.getByText("Wrapper path: /tmp/secrets-manager-desktop"),
     ).toBeInTheDocument();
     expect(screen.getByText("Current version: 1.2.3")).toBeInTheDocument();
-    expect(stepContainer("Build installers")).toHaveClass("border-green-700");
+    expect(stepContainer("Build installers")).toHaveClass("border-[color:var(--color-success-green-700)]");
     expect(stepContainer("Download your build")).toHaveClass(
-      "border-green-700",
+      "border-[color:var(--color-success-green-700)]",
     );
   });
 });

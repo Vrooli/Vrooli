@@ -11,7 +11,7 @@ type LibraryHealthCardProps = {
   refreshCount: number;
 };
 
-vi.mock("@vrooli/react-component-library/HealthCard/0.1.6", () => ({
+vi.mock("@vrooli/react-component-library/HealthCard/0", () => ({
   HealthCard: ({ data, onRefresh, formatTimestamp, refreshCount }: LibraryHealthCardProps) => (
     <section>
       <span>{data ? formatTimestamp(data.timestamp) : "loading"}</span>

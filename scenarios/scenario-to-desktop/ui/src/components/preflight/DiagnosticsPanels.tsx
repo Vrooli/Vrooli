@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { Copy } from "lucide-react";
 import type { PreflightPresentation } from "../../lib/preflightPresentation";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import {
   countLines,
   formatBytes,
@@ -47,8 +47,8 @@ export function LogTailsPanel({ logTails }: LogTailsPanelProps) {
   };
 
   return (
-    <details className="rounded-md border border-slate-800/70 bg-slate-950/70 p-3 text-xs text-slate-200">
-      <summary className="cursor-pointer text-xs font-semibold text-slate-100">
+    <details className="rounded-md border border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/70 p-3 text-xs text-[color:var(--color-neutral-slate-200)]">
+      <summary className="cursor-pointer text-xs font-semibold text-[color:var(--color-neutral-slate-100)]">
         Service log tails
       </summary>
       <div className="mt-2 space-y-2">
@@ -59,10 +59,10 @@ export function LogTailsPanel({ logTails }: LogTailsPanelProps) {
           return (
             <div
               key={copyKey}
-              className="rounded-md border border-slate-800/70 bg-slate-950/80 p-2 space-y-2"
+              className="rounded-md border border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/80 p-2 space-y-2"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] uppercase tracking-wide text-slate-400">
+                <p className="text-[11px] uppercase tracking-wide text-app-muted-foreground">
                   {tail.service_id} · {lineCount} of {tail.lines} lines
                 </p>
                 <Button
@@ -73,7 +73,7 @@ export function LogTailsPanel({ logTails }: LogTailsPanelProps) {
                   onClick={() => {
                     void handleCopy(tail, copyKey);
                   }}
-                >
+                 shape="square">
                   <Copy className="h-3 w-3" />
                   <span className="ml-1">
                     {copyState === "copied"
@@ -85,9 +85,9 @@ export function LogTailsPanel({ logTails }: LogTailsPanelProps) {
                 </Button>
               </div>
               {tail.error ? (
-                <p className="text-amber-200">{tail.error}</p>
+                <p className="text-[color:var(--color-warning-amber-200)]">{tail.error}</p>
               ) : (
-                <pre className="max-h-40 overflow-auto whitespace-pre-wrap text-[11px] text-slate-200">
+                <pre className="max-h-40 overflow-auto whitespace-pre-wrap text-[11px] text-[color:var(--color-neutral-slate-200)]">
                   {tail.content || "No log output yet."}
                 </pre>
               )}
@@ -113,32 +113,32 @@ export function FingerprintsPanel({ fingerprints }: FingerprintsPanelProps) {
   }
 
   return (
-    <details className="rounded-md border border-slate-800/70 bg-slate-950/70 p-3 text-xs text-slate-200">
-      <summary className="cursor-pointer text-xs font-semibold text-slate-100">
+    <details className="rounded-md border border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/70 p-3 text-xs text-[color:var(--color-neutral-slate-200)]">
+      <summary className="cursor-pointer text-xs font-semibold text-[color:var(--color-neutral-slate-100)]">
         Service fingerprints ({fingerprints.length})
       </summary>
       <div className="mt-2 space-y-2">
         {fingerprints.map((fp) => (
           <div
             key={`${fp.service_id}-${fp.binary_path || "unknown"}`}
-            className="rounded-md border border-slate-800/70 bg-slate-950/80 p-2 space-y-1"
+            className="rounded-md border border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/80 p-2 space-y-1"
           >
-            <p className="text-[11px] uppercase tracking-wide text-slate-400">
+            <p className="text-[11px] uppercase tracking-wide text-app-muted-foreground">
               {fp.service_id}
             </p>
             {fp.error ? (
-              <p className="text-[11px] text-amber-200">{fp.error}</p>
+              <p className="text-[11px] text-[color:var(--color-warning-amber-200)]">{fp.error}</p>
             ) : (
               <>
                 {fp.binary_path && (
                   <p
-                    className="text-[11px] text-slate-300"
+                    className="text-[11px] text-[color:var(--color-neutral-slate-300)]"
                     title={fp.binary_resolved_path}
                   >
                     {fp.binary_path}
                   </p>
                 )}
-                <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-400">
+                <div className="flex flex-wrap items-center gap-2 text-[10px] text-app-muted-foreground">
                   {fp.platform && <span>{fp.platform}</span>}
                   {fp.binary_size_bytes ? (
                     <span>{formatBytes(fp.binary_size_bytes)}</span>
@@ -149,7 +149,7 @@ export function FingerprintsPanel({ fingerprints }: FingerprintsPanelProps) {
                 </div>
                 {fp.binary_sha256 && (
                   <p
-                    className="text-[10px] text-slate-500"
+                    className="text-[10px] text-[color:var(--color-neutral-slate-500)]"
                     title={fp.binary_sha256}
                   >
                     {fp.binary_sha256.slice(0, 16)}
@@ -182,7 +182,7 @@ export function PortSummaryPanel({
   }
 
   return (
-    <div className="rounded-md border border-slate-800/70 bg-slate-950/70 p-3 text-xs text-slate-200 space-y-2">
+    <div className="rounded-md border border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/70 p-3 text-xs text-[color:var(--color-neutral-slate-200)] space-y-2">
       {portSummary && <p>Ports: {portSummary}</p>}
       {telemetryPath && <p>Telemetry: {telemetryPath}</p>}
     </div>

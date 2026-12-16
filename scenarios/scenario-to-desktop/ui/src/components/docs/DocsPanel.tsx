@@ -7,7 +7,7 @@ import type {
   DocumentationManifestResponse,
 } from "@vrooli/proto-types/scenario-to-desktop/v1/domain/docs_pb";
 import { fetchDocContent, fetchDocsManifest } from "../../lib/api";
-import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { cn } from "../../lib/utils";
 import { logger } from "../../lib/logger";
 import { writeToClipboard } from "../../lib/browser";
@@ -56,9 +56,9 @@ function SectionList({
       {sections.map((section) => (
         <div
           key={section.id}
-          className="rounded-lg border border-slate-800/70 bg-slate-900/60 p-3"
+          className="rounded-lg border border-[color:var(--color-neutral-slate-800)]/70 bg-app-surface/60 p-3"
         >
-          <div className="mb-2 text-xs font-semibold uppercase text-slate-400">
+          <div className="mb-2 text-xs font-semibold uppercase text-app-muted-foreground">
             {section.title}
           </div>
           <div className="space-y-1">
@@ -71,18 +71,18 @@ function SectionList({
                   className={cn(
                     "flex w-full items-start gap-2 rounded-md px-2 py-2 text-left text-sm transition",
                     isActive
-                      ? "bg-blue-600/20 text-blue-100 border border-blue-700/50"
-                      : "text-slate-200 hover:bg-slate-800/60",
+                      ? "bg-[color:var(--color-primary-blue-600)]/20 text-[color:var(--color-primary-blue-100)] border border-[color:var(--color-primary-blue-700)]/50"
+                      : "text-[color:var(--color-neutral-slate-200)] hover:bg-app-surface-muted/60",
                   )}
                   onClick={() => {
                     onSelect(doc.path);
                   }}
                 >
-                  <FileText className="h-4 w-4 shrink-0 text-blue-300" />
+                  <FileText className="h-4 w-4 shrink-0 text-[color:var(--color-primary-blue-300)]" />
                   <div className="flex flex-col">
                     <span className="font-semibold">{doc.title}</span>
                     {doc.description && (
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-app-muted-foreground">
                         {doc.description}
                       </span>
                     )}
@@ -298,14 +298,14 @@ export function DocsPanel({ initialPath, onPathChange }: DocsPanelProps) {
 
   return (
     <div className="space-y-6">
-      <Card className="border-slate-800/70 bg-slate-900/70">
+      <Card className="border-[color:var(--color-neutral-slate-800)]/70 bg-app-surface/70">
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle className="flex items-center gap-2 text-lg text-slate-50">
-              <BookOpen className="h-5 w-5 text-blue-300" />
+            <CardTitle className="flex items-center gap-2 text-lg text-app-foreground">
+              <BookOpen className="h-5 w-5 text-[color:var(--color-primary-blue-300)]" />
               Documentation
             </CardTitle>
-            <p className="text-sm text-slate-300">
+            <p className="text-sm text-[color:var(--color-neutral-slate-300)]">
               Browse scenario-to-desktop docs in-app. Content mirrors the
               manifest at <code>docs/manifest.json</code>.
             </p>
@@ -313,8 +313,8 @@ export function DocsPanel({ initialPath, onPathChange }: DocsPanelProps) {
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-3">
           <div className="md:col-span-1">
-            <div className="mb-3 flex items-center gap-2 rounded-md border border-slate-800 bg-slate-900/60 px-3 py-2">
-              <Search className="h-4 w-4 text-slate-400" />
+            <div className="mb-3 flex items-center gap-2 rounded-md border border-[color:var(--color-neutral-slate-800)] bg-app-surface/60 px-3 py-2">
+              <Search className="h-4 w-4 text-app-muted-foreground" />
               <input
                 type="search"
                 placeholder="Search docs..."
@@ -322,14 +322,14 @@ export function DocsPanel({ initialPath, onPathChange }: DocsPanelProps) {
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                 }}
-                className="w-full bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                className="w-full bg-transparent text-sm text-[color:var(--color-neutral-slate-100)] outline-none placeholder:text-[color:var(--color-neutral-slate-500)]"
               />
             </div>
             {loadingManifest && (
-              <div className="text-slate-400">Loading manifest…</div>
+              <div className="text-app-muted-foreground">Loading manifest…</div>
             )}
             {manifestError && (
-              <div className="text-red-300">Failed to load docs manifest</div>
+              <div className="text-[color:var(--color-danger-red-300)]">Failed to load docs manifest</div>
             )}
             {!loadingManifest && !manifestError && (
               <SectionList
@@ -341,19 +341,19 @@ export function DocsPanel({ initialPath, onPathChange }: DocsPanelProps) {
             )}
           </div>
           <div className="md:col-span-2 space-y-3">
-            <div className="rounded-lg border border-slate-800/70 bg-slate-950/70 p-4">
+            <div className="rounded-lg border border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/70 p-4">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-sm font-semibold text-slate-100">
+                  <div className="text-sm font-semibold text-[color:var(--color-neutral-slate-100)]">
                     {title}
                   </div>
                   {selectedPath && (
-                    <div className="text-xs text-slate-400">{selectedPath}</div>
+                    <div className="text-xs text-app-muted-foreground">{selectedPath}</div>
                   )}
                 </div>
                 <button
                   type="button"
-                  className="rounded-md border border-slate-800 bg-slate-900 px-3 py-1 text-xs text-slate-200 hover:border-blue-700 hover:text-white"
+                  className="rounded-md border border-[color:var(--color-neutral-slate-800)] bg-app-surface px-3 py-1 text-xs text-[color:var(--color-neutral-slate-200)] hover:border-[color:var(--color-primary-blue-700)] hover:text-[color:var(--color-contrast-light)]"
                   onClick={() => {
                     if (selectedPath) {
                       void writeToClipboard(selectedPath);
@@ -365,13 +365,13 @@ export function DocsPanel({ initialPath, onPathChange }: DocsPanelProps) {
                 </button>
               </div>
               {loadingContent && (
-                <div className="flex items-center gap-2 text-slate-400">
+                <div className="flex items-center gap-2 text-app-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Loading document…
                 </div>
               )}
               {contentError && (
-                <div className="text-red-300">
+                <div className="text-[color:var(--color-danger-red-300)]">
                   Failed to load document.{" "}
                   <button
                     onClick={() => {
@@ -384,7 +384,7 @@ export function DocsPanel({ initialPath, onPathChange }: DocsPanelProps) {
                 </div>
               )}
               {!loadingContent && !contentError && renderError && (
-                <div className="text-red-300">{renderError}</div>
+                <div className="text-[color:var(--color-danger-red-300)]">{renderError}</div>
               )}
               {!loadingContent && !contentError && !renderError && content && (
                 <div
@@ -394,7 +394,7 @@ export function DocsPanel({ initialPath, onPathChange }: DocsPanelProps) {
                 />
               )}
               {!loadingContent && !contentError && !content && (
-                <div className="text-slate-400">
+                <div className="text-app-muted-foreground">
                   Select a document to view content.
                 </div>
               )}

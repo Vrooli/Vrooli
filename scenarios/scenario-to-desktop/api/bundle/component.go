@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/vrooli/binaryfetch"
 	component "github.com/vrooli/vrooli/packages/desktop-component"
@@ -178,6 +179,14 @@ func PackageComponent(source, archivePath string, entry component.Entry) (compon
 			return err
 		}
 		header.Name = filepath.ToSlash(rel)
+		// Component archives are release identities. Filesystem timestamps and
+		// host ownership are not component content and made identical packages
+		// hash differently on retries.
+		header.ModTime = time.Unix(0, 0).UTC()
+		header.AccessTime = time.Time{}
+		header.ChangeTime = time.Time{}
+		header.Uid, header.Gid = 0, 0
+		header.Uname, header.Gname = "", ""
 		if err = tarWriter.WriteHeader(header); err != nil {
 			return err
 		}

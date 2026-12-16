@@ -3,26 +3,28 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CheckCircle, Info, Rocket } from "lucide-react";
 import { vi } from "vitest";
 
-import { Alert } from "./alert";
+import { Alert } from "@vrooli/react-component-library/Alert/1";
 import { AnnotatedCodeBlock, type LineAnnotation } from "./annotated-code-block";
-import { Badge } from "./badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "./button-adapter";
 import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
-} from "./card";
+} from "@vrooli/react-component-library/Card/1";
 import { CodeBlock } from "./code-block";
-import { Collapsible, StatusBadge } from "./collapsible";
-import { EmptyState } from "./empty-state";
-import { Input, Textarea } from "./input";
+import { Collapsible } from "./collapsible";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { DeploymentInput as Input, DeploymentTextarea as Textarea } from "../deployment/FieldControls";
 import { CompactSelectableCard, SelectableCard, type SelectableCardConfig } from "./selectable-card";
-import { LoadingState, Spinner } from "./spinner";
+import { LoadingState } from "@vrooli/react-component-library/LoadingState/1";
+import { Spinner } from "@vrooli/react-component-library/Spinner/1";
 import { Stepper, VerticalStepper, type Step } from "./stepper";
-import { HelpTooltip, Tooltip } from "./tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
+import { HelpTooltip } from "../wizard/HelpTooltip";
 
 // provider-free-exception: these primitive components intentionally have no provider dependencies.
 vi.mock("shiki", () => ({
@@ -53,16 +55,14 @@ describe("primitive UI components", () => {
     Object.assign(navigator, { clipboard: { writeText } });
   });
 
-  it("renders alert variants, title, content, and dismiss action", () => {
+  it("renders semantic alert content and dismiss action", () => {
     const onDismiss = vi.fn();
     render(
-      <Alert variant="warning" title="Heads up" onDismiss={onDismiss}>
-        Check the host first.
-      </Alert>,
+      <Alert tone="danger" title="Heads up" description="Check the host first." dismissible onDismiss={onDismiss} />,
     );
 
     expect(screen.getByRole("alert")).toHaveTextContent("Heads upCheck the host first.");
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss message" }));
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
@@ -70,13 +70,12 @@ describe("primitive UI components", () => {
     const onClick = vi.fn();
     render(
       <>
-        <Badge variant="success">Ready</Badge>
+        <Badge tone="success">Ready</Badge>
         <Button variant="destructive" size="sm" onClick={onClick}>Delete</Button>
         <Button asChild><a href="#target">Link</a></Button>
         <Card>
           <CardHeader><CardTitle>Title</CardTitle><CardDescription>Description</CardDescription></CardHeader>
           <CardContent>Content</CardContent>
-          <CardFooter>Footer</CardFooter>
         </Card>
         <Input label="Host name" hint="DNS or IP" isLoading />
         <Input label="Bad value" warning="Needs review" />
@@ -101,9 +100,9 @@ describe("primitive UI components", () => {
     const action = vi.fn();
     render(
       <>
-        <EmptyState icon={<Info />} title="Nothing here" description="Create a deployment." action={{ label: "Create", onClick: action }} />
-        <Spinner size="sm" />
-        <LoadingState message="Working" />
+        <EmptyState icon={<Info />} title="Nothing here" description="Create a deployment." actionLabel="Create" onAction={action} density="compact" />
+        <Spinner className="h-4 w-4" />
+        <LoadingState label="Working" />
       </>,
     );
 
@@ -120,7 +119,7 @@ describe("primitive UI components", () => {
           <p>Hidden detail</p>
         </Collapsible>
         <Collapsible title="Open" defaultOpen><p>Visible detail</p></Collapsible>
-        <StatusBadge status="success">Complete</StatusBadge>
+        <StatusBadge tone="success">Complete</StatusBadge>
       </>,
     );
 
@@ -174,14 +173,12 @@ describe("primitive UI components", () => {
   it("renders tooltips on focus and keeps placement bounded", async () => {
     render(
       <>
-        <Tooltip content="More details"><span>?</span></Tooltip>
+        <Tooltip><TooltipTrigger asChild><button type="button">?</button></TooltipTrigger><TooltipContent>More details</TooltipContent></Tooltip>
         <HelpTooltip content="Help text" />
       </>,
     );
 
-    const triggers = screen.getAllByRole("button", { name: "More information" });
-    const trigger = triggers[0];
-    if (!trigger) throw new Error("expected a tooltip trigger");
+    const trigger = screen.getByRole("button", { name: "?" });
     fireEvent.focus(trigger);
     expect(await screen.findByRole("tooltip")).toHaveTextContent("More details");
     fireEvent.blur(trigger);

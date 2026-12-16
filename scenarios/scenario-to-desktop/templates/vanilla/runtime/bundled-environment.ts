@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 const BUNDLED_ENVIRONMENT_ALLOWLIST = [
     "HOME", "USER", "LANG", "LC_ALL", "TZ", "TMPDIR", "DISPLAY",
     "XAUTHORITY", "PATH", "SSL_CERT_FILE", "SSL_CERT_DIR",
@@ -17,5 +19,22 @@ export function bundledEnvironmentBase(hostEnvironment: NodeJS.ProcessEnv, lpbsU
     // The app configuration owns the public account/AI endpoint. Host routing
     // variables are intentionally excluded from this environment.
     if (lpbsURL) environment.LPBS_AI_DOOR_URL = lpbsURL;
+    return environment;
+}
+/** Build the deliberately small environment passed to an embedded runtime. */
+export function bundledRuntimeEnvironment(
+    hostEnvironment: NodeJS.ProcessEnv,
+    options: { appData: string; parallelStart: boolean; nativeSession?: { lpbsURL: string } },
+): Record<string, string | undefined> {
+    const environment = bundledEnvironmentBase(hostEnvironment, options.nativeSession?.lpbsURL);
+    Object.assign(environment, {
+        VROOLI_API_SKIP_STALE_CHECK: "true",
+        VROOLI_LIFECYCLE_MANAGED: "true",
+        VROOLI_DESKTOP_MODE: "true",
+        VROOLI_CREDENTIAL_BACKEND: "native",
+        VROOLI_DATA: options.appData,
+        VROOLI_STORAGE_ROOT: join(options.appData, "storage"),
+    });
+    if (options.parallelStart) environment.VROOLI_DESKTOP_PARALLEL_START = "true";
     return environment;
 }

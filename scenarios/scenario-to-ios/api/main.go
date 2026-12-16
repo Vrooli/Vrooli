@@ -100,7 +100,7 @@ func main() {
 		bridgeSources = append(bridgeSources, bridgeClient)
 	}
 	discoverTargets := func(ctx context.Context) (deliveryramp.Inventory, error) {
-		return deliveryramp.Discover(ctx, prober, bridgeSources...)
+		return targets.Discover(ctx, prober, bridgeSources...)
 	}
 	builder := builds.Builder{GOOS: runtime.GOOS}
 	iosPlan := journeys.Plan()

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"scenario-to-desktop-api/build"
+	"scenario-to-desktop-api/candidateartifact"
 	"scenario-to-desktop-api/bundle"
 	"scenario-to-desktop-api/deploy"
 	"scenario-to-desktop-api/generation"
@@ -30,12 +31,15 @@ import (
 type ConnectService struct {
 	pipelineconnect.UnimplementedPipelineServiceHandler
 	handler *Handler
+	candidateArtifacts *candidateartifact.Service
 }
 
 var _ pipelineconnect.PipelineServiceHandler = (*ConnectService)(nil)
 
-func NewConnectService(handler *Handler) *ConnectService {
-	return &ConnectService{handler: handler}
+func NewConnectService(handler *Handler, candidateServices ...*candidateartifact.Service) *ConnectService {
+	service := &ConnectService{handler: handler}
+	if len(candidateServices) > 0 { service.candidateArtifacts = candidateServices[0] }
+	return service
 }
 
 func (s *ConnectService) Run(ctx context.Context, req *connect.Request[pipelinev1.PipelineRunRequest]) (*connect.Response[pipelinev1.PipelineRunResponse], error) {
@@ -420,8 +424,9 @@ func configFromProto(value *pipelinev1.PipelineConfig) (*PipelineConfig, error) 
 	}
 	if deploy := value.GetDeploy(); deploy != nil {
 		config.DeployConfig = &DeployConfig{
-			AppImageSignatures: appImageSignaturesFromProto(deploy.GetAppimageSignatures()),
-			TargetName:         deploy.GetTargetName(), ScenarioName: deploy.GetScenarioName(), RemoteProfile: deploy.GetRemoteProfile(),
+			CandidateQualification: candidateQualificationFromProto(deploy.GetCandidateQualification()),
+			AppImageSignatures:     appImageSignaturesFromProto(deploy.GetAppimageSignatures()),
+			TargetName:             deploy.GetTargetName(), ScenarioName: deploy.GetScenarioName(), RemoteProfile: deploy.GetRemoteProfile(),
 			AppKey: deploy.GetAppKey(), UpdateURL: deploy.GetUpdateUrl(), ReleaseID: deploy.GetReleaseId(), Channel: deploy.GetChannel(),
 			CandidateID: deploy.GetCandidateId(), DestinationRevisionID: deploy.GetDestinationRevisionId(), AuthorizationEpoch: deploy.GetAuthorizationEpoch(), ReadinessReviewKey: deploy.GetReadinessReviewKey(),
 			DeploymentManagerProfileID: deploy.GetDeploymentManagerProfileId(), GateTimeout: deploy.GetGateTimeout(), GatePollInterval: deploy.GetGatePollInterval(),
@@ -446,7 +451,44 @@ func configFromProto(value *pipelinev1.PipelineConfig) (*PipelineConfig, error) 
 	if config.ScenarioName == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("scenario_name is required"))
 	}
+	if err := validateCandidateQualification(config); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 	return config, nil
+}
+
+func validateCandidateQualification(config *PipelineConfig) error {
+	if config == nil || config.DeployConfig == nil || strings.TrimSpace(config.DeployConfig.ReleaseID) == "" {
+		return nil
+	}
+	q := config.DeployConfig.CandidateQualification
+	if q == nil || strings.TrimSpace(q.Scenario) == "" || strings.TrimSpace(q.ProfileID) == "" || strings.TrimSpace(q.CandidateCommit) == "" || strings.TrimSpace(q.ArtifactManifestDigest) == "" || q.PolicyVersion <= 0 || strings.TrimSpace(q.CandidateID) == "" || strings.TrimSpace(q.DestinationRevisionID) == "" || q.AuthorizationEpoch == 0 || strings.TrimSpace(q.Channel) == "" {
+		return fmt.Errorf("release-bound publish requires a complete candidate qualification binding")
+	}
+	if q.Scenario != config.ScenarioName || q.ArtifactManifestDigest != config.ArtifactManifestDigest || q.Channel != config.DeployConfig.Channel || q.CandidateID != config.DeployConfig.CandidateID || q.DestinationRevisionID != config.DeployConfig.DestinationRevisionID || q.AuthorizationEpoch != config.DeployConfig.AuthorizationEpoch {
+		return fmt.Errorf("candidate qualification binding does not match the release pipeline identity")
+	}
+	if len(q.Targets) != len(config.Platforms) {
+		return fmt.Errorf("candidate qualification targets do not match the release pipeline targets")
+	}
+	for i, target := range q.Targets {
+		if target != config.Platforms[i] {
+			return fmt.Errorf("candidate qualification targets do not match the release pipeline targets")
+		}
+	}
+	return nil
+}
+
+func candidateQualificationFromProto(value *pipelinev1.CandidateQualificationBinding) *CandidateQualificationBinding {
+	if value == nil {
+		return nil
+	}
+	return &CandidateQualificationBinding{
+		Scenario: value.GetScenario(), ProfileID: value.GetProfileId(), CandidateCommit: value.GetCandidateCommit(),
+		ArtifactManifestDigest: value.GetArtifactManifestDigest(), Targets: append([]string(nil), value.GetTargets()...),
+		Channel: value.GetChannel(), PolicyVersion: value.GetPolicyVersion(), CandidateID: value.GetCandidateId(),
+		DestinationRevisionID: value.GetDestinationRevisionId(), AuthorizationEpoch: value.GetAuthorizationEpoch(),
+	}
 }
 
 func optimizationProfileFromProto(value *pipelinev1.ElectronOptimizationProfile) *generation.ElectronOptimizationProfile {
@@ -755,7 +797,7 @@ func deployStageDetailsToProto(value *DeployResult) *pipelinev1.DeployStageDetai
 	}
 	result := &pipelinev1.DeployStageDetails{UpdateUrl: optionalString(value.UpdateURL)}
 	for _, artifact := range value.Artifacts {
-		result.Artifacts = append(result.Artifacts, &pipelinev1.DeployArtifactResult{ArtifactId: artifact.ArtifactID, Platform: platformToProto(artifact.Platform), Sha512: artifact.SHA512, DestinationObject: artifact.DestinationObject, TargetId: artifact.Platform})
+		result.Artifacts = append(result.Artifacts, &pipelinev1.DeployArtifactResult{ArtifactId: artifact.ArtifactID, Platform: platformToProto(artifact.Platform), Sha512: artifact.SHA512, DestinationObject: artifact.DestinationObject, TargetId: artifact.Platform, CustodyObjectId: artifact.CustodyObjectID})
 	}
 	return result
 }
@@ -846,6 +888,7 @@ func applyOptionalProtoExecutionConfig(result *pipelinev1.PipelineConfig, config
 			AppKey: deploy.AppKey, UpdateUrl: deploy.UpdateURL, ReleaseId: deploy.ReleaseID, Channel: deploy.Channel,
 			CandidateId: deploy.CandidateID, DestinationRevisionId: deploy.DestinationRevisionID, AuthorizationEpoch: deploy.AuthorizationEpoch, ReadinessReviewKey: deploy.ReadinessReviewKey,
 			DeploymentManagerProfileId: deploy.DeploymentManagerProfileID, GateTimeout: deploy.GateTimeout, GatePollInterval: deploy.GatePollInterval,
+			CandidateQualification: candidateQualificationToProto(deploy.CandidateQualification),
 		}
 	}
 	if config.ResourceArtifactRoot != "" {
@@ -892,6 +935,18 @@ func applyOptionalProtoExecutionConfig(result *pipelinev1.PipelineConfig, config
 	}
 	if config.UpdateConfig != nil {
 		result.UpdateConfig = updateConfigToProto(config.UpdateConfig)
+	}
+}
+
+func candidateQualificationToProto(value *CandidateQualificationBinding) *pipelinev1.CandidateQualificationBinding {
+	if value == nil {
+		return nil
+	}
+	return &pipelinev1.CandidateQualificationBinding{
+		Scenario: value.Scenario, ProfileId: value.ProfileID, CandidateCommit: value.CandidateCommit,
+		ArtifactManifestDigest: value.ArtifactManifestDigest, Targets: append([]string(nil), value.Targets...),
+		Channel: value.Channel, PolicyVersion: value.PolicyVersion, CandidateId: value.CandidateID,
+		DestinationRevisionId: value.DestinationRevisionID, AuthorizationEpoch: value.AuthorizationEpoch,
 	}
 }
 

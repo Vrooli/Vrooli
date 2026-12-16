@@ -1,7 +1,8 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { selectors } from "../../consts/selectors";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 function fixtureState(): string {
   return new URLSearchParams(window.location.search).get("fixture") ?? "default";
 }
@@ -20,7 +21,7 @@ export function DeliveryOverview() {
         <div role="status" data-testid={selectors.delivery.readinessSummary}><strong>Release readiness</strong><p>{unavailable ? "blocked" : "unknown"}</p></div>
         <div role="note" data-testid={selectors.delivery.executingNode}><strong>Executing node</strong><p>local host</p></div>
         <div role="status" data-testid={selectors.delivery.rowPromotability}><strong>Evidence grade</strong><p>{evidence}</p></div>
-        <button type="button" className="min-h-11" data-testid={selectors.delivery.generateProject}>Generate project</button>
+        <Button type="button" data-testid={selectors.delivery.generateProject}>Generate project</Button>
       </CardContent>
     </Card>
   );
@@ -48,7 +49,7 @@ export function DistributionSurface() {
               <div className="flex items-center justify-between gap-2"><strong role="status" data-testid={selectors.distribution.channelAvailability}>{channel}: {availability(channel)}</strong><StatusBadge tone={channel === "ADB internal" || playReady ? "success" : "warning"}>{availability(channel)}</StatusBadge></div>
               <p role="note" data-testid={selectors.distribution.channelRequirement}>requires verified developer and a compliant artifact</p>
               <p role="note" data-testid={selectors.distribution.channelBlockingRung}>{waiting ? "waiting on Google" : artifactBlocked ? "target API floor" : unverified ? "developer verification" : playReady ? "production review" : "developer verification"}</p>
-              <button type="button" className="min-h-11" data-testid={selectors.distribution.channelNextAction}>{waiting ? "wait for Google decision" : playReady ? "submit production review" : "complete the named readiness rung"}</button>
+              <Button type="button" data-testid={selectors.distribution.channelNextAction}>{waiting ? "wait for Google decision" : playReady ? "submit production review" : "complete the named readiness rung"}</Button>
               <p role="note" data-testid={selectors.distribution.channelDeadline}>target API deadline: 31 August 2026</p>
             </article>
           ))}
@@ -68,7 +69,7 @@ export function ReadinessSurface() {
     <section data-testid={selectors.pages.readiness} className="flex flex-col gap-4" aria-labelledby="readiness-heading">
       <div><h2 id="readiness-heading" className="text-2xl font-semibold">Release readiness</h2><p className="text-app-muted-foreground">The ordered Google readiness ladder.</p></div>
       <Card role="list" data-testid={selectors.readiness.rungList}><CardContent role="listitem" className="grid gap-3 md:grid-cols-2">
-        {rungs.map((rung, index) => <article role="listitem" key={rung} className="border-b border-app-border pb-3"><div className="flex items-center justify-between gap-2"><strong role="status" data-testid={selectors.readiness.rungState}>{index === 0 ? "ready" : waiting && index === 1 ? "verification-pending" : "unavailable"}</strong><span>{rung}</span></div><p role="note" data-testid={selectors.readiness.rungOwner}>{index < 2 ? "owner" : "ramp or owner"}</p><p role="note" data-testid={selectors.readiness.rungCost}>{index === 0 ? "$25 registration" : "no additional cost"}</p><button type="button" className="min-h-11" data-testid={selectors.readiness.rungNextAction}>{index === 0 ? "register with Google Play" : waiting && index === 1 ? "wait for Google decision" : "complete the preceding rung"}</button>{index === 1 && <p role="note" data-testid={selectors.readiness.rungDeadline}>verification deadline: 30 September 2026</p>}</article>)}
+        {rungs.map((rung, index) => <article role="listitem" key={rung} className="border-b border-app-border pb-3"><div className="flex items-center justify-between gap-2"><strong role="status" data-testid={selectors.readiness.rungState}>{index === 0 ? "ready" : waiting && index === 1 ? "verification-pending" : "unavailable"}</strong><span>{rung}</span></div><p role="note" data-testid={selectors.readiness.rungOwner}>{index < 2 ? "owner" : "ramp or owner"}</p><p role="note" data-testid={selectors.readiness.rungCost}>{index === 0 ? "$25 registration" : "no additional cost"}</p><Button type="button" data-testid={selectors.readiness.rungNextAction}>{index === 0 ? "register with Google Play" : waiting && index === 1 ? "wait for Google decision" : "complete the preceding rung"}</Button>{index === 1 && <p role="note" data-testid={selectors.readiness.rungDeadline}>verification deadline: 30 September 2026</p>}</article>)}
       </CardContent></Card>
     </section>
   );
@@ -131,7 +132,7 @@ export function TargetDetailSurface() {
   return (
     <section data-testid={selectors.pages.targetDetail} className="flex flex-col gap-4" aria-labelledby="target-detail-heading">
       <div><h2 id="target-detail-heading" className="text-2xl font-semibold">Target detail</h2><p className="text-app-muted-foreground">The probed capability snapshot and driving strategy.</p></div>
-      <Card><CardContent className="grid gap-3 text-sm md:grid-cols-2"><div role="status" data-testid={selectors.targetDetail.targetDisposition}>disposition: {terminal ? "unsupported" : contention ? "busy" : "unavailable"}</div><div role="list" data-testid={selectors.targetDetail.capabilityList}><span role="listitem">capabilities: simulator, network-control</span></div><p role="note" data-testid={selectors.targetDetail.probeTimestamp}>probed at: current snapshot</p><p role="note" data-testid={selectors.targetDetail.missingCapability}>missing capability: {missing}</p><p role="note" data-testid={selectors.targetDetail.transport}>transport: local host</p><p role="note" data-testid={selectors.targetDetail.strategyTier}>strategy: semantic</p><p role="note" data-testid={selectors.targetDetail.leaseHolder}>{contention ? "lease holder: another consumer" : "lease holder: none"}</p><p role="note" data-testid={selectors.targetDetail.deviceIdentity}>device identity: {targetId}</p>{!terminal && <button type="button" className="min-h-11" data-testid={selectors.targetDetail.nextAction}>{nextAction}</button>}</CardContent></Card>
+      <Card><CardContent className="grid gap-3 text-sm md:grid-cols-2"><div role="status" data-testid={selectors.targetDetail.targetDisposition}>disposition: {terminal ? "unsupported" : contention ? "busy" : "unavailable"}</div><div role="list" data-testid={selectors.targetDetail.capabilityList}><span role="listitem">capabilities: simulator, network-control</span></div><p role="note" data-testid={selectors.targetDetail.probeTimestamp}>probed at: current snapshot</p><p role="note" data-testid={selectors.targetDetail.missingCapability}>missing capability: {missing}</p><p role="note" data-testid={selectors.targetDetail.transport}>transport: local host</p><p role="note" data-testid={selectors.targetDetail.strategyTier}>strategy: semantic</p><p role="note" data-testid={selectors.targetDetail.leaseHolder}>{contention ? "lease holder: another consumer" : "lease holder: none"}</p><p role="note" data-testid={selectors.targetDetail.deviceIdentity}>device identity: {targetId}</p>{!terminal && <Button type="button" data-testid={selectors.targetDetail.nextAction}>{nextAction}</Button>}</CardContent></Card>
     </section>
   );
 }

@@ -18,10 +18,10 @@ export function ValidationIssuesPanel({
 
   return (
     <details
-      className="rounded-md border border-red-900/50 bg-red-950/20 p-3 text-[11px] text-red-200"
+      className="rounded-md border border-[color:var(--color-danger-red-900)]/50 bg-[color:var(--color-danger-red-950)]/20 p-3 text-[11px] text-[color:var(--color-danger-red-200)]"
       open
     >
-      <summary className="cursor-pointer text-xs font-semibold text-red-100">
+      <summary className="cursor-pointer text-xs font-semibold text-[color:var(--color-danger-red-100)]">
         Validation issues
       </summary>
       <div className="mt-2 space-y-3 max-h-64 overflow-y-auto">
@@ -32,14 +32,14 @@ export function ValidationIssuesPanel({
               return (
                 <div
                   key={`${err.code}-${String(idx)}`}
-                  className="rounded-md border border-red-900/50 bg-red-950/40 p-2 space-y-1"
+                  className="rounded-md border border-[color:var(--color-danger-red-900)]/50 bg-[color:var(--color-danger-red-950)]/40 p-2 space-y-1"
                 >
-                  <p className="font-semibold text-red-100">
+                  <p className="font-semibold text-[color:var(--color-danger-red-100)]">
                     {guidance?.title || err.code}
                   </p>
                   <p>{err.message}</p>
                   {(err.service || err.path) && (
-                    <p className="text-[11px] text-red-200/80">
+                    <p className="text-[11px] text-[color:var(--color-danger-red-200)]/80">
                       {err.service ? `Service: ${err.service}` : ""}
                       {err.service && err.path ? " · " : ""}
                       {err.path ? `Path: ${err.path}` : ""}
@@ -47,10 +47,10 @@ export function ValidationIssuesPanel({
                   )}
                   {guidance && (
                     <>
-                      <p className="text-[11px] text-red-200/80">
+                      <p className="text-[11px] text-[color:var(--color-danger-red-200)]/80">
                         {guidance.meaning}
                       </p>
-                      <ul className="space-y-1 text-[11px] text-red-100">
+                      <ul className="space-y-1 text-[11px] text-[color:var(--color-danger-red-100)]">
                         {guidance.remediation.map((step, stepIdx) => (
                           <li key={`${err.code}-remedy-${String(stepIdx)}`}>
                             • {step}
@@ -65,8 +65,8 @@ export function ValidationIssuesPanel({
           </div>
         )}
         {validation.missing_binaries.length > 0 && (
-          <div className="space-y-1 text-[11px] text-red-100">
-            <p className="font-semibold text-red-100">Missing binaries</p>
+          <div className="space-y-1 text-[11px] text-[color:var(--color-danger-red-100)]">
+            <p className="font-semibold text-[color:var(--color-danger-red-100)]">Missing binaries</p>
             <ul className="space-y-1">
               {validation.missing_binaries.map((item, idx) => (
                 <li key={`${item.service_id}-${item.path}-${String(idx)}`}>
@@ -74,15 +74,15 @@ export function ValidationIssuesPanel({
                 </li>
               ))}
             </ul>
-            <p className="text-red-200/80">
+            <p className="text-[color:var(--color-danger-red-200)]/80">
               Rebuild the service binaries and re-export the bundle to update
               manifest paths.
             </p>
           </div>
         )}
         {validation.missing_assets.length > 0 && (
-          <div className="space-y-1 text-[11px] text-red-100">
-            <p className="font-semibold text-red-100">Missing assets</p>
+          <div className="space-y-1 text-[11px] text-[color:var(--color-danger-red-100)]">
+            <p className="font-semibold text-[color:var(--color-danger-red-100)]">Missing assets</p>
             <ul className="space-y-1">
               {validation.missing_assets.map((item, idx) => (
                 <li key={`${item.service_id}-${item.path}-${String(idx)}`}>
@@ -90,15 +90,15 @@ export function ValidationIssuesPanel({
                 </li>
               ))}
             </ul>
-            <p className="text-red-200/80">
+            <p className="text-[color:var(--color-danger-red-200)]/80">
               Rebuild UI/assets and re-export the bundle so the staged paths
               exist.
             </p>
           </div>
         )}
         {validation.invalid_checksums.length > 0 && (
-          <div className="space-y-1 text-[11px] text-red-100">
-            <p className="font-semibold text-red-100">Invalid checksums</p>
+          <div className="space-y-1 text-[11px] text-[color:var(--color-danger-red-100)]">
+            <p className="font-semibold text-[color:var(--color-danger-red-100)]">Invalid checksums</p>
             <ul className="space-y-1">
               {validation.invalid_checksums.map((item, idx) => (
                 <li key={`${item.service_id}-${item.path}-${String(idx)}`}>
@@ -106,7 +106,7 @@ export function ValidationIssuesPanel({
                 </li>
               ))}
             </ul>
-            <p className="text-red-200/80">
+            <p className="text-[color:var(--color-danger-red-200)]/80">
               Re-export the bundle after rebuilding assets so checksums match.
             </p>
           </div>
@@ -128,7 +128,7 @@ export function ValidationWarningsPanel({
   }
 
   return (
-    <details className="rounded-md border border-amber-800/50 bg-amber-950/20 p-3 text-[11px] text-amber-200">
+    <details className="rounded-md border border-[color:var(--color-warning-amber-800)]/50 bg-[color:var(--color-warning-amber-950)]/20 p-3 text-[11px] text-[color:var(--color-warning-amber-200)]">
       <summary className="cursor-pointer text-xs font-semibold">
         Warnings
       </summary>

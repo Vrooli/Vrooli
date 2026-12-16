@@ -21,7 +21,7 @@ vi.mock("./hooks/useDocs", () => ({
 
 import { DocsPage } from "./components/docs/DocsPage";
 import { DocsSidebar } from "./components/docs/DocsSidebar";
-import { MarkdownViewer } from "./components/docs/MarkdownViewer";
+import { DocumentViewer } from "./components/docs/DocumentViewer";
 
 describe("documentation surfaces", () => {
   beforeEach(() => {
@@ -49,17 +49,29 @@ describe("documentation surfaces", () => {
 
   it("covers viewer loading, empty, error, markdown rendering, and clipboard failure", async () => {
     const back = vi.fn();
-    const { rerender } = renderWithProviders(<MarkdownViewer content="" path="" isLoading={true} onBack={back} />);
+    const { rerender } = renderWithProviders(<DocumentViewer content="" path="" isLoading={true} onBack={back} />);
     expect(screen.getByText("Loading document...")).toBeInTheDocument();
-    rerender(<MarkdownViewer content="" path="" isLoading={false} onBack={back} />);
+    rerender(<DocumentViewer content="" path="" isLoading={false} onBack={back} />);
     expect(screen.getByText(/Select a document/)).toBeInTheDocument();
-    rerender(<MarkdownViewer content="" path="vps.md" isLoading={false} error={new Error("offline")} onBack={back} />);
+    rerender(<DocumentViewer content="" path="vps.md" isLoading={false} error={new Error("offline")} onBack={back} />);
     expect(screen.getByText(/Failed to load document/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Go back" }));
     expect(back).toHaveBeenCalled();
     Object.assign(navigator, { clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
-    rerender(<MarkdownViewer content={"# Title\n\n**bold** and *italic* with `code`\n\n- item\n\n1. ordered\n\n| a | b |\n|---|---|\n| c | d |\n\n---\n\n```ts\nconst x = 1;\n```"} path="vps.md" isLoading={false} onBack={back} />);
+    const longText = "long document text ".repeat(300);
+    const content = [
+      "# Title", "", "**bold** and *italic* with `code`", "", "- item", "",
+      "1. ordered", "", "| a | b |", "|---|---|", "| c | d |", "",
+      "[Docs](https://example.test/docs)", "", "```typescript", "const x = 1;", "```", "", longText,
+    ].join("\n");
+    rerender(<DocumentViewer content={content} path="vps.md" isLoading={false} onBack={back} />);
     expect(screen.getByText("Title")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Docs" })).toHaveAttribute("href", "https://example.test/docs");
+    const codeBlock = screen.getByTestId("data-display.code-block");
+    expect(codeBlock).toBeInTheDocument();
+    await waitFor(() => expect(codeBlock).toHaveAttribute("data-highlighted", "true"));
+    expect(screen.getByText("TYPESCRIPT")).toBeInTheDocument();
+    expect(document.body.textContent?.replace(/\s+/g, " ")).toContain(longText.trim());
     fireEvent.click(screen.getByRole("button", { name: "Copy path" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Copy path" })).toBeInTheDocument());
   });

@@ -62,10 +62,10 @@ export function ServicesReadinessGrid({
             ? "Ready"
             : "Waiting";
         const statusClass = isSkipped
-          ? "text-slate-300"
+          ? "text-[color:var(--color-neutral-slate-300)]"
           : status.ready
-            ? "text-emerald-200"
-            : "text-amber-200";
+            ? "text-[color:var(--color-success-emerald-200)]"
+            : "text-[color:var(--color-warning-amber-200)]";
         const healthConfig = getManifestHealthConfig(bundleManifest, serviceId);
         const healthType = healthConfig?.type?.toLowerCase();
         const healthPath = normalizeHealthPath(healthConfig?.path);
@@ -87,18 +87,18 @@ export function ServicesReadinessGrid({
         return (
           <div
             key={serviceId}
-            className="rounded-md border border-slate-800/70 bg-slate-950/80 p-2 space-y-1"
+            className="rounded-md border border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/80 p-2 space-y-1"
           >
-            <p className="text-[11px] uppercase tracking-wide text-slate-400">
+            <p className="text-[11px] uppercase tracking-wide text-app-muted-foreground">
               {serviceId}
             </p>
             <p className={`text-xs ${statusClass}`}>{statusLabel}</p>
             {status.message && (
-              <p className="text-[11px] text-slate-300">
+              <p className="text-[11px] text-[color:var(--color-neutral-slate-300)]">
                 <span>{status.message}</span>
               </p>
             )}
-            <div className="text-[10px] text-slate-400 space-y-0.5">
+            <div className="text-[10px] text-app-muted-foreground space-y-0.5">
               {startedAt && (
                 <p>
                   Started {new Date(startedAt).toLocaleTimeString()} (
@@ -124,7 +124,7 @@ export function ServicesReadinessGrid({
             {listenURL && (
               <div className="flex flex-wrap items-center gap-2 text-[10px]">
                 <a
-                  className="inline-flex items-center gap-1 rounded-sm border border-sky-900/60 bg-sky-950/40 px-2 py-0.5 font-semibold uppercase tracking-wide text-sky-200 hover:text-sky-100"
+                  className="inline-flex items-center gap-1 rounded-sm border border-[color:var(--color-primary-sky-900)]/60 bg-[color:var(--color-primary-sky-950)]/40 px-2 py-0.5 font-semibold uppercase tracking-wide text-[color:var(--color-primary-sky-200)] hover:text-[color:var(--color-primary-sky-100)]"
                   href={listenURL}
                   target="_blank"
                   rel="noreferrer"
@@ -133,7 +133,7 @@ export function ServicesReadinessGrid({
                 </a>
                 {healthURL && (
                   <a
-                    className="inline-flex items-center gap-1 rounded-sm border border-slate-800/60 bg-slate-950/60 px-2 py-0.5 font-semibold uppercase tracking-wide text-slate-200 hover:text-slate-100"
+                    className="inline-flex items-center gap-1 rounded-sm border border-[color:var(--color-neutral-slate-800)]/60 bg-[color:var(--color-neutral-slate-950)]/60 px-2 py-0.5 font-semibold uppercase tracking-wide text-[color:var(--color-neutral-slate-200)] hover:text-[color:var(--color-neutral-slate-100)]"
                     href={healthURL}
                     target="_blank"
                     rel="noreferrer"
@@ -141,36 +141,36 @@ export function ServicesReadinessGrid({
                     Health
                   </a>
                 )}
-                <span className="text-slate-400">{listenURL}</span>
+                <span className="text-app-muted-foreground">{listenURL}</span>
                 {portInfo && (
-                  <span className="text-slate-400">
+                  <span className="text-app-muted-foreground">
                     {portInfo.portName}:{portInfo.port}
                   </span>
                 )}
               </div>
             )}
             {!healthSupported && (
-              <p className="text-[10px] text-slate-500">
+              <p className="text-[10px] text-[color:var(--color-neutral-slate-500)]">
                 Health check not configured for http proxy inspection.
               </p>
             )}
             {status.message === "pending start" && !isSkipped && (
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[color:var(--color-neutral-slate-500)]">
                 Not launched yet; waiting on dependencies or secrets.
               </p>
             )}
             {status.ready && !isSkipped && readyAge && (
-              <p className="text-[11px] text-emerald-200/80">
+              <p className="text-[11px] text-[color:var(--color-success-emerald-200)]/80">
                 Ready for {readyAge}
               </p>
             )}
             {!status.ready && !isSkipped && startedAge && (
-              <p className="text-[11px] text-amber-200/80">
+              <p className="text-[11px] text-[color:var(--color-warning-amber-200)]/80">
                 Starting for {startedAge}
               </p>
             )}
             {!status.ready && !isSkipped && !startedAge && statusAge && (
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-app-muted-foreground">
                 Status set {statusAge} ago
               </p>
             )}

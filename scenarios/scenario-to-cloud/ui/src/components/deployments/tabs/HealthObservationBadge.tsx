@@ -58,25 +58,25 @@ type StatusView = {
 function statusLabel(status: string | undefined): StatusView {
   switch (status) {
     case "HEALTH_STATUS_HEALTHY":
-      return { key: "healthy", text: "Healthy", className: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30", Icon: CheckCircle2 };
+      return { key: "healthy", text: "Healthy", className: "bg-[color:var(--color-success-emerald-500)]/20 text-[color:var(--color-success-emerald-400)] border-[color:var(--color-success-emerald-500)]/30", Icon: CheckCircle2 };
     case "HEALTH_STATUS_DEGRADED":
-      return { key: "degraded", text: "Degraded", className: "bg-amber-500/20 text-amber-400 border-amber-500/30", Icon: AlertCircle };
+      return { key: "degraded", text: "Degraded", className: "bg-[color:var(--color-warning-amber-500)]/20 text-[color:var(--color-warning-amber-400)] border-[color:var(--color-warning-amber-500)]/30", Icon: AlertCircle };
     case "HEALTH_STATUS_UNHEALTHY":
-      return { key: "unhealthy", text: "Unhealthy", className: "bg-red-500/20 text-red-400 border-red-500/30", Icon: XCircle };
+      return { key: "unhealthy", text: "Unhealthy", className: "bg-[color:var(--color-danger-red-500)]/20 text-[color:var(--color-danger-red-400)] border-[color:var(--color-danger-red-500)]/30", Icon: XCircle };
     default:
       // UNKNOWN, UNSPECIFIED, missing, or a vocabulary this UI does not know.
-      return { key: "unknown", text: "Health unknown", className: "bg-slate-500/20 text-slate-300 border-slate-500/30", Icon: HelpCircle };
+      return { key: "unknown", text: "Health unknown", className: "bg-[color:var(--color-neutral-slate-500)]/20 text-[color:var(--color-neutral-slate-300)] border-[color:var(--color-neutral-slate-500)]/30", Icon: HelpCircle };
   }
 }
 
 function freshnessLabel(freshness: string | undefined): { key: "current" | "stale" | "unknown"; text: string; className: string } {
   switch (freshness) {
     case "FRESHNESS_CURRENT":
-      return { key: "current", text: "current", className: "border-emerald-500/30 text-emerald-300" };
+      return { key: "current", text: "current", className: "border-[color:var(--color-success-emerald-500)]/30 text-[color:var(--color-success-emerald-300)]" };
     case "FRESHNESS_STALE":
-      return { key: "stale", text: "stale", className: "border-amber-500/30 text-amber-300" };
+      return { key: "stale", text: "stale", className: "border-[color:var(--color-warning-amber-500)]/30 text-[color:var(--color-warning-amber-300)]" };
     default:
-      return { key: "unknown", text: "freshness unknown", className: "border-slate-500/30 text-slate-300" };
+      return { key: "unknown", text: "freshness unknown", className: "border-[color:var(--color-neutral-slate-500)]/30 text-[color:var(--color-neutral-slate-300)]" };
   }
 }
 

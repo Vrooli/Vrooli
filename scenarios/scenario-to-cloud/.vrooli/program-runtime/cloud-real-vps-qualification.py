@@ -273,7 +273,8 @@ def step_act():
     observed["operation"].update({"state": standing.get("state"), "terminal": bool(standing.get("terminal")), "fence": standing.get("fence")})
     observed["operation"]["step_receipts"] = standing.get("stepReceipts") or standing.get("step_receipts") or []
     envelope["signals"]["operation"] = observed["operation"]
-    admitted_target = ref.get("target") or {}
+    deployment_observation = observed.get("deployment") or {}
+    admitted_target_node_id = str(deployment_observation.get("node_id") or "")
     candidate_steps = [r for r in observed["operation"]["step_receipts"] if isinstance(r, dict) and r.get("source") == "target_receipt" and r.get("outcome") in ("succeeded", "unchanged")]
     for step_receipt in candidate_steps:
         step = str(step_receipt.get("step") or "")
@@ -285,7 +286,7 @@ def step_act():
         except program.BindingError as exc:
             observed["target_receipt_error"] = str(exc)[:200]
             break
-        error = validate_target_receipt(row, deployment_id, operation_id, observed["plan_digest"], step, target_ref, str(admitted_target.get("nodeId") or ""), expected_target_generation)
+        error = validate_target_receipt(row, deployment_id, operation_id, observed["plan_digest"], step, target_ref, admitted_target_node_id, expected_target_generation)
         if error:
             observed["target_receipt_error"] = error
             break

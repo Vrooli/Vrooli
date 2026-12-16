@@ -24,13 +24,11 @@ surface = str(inputs.get("surface", "ui") or "ui")
 apply_changes = inputs.get("apply", False) is True
 lock_only = inputs.get("lock_only", True) is not False
 
-envelope = {
-    "program": "scenario-dependency-analyzer.advisory-lockfile-refresh", "version": "1",
-    "status": "failed", "phase": "validate",
-    "inputs": {"scenarios": raw_scenarios[:300], "advisories": raw_advisories[:300], "parents": raw_parents, "surface": surface, "apply": apply_changes, "lock_only": lock_only},
-    "signals": {"mode": "apply" if apply_changes else "preview", "counts": {}, "rows": [], "attention": []},
-    "errors": [], "evidence": [],
-}
+envelope = program.envelope(
+    "scenario-dependency-analyzer.advisory-lockfile-refresh", "1",
+    inputs={"scenarios": raw_scenarios[:300], "advisories": raw_advisories[:300], "parents": raw_parents, "surface": surface, "apply": apply_changes, "lock_only": lock_only},
+)
+envelope["signals"] = {"mode": "apply" if apply_changes else "preview", "counts": {}, "rows": [], "attention": []}
 REPORT_OUTPUT_BUDGET_BYTES = 3800  # leave headroom below Program Runtime's 4096-byte stdout cap
 MAX_SCENARIOS = 12
 MAX_ADVISORIES = 8
@@ -210,5 +208,4 @@ def step_report():
 
 
 STATES = {"validate": step_validate, "act": step_act, "classify": step_classify, "report": step_report}
-program.attach(envelope)
 program.run(STATES, "validate")

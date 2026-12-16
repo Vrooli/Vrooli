@@ -21,6 +21,7 @@ type ComponentsSource = component.Source
 
 // Manifest represents bundle.json (desktop v0.1).
 type Manifest struct {
+	Distribution        string                   `json:"distribution,omitempty"`
 	Features            map[string]FeatureExport `json:"features,omitempty"`
 	Components          *ComponentsSource        `json:"components,omitempty"`
 	SchemaVersion       string                   `json:"schema_version"`
@@ -451,6 +452,9 @@ func LoadManifest(path string) (*Manifest, error) {
 
 // Validate performs lightweight structural validation for the current OS/arch.
 func (m *Manifest) Validate(targetOS, targetArch string) error {
+	if err := m.ValidateDistribution(); err != nil {
+		return err
+	}
 	if err := m.validateHeader(); err != nil {
 		return err
 	}

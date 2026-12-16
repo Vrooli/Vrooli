@@ -1,7 +1,7 @@
 /**
  * Tests for GeneratorLayout responsive behaviour.
  *
- * We mock useIsMobile to test both desktop and mobile layouts
+ * We mock the RCL media query to test both desktop and mobile layouts
  * without depending on actual viewport dimensions.
  */
 
@@ -15,12 +15,8 @@ import {
 } from "../../store/sidebarStore";
 
 // Mock the responsive hook — default to desktop
-const mockUseIsMobile = vi.fn(() => false);
-vi.mock("../../hooks/useMediaQuery", () => ({
-  useIsMobile: () => mockUseIsMobile(),
-  useMediaQuery: vi.fn(() => false),
-  MOBILE_QUERY: "(max-width: 767px)",
-}));
+const mockMobileQuery = vi.fn(() => false);
+vi.mock("@vrooli/react-component-library/useMediaQuery/1", () => ({ useMediaQuery: () => mockMobileQuery() }));
 
 // Mock PipelineSidebar and MobilePipelineSummary to keep tests focused on layout
 vi.mock("./PipelineSidebar", () => ({
@@ -74,7 +70,7 @@ function renderLayout() {
 }
 
 beforeEach(() => {
-  mockUseIsMobile.mockReturnValue(false);
+  mockMobileQuery.mockReturnValue(false);
   useSidebarStore.setState({
     collapsed: false,
     activeSection: "configuration",
@@ -101,7 +97,7 @@ describe("GeneratorLayout — desktop", () => {
 
 describe("GeneratorLayout — mobile", () => {
   beforeEach(() => {
-    mockUseIsMobile.mockReturnValue(true);
+    mockMobileQuery.mockReturnValue(true);
   });
 
   it("renders the mobile summary bar instead of the inline sidebar", () => {

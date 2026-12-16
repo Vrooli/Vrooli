@@ -113,6 +113,9 @@ type JSStage struct {
 	// LinkSkipped, when set, is why apply publishes the manifest and lockfile
 	// but does not touch node_modules. Nothing is sized for installation.
 	LinkSkipped string
+	// LocalPackage is the requested first-party package's source export
+	// contract. A changed projection requires a forced link and a postcondition.
+	LocalPackage *localPackageProjection
 }
 
 // Release removes the staging directory. It is safe to call more than once.
@@ -197,6 +200,13 @@ func stageJSResolution(ctx context.Context, r Resolution) (*JSStage, error) {
 		if err := os.WriteFile(filepath.Join(stage.dir, name), data, 0o600); err != nil {
 			return nil, fmt.Errorf("stage %s: %w", name, err)
 		}
+	}
+	stage.LocalPackage, err = changedLocalPackage(r, stage.base["package.json"])
+	if err != nil {
+		return nil, err
+	}
+	if stage.LocalPackage != nil && stage.LinkSkipped == "" {
+		stage.Notes = append(stage.Notes, fmt.Sprintf("same-spec local package %s changed; apply will force a frozen-lockfile relink and verify its exported files", stage.LocalPackage.name))
 	}
 	if err := stagePnpmPatchFiles(stage.dir, stage.pnpmPatches); err != nil {
 		return nil, err
@@ -328,7 +338,7 @@ func sweepStaleStages(parent string, now time.Time) {
 // leaves the surface as it was found.
 func (s *JSStage) publish(ctx context.Context, r Resolution) (string, error) {
 	manager := s.manager
-	if len(s.next) == 0 {
+	if len(s.next) == 0 && s.LocalPackage == nil {
 		return manager.name + " resolved no change to the dependency inputs; nothing was published.", nil
 	}
 	if err := s.verifyPnpmPatchInputsUnchanged(); err != nil {
@@ -367,17 +377,31 @@ func (s *JSStage) publish(ctx context.Context, r Resolution) (string, error) {
 		}
 	}
 
+	if len(s.next) == 0 && s.LinkSkipped != "" {
+		return manager.name + " inputs are unchanged; node_modules was not relinked (" + s.LinkSkipped + ").", nil
+	}
 	if s.LinkSkipped != "" {
 		return manager.name + " inputs published; node_modules was not relinked (" + s.LinkSkipped + ").", nil
 	}
 	env := manager.environment(r, s)
+	linkArgs := manager.linkArgs(r.Argv)
+	if s.LocalPackage != nil {
+		linkArgs = append(linkArgs, "--force")
+	}
 	link := func() ([]byte, error) {
 		runCtx, cancel := context.WithTimeout(ctx, jsLinkTimeout)
 		defer cancel()
-		return runPackageManager(runCtx, manager.name, s.surfaceRoot, env, manager.linkArgs(r.Argv)...)
+		return runPackageManager(runCtx, manager.name, s.surfaceRoot, env, linkArgs...)
 	}
 	out, err := link()
 	if err == nil {
+		if verifyErr := verifyLocalPackageProjection(s.LocalPackage, s.surfaceRoot); verifyErr != nil {
+			restoreErr := rollback()
+			if restoreErr != nil {
+				return string(out), fmt.Errorf("%s installed but local package postcondition failed: %w (restoring the previous manifest and lockfile also failed: %v)", manager.name, verifyErr, restoreErr)
+			}
+			return string(out), fmt.Errorf("%s installed but local package postcondition failed: %w", manager.name, verifyErr)
+		}
 		return strings.TrimSpace(string(out)), nil
 	}
 	restoreErr := rollback()

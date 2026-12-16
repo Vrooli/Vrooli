@@ -85,6 +85,7 @@ func DefaultRecoveryKeyRef(scenarioID string) string {
 // a built release (the target verbs then refuse before any write).
 type ReleaseArtifacts struct {
 	ID           string
+	BundleSHA256 string
 	ManifestPath string
 	NativeCLI    string
 }

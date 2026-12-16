@@ -1,14 +1,20 @@
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import {
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  DialogRoot,
+  DialogTitle,
+} from "@vrooli/react-component-library/Dialog/1";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "../ui/card";
+} from "@vrooli/react-component-library/Card/1";
 import {
   AlertCircle,
   CheckCircle,
@@ -40,10 +46,16 @@ export function WineInstallDialog({
   const [selectedMethod, setSelectedMethod] = useState<string | null>(null);
   const [installId, setInstallId] = useState<string | null>(null);
 
-  // Helper to render dialog content with Portal
-  const renderDialog = (content: React.ReactNode) => {
-    return createPortal(content, document.body);
-  };
+  const renderDialog = (label: string, content: ReactNode) => (
+    <DialogRoot open onOpenChange={() => {}} closeLabel="Wine installation status">
+      <DialogContent className="!w-full !max-w-3xl !border-0 !bg-transparent !p-0 !shadow-none">
+        <DialogHeader className="sr-only">
+          <DialogTitle>{label}</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="!p-0">{content}</DialogBody>
+      </DialogContent>
+    </DialogRoot>
+  );
 
   // Check Wine status
   const { data: wineCheck, isLoading: checkingWine } =
@@ -101,46 +113,48 @@ export function WineInstallDialog({
 
   if (checkingWine) {
     return renderDialog(
-      <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 backdrop-blur-sm">
-        <Card className="w-full max-w-2xl border-slate-700 bg-slate-900">
+      "Checking Wine status",
+      <>
+        <Card className="w-full max-w-2xl border-app-border bg-app-surface">
           <CardContent className="p-8 flex items-center justify-center gap-3">
-            <Loader2 className="h-6 w-6 animate-spin text-blue-400" />
-            <span className="text-slate-300">Checking Wine status...</span>
+            <Loader2 className="h-6 w-6 animate-spin text-app-primary" />
+            <span className="text-[color:var(--color-neutral-slate-300)]">Checking Wine status...</span>
           </CardContent>
         </Card>
-      </div>,
+      </>,
     );
   }
 
   // If Wine is already installed, show success and close
   if (wineCheck?.installed) {
     return renderDialog(
-      <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 backdrop-blur-sm">
-        <Card className="w-full max-w-2xl border-green-700 bg-slate-900">
+      "Wine is Installed",
+      <>
+        <Card className="w-full max-w-2xl border-[color:var(--color-success-green-700)] bg-app-surface">
           <CardHeader>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <CheckCircle className="h-8 w-8 text-green-400" />
+                <CheckCircle className="h-8 w-8 text-[color:var(--color-success-green-400)]" />
                 <div>
                   <CardTitle>Wine is Installed</CardTitle>
                   <CardDescription>{wineCheck.version}</CardDescription>
                 </div>
               </div>
-              <Button variant="outline" size="sm" onClick={onClose}>
+              <Button variant="outline" size="sm" onClick={onClose} shape="square">
                 <X className="h-4 w-4" />
               </Button>
             </div>
           </CardHeader>
           <CardContent>
-            <p className="text-slate-300 mb-4">
+            <p className="text-[color:var(--color-neutral-slate-300)] mb-4">
               Wine is already installed and ready for Windows builds.
             </p>
-            <Button onClick={onClose} className="w-full">
+            <Button onClick={onClose} className="w-full" shape="square">
               Continue
             </Button>
           </CardContent>
         </Card>
-      </div>,
+      </>,
     );
   }
 
@@ -150,19 +164,26 @@ export function WineInstallDialog({
     const isCompleted = installStatus.status === "completed";
     const isFailed = installStatus.status === "failed";
 
+    const dialogTitle = isInstalling
+      ? "Installing Wine..."
+      : isCompleted
+        ? "Installation Complete"
+        : "Installation Failed";
+
     return renderDialog(
-      <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 backdrop-blur-sm">
-        <Card className="w-full max-w-3xl border-slate-700 bg-slate-900">
+      dialogTitle,
+      <>
+        <Card className="w-full max-w-3xl border-app-border bg-app-surface">
           <CardHeader>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 {isInstalling && (
-                  <Loader2 className="h-8 w-8 animate-spin text-blue-400" />
+                  <Loader2 className="h-8 w-8 animate-spin text-app-primary" />
                 )}
                 {isCompleted && (
-                  <CheckCircle className="h-8 w-8 text-green-400" />
+                  <CheckCircle className="h-8 w-8 text-[color:var(--color-success-green-400)]" />
                 )}
-                {isFailed && <AlertCircle className="h-8 w-8 text-red-400" />}
+                {isFailed && <AlertCircle className="h-8 w-8 text-app-danger" />}
                 <div>
                   <CardTitle>
                     {isInstalling && "Installing Wine..."}
@@ -182,7 +203,7 @@ export function WineInstallDialog({
                 </div>
               </div>
               {!isInstalling && (
-                <Button variant="outline" size="sm" onClick={onClose}>
+                <Button variant="outline" size="sm" onClick={onClose} shape="square">
                   <X className="h-4 w-4" />
                 </Button>
               )}
@@ -190,14 +211,14 @@ export function WineInstallDialog({
           </CardHeader>
           <CardContent className="space-y-4">
             {/* Installation Log */}
-            <div className="max-h-64 overflow-y-auto rounded border border-slate-700 bg-slate-950 p-4 font-mono text-sm">
+            <div className="max-h-64 overflow-y-auto rounded border border-app-border bg-[color:var(--color-neutral-slate-950)] p-4 font-mono text-sm">
               {installStatus.log.map((line, i) => (
-                <div key={String(i)} className="text-slate-300">
+                <div key={String(i)} className="text-[color:var(--color-neutral-slate-300)]">
                   {line}
                 </div>
               ))}
               {installStatus.errorLog.map((line, i) => (
-                <div key={`error-${String(i)}`} className="text-red-400">
+                <div key={`error-${String(i)}`} className="text-app-danger">
                   {line}
                 </div>
               ))}
@@ -206,7 +227,7 @@ export function WineInstallDialog({
             {/* Action Buttons */}
             {isCompleted && installStatus.method === "skip" && (
               <div className="flex gap-3">
-                <Button onClick={onClose} className="flex-1">
+                <Button onClick={onClose} className="flex-1" shape="square">
                   Continue (Skip Windows)
                 </Button>
               </div>
@@ -217,7 +238,7 @@ export function WineInstallDialog({
                 installStatus.method === "flatpak-auto" ||
                 installStatus.method === "appimage") && (
                 <div className="flex gap-3">
-                  <Button onClick={onInstallComplete} className="flex-1">
+                  <Button onClick={onInstallComplete} className="flex-1" shape="square">
                     Continue with Windows Build
                   </Button>
                 </div>
@@ -225,7 +246,7 @@ export function WineInstallDialog({
 
             {isFailed && (
               <div className="flex gap-3">
-                <Button variant="outline" onClick={onClose} className="flex-1">
+                <Button variant="outline" onClick={onClose} className="flex-1" shape="square">
                   Cancel
                 </Button>
                 <Button
@@ -233,26 +254,26 @@ export function WineInstallDialog({
                     handleInstall("skip");
                   }}
                   className="flex-1"
-                >
+                 shape="square">
                   Skip Windows Build
                 </Button>
               </div>
             )}
           </CardContent>
         </Card>
-      </div>,
+      </>,
     );
   }
 
   // Show installation method selection
   return renderDialog(
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="min-h-full flex items-center justify-center py-4">
-        <Card className="w-full max-w-3xl border-slate-700 bg-slate-900 my-auto">
+    "Wine Required for Windows Builds",
+    <>
+        <Card className="w-full max-w-3xl border-app-border bg-app-surface my-auto">
           <CardHeader>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <Wine className="h-8 w-8 text-blue-400" />
+                <Wine className="h-8 w-8 text-app-primary" />
                 <div>
                   <CardTitle>Wine Required for Windows Builds</CardTitle>
                   <CardDescription>
@@ -260,16 +281,16 @@ export function WineInstallDialog({
                   </CardDescription>
                 </div>
               </div>
-              <Button variant="outline" size="sm" onClick={onClose}>
+              <Button variant="outline" size="sm" onClick={onClose} shape="square">
                 <X className="h-4 w-4" />
               </Button>
             </div>
           </CardHeader>
           <CardContent className="space-y-4 max-h-[70vh] overflow-y-auto">
             {/* Info Box */}
-            <div className="flex gap-3 rounded border border-blue-700 bg-blue-950/20 p-4">
-              <Info className="h-5 w-5 text-blue-400 flex-shrink-0 mt-0.5" />
-              <div className="text-sm text-slate-300">
+            <div className="flex gap-3 rounded border border-[color:var(--color-primary-blue-700)] bg-[color:var(--color-primary-blue-950)]/20 p-4">
+              <Info className="h-5 w-5 text-app-primary flex-shrink-0 mt-0.5" />
+              <div className="text-sm text-[color:var(--color-neutral-slate-300)]">
                 <p className="mb-2">
                   Wine is a compatibility layer that allows building Windows
                   applications on Linux.
@@ -290,8 +311,8 @@ export function WineInstallDialog({
                     key={method.id}
                     className={`cursor-pointer border-2 transition-colors ${
                       selectedMethod === method.id
-                        ? "border-blue-500 bg-blue-950/20"
-                        : "border-slate-700 bg-slate-800/50 hover:border-slate-600"
+                        ? "border-[color:var(--color-primary-blue-500)] bg-[color:var(--color-primary-blue-950)]/20"
+                        : "border-app-border bg-app-surface-muted/50 hover:border-[color:var(--color-neutral-slate-600)]"
                     }`}
                     onClick={() => {
                       setSelectedMethod(method.id);
@@ -303,7 +324,7 @@ export function WineInstallDialog({
                           <CardTitle className="text-lg flex items-center gap-2">
                             {method.name}
                             {method.id === wineCheck.recommendedMethod && (
-                              <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded">
+                              <span className="text-xs bg-app-success/20 text-[color:var(--color-success-green-400)] px-2 py-0.5 rounded">
                                 Recommended
                               </span>
                             )}
@@ -319,23 +340,23 @@ export function WineInstallDialog({
                         {/* Metadata */}
                         <div className="flex gap-4 text-sm">
                           <div className="flex items-center gap-2">
-                            <Clock className="h-4 w-4 text-slate-400" />
-                            <span className="text-slate-300">
+                            <Clock className="h-4 w-4 text-app-muted-foreground" />
+                            <span className="text-[color:var(--color-neutral-slate-300)]">
                               {method.estimated}
                             </span>
                           </div>
                           {method.requiresSudo && (
                             <div className="flex items-center gap-2">
-                              <AlertCircle className="h-4 w-4 text-yellow-400" />
-                              <span className="text-yellow-400">
+                              <AlertCircle className="h-4 w-4 text-[color:var(--color-warning-yellow-400)]" />
+                              <span className="text-[color:var(--color-warning-yellow-400)]">
                                 Requires sudo
                               </span>
                             </div>
                           )}
                           {!method.requiresSudo && (
                             <div className="flex items-center gap-2">
-                              <CheckCircle className="h-4 w-4 text-green-400" />
-                              <span className="text-green-400">
+                              <CheckCircle className="h-4 w-4 text-[color:var(--color-success-green-400)]" />
+                              <span className="text-[color:var(--color-success-green-400)]">
                                 No sudo required
                               </span>
                             </div>
@@ -344,7 +365,7 @@ export function WineInstallDialog({
 
                         {/* Steps */}
                         <div>
-                          <div className="text-sm font-medium text-slate-300 mb-2">
+                          <div className="text-sm font-medium text-[color:var(--color-neutral-slate-300)] mb-2">
                             Steps:
                           </div>
                           <ul className="space-y-1">
@@ -359,9 +380,9 @@ export function WineInstallDialog({
                                 return (
                                   <li
                                     key={i}
-                                    className="text-sm text-slate-400 flex gap-2"
+                                    className="text-sm text-app-muted-foreground flex gap-2"
                                   >
-                                    <span className="text-slate-600">
+                                    <span className="text-[color:var(--color-neutral-slate-600)]">
                                       {i + 1}.
                                     </span>
                                     <span>
@@ -370,7 +391,7 @@ export function WineInstallDialog({
                                         href={url}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="text-blue-400 hover:text-blue-300 inline-flex items-center gap-1"
+                                        className="text-app-primary hover:text-[color:var(--color-primary-blue-300)] inline-flex items-center gap-1"
                                       >
                                         {url}
                                         <ExternalLink className="h-3 w-3" />
@@ -382,9 +403,9 @@ export function WineInstallDialog({
                               return (
                                 <li
                                   key={i}
-                                  className="text-sm text-slate-400 flex gap-2"
+                                  className="text-sm text-app-muted-foreground flex gap-2"
                                 >
-                                  <span className="text-slate-600">
+                                  <span className="text-[color:var(--color-neutral-slate-600)]">
                                     {i + 1}.
                                   </span>
                                   <span>{step}</span>
@@ -398,7 +419,7 @@ export function WineInstallDialog({
                   </Card>
                 ))
               ) : (
-                <div className="text-center py-8 text-slate-400">
+                <div className="text-center py-8 text-app-muted-foreground">
                   <p>No installation methods available.</p>
                   <p className="text-sm mt-2">
                     Please check your system configuration.
@@ -409,7 +430,7 @@ export function WineInstallDialog({
 
             {/* Action Buttons */}
             <div className="flex gap-3 pt-4">
-              <Button variant="outline" onClick={onClose} className="flex-1">
+              <Button variant="outline" onClick={onClose} className="flex-1" shape="square">
                 Cancel
               </Button>
               <Button
@@ -420,7 +441,7 @@ export function WineInstallDialog({
                 }}
                 disabled={!selectedMethod || installMutation.isPending}
                 className="flex-1"
-              >
+               shape="square">
                 {installMutation.isPending ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -433,14 +454,13 @@ export function WineInstallDialog({
             </div>
 
             {installMutation.isError && (
-              <div className="flex items-center gap-2 text-red-400 text-sm">
+              <div className="flex items-center gap-2 text-app-danger text-sm">
                 <AlertCircle className="h-4 w-4" />
                 {installMutation.error.message}
               </div>
             )}
           </CardContent>
         </Card>
-      </div>
-    </div>,
+    </>,
   );
 }

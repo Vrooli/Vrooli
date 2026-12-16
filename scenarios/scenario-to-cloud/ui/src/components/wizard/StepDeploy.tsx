@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Rocket, CheckCircle2, ExternalLink, PartyPopper, Server } from "lucide-react";
 import { Button } from "../ui/button-adapter";
-import { Alert } from "../ui/alert";
-import { Card, CardContent } from "../ui/card";
+import { Alert } from "@vrooli/react-component-library/Alert/1";
+import { Card, CardContent } from "@vrooli/react-component-library/Card/1";
 import { SpawnAgentButton } from "./SpawnAgentButton";
 import { InvestigationProgress } from "./InvestigationProgress";
 import { InvestigationReport } from "./InvestigationReport";
@@ -90,9 +90,9 @@ export function StepDeploy({ deployment, onViewDeployments }: StepDeployProps) {
       )}
 
       {deploymentError && (isFailed || isReview) && (
-        <Alert variant="error" title="Deployment failed">
+        <Alert tone="danger" title="Deployment failed" descriptionAs="div" description={<>
           {deploymentError}
-        </Alert>
+        </>} />
       )}
 
       {(isReview || (isFailed && !durable.pointer)) && deploymentId && (
@@ -188,33 +188,33 @@ export function StepDeploy({ deployment, onViewDeployments }: StepDeployProps) {
 
       {isSuccess && (
         <div className="space-y-6" data-testid="deploy-result">
-          <Alert variant="success" title="Deployment Successful!">
+          <Alert tone="success" title="Deployment Successful!" descriptionAs="div" description={<>
             <div className="flex items-center gap-2">
               <PartyPopper className="h-4 w-4" aria-hidden="true" />
               Your scenario has been deployed and is now live.
             </div>
-          </Alert>
+          </>} />
           <Card>
             <CardContent className="py-6 text-center">
-              <div className="mx-auto w-16 h-16 rounded-full bg-emerald-500/20 flex items-center justify-center mb-4">
-                <CheckCircle2 className="h-8 w-8 text-emerald-300" aria-hidden="true" />
+              <div className="mx-auto w-16 h-16 rounded-full bg-[color:var(--color-success-emerald-500)]/20 flex items-center justify-center mb-4">
+                <CheckCircle2 className="h-8 w-8 text-[color:var(--color-success-emerald-300)]" aria-hidden="true" />
               </div>
-              <h3 className="text-lg font-semibold text-white mb-2">Deployment Complete</h3>
-              {deploymentId && <p className="text-xs text-slate-300 mb-4 font-mono">ID: {deploymentId}</p>}
-              {domain && <p className="text-slate-200 mb-4">Your scenario is now live at:</p>}
+              <h3 className="text-lg font-semibold text-[color:var(--color-contrast-light)] mb-2">Deployment Complete</h3>
+              {deploymentId && <p className="text-xs text-[color:var(--color-neutral-slate-300)] mb-4 font-mono">ID: {deploymentId}</p>}
+              {domain && <p className="text-[color:var(--color-neutral-slate-200)] mb-4">Your scenario is now live at:</p>}
               {domain && (
                 <a
                   href={`https://${domain}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid="deploy-live-link"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[color:var(--color-primary-blue-500)]/20 text-[color:var(--color-primary-blue-200)] hover:bg-[color:var(--color-primary-blue-500)]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-primary-blue-400)]"
                 >
                   <ExternalLink className="h-4 w-4" aria-hidden="true" />
                   https://{domain}
                 </a>
               )}
-              <div className="mt-8 pt-6 border-t border-slate-700">
+              <div className="mt-8 pt-6 border-t border-[color:var(--color-neutral-slate-700)]">
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                   {onViewDeployments && (
                     <Button onClick={onViewDeployments} variant="outline">
@@ -235,22 +235,22 @@ export function StepDeploy({ deployment, onViewDeployments }: StepDeployProps) {
       {deploymentStatus === "idle" && (
         <Card>
           <CardContent className="py-4">
-            <h4 className="text-sm font-medium text-slate-200 mb-3">What happens next:</h4>
-            <ol className="space-y-2 text-sm text-slate-300">
+            <h4 className="text-sm font-medium text-[color:var(--color-neutral-slate-200)] mb-3">What happens next:</h4>
+            <ol className="space-y-2 text-sm text-[color:var(--color-neutral-slate-300)]">
               <li className="flex items-start gap-2">
-                <span className="text-slate-400">1.</span>
+                <span className="text-[color:var(--color-neutral-slate-400)]">1.</span>
                 The deployment record is created with your bundle and secrets
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-slate-400">2.</span>
+                <span className="text-[color:var(--color-neutral-slate-400)]">2.</span>
                 The executable plan is compiled and shown for review: changes, data effects, downtime and recovery
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-slate-400">3.</span>
+                <span className="text-[color:var(--color-neutral-slate-400)]">3.</span>
                 Applying the reviewed plan admits a durable operation you can leave and resume
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-slate-400">4.</span>
+                <span className="text-[color:var(--color-neutral-slate-400)]">4.</span>
                 Health checks verify the release before the operation reports success
               </li>
             </ol>

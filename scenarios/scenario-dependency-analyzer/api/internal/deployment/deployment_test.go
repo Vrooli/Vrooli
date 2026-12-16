@@ -16,7 +16,7 @@ import (
 
 func TestPersistReportReplacesOversizedLegacyReport(t *testing.T) {
 	scenarioDir := t.TempDir()
-	path := mustReportPath(t, scenarioDir)
+	path := mustLegacyReportPath(t, scenarioDir)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -40,6 +40,41 @@ func TestPersistReportReplacesOversizedLegacyReport(t *testing.T) {
 	loaded, err := LoadReport(scenarioDir)
 	if err != nil || loaded.Scenario != report.Scenario || loaded.Stale {
 		t.Fatalf("bounded replacement did not round-trip as fresh: %+v %v", loaded, err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("oversized legacy subject report remains after owner report persisted: %v", err)
+	}
+}
+
+func TestLoadReportMovesLegacySubjectReportIntoAnalyzerOwnership(t *testing.T) {
+	scenarioDir := t.TempDir()
+	legacyPath := mustLegacyReportPath(t, scenarioDir)
+	ownerPath := mustReportPath(t, scenarioDir)
+	if err := os.Remove(ownerPath); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(legacyPath), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	want := &types.DeploymentAnalysisReport{Scenario: filepath.Base(scenarioDir), ReportVersion: ReportVersion}
+	data, err := json.Marshal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacyPath, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := LoadReport(scenarioDir)
+	if err != nil || got.Scenario != want.Scenario {
+		t.Fatalf("LoadReport() = %+v, %v", got, err)
+	}
+	t.Logf("legacy=%s owner=%s", legacyPath, ownerPath)
+	if _, err := os.Stat(ownerPath); err != nil {
+		t.Fatalf("owner report was not persisted: %v", err)
+	}
+	if _, err := os.Stat(legacyPath); !os.IsNotExist(err) {
+		t.Fatalf("legacy subject report remains after verified migration: %v", err)
 	}
 }
 
@@ -424,12 +459,21 @@ func mustReportPath(t *testing.T, scenarioDir string) string {
 		t.Fatalf("create storage resolver: %v", err)
 	}
 	path, err := resolver.Path(
-		storage.Options{ScenarioID: filepath.Base(filepath.Clean(scenarioDir))},
+		storage.Options{ScenarioID: "scenario-dependency-analyzer"},
 		storage.ClassData,
-		filepath.Join("deployment", "deployment-report.json"),
+		filepath.Join("deployment-reports", filepath.Base(filepath.Clean(scenarioDir)), "deployment-report.json"),
 	)
 	if err != nil {
 		t.Fatalf("resolve report path: %v", err)
+	}
+	return path
+}
+
+func mustLegacyReportPath(t *testing.T, scenarioDir string) string {
+	t.Helper()
+	path, err := legacyReportPathForScenario(scenarioDir)
+	if err != nil {
+		t.Fatalf("resolve legacy report path: %v", err)
 	}
 	return path
 }

@@ -22,7 +22,7 @@ import {
   selectCurrentStage,
   selectProgress,
 } from "../../../store";
-import { Button } from "../../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ValidationErrors, type ValidationError } from "../../generator";
 import { formatStageName } from "../../../lib/status-display";
 import { selectors } from "../../../consts/selectors";
@@ -126,22 +126,20 @@ export const GenerateSection = forwardRef<HTMLDivElement, GenerateSectionProps>(
                 {/* Progress bar when pipeline is running */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-blue-400 flex items-center gap-1.5">
+                    <span className="text-app-primary flex items-center gap-1.5">
                       <Loader2 className="h-3 w-3 animate-spin" />
                       {currentStage
                         ? `Running ${formatStageName(currentStage)} stage...`
                         : "Starting pipeline..."}
                     </span>
-                    <span className="text-slate-400">
+                    <span className="text-app-muted-foreground">
                       {String(progressPercent)}%
                     </span>
                   </div>
-                  <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+                  <div className="h-2 w-full rounded-full bg-app-surface-muted overflow-hidden">
                     <div
-                      className="h-full bg-blue-500 transition-all duration-500 ease-out rounded-full"
-                      style={{
-                        width: `${String(Math.max(progressPercent, 2))}%`,
-                      }}
+                      className="h-full bg-[color:var(--color-primary-blue-500)] transition-all duration-500 ease-out rounded-full"
+                      style={{ width: `${String(Math.max(progressPercent, 2))}%` }}
                     />
                   </div>
                 </div>
@@ -151,8 +149,8 @@ export const GenerateSection = forwardRef<HTMLDivElement, GenerateSectionProps>(
                   type="button"
                   variant="outline"
                   onClick={handleCancel}
-                  className="w-full border-red-800/60 text-red-300 hover:bg-red-950/30 hover:text-red-200"
-                >
+                  className="w-full border-[color:var(--color-danger-red-800)]/60 text-[color:var(--color-danger-red-300)] hover:bg-[color:var(--color-danger-red-950)]/30 hover:text-[color:var(--color-danger-red-200)]"
+                 shape="square">
                   <Square className="mr-2 h-3.5 w-3.5" />
                   Cancel Generation
                 </Button>
@@ -165,7 +163,7 @@ export const GenerateSection = forwardRef<HTMLDivElement, GenerateSectionProps>(
                 className="w-full"
                 disabled={isPending || validationErrors.length > 0}
                 data-testid={selectors.generator.generateSubmit}
-              >
+               shape="square">
                 {isPending ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -180,8 +178,8 @@ export const GenerateSection = forwardRef<HTMLDivElement, GenerateSectionProps>(
             )}
 
             {isError && !isRunning && (
-              <div className="flex items-start gap-2 rounded-lg border border-red-800/60 bg-red-950/30 p-3 text-sm text-red-300">
-                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-red-400" />
+              <div className="flex items-start gap-2 rounded-lg border border-[color:var(--color-danger-red-800)]/60 bg-[color:var(--color-danger-red-950)]/30 p-3 text-sm text-[color:var(--color-danger-red-300)]">
+                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-app-danger" />
                 <div>
                   <strong>Error:</strong>{" "}
                   {errorMessage ||
@@ -195,7 +193,7 @@ export const GenerateSection = forwardRef<HTMLDivElement, GenerateSectionProps>(
         <StageAbout title="About generation">
           <p>
             The generate stage creates an Electron project scaffold stored in{" "}
-            <code className="font-mono text-slate-200">platforms/electron</code>
+            <code className="font-mono text-[color:var(--color-neutral-slate-200)]">platforms/electron</code>
             .
           </p>
         </StageAbout>
@@ -213,7 +211,7 @@ export const GenerateSection = forwardRef<HTMLDivElement, GenerateSectionProps>(
 
         {hasResult && desktopPath && (
           <StageDetailCard icon={FolderOpen} label="Desktop Application Path">
-            <code className="text-xs text-slate-300 font-mono break-all">
+            <code className="text-xs text-[color:var(--color-neutral-slate-300)] font-mono break-all">
               {desktopPath}
             </code>
           </StageDetailCard>

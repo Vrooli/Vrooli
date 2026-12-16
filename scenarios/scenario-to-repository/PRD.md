@@ -15,7 +15,7 @@
 ### 🔴 P0 – Must ship for viability
 
 - [ ] OT-P0-001 | Deterministic source assembly | Given equal admitted inputs and recipe, two exports have identical ordered manifests and archive digests.
-- [ ] OT-P0-002 | Fail-closed source safety | Private/history content, escaping links, unresolved closure obligations, secret-like content, unsafe archive paths, and automated publication attempts are refused with redacted reasons.
+- [ ] OT-P0-002 | Fail-closed source safety | Private/history content, escaping links, unresolved dependency or shared build-source closure obligations, secret-like content, unsafe archive paths, and automated publication attempts are refused with redacted reasons. Supported Go module imports and JavaScript workspace/config source references are included; unsupported or unresolvable build closure remains explicit and blocks assembly.
 - [ ] OT-P0-003 | Exact verification standing | Verification binds to the artifact digest and reports passed, failed, or unavailable without substituting a different run.
 - [ ] OT-P0-004 | Honest source contract | The export identifies runtime requirements, canonical provenance, supported build assumptions, exclusions, and the monorepo as canonical.
 
@@ -41,7 +41,7 @@
 
 - Required resources: SQLite only for durable local records; no database, credential, or host resource is silently bundled into source output.
 - Scenario dependencies: `scenario-dependency-analyzer`, `deployment-manager`, `git-control-tower`, `test-genie`, and `program-runtime` through their supported contracts.
-- Operational risks: Private source leakage, incomplete local-module closure, archive nondeterminism, stale approval, destination drift, and unavailable host connectors.
+- Operational risks: Private source leakage, unsupported local build ecosystems, archive nondeterminism, stale approval, destination drift, and unavailable host connectors. Supported Go/JavaScript local source closure is owner-resolved; other build systems remain fail-closed until an owner resolver is available.
 - Launch sequencing: contract and closure → policy and deterministic archive → clean verification → durable orchestration → exact governance and human handoff → UI, learning, and maturation evidence.
 
 ## 🎨 UX & Branding

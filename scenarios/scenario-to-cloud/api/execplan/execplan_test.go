@@ -48,6 +48,16 @@ func baseInputs() CompileInputs {
 	}
 }
 
+func TestDerivedEdgeSpecCarriesTypedPublicReleaseIdentity(t *testing.T) {
+	in := baseInputs()
+	in.Release.Digest = "sha256:bundle-placeholder"
+	in.ReleaseArtifacts = ReleaseArtifacts{ID: strings.Repeat("a", 64), BundleSHA256: "sha256:" + strings.Repeat("b", 64)}
+	spec := deriveEdgeSpec(in, 3000)
+	if spec.PublicRelease == nil || spec.PublicRelease.ReleaseDigest != in.ReleaseArtifacts.ID || spec.PublicRelease.BundleSHA256 != strings.TrimPrefix(in.ReleaseArtifacts.BundleSHA256, "sha256:") {
+		t.Fatalf("edge plan public release identity = %+v", spec.PublicRelease)
+	}
+}
+
 func compile(t *testing.T, in CompileInputs) *Plan {
 	t.Helper()
 	plan, err := Compile(context.Background(), in)

@@ -115,15 +115,15 @@ export const DeploySection = forwardRef<HTMLDivElement, DeploySectionProps>(
                   {artifacts.map((a, i) => (
                     <div
                       key={i}
-                      className="flex items-center gap-2 rounded border border-slate-800 bg-slate-950/50 p-2"
+                      className="flex items-center gap-2 rounded border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/50 p-2"
                     >
-                      <CheckCircle2 className="h-4 w-4 text-green-400 shrink-0" />
+                      <CheckCircle2 className="h-4 w-4 text-[color:var(--color-success-green-400)] shrink-0" />
                       <div className="min-w-0">
-                        <p className="text-sm text-slate-300">
+                        <p className="text-sm text-[color:var(--color-neutral-slate-300)]">
                           {platformLabel(a.platform)}
                         </p>
                         {a.artifactId !== 0n && (
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-[color:var(--color-neutral-slate-500)]">
                             artifact #{String(a.artifactId)}
                           </p>
                         )}
@@ -136,7 +136,7 @@ export const DeploySection = forwardRef<HTMLDivElement, DeploySectionProps>(
 
             {updateUrl && (
               <StageDetailCard icon={Link} label="Update URL">
-                <code className="text-xs text-slate-300 font-mono break-all">
+                <code className="text-xs text-[color:var(--color-neutral-slate-300)] font-mono break-all">
                   {updateUrl}
                 </code>
               </StageDetailCard>

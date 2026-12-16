@@ -896,6 +896,12 @@ gets its manifest and lockfile updated and `node_modules` left for
 `vrooli scenario setup <scenario>`; the response is `source_updated`, not
 `installed`.
 
+When a requested `file:` package is already declared at the same specifier but
+its exported source files differ from the installed projection, the preview
+reports a forced frozen-lockfile relink and sizes that local package. Apply
+reports `installed` only after the package export map and every declared export
+file resolve from the scenario's installed projection.
+
 `--lock-only` (with `--apply`) does the same on purpose: it publishes `package.json` and
 the lockfile without linking `node_modules`, downloading nothing and writing no package
 store, so the apply is a small metadata disk write rather than an install-sized one. It

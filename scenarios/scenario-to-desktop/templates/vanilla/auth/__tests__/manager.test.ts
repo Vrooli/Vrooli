@@ -397,6 +397,23 @@ describe("createAuthManager", () => {
     });
 
     describe("signIn", () => {
+        it("ignores a late browser callback after sign-out even if cancellation loses the race", async () => {
+            let finish!: (value: { code: string; state: string; redirectURI: string }) => void;
+            const cancel = vi.fn();
+            deps.onLoopbackAuthorization = Object.assign(
+                () => new Promise<{ code: string; state: string; redirectURI: string }>(resolve => { finish = resolve; }),
+                { cancel },
+            );
+            const manager = createAuthManager(deps);
+            const { state } = await manager.signIn();
+            await manager.signOut();
+            expect(cancel).toHaveBeenCalledOnce();
+            finish({ state, code: "late", redirectURI: "http://127.0.0.1:43123/callback" });
+            await new Promise(resolve => setImmediate(resolve));
+            expect(deps.http._requests).toHaveLength(0);
+            expect(deps.authChangeEvents).toEqual(["signed-out"]);
+        });
+
         it("opens a loopback PKCE URL with correct parameters", async () => {
             const manager = createAuthManager(deps);
 
@@ -661,6 +678,33 @@ describe("createAuthManager", () => {
 
             expect(deps.timer._scheduledCallbacks.length).toBe(0);
         });
+    });
+
+    it("shares one rotating refresh across simultaneous access requests", async () => {
+        const manager = await signInInMemorySession("expired", "single-use", "2001-01-01T00:00:00Z");
+        const endpoint = "https://test.vrooli.com/api/v1/auth/refresh";
+        deps.http._responses.set(endpoint, {
+            ok: true, status: 200,
+            body: { access_token: "current", refresh_token: "rotated", expires_at: "2099-01-01T00:00:00Z" },
+        });
+        const tokens = await Promise.all(Array.from({ length: 6 }, () => manager.getAccessToken()));
+        expect(tokens).toEqual(Array(6).fill("current"));
+        expect(deps.http._requests.filter(r => r.url === endpoint)).toHaveLength(1);
+    });
+
+    it("does not restore access when a refresh finishes after sign-out", async () => {
+        const manager = await signInInMemorySession();
+        let finish!: (result: unknown) => void;
+        const pending = new Promise(resolve => { finish = resolve; });
+        const read = vi.fn(() => pending);
+        vi.mocked(deps.http.fetch).mockResolvedValueOnce({ ok: true, status: 200, json: read });
+        const refresh = manager.refresh();
+        await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+        await manager.signOut();
+        finish({ access_token: "late", refresh_token: "rotated", expires_at: "2099-01-01T00:00:00Z" });
+        await expect(refresh).resolves.toBe(false);
+        await expect(manager.getAccessToken()).resolves.toBeNull();
+        expect(deps.authChangeEvents).not.toContain("tokens-refreshed");
     });
 
     describe("getAccessToken", () => {

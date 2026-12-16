@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	repocontract "github.com/vrooli/repo-contract-go"
 	"scenario-to-cloud/apierrors"
 	"scenario-to-cloud/apphealth"
 	"scenario-to-cloud/domain"
@@ -207,7 +208,11 @@ func runConfigApply(ctx context.Context, e *executor, action execplan.Action) (s
 	if err != nil {
 		return "", fmt.Errorf("resolve local CLI home: %w", err)
 	}
-	autohealCLI := filepath.Join(localHome, ".vrooli", "bin", "vrooli-autoheal")
+	bin, err := repocontract.RuntimeHomeEntryPath(localHome, repocontract.HomeKeyBin)
+	if err != nil {
+		return "", fmt.Errorf("resolve local CLI bin directory: %w", err)
+	}
+	autohealCLI := filepath.Join(bin, "vrooli-autoheal")
 	if _, err := os.Stat(autohealCLI); err != nil {
 		return "", fmt.Errorf("autoheal CLI is unavailable at %s: %w", autohealCLI, err)
 	}

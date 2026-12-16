@@ -2,16 +2,10 @@ import { useMemo, useState } from "react";
 import { RefreshCcw } from "lucide-react";
 
 import type { DependencyUsageGroup } from "../../api/governance";
-import { Button } from "../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from "../../components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "../../components/ui/tabs";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
+import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { selectors } from "../../consts/selectors";
 import { matchesFinding, matchesRecord, matchesUsageGroup } from "./governanceFilters";
 import { DependencyDecisionDrawer, VulnerabilityRemediationDrawer } from "./DependencyDecisionDrawer";
@@ -130,15 +124,14 @@ export function GovernancePage() {
 
       <section className="rounded-lg border border-border/50 bg-card/70 p-3">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <Tabs value={view} onValueChange={(value) => setView(value as GovernanceView)}>
-            <TabsList className="h-auto flex-wrap justify-start">
-              <TabsTrigger value="triage">Triage</TabsTrigger>
-              <TabsTrigger value="findings">Findings</TabsTrigger>
-              <TabsTrigger value="dependencies">Dependencies</TabsTrigger>
-              <TabsTrigger value="scenarios">Scenarios</TabsTrigger>
-              <TabsTrigger value="records">Records</TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <Tabs
+            items={["triage", "findings", "dependencies", "scenarios", "records"]}
+            active={view}
+            onChange={(value) => setView(value as GovernanceView)}
+            ariaLabel="Governance views"
+            variant="segmented"
+            density="compact"
+          />
 
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(180px,1fr)_150px_150px_160px_150px_auto]">
             <Input
@@ -172,8 +165,8 @@ export function GovernancePage() {
             size="sm"
             type="button"
             variant="outline"
-          >
-            <RefreshCcw className="mr-2 h-4 w-4" aria-hidden="true" />
+           shape="square"
+            ><RefreshCcw className="mr-2 h-4 w-4" aria-hidden="true" />
             Refresh
           </Button>
         </div>
@@ -281,18 +274,12 @@ function FilterSelect({
   onChange: (value: string) => void;
 }) {
   return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger aria-label={label}>
-        <SelectValue placeholder={label} />
-      </SelectTrigger>
-      <SelectContent>
-        {values.map((option) => (
-          <SelectItem key={option} value={option}>
-            {option.replaceAll("_", " ")}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <Select
+      aria-label={label}
+      value={value}
+      options={values.map((option) => ({ value: option, label: option.replaceAll("_", " ") }))}
+      onValueChange={onChange}
+    />
   );
 }
 

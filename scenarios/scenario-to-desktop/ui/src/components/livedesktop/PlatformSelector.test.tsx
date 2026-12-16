@@ -21,6 +21,6 @@ describe("live desktop PlatformSelector", () => {
     render(<PlatformSelector value={Platform.WIN} onChange={vi.fn()} />);
     expect(
       screen.getByRole("button", { name: "Linux" }).className,
-    ).not.toContain("border-blue-500");
+    ).not.toContain("border-[color:var(--color-primary-blue-500)]");
   });
 });

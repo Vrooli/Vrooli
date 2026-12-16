@@ -63,6 +63,7 @@
     "beforePack": {{V8_SNAPSHOT_BEFORE_PACK}},
     "extraResources": {{EXTRA_RESOURCES}},
     "mac": {
+      "extendInfo": {{MAC_USAGE_DESCRIPTIONS}},
       "category": "public.app-category.productivity",
       "icon": "assets/icon.png",
       "hardenedRuntime": false,

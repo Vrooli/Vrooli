@@ -144,7 +144,7 @@
     {
       "id": "STC-P0-025",
       "title": "Host repair delegated to control-plane owners",
-      "status": "complete",
+      "status": "in_progress",
       "prd_ref": "OT-P0-011",
       "category": "closure-and-reach",
       "description": "Cloud contains no private apt, firewall, prune or process-kill implementations; repairs are declared control-plane actions scoped to owned workloads.",
@@ -157,7 +157,7 @@
           "type": "manual",
           "ref": "docs/internal/PROBLEMS.md",
           "phase": "security",
-          "status": "implemented",
+          "status": "planned",
           "notes": "The contract requires host detection and remediation to remain with control-plane owners. Certification remains pending until the managed target-owner repair path is exercised with privilege denial, scoped cleanup and multi-workload isolation evidence."
         }
       ]

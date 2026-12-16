@@ -1,7 +1,7 @@
 import { ExternalLink } from "lucide-react";
 
 import type { DependencyUsageGroup } from "../../api/governance";
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { DecisionStatusBadge } from "./DecisionStatusBadge";
 
 export function DependencyUsagePanel({
@@ -56,9 +56,9 @@ export function DependencyUsagePanel({
       </dl>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => onStartDecision(group, "approved")}>Approve</Button>
-        <Button size="sm" variant="outline" onClick={() => onStartDecision(group, "denied")}>Deny</Button>
-        <Button size="sm" variant="secondary" onClick={() => onStartRemediation(group)}>
+        <Button size="sm" onClick={() => onStartDecision(group, "approved")} shape="square">Approve</Button>
+        <Button size="sm" variant="outline" onClick={() => onStartDecision(group, "denied")} shape="square">Deny</Button>
+        <Button size="sm" variant="secondary" onClick={() => onStartRemediation(group)} shape="square">
           Review vulnerability
         </Button>
       </div>

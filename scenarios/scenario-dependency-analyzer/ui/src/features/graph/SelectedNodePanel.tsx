@@ -1,6 +1,6 @@
 import { ExternalLink, Info, Link2 } from "lucide-react";
-import { Badge } from "../../components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import type { DependencyGraphEdge, DependencyGraphNode } from "../../types";
 

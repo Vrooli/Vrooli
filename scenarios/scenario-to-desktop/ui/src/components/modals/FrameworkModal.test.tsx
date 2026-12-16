@@ -44,13 +44,8 @@ describe("FrameworkModal", () => {
         onClose={onClose}
       />,
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Close framework chooser" }),
-    );
-    const backdrop = screen
-      .getByText("Choose a framework")
-      .closest("div.fixed");
-    if (!backdrop) throw new Error("framework backdrop is not mounted");
+    fireEvent.click(screen.getByTestId("overlays.responsive-dialog.grabber"));
+    const backdrop = screen.getByTestId("overlays.responsive-dialog.backdrop");
     fireEvent.click(backdrop);
     expect(onClose).toHaveBeenCalledTimes(2);
   });

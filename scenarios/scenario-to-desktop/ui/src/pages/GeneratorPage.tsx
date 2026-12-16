@@ -175,18 +175,18 @@ export function GeneratorPage({
     <GeneratorLayout sectionRefs={sectionRefs}>
       <div className="space-y-4 md:space-y-8">
         {basEvidenceFixture && (
-          <section className="rounded-lg border border-amber-700/70 bg-amber-950/20 p-4">
-            <h2 className="text-sm font-semibold text-amber-100">
+          <section className="rounded-lg border border-[color:var(--color-warning-amber-700)]/70 bg-[color:var(--color-warning-amber-950)]/20 p-4">
+            <h2 className="text-sm font-semibold text-[color:var(--color-warning-amber-100)]">
               BAS isolated evidence fixture
             </h2>
-            <p className="mt-1 text-xs text-amber-200/80">
+            <p className="mt-1 text-xs text-[color:var(--color-warning-amber-200)]/80">
               Available only to routed test-mode requests. It creates a
               deterministic leased artifact and smoke report; it never creates a
               production desktop application.
             </p>
             <button
               type="button"
-              className="mt-3 rounded bg-amber-500 px-3 py-2 text-sm font-medium text-slate-950 hover:bg-amber-400 disabled:opacity-60"
+              className="mt-3 rounded bg-app-warning px-3 py-2 text-sm font-medium text-[color:var(--color-neutral-slate-950)] hover:bg-[color:var(--color-warning-amber-400)] disabled:opacity-60"
               data-testid={selectors.generator.evidenceFixtureRun}
               disabled={fixtureStatus === "running"}
               onClick={() => {
@@ -201,8 +201,8 @@ export function GeneratorPage({
               <p
                 className={
                   fixtureError
-                    ? "mt-2 text-sm text-red-300"
-                    : "mt-2 text-sm text-emerald-300"
+                    ? "mt-2 text-sm text-[color:var(--color-danger-red-300)]"
+                    : "mt-2 text-sm text-[color:var(--color-success-emerald-300)]"
                 }
                 data-testid={selectors.generator.evidenceFixtureResult}
               >

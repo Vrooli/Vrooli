@@ -2,18 +2,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@/test-utils";
 import { CapturesDrawer } from "./CapturesDrawer";
 
-// Mock the Drawer to render children directly (avoids portal/animation issues)
-vi.mock("../ui/drawer", () => ({
-  Drawer: ({ open, children }: { open: boolean; children: React.ReactNode }) =>
-    open ? <div data-testid="drawer">{children}</div> : null,
-  DrawerBody: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
-  ),
-  DrawerHeader: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
-  ),
-}));
-
 vi.mock("../../lib/api/captures", () => ({
   buildCaptureFileUrl: (scenario: string, id: string) =>
     `/mock/${scenario}/${id}`,
@@ -88,8 +76,8 @@ describe("CapturesDrawer", () => {
 
   it("shows loading state", () => {
     mockState.loading = true;
-    const { container } = render(<CapturesDrawer />);
-    expect(container.querySelector(".animate-spin")).toBeTruthy();
+    render(<CapturesDrawer />);
+    expect(document.querySelector(".animate-spin")).toBeTruthy();
   });
 
   it("shows error state", () => {
@@ -135,14 +123,14 @@ describe("CapturesDrawer", () => {
 
   it("renders video element for recordings", () => {
     mockState.captures = [sampleCapture("cap-1", "recording")];
-    const { container } = render(<CapturesDrawer />);
-    expect(container.querySelector("video")).toBeTruthy();
+    render(<CapturesDrawer />);
+    expect(document.querySelector("video")).toBeTruthy();
   });
 
   it("renders img element for screenshots", () => {
     mockState.captures = [sampleCapture("cap-1", "screenshot")];
-    const { container } = render(<CapturesDrawer />);
-    expect(container.querySelector("img")).toBeTruthy();
+    render(<CapturesDrawer />);
+    expect(document.querySelector("img")).toBeTruthy();
   });
 
   it("does not render when closed", () => {

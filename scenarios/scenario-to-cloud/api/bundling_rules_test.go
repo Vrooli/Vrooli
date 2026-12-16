@@ -35,6 +35,14 @@ func TestMiniVrooliBundleSpec_IncludesAutohealAndPackagesAndFiltersScenariosReso
 	writeFile(t, repoRoot, "scenarios/app-a/README.md", "app-a\n")
 	writeFile(t, repoRoot, "scenarios/app-a/.vrooli/service.json", `{"environment":{"CATALOG_PATH":".vrooli/plans.json"}}`)
 	writeFile(t, repoRoot, "scenarios/app-a/.vrooli/plans.json", `{"bundle":{"bundle_key":"app-a"},"plans":[]}`)
+	writeFile(t, repoRoot, "scenarios/app-a/api/app-a-api", "generated API binary")
+	writeFile(t, repoRoot, "scenarios/app-a/api/api", "ad hoc API binary")
+	writeFile(t, repoRoot, "scenarios/app-a/api/coverage.out", "coverage profile")
+	writeFile(t, repoRoot, "scenarios/app-a/api/app-a-api.freshness.json", "build freshness")
+	writeFile(t, repoRoot, ".vrooli/build/generated-binary", "local build output")
+	writeFile(t, repoRoot, ".vrooli/work/research-run.json", "local work evidence")
+	writeFile(t, repoRoot, ".vrooli/tmp/test-cache.bin", "temporary output")
+	writeFile(t, repoRoot, "packages/proto/.runtime-artifacts/snapshot.bin", "generated proto cache")
 	writeFile(t, repoRoot, "scenarios/app-b/README.md", "app-b\n")
 	writeFile(t, repoRoot, "scenarios/vrooli-autoheal/README.md", "autoheal\n")
 	writeFile(t, repoRoot, "scenarios/vrooli-autoheal/.vrooli/service.json", `{"service":{"name":"vrooli-autoheal"},"components":{"api":{},"ui":{}}}`)
@@ -94,6 +102,19 @@ func TestMiniVrooliBundleSpec_IncludesAutohealAndPackagesAndFiltersScenariosReso
 	}
 	if manifest.Contains(spec.IncludeRoots, filepath.ToSlash("resources/redis")) {
 		t.Fatalf("did not expect resources/redis to be included")
+	}
+	content, err := bundle.ContentManifest(repoRoot, spec)
+	if err != nil {
+		t.Fatalf("ContentManifest: %v", err)
+	}
+	for _, entry := range content {
+		switch entry.Path {
+		case "scenarios/app-a/api/app-a-api", "scenarios/app-a/api/api",
+			"scenarios/app-a/api/coverage.out", "scenarios/app-a/api/app-a-api.freshness.json",
+			".vrooli/build/generated-binary", ".vrooli/work/research-run.json",
+			".vrooli/tmp/test-cache.bin", "packages/proto/.runtime-artifacts/snapshot.bin":
+			t.Errorf("generated runtime artifact %q must not enter a deployment bundle", entry.Path)
+		}
 	}
 }
 

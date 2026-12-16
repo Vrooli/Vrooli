@@ -4,10 +4,10 @@ import type {
   DependencyDiffEntry,
   ScenarioDependencyRecord,
 } from "../../types";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { statusTone } from "../../theme/status";
 import { DeploymentInsightsPanel } from "../deployment/DeploymentInsightsPanel";
 import { MetadataGapsPanel } from "../deployment/MetadataGapsPanel";
@@ -69,7 +69,7 @@ function DependencySection({
             >
               <div className="flex items-center justify-between text-sm font-medium">
                 <div>{dependency.dependency_name}</div>
-                <Badge variant={dependency.required ? "default" : "secondary"} className="text-[10px] uppercase">
+                <Badge variant={dependency.required ? "primary" : "secondary"} className="text-[10px] uppercase">
                   {dependency.required ? "required" : "optional"}
                 </Badge>
               </div>
@@ -126,7 +126,7 @@ export function ScenarioDetailPanel({ detail, loading, scanning, optimizing, onS
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="flex flex-wrap gap-3">
-          <Button onClick={() => onScan()} disabled={scanning} className="gap-2">
+          <Button onClick={() => onScan()} disabled={scanning} className="gap-2" shape="square" size="md">
             {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             Scan now
           </Button>
@@ -135,16 +135,16 @@ export function ScenarioDetailPanel({ detail, loading, scanning, optimizing, onS
             onClick={() => onScan({ apply: true })}
             disabled={scanning}
             className="gap-2"
-          >
+           shape="square" size="md">
             {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             Scan & apply
           </Button>
-          <Button variant="outline" disabled={optimizing} onClick={() => onOptimize()} className="gap-2">
-            {optimizing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+          <Button variant="outline" disabled={optimizing} onClick={() => onOptimize()} className="gap-2" shape="square" size="md"
+            >{optimizing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             Optimize
           </Button>
-          <Button variant="outline" disabled={optimizing} onClick={() => onOptimize({ apply: true })} className="gap-2">
-            {optimizing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+          <Button variant="outline" disabled={optimizing} onClick={() => onOptimize({ apply: true })} className="gap-2" shape="square" size="md"
+            >{optimizing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             Optimize & apply
           </Button>
         </div>
@@ -152,14 +152,13 @@ export function ScenarioDetailPanel({ detail, loading, scanning, optimizing, onS
           Scan = read-only. Scan &amp; apply writes detected dependencies back to service.json. Optimize is exploratory unless you choose apply.
         </p>
 
-        <Tabs defaultValue="dependencies" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="dependencies">Dependencies</TabsTrigger>
-            <TabsTrigger value="deployment">Deployment</TabsTrigger>
-            <TabsTrigger value="optimization">Optimization</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="dependencies" className="mt-6 space-y-6">
+        <Tabs
+          defaultActive="dependencies"
+          ariaLabel="Scenario detail sections"
+          className="w-full"
+          items={["dependencies", "deployment", "optimization"]}
+          panels={{
+            dependencies: <div className="mt-6 space-y-6">
             <div className="grid gap-4 md:grid-cols-2">
               <Card className="border border-border/40 bg-background/40">
                 <CardHeader className="pb-2">
@@ -193,9 +192,8 @@ export function ScenarioDetailPanel({ detail, loading, scanning, optimizing, onS
                 emptyLabel="No scenario interactions detected yet."
               />
             </div>
-          </TabsContent>
-
-          <TabsContent value="deployment" className="mt-6 space-y-6">
+            </div>,
+            deployment: <div className="mt-6 space-y-6">
             {detail.deployment_report ? (
               <>
                 <DeploymentInsightsPanel report={detail.deployment_report} />
@@ -215,12 +213,12 @@ export function ScenarioDetailPanel({ detail, loading, scanning, optimizing, onS
                 </CardContent>
               </Card>
             )}
-          </TabsContent>
-
-          <TabsContent value="optimization" className="mt-6 space-y-6">
-            <OptimizationPanel recommendations={detail.optimization_recommendations ?? []} />
-          </TabsContent>
-        </Tabs>
+            </div>,
+            optimization: <div className="mt-6 space-y-6">
+              <OptimizationPanel recommendations={detail.optimization_recommendations ?? []} />
+            </div>,
+          }}
+        />
       </CardContent>
     </Card>
   );

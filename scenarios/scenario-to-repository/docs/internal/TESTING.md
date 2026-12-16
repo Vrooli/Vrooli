@@ -16,6 +16,15 @@ identify the helpers and gates this scenario currently uses.
 
 Existing local entry points (choose the domain test for the behavior you change):
 
+- [api/internal/source/source_test.go](../../api/internal/source/source_test.go)
+  exercises closure-to-archive integrity with temporary filesystem fixtures.
+  It must not initialize or mutate a Git repository; source bytes, per-file
+  manifest hashes, archive digest, and deterministic output are the oracles.
+- [api/handlers/source/service_test.go](../../api/handlers/source/service_test.go)
+  exercises durable artifact identity and the verified export chunk contract
+  with temporary files and in-memory callbacks. It must not bind a network
+  socket or invoke Git; ordered offsets, terminal digest, refusal before the
+  first chunk, and exact archive bytes are the oracles.
 - [api/handlers/health/handler_test.go](../../api/handlers/health/handler_test.go)
 - [ui/src/App.test.tsx](../../ui/src/App.test.tsx)
 - [ui/src/api/health.test.ts](../../ui/src/api/health.test.ts)

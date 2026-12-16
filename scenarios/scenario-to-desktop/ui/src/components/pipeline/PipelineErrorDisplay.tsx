@@ -5,7 +5,7 @@
 
 import { useCallback, useMemo } from "react";
 import { XCircle, Copy, RefreshCw, Lightbulb } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { writeToClipboard } from "../../lib/browser";
 import { getRecoverySuggestions } from "../../services/pipeline.service";
 import type { PipelineErrorInfo } from "../../store/pipelineTypes";
@@ -48,16 +48,16 @@ export function PipelineErrorDisplay({
 
   return (
     <div
-      className={`space-y-2 rounded-lg border border-red-900 bg-red-950/20 p-3 text-xs text-red-200 ${className}`}
+      className={`space-y-2 rounded-lg border border-[color:var(--color-danger-red-900)] bg-[color:var(--color-danger-red-950)]/20 p-3 text-xs text-[color:var(--color-danger-red-200)] ${className}`}
     >
-      <div className="flex items-center gap-2 text-red-300">
+      <div className="flex items-center gap-2 text-[color:var(--color-danger-red-300)]">
         <XCircle className="h-3 w-3" />
         <span>{title}</span>
       </div>
-      <pre className="max-h-32 overflow-y-auto whitespace-pre-wrap font-mono text-[11px] text-red-200/80">
+      <pre className="max-h-32 overflow-y-auto whitespace-pre-wrap font-mono text-[11px] text-[color:var(--color-danger-red-200)]/80">
         {errorMessage}
       </pre>
-      {suggestion && <p className="text-yellow-200">{suggestion}</p>}
+      {suggestion && <p className="text-[color:var(--color-warning-yellow-200)]">{suggestion}</p>}
       <div className="flex gap-2">
         <Button
           variant="outline"
@@ -66,12 +66,12 @@ export function PipelineErrorDisplay({
             void handleCopy();
           }}
           className="gap-1"
-        >
+         shape="square">
           <Copy className="h-3 w-3" />
           Copy error
         </Button>
         {onRetry && (
-          <Button variant="outline" size="sm" onClick={onRetry}>
+          <Button variant="outline" size="sm" onClick={onRetry} shape="square">
             Retry
           </Button>
         )}
@@ -92,12 +92,12 @@ export function InlineError({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="flex items-center gap-1 text-red-400">
+      <div className="flex items-center gap-1 text-app-danger">
         <XCircle className="h-4 w-4" />
         <span className="text-sm">{message}</span>
       </div>
       {onRetry && (
-        <Button variant="outline" size="sm" onClick={onRetry}>
+        <Button variant="outline" size="sm" onClick={onRetry} shape="square">
           Retry
         </Button>
       )}
@@ -138,15 +138,15 @@ export function PipelineErrorRecovery({
 
   return (
     <div
-      className={`space-y-3 rounded-lg border border-red-900 bg-red-950/30 p-4 ${className}`}
+      className={`space-y-3 rounded-lg border border-[color:var(--color-danger-red-900)] bg-[color:var(--color-danger-red-950)]/30 p-4 ${className}`}
     >
       {/* Error header */}
       <div className="flex items-start gap-3">
-        <XCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-red-400" />
+        <XCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-app-danger" />
         <div className="flex-1 space-y-1">
-          <p className="font-medium text-red-200">{errorInfo.message}</p>
+          <p className="font-medium text-[color:var(--color-danger-red-200)]">{errorInfo.message}</p>
           {errorInfo.category && (
-            <p className="text-xs text-red-300/60">
+            <p className="text-xs text-[color:var(--color-danger-red-300)]/60">
               Error category: {errorInfo.category}
             </p>
           )}
@@ -155,12 +155,12 @@ export function PipelineErrorRecovery({
 
       {/* Recovery suggestions */}
       {suggestions.length > 0 && (
-        <div className="space-y-2 rounded-md bg-amber-950/30 p-3">
-          <div className="flex items-center gap-2 text-amber-200">
+        <div className="space-y-2 rounded-md bg-[color:var(--color-warning-amber-950)]/30 p-3">
+          <div className="flex items-center gap-2 text-[color:var(--color-warning-amber-200)]">
             <Lightbulb className="h-4 w-4" />
             <span className="text-sm font-medium">Suggested actions</span>
           </div>
-          <ul className="space-y-1 pl-6 text-sm text-amber-100/80">
+          <ul className="space-y-1 pl-6 text-sm text-[color:var(--color-warning-amber-100)]/80">
             {suggestions.map((suggestion, index) => (
               <li key={index} className="list-disc">
                 {suggestion}
@@ -177,8 +177,8 @@ export function PipelineErrorRecovery({
             variant="outline"
             size="sm"
             onClick={onRetry}
-            className="gap-1.5 border-red-700 text-red-200 hover:bg-red-900/30"
-          >
+            className="gap-1.5 border-[color:var(--color-danger-red-700)] text-[color:var(--color-danger-red-200)] hover:bg-[color:var(--color-danger-red-900)]/30"
+           shape="square">
             <RefreshCw className="h-3 w-3" />
             Retry
           </Button>
@@ -189,8 +189,8 @@ export function PipelineErrorRecovery({
           onClick={() => {
             void handleCopy();
           }}
-          className="gap-1.5 text-red-300/70 hover:text-red-200"
-        >
+          className="gap-1.5 text-[color:var(--color-danger-red-300)]/70 hover:text-[color:var(--color-danger-red-200)]"
+         shape="square">
           <Copy className="h-3 w-3" />
           Copy details
         </Button>
@@ -199,8 +199,8 @@ export function PipelineErrorRecovery({
             variant="ghost"
             size="sm"
             onClick={onDismiss}
-            className="ml-auto text-red-300/70 hover:text-red-200"
-          >
+            className="ml-auto text-[color:var(--color-danger-red-300)]/70 hover:text-[color:var(--color-danger-red-200)]"
+           shape="square">
             Dismiss
           </Button>
         )}

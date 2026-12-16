@@ -1,6 +1,7 @@
 package vps
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -67,6 +68,49 @@ func TestEdgeRouteApplyBuildsOwnerScopedSpec(t *testing.T) {
 	}
 	if strings.Contains(spec.Snippet, "canary") || strings.Contains(strings.Join(args, " "), "canary") {
 		t.Fatal("no credential may ride in the edge spec")
+	}
+}
+
+func TestEdgeRouteApplyRendersFixedPublicReleaseIdentity(t *testing.T) {
+	cc := edgeContext("staging", "")
+	cc.Manifest.Edge.Domain = "app.example.test"
+	cc.Manifest.Edge.Caddy.Enabled = true
+	cc.Identity.OperationID = "deploy-op-9"
+	identity := domain.PublicReleaseIdentity{ReleaseDigest: strings.Repeat("a", 64), BundleSHA256: strings.Repeat("b", 64)}
+	spec := domain.EdgeSpec{SchemaVersion: "1", DeploymentID: "dep-1", ScenarioID: "app", Domain: "app.example.test", Routes: []domain.EdgeRoute{{Host: "app.example.test", UpstreamPort: 3000, ListenerID: "app/ui"}}, ACMEEnvironment: "staging", PublicRelease: &identity}
+	encoded, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	action := execplan.Action{ID: execplan.OpEdgeRouteApply, OwnerOperation: execplan.OpEdgeRouteApply, Inputs: map[string]string{"edge_spec": base64.RawURLEncoding.EncodeToString(encoded)}}
+	commands, err := ActionCommands(action, cc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var target struct {
+		Snippet            string                        `json:"snippet"`
+		ReleaseOperationID string                        `json:"release_operation_id"`
+		PublicRelease      *domain.PublicReleaseIdentity `json:"public_release"`
+	}
+	for i, arg := range commands[0].Command.Args {
+		if arg == "--spec" {
+			raw, err := DecodeJSONArg(commands[0].Command.Args[i+1])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(raw, &target); err != nil {
+				t.Fatal(err)
+			}
+			break
+		}
+	}
+	for _, want := range []string{"handle /.well-known/vrooli/release", "no-store, no-cache, must-revalidate, max-age=0", identity.ReleaseDigest, identity.BundleSHA256, "deploy-op-9"} {
+		if !strings.Contains(target.Snippet, want) {
+			t.Fatalf("rendered spec lacks %q: %s", want, target.Snippet)
+		}
+	}
+	if target.ReleaseOperationID != "deploy-op-9" || target.PublicRelease == nil || target.PublicRelease.ReleaseDigest != identity.ReleaseDigest {
+		t.Fatalf("wire identity = %+v", target)
 	}
 }
 

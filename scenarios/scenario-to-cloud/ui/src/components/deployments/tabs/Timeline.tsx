@@ -28,10 +28,10 @@ export function Timeline({ events }: TimelineProps) {
 
   if (events.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-12 text-slate-400">
+      <div className="flex flex-col items-center justify-center py-12 text-[color:var(--color-neutral-slate-400)]">
         <Clock className="h-12 w-12 mb-4 opacity-50" />
         <p className="text-sm">No history events yet</p>
-        <p className="text-xs text-slate-500 mt-1">
+        <p className="text-xs text-[color:var(--color-neutral-slate-500)] mt-1">
           Events will appear as you deploy and manage this deployment
         </p>
       </div>
@@ -54,15 +54,15 @@ export function Timeline({ events }: TimelineProps) {
         <div key={date}>
           {/* Date header */}
           <div className="flex items-center gap-3 mb-4">
-            <div className="h-px flex-1 bg-white/10" />
-            <span className="text-xs font-medium text-slate-400 px-2">{date}</span>
-            <div className="h-px flex-1 bg-white/10" />
+            <div className="h-px flex-1 bg-[color:var(--color-contrast-light)]/10" />
+            <span className="text-xs font-medium text-[color:var(--color-neutral-slate-400)] px-2">{date}</span>
+            <div className="h-px flex-1 bg-[color:var(--color-contrast-light)]/10" />
           </div>
 
           {/* Events for this date */}
           <div className="relative">
             {/* Timeline line */}
-            <div className="absolute left-4 top-0 bottom-0 w-px bg-white/10" />
+            <div className="absolute left-4 top-0 bottom-0 w-px bg-[color:var(--color-contrast-light)]/10" />
 
             {/* Events */}
             <div className="space-y-4">
@@ -96,9 +96,9 @@ export function Timeline({ events }: TimelineProps) {
                       className={cn(
                         "p-3 rounded-lg border transition-colors",
                         event.success === false
-                          ? "border-red-500/30 bg-red-500/5"
-                          : "border-white/10 bg-slate-900/50",
-                        hasDetails && "hover:bg-slate-800/50"
+                          ? "border-[color:var(--color-danger-red-500)]/30 bg-[color:var(--color-danger-red-500)]/5"
+                          : "border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/50",
+                        hasDetails && "hover:bg-[color:var(--color-neutral-slate-800)]/50"
                       )}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -113,30 +113,30 @@ export function Timeline({ events }: TimelineProps) {
                               {eventInfo.label}
                             </span>
                             {event.step_name && (
-                              <span className="text-xs text-slate-500">
+                              <span className="text-xs text-[color:var(--color-neutral-slate-500)]">
                                 ({event.step_name})
                               </span>
                             )}
                             {hasDetails && (
                               isExpanded ? (
-                                <ChevronDown className="h-4 w-4 text-slate-500" />
+                                <ChevronDown className="h-4 w-4 text-[color:var(--color-neutral-slate-500)]" />
                               ) : (
-                                <ChevronRight className="h-4 w-4 text-slate-500" />
+                                <ChevronRight className="h-4 w-4 text-[color:var(--color-neutral-slate-500)]" />
                               )
                             )}
                           </div>
 
                           {event.message && (
-                            <p className="text-sm text-slate-300 mt-1 truncate">
+                            <p className="text-sm text-[color:var(--color-neutral-slate-300)] mt-1 truncate">
                               {event.message}
                             </p>
                           )}
 
-                          <div className="flex items-center gap-3 mt-2 text-xs text-slate-500">
+                          <div className="flex items-center gap-3 mt-2 text-xs text-[color:var(--color-neutral-slate-500)]">
                             <span>{getTimeSince(event.timestamp)}</span>
                             <span>{new Date(event.timestamp).toLocaleTimeString()}</span>
                             {event.duration_ms && (
-                              <span className="text-emerald-400">
+                              <span className="text-[color:var(--color-success-emerald-400)]">
                                 {formatDuration(event.duration_ms)}
                               </span>
                             )}
@@ -147,9 +147,9 @@ export function Timeline({ events }: TimelineProps) {
                         {event.success !== undefined && (
                           <div className="flex-shrink-0">
                             {event.success ? (
-                              <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+                              <CheckCircle2 className="h-5 w-5 text-[color:var(--color-success-emerald-400)]" />
                             ) : (
-                              <XCircle className="h-5 w-5 text-red-400" />
+                              <XCircle className="h-5 w-5 text-[color:var(--color-danger-red-400)]" />
                             )}
                           </div>
                         )}
@@ -157,24 +157,24 @@ export function Timeline({ events }: TimelineProps) {
 
                       {/* Expanded details */}
                       {isExpanded && (
-                        <div className="mt-3 pt-3 border-t border-white/10 space-y-2">
+                        <div className="mt-3 pt-3 border-t border-[color:var(--color-contrast-light)]/10 space-y-2">
                           {event.bundle_hash && (
                             <div className="text-xs">
-                              <span className="text-slate-500">Bundle: </span>
-                              <span className="text-purple-400 font-mono">
+                              <span className="text-[color:var(--color-neutral-slate-500)]">Bundle: </span>
+                              <span className="text-[color:var(--color-accent-purple-400)] font-mono">
                                 {event.bundle_hash.slice(0, 16)}...
                               </span>
                             </div>
                           )}
 
                           {event.details && (
-                            <pre className="text-xs text-slate-400 bg-slate-950 p-2 rounded overflow-x-auto">
+                            <pre className="text-xs text-[color:var(--color-neutral-slate-400)] bg-[color:var(--color-neutral-slate-950)] p-2 rounded overflow-x-auto">
                               {event.details}
                             </pre>
                           )}
 
                           {event.data !== undefined && event.data !== null && (
-                            <pre className="text-xs text-slate-400 bg-slate-950 p-2 rounded overflow-x-auto">
+                            <pre className="text-xs text-[color:var(--color-neutral-slate-400)] bg-[color:var(--color-neutral-slate-950)] p-2 rounded overflow-x-auto">
                               {typeof event.data === "string" ? event.data : JSON.stringify(event.data, null, 2)}
                             </pre>
                           )}

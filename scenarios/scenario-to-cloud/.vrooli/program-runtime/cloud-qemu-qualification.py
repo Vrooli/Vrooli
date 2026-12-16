@@ -54,7 +54,7 @@ acquire_target = bool(inputs.get("acquire_target", False))
 qemu_profile = text("qemu_profile", "headless-linux")
 qemu_image = text("qemu_image")
 deployment_manifest = inputs.get("deployment_manifest") or {}
-environment_ref = text("environment_ref"); workload_ref = text("workload_ref"); authorization_ref = text("authorization_ref")
+environment_ref = text("environment_ref"); workload_ref = text("workload_ref")
 deployment_id = text("deployment_id")
 matrix_revision = text("matrix_revision", MATRIX_REVISION); lane = text("lane", "")
 target_ground = text("target_ground", TARGET_GROUND)
@@ -78,6 +78,10 @@ operation_may_mutate = False
 def finish_failure(status, klass, detail, where):
     """Route every known owned guest through release before reporting failure."""
     global pending_completion
+    # `acquire` is an internal state name. Program envelopes use the standard
+    # effect phase `act` for acquisition and release work.
+    if where in ("acquire", "cleanup"):
+        where = "act"
     if acquired_manager_id:
         pending_completion = {"status": status, "class": klass, "detail": str(detail), "where": where}
         envelope["signals"]["cleanup"].update({
@@ -167,8 +171,6 @@ def step_validate():
             return invalid("deployment_manifest must include canonical scenario and edge objects")
     elif not target_ref:
         return invalid("target_ref is required unless acquire_target=true")
-    if not authorization_ref:
-        return refuse("no_authorization", "authorization grant absent: supply authorization_ref naming the operator grant that designates " + target_ref + " as a disposable owned fixture")
     if lane not in QEMU_LANE_CASES or target_ground != TARGET_GROUND:
         return invalid("this program qualifies only matrix lanes applicable to target_ground=" + TARGET_GROUND + "; use the separate real-VPS runner for VPS evidence")
     if matrix_revision != MATRIX_REVISION:
@@ -187,7 +189,7 @@ def step_validate():
     if not isinstance(limits, dict):
         return invalid("limits must be an object")
     if int(limits.get("spend_ceiling_minor_units", 0) or 0) > SPEND_CEILING_MAX:
-        return refuse("no_authorization", "spend_ceiling_minor_units must be " + str(SPEND_CEILING_MAX) + ": no spend is authorised for the qemu lane (EXT-10)")
+        return refuse("spend_ceiling_exceeded", "spend_ceiling_minor_units must be " + str(SPEND_CEILING_MAX) + ": no spend is authorised for the qemu lane (EXT-10)")
     if int(limits.get("owned_target_count", 1) or 1) > OWNED_TARGET_MAX:
         return refuse("incompatible_target", "owned_target_count exceeds the lane budget of " + str(OWNED_TARGET_MAX))
     if int(limits.get("execution_seconds", EXECUTION_SECONDS_MAX) or EXECUTION_SECONDS_MAX) > EXECUTION_SECONDS_MAX:
@@ -201,7 +203,6 @@ def step_validate():
         return invalid("cleanup.policy must be one of " + ", ".join(CLEANUP_POLICIES))
     envelope["signals"]["standing"] = "admitted"
     envelope["signals"]["cells"] = [{"case_id": c, "lane": lane, "target_ground": TARGET_GROUND, "verdict": "pending", "assertion_driver": assertion_driver(c, lane)} for c in cases]
-    envelope["evidence"].append("authorization:" + authorization_ref)
     envelope["signals"]["cleanup"] = {"standing": "not_acquired", "manager_instance_id": None, "release_status": "not_attempted"}
     return "acquire" if acquire_target else "collect"
 
@@ -210,7 +211,7 @@ def step_validate():
 # owner; this operation is never run by the CD5 unit without its admission. ---
 def step_acquire():
     global target_ref, deployment_id, acquired_manager_id, acquired_provider, acquired_region
-    envelope["phase"] = "acquire"
+    envelope["phase"] = "act"
     def acquire_once():
         return first_row(scenario_to_cloud.qemu.acquire(
             idempotency_key=request_id + "-qemu",
@@ -233,7 +234,7 @@ def step_acquire():
             detail = "QEMU acquisition outcome is unknown for idempotency key " + request_id + "-qemu; reconcile this exact key in Compute Manager before retrying: " + str(second_error)
             envelope["signals"]["cleanup"].update({"standing": "acquire_unknown", "acquire_idempotency_key": request_id + "-qemu", "release_status": "not_possible_without_manager_id"})
             envelope["signals"]["next_action"] = detail
-            return fail("failed", "acquire_outcome_unknown", detail, "acquire")
+            return fail("failed", "acquire_outcome_unknown", detail, "act")
     manager_id = str(manager_ref.get("managerInstanceId") or manager_ref.get("manager_instance_id") or "")
     provider = str(manager_ref.get("provider") or "")
     region = str(manager_ref.get("region") or "")
@@ -252,7 +253,7 @@ def step_acquire():
     if not manager_id:
         envelope["signals"]["cleanup"].update({"standing": "acquire_unknown", "acquire_idempotency_key": request_id + "-qemu", "release_status": "not_possible_without_manager_id"})
         detail = "QEMU acquire returned no manager instance ID; reconcile idempotency key " + request_id + "-qemu before retrying"
-        return fail("failed", "acquire_outcome_unknown", detail, "acquire")
+        return fail("failed", "acquire_outcome_unknown", detail, "act")
     acquired_manager_id = manager_id
     acquired_provider = provider
     acquired_region = region
@@ -261,14 +262,14 @@ def step_acquire():
     envelope["signals"]["cleanup"].update({"standing": "release_required", "manager_instance_id": manager_id, "acquire_provider": provider})
     envelope["evidence"].append("compute-manager-instance:" + manager_id)
     if provider != "local-qemu":
-        return finish_failure("failed", "output_schema_mismatch", "Compute Manager QEMU acquire returned provider " + (provider or "<missing>") + "; the exact ID will be checked before release", "acquire")
+        return finish_failure("failed", "output_schema_mismatch", "Compute Manager QEMU acquire returned provider " + (provider or "<missing>") + "; the exact ID will be checked before release", "act")
     target = manager_ref.get("target") if isinstance(manager_ref.get("target"), dict) else {}
     locator = target.get("locator") if isinstance(target.get("locator"), dict) else {}
     host = str(locator.get("host") or "")
     port = locator.get("port") or 0
     user = str(locator.get("user") or "")
     if host not in ("127.0.0.1", "::1", "localhost") or not user or not isinstance(port, int) or port <= 0 or target.get("computeManagerInstanceId", target.get("compute_manager_instance_id")) != manager_id:
-        return finish_failure("failed", "output_schema_mismatch", "Compute Manager returned an incomplete or unbound local SSH locator", "acquire")
+        return finish_failure("failed", "output_schema_mismatch", "Compute Manager returned an incomplete or unbound local SSH locator", "act")
     manifest = json.loads(json.dumps(deployment_manifest))
     manifest["scenario"]["id"] = workload_ref
     manifest["environment"] = environment_ref
@@ -277,7 +278,7 @@ def step_acquire():
         "compute_manager_instance_id": manager_id,
     }}
     try:
-        created = first_row(scenario_to_cloud.deployment.create(
+        created = first_row(scenario_to_cloud.deployment.create_from_json(
             name="QEMU qualification " + request_id,
             manifest_json=json.dumps(manifest, allow_nan=False, separators=(",", ":")),
             _confirm=True,
@@ -287,11 +288,11 @@ def step_acquire():
         envelope["signals"]["target"]["target_ref"] = target_ref
         envelope["signals"]["target"]["manager_instance_id"] = manager_id
         envelope["signals"]["next_action"] = "Compute Manager instance was admitted; retry deployment/create with the same request_id and inspect the exact target before cleanup"
-        return finish_failure(status, klass, exc, "acquire")
+        return finish_failure(status, klass, exc, "act")
     ref = created.get("ref") if isinstance(created.get("ref"), dict) else {}
     deployment_id = str(ref.get("id") or "")
     if not deployment_id or ref.get("target", {}).get("computeManagerInstanceId", ref.get("target", {}).get("compute_manager_instance_id")) != manager_id:
-        return finish_failure("failed", "output_schema_mismatch", "CreateDeployment did not return a ref bound to the newly admitted Compute Manager instance", "acquire")
+        return finish_failure("failed", "output_schema_mismatch", "CreateDeployment did not return a ref bound to the newly admitted Compute Manager instance", "act")
     envelope["signals"]["target"].update({"target_ref": target_ref, "manager_instance_id": manager_id, "deployment_id": deployment_id})
     envelope["evidence"].append("deployment:" + deployment_id)
     return "collect"
@@ -500,21 +501,23 @@ def step_classify():
 # --- cleanup: always release an acquired, idle owned guest before success or
 # failure. Unknown lifecycle standing remains explicit for owner reconciliation.
 def step_cleanup():
-    envelope["phase"] = "cleanup"
+    # Cleanup is an owner effect and therefore part of the standard act phase.
+    # Its detailed standing remains in signals.cleanup.
+    envelope["phase"] = "act"
     if not acquired_manager_id:
         envelope["signals"]["cleanup"].update({"standing": "acquire_unknown", "release_status": "not_possible_without_manager_id"})
         detail = "acquire outcome has no known manager ID; reconcile exact idempotency key " + request_id + "-qemu"
-        return fail("failed", "acquire_outcome_unknown", detail, "cleanup")
+        return fail("failed", "acquire_outcome_unknown", detail, "act")
     if acquired_provider != "local-qemu" or acquired_region != "local":
         try:
             current = first_row(scenario_to_cloud.qemu.get(instance_id=acquired_manager_id))
         except program.BindingError as exc:
             envelope["signals"]["cleanup"].update({"standing": "release_unverified", "release_status": "not_attempted", "error": str(exc)[:300]})
-            return fail("failed", "cleanup_owner_unverified", "manager instance " + acquired_manager_id + " provider could not be verified; reconcile before release", "cleanup")
+            return fail("failed", "cleanup_owner_unverified", "manager instance " + acquired_manager_id + " provider could not be verified; reconcile before release", "act")
         current_id = str(current.get("managerInstanceId") or current.get("manager_instance_id") or "")
         if current_id != acquired_manager_id or current.get("provider") != "local-qemu" or current.get("region") != "local":
             envelope["signals"]["cleanup"].update({"standing": "release_unverified", "release_status": "not_attempted", "observed_provider": current.get("provider"), "observed_region": current.get("region")})
-            return fail("failed", "cleanup_owner_unverified", "manager instance identity did not verify as this local-qemu acquisition; do not release another provider's instance", "cleanup")
+            return fail("failed", "cleanup_owner_unverified", "manager instance identity did not verify as this local-qemu acquisition; do not release another provider's instance", "act")
     try:
         released = first_row(scenario_to_cloud.qemu.release(instance_id=acquired_manager_id, _confirm=True))
     except program.BindingError as first_error:
@@ -525,7 +528,7 @@ def step_cleanup():
             if pending_completion:
                 envelope["signals"]["cleanup"]["triggering_result"] = pending_completion
             envelope["signals"]["next_action"] = detail
-            return fail("refused", klass, detail, "cleanup")
+            return fail("refused", klass, detail, "act")
         # CM destroy has a deterministic idempotency key. Repeat only the exact
         # instance release to recover a committed destroy whose response was lost.
         try:
@@ -536,7 +539,7 @@ def step_cleanup():
             if pending_completion:
                 envelope["signals"]["cleanup"]["triggering_result"] = pending_completion
             detail = "release outcome is unresolved for exact Compute Manager instance " + acquired_manager_id + "; reconcile that destroy operation before retrying"
-            return fail("failed", "release_outcome_unknown", detail, "cleanup")
+            return fail("failed", "release_outcome_unknown", detail, "act")
     released_id = str(released.get("instanceId") or released.get("instance_id") or "")
     released_status = str(released.get("status") or "")
     envelope["signals"]["release"].update({"manager_instance_id": released_id, "status": released_status})
@@ -545,7 +548,7 @@ def step_cleanup():
         envelope["signals"]["cleanup"]["standing"] = "release_unverified"
         if pending_completion:
             envelope["signals"]["cleanup"]["triggering_result"] = pending_completion
-        return fail("failed", "release_unverified", "Compute Manager did not confirm destruction of exact acquired instance " + acquired_manager_id, "cleanup")
+        return fail("failed", "release_unverified", "Compute Manager did not confirm destruction of exact acquired instance " + acquired_manager_id, "act")
     envelope["signals"]["cleanup"]["standing"] = "released"
     envelope["signals"]["cleanup"]["receipt"] = {"manager_instance_id": released_id, "status": released_status}
     envelope["evidence"].append("compute-manager-release:" + released_id + ":destroyed")
@@ -574,16 +577,16 @@ def guarded_state(name, fn):
             detail = "unexpected " + name + " phase error: " + str(exc)[:300]
             if name == "cleanup":
                 envelope["signals"]["cleanup"].update({"standing": "release_unknown", "release_status": "unknown", "error": detail})
-                return fail("failed", "release_outcome_unknown", detail, "cleanup")
+                return fail("failed", "release_outcome_unknown", detail, "act")
             if name == "acquire":
                 envelope["signals"]["cleanup"].update({"standing": "acquire_unknown", "acquire_idempotency_key": request_id + "-qemu", "release_status": "not_possible_without_manager_id", "error": detail})
                 envelope["signals"]["next_action"] = "reconcile exact QEMU acquire key " + request_id + "-qemu before retrying"
-                return fail("failed", "acquire_outcome_unknown", detail, "acquire")
+                return fail("failed", "acquire_outcome_unknown", detail, "act")
             if acquired_manager_id and operation_may_mutate:
                 return defer_cleanup("operation_standing_unknown", detail + "; keep instance " + acquired_manager_id + " until its server-owned operation is reconciled", name)
             if acquired_manager_id:
                 return finish_failure("failed", "qualification_error", detail, name)
-            return fail("failed", "qualification_error", detail, name)
+            return fail("failed", "qualification_error", detail, "act" if name == "acquire" else name)
     return run
 
 STATES = {name: guarded_state(name, fn) for name, fn in {

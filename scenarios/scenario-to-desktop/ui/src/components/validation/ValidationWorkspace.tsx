@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { selectors } from "../../consts/selectors";
 import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 type Target = {
   kind: string;
@@ -651,9 +651,9 @@ export function ValidationWorkspace() {
       aria-busy={loading || runLoading}
       className="space-y-5"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-blue-500/30 bg-blue-950/20 p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-[color:var(--color-primary-blue-500)]/30 bg-[color:var(--color-primary-blue-950)]/20 p-5">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-blue-300">
+          <div className="mb-2 flex items-center gap-2 text-[color:var(--color-primary-blue-300)]">
             <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             <span className="text-xs font-semibold uppercase tracking-wider">
               Validation workspace
@@ -661,11 +661,11 @@ export function ValidationWorkspace() {
           </div>
           <h2
             id="validation-workspace-heading"
-            className="text-2xl font-semibold text-white"
+            className="text-2xl font-semibold text-[color:var(--color-contrast-light)]"
           >
             Desktop evidence matrix
           </h2>
-          <p className="mt-1 max-w-2xl text-sm text-slate-300">
+          <p className="mt-1 max-w-2xl text-sm text-[color:var(--color-neutral-slate-300)]">
             Targets report only capabilities they can prove. Workflow providers
             own semantic validation; this workspace binds their evidence to
             desktop cells and release gates.
@@ -684,7 +684,7 @@ export function ValidationWorkspace() {
               aria-hidden="true"
             />
           }
-        >
+         shape="square">
           Refresh targets
         </Button>
       </div>
@@ -693,7 +693,7 @@ export function ValidationWorkspace() {
         <div
           role="alert"
           data-testid={selectors.validation.error}
-          className="rounded-xl border border-red-500/40 bg-red-950/30 p-4 text-sm text-red-200"
+          className="rounded-xl border border-[color:var(--color-danger-red-500)]/40 bg-[color:var(--color-danger-red-950)]/30 p-4 text-sm text-[color:var(--color-danger-red-200)]"
         >
           {error}
         </div>
@@ -703,25 +703,25 @@ export function ValidationWorkspace() {
         <p
           role="status"
           data-testid={selectors.validation.inventoryLoading}
-          className="rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-sm text-slate-300"
+          className="rounded-xl border border-app-border bg-app-surface/60 p-4 text-sm text-[color:var(--color-neutral-slate-300)]"
         >
           Discovering validation targets…
         </p>
       )}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+        <div className="rounded-2xl border border-[color:var(--color-neutral-slate-800)] bg-app-surface/60 p-5">
           <div className="mb-4">
-            <h3 className="font-semibold text-white">
+            <h3 className="font-semibold text-[color:var(--color-contrast-light)]">
               1. Select validation scope
             </h3>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-app-muted-foreground">
               The selection is snapshotted when the matrix is created. Empty
               required selections remain visible as gate blockers.
             </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm text-slate-300">
+            <label className="text-sm text-[color:var(--color-neutral-slate-300)]">
               Scenario
               <input
                 data-testid={selectors.validation.scenarioName}
@@ -729,10 +729,10 @@ export function ValidationWorkspace() {
                 onChange={(event) => {
                   setScenarioName(event.target.value);
                 }}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                className="mt-1 w-full rounded-lg border border-app-border bg-[color:var(--color-neutral-slate-950)] px-3 py-2 text-[color:var(--color-contrast-light)]"
               />
             </label>
-            <label className="text-sm text-slate-300">
+            <label className="text-sm text-[color:var(--color-neutral-slate-300)]">
               Artifact digest
               <input
                 data-testid={selectors.validation.artifactDigest}
@@ -741,12 +741,12 @@ export function ValidationWorkspace() {
                   setArtifactDigest(event.target.value);
                 }}
                 placeholder="sha256:…"
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                className="mt-1 w-full rounded-lg border border-app-border bg-[color:var(--color-neutral-slate-950)] px-3 py-2 text-[color:var(--color-contrast-light)]"
               />
             </label>
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label className="text-sm text-slate-300">
+            <label className="text-sm text-[color:var(--color-neutral-slate-300)]">
               Deployment mode
               <select
                 data-testid={selectors.validation.deploymentMode}
@@ -754,7 +754,7 @@ export function ValidationWorkspace() {
                 onChange={(event) => {
                   setDeploymentMode(event.target.value);
                 }}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                className="mt-1 w-full rounded-lg border border-app-border bg-[color:var(--color-neutral-slate-950)] px-3 py-2 text-[color:var(--color-contrast-light)]"
               >
                 <option value="release-candidate">Release candidate</option>
                 <option value="bundled-private">Bundled private</option>
@@ -764,7 +764,7 @@ export function ValidationWorkspace() {
                 </option>
               </select>
             </label>
-            <label className="text-sm text-slate-300">
+            <label className="text-sm text-[color:var(--color-neutral-slate-300)]">
               Release profile
               <select
                 data-testid={selectors.validation.releaseProfile}
@@ -772,7 +772,7 @@ export function ValidationWorkspace() {
                 onChange={(event) => {
                   setReleaseProfile(event.target.value);
                 }}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                className="mt-1 w-full rounded-lg border border-app-border bg-[color:var(--color-neutral-slate-950)] px-3 py-2 text-[color:var(--color-contrast-light)]"
               >
                 <option value="desktop-standard">Desktop standard</option>
                 <option value="desktop-offline">Desktop offline</option>
@@ -781,11 +781,11 @@ export function ValidationWorkspace() {
               </select>
             </label>
           </div>
-          <div className="mt-4 rounded-xl border border-slate-700 bg-slate-950/50 p-3">
+          <div className="mt-4 rounded-xl border border-app-border bg-[color:var(--color-neutral-slate-950)]/50 p-3">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h4 className="font-medium text-white">Journey catalog</h4>
-                <p className="text-xs text-slate-400">
+                <h4 className="font-medium text-[color:var(--color-contrast-light)]">Journey catalog</h4>
+                <p className="text-xs text-app-muted-foreground">
                   Platform journeys and provider-owned existing BAS cases share
                   one typed selection contract.
                 </p>
@@ -799,13 +799,13 @@ export function ValidationWorkspace() {
                   void loadCatalog();
                 }}
                 disabled={catalogLoading || !scenarioName.trim()}
-              >
+               shape="square">
                 {" "}
                 {catalogLoading ? "Discovering…" : "Discover provider cases"}
               </Button>
             </div>
             {catalogError && (
-              <p role="alert" className="mt-2 text-xs text-amber-200">
+              <p role="alert" className="mt-2 text-xs text-[color:var(--color-warning-amber-200)]">
                 {catalogError}
               </p>
             )}
@@ -816,14 +816,14 @@ export function ValidationWorkspace() {
                   className="space-y-2"
                   aria-label={`${category} journeys`}
                 >
-                  <h5 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <h5 className="text-xs font-semibold uppercase tracking-wide text-[color:var(--color-neutral-slate-500)]">
                     {category}
                   </h5>
                   {journeys.map((item) => (
                     <label
                       key={item.journey_id}
                       data-testid={selectors.validation.catalogJourney}
-                      className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-800 bg-slate-900/60 p-2 text-xs text-slate-300"
+                      className="flex cursor-pointer items-start gap-2 rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-app-surface/60 p-2 text-xs text-[color:var(--color-neutral-slate-300)]"
                     >
                       <input
                         type="checkbox"
@@ -838,7 +838,7 @@ export function ValidationWorkspace() {
                         aria-label={`Select journey ${item.display_name}`}
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-2 font-medium text-white">
+                        <span className="flex flex-wrap items-center gap-2 font-medium text-[color:var(--color-contrast-light)]">
                           {item.display_name}
                           <StatusBadge
                             tone={item.required ? "success" : "info"}
@@ -846,28 +846,28 @@ export function ValidationWorkspace() {
                             {item.required ? "required" : "optional"}
                           </StatusBadge>
                         </span>
-                        <span className="mt-1 block text-slate-400">
+                        <span className="mt-1 block text-app-muted-foreground">
                           {item.execution_mode ?? "unspecified"}
                           {item.estimated_duration_seconds
                             ? ` · ~${String(item.estimated_duration_seconds)}s`
                             : ""}
                         </span>
-                        <span className="mt-1 block break-all text-slate-500">
+                        <span className="mt-1 block break-all text-[color:var(--color-neutral-slate-500)]">
                           source: {item.source_path ?? "not reported"}
                         </span>
                         {item.requirements?.length ? (
-                          <span className="mt-1 block text-slate-500">
+                          <span className="mt-1 block text-[color:var(--color-neutral-slate-500)]">
                             requirements: {item.requirements.join(", ")}
                           </span>
                         ) : null}
                         {item.required_capabilities?.length ? (
-                          <span className="mt-1 block text-slate-500">
+                          <span className="mt-1 block text-[color:var(--color-neutral-slate-500)]">
                             target capabilities:{" "}
                             {item.required_capabilities.join(", ")}
                           </span>
                         ) : null}
                         {item.safety?.mutating ? (
-                          <span className="mt-1 block text-amber-200">
+                          <span className="mt-1 block text-[color:var(--color-warning-amber-200)]">
                             mutating · isolation{" "}
                             {item.safety.requires_isolation
                               ? "required"
@@ -882,14 +882,14 @@ export function ValidationWorkspace() {
             </div>
           </div>
           <fieldset className="mt-4">
-            <legend className="text-sm font-medium text-white">
+            <legend className="text-sm font-medium text-[color:var(--color-contrast-light)]">
               Environment profiles
             </legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {ENVIRONMENT_PROFILES.map((profile) => (
                 <label
                   key={profile.value}
-                  className="flex cursor-pointer gap-2 rounded-lg border border-slate-800 p-2 text-xs text-slate-300"
+                  className="flex cursor-pointer gap-2 rounded-lg border border-[color:var(--color-neutral-slate-800)] p-2 text-xs text-[color:var(--color-neutral-slate-300)]"
                 >
                   <input
                     type="checkbox"
@@ -903,10 +903,10 @@ export function ValidationWorkspace() {
                     }}
                   />
                   <span>
-                    <span className="font-medium text-white">
+                    <span className="font-medium text-[color:var(--color-contrast-light)]">
                       {profile.label}
                     </span>
-                    <span className="block text-slate-500">
+                    <span className="block text-[color:var(--color-neutral-slate-500)]">
                       {profile.description}
                     </span>
                   </span>
@@ -928,26 +928,26 @@ export function ValidationWorkspace() {
               selectedProfiles.length === 0
             }
             icon={<Check className="h-4 w-4" aria-hidden="true" />}
-          >
+           shape="square">
             Create immutable matrix
           </Button>
           {(selectedJourneys.length === 0 ||
             selectedTargets.length === 0 ||
             selectedProfiles.length === 0) && (
-            <p className="mt-2 text-xs text-amber-200">
+            <p className="mt-2 text-xs text-[color:var(--color-warning-amber-200)]">
               Select at least one journey, target, and environment profile
               before creating a matrix.
             </p>
           )}
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+        <div className="rounded-2xl border border-[color:var(--color-neutral-slate-800)] bg-app-surface/60 p-5">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
-              <h3 className="font-semibold text-white">
+              <h3 className="font-semibold text-[color:var(--color-contrast-light)]">
                 2. Targets and reattach
               </h3>
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-app-muted-foreground">
                 Unavailable targets remain selectable only when explicitly
                 included, and cannot produce a passing gate.
               </p>
@@ -966,7 +966,7 @@ export function ValidationWorkspace() {
               return (
                 <label
                   key={targetID}
-                  className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-700 bg-slate-950/50 p-3"
+                  className="flex cursor-pointer items-start gap-3 rounded-xl border border-app-border bg-[color:var(--color-neutral-slate-950)]/50 p-3"
                 >
                   <input
                     type="checkbox"
@@ -981,10 +981,10 @@ export function ValidationWorkspace() {
                     aria-label={`Select ${target.descriptor?.display_name ?? targetID}`}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="font-medium text-white">
+                    <span className="font-medium text-[color:var(--color-contrast-light)]">
                       Include target
                     </span>
-                    <span className="mt-1 block text-xs text-slate-400">
+                    <span className="mt-1 block text-xs text-app-muted-foreground">
                       {target.kind} · {target.os} · {target.architecture} ·{" "}
                       {target.mode}
                     </span>
@@ -1001,7 +1001,7 @@ export function ValidationWorkspace() {
               }}
               placeholder="matrix run ID"
               aria-label="Matrix run ID"
-              className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+              className="min-w-0 flex-1 rounded-lg border border-app-border bg-[color:var(--color-neutral-slate-950)] px-3 py-2 text-sm text-[color:var(--color-contrast-light)]"
             />
             <Button
               type="button"
@@ -1009,7 +1009,7 @@ export function ValidationWorkspace() {
               onClick={() => void loadRun("")}
               disabled={runLoading || !runID.trim()}
               size="sm"
-            >
+             shape="square">
               Reattach
             </Button>
           </div>
@@ -1020,7 +1020,7 @@ export function ValidationWorkspace() {
         <div
           role="alert"
           data-testid={selectors.validation.matrixError}
-          className="rounded-xl border border-red-500/40 bg-red-950/30 p-4 text-sm text-red-200"
+          className="rounded-xl border border-[color:var(--color-danger-red-500)]/40 bg-[color:var(--color-danger-red-950)]/30 p-4 text-sm text-[color:var(--color-danger-red-200)]"
         >
           {matrixError}
         </div>
@@ -1029,13 +1029,13 @@ export function ValidationWorkspace() {
       {run && (
         <section
           aria-labelledby="validation-run-heading"
-          className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/60 p-5"
+          className="space-y-4 rounded-2xl border border-[color:var(--color-neutral-slate-800)] bg-app-surface/60 p-5"
         >
           {runLoading && (
             <p
               role="status"
               data-testid={selectors.validation.runLoading}
-              className="rounded-lg border border-blue-500/30 bg-blue-950/20 p-3 text-sm text-blue-200"
+              className="rounded-lg border border-[color:var(--color-primary-blue-500)]/30 bg-[color:var(--color-primary-blue-950)]/20 p-3 text-sm text-[color:var(--color-primary-blue-200)]"
             >
               Updating the server-owned matrix run…
             </p>
@@ -1044,11 +1044,11 @@ export function ValidationWorkspace() {
             <div>
               <h3
                 id="validation-run-heading"
-                className="font-semibold text-white"
+                className="font-semibold text-[color:var(--color-contrast-light)]"
               >
                 Matrix review
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-app-muted-foreground">
                 Run <code>{run.run_id}</code> ·{" "}
                 {run.selection?.scenario_name ?? scenarioName} ·{" "}
                 {run.selection?.artifact_digest ?? artifactDigest}
@@ -1072,7 +1072,7 @@ export function ValidationWorkspace() {
                 variant="secondary"
                 onClick={() => void loadRun("")}
                 disabled={runLoading}
-              >
+               shape="square">
                 Refresh run
               </Button>
               <Button
@@ -1081,7 +1081,7 @@ export function ValidationWorkspace() {
                 data-testid={selectors.validation.startRun}
                 onClick={startRun}
                 disabled={runLoading || runState === "running"}
-              >
+               shape="square">
                 Run matrix
               </Button>
               <Button
@@ -1090,7 +1090,7 @@ export function ValidationWorkspace() {
                 data-testid={selectors.validation.waitRun}
                 onClick={waitForRun}
                 disabled={runLoading}
-              >
+               shape="square">
                 Wait / reattach
               </Button>
               <Button
@@ -1104,7 +1104,7 @@ export function ValidationWorkspace() {
                   runState === "cancelled"
                 }
                 icon={<StopCircle className="h-4 w-4" aria-hidden="true" />}
-              >
+               shape="square">
                 Abort
               </Button>
               <Button
@@ -1114,7 +1114,7 @@ export function ValidationWorkspace() {
                 data-testid={selectors.validation.rerunFailed}
                 onClick={rerunFailed}
                 disabled={runLoading || !runState}
-              >
+               shape="square">
                 Rerun failed
               </Button>
               <Button
@@ -1124,20 +1124,20 @@ export function ValidationWorkspace() {
                 data-testid={selectors.validation.rerunSelected}
                 onClick={() => void rerunSelected()}
                 disabled={runLoading || selectedCellIds.length === 0}
-              >
+               shape="square">
                 Rerun selected ({selectedCellIds.length})
               </Button>
             </div>
           </div>
 
           {swimlanes.length > 0 && (
-            <div className="rounded-xl border border-slate-700 bg-slate-950/50 p-4">
+            <div className="rounded-xl border border-app-border bg-[color:var(--color-neutral-slate-950)]/50 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h4 className="font-medium text-white">
+                  <h4 className="font-medium text-[color:var(--color-contrast-light)]">
                     Live target swimlanes
                   </h4>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-app-muted-foreground">
                     Server-owned progress grouped by target; refresh or wait to
                     reattach after leaving the page.
                   </p>
@@ -1164,16 +1164,16 @@ export function ValidationWorkspace() {
                       <article
                         data-testid={selectors.validation.targetSwimlane}
                         key={target.descriptor?.target_id ?? target.kind}
-                        className="rounded-lg border border-slate-800 bg-slate-900/70 p-3"
+                        className="rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-app-surface/70 p-3"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <h5 className="font-medium text-white">
+                            <h5 className="font-medium text-[color:var(--color-contrast-light)]">
                               {target.descriptor?.display_name ??
                                 target.descriptor?.target_id ??
                                 "Unknown target"}
                             </h5>
-                            <p className="text-xs text-slate-500">
+                            <p className="text-xs text-[color:var(--color-neutral-slate-500)]">
                               {target.kind} · selected target
                             </p>
                           </div>
@@ -1188,30 +1188,30 @@ export function ValidationWorkspace() {
                           </StatusBadge>
                         </div>
                         <div
-                          className="mt-3 h-2 overflow-hidden rounded-full bg-slate-800"
+                          className="mt-3 h-2 overflow-hidden rounded-full bg-app-surface-muted"
                           aria-label={`${String(progress)} percent complete`}
                         >
                           <div
-                            className="h-full rounded-full bg-blue-400 transition-all"
+                            className="h-full rounded-full bg-app-primary transition-all"
                             style={{ width: `${String(progress)}%` }}
                           />
                         </div>
-                        <p className="mt-2 text-xs text-slate-400">
+                        <p className="mt-2 text-xs text-app-muted-foreground">
                           {active === "idle"
                             ? "No active journey"
                             : `Active: ${active}`}{" "}
                           · {evidence} evidence item(s)
                         </p>
-                        <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-500">
+                        <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-[color:var(--color-neutral-slate-500)]">
                           <div>
                             <dt className="inline">Chapter: </dt>
-                            <dd className="inline text-slate-300">
+                            <dd className="inline text-[color:var(--color-neutral-slate-300)]">
                               {active === "idle" ? "not reported" : active}
                             </dd>
                           </div>
                           <div>
                             <dt className="inline">Video: </dt>
-                            <dd className="inline text-slate-300">
+                            <dd className="inline text-[color:var(--color-neutral-slate-300)]">
                               {video > 0
                                 ? String(video) + " item(s)"
                                 : "not reported"}
@@ -1219,7 +1219,7 @@ export function ValidationWorkspace() {
                           </div>
                           <div>
                             <dt className="inline">Metrics: </dt>
-                            <dd className="inline text-slate-300">
+                            <dd className="inline text-[color:var(--color-neutral-slate-300)]">
                               {metrics > 0
                                 ? String(metrics) + " item(s)"
                                 : "not reported"}
@@ -1227,7 +1227,7 @@ export function ValidationWorkspace() {
                           </div>
                           <div>
                             <dt className="inline">Logs: </dt>
-                            <dd className="inline text-slate-300">
+                            <dd className="inline text-[color:var(--color-neutral-slate-300)]">
                               {logs > 0
                                 ? String(logs) + " item(s)"
                                 : "not reported"}
@@ -1242,9 +1242,9 @@ export function ValidationWorkspace() {
             </div>
           )}
 
-          <div className="rounded-xl border border-slate-700 bg-slate-950/50 p-4">
+          <div className="rounded-xl border border-app-border bg-[color:var(--color-neutral-slate-950)]/50 p-4">
             <div className="flex flex-wrap items-end gap-2">
-              <label className="min-w-[16rem] flex-1 text-xs text-slate-400">
+              <label className="min-w-[16rem] flex-1 text-xs text-app-muted-foreground">
                 Prior run for comparison
                 <input
                   data-testid={selectors.validation.comparePriorRun}
@@ -1253,7 +1253,7 @@ export function ValidationWorkspace() {
                     setPriorRunID(event.target.value);
                   }}
                   placeholder="prior matrix run ID"
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                  className="mt-1 w-full rounded-lg border border-app-border bg-app-surface px-3 py-2 text-sm text-[color:var(--color-contrast-light)]"
                 />
               </label>
               <Button
@@ -1263,17 +1263,17 @@ export function ValidationWorkspace() {
                 data-testid={selectors.validation.compareRun}
                 onClick={() => void compareRuns()}
                 disabled={!priorRunID.trim() || !runID.trim()}
-              >
+               shape="square">
                 Compare runs
               </Button>
             </div>
             {comparisonError && (
-              <p role="alert" className="mt-2 text-xs text-amber-200">
+              <p role="alert" className="mt-2 text-xs text-[color:var(--color-warning-amber-200)]">
                 {comparisonError}
               </p>
             )}
             {comparison && (
-              <p className="mt-2 text-xs text-slate-300">
+              <p className="mt-2 text-xs text-[color:var(--color-neutral-slate-300)]">
                 Comparison:{" "}
                 {comparison.changed ? "changed" : "no changes reported"} ·{" "}
                 {comparison.cells?.filter((cell) => cell.changed).length ?? 0}{" "}
@@ -1284,29 +1284,29 @@ export function ValidationWorkspace() {
 
           <div
             data-testid={selectors.validation.gateSummary}
-            className={`rounded-xl border p-4 ${gate?.passed ? "border-emerald-500/40 bg-emerald-950/20" : "border-amber-500/40 bg-amber-950/20"}`}
+            className={`rounded-xl border p-4 ${gate?.passed ? "border-[color:var(--color-success-emerald-500)]/40 bg-[color:var(--color-success-emerald-950)]/20" : "border-app-warning/40 bg-[color:var(--color-warning-amber-950)]/20"}`}
             aria-live="polite"
           >
             <div className="flex flex-wrap items-center gap-2">
-              <h4 className="font-medium text-white">Release gate</h4>
+              <h4 className="font-medium text-[color:var(--color-contrast-light)]">Release gate</h4>
               <StatusBadge tone={gate?.passed ? "success" : "warning"}>
                 {gate?.passed ? "pass" : disposition(gate?.disposition).label}
               </StatusBadge>
             </div>
-            <p className="mt-1 text-sm text-slate-300">
+            <p className="mt-1 text-sm text-[color:var(--color-neutral-slate-300)]">
               {gate?.reason ??
                 (gate
                   ? "Required coverage is not yet complete."
                   : "The gate will be computed after the run starts.")}
             </p>
-            <p className="mt-2 text-xs text-slate-400">
+            <p className="mt-2 text-xs text-app-muted-foreground">
               {gate?.passing_cell_count ?? 0} / {gate?.required_cell_count ?? 0}{" "}
               required cells passing · missing:{" "}
               {gate?.missing_cell_ids?.length ?? 0} · failed:{" "}
               {gate?.failed_cell_ids?.length ?? 0}
             </p>
             {gate?.missing_cell_ids?.length || gate?.failed_cell_ids?.length ? (
-              <p className="mt-2 text-xs text-amber-200">
+              <p className="mt-2 text-xs text-[color:var(--color-warning-amber-200)]">
                 Blockers:{" "}
                 {[
                   ...(gate.missing_cell_ids ?? []),
@@ -1316,13 +1316,13 @@ export function ValidationWorkspace() {
             ) : null}
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-slate-800">
+          <div className="overflow-x-auto rounded-xl border border-[color:var(--color-neutral-slate-800)]">
             <table className="w-full min-w-[900px] text-left text-sm">
               <caption className="sr-only">
                 Validation matrix cells by journey, target, and environment
                 profile
               </caption>
-              <thead className="bg-slate-950 text-xs uppercase tracking-wide text-slate-400">
+              <thead className="bg-[color:var(--color-neutral-slate-950)] text-xs uppercase tracking-wide text-app-muted-foreground">
                 <tr>
                   <th className="p-3">Select</th>
                   <th className="p-3">Journey</th>
@@ -1354,7 +1354,7 @@ export function ValidationWorkspace() {
                     <tr
                       key={cellID}
                       data-testid={selectors.validation.matrixCell}
-                      className={`border-t border-slate-800 align-top ${selected ? "bg-blue-950/20" : ""}`}
+                      className={`border-t border-[color:var(--color-neutral-slate-800)] align-top ${selected ? "bg-[color:var(--color-primary-blue-950)]/20" : ""}`}
                     >
                       <td className="p-3">
                         <input
@@ -1371,22 +1371,22 @@ export function ValidationWorkspace() {
                           aria-label={`Select cell ${cellID} for rerun`}
                         />
                       </td>
-                      <td className="p-3 text-white">
+                      <td className="p-3 text-[color:var(--color-contrast-light)]">
                         {run.selection?.journeys?.find(
                           (item) => item.journey_id === cell?.journey_id,
                         )?.display_name ??
                           cell?.journey_id ??
                           "Unknown journey"}
-                        <span className="block text-xs text-slate-500">
+                        <span className="block text-xs text-[color:var(--color-neutral-slate-500)]">
                           {cell?.required ? "required" : "optional"}
                         </span>
                       </td>
-                      <td className="p-3 text-slate-300">
+                      <td className="p-3 text-[color:var(--color-neutral-slate-300)]">
                         {target?.descriptor?.display_name ??
                           cell?.target_id ??
                           "Unknown target"}
                       </td>
-                      <td className="p-3 text-slate-300">
+                      <td className="p-3 text-[color:var(--color-neutral-slate-300)]">
                         {profileLabel(cell?.environment_profile)}
                       </td>
                       <td className="p-3">
@@ -1405,7 +1405,7 @@ export function ValidationWorkspace() {
                         <StatusBadge tone={status.tone}>
                           {status.label}
                         </StatusBadge>
-                        <p className="mt-1 text-xs text-slate-400">
+                        <p className="mt-1 text-xs text-app-muted-foreground">
                           {cell?.reason ?? status.explanation}
                         </p>
                       </td>
@@ -1413,7 +1413,7 @@ export function ValidationWorkspace() {
                         <button
                           data-testid={selectors.validation.evidenceInspect}
                           type="button"
-                          className="text-left text-xs text-blue-300 underline"
+                          className="text-left text-xs text-[color:var(--color-primary-blue-300)] underline"
                           onClick={() => {
                             setSelectedCell(record);
                           }}
@@ -1428,7 +1428,7 @@ export function ValidationWorkspace() {
               </tbody>
             </table>
             {(run.cells ?? []).length === 0 && (
-              <p className="p-4 text-sm text-amber-200">
+              <p className="p-4 text-sm text-[color:var(--color-warning-amber-200)]">
                 No cells were returned. Required coverage is omitted and the
                 release gate cannot pass.
               </p>
@@ -1438,14 +1438,14 @@ export function ValidationWorkspace() {
           {selectedCell && (
             <div
               data-testid={selectors.validation.evidenceReview}
-              className="rounded-xl border border-blue-500/30 bg-blue-950/20 p-4"
+              className="rounded-xl border border-[color:var(--color-primary-blue-500)]/30 bg-[color:var(--color-primary-blue-950)]/20 p-4"
               aria-live="polite"
             >
               <div className="flex items-center justify-between gap-3">
-                <h4 className="font-medium text-white">Evidence review</h4>
+                <h4 className="font-medium text-[color:var(--color-contrast-light)]">Evidence review</h4>
                 <button
                   type="button"
-                  className="text-xs text-slate-400 underline"
+                  className="text-xs text-app-muted-foreground underline"
                   onClick={() => {
                     setSelectedCell(null);
                   }}
@@ -1453,8 +1453,8 @@ export function ValidationWorkspace() {
                   Close
                 </button>
               </div>
-              <div className="mt-3 rounded-lg border border-slate-700 bg-slate-950/50 p-3 text-xs">
-                <h5 className="font-medium text-white">Evidence layers</h5>
+              <div className="mt-3 rounded-lg border border-app-border bg-[color:var(--color-neutral-slate-950)]/50 p-3 text-xs">
+                <h5 className="font-medium text-[color:var(--color-contrast-light)]">Evidence layers</h5>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   {EVIDENCE_LAYERS.map((layer) => {
                     const present = selectedCell.cell?.evidence?.some(
@@ -1464,7 +1464,7 @@ export function ValidationWorkspace() {
                       <span
                         key={layer.value}
                         className={
-                          present ? "text-emerald-200" : "text-amber-200"
+                          present ? "text-[color:var(--color-success-emerald-200)]" : "text-[color:var(--color-warning-amber-200)]"
                         }
                       >
                         {present ? "✓" : "!"} {layer.label}:{" "}
@@ -1473,7 +1473,7 @@ export function ValidationWorkspace() {
                     );
                   })}
                 </div>
-                <p className="mt-2 break-all text-slate-500">
+                <p className="mt-2 break-all text-[color:var(--color-neutral-slate-500)]">
                   provenance:{" "}
                   {selectedCell.cell?.scenario_name ?? "scenario not reported"}{" "}
                   ·{" "}
@@ -1491,26 +1491,26 @@ export function ValidationWorkspace() {
                   {selectedCell.cell.evidence.map((item, index) => (
                     <article
                       key={item.evidence_id ?? index}
-                      className="rounded-lg border border-slate-700 bg-slate-950/60 p-3 text-xs"
+                      className="rounded-lg border border-app-border bg-[color:var(--color-neutral-slate-950)]/60 p-3 text-xs"
                     >
-                      <p className="font-medium text-white">
+                      <p className="font-medium text-[color:var(--color-contrast-light)]">
                         {item.media_type ?? evidenceKind(item.kind)}
                       </p>
-                      <p className="mt-1 text-slate-400">
+                      <p className="mt-1 text-app-muted-foreground">
                         layer: {evidenceKind(item.kind)}
                       </p>
-                      <p className="mt-1 break-all text-slate-400">
+                      <p className="mt-1 break-all text-app-muted-foreground">
                         {item.uri ?? "No URI reported"}
                       </p>
-                      <p className="mt-1 break-all text-slate-500">
+                      <p className="mt-1 break-all text-[color:var(--color-neutral-slate-500)]">
                         checksum: {item.sha256 ?? "not reported"}
                       </p>
-                      <p className="mt-1 text-slate-500">
+                      <p className="mt-1 text-[color:var(--color-neutral-slate-500)]">
                         {item.redacted ? "redacted" : "not redacted"}
                       </p>
                       {item.uri?.startsWith("http") && (
                         <a
-                          className="mt-2 inline-flex items-center gap-1 text-blue-300 underline"
+                          className="mt-2 inline-flex items-center gap-1 text-[color:var(--color-primary-blue-300)] underline"
                           href={item.uri}
                           target="_blank"
                           rel="noreferrer"
@@ -1526,7 +1526,7 @@ export function ValidationWorkspace() {
                   ))}
                 </div>
               ) : (
-                <p className="mt-2 text-sm text-amber-200">
+                <p className="mt-2 text-sm text-[color:var(--color-warning-amber-200)]">
                   No evidence was returned for this cell. This is a visible gate
                   blocker, not an empty success state.
                 </p>
@@ -1536,11 +1536,11 @@ export function ValidationWorkspace() {
         </section>
       )}
 
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+      <div className="rounded-2xl border border-[color:var(--color-neutral-slate-800)] bg-app-surface/60 p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
-            <h3 className="font-semibold text-white">Available targets</h3>
-            <p className="text-sm text-slate-400">
+            <h3 className="font-semibold text-[color:var(--color-contrast-light)]">Available targets</h3>
+            <p className="text-sm text-app-muted-foreground">
               Unavailable and unsupported states remain visible and cannot pass
               the release gate.
             </p>
@@ -1552,11 +1552,11 @@ export function ValidationWorkspace() {
           )}
         </div>
         {!inventory && !error ? (
-          <p className="text-sm text-slate-400" aria-live="polite">
+          <p className="text-sm text-app-muted-foreground" aria-live="polite">
             Discovering target capabilities…
           </p>
         ) : inventory?.targets.length === 0 ? (
-          <p className="text-sm text-amber-200">
+          <p className="text-sm text-[color:var(--color-warning-amber-200)]">
             No targets are currently registered.
           </p>
         ) : (
@@ -1568,16 +1568,16 @@ export function ValidationWorkspace() {
                 <article
                   key={descriptor?.target_id ?? `${target.kind}-${target.os}`}
                   data-testid={selectors.validation.targetCard}
-                  className="rounded-xl border border-slate-700 bg-slate-950/50 p-4"
+                  className="rounded-xl border border-app-border bg-[color:var(--color-neutral-slate-950)]/50 p-4"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h4 className="font-medium text-white">
+                      <h4 className="font-medium text-[color:var(--color-contrast-light)]">
                         {descriptor?.display_name ??
                           descriptor?.target_id ??
                           "Unnamed target"}
                       </h4>
-                      <p className="mt-1 text-xs text-slate-400">
+                      <p className="mt-1 text-xs text-app-muted-foreground">
                         {target.os} · {target.architecture} · {target.mode}
                       </p>
                     </div>
@@ -1585,10 +1585,10 @@ export function ValidationWorkspace() {
                       {available ? "available" : "unavailable"}
                     </StatusBadge>
                   </div>
-                  <p className="mt-3 break-words text-xs text-slate-400">
+                  <p className="mt-3 break-words text-xs text-app-muted-foreground">
                     {descriptor?.reason ?? "No limitation reported."}
                   </p>
-                  <div className="mt-3 grid gap-1 text-xs text-slate-500">
+                  <div className="mt-3 grid gap-1 text-xs text-[color:var(--color-neutral-slate-500)]">
                     <span>
                       health:{" "}
                       {target.health?.status ??
@@ -1616,7 +1616,7 @@ export function ValidationWorkspace() {
                     {(descriptor?.capabilities ?? []).map((capability) => (
                       <span
                         key={capability}
-                        className="rounded bg-slate-800 px-2 py-1 text-[11px] text-slate-300"
+                        className="rounded bg-app-surface-muted px-2 py-1 text-[11px] text-[color:var(--color-neutral-slate-300)]"
                       >
                         capability:{capability}
                       </span>

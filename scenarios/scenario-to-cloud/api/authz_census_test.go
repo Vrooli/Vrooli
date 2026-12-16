@@ -56,6 +56,13 @@ func TestRouteCensusMatchesAuthorizationTable(t *testing.T) {
 	}
 	seen := map[string]struct{}{}
 	for _, route := range registered {
+		if route.Prefix {
+			// Service prefixes dispatch typed methods beneath the mount. The
+			// authorization table classifies each Connect method, so the prefix
+			// itself must be checked against those rows below rather than looked
+			// up as a wildcard route.
+			continue
+		}
 		entry, ok := authz.Lookup(route.Method, route.Path)
 		if !ok {
 			t.Errorf("route %s is not classified in authz.Table", route.Key())

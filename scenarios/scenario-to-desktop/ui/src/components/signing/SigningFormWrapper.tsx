@@ -1,6 +1,6 @@
 import type { ReactNode, ComponentType } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
-import { Checkbox } from "../ui/checkbox";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 import { Label } from "../ui/label";
 
 interface SigningFormWrapperProps {
@@ -29,7 +29,7 @@ export function SigningFormWrapper({
   testId,
 }: SigningFormWrapperProps) {
   return (
-    <Card data-testid={testId} className="border-slate-700/50 bg-slate-950/40">
+    <Card data-testid={testId} className="border-app-border/50 bg-[color:var(--color-neutral-slate-950)]/40">
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center justify-between">
           <span className="flex items-center gap-2">
@@ -47,7 +47,7 @@ export function SigningFormWrapper({
             />
             <Label
               htmlFor={`${platformId}-enabled`}
-              className="text-xs text-slate-400"
+              className="text-xs text-app-muted-foreground"
             >
               Configure
             </Label>
@@ -58,7 +58,7 @@ export function SigningFormWrapper({
         {isConfigured ? (
           children
         ) : (
-          <p className="text-xs text-slate-500 text-center py-4">
+          <p className="text-xs text-[color:var(--color-neutral-slate-500)] text-center py-4">
             {disabledMessage}
           </p>
         )}

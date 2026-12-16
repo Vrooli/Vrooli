@@ -336,6 +336,13 @@ func StartElectronSession(ctx context.Context, opts ElectronSessionOptions) (*El
 		if cleanupErr := session.Close(context.Background()); cleanupErr != nil {
 			return nil, errors.Join(cause, fmt.Errorf("clean up Electron startup: %w", cleanupErr))
 		}
+		if !strings.Contains(cause.Error(), "artifact output:") {
+			if process, ok := session.process.(*execElectronProcess); ok && process.output != nil {
+				if output := strings.TrimSpace(process.output.String()); output != "" {
+					cause = fmt.Errorf("%w; artifact output: %s", cause, summarizeArtifactOutput(output))
+				}
+			}
+		}
 		return nil, cause
 	}
 

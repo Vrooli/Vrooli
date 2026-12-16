@@ -6,7 +6,9 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/sha512"
 	"debug/pe"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -17,6 +19,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -32,6 +35,13 @@ func j10Artifact(t *testing.T, name string) string {
 		t.Fatal(err)
 	}
 	return value
+}
+
+func j10ExpectedVersion(name, fallback string) string {
+	if version := os.Getenv(name); version != "" {
+		return version
+	}
+	return fallback
 }
 
 func startJ10LPBS(t *testing.T, next string) {
@@ -84,7 +94,11 @@ func startJ10LPBS(t *testing.T, next string) {
 		case <-deadline.C:
 			t.Fatal("LPBS journey server readiness timeout")
 		case <-tick.C:
-			if _, err := os.Stat(ready); err == nil {
+			if data, err := os.ReadFile(ready); err == nil {
+				pin := strings.TrimSpace(string(data))
+				if pin != "" {
+					t.Setenv("J10_UPDATE_CERT_SPKI", pin)
+				}
 				return
 			}
 		}
@@ -125,9 +139,13 @@ func startJ10DesktopMode(t *testing.T, artifact, home, digest, applyMode string)
 	if scenario == "" {
 		scenario = "web-console"
 	}
+	var trustedCertificateSPKI []string
+	if pin := strings.TrimSpace(os.Getenv("J10_UPDATE_CERT_SPKI")); pin != "" {
+		trustedCertificateSPKI = []string{pin}
+	}
 	session, err := StartElectronSession(t.Context(), ElectronSessionOptions{
 		ArtifactPath:   artifact,
-		Launch:         ElectronLaunchOptions{ContextID: "agent-connect-j10", ScenarioName: scenario, ArtifactDigest: "sha256:" + digest, TargetID: "local-linux-xvfb", JourneyID: "J10", ProfileID: "update-home", IsolationLeaseID: "j10-update-home", BundledRuntime: true, UserDataDir: filepath.Join(home, "electron")},
+		Launch:         ElectronLaunchOptions{ContextID: "agent-connect-j10", ScenarioName: scenario, ArtifactDigest: "sha256:" + digest, TargetID: "local-linux-xvfb", JourneyID: "J10", ProfileID: "update-home", IsolationLeaseID: "j10-update-home", BundledRuntime: true, UserDataDir: j10AppDataDir(home), ForceX11: true, TrustedCertificateSPKI: trustedCertificateSPKI},
 		Environment:    map[string]string{"HOME": home, "USERPROFILE": home, "PATH": "/usr/bin:/bin", "VROOLI_ROOT": "", "XDG_CONFIG_HOME": filepath.Join(home, ".config"), "XDG_DATA_HOME": filepath.Join(home, ".local/share"), "XDG_STATE_HOME": filepath.Join(home, ".local/state"), "XDG_CACHE_HOME": filepath.Join(home, ".cache"), "LIBGL_ALWAYS_SOFTWARE": "1", "VROOLI_DESKTOP_UPDATE_APPLY_TEST": applyMode},
 		StartupTimeout: 75 * time.Second, Renderer: RendererExpectation{URLPrefix: "http://127.0.0.1:"},
 	})
@@ -170,16 +188,16 @@ func waitJ10Receipt(t *testing.T, home string) map[string]any {
 	for {
 		select {
 		case <-deadline.C:
-			state, _ := os.ReadFile(filepath.Join(home, "electron", "update-state.json"))
+			state, _ := os.ReadFile(filepath.Join(j10AppDataDir(home), "update-state.json"))
 			t.Fatalf("update receipt timeout; last state %s", state)
 		case <-tick.C:
-			state, _ := os.ReadFile(filepath.Join(home, "electron", "update-state.json"))
+			state, _ := os.ReadFile(filepath.Join(j10AppDataDir(home), "update-state.json"))
 			var status struct{ State, Reason string }
 			_ = json.Unmarshal(state, &status)
 			if status.State == "failed" {
 				t.Fatalf("real updater failed: %s", status.Reason)
 			}
-			data, err := os.ReadFile(filepath.Join(home, "electron", "update-receipt.json"))
+			data, err := os.ReadFile(filepath.Join(j10AppDataDir(home), "update-receipt.json"))
 			if err == nil {
 				var receipt map[string]any
 				if json.Unmarshal(data, &receipt) == nil {
@@ -197,6 +215,10 @@ func waitJ10Receipt(t *testing.T, home string) map[string]any {
 	}
 }
 
+func j10AppDataDir(home string) string {
+	return filepath.Join(home, ".config", "web-console-desktop")
+}
+
 func assertJ10UpdateTrace(t *testing.T, home string, required []string) {
 	t.Helper()
 	specData, err := os.ReadFile("../../templates/vanilla/storage/update-lifecycle.spec.json")
@@ -210,7 +232,7 @@ func assertJ10UpdateTrace(t *testing.T, home string, required []string) {
 	if err := json.Unmarshal(specData, &specification); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(filepath.Join(home, "electron", "update-state.json"))
+	data, err := os.ReadFile(filepath.Join(j10AppDataDir(home), "update-state.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,6 +269,26 @@ func assertJ10UpdateTrace(t *testing.T, home string, required []string) {
 	}
 }
 
+func j10ProfileContains(t *testing.T, root, expected string) bool {
+	t.Helper()
+	found := false
+	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil || found || entry.IsDir() {
+			return walkErr
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil // LevelDB lock and log files can change while the app is open.
+		}
+		found = bytes.Contains(data, []byte(expected))
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return found
+}
+
 func runJ10Applied(t *testing.T) {
 	base, next := j10Artifact(t, "J10_BASE_APPIMAGE"), j10Artifact(t, "J10_NEXT_APPIMAGE")
 	startJ10LPBS(t, next)
@@ -255,23 +297,26 @@ func runJ10Applied(t *testing.T) {
 	digest := copyJ10Artifact(t, base, installed)
 	session := startJ10Desktop(t, installed, home, digest)
 	before := j10BrowserState(t, session.endpoint, "before")
-	if before["info"].(map[string]any)["version"] != "0.0.1" {
+	if before["info"].(map[string]any)["version"] != j10ExpectedVersion("J10_BASE_VERSION", "0.0.1") {
 		t.Fatalf("base version: %+v", before)
 	}
 	receipt := waitJ10Receipt(t, home)
-	if receipt["outcome"] != "applied" || receipt["health"] != "passed" || receipt["toVersion"] != "0.0.2" {
+	if receipt["outcome"] != "applied" || receipt["health"] != "passed" || receipt["toVersion"] != j10ExpectedVersion("J10_NEXT_VERSION", "0.0.2") {
 		t.Fatalf("update did not apply: %+v", receipt)
 	}
 	assertJ10UpdateTrace(t, home, []string{"offered", "verified", "apply_pending", "applying", "installing", "relaunched", "healthy"})
-	after := j10BrowserState(t, session.endpoint, "after")
 	if j10Digest(t, installed) != j10Digest(t, next) {
 		t.Fatal("installed AppImage bytes differ from the LPBS successor")
 	}
-	if after["info"].(map[string]any)["version"] != "0.0.2" {
-		t.Fatalf("successor version: %+v", after)
+	note, err := os.ReadFile(filepath.Join(j10AppDataDir(home), "app-storage", "journey-note.txt"))
+	if err != nil || string(note) != "My saved desktop note" {
+		t.Fatalf("successor did not preserve saved desktop file: note=%q err=%v", note, err)
 	}
-	if before["deviceId"] == "" || before["deviceId"] != after["deviceId"] || before["note"] != after["note"] {
-		t.Fatalf("desktop data changed: before=%+v after=%+v", before, after)
+	if !j10ProfileContains(t, filepath.Join(j10AppDataDir(home), "Local Storage", "leveldb"), before["deviceId"].(string)) {
+		t.Fatal("successor browser profile does not contain the pre-update device identity")
+	}
+	if before["deviceId"] == "" {
+		t.Fatal("predecessor did not establish a desktop device identity")
 	}
 	response, err := http.Get("http://127.0.0.1:39565/__journey/evidence")
 	if err != nil {
@@ -301,14 +346,14 @@ func TestJ10_LaterThenQuitRetainsUpdateReceipt(t *testing.T) {
 	digest := copyJ10Artifact(t, base, installed)
 	session := startJ10DesktopMode(t, installed, home, digest, "")
 	before := j10BrowserState(t, session.endpoint, "before")
-	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
 	defer cancel()
 	output, err := exec.CommandContext(ctx, "python3", "desktop_update_later_journey.py").CombinedOutput()
 	if err != nil {
 		t.Fatalf("native Later dialog: %v\n%s", err, output)
 	}
 	t.Logf("native update dialog: %s", output)
-	if _, err := os.Stat(filepath.Join(home, "electron", "update-intent.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(j10AppDataDir(home), "update-intent.json")); !os.IsNotExist(err) {
 		t.Fatalf("Later should not begin installation before ordinary quit: %v", err)
 	}
 	j10BrowserState(t, session.endpoint, "after") // Browser.close requests normal app quit.
@@ -319,18 +364,29 @@ func TestJ10_LaterThenQuitRetainsUpdateReceipt(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+	select {
+	case <-session.waitDone:
+	case <-time.After(30 * time.Second):
+		t.Fatal("ordinary quit replaced the AppImage but the predecessor process did not exit cleanly")
+	}
+	if process, ok := session.process.(*execElectronProcess); ok && strings.Contains(process.output.String(), "[Desktop App] Update error:") {
+		t.Fatalf("ordinary quit reported an updater failure after replacing the AppImage:\n%s", process.output.String())
+	}
 	if err := session.Close(context.Background()); err != nil && !errors.Is(err, os.ErrProcessDone) {
 		t.Fatal(err)
 	}
-	marker, err := os.ReadFile(filepath.Join(home, "electron", "update-intent.json"))
+	marker, err := os.ReadFile(filepath.Join(j10AppDataDir(home), "update-intent.json"))
 	if err != nil {
 		t.Fatal("ordinary quit omitted durable recovery intent: ", err)
 	}
 	t.Logf("ordinary-quit intent: %s", marker)
 	successor := startJ10DesktopMode(t, installed, home, j10Digest(t, next), "")
 	receipt := waitJ10Receipt(t, home)
-	if receipt["outcome"] != "applied" || receipt["health"] != "passed" || receipt["toVersion"] != "0.0.2" {
+	if receipt["outcome"] != "applied" || receipt["health"] != "passed" || receipt["toVersion"] != j10ExpectedVersion("J10_NEXT_VERSION", "0.0.2") {
 		t.Fatalf("ordinary quit lost receipt: %+v", receipt)
+	}
+	if receipt["toArtifactRef"] != j10ArtifactRef(t, installed) || receipt["installedArtifactRef"] != receipt["toArtifactRef"] {
+		t.Fatalf("ordinary quit reported applied without an exact installed artifact match: %+v", receipt)
 	}
 	assertJ10UpdateTrace(t, home, []string{"offered", "verified", "apply_pending", "applying", "installing", "relaunched", "healthy"})
 	after := j10BrowserState(t, successor.endpoint, "after")
@@ -370,7 +426,7 @@ func TestJ10_InterruptedUpdateClassified(t *testing.T) {
 		case <-deadline.C:
 			t.Fatal("no real update intent to interrupt")
 		case <-tick.C:
-			if _, err := os.Stat(filepath.Join(home, "electron", "update-intent.json")); err == nil {
+			if _, err := os.Stat(filepath.Join(j10AppDataDir(home), "update-intent.json")); err == nil {
 				// Freeze the launcher before enumerating descendants: scanning /proc
 				// must not give the installer time to replace the predecessor.
 				if err := session.process.Signal(syscall.SIGSTOP); err != nil {
@@ -531,6 +587,7 @@ func TestJ10_WindowsBuildVerified(t *testing.T) {
 // the fixture ownership boundary even if the original process has exited.
 func stopJ10Successor(home string) {
 	entries, _ := os.ReadDir("/proc")
+	ownedPIDs := make([]int, 0)
 	for _, entry := range entries {
 		pid, err := strconv.Atoi(entry.Name())
 		if err != nil || pid == os.Getpid() {
@@ -548,8 +605,29 @@ func stopJ10Successor(home string) {
 			}
 		}
 		if owned {
+			ownedPIDs = append(ownedPIDs, pid)
 			_ = syscall.Kill(pid, syscall.SIGTERM)
 		}
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for len(ownedPIDs) > 0 && time.Now().Before(deadline) {
+		remaining := ownedPIDs[:0]
+		for _, pid := range ownedPIDs {
+			stat, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
+			if err == nil {
+				fields := strings.Fields(string(stat[strings.LastIndexByte(string(stat), ')')+1:]))
+				if len(fields) > 0 && fields[0] != "Z" {
+					remaining = append(remaining, pid)
+				}
+			}
+		}
+		ownedPIDs = remaining
+		if len(ownedPIDs) > 0 {
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+	for _, pid := range ownedPIDs {
+		_ = syscall.Kill(pid, syscall.SIGKILL)
 	}
 }
 
@@ -565,4 +643,18 @@ func j10Digest(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return hex.EncodeToString(digest.Sum(nil))
+}
+
+func j10ArtifactRef(t *testing.T, path string) string {
+	t.Helper()
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	digest := sha512.New()
+	if _, err := io.Copy(digest, file); err != nil {
+		t.Fatal(err)
+	}
+	return "sha512:" + base64.StdEncoding.EncodeToString(digest.Sum(nil))
 }

@@ -142,12 +142,12 @@ export const PREFLIGHT_ISSUE_GUIDANCE: Record<string, PreflightIssueGuidance> =
  * Tailwind classes for preflight step containers based on state.
  */
 export const PREFLIGHT_STEP_STYLES: Record<PreflightStepState, string> = {
-  pending: "border-slate-800/70 bg-slate-950/70 text-slate-200",
-  testing: "border-blue-800/70 bg-blue-950/60 text-blue-200",
-  pass: "border-emerald-800/70 bg-emerald-950/40 text-emerald-200",
-  fail: "border-red-800/70 bg-red-950/60 text-red-200",
-  warning: "border-amber-800/70 bg-amber-950/60 text-amber-200",
-  skipped: "border-slate-800/70 bg-slate-950/60 text-slate-300",
+  pending: "border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/70 text-[color:var(--color-neutral-slate-200)]",
+  testing: "border-[color:var(--color-primary-blue-800)]/70 bg-[color:var(--color-primary-blue-950)]/60 text-[color:var(--color-primary-blue-200)]",
+  pass: "border-[color:var(--color-success-emerald-800)]/70 bg-[color:var(--color-success-emerald-950)]/40 text-[color:var(--color-success-emerald-200)]",
+  fail: "border-[color:var(--color-danger-red-800)]/70 bg-[color:var(--color-danger-red-950)]/60 text-[color:var(--color-danger-red-200)]",
+  warning: "border-[color:var(--color-warning-amber-800)]/70 bg-[color:var(--color-warning-amber-950)]/60 text-[color:var(--color-warning-amber-200)]",
+  skipped: "border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/60 text-[color:var(--color-neutral-slate-300)]",
 };
 
 /**
@@ -155,12 +155,12 @@ export const PREFLIGHT_STEP_STYLES: Record<PreflightStepState, string> = {
  */
 export const PREFLIGHT_STEP_CIRCLE_STYLES: Record<PreflightStepState, string> =
   {
-    pending: "border-slate-800/70 bg-slate-950 text-slate-200",
-    testing: "border-blue-800/70 bg-blue-950/60 text-blue-200",
-    pass: "border-emerald-800/70 bg-emerald-950/40 text-emerald-200",
-    fail: "border-red-800/70 bg-red-950/60 text-red-200",
-    warning: "border-amber-800/70 bg-amber-950/60 text-amber-200",
-    skipped: "border-slate-800/70 bg-slate-950/60 text-slate-300",
+    pending: "border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)] text-[color:var(--color-neutral-slate-200)]",
+    testing: "border-[color:var(--color-primary-blue-800)]/70 bg-[color:var(--color-primary-blue-950)]/60 text-[color:var(--color-primary-blue-200)]",
+    pass: "border-[color:var(--color-success-emerald-800)]/70 bg-[color:var(--color-success-emerald-950)]/40 text-[color:var(--color-success-emerald-200)]",
+    fail: "border-[color:var(--color-danger-red-800)]/70 bg-[color:var(--color-danger-red-950)]/60 text-[color:var(--color-danger-red-200)]",
+    warning: "border-[color:var(--color-warning-amber-800)]/70 bg-[color:var(--color-warning-amber-950)]/60 text-[color:var(--color-warning-amber-200)]",
+    skipped: "border-[color:var(--color-neutral-slate-800)]/70 bg-[color:var(--color-neutral-slate-950)]/60 text-[color:var(--color-neutral-slate-300)]",
   };
 
 // ============================================================================
@@ -171,10 +171,10 @@ export const PREFLIGHT_STEP_CIRCLE_STYLES: Record<PreflightStepState, string> =
  * Tailwind classes for individual preflight check badges based on status.
  */
 export const PREFLIGHT_CHECK_STYLES: Record<PreflightCheckStatus, string> = {
-  pass: "border-emerald-800/70 text-emerald-200",
-  fail: "border-red-800/70 text-red-200",
-  warning: "border-amber-800/70 text-amber-200",
-  skipped: "border-slate-800/70 text-slate-300",
+  pass: "border-[color:var(--color-success-emerald-800)]/70 text-[color:var(--color-success-emerald-200)]",
+  fail: "border-[color:var(--color-danger-red-800)]/70 text-[color:var(--color-danger-red-200)]",
+  warning: "border-[color:var(--color-warning-amber-800)]/70 text-[color:var(--color-warning-amber-200)]",
+  skipped: "border-[color:var(--color-neutral-slate-800)]/70 text-[color:var(--color-neutral-slate-300)]",
 };
 
 /**

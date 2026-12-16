@@ -18,6 +18,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"scenario-to-cloud/apierrors"
+	"scenario-to-cloud/computemanager"
 	"scenario-to-cloud/domain"
 	"scenario-to-cloud/identity"
 
@@ -45,9 +46,23 @@ type Repository interface {
 
 // Service implements deploymentsv1connect.DeploymentsServiceHandler.
 type Service struct {
-	repo     Repository
-	create   func(context.Context, domain.CreateDeploymentRequest) (*domain.Deployment, bool, error)
-	recovery RecoveryOwner
+	repo          Repository
+	create        func(context.Context, domain.CreateDeploymentRequest) (*domain.Deployment, bool, error)
+	recovery      RecoveryOwner
+	updatePreview UpdatePreviewOwner
+	updateApply   UpdateApplyOwner
+}
+
+// UpdatePreviewOwner compiles a candidate against the existing deployment
+// without persisting it or admitting an operation.
+type UpdatePreviewOwner interface {
+	PreviewDeploymentUpdate(context.Context, *deploymentsv1.PreviewDeploymentUpdateRequest) (*deploymentsv1.DeploymentUpdatePreview, error)
+}
+
+// UpdateApplyOwner atomically stages an exact reviewed candidate and admits
+// its durable operation.
+type UpdateApplyOwner interface {
+	ApplyDeploymentUpdate(context.Context, *deploymentsv1.ApplyDeploymentUpdateRequest) (*deploymentsv1.DeploymentUpdateAdmission, error)
 }
 
 // RecoveryOwner is the canonical S2C durable recovery boundary. The API
@@ -67,6 +82,56 @@ func New(repo Repository, create func(context.Context, domain.CreateDeploymentRe
 		s.recovery = recovery[0]
 	}
 	return s
+}
+
+// WithUpdatePreview wires the canonical owner compiler for candidate updates.
+func (s *Service) WithUpdatePreview(owner UpdatePreviewOwner) *Service {
+	s.updatePreview = owner
+	return s
+}
+
+// WithUpdateApply wires the canonical owner admission path.
+func (s *Service) WithUpdateApply(owner UpdateApplyOwner) *Service {
+	s.updateApply = owner
+	return s
+}
+
+func (s *Service) ApplyDeploymentUpdate(ctx context.Context, req *connect.Request[deploymentsv1.ApplyDeploymentUpdateRequest]) (*connect.Response[deploymentsv1.DeploymentUpdateAdmission], error) {
+	if s.updateApply == nil {
+		return nil, ConnectError(apierrors.New(apierrors.CodeInternal, "Update apply owner is not configured"))
+	}
+	if req == nil || req.Msg == nil || req.Msg.GetCandidate() == nil || req.Msg.GetReviewedPlanDigest() == "" || req.Msg.GetRequestKey() == "" || req.Msg.GetExpectedTargetFingerprint() == "" || req.Msg.GetExpectedCurrentBundleSha256() == "" || req.Msg.GetExpectedCurrentReleaseDigest() == "" {
+		return nil, ConnectError(apierrors.New(apierrors.CodeInvalidRequest, "candidate, reviewed plan, request key and reviewed baseline are required"))
+	}
+	candidate := req.Msg.GetCandidate()
+	if candidate.GetDeploymentId() == "" || candidate.GetTargetId() == "" || candidate.GetCandidateId() == "" || (candidate.GetManifestJson() == "" && candidate.GetCandidateReleaseDigest() == "") || (candidate.GetCandidateBundlePath() == "" && candidate.GetCandidateReleaseDigest() == "") || candidate.GetDataCompatibility() == "" {
+		return nil, ConnectError(apierrors.New(apierrors.CodeInvalidRequest, "candidate deployment, target, manifest or release reference, bundle source and data declaration are required"))
+	}
+	result, err := s.updateApply.ApplyDeploymentUpdate(ctx, req.Msg)
+	if err != nil {
+		return nil, ConnectError(err)
+	}
+	if result == nil {
+		return nil, ConnectError(apierrors.New(apierrors.CodeReceiptInvalid, "Update owner returned no admission"))
+	}
+	return connect.NewResponse(result), nil
+}
+
+func (s *Service) PreviewDeploymentUpdate(ctx context.Context, req *connect.Request[deploymentsv1.PreviewDeploymentUpdateRequest]) (*connect.Response[deploymentsv1.DeploymentUpdatePreview], error) {
+	if s.updatePreview == nil {
+		return nil, ConnectError(apierrors.New(apierrors.CodeInternal, "Update preview owner is not configured"))
+	}
+	if req == nil || req.Msg == nil || req.Msg.GetDeploymentId() == "" || req.Msg.GetTargetId() == "" || req.Msg.GetCandidateId() == "" || (req.Msg.GetManifestJson() == "" && req.Msg.GetCandidateReleaseDigest() == "") || (req.Msg.GetCandidateBundlePath() == "" && req.Msg.GetCandidateReleaseDigest() == "") || req.Msg.GetDataCompatibility() == "" {
+		return nil, ConnectError(apierrors.New(apierrors.CodeInvalidRequest, "deployment, target, candidate manifest or release reference, bundle source and data compatibility are required"))
+	}
+	preview, err := s.updatePreview.PreviewDeploymentUpdate(ctx, req.Msg)
+	if err != nil {
+		return nil, ConnectError(err)
+	}
+	if preview == nil {
+		return nil, ConnectError(apierrors.New(apierrors.CodeReceiptInvalid, "Update preview owner returned no preview"))
+	}
+	return connect.NewResponse(preview), nil
 }
 
 // Handler returns the Connect mount path and handler.
@@ -157,7 +222,7 @@ func RecoveryOperationProto(op *domain.RecoveryOperation) *deploymentsv1.Deploym
 		Error: op.ErrorMessage,
 	}
 	if op.Binding != nil {
-		result.LastGoodReleaseDigest, result.ReviewRef, result.PreviewRef = op.Binding.ReleaseDigest, op.Binding.ReviewRef, op.Binding.PreviewRef
+		result.LastGoodReleaseDigest, result.ReviewRef, result.PreviewRef, result.ReleaseDigest = op.Binding.ReleaseDigest, op.Binding.ReviewRef, op.Binding.PreviewRef, op.Binding.ReleaseDigest
 	}
 	if op.Receipt != nil {
 		if raw, err := json.Marshal(op.Receipt); err == nil {
@@ -178,7 +243,7 @@ func (s *Service) CreateDeployment(ctx context.Context, req *connect.Request[dep
 	if msg.GetManifestJson() == "" {
 		return nil, ConnectError(apierrors.New(apierrors.CodeManifestInvalid, "manifest_json is required"))
 	}
-	d, created, err := s.create(ctx, domain.CreateDeploymentRequest{
+	d, created, err := s.create(computemanager.WithLocalSession(ctx, req.Header()), domain.CreateDeploymentRequest{
 		Name: msg.GetName(), Manifest: []byte(msg.GetManifestJson()), BundlePath: msg.GetBundlePath(),
 		BundleSHA256: msg.GetBundleSha256(), BundleSizeBytes: msg.GetBundleSizeBytes(),
 	})

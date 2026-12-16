@@ -1,7 +1,8 @@
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { compareRelease, shortDigest } from "../../../lib/consoleActions";
 import type { HealthObservation } from "../../../lib/api";
 import type { AuthzMatrix, CompiledPlanResponse } from "../../../types/console";
-import { CopyButton, KeyValue, Panel, SkeletonRows, StatusPill } from "./ConsolePrimitives";
+import {CopyButton, KeyValue, Panel, SkeletonRows} from "./ConsolePrimitives";
 import { DeniedState } from "./DeniedState";
 import { ApiError } from "../../../lib/apiErrors";
 
@@ -36,31 +37,31 @@ export function ReleasePanel({ deploymentId, plan, planError, planLoading, obser
       description="Desired comes from the compiled plan; observed comes from the health observation."
       actions={
         comparison === "mismatch" ? (
-          <StatusPill tone="warning" testId="console-release-mismatch">
+          <Badge tone="warning" data-testid="console-release-mismatch">
             desired ≠ observed
-          </StatusPill>
+          </Badge>
         ) : comparison === "match" ? (
-          <StatusPill tone="success" testId="console-release-match">
+          <Badge tone="success" data-testid="console-release-match">
             in sync
-          </StatusPill>
+          </Badge>
         ) : (
-          <StatusPill tone="neutral" testId="console-release-unknown">
+          <Badge tone="neutral" data-testid="console-release-unknown">
             comparison unavailable
-          </StatusPill>
+          </Badge>
         )
       }
     >
       {planLoading && <SkeletonRows rows={3} />}
       {state === "denied" && <DeniedState error={planError} matrix={matrix} method="POST" path={`/api/v1/deployments/${deploymentId}/plan`} target={target} autoFocus={false} testId="console-release-denied" />}
       {!planLoading && Boolean(planError) && state !== "denied" && (
-        <p role="alert" className="text-sm text-amber-200" data-testid="console-release-plan-error">
+        <p role="alert" className="text-sm text-[color:var(--color-warning-amber-200)]" data-testid="console-release-plan-error">
           Desired release unavailable: {planError instanceof ApiError ? `${planError.code}: ${planError.message}` : String(planError)}
         </p>
       )}
       {!planLoading && (
         <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div className="rounded-md border border-white/10 p-3">
-            <p className="text-xs uppercase tracking-wide text-slate-400 mb-1">Desired</p>
+          <div className="rounded-md border border-[color:var(--color-contrast-light)]/10 p-3">
+            <p className="text-xs uppercase tracking-wide text-[color:var(--color-neutral-slate-400)] mb-1">Desired</p>
             <dl className="space-y-1">
             <KeyValue label="Release" mono testId="console-release-desired">
               {desired ? (
@@ -68,11 +69,11 @@ export function ReleasePanel({ deploymentId, plan, planError, planLoading, obser
                   <span title={desired}>{shortDigest(desired)}</span> <CopyButton value={desired} label="desired release digest" />
                 </>
               ) : (
-                <span className="font-sans text-slate-300">not compiled</span>
+                <span className="font-sans text-[color:var(--color-neutral-slate-300)]">not compiled</span>
               )}
             </KeyValue>
             <KeyValue label="Configuration" mono>
-              {plan?.plan.configuration_digest ? shortDigest(plan.plan.configuration_digest) : <span className="font-sans text-slate-300">unknown</span>}
+              {plan?.plan.configuration_digest ? shortDigest(plan.plan.configuration_digest) : <span className="font-sans text-[color:var(--color-neutral-slate-300)]">unknown</span>}
             </KeyValue>
             <KeyValue label="Revision">{typeof plan?.plan.desired_revision === "number" ? plan.plan.desired_revision : "unknown"}</KeyValue>
             <KeyValue label="Plan outcome" testId="console-release-outcome">
@@ -80,8 +81,8 @@ export function ReleasePanel({ deploymentId, plan, planError, planLoading, obser
             </KeyValue>
             </dl>
           </div>
-          <div className="rounded-md border border-white/10 p-3">
-            <p className="text-xs uppercase tracking-wide text-slate-400 mb-1">Observed</p>
+          <div className="rounded-md border border-[color:var(--color-contrast-light)]/10 p-3">
+            <p className="text-xs uppercase tracking-wide text-[color:var(--color-neutral-slate-400)] mb-1">Observed</p>
             <dl className="space-y-1">
             <KeyValue label="Release" mono testId="console-release-observed">
               {observed ? (
@@ -89,19 +90,19 @@ export function ReleasePanel({ deploymentId, plan, planError, planLoading, obser
                   <span title={observed}>{shortDigest(observed)}</span> <CopyButton value={observed} label="observed release digest" />
                 </>
               ) : (
-                <span className="font-sans text-slate-300">not observed</span>
+                <span className="font-sans text-[color:var(--color-neutral-slate-300)]">not observed</span>
               )}
             </KeyValue>
             <KeyValue label="Configuration" mono>
-              {observation?.observed_configuration_digest ? shortDigest(observation.observed_configuration_digest) : <span className="font-sans text-slate-300">unknown</span>}
+              {observation?.observed_configuration_digest ? shortDigest(observation.observed_configuration_digest) : <span className="font-sans text-[color:var(--color-neutral-slate-300)]">unknown</span>}
               {configComparison === "mismatch" && (
-                <span className="ml-2 font-sans text-amber-200" data-testid="console-release-config-mismatch">
+                <span className="ml-2 font-sans text-[color:var(--color-warning-amber-200)]" data-testid="console-release-config-mismatch">
                   differs from desired
                 </span>
               )}
             </KeyValue>
             <KeyValue label="Target" mono>
-              {observation?.target_id ?? <span className="font-sans text-slate-300">unknown</span>}
+              {observation?.target_id ?? <span className="font-sans text-[color:var(--color-neutral-slate-300)]">unknown</span>}
             </KeyValue>
             </dl>
           </div>

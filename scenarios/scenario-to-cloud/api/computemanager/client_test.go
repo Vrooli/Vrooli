@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	actor "github.com/vrooli/api-core/identity"
 	instancev1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance"
 	instancev1connect "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance/instance_v1connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -83,7 +84,7 @@ func TestRequestQEMUUsesGeneratedAPIAndConvertsBridgeTarget(t *testing.T) {
 	if request == nil {
 		t.Fatal("generated RequestInstance RPC was not called")
 	}
-	if request.GetIdempotencyKey() != "scenario-to-cloud:qemu:run-01:target-a" || request.GetProvider() != QEMUProvider || request.GetRequestedBy() != QEMURequester || request.GetLifetimeSeconds() != lifetime {
+	if request.GetIdempotencyKey() != "scenario-to-cloud:qemu:run-01:target-a" || request.GetProvider() != QEMUProvider || request.GetRequestedBy() != "" || request.GetLifetimeSeconds() != lifetime {
 		t.Fatalf("request identity/provider/lifetime = %q/%q/%q/%d", request.GetIdempotencyKey(), request.GetProvider(), request.GetRequestedBy(), request.GetLifetimeSeconds())
 	}
 	if request.GetRegion() != "local" || request.GetSize() != "headless-linux" || request.GetImage() != "ubuntu-24.04" || request.GetMemory() != "4G" || request.GetCpus() != 2 || request.GetSshUser() != "runner" || request.GetSshPort() != 0 || request.GetProfile() != "headless-linux" || request.GetSshAuthorizedKey() != "ssh-ed25519 AAAAfixture runner" {
@@ -126,6 +127,14 @@ func TestGeneratedGetListAndDestroyCalls(t *testing.T) {
 	_, client := serveComputeManager(t, service)
 	ctx := context.Background()
 
+	if _, err := client.GetInstance(ctx, "cm-instance-1"); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("anonymous get: %v", err)
+	}
+	if _, err := client.ListInstances(ctx); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("anonymous list: %v", err)
+	}
+	ctx = actor.WithPrincipal(ctx, actor.Principal{Kind: actor.ActorHuman, Subject: "fixture", Source: actor.SourcePersonalLocal, Verified: true})
+	ctx = WithLocalSession(ctx, http.Header{"Authorization": {"LocalSession fixture"}})
 	got, err := client.GetInstance(ctx, "cm-instance-1")
 	if err != nil || got.ManagerInstanceID != "cm-instance-1" || service.getID != "cm-instance-1" {
 		t.Fatalf("GetInstance = %+v, getID=%q, err=%v", got, service.getID, err)

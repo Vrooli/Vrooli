@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/vrooli/vrooli/scenarios/scenario-dependency-analyzer/api/internal/gomodreconcile"
+	"github.com/vrooli/vrooli/internal/gomodreconcile"
 )
 
 // firstPartyRepo is a repository with one npm workspace package, a scenario

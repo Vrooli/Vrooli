@@ -151,7 +151,7 @@
         "degraded_behavior": "Web-content chapters report unavailable; native shell chapters still execute and the run reports partial honestly rather than passing.",
         "startup_policy": "must_start"
       },
-      "backdrop-studio": {
+      "graphics-studio": {
         "purpose": "Provides the typed backdrop composition contract used by the Android journey adapter for scenario-owned web-content flows.",
         "required": true,
         "degraded_behavior": "Journey web-content chapters report unavailable with the missing backdrop capability; the ramp never silently replaces the typed client.",

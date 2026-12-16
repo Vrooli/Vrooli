@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { ExternalLink } from "lucide-react";
 import { classifyNextAction, nextActionLabel } from "../../../lib/consoleActions";
 import type { NextAction } from "../../../types/console";
@@ -28,7 +29,7 @@ export function NextActionControl({
   const kind = classifyNextAction(next);
   const label = nextActionLabel(next);
   const linkClass =
-    "inline-flex items-center gap-1.5 rounded-lg border border-blue-400/40 bg-blue-500/10 px-3 py-2 text-sm font-medium text-blue-100 hover:bg-blue-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400";
+    "inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--color-primary-blue-400)]/40 bg-[color:var(--color-primary-blue-500)]/10 px-3 py-2 text-sm font-medium text-[color:var(--color-primary-blue-100)] hover:bg-[color:var(--color-primary-blue-500)]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-primary-blue-400)]";
 
   if ((kind === "resume_handoff" || kind === "sign_in") && next.reference) {
     return (
@@ -52,16 +53,16 @@ export function NextActionControl({
 
   if (handler) {
     return (
-      <button type="button" onClick={handler} data-testid={testId} data-kind={kind} className={linkClass}>
+      <RclButton type="button" onClick={handler} data-testid={testId} data-kind={kind} className={linkClass}>
         {label}
-      </button>
+      </RclButton>
     );
   }
 
   return (
-    <p data-testid={testId} data-kind={kind} className="text-sm text-slate-200">
+    <p data-testid={testId} data-kind={kind} className="text-sm text-[color:var(--color-neutral-slate-200)]">
       {label}
-      {next.owner && <span className="text-slate-400"> (owner: {next.owner})</span>}
+      {next.owner && <span className="text-[color:var(--color-neutral-slate-400)]"> (owner: {next.owner})</span>}
     </p>
   );
 }

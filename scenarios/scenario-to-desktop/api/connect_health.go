@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"net/http"
+	"os"
 	"time"
 
 	"scenario-to-desktop-api/build"
@@ -20,6 +22,7 @@ import (
 	"scenario-to-desktop-api/telemetry"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain/domainconnect"
 	optimizationconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/optimization/optimizationconnect"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline/pipelineconnect"
@@ -54,8 +57,21 @@ func (s *Server) registerConnectHandlers() {
 	path, handler = optimizationconnect.NewDesktopOptimizationServiceHandler(desktopoptimize.ConnectService{}, options...)
 	s.router.PathPrefix(path).Handler(handler)
 
-	path, handler = pipelineconnect.NewPipelineServiceHandler(pipeline.NewConnectService(s.pipelineHandler), options...)
-	s.router.PathPrefix(path).Handler(handler)
+	path, handler = pipelineconnect.NewPipelineServiceHandler(pipeline.NewConnectService(s.pipelineHandler, s.candidateArtifacts), options...)
+	pipelineConnectHandler := handler
+	authConfig, authErr := authn.FromEnvironment(os.Getenv)
+	pipelineHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != pipelineconnect.PipelineServiceMaterializeCandidateArtifactProcedure {
+			pipelineConnectHandler.ServeHTTP(w, r)
+			return
+		}
+		if authErr != nil {
+			http.Error(w, "candidate artifact authentication is unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		authn.Middleware(authConfig)(pipelineConnectHandler).ServeHTTP(w, r)
+	})
+	s.router.PathPrefix(path).Handler(pipelineHandler)
 
 	path, handler = domainconnect.NewSystemServiceHandler(system.NewConnectService(s.systemHandler), options...)
 	s.router.PathPrefix(path).Handler(handler)

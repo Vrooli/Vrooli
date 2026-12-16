@@ -7,6 +7,14 @@ import { DesktopTemplateGenerator, DesktopConfig } from './template-generator';
 
 const valid = { version: 1, module: 'presentation', permissions: ['window.presentation'], platforms: ['linux', 'win', 'mac'] };
 describe('native extension admission', () => {
+    it('requires explicit launch permission on version 4', () => {
+        const extension = { ...valid, version: 4, permissions: ['window.presentation', 'global-shortcut', 'desktop.context', 'desktop.launch'], activation_shortcut: 'Control+Shift+Space' };
+        expect(() => validateNativeExtension(extension, 'electron', ['linux'])).not.toThrow();
+        expect(() => validateNativeExtension({ ...extension, version: 3 }, 'electron', ['linux'])).toThrow();
+        for (const permission of extension.permissions) {
+            expect(() => validateNativeExtension({ ...extension, permissions: extension.permissions.filter(p => p !== permission) }, 'electron', ['linux'])).toThrow();
+        }
+    });
     it('requires version 3 and explicit context permission for native capture', () => {
         const extension = { ...valid, version: 3, permissions: ['window.presentation', 'global-shortcut', 'desktop.context'], activation_shortcut: 'Control+Shift+Space' };
         expect(() => validateNativeExtension(extension, 'electron', ['linux'])).not.toThrow();
@@ -30,7 +38,7 @@ describe('native extension admission', () => {
     });
     it('returns a stable typed reason for an unsupported extension contract', () => {
         try {
-            validateNativeExtension({ ...valid, version: 4 }, 'electron', ['linux']);
+            validateNativeExtension({ ...valid, version: 5 }, 'electron', ['linux']);
             throw new Error('expected extension admission to fail');
         } catch (error) {
             expect(error).toBeInstanceOf(NativeExtensionCompatibilityError);
@@ -59,6 +67,12 @@ describe('native extension admission', () => {
         expect(() => validateNativeExtension({ ...valid, helper_providers: [{ owner: 'device-control', capability: 'arbitrary.exec' }] }, 'electron', ['linux'])).toThrowError(NativeExtensionCompatibilityError);
         expect(() => validateNativeExtension({ ...valid, helper_providers: [{ owner: 'device-control', capability: 'desktop.session', path: '/tmp/helper' }] }, 'electron', ['linux'])).toThrowError(NativeExtensionCompatibilityError);
     });
+    it.each(['portal', 'example'])('declares microphone purpose only for voice-enabled apps (%s)', async scenario_name => {
+        const generator = new DesktopTemplateGenerator({ app_name: scenario_name, scenario_name, framework: 'electron', platforms: ['mac'], features: {}, window: {} } as unknown as DesktopConfig);
+        const info = JSON.parse(await (generator as any).processTemplateContent('{{MAC_USAGE_DESCRIPTIONS}}', {}));
+        if (scenario_name === 'portal') expect(info.NSMicrophoneUsageDescription).toContain('voice');
+        else expect(info).toEqual({});
+    });
     it('renders the declaration as data', async () => {
         const generator = new DesktopTemplateGenerator({ framework: 'electron', output_path: '/tmp/native-generation-test', platforms: ['linux'], native_extension: valid, features: {}, window: {} } as unknown as DesktopConfig);
         const rendered = await (generator as any).processTemplateContent('JSON.parse("{{NATIVE_EXTENSION_CONFIG}}")', {});
@@ -68,14 +82,16 @@ describe('native extension admission', () => {
 
 
 describe('generated native extension layout', () => {
-    it.each([false, true])('packages executable template hooks (enabled=%s)', async enabled => {
+    it.each([0, 1, 4])('packages executable template hooks (version=%s)', async version => {
+        const enabled = version > 0;
+        const extension = version === 4 ? { ...valid, version, permissions: [...valid.permissions, 'global-shortcut', 'desktop.context', 'desktop.launch'], activation_shortcut: 'Control+Shift+Space' } : valid;
         const output = await fs.mkdtemp(path.join(os.tmpdir(), 'native-layout-'));
         try {
             const generator = new DesktopTemplateGenerator({ app_name: 'example', app_display_name: 'Example', app_description: 'Example',
                 version: '1.0.0', author: 'test', license: 'MIT', app_id: 'test.example', framework: 'electron', template_type: 'basic',
                 server_type: 'external', server_path: '', api_endpoint: '', output_path: output, platforms: ['linux'],
                 features: {}, window: {}, update_config: { provider: 'none' },
-                ...(enabled ? { native_extension: valid } : {}),
+                ...(enabled ? { native_extension: extension } : {}),
             } as DesktopConfig);
             const internal = generator as any;
             internal.templateBasePath = path.resolve(__dirname, '..');
@@ -94,6 +110,8 @@ describe('generated native extension layout', () => {
             expect(main).not.toContain('{{NATIVE_EXTENSION_CONFIG}}');
             expect(preload).not.toContain('{{NATIVE_EXTENSION_CONFIG}}');
             expect((await fs.readFile(path.join(output, 'src/native/presentation.ts'), 'utf8'))).toContain('installPresentation');
+            const nativeSources = await fs.readdir(path.resolve(__dirname, '../vanilla/native'));
+            expect(await fs.readdir(path.join(output, 'src/native'))).toEqual(expect.arrayContaining(nativeSources.filter(name => name.endsWith('.ts'))));
             await expect(fs.stat(path.join(output, 'src/native/__tests__'))).rejects.toThrow();
             for (const source of [main, preload]) {
                 const result = ts.transpileModule(source, { reportDiagnostics: true, compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS } });
@@ -102,13 +120,19 @@ describe('generated native extension layout', () => {
             if (enabled) {
                 const metadata = JSON.parse(await fs.readFile(path.join(output, 'native-extension.json'), 'utf8'));
                 expect(metadata.module).toBe('presentation');
+                expect(metadata.version).toBe(version);
+                expect(metadata.permissions).toEqual(extension.permissions);
+                if (version === 4) {
+                    expect(preload).toContain('native:presentation:launch');
+                    expect(await fs.readFile(path.join(output, 'src/native/applications.ts'), 'utf8')).toContain('launchApplication');
+                }
                 expect(metadata.main_entrypoint).toBe('dist/native/presentation.js');
                 const pkg = JSON.parse(await fs.readFile(path.join(output, 'package.json'), 'utf8'));
                 expect(pkg.build.files).toContain('native-extension.json');
                 expect(metadata.native_dependencies).toEqual([]);
                 expect(metadata.helper_providers).toEqual([]);
             } else {
-                expect(preload).toContain('if (JSON.parse("null"))');
+                expect(preload).toContain('const presentationExtension = JSON.parse("null")');
                 await expect(fs.stat(path.join(output, 'native-extension.json'))).rejects.toThrow();
             }
         } finally { await fs.rm(output, { recursive: true, force: true }); }

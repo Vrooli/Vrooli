@@ -31,8 +31,8 @@ Operational targets are tracked via `requirements/` modules and auto-updated by 
 - [ ] OT-P0-012 | Verified Immutable Release + Safe Activation | One release identity binds bundle, native CLI, closure and configuration; releases are verified, staged and activated with rollback eligibility and protected data.
 - [ ] OT-P0-013 | Backup, Schema Transition + New-Host Restore | Declared data bindings have consistent encrypted recovery points; restore onto a fresh host is proven with measured RTO/RPO, separately from code rollback.
 - [ ] OT-P0-014 | Credential Lifecycle | Credentials are distributed, rotated, revoked and recovered through the credential authority with versioned consumer acknowledgement and zero value leakage.
-- [ ] OT-P0-015 | Truthful Health + Governance Binding | Health observations carry target, release, configuration and freshness; Deployment Manager binds approval and publication to the exact candidate and target receipts.
-- [ ] OT-P0-016 | Professional Operator Surfaces | API, CLI and UI expose the same typed state, actions and recovery next-steps with keyboard, narrow-viewport and interruption-resume support.
+- [ ] OT-P0-015 | Truthful Health + Governance Binding | Health observations carry target, release, configuration and freshness; Deployment Manager binds approval and publication to the exact candidate and target receipts; release and recovery success also require independent public evidence of the serving revision and enabled profile journeys.
+- [x] OT-P0-016 | Professional Operator Surfaces | API, CLI and UI expose the same typed state, actions and recovery next-steps with keyboard, narrow-viewport and interruption-resume support.
 - [ ] OT-P0-017 | Certified Support Matrix | Ubuntu 24.04 on Linux amd64 and arm64 is certified for the minimal fixture through QEMU and authorized real-VPS lanes; other combinations are classified compatibility-only or unsupported with reasons.
 
 ### 🟠 P1 – Should have post-launch

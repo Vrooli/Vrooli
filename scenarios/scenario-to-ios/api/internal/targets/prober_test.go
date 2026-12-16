@@ -2,14 +2,14 @@ package targets
 
 import (
 	"context"
-	"errors"
+	"slices"
 	"testing"
 
 	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 )
 
 func TestProbeLinuxSimulatorIsUnsupported(t *testing.T) {
-	inventory, err := (Prober{GOOS: "linux", LookPath: func(string) (string, error) { return "", errors.New("missing") }}).Probe(context.Background(), deliveryramp.ProbeRequest{})
+	inventory, err := Discover(context.Background(), Prober{GOOS: "linux"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +22,7 @@ func TestProbeLinuxSimulatorIsUnsupported(t *testing.T) {
 }
 
 func TestProbeWithoutMacBridgeIsUnavailable(t *testing.T) {
-	inventory, err := (Prober{GOOS: "linux", LookPath: func(string) (string, error) { return "", errors.New("missing") }}).Probe(context.Background(), deliveryramp.ProbeRequest{})
+	inventory, err := Discover(context.Background(), Prober{GOOS: "linux"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,11 +33,20 @@ func TestProbeWithoutMacBridgeIsUnavailable(t *testing.T) {
 }
 
 func TestProbeMacToolchainUsesInjectedTools(t *testing.T) {
-	inventory, err := (Prober{GOOS: "darwin", LookPath: func(name string) (string, error) { return "/usr/bin/" + name, nil }}).Probe(context.Background(), deliveryramp.ProbeRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !inventory.Targets[0].Available {
-		t.Fatalf("expected local toolchain available: %+v", inventory.Targets[0])
+	for _, tc := range []struct {
+		family string
+		ready  bool
+	}{{"iOS", true}, {"tvOS", false}} {
+		p := Prober{GOOS: "darwin", LookPath: func(name string) (string, error) { return name, nil }, Run: func(_ context.Context, name string, args ...string) ([]byte, error) {
+			return []byte(`{"runtimes":[{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-16","isAvailable":false},{"identifier":"com.apple.CoreSimulator.SimRuntime.` + tc.family + `-18","isAvailable":true}]}`), nil
+		}}
+		inv, err := p.Probe(context.Background(), deliveryramp.ProbeRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		target := inv.Targets[0]
+		if target.Available != tc.ready || slices.Contains(target.Capabilities, CapabilityWebDriver) {
+			t.Fatalf("unexpected target %+v", target)
+		}
 	}
 }

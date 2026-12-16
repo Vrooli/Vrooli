@@ -6,8 +6,8 @@ import {
   fetchDesktopRecords,
   moveDesktopRecord,
 } from "../../lib/api";
-import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { AppCard } from "../records/AppCard";
 import { AppDetailDrawer } from "../records/AppDetailDrawer";
 import { presentDesktopRecords } from "../records/recordPresentation";
@@ -85,12 +85,12 @@ export function RecordsManager({
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-lg font-semibold text-slate-50">
+            <h2 className="text-lg font-semibold text-app-foreground">
               Your Desktop Apps
             </h2>
-            <Badge variant="outline">{records.length}</Badge>
+            <Badge tone="neutral">{records.length}</Badge>
           </div>
-          <p className="text-sm text-slate-400 mt-0.5">
+          <p className="text-sm text-app-muted-foreground mt-0.5">
             Manage your generated desktop wrappers. Click an app to view details
             and actions.
           </p>
@@ -104,7 +104,7 @@ export function RecordsManager({
           }}
           disabled={isFetching}
           className="gap-2 shrink-0"
-        >
+         shape="square">
           <RefreshCw
             className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`}
           />
@@ -114,7 +114,7 @@ export function RecordsManager({
 
       {/* Error state */}
       {error && (
-        <div className="rounded border border-red-800 bg-red-950/30 p-3 text-sm text-red-200 flex items-center gap-2">
+        <div className="rounded border border-[color:var(--color-danger-red-800)] bg-[color:var(--color-danger-red-950)]/30 p-3 text-sm text-[color:var(--color-danger-red-200)] flex items-center gap-2">
           <AlertCircle className="h-4 w-4" />
           {error.message}
         </div>
@@ -122,27 +122,27 @@ export function RecordsManager({
 
       {/* Move mutation feedback */}
       {moveMutation.isError && (
-        <p className="text-xs text-red-300">
+        <p className="text-xs text-[color:var(--color-danger-red-300)]">
           {moveMutation.error.message || "Move failed"}
         </p>
       )}
       {moveMutation.isSuccess && (
-        <p className="text-xs text-green-300">Move updated.</p>
+        <p className="text-xs text-[color:var(--color-success-green-300)]">Move updated.</p>
       )}
 
       {/* Content */}
       {isLoading ? (
-        <div className="text-sm text-slate-300">Loading generated apps…</div>
+        <div className="text-sm text-[color:var(--color-neutral-slate-300)]">Loading generated apps…</div>
       ) : records.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-lg border border-slate-800 bg-slate-900/60 p-8 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-800/80">
-            <Package className="h-7 w-7 text-slate-500" />
+        <div className="flex flex-col items-center gap-3 rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-app-surface/60 p-8 text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-app-surface-muted/80">
+            <Package className="h-7 w-7 text-[color:var(--color-neutral-slate-500)]" />
           </div>
           <div>
-            <p className="text-sm font-medium text-slate-200">
+            <p className="text-sm font-medium text-[color:var(--color-neutral-slate-200)]">
               No desktop apps yet
             </p>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-app-muted-foreground mt-1">
               Use the Generator tab to build a desktop wrapper for one of your
               scenarios.
             </p>

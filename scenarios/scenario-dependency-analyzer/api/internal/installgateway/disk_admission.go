@@ -20,10 +20,7 @@ import (
 	agentinstall "github.com/vrooli/vrooli/packages/harness-lifecycle"
 )
 
-const (
-	DiskJobPlanningCeilingBytes int64 = 25 << 30
-	DiskJobFloorBytes           int64 = 120 << 30
-)
+const DiskJobPlanningCeilingBytes int64 = 25 << 30
 
 // DiskPathRequirement is a destination or transient directory that can grow
 // while a governed package operation runs. The capacity owner canonicalizes
@@ -389,8 +386,9 @@ var ytDlpWheelMetadataProbe = probeYtDlpWheel
 
 func planYtDlpLocalWheel(ctx context.Context, r Resolution) (DiskAdmissionPlan, error) {
 	plan := DiskAdmissionPlan{Manager: r.PackageManager}
-	if r.PackageName != "yt-dlp" || !r.ExactVersion || !strings.Contains(strings.Join(r.Argv, " "), "yt-dlp==2026.10.26") {
-		plan.Unsupported = "surface-local pip wheel route only admits the exact approved yt-dlp version 2026.10.26"
+	release, ok := ytDlpRequestedRelease(r)
+	if !ok || !r.ExactVersion {
+		plan.Unsupported = "surface-local pip wheel route needs yt-dlp with one exact numeric release"
 		return plan, nil
 	}
 	rootInfo, err := os.Lstat(r.SurfaceRoot)
@@ -398,7 +396,7 @@ func planYtDlpLocalWheel(ctx context.Context, r Resolution) (DiskAdmissionPlan, 
 		plan.Unsupported = "surface-local Python install root is unavailable or linked"
 		return plan, nil
 	}
-	probe, python, err := ytDlpWheelMetadataProbe(ctx)
+	probe, python, err := ytDlpWheelMetadataProbe(ctx, release)
 	if err != nil {
 		plan.Unsupported = err.Error()
 		return plan, nil
@@ -406,8 +404,8 @@ func planYtDlpLocalWheel(ctx context.Context, r Resolution) (DiskAdmissionPlan, 
 	plan.PythonExecutable, plan.PythonWheelURL = python, probe.URL
 	plan.PythonWheelSHA256, plan.PythonWheelBytes = probe.SHA256, probe.Bytes
 	plan.ProbeBytes = probe.Bytes
-	plan.PythonTarget = filepath.Join(r.SurfaceRoot, ".sda-python-packages", "yt-dlp", "2026.10.26")
-	plan.PythonStage = filepath.Join(r.SurfaceRoot, ".sda-python-staging", "yt-dlp", "2026.10.26")
+	plan.PythonTarget = ytDlpTargetPath(r.SurfaceRoot, release)
+	plan.PythonStage = ytDlpStagePath(r.SurfaceRoot, release)
 	for _, candidate := range []string{plan.PythonTarget, plan.PythonStage} {
 		if err := validateNoSymlinkPathComponents(r.SurfaceRoot, candidate); err != nil {
 			plan.Unsupported = fmt.Sprintf("local yt-dlp path is linked or unsafe: %v", err)
@@ -473,15 +471,18 @@ func validateNoSymlinkPathComponents(root, candidate string) error {
 	return nil
 }
 
-func probeYtDlpWheel(ctx context.Context) (ytDlpWheelMetadata, string, error) {
+func probeYtDlpWheel(ctx context.Context, release string) (ytDlpWheelMetadata, string, error) {
+	if canonical, ok := ytDlpRelease(release); !ok || canonical != release {
+		return ytDlpWheelMetadata{}, "", fmt.Errorf("yt-dlp metadata probe needs one canonical numeric release, not %q", release)
+	}
 	probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	request, err := http.NewRequestWithContext(probeCtx, http.MethodGet, "https://pypi.org/pypi/yt-dlp/2026.10.26/json", nil)
+	request, err := http.NewRequestWithContext(probeCtx, http.MethodGet, "https://pypi.org/pypi/yt-dlp/"+release+"/json", nil)
 	if err != nil {
 		return ytDlpWheelMetadata{}, "", err
 	}
 	request.Header.Set("Accept", "application/json")
-	client := &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Timeout: 5 * time.Second, Transport: ytDlpHTTPTransport, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
 	response, err := client.Do(request)
 	if err != nil {
 		return ytDlpWheelMetadata{}, "", fmt.Errorf("bounded yt-dlp metadata probe failed: %w", err)
@@ -515,8 +516,8 @@ func probeYtDlpWheel(ctx context.Context) (ytDlpWheelMetadata, string, error) {
 	if err := json.Unmarshal(body, &document); err != nil {
 		return ytDlpWheelMetadata{}, "", fmt.Errorf("decode yt-dlp metadata: %w", err)
 	}
-	if document.Info.Name != "yt-dlp" || document.Info.Version != "2026.10.26" {
-		return ytDlpWheelMetadata{}, "", fmt.Errorf("PyPI metadata did not match the approved yt-dlp version")
+	if document.Info.Name != "yt-dlp" || document.Info.Version != release {
+		return ytDlpWheelMetadata{}, "", fmt.Errorf("PyPI metadata did not match the requested yt-dlp release %s", release)
 	}
 	if len(document.Info.RequiresDist) != 0 {
 		return ytDlpWheelMetadata{}, "", fmt.Errorf("yt-dlp metadata declares dependencies; the local wheel route admits only a dependency-free artifact")
@@ -532,7 +533,7 @@ func probeYtDlpWheel(ctx context.Context) (ytDlpWheelMetadata, string, error) {
 	}
 	var selected *ytDlpWheelMetadata
 	for _, artifact := range document.URLs {
-		if artifact.Packagetype != "bdist_wheel" || artifact.Python != "py3" || !strings.HasSuffix(artifact.Filename, "py3-none-any.whl") {
+		if artifact.Packagetype != "bdist_wheel" || artifact.Python != "py3" || artifact.Filename != ytDlpWheelName(release) {
 			continue
 		}
 		parsed, parseErr := url.Parse(artifact.URL)

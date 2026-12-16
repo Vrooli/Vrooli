@@ -22,7 +22,9 @@ import (
 
 	"github.com/vrooli/envkit-go"
 	"scenario-to-desktop-api/agentmanager"
+	"scenario-to-desktop-api/artifactcustody"
 	"scenario-to-desktop-api/build"
+	"scenario-to-desktop-api/candidateartifact"
 	"scenario-to-desktop-api/bundle"
 	"scenario-to-desktop-api/captures"
 	"scenario-to-desktop-api/deploy"
@@ -52,6 +54,7 @@ import (
 	"github.com/gorilla/handlers"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/apihttp"
+	"github.com/vrooli/api-core/authn"
 	coredb "github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/filerouting"
@@ -121,6 +124,8 @@ type Server struct {
 	smokeTestStore   smoketest.Store
 	smokeTestService smoketest.Service
 	smokeTestCancels smoketest.CancelManager
+	artifactCustody  *artifactcustody.Store
+	candidateArtifacts *candidateartifact.Service
 }
 
 type providerJourneyExecutor struct {
@@ -152,6 +157,17 @@ func NewServer(port int) *Server {
 	storePaths, ok := initStoragePaths(logger)
 	if !ok {
 		return nil
+	}
+	var artifactCustodyStore *artifactcustody.Store
+	if custodyRoot, custodyErr := storePaths.ArtifactCustodyDir(); custodyErr != nil {
+		logger.Error("release artifact custody unavailable", "error", custodyErr)
+	} else {
+		var custodyErr error
+		artifactCustodyStore, custodyErr = artifactcustody.New(custodyRoot)
+		if custodyErr != nil {
+			logger.Error("release artifact custody unavailable", "error", custodyErr)
+			artifactCustodyStore = nil
+		}
 	}
 	primaryPaths, err := storePaths.Paths()
 	if err != nil {
@@ -194,6 +210,11 @@ func NewServer(port int) *Server {
 		build.WithScenarioRoot(scenarioRoot),
 		build.WithHandlerLogger(logger),
 	)
+	var candidateArtifacts *candidateartifact.Service
+	if artifactCustodyStore != nil {
+		candidateArtifacts, err = candidateartifact.New(candidateartifact.NewS2CClient(), candidateartifact.PinnedUIBuilder{Runner: candidateartifact.ExecCommandRunner{}}, candidateartifact.ExistingBuildOwner{Service: buildService, Store: buildStore}, artifactCustodyStore, filepath.Join(os.TempDir(), "scenario-to-desktop-candidate-workspaces"))
+		if err != nil { logger.Error("pre-review candidate artifact materializer unavailable", "error", err) }
+	}
 
 	// Bundle domain (packager used by pipeline's BundleStage)
 	bundlePackager := bundle.NewPackager()
@@ -365,6 +386,7 @@ func NewServer(port int) *Server {
 		smokeTestStore:       smokeTestStore,
 		validationMatrix:     validationMatrixService,
 		validationTargets:    bridgeClient,
+		artifactCustody:      artifactCustodyStore,
 	}
 	pipelineOrchestrator, pipelineHandler, deployHandler := initPipelineStack(pipelineDeps)
 	stagingRoot, stagingErr := storePaths.StagingRoot()
@@ -378,6 +400,13 @@ func NewServer(port int) *Server {
 	if stagingErr != nil {
 		logger.Error("desktop staging retention unavailable", "error", stagingErr)
 		return nil
+	}
+	if artifactCustodyStore != nil {
+		manifestPath := filepath.Join(scenarioRoot, "scenario-to-desktop", ".vrooli", "service.json")
+		if err := startArtifactCustodyRetention(lifecycleCtx, manifestPath, artifactCustodyStore, logger); err != nil {
+			logger.Error("release artifact custody retention unavailable", "error", err)
+			return nil
+		}
 	}
 	targetInventoryHandler := deliveryramp.NewTargetInventoryHandler(desktopprobe.Prober{}, bridgeClient)
 
@@ -398,6 +427,7 @@ func NewServer(port int) *Server {
 		logger:          logger,
 		lifecycleCancel: lifecycleCancel,
 		routedDB:        routedDB,
+		artifactCustody: artifactCustodyStore,
 		fileRoots:       fileRoots,
 
 		// Domain handlers
@@ -428,6 +458,7 @@ func NewServer(port int) *Server {
 		smokeTestStore:   smokeTestStore,
 		smokeTestService: smokeTestService,
 		smokeTestCancels: cancelManager,
+		candidateArtifacts: candidateArtifacts,
 	}
 	srv.registerDomainHandlers()
 	initialized = true
@@ -465,6 +496,7 @@ type pipelineInitDeps struct {
 	validationTargets    interface {
 		Discover(context.Context) ([]deliveryramp.Target, error)
 	}
+	artifactCustody *artifactcustody.Store
 }
 
 // initPipelineStack wires up the pipeline orchestrator, manager, handler, and the
@@ -516,6 +548,7 @@ func initPipelineStack(deps pipelineInitDeps) (*pipeline.DefaultOrchestrator, *p
 		pipeline.NewDeployStage(
 			pipeline.WithDeployTargetRepo(deployTargetRepo),
 			pipeline.WithDeployBuildStore(deps.buildStore),
+			pipeline.WithDeployArtifactCustody(deps.artifactCustody),
 		),
 	}
 
@@ -748,6 +781,18 @@ func (s *Server) Router() http.Handler {
 		"endpoints", []string{"/api/v1/health"})
 	rootMux := http.NewServeMux()
 	devrouting.RegisterWithFileRoots(rootMux, s.routedDB, s.fileRoots)
+	if s.artifactCustody != nil {
+		authConfig, err := authn.FromEnvironment(os.Getenv)
+		if err != nil {
+			rootMux.Handle("/api/v1/release-artifacts/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				http.Error(w, "artifact reader authentication is unavailable", http.StatusServiceUnavailable)
+			}))
+		} else {
+			artifactMux := mux.NewRouter()
+			artifactcustody.RegisterReadRoute(artifactMux, s.artifactCustody, authn.Middleware(authConfig))
+			rootMux.Handle("/api/v1/release-artifacts/", artifactMux)
+		}
+	}
 	rootMux.Handle("/", handlers.RecoveryHandler()(s.router))
 	return apihttp.TestModeMiddleware(rootMux)
 }

@@ -21,7 +21,7 @@ import (
 func Module(prober targets.Prober, bridgeSources ...deliveryramp.BridgeSource) module.Module {
 	return module.Module{Name: "ios-targets", Mount: func(r *mux.Router) {
 		r.HandleFunc("/api/v1/ios/targets", func(w http.ResponseWriter, req *http.Request) {
-			inventory, err := deliveryramp.Discover(req.Context(), prober, bridgeSources...)
+			inventory, err := targets.Discover(req.Context(), prober, bridgeSources...)
 			write(w, inventory, err)
 		}).Methods(http.MethodGet)
 	}, Endpoints: Endpoints}

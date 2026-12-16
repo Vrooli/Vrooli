@@ -88,9 +88,7 @@ describe("ScenarioModal", () => {
   it("shows loading and closes through its named control", () => {
     const loading = renderModal({ loading: true });
     expect(screen.getByText("Loading scenarios...")).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Close scenario chooser" }),
-    );
+    fireEvent.click(screen.getByTestId("overlays.responsive-dialog.grabber"));
     expect(loading.onClose).toHaveBeenCalledTimes(1);
   });
 

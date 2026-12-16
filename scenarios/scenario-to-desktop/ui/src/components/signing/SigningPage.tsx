@@ -16,10 +16,11 @@ import type {
 } from "../../domain/signing";
 import { useSigningPage } from "../../hooks/useSigningPage";
 import { SectionCard } from "../sections/shared";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { Label } from "../ui/label";
-import { Checkbox } from "../ui/checkbox";
-import { Select } from "../ui/select";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Select } from "@vrooli/react-component-library/Select/1";
 import { WindowsSigningForm } from "./WindowsSigningForm";
 import { MacOSSigningForm } from "./MacOSSigningForm";
 import { LinuxSigningForm } from "./LinuxSigningForm";
@@ -67,6 +68,15 @@ export function SigningPage({
     handleValidate,
     handleDelete,
     handleGenerateKey,
+    keyForm,
+    setKeyForm,
+    requestGenerateKey,
+    confirmRotate,
+    setConfirmRotate,
+    submitGenerateKey,
+    confirmDelete,
+    setConfirmDelete,
+    confirmDeleteConfig,
     applyCertificate,
     refetchConfig,
     refetchReadiness,
@@ -80,7 +90,7 @@ export function SigningPage({
         icon={Shield}
         contentClassName="space-y-4"
       >
-        <p className="text-sm text-slate-300">
+        <p className="text-sm text-[color:var(--color-neutral-slate-300)]">
           Configure code signing for your desktop applications. Signed apps are
           trusted by operating systems and won&apos;t trigger security warnings
           during installation.
@@ -94,18 +104,16 @@ export function SigningPage({
               id="scenario-select"
               data-testid={selectors.signing.scenarioSelect}
               value={selectedScenario}
+              placeholder="Select a scenario..."
+              options={scenarios.map((scenario) => ({
+                value: scenario.name,
+                label: scenario.display_name || scenario.name,
+              }))}
               onChange={(e) => {
                 setSelectedScenario(e.target.value);
               }}
               className="mt-1"
-            >
-              <option value="">Select a scenario...</option>
-              {scenarios.map((scenario) => (
-                <option key={scenario.name} value={scenario.name}>
-                  {scenario.display_name || scenario.name}
-                </option>
-              ))}
-            </Select>
+            />
           </div>
 
           {selectedScenario && (
@@ -117,7 +125,7 @@ export function SigningPage({
                   refetchReadiness();
                 }}
                 disabled={configLoading}
-              >
+               shape="square">
                 <RefreshCw
                   className={cn(
                     "h-4 w-4 mr-1",
@@ -198,6 +206,13 @@ export function SigningPage({
                     generating={keygenPending}
                     generationMessage={keygenMessage}
                   />
+                  {keyForm && <form className="grid gap-3 rounded-lg border border-app-border p-4" onSubmit={(event) => { event.preventDefault(); requestGenerateKey(); }}>
+                    <h3 className="font-semibold">Generate GPG key</h3>
+                    <label className="grid gap-1 text-sm">Name for GPG UID (required)<input required value={keyForm.name} onChange={(event) => setKeyForm({ ...keyForm, name: event.target.value })} className="rounded border border-app-border bg-app-surface px-3 py-2" /></label>
+                    <label className="grid gap-1 text-sm">Email (optional)<input type="email" value={keyForm.email} onChange={(event) => setKeyForm({ ...keyForm, email: event.target.value })} className="rounded border border-app-border bg-app-surface px-3 py-2" /></label>
+                    <label className="grid gap-1 text-sm">Shared credential identity (optional; blank keeps a key private to this scenario)<input value={keyForm.logicalId} onChange={(event) => setKeyForm({ ...keyForm, logicalId: event.target.value })} className="rounded border border-app-border bg-app-surface px-3 py-2" /></label>
+                    <div className="flex gap-2"><Button type="submit" disabled={keygenPending}>{keygenPending ? "Generating…" : "Generate key"}</Button><Button type="button" variant="outline" onClick={() => setKeyForm(null)}>Cancel</Button></div>
+                  </form>}
                 </div>
 
                 {/* Validation Results */}
@@ -206,20 +221,20 @@ export function SigningPage({
                 )}
               </>
             ) : (
-              <p className="text-sm text-slate-400 text-center py-8">
+              <p className="text-sm text-app-muted-foreground text-center py-8">
                 Enable signing to configure platform-specific settings.
               </p>
             )}
 
             {/* Actions */}
-            <div className="flex items-center justify-between pt-4 border-t border-slate-800">
+            <div className="flex items-center justify-between pt-4 border-t border-[color:var(--color-neutral-slate-800)]">
               <div className="flex gap-2">
                 <Button
                   variant="outline"
                   onClick={handleValidate}
                   disabled={!localConfig.enabled || validatePending}
                   data-testid={selectors.signing.validate}
-                >
+                 shape="square">
                   {validatePending ? (
                     <RefreshCw className="h-4 w-4 mr-1 animate-spin" />
                   ) : (
@@ -232,8 +247,8 @@ export function SigningPage({
                     variant="outline"
                     onClick={handleDelete}
                     disabled={deletePending}
-                    className="text-red-400 hover:text-red-300 hover:border-red-800"
-                  >
+                    className="text-app-danger hover:text-[color:var(--color-danger-red-300)] hover:border-[color:var(--color-danger-red-800)]"
+                   shape="square">
                     <Trash2 className="h-4 w-4 mr-1" />
                     Delete Config
                   </Button>
@@ -242,14 +257,14 @@ export function SigningPage({
 
               <div className="flex items-center gap-2">
                 {hasUnsavedChanges && (
-                  <span className="text-xs text-amber-400">
+                  <span className="text-xs text-[color:var(--color-warning-amber-400)]">
                     Unsaved changes
                   </span>
                 )}
                 <Button
                   onClick={handleSave}
                   disabled={!hasUnsavedChanges || savePending}
-                >
+                 shape="square">
                   {savePending ? (
                     <RefreshCw className="h-4 w-4 mr-1 animate-spin" />
                   ) : (
@@ -262,7 +277,7 @@ export function SigningPage({
 
             {/* Error Display */}
             {(saveError || deleteError || validateError) && (
-              <div className="p-3 rounded-lg bg-red-950/50 border border-red-800 text-red-200 text-sm">
+              <div className="p-3 rounded-lg bg-[color:var(--color-danger-red-950)]/50 border border-[color:var(--color-danger-red-800)] text-[color:var(--color-danger-red-200)] text-sm">
                 {(saveError || deleteError || validateError)?.message}
               </div>
             )}
@@ -289,13 +304,16 @@ export function SigningPage({
       {!selectedScenario && (
         <SectionCard title="Code Signing" icon={Shield} showHeader={false}>
           <div className="py-8 text-center">
-            <Shield className="h-12 w-12 mx-auto mb-4 text-slate-600" />
-            <p className="text-slate-400">
+            <Shield className="h-12 w-12 mx-auto mb-4 text-[color:var(--color-neutral-slate-600)]" />
+            <p className="text-app-muted-foreground">
               Select a scenario to configure code signing.
             </p>
           </div>
         </SectionCard>
       )}
+
+      <AlertDialog open={confirmRotate} title="Rotate shared GPG key?" description="Rotate the existing key at this identity? Other scenarios sharing it must re-run generate-key afterward." destructive onCancel={() => setConfirmRotate(false)} onConfirm={() => void submitGenerateKey(true)} confirmLabel="Rotate key" />
+      <AlertDialog open={confirmDelete} title="Delete signing configuration?" description="Are you sure you want to delete this signing configuration?" destructive onCancel={() => setConfirmDelete(false)} onConfirm={confirmDeleteConfig} confirmLabel="Delete config" />
     </div>
   );
 }
@@ -308,11 +326,11 @@ function SigningPrimer() {
       contentClassName="grid gap-6 md:grid-cols-2"
     >
       <div className="space-y-3">
-        <p className="text-sm text-slate-300">
+        <p className="text-sm text-[color:var(--color-neutral-slate-300)]">
           You can ship unsigned installers for local testing. Enable signing
           only when you&apos;re ready for users or app stores.
         </p>
-        <ul className="list-disc space-y-2 pl-5 text-sm text-slate-200">
+        <ul className="list-disc space-y-2 pl-5 text-sm text-[color:var(--color-neutral-slate-200)]">
           <li>
             Select a scenario, toggle <strong>Enable Signing</strong>, and fill
             only the platform you care about.
@@ -329,7 +347,7 @@ function SigningPrimer() {
           <li>
             Need more detail? Read the full signing guide:{" "}
             <a
-              className="text-blue-300 underline"
+              className="text-[color:var(--color-primary-blue-300)] underline"
               href="/?view=docs&doc=SIGNING.md"
               onClick={(e) => {
                 if (typeof window === "undefined") return;
@@ -347,10 +365,10 @@ function SigningPrimer() {
         </ul>
       </div>
       <div className="space-y-3">
-        <p className="text-sm font-semibold text-slate-100">
+        <p className="text-sm font-semibold text-[color:var(--color-neutral-slate-100)]">
           Smallest thing you need per platform
         </p>
-        <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3 space-y-2 text-xs text-slate-300">
+        <div className="rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/50 p-3 space-y-2 text-xs text-[color:var(--color-neutral-slate-300)]">
           <p>
             <strong>Windows:</strong> A .pfx/.p12 file path and an env var name
             for the password (e.g. <code>WIN_CERT_PASSWORD</code>). If your cert
@@ -366,7 +384,7 @@ function SigningPrimer() {
             <code>gpg --list-secret-keys</code>; optional keyring path if not
             default.
           </p>
-          <p className="text-slate-400">
+          <p className="text-app-muted-foreground">
             If you don&apos;t have these yet, leave signing off—the build will
             still work but installers will prompt users.
           </p>
@@ -390,7 +408,7 @@ function ReadinessCard({
       title="Signing Readiness"
       icon={readiness.ready ? CheckCircle : AlertCircle}
       className={
-        readiness.ready ? "border-green-800/50" : "border-amber-800/50"
+        readiness.ready ? "border-[color:var(--color-success-green-800)]/50" : "border-[color:var(--color-warning-amber-800)]/50"
       }
     >
       <div className="grid grid-cols-3 gap-4">
@@ -402,21 +420,21 @@ function ReadinessCard({
               className={cn(
                 "p-3 rounded-lg border",
                 status?.ready
-                  ? "border-green-800/50 bg-green-950/30"
-                  : "border-slate-800 bg-slate-950/30",
+                  ? "border-[color:var(--color-success-green-800)]/50 bg-[color:var(--color-success-green-950)]/30"
+                  : "border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/30",
               )}
             >
               <div className="flex items-center gap-2 mb-1">
                 {status?.ready ? (
-                  <CheckCircle className="h-4 w-4 text-green-400" />
+                  <CheckCircle className="h-4 w-4 text-[color:var(--color-success-green-400)]" />
                 ) : (
-                  <XCircle className="h-4 w-4 text-slate-500" />
+                  <XCircle className="h-4 w-4 text-[color:var(--color-neutral-slate-500)]" />
                 )}
                 <span className="font-medium capitalize">
                   {platform === "macos" ? "macOS" : platform}
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-app-muted-foreground">
                 {status?.ready ? "Ready" : status?.reason || "Not configured"}
               </p>
             </div>
@@ -425,9 +443,9 @@ function ReadinessCard({
       </div>
 
       {readiness.issues && readiness.issues.length > 0 && (
-        <div className="mt-4 p-3 rounded-lg bg-amber-950/30 border border-amber-800/50">
-          <p className="text-sm font-medium text-amber-300 mb-2">Issues:</p>
-          <ul className="text-sm text-amber-200 space-y-1">
+        <div className="mt-4 p-3 rounded-lg bg-[color:var(--color-warning-amber-950)]/30 border border-[color:var(--color-warning-amber-800)]/50">
+          <p className="text-sm font-medium text-[color:var(--color-warning-amber-300)] mb-2">Issues:</p>
+          <ul className="text-sm text-[color:var(--color-warning-amber-200)] space-y-1">
             {readiness.issues.map((issue, i) => (
               <li key={i} className="flex items-start gap-2">
                 <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
@@ -466,7 +484,7 @@ function CertificateDiscovery({
       <div className="flex items-center justify-end gap-2 -mt-2 mb-4">
         <select
           aria-label="Certificate discovery platform"
-          className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-sm"
+          className="rounded border border-app-border bg-[color:var(--color-neutral-slate-950)] px-2 py-1 text-sm"
           value={platform}
           onChange={(e) => {
             onPlatformChange(e.target.value as "windows" | "macos" | "linux");
@@ -481,7 +499,7 @@ function CertificateDiscovery({
           size="sm"
           onClick={onDiscover}
           disabled={loading}
-        >
+         shape="square">
           {loading ? (
             <RefreshCw className="h-4 w-4 animate-spin" />
           ) : (
@@ -490,14 +508,14 @@ function CertificateDiscovery({
           Scan
         </Button>
       </div>
-      <p className="text-sm text-slate-400">
+      <p className="text-sm text-app-muted-foreground">
         Finds certificates or identities already on this machine so you can
         apply them without copy/paste.
       </p>
       {certificates.some(
         (c) => (c.days_to_expiry ?? Infinity) <= 30 && !c.is_expired,
       ) && (
-        <div className="rounded border border-amber-800 bg-amber-950/30 p-2 text-xs text-amber-200 flex items-center gap-2">
+        <div className="rounded border border-[color:var(--color-warning-amber-800)] bg-[color:var(--color-warning-amber-950)]/30 p-2 text-xs text-[color:var(--color-warning-amber-200)] flex items-center gap-2">
           <AlertCircle className="h-4 w-4" />
           <span>
             One or more certificates expire within 30 days. Apply a newer one
@@ -506,7 +524,7 @@ function CertificateDiscovery({
         </div>
       )}
       {certificates.length === 0 ? (
-        <div className="rounded border border-slate-800 bg-slate-950/50 p-3 text-sm text-slate-400">
+        <div className="rounded border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/50 p-3 text-sm text-app-muted-foreground">
           {loading ? "Scanning…" : "No certificates found for this platform."}
         </div>
       ) : (
@@ -514,15 +532,15 @@ function CertificateDiscovery({
           {certificates.map((cert) => (
             <div
               key={cert.id}
-              className="rounded border border-slate-800 bg-slate-950/50 p-3 space-y-2"
+              className="rounded border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/50 p-3 space-y-2"
             >
               <div
-                className="text-sm text-slate-100 font-semibold truncate"
+                className="text-sm text-[color:var(--color-neutral-slate-100)] font-semibold truncate"
                 title={cert.name || cert.subject}
               >
                 {cert.name || cert.subject || cert.id}
               </div>
-              <div className="text-xs text-slate-400 space-y-1">
+              <div className="text-xs text-app-muted-foreground space-y-1">
                 {cert.subject && (
                   <p className="truncate" title={cert.subject}>
                     Subject: {cert.subject}
@@ -537,10 +555,10 @@ function CertificateDiscovery({
                   <p
                     className={cn(
                       cert.is_expired || (cert.days_to_expiry ?? Infinity) <= 7
-                        ? "text-red-300"
+                        ? "text-[color:var(--color-danger-red-300)]"
                         : (cert.days_to_expiry ?? Infinity) <= 30
-                          ? "text-amber-300"
-                          : "text-slate-400",
+                          ? "text-[color:var(--color-warning-amber-300)]"
+                          : "text-app-muted-foreground",
                     )}
                   >
                     Expires: {cert.expires_at} ({cert.days_to_expiry ?? "?"}{" "}
@@ -549,7 +567,7 @@ function CertificateDiscovery({
                 )}
                 {cert.usage_hint && <p>{cert.usage_hint}</p>}
                 {!cert.is_code_sign && (
-                  <p className="text-amber-300">Not marked for code signing</p>
+                  <p className="text-[color:var(--color-warning-amber-300)]">Not marked for code signing</p>
                 )}
               </div>
               <Button
@@ -559,7 +577,7 @@ function CertificateDiscovery({
                   onApply(cert);
                 }}
                 className="w-full"
-              >
+               shape="square">
                 Apply to {platform}
               </Button>
             </div>
@@ -581,26 +599,26 @@ function ValidationResultsCard({
       icon={result.valid ? CheckCircle : XCircle}
       className={
         result.valid
-          ? "border-green-800/50 bg-green-950/20"
-          : "border-red-800/50 bg-red-950/20"
+          ? "border-[color:var(--color-success-green-800)]/50 bg-[color:var(--color-success-green-950)]/20"
+          : "border-[color:var(--color-danger-red-800)]/50 bg-[color:var(--color-danger-red-950)]/20"
       }
       contentClassName="space-y-3"
     >
       {result.errors.length > 0 && (
         <div>
-          <p className="text-sm font-medium text-red-300 mb-2">Errors:</p>
+          <p className="text-sm font-medium text-[color:var(--color-danger-red-300)] mb-2">Errors:</p>
           <ul className="space-y-2">
             {result.errors.map((error, i) => (
               <li
                 key={i}
-                className="text-sm p-2 rounded bg-red-950/50 border border-red-800/50"
+                className="text-sm p-2 rounded bg-[color:var(--color-danger-red-950)]/50 border border-[color:var(--color-danger-red-800)]/50"
               >
                 <div className="flex items-start gap-2">
-                  <XCircle className="h-4 w-4 mt-0.5 text-red-400 flex-shrink-0" />
+                  <XCircle className="h-4 w-4 mt-0.5 text-app-danger flex-shrink-0" />
                   <div>
-                    <p className="text-red-200">{error.message}</p>
+                    <p className="text-[color:var(--color-danger-red-200)]">{error.message}</p>
                     {error.remediation && (
-                      <p className="text-xs text-red-300/70 mt-1">
+                      <p className="text-xs text-[color:var(--color-danger-red-300)]/70 mt-1">
                         {error.remediation}
                       </p>
                     )}
@@ -614,16 +632,16 @@ function ValidationResultsCard({
 
       {result.warnings.length > 0 && (
         <div>
-          <p className="text-sm font-medium text-amber-300 mb-2">Warnings:</p>
+          <p className="text-sm font-medium text-[color:var(--color-warning-amber-300)] mb-2">Warnings:</p>
           <ul className="space-y-2">
             {result.warnings.map((warning, i) => (
               <li
                 key={i}
-                className="text-sm p-2 rounded bg-amber-950/50 border border-amber-800/50"
+                className="text-sm p-2 rounded bg-[color:var(--color-warning-amber-950)]/50 border border-[color:var(--color-warning-amber-800)]/50"
               >
                 <div className="flex items-start gap-2">
-                  <AlertCircle className="h-4 w-4 mt-0.5 text-amber-400 flex-shrink-0" />
-                  <p className="text-amber-200">{warning.message}</p>
+                  <AlertCircle className="h-4 w-4 mt-0.5 text-[color:var(--color-warning-amber-400)] flex-shrink-0" />
+                  <p className="text-[color:var(--color-warning-amber-200)]">{warning.message}</p>
                 </div>
               </li>
             ))}
@@ -634,10 +652,11 @@ function ValidationResultsCard({
       {result.valid &&
         result.errors.length === 0 &&
         result.warnings.length === 0 && (
-          <p className="text-sm text-green-300">
+          <p className="text-sm text-[color:var(--color-success-green-300)]">
             All checks passed successfully.
           </p>
         )}
+
     </SectionCard>
   );
 }

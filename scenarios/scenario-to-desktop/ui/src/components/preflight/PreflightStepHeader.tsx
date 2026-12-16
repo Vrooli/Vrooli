@@ -31,8 +31,8 @@ export function PreflightStepHeader({
           {index}
         </div>
         <div>
-          <p className="text-sm font-semibold text-slate-100">{title}</p>
-          {subtitle && <p className="text-[11px] text-slate-400">{subtitle}</p>}
+          <p className="text-sm font-semibold text-[color:var(--color-neutral-slate-100)]">{title}</p>
+          {subtitle && <p className="text-[11px] text-app-muted-foreground">{subtitle}</p>}
         </div>
       </div>
       <span

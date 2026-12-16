@@ -13,7 +13,8 @@ const (
 
 // Source snapshot kinds. A build from a working tree never claims isolation.
 const (
-	ReleaseSnapshotWorkingTree = "working-tree"
+	ReleaseSnapshotWorkingTree     = "working-tree"
+	ReleaseSnapshotPinnedGitCommit = "pinned-git-commit"
 )
 
 // ReleaseInputs is the content manifest of every material build input of one

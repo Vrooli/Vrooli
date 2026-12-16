@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Button } from "../ui/button";
-import { Badge } from "../ui/badge";
-import { Input } from "../ui/input";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../ui/label";
-import { Select } from "../ui/select";
-import { Checkbox } from "../ui/checkbox";
+import { Select } from "@vrooli/react-component-library/Select/1";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 import { Loader2, Zap, CheckCircle } from "lucide-react";
 import {
   probeEndpoints,
@@ -221,9 +221,9 @@ export function GenerateDesktopButton({
   return (
     <div className="space-y-3">
       {isComplete && (
-        <div className="rounded-lg border border-green-900 bg-green-950/30 p-3 text-xs text-green-200">
+        <div className="rounded-lg border border-[color:var(--color-success-green-900)] bg-[color:var(--color-success-green-950)]/30 p-3 text-xs text-[color:var(--color-success-green-200)]">
           <div className="flex items-center gap-2">
-            <Badge variant="success" className="gap-1">
+            <Badge tone="success" className="gap-1">
               <CheckCircle className="h-3 w-3" /> Ready
             </Badge>
             <span>
@@ -237,7 +237,7 @@ export function GenerateDesktopButton({
       )}
 
       {isBuilding && (
-        <div className="flex items-center gap-2 text-sm text-blue-300">
+        <div className="flex items-center gap-2 text-sm text-[color:var(--color-primary-blue-300)]">
           <Loader2 className="h-4 w-4 animate-spin" /> Generating desktop
           wrapper...
         </div>
@@ -253,15 +253,15 @@ export function GenerateDesktopButton({
       )}
 
       {!showConfigurator && scenario.has_desktop && defaultSummary ? (
-        <div className="rounded-lg border border-slate-700 bg-slate-900/40 p-4 text-sm text-slate-200 space-y-2">
+        <div className="rounded-lg border border-app-border bg-app-surface/40 p-4 text-sm text-[color:var(--color-neutral-slate-200)] space-y-2">
           <p className="font-semibold">Currently targeting</p>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-app-muted-foreground">
             {defaultSummary.proxy_url ||
               defaultSummary.server_url ||
               "No proxy URL saved yet. Click edit to add it."}
           </p>
           {defaultSummary.deployment_mode && (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[color:var(--color-neutral-slate-500)]">
               Mode: {defaultSummary.deployment_mode}
             </p>
           )}
@@ -271,7 +271,7 @@ export function GenerateDesktopButton({
               className="gap-2"
               disabled={isBuilding}
               onClick={handleGenerate}
-            >
+             shape="square">
               <Zap className="h-4 w-4" /> Regenerate wrapper
             </Button>
             <Button
@@ -280,21 +280,21 @@ export function GenerateDesktopButton({
               onClick={() => {
                 setShowConfigurator(true);
               }}
-            >
+             shape="square">
               Edit connection
             </Button>
           </div>
         </div>
       ) : (
         <form
-          className="space-y-3 rounded-lg border border-slate-700 bg-slate-900/40 p-4"
+          className="space-y-3 rounded-lg border border-app-border bg-app-surface/40 p-4"
           onSubmit={(e) => {
             e.preventDefault();
             handleGenerate();
           }}
         >
           <div className="flex items-center justify-between">
-            <p className="text-sm text-slate-300">
+            <p className="text-sm text-[color:var(--color-neutral-slate-300)]">
               Connect this desktop wrapper to the same Vrooli instance you
               already open in the browser (local machine or
               Cloudflare/app-monitor link).
@@ -307,7 +307,7 @@ export function GenerateDesktopButton({
                 onClick={() => {
                   setShowConfigurator(false);
                 }}
-              >
+               shape="square">
                 Close
               </Button>
             )}
@@ -320,25 +320,20 @@ export function GenerateDesktopButton({
             <Select
               id={`deploymentMode-${scenario.name}`}
               value={deploymentMode}
+              options={DEPLOYMENT_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
               onChange={(e) => {
                 setDeploymentMode(e.target.value as DeploymentMode);
               }}
               className="mt-1"
-            >
-              {DEPLOYMENT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-            <p className="mt-1 text-xs text-slate-400">
+            />
+            <p className="mt-1 text-xs text-app-muted-foreground">
               {selectedDeployment.description}{" "}
               {selectedDeployment.docs && (
                 <a
                   href={selectedDeployment.docs}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-blue-300 underline"
+                  className="text-[color:var(--color-primary-blue-300)] underline"
                 >
                   Learn more
                 </a>
@@ -375,7 +370,7 @@ export function GenerateDesktopButton({
               type="submit"
               className="gap-2"
               disabled={generateMutation.isPending}
-            >
+             shape="square">
               {generateMutation.isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" /> Generating...
@@ -394,7 +389,7 @@ export function GenerateDesktopButton({
                 setConnectionResult(null);
                 setConnectionError(null);
               }}
-            >
+             shape="square">
               Reset
             </Button>
           </div>
@@ -428,7 +423,7 @@ function BundleManifestField({
         }}
         placeholder="/home/you/Vrooli/docs/deployment/examples/manifests/desktop-happy.json"
       />
-      <p className="text-xs text-emerald-200/80">
+      <p className="text-xs text-[color:var(--color-success-emerald-200)]/80">
         Stages the manifest + bundled binaries into the desktop app so the
         packaged runtime can start offline.
       </p>
@@ -472,7 +467,7 @@ function RemoteConnectionSection({
     <>
       <div>
         <Label htmlFor={`proxyUrl-${scenarioName}`}>Proxy URL</Label>
-        <p className="mb-1 text-xs text-slate-400">
+        <p className="mb-1 text-xs text-app-muted-foreground">
           Paste the Cloudflare/app-monitor link you already use (for example{" "}
           <code>
             https://app-monitor.example.com/apps/{scenarioName}/proxy/
@@ -496,19 +491,19 @@ function RemoteConnectionSection({
             size="sm"
             onClick={onTestConnection}
             disabled={isTesting || !proxyUrl}
-          >
+           shape="square">
             {isTesting ? "Testing..." : "Test connection"}
           </Button>
           {bothEndpointsHealthy && (
-            <span className="text-xs text-green-300">Proxy responded ✔</span>
+            <span className="text-xs text-[color:var(--color-success-green-300)]">Proxy responded ✔</span>
           )}
           {connectionError && (
-            <span className="text-xs text-red-300">{connectionError}</span>
+            <span className="text-xs text-[color:var(--color-danger-red-300)]">{connectionError}</span>
           )}
         </div>
         {(serverResult || apiResult) && (
-          <div className="mt-2 space-y-1 rounded border border-slate-800 bg-black/20 p-2 text-xs text-slate-200">
-            <p className="font-semibold text-slate-100">
+          <div className="mt-2 space-y-1 rounded border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-contrast-dark)]/20 p-2 text-xs text-[color:var(--color-neutral-slate-200)]">
+            <p className="font-semibold text-[color:var(--color-neutral-slate-100)]">
               Connectivity snapshot
             </p>
             <p>
@@ -543,7 +538,7 @@ function RemoteConnectionSection({
           disabled={!autoManageVrooli}
           placeholder="vrooli"
         />
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-app-muted-foreground">
           This runs `vrooli setup/start/stop` on the user's machine. Enable only
           when they expect to host the scenario locally.
         </p>

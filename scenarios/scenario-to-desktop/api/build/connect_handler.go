@@ -55,7 +55,7 @@ func (s *ConnectService) StartScenarioBuild(ctx context.Context, req *connect.Re
 	go func() {
 		buildCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), DefaultBuildTimeout)
 		defer cancel()
-		s.handler.service.PerformScenarioDesktopBuild(buildCtx, buildID, ScenarioBuildRequest{
+		_, _ = ExecuteScenarioBuild(buildCtx, s.handler.service, s.handler.store, buildID, ScenarioBuildRequest{
 			ScenarioName: req.Msg.GetScenarioName(), DesktopPath: req.Msg.GetDesktopPath(),
 			Platforms: platforms, Clean: req.Msg.GetClean(),
 		})
@@ -73,11 +73,13 @@ func (s *ConnectService) GetBuild(_ context.Context, req *connect.Request[domain
 
 func (s *ConnectService) create(id, scenario, path string, platforms []string) {
 	now := time.Now()
-	results := make(map[string]*PlatformResult, len(platforms))
-	for _, platform := range platforms {
-		results[platform] = &PlatformResult{Platform: platform, Status: "building", StartedAt: &now}
+	status := NewBuildStatus(id, scenario, path, platforms, now)
+	for _, result := range status.PlatformResults {
+		result.Status = PlatformBuildBuilding
+		startedAt := now
+		result.StartedAt = &startedAt
 	}
-	s.handler.store.Save(&Status{BuildID: id, ScenarioName: scenario, Status: "building", RequestedPlatforms: platforms, PlatformResults: results, OutputPath: path, CreatedAt: now, BuildLog: []string{}, ErrorLog: []string{}, Artifacts: map[string]string{}, Metadata: map[string]interface{}{}})
+	s.handler.store.Save(status)
 }
 
 // StatusToProto is the canonical boundary mapping for build status. Pipeline

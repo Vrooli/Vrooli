@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-11-15T16:59:12-05:00"
+    "last_validated_at": "2026-12-09T12:11:22-05:00"
   },
   "requirements": [
     {
       "id": "STC-P0-037",
       "title": "API/CLI parity over generated clients",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-016",
       "category": "operator-surfaces",
       "description": "CLI commands use generated clients, expose identities consistently, render plan effects before apply, implement durable wait/resume without polling and return stable JSON with correct exit codes.",

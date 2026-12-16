@@ -46,7 +46,6 @@ export {
 } from "./useSigningPage";
 
 // Responsive breakpoint hooks
-export { useMediaQuery, useIsMobile, MOBILE_QUERY } from "./useMediaQuery";
 export { useEscapeDismiss } from "./useEscapeDismiss";
 
 // New micro-hooks for decomposed architecture

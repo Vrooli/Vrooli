@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/vrooli/vrooli/scenarios/scenario-dependency-analyzer/api/internal/gomodreconcile"
+	"github.com/vrooli/vrooli/internal/gomodreconcile"
 )
 
 // loadGoTopology reads the repository's Go module layout; tests replace it.

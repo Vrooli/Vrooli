@@ -1,8 +1,10 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { useState } from "react";
 import { ApiError } from "../../../lib/apiErrors";
 import { formatAge, shortDigest } from "../../../lib/consoleActions";
 import type { AuthzMatrix, CompiledPlanResponse, PlanHandoff, RecoveryPoint, RollbackVerdict } from "../../../types/console";
-import { ActionButton, KeyValue, Panel, SkeletonRows, StatusPill } from "./ConsolePrimitives";
+import {ActionButton, KeyValue, Panel, SkeletonRows} from "./ConsolePrimitives";
 import { DeniedState } from "./DeniedState";
 import { DestructiveActionDialog } from "./DestructiveActionDialog";
 import { NextActionControl } from "./NextActionControl";
@@ -75,20 +77,20 @@ export function RecoveryPanel({
       {loading && <SkeletonRows rows={3} />}
       {denied && <DeniedState error={error} matrix={matrix} method="GET" path={`/api/v1/deployments/${deploymentId}/recovery-points`} target={target} autoFocus={false} testId="console-recovery-denied" />}
       {!loading && !denied && Boolean(error) && (
-        <p role="alert" className="text-sm text-amber-200" data-testid="console-recovery-error">
+        <p role="alert" className="text-sm text-[color:var(--color-warning-amber-200)]" data-testid="console-recovery-error">
           Recovery points unavailable: {error instanceof ApiError ? `${error.code}: ${error.message}` : String(error)}
         </p>
       )}
       {handoff && (
-        <div className="mb-3 rounded-md border border-blue-400/40 bg-blue-500/10 p-3 space-y-2" data-testid="console-recovery-handoff">
-          <p className="text-sm text-blue-100">
+        <div className="mb-3 rounded-md border border-[color:var(--color-primary-blue-400)]/40 bg-[color:var(--color-primary-blue-500)]/10 p-3 space-y-2" data-testid="console-recovery-handoff">
+          <p className="text-sm text-[color:var(--color-primary-blue-100)]">
             The plan needs input before it can continue. Missing: <span className="font-mono">{handoff.missing.join(", ") || "unnamed inputs"}</span>.
           </p>
           <NextActionControl next={{ owner: handoff.owner, kind: handoff.kind, reference: handoff.reference, label: "Finish setup in onboarding" }} testId="console-recovery-handoff-link" />
         </div>
       )}
       {!loading && !denied && points.length === 0 && !error && (
-        <p className="text-sm text-slate-200" data-testid="console-recovery-empty">
+        <p className="text-sm text-[color:var(--color-neutral-slate-200)]" data-testid="console-recovery-empty">
           No recovery points have been captured for this deployment.
         </p>
       )}
@@ -98,20 +100,20 @@ export function RecoveryPanel({
             const verdict = verdicts[point.id];
             const isSelected = selectedId === point.id;
             return (
-              <li key={point.id} data-testid="console-recovery-point" data-selected={isSelected} className="rounded-md border border-white/10 p-3">
+              <li key={point.id} data-testid="console-recovery-point" data-selected={isSelected} className="rounded-md border border-[color:var(--color-contrast-light)]/10 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <button
+                  <RclButton
                     type="button"
                     onClick={() => setSelectedId(isSelected ? null : point.id)}
                     aria-pressed={isSelected}
-                    className="text-left font-mono text-xs text-slate-100 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 rounded"
+                    className="text-left font-mono text-xs text-[color:var(--color-neutral-slate-100)] hover:text-[color:var(--color-contrast-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-primary-blue-400)] rounded"
                   >
                     {point.id}
-                  </button>
+                  </RclButton>
                   <div className="flex flex-wrap items-center gap-1">
-                    <StatusPill tone={point.encrypted ? "success" : "warning"}>{point.encrypted ? "encrypted" : "not encrypted"}</StatusPill>
-                    {point.protected && <StatusPill tone="info">protected</StatusPill>}
-                    <StatusPill tone="neutral">{formatAge(point.captured_at) || point.captured_at}</StatusPill>
+                    <Badge tone={point.encrypted ? "success" : "warning"}>{point.encrypted ? "encrypted" : "not encrypted"}</Badge>
+                    {point.protected && <Badge tone="info">protected</Badge>}
+                    <Badge tone="neutral">{formatAge(point.captured_at) || point.captured_at}</Badge>
                   </div>
                 </div>
                 <dl className="mt-2 space-y-0.5">
@@ -148,12 +150,12 @@ export function RecoveryPanel({
                         </ActionButton>
                       )}
                     </div>
-                    <p className="text-xs text-slate-300">Eligibility compares this point's schema with the schema of the most recent recovery point.</p>
+                    <p className="text-xs text-[color:var(--color-neutral-slate-300)]">Eligibility compares this point's schema with the schema of the most recent recovery point.</p>
                     {verdict && "compatible" in verdict && (
-                      <div data-testid="console-recovery-verdict" data-compatible={verdict.compatible} className={verdict.compatible ? "text-sm text-emerald-200" : "text-sm text-amber-200"}>
+                      <div data-testid="console-recovery-verdict" data-compatible={verdict.compatible} className={verdict.compatible ? "text-sm text-[color:var(--color-success-emerald-200)]" : "text-sm text-[color:var(--color-warning-amber-200)]"}>
                         {verdict.compatible ? `Eligible (${verdict.schema_strategy})` : `Not eligible: ${verdict.reason ?? verdict.reason_code ?? "incompatible"}`}
                         {verdict.plan && (
-                          <ul className="mt-1 list-disc pl-5 text-xs text-slate-200">
+                          <ul className="mt-1 list-disc pl-5 text-xs text-[color:var(--color-neutral-slate-200)]">
                             {verdict.plan.steps.map((step) => (
                               <li key={step}>{step}</li>
                             ))}
@@ -165,7 +167,7 @@ export function RecoveryPanel({
                       <DeniedState error={verdict.refusal} matrix={matrix} method="POST" path={`/api/v1/deployments/${deploymentId}/recovery-points/rollback-admission`} target={target} autoFocus={false} testId="console-recovery-verdict-denied" />
                     )}
                     {verdict && "refusal" in verdict && !AUTHORITY_CODES.includes(verdict.refusal.code) && (
-                      <div role="alert" className="text-sm text-amber-200" data-testid="console-recovery-verdict-refusal">
+                      <div role="alert" className="text-sm text-[color:var(--color-warning-amber-200)]" data-testid="console-recovery-verdict-refusal">
                         {verdict.refusal.code}: {verdict.refusal.message}
                         <div className="mt-1">
                           <NextActionControl next={verdict.refusal.nextAction} testId="console-recovery-verdict-next-action" />
@@ -183,7 +185,7 @@ export function RecoveryPanel({
         <div className="mt-3">
           <DeniedState error={restoreError} matrix={matrix} method="POST" path={`/api/v1/deployments/${deploymentId}/recovery-points/${selected?.id ?? "rp"}/restore`} target={target} testId="console-recovery-restore-denied" />
           {!AUTHORITY_CODES.includes(restoreError.code) && (
-            <p role="alert" className="text-sm text-amber-200" data-testid="console-recovery-restore-refusal">
+            <p role="alert" className="text-sm text-[color:var(--color-warning-amber-200)]" data-testid="console-recovery-restore-refusal">
               {restoreError.code}: {restoreError.message}
             </p>
           )}

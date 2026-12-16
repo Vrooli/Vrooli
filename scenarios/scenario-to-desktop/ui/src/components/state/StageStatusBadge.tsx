@@ -3,7 +3,7 @@
  * Displays valid/stale/invalid/none status with appropriate styling.
  */
 
-import { Badge } from "../ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { CheckCircle, AlertTriangle, XCircle, Circle } from "lucide-react";
 import { cn } from "../../lib/utils";
 import type { ScenarioStageStatus } from "../../lib/api";
@@ -62,7 +62,7 @@ export function StageStatusBadge({
   const textSize = size === "sm" ? "text-[10px]" : "text-xs";
 
   return (
-    <Badge variant={variant} className={cn("gap-1.5", textSize, className)}>
+    <Badge tone={variant === "success" ? "success" : variant === "warning" ? "warning" : variant === "error" ? "danger" : "neutral"} className={cn("gap-1.5", textSize, className)}>
       <Icon className={iconSize} />
       {showLabel && <span>{stageName ? `${stageName}: ${label}` : label}</span>}
     </Badge>

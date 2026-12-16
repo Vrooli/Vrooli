@@ -67,9 +67,7 @@ describe("DeploymentModal", () => {
       screen.getByText(/experimental\) and prepare a bundle manifest/),
     ).toBeInTheDocument();
 
-    await user.click(
-      screen.getByRole("button", { name: "Close deployment dialog" }),
-    );
+    await user.click(screen.getByTestId("overlays.responsive-dialog.grabber"));
     expect(onClose).toHaveBeenCalledOnce();
   });
 });

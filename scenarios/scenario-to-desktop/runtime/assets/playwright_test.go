@@ -98,7 +98,7 @@ func TestPackagedClosureBindsExactExecutableAndHash(t *testing.T) {
 	if err := ApplyPlaywrightConventions(testConfig(bundle), svc, env); err != nil {
 		t.Fatal(err)
 	}
-	if env["PLAYWRIGHT_BROWSERS_PATH"] != dir || env["BROWSER_EXECUTABLE_PATH"] != exe {
+	if env["PLAYWRIGHT_BROWSERS_PATH"] != dir || env["BROWSER_EXECUTABLE_PATH"] != exe || env["BAS_SIDECAR_DRIVER_DIR"] != filepath.Join(bundle, "playwright-driver") {
 		t.Fatalf("resolved environment = %#v", env)
 	}
 }
@@ -574,5 +574,31 @@ func TestExplicitBrowserExecutableMustBeRegularAndRunnable(t *testing.T) {
 		if env["BROWSER_EXECUTABLE_PATH"] != regular {
 			t.Fatalf("resolved executable=%q want %q", env["BROWSER_EXECUTABLE_PATH"], regular)
 		}
+	}
+}
+
+func TestTransferredBrowserRequiresCompleteDriver(t *testing.T) {
+	root, _, _ := closureFixture(t)
+	svc := packagedService()
+	if ValidateBrowserPayload(root, svc, nil) == nil {
+		t.Fatal("missing driver admitted")
+	}
+	for _, file := range []string{"dist/server.js", "node_modules/rebrowser-playwright/package.json"} {
+		path := filepath.Join(root, "playwright-driver", file)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("{}"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ValidateBrowserPayload(root, svc, nil); err != nil {
+		t.Fatal(err)
+	}
+	if svc.Env["PLAYWRIGHT_BROWSERS_PATH"] != "resources/playwright" {
+		t.Fatal("modified input manifest")
+	}
+	if ValidateBrowserPayload(root, svc, []string{"other-arch"}) == nil {
+		t.Fatal("foreign browser admitted")
 	}
 }

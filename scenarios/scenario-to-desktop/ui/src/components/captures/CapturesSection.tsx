@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Camera } from "lucide-react";
 import { formatBytes } from "../../domain/download";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { SectionTitle, ActionRow } from "../ui/section-helpers";
 import { useCapturesStore } from "../../store/capturesStore";
 
@@ -44,7 +44,7 @@ export function CapturesSection({ scenarioName }: CapturesSectionProps) {
             onClick={() => {
               useCapturesStore.getState().open(scenarioName);
             }}
-          >
+           shape="square">
             View All
           </Button>
         )}

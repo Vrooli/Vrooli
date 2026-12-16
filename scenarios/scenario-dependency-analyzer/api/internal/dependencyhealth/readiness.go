@@ -64,6 +64,10 @@ func (h *connectHandler) evaluateReadiness(ctx context.Context, scenario string,
 
 	readinessStatus := statusFromFindings(findings, "readiness")
 	readinessSummary := summarizeReadiness(findings, commandResults)
+	if inv.DegradedReason != "" && readinessStatus == "pass" {
+		readinessStatus = "degraded"
+		readinessSummary = "Code Facts discovery was incomplete. Dependency surfaces still need validation."
+	}
 	return inv.Surfaces,
 		section("surfaces", "Code Facts surfaces", surfacesStatus, surfacesSummary),
 		sectionWithFindingIDs("readiness", "Dependency readiness", readinessStatus, readinessSummary, findingIDs(findings, "readiness")),
@@ -88,7 +92,7 @@ func (h *connectHandler) checkReadiness(ctx context.Context, scenario string, su
 		"jq":   "baseline tool required to inspect JSON command output",
 	}
 	for _, surface := range surfaces {
-		if isMissingSurface(surface) {
+		if skipReadinessSurface(surface) {
 			continue
 		}
 		switch normalizedLanguage(surface.GetLanguage()) {
@@ -141,7 +145,7 @@ func (h *connectHandler) checkReadiness(ctx context.Context, scenario string, su
 	}
 
 	for _, surface := range surfaces {
-		if isMissingSurface(surface) {
+		if skipReadinessSurface(surface) {
 			continue
 		}
 		switch normalizedLanguage(surface.GetLanguage()) {
@@ -159,4 +163,8 @@ func (h *connectHandler) checkReadiness(ctx context.Context, scenario string, su
 // to validate, not an unsupported language surface.
 func isMissingSurface(surface *healthv1.DependencyHealthSurface) bool {
 	return surface != nil && strings.EqualFold(strings.TrimSpace(surface.GetStatus()), "missing")
+}
+
+func skipReadinessSurface(surface *healthv1.DependencyHealthSurface) bool {
+	return isMissingSurface(surface) || (surface.GetStatus() == "unknown" && surface.GetConfidence() == 0)
 }

@@ -62,7 +62,7 @@ func (s *Service) Acquire(ctx context.Context, request *connect.Request[qemuv1.A
 	if parseErr != nil || parsedKey == nil || strings.TrimSpace(string(rest)) != "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("credential authority did not resolve one valid SSH public key"))
 	}
-	ref, err := s.manager.RequestQEMU(ctx, computemanager.QEMURequest{
+	ref, err := s.manager.RequestQEMU(computemanager.WithLocalSession(ctx, request.Header()), computemanager.QEMURequest{
 		IdempotencyKey: item.GetIdempotencyKey(), Region: item.GetRegion(), Size: item.GetSize(),
 		Image: item.GetImage(), LifetimeSeconds: item.GetLifetimeSeconds(), Memory: item.GetMemory(),
 		CPUs: item.GetCpus(), SSHUser: item.GetSshUser(), SSHPort: item.GetSshPort(),
@@ -86,7 +86,7 @@ func (s *Service) Get(ctx context.Context, request *connect.Request[qemuv1.GetRe
 	if id == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("instance_id is required"))
 	}
-	ref, err := s.manager.GetInstance(ctx, id)
+	ref, err := s.manager.GetInstance(computemanager.WithLocalSession(ctx, request.Header()), id)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
@@ -105,7 +105,7 @@ func (s *Service) Release(ctx context.Context, request *connect.Request[qemuv1.R
 	if id == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("instance_id is required"))
 	}
-	ref, err := s.manager.DestroyInstance(ctx, id)
+	ref, err := s.manager.DestroyInstance(computemanager.WithLocalSession(ctx, request.Header()), id)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}

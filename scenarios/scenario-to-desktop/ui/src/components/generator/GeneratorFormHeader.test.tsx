@@ -9,9 +9,7 @@ import type { ValidationStatus } from "../../lib/api";
 
 let isMobile = false;
 
-vi.mock("../../hooks/useMediaQuery", () => ({
-  useIsMobile: () => isMobile,
-}));
+vi.mock("@vrooli/react-component-library/useMediaQuery/1", () => ({ useMediaQuery: () => isMobile, useBreakpoint: () => true }));
 
 describe("GeneratorFormHeader", () => {
   const mockValidationStatus: ValidationStatus = {

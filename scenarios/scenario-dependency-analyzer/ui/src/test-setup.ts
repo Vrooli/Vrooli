@@ -1,3 +1,4 @@
+import { installJsdomTestEnvironment } from "@vrooli/api-base/testing";
 import "@testing-library/jest-dom/vitest";
 
 import { afterEach, beforeEach, vi } from "vitest";

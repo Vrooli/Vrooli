@@ -5,6 +5,12 @@
       "resource": "landing-page-business-suite",
       "audience": "scenario-authenticator:landing-page-business-suite",
       "scopes": ["lpbs:deployment.manage"]
+    },
+    {
+      "name": "scenario-to-desktop-scenario-to-cloud-reader",
+      "resource": "scenario-to-cloud",
+      "audience": "scenario-authenticator:default",
+      "scopes": ["scenario-to-cloud:read"]
     }
   ]
 }

@@ -117,14 +117,15 @@ describe("PipelineHistoryDropdown", () => {
 
     await screen.findByText("No pipeline history found.");
     const user = userEvent.setup();
-    const backdrop = screen.getByText("Pipeline History").closest("div.fixed");
-    if (!backdrop) throw new Error("Pipeline history backdrop is not mounted");
-    await user.click(backdrop);
+    await user.click(screen.getByTestId("overlays.responsive-dialog.backdrop"));
     expect(onClose).toHaveBeenCalledOnce();
 
-    await user.click(
-      screen.getByRole("button", { name: "Close pipeline history" }),
-    );
+    await user.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalledTimes(2);
+
+    await user.click(
+      screen.getByTestId("overlays.responsive-dialog.grabber"),
+    );
+    expect(onClose).toHaveBeenCalledTimes(3);
   });
 });

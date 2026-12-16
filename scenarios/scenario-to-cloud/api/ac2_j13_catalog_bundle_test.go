@@ -314,7 +314,7 @@ func TestAC2J13BundleBuilderPackagesDisabledSupplierCatalog(t *testing.T) {
 	if err := os.WriteFile(catalogFile, shipped[catalogPath], 0o600); err != nil {
 		t.Fatalf("write catalog extracted from production bundle for the LPBS journey: %v", err)
 	}
-	journey := exec.Command("go", "test", "./journeytest", "-run", "^TestAC2ProductionArtifactCatalogReachesLPBSCreditsChooser$", "-count=1", "-v", "-timeout", "5m")
+	journey := exec.Command("go", "test", "-tags=lpbs_qualification", "./journeytest", "-run", "^TestAC2ProductionArtifactCatalogReachesLPBSCreditsChooser$", "-count=1", "-v", "-timeout", "5m")
 	journey.Dir = filepath.Join(repoRoot, "scenarios", "landing-page-business-suite", "api")
 	journey.Env = append(os.Environ(), "GOWORK=off", "VROOLI_JOURNEY_EMBEDDED_CATALOG_ONLY=1", "VROOLI_JOURNEY_PACKAGED_CATALOG_FILE="+catalogFile)
 	var journeyOut, journeyErr bytes.Buffer
