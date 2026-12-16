@@ -99,6 +99,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PATCH /api/v1/quality/findings/{id}", s.handleUpdateFinding)
 	mux.HandleFunc("GET /api/v1/quality/findings/{id}/propagation", s.handlePropagation)
 	mux.HandleFunc("POST /api/v1/quality/findings/{id}/propagate", s.handlePropagate)
+	mux.HandleFunc("POST /api/v1/quality/findings/{id}/resolve", s.handleResolveFinding)
+	mux.HandleFunc("GET /api/v1/quality/fix-queue", s.handleQualityFixQueue)
 	mux.HandleFunc("GET /api/v1/quality/flags", s.handleListFlags)
 	mux.HandleFunc("PATCH /api/v1/quality/flags/{id}", s.handleUpdateFlag)
 	mux.HandleFunc("GET /api/v1/quality/trust", s.handleQualityTrust)

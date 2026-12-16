@@ -6,7 +6,6 @@ import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { SignIn } from "../review/ReviewWorkspace";
 import "./proofs.css";
 
 type ProofSummary = {
@@ -23,6 +22,7 @@ type ProofSummary = {
   scene_count: number;
   spread_count: number;
   cover_front: string | null;
+  whole_book_asset?: string | null;
   updated_at?: string | null;
 };
 
@@ -69,7 +69,10 @@ type ProofRecord = {
   book_type: string | null;
   page_count: number | null;
   updated_at?: string | null;
-  package?: { pdf_sha256?: string; pdf_bytes?: number; epub_sha256?: string; epub_bytes?: number };
+  package?: {
+    pdf_sha256?: string; pdf_bytes?: number; epub_sha256?: string; epub_bytes?: number;
+    whole_book_asset?: string | null; whole_book_sha256?: string; whole_book_bytes?: number;
+  };
   covers: Cover[];
   scenes: Scene[];
   spreads: { spread: number; pages: number[]; asset: string }[];
@@ -148,7 +151,6 @@ export function ProofLibrary() {
     setSelected(id);
   }
 
-  if (error === 401) return <SignIn onSuccess={reload} />;
   if (error) return <div className="proof-error" role="alert">
     <p>{t(error === 403 ? strings.proofs.forbidden : strings.proofs.loadError)}</p>
     <RclButton type="button" onClick={reload}>{t(strings.proofs.retry)}</RclButton>
@@ -186,6 +188,7 @@ export function ProofLibrary() {
 function ProofDetail({ proof }: { proof: ProofRecord }) {
   const { t } = useTranslation();
   const pdfURL = api(`/editions/${proof.edition_id}/proof/pdf`);
+  const wholeBookURL = api(`/editions/${proof.edition_id}/proof/whole-book`);
   const epubURL = api(`/editions/${proof.edition_id}/proof/epub`);
   const contact = proof.preview?.contact_sheet;
   return <article className="proof-detail" data-testid={selectors.proofs.detail} aria-label={`${proof.title} ${proof.version ?? ""}`}>
@@ -201,6 +204,7 @@ function ProofDetail({ proof }: { proof: ProofRecord }) {
         <p className="proof-muted">{t(strings.proofs.auditCaption)}</p>
       </div>
       <div className="proof-actions">
+        <a href={wholeBookURL} target="_blank" rel="noreferrer">{t(strings.proofs.wholeBookPdf)}</a>
         <a href={pdfURL} target="_blank" rel="noreferrer">{t(strings.proofs.openPdf)}</a>
         <a href={epubURL} target="_blank" rel="noreferrer">{t(strings.proofs.openEpub)}</a>
       </div>

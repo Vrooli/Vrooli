@@ -160,6 +160,9 @@ Usage:
   video-studio quality add <version-id> "<statement>" [--facet X] [--severity X] [--decision X]
                      [--rating N] [--root-cause X] [--shared-entity X] [--desired-outcome X] [--json]
   video-studio quality update <finding-id> [--status X] [--decision X] [--resolution-note X] [--json]
+  video-studio quality fix-queue [--severity X] [--facet X] [--json]
+  video-studio quality resolve <finding-id> --fix-version <version-id> [--status fixed|verified]
+                     [--note X] [--keep-flags-open] [--actor X] [--json]
   video-studio quality propagation <finding-id> [--json]
   video-studio quality propagate <finding-id> [--target production:<id>,version:<id>]
                      [--include-ineligible] [--note X] [--json]
@@ -1833,7 +1836,7 @@ func cmdClassify(args []string) error {
 
 func cmdQuality(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: video-studio quality <config|prompt|snapshots|snapshot|sync|findings|finding|add|update|propagation|propagate|flags|flag-update|trust>")
+		return errors.New("usage: video-studio quality <config|prompt|snapshots|snapshot|sync|findings|finding|add|update|resolve|fix-queue|propagation|propagate|flags|flag-update|trust>")
 	}
 	switch args[0] {
 	case "config":
@@ -2236,6 +2239,83 @@ func cmdQuality(args []string) error {
 			return nil
 		}
 		fmt.Printf("Updated finding %v · status %v · decision %v\n", out["id"], out["status"], out["decision"])
+		return nil
+	case "fix-queue":
+		fs := newFS("quality fix-queue")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		severity := fs.String("severity", "", "severity filter")
+		facet := fs.String("facet", "", "facet filter")
+		asJSON := fs.Bool("json", false, "JSON output")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		q := url.Values{}
+		if *severity != "" {
+			q.Set("severity", *severity)
+		}
+		if *facet != "" {
+			q.Set("facet", *facet)
+		}
+		var out map[string]any
+		if err := doJSON(http.MethodGet, "/api/v1/quality/fix-queue?"+q.Encode(), nil, &out); err != nil {
+			return err
+		}
+		if *asJSON {
+			printJSON(out)
+			return nil
+		}
+		counts := asObject(out["counts"])
+		fmt.Printf("%v work order(s) · open findings %v · open flags %v\n", out["count"], counts["open_findings"], counts["open_flags"])
+		for _, raw := range asArray(out["items"]) {
+			job := asObject(raw)
+			fmt.Printf("\n[%v %v] %v — %v / %v · owner %v\n  %v\n", job["priority"], job["score"], job["kind"], job["facet"], job["severity"], job["owner"], job["title"])
+			if statement := asText(job["statement"]); statement != "" {
+				fmt.Printf("  %s\n", statement)
+			}
+			if desired := asText(job["desired_outcome"]); desired != "" {
+				fmt.Printf("  desired: %s\n", desired)
+			}
+			for _, rawCommand := range asArray(job["commands"]) {
+				fmt.Printf("  $ %v\n", rawCommand)
+			}
+		}
+		return nil
+	case "resolve":
+		fs := newFS("quality resolve")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		fixVersion := fs.String("fix-version", "", "exact version id that fixes the finding")
+		status := fs.String("status", "fixed", "fixed|verified")
+		note := fs.String("note", "", "resolution note/evidence")
+		keepFlags := fs.Bool("keep-flags-open", false, "do not resolve related flags")
+		actor := fs.String("actor", "", "actor name")
+		asJSON := fs.Bool("json", false, "JSON output")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 1 || strings.TrimSpace(*fixVersion) == "" {
+			return errors.New("usage: video-studio quality resolve <finding-id> --fix-version <version-id> [--status fixed|verified] [--note X]")
+		}
+		body := map[string]any{
+			"fix_version_id": *fixVersion, "status": *status, "note": *note,
+			"resolve_flags": !*keepFlags,
+		}
+		if *actor != "" {
+			actorOverride = *actor
+		}
+		var out map[string]any
+		if err := doJSON(http.MethodPost, "/api/v1/quality/findings/"+url.PathEscape(fs.Arg(0))+"/resolve", body, &out); err != nil {
+			return err
+		}
+		if *asJSON {
+			printJSON(out)
+			return nil
+		}
+		finding := asObject(out["finding"])
+		fmt.Printf("Resolved finding %v → %v · fix version %v\n", finding["id"], finding["status"], finding["fix_version_id"])
+		if note := asText(finding["resolution_note"]); note != "" {
+			fmt.Printf("  %s\n", note)
+		}
+		fmt.Printf("Related flags resolved: %v\n", out["resolved_flag_count"])
 		return nil
 	case "propagation":
 		fs := newFS("quality propagation")

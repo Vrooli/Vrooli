@@ -30,10 +30,15 @@ The shipped worked-example `notes` domain carries placeholder data only
 
 ## Auth And Authorization
 
-The generated template does not include an auth provider. Add auth only
-when product requirements identify protected data or user-specific
-behavior. UI and CLI must not enforce business authorization locally;
-authorization belongs at the API/service layer.
+Book Studio intentionally runs as a local, single-operator scenario with **no
+authentication or sign-in gate**, matching Video Studio. `.vrooli/service.json`
+declares no `authentication` profile, the API mounts no auth middleware or
+`/api/session` endpoint, and the UI and CLI talk directly to the local API.
+Write records use the local actor label `local`. This is an operator-specified
+access posture for local development and proof review; if Book Studio is ever
+exposed beyond the local operator host, add an explicit authentication profile
+at the service boundary before doing so. Do not add scenario-level auth back
+into the local workflow without a product decision to change this posture.
 
 ## Secrets
 
@@ -46,14 +51,14 @@ authorization belongs at the API/service layer.
 | Risk | Impact | Mitigation | Status |
 |---|---|---|---|
 | Unsafe file upload handling | Malicious or oversized upload could affect storage. | Multipart handler validates metadata and BlobStore seam isolates bytes. | template-reference |
-| Missing auth for product data | User/customer data could be exposed if added without access control. | Add API-layer auth before storing protected data. | deferred |
+| Missing auth for product data | User/customer data could be exposed if the local port is exposed beyond the operator host. | Local-only scenario posture matches Video Studio; add an authentication profile if it is ever exposed externally. | accepted local posture |
 
 ## Security Gaps
 
 | Gap | Severity | Revisit Trigger |
 |---|---|---|
 | No product-specific data classification | medium | Fill after PRD/domain map defines real data. |
-| No auth model | conditional | Required before protected or multi-user data. |
+| No auth model | accepted-local | Revisit only if Book Studio is exposed beyond the local operator host or becomes multi-user. |
 
 ## Cross-References
 

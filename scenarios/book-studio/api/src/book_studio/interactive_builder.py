@@ -180,9 +180,6 @@ def build_interactive_proof(config_path: Path) -> dict[str, Any]:
         identity = _retain_variant(variant_dir, built, config, variant)
         quality_dir = Path(config.get("quality_dir") or default_quality_dir())
         ledger = QualityLedger(quality_dir, Path(config["store_dir"]))
-        snapshot = ledger.capture_snapshot(identity, build_context=config.get("guidance"))
-        quality_check = ledger.check(identity)
-        _write_json(variant_dir / "quality-check.json", quality_check)
         deliverable = None
         if config.get("register_deliverable", True):
             deliverable = register_deliverable(
@@ -190,6 +187,9 @@ def build_interactive_proof(config_path: Path) -> dict[str, Any]:
                 at=config.get("deliverable_at"),
                 review_requested=bool(config.get("review_requested", True)),
             )
+        snapshot = ledger.capture_snapshot(identity, build_context=config.get("guidance"))
+        quality_check = ledger.check(identity)
+        _write_json(variant_dir / "quality-check.json", quality_check)
         results.append({
             "slug": variant["slug"],
             "label": variant["label"],

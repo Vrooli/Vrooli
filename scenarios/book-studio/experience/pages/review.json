@@ -8,7 +8,7 @@
     "routes": [
       "/review"
     ],
-    "purpose": "Review retained book editions as complete books, inspect their production snapshot and quality check (own/shared open findings, automatic investigation flags and provenance warnings), record structured findings by quality facet, confirm related affected editions, prioritize shared causes/owners, resolve related-book flags, copy the resolved guidance prompt and verify fix editions.",
+    "purpose": "Review the portfolio by book concept: see the featured proof cover and newest review-ready edition per title, choose any earlier/alternative edition from the version rail (legacy and publisher copies collapsed), read the whole book and visual proof in Read & art, inspect exact configuration/guidance in Production, record facet-tagged feedback with propagation and fix verification in Review, and manage investigation flags/shared causes/trust in a separate Quality ledger.",
     "prd_refs": [
       "OT-P0-001",
       "OT-P0-002"
@@ -17,7 +17,7 @@
   "states": [
     {
       "id": "default",
-      "description": "A searchable edition list selects one edition showing its quality check panel, production snapshot, evidence, resolved guidance prompt with copy action, automatic investigation flags with status/note controls, full-book reader, findings form/list with fix verification, propagation candidates with affected-edition linking, shared-cause/owner queue with edition jump links and trust summary with ratings evidence."
+      "description": "A searchable, scope-filtered (All book concepts / Awaiting review / Needs attention) sidebar lists review-ready book concepts with featured cover thumbnails and rating/flag badges, followed by a collapsed Legacy concepts section; selecting a concept selects its featured proof edition and shows a version rail (other/legacy/publisher copies collapsed behind a toggle), detail tabs Read & art (whole-book reader, cover directions, contact sheet/spreads), Production (snapshot, supply-chain panel with set/random/default/unrecorded form sources, evidence, resolved guidance prompt), and Review (quality check, edition flags, findings form/list, propagation, fix verification); the Quality ledger top tab presents the investigation flags queue, shared causes/owners and evidence-backed trust summary."
     },
     {
       "id": "loading",
@@ -29,7 +29,7 @@
     },
     {
       "id": "forbidden",
-      "description": "The signed-in account lacks Book Studio read access."
+      "description": "The local Book Studio API is unavailable or denied the request."
     },
     {
       "id": "error",

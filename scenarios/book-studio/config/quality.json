@@ -233,8 +233,9 @@
     "enabled": true,
     "min_severities": ["blocker", "high"],
     "blocking_severities": ["blocker", "high"],
+    "flag_decisions": ["revise", "reject"],
     "min_score": 2.5,
-    "note": "Blocker/high findings automatically create investigation flags on related retained editions that share an anchor production feature or confirmed shared entity. Flags stay until acknowledged, resolved or dismissed, so repeated feedback is not duplicated across books."
+    "note": "Blocker/high findings and revise/reject decisions automatically create investigation flags on related retained editions that share an anchor production feature or confirmed shared entity. Flags stay until acknowledged, resolved or dismissed, so repeated feedback is not duplicated across books."
   },
   "postures": {
     "strict": {

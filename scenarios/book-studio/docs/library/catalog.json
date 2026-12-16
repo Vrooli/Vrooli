@@ -1580,7 +1580,7 @@
             "routes": [
               "image-tools-ai"
             ],
-            "snapshot_id": "49d70552a5516d4d1427c0d26d5a8f86b49b17f8dcbdd822de8e271bcd8c8b0d",
+            "snapshot_id": "bc31e08340b528ad4b1187bf50f755e390acf6e9346cde23423f51a72d3cabda",
             "template_id": "picture-book",
             "unknown_count": 0
           },
@@ -1922,7 +1922,7 @@
             "routes": [
               "image-tools-ai"
             ],
-            "snapshot_id": "d35e1935b5e3973ef7b7aa7261c92237efc9405fb0e0a2480a6622b512b7c756",
+            "snapshot_id": "0446f4d1ece03276ba2cb294f842d422d36e802f779c88555e0461b5c494794f",
             "template_id": "picture-book",
             "unknown_count": 1
           },
@@ -2209,7 +2209,7 @@
             "routes": [
               "image-tools-ai"
             ],
-            "snapshot_id": "08832cab1eaa0598bee65823fe2167dabb27b49447385d2f71ae4aff7dddb4d4",
+            "snapshot_id": "ec9cad516f4ff886338e97418d4dd6faa4e71e4ac89c92e58ec2cd35f65910d6",
             "template_id": "picture-book",
             "unknown_count": 1
           },
@@ -2218,11 +2218,615 @@
           "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/84551fee65dfb33007096e47d1f0313e8084ef52fa5a34fec9848d1c14fbd87d",
           "title": "A Place Out of the Rain",
           "version": "0.7.0-open-proof"
+        },
+        {
+          "book_key": "a-place-out-of-the-rain",
+          "bytes": 121426902,
+          "deliverable_records": [
+            {
+              "at": "2026-12-16",
+              "deliverable_id": "a-place-out-of-the-rain-picture-book",
+              "kind": "book",
+              "latest_verdict": null,
+              "made_with": [
+                {
+                  "concern": "Base model weights permit commercial use; check any added LoRA or adapter license.",
+                  "license": "Apache-2.0 (FLUX.2 [klein] 4B weights); verify any adapter terms separately",
+                  "name": "flux-2-klein-4b via local image-tools-ai",
+                  "use": "interior illustration and cover art generation"
+                },
+                {
+                  "license": "Vrooli internal software",
+                  "name": "Book Studio package engine (Python, Chromium, packages/book-interiors)",
+                  "use": "typesetting, print PDF, EPUB packaging, composition and proof audit"
+                },
+                {
+                  "license": "SIL Open Font License",
+                  "name": "Embedded SIL OFL fonts",
+                  "use": "book typography"
+                }
+              ],
+              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.8.0-open-proof/manifest.json",
+              "manifest_sha256": "f61b812f6fe5fd42f2c06d924d4bdc40a624d628fba79e969e51f1fbeb75ca1f",
+              "partner_summary": "A 32-page illustrated picture book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
+              "parts": [
+                {
+                  "bytes": 38403067,
+                  "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/interior.epub",
+                  "role": "epub",
+                  "sha256": "92e4b22835d2e77b96a0af6e682cb8810378e0d38ee28a7f9e75877e5e50a945"
+                },
+                {
+                  "bytes": 28312,
+                  "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/source.json",
+                  "role": "source",
+                  "sha256": "c98445db4eefca249b3600e4298887e27fcf39de51d34044c473a50e7ac08673"
+                },
+                {
+                  "bytes": 10310,
+                  "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/proof-audit.json",
+                  "role": "proof-audit",
+                  "sha256": "d86ed493c43ea18736b18b98212ef5a810b9551037fa04ea38de09d6526264e8"
+                },
+                {
+                  "bytes": 1376,
+                  "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/BOOK-PROOF.md",
+                  "role": "book-proof",
+                  "sha256": "78d0d837c434f533e62092436da361b13ad93791e70e21004a6e485aba0a3929"
+                },
+                {
+                  "bytes": 14491,
+                  "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/scene-provenance.json",
+                  "role": "scene-provenance",
+                  "sha256": "b72fa9f2446f43be4bafd3394448a2ad2539267833e8a6b197b0df6d43411eae"
+                },
+                {
+                  "bytes": 147,
+                  "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/epubcheck.txt",
+                  "role": "epubcheck",
+                  "sha256": "a0ccb9442db4808c4a4f1d51310a27603a09f8c0b0a35c49073cc63fb18fcb86"
+                },
+                {
+                  "bytes": 1908887,
+                  "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/covers/v1-cut-paper-collage-cover.pdf",
+                  "role": "cover-cut-paper-collage-cover",
+                  "sha256": "0b6d2896da0b2ea6ed442660c923e6966d515a7631804857d6f2d2cd8b8505ed"
+                },
+                {
+                  "bytes": 1978382,
+                  "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/covers/v2-gouache-storybook-cover.pdf",
+                  "role": "cover-gouache-storybook-cover",
+                  "sha256": "08eb2e8e52a53bc23f8e174920c38ee04a0f2b2e96b45998bf5e5258d4bdf9ab"
+                },
+                {
+                  "bytes": 1632438,
+                  "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/covers/v3-paper-cut-childrens-cover.pdf",
+                  "role": "cover-paper-cut-childrens-cover",
+                  "sha256": "736ddd1d702955008601bab083c987436be5c8359fcf4d64c5ff1d7e975906e1"
+                }
+              ],
+              "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/interior.pdf",
+              "production_ready": false,
+              "review_requested": true,
+              "review_state": "unreviewed",
+              "summary": "Complete 32-page illustrated picture book proof, 12 unique generated scenes with 3 cover directions, interior PDF/EPUB and a passed Book Studio proof audit.",
+              "title": "A Place Out of the Rain \u00b7 Picture book proof",
+              "verdicts": [],
+              "version": "v0.8.0-open-proof",
+              "weekly_outcome": {
+                "summary": "Complete 32-page illustrated picture book proof, 3 cover directions and a passed Book Studio audit; review ratings remain open.",
+                "title": "A Place Out of the Rain \u00b7 Whole-book proof v0.8.0-open-proof"
+              }
+            }
+          ],
+          "edition_id": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561",
+          "file_count": 33,
+          "file_hashes": {
+            "BOOK-PROOF.md": "78d0d837c434f533e62092436da361b13ad93791e70e21004a6e485aba0a3929",
+            "assets/illustrations/rain-collage-ai/scene-1.jpg": "1aaf56c754df3865e1f4785d25411d4cc479e757553ff6a623a8f73ff6d33757",
+            "assets/illustrations/rain-collage-ai/scene-10.jpg": "2dd58e546b0181ed72a4e097d85be6a2e9858746fede584aa0cc1ea65e6fc2b0",
+            "assets/illustrations/rain-collage-ai/scene-11.jpg": "5435fa565df4287b018f8a868e0e1c2b7863c09b92221fca0d908f332aeafbfd",
+            "assets/illustrations/rain-collage-ai/scene-12.jpg": "eaa0cef393aaeaf12f36dc2b217c44ecce74d5670fa013c23887b58e27f286c1",
+            "assets/illustrations/rain-collage-ai/scene-2.jpg": "a3396065015f05f075fc98d9d5d75d983e8feb632fa2c92ef6f7b6916b8a3909",
+            "assets/illustrations/rain-collage-ai/scene-3.jpg": "35aa32016450ebb96fd670ac878fbcd98ba4116eb33d1b06d239759c984410ed",
+            "assets/illustrations/rain-collage-ai/scene-4.jpg": "a5801768b92a3e7bf602865fc81caaad732de51b8d44b99b72029cb373bc1ca9",
+            "assets/illustrations/rain-collage-ai/scene-5.jpg": "6984beafca7c82822a9a31d29ac0c443a68c77a48865cec51081c234e9e861f6",
+            "assets/illustrations/rain-collage-ai/scene-6.jpg": "013dc36116ca0af5964c4f1edbb5d8c476f82c6a76056d916b01ab8427c3f513",
+            "assets/illustrations/rain-collage-ai/scene-7.jpg": "99f1be18f39b8a5234fbf65dfb8ec45a04613dce8646f1a415ba06d3909ee647",
+            "assets/illustrations/rain-collage-ai/scene-8.jpg": "af4d8a900212ec8004d7fda25dde39291dc01c11a5fea8ae368f203ec684cf10",
+            "assets/illustrations/rain-collage-ai/scene-9.jpg": "0e6521a41ac17cecb8d9cdab5cfc92f8d6826c72f28d177a963cebe0c32b4a0d",
+            "cover-directions/rain-open-v1-cut-paper-collage-cover.json": "3405dfb70aea25a2477a087ba0bfc3490db6375d582fe0434fa1d249d5354111",
+            "cover-directions/rain-open-v2-gouache-storybook-cover.json": "c3f05f96499591aa2be56c3a121b97e78042e3d3d2e432396e88a79972f3c0c3",
+            "cover-directions/rain-open-v3-paper-cut-childrens-cover.json": "032682f7d1f6052f43341747b103efad35f44fb20bd471d585dd5d98ba507631",
+            "covers/v1-cut-paper-collage-cover.pdf": "0b6d2896da0b2ea6ed442660c923e6966d515a7631804857d6f2d2cd8b8505ed",
+            "covers/v1-cut-paper-collage-cover.receipt.json": "702de500fa6e326fe9a0216e240e3186df61dfcef46cdd202721203b6ccfd182",
+            "covers/v2-gouache-storybook-cover.pdf": "08eb2e8e52a53bc23f8e174920c38ee04a0f2b2e96b45998bf5e5258d4bdf9ab",
+            "covers/v2-gouache-storybook-cover.receipt.json": "1cb6655415136090fe16c19839f20a5b6f157f0c1d8194e75869a60c8fbda8e2",
+            "covers/v3-paper-cut-childrens-cover.pdf": "736ddd1d702955008601bab083c987436be5c8359fcf4d64c5ff1d7e975906e1",
+            "covers/v3-paper-cut-childrens-cover.receipt.json": "9c017bc8b81bc834dce4c6a81749dd658f5d67ce9963309fe700b54fc28157bd",
+            "epubcheck.txt": "a0ccb9442db4808c4a4f1d51310a27603a09f8c0b0a35c49073cc63fb18fcb86",
+            "guidance.json": "f42ee175cf7d1aca3abb01d3e8bd3099a68f230fbeb5abc4bb0b09fea13e418b",
+            "interior.epub": "92e4b22835d2e77b96a0af6e682cb8810378e0d38ee28a7f9e75877e5e50a945",
+            "interior.html": "83bf7f98d3df03efac231dd0df6d0d573648b4a3c332b641bfe0df813f3a9dd4",
+            "interior.pdf": "f048820d404863f4adc26ae56d4a2f41e48381d16fb9915aa2e2ea87a6cf99d6",
+            "package-manifest.json": "2fcab61a2326f72050158cf0ebe4916511cf02fcc491873e2928b43875f1b1ed",
+            "page-map.json": "d5021d884b2f7321ceadbe4a483edf69e59eacd68752a9bffc2a53fc2113142a",
+            "proof-audit.json": "d86ed493c43ea18736b18b98212ef5a810b9551037fa04ea38de09d6526264e8",
+            "scene-provenance.json": "b72fa9f2446f43be4bafd3394448a2ad2539267833e8a6b197b0df6d43411eae",
+            "source.json": "c98445db4eefca249b3600e4298887e27fcf39de51d34044c473a50e7ac08673",
+            "template-plan.json": "cfead41d384b1dc2878b634c87ca59f36bd75296df7831ed595f666c3b069e30"
+          },
+          "files": [
+            "BOOK-PROOF.md",
+            "assets/illustrations/rain-collage-ai/scene-1.jpg",
+            "assets/illustrations/rain-collage-ai/scene-10.jpg",
+            "assets/illustrations/rain-collage-ai/scene-11.jpg",
+            "assets/illustrations/rain-collage-ai/scene-12.jpg",
+            "assets/illustrations/rain-collage-ai/scene-2.jpg",
+            "assets/illustrations/rain-collage-ai/scene-3.jpg",
+            "assets/illustrations/rain-collage-ai/scene-4.jpg",
+            "assets/illustrations/rain-collage-ai/scene-5.jpg",
+            "assets/illustrations/rain-collage-ai/scene-6.jpg",
+            "assets/illustrations/rain-collage-ai/scene-7.jpg",
+            "assets/illustrations/rain-collage-ai/scene-8.jpg",
+            "assets/illustrations/rain-collage-ai/scene-9.jpg",
+            "cover-directions/rain-open-v1-cut-paper-collage-cover.json",
+            "cover-directions/rain-open-v2-gouache-storybook-cover.json",
+            "cover-directions/rain-open-v3-paper-cut-childrens-cover.json",
+            "covers/v1-cut-paper-collage-cover.pdf",
+            "covers/v1-cut-paper-collage-cover.receipt.json",
+            "covers/v2-gouache-storybook-cover.pdf",
+            "covers/v2-gouache-storybook-cover.receipt.json",
+            "covers/v3-paper-cut-childrens-cover.pdf",
+            "covers/v3-paper-cut-childrens-cover.receipt.json",
+            "epubcheck.txt",
+            "guidance.json",
+            "interior.epub",
+            "interior.html",
+            "interior.pdf",
+            "package-manifest.json",
+            "page-map.json",
+            "proof-audit.json",
+            "scene-provenance.json",
+            "source.json",
+            "template-plan.json"
+          ],
+          "formats": [
+            "epub",
+            "html",
+            "jpg",
+            "json",
+            "md",
+            "pdf",
+            "txt"
+          ],
+          "kind": "editable",
+          "label": "a-place-out-of-the-rain",
+          "pages": 32,
+          "primary_deliverable": {
+            "at": "2026-12-16",
+            "deliverable_id": "a-place-out-of-the-rain-picture-book",
+            "kind": "book",
+            "latest_verdict": null,
+            "made_with": [
+              {
+                "concern": "Base model weights permit commercial use; check any added LoRA or adapter license.",
+                "license": "Apache-2.0 (FLUX.2 [klein] 4B weights); verify any adapter terms separately",
+                "name": "flux-2-klein-4b via local image-tools-ai",
+                "use": "interior illustration and cover art generation"
+              },
+              {
+                "license": "Vrooli internal software",
+                "name": "Book Studio package engine (Python, Chromium, packages/book-interiors)",
+                "use": "typesetting, print PDF, EPUB packaging, composition and proof audit"
+              },
+              {
+                "license": "SIL Open Font License",
+                "name": "Embedded SIL OFL fonts",
+                "use": "book typography"
+              }
+            ],
+            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.8.0-open-proof/manifest.json",
+            "manifest_sha256": "f61b812f6fe5fd42f2c06d924d4bdc40a624d628fba79e969e51f1fbeb75ca1f",
+            "partner_summary": "A 32-page illustrated picture book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
+            "parts": [
+              {
+                "bytes": 38403067,
+                "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/interior.epub",
+                "role": "epub",
+                "sha256": "92e4b22835d2e77b96a0af6e682cb8810378e0d38ee28a7f9e75877e5e50a945"
+              },
+              {
+                "bytes": 28312,
+                "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/source.json",
+                "role": "source",
+                "sha256": "c98445db4eefca249b3600e4298887e27fcf39de51d34044c473a50e7ac08673"
+              },
+              {
+                "bytes": 10310,
+                "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/proof-audit.json",
+                "role": "proof-audit",
+                "sha256": "d86ed493c43ea18736b18b98212ef5a810b9551037fa04ea38de09d6526264e8"
+              },
+              {
+                "bytes": 1376,
+                "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/BOOK-PROOF.md",
+                "role": "book-proof",
+                "sha256": "78d0d837c434f533e62092436da361b13ad93791e70e21004a6e485aba0a3929"
+              },
+              {
+                "bytes": 14491,
+                "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/scene-provenance.json",
+                "role": "scene-provenance",
+                "sha256": "b72fa9f2446f43be4bafd3394448a2ad2539267833e8a6b197b0df6d43411eae"
+              },
+              {
+                "bytes": 147,
+                "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/epubcheck.txt",
+                "role": "epubcheck",
+                "sha256": "a0ccb9442db4808c4a4f1d51310a27603a09f8c0b0a35c49073cc63fb18fcb86"
+              },
+              {
+                "bytes": 1908887,
+                "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/covers/v1-cut-paper-collage-cover.pdf",
+                "role": "cover-cut-paper-collage-cover",
+                "sha256": "0b6d2896da0b2ea6ed442660c923e6966d515a7631804857d6f2d2cd8b8505ed"
+              },
+              {
+                "bytes": 1978382,
+                "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/covers/v2-gouache-storybook-cover.pdf",
+                "role": "cover-gouache-storybook-cover",
+                "sha256": "08eb2e8e52a53bc23f8e174920c38ee04a0f2b2e96b45998bf5e5258d4bdf9ab"
+              },
+              {
+                "bytes": 1632438,
+                "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/covers/v3-paper-cut-childrens-cover.pdf",
+                "role": "cover-paper-cut-childrens-cover",
+                "sha256": "736ddd1d702955008601bab083c987436be5c8359fcf4d64c5ff1d7e975906e1"
+              }
+            ],
+            "path": "ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561/interior.pdf",
+            "production_ready": false,
+            "review_requested": true,
+            "review_state": "unreviewed",
+            "summary": "Complete 32-page illustrated picture book proof, 12 unique generated scenes with 3 cover directions, interior PDF/EPUB and a passed Book Studio proof audit.",
+            "title": "A Place Out of the Rain \u00b7 Picture book proof",
+            "verdicts": [],
+            "version": "v0.8.0-open-proof",
+            "weekly_outcome": {
+              "summary": "Complete 32-page illustrated picture book proof, 3 cover directions and a passed Book Studio audit; review ratings remain open.",
+              "title": "A Place Out of the Rain \u00b7 Whole-book proof v0.8.0-open-proof"
+            }
+          },
+          "production_ready": false,
+          "quality": {
+            "audit_passed": true,
+            "models": [
+              "flux-2-klein-4b"
+            ],
+            "open_blockers": 0,
+            "open_finding_ids": [],
+            "open_findings": 0,
+            "posture": "open",
+            "routes": [
+              "image-tools-ai"
+            ],
+            "snapshot_id": "4d20bbe9e40a63361b459bbcbb84419d052f9840381703b3aee071b6503fc386",
+            "template_id": "picture-book",
+            "unknown_count": 1
+          },
+          "review_state": "unreviewed",
+          "schema": "book-studio.version-manifest.v1",
+          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561",
+          "title": "A Place Out of the Rain",
+          "version": "0.8.0-open-proof"
+        },
+        {
+          "book_key": "a-place-out-of-the-rain",
+          "bytes": 121452530,
+          "deliverable_records": [
+            {
+              "at": "2026-12-16",
+              "deliverable_id": "a-place-out-of-the-rain-picture-book",
+              "kind": "book",
+              "latest_verdict": null,
+              "made_with": [
+                {
+                  "concern": "Base model weights permit commercial use; check any added LoRA or adapter license.",
+                  "license": "Apache-2.0 (FLUX.2 [klein] 4B weights); verify any adapter terms separately",
+                  "name": "flux-2-klein-4b via local image-tools-ai",
+                  "use": "interior illustration and cover art generation"
+                },
+                {
+                  "license": "Vrooli internal software",
+                  "name": "Book Studio package engine (Python, Chromium, packages/book-interiors)",
+                  "use": "typesetting, print PDF, EPUB packaging, composition and proof audit"
+                },
+                {
+                  "license": "SIL Open Font License",
+                  "name": "Embedded SIL OFL fonts",
+                  "use": "book typography"
+                }
+              ],
+              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.9.0-open-proof/manifest.json",
+              "manifest_sha256": "9f109f1d94b65ded1a821c5cdfaab91f6f8ce444ba5b429fadb8a1339db94281",
+              "partner_summary": "A 32-page illustrated picture book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
+              "parts": [
+                {
+                  "bytes": 38403123,
+                  "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/interior.epub",
+                  "role": "epub",
+                  "sha256": "7c61ffa8dc5da6502bee3da886605b47691d92c090c332726b103698ab9fa2b0"
+                },
+                {
+                  "bytes": 28369,
+                  "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/source.json",
+                  "role": "source",
+                  "sha256": "667d0c37aaf6fae4b3b27afa9ff1c8aeccd631801197ae34e72285b6dcdb5f64"
+                },
+                {
+                  "bytes": 10313,
+                  "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/proof-audit.json",
+                  "role": "proof-audit",
+                  "sha256": "ac7b05d92056c449f25b1e7c0108acb9870de003eca490375a57a58d48c0ddd3"
+                },
+                {
+                  "bytes": 1376,
+                  "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/BOOK-PROOF.md",
+                  "role": "book-proof",
+                  "sha256": "5de2b9b89a3cf68ea15e6c4991509cb31977fb649d6548de2c936408526f7143"
+                },
+                {
+                  "bytes": 14491,
+                  "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/scene-provenance.json",
+                  "role": "scene-provenance",
+                  "sha256": "b72fa9f2446f43be4bafd3394448a2ad2539267833e8a6b197b0df6d43411eae"
+                },
+                {
+                  "bytes": 147,
+                  "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/epubcheck.txt",
+                  "role": "epubcheck",
+                  "sha256": "a0ccb9442db4808c4a4f1d51310a27603a09f8c0b0a35c49073cc63fb18fcb86"
+                },
+                {
+                  "bytes": 1908887,
+                  "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/covers/v1-cut-paper-collage-cover.pdf",
+                  "role": "cover-cut-paper-collage-cover",
+                  "sha256": "0b72614b80ca758d3e21244d352221098e32d2d790a6d9596f9d3e82f9e2aa2a"
+                },
+                {
+                  "bytes": 1978382,
+                  "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/covers/v2-gouache-storybook-cover.pdf",
+                  "role": "cover-gouache-storybook-cover",
+                  "sha256": "2e5ff49f4cc3c36e59f8c8a87bf6752265295b913fa6341ffa98fa6c29af991d"
+                },
+                {
+                  "bytes": 1632438,
+                  "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/covers/v3-paper-cut-childrens-cover.pdf",
+                  "role": "cover-paper-cut-childrens-cover",
+                  "sha256": "adad892bd1c2861c8135680db5d8b31d71a4071d52f9240c39f52863bc7475d2"
+                }
+              ],
+              "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/interior.pdf",
+              "production_ready": false,
+              "review_requested": true,
+              "review_state": "unreviewed",
+              "summary": "Complete 32-page illustrated picture book proof, 12 unique generated scenes with 3 cover directions, interior PDF/EPUB and a passed Book Studio proof audit.",
+              "title": "A Place Out of the Rain \u00b7 Picture book proof",
+              "verdicts": [],
+              "version": "v0.9.0-open-proof",
+              "weekly_outcome": {
+                "summary": "Complete 32-page illustrated picture book proof, 3 cover directions and a passed Book Studio audit; review ratings remain open.",
+                "title": "A Place Out of the Rain \u00b7 Whole-book proof v0.9.0-open-proof"
+              }
+            }
+          ],
+          "edition_id": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3",
+          "file_count": 33,
+          "file_hashes": {
+            "BOOK-PROOF.md": "5de2b9b89a3cf68ea15e6c4991509cb31977fb649d6548de2c936408526f7143",
+            "assets/illustrations/rain-collage-ai/scene-1.jpg": "1aaf56c754df3865e1f4785d25411d4cc479e757553ff6a623a8f73ff6d33757",
+            "assets/illustrations/rain-collage-ai/scene-10.jpg": "2dd58e546b0181ed72a4e097d85be6a2e9858746fede584aa0cc1ea65e6fc2b0",
+            "assets/illustrations/rain-collage-ai/scene-11.jpg": "5435fa565df4287b018f8a868e0e1c2b7863c09b92221fca0d908f332aeafbfd",
+            "assets/illustrations/rain-collage-ai/scene-12.jpg": "eaa0cef393aaeaf12f36dc2b217c44ecce74d5670fa013c23887b58e27f286c1",
+            "assets/illustrations/rain-collage-ai/scene-2.jpg": "a3396065015f05f075fc98d9d5d75d983e8feb632fa2c92ef6f7b6916b8a3909",
+            "assets/illustrations/rain-collage-ai/scene-3.jpg": "35aa32016450ebb96fd670ac878fbcd98ba4116eb33d1b06d239759c984410ed",
+            "assets/illustrations/rain-collage-ai/scene-4.jpg": "a5801768b92a3e7bf602865fc81caaad732de51b8d44b99b72029cb373bc1ca9",
+            "assets/illustrations/rain-collage-ai/scene-5.jpg": "6984beafca7c82822a9a31d29ac0c443a68c77a48865cec51081c234e9e861f6",
+            "assets/illustrations/rain-collage-ai/scene-6.jpg": "013dc36116ca0af5964c4f1edbb5d8c476f82c6a76056d916b01ab8427c3f513",
+            "assets/illustrations/rain-collage-ai/scene-7.jpg": "99f1be18f39b8a5234fbf65dfb8ec45a04613dce8646f1a415ba06d3909ee647",
+            "assets/illustrations/rain-collage-ai/scene-8.jpg": "af4d8a900212ec8004d7fda25dde39291dc01c11a5fea8ae368f203ec684cf10",
+            "assets/illustrations/rain-collage-ai/scene-9.jpg": "0e6521a41ac17cecb8d9cdab5cfc92f8d6826c72f28d177a963cebe0c32b4a0d",
+            "cover-directions/rain-open-v1-cut-paper-collage-cover.json": "3405dfb70aea25a2477a087ba0bfc3490db6375d582fe0434fa1d249d5354111",
+            "cover-directions/rain-open-v2-gouache-storybook-cover.json": "c3f05f96499591aa2be56c3a121b97e78042e3d3d2e432396e88a79972f3c0c3",
+            "cover-directions/rain-open-v3-paper-cut-childrens-cover.json": "032682f7d1f6052f43341747b103efad35f44fb20bd471d585dd5d98ba507631",
+            "covers/v1-cut-paper-collage-cover.pdf": "0b72614b80ca758d3e21244d352221098e32d2d790a6d9596f9d3e82f9e2aa2a",
+            "covers/v1-cut-paper-collage-cover.receipt.json": "1d5f954b57171e8dca5aeaf36067e5012f6fbe447c957af9163ed16ecb19ac74",
+            "covers/v2-gouache-storybook-cover.pdf": "2e5ff49f4cc3c36e59f8c8a87bf6752265295b913fa6341ffa98fa6c29af991d",
+            "covers/v2-gouache-storybook-cover.receipt.json": "df4e605e81d7b0b57489442e66e1accf5a26c284ea9c52ddeb62cb7832043575",
+            "covers/v3-paper-cut-childrens-cover.pdf": "adad892bd1c2861c8135680db5d8b31d71a4071d52f9240c39f52863bc7475d2",
+            "covers/v3-paper-cut-childrens-cover.receipt.json": "25235b7979dceb170dc39c17ff1a64b6ef0f76297e30ee2aa11638ae66ecb2e2",
+            "epubcheck.txt": "a0ccb9442db4808c4a4f1d51310a27603a09f8c0b0a35c49073cc63fb18fcb86",
+            "guidance.json": "4ae1607cdd6e55bafaaddfe72859ffa35f1568506b050df408e4cff331049e97",
+            "interior.epub": "7c61ffa8dc5da6502bee3da886605b47691d92c090c332726b103698ab9fa2b0",
+            "interior.html": "bce80ed3c8bcc66a7f687f44cfd4cbd5eca096590fd27c82bf336617fb38a3be",
+            "interior.pdf": "317388f4beafe37c300343c725de97d88016f037b3faefb446070d953ce16c49",
+            "package-manifest.json": "3fdd2fd4dc1790d5087af165efd334c7257e1abe201894954b961efebbc76e68",
+            "page-map.json": "68419435b2874d60e122f5f8437e48983062903378b6ed7f0161acf4728fd79c",
+            "proof-audit.json": "ac7b05d92056c449f25b1e7c0108acb9870de003eca490375a57a58d48c0ddd3",
+            "scene-provenance.json": "b72fa9f2446f43be4bafd3394448a2ad2539267833e8a6b197b0df6d43411eae",
+            "source.json": "667d0c37aaf6fae4b3b27afa9ff1c8aeccd631801197ae34e72285b6dcdb5f64",
+            "template-plan.json": "2ec98997cadcc8bc49ca730d90c878ebf6e21cebd38d4956d6d96de667caf57a"
+          },
+          "files": [
+            "BOOK-PROOF.md",
+            "assets/illustrations/rain-collage-ai/scene-1.jpg",
+            "assets/illustrations/rain-collage-ai/scene-10.jpg",
+            "assets/illustrations/rain-collage-ai/scene-11.jpg",
+            "assets/illustrations/rain-collage-ai/scene-12.jpg",
+            "assets/illustrations/rain-collage-ai/scene-2.jpg",
+            "assets/illustrations/rain-collage-ai/scene-3.jpg",
+            "assets/illustrations/rain-collage-ai/scene-4.jpg",
+            "assets/illustrations/rain-collage-ai/scene-5.jpg",
+            "assets/illustrations/rain-collage-ai/scene-6.jpg",
+            "assets/illustrations/rain-collage-ai/scene-7.jpg",
+            "assets/illustrations/rain-collage-ai/scene-8.jpg",
+            "assets/illustrations/rain-collage-ai/scene-9.jpg",
+            "cover-directions/rain-open-v1-cut-paper-collage-cover.json",
+            "cover-directions/rain-open-v2-gouache-storybook-cover.json",
+            "cover-directions/rain-open-v3-paper-cut-childrens-cover.json",
+            "covers/v1-cut-paper-collage-cover.pdf",
+            "covers/v1-cut-paper-collage-cover.receipt.json",
+            "covers/v2-gouache-storybook-cover.pdf",
+            "covers/v2-gouache-storybook-cover.receipt.json",
+            "covers/v3-paper-cut-childrens-cover.pdf",
+            "covers/v3-paper-cut-childrens-cover.receipt.json",
+            "epubcheck.txt",
+            "guidance.json",
+            "interior.epub",
+            "interior.html",
+            "interior.pdf",
+            "package-manifest.json",
+            "page-map.json",
+            "proof-audit.json",
+            "scene-provenance.json",
+            "source.json",
+            "template-plan.json"
+          ],
+          "formats": [
+            "epub",
+            "html",
+            "jpg",
+            "json",
+            "md",
+            "pdf",
+            "txt"
+          ],
+          "kind": "editable",
+          "label": "a-place-out-of-the-rain",
+          "pages": 32,
+          "primary_deliverable": {
+            "at": "2026-12-16",
+            "deliverable_id": "a-place-out-of-the-rain-picture-book",
+            "kind": "book",
+            "latest_verdict": null,
+            "made_with": [
+              {
+                "concern": "Base model weights permit commercial use; check any added LoRA or adapter license.",
+                "license": "Apache-2.0 (FLUX.2 [klein] 4B weights); verify any adapter terms separately",
+                "name": "flux-2-klein-4b via local image-tools-ai",
+                "use": "interior illustration and cover art generation"
+              },
+              {
+                "license": "Vrooli internal software",
+                "name": "Book Studio package engine (Python, Chromium, packages/book-interiors)",
+                "use": "typesetting, print PDF, EPUB packaging, composition and proof audit"
+              },
+              {
+                "license": "SIL Open Font License",
+                "name": "Embedded SIL OFL fonts",
+                "use": "book typography"
+              }
+            ],
+            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.9.0-open-proof/manifest.json",
+            "manifest_sha256": "9f109f1d94b65ded1a821c5cdfaab91f6f8ce444ba5b429fadb8a1339db94281",
+            "partner_summary": "A 32-page illustrated picture book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
+            "parts": [
+              {
+                "bytes": 38403123,
+                "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/interior.epub",
+                "role": "epub",
+                "sha256": "7c61ffa8dc5da6502bee3da886605b47691d92c090c332726b103698ab9fa2b0"
+              },
+              {
+                "bytes": 28369,
+                "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/source.json",
+                "role": "source",
+                "sha256": "667d0c37aaf6fae4b3b27afa9ff1c8aeccd631801197ae34e72285b6dcdb5f64"
+              },
+              {
+                "bytes": 10313,
+                "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/proof-audit.json",
+                "role": "proof-audit",
+                "sha256": "ac7b05d92056c449f25b1e7c0108acb9870de003eca490375a57a58d48c0ddd3"
+              },
+              {
+                "bytes": 1376,
+                "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/BOOK-PROOF.md",
+                "role": "book-proof",
+                "sha256": "5de2b9b89a3cf68ea15e6c4991509cb31977fb649d6548de2c936408526f7143"
+              },
+              {
+                "bytes": 14491,
+                "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/scene-provenance.json",
+                "role": "scene-provenance",
+                "sha256": "b72fa9f2446f43be4bafd3394448a2ad2539267833e8a6b197b0df6d43411eae"
+              },
+              {
+                "bytes": 147,
+                "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/epubcheck.txt",
+                "role": "epubcheck",
+                "sha256": "a0ccb9442db4808c4a4f1d51310a27603a09f8c0b0a35c49073cc63fb18fcb86"
+              },
+              {
+                "bytes": 1908887,
+                "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/covers/v1-cut-paper-collage-cover.pdf",
+                "role": "cover-cut-paper-collage-cover",
+                "sha256": "0b72614b80ca758d3e21244d352221098e32d2d790a6d9596f9d3e82f9e2aa2a"
+              },
+              {
+                "bytes": 1978382,
+                "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/covers/v2-gouache-storybook-cover.pdf",
+                "role": "cover-gouache-storybook-cover",
+                "sha256": "2e5ff49f4cc3c36e59f8c8a87bf6752265295b913fa6341ffa98fa6c29af991d"
+              },
+              {
+                "bytes": 1632438,
+                "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/covers/v3-paper-cut-childrens-cover.pdf",
+                "role": "cover-paper-cut-childrens-cover",
+                "sha256": "adad892bd1c2861c8135680db5d8b31d71a4071d52f9240c39f52863bc7475d2"
+              }
+            ],
+            "path": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3/interior.pdf",
+            "production_ready": false,
+            "review_requested": true,
+            "review_state": "unreviewed",
+            "summary": "Complete 32-page illustrated picture book proof, 12 unique generated scenes with 3 cover directions, interior PDF/EPUB and a passed Book Studio proof audit.",
+            "title": "A Place Out of the Rain \u00b7 Picture book proof",
+            "verdicts": [],
+            "version": "v0.9.0-open-proof",
+            "weekly_outcome": {
+              "summary": "Complete 32-page illustrated picture book proof, 3 cover directions and a passed Book Studio audit; review ratings remain open.",
+              "title": "A Place Out of the Rain \u00b7 Whole-book proof v0.9.0-open-proof"
+            }
+          },
+          "production_ready": false,
+          "quality": {
+            "audit_passed": true,
+            "models": [
+              "flux-2-klein-4b"
+            ],
+            "open_blockers": 0,
+            "open_finding_ids": [],
+            "open_findings": 0,
+            "posture": "open",
+            "routes": [
+              "image-tools-ai"
+            ],
+            "snapshot_id": "b0080b4713cd33f170f4cd658d42dce443f0a0f6e5325ae288a7a63342869581",
+            "template_id": "picture-book",
+            "unknown_count": 1
+          },
+          "review_state": "unreviewed",
+          "schema": "book-studio.version-manifest.v1",
+          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3",
+          "title": "A Place Out of the Rain",
+          "version": "0.9.0-open-proof"
         }
       ],
       "key": "a-place-out-of-the-rain",
-      "latest_edition_id": "84551fee65dfb33007096e47d1f0313e8084ef52fa5a34fec9848d1c14fbd87d",
-      "latest_version": "0.7.0-open-proof",
+      "latest_edition_id": "4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3",
+      "latest_version": "0.9.0-open-proof",
       "partial_material": [
         {
           "bytes": 3158313,
@@ -2265,6 +2869,27 @@
           "kind": "cover",
           "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain/v6-midcentury-modern-cover.png",
           "relative": "assets/covers/rain/v6-midcentury-modern-cover.png"
+        },
+        {
+          "bytes": 8847340,
+          "group": "rain-open",
+          "kind": "cover",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v1-cut-paper-collage-cover.png",
+          "relative": "assets/covers/rain-open/v1-cut-paper-collage-cover.png"
+        },
+        {
+          "bytes": 8301999,
+          "group": "rain-open",
+          "kind": "cover",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v2-gouache-storybook-cover.png",
+          "relative": "assets/covers/rain-open/v2-gouache-storybook-cover.png"
+        },
+        {
+          "bytes": 6744329,
+          "group": "rain-open",
+          "kind": "cover",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v3-paper-cut-childrens-cover.png",
+          "relative": "assets/covers/rain-open/v3-paper-cut-childrens-cover.png"
         },
         {
           "bytes": 31685,
@@ -2391,6 +3016,174 @@
           "kind": "illustration",
           "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-9.jpg",
           "relative": "assets/illustrations/rain/scene-9.jpg"
+        },
+        {
+          "bytes": 736309,
+          "group": "rain-collage",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-1.png",
+          "relative": "assets/illustrations/rain-collage/scene-1.png"
+        },
+        {
+          "bytes": 811404,
+          "group": "rain-collage",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-10.png",
+          "relative": "assets/illustrations/rain-collage/scene-10.png"
+        },
+        {
+          "bytes": 420131,
+          "group": "rain-collage",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-11.png",
+          "relative": "assets/illustrations/rain-collage/scene-11.png"
+        },
+        {
+          "bytes": 439310,
+          "group": "rain-collage",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-12.png",
+          "relative": "assets/illustrations/rain-collage/scene-12.png"
+        },
+        {
+          "bytes": 719969,
+          "group": "rain-collage",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-2.png",
+          "relative": "assets/illustrations/rain-collage/scene-2.png"
+        },
+        {
+          "bytes": 505056,
+          "group": "rain-collage",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-3.png",
+          "relative": "assets/illustrations/rain-collage/scene-3.png"
+        },
+        {
+          "bytes": 704161,
+          "group": "rain-collage",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-4.png",
+          "relative": "assets/illustrations/rain-collage/scene-4.png"
+        },
+        {
+          "bytes": 514189,
+          "group": "rain-collage",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-5.png",
+          "relative": "assets/illustrations/rain-collage/scene-5.png"
+        },
+        {
+          "bytes": 410384,
+          "group": "rain-collage",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-6.png",
+          "relative": "assets/illustrations/rain-collage/scene-6.png"
+        },
+        {
+          "bytes": 481460,
+          "group": "rain-collage",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-7.png",
+          "relative": "assets/illustrations/rain-collage/scene-7.png"
+        },
+        {
+          "bytes": 426431,
+          "group": "rain-collage",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-8.png",
+          "relative": "assets/illustrations/rain-collage/scene-8.png"
+        },
+        {
+          "bytes": 397019,
+          "group": "rain-collage",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-9.png",
+          "relative": "assets/illustrations/rain-collage/scene-9.png"
+        },
+        {
+          "bytes": 3578750,
+          "group": "rain-collage-ai",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-1.jpg",
+          "relative": "assets/illustrations/rain-collage-ai/scene-1.jpg"
+        },
+        {
+          "bytes": 3379520,
+          "group": "rain-collage-ai",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-10.jpg",
+          "relative": "assets/illustrations/rain-collage-ai/scene-10.jpg"
+        },
+        {
+          "bytes": 3102664,
+          "group": "rain-collage-ai",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-11.jpg",
+          "relative": "assets/illustrations/rain-collage-ai/scene-11.jpg"
+        },
+        {
+          "bytes": 2049341,
+          "group": "rain-collage-ai",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-12.jpg",
+          "relative": "assets/illustrations/rain-collage-ai/scene-12.jpg"
+        },
+        {
+          "bytes": 3017972,
+          "group": "rain-collage-ai",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-2.jpg",
+          "relative": "assets/illustrations/rain-collage-ai/scene-2.jpg"
+        },
+        {
+          "bytes": 3494613,
+          "group": "rain-collage-ai",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-3.jpg",
+          "relative": "assets/illustrations/rain-collage-ai/scene-3.jpg"
+        },
+        {
+          "bytes": 3899246,
+          "group": "rain-collage-ai",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-4.jpg",
+          "relative": "assets/illustrations/rain-collage-ai/scene-4.jpg"
+        },
+        {
+          "bytes": 2872602,
+          "group": "rain-collage-ai",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-5.jpg",
+          "relative": "assets/illustrations/rain-collage-ai/scene-5.jpg"
+        },
+        {
+          "bytes": 2714728,
+          "group": "rain-collage-ai",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-6.jpg",
+          "relative": "assets/illustrations/rain-collage-ai/scene-6.jpg"
+        },
+        {
+          "bytes": 3835287,
+          "group": "rain-collage-ai",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-7.jpg",
+          "relative": "assets/illustrations/rain-collage-ai/scene-7.jpg"
+        },
+        {
+          "bytes": 2529844,
+          "group": "rain-collage-ai",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-8.jpg",
+          "relative": "assets/illustrations/rain-collage-ai/scene-8.jpg"
+        },
+        {
+          "bytes": 2840061,
+          "group": "rain-collage-ai",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-9.jpg",
+          "relative": "assets/illustrations/rain-collage-ai/scene-9.jpg"
         }
       ],
       "production_ready": false,
@@ -2403,7 +3196,7 @@
           "open",
           "unrecorded"
         ],
-        "snapshots": 11
+        "snapshots": 13
       },
       "ratings": [
         {
@@ -6421,11 +7214,615 @@
           "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/831ef88bb4774a9a6f642bbd61e567202219d481b393623f62321a7c9e1d2c7d",
           "title": "A Place Out of the Rain Board Book",
           "version": "0.2.0-generated-proof"
+        },
+        {
+          "book_key": "a-place-out-of-the-rain-board-book",
+          "bytes": 118536381,
+          "deliverable_records": [
+            {
+              "at": "2026-12-16",
+              "deliverable_id": "a-place-out-of-the-rain-board-book",
+              "kind": "book",
+              "latest_verdict": null,
+              "made_with": [
+                {
+                  "concern": "Base model weights permit commercial use; check any added LoRA or adapter license.",
+                  "license": "Apache-2.0 (FLUX.2 [klein] 4B weights); verify any adapter terms separately",
+                  "name": "flux-2-klein-4b via local image-tools-ai",
+                  "use": "interior illustration and cover art generation"
+                },
+                {
+                  "license": "Vrooli internal software",
+                  "name": "Book Studio package engine (Python, Chromium, packages/book-interiors)",
+                  "use": "typesetting, print PDF, EPUB packaging, composition and proof audit"
+                },
+                {
+                  "license": "SIL Open Font License",
+                  "name": "Embedded SIL OFL fonts",
+                  "use": "book typography"
+                }
+              ],
+              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.3.0-open-proof/manifest.json",
+              "manifest_sha256": "8e7e880cc5a13692972193e82e8168fecd67cb01dea823bcbfc440f4b012d45e",
+              "partner_summary": "A 28-page board book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
+              "parts": [
+                {
+                  "bytes": 38144997,
+                  "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/interior.epub",
+                  "role": "epub",
+                  "sha256": "6e0a9ef8bd0b576dfe04aaac9e1394dfe58e062ebcffbc7e468507b2c3119269"
+                },
+                {
+                  "bytes": 28305,
+                  "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/source.json",
+                  "role": "source",
+                  "sha256": "a435ea109f4730fc243d4c7b9b0cb4381e28bbd7bfceab2bf9d97314c3a3188e"
+                },
+                {
+                  "bytes": 9536,
+                  "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/proof-audit.json",
+                  "role": "proof-audit",
+                  "sha256": "5f6f7bc980b3f9c03f5910b1d7cc93e02f788072d6a5274181294f09a82ef5a5"
+                },
+                {
+                  "bytes": 1329,
+                  "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/BOOK-PROOF.md",
+                  "role": "book-proof",
+                  "sha256": "03b3f2b6a5d0f29749d3acd848b6a50940e9f64344446e05bc9682572f529444"
+                },
+                {
+                  "bytes": 15019,
+                  "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/scene-provenance.json",
+                  "role": "scene-provenance",
+                  "sha256": "0641b2cb6afa5e11ad0217d721a3dad58ac2d04cadeed6d10d54830d45723898"
+                },
+                {
+                  "bytes": 147,
+                  "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/epubcheck.txt",
+                  "role": "epubcheck",
+                  "sha256": "a0ccb9442db4808c4a4f1d51310a27603a09f8c0b0a35c49073cc63fb18fcb86"
+                },
+                {
+                  "bytes": 1234220,
+                  "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/covers/v1-cut-paper-collage-cover.pdf",
+                  "role": "cover-cut-paper-collage-cover",
+                  "sha256": "6ad227e841578ae1bc2ba286bbad2391e23b48869863d1456114ba9249626b00"
+                },
+                {
+                  "bytes": 1291193,
+                  "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/covers/v2-gouache-storybook-cover.pdf",
+                  "role": "cover-gouache-storybook-cover",
+                  "sha256": "53c4dacfac16591de1372a69ae37bd0132f707030a98d180d4ba2c8d6a1cca3f"
+                },
+                {
+                  "bytes": 1031892,
+                  "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/covers/v3-paper-cut-childrens-cover.pdf",
+                  "role": "cover-paper-cut-childrens-cover",
+                  "sha256": "67f01e06c4d1879cfbf59326025eb63de0b519b901e2c162dce71c51e67d1a81"
+                }
+              ],
+              "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/interior.pdf",
+              "production_ready": false,
+              "review_requested": true,
+              "review_state": "unreviewed",
+              "summary": "Complete 28-page board book proof, 12 unique generated scenes with 3 cover directions, interior PDF/EPUB and a passed Book Studio proof audit.",
+              "title": "A Place Out of the Rain \u00b7 Board book proof",
+              "verdicts": [],
+              "version": "v0.3.0-open-proof",
+              "weekly_outcome": {
+                "summary": "Complete 28-page board book proof, 3 cover directions and a passed Book Studio audit; review ratings remain open.",
+                "title": "A Place Out of the Rain \u00b7 Whole-book proof v0.3.0-open-proof"
+              }
+            }
+          ],
+          "edition_id": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3",
+          "file_count": 33,
+          "file_hashes": {
+            "BOOK-PROOF.md": "03b3f2b6a5d0f29749d3acd848b6a50940e9f64344446e05bc9682572f529444",
+            "assets/illustrations/rain-collage-ai/scene-1.jpg": "1aaf56c754df3865e1f4785d25411d4cc479e757553ff6a623a8f73ff6d33757",
+            "assets/illustrations/rain-collage-ai/scene-10.jpg": "2dd58e546b0181ed72a4e097d85be6a2e9858746fede584aa0cc1ea65e6fc2b0",
+            "assets/illustrations/rain-collage-ai/scene-11.jpg": "5435fa565df4287b018f8a868e0e1c2b7863c09b92221fca0d908f332aeafbfd",
+            "assets/illustrations/rain-collage-ai/scene-12.jpg": "eaa0cef393aaeaf12f36dc2b217c44ecce74d5670fa013c23887b58e27f286c1",
+            "assets/illustrations/rain-collage-ai/scene-2.jpg": "a3396065015f05f075fc98d9d5d75d983e8feb632fa2c92ef6f7b6916b8a3909",
+            "assets/illustrations/rain-collage-ai/scene-3.jpg": "35aa32016450ebb96fd670ac878fbcd98ba4116eb33d1b06d239759c984410ed",
+            "assets/illustrations/rain-collage-ai/scene-4.jpg": "a5801768b92a3e7bf602865fc81caaad732de51b8d44b99b72029cb373bc1ca9",
+            "assets/illustrations/rain-collage-ai/scene-5.jpg": "6984beafca7c82822a9a31d29ac0c443a68c77a48865cec51081c234e9e861f6",
+            "assets/illustrations/rain-collage-ai/scene-6.jpg": "013dc36116ca0af5964c4f1edbb5d8c476f82c6a76056d916b01ab8427c3f513",
+            "assets/illustrations/rain-collage-ai/scene-7.jpg": "99f1be18f39b8a5234fbf65dfb8ec45a04613dce8646f1a415ba06d3909ee647",
+            "assets/illustrations/rain-collage-ai/scene-8.jpg": "af4d8a900212ec8004d7fda25dde39291dc01c11a5fea8ae368f203ec684cf10",
+            "assets/illustrations/rain-collage-ai/scene-9.jpg": "0e6521a41ac17cecb8d9cdab5cfc92f8d6826c72f28d177a963cebe0c32b4a0d",
+            "cover-directions/board-open-v1-cut-paper-collage-cover.json": "53fa500afa9ff1e5d1df147dd9f380eb78b3f947c7b301135cef4499eeb2f87b",
+            "cover-directions/board-open-v2-gouache-storybook-cover.json": "b1dd10a396f178846dbdb19098cee2d1b987228540a154f4b62f73752c2d698b",
+            "cover-directions/board-open-v3-paper-cut-childrens-cover.json": "ad6fa0f490775ba2b8921a546f3e9c61cfbe6720d921f4410e0c3cbbd7995789",
+            "covers/v1-cut-paper-collage-cover.pdf": "6ad227e841578ae1bc2ba286bbad2391e23b48869863d1456114ba9249626b00",
+            "covers/v1-cut-paper-collage-cover.receipt.json": "d4ff46b02053fab8bdc2290b9a2016599179b3d29e5b99f636cb8bd67de5880c",
+            "covers/v2-gouache-storybook-cover.pdf": "53c4dacfac16591de1372a69ae37bd0132f707030a98d180d4ba2c8d6a1cca3f",
+            "covers/v2-gouache-storybook-cover.receipt.json": "da6c293e7bd0b2b285abc496280ca2b0300f4640137611a224ffad7eb4ee2670",
+            "covers/v3-paper-cut-childrens-cover.pdf": "67f01e06c4d1879cfbf59326025eb63de0b519b901e2c162dce71c51e67d1a81",
+            "covers/v3-paper-cut-childrens-cover.receipt.json": "dc117a4ac5cdebc6e3bc691c809bcb5189f9ca5b182f0a67653fd11bf998bb84",
+            "epubcheck.txt": "a0ccb9442db4808c4a4f1d51310a27603a09f8c0b0a35c49073cc63fb18fcb86",
+            "guidance.json": "dd28a958c69faef32ddc5cdbb889bbda7d88efd373426f9d2b638484b2ce2243",
+            "interior.epub": "6e0a9ef8bd0b576dfe04aaac9e1394dfe58e062ebcffbc7e468507b2c3119269",
+            "interior.html": "589092563150aa1e8e3f51e9efb472446024f9c3c21527ef6a704b59d31ded52",
+            "interior.pdf": "72c7b12890258325af97f39a559a2a863094435f0437821e53452618eac01764",
+            "package-manifest.json": "dcb03c619091cf3d7750c2ce8962a249b5ca2be07ccf55d3e0957e2d193103ac",
+            "page-map.json": "515bbcc66974dc75d7953b3eb462c7c1724f6274b35ead1e0393be4ca40db7d1",
+            "proof-audit.json": "5f6f7bc980b3f9c03f5910b1d7cc93e02f788072d6a5274181294f09a82ef5a5",
+            "scene-provenance.json": "0641b2cb6afa5e11ad0217d721a3dad58ac2d04cadeed6d10d54830d45723898",
+            "source.json": "a435ea109f4730fc243d4c7b9b0cb4381e28bbd7bfceab2bf9d97314c3a3188e",
+            "template-plan.json": "83dd3b9525499efbf381f14050340175acc39c053218590918c6ae358ed3a062"
+          },
+          "files": [
+            "BOOK-PROOF.md",
+            "assets/illustrations/rain-collage-ai/scene-1.jpg",
+            "assets/illustrations/rain-collage-ai/scene-10.jpg",
+            "assets/illustrations/rain-collage-ai/scene-11.jpg",
+            "assets/illustrations/rain-collage-ai/scene-12.jpg",
+            "assets/illustrations/rain-collage-ai/scene-2.jpg",
+            "assets/illustrations/rain-collage-ai/scene-3.jpg",
+            "assets/illustrations/rain-collage-ai/scene-4.jpg",
+            "assets/illustrations/rain-collage-ai/scene-5.jpg",
+            "assets/illustrations/rain-collage-ai/scene-6.jpg",
+            "assets/illustrations/rain-collage-ai/scene-7.jpg",
+            "assets/illustrations/rain-collage-ai/scene-8.jpg",
+            "assets/illustrations/rain-collage-ai/scene-9.jpg",
+            "cover-directions/board-open-v1-cut-paper-collage-cover.json",
+            "cover-directions/board-open-v2-gouache-storybook-cover.json",
+            "cover-directions/board-open-v3-paper-cut-childrens-cover.json",
+            "covers/v1-cut-paper-collage-cover.pdf",
+            "covers/v1-cut-paper-collage-cover.receipt.json",
+            "covers/v2-gouache-storybook-cover.pdf",
+            "covers/v2-gouache-storybook-cover.receipt.json",
+            "covers/v3-paper-cut-childrens-cover.pdf",
+            "covers/v3-paper-cut-childrens-cover.receipt.json",
+            "epubcheck.txt",
+            "guidance.json",
+            "interior.epub",
+            "interior.html",
+            "interior.pdf",
+            "package-manifest.json",
+            "page-map.json",
+            "proof-audit.json",
+            "scene-provenance.json",
+            "source.json",
+            "template-plan.json"
+          ],
+          "formats": [
+            "epub",
+            "html",
+            "jpg",
+            "json",
+            "md",
+            "pdf",
+            "txt"
+          ],
+          "kind": "editable",
+          "label": "a-place-out-of-the-rain-board-book",
+          "pages": 28,
+          "primary_deliverable": {
+            "at": "2026-12-16",
+            "deliverable_id": "a-place-out-of-the-rain-board-book",
+            "kind": "book",
+            "latest_verdict": null,
+            "made_with": [
+              {
+                "concern": "Base model weights permit commercial use; check any added LoRA or adapter license.",
+                "license": "Apache-2.0 (FLUX.2 [klein] 4B weights); verify any adapter terms separately",
+                "name": "flux-2-klein-4b via local image-tools-ai",
+                "use": "interior illustration and cover art generation"
+              },
+              {
+                "license": "Vrooli internal software",
+                "name": "Book Studio package engine (Python, Chromium, packages/book-interiors)",
+                "use": "typesetting, print PDF, EPUB packaging, composition and proof audit"
+              },
+              {
+                "license": "SIL Open Font License",
+                "name": "Embedded SIL OFL fonts",
+                "use": "book typography"
+              }
+            ],
+            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.3.0-open-proof/manifest.json",
+            "manifest_sha256": "8e7e880cc5a13692972193e82e8168fecd67cb01dea823bcbfc440f4b012d45e",
+            "partner_summary": "A 28-page board book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
+            "parts": [
+              {
+                "bytes": 38144997,
+                "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/interior.epub",
+                "role": "epub",
+                "sha256": "6e0a9ef8bd0b576dfe04aaac9e1394dfe58e062ebcffbc7e468507b2c3119269"
+              },
+              {
+                "bytes": 28305,
+                "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/source.json",
+                "role": "source",
+                "sha256": "a435ea109f4730fc243d4c7b9b0cb4381e28bbd7bfceab2bf9d97314c3a3188e"
+              },
+              {
+                "bytes": 9536,
+                "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/proof-audit.json",
+                "role": "proof-audit",
+                "sha256": "5f6f7bc980b3f9c03f5910b1d7cc93e02f788072d6a5274181294f09a82ef5a5"
+              },
+              {
+                "bytes": 1329,
+                "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/BOOK-PROOF.md",
+                "role": "book-proof",
+                "sha256": "03b3f2b6a5d0f29749d3acd848b6a50940e9f64344446e05bc9682572f529444"
+              },
+              {
+                "bytes": 15019,
+                "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/scene-provenance.json",
+                "role": "scene-provenance",
+                "sha256": "0641b2cb6afa5e11ad0217d721a3dad58ac2d04cadeed6d10d54830d45723898"
+              },
+              {
+                "bytes": 147,
+                "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/epubcheck.txt",
+                "role": "epubcheck",
+                "sha256": "a0ccb9442db4808c4a4f1d51310a27603a09f8c0b0a35c49073cc63fb18fcb86"
+              },
+              {
+                "bytes": 1234220,
+                "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/covers/v1-cut-paper-collage-cover.pdf",
+                "role": "cover-cut-paper-collage-cover",
+                "sha256": "6ad227e841578ae1bc2ba286bbad2391e23b48869863d1456114ba9249626b00"
+              },
+              {
+                "bytes": 1291193,
+                "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/covers/v2-gouache-storybook-cover.pdf",
+                "role": "cover-gouache-storybook-cover",
+                "sha256": "53c4dacfac16591de1372a69ae37bd0132f707030a98d180d4ba2c8d6a1cca3f"
+              },
+              {
+                "bytes": 1031892,
+                "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/covers/v3-paper-cut-childrens-cover.pdf",
+                "role": "cover-paper-cut-childrens-cover",
+                "sha256": "67f01e06c4d1879cfbf59326025eb63de0b519b901e2c162dce71c51e67d1a81"
+              }
+            ],
+            "path": "7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3/interior.pdf",
+            "production_ready": false,
+            "review_requested": true,
+            "review_state": "unreviewed",
+            "summary": "Complete 28-page board book proof, 12 unique generated scenes with 3 cover directions, interior PDF/EPUB and a passed Book Studio proof audit.",
+            "title": "A Place Out of the Rain \u00b7 Board book proof",
+            "verdicts": [],
+            "version": "v0.3.0-open-proof",
+            "weekly_outcome": {
+              "summary": "Complete 28-page board book proof, 3 cover directions and a passed Book Studio audit; review ratings remain open.",
+              "title": "A Place Out of the Rain \u00b7 Whole-book proof v0.3.0-open-proof"
+            }
+          },
+          "production_ready": false,
+          "quality": {
+            "audit_passed": true,
+            "models": [
+              "flux-2-klein-4b"
+            ],
+            "open_blockers": 0,
+            "open_finding_ids": [],
+            "open_findings": 0,
+            "posture": "open",
+            "routes": [
+              "image-tools-ai"
+            ],
+            "snapshot_id": "a830704e0169c554b4a7319292b367be61a22782ed4b17fd3d311898f34ca0f5",
+            "template_id": "board-book",
+            "unknown_count": 1
+          },
+          "review_state": "unreviewed",
+          "schema": "book-studio.version-manifest.v1",
+          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3",
+          "title": "A Place Out of the Rain Board Book",
+          "version": "0.3.0-open-proof"
+        },
+        {
+          "book_key": "a-place-out-of-the-rain-board-book",
+          "bytes": 118531827,
+          "deliverable_records": [
+            {
+              "at": "2026-12-16",
+              "deliverable_id": "a-place-out-of-the-rain-board-book",
+              "kind": "book",
+              "latest_verdict": null,
+              "made_with": [
+                {
+                  "concern": "Base model weights permit commercial use; check any added LoRA or adapter license.",
+                  "license": "Apache-2.0 (FLUX.2 [klein] 4B weights); verify any adapter terms separately",
+                  "name": "flux-2-klein-4b via local image-tools-ai",
+                  "use": "interior illustration and cover art generation"
+                },
+                {
+                  "license": "Vrooli internal software",
+                  "name": "Book Studio package engine (Python, Chromium, packages/book-interiors)",
+                  "use": "typesetting, print PDF, EPUB packaging, composition and proof audit"
+                },
+                {
+                  "license": "SIL Open Font License",
+                  "name": "Embedded SIL OFL fonts",
+                  "use": "book typography"
+                }
+              ],
+              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.3.1-open-proof/manifest.json",
+              "manifest_sha256": "744947ff50998a480c9506189f5e98d2980339eb49567ea3b8c6f83f6c67de38",
+              "partner_summary": "A 28-page board book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
+              "parts": [
+                {
+                  "bytes": 38144997,
+                  "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/interior.epub",
+                  "role": "epub",
+                  "sha256": "6e0a9ef8bd0b576dfe04aaac9e1394dfe58e062ebcffbc7e468507b2c3119269"
+                },
+                {
+                  "bytes": 28305,
+                  "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/source.json",
+                  "role": "source",
+                  "sha256": "a435ea109f4730fc243d4c7b9b0cb4381e28bbd7bfceab2bf9d97314c3a3188e"
+                },
+                {
+                  "bytes": 9536,
+                  "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/proof-audit.json",
+                  "role": "proof-audit",
+                  "sha256": "b70a8982c18d9242e1b62dfb298952543407a727c78e564a75d65a0ebd8187d5"
+                },
+                {
+                  "bytes": 1329,
+                  "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/BOOK-PROOF.md",
+                  "role": "book-proof",
+                  "sha256": "0c486bdd2f2ae61e1ba7bfd1eba0ab67256f2d1ce67c794d2d2fe2827ef0ca14"
+                },
+                {
+                  "bytes": 15019,
+                  "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/scene-provenance.json",
+                  "role": "scene-provenance",
+                  "sha256": "0641b2cb6afa5e11ad0217d721a3dad58ac2d04cadeed6d10d54830d45723898"
+                },
+                {
+                  "bytes": 147,
+                  "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/epubcheck.txt",
+                  "role": "epubcheck",
+                  "sha256": "a0ccb9442db4808c4a4f1d51310a27603a09f8c0b0a35c49073cc63fb18fcb86"
+                },
+                {
+                  "bytes": 1232682,
+                  "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/covers/v1-cut-paper-collage-cover.pdf",
+                  "role": "cover-cut-paper-collage-cover",
+                  "sha256": "e09f2e79bd3f0c6355b6cb4b1918a2b7022e76ab4ed95f88cad12298811d20b4"
+                },
+                {
+                  "bytes": 1289669,
+                  "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/covers/v2-gouache-storybook-cover.pdf",
+                  "role": "cover-gouache-storybook-cover",
+                  "sha256": "41577bf25eed9c42210c423ee6bc696886c08596ef209e39b8b112d8101fa18d"
+                },
+                {
+                  "bytes": 1030400,
+                  "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/covers/v3-paper-cut-childrens-cover.pdf",
+                  "role": "cover-paper-cut-childrens-cover",
+                  "sha256": "8e6f785b29b9c324a243487f559b748fbe5fc811f195a2aba3647c3b261537ab"
+                }
+              ],
+              "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/interior.pdf",
+              "production_ready": false,
+              "review_requested": true,
+              "review_state": "unreviewed",
+              "summary": "Complete 28-page board book proof, 12 unique generated scenes with 3 cover directions, interior PDF/EPUB and a passed Book Studio proof audit.",
+              "title": "A Place Out of the Rain \u00b7 Board book proof",
+              "verdicts": [],
+              "version": "v0.3.1-open-proof",
+              "weekly_outcome": {
+                "summary": "Complete 28-page board book proof, 3 cover directions and a passed Book Studio audit; review ratings remain open.",
+                "title": "A Place Out of the Rain \u00b7 Whole-book proof v0.3.1-open-proof"
+              }
+            }
+          ],
+          "edition_id": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a",
+          "file_count": 33,
+          "file_hashes": {
+            "BOOK-PROOF.md": "0c486bdd2f2ae61e1ba7bfd1eba0ab67256f2d1ce67c794d2d2fe2827ef0ca14",
+            "assets/illustrations/rain-collage-ai/scene-1.jpg": "1aaf56c754df3865e1f4785d25411d4cc479e757553ff6a623a8f73ff6d33757",
+            "assets/illustrations/rain-collage-ai/scene-10.jpg": "2dd58e546b0181ed72a4e097d85be6a2e9858746fede584aa0cc1ea65e6fc2b0",
+            "assets/illustrations/rain-collage-ai/scene-11.jpg": "5435fa565df4287b018f8a868e0e1c2b7863c09b92221fca0d908f332aeafbfd",
+            "assets/illustrations/rain-collage-ai/scene-12.jpg": "eaa0cef393aaeaf12f36dc2b217c44ecce74d5670fa013c23887b58e27f286c1",
+            "assets/illustrations/rain-collage-ai/scene-2.jpg": "a3396065015f05f075fc98d9d5d75d983e8feb632fa2c92ef6f7b6916b8a3909",
+            "assets/illustrations/rain-collage-ai/scene-3.jpg": "35aa32016450ebb96fd670ac878fbcd98ba4116eb33d1b06d239759c984410ed",
+            "assets/illustrations/rain-collage-ai/scene-4.jpg": "a5801768b92a3e7bf602865fc81caaad732de51b8d44b99b72029cb373bc1ca9",
+            "assets/illustrations/rain-collage-ai/scene-5.jpg": "6984beafca7c82822a9a31d29ac0c443a68c77a48865cec51081c234e9e861f6",
+            "assets/illustrations/rain-collage-ai/scene-6.jpg": "013dc36116ca0af5964c4f1edbb5d8c476f82c6a76056d916b01ab8427c3f513",
+            "assets/illustrations/rain-collage-ai/scene-7.jpg": "99f1be18f39b8a5234fbf65dfb8ec45a04613dce8646f1a415ba06d3909ee647",
+            "assets/illustrations/rain-collage-ai/scene-8.jpg": "af4d8a900212ec8004d7fda25dde39291dc01c11a5fea8ae368f203ec684cf10",
+            "assets/illustrations/rain-collage-ai/scene-9.jpg": "0e6521a41ac17cecb8d9cdab5cfc92f8d6826c72f28d177a963cebe0c32b4a0d",
+            "cover-directions/board-open-v1-cut-paper-collage-cover.json": "53fa500afa9ff1e5d1df147dd9f380eb78b3f947c7b301135cef4499eeb2f87b",
+            "cover-directions/board-open-v2-gouache-storybook-cover.json": "b1dd10a396f178846dbdb19098cee2d1b987228540a154f4b62f73752c2d698b",
+            "cover-directions/board-open-v3-paper-cut-childrens-cover.json": "ad6fa0f490775ba2b8921a546f3e9c61cfbe6720d921f4410e0c3cbbd7995789",
+            "covers/v1-cut-paper-collage-cover.pdf": "e09f2e79bd3f0c6355b6cb4b1918a2b7022e76ab4ed95f88cad12298811d20b4",
+            "covers/v1-cut-paper-collage-cover.receipt.json": "efcc2c28a7272c4e686f53985ceeae931dcc904297e02304fef621ccfad46b17",
+            "covers/v2-gouache-storybook-cover.pdf": "41577bf25eed9c42210c423ee6bc696886c08596ef209e39b8b112d8101fa18d",
+            "covers/v2-gouache-storybook-cover.receipt.json": "79bcbffd970e8fb070eb410f6a9395aaa5ad92051aa4232090e473a2b3fd66d5",
+            "covers/v3-paper-cut-childrens-cover.pdf": "8e6f785b29b9c324a243487f559b748fbe5fc811f195a2aba3647c3b261537ab",
+            "covers/v3-paper-cut-childrens-cover.receipt.json": "9fb279d8585bf5f611ea0883bcfca12a1c411d5023d0cc6280d3827ff2b0f1bc",
+            "epubcheck.txt": "a0ccb9442db4808c4a4f1d51310a27603a09f8c0b0a35c49073cc63fb18fcb86",
+            "guidance.json": "dd28a958c69faef32ddc5cdbb889bbda7d88efd373426f9d2b638484b2ce2243",
+            "interior.epub": "6e0a9ef8bd0b576dfe04aaac9e1394dfe58e062ebcffbc7e468507b2c3119269",
+            "interior.html": "589092563150aa1e8e3f51e9efb472446024f9c3c21527ef6a704b59d31ded52",
+            "interior.pdf": "24c6b89be3ac581ad66aa11d2bce9596a66653690588b8f052a8a5ebabd5eba9",
+            "package-manifest.json": "b32cd7dbb4395067230ff90b490577c157a83887b4a84b52793f71506120aa8a",
+            "page-map.json": "94e63231e41d2d82f47b8089c5be1f5216c3826a8b11efc25a7429341384aeb5",
+            "proof-audit.json": "b70a8982c18d9242e1b62dfb298952543407a727c78e564a75d65a0ebd8187d5",
+            "scene-provenance.json": "0641b2cb6afa5e11ad0217d721a3dad58ac2d04cadeed6d10d54830d45723898",
+            "source.json": "a435ea109f4730fc243d4c7b9b0cb4381e28bbd7bfceab2bf9d97314c3a3188e",
+            "template-plan.json": "83dd3b9525499efbf381f14050340175acc39c053218590918c6ae358ed3a062"
+          },
+          "files": [
+            "BOOK-PROOF.md",
+            "assets/illustrations/rain-collage-ai/scene-1.jpg",
+            "assets/illustrations/rain-collage-ai/scene-10.jpg",
+            "assets/illustrations/rain-collage-ai/scene-11.jpg",
+            "assets/illustrations/rain-collage-ai/scene-12.jpg",
+            "assets/illustrations/rain-collage-ai/scene-2.jpg",
+            "assets/illustrations/rain-collage-ai/scene-3.jpg",
+            "assets/illustrations/rain-collage-ai/scene-4.jpg",
+            "assets/illustrations/rain-collage-ai/scene-5.jpg",
+            "assets/illustrations/rain-collage-ai/scene-6.jpg",
+            "assets/illustrations/rain-collage-ai/scene-7.jpg",
+            "assets/illustrations/rain-collage-ai/scene-8.jpg",
+            "assets/illustrations/rain-collage-ai/scene-9.jpg",
+            "cover-directions/board-open-v1-cut-paper-collage-cover.json",
+            "cover-directions/board-open-v2-gouache-storybook-cover.json",
+            "cover-directions/board-open-v3-paper-cut-childrens-cover.json",
+            "covers/v1-cut-paper-collage-cover.pdf",
+            "covers/v1-cut-paper-collage-cover.receipt.json",
+            "covers/v2-gouache-storybook-cover.pdf",
+            "covers/v2-gouache-storybook-cover.receipt.json",
+            "covers/v3-paper-cut-childrens-cover.pdf",
+            "covers/v3-paper-cut-childrens-cover.receipt.json",
+            "epubcheck.txt",
+            "guidance.json",
+            "interior.epub",
+            "interior.html",
+            "interior.pdf",
+            "package-manifest.json",
+            "page-map.json",
+            "proof-audit.json",
+            "scene-provenance.json",
+            "source.json",
+            "template-plan.json"
+          ],
+          "formats": [
+            "epub",
+            "html",
+            "jpg",
+            "json",
+            "md",
+            "pdf",
+            "txt"
+          ],
+          "kind": "editable",
+          "label": "a-place-out-of-the-rain-board-book",
+          "pages": 28,
+          "primary_deliverable": {
+            "at": "2026-12-16",
+            "deliverable_id": "a-place-out-of-the-rain-board-book",
+            "kind": "book",
+            "latest_verdict": null,
+            "made_with": [
+              {
+                "concern": "Base model weights permit commercial use; check any added LoRA or adapter license.",
+                "license": "Apache-2.0 (FLUX.2 [klein] 4B weights); verify any adapter terms separately",
+                "name": "flux-2-klein-4b via local image-tools-ai",
+                "use": "interior illustration and cover art generation"
+              },
+              {
+                "license": "Vrooli internal software",
+                "name": "Book Studio package engine (Python, Chromium, packages/book-interiors)",
+                "use": "typesetting, print PDF, EPUB packaging, composition and proof audit"
+              },
+              {
+                "license": "SIL Open Font License",
+                "name": "Embedded SIL OFL fonts",
+                "use": "book typography"
+              }
+            ],
+            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.3.1-open-proof/manifest.json",
+            "manifest_sha256": "744947ff50998a480c9506189f5e98d2980339eb49567ea3b8c6f83f6c67de38",
+            "partner_summary": "A 28-page board book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
+            "parts": [
+              {
+                "bytes": 38144997,
+                "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/interior.epub",
+                "role": "epub",
+                "sha256": "6e0a9ef8bd0b576dfe04aaac9e1394dfe58e062ebcffbc7e468507b2c3119269"
+              },
+              {
+                "bytes": 28305,
+                "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/source.json",
+                "role": "source",
+                "sha256": "a435ea109f4730fc243d4c7b9b0cb4381e28bbd7bfceab2bf9d97314c3a3188e"
+              },
+              {
+                "bytes": 9536,
+                "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/proof-audit.json",
+                "role": "proof-audit",
+                "sha256": "b70a8982c18d9242e1b62dfb298952543407a727c78e564a75d65a0ebd8187d5"
+              },
+              {
+                "bytes": 1329,
+                "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/BOOK-PROOF.md",
+                "role": "book-proof",
+                "sha256": "0c486bdd2f2ae61e1ba7bfd1eba0ab67256f2d1ce67c794d2d2fe2827ef0ca14"
+              },
+              {
+                "bytes": 15019,
+                "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/scene-provenance.json",
+                "role": "scene-provenance",
+                "sha256": "0641b2cb6afa5e11ad0217d721a3dad58ac2d04cadeed6d10d54830d45723898"
+              },
+              {
+                "bytes": 147,
+                "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/epubcheck.txt",
+                "role": "epubcheck",
+                "sha256": "a0ccb9442db4808c4a4f1d51310a27603a09f8c0b0a35c49073cc63fb18fcb86"
+              },
+              {
+                "bytes": 1232682,
+                "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/covers/v1-cut-paper-collage-cover.pdf",
+                "role": "cover-cut-paper-collage-cover",
+                "sha256": "e09f2e79bd3f0c6355b6cb4b1918a2b7022e76ab4ed95f88cad12298811d20b4"
+              },
+              {
+                "bytes": 1289669,
+                "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/covers/v2-gouache-storybook-cover.pdf",
+                "role": "cover-gouache-storybook-cover",
+                "sha256": "41577bf25eed9c42210c423ee6bc696886c08596ef209e39b8b112d8101fa18d"
+              },
+              {
+                "bytes": 1030400,
+                "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/covers/v3-paper-cut-childrens-cover.pdf",
+                "role": "cover-paper-cut-childrens-cover",
+                "sha256": "8e6f785b29b9c324a243487f559b748fbe5fc811f195a2aba3647c3b261537ab"
+              }
+            ],
+            "path": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a/interior.pdf",
+            "production_ready": false,
+            "review_requested": true,
+            "review_state": "unreviewed",
+            "summary": "Complete 28-page board book proof, 12 unique generated scenes with 3 cover directions, interior PDF/EPUB and a passed Book Studio proof audit.",
+            "title": "A Place Out of the Rain \u00b7 Board book proof",
+            "verdicts": [],
+            "version": "v0.3.1-open-proof",
+            "weekly_outcome": {
+              "summary": "Complete 28-page board book proof, 3 cover directions and a passed Book Studio audit; review ratings remain open.",
+              "title": "A Place Out of the Rain \u00b7 Whole-book proof v0.3.1-open-proof"
+            }
+          },
+          "production_ready": false,
+          "quality": {
+            "audit_passed": true,
+            "models": [
+              "flux-2-klein-4b"
+            ],
+            "open_blockers": 0,
+            "open_finding_ids": [],
+            "open_findings": 0,
+            "posture": "open",
+            "routes": [
+              "image-tools-ai"
+            ],
+            "snapshot_id": "4ce8d9efb584179a55be18fd5c9cc85cf0f2429dba2e496ce6f4d81d87016d97",
+            "template_id": "board-book",
+            "unknown_count": 1
+          },
+          "review_state": "unreviewed",
+          "schema": "book-studio.version-manifest.v1",
+          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a",
+          "title": "A Place Out of the Rain Board Book",
+          "version": "0.3.1-open-proof"
         }
       ],
       "key": "a-place-out-of-the-rain-board-book",
-      "latest_edition_id": "831ef88bb4774a9a6f642bbd61e567202219d481b393623f62321a7c9e1d2c7d",
-      "latest_version": "0.2.0-generated-proof",
+      "latest_edition_id": "ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a",
+      "latest_version": "0.3.1-open-proof",
       "partial_material": [],
       "production_ready": false,
       "production_ready_edition_ids": [],
@@ -6433,9 +7830,10 @@
         "open_blockers": 0,
         "open_findings": 0,
         "postures": [
+          "open",
           "unrecorded"
         ],
-        "snapshots": 1
+        "snapshots": 3
       },
       "ratings": [],
       "review_states": [
@@ -7321,7 +8719,7 @@
               "image-tools-ai",
               "programmatic-vector"
             ],
-            "snapshot_id": "74e81af0a8210522bd175b81cbba3832f9aaf57ad71634ee87a9df9049fd2387",
+            "snapshot_id": "3712d5be9ca647632d27da06d2032452d985349e6ed7d4710ae3df03ff6305f4",
             "template_id": "exercise-workbook",
             "unknown_count": 0
           },
@@ -8228,7 +9626,7 @@
             "routes": [
               "image-tools-ai"
             ],
-            "snapshot_id": "acd9fedfc771b094dcce83c04d906f9d407a35a8ed4f9326badd4fb4a0caed4f",
+            "snapshot_id": "75e2ef2173e3f3d41918f75933699ce8db43a0414459754a6a1a29c8ce5d363e",
             "template_id": "illustrated-nonfiction",
             "unknown_count": 1
           },
@@ -8355,252 +9753,6 @@
       "ratings": [],
       "review_states": [],
       "title": "Production fixtures"
-    },
-    {
-      "editions": [],
-      "key": "rain-collage",
-      "latest_edition_id": null,
-      "latest_version": null,
-      "partial_material": [
-        {
-          "bytes": 736309,
-          "group": "rain-collage",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-1.png",
-          "relative": "assets/illustrations/rain-collage/scene-1.png"
-        },
-        {
-          "bytes": 811404,
-          "group": "rain-collage",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-10.png",
-          "relative": "assets/illustrations/rain-collage/scene-10.png"
-        },
-        {
-          "bytes": 420131,
-          "group": "rain-collage",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-11.png",
-          "relative": "assets/illustrations/rain-collage/scene-11.png"
-        },
-        {
-          "bytes": 439310,
-          "group": "rain-collage",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-12.png",
-          "relative": "assets/illustrations/rain-collage/scene-12.png"
-        },
-        {
-          "bytes": 719969,
-          "group": "rain-collage",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-2.png",
-          "relative": "assets/illustrations/rain-collage/scene-2.png"
-        },
-        {
-          "bytes": 505056,
-          "group": "rain-collage",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-3.png",
-          "relative": "assets/illustrations/rain-collage/scene-3.png"
-        },
-        {
-          "bytes": 704161,
-          "group": "rain-collage",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-4.png",
-          "relative": "assets/illustrations/rain-collage/scene-4.png"
-        },
-        {
-          "bytes": 514189,
-          "group": "rain-collage",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-5.png",
-          "relative": "assets/illustrations/rain-collage/scene-5.png"
-        },
-        {
-          "bytes": 410384,
-          "group": "rain-collage",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-6.png",
-          "relative": "assets/illustrations/rain-collage/scene-6.png"
-        },
-        {
-          "bytes": 481460,
-          "group": "rain-collage",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-7.png",
-          "relative": "assets/illustrations/rain-collage/scene-7.png"
-        },
-        {
-          "bytes": 426431,
-          "group": "rain-collage",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-8.png",
-          "relative": "assets/illustrations/rain-collage/scene-8.png"
-        },
-        {
-          "bytes": 397019,
-          "group": "rain-collage",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-9.png",
-          "relative": "assets/illustrations/rain-collage/scene-9.png"
-        }
-      ],
-      "production_ready": false,
-      "production_ready_edition_ids": [],
-      "quality": {
-        "open_blockers": 0,
-        "open_findings": 0,
-        "postures": [],
-        "snapshots": 0
-      },
-      "ratings": [],
-      "review_states": [],
-      "title": "Rain Collage"
-    },
-    {
-      "editions": [],
-      "key": "rain-collage-ai",
-      "latest_edition_id": null,
-      "latest_version": null,
-      "partial_material": [
-        {
-          "bytes": 3578750,
-          "group": "rain-collage-ai",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-1.jpg",
-          "relative": "assets/illustrations/rain-collage-ai/scene-1.jpg"
-        },
-        {
-          "bytes": 3379520,
-          "group": "rain-collage-ai",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-10.jpg",
-          "relative": "assets/illustrations/rain-collage-ai/scene-10.jpg"
-        },
-        {
-          "bytes": 3102664,
-          "group": "rain-collage-ai",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-11.jpg",
-          "relative": "assets/illustrations/rain-collage-ai/scene-11.jpg"
-        },
-        {
-          "bytes": 2049341,
-          "group": "rain-collage-ai",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-12.jpg",
-          "relative": "assets/illustrations/rain-collage-ai/scene-12.jpg"
-        },
-        {
-          "bytes": 3017972,
-          "group": "rain-collage-ai",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-2.jpg",
-          "relative": "assets/illustrations/rain-collage-ai/scene-2.jpg"
-        },
-        {
-          "bytes": 3494613,
-          "group": "rain-collage-ai",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-3.jpg",
-          "relative": "assets/illustrations/rain-collage-ai/scene-3.jpg"
-        },
-        {
-          "bytes": 3899246,
-          "group": "rain-collage-ai",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-4.jpg",
-          "relative": "assets/illustrations/rain-collage-ai/scene-4.jpg"
-        },
-        {
-          "bytes": 2872602,
-          "group": "rain-collage-ai",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-5.jpg",
-          "relative": "assets/illustrations/rain-collage-ai/scene-5.jpg"
-        },
-        {
-          "bytes": 2714728,
-          "group": "rain-collage-ai",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-6.jpg",
-          "relative": "assets/illustrations/rain-collage-ai/scene-6.jpg"
-        },
-        {
-          "bytes": 3835287,
-          "group": "rain-collage-ai",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-7.jpg",
-          "relative": "assets/illustrations/rain-collage-ai/scene-7.jpg"
-        },
-        {
-          "bytes": 2529844,
-          "group": "rain-collage-ai",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-8.jpg",
-          "relative": "assets/illustrations/rain-collage-ai/scene-8.jpg"
-        },
-        {
-          "bytes": 2840061,
-          "group": "rain-collage-ai",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-9.jpg",
-          "relative": "assets/illustrations/rain-collage-ai/scene-9.jpg"
-        }
-      ],
-      "production_ready": false,
-      "production_ready_edition_ids": [],
-      "quality": {
-        "open_blockers": 0,
-        "open_findings": 0,
-        "postures": [],
-        "snapshots": 0
-      },
-      "ratings": [],
-      "review_states": [],
-      "title": "Rain Collage Ai"
-    },
-    {
-      "editions": [],
-      "key": "rain-open",
-      "latest_edition_id": null,
-      "latest_version": null,
-      "partial_material": [
-        {
-          "bytes": 8847340,
-          "group": "rain-open",
-          "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v1-cut-paper-collage-cover.png",
-          "relative": "assets/covers/rain-open/v1-cut-paper-collage-cover.png"
-        },
-        {
-          "bytes": 8301999,
-          "group": "rain-open",
-          "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v2-gouache-storybook-cover.png",
-          "relative": "assets/covers/rain-open/v2-gouache-storybook-cover.png"
-        },
-        {
-          "bytes": 6744329,
-          "group": "rain-open",
-          "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v3-paper-cut-childrens-cover.png",
-          "relative": "assets/covers/rain-open/v3-paper-cut-childrens-cover.png"
-        }
-      ],
-      "production_ready": false,
-      "production_ready_edition_ids": [],
-      "quality": {
-        "open_blockers": 0,
-        "open_findings": 0,
-        "postures": [],
-        "snapshots": 0
-      },
-      "ratings": [],
-      "review_states": [],
-      "title": "Rain Open"
     },
     {
       "editions": [
@@ -9685,7 +10837,7 @@
             "routes": [
               "image-tools-ai"
             ],
-            "snapshot_id": "6227996bbe95d8e316f1d40606825e8e09446692aa2fe16f3617ae1e7cfe7ada",
+            "snapshot_id": "4dde23060506082e5ee555b84d00bd7dbbd54d98b0e7d620b09aa7e46676eb2d",
             "template_id": "novel",
             "unknown_count": 0
           },
@@ -10023,7 +11175,7 @@
             "routes": [
               "image-tools-ai"
             ],
-            "snapshot_id": "c05465e7da341db3945ee6017dd60a0a6e6297ee57478dcf091650fbd62c3810",
+            "snapshot_id": "44a473f0b550793ae915045a608210582e112b41ae1b0192a848b5152748af84",
             "template_id": "prompt-journal",
             "unknown_count": 1
           },
@@ -10374,7 +11526,7 @@
             "routes": [
               "image-tools-ai"
             ],
-            "snapshot_id": "0ed29417f1b64a3a0fbde036c2662fdfe974610e2f5bc6cda9b3751c72e607f9",
+            "snapshot_id": "92447a197a0122491149541637af4611a908dc58cd3d98b3554fa3545892def4",
             "template_id": "chapter-book",
             "unknown_count": 1
           },
@@ -11278,7 +12430,7 @@
             "routes": [
               "image-tools-ai"
             ],
-            "snapshot_id": "bc9e97b89cecfd8343fab0a23e27c0d39dd3e74faf24349c3c938a6d2d8a64db",
+            "snapshot_id": "821284631449eb2a2068acff07290023120b6d9989b8c9cc2b4adeabf3f6deb6",
             "template_id": "illustrated-nonfiction",
             "unknown_count": 1
           },
@@ -11369,6 +12521,62 @@
           "kind": "illustration",
           "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather/weather-log.png",
           "relative": "assets/illustrations/weather/weather-log.png"
+        },
+        {
+          "bytes": 2687116,
+          "group": "weather-atlas",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-1.jpg",
+          "relative": "assets/illustrations/weather-atlas/scene-1.jpg"
+        },
+        {
+          "bytes": 1021463,
+          "group": "weather-atlas",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-2.jpg",
+          "relative": "assets/illustrations/weather-atlas/scene-2.jpg"
+        },
+        {
+          "bytes": 1337426,
+          "group": "weather-atlas",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-3.jpg",
+          "relative": "assets/illustrations/weather-atlas/scene-3.jpg"
+        },
+        {
+          "bytes": 643011,
+          "group": "weather-atlas",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-4.jpg",
+          "relative": "assets/illustrations/weather-atlas/scene-4.jpg"
+        },
+        {
+          "bytes": 1260028,
+          "group": "weather-atlas",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-5.jpg",
+          "relative": "assets/illustrations/weather-atlas/scene-5.jpg"
+        },
+        {
+          "bytes": 546263,
+          "group": "weather-atlas",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-6.jpg",
+          "relative": "assets/illustrations/weather-atlas/scene-6.jpg"
+        },
+        {
+          "bytes": 2571847,
+          "group": "weather-atlas",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-7.jpg",
+          "relative": "assets/illustrations/weather-atlas/scene-7.jpg"
+        },
+        {
+          "bytes": 1763838,
+          "group": "weather-atlas",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-8.jpg",
+          "relative": "assets/illustrations/weather-atlas/scene-8.jpg"
         }
       ],
       "production_ready": false,
@@ -11387,6 +12595,461 @@
         "unreviewed"
       ],
       "title": "The Small Weather Book"
+    },
+    {
+      "editions": [
+        {
+          "book_key": "the-very-best-puddle",
+          "bytes": 533788173,
+          "deliverable_records": [
+            {
+              "at": "2026-12-16",
+              "deliverable_id": "the-very-best-puddle",
+              "kind": "book",
+              "latest_verdict": null,
+              "made_with": [
+                {
+                  "concern": "Base model weights permit commercial use; check any added LoRA or adapter license.",
+                  "license": "Apache-2.0 (FLUX.2 [klein] 4B weights); verify any adapter terms separately",
+                  "name": "flux-2-klein-4b via local image-tools-ai",
+                  "use": "interior illustration and cover art generation"
+                },
+                {
+                  "license": "Vrooli internal software",
+                  "name": "Book Studio package engine (Python, Chromium, packages/book-interiors)",
+                  "use": "typesetting, print PDF, EPUB packaging, composition and proof audit"
+                },
+                {
+                  "license": "SIL Open Font License",
+                  "name": "Embedded SIL OFL fonts",
+                  "use": "book typography"
+                }
+              ],
+              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-very-best-puddle/v0.1.0/manifest.json",
+              "manifest_sha256": "a16d48fc39fcae52ab6706b6a16ea200188aedb11b4b245da0a42d7c6a7bf029",
+              "partner_summary": "A 32-page early reader proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
+              "parts": [
+                {
+                  "bytes": 128173734,
+                  "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/interior.epub",
+                  "role": "epub",
+                  "sha256": "34be0ddc6bb8e347223820ed7ae014f0dee517b4adb3a7c3a0c83e5a409e68fb"
+                },
+                {
+                  "bytes": 53972,
+                  "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/source.json",
+                  "role": "source",
+                  "sha256": "92d090b19435c56496fa06f947b437c26e9ffbe15f914db6208e8b5d12bc0c0b"
+                },
+                {
+                  "bytes": 9869,
+                  "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/proof-audit.json",
+                  "role": "proof-audit",
+                  "sha256": "02c2054ec6f8001f473e685b44870678f57624bf8d579728641683e7fc752751"
+                },
+                {
+                  "bytes": 1309,
+                  "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/BOOK-PROOF.md",
+                  "role": "book-proof",
+                  "sha256": "93db2b7ca296b2850dd7a5b87463ea5f12cbcad8442f6a057b0ca7371fa48c2a"
+                },
+                {
+                  "bytes": 27115,
+                  "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/scene-provenance.json",
+                  "role": "scene-provenance",
+                  "sha256": "218b89ae4e997cf2091f0eb3731bed1f1be14f855b6b02f5e02829c199c72057"
+                },
+                {
+                  "bytes": 147,
+                  "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/epubcheck.txt",
+                  "role": "epubcheck",
+                  "sha256": "a0ccb9442db4808c4a4f1d51310a27603a09f8c0b0a35c49073cc63fb18fcb86"
+                },
+                {
+                  "bytes": 1004413,
+                  "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/covers/puddle-v1-midcentury-modern-cover.pdf",
+                  "role": "cover-puddle-v1-midcentury-modern-cover",
+                  "sha256": "13a8ed1e1f04271b0ebac6d982fa3a28fcb8088039e460d60dbd00d001beeb26"
+                },
+                {
+                  "bytes": 691942,
+                  "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/covers/puddle-v2-bright-activity-cover.pdf",
+                  "role": "cover-puddle-v2-bright-activity-cover",
+                  "sha256": "e0bb6467b414239754362e25a4cfc568a605b776630c8c08da463a1fd8d489e2"
+                },
+                {
+                  "bytes": 1747465,
+                  "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/covers/puddle-v3-gouache-storybook-cover.pdf",
+                  "role": "cover-puddle-v3-gouache-storybook-cover",
+                  "sha256": "b698b1b121295ad6b40b4769a78cd50c773d2319a93175f6b342025e60a2cb20"
+                }
+              ],
+              "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/interior.pdf",
+              "production_ready": false,
+              "review_requested": true,
+              "review_state": "unreviewed",
+              "summary": "Complete 32-page early reader proof, 12 unique generated scenes with 3 cover directions, interior PDF/EPUB and a passed Book Studio proof audit.",
+              "title": "The Very Best Puddle \u00b7 Book proof",
+              "verdicts": [],
+              "version": "v0.1.0",
+              "weekly_outcome": {
+                "summary": "Complete 32-page early reader proof, 3 cover directions and a passed Book Studio audit; review ratings remain open.",
+                "title": "The Very Best Puddle \u00b7 Whole-book proof v0.1.0"
+              }
+            }
+          ],
+          "edition_id": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1",
+          "file_count": 45,
+          "file_hashes": {
+            "BOOK-PROOF.md": "93db2b7ca296b2850dd7a5b87463ea5f12cbcad8442f6a057b0ca7371fa48c2a",
+            "art-directions/scene-01.json": "afb3f0ee2c4748096a328b2fddd894c58def112dedea37bd19e55c6078c780d4",
+            "art-directions/scene-02.json": "057a3d453a1c30340e2da7c791b4feeec7bfaa2c2fa43ec7657799629f033a5c",
+            "art-directions/scene-03.json": "bcf298e4f2f93496dcb1ae0cdd1fb854f02d0c40c276aa24eff6a3c5eb036121",
+            "art-directions/scene-04.json": "563def51a05ed4ef751fdeafe14be1953b58075d240a9ae294937121d7c0805a",
+            "art-directions/scene-05.json": "d4c7884ac856c3fb032b23de86c99aaff789a53608fe8d0116c9caae60614221",
+            "art-directions/scene-06.json": "b7349d2013aa8f335bcf9f220ab98f18630af7ad40dfdc4e68b3ee76d3df2a2b",
+            "art-directions/scene-07.json": "26db08387f1a185f4c2b94e3a5bd8f8639fbe5222df356737d2d203f47f72af4",
+            "art-directions/scene-08.json": "fc60fa331a04596a9f7be1c906c73e19c4855f5781add8e0abdf2e35026df8df",
+            "art-directions/scene-09.json": "c1b9948afdd23a7f8a8c12a2684615803fa971cba4b8e4363ac5ca32d15137cd",
+            "art-directions/scene-10.json": "a84dc2d74ba0a9991d088723704131fa4d738895a480c84e6ae1293d2ba822d8",
+            "art-directions/scene-11.json": "61afa09641d88ebc7a387a5bd4ecb55fe77d3aed47b957531cc9666872676f4d",
+            "art-directions/scene-12.json": "53c686fe8392856a0b8aaa6fba0c165bd19a2ec08d5e1c09035a9fc14b31bc34",
+            "assets/illustrations/best-puddle/scene-01.png": "1e51e1b3f0f0d573c5d19f84546255fad8ac2ca8777cddc1a38b6a2ef38511db",
+            "assets/illustrations/best-puddle/scene-02.png": "dc507189fa2e202e751ab4f451b8b5fe0edaadc30a5289d5679113591501418d",
+            "assets/illustrations/best-puddle/scene-03.png": "6f253ca91ef77cfbb136c711b6e9ef5ba0a6ed3378fc54df67643af43c5f16fd",
+            "assets/illustrations/best-puddle/scene-04.png": "2cea3ff3b1d99a2fa3edb88c7d6f2e8287397ffee28e651eb2792e4977b059a7",
+            "assets/illustrations/best-puddle/scene-05.png": "439d1da069ff3ddbc250278570d8bda576023b253b86a44fcd170cbef8f2e9cb",
+            "assets/illustrations/best-puddle/scene-06.png": "4aefd806bd2aaf0b47259e908a67fe0809d28bf53a7fdd3bc919675c4c9f42be",
+            "assets/illustrations/best-puddle/scene-07.png": "f51e4db3f507bc1b2b212c5cd4ba56ef0ccf9424197bf34d618649b57b894a6e",
+            "assets/illustrations/best-puddle/scene-08.png": "e763f9feb44963e66273a791a334c5c86cc383b35eed612fdaa637bd691e6229",
+            "assets/illustrations/best-puddle/scene-09.png": "10823c075284ab066018ee939306e310ee963ae19108298b7f3ce9a26c10d234",
+            "assets/illustrations/best-puddle/scene-10.png": "2f684c6a62bc2e1ae66daba884017dc9dff2814ac11fa4629902dd22478d2d16",
+            "assets/illustrations/best-puddle/scene-11.png": "4b902a083ea383b8e7ce32e61b3e1076704e41d92b525168ea96eca0dd491b53",
+            "assets/illustrations/best-puddle/scene-12.png": "d609fb9ce9373251c15e5c81fe2db5e1ed59d5778f8d9374a4736e05e49e2f33",
+            "cover-directions/puddle-cover-1-midcentury-modern-cover.json": "70086d51676fe53d9b589e3cfb6075c44f45fced03e88b10b6716929bcf79e8e",
+            "cover-directions/puddle-cover-2-bright-activity-cover.json": "69db4cf4106a49a34c43adb356026d1c346a292b7454b568f6ddf20b9db996af",
+            "cover-directions/puddle-cover-3-gouache-storybook-cover.json": "0fb8f7eb2d7fff4615f8acb81d978c02d47fbf0e5531fd7f3fd874b924a26db3",
+            "covers/puddle-v1-midcentury-modern-cover.pdf": "13a8ed1e1f04271b0ebac6d982fa3a28fcb8088039e460d60dbd00d001beeb26",
+            "covers/puddle-v1-midcentury-modern-cover.receipt.json": "fccfa359be2d606bae56e4227b9eb0314495fa7f6991f7efaf3fe69622bcec07",
+            "covers/puddle-v2-bright-activity-cover.pdf": "e0bb6467b414239754362e25a4cfc568a605b776630c8c08da463a1fd8d489e2",
+            "covers/puddle-v2-bright-activity-cover.receipt.json": "e01fb78ffa0d6852a1d8c047c0087db6d9d1061ca68cbc0dd84b7eed6a7e1213",
+            "covers/puddle-v3-gouache-storybook-cover.pdf": "b698b1b121295ad6b40b4769a78cd50c773d2319a93175f6b342025e60a2cb20",
+            "covers/puddle-v3-gouache-storybook-cover.receipt.json": "a6fccf47ad23e2f97c379285b0ef3eee2cd6e9794d914ae147ef0613a26e2be2",
+            "epubcheck.txt": "a0ccb9442db4808c4a4f1d51310a27603a09f8c0b0a35c49073cc63fb18fcb86",
+            "guidance.json": "a577e78364da05e02107fd0ae8e4b58a36ec10ed6367e8abf0a1de5b878160e7",
+            "interior.epub": "34be0ddc6bb8e347223820ed7ae014f0dee517b4adb3a7c3a0c83e5a409e68fb",
+            "interior.html": "3a5f4d7ebd6b0754f7c4bc4e27558bec41fa2df5152870b6e0ad4cde7c361ba1",
+            "interior.pdf": "37ce635fe0a8d0667b1cf56404b90d7f448ca5bd0a3bedcd5b0dd06df763d438",
+            "package-manifest.json": "ec1b1c71697e35094eb01ec2fe974d0e3417b05db68d92ad83595e957012373b",
+            "page-map.json": "231ff826153ec05d511dac046e4f83ce52c42b8e4e21d3d2bceb74ea0006cafb",
+            "proof-audit.json": "02c2054ec6f8001f473e685b44870678f57624bf8d579728641683e7fc752751",
+            "scene-provenance.json": "218b89ae4e997cf2091f0eb3731bed1f1be14f855b6b02f5e02829c199c72057",
+            "source.json": "92d090b19435c56496fa06f947b437c26e9ffbe15f914db6208e8b5d12bc0c0b",
+            "template-plan.json": "981aa59cda4f0245debd843fbac2a38fd7ceff98a74e2051cb1620f0d0c01688"
+          },
+          "files": [
+            "BOOK-PROOF.md",
+            "art-directions/scene-01.json",
+            "art-directions/scene-02.json",
+            "art-directions/scene-03.json",
+            "art-directions/scene-04.json",
+            "art-directions/scene-05.json",
+            "art-directions/scene-06.json",
+            "art-directions/scene-07.json",
+            "art-directions/scene-08.json",
+            "art-directions/scene-09.json",
+            "art-directions/scene-10.json",
+            "art-directions/scene-11.json",
+            "art-directions/scene-12.json",
+            "assets/illustrations/best-puddle/scene-01.png",
+            "assets/illustrations/best-puddle/scene-02.png",
+            "assets/illustrations/best-puddle/scene-03.png",
+            "assets/illustrations/best-puddle/scene-04.png",
+            "assets/illustrations/best-puddle/scene-05.png",
+            "assets/illustrations/best-puddle/scene-06.png",
+            "assets/illustrations/best-puddle/scene-07.png",
+            "assets/illustrations/best-puddle/scene-08.png",
+            "assets/illustrations/best-puddle/scene-09.png",
+            "assets/illustrations/best-puddle/scene-10.png",
+            "assets/illustrations/best-puddle/scene-11.png",
+            "assets/illustrations/best-puddle/scene-12.png",
+            "cover-directions/puddle-cover-1-midcentury-modern-cover.json",
+            "cover-directions/puddle-cover-2-bright-activity-cover.json",
+            "cover-directions/puddle-cover-3-gouache-storybook-cover.json",
+            "covers/puddle-v1-midcentury-modern-cover.pdf",
+            "covers/puddle-v1-midcentury-modern-cover.receipt.json",
+            "covers/puddle-v2-bright-activity-cover.pdf",
+            "covers/puddle-v2-bright-activity-cover.receipt.json",
+            "covers/puddle-v3-gouache-storybook-cover.pdf",
+            "covers/puddle-v3-gouache-storybook-cover.receipt.json",
+            "epubcheck.txt",
+            "guidance.json",
+            "interior.epub",
+            "interior.html",
+            "interior.pdf",
+            "package-manifest.json",
+            "page-map.json",
+            "proof-audit.json",
+            "scene-provenance.json",
+            "source.json",
+            "template-plan.json"
+          ],
+          "formats": [
+            "epub",
+            "html",
+            "json",
+            "md",
+            "pdf",
+            "png",
+            "txt"
+          ],
+          "kind": "editable",
+          "label": "the-very-best-puddle",
+          "pages": 32,
+          "primary_deliverable": {
+            "at": "2026-12-16",
+            "deliverable_id": "the-very-best-puddle",
+            "kind": "book",
+            "latest_verdict": null,
+            "made_with": [
+              {
+                "concern": "Base model weights permit commercial use; check any added LoRA or adapter license.",
+                "license": "Apache-2.0 (FLUX.2 [klein] 4B weights); verify any adapter terms separately",
+                "name": "flux-2-klein-4b via local image-tools-ai",
+                "use": "interior illustration and cover art generation"
+              },
+              {
+                "license": "Vrooli internal software",
+                "name": "Book Studio package engine (Python, Chromium, packages/book-interiors)",
+                "use": "typesetting, print PDF, EPUB packaging, composition and proof audit"
+              },
+              {
+                "license": "SIL Open Font License",
+                "name": "Embedded SIL OFL fonts",
+                "use": "book typography"
+              }
+            ],
+            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-very-best-puddle/v0.1.0/manifest.json",
+            "manifest_sha256": "a16d48fc39fcae52ab6706b6a16ea200188aedb11b4b245da0a42d7c6a7bf029",
+            "partner_summary": "A 32-page early reader proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
+            "parts": [
+              {
+                "bytes": 128173734,
+                "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/interior.epub",
+                "role": "epub",
+                "sha256": "34be0ddc6bb8e347223820ed7ae014f0dee517b4adb3a7c3a0c83e5a409e68fb"
+              },
+              {
+                "bytes": 53972,
+                "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/source.json",
+                "role": "source",
+                "sha256": "92d090b19435c56496fa06f947b437c26e9ffbe15f914db6208e8b5d12bc0c0b"
+              },
+              {
+                "bytes": 9869,
+                "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/proof-audit.json",
+                "role": "proof-audit",
+                "sha256": "02c2054ec6f8001f473e685b44870678f57624bf8d579728641683e7fc752751"
+              },
+              {
+                "bytes": 1309,
+                "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/BOOK-PROOF.md",
+                "role": "book-proof",
+                "sha256": "93db2b7ca296b2850dd7a5b87463ea5f12cbcad8442f6a057b0ca7371fa48c2a"
+              },
+              {
+                "bytes": 27115,
+                "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/scene-provenance.json",
+                "role": "scene-provenance",
+                "sha256": "218b89ae4e997cf2091f0eb3731bed1f1be14f855b6b02f5e02829c199c72057"
+              },
+              {
+                "bytes": 147,
+                "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/epubcheck.txt",
+                "role": "epubcheck",
+                "sha256": "a0ccb9442db4808c4a4f1d51310a27603a09f8c0b0a35c49073cc63fb18fcb86"
+              },
+              {
+                "bytes": 1004413,
+                "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/covers/puddle-v1-midcentury-modern-cover.pdf",
+                "role": "cover-puddle-v1-midcentury-modern-cover",
+                "sha256": "13a8ed1e1f04271b0ebac6d982fa3a28fcb8088039e460d60dbd00d001beeb26"
+              },
+              {
+                "bytes": 691942,
+                "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/covers/puddle-v2-bright-activity-cover.pdf",
+                "role": "cover-puddle-v2-bright-activity-cover",
+                "sha256": "e0bb6467b414239754362e25a4cfc568a605b776630c8c08da463a1fd8d489e2"
+              },
+              {
+                "bytes": 1747465,
+                "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/covers/puddle-v3-gouache-storybook-cover.pdf",
+                "role": "cover-puddle-v3-gouache-storybook-cover",
+                "sha256": "b698b1b121295ad6b40b4769a78cd50c773d2319a93175f6b342025e60a2cb20"
+              }
+            ],
+            "path": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1/interior.pdf",
+            "production_ready": false,
+            "review_requested": true,
+            "review_state": "unreviewed",
+            "summary": "Complete 32-page early reader proof, 12 unique generated scenes with 3 cover directions, interior PDF/EPUB and a passed Book Studio proof audit.",
+            "title": "The Very Best Puddle \u00b7 Book proof",
+            "verdicts": [],
+            "version": "v0.1.0",
+            "weekly_outcome": {
+              "summary": "Complete 32-page early reader proof, 3 cover directions and a passed Book Studio audit; review ratings remain open.",
+              "title": "The Very Best Puddle \u00b7 Whole-book proof v0.1.0"
+            }
+          },
+          "production_ready": false,
+          "quality": {
+            "audit_passed": true,
+            "models": [
+              "flux-2-klein-4b"
+            ],
+            "open_blockers": 0,
+            "open_finding_ids": [],
+            "open_findings": 0,
+            "posture": "open",
+            "routes": [
+              "image-tools-ai"
+            ],
+            "snapshot_id": "7d70a374d7a22dba5e71c3653dcf264c8c9181289ffc353517dadb67383d2ba6",
+            "template_id": "early-reader",
+            "unknown_count": 0
+          },
+          "review_state": "unreviewed",
+          "schema": "book-studio.version-manifest.v1",
+          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1",
+          "title": "The Very Best Puddle",
+          "version": "0.1.0-generated-proof"
+        }
+      ],
+      "key": "the-very-best-puddle",
+      "latest_edition_id": "e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1",
+      "latest_version": "0.1.0-generated-proof",
+      "partial_material": [
+        {
+          "bytes": 1767524,
+          "group": "best-puddle",
+          "kind": "cover",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/best-puddle/bright-activity-cover.png",
+          "relative": "assets/covers/best-puddle/bright-activity-cover.png"
+        },
+        {
+          "bytes": 6985135,
+          "group": "best-puddle",
+          "kind": "cover",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/best-puddle/gouache-storybook-cover.png",
+          "relative": "assets/covers/best-puddle/gouache-storybook-cover.png"
+        },
+        {
+          "bytes": 5533179,
+          "group": "best-puddle",
+          "kind": "cover",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/best-puddle/midcentury-modern-cover.png",
+          "relative": "assets/covers/best-puddle/midcentury-modern-cover.png"
+        },
+        {
+          "bytes": 7258445,
+          "group": "best-puddle",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-01.png",
+          "relative": "assets/illustrations/best-puddle/scene-01.png"
+        },
+        {
+          "bytes": 12974961,
+          "group": "best-puddle",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-02.png",
+          "relative": "assets/illustrations/best-puddle/scene-02.png"
+        },
+        {
+          "bytes": 8132088,
+          "group": "best-puddle",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-03.png",
+          "relative": "assets/illustrations/best-puddle/scene-03.png"
+        },
+        {
+          "bytes": 12243090,
+          "group": "best-puddle",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-04.png",
+          "relative": "assets/illustrations/best-puddle/scene-04.png"
+        },
+        {
+          "bytes": 8285052,
+          "group": "best-puddle",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-05.png",
+          "relative": "assets/illustrations/best-puddle/scene-05.png"
+        },
+        {
+          "bytes": 14606347,
+          "group": "best-puddle",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-06.png",
+          "relative": "assets/illustrations/best-puddle/scene-06.png"
+        },
+        {
+          "bytes": 7302638,
+          "group": "best-puddle",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-07.png",
+          "relative": "assets/illustrations/best-puddle/scene-07.png"
+        },
+        {
+          "bytes": 16584009,
+          "group": "best-puddle",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-08.png",
+          "relative": "assets/illustrations/best-puddle/scene-08.png"
+        },
+        {
+          "bytes": 7905762,
+          "group": "best-puddle",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-09.png",
+          "relative": "assets/illustrations/best-puddle/scene-09.png"
+        },
+        {
+          "bytes": 12502821,
+          "group": "best-puddle",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-10.png",
+          "relative": "assets/illustrations/best-puddle/scene-10.png"
+        },
+        {
+          "bytes": 6891173,
+          "group": "best-puddle",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-11.png",
+          "relative": "assets/illustrations/best-puddle/scene-11.png"
+        },
+        {
+          "bytes": 12624122,
+          "group": "best-puddle",
+          "kind": "illustration",
+          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-12.png",
+          "relative": "assets/illustrations/best-puddle/scene-12.png"
+        }
+      ],
+      "production_ready": false,
+      "production_ready_edition_ids": [],
+      "quality": {
+        "open_blockers": 0,
+        "open_findings": 0,
+        "postures": [
+          "open"
+        ],
+        "snapshots": 1
+      },
+      "ratings": [],
+      "review_states": [
+        "unreviewed"
+      ],
+      "title": "The Very Best Puddle"
     },
     {
       "editions": [
@@ -11532,93 +13195,18 @@
         "unreviewed"
       ],
       "title": "Two Forms Three Readings"
-    },
-    {
-      "editions": [],
-      "key": "weather-atlas",
-      "latest_edition_id": null,
-      "latest_version": null,
-      "partial_material": [
-        {
-          "bytes": 2687116,
-          "group": "weather-atlas",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-1.jpg",
-          "relative": "assets/illustrations/weather-atlas/scene-1.jpg"
-        },
-        {
-          "bytes": 1021463,
-          "group": "weather-atlas",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-2.jpg",
-          "relative": "assets/illustrations/weather-atlas/scene-2.jpg"
-        },
-        {
-          "bytes": 1337426,
-          "group": "weather-atlas",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-3.jpg",
-          "relative": "assets/illustrations/weather-atlas/scene-3.jpg"
-        },
-        {
-          "bytes": 643011,
-          "group": "weather-atlas",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-4.jpg",
-          "relative": "assets/illustrations/weather-atlas/scene-4.jpg"
-        },
-        {
-          "bytes": 1260028,
-          "group": "weather-atlas",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-5.jpg",
-          "relative": "assets/illustrations/weather-atlas/scene-5.jpg"
-        },
-        {
-          "bytes": 546263,
-          "group": "weather-atlas",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-6.jpg",
-          "relative": "assets/illustrations/weather-atlas/scene-6.jpg"
-        },
-        {
-          "bytes": 2571847,
-          "group": "weather-atlas",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-7.jpg",
-          "relative": "assets/illustrations/weather-atlas/scene-7.jpg"
-        },
-        {
-          "bytes": 1763838,
-          "group": "weather-atlas",
-          "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-8.jpg",
-          "relative": "assets/illustrations/weather-atlas/scene-8.jpg"
-        }
-      ],
-      "production_ready": false,
-      "production_ready_edition_ids": [],
-      "quality": {
-        "open_blockers": 0,
-        "open_findings": 0,
-        "postures": [],
-        "snapshots": 0
-      },
-      "ratings": [],
-      "review_states": [],
-      "title": "Weather Atlas"
     }
   ],
   "counts": {
-    "books": 21,
-    "deliverable_records": 23,
-    "editions": 75,
+    "books": 18,
+    "deliverable_records": 28,
+    "editions": 80,
     "open_blockers": 2,
     "open_findings": 2,
-    "partial_assets": 143,
+    "partial_assets": 158,
     "production_ready_books": 0,
     "production_ready_editions": 0,
-    "quality_snapshots": 75,
+    "quality_snapshots": 80,
     "ratings": 10
   },
   "generated_by": "scenarios/book-studio/api/src/book_studio/library.py",

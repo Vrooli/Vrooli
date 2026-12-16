@@ -1,4 +1,4 @@
-"""Run the built review UI against the authenticated Go/Python fixture server."""
+"""Run the built review UI against the local Go/Python fixture server."""
 
 from hashlib import file_digest, sha256
 import json
@@ -19,35 +19,8 @@ def main() -> None:
     inventory = json.loads((root / "studio-intake-fixtures.json").read_bytes())
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="chrome")
-        public = browser.new_page(
-            viewport={"width": 390, "height": 844}, locale="en-US", service_workers="block"
-        )
-        public.goto(url)
-        expect(public.get_by_role("alert")).to_contain_text("Sign in with access")
-        attempts = []
-
-        def fixture_mfa(route):
-            payload = route.request.post_data_json
-            attempts.append(payload)
-            if len(attempts) == 1:
-                route.fulfill(status=200, json={"mfa_challenge": "isolated-browser-challenge"})
-            else:
-                route.fulfill(status=401)
-
-        public.route("**/api/session", fixture_mfa)
-        public.get_by_role("textbox", name="Email", exact=True).fill("reviewer@example.test")
-        public.get_by_label("Password", exact=True).fill("isolated-password")
-        public.get_by_role("button", name="Sign in", exact=True).click()
-        public.get_by_label("Verification code", exact=True).fill("123456")
-        public.get_by_role("button", name="Verify and sign in", exact=True).click()
-        expect(public.get_by_text("Sign-in was declined.", exact=False)).to_be_visible()
-        assert len(attempts) == 2 and attempts[1]["mfa_challenge"] == "isolated-browser-challenge"
-        assert attempts[1]["totp_code"] == "123456"
-        public.close()
-
         page = browser.new_page(
             viewport={"width": 390, "height": 844}, locale="en-US",
-            extra_http_headers={"X-Vrooli-Local-Session": "isolated-review-fixture"},
         )
         page.context.grant_permissions(["clipboard-read", "clipboard-write"])
         page.goto(url)

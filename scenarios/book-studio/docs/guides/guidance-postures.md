@@ -56,7 +56,8 @@ Retrieved 2026-12-16 (web-search):
 
 ## Related
 
-- `config/quality.json` — postures, invariants, propagation/auto-flag policy, trust policy and facet inference.
+- `config/quality.json` — postures, invariants, propagation/auto-flag policy (including `flag_decisions: ["revise", "reject"]` so quality-tied revision feedback flags related editions even below blocker/high), trust policy and facet inference. The `/review` supply-chain panel renders these recorded facts per edition (including `set` vs `random` default sources and generation timeline) so agents acting on feedback can inspect the exact recipe without guessing. Open-posture proof configs and `guidance.json` keep the recorded posture honest when an edition is rebuilt.
+- `/review` defaults to the latest edition per book with All / Latest / Awaiting-review scopes and a **Review requested** badge on newest editions whose deliverable record asks for operator review, so the review queue is visible without exposing old history first.
 - `skills/book-studio-book-design/SKILL.md`, `skills/book-studio-cover-design/SKILL.md`, `skills/book-studio-illustration-design/SKILL.md` — judgment and workflow.
 - `docs/guides/book-type-system.md` — type/style/check data owners and generators.
 - `docs/concepts/ARCHITECTURE.md` — snapshot, quality ledger and review workspace ownership.

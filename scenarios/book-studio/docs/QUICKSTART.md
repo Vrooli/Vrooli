@@ -54,8 +54,8 @@ worked example feature pane backed by the local SQLite store.
 
 ## 4 — Talk to the API
 
-Through the scenario CLI (preferred — uses the resolved port and token
-automatically):
+Through the scenario CLI (preferred — uses the resolved port automatically;
+Book Studio is local and has no sign-in gate, like Video Studio):
 
 ```bash
 book-studio status

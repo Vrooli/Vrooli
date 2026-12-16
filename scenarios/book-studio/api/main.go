@@ -21,8 +21,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/vrooli/api-core/authn"
-	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
@@ -45,26 +43,14 @@ const revisionBuildBudget = 100 * time.Second
 
 const retainedRebuildBudget = 10 * time.Minute
 
-const retainedRebuildOperation = "book-studio.editions.rebuild"
-
-const fixedPDFIntakeOperation = "book-studio.editions.intake_pdf"
-
 const maxFixedPDFIntakeBytes = 80 << 20
-
-func pdfIntakeTarget(sha string) string { return "book-studio:pdf/" + sha }
 
 var revisionVersion = regexp.MustCompile(`^[0-9]{1,12}\.[0-9]{1,12}\.[0-9]{1,12}$`)
 
-func requireReview(next http.HandlerFunc) http.HandlerFunc {
+const localActor = "local"
+
+func noStore(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := identity.PrincipalFromContext(r.Context()); !ok {
-			http.Error(w, "Authentication required", http.StatusUnauthorized)
-			return
-		}
-		if _, err := authn.RequireCapability(r.Context(), "book-studio:read"); err != nil {
-			http.Error(w, "Edition review access required", http.StatusForbidden)
-			return
-		}
 		w.Header().Set("Cache-Control", "no-store")
 		next(w, r)
 	}
@@ -147,11 +133,11 @@ func (renderer rendererConfig) ready() bool {
 	return true
 }
 
-func reviewHandler(auth authn.Config, worker reviewWorker, renderer rendererConfig, proofSupports ...proofSupport) http.Handler {
-	return reviewHandlerWithQuality(auth, worker, renderer, nil, proofSupports...)
+func reviewHandler(worker reviewWorker, renderer rendererConfig, proofSupports ...proofSupport) http.Handler {
+	return reviewHandlerWithQuality(worker, renderer, nil, proofSupports...)
 }
 
-func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer rendererConfig, quality *qualitySupport, proofSupports ...proofSupport) http.Handler {
+func reviewHandlerWithQuality(worker reviewWorker, renderer rendererConfig, quality *qualitySupport, proofSupports ...proofSupport) http.Handler {
 	mux := http.NewServeMux()
 	var proofs *proofSupport
 	if len(proofSupports) > 0 {
@@ -161,12 +147,11 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
-	mux.Handle("POST /api/session", sessionHandler(managedLogin))
-	mux.HandleFunc("GET /api/revision-renderer", requireReview(func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /api/revision-renderer", noStore(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]bool{"available": renderer.ready()})
 	}))
-	mux.HandleFunc("GET /api/editions", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/editions", noStore(func(w http.ResponseWriter, r *http.Request) {
 		data, err := worker(r.Context(), nil, "editions")
 		if err != nil || !json.Valid(data) {
 			http.Error(w, "Edition catalog unavailable", http.StatusInternalServerError)
@@ -175,7 +160,7 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(data)
 	}))
-	mux.HandleFunc("GET /api/proofs", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/proofs", noStore(func(w http.ResponseWriter, r *http.Request) {
 		if proofs == nil {
 			http.Error(w, "Proof library unavailable", http.StatusServiceUnavailable)
 			return
@@ -188,7 +173,7 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(data)
 	}))
-	mux.HandleFunc("GET /api/proofs/{proof}", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/proofs/{proof}", noStore(func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("proof")
 		if !editionID.MatchString(id) || proofs == nil {
 			http.NotFound(w, r)
@@ -202,7 +187,7 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(data)
 	}))
-	mux.HandleFunc("GET /api/proofs/{proof}/asset/{asset...}", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/proofs/{proof}/asset/{asset...}", noStore(func(w http.ResponseWriter, r *http.Request) {
 		if proofs == nil {
 			http.NotFound(w, r)
 			return
@@ -223,13 +208,13 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(data)
 	}
-	mux.HandleFunc("GET /api/quality/config", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/quality/config", noStore(func(w http.ResponseWriter, r *http.Request) {
 		qualityRoute(w, r, http.StatusInternalServerError, "config")
 	}))
-	mux.HandleFunc("GET /api/quality/snapshots", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/quality/snapshots", noStore(func(w http.ResponseWriter, r *http.Request) {
 		qualityRoute(w, r, http.StatusInternalServerError, "snapshots")
 	}))
-	mux.HandleFunc("GET /api/quality/snapshots/{edition}", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/quality/snapshots/{edition}", noStore(func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("edition")
 		if !editionID.MatchString(id) {
 			http.NotFound(w, r)
@@ -237,7 +222,7 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		}
 		qualityRoute(w, r, http.StatusNotFound, "snapshot", id)
 	}))
-	mux.HandleFunc("GET /api/quality/check/{edition}", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/quality/check/{edition}", noStore(func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("edition")
 		if !editionID.MatchString(id) {
 			http.NotFound(w, r)
@@ -245,10 +230,10 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		}
 		qualityRoute(w, r, http.StatusNotFound, "check", id)
 	}))
-	mux.HandleFunc("GET /api/quality/causes", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/quality/causes", noStore(func(w http.ResponseWriter, r *http.Request) {
 		qualityRoute(w, r, http.StatusInternalServerError, "causes")
 	}))
-	mux.HandleFunc("GET /api/quality/verify/{finding}", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/quality/verify/{finding}", noStore(func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("finding")
 		if !findingID.MatchString(id) {
 			http.NotFound(w, r)
@@ -256,7 +241,7 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		}
 		qualityRoute(w, r, http.StatusNotFound, "verify", id)
 	}))
-	mux.HandleFunc("GET /api/quality/compare/{from}/{to}", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/quality/compare/{from}/{to}", noStore(func(w http.ResponseWriter, r *http.Request) {
 		from, to := r.PathValue("from"), r.PathValue("to")
 		if !editionID.MatchString(from) || !editionID.MatchString(to) {
 			http.NotFound(w, r)
@@ -264,7 +249,7 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		}
 		qualityRoute(w, r, http.StatusNotFound, "compare", from, to)
 	}))
-	mux.HandleFunc("GET /api/quality/findings", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/quality/findings", noStore(func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
 		args := []string{"findings"}
 		for _, field := range []string{"edition", "facet", "status", "severity", "kind"} {
@@ -285,14 +270,6 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		qualityRoute(w, r, http.StatusInternalServerError, args...)
 	}))
 	mux.HandleFunc("POST /api/quality/findings", func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := identity.PrincipalFromContext(r.Context()); !ok {
-			http.Error(w, "Authentication required", http.StatusUnauthorized)
-			return
-		}
-		if _, err := authn.RequireCapability(r.Context(), "book-studio:write"); err != nil {
-			http.Error(w, "Quality write access required", http.StatusForbidden)
-			return
-		}
 		if quality == nil {
 			http.Error(w, "Quality ledger unavailable", http.StatusServiceUnavailable)
 			return
@@ -310,14 +287,9 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 			http.Error(w, "Expected a JSON finding with a valid edition_id", http.StatusBadRequest)
 			return
 		}
-		principal, err := authn.RequireOperation(r.Context(), "book-studio:write", "book-studio.quality.finding.create", retainedEditionTarget(probe.EditionID))
-		if err != nil {
-			http.Error(w, "Finding write access required for this edition", http.StatusForbidden)
-			return
-		}
-		data, err := quality.worker(r.Context(), bytes.NewReader(body), "create", "--actor", principal.Subject)
+		data, err := quality.worker(r.Context(), bytes.NewReader(body), "create", "--actor", localActor)
 		log.Printf("book-studio.quality.finding.create source=%q actor=%q edition=%s success=%t",
-			principal.Source, principal.Subject, probe.EditionID, err == nil && json.Valid(data))
+			localActor, localActor, probe.EditionID, err == nil && json.Valid(data))
 		if err != nil || !json.Valid(data) {
 			http.Error(w, "Could not create finding", http.StatusUnprocessableEntity)
 			return
@@ -327,7 +299,7 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write(data)
 	})
-	mux.HandleFunc("GET /api/quality/findings/{finding}", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/quality/findings/{finding}", noStore(func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("finding")
 		if !findingID.MatchString(id) {
 			http.NotFound(w, r)
@@ -336,14 +308,6 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		qualityRoute(w, r, http.StatusNotFound, "finding", id)
 	}))
 	mux.HandleFunc("PATCH /api/quality/findings/{finding}", func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := identity.PrincipalFromContext(r.Context()); !ok {
-			http.Error(w, "Authentication required", http.StatusUnauthorized)
-			return
-		}
-		if _, err := authn.RequireCapability(r.Context(), "book-studio:write"); err != nil {
-			http.Error(w, "Quality write access required", http.StatusForbidden)
-			return
-		}
 		id := r.PathValue("finding")
 		if !findingID.MatchString(id) {
 			http.NotFound(w, r)
@@ -364,14 +328,9 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 			http.Error(w, "Expected a JSON finding patch", http.StatusBadRequest)
 			return
 		}
-		principal, err := authn.RequireOperation(r.Context(), "book-studio:write", "book-studio.quality.finding.update", "book-studio:finding/"+id)
-		if err != nil {
-			http.Error(w, "Finding update access required", http.StatusForbidden)
-			return
-		}
-		data, err := quality.worker(r.Context(), bytes.NewReader(body), "update", id, "--actor", principal.Subject)
+		data, err := quality.worker(r.Context(), bytes.NewReader(body), "update", id, "--actor", localActor)
 		log.Printf("book-studio.quality.finding.update source=%q actor=%q finding=%s success=%t",
-			principal.Source, principal.Subject, id, err == nil && json.Valid(data))
+			localActor, localActor, id, err == nil && json.Valid(data))
 		if err != nil || !json.Valid(data) {
 			http.Error(w, "Could not update finding", http.StatusUnprocessableEntity)
 			return
@@ -380,7 +339,7 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(data)
 	})
-	mux.HandleFunc("GET /api/quality/findings/{finding}/propagation", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/quality/findings/{finding}/propagation", noStore(func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("finding")
 		if !findingID.MatchString(id) {
 			http.NotFound(w, r)
@@ -388,7 +347,7 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		}
 		qualityRoute(w, r, http.StatusNotFound, "propagation", id)
 	}))
-	mux.HandleFunc("GET /api/quality/flags", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/quality/flags", noStore(func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
 		args := []string{"flags"}
 		for _, field := range []string{"status", "edition", "finding"} {
@@ -409,14 +368,6 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		qualityRoute(w, r, http.StatusInternalServerError, args...)
 	}))
 	mux.HandleFunc("PATCH /api/quality/flags/{flag}", func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := identity.PrincipalFromContext(r.Context()); !ok {
-			http.Error(w, "Authentication required", http.StatusUnauthorized)
-			return
-		}
-		if _, err := authn.RequireCapability(r.Context(), "book-studio:write"); err != nil {
-			http.Error(w, "Quality write access required", http.StatusForbidden)
-			return
-		}
 		id := r.PathValue("flag")
 		if !findingID.MatchString(id) {
 			http.NotFound(w, r)
@@ -437,14 +388,9 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 			http.Error(w, "Expected a JSON flag patch", http.StatusBadRequest)
 			return
 		}
-		principal, err := authn.RequireOperation(r.Context(), "book-studio:write", "book-studio.quality.flag.update", "book-studio:flag/"+id)
-		if err != nil {
-			http.Error(w, "Flag update access required", http.StatusForbidden)
-			return
-		}
-		data, err := quality.worker(r.Context(), bytes.NewReader(body), "flag-update", id, "--actor", principal.Subject)
+		data, err := quality.worker(r.Context(), bytes.NewReader(body), "flag-update", id, "--actor", localActor)
 		log.Printf("book-studio.quality.flag.update source=%q actor=%q flag=%s success=%t",
-			principal.Source, principal.Subject, id, err == nil && json.Valid(data))
+			localActor, localActor, id, err == nil && json.Valid(data))
 		if err != nil || !json.Valid(data) {
 			http.Error(w, "Could not update flag", http.StatusUnprocessableEntity)
 			return
@@ -453,7 +399,7 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(data)
 	})
-	mux.HandleFunc("GET /api/quality/prompt", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/quality/prompt", noStore(func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
 		args := []string{"prompt"}
 		for _, field := range []string{"posture", "template", "book_type", "ambition"} {
@@ -493,14 +439,10 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		}
 		qualityRoute(w, r, http.StatusInternalServerError, args...)
 	}))
-	mux.HandleFunc("GET /api/quality/trust", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/quality/trust", noStore(func(w http.ResponseWriter, r *http.Request) {
 		qualityRoute(w, r, http.StatusInternalServerError, "trust")
 	}))
 	mux.HandleFunc("POST /api/quality/sync", func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := identity.PrincipalFromContext(r.Context()); !ok {
-			http.Error(w, "Authentication required", http.StatusUnauthorized)
-			return
-		}
 		if quality == nil {
 			http.Error(w, "Quality ledger unavailable", http.StatusServiceUnavailable)
 			return
@@ -510,13 +452,8 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 			http.Error(w, "Quality sync does not accept caller-supplied options", http.StatusBadRequest)
 			return
 		}
-		principal, err := authn.RequireOperation(r.Context(), "book-studio:write", "book-studio.quality.sync", "book-studio:quality")
-		if err != nil {
-			http.Error(w, "Quality sync access required", http.StatusForbidden)
-			return
-		}
 		data, err := quality.worker(r.Context(), nil, "sync")
-		log.Printf("book-studio.quality.sync source=%q actor=%q success=%t", principal.Source, principal.Subject, err == nil && json.Valid(data))
+		log.Printf("book-studio.quality.sync source=%q actor=%q success=%t", localActor, localActor, err == nil && json.Valid(data))
 		if err != nil || !json.Valid(data) {
 			http.Error(w, "Could not sync production snapshots", http.StatusUnprocessableEntity)
 			return
@@ -526,10 +463,6 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		_, _ = w.Write(data)
 	})
 	mux.HandleFunc("POST /api/quality/import-verdicts", func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := identity.PrincipalFromContext(r.Context()); !ok {
-			http.Error(w, "Authentication required", http.StatusUnauthorized)
-			return
-		}
 		if quality == nil {
 			http.Error(w, "Quality ledger unavailable", http.StatusServiceUnavailable)
 			return
@@ -539,13 +472,8 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 			http.Error(w, "Verdict import does not accept caller-supplied options", http.StatusBadRequest)
 			return
 		}
-		principal, err := authn.RequireOperation(r.Context(), "book-studio:write", "book-studio.quality.import_verdicts", "book-studio:quality")
-		if err != nil {
-			http.Error(w, "Verdict import access required", http.StatusForbidden)
-			return
-		}
-		data, err := quality.worker(r.Context(), nil, "import-verdicts", "--actor", principal.Subject)
-		log.Printf("book-studio.quality.import_verdicts source=%q actor=%q success=%t", principal.Source, principal.Subject, err == nil && json.Valid(data))
+		data, err := quality.worker(r.Context(), nil, "import-verdicts", "--actor", localActor)
+		log.Printf("book-studio.quality.import_verdicts source=%q actor=%q success=%t", localActor, localActor, err == nil && json.Valid(data))
 		if err != nil || !json.Valid(data) {
 			http.Error(w, "Could not import review verdicts", http.StatusUnprocessableEntity)
 			return
@@ -555,14 +483,6 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		_, _ = w.Write(data)
 	})
 	mux.HandleFunc("POST /api/editions/intake-pdf", func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := identity.PrincipalFromContext(r.Context()); !ok {
-			http.Error(w, "Authentication required", http.StatusUnauthorized)
-			return
-		}
-		if _, err := authn.RequireCapability(r.Context(), "book-studio:write"); err != nil {
-			http.Error(w, "PDF intake write access required", http.StatusForbidden)
-			return
-		}
 		media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		if err != nil || media != "application/json" {
 			http.Error(w, "Expected application/json", http.StatusUnsupportedMediaType)
@@ -579,11 +499,6 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 			http.Error(w, "Expected one PDF payload and SHA-256", http.StatusBadRequest)
 			return
 		}
-		principal, err := authn.RequireOperation(r.Context(), "book-studio:write", fixedPDFIntakeOperation, pdfIntakeTarget(request.SHA256))
-		if err != nil {
-			http.Error(w, "PDF intake access required for this SHA-256", http.StatusForbidden)
-			return
-		}
 		pdf, err := base64.StdEncoding.DecodeString(request.PDF)
 		if err != nil || len(pdf) > maxFixedPDFIntakeBytes {
 			http.Error(w, "Invalid or oversized PDF payload", http.StatusBadRequest)
@@ -594,7 +509,7 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 			return
 		}
 		data, err := worker(r.Context(), bytes.NewReader(pdf), "intake-pdf", request.SHA256)
-		log.Printf("book-studio.editions.intake_pdf source=%q actor=%q pdf_sha256=%s success=%t", principal.Source, principal.Subject, request.SHA256, err == nil && json.Valid(data))
+		log.Printf("book-studio.editions.intake_pdf source=%q actor=%q pdf_sha256=%s success=%t", localActor, localActor, request.SHA256, err == nil && json.Valid(data))
 		if err != nil || !json.Valid(data) {
 			http.Error(w, "Could not validate and retain PDF edition", http.StatusUnprocessableEntity)
 			return
@@ -604,9 +519,9 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write(data)
 	})
-	mux.HandleFunc("GET /api/editions/{edition}/proof/{format}", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/editions/{edition}/proof/{format}", noStore(func(w http.ResponseWriter, r *http.Request) {
 		id, format := r.PathValue("edition"), r.PathValue("format")
-		if !editionID.MatchString(id) || (format != "pdf" && format != "epub" && format != "publisher-epub" && format != "publisher-listing" && format != "publisher-packet" && format != "reader-sample") {
+		if !editionID.MatchString(id) || (format != "pdf" && format != "epub" && format != "publisher-epub" && format != "publisher-listing" && format != "publisher-packet" && format != "reader-sample" && format != "whole-book") {
 			http.NotFound(w, r)
 			return
 		}
@@ -626,6 +541,8 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 			filename = id + "-publisher-packet.zip"
 		case "reader-sample":
 			filename = id + "-reader-sample.pdf"
+		case "whole-book":
+			filename = id + "-whole-book.pdf"
 		}
 		destination := filepath.Join(folder, filename)
 		if _, err := worker(r.Context(), nil, "download", id, format, destination); err != nil {
@@ -651,7 +568,7 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		defer proof.Close()
 		contentType := "application/epub+zip"
 		switch format {
-		case "pdf", "reader-sample":
+		case "pdf", "reader-sample", "whole-book":
 			contentType = "application/pdf"
 		case "publisher-listing":
 			contentType = "text/markdown; charset=utf-8"
@@ -660,14 +577,14 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		}
 		w.Header().Set("Content-Type", contentType)
 		disposition := "attachment"
-		if format == "pdf" && r.URL.Query().Get("view") == "inline" {
+		if (format == "pdf" || format == "whole-book") && r.URL.Query().Get("view") == "inline" {
 			disposition = "inline"
 		}
 		w.Header().Set("Content-Disposition", disposition+"; filename="+filename)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		http.ServeContent(w, r, filename, time.Time{}, proof)
 	}))
-	mux.HandleFunc("GET /api/editions/{edition}/anchors", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/editions/{edition}/anchors", noStore(func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("edition")
 		if !editionID.MatchString(id) {
 			http.NotFound(w, r)
@@ -681,7 +598,7 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(data)
 	}))
-	mux.HandleFunc("GET /api/editions/{edition}/revision-pages", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/editions/{edition}/revision-pages", noStore(func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("edition")
 		if !editionID.MatchString(id) {
 			http.NotFound(w, r)
@@ -695,7 +612,7 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(data)
 	}))
-	mux.HandleFunc("GET /api/editions/{edition}/notes", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/editions/{edition}/notes", noStore(func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("edition")
 		if !editionID.MatchString(id) {
 			http.NotFound(w, r)
@@ -710,10 +627,6 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		_, _ = w.Write(data)
 	}))
 	mux.HandleFunc("POST /api/preflight", func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := identity.PrincipalFromContext(r.Context()); !ok {
-			http.Error(w, "Authentication required", http.StatusUnauthorized)
-			return
-		}
 		var request struct {
 			EditionID string `json:"edition_id"`
 			PDFSHA256 string `json:"pdf_sha256"`
@@ -722,10 +635,6 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		decoder.DisallowUnknownFields()
 		if decoder.Decode(&request) != nil || (request.EditionID == "") == (request.PDFSHA256 == "") || decoder.Decode(new(any)) != io.EOF {
 			http.Error(w, "Expected one edition_id or pdf_sha256", http.StatusBadRequest)
-			return
-		}
-		if _, err := authn.RequireCapability(r.Context(), "book-studio:write"); err != nil {
-			http.Error(w, "Edition preflight access required", http.StatusForbidden)
 			return
 		}
 		id := request.EditionID
@@ -748,13 +657,8 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 			http.NotFound(w, r)
 			return
 		}
-		principal, err := authn.RequireOperation(r.Context(), "book-studio:write", "book-studio.preflight.run", retainedEditionTarget(id))
-		if err != nil {
-			http.Error(w, "Edition preflight access required", http.StatusForbidden)
-			return
-		}
 		data, err := worker(r.Context(), nil, "preflight", id)
-		log.Printf("book-studio.preflight.run source=%q actor=%q edition=%s success=%t", principal.Source, principal.Subject, id, err == nil && json.Valid(data))
+		log.Printf("book-studio.preflight.run source=%q actor=%q edition=%s success=%t", localActor, localActor, id, err == nil && json.Valid(data))
 		if err != nil || !json.Valid(data) {
 			http.Error(w, "Preflight could not inspect the retained edition", http.StatusUnprocessableEntity)
 			return
@@ -764,18 +668,9 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		_, _ = w.Write(data)
 	})
 	mux.HandleFunc("POST /api/editions/{edition}/notes", func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := identity.PrincipalFromContext(r.Context()); !ok {
-			http.Error(w, "Authentication required", http.StatusUnauthorized)
-			return
-		}
 		id := r.PathValue("edition")
 		if !editionID.MatchString(id) {
 			http.NotFound(w, r)
-			return
-		}
-		principal, err := authn.RequireOperation(r.Context(), "book-studio:write", "book-studio.notes.add", retainedEditionTarget(id))
-		if err != nil {
-			http.Error(w, "Edition note access required", http.StatusForbidden)
 			return
 		}
 		media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
@@ -804,7 +699,7 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 			args = append(args, "--block-id="+note.BlockID)
 		}
 		data, err := worker(r.Context(), strings.NewReader(note.Text), args...)
-		log.Printf("book-studio.notes.add source=%q actor=%q edition=%s success=%t", principal.Source, principal.Subject, id, err == nil && json.Valid(data))
+		log.Printf("book-studio.notes.add source=%q actor=%q edition=%s success=%t", localActor, localActor, id, err == nil && json.Valid(data))
 		if err != nil || !json.Valid(data) {
 			http.Error(w, "Could not save note for this edition and anchor", http.StatusUnprocessableEntity)
 			return
@@ -814,15 +709,10 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write(data)
 	})
-	mux.HandleFunc("POST /api/editions/{edition}/promote", requireReview(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/editions/{edition}/promote", noStore(func(w http.ResponseWriter, r *http.Request) {
 		candidate := r.PathValue("edition")
 		if !editionID.MatchString(candidate) {
 			http.NotFound(w, r)
-			return
-		}
-		principal, err := authn.RequireOperation(r.Context(), "book-studio:write", "book-studio.editions.promote", candidate)
-		if err != nil {
-			http.Error(w, "Edition promotion access required", http.StatusForbidden)
 			return
 		}
 		media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
@@ -849,7 +739,7 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		}
 		success := err == nil && json.Unmarshal(data, &result) == nil && result.Selected == candidate
 		log.Printf("book-studio.editions.promote source=%q actor=%q base=%s candidate=%s success=%t",
-			principal.Source, principal.Subject, body.Base, candidate, success)
+			localActor, localActor, body.Base, candidate, success)
 		if !success {
 			http.Error(w, "Could not promote this revision against the supplied base", http.StatusUnprocessableEntity)
 			return
@@ -858,18 +748,10 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		_, _ = w.Write(data)
 	}))
 	draftHandler := func(build bool) http.HandlerFunc {
-		return requireReview(func(w http.ResponseWriter, r *http.Request) {
+		return noStore(func(w http.ResponseWriter, r *http.Request) {
 			id, note := r.PathValue("edition"), r.PathValue("note")
 			if !editionID.MatchString(id) || !noteID.MatchString(note) {
 				http.NotFound(w, r)
-				return
-			}
-			operation := "book-studio.editions.draft"
-			if build {
-				operation = "book-studio.editions.build"
-			}
-			if _, err := authn.RequireOperation(r.Context(), "book-studio:write", operation, id); err != nil {
-				http.Error(w, "Edition draft access required", http.StatusForbidden)
 				return
 			}
 			media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
@@ -932,23 +814,14 @@ func reviewHandlerWithQuality(auth authn.Config, worker reviewWorker, renderer r
 		panic(err)
 	}
 	mux.Handle("POST /api/editions/{edition}/rebuild", rebuildHandler)
-	return authn.Middleware(auth)(mux)
+	return mux
 }
 
 func retainedRebuildHandler(worker reviewWorker) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := identity.PrincipalFromContext(r.Context()); !ok {
-			http.Error(w, "Authentication required", http.StatusUnauthorized)
-			return
-		}
 		id := r.PathValue("edition")
 		if !editionID.MatchString(id) {
 			http.NotFound(w, r)
-			return
-		}
-		principal, err := authn.RequireOperation(r.Context(), "book-studio:write", retainedRebuildOperation, retainedEditionTarget(id))
-		if err != nil {
-			http.Error(w, "Edition rebuild access required", http.StatusForbidden)
 			return
 		}
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024))
@@ -964,32 +837,21 @@ func retainedRebuildHandler(worker reviewWorker) http.HandlerFunc {
 		if err != nil || json.Unmarshal(data, &receipt) != nil ||
 			receipt.EditionID != id || !editionID.MatchString(receipt.SHA256) {
 			log.Printf("book-studio.editions.rebuild source=%q actor=%q edition=%s success=false",
-				principal.Source, principal.Subject, id)
+				localActor, localActor, id)
 			http.Error(w, "Retained edition rebuild unavailable", http.StatusUnprocessableEntity)
 			return
 		}
 		log.Printf("book-studio.editions.rebuild source=%q actor=%q edition=%s success=true",
-			principal.Source, principal.Subject, id)
+			localActor, localActor, id)
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(receipt)
 	}
 }
 
-func retainedEditionTarget(id string) string { return "book-studio:edition/" + id }
-
 func main() {
 	if preflight.Run(preflight.Config{ScenarioName: "book-studio"}) {
 		return
-	}
-	auth, err := authn.FromEnvironment(func(key string) string {
-		if key == "VROOLI_AUTH_SCENARIO_COOKIE" {
-			return sessionCookie
-		}
-		return os.Getenv(key)
-	})
-	if err != nil {
-		log.Fatal(err)
 	}
 	namespace, err := storage.ScenarioNamespace("book-studio")
 	if err != nil {
@@ -1020,7 +882,7 @@ func main() {
 	}
 	log.Printf("Book Studio revision renderer available=%t", renderer.ready())
 	if err := server.Run(server.Config{Handler: reviewHandlerWithQuality(
-		auth, pythonReviewWorker(store, renderer), renderer,
+		pythonReviewWorker(store, renderer), renderer,
 		&qualitySupport{worker: pythonQualityWorker(qualityDir, store, renderer)},
 		proofSupport{worker: pythonProofWorker(proofsDir, renderer), dir: proofsDir},
 	)}); err != nil {
@@ -1074,6 +936,15 @@ func pythonReviewWorker(store string, renderer rendererConfig) reviewWorker {
 		executable := "uv"
 		base := []string{"run", "--no-project", "python", "-m", "book_studio.review", "--store-dir", store}
 		if len(args) == 2 && (args[0] == "preflight" || args[0] == "resolve-pdf") {
+			executable = renderer.Python
+			if executable == "" {
+				executable = "python3"
+			}
+			base = []string{"-m", "book_studio.review", "--store-dir", store}
+		}
+		if len(args) == 4 && args[0] == "download" && args[2] == "whole-book" {
+			// Whole-book proof derivation uses pypdf from the configured renderer Python.
+			timeout = 30 * time.Second
 			executable = renderer.Python
 			if executable == "" {
 				executable = "python3"

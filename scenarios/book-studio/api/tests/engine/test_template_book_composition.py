@@ -151,15 +151,29 @@ class TemplateBookCompositionTests(unittest.TestCase):
         self.assertTrue(result["art_share_spread_floor"]["passed"], result["art_share_spread_floor"])
         self.assertTrue(result["footprint_repeat"]["passed"], result["footprint_repeat"])
         self.assertTrue(result["text_contrast_on_art"]["passed"], result["text_contrast_on_art"])
+        self.assertTrue(result["child_text_integration"]["passed"], result["child_text_integration"])
         for check_id in (
             "composition.page_count_multiple",
             "composition.small_picture_text_band",
             "composition.art_share_spread_floor",
             "composition.footprint_repeat",
             "composition.text_contrast_on_art",
+            "composition.child_text_integration",
         ):
             self.assertTrue(check_by_id(check_id, pdf=self.pdf_path, template_id="picture-book")["passed"], check_id)
         self.assertTrue(check_by_id("composition.zone_plan", compiled=self.compiled)["passed"])
+
+    def test_every_picture_book_text_page_carries_a_story_spot(self) -> None:
+        geometry = template_book.page_geometry_catalog()["templates"]["picture-book"]
+        page_types = geometry["page_types"]
+        expected = sum(
+            1 for spread in self.compiled["spreads"]
+            if not spread["wordless"] and page_types[spread["page_type"]].get("text_page_spot")
+        )
+        self.assertGreaterEqual(expected, 5)
+        self.assertEqual(self.document.count('class="text-page-spot'), expected)
+        self.assertGreaterEqual(geometry["story_text_pt"], 24)
+        self.assertIn(f"font-size: {geometry['story_text_pt']:.1f}pt", self.document)
 
     def test_weak_form_pdf_fails_named_checks_and_natural_counterpart_passes(self) -> None:
         with tempfile.TemporaryDirectory(prefix="book-studio-weak-form-") as scratch:
@@ -232,6 +246,47 @@ class TemplateBookCompositionTests(unittest.TestCase):
         geometry["templates"]["picture-book"]["page_types"]["HP"]["art_page"] = "right"
         with self.assertRaisesRegex(ValueError, "places text on the art page"):
             template_book.compile_template_book(text_on_art, geometry=geometry)
+
+    def test_early_reader_source_renders_dedicated_type_chassis(self) -> None:
+        rain = json.loads((ENGINE / "source" / "a-place-out-of-the-rain-collage.json").read_text(encoding="utf-8"))
+        arts = [spread["art_reference"] for spread in rain["spreads"]]
+        plan = [
+            ("S1", "right", "Rain fell all morning. Mango looked out the door."),
+            ("BP", "top-right", "Boots on!"),
+            ("S1", "right", "Mango jumped in the big puddle. Splash!"),
+            ("BP", "top-left", "Too big!"),
+            ("S1", "right", "Next they found a little puddle. Too small."),
+            ("BP", "top-right", "Muddy puddle. Squelch!"),
+            ("S1", "right", "Mango laughed. Mud is nice."),
+            ("WL", None, ""),
+            ("S1", "right", "Then Mango saw it. A big shiny puddle."),
+            ("BP", "top-left", "Hello, duck!"),
+            ("S1", "right", "Mango sat down. Pip sat too."),
+            ("BP", "top-right", "The best puddle was for sharing."),
+        ]
+        spreads = []
+        for index, (page_type, zone, copy) in enumerate(plan, 1):
+            spread = {"id": f"spread-{index:02d}", "page_type": page_type, "art_reference": dict(arts[index - 1])}
+            if zone:
+                spread["zone_choice"] = zone
+            if copy:
+                spread["copy"] = copy
+            spreads.append(spread)
+        source = {
+            "schema_version": 1, "template_id": "early-reader", "title": "The Very Best Puddle",
+            "subtitle": "An early reader about sharing", "reader_promise": "A bright early reader.",
+            "language": "en", "design": {"paper": "#FBF3E2", "accent": "#D94F3D"},
+            "front_matter": [{"title": "For every new reader", "text": "Take your time."}],
+            "back_matter": [{"title": "Talk about it", "text": "Which puddle was best?"}],
+            "provenance": {"content_origin": "Test", "generated_with_ai": False, "external_assets": []},
+            "spreads": spreads,
+        }
+        document, compiled = template_book.render_template_book_html(source)
+        self.assertEqual(compiled["page_count"], 32)
+        self.assertEqual(compiled["distinct_page_types"], ["BP", "S1", "WL"])
+        self.assertIn('class="template-early-reader"', document)
+        self.assertIn("font-size: 40.0pt", document)
+        self.assertIn("circle-wash", document)
 
     def test_composition_rules_link_to_critic_evidence(self) -> None:
         for check_id in (

@@ -54,6 +54,8 @@ it("renders proof summaries, audit gates, cover directions and scene provenance 
   expect(screen.getByText(/A moth on the glass\./)).toBeInTheDocument();
   const pdfLink = screen.getByRole("link", { name: "proofs.openPdf" });
   expect(pdfLink.getAttribute("href")).toContain(`/editions/${proofID}/proof/pdf`);
+  const wholeBookLink = screen.getByRole("link", { name: "proofs.wholeBookPdf" });
+  expect(wholeBookLink.getAttribute("href")).toContain(`/editions/${proofID}/proof/whole-book`);
   const coverImage = screen.getByAltText(/A Place Out of the Rain — Gouache Storybook/);
   expect(coverImage.getAttribute("src")).toContain(`/proofs/${proofID}/asset/covers/v1-cover-front.png`);
 

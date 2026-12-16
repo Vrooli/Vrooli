@@ -78,7 +78,6 @@ export function ReviewWorkspace() {
     setError(null);
     retry(value => value + 1);
   }
-  if (error === 401) return <SignIn onSuccess={reloadCatalog} />;
   if (error) return <div className="review-panel">
     <p role="alert">{t(error === 403 ? keys.forbidden : keys.loadError)}</p>
     <RclButton type="submit" className="review-control" onClick={reloadCatalog}>{t(keys.retry)}</RclButton>
@@ -154,72 +153,6 @@ function PromoteRevision({ edition, base, onSuccess }: { edition: Edition; base:
       {error && <p role="alert">{t(error === 403 ? keys.forbidden : keys.promotionError)}</p>}
     </>}
   </div>;
-}
-
-export function SignIn({ onSuccess }: { onSuccess: () => void }) {
-  const { t } = useTranslation();
-  const [challenge, setChallenge] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<"declined" | "unavailable" | null>(null);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    const form = new FormData(event.currentTarget);
-    setFailure(null);
-    setBusy(true);
-    try {
-      const endpoint = new URL(api("/session"), window.location.href);
-      if (endpoint.origin !== window.location.origin) throw new Error("cross-origin sign-in");
-      const response = await fetch(endpoint, {
-        method: "POST",
-        credentials: "same-origin",
-        cache: "no-store",
-        redirect: "error",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: form.get("email"),
-          password: form.get("password"),
-          ...(challenge ? { mfa_challenge: challenge, totp_code: form.get("code") } : {}),
-        }),
-      });
-      if (response.status === 204) {
-        onSuccess();
-        return;
-      }
-      if (response.status === 200) {
-        const result = await response.json() as { mfa_challenge?: string };
-        if (result.mfa_challenge) {
-          setChallenge(result.mfa_challenge);
-          return;
-        }
-      }
-      setFailure(response.status === 401 ? "declined" : "unavailable");
-    } catch {
-      setFailure("unavailable");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return <section className="review-panel review-sign-in" aria-label={t(keys.signIn)}>
-    <p role="alert">{t(keys.access)}</p>
-    <form className="review-form" onSubmit={submit}>
-      <div className="review-form" hidden={!!challenge}>
-        <label className="review-label"><span>{t(keys.email)}</span>
-          <RclInput className="review-control" name="email" type="email" autoComplete="username" required />
-        </label>
-        <label className="review-label"><span>{t(keys.password)}</span>
-          <RclInput className="review-control" name="password" type="password" autoComplete="current-password" required />
-        </label>
-      </div>
-      {challenge && <label className="review-label"><span>{t(keys.code)}</span>
-        <RclInput className="review-control" name="code" inputMode="numeric" autoComplete="one-time-code" required />
-      </label>}
-      <RclButton type="submit" className="review-control review-primary" disabled={busy}>{t(challenge ? keys.verify : keys.signIn)}</RclButton>
-      {failure && <p role="alert">{t(failure === "declined" ? keys.signInDeclined : keys.signInUnavailable)}</p>}
-    </form>
-  </section>;
 }
 
 function RevisionPages({ route, baseID, onOpen }: { route: string; baseID: string; onOpen: (page: number) => void }) {

@@ -17,69 +17,45 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/vrooli/api-core/authn"
-	"github.com/vrooli/api-core/identity"
 )
 
-func TestEditionCatalogRequiresAuthenticatedReviewCapability(t *testing.T) {
-	for _, tc := range []struct {
-		name, token string
-		scopes      []string
-		want        int
-	}{
-		{name: "anonymous", scopes: []string{"book-studio:read"}, want: http.StatusUnauthorized},
-		{name: "invalid credential", token: "wrong", scopes: []string{"book-studio:read"}, want: http.StatusUnauthorized},
-		{name: "different scope", token: "fixture", scopes: []string{"prose-studio:read"}, want: http.StatusForbidden},
-		{name: "reviewer", token: "fixture", scopes: []string{"book-studio:read"}, want: http.StatusOK},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			called := false
-			const data = `[{"edition_id":"retained-fixture"}]`
-			config := authn.Config{Providers: []authn.Provider{
-				authn.NewPersonalLocalProviderWithSessionToken("fixture", tc.scopes...),
-			}}
-			handler := reviewHandler(config, func(context.Context, io.Reader, ...string) ([]byte, error) {
-				called = true
-				return []byte(data), nil
-			}, rendererConfig{})
-			req := httptest.NewRequest("GET", "http://localhost/api/editions", nil)
-			req.RemoteAddr = "127.0.0.1:12345"
-			req.Header.Set("X-Vrooli-Local-Session", tc.token)
-			res := httptest.NewRecorder()
-			handler.ServeHTTP(res, req)
-			if res.Code != tc.want || called != (tc.want == http.StatusOK) {
-				t.Fatalf("status=%d want=%d catalogCalled=%t body=%s", res.Code, tc.want, called, res.Body)
-			}
-			if called && (res.Body.String() != data || res.Header().Get("Cache-Control") != "no-store") {
-				t.Fatalf("unexpected catalog response: %s", res.Result().Status)
-			}
-		})
+func TestEditionCatalogIsOpenToLocalRequests(t *testing.T) {
+	called := false
+	const data = `[{"edition_id":"retained-fixture"}]`
+	handler := reviewHandler(func(context.Context, io.Reader, ...string) ([]byte, error) {
+		called = true
+		return []byte(data), nil
+	}, rendererConfig{})
+	req := httptest.NewRequest("GET", "http://localhost/api/editions", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, req)
+	if res.Code != http.StatusOK || !called {
+		t.Fatalf("status=%d catalogCalled=%t body=%s", res.Code, called, res.Body)
+	}
+	if res.Body.String() != data || res.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("unexpected catalog response: %s", res.Result().Status)
 	}
 }
 
-func TestProofDownloadRequiresScopeAndPublishesOnlyCompleteWorkerOutput(t *testing.T) {
+func TestProofDownloadPublishesOnlyCompleteWorkerOutput(t *testing.T) {
 	id := strings.Repeat("a", 64)
 	for _, tc := range []struct {
-		name, token, format string
-		corrupt             bool
-		want                int
+		name, format string
+		corrupt      bool
+		want         int
 	}{
-		{name: "anonymous", format: "pdf", want: http.StatusUnauthorized},
-		{name: "unknown format", token: "fixture", format: "html", want: http.StatusNotFound},
-		{name: "worker rejects altered proof", token: "fixture", format: "epub", corrupt: true, want: http.StatusNotFound},
-		{name: "publisher receipt conflict", token: "fixture", format: "publisher-packet", corrupt: true, want: http.StatusConflict},
-		{name: "anonymous reader sample", format: "reader-sample", want: http.StatusUnauthorized},
-		{name: "reader sample receipt conflict", token: "fixture", format: "reader-sample", corrupt: true, want: http.StatusConflict},
-		{name: "verified reader sample", token: "fixture", format: "reader-sample", want: http.StatusOK},
-		{name: "verified proof", token: "fixture", format: "pdf", want: http.StatusOK},
+		{name: "unknown format", format: "html", want: http.StatusNotFound},
+		{name: "worker rejects altered proof", format: "epub", corrupt: true, want: http.StatusNotFound},
+		{name: "publisher receipt conflict", format: "publisher-packet", corrupt: true, want: http.StatusConflict},
+		{name: "reader sample receipt conflict", format: "reader-sample", corrupt: true, want: http.StatusConflict},
+		{name: "verified reader sample", format: "reader-sample", want: http.StatusOK},
+		{name: "verified whole book", format: "whole-book", want: http.StatusOK},
+		{name: "verified proof", format: "pdf", want: http.StatusOK},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			called := false
-			cfg := authn.Config{Providers: []authn.Provider{
-				authn.NewPersonalLocalProviderWithSessionToken("fixture", "book-studio:read"),
-			}}
-			handler := reviewHandler(cfg, func(_ context.Context, _ io.Reader, args ...string) ([]byte, error) {
+			handler := reviewHandler(func(_ context.Context, _ io.Reader, args ...string) ([]byte, error) {
 				called = true
 				if len(args) != 4 || args[0] != "download" || args[1] != id || args[2] != tc.format {
 					t.Fatalf("unexpected worker args %q", args)
@@ -94,7 +70,6 @@ func TestProofDownloadRequiresScopeAndPublishesOnlyCompleteWorkerOutput(t *testi
 			}, rendererConfig{})
 			req := httptest.NewRequest("GET", "http://localhost/api/editions/"+id+"/proof/"+tc.format, nil)
 			req.RemoteAddr = "127.0.0.1:12345"
-			req.Header.Set("X-Vrooli-Local-Session", tc.token)
 			res := httptest.NewRecorder()
 			handler.ServeHTTP(res, req)
 			if res.Code != tc.want || called != (tc.want == http.StatusOK || tc.corrupt) {
@@ -110,24 +85,20 @@ func TestProofDownloadRequiresScopeAndPublishesOnlyCompleteWorkerOutput(t *testi
 	}
 }
 
-func TestReviewNoteWriteChecksOperationAndPassesTextAsInput(t *testing.T) {
+func TestReviewNoteWriteValidatesAndPassesTextAsInput(t *testing.T) {
 	id := strings.Repeat("a", 64)
 	for _, tc := range []struct {
-		name, scope, media, body string
-		want                     int
+		name, media, body string
+		want              int
 	}{
-		{"read scope", "book-studio:read", "application/json", `{"page":22,"text":"Check color."}`, 403},
-		{"wrong media type", "book-studio:write", "text/plain", `{"page":22,"text":"Check color."}`, 415},
-		{"unknown fields", "book-studio:write", "application/json", `{"page":22,"text":"Check color.","actor":"other"}`, 400},
-		{"second payload", "book-studio:write", "application/json", `{"page":22,"text":"Check color."}{}`, 400},
-		{"valid note", "book-studio:write", "application/json", `{"page":22,"text":"Check color."}`, 201},
+		{"wrong media type", "text/plain", `{"page":22,"text":"Check color."}`, 415},
+		{"unknown fields", "application/json", `{"page":22,"text":"Check color.","actor":"other"}`, 400},
+		{"second payload", "application/json", `{"page":22,"text":"Check color."}{}`, 400},
+		{"valid note", "application/json", `{"page":22,"text":"Check color."}`, 201},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			called := false
-			config := authn.Config{Providers: []authn.Provider{
-				authn.NewPersonalLocalProviderWithSessionToken("fixture", tc.scope),
-			}}
-			handler := reviewHandler(config, func(_ context.Context, input io.Reader, args ...string) ([]byte, error) {
+			handler := reviewHandler(func(_ context.Context, input io.Reader, args ...string) ([]byte, error) {
 				called = true
 				body, err := io.ReadAll(input)
 				if err != nil || string(body) != "Check color." || strings.Join(args, " ") != "add "+id+" --page 22 --stdin" {
@@ -137,7 +108,6 @@ func TestReviewNoteWriteChecksOperationAndPassesTextAsInput(t *testing.T) {
 			}, rendererConfig{})
 			req := httptest.NewRequest("POST", "http://localhost/api/editions/"+id+"/notes", strings.NewReader(tc.body))
 			req.RemoteAddr = "127.0.0.1:12345"
-			req.Header.Set("X-Vrooli-Local-Session", "fixture")
 			req.Header.Set("Content-Type", tc.media)
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, req)
@@ -148,24 +118,19 @@ func TestReviewNoteWriteChecksOperationAndPassesTextAsInput(t *testing.T) {
 	}
 }
 
-func TestPreflightRequiresWriteAndResolvesOnlyRetainedPDFHash(t *testing.T) {
+func TestPreflightResolvesOnlyRetainedPDFHash(t *testing.T) {
 	id, hash := strings.Repeat("a", 64), strings.Repeat("b", 64)
 	for _, tc := range []struct {
-		name, token, scope, body string
-		want                     int
+		name, body string
+		want       int
 	}{
-		{"anonymous", "", "book-studio:write", `{"edition_id":"` + id + `"}`, http.StatusUnauthorized},
-		{"read only", "fixture", "book-studio:read", `{"edition_id":"` + id + `"}`, http.StatusForbidden},
-		{"direct edition", "fixture", "book-studio:write", `{"edition_id":"` + id + `"}`, http.StatusOK},
-		{"retained PDF", "fixture", "book-studio:write", `{"pdf_sha256":"` + hash + `"}`, http.StatusOK},
-		{"ambiguous body", "fixture", "book-studio:write", `{"edition_id":"` + id + `","pdf_sha256":"` + hash + `"}`, http.StatusBadRequest},
+		{"direct edition", `{"edition_id":"` + id + `"}`, http.StatusOK},
+		{"retained PDF", `{"pdf_sha256":"` + hash + `"}`, http.StatusOK},
+		{"ambiguous body", `{"edition_id":"` + id + `","pdf_sha256":"` + hash + `"}`, http.StatusBadRequest},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
-			config := authn.Config{Providers: []authn.Provider{
-				authn.NewPersonalLocalProviderWithSessionToken("fixture", tc.scope),
-			}}
-			handler := reviewHandler(config, func(_ context.Context, _ io.Reader, args ...string) ([]byte, error) {
+			handler := reviewHandler(func(_ context.Context, _ io.Reader, args ...string) ([]byte, error) {
 				calls++
 				if tc.name == "retained PDF" && calls == 1 && strings.Join(args, " ") == "resolve-pdf "+hash {
 					return []byte(`{"edition_id":"` + id + `"}`), nil
@@ -177,7 +142,6 @@ func TestPreflightRequiresWriteAndResolvesOnlyRetainedPDFHash(t *testing.T) {
 			}, rendererConfig{})
 			request := httptest.NewRequest("POST", "/api/preflight", strings.NewReader(tc.body))
 			request.RemoteAddr = "127.0.0.1:12345"
-			request.Header.Set("X-Vrooli-Local-Session", tc.token)
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
@@ -225,15 +189,11 @@ func TestPreflightRetainedEditionAuthorizedRoundTrip(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	config := authn.Config{Providers: []authn.Provider{
-		authn.NewPersonalLocalProviderWithSessionToken("fixture", "book-studio:read", "book-studio:write"),
-	}}
 	renderer := rendererFromEnv()
-	handler := reviewHandler(config, pythonReviewWorker(store, renderer), renderer)
+	handler := reviewHandler(pythonReviewWorker(store, renderer), renderer)
 	request := func(method, path, payload string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, strings.NewReader(payload))
 		req.RemoteAddr = "127.0.0.1:12345"
-		req.Header.Set("X-Vrooli-Local-Session", "fixture")
 		req.Header.Set("Content-Type", "application/json")
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, req)
@@ -311,55 +271,43 @@ func TestPreflightRetainedEditionAuthorizedRoundTrip(t *testing.T) {
 	}
 }
 
-func TestPDFIntakeRequiresExactHashGrant(t *testing.T) {
+func TestPDFIntakeValidatesPayload(t *testing.T) {
 	pdf := []byte("%PDF-intake-fixture")
 	sha := fmt.Sprintf("%x", sha256.Sum256(pdf))
 	encoded := base64.StdEncoding.EncodeToString(pdf)
-	for _, tc := range []struct {
-		name, target, scope string
-		principal           bool
-		want                int
-	}{
-		{name: "anonymous", want: http.StatusUnauthorized},
-		{name: "read only", target: pdfIntakeTarget(sha), scope: "book-studio:read", principal: true, want: http.StatusForbidden},
-		{name: "wrong PDF grant", target: pdfIntakeTarget(strings.Repeat("b", 64)), scope: "book-studio:write", principal: true, want: http.StatusForbidden},
-		{name: "exact PDF grant", target: pdfIntakeTarget(sha), scope: "book-studio:write", principal: true, want: http.StatusCreated},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			called := false
-			worker := func(_ context.Context, input io.Reader, args ...string) ([]byte, error) {
-				called = true
-				body, err := io.ReadAll(input)
-				if err != nil || string(body) != string(pdf) || strings.Join(args, " ") != "intake-pdf "+sha {
-					t.Fatalf("worker args=%q body=%q error=%v", args, body, err)
-				}
-				return []byte(`{"edition_id":"` + strings.Repeat("a", 64) + `"}`), nil
-			}
-			handler := reviewHandler(authn.Config{}, worker, rendererConfig{})
-			payload, err := json.Marshal(map[string]string{"pdf_sha256": sha, "pdf_base64": encoded})
-			if err != nil {
-				t.Fatal(err)
-			}
-			req := httptest.NewRequest("POST", "/api/editions/intake-pdf", bytes.NewReader(payload))
-			req.Header.Set("Content-Type", "application/json")
-			req.RemoteAddr = "127.0.0.1:12345"
-			if tc.principal {
-				grant := &identity.OperationGrant{ID: "intake-fixture", Approver: "owner",
-					Operations: []string{fixedPDFIntakeOperation}, Targets: []string{tc.target}, ExpiresAt: time.Now().Add(time.Hour)}
-				principal := identity.Principal{Kind: identity.ActorAgent, Subject: "book-intake-run", Owner: "owner",
-					Verified: true, Scopes: []string{tc.scope}, Grant: grant}
-				req = req.WithContext(identity.WithPrincipal(req.Context(), principal))
-			}
-			response := httptest.NewRecorder()
-			handler.ServeHTTP(response, req)
-			if response.Code != tc.want || called != (tc.want == http.StatusCreated) {
-				t.Fatalf("status=%d want=%d workerCalled=%t body=%s", response.Code, tc.want, called, response.Body)
-			}
-		})
+	calls := 0
+	worker := func(_ context.Context, input io.Reader, args ...string) ([]byte, error) {
+		calls++
+		body, err := io.ReadAll(input)
+		if err != nil || string(body) != string(pdf) || strings.Join(args, " ") != "intake-pdf "+sha {
+			t.Fatalf("worker args=%q body=%q error=%v", args, body, err)
+		}
+		return []byte(`{"edition_id":"` + strings.Repeat("a", 64) + `"}`), nil
+	}
+	handler := reviewHandler(worker, rendererConfig{})
+	intake := func(payload map[string]string) *httptest.ResponseRecorder {
+		body, err := json.Marshal(payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest("POST", "/api/editions/intake-pdf", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = "127.0.0.1:12345"
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, req)
+		return response
+	}
+	response := intake(map[string]string{"pdf_sha256": sha, "pdf_base64": encoded})
+	if response.Code != http.StatusCreated || calls != 1 {
+		t.Fatalf("status=%d calls=%d body=%s", response.Code, calls, response.Body)
+	}
+	mismatch := intake(map[string]string{"pdf_sha256": strings.Repeat("0", 64), "pdf_base64": encoded})
+	if mismatch.Code != http.StatusBadRequest || calls != 1 {
+		t.Fatalf("mismatched hash status=%d calls=%d body=%s", mismatch.Code, calls, mismatch.Body)
 	}
 }
 
-func TestAuthorizedPDFIntakeRoundTrip(t *testing.T) {
+func TestPDFIntakeRoundTrip(t *testing.T) {
 	path := os.Getenv("BOOK_STUDIO_PDF_INTAKE_PATH")
 	if path == "" {
 		t.Skip("set BOOK_STUDIO_PDF_INTAKE_PATH to the Dec 2 proving-ground PDF")
@@ -376,38 +324,24 @@ func TestAuthorizedPDFIntakeRoundTrip(t *testing.T) {
 	renderer := rendererFromEnv()
 	actualWorker := pythonReviewWorker(store, renderer)
 	var workerErr error
-	handler := reviewHandler(authn.Config{}, func(ctx context.Context, input io.Reader, args ...string) ([]byte, error) {
+	handler := reviewHandler(func(ctx context.Context, input io.Reader, args ...string) ([]byte, error) {
 		data, err := actualWorker(ctx, input, args...)
 		workerErr = err
 		return data, err
 	}, renderer)
-	call := func(method, route string, body io.Reader, principal identity.Principal) *httptest.ResponseRecorder {
+	call := func(method, route string, body io.Reader) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, route, body)
 		req.RemoteAddr = "127.0.0.1:12345"
 		req.Header.Set("Content-Type", "application/json")
-		if principal.Kind != "" {
-			req = req.WithContext(identity.WithPrincipal(req.Context(), principal))
-		}
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, req)
 		return response
 	}
-	grant := func(id, operation, target string) identity.Principal {
-		return identity.Principal{Kind: identity.ActorAgent, Subject: "book-pdf-review", Owner: "owner", Verified: true,
-			Scopes: []string{"book-studio:read", "book-studio:write"},
-			Grant: &identity.OperationGrant{ID: id, Approver: "owner", Operations: []string{operation},
-				Targets: []string{target}, ExpiresAt: time.Now().Add(time.Hour)}}
-	}
-	unauthorizedPayload, _ := json.Marshal(map[string]string{"pdf_sha256": pdfHash,
+	intakePayload, _ := json.Marshal(map[string]string{"pdf_sha256": pdfHash,
 		"pdf_base64": base64.StdEncoding.EncodeToString(raw)})
-	unauthorized := call("POST", "/api/editions/intake-pdf", bytes.NewReader(unauthorizedPayload), identity.Principal{})
-	if unauthorized.Code != http.StatusUnauthorized {
-		t.Fatalf("unauthorized intake status=%d body=%s", unauthorized.Code, unauthorized.Body)
-	}
-	intakePrincipal := grant("pdf-intake", fixedPDFIntakeOperation, pdfIntakeTarget(pdfHash))
-	intake := call("POST", "/api/editions/intake-pdf", bytes.NewReader(unauthorizedPayload), intakePrincipal)
+	intake := call("POST", "/api/editions/intake-pdf", bytes.NewReader(intakePayload))
 	if intake.Code != http.StatusCreated {
-		t.Fatalf("authorized intake status=%d body=%s", intake.Code, intake.Body)
+		t.Fatalf("intake status=%d body=%s", intake.Code, intake.Body)
 	}
 	var receipt struct {
 		EditionID   string `json:"edition_id"`
@@ -421,7 +355,7 @@ func TestAuthorizedPDFIntakeRoundTrip(t *testing.T) {
 	if !editionID.MatchString(receipt.EditionID) || receipt.Pages != 34 || receipt.PDFSHA != pdfHash || receipt.AnchorModel != "pdf-page-only" {
 		t.Fatalf("unexpected intake receipt: %+v", receipt)
 	}
-	catalog := call("GET", "/api/editions", nil, intakePrincipal)
+	catalog := call("GET", "/api/editions", nil)
 	var editions []struct {
 		ID            string `json:"edition_id"`
 		Title         string `json:"title"`
@@ -439,9 +373,7 @@ func TestAuthorizedPDFIntakeRoundTrip(t *testing.T) {
 	if !listed {
 		t.Fatalf("PDF-only edition title/EPUB availability incorrect: %v", editions)
 	}
-	viewer := grant("edition-review", "book-studio.notes.add", retainedEditionTarget(receipt.EditionID))
-	viewer.Grant.Operations = append(viewer.Grant.Operations, "book-studio.preflight.run")
-	anchors := call("GET", "/api/editions/"+receipt.EditionID+"/anchors", nil, viewer)
+	anchors := call("GET", "/api/editions/"+receipt.EditionID+"/anchors", nil)
 	var pageAnchors []struct {
 		Page     int   `json:"page"`
 		PDFPages []int `json:"pdf_pages"`
@@ -455,12 +387,12 @@ func TestAuthorizedPDFIntakeRoundTrip(t *testing.T) {
 			t.Fatalf("invalid page-only anchor %d: %+v", index+1, anchor)
 		}
 	}
-	human := call("POST", "/api/editions/"+receipt.EditionID+"/notes", strings.NewReader(`{"page":1,"text":"Human review note"}`), viewer)
+	human := call("POST", "/api/editions/"+receipt.EditionID+"/notes", strings.NewReader(`{"page":1,"text":"Human review note"}`))
 	if human.Code != http.StatusCreated {
 		t.Fatalf("human note status=%d body=%s", human.Code, human.Body)
 	}
 	preflightPayload := strings.NewReader(`{"pdf_sha256":"` + pdfHash + `"}`)
-	first := call("POST", "/api/preflight", preflightPayload, viewer)
+	first := call("POST", "/api/preflight", preflightPayload)
 	if first.Code != http.StatusOK {
 		var stderr string
 		if exit, ok := workerErr.(*exec.ExitError); ok {
@@ -502,7 +434,7 @@ func TestAuthorizedPDFIntakeRoundTrip(t *testing.T) {
 	if !outsideArt {
 		t.Fatalf("preflight did not report the retained PDF's out-of-bounds art: %v", counts)
 	}
-	listing := call("GET", "/api/editions/"+receipt.EditionID+"/notes", nil, viewer)
+	listing := call("GET", "/api/editions/"+receipt.EditionID+"/notes", nil)
 	if listing.Code != http.StatusOK {
 		t.Fatalf("notes listing status=%d body=%s", listing.Code, listing.Body)
 	}
@@ -518,7 +450,7 @@ func TestAuthorizedPDFIntakeRoundTrip(t *testing.T) {
 	if !humanFound || !machineFound {
 		t.Fatalf("human and machine notes did not coexist: %v", notes)
 	}
-	second := call("POST", "/api/preflight", strings.NewReader(`{"pdf_sha256":"`+pdfHash+`"}`), viewer)
+	second := call("POST", "/api/preflight", strings.NewReader(`{"pdf_sha256":"`+pdfHash+`"}`))
 	if second.Code != http.StatusOK {
 		t.Fatalf("repeat preflight status=%d body=%s", second.Code, second.Body)
 	}
@@ -543,23 +475,18 @@ func mustReadPDF(t *testing.T, store, id string) []byte {
 	return file
 }
 
-func TestPromoteEditionRequiresWriteAndExactBase(t *testing.T) {
+func TestPromoteEditionRequiresExactBase(t *testing.T) {
 	base, candidate := strings.Repeat("a", 64), strings.Repeat("b", 64)
 	for _, tc := range []struct {
-		name, token, scope, base string
-		want                     int
+		name, base string
+		want       int
 	}{
-		{"anonymous", "", "book-studio:write", base, 401},
-		{"read only", "fixture", "book-studio:read", base, 403},
-		{"same edition", "fixture", "book-studio:write", candidate, 400},
-		{"valid", "fixture", "book-studio:write", base, 200},
+		{"same edition", candidate, 400},
+		{"valid", base, 200},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			called := false
-			config := authn.Config{Providers: []authn.Provider{
-				authn.NewPersonalLocalProviderWithSessionToken("fixture", "book-studio:read", tc.scope),
-			}}
-			handler := reviewHandler(config, func(_ context.Context, _ io.Reader, args ...string) ([]byte, error) {
+			handler := reviewHandler(func(_ context.Context, _ io.Reader, args ...string) ([]byte, error) {
 				called = true
 				if strings.Join(args, " ") != "promote "+base+" "+candidate {
 					t.Fatalf("worker args=%q", args)
@@ -569,7 +496,6 @@ func TestPromoteEditionRequiresWriteAndExactBase(t *testing.T) {
 			req := httptest.NewRequest("POST", "/api/editions/"+candidate+"/promote",
 				strings.NewReader(`{"base_edition_id":"`+tc.base+`"}`))
 			req.RemoteAddr = "127.0.0.1:12345"
-			req.Header.Set("X-Vrooli-Local-Session", tc.token)
 			req.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, req)
@@ -580,25 +506,20 @@ func TestPromoteEditionRequiresWriteAndExactBase(t *testing.T) {
 	}
 }
 
-func TestRetainedEditionRebuildAuthorizationAndPathBoundary(t *testing.T) {
+func TestRetainedEditionRebuildPathBoundary(t *testing.T) {
 	id := strings.Repeat("a", 64)
 	digest := strings.Repeat("b", 64)
 	for _, tc := range []struct {
-		name, token, scope, body, query string
-		want                            int
+		name, body, query string
+		want              int
 	}{
-		{name: "anonymous", scope: "book-studio:write", want: http.StatusUnauthorized},
-		{name: "read scope", token: "fixture", scope: "book-studio:read", want: http.StatusForbidden},
-		{name: "caller path rejected", token: "fixture", scope: "book-studio:write", body: `{"output_dir":"/tmp/elsewhere"}`, want: http.StatusBadRequest},
-		{name: "caller query path rejected", token: "fixture", scope: "book-studio:write", query: "?output_dir=%2Ftmp%2Felsewhere", want: http.StatusBadRequest},
-		{name: "write scope", token: "fixture", scope: "book-studio:write", want: http.StatusOK},
+		{name: "caller path rejected", body: `{"output_dir":"/tmp/elsewhere"}`, want: http.StatusBadRequest},
+		{name: "caller query path rejected", query: "?output_dir=%2Ftmp%2Felsewhere", want: http.StatusBadRequest},
+		{name: "valid", want: http.StatusOK},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			called := false
-			config := authn.Config{Providers: []authn.Provider{
-				authn.NewPersonalLocalProviderWithSessionToken("fixture", tc.scope),
-			}}
-			handler := reviewHandler(config, func(_ context.Context, input io.Reader, args ...string) ([]byte, error) {
+			handler := reviewHandler(func(_ context.Context, input io.Reader, args ...string) ([]byte, error) {
 				called = true
 				if input != nil || strings.Join(args, " ") != "rebuild-retained "+id {
 					t.Fatalf("worker args=%q input=%v", args, input)
@@ -611,7 +532,6 @@ func TestRetainedEditionRebuildAuthorizationAndPathBoundary(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			req.Header.Set("X-Vrooli-Local-Session", tc.token)
 			response, err := server.Client().Do(req)
 			if err != nil {
 				t.Fatal(err)
@@ -632,43 +552,6 @@ func TestRetainedEditionRebuildAuthorizationAndPathBoundary(t *testing.T) {
 	}
 }
 
-func TestRetainedEditionRebuildAgentGrantIsEditionScoped(t *testing.T) {
-	id := strings.Repeat("a", 64)
-	digest := strings.Repeat("b", 64)
-	for _, tc := range []struct {
-		name, target string
-		want         int
-	}{
-		{name: "exact edition", target: id, want: http.StatusOK},
-		{name: "other edition", target: strings.Repeat("c", 64), want: http.StatusForbidden},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			called := false
-			grant := &identity.OperationGrant{
-				ID: "rebuild-fixture", Approver: "owner",
-				Operations: []string{retainedRebuildOperation}, Targets: []string{retainedEditionTarget(tc.target)},
-				ExpiresAt: time.Now().Add(time.Hour),
-			}
-			principal := identity.Principal{
-				Kind: identity.ActorAgent, Subject: "book-rebuild-run", Owner: "owner",
-				Verified: true, Scopes: []string{"book-studio:write"}, Grant: grant,
-			}
-			req := httptest.NewRequest("POST", "/api/editions/"+id+"/rebuild", nil)
-			req.SetPathValue("edition", id)
-			req = req.WithContext(identity.WithPrincipal(req.Context(), principal))
-			handler := retainedRebuildHandler(func(_ context.Context, _ io.Reader, args ...string) ([]byte, error) {
-				called = true
-				return []byte(`{"edition_id":"` + id + `","sha256":"` + digest + `"}`), nil
-			})
-			response := httptest.NewRecorder()
-			handler.ServeHTTP(response, req)
-			if response.Code != tc.want || called != (tc.want == http.StatusOK) {
-				t.Fatalf("status=%d want=%d workerCalled=%t body=%s", response.Code, tc.want, called, response.Body)
-			}
-		})
-	}
-}
-
 func TestRevisionBuildCanReturnAfterOrdinaryWriteDeadline(t *testing.T) {
 	dir := t.TempDir()
 	jar := filepath.Join(dir, "epubcheck.jar")
@@ -678,10 +561,7 @@ func TestRevisionBuildCanReturnAfterOrdinaryWriteDeadline(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	config := authn.Config{Providers: []authn.Provider{
-		authn.NewPersonalLocalProviderWithSessionToken("fixture", "book-studio:read", "book-studio:write"),
-	}}
-	handler := reviewHandler(config, func(ctx context.Context, _ io.Reader, _ ...string) ([]byte, error) {
+	handler := reviewHandler(func(ctx context.Context, _ io.Reader, _ ...string) ([]byte, error) {
 		timer := time.NewTimer(150 * time.Millisecond)
 		defer timer.Stop()
 		select {
@@ -701,7 +581,6 @@ func TestRevisionBuildCanReturnAfterOrdinaryWriteDeadline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Set("X-Vrooli-Local-Session", "fixture")
 	req.Header.Set("Content-Type", "application/json")
 	res, err := server.Client().Do(req)
 	if err != nil {

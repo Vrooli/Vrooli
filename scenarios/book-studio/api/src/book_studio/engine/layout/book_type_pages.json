@@ -13,6 +13,7 @@
       "back_matter_pages": 4,
       "default_spread_count": 12,
       "minimum_distinct_page_types": 3,
+      "story_text_pt": 24,
       "page_types": {
         "FB": {
           "mode": "spread-art",
@@ -60,10 +61,7 @@
           "text_container": "none",
           "text_page_theme": "story-panel",
           "text_page_spot": {
-            "mode": "art-crop",
-            "skip_spreads": [
-              5
-            ]
+            "mode": "art-crop"
           }
         },
         "WS": {

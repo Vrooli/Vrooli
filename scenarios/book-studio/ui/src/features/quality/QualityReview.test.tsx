@@ -28,16 +28,24 @@ const config = {
   invariants: [],
   trust_states: [],
   trust_policy: { closed_statuses: ["fixed", "verified", "accepted", "wontfix", "duplicate"], high_severities: ["blocker", "high"] },
+  auto_flag: { enabled: true, min_severities: ["blocker", "high"], flag_decisions: ["revise", "reject"] },
 };
 const snapshotSummary = {
-  snapshot_id: "s1", edition_id: edition, title: "The Lantern Hour", version: "0.1.0",
+  snapshot_id: "s1", edition_id: edition, book_key: "the-lantern-hour", is_latest: true,
+  review_requested: true,
+  title: "The Lantern Hour", version: "0.1.0",
   template_id: "prompt-journal", book_type: "prompt-journal", posture: "adaptive",
   cover_style_ids: ["quiet-journal-cover"], illustration_style_ids: ["editorial-ink-line-illustration"],
   models: ["flux-2-klein-4b"], routes: ["image-tools-ai"], audit_passed: true, unknown_count: 1, feature_count: 14,
 };
 const secondSummary = {
-  ...snapshotSummary, snapshot_id: "s2", edition_id: second, title: "Second Book", version: "0.2.0",
-  posture: "unrecorded", unknown_count: 0,
+  ...snapshotSummary, snapshot_id: "s2", edition_id: second, book_key: "second-book", title: "Second Book", version: "0.2.0",
+  posture: "unrecorded", unknown_count: 0, is_latest: true, review_requested: true,
+};
+const oldEdition = "d".repeat(64);
+const olderSummary = {
+  ...snapshotSummary, snapshot_id: "s0", edition_id: oldEdition, book_key: "the-lantern-hour", is_latest: false,
+  version: "0.0.9", audit_passed: false, review_requested: false, unknown_count: 3,
 };
 const snapshot = {
   snapshot_id: "s1",
@@ -48,7 +56,18 @@ const snapshot = {
   },
   brief: {},
   recipe: {
-    styles: { covers: [], illustrations: [] },
+    styles: {
+      covers: [{
+        name: "v1", style_id: "quiet-journal-cover", style_name: "Quiet Journal", route: "image-tools-ai",
+        seed: 42, form: [{ axis: "palette", value: "oat", source: "set" }],
+        fonts: { display: { id: "literata", family: "Literata" } },
+      }],
+      illustrations: [{
+        id: "scene-1", style_id: "editorial-ink-line-illustration", style_name: "Editorial Ink",
+        route: "image-tools-ai", model: "flux-2-klein-4b", tier: "local-gpu", job_id: "job-42", seed: 7,
+        spreads: ["s-01"], form: [{ axis: "palette", value: "ink", source: "random" }],
+      }],
+    },
     forms: [{ role: "cover", item: "v1", style_id: "quiet-journal-cover", axes: [{ axis: "palette", value: "oat", source: "set" }] }],
     routes: ["image-tools-ai"], models: ["flux-2-klein-4b"],
     fonts: [{ id: "literata", family: "Literata", license: "OFL-1.1" }],
@@ -137,25 +156,28 @@ const verification = {
   note: "Signals support operator re-review of the exact fix edition.",
 };
 
-it("renders snapshots, check risks, findings, propagation and creates a finding", async () => {
+it("organizes book review by concept and edition, then creates a finding", async () => {
   let posted: Record<string, unknown> | null = null;
   let patched: Record<string, unknown> | null = null;
   const respond = (value: unknown, status = 200) => Promise.resolve(Response.json(value, { status }));
   const bodyText = (init?: RequestInit): string => typeof init?.body === "string" ? init.body : "{}";
+  const requestedSnapshots: string[] = [];
   vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit): Promise<Response> => {
     const path = new URL(url, window.location.origin).pathname;
     if (path.endsWith("/quality/config")) return respond(config);
-    if (path.endsWith("/quality/snapshots")) return respond({ count: 2, snapshots: [snapshotSummary, secondSummary] });
+    if (path.endsWith("/quality/snapshots")) return respond({ count: 3, snapshots: [snapshotSummary, secondSummary, olderSummary] });
     if (path.endsWith("/quality/findings") && init?.method === "POST") {
       posted = JSON.parse(bodyText(init)) as Record<string, unknown>;
-      return respond({ ...finding, ...posted, id: "d".repeat(32), statement: posted.statement }, 201);
+      return respond({ ...finding, ...posted, id: "d".repeat(32), statement: posted.statement,
+        auto_flags_created: 1, auto_flagged_edition_ids: [second] }, 201);
     }
     if (path.endsWith("/quality/findings")) return respond({ count: 1, findings: [finding] });
     if (path.endsWith("/quality/flags")) return respond({ count: 1, flags: [flag] });
     if (path.endsWith("/quality/prompt")) return respond({ posture: "adaptive", prompt: "Start from the skills and act like a working book designer." });
     if (path.endsWith("/quality/trust")) return respond(trust);
     if (path.endsWith("/proofs")) return respond({ count: 1, proofs: [proofSummary] });
-    if (path.endsWith(`/quality/snapshots/${edition}`)) return respond(snapshot);
+    if (path.endsWith(`/quality/snapshots/${edition}`)) { requestedSnapshots.push(edition); return respond(snapshot); }
+    if (path.endsWith(`/quality/snapshots/${second}`)) return respond({ ...snapshot, snapshot_id: "s2", edition_id: second, book: { ...snapshot.book, title: "Second Book", version: "0.2.0" } });
     if (path.endsWith(`/quality/check/${edition}`)) return respond(check);
     if (path.endsWith("/quality/causes")) return respond(causes);
     if (path.endsWith(`/quality/verify/${findingID}`)) return respond(verification);
@@ -173,32 +195,48 @@ it("renders snapshots, check risks, findings, propagation and creates a finding"
   const user = userEvent.setup();
   renderWithProviders(<QualityReview />);
 
+  // The review defaults to the featured proof edition, not the oldest stored edition.
   expect((await screen.findAllByText(/The Lantern Hour/)).length).toBeGreaterThan(0);
+  expect(await screen.findByText(strings.quality.proofedBooksHeading)).toBeInTheDocument();
+  expect(screen.getAllByTestId(selectors.quality.card)).toHaveLength(2);
+  expect(requestedSnapshots).toContain(edition);
+  expect(requestedSnapshots).not.toContain(oldEdition);
+  const reader = screen.getByTitle(/quality\.readerLabel/);
+  expect(reader).toHaveAttribute("src", expect.stringContaining(`/editions/${edition}/proof/whole-book?view=inline#page=1`));
+  await user.click(screen.getByRole("button", { name: strings.quality.readerNext }));
+  expect(reader).toHaveAttribute("src", expect.stringContaining("#page=2&view=FitH"));
+  await user.click(screen.getByRole("button", { name: strings.quality.interiorReaderLabel }));
+  expect(reader).toHaveAttribute("src", expect.stringContaining(`/editions/${edition}/proof/pdf?view=inline#page=1`));
+  const cover = screen.getByAltText(/The Lantern Hour — Quiet Journal/);
+  expect(cover.getAttribute("src")).toContain(`/proofs/${edition}/asset/covers/v1-front.png`);
+  expect(screen.getByTestId("quality-versions").textContent).toContain("0.1.0");
+  await user.click(screen.getByRole("button", { name: strings.quality.bookVersionsMore.replace("{{count}}", "1") }));
+  expect(screen.getByTestId("quality-versions").textContent).toContain("0.0.9");
+
+  // Production tab: exact snapshot, supply chain, guidance prompt and evidence.
+  await user.click(screen.getByRole("tab", { name: strings.quality.bookTabProduction }));
   expect((await screen.findAllByText(/quiet-journal-cover/)).length).toBeGreaterThan(0);
-  const forms = screen.getByTestId(selectors.quality.forms);
+  const forms = await screen.findByTestId(selectors.quality.forms);
   expect(forms.textContent).toContain("palette = oat");
   expect(forms.textContent).toContain("set");
   expect(screen.getAllByText(/Used a larger title than the default/).length).toBeGreaterThan(0);
   expect(screen.getAllByText(/cover legibility notice/).length).toBeGreaterThan(0);
-  expect(screen.getAllByText(/The cover title is too small at thumbnail size/).length).toBeGreaterThan(0);
+  const supplyChain = screen.getByTestId(selectors.quality.supplyChain);
+  expect(within(supplyChain).getAllByText(/image-tools-ai/).length).toBeGreaterThan(0);
+  expect(supplyChain.textContent).toContain("quality.seedLabel: 42");
+  expect(supplyChain.textContent).toContain("job-42");
+  await user.click(screen.getByRole("button", { name: strings.quality.promptShow }));
+  expect(await screen.findByText(/Start from the skills/)).toBeInTheDocument();
+
+  // Review tab: quality check, flags, findings, propagation and fix verification.
+  await user.click(screen.getByRole("tab", { name: /quality\.bookTabReview/ }));
   const checkPanel = await screen.findByTestId(selectors.quality.check);
   expect(within(checkPanel).getByText(/Shared cover contrast/)).toBeInTheDocument();
   expect(within(checkPanel).getByText(/Provenance unknown: guidance/)).toBeInTheDocument();
   const flagsPanel = screen.getByTestId("quality-flags");
   expect(within(flagsPanel).getAllByText(/Cover title too small/).length).toBeGreaterThan(0);
   expect(within(flagsPanel).getByText(/shared cover style: quiet-journal-cover/)).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: strings.quality.promptShow }));
-  expect(await screen.findByText(/Start from the skills/)).toBeInTheDocument();
-  const cover = screen.getByAltText(/The Lantern Hour — Quiet Journal/);
-  expect(cover.getAttribute("src")).toContain(`/proofs/${edition}/asset/covers/v1-front.png`);
-  expect(screen.getByTitle(/quality\.readerLabel/)).toHaveAttribute("src", expect.stringContaining(`/editions/${edition}/proof/pdf?view=inline`));
-
-  const search = screen.getByLabelText(strings.quality.searchLabel);
-  await user.type(search, "Second");
-  expect(screen.getAllByTestId(selectors.quality.card)).toHaveLength(1);
-  expect(within(screen.getByTestId(selectors.quality.list)).getByText(/Second Book/)).toBeInTheDocument();
-  await user.clear(search);
-
+  expect(screen.getAllByText(/The cover title is too small at thumbnail size/).length).toBeGreaterThan(0);
   await user.click(screen.getByRole("button", { name: strings.quality.propagate }));
   const propagationSection = await screen.findByTestId(selectors.quality.propagation);
   expect(within(propagationSection).getByText(/Second Book/)).toBeInTheDocument();
@@ -206,17 +244,11 @@ it("renders snapshots, check risks, findings, propagation and creates a finding"
   await user.click(within(propagationSection).getByRole("button", { name: strings.quality.markAffected }));
   expect(patched).toMatchObject({ linked_editions: [second] });
   expect(within(propagationSection).getByText(strings.quality.linkedBadge)).toBeInTheDocument();
-
-  const causesPanel = await screen.findByTestId(selectors.quality.causes);
-  expect(within(causesPanel).getByText(/Cover style: paper-essay-cover/)).toBeInTheDocument();
-  expect(within(causesPanel).getByText(strings.quality.causeOwner)).toBeInTheDocument();
-
   const findingCard = screen.getByTestId(selectors.quality.findingCard);
   await user.click(within(findingCard).getByRole("button", { name: strings.quality.verifyFix }));
   const verificationPanel = await screen.findByTestId(selectors.quality.verification);
   expect(within(verificationPanel).getByText(/fix_edition_audit_passed/)).toBeInTheDocument();
   expect(within(verificationPanel).getByText(/cover_styles/)).toBeInTheDocument();
-
   const statement = screen.getByLabelText(strings.quality.statement);
   await user.type(statement, "Interior pages feel sparse.");
   await user.click(screen.getByRole("button", { name: strings.quality.saveFinding }));
@@ -224,7 +256,23 @@ it("renders snapshots, check risks, findings, propagation and creates a finding"
     edition_id: edition, facet: "cover", kind: "defect", severity: "medium",
     statement: "Interior pages feel sparse.",
   });
-  expect(await screen.findByText(strings.quality.findingSavedFlagged)).toBeInTheDocument();
+  expect(await screen.findByText(strings.quality.findingSavedWithFlags)).toBeInTheDocument();
+
+  // Quality ledger view: investigation queue, shared causes and trust.
+  await user.click(screen.getByRole("tab", { name: /quality\.tabQualityLedger/ }));
+  const flagsQueue = await screen.findByTestId(selectors.quality.flagsQueue);
+  expect(within(flagsQueue).getByText(/Cover title too small/)).toBeInTheDocument();
+  const causesPanel = await screen.findByTestId(selectors.quality.causes);
+  expect(within(causesPanel).getByText(/Cover style: paper-essay-cover/)).toBeInTheDocument();
+  expect(within(causesPanel).getByText(strings.quality.causeOwner)).toBeInTheDocument();
+  expect(screen.getByTestId(selectors.quality.trust)).toBeInTheDocument();
+
+  // Sidebar search finds books including legacy concepts.
+  await user.click(screen.getByRole("tab", { name: strings.quality.tabBookReview }));
+  const search = screen.getByLabelText(strings.quality.searchLabel);
+  await user.type(search, "Second");
+  expect(screen.getAllByTestId(selectors.quality.card)).toHaveLength(1);
+  expect(within(screen.getByTestId(selectors.quality.list)).getAllByText(/Second Book/).length).toBeGreaterThan(0);
 });
 
 it("shows the forbidden state when the ledger denies access", async () => {

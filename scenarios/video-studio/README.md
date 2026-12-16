@@ -23,7 +23,7 @@ It exists because generated videos should not live in one physical folder under 
 - **Variant factory + outcome ledger** — add cheap one-axis variants (`hook`, `opening_frame`, `proof_order`, `caption_family`, `cover`, `length`, `cta`) to a production and record status/outcome; values are validated against the synced axes. `GET /api/v1/outcomes` aggregates only measured outcome rows from produced/published variants.
 - **Kit/proof pages** — `GET /api/v1/kits`, `GET /api/v1/kits/{format}` and the server-rendered `GET /kits/{format}` page build a dsrx-style public kit from the format record, hook mechanics, variant axes, operator-rated proof films and measured outcomes. A format carries derived proof status (`proven` after an exact-version operator rating ≥ 9.5 + publishable; otherwise `incubating`), and `GET /api/v1/formats/pick?proof=proven` filters to proven formats. No performance claims are fabricated.
 - **Asset Studio byte seam** — `POST /api/v1/locations/{id}/promote-asset` pushes local bytes into Asset Studio with provenance and adds an `asset://<id>` location (Asset Studio admits it `in_review` and keeps release authority). When `ASSET_STUDIO_API_URL` is configured, `asset://` locations verify and stream through Asset Studio's Range-capable `/api/v1/assets/{id}/content` edge; Asset Studio also exposes that edge for in-review/released video and image assets.
-- **Three interfaces** — REST API plus range-capable media reference surface, a Go CLI, and a React operator UI with playback, filters, location verify/promote, reviews, production pipeline, kits and formats.
+- **Three interfaces** — REST API plus range-capable media reference surface, a Go CLI, and a React operator UI with a full **Review room** (large exact-version player, supply-chain dossier, exact-version rating, facet findings, one-click related-work propagation), library filters, location verify/promote, production pipeline, quality/fix queue, kits and formats.
 - **Storage Manager alignment** — uses `api-core/storage` and declares its runtime data surface in `.vrooli/service.json`; no video binaries are committed to the source tree.
 
 ## Quick Start
@@ -87,9 +87,10 @@ After migration the canonical library lives in the scenario's storage data direc
 - `GET /api/v1/outcomes?format=&campaign=`
 - `GET /api/v1/kits`, `GET /api/v1/kits/{format}`, `GET /kits/{format}` (server-rendered public kit page)
 - `GET /api/v1/review/queue?status=&category=&lane=&q=` — exact primary versions ordered by review priority with latest review, open findings/flags and snapshot summary
+- `GET /api/v1/quality/fix-queue?severity=&facet=` — prioritized, evidence-bound hillclimb work orders derived from open findings and related-work flags with owner, commands and acceptance criteria
 - `GET /api/v1/quality/prompt?posture=&format=&production=&skills=&deviations=&ambition=` — resolved agent guidance prompt plus skills, invariants, deviations and open flags
 - `GET /api/v1/quality/config`, `GET /api/v1/quality/snapshots?scope=&refresh=1`, `POST /api/v1/quality/sync`, `GET /api/v1/quality/snapshots/{version_id}`
-- `GET/POST /api/v1/quality/findings`, `GET/PATCH /api/v1/quality/findings/{id}`, `GET /api/v1/quality/findings/{id}/propagation`, `POST /api/v1/quality/findings/{id}/propagate`
+- `GET/POST /api/v1/quality/findings`, `GET/PATCH /api/v1/quality/findings/{id}`, `GET /api/v1/quality/findings/{id}/propagation`, `POST /api/v1/quality/findings/{id}/propagate`, `POST /api/v1/quality/findings/{id}/resolve` (attaches fix version, closes related flags, gates `verified` on the fix version audit)
 - `GET /api/v1/quality/flags?status=&target_kind=&target_id=&finding_id=`, `PATCH /api/v1/quality/flags/{id}`, `GET /api/v1/quality/trust`
 
 ## CLI
@@ -128,12 +129,14 @@ video-studio quality add <version-id> "The capture reads like a static slide." \
   --facet visuals --severity high --root-cause style-data --shared-entity aesthetic:japanese-swiss
 video-studio quality propagation <finding-id>
 video-studio quality propagate <finding-id> --target production:<id> --note "Re-render with readable product capture"
+video-studio quality fix-queue
+video-studio quality resolve <finding-id> --fix-version <version-id> --status verified --note "New exact master passes audit"
 video-studio quality flags --status open
 video-studio quality flag-update <flag-id> --status resolved --note "Fixed on the new exact version."
 video-studio quality trust
 ```
 
-Create or update a production's recorded guidance posture with `--posture strict|adaptive|open`, `--ambition "..."`, and optional `--guidance guidance.json`. The UI **Quality & review** tab shows the exact-version player, snapshot supply chain (set vs seeded, posture, skills, deviations, stages, audit, reviews, unknowns), finding form, propagation candidates, flags and trust table.
+Create or update a production's recorded guidance posture with `--posture strict|adaptive|open`, `--ambition "..."`, and optional `--guidance guidance.json`. The UI **Review room** tab combines the attention-ordered queue with a full-size exact-version player, an expandable supply-chain dossier (direction, posture/skills/deviations, set vs seeded, evidence/audit/stages, provenance and unknowns), exact-version rating with save-and-next, facet findings with shared-entity suggestions and open findings/flags. The **Quality & review** tab keeps the full ledger, propagation candidates, flags and trust table; `quality fix-queue` turns open feedback into prioritized work orders.
 
 The CLI locates the running API from `VIDEO_STUDIO_API_URL`, `API_BASE_URL`, or `API_PORT`. The synced catalogue holds 37 format records, 17 code-drawn film styles and 11 capability records; generated Prompt Manager skills include type, launch, capability, category and `video-style-*` references plus the thin `launch-video` destination skill.
 

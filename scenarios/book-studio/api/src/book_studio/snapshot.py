@@ -854,11 +854,13 @@ def summary(snapshot: dict[str, Any]) -> dict[str, Any]:
     return {
         "snapshot_id": snapshot.get("snapshot_id"),
         "edition_id": snapshot.get("edition_id"),
+        "book_key": _dict(snapshot.get("book")).get("key"),
         "title": _dict(snapshot.get("book")).get("title"),
         "version": _dict(snapshot.get("book")).get("version"),
         "template_id": _dict(snapshot.get("book")).get("template_id"),
         "book_type": _dict(snapshot.get("book")).get("book_type"),
         "posture": _dict(snapshot.get("guidance")).get("posture"),
+        "review_requested": bool(_dict(evidence.get("deliverable")).get("review_requested")),
         "cover_style_ids": [item.get("style_id") for item in _dict(recipe.get("styles")).get("covers", []) if isinstance(item, dict) and item.get("style_id")],
         "illustration_style_ids": sorted({item.get("style_id") for item in _dict(recipe.get("styles")).get("illustrations", []) if isinstance(item, dict) and item.get("style_id")}),
         "models": _list(recipe.get("models")),

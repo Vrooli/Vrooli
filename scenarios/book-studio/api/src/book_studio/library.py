@@ -400,7 +400,9 @@ def build_catalog(store_dir: Path) -> dict[str, Any]:
                 "weather": "The Small Weather Book", "clear-notes": "Clear Notes at Work",
                 "small-rooms": "The Keeper of Small Rooms",
                 "lantern-hour": "The Lantern Hour", "map-margins": "The Map in the Margins",
-                "street-guide": "How a Street Works",
+                "street-guide": "How a Street Works", "best-puddle": "The Very Best Puddle",
+                "rain-collage": "A Place Out of the Rain", "rain-collage-ai": "A Place Out of the Rain",
+                "rain-open": "A Place Out of the Rain", "weather-atlas": "The Small Weather Book",
             }
             if group.lower() in aliases:
                 title = aliases[group.lower()]

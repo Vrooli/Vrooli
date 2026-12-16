@@ -64,6 +64,11 @@ class GeneratedCoverDirectionTests(unittest.TestCase):
         self.assertIn("data-style-id=\"gouache-storybook-cover\"", front)
         self.assertIn("On a rainy night, Bea hears a tap.", back)
         self.assertIn("by Matt Halloran", back)
+        self.assertNotIn("Matt Halloran · Matt Halloran", back)
+        self.assertIn('<p class="byline">by Matt Halloran</p>', back)
+        spec["publisher"] = "Small Press"
+        _, distinct_back, _ = compose_generated_cover_html(spec)
+        self.assertIn("by Matt Halloran · Small Press", distinct_back)
 
     def test_project_author_is_configurable_and_style_effects_are_deterministic(self):
         spec = self.spec()

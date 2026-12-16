@@ -250,7 +250,7 @@
       ],
       "thresholds": {
         "minimum_non_white_fraction": 0.25,
-        "minimum_type_pt": 20,
+        "minimum_type_pt": 22,
         "matter_pages_excluded": true
       },
       "source": "checks/composition.py:inspect_composition_pdf",

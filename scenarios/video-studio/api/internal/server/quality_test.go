@@ -765,3 +765,130 @@ func TestReviewQueueSurfacesUnratedRevisedAndFlaggedExactVersions(t *testing.T) 
 		t.Fatalf("unexpected investigation item: %+v", item)
 	}
 }
+
+func TestQualityFixQueueAndResolveFindingClosesTheLoop(t *testing.T) {
+	env := newTestEnv(t)
+	syncQualityRegistries(t, env)
+	source := createQualityProduction(t, env, map[string]any{
+		"id": "fix-film", "title": "Fix Film", "campaign": "fix-campaign",
+		"pins": map[string]any{"aesthetic": "botanical", "hook_archetype": "contrarian"},
+	})
+	related := createQualityProduction(t, env, map[string]any{
+		"id": "fix-related", "title": "Related Film", "campaign": "other-campaign",
+		"pins": map[string]any{"aesthetic": "botanical", "hook_archetype": "contrarian"},
+	})
+	if resp, raw := env.req(t, http.MethodPatch, "/api/v1/productions/"+related.ID, map[string]any{"stage": "review"}, nil); resp.StatusCode != http.StatusOK {
+		t.Fatalf("stage related review status=%d body=%s", resp.StatusCode, raw)
+	}
+	v1 := createQualityVersion(t, env, source.ID, "fix-film-v1", "draft", 30, "fix-sha-1")
+	createQualityVersion(t, env, related.ID, "fix-related-v1", "review", 30, "fix-sha-related")
+	syncQualitySnapshots(t, env, "project")
+
+	resp, raw := env.req(t, http.MethodPost, "/api/v1/quality/findings", map[string]any{
+		"version_id": v1.ID, "facet": "visuals", "severity": "high",
+		"statement":       "The botanical ground makes the product interface muddy and low-contrast.",
+		"desired_outcome": "One readable state change fills the frame every beat on a calm ground.",
+		"root_cause":      map[string]any{"class": "style-data", "shared_entity": "aesthetic:botanical"},
+	}, map[string]string{"X-Actor": "operator-test"})
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("create finding status=%d body=%s", resp.StatusCode, raw)
+	}
+	created := decode[map[string]any](t, raw)
+	findingID := mapString(created["finding"].(map[string]any), "id")
+	if created["auto_flags"].(float64) != 1 {
+		t.Fatalf("expected auto-flag for related production: %s", raw)
+	}
+
+	resp, raw = env.req(t, http.MethodGet, "/api/v1/quality/fix-queue", nil, nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("fix queue status=%d body=%s", resp.StatusCode, raw)
+	}
+	queue := decode[map[string]any](t, raw)
+	if queue["count"].(float64) < 2 {
+		t.Fatalf("expected finding and flag work orders, got %s", raw)
+	}
+	var findingOrder map[string]any
+	for _, rawItem := range queue["items"].([]any) {
+		item := rawItem.(map[string]any)
+		if item["id"] == "finding:"+findingID {
+			findingOrder = item
+		}
+	}
+	if findingOrder == nil {
+		t.Fatalf("fix queue missing finding work order: %s", raw)
+	}
+	if findingOrder["priority"] != "P1" || mapString(findingOrder, "owner") == "" || findingOrder["related_flag_count"].(float64) != 1 {
+		t.Fatalf("unexpected finding work order: %+v", findingOrder)
+	}
+	if !strings.Contains(strings.Join(toStrings(findingOrder["commands"]), " | "), "quality prompt") {
+		t.Fatalf("finding work order missing prompt command: %+v", findingOrder["commands"])
+	}
+
+	// A fix cannot point at the same exact version.
+	resp, raw = env.req(t, http.MethodPost, "/api/v1/quality/findings/"+findingID+"/resolve", map[string]any{
+		"fix_version_id": v1.ID, "status": "fixed", "note": "same version",
+	}, nil)
+	if resp.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(string(raw), "different exact version") {
+		t.Fatalf("same-version resolve expected 422, got %d %s", resp.StatusCode, raw)
+	}
+
+	v2 := createQualityVersion(t, env, source.ID, "fix-film-v2", "deliverable", 30, "fix-sha-2")
+	// Marking fixed is allowed before audit; verification is gated on a passed floor report.
+	resp, raw = env.req(t, http.MethodPost, "/api/v1/quality/findings/"+findingID+"/resolve", map[string]any{
+		"fix_version_id": v2.ID, "status": "fixed", "note": "Rerendered with a calm paper ground.",
+	}, map[string]string{"X-Actor": "operator-test"})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resolve fixed status=%d body=%s", resp.StatusCode, raw)
+	}
+	resolved := decode[map[string]any](t, raw)
+	finding := resolved["finding"].(map[string]any)
+	if finding["status"] != "fixed" || finding["fix_version_id"] != v2.ID {
+		t.Fatalf("finding not resolved to fix version: %+v", finding)
+	}
+	if resolved["resolved_flag_count"].(float64) != 1 {
+		t.Fatalf("expected related flag resolved: %s", raw)
+	}
+	resp, raw = env.req(t, http.MethodGet, "/api/v1/quality/flags?finding_id="+findingID, nil, nil)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(raw), `"status":"resolved"`) {
+		t.Fatalf("expected resolved flag in ledger: %d %s", resp.StatusCode, raw)
+	}
+
+	// Verification requires a passed audit on the fix version.
+	resp, raw = env.req(t, http.MethodPost, "/api/v1/quality/findings", map[string]any{
+		"version_id": v1.ID, "facet": "motion", "severity": "medium",
+		"statement": "Cut rhythm is flat.",
+	}, nil)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("create second finding status=%d body=%s", resp.StatusCode, raw)
+	}
+	second := decode[map[string]any](t, raw)["finding"].(map[string]any)
+	resp, raw = env.req(t, http.MethodPost, "/api/v1/quality/findings/"+mapString(second, "id")+"/resolve", map[string]any{
+		"fix_version_id": v2.ID, "status": "verified", "note": "Should fail without audit.",
+	}, nil)
+	if resp.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(string(raw), "passed audit report") {
+		t.Fatalf("verified without audit expected 422, got %d %s", resp.StatusCode, raw)
+	}
+	if resp, raw := env.req(t, http.MethodPost, "/api/v1/productions/"+source.ID+"/stages/script", map[string]any{
+		"artifact": map[string]any{
+			"script":      map[string]any{"beats": []any{map[string]any{"text": "A clean proof."}}},
+			"package":     map[string]any{"titles": []string{"One", "Two", "Three"}},
+			"lint_report": map[string]any{"floor_report": passingFloorReport()},
+		},
+	}, nil); resp.StatusCode != http.StatusOK {
+		t.Fatalf("script artifact status=%d body=%s", resp.StatusCode, raw)
+	}
+	syncQualitySnapshots(t, env, "project")
+	resp, raw = env.req(t, http.MethodPost, "/api/v1/quality/findings/"+mapString(second, "id")+"/resolve", map[string]any{
+		"fix_version_id": v2.ID, "status": "verified", "note": "Audit and operator check pass.",
+	}, nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resolve verified status=%d body=%s", resp.StatusCode, raw)
+	}
+	verified := decode[map[string]any](t, raw)["finding"].(map[string]any)
+	if verified["status"] != "verified" || verified["verified_at"] == nil {
+		t.Fatalf("finding not verified: %+v", verified)
+	}
+	if strings.Join(toStrings(verified["linked_versions"]), ",") == "" || !strings.Contains(strings.Join(toStrings(verified["linked_versions"]), ","), v2.ID) {
+		t.Fatalf("verified finding did not link fix version: %+v", verified["linked_versions"])
+	}
+}

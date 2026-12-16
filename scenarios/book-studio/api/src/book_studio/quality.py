@@ -239,8 +239,26 @@ class QualityLedger:
         self._snapshots_cache = rows
         return rows
 
+    def _latest_edition_ids(self) -> dict[str, str]:
+        """Read the project catalog's latest-edition choice when available."""
+        catalog = _read_json(self.store_dir / "catalog.json")
+        latest: dict[str, str] = {}
+        for book in _list(_dict(catalog).get("books")):
+            if not isinstance(book, dict):
+                continue
+            key = book.get("key")
+            edition_id = book.get("latest_edition_id")
+            if isinstance(key, str) and isinstance(edition_id, str) and EDITION_ID.fullmatch(edition_id):
+                latest[edition_id] = key
+        return latest
+
     def snapshot_index(self) -> dict[str, Any]:
-        rows = [snapshot_summary(item) for item in self.snapshots()]
+        latest = self._latest_edition_ids()
+        rows = []
+        for item in self.snapshots():
+            row = snapshot_summary(item)
+            row["is_latest"] = row.get("edition_id") in latest
+            rows.append(row)
         rows.sort(key=lambda row: (str(row.get("title") or "").casefold(), str(row.get("version") or ""), row.get("edition_id") or ""))
         return {"schema_version": 1, "count": len(rows), "snapshots": rows}
 
@@ -466,7 +484,10 @@ class QualityLedger:
                 raise QualityError("finding id collision")
             _atomic_write(path, finding)
         self._findings_cache = None
-        self.apply_auto_flags(finding, actor=actor_name)
+        flagged = self.apply_auto_flags(finding, actor=actor_name)
+        if flagged:
+            finding["auto_flags_created"] = len(flagged)
+            finding["auto_flagged_edition_ids"] = sorted({str(item.get("edition_id")) for item in flagged if item.get("edition_id")})
         return finding
 
     def get_finding(self, finding_id: str) -> dict[str, Any]:
@@ -596,6 +617,9 @@ class QualityLedger:
         configured = {str(item) for item in _list(self.auto_flag.get("blocking_severities")) if item}
         return configured or {"blocker", "high"}
 
+    def _flag_decisions(self) -> set[str]:
+        return {str(item) for item in _list(self.auto_flag.get("flag_decisions")) if item}
+
     def _flag_related_edition(self, finding: dict[str, Any], edition_id: str,
                               matched: list[dict[str, Any]], score: float, actor: str) -> dict[str, Any] | None:
         flag_id = self._flag_id(str(finding["id"]), edition_id)
@@ -647,9 +671,10 @@ class QualityLedger:
         """Flag related editions for a blocker/high finding (idempotent)."""
         if not self.auto_flag.get("enabled", False):
             return []
-        if finding.get("severity") not in self._flag_severities():
-            return []
         if self.is_closed(finding):
+            return []
+        flags_decision = str(finding.get("decision") or "") in self._flag_decisions()
+        if finding.get("severity") not in self._flag_severities() and not flags_decision:
             return []
         min_score = float(self.auto_flag.get("min_score", self.propagation_config.get("min_score", 2.5)))
         rows: list[dict[str, Any]] = []

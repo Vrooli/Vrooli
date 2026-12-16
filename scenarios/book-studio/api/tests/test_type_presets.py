@@ -14,7 +14,7 @@ import build_interior
 class TypePresetTests(unittest.TestCase):
     def test_reading_levels_resolve_stable_shared_font_ids(self):
         expected = {
-            "picture-book": ("andika", "archivo", 16, 1.5),
+            "picture-book": ("andika", "archivo", 22, 1.32),
             "early-reader": ("andika", "archivo", 18, 1.5),
             "middle-grade": ("literata", "archivo", 12, 1.4),
             "adult-trade": ("literata", "archivo", 11.5, 1.45),

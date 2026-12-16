@@ -221,6 +221,10 @@
       "testId": "quality-review-forms",
       "selector": "[data-testid=\"quality-review-forms\"]"
     },
+    "quality.supplyChain": {
+      "testId": "quality-review-supply-chain",
+      "selector": "[data-testid=\"quality-review-supply-chain\"]"
+    },
     "quality.unknowns": {
       "testId": "quality-review-unknowns",
       "selector": "[data-testid=\"quality-review-unknowns\"]"
@@ -236,6 +240,10 @@
     "quality.covers": {
       "testId": "quality-review-covers",
       "selector": "[data-testid=\"quality-review-covers\"]"
+    },
+    "quality.flagsQueue": {
+      "testId": "quality-review-flags-queue",
+      "selector": "[data-testid=\"quality-review-flags-queue\"]"
     },
     "quality.findings": {
       "testId": "quality-review-findings",
@@ -350,6 +358,6 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "b59c9936b32366ad576ac2f7b9f9690194df4834f034ef71efa4836e71883eda",
-    "ui/src/consts/selectors.ts": "b3fcecf47296d485a815e49ed5c05dc9d7458305e8bca5ed81e2bb83d5af74f9"
+    "ui/src/consts/selectors.ts": "d24364dbc435006fb8bdfdba2c5408207c5a6141d105cf090500f5ecaa64d84d"
   }
 }

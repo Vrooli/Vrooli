@@ -1,0 +1,139 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "The Very Best Puddle",
+  "subject": "Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, laughs beside a huge sparkling puddle with Pip, a small scruffy brown dog with a white chest patch, and a tiny yellow duckling in the water. Compose the characters and puddle in the lower portion of the square with a generous calm pale sky field across the upper half for the book title; keep faces low and clear of the top area.",
+  "style_id": "gouache-storybook-cover",
+  "style_name": "Gouache Storybook Cover",
+  "summary": "Luminous painted children's book cover with tactile pigment and one clear character/object.",
+  "medium": "raster",
+  "aesthetic_refs": [
+    "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700",
+    "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+    "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+  ],
+  "form": {
+    "palette": {
+      "option": "warm-sunset",
+      "prompt": "sun-warmed ochre, dusty rose, sage and cream",
+      "source": "default"
+    },
+    "composition": {
+      "option": "wide-landscape",
+      "prompt": "a small figure in a wide atmospheric landscape with open sky for a calm open area",
+      "source": "set"
+    },
+    "surface": {
+      "option": "tactile-gouache",
+      "prompt": "visible gouache brushstrokes and watercolor paper tooth",
+      "source": "default"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "default",
+    "composition": "set",
+    "surface": "default"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, laughs beside a huge sparkling puddle with Pip, a small scruffy brown dog with a white chest patch, and a tiny yellow duckling in the water. Compose the characters and puddle in the lower portion of the square with a generous calm pale sky field across the upper half for the book calm area; keep faces low and clear of the top area.. Luminous gouache and colored-pencil illustration on textured paper, warm restrained palette, tactile pigment edges, loose confident brushwork, one clear focal character or object with a memorable silhouette, atmospheric depth and a calm pale wash area for a calm open area. sun-warmed ochre, dusty rose, sage and cream a small figure in a wide atmospheric landscape with open sky for a calm open area visible gouache brushstrokes and watercolor paper tooth No lettering or text in the image. Make the single character/object irresistible at thumbnail size; keep the calm open area calm and simple (sky, wall or soft wash), with no small busy detail under it. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "generic clipart, plastic 3d, stock-vector look, oversaturated primary colours, clutter, busy all-over detail, tiny figures, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_cover",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-cover",
+      "--prompt",
+      "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, laughs beside a huge sparkling puddle with Pip, a small scruffy brown dog with a white chest patch, and a tiny yellow duckling in the water. Compose the characters and puddle in the lower portion of the square with a generous calm pale sky field across the upper half for the book calm area; keep faces low and clear of the top area.. Luminous gouache and colored-pencil illustration on textured paper, warm restrained palette, tactile pigment edges, loose confident brushwork, one clear focal character or object with a memorable silhouette, atmospheric depth and a calm pale wash area for a calm open area. sun-warmed ochre, dusty rose, sage and cream a small figure in a wide atmospheric landscape with open sky for a calm open area visible gouache brushstrokes and watercolor paper tooth No lettering or text in the image. Make the single character/object irresistible at thumbnail size; keep the calm open area calm and simple (sky, wall or soft wash), with no small busy detail under it. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+      "--negative",
+      "generic clipart, plastic 3d, stock-vector look, oversaturated primary colours, clutter, busy all-over detail, tiny figures, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+      "--width",
+      "1536",
+      "--height",
+      "1536",
+      "--seed",
+      "2078583280",
+      "--width-in",
+      "8.5",
+      "--height-in",
+      "8.5",
+      "--wait",
+      "--out",
+      "out/gouache-storybook-cover-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-cover --prompt \"Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, laughs beside a huge sparkling puddle with Pip, a small scruffy brown dog with a white chest patch, and a tiny yellow duckling in the water. Compose the characters and puddle in the lower portion of the square with a generous calm pale sky field across the upper half for the book calm area; keep faces low and clear of the top area.. Luminous gouache and colored-pencil illustration on textured paper, warm restrained palette, tactile pigment edges, loose confident brushwork, one clear focal character or object with a memorable silhouette, atmospheric depth and a calm pale wash area for a calm open area. sun-warmed ochre, dusty rose, sage and cream a small figure in a wide atmospheric landscape with open sky for a calm open area visible gouache brushstrokes and watercolor paper tooth No lettering or text in the image. Make the single character/object irresistible at thumbnail size; keep the calm open area calm and simple (sky, wall or soft wash), with no small busy detail under it. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.\" --negative \"generic clipart, plastic 3d, stock-vector look, oversaturated primary colours, clutter, busy all-over detail, tiny figures, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography\" --width 1536 --height 1536 --seed 2078583280 --width-in 8.5 --height-in 8.5 --wait --out out/gouache-storybook-cover-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 1536,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 8.5,
+      "height": 8.5
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "3db45808328b5119f4fda4f9e42b891635a3c77852e1108fd0a09ef9bdd4f66d",
+    "negative_sha256": "935ae29e0458635ab02a38e337f3e72dbb72c97c8f99967193b285e596b7caf8",
+    "seed": 2078583280,
+    "aesthetic_refs": [
+      "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700",
+      "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+      "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "single-focal-point",
+    "title-contrast-on-art",
+    "no-lettering-in-art"
+  ],
+  "evidence": [
+    "book-interiors 01/text-zone-table",
+    "book-interiors 02/book-dash-type-table",
+    "design-intelligence L14 cover title legibility"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately."
+}

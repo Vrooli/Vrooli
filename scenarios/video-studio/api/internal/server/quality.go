@@ -289,3 +289,53 @@ func (s *Server) handleQualityTrust(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, trust)
 }
+
+func (s *Server) handleQualityFixQueue(w http.ResponseWriter, r *http.Request) {
+	if s.quality == nil {
+		writeQualityError(w, s.qualityUnavailable())
+		return
+	}
+	q := r.URL.Query()
+	queue, err := s.quality.FixQueue(r.Context(), q.Get("severity"), q.Get("facet"))
+	if err != nil {
+		writeQualityError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, queue)
+}
+
+func (s *Server) handleResolveFinding(w http.ResponseWriter, r *http.Request) {
+	if s.quality == nil {
+		writeQualityError(w, s.qualityUnavailable())
+		return
+	}
+	var body struct {
+		FixVersionID string `json:"fix_version_id"`
+		Status       string `json:"status"`
+		Note         string `json:"note"`
+		Resolution   string `json:"resolution_note"`
+		ResolveFlags *bool  `json:"resolve_flags"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	resolveFlags := true
+	if body.ResolveFlags != nil {
+		resolveFlags = *body.ResolveFlags
+	}
+	note := strings.TrimSpace(body.Note)
+	if note == "" {
+		note = body.Resolution
+	}
+	actor := actorFromRequest(r, "operator")
+	finding, flags, err := s.quality.ResolveFinding(r.Context(), r.PathValue("id"), body.FixVersionID, body.Status, note, resolveFlags, actor)
+	if err != nil {
+		writeQualityError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"finding": finding, "finding_id": finding["id"],
+		"resolved_flags": flags, "resolved_flag_count": len(flags),
+	})
+}

@@ -98,15 +98,31 @@ video-studio review <version-id> --rating 9.5 --decision publish_as_is \
 
 In the UI, the detail panel shows existing reviews and lets you submit a rating (0–10), decision (`publish_as_is`, `revise`, `reject`, `baseline`) and feedback.
 
-### Review queue
+### Review room
 
-The **Review queue** tab lists the exact primary version of every project work, ordered by attention needed (`needs_investigation`, `needs_revision`, `unrated`, `rated`, `publish_ready`). Click a card to open the exact version player and record a version-bound review; flags and structured findings attached to the work are visible on the card.
+The **Review room** tab lists the exact primary version of every project work, ordered by attention needed (`needs_investigation`, `needs_revision`, `unrated`, `rated`, `publish_ready`). Selecting a showing loads a large exact-version player, its full supply-chain dossier (direction/configuration, guidance posture with recorded skills/deviations, what was set vs seeded, stage evidence and floor reports, provenance inventory and honest unknowns), existing reviews, exact-version rating with "save & next unrated", facet finding composer with shared-entity datalist suggestions, open findings and related flags. High/blocker findings still auto-flag related work and block its review gate until resolved.
 
 ```bash
 video-studio review-queue
 video-studio review-queue --status unrated
 video-studio review-queue --status needs_investigation --json
+video-studio quality fix-queue
+video-studio quality fix-queue --severity high --json
 ```
+
+### Closed-loop fix queue and resolution
+
+`quality fix-queue` derives prioritized work orders from the live ledger: open findings (with related flags attached), plus any open related-work flags as their own investigation target. Each work order carries facet/severity/status, statement and desired outcome, root-cause class/owner, score/priority, linked commands (including the resolved `quality prompt` and snapshot inspection commands), related targets and explicit acceptance criteria.
+
+When a new exact version fixes a finding, resolve it instead of editing history:
+
+```bash
+video-studio quality resolve <finding-id> \
+  --fix-version <new-version-id> --status verified \
+  --note "Added the missing sixth tile; new exact version passed audit."
+```
+
+`resolve` requires a different version under the same work; `verified` is gated on that version's production snapshot having a passed audit report. It records the fix version, timestamp, SHA-256 evidence and history, closes the related flags created from the finding by default (use `--keep-flags-open` to leave them), and unblocks dependent review gates. Use `--status fixed` before audit evidence exists, then verify later.
 
 ### Quality ledger, supply chain and facet feedback
 
@@ -187,7 +203,7 @@ python3 tools/media-production/review_packet.py \
   --out artifacts/video-review-2026-12-16
 ```
 
-The packet embeds the review queue, exact-version players, supply-chain snapshots, provenance inventories, ratings/findings and direct links to open the exact work in Video Studio (`/?tab=review&work=<work-id>`). It is generated presentation only; ratings, findings, propagation and media bytes stay in Video Studio / Asset Studio.
+The packet embeds the review queue, newest proof films, exact-version players, supply-chain snapshots, provenance inventories, ratings/findings and direct links to open the exact work in Video Studio Review room (`/?tab=review&work=<work-id>`). It is generated presentation only; ratings, findings, propagation and media bytes stay in Video Studio / Asset Studio.
 
 ## Formats
 

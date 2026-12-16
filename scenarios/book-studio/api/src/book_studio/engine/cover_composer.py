@@ -510,7 +510,11 @@ h1{{{title_css}}}
 </style></head><body><article class="cover" data-style-id="{html.escape(style["id"])}" data-title-band="{zone.get("band", "manual")}" data-title-layout="{html.escape(title_layout)}"><img class="art" src="{image}" alt=""><div class="{' '.join(classes)}">{f'<p class="kicker">{kicker}</p>' if kicker else ''}<h1>{title}</h1>{rule_html}{f'<p class="subtitle">{subtitle}</p>' if subtitle else ''}<p class="author">{author_text}</p></div></article></body></html>'''
     bullets = "".join(f"<li>{html.escape(item)}</li>" for item in (spec.get("back_copy") or {}).get("bullets", []))
     lead = html.escape((spec.get("back_copy") or {}).get("lead", spec.get("promise", "")))
-    publisher_name = html.escape(str(spec.get("publisher") or project_defaults().get("publisher") or author_name))
+    publisher_raw = str(spec.get("publisher") or project_defaults().get("publisher") or author_name).strip()
+    publisher_name = html.escape(publisher_raw)
+    back_byline = f"by {html.escape(author_name)}"
+    if publisher_raw and publisher_raw.casefold() != author_name.strip().casefold():
+        back_byline += f" · {publisher_name}"
     back = f'''<!doctype html><html lang="{html.escape(spec.get("language", "en"))}"><head><meta charset="utf-8"><title>{title} — back</title><style>{font_css}
 *{{box-sizing:border-box}}html,body{{margin:0;width:100%;height:100%;overflow:hidden;background:{paper};color:{back_ink};font-family:"{body_family}",sans-serif}}
 .back{{position:relative;width:100%;height:100%;padding:7% 8%;display:flex;flex-direction:column;justify-content:center}}
@@ -519,7 +523,7 @@ h1{{font-family:"{display_family}",serif;font-size:4.8vmin;line-height:1.02;lett
 p{{font-size:2.05vmin;line-height:1.45;margin:0 0 2.4vmin}}
 ul{{font-size:1.95vmin;line-height:1.5;margin:0;padding-left:3.2vmin}}
 .byline{{margin-top:3vmin;font-size:1.9vmin;font-weight:600;letter-spacing:.04em;opacity:.85}}
-</style></head><body><article class="back"><div class="band"></div><h1>{title}</h1><p>{lead}</p><ul>{bullets}</ul><p class="byline">by {html.escape(author_name)} · {publisher_name}</p></article></body></html>'''
+</style></head><body><article class="back"><div class="band"></div><h1>{title}</h1><p>{lead}</p><ul>{bullets}</ul><p class="byline">{back_byline}</p></article></body></html>'''
     return front, back, art_path
 
 

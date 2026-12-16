@@ -356,6 +356,74 @@ def download_publisher_packet(editions: FileEditionRepository, edition: Edition,
             "sha256": sha256, "destination": str(destination)}
 
 
+def download_whole_book(editions: FileEditionRepository, edition: Edition,
+                        destination: Path) -> dict:
+    """Serve a cover-first reading proof when retained cover art is available.
+
+    The edition store remains the source of truth: a retained ``whole-book.pdf`` is
+    preferred, otherwise the first retained cover wrap is prepended live to the
+    interior PDF. Editions without retained cover art fall back to the interior
+    so the review surface never hides a book.
+    """
+    files = edition.files
+    if "whole-book.pdf" in files:
+        with editions.open_artifact(edition.identity, "whole-book.pdf") as proof:
+            with NamedTemporaryFile(dir=destination.parent, prefix=".whole-book-", delete=False) as output:
+                staging = Path(output.name)
+                try:
+                    shutil.copyfileobj(proof, output)
+                    output.flush()
+                    os.fsync(output.fileno())
+                    output.close()
+                    if digest(staging) != files["whole-book.pdf"]:
+                        raise ValueError("whole-book proof changed during download")
+                    os.link(staging, destination)
+                finally:
+                    staging.unlink(missing_ok=True)
+        return {"edition_id": edition.identity, "file": "whole-book.pdf",
+                "sha256": files["whole-book.pdf"], "cover_included": True,
+                "destination": str(destination)}
+
+    interior_name = edition.proof_files[0]
+    cover_candidates = sorted(
+        name for name in files
+        if name.endswith(".pdf") and (
+            name.startswith("covers/") or name == "press-cover.pdf" or name == "cover.pdf"
+        )
+    )
+    cover_name = cover_candidates[0] if cover_candidates else None
+    with NamedTemporaryFile(dir=destination.parent, prefix=".whole-book-", delete=False) as output:
+        staging = Path(output.name)
+        try:
+            if cover_name:
+                from pypdf import PdfReader, PdfWriter
+
+                writer = PdfWriter()
+                with editions.open_artifact(edition.identity, cover_name) as cover:
+                    for page in PdfReader(cover).pages:
+                        writer.add_page(page)
+                with editions.open_artifact(edition.identity, interior_name) as interior:
+                    for page in PdfReader(interior).pages:
+                        writer.add_page(page)
+                writer.write(output)
+                output.flush()
+                os.fsync(output.fileno())
+                output.close()
+            else:
+                with editions.open_artifact(edition.identity, interior_name) as interior:
+                    shutil.copyfileobj(interior, output)
+                output.flush()
+                os.fsync(output.fileno())
+                output.close()
+            os.link(staging, destination)
+        finally:
+            staging.unlink(missing_ok=True)
+    return {"edition_id": edition.identity, "file": destination.name,
+            "sha256": digest(destination), "cover_included": bool(cover_name),
+            "cover": cover_name, "interior": interior_name,
+            "destination": str(destination)}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--store-dir", type=Path, required=True,
@@ -389,7 +457,7 @@ def main() -> None:
     download = commands.add_parser("download", help="copy a verified PDF or EPUB from an imported edition")
     download.add_argument("edition_id")
     download.add_argument("format", choices=("pdf", "epub", "publisher-epub", "publisher-listing", "publisher-packet",
-                                             "reader-sample"))
+                                             "reader-sample", "whole-book"))
     download.add_argument("destination", type=Path)
     args = parser.parse_args()
     editions = FileEditionRepository(args.store_dir)
@@ -446,6 +514,8 @@ def main() -> None:
             result = {"edition_id": reviews.resolve_pdf(args.sha256)}
         elif args.format == "publisher-packet":
             result = download_publisher_packet(editions, editions.get(args.edition_id), args.destination)
+        elif args.format == "whole-book":
+            result = download_whole_book(editions, editions.get(args.edition_id), args.destination)
         else:
             edition = editions.get(args.edition_id)
             filename = {

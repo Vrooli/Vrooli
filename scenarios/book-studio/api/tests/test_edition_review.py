@@ -12,7 +12,13 @@ from pypdf import PdfWriter
 from book_studio.build_revision import render_revision
 from book_studio.editions import EDITABLE, FIXED, FIXED_PDF, FileEditionRepository, digest
 from book_studio.intake_pdf import import_pdf
-from book_studio.review import FileNoteRepository, PublisherPacketBindingError, Reviews, download_publisher_packet
+from book_studio.review import (
+    FileNoteRepository,
+    PublisherPacketBindingError,
+    Reviews,
+    download_publisher_packet,
+    download_whole_book,
+)
 
 
 class EditionReviewTests(unittest.TestCase):
@@ -102,6 +108,48 @@ class EditionReviewTests(unittest.TestCase):
         self.assertEqual([], second["saved"])
         self.assertTrue(all(note.kind == "machine" and note.page in (1, 2)
                             for note in reviews.list(edition.identity)))
+
+    def test_whole_book_prepends_retained_cover_and_falls_back_to_interior(self) -> None:
+        from pypdf import PdfReader
+
+        manifest = self.package(EDITABLE, "whole-book")
+        directory = manifest.parent
+
+        def write_pdf(path: Path, pages: int, width: float = 612) -> None:
+            writer = PdfWriter()
+            for _ in range(pages):
+                writer.add_blank_page(width=width, height=792)
+            with path.open("wb") as stream:
+                writer.write(stream)
+
+        write_pdf(directory / "interior.pdf", 2)
+        data = json.loads(manifest.read_text())
+        data["files"]["interior.pdf"] = digest(directory / "interior.pdf")
+        manifest.write_text(json.dumps(data), encoding="utf-8")
+        edition = self.editions.import_package(manifest, digest(manifest))
+        destination = directory / "whole-fallback.pdf"
+        result = download_whole_book(self.editions, edition, destination)
+        self.assertFalse(result["cover_included"])
+        self.assertEqual(len(PdfReader(destination).pages), 2)
+
+        package = self.package(EDITABLE, "whole-book-cover")
+        directory = package.parent
+        write_pdf(directory / "interior.pdf", 2)
+        (directory / "covers").mkdir()
+        write_pdf(directory / "covers" / "v1-cover.pdf", 1, width=1247)
+        data = json.loads(package.read_text())
+        data["files"]["interior.pdf"] = digest(directory / "interior.pdf")
+        data["files"]["covers/v1-cover.pdf"] = digest(directory / "covers" / "v1-cover.pdf")
+        package.write_text(json.dumps(data), encoding="utf-8")
+        edition = self.editions.import_package(package, digest(package))
+        destination = directory / "whole-cover.pdf"
+        result = download_whole_book(self.editions, edition, destination)
+        self.assertTrue(result["cover_included"])
+        self.assertEqual(result["cover"], "covers/v1-cover.pdf")
+        pages = PdfReader(destination).pages
+        self.assertEqual(len(pages), 3)
+        self.assertAlmostEqual(float(pages[0].mediabox.width), 1247.0)
+        self.assertAlmostEqual(float(pages[1].mediabox.width), 612.0)
 
     def test_publisher_packet_rejects_incomplete_sample_and_orphan_cover_receipts(self) -> None:
         for present, missing in (

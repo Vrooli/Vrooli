@@ -33,7 +33,7 @@ Tables:
 | `production_stages` | Per-production stage status (`pending`, `in_progress`, `passed`, `blocked`), artifact JSON and latest gate report (required/missing fields). |
 | `production_variants` | One-axis marketing variants with status (`planned`, `produced`, `published`, `retired`) and measured outcome JSON. `productions` also stores `posture` and `guidance_json` for the recorded generation guidance posture, skills, ambition and deviations. |
 | `production_snapshots` | One content-hashed deterministic snapshot per exact version (`snapshot_id`, linked `production_id`, JSON with set-vs-seeded style provenance, guidance, compact stage artifacts, floor reports, **source provenance inventory** beside the recorded owner/manifest, shared entities for related-work propagation, evidence and unknowns). |
-| `quality_findings` | Structured exact-version review findings: facet, kind, severity, status, decision, statement, scope, root cause/shared entity, rating, tags, linked versions, snapshot id, source and append-only history in the JSON record. |
+| `quality_findings` | Structured exact-version review findings: facet, kind, severity, status, decision, statement, scope, root cause/shared entity, rating, tags, linked versions, fix version/verified timestamp, resolution note, snapshot id, source and append-only history in the JSON record. The fix queue is derived from open rows and flags rather than a duplicate table. |
 | `quality_flags` | Propagation investigation flags targeting a related production or version, with matched features, score, why, note and history; unique per finding/target. Unresolved production flags block the stage gate. |
 | `import_runs` | Audit log of catalog imports. |
 

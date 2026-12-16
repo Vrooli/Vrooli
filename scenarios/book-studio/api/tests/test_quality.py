@@ -193,6 +193,48 @@ def test_snapshot_captures_posture_forms_guidance_and_unknowns(tmp_path):
     assert again["snapshot_id"] == snapshot["snapshot_id"]
 
 
+def test_snapshot_index_marks_catalog_latest_and_create_reports_auto_flags(tmp_path):
+    store, first, second, _third = _fixture(tmp_path)
+    catalog = {
+        "schema_version": 1,
+        "books": [{"key": "one", "latest_edition_id": first, "editions": []}],
+    }
+    (store / "catalog.json").write_text(json.dumps(catalog), encoding="utf-8")
+    ledger = QualityLedger(tmp_path / "quality", store)
+    synced = ledger.sync()
+    assert synced["count"] == 3
+    rows = ledger.snapshot_index()["snapshots"]
+    by_id = {row["edition_id"]: row for row in rows}
+    assert by_id[first]["book_key"] == "one"
+    assert by_id[first]["is_latest"] is True
+    assert by_id[second]["is_latest"] is False
+    finding = ledger.create_finding({
+        "edition_id": first, "facet": "cover", "severity": "medium", "decision": "revise",
+        "statement": "The cover title needs more contrast.", "root_cause": {"class": "style-data"},
+    })
+    assert finding["auto_flags_created"] == 1
+    assert finding["auto_flagged_edition_ids"] == [second]
+    assert [flag["edition_id"] for flag in ledger.list_flags(finding_id=finding["id"])] == [second]
+
+
+def test_snapshot_summary_exposes_review_requested_from_deliverable(tmp_path):
+    store = tmp_path / "editions"
+    store.mkdir()
+    edition_id = _edition(store, key="requested", style="paper-essay-cover")
+    _write(store / ".deliverables" / "requested-book" / "v0.1.0" / "manifest.json", {
+        "schema": "book-studio.deliverable-manifest.v1",
+        "deliverable_id": "requested-book",
+        "path": f"{edition_id}/interior.pdf",
+        "version": "v0.1.0",
+        "at": "2026-12-16",
+        "review_requested": True,
+    })
+    ledger = QualityLedger(tmp_path / "quality", store)
+    synced = ledger.sync()
+    row = next(item for item in synced["snapshots"] if item["edition_id"] == edition_id)
+    assert row["review_requested"] is True
+
+
 def test_historical_snapshot_marks_unrecorded_guidance_honestly(tmp_path):
     store = create_legacy = tmp_path / "editions"
     create_legacy.mkdir()

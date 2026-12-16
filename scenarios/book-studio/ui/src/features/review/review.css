@@ -16,5 +16,4 @@
   .review-grid { grid-template-columns: minmax(0, 1.7fr) minmax(16rem, 1fr); }
   .review-preview { display: block; }
 }
-.review-sign-in { width: min(100%, 28rem); }
 .review-form[hidden] { display: none; }

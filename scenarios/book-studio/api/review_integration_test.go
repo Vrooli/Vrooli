@@ -15,13 +15,11 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/vrooli/api-core/authn"
 )
 
 // [REQ:BOOK-P0-001] [REQ:BOOK-P0-002] Isolated HTTP replay on the actual proof pair.
 // [REQ:BOOK-P1-001] The optional renderer replay builds and promotes from a retained note.
-func TestRetainedEditionsOverAuthenticatedHTTP(t *testing.T) {
+func TestRetainedEditionsOverHTTP(t *testing.T) {
 	root := os.Getenv("BOOK_STUDIO_FIXTURES")
 	if root == "" {
 		t.Skip("set BOOK_STUDIO_FIXTURES to the private run with studio-intake-fixtures.json")
@@ -111,12 +109,9 @@ func TestRetainedEditionsOverAuthenticatedHTTP(t *testing.T) {
 		fixedCandidate = result.ID
 	}
 
-	auth := authn.Config{Providers: []authn.Provider{
-		authn.NewPersonalLocalProviderWithSessionToken("isolated-review-fixture", "book-studio:read", "book-studio:write"),
-	}}
 	start := func(store string) *httptest.Server {
 		renderer := rendererFromEnv()
-		handler := reviewHandler(auth, pythonReviewWorker(store, renderer), renderer)
+		handler := reviewHandler(pythonReviewWorker(store, renderer), renderer)
 		if dist := os.Getenv("BOOK_STUDIO_BROWSER_DIST"); dist != "" {
 			mux := http.NewServeMux()
 			mux.Handle("/api/", handler)
@@ -137,7 +132,6 @@ func TestRetainedEditionsOverAuthenticatedHTTP(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		req.Header.Set("X-Vrooli-Local-Session", "isolated-review-fixture")
 		if body != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
@@ -168,7 +162,7 @@ func TestRetainedEditionsOverAuthenticatedHTTP(t *testing.T) {
 		Selected bool   `json:"selected"`
 	}
 	if err := json.Unmarshal(request(first, "GET", "/api/editions", nil, 200), &listed); err != nil || len(listed) != expectedCount {
-		t.Fatalf("expected %d authorized catalog entries, got %d: %v", expectedCount, len(listed), err)
+		t.Fatalf("expected %d catalog entries, got %d: %v", expectedCount, len(listed), err)
 	}
 	for _, item := range listed {
 		if !expectedIDs[item.ID] {

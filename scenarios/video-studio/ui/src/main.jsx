@@ -1614,13 +1614,33 @@ function QualityPanel() {
   );
 }
 
-function ReviewQueuePanel({ onSelectWork, reloadSignal }) {
+function ReviewRoomPanel({ reloadSignal }) {
+  const [config, setConfig] = useState(null);
   const [queue, setQueue] = useState(null);
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
+  const [activeWorkId, setActiveWorkId] = useState("");
+  const [work, setWork] = useState(null);
+  const [snapshot, setSnapshot] = useState(null);
+  const [findings, setFindings] = useState([]);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [reviewForm, setReviewForm] = useState({ rating: "", decision: "", feedback: "" });
+  const [findingForm, setFindingForm] = useState({
+    facet: "visuals", kind: "defect", severity: "high", decision: "revise",
+    statement: "", desired_outcome: "", rating: "", root_cause: "style-data",
+    shared_entity: "", start_seconds: "", end_seconds: "", shot: "", tags: "",
+  });
+  const [findingResult, setFindingResult] = useState(null);
 
-  const load = useCallback(async () => {
+  useEffect(() => {
+    api("/api/v1/quality/config").then(setConfig).catch(() => {});
+  }, []);
+
+  const loadQueue = useCallback(async () => {
     setError("");
     try {
       const params = new URLSearchParams();
@@ -1628,15 +1648,153 @@ function ReviewQueuePanel({ onSelectWork, reloadSignal }) {
       if (query.trim()) params.set("q", query.trim());
       const data = await api(`/api/v1/review/queue${params.toString() ? `?${params.toString()}` : ""}`);
       setQueue(data);
+      setActiveWorkId((previous) => (
+        previous && (data.items || []).some((item) => item.work_id === previous)
+          ? previous
+          : (data.items?.[0]?.work_id || "")
+      ));
     } catch (err) {
       setError(err.message);
     }
   }, [status, query]);
 
   useEffect(() => {
-    const timer = setTimeout(load, query ? 180 : 0);
+    const timer = setTimeout(loadQueue, query ? 180 : 0);
     return () => clearTimeout(timer);
-  }, [load, query, reloadSignal]);
+  }, [loadQueue, query, reloadSignal]);
+
+  const activeItem = useMemo(
+    () => (queue?.items || []).find((item) => item.work_id === activeWorkId) || null,
+    [queue, activeWorkId],
+  );
+
+  useEffect(() => {
+    if (!activeItem) {
+      setWork(null);
+      setSnapshot(null);
+      setFindings([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingDetail(true);
+    setFindingResult(null);
+    Promise.all([
+      api(`/api/v1/works/${encodeURIComponent(activeItem.work_id)}`),
+      api(`/api/v1/quality/snapshots/${encodeURIComponent(activeItem.version_id)}`).catch(() => null),
+      api(`/api/v1/quality/findings?version_id=${encodeURIComponent(activeItem.version_id)}`).catch(() => ({ findings: [] })),
+    ]).then(([workData, snapshotData, findingData]) => {
+      if (cancelled) return;
+      setWork(workData);
+      setSnapshot(snapshotData);
+      setFindings(findingData.findings || []);
+    }).catch((err) => {
+      if (!cancelled) setError(err.message);
+    }).finally(() => {
+      if (!cancelled) setLoadingDetail(false);
+    });
+    return () => { cancelled = true; };
+  }, [activeItem?.work_id, activeItem?.version_id, refreshKey]);
+
+  useEffect(() => {
+    setReviewForm({ rating: "", decision: "", feedback: "" });
+    setFindingResult(null);
+  }, [activeWorkId]);
+
+  const reloadAll = useCallback(async () => {
+    await loadQueue();
+    setRefreshKey((value) => value + 1);
+  }, [loadQueue]);
+
+  const activeVersion = (work?.versions || []).find((version) => version.id === activeItem?.version_id) || null;
+
+  async function submitReview(advance) {
+    if (!activeItem) return;
+    setError(""); setNotice("");
+    if (reviewForm.rating === "" || Number.isNaN(Number(reviewForm.rating))) {
+      setError("Enter a numeric rating before saving the review.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await api(`/api/v1/versions/${encodeURIComponent(activeItem.version_id)}/reviews`, {
+        method: "POST",
+        body: JSON.stringify({
+          reviewer: "operator", rating: Number(reviewForm.rating), scale: 10,
+          decision: reviewForm.decision, feedback: reviewForm.feedback,
+        }),
+      });
+      setReviewForm({ rating: "", decision: "", feedback: "" });
+      const nextUnrated = (queue?.items || []).find((item) => item.work_id !== activeWorkId && item.review_state === "unrated");
+      setNotice("Exact-version review recorded.");
+      await reloadAll();
+      if (advance && nextUnrated) setActiveWorkId(nextUnrated.work_id);
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function submitFinding(event) {
+    event.preventDefault();
+    if (!activeItem) return;
+    setError(""); setNotice("");
+    if (findingForm.statement.trim().length < 3) {
+      setError("Describe the finding in a few words.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const payload = {
+        version_id: activeItem.version_id,
+        facet: findingForm.facet,
+        kind: findingForm.kind,
+        severity: findingForm.severity,
+        statement: findingForm.statement.trim(),
+      };
+      if (findingForm.desired_outcome.trim()) payload.desired_outcome = findingForm.desired_outcome.trim();
+      if (findingForm.decision) payload.decision = findingForm.decision;
+      if (findingForm.rating !== "") payload.rating = Number(findingForm.rating);
+      if (findingForm.root_cause || findingForm.shared_entity.trim()) {
+        payload.root_cause = { class: findingForm.root_cause || "unknown" };
+        if (findingForm.shared_entity.trim()) payload.root_cause.shared_entity = findingForm.shared_entity.trim();
+      }
+      if (findingForm.tags.trim()) payload.tags = findingForm.tags.split(",").map((tag) => tag.trim()).filter(Boolean);
+      const scope = {};
+      if (findingForm.start_seconds !== "") scope.start_seconds = Number(findingForm.start_seconds);
+      if (findingForm.end_seconds !== "") scope.end_seconds = Number(findingForm.end_seconds);
+      if (findingForm.shot.trim()) scope.shot = findingForm.shot.trim();
+      if (Object.keys(scope).length) {
+        scope.type = "timeline";
+        payload.scope = scope;
+      }
+      const result = await api("/api/v1/quality/findings", { method: "POST", body: JSON.stringify(payload) });
+      setFindingResult(result);
+      setFindingForm((previous) => ({
+        ...previous, statement: "", desired_outcome: "", rating: "", shared_entity: "", tags: "",
+        start_seconds: "", end_seconds: "", shot: "",
+      }));
+      setNotice(`Finding recorded${result.auto_flags ? ` · auto-flagged ${result.auto_flags} related target(s)` : ""}.`);
+      await reloadAll();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function syncSnapshots() {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await api("/api/v1/quality/sync", { method: "POST", body: JSON.stringify({ scope: "project" }) });
+      setNotice(`Rebuilt ${result.count} project snapshot(s); ${result.changed} changed.`);
+      await reloadAll();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function updateFindingStatus(id, patch) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await api(`/api/v1/quality/findings/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) });
+      await reloadAll();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
 
   const counts = queue?.counts || {};
   const filters = [
@@ -1647,25 +1805,44 @@ function ReviewQueuePanel({ onSelectWork, reloadSignal }) {
     ["rated", "Rated", (counts.rated ?? 0) + (counts.publish_ready ?? 0)],
   ];
   const stateClass = (value) => value === "needs_investigation" ? "bad" : value === "needs_revision" ? "warn" : value === "publish_ready" ? "good" : "";
+  const recipe = snapshot?.recipe || {};
+  const guidance = recipe.guidance || {};
+  const setVsSeeded = recipe.set_vs_seeded || {};
+  const evidence = snapshot?.evidence || {};
+  const audit = evidence.audit || {};
+  const production = snapshot?.production || {};
+  const detailVersion = snapshot?.version || {};
+  const openFindings = findings.filter((finding) => !["fixed", "verified", "accepted", "wontfix", "duplicate"].includes(finding.status));
+  const facets = config?.facets || [{ id: "visuals", label: "Visuals" }];
+  const kinds = config?.finding_kinds || [{ id: "defect", label: "Defect" }];
+  const severities = config?.severities || [{ id: "high", label: "High" }];
+  const decisions = config?.decisions || [{ id: "revise", label: "Revise" }];
+  const rootCauses = config?.root_cause_classes || [];
+  const thumbUrl = activeItem?.thumbnail_location_id ? `/api/v1/locations/${activeItem.thumbnail_location_id}/content` : "";
+  const portrait = (activeItem?.height || activeVersion?.height || 0) > (activeItem?.width || activeVersion?.width || 0);
+  const sharedEntities = (snapshot?.features?.shared_entities || []).filter((entity) => entity.includes(":"));
 
   return (
-    <div className="quality-shell">
+    <div className="review-room">
       <section className="quality-summary">
         <div>
-          <h3 className="section-title" style={{ marginBottom: 4 }}>Review queue</h3>
+          <h3 className="section-title" style={{ marginBottom: 4 }}>Review room</h3>
           <p>
-            Exact primary versions of project works, ordered by what needs attention: flagged work first, then revisions, then unrated cuts, then rated work.
-            Open a card to play the exact file and record a version-bound review; structured findings and flags live in <strong>Quality &amp; review</strong>.
+            Watch the exact version, read its supply-chain dossier (posture, skills, what was set vs seeded, stage evidence and provenance),
+            then leave an exact-version review and facet findings. High/blocker findings auto-flag related work so the same feedback is not repeated.
           </p>
         </div>
         <div className="quality-stats">
           <div className="stat"><div className="n">{queue?.count ?? "—"}</div><div className="l">showings</div></div>
           <div className="stat"><div className="n">{counts.unrated ?? 0}</div><div className="l">unrated</div></div>
-          <div className="stat"><div className="n">{counts.needs_investigation ?? 0}</div><div className="l">flagged / investigate</div></div>
           <div className="stat"><div className="n">{counts.needs_revision ?? 0}</div><div className="l">needs revision</div></div>
-          <div className="stat"><div className="n">{counts.publish_ready ?? 0}</div><div className="l">publish ready</div></div>
+          <div className="stat"><div className="n">{counts.needs_investigation ?? 0}</div><div className="l">flagged</div></div>
+          <button className="btn small secondary" disabled={busy} onClick={syncSnapshots}>Rebuild snapshots</button>
         </div>
       </section>
+
+      {error && <div className="error-banner">{error}</div>}
+      {notice && <div className="notice-banner">{notice}</div>}
 
       <div className="controls">
         <div className="field" style={{ flex: 1 }}>
@@ -1684,49 +1861,319 @@ function ReviewQueuePanel({ onSelectWork, reloadSignal }) {
         </div>
       </div>
 
-      {error && <div className="error-banner">{error}</div>}
-      {!queue ? <div className="empty">Loading review queue…</div> : queue.items.length === 0 ? (
+      {!queue ? <div className="empty">Loading review room…</div> : queue.items.length === 0 ? (
         <div className="empty"><strong>No works in this queue filter.</strong></div>
       ) : (
-        <div className="grid">
-          {queue.items.map((item) => (
-            <article className="card" key={item.work_id} onClick={() => onSelectWork(item.work_id)}>
-              <div className="thumb">
-                {item.thumbnail_location_id
-                  ? <img loading="lazy" src={`/api/v1/locations/${item.thumbnail_location_id}/content`} alt="" />
-                  : <span className="placeholder">{item.width}×{item.height} · {formatDuration(item.duration_seconds)}</span>}
-                <span className="play">{formatDuration(item.duration_seconds)}</span>
-              </div>
-              <div className="card-body">
-                <div className="card-title">{item.work_title}</div>
-                <div className="card-meta">
-                  <span className={`pill ${stateClass(item.review_state)}`}>{item.review_state.replace(/_/g, " ")}</span>
-                  {item.category && <span className="pill">{item.category}</span>}
-                  {item.lane && <span className="pill">{item.lane}</span>}
-                  {item.format_key && <span className="pill">{item.format_key}</span>}
+        <div className="review-room-grid">
+          <aside className="review-queue-list">
+            {queue.items.map((item) => (
+              <button
+                type="button"
+                key={item.work_id}
+                className={`review-queue-row ${item.work_id === activeWorkId ? "active" : ""}`}
+                onClick={() => setActiveWorkId(item.work_id)}
+              >
+                <div className="review-queue-thumb">
+                  {item.thumbnail_location_id
+                    ? <img loading="lazy" src={`/api/v1/locations/${item.thumbnail_location_id}/content`} alt="" />
+                    : <span>{formatDuration(item.duration_seconds)}</span>}
                 </div>
-                {item.campaign && <div className="muted mono" style={{ fontSize: 10.5 }}>{item.campaign}</div>}
-                <div className="card-meta">
-                  {item.latest_rating !== null && item.latest_rating !== undefined
-                    ? <span className="pill rating">{item.latest_rating}/10</span>
-                    : item.review_state !== "unrated" && <span className="pill">unrated</span>}
-                  {item.latest_decision && <span className="pill">{item.latest_decision}</span>}
-                  {item.open_flag_count > 0 && <span className="pill bad">{item.open_flag_count} flag(s)</span>}
-                  {item.open_finding_count > 0 && <span className="pill warn">{item.open_finding_count} finding(s)</span>}
-                </div>
-                {item.snapshot && (
-                  <div className="card-meta">
-                    <span className="pill">posture {item.snapshot.posture || "unrecorded"}</span>
-                    <span className={`pill ${item.snapshot.audit_passed === true ? "good" : item.snapshot.audit_passed === false ? "bad" : "warn"}`}>
-                      audit {item.snapshot.audit_passed === true ? "passed" : item.snapshot.audit_passed === false ? "failed" : "unknown"}
-                    </span>
-                    {item.snapshot.unknown_count > 0 && <span className="pill warn">{item.snapshot.unknown_count} unknown(s)</span>}
+                <div className="review-queue-text">
+                  <div className="review-queue-title">{item.work_title}</div>
+                  <div className="quality-chips">
+                    <span className={`pill ${stateClass(item.review_state)}`}>{item.review_state.replace(/_/g, " ")}</span>
+                    {item.latest_rating !== null && item.latest_rating !== undefined && <span className="pill rating">{item.latest_rating}/10</span>}
+                    {item.open_flag_count > 0 && <span className="pill bad">{item.open_flag_count} flag</span>}
+                    {item.open_finding_count > 0 && <span className="pill warn">{item.open_finding_count} finding</span>}
                   </div>
+                  <div className="muted mono review-queue-meta">{item.format_key || item.category || "unclassified"} · {formatDuration(item.duration_seconds)} · {shortId(item.version_id, 18)}</div>
+                </div>
+              </button>
+            ))}
+          </aside>
+
+          <main className="review-cockpit">
+            {!activeItem ? <div className="empty">Select a work to review.</div> : (
+              <>
+                <div className="review-hero">
+                  <div className={`review-player-wrap ${portrait ? "portrait" : ""}`}>
+                    <video key={activeItem.version_id} controls playsInline preload="metadata" src={activeItem.content_url} poster={thumbUrl || undefined} />
+                  </div>
+                  <div className="review-hero-info">
+                    <div className="quality-chips" style={{ marginBottom: 6 }}>
+                      <span className={`pill ${stateClass(activeItem.review_state)}`}>{activeItem.review_state.replace(/_/g, " ")}</span>
+                      {activeItem.latest_rating !== null && activeItem.latest_rating !== undefined && <span className="pill rating">{activeItem.latest_rating}/10</span>}
+                      {activeItem.latest_decision && <span className="pill">{activeItem.latest_decision}</span>}
+                      {activeItem.open_flag_count > 0 && <span className="pill bad">{activeItem.open_flag_count} related flag(s)</span>}
+                      {activeItem.open_finding_count > 0 && <span className="pill warn">{activeItem.open_finding_count} open finding(s)</span>}
+                    </div>
+                    <h2>{activeItem.work_title}</h2>
+                    {activeItem.work_summary && <p className="muted">{activeItem.work_summary}</p>}
+                    <dl className="kv review-meta">
+                      <dt>Exact version</dt><dd className="mono">{activeItem.version_id}</dd>
+                      <dt>Format / channel</dt><dd>{activeItem.format_key || "—"} · {activeItem.category || "—"} / {activeItem.lane || "—"}</dd>
+                      <dt>Picture</dt><dd>{activeItem.width}×{activeItem.height} · {activeItem.fps ? `${activeItem.fps} fps` : "—"} · {formatDuration(activeItem.duration_seconds)} · {activeItem.has_audio ? "audio" : "silent"}</dd>
+                      <dt>SHA-256</dt><dd className="mono review-hash">{activeItem.sha256 || "—"}</dd>
+                      <dt>Playback</dt><dd><a href={activeItem.content_url} target="_blank" rel="noreferrer">Open exact file</a> · <a href={`${activeItem.content_url}?download=1`}>Download</a></dd>
+                    </dl>
+                  </div>
+                </div>
+
+                <div className="review-action-grid">
+                  <section className="quality-card review-card">
+                    <h4>Exact-version review</h4>
+                    <div className="review-rating-row">
+                      {[5, 6, 7, 8, 9, 10].map((value) => (
+                        <button
+                          type="button"
+                          key={value}
+                          className={`btn small ${Number(reviewForm.rating) === value ? "" : "secondary"}`}
+                          onClick={() => setReviewForm((current) => ({ ...current, rating: String(value) }))}
+                        >{value}</button>
+                      ))}
+                      <input type="number" min="0" max="10" step="0.1" style={{ width: 82 }} value={reviewForm.rating} onChange={(e) => setReviewForm((current) => ({ ...current, rating: e.target.value }))} placeholder="0–10" />
+                    </div>
+                    <div className="form-grid" style={{ marginTop: 8 }}>
+                      <div className="field">
+                        <label>Decision</label>
+                        <select value={reviewForm.decision} onChange={(e) => setReviewForm((current) => ({ ...current, decision: e.target.value }))}>
+                          <option value="">—</option>
+                          <option value="publish_as_is">publish_as_is</option>
+                          <option value="publishable">publishable</option>
+                          <option value="revise">revise</option>
+                          <option value="reject">reject</option>
+                          <option value="baseline">baseline</option>
+                        </select>
+                      </div>
+                      <div className="field" style={{ justifyContent: "end" }}>
+                        <label>Record</label>
+                        <div className="quality-chips">
+                          <button className="btn" type="button" disabled={busy} onClick={() => submitReview(false)}>Save review</button>
+                          <button className="btn secondary" type="button" disabled={busy} onClick={() => submitReview(true)}>Save &amp; next unrated</button>
+                        </div>
+                      </div>
+                      <div className="field full">
+                        <label>Feedback — what works, what blocks publish, what to change next</label>
+                        <textarea value={reviewForm.feedback} onChange={(e) => setReviewForm((current) => ({ ...current, feedback: e.target.value }))} />
+                      </div>
+                    </div>
+                    {(activeVersion?.reviews || []).length > 0 && (
+                      <div className="review-history">
+                        {activeVersion.reviews.map((entry) => (
+                          <div className="review" key={entry.id}>
+                            <span className="pill rating">{entry.rating ?? "—"}/{entry.scale || 10}</span>{" "}
+                            {entry.decision && <span className="pill">{entry.decision}</span>}{" "}
+                            <span className="muted">{entry.reviewer} · {entry.reviewed_at || entry.created_at}</span>
+                            {entry.feedback && <div style={{ marginTop: 4 }}>{entry.feedback}</div>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="quality-card review-card">
+                    <h4>Facet feedback</h4>
+                    <form className="form-grid" onSubmit={submitFinding}>
+                      <div className="field"><label>Facet</label><select value={findingForm.facet} onChange={(e) => setFindingForm((c) => ({ ...c, facet: e.target.value }))}>{facets.map((item) => <option key={item.id} value={item.id}>{item.label || item.id}</option>)}</select></div>
+                      <div className="field"><label>Kind · severity</label><div className="review-inline-fields">
+                        <select value={findingForm.kind} onChange={(e) => setFindingForm((c) => ({ ...c, kind: e.target.value }))}>{kinds.map((item) => <option key={item.id} value={item.id}>{item.label || item.id}</option>)}</select>
+                        <select value={findingForm.severity} onChange={(e) => setFindingForm((c) => ({ ...c, severity: e.target.value }))}>{severities.map((item) => <option key={item.id} value={item.id}>{item.label || item.id}</option>)}</select>
+                      </div></div>
+                      <div className="field"><label>Decision</label><select value={findingForm.decision} onChange={(e) => setFindingForm((c) => ({ ...c, decision: e.target.value }))}><option value="">—</option>{decisions.map((item) => <option key={item.id} value={item.id}>{item.label || item.id}</option>)}</select></div>
+                      <div className="field"><label>Root cause</label><select value={findingForm.root_cause} onChange={(e) => setFindingForm((c) => ({ ...c, root_cause: e.target.value }))}>{rootCauses.map((item) => <option key={item.id} value={item.id}>{item.label || item.id}</option>)}</select></div>
+                      <div className="field full"><label>Finding statement</label><textarea value={findingForm.statement} onChange={(e) => setFindingForm((c) => ({ ...c, statement: e.target.value }))} placeholder="What is wrong or what must change, with observable detail…" /></div>
+                      <div className="field full"><label>Desired outcome</label><input value={findingForm.desired_outcome} onChange={(e) => setFindingForm((c) => ({ ...c, desired_outcome: e.target.value }))} placeholder="What a successful fix must achieve for the viewer" /></div>
+                      <div className="field"><label>Start s</label><input type="number" min="0" step="0.1" value={findingForm.start_seconds} onChange={(e) => setFindingForm((c) => ({ ...c, start_seconds: e.target.value }))} /></div>
+                      <div className="field"><label>End s</label><input type="number" min="0" step="0.1" value={findingForm.end_seconds} onChange={(e) => setFindingForm((c) => ({ ...c, end_seconds: e.target.value }))} /></div>
+                      <div className="field full"><label>Shared entity (propagate to related work)</label>
+                        <input list="review-shared-entities" value={findingForm.shared_entity} onChange={(e) => setFindingForm((c) => ({ ...c, shared_entity: e.target.value }))} placeholder="e.g. aesthetic:japanese-swiss, format:ui-launch-film" />
+                        <datalist id="review-shared-entities">{sharedEntities.map((entity) => <option key={entity} value={entity} />)}</datalist>
+                      </div>
+                      <div className="field full"><label>Tags</label><input value={findingForm.tags} onChange={(e) => setFindingForm((c) => ({ ...c, tags: e.target.value }))} placeholder="capture, scale, hook" /></div>
+                      <div className="full quality-chips" style={{ justifyContent: "space-between" }}>
+                        <span className="muted" style={{ fontSize: 11 }}>High/blocker findings auto-flag related productions in review.</span>
+                        <button className="btn" type="submit" disabled={busy}>Record finding</button>
+                      </div>
+                    </form>
+                    {findingResult && (
+                      <div className="review-result">
+                        <strong>Finding {shortId(findingResult.finding_id, 10)} recorded.</strong>
+                        {findingResult.auto_flags > 0 && <span> Auto-flagged {findingResult.auto_flags} related target(s).</span>}
+                        {(findingResult.flags || []).map((flag) => (
+                          <div key={flag.id} className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>
+                            → {flag.target_kind}:{flag.target_title || flag.target_id} · {flag.status} · score {flag.score}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                </div>
+
+                {(openFindings.length > 0 || (activeItem.open_flags || []).length > 0) && (
+                  <section className="quality-card review-card">
+                    <h4>Open feedback on this work ({openFindings.length + (activeItem.open_flags || []).length})</h4>
+                    {openFindings.map((finding) => (
+                      <div key={finding.id} className="review-finding-row">
+                        <div className="quality-chips">
+                          <span className="pill">{finding.facet}</span>
+                          <span className={`pill ${finding.severity === "blocker" ? "bad" : finding.severity === "high" ? "warn" : ""}`}>{finding.severity}</span>
+                          <span className="pill">{finding.status}</span>
+                          <strong style={{ fontSize: 12.5 }}>{finding.title}</strong>
+                        </div>
+                        <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{finding.statement}</div>
+                        <div className="location-actions">
+                          <button className="btn small secondary" disabled={busy} onClick={() => updateFindingStatus(finding.id, { status: "investigating" })}>Investigating</button>
+                          <button className="btn small secondary" disabled={busy} onClick={() => updateFindingStatus(finding.id, { status: "fixed", resolution_note: "Marked fixed pending exact-version verification." })}>Mark fixed</button>
+                          <button className="btn small secondary" disabled={busy} onClick={() => updateFindingStatus(finding.id, { status: "wontfix" })}>Won't fix</button>
+                        </div>
+                      </div>
+                    ))}
+                    {(activeItem.open_flags || []).map((flag) => (
+                      <div key={flag.id} className="review-finding-row">
+                        <div className="quality-chips">
+                          <span className="pill bad">related flag</span>
+                          <span className="pill">{flag.facet} · {flag.severity}</span>
+                          <span className="pill">{flag.status}</span>
+                          <strong style={{ fontSize: 12.5 }}>{flag.finding_title}</strong>
+                        </div>
+                        <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{flag.why}</div>
+                      </div>
+                    ))}
+                  </section>
                 )}
-                <div className="muted mono" style={{ fontSize: 10.5 }}>{item.version_id}</div>
-              </div>
-            </article>
-          ))}
+
+                <section className="review-dossier">
+                  <div className="section-head-row">
+                    <div>
+                      <h3 className="section-title" style={{ marginBottom: 2 }}>Supply chain dossier — this exact version</h3>
+                      <div className="muted" style={{ fontSize: 11.5 }}>Snapshot {shortId(snapshot?.snapshot_id || activeItem.snapshot?.snapshot_id, 18)} · pinned when the version was produced; edits create new versions.</div>
+                    </div>
+                    <button className="btn small secondary" disabled={busy} onClick={async () => {
+                      setBusy(true); setError(""); setNotice("");
+                      try {
+                        await api("/api/v1/quality/sync", { method: "POST", body: JSON.stringify({ version_id: activeItem.version_id }) });
+                        setNotice("Refreshed the exact production snapshot for this version.");
+                        await reloadAll();
+                      } catch (err) { setError(err.message); } finally { setBusy(false); }
+                    }}>Refresh snapshot</button>
+                  </div>
+                  {loadingDetail && !snapshot ? <div className="empty" style={{ marginTop: 0 }}>Loading dossier…</div> : !snapshot ? (
+                    <div className="quality-card muted">No production snapshot is available for this exact version.</div>
+                  ) : (
+                    <>
+                      <div className="dossier-chips quality-chips">
+                        <span className={`pill ${guidance.posture === "open" ? "warn" : guidance.recorded ? "good" : "warn"}`}>posture {guidance.posture || "unrecorded"}</span>
+                        <span className={`pill ${audit.passed ? "good" : "warn"}`}>audit {audit.passed ? "passed" : "unresolved"}</span>
+                        <span className="pill">{detailVersion.role || "version"}</span>
+                        {snapshot.unknowns?.length > 0 && <span className="pill warn">{snapshot.unknowns.length} honest unknown(s)</span>}
+                        {production.stage && <span className="pill">stage {production.stage}</span>}
+                      </div>
+                      <details className="dossier-section" open>
+                        <summary>Direction and configuration</summary>
+                        <dl className="kv review-meta">
+                          <dt>Production</dt><dd>{production.title || "—"} <span className="mono muted">{production.id || ""}</span> · {production.status || "—"} / {production.stage || "—"}</dd>
+                          <dt>Objective</dt><dd>{production.objective || "—"}</dd>
+                          <dt>Audience</dt><dd>{production.audience || "—"}</dd>
+                          <dt>Offer</dt><dd>{production.offer || "—"}</dd>
+                          <dt>Direction</dt><dd>{production.style_card?.direction_name || "—"} {production.style_card?.direction_role ? `· ${production.style_card.direction_role}` : ""}</dd>
+                          <dt>Style key</dt><dd className="mono">{production.style_card?.style_key || "—"}</dd>
+                          {production.style_card?.code_style && <><dt>Code-drawn style</dt><dd>{production.style_card.code_style.name || production.style_card.code_style.id} <span className="mono muted">({production.style_card.code_style.id})</span></dd></>}
+                          <dt>Technologies</dt><dd>{(production.style_card?.technologies || []).join(", ") || "—"}</dd>
+                          <dt>Created</dt><dd>{detailVersion.created_at || activeItem.created_at || "—"}</dd>
+                        </dl>
+                      </details>
+                      <details className="dossier-section">
+                        <summary>Guidance posture: {guidance.posture || "unrecorded"}{guidance.recorded === false ? " (historical/unrecorded)" : ""}</summary>
+                        {guidance.directive && <p style={{ fontSize: 12.5, lineHeight: 1.55 }}>{guidance.directive}</p>}
+                        {guidance.ambition && <p className="muted" style={{ fontSize: 12.5 }}><strong>Ambition:</strong> {guidance.ambition}</p>}
+                        {(guidance.skills || []).length > 0 && (
+                          <div style={{ marginTop: 8 }}>
+                            <div className="muted" style={{ fontSize: 11, marginBottom: 4 }}>Recorded skills (with content digest when available)</div>
+                            <div className="quality-chips">
+                              {guidance.skills.map((skill) => <span className="pill" key={skill.id} title={skill.digest ? `digest ${skill.digest}` : ""}>{skill.id}{skill.source && skill.source !== "recorded" ? ` (${skill.source})` : ""}</span>)}
+                            </div>
+                          </div>
+                        )}
+                        {(guidance.inferred_skills || []).length > 0 && (
+                          <div style={{ marginTop: 8 }}>
+                            <div className="muted" style={{ fontSize: 11, marginBottom: 4 }}>Inferred launchpad skills (not recorded explicitly)</div>
+                            <div className="quality-chips">{guidance.inferred_skills.map((skill) => <span className="pill warn" key={skill.id}>{skill.id}</span>)}</div>
+                          </div>
+                        )}
+                        {(guidance.deviations || []).length > 0 && (
+                          <div style={{ marginTop: 8 }}>
+                            <div className="muted" style={{ fontSize: 11, marginBottom: 4 }}>Recorded departures and stronger alternatives</div>
+                            {guidance.deviations.map((deviation, index) => (
+                              <div className="muted" key={index} style={{ fontSize: 12, lineHeight: 1.5 }}>• {deviation.note}{deviation.why ? ` — ${deviation.why}` : ""}</div>
+                            ))}
+                          </div>
+                        )}
+                      </details>
+                      <details className="dossier-section">
+                        <summary>What was set vs seeded</summary>
+                        {Object.keys(setVsSeeded).length === 0 ? <div className="muted" style={{ fontSize: 12 }}>No recorded style card; set-vs-seeded provenance unavailable.</div> : (
+                          <>
+                            <div className="quality-chips" style={{ marginBottom: 6 }}>
+                              {Object.entries(setVsSeeded.sources || {}).map(([key, value]) => <span className={`pill ${value === "set" ? "good" : ""}`} key={key}>{key}: {value}</span>)}
+                            </div>
+                            <div className="muted" style={{ fontSize: 11.5, lineHeight: 1.5 }}>{setVsSeeded.note}</div>
+                            <pre className="quality-pre">{JSON.stringify({ pins: setVsSeeded.pins, explicit: setVsSeeded.explicit, seeded: setVsSeeded.seeded, selected_direction: setVsSeeded.selected_direction }, null, 2)}</pre>
+                          </>
+                        )}
+                      </details>
+                      <details className="dossier-section">
+                        <summary>Evidence, audit and stages ({(production.stages || []).length} stage(s))</summary>
+                        <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>
+                          Audit passed={String(audit.passed)} · reports {audit.report_count ?? 0} · rules {audit.rule_count ?? 0} · failed {(audit.failed_rules || []).join(", ") || "none"} · warned {(audit.warned_rules || []).join(", ") || "none"}
+                        </div>
+                        {(evidence.floor_reports || []).map((report, index) => (
+                          <div className="muted" key={index} style={{ fontSize: 11.5, marginTop: 4 }}>
+                            • <span className="mono">{report.path}</span> · {report.passed ? "pass" : "fail"} · {report.total} rules · failed {(report.failed_rules || []).join(", ") || "none"}
+                          </div>
+                        ))}
+                        {(production.stages || []).map((stage) => (
+                          <div className="stage-row" key={stage.stage}>
+                            <span className={`pill ${stage.status === "passed" ? "good" : stage.status === "blocked" ? "bad" : ""}`}>{stage.status}</span>
+                            <strong>{stage.stage}</strong>
+                            <span className="muted">gate ok={String(stage.gate_ok)} · updated {stage.updated_at || "—"}</span>
+                            <span className="muted mono" style={{ fontSize: 10.5 }}>artifact {shortId(stage.artifact_sha256, 16)} · keys {(stage.artifact_keys || []).join(", ")}</span>
+                          </div>
+                        ))}
+                        {snapshot.unknowns?.length > 0 && (
+                          <div style={{ marginTop: 8 }}>
+                            <div className="muted" style={{ fontSize: 11, marginBottom: 4 }}>Honest unknowns</div>
+                            {snapshot.unknowns.map((unknown) => <div className="muted" key={unknown} style={{ fontSize: 11.5 }}>• {unknown}</div>)}
+                          </div>
+                        )}
+                      </details>
+                      <details className="dossier-section">
+                        <summary>Source provenance ({evidence.provenance?.artifact_count ?? 0} artifact(s))</summary>
+                        {evidence.provenance ? (
+                          <>
+                            <div className="quality-chips" style={{ marginBottom: 6 }}>
+                              {Object.entries(evidence.provenance.kinds || {}).map(([kind, count]) => <span className="pill" key={kind}>{kind}: {count}</span>)}
+                              {evidence.provenance.truncated && <span className="pill warn">truncated inventory</span>}
+                            </div>
+                            <div className="muted" style={{ fontSize: 11.5, lineHeight: 1.5 }}>{evidence.provenance.note}</div>
+                            <div className="muted mono" style={{ marginTop: 6, fontSize: 10.5 }}>roots: {(evidence.provenance.roots || []).join(", ") || "—"}</div>
+                            <div style={{ maxHeight: 220, overflow: "auto", marginTop: 6 }}>
+                              {(evidence.provenance.artifacts || []).slice(0, 80).map((artifact, index) => (
+                                <div key={artifact.path || index} className="stage-row" style={{ alignItems: "baseline" }}>
+                                  <span className="pill">{artifact.kind}</span>
+                                  <span className="mono" style={{ fontSize: 10.5, wordBreak: "break-all" }}>{artifact.relative_path || artifact.path}</span>
+                                  <span className="muted" style={{ fontSize: 10.5 }}>{artifact.size_bytes} B</span>
+                                </div>
+                              ))}
+                            </div>
+                          </>
+                        ) : <div className="muted" style={{ fontSize: 12 }}>No provenance inventory was recorded.</div>}
+                      </details>
+                    </>
+                  )}
+                </section>
+              </>
+            )}
+          </main>
         </div>
       )}
     </div>
@@ -1806,7 +2253,7 @@ function App() {
 
       <nav className="tabs">
         <button className={`tab ${tab === "library" ? "active" : ""}`} onClick={() => setTab("library")}>Library</button>
-        <button className={`tab ${tab === "review" ? "active" : ""}`} onClick={() => setTab("review")}>Review queue</button>
+        <button className={`tab ${tab === "review" ? "active" : ""}`} onClick={() => setTab("review")}>Review room</button>
         <button className={`tab ${tab === "productions" ? "active" : ""}`} onClick={() => setTab("productions")}>Productions</button>
         <button className={`tab ${tab === "kits" ? "active" : ""}`} onClick={() => setTab("kits")}>Kits</button>
         <button className={`tab ${tab === "formats" ? "active" : ""}`} onClick={() => setTab("formats")}>Formats</button>
@@ -1910,7 +2357,7 @@ function App() {
         </>
       )}
 
-      {tab === "review" && <ReviewQueuePanel onSelectWork={setSelected} reloadSignal={queueVersion} />}
+      {tab === "review" && <ReviewRoomPanel reloadSignal={queueVersion} />}
       {tab === "productions" && <ProductionsPanel onChanged={() => { loadStats(); }} />}
       {tab === "kits" && <KitsPanel />}
       {tab === "formats" && <FormatsPanel />}

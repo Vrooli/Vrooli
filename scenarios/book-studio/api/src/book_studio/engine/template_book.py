@@ -941,6 +941,9 @@ def render_template_book_html(source: object, geometry: dict[str, Any] | None = 
             fonts = {**fonts, "display": literata}
     type_values = _template_type_values(template_doc, preset)
     body_pt, leading, measure, text_align = type_values["body_pt"], type_values["leading"], type_values["measure_chars"], type_values["text_align"]
+    story_text_pt = template_geom.get("story_text_pt")
+    if isinstance(story_text_pt, bool) or not isinstance(story_text_pt, (int, float)) or story_text_pt <= 0:
+        story_text_pt = body_pt
     paper = template_geom.get("paper") or _template_value(template_doc, "grid and text placement", "text_page_ground", "#F3F3F1")
     if not isinstance(paper, str) or not paper.startswith("#"):
         paper = "#F3F3F1"
@@ -1159,10 +1162,14 @@ body {{ font-family: var(--book-body-font); color: #17212b; }}
 }}
 .template-picture-book .text-page-spot.side-left, .template-picture-book .text-page-spot.side-right {{ left: 1.675in; right: auto; top: .56in; }}
 .template-picture-book .face-paper .zone {{ z-index: 2; align-items: center; }}
+.template-picture-book .face-paper .zone::before {{
+  content: ""; display: block; width: .52in; height: .028in; border-radius: .03in;
+  background: var(--book-accent); opacity: .72; margin-bottom: .16in;
+}}
 .template-picture-book .face-paper .zone .text-block {{
   background: transparent !important; padding: 0 !important; border-radius: 0; box-shadow: none;
-  font-family: var(--book-body-font); font-size: 20.5pt; line-height: 1.42; font-weight: 500;
-  text-align: center; color: #22363d; max-width: none;
+  font-family: var(--book-body-font); font-size: {story_text_pt:.1f}pt; line-height: 1.38; font-weight: 500;
+  text-align: center; color: #22363d; max-width: 4.6in;
 }}
 .template-picture-book .face-paper .zone .text-block::first-letter {{
   font-family: var(--book-display-font); font-size: 1.6em; font-weight: 700; color: var(--book-accent);
@@ -1180,6 +1187,40 @@ body {{ font-family: var(--book-body-font); color: #17212b; }}
 }}
 .template-picture-book .zone.zone-landmark .text-block {{ font-family: var(--book-display-font); font-size: 33pt; line-height: 1.04; }}
 .template-picture-book .zone.zone-lead .text-block {{ font-size: 18pt; }}
+
+/* Early reader: generous paper text pages, large clear type and a soft oval balloon */
+.template-early-reader .half-title, .template-early-reader .title-page, .template-early-reader .matter-page {{ background: #fbf3e2; }}
+.template-early-reader .title-page::before {{ inset: .36in; border: .02in solid {_css_rgba(accent, 0.55)}; border-radius: .06in; opacity: .8; }}
+.template-early-reader .title-page .title-card {{ background: #fffaf0; border-radius: .20in; padding: .34in .40in; border-top: .07in solid var(--book-accent); box-shadow: 0 .03in .12in rgba(23,33,43,.14); }}
+.template-early-reader .title-page .title {{ font-size: 42pt; }}
+.template-early-reader .face-paper {{
+  background:
+    radial-gradient(circle at 86% 12%, {_css_rgba(accent, 0.14)} 0 12%, transparent 34%),
+    linear-gradient(155deg, #fdf7ea 0%, var(--book-paper) 60%, #f4e6cd 100%);
+}}
+.template-early-reader .face-paper .zone {{ align-items: flex-start; }}
+.template-early-reader .face-paper .zone::before {{
+  content: ""; display: block; width: .55in; height: .035in; border-radius: .04in;
+  background: var(--book-accent); opacity: .75; margin-bottom: .18in;
+}}
+.template-early-reader .face-paper .zone .text-block {{
+  background: transparent !important; box-shadow: none; border-radius: 0; padding: 0 !important;
+  font-family: var(--book-body-font); font-size: {body_pt:.1f}pt; line-height: 1.32; font-weight: 500;
+  text-align: left; color: #22363d; max-width: 4.8in;
+}}
+.template-early-reader .face-paper .zone .text-block::first-letter {{
+  font-family: var(--book-display-font); font-weight: 700; color: var(--book-accent);
+}}
+.template-early-reader .zone.circle-wash {{ align-items: center; }}
+.template-early-reader .zone.circle-wash .text-block {{
+  background: #fff8e8 !important; display: flex; align-items: center; justify-content: center;
+  border-radius: .85in; border: .028in solid var(--book-accent); padding: .18in .40in !important;
+  font-size: {body_pt * 0.84:.1f}pt; line-height: 1.2; text-align: center; color: #22363d;
+  max-width: 4.1in; margin: 0 auto;
+}}
+.template-early-reader .zone.circle-wash .text-block::first-letter {{ color: inherit; font-family: inherit; font-weight: 500; }}
+.template-early-reader .matter-page h2 {{ font-size: 23pt; color: #22383f; }}
+.template-early-reader .matter-page p {{ font-size: 14pt; line-height: 1.58; color: #34494f; max-width: 4.6in; }}
 
 /* Natural-history atlas theme for technical illustrated nonfiction */
 .theme-natural-history-atlas {{ --book-display-font: "Literata"; }}

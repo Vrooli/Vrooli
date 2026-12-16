@@ -28,7 +28,7 @@
     },
     {
       "id": "forbidden",
-      "description": "The signed-in account lacks Book Studio read access."
+      "description": "The local Book Studio API is unavailable or denied the request."
     }
   ]
 }

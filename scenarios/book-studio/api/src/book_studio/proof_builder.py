@@ -497,9 +497,6 @@ def build_proof(config_path: Path) -> dict[str, Any]:
     store_dir = Path(config.get("store_dir") or default_store())
     quality_dir = Path(config.get("quality_dir") or default_quality_dir())
     ledger = QualityLedger(quality_dir, store_dir)
-    snapshot = ledger.capture_snapshot(identity, build_context=config.get("guidance"))
-    quality_check = ledger.check(identity)
-    _write_json(work / "quality-check.json", quality_check)
     deliverable = None
     if config.get("register_deliverable", True):
         deliverable = register_deliverable(
@@ -507,6 +504,9 @@ def build_proof(config_path: Path) -> dict[str, Any]:
             at=config.get("deliverable_at"),
             review_requested=bool(config.get("review_requested", True)),
         )
+    snapshot = ledger.capture_snapshot(identity, build_context=config.get("guidance"))
+    quality_check = ledger.check(identity)
+    _write_json(work / "quality-check.json", quality_check)
     proofs_dir = Path(config.get("proofs_dir") or (Path.home() / ".vrooli" / "cache" / "vrooli" / "book-studio" / "proofs")).expanduser()
     library = ProofLibrary(proofs_dir)
     record = library.ingest_bundle(work, store_dir=store_dir, edition_id=identity)

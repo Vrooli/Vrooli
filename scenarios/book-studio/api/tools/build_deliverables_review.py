@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Build one self-contained HTML review file for retained book deliverables.
+"""Legacy offline export helper for retained book deliverables.
 
-Reads the Book Studio proof library cache and the generated edition catalog,
-embeds web-sized previews, and adds an offline feedback form that saves to the
-browser and exports JSON / Markdown for the operator to paste back.
+Book Studio's live review surface is the project-owned `/review` workspace
+(production snapshots, whole-book reader, structured findings and propagation).
+This script can still build a self-contained HTML snapshot/export of the proof
+library cache and catalog when an offline fallback is needed; feedback JSON
+exported from it imports into the durable quality ledger through
+``python3 -m book_studio.quality import-review``.
 """
 from __future__ import annotations
 

@@ -172,7 +172,7 @@ Defined in `packages/proto/schemas/book-studio/v1/notes/notes.proto`.
 
 ## Proof library endpoints
 
-These authenticated REST exceptions expose the generated proof presentation library (`book_studio.proofs`); the canonical editions remain under the edition store and the proof presentation cache is bounded and regenerable.
+These local REST endpoints expose the generated proof presentation library (`book_studio.proofs`); the canonical editions remain under the edition store and the proof presentation cache is bounded and regenerable. Like Video Studio, Book Studio mounts no scenario authentication or session endpoint.
 
 ### `GET /api/proofs`
 
@@ -180,9 +180,9 @@ List proof summaries from `~/.vrooli/cache/vrooli/book-studio/proofs/index.json`
 
 | | |
 |---|---|
-| **Auth** | `book-studio:read` session/capability via `requireReview` |
+| **Auth** | None (local scenario, matching Video Studio) |
 | **Response** | `{ schema_version, generated_at, count, proofs: [ { proof_id, edition_id, title, version, template_id, book_type, page_count, audit_passed, audit_failures, audit_warnings, cover_count, scene_count, spread_count, cover_front, first_cover_style, updated_at } ] }` |
-| **Errors** | `401` unauthenticated, `403` missing read capability, `503` proof library unavailable |
+| **Errors** | `503` proof library unavailable |
 
 ### `GET /api/proofs/{proof}`
 
@@ -194,7 +194,7 @@ Serve a contained proof preview or cover artifact from `<proofs>/<proof>/assets/
 
 ## Quality ledger endpoints
 
-All quality routes require an authenticated `book-studio:read` capability; write routes also require `book-studio:write`.
+All quality routes are open on the local scenario API (no scenario authentication, matching Video Studio); write routes record the local actor as `local`.
 
 - `GET /api/quality/config` — data-driven quality vocabulary and guidance posture definitions.
 - `GET /api/quality/snapshots` — production snapshot summaries.

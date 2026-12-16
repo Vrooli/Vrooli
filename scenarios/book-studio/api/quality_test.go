@@ -8,18 +8,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/vrooli/api-core/authn"
 )
 
-func qualityReviewHandler(t *testing.T, scopes ...string) (http.Handler, *[]string, *[]string) {
+func qualityReviewHandler(t *testing.T) (http.Handler, *[]string, *[]string) {
 	t.Helper()
-	if len(scopes) == 0 {
-		scopes = []string{"book-studio:read", "book-studio:write"}
-	}
-	config := authn.Config{Providers: []authn.Provider{
-		authn.NewPersonalLocalProviderWithSessionToken("fixture", scopes...),
-	}}
 	var calls []string
 	var inputs []string
 	worker := func(_ context.Context, input io.Reader, args ...string) ([]byte, error) {
@@ -59,53 +51,48 @@ func qualityReviewHandler(t *testing.T, scopes ...string) (http.Handler, *[]stri
 		t.Fatalf("unexpected quality worker args %q", args)
 		return nil, nil
 	}
-	handler := reviewHandlerWithQuality(config, worker, rendererConfig{},
-		&qualitySupport{worker: worker})
+	handler := reviewHandlerWithQuality(worker, rendererConfig{}, &qualitySupport{worker: worker})
 	return handler, &calls, &inputs
 }
 
-func qualityRequest(method, path, token, contentType, body string) *http.Request {
+func qualityRequest(method, path, contentType, body string) *http.Request {
 	req := httptest.NewRequest(method, "http://localhost"+path, strings.NewReader(body))
 	req.RemoteAddr = "127.0.0.1:12345"
-	if token != "" {
-		req.Header.Set("X-Vrooli-Local-Session", token)
-	}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
 	return req
 }
 
-func TestQualityReadRoutesRequireReviewAndForwardFilters(t *testing.T) {
+func TestQualityReadRoutesForwardFilters(t *testing.T) {
 	handler, calls, _ := qualityReviewHandler(t)
 	edition := strings.Repeat("a", 64)
 	finding := strings.Repeat("b", 32)
 	for _, tc := range []struct {
-		path, token string
-		want        int
+		path string
+		want int
 	}{
-		{"/api/quality/config", "", http.StatusUnauthorized},
-		{"/api/quality/config", "fixture", http.StatusOK},
-		{"/api/quality/snapshots", "fixture", http.StatusOK},
-		{"/api/quality/snapshots/not-an-id", "fixture", http.StatusNotFound},
-		{"/api/quality/snapshots/" + edition, "fixture", http.StatusOK},
-		{"/api/quality/check/not-an-id", "fixture", http.StatusNotFound},
-		{"/api/quality/check/" + edition, "fixture", http.StatusOK},
-		{"/api/quality/causes", "fixture", http.StatusOK},
-		{"/api/quality/verify/not-an-id", "fixture", http.StatusNotFound},
-		{"/api/quality/verify/" + finding, "fixture", http.StatusOK},
-		{"/api/quality/compare/bad/" + edition, "fixture", http.StatusNotFound},
-		{"/api/quality/compare/" + edition + "/" + strings.Repeat("c", 64), "fixture", http.StatusOK},
-		{"/api/quality/findings?edition=bad", "fixture", http.StatusBadRequest},
-		{"/api/quality/findings?facet=cover&status=open&severity=high&kind=defect", "fixture", http.StatusOK},
-		{"/api/quality/findings?edition=" + edition + "&facet=illustration", "fixture", http.StatusOK},
-		{"/api/quality/findings/not-an-id", "fixture", http.StatusNotFound},
-		{"/api/quality/findings/" + finding, "fixture", http.StatusOK},
-		{"/api/quality/findings/" + finding + "/propagation", "fixture", http.StatusOK},
-		{"/api/quality/trust", "fixture", http.StatusOK},
+		{"/api/quality/config", http.StatusOK},
+		{"/api/quality/snapshots", http.StatusOK},
+		{"/api/quality/snapshots/not-an-id", http.StatusNotFound},
+		{"/api/quality/snapshots/" + edition, http.StatusOK},
+		{"/api/quality/check/not-an-id", http.StatusNotFound},
+		{"/api/quality/check/" + edition, http.StatusOK},
+		{"/api/quality/causes", http.StatusOK},
+		{"/api/quality/verify/not-an-id", http.StatusNotFound},
+		{"/api/quality/verify/" + finding, http.StatusOK},
+		{"/api/quality/compare/bad/" + edition, http.StatusNotFound},
+		{"/api/quality/compare/" + edition + "/" + strings.Repeat("c", 64), http.StatusOK},
+		{"/api/quality/findings?edition=bad", http.StatusBadRequest},
+		{"/api/quality/findings?facet=cover&status=open&severity=high&kind=defect", http.StatusOK},
+		{"/api/quality/findings?edition=" + edition + "&facet=illustration", http.StatusOK},
+		{"/api/quality/findings/not-an-id", http.StatusNotFound},
+		{"/api/quality/findings/" + finding, http.StatusOK},
+		{"/api/quality/findings/" + finding + "/propagation", http.StatusOK},
+		{"/api/quality/trust", http.StatusOK},
 	} {
 		res := httptest.NewRecorder()
-		handler.ServeHTTP(res, qualityRequest("GET", tc.path, tc.token, "", ""))
+		handler.ServeHTTP(res, qualityRequest("GET", tc.path, "", ""))
 		if res.Code != tc.want {
 			t.Fatalf("%s status=%d want=%d body=%s", tc.path, res.Code, tc.want, res.Body)
 		}
@@ -129,68 +116,41 @@ func TestQualityReadRoutesRequireReviewAndForwardFilters(t *testing.T) {
 	}
 }
 
-func TestQualityWriteRoutesRequireWriteAndOperation(t *testing.T) {
+func TestQualityWriteRoutesValidateAndForward(t *testing.T) {
 	handler, calls, inputs := qualityReviewHandler(t)
-	readerHandler, readerCalls, readerInputs := qualityReviewHandler(t, "book-studio:read")
 	edition := strings.Repeat("a", 64)
 	finding := strings.Repeat("b", 32)
 	body := `{"edition_id":"` + edition + `","facet":"cover","statement":"Title needs more contrast."}`
 
 	for _, tc := range []struct {
-		name, method, path, token, contentType, body string
-		want                                         int
+		name, method, path, contentType, body string
+		want                                  int
 	}{
-		{"create anonymous", "POST", "/api/quality/findings", "", "application/json", body, http.StatusUnauthorized},
-		{"create wrong media", "POST", "/api/quality/findings", "fixture", "text/plain", body, http.StatusUnsupportedMediaType},
-		{"create invalid json", "POST", "/api/quality/findings", "fixture", "application/json", `{`, http.StatusBadRequest},
-		{"create missing edition", "POST", "/api/quality/findings", "fixture", "application/json", `{"facet":"cover","statement":"Title"}`, http.StatusBadRequest},
-		{"create valid", "POST", "/api/quality/findings", "fixture", "application/json", body, http.StatusCreated},
-		{"update anonymous", "PATCH", "/api/quality/findings/" + finding, "", "application/json", `{"status":"fixed"}`, http.StatusUnauthorized},
-		{"update invalid id", "PATCH", "/api/quality/findings/nope", "fixture", "application/json", `{"status":"fixed"}`, http.StatusNotFound},
-		{"update invalid json", "PATCH", "/api/quality/findings/" + finding, "fixture", "application/json", `[`, http.StatusBadRequest},
-		{"update valid", "PATCH", "/api/quality/findings/" + finding, "fixture", "application/json", `{"status":"fixed"}`, http.StatusOK},
-		{"sync anonymous", "POST", "/api/quality/sync", "", "", "", http.StatusUnauthorized},
-		{"sync with options", "POST", "/api/quality/sync?store=/tmp", "fixture", "", "", http.StatusBadRequest},
-		{"sync valid", "POST", "/api/quality/sync", "fixture", "", "", http.StatusOK},
-		{"import verdicts anonymous", "POST", "/api/quality/import-verdicts", "", "", "", http.StatusUnauthorized},
-		{"import verdicts with options", "POST", "/api/quality/import-verdicts?actor=x", "fixture", "", "", http.StatusBadRequest},
-		{"import verdicts valid", "POST", "/api/quality/import-verdicts", "fixture", "", "", http.StatusOK},
+		{"create wrong media", "POST", "/api/quality/findings", "text/plain", body, http.StatusUnsupportedMediaType},
+		{"create invalid json", "POST", "/api/quality/findings", "application/json", `{`, http.StatusBadRequest},
+		{"create missing edition", "POST", "/api/quality/findings", "application/json", `{"facet":"cover","statement":"Title"}`, http.StatusBadRequest},
+		{"create valid", "POST", "/api/quality/findings", "application/json", body, http.StatusCreated},
+		{"update invalid id", "PATCH", "/api/quality/findings/nope", "application/json", `{"status":"fixed"}`, http.StatusNotFound},
+		{"update invalid json", "PATCH", "/api/quality/findings/" + finding, "application/json", `[`, http.StatusBadRequest},
+		{"update valid", "PATCH", "/api/quality/findings/" + finding, "application/json", `{"status":"fixed"}`, http.StatusOK},
+		{"sync with options", "POST", "/api/quality/sync?store=/tmp", "", "", http.StatusBadRequest},
+		{"sync valid", "POST", "/api/quality/sync", "", "", http.StatusOK},
+		{"import verdicts with options", "POST", "/api/quality/import-verdicts?actor=x", "", "", http.StatusBadRequest},
+		{"import verdicts valid", "POST", "/api/quality/import-verdicts", "", "", http.StatusOK},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			res := httptest.NewRecorder()
-			handler.ServeHTTP(res, qualityRequest(tc.method, tc.path, tc.token, tc.contentType, tc.body))
+			handler.ServeHTTP(res, qualityRequest(tc.method, tc.path, tc.contentType, tc.body))
 			if res.Code != tc.want {
 				t.Fatalf("status=%d want=%d body=%s", res.Code, tc.want, res.Body)
 			}
 		})
 	}
-	for _, tc := range []struct {
-		name, method, path, contentType, body string
-	}{
-		{"create read-only", "POST", "/api/quality/findings", "application/json", body},
-		{"update read-only", "PATCH", "/api/quality/findings/" + finding, "application/json", `{"status":"fixed"}`},
-		{"sync read-only", "POST", "/api/quality/sync", "", ""},
-		{"import verdicts read-only", "POST", "/api/quality/import-verdicts", "", ""},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			res := httptest.NewRecorder()
-			readerHandler.ServeHTTP(res, qualityRequest(tc.method, tc.path, "fixture", tc.contentType, tc.body))
-			if res.Code != http.StatusForbidden {
-				t.Fatalf("status=%d want=%d body=%s", res.Code, http.StatusForbidden, res.Body)
-			}
-		})
-	}
-	if len(*readerCalls) != 0 || len(*readerInputs) != 0 {
-		t.Fatalf("read-only handler reached the worker: %v", *readerCalls)
-	}
 	joined := strings.Join(*calls, "\n")
-	for _, expected := range []string{"create --actor ", "update " + finding + " --actor ", "sync"} {
+	for _, expected := range []string{"create --actor " + localActor, "update " + finding + " --actor " + localActor, "sync"} {
 		if !strings.Contains(joined, expected) {
 			t.Fatalf("worker calls missing %q: %s", expected, joined)
 		}
-	}
-	if !strings.Contains(joined, "sync") {
-		t.Fatalf("sync was not invoked: %s", joined)
 	}
 	foundBody := false
 	for _, input := range *inputs {
@@ -205,14 +165,11 @@ func TestQualityWriteRoutesRequireWriteAndOperation(t *testing.T) {
 }
 
 func TestQualityRoutesFailClosedWithoutSupport(t *testing.T) {
-	config := authn.Config{Providers: []authn.Provider{
-		authn.NewPersonalLocalProviderWithSessionToken("fixture", "book-studio:read", "book-studio:write"),
-	}}
-	handler := reviewHandler(config, func(context.Context, io.Reader, ...string) ([]byte, error) {
+	handler := reviewHandler(func(context.Context, io.Reader, ...string) ([]byte, error) {
 		return []byte(`{}`), nil
 	}, rendererConfig{})
 	res := httptest.NewRecorder()
-	handler.ServeHTTP(res, qualityRequest("GET", "/api/quality/config", "fixture", "", ""))
+	handler.ServeHTTP(res, qualityRequest("GET", "/api/quality/config", "", ""))
 	if res.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status=%d want=%d body=%s", res.Code, http.StatusServiceUnavailable, res.Body)
 	}

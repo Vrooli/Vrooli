@@ -1,0 +1,507 @@
+{
+  "schema_version": 1,
+  "template_id": "board-book",
+  "title": "A Place Out of the Rain — Board Book",
+  "subtitle": "A first board book",
+  "reader_promise": "A tiny first story about making room for a small visitor.",
+  "language": "en",
+  "allow_nonstandard_page_count": true,
+  "page_count": 28,
+  "front_matter": [],
+  "back_matter": [
+    {
+      "title": "A little story for little hands",
+      "text": "Read it together, one spread at a time. Notice the rain, the leaf, and the quiet place Bea leaves behind."
+    }
+  ],
+  "provenance": {
+    "content_origin": "Open-posture board-book hillclimb v0.3.0: keeps the 12 integrated 26pt board-book text panels and complete matter, replaces the interior scenes with the original local image-tools cut-paper collage set so the cast matches the preferred collage direction, and adds three cover directions with licensed live type; authored by Matt Halloran.",
+    "generated_with_ai": true,
+    "external_assets": [],
+    "generation_runs": [
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "cut-paper-collage-storybook",
+        "seed": 202612301,
+        "output_asset": "assets/illustrations/rain-collage-ai/scene-1.jpg",
+        "output_sha256": "1aaf56c754df3865e1f4785d25411d4cc479e757553ff6a623a8f73ff6d33757",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "note": "Tactile cut-paper collage scene generated locally with image-tools for this proof; upscaled with Real-ESRGAN, print-prepped to 5100x2550."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "cut-paper-collage-storybook",
+        "seed": 202612302,
+        "output_asset": "assets/illustrations/rain-collage-ai/scene-2.jpg",
+        "output_sha256": "a3396065015f05f075fc98d9d5d75d983e8feb632fa2c92ef6f7b6916b8a3909",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "note": "Tactile cut-paper collage scene generated locally with image-tools for this proof; upscaled with Real-ESRGAN, print-prepped to 5100x2550."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "cut-paper-collage-storybook",
+        "seed": 202612303,
+        "output_asset": "assets/illustrations/rain-collage-ai/scene-3.jpg",
+        "output_sha256": "35aa32016450ebb96fd670ac878fbcd98ba4116eb33d1b06d239759c984410ed",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "note": "Tactile cut-paper collage scene generated locally with image-tools for this proof; upscaled with Real-ESRGAN, print-prepped to 5100x2550."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "cut-paper-collage-storybook",
+        "seed": 202612304,
+        "output_asset": "assets/illustrations/rain-collage-ai/scene-4.jpg",
+        "output_sha256": "a5801768b92a3e7bf602865fc81caaad732de51b8d44b99b72029cb373bc1ca9",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "note": "Tactile cut-paper collage scene generated locally with image-tools for this proof; upscaled with Real-ESRGAN, print-prepped to 5100x2550."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "cut-paper-collage-storybook",
+        "seed": 202612305,
+        "output_asset": "assets/illustrations/rain-collage-ai/scene-5.jpg",
+        "output_sha256": "6984beafca7c82822a9a31d29ac0c443a68c77a48865cec51081c234e9e861f6",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "note": "Tactile cut-paper collage scene generated locally with image-tools for this proof; upscaled with Real-ESRGAN, print-prepped to 5100x2550."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "cut-paper-collage-storybook",
+        "seed": 202612306,
+        "output_asset": "assets/illustrations/rain-collage-ai/scene-6.jpg",
+        "output_sha256": "013dc36116ca0af5964c4f1edbb5d8c476f82c6a76056d916b01ab8427c3f513",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "note": "Tactile cut-paper collage scene generated locally with image-tools for this proof; upscaled with Real-ESRGAN, print-prepped to 5100x2550."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "cut-paper-collage-storybook",
+        "seed": 202612307,
+        "output_asset": "assets/illustrations/rain-collage-ai/scene-7.jpg",
+        "output_sha256": "99f1be18f39b8a5234fbf65dfb8ec45a04613dce8646f1a415ba06d3909ee647",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "note": "Tactile cut-paper collage scene generated locally with image-tools for this proof; upscaled with Real-ESRGAN, print-prepped to 5100x2550."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "cut-paper-collage-storybook",
+        "seed": 202612308,
+        "output_asset": "assets/illustrations/rain-collage-ai/scene-8.jpg",
+        "output_sha256": "af4d8a900212ec8004d7fda25dde39291dc01c11a5fea8ae368f203ec684cf10",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "note": "Tactile cut-paper collage scene generated locally with image-tools for this proof; upscaled with Real-ESRGAN, print-prepped to 5100x2550."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "cut-paper-collage-storybook",
+        "seed": 202612309,
+        "output_asset": "assets/illustrations/rain-collage-ai/scene-9.jpg",
+        "output_sha256": "0e6521a41ac17cecb8d9cdab5cfc92f8d6826c72f28d177a963cebe0c32b4a0d",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "note": "Tactile cut-paper collage scene generated locally with image-tools for this proof; upscaled with Real-ESRGAN, print-prepped to 5100x2550."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "cut-paper-collage-storybook",
+        "seed": 202612310,
+        "output_asset": "assets/illustrations/rain-collage-ai/scene-10.jpg",
+        "output_sha256": "2dd58e546b0181ed72a4e097d85be6a2e9858746fede584aa0cc1ea65e6fc2b0",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "note": "Tactile cut-paper collage scene generated locally with image-tools for this proof; upscaled with Real-ESRGAN, print-prepped to 5100x2550."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "cut-paper-collage-storybook",
+        "seed": 202612311,
+        "output_asset": "assets/illustrations/rain-collage-ai/scene-11.jpg",
+        "output_sha256": "5435fa565df4287b018f8a868e0e1c2b7863c09b92221fca0d908f332aeafbfd",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "note": "Tactile cut-paper collage scene generated locally with image-tools for this proof; upscaled with Real-ESRGAN, print-prepped to 5100x2550."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "cut-paper-collage-storybook",
+        "seed": 202612312,
+        "output_asset": "assets/illustrations/rain-collage-ai/scene-12.jpg",
+        "output_sha256": "eaa0cef393aaeaf12f36dc2b217c44ecce74d5670fa013c23887b58e27f286c1",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "note": "Tactile cut-paper collage scene generated locally with image-tools for this proof; upscaled with Real-ESRGAN, print-prepped to 5100x2550."
+      }
+    ],
+    "notes": "Interior art is the retained local image-tools cut-paper collage set (real generation runs copied above); cover art comes from the open-posture rain cover directions and was composed at 7x7 trim with live type."
+  },
+  "spreads": [
+    {
+      "id": "board-01",
+      "page_type": "one-object",
+      "zone_choice": "left",
+      "copy": "Tap, tap at the window.",
+      "art_reference": {
+        "asset_id": "rain-ai-collage-scene-1",
+        "path": "assets/illustrations/rain-collage-ai/scene-1.jpg",
+        "sha256": "1aaf56c754df3865e1f4785d25411d4cc479e757553ff6a623a8f73ff6d33757",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a tactile cut-paper collage style; upscaled with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Bea in a mustard-yellow raincoat presses her nose to a rain-streaked window at night, looking out at the wet garden.",
+        "prompt": "Tactile cut-paper collage illustration for a children's picture book: layered torn handmade paper shapes with fibrous deckled edges and soft paper shadows, warm cream and off-white paper ground, muted sage green, deep forest green, burnt orange, peach and pale blue-grey palette, simple stylized shapes with subtle speckled paper texture, generous composition, gentle storybook mood, no text or letters. Bea in a mustard-yellow raincoat presses her nose to a rain-streaked window at night, looking out at the wet garden.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612301,
+        "source_style_id": "cut-paper-collage-storybook",
+        "source_style_name": "Cut-Paper Collage Storybook",
+        "print_box_in": {
+          "width": 14.0,
+          "height": 7.0
+        }
+      }
+    },
+    {
+      "id": "board-02",
+      "page_type": "flap",
+      "zone_choice": "right",
+      "copy": "A little moth wants in.",
+      "art_reference": {
+        "asset_id": "rain-ai-collage-scene-2",
+        "path": "assets/illustrations/rain-collage-ai/scene-2.jpg",
+        "sha256": "a3396065015f05f075fc98d9d5d75d983e8feb632fa2c92ef6f7b6916b8a3909",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a tactile cut-paper collage style; upscaled with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Bea draws a white curving road on the misted window glass while rain falls outside.",
+        "prompt": "Tactile cut-paper collage illustration for a children's picture book: layered torn handmade paper shapes with fibrous deckled edges and soft paper shadows, warm cream and off-white paper ground, muted sage green, deep forest green, burnt orange, peach and pale blue-grey palette, simple stylized shapes with subtle speckled paper texture, generous composition, gentle storybook mood, no text or letters. Bea draws a white curving road on the misted window glass while rain falls outside.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612302,
+        "source_style_id": "cut-paper-collage-storybook",
+        "source_style_name": "Cut-Paper Collage Storybook",
+        "print_box_in": {
+          "width": 14.0,
+          "height": 7.0
+        }
+      }
+    },
+    {
+      "id": "board-03",
+      "page_type": "one-object",
+      "zone_choice": "left",
+      "copy": "Bea lifts the flowerpot.",
+      "art_reference": {
+        "asset_id": "rain-ai-collage-scene-3",
+        "path": "assets/illustrations/rain-collage-ai/scene-3.jpg",
+        "sha256": "35aa32016450ebb96fd670ac878fbcd98ba4116eb33d1b06d239759c984410ed",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a tactile cut-paper collage style; upscaled with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A small pale moth clings to the outside of the rain-streaked window at night, warm light glowing from inside.",
+        "prompt": "Tactile cut-paper collage illustration for a children's picture book: layered torn handmade paper shapes with fibrous deckled edges and soft paper shadows, warm cream and off-white paper ground, muted sage green, deep forest green, burnt orange, peach and pale blue-grey palette, simple stylized shapes with subtle speckled paper texture, generous composition, gentle storybook mood, no text or letters. A small pale moth clings to the outside of the rain-streaked window at night, warm light glowing from inside.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612303,
+        "source_style_id": "cut-paper-collage-storybook",
+        "source_style_name": "Cut-Paper Collage Storybook",
+        "print_box_in": {
+          "width": 14.0,
+          "height": 7.0
+        }
+      }
+    },
+    {
+      "id": "board-04",
+      "page_type": "flap",
+      "zone_choice": "right",
+      "copy": "She carries it to the porch.",
+      "art_reference": {
+        "asset_id": "rain-ai-collage-scene-10",
+        "path": "assets/illustrations/rain-collage-ai/scene-10.jpg",
+        "sha256": "2dd58e546b0181ed72a4e097d85be6a2e9858746fede584aa0cc1ea65e6fc2b0",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a tactile cut-paper collage style; upscaled with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Bea reaches up to click off the porch light; the moon takes over above the wet garden and flowerpot.",
+        "prompt": "Tactile cut-paper collage illustration for a children's picture book: layered torn handmade paper shapes with fibrous deckled edges and soft paper shadows, warm cream and off-white paper ground, muted sage green, deep forest green, burnt orange, peach and pale blue-grey palette, simple stylized shapes with subtle speckled paper texture, generous composition, gentle storybook mood, no text or letters. Bea reaches up to click off the porch light; the moon takes over above the wet garden and flowerpot.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612310,
+        "source_style_id": "cut-paper-collage-storybook",
+        "source_style_name": "Cut-Paper Collage Storybook",
+        "print_box_in": {
+          "width": 14.0,
+          "height": 7.0
+        }
+      }
+    },
+    {
+      "id": "board-05",
+      "page_type": "one-object",
+      "zone_choice": "left",
+      "copy": "The porch light goes dark.",
+      "art_reference": {
+        "asset_id": "rain-ai-collage-scene-4",
+        "path": "assets/illustrations/rain-collage-ai/scene-4.jpg",
+        "sha256": "a5801768b92a3e7bf602865fc81caaad732de51b8d44b99b72029cb373bc1ca9",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a tactile cut-paper collage style; upscaled with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A little pale moth clings to a dark rain-streaked window beneath a soft moon in the wet night garden.",
+        "prompt": "Tactile cut-paper collage illustration for a children's picture book: layered torn handmade paper shapes with fibrous deckled edges and soft paper shadows, warm cream and off-white paper ground, muted sage green, deep forest green, burnt orange, peach and pale blue-grey palette, simple stylized shapes with subtle speckled paper texture, generous composition, gentle storybook mood, no text or letters. A little pale moth clings to a dark rain-streaked window beneath a soft moon in the wet night garden.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612304,
+        "source_style_id": "cut-paper-collage-storybook",
+        "source_style_name": "Cut-Paper Collage Storybook",
+        "print_box_in": {
+          "width": 14.0,
+          "height": 7.0
+        }
+      }
+    },
+    {
+      "id": "board-06",
+      "page_type": "flap",
+      "zone_choice": "right",
+      "copy": "The moth floats through the rain.",
+      "art_reference": {
+        "asset_id": "rain-ai-collage-scene-11",
+        "path": "assets/illustrations/rain-collage-ai/scene-11.jpg",
+        "sha256": "5435fa565df4287b018f8a868e0e1c2b7863c09b92221fca0d908f332aeafbfd",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a tactile cut-paper collage style; upscaled with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Rain falls drop by drop from one broad leaf to the next while the little moth folds its wings on a leaf.",
+        "prompt": "Tactile cut-paper collage illustration for a children's picture book: layered torn handmade paper shapes with fibrous deckled edges and soft paper shadows, warm cream and off-white paper ground, muted sage green, deep forest green, burnt orange, peach and pale blue-grey palette, simple stylized shapes with subtle speckled paper texture, generous composition, gentle storybook mood, no text or letters. Rain falls drop by drop from one broad leaf to the next while the little moth folds its wings on a leaf.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612311,
+        "source_style_id": "cut-paper-collage-storybook",
+        "source_style_name": "Cut-Paper Collage Storybook",
+        "print_box_in": {
+          "width": 14.0,
+          "height": 7.0
+        }
+      }
+    },
+    {
+      "id": "board-07",
+      "page_type": "one-object",
+      "zone_choice": "left",
+      "copy": "It lands on the pot.",
+      "art_reference": {
+        "asset_id": "rain-ai-collage-scene-5",
+        "path": "assets/illustrations/rain-collage-ai/scene-5.jpg",
+        "sha256": "6984beafca7c82822a9a31d29ac0c443a68c77a48865cec51081c234e9e861f6",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a tactile cut-paper collage style; upscaled with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Bea places her palm against the window as the small moth lifts its wings toward the warm light.",
+        "prompt": "Tactile cut-paper collage illustration for a children's picture book: layered torn handmade paper shapes with fibrous deckled edges and soft paper shadows, warm cream and off-white paper ground, muted sage green, deep forest green, burnt orange, peach and pale blue-grey palette, simple stylized shapes with subtle speckled paper texture, generous composition, gentle storybook mood, no text or letters. Bea places her palm against the window as the small moth lifts its wings toward the warm light.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612305,
+        "source_style_id": "cut-paper-collage-storybook",
+        "source_style_name": "Cut-Paper Collage Storybook",
+        "print_box_in": {
+          "width": 14.0,
+          "height": 7.0
+        }
+      }
+    },
+    {
+      "id": "board-08",
+      "page_type": "flap",
+      "zone_choice": "right",
+      "copy": "A leaf makes a roof.",
+      "art_reference": {
+        "asset_id": "rain-ai-collage-scene-6",
+        "path": "assets/illustrations/rain-collage-ai/scene-6.jpg",
+        "sha256": "013dc36116ca0af5964c4f1edbb5d8c476f82c6a76056d916b01ab8427c3f513",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a tactile cut-paper collage style; upscaled with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Bea carries a terracotta flowerpot across the cozy room, careful not to spill a crumb of soil.",
+        "prompt": "Tactile cut-paper collage illustration for a children's picture book: layered torn handmade paper shapes with fibrous deckled edges and soft paper shadows, warm cream and off-white paper ground, muted sage green, deep forest green, burnt orange, peach and pale blue-grey palette, simple stylized shapes with subtle speckled paper texture, generous composition, gentle storybook mood, no text or letters. Bea carries a terracotta flowerpot across the cozy room, careful not to spill a crumb of soil.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612306,
+        "source_style_id": "cut-paper-collage-storybook",
+        "source_style_name": "Cut-Paper Collage Storybook",
+        "print_box_in": {
+          "width": 14.0,
+          "height": 7.0
+        }
+      }
+    },
+    {
+      "id": "board-09",
+      "page_type": "one-object",
+      "zone_choice": "left",
+      "copy": "Tiny feet hold the rim.",
+      "art_reference": {
+        "asset_id": "rain-ai-collage-scene-8",
+        "path": "assets/illustrations/rain-collage-ai/scene-8.jpg",
+        "sha256": "af4d8a900212ec8004d7fda25dde39291dc01c11a5fea8ae368f203ec684cf10",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a tactile cut-paper collage style; upscaled with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Bea holds the terracotta flowerpot up to the window as the small moth hovers just above the rim.",
+        "prompt": "Tactile cut-paper collage illustration for a children's picture book: layered torn handmade paper shapes with fibrous deckled edges and soft paper shadows, warm cream and off-white paper ground, muted sage green, deep forest green, burnt orange, peach and pale blue-grey palette, simple stylized shapes with subtle speckled paper texture, generous composition, gentle storybook mood, no text or letters. Bea holds the terracotta flowerpot up to the window as the small moth hovers just above the rim.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612308,
+        "source_style_id": "cut-paper-collage-storybook",
+        "source_style_name": "Cut-Paper Collage Storybook",
+        "print_box_in": {
+          "width": 14.0,
+          "height": 7.0
+        }
+      }
+    },
+    {
+      "id": "board-10",
+      "page_type": "flap",
+      "zone_choice": "right",
+      "copy": "Bea watches and smiles.",
+      "art_reference": {
+        "asset_id": "rain-ai-collage-scene-9",
+        "path": "assets/illustrations/rain-collage-ai/scene-9.jpg",
+        "sha256": "0e6521a41ac17cecb8d9cdab5cfc92f8d6826c72f28d177a963cebe0c32b4a0d",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a tactile cut-paper collage style; upscaled with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Close view of the terracotta flowerpot rim as the small moth steps onto the warm clay edge.",
+        "prompt": "Tactile cut-paper collage illustration for a children's picture book: layered torn handmade paper shapes with fibrous deckled edges and soft paper shadows, warm cream and off-white paper ground, muted sage green, deep forest green, burnt orange, peach and pale blue-grey palette, simple stylized shapes with subtle speckled paper texture, generous composition, gentle storybook mood, no text or letters. Close view of the terracotta flowerpot rim as the small moth steps onto the warm clay edge.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612309,
+        "source_style_id": "cut-paper-collage-storybook",
+        "source_style_name": "Cut-Paper Collage Storybook",
+        "print_box_in": {
+          "width": 14.0,
+          "height": 7.0
+        }
+      }
+    },
+    {
+      "id": "board-11",
+      "page_type": "one-object",
+      "zone_choice": "left",
+      "copy": "A dry place at last.",
+      "art_reference": {
+        "asset_id": "rain-ai-collage-scene-12",
+        "path": "assets/illustrations/rain-collage-ai/scene-12.jpg",
+        "sha256": "eaa0cef393aaeaf12f36dc2b217c44ecce74d5670fa013c23887b58e27f286c1",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a tactile cut-paper collage style; upscaled with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Bea leaves the terracotta flowerpot beneath the dry eaves, a small moth resting on the rim, rain beyond.",
+        "prompt": "Tactile cut-paper collage illustration for a children's picture book: layered torn handmade paper shapes with fibrous deckled edges and soft paper shadows, warm cream and off-white paper ground, muted sage green, deep forest green, burnt orange, peach and pale blue-grey palette, simple stylized shapes with subtle speckled paper texture, generous composition, gentle storybook mood, no text or letters. Bea leaves the terracotta flowerpot beneath the dry eaves, a small moth resting on the rim, rain beyond.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612312,
+        "source_style_id": "cut-paper-collage-storybook",
+        "source_style_name": "Cut-Paper Collage Storybook",
+        "print_box_in": {
+          "width": 14.0,
+          "height": 7.0
+        }
+      }
+    },
+    {
+      "id": "board-12",
+      "page_type": "flap",
+      "zone_choice": "right",
+      "copy": "Goodnight, little moth.",
+      "art_reference": {
+        "asset_id": "rain-ai-collage-scene-7",
+        "path": "assets/illustrations/rain-collage-ai/scene-7.jpg",
+        "sha256": "99f1be18f39b8a5234fbf65dfb8ec45a04613dce8646f1a415ba06d3909ee647",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a tactile cut-paper collage style; upscaled with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A wordless moonlit garden after rain: wet leaves drip and a small moth rests near an empty terracotta pot.",
+        "prompt": "Tactile cut-paper collage illustration for a children's picture book: layered torn handmade paper shapes with fibrous deckled edges and soft paper shadows, warm cream and off-white paper ground, muted sage green, deep forest green, burnt orange, peach and pale blue-grey palette, simple stylized shapes with subtle speckled paper texture, generous composition, gentle storybook mood, no text or letters. A wordless moonlit garden after rain: wet leaves drip and a small moth rests near an empty terracotta pot.",
+        "model": "flux-2-klein-4b",
+        "seed": 202612307,
+        "source_style_id": "cut-paper-collage-storybook",
+        "source_style_name": "Cut-Paper Collage Storybook",
+        "print_box_in": {
+          "width": 14.0,
+          "height": 7.0
+        }
+      }
+    }
+  ]
+}

@@ -90,7 +90,9 @@ PYTHONPATH=api/src python3 -m book_studio.proofs \
   ingest --bundle "$PROOF_BUNDLE" --store-dir ~/.vrooli/data/vrooli/book-studio/editions
 ```
 
-The proof library currently holds 18 generated proofs across picture book, board book, illustrated nonfiction, exercise workbook, interactive lesson, novel, chapter book and prompt journal categories. The latest three additions (2026-12-16) are *The Lantern Hour* (24-page prompt journal, `61a7e9a1…`), *The Map in the Margins* (32-page illustrated chapter book, `8a3de94a…`) and *How a Street Works* (24-page illustrated nonfiction field guide, `c1d44dff…`), each with local image-tools interior art, three generated cover directions, PDF+EPUB/EPUBCheck and a passed proof audit. Earlier cross-category proofs are *The Small Weather Book* v0.3.0, *Clear Notes at Work* v0.3.0 (plus two interactive variants), *The Keeper of Small Rooms* v0.2.1, *A Place Out of the Rain* v0.6.0 and its board book v0.2.0.
+The proof library currently holds 24 generated proofs across picture book, board book, early reader, illustrated nonfiction, exercise workbook, interactive lesson, novel, chapter book and prompt journal categories. Latest open-posture hillclimbs (2026-12-16) are *A Place Out of the Rain* v0.9.0 (`4f0a4f03…`, 32 pp, rewritten read-aloud story, 24pt story-page type with an arch spot on every text page, 12 unique collage scenes, three consistent-cast covers) and *A Place Out of the Rain — Board Book* v0.3.1 (`ae5062ab…`, 28 pp, cut-paper collage interior set, three 7×7 cover directions). The new early-reader category proof is *The Very Best Puddle* v0.1.0 (`e02b6e2a…`, 32 pp, 12 unique gouache scenes, 40pt early-reader text pages with oval balloon wash, three cover directions, read-together/word-list/talk-about-it matter). Earlier cross-category proofs include *The Lantern Hour*, *The Map in the Margins*, *How a Street Works*, *The Small Weather Book* v0.3.0, *Clear Notes at Work* v0.3.0 (plus two interactive variants) and *The Keeper of Small Rooms* v0.2.1.
+
+The review surface `/review` uses a cover-first whole-book view: `GET /api/editions/{id}/proof/whole-book` serves a retained `whole-book.pdf` when present or prepends the first retained cover wrap to the interior PDF live, falling back to the interior for editions with no retained cover. The `/proofs` view links the same whole-book proof alongside the interior PDF/EPUB.
 
 Every retained proof/interactive edition is also registered as an owner `.deliverables` record so its evidence appears in the portfolio weekly report. `book_studio.proof_builder` and `book_studio.interactive_builder` register new editions automatically; backfill or verify with:
 
@@ -129,12 +131,29 @@ of truth; offline review JSON can still be imported.
 - **Propagation and risk checks** derive candidate affected editions from shared
   production features (cover/illustration style, template, skills, model, route,
   typography) and confirmed shared entities, explain why each matched, and let
-  you link confirmed affected editions; blocker/high findings additionally
-  auto-create investigation flags on related retained editions (`quality flags`,
-  `quality flag-update`) and open blocker/high flags block those related
-  editions in `quality check` until resolved or dismissed. `quality check <edition-id>` reports an
-  edition's own and shared open findings (including linked ones) plus provenance
-  warnings so a review on one book surfaces the same risk on related books.
+  you link confirmed affected editions; blocker/high findings and
+  `revise`/`reject` decisions auto-create investigation flags on related
+  retained editions (`config/quality.json` `auto_flag.flag_decisions`; `quality
+  flags`, `quality flag-update`). Open blocker/high flags block those related
+  editions in `quality check` until resolved or dismissed. The `/review` view
+  groups editions by book with Latest badges and a review queue of editions
+  needing investigation, so one structured finding on a cover/illustration/
+  prose facet propagates to related books without duplicating feedback.
+- **Review workspace**: `/review` organizes the portfolio by **book concept**:
+  each card carries its featured proof cover, type/version, rating, review-requested,
+  proof/audited or legacy badge and issue counts; legacy flow concepts stay in a
+  collapsed section. Selecting a book opens its featured proof edition with a
+  **version rail** (other/legacy/publisher copies collapsed), detail tabs
+  **Read & art** (whole-book reader with page controls and interior fallback, cover
+  directions, contact sheet, spread previews), **Production** (snapshot, supply-chain
+  panel with set/random/default/unrecorded form sources, evidence, resolved prompt),
+  and **Review** (quality check, edition flags, structured finding form/list with
+  propagation and fix verification); a separate **Quality ledger** top tab holds
+  the investigation-flags queue, shared causes/owners and trust summary. Scopes are
+  All book concepts / Awaiting review / Needs attention; provenance-gap and
+  related-edition flag propagation remain visible. The old offline
+  `api/tools/build_deliverables_review.py` HTML page is retained only as a legacy
+  export helper; `/review` is the live review surface.
 - **Shared causes and owners**: `quality causes` groups all open findings by
   `shared_entity` or root-cause class, computes affected editions and exposes
   owner work queues for fixing shared generators/styles/skills instead of
@@ -213,13 +232,15 @@ PYTHONPATH=api/src python3 -m book_studio.review --store-dir "$STORE" editions
 PYTHONPATH=api/src python3 -m book_studio.review --store-dir "$STORE" add "$EDITION_ID" --page 22 --text "Review this page."
 PYTHONPATH=api/src python3 -m book_studio.review --store-dir "$STORE" list "$EDITION_ID"
 PYTHONPATH=api/src python3 -m book_studio.review --store-dir "$STORE" download "$EDITION_ID" pdf "$OUTPUT_PDF"
+PYTHONPATH=api/src python3 -m book_studio.review --store-dir "$STORE" download "$EDITION_ID" whole-book "$OUTPUT_WHOLE_BOOK_PDF"
 ```
 
 Use `epub` for the digital edition. Downloads verify the exact edition bytes and
 require a new output path.
 
-For a running scenario, use the authenticated CLI to list editions and download
-a proof to a new path. The CLI uses the configured scenario API identity.
+For a running scenario, use the scenario CLI to list editions and download
+a proof to a new path. Like Video Studio, Book Studio is a local scenario with
+no sign-in gate; the CLI resolves the API port automatically.
 
 ```bash
 book-studio editions list --json
@@ -263,9 +284,10 @@ book-studio editions download "$PUBLISHER_EDITION_ID" reader-sample reader-sampl
 ## What's In This Scenario
 
 - The review home selects editions, opens or downloads verified proofs, and
-  saves notes through the private API. The local edition and review commands
+  saves notes through the local API. The local edition and review commands
   exercise the same repository directly. The remaining example routes are
-  scaffold views.
+  scaffold views. Book Studio intentionally runs without a sign-in profile,
+  matching Video Studio's local operator workflow.
 - Lifecycle metadata, Makefile entrypoints, health checks, endpoint
   metadata, testing config, and CLI install wiring.
 - Domain-first API shape with per-domain service, repository, schema,
@@ -320,9 +342,12 @@ visual layout:
 
 ## Optional externally gated UI
 
-The generated API already uses the passive shared authentication seam. To
-adopt Cloudflare Access, declare an `authentication` profile in the generated
-`.vrooli/service.json` and bind the non-secret application identifiers at
+Book Studio currently runs as a local, no-sign-in scenario (same posture as
+Video Studio): `.vrooli/service.json` declares no `authentication` profile and
+the API mounts no auth middleware. If this scenario is ever exposed beyond the
+local operator host, add an explicit authentication profile deliberately. The
+template supports Cloudflare Access by declaring an `authentication` profile in
+`.vrooli/service.json` and binding the non-secret application identifiers at
 runtime:
 
 ```json
@@ -342,10 +367,11 @@ tunnel-manager to resolve the team-domain and application-audience values from
 the scenario's managed route. Do not copy an audience tag into each scenario;
 the route and Access application are the centralized source of truth. The API
 verifies the origin assertion; it never parses a browser cookie or stores a
-token. A custom server must install
+token. If that gated profile is adopted later, the custom server must install
 `authn.Middleware` explicitly because only the standard `server.Run` handler
-path is wrapped automatically. The `/public` asset exception is owned by
-tunnel-manager and is not an authentication mechanism.
+path is wrapped automatically; Book Studio currently mounts no auth middleware
+and declares no authentication profile. The `/public` asset exception is owned
+by tunnel-manager and is not an authentication mechanism.
 
 **Connect-RPC is the default transport.** Every domain endpoint goes
 through a proto service and generated Connect handlers/clients. If

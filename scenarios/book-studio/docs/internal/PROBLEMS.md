@@ -144,6 +144,21 @@ a migration handoff with a planned retirement path back into
 |---|---|---|---|
 | _None yet._ |  |  |  |
 
+
+### 2026-12-16 — Legacy flow concepts are quarantined until rebuilt as type-native proofs
+
+**Symptom:** Several older book concepts (*A Season We Can Hold*, *Birding Field Notes*, *Five Minutes of Noticing*, *Change a Plan Clearly*, *Tap, Tap*, *Two Forms Three Readings*) have only legacy flow/fixed-layout editions with old interiors and no type-native visual proof; they used to appear mixed with current proofed work in `/review`.
+
+**Root cause:** These titles predate the shared `packages/book-interiors` template renderer and proof-library presentation; their retained editions hold only flow-path PDFs/EPUBs (some publisher packets) without proof previews.
+
+**Workaround:** `/review` now separates review-ready proof/audited book concepts from a collapsed **Legacy concepts — not yet rebuilt** section; legacy latest editions are clearly labelled as old interiors and version histories are collapsed by default. The catalog aliases old partial asset folders into their parent book concepts.
+
+**Real fix:** Rebuild each legacy concept through a type-native template source + proof builder with generated art/covers, then retire its flow/publisher copies from the main version rail (keeping them in history).
+
+**Owner:** Book Studio authoring/content owner.
+
+**Refs:** `scenarios/book-studio/ui/src/features/quality/QualityReview.tsx`, `api/src/book_studio/library.py`, `docs/library/CATALOG.md`.
+
 ## Cross-references
 
 - [`PROGRESS.md`](PROGRESS.md) — lifecycle log (forward-looking)

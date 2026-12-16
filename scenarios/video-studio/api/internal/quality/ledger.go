@@ -1580,3 +1580,343 @@ func alreadyExample(examples []map[string]any, versionID string) bool {
 	}
 	return false
 }
+
+func (s *Service) rootCauseOwner(class string) string {
+	for _, item := range s.cfg.RootCauseClasses {
+		if item.ID == class {
+			return item.Owner
+		}
+	}
+	return ""
+}
+
+func isClosedFinding(status string) bool {
+	switch status {
+	case "fixed", "verified", "accepted", "wontfix", "duplicate":
+		return true
+	}
+	return false
+}
+
+func fixQueuePriority(score float64) string {
+	switch {
+	case score >= 90:
+		return "P0"
+	case score >= 60:
+		return "P1"
+	case score >= 30:
+		return "P2"
+	default:
+		return "P3"
+	}
+}
+
+func severityWeight(severity string) float64 {
+	switch severity {
+	case "blocker":
+		return 100
+	case "high":
+		return 70
+	case "medium":
+		return 40
+	case "low":
+		return 20
+	case "note":
+		return 10
+	}
+	return 25
+}
+
+// FixQueue turns open findings and propagation flags into prioritized,
+// evidence-bound work orders for a producer or hillclimb agent. It reads the
+// same ledger the review UI uses, so a finding raised once travels with its
+// related-work flags and resolution contract.
+func (s *Service) FixQueue(ctx context.Context, severity, facet string) (map[string]any, error) {
+	findings, err := s.ListFindings(ctx, "", strings.TrimSpace(facet), "", strings.TrimSpace(severity), "")
+	if err != nil {
+		return nil, err
+	}
+	flags, err := s.ListFlags(ctx, "", "", "", "")
+	if err != nil {
+		return nil, err
+	}
+	flagsByFinding := map[string][]map[string]any{}
+	openFlagCount := 0
+	for _, flag := range flags {
+		status := stringFrom(flag["status"])
+		if status == "resolved" || status == "dismissed" {
+			continue
+		}
+		openFlagCount++
+		flagsByFinding[stringFrom(flag["finding_id"])] = append(flagsByFinding[stringFrom(flag["finding_id"])], flag)
+	}
+	items := []map[string]any{}
+	findingsByID := map[string]map[string]any{}
+	openFindings := 0
+	for _, finding := range findings {
+		findingsByID[stringFrom(finding["id"])] = finding
+		if isClosedFinding(stringFrom(finding["status"])) {
+			continue
+		}
+		openFindings++
+		related := flagsByFinding[stringFrom(finding["id"])]
+		base := severityWeight(stringFrom(finding["severity"]))
+		score := base + float64(len(related))*4
+		if stringFrom(finding["kind"]) == "defect" {
+			score += 5
+		}
+		rootCause := mapFrom(finding["root_cause"])
+		class := stringFrom(rootCause["class"])
+		if class == "" {
+			class = "unknown"
+		}
+		productionID := stringFrom(finding["production_id"])
+		versionID := stringFrom(finding["version_id"])
+		commands := []string{
+			"video-studio quality finding " + stringFrom(finding["id"]) + " --json",
+			"video-studio quality snapshot " + versionID + " --json",
+		}
+		if productionID != "" {
+			commands = append([]string{"video-studio quality prompt --production " + productionID}, commands...)
+		}
+		commands = append(commands, "video-studio quality resolve "+stringFrom(finding["id"])+" --fix-version <new-version-id> --verified --note \"<evidence>\"")
+		targets := make([]map[string]any, 0, len(related))
+		for _, flag := range related {
+			targets = append(targets, map[string]any{
+				"flag_id": flag["id"], "target_kind": flag["target_kind"], "target_id": flag["target_id"],
+				"target_version_id": flag["target_version_id"], "target_title": flag["target_title"],
+				"status": flag["status"], "why": flag["why"], "notice": flag["notice"],
+			})
+		}
+		items = append(items, map[string]any{
+			"id": "finding:" + stringFrom(finding["id"]), "kind": "finding",
+			"finding_id": finding["id"], "version_id": versionID, "work_id": finding["work_id"],
+			"production_id": productionID, "title": finding["title"], "statement": finding["statement"],
+			"desired_outcome": finding["desired_outcome"], "evidence": finding["evidence"],
+			"scope": finding["scope"], "facet": finding["facet"], "severity": finding["severity"],
+			"status": finding["status"], "decision": finding["decision"], "rating": finding["rating"],
+			"tags": finding["tags"], "root_cause": rootCause, "owner": firstNonEmpty(stringFrom(rootCause["owner"]), s.rootCauseOwner(class)),
+			"root_cause_class": class, "score": score, "priority": fixQueuePriority(score),
+			"related_targets": targets, "related_flag_count": len(targets),
+			"commands": commands,
+			"acceptance": []string{
+				"Produce a new exact version with a different SHA-256 that passes its audit/floor reports and satisfies the desired outcome.",
+				"Attach the fix version and verification evidence when resolving this finding; do not edit the original exact version in place.",
+				"Verify or dismiss every related flag after confirming the shared cause is fixed on the related target.",
+			},
+			"created_at": finding["created_at"], "updated_at": finding["updated_at"],
+		})
+	}
+	// Open flags that may exist without a still-open parent finding (or carry their own target) are first-class work orders.
+	for _, flag := range flags {
+		status := stringFrom(flag["status"])
+		if status == "resolved" || status == "dismissed" {
+			continue
+		}
+		if strings.TrimSpace(facet) != "" || strings.TrimSpace(severity) != "" {
+			if strings.TrimSpace(facet) != "" && stringFrom(flag["facet"]) != strings.TrimSpace(facet) {
+				continue
+			}
+			if strings.TrimSpace(severity) != "" && stringFrom(flag["severity"]) != strings.TrimSpace(severity) {
+				continue
+			}
+		}
+		parent := findingsByID[stringFrom(flag["finding_id"])]
+		rootCause := mapFrom(parent["root_cause"])
+		class := stringFrom(rootCause["class"])
+		if class == "" {
+			rootCause = mapFrom(flag["root_cause"])
+			class = stringFrom(rootCause["class"])
+		}
+		if class == "" {
+			class = "unknown"
+		}
+		score := severityWeight(stringFrom(flag["severity"])) * 0.65
+		if flagScore, ok := floatFrom(flag["score"]); ok {
+			score += flagScore
+		}
+		targetKind := stringFrom(flag["target_kind"])
+		targetID := stringFrom(flag["target_id"])
+		targetVersion := stringFrom(flag["target_version_id"])
+		commands := []string{
+			"video-studio quality flag-update " + stringFrom(flag["id"]) + " --status investigating --note \"<plan>\"",
+		}
+		if targetKind == "production" && targetID != "" {
+			commands = append([]string{"video-studio quality prompt --production " + targetID}, commands...)
+		}
+		if targetVersion != "" {
+			commands = append(commands, "video-studio quality snapshot "+targetVersion+" --json")
+		}
+		commands = append(commands, "video-studio quality flag-update "+stringFrom(flag["id"])+" --status resolved --note \"<fix + exact version evidence>\"")
+		items = append(items, map[string]any{
+			"id": "flag:" + stringFrom(flag["id"]), "kind": "flag",
+			"flag_id": flag["id"], "finding_id": flag["finding_id"],
+			"version_id": targetVersion, "target_version_id": targetVersion,
+			"work_id":         firstNonEmpty(stringFrom(parent["work_id"]), stringFrom(flag["work_id"])),
+			"production_id":   firstNonEmpty(stringFrom(parent["production_id"]), mapStringValue(targetKind == "production", targetID)),
+			"title":           firstNonEmpty(stringFrom(flag["finding_title"]), stringFrom(flag["target_title"])),
+			"statement":       firstNonEmpty(stringFrom(parent["statement"]), stringFrom(flag["finding_statement"])),
+			"desired_outcome": firstNonEmpty(stringFrom(parent["desired_outcome"]), stringFrom(flag["notice"])),
+			"facet":           flag["facet"], "severity": flag["severity"], "status": status,
+			"target_kind": targetKind, "target_id": targetID, "target_title": flag["target_title"],
+			"why": flag["why"], "matched": flag["matched"], "root_cause": rootCause,
+			"owner":            firstNonEmpty(stringFrom(rootCause["owner"]), s.rootCauseOwner(class)),
+			"root_cause_class": class, "score": score, "priority": fixQueuePriority(score),
+			"commands": commands,
+			"acceptance": []string{
+				"Investigate the flagged related target against the originating finding; do not duplicate the same feedback as a new finding.",
+				"Either regenerate/fix the target on a new exact version and record evidence, or dismiss with a specific reason.",
+				"Resolve the flag with a note and the working exact version when verified.",
+			},
+			"created_at": flag["created_at"], "updated_at": flag["updated_at"],
+		})
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		si, _ := floatFrom(items[i]["score"])
+		sj, _ := floatFrom(items[j]["score"])
+		if si != sj {
+			return si > sj
+		}
+		return stringFrom(items[i]["title"]) < stringFrom(items[j]["title"])
+	})
+	byPriority := map[string]int{}
+	byFacet := map[string]int{}
+	byOwner := map[string]int{}
+	for _, item := range items {
+		byPriority[stringFrom(item["priority"])]++
+		byFacet[stringFrom(item["facet"])]++
+		owner := stringFrom(item["owner"])
+		if owner == "" {
+			owner = "unassigned"
+		}
+		byOwner[owner]++
+	}
+	return map[string]any{
+		"schema_version": "vrooli.video.quality-fix-queue/v1",
+		"generated_at":   isoNow(),
+		"count":          len(items),
+		"counts": map[string]any{
+			"open_findings": openFindings, "open_flags": openFlagCount,
+			"by_priority": byPriority, "by_facet": byFacet, "by_owner": byOwner,
+		},
+		"items": items,
+		"note":  "Work orders are derived from the live quality ledger. Resolve a finding with a new exact version hash and verification evidence; related flags stay visible until each target is checked or dismissed.",
+	}, nil
+}
+
+func mapStringValue(condition bool, value string) string {
+	if condition {
+		return value
+	}
+	return ""
+}
+
+// ResolveFinding attaches an exact fix version to a finding, records the
+// resolution evidence, and optionally resolves the related-work flags created
+// from it. Verification requires the fix version's audit report to have passed.
+func (s *Service) ResolveFinding(ctx context.Context, findingID, fixVersionID, status, note string, resolveFlags bool, actor string) (map[string]any, []map[string]any, error) {
+	if strings.TrimSpace(fixVersionID) == "" {
+		return nil, nil, badRequest("fix_version_id is required")
+	}
+	status = strings.TrimSpace(status)
+	if status == "" {
+		status = "fixed"
+	}
+	if status != "fixed" && status != "verified" {
+		return nil, nil, badRequest("status must be fixed or verified")
+	}
+	finding, err := s.getFindingRaw(ctx, findingID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if isClosedFinding(stringFrom(finding["status"])) && stringFrom(finding["status"]) != "fixed" && stringFrom(finding["status"]) != "verified" {
+		return nil, nil, badRequest("finding is already closed as %s; create a new finding if the problem remains", stringFrom(finding["status"]))
+	}
+	fixVersion, err := s.store.GetVersion(ctx, strings.TrimSpace(fixVersionID))
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, nil, badRequest("fix_version_id must reference an exact version in the library")
+		}
+		return nil, nil, err
+	}
+	if fixVersion.ID == stringFrom(finding["version_id"]) {
+		return nil, nil, badRequest("fix_version_id must be a different exact version than the version the finding was raised on")
+	}
+	if fixVersion.WorkID != stringFrom(finding["work_id"]) {
+		return nil, nil, badRequest("fix_version_id must belong to the same work as the finding (expected work %s)", stringFrom(finding["work_id"]))
+	}
+	if status == "verified" {
+		fixSnapshot, snapErr := s.GetSnapshot(ctx, fixVersion.ID)
+		if snapErr != nil {
+			return nil, nil, snapErr
+		}
+		audit := mapFrom(mapFrom(fixSnapshot["evidence"])["audit"])
+		passed, _ := boolFrom(audit["passed"])
+		if !passed {
+			return nil, nil, badRequest("cannot verify a fix before the fix version has a passed audit report; attach evidence or resolve as fixed first")
+		}
+	}
+	now := isoNow()
+	actorName := strings.TrimSpace(actor)
+	if actorName == "" {
+		actorName = "operator"
+	}
+	updated := copyMap(finding)
+	updated["status"] = status
+	updated["fix_version_id"] = fixVersion.ID
+	resolution := strings.TrimSpace(note)
+	if resolution == "" {
+		if status == "verified" {
+			resolution = "Verified fixed on exact version " + fixVersion.ID + "."
+		} else {
+			resolution = "Fixed on exact version " + fixVersion.ID + " pending verification."
+		}
+	}
+	updated["resolution_note"] = resolution
+	updated["updated_at"] = now
+	if status == "verified" {
+		updated["verified_at"] = now
+	}
+	links := stringsFromAny(finding["linked_versions"])
+	links = append(links, fixVersion.ID)
+	updated["linked_versions"] = uniqueStrings(links)
+	history := listFrom(finding["history"])
+	history = append(history, map[string]any{
+		"at": now, "actor": actorName, "action": "resolved", "status": status,
+		"fix_version_id": fixVersion.ID, "note": resolution,
+		"fix_sha256": fixVersion.Sha256,
+	})
+	updated["history"] = history
+	if err := s.updateFindingRecord(ctx, updated); err != nil {
+		return nil, nil, err
+	}
+	resolvedFlags := []map[string]any{}
+	if resolveFlags {
+		flags, flagErr := s.ListFlags(ctx, "", "", "", findingID)
+		if flagErr != nil {
+			return nil, nil, flagErr
+		}
+		for _, flag := range flags {
+			flagStatus := stringFrom(flag["status"])
+			if flagStatus == "resolved" || flagStatus == "dismissed" {
+				continue
+			}
+			flagNote := "Fixed on exact version " + fixVersion.ID + "."
+			if status == "verified" {
+				flagNote = "Verified fixed on exact version " + fixVersion.ID + "."
+			}
+			closed, updateErr := s.UpdateFlag(ctx, stringFrom(flag["id"]), map[string]any{
+				"status": "resolved", "note": flagNote,
+			}, actorName)
+			if updateErr != nil {
+				return nil, nil, updateErr
+			}
+			resolvedFlags = append(resolvedFlags, closed)
+		}
+	}
+	result, err := s.GetFinding(ctx, findingID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return result, resolvedFlags, nil
+}

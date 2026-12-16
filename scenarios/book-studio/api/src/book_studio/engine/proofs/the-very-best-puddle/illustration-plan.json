@@ -1,0 +1,1416 @@
+{
+  "schema_version": 1,
+  "title": "The Very Best Puddle",
+  "style_id": "gouache-picturebook-illustration",
+  "book_type": "early-reader",
+  "seed": 20261217,
+  "cast": "Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch",
+  "unique_scene_count": 12,
+  "count": 12,
+  "items": [
+    {
+      "spread_id": "spread-01",
+      "page_type": "S1",
+      "beat": "Mango in her bright sky-blue raincoat and red rain boots stands at the open front door with Pip, looking out at rain falling across a green garden path.",
+      "seed": 4050883796,
+      "placement": "page",
+      "style_id": "gouache-picturebook-illustration",
+      "form": {
+        "palette": {
+          "option": "sunny-garden",
+          "prompt": "leaf green, butter yellow, terracotta and white",
+          "source": "set"
+        },
+        "lighting": {
+          "option": "overcast-soft",
+          "prompt": "soft overcast daylight and gentle muted colour",
+          "source": "set"
+        },
+        "surface": {
+          "option": "visible-gouache",
+          "prompt": "visible gouache brush strokes and paper tooth",
+          "source": "set"
+        }
+      },
+      "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango in her bright sky-blue raincoat and red rain boots stands at the open front door with Pip, looking out at rain falling across a green garden path.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+      "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "route": {
+        "id": "image-tools-ai",
+        "name": "Image Tools (local AI image generation)",
+        "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+        "owner": "scenarios/image-tools",
+        "model_policy": {
+          "operation": "text_to_image",
+          "selection": "installed_best_fit",
+          "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+          "reference_defaults": [
+            {
+              "when": "16GB NVIDIA GPU + installed quality tier",
+              "expected": "flux-2-klein-4b",
+              "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+            },
+            {
+              "when": "no GPU / CPU fallback",
+              "expected": "sd-1.5",
+              "why": "CPU-capable seeded default"
+            }
+          ],
+          "verify_command": "image-tools models select text_to_image --json"
+        },
+        "fallback_route": "programmatic-vector"
+      },
+      "post_routes": [
+        "deterministic-ops"
+      ],
+      "image_tools": {
+        "preset_id": "book_art_illustration",
+        "command": [
+          "image-tools",
+          "ai",
+          "book-art-illustration",
+          "--prompt",
+          "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango in her bright sky-blue raincoat and red rain boots stands at the open front door with Pip, looking out at rain falling across a green garden path.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+          "--negative",
+          "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+          "--width",
+          "1024",
+          "--height",
+          "1024",
+          "--seed",
+          "202213095",
+          "--width-in",
+          "8.5",
+          "--height-in",
+          "8.5",
+          "--wait",
+          "--out",
+          "out/gouache-picturebook-illustration-v1.png"
+        ],
+        "shell_preview": "image-tools ai book-art-illustration --prompt \"Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango in her bright sky-blue raincoat and red rain boots stands at the open front door with Pip, looking out at rain falling across a green garden path.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.\" --negative \"generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 1024 --height 1024 --seed 202213095 --width-in 8.5 --height-in 8.5 --wait --out out/gouache-picturebook-illustration-v1.png",
+        "model_selection": "auto (resolved by image-tools models select text_to_image)"
+      },
+      "output": {
+        "width_px": 1024,
+        "height_px": 1024,
+        "dpi": 300,
+        "print_box_in": {
+          "width": 8.5,
+          "height": 8.5
+        },
+        "placement": "page",
+        "live_type": "typeset text in the book layout, never inside the illustration"
+      },
+      "provenance": {
+        "style_source": "packages/asset-generation/styles",
+        "prompt_sha256": "84e2cce588baf90e140131d8df63d9e18833c5163c135d474d4d7d1f0392b967",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "seed": 202213095,
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "retain": [
+          "prompt",
+          "negative",
+          "model",
+          "seed",
+          "width_px",
+          "height_px",
+          "output_sha256",
+          "rights"
+        ]
+      },
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ]
+    },
+    {
+      "spread_id": "spread-02",
+      "page_type": "BP",
+      "beat": "Mango pulls on her red rain boots by the open doorway while Pip the small scruffy brown dog wags his tail; leave the upper right corner as a calm pale sky area.",
+      "seed": 1809242408,
+      "placement": "spread",
+      "style_id": "gouache-picturebook-illustration",
+      "form": {
+        "palette": {
+          "option": "sunny-garden",
+          "prompt": "leaf green, butter yellow, terracotta and white",
+          "source": "set"
+        },
+        "lighting": {
+          "option": "overcast-soft",
+          "prompt": "soft overcast daylight and gentle muted colour",
+          "source": "set"
+        },
+        "surface": {
+          "option": "visible-gouache",
+          "prompt": "visible gouache brush strokes and paper tooth",
+          "source": "set"
+        }
+      },
+      "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango pulls on her red rain boots by the open doorway while Pip the small scruffy brown dog wags his tail; leave the upper right corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+      "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "route": {
+        "id": "image-tools-ai",
+        "name": "Image Tools (local AI image generation)",
+        "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+        "owner": "scenarios/image-tools",
+        "model_policy": {
+          "operation": "text_to_image",
+          "selection": "installed_best_fit",
+          "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+          "reference_defaults": [
+            {
+              "when": "16GB NVIDIA GPU + installed quality tier",
+              "expected": "flux-2-klein-4b",
+              "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+            },
+            {
+              "when": "no GPU / CPU fallback",
+              "expected": "sd-1.5",
+              "why": "CPU-capable seeded default"
+            }
+          ],
+          "verify_command": "image-tools models select text_to_image --json"
+        },
+        "fallback_route": "programmatic-vector"
+      },
+      "post_routes": [
+        "deterministic-ops"
+      ],
+      "image_tools": {
+        "preset_id": "book_art_illustration",
+        "command": [
+          "image-tools",
+          "ai",
+          "book-art-illustration",
+          "--prompt",
+          "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango pulls on her red rain boots by the open doorway while Pip the small scruffy brown dog wags his tail; leave the upper right corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+          "--negative",
+          "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+          "--width",
+          "1536",
+          "--height",
+          "768",
+          "--seed",
+          "1616499141",
+          "--width-in",
+          "17",
+          "--height-in",
+          "8.5",
+          "--wait",
+          "--out",
+          "out/gouache-picturebook-illustration-v1.png"
+        ],
+        "shell_preview": "image-tools ai book-art-illustration --prompt \"Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango pulls on her red rain boots by the open doorway while Pip the small scruffy brown dog wags his tail; leave the upper right corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.\" --negative \"generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 1536 --height 768 --seed 1616499141 --width-in 17 --height-in 8.5 --wait --out out/gouache-picturebook-illustration-v1.png",
+        "model_selection": "auto (resolved by image-tools models select text_to_image)"
+      },
+      "output": {
+        "width_px": 1536,
+        "height_px": 768,
+        "dpi": 300,
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        },
+        "placement": "spread",
+        "live_type": "typeset text in the book layout, never inside the illustration"
+      },
+      "provenance": {
+        "style_source": "packages/asset-generation/styles",
+        "prompt_sha256": "bbbf153d2713f145c5cc1a1bfecaaf68556bdb3829197ff1c4d75f62375e675f",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "seed": 1616499141,
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "retain": [
+          "prompt",
+          "negative",
+          "model",
+          "seed",
+          "width_px",
+          "height_px",
+          "output_sha256",
+          "rights"
+        ]
+      },
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ]
+    },
+    {
+      "spread_id": "spread-03",
+      "page_type": "S1",
+      "beat": "Mango in blue raincoat and red boots jumps with both feet into a huge shallow puddle on a stone garden path, a big joyful splash around her, Pip beside her.",
+      "seed": 2582646553,
+      "placement": "page",
+      "style_id": "gouache-picturebook-illustration",
+      "form": {
+        "palette": {
+          "option": "sunny-garden",
+          "prompt": "leaf green, butter yellow, terracotta and white",
+          "source": "set"
+        },
+        "lighting": {
+          "option": "overcast-soft",
+          "prompt": "soft overcast daylight and gentle muted colour",
+          "source": "set"
+        },
+        "surface": {
+          "option": "visible-gouache",
+          "prompt": "visible gouache brush strokes and paper tooth",
+          "source": "set"
+        }
+      },
+      "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango in blue raincoat and red boots jumps with both feet into a huge shallow puddle on a stone garden path, a big joyful splash around her, Pip beside her.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+      "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "route": {
+        "id": "image-tools-ai",
+        "name": "Image Tools (local AI image generation)",
+        "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+        "owner": "scenarios/image-tools",
+        "model_policy": {
+          "operation": "text_to_image",
+          "selection": "installed_best_fit",
+          "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+          "reference_defaults": [
+            {
+              "when": "16GB NVIDIA GPU + installed quality tier",
+              "expected": "flux-2-klein-4b",
+              "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+            },
+            {
+              "when": "no GPU / CPU fallback",
+              "expected": "sd-1.5",
+              "why": "CPU-capable seeded default"
+            }
+          ],
+          "verify_command": "image-tools models select text_to_image --json"
+        },
+        "fallback_route": "programmatic-vector"
+      },
+      "post_routes": [
+        "deterministic-ops"
+      ],
+      "image_tools": {
+        "preset_id": "book_art_illustration",
+        "command": [
+          "image-tools",
+          "ai",
+          "book-art-illustration",
+          "--prompt",
+          "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango in blue raincoat and red boots jumps with both feet into a huge shallow puddle on a stone garden path, a big joyful splash around her, Pip beside her.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+          "--negative",
+          "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+          "--width",
+          "1024",
+          "--height",
+          "1024",
+          "--seed",
+          "725024483",
+          "--width-in",
+          "8.5",
+          "--height-in",
+          "8.5",
+          "--wait",
+          "--out",
+          "out/gouache-picturebook-illustration-v1.png"
+        ],
+        "shell_preview": "image-tools ai book-art-illustration --prompt \"Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango in blue raincoat and red boots jumps with both feet into a huge shallow puddle on a stone garden path, a big joyful splash around her, Pip beside her.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.\" --negative \"generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 1024 --height 1024 --seed 725024483 --width-in 8.5 --height-in 8.5 --wait --out out/gouache-picturebook-illustration-v1.png",
+        "model_selection": "auto (resolved by image-tools models select text_to_image)"
+      },
+      "output": {
+        "width_px": 1024,
+        "height_px": 1024,
+        "dpi": 300,
+        "print_box_in": {
+          "width": 8.5,
+          "height": 8.5
+        },
+        "placement": "page",
+        "live_type": "typeset text in the book layout, never inside the illustration"
+      },
+      "provenance": {
+        "style_source": "packages/asset-generation/styles",
+        "prompt_sha256": "a56484ea5c69514ad6420262970ab67df62291f2b8e9bdadf6098491f066b519",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "seed": 725024483,
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "retain": [
+          "prompt",
+          "negative",
+          "model",
+          "seed",
+          "width_px",
+          "height_px",
+          "output_sha256",
+          "rights"
+        ]
+      },
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ]
+    },
+    {
+      "spread_id": "spread-04",
+      "page_type": "BP",
+      "beat": "Mango stands dripping wet in a huge puddle with water splashed everywhere, Pip the brown dog shakes water from his fur beside her; leave the upper left corner as a calm pale sky area.",
+      "seed": 3263516308,
+      "placement": "spread",
+      "style_id": "gouache-picturebook-illustration",
+      "form": {
+        "palette": {
+          "option": "sunny-garden",
+          "prompt": "leaf green, butter yellow, terracotta and white",
+          "source": "set"
+        },
+        "lighting": {
+          "option": "overcast-soft",
+          "prompt": "soft overcast daylight and gentle muted colour",
+          "source": "set"
+        },
+        "surface": {
+          "option": "visible-gouache",
+          "prompt": "visible gouache brush strokes and paper tooth",
+          "source": "set"
+        }
+      },
+      "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango stands dripping wet in a huge puddle with water splashed everywhere, Pip the brown dog shakes water from his fur beside her; leave the upper left corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+      "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "route": {
+        "id": "image-tools-ai",
+        "name": "Image Tools (local AI image generation)",
+        "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+        "owner": "scenarios/image-tools",
+        "model_policy": {
+          "operation": "text_to_image",
+          "selection": "installed_best_fit",
+          "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+          "reference_defaults": [
+            {
+              "when": "16GB NVIDIA GPU + installed quality tier",
+              "expected": "flux-2-klein-4b",
+              "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+            },
+            {
+              "when": "no GPU / CPU fallback",
+              "expected": "sd-1.5",
+              "why": "CPU-capable seeded default"
+            }
+          ],
+          "verify_command": "image-tools models select text_to_image --json"
+        },
+        "fallback_route": "programmatic-vector"
+      },
+      "post_routes": [
+        "deterministic-ops"
+      ],
+      "image_tools": {
+        "preset_id": "book_art_illustration",
+        "command": [
+          "image-tools",
+          "ai",
+          "book-art-illustration",
+          "--prompt",
+          "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango stands dripping wet in a huge puddle with water splashed everywhere, Pip the brown dog shakes water from his fur beside her; leave the upper left corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+          "--negative",
+          "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+          "--width",
+          "1536",
+          "--height",
+          "768",
+          "--seed",
+          "2048041852",
+          "--width-in",
+          "17",
+          "--height-in",
+          "8.5",
+          "--wait",
+          "--out",
+          "out/gouache-picturebook-illustration-v1.png"
+        ],
+        "shell_preview": "image-tools ai book-art-illustration --prompt \"Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango stands dripping wet in a huge puddle with water splashed everywhere, Pip the brown dog shakes water from his fur beside her; leave the upper left corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.\" --negative \"generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 1536 --height 768 --seed 2048041852 --width-in 17 --height-in 8.5 --wait --out out/gouache-picturebook-illustration-v1.png",
+        "model_selection": "auto (resolved by image-tools models select text_to_image)"
+      },
+      "output": {
+        "width_px": 1536,
+        "height_px": 768,
+        "dpi": 300,
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        },
+        "placement": "spread",
+        "live_type": "typeset text in the book layout, never inside the illustration"
+      },
+      "provenance": {
+        "style_source": "packages/asset-generation/styles",
+        "prompt_sha256": "2f3d99f0e438d071afa8ce68e2ab71c2d8985ac826bf2c18b2ce5bf666bf0b1b",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "seed": 2048041852,
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "retain": [
+          "prompt",
+          "negative",
+          "model",
+          "seed",
+          "width_px",
+          "height_px",
+          "output_sha256",
+          "rights"
+        ]
+      },
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ]
+    },
+    {
+      "spread_id": "spread-05",
+      "page_type": "S1",
+      "beat": "Mango crouches beside a tiny puddle on a garden path, one red boot next to it, Pip sniffing at the little reflection of the sky.",
+      "seed": 3171935006,
+      "placement": "page",
+      "style_id": "gouache-picturebook-illustration",
+      "form": {
+        "palette": {
+          "option": "sunny-garden",
+          "prompt": "leaf green, butter yellow, terracotta and white",
+          "source": "set"
+        },
+        "lighting": {
+          "option": "overcast-soft",
+          "prompt": "soft overcast daylight and gentle muted colour",
+          "source": "set"
+        },
+        "surface": {
+          "option": "visible-gouache",
+          "prompt": "visible gouache brush strokes and paper tooth",
+          "source": "set"
+        }
+      },
+      "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango crouches beside a tiny puddle on a garden path, one red boot next to it, Pip sniffing at the little reflection of the sky.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+      "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "route": {
+        "id": "image-tools-ai",
+        "name": "Image Tools (local AI image generation)",
+        "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+        "owner": "scenarios/image-tools",
+        "model_policy": {
+          "operation": "text_to_image",
+          "selection": "installed_best_fit",
+          "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+          "reference_defaults": [
+            {
+              "when": "16GB NVIDIA GPU + installed quality tier",
+              "expected": "flux-2-klein-4b",
+              "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+            },
+            {
+              "when": "no GPU / CPU fallback",
+              "expected": "sd-1.5",
+              "why": "CPU-capable seeded default"
+            }
+          ],
+          "verify_command": "image-tools models select text_to_image --json"
+        },
+        "fallback_route": "programmatic-vector"
+      },
+      "post_routes": [
+        "deterministic-ops"
+      ],
+      "image_tools": {
+        "preset_id": "book_art_illustration",
+        "command": [
+          "image-tools",
+          "ai",
+          "book-art-illustration",
+          "--prompt",
+          "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango crouches beside a tiny puddle on a garden path, one red boot next to it, Pip sniffing at the little reflection of the sky.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+          "--negative",
+          "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+          "--width",
+          "1024",
+          "--height",
+          "1024",
+          "--seed",
+          "832656512",
+          "--width-in",
+          "8.5",
+          "--height-in",
+          "8.5",
+          "--wait",
+          "--out",
+          "out/gouache-picturebook-illustration-v1.png"
+        ],
+        "shell_preview": "image-tools ai book-art-illustration --prompt \"Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango crouches beside a tiny puddle on a garden path, one red boot next to it, Pip sniffing at the little reflection of the sky.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.\" --negative \"generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 1024 --height 1024 --seed 832656512 --width-in 8.5 --height-in 8.5 --wait --out out/gouache-picturebook-illustration-v1.png",
+        "model_selection": "auto (resolved by image-tools models select text_to_image)"
+      },
+      "output": {
+        "width_px": 1024,
+        "height_px": 1024,
+        "dpi": 300,
+        "print_box_in": {
+          "width": 8.5,
+          "height": 8.5
+        },
+        "placement": "page",
+        "live_type": "typeset text in the book layout, never inside the illustration"
+      },
+      "provenance": {
+        "style_source": "packages/asset-generation/styles",
+        "prompt_sha256": "b838299452874a66d19b0d4f4c33a3c65df6917b1e797d75430d08513f005620",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "seed": 832656512,
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "retain": [
+          "prompt",
+          "negative",
+          "model",
+          "seed",
+          "width_px",
+          "height_px",
+          "output_sha256",
+          "rights"
+        ]
+      },
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ]
+    },
+    {
+      "spread_id": "spread-06",
+      "page_type": "BP",
+      "beat": "Mango and Pip stand with muddy boots in a thick brown muddy puddle on a garden path, little mud spots on Pip white chest; leave the upper right corner as a calm pale sky area.",
+      "seed": 1477853038,
+      "placement": "spread",
+      "style_id": "gouache-picturebook-illustration",
+      "form": {
+        "palette": {
+          "option": "sunny-garden",
+          "prompt": "leaf green, butter yellow, terracotta and white",
+          "source": "set"
+        },
+        "lighting": {
+          "option": "overcast-soft",
+          "prompt": "soft overcast daylight and gentle muted colour",
+          "source": "set"
+        },
+        "surface": {
+          "option": "visible-gouache",
+          "prompt": "visible gouache brush strokes and paper tooth",
+          "source": "set"
+        }
+      },
+      "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango and Pip stand with muddy boots in a thick brown muddy puddle on a garden path, little mud spots on Pip white chest; leave the upper right corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+      "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "route": {
+        "id": "image-tools-ai",
+        "name": "Image Tools (local AI image generation)",
+        "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+        "owner": "scenarios/image-tools",
+        "model_policy": {
+          "operation": "text_to_image",
+          "selection": "installed_best_fit",
+          "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+          "reference_defaults": [
+            {
+              "when": "16GB NVIDIA GPU + installed quality tier",
+              "expected": "flux-2-klein-4b",
+              "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+            },
+            {
+              "when": "no GPU / CPU fallback",
+              "expected": "sd-1.5",
+              "why": "CPU-capable seeded default"
+            }
+          ],
+          "verify_command": "image-tools models select text_to_image --json"
+        },
+        "fallback_route": "programmatic-vector"
+      },
+      "post_routes": [
+        "deterministic-ops"
+      ],
+      "image_tools": {
+        "preset_id": "book_art_illustration",
+        "command": [
+          "image-tools",
+          "ai",
+          "book-art-illustration",
+          "--prompt",
+          "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango and Pip stand with muddy boots in a thick brown muddy puddle on a garden path, little mud spots on Pip white chest; leave the upper right corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+          "--negative",
+          "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+          "--width",
+          "1536",
+          "--height",
+          "768",
+          "--seed",
+          "1575133291",
+          "--width-in",
+          "17",
+          "--height-in",
+          "8.5",
+          "--wait",
+          "--out",
+          "out/gouache-picturebook-illustration-v1.png"
+        ],
+        "shell_preview": "image-tools ai book-art-illustration --prompt \"Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango and Pip stand with muddy boots in a thick brown muddy puddle on a garden path, little mud spots on Pip white chest; leave the upper right corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.\" --negative \"generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 1536 --height 768 --seed 1575133291 --width-in 17 --height-in 8.5 --wait --out out/gouache-picturebook-illustration-v1.png",
+        "model_selection": "auto (resolved by image-tools models select text_to_image)"
+      },
+      "output": {
+        "width_px": 1536,
+        "height_px": 768,
+        "dpi": 300,
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        },
+        "placement": "spread",
+        "live_type": "typeset text in the book layout, never inside the illustration"
+      },
+      "provenance": {
+        "style_source": "packages/asset-generation/styles",
+        "prompt_sha256": "ccce6793b81d59c9ca15052719b4ca344d3d57382b1412b478ab37e6564e5908",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "seed": 1575133291,
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "retain": [
+          "prompt",
+          "negative",
+          "model",
+          "seed",
+          "width_px",
+          "height_px",
+          "output_sha256",
+          "rights"
+        ]
+      },
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ]
+    },
+    {
+      "spread_id": "spread-07",
+      "page_type": "S1",
+      "beat": "Mango in her blue raincoat and red boots laughs with muddy boots beside Pip in a bright garden after rain, warm friendly expression, soft clouds clearing.",
+      "seed": 3231749810,
+      "placement": "page",
+      "style_id": "gouache-picturebook-illustration",
+      "form": {
+        "palette": {
+          "option": "sunny-garden",
+          "prompt": "leaf green, butter yellow, terracotta and white",
+          "source": "set"
+        },
+        "lighting": {
+          "option": "overcast-soft",
+          "prompt": "soft overcast daylight and gentle muted colour",
+          "source": "set"
+        },
+        "surface": {
+          "option": "visible-gouache",
+          "prompt": "visible gouache brush strokes and paper tooth",
+          "source": "set"
+        }
+      },
+      "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango in her blue raincoat and red boots laughs with muddy boots beside Pip in a bright garden after rain, warm friendly expression, soft clouds clearing.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+      "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "route": {
+        "id": "image-tools-ai",
+        "name": "Image Tools (local AI image generation)",
+        "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+        "owner": "scenarios/image-tools",
+        "model_policy": {
+          "operation": "text_to_image",
+          "selection": "installed_best_fit",
+          "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+          "reference_defaults": [
+            {
+              "when": "16GB NVIDIA GPU + installed quality tier",
+              "expected": "flux-2-klein-4b",
+              "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+            },
+            {
+              "when": "no GPU / CPU fallback",
+              "expected": "sd-1.5",
+              "why": "CPU-capable seeded default"
+            }
+          ],
+          "verify_command": "image-tools models select text_to_image --json"
+        },
+        "fallback_route": "programmatic-vector"
+      },
+      "post_routes": [
+        "deterministic-ops"
+      ],
+      "image_tools": {
+        "preset_id": "book_art_illustration",
+        "command": [
+          "image-tools",
+          "ai",
+          "book-art-illustration",
+          "--prompt",
+          "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango in her blue raincoat and red boots laughs with muddy boots beside Pip in a bright garden after rain, warm friendly expression, soft clouds clearing.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+          "--negative",
+          "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+          "--width",
+          "1024",
+          "--height",
+          "1024",
+          "--seed",
+          "889790841",
+          "--width-in",
+          "8.5",
+          "--height-in",
+          "8.5",
+          "--wait",
+          "--out",
+          "out/gouache-picturebook-illustration-v1.png"
+        ],
+        "shell_preview": "image-tools ai book-art-illustration --prompt \"Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango in her blue raincoat and red boots laughs with muddy boots beside Pip in a bright garden after rain, warm friendly expression, soft clouds clearing.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.\" --negative \"generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 1024 --height 1024 --seed 889790841 --width-in 8.5 --height-in 8.5 --wait --out out/gouache-picturebook-illustration-v1.png",
+        "model_selection": "auto (resolved by image-tools models select text_to_image)"
+      },
+      "output": {
+        "width_px": 1024,
+        "height_px": 1024,
+        "dpi": 300,
+        "print_box_in": {
+          "width": 8.5,
+          "height": 8.5
+        },
+        "placement": "page",
+        "live_type": "typeset text in the book layout, never inside the illustration"
+      },
+      "provenance": {
+        "style_source": "packages/asset-generation/styles",
+        "prompt_sha256": "286567436dceb16871f52ed8f73a32cd8d3bb5e5754e4c7f0cf1362eeb5b1d7b",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "seed": 889790841,
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "retain": [
+          "prompt",
+          "negative",
+          "model",
+          "seed",
+          "width_px",
+          "height_px",
+          "output_sha256",
+          "rights"
+        ]
+      },
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ]
+    },
+    {
+      "spread_id": "spread-08",
+      "page_type": "WL",
+      "beat": "A wide wordless scene as Mango and Pip walk along a rainy garden path and discover a broad sparkling puddle reflecting the clearing sky, a small yellow leaf floating on it, gentle wonder.",
+      "seed": 2390461547,
+      "placement": "spread",
+      "style_id": "gouache-picturebook-illustration",
+      "form": {
+        "palette": {
+          "option": "sunny-garden",
+          "prompt": "leaf green, butter yellow, terracotta and white",
+          "source": "set"
+        },
+        "lighting": {
+          "option": "overcast-soft",
+          "prompt": "soft overcast daylight and gentle muted colour",
+          "source": "set"
+        },
+        "surface": {
+          "option": "visible-gouache",
+          "prompt": "visible gouache brush strokes and paper tooth",
+          "source": "set"
+        }
+      },
+      "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch A wide wordless scene as Mango and Pip walk along a rainy garden path and discover a broad sparkling puddle reflecting the clearing sky, a small yellow leaf floating on it, gentle wonder.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+      "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "route": {
+        "id": "image-tools-ai",
+        "name": "Image Tools (local AI image generation)",
+        "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+        "owner": "scenarios/image-tools",
+        "model_policy": {
+          "operation": "text_to_image",
+          "selection": "installed_best_fit",
+          "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+          "reference_defaults": [
+            {
+              "when": "16GB NVIDIA GPU + installed quality tier",
+              "expected": "flux-2-klein-4b",
+              "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+            },
+            {
+              "when": "no GPU / CPU fallback",
+              "expected": "sd-1.5",
+              "why": "CPU-capable seeded default"
+            }
+          ],
+          "verify_command": "image-tools models select text_to_image --json"
+        },
+        "fallback_route": "programmatic-vector"
+      },
+      "post_routes": [
+        "deterministic-ops"
+      ],
+      "image_tools": {
+        "preset_id": "book_art_illustration",
+        "command": [
+          "image-tools",
+          "ai",
+          "book-art-illustration",
+          "--prompt",
+          "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch A wide wordless scene as Mango and Pip walk along a rainy garden path and discover a broad sparkling puddle reflecting the clearing sky, a small yellow leaf floating on it, gentle wonder.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+          "--negative",
+          "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+          "--width",
+          "1536",
+          "--height",
+          "768",
+          "--seed",
+          "1501195964",
+          "--width-in",
+          "17",
+          "--height-in",
+          "8.5",
+          "--wait",
+          "--out",
+          "out/gouache-picturebook-illustration-v1.png"
+        ],
+        "shell_preview": "image-tools ai book-art-illustration --prompt \"Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch A wide wordless scene as Mango and Pip walk along a rainy garden path and discover a broad sparkling puddle reflecting the clearing sky, a small yellow leaf floating on it, gentle wonder.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.\" --negative \"generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 1536 --height 768 --seed 1501195964 --width-in 17 --height-in 8.5 --wait --out out/gouache-picturebook-illustration-v1.png",
+        "model_selection": "auto (resolved by image-tools models select text_to_image)"
+      },
+      "output": {
+        "width_px": 1536,
+        "height_px": 768,
+        "dpi": 300,
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        },
+        "placement": "spread",
+        "live_type": "typeset text in the book layout, never inside the illustration"
+      },
+      "provenance": {
+        "style_source": "packages/asset-generation/styles",
+        "prompt_sha256": "3a00e0aeb81d311803127e902d819867008deb7f2fed7e0f0e3a3aeecc93b7b4",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "seed": 1501195964,
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "retain": [
+          "prompt",
+          "negative",
+          "model",
+          "seed",
+          "width_px",
+          "height_px",
+          "output_sha256",
+          "rights"
+        ]
+      },
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ]
+    },
+    {
+      "spread_id": "spread-09",
+      "page_type": "S1",
+      "beat": "Mango and Pip stand at the edge of a wide clear shiny puddle that mirrors the sky and a nearby tree, both looking at it with delight.",
+      "seed": 990418734,
+      "placement": "page",
+      "style_id": "gouache-picturebook-illustration",
+      "form": {
+        "palette": {
+          "option": "sunny-garden",
+          "prompt": "leaf green, butter yellow, terracotta and white",
+          "source": "set"
+        },
+        "lighting": {
+          "option": "overcast-soft",
+          "prompt": "soft overcast daylight and gentle muted colour",
+          "source": "set"
+        },
+        "surface": {
+          "option": "visible-gouache",
+          "prompt": "visible gouache brush strokes and paper tooth",
+          "source": "set"
+        }
+      },
+      "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango and Pip stand at the edge of a wide clear shiny puddle that mirrors the sky and a nearby tree, both looking at it with delight.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+      "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "route": {
+        "id": "image-tools-ai",
+        "name": "Image Tools (local AI image generation)",
+        "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+        "owner": "scenarios/image-tools",
+        "model_policy": {
+          "operation": "text_to_image",
+          "selection": "installed_best_fit",
+          "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+          "reference_defaults": [
+            {
+              "when": "16GB NVIDIA GPU + installed quality tier",
+              "expected": "flux-2-klein-4b",
+              "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+            },
+            {
+              "when": "no GPU / CPU fallback",
+              "expected": "sd-1.5",
+              "why": "CPU-capable seeded default"
+            }
+          ],
+          "verify_command": "image-tools models select text_to_image --json"
+        },
+        "fallback_route": "programmatic-vector"
+      },
+      "post_routes": [
+        "deterministic-ops"
+      ],
+      "image_tools": {
+        "preset_id": "book_art_illustration",
+        "command": [
+          "image-tools",
+          "ai",
+          "book-art-illustration",
+          "--prompt",
+          "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango and Pip stand at the edge of a wide clear shiny puddle that mirrors the sky and a nearby tree, both looking at it with delight.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+          "--negative",
+          "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+          "--width",
+          "1024",
+          "--height",
+          "1024",
+          "--seed",
+          "26030994",
+          "--width-in",
+          "8.5",
+          "--height-in",
+          "8.5",
+          "--wait",
+          "--out",
+          "out/gouache-picturebook-illustration-v1.png"
+        ],
+        "shell_preview": "image-tools ai book-art-illustration --prompt \"Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango and Pip stand at the edge of a wide clear shiny puddle that mirrors the sky and a nearby tree, both looking at it with delight.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.\" --negative \"generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 1024 --height 1024 --seed 26030994 --width-in 8.5 --height-in 8.5 --wait --out out/gouache-picturebook-illustration-v1.png",
+        "model_selection": "auto (resolved by image-tools models select text_to_image)"
+      },
+      "output": {
+        "width_px": 1024,
+        "height_px": 1024,
+        "dpi": 300,
+        "print_box_in": {
+          "width": 8.5,
+          "height": 8.5
+        },
+        "placement": "page",
+        "live_type": "typeset text in the book layout, never inside the illustration"
+      },
+      "provenance": {
+        "style_source": "packages/asset-generation/styles",
+        "prompt_sha256": "8a391380baffd287d07c2ab601c7986cd1c11c8b1ab7c8d5a58220125c7fe158",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "seed": 26030994,
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "retain": [
+          "prompt",
+          "negative",
+          "model",
+          "seed",
+          "width_px",
+          "height_px",
+          "output_sha256",
+          "rights"
+        ]
+      },
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ]
+    },
+    {
+      "spread_id": "spread-10",
+      "page_type": "BP",
+      "beat": "A tiny yellow duckling swims happily in the middle of the big clear puddle while Mango and Pip watch from the edge, surprised and delighted; leave the upper left corner as a calm pale sky area.",
+      "seed": 1809555745,
+      "placement": "spread",
+      "style_id": "gouache-picturebook-illustration",
+      "form": {
+        "palette": {
+          "option": "sunny-garden",
+          "prompt": "leaf green, butter yellow, terracotta and white",
+          "source": "set"
+        },
+        "lighting": {
+          "option": "overcast-soft",
+          "prompt": "soft overcast daylight and gentle muted colour",
+          "source": "set"
+        },
+        "surface": {
+          "option": "visible-gouache",
+          "prompt": "visible gouache brush strokes and paper tooth",
+          "source": "set"
+        }
+      },
+      "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch A tiny yellow duckling swims happily in the middle of the big clear puddle while Mango and Pip watch from the edge, surprised and delighted; leave the upper left corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+      "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "route": {
+        "id": "image-tools-ai",
+        "name": "Image Tools (local AI image generation)",
+        "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+        "owner": "scenarios/image-tools",
+        "model_policy": {
+          "operation": "text_to_image",
+          "selection": "installed_best_fit",
+          "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+          "reference_defaults": [
+            {
+              "when": "16GB NVIDIA GPU + installed quality tier",
+              "expected": "flux-2-klein-4b",
+              "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+            },
+            {
+              "when": "no GPU / CPU fallback",
+              "expected": "sd-1.5",
+              "why": "CPU-capable seeded default"
+            }
+          ],
+          "verify_command": "image-tools models select text_to_image --json"
+        },
+        "fallback_route": "programmatic-vector"
+      },
+      "post_routes": [
+        "deterministic-ops"
+      ],
+      "image_tools": {
+        "preset_id": "book_art_illustration",
+        "command": [
+          "image-tools",
+          "ai",
+          "book-art-illustration",
+          "--prompt",
+          "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch A tiny yellow duckling swims happily in the middle of the big clear puddle while Mango and Pip watch from the edge, surprised and delighted; leave the upper left corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+          "--negative",
+          "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+          "--width",
+          "1536",
+          "--height",
+          "768",
+          "--seed",
+          "884820232",
+          "--width-in",
+          "17",
+          "--height-in",
+          "8.5",
+          "--wait",
+          "--out",
+          "out/gouache-picturebook-illustration-v1.png"
+        ],
+        "shell_preview": "image-tools ai book-art-illustration --prompt \"Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch A tiny yellow duckling swims happily in the middle of the big clear puddle while Mango and Pip watch from the edge, surprised and delighted; leave the upper left corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.\" --negative \"generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 1536 --height 768 --seed 884820232 --width-in 17 --height-in 8.5 --wait --out out/gouache-picturebook-illustration-v1.png",
+        "model_selection": "auto (resolved by image-tools models select text_to_image)"
+      },
+      "output": {
+        "width_px": 1536,
+        "height_px": 768,
+        "dpi": 300,
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        },
+        "placement": "spread",
+        "live_type": "typeset text in the book layout, never inside the illustration"
+      },
+      "provenance": {
+        "style_source": "packages/asset-generation/styles",
+        "prompt_sha256": "a931a7dade078eef6595ed5b8c984ed329751e213a4380ce4a022baa18ed7338",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "seed": 884820232,
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "retain": [
+          "prompt",
+          "negative",
+          "model",
+          "seed",
+          "width_px",
+          "height_px",
+          "output_sha256",
+          "rights"
+        ]
+      },
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ]
+    },
+    {
+      "spread_id": "spread-11",
+      "page_type": "S1",
+      "beat": "Mango sits on a dry stone beside the big puddle with Pip beside her, watching the tiny yellow duckling paddle in circles, warm watery reflections.",
+      "seed": 268119055,
+      "placement": "page",
+      "style_id": "gouache-picturebook-illustration",
+      "form": {
+        "palette": {
+          "option": "sunny-garden",
+          "prompt": "leaf green, butter yellow, terracotta and white",
+          "source": "set"
+        },
+        "lighting": {
+          "option": "overcast-soft",
+          "prompt": "soft overcast daylight and gentle muted colour",
+          "source": "set"
+        },
+        "surface": {
+          "option": "visible-gouache",
+          "prompt": "visible gouache brush strokes and paper tooth",
+          "source": "set"
+        }
+      },
+      "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango sits on a dry stone beside the big puddle with Pip beside her, watching the tiny yellow duckling paddle in circles, warm watery reflections.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+      "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "route": {
+        "id": "image-tools-ai",
+        "name": "Image Tools (local AI image generation)",
+        "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+        "owner": "scenarios/image-tools",
+        "model_policy": {
+          "operation": "text_to_image",
+          "selection": "installed_best_fit",
+          "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+          "reference_defaults": [
+            {
+              "when": "16GB NVIDIA GPU + installed quality tier",
+              "expected": "flux-2-klein-4b",
+              "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+            },
+            {
+              "when": "no GPU / CPU fallback",
+              "expected": "sd-1.5",
+              "why": "CPU-capable seeded default"
+            }
+          ],
+          "verify_command": "image-tools models select text_to_image --json"
+        },
+        "fallback_route": "programmatic-vector"
+      },
+      "post_routes": [
+        "deterministic-ops"
+      ],
+      "image_tools": {
+        "preset_id": "book_art_illustration",
+        "command": [
+          "image-tools",
+          "ai",
+          "book-art-illustration",
+          "--prompt",
+          "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango sits on a dry stone beside the big puddle with Pip beside her, watching the tiny yellow duckling paddle in circles, warm watery reflections.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+          "--negative",
+          "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+          "--width",
+          "1024",
+          "--height",
+          "1024",
+          "--seed",
+          "199726948",
+          "--width-in",
+          "8.5",
+          "--height-in",
+          "8.5",
+          "--wait",
+          "--out",
+          "out/gouache-picturebook-illustration-v1.png"
+        ],
+        "shell_preview": "image-tools ai book-art-illustration --prompt \"Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango sits on a dry stone beside the big puddle with Pip beside her, watching the tiny yellow duckling paddle in circles, warm watery reflections.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.\" --negative \"generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 1024 --height 1024 --seed 199726948 --width-in 8.5 --height-in 8.5 --wait --out out/gouache-picturebook-illustration-v1.png",
+        "model_selection": "auto (resolved by image-tools models select text_to_image)"
+      },
+      "output": {
+        "width_px": 1024,
+        "height_px": 1024,
+        "dpi": 300,
+        "print_box_in": {
+          "width": 8.5,
+          "height": 8.5
+        },
+        "placement": "page",
+        "live_type": "typeset text in the book layout, never inside the illustration"
+      },
+      "provenance": {
+        "style_source": "packages/asset-generation/styles",
+        "prompt_sha256": "45f31388f691ad9ff6595c9bc50643a95be81622ca1e2cfcc79ede15cbdc4a50",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "seed": 199726948,
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "retain": [
+          "prompt",
+          "negative",
+          "model",
+          "seed",
+          "width_px",
+          "height_px",
+          "output_sha256",
+          "rights"
+        ]
+      },
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ]
+    },
+    {
+      "spread_id": "spread-12",
+      "page_type": "BP",
+      "beat": "Mango sits by the big puddle with Pip and the tiny yellow duckling, soft sun breaking through the clouds, a warm sharing ending; leave the upper right corner as a calm pale sky area.",
+      "seed": 3092818303,
+      "placement": "spread",
+      "style_id": "gouache-picturebook-illustration",
+      "form": {
+        "palette": {
+          "option": "sunny-garden",
+          "prompt": "leaf green, butter yellow, terracotta and white",
+          "source": "set"
+        },
+        "lighting": {
+          "option": "overcast-soft",
+          "prompt": "soft overcast daylight and gentle muted colour",
+          "source": "set"
+        },
+        "surface": {
+          "option": "visible-gouache",
+          "prompt": "visible gouache brush strokes and paper tooth",
+          "source": "set"
+        }
+      },
+      "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango sits by the big puddle with Pip and the tiny yellow duckling, soft sun breaking through the clouds, a warm sharing ending; leave the upper right corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+      "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "route": {
+        "id": "image-tools-ai",
+        "name": "Image Tools (local AI image generation)",
+        "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+        "owner": "scenarios/image-tools",
+        "model_policy": {
+          "operation": "text_to_image",
+          "selection": "installed_best_fit",
+          "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+          "reference_defaults": [
+            {
+              "when": "16GB NVIDIA GPU + installed quality tier",
+              "expected": "flux-2-klein-4b",
+              "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+            },
+            {
+              "when": "no GPU / CPU fallback",
+              "expected": "sd-1.5",
+              "why": "CPU-capable seeded default"
+            }
+          ],
+          "verify_command": "image-tools models select text_to_image --json"
+        },
+        "fallback_route": "programmatic-vector"
+      },
+      "post_routes": [
+        "deterministic-ops"
+      ],
+      "image_tools": {
+        "preset_id": "book_art_illustration",
+        "command": [
+          "image-tools",
+          "ai",
+          "book-art-illustration",
+          "--prompt",
+          "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango sits by the big puddle with Pip and the tiny yellow duckling, soft sun breaking through the clouds, a warm sharing ending; leave the upper right corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+          "--negative",
+          "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+          "--width",
+          "1536",
+          "--height",
+          "768",
+          "--seed",
+          "177516436",
+          "--width-in",
+          "17",
+          "--height-in",
+          "8.5",
+          "--wait",
+          "--out",
+          "out/gouache-picturebook-illustration-v1.png"
+        ],
+        "shell_preview": "image-tools ai book-art-illustration --prompt \"Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango sits by the big puddle with Pip and the tiny yellow duckling, soft sun breaking through the clouds, a warm sharing ending; leave the upper right corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.\" --negative \"generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 1536 --height 768 --seed 177516436 --width-in 17 --height-in 8.5 --wait --out out/gouache-picturebook-illustration-v1.png",
+        "model_selection": "auto (resolved by image-tools models select text_to_image)"
+      },
+      "output": {
+        "width_px": 1536,
+        "height_px": 768,
+        "dpi": 300,
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        },
+        "placement": "spread",
+        "live_type": "typeset text in the book layout, never inside the illustration"
+      },
+      "provenance": {
+        "style_source": "packages/asset-generation/styles",
+        "prompt_sha256": "74b07ded44aab0d61699f0e191f5cbd1acb3018a228af26c9c9a11727ce2235e",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "seed": 177516436,
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "retain": [
+          "prompt",
+          "negative",
+          "model",
+          "seed",
+          "width_px",
+          "height_px",
+          "output_sha256",
+          "rights"
+        ]
+      },
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ]
+    }
+  ]
+}

@@ -319,24 +319,47 @@ def inspect_composition_pdf(path: Path, *, template_id: str | None = None) -> di
         )
         if not overlaps or not row["text"]:
             continue
-        image = hi_raster[row["page"]].filter(ImageFilter.MedianFilter(15))
+        # Sample the unfiltered raster: a median filter big enough to hide the
+        # glyphs also leaves a mid-tone ghost of large display type (34pt+
+        # early-reader/board text), which looked like dark art under the text.
+        image = hi_raster[row["page"]]
         scale_x = image.width / page["width"]
         scale_y = image.height / page["height"]
-        left = max(0, int(row["x0"] * scale_x))
-        top = max(0, int(row["y0"] * scale_y))
-        right = min(image.width, max(left + 1, int(row["x1"] * scale_x)))
-        bottom = min(image.height, max(top + 1, int(row["y1"] * scale_y)))
+        # Include a few background pixels beyond the tight glyph box, then mask
+        # the text ink AND a small anti-aliasing halo. Large display/early-reader
+        # type otherwise leaves mid-tone edge pixels that look like dark art
+        # behind the text and cause false contrast failures.
+        pad = 3
+        left = max(0, int(row["x0"] * scale_x) - pad)
+        top = max(0, int(row["y0"] * scale_y) - pad)
+        right = min(image.width, max(left + 1, int(row["x1"] * scale_x) + pad))
+        bottom = min(image.height, max(top + 1, int(row["y1"] * scale_y) + pad))
         ink = tuple(row["rgb"])
         radius = limits["mask_radius"]
+        crop = image.crop((left, top, right, bottom))
+        ink_mask = Image.new("L", crop.size, 0)
+        ink_pixels = crop.load()
+        mask_pixels = ink_mask.load()
+        for y in range(crop.height):
+            for x in range(crop.width):
+                pixel = ink_pixels[x, y]
+                if sum(abs(pixel[i] - ink[i]) for i in range(3)) <= radius * 2:
+                    mask_pixels[x, y] = 255
+        # Dilate the ink mask by a few pixels at 72 dpi to absorb glyph
+        # anti-aliasing without hiding the actual background.
+        ink_mask = ink_mask.filter(ImageFilter.MaxFilter(9))
+        mask_pixels = ink_mask.load()
         worst = 21.0
         samples = 0
-        for pixel in image.crop((left, top, right, bottom)).getdata():
-            if sum(abs(pixel[i] - ink[i]) for i in range(3)) <= radius * 2:
-                continue
-            ratio = _contrast_ratio(ink, pixel)
-            if ratio < worst:
-                worst = ratio
-            samples += 1
+        for y in range(crop.height):
+            for x in range(crop.width):
+                if mask_pixels[x, y]:
+                    continue
+                pixel = ink_pixels[x, y]
+                ratio = _contrast_ratio(ink, pixel)
+                if ratio < worst:
+                    worst = ratio
+                samples += 1
         if samples and worst + 1e-6 < limits["minimum_worst_contrast"]:
             contrast_failures.append({
                 "page": row["page"], "text": row["text"][:60],
