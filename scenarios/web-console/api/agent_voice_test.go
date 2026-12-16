@@ -184,11 +184,11 @@ func TestAgentVoiceWebSocketOwnershipAndTranscript(t *testing.T) {
 	b := connect()
 	readType(b, "capability")
 	_ = b.WriteJSON(agentVoiceCommand{Type: "start", Transport: "websocket"})
-	if event := readType(b, "error"); event["code"] != "voice_in_use" {
+	if event := readType(b, "error"); event["code"] != "session_state_conflict" || event["reason"] != "voice_in_use" {
 		t.Fatal(event)
 	}
 	_ = b.WriteJSON(agentVoiceCommand{Type: "stop"})
-	if event := readType(b, "error"); event["code"] != "not_controller" {
+	if event := readType(b, "error"); event["code"] != "invalid_body" || event["reason"] != "not_controller" {
 		t.Fatal(event)
 	}
 	send(map[string]any{"method": "thread/realtime/item/completed", "params": map[string]any{"threadId": "thread", "item": codex.RealtimeItem{ID: "i", RealtimeSessionID: "voice", Type: "transcriptSegment", Role: "assistant", Text: "I am listening"}}})

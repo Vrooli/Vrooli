@@ -19,27 +19,27 @@ import (
 func TestPhoneAccessRequiresVerifiedLocalHumanBeforeEnable(t *testing.T) {
 	request := httptest.NewRequest("POST", "/api/v1/phone-access", nil)
 	request.RemoteAddr = "127.0.0.1:1234"
-	if _, ok := phoneAccessAuthorization(request); ok {
+	if _, ok := localOperator(request); ok {
 		t.Fatal("unauthenticated local request accepted")
 	}
 	request = request.WithContext(identity.WithPrincipal(request.Context(), identity.Principal{Kind: identity.ActorService, Subject: "svc", Verified: true}))
-	if _, ok := phoneAccessAuthorization(request); ok {
+	if _, ok := localOperator(request); ok {
 		t.Fatal("verified service principal accepted")
 	}
 	request = request.WithContext(identity.WithPrincipal(request.Context(), identity.Principal{Kind: identity.ActorHuman, Subject: "operator", Verified: true}))
-	subject, ok := phoneAccessAuthorization(request)
+	subject, ok := localOperator(request)
 	if !ok || subject != "operator" {
 		t.Fatalf("verified local human rejected: subject=%q ok=%t", subject, ok)
 	}
 	for _, header := range []string{"Forwarded", "X-Forwarded-For", "CF-Connecting-IP", "Origin"} {
 		request.Header.Set(header, "https://remote.example")
-		if _, ok := phoneAccessAuthorization(request); ok {
+		if _, ok := localOperator(request); ok {
 			t.Fatalf("accepted remote %s", header)
 		}
 		request.Header.Del(header)
 	}
 	request.RemoteAddr = "192.0.2.8:1234"
-	if _, ok := phoneAccessAuthorization(request); ok {
+	if _, ok := localOperator(request); ok {
 		t.Fatal("non-local request accepted")
 	}
 }

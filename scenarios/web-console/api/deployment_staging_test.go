@@ -331,7 +331,7 @@ func TestStagingResumeRefusesUnsafeStandingBeforeResumeRPC(t *testing.T) {
 	req = mux.SetURLVars(req, map[string]string{"operation_id": "release-op-fixture-release"})
 	rr := httptest.NewRecorder()
 	facade.handleResume(rr, req)
-	if rr.Code != http.StatusConflict || fixture.operationCalls != 1 || fixture.resumeCalls != 0 || !strings.Contains(rr.Body.String(), "safe resume boundary") {
+	if rr.Code != http.StatusOK || fixture.operationCalls != 1 || fixture.resumeCalls != 0 || !strings.Contains(rr.Body.String(), `"blocked_reason":"cloud step is beyond the safe resume boundary`) {
 		t.Fatalf("status=%d get=%d resume=%d body=%s", rr.Code, fixture.operationCalls, fixture.resumeCalls, rr.Body.String())
 	}
 }

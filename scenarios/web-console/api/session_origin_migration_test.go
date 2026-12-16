@@ -25,6 +25,10 @@ func TestApplyColumnMigrations_BackfillsOriginToUI(t *testing.T) {
 	if _, err := db.Exec(`CREATE TABLE shortcut_agent_preferences (profile_id TEXT PRIMARY KEY)`); err != nil {
 		t.Fatal(err)
 	}
+	// Mirrors the control receipt table before request fingerprints were added.
+	if _, err := db.Exec("CREATE TABLE conversation_control_receipts (operation_id TEXT PRIMARY KEY)"); err != nil {
+		t.Fatal(err)
+	}
 	// oldSessionsTable (from agent_type_migration_test.go) predates the origin
 	// column.
 	if _, err := db.Exec(oldSessionsTable); err != nil {

@@ -35,3 +35,12 @@ func TestWebConsoleScopeCarriesCeiling(t *testing.T) {
 		}
 	}
 }
+
+func TestTmuxBootstrapDoesNotReuseFailedScope(t *testing.T) {
+	t.Setenv("WC_TMUX_SCOPE_NAME", "")
+	first := tmuxContainedSpec("wc-sock", nil, nil, nil)
+	next := tmuxContainedSpec("wc-sock", nil, nil, nil)
+	if first.Scope == next.Scope || !strings.HasPrefix(next.Scope, "wc-tmux-server-") {
+		t.Fatalf("expected distinct server scopes, got %q and %q", first.Scope, next.Scope)
+	}
+}

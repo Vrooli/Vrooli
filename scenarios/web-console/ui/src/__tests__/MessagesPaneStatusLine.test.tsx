@@ -49,13 +49,16 @@ describe("resolveMessagesPaneStatus", () => {
 });
 
 describe("MessagesPaneStatusLine", () => {
-  it("reserves no space when idle", () => {
+  it("keeps a fixed-height region reserved when idle", () => {
     render(<MessagesPaneStatusLine status={null} />);
+    const region = screen.getByTestId("messages-status-region");
+    expect(region).toHaveClass("h-6", "shrink-0");
     expect(screen.queryByTestId("messages-status-line")).toBeNull();
   });
 
   it("renders exactly one line, tagged with its severity", () => {
     render(<MessagesPaneStatusLine status={{ kind: "error", text: "Couldn't reach the server." }} />);
+    expect(screen.getByTestId("messages-status-region")).toHaveClass("h-6");
     const line = screen.getByTestId("messages-status-line");
     expect(line).toHaveAttribute("data-status-kind", "error");
     expect(line).toHaveTextContent("Couldn't reach the server.");

@@ -15,10 +15,12 @@ import (
 
 const (
 	googleProfilePath    = "/api/v1/integrations/google/client-profile"
+	googleSecretPath     = "/api/v1/integrations/google/client-secret"
 	googleStartPath      = "/api/v1/integrations/google/oauth/start"
 	googleCandidatesPath = "/api/v1/integrations/google/oauth/candidates"
 	googleCandidatePath  = "/api/v1/integrations/google/oauth/candidate"
-	googleProxyBodyMax   = 8 << 10
+	googleCallbackPath   = "/api/v1/integrations/google/oauth/callback"
+	googleProxyBodyMax   = 16 << 10
 	googleProxyReplyMax  = 16 << 10
 )
 
@@ -150,6 +152,8 @@ func writeGoogleIntegrationFailure(w http.ResponseWriter, r *http.Request, hubPa
 	switch hubPath {
 	case googleProfilePath:
 		operation = "google.profile"
+	case googleSecretPath:
+		operation = "google.client_secret"
 	case googleStartPath:
 		operation = "google.oauth.start"
 	case googleCandidatesPath:
@@ -166,6 +170,10 @@ func contextWithHubTimeout(r *http.Request) (context.Context, context.CancelFunc
 
 func (s *Server) googleProfileProxy(w http.ResponseWriter, r *http.Request) {
 	s.googleIntegrationProxy(w, r, googleProfilePath, http.MethodGet, http.MethodPut)
+}
+
+func (s *Server) googleSecretProxy(w http.ResponseWriter, r *http.Request) {
+	s.googleIntegrationProxy(w, r, googleSecretPath, http.MethodPost, http.MethodPut)
 }
 
 func (s *Server) googleStartProxy(w http.ResponseWriter, r *http.Request) {

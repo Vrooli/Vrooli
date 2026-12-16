@@ -16,6 +16,8 @@ import (
 	credentialclient "github.com/vrooli/vrooli/packages/credentialclient-go"
 	monetization "github.com/vrooli/vrooli/packages/monetization-go"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
+	lpbsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/landing_page_business_suite_v1connect"
 	"web-console/internal/events"
 
 	_ "modernc.org/sqlite"
@@ -333,6 +335,9 @@ func TestCommercialContextFailsClosedWhenAccountIsUnavailable(t *testing.T) {
 	request.RemoteAddr = "127.0.0.1:1234"
 	recorder := httptest.NewRecorder()
 	(&Server{}).commercialContextHandler(recorder, request)
+	if got := recorder.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("account context cache policy = %q", got)
+	}
 	if recorder.Code != http.StatusServiceUnavailable || strings.Contains(recorder.Body.String(), "entitlement") {
 		t.Fatalf("status/body = %d/%q", recorder.Code, recorder.Body.String())
 	}
@@ -443,5 +448,36 @@ func TestActivationStatusReflectsPersistedEventsAndSameOrigin(t *testing.T) {
 	server.activationStatusHandler(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("cross-origin status = %d, want 403", rec.Code)
+	}
+}
+
+type commercialAccountFixture struct {
+	lpbsconnect.UnimplementedAccountServiceHandler
+}
+
+func (commercialAccountFixture) GetCommercialContext(_ context.Context, req *connect.Request[lpbsv1.CommercialContextRequest]) (*connect.Response[lpbsv1.CommercialContextResponse], error) {
+	if req.Header().Get("Authorization") != "Bearer short-lived" || req.Msg.GetPlacement() != "integrations" {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("unexpected account request"))
+	}
+	return connect.NewResponse(&lpbsv1.CommercialContextResponse{Source: "fixture", Account: &lpbsv1.CommercialAccountFacts{PlanTier: "pro"}}), nil
+}
+
+func TestCommercialContextDoesNotCacheAccountTerms(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.Handle(lpbsconnect.NewAccountServiceHandler(commercialAccountFixture{}))
+	mux.HandleFunc("/api/v1/auth/refresh", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"access_token": "short-lived", "refresh_token": "rotated", "expires_at": time.Now().UTC().Add(time.Hour).Format(time.RFC3339)})
+	})
+	lpbs := httptest.NewServer(mux)
+	defer lpbs.Close()
+	credentials := &credentialHandlerClient{resolved: "fixture-refresh", status: credentialclient.CredentialStatus{Configured: true, ProviderState: "configured"}}
+	server := &Server{subscriptionResolver: &credentialclient.ConsumerSessionResolver{Credentials: credentials, LPBSBaseURL: lpbs.URL, HTTPClient: lpbs.Client()}}
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/commercial-context?placement=integrations", nil)
+	request.RemoteAddr = "127.0.0.1:1234"
+	recorder := httptest.NewRecorder()
+	server.commercialContextHandler(recorder, request)
+	if recorder.Code != http.StatusOK || recorder.Header().Get("Cache-Control") != "no-store" || !strings.Contains(recorder.Body.String(), `"plan_tier"`) {
+		t.Fatalf("account context status=%d cache=%q body=%s", recorder.Code, recorder.Header().Get("Cache-Control"), recorder.Body)
 	}
 }

@@ -45,6 +45,7 @@ type SessionManager interface {
 	Delete(ctx context.Context, id string) error
 	Archive(ctx context.Context, id string) error
 	RecoveryBackend(backend.ID) backend.ID
+	ReattachInterrupted(context.Context, sessionstore.Store, sessionstore.Metadata) (bool, error)
 	RecoveryProgress() session.RecoveryProgress
 }
 
@@ -82,6 +83,7 @@ type CodexCheckpoints interface {
 // Adapter is the production Service implementation. It is constructed in
 // api/main.go with typed deps — no *Server import — and passed to Module.
 type Adapter struct {
+	PaneTitles func(context.Context) map[string]string
 	// ComposeAgentLaunch applies a launch's settings to its command. The harness
 	// descriptor owns how, so a client never rewrites command text.
 	ResolveCodingBackup      func(context.Context, CreateInput) (context.Context, CreateInput, error)
@@ -300,6 +302,14 @@ func (a *Adapter) finishLifecycleReceipt(ctx context.Context, receipt continuity
 	return err
 }
 
+// Native and remote operators can change the visible inventory without
+// emitting a PTY event. Notify readers only after the change is visible.
+func (a *Adapter) inventoryChanged(id string) {
+	if a.Events != nil {
+		a.Events.Emit(events.WorkspaceLayoutUpdated, id, nil)
+	}
+}
+
 func (a *Adapter) finishLifecycleResult(ctx context.Context, receipt continuity.Receipt, operationErr error, command string) error {
 	if finishErr := a.finishLifecycleReceipt(ctx, receipt, command, operationErr); finishErr != nil {
 		completionErr := fmt.Errorf("complete %s receipt: %v: %w", command, finishErr, ErrInternal)
@@ -516,6 +526,7 @@ func (a *Adapter) Create(ctx context.Context, in CreateInput) (Session, error) {
 			cached.Fingerprint = fingerprint
 			a.Idempotency.Set(in.IdempotencyKey, cached)
 		}
+		a.inventoryChanged(created.ID)
 		return created, nil
 	}
 	if in.IdempotencyKey != "" && a.Idempotency != nil {
@@ -549,6 +560,7 @@ func (a *Adapter) Create(ctx context.Context, in CreateInput) (Session, error) {
 			cached.Fingerprint = fingerprint
 			a.Idempotency.Set(in.IdempotencyKey, cached)
 		}
+		a.inventoryChanged(created.ID)
 		return created, nil
 	}
 
@@ -845,6 +857,12 @@ func (a *Adapter) List(ctx context.Context) ([]Session, error) {
 			recoveredAgents[meta.RecoveredInto] = meta.AgentType
 		}
 	}
+	titles := sync.OnceValue(func() map[string]string {
+		if a.PaneTitles == nil {
+			return nil
+		}
+		return a.PaneTitles(ctx)
+	})
 	out := make([]Session, 0, len(live))
 	for _, sess := range live {
 		// Remote sessions share the local manager for lifecycle and terminal
@@ -863,6 +881,15 @@ func (a *Adapter) List(ctx context.Context) ([]Session, error) {
 			s.LaunchMode, s.ControlMode = string(p.LaunchMode), string(p.ControlMode)
 			s.NativeOwner, s.NativeTransport, s.ProviderVersion = p.NativeOwner, p.NativeTransport, p.ProviderVersion
 			s.NativeThreadID, s.LastVerifiedTurnID, s.ForkedFromNativeSession = p.NativeThreadID, p.LastVerifiedTurnID, p.ForkedFromNativeSession
+		}
+		if needsSessionTitle(s) {
+			title := ""
+			if sess.Backend == backend.Persistent {
+				title = titles()[s.ID]
+			}
+			if label := sessionTitle(title, provenance[s.ID].AgentType, recoveredAgents[s.ID]); label != "" {
+				s.DisplayLabel = label
+			}
 		}
 		if recoveredAgents[s.ID] == sessionstore.AgentClaude && a.claudeTrackingDegraded(ctx, sess, provenance[s.ID]) {
 			s.TrackingDegraded = true
@@ -1559,7 +1586,11 @@ func (a *Adapter) Delete(ctx context.Context, id string) error {
 	}
 	if !managed && a.ManagedCodex != nil {
 		if _, err := a.ManagedCodex.Get(ctx, id); err == nil {
-			return a.ManagedCodex.Delete(ctx, id)
+			err := a.ManagedCodex.Delete(ctx, id)
+			if err == nil {
+				a.inventoryChanged(id)
+			}
+			return err
 		}
 	}
 	receipt, replay, err := a.beginLifecycleReceipt(ctx, "delete", id, fromState, continuity.StateDeleted)
@@ -1739,6 +1770,7 @@ func (a *Adapter) ArchiveWithNote(ctx context.Context, id, note string) error {
 		// The terminal is stopped, so nothing uses the home's daemon any more.
 		// Reopen, unarchive and recovery start one again through Codex.
 		a.StopAgentDaemon(ctx, id)
+		a.inventoryChanged(id)
 	}
 	return a.finishLifecycleResult(ctx, receipt, operationErr, "archive")
 }
@@ -1806,6 +1838,7 @@ func (a *Adapter) Unarchive(ctx context.Context, id string) error {
 		opErr := fmt.Errorf("unarchive continuity catalog %q: %v: %w", sanitizeID(id), err, ErrInternal)
 		return a.finishLifecycleResult(ctx, receipt, opErr, "unarchive")
 	}
+	a.inventoryChanged(id)
 	return a.finishLifecycleResult(ctx, receipt, nil, "unarchive")
 }
 
@@ -1911,6 +1944,13 @@ type AgentRecovery struct {
 	Private     bool
 }
 
+// ResumeAtStartup uses the same source and conversation claims as a manual
+// resume. No HTTP caller can supply a startup interruption.
+func (a *Adapter) ResumeAtStartup(ctx context.Context, id string, interrupted time.Time) error {
+	_, err := a.Recover(ctx, RecoverInput{ID: id, startupInterruption: interrupted})
+	return err
+}
+
 func (a *Adapter) Recover(ctx context.Context, in RecoverInput) (res RecoverResult, err error) {
 	oldID := in.ID
 	if replay, ok, replayErr := a.replayRecoverReceipt(ctx, oldID); ok {
@@ -1943,6 +1983,10 @@ func (a *Adapter) Recover(ctx context.Context, in RecoverInput) (res RecoverResu
 		return RecoverResult{}, a.recordLifecycleFailure(ctx, "recover", oldID, continuity.StateRecoverable, continuity.StateLive, failure)
 	}
 	isCrashRecovery := old.Status == sessionstore.StatusAwaitingRecovery
+	if !in.startupInterruption.IsZero() && (!isCrashRecovery || !old.StartupResumeCandidate() ||
+		!old.OrphanedAt.Equal(in.startupInterruption) || a.Manager.RecoveryBackend(old.Backend) != backend.Persistent) {
+		return RecoverResult{}, recoveryRefusal("This pane is no longer eligible for automatic restart recovery.")
+	}
 	isArchived := !old.ArchivedAt.IsZero()
 	if !isCrashRecovery && !isArchived {
 		failure := fmt.Errorf("session %q is neither awaiting_recovery nor archived: %w", sanitizeID(oldID), ErrFailedPrecondition)
@@ -1958,6 +2002,31 @@ func (a *Adapter) Recover(ctx context.Context, in RecoverInput) (res RecoverResu
 	live, err := a.liveConversations(ctx, sourceRows)
 	if err != nil {
 		return RecoverResult{}, err
+	}
+	// Check the original pane before requiring a binary or saved transcript.
+	// Planning may take time, so check again before committing to a replacement.
+	tryAttach := func(live sessionstore.LiveConversations) (RecoverResult, bool, error) {
+		if !isCrashRecovery || isArchived || old.Backend != backend.Persistent || old.LaunchMode == sessionstore.LaunchModeCodexAppServer {
+			return RecoverResult{}, false, nil
+		}
+		if alreadyOpen(old, live) {
+			return RecoverResult{}, false, recoveryRefusal(conversationAlreadyOpen)
+		}
+		attached, err := a.Manager.ReattachInterrupted(ctx, a.Store, old)
+		if err != nil {
+			a.logger().Printf("recover[%s]: %v", oldID, err)
+			return RecoverResult{}, false, recoveryRefusal("Web Console could not verify or reconnect the original terminal. Retry to avoid starting a duplicate agent.")
+		}
+		if !attached {
+			return RecoverResult{}, false, nil
+		}
+		if a.Events != nil {
+			a.Events.Emit(events.SessionCreated, oldID, map[string]string{"backend": string(old.Backend), "recovered": "true", "reattached": "true"})
+		}
+		return RecoverResult{OldSessionID: oldID, NewSessionID: oldID, AgentType: string(old.AgentType)}, true, nil
+	}
+	if result, attached, attachErr := tryAttach(live); attached || attachErr != nil {
+		return result, attachErr
 	}
 	history := a.recoveryEvidence(ctx, sourceRows, live)
 	if isArchived {
@@ -2033,6 +2102,15 @@ func (a *Adapter) Recover(ctx context.Context, in RecoverInput) (res RecoverResu
 				return RecoverResult{}, recoveryRefusal(missingOpenCodeHistory)
 			}
 		}
+	}
+	if isCrashRecovery && !isArchived && old.Backend == backend.Persistent {
+		live, err = a.liveConversations(ctx, sourceRows)
+		if err != nil {
+			return RecoverResult{}, err
+		}
+	}
+	if result, attached, attachErr := tryAttach(live); attached || attachErr != nil {
+		return result, attachErr
 	}
 	fromState := continuity.StateRecoverable
 	if isArchived {

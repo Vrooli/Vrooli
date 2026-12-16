@@ -48,7 +48,7 @@ describe("AttentionInboxButton", () => {
     expect(screen.getByTestId("attention-inbox")).toHaveAttribute("data-control-variant", "ghost");
     expect(screen.getByTestId("attention-inbox")).not.toHaveClass("text-wc-accent");
     expect(screen.getByTestId("attention-inbox-badge")).toHaveTextContent("6");
-    expect(screen.getByTestId("attention-inbox-badge")).toHaveClass("bg-wc-accent");
+    expect(screen.getByTestId("attention-inbox-badge")).toHaveAttribute("data-rcl-notification-badge");
     // The shared test provider uses i18next's cimode, so it exposes the key;
     // locale catalog parity is checked separately by strings:check.
     expect(screen.getByRole("button", { name: "sessionAttention.queueBadgeAria" })).toBeInTheDocument();

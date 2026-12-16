@@ -132,3 +132,24 @@ func TestNativeHandoffUsesOwnedProviderCurrentOrigin(t *testing.T) {
 		t.Fatalf("blank tab handoff error = %v", err)
 	}
 }
+
+func TestBrowserHandoffRefusalRecovery(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		code   string
+		want   error
+	}{
+		{403, "native_target_refused", errBrowserRunUnavailable},
+		{403, "browser_target_run_binding_refused", errBrowserRunUnavailable},
+		{403, "browser_target_run_policy_refused", nil},
+		{503, "native_target_authority_unavailable", errBrowserAuthorityUnavailable},
+	} {
+		recorder := httptest.NewRecorder()
+		recorder.WriteHeader(tc.status)
+		_ = json.NewEncoder(recorder).Encode(map[string]string{"error": tc.code})
+		got := browserHandoffRefusal(recorder.Result())
+		if got == nil || (tc.want != nil && got != tc.want) || (tc.want == nil && (got == errBrowserRunUnavailable || got == errBrowserAuthorityUnavailable)) {
+			t.Errorf("%s: %v", tc.code, got)
+		}
+	}
+}

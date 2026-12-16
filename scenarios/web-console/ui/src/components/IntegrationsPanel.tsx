@@ -1,6 +1,6 @@
 // DOC: docs/internal/SEAMS.md#capability-registry-seam-api
 // DOC: docs/internal/SEAMS.md#connected-scenarios-registry-seam-api-ui
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useActionQuery, useActionMutation } from "../lib/actionQueries";
 import { ExternalLink } from "lucide-react";
@@ -22,11 +22,13 @@ import {
   type ManagedConnection,
 } from "../api/monetization";
 import { APIError } from "../lib/errors";
+import { INTEGRATION_ACCOUNT_KEY } from "../hooks/useBusinessAccountData";
+import { distributionPolicy } from "../lib/distribution";
 import { getAccessToken } from "../lib/auth";
 import { PrivateBrowserLaunch } from "../features/desktop/PrivateBrowserLaunch";
 import KeyControls from "./KeyControls";
 import PublicMCPChecks from "./PublicMCPChecks";
-import GoogleAccountSetup from "./GoogleAccountSetup";
+import GoogleAccountSetup, { readGoogleOAuthReturn, stripGoogleOAuthReturn } from "./GoogleAccountSetup";
 import OptionalDependencies from "./OptionalDependencies";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
@@ -37,6 +39,7 @@ import {
   type IntegrationStatus,
   type IntegrationsOverviewStrings,
 } from "@vrooli/react-component-library/IntegrationsOverview/1";
+import type { GoogleAccountReturn } from "@vrooli/react-component-library/GoogleAccountConnect/1";
 
 interface IntegrationsPanelProps {
   open: boolean;
@@ -292,6 +295,56 @@ const OVERVIEW_STRING_KEYS = [
   "statusUnknown", "featuresTitle", "featureUnavailable", "technicalDetails", "emptyGroup",
 ] as const satisfies readonly (keyof IntegrationsOverviewStrings & keyof typeof P.overview)[];
 
+function AccountRecommendations({ scope, capability }: { scope: number; capability: string }) {
+  const { t } = useTranslation();
+  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
+  const commercial = useActionQuery({
+    queryKey: [...INTEGRATION_ACCOUNT_KEY, scope, "offers", capability], gcTime: 0,
+    queryFn: ({ signal }) => getCommercialContext("integrations", capability, signal),
+    staleTime: 60_000,
+    retry: false,
+    meta: { operation: "integrations.commercial_context.get", context: { surface: "integrations" } },
+  });
+  const context = commercial.isSuccess && !commercial.data.stale ? commercial.data : null;
+  const [tick, setClock] = useState(0);
+  const now = Date.now();
+  const deadline = Date.parse(context?.stale_after ?? "");
+  const recommendations = (deadline > now ? context?.content ?? [] : []).filter(
+    (item) => isCommercialContentVisible(item, "integrations", now) && !dismissed.has(item.content_id),
+  );
+  const nextExpiry = Math.min(deadline, ...recommendations.map(item => Date.parse(item.expires_at)));
+  useEffect(() => {
+    if (!Number.isFinite(nextExpiry) || !recommendations.length) return;
+    const timer = window.setTimeout(() => { setClock(Date.now()); }, Math.min(nextExpiry - Date.now(), 2_147_483_647));
+    return () => { window.clearTimeout(timer); };
+  }, [nextExpiry, recommendations.length, tick]);
+  return recommendations.length > 0 ? (
+    <section data-testid="commercial-context" className="grid gap-3 rounded-lg border border-wc-default bg-wc-surface-raised p-4">
+      {recommendations.map((item) => {
+        const destination = safeCommercialDestination(item.cta_destination);
+        return (
+          <div key={item.content_id} className="grid gap-1">
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="m-0 text-sm font-semibold text-wc-text-primary">{item.title}</h3>
+              {item.dismissible && (
+                <Button type="button" size="sm" variant="ghost" onClick={() => { setDismissed((current) => new Set(current).add(item.content_id)); }}>
+                  {t(P.dismissRecommendation)}
+                </Button>
+              )}
+            </div>
+            <p className="m-0 text-sm text-wc-text-muted">{item.description}</p>
+            {destination && <a className="text-sm font-medium text-wc-accent hover:underline" href={destination}>{item.cta_label}</a>}
+          </div>
+        );
+      })}
+    </section>
+  ) : null;
+}
+
+// Each successful auth check creates a new read scope. Never put the bearer
+// itself in a query key, result, error context or dismissal identifier.
+let accountRead = 0;
+
 export default function IntegrationsPanel({ open, header }: IntegrationsPanelProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
@@ -314,30 +367,27 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
   // Resolve auth through the existing owner when the tab opens. This also
   // reacquires an in-memory-only web bearer after a full page reload.
   const webAuth = useActionQuery({
-    queryKey: ["web-access-token"], queryFn: getAccessToken,
+    queryKey: [...INTEGRATION_ACCOUNT_KEY, "auth"], gcTime: 0,
+    queryFn: async () => (await getAccessToken()) ? ++accountRead : null,
     enabled: open, staleTime: 0, retry: false,
     meta: { operation: "integrations.web_auth.get" },
   });
+  const scope = open && webAuth.isSuccess && !webAuth.isFetching ? webAuth.data : null;
   const subscription = useActionQuery({
-    queryKey: ["subscription-summary"], queryFn: getSubscriptionSummary,
-    enabled: open && Boolean(webAuth.data), staleTime: 30_000, retry: false,
+    queryKey: [...INTEGRATION_ACCOUNT_KEY, scope, "summary"], gcTime: 0, queryFn: getSubscriptionSummary,
+    enabled: Boolean(scope), staleTime: 30_000, retry: false,
     meta: { operation: "integrations.subscription_summary.get" },
   });
   const caps = useMemo(() => capabilities.data?.capabilities ?? [], [capabilities.data]);
   const commercialCapabilityId = caps.find((cap) => cap.status === "unavailable")?.id ?? "";
-  const commercial = useActionQuery({
-    queryKey: ["commercial-context", "integrations", commercialCapabilityId],
-    queryFn: () => getCommercialContext("integrations", commercialCapabilityId),
-    enabled: open && Boolean(webAuth.data),
-    staleTime: 60_000,
-    retry: false,
-    meta: { operation: "integrations.commercial_context.get", context: { surface: "integrations" } },
-  });
   const queryClient = useQueryClient();
   const [pendingId, setPendingId] = useState<string>();
   const [outcome, setOutcome] = useState<ActionOutcome>();
-  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
-  const [googleSetupOpen, setGoogleSetupOpen] = useState(false);
+  const [oauthReturn] = useState<GoogleAccountReturn | undefined>(() => readGoogleOAuthReturn());
+  const [googleSetupOpen, setGoogleSetupOpen] = useState(Boolean(oauthReturn));
+  useEffect(() => {
+    if (oauthReturn) stripGoogleOAuthReturn();
+  }, [oauthReturn]);
 
   const action = useActionMutation({
     mutationFn: (cap: CapabilityState) => {
@@ -372,12 +422,26 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
 
   const groups: IntegrationGroup[] = useMemo(() => {
     const accounts = connections.isError ? [] : (connections.data?.connections ?? []).map((connection) => accountItem(connection, t, locale));
+    const keyConnectors = connections.data?.key_connectors ?? [];
     const result: IntegrationGroup[] = [
       {
         id: "accounts",
         label: t(P.groups.accounts),
         items: accounts,
         width: "half",
+        footer: (
+          <div className="mt-2 grid gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" size="sm" onClick={() => { setGoogleSetupOpen(true); }}>
+                {t(P.googleSetup.connectGoogle)}
+              </Button>
+              <span className="text-xs text-wc-text-muted">Gmail · Google OAuth</span>
+            </div>
+            {open && !connections.isError && keyConnectors.length > 0 && (
+              <KeyControls connectors={keyConnectors} />
+            )}
+          </div>
+        ),
         emptyText: connections.isError
           ? (connections.error instanceof APIError && [401, 403].includes(connections.error.status) ? t(P.ownerRequired) : t(P.accountsUnavailable))
           : connections.isLoading ? t(P.accountsLoading) : t(P.accountsEmpty),
@@ -395,72 +459,47 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
     return result;
     // `run` closes over the mutation, which is stable for this render.
 
-  }, [connections.data, connections.error, connections.isError, connections.isLoading, t, locale, subscription.data, subscription.isError, subscription.isLoading]);
+  }, [connections.data, connections.error, connections.isError, connections.isLoading, open, t, locale, subscription.data, subscription.isError, subscription.isLoading]);
 
   const overviewStrings = useMemo(
     () => Object.fromEntries(OVERVIEW_STRING_KEYS.map((key) => [key, t(P.overview[key])])) as Partial<IntegrationsOverviewStrings>,
     [t],
   );
 
-  const recommendations = (commercial.data?.content ?? []).filter(
-    (item) => isCommercialContentVisible(item, "integrations") && !dismissed.has(item.content_id),
-  );
-  const notices = recommendations.length > 0 ? (
-    <section data-testid="commercial-context" className="grid gap-3 rounded-lg border border-wc-default bg-wc-surface-raised p-4">
-      {recommendations.map((item) => {
-        const destination = safeCommercialDestination(item.cta_destination);
-        return (
-          <div key={item.content_id} className="grid gap-1">
-            <div className="flex items-start justify-between gap-3">
-              <h3 className="m-0 text-sm font-semibold text-wc-text-primary">{item.title}</h3>
-              {item.dismissible && (
-                <Button type="button" size="sm" variant="ghost" onClick={() => { setDismissed((current) => new Set(current).add(item.content_id)); }}>
-                  {t(P.dismissRecommendation)}
-                </Button>
-              )}
-            </div>
-            <p className="m-0 text-sm text-wc-text-muted">{item.description}</p>
-            {destination && <a className="text-sm font-medium text-wc-accent hover:underline" href={destination}>{item.cta_label}</a>}
-          </div>
-        );
-      })}
-      {commercial.data?.stale && <p className="m-0 text-xs text-wc-text-faint">{t(P.staleCommercialContext)}</p>}
-    </section>
-  ) : null;
-
   return (
     <div data-testid="integrations-panel">
       <PrivateBrowserLaunch open={open} />
-      <OptionalDependencies open={open} />
-      {open && <PublicMCPChecks />}
-      <div className="mb-3 flex justify-end">
-        <Button type="button" size="sm" onClick={() => { setGoogleSetupOpen((value) => !value); }} aria-expanded={googleSetupOpen} aria-controls="google-account-setup">
-          {t(P.googleSetup.connectGoogle)}
-        </Button>
-      </div>
-      {open && !connections.isError && Boolean(connections.data?.key_connectors?.length) && <KeyControls connectors={connections.data?.key_connectors} />}
-      {googleSetupOpen && <GoogleAccountSetup onClose={() => { setGoogleSetupOpen(false); }} />}
-      <IntegrationsOverview
-        header={header}
-        groups={groups}
-        dependencies={caps}
-        decorateDependency={(dependency) => {
-          const cap = caps.find((item) => item.id === dependency.id);
-          return cap ? dependencyDetails(cap, pendingId, outcome?.capabilityId === cap.id ? outcome : undefined, run, t) : {};
-        }}
-        notices={notices}
-        checkedAt={capabilities.data?.timestamp}
-        loading={capabilities.isLoading}
-        error={capabilities.isError ? t(P.loadFailed, { message: capabilities.error.message }) : null}
-        refreshing={capabilities.isFetching || connections.isFetching}
-        onRefresh={() => {
-          void queryClient.invalidateQueries({ queryKey: ["capabilities"] });
-          void queryClient.invalidateQueries({ queryKey: ["integration-connections"] });
-          void queryClient.invalidateQueries({ queryKey: ["integration-mcp-checks"] });
-        }}
-        strings={overviewStrings}
-        locale={locale}
-      />
+      {googleSetupOpen ? (
+        <GoogleAccountSetup onClose={() => { setGoogleSetupOpen(false); }} oauthReturn={oauthReturn} />
+      ) : <>
+        <IntegrationsOverview
+          header={header}
+          groups={groups}
+          dependencies={caps}
+          decorateDependency={(dependency) => {
+            const cap = caps.find((item) => item.id === dependency.id);
+            return cap ? dependencyDetails(cap, pendingId, outcome?.capabilityId === cap.id ? outcome : undefined, run, t) : {};
+          }}
+          notices={scope && distributionPolicy.billing === "web"
+            ? <AccountRecommendations key={scope} scope={scope} capability={commercialCapabilityId} />
+            : null}
+          checkedAt={capabilities.data?.timestamp}
+          loading={capabilities.isLoading}
+          error={capabilities.isError ? t(P.loadFailed, { message: capabilities.error.message }) : null}
+          refreshing={capabilities.isFetching || connections.isFetching}
+          onRefresh={() => {
+            void queryClient.invalidateQueries({ queryKey: ["capabilities"] });
+            void queryClient.invalidateQueries({ queryKey: ["integration-connections"] });
+            void queryClient.invalidateQueries({ queryKey: ["integration-mcp-checks"] });
+          }}
+          strings={overviewStrings}
+          locale={locale}
+        />
+        <div className="mt-4 grid gap-3">
+          <OptionalDependencies open={open} />
+          {open && <PublicMCPChecks />}
+        </div>
+      </>}
     </div>
   );
 }

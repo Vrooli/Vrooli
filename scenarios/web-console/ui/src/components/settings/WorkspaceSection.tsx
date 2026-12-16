@@ -33,8 +33,6 @@ export default function WorkspaceSection() {
   const setKeepScreenAwake = useWorkspaceStore((state) => state.setKeepScreenAwake);
   const handedness = useWorkspaceStore((state) => state.handedness);
   const setHandedness = useWorkspaceStore((state) => state.setHandedness);
-  const adaptiveChrome = useWorkspaceStore((state) => state.adaptiveChrome);
-  const setAdaptiveChrome = useWorkspaceStore((state) => state.setAdaptiveChrome);
   const touchScrollSensitivity = useWorkspaceStore((state) => state.touchScrollSensitivity);
   const wheelScrollSensitivity = useWorkspaceStore((state) => state.wheelScrollSensitivity);
   const setTouchScrollSensitivity = useWorkspaceStore((state) => state.setTouchScrollSensitivity);
@@ -116,15 +114,6 @@ export default function WorkspaceSection() {
 
       </SettingsList.Group>
       <SettingsList.Group label={t("settings.workspaceSection.appearanceAndScrolling", { defaultValue: "Appearance & scrolling" })}>
-        <SettingsList.Row
-          label={t(strings.settings.workspaceSection.adaptiveChromeLabel)}
-          hint={t(strings.settings.workspaceSection.adaptiveChromeHint)} control="compact">{(
-            <SettingsToggle
-              testId="adaptive-chrome-toggle"
-              checked={adaptiveChrome}
-              onCheckedChange={setAdaptiveChrome}
-            />
-          )}</SettingsList.Row>
         <SettingsList.Row
           label="Touch scroll sensitivity"
           hint="Adjust finger and trackpad scrolling independently." control="wide">{(

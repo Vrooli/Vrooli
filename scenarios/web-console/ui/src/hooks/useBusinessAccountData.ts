@@ -4,11 +4,19 @@ import { getBusinessAccountUsage, getBusinessAccounts, type BusinessAccount } fr
 
 const BUSINESS_ACCOUNTS_KEY = ["business-accounts"] as const;
 const BUSINESS_ACCOUNT_USAGE_KEY = ["business-account-usage"] as const;
+export const INTEGRATION_ACCOUNT_KEY = ["integration-account"] as const;
 const NO_ACCOUNTS: BusinessAccount[] = [];
 
 /** Refresh account-scoped data after the linked subscription changes. */
 export async function invalidateBusinessAccountData(queryClient: QueryClient): Promise<void> {
+  // Even an initial read without cached data may belong to the old identity.
   await Promise.all([
+    queryClient.cancelQueries({ queryKey: INTEGRATION_ACCOUNT_KEY }),
+    queryClient.cancelQueries({ queryKey: BUSINESS_ACCOUNTS_KEY }),
+    queryClient.cancelQueries({ queryKey: BUSINESS_ACCOUNT_USAGE_KEY }),
+  ]);
+  await Promise.all([
+    queryClient.resetQueries({ queryKey: INTEGRATION_ACCOUNT_KEY }),
     queryClient.invalidateQueries({ queryKey: BUSINESS_ACCOUNTS_KEY }),
     queryClient.invalidateQueries({ queryKey: BUSINESS_ACCOUNT_USAGE_KEY }),
   ]);
@@ -16,6 +24,9 @@ export async function invalidateBusinessAccountData(queryClient: QueryClient): P
 
 /** Remove account-scoped data when the current identity signs out. */
 export function clearBusinessAccountData(queryClient: QueryClient): void {
+  // Removing a query alone leaves mounted observers displaying their last result.
+  queryClient.setQueriesData({ queryKey: [...INTEGRATION_ACCOUNT_KEY, "auth"] }, null);
+  queryClient.removeQueries({ queryKey: INTEGRATION_ACCOUNT_KEY });
   queryClient.removeQueries({ queryKey: BUSINESS_ACCOUNTS_KEY });
   queryClient.removeQueries({ queryKey: BUSINESS_ACCOUNT_USAGE_KEY });
 }

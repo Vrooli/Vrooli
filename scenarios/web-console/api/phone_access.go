@@ -9,9 +9,7 @@ import (
 	routesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/routes"
 	routesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/routes/routes_v1connect"
 	"io"
-	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -19,7 +17,6 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
-	"github.com/vrooli/api-core/identity"
 	configv1 "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/config"
 	configconnect "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/config/config_v1connect"
 	exposurev1 "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/exposure"
@@ -59,38 +56,8 @@ type phoneAccessResponse struct {
 	LeaseID     string `json:"leaseId,omitempty"`
 }
 
-// Authentication is established by Web Console's shared auth middleware. The
-// loopback peer check keeps this operator action on the local proxy boundary.
-func phoneAccessAuthorization(r *http.Request) (string, bool) {
-	principal, ok := identity.PrincipalFromContext(r.Context())
-	if !ok || !principal.IsHuman() || r.TLS != nil {
-		return "", false
-	}
-	remote, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil || net.ParseIP(remote) == nil || !net.ParseIP(remote).IsLoopback() {
-		return "", false
-	}
-	for _, header := range []string{"Forwarded", "Cf-Access-Jwt-Assertion", "CF-Connecting-IP", "X-Forwarded-For"} {
-		for _, value := range r.Header.Values(header) {
-			if header != "X-Forwarded-For" || !net.ParseIP(strings.TrimSpace(value)).IsLoopback() {
-				return "", false
-			}
-		}
-	}
-	if origin := r.Header.Get("Origin"); origin != "" {
-		u, err := url.Parse(origin)
-		if err != nil || (u.Hostname() != "localhost" && !net.ParseIP(u.Hostname()).IsLoopback()) {
-			return "", false
-		}
-	}
-	if strings.TrimSpace(principal.Subject) == "" {
-		return "", false
-	}
-	return principal.Subject, true
-}
-
 func (s *Server) phoneAccessHandler(w http.ResponseWriter, r *http.Request) {
-	subject, ok := phoneAccessAuthorization(r)
+	subject, ok := localOperator(r)
 	if !ok {
 		http.Error(w, "local protected access required", http.StatusUnauthorized)
 		return

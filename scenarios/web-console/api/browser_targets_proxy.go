@@ -127,7 +127,14 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		}
 		decision, err := p.authorizeHandoff(r.Context(), targetID, selection)
 		if err != nil {
-			if errors.Is(err, errNativeBrowserNeedsOrigin) {
+			switch {
+			case errors.Is(err, errBrowserAuthorityUnavailable):
+				writeTargetProxyFailure(w, r, operation, "dependency_unavailable", "Could not check browser sharing. Try again shortly.", err)
+				return
+			case errors.Is(err, errBrowserRunUnavailable):
+				writeTargetProxyError(w, r, operation, "browser_handoff_requires_turn", "This conversation needs an authorized turn to control the browser")
+				return
+			case errors.Is(err, errNativeBrowserNeedsOrigin):
 				writeTargetProxyError(w, r, operation, "browser_handoff_requires_origin", "Browser handoff requires a browser origin")
 				return
 			}

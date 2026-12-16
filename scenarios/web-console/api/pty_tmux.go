@@ -27,6 +27,7 @@ import (
 	"web-console/session"
 
 	creackpty "github.com/creack/pty/v2"
+	"github.com/google/uuid"
 	platform "github.com/vrooli/platform-go"
 )
 
@@ -57,11 +58,11 @@ const tmuxSessionPrefix = "wc-"
 // default tmux server, giving us full lifecycle control.
 const defaultTmuxSocket = "wc"
 
-// tmuxScopeName is the systemd scope unit name used to isolate the tmux server
+// tmuxScopePrefix identifies the systemd scopes that isolate the tmux server
 // from the parent service's cgroup. Without this, the tmux server inherits
 // the API's cgroup (e.g., vrooli-autoheal.service), and gets killed when that
 // service restarts.
-const defaultTmuxScopeName = "wc-tmux-server"
+const tmuxScopePrefix = "wc-tmux-server"
 
 // tmuxPTY implements the PTY interface using a tmux session as the backing process.
 // The shell runs inside a detached tmux session; I/O is streamed via
@@ -540,9 +541,6 @@ func resolveTmuxSocket() string {
 	return path
 }
 
-// resolveTmuxScopeName returns the systemd scope name used when booting the
-// tmux server. Tests may override this to avoid colliding with the live app's
-// scope unit while still exercising the real tmux path.
 // tmuxContainedSpec is the console's tmux server born under the agent slice:
 // the same ceiling every coding-agent session carries, applied through the
 // platform-go seam the launcher uses, so a console shell cannot take the host
@@ -576,7 +574,10 @@ func resolveTmuxScopeName() string {
 	if scope := strings.TrimSpace(os.Getenv("WC_TMUX_SCOPE_NAME")); scope != "" {
 		return scope
 	}
-	return defaultTmuxScopeName
+	// systemd retains failed transient units. Reusing their names forces
+	// the fallback path to start tmux in the API cgroup, where the next
+	// restart kills every pane. The socket remains stable across launches.
+	return tmuxScopePrefix + "-" + uuid.NewString()
 }
 
 // tmuxCmd builds a tmux command that uses the dedicated web-console socket.
@@ -623,8 +624,8 @@ func tmuxPTYFactory(spec pty.LaunchSpec) (pty.PTY, error) {
 	// instead of inheriting the parent's cgroup (e.g., vrooli-autoheal.service).
 	// This is critical: without it, a service restart kills the tmux server.
 	//
-	// Subsequent calls reuse the running server. A second systemd-run with
-	// the same scope name would fail and slow down each recovered pane.
+	// Subsequent calls reuse the running server. Avoid creating a transient
+	// systemd scope for every recovered pane.
 	//
 	// Setpgid isolates the child from the API's process group so that
 	// lifecycle SIGTERM (kill -TERM -$pgid) doesn't kill tmux processes.
@@ -1177,4 +1178,29 @@ func parseTmuxSessionNames(out []byte) []string {
 
 func tmuxPaneCurrentCommand(ctx context.Context, id string) ([]byte, error) {
 	return tmuxCmdContext(ctx, "display-message", "-t", tmuxSessionPrefix+id, "-p", "#{pane_current_command}").Output()
+}
+
+// list-sessions projects the active pane once per session. Treat titles
+// as optional so an unavailable tmux server cannot break the session list.
+func tmuxPaneTitles(ctx context.Context) map[string]string {
+	ctx, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
+	defer cancel()
+	cmd := tmuxCmdContext(ctx, "list-sessions", "-F", "#{session_name}\t#{host}\t#{pane_title}")
+	_ = platform.ConfigureCommand(cmd, platform.ProcessOptions{Detached: true})
+	out, err := cmd.Output()
+	if err != nil {
+		return nil
+	}
+	titles := make(map[string]string)
+	for _, line := range strings.Split(strings.TrimSuffix(string(out), "\n"), "\n") {
+		name, rest, ok := strings.Cut(line, "\t")
+		host, title, found := strings.Cut(rest, "\t")
+		if !ok || !found {
+			return nil
+		}
+		if id, managed := strings.CutPrefix(name, tmuxSessionPrefix); managed && title != host {
+			titles[id] = title
+		}
+	}
+	return titles
 }

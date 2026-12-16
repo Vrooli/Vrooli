@@ -1,3 +1,5 @@
+import { distributionPolicy, policyFor } from "../lib/distribution";
+import { LimitKind, RouteKind } from "@vrooli/proto-types/web-console/v1/modelselection/model_selection_pb";
 import { renderWithProviders as render } from "../test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, fireEvent, waitFor, within } from "@testing-library/react";
@@ -67,10 +69,17 @@ const chooseSelect = (testId: string, value: string) => { fireEvent.change(nativ
 const roleChoice = (over: Record<string, unknown>) => ({ displayName: typeof over.model === "string" ? over.model : "", model: "", source: "", sourceLabel: "", provider: "", launchModel: "", effort: "", isDefault: false, contextWindowTokens: 0n, contextLimitTokens: [], metered: false, ...over });
 const policyOf = (over: Record<string, unknown>) => ({ sourceConfigurationSupported: true, operatorCommand: "", commandLiteral: false, policyStatus: "ready", availability: "unknown", runner: "opencode", role: "code.default", modelFlag: "-m", provenance: "resource-owned policy", observedAt: "2026-10-30", detail: "", policyDigest: "digest", catalogStale: false, choices: [], ...over });
 const openrouter = roleChoice({ model: "openrouter/example/model", source: "openrouter", sourceLabel: "OpenRouter", provider: "openrouter", launchModel: "openrouter/example/model", isDefault: true });
-const credits = roleChoice({ model: "coding", source: "vrooli-credits", sourceLabel: "Vrooli credits", provider: "vrooli", launchModel: "vrooli/coding" });
+const credits = roleChoice({ routeKind: RouteKind.VROOLI_CREDITS, metered: true,
+  applicableLimit: { kind: LimitKind.SELECTABLE_CREDITS_CAP, maxValue: 5000n, defaultValue: 5000n, options: [1000n, 5000n] },
+  model: "coding", source: "vrooli-credits", sourceLabel: "Vrooli credits", provider: "vrooli", launchModel: "vrooli/coding" });
+const renderOptions = (ui: Parameters<typeof render>[0]) => {
+  const result = render(ui);
+  fireEvent.click(screen.getByTestId("launcher-options"));
+  return result;
+};
 const renderAgentMode = (ui: Parameters<typeof render>[0]) => {
   const result = render(ui);
-  fireEvent.click(screen.getByTestId("launcher-mode-agent"));
+  fireEvent.click(screen.getByTestId("launcher-open-agent"));
   return result;
 };
 /** Manage, then one harness's page. */
@@ -103,13 +112,13 @@ describe("TerminalLauncher", () => {
       { agentId: "codex", label: "Review", command: "codex --profile review" },
     ];
     const launcher = (entries: ShortcutEntry[]) => <TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={entries} />;
-    const { rerender } = renderAgentMode(launcher(shortcuts));
+    const { rerender } = renderOptions(launcher(shortcuts));
     const submit = screen.getByTestId("launcher-submit-selection");
-    await waitFor(() => expect(submit).toBeEnabled());
+    await waitFor(() => { expect(submit).toBeEnabled(); });
     expect(nativeSelect("launcher-agent-shortcut").value).toBe("0");
     chooseSelect("launcher-agent-shortcut", "1");
     expect(submit).toBeDisabled();
-    await waitFor(() => expect(submit).toBeEnabled());
+    await waitFor(() => { expect(submit).toBeEnabled(); });
     expect(modelSelectionClient.getRoleModelChoices).toHaveBeenLastCalledWith(
       expect.objectContaining({ agentId: "codex", launchCommand: "codex --profile review" }), expect.anything());
     rerender(launcher(shortcuts.map((entry) => ({ ...entry }))));
@@ -118,7 +127,7 @@ describe("TerminalLauncher", () => {
     expect(onLaunch).toHaveBeenCalledWith(expect.objectContaining({ command: "codex --profile review" }));
     rerender(launcher(shortcuts.slice(0, 1)));
     expect(screen.queryByTestId("launcher-agent-shortcut")).toBeNull();
-    await waitFor(() => expect(submit).toBeEnabled());
+    await waitFor(() => { expect(submit).toBeEnabled(); });
     fireEvent.click(submit);
     expect(onLaunch).toHaveBeenLastCalledWith(expect.objectContaining({ command: "codex" }));
   });
@@ -130,11 +139,11 @@ describe("TerminalLauncher", () => {
     expect(container.innerHTML).toBe("");
   });
 
-  it("renders the drawer titled 'New session' when open", () => {
+  it("renders the session home when open", () => {
     render(
       <TerminalLauncher open={true} onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} />,
     );
-    expect(screen.getByText(strings.terminalLauncher.newSession)).toBeTruthy();
+    expect(screen.getByRole("heading")).toBeTruthy();
     expect(screen.getByTestId("terminal-launcher")).toBeTruthy();
   });
 
@@ -144,8 +153,8 @@ describe("TerminalLauncher", () => {
     );
     fireEvent.click(screen.getByTestId("launcher-mode-shell"));
     expect(screen.getByTestId("launcher-shell-hint")).toHaveTextContent(strings.terminalLauncher.shellHint);
-    expect(screen.getByTestId("launcher-submit-selection")).toHaveTextContent(strings.terminalLauncher.launch);
-    expect(screen.getByRole("group", { name: strings.terminalLauncher.launchSelectedShell })).toBeInTheDocument();
+    expect(screen.getByTestId("launcher-submit-selection")).toHaveTextContent("launcher.startSession");
+    expect(screen.getByTestId("launcher-submit-selection")).toBeInTheDocument();
   });
 
   it("opens with the requested machine selected", () => {
@@ -160,6 +169,7 @@ describe("TerminalLauncher", () => {
       />,
     );
 
+    fireEvent.click(screen.getByTestId("launcher-options"));
     expect(screen.getByTestId("launcher-machine-picker")).toHaveAttribute("aria-label", "launcher.machine: Remote machine");
   });
 
@@ -193,7 +203,7 @@ describe("TerminalLauncher", () => {
     renderAgentMode(
       <TerminalLauncher open={true} onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} />,
     );
-    expect(screen.getByText("Claude Code")).toBeTruthy();
+    expect(screen.getByTestId("launcher-agent-claude-code")).toBeTruthy();
     expect(screen.getByText("Codex")).toBeTruthy();
     expect(screen.getByTestId("launcher-agent-claude-code")).toHaveAttribute("title", testShortcuts[0]?.command);
   });
@@ -206,7 +216,7 @@ describe("TerminalLauncher", () => {
     fireEvent.click(screen.getByTestId("launcher-agent-claude-code"));
     expect(onLaunch).not.toHaveBeenCalled();
     expect(screen.getByTestId("launcher-agent-claude-code")).toHaveAttribute("aria-checked", "true");
-    await waitFor(() => { expect(modelSelectionClient.getRoleModelChoices).toHaveBeenCalledWith({ agentId: "claude", targetId: "local", launchCommand: testShortcuts[0]?.command, businessAccountId: "" }, { signal: expect.any(AbortSignal) }); });
+    await waitFor(() => { expect(modelSelectionClient.getRoleModelChoices).toHaveBeenCalledWith({ agentId: "claude", targetId: "local", launchCommand: testShortcuts[0]?.command, businessAccountId: "" }, { signal: expect.any(AbortSignal) as unknown }); });
     fireEvent.click(screen.getByTestId("launcher-submit-selection"));
     expect(onLaunch).toHaveBeenCalledWith(
       expect.objectContaining({ command: "vrooli agent launch --runner claude --arg=--dangerously-skip-permissions" }),
@@ -215,14 +225,14 @@ describe("TerminalLauncher", () => {
 
   it("shows the selected agent's policy-backed source and model and submits that exact choice", async () => {
     modelSelectionClient.getRoleModelChoices.mockResolvedValue(policyOf({ choices: [openrouter, roleChoice({ model: "gemma4:12b", source: "ollama", sourceLabel: "Local Ollama", provider: "ollama", launchModel: "ollama/gemma4:12b" })] }) as never);
-    renderAgentMode(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={[{ label: "OpenCode", command: "opencode", agentId: "opencode" }]} />);
+    renderOptions(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={[{ label: "OpenCode", command: "opencode", agentId: "opencode" }]} />);
     await screen.findByTestId("launcher-model-source");
     fireEvent.click(screen.getByTestId("launcher-submit-selection"));
     expect(onLaunch).toHaveBeenLastCalledWith(expect.objectContaining({ command: "opencode" }));
     chooseSelect("launcher-model-source", "ollama");
     expect(within(nativeSelect("launcher-model-choice")).getAllByRole("option", { hidden: true })[0]).toHaveTextContent("gemma4:12b");
     fireEvent.click(screen.getByTestId("launcher-submit-selection"));
-    expect(onLaunch).toHaveBeenLastCalledWith(expect.objectContaining({ command: "opencode", agentLaunch: expect.objectContaining({ agent_id: "opencode", model: "gemma4:12b", provider: "ollama" }) }));
+    expect(onLaunch).toHaveBeenLastCalledWith(expect.objectContaining({ command: "opencode", agentLaunch: expect.objectContaining({ agent_id: "opencode", model: "gemma4:12b", provider: "ollama" }) as unknown }));
   });
 
   it("refreshes a stale local model catalog automatically when the agent is selected", async () => {
@@ -243,7 +253,7 @@ describe("TerminalLauncher", () => {
         expect.anything(),
       );
     });
-    await waitFor(() => expect(modelSelectionClient.getRoleModelChoices.mock.calls.length).toBeGreaterThan(1));
+    await waitFor(() => { expect(modelSelectionClient.getRoleModelChoices.mock.calls.length).toBeGreaterThan(1); });
     expect(screen.queryByTestId("launcher-catalog-stale")).not.toBeInTheDocument();
   });
 
@@ -254,7 +264,7 @@ describe("TerminalLauncher", () => {
     ] });
     getBusinessAccountUsage.mockImplementation((accountId) => Promise.resolve({ business_account_id: accountId, billing_period: "2026-10", tier: "pro", limits: { ai_credits: 1000 }, usage: { ai_credits: 100 }, reserved: { ai_credits: 10 }, remaining: { ai_credits: 890 }, display_credits: { ai_credits: 0.00089 } }));
     modelSelectionClient.getRoleModelChoices.mockResolvedValue(policyOf({ choices: [openrouter, credits] }) as never);
-    renderAgentMode(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={[{ label: "OpenCode", command: "opencode", agentId: "opencode" }]} />);
+    renderOptions(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={[{ label: "OpenCode", command: "opencode", agentId: "opencode" }]} />);
     await screen.findByTestId("launcher-model-source");
     chooseSelect("launcher-model-source", "vrooli-credits");
     await screen.findByTestId("launcher-business-account");
@@ -264,9 +274,11 @@ describe("TerminalLauncher", () => {
     await waitFor(() => { expect(getBusinessAccountUsage).toHaveBeenLastCalledWith("acct-two"); });
     await screen.findByTestId("launcher-business-account-usage");
     fireEvent.click(screen.getByTestId("launcher-submit-selection"));
+    expect(onLaunch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "launcher.startPaidSession" }));
     expect(onLaunch).toHaveBeenCalledWith(expect.objectContaining({
       command: "opencode",
-      agentLaunch: expect.objectContaining({ model: "coding", provider: "vrooli-credits" }),
+      agentLaunch: expect.objectContaining({ model: "coding", provider: "vrooli-credits" }) as unknown,
       businessAccountId: "acct-two",
     }));
   });
@@ -277,7 +289,7 @@ describe("TerminalLauncher", () => {
     ] });
     getBusinessAccountUsage.mockRejectedValueOnce(new Error("offline"));
     modelSelectionClient.getRoleModelChoices.mockResolvedValue(policyOf({ choices: [openrouter, credits] }) as never);
-    renderAgentMode(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={[{ label: "OpenCode", command: "opencode", agentId: "opencode" }]} />);
+    renderOptions(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={[{ label: "OpenCode", command: "opencode", agentId: "opencode" }]} />);
     await screen.findByTestId("launcher-model-source");
     chooseSelect("launcher-model-source", "vrooli-credits");
     await screen.findByTestId("launcher-business-account-usage-error");
@@ -291,13 +303,33 @@ describe("TerminalLauncher", () => {
     ] });
     getBusinessAccountUsage.mockResolvedValueOnce({ business_account_id: "acct-empty", billing_period: "2026-10", tier: "pro", limits: { ai_credits: 1000 }, usage: { ai_credits: 1000 }, reserved: { ai_credits: 0 }, remaining: { ai_credits: 0 }, display_credits: { ai_credits: 0 } });
     modelSelectionClient.getRoleModelChoices.mockResolvedValue(policyOf({ choices: [openrouter, credits] }) as never);
-    renderAgentMode(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={[{ label: "OpenCode", command: "opencode", agentId: "opencode" }]} />);
+    renderOptions(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={[{ label: "OpenCode", command: "opencode", agentId: "opencode" }]} />);
     await screen.findByTestId("launcher-model-source");
     chooseSelect("launcher-model-source", "vrooli-credits");
     await screen.findByTestId("launcher-business-account-usage");
     expect(screen.getByTestId("launcher-submit-selection")).toBeDisabled();
     expect(onLaunch).not.toHaveBeenCalled();
   });
+
+  it.each(["web", "direct", "apple-store", "google-play", "microsoft-store", "unknown"])(
+    "respects %s billing in the launcher when no account is eligible", async channel => {
+      const previous = { ...distributionPolicy };
+      Object.assign(distributionPolicy, policyFor(channel));
+      try {
+        getBusinessAccounts.mockResolvedValue({ accounts: [] });
+        modelSelectionClient.getRoleModelChoices.mockResolvedValue(policyOf({ choices: [openrouter, credits] }) as never);
+        renderOptions(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={[{ label: "OpenCode", command: "opencode", agentId: "opencode" }]} />);
+        await screen.findByTestId("launcher-model-source");
+        chooseSelect("launcher-model-source", "vrooli-credits");
+        await screen.findByTestId("launcher-business-account-empty");
+        expect(screen.getByTestId("launcher-submit-selection")).toBeDisabled();
+        expect(onLaunch).not.toHaveBeenCalled();
+        expect(Boolean(screen.queryByTestId("launcher-business-account-upgrade"))).toBe(["web", "direct"].includes(channel));
+      } finally {
+        Object.assign(distributionPolicy, previous);
+      }
+    },
+  );
 
   it("keeps the command draft while the operator looks at another session type", () => {
     render(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} />);
@@ -369,39 +401,31 @@ describe("TerminalLauncher", () => {
     expect(input).not.toHaveClass("ps-7");
   });
 
-  it("dismisses on a completed backdrop click", () => {
-    render(
-      <TerminalLauncher open={true} onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} />,
-    );
-    const panel = screen.getByTestId("terminal-launcher");
-    fireEvent.click(panel);
-    expect(onClose).not.toHaveBeenCalled();
-    const backdrop = screen.getByTestId("terminal-launcher.backdrop");
-    // Keep the backdrop mounted during the press so the tap cannot click through.
+  it("dismisses Options on a completed backdrop click while leaving home open", async () => {
+    renderOptions(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} />);
+    const backdrop = screen.getByTestId("launcher-details.backdrop");
     fireEvent.pointerDown(backdrop);
-    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByTestId("launcher-details")).toBeVisible();
     fireEvent.click(backdrop);
-    expect(onClose).toHaveBeenCalledOnce();
+    await waitFor(() => { expect(screen.queryByTestId("launcher-details")).toBeNull(); });
+    expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("closes on Escape (dialog semantics via DrawerShell)", () => {
-    render(
-      <TerminalLauncher open={true} onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} />,
-    );
-    const panel = screen.getByTestId("terminal-launcher");
-    expect(panel.getAttribute("role")).toBe("dialog");
-    expect(panel.getAttribute("aria-modal")).toBe("true");
+  it("returns to the home page when Escape dismisses Options", async () => {
+    renderOptions(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} />);
+    expect(screen.getByTestId("launcher-details")).toHaveAttribute("aria-modal", "true");
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(onClose).toHaveBeenCalledOnce();
+    await waitFor(() => { expect(screen.queryByTestId("launcher-details")).toBeNull(); });
+    expect(screen.getByTestId("terminal-launcher")).toBeVisible();
   });
 
   it("traps focus inside the launcher, cycling through its option controls", () => {
-    renderAgentMode(
+    renderOptions(
       <TerminalLauncher open={true} onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} />,
     );
     // Expand session options so the selects are in the tab order.
     fireEvent.click(screen.getByTestId("launcher-options-toggle"));
-    const panel = screen.getByTestId("terminal-launcher");
+    const panel = screen.getByTestId("launcher-details");
     const timeoutSelect = screen.getByTestId("launcher-timeout-select");
     timeoutSelect.focus();
     fireEvent.keyDown(panel, { key: "Tab" });
@@ -411,7 +435,7 @@ describe("TerminalLauncher", () => {
   });
 
   it("shows 'Creating session...' when isCreating is true", () => {
-    renderAgentMode(
+    renderOptions(
       <TerminalLauncher open={true} onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} isCreating />,
     );
     expect(screen.getByTestId("launcher-submit-selection")).toHaveTextContent(strings.terminalLauncher.creating);
@@ -433,7 +457,7 @@ describe("TerminalLauncher", () => {
       ],
     });
 
-    renderAgentMode(
+    renderOptions(
       <TerminalLauncher open={true} onClose={onClose} onLaunch={onLaunch} />,
     );
     await waitFor(() => { expect(shortcutsClient.getAgentPreferences).toHaveBeenCalled(); });
@@ -446,7 +470,7 @@ describe("TerminalLauncher", () => {
   it("keeps one pending profile across mode switches and clears old commands on reopen", async () => {
     let finish!: () => void;
     shortcutsClient.getEffective.mockImplementationOnce(() => new Promise((resolve) => {
-      finish = () => resolve({ profileId: "ws-1", shortcuts: [{ label: "Workspace shell", command: "pwd" }] });
+      finish = () => { resolve({ profileId: "ws-1", shortcuts: [{ label: "Workspace shell", command: "pwd" }] }); };
     }));
     const drawer = (open: boolean) => <TerminalLauncher open={open} onClose={onClose} onLaunch={onLaunch} />;
     const { rerender } = render(drawer(true));
@@ -473,7 +497,7 @@ describe("TerminalLauncher", () => {
       <TerminalLauncher open={true} onClose={onClose} onLaunch={onLaunch} />,
     );
 
-    expect(await screen.findByText("Claude Code")).toBeTruthy();
+    expect(await screen.findByTestId("launcher-agent-claude-code")).toBeTruthy();
     expect(screen.getByText("Codex")).toBeTruthy();
   });
 
@@ -520,6 +544,7 @@ describe("TerminalLauncher", () => {
     expect(screen.queryByTestId("launcher-target-catalog-state")).toBeNull();
     expect(screen.queryByTestId("launcher-target-refresh")).toBeNull();
 
+    fireEvent.click(screen.getByTestId("launcher-options"));
     fireEvent.click(screen.getByTestId("launcher-machine-picker"));
     expect(screen.getByTestId("launcher-target-catalog-state")).toHaveTextContent(strings.terminalLauncher.unconfigured);
     fireEvent.click(screen.getByTestId("launcher-target-refresh"));
@@ -531,6 +556,7 @@ describe("TerminalLauncher", () => {
   it("offers linking and managing machines from inside the machine menu", () => {
     const onOpenMachines = vi.fn();
     render(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} onOpenMachines={onOpenMachines} />);
+    fireEvent.click(screen.getByTestId("launcher-options"));
     fireEvent.click(screen.getByTestId("launcher-machine-picker"));
     expect(screen.getByTestId("launcher-machine-link")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("launcher-machine-manage"));
@@ -550,6 +576,7 @@ describe("TerminalLauncher", () => {
       />,
     );
 
+    fireEvent.click(screen.getByTestId("launcher-options"));
     expect(screen.getByTestId("launcher-target-loading")).toBeInTheDocument();
     // While the fleet is loading there is no trigger to open, so the refresh
     // control inside the menu is unreachable rather than merely disabled.
@@ -569,7 +596,7 @@ describe("TerminalLauncher", () => {
   // One that appeared sometimes would be one the operator never learns to
   // look for.
   it("states its destination on every open, including with no pending group", () => {
-    renderAgentMode(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} groups={groups} />);
+    renderOptions(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} groups={groups} />);
     const destination = screen.getByTestId("launcher-destination");
     expect(destination).toBeInTheDocument();
     // The card states the destination on its face, without being opened.
@@ -578,7 +605,7 @@ describe("TerminalLauncher", () => {
   });
 
   it("names the group it was opened from", () => {
-    renderAgentMode(
+    renderOptions(
       <TerminalLauncher
         open
         onClose={onClose}
@@ -599,7 +626,7 @@ describe("TerminalLauncher", () => {
   // The card is a door to the shared overlay, not a control of its own: the
   // same surface opens from the session menu.
   it("opens the shared group overlay when the destination card is pressed", () => {
-    renderAgentMode(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} groups={groups} />);
+    renderOptions(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} groups={groups} />);
     expect(screen.queryByTestId("group-assign-picker")).toBeNull();
     fireEvent.click(screen.getByTestId("launcher-destination-trigger"));
     expect(screen.getByTestId("group-assign-picker")).toBeInTheDocument();
@@ -609,7 +636,7 @@ describe("TerminalLauncher", () => {
 
   it("reports a destination change to its caller", () => {
     const onDestinationChange = vi.fn();
-    renderAgentMode(
+    renderOptions(
       <TerminalLauncher
         open
         onClose={onClose}
@@ -630,7 +657,7 @@ describe("TerminalLauncher", () => {
   it("creates a group by typing a name that matches none", async () => {
     const onCreateGroup = vi.fn().mockResolvedValue("g3");
     const onDestinationChange = vi.fn();
-    renderAgentMode(
+    renderOptions(
       <TerminalLauncher
         open
         onClose={onClose}
@@ -654,7 +681,7 @@ describe("TerminalLauncher", () => {
 
   // Styling used to be applied silently after the session existed.
   it("names the appearance the session will receive", () => {
-    renderAgentMode(
+    renderOptions(
       <TerminalLauncher
         open
         onClose={onClose}
@@ -673,7 +700,7 @@ describe("TerminalLauncher", () => {
   });
 
   it("says the colour comes from the group once a destination is chosen", () => {
-    renderAgentMode(
+    renderOptions(
       <TerminalLauncher
         open
         onClose={onClose}
@@ -758,6 +785,7 @@ describe("TerminalLauncher", () => {
       ],
     };
     render(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={[]} initialTarget={target} availableTargets={[target]} />);
+    fireEvent.click(screen.getByTestId("launcher-options"));
     const trigger = screen.getByTestId("launcher-machine-picker");
     expect(trigger).toHaveTextContent("matt-macbook-pro");
     fireEvent.click(trigger);
@@ -783,6 +811,7 @@ describe("TerminalLauncher", () => {
       ],
     };
     render(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={[]} initialTarget={target} availableTargets={[target]} />);
+    fireEvent.click(screen.getByTestId("launcher-options"));
     fireEvent.click(screen.getByTestId("launcher-machine-picker"));
     const option = screen.getByRole("option", { name: /matt-macbook-pro/ });
     // The stub translator returns keys, so the assertion is that the missing
@@ -909,7 +938,7 @@ describe("TerminalLauncher", () => {
     const target = missingCodexTarget();
     render(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} availableTargets={[target]}
       onInstallCapability={vi.fn().mockResolvedValue({ status: "not_applicable", message: "no darwin/arm64 build published" })} />);
-    fireEvent.click(screen.getByTestId("launcher-mode-agent"));
+    fireEvent.click(screen.getByTestId("launcher-open-agent"));
 
     openDetail("codex");
     fireEvent.click(screen.getByTestId("launcher-agent-install-codex"));
@@ -925,7 +954,7 @@ describe("TerminalLauncher", () => {
     const onInstallCapability = vi.fn().mockResolvedValue({ status: "unconfirmed" });
     const target = missingCodexTarget();
     render(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} availableTargets={[target]} onInstallCapability={onInstallCapability} />);
-    fireEvent.click(screen.getByTestId("launcher-mode-agent"));
+    fireEvent.click(screen.getByTestId("launcher-open-agent"));
 
     openDetail("codex");
     fireEvent.click(screen.getByTestId("launcher-agent-install-codex"));
@@ -957,7 +986,7 @@ describe("TerminalLauncher", () => {
       ],
     };
     render(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} availableTargets={[target]} />);
-    fireEvent.click(screen.getByTestId("launcher-mode-agent"));
+    fireEvent.click(screen.getByTestId("launcher-open-agent"));
 
     await waitFor(() => { expect(shortcutsClient.getAgentPreferences).toHaveBeenCalled(); });
     fireEvent.click(screen.getByTestId("launcher-manage-agents"));
@@ -978,7 +1007,7 @@ describe("TerminalLauncher", () => {
     shortcutsClient.updateAgentPreferences.mockResolvedValueOnce({ preferences: { profileId: "ws-1", profileInstance: "instance-1", revision: 1n, orderedAgentIds: [], hiddenAgentIds: ["codex"], orderMode: "custom", lastLaunchedAt: {} } } as never);
     const target: TerminalTarget = { id: "local", kind: "local", label: "This machine", available: true, readiness: [{ key: "capability:codex", label: "Codex", passed: true, detail: "", state: "ready" }] };
     render(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} availableTargets={[target]} />);
-    fireEvent.click(screen.getByTestId("launcher-mode-agent"));
+    fireEvent.click(screen.getByTestId("launcher-open-agent"));
     await waitFor(() => { expect(shortcutsClient.getAgentPreferences).toHaveBeenCalled(); });
     fireEvent.click(screen.getByTestId("launcher-manage-agents"));
     const hide = await screen.findByTestId("launcher-agent-visibility-codex");
@@ -997,7 +1026,7 @@ describe("TerminalLauncher", () => {
   // list itself owns that list, so the dialog must not offer to rewrite it.
   it("offers no reorder when the shortcut list comes from a prop", () => {
     render(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} />);
-    fireEvent.click(screen.getByTestId("launcher-mode-agent"));
+    fireEvent.click(screen.getByTestId("launcher-open-agent"));
     fireEvent.click(screen.getByTestId("launcher-manage-agents"));
     expect(screen.queryByTestId("launcher-agent-grip-claude")).not.toBeInTheDocument();
   });
@@ -1005,6 +1034,7 @@ describe("TerminalLauncher", () => {
   it("renders no full-width target card", () => {
     render(<TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} />);
     expect(screen.queryByTestId("launcher-target-card-local")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("launcher-options"));
     expect(screen.getByTestId("launcher-machine-picker")).toBeInTheDocument();
   });
 });

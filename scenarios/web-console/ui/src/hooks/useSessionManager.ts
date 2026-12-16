@@ -1,12 +1,13 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { logActionFailure, type ErrorInfo } from "../lib/errors";
-import { getWorkspaceLayout, updateWorkspacePane } from "../api/workspace";
-import { roleFromDTO } from "./useRoleActions";
+import { getWorkspaceLayout } from "../api/workspace";
+import { waitForWorkspaceWrites } from "./workspaceWrites";
+import { listSessionsWithRecovery } from "../api/sessions";
+import { applyWorkspaceLayout } from "./applyWorkspaceLayout";
 import { archiveSession, createSession, deleteSession, listSessions, newSessionIdempotencyKey, unarchiveSession, type SessionInfo, type BackendID, type PolicyMode, type AgentType, type AgentLaunchIntent } from "../api/sessions";
 import type { TerminalTarget } from "../api/targets";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
 import { useSessionActivityStore } from "../stores/useSessionActivityStore";
-import { orderPanesByGroupBlocks } from "../lib/workspaceNavigation";
 import { DEFAULT_COLS, DEFAULT_ROWS } from "../consts/config";
 import type { TerminalPaneHandle } from "../components/TerminalPane";
 import type { GateResult, InputIntent } from "../components/terminal/inputGate";
@@ -37,6 +38,8 @@ export interface PaneState {
   session: SessionInfo;
   supportsMessagesView: boolean;
   ephemeral?: boolean;
+  /** Only the creating device initializes pane appearance and order. */
+  createdHere?: boolean;
 }
 
 const scratchKey = (sessionId: string) => `web-console:scratch:${sessionId}`;
@@ -73,18 +76,7 @@ function clearDeepLinkSessionParam(): void {
   }
 }
 
-// A pane with no saved name may use a session's explicit title. Older UI
-// versions stored the selected target label in display_label, though, which
-// turned every local session into "This machine" when layout data was late or
-// unavailable. Target identity is shown by the target affordance; it is not a
-// session title.
-export function defaultPaneName(session: Pick<SessionInfo, "shell" | "display_label" | "target">): string {
-  const label = session.display_label.trim();
-  if (label && label !== session.target?.label && label !== "This machine" && label !== "Remote target") return label;
-  // `"".split("/").pop()` is "", not undefined, so `??` alone would render an
-  // empty pane name for a session with no shell recorded.
-  return session.shell.split("/").pop() || "terminal";
-}
+export { defaultPaneName } from "../lib/paneName";
 function isScratchSession(sessionId: string): boolean {
   try { return sessionStorage.getItem(scratchKey(sessionId)) === "1"; } catch { return false; }
 }
@@ -183,7 +175,8 @@ export function useSessionManager() {
           return;
         }
 
-        const sessions = sessionsResult.value.filter(s => !endedDuringStartup.current.has(s.id));
+        const allSessions = sessionsResult.value.filter(s => !endedDuringStartup.current.has(s.id));
+        const sessions = allSessions.filter(session => !isScratchSession(session.id));
         const liveSupport = new Map(panesRef.current.map(pane => [pane.session.id, pane.supportsMessagesView]));
         for (const [id, pane] of pendingExternalRef.current) {
           if (pane.supportsMessagesView) liveSupport.set(id, true);
@@ -203,7 +196,7 @@ export function useSessionManager() {
         // Activity arrives by push afterwards; the list seeds what is true now.
         useSessionActivityStore.getState().hydrate(sessions);
 
-        if (sessions.length > 0) {
+        if (allSessions.length > 0) {
           // Build a lookup of supports_messages_view from the backend layout
           const layoutSmv = new Map<string, boolean>();
           if (layout) {
@@ -211,7 +204,7 @@ export function useSessionManager() {
               layoutSmv.set(p.session_id, p.supports_messages_view);
             }
           }
-          const restored = sessions.map(session => ({
+          const restored = allSessions.map(session => ({
             session,
             supportsMessagesView: layoutSmv.get(session.id) === true || supportsMessages(session),
             ephemeral: isScratchSession(session.id),
@@ -223,118 +216,9 @@ export function useSessionManager() {
           });
         }
 
-        // Sync workspace store from backend layout
-        const store = useWorkspaceStore.getState();
-        if (layout) {
-          // Map backend panes to PaneMetadata
-          const sessionSet = new Map(sessions.map(s => [s.id, supportsMessages(s)]));
-          const paneMetadata = layout.panes
-            .filter((p) => sessionSet.has(p.session_id))
-            .map((p) => ({
-              sessionId: p.session_id,
-              name: p.name,
-              headerColor: p.header_color,
-              themeId: p.theme_id,
-              fontSize: p.font_size,
-              groupId: p.group_id,
-              supportsMessagesView: p.supports_messages_view || sessionSet.get(p.session_id) === true,
-              manuallyUnread: p.manually_unread,
-            }));
-
-          // Sessions without pane metadata get defaults
-          const knownPanes = new Set(layout.panes.map((p) => p.session_id));
-          for (const session of sessions) {
-            if (!knownPanes.has(session.id)) {
-              const newPane = {
-                sessionId: session.id,
-                name: defaultPaneName(session),
-                headerColor: store.defaultHeaderColor,
-                themeId: store.defaultThemeId,
-                fontSize: store.defaultFontSize,
-                groupId: null,
-                supportsMessagesView: supportsMessages(session),
-                manuallyUnread: false,
-              };
-              paneMetadata.push(newPane);
-              // Persist new pane to backend (fire-and-forget)
-              updateWorkspacePane(session.id, {
-                name: newPane.name,
-                header_color: newPane.headerColor,
-                theme_id: newPane.themeId,
-                font_size: newPane.fontSize,
-                sort_order: paneMetadata.length - 1,
-                supports_messages_view: newPane.supportsMessagesView,
-              }).catch((error: unknown) => {
-                logActionFailure("workspace.layout.pane.initialize", error, { session_id: session.id });
-              });
-            }
-          }
-
-          // Update store. The order is normalized on the way in: the backend
-          // sorts by (sort_order, created_at) and ties are routine, so the
-          // list it returns can interleave a group's members with panes that
-          // are not in the group. Normalizing here means the very first paint
-          // after a reload already satisfies the block invariant.
-          if (store.panes.length === 0) useWorkspaceStore.setState({
-            panes: orderPanesByGroupBlocks(paneMetadata),
-            activePane: deepLinkSession || (sessionSet.has(layout.active_pane) ? layout.active_pane : null) || paneMetadata[0]?.sessionId || null,
-            groups: layout.groups.map((g) => ({
-              id: g.id,
-              name: g.name,
-              color: g.color,
-              isCollapsed: g.is_collapsed,
-            })),
-          });
-
-          // Roles are workspace layout too, and they ride along in this same
-          // response. Nothing else in the client populates them, so without
-          // this a waiting role vanished on reload while still sitting in the
-          // database — it looked like the feature was never persisted.
-          //
-          // Written OUTSIDE the pane guard above: that guard exists so a
-          // second hydration cannot clobber live pane state, and roles have
-          // no competing source. Anything created locally while this request
-          // was in flight is merged in rather than dropped.
-          const liveSessions = new Set(sessions.map((s) => s.id));
-          const hydratedRoles = layout.roles.map((dto) => {
-            const role = roleFromDTO(dto);
-            // A role pointing at a session that no longer exists comes back
-            // WAITING. Rendering a placeholder is honest; rendering a role
-            // attached to a dead session id is not, and a handoff aimed at it
-            // would go nowhere. Local-only: the server owns the stored value,
-            // and correcting it on every hydrate would turn a transient empty
-            // session list into a write storm.
-            return role.sessionId && !liveSessions.has(role.sessionId)
-              ? { ...role, sessionId: null }
-              : role;
-          });
-          const hydratedIds = new Set(hydratedRoles.map((role) => role.id));
-          const localOnly = useWorkspaceStore.getState().roles.filter((role) => !hydratedIds.has(role.id));
-          useWorkspaceStore.getState().setRoles([...hydratedRoles, ...localOnly]);
-        } else if (sessions.length > 0 && store.panes.length === 0) {
-          // Fallback: no layout from backend, build from sessions.
-          useWorkspaceStore.setState({
-            panes: sessions.map((s) => ({
-              sessionId: s.id,
-              name: defaultPaneName(s),
-              headerColor: store.defaultHeaderColor,
-              themeId: store.defaultThemeId,
-              fontSize: store.defaultFontSize,
-              groupId: null,
-              supportsMessagesView: supportsMessages(s),
-              manuallyUnread: false,
-            })),
-            activePane: deepLinkSession || sessions[0]?.id || null,
-          });
-        }
-
+        applyWorkspaceLayout(layout, sessions, { initial: true, deepLinkSession, supportsMessages });
         setHasSessionBaseline(true);
-
-        // Consume the deep link so a reload / manual pane switch isn't pulled
-        // back to it. Done once, only when we actually applied it.
-        if (deepLinkSession && (layout || (sessions.length > 0 && store.panes.length === 0))) {
-          clearDeepLinkSessionParam();
-        }
+        if (deepLinkSession) clearDeepLinkSessionParam();
       } catch (err) {
         // Unexpected synchronous failure inside the hydration pipeline
         // (decoder bug, type mismatch, etc.). The per-call rejection paths
@@ -415,7 +299,7 @@ export function useSessionManager() {
       }
       setPanes(prev => {
         // The server can publish session.created before the create RPC returns.
-        const pane = { session, supportsMessagesView: supportsMessagesViewForCommand(command), ephemeral: opts?.ephemeral };
+        const pane = { session, createdHere: true, supportsMessagesView: supportsMessagesViewForCommand(command), ephemeral: opts?.ephemeral };
         const index = prev.findIndex(item => item.session.id === session.id);
         if (index < 0) return [...prev, pane];
         const next = prev.slice();
@@ -433,6 +317,7 @@ export function useSessionManager() {
   }, []);
 
   const releasePaneLocally = useCallback((sessionId: string) => {
+    try { sessionStorage.removeItem(scratchKey(sessionId)); } catch { /* optional */ }
     setPanes((prev) => prev.filter((p) => p.session.id !== sessionId));
     terminalRefs.current.delete(sessionId);
     // Session-end is a genuine stop intent: tear down any TTS provider held for
@@ -489,6 +374,11 @@ export function useSessionManager() {
     setArchiveUndoFailure((current) => current?.sessionId === sessionId ? null : current);
   }, []);
 
+  const keepRun = useCallback((id: string) => {
+    try { sessionStorage.removeItem(scratchKey(id)); } catch { /* optional */ }
+    setPanes(items => items.map(item => item.session.id === id ? { ...item, ephemeral: false } : item));
+  }, []);
+
   const deletePanePermanently = useCallback(async (sessionId: string): Promise<ErrorInfo | null> => {
     try {
       await deleteSession(sessionId);
@@ -533,6 +423,12 @@ export function useSessionManager() {
     [applyExternalMerge],
   );
 
+  // A completed recovery can have a new session ID and a migrated layout.
+  // Reconcile them together instead of creating shell-only placeholders.
+  const mergeRecoverySnapshot = useCallback(() => {
+    window.dispatchEvent(new Event("web-console:workspace-changed"));
+  }, []);
+
   // Flush buffered pre-hydration external creates once hydration lands. The
   // authoritative list is already in place, so applyExternalMerge's id-dedup
   // silently drops any that hydration already covered.
@@ -544,24 +440,96 @@ export function useSessionManager() {
     pending.clear();
   }, [isHydrated, applyExternalMerge]);
 
-  // endExternalSession drops a session that was deleted/terminated elsewhere.
-  // Delete and terminate are handled identically. The focused pane is spared:
-  // yanking the terminal the user is actively looking at would destroy their
-  // view mid-read, so we leave it in place (its terminal WebSocket has already
-  // closed, showing a disconnected state) and let the user close it explicitly
-  // — closing skips the confirm dialog because the now-gone session 404s. Every
-  // other pane is removed and its local resources released. No deleteSession
-  // call: the session is already gone server-side.
-  const endExternalSession = useCallback((sessionId: string) => {
+  // Keep a focused terminal readable until the authoritative list confirms
+  // removal. A stale termination event can race a successful reattachment.
+  const endExternalSession = useCallback((sessionId: string, reason?: "deleted" | "terminated" | "confirmed") => {
     if (!isHydratedRef.current) {
       pendingExternalRef.current.delete(sessionId);
       endedDuringStartup.current.add(sessionId);
     }
-    if (useWorkspaceStore.getState().activePane === sessionId) return;
+    if (reason !== "confirmed" && useWorkspaceStore.getState().activePane === sessionId) return;
     setPanes(prev => prev.some(p => p.session.id === sessionId) ? prev.filter(p => p.session.id !== sessionId) : prev);
     terminalRefs.current.delete(sessionId);
     ttsPlaybackRegistry.stop(sessionId);
   }, []);
+
+  // The stream carries invalidations, not an ordered log. Coalesce bursts,
+  // discard reads overtaken by a new change and never prune on a partial list.
+  useEffect(() => {
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let reading = false;
+    let dirty = false;
+    let retryMs = 1000;
+    const schedule = (delay = 120) => {
+      dirty = true;
+      if (reading || disposed) return;
+      clearTimeout(timer);
+      timer = setTimeout(refresh, delay);
+    };
+    const refresh = async () => {
+      if (!isHydratedRef.current) { schedule(); return; }
+      reading = true;
+      dirty = false;
+      let delay = 120;
+      try {
+        await waitForWorkspaceWrites();
+        if (disposed || dirty) return;
+        const baseline = useWorkspaceStore.getState();
+        const before = new Set(panesRef.current.map(p => p.session.id));
+        const [{ sessions, recovery }, layout] = await Promise.all([listSessionsWithRecovery(), getWorkspaceLayout()]);
+        if (disposed || dirty) return;
+        if (recovery.in_progress) {
+          dirty = true;
+          delay = 1500;
+          return;
+        }
+        const live = sessions.filter(s => !isScratchSession(s.id));
+        const byId = new Map(live.map(s => [s.id, s]));
+        const support = new Set(layout.panes.filter(p => p.supports_messages_view).map(p => p.session_id));
+        const supportsMessages = (s: SessionInfo) => support.has(s.id) || supportsHarnessMessages(s);
+        applyWorkspaceLayout(layout, live, { initial: false, supportsMessages, baseline });
+        for (const p of panesRef.current) {
+          if (!p.ephemeral && before.has(p.session.id) && !byId.has(p.session.id)) {
+            endExternalSession(p.session.id, "confirmed");
+          }
+        }
+        setPanes(prev => {
+          const known = new Set(prev.map(p => p.session.id));
+          const updated = prev.map(p => {
+            const session = byId.get(p.session.id);
+            return session ? { ...p, session, supportsMessagesView: p.supportsMessagesView || supportsMessages(session) } : p;
+          });
+          for (const session of live) {
+            if (!known.has(session.id)) updated.push({ session, supportsMessagesView: supportsMessages(session) });
+          }
+          return updated;
+        });
+        setHasSessionBaseline(true);
+        setHydrationError(null);
+        retryMs = 1000;
+      } catch (cause) {
+        if (disposed) return;
+        logActionFailure("workspace.refresh", cause);
+        dirty = true;
+        delay = retryMs;
+        retryMs = Math.min(retryMs * 2, 30000);
+      } finally {
+        reading = false;
+        if (dirty && !disposed) schedule(delay);
+      }
+    };
+    const invalidate = () => schedule();
+    const onVisible = () => { if (!document.hidden) invalidate(); };
+    window.addEventListener("web-console:workspace-changed", invalidate);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      window.removeEventListener("web-console:workspace-changed", invalidate);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [endExternalSession]);
 
   const submitToActiveTerminal = useCallback(
     (data: string, intent: Exclude<InputIntent, "control">, targetId?: string): GateResult => {
@@ -745,8 +713,10 @@ export function useSessionManager() {
     removePane,
     undoArchive,
     discardUndoArchive,
+    keepRun,
     deletePanePermanently,
     mergeExternalSession,
+    mergeRecoverySnapshot,
     endExternalSession,
     handleExit,
     submitToActiveTerminal,

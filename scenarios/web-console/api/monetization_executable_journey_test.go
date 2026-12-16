@@ -115,8 +115,8 @@ func TestWebConsoleOfflineLeaseCannotGrantMeteredAI(t *testing.T) {
 	var resolverCalls atomic.Int64
 	provider := &internalai.GatewayProvider{
 		Source: "vrooli-credits", ProviderName: "vrooli",
-		PrivacyClass:  sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL,
-		PrivacySource: "web_console.user_command_and_session_context",
+		PrivacyClass:                     sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL,
+		PrivacySource:                    "web_console.user_command_and_session_context",
 		ResolveCreditCallerAuthorization: func(context.Context) (string, error) { return "web-console-service-token", nil },
 		ResolveURL: func(context.Context) (string, error) {
 			resolverCalls.Add(1)
@@ -134,7 +134,20 @@ func TestWebConsoleOfflineLeaseCannotGrantMeteredAI(t *testing.T) {
 	t.Cleanup(app.Close)
 	client := aiconnect.NewAIServiceClient(app.Client(), app.URL)
 
-	attack := connect.NewRequest(&aiv1.GenerateRequest{Prompt: "run an account-backed operation"})
+	// A signed session alone does not supply the operation identity required
+	// for credit-backed inference. No Gateway work may start in its absence.
+	unkeyed := connect.NewRequest(&aiv1.GenerateRequest{Prompt: "run an account-backed operation"})
+	unkeyed.Header().Set("Authorization", "Bearer fixture-valid-session")
+	if _, err = client.Generate(context.Background(), unkeyed); err == nil || resolverCalls.Load() != 0 {
+		t.Fatalf("unkeyed paid call: err=%v gateway resolutions=%d", err, resolverCalls.Load())
+	}
+	paidRequest := func(root string) *connect.Request[aiv1.GenerateRequest] {
+		request := connect.NewRequest(&aiv1.GenerateRequest{Prompt: "run an account-backed operation"})
+		request.Header().Set("X-Idempotency-Key", root)
+		request.Header().Set("X-Vrooli-AI-Source", "vrooli-credits")
+		return request
+	}
+	attack := paidRequest("9157dc68-9437-468e-92fb-e2bc122fb320")
 	attack.Header().Set("X-User-Identity", "alice@example.test")
 	_, err = client.Generate(context.Background(), attack)
 	if connect.CodeOf(err) != connect.CodeResourceExhausted {
@@ -151,8 +164,8 @@ func TestWebConsoleOfflineLeaseCannotGrantMeteredAI(t *testing.T) {
 	// there; a valid identity with no available credits is likewise refused
 	// before the fake model adapter dispatches. Web Console deliberately leaves
 	// the meter decision to AI Gateway rather than its local lease cache.
-	for _, token := range []string{"fixture-forged-session", "fixture-unpaid-session"} {
-		request := connect.NewRequest(&aiv1.GenerateRequest{Prompt: "run an account-backed operation"})
+	for token, root := range map[string]string{"fixture-forged-session": "8a15ae55-13b6-4a62-9489-45fb7cffeff0", "fixture-unpaid-session": "dc95163e-93fb-42a7-9518-f4e0041dfd9a"} {
+		request := paidRequest(root)
 		request.Header().Set("Authorization", "Bearer "+token)
 		if _, err := client.Generate(context.Background(), request); err == nil {
 			t.Fatalf("session %q unexpectedly passed the Gateway authority", token)
@@ -168,7 +181,7 @@ func TestWebConsoleOfflineLeaseCannotGrantMeteredAI(t *testing.T) {
 		t.Fatalf("forged/unpaid sessions reached model adapter %d times", got)
 	}
 
-	authorized := connect.NewRequest(&aiv1.GenerateRequest{Prompt: "run an account-backed operation"})
+	authorized := paidRequest("0932dcc3-7af9-4d68-b469-0fa119bdee63")
 	authorized.Header().Set("Authorization", "Bearer fixture-valid-session")
 	response, err := client.Generate(context.Background(), authorized)
 	requireJourneyNoError(t, err)

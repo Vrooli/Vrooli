@@ -5,7 +5,6 @@
  */
 import { useState } from "react";
 import { ChevronDown, ChevronRight, Info } from "lucide-react";
-import { Input } from "@vrooli/react-component-library/Input/1";
 import { Select } from "@vrooli/react-component-library/Select/2";
 import { useTranslation } from "react-i18next";
 
@@ -28,8 +27,6 @@ export interface LaunchExtrasProps {
   onDestination: (groupId: string | null) => void;
   onCreateDestination: (name: string) => void;
   appearance?: { headerColor: string; themeId: string; fontSize: number };
-  workingDir: string;
-  onWorkingDir: (value: string) => void;
   backends: readonly { id: BackendID; label: string }[];
   backend: BackendID;
   onBackend: (backend: BackendID) => void;
@@ -37,7 +34,7 @@ export interface LaunchExtrasProps {
   onPolicyKey: (key: string) => void;
 }
 
-export function LaunchExtras({ groups, destinationGroupId, onDestination, onCreateDestination, appearance, workingDir, onWorkingDir, backends, backend, onBackend, policyKey: selectedPolicy, onPolicyKey }: LaunchExtrasProps) {
+export function LaunchExtras({ groups, destinationGroupId, onDestination, onCreateDestination, appearance, backends, backend, onBackend, policyKey: selectedPolicy, onPolicyKey }: LaunchExtrasProps) {
   const { t, i18n } = useTranslation();
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -82,10 +79,6 @@ export function LaunchExtras({ groups, destinationGroupId, onDestination, onCrea
       </button>
       {optionsOpen && (
         <div className="grid gap-3 rounded-xl border border-wc-default bg-wc-surface-base/50 p-3">
-          <div className="grid gap-1.5">
-            <label htmlFor="launcher-working-dir" className={LABEL}>{t(strings.terminalLauncher.workingDirectory)}</label>
-            <Input id="launcher-working-dir" data-testid="launcher-working-dir" value={workingDir} onChange={(event) => { onWorkingDir(event.target.value); }} placeholder={t(strings.terminalLauncher.workingDirectoryPlaceholder)} />
-          </div>
           {backends.length > 1 && (
             <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-3">
               <span className={LABEL}>{t(strings.terminalLauncher.backendLabel)}</span>

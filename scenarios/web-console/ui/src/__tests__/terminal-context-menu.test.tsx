@@ -256,3 +256,13 @@ describe("TerminalContextMenu", () => {
     expect(onSpeak).toHaveBeenCalledTimes(1);
   });
 });
+
+it("offers command review only when a terminal selection exists", () => {
+  const props = { ...defaultProps(), onRunSelection: vi.fn() };
+  const view = render(<TerminalContextMenu {...props} />);
+  expect(screen.queryByTestId("ctx-run-selection")).toBeNull();
+  view.rerender(<TerminalContextMenu {...props} hasSelection />);
+  fireEvent.click(screen.getByTestId("ctx-run-selection"));
+  expect(props.onRunSelection).toHaveBeenCalledOnce();
+  expect(props.onPaste).not.toHaveBeenCalled();
+});

@@ -14,9 +14,9 @@ import type { MaybeBanner } from "./types";
  * the user assumes their durable sessions were lost. Returns null when no
  * recovery is (or was just) observed, so steady-state chrome is unchanged.
  */
-export function useSessionRecoveryBanner(): MaybeBanner {
+export function useSessionRecoveryBanner(onSnapshot?: Parameters<typeof useSessionRecovery>[0]): MaybeBanner {
   const { t } = useTranslation();
-  const { inProgress, total, recovered, adopted, justCompleted, statusUnavailable } = useSessionRecovery();
+  const { inProgress, total, recovered, adopted, justCompleted, statusUnavailable } = useSessionRecovery(onSnapshot);
   if (!inProgress && !justCompleted && !statusUnavailable) return null;
   return sessionRecoveryBanner(t, { inProgress, total, recovered, adopted, statusUnavailable });
 }

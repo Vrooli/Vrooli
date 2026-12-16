@@ -157,6 +157,13 @@ func TestSQLStore_SavePaneOrder(t *testing.T) {
 	if layout.Panes[2].SessionID != "a" {
 		t.Errorf("last pane: got %q, want %q", layout.Panes[2].SessionID, "a")
 	}
+	if err := store.SavePaneOrder(context.Background(), "a", nil); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := store.GetLayout(context.Background())
+	if err != nil || layout.ActivePane != "a" || layout.Panes[0].SessionID != "c" {
+		t.Fatalf("focus changed order: %+v %v", layout, err)
+	}
 }
 
 func TestSQLStore_TabGroups(t *testing.T) {
@@ -319,5 +326,26 @@ func TestSQLStore_DefaultsUnreadToFalse(t *testing.T) {
 	}
 	if layout.Panes[0].ManuallyUnread {
 		t.Error("a pane created without the flag reads as manually unread")
+	}
+}
+
+func TestWorkspacePatchPreservesMembership(t *testing.T) {
+	ctx := context.Background()
+	store := workspace.NewSQLStore(setupTestDB(t))
+	g, err := store.CreateGroup(ctx, "Build", "#fff")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = store.PatchPane(ctx, workspace.UpdatePaneRequest{SessionID: "a", HasGroupID: true, GroupID: g.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pane, err := store.PatchPane(ctx, workspace.UpdatePaneRequest{SessionID: "a", HasName: true, Name: "build"})
+	if err != nil || pane.GroupID != g.ID || pane.Name != "build" {
+		t.Fatalf("rename: %+v %v", pane, err)
+	}
+	pane, err = store.PatchPane(ctx, workspace.UpdatePaneRequest{SessionID: "a", HasGroupID: true})
+	if err != nil || pane.GroupID != "" || pane.Name != "build" {
+		t.Fatalf("ungroup: %+v %v", pane, err)
 	}
 }

@@ -13,6 +13,7 @@ import (
 )
 
 func TestConPTYChildReadsSessionEnvironment(t *testing.T) {
+	requireLocalPTY(t)
 	t.Setenv("wc_probe_value", "parent")
 	t.Setenv("api_port", "12345")
 	shell := filepath.Join(os.Getenv("SystemRoot"), "System32", "cmd.exe")

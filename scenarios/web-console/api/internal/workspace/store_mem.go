@@ -63,7 +63,7 @@ func (m *MemStore) SavePaneOrder(_ context.Context, activePaneID string, paneOrd
 	defer m.mu.Unlock()
 
 	for _, p := range m.panes {
-		p.IsActive = false
+		p.IsActive = len(paneOrder) == 0 && p.SessionID == activePaneID
 	}
 	now := FormatTime(time.Now())
 	for i, sid := range paneOrder {
@@ -80,6 +80,23 @@ func (m *MemStore) UpsertPane(_ context.Context, pane Pane) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	return m.upsertPaneLocked(pane)
+}
+
+func (m *MemStore) PatchPane(_ context.Context, req UpdatePaneRequest) (Pane, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var pane Pane
+	if existing := m.panes[req.SessionID]; existing != nil {
+		pane = *existing
+	}
+	if err := m.upsertPaneLocked(req.apply(pane)); err != nil {
+		return Pane{}, err
+	}
+	return *m.panes[req.SessionID], nil
+}
+
+func (m *MemStore) upsertPaneLocked(pane Pane) error {
 	now := FormatTime(time.Now())
 	if existing, ok := m.panes[pane.SessionID]; ok {
 		existing.Name = pane.Name

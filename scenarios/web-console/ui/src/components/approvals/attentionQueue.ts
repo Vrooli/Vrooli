@@ -34,7 +34,7 @@ export function buildSessionAttentionQueue(
     const activity = activities[pane.sessionId];
     const unreadCount = Math.max(0, unreadCounts[pane.sessionId] ?? 0);
     const manuallyUnread = pane.manuallyUnread === true;
-    const status = sessionAttentionState(activity?.state, unreadCount, activity?.confidence);
+    const status = sessionAttentionState(activity?.state, unreadCount, activity?.confidence, activity?.source);
     if (!sessionNeedsAttentionInbox(status, unreadCount, manuallyUnread)) return [];
     const category: SessionAttentionCategory = status === "needs-you"
       ? "needs-you"

@@ -1,3 +1,6 @@
+import { defaultPaneName } from "../lib/paneName";
+import { RunPanel } from "./RunPanel";
+import { chromeTheme } from "@vrooli/react-component-library/ChromeTheme";
 // DOC: docs/concepts/ARCHITECTURE.md#system-layers
 // DOC: docs/internal/SEAMS.md#1-entry-presentation
 import { lazy, Profiler, Suspense, useState, useCallback, useEffect, useMemo, useRef } from "react";
@@ -7,8 +10,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { strings } from "../consts/strings";
-import { TERMINAL_THEMES, DEFAULT_THEME_ID } from "../consts/config";
-import { chromeTheme } from "../lib/chromeTheme";
+
 import { onProfilerRender } from "../lib/profiler";
 import { ARCHIVE_UNDO_WINDOW_MS, useSessionManager } from "../hooks/useSessionManager";
 import { useGlobalEventStream } from "../hooks/useGlobalEventStream";
@@ -218,7 +220,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     return outcome;
   }, [agentChanged]);
   const {
-    panes: sessionPanes,
+    panes: allSessionPanes,
+    keepRun,
     isHydrated,
     hasSessionBaseline,
     isCreating,
@@ -235,6 +238,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     discardUndoArchive,
     deletePanePermanently,
     mergeExternalSession,
+    mergeRecoverySnapshot,
     endExternalSession,
     handleExit: sessionHandleExit,
     submitToActiveTerminal,
@@ -259,6 +263,12 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     setTtsVolumeOnPane,
     setTtsMutedOnPane,
   } = useSessionManager();
+  // Exclude temporary PTYs before workspace reconciliation, layout sync and navigation.
+  const sessionPanes = useMemo(() => allSessionPanes.filter(p => !p.ephemeral), [allSessionPanes]);
+  const runs = useMemo(() => allSessionPanes.filter(p => p.ephemeral).map(p => p.session), [allSessionPanes]);
+  const [showFileFirst, setShowFileFirst] = useState(false);
+  const [selectedRun, selectRun] = useState("");
+  const activeRun = runs.find(run => run.id === selectedRun) ?? runs[runs.length - 1];
   // Keep the exact launch request that produced the current creation error.
   // Recovery must retry the same destination and command; falling back to an
   // empty launch silently moved failed remote launches back to this machine.
@@ -279,7 +289,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     groups: state.groups,
     roles: state.roles,
     sidebarSortMode: state.sidebarSortMode,
-    adaptiveChrome: state.adaptiveChrome,
     plusButtonBehavior: state.plusButtonBehavior,
     defaultHeaderColor: state.defaultHeaderColor,
     defaultThemeId: state.defaultThemeId,
@@ -459,9 +468,11 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   const [pendingIntentTick, setPendingIntentTick] = useState(0);
   const markPendingIntents = useCallback(() => { setPendingIntentTick((tick) => tick + 1); }, []);
 
-  const handleCreatedSession = useCallback((sessionId: string) => {
-    pendingActivePaneRef.current = sessionId;
-    markPendingIntents();
+  const handleCreatedSession = useCallback((sessionId: string, focus = true) => {
+    if (focus) {
+      pendingActivePaneRef.current = sessionId;
+      markPendingIntents();
+    }
     void getSession(sessionId).then((session) => {
       mergeExternalSession(session, true);
     }).catch((cause: unknown) => {
@@ -472,18 +483,22 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   }, [markPendingIntents, mergeExternalSession]);
   const handleArchiveReopened = useCallback((result: RecoverResult) => { handleCreatedSession(result.new_session_id); }, [handleCreatedSession]);
 
-  const [launcherOpen, setLauncherOpen] = useState(false);
+  const [folders, setFolders] = useState<{ target: string; path: string }[]>([]);
+  const [launcherRequested, setLauncherOpen] = useState(false);
   const [launcherInitialTarget, setLauncherInitialTarget] = useState<TerminalTarget>();
-  const [machineDrawer, setMachineDrawer] = useState<{ desktopMachineId?: string }>();
+  const [machineDrawer, setMachineDrawer] = useState<{ desktopMachineId?: string; link?: boolean }>();
   const machineDrawerReturnFocus = useRef<HTMLElement | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [homeCollapsed, setHomeCollapsed] = useState(false);
   const [browserSidebarCollapsed, setBrowserSidebarCollapsed] = useState(false);
   const [browserWorkspaceEntry, setBrowserWorkspaceEntry] = useState<{ sessionID?: string }>();
   const browserWorkspaceActive = Boolean(browserWorkspaceEntry);
-  const browserUnderlayStyle = browserWorkspaceActive ? { visibility: "hidden" as const, opacity: 0 } : undefined;
+  const launcherOpen = !browserWorkspaceActive && (launcherRequested || (isHydrated && sessionPanes.length === 0));
+  const pageActive = browserWorkspaceActive || launcherOpen;
+  const browserUnderlayStyle = pageActive ? { visibility: "hidden" as const, opacity: 0 } : undefined;
   const maskBrowserUnderlay = useCallback((node: HTMLDivElement | null) => {
-    if (node) node.inert = browserWorkspaceActive;
-  }, [browserWorkspaceActive]);
+    if (node) node.inert = pageActive;
+  }, [pageActive]);
   const mobileSidebarToggle = useRef<HTMLButtonElement>(null);
   const browserWorkspaceOpener = useRef<HTMLElement | null>(null);
   const openConversationBrowser = useCallback((sessionID?: string, opener?: HTMLElement) => {
@@ -572,7 +587,11 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     return () => { window.removeEventListener(ACTION_FAILURE_NOTICE_EVENT, receiveFailure); };
   }, []);
 
-  const activatePane = useCallback((sessionId: string) => {
+  const activatePane = useCallback((sessionId: string, background = false) => {
+    if (!background) {
+      setLauncherOpen(false);
+      setBrowserWorkspaceEntry(undefined);
+    }
     const messages = useMessagesViewStore.getState();
     if (messages.attentionTarget && messages.attentionTarget.sessionId !== sessionId) messages.setAttentionTarget(null);
     // Activation clears a manual unread flag — but only on a real transition,
@@ -618,6 +637,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   const openFilePreview = useCallback((sessionId: string, path: string, source: PreviewSourceContext) => {
     activatePane(sessionId);
     setFilePreviewFocus(false);
+    setShowFileFirst(true);
     setFilePreviewRequest({ sessionId, path, source });
   }, [activatePane, setFilePreviewRequest]);
   const openDeepLinkedFile = useCallback((sessionId: string, path: string) => {
@@ -653,15 +673,21 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   const openRunScript = useCallback((sessionId: string, path: string, text: string) => {
     setRunScriptRequest({ sessionId, path, text });
   }, []);
-  const runScript = useCallback(async (command: string, workingDir: string) => {
-    if (!runScriptRequest) return;
+  // --- Mobile single-column layout ---
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 768,
+  );
+  const launchRun = useCallback(async (command: string, workingDir: string) => {
     const session = await launchSession({ command, workingDir, ephemeral: true });
-    if (session) {
-      pendingActivePaneRef.current = session.id;
-      setRunScriptRequest(null);
-      markPendingIntents();
-    }
-  }, [launchSession, markPendingIntents, runScriptRequest]);
+    if (!session) return false;
+    setShowFileFirst(false);
+    selectRun(session.id);
+    setFilePreviewFocus(false);
+    return true;
+  }, [launchSession]);
+  const runScript = useCallback(async (command: string, workingDir: string) => {
+    if (await launchRun(command, workingDir)) setRunScriptRequest(null);
+  }, [launchRun]);
   const openRunCommand = useCallback((sessionId: string, command: string) => {
     setRunCommandRequest({ sessionId, command, workingDir: "." });
     void resolveSessionPath(sessionId, ".").then((resolvedPath) => {
@@ -676,41 +702,11 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     });
   }, []);
   const runCommand = useCallback(async (command: string, workingDir: string) => {
-    if (!runCommandRequest) return;
-    const session = await launchSession({ command, workingDir, ephemeral: true });
-    if (session) {
-      pendingActivePaneRef.current = session.id;
-      setRunCommandRequest(null);
-      markPendingIntents();
-    }
-  }, [launchSession, markPendingIntents, runCommandRequest]);
-  // Adaptive app-chrome: tell the imperative chrome controller which pane owns
-  // the chrome (the focused pane in single-focus modes), whether tinting is
-  // active, and the owner's configured theme background (the detection
-  // fallback). The per-pane detector feeds detected colors straight to the
-  // controller; this effect only carries the low-frequency config, so it never
-  // re-renders on color changes. See lib/chromeTheme.ts.
-  const activeChromeThemeId = workspace.panes.find(
-    (p) => p.sessionId === workspace.activePane,
-  )?.themeId;
-  useEffect(() => {
-    const enabled = workspace.adaptiveChrome && !!workspace.activePane;
-    const fallbackColor = enabled
-      ? (TERMINAL_THEMES[activeChromeThemeId ?? DEFAULT_THEME_ID]?.colors.background
-        ?? TERMINAL_THEMES[DEFAULT_THEME_ID]?.colors.background
-        ?? null)
-      : null;
-    chromeTheme.setConfig({
-      enabled,
-      ownerSessionId: enabled ? workspace.activePane : null,
-      fallbackColor,
-    });
-  }, [workspace.adaptiveChrome, workspace.activePane, activeChromeThemeId]);
+    if (!await launchRun(command, workingDir)) throw new Error("Terminal launch failed");
+    setRunCommandRequest(null);
+  }, [launchRun]);
+  useEffect(() => { chromeTheme.setBase({ statusColor: "#102039" }); }, []);
 
-  // --- Mobile single-column layout ---
-  const [isMobile, setIsMobile] = useState(
-    () => typeof window !== "undefined" && window.innerWidth < 768,
-  );
   const [viewportWidth, setViewportWidth] = useState(
     () => typeof window !== "undefined" ? window.innerWidth : 1280,
   );
@@ -738,6 +734,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   );
 
 
+  const initializedPanes = useRef(new Set<string>());
+
   // Reconcile session manager panes with workspace store.
   // Only remove stale store panes after session hydration completes —
   // otherwise the initial empty sessionPanes would nuke persisted metadata.
@@ -747,81 +745,52 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
 
     // Add new sessions to store (auto-activate if user just created it)
     for (const sp of sessionPanes) {
-      if (!storeIds.has(sp.session.id)) {
-        const shouldActivate = pendingActivePaneRef.current === sp.session.id;
-        if (shouldActivate) pendingActivePaneRef.current = null;
-        const pendingGroupId = pendingGroupBySessionRef.current.get(sp.session.id) ?? null;
-        if (pendingGroupId) pendingGroupBySessionRef.current.delete(sp.session.id);
-        addWorkspacePane(sp.session.id, sp.session.shell, shouldActivate, sp.supportsMessagesView, sp.ephemeral);
-        if (pendingGroupId) {
-          setWorkspacePaneGroup(sp.session.id, pendingGroupId);
-        }
-        // Persist new pane metadata (including supportsMessagesView) to the
-        // backend. Read the color and position back out of the store rather
-        // than assuming the defaults: joining a group seeds the color from
-        // the group, and the pane's index is its sort_order.
-        //
-        // sort_order is load-bearing. Omitting it left every new pane at the
-        // server's zero value, so on the next reload it sorted to the TOP of
-        // the list (the query is `ORDER BY sort_order, created_at`) — landing
-        // inside whichever group happened to be up there and splitting it.
-        const { panes: afterAdd, activePane: activeAfterAdd } = useWorkspaceStore.getState();
-        const created = afterAdd.find((pane) => pane.sessionId === sp.session.id);
-        syncPaneUpdate(sp.session.id, {
-          name: sp.session.shell.split("/").pop() ?? "terminal",
-          header_color: created?.headerColor ?? workspace.defaultHeaderColor,
-          theme_id: workspace.defaultThemeId,
-          font_size: workspace.defaultFontSize,
-          sort_order: Math.max(0, afterAdd.findIndex((pane) => pane.sessionId === sp.session.id)),
-          supports_messages_view: sp.supportsMessagesView,
-          ...(pendingGroupId ? { group_id: pendingGroupId } : {}),
-        });
-        if (pendingGroupId) {
-          syncPaneOrder(afterAdd.map((pane) => pane.sessionId), activeAfterAdd);
-        }
-
-        // A role that was just started now has its session. Attaching here
-        // rather than at launch time is what makes the role running only once
-        // the process actually exists.
-        const pendingRoleId = pendingRoleBySessionRef.current.get(sp.session.id);
-        if (pendingRoleId) {
-          pendingRoleBySessionRef.current.delete(sp.session.id);
-          void setRoleSession(pendingRoleId, sp.session.id).catch(() => {});
-        }
-
-        // Deliver any handoff text held for this session. The terminal is
-        // still mounting, so this goes through the same pending-input queue
-        // the operator can see, discard, and flush — never dropped silently.
-        pendingHandoffBySessionRef.current.flush(
-          sp.session.id,
-          (pendingText) => submitToActiveTerminal(pendingText, "bulk_text", sp.session.id),
-        );
-      } else {
-        // The pane arrived before its launch intent did (see
-        // pendingIntentTick). Everything the add path does with an intent is
-        // done here too, against the pane that is already in the store.
-        if (pendingActivePaneRef.current === sp.session.id) {
-          pendingActivePaneRef.current = null;
-          activatePane(sp.session.id);
-        }
-        const lateGroupId = pendingGroupBySessionRef.current.get(sp.session.id) ?? null;
-        if (lateGroupId) {
-          pendingGroupBySessionRef.current.delete(sp.session.id);
-          setWorkspacePaneGroup(sp.session.id, lateGroupId);
-          const { panes: afterGroup, activePane: activeAfterGroup } = useWorkspaceStore.getState();
-          syncPaneUpdate(sp.session.id, { group_id: lateGroupId });
-          syncPaneOrder(afterGroup.map((pane) => pane.sessionId), activeAfterGroup);
-        }
-        const lateRoleId = pendingRoleBySessionRef.current.get(sp.session.id);
-        if (lateRoleId) {
-          pendingRoleBySessionRef.current.delete(sp.session.id);
-          void setRoleSession(lateRoleId, sp.session.id).catch(() => {});
-        }
-        pendingHandoffBySessionRef.current.flush(
-          sp.session.id,
-          (pendingText) => submitToActiveTerminal(pendingText, "bulk_text", sp.session.id),
-        );
+      const id = sp.session.id;
+      const shouldActivate = pendingActivePaneRef.current === id;
+      if (shouldActivate) pendingActivePaneRef.current = null;
+      if (!storeIds.has(id)) {
+        addWorkspacePane(id, defaultPaneName(sp.session), shouldActivate, sp.supportsMessagesView, sp.ephemeral);
+      } else if (shouldActivate) {
+        activatePane(id);
       }
+
+      // A session event can precede the create response. Consume launch
+      // intent in either order, but never save this device's defaults for
+      // sessions opened elsewhere. Only an explicit rename writes a name.
+      const groupId = pendingGroupBySessionRef.current.get(id);
+      if (groupId) {
+        pendingGroupBySessionRef.current.delete(id);
+        setWorkspacePaneGroup(id, groupId);
+      }
+      const initialize = sp.createdHere && !initializedPanes.current.has(id);
+      if (initialize || groupId) {
+        const { panes, activePane } = useWorkspaceStore.getState();
+        const index = panes.findIndex(pane => pane.sessionId === id);
+        if (initialize) {
+          initializedPanes.current.add(id);
+          syncPaneUpdate(id, {
+            header_color: panes[index]?.headerColor ?? workspace.defaultHeaderColor,
+            theme_id: workspace.defaultThemeId,
+            font_size: workspace.defaultFontSize,
+            sort_order: Math.max(0, index),
+            supports_messages_view: sp.supportsMessagesView,
+            ...(groupId ? { group_id: groupId } : {}),
+          });
+        } else if (groupId) {
+          syncPaneUpdate(id, { group_id: groupId });
+        }
+        if (groupId) syncPaneOrder(panes.map(pane => pane.sessionId), activePane);
+      }
+
+      const roleId = pendingRoleBySessionRef.current.get(id);
+      if (roleId) {
+        pendingRoleBySessionRef.current.delete(id);
+        void setRoleSession(roleId, id).catch(() => {});
+      }
+      pendingHandoffBySessionRef.current.flush(
+        id,
+        (pendingText) => submitToActiveTerminal(pendingText, "bulk_text", id),
+      );
     }
     // Dismissing a startup error does not establish which panes were deleted.
     if (hasSessionBaseline) {
@@ -868,7 +837,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     const activePaneExists = workspace.activePane !== null && workspacePanes.some((p) => p.sessionId === workspace.activePane);
     if (!activePaneExists) {
       const lastPane = workspacePanes[workspacePanes.length - 1];
-      if (lastPane) activatePane(lastPane.sessionId);
+      if (lastPane) activatePane(lastPane.sessionId, true);
     }
   }, [workspace.activePane, workspacePanes, activatePane]);
 
@@ -1073,18 +1042,23 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     }
   }, [createNamedGroup, createRole, handleStartRole, queryClient, syncUpdateGroup, updateWorkspaceGroup]);
 
-  const openLauncher = useCallback(() => { setLauncherInitialTarget(undefined); setLauncherOpen(true); }, []);
+  const openLauncher = useCallback(() => {
+    setLauncherGroupId(null);
+    setLauncherInitialTarget(undefined);
+    setBrowserWorkspaceEntry(undefined);
+    setMobileSidebarOpen(false);
+    setLauncherOpen(true);
+  }, []);
   const openLauncherForMachine = useCallback((machine: { target: TerminalTarget }) => {
     setMachineDrawer(undefined);
     setLauncherInitialTarget(machine.target);
+    setBrowserWorkspaceEntry(undefined);
+    setMobileSidebarOpen(false);
     setLauncherOpen(true);
   }, []);
-  // Opening machines from the launcher replaces it rather than stacking two
-  // overlays: one surface on screen at a time.
-  const openMachines = useCallback(() => {
-    setLauncherOpen(false);
+  const openMachines = useCallback((action: "link" | "manage") => {
     machineDrawerReturnFocus.current = null;
-    setMachineDrawer({});
+    setMachineDrawer({link: action === "link"});
   }, []);
   /**
    * Hand the launcher off to the settings surface that OWNS the list it is
@@ -1093,11 +1067,15 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
    * kind of gap that makes a dialog feel unfinished.
    */
   const openSettingsTab = useCallback((tab: string) => {
-    setLauncherOpen(false);
     const state = useWorkspaceStore.getState();
     state.setSettingsInitialTab(tab);
     state.setSettingsModalOpen(true);
   }, []);
+  const resumeAccount = useCallback((target: TerminalTarget) => {
+    setLauncherInitialTarget(target);
+    setLauncherOpen(true);
+    openSettingsTab("account");
+  }, [openSettingsTab]);
   const openShortcutSettings = useCallback(() => { openSettingsTab("shortcuts"); }, [openSettingsTab]);
   const openTemplateSettings = useCallback(() => { openSettingsTab("templates"); }, [openSettingsTab]);
   const closeLauncher = useCallback(() => {
@@ -1113,6 +1091,10 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       try {
         const session = await launchSession({ ...opts, idempotencyKey });
         if (session) {
+          if (opts?.workingDir) {
+            const folder = { target: opts.target?.id ?? "local", path: opts.workingDir };
+            setFolders(previous => [folder, ...previous.filter(f => f.target !== folder.target || f.path !== folder.path)].slice(0, 20));
+          }
           setLauncherOpen(false);
           // Mark session for auto-activation. The reconciliation effect
           // will add the pane and activate it atomically in a single
@@ -1140,6 +1122,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
 
   const handleNewSessionInGroup = useCallback((groupId: string) => {
     setLauncherGroupId(groupId);
+    setBrowserWorkspaceEntry(undefined);
     setMobileSidebarOpen(false);
     setLauncherOpen(true);
   }, []);
@@ -1359,7 +1342,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     settingsWasOpenRef.current = workspace.settingsModalOpen;
     // The drawer restores focus to its opener. A close is not a pane switch.
     if (settingsJustClosed) return;
-    if (!workspace.activePane || isMobile) return;
+    if (pageActive || !workspace.activePane || isMobile) return;
     // Don't steal focus from open modals or the full-screen composer (which
     // owns focus while open and restores it to the opener on close).
     if (workspace.settingsModalOpen || workspace.aiModalOpen || workspace.aiSuggestActive || workspace.appearanceModalPane !== null || composerOpen) return;
@@ -1370,7 +1353,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       else focusActiveTerminal(paneId);
     });
     return () => { cancelAnimationFrame(rafId); };
-  }, [workspace.activePane, isMobile, workspace.settingsModalOpen, workspace.aiModalOpen, workspace.aiSuggestActive, workspace.appearanceModalPane, composerOpen, focusActiveTerminal, activeViewMode, needsTouchControls]);
+  }, [pageActive, workspace.activePane, isMobile, workspace.settingsModalOpen, workspace.aiModalOpen, workspace.aiSuggestActive, workspace.appearanceModalPane, composerOpen, focusActiveTerminal, activeViewMode, needsTouchControls]);
 
   const handleVoiceTranscript = useCallback((text: string) => {
     if (composerOpen) {
@@ -1733,22 +1716,25 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     );
   }, [activeViewMode, handlePaneToggleView, t, viewSwitchPendingPane, workspace.activePane]);
   const browserViewButton = useMemo(() => (
-    <IconButton
-      data-testid="workspace-browser-view"
-      data-view-mode="browser"
-      aria-label={t(strings.workspaceTargetPicker.title.targets)}
-      title={t(strings.workspaceTargetPicker.title.targets)}
-      surface="soft"
-      size="xs"
-      shape="circle"
-      disabled={viewSwitchPendingPane === workspace.activePane}
-      onClick={(event) => {
-        if (!workspace.activePane) return;
-        openConversationBrowser(workspace.activePane, event.currentTarget);
-      }}
-    >
-      <Globe />
-    </IconButton>
+    <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium">
+      <span aria-hidden="true" className="hidden md:inline">{t(strings.workspaceTargetPicker.kind.browser)}</span>
+      <IconButton
+        data-testid="workspace-browser-view"
+        data-view-mode="browser"
+        aria-label={t(strings.workspaceTargetPicker.title.targets)}
+        title={t(strings.workspaceTargetPicker.title.targets)}
+        surface="soft"
+        size="xs"
+        shape="circle"
+        disabled={viewSwitchPendingPane === workspace.activePane}
+        onClick={(event) => {
+          if (!workspace.activePane) return;
+          openConversationBrowser(workspace.activePane, event.currentTarget);
+        }}
+      >
+        <Globe />
+      </IconButton>
+    </label>
   ), [openConversationBrowser, t, viewSwitchPendingPane, workspace.activePane]);
   const browserConversationId = browserWorkspaceEntry?.sessionID;
   const browserConversation = workspace.panes.find((pane) => pane.sessionId === browserConversationId);
@@ -1799,7 +1785,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   );
   const machineDrawerSurface = (
     <DeferredSurface active={Boolean(machineDrawer)}>
-      <FleetDrawer open={Boolean(machineDrawer)} onClose={() => { setMachineDrawer(undefined); }}
+      <FleetDrawer link={machineDrawer?.link} open={Boolean(machineDrawer)} onClose={() => { setMachineDrawer(undefined); void refreshTargetCatalog(); }}
         sessions={sessionPanes.map(({ session }) => session)}
         initialDesktopMachineId={machineDrawer?.desktopMachineId} returnFocusRef={machineDrawerReturnFocus}
         onStartSession={openLauncherForMachine} onInstallCapability={installCapability} />
@@ -1947,7 +1933,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   //
   // Assembled before the early returns below so the empty and hydrating
   // states get the same arbitration as the populated workspace.
-  const sessionRecoveryNotice = useSessionRecoveryBanner();
+  const sessionRecoveryNotice = useSessionRecoveryBanner(mergeRecoverySnapshot);
   const crashRecoveryNotice = useCrashRecoveryBanner(openCrashArchive);
 
   const banners: MaybeBanner[] = [
@@ -2014,7 +2000,24 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       trackingDegradedBanner(t, activeSession.origin === "remote"),
   ];
 
-  const filePreview = filePreviewRequest && (
+  const showRun = activeRun && !(filePreviewRequest && showFileFirst);
+  const filePreview = <>
+    {activeRun && <div className={showRun ? "contents" : "hidden"}>
+    <RunPanel runs={runs} active={activeRun.id} select={selectRun} mobile={isMobile}
+      containerRef={filePreviewAreaRef} width={effectiveFilePreviewWidth}
+      maxWidth={maxFilePreviewWidth} onWidthChange={setFilePreviewWidth}
+      keep={id => {
+        pendingActivePaneRef.current = id;
+        keepRun(id);
+        markPendingIntents();
+      }}
+      close={async id => {
+        const failure = await deletePanePermanently(id);
+        return !failure;
+      }}
+    />
+  </div>}
+  {!showRun && filePreviewRequest && (
     <DeferredFilePreview
       request={filePreviewRequest}
       mobile={isMobile}
@@ -2030,135 +2033,15 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       onClose={closeFilePreview}
       onHandoff={openHandoff}
       onRun={openRunScript}
+      onRunCommand={openRunCommand}
     />
-  );
+  )}</>;
 
   // While session hydration is in flight, show a loading screen to prevent
   // the empty state ("New Terminal" button) from flashing before we know
   // whether any sessions exist.
   if (!isHydrated) {
     return <LaunchScreen />;
-  }
-
-  // Empty state
-  if (sessionPanes.length === 0) {
-    return (
-      <div className="flex h-wc-app flex-col bg-wc-surface-base text-wc-text-primary" data-testid="workspace-root" data-display-mode="sidebar">
-        <TopSafeArea testId="workspace-top-edge" containerRef={measureTopChrome}>
-          <BannerRegion banners={banners} />
-        </TopSafeArea>
-        <div className="relative min-h-0 flex-1" data-testid="first-run-journey">
-        <div ref={maskBrowserUnderlay} aria-hidden={browserWorkspaceActive || undefined} style={browserUnderlayStyle}
-          className="flex h-full items-center justify-center">
-          <div className="text-center">
-            <h1 className="text-2xl font-semibold mb-4">{t(strings.app.title)}</h1>
-            <p className="text-wc-text-muted mb-6">
-              {t(strings.workspace.tagline)}
-            </p>
-            <ActivationSetupCard />
-            {hydrationError && (
-              <ErrorBanner
-                error={hydrationError}
-                onDismiss={clearHydrationError}
-                onRetry={hydrationError.retry ? () => { window.location.reload(); } : undefined}
-                className="mb-4"
-              />
-            )}
-            {/* The open launcher owns its create failure; this is the fallback after it closes. */}
-            {!launcherOpen && createError && (
-              <ErrorBanner
-                error={createError}
-                onDismiss={clearError}
-                onRetry={createError.retry ? handleRetry : undefined}
-                className="mb-4"
-              />
-            )}
-            <Button
-              data-testid="new-terminal-button"
-              onClick={openLauncher}
-              disabled={isCreating}
-              size="lg"
-            >
-              <Plus className="me-2 h-5 w-5" />
-              {isCreating ? t(strings.workspace.creating) : t(strings.workspace.newTerminalButton)}
-            </Button>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              <Button data-testid="empty-workspace-browser-targets" variant="ghost"
-                onClick={(event) => { openConversationBrowser(undefined, event.currentTarget); }}>
-                <Globe className="h-4 w-4" aria-hidden="true" /> Browser &amp; devices
-              </Button>
-              <Button data-testid="empty-workspace-settings" variant="ghost"
-                onClick={() => { workspace.setSettingsModalOpen(true); }}>
-                <Settings className="me-2 h-4 w-4" />
-                {t(strings.workspace.settingsTitle)}
-              </Button>
-            </div>
-          </div>
-        </div>
-        {browserWorkspace && <div className="absolute inset-0">{browserWorkspace}</div>}
-        </div>
-        {machineDrawerSurface}
-        <DeferredSurface active={workspace.settingsModalOpen}><SettingsModal
-          sessions={sessionPanes}
-          onDeleteSession={requestClosePane}
-          onStartSessionForMachine={openLauncherForMachine}
-          onInstallCapability={installCapability}
-        /></DeferredSurface>
-        <TerminalLauncher
-          open={launcherOpen}
-          repair={repair}
-          onClose={closeLauncher}
-          onLaunch={requestLaunch}
-          isCreating={isCreating}
-          createError={launcherOpen ? createError : null}
-          onDismissCreateError={clearError}
-          onRetryCreateError={createError?.retry ? handleRetry : undefined}
-          defaultBackend={defaultBackend}
-          defaultPolicy={defaultPolicy}
-          availableBackends={availableBackends}
-          availableTargets={availableTargets}
-          targetCatalog={targetCatalog}
-          targetsLoading={targetsLoading}
-          onAgentChange={agentChanged}
-          onRefreshTargets={refreshTargetCatalog}
-          onOpenMachines={openMachines}
-          onInstallCapability={installCapability}
-          groups={workspaceGroups}
-          pendingGroupId={launcherGroupId}
-          onDestinationChange={setLauncherGroupId}
-          onCreateGroup={createLauncherGroup}
-          appearance={launcherAppearance}
-          onCreateGroupFromRoles={requestGroupFromRoles}
-          initialTarget={launcherInitialTarget}
-          onEditShortcuts={openShortcutSettings}
-          onEditTemplates={openTemplateSettings}
-        />
-        <DeferredSurface active={archiveDrawerOpen}><ArchiveDrawer
-          open={archiveDrawerOpen}
-          initialSessionId={archiveInitialSessionId}
-          onClose={closeArchiveDrawer}
-          onManageAgent={manageArchivedAgent}
-          activeSessionId={workspace.activePane}
-          onSendToComposer={sendArchivedMessageToComposer}
-          onReopened={handleArchiveReopened}
-          livePanes={workspacePanes}
-          onActivateSession={activateSidebarPane}
-          preferOrphans={archivePreferOrphans}
-        /></DeferredSurface>
-        <DeferredSurface active={approvalsOpen}><ApprovalsDrawer open={approvalsOpen} onClose={closeApprovals} onActivateSession={openAttentionSession} /></DeferredSurface>
-        <WorkspaceHandoffComposer
-          open={handoffState !== null}
-          onClose={() => { setHandoffState(null); }}
-          sourceLabel={handoffState?.sourceLabel ?? ""}
-          payload={handoffState?.payload ?? ""}
-          panes={workspacePanes}
-          lastVisitedBySession={lastVisitedBySession}
-          sourceSessionId={handoffState?.sourceSessionId}
-          initialSelection={handoffState?.initialSelection}
-          onSend={runHandoff}
-        />
-      </div>
-    );
   }
 
   // With the mobile sidebar closed, this button is the only signal there is —
@@ -2191,13 +2074,13 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       {/* The floating toolbar yields on phones to the sidebar's mobile bar. */}
       <FloatingToolbar
         topInset={toolbarTopInset}
-        reservedInlineEnd={filePreviewRequest && !isMobile ? effectiveFilePreviewWidth : 0}
+        reservedInlineEnd={(activeRun || filePreviewRequest) && !isMobile ? effectiveFilePreviewWidth : 0}
         // Phones already drop it in tab-like modes. Sidebar mode drops it as
         // soon as the composer bar is on screen, because then every action it
         // held lives in the sidebar header (new / machines / profile) or the
         // bar itself (AI / expand / voice) — leaving nothing unique to show.
         hidden={
-          Boolean(browserWorkspace) || filePreviewFocus || isMobile
+          pageActive || filePreviewFocus || isMobile
           || composerBarVisible
         }
         // The sidebar top bar and composer bar already own these actions.
@@ -2237,9 +2120,10 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         {
           <div
             data-testid="workspace-sidebar-topbar"
-            className="wc-chrome-surface wc-chrome-fg flex h-11 shrink-0 items-center gap-2 border-b border-wc-default ps-[max(0.5rem,var(--wc-safe-left,0px))] pe-[max(0.5rem,var(--wc-safe-right,0px))] md:hidden"
+            className={cn("wc-chrome-surface wc-chrome-fg flex shrink-0 items-center gap-2 ps-[max(0.5rem,var(--wc-safe-left,0px))] pe-[max(0.5rem,var(--wc-safe-right,0px))]",
+              launcherOpen ? "h-14" : "h-11 border-b border-wc-default", !(launcherOpen && homeCollapsed) && "md:hidden")}
           >
-            <div data-testid="workspace-sidebar-toggle-control" className="relative h-11 w-[4.5rem] shrink-0">
+            <div data-testid="workspace-sidebar-toggle-control" className="h-11 w-14 shrink-0">
               <Button
                 ref={mobileSidebarToggle}
                 data-testid="workspace-sidebar-toggle"
@@ -2247,14 +2131,14 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
                 size="icon"
                 shape="square"
                 className="h-11 w-11"
-                onClick={() => { setMobileSidebarOpen(true); }}
+                onClick={() => { if (isMobile) setMobileSidebarOpen(true); else setHomeCollapsed(false); }}
                 title={t(strings.sessionSidebar.open)}
-              >
-                <Menu className="h-4 w-4" />
-              </Button>
-              <WorkspaceUnreadBadge panes={otherPanes} flagged={sidebarHasFlagged} />
+                icon={<WorkspaceUnreadBadge panes={otherPanes} flagged={sidebarHasFlagged}><Menu className="size-5" /></WorkspaceUnreadBadge>}
+              >{null}</Button>
             </div>
-            <div
+            {launcherOpen ? <div className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold">
+              <img alt="" src="/public/logo.svg" className="size-7" />Web Console
+            </div> : <><div
               data-testid="workspace-sidebar-active-title"
               className={cn("min-w-0 flex-1 select-none font-medium touch-manipulation",
                 browserWorkspace ? "text-xs leading-tight min-[375px]:text-sm" : "truncate text-sm")}
@@ -2281,7 +2165,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
               title={workspace.plusButtonBehavior === "launcher" ? t(strings.floatingToolbar.launcherFirstTitle) : t(strings.floatingToolbar.terminalFirstTitle)}
             >
               <Plus className="h-4 w-4" />
-            </Button>
+            </Button></>}
             <Button
               variant="ghost"
               size="icon"
@@ -2300,7 +2184,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
               testId="workspace-approvals"
               approvalsPendingCount={approvalsPendingCount}
               onOpen={openApprovals}
-              className="h-8 w-8"
+              className="me-2 h-11 w-11"
               shape="square"
             />
           </div>
@@ -2312,18 +2196,18 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
           ref={sidebarLayoutRef}
           className="flex flex-1 min-w-0 min-h-0 overflow-hidden"
         >
-            <div id="workspace-sessions-sidebar" className={browserWorkspaceActive && !isMobile && browserSidebarCollapsed ? "hidden" : "contents"}>
+            <div id="workspace-sessions-sidebar" className={!isMobile && ((browserWorkspaceActive && browserSidebarCollapsed) || (launcherOpen && homeCollapsed)) ? "hidden" : "contents"}>
             <Profiler id="SessionSidebar" onRender={onProfilerRender}>
             <WorkspaceSessionSidebar
               navigation={{ panes: orderedPanes, groups: workspace.groups, roles: workspace.roles,
-                activePane: browserWorkspace ? null : workspace.activePane, viewModes: conversationViewModes, lastVisitedBySession,
+                activePane: pageActive ? null : workspace.activePane, viewModes: conversationViewModes, lastVisitedBySession,
                 sortMode: workspace.sidebarSortMode, originBySession }}
               containerRef={sidebarLayoutRef}
               isMobile={isMobile}
               mobileOpen={mobileSidebarOpen}
               isCreating={isCreating}
               onCloseMobile={() => { setMobileSidebarOpen(false); }}
-              onOpenBrowserWorkspace={openConversationBrowser}
+              onOpenBrowserWorkspace={opener => openConversationBrowser(undefined, opener)}
               browserWorkspaceActive={Boolean(browserWorkspace)}
               onOpenApprovals={openApprovals}
               approvalsPendingCount={approvalsPendingCount}
@@ -2333,6 +2217,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
               onClosePane={requestClosePane}
               onDeletePanePermanently={requestPermanentDelete}
               onNewTerminal={handleNewTerminal}
+              launcherActive={launcherOpen}
+              onCollapseHome={() => setHomeCollapsed(true)}
               onOpenLauncher={openLauncher}
               onNewSessionInGroup={handleNewSessionInGroup}
           onStartRole={startRoleFromSurface}
@@ -2355,15 +2241,15 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
               data-testid="workspace-pane-actions"
               role="toolbar"
               aria-label={t(strings.workspace.terminalViewControls)}
-              aria-hidden={browserWorkspaceActive || undefined}
-              hidden={browserWorkspaceActive}
+              aria-hidden={pageActive || undefined}
+              hidden={pageActive}
               className="wc-chrome-surface wc-chrome-fg z-wc-chrome-raised flex h-11 shrink-0 items-center justify-end gap-1.5 border-b border-wc-default pe-2"
             >
               {browserViewButton}
               {workspace.panes.find((pane) => pane.sessionId === workspace.activePane)?.supportsMessagesView && viewToggleButton}
             </div>
           )}
-          <div ref={maskBrowserUnderlay} aria-hidden={browserWorkspaceActive || undefined} style={browserUnderlayStyle}
+          <div ref={maskBrowserUnderlay} aria-hidden={pageActive || undefined} style={browserUnderlayStyle}
             className={cn("relative min-h-0 min-w-0 flex-1 overflow-hidden", filePreviewFocus && "invisible")}>
             {orderedPanes.filter((paneMeta) => mountedTabSessions.has(paneMeta.sessionId)).map((paneMeta) => {
               return (
@@ -2406,9 +2292,47 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
               );
             })}
           </div>
+          <div hidden={!launcherOpen} className="absolute inset-0 overflow-auto bg-wc-surface-base" data-testid={sessionPanes.length ? "launcher-workspace" : "first-run-journey"}>
+            {launcherOpen && !sessionPanes.length && <ActivationSetupCard />}
+            {launcherOpen && hydrationError && <ErrorBanner error={hydrationError} onDismiss={clearHydrationError} onRetry={hydrationError.retry ? () => window.location.reload() : undefined} />}
+            {/* Terminal Launcher */}
+            <TerminalLauncher
+              open={launcherOpen}
+              folders={folders}
+              repair={repair}
+              onClose={closeLauncher}
+              onLaunch={requestLaunch}
+              isCreating={isCreating}
+              createError={launcherOpen ? createError : null}
+              onDismissCreateError={clearError}
+              onRetryCreateError={createError?.retry ? handleRetry : undefined}
+              defaultBackend={defaultBackend}
+              defaultPolicy={defaultPolicy}
+              availableBackends={availableBackends}
+              availableTargets={availableTargets}
+              targetCatalog={targetCatalog}
+              targetsLoading={targetsLoading}
+              onAgentChange={agentChanged}
+              onRefreshTargets={refreshTargetCatalog}
+              onOpenMachines={openMachines}
+              accountWorkspace={workspace.activePane} onResumeAccount={resumeAccount}
+              onOpenAccount={() => openSettingsTab("account")} settingsOpen={workspace.settingsModalOpen}
+              onInstallCapability={installCapability}
+              groups={workspaceGroups}
+              pendingGroupId={launcherGroupId}
+              onDestinationChange={setLauncherGroupId}
+              onCreateGroup={createLauncherGroup}
+              appearance={launcherAppearance}
+              onCreateGroupFromRoles={requestGroupFromRoles}
+              initialTarget={launcherInitialTarget}
+              onEditShortcuts={openShortcutSettings}
+              onEditTemplates={openTemplateSettings}
+            />
+
+          </div>
           {browserWorkspace && <div className="absolute inset-0">{browserWorkspace}</div>}
           </div>
-          {!isMobile && filePreview}
+          {!isMobile && !launcherOpen && filePreview}
           </div>
         </div>
 
@@ -2418,7 +2342,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       {runCommandRequest && <RunCommandDialog command={runCommandRequest.command} workingDir={runCommandRequest.workingDir} onClose={() => { setRunCommandRequest(null); }} onRun={runCommand} />}
 
       {/* Bottom bar */}
-      <div className={cn("relative z-wc-chrome shrink-0", browserWorkspace && "hidden")}>
+      <div className={cn("relative z-wc-chrome shrink-0", pageActive && "hidden")}>
         {/* Playback pill: floats over the pane above the toolbar and takes no
          * layout height. Workspace passes who is speaking; the pill reads the
          * position from the pane's transport itself. */}
@@ -2619,37 +2543,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         testIdPrefix="toolbar"
       />
 
-      {/* Terminal Launcher */}
-      <TerminalLauncher
-        open={launcherOpen}
-        repair={repair}
-        onClose={closeLauncher}
-        onLaunch={requestLaunch}
-        isCreating={isCreating}
-        createError={launcherOpen ? createError : null}
-        onDismissCreateError={clearError}
-        onRetryCreateError={createError?.retry ? handleRetry : undefined}
-        defaultBackend={defaultBackend}
-        defaultPolicy={defaultPolicy}
-        availableBackends={availableBackends}
-        availableTargets={availableTargets}
-        targetCatalog={targetCatalog}
-        targetsLoading={targetsLoading}
-        onAgentChange={agentChanged}
-        onRefreshTargets={refreshTargetCatalog}
-        onOpenMachines={openMachines}
-        onInstallCapability={installCapability}
-        groups={workspaceGroups}
-        pendingGroupId={launcherGroupId}
-        onDestinationChange={setLauncherGroupId}
-        onCreateGroup={createLauncherGroup}
-        appearance={launcherAppearance}
-        onCreateGroupFromRoles={requestGroupFromRoles}
-        initialTarget={launcherInitialTarget}
-        onEditShortcuts={openShortcutSettings}
-        onEditTemplates={openTemplateSettings}
-      />
-
       {machineDrawerSurface}
 
       {/* Settings Modal */}
@@ -2728,6 +2621,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         activeSessionId={workspace.activePane}
         onSendToComposer={sendArchivedMessageToComposer}
         onReopened={handleArchiveReopened}
+        onBackgroundResume={result => handleCreatedSession(result.new_session_id, false)}
         livePanes={workspacePanes}
         onActivateSession={activateSidebarPane}
         preferOrphans={archivePreferOrphans}

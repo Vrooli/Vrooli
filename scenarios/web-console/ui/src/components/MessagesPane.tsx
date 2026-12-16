@@ -1738,6 +1738,15 @@ export default function MessagesPane({
             />
           </div>
         ))}
+      </div>
+
+      {/* Fixed-height status strip above the composer. The reserved slot is
+          always present, so the working state appearing or clearing never
+          changes the transcript's height or shifts the rows. */}
+      <div
+        data-testid="messages-status-strip"
+        className="flex h-8 shrink-0 items-center bg-wc-surface-base"
+      >
         <SessionStateSlot slot={stateSlot} variant="strip" />
       </div>
 

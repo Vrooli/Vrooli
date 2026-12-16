@@ -1,3 +1,4 @@
+import { IconBadge } from "./IconBadge";
 import { ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
@@ -22,20 +23,22 @@ export function AttentionInboxButton({ testId, approvalsPendingCount, onOpen, cl
   const panes = useWorkspaceStore((state) => state.panes);
   const activity = useSessionActivityStore(useShallow((state) => panes.flatMap(({ sessionId }) => {
     const session = state.activities[sessionId];
-    return [session?.state, session?.confidence];
+    return [session?.state, session?.confidence, session?.source];
   })));
   const unreadCounts = useConversationStore(useShallow((state) => panes.map((pane) => getSessionUnreadCount(state, pane.sessionId))));
   const sessionAttentionCount = countSessionAttentionInboxItems(panes.map((pane, index) => ({
     state: sessionAttentionState(
-      activity[index * 2] as Parameters<typeof sessionAttentionState>[0],
+      activity[index * 3] as Parameters<typeof sessionAttentionState>[0],
       unreadCounts[index] ?? 0,
-      Number(activity[index * 2 + 1] ?? 0),
+      Number(activity[index * 3 + 1] ?? 0),
+      activity[index * 3 + 2] as Parameters<typeof sessionAttentionState>[3],
     ),
     unreadCount: unreadCounts[index] ?? 0,
     manuallyUnread: pane.manuallyUnread,
   })));
   const totalCount = approvalsPendingCount + sessionAttentionCount;
 
+  const icon = <ShieldCheck className="size-5" aria-hidden="true" />;
   return (
     <div className="relative inline-flex">
       <Button
@@ -51,17 +54,8 @@ export function AttentionInboxButton({ testId, approvalsPendingCount, onOpen, cl
           sessions: sessionAttentionCount,
         })}
         title={t(strings.sessionAttention.queueTitle)}
-      >
-        <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-      </Button>
-      {totalCount > 0 && (
-        <span
-          data-testid={`${testId}-badge`}
-          className="pointer-events-none absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-wc-accent px-1 text-[10px] font-semibold text-wc-accent-fg"
-        >
-          {totalCount > 99 ? "99+" : totalCount}
-        </span>
-      )}
+        icon={totalCount > 0 ? <IconBadge testId={testId+"-badge"} count={totalCount}>{icon}</IconBadge> : icon}
+      >{null}</Button>
     </div>
   );
 }

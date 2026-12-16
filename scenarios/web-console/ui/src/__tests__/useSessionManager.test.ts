@@ -34,6 +34,7 @@ vi.mock("../api/sessions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api/sessions")>()),
   createSession: vi.fn(),
   listSessions: vi.fn(),
+  listSessionsWithRecovery: vi.fn(),
   archiveSession: vi.fn(),
   unarchiveSession: vi.fn(),
   deleteSession: vi.fn(),
@@ -260,6 +261,17 @@ describe("useSessionManager", () => {
       result.current.clearHydrationError();
     });
     expect(result.current.hydrationError).toBeNull();
+  });
+
+  it("promotes a temporary terminal without launching the command again", async () => {
+    mockCreateSession.mockResolvedValueOnce({ id: "run-1", shell: "/bin/bash" });
+    const { result } = renderHook(() => useSessionManager());
+    await act(async () => { await result.current.launchSession({ ephemeral: true, command: "treasury rail tempo-setup" }); });
+    expect(result.current.panes[0]?.ephemeral).toBe(true);
+    act(() => result.current.keepRun("run-1"));
+    expect(result.current.panes[0]?.ephemeral).toBe(false);
+    expect(sessionStorage.getItem("web-console:scratch:run-1")).toBeNull();
+    expect(mockCreateSession).toHaveBeenCalledOnce();
   });
 
   it("launches a session and adds a pane", async () => {
@@ -511,6 +523,30 @@ describe("useSessionManager", () => {
       result.current.mergeExternalSession(extSession("sess-1"), false);
     });
     expect(result.current.panes).toHaveLength(1);
+  });
+
+  it("reconciles missed creates, focused removals and metadata without pruning during recovery", async () => {
+    const { listSessionsWithRecovery } = await import("../api/sessions");
+    const list = vi.mocked(listSessionsWithRecovery);
+    const recovery = { in_progress: false, total: 0, adopted: 0, recovered: 0, awaiting_recovery: 0 };
+    mockListSessions.mockResolvedValueOnce([extSession("old"), extSession("retained")]);
+    const { result } = renderHook(() => useSessionManager());
+    await flushHydration();
+    act(() => useWorkspaceStore.setState({ activePane: "old" }));
+    const refresh = () => act(async () => {
+      window.dispatchEvent(new Event("web-console:workspace-changed"));
+      window.dispatchEvent(new Event("web-console:workspace-changed"));
+      await new Promise(resolve => setTimeout(resolve, 180));
+    });
+    list.mockResolvedValueOnce({ sessions: [], recovery: { ...recovery, in_progress: true } });
+    await refresh();
+    expect(result.current.panes.map(p => p.session.id)).toEqual(["old", "retained"]);
+    list.mockResolvedValueOnce({ sessions: [extSession("retained", { display_label: "Renamed" }), extSession("new")], recovery });
+    await refresh();
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(result.current.panes.map(p => p.session.id)).toEqual(["retained", "new"]);
+    expect(result.current.panes[0]?.session.display_label).toBe("Renamed");
+    act(() => useWorkspaceStore.setState({ activePane: null }));
   });
 
   it("endExternalSession removes an externally deleted session from the pane list", async () => {

@@ -88,3 +88,30 @@ Agent Manager can help investigate supported run cohorts and recurring friction;
 its [monetization brief](../../../agent-manager/docs/business/MONETIZATION.md)
 separates operational evidence from actual billing. The proposed unified limits/
 reset dashboard remains future discovery, not a paid feature in this offer.
+
+## Standalone test offer · 15 December 2026
+
+Test Aquila (Web Console) at **$10 monthly with 7,000 AI credits**. Keep local
+terminals and personal keys free. Start with one monthly offer. Defer annual
+billing until monthly credit grants across an annual term are proven.
+
+The [landing proposal](../../../../artifacts/landing-page-business-suite-audit-20261214/WEB-RESEARCH-CONVERSION.md)
+used $12 monthly and $120 yearly as illustrations. A $10 starting price removes
+the annual commitment to reach that price. [Copilot Pro](https://github.com/features/copilot/plans)
+sets a $10 entry point with $15 in monthly credits. [Warp Build](https://www.warp.dev/pricing)
+pairs $20 monthly with $20 of agent usage at API rates. Their allowances use
+different metering. Test whether the workspace itself earns the difference.
+
+At current LPBS top-up rates the proposed allowance buys $7 of credit value.
+That leaves $3 of the sale before fees and overhead if fulfillment costs $7.
+Measure actual provider cost, support, refunds and renewal before expanding.
+A user who only needs credits can buy them separately.
+
+Run `python3 scenarios/web-console/docs/business/check-offer.py --served` from the repo
+to compare the proposal with LPBS. The check is read-only. An exit of 1 means
+a catalog mismatch. LPBS remains the only runtime pricing source.
+
+Before production publication, verify a single
+web-console grant and verify one wallet allocation per paid billing period,
+including retries, failed payments, refunds and cancellation. Preserve purchased
+credits separately. A catalog match alone cannot prove delivery.

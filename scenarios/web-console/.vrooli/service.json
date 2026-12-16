@@ -724,6 +724,14 @@
         "degraded_behavior": "Terminal sessions and their API remain available when Gateway cannot start or be discovered. AI command generation reports Gateway unavailable until a healthy gateway is reachable."
       },
       "tunnel-manager": {
+        "uses": [
+          {
+            "id": "protected-phone-access",
+            "name": "Protected phone access",
+            "description": "Set up and manage protected access to this workspace from your phone",
+            "group": "networking"
+          }
+        ],
         "bundle_policy": "embed",
         "include_ui": true,
         "degraded_behavior": "Sessions remain available. Phone settings show setup guidance until Tunnel Manager is reachable.",

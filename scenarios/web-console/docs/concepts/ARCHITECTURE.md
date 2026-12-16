@@ -588,6 +588,22 @@ calm Integrations account list with a guided connection journey, not a new
 visual metaphor. Preserve existing account actions, readiness groups, and
 separate Mail authorization boundaries.
 
+Implementation (2026-12-15): the connection journey is the shared RCL asset
+`GoogleAccountConnect/1`; the Accounts section owns the "Connect Gmail" entry
+and opens the focused flow instead of placing an ungrouped button above the
+Integrations overview. The browser collects the Google client ID and write-only
+client secret from the owner (the Hub stores the secret in Credential Authority
+through `/client-secret`), computes the exact `.../api/v1/integrations/google/oauth/callback`
+redirect URI from the current origin, and sends the owner through Google in the
+same tab. Web Console proxies that callback, forwards the verified owner
+identity to Integration Hub, and returns to Settings → Integrations with the
+candidate already staged. Explicit account selection creates the connection;
+the default checked option then binds it to `vrooli-mail` context `mailbox` and
+registers the local Mail account through the same verified owner session, while
+drafting, exact-revision approval and sending remain separate Mail authority.
+Missing client-secret configuration no longer instructs the operator to run a
+credential CLI; older CLI setup remains available as an independent owner path.
+
 ### Capability Ports — Adoption Seam
 
 [CODE: api/internal/audioports/ports.go] declares `SpeechToText`, `TextToSpeech`, and `SpeechTextProcessor`. Conversation, terminal, and hook orchestration code talks **only** to these ports — never directly to `internal/voice`, `internal/tts`, or Kokoro/Whisper/Ollama clients. The local implementation (in package main wiring) is backed by today's `internal/*` packages; the future audio-tools implementation will be backed by an HTTP/Connect/WebSocket client. Adoption is then a single wiring change.

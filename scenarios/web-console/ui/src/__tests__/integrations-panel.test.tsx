@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "@vrooli/api-base/testing";
 import IntegrationsPanel from "../components/IntegrationsPanel";
 import { i18n } from "../i18n";
 import type { CapabilitiesResponse, CapabilityState } from "../api/capabilities";
 import { type ManagedConnection } from "../api/monetization";
+import { clearBusinessAccountData } from "../hooks/useBusinessAccountData";
+import { distributionPolicy, policyFor } from "../lib/distribution";
 import { APIError } from "../lib/errors";
 
 vi.mock("@vrooli/api-base", () => ({
@@ -28,6 +30,9 @@ const mocks = vi.hoisted(() => ({
   removeOpenRouterKey: vi.fn(),
   getGoogleClientProfile: vi.fn(),
   putGoogleClientProfile: vi.fn(),
+  putGoogleClientSecret: vi.fn(),
+  bindGoogleMail: vi.fn(),
+  registerGoogleMail: vi.fn(),
   startGoogleAuthorization: vi.fn(),
   listGoogleAuthorizationCandidates: vi.fn(),
   selectGoogleAuthorizationCandidate: vi.fn(),
@@ -55,6 +60,9 @@ vi.mock("../api/monetization", async (importOriginal) => {
     removeOpenRouterKey: mocks.removeOpenRouterKey,
     getGoogleClientProfile: mocks.getGoogleClientProfile,
     putGoogleClientProfile: mocks.putGoogleClientProfile,
+    putGoogleClientSecret: mocks.putGoogleClientSecret,
+    bindGoogleMail: mocks.bindGoogleMail,
+    registerGoogleMail: mocks.registerGoogleMail,
     startGoogleAuthorization: mocks.startGoogleAuthorization,
     listGoogleAuthorizationCandidates: mocks.listGoogleAuthorizationCandidates,
     selectGoogleAuthorizationCandidate: mocks.selectGoogleAuthorizationCandidate,
@@ -160,41 +168,86 @@ beforeEach(async () => {
 });
 
 describe("IntegrationsPanel", () => {
-  it("guides an owner from a saved profile through read-only consent to explicit account selection", async () => {
+  it("saves a Google OAuth app in the browser and starts Google consent with the selected scopes", async () => {
     mocks.fetchCapabilities.mockResolvedValue(catalogue);
-    mocks.getGoogleClientProfile.mockResolvedValue({
-      id: "work", kind: "web", client_id: "client.apps.googleusercontent.com",
-      redirect_uri: "https://hub.test/google/oauth/callback",
-      credential_ref: "vrooli/integration-hub/owners/owner/google-clients/work",
-      credential_field: "google-client-secret",
+    mocks.getGoogleClientProfile.mockRejectedValue(new APIError(404, { error: "profile unavailable", code: "not_found", category: "validation" }));
+    mocks.putGoogleClientProfile.mockResolvedValue({
+      id: "default", kind: "web", client_id: "client.apps.googleusercontent.com",
+      redirect_uri: "http://localhost:3000/api/v1/integrations/google/oauth/callback",
+      credential_ref: "vrooli/integration-hub/owners/owner/google-clients/default",
+      credential_field: "google-client-secret", secret_configured: false,
     });
+    mocks.putGoogleClientSecret.mockResolvedValue({ id: "default", secret_configured: true });
     mocks.startGoogleAuthorization.mockResolvedValue({
       attempt_id: "attempt-1", authorization_url: "https://accounts.google.com/o/oauth2/v2/auth?state=fixture",
       expires_at: "2999-01-01T00:00:00Z",
     });
-    mocks.listGoogleAuthorizationCandidates.mockResolvedValue({ candidates: [{
-      id: "candidate-1", email: "owner@example.test", scopes: ["gmail.readonly"], status: "pending_selection",
-    }] });
-    mocks.selectGoogleAuthorizationCandidate.mockResolvedValue({
-      id: "candidate-1", email: "owner@example.test", scopes: ["gmail.readonly"], status: "selected", connection_id: "gmail-candidate-1",
-    });
+    mocks.listGoogleAuthorizationCandidates.mockResolvedValue({ candidates: [] });
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, origin: "http://localhost:3000", href: "http://localhost:3000/", search: "", assign });
     renderWithProviders(<IntegrationsPanel open />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Connect Google account" }));
-    fireEvent.click(screen.getByRole("button", { name: "Load profile" }));
-    await screen.findByText("Profile work · client.apps.googleusercontent.com");
-    expect(screen.getByLabelText("Allow Vrooli Mail to send Gmail messages")).not.toBeChecked();
-    expect(screen.getByText(/vrooli credentials provision --identity/)).toBeInTheDocument();
-    expect(screen.queryByText(/synthetic-client-secret/)).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Connect Gmail" }));
+    expect(await screen.findByRole("heading", { name: "Connect Gmail" })).toBeInTheDocument();
+    expect(screen.getByTestId("google-callback-uri")).toHaveTextContent("http://localhost:3000/api/v1/integrations/google/oauth/callback");
+    expect(screen.queryByText(/vrooli credentials provision/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByTestId("google-client-id"), { target: { value: "client.apps.googleusercontent.com" } });
+    fireEvent.change(screen.getByTestId("google-client-secret"), { target: { value: "synthetic-client-secret" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Google app" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Prepare Google consent" }));
-    const continueLink = await screen.findByRole("link", { name: "Continue to Google" });
-    expect(continueLink).toHaveAttribute("href", expect.stringContaining("https://accounts.google.com/"));
-    fireEvent.click(screen.getByRole("button", { name: "Check for verified accounts" }));
-    expect(await screen.findByText("owner@example.test")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Connect this account" }));
-    expect(await screen.findByText("Account connected. Mail setup remains separate.")).toBeInTheDocument();
-    expect(mocks.selectGoogleAuthorizationCandidate).toHaveBeenCalledWith("candidate-1");
+    expect(await screen.findByRole("heading", { name: "Choose Gmail access" })).toBeInTheDocument();
+    expect(mocks.putGoogleClientProfile).toHaveBeenCalledWith({
+      id: "default", kind: "web", client_id: "client.apps.googleusercontent.com",
+      redirect_uri: "http://localhost:3000/api/v1/integrations/google/oauth/callback",
+    });
+    expect(mocks.putGoogleClientSecret).toHaveBeenCalledWith("default", "synthetic-client-secret");
+    expect(screen.queryByDisplayValue("synthetic-client-secret")).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Send email as you" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Send email as you" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue to Google" }));
+
+    await waitFor(() => { expect(mocks.startGoogleAuthorization).toHaveBeenCalledWith({
+      profile_id: "default", request_send_access: true, request_modify_access: false, reauthorize: false,
+    }); });
+    await waitFor(() => { expect(assign).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/v2/auth?state=fixture"); });
+  });
+
+  it("returns from Google, connects the verified account, and binds it to Vrooli Mail", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getGoogleClientProfile.mockResolvedValue({
+      id: "default", kind: "web", client_id: "client.apps.googleusercontent.com",
+      redirect_uri: "https://web-console.itsagitime.com/api/v1/integrations/google/oauth/callback",
+      credential_ref: "vrooli/integration-hub/owners/owner/google-clients/default",
+      credential_field: "google-client-secret", secret_configured: true,
+    });
+    mocks.listGoogleAuthorizationCandidates.mockResolvedValue({ candidates: [{
+      id: "candidate-1", email: "owner@example.test",
+      scopes: ["openid", "https://www.googleapis.com/auth/gmail.readonly"], status: "pending_selection",
+    }] });
+    mocks.selectGoogleAuthorizationCandidate.mockResolvedValue({
+      id: "candidate-1", email: "owner@example.test",
+      scopes: ["openid", "https://www.googleapis.com/auth/gmail.readonly"], status: "selected", connection_id: "gmail-candidate-1",
+    });
+    mocks.bindGoogleMail.mockResolvedValue({ connection_id: "gmail-candidate-1", bound: true });
+    mocks.registerGoogleMail.mockResolvedValue({
+      connection_id: "gmail-candidate-1", account_id: "mail-owner", address: "owner@example.test", binding_id: "mb-owner",
+    });
+    window.history.replaceState({}, "", "/?google_oauth=connected&candidate_id=candidate-1");
+    try {
+      renderWithProviders(<IntegrationsPanel open />);
+      expect(await screen.findByText("owner@example.test")).toBeInTheDocument();
+      expect(screen.getByRole("checkbox", { name: "Also bind this account to Vrooli Mail" })).toBeChecked();
+      fireEvent.click(screen.getByRole("button", { name: "Connect this account" }));
+      expect(await screen.findByRole("heading", { name: "Gmail account connected" })).toBeInTheDocument();
+      expect(screen.getByText("Bound to Vrooli Mail")).toBeInTheDocument();
+      expect(screen.getByText("mail-owner")).toBeInTheDocument();
+      expect(mocks.selectGoogleAuthorizationCandidate).toHaveBeenCalledWith("candidate-1");
+      expect(mocks.bindGoogleMail).toHaveBeenCalledWith("gmail-candidate-1");
+      expect(mocks.registerGoogleMail).toHaveBeenCalledWith("gmail-candidate-1");
+      expect(window.location.search).toBe("");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
   });
 
   it("does not fetch while the tab is closed", () => {
@@ -257,7 +310,7 @@ describe("IntegrationsPanel", () => {
     expect(within(groupNamed("AI models")).getByText("Ollama")).toBeInTheDocument();
     expect(within(groupNamed("Terminal sessions")).getByText("Persistent")).toBeInTheDocument();
     expect(within(groupNamed("Coding agents")).getByText("Claude Code")).toBeInTheDocument();
-    expect(within(groupNamed("Accounts")).getByText("No accounts connected yet.")).toBeInTheDocument();
+    expect(within(groupNamed("Accounts")).getByText(/No accounts connected yet/)).toBeInTheDocument();
   });
 
   it("switches between capability and dependency views from the same observation", async () => {
@@ -798,11 +851,9 @@ describe("IntegrationsPanel", () => {
     expect(within(other).getByText("Unknown")).toBeInTheDocument();
   });
 
-  it("shows an account recommendation and lets it be dismissed", async () => {
-    mocks.getAccessToken.mockResolvedValue("token");
-    mocks.fetchCapabilities.mockResolvedValue(catalogue);
-    mocks.getCommercialContext.mockResolvedValue({
+  const offer = {
       stale: false,
+      stale_after: "2999-01-01T00:00:00Z",
       content: [
         {
           content_id: "rec-1",
@@ -817,7 +868,82 @@ describe("IntegrationsPanel", () => {
           dismissible: true,
         },
       ],
-    });
+    };
+
+  it.each(["apple-store", "google-play", "microsoft-store", "unknown"])(
+    "keeps signed-in access without requesting web promotions in %s", async channel => {
+      const previous = { ...distributionPolicy };
+      Object.assign(distributionPolicy, policyFor(channel));
+      try {
+        mocks.getAccessToken.mockResolvedValue("signed-in");
+        mocks.fetchCapabilities.mockResolvedValue(catalogue);
+        mocks.getCommercialContext.mockResolvedValue(offer);
+        renderWithProviders(<IntegrationsPanel open />);
+        await waitFor(() => expect(mocks.getSubscriptionSummary).toHaveBeenCalled());
+        expect(mocks.getCommercialContext).not.toHaveBeenCalled();
+        expect(screen.queryByTestId("commercial-context")).toBeNull();
+      } finally {
+        Object.assign(distributionPolicy, previous);
+      }
+    },
+  );
+
+  it("does not cache credentials or reuse promotions when a different account opens the panel", async () => {
+    mocks.getAccessToken.mockResolvedValue("private-first-bearer");
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getCommercialContext.mockResolvedValue(offer);
+    const { queryClient, rerender } = renderWithProviders(<IntegrationsPanel open />);
+    await screen.findByText("Use hosted models");
+    const entries = queryClient.getQueryCache().getAll().map(q => [q.queryKey, q.state.data]);
+    expect(JSON.stringify(entries)).not.toContain("private-first-bearer");
+    rerender(<IntegrationsPanel open={false} />);
+    mocks.getAccessToken.mockResolvedValue("second-account");
+    mocks.getCommercialContext.mockResolvedValue({ ...offer, content: [] });
+    rerender(<IntegrationsPanel open />);
+    expect(screen.queryByText("Use hosted models")).toBeNull();
+    await waitFor(() => expect(mocks.getSubscriptionSummary).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText("Use hosted models")).toBeNull();
+  });
+
+  it.each([{ stale: true }, { stale_after: "2020-01-01T00:00:00Z" }, { stale_after: "unknown" }])(
+    "does not promote outdated terms %j", async status => {
+      mocks.getAccessToken.mockResolvedValue("signed-in");
+      mocks.fetchCapabilities.mockResolvedValue(catalogue);
+      mocks.getCommercialContext.mockResolvedValue({ ...offer, ...status });
+      const { queryClient } = renderWithProviders(<IntegrationsPanel open />);
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      expect(mocks.getCommercialContext).toHaveBeenCalled();
+      expect(screen.queryByText("Use hosted models")).toBeNull();
+    },
+  );
+
+  it("withdraws open promotions immediately on sign-out", async () => {
+    mocks.getAccessToken.mockResolvedValue("signed-in");
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getCommercialContext.mockResolvedValue(offer);
+    const { queryClient } = renderWithProviders(<IntegrationsPanel open />);
+    await screen.findByText("Use hosted models");
+    mocks.getAccessToken.mockResolvedValue(null);
+    act(() => clearBusinessAccountData(queryClient));
+    await waitFor(() => expect(screen.queryByText("Use hosted models")).toBeNull());
+  });
+
+  it("retires an offer when its eligibility expires while the panel is open", async () => {
+    mocks.getAccessToken.mockResolvedValue("signed-in");
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getCommercialContext.mockImplementation(async () => ({
+      ...offer,
+      content: [{ ...offer.content[0], expires_at: new Date(Date.now() + 500).toISOString() }],
+    }));
+    renderWithProviders(<IntegrationsPanel open />);
+    await screen.findByText("Use hosted models");
+    await waitFor(() => expect(screen.queryByText("Use hosted models")).toBeNull(), { timeout: 2000 });
+  });
+
+  it("shows an account recommendation and lets it be dismissed", async () => {
+    mocks.getAccessToken.mockResolvedValue("token");
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getCommercialContext.mockResolvedValue(offer);
     renderWithProviders(<IntegrationsPanel open />);
 
     expect(await screen.findByText("Use hosted models")).toBeInTheDocument();

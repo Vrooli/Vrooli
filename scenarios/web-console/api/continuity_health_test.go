@@ -40,6 +40,9 @@ func TestHealthDoesNotReadConversationBodiesButExplicitIntegrityDoes(t *testing.
 		if err := json.Unmarshal(response.Body.Bytes(), &report); err != nil {
 			t.Fatal(err)
 		}
+		if report.Metrics["hosted_web_console_registered"] != false {
+			t.Fatal("unconfigured hosted route must report disabled")
+		}
 		if report.Functional == nil || !report.Functional.Healthy || report.Status != health.StatusHealthy {
 			t.Fatalf("%s performed a conversation content audit: %s", path, response.Body.String())
 		}

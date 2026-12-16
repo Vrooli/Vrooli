@@ -774,3 +774,75 @@ func TestArchiveReadGapPreservesOrderAcrossFiles(t *testing.T) {
 		})
 	}
 }
+
+type recoveryFiles struct {
+	testSource
+	files []FileRef
+}
+
+func (s recoveryFiles) DiscoverFiles(context.Context) ([]FileRef, error) {
+	return s.files, nil
+}
+
+func TestReleaseSessionDuringUnrelatedReplay(t *testing.T) {
+	dir := t.TempDir()
+	var files []FileRef
+	for _, id := range []string{"busy", "recovering"} {
+		path := filepath.Join(dir, id)
+		if err := os.WriteFile(path, []byte("reply\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, FileRef{Path: path, SessionID: id})
+	}
+	started, resume := make(chan struct{}), make(chan struct{})
+	engine := New(Config{
+		Source:      recoveryFiles{files: files},
+		Checkpoints: &testCheckpointStore{cp: make(map[string]Checkpoint)},
+		Dispatch: func(_ Event, id string) bool {
+			if id == "busy" {
+				close(started)
+				<-resume
+			} else {
+				t.Error("released owner was reopened by stale discovery")
+			}
+			return true
+		},
+	})
+	defer engine.Stop()
+	unblock := sync.OnceFunc(func() { close(resume) })
+	defer unblock()
+	done := make(chan struct{})
+	go func() { engine.Scan(context.Background()); close(done) }()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("replay never started")
+	}
+	released := make(chan struct{})
+	go func() { engine.ReleaseSession("recovering"); close(released) }()
+	select {
+	case <-released:
+	case <-time.After(time.Second):
+		t.Fatal("recovery blocked on another session")
+	}
+	// In contrast, releasing the busy session itself must wait for its
+	// in-flight dispatch and final checkpoint before returning.
+	engine.mu.Lock()
+	reader := engine.watchers[files[0].Path]
+	engine.mu.Unlock()
+	drained := make(chan struct{})
+	go func() { engine.ReleaseSession("busy"); close(drained) }()
+	select {
+	case <-reader.stopCh:
+	case <-time.After(time.Second):
+		t.Fatal("busy session was not signaled to stop")
+	}
+	select {
+	case <-drained:
+		t.Fatal("busy reader released before dispatch finished")
+	default:
+	}
+	unblock()
+	<-drained
+	<-done
+}

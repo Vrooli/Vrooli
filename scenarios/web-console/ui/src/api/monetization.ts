@@ -1,10 +1,12 @@
 import { APIError } from "../lib/errors";
+import { distributionPolicy } from "../lib/distribution";
 import { getAccessToken } from "../lib/auth";
 import { LANDING_PAGE_URL } from "../shared/upgradeDestination";
 import { authenticatedRestRequest } from "./client";
 
 export interface SubscriptionSessionStatus {
   configured: boolean;
+  canImportMachineToken?: boolean;
   provider_state?: string;
   provider_checked_at?: string;
   provider_detail?: string;
@@ -47,7 +49,12 @@ export function isUnauthenticatedResponse(error: unknown): boolean {
   return error instanceof APIError && error.status === 401;
 }
 
-export const getSubscriptionSession = () => request<SubscriptionSessionStatus>("/api/v1/auth/subscription/session");
+export async function getSubscriptionSession(): Promise<SubscriptionSessionStatus> {
+  const response = await authenticatedRestRequest("/api/v1/auth/subscription/session",
+    { redirect: "error", cache: "no-store" }, "Account request failed");
+  const status: SubscriptionSessionStatus = await response.json();
+  return { ...status, canImportMachineToken: response.headers.get("X-Web-Console-Machine-Import") === "allowed" };
+}
 export const getSubscriptionSummary = async (): Promise<SubscriptionSummary> => {
   try {
     return await request<SubscriptionSummary>("/api/v1/auth/subscription/summary");
@@ -156,6 +163,7 @@ export interface GoogleClientProfile {
   redirect_uri: string;
   credential_ref?: string;
   credential_field?: string;
+  secret_configured?: boolean;
 }
 
 export interface GoogleAuthorizationCandidate {
@@ -183,6 +191,24 @@ export const putGoogleClientProfile = (profile: GoogleClientProfile) =>
     body: JSON.stringify({ id: profile.id, kind: profile.kind, client_id: profile.client_id, redirect_uri: profile.redirect_uri }),
   });
 
+export const putGoogleClientSecret = (id: string, clientSecret: string) =>
+  request<{ id: string; secret_configured: boolean }>("/api/v1/integrations/google/client-secret", {
+    method: "POST",
+    body: JSON.stringify({ id, client_secret: clientSecret }),
+  });
+
+export const bindGoogleMail = (connectionId: string) =>
+  request<{ connection_id: string; bound: boolean }>("/api/v1/integrations/google/mail-binding", {
+    method: "POST",
+    body: JSON.stringify({ connection_id: connectionId }),
+  });
+
+export const registerGoogleMail = (connectionId: string) =>
+  request<{ connection_id: string; account_id: string; address: string; binding_id: string }>("/api/v1/integrations/google/mail-register", {
+    method: "POST",
+    body: JSON.stringify({ connection_id: connectionId }),
+  });
+
 export const startGoogleAuthorization = (requestBody: {
   profile_id: string;
   request_send_access: boolean;
@@ -207,49 +233,12 @@ export const selectGoogleAuthorizationCandidate = (candidateID: string) =>
     body: JSON.stringify({ candidate_id: candidateID }),
   });
 
-interface CommercialCacheEntry {
-  token: string;
-  value: CommercialContext;
-  at: number;
-}
-
-const commercialCache = new Map<string, CommercialCacheEntry>();
-const commercialInflight = new Map<string, Promise<CommercialContext>>();
-const COMMERCIAL_TTL = 60_000;
-const COMMERCIAL_CACHE_LIMIT = 8;
-
-export async function getCommercialContext(placement = "integrations", capabilityId = ""): Promise<CommercialContext> {
-  const token = await getAccessToken();
-  if (!token) throw new Error("commercial context requires an account");
-  const now = Date.now();
-  const key = `${token}\u0000${placement}\u0000${capabilityId}`;
-  const cached = commercialCache.get(key);
-  if (cached?.token === token && now - cached.at < COMMERCIAL_TTL) return cached.value;
-  const inflight = commercialInflight.get(key);
-  if (inflight) return inflight;
+export async function getCommercialContext(placement = "integrations", capabilityId = "", signal?: AbortSignal): Promise<CommercialContext> {
+  if (distributionPolicy.billing !== "web") throw new Error("Web offers unavailable in this edition");
+  if (!await getAccessToken()) throw new Error("commercial context requires an account");
   const params = new URLSearchParams({ placement });
   if (capabilityId) params.set("capability_id", capabilityId);
-  const pending = request<CommercialContext>(`/api/v1/commercial-context?${params.toString()}`)
-    .then((value) => {
-      if (commercialCache.size >= COMMERCIAL_CACHE_LIMIT && !commercialCache.has(key)) {
-        const oldest = commercialCache.keys().next().value;
-        if (oldest) commercialCache.delete(oldest);
-      }
-      commercialCache.set(key, { token, value, at: Date.now() });
-      return value;
-    })
-    .catch((error: unknown) => {
-      if (cached?.token === token) return { ...cached.value, stale: true };
-      throw error;
-    })
-    .finally(() => { commercialInflight.delete(key); });
-  commercialInflight.set(key, pending);
-  return pending;
-}
-
-export function _resetCommercialContextCache(): void {
-  commercialCache.clear();
-  commercialInflight.clear();
+  return request<CommercialContext>(`/api/v1/commercial-context?${params}`, { signal });
 }
 
 export interface CommercialContent {
@@ -278,7 +267,9 @@ export interface CommercialContext {
 /** Accept only destinations owned by the console or the configured LPBS site. */
 export function safeCommercialDestination(destination: string): string | null {
   try {
+    if (distributionPolicy.billing !== "web" || !destination.trim()) return null;
     const parsed = new URL(destination, window.location.origin);
+    if (parsed.username || parsed.password) return null;
     const ownedOrigin = new URL(LANDING_PAGE_URL).origin;
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
     if (parsed.origin !== window.location.origin && parsed.origin !== ownedOrigin) return null;
@@ -391,15 +382,7 @@ export async function checkMCPServer(id: string, signal?: AbortSignal): Promise<
   return rows;
 }
 
-export interface SubscriptionOption {
-  name: string;
-  tier: string;
-  period: "month" | "year";
-  cents: number;
-  currency: string;
-  monthlyCredits: number;
-  creditLabel: string;
-  intro: boolean;
-}
+import type { SubscriptionOption } from "../components/settings/horizon/PlanOptions";
+export type { SubscriptionOption };
 export const getSubscriptionPlans = (signal?: AbortSignal) =>
   request<SubscriptionOption[]>("/api/v1/auth/subscription/plans", { signal });

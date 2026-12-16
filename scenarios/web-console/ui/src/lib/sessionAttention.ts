@@ -1,4 +1,4 @@
-import { SESSION_ACTIVITY_CONFIDENCE_FLOOR, type ActivityState } from "../api/sessionActivity";
+import { SESSION_ACTIVITY_CONFIDENCE_FLOOR, type ActivitySource, type ActivityState } from "../api/sessionActivity";
 
 export type SessionAttentionState = "needs-you" | "done" | "working" | "idle" | "unknown";
 
@@ -41,11 +41,19 @@ export function sessionAttentionRollup(signals: SessionAttentionSignal[]): Sessi
 }
 
 /** Map server activity and the existing unread count to the one UI status. */
-export function sessionAttentionState(activity: ActivityState | undefined, unreadCount: number, confidence = 1): SessionAttentionState {
+export function sessionAttentionState(
+  activity: ActivityState | undefined,
+  unreadCount: number,
+  confidence = 1,
+  source?: ActivitySource,
+): SessionAttentionState {
   if (!activity || confidence < SESSION_ACTIVITY_CONFIDENCE_FLOOR) return "unknown";
-  if (activity === "waiting") return "needs-you";
-  if (activity === "idle" && unreadCount > 0) return "done";
-  if (activity === "working") return "working";
-  if (activity === "idle") return "idle";
+  // Recent output by itself is not proof of agent work. Treating it as working
+  // made dots and badges flicker on every terminal write at an idle prompt.
+  const effective = activity === "working" && source === "output_clock" ? "idle" : activity;
+  if (effective === "waiting") return "needs-you";
+  if (effective === "idle" && unreadCount > 0) return "done";
+  if (effective === "working") return "working";
+  if (effective === "idle") return "idle";
   return "unknown";
 }

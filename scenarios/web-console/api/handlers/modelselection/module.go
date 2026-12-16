@@ -56,6 +56,7 @@ type Choice struct {
 	// ContextWindowSource identifies the verified harness reader behind the window.
 	ContextWindowSource string
 	ContextLimitTokens  []int64
+	ReasoningEfforts    []string
 	Metered             bool
 	DisplayName         string
 	PolicyCurrent       bool
@@ -114,7 +115,7 @@ func (h *handler) GetRoleModelChoices(ctx context.Context, req *connect.Request[
 		SourceConfigurationSupported: result.SourceConfigurationSupported,
 	}
 	for _, choice := range result.Choices {
-		item := &modelselectionv1.RoleModelChoice{Model: choice.Model, Source: choice.Source, Provider: choice.Provider, LaunchModel: choice.LaunchModel, Effort: choice.Effort, SourceLabel: choice.SourceLabel, IsDefault: choice.IsDefault, ContextWindowTokens: choice.ContextWindowTokens, ContextWindowSource: choice.ContextWindowSource, ContextLimitTokens: choice.ContextLimitTokens, Metered: choice.Metered, DisplayName: choice.DisplayName, PolicyCurrent: choice.PolicyCurrent, RouteKind: routeKindToProto(choice.RouteKind), ApplicableLimit: &modelselectionv1.ApplicableLimit{Kind: limitKindToProto(choice.ApplicableLimit.Kind), MaxValue: choice.ApplicableLimit.MaxValue, Unit: choice.ApplicableLimit.Unit, Provenance: choice.ApplicableLimit.Provenance, Options: choice.ApplicableLimit.Options, DefaultValue: choice.ApplicableLimit.DefaultValue}, Economics: economicsToProto(choice.Economics)}
+		item := &modelselectionv1.RoleModelChoice{Model: choice.Model, Source: choice.Source, Provider: choice.Provider, LaunchModel: choice.LaunchModel, Effort: choice.Effort, ReasoningEfforts: choice.ReasoningEfforts, SourceLabel: choice.SourceLabel, IsDefault: choice.IsDefault, ContextWindowTokens: choice.ContextWindowTokens, ContextWindowSource: choice.ContextWindowSource, ContextLimitTokens: choice.ContextLimitTokens, Metered: choice.Metered, DisplayName: choice.DisplayName, PolicyCurrent: choice.PolicyCurrent, RouteKind: routeKindToProto(choice.RouteKind), ApplicableLimit: &modelselectionv1.ApplicableLimit{Kind: limitKindToProto(choice.ApplicableLimit.Kind), MaxValue: choice.ApplicableLimit.MaxValue, Unit: choice.ApplicableLimit.Unit, Provenance: choice.ApplicableLimit.Provenance, Options: choice.ApplicableLimit.Options, DefaultValue: choice.ApplicableLimit.DefaultValue}, Economics: economicsToProto(choice.Economics)}
 		response.Choices = append(response.Choices, item)
 	}
 	return connect.NewResponse(response), nil

@@ -87,6 +87,8 @@ export interface AgentLaunchIntent {
   model?: string;
   provider?: string;
   context_limit_tokens?: number;
+  step_limit?: number;
+  reasoning_effort?: string;
   max_credits?: number;
 }
 
@@ -331,7 +333,9 @@ export async function createSession(opts?: {
       agentId: opts.agent_launch.agent_id,
       model: opts.agent_launch.model ?? "",
       provider: opts.agent_launch.provider ?? "",
+      reasoningEffort: opts.agent_launch.reasoning_effort ?? "",
       contextLimitTokens: BigInt(opts.agent_launch.context_limit_tokens ?? 0),
+      stepLimit: BigInt(opts.agent_launch.step_limit ?? 0),
       maxCredits: BigInt(opts.agent_launch.max_credits ?? 0),
     } : undefined,
     agentType: opts?.agent_type ?? "",

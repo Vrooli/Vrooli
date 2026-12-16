@@ -1,3 +1,4 @@
+import { checkAccountState, checkSignedOutBindings } from "./accountExperience";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders as render } from "../test-utils";
@@ -15,13 +16,14 @@ vi.mock("../api/monetization", () => ({
 }));
 
 vi.mock("../lib/auth", () => ({
+  canStartMachineSignIn: vi.fn().mockReturnValue(true),
   completeWebAuthCallback: vi.fn().mockResolvedValue(undefined),
   getAccessToken: vi.fn().mockResolvedValue(null),
   startSignIn: vi.fn().mockResolvedValue(undefined),
   signOut: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { startSignIn, signOut } from "../lib/auth";
+import { canStartMachineSignIn, startSignIn, signOut } from "../lib/auth";
 import { APIError } from "../lib/errors";
 import {
   getBusinessAccountUsage,
@@ -55,18 +57,43 @@ beforeEach(() => {
 
 describe("AccountSection", () => {
   beforeEach(() => {
-    sessionMock.mockResolvedValue({ configured: false });
+    sessionMock.mockResolvedValue({ configured: false, canImportMachineToken: true });
     summaryMock.mockResolvedValue({ configured: false, plan_tier: "free" });
     businessAccountsMock.mockResolvedValue({ accounts: [] });
     businessAccountUsageMock.mockResolvedValue({ business_account_id: "", billing_period: "", tier: "free", limits: {}, usage: {}, reserved: {}, remaining: {}, display_credits: {} });
   });
 
+  it("does not offer loopback sign-in from a tunnel and keeps machine access explicit", async () => {
+    vi.mocked(canStartMachineSignIn).mockReturnValue(false);
+    try {
+      render(<AccountSection />);
+      await waitFor(() => expect(screen.getByRole("button", { name: "Refresh machine status" })).toBeEnabled());
+      expect(screen.queryByText("Sign in")).toBeNull();
+      expect(screen.getByTestId("account-key-card")).toBeInTheDocument();
+      expect(screen.queryByTestId("account-refresh-token")).toBeNull();
+      expect(screen.queryByText("Connect machine")).toBeNull();
+      expect(provisionSessionMock).not.toHaveBeenCalled();
+      expect(startSignIn).not.toHaveBeenCalled();
+    } finally {
+      vi.mocked(canStartMachineSignIn).mockReturnValue(true);
+    }
+  });
+
+  it("keeps sign-in available without advertising unverified machine setup", async () => {
+    sessionMock.mockResolvedValue({ configured: false });
+    render(<AccountSection />);
+    await waitFor(() => expect(screen.getByText("Sign in")).toBeEnabled());
+    expect(screen.queryByText("Connect with an administrator-provided token")).toBeNull();
+  });
+
   it("explains the signed-out local-first experience", async () => {
     render(<AccountSection />);
 
-    await waitFor(() => { expect(screen.getByText("Not signed in")).toBeInTheDocument(); });
+    await waitFor(() => { expect(screen.getByText("Sign in to Vrooli")).toBeInTheDocument(); });
+    checkAccountState("signed-out");
+    checkSignedOutBindings();
     expect(screen.getByTestId("account-free-access-card")).toBeInTheDocument();
-    expect(screen.getByLabelText("Optional refresh token")).toBeInTheDocument();
+    expect(screen.queryByTestId("account-refresh-token")).toBeNull();
     expect(screen.getByText("Local Ollama generation")).toBeInTheDocument();
     expect(screen.getByText(/Local workspace features stay available without an account/)).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Subscription and access" })).toBeInTheDocument();
@@ -108,6 +135,7 @@ describe("AccountSection", () => {
     render(<AccountSection />);
 
     await waitFor(() => { expect(screen.getByText("Vrooli account connected")).toBeInTheDocument(); });
+    checkAccountState("signed-in");
     expect(screen.getAllByText("Pro").length).toBeGreaterThan(0);
     expect(screen.getByText("72")).toBeInTheDocument();
     expect(screen.getByText("Active")).toBeInTheDocument();
@@ -137,8 +165,9 @@ describe("AccountSection", () => {
 
   it("compares plans locally and keeps the hosted billing destination explicit", async () => {
     vi.mocked(getSubscriptionPlans).mockResolvedValueOnce([
-      { name:"Test monthly",tier:"solo",cents:1250,currency:"USD",period:"month",monthlyCredits:50,creditLabel:"credits",intro:false },
-      { name:"Test yearly",tier:"solo",cents:11000,currency:"USD",period:"year",monthlyCredits:50,creditLabel:"credits",intro:false },
+      { scope:"bundle",appCount:3,name:"Full suite",tier:"solo",cents:4000,currency:"USD",period:"month",monthlyCredits:50,creditLabel:"credits",intro:false },
+      { scope:"app",reviewPath:"/checkout?price_id=price_exact",name:"Test monthly",tier:"solo",cents:1250,currency:"USD",period:"month",monthlyCredits:50,creditLabel:"credits",intro:false },
+      { scope:"app",name:"Test yearly",tier:"solo",cents:11000,currency:"USD",period:"year",monthlyCredits:50,creditLabel:"credits",intro:false },
     ]);
     const openSpy = vi.fn();
     vi.stubGlobal("open", openSpy);
@@ -148,8 +177,15 @@ describe("AccountSection", () => {
       fireEvent.click(screen.getByText("Manage billing"));
       fireEvent.click(screen.getByText("Compare plans"));
       expect(await screen.findByText("Test monthly")).toBeVisible();
+      expect(screen.getByText("Web Console only")).toBeVisible();
+      expect(screen.getByText("Full suite")).not.toBeVisible();
+      fireEvent.click(screen.getByText("Include more apps"));
+      expect(screen.getByText("Full suite")).toBeVisible();
+      expect(screen.getByRole("link",{name:"Review Test monthly"})).toHaveAttribute("href",expect.stringContaining("/checkout?price_id=price_exact"));
       expect(screen.getByText(/12.50.*month/)).toBeVisible();
       fireEvent.click(screen.getByRole("tab", { name:"Yearly" }));
+      expect(screen.getByText(/9.17.*month/)).toBeVisible();
+      expect(screen.getByText(/110.00 billed yearly/)).toBeVisible();
       expect(screen.getByText("Test yearly")).toBeVisible();
       expect(screen.queryByText("Test monthly")).toBeNull();
       expect(openSpy).toHaveBeenCalledTimes(1);
@@ -186,11 +222,55 @@ describe("AccountSection", () => {
   it("provisions a session from a pasted refresh token", async () => {
     provisionSessionMock.mockResolvedValue(undefined as never);
     render(<AccountSection />);
-    await waitFor(() => { expect(screen.getByLabelText("Optional refresh token")).toBeInTheDocument(); });
-    fireEvent.change(screen.getByLabelText("Optional refresh token"), { target: { value: "  refresh-xyz  " } });
-    fireEvent.click(screen.getByText("Sign in"));
+    fireEvent.click(await screen.findByText("Connect with an administrator-provided token"));
+    expect(screen.getByTestId("account-refresh-token")).toContainElement(screen.getByLabelText("Device-scoped refresh token"));
+    const connect = screen.getByRole("button", { name: "Connect machine" });
+    expect(connect).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Device-scoped refresh token"), { target: { value: "  refresh-xyz  " } });
+    await waitFor(() => expect(connect).toBeEnabled());
+    sessionMock.mockResolvedValue({ configured: true });
+    fireEvent.click(connect);
+    expect(startSignIn).not.toHaveBeenCalled();
     await waitFor(() => { expect(provisionSessionMock).toHaveBeenCalledWith("refresh-xyz"); });
     await waitFor(() => { expect(screen.getByText(/Subscription connected securely/)).toBeInTheDocument(); });
+  });
+
+  it("waits for confirmed session state before claiming a machine connection", async () => {
+    provisionSessionMock.mockResolvedValue(undefined as never);
+    render(<AccountSection />);
+    fireEvent.click(await screen.findByText("Connect with an administrator-provided token"));
+    fireEvent.change(screen.getByLabelText("Device-scoped refresh token"), { target: { value: "fixture" } });
+    fireEvent.click(screen.getByText("Connect machine"));
+    expect(await screen.findByText(/Machine connection is unconfirmed/)).toBeVisible();
+    expect(screen.queryByText(/Subscription connected securely/)).toBeNull();
+  });
+
+  it("never submits a machine credential through ordinary sign-in", async () => {
+    render(<AccountSection />);
+    const setup = await screen.findByText("Connect with an administrator-provided token");
+    fireEvent.click(setup);
+    fireEvent.change(screen.getByLabelText("Device-scoped refresh token"), { target: { value: "fixture" } });
+    fireEvent.click(screen.getByText("Sign in"));
+    await waitFor(() => expect(startSignIn).toHaveBeenCalledOnce());
+    expect(provisionSessionMock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("account-refresh-token")).toBeNull();
+  });
+
+  it("discards canceled machine credentials and keeps failed imports private", async () => {
+    provisionSessionMock.mockRejectedValueOnce(new Error("secret-fixture"));
+    render(<AccountSection />);
+    const setup = await screen.findByText("Connect with an administrator-provided token");
+    fireEvent.click(setup);
+    const fill = () => fireEvent.change(screen.getByLabelText("Device-scoped refresh token"), { target: { value: "secret-fixture" } });
+    fill();
+    fireEvent.click(setup);
+    fireEvent.click(setup);
+    expect(screen.getByLabelText("Device-scoped refresh token")).toHaveValue("");
+    fill();
+    fireEvent.click(screen.getByText("Connect machine"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not connect");
+    expect(screen.getByLabelText("Device-scoped refresh token")).toHaveValue("");
+    expect(document.body.textContent).not.toContain("secret-fixture");
   });
 
   it("shows structured sign-in failure details and its request reference", async () => {
@@ -205,7 +285,9 @@ describe("AccountSection", () => {
     fireEvent.click(screen.getByText("Sign in"));
 
     expect(await screen.findByText(/Identity provider is unavailable/)).toBeInTheDocument();
-    expect(screen.getByText(/request request-auth-12/)).toBeInTheDocument();
+    const detail = screen.getByText(/request request-auth-12/);
+    expect(detail).toBeInTheDocument();
+    expect(detail.compareDocumentPosition(screen.getByText("Connect with an administrator-provided token")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("delegates successful sign-out to the auth store", async () => {

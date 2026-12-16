@@ -22,6 +22,7 @@ import FleetPanel from "./FleetPanel";
 interface FleetDrawerProps {
   open: boolean;
   onClose: () => void;
+  link?: boolean;
   initialDesktopMachineId?: string;
   sessions?: SessionInfo[];
   returnFocusRef?: RefObject<HTMLElement | null>;
@@ -29,7 +30,7 @@ interface FleetDrawerProps {
   onInstallCapability?: (capabilityID: string, target: Machine["target"]) => Promise<InstallOutcome>;
 }
 
-export default function FleetDrawer({ open, onClose, initialDesktopMachineId, sessions = [], returnFocusRef, onStartSession, onInstallCapability }: FleetDrawerProps) {
+export default function FleetDrawer({ open, onClose, link, initialDesktopMachineId, sessions = [], returnFocusRef, onStartSession, onInstallCapability }: FleetDrawerProps) {
   const { t } = useTranslation();
   return (
     <FullPageDrawer
@@ -41,7 +42,7 @@ export default function FleetDrawer({ open, onClose, initialDesktopMachineId, se
       title={t(strings.fleet.title)}
       testId="machines-drawer"
     >
-      <FleetPanel key={initialDesktopMachineId ?? "fleet"} open={open} initialDesktopMachineId={initialDesktopMachineId}
+      <FleetPanel link={link} key={initialDesktopMachineId ?? (link ? "link" : "fleet")} open={open} initialDesktopMachineId={initialDesktopMachineId}
         sessions={sessions}
         onStartSession={onStartSession} onInstallCapability={onInstallCapability} />
     </FullPageDrawer>

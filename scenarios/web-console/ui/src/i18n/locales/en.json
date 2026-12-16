@@ -210,7 +210,9 @@
     "details": "Session details",
     "hideDetails": "Hide details",
     "resumeBatchTitle": "Resume {{count}} sessions?",
-    "resumeBatchBody": "Web Console will open a pane for each session and request the original agent conversation. You can stop between sessions.",
+    "resumeBatchBody": "Reconnect to running terminals first. If one is gone, open a new pane and request the saved conversation. You can close the archive or stop between sessions.",
+    "resumeSummary": "{{attached}} reattached · {{opened}} new panes · {{failed}} unconfirmed · {{skipped}} not started",
+    "hideSummary": "Hide",
     "resumeProgress": "Resuming {{current}} of {{total}}",
     "dismissProgress": "Dismissing {{current}} of {{total}}",
     "batchInterrupted": "Batch stopped. Remaining sessions were skipped. {{reason}}",
@@ -659,7 +661,7 @@
       "accounts": "Accounts"
     },
     "googleSetup": {
-      "connectGoogle": "Connect Google account",
+      "connectGoogle": "Connect Gmail",
       "title": "Connect a Google account",
       "intro": "Save a Google client profile, choose the permissions to request, then select the account Google verifies.",
       "close": "Close setup",
@@ -732,7 +734,7 @@
       "providerUnavailable": "Provider unavailable",
       "unknown": "Unknown"
     },
-    "accountsEmpty": "No accounts connected yet.",
+    "accountsEmpty": "No accounts connected yet. Connect Gmail to use it with Vrooli Mail.",
     "accountsLoading": "Loading accounts…",
     "accountsUnavailable": "Accounts can't be loaded right now. Everything else here is still checked.",
     "accountVerified": "verified {{time}}",
@@ -814,8 +816,7 @@
     "connectionRemoved": "Connection removed.",
     "connectionRemoveFailed": "Connection could not be removed.",
     "connectionRemoveConfirm": "Remove this credential from the local credential authority?",
-    "dismissRecommendation": "Dismiss",
-    "staleCommercialContext": "Showing recently refreshed account guidance."
+    "dismissRecommendation": "Dismiss"
   },
   "keyComboPicker": {
     "closeAriaLabel": "Close more",
@@ -826,6 +827,9 @@
     "triggerTitle": "More"
   },
   "launcher": {
+    "reviewPaidSession": "Review metered session",
+    "cancelPaidSession": "Cancel",
+    "startPaidSession": "Start",
     "usageLoading": "Checking usage…",
     "usageStale": "Out of date",
     "usageNoReading": "Unavailable",
@@ -1713,8 +1717,8 @@
       "workspace": "Workspace"
     },
     "integrationsSection": {
-      "description": "Accounts, coding agents and the other apps Aquila relies on.",
-      "eyebrow": "Providers",
+      "description": "Connect accounts like Gmail and manage the apps and services that use them.",
+      "eyebrow": "Connections",
       "title": "Integrations"
     },
     "newPaneDefaultsSection": {
@@ -1825,7 +1829,7 @@
         "shortLabel": "Deployments"
       },
       "integrations": {
-        "description": "Connected services and provider configuration.",
+        "description": "Connected accounts and the services they enable.",
         "label": "Integrations",
         "shortLabel": "Integrations"
       },
@@ -2491,14 +2495,14 @@
     "routeKindCredits": "Vrooli credits",
     "routeKindHosted": "Hosted subscription",
     "routeKindUnknown": "Route type unknown",
-    "routeLimitNoSpend": "No per-use monetary charge; this route runs locally.",
-    "routeLimitCreditsCap": "Per-session cap: up to {{maximum}} credits. Choose the exact cap below.",
+    "routeLimitNoSpend": "No per-use charge.",
+    "routeLimitCreditsCap": "Up to {{maximum}} credits per session.",
     "routeLimitOwnerValue": "Owner-enforced limit: {{maximum}} {{unit}}.",
     "routeLimitQuotaUnknown": "The provider plan quota is not reported here.",
     "routeLimitNotReported": "No owner-enforced per-run spend limit is reported.",
     "routeLimitMissingBlocksMetered": "This metered route has no owner-enforced limit, so launch is blocked. Choose a bounded route.",
     "modelEconomics": "Economics",
-    "modelPrice": "API price: ${{input}} in / ${{output}} out per 1M tokens",
+    "modelPrice": "API price · {{price}}",
     "modelAllowance": "Included allowance: {{factor}}× {{unit}}",
     "modelQuality": "Evidence: {{status}}",
     "modelEconomicsUnknown": "No provider price or subscription allowance fact is recorded.",
@@ -2706,6 +2710,7 @@
       "targets": "No targets available."
     },
     "targetGuide": "A target is a browser or device you can open here. The status shows who can send input: an agent may be driving, another person may be using it, or you can take control. Control is a temporary lease; release it when you are done.",
+    "browserShareGuide": "Agents can browse in isolation. To share a browser, open the site and choose “{{action}}”. Enter passwords and approve account access yourself before sharing.",
     "emptyState": {
       "errorTitle": "Target unavailable",
       "loadingTitle": "Opening your workspace",
@@ -2864,6 +2869,7 @@
     "androidEmulatorNotReady": "Device Control has not confirmed that this emulator is ready.",
     "controlNotConfirmed": "The provider did not confirm control.",
     "agentHandoffNotConfirmed": "The {{provider}} provider did not confirm the agent handoff.",
+    "browserNeedsTurn": "Ask the agent to use this browser, then share it while the agent is working.",
     "browserOpenSiteBeforeSharing": "Open a website in this browser before sharing it with this Codex turn.",
     "conversationNoActiveRun": "This conversation has no active run authorized for {{provider}} control.",
     "browserCouldNotOpenAddress": "The browser could not open your address. Check its connection or take control and try again.",

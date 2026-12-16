@@ -22,6 +22,7 @@ const MIN_STYLED_RATIO = 0.15;
 const MIN_STYLED_SPAN = 4;
 
 const COMMAND_WORDS = [
+  "treasury", "vrooli", "api-library", "integration-hub", "tempo",
   "sudo", "doas", "timeout", "env", "nohup", "watch", "xargs", "tee",
   "bash", "sh", "zsh", "fish", "python", "python3", "node", "deno", "bun",
   "npm", "npx", "pnpm", "pnpx", "yarn", "bunx", "pip", "pip3", "pipx", "uv", "uvx",
@@ -496,4 +497,17 @@ export function commandBlockAtCell(term: Terminal, bufferRow: number, col: numbe
     endRow: rows[rows.length - 1]?.row ?? bufferRow,
     lineCount,
   };
+}
+
+// Only offer a review. Never flatten multiple prompts and their output into a script.
+export function commandFromMarkdown(text: string, language: string, kind: string): string | null {
+  const command = text.trim();
+  if (!command || command.length > MAX_COMMAND_BLOCK_CHARS || /[\x00-\x08\x0b-\x1f\u202a-\u202e\u2066-\u2069]/.test(command)) return null;
+  const shell = /^(bash|sh|zsh|shell|shellscript)$/i.test(language);
+  if (!shell && !/^(text|txt|plain|plaintext|console|terminal|shell-session|bash-session)?$/i.test(language)) return null;
+  if (/^[$❯➜]\s+/.test(command)) return command.includes("\n") ? null : command.slice(2).trim() || null;
+  if (shell) return command;
+  if (kind === "inline" && !/\s/.test(command)) return null;
+  if (!COMMAND_WORD_SET.has(firstWord(command)) && !/^\.\.?\/[\w./-]+/.test(command)) return null;
+  return command.split("\n").every((line, i, lines) => !i || lines[i - 1]?.endsWith("\\")) ? command : null;
 }

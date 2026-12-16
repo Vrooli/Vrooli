@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"web-console/internal/events"
 )
 
 // sseFrame is a parsed Server-Sent Events frame.
@@ -408,3 +410,26 @@ var errSyncPipeClosed = &pipeClosedError{}
 type pipeClosedError struct{}
 
 func (e *pipeClosedError) Error() string { return "sync pipe closed" }
+
+func TestWorkspaceChangedStream(t *testing.T) {
+	srv := newEventStreamServer()
+	srv.events = events.NewLogger(10)
+	server := httptest.NewServer(http.HandlerFunc(srv.handleEventStream))
+	defer server.Close()
+	client := server.Client()
+	client.Timeout = 3 * time.Second
+	resp, err := client.Get(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	reader := bufio.NewReader(resp.Body)
+	srv.events.Emit(events.PaneResized, "s", nil)
+	for _, kind := range []string{events.PaneUpdated, events.TabGroupCreated, events.TabGroupUpdated, events.TabGroupDeleted, events.WorkspaceLayoutUpdated, events.SessionCreated, events.SessionDeleted, events.SessionTerminated, events.SessionPolicyUpdate} {
+		srv.events.Emit(kind, "s", map[string]string{"name": "private"})
+		frames := readSSEFrames(t, reader, 1)
+		if len(frames) != 1 || frames[0].event != "workspace_changed" || frames[0].data != "{}" || frames[0].id != "" {
+			t.Fatalf("%s: %+v", kind, frames)
+		}
+	}
+}

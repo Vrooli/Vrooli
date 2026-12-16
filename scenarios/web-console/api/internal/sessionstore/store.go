@@ -158,6 +158,17 @@ const (
 	NativeTurnUnknown NativeTurnActivity = "unknown"
 )
 
+// StartupResumeCandidate limits automatic replacement to persistent local
+// agent panes, including legacy rows predating explicit origin tracking.
+// The caller must separately verify this boot's interruption and history.
+func (m Metadata) StartupResumeCandidate() bool {
+	return m.Backend == backend.Persistent && m.Detached &&
+		(m.Origin == OriginUI || m.Origin == "") &&
+		m.AgentType != AgentNone && m.AgentType != "" &&
+		m.BusinessAccountID == "" && m.LaunchMode != LaunchModeCodexAppServer &&
+		!m.Retired() && m.RecoveredInto == ""
+}
+
 // Retired reports that the session was archived or dismissed: nothing runs for
 // it and nothing may be started on its behalf until it is unarchived or its
 // record is reopened into a new session. Dismissal clears archived_at, so the

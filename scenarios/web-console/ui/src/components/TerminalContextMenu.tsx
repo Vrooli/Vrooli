@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ClipboardPaste, Copy, MousePointer2, Paperclip, TextSelect, Trash2, Volume2 } from "lucide-react";
+import { ClipboardPaste, Play, Copy, MousePointer2, Paperclip, TextSelect, Trash2, Volume2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ContextMenu } from "@vrooli/react-component-library/ContextMenu/1";
 import { strings } from "../consts/strings";
@@ -21,6 +21,7 @@ interface TerminalContextMenuProps {
   position: { x: number; y: number };
   /** Whether a text selection is active (controls Copy visibility). */
   hasSelection: boolean;
+  onRunSelection?: () => void;
   onCopy: () => void;
   /**
    * Called with clipboard text. Must return a promise that resolves
@@ -61,6 +62,7 @@ const PASTE_FAILURE_HOLD_MS = 3000;
 export default function TerminalContextMenu({
   position,
   hasSelection,
+  onRunSelection,
   onCopy,
   onPaste,
   onSelectAll,
@@ -136,6 +138,9 @@ export default function TerminalContextMenu({
       items={[
         ...(hasSelection
           ? [{ id: "copy", label: t(strings.terminalContextMenu.copy), icon: <Copy className="h-4 w-4 shrink-0" />, testId: "ctx-copy", onSelect: onCopy }]
+          : []),
+        ...(hasSelection && onRunSelection
+          ? [{ id: "run-selection", label: "Run selection…", icon: <Play className="h-4 w-4 shrink-0" />, testId: "ctx-run-selection", onSelect: onRunSelection }]
           : []),
         ...(hasSelection && onSpeak
           ? [{ id: "speak", label: t(strings.terminalContextMenu.speak), icon: <Volume2 className="h-4 w-4 shrink-0" />, testId: "ctx-speak", onSelect: onSpeak }]

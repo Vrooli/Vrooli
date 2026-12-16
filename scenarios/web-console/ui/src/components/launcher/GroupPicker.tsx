@@ -84,7 +84,7 @@ function useGroupSizes(): Record<string, GroupSize> {
       const size = bucket(pane.groupId);
       const unreadCount = unreadCounts[index] ?? 0;
       size.sessions += 1;
-      const attention = sessionAttentionState(activities[index]?.state, unreadCount, activities[index]?.confidence);
+      const attention = sessionAttentionState(activities[index]?.state, unreadCount, activities[index]?.confidence, activities[index]?.source);
       if (attention === "needs-you") size.needsYou += 1;
       else if (attention === "done") size.done += 1;
       else if (unreadCount > 0 || pane.manuallyUnread) size.unread += 1;

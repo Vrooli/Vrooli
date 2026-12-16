@@ -970,10 +970,13 @@ export function ManagedBrowserWorkspace({
       // The provider can fence input before a failed or interrupted transition.
       // Do not continue writing with the captured token until explicitly reclaimed.
       if (!(failure instanceof APIError) || ![403, 422].includes(failure.status)) clearHumanLease();
-      if (provider === "browser" && failure instanceof APIError && failure.status === 422) {
+      if (provider === "browser" && failure instanceof APIError && failure.code === "browser_handoff_requires_origin") {
         throw new Error(t(strings.workspaceTargetError.browserOpenSiteBeforeSharing));
       }
-      if (failure instanceof APIError && failure.status === 403) {
+      if (provider === "browser" && failure instanceof APIError && failure.code === "browser_handoff_requires_turn") {
+        throw new Error(t(strings.workspaceTargetError.browserNeedsTurn));
+      }
+      if (provider !== "browser" && failure instanceof APIError && failure.status === 403) {
         throw new Error(t(strings.workspaceTargetError.conversationNoActiveRun, { provider }));
       }
       throw failure;
@@ -1419,6 +1422,7 @@ export function ManagedBrowserWorkspace({
           start: (profile) => leaveRunBrowser(() => { void followEmulatorBoot(profile, true); }),
           reload: browseEmulators, back: leaveEmulatorSetup,
         }}
+        shareLabel={handoffConversation && !displayedTarget ? t(strings.workspaceTargetCommand.shareWithName, { name: handoffConversation.name }) : undefined}
         onNewBrowser={() => createBrowser()}
       />
     </>

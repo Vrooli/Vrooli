@@ -22,7 +22,7 @@ const codingRoleName = "code.default"
 
 // contextLimitCandidates are the compaction limits a launcher offers, before the
 // model's window and the harness's minimum narrow them.
-var contextLimitCandidates = []int64{1000000, 300000, 150000}
+var contextLimitCandidates = []int64{1000000, 900000, 800000, 700000, 600000, 500000, 400000, 300000, 200000, 150000, 100000}
 
 var safeNativeModelArg = intsessions.SafeNativeModelArg
 
@@ -76,6 +76,10 @@ func (s *Server) GetRoleModelChoices(_ context.Context, agentID, targetID, launc
 		result.Detail = "this runner has no verified interactive model argument mapping"
 		return result
 	}
+	var efforts map[string][]string
+	if descriptor.ID == "codex" && !result.CommandLiteral && !strings.Contains(launchCommand, "model_reasoning_effort") {
+		efforts = codexEfforts()
+	}
 	for _, choice := range choices {
 		if !slices.Contains(selection.Sources, choice.Source) {
 			continue
@@ -99,6 +103,9 @@ func (s *Server) GetRoleModelChoices(_ context.Context, agentID, targetID, launc
 			ContextWindowTokens: window, ContextWindowSource: windowSource, ContextLimitTokens: descriptor.ContextLimitOptions(window, contextLimitCandidates),
 			Metered: modelSourceMetered(catalog.Billing, choice.Source), RouteKind: routeKind, ApplicableLimit: applicableLimit,
 			Economics: choice.Economics,
+		}
+		if choice.Source == "codex-subscription" {
+			item.ReasoningEfforts = efforts[launchModel]
 		}
 		if choice.Effort != nil {
 			item.Effort = *choice.Effort

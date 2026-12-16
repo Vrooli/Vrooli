@@ -213,7 +213,7 @@
           "ref": "ui/src/__tests__/MobileToolbar.test.tsx",
           "phase": "unit",
           "status": "implemented",
-          "notes": "A settled send leaves an echo; long-press offers Send and press Enter; a tap types the draft only; Send stays enabled while the session waits."
+          "notes": "A settled send leaves an echo; long-press offers Send and press Enter; a tap types the draft only; Send stays enabled while the session waits and the toolbar shows no session status."
         },
         {
           "type": "test",
@@ -221,13 +221,6 @@
           "phase": "unit",
           "status": "implemented",
           "notes": "Sending from Messages, including an empty Send (Enter), keeps the pane in Messages."
-        },
-        {
-          "type": "test",
-          "ref": "ui/src/components/toolbar/ComposerStateChip.test.tsx",
-          "phase": "unit",
-          "status": "implemented",
-          "notes": "The composer chip names idle, working, waiting, and unknown."
         },
         {
           "type": "automation",

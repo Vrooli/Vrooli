@@ -15,6 +15,12 @@ describe("workspace reorder persistence lifecycle", () => {
   });
   afterEach(() => { vi.useRealTimers(); });
 
+  it("does not overwrite another device's order on focus", async () => {
+    const { result } = renderHook(() => useWorkspaceSync());
+    await act(async () => result.current.syncActivePane(["a", "b"], "b"));
+    expect(saveWorkspaceLayout).toHaveBeenCalledWith({ active_pane: "b", pane_order: [] });
+  });
+
   it("debounces to the latest order and does not save twice after completion", async () => {
     const { result, unmount } = renderHook(() => useWorkspaceSync());
     act(() => {
@@ -54,4 +60,27 @@ describe("workspace reorder persistence lifecycle", () => {
     });
     log.mockRestore();
   });
+});
+
+it("serializes edits to a pane across separate workspace surfaces", async () => {
+  const { updateWorkspacePane } = await import("../api/workspace");
+  const { waitForWorkspaceWrites } = await import("./workspaceWrites");
+  let finish = () => {};
+  const first = new Promise<void>(resolve => { finish = () => resolve(); });
+  const pane = {
+    session_id: "a", name: "Build", group_id: "team", sort_order: 0,
+    header_color: "", theme_id: "", font_size: 14, supports_messages_view: false, manually_unread: false,
+  };
+  vi.mocked(updateWorkspacePane).mockImplementationOnce(async () => {
+    await first;
+    return pane;
+  }).mockResolvedValueOnce(pane);
+  const sidebar = renderHook(() => useWorkspaceSync());
+  const settings = renderHook(() => useWorkspaceSync());
+  sidebar.result.current.syncPaneUpdate("a", { group_id: "team" });
+  settings.result.current.syncPaneUpdate("a", { name: "Build" });
+  expect(updateWorkspacePane).toHaveBeenCalledTimes(1);
+  finish();
+  await waitForWorkspaceWrites();
+  expect(updateWorkspacePane).toHaveBeenLastCalledWith("a", { name: "Build" });
 });

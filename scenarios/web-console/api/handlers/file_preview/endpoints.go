@@ -14,6 +14,7 @@ import (
 // elements is browser-native and cannot be a Connect call — the same category
 // as terminal_ws. Bytes never travel through Connect.
 var Endpoints = []module.EndpointDescriptor{
+	{ID: "file_preview_project_folders", Path: filepreviewconnect.FilePreviewServiceListProjectFoldersProcedure, Method: "POST", Summary: "Browse project folders under the local home directory", Category: "file_preview"},
 	{ID: "file_preview_archive_list", Path: filepreviewconnect.FilePreviewServiceListArchiveProcedure, Method: "POST", Summary: "Inspect bounded archive metadata", Category: "file_preview"},
 	{ID: "file_preview_archive_open", Path: filepreviewconnect.FilePreviewServiceOpenArchiveEntryProcedure, Method: "POST", Summary: "Open a bounded virtual archive member", Category: "file_preview"},
 	{

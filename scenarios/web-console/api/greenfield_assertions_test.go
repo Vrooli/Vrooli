@@ -70,7 +70,7 @@ func TestGreenfield_PTYTestsDeclarePlatformRequirement(t *testing.T) {
 	}
 
 	needGuard := regexp.MustCompile(`\b(?:tmuxCmd|tmuxAttach|defaultPTYFactory|tmuxPTYFactory)\s*\(|\bcreackpty\b`)
-	hasGuard := regexp.MustCompile(`\brequire(?:LocalPTY|Tmux|UnixTools)\s*\(`)
+	hasGuard := regexp.MustCompile(`\brequire(?:LocalPTY|Tmux|IsolatedTmux|UnixTools)\s*\(`)
 	for _, file := range files {
 		data, err := os.ReadFile(file)
 		if err != nil {

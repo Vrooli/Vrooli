@@ -1,6 +1,7 @@
 import { renderWithProviders as render } from "../../test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { useLiveStreamStore } from "../../stores/useLiveStreamStore";
+import { act, screen, waitFor } from "@testing-library/react";
 import BannerRegion from "../banners/BannerRegion";
 import { useSessionRecoveryBanner } from "../banners/useRecoveryBanners";
 import { INSTANT_DAMPING } from "../banners/damping";
@@ -39,6 +40,25 @@ describe("session recovery banner", () => {
     // Give the initial poll a tick to resolve.
     await waitFor(() => { expect(listSessionsWithRecovery).toHaveBeenCalled(); });
     expect(container.querySelector('[data-testid="session-recovery-banner"]')).toBeNull();
+  });
+
+  it("merges missed sessions after a stream reconnect without a reload", async () => {
+    const merge = vi.fn();
+    function Workspace() {
+      useSessionRecoveryBanner(merge);
+      return null;
+    }
+    listSessionsWithRecovery.mockResolvedValueOnce(snapshot({})).mockResolvedValue({
+      ...snapshot({ recovered: 1 }), sessions: [{ id: "survivor" }],
+    });
+    useLiveStreamStore.setState({ connectedGeneration: 1 });
+    const view = render(<Workspace />);
+    await waitFor(() => expect(listSessionsWithRecovery).toHaveBeenCalledTimes(1));
+    expect(merge).not.toHaveBeenCalled();
+    act(() => useLiveStreamStore.setState({ connectedGeneration: 2 }));
+    await waitFor(() => expect(merge).toHaveBeenCalledWith([{ id: "survivor" }]));
+    view.unmount();
+    useLiveStreamStore.setState({ connectedGeneration: 0 });
   });
 
   it("shows recovering progress while in progress", async () => {

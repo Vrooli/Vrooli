@@ -12,6 +12,9 @@ type Store interface {
 	GetLayout(ctx context.Context) (Layout, error)
 	// SavePaneOrder persists pane ordering and the active pane selection.
 	SavePaneOrder(ctx context.Context, activePaneID string, paneOrder []string) error
+	// PatchPane atomically merges only explicitly supplied fields.
+	PatchPane(context.Context, UpdatePaneRequest) (Pane, error)
+
 	// UpsertPane creates or updates a pane's metadata. Replay-safe.
 	UpsertPane(ctx context.Context, p Pane) error
 	// DeletePane removes pane metadata. Idempotent.
@@ -86,4 +89,34 @@ func validateRestoreGroup(req RestoreGroupRequest) error {
 		}
 	}
 	return nil
+}
+
+func (req UpdatePaneRequest) apply(pane Pane) Pane {
+	pane.SessionID = req.SessionID
+	if req.HasName {
+		pane.Name = req.Name
+	}
+	if req.HasHeaderColor {
+		pane.HeaderColor = req.HeaderColor
+	}
+	if req.HasThemeID {
+		pane.ThemeID = req.ThemeID
+	}
+	if req.HasFontSize {
+		pane.FontSize = req.FontSize
+	}
+	if req.HasSortOrder {
+		pane.SortOrder = req.SortOrder
+	}
+	if req.HasGroupID {
+		pane.GroupID = req.GroupID
+	}
+	if req.HasSupportsMessagesView {
+		pane.SupportsMessagesView = req.SupportsMessagesView
+	}
+	if req.HasManuallyUnread {
+		pane.ManuallyUnread = req.ManuallyUnread
+	}
+
+	return pane
 }

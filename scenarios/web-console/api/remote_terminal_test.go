@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	sharedsession "github.com/vrooli/api-core/operatorsession"
 	"github.com/vrooli/api-core/targetmodel"
 	registryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/registry"
@@ -114,6 +116,7 @@ func TestTargetFromRegistryNodeUsesDispatchabilityAndReadinessRung(t *testing.T)
 		Name:                  "Swarminator",
 		Kind:                  registryv1.NodeKind_NODE_KIND_AGENT,
 		RegistryRecordPresent: true,
+		LastSeenAt:            timestamppb.Now(),
 		HeartbeatFresh:        true,
 		Online:                true,
 		ChannelHeld:           true,

@@ -18,6 +18,10 @@ import (
 
 type emptySessionManager struct{}
 
+func (emptySessionManager) ReattachInterrupted(context.Context, sessionstore.Store, sessionstore.Metadata) (bool, error) {
+	return false, nil
+}
+
 type remoteCreateErrorService struct {
 	RemoteService
 	err error

@@ -8,7 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"log"
+
 	"strings"
 	"time"
 
@@ -28,10 +28,22 @@ func NewSQLStore(db dbx.Handle) *SQLStore {
 }
 
 func (s *SQLStore) GetLayout(ctx context.Context) (Layout, error) {
-	paneRows, err := s.db.QueryContext(ctx, `
-		SELECT session_id, name, header_color, theme_id, font_size,
+	var layout Layout
+	err := dbx.ReadSnapshot(ctx, s.db, func(q dbx.Querier) error {
+		var err error
+		layout, err = readLayout(ctx, q)
+		return err
+	})
+	return layout, err
+}
+
+const paneColumns = `session_id, name, header_color, theme_id, font_size,
 		       sort_order, COALESCE(group_id, ''), is_active,
-		       supports_messages_view, manually_unread, created_at, updated_at
+		       supports_messages_view, manually_unread, created_at, updated_at`
+
+func readLayout(ctx context.Context, q dbx.Querier) (Layout, error) {
+	paneRows, err := q.QueryContext(ctx, `
+		SELECT `+paneColumns+`
 		FROM workspace_panes
 		ORDER BY sort_order, created_at`)
 	if err != nil {
@@ -44,8 +56,7 @@ func (s *SQLStore) GetLayout(ctx context.Context) (Layout, error) {
 	for paneRows.Next() {
 		p, err := scanPane(paneRows)
 		if err != nil {
-			log.Printf("workspace.SQLStore.GetLayout: scan pane: %v", err)
-			continue
+			return Layout{}, fmt.Errorf("scan pane: %w", err)
 		}
 		if p.IsActive {
 			activePaneID = p.SessionID
@@ -53,7 +64,10 @@ func (s *SQLStore) GetLayout(ctx context.Context) (Layout, error) {
 		panes = append(panes, p)
 	}
 
-	groupRows, err := s.db.QueryContext(ctx, `
+	if err := paneRows.Err(); err != nil {
+		return Layout{}, err
+	}
+	groupRows, err := q.QueryContext(ctx, `
 		SELECT id, name, color, sort_order, is_collapsed, created_at, updated_at
 		FROM tab_groups
 		ORDER BY sort_order, created_at`)
@@ -66,15 +80,17 @@ func (s *SQLStore) GetLayout(ctx context.Context) (Layout, error) {
 	for groupRows.Next() {
 		g, err := scanGroup(groupRows)
 		if err != nil {
-			log.Printf("workspace.SQLStore.GetLayout: scan group: %v", err)
-			continue
+			return Layout{}, fmt.Errorf("scan group: %w", err)
 		}
 		groups = append(groups, g)
 	}
 
 	// Roles ride along in the same call: adding a second round trip on load
 	// would make every client pay for a feature most workspaces do not use.
-	roles, err := s.ListRoles(ctx, "")
+	if err := groupRows.Err(); err != nil {
+		return Layout{}, err
+	}
+	roles, err := listRoles(ctx, q, "")
 	if err != nil {
 		return Layout{}, err
 	}
@@ -96,10 +112,15 @@ func (s *SQLStore) SavePaneOrder(ctx context.Context, activePaneID string, paneO
 
 	now := FormatTime(time.Now())
 
-	if _, err := tx.ExecContext(ctx, `UPDATE workspace_panes SET is_active = 0, updated_at = ?`, now); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE workspace_panes SET is_active = 0, updated_at = ? WHERE is_active = 1`, now); err != nil {
 		return fmt.Errorf("reset active: %w", err)
 	}
 
+	if len(paneOrder) == 0 && activePaneID != "" {
+		if _, err := tx.ExecContext(ctx, `UPDATE workspace_panes SET is_active=1, updated_at=? WHERE session_id=?`, now, activePaneID); err != nil {
+			return fmt.Errorf("focus pane: %w", err)
+		}
+	}
 	for i, sid := range paneOrder {
 		isActive := 0
 		if sid == activePaneID {
@@ -118,6 +139,37 @@ func (s *SQLStore) SavePaneOrder(ctx context.Context, activePaneID string, paneO
 }
 
 func (s *SQLStore) UpsertPane(ctx context.Context, pane Pane) error {
+	return upsertPane(ctx, s.db, pane)
+}
+
+// Merge on the writer connection. Reading the layout on a separate connection
+// before upserting could overwrite a concurrent move with an old group ID.
+func (s *SQLStore) PatchPane(ctx context.Context, req UpdatePaneRequest) (Pane, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Pane{}, err
+	}
+	defer tx.Rollback()
+	read := func() (Pane, error) {
+		return scanPane(tx.QueryRowContext(ctx, `SELECT `+paneColumns+` FROM workspace_panes WHERE session_id = ?`, req.SessionID))
+	}
+	pane, err := read()
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return Pane{}, err
+	}
+	if err := upsertPane(ctx, tx, req.apply(pane)); err != nil {
+		return Pane{}, err
+	}
+	pane, err = read()
+	if err != nil {
+		return Pane{}, err
+	}
+	return pane, tx.Commit()
+}
+
+func upsertPane(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, pane Pane) error {
 	now := FormatTime(time.Now())
 
 	var groupID interface{}
@@ -155,7 +207,7 @@ func (s *SQLStore) UpsertPane(ctx context.Context, pane Pane) error {
 		manuallyUnread = 1
 	}
 
-	_, err := s.db.ExecContext(ctx, `
+	_, err := db.ExecContext(ctx, `
 		INSERT INTO workspace_panes (session_id, name, header_color, theme_id, font_size, sort_order, group_id, is_active, supports_messages_view, manually_unread, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (session_id) DO UPDATE SET
@@ -438,7 +490,7 @@ func boolToInt(value bool) int {
 	return 0
 }
 
-func scanPane(rows *sql.Rows) (Pane, error) {
+func scanPane(rows interface{ Scan(...any) error }) (Pane, error) {
 	var p Pane
 	var isActive, supportsMessagesView, manuallyUnread int
 	if err := rows.Scan(
@@ -484,6 +536,9 @@ const roleColumns = `id, group_id, label, command, working_dir, incoming_prompt,
 	backend, target_id, COALESCE(session_id, ''), sort_order, created_at, updated_at`
 
 func (s *SQLStore) ListRoles(ctx context.Context, groupID string) ([]Role, error) {
+	return listRoles(ctx, s.db, groupID)
+}
+func listRoles(ctx context.Context, q dbx.Querier, groupID string) ([]Role, error) {
 	query := `SELECT ` + roleColumns + ` FROM workspace_roles`
 	args := []interface{}{}
 	if groupID != "" {
@@ -494,7 +549,7 @@ func (s *SQLStore) ListRoles(ctx context.Context, groupID string) ([]Role, error
 	// must not swap between reads, or the sidebar reorders on every refresh.
 	query += ` ORDER BY group_id, sort_order, id`
 
-	rows, err := s.db.QueryContext(ctx, query, args...)
+	rows, err := q.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("query roles: %w", err)
 	}
@@ -504,8 +559,7 @@ func (s *SQLStore) ListRoles(ctx context.Context, groupID string) ([]Role, error
 	for rows.Next() {
 		r, err := scanRole(rows)
 		if err != nil {
-			log.Printf("workspace.SQLStore.ListRoles: scan role: %v", err)
-			continue
+			return nil, fmt.Errorf("scan role: %w", err)
 		}
 		roles = append(roles, r)
 	}

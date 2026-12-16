@@ -17,7 +17,7 @@ def snapshot(page):
 def open_panel(page):
     page.goto(url)
     page.get_by_test_id("workspace-root").wait_for(timeout=30000)
-    page.get_by_test_id("empty-workspace-settings").click(timeout=10000)
+    page.locator('button[title="Settings"]:visible').first.click(timeout=10000)
     page.get_by_test_id("settings-tab-integrations").click(timeout=30000)
     panel = page.get_by_test_id("integrations-panel")
     expect(panel.get_by_role("button", name="By capability", exact=True)).to_be_visible(timeout=30000)

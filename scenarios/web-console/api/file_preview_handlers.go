@@ -485,7 +485,7 @@ func (s *Server) handleFilePreviewRuntime(w http.ResponseWriter, r *http.Request
 		// index that opens a responsive page in an iframe) and same-origin
 		// relative links. The server-side runtime route still limits every
 		// resulting request to this preview directory and extension allowlist.
-		h.Set("Content-Security-Policy", "default-src 'none'; base-uri 'self'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline' 'self'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'none'; form-action 'none'; frame-src 'self'; object-src 'none'; navigate-to 'self'")
+		h.Set("Content-Security-Policy", "default-src 'none'; base-uri 'self'; script-src 'unsafe-inline' 'wasm-unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'none'; form-action 'none'; frame-src 'self'; object-src 'none'; navigate-to 'self'")
 	} else {
 		h.Set("Content-Type", previewRuntimeContentType(resourcePath))
 	}

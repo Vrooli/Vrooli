@@ -16,7 +16,6 @@ import { useWorkspaceStore } from "../stores/useWorkspaceStore";
 import { useConversationStore } from "../stores/useConversationStore";
 import type { PaneViewMode } from "../stores/useMessagesViewStore";
 import { useSessionActivityStore } from "../stores/useSessionActivityStore";
-import { ComposerStateChip } from "./toolbar/ComposerStateChip";
 import { SentHistorySheet } from "./composer/SentHistorySheet";
 import { useCommandHistory } from "../hooks/useCommandHistory";
 import { cn } from "../lib/classnames";
@@ -955,9 +954,6 @@ export default forwardRef<MobileToolbarHandle, MobileToolbarProps>(function Mobi
               },
             }]}
           />
-          {/* In Messages the session's state sits under the field; the
-              terminal shows it itself, so terminal mode keeps its height. */}
-          {viewMode === "messages" && <ComposerStateChip sessionId={activeSessionId ?? null} className="px-1" />}
           {sendStatus === "queued" && (
             <span data-testid="send-status-queued" className="px-1 text-[10px] text-yellow-400">
               {t(strings.mobileToolbar.statusQueued)}

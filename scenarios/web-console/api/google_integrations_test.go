@@ -1,11 +1,16 @@
 package main
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"connectrpc.com/connect"
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	commonv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1/commonv1connect"
 )
 
 type proxyRoundTripper func(*http.Request) (*http.Response, error)
@@ -105,5 +110,141 @@ func TestGoogleIntegrationProxyRejectsCrossOriginAndOversizeBody(t *testing.T) {
 	server.googleIntegrationProxyWithClient(response, request, client, googleStartPath, http.MethodPost)
 	if response.Code != http.StatusRequestEntityTooLarge || called {
 		t.Fatalf("oversize proxy status=%d upstreamCalled=%t", response.Code, called)
+	}
+}
+
+func TestGoogleSecretProxyForwardsWriteOnlySecretRequest(t *testing.T) {
+	type secretObservation struct {
+		uri, body string
+		headers   http.Header
+	}
+	seen := make(chan secretObservation, 1)
+	client := &http.Client{Transport: proxyRoundTripper(func(r *http.Request) (*http.Response, error) {
+		var data []byte
+		if r.Body != nil {
+			data, _ = io.ReadAll(r.Body)
+		}
+		seen <- secretObservation{uri: r.URL.RequestURI(), body: string(data), headers: r.Header.Clone()}
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"id":"default","secret_configured":true}`)), Request: r}, nil
+	})}
+	server := &Server{integrationHubURL: "https://hub.test"}
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/integrations/google/client-secret", strings.NewReader(`{"id":"default","client_secret":"synthetic-secret"}`))
+	request.RemoteAddr = "127.0.0.1:1234"
+	request.Header.Set("Origin", "http://console.test")
+	request.Header.Set("X-Forwarded-Host", "console.test")
+	request.Header.Set("Cf-Access-Jwt-Assertion", "signed-assertion")
+	response := httptest.NewRecorder()
+	server.googleIntegrationProxyWithClient(response, request, client, googleSecretPath, http.MethodPost, http.MethodPut)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%q", response.Code, response.Body.String())
+	}
+	if strings.Contains(response.Body.String(), "synthetic-secret") {
+		t.Fatal("response exposed secret")
+	}
+	got := <-seen
+	if got.uri != googleSecretPath || got.body != `{"id":"default","client_secret":"synthetic-secret"}` || got.headers.Get("Cf-Access-Jwt-Assertion") != "signed-assertion" {
+		t.Fatalf("upstream=%+v", got)
+	}
+}
+
+func TestGoogleOAuthCallbackProxyRedirectsBackToConsole(t *testing.T) {
+	type observation struct{ uri, header string }
+	seen := make(chan observation, 4)
+	hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen <- observation{uri: r.URL.RequestURI(), header: r.Header.Get("Cf-Access-Jwt-Assertion")}
+		if r.URL.Query().Get("error") != "" {
+			http.Error(w, "Google authorization was canceled", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"candidate_id":"candidate-1","selection_required":true}`))
+	}))
+	defer hub.Close()
+	server := &Server{integrationHubURL: hub.URL}
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/integrations/google/oauth/callback?state=state-value&code=code-value", nil)
+	request.Header.Set("Cf-Access-Jwt-Assertion", "signed-owner")
+	response := httptest.NewRecorder()
+	server.googleOAuthCallbackProxy(response, request)
+	if response.Code != http.StatusSeeOther {
+		t.Fatalf("status=%d body=%q", response.Code, response.Body.String())
+	}
+	if got := response.Header().Get("Location"); got != "/?candidate_id=candidate-1&google_oauth=connected" {
+		t.Fatalf("location=%q", got)
+	}
+	got := <-seen
+	if got.header != "signed-owner" || !strings.Contains(got.uri, "state=state-value") || !strings.Contains(got.uri, "code=code-value") {
+		t.Fatalf("upstream=%+v", got)
+	}
+
+	cancelRequest := httptest.NewRequest(http.MethodGet, "/api/v1/integrations/google/oauth/callback?state=state-value&error=access_denied", nil)
+	cancelRequest.Header.Set("Cf-Access-Jwt-Assertion", "signed-owner")
+	cancelResponse := httptest.NewRecorder()
+	server.googleOAuthCallbackProxy(cancelResponse, cancelRequest)
+	if cancelResponse.Code != http.StatusSeeOther || cancelResponse.Header().Get("Location") != "/?google_oauth=error&reason=cancelled" {
+		t.Fatalf("cancel status=%d location=%q", cancelResponse.Code, cancelResponse.Header().Get("Location"))
+	}
+	<-seen
+
+	missingIdentity := httptest.NewRequest(http.MethodGet, "/api/v1/integrations/google/oauth/callback?state=state-value&code=code-value", nil)
+	missingResponse := httptest.NewRecorder()
+	server.googleOAuthCallbackProxy(missingResponse, missingIdentity)
+	if missingResponse.Code != http.StatusSeeOther || missingResponse.Header().Get("Location") != "/?google_oauth=error&reason=sign_in_required" {
+		t.Fatalf("missing identity status=%d location=%q", missingResponse.Code, missingResponse.Header().Get("Location"))
+	}
+	select {
+	case unexpected := <-seen:
+		t.Fatalf("unauthenticated callback reached upstream: %+v", unexpected)
+	default:
+	}
+}
+
+type bindFixture struct {
+	commonv1connect.UnimplementedConnectionServiceHandler
+	request *commonv1.ConnectionMutationRequest
+	header  http.Header
+}
+
+func (f *bindFixture) BindConnection(_ context.Context, req *connect.Request[commonv1.ConnectionMutationRequest]) (*connect.Response[commonv1.ConnectionMutationResponse], error) {
+	f.request = req.Msg
+	f.header = req.Header().Clone()
+	return connect.NewResponse(&commonv1.ConnectionMutationResponse{Connection: &commonv1.Connection{Id: req.Msg.ConnectionId}, RequestId: req.Msg.RequestId}), nil
+}
+
+func TestGoogleMailBindingBindsSelectedGmailForVrooliMail(t *testing.T) {
+	fixture := &bindFixture{}
+	hubPath, hubHandler := commonv1connect.NewConnectionServiceHandler(fixture)
+	mux := http.NewServeMux()
+	mux.Handle(hubPath, hubHandler)
+	hub := httptest.NewServer(mux)
+	defer hub.Close()
+	server := &Server{integrationHubURL: hub.URL}
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/integrations/google/mail-binding", strings.NewReader(`{"connection_id":"gmail-candidate-1"}`))
+	request.RemoteAddr = "127.0.0.1:1234"
+	request.Header.Set("Origin", "http://console.test")
+	request.Header.Set("X-Forwarded-Host", "console.test")
+	request.Header.Set("Cf-Access-Jwt-Assertion", "signed-owner")
+	response := httptest.NewRecorder()
+	server.googleMailBindingHandler(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%q", response.Code, response.Body.String())
+	}
+	if fixture.request == nil || fixture.request.ConnectionId != "gmail-candidate-1" || fixture.request.ConnectorId != "gmail" ||
+		fixture.request.BindingScenarioSlug != "vrooli-mail" || fixture.request.BindingContext != "mailbox" ||
+		fixture.request.RequestId != "google-mail-binding-gmail-candidate-1" {
+		t.Fatalf("request=%+v", fixture.request)
+	}
+	if fixture.header.Get("Cf-Access-Jwt-Assertion") != "signed-owner" || fixture.header.Get("X-Agent-Identity-Token") != "" {
+		t.Fatalf("identity headers=%v", fixture.header)
+	}
+
+	invalid := httptest.NewRequest(http.MethodPost, "/api/v1/integrations/google/mail-binding", strings.NewReader(`{"connection_id":"not-gmail"}`))
+	invalid.RemoteAddr = "127.0.0.1:1234"
+	invalid.Header.Set("Origin", "http://console.test")
+	invalid.Header.Set("X-Forwarded-Host", "console.test")
+	invalid.Header.Set("Cf-Access-Jwt-Assertion", "signed-owner")
+	invalidResponse := httptest.NewRecorder()
+	server.googleMailBindingHandler(invalidResponse, invalid)
+	if invalidResponse.Code != http.StatusBadRequest {
+		t.Fatalf("invalid status=%d body=%q", invalidResponse.Code, invalidResponse.Body.String())
 	}
 }

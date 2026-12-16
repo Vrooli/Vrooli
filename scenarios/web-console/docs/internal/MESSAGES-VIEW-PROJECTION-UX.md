@@ -116,14 +116,14 @@ Messages renders exactly one presentation under the last row (`data-testid="mess
 
 | Activity | Slot |
 |---|---|
-| `working` | Strip: pulse, "Working · m s" from `since`, "last output N s ago" |
+| `working` (screen, hook, or harness evidence) | Strip: pulse, "Working · m s" from `since`, "last output N s ago" |
 | `waiting`, no prompt text | Level-1 card: "<Speaker> is asking you something", age and source, "Open terminal" |
 | `waiting`, prompt text, not answerable | Level-2 card: prompt text, read-only options, "Answer in terminal" |
 | `waiting`, answerable | Level-3 card: option buttons that send, Cancel when the prompt allows Escape, plus "Open terminal" |
 
 The conversation archive presents live prompt choices as context. Answer, Cancel, and staged-message Press Enter controls belong to the live workspace.
 Resumable interruptions with an answerable, hash-bound prompt offer their recovery choices inline. Other interruptions point to the terminal for inspection.
-| `idle`, `unknown`, confidence < 0.6 | Nothing |
+| `idle`, `unknown`, confidence < 0.6, output-clock-only working | Nothing (the strip's fixed-height slot stays reserved) |
 
 ## The row and action reveal
 

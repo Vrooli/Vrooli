@@ -170,7 +170,7 @@ func TestFilePreview_Runtime_ServesHTMLAndConfinedPresentationResources(t *testi
 	if doc.Code != http.StatusOK || !strings.Contains(doc.Body.String(), "render.js") {
 		t.Fatalf("document status=%d body=%q", doc.Code, doc.Body.String())
 	}
-	if got := doc.Header().Get("Content-Security-Policy"); !strings.Contains(got, "connect-src 'none'") || !strings.Contains(got, "script-src 'unsafe-inline' 'self'") || !strings.Contains(got, "frame-src 'self'") || !strings.Contains(got, "navigate-to 'self'") {
+	if got := doc.Header().Get("Content-Security-Policy"); !strings.Contains(got, "connect-src 'none'") || !strings.Contains(got, "script-src 'unsafe-inline' 'wasm-unsafe-eval' 'self'") || !strings.Contains(got, "frame-src 'self'") || !strings.Contains(got, "navigate-to 'self'") {
 		t.Fatalf("unexpected runtime CSP: %q", got)
 	}
 	if got := doc.Header().Get("Access-Control-Allow-Origin"); got != "*" {

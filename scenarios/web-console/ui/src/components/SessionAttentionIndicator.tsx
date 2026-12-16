@@ -31,7 +31,7 @@ export const SessionAttentionIndicator = memo(function SessionAttentionIndicator
 }) {
   const { t } = useTranslation();
   const activity = useSessionActivityStore((state) => state.activities[sessionId]);
-  const status = sessionAttentionState(activity?.state, unreadCount, activity?.confidence);
+  const status = sessionAttentionState(activity?.state, unreadCount, activity?.confidence, activity?.source);
   const label = t(LABELS[status]);
   return (
     <span

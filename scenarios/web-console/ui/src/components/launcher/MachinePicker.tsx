@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Check, ChevronDown, CircleAlert, Monitor, Plus, RefreshCw, Server, SlidersHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useEscapeKey } from "@vrooli/react-component-library/useEscapeKey/1";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 
 import { strings } from "../../consts/strings";
 import { cn } from "../../lib/classnames";
@@ -34,7 +34,7 @@ interface MachinePickerProps {
   selectedId: string;
   onSelect: (targetId: string) => void;
   /** Opens the machines surface, which owns linking and permissions. */
-  onOpenMachines?: () => void;
+  onOpenMachines?: (action: "link" | "manage") => void;
   /**
    * Why the fleet looks the way it does — unconfigured, empty, or unreadable.
    *
@@ -134,17 +134,6 @@ export default function MachinePicker({
     triggerRef.current?.focus();
   }, []);
 
-  useEscapeKey(open, close);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onPointerDown = (event: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => { document.removeEventListener("pointerdown", onPointerDown); };
-  }, [open]);
-
   const ordered = useMemo(() => {
     const local = targets.filter((target) => target.kind === "local");
     const remote = targets.filter((target) => target.kind !== "local");
@@ -198,7 +187,7 @@ export default function MachinePicker({
         type="button"
         data-testid="launcher-machine-picker"
         disabled={disabled}
-        aria-haspopup="listbox"
+        aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`${t(strings.launcher.machine)}: ${selected.label}`}
         onClick={() => {
@@ -208,22 +197,18 @@ export default function MachinePicker({
           setActiveIndex(index >= 0 ? index : 0);
           setOpen((prev) => !prev);
         }}
-        className="flex min-h-11 max-w-[11rem] items-center gap-[7px] whitespace-nowrap rounded-[var(--radius-control)] border border-wc-default bg-wc-surface-input px-3 text-[13px] font-medium text-wc-text-primary transition hover:border-wc-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wc-accent disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex min-h-11 max-w-full items-center gap-[7px] whitespace-nowrap rounded-[var(--radius-control)] border border-wc-default bg-wc-surface-input px-3 text-[13px] font-medium text-wc-text-primary transition hover:border-wc-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wc-accent disabled:cursor-not-allowed disabled:opacity-50"
       >
         <span className={cn("h-[7px] w-[7px] shrink-0 rounded-full", ledClass[toneFor(selected)])} aria-hidden />
         <span className="min-w-0 truncate">{selected.label}</span>
         <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-wc-text-faint transition", open && "rotate-180")} aria-hidden />
       </button>
 
-      {open && (
-        <div
-          data-testid="launcher-machine-menu"
-          className="absolute end-0 top-full z-30 mt-1 w-[min(21rem,calc(100vw-5.5rem))] overflow-hidden rounded-lg border border-wc-default bg-wc-surface-raised shadow-xl"
-        >
-          <div className="flex items-center gap-2 px-3 py-1.5">
-            <span className="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-wider text-wc-text-faint">
-              {t(strings.launcher.chooseMachine)}
-            </span>
+      {open && <ResponsiveDialog testId="launcher-machine-menu" open={open} onClose={close}
+        title={t(strings.launcher.chooseMachine)} closeLabel={t(strings.terminalLauncher.closeAriaLabel)} panelClassName="wc-rcl-theme">
+        <div className="p-3">
+          <div className="flex items-center justify-between gap-2 px-3">
+            <span className="text-sm text-wc-text-muted">{selected.label}</span>
             {onRefresh && (
               <button
                 type="button"
@@ -322,9 +307,9 @@ export default function MachinePicker({
                 data-testid="launcher-machine-link"
                 onClick={() => {
                   close();
-                  onOpenMachines();
+                  onOpenMachines("link");
                 }}
-                className="flex min-h-11 flex-1 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-start text-[13px] text-wc-accent transition hover:bg-wc-surface-input focus-visible:outline focus-visible:outline-2 focus-visible:outline-wc-accent"
+                className="flex min-h-11 flex-1 items-center gap-1.5 rounded-lg px-2 text-start text-[13px] text-wc-accent transition hover:bg-wc-surface-input focus-visible:outline focus-visible:outline-2 focus-visible:outline-wc-accent"
               >
                 <Plus className="h-4 w-4 shrink-0" aria-hidden />
                 {t(strings.launcher.linkMachine)}
@@ -334,9 +319,9 @@ export default function MachinePicker({
                 data-testid="launcher-machine-manage"
                 onClick={() => {
                   close();
-                  onOpenMachines();
+                  onOpenMachines("manage");
                 }}
-                className="flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-[13px] text-wc-text-secondary transition hover:bg-wc-surface-input hover:text-wc-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-wc-accent"
+                className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] text-wc-text-secondary transition hover:bg-wc-surface-input hover:text-wc-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-wc-accent"
               >
                 <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden />
                 {t(strings.machines.openFromLauncher)}
@@ -344,7 +329,7 @@ export default function MachinePicker({
             </div>
           )}
         </div>
-      )}
+      </ResponsiveDialog>}
     </div>
   );
 }

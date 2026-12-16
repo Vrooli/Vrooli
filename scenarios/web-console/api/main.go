@@ -98,11 +98,12 @@ type Server struct {
 	// agentTypes caches each session's agent harness for activity detection.
 	agentTypes agentTypeCache
 	// promptAnswering is the host policy for answering prompts from Messages.
-	promptAnswering promptAnswering
-	events          *events.Logger
-	metrics         *metrics.Metrics
-	backendRegistry *backend.Registry
-	sessionStore    sessionstore.Store
+	promptAnswering     promptAnswering
+	events              *events.Logger
+	metrics             *metrics.Metrics
+	backendRegistry     *backend.Registry
+	sessionStore        sessionstore.Store
+	stopStartupRecovery func()
 	// lifecycleDelete is installed from the sessions transport adapter so
 	// retention cleanup cannot bypass the canonical lifecycle owner.
 	lifecycleDelete        func(context.Context, string) error
@@ -338,25 +339,6 @@ func newServer(db *database.RoutedDB, boot string) *Server {
 		log.Printf("default-backend: resolved 'auto' -> %q", resolved)
 	}
 
-	// Recover surviving tmux sessions from previous run — ASYNCHRONOUSLY.
-	// Reattaching many persisted tmux sessions can take minutes; doing it here
-	// synchronously delayed the HTTP listener past the lifecycle health-check
-	// timeout, so the scenario was killed as "unhealthy" even though every
-	// session was about to come back. Recovery now runs in the background while
-	// the server listens immediately; progress is published via
-	// sessions.RecoveryProgress() and surfaced on Sessions.List so the UI shows
-	// an honest "sessions still recovering" state. MarkRecoveryStarted is called
-	// synchronously so a client that lists in the scheduling gap still sees it.
-	// The reattach watchdog starts only after recovery completes, so the two do
-	// not race to reattach the same session.
-	sessions.MarkRecoveryStarted()
-	go func() {
-		report := sessions.Recover(context.Background(), sessionStore, backendRegistry)
-		log.Printf("recovery: recovered=%d adopted=%d awaiting_recovery=%d orphaned_tmux=%d (awaiting_recovery rows preserved for explicit recovery via /api/v1/sessions/recoverable; orphaned_tmux are live sessions we could not adopt and left running)",
-			report.Recovered, report.Adopted, report.AwaitingRecovery, report.OrphanedTmux)
-		sessions.StartReattachWatchdog()
-	}()
-
 	integrationHubURL := strings.TrimSpace(os.Getenv("INTEGRATION_HUB_URL"))
 	if integrationHubURL == "" {
 		if resolved, resolveErr := discovery.ResolveScenarioURLDefault(context.Background(), "integration-hub"); resolveErr == nil {
@@ -588,13 +570,10 @@ func newServer(db *database.RoutedDB, boot string) *Server {
 	// logger onto the SSE hub so externally created/destroyed sessions appear
 	// and disappear in every connected browser's sidebar live.
 	srv.startSessionLifecycleBridge()
-	// sessions.StartReattachWatchdog() runs after async recovery completes (see
-	// the recovery goroutine above) so the watchdog and recovery never race to
-	// reattach the same session.
 	if srv.managedCodex != nil {
 		srv.managedCodex.startRecovery()
 	}
-	srv.setupRoutes()
+	sessionAdapter := srv.setupRoutes()
 
 	// Start Codex rollout tailer for auto-TTS.
 	srv.codexTailer = NewCodexTailer(srv)
@@ -619,6 +598,20 @@ func newServer(db *database.RoutedDB, boot string) *Server {
 	srv.opencodeWatcher.Start()
 	log.Println("opencode-watcher: started")
 
+	// Keep the listener available while recovering. Use the same adapter as
+	// HTTP requests so concurrent manual and automatic resumes share claims.
+	sessions.MarkRecoveryStarted()
+	recoveryCtx, cancelRecovery := context.WithCancel(context.Background())
+	recoveryDone := make(chan struct{})
+	srv.stopStartupRecovery = func() { cancelRecovery(); <-recoveryDone }
+	go func() {
+		defer close(recoveryDone)
+		report := sessions.RecoverWithResume(recoveryCtx, sessionStore, sessionAdapter.ResumeAtStartup)
+		log.Printf("recovery: recovered=%d adopted=%d awaiting_recovery=%d orphaned_tmux=%d", report.Recovered, report.Adopted, report.AwaitingRecovery, report.OrphanedTmux)
+		if recoveryCtx.Err() == nil {
+			sessions.StartReattachWatchdog()
+		}
+	}()
 	return srv
 }
 
@@ -720,6 +713,7 @@ func newCapabilityCheckers(ollamaURL, openrouterKey, bridgeURL, bridgeOwnerToken
 		},
 		"agent-manager":   &capabilities.ScenarioChecker{Slug: "agent-manager"},
 		"ai-gateway":      &capabilities.ScenarioChecker{Slug: "ai-gateway"},
+		"tunnel-manager":  &capabilities.ScenarioChecker{Slug: "tunnel-manager"},
 		"integration-hub": &capabilities.ScenarioChecker{Slug: "integration-hub", ActionKind: capabilities.ActionKindScenarioStart, ActionLabel: "Start Integration Hub", OperatorCommand: "vrooli scenario start integration-hub --json"},
 		// notification-hub owns the operator's notification preferences and the
 		// approvals inbox the shared operator-decision rail surfaces. The approvals
@@ -1532,6 +1526,7 @@ func main() {
 			if srv.conversationRetention != nil {
 				srv.conversationRetention.Stop()
 			}
+			srv.stopStartupRecovery()
 			srv.sessions.StopReattachWatchdog()
 			if srv.codexTailer != nil {
 				srv.codexTailer.Stop()

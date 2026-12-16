@@ -50,6 +50,7 @@ type Event struct {
 type Logger struct {
 	mu          sync.RWMutex
 	subscribers []chan Event
+	workspace   map[chan struct{}]struct{}
 	history     []Event
 	maxHistory  int
 }
@@ -81,6 +82,16 @@ func (el *Logger) Emit(eventType, sessionID string, details map[string]string) {
 	el.history = append(el.history, evt)
 	if len(el.history) > el.maxHistory {
 		el.history = el.history[len(el.history)-el.maxHistory:]
+	}
+	switch eventType {
+	case SessionCreated, SessionDeleted, SessionTerminated, SessionPolicyUpdate, SessionReattach, SessionRecovered, SessionRecoveryFail,
+		WorkspaceLayoutUpdated, PaneUpdated, TabGroupCreated, TabGroupUpdated, TabGroupDeleted:
+		for ch := range el.workspace {
+			select {
+			case ch <- struct{}{}:
+			default:
+			}
+		}
 	}
 	for _, ch := range el.subscribers {
 		select {
@@ -127,5 +138,22 @@ func (el *Logger) Subscribe(ch chan Event) func() {
 				return
 			}
 		}
+	}
+}
+
+// SubscribeWorkspace coalesces bursts into one pending refresh per client.
+// Unlike detailed lifecycle events, unrelated traffic cannot crowd this out.
+func (el *Logger) SubscribeWorkspace() (<-chan struct{}, func()) {
+	el.mu.Lock()
+	defer el.mu.Unlock()
+	if el.workspace == nil {
+		el.workspace = make(map[chan struct{}]struct{})
+	}
+	ch := make(chan struct{}, 1)
+	el.workspace[ch] = struct{}{}
+	return ch, func() {
+		el.mu.Lock()
+		defer el.mu.Unlock()
+		delete(el.workspace, ch)
 	}
 }

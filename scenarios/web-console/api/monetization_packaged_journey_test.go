@@ -175,7 +175,7 @@ const packagedMonetizationIdentity = "sp1-web-console@example.invalid"
 func runPackagedSignedSessionOnline(t *testing.T, ctx context.Context, apiBase, artifactPath, artifactDigest, targetID string) packagedMonetizationEvidence {
 	t.Helper()
 	startPackagedLPBSFixture(t)
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	var provisioned map[string]any
 	postPackagedJSON(t, ctx, client, apiBase+"/api/v1/auth/subscription/session", map[string]string{"refresh_token": "sp1-fixture-refresh-token"}, http.StatusCreated, &provisioned)
 	if provisioned["configured"] != true {
@@ -422,6 +422,17 @@ func postPackagedJSON(t *testing.T, ctx context.Context, client *http.Client, ur
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Use the isolated bundle's personal-local session for operator setup.
+	// The matrix passes its private profile, never the user's runtime.
+	root := os.Getenv("WC_MONETIZATION_APP_DATA_DIR")
+	if !filepath.IsAbs(root) || !isPackagedLoopback(request.URL.Hostname()) || request.URL.User != nil {
+		t.Fatal("machine setup requires the isolated runtime and loopback API")
+	}
+	session, err := os.ReadFile(filepath.Join(root, "runtime", "auth-token"))
+	if err != nil || len(bytes.TrimSpace(session)) == 0 {
+		t.Fatal("packaged operator session unavailable")
+	}
+	request.Header.Set("X-Vrooli-Local-Session", strings.TrimSpace(string(session)))
 	request.Header.Set("Content-Type", "application/json")
 	response, err := client.Do(request)
 	if err != nil {

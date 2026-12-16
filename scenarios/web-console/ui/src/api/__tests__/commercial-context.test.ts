@@ -1,6 +1,6 @@
+import { distributionPolicy, policyFor } from "../../lib/distribution";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  _resetCommercialContextCache,
   deleteSubscriptionSession,
   getBusinessAccountUsage,
   getBusinessAccounts,
@@ -42,7 +42,6 @@ function signIn(token: string): void {
 
 describe("commercial context client", () => {
   beforeEach(() => {
-    _resetCommercialContextCache();
     sessionStorage.clear();
     auth.getAccessToken.mockReset().mockResolvedValue(null);
   });
@@ -68,20 +67,14 @@ describe("commercial context client", () => {
     expect(verify?.[1]?.body).toBe(JSON.stringify({ id: "research", connector: "firecrawl" }));
   });
 
-  it("deduplicates concurrent requests and caches safe content", async () => {
+  it("does not replay previous commercial terms on failure", async () => {
     signIn("token-a");
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(context), { status: 200 }));
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(context)))
+      .mockRejectedValueOnce(new Error("offline"));
     vi.stubGlobal("fetch", fetchMock);
-
-    const [first, second] = await Promise.all([
-      getCommercialContext("integrations", "audio-tools"),
-      getCommercialContext("integrations", "audio-tools"),
-    ]);
-    await getCommercialContext("integrations", "audio-tools");
-
-    expect(first.content[0]?.content_id).toBe("connect");
-    expect(second).toEqual(first);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((await getCommercialContext()).content[0]?.content_id).toBe("connect");
+    await expect(getCommercialContext()).rejects.toThrow("offline");
   });
 
   it("does not reuse a cached response after identity changes", async () => {
@@ -96,7 +89,7 @@ describe("commercial context client", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("deduplicates by request key rather than sharing different capabilities", async () => {
+  it("keeps simultaneous capability responses separate", async () => {
     signIn("token-a");
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ ...context, source: "capability-a" }), { status: 200 }))
@@ -129,6 +122,24 @@ describe("commercial context client", () => {
     expect(isCommercialContentVisible({ ...valid, dismissed_until: "2026-01-01T00:10:00Z" }, "integrations", now)).toBe(false);
   });
 
+  it.each(["apple-store", "microsoft-store", "google-play", "unknown"])(
+    "refuses web recommendations and stale destinations in %s", async channel => {
+      const previous = { ...distributionPolicy };
+      Object.assign(distributionPolicy, policyFor(channel));
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      try {
+        signIn("signed-in");
+        await expect(getCommercialContext()).rejects.toThrow("unavailable");
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(safeCommercialDestination("/pricing")).toBeNull();
+        expect(safeCommercialDestination("https://vrooli.com/account")).toBeNull();
+      } finally {
+        Object.assign(distributionPolicy, previous);
+      }
+    },
+  );
+
   it("accepts only same-origin or owned LPBS destinations", () => {
     expect(safeCommercialDestination("/account")).toBe(`${window.location.origin}/account`);
     expect(safeCommercialDestination("https://vrooli.com/account")).toBe("https://vrooli.com/account");
@@ -158,10 +169,17 @@ describe("subscription and credential REST wrappers", () => {
     return mock;
   }
 
+  it("uses the operator capability from the session response", async () => {
+    stubFetch(() => new Response(JSON.stringify({ configured: false }), {
+      headers: { "X-Web-Console-Machine-Import": "allowed" },
+    }));
+    expect((await getSubscriptionSession()).canImportMachineToken).toBe(true);
+  });
+
   it("fetches subscription session status with an auth header when signed in", async () => {
     auth.getAccessToken.mockResolvedValue("tok");
     const mock = stubFetch(() => new Response(JSON.stringify({ configured: true, provider_state: "ok" }), { status: 200 }));
-    await expect(getSubscriptionSession()).resolves.toEqual({ configured: true, provider_state: "ok" });
+    await expect(getSubscriptionSession()).resolves.toEqual({ configured: true, provider_state: "ok", canImportMachineToken: false });
     expect(mock).toHaveBeenCalledWith("/api/v1/auth/subscription/session", expect.anything());
     const headers = new Headers(mock.mock.calls[0]?.[1]?.headers);
     expect(headers.get("Authorization")).toBe("Bearer tok");

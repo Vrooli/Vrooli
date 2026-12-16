@@ -428,10 +428,8 @@ func (s *Server) subscriptionSessionModule() *monetization.SessionModule {
 		return monetization.NewSessionModule(nil, webConsoleSubscriptionIdentity, webConsoleSubscriptionField)
 	}
 	module := monetization.NewSessionModule(s.credentialClient, webConsoleSubscriptionIdentity, webConsoleSubscriptionField)
+	module.Resolver = s.subscriptionResolver
 	module.OnDelete = func(context.Context) error {
-		if s.subscriptionResolver != nil {
-			s.subscriptionResolver.Clear()
-		}
 		if s.entitlements != nil {
 			return s.entitlements.Clear()
 		}
@@ -563,6 +561,7 @@ func (s *Server) subscriptionSummaryHandler(w http.ResponseWriter, r *http.Reque
 // consumers. LPBS remains the authority: Web Console forwards the caller's
 // access token and returns only the typed, presentation-safe response.
 func (s *Server) commercialContextHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	if !webConsoleSameOrigin(w, r) {
 		return
 	}
@@ -603,7 +602,6 @@ func (s *Server) commercialContextHandler(w http.ResponseWriter, r *http.Request
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "private, max-age=60, stale-while-revalidate=300")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(body)
 }

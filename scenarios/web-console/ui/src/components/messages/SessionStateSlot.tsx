@@ -99,7 +99,7 @@ export function SessionStateSlot({ slot, onOpenTerminal, onAnswer, variant = "ca
         data-variant="strip"
         role="status"
         aria-label={t(labels.label)}
-        className="sticky bottom-0 z-wc-chrome flex min-h-8 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 bg-wc-surface-base px-3 text-[11px] text-wc-text-secondary [overflow-anchor:none]"
+        className="flex h-8 w-full items-center gap-x-2 overflow-hidden bg-wc-surface-base px-3 text-[11px] text-wc-text-secondary [overflow-anchor:none]"
       >
         <span aria-hidden className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-wc-accent" />
         <span className="font-medium text-wc-text-primary">{t(labels.working, { elapsed: formatDuration(elapsed, say) })}</span>

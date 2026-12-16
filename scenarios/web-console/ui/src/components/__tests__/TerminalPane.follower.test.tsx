@@ -28,7 +28,7 @@ const session = vi.hoisted(() => ({
 
 const workspaceState = vi.hoisted(() => ({
   paneStatuses: {} as Record<string, { kind: string; detail?: string }>,
-  adaptiveChrome: false, keyboardOpen: false, voiceShortcut: "", renamePaneById: vi.fn(),
+  panes: [], keyboardOpen: false, voiceShortcut: "", renamePaneById: vi.fn(),
   setPaneStatus: vi.fn(), setDeviceFontSize: vi.fn(), setPendingInputBuffer: vi.fn(),
   consumePendingInputBuffer: vi.fn(() => []),
 }));
@@ -86,7 +86,6 @@ vi.mock("../../hooks/terminal/usePaneSelection", () => ({
     handlePaste: vi.fn(), selectAll: vi.fn(), clear: vi.fn(), handleCtxSpeak: vi.fn(),
   }),
 }));
-vi.mock("../../hooks/terminal/useTerminalBackgroundDetector", () => ({ useTerminalBackgroundDetector: vi.fn() }));
 vi.mock("../../hooks/useKeyboardListeners", () => ({ useTerminalVoiceShortcut: vi.fn() }));
 vi.mock("../../stores/useWorkspaceStore", () => {
   const useWorkspaceStore = (selector: (value: typeof workspaceState) => unknown) => selector(workspaceState);

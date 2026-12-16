@@ -299,16 +299,16 @@ func TestClaudeChoicesOfferOnlyLimitsTheReportedWindowAllows(t *testing.T) {
 	t.Setenv(harness.ModelWindowsEnv, windows)
 
 	unknown := choiceNamed(t, (&Server{}).GetRoleModelChoices(t.Context(), "claude", "local", ""), "sonnet")
-	if unknown.ContextWindowTokens != 0 || unknown.ContextWindowSource != "" || !slices.Equal(unknown.ContextLimitTokens, []int64{1000000, 300000, 150000}) {
+	if unknown.ContextWindowTokens != 0 || unknown.ContextWindowSource != "" || !slices.Equal(unknown.ContextLimitTokens, []int64{1000000, 900000, 800000, 700000, 600000, 500000, 400000, 300000, 200000, 150000, 100000}) {
 		t.Fatalf("an unknown window is stated as zero and offers what Claude accepts: %+v", unknown)
 	}
 	for _, tc := range []struct {
 		tokens int64
 		want   []int64
 	}{
-		{1000000, []int64{1000000, 300000, 150000}},
-		{200000, []int64{150000}},
-		{120000, nil},
+		{1000000, []int64{1000000, 900000, 800000, 700000, 600000, 500000, 400000, 300000, 200000, 150000, 100000}},
+		{200000, []int64{200000, 150000, 100000}},
+		{120000, []int64{100000}}, {99999, nil},
 	} {
 		if err := harness.RecordModelWindow(windows, "claude-sonnet-5-5", tc.tokens, time.Now()); err != nil {
 			t.Fatal(err)
@@ -328,8 +328,8 @@ func TestCodexChoicesReadWindowsThroughTheSharedPackage(t *testing.T) {
 		window int64
 		limits []int64
 	}{
-		{500000, []int64{300000, 150000}},
-		{272000, []int64{150000}},
+		{500000, []int64{500000, 400000, 300000, 200000, 150000, 100000}},
+		{272000, []int64{200000, 150000, 100000}},
 	} {
 		cache := fmt.Sprintf(`{"models":[{"slug":"gpt-6.1-terra","context_window":%d}]}`, tc.window)
 		if err := os.WriteFile(filepath.Join(home, "models_cache.json"), []byte(cache), 0o600); err != nil {
@@ -426,7 +426,7 @@ func TestBuiltinHarnessContextLimitAndWindowReaderDeclarationMatrix(t *testing.T
 		{"agy", "", "", "", nil},
 		{"claude", harness.WindowSourceClaudeStatusline, harness.ContextLimitEnv, "CLAUDE_CODE_AUTO_COMPACT_WINDOW", []string{"claude-subscription"}},
 		{"codex", harness.WindowSourceCodexModelsCache, harness.ContextLimitArg, "model_auto_compact_token_limit", []string{"codex-subscription"}},
-		{"opencode", "", "", "", []string{"opencode-go", "openrouter", "ollama", "orcarouter", "abliteration"}},
+		{"opencode", "", "", "", []string{"opencode-go", "openrouter", "ollama", "orcarouter", "abliteration", "subq"}},
 		{"grok", "", "", "", nil},
 	}
 	for _, tc := range cases {

@@ -57,6 +57,10 @@ describe("resolveStateSlot", () => {
     expect(resolveStateSlot(undefined)).toBeNull();
   });
 
+  it("[REQ:P0-017e] output-clock-only working does not flash the working strip", () => {
+    expect(resolveStateSlot({ ...base, state: "working", source: "output_clock", confidence: 0.7 })).toBeNull();
+  });
+
   it("[REQ:P0-017e] confidence below 0.6 shows nothing", () => {
     expect(resolveStateSlot({ ...base, confidence: 0.5 })).toBeNull();
     expect(resolveStateSlot({ ...base, state: "waiting", confidence: 0.59 })).toBeNull();

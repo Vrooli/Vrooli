@@ -1,5 +1,6 @@
+import { IconBadge } from "./IconBadge";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Archive, ArrowLeft, ArrowRight, Circle, Globe, GripVertical, MessageSquareText, Pencil, Pin, Plus, Settings, TerminalSquare, X } from "lucide-react";
+import { Archive, ArrowLeft, ArrowRight, Circle, Globe, GripVertical, MessageSquareText, Pencil, Pin, PanelLeft, Plus, Settings, TerminalSquare, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { strings } from "../consts/strings";
 import { cn } from "../lib/classnames";
@@ -64,6 +65,8 @@ interface SessionSidebarProps {
   onClosePane: (sessionId: string) => void;
   onDeletePanePermanently: (sessionId: string) => void;
   onNewTerminal: () => void;
+  launcherActive?: boolean;
+  onCollapseHome?: () => void;
   onOpenLauncher: () => void;
   onNewSessionInGroup: (groupId: string) => void;
   /** Start a waiting role's command. The row becomes a pane once it exists. */
@@ -73,7 +76,7 @@ interface SessionSidebarProps {
   /** Open a waiting role's overflow menu. */
   onOpenRoleMenu: (role: RoleMeta, position: { x: number; y: number }) => void;
   onOpenArchiveDrawer?: (sessionId?: string) => void;
-  onOpenBrowserWorkspace?: () => void;
+  onOpenBrowserWorkspace?: (opener: HTMLButtonElement) => void;
   browserWorkspaceActive?: boolean;
   /** Desktop navbar access to the approvals inbox, mirroring the mobile top bar. */
   onOpenApprovals?: () => void;
@@ -163,6 +166,8 @@ export default function SessionSidebar({
   onClosePane,
   onDeletePanePermanently,
   onNewTerminal,
+  launcherActive,
+  onCollapseHome,
   onOpenLauncher,
   onNewSessionInGroup,
   onStartRole,
@@ -444,10 +449,10 @@ export default function SessionSidebar({
 
   const sidebarContent = (
     <>
-      <div className="flex h-11 select-none items-center gap-2 border-b border-wc-default px-3">
+      <div className={cn("flex shrink-0 select-none items-center border-b border-wc-default", launcherActive ? "h-14 gap-1 px-2" : "h-11 gap-2 px-3")}>
         {/* Aquila's applied mark. Sourced from the brand-manager-written
             /public/logo.svg so it follows any future brand change. */}
-        <img src="/public/logo.svg" alt="" aria-hidden className="h-7 w-7 shrink-0" />
+        <button type="button" data-testid="sidebar-home" aria-label={t(strings.terminalLauncher.newSession)} onClick={() => { setSidebarView("list"); handleSidebarOpenLauncher(); }} className="grid size-10 shrink-0 place-items-center"><img src="/public/logo.svg" alt="" className="size-7" /></button>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium text-wc-text-primary">
             {t(strings.sessionSidebar.title)}
@@ -490,6 +495,12 @@ export default function SessionSidebar({
             shape="square"
           />
         )}
+        {launcherActive && !isMobile && onCollapseHome && (
+          <Button variant="ghost" size="icon" shape="square" className="size-8 shrink-0"
+            aria-label={t(strings.sessionSidebar.close)} onClick={onCollapseHome}>
+            <PanelLeft className="size-4" />
+          </Button>
+        )}
         {isMobile && (
           <Button
             data-testid="workspace-sidebar-close"
@@ -505,6 +516,9 @@ export default function SessionSidebar({
         )}
       </div>
 
+      {launcherActive && sidebarView === "list" && <button type="button" aria-current="page" className="mx-2 mt-3 flex min-h-11 items-center gap-3 rounded-xl bg-wc-accent/10 px-3 text-sm font-semibold text-wc-accent" onClick={handleSidebarOpenLauncher}>
+        <TerminalSquare className="size-4" />{t(strings.terminalLauncher.newSession)}
+      </button>}
       {sidebarView === "list" && showOriginTabs && (
         <div className="select-none border-b border-wc-default px-2">
           <Tabs
@@ -841,7 +855,7 @@ export default function SessionSidebar({
           className={cn(SIDEBAR_FOOTER_ROW_CLASS, browserWorkspaceActive && "bg-wc-surface-raised")}
           data-testid="sidebar-browser-targets"
           aria-current={browserWorkspaceActive ? "page" : undefined}
-          onClick={onOpenBrowserWorkspace}
+          onClick={event => onOpenBrowserWorkspace(event.currentTarget)}
         >
           <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="flex-1">Browser &amp; devices</span>
@@ -1012,12 +1026,13 @@ export function WorkspaceSessionSidebar({ navigation, ...props }: Omit<SessionSi
   return <SessionSidebar {...props} buckets={buckets} />;
 }
 
-export function WorkspaceUnreadBadge({ panes, flagged = false }: {
+export function WorkspaceUnreadBadge({ panes, flagged = false, children }: {
+  children: ReactNode;
   panes: PaneMetadata[];
   flagged?: boolean;
 }) {
   const sessions = useConversationNavigation(panes.map(pane => pane.sessionId));
   const count = countWorkspaceUnreadMessages(panes, sessions);
-  if (!count) return flagged ? <span data-testid="workspace-sidebar-toggle-flagged" className="absolute -end-0.5 -top-0.5 h-2 w-2 rounded-full bg-wc-accent" /> : null;
-  return <span data-testid="workspace-sidebar-toggle-unread" className="absolute end-0 top-1 min-w-4 rounded-full bg-wc-accent px-1 text-center text-[10px] font-semibold leading-4 text-wc-accent-fg">{count > 99 ? "99+" : count}</span>;
+  if (!count && !flagged) return children;
+  return <IconBadge testId={count ? "workspace-sidebar-toggle-unread" : "workspace-sidebar-toggle-flagged"} count={count || undefined}>{children}</IconBadge>;
 }

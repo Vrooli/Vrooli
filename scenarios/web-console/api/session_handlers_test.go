@@ -309,8 +309,8 @@ func TestWriteCatalogError_UnknownCode_Fallback(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &errResp); err != nil {
 		t.Fatalf("invalid JSON: %v", err)
 	}
-	if errResp.Code != "new_future_code" {
-		t.Errorf("expected code=new_future_code, got %s", errResp.Code)
+	if errResp.Code != "internal_error" || rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "new_future_code") {
+		t.Errorf("unknown error did not stay internal: %d %s", rec.Code, rec.Body.String())
 	}
 	if errResp.Category != "internal" {
 		t.Errorf("unknown codes should default to internal category, got %s", errResp.Category)
@@ -355,7 +355,7 @@ func TestRequestIDMiddleware(t *testing.T) {
 
 	req := httptest.NewRequest("GET", "/health", nil)
 	rec := httptest.NewRecorder()
-	srv.router.ServeHTTP(rec, req)
+	srv.Handler().ServeHTTP(rec, req)
 
 	reqID := rec.Header().Get("X-Request-ID")
 	if reqID == "" {
@@ -442,8 +442,15 @@ func TestArchivePreservesTranscriptAndUnarchiveRestoresVisibility(t *testing.T) 
 		Metrics:       srv.metrics,
 		Conversations: srv.conversations,
 	}})
+	changes, unsubscribe := srv.events.SubscribeWorkspace()
+	defer unsubscribe()
 	if _, err := h.Archive(ctx, connect.NewRequest(&sessionsv1.ArchiveRequest{Id: sess.ID})); err != nil {
 		t.Fatalf("archive: %v", err)
+	}
+	select {
+	case <-changes:
+	default:
+		t.Fatal("archive did not invalidate other devices' session lists")
 	}
 	if got := srv.conversations.CountSessionEvents(ctx, sess.ID); got != 1 {
 		t.Fatalf("conversation count after archive = %d, want 1", got)

@@ -867,6 +867,26 @@ describe("ArchiveDrawer", () => {
     expect(screen.getByTestId("archive-reattach")).toBeDisabled();
   });
 
+  it("continues a confirmed resume after closing the drawer without changing focus", async () => {
+    const sessions = ["a", "b"].map(id => ({ id, pane_name: id, awaiting_recovery: true, restore_state: "reopenable", message_count: 1, archived_at: "", created_at: "", agent_type: "codex" }));
+    mocks.listArchivedSessions.mockResolvedValue({ sessions });
+    let finish!: () => void;
+    mocks.recoverSession.mockReturnValueOnce(new Promise(resolve => { finish = () => resolve({ new_session_id: "new-a" }); }))
+      .mockResolvedValueOnce({ new_session_id: "new-b" });
+    const props = { onClose: vi.fn(), activeSessionId: "live", onSendToComposer: vi.fn(), onReopened: vi.fn(), onBackgroundResume: vi.fn() };
+    const view = render(<ArchiveDrawer open {...props} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^recoverableSessions\.reattachAll/ }));
+    fireEvent.click(screen.getByTestId("archive-batch-confirm"));
+    view.rerender(<ArchiveDrawer open={false} {...props} />);
+    expect(screen.getByTestId("archive-stop-batch")).toBeVisible();
+    finish();
+    await waitFor(() => expect(props.onBackgroundResume).toHaveBeenCalledTimes(2));
+    expect(props.onReopened).not.toHaveBeenCalled();
+    expect(screen.getByText(/archiveDrawer.resumeSummary/)).toBeVisible();
+    fireEvent.click(screen.getByText(/archiveDrawer.hideSummary/));
+    expect(screen.queryByText(/archiveDrawer.resumeSummary/)).toBeNull();
+  });
+
   it("stops a batch between sessions and reconciles the completed launch", async () => {
     const sessions = ["a", "b"].map(id => ({ id, pane_name: id, awaiting_recovery: true, restore_state: "reopenable", message_count: 1, archived_at: "", created_at: "", agent_type: "codex" }));
     mocks.listArchivedSessions.mockResolvedValueOnce({ sessions }).mockResolvedValue({ sessions: [sessions[1]] });

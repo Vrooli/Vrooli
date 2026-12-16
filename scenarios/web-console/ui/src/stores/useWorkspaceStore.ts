@@ -235,9 +235,6 @@ interface WorkspaceState {
    *  without mutating this, so the choice survives a bucket emptying and
    *  refilling. */
   sidebarOriginTab: SidebarOriginTab;
-  /** Tint the app chrome (status bar, top bar, toolbar, sidebar) to match the
-   *  focused terminal's background in single-focus (tabs/sidebar) modes. */
-  adaptiveChrome: boolean;
   /** Independent physical scroll calibration for touch and wheel input. */
   touchScrollSensitivity: number;
   wheelScrollSensitivity: number;
@@ -363,7 +360,6 @@ interface WorkspaceActions {
   setSidebarSortMode: (mode: SidebarSortMode) => void;
   setSidebarView: (view: SidebarView) => void;
   setSidebarOriginTab: (tab: SidebarOriginTab) => void;
-  setAdaptiveChrome: (enabled: boolean) => void;
   setTouchScrollSensitivity: (value: number) => void;
   setWheelScrollSensitivity: (value: number) => void;
   toggleModifier: (key: keyof ModifierState) => void;
@@ -525,7 +521,6 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
       handedness: "inline-start",
       sidebarView: "list",
       sidebarOriginTab: "ui",
-      adaptiveChrome: true,
 	  touchScrollSensitivity: 1,
 	  wheelScrollSensitivity: 1,
 	  tmuxMouseMode: false,
@@ -565,7 +560,6 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
       setHandedness: (value) => { set({ handedness: value }); },
       setSidebarView: (view) => set({ sidebarView: view }),
       setSidebarOriginTab: (tab) => set({ sidebarOriginTab: tab }),
-      setAdaptiveChrome: (enabled) => set({ adaptiveChrome: enabled }),
 	  setTouchScrollSensitivity: (value) => set({ touchScrollSensitivity: Math.max(0.1, Math.min(4, value)) }),
 	  setWheelScrollSensitivity: (value) => set({ wheelScrollSensitivity: Math.max(0.1, Math.min(4, value)) }),
 	  setTmuxMouseMode: (enabled) => set({ tmuxMouseMode: enabled }),
@@ -972,9 +966,6 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
           state.sidebarSortMode ??= "manual";
           state.handedness ??= "inline-start";
         }
-        if (version < 16) {
-          state.adaptiveChrome ??= true;
-        }
         if (version < 17) {
           state.sidebarOriginTab ??= "ui";
         }
@@ -1034,7 +1025,6 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         handedness: state.handedness,
         sidebarView: state.sidebarView,
         sidebarOriginTab: state.sidebarOriginTab,
-        adaptiveChrome: state.adaptiveChrome,
         touchScrollSensitivity: state.touchScrollSensitivity,
         wheelScrollSensitivity: state.wheelScrollSensitivity,
         tmuxMouseMode: state.tmuxMouseMode,

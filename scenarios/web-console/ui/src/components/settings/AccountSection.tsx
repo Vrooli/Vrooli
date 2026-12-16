@@ -1,3 +1,8 @@
+import { AccountEntry, AccountSurface } from "./horizon/AccountSurface";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { canStartMachineSignIn } from "../../lib/auth";
+import { HostedAccount } from "./HostedAccount";
+import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import PlanComparison from "./PlanComparison";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -19,6 +24,7 @@ import {
   removeOpenRouterKey,
   testOpenRouterKey,
   type SubscriptionSummary,
+  type SubscriptionSessionStatus,
 } from "../../api/monetization";
 import { useAuthStore } from "../../stores/authStore";
 import { LANDING_PAGE_URL } from "../../shared/upgradeDestination";
@@ -71,10 +77,32 @@ function accountErrorMessage(operation: string, error: unknown, fallback: string
 }
 
 export default function AccountSection() {
+  const pane = useWorkspaceStore(state => state.panes.find(item => item.sessionId === state.activePane));
+  if (canStartMachineSignIn() || window.location.protocol !== "https:" || distributionPolicy.channel !== "web") return <MachineAccount />;
+  if (!pane) return <>
+    <Alert tone="info" title="No active terminal" description="Open a live terminal to check whether this installation supports account sign-in." />
+    <MachineAccount />
+  </>;
+  return <HostedAccount key={pane.sessionId} workspace={pane.sessionId} name={pane.name}
+    plans={distributionPolicy.billing === "web" ? <HostedPlans /> : undefined}>
+    <MachineAccount />
+  </HostedAccount>;
+}
+
+function HostedPlans() {
+  const [open, setOpen] = useState(false);
+  return <>
+    <Button variant="secondary" onClick={() => setOpen(true)}>Compare plans</Button>
+    {open && <PlanComparison onClose={() => setOpen(false)} />}
+  </>;
+}
+
+function MachineAccount() {
   const queryClient = useQueryClient();
-  const [status, setStatus] = useState({ configured: false });
+  const [status, setStatus] = useState<SubscriptionSessionStatus>({ configured: false });
   const [summary, setSummary] = useState<SubscriptionSummary>({ configured: false });
-  const [token, setToken] = useState("");
+  const [token, setToken] = useState<string | null>(null);
+  const [importFailed, setImportFailed] = useState(false);
   const [key, setKey] = useState("");
   const [message, setMessage] = useState("");
   const [accountError, setAccountError] = useState("");
@@ -82,6 +110,8 @@ export default function AccountSection() {
   const [busy, setBusy] = useState<string | null>(null);
   const auth = useAuthStore();
   const configured = status.configured;
+  const interactive = canStartMachineSignIn();
+  const canImport = interactive && !configured && status.canImportMachineToken === true;
   const credits = useMemo(() => creditSnapshot(summary.credits), [summary.credits]);
   const plan = (summary.plan_tier as PlanTier | undefined) ?? "free";
   const subscriptionStatus = summary.status ?? (configured ? "connected" : "signed_out");
@@ -94,8 +124,12 @@ export default function AccountSection() {
     setBusy("refresh");
     try {
       const [session, account] = await Promise.all([getSubscriptionSession(), getSubscriptionSummary()]);
+      if (session.configured || !session.canImportMachineToken) setToken(null);
       setStatus(session); setSummary(account); setMessage(""); setAccountError("");
+      return session.configured;
     } catch (error) {
+      setToken(null);
+      setStatus(previous => ({ ...previous, canImportMachineToken: false }));
       logActionFailure("account.refresh", error);
       setAccountError("Account status is temporarily unavailable. Your local workspace remains available.");
     } finally { setBusy(null); }
@@ -107,17 +141,39 @@ export default function AccountSection() {
   }, [auth.initialize]);
 
   const signIn = async () => {
-    setBusy("sign-in"); setAccountError("");
+    setToken(null);
+    setBusy("sign-in");
+    setAccountError("");
     try {
-      if (token.trim()) {
-        await provisionSubscriptionSession(token.trim());
-        await invalidateBusinessAccountData(queryClient);
-        setToken(""); await refresh(); setMessage("Subscription connected securely on this machine.");
-      } else {
-        await auth.signIn();
-      }
+      await auth.signIn();
     } catch (error) { setAccountError(accountErrorMessage("account.sign_in", error, "Sign-in failed. Please try again.")); }
     finally { setBusy(null); }
+  };
+
+  const connectMachine = async () => {
+    if (!canImport || busy || !token?.trim()) return;
+    setMessage("");
+    setAccountError("");
+    setBusy("machine-import");
+    setImportFailed(false);
+    setToken("");
+    try {
+      await provisionSubscriptionSession(token.trim());
+    } catch {
+      // Never echo a credential authority response into the page or logs.
+      setImportFailed(true);
+      setBusy(null);
+      return;
+    }
+    setToken(null);
+    try {
+      await invalidateBusinessAccountData(queryClient);
+    } catch {
+      clearBusinessAccountData(queryClient);
+    }
+    const connected = await refresh();
+    if (connected) setMessage("Subscription connected securely on this machine.");
+    if (connected === false) setAccountError("Machine connection is unconfirmed. Refresh account status before trying again.");
   };
 
   const signOut = async () => {
@@ -153,36 +209,31 @@ export default function AccountSection() {
     finally { setBusy(null); }
   };
 
-  return (
-    <MonetizationAccountPanel
-      configured={configured}
-      plan={plan}
-      status={subscriptionStatus}
-      statusLabel={statusLabel(subscriptionStatus, configured)}
-      creditsLabel={formatNumber(credits.balance)}
-      renewalLabel={renewal}
-      busyAction={busy}
-      error={accountError}
-      signInDetails={
-        <PasswordInput data-testid="account-refresh-token" value={token} onValueChange={setToken} label="Optional refresh token" description="Use this only when an administrator has provided a device-scoped token." revealable={false} autoComplete="off" />
-      }
-      onSignIn={() => void signIn()}
-      onSignOut={() => void signOut()}
-      onRefresh={() => void refresh()}
-      onManageAccount={webBilling ? () => openAccountPage("/account") : undefined}
-      onComparePlans={webBilling ? () => setComparing(true) : undefined}
-      billingDetails={!webBilling && (store ? (
-        <a href={store.url} target="_blank" rel="noopener noreferrer">
-          Manage subscriptions with {store.name}
-        </a>
-      ) : <span>Subscription changes are unavailable in this edition.</span>)}
-    >
-      {webBilling && comparing && <PlanComparison onClose={() => setComparing(false)} />}
-      {auth.error && (
-        <div role="alert" data-testid="account-auth-error">
-          <Alert tone="danger" title="Account authentication issue" description={formatAuthError(auth.error)} />
+  const authIssue = auth.error && (
+    <div role="alert" data-testid="account-auth-error">
+      <Alert tone="danger" title="Account authentication issue" description={formatAuthError(auth.error)} />
+    </div>
+  );
+  const tools = <>
+      {webBilling && comparing && <PlanComparison onClose={() => { setComparing(false); }} />}
+      {canImport && (
+        <div>
+          <Button aria-expanded={token !== null} disabled={!!busy} onClick={() => {
+            setImportFailed(false);
+            setToken(token === null ? "" : null);
+          }}>Connect with an administrator-provided token</Button>
+          {token !== null && (
+            <div className="space-y-3 py-3">
+              <PasswordInput testId="account-refresh-token" value={token} onValueChange={setToken}
+                label="Device-scoped refresh token" revealable={false} autoComplete="off"
+                description="Other users of this machine may be able to use the subscription credits." />
+              {importFailed && <p role="alert">Could not connect this machine. Check local access and ask your administrator for a valid device token.</p>}
+              <Button disabled={!!busy || !token.trim()} onClick={() => void connectMachine()}>Connect machine</Button>
+            </div>
+          )}
         </div>
       )}
+      {configured && authIssue}
       {credits.balance !== null && credits.limit !== null && credits.limit > 0 && <BoundedMeter label="AI credits" value={credits.balance} min={0} max={credits.limit} valueText={`${formatNumber(credits.balance)} remaining`} description="Credits are used only when Vrooli provides the inference service. Local Ollama and your own key stay outside this balance." tone={credits.balance / credits.limit < 0.1 ? "warning" : "success"} testId="account-credits-meter" />}
       <BusinessAccountUsageCard enabled={configured} />
 
@@ -211,8 +262,55 @@ export default function AccountSection() {
       </Card>
 
       {message && <div role="status"><Alert tone="info" title="Account update" description={message} /></div>}
-    </MonetizationAccountPanel>
-  );
+  </>;
+
+  if (!configured) {
+    return <div className="space-y-4">
+      <AccountEntry busy={!!busy}
+        description={interactive
+          ? "Use your AI credits in Web Console. Others on this machine may also use those credits."
+          : "Manage your subscription on Vrooli. To share AI credits on this machine, connect from the desktop app or a supported local address."}
+        onSignIn={interactive ? () => void signIn() : undefined}
+        onManage={webBilling ? () => openAccountPage("/account") : undefined}
+        onCompare={webBilling ? () => setComparing(true) : undefined}>
+        {authIssue}
+        {accountError && <p role="alert">{accountError}</p>}
+        {!webBilling && !store && <span>Subscription changes are unavailable in this edition.</span>}
+        {!webBilling && store && <a href={store.url} target="_blank" rel="noopener noreferrer">Manage subscriptions with {store.name}</a>}
+      </AccountEntry>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-wc-text-secondary">
+        <span>Local workspace features stay available without an account.</span>
+        {!interactive && <Button variant="ghost" disabled={!!busy} onClick={() => void refresh()}>Refresh machine status</Button>}
+      </div>
+      {tools}
+    </div>;
+  }
+
+  return <div className="space-y-4">
+    <AccountSurface title="Your account" compact>
+    <MonetizationAccountPanel
+      configured={configured}
+      plan={plan}
+      status={subscriptionStatus}
+      statusLabel={statusLabel(subscriptionStatus, configured)}
+      creditsLabel={formatNumber(credits.balance)}
+      renewalLabel={renewal}
+      busyAction={busy}
+      error={accountError}
+      onSignIn={() => void signIn()}
+      onSignOut={() => void signOut()}
+      onRefresh={() => void refresh()}
+      onManageAccount={webBilling ? () => { openAccountPage("/account"); } : undefined}
+      onComparePlans={webBilling ? () => { setComparing(true); } : undefined}
+      billingDetails={!webBilling && (store ? (
+        <a href={store.url} target="_blank" rel="noopener noreferrer">
+          Manage subscriptions with {store.name}
+        </a>
+      ) : <span>Subscription changes are unavailable in this edition.</span>)}
+    />
+    </AccountSurface>
+    {tools}
+  </div>;
 }
 
 function formatAuthError(error: ErrorInfo): string {

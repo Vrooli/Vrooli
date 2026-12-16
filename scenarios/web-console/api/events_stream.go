@@ -47,6 +47,14 @@ func (s *Server) handleEventStream(w http.ResponseWriter, r *http.Request) {
 	if observe {
 		pulse = []byte("event:heartbeat\ndata:{}\n\n")
 	}
+	// Register before the initial flush so a snapshot fetched on open
+	// cannot miss an intervening write. No ID: reconnects fetch a fresh layout.
+	var workspaceChanged <-chan struct{}
+	if s.events != nil {
+		var unsubscribe func()
+		workspaceChanged, unsubscribe = s.events.SubscribeWorkspace()
+		defer unsubscribe()
+	}
 	lastEventID := parseLastEventID(r)
 
 	sub, replay, gap := s.hub.Subscribe(lastEventID)
@@ -99,6 +107,12 @@ func (s *Server) handleEventStream(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-sub.stop:
 			return
+		case <-workspaceChanged:
+			if _, err := w.Write([]byte("event:workspace_changed\ndata:{}\n\n")); err != nil {
+				logEventStreamWriteFailure(r, err)
+				return
+			}
+			flusher.Flush()
 		case env := <-sub.events:
 			written, err := writeEnvelopeFrame(w, env)
 			logEventStreamWriteFailure(r, err)

@@ -170,6 +170,9 @@ func (h *machineRPC) SetGrant(ctx context.Context, req *connect.Request[machines
 		scopes = resolved
 	}
 	node, setErr := client.SetScopes(ctx, nodeID, scopes, bridgeCallTimeout)
+	if connect.CodeOf(setErr) == connect.CodeAborted {
+		return nil, connect.NewError(connect.CodeAborted, errors.New("machine access changed while saving. Refresh the machine and review its current permissions before trying again"))
+	}
 	if setErr != nil {
 		return nil, controlPlaneError("change what this machine may do", setErr)
 	}

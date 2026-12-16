@@ -54,11 +54,15 @@ describe("TerminalLauncher", () => {
     expect(screen.getByTestId("launcher-machine-picker")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("launcher-machine-picker"));
     fireEvent.click(screen.getByTestId("launcher-machine-option-ready"));
-    fireEvent.click(screen.getByTestId("launcher-options-toggle"));
+    fireEvent.click(screen.getByTestId("launcher-mode-shell"));
+    fireEvent.click(screen.getByTestId("launcher-open-project"));
     fireEvent.change(screen.getByTestId("launcher-working-dir"), { target: { value: " /tmp " } });
+    fireEvent.click(screen.getByText("Use path"));
+    fireEvent.click(screen.getByTestId("launcher-options"));
+    fireEvent.click(screen.getByTestId("launcher-options-toggle"));
     chooseSelect("launcher-backend-select", "persistent");
     chooseSelect("launcher-timeout-select", "preset:1h");
-    fireEvent.click(screen.getByTestId("launcher-mode-shell"));
+    fireEvent.keyDown(document, {key: "Escape"});
     expect(onLaunch).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("launcher-submit-selection"));
     expect(onLaunch).toHaveBeenCalledWith(expect.objectContaining({ backend: "persistent", workingDir: "/tmp", command: undefined }));
@@ -70,11 +74,9 @@ describe("TerminalLauncher", () => {
     fireEvent.click(screen.getByTestId("launcher-machine-picker"));
     fireEvent.click(screen.getByTestId("launcher-target-refresh"));
     expect(onRefreshTargets).toHaveBeenCalledTimes(1);
-    // Only the centred presentation carries a close button. On the sheet the
-    // grabber is the dismiss control, and it answers the keyboard as well as a
-    // drag so the gesture is never the only way out.
-    fireEvent.keyDown(screen.getByTestId("terminal-launcher.grabber"), { key: "Enter" });
-    expect(onClose).toHaveBeenCalled();
+    fireEvent.keyDown(document, {key: "Escape"});
+    expect(screen.queryByTestId("launcher-machine-list")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("shows the unavailable and creating states", () => {

@@ -194,9 +194,7 @@ html {
 }
 
 body {
-  /* Backs the iOS notch / status-bar region (which has no element of its own).
-   * --wc-chrome-color is set imperatively by lib/chromeTheme.ts when adaptive
-   * chrome is active; otherwise it falls back to the brand header surface. */
+  /* Keep the installed app status region on the brand surface. */
   background: var(--wc-chrome-color, rgb(var(--wc-surface-header)));
   transition: background-color 200ms ease;
   font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
@@ -208,13 +206,6 @@ body {
 }
 
 
-/* ── Adaptive app chrome ──
- * Surfaces that tint to the focused terminal background (status bar, top bar,
- * bottom toolbar, desktop sidebar) for the active pane. Each falls back to its
- * normal slate design token when --wc-chrome-color is unset or adaptive chrome
- * is disabled, so the default appearance is unchanged.
- * The color is applied imperatively (see lib/chromeTheme.ts) — never through
- * React state — so a busy TUI repaint never re-renders the terminal subtree. */
 .wc-chrome-surface {
   background-color: var(--wc-chrome-color, rgb(var(--wc-surface-header)));
   transition: background-color 200ms ease;
@@ -249,31 +240,6 @@ body {
   }
 }
 
-.wc-ios-tint-edge {
-  position: fixed;
-  display: none;
-  left: 0;
-  right: 0;
-  /* Sits BEHIND app chrome (z-index: 0), not above it. The always-present
-   * tinted top/bottom bars and the body background already satisfy Safari 26's
-   * edge sampler; this strip is only a fallback for any edge a chrome bar does
-   * not cover. A high z-index here would overpaint chrome that reaches the very
-   * edge (e.g. the hamburger's unread badge), so it is deliberately kept low. */
-  z-index: 0;
-  height: 4px;
-  width: 100%;
-  pointer-events: none;
-  background-color: var(--wc-chrome-color, rgb(var(--wc-surface-header)));
-}
-
-html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
-  display: block;
-}
-
-.wc-ios-tint-edge-bottom {
-  bottom: 0;
-}
-
 .wc-stable-theme {
   color-scheme: dark;
   /* aquila:stable-theme-brand-aliases:start */
@@ -294,10 +260,6 @@ html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
   --wc-surface-header: var(--wc-surface-raised);
 }
 
-/* Messages is a reading surface, not a terminal chrome. Pin its semantic
- * palette to the app's stable marine-blue identity so a terminal theme's detected
- * background cannot wash the transcript, sidebar, composer or top bar in a
- * different hue. The Terminal view keeps adaptive chrome. */
 [data-wc-view-mode="messages"] {
   --wc-chrome-color: rgb(var(--wc-brand-surface));
   --wc-chrome-fg: rgb(var(--wc-text-secondary));
@@ -498,4 +460,31 @@ html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
 [data-testid="file-preview-resize"][data-rcl-resize-handle] {
   --rcl-resize-handle-size: 12px;
   z-index: calc(var(--layer-sticky) + 1);
+}
+
+/* RCL's text badge reserves padding around its anchor. For toolbar glyphs
+   let the icon define the box and keep the count clear of its strokes. */
+[data-rcl-notification-badge][data-wc-icon-badge] { padding: 0; line-height: 0; }
+[data-wc-icon-badge] > [data-rcl-notification-badge-anchor] { min-block-size: 0; }
+[data-wc-icon-badge] > [data-rcl-notification-badge-indicator][data-tone] {
+  inset-inline-end: auto;
+  inset-inline-start: 70%;
+  inset-block-start: 0;
+  transform: translateY(-40%);
+  background: rgb(var(--wc-accent));
+  color: rgb(var(--wc-accent-fg));
+  font-size: 10px;
+}
+[data-wc-icon-badge] > [data-rcl-notification-badge-indicator][data-dot="false"] {
+  min-inline-size: 16px;
+  block-size: 16px;
+  padding-inline: 3px;
+  max-inline-size: none;
+}
+
+/* The button's nested icon slot and button both clip the 99+ overhang.
+   Keep clipping on other buttons and on text labels. */
+[data-rcl-button]:has([data-wc-icon-badge]),
+[data-rcl-button] span:has([data-wc-icon-badge]) {
+  overflow: visible;
 }

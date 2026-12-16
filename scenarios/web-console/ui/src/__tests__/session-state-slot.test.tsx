@@ -157,7 +157,7 @@ describe("session state slot", () => {
     expect(screen.queryByTestId("messages-state-slot")).toBeNull();
   });
 
-  it("[REQ:P0-017e] renders exactly one slot, outside the virtual list, without scroll anchoring", () => {
+  it("[REQ:P0-017e] renders exactly one slot outside the virtual list and the scroll region", () => {
     setActivity({ state: "working", source: "screen", confidence: 0.85, since: "2026-09-11T08:00:00Z", harness: "claude" });
     render(<MessagesPane {...props} />);
 
@@ -165,6 +165,20 @@ describe("session state slot", () => {
     expect(slots).toHaveLength(1);
     expect(slots[0]?.className).toContain("[overflow-anchor:none]");
     expect(slots[0]?.closest("[data-event-id]")).toBeNull();
-    expect(screen.getByTestId("messages-scroll")).toContainElement(slots[0] ?? null);
+    expect(screen.getByTestId("messages-scroll")).not.toContainElement(slots[0] ?? null);
+    expect(screen.getByTestId("messages-status-strip")).toContainElement(slots[0] ?? null);
+  });
+
+  it("[REQ:P0-017e] keeps the status strip slot reserved and ignores output-only working flashes", () => {
+    setActivity({ state: "working", source: "output_clock", confidence: 0.7, since: "2026-09-11T08:00:00Z", harness: "codex" });
+    render(<MessagesPane {...props} />);
+
+    const strip = screen.getByTestId("messages-status-strip");
+    expect(strip).toHaveClass("h-8", "shrink-0");
+    expect(screen.queryByTestId("messages-state-slot")).toBeNull();
+
+    act(() => { setActivity({ state: "working", source: "screen", confidence: 0.85, since: "2026-09-11T08:00:00Z", harness: "codex" }); });
+    expect(screen.getByTestId("messages-state-slot")).toBeInTheDocument();
+    expect(strip).toContainElement(screen.getByTestId("messages-state-slot"));
   });
 });

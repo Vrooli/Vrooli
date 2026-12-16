@@ -71,7 +71,8 @@
           "type": "ACTION_TYPE_ASSERT",
           "assert": {
             "selector": "@selector/settings.account",
-            "timeout_ms": 10000
+            "timeout_ms": 10000,
+            "mode": "ASSERTION_MODE_VISIBLE"
           }
         }
       },
@@ -81,7 +82,8 @@
           "type": "ACTION_TYPE_ASSERT",
           "assert": {
             "selector": "@selector/settings.openRouterKeyInput",
-            "timeout_ms": 10000
+            "timeout_ms": 10000,
+            "mode": "ASSERTION_MODE_VISIBLE"
           }
         }
       },
@@ -90,8 +92,9 @@
         "action": {
           "type": "ACTION_TYPE_ASSERT",
           "assert": {
-            "selector": "@selector/settings.accountPlan",
-            "timeout_ms": 10000
+            "selector": "@selector/settings.accountStatus",
+            "timeout_ms": 10000,
+            "mode": "ASSERTION_MODE_VISIBLE"
           }
         }
       }

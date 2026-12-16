@@ -390,11 +390,16 @@ export function useGlobalEventStream(options: UseGlobalEventStreamOptions = {}):
       lastActivity = Date.now();
       if (watchdog === undefined) watchdog = setTimeout(checkSilence, STREAM_SILENCE_MS);
     };
+    const invalidateWorkspace = () => {
+      lastActivity = Date.now();
+      window.dispatchEvent(new Event("web-console:workspace-changed"));
+    };
     const teardown = () => {
       disarm();
       if (!source) return;
       for (const kind of kinds) source.removeEventListener(kind, handle as EventListener);
       source.removeEventListener("heartbeat", heartbeat);
+      source.removeEventListener("workspace_changed", invalidateWorkspace);
       source.onopen = null;
       source.onerror = null;
       source.close();
@@ -421,6 +426,7 @@ export function useGlobalEventStream(options: UseGlobalEventStreamOptions = {}):
       const target = replayCursor ? url + "&last_event_id=" + encodeURIComponent(replayCursor) : url;
       const next = createEventSource ? createEventSource(target) : new EventSource(target);
       next.addEventListener("heartbeat", heartbeat);
+      next.addEventListener("workspace_changed", invalidateWorkspace);
       source = next;
       let connecting = true;
       watchHandshake();
@@ -436,6 +442,7 @@ export function useGlobalEventStream(options: UseGlobalEventStreamOptions = {}):
         order.length = 0;
         attempt = 0;
         setStatus("open");
+        invalidateWorkspace();
         // A reconnect may have missed events entirely. Refetching every tracked
         // session is the same repair the server's out-of-sync notice triggers,
         // applied to the case where the notice itself was what we missed. Each

@@ -15,7 +15,11 @@ export function roleChoiceKey(choice: RoleModelChoice): string {
 export function hasOwnerEnforcedLimit(choice: RoleModelChoice): boolean {
   const limit = choice.applicableLimit;
   if (!limit) return false;
-  if (limit.kind === LimitKind.SELECTABLE_CREDITS_CAP) return limit.maxValue > 0 && limit.options.length > 0 && limit.options.includes(limit.defaultValue);
+  if (limit.kind === LimitKind.SELECTABLE_CREDITS_CAP) {
+    return limit.options.includes(limit.defaultValue) && limit.options.every(
+      value => Number.isSafeInteger(Number(value)) && value > 0 && value <= limit.maxValue,
+    );
+  }
   if (limit.kind === LimitKind.OWNER_ENFORCED_VALUE) return limit.maxValue > 0 && Boolean(limit.unit.trim());
   return !choice.metered && limit.kind === LimitKind.NO_MONETARY_SPEND;
 }
@@ -42,11 +46,11 @@ export function limitOptions(choice: RoleModelChoice | undefined): number[] {
 /** The last explicit model choice is a device preference, not catalog state. */
 const choiceStorageKey = (targetId: string, agentId: string) => `wc-launcher-model-choice:${targetId}:${agentId}`;
 
-function readStoredChoice(key: string): string | null {
+export function readStoredChoice(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 
-function writeStoredChoice(key: string, value: string | null) {
+export function writeStoredChoice(key: string, value: string | null) {
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
@@ -55,9 +59,21 @@ function writeStoredChoice(key: string, value: string | null) {
   }
 }
 
+export type Tuning = { contextLimit: number | null; effort: string };
+
+export function validTuning(choice?: RoleModelChoice, draft?: Partial<Tuning>): Tuning {
+  const level = draft?.effort;
+  return {
+    contextLimit: draft?.contextLimit && limitOptions(choice).includes(draft.contextLimit) ? draft.contextLimit : null,
+    effort: level && Array.isArray(choice?.reasoningEfforts) && choice.reasoningEfforts.includes(level) ? level : "",
+  };
+}
+
 /** The selected harness's model list and the operator's choice from it, per launch. */
 export function useModelPolicy(open: boolean, agentId: string | null, targetId: string, launchCommand: string, businessAccountId = "") {
+  const [overrides, setOverrides] = useState<Record<string, Tuning>>({});
   const [revision, setRevision] = useState(0);
+  const reload = useCallback(() => { setRevision(value => value + 1); }, []);
   // `open` alone cannot distinguish two sessions with the same selection.
   // Advance during the first render of each open so the prior resolved policy
   // is unusable before effects start the new request.
@@ -114,10 +130,23 @@ export function useModelPolicy(open: boolean, agentId: string | null, targetId: 
         logActionFailure("launcher.model_choices.list", cause, { resource_id: agentId });
         setResolved({ identity: requestIdentity, policy: null, explicitKey: null, failed: true });
       });
-    return () => controller.abort();
+    return () => { controller.abort(); };
   }, [agentId, baseIdentity, businessAccountId, launchCommand, open, requestIdentity, storageKey, targetId]);
 
+  // An account visit can change which route the server considers the
+  // default. An equivalent model name does not authorize a different payer.
+  const [beforeAccount, setBeforeAccount] = useState<{ identity: string; route: string }>();
+  const route = (choice?: RoleModelChoice) => JSON.stringify([choice?.source, choice?.model, choice?.routeKind, choice?.metered]);
+  const rememberRoute = useCallback((choice?: RoleModelChoice) => {
+    setBeforeAccount(previous => previous?.identity === baseIdentity
+      ? previous
+      : { identity: baseIdentity, route: route(choice) });
+  }, [baseIdentity]);
+  const needsReview = (choice?: RoleModelChoice) => beforeAccount?.identity === baseIdentity
+    && (failed || beforeAccount.route !== route(choice));
+
   const choose = useCallback((key: string | null) => {
+    setBeforeAccount(undefined);
     setResolved((previous) => previous?.identity === requestIdentity
       ? { ...previous, explicitKey: key }
       : previous);
@@ -144,7 +173,30 @@ export function useModelPolicy(open: boolean, agentId: string | null, targetId: 
   const selectedChoice = explicitChoice ?? defaultChoice;
   const sources = useMemo(() => [...new Set(choices.map((choice) => choice.source))], [choices]);
 
+  const tuningKey = (choice: RoleModelChoice) => storageKey + ":tuning:" + roleChoiceKey(choice);
+  const tuning = (choice?: RoleModelChoice) => {
+    if (!choice) return validTuning();
+    const key = tuningKey(choice);
+    if (overrides[key]) return validTuning(choice, overrides[key]);
+    try {
+      const saved: unknown = JSON.parse(readStoredChoice(key) ?? "null");
+      if (saved && typeof saved === "object") {
+        return validTuning(choice, {
+          effort: "effort" in saved && typeof saved.effort === "string" ? saved.effort : "",
+          contextLimit: "contextLimit" in saved && typeof saved.contextLimit === "number" ? saved.contextLimit : null,
+        });
+      }
+    } catch { /* Ignore a malformed local preference. */ }
+    return validTuning();
+  };
+  const setTuning = (choice: RoleModelChoice, draft: Tuning) => {
+    const key = tuningKey(choice);
+    const value = validTuning(choice, draft);
+    setOverrides(previous => ({...previous, [key]: value}));
+    writeStoredChoice(key, JSON.stringify(value));
+  };
   return {
+    tuning, setTuning, rememberRoute, needsReview,
     identity: requestIdentity,
     policy, loading, failed, choices, sources, stale, selectable,
     declaredDefault, defaultBlocked, fallbackChoice, defaultChoice, explicitChoice, selectedChoice,
@@ -156,7 +208,7 @@ export function useModelPolicy(open: boolean, agentId: string | null, targetId: 
     billingProbeReady: open && targetId === "local" && basePolicy.current?.identity === baseIdentity
       && basePolicy.current.sourceConfigurationSupported && !basePolicy.current.literal,
     /** Reads the list again, after a refresh. */
-    reload: () => { setRevision((value) => value + 1); },
+    reload,
   };
 }
 

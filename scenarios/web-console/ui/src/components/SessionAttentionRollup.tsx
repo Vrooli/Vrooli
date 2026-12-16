@@ -28,11 +28,16 @@ export const SessionAttentionRollup = memo(function SessionAttentionRollup({
   const ids = sessions.map((session) => session.sessionId);
   const activities = useSessionActivityStore(useShallow((state) => ids.flatMap((id) => {
     const activity = state.activities[id];
-    return [activity?.state, activity?.confidence];
+    return [activity?.state, activity?.confidence, activity?.source];
   })));
   const unreadCounts = useConversationStore(useShallow((state) => ids.map((id) => getSessionUnreadCount(state, id))));
   const rollup = sessionAttentionRollup(sessions.map((session, index) => ({
-    state: sessionAttentionState(activities[index * 2] as Parameters<typeof sessionAttentionState>[0], unreadCounts[index] ?? 0, Number(activities[index * 2 + 1] ?? 0)),
+    state: sessionAttentionState(
+      activities[index * 3] as Parameters<typeof sessionAttentionState>[0],
+      unreadCounts[index] ?? 0,
+      Number(activities[index * 3 + 1] ?? 0),
+      activities[index * 3 + 2] as Parameters<typeof sessionAttentionState>[3],
+    ),
     unreadCount: unreadCounts[index] ?? 0,
     manuallyUnread: session.manuallyUnread,
   })));

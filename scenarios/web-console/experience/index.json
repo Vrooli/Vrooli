@@ -54,8 +54,8 @@
       "status": "draft"
     },
     {
-      "id": "subscription-summary",
-      "path": "components/subscription-summary.json",
+      "id": "monetization-account",
+      "path": "components/monetization-account.json",
       "title": "Subscription summary",
       "status": "draft"
     },

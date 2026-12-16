@@ -59,6 +59,19 @@ describe("GroupModePanel", () => {
     expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ name: "Refactor pass", roles: [] }));
   });
 
+  it("adds an agent on the selected machine without starting it immediately", async () => {
+    const onCreate = vi.fn();
+    render(<GroupModePanel open onCreate={onCreate} isCreating={false} disabled={false}
+      targetId="desk" agents={[{label:"Codex",command:"codex"}]} />);
+    fireEvent.change(screen.getByTestId("launcher-group-name"), {target:{value:"Release"}});
+    fireEvent.click(screen.getByTestId("launcher-add-session"));
+    fireEvent.click(screen.getByText("Codex"));
+    fireEvent.click(screen.getByTestId("launcher-create-group"));
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({roles:[
+      expect.objectContaining({command:"codex",target_id:"desk",start_mode:"waiting"}),
+    ]}));
+  });
+
   it("seeds the role list from a template, at its real length", async () => {
     render(<GroupModePanel open onCreate={vi.fn()} isCreating={false} disabled={false} />);
     await waitFor(() => { expect(mockList).toHaveBeenCalled(); });
@@ -107,6 +120,7 @@ describe("GroupModePanel", () => {
     render(<GroupModePanel open onCreate={onCreate} isCreating={false} disabled={false} />);
     await waitFor(() => { expect(mockList).toHaveBeenCalled(); });
 
+    fireEvent.click(screen.getByTestId("launcher-add-session"));
     fireEvent.click(screen.getByTestId("launcher-group-role-add"));
     fireEvent.change(screen.getByTestId("launcher-group-role-label-0"), { target: { value: "Watcher" } });
     fireEvent.change(screen.getByTestId("launcher-group-role-command-0"), { target: { value: "tail -f log" } });
@@ -124,6 +138,7 @@ describe("GroupModePanel", () => {
     render(<GroupModePanel open onCreate={onCreate} isCreating={false} disabled={false} />);
     await waitFor(() => { expect(mockList).toHaveBeenCalled(); });
 
+    fireEvent.click(screen.getByTestId("launcher-add-session"));
     fireEvent.click(screen.getByTestId("launcher-group-role-add"));
     fireEvent.click(screen.getByTestId("launcher-group-role-mode-0"));
     fireEvent.change(screen.getByTestId("launcher-group-name"), { target: { value: "Debug" } });

@@ -192,7 +192,7 @@ func aiRESTContext(w http.ResponseWriter, r *http.Request) (context.Context, str
 	paidRequest := r.Header.Get("X-Vrooli-AI-Source") == "vrooli-credits"
 	if paidRequest {
 		if !aidomain.ValidPaidCommandRoot(root) {
-			writeAIRestError(w, r, "ai.generate", "invalid_argument", "A valid operation ID is required for credit-backed generation", false, nil, nil)
+			writeAIRestError(w, r, "ai.generate", "invalid_argument", "Set X-Idempotency-Key to a valid operation ID for credit-backed generation", false, nil, nil)
 			return nil, "", false, false
 		}
 		ctx = aidomain.WithPaidCommand(ctx)

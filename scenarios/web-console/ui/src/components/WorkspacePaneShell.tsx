@@ -1,3 +1,4 @@
+import { CommandActions } from "./CommandActions";
 import { lazy, memo, Profiler, Suspense, useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { strings } from "../consts/strings";
@@ -183,6 +184,7 @@ function WorkspacePaneShell({
           <div className="absolute inset-0">
             <Suspense fallback={<div role="status" className="grid h-full place-items-center text-sm text-wc-text-muted">{t(strings.messagesPane.state.loading)}</div>}>
             <Profiler id="MessagesPane" onRender={onProfilerRender}>
+            <CommandActions sessionId={sessionId} onRun={onRunCommand}>
             <MessagesPane
               sessionId={sessionId}
               onHandoff={onHandoff}
@@ -205,6 +207,7 @@ function WorkspacePaneShell({
               onPressEnter={pressEnter}
               onOpenFilePreview={(path, source) => { onOpenFilePreview?.(sessionId, path, source); }}
             />
+            </CommandActions>
             </Profiler>
             </Suspense>
           </div>

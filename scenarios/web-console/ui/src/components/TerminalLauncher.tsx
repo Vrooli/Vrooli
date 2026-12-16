@@ -1,13 +1,18 @@
 // DOC: docs/reference/configuration.md#launcher-shortcuts
 // DOC: docs/internal/SEAMS.md#1-entry-presentation
-/**
- * The New session drawer. The order is the operator's: where it runs, then what
- * kind of session, then the settings for that kind, then launch. One set of data
- * hooks feeds two compositions: a sheet in sequence on a phone, and settings
- * beside the choice on a desktop.
- */
+/** Workspace home. Keep session configuration and launch policy in one place. */
+import horizonWide from "./launcher/horizon-wide.webp";
+import horizonPhone from "./launcher/horizon-phone.webp";
+import { useModelReturn } from "./launcher/useModelReturn";
+import type { ModelDraft } from "./launcher/modelReturn";
+import ModelPicker from "./launcher/ModelPicker";
+import { priceSummary, routeLimitDisclosure } from "./launcher/modelFacts";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Tabs } from "@vrooli/react-component-library/Tabs/1";
+import { ProjectPicker } from "./launcher/ProjectPicker";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Loader2, MoreHorizontal, TriangleAlert } from "lucide-react";
+import { ArrowRight, Bot, Terminal, Users, ChevronDown, Layers, ChevronRight, Cpu, FolderOpen, SlidersHorizontal, Loader2, MoreHorizontal, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Alert } from "@vrooli/react-component-library/Alert/1";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
@@ -18,8 +23,7 @@ import type { ErrorInfo } from "../lib/errors";
 import type { ShortcutEntry } from "../consts/shortcuts";
 import type { InstallOutcome } from "../api/capabilities";
 import { BACKEND_OPTIONS } from "../consts/backend-options";
-import { policyKey, parsePolicySelection } from "../consts/policy-options";
-import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
+import { POLICY_OPTIONS, policyKey, parsePolicySelection } from "../consts/policy-options";
 import { formatTokens } from "../lib/localeFormat";
 import type { AgentLaunchIntent, BackendID, BackendOption, ExpirationPolicy, PolicyMode } from "../api/sessions";
 import type { TargetCatalog, TerminalTarget } from "../api/targets";
@@ -27,13 +31,11 @@ import { useContextCompactionStore } from "../stores/useContextCompactionStore";
 import type { TabGroupMeta } from "../stores/useWorkspaceStore";
 import { AgentRail, AgentRailHeader } from "./launcher/AgentRail";
 import { buildAgentGrid, cardLaunches, cardSelectable, defaultAgentID, mergeAgentOrder, orderAgents, readyAgentKey } from "./launcher/agentGrid";
-import { handleRadioKeys } from "./launcher/radioKeys";
 import { harnessAction, harnessNeedsAction, harnessState } from "./launcher/agentStatus";
 import GroupModePanel, { type GroupCreationRequest } from "./launcher/GroupModePanel";
 import { HarnessSettings } from "./launcher/HarnessSettings";
 import { RemoteAIConsentSettings } from "./launcher/RemoteAIConsentSettings";
 import { LaunchExtras } from "./launcher/LaunchExtras";
-import { LaunchFooter } from "./launcher/LaunchFooter";
 import MachinePicker from "./launcher/MachinePicker";
 import { ManageAgents, type ManagePage } from "./launcher/ManageAgents";
 import type { ArchiveRepair } from "./launcher/useArchiveRepair";
@@ -45,7 +47,7 @@ import { useAgentUsage } from "./launcher/useAgentUsage";
 import { useBillingAccount } from "./launcher/useBillingAccount";
 import { useEffectiveShortcuts } from "./launcher/useEffectiveShortcuts";
 import { declaredWindowsFor, useHarnesses } from "./launcher/useHarnesses";
-import { choiceBlocked, hasOwnerEnforcedLimit, limitOptions, modelLabel, usageModelChoice, useModelPolicy } from "./launcher/useModelPolicy";
+import { readStoredChoice, writeStoredChoice, roleChoiceKey, choiceBlocked, hasOwnerEnforcedLimit, modelLabel, usageModelChoice, useModelPolicy } from "./launcher/useModelPolicy";
 import { RouteKind } from "@vrooli/proto-types/web-console/v1/modelselection/model_selection_pb";
 import UsageModeSheet from "./launcher/UsageModeSheet";
 import ErrorBanner from "./ErrorBanner";
@@ -74,6 +76,7 @@ interface TerminalLauncherProps {
   repair?: ArchiveRepair | null;
   open: boolean;
   onClose: () => void;
+  folders?: readonly { target: string; path: string }[];
   onLaunch: (options: LaunchOptions) => void;
   /**
    * Every group the operator has, so the destination control can offer them.
@@ -117,7 +120,11 @@ interface TerminalLauncherProps {
   onAgentChange?: (target: string) => Promise<void>;
   onRefreshTargets?: () => void | Promise<void>;
   /** Opens the machines surface, which owns linking and permissions. */
-  onOpenMachines?: () => void;
+  onOpenAccount?: () => void;
+  settingsOpen?: boolean;
+  accountWorkspace?: string | null;
+  onResumeAccount?: (target: TerminalTarget) => void;
+  onOpenMachines?: (action: "link" | "manage") => void;
   /**
    * Starts the governed install action for a missing capability. Returning the
    * promise lets Manage show progress for the whole run rather than flashing a
@@ -132,16 +139,11 @@ interface TerminalLauncherProps {
 
 type SessionType = "agent" | "shell" | "group";
 
-/** Says the panel continues under the footer. Over the padding at the end, it paints nothing. */
-function ScrollFade() {
-  return <div aria-hidden className="pointer-events-none sticky -bottom-px z-[1] -mb-px h-6 bg-gradient-to-t from-wc-surface-raised to-transparent" />;
-}
-
 const EMPTY_IDS: readonly string[] = [];
 
 export default function TerminalLauncher({
   open,
-  onClose,
+  folders = [],
   repair,
   onLaunch,
   shortcuts: shortcutsProp,
@@ -157,7 +159,7 @@ export default function TerminalLauncher({
   targetsLoading = false,
   onRefreshTargets,
   onAgentChange,
-  onOpenMachines,
+  onOpenAccount, settingsOpen, accountWorkspace, onResumeAccount, onOpenMachines,
   onInstallCapability,
   onEditShortcuts,
   onEditTemplates,
@@ -170,37 +172,47 @@ export default function TerminalLauncher({
   initialTarget,
 }: TerminalLauncherProps) {
   const { t, i18n } = useTranslation();
-  const isDesktop = useMediaQuery("(min-width: 48rem)");
-  const [sessionType, setSessionType] = useState<SessionType | null>("agent");
+  const [panel, setPanel] = useState<"project" | "agent" | "options" | "model" | "options-model" | "sources" | null>(null);
+  const picking = panel === "model" || panel === "sources" || panel === "options-model";
+  const [restored, setRestored] = useState<ModelDraft>();
+  const closePicker = () => { setRestored(undefined); setPanel(panel === "options-model" ? "options" : null); };
+  const modelButton = useRef<HTMLButtonElement>(null);
+  const [preferredType, setSessionType] = useState<SessionType>(() => {
+    const saved = readStoredChoice("wc-launcher-type");
+    return saved === "shell" || saved === "group" ? saved : "agent";
+  });
+  const sessionType = preferredType === "group" && !onCreateGroupFromRoles ? "agent" : preferredType;
   const [customCommand, setCustomCommand] = useState("");
-  const [workingDir, setWorkingDir] = useState("");
-  const [selectedBackend, setSelectedBackend] = useState<BackendID>(defaultBackend);
-  const [selectedPolicyKey, setSelectedPolicyKey] = useState<string>(defaultPolicy ? policyKey(defaultPolicy.mode, defaultPolicy.duration) : "never");
+  const [directories, setDirectories] = useState<Record<string, string>>({});
+  const [preferences, setPreferences] = useState<Record<string, string>>({});
+  function remember(key: string, value: string) {
+    setPreferences(previous => ({ ...previous, [key]: value }));
+    writeStoredChoice(key, value);
+  }
+  const recall = (key: string) => preferences[key] ?? readStoredChoice(key);
   const [selectedTarget, setSelectedTarget] = useState(initialTarget?.id ?? "local");
   // The destination is dialog state, seeded from the caller's pending group.
   // Seeding rather than mirroring is deliberate: once the operator changes it
   // here, a re-render from the caller must not silently move it back.
   const [destinationGroupId, setDestinationGroupId] = useState<string | null>(pendingGroupId);
   const [pickedShortcut, setPickedShortcut] = useState<{ target: string; agent: string; command: string } | null>(null);
-  const [pickedAgentId, setPickedAgentId] = useState<string | null>(null);
   // Per launch only: never stored, so neither can be left on for the next session.
-  const [modelSettings, setModelSettings] = useState<{ identity: string; contextLimit: number | null; fullPower: boolean } | null>(null);
+  const [stepLimitInput, setStepLimitInput] = useState("");
+  useEffect(() => { if (!open) setStepLimitInput(""); }, [open]);
+  const [modelSettings, setModelSettings] = useState<{ identity: string; fullPower: boolean } | null>(null);
   const [usageSheet, setUsageSheet] = useState<{ agentId?: string } | null>(null);
   const [managePage, setManagePage] = useState<ManagePage>(null);
   const [footerHost, setFooterHost] = useState<HTMLElement | null>(null);
   const manageButton = useRef<HTMLButtonElement>(null);
-  const drawerRoot = useRef<HTMLDivElement>(null);
 
-  // Every visit opens on the common choice — a new agent session — so the
-  // drawer has content immediately. The operator can still switch to Shell or
-  // a group from the radio row; the destination follows this open's caller
-  // without inheriting an agent or shell launch mode.
+
   useEffect(() => {
     if (!open) {
-      setPickedAgentId(null);
+      setPanel(null);
+      setRestored(undefined);
       setPickedShortcut(null);
       setModelSettings(null);
-      setSessionType("agent");
+      setCustomCommand("");
       setManagePage(null);
       return;
     }
@@ -209,15 +221,10 @@ export default function TerminalLauncher({
     setManagePage(null);
   }, [initialTarget?.id, open, pendingGroupId]);
 
-  useEffect(() => { setSelectedBackend(defaultBackend); }, [defaultBackend]);
-  useEffect(() => {
-    if (defaultPolicy) setSelectedPolicyKey(policyKey(defaultPolicy.mode, defaultPolicy.duration));
-  }, [defaultPolicy]);
-
   const agentModeOpen = open && sessionType === "agent";
   // Agent and Shell share the same profile throughout a drawer visit.
   const { shortcuts, profileId, loading: shortcutsLoading } = useEffectiveShortcuts(open, shortcutsProp);
-  const agentPreferences = useAgentPreferences(agentModeOpen && !shortcutsProp && profileId !== null, profileId);
+  const agentPreferences = useAgentPreferences(open && sessionType !== "shell" && !shortcutsProp && profileId !== null, profileId);
   const prefs = agentPreferences.preferences;
   const hiddenAgentIds = prefs?.hiddenAgentIds ?? EMPTY_IDS;
 
@@ -248,12 +255,15 @@ export default function TerminalLauncher({
     : BACKEND_OPTIONS;
   const noBackendAvailable = backends.length === 0;
   const backendUnavailableReason = availableBackends?.find((backend) => !backend.available)?.reason || t(strings.terminalLauncher.noBackend);
-  const launchBlocked = isCreating || !selected.available || noBackendAvailable;
+  const launchBlocked = Boolean(settingsOpen) || isCreating || !selected.available || noBackendAvailable;
 
   const installAgent = useCallback(async (agentID: string): Promise<InstallOutcome> => {
     if (!onInstallCapability) return { status: "unconfirmed" };
     return onInstallCapability(agentID, selected);
   }, [onInstallCapability, selected]);
+  const folderKey = "wc-launcher-folder:" + selected.id;
+  const workingDir = directories[selected.id] ?? readStoredChoice(folderKey) ?? "";
+  const agentKey = "wc-launcher-agent:" + selected.id;
   const installs = useAgentInstalls(selected.id, onInstallCapability ? installAgent : undefined, readyAgentKey(selected.readiness));
   const grid = useMemo(() => buildAgentGrid({ readiness: selected.readiness, shortcuts, installing: installs.installing }), [installs.installing, selected.readiness, shortcuts]);
   const agents = useMemo(() => orderAgents(grid.agents, { orderMode: prefs?.orderMode, orderedAgentIds: prefs?.orderedAgentIds, lastLaunchedAt: prefs?.lastLaunchedAt }), [grid.agents, prefs?.lastLaunchedAt, prefs?.orderMode, prefs?.orderedAgentIds]);
@@ -262,10 +272,16 @@ export default function TerminalLauncher({
 
   // A harness is always selected. Nothing is stored for the default, so a hidden
   // pick falls back on its own, and last-launched applies once preferences arrive.
-  const primaryCard = offered.find((card) => card.agentID === pickedAgentId)
+  const primaryCard = offered.find((card) => card.agentID === recall(agentKey))
     ?? offered.find((card) => card.agentID === defaultAgentID(offered, prefs?.lastLaunchedAt))
     ?? null;
   const selectedAgentId = primaryCard?.agentID ?? null;
+  const settingsKey = JSON.stringify([selected.id, sessionType, sessionType === "agent" ? selectedAgentId : null]);
+  const backendKey = "wc-launcher-backend:" + settingsKey;
+  const policyPrefKey = "wc-launcher-policy:" + settingsKey;
+  const selectedBackend = backends.find(item => item.id === recall(backendKey))?.id ?? defaultBackend;
+  const selectedPolicyKey = POLICY_OPTIONS.map(item => policyKey(item.mode, item.duration)).find(key => key === recall(policyPrefKey))
+    ?? (defaultPolicy ? policyKey(defaultPolicy.mode, defaultPolicy.duration) : "never");
   const shortcut = pickedShortcut?.target === selected.id && pickedShortcut.agent === selectedAgentId
     ? primaryCard?.shortcuts?.find((entry) => entry.command === pickedShortcut.command)
     : undefined;
@@ -297,10 +313,12 @@ export default function TerminalLauncher({
   const model = useModelPolicy(agentModeOpen, selectedAgentId, selected.id, selectedCard?.command ?? "", billingAccountId);
   const ownerCreditCapDefault = model.selectedChoice?.applicableLimit?.defaultValue;
   const billing = useBillingAccount(model.billingProbeReady, billingAccountId, setBillingAccountId,
-    ownerCreditCapDefault === undefined ? undefined : Number(ownerCreditCapDefault));
+    ownerCreditCapDefault === undefined ? undefined : Number(ownerCreditCapDefault),
+    model.usesVrooliCredits ? model.selectedChoice?.applicableLimit?.options.map(Number) : undefined);
   // Refresh stale catalogs as soon as the selected local harness is known. The
   // control plane admits this derived-data refresh through the same-origin UI;
   // failures leave cached choices visible and the explicit retry available.
+  const { run: runUpdate, runs: updateRuns } = updateState;
   const autoRefreshIdentity = useRef("");
   const autoRefreshWasOpen = useRef(false);
   const autoRefreshSession = useRef(0);
@@ -310,17 +328,15 @@ export default function TerminalLauncher({
     const policy = model.policy;
     if (!agentModeOpen || !selected.available || selected.kind !== "local" || !selectedAgentId
       || !policy?.catalogStale || model.literal || policy.operatorCommand
-      || updateState.runs[selectedAgentId]?.phase === "running") return;
+      || updateRuns[selectedAgentId]?.phase === "running") return;
     const identity = JSON.stringify([autoRefreshSession.current, selected.id, selectedAgentId]);
     if (autoRefreshIdentity.current === identity) return;
     autoRefreshIdentity.current = identity;
-    void updateState.run(selectedAgentId, "refresh_catalog").then(model.reload);
-  }, [agentModeOpen, model.literal, model.policy, model.reload, selected.available, selected.id, selected.kind, selectedAgentId, updateState.run, updateState.runs]);
+    void runUpdate(selectedAgentId, "refresh_catalog").then(model.reload);
+  }, [agentModeOpen, model.literal, model.policy, model.reload, selected.available, selected.id, selected.kind, selectedAgentId, runUpdate, updateRuns]);
   const currentModelSettings = modelSettings?.identity === model.identity ? modelSettings : undefined;
-  const contextLimit = currentModelSettings?.contextLimit ?? null;
-  const fullPower = currentModelSettings?.fullPower ?? false;
-  const setContextLimit = (value: number | null) => { setModelSettings({ identity: model.identity, contextLimit: value, fullPower }); };
-  const setFullPower = (value: boolean) => { setModelSettings({ identity: model.identity, contextLimit, fullPower: value }); };
+  const fullPower = !model.explicitChoice && (currentModelSettings?.fullPower ?? false);
+  const setFullPower = (value: boolean) => { setModelSettings({ identity: model.identity, fullPower: value }); };
 
   // The mode file belongs to this machine, so it is only shown for local launches.
   const usageMode = useUsageMode(open && selected.kind === "local");
@@ -332,22 +348,41 @@ export default function TerminalLauncher({
   const modeModel = model.loading || model.failed ? undefined : fullPower ? saveAgent?.usualModel : saveAgent?.model;
   const modeChoice = usageModelChoice(model, modeModel);
   const effectiveChoice = model.explicitChoice ?? (modeModel ? modeChoice : model.selectedChoice);
-  const modelBlocked = !model.literal && Boolean(effectiveChoice && choiceBlocked(effectiveChoice, model.stale));
+  const restoreModel = useCallback((draft: ModelDraft, options: boolean) => {
+    setRestored(draft);
+    model.rememberRoute();
+    setPanel(options ? "options-model" : "model");
+  }, [model.rememberRoute]);
+  const accountReturn = useModelReturn({
+    workspace: accountWorkspace, open, settingsOpen, targets: targetsLoading ? undefined : targets,
+    context: JSON.stringify([accountWorkspace, selected.id, workingDir, selectedAgentId, selectedCard?.command, profileId, destinationGroupId]),
+    ready: agentModeOpen && !shortcutsLoading && !agentPreferences.busy,
+    reopen: onResumeAccount, restore: restoreModel, reload: model.reload,
+  });
+  const routeChanged = accountReturn.recovering || model.needsReview(effectiveChoice);
+  const modelBlocked = routeChanged || !model.literal && Boolean(effectiveChoice && choiceBlocked(effectiveChoice, model.stale));
   const effectiveModelName = effectiveChoice?.displayName ?? modeModel;
-  // A limit is offered per model, so one chosen for another model no longer applies.
-  const appliedLimit = contextLimit !== null && !model.literal && limitOptions(effectiveChoice).includes(contextLimit) ? contextLimit : null;
+  const tuning = model.tuning(model.literal ? undefined : effectiveChoice);
+  const appliedLimit = tuning.contextLimit;
+  const setContextLimit = (value: number | null) => {
+    if (effectiveChoice) model.setTuning(effectiveChoice, { ...tuning, contextLimit: value });
+  };
   // A dead button must say what is missing. Conditions are ordered by what the
   // operator can change first; busy states keep their own label instead.
+  const stepLimit = selectedAgentId === "opencode" && !model.literal && stepLimitInput ? Number(stepLimitInput) : undefined;
+  const invalidStepLimit = stepLimit !== undefined && (!Number.isInteger(stepLimit) || stepLimit < 1 || stepLimit > 2147483647);
   const launchReason = (() => {
-    if (sessionType === null || sessionType === "group" || isCreating) return undefined;
+    if (sessionType === "group" || isCreating) return undefined;
     if (!selected.available) return selected.recovery_action ? `${t(strings.terminalLauncher.targetUnavailable)} ${selected.recovery_action}` : t(strings.terminalLauncher.targetUnavailable);
     if (noBackendAvailable) return backendUnavailableReason;
     if (sessionType !== "agent") return undefined;
     if (shortcutsLoading) return t(strings.app.loading);
     if (!selectedCard) return t(strings.terminalLauncher.launchChooseAgent);
+    if (invalidStepLimit) return t("launcher.invalidStepLimit", "Enter a whole number between 1 and 2,147,483,647 for the step limit.");
     if (model.loading) return t(strings.terminalLauncher.launchModelLoading);
     if (model.usesVrooliCredits && billing.blocked) return t(strings.terminalLauncher.launchBillingBlocked);
     if (effectiveChoice && (effectiveChoice.routeKind === RouteKind.UNSPECIFIED || (effectiveChoice.metered && !hasOwnerEnforcedLimit(effectiveChoice)))) return t(strings.terminalLauncher.routeLimitMissingBlocksMetered);
+    if (routeChanged) return t("launcher.reviewModel", "Your model or source changed. Choose a model before starting.");
     if (modelBlocked) return t(strings.terminalLauncher.launchModelBlocked);
     return undefined;
   })();
@@ -376,22 +411,48 @@ export default function TerminalLauncher({
     agentLaunch,
   });
 
+  // A workspace sign-in or model selection never authorizes spending.
+  // Invalidate the review if its route, payer or session inputs change.
+  const [review, setReview] = useState<string>();
+  const paid = agentModeOpen && !model.literal && effectiveChoice && (effectiveChoice.metered || model.usesVrooliCredits)
+    ? effectiveChoice : undefined;
+  const payer = model.usesVrooliCredits ? billing.accounts.find(item => item.id === billing.accountId) : undefined;
+  const cost = paid && (payer
+    ? [payer.display_name, t(strings.terminalLauncher.routeLimitCreditsCap, { maximum: new Intl.NumberFormat(i18n.resolvedLanguage).format(billing.maxCredits) })].join(" · ")
+    : [priceSummary(paid, i18n.resolvedLanguage), routeLimitDisclosure(paid, t, i18n.resolvedLanguage)].filter(Boolean).join(" · "));
+  const reviewKey = paid && !launchBlocked && !modelBlocked && !model.loading && !invalidStepLimit
+    && (!model.usesVrooliCredits || !billing.blocked)
+    ? JSON.stringify([model.identity, selected.id, workingDir, destinationGroupId, roleChoiceKey(paid),
+      paid.launchModel, paid.routeKind, payer?.id, cost, tuning, stepLimit, selectedBackend, selectedPolicyKey])
+    : undefined;
+  useEffect(() => {
+    if (review !== reviewKey) setReview(undefined);
+  }, [review, reviewKey]);
+
   // The launch carries what was chosen and the server composes the command. A
   // command the operator wrote stays literal, so nothing is sent with it.
-  const launchAgent = () => {
-    if (!selectedCard || launchBlocked || (model.usesVrooliCredits && billing.blocked) || modelBlocked || model.loading) return;
+  const launchAgent = (approval?: string) => {
+    if (!selectedCard || launchBlocked || invalidStepLimit || (model.usesVrooliCredits && billing.blocked) || modelBlocked || model.loading) return;
+    if (approval !== undefined && (approval !== review || approval !== reviewKey)) return;
+    if (paid && !approval) {
+      setReview(reviewKey);
+      return;
+    }
+    setReview(undefined);
     // A stale metered default is replaced by a launchable choice. Name that
     // replacement on the launch, or the server would compose the paused default
     // from the policy and defeat the block.
     const replacement = model.explicitChoice || modeModel ? undefined : model.fallbackChoice;
-    const chosenModel = model.failed ? undefined : fullPower ? saveAgent?.usualModel : model.explicitChoice?.model ?? replacement?.model;
-    const hasSettings = !model.literal && (chosenModel !== undefined || appliedLimit !== null);
+    const chosenModel = model.failed ? undefined : paid ? paid.model : fullPower ? saveAgent?.usualModel : model.explicitChoice?.model ?? replacement?.model;
+    const hasSettings = !model.literal && (chosenModel !== undefined || tuning.effort || appliedLimit !== null || stepLimit !== undefined);
     onLaunch(buildLaunchOptions(selectedCard.command, hasSettings ? {
       agent_id: selectedCard.agentID,
-      model: chosenModel,
-      provider: fullPower ? modeChoice?.source : model.explicitChoice?.source ?? replacement?.source,
+      model: tuning.effort ? effectiveChoice?.model : chosenModel,
+      reasoning_effort: tuning.effort || undefined,
+      provider: paid ? paid.source : tuning.effort ? effectiveChoice?.source : fullPower ? modeChoice?.source : model.explicitChoice?.source ?? replacement?.source,
       max_credits: model.usesVrooliCredits ? billing.maxCredits : undefined,
       context_limit_tokens: appliedLimit ?? undefined,
+      step_limit: stepLimit,
     } : undefined));
     agentPreferences.recordLaunch(selectedCard.agentID);
   };
@@ -417,21 +478,23 @@ export default function TerminalLauncher({
         : targetCatalog?.message;
 
   const locale = i18n.resolvedLanguage;
-  const summaryParts = [selected.label];
+  const sourceButton = useRef<HTMLButtonElement>(null);
+  const openAccount = onOpenAccount && ((draft?: ModelDraft) => {
+    model.rememberRoute(effectiveChoice);
+    accountReturn.suspend(selected.id, draft, panel === "options-model");
+    onOpenAccount();
+  });
+  const summaryParts: string[] = [];
   if (sessionType === "shell") summaryParts.push(t(strings.terminalLauncher.summaryNoAgent));
   else {
-    summaryParts.push(model.literal ? t(strings.terminalLauncher.modelSetByCommand) : effectiveModelName ?? t(strings.terminalLauncher.summaryDefaultModel));
-    if (!model.literal && effectiveChoice?.sourceLabel && (model.savedRouteUnavailable || model.sources.length > 1)) {
-      summaryParts.push(effectiveChoice.sourceLabel);
-    }
+    if (model.literal) summaryParts.push(t(strings.terminalLauncher.modelSetByCommand));
+    if (tuning.effort) summaryParts.push(t(strings.terminalLauncher.modelPickerEffort, { effort: tuning.effort }));
     if (appliedLimit !== null) summaryParts.push(t(strings.launcher.summaryCompacts, { limit: formatTokens(appliedLimit, locale) }));
     if (saveAgent?.model && !model.literal && !fullPower && !model.explicitChoice) summaryParts.push(t(strings.launcher.summarySaving));
   }
   if (destinationGroup) summaryParts.push(destinationGroup.name);
 
-  const headerActions = (
-    <div className="flex items-center gap-1.5">
-      {targetsLoading && targets.length <= 1 ? (
+  const machineControl = targetsLoading && targets.length <= 1 ? (
         <div data-testid="launcher-target-loading" className="flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] border border-wc-default bg-wc-surface-input px-3 text-[13px] text-wc-text-muted">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-wc-accent motion-reduce:animate-none" aria-hidden />
           {t(strings.terminalLauncher.loadingTargets)}
@@ -439,7 +502,10 @@ export default function TerminalLauncher({
       ) : (
         <MachinePicker targets={targets} selectedId={selected.id} onSelect={setSelectedTarget} onOpenMachines={onOpenMachines} catalogMessage={catalogMessage}
           catalogRecovery={targetCatalog?.recovery_action} onRefresh={onRefreshTargets} refreshing={targetsLoading} />
-      )}
+      );
+  const headerActions = (
+    <div className="flex items-center gap-1.5">
+      {machineControl}
       {sessionType === "agent" && selected.kind === "local" && (
         <Menu>
           {/* The trigger's own button styling is for labelled triggers; this one
@@ -458,30 +524,16 @@ export default function TerminalLauncher({
     </div>
   );
 
-  const sessionTypes: { id: SessionType; label: string }[] = [
-    { id: "agent", label: t(strings.terminalLauncher.typeAgent) },
-    { id: "shell", label: t(strings.terminalLauncher.typeShell) },
+  const sessionTypes: { id: SessionType; icon: React.ReactNode; label: string }[] = [
+    { id: "agent", icon: <Bot />, label: t(strings.terminalLauncher.typeAgent) },
+    { id: "shell", icon: <Terminal />, label: t(strings.terminalLauncher.typeShell) },
   ];
-  if (onCreateGroupFromRoles) sessionTypes.push({ id: "group", label: t(strings.terminalLauncher.typeGroup) });
-  const selectSessionType = (next: SessionType) => { setSessionType(next); };
-  const typeTabs = (
-    <div role="radiogroup" aria-label={t(strings.terminalLauncher.sessionType)} className="flex flex-wrap gap-2"
-      onKeyDown={(event) => { handleRadioKeys(event, (index) => { const next = sessionTypes[index]; if (next) selectSessionType(next.id); }); }}>
-      {sessionTypes.map((item, index) => {
-        const checked = sessionType === item.id;
-        return (
-          <button key={item.id} type="button" role="radio" aria-checked={checked} tabIndex={checked || (sessionType === null && index === 0) ? 0 : -1}
-            data-testid={`launcher-mode-${item.id}`}
-            className={`rounded-md border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wc-focus ${checked ? "border-wc-focus bg-wc-surface-raised text-wc-text" : "border-wc-default text-wc-text hover:bg-wc-surface-raised"}`}
-            onClick={(event) => { selectSessionType(item.id); event.currentTarget.focus(); }}>
-            {item.label}
-          </button>
-        );
-      })}
-    </div>
-  );
+  if (onCreateGroupFromRoles) sessionTypes.push({ id: "group", icon: <Users />, label: t(strings.terminalLauncher.typeGroup) });
+  const typeTabs = <Tabs mode="controlled" ariaLabel={t(strings.terminalLauncher.sessionType)}
+    items={sessionTypes} active={sessionType} itemTestId={id => "launcher-mode-" + id}
+    onChange={id => { const item = sessionTypes.find(entry => entry.id === id); if (item) { setPanel(null); setSessionType(item.id); writeStoredChoice("wc-launcher-type", item.id); } }} />;
 
-  const alerts = ((sessionType === "agent" && noBackendAvailable) || (sessionType !== null && !selected.available)) && (
+  const alerts = ((sessionType === "agent" && noBackendAvailable) || (!selected.available)) && (
     <div className="grid gap-2 px-4 pt-2">
       {noBackendAvailable && (
         <div data-testid="launcher-no-backend"><Alert tone="danger" title={backendUnavailableReason} /></div>
@@ -502,14 +554,14 @@ export default function TerminalLauncher({
     <section aria-labelledby="launcher-agents-heading">
       <AgentRailHeader actionCount={actionCount} onManage={() => { setManagePage("list"); }} manageRef={manageButton} />
       {railCards.length > 0
-        ? <AgentRail cards={railCards} targetKind={selected.kind} selectedAgentId={selectedAgentId} onSelect={setPickedAgentId} disabled={launchBlocked} usages={usageState.usages} usageLoading={usageState.loading} slots={slots} declaredWindows={declaredWindows} needsAction={needsAction} />
+        ? <AgentRail cards={railCards} targetKind={selected.kind} selectedAgentId={selectedAgentId} onSelect={id => { remember(agentKey, id); }} disabled={launchBlocked} usages={usageState.usages} usageLoading={usageState.loading} slots={slots} declaredWindows={declaredWindows} needsAction={needsAction} />
         : <p data-testid="launcher-no-agents" className="mx-4 rounded-xl border border-dashed border-wc-default px-3 py-6 text-center text-sm text-wc-text-muted">{t(strings.launcher.noAgentsShown)}</p>}
     </section>
   );
 
   const settings = selectedCard ? (
-    <HarnessSettings onShortcut={(command) => setPickedShortcut({ target: selected.id, agent: selectedCard.agentID, command })} card={selectedCard} harness={harness} harnessKnown={harnesses.known} model={model} effectiveChoice={effectiveChoice} effectiveModelName={effectiveModelName}
-      limit={appliedLimit} onLimit={setContextLimit} saveAgent={saveAgent} saveMode={saveMode} canControlUsage={usageMode.state.canControl} usageBusy={usageMode.busy} usageError={usageMode.error}
+    <HarnessSettings onBrowseModel={() => { setPanel("options-model"); }} onShortcut={(command) => { setPickedShortcut({ target: selected.id, agent: selectedCard.agentID, command }); }} card={selectedCard} harness={harness} harnessKnown={harnesses.known} model={model} effectiveChoice={effectiveChoice} effectiveModelName={effectiveModelName}
+      limit={appliedLimit} onLimit={setContextLimit} stepLimitInput={stepLimitInput} onStepLimitInput={setStepLimitInput} saveAgent={saveAgent} saveMode={saveMode} canControlUsage={usageMode.state.canControl} usageBusy={usageMode.busy} usageError={usageMode.error}
       onStartSave={() => { if (selectedAgentId) setUsageSheet({ agentId: selectedAgentId }); }} onEndSave={(id) => { void usageMode.end(id); }}
       fullPower={fullPower} onFullPower={setFullPower} billing={billing} onOpenDetail={() => { if (selectedAgentId) setManagePage({ agentId: selectedAgentId }); }}
       refresh={{ run: selectedAgentId && updateState.runs[selectedAgentId]?.action === "refresh_catalog" ? updateState.runs[selectedAgentId] : undefined, start: () => { if (selectedAgentId) void updateState.run(selectedAgentId, "refresh_catalog").then(model.reload); } }} />
@@ -518,25 +570,15 @@ export default function TerminalLauncher({
   const shellPanel = <ShellPanel command={customCommand} onCommand={setCustomCommand} onSubmit={launchShell} shortcuts={grid.commands} disabled={launchBlocked}
     onShortcut={(command) => { onLaunch(buildLaunchOptions(command)); }} />;
   const groupPanel = onCreateGroupFromRoles ? (
-    <div className="px-4 pt-4"><GroupModePanel open={open} onCreate={onCreateGroupFromRoles} isCreating={isCreating} disabled={!selected.available || noBackendAvailable} footerHost={footerHost} machineLabel={selected.label} onEditTemplates={onEditTemplates} /></div>
+    <GroupModePanel machine={machineControl} agents={offered} targetId={selected.id} open={open} onCreate={onCreateGroupFromRoles} isCreating={isCreating} disabled={!selected.available || noBackendAvailable} footerHost={footerHost} machineLabel={selected.label} onEditTemplates={onEditTemplates} />
   ) : null;
 
-  const extras = sessionType === null || sessionType === "group" ? null : (
+  const extras = sessionType === "group" ? null : (
     <LaunchExtras groups={groups} destinationGroupId={destinationGroupId} onDestination={changeDestination} onCreateDestination={createDestination} appearance={appearance}
-      workingDir={workingDir} onWorkingDir={setWorkingDir} backends={backends} backend={selectedBackend} onBackend={setSelectedBackend} policyKey={selectedPolicyKey} onPolicyKey={setSelectedPolicyKey} />
+      backends={backends} backend={selectedBackend} onBackend={value => { remember(backendKey, value); }} policyKey={selectedPolicyKey} onPolicyKey={value => { remember(policyPrefKey, value); }} />
   );
 
-  const footer = sessionType === null ? null : sessionType === "group"
-    ? <div ref={setFooterHost} className="w-full" />
-    : (
-      <LaunchFooter testId="launcher-submit-selection" summary={summaryParts.join(" · ")}
-        label={sessionType === "shell" ? t(strings.terminalLauncher.launchSelectedShell) : selectedCard ? t(strings.terminalLauncher.launchSelectedAgent, { name: selectedCard.label }) : t(strings.terminalLauncher.launch)}
-        buttonLabel={t(strings.terminalLauncher.launch)}
-        disabled={launchBlocked || (sessionType === "agent" && (!selectedCard || (model.usesVrooliCredits && billing.blocked) || modelBlocked || model.loading))}
-        reason={launchReason}
-        busy={isCreating} busyLabel={t(strings.terminalLauncher.creating)}
-        onLaunch={sessionType === "shell" ? launchShell : launchAgent} />
-    );
+  const disabled = launchBlocked || (sessionType === "agent" && (!selectedCard || invalidStepLimit || (model.usesVrooliCredits && billing.blocked) || modelBlocked || model.loading));
 
   const createErrorNotice = createError && (
     <div className="px-4 pb-3">
@@ -560,59 +602,99 @@ export default function TerminalLauncher({
   );
   if (repair) return manager;
 
+  if (!open) return null;
+  const agent = sessionType === "agent";
+  const project = t("launcher.project", "Project");
+  const agentTitle = t("launcher.codingAgent", "Coding agent");
+  const options = t("launcher.options", "Options");
+  const modelTitle = t("launcher.modelLabel", "Model");
+  const browse = agent && !model.literal && model.selectable && (!harness || harness.supportsModelSelection);
+  const sourceChoice = effectiveChoice ?? model.defaultChoice;
+
+  const paths = [...new Set(folders.filter(f => f.target === selected.id).map(f => f.path))];
+  const row = (Icon: typeof Bot, title: string, value: string, target: NonNullable<typeof panel>) => (
+    <button type="button" data-testid={"launcher-open-" + (Icon === Cpu ? "model" : target)} ref={Icon === Cpu ? modelButton : undefined} onClick={() => { setPanel(target); }}
+      className="flex min-h-14 w-full items-center gap-3 border-b border-wc-default py-3 text-start text-sm hover:text-wc-accent md:min-h-16 md:text-base">
+      <Icon aria-hidden className="size-5 shrink-0 text-wc-text-muted" />
+      <span className="shrink-0">{title}</span>
+      <span className="ms-auto min-w-0 break-words text-end font-semibold">{value}</span>
+      <ChevronRight aria-hidden className="size-4 shrink-0" />
+    </button>
+  );
   return (
-    <ResponsiveDialog
-      open={open}
-      onClose={onClose}
-      closeLabel={t(strings.terminalLauncher.closeAriaLabel)}
-      title={t(strings.terminalLauncher.newSession)}
-      headerActions={headerActions}
-      footer={isDesktop ? undefined : footer}
-      size="lg"
-      avoidKeyboard
-      // The drawer itself takes focus, which paints no ring on any device, and
-      // Enter launches from there. See onDrawerKeyDown.
-      initialFocusRef={drawerRoot}
-      panelClassName={`wc-rcl-theme wc-launcher-panel ${isDesktop ? "md:!w-[58rem] md:!max-w-full" : ""}`}
-      contentClassName={isDesktop ? "!overflow-hidden" : undefined}
-      // The dialog caps its own height against the host viewport and owns the
-      // scroll region; a local max-height would be measured against the wrong
-      // viewport and make a second scroller inside it.
-      testId="terminal-launcher"
-    >
-      {isDesktop ? (
-        <div ref={drawerRoot} tabIndex={-1} onKeyDown={onDrawerKeyDown} data-testid="launcher-desktop" className="grid h-[min(35rem,calc(100dvh-10rem))] grid-cols-[minmax(0,1fr)_380px] outline-none">
-          <div className="min-w-0 overflow-y-auto border-e border-wc-default py-4">
-            {createErrorNotice}
-            <div className="max-w-[22rem] px-4">{typeTabs}</div>
-            {alerts}
-            {sessionType === "agent" && agentChoice}
-            {sessionType === "shell" && shellPanel}
-            {sessionType === "group" && groupPanel}
+    <main data-testid="terminal-launcher" tabIndex={-1} onKeyDown={onDrawerKeyDown} className="wc-rcl-theme flex min-h-full flex-col bg-wc-surface-base">
+      <picture>
+        <source media="(max-width: 767px)" srcSet={horizonPhone} />
+        <img alt="" src={horizonWide} style={{ maskImage: "linear-gradient(black 74%, transparent)" }} className={sessionType === "group" ? "block h-[clamp(6rem,16dvh,11rem)] w-full object-cover" : "block h-[clamp(8rem,26dvh,16rem)] w-full object-cover md:h-[clamp(10rem,34dvh,26rem)]"} />
+      </picture>
+      <div className="relative mx-auto -mt-2 w-full max-w-[49rem] px-5 md:-mt-6 md:px-10">
+        <h1 className="mb-4 text-[clamp(1.8rem,8.7vw,3.5rem)] leading-[1.12] tracking-[-0.04em] md:mb-6" style={{fontFamily:"Georgia, serif", fontWeight:400}}>
+          {t("launcher.welcome", "Where shall we begin?")}
+        </h1>
+        {typeTabs}
+        {createErrorNotice}
+        {alerts}
+        {sessionType !== "group" && row(FolderOpen, project, workingDir.split(/[\\/]/).filter(Boolean).pop() || workingDir || t("launcher.defaultFolder", "Default folder"), "project")}
+        {agent && <>
+          {row(Bot, agentTitle, selectedCard?.label ?? (shortcutsLoading ? t(strings.app.loading) : t(strings.terminalLauncher.launchChooseAgent)), "agent")}
+          {selectedCard && row(Cpu, modelTitle, model.loading ? t(strings.app.loading) : model.literal ? t(strings.terminalLauncher.modelSetByCommand) : effectiveModelName ?? t(strings.terminalLauncher.summaryDefaultModel), browse || routeChanged ? "model" : "options")}
+        </>}
+        {sessionType === "shell" && shellPanel}
+        {sessionType === "group" ? groupPanel : <>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-wc-text-muted" data-testid="launcher-summary">
+            {panel !== "options" && machineControl}
+            {browse && sourceChoice && <button ref={sourceButton} type="button" data-testid="launcher-open-sources" aria-haspopup="dialog"
+              onClick={() => { setPanel("sources"); }}
+              className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-[var(--radius-control)] border border-wc-default bg-wc-surface-input px-3 text-[13px] font-medium text-wc-text-primary hover:border-wc-accent">
+              <Layers aria-hidden className="size-4 shrink-0 text-wc-text-muted" />
+              <span className="break-words">{sourceChoice.sourceLabel || sourceChoice.source}</span>
+              <ChevronDown aria-hidden className="size-3.5 shrink-0 text-wc-text-muted" />
+            </button>}
+            {summaryParts.length > 0 && <p className="w-full">{summaryParts.join(" · ")}</p>}
+          </div>
+          {disabled && launchReason && <p role="status" data-testid="launcher-disabled-reason" className="mt-2 text-sm text-wc-warning">{launchReason}</p>}
+        </>}
+      </div>
+      <div className="sticky bottom-0 z-10 mt-auto bg-wc-surface-base">
+        {sessionType === "group" ? <div className="mx-auto max-w-[49rem] px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-10 md:pb-8" ref={setFooterHost} /> :
+          <div className="mx-auto flex w-full max-w-[49rem] items-center gap-4 px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-10 md:pb-8">
+            <Button data-testid="launcher-options" variant="ghost" onClick={() => { setPanel("options"); }}><span className="inline-flex items-center gap-2"><SlidersHorizontal className="size-4" />{options}</span></Button>
+            <Button size="lg" className="min-h-12 flex-1" data-testid="launcher-submit-selection" disabled={disabled} onClick={agent ? () => { launchAgent(); } : launchShell}>
+              <span className="inline-flex items-center gap-2">{isCreating ? t(strings.terminalLauncher.creating) : t("launcher.startSession", "Start session")}<ArrowRight className="size-4" /></span>
+            </Button>
+          </div>}
+      </div>
+      <ResponsiveDialog testId="launcher-details" open={panel !== null && !picking && !settingsOpen} onClose={() => { setPanel(null); }}
+        title={panel === "agent" ? agentTitle : panel === "project" ? project : options}
+        closeLabel={t(strings.terminalLauncher.closeAriaLabel)} avoidKeyboard panelClassName="wc-rcl-theme">
+        <div className="space-y-5 p-4">
+          {panel === "agent" ? <>{agentChoice}<Button className="w-full" onClick={() => { setPanel(null); }}>{t("launcher.done", "Done")}</Button></> : panel === "project" ? <ProjectPicker key={selected.id} local={selected.kind === "local"} current={workingDir} recent={paths} choose={path => {
+              writeStoredChoice(folderKey, path);
+              setDirectories(prev => ({...prev, [selected.id]:path}));
+              setPanel(null);
+            }} /> : panel === "options" && <>
+            {headerActions}
+            {agent && <>{settings}<RemoteAIConsentSettings /></>}
             {extras}
-          </div>
-          <div className="flex min-h-0 flex-col">
-            <div className="relative min-h-0 flex-1 overflow-y-auto p-4 pb-0">
-              {sessionType === "agent" ? <>{settings}<RemoteAIConsentSettings /></> : sessionType === null ? null : <p className="px-1 text-xs text-wc-text-muted">{t(strings.terminalLauncher.nothingToConfigure)}</p>}
-              <ScrollFade />
-            </div>
-            <div className="border-t border-wc-default p-4">{footer}</div>
-          </div>
+          </>}
         </div>
-      ) : (
-        <div ref={drawerRoot} tabIndex={-1} onKeyDown={onDrawerKeyDown} data-testid="launcher-phone" className="min-h-[calc(100dvh-14rem)] pt-4 outline-none">
-          {createErrorNotice}
-          <div className="px-4">{typeTabs}</div>
-          {alerts}
-          {sessionType === "agent" && <>{agentChoice}<div className="px-4 pt-3">{settings}<RemoteAIConsentSettings /></div></>}
-          {sessionType === "shell" && shellPanel}
-          {sessionType === "group" && groupPanel}
-          {extras}
-          <ScrollFade />
-        </div>
+      </ResponsiveDialog>
+      {picking && <ModelPicker restored={restored} key={JSON.stringify([selected.id, selectedAgentId, selectedCard?.command])} startWithSources={panel === "sources"} onOpenAccount={openAccount} tuning={model.tuning} setTuning={model.setTuning} open={!settingsOpen} onClose={closePicker} loading={model.loading} unavailable={!browse} onRetry={model.reload} returnFocusRef={panel === "sources" ? sourceButton : modelButton}
+        choices={model.choices} selected={effectiveChoice ?? model.defaultChoice} stale={model.stale}
+        onSelect={choice => {
+          model.choose(roleChoiceKey(choice));
+          closePicker();
+        }} />}
+      {paid && review && review === reviewKey && (
+        <AlertDialog open title={t("launcher.reviewPaidSession", "Review metered session")}
+          description={[paid.displayName || paid.model, paid.sourceLabel || paid.source, selected.label, cost].filter(Boolean).join(" · ")}
+          cancelLabel={t("launcher.cancelPaidSession", "Cancel")}
+          confirmLabel={t("launcher.startPaidSession", "Start")}
+          onCancel={() => { setReview(undefined); }}
+          onConfirm={() => { launchAgent(review); }} />
       )}
       <UsageModeSheet open={usageSheet !== null} initialAgentId={usageSheet?.agentId} modelName={(id) => modelLabel(model, id) ?? id} onClose={() => { setUsageSheet(null); }} usageMode={usageMode} />
       {manager}
-    </ResponsiveDialog>
+    </main>
   );
 }

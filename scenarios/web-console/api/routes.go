@@ -44,7 +44,7 @@ import (
 // setupRoutes is the transport assembly point for the API. Domain handlers
 // own their request semantics; this file owns only mounting and the small set
 // of deliberate REST exceptions (WebSocket, SSE, uploads, and blob streaming).
-func (s *Server) setupRoutes() {
+func (s *Server) setupRoutes() *sessionsH.Adapter {
 	s.router.Use(captureRouteOperation)
 	s.router.NotFoundHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeRequestCatalogError(w, r, "api.route.not_found", "endpoint_not_found", "The requested endpoint was not found")
@@ -83,7 +83,8 @@ func (s *Server) setupRoutes() {
 			return health.FunctionalStatus{Healthy: true}
 		})
 	}
-	healthHandler := healthBuilder.Handler()
+	hostedRegistered := s.registerHostedAccount()
+	healthHandler := healthBuilder.Metric("hosted_web_console_registered", func(time.Time) any { return hostedRegistered }).Handler()
 	s.router.HandleFunc("/health", healthHandler).Methods("GET")
 	s.router.HandleFunc("/api/v1/health", healthHandler).Methods("GET")
 	registerClientFailureRoute(s.router, s)
@@ -97,8 +98,8 @@ func (s *Server) setupRoutes() {
 		s.router.HandleFunc("/api/v1/auth/subscription/authorization", s.subscriptionAuthorizationURL).Methods(http.MethodGet)
 		s.router.HandleFunc("/api/v1/auth/subscription/session/exchange", s.subscriptionAuthorizationExchange).Methods(http.MethodPost)
 		s.router.HandleFunc("/api/v1/auth/subscription/access-token", s.subscriptionAccessTokenHandler).Methods(http.MethodGet)
-		s.router.HandleFunc("/api/v1/auth/subscription/session", session.Provision).Methods(http.MethodPost)
-		s.router.HandleFunc("/api/v1/auth/subscription/session", session.Status).Methods(http.MethodGet)
+		s.router.HandleFunc("/api/v1/auth/subscription/session", machineImport(session.Provision)).Methods(http.MethodPost)
+		s.router.HandleFunc("/api/v1/auth/subscription/session", machineStatus(session.Status)).Methods(http.MethodGet)
 		s.router.HandleFunc("/api/v1/auth/subscription/session", func(w http.ResponseWriter, r *http.Request) {
 			if !webConsoleSameOrigin(w, r) {
 				return
@@ -130,12 +131,16 @@ func (s *Server) setupRoutes() {
 	s.router.HandleFunc("/api/v1/integrations/provider-checks", s.providerCheckHandler).Methods(http.MethodPost)
 	s.router.HandleFunc("/api/v1/integrations/keys", s.keyActionHandler).Methods(http.MethodPost)
 	s.router.HandleFunc("/api/v1/integrations/google/client-profile", s.googleProfileProxy).Methods(http.MethodGet, http.MethodPut)
+	s.router.HandleFunc("/api/v1/integrations/google/client-secret", s.googleSecretProxy).Methods(http.MethodPost, http.MethodPut)
 	s.router.HandleFunc("/api/v1/integrations/google/oauth/start", s.googleStartProxy).Methods(http.MethodPost)
 	s.router.HandleFunc("/api/v1/integrations/google/oauth/candidates", s.googleCandidatesProxy).Methods(http.MethodGet)
 	s.router.HandleFunc("/api/v1/integrations/google/oauth/candidate", s.googleCandidateProxy).Methods(http.MethodGet, http.MethodPost)
+	s.router.HandleFunc("/api/v1/integrations/google/oauth/callback", s.googleOAuthCallbackProxy).Methods(http.MethodGet)
+	s.router.HandleFunc("/api/v1/integrations/google/mail-binding", s.googleMailBindingHandler).Methods(http.MethodPost)
+	s.router.HandleFunc("/api/v1/integrations/google/mail-register", s.googleMailRegisterHandler).Methods(http.MethodPost)
 	s.router.HandleFunc("/api/v1/commercial-context", s.commercialContextHandler).Methods(http.MethodGet)
 	s.router.Handle("/api/v1/internal/monetization/journey", monetization.JourneyModule{Deps: monetization.JourneyDeps{
-		AppKey: "web-console", BundleKey: "business_suite",
+		AppKey: subscriptionAppKey, BundleKey: subscriptionBundleKey,
 		Operations: map[monetization.JourneyOperation]func(context.Context) (string, error){
 			monetization.JourneyProviderObservation: func(ctx context.Context) (string, error) {
 				// A liveness probe of the continuity store, not a conservation
@@ -155,6 +160,7 @@ func (s *Server) setupRoutes() {
 	}}.Handler()).Methods(http.MethodGet)
 	s.router.HandleFunc("/api/v1/internal/desktop-journey/terminal", s.desktopTerminalFixture).Methods(http.MethodGet)
 	sessionAdapter := &sessionsH.Adapter{
+		PaneTitles:               tmuxPaneTitles,
 		NativeUsage:              s.readSessionNativeUsage,
 		NativeThreadState:        s.readSessionNativeThreadState,
 		Manager:                  s.sessions,
@@ -363,6 +369,7 @@ func (s *Server) setupRoutes() {
 	s.router.HandleFunc("/api/v1/events/stream", s.handleEventStream).Methods("GET")
 	hooksH.Module(hooksH.Deps{Stop: s.handleHookStop, PromptSubmit: s.handleHookPromptSubmit, Notification: s.handleHookNotification}).Mount(s.router)
 	s.registerTTSHookRoutes()
+	return sessionAdapter
 }
 
 func installMonetizationRequestContext(router *mux.Router) {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { listSessionsWithRecovery } from "../api/sessions";
+import { useLiveStreamStore } from "../stores/useLiveStreamStore";
+import { listSessionsWithRecovery, type SessionInfo } from "../api/sessions";
 import { createFailureSequenceReporter } from "../lib/errors";
 
 /**
@@ -37,27 +38,35 @@ const INITIAL: SessionRecoveryState = {
   statusUnavailable: false,
 };
 
-export function useSessionRecovery(): SessionRecoveryState {
+export function useSessionRecovery(onSnapshot?: (sessions: SessionInfo[]) => void): SessionRecoveryState {
   const [state, setState] = useState<SessionRecoveryState>(INITIAL);
-  const sawInProgress = useRef(false);
+  // An open workspace can outlive the API. Reuse the recovery poll for
+  // sessions whose creation events fell in the reconnect gap.
+  const reconnect = useLiveStreamStore(state => Math.max(1, state.connectedGeneration));
   const failureReporter = useRef(createFailureSequenceReporter("sessions.recovery.poll"));
 
   useEffect(() => {
     let cancelled = false;
+    let sawInProgress = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let failureAttempt = 0;
 
     const poll = async () => {
       try {
-        const { recovery } = await listSessionsWithRecovery();
+        const { sessions, recovery } = await listSessionsWithRecovery();
         if (cancelled) return;
         failureReporter.current.reset();
         failureAttempt = 0;
-        if (recovery.in_progress) sawInProgress.current = true;
+        if (recovery.in_progress) sawInProgress = true;
         const justCompleted =
-          sawInProgress.current &&
+          sawInProgress &&
           !recovery.in_progress &&
           recovery.recovered + recovery.adopted > 0;
+        if (!recovery.in_progress && (sawInProgress || reconnect > 1)) {
+          onSnapshot?.(sessions);
+          window.dispatchEvent(new CustomEvent("web-console:recoverable-changed"));
+          window.dispatchEvent(new CustomEvent("web-console:archive-changed"));
+        }
         setState({
           inProgress: recovery.in_progress,
           total: recovery.total,
@@ -90,7 +99,7 @@ export function useSessionRecovery(): SessionRecoveryState {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, []);
+  }, [reconnect, onSnapshot]);
 
   return state;
 }

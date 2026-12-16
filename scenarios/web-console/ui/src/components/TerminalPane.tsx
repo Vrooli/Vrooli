@@ -8,8 +8,6 @@ import { useFollowerPresentation } from "../hooks/terminal/useFollowerPresentati
 import { usePaneAttachments } from "../hooks/terminal/usePaneAttachments";
 import { strings } from "../consts/strings";
 import { useTerminalSession } from "../hooks/terminal/useTerminalSession";
-import { useTerminalBackgroundDetector } from "../hooks/terminal/useTerminalBackgroundDetector";
-import { chromeTheme } from "../lib/chromeTheme";
 import type { GateResult, InputIntent } from "./terminal/inputGate";
 import type { InputSettlementCallback, InputSettledListener } from "../hooks/terminal/useStdinStream";
 import { useEffectiveFontSize, useWorkspaceStore, type TerminalPaneStatus } from "../stores/useWorkspaceStore";
@@ -147,8 +145,6 @@ const TerminalPane = forwardRef<TerminalPaneHandle, TerminalPaneProps>(
       const fallback = { background: "#0f172a", foreground: "#e2e8f0", cursor: "#38bdf8" } as const;
       return TERMINAL_THEMES[paneThemeId]?.colors ?? TERMINAL_THEMES[DEFAULT_THEME_ID]?.colors ?? fallback;
     }, [paneThemeId]);
-    const activePane = useWorkspaceStore((state) => state.activePane);
-    const adaptiveChrome = useWorkspaceStore((state) => state.adaptiveChrome);
 
     const screenClipRef = useRef<HTMLDivElement>(null);
     const sendResizeRef = useRef<(cols: number, rows: number) => void>(() => {});
@@ -366,19 +362,6 @@ const TerminalPane = forwardRef<TerminalPaneHandle, TerminalPaneProps>(
     const attachments = usePaneAttachments(sessionId, submitInput, closeContextMenu);
     const { fileInputRef, dragOver, uploading, uploadError, handleCtxUploadImage, handleFileInputChange, handlePaste, handleDragOver, handleDragLeave, handleDrop } = attachments;
 
-    // Adaptive app-chrome: detect the rendered terminal background for the
-    // focused pane in single-focus modes and feed it to the imperative chrome
-    // applier. Disabled when this pane isn't focused, or when the
-    // adaptive setting is off — so only one detector runs at a time and the
-    // heavy terminal subtree never re-renders on color changes.
-    const chromeDetectorEnabled =
-      adaptiveChrome && activePane === sessionId;
-    useTerminalBackgroundDetector(terminal, {
-      enabled: chromeDetectorEnabled,
-      defaultBackground: paneTheme.background,
-      onColor: useCallback((hex: string | null) => { chromeTheme.setDetected(sessionId, hex); }, [sessionId]),
-    });
-
     // Intercept configurable voice shortcut before xterm processes it.
     const voiceShortcut = useWorkspaceStore((s) => s.voiceShortcut);
     useTerminalVoiceShortcut(containerRef, voiceShortcut, onVoiceStart, onVoiceStop);
@@ -417,6 +400,10 @@ const TerminalPane = forwardRef<TerminalPaneHandle, TerminalPaneProps>(
           uploading={uploading}
           uploadingLabel={t(strings.terminalPane.uploadingImage)}
           ttsSupported={speechSupported}
+          onRunSelection={onRunCommand ? () => {
+            const text = terminal?.getSelection().trim();
+            if (text) handleRunCommand(text.includes("\n") ? text : text.replace(/^[$❯➜]\s+/, ""));
+          } : undefined}
           onCopy={selection.handleCopy}
           onPaste={selection.handlePaste}
           onSelectAll={selection.selectAll}

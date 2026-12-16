@@ -61,3 +61,5 @@ func tmuxPaneCurrentCommand(context.Context, string) ([]byte, error) {
 }
 
 func discoverHostTmuxSessions(context.Context) ([]string, error) { return nil, pty.ErrUnsupported }
+
+func tmuxPaneTitles(context.Context) map[string]string { return nil }

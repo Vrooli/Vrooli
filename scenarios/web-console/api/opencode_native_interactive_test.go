@@ -15,6 +15,7 @@ import (
 // Run the same archive and watcher assertions against the actual terminal UI.
 // A scripted "run" accepts flags that the interactive CLI can reject.
 func TestNativeOpenCodeInteractiveRecovery(t *testing.T) {
+	requireLocalPTY(t)
 	nativeOpenCodeRecovery(t, func(t *testing.T, cmd *exec.Cmd, prompt string) {
 		cmd.Env = append(cmd.Env, "TERM=xterm-256color", "COLORTERM=truecolor")
 		term, err := creackpty.StartWithSize(cmd, &creackpty.Winsize{Rows: 36, Cols: 110})

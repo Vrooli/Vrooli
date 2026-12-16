@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"sync"
 	"time"
 
@@ -19,8 +20,8 @@ import (
 // RecoveryReport summarizes the result of session recovery on startup.
 type RecoveryReport struct {
 	Recovered        int
-	AwaitingRecovery int // persistent rows whose tmux session is gone; preserved for explicit recovery
-	OrphanedMetadata int // alias: count of rows that ended up awaiting_recovery (compat with metrics/log line)
+	AwaitingRecovery int // persistent rows still awaiting explicit recovery
+	OrphanedMetadata int // rows initially missing tmux, including successful replacements
 	OrphanedTmux     int // live wc-<id> tmux sessions we could neither reattach nor persist (left alive, never killed)
 	Adopted          int // live wc-<id> tmux sessions with no metadata row that we reattached + persisted
 }
@@ -212,7 +213,13 @@ func (sm *Manager) finishRecovery() {
 // metadata, and re-registers them. Called once at server startup — typically in
 // a goroutine so the HTTP listener does not block on reattaching N tmux
 // sessions. Live progress is published via RecoveryProgress().
-func (sm *Manager) Recover(ctx context.Context, store sessionstore.Store, registry *backend.Registry) RecoveryReport {
+func (sm *Manager) Recover(ctx context.Context, store sessionstore.Store, _ *backend.Registry) RecoveryReport {
+	return sm.RecoverWithResume(ctx, store, nil)
+}
+
+// RecoverWithResume gives only this boot's newly interrupted persistent agents
+// a chance to resume after all surviving terminals have been accounted for.
+func (sm *Manager) RecoverWithResume(ctx context.Context, store sessionstore.Store, resume func(context.Context, string, time.Time) error) RecoveryReport {
 	sm.MarkRecoveryStarted()
 	defer sm.finishRecovery()
 
@@ -251,19 +258,25 @@ func (sm *Manager) Recover(ctx context.Context, store sessionstore.Store, regist
 	// detached metadata here: the row is the only DB pointer to the per-session
 	// CODEX_HOME and conversation history, so destroying it strands the user.
 	pending := make([]recoveryTarget, 0, len(tmuxSet))
+	var interrupted []sessionstore.Metadata
 	for id, meta := range metaMap {
 		if !tmuxSet[id] {
 			// tmux session is gone (host reboot, scope kill, OOM, manual
 			// kill-server). Preserve the row and mark it awaiting_recovery so
 			// the recovery endpoints can reattach the agent on demand.
-			if err := store.MarkOrphaned(ctx, id, time.Now()); err != nil {
+			meta.OrphanedAt = time.Now().UTC().Truncate(time.Second) // Matches SQL storage precision.
+			if err := store.MarkOrphaned(ctx, id, meta.OrphanedAt); err != nil {
 				log.Printf("recovery: failed to mark orphan %s: %v", id, err)
 				continue
 			}
 			sm.observeProcessExit(id)
 			report.AwaitingRecovery++
 			report.OrphanedMetadata++
-			sm.bumpRecovery(0, 1, 0)
+			if resume != nil && meta.StartupResumeCandidate() {
+				interrupted = append(interrupted, meta)
+			} else {
+				sm.bumpRecovery(0, 1, 0)
+			}
 			log.Printf("recovery: marked session %s as awaiting_recovery (tmux gone, agent=%s session_id=%s)",
 				id, meta.AgentType, meta.AgentSessionID)
 			continue
@@ -325,6 +338,10 @@ func (sm *Manager) Recover(ctx context.Context, store sessionstore.Store, regist
 	}
 	sm.recoverTargets(ctx, store, pending, &report)
 
+	// Keep startup progress open until every replacement either commits or
+	// remains available for explicit recovery. Share the manual recovery path.
+	sm.resumeInterrupted(ctx, interrupted, resume, &report)
+
 	// 5. Record recovery metrics and emit events for observability.
 	if sm.metrics != nil {
 		sm.metrics.RecoveryRecovered.Add(int64(report.Recovered))
@@ -344,6 +361,39 @@ func (sm *Manager) Recover(ctx context.Context, store sessionstore.Store, regist
 	}
 
 	return report
+}
+
+func (sm *Manager) resumeInterrupted(ctx context.Context, interrupted []sessionstore.Metadata, resume func(context.Context, string, time.Time) error, report *RecoveryReport) {
+	const maxConcurrentResumes = 3
+	// Limit active launches without serializing the remaining panes behind a
+	// slower provider. Only this goroutine updates the report and progress.
+	results := make(chan bool, maxConcurrentResumes)
+	active := 0
+	for len(interrupted) > 0 || active > 0 {
+		for active < maxConcurrentResumes && len(interrupted) > 0 {
+			m := interrupted[0]
+			interrupted = interrupted[1:]
+			active++
+			go func() {
+				err := ctx.Err()
+				if err == nil {
+					err = resume(ctx, m.ID, m.OrphanedAt)
+				}
+				if err != nil {
+					log.Printf("recovery: session %s needs manual recovery: %v", m.ID, err)
+				}
+				results <- err == nil
+			}()
+		}
+		if <-results {
+			report.Recovered++
+			report.AwaitingRecovery--
+			sm.bumpRecovery(1, 0, 0)
+		} else {
+			sm.bumpRecovery(0, 1, 0)
+		}
+		active--
+	}
 }
 
 type recoveryTarget struct {
@@ -426,6 +476,49 @@ func (sm *Manager) recoverTargets(ctx context.Context, store sessionstore.Store,
 			report.OrphanedTmux++
 		}
 	}
+}
+
+// ReattachInterrupted returns false without an error only when a fresh
+// inventory confirms that the original terminal is gone. A failed attach
+// never grants permission to start another agent.
+func (sm *Manager) ReattachInterrupted(ctx context.Context, store sessionstore.Store, meta sessionstore.Metadata) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if sm.tmuxDiscoverFunc == nil {
+		return false, errors.New("tmux inventory unavailable")
+	}
+	ids, err := sm.tmuxDiscoverFunc()
+	if err != nil {
+		return false, fmt.Errorf("inspect tmux: %w", err)
+	}
+	if _, active := sm.Get(meta.ID); active {
+		return false, errors.New("session already registered")
+	}
+	if !slices.Contains(ids, meta.ID) {
+		return false, nil
+	}
+	name := sm.tmuxSessionPrefix + meta.ID
+	if sm.applyTmuxOptionsFunc != nil {
+		sm.applyTmuxOptionsFunc(name)
+	}
+	client, err := sm.tmuxAttachFunc.open(name)
+	if err != nil {
+		return false, fmt.Errorf("attach tmux: %w", err)
+	}
+	current, err := store.Get(ctx, meta.ID)
+	if err != nil || ctx.Err() != nil || current.Status != sessionstore.StatusAwaitingRecovery || current.Retired() || current.RecoveredInto != "" || !current.OrphanedAt.Equal(meta.OrphanedAt) {
+		_ = client.Close()
+		return false, errors.New("session changed during reattachment")
+	}
+	if !sm.registerAttachment(ctx, store, current, client) {
+		return false, errors.New("could not register tmux attachment")
+	}
+	live, err := store.Get(ctx, meta.ID)
+	if err != nil || live.Status != sessionstore.StatusLive {
+		return false, errors.New("could not confirm live attachment")
+	}
+	return true, nil
 }
 
 // Startup and the watchdog share ownership, cleanup and shutdown tracking.

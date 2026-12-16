@@ -12,7 +12,7 @@
       "requires_confirmation": "true",
       "routed_isolation": "true",
       "seed": "seed",
-      "spec_entry_id": "subscription-summary",
+      "spec_entry_id": "monetization-account",
       "requirements_json": "[\"WEBCONSO-P0-009\"]"
     }
   },
@@ -66,12 +66,16 @@
         }
       },
       {
-        "id": "assert-plan",
+        "id": "assert-signed-out",
         "action": {
           "type": "ACTION_TYPE_ASSERT",
           "assert": {
-            "selector": "@selector/settings.accountPlan",
-            "timeout_ms": 10000
+            "selector": "@selector/settings.account",
+            "timeout_ms": 10000,
+            "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+            "expected": {
+              "string_value": "Not signed in"
+            }
           }
         }
       },
@@ -80,18 +84,26 @@
         "action": {
           "type": "ACTION_TYPE_ASSERT",
           "assert": {
-            "selector": "@selector/settings.accountCredits",
-            "timeout_ms": 10000
+            "selector": "@selector/settings.accountOverview",
+            "timeout_ms": 10000,
+            "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+            "expected": {
+              "string_value": "AI credits"
+            }
           }
         }
       },
       {
-        "id": "assert-pending",
+        "id": "assert-local-access",
         "action": {
           "type": "ACTION_TYPE_ASSERT",
           "assert": {
-            "selector": "@selector/settings.accountPendingSync",
-            "timeout_ms": 10000
+            "selector": "@selector/settings.accountLocalAccess",
+            "timeout_ms": 10000,
+            "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+            "expected": {
+              "string_value": "Local Ollama generation"
+            }
           }
         }
       }
@@ -112,19 +124,19 @@
       {
         "id": "e3",
         "source": "open-account",
-        "target": "assert-plan",
+        "target": "assert-signed-out",
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       },
       {
         "id": "e4",
-        "source": "assert-plan",
+        "source": "assert-signed-out",
         "target": "assert-credits",
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       },
       {
         "id": "e5",
         "source": "assert-credits",
-        "target": "assert-pending",
+        "target": "assert-local-access",
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       }
     ]

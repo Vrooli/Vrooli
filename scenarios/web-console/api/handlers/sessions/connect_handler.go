@@ -127,7 +127,7 @@ func (h *connectHandler) Create(ctx context.Context, req *connect.Request[sessio
 	}
 	var agentLaunch *AgentLaunch
 	if intent := req.Msg.GetAgentLaunch(); intent != nil {
-		agentLaunch = &AgentLaunch{AgentID: intent.GetAgentId(), Model: intent.GetModel(), Provider: intent.GetProvider(), ContextLimitTokens: intent.GetContextLimitTokens(), MaxCredits: intent.GetMaxCredits()}
+		agentLaunch = &AgentLaunch{AgentID: intent.GetAgentId(), Model: intent.GetModel(), Provider: intent.GetProvider(), ReasoningEffort: intent.GetReasoningEffort(), ContextLimitTokens: intent.GetContextLimitTokens(), MaxCredits: intent.GetMaxCredits(), StepLimit: intent.GetStepLimit()}
 	}
 	in := CreateInput{
 		AgentLaunch:           agentLaunch,

@@ -4,6 +4,7 @@ import { APIError, requireSuccessfulResponse } from "./errors";
 const LEGACY_ACCESS_TOKEN_KEY = "vrooli.web.access-token";
 const AUTH_STATE_KEY = "vrooli.web.auth-state";
 const AUTH_VERIFIER_KEY = "vrooli.web.auth-verifier";
+const AUTH_RETURN_KEY = "vrooli.web.auth-return";
 const AUTH_REDIRECT_KEY = "vrooli.web.auth-redirect";
 
 interface StoredAccessToken {
@@ -97,6 +98,17 @@ export async function getAccessToken(): Promise<string | null> {
   return reacquireWebAccessToken();
 }
 
+// Token refreshes may finish during sign-in, so only a new sign-in or
+// disconnect supersedes a pending authorization.
+let signInGeneration = 0;
+
+function clearPendingSignIn(): void {
+  sessionStorage.removeItem(AUTH_STATE_KEY);
+  sessionStorage.removeItem(AUTH_VERIFIER_KEY);
+  sessionStorage.removeItem(AUTH_REDIRECT_KEY);
+  sessionStorage.removeItem(AUTH_RETURN_KEY);
+}
+
 async function completeWebAuthCallbackOnce(): Promise<boolean> {
   if (window.desktop?.auth) return false;
   const params = new URLSearchParams(window.location.search);
@@ -104,17 +116,20 @@ async function completeWebAuthCallbackOnce(): Promise<boolean> {
   const receivedState = params.get("state");
   if (!code && !receivedState) return false;
 
+  const generation = signInGeneration;
   const expectedState = sessionStorage.getItem(AUTH_STATE_KEY);
   const verifier = sessionStorage.getItem(AUTH_VERIFIER_KEY);
   const redirectURI = sessionStorage.getItem(AUTH_REDIRECT_KEY);
-  sessionStorage.removeItem(AUTH_STATE_KEY);
-  sessionStorage.removeItem(AUTH_VERIFIER_KEY);
-  sessionStorage.removeItem(AUTH_REDIRECT_KEY);
+  const localQuery = sessionStorage.getItem(AUTH_RETURN_KEY);
+  clearPendingSignIn();
   params.delete("code");
   params.delete("state");
-  const remainingSearch = params.toString();
+  const validState = expectedState && expectedState === receivedState;
+  const remainingSearch = localQuery !== null
+    ? (validState ? workspaceQuery(new URLSearchParams(localQuery)) : "")
+    : params.toString();
   window.history.replaceState({}, document.title, `${window.location.pathname}${remainingSearch ? `?${remainingSearch}` : ""}`);
-  if (!expectedState || expectedState !== receivedState) {
+  if (!validState) {
     throw new Error("Authentication callback state validation failed");
   }
   if (!code || !verifier || !redirectURI) {
@@ -126,6 +141,7 @@ async function completeWebAuthCallbackOnce(): Promise<boolean> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code, code_verifier: verifier, redirect_uri: redirectURI }),
   });
+  if (generation !== signInGeneration) return false;
   const accessToken = result.access_token;
   const expiresAt = result.expires_at;
   if (!accessToken || !expiresAt || Number.isNaN(new Date(expiresAt).getTime()) || Date.now() >= new Date(expiresAt).getTime()) {
@@ -151,17 +167,38 @@ function toBase64URL(bytes: Uint8Array): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
+// Only navigation identifiers survive a round trip. Never send them to LPBS
+// or persist arbitrary query parameters, callback credentials or fragments.
+function workspaceQuery(params: URLSearchParams): string {
+  const local = new URLSearchParams();
+  for (const key of ["workspace", "session", "model"]) {
+    const value = params.get(key);
+    if (value) local.set(key, value);
+  }
+  return local.toString();
+}
+
 function isLoopbackCallback(url: URL): boolean {
-  return url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]", "::1"].includes(url.hostname) && Boolean(url.port);
+  return url.protocol === "http:" && !url.username && !url.password && ["127.0.0.1", "[::1]"].includes(url.hostname) && Boolean(url.port);
+}
+
+// Machine authorization is a native or loopback flow. A tunnel requires
+// the separate, workspace-scoped hosted approval protocol.
+export function canStartMachineSignIn(): boolean {
+  return Boolean(window.desktop?.auth) || isLoopbackCallback(new URL(window.location.href));
 }
 
 export async function startSignIn(): Promise<void> {
+  const generation = ++signInGeneration;
+  clearPendingSignIn();
   if (window.desktop?.auth) {
     const result = await window.desktop.auth.signIn();
-    sessionStorage.setItem(AUTH_STATE_KEY, result.state);
+    if (generation === signInGeneration) sessionStorage.setItem(AUTH_STATE_KEY, result.state);
     return;
   }
   const callback = new URL(window.location.href);
+  const localQuery = workspaceQuery(callback.searchParams);
+  callback.search = "";
   callback.hash = "";
   if (!isLoopbackCallback(callback)) {
     throw new Error("Web Console account sign-in requires a local loopback address");
@@ -172,6 +209,7 @@ export async function startSignIn(): Promise<void> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
   const challenge = toBase64URL(new Uint8Array(digest));
   const authority = await authClient.request<{ authorization_url?: string }>("/api/v1/auth/subscription/authorization");
+  if (generation !== signInGeneration) return;
   if (!authority.authorization_url) throw new Error("Subscription authority is unavailable");
   const authURL = new URL(authority.authorization_url);
   if (!["http:", "https:"].includes(authURL.protocol) || !authURL.pathname.endsWith("/auth/login")) {
@@ -180,6 +218,7 @@ export async function startSignIn(): Promise<void> {
   sessionStorage.setItem(AUTH_STATE_KEY, state);
   sessionStorage.setItem(AUTH_VERIFIER_KEY, verifier);
   sessionStorage.setItem(AUTH_REDIRECT_KEY, redirectURI);
+  sessionStorage.setItem(AUTH_RETURN_KEY, localQuery);
   authURL.searchParams.set("redirect_uri", redirectURI);
   authURL.searchParams.set("app", "Aquila");
   authURL.searchParams.set("state", state);
@@ -189,6 +228,9 @@ export async function startSignIn(): Promise<void> {
 }
 
 export async function signOut(): Promise<void> {
+  signInGeneration++;
+  authCallbackRequest = null;
+  try { clearPendingSignIn(); } catch { /* Storage may be disabled. Still revoke the session. */ }
   try {
     if (window.desktop?.auth) {
       await window.desktop.auth.signOut();

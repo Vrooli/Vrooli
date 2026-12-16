@@ -24,7 +24,7 @@ it("matches the phone and lets a desktop user switch browsers", () => {
   fireEvent.pointerDown(slide,{pointerId:1,pointerType:"touch",clientX:200,clientY:70,button:0});
   fireEvent.pointerMove(slide,{pointerId:1,pointerType:"touch",clientX:120,clientY:72});
   expect(track).toHaveAttribute("data-drag-x", "-80");
-  expect(track).toHaveStyle({transform: expect.stringContaining("-80px")});
+  expect(track).toHaveAttribute("style", expect.stringContaining("-80px"));
   fireEvent.pointerUp(slide,{pointerId:1,pointerType:"touch",clientX:45,clientY:72});
   expect(screen.getByText("2 of 3")).toBeVisible();
   next();
@@ -77,7 +77,7 @@ it("saves the domain before offering access and never requests an automatic gran
   const api = await import("../api/client");
   const endpoint = vi.spyOn(api, "authenticatedRestFetch");
   const changes: unknown[] = [];
-  endpoint.mockImplementation((_, init) => {
+  endpoint.mockImplementation(async (_, init) => {
     if (typeof init?.body === "string") changes.push(JSON.parse(init.body));
     return Response.json({protected:false, exposed:false, canRegister:changes.length===0,
       address:changes.length ? "https://web-console.example.com" : undefined,

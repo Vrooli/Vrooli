@@ -124,7 +124,7 @@ const { mockVoiceInputState, voiceTranscriptCapture } = vi.hoisted(() => ({
 
 // Shared mutable state to let tests control the hook's return
 const hookState = {
-  panes: [] as Array<{ session: SessionInfo }>,
+  panes: [] as Array<{ session: SessionInfo; ephemeral?: boolean; createdHere?: boolean }>,
   isHydrated: true,
   hasSessionBaseline: true,
   isCreating: false,
@@ -396,6 +396,17 @@ describe("Workspace", () => {
     });
   });
 
+  it("docks a temporary run without adding a workspace session or taking over the source", () => {
+    hookState.panes = [{ session: mockSession }, { session: { ...mockSession, id: "run" }, ephemeral: true }];
+    mockStoreState.panes = [{ sessionId: mockSession.id, name: "Active", headerColor: "transparent" }];
+    mockStoreState.activePane = mockSession.id;
+    render(<Workspace />);
+    expect(screen.getByLabelText("Temporary terminal")).toBeInTheDocument();
+    expect(screen.getByText("Keep as session")).toBeInTheDocument();
+    expect(mockStoreActions.addPane).not.toHaveBeenCalled();
+    expect(mockStoreState.activePane).toBe(mockSession.id);
+  });
+
   it("keeps an explicit file deep link open after Workspace consumes the intent", async () => {
     hookState.panes = [{ session: mockSession }];
     mockStoreState.panes = [{ sessionId: mockSession.id, name: "Active", headerColor: "transparent" }];
@@ -462,37 +473,28 @@ describe("Workspace", () => {
 
   // --- Empty state ---
 
-  it("renders empty state with 'New Terminal' button when no panes", () => {
+  it("opens the session home immediately when there are no panes", () => {
     render(<Workspace />);
-    expect(screen.getByText(strings.app.title)).toBeTruthy();
-    expect(screen.getByText(strings.workspace.tagline)).toBeTruthy();
-    expect(screen.getByTestId("first-run-journey")).toBeTruthy();
-    expect(screen.getByTestId("new-terminal-button")).toBeTruthy();
-  });
-
-  it("opens launcher when 'New Terminal' button is clicked in empty state", () => {
-    render(<Workspace />);
-    fireEvent.click(screen.getByTestId("new-terminal-button"));
-    expect(screen.getByTestId("mock-launcher")).toBeTruthy();
+    expect(screen.getByTestId("first-run-journey")).toContainElement(screen.getByTestId("mock-launcher"));
+    expect(screen.queryByTestId("new-terminal-button")).toBeNull();
   });
 
   it("shows 'Creating...' text when isCreating in empty state", () => {
     hookState.isCreating = true;
     render(<Workspace />);
-    expect(screen.getByText(strings.workspace.creating)).toBeTruthy();
+    expect(screen.getByText("creating...")).toBeTruthy();
   });
 
   it("shows error banner in empty state when createError exists", () => {
     hookState.createError = { message: "Connection refused", retry: true };
     render(<Workspace />);
-    expect(screen.getByTestId("mock-error-banner")).toBeTruthy();
+    expect(screen.getByTestId("mock-retry")).toBeTruthy();
     expect(screen.getByText("Connection refused")).toBeTruthy();
   });
 
   it("provides retry handler in empty state when error has retry flag", async () => {
     mockLaunchSession.mockResolvedValue(null);
     const view = render(<Workspace />);
-    fireEvent.click(screen.getByTestId("new-terminal-button"));
     fireEvent.click(screen.getByTestId("mock-launcher-launch"));
     hookState.createError = { message: "Connection refused", retry: true };
     view.rerender(<Workspace />);
@@ -506,7 +508,6 @@ describe("Workspace", () => {
   it("retries a failed launch with its original target and command", async () => {
     mockLaunchSession.mockResolvedValue(null);
     const view = render(<Workspace />);
-    fireEvent.click(screen.getByTestId("new-terminal-button"));
     fireEvent.click(screen.getByTestId("mock-launcher-remote-launch"));
 
     hookState.createError = { message: "Remote node unavailable", retry: true };
@@ -531,8 +532,14 @@ describe("Workspace", () => {
     expect(screen.getByTestId(`mock-terminal-${mockSession.id}`)).toBeTruthy();
   });
 
-  it("persists selected appearance defaults when adding a new workspace pane", async () => {
+  it("does not save local defaults over a pane opened on another device", () => {
     hookState.panes = [{ session: mockSession }];
+    render(<Workspace />);
+    expect(mockSyncPaneUpdate).not.toHaveBeenCalled();
+  });
+
+  it("persists selected appearance defaults when adding a new workspace pane", async () => {
+    hookState.panes = [{ session: mockSession, createdHere: true }];
     mockStoreState.defaultHeaderColor = "#ff7a7a";
     mockStoreState.defaultThemeId = "dracula";
     mockStoreState.defaultFontSize = 18;
@@ -541,7 +548,6 @@ describe("Workspace", () => {
 
     await waitFor(() => {
       expect(mockSyncPaneUpdate).toHaveBeenCalledWith(mockSession.id, {
-        name: "bash",
         header_color: "#ff7a7a",
         theme_id: "dracula",
         font_size: 18,
@@ -576,7 +582,19 @@ describe("Workspace", () => {
     });
   });
 
-  it("toolbar launcher button opens launcher dialog", () => {
+  it("opens home from the sidebar mark without replacing the active terminal or tinting the app", () => {
+    hookState.panes = [{ session: mockSession }];
+    mockStoreState.panes = [{ sessionId: mockSession.id, name: "/bin/bash", headerColor: "#ff0000" }];
+    mockStoreState.activePane = mockSession.id;
+    render(<Workspace />);
+    fireEvent.click(screen.getByTestId("sidebar-home"));
+    expect(screen.getByTestId("mock-launcher")).toBeVisible();
+    expect(screen.getByTestId("sidebar-session-sess-test-001")).toBeInTheDocument();
+    expect(document.documentElement).not.toHaveAttribute("data-wc-adaptive-chrome");
+    expect(statusFill()).toBe("#102039");
+  });
+
+  it("toolbar launcher button opens session home", () => {
     hookState.panes = [{ session: mockSession }];
     mockStoreState.panes = [{ sessionId: mockSession.id, name: "/bin/bash", headerColor: "transparent" }];
     render(<Workspace />);
@@ -789,7 +807,7 @@ describe("Workspace", () => {
 
   it("returns focus to the empty workspace button after Browser & devices closes", async () => {
     render(<Workspace />);
-    const entry = screen.getByTestId("empty-workspace-browser-targets");
+    const entry = screen.getByTestId("sidebar-browser-targets");
     expect(entry).not.toHaveFocus();
     fireEvent.click(entry);
 
@@ -799,6 +817,21 @@ describe("Workspace", () => {
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
 
     await waitFor(() => expect(entry).toHaveFocus());
+  });
+
+  it("opens Browser & devices from the active Messages conversation", async () => {
+    hookState.panes = [{ session: mockSession }];
+    mockStoreState.activePane = mockSession.id;
+    mockStoreState.panes = [{ sessionId: mockSession.id, name: "Research", headerColor: "transparent", supportsMessagesView: true }];
+    useMessagesViewStore.setState({ viewModes: { [mockSession.id]: "messages" } });
+    render(<Workspace />);
+
+    const toolbar = await screen.findByTestId("messages-control-trailing");
+    const globe = screen.getByTestId("workspace-browser-view");
+    expect(toolbar).toContainElement(globe);
+    expect(globe).toHaveAccessibleName(strings.workspaceTargetPicker.title.targets);
+    fireEvent.click(screen.getByText(strings.workspaceTargetPicker.kind.browser));
+    expect(await screen.findByTestId("managed-browser-workspace")).toBeInTheDocument();
   });
 
   it("returns focus to the terminal globe when Browser & devices closes", async () => {
@@ -1203,9 +1236,8 @@ describe("Workspace", () => {
     const toggle = screen.getByTestId("workspace-sidebar-toggle");
     const unreadBadge = screen.getByTestId("workspace-sidebar-toggle-unread");
     expect(toggleControl).toContainElement(toggle);
-    expect(toggleControl).toHaveClass("w-[4.5rem]");
-    expect(unreadBadge.parentElement).toBe(toggleControl);
-    expect(unreadBadge).toHaveClass("end-0", "top-1", "text-center");
+    expect(toggle).toContainElement(unreadBadge);
+    expect(unreadBadge.querySelector("svg")).toBe(toggle.querySelector("svg"));
     expect(unreadBadge).toHaveTextContent(/^1$/);
     expect(screen.getByTestId("workspace-sidebar-topbar")).not.toHaveTextContent("103");
     Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });

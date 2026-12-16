@@ -82,19 +82,25 @@ func TestRESTPaidCommandUsesSelectedSourceAndOriginalOperation(t *testing.T) {
 		if response.Code != tc.status {
 			t.Fatalf("status = %d, want %d; body = %s", response.Code, tc.status, response.Body.String())
 		}
-		var body map[string]any
+		// The shared error envelope omits false retry flags.
+		var body struct {
+			Command *string           `json:"command"`
+			Code    string            `json:"code"`
+			Retry   bool              `json:"retry"`
+			Details map[string]string `json:"details"`
+		}
 		if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 			t.Fatal(err)
 		}
 		if tc.status == http.StatusOK {
-			if body["command"] != "ls docs" {
-				t.Fatalf("command = %v", body["command"])
+			if body.Command == nil || *body.Command != "ls docs" {
+				t.Fatalf("unexpected command in %s", response.Body.String())
 			}
-		} else if body["command"] != nil || body["code"] != tc.code || body["retry"] != tc.canRetry {
+		} else if body.Command != nil || body.Code != tc.code || body.Retry != tc.canRetry {
 			t.Fatalf("unexpected structured error: %+v", body)
 		}
 		if tc.status == http.StatusConflict {
-			details, _ := body["details"].(map[string]any)
+			details := body.Details
 			if details["operation_id"] != tc.root {
 				t.Fatalf("operation ID = %v, want %q", details["operation_id"], tc.root)
 			}

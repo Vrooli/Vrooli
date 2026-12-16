@@ -131,6 +131,9 @@ func (h *handlers) get(ctx cliapp.RunContext) error {
 		fmt.Sprintf("Size: %dx%d", sess.GetCols(), sess.GetRows()),
 		fmt.Sprintf("Survives restart: %t", sess.GetSurvivesRestart()),
 	}
+	if sess.GetLaunchMode() != "" || sess.GetControlMode() != "" {
+		results = append(results, fmt.Sprintf("Launch mode: %s", sess.GetLaunchMode()), fmt.Sprintf("Control mode: %s", sess.GetControlMode()), fmt.Sprintf("Native owner present: %t", sess.GetNativeOwner() != ""), fmt.Sprintf("Native thread: %s", sess.GetNativeThreadId()))
+	}
 	if t := sess.GetCreatedAt(); t != "" {
 		results = append(results, fmt.Sprintf("Created: %s", support.FormatTime(t)))
 	}

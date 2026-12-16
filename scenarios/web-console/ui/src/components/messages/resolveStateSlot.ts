@@ -32,6 +32,9 @@ export function inlineAnswerPrompt(slot: StateSlot | null): PendingPromptView | 
  */
 export function resolveStateSlot(activity: SessionActivityView | undefined): StateSlot | null {
   if (!activity || activity.confidence < SESSION_ACTIVITY_CONFIDENCE_FLOOR) return null;
+  // Output alone is not proof the agent is working: a terminal redraw at a
+  // prompt or a background write would make the strip flash in and out.
+  if (activity.state === "working" && activity.source === "output_clock") return null;
   if (activity.state === "working") {
     return {
       kind: "working",

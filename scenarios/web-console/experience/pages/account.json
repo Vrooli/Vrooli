@@ -16,21 +16,27 @@
   "states": [
     { "id": "signed-out", "description": "No Vrooli account is configured; local access remains available.", "setup": { "route": "/" } },
     { "id": "signed-in", "description": "Account identity and current plan information are available.", "setup": { "route": "/" } },
+    { "id": "pending", "description": "The workspace owner can match a request, continue in a browser or cancel it.", "setup": { "route": "/" } },
+    { "id": "connected", "description": "The workspace has read-only account access and an explicit expiry.", "setup": { "route": "/" } },
+    { "id": "unsupported", "description": "Workspace sign-in is unavailable and local use remains possible.", "setup": { "route": "/" } },
     { "id": "degraded", "description": "Account or subscription data is unavailable and the reason is visible.", "setup": { "route": "/" } }
   ],
   "elements": [
     { "id": "account-surface", "role": "region", "description": "Account settings surface." },
     { "id": "account-plan", "role": "status", "description": "Current plan or unavailable account state." },
-    { "id": "account-key-input", "role": "textbox", "description": "Optional device-scoped refresh token input." }
+    { "id": "workspace-status", "role": "status", "description": "Workspace account state and available local access." },
+    { "id": "approval-link", "role": "link", "description": "Continue approval in an independent browser." },
+    { "id": "workspace-error", "role": "alert", "description": "A visible explanation when verification fails." },
+    { "id": "account-key-input", "role": "textbox", "description": "Local machine setup only. Shown after explicitly opening administrator token import." }
   ],
   "claims": [
     {
       "id": "account-surface-present",
       "type": "element-present",
-      "statement": "The account surface is inspectable in every account state.",
+      "statement": "The account surface is inspectable when reviewing a machine subscription.",
       "tier": "machine",
       "elements": ["account-surface"],
-      "states": ["signed-out", "signed-in", "degraded"]
+      "states": ["signed-out", "signed-in"]
     },
     {
       "id": "account-state-visible",
@@ -38,13 +44,40 @@
       "statement": "The current account or plan state is visible without requiring provider credentials.",
       "tier": "machine",
       "elements": ["account-plan"],
-      "states": ["signed-out", "signed-in", "degraded"]
+      "states": ["signed-out", "signed-in"]
+    },
+    {
+      "id": "workspace-state-visible",
+      "type": "element-present",
+      "statement": "Read-only workspace access is explained separately from machine credentials.",
+      "tier": "machine",
+      "elements": ["workspace-status"],
+      "states": ["pending", "connected", "unsupported"]
+    },
+    {
+      "id": "approval-available",
+      "type": "element-present",
+      "statement": "A pending request has a way to open the approval page.",
+      "tier": "machine",
+      "elements": ["approval-link"],
+      "states": ["pending"]
+    },
+    {
+      "id": "failure-explained",
+      "type": "element-present",
+      "statement": "An unavailable account check shows a visible explanation.",
+      "tier": "machine",
+      "elements": ["workspace-error"],
+      "states": ["degraded"]
     }
   ],
   "bindings": {
     "elements": {
-      "account-surface": { "testid": "settings-account" },
-      "account-plan": { "testid": "account-plan" },
+      "account-surface": { "testid": "monetization-account-panel" },
+      "account-plan": { "testid": "account-status" },
+      "workspace-status": { "testid": "workspace-account-status" },
+      "approval-link": { "testid": "workspace-account-approval" },
+      "workspace-error": { "testid": "workspace-account-error" },
       "account-key-input": { "testid": "account-refresh-token" }
     }
   }

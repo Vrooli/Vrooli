@@ -1,5 +1,5 @@
 import PhoneSection from "./settings/PhoneSection";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, Search } from "lucide-react";
@@ -175,6 +175,14 @@ export default function SettingsModal({
     storeTab(activeTab);
   }, [activeTab]);
 
+  // The sheet keeps its scroll container when the category list is replaced.
+  const mobileContent = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (settingsModalOpen && !showCategories && isMobile) {
+      mobileContent.current?.scrollIntoView?.({ block: "start", behavior: "instant" });
+    }
+  }, [activeTab, isMobile, settingsModalOpen, showCategories]);
+
   // The previous focused control is removed by drill-in; move focus to the
   // corresponding destination so keyboard and screen-reader users retain context.
   useEffect(() => {
@@ -242,7 +250,7 @@ export default function SettingsModal({
       testId="settings-modal"
     >
       {isMobile ? (
-        <div className="px-4 py-4">
+        <div ref={mobileContent} className="px-4 py-4">
           {showCategories ? (
             <>
               <SearchField
@@ -365,7 +373,7 @@ export default function SettingsModal({
             )}
           </aside>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          <div key={activeTab} className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
             <Section
               sessions={sessions}
               onDeleteSession={onDeleteSession}

@@ -13,7 +13,7 @@ vi.mock("./useHarnesses", () => ({ useHarnesses: () => ({ harnesses: {}, known: 
 const policy = vi.hoisted(() => ({ literal: false }));
 vi.mock("./useModelPolicy", async () => {
   const actual = await vi.importActual<typeof import("./useModelPolicy")>("./useModelPolicy");
-  return { ...actual, useModelPolicy: () => ({ policy: null, loading: false, failed: false, choices: [], sources: [], sourceChoices: [], stale: false, selectable: false, choose: vi.fn(), usesVrooliCredits: false, literal: policy.literal, reload: vi.fn() }) };
+  return { ...actual, useModelPolicy: () => ({ tuning: actual.validTuning, setTuning: vi.fn(), policy: null, loading: false, failed: false, choices: [], sources: [], sourceChoices: [], stale: false, selectable: false, choose: vi.fn(), usesVrooliCredits: false, literal: policy.literal, reload: vi.fn() }) };
 });
 const usage = vi.hoisted(() => ({ windows: [] as { pool: string; windowMinutes: number; usedPercent: number; resetsAt: string; observedAt: string }[] }));
 vi.mock("./useAgentUsage", () => ({ useAgentUsage: () => ({ usages: { codex: { agentId: "codex", targetId: "local", match: "likely", reason: "", source: "p", observedAt: new Date().toISOString(), windows: usage.windows } }, loading: false, refresh: vi.fn() }) }));
@@ -34,7 +34,7 @@ async function renderDrawer(agents: UsageModeAgent[], modes: UsageModeView[], co
   api.getUsageMode.mockResolvedValue({ modes, agents, canControl: true });
   const onLaunch = vi.fn();
   render(<TerminalLauncher open onClose={vi.fn()} onLaunch={onLaunch} shortcuts={[{ agentId: "codex", label: "Codex", command }]} availableTargets={[target]} />);
-  fireEvent.click(screen.getByTestId("launcher-mode-agent"));
+  fireEvent.click(screen.getByTestId("launcher-options"));
   await waitFor(() => { expect(api.getUsageMode).toHaveBeenCalled(); });
   await screen.findByTestId("launcher-save-usage");
   return onLaunch;
@@ -58,7 +58,7 @@ describe("usage mode in the settings panel", () => {
     expect(screen.getByTestId("launcher-mode-note-codex")).toHaveTextContent("launcher.usageModeLowers");
     expect(screen.getByTestId("launcher-save-usage-switch")).toBeChecked();
     expect(screen.getByTestId("launcher-save-usage")).toHaveTextContent("launcher.usageModeOnHint");
-    expect(screen.getByTestId("launcher-summary")).toHaveTextContent("gpt-6-luna");
+    expect(screen.getByTestId("launcher-open-model")).toHaveTextContent("gpt-6-luna");
     fireEvent.click(launchButton());
     expect(onLaunch).toHaveBeenLastCalledWith(expect.objectContaining({ command: "codex --yolo" }));
   });
@@ -72,7 +72,7 @@ describe("usage mode in the settings panel", () => {
   it("full power passes the normal default for that launch only", async () => {
     const onLaunch = await renderDrawer([inMode], [mode]);
     fireEvent.click(screen.getByTestId("launcher-full-power-codex"));
-    expect(screen.getByTestId("launcher-summary")).toHaveTextContent("gpt-6.1-terra");
+    expect(screen.getByTestId("launcher-open-model")).toHaveTextContent("gpt-6.1-terra");
     fireEvent.click(launchButton());
     expect(onLaunch).toHaveBeenLastCalledWith(expect.objectContaining({ command: "codex --yolo", agentLaunch: expect.objectContaining({ agent_id: "codex", model: "gpt-6.1-terra" }) }));
     fireEvent.click(screen.getByTestId("launcher-full-power-codex"));

@@ -50,17 +50,18 @@ type View =
 interface FleetPanelProps {
   /** True while the surface is on screen; gates the fleet/device queries. */
   open: boolean;
+  link?: boolean;
   initialDesktopMachineId?: string;
   sessions?: SessionInfo[];
   onStartSession?: (machine: Machine) => void;
   onInstallCapability?: (capabilityID: string, target: Machine["target"]) => Promise<InstallOutcome>;
 }
 
-export default function FleetPanel({ open, initialDesktopMachineId, sessions = [], onStartSession, onInstallCapability }: FleetPanelProps) {
+export default function FleetPanel({ open, link, initialDesktopMachineId, sessions = [], onStartSession, onInstallCapability }: FleetPanelProps) {
   const { t } = useTranslation();
   const [view, setView] = useState<View>(() => initialDesktopMachineId
     ? { kind: "machine", machineId: initialDesktopMachineId, tab: "desktop" }
-    : { kind: "list" });
+    : { kind: link ? "add" : "list" });
   const [renameDevice, setRenameDevice] = useState<{ label: string } | null>(null);
   const [code, setCode] = useState<IssuedCode | null>(null);
   const [failure, setFailure] = useState("");

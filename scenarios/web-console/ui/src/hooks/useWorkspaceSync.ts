@@ -8,6 +8,7 @@ import {
   type WorkspacePaneDTO,
   type TabGroupDTO,
 } from "../api/workspace";
+import { enqueueWorkspaceWrite } from "./workspaceWrites";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
 import { publishActionFailureNotice } from "../lib/errors";
 
@@ -22,11 +23,8 @@ function syncInBackground(
   });
 }
 
-const groupUpdateTails = new Map<string, Promise<unknown>>();
-
 function syncLatestGroupState(id: string): Promise<unknown> {
-  const previous = groupUpdateTails.get(id) ?? Promise.resolve();
-  const next = previous.catch(() => undefined).then(() => {
+  return enqueueWorkspaceWrite(`group:${id}`, async () => {
     const group = useWorkspaceStore.getState().groups.find((item) => item.id === id);
     if (!group) return;
     return updateTabGroup(id, {
@@ -35,13 +33,10 @@ function syncLatestGroupState(id: string): Promise<unknown> {
       is_collapsed: group.isCollapsed,
     });
   });
-  groupUpdateTails.set(id, next);
+}
 
-  const clear = () => {
-    if (groupUpdateTails.get(id) === next) groupUpdateTails.delete(id);
-  };
-  void next.then(clear, clear);
-  return next;
+function savePane(id: string, update: Partial<Omit<WorkspacePaneDTO, "session_id">>) {
+  return enqueueWorkspaceWrite(`pane:${id}`, () => updateWorkspacePane(id, update));
 }
 
 /** Debounce delay (ms) for pane reorder saves. */
@@ -59,7 +54,7 @@ export function useWorkspaceSync() {
     const pending = pendingOrder.current;
     pendingOrder.current = null;
     if (!pending) return;
-    syncInBackground("workspace.pane_order.sync", () => saveWorkspaceLayout(pending), {
+    syncInBackground("workspace.pane_order.sync", () => enqueueWorkspaceWrite("order", () => saveWorkspaceLayout(pending)), {
       pane_count: pending.pane_order.length,
     });
   }, []);
@@ -101,13 +96,13 @@ export function useWorkspaceSync() {
       group_id: moved.groupId,
       header_color: moved.headerColor,
     };
-    syncInBackground("workspace.pane_move.sync", () => updateWorkspacePane(sessionId, update), { session_id: sessionId });
+    syncInBackground("workspace.pane_move.sync", () => savePane(sessionId, update), { session_id: sessionId });
   }, [syncPaneOrder]);
 
   /** Immediate save of a single pane's metadata. */
   const syncPaneUpdate = useCallback(
     (sessionId: string, update: Partial<Omit<WorkspacePaneDTO, "session_id">>) => {
-      syncInBackground("workspace.pane_update.sync", () => updateWorkspacePane(sessionId, update), { session_id: sessionId });
+      syncInBackground("workspace.pane_update.sync", () => savePane(sessionId, update), { session_id: sessionId });
     },
     [],
   );
@@ -121,7 +116,7 @@ export function useWorkspaceSync() {
       update: Partial<Omit<WorkspacePaneDTO, "session_id">>,
     ): Promise<string[]> => {
       const results = await Promise.allSettled(
-        sessionIds.map((id) => updateWorkspacePane(id, update)),
+        sessionIds.map((id) => savePane(id, update)),
       );
       const failed: string[] = [];
       results.forEach((result, i) => {
@@ -138,8 +133,10 @@ export function useWorkspaceSync() {
 
   /** Immediate save of active pane change. */
   const syncActivePane = useCallback((paneOrder: string[], activePane: string | null) => {
-    const layout = { active_pane: activePane, pane_order: paneOrder };
-    syncInBackground("workspace.active_pane.sync", () => saveWorkspaceLayout(layout), { pane_count: paneOrder.length });
+    // Focusing a pane must never replay an old order from this device.
+    if (pendingOrder.current) pendingOrder.current.active_pane = activePane;
+    const layout = { active_pane: activePane, pane_order: [] };
+    syncInBackground("workspace.active_pane.sync", () => enqueueWorkspaceWrite("order", () => saveWorkspaceLayout(layout)), { pane_count: paneOrder.length });
   }, []);
 
   /** Create a group on the backend and return the server-generated group. */

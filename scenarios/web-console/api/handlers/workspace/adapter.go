@@ -28,6 +28,10 @@ func (a *Adapter) SaveLayout(ctx context.Context, activePane string, paneOrder [
 	if err := a.Store.SavePaneOrder(ctx, activePane, paneOrder); err != nil {
 		return err
 	}
+	// Focus is device-local. Only an actual reorder invalidates other views.
+	if len(paneOrder) == 0 {
+		return nil
+	}
 	a.Events.Emit(events.WorkspaceLayoutUpdated, "", map[string]string{
 		"active_pane": activePane,
 	})
@@ -35,56 +39,8 @@ func (a *Adapter) SaveLayout(ctx context.Context, activePane string, paneOrder [
 }
 
 func (a *Adapter) UpdatePane(ctx context.Context, req UpdatePaneRequest) (Pane, error) {
-	pane := Pane{
-		SessionID:   req.SessionID,
-		Name:        wsdomain.DefaultPaneName,
-		HeaderColor: wsdomain.DefaultPaneHeaderColor,
-		ThemeID:     wsdomain.DefaultPaneThemeID,
-		FontSize:    wsdomain.DefaultPaneFontSize,
-	}
-
-	if layout, err := a.Store.GetLayout(ctx); err == nil {
-		for _, p := range layout.Panes {
-			if p.SessionID == req.SessionID {
-				pane.Name = p.Name
-				pane.HeaderColor = p.HeaderColor
-				pane.ThemeID = p.ThemeID
-				pane.FontSize = p.FontSize
-				pane.SortOrder = p.SortOrder
-				pane.GroupID = p.GroupID
-				pane.SupportsMessagesView = p.SupportsMessagesView
-				pane.ManuallyUnread = p.ManuallyUnread
-				break
-			}
-		}
-	}
-
-	if req.HasName {
-		pane.Name = req.Name
-	}
-	if req.HasHeaderColor {
-		pane.HeaderColor = req.HeaderColor
-	}
-	if req.HasThemeID {
-		pane.ThemeID = req.ThemeID
-	}
-	if req.HasFontSize {
-		pane.FontSize = req.FontSize
-	}
-	if req.HasSortOrder {
-		pane.SortOrder = req.SortOrder
-	}
-	if req.HasGroupID {
-		pane.GroupID = req.GroupID
-	}
-	if req.HasSupportsMessagesView {
-		pane.SupportsMessagesView = req.SupportsMessagesView
-	}
-	if req.HasManuallyUnread {
-		pane.ManuallyUnread = req.ManuallyUnread
-	}
-
-	if err := a.Store.UpsertPane(ctx, pane); err != nil {
+	pane, err := a.Store.PatchPane(ctx, req)
+	if err != nil {
 		return Pane{}, err
 	}
 
@@ -96,7 +52,11 @@ func (a *Adapter) UpdatePane(ctx context.Context, req UpdatePaneRequest) (Pane, 
 }
 
 func (a *Adapter) DeletePane(ctx context.Context, sessionID string) error {
-	return a.Store.DeletePane(ctx, sessionID)
+	if err := a.Store.DeletePane(ctx, sessionID); err != nil {
+		return err
+	}
+	a.Events.Emit(events.WorkspaceLayoutUpdated, sessionID, nil)
+	return nil
 }
 
 func (a *Adapter) CreateGroup(ctx context.Context, name, color string) (Group, error) {

@@ -52,7 +52,7 @@ func (h *connectHandler) Generate(ctx context.Context, req *connect.Request[aiv1
 	ctx = internalai.WithRootOperationID(ctx, operationID)
 	if req.Header().Get("X-Vrooli-AI-Source") == "vrooli-credits" {
 		if !internalai.ValidPaidCommandRoot(operationID) {
-			return nil, h.failure("ai.Generate", req.Header().Get("X-Request-ID"), operationID, "invalid_argument", connect.CodeInvalidArgument, "A valid operation ID is required for credit-backed generation", false, nil)
+			return nil, h.failure("ai.Generate", req.Header().Get("X-Request-ID"), operationID, "invalid_argument", connect.CodeInvalidArgument, "Set X-Idempotency-Key to a valid operation ID for credit-backed generation", false, nil)
 		}
 		ctx = internalai.WithPaidCommand(ctx)
 	}
@@ -74,7 +74,7 @@ func (h *connectHandler) Suggest(ctx context.Context, req *connect.Request[aiv1.
 	ctx = internalai.WithRootOperationID(ctx, operationID)
 	if req.Header().Get("X-Vrooli-AI-Source") == "vrooli-credits" {
 		if !internalai.ValidPaidCommandRoot(operationID) {
-			return nil, h.failure("ai.Suggest", req.Header().Get("X-Request-ID"), operationID, "invalid_argument", connect.CodeInvalidArgument, "A valid operation ID is required for credit-backed suggestions", false, nil)
+			return nil, h.failure("ai.Suggest", req.Header().Get("X-Request-ID"), operationID, "invalid_argument", connect.CodeInvalidArgument, "Set X-Idempotency-Key to a valid operation ID for credit-backed suggestions", false, nil)
 		}
 		ctx = internalai.WithPaidCommand(ctx)
 	}

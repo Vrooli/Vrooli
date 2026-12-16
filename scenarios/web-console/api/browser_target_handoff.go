@@ -39,6 +39,9 @@ type browserTargetDecision struct {
 	Native              bool      `json:"native,omitempty"`
 }
 
+var errBrowserAuthorityUnavailable = errors.New("browser handoff authority unavailable")
+var errBrowserRunUnavailable = errors.New("browser handoff requires an authorized turn")
+
 var errNativeBrowserNeedsOrigin = errors.New("Open a website in this browser before sharing it with this Codex turn")
 
 type browserTargetOwnerHandoff struct {
@@ -131,10 +134,16 @@ func (r *webConsoleBrowserPaneReceiptResolver) requestWorkspaceHandoff(ctx conte
 	req.Header.Set("Authorization", authorization)
 	response, err := r.client.Do(req)
 	if err != nil {
+		if _, browser := decision.(*browserTargetDecision); browser {
+			return "", errors.Join(errBrowserAuthorityUnavailable, err)
+		}
 		return "", err
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
+		if _, browser := decision.(*browserTargetDecision); browser {
+			return "", browserHandoffRefusal(response)
+		}
 		return "", errors.New("Agent Manager refused handoff for this conversation")
 	}
 	decoder := json.NewDecoder(io.LimitReader(response.Body, 64<<10))
@@ -147,4 +156,21 @@ func (r *webConsoleBrowserPaneReceiptResolver) requestWorkspaceHandoff(ctx conte
 	}
 	owner := sha256.Sum256([]byte(principal.OwnerSubject()))
 	return hex.EncodeToString(owner[:]), nil
+}
+
+// Preserve actionable owner decisions without forwarding private response bodies.
+func browserHandoffRefusal(response *http.Response) error {
+	if response.StatusCode >= 500 {
+		return errBrowserAuthorityUnavailable
+	}
+	var refusal struct {
+		Error string `json:"error"`
+	}
+	if response.StatusCode == http.StatusForbidden && json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&refusal) == nil {
+		switch refusal.Error {
+		case "native_target_refused", "browser_target_run_binding_refused":
+			return errBrowserRunUnavailable
+		}
+	}
+	return errors.New("Agent Manager refused browser handoff")
 }

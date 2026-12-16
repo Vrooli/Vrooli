@@ -156,13 +156,13 @@ describe("MobileToolbar — sends stay visible in Messages", () => {
     expect(onInput).toHaveBeenCalledWith("run the tests", "bulk_text");
   });
 
-  it("[REQ:P0-017f] Send stays enabled while the session waits, and the chip says so", () => {
+  it("[REQ:P0-017f] Send stays enabled while the session waits, and the toolbar shows no session status", () => {
     useSessionActivityStore.setState({
       activities: { "sess-1": { state: "waiting", source: "hook", confidence: 0.9, since: "2026-09-11T08:00:00Z", harness: "claude" } },
     });
     renderToolbar({ viewMode: "messages" });
     expect(screen.getByTestId("mobile-command-submit")).not.toBeDisabled();
-    expect(screen.getByTestId("composer-state-chip")).toHaveAttribute("data-state", "needs-you");
+    expect(screen.queryByTestId("composer-state-chip")).toBeNull();
   });
 });
 

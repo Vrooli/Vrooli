@@ -691,10 +691,6 @@ func TestHandleTerminalWS_SessionReady_EmittedOnce(t *testing.T) {
 	rig := newTerminalWSRig(t)
 	connectionsBefore := rig.srv.metrics.ConnectionsTotal.Load()
 	conn := rig.dial("")
-	if got := rig.srv.metrics.ConnectionsTotal.Load(); got <= connectionsBefore {
-		t.Fatalf("connection metric = %d, want greater than %d", got, connectionsBefore)
-	}
-
 	sawSessionReady := 0
 	sawHistoryEnd := 0
 	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
@@ -713,6 +709,11 @@ func TestHandleTerminalWS_SessionReady_EmittedOnce(t *testing.T) {
 			break
 		}
 	}
+	// Dial can return before the server counts the upgraded socket. The ready frame follows registration.
+	if got := rig.srv.metrics.ConnectionsTotal.Load(); got <= connectionsBefore {
+		t.Fatalf("connection metric = %d, want greater than %d", got, connectionsBefore)
+	}
+
 	if sawSessionReady != 1 {
 		t.Errorf("expected session_ready to be emitted exactly once, got %d", sawSessionReady)
 	}

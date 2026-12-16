@@ -46,7 +46,6 @@ describe("useWorkspaceStore action surface", () => {
     s.setSidebarSortMode("unread");
     s.setSidebarView("archive");
     s.setSidebarOriginTab("remote");
-    s.setAdaptiveChrome(false);
 		s.setTmuxMouseMode(true);
     s.setKeepScreenAwake(false);
     s.setDeviceFontSize("a", 20);

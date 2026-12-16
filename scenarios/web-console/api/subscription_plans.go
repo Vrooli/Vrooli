@@ -3,54 +3,19 @@ package main
 import (
 	"context"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/vrooli/packages/monetization-go/pricing"
 	lpbs "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
 	clients "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/landing_page_business_suite_v1connect"
-	shared "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/shared"
 )
 
-// Keep private provider identifiers, metadata and purchase tokens out of the comparison.
-type subscriptionOption struct {
-	Name           string  `json:"name"`
-	Tier           string  `json:"tier"`
-	Period         string  `json:"period"`
-	Cents          int64   `json:"cents"`
-	Currency       string  `json:"currency"`
-	CreditLabel    string  `json:"creditLabel"`
-	MonthlyCredits float64 `json:"monthlyCredits"`
-	Intro          bool    `json:"intro"`
-}
-
-func subscriptionOptions(pricing *shared.PricingOverview) []subscriptionOption {
-	options := []subscriptionOption{}
-	multiplier := pricing.GetBundle().GetDisplayCreditsMultiplier()
-	if multiplier <= 0 {
-		multiplier = 1
-	}
-	label := strings.TrimSpace(pricing.GetBundle().GetDisplayCreditsLabel())
-	if label == "" {
-		label = "credits"
-	}
-	for _, group := range []struct {
-		period string
-		plans  []*shared.PlanOption
-	}{{"month", pricing.GetMonthly()}, {"year", pricing.GetYearly()}} {
-		for _, p := range group.plans {
-			if !p.GetDisplayEnabled() || p.GetKind() != shared.PlanKind_PLAN_KIND_SUBSCRIPTION || p.GetIsVariableAmount() || p.GetAmountCents() < 0 || p.GetMonthlyIncludedCredits() < 0 || strings.TrimSpace(p.GetPlanName()) == "" {
-				continue
-			}
-			currency := strings.ToUpper(strings.TrimSpace(p.GetCurrency()))
-			if len(currency) != 3 || strings.Trim(currency, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") != "" {
-				continue
-			}
-			options = append(options, subscriptionOption{Name: p.PlanName, Tier: p.PlanTier, Period: group.period, Cents: p.AmountCents, Currency: currency, CreditLabel: label, MonthlyCredits: float64(p.MonthlyIncludedCredits) * multiplier, Intro: p.IntroEnabled})
-		}
-	}
-	return options
-}
+const subscriptionAppKey = "web-console"
+const subscriptionBundleKey = "business_suite"
 
 func (s *Server) subscriptionPlansHandler(w http.ResponseWriter, r *http.Request) {
 	if !webConsoleSameOrigin(w, r) {
@@ -62,12 +27,28 @@ func (s *Server) subscriptionPlansHandler(w http.ResponseWriter, r *http.Request
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
 	defer cancel()
-	client := clients.NewPricingServiceClient(http.DefaultClient, strings.TrimRight(s.subscriptionResolver.LPBSBaseURL, "/"))
-	response, err := client.GetPricing(ctx, connect.NewRequest(&lpbs.GetPricingRequest{}))
+	base := s.subscriptionResolver.LPBSBaseURL
+	var storefront string
+	// The installation selects the public catalog. Browser host only determines
+	// where a customer can open the corresponding storefront.
+	if os.Getenv("VROOLI_LIFECYCLE_MANAGED") == "true" {
+		const owner = "landing-page-business-suite"
+		local, err := discovery.ResolveScenarioURLDefault(ctx, owner)
+		if err == nil {
+			ui, uiErr := discovery.ResolveExternalURL(ctx, owner, discovery.ExternalHost(r))
+			if uiErr != nil {
+				writeRequestCatalogError(w, r, "subscription.plans", "subscription_authority_unavailable", "Storefront is temporarily unavailable")
+				return
+			}
+			base, storefront = local, ui
+		}
+	}
+	client := clients.NewPricingServiceClient(http.DefaultClient, strings.TrimRight(base, "/"))
+	response, err := client.GetPricing(ctx, connect.NewRequest(&lpbs.GetPricingRequest{BundleKey: subscriptionBundleKey}))
 	if err != nil || response.Msg.Pricing == nil {
 		writeRequestCatalogError(w, r, "subscription.plans", "subscription_authority_unavailable", "Plans are temporarily unavailable")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, subscriptionOptions(response.Msg.Pricing))
+	writeJSON(w, http.StatusOK, pricing.LocalOptions(subscriptionAppKey, response.Msg.Pricing, storefront))
 }

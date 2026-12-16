@@ -64,16 +64,16 @@ const usage = (agentId: string, windows: { windowMinutes: number; usedPercent: n
 const prefs = (over: Record<string, unknown> = {}) => ({ profileId: "ws", profileInstance: "i", revision: 1n, orderedAgentIds: [], hiddenAgentIds: [], orderMode: "custom", lastLaunchedAt: {}, ...over });
 
 const onLaunch = vi.fn();
-const drawer = (extra: Record<string, unknown> = {}, selectAgent = true) => {
+const drawer = (extra: Record<string, unknown> = {}, panel: boolean | "options" = true) => {
   const view = render(<TerminalLauncher open onClose={vi.fn()} onLaunch={onLaunch} shortcuts={AGENTS} availableTargets={[target()]} {...extra} />);
-  if (selectAgent) fireEvent.click(screen.getByTestId("launcher-mode-agent"));
+  if (panel) fireEvent.click(screen.getByTestId(panel === "options" ? "launcher-options" : "launcher-open-agent"));
   return view;
 };
 /** Without a `shortcuts` prop the drawer reads the profile and offers preferences. */
 const profileDrawer = async (extra: Record<string, unknown> = {}) => {
   shortcutsApi.getEffective.mockResolvedValue({ profileId: "ws", shortcuts: AGENTS.map((entry) => ({ description: "", agentId: "", ...entry })) } as never);
   render(<TerminalLauncher open onClose={vi.fn()} onLaunch={onLaunch} availableTargets={[target()]} {...extra} />);
-  fireEvent.click(screen.getByTestId("launcher-mode-agent"));
+  fireEvent.click(screen.getByTestId("launcher-open-agent"));
   await waitFor(() => { expect(shortcutsApi.getAgentPreferences).toHaveBeenCalled(); });
   await act(async () => { await Promise.resolve(); });
 };
@@ -99,126 +99,108 @@ beforeEach(() => {
 });
 
 describe("type first", () => {
-  it("opens on Agent with its controls immediately visible", async () => {
+  it("leads with project, agent and model, keeping advanced configuration in Options", async () => {
     setDesktopViewport();
     drawer({}, false);
-    expect(screen.getByTestId("launcher-mode-agent")).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByTestId("launcher-mode-shell")).toHaveAttribute("aria-checked", "false");
-    for (const id of ["launcher-agent-grid", "launcher-settings", "launcher-submit-selection"]) {
-      expect(await screen.findByTestId(id)).toBeInTheDocument();
-    }
-    expect(screen.queryByTestId("launcher-shell-command")).toBeNull();
-    const panel = screen.getByTestId("terminal-launcher");
-    const sequence = ["launcher-machine-picker", "launcher-mode-agent", "launcher-agent-grid", "launcher-settings", "launcher-submit-selection"].map((id) => within(panel).getByTestId(id));
-    for (let index = 1; index < sequence.length; index += 1) {
-      const earlier = sequence[index - 1] as HTMLElement;
-      expect(earlier.compareDocumentPosition(sequence[index] as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    }
-    expect(screen.getByText(strings.terminalLauncher.newSession)).toBeInTheDocument();
-  });
-
-  it("keeps model and consent content in a scroll region above the pinned footer", async () => {
-    setDesktopViewport();
-    drawer({}, false);
-    const consent = await screen.findByTestId("remote-ai-consent");
-    const desktop = screen.getByTestId("launcher-desktop");
-    const rightColumn = desktop.children[1] as HTMLElement;
-    const scrollRegion = rightColumn.firstElementChild as HTMLElement;
-    const footer = rightColumn.lastElementChild as HTMLElement;
-
-    expect(scrollRegion).toContainElement(consent);
-    expect(scrollRegion).toHaveClass("min-h-0", "flex-1", "overflow-y-auto");
-    expect(rightColumn).toHaveClass("flex", "min-h-0", "flex-col");
-    expect(footer).not.toContainElement(consent);
-    expect(footer.previousElementSibling).toBe(scrollRegion);
+    const page = screen.getByTestId("terminal-launcher");
+    expect(page.tagName).toBe("MAIN");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("launcher-mode-agent")).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByTestId("launcher-settings")).toBeNull();
+    expect(screen.queryByTestId("remote-ai-consent")).toBeNull();
+    const sequence = ["launcher-mode-agent", "launcher-open-project", "launcher-open-agent", "launcher-options", "launcher-submit-selection"].map(id => within(page).getByTestId(id));
+    sequence.slice(1).forEach((element, i) => expect(sequence[i]?.compareDocumentPosition(element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING));
+    fireEvent.click(screen.getByTestId("launcher-options"));
+    expect(await screen.findByTestId("remote-ai-consent")).toBeInTheDocument();
+    expect(screen.getByTestId("launcher-settings")).toBeInTheDocument();
   });
 
   it.each([false, true])("switches from Agent to Shell on %s viewport", async (desktop) => {
     if (desktop) setDesktopViewport();
     drawer({}, false);
-    expect(screen.getByTestId("launcher-mode-agent")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("launcher-mode-agent")).toHaveAttribute("aria-selected", "true");
     fireEvent.click(screen.getByTestId("launcher-mode-shell"));
     expect(await screen.findByTestId("launcher-shell-panel")).toBeInTheDocument();
     expect(screen.queryByTestId("launcher-agent-grid")).toBeNull();
     expect(screen.getByTestId("launcher-submit-selection")).toBeInTheDocument();
   });
 
-  it.each([false, true])("keeps radio semantics and keyboard focus stable after selection on %s viewport", async (desktop) => {
+  it.each([false, true])("keeps tab semantics and keyboard focus stable after selection on %s viewport", async (desktop) => {
     if (desktop) setDesktopViewport();
     drawer({}, false);
-    const group = screen.getByRole("radiogroup", { name: strings.terminalLauncher.sessionType });
-    const agent = screen.getByRole("radio", { name: strings.terminalLauncher.typeAgent });
-    const shell = screen.getByRole("radio", { name: strings.terminalLauncher.typeShell });
-    expect(within(group).getAllByRole("radio")).toHaveLength(2);
-    expect(agent).toHaveAttribute("aria-checked", "true");
-    expect(shell).toHaveAttribute("aria-checked", "false");
+    const group = screen.getByRole("tablist", { name: strings.terminalLauncher.sessionType });
+    const agent = screen.getByRole("tab", { name: strings.terminalLauncher.typeAgent });
+    const shell = screen.getByRole("tab", { name: strings.terminalLauncher.typeShell });
+    expect(within(group).getAllByRole("tab")).toHaveLength(2);
+    expect(agent).toHaveAttribute("aria-selected", "true");
+    expect(shell).toHaveAttribute("aria-selected", "false");
     expect(agent).toHaveAttribute("tabindex", "0");
     expect(shell).toHaveAttribute("tabindex", "-1");
 
     agent.focus();
     fireEvent.keyDown(agent, { key: "ArrowRight" });
     expect(shell).toHaveFocus();
-    expect(shell).toHaveAttribute("aria-checked", "true");
-    expect(agent).toHaveAttribute("aria-checked", "false");
+    expect(shell).toHaveAttribute("aria-selected", "true");
+    expect(agent).toHaveAttribute("aria-selected", "false");
     expect(shell).toHaveAttribute("tabindex", "0");
-    expect(screen.getByRole("radiogroup", { name: strings.terminalLauncher.sessionType })).toBe(group);
-    expect(screen.getByRole("radio", { name: strings.terminalLauncher.typeShell })).toBe(shell);
+    expect(screen.getByRole("tablist", { name: strings.terminalLauncher.sessionType })).toBe(group);
+    expect(screen.getByRole("tab", { name: strings.terminalLauncher.typeShell })).toBe(shell);
     expect(await screen.findByTestId("launcher-shell-panel")).toBeInTheDocument();
 
-    fireEvent.click(agent);
+    await userEvent.click(agent);
     expect(agent).toHaveFocus();
-    expect(agent).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("radiogroup", { name: strings.terminalLauncher.sessionType })).toBe(group);
+    expect(agent).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tablist", { name: strings.terminalLauncher.sessionType })).toBe(group);
   });
 
   it.each([false, true])("Home and End move focus and selection across available types on %s viewport", (desktop) => {
     if (desktop) setDesktopViewport();
     drawer({}, false);
-    const agent = screen.getByRole("radio", { name: strings.terminalLauncher.typeAgent });
-    const shell = screen.getByRole("radio", { name: strings.terminalLauncher.typeShell });
+    const agent = screen.getByRole("tab", { name: strings.terminalLauncher.typeAgent });
+    const shell = screen.getByRole("tab", { name: strings.terminalLauncher.typeShell });
 
     agent.focus();
     fireEvent.keyDown(agent, { key: "End" });
     expect(shell).toHaveFocus();
-    expect(shell).toHaveAttribute("aria-checked", "true");
-    expect(agent).toHaveAttribute("aria-checked", "false");
+    expect(shell).toHaveAttribute("aria-selected", "true");
+    expect(agent).toHaveAttribute("aria-selected", "false");
 
     fireEvent.keyDown(shell, { key: "Home" });
     expect(agent).toHaveFocus();
-    expect(agent).toHaveAttribute("aria-checked", "true");
-    expect(shell).toHaveAttribute("aria-checked", "false");
+    expect(agent).toHaveAttribute("aria-selected", "true");
+    expect(shell).toHaveAttribute("aria-selected", "false");
   });
 
-  it.each(["{Enter}", " "])("activates the shell radio with %s on phone and desktop", async (key) => {
+  it.each(["{Enter}", " "])("activates the shell tab with %s on phone and desktop", async (key) => {
     for (const desktop of [false, true]) {
+      window.localStorage.removeItem("wc-launcher-type");
       if (desktop) setDesktopViewport(); else setMobileViewport();
       const view = drawer({}, false);
-      await waitFor(() => expect(screen.getByTestId(desktop ? "launcher-desktop" : "launcher-phone")).toHaveFocus());
+      expect(screen.getByTestId("terminal-launcher")).toBeVisible();
       const user = userEvent.setup();
-      const shell = screen.getByRole("radio", { name: strings.terminalLauncher.typeShell });
-      expect(shell).toHaveAttribute("aria-checked", "false");
+      const shell = screen.getByRole("tab", { name: strings.terminalLauncher.typeShell });
+      expect(shell).toHaveAttribute("aria-selected", "false");
       shell.focus();
       await user.keyboard(key);
       expect(shell).toHaveFocus();
-      expect(shell).toHaveAttribute("aria-checked", "true");
+      expect(shell).toHaveAttribute("aria-selected", "true");
       expect(await screen.findByTestId("launcher-shell-panel")).toBeInTheDocument();
       view.unmount();
     }
   });
 
-  it("resets the selected type to Agent when the drawer is reopened", async () => {
+  it("restores the last session type when Horizon reopens", async () => {
     const props = { onClose: vi.fn(), onLaunch, shortcuts: AGENTS, availableTargets: [target()] };
     const view = render(<TerminalLauncher open={false} {...props} />);
     view.rerender(<TerminalLauncher open {...props} />);
-    expect(screen.getByTestId("launcher-mode-agent")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("launcher-mode-agent")).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByTestId("launcher-submit-selection")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("launcher-mode-shell"));
     await screen.findByTestId("launcher-shell-panel");
     view.rerender(<TerminalLauncher open={false} {...props} />);
     view.rerender(<TerminalLauncher open {...props} />);
-    expect(screen.getByTestId("launcher-mode-agent")).toHaveAttribute("aria-checked", "true");
-    expect(await screen.findByTestId("launcher-settings")).toBeInTheDocument();
-    expect(screen.queryByTestId("launcher-shell-command")).toBeNull();
+    expect(screen.getByTestId("launcher-mode-shell")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("launcher-shell-panel")).toBeInTheDocument();
     expect(screen.getByTestId("launcher-submit-selection")).toBeInTheDocument();
   });
 
@@ -231,7 +213,7 @@ describe("type first", () => {
 
   it("renders no agent control for a shell", async () => {
     getUsageMode.mockResolvedValue({ modes: [], agents: [{ agentId: "claude", label: "Claude Code", runner: "claude", lowerModel: "a", usualModel: "b" }], canControl: true });
-    drawer();
+    drawer({}, "options");
     await screen.findByTestId("launcher-settings");
     fireEvent.click(screen.getByTestId("launcher-mode-shell"));
     for (const id of ["launcher-settings", "launcher-agent-grid", "launcher-model-selection", "launcher-context-limit", "launcher-save-usage", "launcher-manage-agents"]) {
@@ -251,7 +233,7 @@ describe("type first", () => {
 
   it("closes the machine menu on Escape without closing the drawer", () => {
     const onClose = vi.fn();
-    drawer({ onClose });
+    drawer({ onClose }, "options");
     fireEvent.click(screen.getByTestId("launcher-machine-picker"));
     const list = screen.getByTestId("launcher-machine-list");
     fireEvent.keyDown(list, { key: "Escape" });
@@ -259,16 +241,16 @@ describe("type first", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("composes settings beside the choice on a desktop, from the same data", async () => {
+  it("opens settings in Options on a desktop, from the same data", async () => {
     setDesktopViewport();
-    drawer();
+    drawer({}, "options");
     await screen.findByTestId("launcher-settings");
-    expect(screen.getByTestId("launcher-desktop")).toContainElement(screen.getByTestId("launcher-settings"));
+    expect(screen.getByRole("dialog")).toContainElement(screen.getByTestId("launcher-settings"));
     expect(screen.queryByTestId("launcher-phone")).toBeNull();
   });
 
   it("keeps Compact idle sessions out of the launch flow, in the header's overflow menu", async () => {
-    drawer();
+    drawer({}, "options");
     await screen.findByTestId("launcher-settings");
     expect(screen.queryByText(strings.launcher.compactIdleOpen)).toBeNull();
     fireEvent.click(screen.getByTestId("launcher-overflow"));
@@ -280,7 +262,7 @@ describe("a harness is always selected", () => {
   it("has no way to clear the selection, and starts on the first visible harness", () => {
     drawer();
     expect(selected("claude-code")).toBe("true");
-    expect(launchButton()).toHaveTextContent(strings.terminalLauncher.launch);
+    expect(launchButton()).toHaveTextContent("launcher.startSession");
     expect(screen.queryByTestId("launcher-clear-selection")).toBeNull();
   });
 
@@ -401,7 +383,7 @@ describe("settings", () => {
   it("offers Compact at from the selected model, states the window, and applies it to that launch", async () => {
     supportsLimit();
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [limited, small] }) as never);
-    drawer();
+    drawer({}, "options");
     await screen.findByTestId("launcher-context-limit-select");
     chooseLimit("300000");
     expect(screen.getByTestId("launcher-context-window")).toHaveTextContent(strings.launcher.contextWindow);
@@ -431,23 +413,27 @@ describe("settings", () => {
     models.getRoleModelChoices.mockImplementation(((request: { agentId: string; launchCommand: string }) => request.agentId === "claude" && request.launchCommand === "claude"
       ? Promise.resolve(policy({ choices: [oldChoice] }))
       : new Promise((resolve) => { deferred = resolve; })) as never);
-    const view = drawer();
+    const view = drawer({}, "options");
     await waitFor(() => { expect(launchButton()).not.toBeDisabled(); });
     fireEvent.change(nativeSelect("launcher-model-choice"), { target: { value: JSON.stringify(["legacy-provider", "legacy-model"]) } });
     await screen.findByTestId("launcher-context-limit-select");
     chooseLimit("150000");
 
-    if (change === "harness") fireEvent.click(screen.getByTestId("launcher-agent-codex"));
+    if (change === "harness") {
+      fireEvent.click(screen.getByTestId("launcher-open-agent"));
+      fireEvent.click(screen.getByTestId("launcher-agent-codex"));
+      fireEvent.click(screen.getByTestId("launcher-options"));
+    }
     else view.rerender(<TerminalLauncher open onClose={vi.fn()} onLaunch={onLaunch} shortcuts={AGENTS.map((entry) => entry.agentId === "claude" ? { ...entry, command: "claude --fast" } : entry)} availableTargets={[target()]} />);
     await waitFor(() => { expect(deferred).toBeTypeOf("function"); });
     if (launchWith === "click") fireEvent.click(launchButton());
-    else fireEvent.keyDown(screen.getByTestId("launcher-phone"), { key: "Enter" });
+    else fireEvent.keyDown(screen.getByTestId("terminal-launcher"), { key: "Enter" });
     expect(launchButton()).toBeDisabled();
     expect(onLaunch).not.toHaveBeenCalled();
     await act(async () => { deferred(policy({ choices: [choice("new-default", { isDefault: true })] })); await Promise.resolve(); });
     await waitFor(() => { expect(launchButton()).not.toBeDisabled(); });
     if (launchWith === "click") fireEvent.click(launchButton());
-    else fireEvent.keyDown(screen.getByTestId("launcher-phone"), { key: "Enter" });
+    else fireEvent.keyDown(screen.getByTestId("terminal-launcher"), { key: "Enter" });
 
     expect(onLaunch).toHaveBeenCalledTimes(1);
     expect(onLaunch.mock.lastCall?.[0]).toMatchObject({ command: change === "harness" ? "codex --yolo" : "claude --fast", agentLaunch: undefined, businessAccountId: undefined });
@@ -467,7 +453,7 @@ describe("settings", () => {
     const props = { onClose: vi.fn(), onLaunch, shortcuts: AGENTS, availableTargets: [target()] };
     const view = render(<TerminalLauncher open={false} {...props} />);
     view.rerender(<TerminalLauncher open {...props} />);
-    fireEvent.click(screen.getByTestId("launcher-mode-agent"));
+    fireEvent.click(screen.getByTestId("launcher-options"));
     await screen.findByTestId("launcher-model-choice");
     fireEvent.change(nativeSelect("launcher-model-choice"), { target: { value: JSON.stringify(["previous-session-provider", "previous-session-model"]) } });
     await screen.findByTestId("launcher-context-limit-select");
@@ -475,10 +461,10 @@ describe("settings", () => {
 
     view.rerender(<TerminalLauncher open={false} {...props} />);
     view.rerender(<TerminalLauncher open {...props} />);
-    fireEvent.click(screen.getByTestId("launcher-mode-agent"));
+    fireEvent.click(screen.getByTestId("launcher-options"));
     await waitFor(() => { expect(requestCount).toBe(2); });
     if (launchWith === "click") fireEvent.click(launchButton());
-    else fireEvent.keyDown(screen.getByTestId("launcher-phone"), { key: "Enter" });
+    else fireEvent.keyDown(screen.getByTestId("terminal-launcher"), { key: "Enter" });
 
     expect(launchButton()).toBeDisabled();
     expect(onLaunch).not.toHaveBeenCalled();
@@ -489,7 +475,7 @@ describe("settings", () => {
     });
     await waitFor(() => { expect(launchButton()).not.toBeDisabled(); });
     if (launchWith === "click") fireEvent.click(launchButton());
-    else fireEvent.keyDown(screen.getByTestId("launcher-phone"), { key: "Enter" });
+    else fireEvent.keyDown(screen.getByTestId("terminal-launcher"), { key: "Enter" });
     expect(onLaunch).toHaveBeenCalledTimes(1);
     expect(onLaunch.mock.lastCall?.[0]).toMatchObject({ command: "claude", agentLaunch: undefined, businessAccountId: undefined });
     expect(JSON.stringify(onLaunch.mock.lastCall?.[0])).not.toContain("previous-session");
@@ -502,7 +488,7 @@ describe("settings", () => {
     const replacement = choice("shared", { source: "other", sourceLabel: "Other provider", isDefault: true });
     const alternate = choice("alternate", { source: "other", sourceLabel: "Other provider" });
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [replacement, alternate] }) as never);
-    drawer();
+    drawer({}, "options");
     await screen.findByTestId("launcher-model-choice");
     expect(screen.getByTestId("launcher-model-selection")).toHaveTextContent(strings.terminalLauncher.savedRouteUnavailable);
     expect(screen.getByTestId("launcher-summary")).toHaveTextContent("Other provider");
@@ -520,11 +506,11 @@ describe("settings", () => {
     window.localStorage.setItem("wc-launcher-model-choice:local:claude", JSON.stringify(["saved-provider", "saved-model"]));
     let resolvePolicy!: (value: ReturnType<typeof policy>) => void;
     models.getRoleModelChoices.mockReturnValue(new Promise((resolve) => { resolvePolicy = resolve; }) as never);
-    drawer();
+    drawer({}, "options");
 
     expect(launchButton()).toBeDisabled();
     if (launchWith === "click") fireEvent.click(launchButton());
-    else fireEvent.keyDown(screen.getByTestId("launcher-phone"), { key: "Enter" });
+    else fireEvent.keyDown(screen.getByTestId("terminal-launcher"), { key: "Enter" });
     expect(onLaunch).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -533,7 +519,7 @@ describe("settings", () => {
     });
     await waitFor(() => { expect(nativeSelect("launcher-model-choice")).toHaveValue(JSON.stringify(["saved-provider", "saved-model"])); });
     if (launchWith === "click") fireEvent.click(launchButton());
-    else fireEvent.keyDown(screen.getByTestId("launcher-phone"), { key: "Enter" });
+    else fireEvent.keyDown(screen.getByTestId("terminal-launcher"), { key: "Enter" });
 
     expect(onLaunch).toHaveBeenCalledWith(expect.objectContaining({
       agentLaunch: { agent_id: "claude", model: "saved-model", provider: "saved-provider", context_limit_tokens: undefined },
@@ -543,7 +529,7 @@ describe("settings", () => {
   it("recovers the model picker after a transient browser network change", async () => {
     models.getRoleModelChoices.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [choice("recovered", { isDefault: true })] }) as never);
-    drawer();
+    drawer({}, "options");
     expect(launchButton()).toBeDisabled();
     await waitFor(() => { expect(nativeSelect("launcher-model-choice")).toHaveValue(JSON.stringify(["sub", "recovered"])); });
     expect(models.getRoleModelChoices).toHaveBeenCalledTimes(2);
@@ -552,7 +538,7 @@ describe("settings", () => {
 
   it("bounds transient model lookup retries and then reports the fallback", async () => {
     models.getRoleModelChoices.mockRejectedValue(new TypeError("Failed to fetch"));
-    drawer();
+    drawer({}, "options");
     await waitFor(() => { expect(within(screen.getByTestId("launcher-settings")).getByRole("status")).toHaveTextContent(strings.terminalLauncher.modelChoicesUnknown); }, { timeout: 2000 });
     expect(models.getRoleModelChoices).toHaveBeenCalledTimes(3);
     expect(onLaunch).not.toHaveBeenCalled();
@@ -561,11 +547,11 @@ describe("settings", () => {
   it.each(["click", "Enter"] as const)("announces harness-default fallback after policy failure before %s launch", async (launchWith) => {
     let rejectPolicy!: (reason?: unknown) => void;
     models.getRoleModelChoices.mockReturnValue(new Promise((_, reject) => { rejectPolicy = reject; }) as never);
-    drawer();
+    drawer({}, "options");
 
     expect(launchButton()).toBeDisabled();
     if (launchWith === "click") fireEvent.click(launchButton());
-    else fireEvent.keyDown(screen.getByTestId("launcher-phone"), { key: "Enter" });
+    else fireEvent.keyDown(screen.getByTestId("terminal-launcher"), { key: "Enter" });
     expect(onLaunch).not.toHaveBeenCalled();
 
     await act(async () => { rejectPolicy(new Error("policy unavailable")); await Promise.resolve(); });
@@ -573,14 +559,14 @@ describe("settings", () => {
     expect(fallbackNotice).toHaveTextContent(strings.terminalLauncher.modelChoicesUnknown);
     expect(launchButton()).not.toBeDisabled();
     if (launchWith === "click") fireEvent.click(launchButton());
-    else fireEvent.keyDown(screen.getByTestId("launcher-phone"), { key: "Enter" });
+    else fireEvent.keyDown(screen.getByTestId("terminal-launcher"), { key: "Enter" });
     expect(onLaunch).toHaveBeenCalledWith(expect.objectContaining({ command: "claude", agentLaunch: undefined }));
   });
 
   it("states an unknown window rather than guessing", async () => {
     supportsLimit();
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [{ ...unknownWindow, isDefault: true }] }) as never);
-    drawer();
+    drawer({}, "options");
     expect(await screen.findByTestId("launcher-context-window")).toHaveTextContent(strings.launcher.contextWindowUnknown);
     expect(screen.queryByTestId("launcher-context-gauge")).toBeNull();
     expect(screen.getByTestId("launcher-context-limit-record")).toHaveAttribute("data-window-tokens", "unknown");
@@ -591,7 +577,7 @@ describe("settings", () => {
     supportsLimit();
     const olderChoice = choice("legacy-window", { isDefault: true, contextWindowTokens: 500_000n, contextLimitTokens: [300_000n] });
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [olderChoice] }) as never);
-    drawer();
+    drawer({}, "options");
     expect(await screen.findByTestId("launcher-context-window")).toHaveTextContent(strings.launcher.contextWindowUnknown);
     expect(screen.queryByTestId("launcher-context-gauge")).toBeNull();
     expect(screen.getByTestId("launcher-context-limit-record")).toHaveAttribute("data-window-tokens", "unknown");
@@ -602,7 +588,7 @@ describe("settings", () => {
     supportsLimit();
     const retiredChoice = choice("legacy-window", { isDefault: true, contextWindowTokens: 500_000n, contextWindowSource: "codex-models-cache", contextLimitTokens: [300_000n] });
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [retiredChoice] }) as never);
-    drawer();
+    drawer({}, "options");
     expect(await screen.findByTestId("launcher-context-window")).toHaveTextContent(strings.launcher.contextWindowUnknown);
     expect(screen.queryByTestId("launcher-context-gauge")).toBeNull();
     expect(screen.getByTestId("launcher-context-limit-record")).toHaveAttribute("data-window-tokens", "unknown");
@@ -614,7 +600,7 @@ describe("settings", () => {
     const staleChoice = choice("sonnet", { isDefault: true, sourceLabel: "Stale billing label", contextWindowTokens: 1_000_000n, contextWindowSource: "claude-statusline/v1", contextLimitTokens: [300_000n] });
     models.getRoleModelChoices.mockResolvedValue(policy({ catalogStale: true, policyStatus: "stale", choices: [staleChoice] }) as never);
     capabilities.runAgentUpdateAction.mockResolvedValue({ success: false, message: "catalog remains stale" } as never);
-    drawer();
+    drawer({}, "options");
     await waitFor(() => expect(capabilities.runAgentUpdateAction).toHaveBeenCalledWith(expect.objectContaining({ agentId: "claude", action: "refresh_catalog" }), expect.anything()));
     const record = await screen.findByTestId("launcher-context-limit-record");
     expect(record).toHaveAttribute("data-window-tokens", "1000000");
@@ -630,7 +616,7 @@ describe("settings", () => {
       .mockResolvedValueOnce(policy({ catalogStale: true, policyStatus: "stale", choices: [oldChoice] }) as never)
       .mockResolvedValueOnce(policy({ catalogStale: false, policyStatus: "ready", choices: [refreshedChoice] }) as never);
     capabilities.runAgentUpdateAction.mockResolvedValue({ success: true, message: "catalog refreshed" } as never);
-    drawer();
+    drawer({}, "options");
     await waitFor(() => expect(capabilities.runAgentUpdateAction).toHaveBeenCalledWith(expect.objectContaining({ agentId: "claude", action: "refresh_catalog" }), expect.anything()));
     await waitFor(() => {
       expect(screen.getByTestId("launcher-context-limit-record")).toHaveAttribute("data-window-tokens", "700000");
@@ -641,7 +627,7 @@ describe("settings", () => {
 
   it("hides Compact at for a harness that does not support it", async () => {
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [limited] }) as never);
-    drawer();
+    drawer({}, "options");
     await screen.findByTestId("launcher-model-choice");
     await waitFor(() => { expect(capabilities.listHarnesses).toHaveBeenCalled(); });
     await act(async () => { await Promise.resolve(); });
@@ -652,7 +638,7 @@ describe("settings", () => {
     capabilities.listHarnesses.mockResolvedValue({ targetId: "local", harnesses: [harness("claude", { supportsContextLimit: true, supportsUsageMode: true }), harness("codex"), harness("opencode")] } as never);
     getUsageMode.mockResolvedValue({ modes: [{ id: "um", label: "", runner: "claude", startedAt: "", untilKind: "off", kind: "save" }], agents: [{ agentId: "claude", label: "Claude Code", runner: "claude", lowerModel: "small", usualModel: "big", model: "small", modeId: "um", contextLimitTokens: 100_000 }], canControl: true });
     models.getRoleModelChoices.mockResolvedValue(policy({ commandLiteral: true, choices: [limited, small] }) as never);
-    drawer();
+    drawer({}, "options");
     await screen.findByTestId("launcher-model-value");
     await waitFor(() => { expect(screen.getByTestId("launcher-save-usage-switch")).toHaveAttribute("aria-checked", "true"); });
     expect(screen.getByTestId("launcher-model-selection")).toHaveTextContent(strings.launcher.settingsDontApply);
@@ -668,7 +654,7 @@ describe("settings", () => {
   it("removes the gauge at Default, where it says nothing, and shows it for a chosen limit", async () => {
     supportsLimit();
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [limited] }) as never);
-    drawer();
+    drawer({}, "options");
     await screen.findByTestId("launcher-context-limit-select");
     expect(screen.queryByTestId("launcher-context-gauge")).toBeNull();
     chooseLimit("150000");
@@ -678,7 +664,7 @@ describe("settings", () => {
   it("automatically refreshes a stale list, shows failures, and keeps explicit retry available", async () => {
     models.getRoleModelChoices.mockResolvedValue(policy({ catalogStale: true, policyStatus: "stale", choices: [limited] }) as never);
     capabilities.runAgentUpdateAction.mockResolvedValueOnce({ success: false, message: "The installed runner reported no models." } as never);
-    drawer();
+    drawer({}, "options");
     await waitFor(() => { expect(capabilities.runAgentUpdateAction).toHaveBeenCalledTimes(1); });
     expect(capabilities.runAgentUpdateAction).toHaveBeenCalledWith(expect.objectContaining({ targetId: "local", agentId: "claude", action: "refresh_catalog" }), expect.anything());
     expect(await screen.findByTestId("launcher-catalog-refresh-error")).toHaveTextContent("The installed runner reported no models.");
@@ -693,7 +679,7 @@ describe("settings", () => {
 
   it("offers the operator's command where a list cannot refresh itself", async () => {
     models.getRoleModelChoices.mockResolvedValue(policy({ catalogStale: true, operatorCommand: "$EDITOR resources/opencode/model-policy.json", provenance: "hand", choices: [limited] }) as never);
-    drawer();
+    drawer({}, "options");
     expect(await screen.findByTestId("launcher-catalog-fix")).toBeInTheDocument();
     expect(screen.queryByTestId("launcher-catalog-refresh")).toBeNull();
     fireEvent.click(screen.getByTestId("launcher-catalog-fix"));
@@ -701,11 +687,11 @@ describe("settings", () => {
   });
 
   it("launches from Enter on the drawer itself, not from a focused control", async () => {
-    drawer();
-    const root = await screen.findByTestId("launcher-phone");
+    drawer({}, "options");
+    const root = await screen.findByTestId("terminal-launcher");
     fireEvent.keyDown(root, { key: "Enter" });
     expect(onLaunch).toHaveBeenCalledTimes(1);
-    fireEvent.keyDown(screen.getByTestId("launcher-manage-agents"), { key: "Enter" });
+    fireEvent.keyDown(screen.getByTestId("launcher-options"), { key: "Enter" });
     expect(onLaunch).toHaveBeenCalledTimes(1);
   });
 
@@ -713,7 +699,7 @@ describe("settings", () => {
     supportsLimit();
     getUsageMode.mockResolvedValue({ modes: [{ id: "um", label: "", runner: "claude", startedAt: "", untilKind: "off", kind: "save" }], agents: [{ agentId: "claude", label: "Claude Code", runner: "claude", lowerModel: "big", usualModel: "big", model: "big", modeId: "um", contextLimitTokens: 150_000 }], canControl: true });
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [limited] }) as never);
-    drawer();
+    drawer({}, "options");
     await waitFor(() => { expect(screen.getByTestId("launcher-context-hint")).toHaveTextContent(strings.launcher.contextLimitFromMode); });
     chooseLimit("300000");
     expect(screen.getByTestId("launcher-context-hint")).toHaveTextContent(strings.launcher.contextLimitBeatsMode);
@@ -723,13 +709,17 @@ describe("settings", () => {
     const sources = [choice("a", { source: "one", sourceLabel: "One", isDefault: true }), choice("b", { source: "two", sourceLabel: "Two" })];
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: sources }) as never);
     capabilities.listHarnesses.mockResolvedValue({ targetId: "local", harnesses: [harness("claude", { supportsProviderSelection: true }), harness("codex"), harness("opencode", { supportsProviderSelection: true })] } as never);
-    drawer();
+    drawer({}, "options");
     await screen.findByTestId("launcher-model-source");
+    fireEvent.click(screen.getByTestId("launcher-open-agent"));
     fireEvent.click(screen.getByTestId("launcher-agent-codex"));
+    fireEvent.click(screen.getByTestId("launcher-options"));
     await screen.findByTestId("launcher-model-choice");
     expect(screen.getByTestId("launcher-model-browse")).toBeVisible();
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [sources[0]] }) as never);
+    fireEvent.click(screen.getByTestId("launcher-open-agent"));
     fireEvent.click(screen.getByTestId("launcher-agent-opencode"));
+    fireEvent.click(screen.getByTestId("launcher-options"));
     await screen.findByTestId("launcher-model-choice");
     expect(screen.getByTestId("launcher-model-source")).toHaveTextContent("One");
     expect(screen.queryByTestId("launcher-business-account")).toBeNull();
@@ -745,7 +735,7 @@ describe("settings", () => {
     ["unknown", choice("opaque-model", { source: "opaque", sourceLabel: "Unclassified provider", routeKind: RouteKind.UNSPECIFIED, metered: false, isDefault: true }), strings.terminalLauncher.routeKindUnknown, strings.terminalLauncher.routeLimitNotReported, false],
   ] as const)("discloses the %s route and applicable limit before launch", async (_name, routeChoice, routeLabel, limitLabel, allowed) => {
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [routeChoice] }) as never);
-    drawer();
+    drawer({}, "options");
     expect(await screen.findByTestId("launcher-route-kind")).toHaveTextContent(routeLabel);
     expect(screen.getByTestId("launcher-applicable-limit")).toHaveTextContent(limitLabel);
     if (allowed) {
@@ -782,7 +772,7 @@ describe("settings", () => {
       cacheWritePricePerMillionUsd: 0,
     };
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [choice("flash-1214", { source: "openrouter", sourceLabel: "OpenRouter", routeKind: RouteKind.OWN_KEY, metered: true, isDefault: true, economics })] }) as never);
-    drawer();
+    drawer({}, "options");
     const disclosure = await screen.findByTestId("launcher-model-economics");
     expect(disclosure).toHaveAttribute("data-model-input-price", "0.018");
     expect(disclosure).toHaveAttribute("data-model-output-price", "0.45");
@@ -803,7 +793,7 @@ describe("settings", () => {
       economics: { inputPricePerMillionUsd: 0, outputPricePerMillionUsd: 0, subscriptionAllowanceFactor: 3, subscriptionAllowanceUnit: "included usage", qualityStatus: "inferred" },
     });
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [flash, astra] }) as never);
-    drawer();
+    drawer({}, "options");
 
     const advanced = await screen.findByTestId("launcher-model-advanced");
     expect(advanced).not.toHaveAttribute("open");
@@ -818,26 +808,142 @@ describe("settings", () => {
     expect(picker).toHaveTextContent("$0.018");
     expect(picker).toHaveTextContent(strings.terminalLauncher.modelAllowance);
 
-    fireEvent.click(within(picker).getByRole("button", { name: "OpenRouter" }));
+    fireEvent.click(within(picker).getByTestId("model-sources"));
+    fireEvent.click(within(picker).getByText("OpenRouter"));
     expect(picker).toHaveTextContent("DeepSeek V4.1 Flash 1214");
     expect(picker).not.toHaveTextContent("GPT-6.3 Astra");
-    fireEvent.click(within(picker).getByRole("button", { name: strings.terminalLauncher.modelPickerAll }));
+    fireEvent.click(within(picker).getByTestId("model-sources"));
+    fireEvent.click(within(picker).getByText("launcher.allSources"));
 
     fireEvent.change(within(picker).getByTestId("launcher-model-picker-search"), { target: { value: "astra" } });
     expect(picker).toHaveTextContent("GPT-6.3 Astra");
     expect(picker).not.toHaveTextContent("DeepSeek V4.1 Flash 1214");
 
     fireEvent.click(within(picker).getByText("GPT-6.3 Astra"));
+    fireEvent.click(within(picker).getByText("launcher.useModel"));
     await waitFor(() => { expect(screen.queryByTestId("launcher-model-picker")).toBeNull(); });
     expect(nativeSelect("launcher-model-choice")).toHaveValue(JSON.stringify(["codex-subscription", "gpt-6.3-astra"]));
   });
 
 
+  it("confirms a source and model together and opens the real account handoff", async () => {
+    const onOpenAccount = vi.fn();
+    models.getRoleModelChoices.mockResolvedValue(policy({ choices: [
+      choice("shared", { source: "plan", sourceLabel: "Included", isDefault: true }),
+      choice("shared", { source: "local", sourceLabel: "On device", displayName: "Local shared" }),
+    ] }) as never);
+    drawer({onOpenAccount}, false);
+    fireEvent.click(await screen.findByTestId("launcher-open-sources"));
+    const picker = within(await screen.findByTestId("launcher-model-picker"));
+    fireEvent.click(picker.getByText("On device"));
+    expect(screen.getByTestId("launcher-open-sources")).toHaveTextContent("Included");
+    fireEvent.click(picker.getByText("Local shared"));
+    fireEvent.click(picker.getByText("launcher.useModel"));
+    expect(screen.getByTestId("launcher-open-sources")).toHaveTextContent("On device");
+    fireEvent.click(screen.getByTestId("launcher-open-model"));
+    fireEvent.click(screen.getByTestId("model-sources"));
+    fireEvent.click(screen.getByTestId("model-account"));
+    expect(onOpenAccount).toHaveBeenCalledOnce();
+  });
+
+  it.each(["model", "options"])("returns from account to the %s picker with the uncommitted source, search and tuning intact", async (entry) => {
+    const props = { onOpenAccount: vi.fn(), onClose: vi.fn(), onLaunch, shortcuts: AGENTS, availableTargets: [target()] };
+    window.localStorage.setItem("wc-launcher-folder:local", "/work/gallery");
+    const local = choice("atlas", { source: "ollama", sourceLabel: "On device", displayName: "Local Atlas", reasoningEfforts: ["high", "low"] });
+    models.getRoleModelChoices.mockResolvedValue(policy({ choices: [choice("atlas", { isDefault: true }), local] }) as never);
+    const view = drawer({ ...props, settingsOpen: false }, entry === "options" ? "options" : false);
+    await screen.findByTestId("launcher-open-sources");
+    fireEvent.click(screen.getByTestId(entry === "options" ? "launcher-model-browse" : "launcher-open-model"));
+    fireEvent.click(screen.getByTestId("model-sources"));
+    fireEvent.click(within(screen.getByTestId("launcher-model-picker")).getByText("On device"));
+    fireEvent.change(screen.getByTestId("launcher-model-picker-search"), { target: { value: "atlas" } });
+    fireEvent.click(screen.getByText("Local Atlas"));
+    fireEvent.change(screen.getByTestId("model-effort"), { target: { value: "high" } });
+    fireEvent.click(screen.getByText("launcher.plans"));
+    expect(props.onOpenAccount).toHaveBeenCalledOnce();
+    view.rerender(<TerminalLauncher open {...props} settingsOpen />);
+    expect(screen.queryByTestId("launcher-model-picker")).toBeNull();
+    const reads = models.getRoleModelChoices.mock.calls.length;
+    view.rerender(<TerminalLauncher open {...props} settingsOpen={false} />);
+    expect(await screen.findByTestId("model-effort")).toHaveValue("high");
+    expect(models.getRoleModelChoices.mock.calls.length).toBeGreaterThan(reads);
+    expect(screen.getByTestId("launcher-model-picker-search")).toHaveValue("atlas");
+    expect(screen.getByTestId("model-sources")).toHaveTextContent("On device");
+    expect(screen.getByTestId("launcher-open-sources")).toHaveTextContent("Subscription");
+    expect(onLaunch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("launcher.useModel"));
+    if (entry === "options") expect(screen.getByTestId("launcher-settings")).toBeVisible();
+    expect(screen.getByTestId("launcher-open-sources")).toHaveTextContent("On device");
+    expect(onLaunch).not.toHaveBeenCalled();
+    fireEvent.click(launchButton());
+    expect(onLaunch).toHaveBeenCalledWith(expect.objectContaining({ workingDir: "/work/gallery", target: expect.objectContaining({id: "local"}),
+      agentLaunch: expect.objectContaining({ model: "atlas", provider: "ollama", reasoning_effort: "high" }) }));
+  });
+
+  it("requires a new selection when account return replaces a local model with a metered namesake", async () => {
+    const props = { onOpenAccount: vi.fn(), onClose: vi.fn(), onLaunch, shortcuts: AGENTS, availableTargets: [target()] };
+    const local = choice("atlas", { source: "ollama", sourceLabel: "On device", isDefault: true });
+    const paid = choice("atlas", { source: "router", sourceLabel: "Own key", displayName: "Paid Atlas", metered: true, isDefault: true,
+      applicableLimit: { kind: LimitKind.OWNER_ENFORCED_VALUE, maxValue: 100, unit: "credits" } });
+    models.getRoleModelChoices.mockResolvedValue(policy({ choices: [local] }) as never);
+    const view = drawer({ ...props, settingsOpen: false }, false);
+    await screen.findByTestId("launcher-open-sources");
+    fireEvent.click(screen.getByTestId("launcher-open-model"));
+    fireEvent.click(screen.getByText("launcher.plans"));
+    view.rerender(<TerminalLauncher open {...props} settingsOpen />);
+    models.getRoleModelChoices.mockResolvedValue(policy({ choices: [paid] }) as never);
+    view.rerender(<TerminalLauncher open {...props} settingsOpen={false} />);
+    await screen.findByText("launcher.modelLost");
+    expect(screen.getByText("launcher.useModel").closest("button")).toBeDisabled();
+    expect(launchButton()).toBeDisabled();
+    fireEvent.keyDown(screen.getByTestId("terminal-launcher"), { key: "Enter" });
+    expect(onLaunch).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByTestId("launcher-model-picker")).getByText("Paid Atlas"));
+    fireEvent.click(screen.getByText("launcher.useModel"));
+    expect(onLaunch).not.toHaveBeenCalled();
+    expect(launchButton()).toBeEnabled();
+    fireEvent.click(launchButton());
+    expect(onLaunch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "launcher.cancelPaidSession" }));
+    expect(onLaunch).not.toHaveBeenCalled();
+  });
+
+  it("uses a slider for longer compaction lists and steps only through offered values", async () => {
+    models.getRoleModelChoices.mockResolvedValue(policy({ choices: [choice("long", {
+      isDefault:true, contextLimitTokens:[400000n,300000n,200000n,150000n,100000n],
+    })] }) as never);
+    drawer({}, false);
+    await screen.findByTestId("launcher-open-sources");
+    fireEvent.click(screen.getByTestId("launcher-open-model"));
+    const slider = await screen.findByTestId("model-context");
+    fireEvent.change(slider, {target:{value:"4"}});
+    expect(slider).toHaveAttribute("aria-valuetext", "300K");
+  });
+
+  it("restores Codex tuning on remount and sends only confirmed settings", async () => {
+    supportsLimit();
+    const selected = choice("terra", { source: "sub", isDefault: true, reasoningEfforts: ["low", "high"], contextWindowTokens: 500000n, contextLimitTokens: [300000n,150000n] });
+    models.getRoleModelChoices.mockResolvedValue(policy({ choices: [selected] }) as never);
+    const view = drawer();
+    fireEvent.click(await screen.findByTestId("launcher-agent-codex"));
+    fireEvent.click(await screen.findByTestId("launcher-open-model"));
+    fireEvent.change(await screen.findByTestId("model-effort"), {target:{value:"high"}});
+    fireEvent.click(within(screen.getByTestId("model-context")).getAllByRole("button")[2]!);
+    fireEvent.click(screen.getByText("launcher.useModel"));
+    view.unmount();
+    drawer({}, false);
+    await waitFor(() => expect(launchButton()).toBeEnabled());
+    fireEvent.click(launchButton());
+    expect(onLaunch).toHaveBeenLastCalledWith(expect.objectContaining({agentLaunch: expect.objectContaining({
+      agent_id:"codex", model:"terra", provider:"sub", reasoning_effort:"high", context_limit_tokens:300000,
+    })}));
+  });
+
   it("makes model comparison primary and remembers the last choice per harness", async () => {
     const choices = [choice("a", { source: "one", sourceLabel: "One", isDefault: true }), choice("b", { source: "two", sourceLabel: "Two" })];
     models.getRoleModelChoices.mockResolvedValue(policy({ choices }) as never);
     capabilities.listHarnesses.mockResolvedValue({ targetId: "local", harnesses: [harness("claude", { supportsProviderSelection: true })] } as never);
-    const { rerender } = drawer();
+    const { rerender } = drawer({}, "options");
 
     await screen.findByTestId("launcher-model-browse");
     expect(screen.getByTestId("launcher-model-advanced")).not.toHaveAttribute("open");
@@ -847,7 +953,7 @@ describe("settings", () => {
 
     rerender(<TerminalLauncher open={false} onClose={vi.fn()} onLaunch={onLaunch} shortcuts={AGENTS} availableTargets={[target()]} />);
     rerender(<TerminalLauncher open onClose={vi.fn()} onLaunch={onLaunch} shortcuts={AGENTS} availableTargets={[target()]} />);
-    fireEvent.click(screen.getByTestId("launcher-mode-agent"));
+    fireEvent.click(screen.getByTestId("launcher-options"));
     await screen.findByTestId("launcher-model-choice");
     expect(nativeSelect("launcher-model-source")).toHaveValue("two");
     expect(nativeSelect("launcher-model-choice")).toHaveValue(JSON.stringify(["two", "b"]));
@@ -855,12 +961,13 @@ describe("settings", () => {
 
   it("warns on a stale list, keeps choices selectable, blocks metered ones, and links to the detail", async () => {
     models.getRoleModelChoices.mockResolvedValue(policy({ catalogStale: true, observedAt: new Date(Date.now() - 50 * 86_400_000).toISOString(), provenance: "pinned catalog", detail: "Refresh this list.", choices: [choice("free", { isDefault: true }), choice("paid", { metered: true })] }) as never);
-    drawer();
+    drawer({}, "options");
     expect(await screen.findByTestId("launcher-catalog-stale")).toHaveTextContent(strings.terminalLauncher.modelListAge);
     const native = nativeSelect("launcher-model-choice");
     const option = (name: string) => [...native.options].find((item) => item.textContent === name);
     expect(option(strings.terminalLauncher.modelIsDefault)?.disabled).toBe(false);
     expect(option("paid")?.disabled).toBe(true);
+    fireEvent.click(screen.getByTestId("launcher-open-agent"));
     openDetail("claude");
     expect(await screen.findByTestId("launcher-model-list-detail")).toHaveTextContent("Refresh this list.");
   });
@@ -869,10 +976,10 @@ describe("settings", () => {
     const paused = choice("paid-default", { source: "router", sourceLabel: "Router", isDefault: true, metered: true });
     const flat = choice("flat", { source: "flat", sourceLabel: "Flat", launchModel: "flat/flat" });
     models.getRoleModelChoices.mockResolvedValue(policy({ catalogStale: true, policyStatus: "stale", choices: [paused, flat] }) as never);
-    drawer();
+    drawer({}, "options");
     await screen.findByTestId("launcher-model-choice");
     expect(launchButton()).not.toBeDisabled();
-    expect(screen.getByTestId("launcher-summary")).toHaveTextContent("flat");
+    expect(screen.getByTestId("launcher-open-model")).toHaveTextContent("flat");
     expect(screen.getByTestId("launcher-model-fallback")).toHaveTextContent(strings.terminalLauncher.modelDefaultPaused);
     expect(nativeSelect("launcher-model-choice")).toHaveValue(JSON.stringify(["flat", "flat"]));
     fireEvent.click(launchButton());
@@ -882,7 +989,7 @@ describe("settings", () => {
   it("explains a disabled launch when every model is paused", async () => {
     const paused = choice("paid", { isDefault: true, metered: true });
     models.getRoleModelChoices.mockResolvedValue(policy({ catalogStale: true, policyStatus: "stale", choices: [paused] }) as never);
-    drawer();
+    drawer({}, "options");
     await screen.findByTestId("launcher-model-selection");
     expect(launchButton()).toBeDisabled();
     expect(screen.getByTestId("launcher-disabled-reason")).toHaveTextContent(strings.terminalLauncher.routeLimitMissingBlocksMetered);
@@ -893,7 +1000,7 @@ describe("settings", () => {
     const flat = choice("flat", { source: "flat", sourceLabel: "Flat" });
     window.localStorage.setItem("wc-launcher-model-choice:local:claude", JSON.stringify(["router", "paid"]));
     models.getRoleModelChoices.mockResolvedValue(policy({ catalogStale: true, policyStatus: "stale", choices: [paid, flat] }) as never);
-    drawer();
+    drawer({}, "options");
     await waitFor(() => { expect(nativeSelect("launcher-model-choice")).toHaveValue(JSON.stringify(["router", "paid"])); });
     expect(launchButton()).toBeDisabled();
     expect(screen.getByTestId("launcher-disabled-reason")).toHaveTextContent(strings.terminalLauncher.routeLimitMissingBlocksMetered);
@@ -904,17 +1011,17 @@ describe("settings", () => {
     const paid = choice("paid", { source, sourceLabel: source, metered: true });
     window.localStorage.setItem("wc-launcher-model-choice:local:claude", JSON.stringify([source, "paid"]));
     models.getRoleModelChoices.mockResolvedValue(policy({ sourceConfigurationSupported: true, catalogStale: true, choices: [limited, paid] }) as never);
-    drawer();
+    drawer({}, "options");
     await waitFor(() => { expect(nativeSelect("launcher-model-choice")).toHaveValue(JSON.stringify([source, "paid"])); });
-    expect(screen.getByTestId("launcher-summary")).toHaveTextContent("paid");
+    expect(screen.getByTestId("launcher-open-model")).toHaveTextContent("paid");
     expect(launchButton()).toBeDisabled();
     fireEvent.click(launchButton());
-    fireEvent.keyDown(screen.getByTestId(desktop ? "launcher-desktop" : "launcher-phone"), { key: "Enter" });
+    fireEvent.keyDown(screen.getByTestId("terminal-launcher"), { key: "Enter" });
     expect(onLaunch).not.toHaveBeenCalled();
     if (source === "vrooli-credits") await screen.findByTestId("launcher-business-account-error");
     fireEvent.click(screen.getByTestId("launcher-mode-shell"));
     expect(launchButton()).not.toBeDisabled();
-    fireEvent.keyDown(screen.getByTestId(desktop ? "launcher-desktop" : "launcher-phone"), { key: "Enter" });
+    fireEvent.keyDown(screen.getByTestId("terminal-launcher"), { key: "Enter" });
     expect(onLaunch).toHaveBeenCalledWith(expect.objectContaining({ agentLaunch: undefined }));
   });
 
@@ -923,10 +1030,10 @@ describe("settings", () => {
     const usual = choice("usual", { contextWindowTokens: 500_000n, contextWindowSource: "claude-statusline/v1", contextLimitTokens: [300_000n, 150_000n] });
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [{ ...small, isDefault: true }, ...(catalogued ? [choice("usual", { source: "metered", sourceLabel: "Bounded provider", routeKind: RouteKind.OWN_KEY, applicableLimit: { kind: LimitKind.OWNER_ENFORCED_VALUE, maxValue: 1000, unit: "credits", provenance: "fixture owner cap", options: [], defaultValue: 1000 }, metered: true, contextWindowTokens: 100_000n, contextLimitTokens: [100_000n] }), usual] : [])] }) as never);
     getUsageMode.mockResolvedValue({ modes: [{ id: "um", label: "", runner: "claude", startedAt: "", untilKind: "off", kind: "save" }], agents: [{ agentId: "claude", label: "Claude Code", runner: "claude", lowerModel: "small", usualModel: "usual", model: "small", modeId: "um", contextLimitTokens: 100_000, fullPowerArgs: "--model usual" }], canControl: true });
-    drawer();
+    drawer({}, "options");
     fireEvent.click(await screen.findByTestId("launcher-full-power-claude"));
     expect(screen.getByTestId("launcher-model-value")).toHaveTextContent("usual");
-    expect(screen.getByTestId("launcher-summary")).toHaveTextContent("usual");
+    expect(screen.getByTestId("launcher-open-model")).toHaveTextContent("usual");
     expect(screen.getByTestId("launcher-context-hint")).not.toHaveTextContent(strings.launcher.contextLimitFromMode);
     if (catalogued) {
       expect([...nativeSelect("launcher-context-limit-select").options].map((option) => option.value)).toEqual(["default", "300000", "150000"]);
@@ -942,7 +1049,7 @@ describe("settings", () => {
 
   it("lets the browser own the model picker", async () => {
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [limited, small] }) as never);
-    drawer();
+    drawer({}, "options");
     const picker = await screen.findByRole("combobox", { name: strings.terminalLauncher.modelChoice });
     expect(picker).toBe(nativeSelect("launcher-model-choice"));
     expect(within(picker).getAllByRole("option")).toHaveLength(2);
@@ -950,7 +1057,7 @@ describe("settings", () => {
 
   it("lists each model once with the default marked, and passes no override for the default", async () => {
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [limited, small] }) as never);
-    drawer();
+    drawer({}, "options");
     await screen.findByTestId("launcher-model-choice");
     const native = nativeSelect("launcher-model-choice");
     expect([...native.options].map((option) => option.textContent)).toEqual([strings.terminalLauncher.modelIsDefault, "small"]);
@@ -967,11 +1074,11 @@ describe("settings", () => {
     const local = choice("small", { source: "ollama", displayName: "Local Small" });
     const paid = choice("small", { source: "openrouter", displayName: "Paid Small", metered: true });
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [limited, paid, local] }) as never);
-    drawer();
+    drawer({}, "options");
     await screen.findByTestId("launcher-mode-note-claude");
     expect(nativeSelect("launcher-model-source")).toHaveValue("ollama");
     expect(nativeSelect("launcher-model-choice")).toHaveValue(JSON.stringify(["ollama", "small"]));
-    expect(screen.getByTestId("launcher-summary")).toHaveTextContent("Local Small");
+    expect(screen.getByTestId("launcher-open-model")).toHaveTextContent("Local Small");
     fireEvent.change(nativeSelect("launcher-model-source"), { target: { value: "sub" } });
     expect(nativeSelect("launcher-model-choice")).toHaveValue(JSON.stringify(["sub", "big"]));
     fireEvent.click(launchButton());
@@ -982,10 +1089,10 @@ describe("settings", () => {
     supportsLimit();
     getUsageMode.mockResolvedValue({ modes: [{ id: "um", label: "", runner: "claude", startedAt: "", untilKind: "off", kind: "save" }], agents: [{ agentId: "claude", label: "Claude Code", runner: "claude", lowerModel: "small", usualModel: "big", model: "small", modeId: "um", contextLimitTokens: 100_000 }], canControl: true });
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [limited, small] }) as never);
-    drawer();
+    drawer({}, "options");
     await screen.findByTestId("launcher-mode-note-claude");
     expect(nativeSelect("launcher-model-choice")).toHaveValue(JSON.stringify(["sub", "small"]));
-    expect(screen.getByTestId("launcher-summary")).toHaveTextContent("small");
+    expect(screen.getByTestId("launcher-open-model")).toHaveTextContent("small");
     expect(screen.getByTestId("launcher-context-hint")).toHaveTextContent(strings.launcher.contextLimitFromMode);
     fireEvent.change(nativeSelect("launcher-model-choice"), { target: { value: JSON.stringify(["sub", "big"]) } });
     expect(screen.getByTestId("launcher-context-hint")).toHaveTextContent(strings.launcher.contextLimitDefault);
@@ -999,7 +1106,7 @@ describe("settings", () => {
     capabilities.listHarnesses.mockResolvedValue({ targetId: "local", harnesses: [harness("claude", { supportsUsageMode: true }), harness("codex"), harness("opencode")] } as never);
     getUsageMode.mockResolvedValue({ modes: [], agents: [{ agentId: "claude", label: "Claude Code", runner: "claude", lowerModel: "sonnet", usualModel: "opus" }], canControl: true });
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [sonnet, opus] }) as never);
-    drawer();
+    drawer({}, "options");
     const row = await screen.findByTestId("launcher-save-usage");
     await waitFor(() => { expect(row).toHaveTextContent(strings.launcher.usageModeOffHintDefaultStays); });
     expect(row).not.toHaveTextContent(strings.launcher.usageModeOffHint + " ");
@@ -1011,7 +1118,7 @@ describe("settings", () => {
     capabilities.listHarnesses.mockResolvedValue({ targetId: "local", harnesses: [harness("claude", { supportsUsageMode: true }), harness("codex"), harness("opencode")] } as never);
     getUsageMode.mockResolvedValue({ modes: [], agents: [{ agentId: "claude", label: "Claude Code", runner: "claude", lowerModel: "luna", usualModel: "terra" }], canControl: true });
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [terra, luna] }) as never);
-    drawer();
+    drawer({}, "options");
     const row = await screen.findByTestId("launcher-save-usage");
     await waitFor(() => { expect(row.textContent).toContain(strings.launcher.usageModeOffHint); });
     expect(row).not.toHaveTextContent(strings.launcher.usageModeOffHintDefaultStays);
@@ -1019,7 +1126,7 @@ describe("settings", () => {
 
   it("states honestly when the model list is unknown, and still launches the default", async () => {
     models.getRoleModelChoices.mockRejectedValue(new Error("offline"));
-    drawer();
+    drawer({}, "options");
     await waitFor(() => { expect(screen.getByTestId("launcher-model-selection")).toHaveTextContent(strings.terminalLauncher.modelChoicesUnknown); });
     fireEvent.click(launchButton());
     expect(onLaunch).toHaveBeenCalledWith(expect.objectContaining({ command: "claude" }));
@@ -1029,7 +1136,7 @@ describe("settings", () => {
 describe("credit route eligibility", () => {
   const paid = choice("coding", { source: "vrooli-credits", sourceLabel: "Vrooli credits", launchModel: "vrooli/coding", metered: true });
   const account = { id: "acct-selected", display_name: "Selected account", role: "owner", created_at: "" };
-  const openCodeDrawer = () => drawer({ availableTargets: [target({ readiness: [fact("opencode", "OpenCode")] })] });
+  const openCodeDrawer = () => drawer({ availableTargets: [target({ readiness: [fact("opencode", "OpenCode")] })] }, "options");
   const selectAccount = async () => {
     if (!screen.queryByTestId("launcher-business-account")) {
       await screen.findByTestId("launcher-model-source");
@@ -1044,6 +1151,27 @@ describe("credit route eligibility", () => {
     getAccounts.mockResolvedValue({ accounts: [{ ...account, id: "acct-default", display_name: "Default account" }, account] });
     getAccountUsage.mockImplementation((id) => Promise.resolve({ business_account_id: id, billing_period: "", tier: "", limits: {}, usage: {}, reserved: { ai_credits: 0 }, remaining: { ai_credits: 100 }, display_credits: {} }));
     models.getRoleModelChoices.mockResolvedValue(policy({ runner: "opencode", choices: [choice("native", { isDefault: true }), paid] }) as never);
+  });
+
+  it("rechecks the billing account on return and never substitutes the remaining account", async () => {
+    const props = { onOpenAccount: vi.fn(), onClose: vi.fn(), onLaunch, shortcuts: AGENTS,
+      availableTargets: [target({ readiness: [fact("opencode", "OpenCode")] })] };
+    const view = drawer({ ...props, settingsOpen: false }, "options");
+    await selectAccount();
+    expect(launchButton()).toBeEnabled();
+    fireEvent.click(screen.getByTestId("launcher-model-browse"));
+    fireEvent.click(screen.getByText("launcher.plans"));
+    view.rerender(<TerminalLauncher open {...props} settingsOpen />);
+    getAccounts.mockResolvedValue({ accounts: [{ ...account, id: "replacement" }] });
+    view.rerender(<TerminalLauncher open {...props} settingsOpen={false} />);
+    await waitFor(() => expect(getAccounts.mock.calls.length).toBeGreaterThan(1));
+    await within(screen.getByTestId("launcher-model-picker")).findByText("coding");
+    fireEvent.click(screen.getByText("launcher.useModel"));
+    await waitFor(() => expect(nativeSelect("launcher-business-account")).toHaveValue(""));
+    expect(launchButton()).toBeDisabled();
+    fireEvent.keyDown(screen.getByTestId("terminal-launcher"), { key: "Enter" });
+    expect(onLaunch).not.toHaveBeenCalled();
+    expect(getAccountUsage).not.toHaveBeenCalledWith("replacement");
   });
 
   it("shows the credit route and upgrade destination, and blocks launch when no account is eligible", async () => {
@@ -1064,7 +1192,7 @@ describe("credit route eligibility", () => {
   it.each([["claude", "claude --model own"], ["opencode", "opencode -m ollama/foo"]])("keeps generic literal %s commands outside credit billing", async (agentId, command) => {
     window.localStorage.setItem(`wc-launcher-model-choice:local:${agentId}`, JSON.stringify(["vrooli-credits", "coding"]));
     models.getRoleModelChoices.mockResolvedValue(policy({ runner: agentId, commandLiteral: true, choices: [choice("native", { isDefault: true }), paid] }) as never);
-    drawer({ shortcuts: [{ agentId, label: agentId, command }], availableTargets: [target({ readiness: [fact(agentId, agentId)] })] });
+    drawer({ shortcuts: [{ agentId, label: agentId, command }], availableTargets: [target({ readiness: [fact(agentId, agentId)] })] }, "options");
     await screen.findByTestId("launcher-model-value");
     expect(screen.queryByTestId("launcher-model-choice")).toBeNull();
     expect(screen.queryByTestId("launcher-business-account")).toBeNull();
@@ -1075,7 +1203,7 @@ describe("credit route eligibility", () => {
     expect(onLaunch.mock.lastCall?.[0]).toMatchObject({ command, agentLaunch: undefined, businessAccountId: undefined });
   });
 
-  it("retains the chosen account for the nonliteral local OpenCode proxy without model overrides", async () => {
+  it("retains the chosen account for the nonliteral local OpenCode proxy with a pinned model", async () => {
     openCodeDrawer();
     await selectAccount();
     expect(screen.getByTestId("launcher-route-kind")).toHaveTextContent(strings.terminalLauncher.routeKindCredits);
@@ -1083,6 +1211,9 @@ describe("credit route eligibility", () => {
     expect(models.getRoleModelChoices).toHaveBeenCalledWith({ agentId: "opencode", targetId: "local", launchCommand: "opencode", businessAccountId: account.id }, { signal: expect.any(AbortSignal) });
     expect(screen.getByTestId("launcher-model-browse")).toBeVisible();
     fireEvent.click(launchButton());
+    expect(onLaunch).not.toHaveBeenCalled();
+    expect(screen.getByText(/Selected account.*routeLimitCreditsCap/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "launcher.startPaidSession" }));
     expect(onLaunch.mock.lastCall?.[0]).toMatchObject({ command: "opencode", agentLaunch: { agent_id: "opencode", model: "coding", provider: "vrooli-credits", max_credits: 5000 }, businessAccountId: account.id });
   });
 
@@ -1094,6 +1225,9 @@ describe("credit route eligibility", () => {
     fireEvent.change(nativeSelect("launcher-model-source"), { target: { value: "vrooli-credits" } });
     await selectAccount();
     fireEvent.click(launchButton());
+    expect(onLaunch).not.toHaveBeenCalled();
+    expect(screen.getByText(/Selected account.*routeLimitCreditsCap/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "launcher.startPaidSession" }));
     expect(onLaunch.mock.lastCall?.[0]).toMatchObject({ command: "opencode", businessAccountId: account.id, agentLaunch: { agent_id: "opencode", model: "coding", provider: "vrooli-credits" } });
   });
 
@@ -1104,10 +1238,15 @@ describe("credit route eligibility", () => {
     let answer!: (value: Awaited<ReturnType<typeof rawGetAccounts>>) => void;
     getAccounts.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
     const view = change === "harness" ? drawer() : openCodeDrawer();
-    if (change === "harness") fireEvent.click(screen.getByTestId("launcher-agent-opencode"));
+    if (change === "harness") {
+      fireEvent.click(screen.getByTestId("launcher-agent-opencode"));
+      fireEvent.click(screen.getByTestId("launcher-options"));
+    }
     await screen.findByTestId("launcher-business-account-loading");
     if (change === "harness") {
+      fireEvent.click(screen.getByTestId("launcher-open-agent"));
       fireEvent.click(screen.getByTestId("launcher-agent-claude-code"));
+      fireEvent.click(screen.getByTestId("launcher-options"));
       await screen.findByTestId("launcher-model-choice");
     } else {
       view.rerender(<TerminalLauncher open onClose={vi.fn()} onLaunch={onLaunch} shortcuts={AGENTS.map((entry) => entry.agentId === "opencode" ? { ...entry, command: literalCommand } : entry)} availableTargets={[target({ readiness: [fact("opencode", "OpenCode")] })]} />);
@@ -1412,5 +1551,24 @@ describe("Manage", () => {
     fireEvent.click(launchButton());
     await act(async () => { await Promise.resolve(); });
     expect(shortcutsApi.updateAgentPreferences).not.toHaveBeenCalled();
+  });
+});
+
+describe("OpenCode step limit", () => {
+  it("offers an optional positive limit and sends it on launch", async () => {
+    drawer();
+    fireEvent.click(await screen.findByTestId("launcher-agent-opencode"));
+    fireEvent.click(screen.getByTestId("launcher-options"));
+    await waitFor(() => expect(launchButton()).toBeEnabled());
+    const details = screen.getByText("launcher.additionalOptions").closest("details")!;
+    expect(details.open).toBe(false);
+    fireEvent.click(screen.getByText("launcher.additionalOptions"));
+    const input = screen.getByLabelText(/launcher.stepLimit/) as HTMLInputElement;
+    expect(input.value).toBe("");
+    fireEvent.change(input, { target: { value: "0" } });
+    expect(launchButton()).toBeDisabled();
+    fireEvent.change(input, { target: { value: "25" } });
+    fireEvent.click(launchButton());
+    expect(onLaunch).toHaveBeenLastCalledWith(expect.objectContaining({ agentLaunch: expect.objectContaining({ agent_id: "opencode", step_limit: 25 }) }));
   });
 });

@@ -694,8 +694,8 @@
       "selector": "[data-testid=\"create-profile\"]"
     },
     "settings.account": {
-      "testId": "settings-account",
-      "selector": "[data-testid=\"settings-account\"]"
+      "testId": "monetization-account-panel",
+      "selector": "[data-testid=\"monetization-account-panel\"]"
     },
     "settings.accountTab": {
       "testId": "settings-tab-account",
@@ -709,13 +709,17 @@
       "testId": "account-refresh-token",
       "selector": "[data-testid=\"account-refresh-token\"]"
     },
-    "settings.accountPlan": {
-      "testId": "account-plan",
-      "selector": "[data-testid=\"account-plan\"]"
+    "settings.accountStatus": {
+      "testId": "account-status",
+      "selector": "[data-testid=\"account-status\"]"
     },
-    "settings.accountCredits": {
-      "testId": "account-credits",
-      "selector": "[data-testid=\"account-credits\"]"
+    "settings.accountOverview": {
+      "testId": "account-overview-card",
+      "selector": "[data-testid=\"account-overview-card\"]"
+    },
+    "settings.accountLocalAccess": {
+      "testId": "account-free-access-card",
+      "selector": "[data-testid=\"account-free-access-card\"]"
     },
     "settings.accountPendingSync": {
       "testId": "account-pending-sync",
@@ -980,10 +984,6 @@
     "messages.echoOpenTerminal": {
       "testId": "msg-echo-open-terminal",
       "selector": "[data-testid=\"msg-echo-open-terminal\"]"
-    },
-    "messages.composerStateChip": {
-      "testId": "composer-state-chip",
-      "selector": "[data-testid=\"composer-state-chip\"]"
     },
     "messages.sendAndEnter": {
       "testId": "mobile-send-and-enter",
@@ -1942,6 +1942,6 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "4ba7c6e08561842f4aa454706db525e4e49bb2ba4e38c4c42882e969ce755998",
-    "ui/src/consts/selectors.ts": "b4342c1034bdc0bbc93198557833022880920a8dc6d079971010d0893f2fdd25"
+    "ui/src/consts/selectors.ts": "f2f8c476ce9be44b5fca707a6060151f7ae1a3c6c3f89ed2d3cab34a4b4f6369"
   }
 }

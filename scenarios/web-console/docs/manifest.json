@@ -595,6 +595,15 @@
           "completion": "optional"
         },
         {
+          "path": "guides/PHONE_ACCESS.md",
+          "docType": "guide",
+          "title": "Phone access",
+          "description": "Configure protected Web Console access from a phone",
+          "audience": ["operators"],
+          "maturity": "active",
+          "completion": "optional"
+        },
+        {
           "path": "guides/SESSION_RECOVERY.md",
           "docType": "guide",
           "title": "Session Recovery",
@@ -1247,6 +1256,15 @@
           "completion": "optional",
           "internal": true
         },
+        {"path": "mockups/browser-device-workspace-20261127/BRIEF.md", "docType": "design-mockups", "title": "Browser & devices design handoff", "description": "Design reference for Browser & devices design handoff", "audience": ["developers", "agents"], "maturity": "active", "completion": "optional", "internal": true},
+        {"path": "mockups/browser-device-workspace-20261127/CAPTURE.md", "docType": "design-mockups", "title": "Current Aquila Browser view", "description": "Design reference for Current Aquila Browser view", "audience": ["developers", "agents"], "maturity": "active", "completion": "optional", "internal": true},
+        {"path": "mockups/browser-device-workspace-20261127/integration/CURRENT.md", "docType": "design-mockups", "title": "Aquila shell and provider integration", "description": "Design reference for Aquila shell and provider integration", "audience": ["developers", "agents"], "maturity": "active", "completion": "optional", "internal": true},
+        {"path": "mockups/browser-device-workspace-20261127/integration/INTEGRATION.md", "docType": "design-mockups", "title": "Browser & devices in the existing Aquila workspace", "description": "Design reference for Browser & devices in the existing Aquila workspace", "audience": ["developers", "agents"], "maturity": "active", "completion": "optional", "internal": true},
+        {"path": "mockups/browser-device-workspace-20261127/revision/NOTES.md", "docType": "design-mockups", "title": "Aquila Browser & devices design revision", "description": "Design reference for Aquila Browser & devices design revision", "audience": ["developers", "agents"], "maturity": "active", "completion": "optional", "internal": true},
+        {"path": "mockups/decision-review-20261128/README.md", "docType": "design-mockups", "title": "Decision review — v6 outreach", "description": "Design reference for Decision review — v6 outreach", "audience": ["developers", "agents"], "maturity": "active", "completion": "optional", "internal": true},
+        {"path": "mockups/messages-20261130/BRIEF.md", "docType": "design-mockups", "title": "Messages · Flight Log redesign", "description": "Design reference for Messages · Flight Log redesign", "audience": ["developers", "agents"], "maturity": "active", "completion": "optional", "internal": true},
+        {"path": "mockups/messages-20261130/CAPTURE.md", "docType": "design-mockups", "title": "Flight Log mockup capture", "description": "Design reference for Flight Log mockup capture", "audience": ["developers", "agents"], "maturity": "active", "completion": "optional", "internal": true},
+        {"path": "mockups/settings-ia-20261208/README.md", "docType": "design-mockups", "title": "Settings IA refinement — 2026-12-08", "description": "Design reference for Settings IA refinement — 2026-12-08", "audience": ["developers", "agents"], "maturity": "active", "completion": "optional", "internal": true},
         {
           "path": "mockups/approvals/README.md",
           "docType": "design-mockups",

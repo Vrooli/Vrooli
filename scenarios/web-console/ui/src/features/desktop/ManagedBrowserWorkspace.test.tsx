@@ -1295,3 +1295,24 @@ it("waits for owner-confirmed portrait geometry before sending browser input", a
     canvas.mockRestore();
   }
 });
+
+it.each([
+  ["browser_handoff_requires_turn", 403, strings.workspaceTargetError.browserNeedsTurn],
+  ["browser_handoff_requires_origin", 422, strings.workspaceTargetError.browserOpenSiteBeforeSharing],
+  ["permission_denied", 403, "Browser policy refused sharing"],
+] as const)("shows owner-specific recovery for %s", async (code, status, message) => {
+  const ready = { ...defaultBrowser, availability: "ready", control_id: "idle-turn" };
+  const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
+  vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 800, height: 600, close() {} })));
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url.endsWith("/share")) return Response.json({ code, error: "Browser policy refused sharing" }, { status });
+    if (url.endsWith("/history")) return Response.json({ checkpoints: [] });
+    if (url.endsWith("/frame")) return new Response(new Uint8Array([1]));
+    return Response.json(ready);
+  }));
+  render(<ManagedBrowserWorkspace onClose={() => undefined} handoffConversation={{ id: "thread", name: "Research" }} />);
+  fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetCommand.shareWithName }));
+  expect(await screen.findByText(message)).toBeVisible();
+  expect(screen.queryByText(strings.workspaceTargetPicker.status.agentDriving)).toBeNull();
+  canvas.mockRestore();
+});

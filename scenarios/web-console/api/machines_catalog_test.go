@@ -19,6 +19,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	pairingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/pairing"
+	registry "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/registry"
+	rc "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/registry/registry_v1connect"
 	machinesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/machines"
 )
 
@@ -440,5 +442,27 @@ func TestExternalHostReachesTheMachineRPCOverHTTP(t *testing.T) {
 	}
 	if seenHost != "web-console.example.com" {
 		t.Fatalf("host seen by the RPC = %q, want the forwarded host", seenHost)
+	}
+}
+
+func TestMachineGrantConflictRequiresFreshReview(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.Handle(rc.NodeRegistryServiceGetNodeProcedure, connect.NewUnaryHandler(rc.NodeRegistryServiceGetNodeProcedure, func(_ context.Context, req *connect.Request[registry.GetNodeRequest]) (*connect.Response[registry.GetNodeResponse], error) {
+		return connect.NewResponse(&registry.GetNodeResponse{Node: &registry.Node{Id: req.Msg.Id, Name: "Mini", OwnerRevision: 6}}), nil
+	}))
+	mux.Handle(rc.NodeRegistryServiceUpdateNodeProcedure, connect.NewUnaryHandler(rc.NodeRegistryServiceUpdateNodeProcedure, func(_ context.Context, req *connect.Request[registry.UpdateNodeRequest]) (*connect.Response[registry.UpdateNodeResponse], error) {
+		if req.Msg.GetExpectedRevision() != 6 || req.Msg.RequestId == "" {
+			t.Error("missing revision or request ID")
+		}
+		return nil, connect.NewError(connect.CodeAborted, errors.New("registry conflict"))
+	}))
+	bridge := httptest.NewServer(mux)
+	defer bridge.Close()
+	t.Setenv("WC_BRIDGE_URL", bridge.URL)
+	t.Setenv("VROOLI_BRIDGE_API_TOKEN", "fixture-owner")
+	t.Setenv("VROOLI_BRIDGE_REAUTH_TOKEN", "fixture-reauth")
+	_, err := (&machineRPC{}).SetGrant(context.Background(), connect.NewRequest(&machinesv1.SetGrantRequest{MachineId: "bridge-node:mini", Scopes: []string{"system-monitor:read", "vrooli-bridge:read"}}))
+	if connect.CodeOf(err) != connect.CodeAborted || !strings.Contains(err.Error(), "Refresh the machine") {
+		t.Fatalf("expected actionable conflict, received %v", err)
 	}
 }

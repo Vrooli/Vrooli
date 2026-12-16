@@ -321,3 +321,47 @@ func TestResolveLaunchChoiceNeverPicksAMeteredSourceSilently(t *testing.T) {
 		t.Errorf("a provider that does not offer it finds nothing: %+v", got)
 	}
 }
+
+func TestCodexModelEffort(t *testing.T) {
+	useRepoPolicy(t, "codex", nil)
+	dir := t.TempDir()
+	t.Setenv("CODEX_HOME", dir)
+	s := &Server{}
+	choices := s.GetRoleModelChoices(t.Context(), "codex", "local", "codex").Choices
+	if len(choices) == 0 {
+		t.Fatal("no choices")
+	}
+	c := choices[0]
+	if err := os.WriteFile(filepath.Join(dir, "models_cache.json"), []byte(`{"models":[{"slug":"`+c.LaunchModel+`","supported_reasoning_levels":[{"effort":"high"},{"effort":"bad"}]}]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	intent := sessionsH.AgentLaunch{AgentID: "codex", Model: c.Model, Provider: c.Source, ReasoningEffort: "high"}
+	got, err := s.composeAgentLaunch(t.Context(), intent, "codex", "local")
+	if err != nil || got != "codex -m "+c.LaunchModel+" -c model_reasoning_effort=high" {
+		t.Fatalf("%s %v", got, err)
+	}
+	for _, v := range []string{"bad", "medium", "high; echo"} {
+		intent.ReasoningEffort = v
+		if _, err := s.composeAgentLaunch(t.Context(), intent, "codex", "local"); !errors.Is(err, sessionsH.ErrInvalidArgument) {
+			t.Fatal(v, err)
+		}
+	}
+}
+
+func TestComposeOpenCodeStepLimit(t *testing.T) {
+	s := &Server{}
+	for _, tc := range []struct{ command, want string }{
+		{"opencode", "vrooli-agent-launcher --agent opencode --step-limit 7 -- "},
+		{"vrooli agent launch --runner opencode", "vrooli agent launch --runner opencode --step-limit 7"},
+	} {
+		got, err := s.composeAgentLaunch(t.Context(), sessionsH.AgentLaunch{AgentID: "opencode", StepLimit: 7}, tc.command, "local")
+		if err != nil || got != tc.want {
+			t.Fatalf("%q: got %q, %v", tc.command, got, err)
+		}
+	}
+	for _, intent := range []sessionsH.AgentLaunch{{AgentID: "opencode", StepLimit: -1}, {AgentID: "codex", StepLimit: 7}, {AgentID: "opencode", StepLimit: 2147483648}} {
+		if _, err := s.composeAgentLaunch(t.Context(), intent, intent.AgentID, "local"); !errors.Is(err, sessionsH.ErrInvalidArgument) {
+			t.Fatalf("expected invalid argument for %+v: %v", intent, err)
+		}
+	}
+}

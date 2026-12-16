@@ -39,6 +39,14 @@ describe("WorkspaceTargetPicker", () => {
     expect(props.onSelect).toHaveBeenCalledWith(props.targets[2]);
   });
 
+  it("explains sharing without granting access when a conversation opens the picker", () => {
+    const props = pickerProps();
+    render(<WorkspaceTargetPicker {...props} selected={undefined} shareLabel="Share with Research" />);
+    expect(screen.getByText(strings.workspaceTargetPicker.browserShareGuide)).toBeVisible();
+    expect(props.onSelect).not.toHaveBeenCalled();
+    expect(props.onNewBrowser).not.toHaveBeenCalled();
+  });
+
   it("keeps the Add or connect options and their descriptions reachable from the footer", () => {
     const props = pickerProps();
     render(<WorkspaceTargetPicker {...props} selected={undefined} />);

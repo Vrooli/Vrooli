@@ -59,7 +59,16 @@ func (s *Server) composeAgentLaunch(ctx context.Context, intent sessionsH.AgentL
 	if intent.Provider != "" && strings.TrimSpace(intent.Model) == "" {
 		return "", fmt.Errorf("%w: select a model to use the requested provider", sessionsH.ErrInvalidArgument)
 	}
-	if intent.Model == "" && intent.ContextLimitTokens == 0 {
+	if intent.ReasoningEffort != "" && intent.Model == "" {
+		return "", fmt.Errorf("%w: select a model for reasoning effort", sessionsH.ErrInvalidArgument)
+	}
+	if intent.StepLimit < 0 || intent.StepLimit > 2147483647 {
+		return "", fmt.Errorf("%w: step limit must be between 1 and 2147483647", sessionsH.ErrInvalidArgument)
+	}
+	if intent.StepLimit > 0 && descriptor.ID != "opencode" {
+		return "", fmt.Errorf("%w: step limit is only supported by OpenCode", sessionsH.ErrInvalidArgument)
+	}
+	if intent.Model == "" && intent.ContextLimitTokens == 0 && intent.StepLimit == 0 {
 		return command, nil
 	}
 	if !composableLaunchCommand(descriptor, command) {
@@ -91,11 +100,29 @@ func (s *Server) composeAgentLaunch(ctx context.Context, intent sessionsH.AgentL
 			composed = strings.TrimSpace("vrooli-agent-launcher --agent " + descriptor.Resource + " -- " + arguments)
 		}
 	}
+	if intent.ReasoningEffort != "" {
+		if chosen == nil || !slices.Contains(chosen.ReasoningEfforts, intent.ReasoningEffort) {
+			return "", fmt.Errorf("%w: unsupported reasoning effort", sessionsH.ErrInvalidArgument)
+		}
+		composed = appendLaunchArgs(composed, "-c", "model_reasoning_effort="+intent.ReasoningEffort)
+	}
 	if intent.ContextLimitTokens != 0 {
 		if err := checkContextLimit(descriptor, policy, chosen, intent.ContextLimitTokens); err != nil {
 			return "", err
 		}
 		composed = applyContextLimit(descriptor, composed, intent.ContextLimitTokens)
+	}
+	if intent.StepLimit > 0 {
+		if launcherFormCommand.MatchString(composed) {
+			composed += fmt.Sprintf(" --step-limit %d", intent.StepLimit)
+			return composed, nil
+		}
+		if strings.HasPrefix(composed, "vrooli-agent-launcher --agent ") {
+			composed = strings.Replace(composed, " -- ", fmt.Sprintf(" --step-limit %d -- ", intent.StepLimit), 1)
+		} else {
+			_, rest, _ := strings.Cut(composed, " ")
+			composed = fmt.Sprintf("vrooli-agent-launcher --agent opencode --step-limit %d -- %s", intent.StepLimit, rest)
+		}
 	}
 	return composed, nil
 }

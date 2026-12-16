@@ -778,3 +778,45 @@ func TestTmuxLaunchIsolation(t *testing.T) {
 	}
 	start("second", nil)
 }
+
+func TestTmuxReattachPreservesLiveProcess(t *testing.T) {
+	requireTmux(t)
+	t.Setenv("WC_TMUX_SCOPE_NAME", "")
+	spec := pty.LaunchSpec{SessionID: "reattach", Shell: "/bin/sh", Cols: 80, Rows: 24}
+	first, err := tmuxPTYFactory(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = first.Kill(); _ = first.Close() })
+	name := tmuxSessionPrefix + spec.SessionID
+	identity := func(client *tmuxPTY) string {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := client.ProbeReady(ctx); err != nil {
+			t.Fatal(err)
+		}
+		out, err := tmuxCmdContext(ctx, "display-message", "-p", "-t", name, "#{pid} #{pane_pid} #{pane_dead}").Output()
+		fields := strings.Fields(string(out))
+		if err != nil || len(fields) != 3 || fields[2] != "0" {
+			t.Fatalf("expected live server and shell, got %q (%v)", out, err)
+		}
+		t.Logf("server PID %s, shell PID %s", fields[0], fields[1])
+		return string(out)
+	}
+	original := first.(*tmuxPTY)
+	before := identity(original)
+	// API shutdown detaches the terminal client while leaving the shell running.
+	if err := original.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_ = original.cmd.Wait()
+	next, err := tmuxAttach(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = next.Close(); _ = next.cmd.Wait() }()
+	if after := identity(next); after != before {
+		t.Fatalf("reattach replaced the live process: before %q, after %q", before, after)
+	}
+}

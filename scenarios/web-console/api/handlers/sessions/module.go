@@ -226,6 +226,8 @@ type AgentLaunch struct {
 	Model              string
 	Provider           string
 	ContextLimitTokens int64
+	ReasoningEffort    string
+	StepLimit          int64
 }
 
 type CreateInput struct {
@@ -283,8 +285,9 @@ type CreateInput struct {
 
 // RecoverInput bundles inputs for the recovery RPC.
 type RecoverInput struct {
-	ID             string
-	IdempotencyKey string
+	startupInterruption time.Time
+	ID                  string
+	IdempotencyKey      string
 	// HumanOwnerCredentials are request-local candidates for a fresh, scoped
 	// delegation during recovery. They are used only when the verified human
 	// principal matches the persisted source-session owner, and are never stored.

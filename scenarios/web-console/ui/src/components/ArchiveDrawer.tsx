@@ -60,6 +60,7 @@ interface ArchiveDrawerProps {
   onClose: () => void;
   activeSessionId: string | null;
   onSendToComposer: (text: string) => void;
+  onBackgroundResume?: (result: RecoverResult) => void;
   onReopened: (result: RecoverResult) => void;
   livePanes?: readonly { sessionId: string }[];
   onManageAgent?: (agentId: string, trigger: React.RefObject<HTMLButtonElement | null>, onReturn: () => void) => void;
@@ -116,7 +117,7 @@ function highlightedExcerpt(text: string, query: string) {
   );
 }
 
-export default function ArchiveDrawer({ open, initialSessionId = null, onClose, activeSessionId, onSendToComposer, onReopened, livePanes, onActivateSession, onManageAgent, preferOrphans = false }: ArchiveDrawerProps) {
+export default function ArchiveDrawer({ open, initialSessionId = null, onClose, activeSessionId, onSendToComposer, onReopened, onBackgroundResume, livePanes, onActivateSession, onManageAgent, preferOrphans = false }: ArchiveDrawerProps) {
   const { t, i18n } = useTranslation();
   const titleRef = useRef<HTMLSpanElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -155,7 +156,13 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
   const [batch, setBatch] = useState<{ action: "recover" | "dismiss"; ids: string[] } | null>(null);
   const [progress, setProgress] = useState<{ action: "recover" | "dismiss"; current: number; total: number; stopping: boolean } | null>(null);
   const recoveryRun = useRef<AbortController | null>(null);
-  useEffect(() => () => recoveryRun.current?.abort(), [open]);
+  // The drawer stays mounted while hidden. Only Stop or leaving the workspace
+  // cancels queued launches. Dismissals still stop when the drawer closes.
+  useEffect(() => () => recoveryRun.current?.abort(), []);
+  useEffect(() => {
+    if (!open && progress?.action === "dismiss") recoveryRun.current?.abort();
+  }, [open, progress?.action]);
+  const [summary, setSummary] = useState<{ attached: number; opened: number; failed: number; skipped: number } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ArchivedSession | null>(null);
   const [deleteFailure, setDeleteFailure] = useState<ErrorInfo | null>(null);
   const [reopeningId, setReopeningId] = useState<string | null>(null);
@@ -504,12 +511,16 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
     const run = new AbortController();
     recoveryRun.current = run;
     setError(null);
+    setSummary(null);
+    let attached = 0;
+    let opened = 0;
+    let failed = 0;
     let changed = false;
     let closing = false;
     try {
       for (const [index, id] of ids.entries()) {
         if (run.signal.aborted) break;
-        if (action !== "reopen" && ids.length > 1) setProgress({ action, current: index + 1, total: ids.length, stopping: false });
+        if (action !== "dismiss" || ids.length > 1) setProgress({ action: action === "reopen" ? "recover" : action, current: index + 1, total: ids.length, stopping: false });
         setReopeningId(id);
         clearRecoveryError(id);
         let result: RecoverResult | undefined;
@@ -528,21 +539,28 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
         } catch (cause) {
           const operation = action === "dismiss" ? "sessions.recoverable.dismiss" : "sessions." + action;
           const failure = logActionFailure(operation, cause, { session_id: id });
-          if (index + 1 < ids.length && interruptsBatch(cause)) {
+          failed++;
+          if (action !== "reopen" && orphansOnly && !searchingMessages) setRecoveryErrors(current => new Map(current).set(id, failure));
+          else if (reader.current === origin) setError(failure);
+          if (interruptsBatch(cause)) {
             // A lost response may have committed. Keep its intent key and
             // reconcile once before allowing another batch.
             refreshAfterBatch.current = true;
-            if (reader.current === origin) setError({
+            if (index + 1 < ids.length && reader.current) setError({
               ...failure, message: t(strings.archiveDrawer.batchInterrupted, { reason: failure.message }),
             });
             break;
           }
-          if (action !== "reopen" && orphansOnly && !searchingMessages) setRecoveryErrors(current => new Map(current).set(id, failure));
-          else if (reader.current === origin) setError(failure);
           continue;
         }
         changed = true;
-        if (result) onReopened(result);
+        if (result) {
+          if (result.new_session_id === id) attached++;
+          else opened++;
+          const background = action === "recover" && (ids.length > 1 || !reader.current);
+          if (background && onBackgroundResume) onBackgroundResume(result);
+          else onReopened(result);
+        }
         if (action === "reopen") {
           closing = reader.current === origin;
           break;
@@ -561,6 +579,9 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
       const refresh = changed || refreshAfterBatch.current;
       refreshAfterBatch.current = false;
       if (refresh && !closing) void reader.current?.refresh();
+      if (action === "recover" && (ids.length > 1 || !reader.current)) {
+        setSummary({ attached, opened, failed, skipped: ids.length - attached - opened - failed });
+      }
       setProgress(null);
       setReopeningId(null);
     }
@@ -570,10 +591,17 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
   const dismissOne = (id: string) => runRecovery("dismiss", [id]);
   const canResume = (row: ArchivedSession) => row.restore_state === "reopenable" && !row.live_session_id;
   const recoveryIds = orphanRows.filter(canResume).map(row => row.id);
-  const batchStatus = progress && (
+  const batchStatus = summary ? (
     <Cluster gap="xs">
+      <Text role="status" textStyle="label">{t(strings.archiveDrawer.resumeSummary, summary)}</Text>
+      <Button variant="ghost" onClick={() => setSummary(null)}>{t(strings.archiveDrawer.hideSummary)}</Button>
+    </Cluster>
+  ) : progress && (
+    <Cluster gap="xs">
+      <progress className="w-16 accent-current" aria-hidden value={progress.total === 1 ? undefined : progress.current - 1} max={progress.total} />
       <Text role="status" textStyle="label">
         {t(progress.action === "recover" ? strings.archiveDrawer.resumeProgress : strings.archiveDrawer.dismissProgress, { current: progress.current, total: progress.total })}
+        <span className="inline-block max-w-40 truncate align-bottom ms-1">{archive.find(row => row.id === reopeningId)?.pane_name}</span>
       </Text>
       {progress.current < progress.total && (
         <Button variant="secondary" disabled={progress.stopping} data-testid="archive-stop-batch" onClick={() => {
@@ -804,7 +832,7 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
       {searchMode === "text" && timeRange !== "any" && (
         <Text role="note" data-testid="archive-source-time-note" textStyle="caption" tone="muted">{t(strings.archiveDrawer.nativeTimeFilterNotice)}</Text>
       )}
-      {batchStatus}
+      {open && batchStatus}
       {eligibilityNotice}
       {error && <ErrorBanner error={error} onDismiss={() => setError(null)} />}
       {continuityWarning && <Text role="status" data-testid="archive-continuity-warning" textStyle="body">{continuityWarning}</Text>}
@@ -813,6 +841,11 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
 
   return (
     <>
+      {!open && batchStatus && (
+        <div className="fixed bottom-4 start-1/2 z-wc-toast w-max max-w-[95vw] -translate-x-1/2 rounded-xl border border-wc-default bg-wc-panel px-4 py-3 shadow-xl">
+          {batchStatus}
+        </div>
+      )}
       <FullPageDrawer
         avoidKeyboard
         initialFocusRef={isMobile ? titleRef : searchRef}
@@ -854,7 +887,7 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
         testId="archive-drawer"
         subheader={!isMobile ? undefined : mobileReader ? (batchStatus || eligibilityNotice || error) && (
           <Stack inset="sm" align="start">
-            {batchStatus}
+            {open && batchStatus}
             {eligibilityNotice}
             {error && <ErrorBanner error={error} onDismiss={() => setError(null)} />}
           </Stack>

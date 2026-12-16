@@ -223,6 +223,8 @@ export const strings = {
     hideDetails: "archiveDrawer.hideDetails",
     resumeBatchTitle: "archiveDrawer.resumeBatchTitle",
     resumeBatchBody: "archiveDrawer.resumeBatchBody",
+    resumeSummary: "archiveDrawer.resumeSummary",
+    hideSummary: "archiveDrawer.hideSummary",
     resumeProgress: "archiveDrawer.resumeProgress",
     dismissProgress: "archiveDrawer.dismissProgress",
     batchInterrupted: "archiveDrawer.batchInterrupted",
@@ -827,7 +829,6 @@ export const strings = {
     connectionRemoveFailed: "integrationsPanel.connectionRemoveFailed",
     connectionRemoveConfirm: "integrationsPanel.connectionRemoveConfirm",
     dismissRecommendation: "integrationsPanel.dismissRecommendation",
-    staleCommercialContext: "integrationsPanel.staleCommercialContext",
   },
   keyComboPicker: {
     closeAriaLabel: "keyComboPicker.closeAriaLabel",
@@ -838,6 +839,9 @@ export const strings = {
     triggerTitle: "keyComboPicker.triggerTitle",
   },
   launcher: {
+    reviewPaidSession: "launcher.reviewPaidSession",
+    cancelPaidSession: "launcher.cancelPaidSession",
+    startPaidSession: "launcher.startPaidSession",
     usageLoading: "launcher.usageLoading",
     usageStale: "launcher.usageStale",
     usageNoReading: "launcher.usageNoReading",
@@ -2717,6 +2721,7 @@ export const strings = {
       targets: "workspaceTargetPicker.empty.targets",
     },
     targetGuide: "workspaceTargetPicker.targetGuide",
+    browserShareGuide: "workspaceTargetPicker.browserShareGuide",
     emptyState: {
       errorTitle: "workspaceTargetPicker.emptyState.errorTitle",
       loadingTitle: "workspaceTargetPicker.emptyState.loadingTitle",
@@ -2875,6 +2880,7 @@ export const strings = {
     androidEmulatorNotReady: "workspaceTargetError.androidEmulatorNotReady",
     controlNotConfirmed: "workspaceTargetError.controlNotConfirmed",
     agentHandoffNotConfirmed: "workspaceTargetError.agentHandoffNotConfirmed",
+    browserNeedsTurn: "workspaceTargetError.browserNeedsTurn",
     browserOpenSiteBeforeSharing: "workspaceTargetError.browserOpenSiteBeforeSharing",
     conversationNoActiveRun: "workspaceTargetError.conversationNoActiveRun",
     browserCouldNotOpenAddress: "workspaceTargetError.browserCouldNotOpenAddress",

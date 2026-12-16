@@ -33,6 +33,15 @@ export default function App() {
   // the query afterward so a refresh does not reopen the inbox.
   const requestApprovalsOpen = useApprovalsStore((state) => state.requestOpen);
   const requestFilePreview = useFilePreviewDeepLinkStore((state) => state.request);
+  const setSettingsModalOpen = useWorkspaceStore((state) => state.setSettingsModalOpen);
+  const setSettingsInitialTab = useWorkspaceStore((state) => state.setSettingsInitialTab);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!new URLSearchParams(window.location.search).has("google_oauth")) return;
+    setSettingsInitialTab("integrations");
+    setSettingsModalOpen(true);
+  }, [setSettingsModalOpen, setSettingsInitialTab]);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const link = parseApprovalsDeepLink(window.location.search);
@@ -142,7 +151,6 @@ export default function App() {
       {install.guide}
       {/* Keep the installed app's edge sample independent of sheets and header layout. */}
       <div className="wc-ios-status-sample" aria-hidden="true" />
-      <div className="wc-ios-tint-edge wc-ios-tint-edge-bottom" aria-hidden="true" />
 
       {/* Always render workspace — even during initial load or error */}
       <Suspense fallback={<LaunchScreen />}>

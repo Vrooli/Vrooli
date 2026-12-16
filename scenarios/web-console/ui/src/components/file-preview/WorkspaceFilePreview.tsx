@@ -1,3 +1,4 @@
+import { CommandActions } from "../CommandActions";
 import { ResizeHandle } from "@vrooli/react-component-library/ResizeHandle/1";
 import { useResizablePanel } from "@vrooli/react-component-library/useResizablePanel/1";
 import { useTranslation } from "react-i18next";
@@ -29,6 +30,7 @@ interface WorkspaceFilePreviewProps {
   onRestore: () => void;
   onClose: () => void;
   onHandoff?: (sessionId: string, path: string) => void;
+  onRunCommand?: (sessionId: string, command: string) => void;
   onRun?: (sessionId: string, path: string, text: string) => void;
   recentFiles?: RecentFilePreview[];
   onOpenRecent?: (sessionId: string, path: string) => void;
@@ -48,6 +50,7 @@ export default function WorkspaceFilePreview({
   onRestore,
   onClose,
   onHandoff,
+  onRunCommand,
   onRun,
   recentFiles,
   onOpenRecent,
@@ -178,7 +181,7 @@ export default function WorkspaceFilePreview({
     onBlurCapture: (event: FocusEvent<HTMLDivElement>) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) { handoff.dispatch({ type: "focus", focused: false }); event.currentTarget.dataset.surfaceFocused = "false"; } },
   };
 
-  if (mobile) return <div ref={surfaceRootRef} {...surfaceContractAttributes} {...surfaceFocusHandlers} className="contents"><FileViewer {...viewerProps} /></div>;
+  if (mobile) return <div ref={surfaceRootRef} {...surfaceContractAttributes} {...surfaceFocusHandlers} className="contents"><CommandActions sessionId={request.sessionId} onRun={onRunCommand}><FileViewer {...viewerProps} /></CommandActions></div>;
 
   return (
     <div ref={surfaceRootRef} {...surfaceContractAttributes} {...surfaceFocusHandlers} className="contents">
@@ -186,7 +189,7 @@ export default function WorkspaceFilePreview({
         className={focusMode ? "absolute inset-0 z-wc-chrome-raised" : "relative h-full shrink-0"}
         style={focusMode ? undefined : resize.panelProps.style}>
         {!focusMode && <ResizeHandle separatorProps={resize.separatorProps} testId="file-preview-resize" />}
-        <FileViewer {...viewerProps} presentation="dock" focusMode={focusMode} />
+        <CommandActions sessionId={request.sessionId} onRun={onRunCommand}><FileViewer {...viewerProps} presentation="dock" focusMode={focusMode} /></CommandActions>
       </div>
     </div>
   );

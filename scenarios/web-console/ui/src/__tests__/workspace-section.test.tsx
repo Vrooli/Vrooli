@@ -12,8 +12,6 @@ const mockStoreState: Record<string, unknown> = {
   setToolbarControlEnabled: vi.fn(),
   keepScreenAwake: true,
   setKeepScreenAwake: vi.fn(),
-  adaptiveChrome: true,
-  setAdaptiveChrome: vi.fn(),
   touchScrollSensitivity: 1,
   wheelScrollSensitivity: 1,
   setTouchScrollSensitivity: vi.fn(),
@@ -110,7 +108,7 @@ describe("WorkspaceSection", () => {
     render(<WorkspaceSection />);
     fireEvent.click(screen.getByTestId("toolbar-preset-dense"));
     fireEvent.click(screen.getByTestId("toolbar-preset-balanced"));
-    fireEvent.click(screen.getByTestId("adaptive-chrome-toggle"));
+    expect(screen.queryByTestId("adaptive-chrome-toggle")).toBeNull();
     fireEvent.click(screen.getByTestId("keep-screen-awake-toggle"));
     const touch = screen.getByLabelText("Touch scroll sensitivity");
     fireEvent.change(touch, { target: { value: "1.5" } });
@@ -122,7 +120,6 @@ describe("WorkspaceSection", () => {
     fireEvent.change(deviceInput, { target: { value: "phone" } });
 
     expect(mockStoreState.setToolbarPreset).toHaveBeenCalledWith("balanced");
-    expect(mockStoreState.setAdaptiveChrome).toHaveBeenCalledWith(false);
     expect(mockStoreState.setTouchScrollSensitivity).toHaveBeenCalledWith(1.5);
     expect(mockStoreState.setWheelScrollSensitivity).toHaveBeenCalledWith(2);
   });

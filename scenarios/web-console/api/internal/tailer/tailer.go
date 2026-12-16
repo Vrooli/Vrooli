@@ -167,6 +167,7 @@ type Engine struct {
 	mu        sync.Mutex
 	scanMu    sync.Mutex
 	watchers  map[string]*watcher
+	released  map[string]bool // guarded by mu, scoped to the current scan
 	decodeMu  sync.Mutex
 }
 
@@ -256,19 +257,33 @@ func (e *Engine) ReleaseSession(id string) {
 	if e == nil || id == "" {
 		return
 	}
-	e.scanMu.Lock()
-	defer e.scanMu.Unlock()
+	// One-shot scans can hold pending dispatch batches outside the reader.
+	// Live readers commit independently. Don't wait for unrelated transcripts
+	// to finish replaying before allowing this session to recover.
+	if e.oneShotPerFile {
+		e.scanMu.Lock()
+		defer e.scanMu.Unlock()
+	}
+	e.mu.Lock()
+	if e.released != nil {
+		e.released[id] = true
+	}
+	e.mu.Unlock()
 	e.stopReaders(func(_ string, ref FileRef) bool { return ref.SessionID == id })
 }
 
-// Caller holds scanMu. Wait outside mu so exiting readers can unregister.
+// Keep draining readers visible until they unregister. Concurrent releases
+// and scans must wait for the same reader before reusing its checkpoint.
 func (e *Engine) stopReaders(shouldStop func(string, FileRef) bool) {
 	var stopped []*watcher
 	e.mu.Lock()
 	for key, current := range e.watchers {
 		if shouldStop(key, current.ref) {
-			delete(e.watchers, key)
-			close(current.stopCh)
+			select {
+			case <-current.stopCh:
+			default:
+				close(current.stopCh)
+			}
 			stopped = append(stopped, current)
 		}
 	}
@@ -291,6 +306,16 @@ func (e *Engine) Scan(ctx context.Context) {
 		return
 	default:
 	}
+	// Release can race discovery or a slow first read. Fence stale entries
+	// from this snapshot only. A later scan can discover a new owner.
+	e.mu.Lock()
+	e.released = make(map[string]bool)
+	e.mu.Unlock()
+	defer func() {
+		e.mu.Lock()
+		e.released = nil
+		e.mu.Unlock()
+	}()
 	files, err := e.source.DiscoverFiles(ctx)
 	if err != nil {
 		e.printf("discover files: %v", err)
@@ -353,6 +378,10 @@ func (e *Engine) Scan(ctx context.Context) {
 			}
 		}
 		e.mu.Lock()
+		if e.released[ref.SessionID] {
+			e.mu.Unlock()
+			continue
+		}
 		current, known := e.watchers[key]
 		if !known {
 			current = &watcher{ref: ref, refresh: make(chan chan struct{}), done: make(chan struct{}), stopCh: make(chan struct{})}

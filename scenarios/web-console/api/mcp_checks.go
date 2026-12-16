@@ -33,6 +33,7 @@ func (s *Server) mcpChecksHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body []byte
+	var requested string
 	if r.Method == http.MethodPost {
 		var in struct {
 			ID string `json:"id"`
@@ -50,6 +51,7 @@ func (s *Server) mcpChecksHandler(w http.ResponseWriter, r *http.Request) {
 			invalid()
 			return
 		}
+		requested = in.ID
 		body, _ = json.Marshal(in)
 	}
 	req, err := http.NewRequestWithContext(r.Context(), r.Method, strings.TrimRight(s.integrationHubURL, "/")+"/api/v1/integrations/mcp-checks", bytes.NewReader(body))
@@ -75,14 +77,22 @@ func (s *Server) mcpChecksHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	const maxBody = 64 << 10
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
-	var rows []mcpcatalog.PublicHealth
-	if err != nil || len(raw) > maxBody || json.Unmarshal(raw, &rows) != nil || len(rows) == 0 {
+	if err != nil || len(raw) > maxBody {
+		unavailable()
+		return
+	}
+	rows, valid := decodeMCPHealth(raw, requested)
+	if !valid {
 		unavailable()
 		return
 	}
 	projected, ok := projectMCPChecks(catalog, rows, time.Now())
 	if !ok {
 		unavailable()
+		return
+	}
+	if r.Method == http.MethodGet {
+		writeJSON(w, http.StatusOK, mcpcatalog.PublicHealthSnapshot{SchemaVersion: 1, Total: len(projected), Rows: projected})
 		return
 	}
 	writeJSON(w, http.StatusOK, projected)
@@ -143,4 +153,27 @@ func projectMCPServer(server mcpcatalog.Server, row mcpcatalog.PublicHealth, now
 		return item, false
 	}
 	return item, true
+}
+
+// Older Hubs returned bare lists on GET. Project them through the local
+// catalog so missing entries remain visibly unavailable. A declared snapshot
+// must match its own count before it can contribute any evidence.
+func decodeMCPHealth(raw []byte, requested string) ([]mcpcatalog.PublicHealth, bool) {
+	var rows []mcpcatalog.PublicHealth
+	if json.Unmarshal(raw, &rows) != nil {
+		var snapshot mcpcatalog.PublicHealthSnapshot
+		if requested != "" || json.Unmarshal(raw, &snapshot) != nil || snapshot.SchemaVersion != 1 || snapshot.Total != len(snapshot.Rows) {
+			return nil, false
+		}
+		rows = snapshot.Rows
+	}
+	if requested != "" {
+		for _, row := range rows {
+			if row.ID == requested {
+				return rows, true
+			}
+		}
+		return nil, false
+	}
+	return rows, len(rows) > 0
 }

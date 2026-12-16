@@ -10,6 +10,7 @@ export default scenarioViteConfig([react(), stringsCodegen(), fileViewer(), laun
   optimizeDeps: { exclude: ["@vrooli/file-viewer"] },
   resolve: resolveWorkspaceProtos({
     alias: mode === "test" ? {
+      "@vrooli/api-base/hosted-account": fileURLToPath(new URL("../../../packages/api-base/src/client/hosted-account.ts", import.meta.url)),
       "@vrooli/audio-capture-browser": fileURLToPath(new URL("../../../packages/audio-capture-browser/src/index.ts", import.meta.url)),
     } : {},
   }),

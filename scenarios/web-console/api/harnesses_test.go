@@ -143,7 +143,7 @@ func TestSixthHarnessReachesTheLauncherFromItsResourceDirectory(t *testing.T) {
 	if choices.PolicyStatus != "ready" || choices.ModelFlag != "--model" || len(choices.Choices) != 1 {
 		t.Fatalf("no model choices: %+v", choices)
 	}
-	if got := choices.Choices[0]; got.ContextWindowTokens != 0 || got.ContextWindowSource != "" || !slices.Equal(got.ContextLimitTokens, []int64{1000000, 300000}) {
+	if got := choices.Choices[0]; got.ContextWindowTokens != 0 || got.ContextWindowSource != "" || !slices.Equal(got.ContextLimitTokens, []int64{1000000, 900000, 800000, 700000, 600000, 500000, 400000, 300000}) {
 		t.Fatalf("limits: %+v", got)
 	}
 	launch, err := (&Server{}).composeAgentLaunch(t.Context(), sessionsH.AgentLaunch{AgentID: "six", Model: "six-1", ContextLimitTokens: 300000}, "six", "local")

@@ -179,6 +179,12 @@ var catalog = map[string]Definition{
 		Message:  "The target is not in a state that allows this action",
 		Recovery: "Refresh the target state before trying again",
 	},
+	"browser_handoff_requires_turn": {
+		Status:   http.StatusForbidden,
+		Category: apihttp.FailureCategoryAuthorization,
+		Message:  "This conversation needs an authorized turn to control the browser",
+		Recovery: "Ask the agent to use this browser and share it while the turn is active",
+	},
 	"browser_handoff_requires_origin": {
 		Status:   http.StatusUnprocessableEntity,
 		Category: apihttp.FailureCategoryValidation,

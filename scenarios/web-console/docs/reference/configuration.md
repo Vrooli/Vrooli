@@ -130,17 +130,41 @@ UI configuration is centralized in [CODE: ui/src/consts/config.ts]. These are co
 
 ## Launcher Shortcuts
 
-The **New session** drawer asks in this order: which machine (in the header),
-which session type (Agent, Shell or Group), the settings for that type, then
-launch. The approved target is
-[`docs/mockups/launch-drawer-20261030`](../mockups/launch-drawer-20261030/README.md).
-Agent shows a rail of cards for coding agents the selected machine reports as
-ready or unknown, the settings panel for the selected harness, and a footer with a
-one-line summary. A harness is always selected: the last launched among those
-shown, else the first. Shell shows a command field and the profile's commands that
-belong to no agent; agent settings do not apply there, so a typed `claude` runs
-without the drawer's limit, and the panel says so. Group holds the group picker.
-On a desktop the settings sit beside the choice, off the same data. **Manage agents**
+The **New session** page (Horizon) shows the session type, project and, for
+agent sessions, the coding agent and model. **Options** and the launch action
+stay at the bottom. The earlier drawer mockup is historical.
+
+This browser remembers the session type and each machine's project path and
+agent. If the agent is no longer selectable, Horizon tries the most recently
+launched available agent and then the first available agent. Backend and
+expiration settings are separate for each machine, session type and agent.
+Shell commands are cleared on close.
+
+The machine control opens the target list. Link starts fleet pairing and Manage
+opens the fleet. Closing the fleet refreshes the available targets.
+
+The source control and model drawer use the same list of launch routes.
+A source filters the list until you confirm a model. Vrooli plans opens
+Account. Saving a key or signing in does not by itself enable an agent route.
+Only the harness catalog and eligible account offers supply those routes.
+
+**Project** sets the working directory. Browse visible folders in the local
+home directory, then choose **Use this folder**. A remote target offers its
+own recent folders and manual paths. A default folder clears the override.
+
+**Use model** confirms the model and provider for this machine and agent.
+Each model and provider pair remembers its own tuning. The slider sets a
+history compaction threshold within the model's window. Only offered points
+are valid. The launcher offers 100K increments up to 1M and retains 150K.
+It uses connected buttons for up to three thresholds and a slider for more.
+Local Codex subscription models can also offer reasoning levels
+from the matching entry in the installation's models_cache.json. Missing
+capabilities hide the controls. The server checks both settings again at launch.
+
+Shell runs the entered command without agent settings. Group creates a named sidebar group.
+Add sessions individually or load a template. Sessions wait by default.
+Only sessions marked **Start now** launch at creation. Each session inherits
+the selected machine unless the template supplies its own target. **Manage agents**
 holds missing and unsupported agents, order, visibility, and each harness's page.
 Facts come from different owners:
 

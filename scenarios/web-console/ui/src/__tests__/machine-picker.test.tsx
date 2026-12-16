@@ -144,7 +144,10 @@ describe("MachinePicker", () => {
     expect(list.contains(link)).toBe(false);
 
     fireEvent.click(link);
-    expect(onOpenMachines).toHaveBeenCalledOnce();
+    expect(onOpenMachines).toHaveBeenCalledWith("link");
+    fireEvent.click(screen.getByTestId("launcher-machine-picker"));
+    fireEvent.click(screen.getByTestId("launcher-machine-manage"));
+    expect(onOpenMachines).toHaveBeenLastCalledWith("manage");
   });
 
   it("renders no link action when the caller cannot open the machines surface", () => {

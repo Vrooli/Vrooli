@@ -61,6 +61,7 @@ interface WorkspaceTargetPickerProps {
   error?: string;
   onClose: () => void;
   onSelect: (target: WorkspaceTargetSummary) => void;
+  shareLabel?: string;
   onNewBrowser: () => void;
   onBrowseBrowserProfiles?: () => void;
   browserProfileSetup?: {
@@ -92,7 +93,7 @@ interface WorkspaceTargetPickerProps {
 }
 
 export function WorkspaceTargetPicker({
-  open, returnFocusRef, targets, selected, busy, loading, onRefresh, error, onClose, onSelect, onNewBrowser, onBrowseEmulators, onBrowsePhysical, emulatorSetup, physicalSetup,
+  open, returnFocusRef, targets, selected, busy, loading, onRefresh, error, onClose, onSelect, shareLabel, onNewBrowser, onBrowseEmulators, onBrowsePhysical, emulatorSetup, physicalSetup,
   onBrowseMachines, machineSetup, onBrowseBrowserProfiles, browserProfileSetup,
 }: WorkspaceTargetPickerProps) {
   const { t: translateRaw } = useTranslation();
@@ -253,7 +254,7 @@ export function WorkspaceTargetPicker({
       ) : (
         <div ref={screen} tabIndex={-1}>
           <p className="border-b border-wc-default px-4 py-3 text-sm leading-5 text-wc-text-secondary">
-            {t("workspaceTargetPicker.targetGuide")}
+            {shareLabel ? t("workspaceTargetPicker.browserShareGuide", { action: shareLabel }) : t("workspaceTargetPicker.targetGuide")}
           </p>
           {loading && <p role="status" className="flex items-center gap-2 px-4 py-3 text-sm text-wc-text-secondary">
             <Loader2 className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />

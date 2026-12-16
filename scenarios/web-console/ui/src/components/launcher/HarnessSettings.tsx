@@ -1,3 +1,4 @@
+import { routeKindLabel, routeLimitDisclosure, priceSummary } from "./modelFacts";
 import { distributionPolicy } from "../../lib/distribution";
 /**
  * The settings panel for the selected harness. Rows appear only when that
@@ -6,7 +7,7 @@ import { distributionPolicy } from "../../lib/distribution";
  * usage mode's lowering shows in the model row.
  */
 import { BackupApproval } from "../CodingBackup";
-import { useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Card } from "@vrooli/react-component-library/Card/1";
 import { Progress } from "@vrooli/react-component-library/Progress/1";
 import { Switch } from "@vrooli/react-component-library/Switch/1";
@@ -26,7 +27,6 @@ import { slugify } from "../../lib/slugify";
 import { LANDING_PAGE_URL } from "../../shared/upgradeDestination";
 import type { AgentCard } from "./agentGrid";
 import { FOCUS_RING } from "./controls";
-import ModelPicker from "./ModelPicker";
 import type { AgentActionRun } from "./useAgentUpdates";
 import type { BillingAccountController } from "./useBillingAccount";
 import type { Harness } from "./useHarnesses";
@@ -36,41 +36,10 @@ const LOWERED_VALUE = "__launcher_lowered__";
 const HINT = "text-xs leading-[18px] text-wc-text-muted";
 const FIELD_GRID = "grid grid-cols-[4.75rem_minmax(0,1fr)] items-center gap-x-2";
 
-function routeKindLabel(kind: RouteKind, t: TFunction): string {
-  switch (kind) {
-    case RouteKind.LOCAL: return t(strings.terminalLauncher.routeKindLocal);
-    case RouteKind.OWN_KEY: return t(strings.terminalLauncher.routeKindOwnKey);
-    case RouteKind.VROOLI_CREDITS: return t(strings.terminalLauncher.routeKindCredits);
-    case RouteKind.HOSTED: return t(strings.terminalLauncher.routeKindHosted);
-    default: return t(strings.terminalLauncher.routeKindUnknown);
-  }
-}
-
-function routeLimitDisclosure(choice: RoleModelChoice, t: TFunction, locale?: string): string {
-  const limit = choice.applicableLimit;
-  if (limit?.kind === LimitKind.NO_MONETARY_SPEND) return t(strings.terminalLauncher.routeLimitNoSpend);
-  if (limit?.kind === LimitKind.SELECTABLE_CREDITS_CAP) {
-    const maximum = new Intl.NumberFormat(locale).format(limit.maxValue);
-    return t(strings.terminalLauncher.routeLimitCreditsCap, { maximum });
-  }
-  if (limit?.kind === LimitKind.OWNER_ENFORCED_VALUE) {
-    return t(strings.terminalLauncher.routeLimitOwnerValue, { maximum: new Intl.NumberFormat(locale).format(limit.maxValue), unit: limit.unit });
-  }
-  if (choice.routeKind === RouteKind.HOSTED) return t(strings.terminalLauncher.routeLimitQuotaUnknown);
-  return t(strings.terminalLauncher.routeLimitNotReported);
-}
-
 function economicsDisclosure(choice: RoleModelChoice, t: TFunction, locale?: string): ReactNode {
   const economics = choice.economics;
   if (!economics) return <p className="m-0">{t(strings.terminalLauncher.modelEconomicsUnknown)}</p>;
-  const number = (value: number) => new Intl.NumberFormat(locale, { minimumFractionDigits: value < 0.1 ? 3 : 2, maximumFractionDigits: 4 }).format(value);
-  const lines: string[] = [];
-  if (economics.inputPricePerMillionUsd > 0 || economics.outputPricePerMillionUsd > 0) {
-    lines.push(t(strings.terminalLauncher.modelPrice, { input: number(economics.inputPricePerMillionUsd), output: number(economics.outputPricePerMillionUsd) }));
-  }
-  if (economics.subscriptionAllowanceFactor > 0) {
-    lines.push(t(strings.terminalLauncher.modelAllowance, { factor: number(economics.subscriptionAllowanceFactor), unit: economics.subscriptionAllowanceUnit || "plan usage" }));
-  }
+  const lines = economicsFacts(choice, t, locale);
   if (economics.qualityStatus) lines.push(t(strings.terminalLauncher.modelQuality, { status: economics.qualityStatus }));
   if (lines.length === 0) lines.push(t(strings.terminalLauncher.modelEconomicsUnknown));
   const observedAt = economics.priceObservedAt || economics.subscriptionAllowanceObservedAt || economics.qualityObservedAt;
@@ -89,17 +58,18 @@ function economicsDisclosure(choice: RoleModelChoice, t: TFunction, locale?: str
   </div>;
 }
 
-function choiceEconomicsSummary(choice: RoleModelChoice, t: TFunction, locale?: string): string {
+function economicsFacts(choice: RoleModelChoice, t: TFunction, locale?: string): string[] {
   const economics = choice.economics;
-  const number = (value: number) => new Intl.NumberFormat(locale, { minimumFractionDigits: value < 0.1 ? 3 : 2, maximumFractionDigits: 4 }).format(value);
   const facts: string[] = [];
-  if (economics && (economics.inputPricePerMillionUsd > 0 || economics.outputPricePerMillionUsd > 0)) {
-    facts.push(t(strings.terminalLauncher.modelPrice, { input: number(economics.inputPricePerMillionUsd), output: number(economics.outputPricePerMillionUsd) }));
+  const price = priceSummary(choice, locale);
+  if (price) facts.push(t(strings.terminalLauncher.modelPrice, { price }));
+  if (economics && economics.subscriptionAllowanceFactor > 0) {
+    facts.push(t(strings.terminalLauncher.modelAllowance, {
+      factor: new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(economics.subscriptionAllowanceFactor),
+      unit: economics.subscriptionAllowanceUnit || t(strings.terminalLauncher.modelPickerPlanUsage),
+    }));
   }
-  if (economics?.subscriptionAllowanceFactor && economics.subscriptionAllowanceFactor > 0) {
-    facts.push(t(strings.terminalLauncher.modelAllowance, { factor: number(economics.subscriptionAllowanceFactor), unit: economics.subscriptionAllowanceUnit || "plan usage" }));
-  }
-  return facts.join(" · ") || t(strings.terminalLauncher.modelEconomicsUnknown);
+  return facts;
 }
 
 function Row({ children, testId }: { children: ReactNode; testId?: string }) {
@@ -120,7 +90,7 @@ const Value = ({ children, testId }: { children: ReactNode; testId?: string }) =
   <span data-testid={testId} className="block min-h-11 truncate text-end text-[13px] leading-[44px] text-wc-text-muted">{children}</span>
 );
 
-function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPower, onFullPower, onOpenDetail, refresh }: {
+function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPower, onFullPower, onOpenDetail, onBrowseModel, refresh }: {
   refresh: CatalogRefresh;
   card: AgentCard;
   model: ModelPolicyController;
@@ -129,6 +99,7 @@ function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPow
   saveAgent?: UsageModeAgent;
   fullPower: boolean;
   onFullPower: (on: boolean) => void;
+  onBrowseModel: () => void;
   onOpenDetail: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -196,13 +167,6 @@ function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPow
   const offerFullPower = !explicitChoice && !model.literal && saveAgent?.model && saveAgent.fullPowerArgs;
   const refreshRun = refresh.run;
   const refreshing = refreshRun?.phase === "running";
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const pickerTriggerRef = useRef<HTMLButtonElement>(null);
-  const chooseFromPicker = (choice: RoleModelChoice) => {
-    model.choose(defaultChoice && roleChoiceKey(defaultChoice) === roleChoiceKey(choice) && !saveAgent?.model ? null : roleChoiceKey(choice));
-    setPickerOpen(false);
-  };
-
   return (
     <>
       {stale && !model.loading && (
@@ -238,9 +202,9 @@ function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPow
               <div className="min-w-0">
                 <p className="m-0 text-[11px] font-semibold uppercase tracking-wide text-wc-text-muted">{t(strings.terminalLauncher.modelChoice)}</p>
                 <p className="m-0 truncate text-sm font-semibold text-wc-text-primary">{selected?.displayName ?? t(strings.terminalLauncher.modelDefault)}</p>
-                <p className="m-0 truncate text-xs text-wc-text-muted">{selected ? `${selected.sourceLabel || selected.source} · ${choiceEconomicsSummary(selected, t, i18n.resolvedLanguage)}` : t(strings.terminalLauncher.modelEconomicsUnknown)}</p>
+                <p className="m-0 truncate text-xs text-wc-text-muted">{selected ? `${selected.sourceLabel || selected.source} · ${economicsFacts(selected, t, i18n.resolvedLanguage).join(" · ") || routeLimitDisclosure(selected, t, i18n.resolvedLanguage)}` : t(strings.terminalLauncher.modelEconomicsUnknown)}</p>
               </div>
-              <button ref={pickerTriggerRef} type="button" data-testid="launcher-model-browse" aria-haspopup="dialog" onClick={() => { setPickerOpen(true); }}
+              <button type="button" data-testid="launcher-model-browse" aria-haspopup="dialog" onClick={onBrowseModel}
                 className={cn("min-h-10 shrink-0 rounded-[var(--radius-control)] bg-wc-accent px-3 text-xs font-semibold text-wc-on-accent shadow-sm", FOCUS_RING)}>
                 {t(strings.terminalLauncher.modelPickerBrowse)}
               </button>
@@ -273,7 +237,6 @@ function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPow
           </button>
         )}
       </Row>
-      <ModelPicker open={pickerOpen} onClose={() => { setPickerOpen(false); }} choices={choices} selected={selected} stale={stale} onSelect={chooseFromPicker} returnFocusRef={pickerTriggerRef} />
     </>
   );
 }
@@ -401,13 +364,19 @@ function BillingRow({ billing, harness, model, creditLimit, onBackup }: { billin
         {billing.accountsLoading ? <Value testId="launcher-business-account-loading">{t(strings.terminalLauncher.billingLoading)}</Value>
           : usable ? (
             <Select aria-label={label} data-testid="launcher-business-account" value={billing.accountId}
-              options={billing.accounts.map((account) => ({ value: account.id, label: account.display_name }))} onValueChange={billing.setAccountId} />
+              options={[
+                ...(!billing.accountId ? [{ value: "", label: t("launcher.chooseBillingAccount", "Choose an account"), disabled: true }] : []),
+                ...billing.accounts.map((account) => ({ value: account.id, label: account.display_name })),
+              ]} onValueChange={billing.setAccountId} />
           ) : null}
       </Field>
       <Field label="Session spending cap">
         {creditLimit?.kind === LimitKind.SELECTABLE_CREDITS_CAP && creditLimit.options.length > 0 ? (
           <Select aria-label="Session spending cap" value={String(billing.maxCredits)}
-            options={creditLimit.options.map((value) => ({ value: String(value), label: `${credits(value)} credits` }))}
+            options={[
+              ...(billing.invalidCap ? [{ value: String(billing.maxCredits), label: t("launcher.chooseCap", "Choose a new cap"), disabled: true }] : []),
+              ...creditLimit.options.map((value) => ({ value: String(value), label: `${credits(value)} credits` })),
+            ]}
             onValueChange={(value) => { billing.setMaxCredits(Number(value)); }} />
         ) : <Value testId="launcher-credit-limit-unknown">{t(strings.terminalLauncher.routeLimitNotReported)}</Value>}
       </Field>
@@ -421,7 +390,7 @@ function BillingRow({ billing, harness, model, creditLimit, onBackup }: { billin
           </a>}
         </span>
       )}
-      {usable && (billing.usageLoading
+      {usable && billing.accountId && (billing.usageLoading
         ? <span role="status" data-testid="launcher-business-account-usage-loading" className={HINT}>{t(strings.terminalLauncher.billingUsageLoading)}</span>
         : billing.usageFailed || !billing.usage
           ? <span role="alert" data-testid="launcher-business-account-usage-error" className="text-xs text-wc-error-text">{t(strings.terminalLauncher.billingUsageUnavailable)}</span>
@@ -449,6 +418,8 @@ export interface HarnessSettingsProps {
   effectiveModelName: string | undefined;
   limit: number | null;
   onLimit: (tokens: number | null) => void;
+  stepLimitInput: string;
+  onStepLimitInput: (value: string) => void;
   saveAgent?: UsageModeAgent;
   saveMode?: UsageModeView;
   canControlUsage: boolean;
@@ -459,10 +430,11 @@ export interface HarnessSettingsProps {
   fullPower: boolean;
   onFullPower: (on: boolean) => void;
   billing: BillingAccountController;
+  onBrowseModel: () => void;
   onOpenDetail: () => void;
 }
 
-export function HarnessSettings({ onShortcut, card, harness, harnessKnown, model, effectiveChoice, effectiveModelName, limit, onLimit, saveAgent, saveMode, canControlUsage, usageBusy, usageError, onStartSave, onEndSave, fullPower, onFullPower, billing, onOpenDetail, refresh }: HarnessSettingsProps) {
+export function HarnessSettings({ onShortcut, card, harness, harnessKnown, model, effectiveChoice, effectiveModelName, limit, onLimit, stepLimitInput, onStepLimitInput, saveAgent, saveMode, canControlUsage, usageBusy, usageError, onStartSave, onEndSave, fullPower, onFullPower, billing, onOpenDetail, onBrowseModel, refresh }: HarnessSettingsProps) {
   const { t } = useTranslation();
   const entries = card.shortcuts ?? [];
   // With no descriptor to ask, the model's own offered limits are the evidence
@@ -484,9 +456,22 @@ export function HarnessSettings({ onShortcut, card, harness, harnessKnown, model
           </Field>
         </Row>
       )}
-      <ModelRows card={card} model={model} effectiveChoice={effectiveChoice} canChoose={!harnessKnown || Boolean(harness?.supportsModelSelection)} saveAgent={saveAgent} fullPower={fullPower} onFullPower={onFullPower} onOpenDetail={onOpenDetail} refresh={refresh} />
+      <ModelRows onBrowseModel={onBrowseModel} card={card} model={model} effectiveChoice={effectiveChoice} canChoose={!harnessKnown || Boolean(harness?.supportsModelSelection)} saveAgent={saveAgent} fullPower={fullPower} onFullPower={onFullPower} onOpenDetail={onOpenDetail} refresh={refresh} />
       {model.usesVrooliCredits && <BillingRow billing={billing} harness={card.agentID} model={effectiveChoice?.model ?? ""} creditLimit={effectiveChoice?.applicableLimit} onBackup={() => { model.choose(null); }} />}
       {showLimit && <CompactRow card={card} choice={effectiveChoice} modelName={effectiveModelName} limit={limit} onLimit={onLimit} saveAgent={fullPower || model.explicitChoice ? undefined : saveAgent} />}
+      {card.agentID === "opencode" && !model.literal && <Row>
+        <details>
+          <summary className="cursor-pointer text-xs font-semibold text-wc-text-muted">{t("launcher.additionalOptions", "Additional options")}</summary>
+          <label className="mt-3 grid gap-1 text-sm">
+            {t("launcher.stepLimit", "Step limit")}
+            <input type="number" min="1" max="2147483647" step="1" inputMode="numeric"
+              className="min-h-11 rounded-lg border border-wc-default bg-wc-surface-input px-3"
+              value={stepLimitInput} onChange={event => { onStepLimitInput(event.target.value); }}
+              placeholder={t("launcher.stepLimitDefault", "No override")} />
+            <span className={HINT}>{t("launcher.stepLimitHelp", "Maximum agent steps. Leave empty to use OpenCode's default.")}</span>
+          </label>
+        </details>
+      </Row>}
       {showSave && saveAgent && <SaveUsageRow card={card} agent={saveAgent} model={model} mode={saveMode} canControl={canControlUsage} busy={usageBusy} error={usageError} onStart={onStartSave} onEnd={onEndSave} />}
     </Card>
   );

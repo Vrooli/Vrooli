@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { completeWebAuthCallback, getAccessToken, getWebAccessToken, signOut, startSignIn } from "./auth";
+import { canStartMachineSignIn, completeWebAuthCallback, getAccessToken, getWebAccessToken, signOut, startSignIn } from "./auth";
 
 const { authRequest } = vi.hoisted(() => ({ authRequest: vi.fn() }));
 vi.mock("@vrooli/react-component-library/AuthClient/1", () => ({
@@ -35,14 +35,15 @@ afterEach(() => {
   sessionStorage.removeItem(AUTH_STATE_KEY);
   sessionStorage.removeItem(AUTH_VERIFIER_KEY);
   sessionStorage.removeItem(AUTH_REDIRECT_KEY);
+  sessionStorage.removeItem("vrooli.web.auth-return");
   sessionStorage.removeItem(ACCESS_TOKEN_KEY);
   authRequest.mockReset();
 });
 
-it("starts a PKCE sign-in and retains only the callback verifier and technical state locally", async () => {
+it("keeps workspace navigation local and restores it after a clean PKCE callback", async () => {
   const assign = vi.fn();
-  const callback = "http://127.0.0.1:3210/?workspace=current";
-  vi.stubGlobal("window", { location: { href: callback, assign } });
+  const callback = "http://127.0.0.1:3210/app";
+  vi.stubGlobal("window", { location: { href: callback + "?workspace=current&session=s1&model=m1&token=private#secret", assign } });
   vi.stubGlobal("crypto", {
     randomUUID: () => "state-1",
     getRandomValues: (bytes: Uint8Array) => bytes.fill(7),
@@ -50,6 +51,7 @@ it("starts a PKCE sign-in and retains only the callback verifier and technical s
   });
   authRequest.mockResolvedValueOnce({ authorization_url: "http://127.0.0.1:15000/auth/login" });
 
+  expect(canStartMachineSignIn()).toBe(true);
   await startSignIn();
 
   expect(assign).toHaveBeenCalledTimes(1);
@@ -66,10 +68,17 @@ it("starts a PKCE sign-in and retains only the callback verifier and technical s
   expect(destination.searchParams.get("state")).toBe(state);
   expect(sessionStorage.getItem(AUTH_REDIRECT_KEY)).toBe(callback);
   expect(authRequest).toHaveBeenCalledWith("/api/v1/auth/subscription/authorization");
+  expect(sessionStorage.getItem("vrooli.web.auth-return")).toBe("workspace=current&session=s1&model=m1");
+  const { replaceState } = stubCallbackWindow("?code=one-use&state=state-1&session=wrong");
+  authRequest.mockResolvedValueOnce({ access_token: "at", expires_at: "2099-01-01T00:00:00Z" });
+  await expect(completeWebAuthCallback()).resolves.toBe(true);
+  expect(replaceState).toHaveBeenCalledWith({}, "WC", "/app?workspace=current&session=s1&model=m1");
+  expect(sessionStorage.getItem("vrooli.web.auth-return")).toBeNull();
 });
 
 it("refuses a hosted callback that LPBS cannot redeem as a loopback app", async () => {
   vi.stubGlobal("window", { location: { href: "https://console.example.test/", assign: vi.fn() } });
+  expect(canStartMachineSignIn()).toBe(false);
   await expect(startSignIn()).rejects.toThrow("requires a local loopback address");
   expect(sessionStorage.getItem(AUTH_STATE_KEY)).toBeNull();
   expect(sessionStorage.getItem(AUTH_VERIFIER_KEY)).toBeNull();
@@ -188,6 +197,28 @@ describe("completeWebAuthCallback", () => {
 });
 
 describe("signOut", () => {
+  it("discards a late callback exchange after disconnect", async () => {
+    sessionStorage.setItem(AUTH_STATE_KEY, "pending");
+    sessionStorage.setItem(AUTH_VERIFIER_KEY, "verifier");
+    sessionStorage.setItem(AUTH_REDIRECT_KEY, "http://127.0.0.1:3210/");
+    stubCallbackWindow("?code=one-use&state=pending");
+    let finish!: (value: unknown) => void;
+    authRequest.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const exchange = completeWebAuthCallback();
+    await signOut();
+    finish({ access_token: "late", expires_at: "2099-01-01T00:00:00Z" });
+    await expect(exchange).resolves.toBe(false);
+    expect(getWebAccessToken()).toBeNull();
+  });
+
+  it("forgets unredeemed sign-in state even when disconnect is offline", async () => {
+    const keys = [AUTH_STATE_KEY, AUTH_VERIFIER_KEY, AUTH_REDIRECT_KEY];
+    keys.forEach(key => sessionStorage.setItem(key, "pending"));
+    authRequest.mockRejectedValueOnce(new Error("offline"));
+    await expect(signOut()).rejects.toThrow("offline");
+    keys.forEach(key => expect(sessionStorage.getItem(key)).toBeNull());
+  });
+
   it("revokes the server session and clears the in-memory token", async () => {
     sessionStorage.setItem(AUTH_STATE_KEY, "state-1");
     sessionStorage.setItem(AUTH_VERIFIER_KEY, "verifier-1");

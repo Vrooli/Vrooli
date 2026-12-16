@@ -1,0 +1,55 @@
+{
+  "kind": "experience-component",
+  "schemaVersion": "1.1.0",
+  "component": {
+    "id": "monetization-account",
+    "title": "Subscription summary",
+    "purpose": "Show the machine subscription and credit balance, including unavailable and delayed readings.",
+    "storyRef": "../../../react-component-library/library/components/MonetizationAccount/versions/2.0.4/story.json"
+  },
+  "states": [
+    { "id": "signed-out", "example": "default", "description": "Local access remains available and the balance is unavailable." },
+    { "id": "connected", "example": "plan-pro", "description": "Plan, renewal and credit details are available." },
+    { "id": "syncing", "example": "pending-sync", "description": "Local activity still needs reconciliation." },
+    { "id": "degraded", "example": "error", "description": "The customer can see a problem with the account reading." },
+    { "id": "long-content", "example": "overflow", "description": "Extended error, status and credit labels remain readable." }
+  ],
+  "elements": [
+    { "id": "account-plan", "role": "status", "description": "Subscription status." },
+    { "id": "account-credits", "role": "region", "description": "Overview containing plan, AI credits and renewal." },
+    { "id": "account-pending-sync", "role": "status", "description": "Usage awaiting synchronization." },
+    { "id": "account-error", "role": "alert", "description": "Account reading failure." }
+  ],
+  "claims": [
+    {
+      "id": "subscription-facts",
+      "type": "element-present",
+      "statement": "Status and the credit overview remain visible across account states.",
+      "tier": "machine",
+      "elements": ["account-plan", "account-credits"],
+      "states": ["signed-out", "connected", "syncing", "degraded", "long-content"]
+    },
+    {
+      "id": "pending-usage",
+      "type": "element-present",
+      "statement": "Pending usage has a separate status.",
+      "tier": "machine",
+      "elements": ["account-pending-sync"],
+      "states": ["syncing"]
+    },
+    {
+      "id": "account-problem",
+      "type": "element-present",
+      "statement": "A failed account reading exposes an alert.",
+      "tier": "machine",
+      "elements": ["account-error"],
+      "states": ["degraded", "long-content"]
+    }
+  ],
+  "bindings": { "elements": {
+    "account-plan": { "testid": "account-status" },
+    "account-credits": { "testid": "account-overview-card" },
+    "account-pending-sync": { "testid": "account-pending-sync" },
+    "account-error": { "testid": "account-error" }
+  } }
+}

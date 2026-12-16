@@ -10,7 +10,7 @@ is lost or recreate it manually.
 There are three continuity modes:
 
 - **Normal restart recovery (automatic).** API restarts but the host and tmux server stay alive. `Recover()` re-attaches to surviving `wc-<id>` tmux sessions, and keeps their status `live`. A disconnected client, failed attach, or unreadable tmux inventory leaves the session available for the watchdog to retry. A missing server or a successful inventory showing no running panes qualifies for crash recovery. A retained pane can still display scrollback after its process exits. Maintenance inventory includes these panes even when automatic recovery skips them.
-- **Crash recovery (one CLI call).** After a host reboot or tmux server loss, the tmux session is gone but its DB row is preserved with `status='awaiting_recovery'`, agent identity (`agent_type`, `agent_session_id`, `cwd`, `last_rollout_path`), and `orphaned_at`. Run `web-console session recover <id>` to spawn a fresh persistent pane, copy the per-session `CODEX_HOME`, carry over the prior conversation history, and submit the resume command. This does not restore an interrupted turn or prove the provider accepted the command; inspect the new pane.
+- **Crash recovery.** After a host reboot or tmux server loss, the tmux session is gone but its DB row is preserved with `status='awaiting_recovery'`, agent identity (`agent_type`, `agent_session_id`, `cwd`, `last_rollout_path`), and `orphaned_at`. Startup attempts up to three replacements at once for newly interrupted persistent UI or legacy agent panes with verified recovery data. It skips business accounts, programmatic sessions, plain shells, archived rows and earlier interruptions. Managed Codex has its own recovery path. For a remaining interruption, run `web-console session recover <id>`. Recovery checks for the original terminal first. A surviving terminal keeps its process and session ID, even if the transcript is unavailable. If inventory or attachment fails, recovery stops. Only a confirmed missing terminal allows Web Console to spawn a fresh persistent pane, copy the per-session `CODEX_HOME`, carry over the prior conversation history, and submit the resume command. This does not restore an interrupted turn or prove the provider accepted the command; inspect the new pane.
 - **Deliberate archive and reopen.** Closing a pane sets `archived_at`, stops its process, and preserves its row, pane identity, and conversation. The archive drawer searches retained messages and shows whether the entry is `Reopenable`, `Read-only`, or has `Nothing to restore`. Reopen uses the same recovery workflow and idempotency contract as crash recovery.
 
 The live Codex transcript reader treats a matching `event_msg` followed
@@ -47,7 +47,7 @@ Each becomes available as soon as it registers. Failed attachments retry in
 rounds after shared delays of 0.5, 1 and 2 seconds. The 3.5 seconds total
 covers retry delays only. Time spent waiting for tmux commands and loading
 metadata adds to that time. The watchdog retries detached live rows after
-startup. Explicit archive recovery launches replacement processes separately.
+startup. On Linux with systemd, each new tmux server gets a fresh scope name so a failed unit cannot force a later server into the API service. The socket name stays stable.
 
 
 ### Recover from Session archive
@@ -56,7 +56,7 @@ Open **Session archive** and choose **Interrupted**. Use **Sessions** to filter 
 
 Select a session to review the transcript, see why recovery may be unavailable, and choose **Resume** or **Dismiss**. Dismissing keeps the saved history. A request to resume can still require sign-in or attention in the replacement terminal.
 
-**Resume all** counts only eligible sessions matching the current filters. **Dismiss all** includes every matching interrupted session. Both ask for confirmation and include matches beyond the current screen. Requests run one at a time. **Stop after this session** lets the in-flight request finish and skips the remaining requests. A failed row keeps its error so you can retry it individually.
+**Resume all** counts only eligible sessions matching the current filters. **Dismiss all** includes every matching interrupted session. Both ask for confirmation and include matches beyond the current screen. Requests run one at a time. **Stop after this session** lets the in-flight request finish and skips the remaining requests. A failed row keeps its error so you can retry it individually. Closing the drawer keeps confirmed resumes running in the current workspace. Closing the browser or reloading ends the queue. The summary distinguishes original terminals, new panes, unconfirmed requests and skipped requests. A new pane alone does not verify that the agent accepted the conversation.
 
 The following sections cover the CLI and provider behavior. The appendix covers manual recovery when the API is unavailable.
 
@@ -156,10 +156,10 @@ web-console session list-recoverable    # rows whose tmux session died
 If `list-recoverable` is empty after a crash, either nothing was running on the persistent backend (check with `web-console session list` against a known-good run) or the API's startup `Recover()` log line says `awaiting_recovery=0`. The startup log lives at `~/.vrooli/logs/scenarios/web-console/vrooli.develop.web-console.start-api.log` and looks like:
 
 ```
-recovery: recovered=2 awaiting_recovery=1 orphaned_tmux=0 (awaiting_recovery rows preserved for explicit recovery via /api/v1/sessions/recoverable)
+recovery: recovered=2 adopted=0 awaiting_recovery=1 orphaned_tmux=0
 ```
 
-`awaiting_recovery=N` is the count you can recover. If this prints `awaiting_recovery=0` after a crash you remember had agents in it, jump to the appendix.
+`awaiting_recovery=N` counts interruptions left from this startup. Use `list-recoverable` for the full inventory including older interruptions. If this prints `awaiting_recovery=0` after a crash you remember had agents in it, jump to the appendix.
 
 If the session row is absent, run the continuity surfaces before using the
 manual appendix:

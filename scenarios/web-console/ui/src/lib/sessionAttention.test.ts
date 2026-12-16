@@ -19,6 +19,12 @@ describe("sessionAttentionState", () => {
     expect(sessionAttentionState("waiting", 0, 0.59)).toBe("unknown");
   });
 
+  it("keeps output-clock-only working from flickering the attention status", () => {
+    expect(sessionAttentionState("working", 0, 0.7, "output_clock")).toBe("idle");
+    expect(sessionAttentionState("working", 2, 0.7, "output_clock")).toBe("done");
+    expect(sessionAttentionState("working", 0, 0.8, "screen")).toBe("working");
+  });
+
   it("rolls up each status and keeps reply and manual unread signals distinct", () => {
     expect(sessionAttentionRollup([
       { state: "needs-you", unreadCount: 2, manuallyUnread: false },

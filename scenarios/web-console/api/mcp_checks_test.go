@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -18,6 +19,8 @@ func TestConsoleHubMCPChecks(t *testing.T) {
 			t.Error("unexpected request")
 		}
 		switch calls {
+		case 1:
+			w.Write([]byte(`{"schema_version":1,"total":1,"rows":[{"id":"firecrawl","endpoint":"private-value","tools":["private-value"],"state":"not_probed"}]}`))
 		case 3:
 			http.Redirect(w, r, "/other", 307)
 		case 4:
@@ -53,6 +56,18 @@ func TestConsoleHubMCPChecks(t *testing.T) {
 		}
 		w := httptest.NewRecorder()
 		s.mcpChecksHandler(w, req)
+		if tc.want == 200 && tc.method == "GET" {
+			var got mcpcatalog.PublicHealthSnapshot
+			if json.Unmarshal(w.Body.Bytes(), &got) != nil || got.SchemaVersion != 1 || got.Total != publicServerCount(t) || got.Total != len(got.Rows) {
+				t.Fatal("GET must supply complete health snapshot to browser")
+			}
+		}
+		if tc.want == 200 && tc.method == "POST" {
+			var got []mcpcatalog.PublicHealth
+			if json.Unmarshal(w.Body.Bytes(), &got) != nil || len(got) != publicServerCount(t) {
+				t.Fatal("POST must supply health rows to browser")
+			}
+		}
 		if w.Code != tc.want || w.Header().Get("Cache-Control") != "no-store" || strings.Contains(w.Body.String(), "private-value") || tc.want == 200 && !strings.Contains(w.Body.String(), "firecrawl_search") {
 			t.Errorf("%d %s", w.Code, w.Body.String())
 		}
@@ -87,7 +102,7 @@ func TestMCPProjectionRequiresMatchingEvidence(t *testing.T) {
 			row := good
 			tc.patch(&row)
 			result, ok := projectMCPChecks(catalog, []mcpcatalog.PublicHealth{row}, now)
-			if !ok || len(result) != 7 {
+			if !ok || len(result) != publicServerCount(t) {
 				t.Fatal("incomplete catalog")
 			}
 			for _, item := range result {
@@ -104,4 +119,39 @@ func TestMCPProjectionRequiresMatchingEvidence(t *testing.T) {
 	if _, ok := projectMCPChecks(catalog, []mcpcatalog.PublicHealth{good, good}, now); ok {
 		t.Fatal("accepted duplicate evidence")
 	}
+}
+
+func TestMCPWireCompatibility(t *testing.T) {
+	for _, c := range []struct {
+		body, id string
+		ok       bool
+	}{
+		{`[{"id":"firecrawl"}]`, "", true},
+		{`[{"id":"firecrawl"}]`, "grep-app", false},
+		{`{"schema_version":1,"total":2,"rows":[{"id":"firecrawl"}]}`, "", false},
+		{`{"schema_version":2,"total":1,"rows":[{"id":"firecrawl"}]}`, "", false},
+		{`{"schema_version":1,"total":0,"rows":[]}`, "", false},
+	} {
+		if _, ok := decodeMCPHealth([]byte(c.body), c.id); ok != c.ok {
+			t.Errorf("unexpected acceptance for %s", c.body)
+		}
+	}
+}
+
+func publicServerCount(t *testing.T) int {
+	t.Helper()
+	catalog, err := mcpcatalog.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, server := range catalog.Servers {
+		if server.AllowPublicCalls {
+			n++
+		}
+	}
+	if n == 0 {
+		t.Fatal("no public MCP servers")
+	}
+	return n
 }
