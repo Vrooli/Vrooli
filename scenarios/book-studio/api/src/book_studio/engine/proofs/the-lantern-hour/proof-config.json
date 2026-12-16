@@ -1,0 +1,52 @@
+{
+  "book_key": "the-lantern-hour",
+  "title": "The Lantern Hour",
+  "version": "0.1.0",
+  "store_version": "0.1.0-generated-proof",
+  "template_id": "prompt-journal",
+  "book_type": "prompt-journal",
+  "source": "../../source/the-lantern-hour.json",
+  "package_root": "/tmp/vrooli-book-proof-packages",
+  "work_dir": "/tmp/opencode/vrooli-book-proof-work/the-lantern-hour-010",
+  "covers": [
+    {
+      "name": "lantern-v1-quiet-journal-cover",
+      "spec": "specs/lantern-v1-quiet-journal-cover.json"
+    },
+    {
+      "name": "lantern-v2-paper-essay-cover",
+      "spec": "specs/lantern-v2-paper-essay-cover.json"
+    },
+    {
+      "name": "lantern-v3-botanical-herbarium-cover",
+      "spec": "specs/lantern-v3-botanical-herbarium-cover.json"
+    }
+  ],
+  "art_directions": [
+    "art-directions/lantern-scene-1-desk.json",
+    "art-directions/lantern-scene-2-door.json",
+    "art-directions/lantern-scene-3-window.json",
+    "art-directions/lantern-scene-4-table.json"
+  ],
+  "cover_directions": [
+    "cover-directions/lantern-cover-1-quiet-journal-cover.json",
+    "cover-directions/lantern-cover-2-paper-essay-cover.json",
+    "cover-directions/lantern-cover-3-botanical-herbarium-cover.json"
+  ],
+  "require_unique_art": true,
+  "ocr": true,
+  "cover_legibility": false,
+  "epubcheck": "~/.vrooli/data/vrooli/book-studio/toolchain/epubcheck-5.4.0/epubcheck.jar",
+  "catalog_output": "../../../../../../docs/library/catalog.json",
+  "notes": "Generated prompt-journal proof v0.1.0 through the Book Studio proof builder: original source, 300 dpi local image-tools art, three distinct generated cover directions with live type, PDF+EPUB/EPUBCheck, proof audit, edition-store retention, deliverable registration and catalog refresh.",
+  "guidance": {
+    "posture": "adaptive",
+    "skills": [
+      "book-studio-book-design",
+      "book-studio-cover-design",
+      "book-studio-illustration-design"
+    ],
+    "deviations": [],
+    "note": "Explicit proof-config guidance recorded for reproducible builds; deviations reflect decisions recorded in the edition notes."
+  }
+}

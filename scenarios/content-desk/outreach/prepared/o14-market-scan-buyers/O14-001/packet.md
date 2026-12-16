@@ -26,13 +26,14 @@ This is the first node of a complete branching script. Every reply class (positi
 - **O14 sample public-source Market Scan** (prepared_sample_proof): `scenarios/content-desk/outreach/proof/o14-market-scan-sample/index.html`
 - **O14 sample sources receipt** (prepared_sample_proof): `scenarios/content-desk/outreach/proof/o14-market-scan-sample/sources.json`
 - **Outreach Readiness Check free browser-only tool (prepared, not published)** (prepared_free_tool_lead_magnet_not_published): `scenarios/content-desk/outreach/proof/outreach-readiness-tool/index.html`
+- **Philadelphia & South Jersey Web and Marketing Agencies directory (prepared, not published)** (prepared_directory_proof_not_published): `scenarios/content-desk/outreach/proof/local-agency-directory/index.html`
+- **Proposed public-source comparison article (drafted for review)** (drafted_for_review_not_published): `scenarios/content-desk/outreach/proof/proposed-posts/o14-public-source-comparison.md`
 
 ## Readiness checks
 
 - **Rule register status:** `not_ready` (register updated `2026-12-15`)
 - **Pending prerequisites:**
 - `campaign_release_gate`
-- `lead_not_qualified`
 - `operator_setup_incomplete`
 - `sequence_not_finalized`
 - `unresolved_personalization_tokens`

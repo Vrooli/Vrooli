@@ -270,7 +270,7 @@ def render_tokens(
     """Render allowed tokens. Unknown tokens remain explicit placeholders."""
     is_scryr = campaign_id == "scryr-fence-south-jersey"
     values: dict[str, str] = {}
-    values.update(store.setup_tokens(setup))
+    values.update(store.setup_tokens(setup, campaign_id=campaign_id))
     if not is_scryr:
         org = lead.get("organization") or lead.get("display_label") or ""
         if org:

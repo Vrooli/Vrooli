@@ -123,6 +123,24 @@ The scaffold ships one fully worked CRUD command group as a copyable
 reference (see the fenced example below); `template-manager detemplate
 <scenario>` removes it once your real domains are green.
 
+### Outreach (read-only)
+
+```bash
+content-desk outreach summary
+content-desk outreach campaigns
+content-desk outreach campaign <campaign-id>
+content-desk outreach leads [--campaign <id>] [--qualification qualified|held|failed]
+content-desk outreach packets [--campaign <id>] [--lead <id>] [--state <state>]
+content-desk outreach proof [--campaign <id>]
+content-desk outreach experiments [--campaign <id>]
+```
+
+These commands read the Content Desk Outreach Connect API only; they never
+approve, submit, deliver or publish anything. Exact operator review and a send
+grant remain in Vrooli Mail / Notification Hub. Operational preparation and
+recovery commands still live in `scripts/outreach.py` and are documented in
+`docs/domains/outreach/README.md`.
+
 ## Output contracts
 
 Every scenario command should render through one of three human

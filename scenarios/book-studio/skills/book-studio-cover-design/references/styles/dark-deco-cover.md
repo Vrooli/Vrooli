@@ -2,7 +2,7 @@
 
 Jewel-toned Art Deco geometry, symmetry and restrained metallic glamour.
 
-Role: `cover` · medium: `either` · book types: `novel`, `illustrated-nonfiction`, `chapter-book` · image-tools preset: `book_art_cover`
+Role: `cover` · medium: `either` · book types: `novel`, `illustrated-nonfiction`, `chapter-book`, `prompt-journal`, `manga`, `webtoon` · image-tools preset: `book_art_cover`
 
 ## Project aesthetic references
 - `reference-seeds#reference-seeds-dark-deco` (from `templates/design/aesthetics`)
@@ -12,17 +12,39 @@ Role: `cover` · medium: `either` · book types: `novel`, `illustrated-nonfictio
 ## Prompt template
 
 ```text
-Art Deco book cover art for a story about {subject}. Symmetrical stepped geometric composition, deep jewel-toned palette with restrained metallic gold or brass linework, subtle fluted/reeded glass or lacquer texture, elegant elongated shapes and dramatic chiaroscuro, sophisticated 1920s-30s book jacket. {palette} {composition} {surface} Keep a quiet symmetrical panel for the title; no typography, letters, numbers or monograms.
+Art Deco illustration for a story about {subject}. Symmetrical stepped geometric composition, deep jewel-toned palette with restrained metallic gold or brass linework, subtle fluted/reeded glass or lacquer texture, elegant elongated shapes and dramatic chiaroscuro, sophisticated 1920s-30s print artwork. {palette} {composition} {surface} Keep a quiet symmetrical panel for a calm open area; no typography, letters, numbers or monograms.
 ```
 
-Cover instruction: Use symmetry, stepped arches/rays and one central motif; keep the title panel unornamented and high contrast.
+Cover instruction: Use symmetry, stepped arches/rays and one central motif; keep a calm open area panel unornamented and high contrast. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.
 
 Negative: modern neon cyberpunk, messy asymmetry, photo, 3d render, ornate Victorian floral, excessive noise, typography, letters, numbers, logo, watermark, signature, border
+
+## Cover typography and finishing
+
+```json
+{
+  "typography": {
+    "display_font": "archivo",
+    "body_font": "literata",
+    "title_layout": "overlay",
+    "title_zone": "top",
+    "title_scale": 0.8,
+    "title_weight": 700,
+    "title_tracking": ".04em",
+    "title_line_height": 0.98,
+    "title_case": "uppercase",
+    "subtitle_style": "serif-italic",
+    "author_style": "byline",
+    "accent_rule": true
+  },
+  "image_effects": []
+}
+```
 
 ## Configurable form (fix with `--set`, leave the rest to seeded RNG)
 
 - **palette** (default `emerald-brass`, randomize `true`): `emerald-brass` = deep emerald, near-black and brass gold on cream | `sapphire-silver` = midnight sapphire, old silver and pale grey | `oxblood-gold` = oxblood burgundy, black lacquer and antique gold
-- **composition** (default `stepped-arch`, randomize `true`): `stepped-arch` = a stepped Deco arch framing a calm title panel | `radiant-sunburst` = a restrained geometric sunburst behind a central motif | `tower-symmetry` = a tall symmetrical tower/column composition with quiet title field
+- **composition** (default `stepped-arch`, randomize `true`): `stepped-arch` = a stepped Deco arch framing a calm panel | `radiant-sunburst` = a restrained geometric sunburst behind a central motif | `tower-symmetry` = a tall symmetrical tower/column composition with quiet calm open area
 - **surface** (default `lacquer-foil`, randomize `true`): `lacquer-foil` = subtle lacquer sheen and restrained metallic foil accent | `reeded-glass` = soft fluted/reeded glass texture and fine print grain | `matte-deco` = matte art-deco illustration on textured cream stock
 
 ## Routes

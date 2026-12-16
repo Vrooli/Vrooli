@@ -98,6 +98,7 @@ _TEMPLATE_PRESETS = {
     "novel": "book-novel",
     "activity-workbook": "activity-workbook",
     "exercise-workbook": "exercise-workbook",
+    "interactive-lesson": "workbook",
     "prompt-journal": "prompt-journal",
     "illustrated-nonfiction": "illustrated-nonfiction",
     "comic-graphic-novel": "comic-graphic-novel",

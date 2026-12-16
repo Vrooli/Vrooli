@@ -94,6 +94,11 @@ Run tests with `make test` (which runs `vrooli scenario test`) or invoke
 `test-genie execute asset-studio --preset comprehensive` directly for
 finer-grained presets.
 
+
+## Durable 3D asset library
+
+Asset Studio also owns the durable 3D bundle library (`asset_3d_library` storage entry, `~/.vrooli/data/vrooli/asset-studio/asset-3d-library/`). `tools/asset-3d/library.py` imports complete asset-3d bundles as content-addressed objects with manifests, receipts and tags; the API exposes `GET /api/v1/asset-3d`, `/assets/{id}`, `/assets/{id}/preview` and `/assets/{id}/file/{path}`. See [`docs/guides/asset-3d-library.md`](docs/guides/asset-3d-library.md).
+
 ## Documentation Map
 
 | Need | Start Here |
@@ -112,6 +117,7 @@ finer-grained presets.
 | Configure env vars, ports, CLI config | [`docs/reference/configuration.md`](docs/reference/configuration.md) |
 | Add API endpoints | [`docs/reference/api-endpoints.md`](docs/reference/api-endpoints.md) |
 | Add CLI commands | [`docs/reference/cli-commands.md`](docs/reference/cli-commands.md) |
+| Durable 3D asset library | [`docs/guides/asset-3d-library.md`](docs/guides/asset-3d-library.md) |
 
 ## Working Rules
 

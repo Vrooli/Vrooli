@@ -14,6 +14,7 @@ import { ContentPage } from "../pages/ContentPage";
 import { LearnPage } from "../pages/LearnPage";
 import { PlanPage } from "../pages/PlanPage";
 import { IntakePage } from "../pages/IntakePage";
+import { OutreachPage } from "../pages/OutreachPage";
 
 /**
  * Canonical route table. Exported so tests can construct an in-memory router
@@ -35,6 +36,7 @@ export const routes: RouteObject[] = [
       { path: "intake", element: <IntakePage /> },
       { path: "content", element: <ContentPage /> },
       { path: "learn", element: <LearnPage /> },
+      { path: "outreach", element: <OutreachPage /> },
       { path: "settings", element: <SettingsPage /> },
     ],
   },

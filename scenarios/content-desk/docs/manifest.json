@@ -166,11 +166,11 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "\ud83c\udfaf Overview",
-              "\ud83c\udfaf Operational Targets",
-              "\ud83e\uddf1 Tech Direction Snapshot",
-              "\ud83e\udd1d Dependencies & Launch Plan",
-              "\ud83c\udfa8 UX & Branding"
+              "🎯 Overview",
+              "🎯 Operational Targets",
+              "🧱 Tech Direction Snapshot",
+              "🤝 Dependencies & Launch Plan",
+              "🎨 UX & Branding"
             ],
             "forbiddenPlaceholders": [
               "[Summarize the permanent capability this scenario adds]",
@@ -245,10 +245,10 @@
           "validation": {
             "requiredHeadings": [
               "Prerequisites",
-              "1 \u2014 Setup",
-              "2 \u2014 Start",
-              "3 \u2014 Open",
-              "5 \u2014 Run the tests"
+              "1 — Setup",
+              "2 — Start",
+              "3 — Open",
+              "5 — Run the tests"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -1005,7 +1005,7 @@
             "requiredHeadings": [
               "Global flags (provided by cli-core)",
               "Built-in commands (auto-provided by `cli-core`)",
-              "Scenario commands \u2014 `notes` (CRUD reference)",
+              "Scenario commands — `notes` (CRUD reference)",
               "Output contracts",
               "Adding a new command",
               "Cross-references"
@@ -1106,7 +1106,7 @@
             "boundaries",
             "boundary-registry"
           ],
-          "description": "Boundary registry \u2014 every interface and its production / test fake",
+          "description": "Boundary registry — every interface and its production / test fake",
           "audience": [
             "developers",
             "agents"
@@ -1411,7 +1411,7 @@
             "changelog",
             "handoff-log"
           ],
-          "description": "Lifecycle log \u2014 append a row whenever work lands",
+          "description": "Lifecycle log — append a row whenever work lands",
           "audience": [
             "developers",
             "agents"
@@ -1454,6 +1454,58 @@
               "[TODO]"
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "domains",
+      "title": "Domains",
+      "icon": "layers",
+      "description": "Domain-specific depth for the outreach control plane",
+      "purpose": "Keep implementation, data, recovery and cross-links for domains that would overload the shared concepts docs.",
+      "extensionPolicy": "Add a document here when a domain owns enough durable state, operations and links to need a dedicated map.",
+      "documents": [
+        {
+          "path": "domains/outreach/README.md",
+          "docType": "domain",
+          "title": "Outreach domain",
+          "aliases": [
+            "outreach",
+            "outreach-domain"
+          ],
+          "description": "Canonical entry point for the Content Desk outreach capability, lifecycle, commands, boundaries and links",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "outreach-architecture",
+            "outreach-entrypoint"
+          ],
+          "maturity": "active",
+          "completion": "required"
+        },
+        {
+          "path": "domains/outreach/DATA.md",
+          "docType": "data",
+          "title": "Outreach data and recovery",
+          "aliases": [
+            "outreach-data",
+            "outreach-backup"
+          ],
+          "description": "Source-of-truth, schema, privacy, backup/restore and integrity checks for outreach",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "outreach-data-ownership",
+            "outreach-recovery"
+          ],
+          "maturity": "active",
+          "completion": "required"
         }
       ]
     }

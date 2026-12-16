@@ -86,6 +86,52 @@
       }
     },
     {
+      "id": "interactive-web-book",
+      "name": "Interactive / web-first book",
+      "produces": ["self-contained interactive HTML lesson or reader", "staged pages with in-page feedback", "accessible inline SVG figures and interactive figures", "print-styled HTML"],
+      "owner": "scenarios/book-studio · calling agent",
+      "default_priority": 15,
+      "agent_min_tier": "capable",
+      "default_when": "Use when an educational or instructional book benefits from reader choices, writing practice, revealable worked keys or an interactive figure, or when a web-native edition should exist alongside print. Start web-first from structured lesson JSON and derive the print PDF from the same document.",
+      "why": "The reader gets immediate bounded feedback, writing practice and a directly linked answer key on a phone with no server, account or remote dependency; the same source and print CSS produce a clean printable edition. Structured JSON plus a shared style keeps the work reproducible by lower-powered agents instead of one-off HTML.",
+      "requires": {
+        "tools": ["python3", "playwright/chromium", "book-studio interactive_book"],
+        "verify_command": "python3 -c \"from playwright.sync_api import sync_playwright; print('playwright ready')\"",
+        "ops": ["interactive_book render", "interactive_book audit"]
+      },
+      "model_policy": null,
+      "fallback_route": "live-type-composition",
+      "fallback_when": "No browser runtime is available for browser checks/print PDF; render the HTML from the same lesson/style data and keep PDF generation explicitly pending",
+      "provenance": ["lesson_schema", "lesson_sha256", "style_id", "template_id", "viewports", "browser_checks", "html_sha256", "pdf_sha256", "epub_sha256"],
+      "quality_gates": ["self-contained offline HTML with no remote assets", "no eval/new Function or inline handlers (Web Console HTML preview compatible)", "direct exercise-to-answer links and return links", "choice feedback in a live status region", "writing space in print lines", "no horizontal overflow at 320/390/430/1024 px", "print PDF trim size and page count verified"],
+      "invocation": {
+        "generate_command": "cd scenarios/book-studio && PYTHONPATH=api/src python3 -m book_studio.interactive_builder <config.json>",
+        "engine_entry": "python3 -m book_studio.engine.interactive_book --config <config.json>"
+      }
+    },
+    {
+      "id": "browser-print-pdf",
+      "name": "Browser print companion (HTML + print CSS to PDF)",
+      "produces": ["clean print PDF derived from the interactive HTML", "page-rendered proof sheet"],
+      "owner": "scenarios/book-studio",
+      "default_priority": 3,
+      "agent_min_tier": "any",
+      "default_when": "Always for an interactive/web-first book that needs a print or paperback companion. Chromium prints the same document using its print CSS so online answer keys, phone controls and writing space diverge correctly.",
+      "why": "One source and one style produce both reading modes; print CSS hides controls, reveals paper answer keys and rules writing lines, and the resulting PDF can be checked for trim and pagination without a second authoring pass.",
+      "requires": {
+        "tools": ["playwright/chromium", "pypdf", "pdftoppm"],
+        "verify_command": "python3 -c \"import pypdf; from playwright.sync_api import sync_playwright; print('print ready')\""
+      },
+      "model_policy": null,
+      "fallback_route": null,
+      "fallback_when": null,
+      "provenance": ["html_sha256", "print_css_sha256", "trim_in", "page_count", "pdf_sha256", "render_command"],
+      "quality_gates": ["trim box matches style print size", "no controls in print", "answer keys and ruled writing lines visible", "page count matches staged pages or verified chapter flow", "content does not overlap footer"],
+      "invocation": {
+        "render_command": "playwright chromium page.pdf(prefer_css_page_size=True, print_background=True, tagged=True)"
+      }
+    },
+    {
       "id": "deterministic-ops",
       "name": "Image Tools deterministic proof/prep ops",
       "produces": ["print-ready PNG/PDF prep", "upscale", "OCR", "quality/duplicate checks", "vector/raster conversion"],
@@ -193,6 +239,14 @@
       "variants": 1,
       "distinct_styles": false,
       "why": "Structured prose belongs in Prose Studio with a durable brief and export lineage; use direct agent drafts only for short non-book text."
+    },
+    "book-interactive": {
+      "prefer": ["interactive-web-book", "programmatic-vector"],
+      "always": ["live-type-composition", "browser-print-pdf"],
+      "variants": 2,
+      "distinct_styles": true,
+      "deliverables": ["html", "pdf", "epub"],
+      "why": "Start web-first from structured lesson JSON and an interactive style, then derive the clean print PDF and companion EPUB from the same source. Default to two deliberately different variants (for example call-first versus rule-first, or two design directions) so the operator can compare and choose rather than judging a single sample."
     }
   }
 }

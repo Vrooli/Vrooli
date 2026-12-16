@@ -50,6 +50,16 @@ AQUILA_EXCLUDED_HOSTS = GENERIC_EXCLUDED_HOSTS | {
     "developer.apple.com", "indiemakerlist.com", "reo.dev",
 }
 
+STUDIO_EXCLUDED_HOSTS = GENERIC_EXCLUDED_HOSTS | {
+    "yelp.com", "classpass.com", "mindbodyonline.com", "wellnessliving.com",
+    "bbb.org", "yellowpages.com", "mapquest.com", "tripadvisor.com",
+    "eventbrite.com", "meetup.com", "nextdoor.com", "manta.com",
+    "indeed.com", "ziprecruiter.com", "glassdoor.com", "thumbtack.com",
+    "booksy.com", "fresha.com", "vagaro.com", "g2.com", "capterra.com",
+    "medium.com", "substack.com", "patch.com", "southjersey.com",
+    "nj.com", "philly.com", "inquirer.com", "onlyinyourstate.com",
+}
+
 CAMPAIGN_RULES = {
     "o14-market-scan-buyers": {
         "prefix": "O14",
@@ -84,6 +94,28 @@ CAMPAIGN_RULES = {
             r"\bbest (developer|product|directories)\b",
             r"\bsubreddits for\b",
             r"\bsteps from creation\b",
+        ],
+    },
+    "o14-content-sample-month": {
+        "prefix": "C14",
+        "status": "prepared_awaiting_offer_release",
+        "strategy": "sample-first-content",
+        "organization_type": "independent_studio",
+        "source_family": "public studio website + web-search discovery",
+        "excluded_hosts": STUDIO_EXCLUDED_HOSTS,
+        "fit_patterns": [
+            r"\b(yoga|pilates|barre|fitness|gym|studio|movement|training|wellness|classes?|workouts?)\b",
+        ],
+        "geo_patterns": [
+            r"\b(cherry hill|mount laurel|voorhees|marlton|moorestown|haddonfield|hadon township|deptford|washington township|collingswood|medford|sewell|turnersville|glassboro|pitman|westmont|south jersey|new jersey|nj)\b",
+        ],
+        "service_patterns": [
+            r"\b(classes?|schedule|membership|memberships|studio|training|sessions?|coaching|instructors?|yoga|pilates|barre|fitness|strength|conditioning)\b",
+        ],
+        "exclude_patterns": [
+            r"\b(orangetheory|club pilates|yogasix|barre3|hotworx|f45|anytime fitness|la fitness|planet fitness|gold's gym|crunch fitness|life time|equinox|burn boot camp|9round|pure barre|row house|stretchlab|stretch lab)\b",
+            r"\b(best \d+|top \d+|best (gyms?|yoga|fitness|studios?)|directory of|find (gyms?|yoga|studios?)|search results?)\b",
+            r"\b(teacher training|yoga certification|franchise|franchising|careers?|jobs?|hiring|grand opening|new location)\b",
         ],
     },
 }
@@ -331,6 +363,7 @@ def candidate_to_lead(campaign_id: str, facts: dict, lead_id: str, date: str, sc
         "status": rules["status"],
         "origin": "public_business",
         "source_family": rules["source_family"],
+        "source_family_key": "public_developer_channel_page" if campaign_id == "aquila-launch-partners" else "public_business_website",
         "notes": f"{notes} [{route_note}]" if notes else route_note,
         "score_components": components,
         "score_basis": score_basis,

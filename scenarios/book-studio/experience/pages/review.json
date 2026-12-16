@@ -1,0 +1,39 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "review",
+    "title": "Review",
+    "routes": [
+      "/review"
+    ],
+    "purpose": "Review retained book editions as complete books, inspect their production snapshot and quality check (own/shared open findings, automatic investigation flags and provenance warnings), record structured findings by quality facet, confirm related affected editions, prioritize shared causes/owners, resolve related-book flags, copy the resolved guidance prompt and verify fix editions.",
+    "prd_refs": [
+      "OT-P0-001",
+      "OT-P0-002"
+    ]
+  },
+  "states": [
+    {
+      "id": "default",
+      "description": "A searchable edition list selects one edition showing its quality check panel, production snapshot, evidence, resolved guidance prompt with copy action, automatic investigation flags with status/note controls, full-book reader, findings form/list with fix verification, propagation candidates with affected-edition linking, shared-cause/owner queue with edition jump links and trust summary with ratings evidence."
+    },
+    {
+      "id": "loading",
+      "description": "The quality ledger, snapshot detail or proof preview is loading."
+    },
+    {
+      "id": "empty",
+      "description": "No retained editions have production snapshots yet."
+    },
+    {
+      "id": "forbidden",
+      "description": "The signed-in account lacks Book Studio read access."
+    },
+    {
+      "id": "error",
+      "description": "The selected snapshot or quality ledger could not be loaded."
+    }
+  ]
+}

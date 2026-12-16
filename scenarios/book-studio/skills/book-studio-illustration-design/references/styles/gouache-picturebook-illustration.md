@@ -2,7 +2,7 @@
 
 Luminous hand-painted gouache/colored-pencil spread art with tactile pigment and character warmth.
 
-Role: `illustration` · medium: `raster` · book types: `picture-book`, `board-book`, `early-reader` · image-tools preset: `book_art_illustration`
+Role: `illustration` · medium: `raster` · book types: `picture-book`, `board-book`, `early-reader`, `illustrated-nonfiction` · image-tools preset: `book_art_illustration`
 
 ## Project aesthetic references
 - `surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting` (from `templates/design/aesthetics`)

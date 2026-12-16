@@ -2,7 +2,7 @@
 
 Type-led grid discipline, restrained colour and one precise image or mark.
 
-Role: `cover` · medium: `either` · book types: `novel`, `illustrated-nonfiction`, `workbook`, `chapter-book` · image-tools preset: `book_art_cover`
+Role: `cover` · medium: `either` · book types: `novel`, `illustrated-nonfiction`, `activity-workbook`, `exercise-workbook`, `chapter-book`, `prompt-journal`, `comic-graphic-novel`, `webtoon`, `interactive-lesson` · image-tools preset: `book_art_cover`
 
 ## Project aesthetic references
 - `historic-movements#historic-movements-swiss-international-typographic-style-1945-1985` (from `templates/design/aesthetics`)
@@ -12,12 +12,34 @@ Role: `cover` · medium: `either` · book types: `novel`, `illustrated-nonfictio
 ## Prompt template
 
 ```text
-Book cover art for a book about {subject}. Swiss International Typographic Style poster discipline: strict asymmetric grid, one precise geometric or photographic motif, restrained paper ground, strong red/black or blue/cream accent, generous white space, crisp edges and subtle offset-print texture. {palette} {composition} {surface} Keep a clean typographic field for live title type; do not render any letters or numbers.
+Artwork-only illustration for a book about {subject}. Swiss International Typographic Style graphic discipline: strict asymmetric grid, one precise geometric or photographic motif, restrained paper ground, strong red/black or blue/cream accent, generous white space, crisp edges and subtle offset-print texture. {palette} {composition} {surface} Keep a clean empty calm field for open calm space; do not render any letters or numbers.
 ```
 
-Cover instruction: Design the art as one disciplined composition with a clear title zone that can carry large live type; keep only one accent gesture and no decorative noise.
+Cover instruction: Design the art as one disciplined composition with a clear calm open area that can carry large live type; keep only one accent gesture and no decorative noise. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.
 
 Negative: ornamental flourish, vintage texture overload, multiple competing images, gradients, 3d render, typography, letters, numbers, logo, watermark, signature, border
+
+## Cover typography and finishing
+
+```json
+{
+  "typography": {
+    "display_font": "archivo",
+    "body_font": "archivo",
+    "title_layout": "overlay",
+    "title_zone": "top",
+    "title_scale": 0.78,
+    "title_weight": 700,
+    "title_tracking": "-0.04em",
+    "title_line_height": 0.94,
+    "title_case": "none",
+    "subtitle_style": "sans",
+    "author_style": "byline",
+    "accent_rule": true
+  },
+  "image_effects": []
+}
+```
 
 ## Configurable form (fix with `--set`, leave the rest to seeded RNG)
 

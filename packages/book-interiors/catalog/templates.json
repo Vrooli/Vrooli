@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "generated_by": "packages/book-interiors/bin/rules.mjs",
-  "digest": "07e9bae7b9ce461c0ec5b039f940e899761f6ae2f2ef27849a816dc85e3c708b",
-  "template_digest": "f6a1ce510fdf1d94674a056fd5230d49965a8a15607810885496778583c2db4c",
-  "count": 12,
+  "digest": "ac7cac3fe9be7f9e8d04db608b133abf1cfb510c31666d071d23f7d569f2b97c",
+  "template_digest": "0e38fe3d3dd580a9fc011fe7936fb653c358bc3eb490f5bbee6d3585a99ca41d",
+  "count": 13,
   "templates": [
     {
       "type": "activity-workbook",
@@ -448,6 +448,95 @@
       "sha256": "5005e2207b46c87e737e02ddf1932d5d63aa77b0bfad6ffe54ee749a0e05a253"
     },
     {
+      "type": "interactive-lesson",
+      "title": "Interactive staged lesson / web-first reader",
+      "audience": "Learners and readers using a phone-first educational edition, with a clean print companion for the same content",
+      "reading_level": "workbook",
+      "param_count": 21,
+      "page_types": [
+        {
+          "id": "cover",
+          "role": "opening",
+          "share": "1 page"
+        },
+        {
+          "id": "intro",
+          "role": "setup",
+          "share": "1 page"
+        },
+        {
+          "id": "scene",
+          "role": "teaching context",
+          "share": "1-2 pages"
+        },
+        {
+          "id": "rule",
+          "role": "worked teaching",
+          "share": "1 page"
+        },
+        {
+          "id": "choice",
+          "role": "bounded practice",
+          "share": "1 page"
+        },
+        {
+          "id": "write",
+          "role": "production practice",
+          "share": "1 page"
+        },
+        {
+          "id": "transfer",
+          "role": "independent use",
+          "share": "1 page"
+        },
+        {
+          "id": "keys",
+          "role": "answer/model",
+          "share": "1 page"
+        }
+      ],
+      "sequence_rules": [
+        {
+          "id": "intro-before-practice",
+          "rule": "The cover and introduction (with a clear goal and how-to) appear before any exercise or choice."
+        },
+        {
+          "id": "two-variants",
+          "rule": "Generate two deliberate variants by default (for example call-first vs rule-first, or two design styles); never assume one sample is enough for comparison."
+        },
+        {
+          "id": "direct-answer-route",
+          "rule": "Each task page links to its answer/model and each answer block links back; contents includes the key."
+        },
+        {
+          "id": "bounded-feedback",
+          "rule": "A wrong choice explains the consequence and invites another try; a correct choice confirms why it works."
+        },
+        {
+          "id": "transfer-last",
+          "rule": "End the lesson with an unaided transfer question whose check can be revealed in place."
+        },
+        {
+          "id": "print-from-same-source",
+          "rule": "The print companion is rendered from the same lesson JSON and style; controls disappear and answers/writing lines appear on paper."
+        }
+      ],
+      "randomise": {
+        "parameters": 3,
+        "invariants": 4
+      },
+      "counts": {
+        "staged_pages_default": [
+          4,
+          8
+        ],
+        "variants_default": 2,
+        "writing_line_height_mm": 12.5,
+        "min_touch_target_px": 44
+      },
+      "sha256": "03f9e723dd60f303c9e6e80c2e5ebbef8f815c6b080d2462c99dac1400dd7ff1"
+    },
+    {
       "type": "manga",
       "title": "Manga (right-to-left print)",
       "audience": "teen and adult",
@@ -687,7 +776,7 @@
         "randomised": 12,
         "invariants": 6
       },
-      "sha256": "3e0b6d4db3dfb923c16d688caf9623623dd028d428e3af74d0da6aa7bcc51943"
+      "sha256": "2a02e012b68e0b5911bf2d605cd4198aa456f5fde19cea6c1a2796868cb16177"
     },
     {
       "type": "prompt-journal",

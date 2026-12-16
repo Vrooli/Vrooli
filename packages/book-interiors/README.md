@@ -8,8 +8,8 @@ This package is the repository-owned source for what a real book of each type lo
 
 | Path | Owner | Purpose |
 |---|---|---|
-| `templates/*.json` | this package | One parameter set per book type (12 types: picture-book, board-book, early-reader, chapter-book, novel, activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction, comic-graphic-novel, manga, webtoon). |
-| `critic-checks.jsonl` | this package | 121 page-level checks keyed to book types, layers, severities and the operator's complaints. |
+| `templates/*.json` | this package | One parameter set per book type (13 types: picture-book, board-book, early-reader, chapter-book, novel, activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction, comic-graphic-novel, manga, webtoon, interactive-lesson). |
+| `critic-checks.jsonl` | this package | 128 page-level checks keyed to book types, layers, severities and the operator's complaints. `interactive-lesson` adds 7 checks for offline/no-eval delivery, direct answer routes, bounded choice feedback, writing space/retention, print companion validity, phone fit/navigation and accessibility. |
 | `schema/` | this package | Shape contracts for templates and checks. |
 | `bin/rules.mjs` | this package | Validation, catalog generation and query front door. |
 | `catalog/` | generated | Deterministic summary of templates and checks. Regenerate with `generate`; CI checks drift with `--check`. |
@@ -38,6 +38,7 @@ No renderer, skill or prose code needs hand-editing for a new book type: the tem
 ## Consumers
 
 - `scenarios/book-studio/api/src/book_studio/engine/book_interiors.py` — template lookup, page-plan and type-preset inputs.
+- `scenarios/book-studio/api/src/book_studio/engine/interactive_book.py` — structured lesson renderer/auditor for the `interactive-lesson` web-first + print companion type.
 - `scenarios/book-studio/api/src/book_studio/engine/checks/composition.py` — automatic critic checks.
 - `scenarios/book-studio/skills/book-studio-book-design/references/` — generated type-specific judgment guidance.
 - `scenarios/prose-studio` — book type ids and writing bands generated into its contract.

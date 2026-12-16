@@ -1,0 +1,29 @@
+{
+  "rule": "caption-line-limit",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "text": {
+        "captions": [
+          {
+            "id": "c1",
+            "text": "This caption line is far too long to read comfortably at all"
+          }
+        ]
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "text": {
+        "captions": [
+          {
+            "id": "c1",
+            "text": "A short readable caption"
+          }
+        ]
+      }
+    }
+  }
+}

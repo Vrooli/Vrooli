@@ -2,27 +2,27 @@
   "schema_version": 1,
   "template_id": "picture-book",
   "title": "A Place Out of the Rain",
-  "subtitle": "A read-aloud story",
-  "reader_promise": "A quiet read-aloud about noticing a small creature and making room for it.",
+  "subtitle": "A story about making room",
+  "reader_promise": "A gentle read-aloud about noticing a small creature and making room for it.",
   "language": "en",
   "front_matter": [
     {
-      "title": "A READ-ALOUD STORY",
-      "text": "A quiet story for reading together."
+      "title": "A note for grown-ups",
+      "text": "Read slowly. Let the pictures do some of the talking. Ask: where did Bea make room?"
     }
   ],
   "back_matter": [
     {
-      "title": "Credits and colophon",
-      "text": "Original illustrations and text."
+      "title": "Where the story came from",
+      "text": "A small moth, a rainy window, and a clay flowerpot left beneath the eaves."
     },
     {
-      "title": "About the story",
-      "text": "A small act of making room."
+      "title": "About the creator",
+      "text": "Original story and illustrations prepared for private review. Text and art are meant to be read together."
     }
   ],
   "provenance": {
-    "content_origin": "Generated proof edition v0.3.0: 12 unique image-tools local AI interior scenes from the shared asset-generation gouache picture-book style, upscaled 4x and print-prepped; live type and page plans rendered from packages/book-interiors.",
+    "content_origin": "Generated picture-book proof v0.5.0: 12 unique local image-tools gouache scenes, text pages now carry circular spot illustrations and tinted story-panel grounds, live type and page plans from packages/book-interiors; authored by Matt Halloran.",
     "generated_with_ai": true,
     "external_assets": [],
     "generation_runs": [
@@ -283,7 +283,7 @@
           "height": 8.5
         }
       },
-      "copy": "A Place Out of the Rain"
+      "copy": "Rain tapped softly on the window glass, and Bea pressed her nose to the pane."
     },
     {
       "id": "spread-02",
@@ -363,7 +363,7 @@
           "height": 8.5
         }
       },
-      "copy": "Tap. Tap. Bea leaned closer."
+      "copy": "Tap. Tap. A pair of paper-thin wings trembled just outside."
     },
     {
       "id": "spread-04",
@@ -403,7 +403,7 @@
           "height": 8.5
         }
       },
-      "copy": "A little moth clung to the window."
+      "copy": "A little moth clung to the window, wet and shivering in the dark."
     },
     {
       "id": "spread-05",
@@ -443,7 +443,7 @@
           "height": 8.5
         }
       },
-      "copy": "Bea put her palm against the glass. The moth took off toward the light."
+      "copy": "Bea put her palm against the glass. The moth lifted toward the warm light."
     },
     {
       "id": "spread-06",
@@ -483,7 +483,7 @@
           "height": 8.5
         }
       },
-      "copy": "Bea fetched the flowerpot in her slippers."
+      "copy": "She fetched the flowerpot in her slippers, careful not to spill a single crumb of soil."
     },
     {
       "id": "spread-07",
@@ -562,7 +562,7 @@
           "height": 8.5
         }
       },
-      "copy": "She held the rim beneath the moth. Her arms began to ache."
+      "copy": "She held the rim beneath the moth. Her arms began to ache, but she did not lower the pot."
     },
     {
       "id": "spread-09",
@@ -602,7 +602,7 @@
           "height": 8.5
         }
       },
-      "copy": "The moth stepped onto the pot."
+      "copy": "At last, the moth stepped onto the warm terracotta rim."
     },
     {
       "id": "spread-10",
@@ -642,7 +642,7 @@
           "height": 8.5
         }
       },
-      "copy": "The porch light hummed. Bea clicked it off."
+      "copy": "The porch light hummed. Bea clicked it off, and the moon took over."
     },
     {
       "id": "spread-11",
@@ -682,7 +682,7 @@
           "height": 8.5
         }
       },
-      "copy": "Drip. Drip. Rain fell from one leaf to the next."
+      "copy": "Drip. Drip. Rain fell from one leaf to the next while the moth folded its wings."
     },
     {
       "id": "spread-12",
@@ -721,7 +721,7 @@
           "height": 8.5
         }
       },
-      "copy": "Bea left the pot beneath the eaves. If another moth came tapping, there would be a dry place to wait.",
+      "copy": "Bea left the pot beneath the eaves. If another small traveler came tapping, there would be a dry place to wait.",
       "zone_choice": "right"
     }
   ]

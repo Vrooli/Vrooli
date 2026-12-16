@@ -284,3 +284,8 @@ Every durable scenario document should be registered in
 - [`../internal/ERROR-HANDLING.md`](../internal/ERROR-HANDLING.md) — error semantics
 - [`../internal/PROBLEMS.md`](../internal/PROBLEMS.md) — known issues / tech debt
 - [`../internal/PROGRESS.md`](../internal/PROGRESS.md) — lifecycle log
+
+
+## Outreach control-plane extension
+
+Outreach is a scenario-owned control-plane extension rather than a new scenario: tracked JSON registries (`outreach/campaigns`, `sequences`, `rules`, `sources`, `proof`, `review-mining`, `discovery`) plus SQLite operational state (`outreach/outreach.db`, schema v4) and a Python CLI/test package (`scripts/outreach*.py`) under Content Desk ownership. The native read surface is now a first-class Content Desk domain: proto `packages/proto/schemas/content-desk/v1/outreach/outreach.proto`, API package `api/internal/outreach` + handler `api/handlers/outreach`, CLI group `content-desk outreach ...`, and UI page `/outreach`, all reading the same store. Approval, exact-revision review, provider delivery and send grants stay outside at Vrooli Mail / Notification Hub; offers stay at Offer Desk; prose situations stay at Prose Studio; public sites/capture stay at LPBS/funnel-builder. Canonical docs: [`../domains/outreach/README.md`](../domains/outreach/README.md), [`../domains/outreach/DATA.md`](../domains/outreach/DATA.md). Full write-side domain promotion remains a future decision recorded in `docs/marketing/playbooks/outreach-system-proposal.md`.

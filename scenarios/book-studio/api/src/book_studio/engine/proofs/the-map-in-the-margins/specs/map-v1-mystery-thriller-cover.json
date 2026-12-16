@@ -1,0 +1,25 @@
+{
+  "style_id": "mystery-thriller-cover",
+  "title": "The Map in the Margins",
+  "subtitle": "A short mystery in two chapters",
+  "kicker": "A short mystery in two chapters",
+  "promise": "A folded 1934 street map, a pencilled note in the margin, and a lane that disappeared from the city.",
+  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/map-margins/mystery-thriller-cover.png",
+  "art_sha256": "00916e923f75b63d5d45c126b7cc3ba5911e7a86776147b2976833f9ae5cd15c",
+  "reading_level": "chapter-book",
+  "trim_width_in": 5.5,
+  "trim_height_in": 8.5,
+  "paper": "premium_color",
+  "paper_color": "#ffffff",
+  "back_copy": {
+    "lead": "A quiet illustrated mystery about maps, memory and the streets that survive in their margins.",
+    "bullets": [
+      "Two short chapters with chapter-opening illustrations",
+      "A double-spread centre image and tinted reading spreads",
+      "Original watercolor-and-ink interior art"
+    ]
+  },
+  "title_wash": false,
+  "art_origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style mystery-thriller-cover; upscaled 4x with Real-ESRGAN and print-prepped to 2550x3300 at 300 dpi.",
+  "interior_pdf": ""
+}

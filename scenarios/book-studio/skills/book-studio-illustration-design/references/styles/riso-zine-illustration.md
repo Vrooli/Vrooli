@@ -2,7 +2,7 @@
 
 Playful two/three-ink riso illustration with halftone and misregistration.
 
-Role: `illustration` · medium: `raster` · book types: `prompt-journal`, `activity-workbook`, `picture-book`, `chapter-book` · image-tools preset: `book_art_illustration`
+Role: `illustration` · medium: `raster` · book types: `prompt-journal`, `activity-workbook`, `picture-book`, `chapter-book`, `exercise-workbook`, `interactive-lesson` · image-tools preset: `book_art_illustration`
 
 ## Project aesthetic references
 - `mood-print-looks#mood-print-looks-risograph` (from `templates/design/aesthetics`)

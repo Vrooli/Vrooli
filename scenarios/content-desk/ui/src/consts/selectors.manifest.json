@@ -101,6 +101,10 @@
       "testId": "page-learn",
       "selector": "[data-testid=\"page-learn\"]"
     },
+    "pages.outreach": {
+      "testId": "page-outreach",
+      "selector": "[data-testid=\"page-outreach\"]"
+    },
     "pages.board": {
       "testId": "page-board",
       "selector": "[data-testid=\"page-board\"]"
@@ -200,6 +204,7 @@
             "review",
             "content",
             "learn",
+            "outreach",
             "settings"
           ]
         }
@@ -222,6 +227,7 @@
             "review",
             "content",
             "learn",
+            "outreach",
             "settings"
           ]
         }
@@ -262,7 +268,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "0317e60f9b44f46ba791f33d24ad9c624fb630defca459a591a1ccf4482bcebc",
-    "ui/src/consts/selectors.ts": "50e6f12c73b31ce3eb7818b792fe4a725d7da042691de8d1d913986dd6e3780a",
+    "ui/src/consts/selectors.ts": "d0220133a78f7e7614d4ee8c848819536286fd9d1bd3f767d5325e9706aee97b",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

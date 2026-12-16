@@ -15,7 +15,9 @@ import { TestAppRouter } from "./routes";
 vi.mock("@vrooli/react-component-library/AppNotificationSettings/1", () => ({ AppNotificationSettings: () => null }));
 
 
-vi.mock("../features/review/ReviewWorkspace", () => ({ ReviewWorkspace: () => null }));
+vi.mock("../features/review/ReviewWorkspace", () => ({ ReviewWorkspace: () => null, SignIn: () => null }));
+vi.mock("../features/proofs/ProofLibrary", () => ({ ProofLibrary: () => null }));
+vi.mock("../features/quality/QualityReview", () => ({ QualityReview: () => null }));
 
 describe("AppRouter", () => {
   afterEach(() => {
@@ -25,6 +27,16 @@ describe("AppRouter", () => {
   it("renders the dashboard at /", () => {
     renderWithProviders(<TestAppRouter initialEntries={["/"]} />, { withoutRouter: true });
     expect(screen.getByTestId(selectors.pages.dashboard)).toBeInTheDocument();
+  });
+
+  it("renders the proof library at /proofs", () => {
+    renderWithProviders(<TestAppRouter initialEntries={["/proofs"]} />, { withoutRouter: true });
+    expect(screen.getByTestId(selectors.pages.proofs)).toBeInTheDocument();
+  });
+
+  it("renders the quality review workspace at /review", () => {
+    renderWithProviders(<TestAppRouter initialEntries={["/review"]} />, { withoutRouter: true });
+    expect(screen.getByTestId(selectors.pages.review)).toBeInTheDocument();
   });
 
   // EXAMPLE-DOMAIN:notes START

@@ -2,7 +2,7 @@
 
 Moody painterly scene with light, depth and restrained brushwork.
 
-Role: `illustration` · medium: `raster` · book types: `chapter-book`, `novel`, `illustrated-nonfiction`, `picture-book` · image-tools preset: `book_art_illustration`
+Role: `illustration` · medium: `raster` · book types: `chapter-book`, `novel`, `illustrated-nonfiction`, `picture-book`, `prompt-journal` · image-tools preset: `book_art_illustration`
 
 ## Project aesthetic references
 - `poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700` (from `templates/design/aesthetics`)

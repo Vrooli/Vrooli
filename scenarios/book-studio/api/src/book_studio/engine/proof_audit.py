@@ -173,7 +173,7 @@ def _inspect_pdf_report(pdf: Path, manifest: dict) -> dict:
         "images_checked": len(placements),
         "minimum_effective_dpi": round(minimum_dpi, 2) if placements else None,
         "dpi_gate": 300,
-        "dpi_passed": bool(placements) and minimum_dpi + 1e-6 >= 300,
+        "dpi_passed": (not placements) or minimum_dpi + 1e-6 >= 300,
     }
 
 

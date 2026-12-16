@@ -2,7 +2,7 @@
 
 Bold carved relief-print illustration with limited inks and hand-made texture.
 
-Role: `illustration` · medium: `either` · book types: `picture-book`, `chapter-book`, `illustrated-nonfiction`, `novel` · image-tools preset: `book_art_line_art`
+Role: `illustration` · medium: `either` · book types: `picture-book`, `chapter-book`, `illustrated-nonfiction`, `novel`, `prompt-journal`, `exercise-workbook`, `interactive-lesson` · image-tools preset: `book_art_line_art`
 
 ## Project aesthetic references
 - `poster-look-fusions#poster-look-fusions-colour-woodblock-prints-c-1760-1860` (from `templates/design/aesthetics`)

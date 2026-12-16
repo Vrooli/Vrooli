@@ -51,9 +51,17 @@ func Start(ctx context.Context, source *StoreSource, searchJSONPath string, logg
 	deps = resolved
 
 	engine := NewTunedEngine(tuning, deps, NewEditorialSource(source), textFallbackOf(lexical), cfg.ReconcileParallelism, cfg.MaxEmbedsPerTick)
-	if err := engine.EnsureCollection(ctx); err != nil {
+	// Boot must stay bounded: an unreachable vector store degrades to lexical
+	// search instead of holding the API listener behind an unbounded client
+	// call. The vector store is an enhancement, never a startup dependency.
+	ensureCtx, cancelEnsure := context.WithTimeout(ctx, 5*time.Second)
+	err = engine.EnsureCollection(ensureCtx)
+	cancelEnsure()
+	if err != nil {
 		logger.Printf("[content-desk/aisearch] collection ensure failed (degraded lexical search): %v", err)
-	} else if !cfg.SyncDisabled {
+		return NewLexicalSearch(lexical)
+	}
+	if !cfg.SyncDisabled {
 		loop := pkg.NewSyncLoopFunc(envPrefix, engine.Reconciler, cfg)
 		go loop.Start(ctx)
 		go func() {

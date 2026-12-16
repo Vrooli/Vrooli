@@ -170,6 +170,51 @@ Defined in `packages/proto/schemas/book-studio/v1/notes/notes.proto`.
 
 ---
 
+## Proof library endpoints
+
+These authenticated REST exceptions expose the generated proof presentation library (`book_studio.proofs`); the canonical editions remain under the edition store and the proof presentation cache is bounded and regenerable.
+
+### `GET /api/proofs`
+
+List proof summaries from `~/.vrooli/cache/vrooli/book-studio/proofs/index.json`.
+
+| | |
+|---|---|
+| **Auth** | `book-studio:read` session/capability via `requireReview` |
+| **Response** | `{ schema_version, generated_at, count, proofs: [ { proof_id, edition_id, title, version, template_id, book_type, page_count, audit_passed, audit_failures, audit_warnings, cover_count, scene_count, spread_count, cover_front, first_cover_style, updated_at } ] }` |
+| **Errors** | `401` unauthenticated, `403` missing read capability, `503` proof library unavailable |
+
+### `GET /api/proofs/{proof}`
+
+Return the full proof presentation record (`proof.json`) for one 64-hex edition proof id, including audit gates, normalized cover directions, scene provenance and spread previews.
+
+### `GET /api/proofs/{proof}/asset/{asset...}`
+
+Serve a contained proof preview or cover artifact from `<proofs>/<proof>/assets/<asset...>`. The handler validates the proof id and relative path, rejects traversal/symlinks, serves only regular files and returns the extension-derived content type.
+
+## Quality ledger endpoints
+
+All quality routes require an authenticated `book-studio:read` capability; write routes also require `book-studio:write`.
+
+- `GET /api/quality/config` — data-driven quality vocabulary and guidance posture definitions.
+- `GET /api/quality/snapshots` — production snapshot summaries.
+- `GET /api/quality/snapshots/{edition}` — exact `book-studio.production-snapshot.v1` record.
+- `GET /api/quality/check/{edition}` — own and shared open findings (feature, shared-entity or linked matches) plus provenance warnings and `pass`/`warn`/`blocked` status.
+- `GET /api/quality/causes` — open findings grouped by shared root cause/owner with affected editions.
+- `GET /api/quality/compare/{from}/{to}` — structured diff of two exact production snapshots.
+- `GET /api/quality/verify/{finding}` — review evidence for a finding's recorded fix edition.
+- `GET /api/quality/findings?edition=&facet=&status=&severity=&kind=` — structured findings.
+- `POST /api/quality/findings` — create a finding (JSON body; operation `book-studio.quality.finding.create` on the edition).
+- `GET /api/quality/findings/{finding}` — one finding with history.
+- `PATCH /api/quality/findings/{finding}` — update status/decision/rating/root cause/linked affected editions (operation `book-studio.quality.finding.update` on the finding).
+- `GET /api/quality/findings/{finding}/propagation` — related editions sharing production features, with matched reasons.
+- `GET /api/quality/flags?status=&edition=&finding=` — automatic investigation flags on related editions created from blocker/high findings.
+- `PATCH /api/quality/flags/{flag}` — update a flag status/note/resolution note (operation `book-studio.quality.flag.update`).
+- `GET /api/quality/prompt?posture=&template=&book_type=&edition=&skills=&deviations=&ambition=` — resolved agent guidance prompt for a posture and context, including current review evidence.
+- `GET /api/quality/trust` — evidence/open-finding trust summary across production dimensions.
+- `POST /api/quality/sync` — rebuild production snapshots and import exact verdicts from the retained edition store (operation `book-studio.quality.sync`).
+- `POST /api/quality/import-verdicts` — import exact operator/critic deliverable verdicts into findings idempotently (operation `book-studio.quality.import_verdicts`).
+
 ## Adding a new endpoint
 
 For a new domain, copy the worked vertical slice in the fenced example

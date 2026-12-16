@@ -2,7 +2,7 @@
 
 Tactile layered torn/cut paper shapes with handmade edges and limited palette.
 
-Role: `cover` · medium: `either` · book types: `picture-book`, `chapter-book`, `prompt-journal`, `illustrated-nonfiction` · image-tools preset: `book_art_cover`
+Role: `cover` · medium: `either` · book types: `picture-book`, `chapter-book`, `prompt-journal`, `illustrated-nonfiction`, `activity-workbook`, `exercise-workbook`, `board-book`, `early-reader`, `manga`, `webtoon`, `interactive-lesson` · image-tools preset: `book_art_cover`
 
 ## Project aesthetic references
 - `poster-looks-tested-recipes#torn-paper-portrait` (from `templates/design/aesthetics`)
@@ -12,12 +12,36 @@ Role: `cover` · medium: `either` · book types: `picture-book`, `chapter-book`,
 ## Prompt template
 
 ```text
-Cut-paper collage book cover art for a story about {subject}. Layered torn and cut paper shapes with visible fibrous edges, subtle drop shadows, flat limited palette, handmade abstracted figures/objects and bold graphic composition. {palette} {composition} {surface} Reserve a flat quiet paper region for the title; no typography, lettering or text-like scraps.
+Cut-paper collage illustration for a story about {subject}. Layered torn and cut paper shapes with visible fibrous edges, subtle drop shadows, flat limited palette, handmade abstracted figures/objects and bold graphic composition. {palette} {composition} {surface} Reserve a flat quiet paper region for a calm open area; no typography, lettering or text-like scraps.
 ```
 
-Cover instruction: Build the image from 3-6 large paper shapes with readable silhouette and restrained texture; keep text field flat and calm.
+Cover instruction: Build the image from 3-6 large paper shapes with readable silhouette and restrained texture; keep text field flat and calm. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.
 
 Negative: photograph, 3d render, glossy plastic, overly detailed textures, tiny scraps, many colours, typography, letters, numbers, logo, watermark, signature, border
+
+## Cover typography and finishing
+
+```json
+{
+  "typography": {
+    "display_font": "literata",
+    "body_font": "andika",
+    "title_layout": "overlay",
+    "title_zone": "top",
+    "title_scale": 0.82,
+    "title_weight": 700,
+    "title_tracking": "-0.02em",
+    "title_line_height": 0.96,
+    "title_case": "none",
+    "subtitle_style": "sans",
+    "author_style": "byline",
+    "accent_rule": true
+  },
+  "image_effects": [
+    "paper-grain"
+  ]
+}
+```
 
 ## Configurable form (fix with `--set`, leave the rest to seeded RNG)
 

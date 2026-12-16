@@ -32,3 +32,5 @@ Use this table shape when appending entries.
 - [`PROBLEMS.md`](PROBLEMS.md) — known issues, tech debt, and deferred work
 - [`DECISIONS.md`](DECISIONS.md) — durable decisions and tradeoffs
 - [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md) — system map
+
+| 2026-12-15 | opencode | done | Added durable 3D asset library under declared `asset_3d_library` storage (`~/.vrooli/data/vrooli/asset-studio/asset-3d-library/`): `tools/asset-3d/library.py` import-bundle/import-file/export/validate CLI, Read/streaming API `/api/v1/asset-3d` (`handlers/asset3d`), and `docs/guides/asset-3d-library.md`. Migrated 5 assets/121 content-addressed objects including the 54-file ceramic teapot proof bundle and recovered `/tmp/opencode` meshes/fixtures. Verification: `tool asset-3d library validate`, 2 library tests, Go handler tests, live API preview/file routes. Restored missing `compression` dependency in asset-studio UI so scenario restarts healthy. |

@@ -48,7 +48,12 @@ func (l *LiveSearch) Search(ctx context.Context, query string, limit int) (*Sear
 	if !l.EngineAvailable() {
 		return l.lexical.Search(ctx, query, limit)
 	}
-	hits, _, err := l.engine.Search(ctx, normalizeProductQueryAliases(query), limit)
+	// A degraded vector backend must not hold the request open. Bound the
+	// engine attempt and fall back to the authoritative lexical projection
+	// when the vector leg cannot answer in time.
+	engineCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	hits, _, err := l.engine.Search(engineCtx, normalizeProductQueryAliases(query), limit)
+	cancel()
 	if err != nil {
 		return l.lexical.Search(ctx, query, limit)
 	}

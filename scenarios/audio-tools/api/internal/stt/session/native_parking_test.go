@@ -230,3 +230,39 @@ func TestNativeParkingPreservesLegacyTokenAuthorityAndExpiredParkReaps(t *testin
 		require.NoFileExists(t, filepath.Join(dir, "legacy-token"+suffix))
 	}
 }
+
+func TestEmptyNativeDisconnectReleasesCapacityOnlyAfterLastPin(t *testing.T) {
+	dir := t.TempDir()
+	r := managedNativeRegistry(t, dir, 1600, 1)
+	r.nativeReplay.maxParked = 1
+	_, detach, stop := parkableFixture(t, r, "audio", 128)
+	require.NoError(t, detach())
+	require.NoError(t, stop())
+	for i := range 4 {
+		id := fmt.Sprintf("empty-%d", i)
+		l, _, disconnect, err := r.OpenPinnedStreamContext(t.Context(), id, "token", parkedTestRoute.Actor)
+		require.NoError(t, err)
+		_, err = l.BindNativeRoute(parkedTestRoute)
+		require.NoError(t, err)
+		require.NoError(t, r.Persist(l))
+		endGrace, err := r.PinNativeReplay(t.Context(), l)
+		require.NoError(t, err)
+		require.NoError(t, disconnect())
+		require.Same(t, l, r.sessions[id])
+		require.NoError(t, endGrace())
+		require.NoFileExists(t, filepath.Join(dir, id+nativeReplayClaimSuffix))
+	}
+	_, _, _, err := r.OpenPinnedStreamContext(t.Context(), "empty-0", "wrong", parkedTestRoute.Actor)
+	require.ErrorIs(t, err, ErrInvalidResumeToken)
+	empty, resumed, disconnect, err := r.OpenPinnedStreamContext(t.Context(), "empty-0", "token", parkedTestRoute.Actor)
+	require.NoError(t, err)
+	require.True(t, resumed)
+	require.Equal(t, parkedTestRoute, empty.NativeRoute())
+	require.FileExists(t, filepath.Join(dir, "empty-0"+nativeReplayClaimSuffix))
+	require.NoError(t, disconnect())
+	reloaded, resumed, release, err := r.OpenPinnedStreamContext(t.Context(), "audio", "token:audio", parkedTestRoute.Actor)
+	require.NoError(t, err)
+	require.True(t, resumed)
+	require.Equal(t, 128, reloaded.Snapshot().RetainedBytes)
+	require.NoError(t, release())
+}

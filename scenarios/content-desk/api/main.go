@@ -34,6 +34,7 @@ import (
 	intakeH "content-desk/handlers/intake"
 	intentsH "content-desk/handlers/intents"
 	ledgerH "content-desk/handlers/ledger"
+	outreachH "content-desk/handlers/outreach"
 	posttypesH "content-desk/handlers/posttypes"
 	projectsH "content-desk/handlers/projects"
 	relationshipsH "content-desk/handlers/relationships"
@@ -135,6 +136,7 @@ func main() {
 		claimsH.Module(db),
 		healthH.Module(db, "content-desk-api", "1.0.0"),
 		ledgerH.Module(db),
+		outreachH.Module(),
 		posttypesH.Module(db),
 		projectsH.Module(db),
 		relationshipsH.Module(db),

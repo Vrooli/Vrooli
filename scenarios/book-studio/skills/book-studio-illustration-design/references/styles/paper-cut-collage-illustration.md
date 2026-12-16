@@ -2,7 +2,7 @@
 
 Layered cut/torn paper shapes with handmade edges and graphic simplicity.
 
-Role: `illustration` · medium: `either` · book types: `picture-book`, `chapter-book`, `prompt-journal`, `illustrated-nonfiction` · image-tools preset: `book_art_illustration`
+Role: `illustration` · medium: `either` · book types: `picture-book`, `chapter-book`, `prompt-journal`, `illustrated-nonfiction`, `activity-workbook` · image-tools preset: `book_art_illustration`
 
 ## Project aesthetic references
 - `poster-looks-tested-recipes#torn-paper-portrait` (from `templates/design/aesthetics`)

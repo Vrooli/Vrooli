@@ -6,11 +6,16 @@
   "reader_promise": "A tiny first story about making room for a small visitor.",
   "language": "en",
   "allow_nonstandard_page_count": true,
-  "page_count": 24,
+  "page_count": 28,
   "front_matter": [],
-  "back_matter": [],
+  "back_matter": [
+    {
+      "title": "A little story for little hands",
+      "text": "Read it together, one spread at a time. Notice the rain, the leaf, and the quiet place Bea leaves behind."
+    }
+  ],
   "provenance": {
-    "content_origin": "Generated board-book proof v0.1.0: 12 unique image-tools local AI scenes from the shared asset-generation gouache picture-book style, packaged through the spread-first template renderer with board-book trim and page types.",
+    "content_origin": "Generated board-book proof v0.2.0: 12 unique image-tools local AI scenes from the shared asset-generation gouache picture-book style, revised with designed integrated text panels, 26pt board-book type, complete matter, and whole-book presentation through the spread-first template renderer.",
     "generated_with_ai": true,
     "external_assets": [],
     "generation_runs": [
@@ -230,14 +235,15 @@
         ],
         "dpi": 300
       }
-    ]
+    ],
+    "notes": "v0.2.0 revision responds to operator review of v0.1.0: larger integrated story text, stronger narrative arc, complete front/back matter, and whole-book+cover review."
   },
   "spreads": [
     {
       "id": "board-01",
       "page_type": "one-object",
       "zone_choice": "left",
-      "copy": "Tap, tap on the glass.",
+      "copy": "Tap, tap at the window.",
       "art_reference": {
         "asset_id": "rain-scene-1-gouache",
         "path": "assets/illustrations/rain/scene-1.jpg",
@@ -437,7 +443,7 @@
       "id": "board-06",
       "page_type": "flap",
       "zone_choice": "right",
-      "copy": "The moth lifts into the rain.",
+      "copy": "The moth floats through the rain.",
       "art_reference": {
         "asset_id": "rain-scene-11-gouache",
         "path": "assets/illustrations/rain/scene-11.jpg",
@@ -477,7 +483,7 @@
       "id": "board-07",
       "page_type": "one-object",
       "zone_choice": "left",
-      "copy": "It flies past wet leaves.",
+      "copy": "It lands on the pot.",
       "art_reference": {
         "asset_id": "rain-scene-5-gouache",
         "path": "assets/illustrations/rain/scene-5.jpg",
@@ -557,7 +563,7 @@
       "id": "board-09",
       "page_type": "one-object",
       "zone_choice": "left",
-      "copy": "Tiny feet hold the glass.",
+      "copy": "Tiny feet hold the rim.",
       "art_reference": {
         "asset_id": "rain-scene-8-gouache",
         "path": "assets/illustrations/rain/scene-8.jpg",

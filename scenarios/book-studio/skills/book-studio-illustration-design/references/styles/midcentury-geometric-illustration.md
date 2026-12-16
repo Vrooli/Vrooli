@@ -2,7 +2,7 @@
 
 Flat geometric cut-paper illustration with limited palette and diagram clarity.
 
-Role: `illustration` · medium: `either` · book types: `picture-book`, `illustrated-nonfiction`, `chapter-book`, `exercise-workbook`, `workbook` · image-tools preset: `book_art_illustration`
+Role: `illustration` · medium: `either` · book types: `picture-book`, `illustrated-nonfiction`, `chapter-book`, `exercise-workbook`, `activity-workbook`, `prompt-journal`, `interactive-lesson` · image-tools preset: `book_art_illustration`
 
 ## Project aesthetic references
 - `historic-movements#historic-movements-googie-mid-century-kitsch-1940-1960` (from `templates/design/aesthetics`)

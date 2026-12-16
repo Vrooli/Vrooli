@@ -1,0 +1,275 @@
+{
+  "schema": "book-studio/interactive-lesson/v1",
+  "title": "Clear Notes at Work",
+  "subtitle": "Write work messages people can act on",
+  "slug": "clear-notes-at-work",
+  "series": "Workplace writing",
+  "intro_goal": "Write short work messages that state what happened, what you know, what you need, and what happens next.",
+  "intro_how_to": "Work through Part 1 to learn the patterns, then use Part 2 to practise without looking at the answers. Part 3 contains model answers and explanations — compare wording and meaning, not just exact words.",
+  "intro_check": "Compare your practice answers in Part 3 · Answer key.",
+  "art": {
+    "cards": {"file": "../../assets/illustrations/clear-notes/review-cards.png", "alt": "Four blank message cards on a tidy desk with a pencil and magnifying glass"},
+    "lesson": {"file": "../../assets/illustrations/clear-notes/lesson-flow.jpg", "alt": "Blank message blocks connected in order on a tidy desk"},
+    "review": {"file": "../../assets/illustrations/clear-notes/review-clipboard.png", "alt": "A navy clipboard with a blank three-row checklist and a magnifying glass"},
+    "request": {"file": "../../assets/illustrations/clear-notes/request-card.png", "alt": "A blank request card beside a speech bubble, arrow and clock"},
+    "nextstep": {"file": "../../assets/illustrations/clear-notes/nextstep-calendar.png", "alt": "A blank message card pointing to a calendar with a check mark and a clock"},
+    "answer": {"file": "../../assets/illustrations/clear-notes/answer-binder.png", "alt": "An open answer-key binder with checked model cards and a ribbon bookmark"}
+  },
+  "pages": [
+    {
+      "id": "cover",
+      "kind": "cover",
+      "heading": "Clear Notes at Work",
+      "subheading": "Write work messages people can act on",
+      "art": "cards"
+    },
+    {
+      "id": "intro",
+      "kind": "intro",
+      "heading": "How this workbook works",
+      "art": "lesson",
+      "body": [
+        "This workbook teaches one practical habit: write short work messages that another person can understand and act on after one reading.",
+        "Part 1 explains three patterns with examples. Part 2 gives you quizzes and writing tasks to try on your own. Part 3 holds the answer key, with model answers and notes explaining why they work.",
+        "Use the web edition to write and revise your replies, or print the PDF and write on the lines. Keep your own wording where it is already clear — the models show one good answer, not the only one."
+      ],
+      "goal": "Write short work messages that state what happened, what you know, what you need, and what happens next.",
+      "how_to": "Read each Part 1 lesson and say the example aloud. In Part 2, answer without checking Part 3 first. When you finish, compare your message with the model answer for clarity, specific detail and a clear next step.",
+      "check": "Open Part 3 · Answer key"
+    },
+    {
+      "id": "lesson-1",
+      "kind": "rule",
+      "eyebrow": "Part 1 · Learn · Lesson 1",
+      "heading": "Start with what happened",
+      "lead": "A clear work message starts with the event, not with an apology or a long story. The reader should know in the first sentence what this message is about.",
+      "body": [
+        "Busy colleagues scan messages between other tasks. Give them the fact first, then add only the context they need. This is not rude; it respects their attention.",
+        "Compare a long wind-up with a plain opening: “Sorry, I have been having a very busy morning and things are a bit chaotic…” versus “The 10:00 delivery has not arrived yet.” The second version tells the reader where to focus immediately."
+      ],
+      "pattern": {
+        "title": "The four-part message",
+        "items": [
+          "What happened — the event in plain terms.",
+          "What I know — the facts, and what is still unknown.",
+          "What I need — the request, decision or information you need.",
+          "What happens next — who does what, and by when."
+        ]
+      },
+      "examples": [
+        {"quote": "Sorry, I have been having a very busy morning and things are a bit chaotic.", "reply": "The 10:00 delivery has not arrived.", "note": "Start with the event"},
+        {"quote": "Just checking in about yesterday's thing.", "reply": "The signed form is still missing from the Tuesday folder.", "note": "Name the specific item"}
+      ],
+      "tip": "Read your first sentence aloud. Could a busy colleague tell what the message is about without reading further? If not, name the event."
+    },
+    {
+      "id": "lesson-2",
+      "kind": "rule",
+      "eyebrow": "Part 1 · Learn · Lesson 2",
+      "heading": "Name the facts and the ask",
+      "lead": "A request is easier to answer when it names the exact task, the reason it matters, and the deadline. Leave out anything the reader does not need to act.",
+      "body": [
+        "Vague requests push the work back to the reader: they have to guess what you mean, find the missing detail, and ask you a follow-up question. A clear request does that thinking once, up front.",
+        "If you do not yet know something, say so plainly and give a time when you will know. “I am waiting for a time from the depot and will update you by 11:00” is more useful than silence or a promise you cannot keep."
+      ],
+      "pattern": {
+        "title": "A request that can be answered",
+        "items": [
+          "Name the exact task or item.",
+          "Say why it matters, if that helps the reader prioritise it.",
+          "Give the person a clear deadline.",
+          "Ask for one thing, not a hidden list."
+        ]
+      },
+      "examples": [
+        {"quote": "Can you help with the thing from yesterday?", "reply": "Could you send me the signed form by 3:00?", "note": "Name the task and the deadline"},
+        {"quote": "Let me know when you can.", "reply": "I will send the report at 2:00 once I have the invoice number.", "note": "Say what happens next"}
+      ],
+      "tip": "Count the asks in your draft. If there is more than one request, decide whether the reader needs both now or whether one can wait."
+    },
+    {
+      "id": "lesson-3",
+      "kind": "rule",
+      "eyebrow": "Part 1 · Learn · Lesson 3",
+      "heading": "Close with a clear next step",
+      "lead": "A message feels finished when the reader knows what happens next and who is responsible. End with a specific action, owner and time.",
+      "body": [
+        "Next steps are where many messages drift. “Let me know” leaves the reader unsure whether they owe you a reply. “I will call the supplier at 11:00 and update you by 11:15” tells them exactly what to expect.",
+        "Keep the tone calm and respectful. Clear does not mean cold: a short “Thanks — that gives me what I need” can close a message warmly without adding clutter."
+      ],
+      "pattern": {
+        "title": "A clear ending",
+        "items": [
+          "Say what you will do next, or what you need the reader to do.",
+          "Give a time or a condition: by 2:00, once the invoice arrives, before the meeting.",
+          "Do not end with a vague “let me know” unless you name what and when."
+        ]
+      },
+      "examples": [
+        {"quote": "I'll try to look into it soon.", "reply": "I will check the delivery log and reply by 11:15.", "note": "Owner and time"},
+        {"quote": "Let me know.", "reply": "Please confirm which card to use by 1:30 so I can send the order.", "note": "One clear reply"}
+      ],
+      "tip": "Before you send, look only at your last sentence. Does it tell the reader what happens next?"
+    },
+    {
+      "id": "quiz-1",
+      "kind": "quiz",
+      "eyebrow": "Part 2 · Practice · Quiz 1",
+      "heading": "Check the opening and the ask",
+      "lead": "Choose the best answer for each question. Keep your choices; the answers and explanations are in Part 3 · Answer key.",
+      "art": "review",
+      "questions": [
+        {
+          "id": "p1q1",
+          "prompt": "A delivery was due at 10:00 and has not arrived. Which opening tells a busy manager what happened?",
+          "options": [
+            "Sorry, it has been a really busy morning and things are a bit chaotic.",
+            "The 10:00 delivery has not arrived yet.",
+            "Just checking in about the delivery situation from earlier."
+          ],
+          "correct": 1,
+          "answer": "B — “The 10:00 delivery has not arrived yet.”",
+          "why": "It names the event in the first sentence. The other openings make the reader work to find the fact."
+        },
+        {
+          "id": "p1q2",
+          "prompt": "You know the parcel left the depot but not when it will arrive. Which sentence separates what is known from what is unknown?",
+          "options": [
+            "It should be here soon, I think.",
+            "The depot says it left this morning and I am waiting for an arrival time.",
+            "Everything is under control."
+          ],
+          "correct": 1,
+          "answer": "B — “The depot says it left this morning and I am waiting for an arrival time.”",
+          "why": "It states the known fact and names the gap clearly, without pretending certainty."
+        },
+        {
+          "id": "p1q3",
+          "prompt": "Which request is easiest for a colleague to answer?",
+          "options": [
+            "Can you send the invoice number when you get a chance?",
+            "Could you send the October invoice number by 1:30 so I can send the monthly report at 2:00?",
+            "Please sort out the invoice thing."
+          ],
+          "correct": 1,
+          "answer": "B — “Could you send the October invoice number by 1:30 so I can send the monthly report at 2:00?”",
+          "why": "It names the exact item, the reason and a deadline. The others leave the task or timing unclear."
+        },
+        {
+          "id": "p1q4",
+          "prompt": "Which ending gives a clear next step?",
+          "options": [
+            "Let me know when you can.",
+            "I will call the supplier at 11:00 and update you by 11:15.",
+            "Hopefully we can sort this out soon."
+          ],
+          "correct": 1,
+          "answer": "B — “I will call the supplier at 11:00 and update you by 11:15.”",
+          "why": "It names the owner, the action and the time. The other endings leave the reader unsure what happens next."
+        }
+      ]
+    },
+    {
+      "id": "write-1",
+      "kind": "task",
+      "eyebrow": "Part 2 · Practice · Writing task 1",
+      "heading": "Write the update",
+      "art": "request",
+      "setup": "A delivery was due at 10:00. It has not arrived. You know it left the depot, but you do not yet know when it will reach the office. Your manager asks what is happening.",
+      "prompt": "Write one short message to your manager. Include the event, what is known and unknown, and when you will update them.",
+      "write": {
+        "label": "Write your update to your manager.",
+        "lines": 6
+      },
+      "answer": "The 10:00 delivery has not arrived yet. It left the depot this morning; I am waiting for an arrival time and will update you by 11:00.",
+      "why": "It states the event first, separates known from unknown, and gives a time for the next update. Your wording can be shorter or friendlier; check that all three parts are there."
+    },
+    {
+      "id": "quiz-2",
+      "kind": "quiz",
+      "eyebrow": "Part 2 · Practice · Quiz 2",
+      "heading": "Check the whole message",
+      "lead": "These questions check tone, structure and the closing next step. Answers are in Part 3 · Answer key.",
+      "questions": [
+        {
+          "id": "p2q1",
+          "prompt": "A colleague writes: “Can you fix the thing from earlier?” What should you ask before you start?",
+          "options": [
+            "Nothing — just guess and start.",
+            "Which task do you mean, what result do you need, and when do you need it?",
+            "Why did you not explain this properly?"
+          ],
+          "correct": 1,
+          "answer": "B — Ask which task, what result and when.",
+          "why": "One short clarifying question turns a vague request into something you can act on without guessing. Accusatory wording adds friction without adding information."
+        },
+        {
+          "id": "p2q2",
+          "prompt": "Which version keeps a respectful tone while still being direct?",
+          "options": [
+            "Send it now.",
+            "Could you send the updated rota by 3:00? I need it to confirm Friday's cover.",
+            "You forgot it again."
+          ],
+          "correct": 1,
+          "answer": "B — “Could you send the updated rota by 3:00? I need it to confirm Friday's cover.”",
+          "why": "It is direct about the task, reason and deadline without blaming the reader."
+        },
+        {
+          "id": "p2q3",
+          "prompt": "Which message has all four parts in a useful order?",
+          "options": [
+            "Next week the report is due. I am waiting. The invoice is missing. Could you send it by 1:30 so I can send the report at 2:00?",
+            "The October invoice is missing. I have checked the shared folder and cannot find it. Could you send it by 1:30 so I can send the monthly report at 2:00? I will check the inbox at 1:45.",
+            "Sorry for the long message, I have been busy and I think we need the invoice and maybe the report too, please let me know."
+          ],
+          "correct": 1,
+          "answer": "B — Event, facts, request with deadline, next step.",
+          "why": "It follows the four-part order and gives the reader one clear action and a time check. The others bury the request or leave the reader guessing."
+        }
+      ]
+    },
+    {
+      "id": "write-2",
+      "kind": "task",
+      "eyebrow": "Part 2 · Practice · Writing task 2",
+      "heading": "Write the request",
+      "art": "nextstep",
+      "setup": "You need the final invoice number from Priya before you can send the monthly report at 2:00. Priya works from another office and has a full calendar.",
+      "prompt": "Write one short message to Priya that names the task, explains why you need it, and gives a deadline.",
+      "write": {
+        "label": "Write your message to Priya.",
+        "lines": 6
+      },
+      "answer": "Could you send me the final October invoice number by 1:30? I need it to send the monthly report at 2:00. I will check the shared folder at 1:45 if I have not heard back.",
+      "why": "It names the exact item, gives the reason and deadline, and sets a clear next step. Your wording may differ; check that a busy colleague could act after one reading."
+    },
+    {
+      "id": "keys",
+      "kind": "keys",
+      "heading": "Part 3 · Answer key",
+      "lead": "Compare your wording for meaning and clarity. There is usually more than one good answer; check whether your message names the event or request, gives the needed facts, and states a clear next step.",
+      "items": [
+        {"id": "key-p1q1", "source": "quiz-1", "label": "Quiz 1 · Question 1 · Opening", "answer": "B — “The 10:00 delivery has not arrived yet.”", "why": "It names the event first. A and C make the reader search for the fact."},
+        {"id": "key-p1q2", "source": "quiz-1", "label": "Quiz 1 · Question 2 · Known and unknown", "answer": "B — “The depot says it left this morning and I am waiting for an arrival time.”", "why": "It separates the known fact from the missing arrival time and avoids pretending certainty."},
+        {"id": "key-p1q3", "source": "quiz-1", "label": "Quiz 1 · Question 3 · Request", "answer": "B — “Could you send the October invoice number by 1:30 so I can send the monthly report at 2:00?”", "why": "It names the exact item, the reason and a deadline."},
+        {"id": "key-p1q4", "source": "quiz-1", "label": "Quiz 1 · Question 4 · Next step", "answer": "B — “I will call the supplier at 11:00 and update you by 11:15.”", "why": "It gives an owner, an action and a time."},
+        {"id": "key-write-1", "source": "write-1", "label": "Writing task 1 · Model update", "answer": "The 10:00 delivery has not arrived yet. It left the depot this morning; I am waiting for an arrival time and will update you by 11:00.", "why": "Event, known/unknown facts, and a time for the next update. Your version is good if a busy manager could act on it after one reading."},
+        {"id": "key-p2q1", "source": "quiz-2", "label": "Quiz 2 · Question 1 · Clarify", "answer": "B — Ask which task, what result and when.", "why": "A short clarifying question turns a vague request into something you can act on without guessing."},
+        {"id": "key-p2q2", "source": "quiz-2", "label": "Quiz 2 · Question 2 · Tone", "answer": "B — “Could you send the updated rota by 3:00? I need it to confirm Friday's cover.”", "why": "Direct about task, reason and deadline without blame."},
+        {"id": "key-p2q3", "source": "quiz-2", "label": "Quiz 2 · Question 3 · Whole message", "answer": "B — The message with event, facts, request with deadline and next step.", "why": "It follows the four-part order and gives one clear action and a time check."},
+        {"id": "key-write-2", "source": "write-2", "label": "Writing task 2 · Model request", "answer": "Could you send me the final October invoice number by 1:30? I need it to send the monthly report at 2:00. I will check the shared folder at 1:45 if I have not heard back.", "why": "Exact item, reason, deadline and next step. Friendly enough, and easy to answer."}
+      ],
+      "transfer": {
+        "id": "transfer",
+        "prompt": "A colleague writes: “Can you fix the thing from earlier?” Write one reply that clarifies the task in a respectful way.",
+        "check": "For example: “Do you mean the Tuesday rota? Could you confirm the change you need and when it is due?” Check that you named the item (or asked which one), what you need to know, and any timing."
+      }
+    }
+  ],
+  "provenance": {
+    "adapted_from": "scenarios/book-studio/api/src/book_studio/engine/source/clear-notes-at-work.json and engine/assets/illustrations/clear-notes",
+    "operator_feedback": "2026-12-15: improve the interactive editions beyond copied print pages; remove duplicate cover/series slop; structure a real workbook curriculum with lessons that explain, practice quizzes/writing with answers in a separate answer key, and a print companion designed as a workbook.",
+    "no_human_trial": true
+  }
+}

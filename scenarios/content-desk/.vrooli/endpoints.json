@@ -372,6 +372,14 @@
       "category": "ledger"
     },
     {
+      "id": "ledger_list_for_drafts",
+      "path": "/vrooli.content_desk.v1.ledger.LedgerService/ListPublishRecordsForDrafts",
+      "method": "POST",
+      "summary": "List publish records for explicit draft IDs only",
+      "description": "",
+      "category": "ledger"
+    },
+    {
       "id": "ledger_contamination",
       "path": "/vrooli.content_desk.v1.ledger.LedgerService/ListContaminatedPublishRecords",
       "method": "POST",
@@ -580,6 +588,93 @@
       "category": "plan"
     },
     {
+      "id": "marketing_work_intent_snapshot",
+      "path": "/api/v1/marketing/work-intents",
+      "method": "GET",
+      "summary": "Read Content Desk's versioned editorial work-intent snapshot",
+      "description": "Owner-native marketing.work-intent v1; GET requires verified content-desk:read, writes require verified content-desk:write and an exact operation/object check. Publication timing, provider release, and accepted human allocation remain separate facts.",
+      "category": "plan",
+      "response": {
+        "type": "object"
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Content Desk owner read/write surface for versioned editorial work intent; route-scoped authn middleware requires content-desk:read for GET and content-desk:write plus exact operation authority for writes. It is independent of Personal Planner availability.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "marketing_work_intent_save",
+      "path": "/api/v1/marketing/work-intents",
+      "method": "POST",
+      "summary": "Save revision-guarded editorial preparation work",
+      "description": "Owner-native marketing.work-intent v1; GET requires verified content-desk:read, writes require verified content-desk:write and an exact operation/object check. Publication timing, provider release, and accepted human allocation remain separate facts.",
+      "category": "plan",
+      "response": {
+        "type": "object"
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Content Desk owner read/write surface for versioned editorial work intent; route-scoped authn middleware requires content-desk:read for GET and content-desk:write plus exact operation authority for writes. It is independent of Personal Planner availability.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "marketing_work_intent_withdraw",
+      "path": "/api/v1/marketing/work-intents/{id}",
+      "method": "DELETE",
+      "summary": "Withdraw editorial preparation work with an explicit tombstone",
+      "description": "Owner-native marketing.work-intent v1; GET requires verified content-desk:read, writes require verified content-desk:write and an exact operation/object check. Publication timing, provider release, and accepted human allocation remain separate facts.",
+      "category": "plan",
+      "response": {
+        "type": "object"
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Content Desk owner read/write surface for versioned editorial work intent; route-scoped authn middleware requires content-desk:read for GET and content-desk:write plus exact operation authority for writes. It is independent of Personal Planner availability.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "intake_preview",
       "path": "/vrooli.content_desk.v1.intake.ArticleIntakeService/Preview",
       "method": "POST",
@@ -618,6 +713,62 @@
       "summary": "Create requested drafts from an exact admitted article receipt and named variants",
       "description": "",
       "category": "intake"
+    },
+    {
+      "id": "outreach_overview",
+      "path": "/vrooli.content_desk.v1.outreach.OutreachService/GetOutreachOverview",
+      "method": "POST",
+      "summary": "Read cross-campaign outreach status and prepared counts",
+      "description": "",
+      "category": "outreach"
+    },
+    {
+      "id": "outreach_campaigns_list",
+      "path": "/vrooli.content_desk.v1.outreach.OutreachService/ListOutreachCampaigns",
+      "method": "POST",
+      "summary": "List outreach campaigns with qualification counts",
+      "description": "",
+      "category": "outreach"
+    },
+    {
+      "id": "outreach_campaign_get",
+      "path": "/vrooli.content_desk.v1.outreach.OutreachService/GetOutreachCampaign",
+      "method": "POST",
+      "summary": "Get one outreach campaign and its leads",
+      "description": "",
+      "category": "outreach"
+    },
+    {
+      "id": "outreach_leads_list",
+      "path": "/vrooli.content_desk.v1.outreach.OutreachService/ListOutreachLeads",
+      "method": "POST",
+      "summary": "List outreach leads with qualification filters",
+      "description": "",
+      "category": "outreach"
+    },
+    {
+      "id": "outreach_packets_list",
+      "path": "/vrooli.content_desk.v1.outreach.OutreachService/ListOutreachPackets",
+      "method": "POST",
+      "summary": "List approval-gated outreach packets",
+      "description": "",
+      "category": "outreach"
+    },
+    {
+      "id": "outreach_proof_assets_list",
+      "path": "/vrooli.content_desk.v1.outreach.OutreachService/ListOutreachProofAssets",
+      "method": "POST",
+      "summary": "List prepared outreach proof assets",
+      "description": "",
+      "category": "outreach"
+    },
+    {
+      "id": "outreach_experiments_list",
+      "path": "/vrooli.content_desk.v1.outreach.OutreachService/ListOutreachExperiments",
+      "method": "POST",
+      "summary": "List outreach experiments and arm assignments",
+      "description": "",
+      "category": "outreach"
     }
   ]
 }

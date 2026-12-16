@@ -31,6 +31,7 @@ import (
 	intakeH "content-desk/handlers/intake"
 	intentsH "content-desk/handlers/intents"
 	ledgerH "content-desk/handlers/ledger"
+	outreachH "content-desk/handlers/outreach"
 	posttypesH "content-desk/handlers/posttypes"
 	projectsH "content-desk/handlers/projects"
 	relationshipsH "content-desk/handlers/relationships"
@@ -44,6 +45,7 @@ import (
 	intakev1 "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/intake"
 	intentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/intents"
 	ledgerv1 "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/ledger"
+	outreachv1 "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/outreach"
 	posttypesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/posttypes"
 	projectsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/projects"
 	relationshipsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/relationships"
@@ -69,6 +71,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, reviewH.Endpoints...)
 	out = append(out, intentsH.Endpoints...)
 	out = append(out, intakeH.Endpoints...)
+	out = append(out, outreachH.Endpoints...)
 	return out
 }
 
@@ -106,6 +109,7 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "review", File: reviewv1.File_content_desk_v1_review_review_proto},
 		{Module: "intents", File: intentsv1.File_content_desk_v1_intents_intents_proto},
 		{Module: "intake", File: intakev1.File_content_desk_v1_intake_intake_proto},
+		{Module: "outreach", File: outreachv1.File_content_desk_v1_outreach_outreach_proto},
 	}
 }
 

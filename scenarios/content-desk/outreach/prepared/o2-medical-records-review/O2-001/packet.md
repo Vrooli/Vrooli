@@ -24,13 +24,13 @@ This is the first node of a complete branching script. Every reply class (positi
 ## Proof asset(s)
 
 - **O2 records review outline and synthetic example** (prepared_proof): `scenarios/content-desk/outreach/proof/o2-records-review/outline.md`
+- **Proposed records-review questions article (drafted for review)** (drafted_for_review_not_published): `scenarios/content-desk/outreach/proof/proposed-posts/o2-records-review-questions.md`
 
 ## Readiness checks
 
 - **Rule register status:** `not_ready` (register updated `2026-12-15`)
 - **Pending prerequisites:**
 - `campaign_release_gate`
-- `lead_not_qualified`
 - `operator_setup_incomplete`
 - `sequence_not_finalized`
 - `unresolved_personalization_tokens`

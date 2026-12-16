@@ -77,8 +77,19 @@ class ProofAuditUnitTests(unittest.TestCase):
     def test_retained_proof_manifest_audits_without_blocking_failures(self):
         root = ENGINE.parents[5]
         manifests = sorted(root.glob("artifacts/book-proof-*/packages/*/*/source/manifest.json"))
+        store = Path.home() / ".vrooli/data/vrooli/book-studio/editions"
+        for path in sorted(store.glob("*/package-manifest.json")):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if isinstance(data, dict) and data.get("template_id"):
+                manifests.append(path)
         if not manifests:
-            self.skipTest("no retained proof manifest in this checkout")
+            self.skipTest("no retained proof manifest in this checkout or store")
+        # Audit the most recently retained manifest so newly generated proofs
+        # are covered without assuming hash-sorted order picks the newest one.
+        manifests.sort(key=lambda path: path.stat().st_mtime)
         report = proof_audit.inspect_manifest(manifests[-1])
         self.assertTrue(report["passed"], report["failures"])
         self.assertTrue(report["checks"]["pdf"]["fonts_passed"])

@@ -156,7 +156,7 @@ function PromoteRevision({ edition, base, onSuccess }: { edition: Edition; base:
   </div>;
 }
 
-function SignIn({ onSuccess }: { onSuccess: () => void }) {
+export function SignIn({ onSuccess }: { onSuccess: () => void }) {
   const { t } = useTranslation();
   const [challenge, setChallenge] = useState("");
   const [busy, setBusy] = useState(false);

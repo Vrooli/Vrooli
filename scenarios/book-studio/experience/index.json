@@ -22,6 +22,18 @@
       "status": "active"
     },
     {
+      "id": "proofs",
+      "path": "pages/proofs.json",
+      "title": "Proof library",
+      "status": "active"
+    },
+    {
+      "id": "review",
+      "path": "pages/review.json",
+      "title": "Review",
+      "status": "active"
+    },
+    {
       "id": "settings",
       "path": "pages/settings.json",
       "title": "Settings",

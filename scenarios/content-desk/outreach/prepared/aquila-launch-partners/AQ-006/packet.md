@@ -26,12 +26,14 @@ This is the first node of a complete branching script. Every reply class (positi
 - **Aquila launch fact sheet** (prepared_proof_claims_require_build_verification): `scenarios/content-desk/outreach/proof/aquila-launch/fact-sheet.md`
 - **Developer Launch Channels directory (prepared, not published)** (prepared_directory_proof_not_published): `scenarios/content-desk/outreach/proof/developer-launch-directory/index.html`
 - **Aquila remote-coding workspaces review-mining report** (prepared_review_mining_public_evidence): `scenarios/content-desk/outreach/review-mining/aquila-remote-coding-workspaces/report.md`
+- **Aquila operator decision preview AQ-001 (static)** (prepared_operator_decision_preview_not_live): `scenarios/content-desk/outreach/proof/approval-preview-examples/AQ-001.html`
+- **Proposed Aquila launch post (drafted for review)** (drafted_for_review_not_published): `scenarios/content-desk/outreach/proof/proposed-posts/aquila-launch-post.md`
+- **Proposed reconnect-safe dev log (drafted for review)** (drafted_for_review_not_published): `scenarios/content-desk/outreach/proof/proposed-posts/aquila-reconnect-devlog.md`
 
 ## Readiness checks
 
 - **Rule register status:** `not_ready` (register updated `2026-12-15`)
 - **Pending prerequisites:**
-- `lead_not_qualified`
 - `operator_setup_incomplete`
 - `sequence_not_finalized`
 - `unresolved_personalization_tokens`

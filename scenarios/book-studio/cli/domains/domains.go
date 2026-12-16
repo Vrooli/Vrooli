@@ -4,6 +4,8 @@ import (
 	"book-studio/cli/domains/editions"
 	"book-studio/cli/domains/notes" // EXAMPLE-DOMAIN:notes
 	"book-studio/cli/domains/preflight"
+	"book-studio/cli/domains/proofs"
+	"book-studio/cli/domains/quality"
 
 	"github.com/vrooli/cli-core/cliapp"
 )
@@ -38,7 +40,7 @@ func CommandGroups(core *cliapp.ScenarioApp) []cliapp.CommandGroup {
 // templates/scenarios/react-vite/docs/internal/SEAMS.md (manifest ↔
 // handlers bindings seam) for the contract.
 func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.SubcommandGroup, error) {
-	groups := []cliapp.SubcommandGroup{editions.Register(), preflight.Register()}
+	groups := []cliapp.SubcommandGroup{editions.Register(), preflight.Register(), proofs.Register(), quality.Register()}
 	// EXAMPLE-DOMAIN:notes START
 	notesGroup, err := notes.Register(core, manifest)
 	if err != nil {

@@ -22,6 +22,13 @@ class LibraryCatalogTests(unittest.TestCase):
         self.assertGreaterEqual(catalog["counts"]["books"], 9)
         self.assertGreaterEqual(catalog["counts"]["editions"], 40)
         self.assertGreaterEqual(catalog["counts"]["ratings"], 7)
+        self.assertIn("quality_snapshots", catalog["counts"])
+        self.assertIn("open_findings", catalog["counts"])
+        for book in catalog["books"]:
+            self.assertIn("quality", book)
+            for edition in book["editions"]:
+                self.assertIn("quality", edition)
+                self.assertIn("open_finding_ids", edition["quality"])
         titles = {book["title"] for book in catalog["books"]}
         for expected in ("A Season We Can Hold", "Birding Field Notes", "A Place Out of the Rain"):
             self.assertIn(expected, titles)

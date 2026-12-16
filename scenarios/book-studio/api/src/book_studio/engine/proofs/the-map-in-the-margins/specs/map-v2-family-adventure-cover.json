@@ -1,0 +1,25 @@
+{
+  "style_id": "family-adventure-cover",
+  "title": "The Map in the Margins",
+  "subtitle": "A short mystery in two chapters",
+  "kicker": "An illustrated mystery",
+  "promise": "A quiet map restorer follows a pencil trail through an old town square and into the archive’s back room.",
+  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/map-margins/family-adventure-cover.png",
+  "art_sha256": "cbe0d54a7de543748fd2b019bd1fbde0da4a8b042a1bef63e0c24c304b170126",
+  "reading_level": "chapter-book",
+  "trim_width_in": 5.5,
+  "trim_height_in": 8.5,
+  "paper": "premium_color",
+  "paper_color": "#ffffff",
+  "back_copy": {
+    "lead": "A quiet illustrated mystery about maps, memory and the streets that survive in their margins.",
+    "bullets": [
+      "Two short chapters with chapter-opening illustrations",
+      "A double-spread centre image and tinted reading spreads",
+      "Original watercolor-and-ink interior art"
+    ]
+  },
+  "title_wash": false,
+  "art_origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style family-adventure-cover; upscaled 4x with Real-ESRGAN and print-prepped to 2550x3300 at 300 dpi.",
+  "interior_pdf": ""
+}

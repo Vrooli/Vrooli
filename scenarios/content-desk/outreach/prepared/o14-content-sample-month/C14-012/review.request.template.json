@@ -1,0 +1,22 @@
+{
+  "accountId": "__BOUND_ACCOUNT_ID__",
+  "draftId": "outreach-o14-content-sample-month-c14-012-v1",
+  "draftRevision": "__CURRENT_DRAFT_REVISION__",
+  "proposalId": "outreach-o14-content-sample-month-c14-012-review-v1",
+  "question": "Should this exact outreach message be sent to this recipient?",
+  "why": "Prepared outreach for O14 sample-first content month for local studios lead C14-012; complete branch script and evidence are linked.",
+  "verificationStatus": "unverified",
+  "verificationDetails": "Recipient route is from public business information (SCRYR identity stays in the private store). Personalisation tokens and operator sender identity must be filled and checked before submission.",
+  "followUpOwner": "operator",
+  "onReply": "Operator reads reply; use the matching branch node in the sequence; no automatic reply is sent.",
+  "onSilence": "No automatic follow-up. Prepare a follow-up only when due and submit a separate exact-revision review.",
+  "notifyAccountOwner": true,
+  "deadlineUnix": "__FUTURE_DEADLINE_WITHIN_30_DAYS__",
+  "reviewFiles": [
+    {
+      "name": "Outreach approval packet",
+      "ref": "__DOCUMENT_MANAGER_ORIGINAL_REF__",
+      "sha256": "__DOCUMENT_SHA256__"
+    }
+  ]
+}

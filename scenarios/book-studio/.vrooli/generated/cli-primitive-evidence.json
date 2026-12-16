@@ -99,6 +99,106 @@
       "path": "preflight run",
       "group": "preflight",
       "command": "run"
+    },
+    {
+      "path": "proofs list",
+      "group": "proofs",
+      "command": "list"
+    },
+    {
+      "path": "proofs show",
+      "group": "proofs",
+      "command": "show"
+    },
+    {
+      "path": "quality add",
+      "group": "quality",
+      "command": "add"
+    },
+    {
+      "path": "quality causes",
+      "group": "quality",
+      "command": "causes"
+    },
+    {
+      "path": "quality check",
+      "group": "quality",
+      "command": "check"
+    },
+    {
+      "path": "quality compare",
+      "group": "quality",
+      "command": "compare"
+    },
+    {
+      "path": "quality config",
+      "group": "quality",
+      "command": "config"
+    },
+    {
+      "path": "quality findings",
+      "group": "quality",
+      "command": "findings"
+    },
+    {
+      "path": "quality flag-update",
+      "group": "quality",
+      "command": "flag-update"
+    },
+    {
+      "path": "quality flags",
+      "group": "quality",
+      "command": "flags"
+    },
+    {
+      "path": "quality import-verdicts",
+      "group": "quality",
+      "command": "import-verdicts"
+    },
+    {
+      "path": "quality prompt",
+      "group": "quality",
+      "command": "prompt"
+    },
+    {
+      "path": "quality propagate",
+      "group": "quality",
+      "command": "propagate"
+    },
+    {
+      "path": "quality show",
+      "group": "quality",
+      "command": "show"
+    },
+    {
+      "path": "quality snapshot",
+      "group": "quality",
+      "command": "snapshot"
+    },
+    {
+      "path": "quality snapshots",
+      "group": "quality",
+      "command": "snapshots"
+    },
+    {
+      "path": "quality sync",
+      "group": "quality",
+      "command": "sync"
+    },
+    {
+      "path": "quality trust",
+      "group": "quality",
+      "command": "trust"
+    },
+    {
+      "path": "quality update",
+      "group": "quality",
+      "command": "update"
+    },
+    {
+      "path": "quality verify",
+      "group": "quality",
+      "command": "verify"
     }
   ]
 }

@@ -14,7 +14,7 @@
 # This Makefile is a thin wrapper. All user-facing output (status, banners,
 # colors) is owned by the `vrooli scenario` CLI itself.
 
-.PHONY: help start run stop restart test logs status clean build dev fmt fmt-go fmt-ui lint lint-go lint-ui check setup open orient temporal-models endpoints
+.PHONY: help start run stop restart test logs status clean build dev fmt fmt-go fmt-ui lint lint-go lint-ui check setup open orient temporal-models endpoints outreach-doctor outreach-test outreach-dashboard outreach-plan outreach-backup
 
 .DEFAULT_GOAL := help
 
@@ -36,6 +36,11 @@ help: ## Show the supported scenario entrypoints
 	@printf "  make open                       Open the scenario in a browser\n"
 	@printf "  make orient                     Show generated-scenario orientation progress\n"
 	@printf "  make endpoints                  Regenerate .vrooli/endpoints.json from API modules\n"
+	@printf "  make outreach-doctor            Verify outreach store, links, privacy and latest backup\n"
+	@printf "  make outreach-test              Run outreach control-plane regression tests\n"
+	@printf "  make outreach-dashboard         Rebuild the read-only operator outreach dashboard\n"
+	@printf "  make outreach-plan              Validate and rebuild the opportunity model/report\n"
+	@printf "  make outreach-backup            Create and verify a portable outreach backup bundle\n"
 	@printf "  make run                        Alias for make start\n"
 	@printf "  make dev                        Alias for make start\n"
 	@printf "\n"
@@ -87,3 +92,19 @@ endpoints: ## Regenerate .vrooli/endpoints.json from API modules (validated agai
 run: start
 
 dev: start
+
+
+outreach-doctor: ## Verify outreach store, links, privacy and latest backup
+	@python3 scripts/outreach.py doctor
+
+outreach-test: ## Run outreach control-plane regression tests
+	@python3 -m unittest scripts/test_outreach.py
+
+outreach-dashboard: ## Rebuild the read-only operator outreach dashboard
+	@python3 scripts/outreach.py dashboard build
+
+outreach-plan: ## Validate and rebuild the opportunity model/report
+	@python3 scripts/outreach.py plan build
+
+outreach-backup: ## Create and verify a portable outreach backup bundle
+	@python3 scripts/outreach.py backup create

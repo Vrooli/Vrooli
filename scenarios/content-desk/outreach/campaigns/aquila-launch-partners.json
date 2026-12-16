@@ -347,10 +347,10 @@
       "fit_score": 90,
       "tier": "A",
       "strategy": "partner-email",
-      "status": "prepared_not_approved",
+      "status": "excluded_channel_closed",
       "origin": "public_business",
       "source_family": "public developer channel page + web-search discovery",
-      "notes": "A weekly summary of database technology news, covering SQL, NoSQL, NewSQL, and data engineering. [public site; contact route needs verification]",
+      "notes": "DB Weekly archive (dbweekly.com) states the newsletter is no longer published; excluded from outreach.",
       "score_components": {
         "channel_fit": 30,
         "audience_fit": 20,
@@ -457,6 +457,21 @@
       "name": "Aquila remote-coding workspaces review-mining report",
       "path": "scenarios/content-desk/outreach/review-mining/aquila-remote-coding-workspaces/report.md",
       "status": "prepared_review_mining_public_evidence"
+    },
+    {
+      "name": "Aquila operator decision preview AQ-001 (static)",
+      "path": "scenarios/content-desk/outreach/proof/approval-preview-examples/AQ-001.html",
+      "status": "prepared_operator_decision_preview_not_live"
+    },
+    {
+      "name": "Proposed Aquila launch post (drafted for review)",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/aquila-launch-post.md",
+      "status": "drafted_for_review_not_published"
+    },
+    {
+      "name": "Proposed reconnect-safe dev log (drafted for review)",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/aquila-reconnect-devlog.md",
+      "status": "drafted_for_review_not_published"
     }
   ],
   "rules_register": "scenarios/content-desk/outreach/rules/register.json",

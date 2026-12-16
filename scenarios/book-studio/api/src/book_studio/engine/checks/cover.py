@@ -25,9 +25,14 @@ def _tokens(text: str) -> list[str]:
     return re.findall(r"[\w']+", text.casefold())
 
 
-def inspect_cover_thumbnail(image_path: Path, title: str) -> dict:
-    """Require the title at two thumbnail sizes and through normalized blur tests."""
+def inspect_cover_thumbnail(image_path: Path, title: str, *, blur_radii_px: list[float] | None = None) -> dict:
+    """Require the title at two thumbnail sizes and through normalized blur tests.
+
+    ``blur_radii_px`` lets callers inspect a declared variant set (for example
+    clear + 8 px) while the default keeps the complete rule-defined set.
+    """
     limits = rule("cover.thumbnail_legibility")["thresholds"]
+    radii = limits["blur_radii_px"] if blur_radii_px is None else list(blur_radii_px)
     if not title.strip():
         raise ValueError("cover title must be non-empty")
     source = Image.open(image_path).convert("RGB")
@@ -40,7 +45,7 @@ def inspect_cover_thumbnail(image_path: Path, title: str) -> dict:
             width = round(source.width * height / source.height)
             thumb = source.resize((width, height), Image.Resampling.LANCZOS)
             variants = [("clear", thumb)]
-            for radius in limits["blur_radii_px"]:
+            for radius in radii:
                 normalized_radius = radius * source.height / limits["blur_reference_height_px"]
                 blurred = source.filter(ImageFilter.GaussianBlur(normalized_radius))
                 variants.append((f"blur_{radius}px", blurred.resize((width, height), Image.Resampling.LANCZOS)))

@@ -5,10 +5,10 @@
       "reading_level": "picture-book",
       "body_font_id": "andika",
       "display_font_id": "archivo",
-      "body_pt": 16,
-      "leading": 1.5,
-      "heading_pt": 24,
-      "line_measure_ch": 32,
+      "body_pt": 22,
+      "leading": 1.32,
+      "heading_pt": 28,
+      "line_measure_ch": 26,
       "text_align": "start"
     },
     {
@@ -66,10 +66,10 @@
       "template_id": "board-book",
       "body_font_id": "andika",
       "display_font_id": "archivo",
-      "body_pt": 20,
-      "leading": 1.35,
-      "heading_pt": 24,
-      "line_measure_ch": 24,
+      "body_pt": 26,
+      "leading": 1.22,
+      "heading_pt": 30,
+      "line_measure_ch": 22,
       "text_align": "start"
     },
     {

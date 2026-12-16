@@ -119,8 +119,8 @@ class TemplateBookCompositionTests(unittest.TestCase):
         cls.tempdir.cleanup()
 
     def test_catalog_templates_and_checks_are_repository_data(self) -> None:
-        self.assertEqual(len(book_interiors.template_ids()), 12)
-        self.assertEqual(len(book_interiors.checks()), 121)
+        self.assertEqual(len(book_interiors.template_ids()), 13)
+        self.assertEqual(len(book_interiors.checks()), 128)
         template = book_interiors.template("picture-book")
         self.assertEqual(template["type"], "picture-book")
         self.assertEqual(len(template["page_types"]), 12)
@@ -137,6 +137,7 @@ class TemplateBookCompositionTests(unittest.TestCase):
         self.assertGreaterEqual(len(self.compiled["distinct_page_types"]), 3)
         self.assertEqual(self.document.count('class="sheet'), 32)
         self.assertIn('data-page-type="FB"', self.document)
+        self.assertIn('by Matt Halloran', self.document)
         self.assertIn('data-page-type="WL"', self.document)
         self.assertTrue(all(spread["contrast"]["worst_contrast"] >= 4.5 for spread in self.compiled["spreads"] if spread["contrast"]))
         self.assertTrue(all(spread["contrast"] is not None for spread in self.compiled["spreads"] if not spread["wordless"]))

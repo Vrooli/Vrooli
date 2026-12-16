@@ -2,7 +2,7 @@
 
 Fine pen-and-ink line drawings with open paper and controlled crosshatching.
 
-Role: `illustration` · medium: `either` · book types: `chapter-book`, `novel`, `illustrated-nonfiction`, `workbook`, `exercise-workbook` · image-tools preset: `book_art_line_art`
+Role: `illustration` · medium: `either` · book types: `chapter-book`, `novel`, `illustrated-nonfiction`, `activity-workbook`, `exercise-workbook`, `prompt-journal`, `interactive-lesson` · image-tools preset: `book_art_line_art`
 
 ## Project aesthetic references
 - `poster-looks-tested-recipes#bitmap-editorial` (from `templates/design/aesthetics`)

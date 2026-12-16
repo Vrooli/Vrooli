@@ -8,15 +8,16 @@ the place books live.
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
 import re
 import shutil
-import sys
 from typing import Any
 
 from .editions import FileEditionRepository, digest
+from .quality import catalog_quality_summary
 
 
 def default_store() -> Path:
@@ -190,6 +191,127 @@ def _load_reviews(store_dir: Path) -> list[dict[str, Any]]:
     return document.get("verdicts", []) if isinstance(document, dict) else []
 
 
+def _stamp(value: Any) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return datetime.min.replace(tzinfo=timezone.utc)
+
+
+def _edition_ref(manifest: dict[str, Any], known: set[str]) -> str | None:
+    """The retained edition this deliverable record points at."""
+    candidates: list[str] = []
+    path = manifest.get("path")
+    if isinstance(path, str):
+        candidates.append(path.split("/", 1)[0])
+    for part in manifest.get("parts") or []:
+        if isinstance(part, dict) and isinstance(part.get("path"), str):
+            candidates.append(part["path"].split("/", 1)[0])
+    provenance = manifest.get("provenance")
+    if isinstance(provenance, dict) and isinstance(provenance.get("ref"), str):
+        match = re.search(r"(?:^|/)editions/([0-9a-f]{64})/", provenance["ref"])
+        if match:
+            candidates.append(match.group(1))
+    return next((candidate for candidate in candidates if candidate in known), None)
+
+
+def _withdrawn(version_dir: Path) -> bool:
+    amendments = version_dir / "amendments"
+    if not amendments.is_dir():
+        return False
+    for path in sorted(amendments.glob("*.json")):
+        try:
+            row = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(row, dict) and row.get("action") == "withdraw":
+            return True
+    return False
+
+
+def _operator_verdicts(version_dir: Path) -> list[dict[str, Any]]:
+    verdicts_dir = version_dir / "verdicts"
+    if not verdicts_dir.is_dir():
+        return []
+    rows: list[dict[str, Any]] = []
+    for path in sorted(verdicts_dir.glob("*.json")):
+        try:
+            row = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(row, dict) or row.get("judge", "operator") != "operator":
+            continue
+        rows.append(row)
+    rows.sort(key=lambda row: (_stamp(row.get("at")), str(row.get("ref") or "")))
+    return rows
+
+
+def _deliverable_records(store_dir: Path, known: set[str]) -> dict[str, list[dict[str, Any]]]:
+    """Exact owner records and operator production-readiness verdicts for retained editions."""
+    root = store_dir / ".deliverables"
+    if not root.is_dir():
+        return {}
+    matched: dict[str, list[dict[str, Any]]] = {}
+    for identity_dir in sorted(root.iterdir()):
+        if not identity_dir.is_dir():
+            continue
+        for version_dir in sorted(identity_dir.iterdir()):
+            if not version_dir.is_dir() or _withdrawn(version_dir):
+                continue
+            manifest_path = version_dir / "manifest.json"
+            if not manifest_path.is_file():
+                continue
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if not isinstance(manifest, dict):
+                continue
+            edition_id = _edition_ref(manifest, known)
+            if not edition_id:
+                continue
+            verdicts = _operator_verdicts(version_dir)
+            latest = verdicts[-1] if verdicts else None
+            publish_verdicts = [row for row in verdicts if isinstance(row.get("publish_as_is"), bool)]
+            publish_verdict = publish_verdicts[-1] if publish_verdicts else None
+            production_ready = False
+            review_state = "unreviewed"
+            if publish_verdict is not None:
+                production_ready = publish_verdict["publish_as_is"] is True
+                review_state = "production_ready" if production_ready else "needs_revision"
+            elif latest and latest.get("decision") == "approve":
+                production_ready = True
+                review_state = "production_ready"
+            elif latest and latest.get("decision") == "revise":
+                review_state = "needs_revision"
+            elif latest:
+                review_state = "reviewed"
+            matched.setdefault(edition_id, []).append({
+                "deliverable_id": manifest.get("deliverable_id"),
+                "version": manifest.get("version"),
+                "title": manifest.get("title"),
+                "kind": manifest.get("kind"),
+                "summary": manifest.get("summary"),
+                "weekly_outcome": manifest.get("weekly_outcome"),
+                "partner_summary": manifest.get("partner_summary"),
+                "at": manifest.get("at"),
+                "path": manifest.get("path"),
+                "parts": manifest.get("parts") or [],
+                "made_with": manifest.get("made_with") or [],
+                "review_requested": bool(manifest.get("review_requested")),
+                "manifest_path": str(manifest_path),
+                "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+                "verdicts": verdicts,
+                "latest_verdict": latest,
+                "production_ready": production_ready,
+                "review_state": review_state,
+            })
+    for rows in matched.values():
+        rows.sort(key=lambda row: (str(row.get("at") or ""), str(row.get("version") or ""), str(row.get("manifest_sha256") or "")))
+    return matched
+
+
 def _book_from_rating(row: dict[str, Any]) -> str:
     deliverable = str(row.get("deliverable_id") or "")
     mapping = {
@@ -214,9 +336,29 @@ def _book_from_rating(row: dict[str, Any]) -> str:
 def build_catalog(store_dir: Path) -> dict[str, Any]:
     store_dir = store_dir.expanduser().resolve()
     editions = collect_editions(store_dir)
+    deliverables = _deliverable_records(store_dir, {row["edition_id"] for row in editions})
+    quality = catalog_quality_summary(store_dir)
     reviews = _load_reviews(store_dir)
     books: dict[str, dict[str, Any]] = {}
-    for row in editions:
+    for edition in editions:
+        rows = deliverables.get(edition["edition_id"], [])
+        ready = next((row for row in reversed(rows) if row["production_ready"]), None)
+        latest = rows[-1] if rows else None
+        primary = ready or latest
+        open_items = quality["open_findings"].get(edition["edition_id"], [])
+        quality_row = {
+            **(quality["snapshots"].get(edition["edition_id"]) or {"snapshot_id": None, "posture": None,
+                                                                    "audit_passed": None, "unknown_count": 0}),
+            "open_findings": len(open_items),
+            "open_blockers": sum(1 for item in open_items if item.get("high")),
+            "open_finding_ids": [item["id"] for item in open_items if item.get("id")],
+        }
+        row = {**edition,
+               "deliverable_records": rows,
+               "primary_deliverable": primary,
+               "production_ready": ready is not None,
+               "review_state": (ready or latest or {}).get("review_state", "unreviewed"),
+               "quality": quality_row}
         book = books.setdefault(row["book_key"], {
             "key": row["book_key"],
             "title": row["title"],
@@ -249,7 +391,17 @@ def build_catalog(store_dir: Path) -> dict[str, Any]:
             key = _book_key(group)
             title = _display_title(group)
             # Map project partial folders onto existing book titles where possible.
-            aliases = {"nb1": "Birding Field Notes", "nb7": "Cover explorations", "nb9-bk1": "A Season We Can Hold", "moth": "A Place Out of the Rain", "planner": "A Season We Can Hold", "bk1": "A Season We Can Hold", "bk2": "Birding Field Notes", "bk3": "Say It Clearly at Work", "bk4": "Five Minutes of Noticing", "transfer-fixtures": "Production fixtures"}
+            aliases = {
+                "nb1": "Birding Field Notes", "nb7": "Cover explorations", "nb9-bk1": "A Season We Can Hold",
+                "moth": "A Place Out of the Rain", "rain": "A Place Out of the Rain",
+                "planner": "A Season We Can Hold", "bk1": "A Season We Can Hold",
+                "bk2": "Birding Field Notes", "bk3": "Say It Clearly at Work",
+                "bk4": "Five Minutes of Noticing", "transfer-fixtures": "Production fixtures",
+                "weather": "The Small Weather Book", "clear-notes": "Clear Notes at Work",
+                "small-rooms": "The Keeper of Small Rooms",
+                "lantern-hour": "The Lantern Hour", "map-margins": "The Map in the Margins",
+                "street-guide": "How a Street Works",
+            }
             if group.lower() in aliases:
                 title = aliases[group.lower()]
                 key = _book_key(title)
@@ -266,6 +418,16 @@ def build_catalog(store_dir: Path) -> dict[str, Any]:
         book["ratings"].sort(key=lambda row: str(row.get("at") or ""))
         book["latest_edition_id"] = book["editions"][-1]["edition_id"] if book["editions"] else None
         book["latest_version"] = book["editions"][-1].get("version") if book["editions"] else None
+        ready = [row for row in book["editions"] if row.get("production_ready")]
+        book["production_ready"] = bool(ready)
+        book["production_ready_edition_ids"] = [row["edition_id"] for row in ready]
+        book["review_states"] = sorted({row.get("review_state", "unreviewed") for row in book["editions"]})
+        book["quality"] = {
+            "open_findings": sum(int(row["quality"].get("open_findings") or 0) for row in book["editions"]),
+            "open_blockers": sum(int(row["quality"].get("open_blockers") or 0) for row in book["editions"]),
+            "snapshots": sum(1 for row in book["editions"] if row["quality"].get("snapshot_id")),
+            "postures": sorted({str(row["quality"].get("posture")) for row in book["editions"] if row["quality"].get("posture")}),
+        }
     ordered = sorted(books.values(), key=lambda item: (not item["ratings"], item["title"].lower()))
     catalog = {
         "schema_version": 1,
@@ -276,6 +438,12 @@ def build_catalog(store_dir: Path) -> dict[str, Any]:
             "editions": len(editions),
             "ratings": len(reviews),
             "partial_assets": sum(len(book["partial_material"]) for book in ordered),
+            "deliverable_records": sum(1 for book in ordered for row in book["editions"] for _ in row.get("deliverable_records") or []),
+            "production_ready_books": sum(1 for book in ordered if book["production_ready"]),
+            "production_ready_editions": sum(1 for book in ordered for row in book["editions"] if row.get("production_ready")),
+            "quality_snapshots": sum(1 for book in ordered for row in book["editions"] if row["quality"].get("snapshot_id")),
+            "open_findings": sum(1 for book in ordered for row in book["editions"] for _ in row["quality"].get("open_finding_ids") or []),
+            "open_blockers": sum(int(row["quality"].get("open_blockers") or 0) for book in ordered for row in book["editions"]),
         },
         "books": ordered,
     }

@@ -15,6 +15,7 @@ export interface NavItem {
     | "review"
     | "content"
     | "learn"
+    | "outreach"
     | "settings";
   /** Router path. */
   path: string;
@@ -31,5 +32,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "review", path: "/review", labelKey: strings.layout.nav.review },
   { key: "content", path: "/content", labelKey: strings.layout.nav.content },
   { key: "learn", path: "/learn", labelKey: strings.layout.nav.learn },
+  { key: "outreach", path: "/outreach", labelKey: strings.layout.nav.outreach },
   { key: "settings", path: "/settings", labelKey: strings.layout.nav.settings },
 ];

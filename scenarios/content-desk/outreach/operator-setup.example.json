@@ -2,12 +2,32 @@
   "schema": "vrooli.outreach.operator-setup/v1",
   "status": "template_incomplete",
   "operator_id": "operator",
-  "display_name": "__OPERATOR_DISPLAY_NAME__",
-  "business_name": "__OPERATOR_BUSINESS_NAME__",
-  "postal_address": "__OPERATOR_POSTAL_ADDRESS__",
-  "sending_address": "__APPROVED_SENDING_ADDRESS__",
-  "mail_account_id": "__BOUND_MAIL_ACCOUNT_ID__",
-  "footer": "{{sender_name}} · {{business_name}} · {{postal_address}}\nThis is a commercial solicitation. If you would rather not hear from me, reply \"stop\" and I will remove you and not contact you again.",
+  "default_identity": "solo",
+  "identities": {
+    "solo": {
+      "display_name": "__OPERATOR_DISPLAY_NAME__",
+      "business_name": "__SOLO_BUSINESS_NAME__",
+      "postal_address": "__OPERATOR_POSTAL_ADDRESS__",
+      "sending_address": "__APPROVED_SOLO_SENDING_ADDRESS__",
+      "mail_account_id": "__BOUND_MAIL_ACCOUNT_ID_SOLO__",
+      "footer": "{{sender_name}} · {{business_name}} · {{postal_address}}\nThis is a commercial solicitation. If you would rather not hear from me, reply \"stop\" and I will remove you and not contact you again."
+    },
+    "vrooli": {
+      "display_name": "__OPERATOR_DISPLAY_NAME__",
+      "business_name": "Vrooli",
+      "postal_address": "__OPERATOR_POSTAL_ADDRESS__",
+      "sending_address": "__APPROVED_VROOLI_SENDING_ADDRESS__",
+      "mail_account_id": "__BOUND_MAIL_ACCOUNT_ID_VROOLI__",
+      "footer": "{{sender_name}} · {{business_name}} · {{postal_address}}\nThis is a commercial solicitation. If you would rather not hear from me, reply \"stop\" and I will remove you and not contact you again."
+    }
+  },
+  "campaign_identities": {
+    "aquila-launch-partners": "vrooli",
+    "o14-content-sample-month": "solo",
+    "o14-market-scan-buyers": "solo",
+    "scryr-fence-south-jersey": "solo",
+    "o2-medical-records-review": "solo"
+  },
   "operator_confirmed_at": "",
-  "note": "Do not fill this example in the repository. Copy it to ~/private/marketing/operator-setup.json (mode 0600), fill real values, set operator_confirmed_at, and change status to ready. The store checks this before any email can become ready."
+  "note": "Do not fill this example in the repository. Copy it to ~/private/marketing/operator-setup.json (mode 0600), fill real values for each identity, set operator_confirmed_at, and change status to ready. A flat single-identity setup is still accepted for compatibility. The store checks the resolved campaign identity before any email can become ready."
 }

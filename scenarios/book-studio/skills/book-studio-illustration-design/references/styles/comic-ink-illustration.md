@@ -2,7 +2,7 @@
 
 Graphic-novel ink panel art with spot blacks, hatching and selective spot colour.
 
-Role: `illustration` · medium: `either` · book types: `comic-graphic-novel`, `manga`, `chapter-book`, `illustrated-nonfiction` · image-tools preset: `book_art_comic_ink`
+Role: `illustration` · medium: `either` · book types: `comic-graphic-novel`, `manga`, `chapter-book`, `illustrated-nonfiction`, `webtoon` · image-tools preset: `book_art_comic_ink`
 
 ## Project aesthetic references
 - `surfaces-materials-finishes#surfaces-materials-finishes-halftone` (from `templates/design/aesthetics`)

@@ -60,6 +60,9 @@ such as BlobStore.
 | Subject mention | ledger | SQLite | `api/internal/ledger/schema.sql` | Follows its publish record. | Which subjects a published post introduced, per audience. |
 | Narrated item | ledger | SQLite | `api/internal/ledger/schema.sql` | Follows its publish record. | What a post said about a subject, so later posts advance rather than repeat. |
 | Import key | ledger | SQLite | `api/internal/ledger/schema.sql` | Permanent. | Content-addressed hash with a unique index; the mechanism behind idempotent import. |
+| Outreach registry (campaigns, leads, sequences, rules, sources, proof) | outreach | Tracked JSON files (`scenarios/content-desk/outreach/**`) + SQLite index | `outreach/campaigns`, `outreach/sequences`, `outreach/rules`, `outreach/sources`, `outreach/manifest.json` | Retained; SCRYR repo rows lead IDs only; private identity in `~/private/scryr/prospects/` | Reviewed registry wins for campaign/lead/sequence definitions; full map in [domain DATA](../domains/outreach/DATA.md). |
+| Outreach operational state | outreach | SQLite (`outreach/outreach.db`) | `outreach/schema/schema-v4.sql` + `outreach_store._migrate` + `schema_migrations` | Retained; backup bundle in scenario data storage | Conversation phases, qualification evidence, reply drafts (no raw inbound body), suppressions, approvals/deliveries mirror, experiments, events/audit, outcomes. |
+| Outreach backups | outreach | ZIP bundles under `scenarios/content-desk/data/outreach/backups/` (declared `data` storage) | `outreach.py backup create` manifest with SHA-256 per file + sqlite backup | Retained; excluded from private stores | Restore only to staging after verification; see [DATA](../domains/outreach/DATA.md). |
 
 ## Schema Map
 
@@ -193,3 +196,11 @@ before implementation expands.
 - [`INTEGRATIONS.md`](INTEGRATIONS.md) — external resources and scenarios
 - [`../reference/configuration.md`](../reference/configuration.md) — runtime configuration
 - [`../internal/SECURITY.md`](../internal/SECURITY.md) — privacy/security posture
+
+
+## Outreach persistence (2026-12-15)
+
+- Owner: `outreach` domain in Content Desk. Canonical data/recovery contract: [`../domains/outreach/DATA.md`](../domains/outreach/DATA.md); machine catalog: [`../../../outreach/manifest.json`](../../../outreach/manifest.json).
+- Registry JSON is tracked/reviewed; SQLite `outreach/outreach.db` owns operational state and is mirrored from registry with `outreach.py db sync`. Schema v4 is canonical in `outreach/schema/schema-v4.sql`; additive column upgrades are handled by `outreach_store._migrate` and `schema_migrations`.
+- Backup bundles are written to the scenario's declared `data` storage surface (`data/outreach/backups/`), exclude private stores, verify every SHA-256 and SQLite integrity, and restore only to a staging directory. `outreach.py doctor` verifies integrity, registry/DB consistency, links, privacy and latest backup.
+- The native read-side API domain (`api/internal/outreach`) opens `outreach/outreach.db` read-only; it creates no API-database tables and mirrors no operational state. `CONTENT_DESK_OUTREACH_DIR` can override the store directory for nonstandard runtime layouts.

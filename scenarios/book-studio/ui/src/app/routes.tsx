@@ -9,6 +9,8 @@ import {
 import { AppShell } from "../layout/AppShell";
 import { DashboardPage } from "../pages/DashboardPage";
 import { NotesPage } from "../pages/NotesPage"; // EXAMPLE-DOMAIN:notes
+import { ProofsPage } from "../pages/ProofsPage";
+import { QualityPage } from "../pages/QualityPage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { ThemeProvider } from "../theme/ThemeProvider";
 
@@ -25,6 +27,8 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <DashboardPage /> },
       { path: "notes", element: <NotesPage /> }, // EXAMPLE-DOMAIN:notes
+      { path: "proofs", element: <ProofsPage /> },
+      { path: "review", element: <QualityPage /> },
       { path: "settings", element: <SettingsPage /> },
     ],
   },

@@ -616,6 +616,16 @@
       "name": "SCRYR proof notes",
       "path": "scenarios/content-desk/outreach/proof/scryr-campaign-preview/README.md",
       "status": "prepared_sample_proof"
+    },
+    {
+      "name": "SCRYR operator decision preview SJ-CAM-004 (lead-ID-only)",
+      "path": "scenarios/content-desk/outreach/proof/approval-preview-examples/SJ-CAM-004.html",
+      "status": "prepared_operator_decision_preview_not_live"
+    },
+    {
+      "name": "Proposed one-street pilot explainer (fictional preview, not published)",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/scryr-one-street-pilot.md",
+      "status": "drafted_for_review_not_published"
     }
   ],
   "rules_register": "scenarios/content-desk/outreach/rules/register.json",
@@ -628,7 +638,7 @@
   "qualification": {
     "required_gates": [
       "fence_first",
-      "nj_registration",
+      "registration",
       "service_area",
       "reachability",
       "real_business",

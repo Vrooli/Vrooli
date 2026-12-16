@@ -27,6 +27,8 @@ This is the first node of a complete branching script. Every reply class (positi
 
 - **SCRYR sample neighbourhood campaign preview (fictional)** (prepared_sample_proof): `scenarios/content-desk/outreach/proof/scryr-campaign-preview/index.html`
 - **SCRYR proof notes** (prepared_sample_proof): `scenarios/content-desk/outreach/proof/scryr-campaign-preview/README.md`
+- **SCRYR operator decision preview SJ-CAM-004 (lead-ID-only)** (prepared_operator_decision_preview_not_live): `scenarios/content-desk/outreach/proof/approval-preview-examples/SJ-CAM-004.html`
+- **Proposed one-street pilot explainer (fictional preview, not published)** (drafted_for_review_not_published): `scenarios/content-desk/outreach/proof/proposed-posts/scryr-one-street-pilot.md`
 
 ## Readiness checks
 

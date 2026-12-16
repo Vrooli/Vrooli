@@ -54,10 +54,20 @@ func (r *Registry) unpinNativeReplay(ctx context.Context, id string, ledger *Led
 	if err := r.persistLocked(ctx, ledger); err != nil {
 		return err
 	}
-	token, actor := ledger.nativeReplayIdentity()
-	parked, err := r.nativeReplay.park(nativeReplayKey{directory, id}, token, actor)
-	if err != nil || !parked {
-		return err
+	key := nativeReplayKey{directory, id}
+	if state := ledger.MetadataSnapshot(); state.ReceivedSequence < 0 && state.CommittedCount == 0 {
+		// A disconnected microphone may never send PCM. Keep the durable
+		// route and credentials until expiry, but there is no replay audio
+		// to park. A cold reopen authenticates and reserves before use.
+		if err := r.nativeReplay.release(key); err != nil {
+			return err
+		}
+	} else {
+		token, actor := ledger.nativeReplayIdentity()
+		parked, err := r.nativeReplay.park(key, token, actor)
+		if err != nil || !parked {
+			return err
+		}
 	}
 
 	ledger.retire()

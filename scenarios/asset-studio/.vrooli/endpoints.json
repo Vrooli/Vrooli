@@ -179,6 +179,43 @@
       "summary": "Import canon identities",
       "description": "",
       "category": "studio"
+    },
+    {
+      "id": "studio_ingest_external_asset",
+      "path": "/vrooli.asset_studio.v1.studio.StudioService/IngestExternalAsset",
+      "method": "POST",
+      "summary": "Admit externally produced bytes with their provenance",
+      "description": "",
+      "category": "studio"
+    },
+    {
+      "id": "studio_asset_content",
+      "path": "/api/v1/assets/{id}/content",
+      "method": "GET",
+      "summary": "Stream asset bytes with HTTP Range support",
+      "description": "",
+      "category": "studio",
+      "response": {
+        "type": "binary"
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Browser video/image elements need a URL with Range and HEAD semantics for in-review and released asset bytes. Metadata and release authority remain on Connect-RPC.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "binary",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "text",
+            "conformance": "external_shape"
+          }
+        }
+      }
     }
   ]
 }

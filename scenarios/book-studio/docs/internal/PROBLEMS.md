@@ -118,8 +118,20 @@ Use this shape so entries are scannable. Append newest at the bottom.
 
 **Owner:** Book Studio cover checks owner.
 
-**Refs:** `api/src/book_studio/engine/checks/cover.py`, `engine/checks/rules.json`, `artifacts/book-proof-a-place-out-of-the-rain-2026-12-15/proof-audit.json`.
+**Refs:** `api/src/book_studio/engine/checks/cover.py`, `engine/checks/rules.json`, `~/.vrooli/cache/vrooli/book-studio/proofs/bf548b11…/metadata/proof-audit.json`.
 
+
+### 2026-12-15 — Proof presentation cache is regenerable from the retained edition store
+
+**Symptom / behavior:** The Book Studio Proof library reads derived presentation data from the `proofs` cache class (`~/.vrooli/cache/vrooli/book-studio/proofs`). If storage-manager evicts that cache, `/api/proofs` returns an empty library until the rebuild command runs.
+
+**Root cause:** Preview images and proof-library records are derived from immutable retained editions, so they are correctly declared as a bounded regenerable cache rather than primary data.
+
+**Workaround / real fix landed:** Run `PYTHONPATH=api/src python3 -m book_studio.proofs --proofs-dir ~/.vrooli/cache/vrooli/book-studio/proofs rebuild --store-dir ~/.vrooli/data/vrooli/book-studio/editions` (optionally repeat `--edition-id`). `rebuild_from_edition` reconstructs proof records, cover previews, contact sheets, spreads and scene thumbnails directly from the retained edition store (package manifests, PDFs, covers/receipts, source/page plan), so temporary bundles are not required.
+
+**Owner:** Book Studio proof library owner.
+
+**Refs:** `api/src/book_studio/proofs.py`, `api/main.go`, `api/tests/test_proofs.py`.
 
 ## Architecture Drift
 
@@ -138,3 +150,59 @@ a migration handoff with a planned retirement path back into
 - [`SEAMS.md`](SEAMS.md) — boundary registry (load-bearing for tests)
 - [`TESTING.md`](TESTING.md) — test patterns
 - [`../guides/troubleshooting.md`](../guides/troubleshooting.md) — generic-template issues
+
+### 2026-12-15 — Cover extreme-blur OCR calibration debt and unrated new proofs
+
+**Symptom:** The cover legibility rule includes an extreme 20 px Gaussian-blur OCR variant and a 6 px x-height proxy at 100 px thumbnail height; normal large book titles can fail those proxies even when OCR recognizes the title with >0.9 confidence and it reads clearly at 160 px. New generated proofs therefore run the proof audit with the cover-legibility gate as a notice and keep cover fronts for human/critic inspection. The three new cross-category proofs are also unrated and have no calibrated fresh-critic/peer comparison yet.
+
+**Root cause:** The 20 px blur threshold predates the generated-cover composer's typography and remains uncalibrated against real readable titles. Critic/peer review and operator ratings are separate human/agent judgment loops not yet run for these exact proofs.
+
+**Workaround:** Treat automated `proof_audit` (files, PDF pages/fonts/DPI, composition, EPUB/EPUBCheck, unique art, OCR no-lettering, cover receipts) as the blocking gate; inspect cover fronts at 100/160 px clear and 8 px blur for legibility; record the 20 px extreme-blur result as calibration debt until a calibrated threshold is agreed.
+
+**Real fix:** Calibrate the thumbnail/blur rule with broken/clean cover pairs and operator taste ratings; run fresh calibrated critics and matched-peer comparisons on the exact proof editions before claiming release quality.
+
+**Owner:** Book Studio cover/critic owner + operator rating.
+
+**Refs:** `engine/checks/rules.json` (`cover.thumbnail_legibility`), `api/src/book_studio/proof_builder.py`, `knowledge/BOOK-CORPUS-2026-12-15.md`.
+
+### 2026-12-15 — Earlier picture/board proofs predate child-text rule; flow back-matter overflow
+
+**Symptom:** The retained *A Place Out of the Rain* v0.3.0 picture book and board-book proofs fail the newer `composition.child_text_integration` rule (paper text pages have low non-white fraction / small type), and the flow-path picture-book source test produces 33/34 pages instead of 32 because its back matter overflows under the updated picture-book type presets.
+
+**Root cause:** `composition.child_text_integration` was added after those proofs were retained, and the flow-path back matter was authored for the older smaller picture-book preset. The new template-driven proofs (`The Small Weather Book`, `Clear Notes at Work`, `The Keeper of Small Rooms`) pass the active composition gates.
+
+**Workaround:** Treat the three new template proofs as the verified corpus; inspect older picture/board proofs as historical evidence, not current-rule passes. Keep the new template layout for future picture-led books.
+
+**Real fix:** Rebuild the picture-book/board-book proofs through the template path with designed text grounds, or update the flow path's picture-book back matter/type preset handling and regenerate its retained packages.
+
+**Owner:** Book Studio template/renderer owner.
+
+**Refs:** `engine/checks/composition.py`, `engine/checks/rules.json`, `engine/data/type-presets.json`, `api/tests/engine/test_proof_audit.py`, `api/tests/test_picture_book_source.py`.
+
+### 2026-12-16 — New cross-category proofs are unrated; cover extreme-blur calibration still open
+
+**Symptom:** The new generated proofs (*The Lantern Hour* `61a7e9a1…`, *The Map in the Margins* `8a3de94a…`, *How a Street Works* `c1d44dff…`, and the open-posture hillclimb *A Place Out of the Rain* v0.7.0 `84551fee…`) pass the automated proof audit (files/hashes, PDF pages/fonts/DPI ≥300, composition, EPUB structure + EPUBCheck, unique art, OCR no-lettering, cover receipts) and are registered as deliverables with `review_requested: true`, but they have no operator rating, calibrated fresh-critic/peer comparison or physical print proof. The v0.7.0 cover receipts measure title-zone contrast 4.61/5.53/7.54, and its proof keeps an inherited `illustrations.job_id` provenance warning from the older source. Cover legibility is still run as a notice because the 20 px extreme-blur/x-height rule calibration debt recorded above remains open.
+
+**Root cause:** These are newly built proof editions; operator review, calibrated critics, matched professional peers, physical proofing and vendor CMYK/bleed boxes are separate human/agent loops not yet run for these exact versions. Art generation also showed schema/receipt friction for `book-art-*` presets in a non-interactive session (401), so the proof pipeline used `image-tools ai generate` + Real-ESRGAN upscale + deterministic `print_prep` with retained prompts and seeds.
+
+**Workaround:** Treat automated proof audit as the blocking admission gate (failed audits are now rejected before retention) and keep cover fronts/wraps for inspection. `book_studio.deliverables sync` keeps weekly evidence factual and marks `review_requested` without claiming approval.
+
+**Real fix:** Run calibrated critics/matched peers and operator exact-version ratings on the retained editions; calibrate the cover thumbnail/extreme-blur rule with broken/clean pairs; add vendor print-box/CMYK preflight and physical proofs; consider enabling the image-tools book-art presets for authenticated agent sessions or exposing the recipe through `image-tools ai generate`.
+
+**Owner:** Book Studio cover/critic/proof owner + operator rating.
+
+**Refs:** `api/src/book_studio/proof_builder.py`, `api/src/book_studio/deliverables.py`, `packages/asset-generation/styles/{cover,illustration}.json`, `knowledge/BOOK-CORPUS-2026-12-16.md`.
+
+### 2026-12-16 — Historical production snapshots have unrecorded guidance/form details
+
+**Symptom:** Backfilled snapshots for older retained editions show `guidance.posture: "unrecorded"`, empty skill lists, no `proof-audit.json`, and incomplete per-axis form sources when the retained edition predates those records. Legacy flow-path editions now also expose retained `engine-manifest.json`/`customization.json`/figure/font/trim/page-map evidence, and fixed-layout handoffs are classified as `fixed-layout`; remaining gaps are listed in `unknowns`. New builds persist explicit guidance as `guidance.json`; exact matching engine build configs recover recorded guidance for 12 engine-built proof/interactive snapshots, while 62 older snapshots still have no exact retained build-guidance evidence.
+
+**Root cause:** Historical editions were produced before guidance/direction/audit retention or by the legacy flow path; snapshots are deterministic from retained bytes, so missing historical fields cannot be reconstructed without inventing values.
+
+**Workaround:** Treat `unrecorded`/`unknowns` on historical snapshots as honest partial provenance; use snapshots for new builds (which capture explicit config guidance, skill digests and directions) and compare recipe features only where recorded. Do not infer posture or RNG choices from appearance.
+
+**Real fix:** For any historical edition that needs full supply-chain evidence, rebuild it through `book_studio.proof_builder` / `interactive_builder` using its now-explicit engine config and retain exact directions/audit.
+
+**Owner:** Book Studio builder/quality owner.
+
+**Refs:** `api/src/book_studio/snapshot.py`, `api/src/book_studio/quality.py`, `api/src/book_studio/proof_builder.py`, `api/src/book_studio/interactive_builder.py`.

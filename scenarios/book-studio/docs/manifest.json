@@ -1010,6 +1010,33 @@
               "[TODO]"
             ]
           }
+        },
+        {
+          "path": "guides/guidance-postures.md",
+          "docType": "guide",
+          "title": "Guidance Postures and Ambitious Agent Prompting",
+          "aliases": [
+            "guidance-posture",
+            "skills-are-launchpads",
+            "skill-authoring"
+          ],
+          "description": "How strict/adaptive/open guidance postures record autonomy, resolve agent prompts, preserve hard invariants and apply researched skill-authoring practice",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "guidance-posture",
+            "agent-guidance-prompt"
+          ],
+          "maturity": "active",
+          "completion": "optional",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
         }
       ]
     },

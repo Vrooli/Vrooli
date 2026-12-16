@@ -1,0 +1,15 @@
+{
+  "id": "package-before-production",
+  "title": "Package exists before production",
+  "domain": "package",
+  "detector": "packageBeforeProductionCheck",
+  "severity": "error",
+  "threshold": {
+    "minTitles": 3
+  },
+  "description": "Before production a film has at least three title candidates, one thumbnail concept and an expectation contract.",
+  "fix": "Write three titles, describe the thumbnail concept and list what the first minute must show.",
+  "evidenceGrade": "ship",
+  "source": "video-story-and-formats/lists/07-titles-thumbnails-packaging.md#package-before-filming",
+  "calibration": "package-before-production.json"
+}

@@ -157,14 +157,14 @@
       "lead_id": "O14-009",
       "organization": "Marketing With Jared",
       "url": "https://marketingwithjared.com/",
-      "public_email": "contact page",
-      "contact_url": "https://marketingwithjared.com/",
+      "public_email": "jared@marketingwithjared.com",
+      "contact_url": "https://marketingwithjared.com/contact",
       "organization_type": "consultant",
       "source_date": "2026-12-15",
       "fit_score": 66,
       "tier": "B",
       "strategy": "sample-first-diagnostic",
-      "notes": "South Jersey marketing consultant; public website; browser button returned partial content, re-check route.",
+      "notes": "South Jersey marketing consultant; public contact page and published business email; site is JavaScript-rendered.",
       "status": "prepared_awaiting_offer_release",
       "origin": "public_business",
       "source_family": "consultant"
@@ -180,7 +180,7 @@
       "status": "prepared_awaiting_offer_release",
       "origin": "public_business",
       "source_family": "public business website + web-search discovery",
-      "notes": "We [public business email displayed on site]",
+      "notes": "Philadelphia web design company; public business email and contact form displayed on site.",
       "score_components": {
         "channel_fit": 30,
         "geography": 20,
@@ -330,7 +330,7 @@
       "status": "prepared_awaiting_offer_release",
       "origin": "public_business",
       "source_family": "public business website + web-search discovery",
-      "notes": "Small Business Marketing Agency in NJ | Sparkable [public site; contact route needs verification]",
+      "notes": "Small business marketing agency in NJ; public contact page with form, business email and phone.",
       "score_components": {
         "channel_fit": 30,
         "geography": 0,
@@ -345,8 +345,8 @@
         "source_terms": "unknown",
         "manual_qualification": "unknown"
       },
-      "public_email": "contact route needs verification",
-      "contact_url": "https://sparkable.com/services/small-business/",
+      "public_email": "collaborate@sparkable.com",
+      "contact_url": "https://sparkable.com/contact/",
       "organization_type": "agency_or_consultancy"
     },
     {
@@ -390,7 +390,7 @@
       "status": "prepared_awaiting_offer_release",
       "origin": "public_business",
       "source_family": "public business website + web-search discovery",
-      "notes": "IE=edge\" http-equiv=\"X-UA-Compatible\"><meta content=\"width=device-width,initial-scale=1\" name=\"viewport\"><meta content= [public business email displayed on site]",
+      "notes": "Cherry Hill web design company; public business email displayed on site.",
       "score_components": {
         "channel_fit": 30,
         "geography": 20,
@@ -600,7 +600,7 @@
       "status": "prepared_awaiting_offer_release",
       "origin": "public_business",
       "source_family": "public business website + web-search discovery",
-      "notes": "AI marketing, local SEO, websites, and lead generation for Voorhees, NJ businesses, about 22 minutes from our Williamstown HQ. Contractors, home services, real estate, salons, restaurants & more. [public site; contact route needs verification]",
+      "notes": "Voorhees/South Jersey AI marketing and local SEO agency; public business email and contact page.",
       "score_components": {
         "channel_fit": 30,
         "geography": 20,
@@ -615,8 +615,8 @@
         "source_terms": "unknown",
         "manual_qualification": "unknown"
       },
-      "public_email": "contact route needs verification",
-      "contact_url": "https://www.createbyinfluence.com/service-areas/voorhees-nj",
+      "public_email": "info@createbyinfluence.com",
+      "contact_url": "https://www.createbyinfluence.com/contact/",
       "organization_type": "agency_or_consultancy"
     },
     {
@@ -807,6 +807,16 @@
       "name": "Outreach Readiness Check free browser-only tool (prepared, not published)",
       "path": "scenarios/content-desk/outreach/proof/outreach-readiness-tool/index.html",
       "status": "prepared_free_tool_lead_magnet_not_published"
+    },
+    {
+      "name": "Philadelphia & South Jersey Web and Marketing Agencies directory (prepared, not published)",
+      "path": "scenarios/content-desk/outreach/proof/local-agency-directory/index.html",
+      "status": "prepared_directory_proof_not_published"
+    },
+    {
+      "name": "Proposed public-source comparison article (drafted for review)",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/o14-public-source-comparison.md",
+      "status": "drafted_for_review_not_published"
     }
   ],
   "rules_register": "scenarios/content-desk/outreach/rules/register.json",

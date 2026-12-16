@@ -67,6 +67,31 @@ reference (see the fenced example below); `template-manager detemplate
 
 ---
 
+## Outreach (read-only control-plane projection)
+
+All outreach endpoints are Connect-RPC `POST` calls under
+`vrooli.content_desk.v1.outreach.OutreachService`. They read the scenario-owned
+outreach registry/SQLite store (`scenarios/content-desk/outreach/`) and never
+approve, send, contact or publish. Vrooli Mail and Notification Hub remain the
+approval and send boundary.
+
+| RPC | CLI mirror | Purpose |
+|---|---|---|
+| `GetOutreachOverview` | `content-desk outreach summary` | Cross-campaign counts: campaigns, leads and qualification, prepared/submitted/approved packets, delivery mirror, experiments, proof assets, rules register summary, next actions. |
+| `ListOutreachCampaigns` | `content-desk outreach campaigns` | Campaign summaries with evidence-ledger counts, required gates, sequences and offer state. |
+| `GetOutreachCampaign` | `content-desk outreach campaign <id>` | One campaign with its leads and per-gate evidence status. |
+| `ListOutreachLeads` | `content-desk outreach leads [--campaign] [--qualification]` | Leads filtered by campaign and `qualified`/`held`/`failed`. |
+| `ListOutreachPackets` | `content-desk outreach packets [--campaign] [--lead] [--state]` | Approval-gated packets mirrored from the operational store. |
+| `ListOutreachProofAssets` | `content-desk outreach proof [--campaign]` | Deduplicated prepared proof assets; publication is not implied. |
+| `ListOutreachExperiments` | `content-desk outreach experiments [--campaign]` | Experiments with arms and assignment counts. |
+
+Wire contract: `packages/proto/schemas/content-desk/v1/outreach/outreach.proto`.
+UI view: `/outreach` (`ui/src/pages/OutreachPage.tsx`). The API opens
+`outreach/outreach.db` read-only; it owns no new API-database tables and no
+write actions. Operational writes remain in `scripts/outreach.py`.
+
+---
+
 ## Adding a new endpoint
 
 For a new domain, copy the worked vertical slice in the fenced example

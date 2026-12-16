@@ -74,7 +74,8 @@
       "review": "確認",
       "content": "コンテンツ",
       "learn": "学習",
-      "intake": "記事の取り込み"
+      "intake": "記事の取り込み",
+      "outreach": "アウトリーチ"
     }
   },
   "theme": {
@@ -380,6 +381,41 @@
       "promoted": "作成結果",
       "promoteApproval": "この取り込み済み受領記録から依頼済み下書きが作成されることを理解しています。",
       "promoteApprovalHint": "これは画面上の確認のみです。取り込み元の履歴を持つ依頼済み下書きを作りますが、承認や公開は行いません。"
+    },
+    "outreach": {
+      "eyebrow": "承認ゲート付き",
+      "title": "アウトリーチデスク",
+      "description": "Content Desk が所有するキャンペーン、資格確認済みリード、準備済みパケット、証明素材です。準備済みは承認ではありません。意思決定と送信は Vrooli Mail と Notification Hub が所有します。",
+      "loading": "アウトリーチ状態を読み込み中…",
+      "loadError": "アウトリーチ状態を読み込めませんでした。",
+      "retry": "再試行",
+      "boundaryTitle": "送信の境界",
+      "boundaryNote": "このデスクからキャンペーンを送信しません。正確なリビジョンの承認は Vrooli Mail / Notification Hub で行われ、配信には別の送信許可が必要です。",
+      "overviewTitle": "準備済みアウトリーチ概要",
+      "statCampaigns": "キャンペーン",
+      "statLeads": "リード",
+      "statQualified": "資格確認済み",
+      "statHeld": "保留",
+      "statFailed": "不合格",
+      "statPackets": "準備済みパケット",
+      "statApproved": "承認済み",
+      "statDelivered": "配信済み",
+      "statProof": "証明素材",
+      "statExperiments": "実験",
+      "nextActionsTitle": "次のアクション",
+      "campaignsTitle": "キャンペーン",
+      "campaignsEmpty": "登録されたアウトリーチキャンペーンはありません。",
+      "leadStats": "資格確認済み {{qualified}} · 保留 {{held}} · 不合格 {{failed}}",
+      "gatesLabel": "必須ゲート",
+      "packetStats": "準備済み {{prepared}} · 提出済み {{submitted}} · 承認済み {{approved}}",
+      "packetsTitle": "承認ゲート付きパケット",
+      "packetsEmpty": "準備済みのパケットはありません。",
+      "proofTitle": "準備済み証明素材",
+      "proofEmpty": "リンクされた証明素材はありません。",
+      "experimentsTitle": "実験",
+      "experimentsEmpty": "実験はまだありません。",
+      "experimentAssignments": "{{count}} 件の割り当て",
+      "rulesMeta": "ルール {{updated}} · {{review}}"
     }
   },
   "health": {

@@ -66,6 +66,32 @@ manifest's `omitted[]` array.
 For environment-variable precedence and CLI config-file shape, see
 [`configuration.md`](configuration.md).
 
+### Proof library commands
+
+- `book-studio proofs list [--json]` — lists proof-library summaries from `GET /api/proofs`.
+- `book-studio proofs show <proof-id> [--json]` — returns one proof presentation record from `GET /api/proofs/{proof}` (audit gates, covers, scenes, spreads; 64-character edition id).
+
+### Quality commands
+
+- `book-studio quality config [--json]` — shows the data-driven facets, statuses, root cause classes and guidance postures from `config/quality.json`.
+- `book-studio quality snapshots [--json]` — lists production snapshots from `GET /api/quality/snapshots`.
+- `book-studio quality snapshot <edition-id> [--json]` — shows one exact production snapshot.
+- `book-studio quality findings [--edition <id>] [--facet <facet>] [--status <status>] [--severity <severity>] [--kind <kind>] [--json]` — lists structured findings.
+- `book-studio quality show <finding-id> [--json]` — shows one finding with history and root cause.
+- `book-studio quality add <edition-id> <statement> --facet <facet> [--kind <kind>] [--severity <severity>] [--title <title>] [--desired-outcome <text>] [--rating 0-10] [--decision <decision>] [--root-cause <class>] [--shared-entity <key>] [--root-cause-owner <owner>] [--tags a,b]` — creates a finding.
+- `book-studio quality update <finding-id> [--status <status>] [--decision <decision>] [--rating 0-10] [--resolution-note <text>] [--fix-edition <edition-id>] [--linked-editions <id,id>] [--root-cause <class>] [--shared-entity <key>] [--root-cause-owner <owner>] [--title <title>]` — updates a finding, including confirmed affected editions (`linked_editions`).
+- `book-studio quality propagate <finding-id> [--json]` — lists related editions sharing production features with an explanation and whether each is already linked.
+- `book-studio quality check <edition-id> [--json]` — reports the edition's own and shared open findings (features, shared entities, linked editions) and provenance warnings with `pass`/`warn`/`blocked`.
+- `book-studio quality causes [--json]` — groups all open findings by shared root cause/owner and lists affected editions.
+- `book-studio quality compare <from-edition-id> <to-edition-id> [--json]` — diffs two exact production snapshots (features, guidance, audit, unknowns, artifacts).
+- `book-studio quality verify <finding-id> [--json]` — shows review signals for the finding's recorded fix edition (audit, open blockers, relevant anchor changes, fix check, cause absence) without auto-verifying.
+- `book-studio quality flags [--status <status>] [--edition <id>] [--finding <id>] [--json]` — lists automatic investigation flags on related editions.
+- `book-studio quality flag-update <flag-id> [--status <status>] [--note <text>] [--resolution-note <text>] [--json]` — updates an investigation flag.
+- `book-studio quality prompt [--posture <posture>] [--template <id>] [--book-type <id>] [--edition <id>] [--skills a,b] [--deviations a;b] [--ambition <text>] [--json]` — resolves an agent prompt from posture data, skills, invariants and current review evidence.
+- `book-studio quality trust [--json]` — returns evidence/open-finding/rating summaries by template, cover style, illustration style, route, model, skill and posture with policy reasons.
+- `book-studio quality import-verdicts [--json]` — imports exact operator/critic deliverable verdicts with notes or revision decisions into structured findings idempotently.
+- `book-studio quality sync [--json]` — rebuilds production snapshots from retained editions and imports exact verdicts into findings.
+
 ## Global flags (provided by cli-core)
 
 Every command supports the following flags. **Do not reimplement them

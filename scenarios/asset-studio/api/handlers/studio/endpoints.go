@@ -23,4 +23,14 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "studio_get_reference", Path: studioconnect.StudioServiceGetReleasedAssetReferenceProcedure, Method: "POST", Category: "studio", Summary: "Read released asset reference"},
 	{ID: "studio_import_canon", Path: studioconnect.StudioServiceImportCanonProcedure, Method: "POST", Category: "studio", Summary: "Import canon identities"},
 	{ID: "studio_ingest_external_asset", Path: studioconnect.StudioServiceIngestExternalAssetProcedure, Method: "POST", Category: "studio", Summary: "Admit externally produced bytes with their provenance"},
+	{ID: "studio_asset_content", Path: "/api/v1/assets/{id}/content", Method: "GET", Summary: "Stream asset bytes with HTTP Range support", Category: "studio",
+		Response: &module.Schema{Type: "binary"}, RESTException: &module.RESTException{
+			Reason: module.RESTReasonBrowserSurface,
+			Note:   "Browser video/image elements need a URL with Range and HEAD semantics for in-review and released asset bytes. Metadata and release authority remain on Connect-RPC.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "none", Conformance: "none"},
+				Response: module.RESTPayload{Transport: "binary", Conformance: "external_shape"},
+				Error:    module.RESTPayload{Transport: "text", Conformance: "external_shape"},
+			},
+		}},
 }

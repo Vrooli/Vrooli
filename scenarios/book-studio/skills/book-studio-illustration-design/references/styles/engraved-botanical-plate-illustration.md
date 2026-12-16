@@ -2,7 +2,7 @@
 
 Antique scientific/engraved plate with fine stipple and specimen detail.
 
-Role: `illustration` · medium: `raster` · book types: `illustrated-nonfiction`, `chapter-book`, `novel`, `prompt-journal` · image-tools preset: `book_art_illustration`
+Role: `illustration` · medium: `raster` · book types: `illustrated-nonfiction`, `chapter-book`, `novel`, `prompt-journal`, `exercise-workbook`, `activity-workbook`, `interactive-lesson` · image-tools preset: `book_art_illustration`
 
 ## Project aesthetic references
 - `poster-looks-tested-recipes#botanical` (from `templates/design/aesthetics`)

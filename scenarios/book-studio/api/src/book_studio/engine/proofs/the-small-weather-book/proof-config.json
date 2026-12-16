@@ -1,0 +1,66 @@
+{
+  "book_key": "the-small-weather-book",
+  "title": "The Small Weather Book",
+  "version": "0.3.0",
+  "store_version": "0.3.0-generated-proof",
+  "template_id": "illustrated-nonfiction",
+  "book_type": "illustrated-nonfiction",
+  "source": "../../source/the-small-weather-book.json",
+  "package_root": "/tmp/vrooli-book-proof-packages",
+  "work_dir": "/tmp/opencode/vrooli-book-proof-work/the-small-weather-book-030",
+  "covers": [
+    {
+      "name": "v1-science-field-guide-cover",
+      "spec": "specs/weather-v1-science-field-guide-cover.json"
+    },
+    {
+      "name": "v2-bold-idea-nonfiction-cover",
+      "spec": "specs/weather-v2-bold-idea-nonfiction-cover.json"
+    },
+    {
+      "name": "v3-natural-history-atlas-cover",
+      "spec": "specs/weather-v3-natural-history-atlas-cover.json"
+    }
+  ],
+  "art_directions": [
+    "art-directions/weather-activity-jar.json",
+    "art-directions/weather-hero-cloud.json",
+    "art-directions/weather-landmark-spread.json",
+    "art-directions/weather-map-winds.json",
+    "art-directions/weather-modular-cycle.json"
+  ],
+  "cover_directions": [
+    "cover-directions/weather-cover-1-science-field-guide-cover.json",
+    "cover-directions/weather-cover-2-bold-idea-nonfiction-cover.json",
+    "cover-directions/weather-cover-3-natural-history-atlas-cover.json"
+  ],
+  "require_unique_art": true,
+  "ocr": true,
+  "cover_legibility": false,
+  "epubcheck": "~/.vrooli/data/vrooli/book-studio/toolchain/epubcheck-5.4.0/epubcheck.jar",
+  "catalog_output": "../../../../../../docs/library/catalog.json",
+  "notes": "Generated illustrated-nonfiction atlas proof v0.3.0: 8 spreads / 24 pages in the natural-history-atlas theme matching the preferred third cover; new local image-tools atlas plate illustrations on every spread, accurate live-type data diagrams with captions and printed sources, revised technical text/glossary/further reading, clean book front/back matter, project author Matt Halloran; three cover directions (v2 regenerated with richer colour); PDF+EPUB/EPUBCheck and audit retained.",
+  "guidance": {
+    "posture": "adaptive",
+    "skills": [
+      "book-studio-book-design",
+      "book-studio-cover-design",
+      "book-studio-illustration-design"
+    ],
+    "deviations": [
+      {
+        "note": "Rebuilt in the natural-history-atlas theme matching the operator-preferred third cover.",
+        "owner": "book-studio layout/cover"
+      },
+      {
+        "note": "Added local image-tools atlas plate illustrations on every spread and accurate live-type data diagrams with captions and printed sources.",
+        "owner": "book-studio illustration/layout"
+      },
+      {
+        "note": "Regenerated the v2 cover with richer colour.",
+        "owner": "book-studio cover composer"
+      }
+    ],
+    "note": "Explicit proof-config guidance recorded for reproducible builds; deviations reflect decisions recorded in the edition notes."
+  }
+}

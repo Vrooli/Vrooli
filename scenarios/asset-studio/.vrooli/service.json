@@ -18,6 +18,18 @@
           "max_bytes": "5GiB",
           "rationale": "Durable storage is bounded by the workload byte ceiling; it is alarm-only because the data is not regenerable."
         }
+      },
+      "asset_3d_library": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "asset-3d-library",
+        "regenerable": false,
+        "rationale": "Durable 3D asset library: content-addressed copies of full asset-3d bundles (canonical GLB, LODs, target artifacts, previews, receipts and manifests) plus a queryable catalog for agent/UI retrieval.",
+        "budget": {
+          "max_bytes": "5GiB",
+          "rationale": "3D bundle evidence and target exports are archived deliverables; loss of provenance makes them non-regenerable, so the ceiling is alarm-only."
+        }
       }
     },
     "rationale": "Storage surfaces are declared from observed canonical scenario directories; external resource databases are not claimed by this scenario."

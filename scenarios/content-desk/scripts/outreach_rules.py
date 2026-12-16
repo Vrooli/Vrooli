@@ -160,14 +160,16 @@ def evaluate(
 
     # 5. Operator setup, sender identity, footer/opt-out.
     if channel == "email":
-        status = store.operator_setup_status(setup)
+        status = store.operator_setup_status(setup, campaign_id=campaign_id)
         if not status["ready"]:
             _add(checks, "operator_setup", "pending",
                  "operator setup incomplete; missing: " + ", ".join(status["missing"]))
             pending.append("operator_setup_incomplete")
         else:
-            _add(checks, "operator_setup", "pass", "operator setup present and confirmed")
-            footer = str(setup.get("footer") or "")
+            _, identity_setup = store.resolve_operator_identity(setup, campaign_id=campaign_id)
+            identity_label = f" ({identity_setup.get('_identity')})" if identity_setup.get("_identity") else ""
+            _add(checks, "operator_setup", "pass", "operator setup present and confirmed" + identity_label)
+            footer = str(identity_setup.get("footer") or setup.get("footer") or "")
             if not footer.strip() or not OPT_OUT_RE.search(footer):
                 _add(checks, "footer_opt_out", "blocked", "footer must include a working opt-out instruction")
                 blocks.append("footer_opt_out_missing")
@@ -191,7 +193,7 @@ def evaluate(
             _add(checks, "sequence_status", "pending", f"sequence status is {seq_status}; operator sequence review not complete")
             pending.append("sequence_not_finalized")
 
-        setup_vals = store.setup_tokens(setup)
+        setup_vals = store.setup_tokens(setup, campaign_id=campaign_id)
         unresolved: list[str] = []
         for token in tokens:
             if token in {"sender_name", "business_name", "postal_address"} and setup_vals.get(token):

@@ -2,7 +2,7 @@
 
 Generated from `packages/book-interiors/critic-checks.jsonl`. Run `node packages/book-interiors/bin/rules.mjs checks list --applies <type>` for a filtered list.
 
-## blocker (17)
+## blocker (20)
 
 - **`small-picture-text-band`** — No page is a small picture box with a text band under it.
   - Pass: fail when, on a non-vignette page, image height is under 40 % of page height AND a centred text block sits below it; the book fails when 3 or more pages fail (the weak form is any 3 of the 8 weak-form-check-list tests)
@@ -72,8 +72,20 @@ Generated from `packages/book-interiors/critic-checks.jsonl`. Run `node packages
   - Pass: every page is one trim-size page; spreads are two facing pages
   - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga, activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction, chapter-book, novel
   - Measure: file metadata; fix: split spreads into single pages
+- **`interactive-self-contained-offline`** — The interactive edition is one self-contained offline document with no remote assets and no eval.
+  - Pass: zero remote asset references, zero eval/new Function calls and zero inline event handlers; only source hyperlinks may be external
+  - Applies: interactive-lesson
+  - Measure: HTML structural audit (interactive_book.audit_html); fix: inline every stylesheet, script and SVG; remove remote fonts/analytics; use addEventListener and data attributes
+- **`interactive-direct-answer-route`** — Every exercise and writing prompt has a direct path to its answer or model and a return path.
+  - Pass: contents links every page/chapter and key; every task page links to a keys/answer anchor; every answer block returns to its task
+  - Applies: interactive-lesson
+  - Measure: HTML link graph audit; fix: emit direct answer links from the lesson/page data instead of asking readers to scroll or search
+- **`interactive-print-companion-valid`** — The print companion comes from the same lesson and style and has correct pages, trim, keys and no control chrome.
+  - Pass: page count equals staged pages (or verified chapter pages), media box matches style trim, no phone controls, keys/answers visible and content clears the footer
+  - Applies: interactive-lesson
+  - Measure: Playwright PDF plus pypdf/PDF preview checks; fix: fix print CSS and lesson content mapping; never hand-edit the exported PDF
 
-## high (32)
+## high (35)
 
 - **`art-height-on-plate-page`** — Where a plate-and-caption page is used the plate is large and flexes with the caption.
   - Pass: plate 65 to 85 % of page height with a 15 to 20 % caption strip; 2 caption lines: 70 to 75 %; 4 to 5 lines: 55 to 60 %; 6 to 8 lines: 38 to 45 %
@@ -203,8 +215,20 @@ Generated from `packages/book-interiors/critic-checks.jsonl`. Run `node packages
   - Pass: at least 24 pages (hardcover 75), even count, multiple of 4 or 8; at most 4 blank pages in a row at the start or middle and 10 at the end
   - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga, activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction, chapter-book, novel
   - Measure: file metadata (as checks pdf.blank_pages); fix: pad or trim the signature
+- **`interactive-choice-bounded-feedback`** — Choice questions give bounded, explanatory feedback instead of only right/wrong.
+  - Pass: at least two plausible options, one valid correct index, distinct confirmation and retry explanations, and a status region that updates on selection
+  - Applies: interactive-lesson
+  - Measure: lesson JSON validation plus Playwright click checks; fix: write one consequence-based explanation for the correct reply and one for the common mistake; render to role=status
+- **`interactive-writing-space-and-retention`** — Writing practice has real space on screen and paper, and typed practice survives navigation in the open tab.
+  - Pass: every write prompt has a labelled textarea and 12-14 mm eq. print lines; text remains after moving to another page and back
+  - Applies: interactive-lesson
+  - Measure: HTML/browser check plus print CSS review; fix: render labelled textareas with paper line blocks and keep draft values in page state
+- **`interactive-phone-fit-and-navigation`** — The web edition fits phones, moves focus on navigation and does not trap or skip the reader.
+  - Pass: no horizontal overflow at any viewport; first Back disabled/hidden; Next reaches keys and can restart; focus lands on the new heading
+  - Applies: interactive-lesson
+  - Measure: Playwright browser checks; fix: fix the page shell/CSS measure, size controls to at least 44 px and move focus to the visible heading on page change
 
-## medium (43)
+## medium (44)
 
 - **`colour-by-beat`** — Ground colour changes with the beat and is not held constant.
   - Pass: at least one clear change of dominant ground per beat or scene; the emotion-to-ground table is fixed per book; the same page colour held for 12 pages fails
@@ -378,6 +402,10 @@ Generated from `packages/book-interiors/critic-checks.jsonl`. Run `node packages
   - Pass: 32 pages softcover; trim 8.25 x 8.25 or 8.5 x 8.5 (no square regular trim on KDP)
   - Applies: picture-book
   - Measure: file metadata; fix: choose a listed trim
+- **`interactive-accessibility-and-progressive-enhancement`** — Figures, controls and feedback are usable with keyboard and assistive technology, and the lesson remains readable without interaction.
+  - Pass: every informative SVG has a title/description or labelled role, focus-visible and reduced-motion styles exist, choice state is exposed and teaching text is live HTML
+  - Applies: interactive-lesson
+  - Measure: HTML structural audit plus manual keyboard/screen-reader review; fix: add SVG title/desc, use native buttons/details/textarea, keep answers as real text and respect prefers-reduced-motion
 
 ## low (29)
 

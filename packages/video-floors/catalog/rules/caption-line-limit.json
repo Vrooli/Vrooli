@@ -1,0 +1,16 @@
+{
+  "id": "caption-line-limit",
+  "title": "Caption lines fit the line and character limit",
+  "domain": "text",
+  "detector": "captionLineLimitCheck",
+  "severity": "error",
+  "threshold": {
+    "maxCharsPerLine": 42,
+    "maxLines": 2
+  },
+  "description": "Film-style captions use at most two lines and 42 characters per line; short-form families tighten this in their own metadata.",
+  "fix": "Split the caption at a pause or shorten the line.",
+  "evidenceGrade": "spec",
+  "source": "video-production-craft/lists/03-safe-zones-and-legibility.md#reading-speed-line-length-and-line-count",
+  "calibration": "caption-line-limit.json"
+}

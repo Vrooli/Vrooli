@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createCanonicalPcmCapture } from "../pcmCapture";
+import { holdSharedAudioContext } from "./sharedAudioContext";
 import { UnaryWhisperProvider } from "./unaryWhisperProvider";
+
+vi.mock("../pcmCapture", () => ({ createCanonicalPcmCapture: vi.fn() }));
+vi.mock("./sharedAudioContext", () => ({
+  ensureRunningSharedAudioContext: vi.fn(async () => ({ state: "running" })),
+  holdSharedAudioContext: vi.fn(() => vi.fn()),
+}));
 
 class RecorderFixture {
   static instance: RecorderFixture;
@@ -37,6 +45,58 @@ describe("unary Whisper recorder lifecycle", () => {
     vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: vi.fn(async () => stream) } });
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it.each(["missing", "unsupported"])("records canonical WAV when WebM is %s", async mode => {
+    vi.stubGlobal("MediaRecorder", mode === "missing" ? undefined : class {
+      static isTypeSupported() { return false; }
+    });
+    const stop = vi.fn();
+    vi.mocked(createCanonicalPcmCapture).mockImplementationOnce(async (_, mic, frame) => {
+      expect(mic).toBe(stream);
+      frame(new Float32Array(4800).fill(0.5), 48000);
+      return { stop };
+    });
+    const transcribe = vi.fn(async (_blob: Blob) => "speech");
+    const provider = new UnaryWhisperProvider(transcribe);
+    await provider.start();
+    provider.stop();
+    provider.dispose();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(stopTrack).toHaveBeenCalledOnce();
+    expect(stopTrack).toHaveBeenCalledBefore(transcribe);
+    expect(vi.mocked(holdSharedAudioContext).mock.results.at(-1)?.value).toHaveBeenCalledOnce();
+    const blob = transcribe.mock.calls[0]![0];
+    expect(blob.type).toBe("audio/wav");
+    expect(blob.size).toBe(44 + 1600 * 2);
+  });
+
+  it("releases the microphone if graph creation fails", async () => {
+    vi.stubGlobal("MediaRecorder", undefined);
+    vi.mocked(createCanonicalPcmCapture).mockRejectedValueOnce(new Error("graph failure"));
+    const provider = new UnaryWhisperProvider(vi.fn());
+    provider.onError = vi.fn();
+    await provider.start();
+    expect(provider.onError).toHaveBeenCalledWith(expect.objectContaining({ code: "capture_start_failed" }));
+    expect(stopTrack).toHaveBeenCalledOnce();
+    expect(provider.getStream()).toBeNull();
+  });
+
+  it("discards a late graph after teardown", async () => {
+    vi.stubGlobal("MediaRecorder", undefined);
+    const stop = vi.fn();
+    const transcribe = vi.fn();
+    const provider = new UnaryWhisperProvider(transcribe);
+    vi.mocked(createCanonicalPcmCapture).mockImplementationOnce(async (_, _mic, frame) => {
+      provider.dispose();
+      frame(new Float32Array(480), 48000);
+      return { stop };
+    });
+    await provider.start();
+    provider.stop();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(stopTrack).toHaveBeenCalledOnce();
+    expect(transcribe).not.toHaveBeenCalled();
+  });
 
   it("flushes the final recorder chunk and releases the leased microphone before calling the adapter", async () => {
     const transcribe = vi.fn(async (blob: Blob) => {

@@ -1,0 +1,15 @@
+{
+  "id": "film-stem-sum-residual",
+  "title": "Stems sum back to the mix",
+  "domain": "film",
+  "detector": "stemSumCheck",
+  "severity": "error",
+  "threshold": {
+    "maxResidualDbfs": -60
+  },
+  "description": "The residual of (stems sum - mix) must stay below -60 dBFS peak so each stem is truly swappable.",
+  "fix": "Rebuild the mix as the exact sum of the delivered stems or re-render the stems from the same session.",
+  "evidenceGrade": "estimate",
+  "source": "video-production-craft/lists/09-timelines-stems-and-rerender.md#stems-sum-to-mix",
+  "calibration": "film-stem-sum-residual.json"
+}

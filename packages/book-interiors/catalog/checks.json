@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "generated_by": "packages/book-interiors/bin/rules.mjs",
-  "digest": "07e9bae7b9ce461c0ec5b039f940e899761f6ae2f2ef27849a816dc85e3c708b",
-  "checks_digest": "5902ff3530800f13ebdffea082a64860d80c37f25abf9e2f40624ce5ae68fd77",
+  "digest": "ac7cac3fe9be7f9e8d04db608b133abf1cfb510c31666d071d23f7d569f2b97c",
+  "checks_digest": "7623fc2a6588869cc4b19536f149386e20704225bf79e114af929cb32e531561",
   "counts": {
-    "total": 121,
+    "total": 128,
     "by_severity": {
-      "blocker": 17,
-      "high": 32,
-      "medium": 43,
+      "blocker": 20,
+      "high": 35,
+      "medium": 44,
       "low": 29
     },
     "by_type": {
@@ -19,6 +19,7 @@
       "early-reader": 40,
       "exercise-workbook": 29,
       "illustrated-nonfiction": 26,
+      "interactive-lesson": 7,
       "manga": 39,
       "novel": 24,
       "picture-book": 45,
@@ -32,8 +33,8 @@
       "workbook-character": 10,
       "longform-illustration": 8
     },
-    "automatic": 100,
-    "mixed": 14,
+    "automatic": 105,
+    "mixed": 16,
     "vision_judgment": 7,
     "operator_marked": 37,
     "derived_threshold": 11
@@ -3506,6 +3507,175 @@
       ],
       "derived_threshold": false,
       "checkable": true
+    },
+    {
+      "list": "12-critic-checks",
+      "applies": [
+        "interactive-lesson"
+      ],
+      "operator": null,
+      "derived_threshold": false,
+      "checkable": true,
+      "slug": "interactive-self-contained-offline",
+      "layer": "delivery",
+      "group": "Interactive and web editions",
+      "severity": "blocker",
+      "measure_class": "automatic",
+      "claim": "The interactive edition is one self-contained offline document with no remote assets and no eval.",
+      "signal": "parse the emitted HTML for remote script/link/img URLs, CSS @import/url(http), fetch/XMLHttpRequest, eval/new Function and inline event-handler attributes",
+      "pass": "zero remote asset references, zero eval/new Function calls and zero inline event handlers; only source hyperlinks may be external",
+      "measure": "HTML structural audit (interactive_book.audit_html)",
+      "fix": "inline every stylesheet, script and SVG; remove remote fonts/analytics; use addEventListener and data attributes",
+      "evidence": [
+        "10/bleed-all-or-nothing"
+      ],
+      "id": "12-critic-checks#interactive-self-contained-offline",
+      "judgment": null
+    },
+    {
+      "list": "12-critic-checks",
+      "applies": [
+        "interactive-lesson"
+      ],
+      "operator": null,
+      "derived_threshold": false,
+      "checkable": true,
+      "slug": "interactive-direct-answer-route",
+      "layer": "navigation",
+      "group": "Interactive and web editions",
+      "severity": "blocker",
+      "measure_class": "automatic",
+      "claim": "Every exercise and writing prompt has a direct path to its answer or model and a return path.",
+      "signal": "collect page ids, contents links, task-to-key links and key-to-task links in the HTML",
+      "pass": "contents links every page/chapter and key; every task page links to a keys/answer anchor; every answer block returns to its task",
+      "measure": "HTML link graph audit",
+      "fix": "emit direct answer links from the lesson/page data instead of asking readers to scroll or search",
+      "evidence": [
+        "06/unit-module-fixed-order",
+        "06/worked-example-ghosted"
+      ],
+      "id": "12-critic-checks#interactive-direct-answer-route",
+      "judgment": null
+    },
+    {
+      "list": "12-critic-checks",
+      "applies": [
+        "interactive-lesson"
+      ],
+      "operator": null,
+      "derived_threshold": false,
+      "checkable": true,
+      "slug": "interactive-choice-bounded-feedback",
+      "layer": "interaction",
+      "group": "Interactive and web editions",
+      "severity": "high",
+      "measure_class": "automatic",
+      "claim": "Choice questions give bounded, explanatory feedback instead of only right/wrong.",
+      "signal": "for each choice page: option count, correct index, feedback strings and presence of a role=status live region; browser click test",
+      "pass": "at least two plausible options, one valid correct index, distinct confirmation and retry explanations, and a status region that updates on selection",
+      "measure": "lesson JSON validation plus Playwright click checks",
+      "fix": "write one consequence-based explanation for the correct reply and one for the common mistake; render to role=status",
+      "evidence": [
+        "06/worked-example-ghosted"
+      ],
+      "id": "12-critic-checks#interactive-choice-bounded-feedback",
+      "judgment": null
+    },
+    {
+      "list": "12-critic-checks",
+      "applies": [
+        "interactive-lesson"
+      ],
+      "operator": null,
+      "derived_threshold": false,
+      "checkable": true,
+      "slug": "interactive-writing-space-and-retention",
+      "layer": "writing",
+      "group": "Interactive and web editions",
+      "severity": "high",
+      "measure_class": "mixed",
+      "claim": "Writing practice has real space on screen and paper, and typed practice survives navigation in the open tab.",
+      "signal": "labelled textareas per writing prompt; ruled print lines; Playwright fill/navigate/return check",
+      "pass": "every write prompt has a labelled textarea and 12-14 mm eq. print lines; text remains after moving to another page and back",
+      "measure": "HTML/browser check plus print CSS review",
+      "fix": "render labelled textareas with paper line blocks and keep draft values in page state",
+      "evidence": [
+        "06/answer-space-is-a-prop"
+      ],
+      "id": "12-critic-checks#interactive-writing-space-and-retention",
+      "judgment": null
+    },
+    {
+      "list": "12-critic-checks",
+      "applies": [
+        "interactive-lesson"
+      ],
+      "operator": null,
+      "derived_threshold": false,
+      "checkable": true,
+      "slug": "interactive-print-companion-valid",
+      "layer": "print",
+      "group": "Interactive and web editions",
+      "severity": "blocker",
+      "measure_class": "automatic",
+      "claim": "The print companion comes from the same lesson and style and has correct pages, trim, keys and no control chrome.",
+      "signal": "Chromium print PDF with print CSS: page count, media box trim, absence of controls, visible writing lines and answer keys, footer clearance",
+      "pass": "page count equals staged pages (or verified chapter pages), media box matches style trim, no phone controls, keys/answers visible and content clears the footer",
+      "measure": "Playwright PDF plus pypdf/PDF preview checks",
+      "fix": "fix print CSS and lesson content mapping; never hand-edit the exported PDF",
+      "evidence": [
+        "10/bleed-all-or-nothing"
+      ],
+      "id": "12-critic-checks#interactive-print-companion-valid",
+      "judgment": null
+    },
+    {
+      "list": "12-critic-checks",
+      "applies": [
+        "interactive-lesson"
+      ],
+      "operator": null,
+      "derived_threshold": false,
+      "checkable": true,
+      "slug": "interactive-phone-fit-and-navigation",
+      "layer": "layout",
+      "group": "Interactive and web editions",
+      "severity": "high",
+      "measure_class": "automatic",
+      "claim": "The web edition fits phones, moves focus on navigation and does not trap or skip the reader.",
+      "signal": "viewports 320, 390, 430 and 1024 CSS px: scrollWidth <= innerWidth; Back/Next from first to last and return; focus target on each page",
+      "pass": "no horizontal overflow at any viewport; first Back disabled/hidden; Next reaches keys and can restart; focus lands on the new heading",
+      "measure": "Playwright browser checks",
+      "fix": "fix the page shell/CSS measure, size controls to at least 44 px and move focus to the visible heading on page change",
+      "evidence": [
+        "06/page-type-ratio"
+      ],
+      "id": "12-critic-checks#interactive-phone-fit-and-navigation",
+      "judgment": null
+    },
+    {
+      "list": "12-critic-checks",
+      "applies": [
+        "interactive-lesson"
+      ],
+      "operator": null,
+      "derived_threshold": false,
+      "checkable": true,
+      "slug": "interactive-accessibility-and-progressive-enhancement",
+      "layer": "accessibility",
+      "group": "Interactive and web editions",
+      "severity": "medium",
+      "measure_class": "mixed",
+      "claim": "Figures, controls and feedback are usable with keyboard and assistive technology, and the lesson remains readable without interaction.",
+      "signal": "SVG accessible labels/titles, focus-visible CSS, reduced-motion media query, aria-pressed/role=status, no essential text only in an image",
+      "pass": "every informative SVG has a title/description or labelled role, focus-visible and reduced-motion styles exist, choice state is exposed and teaching text is live HTML",
+      "measure": "HTML structural audit plus manual keyboard/screen-reader review",
+      "fix": "add SVG title/desc, use native buttons/details/textarea, keep answers as real text and respect prefers-reduced-motion",
+      "evidence": [
+        "06/unit-module-fixed-order"
+      ],
+      "id": "12-critic-checks#interactive-accessibility-and-progressive-enhancement",
+      "judgment": null
     }
   ]
 }

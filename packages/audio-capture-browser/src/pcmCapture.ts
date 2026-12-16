@@ -155,7 +155,6 @@ async function loadWorklet(context: AudioContext): Promise<string> {
  * starting its compatibility graph for the turn.
  */
 export function preloadCanonicalPcmCapture(context: AudioContext): Promise<void> {
-  if (typeof navigator !== "undefined" && navigator.webdriver) return Promise.resolve();
   if (!context.audioWorklet || typeof AudioWorkletNode === "undefined") return Promise.resolve();
   return loadWorklet(context).then(() => undefined);
 }
@@ -208,8 +207,9 @@ export async function createCanonicalPcmCapture(
   stream: MediaStream,
   onFrame: (samples: Float32Array, sampleRate: number) => void,
 ): Promise<PcmCapture> {
-  // Drivers can expose AudioWorklet without scheduling it for fake media.
-  if ((typeof navigator !== "undefined" && navigator.webdriver) || !context.audioWorklet || typeof AudioWorkletNode === "undefined") {
+  // Probe actual delivery even under automation. The concurrent fallback below
+  // handles drivers that expose a worklet without scheduling fake media.
+  if (!context.audioWorklet || typeof AudioWorkletNode === "undefined") {
     return createScriptProcessorPcmCapture(context, stream, onFrame);
   }
   const processorName = await new Promise<string | undefined>((resolve) => {

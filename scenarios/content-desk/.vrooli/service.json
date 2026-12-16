@@ -4,7 +4,10 @@
   "skills": {
     "usage": {
       "source": "skills/content-desk/SKILL.md",
-      "programs": ["content-desk.board-read", "content-desk.capabilities-read"]
+      "programs": [
+        "content-desk.board-read",
+        "content-desk.capabilities-read"
+      ]
     }
   },
   "storage": {
@@ -14,14 +17,14 @@
         "kind": "dir",
         "class": "data",
         "regenerable": false,
-        "rationale": "Scenario-owned durable data observed in the canonical data directory.",
+        "rationale": "Scenario-owned durable data: content-desk SQLite database, uploads, and outreach backups/operational exports (outreach.db itself is tracked under outreach/; backup bundles live under data/outreach/backups).",
         "budget": {
           "max_bytes": "5GiB",
           "rationale": "Durable storage is bounded by the workload byte ceiling; it is alarm-only because the data is not regenerable."
         }
       }
     },
-    "rationale": "Storage surfaces are declared from observed canonical scenario directories; external resource databases are not claimed by this scenario."
+    "rationale": "Content Desk owns its route-delivered data surface, including the API SQLite database and outreach recovery bundles. Outreach registry/proof files are tracked in the scenario tree; private operator/SCRYR stores remain outside the scenario and are never backed up here."
   },
   "service": {
     "parent": "vrooli",

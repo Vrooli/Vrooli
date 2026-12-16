@@ -74,6 +74,49 @@
         "indiemakerlist.com",
         "reo.dev"
       ]
+    },
+    "o14-content-sample-month": {
+      "queries": [
+        "independent yoga studio Cherry Hill NJ",
+        "fitness studio Mount Laurel NJ",
+        "pilates studio Voorhees NJ",
+        "barre studio Marlton NJ",
+        "yoga studio Haddonfield NJ",
+        "boutique fitness studio Medford NJ",
+        "pilates studio Moorestown NJ",
+        "movement studio Collingswood NJ"
+      ],
+      "excluded_hosts": [
+        "yelp.com",
+        "classpass.com",
+        "mindbodyonline.com",
+        "wellnessliving.com",
+        "bbb.org",
+        "yellowpages.com",
+        "mapquest.com",
+        "tripadvisor.com",
+        "eventbrite.com",
+        "meetup.com",
+        "nextdoor.com",
+        "manta.com",
+        "indeed.com",
+        "ziprecruiter.com",
+        "glassdoor.com",
+        "thumbtack.com",
+        "booksy.com",
+        "fresha.com",
+        "vagaro.com",
+        "g2.com",
+        "capterra.com",
+        "medium.com",
+        "substack.com",
+        "patch.com",
+        "southjersey.com",
+        "nj.com",
+        "philly.com",
+        "inquirer.com",
+        "onlyinyourstate.com"
+      ]
     }
   }
 }

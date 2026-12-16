@@ -1038,6 +1038,203 @@
           }
         }
       ]
+    },
+    {
+      "name": "outreach",
+      "description": "Query the approval-gated outreach control plane",
+      "commands": [
+        {
+          "name": "summary",
+          "description": "Read cross-campaign outreach status and counts",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "OutreachService",
+            "method": "GetOutreachOverview"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "campaigns",
+          "description": "List prepared outreach campaigns with qualification counts",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "OutreachService",
+            "method": "ListOutreachCampaigns"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "campaign",
+          "description": "Get one outreach campaign and its leads",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Outreach campaign id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "OutreachService",
+            "method": "GetOutreachCampaign"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "leads",
+          "description": "List outreach leads and their qualification gates",
+          "flags": [
+            {
+              "name": "campaign",
+              "description": "Optional campaign id",
+              "bind": {
+                "field": "campaign_id"
+              }
+            },
+            {
+              "name": "qualification",
+              "description": "Optional qualification filter: qualified, held or failed"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "OutreachService",
+            "method": "ListOutreachLeads"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "packets",
+          "description": "List approval-gated outreach packets",
+          "flags": [
+            {
+              "name": "campaign",
+              "description": "Optional campaign id",
+              "bind": {
+                "field": "campaign_id"
+              }
+            },
+            {
+              "name": "lead",
+              "description": "Optional lead id",
+              "bind": {
+                "field": "lead_id"
+              }
+            },
+            {
+              "name": "state",
+              "description": "Optional packet state filter"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "OutreachService",
+            "method": "ListOutreachPackets"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "proof",
+          "description": "List prepared outreach proof assets",
+          "flags": [
+            {
+              "name": "campaign",
+              "description": "Optional campaign id",
+              "bind": {
+                "field": "campaign_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "OutreachService",
+            "method": "ListOutreachProofAssets"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "experiments",
+          "description": "List outreach experiments and arm assignments",
+          "flags": [
+            {
+              "name": "campaign",
+              "description": "Optional campaign id",
+              "bind": {
+                "field": "campaign_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "OutreachService",
+            "method": "ListOutreachExperiments"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        }
+      ]
     }
   ],
   "measures": {
@@ -1071,6 +1268,11 @@
   },
   "exceptions": [],
   "omitted": [
+    {
+      "service": "LedgerService",
+      "method": "ListPublishRecordsForDrafts",
+      "reason": "Draft-id batch ledger reads support the editorial workspace projection; a bare CLI list would strip the surrounding draft context."
+    },
     {
       "service": "ProjectsService",
       "method": "ListProjects",

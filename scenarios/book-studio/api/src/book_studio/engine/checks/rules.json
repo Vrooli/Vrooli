@@ -240,6 +240,29 @@
       "availability": "active"
     },
     {
+      "id": "composition.child_text_integration",
+      "critic_check": "text-placement-judgment",
+      "severity": "blocker",
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "thresholds": {
+        "minimum_non_white_fraction": 0.25,
+        "minimum_type_pt": 20,
+        "matter_pages_excluded": true
+      },
+      "source": "checks/composition.py:inspect_composition_pdf",
+      "evidence": [
+        "01/weak-form-check-list",
+        "02/size-ladder-by-reader",
+        "01/text-zone-table"
+      ],
+      "measure": "PDF colour stats plus text box geometry",
+      "availability": "active"
+    },
+    {
       "id": "composition.zone_plan",
       "critic_check": "text-zone-quiet",
       "severity": "blocker",

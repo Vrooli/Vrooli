@@ -1,0 +1,25 @@
+{
+  "style_id": "botanical-herbarium-cover",
+  "title": "The Lantern Hour",
+  "subtitle": "A five-minute evening journal for noticing what stayed with you",
+  "kicker": "A small evening journal",
+  "promise": "Short prompts and open pages for noticing the ordinary details of a day.",
+  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/lantern-hour/botanical-herbarium-cover.png",
+  "art_sha256": "724b5169d2b7783a6051837055254beca9238287d80ed0fd036f490b7f7ec852",
+  "reading_level": "prompt-journal",
+  "trim_width_in": 5.5,
+  "trim_height_in": 8.5,
+  "paper": "premium_color",
+  "paper_color": "#ffffff",
+  "back_copy": {
+    "lead": "A gentle evening journal for noticing the ordinary details of a day.",
+    "bullets": [
+      "Four short prompted entries a week, with room to write",
+      "A resting page for evenings when you need to skip",
+      "Original editorial ink-line spot illustrations"
+    ]
+  },
+  "title_wash": false,
+  "art_origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style botanical-herbarium-cover; upscaled 4x with Real-ESRGAN and print-prepped to 2550x3300 at 300 dpi.",
+  "interior_pdf": ""
+}

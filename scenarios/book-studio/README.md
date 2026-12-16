@@ -18,6 +18,10 @@ the standard full-stack Vrooli scenario shape:
 > vertical slice. Run `make orient` for a machine-readable gate status.
 
 
+## Project publishing defaults
+
+`config/project.json` owns project-wide author/publisher defaults (`author: "Matt Halloran"`, publisher, copyright year, language). Cover bylines, title pages, colophons, interactive editions and EPUB `dc:creator` read it; a specific book source or cover spec may still override a field deliberately.
+
 ## Book types, templates, and library
 
 Book Studio reads type templates and critic checks from `packages/book-interiors`, the shared repository data package. Add or edit a template there and run its generator; Book Studio presets, skill references, and checks consume the same data.
@@ -32,6 +36,170 @@ PYTHONPATH=api/src python3 -m book_studio.library --store-dir ~/.vrooli/data/vro
 ```
 
 See [`docs/guides/book-type-system.md`](docs/guides/book-type-system.md) for the ownership table, add-a-type workflow, calibration pairs, and library import commands. See [`docs/library/CATALOG.md`](docs/library/CATALOG.md) for the current book/rating inventory.
+
+## Interactive and web-first editions
+
+The shared interactive strategy lives in `packages/asset-generation` (`interactive-web-book`, `browser-print-pdf`, role default `book-interactive`, and 3 styles in `styles/interactive.json`), the `interactive-lesson` template/checks in `packages/book-interiors`, and the Book Studio engine/builder:
+
+- `book_studio.engine.interactive_book` — renders staged or chaptered self-contained HTML from structured lesson JSON (`book-studio/interactive-lesson/v1`), emits its clean print PDF via Chromium/print CSS and a companion EPUB, and runs structural + Playwright checks at 320/390/430/1024 px plus print trim/page/footer checks. Output has no remote assets, no eval/new Function and no inline event handlers, so it works offline and under Web Console's no-eval preview CSP.
+- `book_studio.interactive_builder` — accepts a config with lesson JSON, style ids and two deliberate variants (for example call-first and rule-first), retains `interactive.html`, `interior.pdf`, `interior.epub`, audit/previews and `interactive-manifest.json` in the edition store, and refreshes the catalog.
+
+```bash
+cd scenarios/book-studio
+PYTHONPATH=api/src python3 -m book_studio.interactive_builder api/src/book_studio/engine/proofs/say-it-clearly-interactive/interactive-config.json
+```
+
+The project-owned proof sources are `api/src/book_studio/engine/proofs/say-it-clearly-interactive/` and `clear-notes-interactive/` (lesson JSON, SVG/raster art, config). The engine inlines raster and SVG art, adds the project author byline and produces deterministic HTML/PDF/EPUB outputs. Staged lessons now support a proper workbook curriculum: `rule` lessons explain patterns, `quiz` pages record choices without revealing answers, `task`/`write` pages provide writing space, and a separate `keys` page holds model answers/explanations linked from every question; staged workbook styles print at 8.5×11 with ruled lines and a two-column answer-key section. `interactive_builder` retains two deliberate variants per book and runs structural + browser checks. Read the `book-studio-interactive-design` skill before authoring or revising one. Earlier recovered proofs under `output/portfolio-2026-12-08/books/` are provenance only; the reusable pattern lives in the engine/styles/template/store.
+
+## Production readiness, release and marketing
+
+An edition is production-ready only when the operator marks that exact retained
+edition in its owner `.deliverables` record (`publish_as_is: true` or an explicit
+operator approval). Book Studio does not pick a single title: any number of
+approved editions can move through the same per-edition release path.
+
+```bash
+cd scenarios/book-studio
+PYTHONPATH=api/src python3 -m book_studio.releases readiness
+PYTHONPATH=api/src python3 -m book_studio.releases prepare <edition-id>
+PYTHONPATH=api/src python3 -m book_studio.releases record <edition-id> \
+  --kind listing_opened --channel <channel> --url <url> --evidence <receipt>
+```
+
+`prepare` writes a private `releases/<edition-id>/release.json` and
+`release-brief.md` under the edition store with the exact files, operator
+approval, rights/license concerns, proof audit, listing fields and marketing
+checklist. It never publishes, contacts anyone or charges money. See
+[`docs/guides/release-and-marketing.md`](docs/guides/release-and-marketing.md) and
+the [`book-studio-release`](skills/book-studio-release/SKILL.md) skill.
+
+## Proof library
+
+Generated proof editions are presented in Book Studio itself at `/proofs` (served by `GET /api/proofs` and `GET /api/proofs/{proof}` with contained preview assets at `/api/proofs/{proof}/asset/...`). The view shows proof summaries, automated audit gates, cover directions with wrap receipts, interior contact sheets/spreads, scene provenance and PDF/EPUB links.
+
+Proof storage is split by durability and declared in `.vrooli/service.json` `storage.entries`:
+
+- **Canonical editions** — `data` class, subpath `editions` (`~/.vrooli/data/vrooli/book-studio/editions`): immutable package bytes, package assets, cover wraps/receipts, audit/provenance metadata and `BOOK-PROOF.md`, verified by `.edition.json` hashes.
+- **Proof presentation cache** — `cache` class, subpath `proofs` (`~/.vrooli/cache/vrooli/book-studio/proofs`): derived web previews, scene thumbnails, proof records, gate metadata and `index.json`; regenerable within the 8 GiB cache budget.
+
+Import a proof bundle into the library (the edition must already be retained in the edition store):
+
+```bash
+PYTHONPATH=api/src python3 -m book_studio.proofs \
+  --proofs-dir ~/.vrooli/cache/vrooli/book-studio/proofs \
+  ingest --bundle "$PROOF_BUNDLE" --store-dir ~/.vrooli/data/vrooli/book-studio/editions
+```
+
+The proof library currently holds 18 generated proofs across picture book, board book, illustrated nonfiction, exercise workbook, interactive lesson, novel, chapter book and prompt journal categories. The latest three additions (2026-12-16) are *The Lantern Hour* (24-page prompt journal, `61a7e9a1…`), *The Map in the Margins* (32-page illustrated chapter book, `8a3de94a…`) and *How a Street Works* (24-page illustrated nonfiction field guide, `c1d44dff…`), each with local image-tools interior art, three generated cover directions, PDF+EPUB/EPUBCheck and a passed proof audit. Earlier cross-category proofs are *The Small Weather Book* v0.3.0, *Clear Notes at Work* v0.3.0 (plus two interactive variants), *The Keeper of Small Rooms* v0.2.1, *A Place Out of the Rain* v0.6.0 and its board book v0.2.0.
+
+Every retained proof/interactive edition is also registered as an owner `.deliverables` record so its evidence appears in the portfolio weekly report. `book_studio.proof_builder` and `book_studio.interactive_builder` register new editions automatically; backfill or verify with:
+
+```bash
+PYTHONPATH=api/src python3 -m book_studio.deliverables \
+  --store-dir ~/.vrooli/data/vrooli/book-studio/editions \
+  sync --catalog-output docs/library/catalog.json
+```
+
+The proof builder refuses to retain a new edition when its automated audit fails; failed work remains only in the build work directory for diagnosis. The latest corpus evidence and exact IDs are recorded in the research topic at `knowledge/BOOK-CORPUS-2026-12-16.md`.
+
+```bash
+book-studio proofs list
+book-studio proofs show <proof-id> --json
+```
+
+## Production snapshots, structured review and quality ledger
+
+Book Studio owns a durable quality ledger under the `quality` data store
+(`~/.vrooli/data/vrooli/book-studio/quality`), served natively at `/review`,
+through `/api/quality/*` and the `book-studio quality` CLI. It replaces ad-hoc
+feedback files and the offline review page's browser-only storage as the source
+of truth; offline review JSON can still be imported.
+
+- **Production snapshots** (`book_studio.snapshot`) join retained edition
+  evidence into one content-hashed record: template, route/model/style choices,
+  resolved form axes and their `set`/`random`/`default`/`unrecorded` sources,
+  seeds, guidance posture (`strict`/`adaptive`/`open`), skills used,
+  deviations/innovations, execution runs, audit evidence and explicit unknowns.
+  Historical editions are captured honestly with unrecorded fields called out.
+- **Structured findings** (`book_studio.quality`) are durable records tied to an
+  exact edition and snapshot, with quality facet, kind, severity, scope
+  (edition/page/cover/asset), decision/rating, root cause class and shared
+  entity (for example `cover-style:gouache-storybook-cover`). Status changes are
+  append-logged in the finding history.
+- **Propagation and risk checks** derive candidate affected editions from shared
+  production features (cover/illustration style, template, skills, model, route,
+  typography) and confirmed shared entities, explain why each matched, and let
+  you link confirmed affected editions; blocker/high findings additionally
+  auto-create investigation flags on related retained editions (`quality flags`,
+  `quality flag-update`) and open blocker/high flags block those related
+  editions in `quality check` until resolved or dismissed. `quality check <edition-id>` reports an
+  edition's own and shared open findings (including linked ones) plus provenance
+  warnings so a review on one book surfaces the same risk on related books.
+- **Shared causes and owners**: `quality causes` groups all open findings by
+  `shared_entity` or root-cause class, computes affected editions and exposes
+  owner work queues for fixing shared generators/styles/skills instead of
+  patching one export.
+- **Comparison and fix verification**: `quality compare <from> <to>` diffs two
+  production snapshots (features, guidance, audit, unknowns, artifacts);
+  `quality verify <finding-id>` shows review evidence for a finding's
+  `fix_edition_id` (fix audit, open blockers, relevant anchor changes, fix check
+  and shared-entity absence) without auto-verifying the finding.
+- **Release gating**: operator-approved release packets include the exact
+  edition quality check and refuse preparation while an open blocker affects the
+  edition; marking the blocker accepted records the disposition.
+- **Trust evidence** joins retained audit evidence, open findings/blockers and
+  calibrated operator/critic ratings (ledger ratings, deliverable verdicts and
+  imported exact-review manifests) by template, style, route, model, skill and
+  posture. States and thresholds are policy in `config/quality.json`; the result
+  records rating counts, means and reasons so it stays explainable.
+- **Guidance posture and vocabulary** are data in `config/quality.json`; skills
+  carry judgment and pointers, while every departure is recorded in the
+  snapshot rather than forbidden. New builds without an explicit `guidance`
+  block record the template's default launchpad skills and bind each skill to
+  its `SKILL.md` digest.
+- **Catalog visibility**: the library catalog includes per-edition and per-book
+  quality summaries (snapshot, posture, open findings/blockers) alongside exact
+  ratings and deliverable records.
+- **Historical evidence and verdict adoption**: production snapshots enrich
+  legacy flow-path editions from retained `engine-manifest.json`,
+  `customization.json`, `page-map.json`, `trim.json` and figure provenance, and
+  classify fixed-layout handoffs honestly. `quality sync` (and `quality
+  import-verdicts`) import exact operator/critic deliverable verdicts with notes
+  or revision decisions into structured findings idempotently, preserving their
+  source hash so trust ratings are never double counted.
+- **Explicit guidance recipes**: active proof/interactive configs declare their
+  guidance posture, launchpad skills and known deviations; a regression test
+  checks every engine config references real scenario skills.
+
+```bash
+book-studio quality sync
+book-studio quality snapshots
+book-studio quality snapshot <edition-id> --json
+book-studio quality check <edition-id> --json
+book-studio quality causes
+book-studio quality compare <base-edition-id> <target-edition-id>
+book-studio quality verify <finding-id>
+book-studio quality import-verdicts
+book-studio quality findings --edition <edition-id> --status open
+book-studio quality add <edition-id> "Cover title loses contrast at thumbnail size." \
+  --facet cover --severity high --root-cause style-data \
+  --shared-entity cover-style:paper-essay-cover
+book-studio quality propagate <finding-id>
+book-studio quality update <finding-id> --linked-editions <affected-edition-id>
+book-studio quality update <finding-id> --status fixed --fix-edition <new-edition-id>
+book-studio quality flags --status open
+book-studio quality flag-update <flag-id> --status resolved --resolution-note "Fixed the shared style."
+book-studio quality prompt --posture open --template picture-book
+book-studio quality prompt --edition <edition-id> --json
+book-studio quality trust --json
+```
+
+The proof and interactive builders capture a snapshot, run a quality check
+against open findings, and accept an optional `guidance` block (posture, skills,
+deviations). Backfill existing editions with
+`PYTHONPATH=api/src python3 -m book_studio.quality sync`. Import an existing
+`book-review-feedback/v1` export with
+`python3 -m book_studio.quality import-review < export.json`.
 
 ## Local edition review
 

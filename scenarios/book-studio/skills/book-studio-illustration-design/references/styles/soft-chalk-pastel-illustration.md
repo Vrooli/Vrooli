@@ -2,7 +2,7 @@
 
 Velvety pastel and pencil texture with quiet warm light and gentle low-contrast detail.
 
-Role: `illustration` · medium: `raster` · book types: `picture-book`, `prompt-journal`, `chapter-book`, `early-reader` · image-tools preset: `book_art_illustration`
+Role: `illustration` · medium: `raster` · book types: `picture-book`, `prompt-journal`, `chapter-book`, `early-reader`, `illustrated-nonfiction` · image-tools preset: `book_art_illustration`
 
 ## Project aesthetic references
 - `surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting` (from `templates/design/aesthetics`)

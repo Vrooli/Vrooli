@@ -99,9 +99,9 @@ This file is generated from `packages/book-interiors/templates`. Query the live 
 ### type chassis
 - **body_face_class**: light geometric or rounded sans (19 of 25 Book Dash); old-style serif the alternative (5 of 25)
 - **faces_per_book**: 1 — second face for one named role only: sound words, a second voice, the cover title
-- **body_size_pt**: 20 (estimate) — judge by the white around it; trade teachers say 14-18
-- **leading_ratio**: 1.4 — open to 1.6 for centred blocks of 2-4 lines
-- **measure_chars**: 32 — display block, not running text
+- **body_size_pt**: 22 (estimate) — judge by the white around it; trade teachers say 14-18
+- **leading_ratio**: 1.32 — open to 1.6 for centred blocks of 2-4 lines
+- **measure_chars**: 26 — display block, not running text
 - **alignment**: flush left ragged right on or beside art; centred for 2-6 lines on its own page
 - **justify**: never
 - **hyphenation**: off in blocks

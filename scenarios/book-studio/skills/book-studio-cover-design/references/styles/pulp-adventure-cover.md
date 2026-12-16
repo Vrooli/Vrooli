@@ -2,7 +2,7 @@
 
 Vintage pulpy poster energy: bold diagonal action, 3-colour print and halftone.
 
-Role: `cover` · medium: `raster` · book types: `novel`, `chapter-book`, `illustrated-nonfiction` · image-tools preset: `book_art_cover`
+Role: `cover` · medium: `raster` · book types: `novel`, `chapter-book`, `illustrated-nonfiction`, `comic-graphic-novel`, `manga` · image-tools preset: `book_art_cover`
 
 ## Project aesthetic references
 - `reference-seeds#reference-seeds-1950s-fortune-covers` (from `templates/design/aesthetics`)
@@ -12,17 +12,41 @@ Role: `cover` · medium: `raster` · book types: `novel`, `chapter-book`, `illus
 ## Prompt template
 
 ```text
-Vintage pulp adventure cover art for a story about {subject}. Dramatic poster composition with bold diagonal movement, limited three-colour print palette, hand-painted pulp illustration energy, halftone and newsprint grain, one heroic focal scene, strong light/shadow shapes and generous title zones. {palette} {composition} {surface} No lettering, badges, prices or text-like marks.
+Vintage pulp adventure illustration for a story about {subject}. Dramatic graphic composition with bold diagonal movement, limited three-colour print palette, hand-painted pulp illustration energy, halftone and newsprint grain, one heroic focal scene, strong light/shadow shapes and generous calm open areas. {palette} {composition} {surface} No lettering, badges, prices or text-like marks.
 ```
 
-Cover instruction: Prioritize dramatic staging and a strong central silhouette; keep a calm top or bottom band for live title type rather than painting words in.
+Cover instruction: Prioritize dramatic staging and a strong central silhouette; keep a calm top or bottom band for open calm space rather than painting words in. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.
 
 Negative: modern movie poster photorealistic collage, glossy 3d, excessive tiny detail, neon cyberpunk, typography, letters, numbers, logo, watermark, signature, border
+
+## Cover typography and finishing
+
+```json
+{
+  "typography": {
+    "display_font": "literata",
+    "body_font": "literata",
+    "title_layout": "band",
+    "title_zone": "top",
+    "title_scale": 0.8,
+    "title_weight": 700,
+    "title_tracking": "-0.01em",
+    "title_line_height": 0.97,
+    "title_case": "uppercase",
+    "subtitle_style": "serif-italic",
+    "author_style": "byline",
+    "accent_rule": false
+  },
+  "image_effects": [
+    "paper-grain"
+  ]
+}
+```
 
 ## Configurable form (fix with `--set`, leave the rest to seeded RNG)
 
 - **palette** (default `teal-orange-pulp`, randomize `true`): `teal-orange-pulp` = deep teal, burnt orange and cream paper | `crimson-ochre` = crimson, ochre yellow and black | `violet-lime` = violet, acid lime and warm cream
-- **composition** (default `diagonal-action`, randomize `true`): `diagonal-action` = a bold diagonal action scene with a large title band above | `towering-landscape` = a towering landscape/object with a small figure for scale | `mystery-figure` = a mysterious silhouette or vehicle in a dramatic light field
+- **composition** (default `diagonal-action`, randomize `true`): `diagonal-action` = a bold diagonal action scene with a large calm band above | `towering-landscape` = a towering landscape/object with a small figure for scale | `mystery-figure` = a mysterious silhouette or vehicle in a dramatic light field
 - **surface** (default `newsprint-pulp`, randomize `true`): `newsprint-pulp` = yellowed newsprint grain and faded ink | `halftone-poster` = bold halftone dots and limited-ink print texture | `painted-pulp` = loose painted pulp gouache with paper grain
 
 ## Routes

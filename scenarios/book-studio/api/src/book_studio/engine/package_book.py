@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
+from project_defaults import project_author
 import tempfile
 import time
 import xml.etree.ElementTree as ET
@@ -381,7 +382,7 @@ def apply_epub_paragraphs(root: ET.Element, chapters: list[dict], form_anchors: 
             link.text = part["text"]
 
 
-def make_epub(html_document: str, *, title: str, language: str, chapters: list[dict], identity: str, destination: Path, figure_assets: list[dict] | None = None, cover_asset: Path | None = None, cover_alt: str = "", cover_page_in_spine: bool = True, scalable_form_labels: bool = False, scalable_prompt_labels: bool = False) -> dict:
+def make_epub(html_document: str, *, title: str, language: str, chapters: list[dict], identity: str, destination: Path, author: str | None = None, figure_assets: list[dict] | None = None, cover_asset: Path | None = None, cover_alt: str = "", cover_page_in_spine: bool = True, scalable_form_labels: bool = False, scalable_prompt_labels: bool = False) -> dict:
     """Write a deterministic EPUB 3 package from the same HTML used by preview/PDF."""
     if language.strip().casefold() == "english":
         language = "en"
@@ -469,9 +470,14 @@ def make_epub(html_document: str, *, title: str, language: str, chapters: list[d
     ET.SubElement(metadata, f"{{{dc_ns}}}identifier", {"id": "book-id"}).text = f"urn:sha256:{identity}"
     ET.SubElement(metadata, f"{{{dc_ns}}}title").text = title
     ET.SubElement(metadata, f"{{{dc_ns}}}language").text = language
+    ET.SubElement(metadata, f"{{{dc_ns}}}creator").text = project_author(author)
     ET.SubElement(metadata, f"{{{package_ns}}}meta", {"property": "dcterms:modified"}).text = "2026-11-23T00:00:00Z"
     manifest = ET.SubElement(package, f"{{{package_ns}}}manifest")
-    ET.SubElement(manifest, f"{{{package_ns}}}item", {"id": "book", "href": "text/book.xhtml", "media-type": "application/xhtml+xml"})
+    book_properties = {"id": "book", "href": "text/book.xhtml", "media-type": "application/xhtml+xml"}
+    xhtml_text = xhtml.decode("utf-8", errors="ignore") if isinstance(xhtml, (bytes, bytearray)) else str(xhtml)
+    if "<svg" in xhtml_text:
+        book_properties["properties"] = "svg"
+    ET.SubElement(manifest, f"{{{package_ns}}}item", book_properties)
     cover_xml = None
     cover_epub_name = None
     if cover_asset:
@@ -613,7 +619,7 @@ def _template_asset_paths(compiled: dict) -> list[str]:
 
 def make_template_epub(html_document: str, *, title: str, language: str, identity: str,
                        destination: Path, asset_paths: list[str], cover_asset: Path | None = None,
-                       cover_alt: str = "") -> dict:
+                       cover_alt: str = "", author: str | None = None) -> dict:
     """Write a valid deterministic EPUB 3 from the template renderer's HTML."""
     if language.strip().casefold() == "english":
         language = "en"
@@ -653,9 +659,14 @@ def make_template_epub(html_document: str, *, title: str, language: str, identit
     ET.SubElement(metadata, f"{{{dc_ns}}}identifier", {"id": "book-id"}).text = f"urn:sha256:{identity}"
     ET.SubElement(metadata, f"{{{dc_ns}}}title").text = title
     ET.SubElement(metadata, f"{{{dc_ns}}}language").text = language
+    ET.SubElement(metadata, f"{{{dc_ns}}}creator").text = project_author(author)
     ET.SubElement(metadata, f"{{{package_ns}}}meta", {"property": "dcterms:modified"}).text = "2026-12-15T00:00:00Z"
     manifest = ET.SubElement(package, f"{{{package_ns}}}manifest")
-    ET.SubElement(manifest, f"{{{package_ns}}}item", {"id": "book", "href": "text/book.xhtml", "media-type": "application/xhtml+xml"})
+    book_properties = {"id": "book", "href": "text/book.xhtml", "media-type": "application/xhtml+xml"}
+    xhtml_text = xhtml.decode("utf-8", errors="ignore") if isinstance(xhtml, (bytes, bytearray)) else str(xhtml)
+    if "<svg" in xhtml_text:
+        book_properties["properties"] = "svg"
+    ET.SubElement(manifest, f"{{{package_ns}}}item", book_properties)
     ET.SubElement(manifest, f"{{{package_ns}}}item", {"id": "nav", "href": "nav.xhtml", "media-type": "application/xhtml+xml", "properties": "nav"})
     cover_epub_name = None
     cover_xml = None
@@ -783,8 +794,6 @@ def package_template_book(args, source_path: Path, data: dict, *, stdout=None, s
                 "composition_checks": composition,
                 "pages": compiled["page_count"],
             }
-            if args.epubcheck:
-                raise ValueError("template EPUB conformance is not wired to EPUBCheck yet")
             files.append("interior.pdf")
         if args.epub:
             identity = hashlib.sha256((digest(source_path) + args.format).encode("ascii")).hexdigest()
@@ -792,8 +801,14 @@ def package_template_book(args, source_path: Path, data: dict, *, stdout=None, s
             epub_receipt = make_template_epub(
                 document, title=compiled["title"], language=compiled["language"], identity=identity,
                 destination=staging / "interior.epub", asset_paths=assets, cover_asset=cover_asset, cover_alt=cover_alt,
+                author=compiled.get("author"),
             )
             files.append("interior.epub")
+            if args.epubcheck:
+                report = staging / "epubcheck.txt"
+                epub_receipt["conformance"] = verify_epub_conformance(staging / "interior.epub", args.epubcheck, report)
+                epub_receipt["conformance"]["report"] = "epubcheck.txt"
+                files.append("epubcheck.txt")
         for scratch_name in (".cache", ".font-cache", ".chrome-profile", ".chrome-cache"):
             scratch_dir = staging / scratch_name
             if scratch_dir.exists():
@@ -812,8 +827,10 @@ def package_template_book(args, source_path: Path, data: dict, *, stdout=None, s
             "figures": [
                 {"id": spread["spread_id"], "path": spread["art_reference"]["path"],
                  "sha256": spread["art_reference"]["sha256"],
-                 "origin": spread["art_reference"]["origin"], "rights": spread["art_reference"]["rights"]}
-                for spread in compiled["spreads"]
+                 "origin": spread["art_reference"]["origin"], "rights": spread["art_reference"]["rights"],
+                 "alt": spread["art_reference"].get("alt"),
+                 "provenance": spread["art_reference"].get("source_style_id")}
+                for spread in compiled["spreads"] if isinstance(spread.get("art_reference"), dict)
             ],
             "toolchain": {"python": sys.version.split()[0], "builder": "template_book.py", "pdf": pdf_receipt},
             "digital": epub_receipt,
@@ -1007,7 +1024,7 @@ def main(argv: list[str] | None = None, *, stdout=None, stderr=None) -> int:
             if args.epub:
                 epub_identity = hashlib.sha256((digest(source_path) + digest(customization_path) + args.format).encode("ascii")).hexdigest()
                 cover_alt = customization["cover"].get("art_alt") or f"Cover artwork for {data['title']}"
-                epub_receipt = make_epub(rendered_html, title=data["title"], language=data["language"], chapters=data["chapters"], identity=epub_identity, destination=staging / "interior.epub", figure_assets=figure_assets, cover_asset=cover_asset_path, cover_alt=cover_alt, cover_page_in_spine=not args.epub_chapters, scalable_form_labels=args.epub_scalable_form_labels, scalable_prompt_labels=args.epub_scalable_prompt_labels)
+                epub_receipt = make_epub(rendered_html, title=data["title"], language=data["language"], chapters=data["chapters"], identity=epub_identity, destination=staging / "interior.epub", author=data.get("author"), figure_assets=figure_assets, cover_asset=cover_asset_path, cover_alt=cover_alt, cover_page_in_spine=not args.epub_chapters, scalable_form_labels=args.epub_scalable_form_labels, scalable_prompt_labels=args.epub_scalable_prompt_labels)
                 if args.epub_chapters:
                     from tools.split_epub_chapters import split
 

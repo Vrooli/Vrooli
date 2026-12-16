@@ -1,0 +1,16 @@
+{
+  "id": "script-explainer-wpm-band",
+  "title": "Explainer pacing sits in the spoken band",
+  "domain": "script",
+  "detector": "scriptExplainerWpmBandCheck",
+  "severity": "warning",
+  "threshold": {
+    "minWpm": 135,
+    "maxWpm": 155
+  },
+  "description": "Explainer scripts land around 135-155 words per minute; short-form has its own 190-230 band in audio/voice.json.",
+  "fix": "Trim or expand the script, or adjust the target runtime.",
+  "evidenceGrade": "ship",
+  "source": "video-production-craft/lists/04-voice-direction.md#wpm-explainer-band",
+  "calibration": "script-explainer-wpm-band.json"
+}

@@ -2,7 +2,7 @@
 
 Loose ink line with transparent watercolor washes, wet edges and airy paper.
 
-Role: `illustration` · medium: `raster` · book types: `picture-book`, `early-reader`, `chapter-book`, `illustrated-nonfiction` · image-tools preset: `book_art_illustration`
+Role: `illustration` · medium: `raster` · book types: `picture-book`, `early-reader`, `chapter-book`, `illustrated-nonfiction`, `prompt-journal`, `activity-workbook` · image-tools preset: `book_art_illustration`
 
 ## Project aesthetic references
 - `mood-print-looks#mood-print-looks-botanical-general` (from `templates/design/aesthetics`)

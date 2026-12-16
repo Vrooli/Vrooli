@@ -16,6 +16,7 @@ import html
 import json
 import math
 from pathlib import Path
+import re
 import sys
 from typing import Any
 
@@ -28,6 +29,7 @@ if str(ENGINE) not in sys.path:
 import book_interiors
 from layout import TEMPLATE_PATH
 from platforms import inside_gutter
+from project_defaults import project_author, project_defaults
 
 PAGE_GEOMETRY_FILE = ENGINE / "layout" / "book_type_pages.json"
 INK_DARK = (23, 33, 43)
@@ -255,6 +257,209 @@ def _template_page_type_ids(template: dict[str, Any]) -> set[str]:
     return {row.get("id") for row in template.get("page_types", []) if isinstance(row, dict) and isinstance(row.get("id"), str)}
 
 
+STRUCTURED_MODE = "structured-spread"
+BLOCK_KINDS = {"heading", "paragraph", "bullets", "numbers", "checklist", "lines", "box", "callout", "quote", "table", "rule", "diagram"}
+
+
+def _validate_text_field(value: object, label: str, *, optional: bool = False) -> str:
+    if value is None and optional:
+        return ""
+    if not isinstance(value, str) or not value.strip():
+        fail(f"template_book_block_invalid: {label} must be a non-empty string")
+    return value.strip()
+
+
+def _validate_string_list(value: object, label: str, *, required: bool = True) -> list[str]:
+    if value is None and not required:
+        return []
+    if not isinstance(value, list) or (required and not value):
+        fail(f"template_book_block_invalid: {label} must be a non-empty array")
+    items = []
+    for index, item in enumerate(value, start=1):
+        if not isinstance(item, str) or not item.strip():
+            fail(f"template_book_block_invalid: {label}[{index}] must be a non-empty string")
+        items.append(item.strip())
+    return items
+
+
+def _validate_block(block: object, label: str) -> dict[str, Any]:
+    if not isinstance(block, dict):
+        fail(f"template_book_block_invalid: {label} must be an object")
+    kind = block.get("kind")
+    if kind not in BLOCK_KINDS:
+        fail(f"template_book_block_unknown: {label}.kind must be one of {sorted(BLOCK_KINDS)}")
+    if kind in {"heading", "paragraph"}:
+        reserved = {"kind", "text", "level"}
+        level = block.get("level", 2)
+        if kind == "heading" and (not isinstance(level, int) or isinstance(level, bool) or level not in {1, 2, 3}):
+            fail(f"template_book_block_invalid: {label}.level must be 1, 2 or 3")
+        unknown = set(block) - reserved
+        if unknown:
+            fail(f"template_book_block_invalid: {label} has unsupported fields {sorted(unknown)}")
+        out = {"kind": kind, "text": _validate_text_field(block.get("text"), f"{label}.text")}
+        if kind == "heading":
+            out["level"] = level
+        return out
+    if kind in {"bullets", "numbers", "checklist"}:
+        unknown = set(block) - {"kind", "items", "title"}
+        if unknown:
+            fail(f"template_book_block_invalid: {label} has unsupported fields {sorted(unknown)}")
+        out = {"kind": kind, "items": _validate_string_list(block.get("items"), f"{label}.items")}
+        if block.get("title") is not None:
+            out["title"] = _validate_text_field(block.get("title"), f"{label}.title", optional=True)
+        return out
+    if kind == "lines":
+        unknown = set(block) - {"kind", "count", "label", "title"}
+        if unknown:
+            fail(f"template_book_block_invalid: {label} has unsupported fields {sorted(unknown)}")
+        count = block.get("count", 8)
+        if not isinstance(count, int) or isinstance(count, bool) or not 1 <= count <= 40:
+            fail(f"template_book_block_invalid: {label}.count must be an integer 1..40")
+        out = {"kind": kind, "count": count}
+        label_value = block.get("label", block.get("title"))
+        if label_value is not None:
+            out["label"] = _validate_text_field(label_value, f"{label}.label", optional=True)
+        return out
+    if kind in {"box", "callout"}:
+        allowed = {"kind", "tone", "title", "text", "items"}
+        unknown = set(block) - allowed
+        if unknown:
+            fail(f"template_book_block_invalid: {label} has unsupported fields {sorted(unknown)}")
+        tone = block.get("tone", "note")
+        if tone not in {"note", "example", "prompt", "answer", "warning", "definition"}:
+            fail(f"template_book_block_invalid: {label}.tone is unsupported")
+        out: dict[str, Any] = {"kind": kind, "tone": tone}
+        if block.get("title") is not None:
+            out["title"] = _validate_text_field(block.get("title"), f"{label}.title", optional=True)
+        if block.get("text") is not None:
+            out["text"] = _validate_text_field(block.get("text"), f"{label}.text", optional=True)
+        if block.get("items") is not None:
+            out["items"] = _validate_string_list(block.get("items"), f"{label}.items")
+        if not out.get("title") and not out.get("text") and not out.get("items"):
+            fail(f"template_book_block_invalid: {label} needs title, text or items")
+        return out
+    if kind == "quote":
+        unknown = set(block) - {"kind", "text", "attribution"}
+        if unknown:
+            fail(f"template_book_block_invalid: {label} has unsupported fields {sorted(unknown)}")
+        out = {"kind": kind, "text": _validate_text_field(block.get("text"), f"{label}.text")}
+        if block.get("attribution") is not None:
+            out["attribution"] = _validate_text_field(block.get("attribution"), f"{label}.attribution", optional=True)
+        return out
+    if kind == "table":
+        unknown = set(block) - {"kind", "title", "headers", "rows"}
+        if unknown:
+            fail(f"template_book_block_invalid: {label} has unsupported fields {sorted(unknown)}")
+        rows = block.get("rows")
+        if not isinstance(rows, list) or not rows:
+            fail(f"template_book_block_invalid: {label}.rows must be a non-empty array")
+        normalized_rows = []
+        for row_index, row in enumerate(rows, start=1):
+            normalized_rows.append(_validate_string_list(row, f"{label}.rows[{row_index}]"))
+        out = {"kind": kind, "rows": normalized_rows}
+        if block.get("title") is not None:
+            out["title"] = _validate_text_field(block.get("title"), f"{label}.title", optional=True)
+        if block.get("headers") is not None:
+            out["headers"] = _validate_string_list(block.get("headers"), f"{label}.headers")
+        return out
+    if kind == "rule":
+        unknown = set(block) - {"kind"}
+        if unknown:
+            fail(f"template_book_block_invalid: {label} has unsupported fields {sorted(unknown)}")
+        return {"kind": "rule"}
+    if kind == "diagram":
+        # Technical books may carry programmatic SVG diagrams with live type and
+        # sourced captions. They are data figures, never AI-generated illustration.
+        unknown = set(block) - {"kind", "svg", "caption", "source", "title"}
+        if unknown:
+            fail(f"template_book_block_invalid: {label} has unsupported fields {sorted(unknown)}")
+        svg = block.get("svg")
+        if not isinstance(svg, str) or not svg.lstrip().startswith("<svg") or "</svg>" not in svg:
+            fail(f"template_book_block_invalid: {label}.svg must be an inline SVG document")
+        lowered = svg.lower()
+        if any(token in lowered for token in ("<script", "<foreignobject", "javascript:")):
+            fail(f"template_book_block_invalid: {label}.svg contains unsupported active content")
+        if re.search(r"(?:href|src)\s*=\s*[\"']\s*(?:https?:)?//|url\(\s*['\"]?https?://", lowered) or "xlink:href" in lowered:
+            fail(f"template_book_block_invalid: {label}.svg contains external references")
+        if re.search(r"\son[a-z]+\s*=", svg, re.I):
+            fail(f"template_book_block_invalid: {label}.svg must not contain inline event handlers")
+        if 'role="img"' not in svg or 'aria-label="' not in svg:
+            fail(f"template_book_block_invalid: {label}.svg needs role=img and aria-label")
+        out = {
+            "kind": "diagram",
+            "svg": svg,
+            "caption": _validate_text_field(block.get("caption"), f"{label}.caption"),
+        }
+        if block.get("source") is not None:
+            out["source"] = _validate_text_field(block.get("source"), f"{label}.source", optional=True)
+        if block.get("title") is not None:
+            out["title"] = _validate_text_field(block.get("title"), f"{label}.title", optional=True)
+        return out
+    fail(f"template_book_block_unknown: {label}.kind={kind!r}")
+    return {}
+
+
+def _validate_page_content(page: object, label: str) -> dict[str, Any]:
+    if not isinstance(page, dict):
+        fail(f"template_book_page_content_invalid: {label} must be an object")
+    unknown = set(page) - {"heading", "running_head", "folio", "blocks", "copy"}
+    if unknown:
+        fail(f"template_book_page_content_invalid: {label} has unsupported fields {sorted(unknown)}")
+    out: dict[str, Any] = {}
+    if page.get("heading") is not None:
+        out["heading"] = _validate_text_field(page.get("heading"), f"{label}.heading", optional=True)
+    if page.get("running_head") is not None:
+        out["running_head"] = _validate_text_field(page.get("running_head"), f"{label}.running_head", optional=True)
+    if page.get("folio") is not None:
+        if not isinstance(page.get("folio"), str):
+            fail(f"template_book_page_content_invalid: {label}.folio must be a string")
+        out["folio"] = page["folio"].strip()
+    blocks = page.get("blocks")
+    if blocks is not None:
+        if not isinstance(blocks, list):
+            fail(f"template_book_page_content_invalid: {label}.blocks must be an array")
+        out["blocks"] = [_validate_block(block, f"{label}.blocks[{index}]") for index, block in enumerate(blocks, start=1)]
+    elif page.get("copy") is not None:
+        text = _validate_text_field(page.get("copy"), f"{label}.copy", optional=True)
+        paragraphs = [part.strip() for part in text.split("\n\n") if part.strip()]
+        out["blocks"] = [{"kind": "paragraph", "text": paragraph} for paragraph in paragraphs]
+    else:
+        out["blocks"] = []
+    return out
+
+
+def _block_word_count(block: dict[str, Any]) -> int:
+    words = 0
+    if isinstance(block.get("title"), str):
+        words += len(block["title"].split())
+    if isinstance(block.get("text"), str):
+        words += len(block["text"].split())
+    if isinstance(block.get("label"), str):
+        words += len(block["label"].split())
+    if isinstance(block.get("attribution"), str):
+        words += len(block["attribution"].split())
+    if isinstance(block.get("caption"), str):
+        words += len(block["caption"].split())
+    if isinstance(block.get("source"), str):
+        words += len(block["source"].split())
+    for item in block.get("items") or []:
+        words += len(item.split())
+    for header in block.get("headers") or []:
+        words += len(header.split())
+    for row in block.get("rows") or []:
+        for cell in row:
+            words += len(cell.split())
+    return words
+
+
+def _page_word_count(page: dict[str, Any]) -> int:
+    words = len((page.get("heading") or "").split())
+    words += len((page.get("running_head") or "").split())
+    for block in page.get("blocks") or []:
+        words += _block_word_count(block)
+    return words
+
+
 def compile_template_book(source: object, geometry: dict[str, Any] | None = None,
                           template_doc: dict[str, Any] | None = None) -> dict[str, Any]:
     """Validate a template-driven source and resolve every spread and zone."""
@@ -332,27 +537,73 @@ def compile_template_book(source: object, geometry: dict[str, Any] | None = None
         used_types.add(page_type)
         spec = page_geometry[page_type]
         mode = spec.get("mode")
-        if mode not in {"spread-art", "art-page", "spot-white", "disc", "panel-grid"}:
+        if mode not in {"spread-art", "art-page", "spot-white", "disc", "panel-grid", STRUCTURED_MODE}:
             fail(f"template_book_page_geometry_invalid: {page_type} has unsupported mode {mode!r}")
         wordless = spec.get("wordless") is True
+        structured = mode == STRUCTURED_MODE
+        inline_art = spec.get("inline_art")
+        if inline_art is not None:
+            if not isinstance(inline_art, dict) or set(inline_art) - {"page", "position", "height_fraction"}:
+                fail(f"template_book_page_geometry_invalid: {page_type}.inline_art has unsupported fields")
+            if inline_art.get("page") not in {"left", "right"}:
+                fail(f"template_book_page_geometry_invalid: {page_type}.inline_art.page must be left or right")
+            if inline_art.get("position", "top") not in {"top", "bottom"}:
+                fail(f"template_book_page_geometry_invalid: {page_type}.inline_art.position must be top or bottom")
+            fraction = inline_art.get("height_fraction")
+            if isinstance(fraction, bool) or not isinstance(fraction, (int, float)) or not 0 < fraction < 0.8:
+                fail(f"template_book_page_geometry_invalid: {page_type}.inline_art.height_fraction must be between 0 and 0.8")
         copy = spread.get("copy", "")
         if not isinstance(copy, str):
             fail(f"template_book_copy_invalid: {label}.copy must be a string")
-        if wordless and copy.strip():
-            fail(f"template_book_copy_invalid: wordless page type {page_type} cannot carry text")
-        if not wordless and not copy.strip():
-            fail(f"template_book_copy_invalid: {label}.copy is required for {page_type}")
-        total_words += len(copy.split())
+        pages: dict[str, Any] | None = None
+        if structured:
+            if wordless:
+                fail(f"template_book_page_geometry_invalid: {page_type} structured mode cannot be wordless")
+            raw_pages = spread.get("pages")
+            if raw_pages is not None:
+                if not isinstance(raw_pages, dict) or set(raw_pages) - {"left", "right"}:
+                    fail(f"template_book_page_content_invalid: {label}.pages must contain left and/or right")
+                pages = {side: _validate_page_content(raw_pages.get(side), f"{label}.pages.{side}") if raw_pages.get(side) is not None else {"blocks": []} for side in ("left", "right")}
+            else:
+                pages = {"left": {"blocks": []}, "right": {"blocks": []}}
+                if copy.strip():
+                    target = spec.get("text_page", "left")
+                    target_blocks = [{"kind": "paragraph", "text": paragraph.strip()} for paragraph in copy.split("\n\n") if paragraph.strip()]
+                    pages[target] = {"blocks": target_blocks}
+            if not any(page.get("heading") or page.get("blocks") for page in pages.values()):
+                fail(f"template_book_page_content_missing: {label} needs pages content or copy")
+            limit = spec.get("max_words_per_page", template_geom.get("default_max_words_per_page"))
+            page_words = {}
+            for side, page in pages.items():
+                words = _page_word_count(page)
+                if isinstance(limit, int) and words > limit:
+                    fail(f"template_book_page_word_limit_exceeded: {label}.{side} has {words} words over {limit}")
+                page_words[side] = words
+            total_words += sum(page_words.values())
+            copy = ""
+        else:
+            if wordless and copy.strip():
+                fail(f"template_book_copy_invalid: wordless page type {page_type} cannot carry text")
+            if not wordless and not copy.strip():
+                fail(f"template_book_copy_invalid: {label}.copy is required for {page_type}")
+            total_words += len(copy.split())
         art = None
-        if mode != "panel-grid" or True:
-            if spread.get("art_reference") is None:
+        art_required = spec.get("art_required", not structured)
+        raw_art = spread.get("art_reference")
+        if raw_art is None:
+            if art_required:
                 fail(f"template_book_art_reference_missing: {label} needs art_reference")
-            art = validate_art_reference(spread.get("art_reference"), f"{label}.art_reference")
+        else:
+            art = validate_art_reference(raw_art, f"{label}.art_reference")
+            if structured and inline_art is None:
+                fail(f"template_book_geometry_invalid: {page_type} has art_reference but no inline_art geometry")
         zones = spec.get("zones", {}) or {}
         zone_choice = spread.get("zone_choice")
         contrast = None
         zone_rect = None
-        if not wordless:
+        side = None
+        local = None
+        if not structured and not wordless:
             if zone_choice is None and len(zones) == 1:
                 zone_choice = next(iter(zones))
             if not isinstance(zone_choice, str) or zone_choice not in zones:
@@ -395,16 +646,20 @@ def compile_template_book(source: object, geometry: dict[str, Any] | None = None
             "spread_id": spread_id,
             "page_type": page_type,
             "mode": mode,
+            "structured": structured,
+            "layout": spec.get("layout") if structured else None,
+            "pages": pages,
+            "inline_art": inline_art if structured else None,
             "wordless": wordless,
             "copy": copy,
             "art_reference": art,
             "zone_choice": zone_choice,
             "zone": zone_rect,
-            "zone_side": side if not wordless else None,
-            "zone_local": local if not wordless else None,
+            "zone_side": side if not wordless and not structured else None,
+            "zone_local": local if not wordless and not structured else None,
             "contrast": contrast,
-            "container": spec.get("text_container") or (contrast or {}).get("container"),
-            "art_area_fraction": spec.get("art_area_fraction", 1.0),
+            "container": None if structured else spec.get("text_container") or (contrast or {}).get("container"),
+            "art_area_fraction": spec.get("art_area_fraction", 0.0 if structured else 1.0),
         })
     minimum_types = template_geom.get("minimum_distinct_page_types", 1)
     if len(used_types) < minimum_types:
@@ -425,6 +680,9 @@ def compile_template_book(source: object, geometry: dict[str, Any] | None = None
         "template_id": template_id,
         "title": source["title"],
         "subtitle": source["subtitle"],
+        "author": source.get("author") or project_author(),
+        "publisher": source.get("publisher") or project_defaults().get("publisher") or project_author(),
+        "copyright_year": source.get("copyright_year") or project_defaults().get("copyright_year"),
         "reader_promise": source["reader_promise"],
         "language": source["language"],
         "trim": {"width_in": float(trim["width"]), "height_in": float(trim["height"]), "bleed_in": template_geom.get("bleed_in", 0.125)},
@@ -437,12 +695,47 @@ def compile_template_book(source: object, geometry: dict[str, Any] | None = None
         "spreads": resolved,
         "front_matter": source.get("front_matter", []),
         "back_matter": source.get("back_matter", []),
+        "design": source.get("design", {}) if isinstance(source.get("design"), dict) else {},
+        "copyright": source.get("copyright", ""),
         "provenance": source.get("provenance", {}),
     }
 
 
 def _esc(value: object) -> str:
     return html.escape(str(value), quote=True)
+
+
+def _css_rgba(value: str, alpha: float) -> str:
+    try:
+        raw = value.lstrip("#")
+        if len(raw) == 3:
+            raw = "".join(ch * 2 for ch in raw)
+        red, green, blue = (int(raw[i:i + 2], 16) for i in (0, 2, 4))
+        return f"rgba({red},{green},{blue},{alpha})"
+    except (ValueError, IndexError):
+        return f"rgba(184,75,49,{alpha})"
+
+
+DESIGN_FONTS = ENGINE.parents[5] / "packages" / "design-fonts"
+
+
+def _load_design_font(font_id: str) -> dict[str, Any] | None:
+    manifest_path = DESIGN_FONTS / "fonts" / "manifest.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    row = next((item for item in manifest.get("fonts", []) if item.get("id") == font_id), None)
+    if not row:
+        return None
+    try:
+        license_text = (DESIGN_FONTS / row["license_file"]).read_text(encoding="utf-8").strip()
+        data = (DESIGN_FONTS / row["file"]).read_bytes()
+    except (KeyError, OSError):
+        return None
+    if not license_text or hashlib.sha256(data).hexdigest() != row.get("sha256"):
+        return None
+    return {**row, "bytes": data, "license_text": license_text}
 
 
 def _embedded_font_css(fonts: dict[str, dict]) -> str:
@@ -520,6 +813,113 @@ def _single_page_art_html(art: dict[str, Any], spec: dict[str, Any], trim: dict[
     return f'<div class="art" style="background-image:url({src});background-size:100% 100%;background-position:center;background-repeat:no-repeat;"></div>'
 
 
+
+def _render_block_list(blocks: list[dict[str, Any]]) -> str:
+    parts: list[str] = []
+    for block in blocks:
+        kind = block["kind"]
+        if kind == "heading":
+            level = int(block.get("level", 2))
+            parts.append(f'<h{level} class="block-heading block-heading-{level}">{_esc(block["text"])}</h{level}>')
+        elif kind == "paragraph":
+            parts.append(f'<p class="block-paragraph">{_esc(block["text"])}</p>')
+        elif kind in {"bullets", "numbers", "checklist"}:
+            title = ""
+            if block.get("title"):
+                title = f'<div class="block-label">{_esc(block["title"])}</div>'
+            if kind == "checklist":
+                items = "".join(f'<li><span class="checkbox" aria-hidden="true"></span><span>{_esc(item)}</span></li>' for item in block["items"])
+                parts.append(f'{title}<ul class="checklist">{items}</ul>')
+            else:
+                tag = "ol" if kind == "numbers" else "ul"
+                items = "".join(f"<li>{_esc(item)}</li>" for item in block["items"])
+                parts.append(f'{title}<{tag} class="block-list">{items}</{tag}>')
+        elif kind == "lines":
+            label = f'<div class="block-label">{_esc(block["label"])}</div>' if block.get("label") else ""
+            lines = "".join('<div class="writing-line"></div>' for _ in range(block["count"]))
+            parts.append(f'<div class="writing-lines">{label}{lines}</div>')
+        elif kind in {"box", "callout"}:
+            tone = block.get("tone", "note")
+            title = f'<h4 class="block-box-title">{_esc(block["title"])}</h4>' if block.get("title") else ""
+            text = f'<p class="block-box-text">{_esc(block["text"])}</p>' if block.get("text") else ""
+            items = ""
+            if block.get("items"):
+                items = '<ul class="block-list">' + "".join(f"<li>{_esc(item)}</li>" for item in block["items"]) + "</ul>"
+            parts.append(f'<div class="block-box box-{tone}">{title}{text}{items}</div>')
+        elif kind == "quote":
+            attribution = f'<cite>{_esc(block["attribution"])}</cite>' if block.get("attribution") else ""
+            parts.append(f'<blockquote class="block-quote"><p>{_esc(block["text"])}</p>{attribution}</blockquote>')
+        elif kind == "table":
+            title = f'<div class="block-label">{_esc(block["title"])}</div>' if block.get("title") else ""
+            head = ""
+            if block.get("headers"):
+                head = "<thead><tr>" + "".join(f"<th>{_esc(cell)}</th>" for cell in block["headers"]) + "</tr></thead>"
+            body = "<tbody>" + "".join("<tr>" + "".join(f"<td>{_esc(cell)}</td>" for cell in row) + "</tr>" for row in block["rows"]) + "</tbody>"
+            parts.append(f'{title}<table class="block-table">{head}{body}</table>')
+        elif kind == "rule":
+            parts.append('<hr class="block-rule" />')
+        elif kind == "diagram":
+            title = f'<div class="block-label">{_esc(block["title"])}</div>' if block.get("title") else ""
+            source = f' <span class="diagram-source">Source: {_esc(block["source"])}</span>' if block.get("source") else ""
+            parts.append(
+                f'<figure class="block-diagram">{title}{block["svg"]}'
+                f'<figcaption>{_esc(block["caption"])}{source}</figcaption></figure>'
+            )
+    return "".join(parts)
+
+
+def _structured_page_html(*, spread: dict[str, Any], page_side: str, spec: dict[str, Any],
+                          template_geom: dict[str, Any], trim: dict[str, float], page_number: int,
+                          art: dict[str, Any] | None, book_title: str = "") -> str:
+    content = (spread.get("pages") or {}).get(page_side) or {"blocks": []}
+    layout = spec.get("layout", "text")
+    margins = template_geom.get("margins_in") or {"top": 0.7, "bottom": 0.7, "inner": 0.75, "outer": 0.55}
+    left_margin = margins["outer"] if page_side == "left" else margins["inner"]
+    right_margin = margins["inner"] if page_side == "left" else margins["outer"]
+    inline_art = spread.get("inline_art")
+    has_inline_art = art is not None and inline_art and inline_art.get("page") == page_side
+    # Structured pages use one deliberate inline plate/diagram on the assigned
+    # page instead of a decorative cropped strip on the facing page.
+    has_detail_art = False
+    bottom_padding = float(margins["bottom"])
+    style = f"padding:{margins['top']}in {right_margin:.4f}in {bottom_padding:.4f}in {left_margin:.4f}in;"
+    if spec.get("ground"):
+        style += f"background:{_esc(spec['ground'])};"
+    art_html = ""
+    if has_inline_art:
+        height_in = float(inline_art.get("height_fraction", 0.3)) * float(trim["height"])
+        art_html = (
+            f'<figure class="inline-art" style="height:{height_in:.4f}in">'
+            f'<img src="{_esc(art["path"])}" alt="{_esc(art["alt"])}" /></figure>'
+        )
+    detail_html = ""
+    if has_detail_art:
+        crops = ["22% 42%", "76% 46%", "48% 28%", "32% 68%"]
+        crop = crops[(int(spread.get("index", 0)) + (0 if page_side == "left" else 1)) % len(crops)]
+        spot_geometry = "bottom:.30in;height:.78in;" if page_side == "left" else "bottom:.44in;height:.56in;"
+        detail_html = (f'<div class="page-detail-spot" aria-hidden="true" '
+                       f'style="background-image:url(\'{_esc(art["path"])}\');background-position:{crop};{spot_geometry}"></div>')
+    heading_html = f'<h1 class="page-heading">{_esc(content["heading"])}</h1>' if content.get("heading") else ""
+    running_html = f'<div class="running-head">{_esc(content["running_head"])}</div>' if content.get("running_head") else ""
+    blocks_html = _render_block_list(content.get("blocks") or [])
+    content_class = "page-content"
+    if spread.get("structured_columns") == 2:
+        content_class += " has-columns"
+    content_html = f'<div class="{content_class}">{heading_html}{running_html}{blocks_html}</div>'
+    folio_text = content.get("folio") or str(page_number)
+    folio_html = f'<div class="folio">{_esc(folio_text)}</div>'
+    runner_label = book_title or ""
+    runner_html = (f'<div class="page-runner" aria-hidden="true"><span>{_esc(runner_label)}</span>'
+                   f'<span class="runner-rule"></span></div>') if layout in {"novel", "workbook", "nonfiction", "chapter"} else ""
+    body = (art_html + runner_html + content_html) if (has_inline_art and inline_art.get("position") == "top") else (runner_html + content_html + art_html)
+    if detail_html:
+        body += detail_html
+    align_class = " align-center" if spec.get("align") == "center" else ""
+    page_type_class = f" page-type-{_esc(spread.get('page_type'))}" if spread.get("page_type") else ""
+    return (f'<div class="structured-page layout-{_esc(layout)}{align_class}{page_type_class} side-{_esc(page_side)}" '
+            f'style="{style}">{body}{folio_html}</div>')
+
+
 def render_template_book_html(source: object, geometry: dict[str, Any] | None = None,
                               template_doc: dict[str, Any] | None = None) -> tuple[str, dict[str, Any]]:
     """Render a compiled template plan to one self-contained HTML document."""
@@ -533,18 +933,30 @@ def render_template_book_html(source: object, geometry: dict[str, Any] | None = 
     reading_level = book_interiors.reading_level_for(template_id)
     from build_interior import resolve_type_preset
     preset, fonts = resolve_type_preset(reading_level)
+    design = compiled.get("design") or {}
+    theme = str(design.get("theme") or "")
+    if template_id == "picture-book" or theme == "natural-history-atlas":
+        literata = _load_design_font("literata")
+        if literata is not None:
+            fonts = {**fonts, "display": literata}
     type_values = _template_type_values(template_doc, preset)
     body_pt, leading, measure, text_align = type_values["body_pt"], type_values["leading"], type_values["measure_chars"], type_values["text_align"]
-    paper = _template_value(template_doc, "grid and text placement", "text_page_ground", "#F3F3F1")
+    paper = template_geom.get("paper") or _template_value(template_doc, "grid and text placement", "text_page_ground", "#F3F3F1")
     if not isinstance(paper, str) or not paper.startswith("#"):
         paper = "#F3F3F1"
-    accent = "#B84B31"
+    accent = template_geom.get("accent") or "#B84B31"
+    if isinstance(design.get("paper"), str) and design["paper"].startswith("#"):
+        paper = design["paper"]
+    if isinstance(design.get("accent"), str) and design["accent"].startswith("#"):
+        accent = design["accent"]
     css = f"""
 @page {{ size: {trim['width']}in {trim['height']}in; margin: 0; }}
-* {{ box-sizing: border-box; }}
+* {{ box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
+*, *::before, *::after {{ -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
 html, body {{ margin: 0; padding: 0; }}
-body {{ font-family: var(--book-body-font); color: #17212b; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
+body {{ font-family: var(--book-body-font); color: #17212b; }}
 .sheet {{ position: relative; width: {trim['width']}in; height: {trim['height']}in; overflow: hidden; break-after: page; page-break-after: always; background: {paper}; }}
+.half-title, .title-page, .matter-page, .closing-page, .plate-verso {{ position: absolute; inset: 0; }}
 .sheet:last-child {{ break-after: auto; page-break-after: auto; }}
 .art {{ position: absolute; inset: 0; background-repeat: no-repeat; }}
 .spot-art {{ position: absolute; overflow: hidden; -webkit-mask-image: radial-gradient(ellipse at center, black 46%, transparent 76%); mask-image: radial-gradient(ellipse at center, black 46%, transparent 76%); }}
@@ -559,28 +971,297 @@ body {{ font-family: var(--book-body-font); color: #17212b; -webkit-print-color-
 .panel-grid .panel:nth-child(3) img {{ left: 0; top: -100%; }}
 .panel-grid .panel:nth-child(4) img {{ left: -100%; top: -100%; }}
 .zone {{ position: absolute; display: flex; flex-direction: column; justify-content: center; }}
-.zone .text-block {{ font-size: {body_pt}pt; line-height: {leading}; text-align: {text_align}; max-width: {measure}ch; color: #17212b; hyphens: none; overflow-wrap: normal; }}
-.zone.ink-light .text-block {{ color: #fff8e8; }}
-.zone.wash .text-block {{ background: rgba(243,243,241,{WASH_OPACITY}); padding: .22in; border-radius: .04in; }}
-.zone.circle-wash .text-block {{ background: rgba(255,255,255,.94); border-radius: 50%; padding: 14%; display: flex; align-items: center; justify-content: center; }}
-.face-paper .zone .text-block {{ margin: 0 auto; }}
-.title-page {{ display: flex; flex-direction: column; justify-content: center; padding: 1.1in; background: {paper}; }}
-.title-page .title {{ font-family: var(--book-display-font); font-size: 42pt; line-height: 1.02; letter-spacing: -.02em; margin: 0 0 .22in; }}
-.title-page .subtitle {{ font-size: 17pt; line-height: 1.35; margin: 0 0 .3in; color: #3d4b55; }}
-.title-page .promise {{ font-size: 12pt; line-height: 1.45; max-width: 4.2in; font-style: italic; color: #3d4b55; }}
+.zone .text-block {{ font-size: {body_pt}pt; line-height: {leading}; text-align: {text_align}; max-width: 100%; width: 100%; color: #17212b; hyphens: none; overflow-wrap: normal; background: #fff8e8; padding: .16in .20in; border-radius: .16in; }}
+.zone.ink-light .text-block {{ color: #17212b; }}
+.zone.zone-landmark .text-block {{ font-family: var(--book-display-font); font-size: 31pt; line-height: 1.02; letter-spacing: -.025em; font-weight: 700; text-align: left; max-width: none; }}
+.zone.zone-lead .text-block {{ font-size: 15pt; line-height: 1.42; text-align: left; }}
+.zone.wash .text-block {{ background: #fff4df; padding: .18in .22in; border-radius: .20in; }}
+.zone.circle-wash .text-block {{ background: #fff8e8; border-radius: 50%; padding: 14%; display: flex; align-items: center; justify-content: center; border: .025in solid var(--book-accent); }}
+.face-paper {{ position: absolute; inset: 0; background: linear-gradient(160deg, {paper} 0%, #fffaf0 100%); }}
+.face-paper::before {{ content: ""; position: absolute; inset: .34in; border: .025in solid var(--book-accent); border-radius: .22in; opacity: .45; }}
+.face-paper::after {{ content: ""; position: absolute; left: .55in; right: .55in; top: .44in; height: .035in; background: var(--book-accent); opacity: .4; }}
+.face-paper .zone {{ z-index: 1; }}
+.face-paper .zone .text-block {{ margin: 0 auto; font-family: var(--book-display-font); font-size: {body_pt * 1.04:.1f}pt; font-weight: 600; background: transparent; box-shadow: none; padding: 0; border-top: 0; max-width: none; color: #19302c; }}
+.title-page {{ display: flex; flex-direction: column; justify-content: center; padding: 1.0in; background: linear-gradient(160deg, {paper} 0%, #fffaf0 100%); }}
+.title-page::before {{ content: ""; position: absolute; inset: .32in; border: .03in solid var(--book-accent); border-radius: .26in; opacity: .55; }}
+.title-page .title-card {{ position: relative; }}
+.title-page .title-card {{ background: #fff8e8; border-radius: .24in; padding: .45in .50in; max-width: 5.2in; border-top: .06in solid var(--book-accent); box-shadow: 0 .04in .14in rgba(23,33,43,.20); }}
+.title-page .title {{ font-family: var(--book-display-font); font-size: 40pt; line-height: 1.02; letter-spacing: -.02em; margin: 0 0 .16in; }}
+.title-page .author-line {{ font-family: var(--book-body-font); font-size: 16pt; line-height: 1.3; letter-spacing: .04em; margin: 0 0 .22in; color: #3d4b55; }}
+.title-page .subtitle {{ font-size: 17pt; line-height: 1.35; margin: 0 0 .26in; color: #3d4b55; }}
+.title-page .promise {{ font-size: 13pt; line-height: 1.45; max-width: 4.2in; font-style: italic; color: #3d4b55; }}
 .title-page .rule {{ width: .9in; height: .05in; background: {accent}; margin: 0 0 .28in; }}
-.half-title {{ display: flex; align-items: center; justify-content: center; padding: .9in; text-align: center; }}
-.half-title .title {{ font-family: var(--book-display-font); font-size: 24pt; line-height: 1.15; letter-spacing: .01em; }}
-.matter-page {{ padding: 1.0in 1.1in; display: flex; flex-direction: column; justify-content: center; }}
-.matter-page h2 {{ font-family: var(--book-display-font); font-size: 20pt; line-height: 1.2; margin: 0 0 .2in; }}
-.matter-page p {{ font-size: 11pt; line-height: 1.5; max-width: 4.4in; margin: 0 0 .14in; }}
-.colophon {{ font-size: 8.5pt; line-height: 1.45; color: #4a5862; max-width: 4.2in; }}
+.title-page .imprint {{ margin-top: .3in; font-size: 11pt; letter-spacing: .08em; text-transform: uppercase; color: #5d6970; }}
+.half-title {{ display: flex; align-items: center; justify-content: center; padding: .9in; text-align: center; background: linear-gradient(160deg, {paper} 0%, #fffaf0 100%); }}
+.half-title .title {{ font-family: var(--book-display-font); font-size: 28pt; line-height: 1.15; letter-spacing: .01em; }}
+.matter-page {{ padding: 1.0in 1.1in; display: flex; flex-direction: column; justify-content: center; background: linear-gradient(160deg, {paper} 0%, #fffaf0 100%); }}
+.matter-page h2 {{ font-family: var(--book-display-font); font-size: 26pt; line-height: 1.2; margin: 0 0 .22in; color: #19302c; }}
+.matter-page h2::after {{ content: ""; display: block; width: .8in; height: .045in; background: {accent}; margin-top: .14in; }}
+.matter-page p {{ font-size: 14pt; line-height: 1.5; max-width: 4.7in; margin: 0 0 .16in; }}
+.matter-page.intimate {{ text-align: center; align-items: center; }}
+.matter-page.intimate h2 {{ font-size: 16pt; letter-spacing: .14em; text-transform: uppercase; color: #5d6970; }}
+.matter-page.intimate h2::after {{ margin: .14in auto 0; width: .5in; }}
+.matter-page.intimate p {{ font-size: 16pt; font-style: italic; max-width: 3.9in; }}
+.matter-page .imprint {{ margin-top: .32in; font-size: 11pt; line-height: 1.5; color: #5d6970; }}
+.colophon {{ font-size: 11pt; line-height: 1.45; color: #4a5862; max-width: 4.4in; }}
 .closing-page {{ display: flex; align-items: flex-end; justify-content: center; padding: .8in; }}
 .closing-page .exit-spot {{ width: 1.15in; height: 1.15in; object-fit: contain; opacity: .92; }}
+.structured-sheet {{ background: {paper}; }}
+.structured-page {{ position: absolute; inset: 0; display: flex; flex-direction: column; font-family: var(--book-body-font); color: #17212b; overflow: hidden; }}
+.structured-page .page-content {{ flex: 1; min-height: 0; overflow: hidden; font-size: {body_pt}pt; line-height: {leading}; text-align: {text_align}; overflow-wrap: break-word; }}
+.structured-page .page-content.has-columns {{ column-count: 2; column-gap: .3in; }}
+.structured-sheet.align-center .page-content {{ text-align: center; }}
+.structured-page .page-heading {{ font-family: var(--book-display-font); font-size: 1.85em; line-height: 1.06; letter-spacing: -.015em; margin: 0 0 .16in; }}
+.structured-page .running-head {{ font-size: .72em; letter-spacing: .12em; text-transform: uppercase; color: #6b757c; margin: 0 0 .14in; }}
+.structured-page .folio {{ flex: 0 0 auto; font-size: .78em; color: #5d6970; text-align: center; padding-top: .06in; }}
+.structured-page .inline-art {{ width: 100%; overflow: hidden; margin: 0 0 .16in; break-inside: avoid; }}
+.structured-page .inline-art img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
+.block-heading {{ font-family: var(--book-display-font); line-height: 1.08; letter-spacing: -.01em; margin: 0 0 .12em; break-after: avoid; }}
+.block-heading-1 {{ font-size: 1.7em; }}
+.block-heading-2 {{ font-size: 1.32em; margin-top: .06in; }}
+.block-heading-3 {{ font-size: 1.08em; margin-top: .06in; }}
+.block-paragraph {{ margin: 0 0 .58em; }}
+.block-label {{ font-family: var(--book-display-font); font-size: .92em; letter-spacing: .06em; text-transform: uppercase; color: var(--book-accent, #B84B31); margin: .04in 0 .06in; font-weight: 600; }}
+.block-list {{ margin: 0 0 .14in; padding-left: .24in; }}
+.block-list li {{ margin: 0 0 .05in; }}
+.checklist {{ list-style: none; margin: 0 0 .14in; padding: 0; }}
+.checklist li {{ display: flex; gap: .1in; margin: 0 0 .08in; }}
+.checklist .checkbox {{ flex: 0 0 auto; width: .14in; height: .14in; border: .012in solid #4a5862; margin-top: .06in; border-radius: .015in; }}
+.writing-lines {{ margin: .04in 0 .16in; }}
+.writing-line {{ height: .31in; border-bottom: .008in solid rgba(23,33,43,.26); }}
+.block-box {{ border: .01in solid rgba(23,33,43,.16); border-radius: .05in; padding: .11in .14in; margin: 0 0 .14in; background: rgba(255,255,255,.62); break-inside: avoid; }}
+.block-box.box-example {{ background: rgba(184,75,49,.07); }}
+.block-box.box-prompt {{ border-left: .055in solid var(--book-accent, #B84B31); }}
+.block-box.box-answer {{ background: rgba(23,33,43,.055); }}
+.block-box.box-warning {{ border-color: #a34a2b; background: rgba(163,74,43,.08); }}
+.block-box.box-definition {{ border-left: .055in solid #1f6f78; }}
+.block-box-title {{ font-family: var(--book-display-font); font-size: 1em; margin: 0 0 .06in; }}
+.block-box-text {{ margin: 0 0 .06in; }}
+.block-quote {{ margin: .1in 0 .16in; padding-left: .16in; border-left: .04in solid var(--book-accent, #B84B31); font-style: italic; }}
+.block-quote cite {{ display: block; font-style: normal; font-size: .8em; color: #5d6970; margin-top: .06in; }}
+.block-table {{ width: 100%; border-collapse: collapse; font-size: .9em; margin: 0 0 .14in; break-inside: avoid; }}
+.block-table th, .block-table td {{ border-bottom: .008in solid rgba(23,33,43,.22); padding: .045in .06in; text-align: left; vertical-align: top; }}
+.block-table th {{ font-family: var(--book-display-font); font-weight: 600; background: rgba(23,33,43,.04); }}
+.block-rule {{ border: 0; border-top: .01in solid rgba(23,33,43,.25); margin: .14in 0; }}
+.layout-workbook .block-heading-2 {{ color: var(--book-accent, #B84B31); }}
+.layout-journal .block-heading {{ letter-spacing: .015em; }}
+.layout-journal .block-box.box-prompt {{ border: 0; border-top: .045in solid var(--book-accent, #B84B31); background: transparent; padding: .12in 0; }}
+.layout-novel .page-content, .layout-chapter .page-content {{ hyphens: auto; }}
+.layout-nonfiction .block-heading-1 {{ font-size: 1.5em; }}
+
+/* Rich page system: recurring runners, tinted grounds, designed text blocks and illustrations */
+.structured-page {{ background:
+  radial-gradient(circle at 94% 7%, {_css_rgba(accent, 0.11)} 0 9%, transparent 30%),
+  linear-gradient(166deg, #fffefb 0%, {paper} 58%, {_css_rgba(accent, 0.055)} 100%); }}
+.structured-page::before {{ content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: .075in; background: {accent}; opacity: .88; }}
+.structured-page.layout-novel::before, .structured-page.layout-chapter::before {{ display: none; }}
+.structured-page .page-runner {{ flex: 0 0 auto; display: flex; align-items: center; gap: .12in; font-family: var(--book-display-font); font-size: .64em; letter-spacing: .15em; text-transform: uppercase; color: #6b757c; margin: 0 0 .17in; }}
+.structured-page .page-runner .runner-rule {{ flex: 1; height: .008in; background: {_css_rgba(accent, 0.32)}; }}
+.structured-page.layout-novel .page-runner, .structured-page.layout-chapter .page-runner {{ display: none; }}
+.structured-page .page-content {{ line-height: 1.48; }}
+.structured-page.layout-nonfiction .page-content, .structured-page.layout-workbook .page-content {{ font-size: 1.07em; }}
+.structured-page .page-heading {{ position: relative; font-size: 1.95em; line-height: 1.06; letter-spacing: -.025em; margin: 0 0 .24in; padding-bottom: .12in; }}
+.structured-page .page-heading::after {{ content: ""; position: absolute; left: 0; bottom: 0; width: .78in; height: .055in; background: {accent}; }}
+.structured-page .block-paragraph {{ margin: 0 0 .62em; orphans: 3; widows: 3; }}
+.structured-page .block-heading {{ margin: .16in 0 .1in; }}
+.structured-page .block-heading-2 {{ font-size: 1.28em; color: {accent}; }}
+.structured-page .block-heading-3 {{ font-size: 1.03em; letter-spacing: .02em; }}
+.structured-page .block-list {{ margin: .02in 0 .18in; padding-left: .26in; }}
+.structured-page .block-list li {{ margin: 0 0 .075in; padding-left: .03in; }}
+.structured-page .block-list li::marker {{ color: {accent}; font-weight: 700; }}
+.structured-page .block-label {{ display: inline-block; font-size: .78em; letter-spacing: .13em; color: {accent}; border-bottom: .02in solid {_css_rgba(accent, 0.35)}; padding-bottom: .035in; margin: .04in 0 .09in; }}
+.structured-page .block-box {{ position: relative; border: .012in solid {_css_rgba(accent, 0.24)}; border-left: .06in solid {accent}; border-radius: .09in; padding: .14in .18in .14in .2in; margin: .16in 0; background: #fffaf0; box-shadow: 0 .015in .05in rgba(23,33,43,.06); font-size: .97em; }}
+.structured-page .block-box.box-example {{ background: {_css_rgba(accent, 0.07)}; }}
+.structured-page .block-box.box-prompt {{ background: {_css_rgba(accent, 0.10)}; border-left-color: {accent}; }}
+.structured-page .block-box.box-answer {{ background: rgba(23,33,43,.045); border-left-color: #4a5862; }}
+.structured-page .block-box.box-warning {{ background: rgba(163,74,43,.08); border-left-color: #a34a2b; }}
+.structured-page .block-box.box-definition {{ background: rgba(31,111,120,.08); border-left-color: #1f6f78; }}
+.structured-page .block-box-title {{ font-family: var(--book-display-font); font-size: 1.02em; margin: 0 0 .07in; color: #1b2a33; }}
+.structured-page .block-box-text:last-child, .structured-page .block-box .block-list:last-child {{ margin-bottom: 0; }}
+.structured-page .block-table {{ width: 100%; border-collapse: separate; border-spacing: 0; border: .012in solid {_css_rgba(accent, 0.26)}; border-radius: .08in; overflow: hidden; font-size: .9em; margin: .12in 0 .2in; }}
+.structured-page .block-table th, .structured-page .block-table td {{ border-bottom: .008in solid rgba(23,33,43,.14); padding: .07in .085in; text-align: left; vertical-align: top; }}
+.structured-page .block-table th {{ font-family: var(--book-display-font); font-size: .88em; letter-spacing: .06em; text-transform: uppercase; background: {_css_rgba(accent, 0.12)}; color: #1b2a33; }}
+.structured-page .block-table tr:last-child td {{ border-bottom: 0; }}
+.structured-page .block-table tbody tr:nth-child(even) td {{ background: rgba(23,33,43,.022); }}
+.structured-page .block-quote {{ margin: .14in 0 .2in; padding: .08in 0 .08in .18in; border-left: .045in solid {accent}; font-size: 1.08em; line-height: 1.42; color: #263740; }}
+.structured-page .checklist .checkbox {{ width: .17in; height: .17in; border: .018in solid {accent}; border-radius: .035in; margin-top: .045in; background: #fffdf8; }}
+.structured-page .writing-line {{ height: .40in; border-bottom: .012in solid rgba(23,33,43,.34); }}
+.structured-page .inline-art {{ margin: 0 0 .18in; border: .045in solid #fff; border-radius: .14in; box-shadow: 0 .025in .09in rgba(23,33,43,.16); background: #f1eadc; }}
+.structured-page .inline-art img {{ object-position: center 42%; }}
+.structured-page .page-detail-spot {{ position: absolute; left: 6.2%; right: 6.2%; bottom: .34in; height: .70in; border-radius: .16in; border: .025in solid #fff; box-shadow: 0 .02in .08in rgba(23,33,43,.16); background-color: #ece4d3; background-size: cover; background-repeat: no-repeat; opacity: .96; }}
+.structured-page .folio {{ flex: 0 0 auto; font-family: var(--book-display-font); font-size: .66em; letter-spacing: .14em; color: #5d6970; text-align: center; padding-top: .08in; }}
+.structured-page.layout-novel .page-content, .structured-page.layout-chapter .page-content {{ font-size: 11.35pt; line-height: 1.46; text-align: justify; color: #1c252d; padding-top: .04in; }}
+.structured-page.layout-novel .block-paragraph, .structured-page.layout-chapter .block-paragraph {{ margin: 0 0 .08em; text-indent: 1.15em; }}
+.structured-page.layout-novel .page-content > .block-paragraph:first-child, .structured-page.layout-chapter .block-paragraph:first-of-type {{ text-indent: 0; }}
+.structured-page.layout-novel .block-heading {{ font-family: var(--book-display-font); font-size: 1.5em; letter-spacing: -.015em; margin: 0 0 .16in; }}
+.structured-page.layout-chapter .page-content {{ text-align: left; }}
+.structured-page.layout-chapter .page-heading {{ font-family: var(--book-display-font); font-size: 2.5em; line-height: 1.02; letter-spacing: -.025em; text-align: center; margin: 0 0 .1in; padding-bottom: .16in; }}
+.structured-page.layout-chapter .page-heading::after {{ left: 50%; transform: translateX(-50%); width: .62in; height: .04in; }}
+.structured-page.layout-chapter .page-content::before {{ content: ""; display: block; width: .13in; height: .13in; border: .014in solid {accent}; transform: rotate(45deg); margin: .16in auto .28in; opacity: .72; }}
+.structured-page.layout-chapter .block-paragraph:first-of-type {{ text-indent: 0; font-size: 1.03em; }}
+.structured-page.layout-chapter .block-paragraph:first-of-type::first-letter {{ float: left; font-family: var(--book-display-font); font-size: 3.25em; line-height: .82; padding: .055em .09em 0 0; color: {accent}; }}
+.structured-page.layout-chapter .block-paragraph + .block-paragraph {{ text-indent: 1.15em; }}
+.structured-page.page-type-scene-break .page-content::before {{ content: ""; display: block; width: .13in; height: .13in; border: .014in solid {accent}; transform: rotate(45deg); margin: .26in auto .24in; opacity: .65; }}
+.face-paper {{ background:
+  radial-gradient(circle at 86% 12%, {_css_rgba(accent, 0.13)} 0 9%, transparent 28%),
+  linear-gradient(155deg, {paper} 0%, #fff9ed 56%, {_css_rgba(accent, 0.07)} 100%); }}
+.face-paper::before {{ border-color: {_css_rgba(accent, 0.55)}; }}
+.text-page-spot {{ position: absolute; width: 3.75in; height: 3.75in; border-radius: 50%; background-size: 235%; background-repeat: no-repeat; background-position: center; border: .055in solid #fff; box-shadow: 0 .035in .12in rgba(23,33,43,.22); z-index: 1; -webkit-mask-image: radial-gradient(circle at center, black 64%, rgba(0,0,0,.86) 80%, transparent 100%); mask-image: radial-gradient(circle at center, black 64%, rgba(0,0,0,.86) 80%, transparent 100%); }}
+.text-page-spot.side-right {{ right: .55in; top: .35in; }}
+.text-page-spot.side-left {{ left: .55in; top: .35in; }}
+.plate-verso {{ display: flex; align-items: center; justify-content: center; }}
+.plate-verso::before {{ display: none; }}
+.plate-verso .plate-ornament {{ width: .18in; height: .18in; border: .015in solid {_css_rgba(accent, 0.55)}; transform: rotate(45deg); }}
+"""
+    css += f"""
+/* Native book furniture and technical/diagram blocks */
+.half-ornament {{ width: .17in; height: .17in; border: .014in solid var(--book-accent); transform: rotate(45deg); margin: 0 auto .34in; opacity: .78; }}
+.copyright-page p {{ font-size: 10.5pt; line-height: 1.55; color: #4b5a61; max-width: 4.5in; margin: 0 0 .12in; }}
+.copyright-page .copyright-title {{ font-family: var(--book-display-font); font-size: 13pt; color: #24343c; margin-bottom: .18in; }}
+.closing-page {{ padding: 0; align-items: stretch; justify-content: stretch; }}
+.closing-page .exit-spot {{ width: 100%; height: 100%; border-radius: 0; object-fit: cover; border: 0; box-shadow: none; opacity: 1; }}
+.block-diagram {{ margin: .16in 0 .2in; padding: .12in .14in .1in; border: .01in solid rgba(23,33,43,.28); background: #fff; break-inside: avoid; }}
+.block-diagram .block-label {{ display: block; margin: 0 0 .08in; border-bottom: 0; }}
+.block-diagram svg {{ display: block; width: 100%; height: auto; }}
+.block-diagram svg text {{ font-family: var(--book-body-font); fill: #17212b; }}
+.block-diagram figcaption {{ margin-top: .08in; font-size: .78em; line-height: 1.38; color: #4b5a61; font-style: italic; }}
+.block-diagram .diagram-source {{ font-style: normal; color: #68767c; }}
+
+/* Picture-book: storybook paper, clean type, arch-window spot illustrations */
+.template-picture-book .half-title, .template-picture-book .title-page, .template-picture-book .matter-page, .template-picture-book .face-paper {{ background: #f8eedb; }}
+.template-picture-book .title-page {{ padding: 1.05in .95in; }}
+.template-picture-book .title-page::before {{ inset: .38in; border: .018in double {_css_rgba(accent, 0.55)}; border-radius: .05in; opacity: .7; }}
+.template-picture-book .title-page .title-card {{ background: transparent; border: 0; box-shadow: none; border-radius: 0; padding: .16in 0; max-width: 5.1in; }}
+.template-picture-book .title-page .rule {{ width: .72in; height: .045in; margin: 0 0 .24in; }}
+.template-picture-book .title-page .title {{ font-family: var(--book-display-font); font-size: 39pt; line-height: 1.03; letter-spacing: -.015em; }}
+.template-picture-book .title-page .author-line {{ font-family: var(--book-body-font); font-size: 15pt; letter-spacing: .03em; color: #33464d; margin-bottom: .18in; }}
+.template-picture-book .title-page .subtitle {{ font-family: var(--book-body-font); font-size: 15pt; line-height: 1.35; color: #33464d; margin-bottom: .26in; }}
+.template-picture-book .title-page .imprint {{ font-size: 9.5pt; letter-spacing: .16em; color: #647277; margin-top: .22in; }}
+.template-picture-book .half-title .title {{ font-size: 30pt; color: #263c42; }}
+.template-picture-book .matter-page {{ padding: 1.05in 1.15in; }}
+.template-picture-book .matter-page h2 {{ font-size: 22pt; color: #22383f; }}
+.template-picture-book .matter-page h2::after {{ background: var(--book-accent); height: .035in; }}
+.template-picture-book .matter-page p {{ font-family: var(--book-body-font); font-size: 14pt; line-height: 1.58; color: #34494f; max-width: 4.5in; }}
+.template-picture-book .copyright-page p {{ font-size: 10pt; line-height: 1.55; }}
+.template-picture-book .face-paper {{
+  background:
+    radial-gradient(circle at 84% 12%, {_css_rgba(accent, 0.16)} 0 12%, transparent 34%),
+    radial-gradient(circle at 12% 90%, {_css_rgba(accent, 0.10)} 0 11%, transparent 32%),
+    linear-gradient(155deg, #fcf4e5 0%, var(--book-paper) 55%, #f2e2c8 100%);
+}}
+.template-picture-book .face-paper::before, .template-picture-book .face-paper::after {{ display: none; }}
+.template-picture-book .text-page-spot {{
+  width: 5.15in; height: 3.55in; left: 1.675in; right: auto; top: .56in;
+  border-radius: 2.6in 2.6in .10in .10in;
+  border: .06in solid #fffaf0; box-shadow: 0 .035in .12in rgba(23,33,43,.20);
+  background-size: cover; background-position: center;
+  -webkit-mask-image: none; mask-image: none;
+}}
+.template-picture-book .text-page-spot.side-left, .template-picture-book .text-page-spot.side-right {{ left: 1.675in; right: auto; top: .56in; }}
+.template-picture-book .face-paper .zone {{ z-index: 2; align-items: center; }}
+.template-picture-book .face-paper .zone .text-block {{
+  background: transparent !important; padding: 0 !important; border-radius: 0; box-shadow: none;
+  font-family: var(--book-body-font); font-size: 20.5pt; line-height: 1.42; font-weight: 500;
+  text-align: center; color: #22363d; max-width: none;
+}}
+.template-picture-book .face-paper .zone .text-block::first-letter {{
+  font-family: var(--book-display-font); font-size: 1.6em; font-weight: 700; color: var(--book-accent);
+}}
+.template-picture-book .zone .text-block {{
+  font-family: var(--book-body-font); font-weight: 400; background: transparent; padding: 0;
+  box-shadow: none; border-radius: 0; text-shadow: 0 .02in .10in rgba(255,250,240,.72);
+}}
+.template-picture-book .zone.wash {{
+  background: #fff9ec; border-radius: .16in; padding: .10in .14in;
+  box-shadow: 0 .02in .08in rgba(23,33,43,.12);
+}}
+.template-picture-book .zone.wash .text-block {{
+  background: transparent; padding: 0; border-radius: 0; box-shadow: none; text-shadow: none;
+}}
+.template-picture-book .zone.zone-landmark .text-block {{ font-family: var(--book-display-font); font-size: 33pt; line-height: 1.04; }}
+.template-picture-book .zone.zone-lead .text-block {{ font-size: 18pt; }}
+
+/* Natural-history atlas theme for technical illustrated nonfiction */
+.theme-natural-history-atlas {{ --book-display-font: "Literata"; }}
+.theme-natural-history-atlas .half-title, .theme-natural-history-atlas .title-page, .theme-natural-history-atlas .matter-page {{ background: #fcfbf6; }}
+.theme-natural-history-atlas .half-title .title {{ font-family: var(--book-display-font); font-size: 29pt; color: #172126; }}
+.theme-natural-history-atlas .title-page::before {{ inset: .36in; border: .008in solid rgba(23,33,43,.38); border-radius: 0; opacity: 1; }}
+.theme-natural-history-atlas .title-page .title-card {{ background: transparent; border: 0; box-shadow: none; border-radius: 0; border-top: 0; padding: .1in 0; max-width: 5.7in; }}
+.theme-natural-history-atlas .title-page .rule {{ width: 1.15in; height: .035in; background: var(--book-accent); margin-bottom: .26in; }}
+.theme-natural-history-atlas .title-page .title {{ font-family: var(--book-display-font); font-size: 40pt; line-height: 1.0; letter-spacing: -.02em; }}
+.theme-natural-history-atlas .title-page .author-line {{ font-family: var(--book-display-font); font-size: 15pt; letter-spacing: .02em; color: #38484f; }}
+.theme-natural-history-atlas .title-page .subtitle {{ font-family: var(--book-display-font); font-style: italic; font-size: 17pt; color: #38484f; }}
+.theme-natural-history-atlas .title-page .imprint {{ font-size: 9.5pt; letter-spacing: .17em; color: #5a686d; }}
+.theme-natural-history-atlas .matter-page h2 {{ font-family: var(--book-display-font); font-size: 23pt; font-weight: 600; color: #172126; }}
+.theme-natural-history-atlas .matter-page h2::after {{ height: .03in; width: .68in; background: var(--book-accent); }}
+.theme-natural-history-atlas .matter-page p {{ font-family: var(--book-body-font); font-size: 13pt; line-height: 1.56; color: #26363d; max-width: 4.9in; }}
+.theme-natural-history-atlas .copyright-page p {{ font-size: 10.5pt; line-height: 1.55; color: #4a5a61; }}
+.theme-natural-history-atlas .copyright-page .copyright-title {{ font-family: var(--book-display-font); font-size: 13pt; color: #172126; margin-bottom: .16in; }}
+.theme-natural-history-atlas .structured-page {{ background: #fcfbf6; }}
+.theme-natural-history-atlas .structured-page::before {{ display: none; }}
+.theme-natural-history-atlas .structured-page::after {{ content: ""; position: absolute; inset: .28in; border: .008in solid rgba(23,33,43,.28); pointer-events: none; }}
+.theme-natural-history-atlas .structured-page .page-runner {{ font-family: var(--book-display-font); font-size: .62em; letter-spacing: .18em; color: #55656b; margin-bottom: .2in; }}
+.theme-natural-history-atlas .structured-page .page-runner .runner-rule {{ height: .006in; background: rgba(23,33,43,.3); }}
+.theme-natural-history-atlas .structured-page .page-content {{ font-size: 1.02em; line-height: 1.52; }}
+.theme-natural-history-atlas .structured-page .page-heading {{ font-family: var(--book-display-font); font-weight: 600; font-size: 2.05em; letter-spacing: -.02em; color: #172126; margin-bottom: .22in; padding-bottom: .12in; }}
+.theme-natural-history-atlas .structured-page .page-heading::after {{ width: 1.2in; height: .03in; background: var(--book-accent); }}
+.theme-natural-history-atlas .structured-page .block-heading {{ font-family: var(--book-display-font); }}
+.theme-natural-history-atlas .structured-page .block-heading-2 {{ color: #172126; font-size: 1.22em; font-weight: 600; }}
+.theme-natural-history-atlas .structured-page .block-label {{ font-family: var(--book-display-font); font-size: .72em; letter-spacing: .16em; color: var(--book-accent); border-bottom: 0; }}
+.theme-natural-history-atlas .structured-page .block-box {{ border: .01in solid rgba(23,33,43,.28); border-left: .035in solid var(--book-accent); border-radius: 0; background: #f8f5ec; box-shadow: none; font-size: .94em; }}
+.theme-natural-history-atlas .structured-page .block-table {{ border: 0; border-top: .018in solid #172126; border-bottom: .018in solid #172126; border-radius: 0; font-size: .86em; }}
+.theme-natural-history-atlas .structured-page .block-table th {{ background: transparent; border-bottom: .01in solid #172126; font-family: var(--book-display-font); letter-spacing: .04em; text-transform: none; font-size: .92em; }}
+.theme-natural-history-atlas .structured-page .block-table td {{ border-bottom: .006in solid rgba(23,33,43,.18); }}
+.theme-natural-history-atlas .structured-page .block-table tbody tr:nth-child(even) td {{ background: rgba(23,33,43,.025); }}
+.theme-natural-history-atlas .structured-page .inline-art {{ border: .01in solid rgba(23,33,43,.45); border-radius: 0; box-shadow: none; background: #fff; padding: .055in; margin-bottom: .2in; }}
+.theme-natural-history-atlas .structured-page .folio {{ font-family: var(--book-display-font); font-style: italic; letter-spacing: .05em; color: #55656b; }}
+.theme-natural-history-atlas .structured-page .page-detail-spot {{ display: none; }}
+.theme-natural-history-atlas .zone.wash {{
+  background: radial-gradient(ellipse at 50% 50%, rgba(252,251,246,.97) 0%, rgba(252,251,246,.93) 62%, rgba(252,251,246,0) 88%);
+}}
+.theme-natural-history-atlas .zone.wash .text-block {{
+  background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: .08in .12in; text-shadow: none;
+}}
+.theme-natural-history-atlas .text-page-spot {{
+  width: 3.35in; height: 2.65in; right: .55in; left: auto; top: .55in;
+  border-radius: 0; border: .014in solid rgba(23,33,43,.5); box-shadow: none;
+  background-size: cover; -webkit-mask-image: none; mask-image: none; background-color: #fff;
+}}
+.theme-natural-history-atlas .text-page-spot.side-left {{ left: .55in; right: auto; top: .55in; }}
+.theme-natural-history-atlas .text-page-spot.side-right {{ right: .55in; left: auto; top: .55in; }}
+.theme-natural-history-atlas .block-diagram {{ border: .008in solid rgba(23,33,43,.35); background: #fcfbf6; }}
+.theme-natural-history-atlas .zone.zone-lead .text-block {{ font-size: 16.5pt; line-height: 1.5; }}
+.theme-natural-history-atlas .zone.zone-landmark .text-block {{ font-family: var(--book-display-font); }}
+
+/* Workbook pages: fill the page like a real practice workbook */
+.template-exercise-workbook .half-title, .template-exercise-workbook .title-page, .template-exercise-workbook .matter-page {{ background: #fffdf8; }}
+.template-exercise-workbook .title-page::before {{ inset: .36in; border-radius: .02in; border: .012in solid {_css_rgba(accent, 0.55)}; opacity: .8; }}
+.template-exercise-workbook .title-page .title-card {{ background: transparent; border: 0; box-shadow: none; border-radius: 0; border-top: .075in solid var(--book-accent); padding: .26in 0 0; max-width: 5.4in; }}
+.template-exercise-workbook .title-page .rule {{ width: 1.0in; height: .04in; background: var(--book-accent); margin-bottom: .22in; }}
+.template-exercise-workbook .title-page .title {{ font-size: 41pt; }}
+.template-exercise-workbook .title-page .subtitle {{ font-family: var(--book-body-font); font-size: 15.5pt; color: #34454f; }}
+.template-exercise-workbook .title-page .author-line {{ font-family: var(--book-body-font); font-size: 15pt; color: #34454f; }}
+.template-exercise-workbook .title-page .imprint {{ letter-spacing: .15em; font-size: 9.5pt; }}
+.template-exercise-workbook .structured-page {{ background: linear-gradient(180deg, #fffdf8 0%, #fffaf1 100%); }}
+.template-exercise-workbook .structured-page::before {{ width: .11in; background: var(--book-accent); opacity: .95; }}
+.template-exercise-workbook .structured-page .page-runner {{ font-family: var(--book-display-font); font-size: .68em; letter-spacing: .16em; color: #66747b; margin-bottom: .18in; }}
+.template-exercise-workbook .structured-page .page-content {{ font-size: 1.17em; line-height: 1.56; }}
+.template-exercise-workbook .structured-page .page-heading {{ font-size: 2.08em; letter-spacing: -.025em; margin-bottom: .22in; padding-bottom: .14in; }}
+.template-exercise-workbook .structured-page .page-heading::after {{ width: .9in; height: .06in; }}
+.template-exercise-workbook .structured-page .block-paragraph {{ margin-bottom: .66em; }}
+.template-exercise-workbook .structured-page .block-box {{ padding: .17in .21in .17in .23in; margin: .18in 0 .20in; border-radius: .04in; box-shadow: none; }}
+.template-exercise-workbook .structured-page .block-box.box-example {{ background: #fdf1e4; border-color: rgba(184,75,49,.35); }}
+.template-exercise-workbook .structured-page .block-box.box-prompt {{ background: #fdf3e8; border-left-color: var(--book-accent); }}
+.template-exercise-workbook .structured-page .block-table {{ font-size: .94em; margin: .14in 0 .22in; }}
+.template-exercise-workbook .structured-page .block-table th {{ font-size: .82em; }}
+.template-exercise-workbook .structured-page .writing-line {{ height: .44in; border-bottom: .012in solid rgba(23,33,43,.38); }}
+.template-exercise-workbook .structured-page .inline-art {{ border-radius: .05in; border: .035in solid #fff; box-shadow: 0 .02in .07in rgba(23,33,43,.14); }}
+.template-exercise-workbook .structured-page .folio {{ font-size: .72em; color: #6a767c; }}
 """
     css += _embedded_font_css(fonts)
+
     # Root font variables used by the generated CSS.
-    css = f":root{{--book-body-font:\"{fonts['body']['family']}\";--book-display-font:\"{fonts['display']['family']}\";}}\n" + css
+    css = f":root{{--book-body-font:\"{fonts['body']['family']}\";--book-display-font:\"{fonts['display']['family']}\";--book-paper:{paper};--book-accent:{accent};}}\n" + css
     sheets: list[str] = []
     z_index = 0
     def sheet(inner: str, classes: str = "", attrs: str = "") -> None:
@@ -588,28 +1269,46 @@ body {{ font-family: var(--book-body-font); color: #17212b; -webkit-print-color-
         z_index += 1
         sheets.append(f'<article class="sheet {classes}" data-page-number="{z_index}"{attrs}>{inner}</article>')
 
-    # Front matter
+    # Front matter: a real book sequence (half-title, title, copyright, then
+    # the source's own dedication/foreword pages). Internal proof provenance is
+    # never printed as book copy; it lives in metadata and receipts.
     front = compiled["front_matter"]
     front_count = compiled["front_matter_pages"]
-    front_used = 0
+    front_items = [item for item in front if isinstance(item, dict) and item.get("title")] if isinstance(front, list) else []
+    item_index = 0
+    author_name = compiled.get("author") or project_author()
+    publisher_name = compiled.get("publisher") or author_name
+    copyright_year = compiled.get("copyright_year") or project_defaults().get("copyright_year")
+    if front_count >= 1:
+        sheet(f'<div class="half-title"><div class="half-ornament" aria-hidden="true"></div><div class="title">{_esc(compiled["title"])}</div></div>', "front-matter", ' data-page-kind="half-title"')
     if front_count >= 2:
-        sheet(f'<div class="half-title"><div class="title">{_esc(compiled["title"])}</div></div>', "front-matter", ' data-page-kind="half-title"')
         sheet(
-            f'<div class="title-page"><div class="rule"></div><h1 class="title">{_esc(compiled["title"])}</h1>'
-            f'<p class="subtitle">{_esc(compiled["subtitle"])}</p><p class="promise">{_esc(compiled["reader_promise"])}</p></div>',
+            f'<div class="title-page"><div class="title-card"><div class="rule"></div><h1 class="title">{_esc(compiled["title"])}</h1>'
+            f'<p class="author-line">by {_esc(author_name)}</p>'
+            f'<p class="subtitle">{_esc(compiled["subtitle"])}</p>'
+            f'<p class="imprint">{_esc(publisher_name)}</p></div></div>',
             "front-matter", ' data-page-kind="title-page"',
         )
-        front_used = 2
+    if front_count >= 3:
+        copyright_text = str(compiled.get("copyright") or "").strip() or f"First edition, {copyright_year}. Published by {publisher_name}."
+        sheet(
+            f'<div class="matter-page copyright-page"><p class="copyright-title">{_esc(compiled["title"])}</p>'
+            f'<p>{_esc(copyright_text)}</p>'
+            f'<p>© {_esc(copyright_year)} {_esc(author_name)}. All rights reserved. No part of this book may be reproduced in any form without written permission from the publisher.</p>'
+            f'<p class="imprint">{_esc(publisher_name)}</p></div>',
+            "front-matter", ' data-page-kind="copyright"',
+        )
+    front_used = min(front_count, 3)
     while front_used < front_count:
-        item = front[front_used - 2] if isinstance(front, list) and front_used - 2 < len(front) else None
-        if isinstance(item, dict) and item.get("title"):
-            sheet(f'<div class="matter-page"><h2>{_esc(item["title"])}</h2><p>{_esc(item.get("text", ""))}</p></div>', "front-matter", ' data-page-kind="front-matter"')
-        elif front_used == front_count - 1:
-            origin = compiled.get("provenance") or {}
-            origin_text = origin.get("content_origin") if isinstance(origin, dict) else ""
-            sheet(f'<div class="matter-page"><h2>About this edition</h2><p>{_esc(origin_text or "Original edition prepared in Book Studio.")}</p><p class="colophon">Reader promise: {_esc(compiled["reader_promise"])}</p></div>', "front-matter", ' data-page-kind="copyright"')
+        item = front_items[item_index] if item_index < len(front_items) else None
+        if item is not None:
+            item_index += 1
+            intimate = " intimate" if str(item["title"]).strip().lower() in {"dedication", "epigraph", "an epigraph"} else ""
+            text = str(item.get("text", ""))
+            paragraphs = "".join(f'<p>{_esc(part.strip())}</p>' for part in text.split("\n") if part.strip())
+            sheet(f'<div class="matter-page{intimate}"><h2>{_esc(item["title"])}</h2>{paragraphs}</div>', "front-matter", ' data-page-kind="front-matter"')
         else:
-            sheet(f'<div class="matter-page"><h2>{_esc(compiled["title"])}</h2><p>{_esc(compiled["reader_promise"])}</p></div>', "front-matter", ' data-page-kind="front-matter"')
+            sheet(f'<div class="matter-page intimate"><h2>About this book</h2><p>{_esc(compiled["reader_promise"])}</p></div>', "front-matter", ' data-page-kind="front-matter"')
         front_used += 1
 
     # Story spreads
@@ -640,48 +1339,79 @@ body {{ font-family: var(--book-body-font); color: #17212b; -webkit-print-color-
                     else:
                         container_class = ""
                     zone_style = _zone_css(spread["zone_local"], trim)
-                    inner += f'<div class="zone {ink_class} {container_class}" style="{zone_style}"><div class="text-block">{_esc(spread["copy"])}</div></div>'
+                    copy_style = str(spec.get("copy_style") or "").strip()
+                    style_class = f" zone-{_esc(copy_style)}" if copy_style else ""
+                    inner += f'<div class="zone {ink_class} {container_class}{style_class}" style="{zone_style}"><div class="text-block">{_esc(spread["copy"])}</div></div>'
                 sheet(inner, f"{classes_base} {page_side}", spread_attrs + f' data-side="{page_side}"')
+        elif mode == STRUCTURED_MODE:
+            for page_side in ("left", "right"):
+                page_number = z_index + 1
+                inner = _structured_page_html(
+                    spread=spread, page_side=page_side, spec=spec,
+                    template_geom=template_geom, trim=trim,
+                    page_number=page_number, art=art,
+                    book_title=compiled["title"],
+                )
+                sheet(
+                    inner,
+                    f"{classes_base} {page_side} structured-sheet layout-{spread.get('layout')}",
+                    spread_attrs + f' data-side="{page_side}" data-layout="{_esc(spread.get("layout"))}"',
+                )
         else:
             art_page = spec.get("art_page", "left")
             for page_side in ("left", "right"):
                 if page_side == art_page:
                     inner = _single_page_art_html(art, spec, trim, page_side)
                 else:
-                    inner = '<div class="face-paper"></div>'
-                    if not wordless and spread["zone_side"] == page_side:
-                        ink_class = "ink-light" if spread["contrast"] and spread["contrast"]["ink"] == "light" else "ink-dark"
-                        container = "wash" if (spread["contrast"] and spread["contrast"].get("needs_wash")) else ""
-                        zone_style = _zone_css(spread["zone_local"], trim)
-                        inner += f'<div class="zone {ink_class} {container}" style="{zone_style}"><div class="text-block">{_esc(spread["copy"])}</div></div>'
+                    if wordless and template_id == "novel":
+                        inner = '<div class="face-paper plate-verso"><div class="plate-ornament" aria-hidden="true"></div></div>'
+                    else:
+                        inner = '<div class="face-paper"></div>'
+                        mode_spec = spec
+                        spot_cfg = mode_spec.get("text_page_spot")
+                        skip_spot = isinstance(spot_cfg, dict) and spread["index"] in (spot_cfg.get("skip_spreads") or [])
+                        if art is not None and spot_cfg is not None and not skip_spot:
+                            positions = ["22% 32%", "78% 38%", "48% 22%", "34% 64%"]
+                            pos = positions[(spread["index"] + (0 if page_side == "left" else 2)) % len(positions)]
+                            inner += (f'<div class="text-page-spot side-{page_side}" aria-hidden="true" '
+                                      f'style="background-image:url(\'{_esc(art["path"])}\');background-position:{pos};"></div>')
+                        if not wordless and spread["zone_side"] == page_side:
+                            ink_class = "ink-light" if spread["contrast"] and spread["contrast"]["ink"] == "light" else "ink-dark"
+                            container = "wash" if (spread["contrast"] and spread["contrast"].get("needs_wash")) else ""
+                            zone_style = _zone_css(spread["zone_local"], trim)
+                            inner += f'<div class="zone {ink_class} {container}" style="{zone_style}"><div class="text-block">{_esc(spread["copy"])}</div></div>'
                 sheet(inner, f"{classes_base} {page_side}", spread_attrs + f' data-side="{page_side}"')
 
-    # Back matter
+    # Back matter: source-supplied notes, references, glossary and reading
+    # group material. No internal provenance pages are printed in the book.
     back = compiled["back_matter"]
     back_count = compiled["back_matter_pages"]
+    back_items = [item for item in back if isinstance(item, dict) and item.get("title")] if isinstance(back, list) else []
     back_used = 0
     while back_used < back_count:
-        if back_used == back_count - 1 and back_count > 1:
-            last_art = compiled["spreads"][-1]["art_reference"]
+        last_art = compiled["spreads"][-1].get("art_reference")
+        if template_geom.get("closing_spot") and back_used == back_count - 1 and back_count > 1 and isinstance(last_art, dict):
             sheet(f'<div class="closing-page"><img class="exit-spot" src="{_esc(last_art["path"])}" alt="{_esc(last_art["alt"])}" /></div>', "back-matter", ' data-page-kind="closing-page"')
         else:
-            item = back[back_used] if isinstance(back, list) and back_used < len(back) else None
+            item = back_items[back_used] if back_used < len(back_items) else None
             if isinstance(item, dict) and item.get("title"):
-                sheet(f'<div class="matter-page"><h2>{_esc(item["title"])}</h2><p>{_esc(item.get("text", ""))}</p></div>', "back-matter", ' data-page-kind="back-matter"')
-            elif back_used == 0:
-                sheet(f'<div class="matter-page"><h2>Colophon</h2><p class="colophon">Prepared as an original edition in Book Studio with the {_esc(template_id)} page system. Artwork and text provenance are retained with the source edition.</p></div>', "back-matter", ' data-page-kind="colophon"')
+                text = str(item.get("text", ""))
+                paragraphs = "".join(f'<p>{_esc(part.strip())}</p>' for part in text.split("\n") if part.strip())
+                sheet(f'<div class="matter-page"><h2>{_esc(item["title"])}</h2>{paragraphs}</div>', "back-matter", ' data-page-kind="back-matter"')
             else:
-                sheet(f'<div class="matter-page"><h2>{_esc(compiled["title"])}</h2><p>{_esc(compiled["reader_promise"])}</p></div>', "back-matter", ' data-page-kind="back-matter"')
+                sheet(f'<div class="matter-page"><h2>About this book</h2><p>{_esc(compiled["reader_promise"])}</p></div>', "back-matter", ' data-page-kind="back-matter"')
         back_used += 1
 
     plan_json = json.dumps({k: v for k, v in compiled.items() if k != "spreads"} | {
         "spread_types": [{"id": s["spread_id"], "page_type": s["page_type"], "zone": s["zone"], "contrast": s["contrast"]} for s in compiled["spreads"]]
     }, ensure_ascii=False).replace("</", "<\\/")
+    safe_theme = re.sub(r"[^a-z0-9-]", "", theme.lower())
+    body_classes = f"template-{template_id}" + (f" theme-{safe_theme}" if safe_theme else "")
     document = (
         f'<!doctype html><html lang="{_esc(compiled["language"])}"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{_esc(compiled["title"])}</title>'
         f'<meta name="book-template-id" content="{_esc(template_id)}">'
-        f'<style>{css}</style></head><body>{"".join(sheets)}'
+        f'<style>{css}</style></head><body class="{_esc(body_classes)}">{"".join(sheets)}'
         f'<script type="application/json" id="book-plan">{plan_json}</script></body></html>'
     )
     return document, compiled

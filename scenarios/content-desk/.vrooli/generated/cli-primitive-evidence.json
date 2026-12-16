@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "content-desk",
   "generator": "v1.0.0",
-  "manifest_hash": "40acf3997121ca5a4814b4d9bfd82b5de159ada59b5d7307830d0cfc6ba4beea",
+  "manifest_hash": "465bf56a459e01da25c1a37b1051236c1d2f32c2e3ae6317d276370174f42268",
   "commands": [
     {
       "path": "artifacts create",
@@ -213,6 +213,62 @@
       "binding": "LedgerService.ResolveRemediation",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "outreach campaign",
+      "group": "outreach",
+      "command": "campaign",
+      "binding": "OutreachService.GetOutreachCampaign",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "outreach campaigns",
+      "group": "outreach",
+      "command": "campaigns",
+      "binding": "OutreachService.ListOutreachCampaigns",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "outreach experiments",
+      "group": "outreach",
+      "command": "experiments",
+      "binding": "OutreachService.ListOutreachExperiments",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "outreach leads",
+      "group": "outreach",
+      "command": "leads",
+      "binding": "OutreachService.ListOutreachLeads",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "outreach packets",
+      "group": "outreach",
+      "command": "packets",
+      "binding": "OutreachService.ListOutreachPackets",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "outreach proof",
+      "group": "outreach",
+      "command": "proof",
+      "binding": "OutreachService.ListOutreachProofAssets",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "outreach summary",
+      "group": "outreach",
+      "command": "summary",
+      "binding": "OutreachService.GetOutreachOverview",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
     },
     {
       "path": "posttypes list",

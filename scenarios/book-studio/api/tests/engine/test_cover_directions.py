@@ -22,7 +22,7 @@ class GeneratedCoverDirectionTests(unittest.TestCase):
             "style_id": "gouache-storybook-cover",
             "title": "A Place Out of the Rain",
             "subtitle": "A read-aloud story",
-            "author": "Vrooli Studio",
+            "author": "",
             "kicker": "A story for reading together",
             "art_path": str(ART),
             "reading_level": "picture-book",
@@ -53,14 +53,34 @@ class GeneratedCoverDirectionTests(unittest.TestCase):
         front, back, art = compose_generated_cover_html(spec)
         self.assertEqual(art, ART.resolve())
         self.assertIn("@font-face", front)
-        self.assertIn('font-family:"Andika"', front)
-        self.assertIn('font-family:"Archivo"', front)
+        style = cover_style("gouache-storybook-cover")
+        self.assertIn(f'font-family:"{style["typography"]["body_font"].capitalize()}"', front)
+        self.assertIn(f'font-family:"{style["typography"]["display_font"].capitalize()}"', front)
         self.assertNotIn("Georgia", front)
         self.assertNotIn("Arial", front)
         self.assertIn("A &lt;Place&gt; &amp; Rain", front)
+        self.assertIn("by Matt Halloran", front)
         self.assertIn("data:image/png;base64,", front)
         self.assertIn("data-style-id=\"gouache-storybook-cover\"", front)
         self.assertIn("On a rainy night, Bea hears a tap.", back)
+        self.assertIn("by Matt Halloran", back)
+
+    def test_project_author_is_configurable_and_style_effects_are_deterministic(self):
+        spec = self.spec()
+        spec["author"] = ""
+        resolved = resolve_cover_direction(spec)
+        self.assertEqual(resolved["typography"]["title_layout"], "overlay")
+        self.assertEqual(resolved["image_effects"], ["paper-grain"])
+        front, back, _ = compose_generated_cover_html(spec, resolved)
+        self.assertIn("by Matt Halloran", front)
+        # Literary landscape covers carry a deterministic vintage finishing effect.
+        literary = dict(spec)
+        literary["style_id"] = "literary-landscape-cover"
+        first = resolve_cover_direction(literary)
+        second = resolve_cover_direction(literary)
+        self.assertEqual(first["image_effects"], ["vintage-film", "soft-vignette"])
+        self.assertEqual(first["processed_art_sha256"], second["processed_art_sha256"])
+        self.assertNotEqual(first["processed_art_sha256"], first["art_sha256"])
 
     def test_generated_direction_rejects_external_art_and_bad_sha(self):
         spec = self.spec()

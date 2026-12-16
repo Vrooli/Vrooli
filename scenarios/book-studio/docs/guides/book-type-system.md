@@ -66,7 +66,7 @@ PYTHONPATH=api/src python3 -m book_studio.library \
 Visual assets and prose have one shared declarative route/style system in `packages/asset-generation`:
 
 - `routes.json` declares `image-tools-ai` (default raster/painterly/photo/character art; model auto-selected from the host), `programmatic-vector` (first-class for geometric/typographic/diagram/ornament work and fallback), `live-type-composition` (always separate for titles/body/captions), `deterministic-ops` (upscale/print_prep/ocr/quality), `existing-asset`, `prose-studio` (durable book prose with typed brief/profile/export lineage) and `direct-agent-draft`, with justified defaults and fallbacks.
-- `styles/cover.json` has 12 cover art styles and `styles/illustration.json` has 13 interior illustration/ornament styles. Each references `templates/design/aesthetics` records, adds role-specific composition/negative/quality instructions, form axes with option prompts, and recommends routes/presets.
+- `styles/cover.json` has 28 cover art styles and `styles/illustration.json` has 28 interior illustration/ornament styles. Each references `templates/design/aesthetics` records, adds role-specific composition/negative/quality instructions, form axes with option prompts, and recommends routes/presets.
 - Compose multiple directions/configurations deterministically from a seed, pinning axes with `--set` and leaving the rest to the seeded RNG:
   ```bash
   node packages/asset-generation/bin/generation.mjs compose --role cover --title "<title>" --subject "<premise>" --book-type picture-book --seed 7 --json
@@ -80,7 +80,29 @@ Visual assets and prose have one shared declarative route/style system in `packa
 
 The sample at `api/src/book_studio/engine/source/template-picture-book-sample.json` uses existing procedural placeholder PNGs (not image-tools generation); it validates layout/zone/contrast behavior only and must not be presented as a visual-quality comparison.
 
-- Real generated proof editions: `artifacts/book-proof-a-place-out-of-the-rain-2026-12-15/index.html` (v0.3.0 picture book: 12 unique image-tools scenes, 6 cover directions including programmatic vector, `proof_audit` pass, store edition `5685eef5…`) and `artifacts/book-proof-board-book-a-place-out-of-the-rain-2026-12-15/index.html` (v0.1.0 24-page 7×7 board book, store edition `b4673ae1…`); generated sources at `api/src/book_studio/engine/source/a-place-out-of-the-rain-generated.json` and `...board-book.json`.
+- Generated proof editions now live in the Book Studio **Proof library** at `/proofs` (served by `/api/proofs`). Current library: 18 proofs across picture book, board book, illustrated nonfiction, exercise workbook, interactive lesson, novel, chapter book and prompt journal. Latest additions (2026-12-16): *The Lantern Hour* v0.1.0 (`61a7e9a1…`, prompt journal), *The Map in the Margins* v0.1.0 (`8a3de94a…`, chapter book) and *How a Street Works* v0.1.0 (`c1d44dff…`, illustrated nonfiction), each with three cover directions, local image-tools art, live-type SVG diagrams where applicable, PDF/EPUB/EPUBCheck and passed audit. Earlier cross-category proofs: *The Small Weather Book* (`b2adb8ac…`), *Clear Notes at Work* v0.3.0 + interactive variants (`9ca1603b…`, `8b00b3f5…`, `e5439eff…`), *The Keeper of Small Rooms* (`b6fc0e69…`), *A Place Out of the Rain* v0.6.0 (`e5e307cb…`) and board book v0.2.0 (`831ef88b…`). Retained edition bytes live under the `editions` data-class store; derived proof previews and `index.json` live under the `proofs` cache-class store (`~/.vrooli/cache/vrooli/book-studio/proofs`) and are regenerated from retained editions. Each retained proof/interactive edition is automatically registered in the store `.deliverables` for portfolio weekly-report evidence (`python -m book_studio.deliverables sync` backfills idempotently).
 
 - Whole-book illustration plan: pass a brief with `title`, `style_id`, `cast`, and a `spreads` array of `{id, page_type, scene}` to `art_directions` (`python3 -m art_directions plan.json --role illustration --seed 21 --keep-defaults --set palette=... --output plan-out.json`). It assigns a stable per-spread seed, rejects duplicate scenes, keeps one style/form/cast lock across the book, and emits one composed direction per spread so every spread can have unique art.
 - End-to-end proof audit: `PYTHONPATH=api/src/book_studio/engine python3 -m proof_audit <manifest.json> [--ocr] --covers-dir covers --fronts-dir previews/covers --require-unique-art` (also `python3 -m checks proof-audit ...`). It verifies manifest file hashes, PDF page count/font embedding/effective image dpi, composition rules, EPUB structure, unique spread art when required, optional OCR no-lettering on retained art, cover receipt linkage and cover thumbnail legibility.
+
+- Proof library rebuild from canonical retained editions: `PYTHONPATH=api/src python3 -m book_studio.proofs --proofs-dir ~/.vrooli/cache/vrooli/book-studio/proofs rebuild --store-dir ~/.vrooli/data/vrooli/book-studio/editions` reconstructs `proof.json`, covers, contact sheets, spreads and scene thumbnails after cache eviction without a temporary bundle.
+
+## Complete proof build (project-owned orchestration)
+
+Use the reusable proof builder instead of ad-hoc build scripts. A proof config names the template source, package version, cover specs, retained direction metadata and work directory; the builder runs the owning tools in order, retains the complete edition, ingests the `/proofs` presentation and refreshes the catalog:
+
+```bash
+cd scenarios/book-studio
+PYTHONPATH=api/src python3 -m book_studio.proof_builder /path/to/proof-config.json
+```
+
+What it does:
+
+1. Runs `package_book` (template source detection -> HTML + print PDF + EPUB, optional EPUBCheck) into a fresh immutable package.
+2. Rewrites each cover spec to link the exact interior PDF and runs `cover_composer` for every cover direction (licensed live type over retained art, measured title contrast/wash, full wrap geometry).
+3. Renders cover wrap/front previews, an interior contact sheet, all spread previews and scene thumbnails; retains the cover and interior direction JSON.
+4. Runs `proof_audit` with file hash, page count, fonts, effective DPI, composition rules, EPUB structure, unique art, OCR no-lettering and cover receipt checks.
+5. Imports the package, covers, audit/provenance and `BOOK-PROOF.md` into the edition store as an immutable edition, ingests the proof presentation into the bounded `proofs` cache store and updates `docs/library/catalog.json`.
+
+Stored example configs for the 2026-12-15 proof corpus live under `api/src/book_studio/engine/proofs/<book-slug>/proof-config.json` with their cover specs and retained direction JSON. Proof config essentials: `book_key`, `title`, `version` (package version), `store_version`, `template_id`, `source`, `package_root`, `work_dir`, `covers: [{name, spec}]`, optional `art_directions`/`cover_directions`, `epubcheck`, `catalog_output`. The `proof_audit` and cover preview evidence remain attached to the edition so no temporary `/tmp` or research folder is needed to browse `/proofs`.
+

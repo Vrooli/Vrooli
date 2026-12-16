@@ -27,6 +27,7 @@ the standard full-stack Vrooli scenario shape:
   metadata, testing config, and CLI install wiring.
 - Domain-first API shape with per-domain service, repository, schema,
   handler module, mocks, and tests.
+- Approval-gated outreach control plane under `outreach/` (tracked registry + SQLite schema v4 + proof assets + operator dashboard) with docs at `docs/domains/outreach/`, backups in declared data storage and `make -C scenarios/content-desk outreach-doctor`.
 - SQLite by default. Add external resources to `.vrooli/service.json`
   only when this scenario actually needs them.
 - UI/CLI guardrails for i18n, accessibility, API base resolution,
@@ -112,6 +113,7 @@ finer-grained presets.
 | Author UX intent | [`experience/README.md`](experience/README.md) |
 | Run the scenario | [`docs/QUICKSTART.md`](docs/QUICKSTART.md) |
 | Understand the architecture | [`docs/concepts/ARCHITECTURE.md`](docs/concepts/ARCHITECTURE.md) |
+| Outreach domain (campaigns, leads, sequences, packets, recovery) | [`docs/domains/outreach/README.md`](docs/domains/outreach/README.md) · [`outreach/INDEX.md`](outreach/INDEX.md) · [`outreach/manifest.json`](outreach/manifest.json) |
 | Map product domains | [`docs/concepts/DOMAINS.md`](docs/concepts/DOMAINS.md) |
 | Track workflows, data, and integrations | [`docs/concepts/FLOWS.md`](docs/concepts/FLOWS.md), [`docs/concepts/DATA.md`](docs/concepts/DATA.md), [`docs/concepts/INTEGRATIONS.md`](docs/concepts/INTEGRATIONS.md) |
 | Capture monetization and launch strategy | [`docs/business/MONETIZATION.md`](docs/business/MONETIZATION.md), [`docs/business/GO-TO-MARKET.md`](docs/business/GO-TO-MARKET.md) |

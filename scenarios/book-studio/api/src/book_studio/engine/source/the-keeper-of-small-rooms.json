@@ -1,0 +1,702 @@
+{
+  "schema_version": 1,
+  "template_id": "novel",
+  "title": "The Keeper of Small Rooms",
+  "subtitle": "A novel of repair and remembrance",
+  "reader_promise": "A quiet story about inheritance, repair, and the things a street keeps.",
+  "language": "en",
+  "front_matter": [
+    {
+      "title": "Dedication",
+      "text": "For everyone who has ever left something behind and hoped it would be kept."
+    },
+    {
+      "title": "An epigraph",
+      "text": "“A repair is only a promise that the object may continue.” — from the shop’s hand-lettered sign"
+    }
+  ],
+  "back_matter": [
+    {
+      "title": "A note on the story",
+      "text": "This short novel is a work of fiction. Marrow Street, the repair shop, and its ledger are invented. Any resemblance to an actual street, shop, or person is coincidental."
+    },
+    {
+      "title": "Reading group questions",
+      "text": "1. Why does Mira decide to return the held objects instead of selling them or throwing them away?\n2. What does the ledger represent for her uncle, and what does it become for Mira?\n3. The story keeps returning to small acts of repair. Which repair seems most important to you, and why?\n4. What do the green door and the narrow room mean to Ada — and to Mira?\n5. The last line is “There’s still room.” What kind of room do you think Mira means?"
+    },
+    {
+      "title": "About the text and illustrations",
+      "text": "The story and the two ink-wash plates were made for this edition. The plates were generated locally with image-tools and print-prepped to 300 dpi. © 2026 Matt Halloran."
+    }
+  ],
+  "provenance": {
+    "content_origin": "Generated literary novel proof v0.2.0: expanded complete short novel in three chapters with richer prose, two original local ink-wash plates, proper chapter openers and typographic page system; authored by Matt Halloran.",
+    "generated_with_ai": true,
+    "external_assets": [],
+    "generation_runs": [
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "ink-wash-narrative-illustration",
+        "job_id": "f1131dea-0596-4328-a30c-16a78f15fc07",
+        "seed": 1839881278,
+        "prompt_sha256": "ec3c0dae99f96804cdff23a9277f246e9cb9c81b4c4046b8d3ce5f6c9c120ab0",
+        "output_sha256": "465c47dac6ed69374cf1b0c03980fbb4a21012b0489afb1799bd4d4d22bf396b",
+        "print_sha256": "5aa78ef08fd6e6396a5039ad5506838762a1500f8c5c5609091088e113bcebbc",
+        "output_asset": "assets/illustrations/small-rooms/plate-shop.jpg",
+        "dpi": 300
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "ink-wash-narrative-illustration",
+        "job_id": "fa54f072-108c-4f52-b3d3-45071317dd20",
+        "seed": 1439602165,
+        "prompt_sha256": "8f303cd0920bdc4c9bcffdd460df5bbc407ab2c6244cd5efc9a00eeb9ee96033",
+        "output_sha256": "0fb1e46f546d4e31d2f2bd069f6b68da3ad6d4fd6371e1a664ba8f5c510c9217",
+        "print_sha256": "3060857190423c66fe4231c4858b1181385dcc131d2c8631a4fa4cdb33def438",
+        "output_asset": "assets/illustrations/small-rooms/plate-ledger.jpg",
+        "dpi": 300
+      }
+    ]
+  },
+  "spreads": [
+    {
+      "id": "rooms-01",
+      "page_type": "opener",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "The shop had one window, one door, and a bell that had been repaired so many times it no longer rang so much as sighed. Mira stood on the pavement with her uncle’s keys in her coat pocket and the rain coming down in a fine grey sheet that seemed to have been falling since November."
+            },
+            {
+              "kind": "paragraph",
+              "text": "She had not been inside since she was nine. Then, the shelves had seemed to reach the ceiling; now she could see the top of every one. A narrow bench ran along the back wall beneath a brass lamp. Above it, a hand-lettered sign read: A repair is only a promise that the object may continue."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The street was quiet in the way streets become quiet when they have known the same few families for a long time. A bakery window glowed next door. Somewhere a bicycle chain turned, hesitated, and went still."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The shop had been called A. Bell & Co. for as long as anyone on Marrow Street could remember, though the sign above the door had weathered until only the initial remained. Mira had walked past it a hundred times without looking up. Now she stood on the wet pavement with the keys in her hand and the rain finding the gap at her collar, and the window seemed to be watching her back."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Inside, the air held the smell of brass polish, old paper and cold tea. A clock somewhere behind the counter kept time a little slower than the rest of the street. She had expected dust and disorder. What she found was a room where every object had been left exactly where it was needed, as though its owner had only stepped out for a moment and would return before the kettle cooled."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms",
+          "heading": "Chapter One"
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Her uncle had died in November. The solicitor had used the word “contents” as if they were a single thing that could be weighed. A shop, a flat, forty years of small repairs. Mira had taken the train down from the city with one bag and a list of practical questions, and the list had lasted exactly as long as the walk from the station."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Now she turned the key. The lock gave easily. Inside, the air smelled of brass polish, cold tea and the papery dust of things wrapped carefully and put away."
+            },
+            {
+              "kind": "paragraph",
+              "text": "She stood in the doorway until the rain stopped ticking on her umbrella, then stepped in and let the door close behind her. The bell sighed once and was silent."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The solicitor had used the word effects on the telephone, as though the shop were a drawer to be emptied and closed. Mira had signed the papers without reading the inventory. It was easier to sign than to explain that she remembered her uncle’s hands, not his accounts: the way he turned a screwdriver, the patience with which he listened to a broken watch before opening it, the little nod he gave when a thing began to work again."
+            },
+            {
+              "kind": "paragraph",
+              "text": "She stepped over the threshold. The bell above the door gave a thin, familiar chime, and all at once she was nine years old, sitting on the high stool by the counter with a jam jar of loose screws while her uncle worked through a Saturday afternoon. The memory was not sad so much as specific. It had a temperature and a sound. She closed the door behind her against the rain and stood in the quiet, waiting for it to decide what it had come to say."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms"
+        }
+      }
+    },
+    {
+      "id": "rooms-02",
+      "page_type": "text",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "The first thing she found was the ledger. It lay open on the bench under the brass lamp, its pages thick and soft at the corners. Each line held a date, a name, a short description of an object, and a final column headed “held”. Some entries had been crossed out neatly. Others had been waiting so long the ink had faded to the colour of weak tea."
+            },
+            {
+              "kind": "paragraph",
+              "text": "A child’s wooden boat with one mast. A music box with a missing tooth on its comb. A pair of spectacles in a leather case, the left lens cracked. A silver thimble. A watch that still ticked, though its hands had stopped at ten past four some years ago."
+            },
+            {
+              "kind": "paragraph",
+              "text": "She turned the pages slowly, the way one turns the pages of a letter that was never meant to be read aloud. Each object had been described in two or three careful words, as though her uncle had been afraid of giving the broken things too much dignity, or too little."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Each line in the ledger had a date, a name and a few careful words: a child’s wooden boat with one mast; a music box with a broken tooth on its comb; a green door key cut in 1974. In the back of the book, tucked into the seam, she found a packet of receipts from a watchmaker who had gone out of business before she was born. He had kept everything, she thought. Not from greed, but because he did not know how to let a thing think itself forgotten."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms"
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "She had assumed, in the way of people who have not yet had to sort through a life, that the shop would be mostly junk. Instead it was orderly. Every drawer had a label. Every broken thing had been cleaned before it was set aside. On a shelf above the bench, a row of tiny glass jars held screws sorted by size and colour, and a tin of buttons had been arranged by shade."
+            },
+            {
+              "kind": "paragraph",
+              "text": "At the bottom of the ledger, in her uncle’s small upright hand, she found a page headed “Not collected”. There were forty-one names. Some had telephone numbers written beside them, though the numbers had grown too many digits for the world outside. A few had addresses in streets Mira remembered from childhood; a few had only a first name and a question mark."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Under the last name, he had written: “If I forget, someone will remember for me.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "She read the last entry twice. Then she read the names before it, one after another, until the street began to assemble itself around her: the tailor on the corner, the bakery with its striped awning, the family who had lived above the hardware shop and moved away the summer the river flooded. None of them had gone very far, she realised. They had simply left things behind and trusted that someone would still be here to remember where they belonged."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Under the ledger she found a shallow drawer of tagged objects waiting for their owners. She did not know yet whether they would come. She only knew that the drawer had been pulled open and closed many times, its runner worn smooth as a river stone, and that her uncle had kept a chair beside it for people who needed to sit down before they could say what they had lost."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms"
+        }
+      }
+    },
+    {
+      "id": "rooms-03",
+      "page_type": "plate",
+      "art_reference": {
+        "asset_id": "small-rooms-plate-shop",
+        "path": "assets/illustrations/small-rooms/plate-shop.jpg",
+        "sha256": "5aa78ef08fd6e6396a5039ad5506838762a1500f8c5c5609091088e113bcebbc",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style ink-wash-narrative-illustration; upscaled 4x and print-prepped to 1668x2568 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A narrow old repair shop at dusk seen through rain-beaded glass with warm lamplight and one figure at a bench.",
+        "prompt": "Ink wash narrative illustration for a book scene about a narrow old repair shop at dusk seen through rain-beaded glass, warm lamplight inside, one quiet figure working at a bench, dark umbrellas passing on the wet street outside. Expressive sumi-like ink contours and layered transparent washes, soft negative space, restrained limited palette, strong focal figure or object with atmospheric depth and generous quiet area. indigo ink wash, warm grey and cream paper quiet charged encounter with soft falling light absorbent rice paper with bleeding ink edges No lettering, text, borders, frames or symbols resembling letters. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "model": "flux-2-klein-4b",
+        "seed": 1839881278,
+        "source_job_id": "f1131dea-0596-4328-a30c-16a78f15fc07",
+        "source_style_id": "ink-wash-narrative-illustration",
+        "source_style_name": "Ink Wash Narrative Illustration",
+        "source_raw_sha256": "465c47dac6ed69374cf1b0c03980fbb4a21012b0489afb1799bd4d4d22bf396b",
+        "prompt_sha256": "ec3c0dae99f96804cdff23a9277f246e9cb9c81b4c4046b8d3ce5f6c9c120ab0",
+        "negative_sha256": "178770f700c7212b9b23490bd62aac6682caa1cf6e1ea19ed87f90d39d810fef",
+        "aesthetic_refs": [
+          "mood-print-looks#mood-print-looks-ukiyo-e",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+          "style-fusions#style-fusions-japanese-ink-reeded-glass"
+        ],
+        "form": {
+          "palette": "indigo-wash-paper",
+          "mood": "quiet-encounter",
+          "surface": "rice-paper"
+        },
+        "runtime_tier": "local-gpu",
+        "execution_device": "gpu",
+        "generated_at": "2026-12-15T17:03:29.949060018Z",
+        "print_box_in": {
+          "width": 5.5,
+          "height": 8.5
+        }
+      }
+    },
+    {
+      "id": "rooms-04",
+      "page_type": "text",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "The music box belonged to a woman called Ruth Okonjo. Her address was three streets away, above a shop that now sold mobile phones. Mira found her by telephone through a neighbour who remembered the name. Ruth was cautious at first, then confused, and then silent for so long that Mira wondered whether the line had gone dead."
+            },
+            {
+              "kind": "paragraph",
+              "text": "“That box was my mother’s,” Ruth said when Mira set it on the table. “I thought it was gone for good. I moved, and then I moved again, and I suppose I stopped believing anyone kept things that long.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "She wound it. The tune came out slowly, missing one note where the comb had lost a tooth, and Ruth laughed as if the missing note were an old friend."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Ruth Okonkwo stood in the doorway with her coat still dripping and said she had walked past the shop three times before finding the courage to knock. The music box had been her mother’s, and it had gone missing in the confusion of a move when Ruth was in her twenties. She held it in both hands like a small warm animal. When she wound the little brass key, the tune came out slowly, a note short at the end of every second bar, and Ruth began to cry without seeming to notice."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms"
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Mira did not charge her. That evening she sat in the shop and wrote a line in the ledger beside the entry: “Returned. 14 March.” The words looked too small for what had happened. She looked at them for a while, then closed the cover and listened to the rain in the gutter."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The next object was the wooden boat. The name beside it was a child’s: Sam Ives. The address was a flat above the laundrette. A man in his fifties opened the door, looked at the boat in Mira’s hands, and stood very still."
+            },
+            {
+              "kind": "paragraph",
+              "text": "“I made that with my father,” he said. “I thought my mother had thrown it out when we moved.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "He turned the boat over and over, as though checking that it was real. Behind him a kettle began to whistle, and neither of them moved to answer it."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mira did not charge her for the missing tooth, or for the hour it had taken to find it. Ruth tried to press a note into her hand; Mira folded her fingers closed around it and said the shop had already waited a long time for this ending. After Ruth left, the quiet in the room felt newly furnished. Mira stood by the window and watched the woman cross Marrow Street without hurrying, holding the box against her chest."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The wooden boat belonged to a man named Peter, who arrived the following morning with two cups of coffee and the careful air of someone who had been rehearsing what he would say. He turned the boat over and over, as though checking that his father’s tiny pencil marks were still on the underside. “I made that with him,” he said. “I thought it was lost when the roof leaked.” He laughed once, briefly, and then did not know where to put his hands."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms"
+        }
+      }
+    },
+    {
+      "id": "rooms-05",
+      "page_type": "text",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Some people did not want their objects back. One woman asked Mira to keep the cracked spectacles because she could not bear to see them in a drawer again. A young man said the watch had belonged to someone he would rather not think about, and asked her to hold it until he was older. Mira wrote all of this in the ledger. She began to understand that “held” was not a failure. It was a kind of promise, even when the other person had not come back for it yet."
+            },
+            {
+              "kind": "paragraph",
+              "text": "There were visits that ended in tears and visits that ended in a handshake. There was a woman who brought a tin of biscuits, and a man who turned out to have moved twice since the address in the ledger and now lived on the other side of town. Mira learned to ask whether people wished to be found before she left a note. She learned that keeping something was a relationship, not a tidy shelf."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Some people did not want their objects back. One woman studied the chipped blue dish she had left behind after a divorce and said that a house could only hold so many old versions of itself. She asked Mira to keep it until someone else needed a dish more than she needed the memory. A man brought his own bad cup and traded it for a better one from the shelf, then spent twenty minutes choosing which. There were visits that ended in tears and visits that ended in silence, and Mira learned to let each one finish in its own time."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms"
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Elias from the bakery next door brought her tea at four o’clock, when the light left the window and the shop turned blue. He had known her uncle for twenty years and had never once asked what was in the drawers. He set the cup on the bench, wiped his hands on his apron, and looked around as though the shop were a room he had not been in since boyhood."
+            },
+            {
+              "kind": "paragraph",
+              "text": "“He used to say a shop like this is a small room for other people’s missing things,” Elias told her. “I thought that was just a nice sentence. Now I think he meant it.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mira looked at the ledger. Forty-one names. Thirty-nine objects. “I suppose I should finish the list,” she said."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Elias shook his head. “Finish the list, and you’ll only start another.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Elias from the bakery next door brought her tea at four every afternoon, a habit begun by her uncle and continued without discussion. He wiped the counter before setting down the cup, as if that had also been written down somewhere. “He used to say a shop like this is a small room for things on their way back,” Elias said. “People come in with a broken watch and leave with a question answered.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mira looked at the ledger. Fifty-three names now crossed out; thirty-four waiting for an owner, or for news. Some of the objects were so small they could be lost in the fold of a handkerchief: a single earring, a lead soldier’s boot, a scrap of ribbon. Others filled a shelf by themselves. Elias shook his head when she tried to explain the arithmetic. “Finish the list,” he said, “and you’ll know something about the street.”"
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms"
+        }
+      }
+    },
+    {
+      "id": "rooms-06",
+      "page_type": "scene-break",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "On Thursdays she repaired whatever could be repaired and searched for the rest. She learned to clean brass with a soft cloth and a little vinegar. She learned that a music box comb could be made to sound again with a tiny adjustment, though the missing note would stay missing unless she cut a new tooth by hand."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The shop filled with small sounds: the tick of the stopped watch, the sigh of the bell, the scrape of a drawer. Customers began to bring her new things, too. A bicycle bell. A cracked saucer. A clock that ran fast because someone had oiled the wrong screw. Children came in to watch her hands, and she discovered that she liked being watched while she worked."
+            },
+            {
+              "kind": "paragraph",
+              "text": "On Thursdays she repaired whatever could be repaired. She learned to listen to a watch the way her uncle had taught her: lay it flat, close your eyes, let the ticking come to you and notice where it faltered. A clock returned to working order was not a dead thing brought back to life, she decided. It was only an object being given the chance to do what it had always been made to do, and there was an ordinary comfort in that."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The shop filled with small sounds: the tick of the wall clock, the scratch of her pen in the ledger, rain sliding from the eaves to the gutter. Sometimes she worked with the door open and people stopped to look without coming in. She made no attempt to draw them across the threshold. The window was enough, and the sign above the door, and the light left on behind the counter at dusk."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms"
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "At night, when the rain came down Marrow Street, she left the lamp on above the bench."
+            },
+            {
+              "kind": "paragraph",
+              "text": "She told herself this was for the neighbours, who liked to see a light in the window. She knew it was also for the objects, though she would not have said so aloud."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Some evenings she read the ledger by the lamp. She memorised the names. She imagined the people coming back, older than their entries, touching the wood of a drawer with a kind of recognition. She did not know whether her uncle had imagined the same thing, or whether he had simply been too stubborn to throw anything away."
+            },
+            {
+              "kind": "paragraph",
+              "text": "At night, when the rain came down Marrow Street, she sat in the back room with the ledger open under the lamp. The pages were a kind of map, she thought, though the streets on it were not the same as the ones outside. Every crossing-out left a small blank where a name had been. She began to wonder whether the list was meant to be finished or simply kept going, one line added each time somebody remembered a thing they had lost."
+            },
+            {
+              "kind": "paragraph",
+              "text": "She told herself this was for the neighbours, who came in with heat in their faces and left slower than when they had arrived. Some evenings she read the ledger by the lamp; other evenings she listened to the rain and let the names rise without turning the page. The shop was still her uncle’s shape around her shoulders. She had not yet changed anything. She was waiting to see whether it would change the shape of her in return."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms"
+        }
+      }
+    },
+    {
+      "id": "rooms-07",
+      "page_type": "text",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "The last name in the ledger belonged to a girl called Ada Marsh. The object was a small brass key, no longer attached to anything. In the description her uncle had written: “Key to a green door, back of the churchyard. No address. Child said she would remember.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mira had passed the churchyard a hundred times. She had never noticed a green door. On a Saturday morning she took the key and walked down Marrow Street until the shop windows gave way to railings and wet grass. The key was warm in her palm from her pocket."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The door was set into the wall at the back of the churchyard, its paint faded to the colour of old sage. The key turned with a sound like a held breath released."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The last name in the ledger belonged to a girl called Ada Marsh. Against it, in her uncle’s careful hand, was written a row of numbers that Mira did not understand and a line that seemed almost like an apology. Mira had passed the churchyard a hundred times on the way to school and had never noticed a name among its stones that might belong to a child. The address beside the entry was not a house but a narrow passage between the bakery and the old stable wall, so easy to miss that she had walked past the opening without seeing it."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The door was set into the wall at the back of the passage, painted the same dark green as the gate. Ivy had grown over the lintel and someone had swept the step recently. Mira stood there with the rain gathering on the brim of the tin roof above her. She thought of turning back, of restoring the ledger to its drawer and forgetting how little she knew about this street. Instead she knocked twice, then once more, the way her uncle used to knock."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms"
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Inside was a narrow room with a brick floor and a single high window. A wooden chair, a shelf of dusty hymnals, a tin box on the sill. A cobweb hung in one corner, and the air smelled of stone and old candles."
+            },
+            {
+              "kind": "paragraph",
+              "text": "It was not treasure. It was simply a place someone had once called hers. Mira stood in the doorway and felt the particular quiet of a room that has been kept."
+            },
+            {
+              "kind": "paragraph",
+              "text": "She did not know whether Ada Marsh was alive, or whether she would ever come back for a key she had left with a kind man in a shop. But she understood now why her uncle had kept it. Some objects are not lost until the last person who knows their story stops telling it."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Inside was a narrow room with a brick floor and a crooked table beneath a single high window. On the table lay a cardboard box tied with string, the kind in which a child might keep treasures or a shopkeeper might store buttons. Mira untied it and found folded letters, a green door key, and a small brass bell. None of it was treasure in any sense a stranger would recognise. It was simply a place where someone had put the things they could not carry."
+            },
+            {
+              "kind": "paragraph",
+              "text": "She did not know whether Ada Marsh was alive or whether the key belonged to her at all. What she knew was that the room had been kept clean, and that the ledger’s last line had been written after the year on the key. She wrapped the box again and carried it back through the rain. The bell above the shop door chimed when she entered, and she set the box on the counter between the ledger and the lamp."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms"
+        }
+      }
+    },
+    {
+      "id": "rooms-08",
+      "page_type": "opener",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "In April the solicitor wrote again about the lease. Mira read the letter twice at the bench, then put it under the ledger and did not answer. The rent was not impossible. It was simply a number that assumed the shop would be there, and the shop had only ever been her uncle’s promise that it would be."
+            },
+            {
+              "kind": "paragraph",
+              "text": "She took the sign down one afternoon and painted it on the pavement, the letters running together whenever the wind changed. When she hung it back up, it looked less like a sign and more like a thing she had chosen."
+            },
+            {
+              "kind": "paragraph",
+              "text": "In April the solicitor wrote again about the lease. There were figures in the letter and a date in early July, by which time he wished to know whether the premises would be kept open or offered to a new tenant. The letter also asked whether Mira was a fit person to hold a shop licence, a phrase that made her laugh aloud in the empty back room."
+            },
+            {
+              "kind": "paragraph",
+              "text": "She took the sign down one afternoon and painted it carefully at the picnic table in the yard. She restored the full name first—A. Bell & Co.—then stood back and saw that it still looked like something addressed to a stranger. In the end she left the old initial and added, underneath, only a second line: Repairs, and Lost Things. It was not much of a description, but the neighbours seemed to understand it, and the baker nodded approvingly when he passed."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms",
+          "heading": "Chapter Two"
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "The shop had never made much money. Her uncle had repaired clocks, spectacles, toys, a violin once, and a set of grandfather-clock hands that a man had brought in a paper bag. His prices were low. He had kept the shop open because he liked the hours, he said, and because people needed somewhere to bring the things they could not throw away."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mira began to understand that he had also kept it open for himself. The routine, the lamp, the bell. The daily permission to look closely at small things and call it work."
+            },
+            {
+              "kind": "paragraph",
+              "text": "She put the solicitor’s letter in a drawer and wrote “Rent” in the margin of the ledger, then crossed it out. There would be time to think about numbers. There was still a list to finish."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The shop had never made much money. Her uncle had taken in clocks and watches and the occasional stubborn machine, and he had charged enough to keep the lights on and not a penny more. Mira began to understand that he had also kept it open for another reason: because a street needed at least one room in which a person could be treated gently, with no hurry and no need to explain more than they wished to."
+            },
+            {
+              "kind": "paragraph",
+              "text": "She put the solicitor’s letter in the drawer beside the ledger and wrote a brief reply on a card. She would stay until July, she said, and then decide. It was not a promise, but it was an answer. When she posted it, the rain had stopped and the pavement shone like a long dark sheet of paper with the street written along it in small reflected lights."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms"
+        }
+      }
+    },
+    {
+      "id": "rooms-09",
+      "page_type": "text",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Mira began to make changes. Not many. She painted the sign, keeping the same words. She put a small card in the window that said “Open” on one side and “Back soon” on the other. She bought a second lamp for the bench and a tin of decent tea. She also began to repair things people brought in now, not only the held things. A child’s bicycle bell. A pair of boots. A toaster that had stopped toasting. It was not glamorous work, but it was steady, and it kept her hands busy while her thoughts settled."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The spring grew warmer. The bakery propped its door open with a brick, and the smell of bread drifted into the shop between customers. Mira started leaving the door open too, so the bell could be heard by people passing."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mira began to make changes, though not many. She painted the back room a warmer cream, re-edged the shelves with strip timber, and hung a second lamp above the counter so that the objects in the window could be seen from across the street. She left the ledger exactly where it was. Some people came in just to sit for a few minutes, and she learned to let them do that without asking what they were looking for."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The spring grew warmer. The bakery propped its door open and the smell of bread drifted through the shop all morning. The tailor’s radio played from an upstairs window. Marrow Street was not becoming a different place, Mira thought; it was only becoming more fully itself, as though the whole street had been holding its breath until the rain stopped."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms"
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "One afternoon a woman came in with a green door key and asked, very carefully, whether a shop like this ever kept anything for a long time. She was carrying a paper bag and a folded umbrella, and she stood just inside the doorway as though not entirely sure she was allowed to come further in."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mira looked at the ledger, then at the woman’s face. “Sometimes,” she said. “Would you like to sit down?”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "The woman sat. Outside, the rain had stopped, and the street shone like a thing recently cleaned."
+            },
+            {
+              "kind": "paragraph",
+              "text": "One afternoon a woman came in with a green door key in her palm. She was older than the ledger, with grey hair pulled back and a coat that had been mended at the cuffs. She stood just inside the doorway and did not look at the shelves or the signs. She looked only at Mira’s face, and then at the ledger open on the counter."
+            },
+            {
+              "kind": "paragraph",
+              "text": "“He said I would know the shop when I found it,” the woman said. “He said there would be a list.” Mira looked down at the last page, at the name that had waited longest, and then at the woman’s face. The rain had started again, very softly against the window. Outside, the street darkened and the lamp above the counter seemed to grow warmer."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms"
+        }
+      }
+    },
+    {
+      "id": "rooms-10",
+      "page_type": "text",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "The woman was Ada Marsh. She had come back to Marrow Street after her mother’s death, clearing out a house full of things she did not remember choosing. She had found a photograph of the churchyard door and remembered, suddenly, the brass key and the man who had promised to keep it. She had kept the photograph in her coat pocket for three weeks before she found the courage to walk down the street."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mira opened the drawer. The key was still there, wrapped in a square of soft cloth, with a paper tag bearing a date from nineteen years ago."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Ada reached for it, then stopped. “It’s smaller than I remember,” she said."
+            },
+            {
+              "kind": "paragraph",
+              "text": "“They usually are,” Mira said."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The woman was Ada Marsh. She had come back to Marrow Street after forty-one years, arriving on the bus from the coast with one small suitcase and a sense that she had left something unfinished. At nineteen she had run away with a boy her parents did not approve of, and in the hurry she had left a box in her uncle’s keeping. She had not meant to be gone so long. Then there had been a marriage, children, a divorce, a return to the coast, and always the knowledge that somewhere a small room still held the pieces of who she used to be."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mira opened the drawer. The key was still there, worn smooth by handling, tied to a label in her uncle’s small handwriting. Ada reached for it, then stopped. “It’s smaller than I remembered,” she said. “They usually are,” Mira said, and something in Ada’s shoulders softened, as though she had been holding a breath for decades and had finally found a safe place to let it out."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms"
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Ada held the key for a long time without speaking. “I didn’t think it would still be here,” she said at last. “I didn’t think anyone would remember.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "“He wrote it down,” Mira said. “He wrote everything down.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "She turned the ledger toward Ada and showed her the line: the date, the description, the word “held” in the final column. Ada read it, and then she laughed, and then she cried a little, and then she laughed again. She told Mira about the room behind the churchyard, how she had gone there as a girl to read and to be alone, how the key had been lost in a move when she was twelve."
+            },
+            {
+              "kind": "paragraph",
+              "text": "When Ada left, she took the key with her. Mira stood in the doorway and watched her walk toward the churchyard, her umbrella folded, the rain not yet returned."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Ada held the key for a long time without speaking. She opened the box, looked at the letters, and closed it again without reading a single page. “I don’t need to remember all of it,” she said. “I only wanted to know that it had been kept.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "“He wrote it down,” Mira said. “He wrote everything down.” She turned the ledger toward Ada and showed her the last line, still waiting for its ending. Ada read it slowly, tracing her own name with her eyes, and then she took the pen from the jar and drew a neat line through it. When Ada left, she took the key with her. Mira stood in the doorway and watched her walk past the bakery. At the corner, Ada turned once and lifted her hand. Then the rain began in earnest, and the street folded itself around her."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms"
+        }
+      }
+    },
+    {
+      "id": "rooms-11",
+      "page_type": "opener",
+      "pages": {
+        "left": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "That evening Mira wrote a new line at the bottom of the ledger: “Returned. Key to green door. Ada Marsh.” She drew a small tick beside it."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Then she turned to a fresh page and headed it “Still held”. There were eleven entries left. Some would be claimed. Some would not. She would keep them all the same. She wrote the first one down, then the second, then the third, and her handwriting looked a little more like his than she had expected."
+            },
+            {
+              "kind": "paragraph",
+              "text": "The shop was quiet. The lamp hummed. The ledger lay open on the bench like a small warm room."
+            },
+            {
+              "kind": "paragraph",
+              "text": "That evening Mira wrote a new line at the bottom of the ledger. She did not yet have a name to write, so she wrote the date and a short note: One returned after forty-one years. The ledger at last looked like her own, she thought, with its crossings-out and its small stories, and not merely like something she had been asked to keep safe."
+            },
+            {
+              "kind": "paragraph",
+              "text": "She turned to a fresh page and headed it Still unclaimed, then began to copy the names and descriptions that remained. When she reached the end she found another line, added that morning in a hand she did not at first recognise as her own: a brass key with a green door, brought in by a neighbour who no longer had a door for it. She smiled and added it to the list."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms",
+          "heading": "Chapter Three"
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Elias brought tea at four. The rain had returned, softly, and the lamp above the bench made a warm island in the blue room. He looked at the fresh page, then at her face, and did not ask."
+            },
+            {
+              "kind": "paragraph",
+              "text": "“You’re staying, then?” he asked."
+            },
+            {
+              "kind": "paragraph",
+              "text": "“For a while,” Mira said. “There’s still room.”"
+            },
+            {
+              "kind": "paragraph",
+              "text": "He nodded, as though this were the most sensible thing he had heard all month, and went back to the bakery to check the ovens."
+            },
+            {
+              "kind": "paragraph",
+              "text": "Elias brought tea at four. The rain had returned, soft and steady on the roof. He set the cup down and looked at the open ledger without trying to read it. “You’re staying, then?” he asked."
+            },
+            {
+              "kind": "paragraph",
+              "text": "“For a while,” Mira said. “There’s still room.” He nodded, as though this were the most sensible thing he had heard all week. In the window the little brass bell caught the lamplight. Above the door the old sign had been repainted, and beyond it Marrow Street continued quietly in the rain, full of people carrying things they had not yet decided whether to put down."
+            }
+          ],
+          "running_head": "The Keeper of Small Rooms"
+        }
+      }
+    },
+    {
+      "id": "rooms-12",
+      "page_type": "plate",
+      "art_reference": {
+        "asset_id": "small-rooms-plate-ledger",
+        "path": "assets/illustrations/small-rooms/plate-ledger.jpg",
+        "sha256": "3060857190423c66fe4231c4858b1181385dcc131d2c8631a4fa4cdb33def438",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style ink-wash-narrative-illustration; upscaled 4x and print-prepped to 1668x2568 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "An open drawer of compartments beside a worn blank ledger, a repaired music box and a brass key in morning light.",
+        "prompt": "Ink wash narrative illustration for a book scene about a small open drawer of labelled compartments and one worn blank ledger beside a repaired music box and a brass key, morning light across a quiet wooden counter. Expressive sumi-like ink contours and layered transparent washes, soft negative space, restrained limited palette, strong focal figure or object with atmospheric depth and generous quiet area. sepia ink, moss green and pale mist distant remembered scene softened by haze layered transparent washes with delicate bloom No lettering, text, borders, frames or symbols resembling letters. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "model": "flux-2-klein-4b",
+        "seed": 1439602165,
+        "source_job_id": "fa54f072-108c-4f52-b3d3-45071317dd20",
+        "source_style_id": "ink-wash-narrative-illustration",
+        "source_style_name": "Ink Wash Narrative Illustration",
+        "source_raw_sha256": "0fb1e46f546d4e31d2f2bd069f6b68da3ad6d4fd6371e1a664ba8f5c510c9217",
+        "prompt_sha256": "8f303cd0920bdc4c9bcffdd460df5bbc407ab2c6244cd5efc9a00eeb9ee96033",
+        "negative_sha256": "178770f700c7212b9b23490bd62aac6682caa1cf6e1ea19ed87f90d39d810fef",
+        "aesthetic_refs": [
+          "mood-print-looks#mood-print-looks-ukiyo-e",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+          "style-fusions#style-fusions-japanese-ink-reeded-glass"
+        ],
+        "form": {
+          "palette": "sepia-moss-mist",
+          "mood": "distant-memory",
+          "surface": "layered-wash"
+        },
+        "runtime_tier": "local-gpu",
+        "execution_device": "gpu",
+        "generated_at": "2026-12-15T17:01:50.699559893Z",
+        "print_box_in": {
+          "width": 5.5,
+          "height": 8.5
+        }
+      }
+    }
+  ]
+}

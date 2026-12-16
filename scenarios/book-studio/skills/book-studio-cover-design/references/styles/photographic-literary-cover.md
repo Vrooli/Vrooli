@@ -2,7 +2,7 @@
 
 Art-directed evocative photograph/painterly realism with cinematic quiet space.
 
-Role: `cover` · medium: `raster` · book types: `novel`, `illustrated-nonfiction`, `chapter-book` · image-tools preset: `book_art_cover`
+Role: `cover` · medium: `raster` · book types: `novel`, `illustrated-nonfiction`, `chapter-book`, `prompt-journal` · image-tools preset: `book_art_cover`
 
 ## Project aesthetic references
 - `reference-seeds#reference-seeds-1950s-fortune-covers` (from `templates/design/aesthetics`)
@@ -12,12 +12,37 @@ Role: `cover` · medium: `raster` · book types: `novel`, `illustrated-nonfictio
 ## Prompt template
 
 ```text
-Literary photographic book cover art for a book about {subject}. Evocative editorial photograph / painterly photorealism with one telling object or place, cinematic restrained light, shallow depth, believable texture, film grain, muted sophisticated palette, and a large quiet low-detail region for the title. {palette} {composition} {surface} Do not depict a recognizable real person or a stock-photo setup; no text or signage.
+Photographic artwork for a book about {subject}. Evocative editorial photograph / painterly photorealism with one telling object or place, cinematic restrained light, shallow depth, believable texture, film grain, muted sophisticated palette, and a large quiet low-detail region for a calm open area. {palette} {composition} {surface} Do not depict a recognizable real person or a stock-photo setup; no text or signage.
 ```
 
-Cover instruction: The image should suggest a story without illustrating plot mechanics; keep depth/contrast calm in the title zone and avoid faces looking into the title area.
+Cover instruction: The image should suggest a story without illustrating plot mechanics; keep depth/contrast calm in the calm open area and avoid faces looking into the calm open area. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.
 
 Negative: stock-photo smile, corporate handshake, cluttered scene, busy background behind title, oversaturated Instagram look, plastic 3d, typography, letters, numbers, logo, watermark, signature, border
+
+## Cover typography and finishing
+
+```json
+{
+  "typography": {
+    "display_font": "literata",
+    "body_font": "literata",
+    "title_layout": "overlay",
+    "title_zone": "auto",
+    "title_scale": 0.84,
+    "title_weight": 600,
+    "title_tracking": "-0.01em",
+    "title_line_height": 0.98,
+    "title_case": "none",
+    "subtitle_style": "serif-italic",
+    "author_style": "byline",
+    "accent_rule": false
+  },
+  "image_effects": [
+    "film-grain",
+    "halation"
+  ]
+}
+```
 
 ## Configurable form (fix with `--set`, leave the rest to seeded RNG)
 

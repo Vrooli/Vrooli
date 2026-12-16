@@ -2,7 +2,7 @@
 
 Friendly uncluttered picture-book cover with one charming character and soft handmade shapes.
 
-Role: `cover` · medium: `either` · book types: `picture-book`, `board-book`, `early-reader` · image-tools preset: `book_art_cover`
+Role: `cover` · medium: `either` · book types: `picture-book`, `board-book`, `early-reader`, `activity-workbook` · image-tools preset: `book_art_cover`
 
 ## Project aesthetic references
 - `mood-print-looks#mood-print-looks-cottagecore-named-2018-surged-2020` (from `templates/design/aesthetics`)
@@ -12,12 +12,36 @@ Role: `cover` · medium: `either` · book types: `picture-book`, `board-book`, `
 ## Prompt template
 
 ```text
-Children's picture-book cover art for a gentle story about {subject}. One clear charming character or object with a simple expressive silhouette, soft handmade cut-paper/gouache shapes, rounded friendly forms, warm harmonious palette, ample breathing room and a calm simple wash/sky area for the title. {palette} {composition} {surface} No lettering, text or decorative badge; keep the cover simple enough for a 4-year-old to recognise at a glance.
+Children's picture-book illustration for a gentle story about {subject}. One clear charming character or object with a simple expressive silhouette, soft handmade cut-paper/gouache shapes, rounded friendly forms, warm harmonious palette, ample breathing room and a calm simple wash/sky area for a calm open area. {palette} {composition} {surface} No lettering, text or decorative badge; keep the composition simple enough for a 4-year-old to recognise at a glance.
 ```
 
-Cover instruction: Favour one big lovable subject and very few supporting elements; title-safe area must be plain and quiet, not detailed foliage or texture.
+Cover instruction: Favour one big lovable subject and very few supporting elements; calm area must be plain and quiet, not detailed foliage or texture. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.
 
 Negative: busy scene, many small characters, scary detail, hyperrealistic texture, plastic 3d, saturated primary rainbow, cluttered border, typography, letters, numbers, logo, watermark, signature
+
+## Cover typography and finishing
+
+```json
+{
+  "typography": {
+    "display_font": "literata",
+    "body_font": "andika",
+    "title_layout": "overlay",
+    "title_zone": "top",
+    "title_scale": 0.8,
+    "title_weight": 700,
+    "title_tracking": "-0.02em",
+    "title_line_height": 0.96,
+    "title_case": "none",
+    "subtitle_style": "serif-italic",
+    "author_style": "byline",
+    "accent_rule": true
+  },
+  "image_effects": [
+    "paper-grain"
+  ]
+}
+```
 
 ## Configurable form (fix with `--set`, leave the rest to seeded RNG)
 

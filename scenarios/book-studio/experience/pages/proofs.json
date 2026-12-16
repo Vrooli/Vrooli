@@ -1,0 +1,34 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "proofs",
+    "title": "Proof library",
+    "routes": [
+      "/proofs"
+    ],
+    "purpose": "Present retained generated book proofs with cover directions, interior previews, scene provenance and automated audit evidence.",
+    "prd_refs": [
+      "OT-P0-001"
+    ]
+  },
+  "states": [
+    {
+      "id": "default",
+      "description": "Proof summaries and the selected proof detail are visible."
+    },
+    {
+      "id": "loading",
+      "description": "The proof library or selected proof is loading."
+    },
+    {
+      "id": "empty",
+      "description": "No generated proofs have been imported yet."
+    },
+    {
+      "id": "forbidden",
+      "description": "The signed-in account lacks Book Studio read access."
+    }
+  ]
+}

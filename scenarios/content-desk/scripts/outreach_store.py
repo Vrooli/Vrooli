@@ -35,190 +35,13 @@ SUPPRESSIONS_PATH = OUTREACH / "suppressions.json"
 OPERATOR_SETUP_EXAMPLE = OUTREACH / "operator-setup.example.json"
 PRIVATE_OPERATOR_SETUP = Path.home() / "private" / "marketing" / "operator-setup.json"
 
-SCHEMA_VERSION = "2"
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS meta (
-  key TEXT PRIMARY KEY,
-  value TEXT NOT NULL
-);
+SCHEMA_VERSION = "4"
+SCHEMA_PATH = OUTREACH / "schema" / "schema-v4.sql"
 
-CREATE TABLE IF NOT EXISTS campaigns (
-  id TEXT PRIMARY KEY,
-  line TEXT,
-  project TEXT,
-  title TEXT,
-  status TEXT NOT NULL,
-  offer_json TEXT,
-  audience_json TEXT,
-  approval_json TEXT,
-  sequence_ids_json TEXT,
-  source_log_json TEXT,
-  evidence_refs_json TEXT,
-  proof_assets_json TEXT,
-  qualification_json TEXT,
-  origin_policy TEXT,
-  raw_sha256 TEXT,
-  imported_at TEXT
-);
 
-CREATE TABLE IF NOT EXISTS leads (
-  campaign_id TEXT NOT NULL,
-  lead_id TEXT NOT NULL,
-  identity_ref TEXT,
-  display_label TEXT,
-  organization TEXT,
-  county TEXT,
-  towns_json TEXT,
-  tier TEXT,
-  score INTEGER,
-  score_components_json TEXT,
-  score_basis TEXT,
-  strategy TEXT,
-  gates_json TEXT,
-  status TEXT NOT NULL,
-  origin TEXT NOT NULL DEFAULT 'unknown',
-  source_family TEXT,
-  source_date TEXT,
-  public_contact TEXT,
-  notes TEXT,
-  imported_at TEXT,
-  updated_at TEXT,
-  PRIMARY KEY (campaign_id, lead_id)
-);
-
-CREATE TABLE IF NOT EXISTS sequences (
-  id TEXT PRIMARY KEY,
-  campaign_id TEXT,
-  title TEXT,
-  schema_variant TEXT,
-  status TEXT,
-  channel TEXT,
-  sha256 TEXT NOT NULL,
-  raw_json TEXT NOT NULL,
-  imported_at TEXT
-);
-
-CREATE TABLE IF NOT EXISTS sequence_versions (
-  sequence_id TEXT NOT NULL,
-  sha256 TEXT NOT NULL,
-  raw_json TEXT NOT NULL,
-  recorded_at TEXT NOT NULL,
-  note TEXT,
-  PRIMARY KEY (sequence_id, sha256)
-);
-
-CREATE TABLE IF NOT EXISTS suppressions (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  kind TEXT NOT NULL CHECK (kind IN ('email','domain','lead_id','campaign')),
-  value TEXT NOT NULL,
-  reason TEXT NOT NULL,
-  source TEXT NOT NULL,
-  permanent INTEGER NOT NULL DEFAULT 1,
-  created_at TEXT NOT NULL,
-  created_by TEXT NOT NULL,
-  UNIQUE(kind, value)
-);
-
-CREATE TABLE IF NOT EXISTS lead_gate_evidence (
-  campaign_id TEXT NOT NULL,
-  lead_id TEXT NOT NULL,
-  gate TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('pass','fail','unknown')),
-  evidence_ref TEXT NOT NULL,
-  evidence_date TEXT NOT NULL,
-  note TEXT,
-  recorded_by TEXT NOT NULL,
-  recorded_at TEXT NOT NULL,
-  PRIMARY KEY (campaign_id, lead_id, gate)
-);
-
-CREATE TABLE IF NOT EXISTS conversation_state (
-  campaign_id TEXT NOT NULL,
-  lead_id TEXT NOT NULL,
-  strategy TEXT,
-  sequence_id TEXT,
-  phase TEXT NOT NULL DEFAULT 'prepared_not_approved',
-  branch_state TEXT,
-  current_node_id TEXT,
-  active_thread_id TEXT,
-  last_contact_at TEXT,
-  last_reply_class TEXT,
-  updated_at TEXT,
-  PRIMARY KEY (campaign_id, lead_id)
-);
-
-CREATE TABLE IF NOT EXISTS events (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  campaign_id TEXT,
-  lead_id TEXT,
-  kind TEXT NOT NULL,
-  actor TEXT NOT NULL,
-  payload_json TEXT,
-  created_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS audit_log (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  at TEXT NOT NULL,
-  actor TEXT NOT NULL,
-  action TEXT NOT NULL,
-  entity TEXT,
-  entity_id TEXT,
-  details_json TEXT
-);
-
-CREATE TABLE IF NOT EXISTS approvals (
-  proposal_id TEXT PRIMARY KEY,
-  campaign_id TEXT NOT NULL,
-  lead_id TEXT NOT NULL,
-  draft_id TEXT,
-  draft_revision TEXT,
-  state TEXT NOT NULL CHECK (state IN ('prepared_not_submitted','submitted_for_review','approved','declined','expired')),
-  source_receipt TEXT,
-  decision_ref TEXT,
-  decided_by TEXT,
-  decided_at TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS deliveries (
-  command_id TEXT PRIMARY KEY,
-  proposal_id TEXT,
-  campaign_id TEXT NOT NULL,
-  lead_id TEXT NOT NULL,
-  draft_revision TEXT,
-  state TEXT NOT NULL CHECK (state IN ('delivered','failed','uncertain')),
-  source_receipt TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS response_drafts (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  campaign_id TEXT NOT NULL,
-  lead_id TEXT NOT NULL,
-  reply_class TEXT NOT NULL,
-  branch_node_id TEXT,
-  branch_state TEXT,
-  body TEXT NOT NULL,
-  missing_tokens_json TEXT,
-  state TEXT NOT NULL DEFAULT 'draft_for_operator_review',
-  created_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS outcomes (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  campaign_id TEXT NOT NULL,
-  lead_id TEXT,
-  kind TEXT NOT NULL CHECK (kind IN ('meeting','proposal','win','operator_minutes','agent_minutes','note')),
-  value REAL,
-  evidence TEXT,
-  actor TEXT NOT NULL,
-  created_at TEXT NOT NULL
-);
-"""
+def schema_sql() -> str:
+    return SCHEMA_PATH.read_text()
 
 
 class StateTransitionError(RuntimeError):
@@ -254,11 +77,42 @@ def _migrate(conn: sqlite3.Connection) -> None:
     cols = {r[1] for r in conn.execute("PRAGMA table_info(campaigns)").fetchall()}
     if "qualification_json" not in cols:
         conn.execute("ALTER TABLE campaigns ADD COLUMN qualification_json TEXT")
+    approval_cols = {r[1] for r in conn.execute("PRAGMA table_info(approvals)").fetchall()}
+    if approval_cols:
+        if "kind" not in approval_cols:
+            conn.execute("ALTER TABLE approvals ADD COLUMN kind TEXT NOT NULL DEFAULT 'first_touch'")
+        if "response_draft_id" not in approval_cols:
+            conn.execute("ALTER TABLE approvals ADD COLUMN response_draft_id INTEGER")
+
+
+MIGRATION_NOTES = (
+    (1, "initial outreach store"),
+    (2, "qualification gate evidence ledger"),
+    (3, "reply approval kind and response draft link"),
+    (4, "experiments and assignments"),
+)
+
+
+def _ensure_migrations(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS schema_migrations (
+               version INTEGER PRIMARY KEY,
+               applied_at TEXT NOT NULL,
+               note TEXT
+           )"""
+    )
+    now = utcnow()
+    for version, note in MIGRATION_NOTES:
+        conn.execute(
+            "INSERT OR IGNORE INTO schema_migrations(version, applied_at, note) VALUES (?,?,?)",
+            (version, now, note),
+        )
 
 
 def init_db(conn: sqlite3.Connection) -> None:
-    conn.executescript(SCHEMA)
+    conn.executescript(schema_sql())
     _migrate(conn)
+    _ensure_migrations(conn)
     conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('schema_version', ?)", (SCHEMA_VERSION,))
     conn.commit()
 
@@ -271,6 +125,10 @@ def ensure_db(conn: sqlite3.Connection) -> None:
         version = conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
         if not version or version["value"] != SCHEMA_VERSION:
             init_db(conn)
+        else:
+            _migrate(conn)
+            _ensure_migrations(conn)
+            conn.commit()
 
 
 def _json_dump(value: Any) -> str:
@@ -548,13 +406,40 @@ def load_operator_setup(path: Path | None = None) -> dict | None:
         return None
 
 
-def operator_setup_status(setup: dict | None) -> dict:
-    missing: list[str] = []
+def resolve_operator_identity(
+    setup: dict | None,
+    *,
+    campaign_id: str | None = None,
+    identity: str | None = None,
+) -> tuple[str | None, dict]:
+    """Resolve the sending identity for a campaign.
+
+    The original flat single-identity shape remains supported. A setup with
+    ``identities`` selects an identity by explicit name, campaign mapping, or
+    default; top-level status and confirmation still gate all identities.
+    """
     if not setup:
-        missing = list(SETUP_REQUIRED_FIELDS) + ["operator_confirmed_at"]
-        return {"present": False, "ready": False, "missing": missing}
+        return None, {}
+    identities = setup.get("identities")
+    if isinstance(identities, dict) and identities:
+        name = identity
+        if not name and campaign_id:
+            name = (setup.get("campaign_identities") or {}).get(campaign_id)
+        if not name:
+            name = setup.get("default_identity") or next(iter(identities))
+        raw = identities.get(name)
+        resolved = dict(raw) if isinstance(raw, dict) else {}
+        resolved["_identity"] = name
+        resolved["status"] = setup.get("status", resolved.get("status", ""))
+        resolved["operator_confirmed_at"] = setup.get("operator_confirmed_at", resolved.get("operator_confirmed_at", ""))
+        return name, resolved
+    return None, setup
+
+
+def _identity_missing(setup: dict, data: dict) -> list[str]:
+    missing: list[str] = []
     for field in SETUP_REQUIRED_FIELDS:
-        value = str(setup.get(field) or "").strip()
+        value = str(data.get(field) or "").strip()
         if not value or "__" in value:
             missing.append(field)
     if not setup.get("operator_confirmed_at"):
@@ -562,19 +447,53 @@ def operator_setup_status(setup: dict | None) -> dict:
     if str(setup.get("status", "")).lower() in {"template_incomplete", "incomplete"}:
         if "status" not in missing:
             missing.append("status")
+    return missing
+
+
+def operator_setup_status(
+    setup: dict | None,
+    *,
+    campaign_id: str | None = None,
+    identity: str | None = None,
+) -> dict:
+    missing: list[str] = []
+    if not setup:
+        missing = list(SETUP_REQUIRED_FIELDS) + ["operator_confirmed_at"]
+        return {"present": False, "ready": False, "missing": missing}
+    identities = setup.get("identities")
+    if isinstance(identities, dict) and identities:
+        if campaign_id or identity:
+            name, data = resolve_operator_identity(setup, campaign_id=campaign_id, identity=identity)
+            missing = _identity_missing(setup, data)
+            return {"present": True, "ready": not missing, "missing": missing, "identity": name}
+        per_identity = {}
+        all_missing: list[str] = []
+        for name in identities:
+            _, data = resolve_operator_identity(setup, identity=name)
+            per_missing = _identity_missing(setup, data)
+            per_identity[name] = {"ready": not per_missing, "missing": per_missing}
+            all_missing.extend(f"{name}.{item}" for item in per_missing)
+        return {"present": True, "ready": not all_missing, "missing": all_missing, "identities": per_identity}
+    missing = _identity_missing(setup, setup)
     return {"present": True, "ready": not missing, "missing": missing}
 
 
-def setup_tokens(setup: dict | None) -> dict[str, str]:
+def setup_tokens(
+    setup: dict | None,
+    *,
+    campaign_id: str | None = None,
+    identity: str | None = None,
+) -> dict[str, str]:
     if not setup:
         return {}
+    _, data = resolve_operator_identity(setup, campaign_id=campaign_id, identity=identity)
     out = {}
-    if setup.get("display_name") and "__" not in str(setup.get("display_name")):
-        out["sender_name"] = str(setup["display_name"])
-    if setup.get("business_name") and "__" not in str(setup.get("business_name")):
-        out["business_name"] = str(setup["business_name"])
-    if setup.get("postal_address") and "__" not in str(setup.get("postal_address")):
-        out["postal_address"] = str(setup["postal_address"])
+    if data.get("display_name") and "__" not in str(data.get("display_name")):
+        out["sender_name"] = str(data["display_name"])
+    if data.get("business_name") and "__" not in str(data.get("business_name")):
+        out["business_name"] = str(data["business_name"])
+    if data.get("postal_address") and "__" not in str(data.get("postal_address")):
+        out["postal_address"] = str(data["postal_address"])
     return out
 
 
@@ -996,17 +915,30 @@ def apply_mail_receipt(conn: sqlite3.Connection, receipt: dict, *, actor: str = 
         if existing:
             if existing["state"] == "submitted_for_review" and existing["draft_revision"] == str(receipt["draft_revision"]) and existing["draft_id"] == str(receipt["draft_id"]):
                 return {"status": "idempotent", "proposal_id": existing["proposal_id"], "state": existing["state"]}
-            _refuse(conn, receipt, f"proposal {receipt['proposal_id']} already exists in state {existing['state']} with revision {existing['draft_revision']}")
+            if existing["state"] == "prepared_not_submitted":
+                if existing["draft_id"] and existing["draft_id"] != str(receipt["draft_id"]):
+                    _refuse(conn, receipt, "draft id mismatch for prepared approval")
+            else:
+                _refuse(conn, receipt, f"proposal {receipt['proposal_id']} already exists in state {existing['state']} with revision {existing['draft_revision']}")
         state = get_state(conn, cid, lid)
-        if not state or state["phase"] not in {"prepared_not_approved", "packet_prepared"}:
+        allowed_phases = {"prepared_not_approved", "packet_prepared", "reply_packet_prepared", "reply_prepared_not_approved"}
+        if not state or state["phase"] not in allowed_phases:
             _refuse(conn, receipt, f"lead {cid}/{lid} phase is {state['phase'] if state else 'missing'}, not prepared")
         now = utcnow()
-        conn.execute(
-            """INSERT INTO approvals(proposal_id, campaign_id, lead_id, draft_id, draft_revision, state,
-                   source_receipt, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)""",
-            (receipt["proposal_id"], cid, lid, str(receipt["draft_id"]), str(receipt["draft_revision"]),
-             "submitted_for_review", str(receipt["receipt_ref"]), now, now),
-        )
+        if existing:
+            conn.execute(
+                """UPDATE approvals SET draft_id=?, draft_revision=?, state='submitted_for_review',
+                       source_receipt=?, updated_at=? WHERE proposal_id=?""",
+                (str(receipt["draft_id"]), str(receipt["draft_revision"]),
+                 str(receipt["receipt_ref"]), now, receipt["proposal_id"]),
+            )
+        else:
+            conn.execute(
+                """INSERT INTO approvals(proposal_id, campaign_id, lead_id, draft_id, draft_revision, state,
+                       source_receipt, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)""",
+                (receipt["proposal_id"], cid, lid, str(receipt["draft_id"]), str(receipt["draft_revision"]),
+                 "submitted_for_review", str(receipt["receipt_ref"]), now, now),
+            )
         set_state(conn, cid, lid, phase="submitted_for_review")
         record_event(conn, "review_submitted", actor, campaign_id=cid, lead_id=lid,
                      payload={"proposal_id": receipt["proposal_id"], "draft_id": receipt["draft_id"],
@@ -1190,6 +1122,254 @@ def metrics(conn: sqlite3.Connection) -> dict:
     }
 
 
+def _validate_arms(mode: str, arms: list[dict]) -> list[dict]:
+    if not arms:
+        raise ValueError("experiment needs at least one arm")
+    names = []
+    out = []
+    for arm in arms:
+        name = str(arm.get("arm") or "").strip()
+        if not name:
+            raise ValueError("arm name required")
+        if name in names:
+            raise ValueError(f"duplicate arm {name}")
+        names.append(name)
+        weight = arm.get("weight", 1)
+        try:
+            weight = int(weight)
+        except Exception:
+            raise ValueError(f"arm {name} weight must be integer >= 0")
+        if weight < 0:
+            raise ValueError(f"arm {name} weight must be >= 0")
+        if mode == "observational_strategy":
+            strategy = str(arm.get("strategy") or "").strip()
+            if not strategy:
+                raise ValueError(f"observational arm {name} needs strategy")
+            out.append({"arm": name, "strategy": strategy, "weight": weight or 1})
+        else:
+            seq = str(arm.get("sequence_id") or arm.get("strategy") or "").strip()
+            if not seq:
+                raise ValueError(f"randomized arm {name} needs sequence_id")
+            out.append({"arm": name, "sequence_id": seq, "weight": weight})
+    if mode == "randomized_sequence" and sum(a["weight"] for a in out) <= 0:
+        raise ValueError("randomized experiment needs positive weight")
+    return out
+
+
+def create_experiment(
+    conn: sqlite3.Connection,
+    experiment_id: str,
+    campaign_id: str,
+    name: str,
+    mode: str,
+    arms: list[dict],
+    actor: str = "agent",
+) -> dict:
+    ensure_db(conn)
+    if not get_campaign(conn, campaign_id):
+        raise ValueError(f"unknown campaign {campaign_id}")
+    if not experiment_id:
+        raise ValueError("experiment id required")
+    clean = _validate_arms(mode, arms)
+    now = utcnow()
+    exists = conn.execute("SELECT * FROM experiments WHERE id=?", (experiment_id,)).fetchone()
+    if exists and exists["campaign_id"] != campaign_id:
+        raise ValueError("experiment id already belongs to another campaign")
+    conn.execute(
+        """INSERT INTO experiments(id, campaign_id, name, mode, arms_json, status, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?)
+           ON CONFLICT(id) DO UPDATE SET name=excluded.name, mode=excluded.mode,
+               arms_json=excluded.arms_json, updated_at=excluded.updated_at""",
+        (experiment_id, campaign_id, name, mode, _json_dump(clean), "prepared", now, now),
+    )
+    log_audit(conn, actor, "experiment.create", "experiment", experiment_id,
+              {"campaign_id": campaign_id, "mode": mode, "arms": clean})
+    conn.commit()
+    return {"id": experiment_id, "campaign": campaign_id, "name": name, "mode": mode, "arms": clean}
+
+
+def _bucket_for(experiment_id: str, lead_id: str, arms: list[dict]) -> dict:
+    import hashlib
+    total = sum(int(a.get("weight", 0)) for a in arms)
+    if total <= 0:
+        raise ValueError("arms have no positive weight")
+    digest = hashlib.sha256(f"{experiment_id}:{lead_id}".encode("utf-8")).hexdigest()
+    point = int(digest[:12], 16) % total
+    running = 0
+    for arm in arms:
+        running += int(arm.get("weight", 0))
+        if point < running:
+            return arm
+    return arms[-1]
+
+
+def assign_experiment(
+    conn: sqlite3.Connection,
+    experiment_id: str,
+    *,
+    actor: str = "agent",
+    lead_ids: list[str] | None = None,
+) -> dict:
+    ensure_db(conn)
+    exp = conn.execute("SELECT * FROM experiments WHERE id=?", (experiment_id,)).fetchone()
+    if not exp:
+        raise ValueError(f"unknown experiment {experiment_id}")
+    arms = json.loads(exp["arms_json"] or "[]")
+    campaign_id = exp["campaign_id"]
+    leads = conn.execute("SELECT * FROM leads WHERE campaign_id=? ORDER BY lead_id", (campaign_id,)).fetchall()
+    if lead_ids is not None:
+        wanted = set(lead_ids)
+        leads = [l for l in leads if l["lead_id"] in wanted]
+    assigned = []
+    skipped = []
+    now = utcnow()
+    for lead in leads:
+        lid = lead["lead_id"]
+        if exp["mode"] == "observational_strategy":
+            arm = next((a for a in arms if a.get("strategy") == lead["strategy"]), None)
+            if not arm:
+                skipped.append({"lead_id": lid, "reason": f"no arm for strategy {lead['strategy']}"})
+                continue
+            arm_name = arm["arm"]
+            seq_id = None
+            state = get_state(conn, campaign_id, lid)
+            if state and state["sequence_id"]:
+                seq_id = state["sequence_id"]
+        else:
+            arm = _bucket_for(experiment_id, lid, arms)
+            arm_name = arm["arm"]
+            seq_id = arm["sequence_id"]
+        conn.execute(
+            """INSERT INTO experiment_assignments(experiment_id, campaign_id, lead_id, arm, strategy, sequence_id, assigned_at)
+               VALUES (?,?,?,?,?,?,?)
+               ON CONFLICT(experiment_id, lead_id) DO UPDATE SET
+                   arm=excluded.arm, strategy=excluded.strategy, sequence_id=excluded.sequence_id,
+                   assigned_at=excluded.assigned_at""",
+            (experiment_id, campaign_id, lid, arm_name, lead["strategy"], seq_id, now),
+        )
+        if exp["mode"] == "randomized_sequence" and seq_id:
+            if not conn.execute("SELECT 1 FROM sequences WHERE id=?", (seq_id,)).fetchone():
+                raise ValueError(f"sequence {seq_id} not found for arm {arm_name}")
+            # update the sequence used by routing/packets for this assigned lead
+            conn.execute(
+                "UPDATE conversation_state SET sequence_id=?, updated_at=? WHERE campaign_id=? AND lead_id=?",
+                (seq_id, now, campaign_id, lid),
+            )
+        assigned.append({"lead_id": lid, "arm": arm_name, "strategy": lead["strategy"], "sequence_id": seq_id})
+    conn.execute("UPDATE experiments SET status='assigned', updated_at=? WHERE id=?", (now, experiment_id))
+    record_event(conn, "experiment_assigned", actor, campaign_id=campaign_id,
+                 payload={"experiment_id": experiment_id, "assigned": len(assigned), "skipped": len(skipped)})
+    log_audit(conn, actor, "experiment.assign", "experiment", experiment_id,
+              {"assigned": len(assigned), "skipped": len(skipped)})
+    conn.commit()
+    return {"experiment": experiment_id, "assigned": assigned, "skipped": skipped}
+
+
+def experiment_report(conn: sqlite3.Connection, experiment_id: str) -> dict:
+    ensure_db(conn)
+    exp = conn.execute("SELECT * FROM experiments WHERE id=?", (experiment_id,)).fetchone()
+    if not exp:
+        raise ValueError(f"unknown experiment {experiment_id}")
+    arms = json.loads(exp["arms_json"] or "[]")
+    assignments = conn.execute(
+        "SELECT * FROM experiment_assignments WHERE experiment_id=? ORDER BY lead_id", (experiment_id,)
+    ).fetchall()
+    by_arm: dict[str, list[sqlite3.Row]] = {a["arm"]: [] for a in arms}
+    for row in assignments:
+        by_arm.setdefault(row["arm"], []).append(row)
+    rows = []
+    for arm in arms:
+        name = arm["arm"]
+        lead_ids = [r["lead_id"] for r in by_arm.get(name, [])]
+        sends = replies = engaged = optouts = 0
+        if lead_ids:
+            ph = ",".join("?" for _ in lead_ids)
+            sends = conn.execute(
+                f"SELECT COUNT(*) FROM deliveries WHERE campaign_id=? AND state='delivered' AND lead_id IN ({ph})",
+                (exp["campaign_id"], *lead_ids),
+            ).fetchone()[0]
+            reply_rows = conn.execute(
+                f"SELECT payload_json FROM events WHERE campaign_id=? AND kind='reply_classified' AND lead_id IN ({ph})",
+                (exp["campaign_id"], *lead_ids),
+            ).fetchall()
+            replies = len(reply_rows)
+            for rr in reply_rows:
+                try:
+                    cls = json.loads(rr["payload_json"]).get("class")
+                except Exception:
+                    cls = None
+                if cls in ENGAGED_REPLY_CLASSES:
+                    engaged += 1
+                if cls == "opt_out":
+                    optouts += 1
+        outcomes = {}
+        if lead_ids:
+            ph = ",".join("?" for _ in lead_ids)
+            for r in conn.execute(
+                f"SELECT kind, COUNT(*) AS n, SUM(COALESCE(value,0)) AS total FROM outcomes WHERE campaign_id=? AND lead_id IN ({ph}) GROUP BY kind",
+                (exp["campaign_id"], *lead_ids),
+            ).fetchall():
+                outcomes[r["kind"]] = {"count": r["n"], "total": r["total"]}
+        if sends == 0:
+            stop_rule = "no_sends"
+            note = "No sends recorded; metrics are unavailable, not zero-performance evidence."
+        elif sends < 30:
+            stop_rule = "insufficient_volume"
+            note = "Fewer than 30 sends; stop rule is not yet determinable."
+        elif replies < 2:
+            stop_rule = "stop_and_review"
+            note = "Fewer than 2 answers in the first 30 sends; stop and review this arm."
+        else:
+            stop_rule = "continue_monitoring"
+            note = "At least 2 answers in the first 30 sends; monitoring may continue."
+        rows.append({
+            "arm": name,
+            "assignment": arm,
+            "assigned_leads": len(lead_ids),
+            "lead_ids": lead_ids,
+            "sends": sends,
+            "replies": replies,
+            "engaged_replies": engaged,
+            "optouts": optouts,
+            "meetings": outcomes.get("meeting", {}).get("count", 0),
+            "proposals": outcomes.get("proposal", {}).get("count", 0),
+            "wins": outcomes.get("win", {}).get("count", 0),
+            "operator_minutes": outcomes.get("operator_minutes", {}).get("total", 0.0),
+            "agent_minutes": outcomes.get("agent_minutes", {}).get("total", 0.0),
+            "stop_rule": stop_rule,
+            "stop_rule_note": note,
+        })
+    return {
+        "schema": "vrooli.outreach.experiment-report/v1",
+        "generated_at": utcnow(),
+        "experiment": experiment_id,
+        "campaign": exp["campaign_id"],
+        "name": exp["name"],
+        "mode": exp["mode"],
+        "status": exp["status"],
+        "arms": rows,
+        "external_effects": "disabled",
+        "send_credential": "none",
+        "note": "Observational assignments use each lead's existing strategy and do not randomize; randomized_sequence assigns sequence variants deterministically by hash. No arm result is claimed before sends/replies exist.",
+    }
+
+
+def experiment_summary(conn: sqlite3.Connection) -> list[dict]:
+    ensure_db(conn)
+    rows = conn.execute("SELECT * FROM experiments ORDER BY id").fetchall()
+    out = []
+    for r in rows:
+        count = conn.execute(
+            "SELECT COUNT(*) FROM experiment_assignments WHERE experiment_id=?", (r["id"],)
+        ).fetchone()[0]
+        out.append({
+            "id": r["id"], "campaign": r["campaign_id"], "name": r["name"],
+            "mode": r["mode"], "status": r["status"], "arms": json.loads(r["arms_json"] or "[]"),
+            "assignments": count,
+        })
+    return out
+
+
 def db_status(conn: sqlite3.Connection, outreach_dir: Path = OUTREACH) -> dict:
     ensure_db(conn)
     def count(table: str) -> int:
@@ -1220,6 +1400,8 @@ def db_status(conn: sqlite3.Connection, outreach_dir: Path = OUTREACH) -> dict:
         "events": count("events"),
         "response_drafts": count("response_drafts"),
         "outcomes": count("outcomes"),
+        "experiments": count("experiments"),
+        "experiment_assignments": count("experiment_assignments"),
         "approvals": {r["state"]: r["n"] for r in approval_rows},
         "deliveries": {r["state"]: r["n"] for r in delivery_rows},
         "conversation_phases": {r["phase"]: r["n"] for r in phase_rows},

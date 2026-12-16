@@ -2,7 +2,7 @@
 
 Restrained printer's flowers, rules and chapter marks for interior furniture.
 
-Role: `illustration` · medium: `vector` · book types: `novel`, `chapter-book`, `prompt-journal`, `illustrated-nonfiction`, `picture-book` · image-tools preset: `book_art_line_art`
+Role: `illustration` · medium: `vector` · book types: `novel`, `chapter-book`, `prompt-journal`, `illustrated-nonfiction`, `picture-book`, `exercise-workbook`, `interactive-lesson` · image-tools preset: `book_art_line_art`
 
 ## Project aesthetic references
 - `historic-movements#historic-movements-arts-and-crafts-1850-1900` (from `templates/design/aesthetics`)

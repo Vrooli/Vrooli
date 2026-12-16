@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
@@ -45,7 +46,10 @@ func Module(db *database.RoutedDB) module.Module {
 	h.SetAgentCommissioner(agentManagerCommissionerFromEnvironment(os.LookupEnv))
 	h.ReconcileRenders()
 	path, handler := studioconnect.NewStudioServiceHandler(h)
-	return module.Module{Name: "studio", Mount: func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler}) }, Endpoints: Endpoints}
+	return module.Module{Name: "studio", Mount: func(r *mux.Router) {
+		connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler})
+		r.HandleFunc("/api/v1/assets/{id}/content", h.AssetContent).Methods(http.MethodGet, http.MethodHead)
+	}, Endpoints: Endpoints}
 }
 
 func agentManagerCommissionerFromEnvironment(lookup func(string) (string, bool)) AgentCommissioner {

@@ -1,0 +1,23 @@
+{
+  "rule": "film-legal-charset",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "film": {
+        "paths": [
+          "10_source/video/My Clip (final).mp4"
+        ]
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "film": {
+        "paths": [
+          "10_source/video/my_clip_final.mp4"
+        ]
+      }
+    }
+  }
+}

@@ -107,7 +107,8 @@
       "review": "Review",
       "content": "Content",
       "learn": "Learn",
-      "intake": "Article intake"
+      "intake": "Article intake",
+      "outreach": "Outreach"
     },
     "sidebarLabel": "Primary navigation"
   },
@@ -414,6 +415,41 @@
       "promoted": "Promotion result",
       "promoteApproval": "I understand this creates requested drafts from this exact admitted receipt.",
       "promoteApprovalHint": "This acknowledgment is a UI guard only. Promotion creates requested drafts with source lineage; it does not approve or release them."
+    },
+    "outreach": {
+      "eyebrow": "Approval-gated",
+      "title": "Outreach desk",
+      "description": "Campaigns, qualified leads, prepared packets and proof assets owned by Content Desk. Prepared is not approval; Vrooli Mail and Notification Hub own any decision or send.",
+      "loading": "Loading outreach state…",
+      "loadError": "Outreach state could not be loaded.",
+      "retry": "Try again",
+      "boundaryTitle": "Send boundary",
+      "boundaryNote": "No campaign sends from this desk. Exact-revision approval happens in Vrooli Mail / Notification Hub, and delivery needs a separate send grant.",
+      "overviewTitle": "Prepared outreach overview",
+      "statCampaigns": "Campaigns",
+      "statLeads": "Leads",
+      "statQualified": "Qualified",
+      "statHeld": "Held",
+      "statFailed": "Failed",
+      "statPackets": "Prepared packets",
+      "statApproved": "Approved",
+      "statDelivered": "Delivered",
+      "statProof": "Proof assets",
+      "statExperiments": "Experiments",
+      "nextActionsTitle": "Next actions",
+      "campaignsTitle": "Campaigns",
+      "campaignsEmpty": "No outreach campaigns are registered.",
+      "leadStats": "{{qualified}} qualified · {{held}} held · {{failed}} failed",
+      "gatesLabel": "Required gates",
+      "packetStats": "{{prepared}} prepared · {{submitted}} submitted · {{approved}} approved",
+      "packetsTitle": "Approval-gated packets",
+      "packetsEmpty": "No packets have been prepared.",
+      "proofTitle": "Prepared proof assets",
+      "proofEmpty": "No proof assets are linked.",
+      "experimentsTitle": "Experiments",
+      "experimentsEmpty": "No experiments exist yet.",
+      "experimentAssignments": "{{count}} assignments",
+      "rulesMeta": "Rules {{updated}} · {{review}}"
     }
   },
   "theme": {

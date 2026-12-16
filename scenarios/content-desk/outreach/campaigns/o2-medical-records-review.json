@@ -109,17 +109,18 @@
       "lead_id": "O2-006",
       "organization": "Dr. Thomas J. Marzili, MD",
       "url": "https://drmarzili.com/",
-      "public_email": "contact form",
+      "public_email": "drtmarzili@comcast.net",
       "public_phone": "see website",
       "organization_type": "family medicine",
       "source_date": "2026-12-15",
       "fit_score": 72,
       "tier": "B",
       "strategy": "diagnostic",
-      "notes": "Marlton family medicine physician; public website; contact route to verify.",
+      "notes": "Marlton family medicine physician; public website with contact form, business email and phone (TLS chain warning observed).",
       "status": "prepared_held",
       "origin": "public_business",
-      "source_family": "family medicine"
+      "source_family": "family medicine",
+      "contact_url": "https://drmarzili.com/contact/"
     }
   ],
   "lead_count": 6,
@@ -153,6 +154,11 @@
       "name": "O2 records review outline and synthetic example",
       "path": "scenarios/content-desk/outreach/proof/o2-records-review/outline.md",
       "status": "prepared_proof"
+    },
+    {
+      "name": "Proposed records-review questions article (drafted for review)",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/o2-records-review-questions.md",
+      "status": "drafted_for_review_not_published"
     }
   ],
   "rules_register": "scenarios/content-desk/outreach/rules/register.json",

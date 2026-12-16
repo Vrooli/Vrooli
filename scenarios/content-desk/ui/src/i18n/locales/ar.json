@@ -74,7 +74,8 @@
       "review": "مراجعة",
       "content": "المحتوى",
       "learn": "تعلّم",
-      "intake": "استيراد المقالات"
+      "intake": "استيراد المقالات",
+      "outreach": "التواصل"
     }
   },
   "theme": {
@@ -380,6 +381,41 @@
       "promoted": "نتيجة الإنشاء",
       "promoteApproval": "أفهم أن هذا ينشئ مسودات مطلوبة من إيصال الاستيراد المحدد.",
       "promoteApprovalHint": "هذا إقرار للواجهة فقط. ينشئ مسودات مطلوبة مع سجل المصدر ولا يوافق عليها أو ينشرها."
+    },
+    "outreach": {
+      "eyebrow": "مقيَّد بالموافقة",
+      "title": "مكتب التواصل",
+      "description": "الحملات والعملاء المؤهلون والحزم المجهّزة وأصول الإثبات التي تملكها Content Desk. المجهّز ليس موافقة؛ Vrooli Mail و Notification Hub يملكان أي قرار أو إرسال.",
+      "loading": "جارٍ تحميل حالة التواصل…",
+      "loadError": "تعذّر تحميل حالة التواصل.",
+      "retry": "أعد المحاولة",
+      "boundaryTitle": "حدّ الإرسال",
+      "boundaryNote": "لا يرسل هذا المكتب أي حملة. تتم الموافقة على المراجعة الدقيقة في Vrooli Mail / Notification Hub، ويحتاج التسليم إلى إذن إرسال منفصل.",
+      "overviewTitle": "نظرة عامة على التواصل المجهّز",
+      "statCampaigns": "الحملات",
+      "statLeads": "العملاء",
+      "statQualified": "مؤهلون",
+      "statHeld": "معلّقون",
+      "statFailed": "راسبون",
+      "statPackets": "حزم مجهّزة",
+      "statApproved": "موافق عليها",
+      "statDelivered": "مسلّمة",
+      "statProof": "أصول الإثبات",
+      "statExperiments": "التجارب",
+      "nextActionsTitle": "الإجراءات التالية",
+      "campaignsTitle": "الحملات",
+      "campaignsEmpty": "لا توجد حملات تواصل مسجلة.",
+      "leadStats": "{{qualified}} مؤهل · {{held}} معلّق · {{failed}} راسب",
+      "gatesLabel": "الشروط المطلوبة",
+      "packetStats": "{{prepared}} مجهّز · {{submitted}} مقدّم · {{approved}} موافق عليه",
+      "packetsTitle": "حزم مقيَّدة بالموافقة",
+      "packetsEmpty": "لم تُجهَّز أي حزم.",
+      "proofTitle": "أصول إثبات مجهّزة",
+      "proofEmpty": "لا توجد أصول إثبات مرتبطة.",
+      "experimentsTitle": "التجارب",
+      "experimentsEmpty": "لا توجد تجارب بعد.",
+      "experimentAssignments": "{{count}} إسنادات",
+      "rulesMeta": "القواعد {{updated}} · {{review}}"
     }
   },
   "health": {

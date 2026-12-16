@@ -29,11 +29,17 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import outreach_approval as approval_mod  # noqa: E402
 import outreach_copy_review as copy_review_mod  # noqa: E402
+import outreach_dashboard as dashboard_mod  # noqa: E402
+import outreach_ops as ops_mod  # noqa: E402
 import outreach_directory as directory_mod  # noqa: E402
 import outreach_discover as discover_mod  # noqa: E402
 import outreach_packet as packet_mod  # noqa: E402
+import outreach_planning as planning_mod  # noqa: E402
 import outreach_reply as reply_mod  # noqa: E402
+import outreach_rehearsal as rehearsal_mod  # noqa: E402
+import outreach_reply_packet as reply_packet_mod  # noqa: E402
 import outreach_review_mining as review_mining_mod  # noqa: E402
 import outreach_rules as rules_mod  # noqa: E402
 import outreach_store as store  # noqa: E402
@@ -147,6 +153,14 @@ def validate() -> list[str]:
             errors.append("rule register: wrong schema")
     except Exception as exc:
         errors.append(f"rule register unreadable: {exc}")
+    try:
+        src_reg = json.loads((DATA / "sources" / "registry.json").read_text())
+        if src_reg.get("schema") != "vrooli.outreach.source-register/v1":
+            errors.append("source register: wrong schema")
+        if "blocked_sources" not in (src_reg.get("families") or {}):
+            errors.append("source register: missing blocked_sources family")
+    except Exception as exc:
+        errors.append(f"source register unreadable: {exc}")
 
     for cid, c in campaigns.items():
         for field in ("schema", "id", "line", "project", "title", "offer", "audience", "status", "approval", "sequence_ids", "leads", "source_log", "evidence_refs"):
@@ -227,6 +241,10 @@ def validate() -> list[str]:
     sup = load_suppressions()
     if sup.get("schema") != "vrooli.outreach.suppressions/v1":
         errors.append("suppressions: wrong schema")
+    try:
+        errors.extend(planning_mod.validate())
+    except Exception as exc:
+        errors.append(f"planning validation failed: {exc}")
     return errors
 
 
@@ -401,6 +419,15 @@ def main() -> int:
     rcls.add_argument("--file")
     rcls.add_argument("--phase")
     rcls.add_argument("--json", action="store_true")
+    rpk = rep_sub.add_parser("packet-generate")
+    rpk.add_argument("--campaign", required=True)
+    rpk.add_argument("--lead", required=True)
+    rpk.add_argument("--draft-id", type=int)
+    rpk.add_argument("--force", action="store_true")
+    rpk.add_argument("--dry-run", action="store_true")
+    rpk.add_argument("--out-root")
+    rpk.add_argument("--json", action="store_true")
+
     rroute = rep_sub.add_parser("route")
     rroute.add_argument("--campaign", required=True)
     rroute.add_argument("--lead", required=True)
@@ -460,6 +487,69 @@ def main() -> int:
     dsc.add_argument("--out-root")
     dsc.add_argument("--json", action="store_true")
 
+    dash = sub.add_parser("dashboard")
+    dash_sub = dash.add_subparsers(dest="dash_cmd", required=True)
+    dashb = dash_sub.add_parser("build")
+    dashb.add_argument("--out", default=str(DATA / "dashboard"))
+    dashb.add_argument("--json", action="store_true")
+
+    rehearse = sub.add_parser("rehearsal")
+    rh_sub = rehearse.add_subparsers(dest="rh_cmd", required=True)
+    rh_run = rh_sub.add_parser("run")
+    rh_run.add_argument("--campaign", default="aquila-launch-partners")
+    rh_run.add_argument("--lead", default="AQ-001")
+    rh_run.add_argument("--out")
+    rh_run.add_argument("--json", action="store_true")
+
+    docp = sub.add_parser("doctor")
+    docp.add_argument("--json", action="store_true")
+    docp.add_argument("--no-workspace", action="store_true")
+    docp.add_argument("--no-backup-check", action="store_true")
+    docp.add_argument("--strict-workspace", action="store_true")
+
+    backp = sub.add_parser("backup")
+    back_sub = backp.add_subparsers(dest="back_cmd", required=True)
+    bc = back_sub.add_parser("create")
+    bc.add_argument("--out")
+    bc.add_argument("--json", action="store_true")
+    bv = back_sub.add_parser("verify")
+    bv.add_argument("--in", dest="in_path", required=True)
+    bv.add_argument("--json", action="store_true")
+    br = back_sub.add_parser("restore")
+    br.add_argument("--in", dest="in_path", required=True)
+    br.add_argument("--to", required=True)
+    br.add_argument("--force", action="store_true")
+    br.add_argument("--json", action="store_true")
+
+    srcp = sub.add_parser("sources")
+    src_sub = srcp.add_subparsers(dest="src_cmd", required=True)
+    srcl = src_sub.add_parser("list")
+    srcl.add_argument("--json", action="store_true")
+
+    app = sub.add_parser("approval-preview")
+    app.add_argument("--campaign", required=True)
+    app.add_argument("--lead", required=True)
+    app.add_argument("--out", required=True)
+    app.add_argument("--json", action="store_true")
+
+    expp = sub.add_parser("experiment")
+    exp_sub = expp.add_subparsers(dest="exp_cmd", required=True)
+    expc = exp_sub.add_parser("create")
+    expc.add_argument("--id", required=True)
+    expc.add_argument("--campaign", required=True)
+    expc.add_argument("--name", required=True)
+    expc.add_argument("--mode", required=True, choices=["observational_strategy", "randomized_sequence"])
+    expc.add_argument("--arm", action="append", required=True, help="name:value[:weight] where value is strategy (observational) or sequence_id (randomized)")
+    expc.add_argument("--json", action="store_true")
+    expa = exp_sub.add_parser("assign")
+    expa.add_argument("--experiment", required=True)
+    expa.add_argument("--json", action="store_true")
+    expr = exp_sub.add_parser("report")
+    expr.add_argument("--experiment", required=True)
+    expr.add_argument("--json", action="store_true")
+    expl = exp_sub.add_parser("list")
+    expl.add_argument("--json", action="store_true")
+
     leadp = sub.add_parser("lead")
     lead_sub = leadp.add_subparsers(dest="lead_cmd", required=True)
     lev = lead_sub.add_parser("evidence")
@@ -516,6 +606,15 @@ def main() -> int:
     pg.add_argument("--out-root")
     pg.add_argument("--json", action="store_true")
 
+    planp = sub.add_parser("plan")
+    plan_sub = planp.add_subparsers(dest="plan_cmd", required=True)
+    pls = plan_sub.add_parser("show")
+    pls.add_argument("--json", action="store_true")
+    plb = plan_sub.add_parser("build")
+    plb.add_argument("--out")
+    plb.add_argument("--json", action="store_true")
+    plv = plan_sub.add_parser("validate")
+
     args = ap.parse_args()
 
     if args.cmd == "summary":
@@ -551,6 +650,46 @@ def main() -> int:
     # Commands below need the store.
     conn = store.connect()
     store.ensure_db(conn)
+
+    if args.cmd == "plan":
+        if args.plan_cmd == "validate":
+            errs = planning_mod.validate(conn)
+            if errs:
+                print("plan validation FAILED")
+                for e in errs:
+                    print(" -", e)
+                return 1
+            print("plan validation OK")
+            return 0
+        if args.plan_cmd == "build":
+            try:
+                res = planning_mod.build(conn, out_dir=Path(args.out) if getattr(args, "out", None) else None)
+            except Exception as exc:
+                print(f"plan build failed: {exc}", file=sys.stderr)
+                return 1
+            if args.json:
+                print(json.dumps(res, indent=2))
+            else:
+                s = res["summary"]
+                print(f"plan built: opportunities={res['opportunities']} model={res['model_path']} report={res['report']['out_dir']}/index.html")
+                print(f"modeled 30d net={s['modeled_30d_net_usd']} repeatable monthly={s['modeled_monthly_repeatable_net_usd']} day7_cash={s['modeled_cash_by_day7_usd']} sends=0")
+            return 0
+        if args.plan_cmd == "show":
+            model = planning_mod.compute_model(conn)
+            if args.json:
+                print(json.dumps(model, indent=2))
+            else:
+                s = model["summary"]
+                print(f"opportunities={s['opportunities']} observed={s['observed_evidence_opportunities']} assumed={s['assumed_evidence_opportunities']}")
+                print(f"modeled 30d net={s['modeled_30d_net_usd']}")
+                print(f"repeatable monthly net={s['modeled_monthly_repeatable_net_usd']}")
+                print(f"day7 cash={s['modeled_cash_by_day7_usd']} ({s['day7_note']})")
+                for r in model["opportunities"]:
+                    scen = r["model"]["scenarios"]
+                    cs = r["campaign_state"]
+                    live = f" · {cs['qualified']}/{cs['leads']} qualified" if cs and cs.get("present") else ""
+                    print(f"  {r['id']} [{r['portfolio_line']}] {r['status']}{live} — net low/base/high {scen['low']['net_usd']}/{scen['base']['net_usd']}/{scen['high']['net_usd']} ({r['evidence_grade']})")
+            return 0
 
     if args.cmd == "db":
         if args.db_cmd == "init":
@@ -629,6 +768,23 @@ def main() -> int:
                 print(json.dumps(result, indent=2))
             else:
                 print(f"{result['class']} (confidence={result['confidence']}, reason={result['reason']})")
+            return 0
+        if args.rep_cmd == "packet-generate":
+            try:
+                result = reply_packet_mod.generate_reply_packet(
+                    conn, args.campaign, args.lead, draft_id=args.draft_id,
+                    force=args.force, dry_run=args.dry_run,
+                    out_root=Path(args.out_root) if args.out_root else None,
+                )
+            except (store.StateTransitionError, ValueError, FileExistsError) as exc:
+                print(f"reply packet refused: {exc}", file=sys.stderr)
+                return 1
+            if args.json:
+                print(json.dumps(result, indent=2))
+            else:
+                print(f"reply packet {args.campaign}/{args.lead} draft={result['response_draft_id']} class={result['reply_class']} rules={result['rules_status']} {result.get('packet_path','(dry run)')}")
+                if result.get("missing_tokens"):
+                    print("missing_tokens=" + ", ".join(result["missing_tokens"]))
             return 0
         if args.rep_cmd == "route":
             try:
@@ -712,6 +868,181 @@ def main() -> int:
             print(f"private setup path: {store.PRIVATE_OPERATOR_SETUP}")
             print(f"example template: {store.OPERATOR_SETUP_EXAMPLE}")
         return 0
+
+    if args.cmd == "dashboard":
+        if args.dash_cmd == "build":
+            try:
+                res = dashboard_mod.build_dashboard(conn, Path(args.out))
+            except Exception as exc:
+                print(f"dashboard build failed: {exc}", file=sys.stderr)
+                return 1
+            if args.json:
+                print(json.dumps(res, indent=2))
+            else:
+                print(f"dashboard built: {res['out_dir']} leads={res['leads']} qualified={res['qualified']} packets={res['packets']} experiments={res['experiments']} sends=0")
+            return 0
+
+    if args.cmd == "rehearsal":
+        if args.rh_cmd == "run":
+            try:
+                result = rehearsal_mod.run_rehearsal(
+                    campaign_id=args.campaign, lead_id=args.lead,
+                    out_path=Path(args.out) if args.out else None,
+                )
+            except Exception as exc:
+                print(f"rehearsal failed: {exc}", file=sys.stderr)
+                return 1
+            if args.json:
+                print(json.dumps(result, indent=2))
+            else:
+                print(f"rehearsal OK: synthetic={result['synthetic']} stages={len(result['stages'])} checks={len(result['checks'])} refusals={len(result['refusals'])} final_phase={result['final']['phase']}")
+                if args.out:
+                    print(f"receipt: {args.out}")
+            return 0
+
+    if args.cmd == "doctor":
+        try:
+            res = ops_mod.doctor(
+                conn,
+                include_workspace=not args.no_workspace,
+                include_backup=not args.no_backup_check,
+            )
+        except Exception as exc:
+            print(f"doctor failed: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(res, indent=2))
+        else:
+            print(f"doctor: {res['status']} (errors={len(res['errors'])} warnings={len(res['warnings'])})")
+            for c in res["checks"]:
+                if c["status"] not in ("pass", "skipped", "info"):
+                    print(f"  [{c['status']}] {c['check']}: {c['detail']}")
+            if res["errors"]:
+                for e in res["errors"]:
+                    print(f"  ERROR: {e}")
+            if res["warnings"]:
+                for w in res["warnings"]:
+                    print(f"  WARN: {w}")
+        if res["errors"]:
+            return 1
+        if args.strict_workspace and any(": " in w and "operator_setup" not in w for w in res["warnings"]):
+            return 1
+        return 0
+
+    if args.cmd == "backup":
+        if args.back_cmd == "create":
+            try:
+                res = ops_mod.create_backup(conn, Path(args.out) if args.out else None)
+            except Exception as exc:
+                print(f"backup create failed: {exc}", file=sys.stderr)
+                return 1
+            if args.json:
+                print(json.dumps(res, indent=2))
+            else:
+                print(f"backup created: {res['path']} files={res['files']} bytes={res['bytes']} verified={res['verified']}")
+            return 0 if res["verified"] else 1
+        if args.back_cmd == "verify":
+            res = ops_mod.verify_backup(Path(args.in_path))
+            if args.json:
+                print(json.dumps(res, indent=2))
+            else:
+                print(f"backup verify {'OK' if res['ok'] else 'FAILED'}: files={res['files']} db_integrity={res.get('database_integrity')}")
+                for e in res.get("errors", []):
+                    print(" -", e)
+            return 0 if res["ok"] else 1
+        if args.back_cmd == "restore":
+            try:
+                res = ops_mod.restore_backup(Path(args.in_path), Path(args.to), force=args.force)
+            except Exception as exc:
+                print(f"backup restore failed: {exc}", file=sys.stderr)
+                return 1
+            if args.json:
+                print(json.dumps(res, indent=2))
+            else:
+                print(f"backup restored: {res['restored_to']} files={res['files']} verified={res['verified']}")
+            return 0
+
+    if args.cmd == "sources":
+        if args.src_cmd == "list":
+            path = DATA / "sources" / "registry.json"
+            if not path.exists():
+                print("source register missing", file=sys.stderr)
+                return 1
+            reg = json.loads(path.read_text())
+            if args.json:
+                print(json.dumps(reg, indent=2))
+            else:
+                print(f"source register updated {reg.get('updated')} review={reg.get('review_status')}")
+                for key, fam in (reg.get("families") or {}).items():
+                    print(f"  {key}: {fam.get('status')}")
+            return 0
+
+    if args.cmd == "approval-preview":
+        try:
+            path = approval_mod.write_preview(conn, args.campaign, args.lead, Path(args.out))
+        except Exception as exc:
+            print(f"approval-preview refused: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps({"out": str(path), "campaign": args.campaign, "lead": args.lead, "external_effects": "none"}, indent=2))
+        else:
+            print(f"approval preview written: {path}")
+        return 0
+
+    if args.cmd == "experiment":
+        if args.exp_cmd == "create":
+            arms = []
+            for spec in args.arm:
+                parts = spec.split(":")
+                if len(parts) < 2:
+                    print(f"invalid --arm {spec}; expected name:value[:weight]", file=sys.stderr)
+                    return 1
+                item = {"arm": parts[0], "weight": int(parts[2]) if len(parts) > 2 else 1}
+                if args.mode == "observational_strategy":
+                    item["strategy"] = parts[1]
+                else:
+                    item["sequence_id"] = parts[1]
+                arms.append(item)
+            try:
+                res = store.create_experiment(conn, args.id, args.campaign, args.name, args.mode, arms)
+            except Exception as exc:
+                print(f"experiment create refused: {exc}", file=sys.stderr)
+                return 1
+            print(json.dumps(res, indent=2) if args.json else f"experiment {res['id']} created ({res['mode']}, {len(res['arms'])} arms)")
+            return 0
+        if args.exp_cmd == "assign":
+            try:
+                res = store.assign_experiment(conn, args.experiment)
+            except Exception as exc:
+                print(f"experiment assign refused: {exc}", file=sys.stderr)
+                return 1
+            if args.json:
+                print(json.dumps(res, indent=2))
+            else:
+                print(f"experiment {args.experiment}: assigned {len(res['assigned'])} leads, skipped {len(res['skipped'])}")
+            return 0
+        if args.exp_cmd == "report":
+            try:
+                rep = store.experiment_report(conn, args.experiment)
+            except Exception as exc:
+                print(f"experiment report refused: {exc}", file=sys.stderr)
+                return 1
+            if args.json:
+                print(json.dumps(rep, indent=2))
+            else:
+                print(f"{rep['experiment']} ({rep['campaign']}, {rep['mode']}): {rep['name']}")
+                for arm in rep["arms"]:
+                    print(f"  {arm['arm']}: assigned={arm['assigned_leads']} sends={arm['sends']} replies={arm['replies']} optouts={arm['optouts']} stop_rule={arm['stop_rule']}")
+                print("  " + rep["note"])
+            return 0
+        if args.exp_cmd == "list":
+            rows = store.experiment_summary(conn)
+            if args.json:
+                print(json.dumps(rows, indent=2))
+            else:
+                for r in rows:
+                    print(f"{r['id']} | {r['campaign']} | {r['mode']} | {r['status']} | arms={[a['arm'] for a in r['arms']]} | assigned={r['assignments']}")
+            return 0
 
     if args.cmd == "lead":
         if args.lead_cmd == "evidence" and args.lev_cmd == "add":

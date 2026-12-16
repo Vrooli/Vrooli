@@ -29,11 +29,15 @@ STRATEGY_CATEGORY = {
     "partner-email": "Newsletters & Editorial",
     "directory-launch": "Launch Directories",
     "community-post": "Communities",
+    "sample-first-diagnostic": "Agencies & Consultancies",
+    "diagnostic": "Independent Practices",
 }
 ROUTE_LABEL = {
     "partner-email": "Public editorial / newsletter contact route",
     "directory-launch": "Public submission / launch listing route",
     "community-post": "Public community post route (read rules first)",
+    "sample-first-diagnostic": "Public business contact route",
+    "diagnostic": "Public practice contact route",
 }
 
 

@@ -21,6 +21,7 @@ import (
 	"github.com/vrooli/api-core/storage"
 	_ "modernc.org/sqlite"
 
+	asset3dH "asset-studio/handlers/asset3d"
 	healthH "asset-studio/handlers/health"
 	searchH "asset-studio/handlers/search"
 	studioH "asset-studio/handlers/studio"
@@ -86,6 +87,7 @@ func main() {
 		healthH.Module(db, "asset-studio-api", "1.0.0"),
 		searchH.Module(db),
 		studioH.Module(db),
+		asset3dH.Module(fileRoots),
 	)
 
 	// Top-level mux that mounts the API handler plus, when in development

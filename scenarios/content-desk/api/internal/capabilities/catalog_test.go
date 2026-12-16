@@ -9,10 +9,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCanonicalCatalogHasNineteenStableCapabilities(t *testing.T) {
+func TestCanonicalCatalogHasTwentyThreeStableCapabilities(t *testing.T) {
 	catalog, err := capabilities.CanonicalCatalog()
 	require.NoError(t, err)
-	require.Len(t, catalog, 19)
+	require.Len(t, catalog, 24)
 
 	again, err := capabilities.CanonicalCatalog()
 	require.NoError(t, err)
@@ -32,7 +32,7 @@ func TestCanonicalCatalogHasNineteenStableCapabilities(t *testing.T) {
 		require.True(t, capabilities.IsValidDistributionConnectivity(capability.DistributionConnectivity))
 		require.NotEmpty(t, capability.NextAction)
 		require.NotEmpty(t, capability.SourceRefs)
-		// Every catalogued capability is documented by the MARKETING.md catalog.
+		// Every catalogued capability is documented (MARKETING.md or its owning domain docs).
 		require.Equal(t, capabilities.DefinitionDocumented, capability.DefinitionStatus)
 		// None has accepted output yet; approval has never been exercised.
 		require.Equal(t, capabilities.QualityUnassessed, capability.OutputQuality)
@@ -56,11 +56,11 @@ func TestSeedInsertsOwnedCapabilitiesAndPreservesUnknownOwnerGaps(t *testing.T) 
 	repo := newRepository(t)
 	result, err := capabilities.SeedCatalog(context.Background(), repo)
 	require.NoError(t, err)
-	require.Equal(t, capabilities.SeedResult{Inserted: 19, Existing: 0}, result)
+	require.Equal(t, capabilities.SeedResult{Inserted: 24, Existing: 0}, result)
 
 	listed, err := repo.List(context.Background(), "")
 	require.NoError(t, err)
-	require.Len(t, listed, 19)
+	require.Len(t, listed, 24)
 
 	var ownerless, owned int
 	for _, capability := range listed {
@@ -77,7 +77,7 @@ func TestSeedInsertsOwnedCapabilitiesAndPreservesUnknownOwnerGaps(t *testing.T) 
 		require.True(t, capability.LatestQualification.IsUnknown())
 	}
 	require.Equal(t, 7, ownerless, "the inventory names seven categories with no usable owner")
-	require.Equal(t, 12, owned)
+	require.Equal(t, 17, owned)
 }
 
 func TestSeedIsIdempotentAndPreservesOperatorEdits(t *testing.T) {
@@ -96,7 +96,7 @@ func TestSeedIsIdempotentAndPreservesOperatorEdits(t *testing.T) {
 
 	second, err := capabilities.SeedCatalog(context.Background(), repo)
 	require.NoError(t, err)
-	require.Equal(t, capabilities.SeedResult{Inserted: 0, Existing: 19}, second)
+	require.Equal(t, capabilities.SeedResult{Inserted: 0, Existing: 24}, second)
 
 	fetched, err := repo.Get(context.Background(), edited.ID, "")
 	require.NoError(t, err)

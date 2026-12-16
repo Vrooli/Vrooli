@@ -1,17 +1,22 @@
 {
   "version": 1,
-  "source": "MARKETING.md (19-row catalog); findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md §2",
+  "source": "MARKETING.md (19-row catalog); findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md §2; Content Desk outreach domain consolidation (2026-12-15)",
   "capabilities": [
     {
       "slug": "product-truth-and-positioning",
       "name": "Product truth and positioning",
       "medium": "governance",
-      "aliases": ["product-truth", "positioning"],
+      "aliases": [
+        "product-truth",
+        "positioning"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "offer-desk catalog release-ladder; content-desk claims list",
-      "prerequisites": ["verified claims"],
+      "prerequisites": [
+        "verified claims"
+      ],
       "priority": 1,
       "priority_reason": "Every launch claim depends on an owned, verified product truth.",
       "priority_scope": "launch-2026-09-17",
@@ -21,19 +26,28 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "not-applicable",
       "owner": "offer-desk",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Verify the asserted claims (0 of 233 verified) before launch copy is approved."
     },
     {
       "slug": "campaign-and-funnel-planning",
       "name": "Campaign and funnel planning",
       "medium": "governance",
-      "aliases": ["campaign-planning", "funnel-planning"],
+      "aliases": [
+        "campaign-planning",
+        "funnel-planning"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "content-desk campaigns create/activate",
-      "prerequisites": ["campaign evidence reference", "slot budget"],
+      "prerequisites": [
+        "campaign evidence reference",
+        "slot budget"
+      ],
       "priority": 5,
       "priority_reason": "Launch sequencing needs one active campaign with truthful slot budgets.",
       "priority_scope": "launch-2026-09-17",
@@ -43,19 +57,29 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "not-applicable",
       "owner": "content-desk",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Keep campaign 5919090e active and slot budgets truthful as drafts land."
     },
     {
       "slug": "website-conversion",
       "name": "Website conversion",
       "medium": "distribution",
-      "aliases": ["landing-page", "website-copy"],
+      "aliases": [
+        "landing-page",
+        "website-copy"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "landing-page-business-suite",
-      "prerequisites": ["registered landing/listing post type", "audience and offer declared", "destination URLs"],
+      "prerequisites": [
+        "registered landing/listing post type",
+        "audience and offer declared",
+        "destination URLs"
+      ],
       "priority": 6,
       "priority_reason": "The conversion surface carries the launch call to action.",
       "priority_scope": "launch-2026-09-17",
@@ -65,19 +89,28 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "disconnected",
       "owner": "landing-page-business-suite",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Register the Aquila landing/listing copy with its owner and bind destination URLs."
     },
     {
       "slug": "store-and-distribution-presence",
       "name": "Store and distribution presence",
       "medium": "distribution",
-      "aliases": ["store-presence", "distribution-presence"],
+      "aliases": [
+        "store-presence",
+        "distribution-presence"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "deployment-manager; scenario-to-desktop",
-      "prerequisites": ["selected store route", "platform assets"],
+      "prerequisites": [
+        "selected store route",
+        "platform assets"
+      ],
       "priority": 11,
       "priority_reason": "Distribution presence is required before a commercial release.",
       "priority_scope": "ongoing-capability-maturity",
@@ -87,19 +120,27 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "disconnected",
       "owner": "deployment-manager",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Qualify the selected store/distribution route and its acceptance."
     },
     {
       "slug": "product-screenshots",
       "name": "Product screenshots",
       "medium": "image",
-      "aliases": ["screenshots", "screen-captures"],
+      "aliases": [
+        "screenshots",
+        "screen-captures"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "browser-automation-studio capture-surface",
-      "prerequisites": ["browser-automation-studio running"],
+      "prerequisites": [
+        "browser-automation-studio running"
+      ],
       "priority": 3,
       "priority_reason": "Screenshots are the fastest evidence of real product behavior.",
       "priority_scope": "launch-2026-09-17",
@@ -109,19 +150,28 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "not-applicable",
       "owner": "browser-automation-studio",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Keep captures attributable to the launch bundle manifest."
     },
     {
       "slug": "written-marketing",
       "name": "Written marketing",
       "medium": "text",
-      "aliases": ["written-marketing", "long-form"],
+      "aliases": [
+        "written-marketing",
+        "long-form"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "prose-studio; content-desk post types dev-log|scenario-spotlight",
-      "prerequisites": ["active post type", "paired craft skill"],
+      "prerequisites": [
+        "active post type",
+        "paired craft skill"
+      ],
       "priority": 2,
       "priority_reason": "The written campaign is the core launch deliverable.",
       "priority_scope": "launch-2026-09-17",
@@ -131,19 +181,27 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "not-applicable",
       "owner": "prose-studio",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Exercise the review/approval path on the ten registered drafts."
     },
     {
       "slug": "demonstration-recording",
       "name": "Demonstration recording",
       "medium": "video",
-      "aliases": ["demo-recording", "product-demo"],
+      "aliases": [
+        "demo-recording",
+        "product-demo"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "browser-automation-studio export",
-      "prerequisites": ["browser-automation-studio running"],
+      "prerequisites": [
+        "browser-automation-studio running"
+      ],
       "priority": 4,
       "priority_reason": "A real recording proves the product journey better than prose alone.",
       "priority_scope": "launch-2026-09-17",
@@ -153,19 +211,28 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "not-applicable",
       "owner": "browser-automation-studio",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Keep the recording bound to the launch bundle manifest."
     },
     {
       "slug": "static-and-generated-design",
       "name": "Static and generated design",
       "medium": "image",
-      "aliases": ["static-design", "generated-design"],
+      "aliases": [
+        "static-design",
+        "generated-design"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "asset-studio identities/renders",
-      "prerequisites": ["active image post type", "paired craft skill"],
+      "prerequisites": [
+        "active image post type",
+        "paired craft skill"
+      ],
       "priority": 7,
       "priority_reason": "Ad and infographic visuals depend on an active image format.",
       "priority_scope": "launch-2026-09-17",
@@ -175,19 +242,28 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "not-applicable",
       "owner": "asset-studio",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Activate the image post types and paired skills before image ads can be registered."
     },
     {
       "slug": "short-form-promotional-video",
       "name": "Short-form promotional video",
       "medium": "video",
-      "aliases": ["short-form-video"],
+      "aliases": [
+        "short-form-video"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "",
-      "prerequisites": ["named video producing owner", "active short-form-video post type", "paired craft skill"],
+      "prerequisites": [
+        "named video producing owner",
+        "active short-form-video post type",
+        "paired craft skill"
+      ],
       "priority": 8,
       "priority_reason": "Short-form video is a requested launch format with no producing owner.",
       "priority_scope": "launch-2026-09-17",
@@ -197,19 +273,27 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "not-applicable",
       "owner": "",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Name a producing owner and register the short-form-video post type; three source scripts wait."
     },
     {
       "slug": "long-form-audio-production",
       "name": "Long-form/audio production",
       "medium": "audio",
-      "aliases": ["long-form-audio", "audio-production"],
+      "aliases": [
+        "long-form-audio",
+        "audio-production"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "text pipeline only (scripts/storyboards)",
-      "prerequisites": ["integrated audio/video producing owner"],
+      "prerequisites": [
+        "integrated audio/video producing owner"
+      ],
       "priority": 13,
       "priority_reason": "Audio/long-form expansion has no integrated production owner.",
       "priority_scope": "ongoing-capability-maturity",
@@ -219,19 +303,28 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "not-applicable",
       "owner": "",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Decide whether an audio/long-form owner is in launch scope; scripts exist without a producer."
     },
     {
       "slug": "organic-distribution",
       "name": "Organic distribution",
       "medium": "distribution",
-      "aliases": ["organic-distribution", "release-queue"],
+      "aliases": [
+        "organic-distribution",
+        "release-queue"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "channel-manager release queue",
-      "prerequisites": ["connected account", "channel-manager running"],
+      "prerequisites": [
+        "connected account",
+        "channel-manager running"
+      ],
       "priority": 9,
       "priority_reason": "Distribution makes the authored launch assets reach the audience.",
       "priority_scope": "launch-2026-09-17",
@@ -241,19 +334,28 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "disconnected",
       "owner": "channel-manager",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Start channel-manager and connect an attributable account before scheduling releases."
     },
     {
       "slug": "paid-acquisition",
       "name": "Paid acquisition",
       "medium": "distribution",
-      "aliases": ["paid-acquisition", "advertising"],
+      "aliases": [
+        "paid-acquisition",
+        "advertising"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "",
-      "prerequisites": ["named advertising owner", "advertising spend authority"],
+      "prerequisites": [
+        "named advertising owner",
+        "advertising spend authority"
+      ],
       "priority": 14,
       "priority_reason": "Paid acquisition has no owner and advertising spend is an excluded effect.",
       "priority_scope": "ongoing-capability-maturity",
@@ -263,19 +365,26 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "disconnected",
       "owner": "",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Keep paid acquisition out of scope until an owner and funded authority exist."
     },
     {
       "slug": "lifecycle-communication",
       "name": "Lifecycle communication",
       "medium": "distribution",
-      "aliases": ["lifecycle-messaging"],
+      "aliases": [
+        "lifecycle-messaging"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "authoring only; no delivery integration",
-      "prerequisites": ["named delivery owner"],
+      "prerequisites": [
+        "named delivery owner"
+      ],
       "priority": 15,
       "priority_reason": "Lifecycle delivery has no owner; authoring exists without a channel.",
       "priority_scope": "ongoing-capability-maturity",
@@ -285,19 +394,27 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "disconnected",
       "owner": "",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Name a delivery owner or record lifecycle messaging as unresolved."
     },
     {
       "slug": "sales-and-partnerships",
       "name": "Sales and partnerships",
       "medium": "text",
-      "aliases": ["sales-enablement", "partnerships"],
+      "aliases": [
+        "sales-enablement",
+        "partnerships"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "text/assets contribute; no export/templates owner",
-      "prerequisites": ["named export/template owner"],
+      "prerequisites": [
+        "named export/template owner"
+      ],
       "priority": 16,
       "priority_reason": "Sales enablement lacks a template/export owner.",
       "priority_scope": "ongoing-capability-maturity",
@@ -307,19 +424,27 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "not-applicable",
       "owner": "",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Name an owner for sales/partnership templates or record the gap."
     },
     {
       "slug": "developer-and-agent-adoption",
       "name": "Developer and agent adoption",
       "medium": "text",
-      "aliases": ["developer-adoption", "agent-adoption"],
+      "aliases": [
+        "developer-adoption",
+        "agent-adoption"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "docs/skills ecosystem; search-hub",
-      "prerequisites": ["product-specific package published"],
+      "prerequisites": [
+        "product-specific package published"
+      ],
       "priority": 12,
       "priority_reason": "Developer adoption supports durable distribution beyond the launch window.",
       "priority_scope": "ongoing-capability-maturity",
@@ -329,19 +454,28 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "not-applicable",
       "owner": "search-hub",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Verify the product-specific package is discoverable through the docs/skills ecosystem."
     },
     {
       "slug": "trust-and-advocacy",
       "name": "Trust and advocacy",
       "medium": "governance",
-      "aliases": ["trust", "advocacy"],
+      "aliases": [
+        "trust",
+        "advocacy"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "",
-      "prerequisites": ["external evidence", "customer testimonials"],
+      "prerequisites": [
+        "external evidence",
+        "customer testimonials"
+      ],
       "priority": 17,
       "priority_reason": "Advocacy requires external evidence this effort cannot publish.",
       "priority_scope": "ongoing-capability-maturity",
@@ -351,19 +485,28 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "not-applicable",
       "owner": "",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Record trust/advocacy as unresolved pending external evidence."
     },
     {
       "slug": "measurement-and-improvement",
       "name": "Measurement and improvement",
       "medium": "measurement",
-      "aliases": ["measurement", "analytics"],
+      "aliases": [
+        "measurement",
+        "analytics"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "channel-manager accounts/metrics; content-desk ledger_metric_samples",
-      "prerequisites": ["connected account", "release published"],
+      "prerequisites": [
+        "connected account",
+        "release published"
+      ],
       "priority": 10,
       "priority_reason": "Improvement depends on measured distribution, which does not exist yet.",
       "priority_scope": "launch-2026-09-17",
@@ -373,14 +516,20 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "disconnected",
       "owner": "channel-manager",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Record real metric samples after release; metrics stay unknown-not-zero until then."
     },
     {
       "slug": "production-governance",
       "name": "Production governance",
       "medium": "governance",
-      "aliases": ["production-governance", "review-approval"],
+      "aliases": [
+        "production-governance",
+        "review-approval"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
@@ -395,19 +544,28 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "not-applicable",
       "owner": "content-desk",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Exercise review and operator approval; 0 review runs and 0 approvals so far."
     },
     {
       "slug": "scale-and-adaptation",
       "name": "Scale and adaptation",
       "medium": "governance",
-      "aliases": ["scale", "localization", "variants"],
+      "aliases": [
+        "scale",
+        "localization",
+        "variants"
+      ],
       "channels": [],
       "audience_applicability": "unknown",
       "delivery_applicability": "unknown",
       "producing_operation": "accessibility only; no channel/format automation",
-      "prerequisites": ["named localization/format automation owner"],
+      "prerequisites": [
+        "named localization/format automation owner"
+      ],
       "priority": 19,
       "priority_reason": "Scale/adaptation has no channel or format automation owner.",
       "priority_scope": "ongoing-capability-maturity",
@@ -417,8 +575,187 @@
       "output_quality": "unassessed",
       "distribution_connectivity": "not-applicable",
       "owner": "",
-      "source_refs": ["MARKETING.md", "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"],
+      "source_refs": [
+        "MARKETING.md",
+        "findings/aquila-data-phase1-owner-reconciliation-2026-09-12.md"
+      ],
       "next_action": "Name an owner for localization/variants or record the gap."
+    },
+    {
+      "slug": "approval-gated-outreach",
+      "name": "Approval-gated outreach",
+      "medium": "text",
+      "aliases": [
+        "outreach",
+        "outreach-campaigns",
+        "one-to-one-outreach"
+      ],
+      "channels": [
+        "email",
+        "public-post"
+      ],
+      "audience_applicability": "unknown",
+      "delivery_applicability": "unknown",
+      "producing_operation": "content-desk outreach control plane (outreach.py, outreach.db schema v4, prepared/reply packets); Vrooli Mail / Notification Hub approval boundary",
+      "prerequisites": [
+        "verified offer truth",
+        "operator sender setup and bound Mail account",
+        "qualified lead with gate evidence",
+        "dated rule and source-family registers"
+      ],
+      "priority": 20,
+      "priority_reason": "Turns real public leads into exact-revision, approval-gated messages without letting agents send.",
+      "priority_scope": "outreach-domain-2026-12-15",
+      "definition_status": "documented",
+      "implementation_status": "implemented",
+      "operational_readiness": "unverified",
+      "output_quality": "unassessed",
+      "distribution_connectivity": "not-applicable",
+      "owner": "content-desk",
+      "source_refs": [
+        "scenarios/content-desk/docs/domains/outreach/README.md",
+        "scenarios/content-desk/outreach/manifest.json",
+        "docs/marketing/playbooks/outreach-operating-system.md"
+      ],
+      "next_action": "Complete operator setup and a bound Vrooli Mail account/draft grant, then prove one safe exact-revision approval and delivery receipt end to end (60/75 leads qualified; 17 prepared packets; 0 sends)."
+    },
+    {
+      "slug": "lead-discovery-and-qualification",
+      "name": "Lead discovery and qualification",
+      "medium": "distribution",
+      "aliases": [
+        "lead-discovery",
+        "lead-qualification",
+        "prospecting"
+      ],
+      "channels": [
+        "email",
+        "public-post"
+      ],
+      "audience_applicability": "unknown",
+      "delivery_applicability": "unknown",
+      "producing_operation": "content-desk outreach discovery runner + qualification evidence ledger (outreach.py discover, lead evidence, qualification summary)",
+      "prerequisites": [
+        "source-family register and terms review",
+        "public business/channel pages only",
+        "explicit per-gate evidence refs"
+      ],
+      "priority": 21,
+      "priority_reason": "Reliable public-source discovery and fail-closed qualification are the input to every portfolio outreach route.",
+      "priority_scope": "outreach-domain-2026-12-15",
+      "definition_status": "documented",
+      "implementation_status": "implemented",
+      "operational_readiness": "qualified-in-environment",
+      "output_quality": "unassessed",
+      "distribution_connectivity": "not-applicable",
+      "owner": "content-desk",
+      "source_refs": [
+        "scenarios/content-desk/docs/domains/outreach/DATA.md",
+        "scenarios/content-desk/outreach/sources/registry.json",
+        "scenarios/content-desk/outreach/qualification/state-2026-12-15.json"
+      ],
+      "next_action": "Keep the 14 SCRYR registration/exclusion gates fail-closed until an official identity-matched route clears them; review source terms before live use and keep AQ-020 excluded as a closed archive."
+    },
+    {
+      "slug": "directory-and-lead-magnets",
+      "name": "Monetizable directories and free-tool lead magnets",
+      "medium": "distribution",
+      "aliases": [
+        "niche-directory",
+        "lead-magnet",
+        "free-tool"
+      ],
+      "channels": [
+        "web"
+      ],
+      "audience_applicability": "unknown",
+      "delivery_applicability": "unknown",
+      "producing_operation": "content-desk directory generator + browser-only outreach readiness tool proof; LPBS/funnel-builder own future publishing and capture",
+      "prerequisites": [
+        "verified public listings and terms",
+        "ownership/sponsorship disclosure",
+        "operator publishing and consent/opt-in setup"
+      ],
+      "priority": 22,
+      "priority_reason": "A useful public directory or free tool can earn attention and sponsor/lead revenue while feeding portfolio offers.",
+      "priority_scope": "outreach-domain-2026-12-15",
+      "definition_status": "documented",
+      "implementation_status": "implemented",
+      "operational_readiness": "unverified",
+      "output_quality": "unassessed",
+      "distribution_connectivity": "disconnected",
+      "owner": "content-desk",
+      "source_refs": [
+        "scenarios/content-desk/outreach/proof/README.md",
+        "docs/marketing/playbooks/lead-generation-and-monetization.md"
+      ],
+      "next_action": "Review listing terms, add a corrections/removal route, then launch one directory through LPBS/funnel-builder with measured traffic; no live capture or sponsorship yet."
+    },
+    {
+      "slug": "public-review-mining",
+      "name": "Public review mining for product gaps",
+      "medium": "measurement",
+      "aliases": [
+        "review-mining",
+        "product-gap-research"
+      ],
+      "channels": [],
+      "audience_applicability": "unknown",
+      "delivery_applicability": "unknown",
+      "producing_operation": "content-desk review-mining pipeline (outreach.py review-mining build) over paraphrased public observations with limits and source links",
+      "prerequisites": [
+        "public permitted sources",
+        "no usernames/full comment copies",
+        "explicit limits; hypotheses not demand proof"
+      ],
+      "priority": 23,
+      "priority_reason": "Structured public reviews expose product friction and offer hypotheses without pretending a qualitative scan proves demand.",
+      "priority_scope": "outreach-domain-2026-12-15",
+      "definition_status": "documented",
+      "implementation_status": "implemented",
+      "operational_readiness": "qualified-in-environment",
+      "output_quality": "unassessed",
+      "distribution_connectivity": "not-applicable",
+      "owner": "content-desk",
+      "source_refs": [
+        "scenarios/content-desk/outreach/review-mining/aquila-remote-coding-workspaces/report.md",
+        "docs/marketing/playbooks/lead-generation-and-monetization.md"
+      ],
+      "next_action": "Run the proposed same-task reconnect comparison and mobile review probe; do not treat public discussion as demand proof."
+    },
+    {
+      "slug": "outreach-opportunity-model-and-schedule",
+      "name": "Outreach opportunity model and marketing schedule",
+      "medium": "measurement",
+      "aliases": [
+        "outreach-economics",
+        "outreach-marketing-schedule",
+        "money-sprint-model"
+      ],
+      "channels": [],
+      "audience_applicability": "unknown",
+      "delivery_applicability": "unknown",
+      "producing_operation": "content-desk outreach planning layer (outreach_planning.py, planning/opportunities.json, planning/schedule.json, generated model.json and money-sprint report)",
+      "prerequisites": [
+        "reviewed opportunity inputs with labelled assumptions",
+        "dated campaign/schedule links and proof assets",
+        "live qualification/approval counts read from outreach.db"
+      ],
+      "priority": 24,
+      "priority_reason": "Makes money-path uncertainty explicit across portfolio and new opportunities and keeps the marketing calendar tied to real gates rather than hidden forecasts.",
+      "priority_scope": "outreach-domain-2026-12-15",
+      "definition_status": "documented",
+      "implementation_status": "implemented",
+      "operational_readiness": "qualified-in-environment",
+      "output_quality": "unassessed",
+      "distribution_connectivity": "not-applicable",
+      "owner": "content-desk",
+      "source_refs": [
+        "scenarios/content-desk/outreach/planning/README.md",
+        "scenarios/content-desk/outreach/planning/opportunities.json",
+        "scenarios/content-desk/outreach/proof/money-sprint-plan/index.html"
+      ],
+      "next_action": "Keep all 11 opportunities labelled assumed until observed replies/receipts exist; use the largest sensitivity driver to select one bounded measurement and never report day-7 cash above $0 without exact approval, offer release and observed closes."
     }
   ]
 }

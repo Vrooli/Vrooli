@@ -34,7 +34,7 @@ Before creating a draft, read:
 ### Agent workflow
 
 1. Create an evidence-backed campaign and activate it.
-2. For one-to-one outreach campaigns, read and use `scenarios/content-desk/skills/outreach-campaign/SKILL.md`; outreach data and prepared Vrooli Mail packets live in `scenarios/content-desk/outreach/` and never send without operator approval.
+2. For one-to-one outreach campaigns, read `scenarios/content-desk/docs/domains/outreach/README.md`, `DATA.md` and `scenarios/content-desk/skills/outreach-campaign/SKILL.md`; data/packets live in `scenarios/content-desk/outreach/`, recovery via `outreach.py doctor`/`backup`, and nothing sends without operator approval.
 3. Create a draft against an active campaign slot and post type.
 4. Create shared claims with evidence; use a re-runnable check for
    quantitative, existence, and status claims.

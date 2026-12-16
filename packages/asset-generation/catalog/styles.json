@@ -1,9 +1,173 @@
 {
   "schema_version": 1,
   "generated_by": "packages/asset-generation/bin/generation.mjs",
-  "digest": "6fa158b0869c23a57f409688701e2eb034564fbd92d03c1713e8e7e7b011e7f1",
-  "count": 25,
+  "digest": "48bcd9efcbaddccc3c85ea00ac8740e8db53301aea77f134257250971e77ab11",
+  "count": 56,
   "styles": [
+    {
+      "id": "architectural-drawing-cover",
+      "role": "cover",
+      "name": "Architectural Drawing Cover",
+      "summary": "Precise architectural ink-and-wash cover built from a sectional drawing of one place, with measured linework and open paper for live type.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+        "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "chapter-book",
+        "exercise-workbook",
+        "activity-workbook",
+        "prompt-journal",
+        "interactive-lesson"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "archivo",
+        "title_layout": "band",
+        "title_zone": "top",
+        "title_scale": 0.86,
+        "title_weight": 600,
+        "title_tracking": "0em",
+        "title_line_height": 1,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "caps",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain"
+      ],
+      "form_axes": {
+        "palette": {
+          "default": "blueprint-ochre-paper",
+          "randomize": true,
+          "options": [
+            "blueprint-ochre-paper",
+            "ink-sage-terracotta",
+            "graphite-teal-sand"
+          ]
+        },
+        "composition": {
+          "default": "corner-section",
+          "randomize": true,
+          "options": [
+            "corner-section",
+            "long-section",
+            "centered-plate"
+          ]
+        },
+        "surface": {
+          "default": "ink-wash-paper",
+          "randomize": true,
+          "options": [
+            "ink-wash-paper",
+            "clean-line",
+            "soft-wash"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "quiet-zone-contrast",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "templates/design/aesthetics surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+        "book-interiors 08/architectural-section-explainer"
+      ]
+    },
+    {
+      "id": "bold-idea-nonfiction-cover",
+      "role": "cover",
+      "name": "Bold Idea Nonfiction Cover",
+      "summary": "Big-idea nonfiction cover built around one surprising conceptual still life or sculptural object with confident colour and open space for type.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "historic-movements#historic-movements-swiss-international-typographic-style-1945-1985",
+        "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "exercise-workbook",
+        "activity-workbook",
+        "chapter-book",
+        "novel",
+        "interactive-lesson"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.86,
+        "title_weight": 700,
+        "title_tracking": "-0.04em",
+        "title_line_height": 0.93,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": false
+      },
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "cobalt-tomato-cream",
+          "randomize": true,
+          "options": [
+            "cobalt-tomato-cream",
+            "forest-amber-chalk",
+            "black-lime-paper"
+          ]
+        },
+        "composition": {
+          "default": "odd-object-low",
+          "randomize": true,
+          "options": [
+            "odd-object-low",
+            "floating-isolate",
+            "table-arrangement"
+          ]
+        },
+        "surface": {
+          "default": "studio-matte",
+          "randomize": true,
+          "options": [
+            "studio-matte",
+            "halftone-editorial",
+            "cut-object"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "title-contrast-on-art"
+      ],
+      "evidence": [
+        "book-interiors 08/hero-image-budget",
+        "design-intelligence L12 poster-looks-tested-recipes#neo-swiss",
+        "design-intelligence L14 calm-zone cover design"
+      ]
+    },
     {
       "id": "botanical-herbarium-cover",
       "role": "cover",
@@ -20,7 +184,8 @@
         "illustrated-nonfiction",
         "chapter-book",
         "novel",
-        "prompt-journal"
+        "prompt-journal",
+        "activity-workbook"
       ],
       "recommended_routes": [
         "image-tools-ai",
@@ -28,6 +193,24 @@
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.86,
+        "title_weight": 600,
+        "title_tracking": "-0.01em",
+        "title_line_height": 0.98,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain",
+        "warm-paper"
+      ],
       "form_axes": {
         "palette": {
           "default": "warm-herbarium",
@@ -70,6 +253,88 @@
       ]
     },
     {
+      "id": "bright-activity-cover",
+      "role": "cover",
+      "name": "Bright Activity Cover",
+      "summary": "Playful activity-book cover with a bold friendly object cluster, crisp shapes and energetic optimism for children and families.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "historic-movements#historic-movements-bauhaus-1919-1933",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "poster-looks-tested-recipes#supergraphics"
+      ],
+      "book_types": [
+        "activity-workbook",
+        "early-reader",
+        "picture-book",
+        "board-book",
+        "exercise-workbook",
+        "interactive-lesson"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "andika",
+        "title_layout": "plinth",
+        "title_zone": "top",
+        "title_scale": 0.85,
+        "title_weight": 700,
+        "title_tracking": "-0.03em",
+        "title_line_height": 0.94,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "sunny-coral-teal",
+          "randomize": true,
+          "options": [
+            "sunny-coral-teal",
+            "lilac-lime-cream",
+            "sky-tangerine-navy"
+          ]
+        },
+        "composition": {
+          "default": "cluster-low",
+          "randomize": true,
+          "options": [
+            "cluster-low",
+            "playful-arc",
+            "stacked-balance"
+          ]
+        },
+        "surface": {
+          "default": "bright-paper",
+          "randomize": true,
+          "options": [
+            "bright-paper",
+            "cut-felt",
+            "painted-flat"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "title-contrast-on-art"
+      ],
+      "evidence": [
+        "book-interiors 06/page-type-ratio",
+        "design-intelligence L12 poster-looks-tested-recipes#supergraphics",
+        "design-intelligence L14 calm-zone cover design"
+      ]
+    },
+    {
       "id": "cut-paper-collage-cover",
       "role": "cover",
       "name": "Cut-Paper Collage Cover",
@@ -84,7 +349,14 @@
         "picture-book",
         "chapter-book",
         "prompt-journal",
-        "illustrated-nonfiction"
+        "illustrated-nonfiction",
+        "activity-workbook",
+        "exercise-workbook",
+        "board-book",
+        "early-reader",
+        "manga",
+        "webtoon",
+        "interactive-lesson"
       ],
       "recommended_routes": [
         "programmatic-vector",
@@ -93,6 +365,23 @@
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "andika",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.82,
+        "title_weight": 700,
+        "title_tracking": "-0.02em",
+        "title_line_height": 0.96,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain"
+      ],
       "form_axes": {
         "palette": {
           "default": "kraft-midnight",
@@ -147,7 +436,10 @@
       "book_types": [
         "novel",
         "illustrated-nonfiction",
-        "chapter-book"
+        "chapter-book",
+        "prompt-journal",
+        "manga",
+        "webtoon"
       ],
       "recommended_routes": [
         "programmatic-vector",
@@ -156,6 +448,21 @@
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.8,
+        "title_weight": 700,
+        "title_tracking": ".04em",
+        "title_line_height": 0.98,
+        "title_case": "uppercase",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [],
       "form_axes": {
         "palette": {
           "default": "emerald-brass",
@@ -211,7 +518,10 @@
         "novel",
         "illustrated-nonfiction",
         "chapter-book",
-        "prompt-journal"
+        "prompt-journal",
+        "exercise-workbook",
+        "activity-workbook",
+        "interactive-lesson"
       ],
       "recommended_routes": [
         "image-tools-ai",
@@ -220,6 +530,24 @@
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "plinth",
+        "title_zone": "top",
+        "title_scale": 0.84,
+        "title_weight": 600,
+        "title_tracking": "-0.01em",
+        "title_line_height": 0.98,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain",
+        "warm-paper"
+      ],
       "form_axes": {
         "palette": {
           "default": "sepia-ink",
@@ -261,6 +589,84 @@
       ]
     },
     {
+      "id": "family-adventure-cover",
+      "role": "cover",
+      "name": "Family Adventure Cover",
+      "summary": "Warm middle-grade adventure cover with a determined young figure in motion, sweeping landscape and inviting wonder.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "mood-print-looks#mood-print-looks-risograph",
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "poster-look-fusions#poster-look-fusions-colour-woodblock-prints-c-1760-1860"
+      ],
+      "book_types": [
+        "chapter-book",
+        "early-reader",
+        "picture-book"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "andika",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.82,
+        "title_weight": 700,
+        "title_tracking": "-0.03em",
+        "title_line_height": 0.94,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "teal-amber-sun",
+          "randomize": true,
+          "options": [
+            "teal-amber-sun",
+            "plum-apricot-dusk",
+            "pine-saffron-sky"
+          ]
+        },
+        "composition": {
+          "default": "figure-on-rise",
+          "randomize": true,
+          "options": [
+            "figure-on-rise",
+            "journey-path",
+            "close-wonder"
+          ]
+        },
+        "surface": {
+          "default": "storybook-gouache",
+          "randomize": true,
+          "options": [
+            "storybook-gouache",
+            "print-texture",
+            "digital-ink-wash"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "character-consistency"
+      ],
+      "evidence": [
+        "book-interiors 09/chapter-book-cover",
+        "book-interiors 08/hero-image-budget",
+        "design-intelligence L14 calm-zone cover design"
+      ]
+    },
+    {
       "id": "gouache-storybook-cover",
       "role": "cover",
       "name": "Gouache Storybook Cover",
@@ -275,7 +681,9 @@
         "picture-book",
         "board-book",
         "early-reader",
-        "chapter-book"
+        "chapter-book",
+        "activity-workbook",
+        "illustrated-nonfiction"
       ],
       "recommended_routes": [
         "image-tools-ai",
@@ -283,6 +691,23 @@
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "andika",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.8,
+        "title_weight": 700,
+        "title_tracking": "-0.02em",
+        "title_line_height": 0.96,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain"
+      ],
       "form_axes": {
         "palette": {
           "default": "warm-sunset",
@@ -325,6 +750,331 @@
       ]
     },
     {
+      "id": "graphic-novel-cover",
+      "role": "cover",
+      "name": "Graphic Novel Cover",
+      "summary": "Dynamic graphic-novel cover with bold ink shapes, limited palette, diagonal energy and one iconic figure or moment.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-halftone",
+        "poster-looks-tested-recipes#duotone-anime",
+        "historic-movements#historic-movements-constructivism-agitprop-c-1915-1935"
+      ],
+      "book_types": [
+        "comic-graphic-novel",
+        "manga",
+        "webtoon",
+        "chapter-book"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "archivo",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.82,
+        "title_weight": 700,
+        "title_tracking": "-0.03em",
+        "title_line_height": 0.94,
+        "title_case": "uppercase",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "ink-coral-cream",
+          "randomize": true,
+          "options": [
+            "ink-coral-cream",
+            "indigo-mustard-bone",
+            "forest-pink-chalk"
+          ]
+        },
+        "composition": {
+          "default": "diagonal-hero",
+          "randomize": true,
+          "options": [
+            "diagonal-hero",
+            "close-icon",
+            "low-angle-moment"
+          ]
+        },
+        "surface": {
+          "default": "ink-halftone",
+          "randomize": true,
+          "options": [
+            "ink-halftone",
+            "screenprint",
+            "high-contrast-paint"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "title-contrast-on-art"
+      ],
+      "evidence": [
+        "book-interiors 03/three-tier-default",
+        "design-intelligence L12 poster-looks-tested-recipes#duotone-anime",
+        "design-intelligence L14 calm-zone cover design"
+      ]
+    },
+    {
+      "id": "letterpress-abstract-cover",
+      "role": "cover",
+      "name": "Letterpress Abstract Cover",
+      "summary": "Tactile letterpress and relief-print abstraction with two or three inks, rough paper texture and a holding field for a serif title.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#editorial-brutalism",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "poster-look-fusions#poster-look-fusions-colour-woodblock-prints-c-1760-1860"
+      ],
+      "book_types": [
+        "novel",
+        "chapter-book",
+        "illustrated-nonfiction",
+        "prompt-journal",
+        "activity-workbook",
+        "exercise-workbook"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "plinth",
+        "title_zone": "top",
+        "title_scale": 0.82,
+        "title_weight": 700,
+        "title_tracking": "0.01em",
+        "title_line_height": 1.02,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "caps",
+        "accent_rule": false
+      },
+      "image_effects": [
+        "paper-grain",
+        "muted-color"
+      ],
+      "form_axes": {
+        "palette": {
+          "default": "two-ink-rust-ink",
+          "randomize": true,
+          "options": [
+            "two-ink-rust-ink",
+            "ochre-slate-paper",
+            "forest-coral-cream"
+          ]
+        },
+        "composition": {
+          "default": "one-emblem-low",
+          "randomize": true,
+          "options": [
+            "one-emblem-low",
+            "horizon-block",
+            "side-stripe"
+          ]
+        },
+        "surface": {
+          "default": "rough-paper",
+          "randomize": true,
+          "options": [
+            "rough-paper",
+            "overprint",
+            "clean-impression"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "quiet-zone-contrast",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "templates/design/aesthetics poster-looks-tested-recipes#editorial-brutalism",
+        "book-interiors 06/cover-typography-hierarchy"
+      ]
+    },
+    {
+      "id": "literary-clothbound-cover",
+      "role": "cover",
+      "name": "Literary Clothbound Cover",
+      "summary": "Tactile clothbound-classic cover with a woven ground and one embossed emblem or landscape vignette.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-felt",
+        "mood-print-looks#mood-print-looks-dark-academia-tiktok-early-2020s",
+        "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700"
+      ],
+      "book_types": [
+        "novel",
+        "chapter-book",
+        "illustrated-nonfiction",
+        "prompt-journal"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.88,
+        "title_weight": 600,
+        "title_tracking": "-0.005em",
+        "title_line_height": 0.98,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "oxblood-brass-linen",
+          "randomize": true,
+          "options": [
+            "oxblood-brass-linen",
+            "forest-pale-gold",
+            "midnight-silver-slate"
+          ]
+        },
+        "composition": {
+          "default": "low-emblem",
+          "randomize": true,
+          "options": [
+            "low-emblem",
+            "centered-medallion",
+            "spine-echo"
+          ]
+        },
+        "surface": {
+          "default": "woven-cloth",
+          "randomize": true,
+          "options": [
+            "woven-cloth",
+            "debossed-paper",
+            "aged-leather"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "single-focal-point",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "book-interiors 09/novel-cover",
+        "design-intelligence L14 calm-zone cover design",
+        "design-intelligence L12 poster-look-fusions#old-masters"
+      ]
+    },
+    {
+      "id": "literary-landscape-cover",
+      "role": "cover",
+      "name": "Literary Landscape Cover",
+      "summary": "Contemporary literary fiction cover with an atmospheric landscape, a small human presence and painterly restraint.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700",
+        "surfaces-materials-finishes#surfaces-materials-finishes-single-hue-landscape",
+        "mood-print-looks#mood-print-looks-cottagecore-named-2018-surged-2020"
+      ],
+      "book_types": [
+        "novel",
+        "chapter-book",
+        "illustrated-nonfiction"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.68,
+        "title_weight": 600,
+        "title_tracking": "-0.01em",
+        "title_line_height": 0.96,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true,
+        "title_align": "right"
+      },
+      "image_effects": [
+        "vintage-film",
+        "soft-vignette"
+      ],
+      "form_axes": {
+        "palette": {
+          "default": "slate-dusk-ochre",
+          "randomize": true,
+          "options": [
+            "slate-dusk-ochre",
+            "emerald-mist-cream",
+            "umber-sky-ivory"
+          ]
+        },
+        "mood": {
+          "default": "quiet-before-weather",
+          "randomize": true,
+          "options": [
+            "quiet-before-weather",
+            "late-summer-memory",
+            "winter-distance"
+          ]
+        },
+        "surface": {
+          "default": "thin-oil",
+          "randomize": true,
+          "options": [
+            "thin-oil",
+            "gouache-matte",
+            "soft-pastel"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "title-contrast-on-art"
+      ],
+      "evidence": [
+        "book-interiors 09/novel-cover",
+        "design-intelligence L12 poster-look-fusions#old-masters",
+        "design-intelligence L14 calm-zone cover design"
+      ]
+    },
+    {
       "id": "midcentury-modern-cover",
       "role": "cover",
       "name": "Mid-Century Modern Cover",
@@ -340,15 +1090,37 @@
         "chapter-book",
         "illustrated-nonfiction",
         "novel",
-        "workbook"
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "webtoon",
+        "interactive-lesson"
       ],
       "recommended_routes": [
-        "programmatic-vector",
         "image-tools-ai",
+        "programmatic-vector",
         "live-type-composition",
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "archivo",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.82,
+        "title_weight": 700,
+        "title_tracking": "-0.03em",
+        "title_line_height": 0.94,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [],
       "form_axes": {
         "palette": {
           "default": "mustard-slate",
@@ -390,6 +1162,333 @@
       ]
     },
     {
+      "id": "modern-workbook-cover",
+      "role": "cover",
+      "name": "Modern Workbook Cover",
+      "summary": "Bright system-led educational cover with one friendly motif, confident colour blocks and an open live-type field.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#neo-swiss",
+        "poster-looks-tested-recipes#supergraphics",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "interactive-lesson"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "andika",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.9,
+        "title_weight": 700,
+        "title_tracking": "-0.03em",
+        "title_line_height": 0.94,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "marigold-navy-cream",
+          "randomize": true,
+          "options": [
+            "marigold-navy-cream",
+            "teal-coral-paper",
+            "violet-ochre-mist"
+          ]
+        },
+        "composition": {
+          "default": "single-hero-field",
+          "randomize": true,
+          "options": [
+            "single-hero-field",
+            "editorial-band",
+            "bold-arc"
+          ]
+        },
+        "surface": {
+          "default": "screenprint-paper",
+          "randomize": true,
+          "options": [
+            "screenprint-paper",
+            "risograph-grain",
+            "cut-paper-flat"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "single-focal-point",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "design-intelligence L12 poster-looks-tested-recipes#neo-swiss",
+        "book-interiors 06/workbook-cover",
+        "design-intelligence L14 cover calm-zone"
+      ]
+    },
+    {
+      "id": "mystery-thriller-cover",
+      "role": "cover",
+      "name": "Mystery Thriller Cover",
+      "summary": "Cinematic suspense cover with a single ominous detail, deep atmosphere and a knife-clean title field.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-blurred-photo",
+        "futurisms#futurisms-moody-corporate-futurism",
+        "surfaces-materials-finishes#surfaces-materials-finishes-grainy-gradient"
+      ],
+      "book_types": [
+        "novel",
+        "chapter-book",
+        "illustrated-nonfiction"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "archivo",
+        "title_layout": "plinth",
+        "title_zone": "top",
+        "title_scale": 0.8,
+        "title_weight": 700,
+        "title_tracking": "-0.01em",
+        "title_line_height": 0.97,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "film-grain"
+      ],
+      "form_axes": {
+        "palette": {
+          "default": "midnight-steel-amber",
+          "randomize": true,
+          "options": [
+            "midnight-steel-amber",
+            "charcoal-sage-cold",
+            "oxblood-fog-cream"
+          ]
+        },
+        "light": {
+          "default": "sliver-of-light",
+          "randomize": true,
+          "options": [
+            "sliver-of-light",
+            "distant-window",
+            "overcast-glare"
+          ]
+        },
+        "surface": {
+          "default": "film-grain",
+          "randomize": true,
+          "options": [
+            "film-grain",
+            "wet-glass",
+            "matte-noir"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "title-contrast-on-art"
+      ],
+      "evidence": [
+        "book-interiors 09/novel-cover",
+        "design-intelligence L12 futurisms#moody-corporate-futurism",
+        "design-intelligence L14 calm-zone cover design"
+      ]
+    },
+    {
+      "id": "natural-history-atlas-cover",
+      "role": "cover",
+      "name": "Natural History Atlas Cover",
+      "summary": "Modern museum-atlas cover combining a richly observed specimen or terrain plate with cartographic order.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#botanical",
+        "style-fusions#style-fusions-vintage-type-botanical-prints",
+        "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "chapter-book",
+        "picture-book",
+        "prompt-journal",
+        "novel",
+        "activity-workbook"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.86,
+        "title_weight": 700,
+        "title_tracking": "-0.015em",
+        "title_line_height": 0.97,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain"
+      ],
+      "form_axes": {
+        "palette": {
+          "default": "indigo-ochre-bone",
+          "randomize": true,
+          "options": [
+            "indigo-ochre-bone",
+            "moss-copper-cream",
+            "slate-sepia-sky"
+          ]
+        },
+        "composition": {
+          "default": "specimen-hero",
+          "randomize": true,
+          "options": [
+            "specimen-hero",
+            "contour-island",
+            "archival-vignette"
+          ]
+        },
+        "surface": {
+          "default": "layered-wash",
+          "randomize": true,
+          "options": [
+            "layered-wash",
+            "lithograph-grain",
+            "clean-museum-plate"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "single-focal-point",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "design-intelligence L14 cover craft",
+        "book-interiors 08/illustrated-nonfiction-cover",
+        "design-intelligence L12 poster-looks-tested-recipes#botanical"
+      ]
+    },
+    {
+      "id": "night-botanical-cover",
+      "role": "cover",
+      "name": "Night Botanical Cover",
+      "summary": "Nocturnal botanical or landscape study in deep ink and muted moonlight, with delicate natural detail and a large calm field for live type.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#botanical",
+        "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "novel",
+        "chapter-book",
+        "prompt-journal",
+        "picture-book",
+        "activity-workbook"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.86,
+        "title_weight": 600,
+        "title_tracking": "0em",
+        "title_line_height": 1,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "soft-vignette",
+        "film-grain"
+      ],
+      "form_axes": {
+        "palette": {
+          "default": "ink-moon-sage",
+          "randomize": true,
+          "options": [
+            "ink-moon-sage",
+            "night-plum-amber",
+            "slate-teal-cream"
+          ]
+        },
+        "composition": {
+          "default": "specimen-edge",
+          "randomize": true,
+          "options": [
+            "specimen-edge",
+            "small-landscape",
+            "centered-silhouette"
+          ]
+        },
+        "surface": {
+          "default": "soft-night-wash",
+          "randomize": true,
+          "options": [
+            "soft-night-wash",
+            "engraved-night",
+            "painterly-grain"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "quiet-zone-contrast",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "templates/design/aesthetics surfaces-materials-finishes#surfaces-materials-finishes-contour-lines",
+        "book-interiors 08/hero-image-budget"
+      ]
+    },
+    {
       "id": "paper-cut-childrens-cover",
       "role": "cover",
       "name": "Paper-Cut Children's Cover",
@@ -403,7 +1502,8 @@
       "book_types": [
         "picture-book",
         "board-book",
-        "early-reader"
+        "early-reader",
+        "activity-workbook"
       ],
       "recommended_routes": [
         "image-tools-ai",
@@ -412,6 +1512,23 @@
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "andika",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.8,
+        "title_weight": 700,
+        "title_tracking": "-0.02em",
+        "title_line_height": 0.96,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain"
+      ],
       "form_axes": {
         "palette": {
           "default": "meadow-warm",
@@ -454,6 +1571,86 @@
       ]
     },
     {
+      "id": "paper-essay-cover",
+      "role": "cover",
+      "name": "Paper Essay Cover",
+      "summary": "Minimal literary essay or poetry cover built from layered paper shapes, one quiet motif and generous open space.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "historic-movements#historic-movements-minimalism",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "surfaces-materials-finishes#surfaces-materials-finishes-water-ripples"
+      ],
+      "book_types": [
+        "novel",
+        "prompt-journal",
+        "chapter-book",
+        "illustrated-nonfiction"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.86,
+        "title_weight": 600,
+        "title_tracking": "-0.01em",
+        "title_line_height": 0.98,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "bone-ink-rust",
+          "randomize": true,
+          "options": [
+            "bone-ink-rust",
+            "sage-cream-ochre",
+            "dusty-blue-chalk"
+          ]
+        },
+        "composition": {
+          "default": "low-quiet-motif",
+          "randomize": true,
+          "options": [
+            "low-quiet-motif",
+            "rule-and-fold",
+            "off-center-oval"
+          ]
+        },
+        "surface": {
+          "default": "cotton-paper",
+          "randomize": true,
+          "options": [
+            "cotton-paper",
+            "deckle-layers",
+            "printed-grain"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "title-contrast-on-art"
+      ],
+      "evidence": [
+        "book-interiors 09/novel-cover",
+        "design-intelligence L12 historic-movements#minimalism",
+        "design-intelligence L14 calm-zone cover design"
+      ]
+    },
+    {
       "id": "photographic-literary-cover",
       "role": "cover",
       "name": "Photographic Literary Cover",
@@ -467,7 +1664,8 @@
       "book_types": [
         "novel",
         "illustrated-nonfiction",
-        "chapter-book"
+        "chapter-book",
+        "prompt-journal"
       ],
       "recommended_routes": [
         "image-tools-ai",
@@ -475,6 +1673,24 @@
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "auto",
+        "title_scale": 0.84,
+        "title_weight": 600,
+        "title_tracking": "-0.01em",
+        "title_line_height": 0.98,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": false
+      },
+      "image_effects": [
+        "film-grain",
+        "halation"
+      ],
       "form_axes": {
         "palette": {
           "default": "muted-film",
@@ -530,7 +1746,9 @@
       "book_types": [
         "novel",
         "chapter-book",
-        "illustrated-nonfiction"
+        "illustrated-nonfiction",
+        "comic-graphic-novel",
+        "manga"
       ],
       "recommended_routes": [
         "image-tools-ai",
@@ -538,6 +1756,23 @@
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "band",
+        "title_zone": "top",
+        "title_scale": 0.8,
+        "title_weight": 700,
+        "title_tracking": "-0.01em",
+        "title_line_height": 0.97,
+        "title_case": "uppercase",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": false
+      },
+      "image_effects": [
+        "paper-grain"
+      ],
       "form_axes": {
         "palette": {
           "default": "teal-orange-pulp",
@@ -579,6 +1814,169 @@
       ]
     },
     {
+      "id": "quiet-journal-cover",
+      "role": "cover",
+      "name": "Quiet Journal Cover",
+      "summary": "Calm tactile still-life cover with soft daylight, restrained palette and generous space for reflective live type.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "poster-looks-tested-recipes#botanical",
+        "poster-looks-tested-recipes#soft-focus-screened"
+      ],
+      "book_types": [
+        "prompt-journal",
+        "activity-workbook",
+        "exercise-workbook",
+        "novel",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "interactive-lesson"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.84,
+        "title_weight": 600,
+        "title_tracking": "-0.01em",
+        "title_line_height": 0.98,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "oat-sage-rust",
+          "randomize": true,
+          "options": [
+            "oat-sage-rust",
+            "dusk-lilac-sand",
+            "ink-tea-apricot"
+          ]
+        },
+        "composition": {
+          "default": "object-and-window",
+          "randomize": true,
+          "options": [
+            "object-and-window",
+            "low-horizon",
+            "overhead-margin"
+          ]
+        },
+        "surface": {
+          "default": "matte-paper",
+          "randomize": true,
+          "options": [
+            "matte-paper",
+            "soft-pencil-wash",
+            "quiet-photo"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "quiet-zone-contrast",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "design-intelligence L14 calm-zone cover design",
+        "book-interiors 06/prompt-journal-cover",
+        "design-intelligence L12 poster-looks-tested-recipes#botanical"
+      ]
+    },
+    {
+      "id": "quiet-nocturne-cover",
+      "role": "cover",
+      "name": "Quiet Nocturne Cover",
+      "summary": "Atmospheric blue-hour scene with one lit window or lamp, deep quiet shadows and a clear title field.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#soft-focus-screened",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "poster-looks-tested-recipes#botanical"
+      ],
+      "book_types": [
+        "novel",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "prompt-journal",
+        "picture-book"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.88,
+        "title_weight": 600,
+        "title_tracking": "0em",
+        "title_line_height": 1,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "vintage-film"
+      ],
+      "form_axes": {
+        "palette": {
+          "default": "blue-hour-amber",
+          "randomize": true,
+          "options": [
+            "blue-hour-amber",
+            "slate-rose-cream",
+            "teal-indigo-gold"
+          ]
+        },
+        "composition": {
+          "default": "window-low",
+          "randomize": true,
+          "options": [
+            "window-low",
+            "path-distance",
+            "shore-horizon"
+          ]
+        },
+        "surface": {
+          "default": "soft-film",
+          "randomize": true,
+          "options": [
+            "soft-film",
+            "painterly-night",
+            "cool-wash"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "quiet-zone-contrast",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "templates/design/aesthetics poster-looks-tested-recipes#soft-focus-screened",
+        "book-interiors 08/hero-image-budget"
+      ]
+    },
+    {
       "id": "risograph-zine-cover",
       "role": "cover",
       "name": "Risograph Zine Cover",
@@ -593,7 +1991,10 @@
         "picture-book",
         "prompt-journal",
         "chapter-book",
-        "illustrated-nonfiction"
+        "illustrated-nonfiction",
+        "activity-workbook",
+        "exercise-workbook",
+        "interactive-lesson"
       ],
       "recommended_routes": [
         "image-tools-ai",
@@ -601,6 +2002,23 @@
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "archivo",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.88,
+        "title_weight": 700,
+        "title_tracking": "-0.035em",
+        "title_line_height": 0.94,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain"
+      ],
       "form_axes": {
         "palette": {
           "default": "fluorescent-pink-teal",
@@ -642,6 +2060,89 @@
       ]
     },
     {
+      "id": "science-field-guide-cover",
+      "role": "cover",
+      "name": "Science Field-Guide Cover",
+      "summary": "Modern illustrated field-guide cover: one clearly observed specimen or natural system with crisp scientific confidence and open title space.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#botanical",
+        "poster-look-fusions#poster-look-fusions-colour-woodblock-prints-c-1760-1860",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "chapter-book",
+        "exercise-workbook",
+        "novel",
+        "prompt-journal",
+        "interactive-lesson"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.88,
+        "title_weight": 700,
+        "title_tracking": "-0.015em",
+        "title_line_height": 0.97,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain"
+      ],
+      "form_axes": {
+        "palette": {
+          "default": "mineral-teal-cream",
+          "randomize": true,
+          "options": [
+            "mineral-teal-cream",
+            "moss-ochre-ivory",
+            "indigo-coral-paper"
+          ]
+        },
+        "composition": {
+          "default": "specimen-offset",
+          "randomize": true,
+          "options": [
+            "specimen-offset",
+            "system-arc",
+            "single-plate"
+          ]
+        },
+        "surface": {
+          "default": "matte-plate",
+          "randomize": true,
+          "options": [
+            "matte-plate",
+            "risograph-grain",
+            "cut-paper-depth"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "title-contrast-on-art"
+      ],
+      "evidence": [
+        "book-interiors 08/three-weights-of-illustration",
+        "design-intelligence L12 poster-looks-tested-recipes#botanical",
+        "design-intelligence L14 calm-zone cover design"
+      ]
+    },
+    {
       "id": "swiss-editorial-cover",
       "role": "cover",
       "name": "Swiss Editorial Cover",
@@ -655,8 +2156,13 @@
       "book_types": [
         "novel",
         "illustrated-nonfiction",
-        "workbook",
-        "chapter-book"
+        "activity-workbook",
+        "exercise-workbook",
+        "chapter-book",
+        "prompt-journal",
+        "comic-graphic-novel",
+        "webtoon",
+        "interactive-lesson"
       ],
       "recommended_routes": [
         "programmatic-vector",
@@ -665,6 +2171,21 @@
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "archivo",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.78,
+        "title_weight": 700,
+        "title_tracking": "-0.04em",
+        "title_line_height": 0.94,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [],
       "form_axes": {
         "palette": {
           "default": "red-black-cream",
@@ -719,7 +2240,11 @@
         "picture-book",
         "chapter-book",
         "illustrated-nonfiction",
-        "novel"
+        "novel",
+        "prompt-journal",
+        "activity-workbook",
+        "manga",
+        "webtoon"
       ],
       "recommended_routes": [
         "programmatic-vector",
@@ -728,6 +2253,23 @@
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.84,
+        "title_weight": 700,
+        "title_tracking": "-0.015em",
+        "title_line_height": 0.97,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain"
+      ],
       "form_axes": {
         "palette": {
           "default": "black-vermilion",
@@ -769,6 +2311,136 @@
       ]
     },
     {
+      "id": "architectural-section-illustration",
+      "role": "illustration",
+      "name": "Architectural Section Illustration",
+      "summary": "Axonometric or sectional ink-and-wash explainer showing how a place or structure is put together.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+        "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "chapter-book",
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "interactive-lesson"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
+      "form_axes": {
+        "linework": {
+          "default": "fine-ink",
+          "randomize": true,
+          "options": [
+            "fine-ink",
+            "graphite-axonometric",
+            "cut-paper-section"
+          ]
+        },
+        "palette": {
+          "default": "blueprint-ochre-sage",
+          "randomize": true,
+          "options": [
+            "blueprint-ochre-sage",
+            "ink-teal-sand",
+            "slate-coral-cream"
+          ]
+        },
+        "surface": {
+          "default": "watercolour-paper",
+          "randomize": true,
+          "options": [
+            "watercolour-paper",
+            "flat-wash",
+            "riso-line"
+          ]
+        }
+      },
+      "quality_checks": [
+        "no-lettering-in-art",
+        "quiet-zone-clear",
+        "single-focal-point"
+      ],
+      "evidence": [
+        "book-interiors 08/architectural-section-explainer",
+        "templates/design/aesthetics surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid"
+      ]
+    },
+    {
+      "id": "atlas-map-illustration",
+      "role": "illustration",
+      "name": "Atlas Map Illustration",
+      "summary": "Elegant illustrated map or atlas spread with legible landforms, restrained palette and no baked labels.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines",
+        "poster-look-fusions#poster-look-fusions-colour-woodblock-prints-c-1760-1860",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "exercise-workbook",
+        "prompt-journal",
+        "novel",
+        "picture-book",
+        "interactive-lesson"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "parchment-teal-ochre",
+          "randomize": true,
+          "options": [
+            "parchment-teal-ochre",
+            "slate-sage-cream",
+            "ink-rose-sand"
+          ]
+        },
+        "mood": {
+          "default": "coastal-journey",
+          "randomize": true,
+          "options": [
+            "coastal-journey",
+            "mountain-basin",
+            "local-watershed"
+          ]
+        },
+        "surface": {
+          "default": "atlas-paper",
+          "randomize": true,
+          "options": [
+            "atlas-paper",
+            "watercolour-chart",
+            "print-relief"
+          ]
+        }
+      },
+      "quality_checks": [
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "single-focal-point"
+      ],
+      "evidence": [
+        "book-interiors 08/map-fills-spread-everything-orbits",
+        "templates/design/aesthetics contour-lines"
+      ]
+    },
+    {
       "id": "atmospheric-painterly-illustration",
       "role": "illustration",
       "name": "Atmospheric Painterly Illustration",
@@ -783,13 +2455,15 @@
         "chapter-book",
         "novel",
         "illustrated-nonfiction",
-        "picture-book"
+        "picture-book",
+        "prompt-journal"
       ],
       "recommended_routes": [
         "image-tools-ai",
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
       "form_axes": {
         "palette": {
           "default": "moody-umber-teal",
@@ -830,6 +2504,198 @@
       ]
     },
     {
+      "id": "bold-flat-editorial-illustration",
+      "role": "illustration",
+      "name": "Bold Flat Editorial Illustration",
+      "summary": "Confident flat editorial illustration with clear shapes, purposeful colour and clean negative space for explainer spreads.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "historic-movements#historic-movements-bauhaus-1919-1933",
+        "poster-looks-tested-recipes#editorial-brutalism",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "exercise-workbook",
+        "prompt-journal",
+        "chapter-book",
+        "activity-workbook",
+        "interactive-lesson"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "cobalt-coral-butter",
+          "randomize": true,
+          "options": [
+            "cobalt-coral-butter",
+            "forest-ochre-ivory",
+            "plum-teal-paper"
+          ]
+        },
+        "mood": {
+          "default": "clear-explanatory",
+          "randomize": true,
+          "options": [
+            "clear-explanatory",
+            "warm-human",
+            "curious-wonder"
+          ]
+        },
+        "surface": {
+          "default": "flat-paper",
+          "randomize": true,
+          "options": [
+            "flat-paper",
+            "riso-overprint",
+            "cut-shape"
+          ]
+        }
+      },
+      "quality_checks": [
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "single-focal-point"
+      ],
+      "evidence": [
+        "book-interiors 08/accent-colour-rotation-per-article",
+        "design-intelligence L12 poster-looks-tested-recipes#editorial-brutalism"
+      ]
+    },
+    {
+      "id": "botanical-field-journal-illustration",
+      "role": "illustration",
+      "name": "Botanical Field-Journal Illustration",
+      "summary": "Ink-and-wash field-journal studies with fresh natural observation and generous paper margin.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#botanical",
+        "mood-print-looks#mood-print-looks-botanical-general",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "sage-ochre-cream",
+          "randomize": true,
+          "options": [
+            "sage-ochre-cream",
+            "berry-ink-bone",
+            "olive-terracotta-linen"
+          ]
+        },
+        "composition": {
+          "default": "single-specimen",
+          "randomize": true,
+          "options": [
+            "single-specimen",
+            "scattered-study",
+            "branch-arc"
+          ]
+        },
+        "surface": {
+          "default": "ink-watercolor",
+          "randomize": true,
+          "options": [
+            "ink-watercolor",
+            "soft-graphite-wash",
+            "dry-brush-paper"
+          ]
+        }
+      },
+      "quality_checks": [
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "small-size-clarity"
+      ],
+      "evidence": [
+        "book-interiors 06/prompt-journal-art",
+        "design-intelligence L12 poster-looks-tested-recipes#botanical",
+        "book-interiors 08/illustrated-nonfiction"
+      ]
+    },
+    {
+      "id": "botanical-watercolor-plate",
+      "role": "illustration",
+      "name": "Botanical Watercolor Plate",
+      "summary": "Luminous botanical watercolor plate with precise natural detail, transparent washes and museum-paper calm.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#botanical",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "mood-print-looks#mood-print-looks-botanical-general"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "prompt-journal",
+        "chapter-book",
+        "novel",
+        "activity-workbook"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "sage-ochre-cream",
+          "randomize": true,
+          "options": [
+            "sage-ochre-cream",
+            "moss-berry-ivory",
+            "olive-slate-paper"
+          ]
+        },
+        "mood": {
+          "default": "single-specimen",
+          "randomize": true,
+          "options": [
+            "single-specimen",
+            "seasonal-study",
+            "close-detail"
+          ]
+        },
+        "surface": {
+          "default": "cold-press",
+          "randomize": true,
+          "options": [
+            "cold-press",
+            "fine-ink-wash",
+            "dry-brush-grain"
+          ]
+        }
+      },
+      "quality_checks": [
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "single-focal-point"
+      ],
+      "evidence": [
+        "book-interiors 08/three-weights-of-illustration",
+        "design-intelligence L12 poster-looks-tested-recipes#botanical"
+      ]
+    },
+    {
       "id": "cartographer-technical-plate",
       "role": "illustration",
       "name": "Cartographer / Technical Plate",
@@ -844,7 +2710,9 @@
         "illustrated-nonfiction",
         "exercise-workbook",
         "chapter-book",
-        "novel"
+        "novel",
+        "activity-workbook",
+        "interactive-lesson"
       ],
       "recommended_routes": [
         "programmatic-vector",
@@ -852,6 +2720,7 @@
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_line_art",
+      "image_effects": [],
       "form_axes": {
         "palette": {
           "default": "blueprint",
@@ -894,6 +2763,72 @@
       ]
     },
     {
+      "id": "clean-workbook-diagram-illustration",
+      "role": "illustration",
+      "name": "Clean Workbook Diagram Illustration",
+      "summary": "Clear instructional spot art and gentle diagrams with bold silhouettes, flat colour and open paper ground.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#neo-swiss",
+        "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+        "surfaces-materials-finishes#surfaces-materials-finishes-square-dot-grid"
+      ],
+      "book_types": [
+        "exercise-workbook",
+        "activity-workbook",
+        "illustrated-nonfiction",
+        "prompt-journal",
+        "interactive-lesson"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "navy-marigold-paper",
+          "randomize": true,
+          "options": [
+            "navy-marigold-paper",
+            "teal-coral-white",
+            "ink-sage-cream"
+          ]
+        },
+        "composition": {
+          "default": "isolated-object",
+          "randomize": true,
+          "options": [
+            "isolated-object",
+            "three-step-row",
+            "cutaway-callout"
+          ]
+        },
+        "surface": {
+          "default": "flat-print",
+          "randomize": true,
+          "options": [
+            "flat-print",
+            "pencil-shape",
+            "riso-two-colour"
+          ]
+        }
+      },
+      "quality_checks": [
+        "1bit-ink-readability",
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "small-size-clarity"
+      ],
+      "evidence": [
+        "book-interiors 06/workbook-art",
+        "book-interiors 07/art-share-floor",
+        "design-intelligence L14 print legibility"
+      ]
+    },
+    {
       "id": "comic-ink-illustration",
       "role": "illustration",
       "name": "Comic Ink Illustration",
@@ -907,7 +2842,8 @@
         "comic-graphic-novel",
         "manga",
         "chapter-book",
-        "illustrated-nonfiction"
+        "illustrated-nonfiction",
+        "webtoon"
       ],
       "recommended_routes": [
         "image-tools-ai",
@@ -915,6 +2851,7 @@
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_comic_ink",
+      "image_effects": [],
       "form_axes": {
         "palette": {
           "default": "black-cream-accent",
@@ -957,6 +2894,71 @@
       ]
     },
     {
+      "id": "domestic-still-life-illustration",
+      "role": "illustration",
+      "name": "Domestic Still Life Illustration",
+      "summary": "Small quiet interior still life with tactile ink or pencil and soft window light.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "poster-looks-tested-recipes#bitmap-editorial",
+        "poster-looks-tested-recipes#botanical"
+      ],
+      "book_types": [
+        "prompt-journal",
+        "activity-workbook",
+        "illustrated-nonfiction",
+        "novel",
+        "chapter-book",
+        "exercise-workbook"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
+      "form_axes": {
+        "object": {
+          "default": "cup-and-cloth",
+          "randomize": true,
+          "options": [
+            "cup-and-cloth",
+            "window-plant",
+            "books-and-bowl"
+          ]
+        },
+        "palette": {
+          "default": "oat-sage-rust",
+          "randomize": true,
+          "options": [
+            "oat-sage-rust",
+            "ink-tea-apricot",
+            "dusk-lilac-sand"
+          ]
+        },
+        "surface": {
+          "default": "pencil-wash",
+          "randomize": true,
+          "options": [
+            "pencil-wash",
+            "ink-line",
+            "matte-gouache"
+          ]
+        }
+      },
+      "quality_checks": [
+        "no-lettering-in-art",
+        "quiet-zone-clear",
+        "single-focal-point"
+      ],
+      "evidence": [
+        "book-interiors 06/prompt-journal-illustration",
+        "templates/design/aesthetics surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ]
+    },
+    {
       "id": "editorial-ink-line-illustration",
       "role": "illustration",
       "name": "Editorial Ink Line Illustration",
@@ -970,8 +2972,10 @@
         "chapter-book",
         "novel",
         "illustrated-nonfiction",
-        "workbook",
-        "exercise-workbook"
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "interactive-lesson"
       ],
       "recommended_routes": [
         "image-tools-ai",
@@ -979,6 +2983,7 @@
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_line_art",
+      "image_effects": [],
       "form_axes": {
         "line_weight": {
           "default": "fine-contour",
@@ -1034,13 +3039,17 @@
         "illustrated-nonfiction",
         "chapter-book",
         "novel",
-        "prompt-journal"
+        "prompt-journal",
+        "exercise-workbook",
+        "activity-workbook",
+        "interactive-lesson"
       ],
       "recommended_routes": [
         "image-tools-ai",
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
       "form_axes": {
         "ink": {
           "default": "sepia-ink",
@@ -1093,13 +3102,15 @@
       "book_types": [
         "picture-book",
         "board-book",
-        "early-reader"
+        "early-reader",
+        "illustrated-nonfiction"
       ],
       "recommended_routes": [
         "image-tools-ai",
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
       "form_axes": {
         "palette": {
           "default": "warm-storybook",
@@ -1142,6 +3153,200 @@
       ]
     },
     {
+      "id": "graphic-editorial-spot-illustration",
+      "role": "illustration",
+      "name": "Graphic Editorial Spot Illustration",
+      "summary": "Bold limited-colour editorial spot art that clarifies an idea with visual metaphor and clean shapes.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#line-and-spectrum",
+        "poster-looks-tested-recipes#grainy-gradient",
+        "surfaces-materials-finishes#surfaces-materials-finishes-halftone"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "exercise-workbook",
+        "prompt-journal",
+        "chapter-book",
+        "novel",
+        "interactive-lesson"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "cobalt-tomato-cream",
+          "randomize": true,
+          "options": [
+            "cobalt-tomato-cream",
+            "plum-mustard-paper",
+            "forest-apricot-sand"
+          ]
+        },
+        "composition": {
+          "default": "single-metaphor",
+          "randomize": true,
+          "options": [
+            "single-metaphor",
+            "overlap-shapes",
+            "edge-crop"
+          ]
+        },
+        "surface": {
+          "default": "halftone-paper",
+          "randomize": true,
+          "options": [
+            "halftone-paper",
+            "screenprint-grain",
+            "clean-cutout"
+          ]
+        }
+      },
+      "quality_checks": [
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "single-focal-point",
+        "small-size-clarity"
+      ],
+      "evidence": [
+        "design-intelligence L12 poster-looks-tested-recipes#line-and-spectrum",
+        "book-interiors 08/nonfiction-art",
+        "book-interiors 07/art-share-floor"
+      ]
+    },
+    {
+      "id": "ink-wash-narrative-illustration",
+      "role": "illustration",
+      "name": "Ink Wash Narrative Illustration",
+      "summary": "Atmospheric ink and wash narrative scene with expressive brushwork, quiet negative space and literary restraint.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "mood-print-looks#mood-print-looks-ukiyo-e",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "style-fusions#style-fusions-japanese-ink-reeded-glass"
+      ],
+      "book_types": [
+        "chapter-book",
+        "novel",
+        "illustrated-nonfiction",
+        "picture-book",
+        "prompt-journal"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "indigo-wash-paper",
+          "randomize": true,
+          "options": [
+            "indigo-wash-paper",
+            "sepia-moss-mist",
+            "charcoal-rose-paper"
+          ]
+        },
+        "mood": {
+          "default": "quiet-encounter",
+          "randomize": true,
+          "options": [
+            "quiet-encounter",
+            "distant-memory",
+            "storm-clearing"
+          ]
+        },
+        "surface": {
+          "default": "rice-paper",
+          "randomize": true,
+          "options": [
+            "rice-paper",
+            "dry-brush",
+            "layered-wash"
+          ]
+        }
+      },
+      "quality_checks": [
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "character-consistency"
+      ],
+      "evidence": [
+        "book-interiors 08/three-weights-of-illustration",
+        "design-intelligence L12 mood-print-looks#ukiyo-e"
+      ]
+    },
+    {
+      "id": "isometric-explainer-illustration",
+      "role": "illustration",
+      "name": "Isometric Explainer Illustration",
+      "summary": "Clean isometric system or cutaway illustration that makes a process or structure legible in one glance.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+        "poster-looks-tested-recipes#tech-spec",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "exercise-workbook",
+        "prompt-journal",
+        "activity-workbook",
+        "interactive-lesson"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "paper-teal-rust",
+          "randomize": true,
+          "options": [
+            "paper-teal-rust",
+            "navy-mint-sand",
+            "slate-mustard-cream"
+          ]
+        },
+        "mood": {
+          "default": "clear-cutaway",
+          "randomize": true,
+          "options": [
+            "clear-cutaway",
+            "small-scene",
+            "exploded-parts"
+          ]
+        },
+        "surface": {
+          "default": "matte-vector",
+          "randomize": true,
+          "options": [
+            "matte-vector",
+            "blueprint-tint",
+            "paper-model"
+          ]
+        }
+      },
+      "quality_checks": [
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "single-focal-point"
+      ],
+      "evidence": [
+        "book-interiors 08/hero-anchored-to-edge-text-fills-remainder",
+        "design-intelligence L12 poster-looks-tested-recipes#tech-spec"
+      ]
+    },
+    {
       "id": "linocut-print-illustration",
       "role": "illustration",
       "name": "Linocut Print Illustration",
@@ -1155,7 +3360,10 @@
         "picture-book",
         "chapter-book",
         "illustrated-nonfiction",
-        "novel"
+        "novel",
+        "prompt-journal",
+        "exercise-workbook",
+        "interactive-lesson"
       ],
       "recommended_routes": [
         "programmatic-vector",
@@ -1163,6 +3371,7 @@
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_line_art",
+      "image_effects": [],
       "form_axes": {
         "palette": {
           "default": "black-cream",
@@ -1203,6 +3412,69 @@
       ]
     },
     {
+      "id": "manga-ink-illustration",
+      "role": "illustration",
+      "name": "Manga Ink Illustration",
+      "summary": "Crisp manga-style ink illustration with expressive line, graphic screentone and strong cinematic framing, no text.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-halftone",
+        "poster-looks-tested-recipes#duotone-anime",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "manga",
+        "comic-graphic-novel",
+        "webtoon",
+        "chapter-book"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "black-white-coral",
+          "randomize": true,
+          "options": [
+            "black-white-coral",
+            "black-white-indigo",
+            "sepia-white-rust"
+          ]
+        },
+        "mood": {
+          "default": "quiet-expression",
+          "randomize": true,
+          "options": [
+            "quiet-expression",
+            "kinetic-motion",
+            "cinematic-wide"
+          ]
+        },
+        "surface": {
+          "default": "clean-screentone",
+          "randomize": true,
+          "options": [
+            "clean-screentone",
+            "brush-ink",
+            "halftone-wash"
+          ]
+        }
+      },
+      "quality_checks": [
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "character-consistency"
+      ],
+      "evidence": [
+        "book-interiors 03/one-anchor-panel-per-page",
+        "design-intelligence L12 poster-looks-tested-recipes#duotone-anime"
+      ]
+    },
+    {
       "id": "midcentury-geometric-illustration",
       "role": "illustration",
       "name": "Mid-Century Geometric Illustration",
@@ -1218,7 +3490,9 @@
         "illustrated-nonfiction",
         "chapter-book",
         "exercise-workbook",
-        "workbook"
+        "activity-workbook",
+        "prompt-journal",
+        "interactive-lesson"
       ],
       "recommended_routes": [
         "programmatic-vector",
@@ -1226,6 +3500,7 @@
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
       "form_axes": {
         "palette": {
           "default": "mustard-slate",
@@ -1266,6 +3541,69 @@
       ]
     },
     {
+      "id": "nocturne-landscape-illustration",
+      "role": "illustration",
+      "name": "Nocturne Landscape Illustration",
+      "summary": "Quiet blue-hour landscape wash with one warm light and soft atmospheric depth.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#soft-focus-screened",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "poster-looks-tested-recipes#botanical"
+      ],
+      "book_types": [
+        "novel",
+        "chapter-book",
+        "illustrated-nonfiction",
+        "prompt-journal",
+        "picture-book"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
+      "form_axes": {
+        "mood": {
+          "default": "quiet-dusk",
+          "randomize": true,
+          "options": [
+            "quiet-dusk",
+            "after-rain",
+            "moonlit-path"
+          ]
+        },
+        "palette": {
+          "default": "indigo-amber-cream",
+          "randomize": true,
+          "options": [
+            "indigo-amber-cream",
+            "teal-rose-sand",
+            "plum-gold-ink"
+          ]
+        },
+        "surface": {
+          "default": "soft-watercolour",
+          "randomize": true,
+          "options": [
+            "soft-watercolour",
+            "matte-paint",
+            "ink-wash"
+          ]
+        }
+      },
+      "quality_checks": [
+        "no-lettering-in-art",
+        "quiet-zone-clear",
+        "single-focal-point"
+      ],
+      "evidence": [
+        "book-interiors 09/illustrated-novel",
+        "templates/design/aesthetics poster-looks-tested-recipes#soft-focus-screened"
+      ]
+    },
+    {
       "id": "paper-cut-collage-illustration",
       "role": "illustration",
       "name": "Paper-Cut Collage Illustration",
@@ -1279,7 +3617,8 @@
         "picture-book",
         "chapter-book",
         "prompt-journal",
-        "illustrated-nonfiction"
+        "illustrated-nonfiction",
+        "activity-workbook"
       ],
       "recommended_routes": [
         "programmatic-vector",
@@ -1287,6 +3626,7 @@
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
       "form_axes": {
         "palette": {
           "default": "kraft-midnight",
@@ -1327,6 +3667,132 @@
       ]
     },
     {
+      "id": "playful-mascot-illustration",
+      "role": "illustration",
+      "name": "Playful Mascot Illustration",
+      "summary": "Friendly expressive mascot or character moment for activities and early learning with clear silhouette and open space.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "historic-movements#historic-movements-googie-mid-century-kitsch-1940-1960",
+        "surfaces-materials-finishes#surfaces-materials-finishes-felt",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "activity-workbook",
+        "early-reader",
+        "exercise-workbook",
+        "board-book",
+        "picture-book",
+        "interactive-lesson"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "marigold-teal-paper",
+          "randomize": true,
+          "options": [
+            "marigold-teal-paper",
+            "coral-sage-cream",
+            "berry-sky-butter"
+          ]
+        },
+        "mood": {
+          "default": "cheerful-help",
+          "randomize": true,
+          "options": [
+            "cheerful-help",
+            "curious-peek",
+            "small-adventure"
+          ]
+        },
+        "surface": {
+          "default": "paper-felt",
+          "randomize": true,
+          "options": [
+            "paper-felt",
+            "painted-flat",
+            "crayon-grain"
+          ]
+        }
+      },
+      "quality_checks": [
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "single-focal-point"
+      ],
+      "evidence": [
+        "book-interiors 06/art-share-by-page-type",
+        "design-intelligence L12 historic-movements#googie"
+      ]
+    },
+    {
+      "id": "portrait-charcoal-illustration",
+      "role": "illustration",
+      "name": "Portrait Charcoal Illustration",
+      "summary": "Expressive charcoal or graphite portrait plate with tender character observation and quiet paper ground.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700",
+        "surfaces-materials-finishes#surfaces-materials-finishes-speckled-graphite",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "novel",
+        "chapter-book",
+        "illustrated-nonfiction"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
+      "form_axes": {
+        "palette": {
+          "default": "charcoal-sepia-paper",
+          "randomize": true,
+          "options": [
+            "charcoal-sepia-paper",
+            "graphite-blue-grey",
+            "umber-chalk-ochre"
+          ]
+        },
+        "mood": {
+          "default": "quiet-portrait",
+          "randomize": true,
+          "options": [
+            "quiet-portrait",
+            "hands-and-face",
+            "two-figures"
+          ]
+        },
+        "surface": {
+          "default": "tooth-paper",
+          "randomize": true,
+          "options": [
+            "tooth-paper",
+            "graphite-hatch",
+            "wash-charcoal"
+          ]
+        }
+      },
+      "quality_checks": [
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "character-consistency"
+      ],
+      "evidence": [
+        "book-interiors 09/plate-placement",
+        "book-interiors 08/three-weights-of-illustration"
+      ]
+    },
+    {
       "id": "printer-flourish-ornament",
       "role": "illustration",
       "name": "Printer's Flourish / Ornament",
@@ -1341,13 +3807,16 @@
         "chapter-book",
         "prompt-journal",
         "illustrated-nonfiction",
-        "picture-book"
+        "picture-book",
+        "exercise-workbook",
+        "interactive-lesson"
       ],
       "recommended_routes": [
         "programmatic-vector",
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_line_art",
+      "image_effects": [],
       "form_axes": {
         "style": {
           "default": "classic-rule",
@@ -1401,13 +3870,16 @@
         "prompt-journal",
         "activity-workbook",
         "picture-book",
-        "chapter-book"
+        "chapter-book",
+        "exercise-workbook",
+        "interactive-lesson"
       ],
       "recommended_routes": [
         "image-tools-ai",
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
       "form_axes": {
         "palette": {
           "default": "pink-teal",
@@ -1461,13 +3933,15 @@
         "picture-book",
         "prompt-journal",
         "chapter-book",
-        "early-reader"
+        "early-reader",
+        "illustrated-nonfiction"
       ],
       "recommended_routes": [
         "image-tools-ai",
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
       "form_axes": {
         "palette": {
           "default": "oat-rose-sage",
@@ -1522,13 +3996,16 @@
         "picture-book",
         "early-reader",
         "chapter-book",
-        "illustrated-nonfiction"
+        "illustrated-nonfiction",
+        "prompt-journal",
+        "activity-workbook"
       ],
       "recommended_routes": [
         "image-tools-ai",
         "deterministic-ops"
       ],
       "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
       "form_axes": {
         "palette": {
           "default": "air-pastoral",
@@ -1566,6 +4043,71 @@
       "evidence": [
         "book-interiors 01/picture-book-family",
         "book-interiors 07/one-hand-one-voice"
+      ]
+    },
+    {
+      "id": "wordless-town-map-illustration",
+      "role": "illustration",
+      "name": "Wordless Town Map Illustration",
+      "summary": "Illustrated town or neighbourhood map with legible routes and landmarks but no baked labels.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines",
+        "poster-look-fusions#poster-look-fusions-colour-woodblock-prints-c-1760-1860",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "chapter-book",
+        "novel",
+        "illustrated-nonfiction",
+        "prompt-journal",
+        "activity-workbook",
+        "interactive-lesson"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "image_effects": [],
+      "form_axes": {
+        "detail": {
+          "default": "river-town",
+          "randomize": true,
+          "options": [
+            "river-town",
+            "harbour-town",
+            "hill-town"
+          ]
+        },
+        "palette": {
+          "default": "parchment-teal-ochre",
+          "randomize": true,
+          "options": [
+            "parchment-teal-ochre",
+            "slate-sage-cream",
+            "ink-rose-sand"
+          ]
+        },
+        "surface": {
+          "default": "map-paper",
+          "randomize": true,
+          "options": [
+            "map-paper",
+            "watercolour-chart",
+            "print-relief"
+          ]
+        }
+      },
+      "quality_checks": [
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "single-focal-point"
+      ],
+      "evidence": [
+        "book-interiors 08/map-fills-spread-everything-orbits",
+        "templates/design/aesthetics surfaces-materials-finishes#surfaces-materials-finishes-contour-lines"
       ]
     }
   ]

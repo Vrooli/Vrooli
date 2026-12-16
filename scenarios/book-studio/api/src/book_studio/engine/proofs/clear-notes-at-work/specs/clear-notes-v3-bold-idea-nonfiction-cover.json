@@ -1,0 +1,25 @@
+{
+  "style_id": "bold-idea-nonfiction-cover",
+  "title": "Clear Notes at Work",
+  "subtitle": "Write work messages people can act on",
+  "kicker": "Practice workbook",
+  "promise": "Practise writing short work messages that state what happened, what you know, what you need, and what happens next—with examples, exercises, and an answer key you can check yourself.",
+  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/clear-notes/bold-idea-nonfiction-cover.png",
+  "art_sha256": "a931d91c54f54fe7c5079a8806a065211db8a5780838c631b9ef5f34c2ad7a04",
+  "reading_level": "exercise-workbook",
+  "trim_width_in": 8.5,
+  "trim_height_in": 11.0,
+  "paper": "premium_color",
+  "paper_color": "#ffffff",
+  "back_copy": {
+    "lead": "Short lessons and practical writing practice for messages that are clear, specific, and easy to answer.",
+    "bullets": [
+      "Lesson, review, and puzzle spreads",
+      "Model messages and a practical answer key",
+      "Writing space built for real practice"
+    ]
+  },
+  "title_wash": false,
+  "art_origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style bold-idea-nonfiction-cover; print-prepped to 2550x3300 at 300 dpi.",
+  "interior_pdf": ""
+}

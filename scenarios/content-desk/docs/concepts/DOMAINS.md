@@ -44,6 +44,7 @@ belong in [`DATA.md`](DATA.md).
 | posttypes | Own the post-type registry and the activation gate. | Turns the v0→v1 activation rule from prose into something executable. | Type definitions, activation state, failure-mode sets. | policy | reporting | PostType, Criterion, FailureMode | `api/internal/posttypes/` |
 | review | Own review runs, per-mode verdicts, and challenge state. | Craft and policy scoring, including the AI-UGC guardrails, recorded as structured output rather than prose. | Review runs, verdicts, challenges, resolutions. | service | policy | ReviewRun, Verdict, Challenge | `api/internal/review/` |
 | ledger | Own publish history, coverage, subject familiarity, and narration state. | The read surface later drafts depend on, and the first real input the marketing learning loop has ever had. | Publish records, coverage, mentions, narrated items. | reporting | query | PublishRecord, Coverage, Mention | `api/internal/ledger/` |
+| outreach | Own approval-gated outreach campaigns, leads, sequences, proof assets, qualification evidence, reply drafts/packets, experiments and suppression. | One durable control plane for portfolio outreach while Vrooli Mail / Notification Hub owns approval and sending. Registry JSON + SQLite v4 + operational Python CLI, with a native Connect API, CLI and UI read surface now live. | Campaigns, leads, sequences, rules, sources, proof assets, qualification evidence, response drafts, approvals/deliveries mirror, experiments, events/audit, dashboard. | workflow | policy, reporting | Lead, Sequence, GateEvidence, Packet, ReplyDraft, Experiment | `api/internal/outreach/`, `api/handlers/outreach/`, `cli/domains/outreach/`, `ui/src/pages/OutreachPage.tsx`, `outreach/`, `scripts/outreach*.py`, `docs/domains/outreach/` |
 
 ## Domain Details
 
@@ -242,3 +243,13 @@ piece into an owning domain instead of growing infrastructure.
 - [`INTEGRATIONS.md`](INTEGRATIONS.md) — dependency contracts
 - [`../internal/SEAMS.md`](../internal/SEAMS.md) — boundary registry
 - [`../internal/TESTING.md`](../internal/TESTING.md) — test strategy
+
+
+### outreach
+
+- Purpose: run approval-gated portfolio outreach from real public sources to exact Vrooli Mail / Notification Hub packets and staged branch replies without ever letting an agent approve or send.
+- Primary archetype: workflow + policy + reporting, implemented in the scenario's Python operational control plane over tracked JSON registries and `outreach/outreach.db` (schema v4), with a native read-side domain (`OutreachService`, `content-desk outreach ...`, `/outreach` UI view) over the same store.
+- Canonical docs: [`../domains/outreach/README.md`](../domains/outreach/README.md) and [`../domains/outreach/DATA.md`](../domains/outreach/DATA.md); machine catalog [`../../../outreach/manifest.json`](../../../outreach/manifest.json).
+- Does not own: mailbox connection, draft/review/approval, provider delivery or send grants (Vrooli Mail / Notification Hub); published pages/directories (LPBS/funnel-builder); offers/pricing (Offer Desk); prose generation (`prose-studio`).
+- Invariants: agents never approve/send; missing/unknown/fail qualification or personalization token blocks send; suppression is permanent; raw reply bodies and SCRYR private identity never enter the repo store; exact-revision receipt transitions are fail-closed; backup bundles exclude private stores and restore only to staging.
+- Current implementation note: the read surface is promoted to proto/API/CLI/UI (`packages/proto/schemas/content-desk/v1/outreach/outreach.proto`, `api/internal/outreach`, `api/handlers/outreach`, `cli/domains/outreach`, `ui/src/pages/OutreachPage.tsx`). Operational writes and packet generation remain in the scenario Python control plane (`scripts/outreach*.py`); full write-domain promotion remains a future decision recorded in [`../../../docs/marketing/playbooks/outreach-system-proposal.md`](../../../../../docs/marketing/playbooks/outreach-system-proposal.md).

@@ -11,7 +11,7 @@ import { selectors } from "../consts/selectors";
 import { TestAppRouter } from "./routes";
 import { Providers } from "./providers";
 
-const mocks = vi.hoisted(() => ({ listDrafts: vi.fn(), listDraftAttachments: vi.fn(), listPostTypes: vi.fn(), listProjects: vi.fn(), createProject: vi.fn(), listCampaigns: vi.fn(), listClaims: vi.fn(), listDraftClaims: vi.fn(), listClaimProposals: vi.fn(), getClaimCoverage: vi.fn(), listReviewRuns: vi.fn(), listPublishRecords: vi.fn(), getDraftMetrics: vi.fn(), listRemediations: vi.fn() }));
+const mocks = vi.hoisted(() => ({ listDrafts: vi.fn(), listDraftAttachments: vi.fn(), listPostTypes: vi.fn(), listProjects: vi.fn(), createProject: vi.fn(), listCampaigns: vi.fn(), listClaims: vi.fn(), listDraftClaims: vi.fn(), listClaimProposals: vi.fn(), getClaimCoverage: vi.fn(), listReviewRuns: vi.fn(), listPublishRecords: vi.fn(), getDraftMetrics: vi.fn(), listRemediations: vi.fn(), getOutreachOverview: vi.fn(), listOutreachCampaigns: vi.fn(), listOutreachPackets: vi.fn(), listOutreachProofAssets: vi.fn(), listOutreachExperiments: vi.fn() }));
 vi.mock("../api/artifacts", () => ({ artifactsClient: { listDrafts: mocks.listDrafts, listDraftAttachments: mocks.listDraftAttachments } }));
 vi.mock("../api/posttypes", () => ({ posttypesClient: { listPostTypes: mocks.listPostTypes } }));
 vi.mock("../api/projects", () => ({ projectsClient: { listProjects: mocks.listProjects, createProject: mocks.createProject } }));
@@ -20,6 +20,7 @@ vi.mock("../api/claims", () => ({ claimsClient: { listClaims: mocks.listClaims, 
 vi.mock("../api/review", () => ({ reviewClient: { listReviewRuns: mocks.listReviewRuns } }));
 vi.mock("../api/ledger", () => ({ ledgerClient: { listPublishRecords: mocks.listPublishRecords, getDraftMetrics: mocks.getDraftMetrics, listRemediations: mocks.listRemediations } }));
 vi.mock("../pages/ReviewPage", () => ({ ReviewPage: () => <div data-testid={selectors.pages.review} /> }));
+vi.mock("../api/outreach", () => ({ outreachClient: { getOutreachOverview: mocks.getOutreachOverview, listOutreachCampaigns: mocks.listOutreachCampaigns, listOutreachPackets: mocks.listOutreachPackets, listOutreachProofAssets: mocks.listOutreachProofAssets, listOutreachExperiments: mocks.listOutreachExperiments } }));
 
 describe("AppRouter", () => {
   afterEach(() => {
@@ -40,6 +41,11 @@ describe("AppRouter", () => {
     mocks.listPublishRecords.mockResolvedValue({ publishRecords: [] });
     mocks.getDraftMetrics.mockResolvedValue({ hasMeasurements: false, readings: [] });
     mocks.listRemediations.mockResolvedValue({ remediations: [] });
+    mocks.getOutreachOverview.mockResolvedValue({ overview: { campaignCount: 0, leadCount: 0, qualifiedLeadCount: 0, heldLeadCount: 0, failedLeadCount: 0, preparedPacketCount: 0, approvedCount: 0, deliveredCount: 0, proofAssetCount: 0, experimentCount: 0, nextActions: [] } });
+    mocks.listOutreachCampaigns.mockResolvedValue({ campaigns: [] });
+    mocks.listOutreachPackets.mockResolvedValue({ packets: [] });
+    mocks.listOutreachProofAssets.mockResolvedValue({ proofAssets: [] });
+    mocks.listOutreachExperiments.mockResolvedValue({ experiments: [] });
   });
 
   it("opens Today as the default workspace at /", async () => {
@@ -80,5 +86,10 @@ describe("AppRouter", () => {
   it("renders the read-only Learn view at /learn", async () => {
     renderWithProviders(<Providers><TestAppRouter initialEntries={["/learn"]} /></Providers>, { withoutRouter: true });
     expect(await screen.findByTestId(selectors.pages.learn)).toBeInTheDocument();
+  });
+
+  it("renders the approval-gated Outreach desk at /outreach", async () => {
+    renderWithProviders(<Providers><TestAppRouter initialEntries={["/outreach"]} /></Providers>, { withoutRouter: true });
+    expect(await screen.findByTestId(selectors.pages.outreach)).toBeInTheDocument();
   });
 });

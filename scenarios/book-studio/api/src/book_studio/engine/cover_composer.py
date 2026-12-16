@@ -5,6 +5,7 @@ import argparse
 import base64
 import hashlib
 import html
+import io
 import json
 import math
 import os
@@ -24,11 +25,105 @@ from checks import profile, rule
 from platforms import calculate_cover_dimensions
 from book_disk_admission import CliDiskAdmission, DiskPath, BOOK_OUTPUT_PEAK_BYTES, BOOK_DISK_FLOOR_BYTES
 from cover.barcode import ean13_svg, isbn_ean13
-from PIL import Image
-from build_interior import resolve_type_preset
+from PIL import Image, ImageFilter
+import numpy as np
+from build_interior import resolve_type_preset, embedded_font_css
+from project_defaults import project_author, project_defaults
 
 WRAP_THRESHOLDS = rule("cover.wrap_geometry")["thresholds"]
 FAMILY_CATALOG = ROOT / "data" / "cover-families"
+DESIGN_FONTS = ROOT.parents[5] / "packages" / "design-fonts"
+
+
+def _load_cover_font(font_id: str | None) -> dict | None:
+    if not font_id:
+        return None
+    manifest_path = DESIGN_FONTS / "fonts" / "manifest.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    row = next((item for item in manifest.get("fonts", []) if item.get("id") == font_id), None)
+    if not row:
+        return None
+    try:
+        license_text = (DESIGN_FONTS / row["license_file"]).read_text(encoding="utf-8").strip()
+        data = (DESIGN_FONTS / row["file"]).read_bytes()
+    except (KeyError, OSError):
+        return None
+    if not license_text or hashlib.sha256(data).hexdigest() != row.get("sha256"):
+        return None
+    return {**row, "bytes": data, "license_text": license_text}
+
+
+def _cover_fonts(style: dict, reading_level: str) -> dict[str, dict]:
+    typography = style.get("typography") or {}
+    try:
+        _, fallback = resolve_type_preset(reading_level)
+    except ValueError:
+        _, fallback = resolve_type_preset("adult-trade")
+    return {
+        "display": _load_cover_font(typography.get("display_font")) or fallback["display"],
+        "body": _load_cover_font(typography.get("body_font")) or fallback["body"],
+    }
+
+
+def apply_cover_effects(image: Image.Image, effects: list[str] | None, style_id: str) -> Image.Image:
+    """Apply deterministic, style-owned image finishing effects (grain, vintage film, etc.)."""
+    base = image.convert("RGB")
+    if not effects:
+        return base
+    arr = np.asarray(base, dtype=np.float32).copy()
+    height, width, _ = arr.shape
+    rng = np.random.default_rng(int(hashlib.sha256(style_id.encode("utf-8")).hexdigest()[:16], 16))
+    luma = arr @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+
+    def add_grain(strength: float) -> np.ndarray:
+        noise = rng.normal(0.0, strength, (height, width, 1)).astype(np.float32)
+        return arr + noise
+
+    def add_vignette(strength: float) -> np.ndarray:
+        yy, xx = np.mgrid[0:height, 0:width].astype(np.float32)
+        radius = np.sqrt(((xx - width / 2.0) / max(1.0, width / 2.0)) ** 2 + ((yy - height / 2.0) / max(1.0, height / 2.0)) ** 2)
+        factor = 1.0 - strength * np.clip((radius - 0.35) / 0.85, 0.0, 1.0)
+        return arr * factor[..., None]
+
+    def add_halation(amount: float) -> np.ndarray:
+        lights = np.clip((arr - 160.0) * 2.2, 0.0, 255.0).astype(np.uint8)
+        glowed = Image.fromarray(lights).filter(ImageFilter.GaussianBlur(radius=max(2.0, max(width, height) * 0.006)))
+        glow = np.asarray(glowed, dtype=np.float32) * amount
+        glow[..., 0] *= 1.08
+        glow[..., 2] *= 0.92
+        return 255.0 - (255.0 - arr) * (255.0 - glow) / 255.0
+
+    for effect in effects or []:
+        if effect == "vintage-film":
+            arr = luma[..., None] * 0.18 + arr * 0.82
+            arr[..., 0] *= 1.04
+            arr[..., 2] *= 0.90
+            arr = (arr - 128.0) * 0.92 + 128.0 + 5.0
+            arr = add_halation(0.22)
+            arr = add_vignette(0.18)
+            arr = add_grain(4.2)
+        elif effect == "film-grain":
+            arr = luma[..., None] * 0.08 + arr * 0.92
+            arr = add_grain(5.0)
+        elif effect == "paper-grain":
+            arr[..., 0] *= 1.015
+            arr[..., 2] *= 0.975
+            arr = add_grain(2.2)
+        elif effect == "warm-paper":
+            arr[..., 0] *= 1.03
+            arr[..., 2] *= 0.94
+            arr = (arr - 128.0) * 0.96 + 128.0 + 3.0
+        elif effect == "soft-vignette":
+            arr = add_vignette(0.16)
+        elif effect == "halation":
+            arr = add_halation(0.25)
+        elif effect == "muted-color":
+            arr = luma[..., None] * 0.22 + arr * 0.78
+            arr = (arr - 128.0) * 0.94 + 128.0
+    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
 
 
 def _paperback_profile() -> dict:
@@ -177,12 +272,25 @@ def _sample_cover_palette(image: Image.Image) -> dict:
     return {"paper": _rgb_to_hex(paper), "ink": _rgb_to_hex(ink), "accent": _rgb_to_hex(accent)}
 
 
-def _title_zone(image: Image.Image, requested: str | None = None) -> dict:
+def _title_zone(image: Image.Image, requested: str | dict | None = None) -> dict:
     """Choose a calm title field from the actual art, avoiding busy detail."""
+    if isinstance(requested, dict):
+        try:
+            rect = {key: float(requested[key]) for key in ("x", "y", "width", "height")}
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("custom title_zone needs numeric x, y, width and height")
+        if any(isinstance(requested.get(key), bool) for key in ("x", "y", "width", "height")):
+            raise ValueError("custom title_zone values must be numbers")
+        if rect["x"] < 0 or rect["y"] < 0 or rect["width"] <= 0 or rect["height"] <= 0 or rect["x"] + rect["width"] > 1 or rect["y"] + rect["height"] > 1:
+            raise ValueError("custom title_zone must fit inside the cover")
+        rect["band"] = "custom"
+        return rect
     if requested in {"top", "middle", "bottom"}:
-        return {"top": {"x": 0.07, "y": 0.04, "width": 0.86, "height": 0.41},
+        rect = {"top": {"x": 0.07, "y": 0.04, "width": 0.86, "height": 0.41},
                 "middle": {"x": 0.07, "y": 0.29, "width": 0.86, "height": 0.41},
                 "bottom": {"x": 0.07, "y": 0.55, "width": 0.86, "height": 0.41}}[requested]
+        rect["band"] = requested
+        return rect
     # Edge-energy over the art in three broad bands: the calmest band carries live type.
     width, height = 96, int(round(image.height * 96 / max(1, image.width)))
     small = image.convert("L").resize((width, max(1, height)))
@@ -217,116 +325,201 @@ def _title_zone(image: Image.Image, requested: str | None = None) -> dict:
 
 
 def resolve_cover_direction(spec: dict) -> dict:
-    """Validate one data-driven direction and resolve style, art, palette and live-type zone."""
+    """Validate one data-driven direction and resolve style, art, effects, palette and live-type zone."""
     style = cover_style(spec.get("style_id"))
+    typography = style.get("typography") or {}
     art_path = Path(spec["art_path"]).resolve(strict=True)
     if not art_path.is_file():
         raise ValueError("generated cover art must be a regular file")
     if not art_path.is_relative_to(ROOT) and not spec.get("allow_external_art"):
-        # Proofs live under the production root; retained copies are the default.
         raise ValueError("generated cover art must live inside the Book Studio production root")
     expected = spec.get("art_sha256")
     if expected and digest(art_path) != expected:
         raise ValueError("generated cover art does not match its declared SHA-256")
-    with Image.open(art_path) as image:
-        image.load()
-        derived = _sample_cover_palette(image)
-        zone = _title_zone(image, spec.get("title_zone"))
-        # Sample the actual chosen zone for ink contrast.
-        crop = image.convert("RGB").crop((
-            int(image.width * zone["x"]), int(image.height * zone["y"]),
-            int(image.width * (zone["x"] + zone["width"])), int(image.height * (zone["y"] + zone["height"])),
-        )).resize((24, 24))
-        zone_pixels = list(crop.getdata())
+    effects = list(style.get("image_effects") or [])
+    with Image.open(art_path) as source:
+        source.load()
+        processed = apply_cover_effects(source, effects, style["id"])
+    processed_bytes = io.BytesIO()
+    processed.save(processed_bytes, format="PNG")
+    processed_data = processed_bytes.getvalue()
+    derived = _sample_cover_palette(processed)
+    requested_zone = spec.get("title_zone") or typography.get("title_zone")
+    if requested_zone == "auto":
+        requested_zone = None
+    zone = _title_zone(processed, requested_zone)
+    crop = processed.crop((
+        int(processed.width * zone["x"]), int(processed.height * zone["y"]),
+        int(processed.width * (zone["x"] + zone["width"])), int(processed.height * (zone["y"] + zone["height"])),
+    )).resize((24, 24))
+    zone_pixels = list(crop.getdata())
     palette = dict(derived)
     for key in ("paper", "ink", "accent"):
         if key in (spec.get("palette") or {}):
             _hex_to_rgb(spec["palette"][key])
             palette[key] = spec["palette"][key]
     zone_mean = tuple(round(sum(p[i] for p in zone_pixels) / len(zone_pixels)) for i in range(3))
-    paper_rgb, ink_rgb = _hex_to_rgb(palette["paper"]), _hex_to_rgb(palette["ink"])
-    raw_contrast = contrast_ratio(zone_mean, ink_rgb)
+    raw_contrast = contrast_ratio(zone_mean, _hex_to_rgb(palette["ink"]))
+    title_layout = str(typography.get("title_layout") or "overlay")
+    detail_score = float(zone.get("detail_score", 0) or 0)
     needs_wash = raw_contrast < 4.5
+    type_bg = None
     contrast = raw_contrast
-    if needs_wash:
-        # A flat wash replaces the busy art behind the type. Pick the wash/ink
-        # pair from the zone's own luminance so the post-wash contrast is real.
-        if _relative_luminance(zone_mean) < 0.5:
-            palette["ink"], wash_bg = "#ffffff", "#121820"
+    zone_lum = _relative_luminance(zone_mean)
+    if title_layout in {"plinth", "band"}:
+        type_bg = "#ffffff" if zone_lum >= 0.45 else "#121820"
+        palette["ink"] = "#121820" if type_bg == "#ffffff" else "#ffffff"
+        contrast = contrast_ratio(_hex_to_rgb(palette["ink"]), _hex_to_rgb(type_bg))
+    elif title_layout == "overlay" and raw_contrast < 4.5:
+        # Try a dark or light ink on the art before falling back to a panel.
+        candidates = [palette["ink"], "#121820", "#fff8ec"]
+        best = max(candidates, key=lambda value: contrast_ratio(zone_mean, _hex_to_rgb(value)))
+        best_contrast = contrast_ratio(zone_mean, _hex_to_rgb(best))
+        if best_contrast >= 4.5:
+            palette["ink"] = best
+            contrast = best_contrast
+            needs_wash = False
         else:
-            palette["ink"], wash_bg = "#121820", "#ffffff"
-        contrast = contrast_ratio(_hex_to_rgb(palette["ink"]), _hex_to_rgb(wash_bg))
+            type_bg = "#ffffff" if zone_lum >= 0.45 else "#121820"
+            palette["ink"] = "#121820" if type_bg == "#ffffff" else "#ffffff"
+            contrast = contrast_ratio(_hex_to_rgb(palette["ink"]), _hex_to_rgb(type_bg))
+            needs_wash = True
+    # Busy but legible overlay fields keep the art visible and let the title
+    # carry a subtle text shadow instead of an opaque panel.
     return {
         "style": style,
         "style_id": style["id"],
         "art_path": art_path,
         "art_sha256": digest(art_path),
+        "processed_art_sha256": hashlib.sha256(processed_data).hexdigest(),
+        "processed_png_bytes": processed_data,
+        "image_effects": effects,
+        "typography": typography,
+        "title_layout": title_layout,
+        "type_bg": type_bg,
         "palette": palette,
         "title_zone": zone,
         "zone_mean_hex": _rgb_to_hex(zone_mean),
         "raw_zone_contrast": round(raw_contrast, 2),
         "zone_contrast": round(contrast, 2),
-        "needs_title_wash": needs_wash,
+        "needs_title_wash": type_bg is not None,
+        "detail_score": round(detail_score, 3),
     }
+
+
+def _title_size(spec: dict, typography: dict) -> str:
+    title = str(spec.get("title", "")).strip()
+    chars = len(title)
+    if chars <= 12:
+        base = 16.8
+    elif chars <= 20:
+        base = 14.2
+    elif chars <= 30:
+        base = 12.4
+    else:
+        base = 11.0
+    scale = float(typography.get("title_scale", 0.86))
+    size = max(7.0, base * scale)
+    return f"min({round(size * 0.78, 2)}vmax,{round(size, 2)}vmin)"
 
 
 def compose_generated_cover_html(spec: dict, resolved: dict | None = None) -> tuple[str, str, Path]:
     """Compose a style-driven generated cover with live licensed type over the art."""
     resolved = resolved or resolve_cover_direction(spec)
     style = resolved["style"]
+    typography = resolved.get("typography") or style.get("typography") or {}
     art_path = resolved["art_path"]
     palette = resolved["palette"]
     zone = resolved["title_zone"]
-    from build_interior import embedded_font_css, resolve_type_preset
     reading_level = spec.get("reading_level") or (style.get("book_types") or ["picture-book"])[0]
-    try:
-        preset, fonts = resolve_type_preset(reading_level)
-    except ValueError:
-        preset, fonts = resolve_type_preset("picture-book")
+    fonts = _cover_fonts(style, reading_level)
     font_css = embedded_font_css(fonts)
     body_family = html.escape(fonts["body"]["family"])
     display_family = html.escape(fonts["display"]["family"])
-    image = "data:image/png;base64," + base64.b64encode(art_path.read_bytes()).decode("ascii")
+    image_bytes = resolved.get("processed_png_bytes") or art_path.read_bytes()
+    image = "data:image/png;base64," + base64.b64encode(image_bytes).decode("ascii")
     paper, ink, accent = palette["paper"], palette["ink"], palette["accent"]
     paper_rgb, ink_rgb, accent_rgb = _hex_to_rgb(paper), _hex_to_rgb(ink), _hex_to_rgb(accent)
-    back_ink = ink if contrast_ratio(paper_rgb, ink_rgb) >= 4.5 else ("#121820" if _relative_luminance(paper_rgb) > 0.45 else "#ffffff")
-    title_bg_rgb = _hex_to_rgb("#ffffff" if _relative_luminance(ink_rgb) < 0.5 else "#121820") if resolved.get("needs_title_wash") else paper_rgb
-    front_accent = accent if contrast_ratio(accent_rgb, title_bg_rgb) >= 3.0 else ink
+    type_bg = resolved.get("type_bg")
+    front_bg_rgb = _hex_to_rgb(type_bg) if type_bg else _hex_to_rgb(resolved.get("zone_mean_hex") or palette["paper"])
+    front_accent = accent if contrast_ratio(accent_rgb, front_bg_rgb) >= 3.0 else ink
+    back_ink = "#121820" if contrast_ratio(paper_rgb, ink_rgb) < 4.5 and _relative_luminance(paper_rgb) > 0.45 else (ink if contrast_ratio(paper_rgb, ink_rgb) >= 4.5 else "#ffffff")
     back_accent = accent if contrast_ratio(accent_rgb, paper_rgb) >= 3.0 else back_ink
     title = html.escape(spec["title"])
+    h1_size = _title_size(spec, typography)
     subtitle = html.escape(spec.get("subtitle", ""))
-    author = html.escape(spec.get("author", ""))
     kicker = html.escape(spec.get("kicker", ""))
     promise = html.escape(spec.get("promise", ""))
+    author_name = project_author(spec.get("author"))
+    author_style = str(typography.get("author_style") or "byline")
+    author_text = html.escape(author_name.upper() if author_style == "caps" else f"by {author_name}")
     def pct(value):
         return f"{round(value * 100, 3)}%"
-    zx, zy, zw, zh = (pct(zone[k]) for k in ("x", "y", "width", "height"))
-    wash_css = ""
-    if resolved.get("needs_title_wash") or spec.get("title_wash"):
-        wash_bg = "#ffffff" if _relative_luminance(_hex_to_rgb(ink)) < 0.5 else "#121820"
-        wash_css = f"background:linear-gradient(180deg,{wash_bg}e6,{wash_bg}d9);padding:4.2% 4.8%;border-radius:.6%;box-shadow:0 0 0 1px rgba(0,0,0,.04);"
-    bright = "#ffffff" if _relative_luminance(_hex_to_rgb(ink)) < 0.5 else "#121820"
-    front = f'''<!doctype html><html lang="{html.escape(spec.get("language", "en"))}"><head><meta charset="utf-8"><title>{title}</title><style>{font_css}
+    zx, zy, zw, _zh = (pct(zone[k]) for k in ("x", "y", "width", "height"))
+    title_layout = str(resolved.get("title_layout") or typography.get("title_layout") or "overlay")
+    title_align = str(typography.get("title_align") or "left").lower()
+    if title_align not in {"left", "right", "center"}:
+        title_align = "left"
+    flex_align = {"left": "flex-start", "right": "flex-end", "center": "center"}[title_align]
+    rule_direction = {"left": ("0", "0"), "right": ("auto", "0"), "center": ("auto", "auto")}[title_align]
+    classes = ["type-field", f"layout-{title_layout}"]
+    background_css = ""
+    if type_bg:
+        if title_layout == "plinth":
+            background_css = (f"background:{type_bg};padding:2.3% 3.0%;width:fit-content;max-width:72%;"
+                              "border-radius:.45%;box-shadow:0 .18vmin .8vmin rgba(0,0,0,.12);")
+        elif title_layout == "band":
+            background_css = f"background:linear-gradient(180deg,{type_bg}f2,{type_bg}de);padding:2.2% 3.8%;width:100%;"
+        else:
+            classes.append("scrim")
+            background_css = (f"background:linear-gradient(180deg,{type_bg}ee,{type_bg}cf);padding:2.0% 2.7%;"
+                              "width:fit-content;max-width:78%;border-radius:.45%;")
+    else:
+        classes.append("no-wash")
+    subtitle_style = str(typography.get("subtitle_style") or "sans")
+    if subtitle_style == "serif-italic":
+        subtitle_css = f'font-family:"{display_family}",serif;font-style:italic;font-size:2.05vmin;letter-spacing:.005em;'
+    elif subtitle_style == "caps":
+        subtitle_css = f'font-family:"{body_family}",sans-serif;text-transform:uppercase;letter-spacing:.13em;font-size:1.7vmin;font-weight:600;'
+    else:
+        subtitle_css = f'font-family:"{body_family}",sans-serif;font-size:2.05vmin;letter-spacing:.005em;'
+    title_weight = 600 if str(typography.get("title_weight", 700)) == "600" else 700
+    title_css = (f'font-family:"{display_family}",serif;font-weight:{title_weight};'
+                 f'font-size:{h1_size};line-height:{typography.get("title_line_height", 0.95)};'
+                 f'letter-spacing:{typography.get("title_tracking", "-0.02em")};'
+                 f'text-transform:{"uppercase" if typography.get("title_case") == "uppercase" else "none"};'
+                 f'margin:0 0 1.4vmin;text-wrap:balance;color:{ink};')
+    author_css = ("font-weight:700;text-transform:uppercase;letter-spacing:.14em;" if author_style == "caps"
+                  else "font-weight:600;letter-spacing:.04em;")
+    if not type_bg and (float(resolved.get("detail_score", 0) or 0) > 1.3 or float(resolved.get("zone_contrast", 0) or 0) < 7.0):
+        ink_is_light = _relative_luminance(_hex_to_rgb(ink)) > 0.5
+        shadow_color = "rgba(0,0,0,.30)" if ink_is_light else "rgba(255,250,240,.55)"
+        title_css += f"text-shadow:0 .14vmin .55vmin {shadow_color};"
+        subtitle_css += f"text-shadow:0 .1vmin .4vmin {shadow_color};"
+    rule_html = '<div class="title-rule"></div>' if typography.get("accent_rule") else ""
+    front = f'''<!doctype html><html lang="{html.escape(spec.get("language", "en"))}"><head><meta charset="utf-8"><title>{title} — by {html.escape(author_name)}</title><style>{font_css}
 *{{box-sizing:border-box}}html,body{{margin:0;width:100%;height:100%;overflow:hidden;background:{paper}}}
 .cover{{position:relative;width:100%;height:100%;overflow:hidden;background:{paper};color:{ink};font-family:"{body_family}",sans-serif}}
 .art{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}}
-.type-field{{position:absolute;left:{zx};top:{zy};width:{zw};height:{zh};display:flex;flex-direction:column;justify-content:center;color:{ink};{wash_css}}}
-.kicker{{font-family:"{body_family}",sans-serif;font-size:1.7vmin;letter-spacing:.16em;text-transform:uppercase;margin:0 0 1.2vmin;color:{front_accent}}}
-h1{{font-family:"{display_family}",sans-serif;font-size:14vmin;line-height:.92;letter-spacing:-.035em;margin:0 0 1.6vmin;text-wrap:balance;color:{ink}}}
-.subtitle{{font-family:"{body_family}",sans-serif;font-size:2.15vmin;line-height:1.25;margin:0 0 1.0vmin;color:{ink};opacity:.9}}
-.author{{font-family:"{display_family}",sans-serif;font-size:1.95vmin;letter-spacing:.06em;text-transform:uppercase;margin:0;color:{ink}}}
-.promise{{position:absolute;left:6%;right:6%;bottom:4%;font-family:"{body_family}",sans-serif;font-size:1.75vmin;line-height:1.35;margin:0;color:{bright};text-shadow:0 1px 8px rgba(0,0,0,.25)}}
-</style></head><body><article class="cover" data-style-id="{html.escape(style["id"])}" data-title-band="{zone.get("band", "manual")}"><img class="art" src="{image}" alt=""><div class="type-field">{f'<p class="kicker">{kicker}</p>' if kicker else ''}<h1>{title}</h1>{f'<p class="subtitle">{subtitle}</p>' if subtitle else ''}{f'<p class="author">{author}</p>' if author else ''}</div>{f'<p class="promise">{promise}</p>' if promise else ''}</article></body></html>'''
+.type-field{{position:absolute;left:{zx};top:{zy};width:{zw};min-height:0;display:flex;flex-direction:column;justify-content:flex-start;align-items:{flex_align};text-align:{title_align};color:{ink};{background_css}}}
+.kicker{{font-family:"{body_family}",sans-serif;font-size:1.55vmin;letter-spacing:.16em;text-transform:uppercase;margin:0 0 1.1vmin;color:{front_accent};font-weight:700}}
+h1{{{title_css}}}
+.subtitle{{{subtitle_css}line-height:1.3;margin:0 0 1.1vmin;color:{ink};opacity:.9;max-width:36ch;}}
+.title-rule{{width:9%;height:.26vmin;background:{front_accent};opacity:.85;margin:0 {rule_direction[1]} 1.2vmin {rule_direction[0]};}}
+.author{{font-family:"{body_family}",sans-serif;font-size:1.95vmin;line-height:1.2;margin:.2vmin 0 0;color:{ink};opacity:.9;{author_css}}}
+</style></head><body><article class="cover" data-style-id="{html.escape(style["id"])}" data-title-band="{zone.get("band", "manual")}" data-title-layout="{html.escape(title_layout)}"><img class="art" src="{image}" alt=""><div class="{' '.join(classes)}">{f'<p class="kicker">{kicker}</p>' if kicker else ''}<h1>{title}</h1>{rule_html}{f'<p class="subtitle">{subtitle}</p>' if subtitle else ''}<p class="author">{author_text}</p></div></article></body></html>'''
     bullets = "".join(f"<li>{html.escape(item)}</li>" for item in (spec.get("back_copy") or {}).get("bullets", []))
     lead = html.escape((spec.get("back_copy") or {}).get("lead", spec.get("promise", "")))
+    publisher_name = html.escape(str(spec.get("publisher") or project_defaults().get("publisher") or author_name))
     back = f'''<!doctype html><html lang="{html.escape(spec.get("language", "en"))}"><head><meta charset="utf-8"><title>{title} — back</title><style>{font_css}
 *{{box-sizing:border-box}}html,body{{margin:0;width:100%;height:100%;overflow:hidden;background:{paper};color:{back_ink};font-family:"{body_family}",sans-serif}}
 .back{{position:relative;width:100%;height:100%;padding:7% 8%;display:flex;flex-direction:column;justify-content:center}}
 .band{{height:1.5vmin;width:22%;background:{back_accent};margin:0 0 3vmin}}
-h1{{font-family:"{display_family}",sans-serif;font-size:4.8vmin;line-height:1.02;letter-spacing:-.02em;margin:0 0 2vmin}}
+h1{{font-family:"{display_family}",serif;font-size:4.8vmin;line-height:1.02;letter-spacing:-.02em;margin:0 0 2vmin}}
 p{{font-size:2.05vmin;line-height:1.45;margin:0 0 2.4vmin}}
 ul{{font-size:1.95vmin;line-height:1.5;margin:0;padding-left:3.2vmin}}
-</style></head><body><article class="back"><div class="band"></div><h1>{title}</h1><p>{lead}</p><ul>{bullets}</ul></article></body></html>'''
+.byline{{margin-top:3vmin;font-size:1.9vmin;font-weight:600;letter-spacing:.04em;opacity:.85}}
+</style></head><body><article class="back"><div class="band"></div><h1>{title}</h1><p>{lead}</p><ul>{bullets}</ul><p class="byline">by {html.escape(author_name)} · {publisher_name}</p></article></body></html>'''
     return front, back, art_path
 
 
@@ -568,18 +761,27 @@ def _build_one(spec_path: Path, output_path: Path, capacity_cli: str = "vrooli",
             raise ValueError("pdftoppm did not render the final cover wrap")
         receipt = {"title": title, "page_count_from_interior_pdf": page_count, "paper": paper, "trim": {"width_in": trim_width, "height_in": trim_height}, "geometry": {key: str(value) if isinstance(value, Decimal) else value for key, value in dims.items()}, "barcode_safe_area": {"width_in": barcode_w, "height_in": barcode_h, "inset_from_trim_and_spine_in": safe, "white_background": True}, "pdf_bytes": output.stat().st_size, "pdf_sha256": digest(output), "inputs": {"spec_sha256": spec_hash, "front_sha256": digest(front), "front_asset_sha256": {str(a): digest(a) for a in front_assets}, "back_sha256": digest(back), "back_asset_sha256": {str(a): digest(a) for a in back_assets}, "interior_pdf_sha256": digest(interior_pdf)}, "steps": ["Chrome 300dpi cover panels", "Chrome one-page wrap", "Ghostscript PDF normalize", "pdfinfo trim proof", "pdftoppm final proof"], "kdp_formula_source": "https://kdp.amazon.com/en_US/help/topic/G201857950", "kdp_barcode_source": "https://kdp.amazon.com/en_US/help/topic/G5HDYGP4BXLX4RUW", "physical_proof_status": "not performed"}
         if generated_direction:
+            direction_fonts = _cover_fonts(
+                generated_direction["style"],
+                spec.get("reading_level") or (generated_direction["style"].get("book_types") or ["picture-book"])[0],
+            )
             receipt["generated_direction"] = {
                 "style_id": generated_direction["style_id"],
                 "style_name": generated_direction["style"]["name"],
                 "aesthetic_refs": generated_direction["style"].get("aesthetic_refs", []),
                 "art_sha256": generated_direction["art_sha256"],
+                "processed_art_sha256": generated_direction.get("processed_art_sha256"),
+                "image_effects": generated_direction.get("image_effects", []),
+                "author": project_author(spec.get("author")),
+                "typography": generated_direction.get("typography", {}),
+                "title_layout": generated_direction.get("title_layout"),
                 "palette": generated_direction["palette"],
                 "title_zone": generated_direction["title_zone"],
                 "zone_mean_hex": generated_direction["zone_mean_hex"],
                 "raw_zone_contrast": generated_direction["raw_zone_contrast"],
                 "zone_contrast": generated_direction["zone_contrast"],
                 "needs_title_wash": generated_direction["needs_title_wash"],
-                "fonts": {role: {"id": font["id"], "family": font["family"], "sha256": font["sha256"], "license": font["license"]} for role, font in resolve_type_preset(spec.get("reading_level") or (generated_direction["style"].get("book_types") or ["picture-book"])[0])[1].items()},
+                "fonts": {role: {"id": font["id"], "family": font["family"], "sha256": font["sha256"], "license": font["license"]} for role, font in direction_fonts.items()},
             }
         receipt_path.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         shutil.rmtree(scratch)

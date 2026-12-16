@@ -8,11 +8,11 @@ describe("canonical PCM capture", () => {
   });
 
   it.each([
-    { browser: "WebDriver with a worklet", webdriver: true, hasWorklet: true },
+    { browser: "WebDriver missing AudioWorkletNode", webdriver: true, hasWorklet: true },
     { browser: "a browser without a worklet", webdriver: false, hasWorklet: false },
   ])("runs and releases the compatibility graph for $browser", async ({ webdriver, hasWorklet }) => {
     Object.defineProperty(navigator, "webdriver", { configurable: true, value: webdriver });
-    if (hasWorklet) vi.stubGlobal("AudioWorkletNode", class {});
+    vi.stubGlobal("AudioWorkletNode", hasWorklet ? undefined : class {});
     const source = { connect: vi.fn(), disconnect: vi.fn() };
     const processor = { connect: vi.fn(), disconnect: vi.fn(), onaudioprocess: null as ((event: AudioProcessingEvent) => void) | null };
     const gain = { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() };
@@ -75,8 +75,8 @@ describe("canonical PCM capture", () => {
     vi.unstubAllGlobals();
   });
 
-  it("falls back when worklet loading stalls and retries the context later", async () => {
-    Object.defineProperty(navigator, "webdriver", { configurable: true, value: undefined });
+  it("falls back when worklet loading stalls under WebDriver and retries the context later", async () => {
+    Object.defineProperty(navigator, "webdriver", { configurable: true, value: true });
     vi.useFakeTimers();
     const addModule = vi.fn<() => Promise<void>>();
     let resolveLateLoad!: () => void;
@@ -116,7 +116,7 @@ describe("canonical PCM capture", () => {
 
     try {
       const first = createCanonicalPcmCapture(context, {} as MediaStream, vi.fn());
-      expect(navigator.webdriver).toBeUndefined();
+      expect(navigator.webdriver).toBe(true);
       expect(addModule).toHaveBeenCalledOnce();
       await vi.advanceTimersByTimeAsync(49);
       expect(context.createScriptProcessor).not.toHaveBeenCalled();

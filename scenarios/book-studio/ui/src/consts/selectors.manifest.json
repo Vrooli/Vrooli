@@ -153,6 +153,22 @@
       "testId": "page-dashboard-placeholder",
       "selector": "[data-testid=\"page-dashboard-placeholder\"]"
     },
+    "pages.proofs": {
+      "testId": "page-proofs",
+      "selector": "[data-testid=\"page-proofs\"]"
+    },
+    "pages.proofsHeader": {
+      "testId": "page-proofs-header",
+      "selector": "[data-testid=\"page-proofs-header\"]"
+    },
+    "pages.review": {
+      "testId": "page-review",
+      "selector": "[data-testid=\"page-review\"]"
+    },
+    "pages.reviewHeader": {
+      "testId": "page-review-header",
+      "selector": "[data-testid=\"page-review-header\"]"
+    },
     "pages.notes": {
       "testId": "page-notes",
       "selector": "[data-testid=\"page-notes\"]"
@@ -160,6 +176,130 @@
     "pages.settings": {
       "testId": "page-settings",
       "selector": "[data-testid=\"page-settings\"]"
+    },
+    "quality.surface": {
+      "testId": "quality-review-surface",
+      "selector": "[data-testid=\"quality-review-surface\"]"
+    },
+    "quality.sidebar": {
+      "testId": "quality-review-sidebar",
+      "selector": "[data-testid=\"quality-review-sidebar\"]"
+    },
+    "quality.list": {
+      "testId": "quality-review-list",
+      "selector": "[data-testid=\"quality-review-list\"]"
+    },
+    "quality.card": {
+      "testId": "quality-review-card",
+      "selector": "[data-testid=\"quality-review-card\"]"
+    },
+    "quality.detail": {
+      "testId": "quality-review-detail",
+      "selector": "[data-testid=\"quality-review-detail\"]"
+    },
+    "quality.snapshot": {
+      "testId": "quality-review-snapshot",
+      "selector": "[data-testid=\"quality-review-snapshot\"]"
+    },
+    "quality.check": {
+      "testId": "quality-review-check",
+      "selector": "[data-testid=\"quality-review-check\"]"
+    },
+    "quality.causes": {
+      "testId": "quality-review-causes",
+      "selector": "[data-testid=\"quality-review-causes\"]"
+    },
+    "quality.causeCard": {
+      "testId": "quality-review-cause-card",
+      "selector": "[data-testid=\"quality-review-cause-card\"]"
+    },
+    "quality.verification": {
+      "testId": "quality-review-verification",
+      "selector": "[data-testid=\"quality-review-verification\"]"
+    },
+    "quality.forms": {
+      "testId": "quality-review-forms",
+      "selector": "[data-testid=\"quality-review-forms\"]"
+    },
+    "quality.unknowns": {
+      "testId": "quality-review-unknowns",
+      "selector": "[data-testid=\"quality-review-unknowns\"]"
+    },
+    "quality.evidence": {
+      "testId": "quality-review-evidence",
+      "selector": "[data-testid=\"quality-review-evidence\"]"
+    },
+    "quality.reader": {
+      "testId": "quality-review-reader",
+      "selector": "[data-testid=\"quality-review-reader\"]"
+    },
+    "quality.covers": {
+      "testId": "quality-review-covers",
+      "selector": "[data-testid=\"quality-review-covers\"]"
+    },
+    "quality.findings": {
+      "testId": "quality-review-findings",
+      "selector": "[data-testid=\"quality-review-findings\"]"
+    },
+    "quality.findingCard": {
+      "testId": "quality-review-finding-card",
+      "selector": "[data-testid=\"quality-review-finding-card\"]"
+    },
+    "quality.findingForm": {
+      "testId": "quality-review-finding-form",
+      "selector": "[data-testid=\"quality-review-finding-form\"]"
+    },
+    "quality.propagation": {
+      "testId": "quality-review-propagation",
+      "selector": "[data-testid=\"quality-review-propagation\"]"
+    },
+    "quality.trust": {
+      "testId": "quality-review-trust",
+      "selector": "[data-testid=\"quality-review-trust\"]"
+    },
+    "proofs.surface": {
+      "testId": "proofs-surface",
+      "selector": "[data-testid=\"proofs-surface\"]"
+    },
+    "proofs.list": {
+      "testId": "proofs-list",
+      "selector": "[data-testid=\"proofs-list\"]"
+    },
+    "proofs.card": {
+      "testId": "proofs-card",
+      "selector": "[data-testid=\"proofs-card\"]"
+    },
+    "proofs.detail": {
+      "testId": "proofs-detail",
+      "selector": "[data-testid=\"proofs-detail\"]"
+    },
+    "proofs.audit": {
+      "testId": "proofs-audit",
+      "selector": "[data-testid=\"proofs-audit\"]"
+    },
+    "proofs.gates": {
+      "testId": "proofs-gates",
+      "selector": "[data-testid=\"proofs-gates\"]"
+    },
+    "proofs.covers": {
+      "testId": "proofs-covers",
+      "selector": "[data-testid=\"proofs-covers\"]"
+    },
+    "proofs.coverCard": {
+      "testId": "proofs-cover-card",
+      "selector": "[data-testid=\"proofs-cover-card\"]"
+    },
+    "proofs.interior": {
+      "testId": "proofs-interior",
+      "selector": "[data-testid=\"proofs-interior\"]"
+    },
+    "proofs.scenes": {
+      "testId": "proofs-scenes",
+      "selector": "[data-testid=\"proofs-scenes\"]"
+    },
+    "proofs.sceneCard": {
+      "testId": "proofs-scene-card",
+      "selector": "[data-testid=\"proofs-scene-card\"]"
     },
     "errorBoundary.root": {
       "testId": "error-boundary-root",
@@ -181,6 +321,8 @@
           "type": "enum",
           "values": [
             "dashboard",
+            "proofs",
+            "review",
             "notes",
             "settings"
           ]
@@ -197,6 +339,8 @@
           "type": "enum",
           "values": [
             "dashboard",
+            "proofs",
+            "review",
             "notes",
             "settings"
           ]
@@ -206,6 +350,6 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "b59c9936b32366ad576ac2f7b9f9690194df4834f034ef71efa4836e71883eda",
-    "ui/src/consts/selectors.ts": "a306280718f1779c672cd1bb510b0e846f1f600b49a46c3864f00cb31cca5e5a"
+    "ui/src/consts/selectors.ts": "b3fcecf47296d485a815e49ed5c05dc9d7458305e8bca5ed81e2bb83d5af74f9"
   }
 }

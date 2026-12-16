@@ -6,6 +6,7 @@ import (
 	"content-desk/cli/domains/capabilities"
 	"content-desk/cli/domains/claims"
 	"content-desk/cli/domains/ledger"
+	"content-desk/cli/domains/outreach"
 	"content-desk/cli/domains/posttypes"
 	"content-desk/cli/domains/review"
 
@@ -68,6 +69,11 @@ func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.Subco
 		return nil, err
 	}
 	groups = append(groups, ledgerGroup)
+	outreachGroup, err := outreach.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	groups = append(groups, outreachGroup)
 	posttypesGroup, err := posttypes.Register(core, manifest)
 	if err != nil {
 		return nil, err

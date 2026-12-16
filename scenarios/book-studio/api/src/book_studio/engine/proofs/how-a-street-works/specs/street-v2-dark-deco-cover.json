@@ -1,0 +1,25 @@
+{
+  "style_id": "dark-deco-cover",
+  "title": "How a Street Works",
+  "subtitle": "An illustrated field guide to the ordinary road",
+  "kicker": "Look down first",
+  "promise": "An illustrated introduction to the systems hidden in an ordinary street: movement, water, trees, shade, edges and time.",
+  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/street-guide/dark-deco-cover.png",
+  "art_sha256": "1adb7204f5a51d6306d3a82c1e2d9739e3816c7a0baafd6544a1078d75fe3110",
+  "reading_level": "illustrated-nonfiction",
+  "trim_width_in": 8.5,
+  "trim_height_in": 11.0,
+  "paper": "premium_color",
+  "paper_color": "#ffffff",
+  "back_copy": {
+    "lead": "An illustrated field guide to the ordinary street and the quiet systems that make it work.",
+    "bullets": [
+      "Four original isometric plates and two live-type schematic diagrams",
+      "Reading spreads on edges, water, trees, time and street audits",
+      "Clean practical notes for looking closely at any block"
+    ]
+  },
+  "title_wash": false,
+  "art_origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style dark-deco-cover; upscaled 4x with Real-ESRGAN and print-prepped to 2550x3300 at 300 dpi.",
+  "interior_pdf": ""
+}

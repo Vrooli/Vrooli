@@ -2,7 +2,7 @@
 
 Precise maps, diagrams and technical plates built with deterministic line hierarchy.
 
-Role: `illustration` · medium: `vector` · book types: `illustrated-nonfiction`, `exercise-workbook`, `chapter-book`, `novel` · image-tools preset: `book_art_line_art`
+Role: `illustration` · medium: `vector` · book types: `illustrated-nonfiction`, `exercise-workbook`, `chapter-book`, `novel`, `activity-workbook`, `interactive-lesson` · image-tools preset: `book_art_line_art`
 
 ## Project aesthetic references
 - `surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid` (from `templates/design/aesthetics`)

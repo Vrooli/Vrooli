@@ -1,0 +1,31 @@
+{
+  "rule": "text-contrast",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "text": {
+        "contrast_samples": [
+          {
+            "id": "c1",
+            "fg": "#777777",
+            "bg": "#888888"
+          }
+        ]
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "text": {
+        "contrast_samples": [
+          {
+            "id": "c1",
+            "fg": "#ffffff",
+            "bg": "#000000"
+          }
+        ]
+      }
+    }
+  }
+}

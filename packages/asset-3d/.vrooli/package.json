@@ -1,0 +1,42 @@
+{
+  "$schema": "schemas/package.schema.json",
+  "version": "1.0.0",
+  "package": {
+    "name": "asset-3d",
+    "display_name": "Vrooli 3D Assets",
+    "description": "Data-driven routes, source-image styles, starter batches and cross-technology targets for local image-to-3D generation and mesh transfer.",
+    "kind": "schema_or_contract",
+    "language": "javascript",
+    "module_identifiers": ["@vrooli/asset-3d"],
+    "adoption": {
+      "scenario_adoptable": false,
+      "allowed_consumers": [],
+      "adoption_modes": []
+    },
+    "lifecycle": {
+      "generate": [
+        {
+          "name": "generate",
+          "run": ["node", "bin/registry.mjs", "generate"],
+          "inputs": ["bin/registry.mjs", "routes.json", "targets.json", "styles.json", "presets.json", "schema/**"],
+          "outputs": ["catalog/INDEX.md", "catalog/routes.json", "catalog/targets.json", "catalog/styles.json", "catalog/presets.json"]
+        }
+      ],
+      "test": [
+        {
+          "name": "test",
+          "run": ["node", "--test", "bin/rules.test.mjs"]
+        },
+        {
+          "name": "generated-check",
+          "run": ["node", "bin/registry.mjs", "generate", "--check"]
+        }
+      ]
+    },
+    "refresh": {
+      "strategy": "none",
+      "restart_running_consumers": false
+    },
+    "docs": ["README.md"]
+  }
+}
