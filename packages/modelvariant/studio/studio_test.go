@@ -29,6 +29,42 @@ func TestBuildEmptyRoot(t *testing.T) {
 	}
 }
 
+func TestBuildReportsInvalidLedgerEntryWithoutTrustingItsFields(t *testing.T) {
+	root := t.TempDir()
+	jobsDir := filepath.Join(root, "ledger", "jobs")
+	if err := os.MkdirAll(jobsDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	corrupt := map[string]any{
+		"schema": modelvariant.Schema, "job_id": "job-forged", "state": "qualified",
+		"plan_sha256": strings.Repeat("a", 64), "plan": map[string]any{
+			"job_id": "job-forged", "plan_sha256": strings.Repeat("b", 64),
+			"role": "trusted-looking-role", "recipe": map[string]any{"id": "trusted-looking-recipe"},
+		},
+	}
+	body, err := json.Marshal(corrupt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(jobsDir, "job-forged.json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := Build(context.Background(), root, time.Now().UTC())
+	if err != nil {
+		t.Fatalf("Build should tolerate one invalid job: %v", err)
+	}
+	if report.Jobs.Total != 0 || report.Jobs.ByState["qualified"] != 0 || len(report.Jobs.Items) != 0 {
+		t.Fatalf("invalid job leaked into trusted projection: %+v", report.Jobs)
+	}
+	if report.Jobs.Invalid != 1 || len(report.Jobs.InvalidJobs) != 1 || report.Jobs.InvalidJobs[0].File != "job-forged.json" {
+		t.Fatalf("invalid job not identified: %+v", report.Jobs)
+	}
+	if !strings.Contains(report.Jobs.InvalidJobs[0].Error, "plan digest") || len(report.Attention) == 0 {
+		t.Fatalf("invalid job diagnostic missing: %+v", report)
+	}
+}
+
 func TestBuildCatalogAndServingSections(t *testing.T) {
 	root := t.TempDir()
 	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)

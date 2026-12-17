@@ -137,13 +137,13 @@ func main() {
 	if handled, code := writeCodingAgentRecoveryCapability(os.Args[1:], os.Stdout); handled {
 		os.Exit(code)
 	}
-	if len(os.Args) > 1 && os.Args[1] == "--native-supervisor-definition" {
-		_, code, refresh := runCommandAfterRefresh(func() clifreshness.RefreshResult {
-			return clifreshness.MaybeReexec(context.Background(), refreshRoot(), os.Args[1:], os.Stderr)
-		}, func() (bool, int) { return writeNativeSupervisorDefinition(os.Args[1:], os.Stdout, os.Stderr) })
-		if !shouldDispatchAfterRefresh(refresh) {
-			os.Exit(refresh.ExitCode)
-		}
+	// Admission probes the candidate from an empty home without a checkout.
+	// Render only this image's compiled definition. Startup recovery would
+	// inspect mutable state and refresh could substitute another executable.
+	if handled, code := writeNativeSupervisorDefinition(os.Args[1:], os.Stdout, os.Stderr); handled {
+		os.Exit(code)
+	}
+	if handled, code := runNativeSupervisorCommand(os.Args[1:], os.Stderr); handled {
 		os.Exit(code)
 	}
 	// Every remaining path is a real command, including the root-update reads
@@ -165,9 +165,6 @@ func main() {
 	// it does not run candidate-owned repair code or general initialization.
 	if args := os.Args[1:]; rootUpdateCommand(args) && len(args) >= 3 && args[2] == "reconcile" {
 		_, code := runRootUpdateEffectCommand(args, os.Stdout, os.Stderr)
-		os.Exit(code)
-	}
-	if handled, code := runNativeSupervisorCommand(os.Args[1:], os.Stderr); handled {
 		os.Exit(code)
 	}
 	if err := guardRootActivationEntrypoint(false); err != nil {

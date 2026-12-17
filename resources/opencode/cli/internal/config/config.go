@@ -321,7 +321,7 @@ func writeLocalAgent(top map[string]json.RawMessage, want *LocalAgent) error {
 	if !strings.HasPrefix(model, ollamaProviderID+"/") {
 		return fmt.Errorf("local agent model %q must belong to the %s provider", model, ollamaProviderID)
 	}
-	if strings.TrimSpace(want.Prompt) == "" || want.Steps <= 0 || len(want.Tools) == 0 {
+	if strings.TrimSpace(want.Prompt) == "" || want.Steps < 0 || len(want.Tools) == 0 {
 		return fmt.Errorf("local agent profile is incomplete; declare it in the harness contract")
 	}
 	mode := strings.TrimSpace(want.Mode)
@@ -332,14 +332,17 @@ func writeLocalAgent(top map[string]json.RawMessage, want *LocalAgent) error {
 	if description == "" {
 		description = "Compact primary agent for local models. Keeps the prompt inside the local runner window."
 	}
-	agents[localAgentID] = mustRaw(map[string]any{
+	agent := map[string]any{
 		"description": description,
 		"mode":        mode,
 		"model":       model,
 		"prompt":      want.Prompt,
-		"steps":       want.Steps,
 		"tools":       want.Tools,
-	})
+	}
+	if want.Steps > 0 {
+		agent["steps"] = want.Steps
+	}
+	agents[localAgentID] = mustRaw(agent)
 	top[keyAgent] = mustRaw(agents)
 	top[keyDefaultAgent] = mustRaw(localAgentID)
 	return nil

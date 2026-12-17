@@ -45,6 +45,27 @@ type ProbeStatus struct {
 // SaveProbeReceipt atomically stores a protocol-only observation beside the
 // user's MCP catalog, under private directory and file permissions.
 func SaveProbeReceipt(catalogPath string, server Server, result ProbeResult, succeeded bool, observedAt time.Time) error {
+	var failure error
+	if !succeeded {
+		failure = errors.New("unspecified probe failure")
+	}
+	return SaveProbeOutcome(catalogPath, server, result, failure, observedAt)
+}
+
+// ProbeState classifies the exchange without persisting provider error text.
+func ProbeState(probeErr error) string {
+	if probeErr == nil {
+		return "protocol_ok"
+	}
+	if errors.Is(probeErr, errProbeHTTPAuth) {
+		return "access_denied"
+	}
+	return "probe_failed"
+}
+
+func SaveProbeOutcome(catalogPath string, server Server, result ProbeResult, probeErr error, observedAt time.Time) error {
+	state := ProbeState(probeErr)
+	succeeded := probeErr == nil
 	// A failed exchange may have produced partial or untrusted metadata. Keep
 	// the durable receipt as an outcome only; never present partial protocol or
 	// tool evidence as if it came from a completed discovery.
@@ -65,10 +86,6 @@ func SaveProbeReceipt(catalogPath string, server Server, result ProbeResult, suc
 	if err != nil {
 		return err
 	}
-	state := "probe_failed"
-	if succeeded {
-		state = "protocol_ok"
-	}
 	receipt := ProbeReceipt{
 		SchemaVersion:  ProbeReceiptSchemaVersion,
 		ServerID:       server.ID,
@@ -80,7 +97,7 @@ func SaveProbeReceipt(catalogPath string, server Server, result ProbeResult, suc
 	}
 	if succeeded && len(server.ExpectedTools) > 0 {
 		receipt.ToolSurface = "matches_expected"
-		receipt.UnexpectedTools, receipt.MissingTools = CompareToolNames(server.ExpectedTools, result.ToolNames)
+		receipt.UnexpectedTools, receipt.MissingTools = server.CompareInventory(result.ToolNames)
 		if len(receipt.UnexpectedTools) > 0 || len(receipt.MissingTools) > 0 {
 			receipt.ToolSurface = "differs_from_expected"
 		}
@@ -159,10 +176,10 @@ func validateProbeReceipt(receipt ProbeReceipt) error {
 	if receipt.ObservedAt.IsZero() {
 		return errors.New("MCP probe receipt observation time is missing")
 	}
-	if receipt.State != "protocol_ok" && receipt.State != "probe_failed" {
+	if receipt.State != "protocol_ok" && receipt.State != "probe_failed" && receipt.State != "access_denied" {
 		return fmt.Errorf("invalid MCP probe receipt state %q", receipt.State)
 	}
-	if receipt.State == "probe_failed" && (receipt.Protocol != "" || receipt.ToolCount != 0 || receipt.ToolSurface != "" || len(receipt.UnexpectedTools) != 0 || len(receipt.MissingTools) != 0) {
+	if receipt.State != "protocol_ok" && (receipt.Protocol != "" || receipt.ToolCount != 0 || receipt.ToolSurface != "" || len(receipt.UnexpectedTools) != 0 || len(receipt.MissingTools) != 0) {
 		return errors.New("failed MCP probe receipt contains protocol evidence")
 	}
 	if receipt.State == "protocol_ok" && receipt.Protocol == "" {
@@ -219,4 +236,10 @@ func CompareToolNames(expected, observed []string) (unexpected, missing []string
 	sort.Strings(unexpected)
 	sort.Strings(missing)
 	return unexpected, missing
+}
+
+// CompareInventory checks the complete discovery response, including known
+// tools intentionally excluded from the callable surface.
+func (s Server) CompareInventory(observed []string) (unexpected, missing []string) {
+	return CompareToolNames(s.inventory(), observed)
 }

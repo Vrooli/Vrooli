@@ -244,7 +244,6 @@ func TestConformanceReadsMeasurementRegression(t *testing.T) {
 			"description": profile.Description,
 			"mode":        profile.Mode,
 			"prompt":      profile.Prompt,
-			"steps":       float64(profile.Steps),
 			"tools":       tools,
 		}},
 		"provider": map[string]any{"ollama": map[string]any{"models": map[string]any{"m": map[string]any{}}}},

@@ -6,6 +6,7 @@ import { previewModel } from '../../test-utils/previewFixtures.js';
 import { NO_CAPABILITIES, type PreviewListing, type PreviewSource } from '../../source/types.js';
 import { useFilePreviewController } from '../../viewer/useFilePreviewController.js';
 import { FileViewer } from '../../viewer/FileViewer.js';
+import { PathPill } from '../../viewer/ViewerLocation.js';
 
 // A source with folders and host parent folders, whose operations are spies so
 // each test scripts the outcome of one call. The spies keep the session first.
@@ -81,8 +82,10 @@ describe('folder navigation within the drawer', () => {
   it('opens the containing folder from a file opened directly, and Back returns to the file', async () => {
     const close = setup(); fireEvent.click(screen.getByText('Open file'));
     await screen.findByTestId('file-preview-code');
-    // No navigation history yet, but the file still offers a way into its folder.
+    // No navigation history yet, but the file still offers a way into its folder
+    // from the unified path pill.
     expect(screen.queryByTestId('file-preview-navigation')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('file-preview-path-search-toggle'));
     fireEvent.click(screen.getByTestId('file-preview-open-folder'));
     await screen.findByTestId('file-preview-directory');
     expect(listDirectory).toHaveBeenCalledWith('session', '/root', expect.anything());
@@ -102,6 +105,55 @@ describe('folder navigation within the drawer', () => {
     fireEvent.click(screen.getByTestId('directory-entry')); await screen.findByText('Missing file');
     fireEvent.click(screen.getByTestId('file-preview-back')); await screen.findByTestId('file-preview-directory'); expect(close).not.toHaveBeenCalled();
   });
+  it('navigates from the unified path pill with matching entries, typed paths, and history', async () => {
+    setup();
+    fireEvent.click(screen.getByText('Open folder'));
+    await screen.findByTestId('file-preview-directory');
+    const pill = screen.getByTestId('file-preview-location-pill');
+    expect(screen.queryByTestId('directory-up')).not.toBeInTheDocument();
+    expect(pill).toContainElement(screen.getByTestId('file-preview-breadcrumbs'));
+
+    fireEvent.click(screen.getByTestId('file-preview-path-search-toggle'));
+    const input = screen.getByTestId('file-preview-path-input');
+    expect(pill).toContainElement(input);
+    fireEvent.change(input, { target: { value: 'child' } });
+    const match = await screen.findByTestId('file-preview-path-match');
+    expect(match).toHaveTextContent('child.txt');
+    fireEvent.click(match);
+    await screen.findByTestId('file-preview-code');
+
+    fireEvent.click(screen.getByTestId('file-preview-path-search-toggle'));
+    const typed = screen.getByTestId('file-preview-path-input');
+    fireEvent.change(typed, { target: { value: '/root/child.txt' } });
+    fireEvent.keyDown(typed, { key: 'Enter' });
+    await waitFor(() => { expect(getFilePreviewText).toHaveBeenCalled(); });
+    expect(await screen.findByTestId('file-preview-code')).toHaveTextContent('Hello');
+  });
+
+  it('offers recent files and stack history in the path pill dropdown', async () => {
+    const onNavigate = vi.fn();
+    const onSelect = vi.fn();
+    render(<PathPill
+      path="/root"
+      directory
+      crumbs={[{ label: '/', path: '/' }, { label: 'root', path: '/root' }]}
+      recentFiles={[{ id: 'recent-1', path: '/root/report.md', name: 'report.md', meta: '/root', onSelect }]}
+      history={[{ path: '/root/sub', label: 'sub', isDirectory: true }]}
+      parentPath="/"
+      onNavigate={onNavigate}
+    />);
+    fireEvent.click(screen.getByTestId('file-preview-path-search-toggle'));
+    const history = screen.getAllByTestId('file-preview-path-history');
+    expect(history[0]).toHaveTextContent('report.md');
+    expect(history[1]).toHaveTextContent('sub');
+    fireEvent.click(history[0]!);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId('file-preview-path-search-toggle'));
+    fireEvent.click(screen.getByTestId('file-preview-path-parent'));
+    expect(onNavigate).toHaveBeenCalledWith('/');
+  });
+
   it('keeps the folder toolbar mounted and preserves focus during a sort refresh', async () => {
     const close = setup(); fireEvent.click(screen.getByText('Open folder')); await screen.findByTestId('file-preview-directory');
     const original = await listDirectory('session', '/root', { sort: 'dirs_first_name', showHidden: false });

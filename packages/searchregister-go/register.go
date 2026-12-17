@@ -334,13 +334,10 @@ func registerCorpus(ctx context.Context, deps registerDeps, p aisearch.ProviderC
 		deps.scenarioID, suite.GetSuiteId(), len(suite.GetCases()))
 }
 
-// bootRetry fills a boot-friendly retry policy over any caller overrides: a few
-// quick attempts, then give up (search-hub is optional; the scenario re-registers
-// on its next boot, and the registry upsert is idempotent).
+// Keep the shared retry count unless the owner overrides it. The hub
+// probes the owner through discovery, which can publish the owner's port
+// well after the initial registration attempts. Cap each backoff at 10s.
 func bootRetry(cfg retry.Config) retry.Config {
-	if cfg.MaxAttempts == 0 {
-		cfg.MaxAttempts = 5
-	}
 	if cfg.BaseDelay == 0 {
 		cfg.BaseDelay = 1 * time.Second
 	}

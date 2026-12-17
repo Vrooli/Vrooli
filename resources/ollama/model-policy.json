@@ -247,6 +247,31 @@
         "sample_count": 0
       }
     },
+    "write.cadence": {
+      "model": "cadence:9b-nc",
+      "fallbacks": [],
+      "required_capabilities": [
+        "generate",
+        "chat"
+      ],
+      "description": "Explicit noncommercial personal writing experiments only. CC BY-NC 4.0.",
+      "preference": 95,
+      "sampling_defaults": {
+        "temperature": 0.9,
+        "top_p": 1.0
+      },
+      "sampling_support": {
+        "temperature": "honored"
+      },
+      "max_tokens": 4096,
+      "provenance": {
+        "source_kind": "manual_policy",
+        "confidence": "medium",
+        "source": "https://huggingface.co/abhisheke203/cadence-9b",
+        "observed_at": "2026-12-15",
+        "sample_count": 0
+      }
+    },
     "write.default": {
       "model": "gemma4:12b",
       "fallbacks": [
@@ -403,6 +428,35 @@
         "source": "EX15 fixed-prompt local visual-critic candidate comparison; installed model identity checked at runtime",
         "observed_at": "2026-12-08",
         "sample_count": 1
+      }
+    },
+    "write.human.local": {
+      "model": "amkemma-write:3.3-q4",
+      "fallbacks": [
+        "gemma4:12b",
+        "qwen3.5:9b",
+        "qwen3.5:4b"
+      ],
+      "required_capabilities": [
+        "generate",
+        "chat"
+      ],
+      "description": "Local human-voice writing role for reader-facing English short-form prose when the hosted Prose lane is unavailable or local-first is preferred: emails, posts, social copy, marketing drafts and rewrites. Primary is AMKemma 3.3 Write (Apache-2.0); general local prose fallbacks remain available.",
+      "preference": 72,
+      "sampling_defaults": {
+        "temperature": 0.8,
+        "top_p": 0.95
+      },
+      "sampling_support": {
+        "temperature": "honored"
+      },
+      "max_tokens": 4096,
+      "provenance": {
+        "source_kind": "manual_policy",
+        "confidence": "medium",
+        "source": "https://huggingface.co/amkkk/AMKemma-3.3-Write revision ed759ac40a16ac99a118bbcad0b46d5661278d46; model card recommends thinking off, temperature 0.8, top_p 0.95, top_k 50, repetition penalty 1.0",
+        "observed_at": "2026-12-15",
+        "sample_count": 0
       }
     }
   },
@@ -1004,6 +1058,101 @@
           "observed_at": "2026-06-23",
           "sample_count": 0
         }
+      }
+    },
+    "cadence:9b-nc": {
+      "family": "qwen3.5",
+      "tags": [
+        "9b",
+        "noncommercial"
+      ],
+      "capabilities": [
+        "generate",
+        "chat"
+      ],
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "context_window_tokens": 16384,
+      "disk_size_gb_estimate": 5.81,
+      "ram_gb_estimate": 10,
+      "vram_gb_estimate": 9,
+      "default_eligible": false,
+      "use_case_notes": "Cadence-9B by abhisheke203, Q4_K_M by bartowski. Explicit personal experiments only.",
+      "caveats": [
+        "CC BY-NC 4.0. Exclude monetized projects."
+      ],
+      "provenance": {
+        "modalities": {
+          "source_kind": "manual_policy",
+          "confidence": "medium",
+          "source": "https://huggingface.co/abhisheke203/cadence-9b",
+          "observed_at": "2026-12-15",
+          "sample_count": 0
+        },
+        "identity": {
+          "source_kind": "manual_policy",
+          "confidence": "medium",
+          "source": "https://huggingface.co/abhisheke203/cadence-9b",
+          "observed_at": "2026-12-15",
+          "sample_count": 0
+        },
+        "capacity_estimates": {
+          "source_kind": "static_estimate",
+          "confidence": "medium",
+          "source": "Q4_K_M artifact and 16k context estimate",
+          "observed_at": "2026-12-15",
+          "sample_count": 0
+        }
+      },
+      "runtime_identity": {
+        "provider": "ollama",
+        "model": "cadence:9b-nc",
+        "artifact_id": "local/cadence:9b-nc",
+        "artifact_revision": "ollama-manifest:sha256:7a5fbf8cc1c93ccd7a99466afd47691d7c37b1ea40b931c6e246de02c9653d8a",
+        "digest_kind": "ollama_model_contents",
+        "digest": "7a5fbf8cc1c93ccd7a99466afd47691d7c37b1ea40b931c6e246de02c9653d8a",
+        "source": "ollama /api/tags",
+        "observed_at": "2026-12-15"
+      },
+      "rights": {
+        "artifact_id": "local/cadence:9b-nc",
+        "revision": "ollama-manifest:sha256:7a5fbf8cc1c93ccd7a99466afd47691d7c37b1ea40b931c6e246de02c9653d8a",
+        "sha256": "7a5fbf8cc1c93ccd7a99466afd47691d7c37b1ea40b931c6e246de02c9653d8a",
+        "license_id": "CC-BY-NC-4.0",
+        "classification": "prohibited",
+        "evidence": {
+          "url": "https://huggingface.co/abhisheke203/cadence-9b/blob/ae26f5b376361174b9a7d4cf7594e99c660a0f85/README.md",
+          "revision": "ae26f5b376361174b9a7d4cf7594e99c660a0f85",
+          "sha256": "1b6d2052155c9a74dbdbf1f67e0a599208f8db889cc2b0f201009417ad64d1b9",
+          "observed_at": "2026-12-15"
+        },
+        "lineage": [
+          {
+            "kind": "upstream_model",
+            "identity": "abhisheke203/cadence-9b",
+            "revision": "ae26f5b376361174b9a7d4cf7594e99c660a0f85"
+          },
+          {
+            "kind": "upstream_model",
+            "identity": "bartowski/abhisheke203_cadence-9b-GGUF",
+            "revision": "22d452aa4e02a8218afda394e4ad8e0e96ddeb3c"
+          }
+        ],
+        "obligations": [
+          "Credit abhisheke203, identify modifications and retain CC BY-NC 4.0. No commercial use."
+        ],
+        "review_triggers": [
+          "license_source_revision_changed",
+          "artifact_revision_changed",
+          "business_context_changed",
+          "use_changed"
+        ]
       }
     },
     "gemma4:12b": {
@@ -2132,6 +2281,103 @@
         "source": "ollama /api/tags",
         "observed_at": "2026-12-08"
       }
+    },
+    "amkemma-write:3.3-q4": {
+      "family": "gemma4",
+      "tags": [
+        "3.3",
+        "write",
+        "q4_k_m"
+      ],
+      "capabilities": [
+        "generate",
+        "chat"
+      ],
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "context_window_tokens": 16384,
+      "disk_size_gb_estimate": 3.43,
+      "ram_gb_estimate": 6.5,
+      "vram_gb_estimate": 5.5,
+      "default_eligible": true,
+      "use_case_notes": "AMKemma 3.3 Write (Apache-2.0), a Gemma 4 E2B-based weight-space-programmed local writing model, Q4_K_M GGUF (3.43 GB). Local human-voice drafting and rewriting: short emails, posts, marketing copy and rewrites. Thinking off; recommended sampling temperature 0.8, top_p 0.95, top_k 50. The model card's benchmark tables describe BF16 weights, not this Q4_K_M file.",
+      "caveats": [
+        "Model-card benchmark tables are BF16 evaluations, not this Q4_K_M GGUF; verify local outputs before production use.",
+        "Writing/rewriting model, not a general agent: do not use for tools, long-form reasoning or non-English work without measurement."
+      ],
+      "provenance": {
+        "identity": {
+          "source_kind": "manual_policy",
+          "confidence": "medium",
+          "source": "https://huggingface.co/amkkk/AMKemma-3.3-Write at revision ed759ac40a16ac99a118bbcad0b46d5661278d46; Q4_K_M GGUF size 3,427,879,936 bytes",
+          "observed_at": "2026-12-15",
+          "sample_count": 0
+        },
+        "modalities": {
+          "source_kind": "manual_policy",
+          "confidence": "medium",
+          "source": "https://huggingface.co/amkkk/AMKemma-3.3-Write config.json and README (text-only writing/rewriting; model card gives GGUF llama.cpp instructions)",
+          "observed_at": "2026-12-15",
+          "sample_count": 0
+        },
+        "capacity_estimates": {
+          "source_kind": "static_estimate",
+          "confidence": "medium",
+          "source": "Q4_K_M GGUF 3.43 GB; local 16k context budget pending measured profile ingestion",
+          "observed_at": "2026-12-15",
+          "sample_count": 0
+        }
+      },
+      "rights": {
+        "artifact_id": "registry.ollama.ai/library/amkemma-write:3.3-q4",
+        "classification": "unrestricted",
+        "evidence": {
+          "observed_at": "2026-12-16",
+          "revision": "ed759ac40a16ac99a118bbcad0b46d5661278d46",
+          "sha256": "",
+          "url": "https://huggingface.co/amkkk/AMKemma-3.3-Write/blob/ed759ac40a16ac99a118bbcad0b46d5661278d46/LICENSE.txt"
+        },
+        "license_id": "Apache-2.0",
+        "lineage": [
+          {
+            "kind": "upstream_model",
+            "identity": "amkkk/AMKemma-3.3-Write",
+            "revision": "ed759ac40a16ac99a118bbcad0b46d5661278d46"
+          },
+          {
+            "kind": "upstream_model",
+            "identity": "google/gemma-4-E2B-it",
+            "revision": "3e22461f65e89153144f8adb70e3b8c2cc9845a7"
+          }
+        ],
+        "obligations": [
+          "retain the supplied Apache License 2.0 text and any supplied NOTICE when redistributing the artifact"
+        ],
+        "review_triggers": [
+          "license_source_revision_changed",
+          "artifact_revision_changed",
+          "business_context_changed",
+          "use_changed"
+        ],
+        "revision": "ollama-manifest:sha256:4727f82992011f36b5b6dbd794f1b63432f3b6e5383cb792de7351efe4e86532",
+        "sha256": "4727f82992011f36b5b6dbd794f1b63432f3b6e5383cb792de7351efe4e86532"
+      },
+      "runtime_identity": {
+        "provider": "ollama",
+        "model": "amkemma-write:3.3-q4",
+        "artifact_id": "registry.ollama.ai/library/amkemma-write:3.3-q4",
+        "artifact_revision": "ollama-manifest:sha256:4727f82992011f36b5b6dbd794f1b63432f3b6e5383cb792de7351efe4e86532",
+        "digest_kind": "ollama_model_contents",
+        "digest": "4727f82992011f36b5b6dbd794f1b63432f3b6e5383cb792de7351efe4e86532",
+        "source": "ollama /api/tags",
+        "observed_at": "2026-12-16"
+      }
     }
   },
   "constraints": {
@@ -2151,6 +2397,7 @@
       "code.local",
       "vision.default",
       "write.default",
+      "write.human.local",
       "chat.uncensored"
     ],
     "direct_model_exception_required_fields": [

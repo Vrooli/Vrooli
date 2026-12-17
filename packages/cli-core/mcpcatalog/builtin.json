@@ -2,6 +2,17 @@
   "schema_version": 1,
   "servers": [
     {
+      "id": "vrooli-hub",
+      "name": "Vrooli Integration Hub",
+      "description": "Search, prepare and call reviewed public MCP tools through a shared local stdio server. Public inputs only.",
+      "transport": "stdio",
+      "command": "integration-hub",
+      "args": ["mcp", "hub", "--public-digest", "c73bee45c6d7b8e578e97ec9e3fe6f8e37299c984a09d169650125f78f520abc"],
+      "enabled": true,
+      "expected_tools": ["hub_find", "hub_prepare", "hub_call"],
+      "adapters": ["claude", "codex"]
+    },
+    {
       "id": "gsc",
       "description": "Google Search Console reporting for approved SEO properties",
       "transport": "stdio",
@@ -75,6 +86,79 @@
       "expected_tools": []
     },
     {
+      "id": "firecrawl-oauth",
+      "description": "Firecrawl account tools using shared browser authorization and account credits",
+      "transport": "stdio",
+      "command": "integration-hub",
+      "args": ["mcp", "bridge", "firecrawl-oauth", "https://mcp.firecrawl.dev/v2/mcp-oauth", "https://www.firecrawl.dev/api/oauth/authorize"],
+      "enabled": true,
+      "auth": {
+        "required": true,
+        "method": "oauth",
+        "managed_by": "mcp-remote",
+        "next_step": "integration-hub mcp login firecrawl-oauth"
+      },
+      "adapters": ["claude", "codex"],
+      "agent_tools": [
+        "firecrawl_developer_search",
+        "firecrawl_gov_search",
+        "firecrawl_map",
+        "firecrawl_parse",
+        "firecrawl_research_inspect_paper",
+        "firecrawl_research_read_paper",
+        "firecrawl_research_related_papers",
+        "firecrawl_research_search_papers",
+        "firecrawl_scrape",
+        "firecrawl_search"
+      ],
+      "expected_tools": [
+        "alexandria_library_read",
+        "alexandria_library_search",
+        "firecrawl_agent",
+        "firecrawl_agent_activity",
+        "firecrawl_agent_status",
+        "firecrawl_check_crawl_status",
+        "firecrawl_crawl",
+        "firecrawl_credit_usage",
+        "firecrawl_developer_search",
+        "firecrawl_feedback",
+        "firecrawl_gov_search",
+        "firecrawl_interact",
+        "firecrawl_interact_stop",
+        "firecrawl_job_cancel",
+        "firecrawl_job_create",
+        "firecrawl_job_export",
+        "firecrawl_job_run",
+        "firecrawl_job_status",
+        "firecrawl_map",
+        "firecrawl_monitor_check",
+        "firecrawl_monitor_checks",
+        "firecrawl_monitor_create",
+        "firecrawl_monitor_delete",
+        "firecrawl_monitor_get",
+        "firecrawl_monitor_list",
+        "firecrawl_monitor_run",
+        "firecrawl_monitor_update",
+        "firecrawl_parse",
+        "firecrawl_provider_directory",
+        "firecrawl_recommended_providers",
+        "firecrawl_research_inspect_paper",
+        "firecrawl_research_lookup_protein",
+        "firecrawl_research_read_paper",
+        "firecrawl_research_related_papers",
+        "firecrawl_research_search_papers",
+        "firecrawl_save_skill",
+        "firecrawl_scrape",
+        "firecrawl_search",
+        "firecrawl_search_feedback",
+        "firecrawl_usage_dashboard",
+        "jobs_search",
+        "people_company_enrich",
+        "people_company_search",
+        "shopping_search"
+      ]
+    },
+    {
       "id": "firecrawl",
       "description": "Firecrawl keyless search, web scraping and parsing",
       "transport": "http",
@@ -122,6 +206,125 @@
         "microsoft_code_sample_search",
         "microsoft_docs_fetch",
         "microsoft_docs_search"
+      ]
+    },
+    {
+      "id": "grep-app",
+      "description": "Search code examples across public GitHub repositories",
+      "source_name": "Vercel Grep",
+      "source_url": "https://vercel.com/blog/grep-a-million-github-repositories-via-mcp",
+      "transport": "http",
+      "url": "https://mcp.grep.app",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "searchGitHub"
+      ]
+    },
+    {
+      "id": "cloudflare-docs",
+      "description": "Cloudflare platform documentation and migration guidance",
+      "source_name": "Cloudflare",
+      "source_url": "https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/",
+      "transport": "http",
+      "url": "https://docs.mcp.cloudflare.com/mcp",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "search_cloudflare_documentation",
+        "migrate_pages_to_workers_guide"
+      ]
+    },
+    {
+      "id": "huggingface-hub",
+      "description": "Inspect public machine learning models, datasets and Spaces",
+      "source_name": "Hugging Face",
+      "source_url": "https://huggingface.co/changelog/hf-mcp-server",
+      "transport": "http",
+      "url": "https://huggingface.co/mcp",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "hub_repo_details"
+      ],
+      "excluded_tools": [
+        "hf_fs",
+        "hf_whoami"
+      ]
+    },
+    {
+      "id": "langchain-docs",
+      "description": "LangChain documentation and API reference",
+      "source_name": "LangChain",
+      "source_url": "https://docs.langchain.com/",
+      "transport": "http",
+      "url": "https://docs.langchain.com/mcp",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "search_docs_by_lang_chain"
+      ],
+      "excluded_tools": [
+        "query_docs_filesystem_docs_by_lang_chain",
+        "submit_feedback"
+      ]
+    },
+    {
+      "id": "firecrawl-docs",
+      "description": "Firecrawl documentation and API reference",
+      "source_name": "Firecrawl",
+      "source_url": "https://docs.firecrawl.dev/",
+      "transport": "http",
+      "url": "https://docs.firecrawl.dev/mcp",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "search_firecrawl_docs"
+      ],
+      "excluded_tools": [
+        "query_docs_filesystem_firecrawl_docs",
+        "submit_feedback"
+      ]
+    },
+    {
+      "id": "tavily-docs",
+      "description": "Tavily documentation and API reference",
+      "source_name": "Tavily",
+      "source_url": "https://docs.tavily.com/",
+      "transport": "http",
+      "url": "https://docs.tavily.com/mcp",
+      "enabled": true,
+      "allow_public_calls": true,
+      "adapters": [
+        "claude",
+        "codex"
+      ],
+      "expected_tools": [
+        "search_tavily_docs"
+      ],
+      "excluded_tools": [
+        "query_docs_filesystem_tavily_docs",
+        "submit_feedback"
       ]
     },
     {

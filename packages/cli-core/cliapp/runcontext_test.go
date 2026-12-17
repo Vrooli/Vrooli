@@ -173,3 +173,17 @@ func TestRunContextRepeatedRequiresRepeatedSchema(t *testing.T) {
 	})
 	_ = ctx.Positionals("id")
 }
+
+func TestDefaultValueDoesNotCountAsExplicitInput(t *testing.T) {
+	schema := ArgSchema{Flags: []Flag{{Name: "window", Default: "5m"}}}
+	for _, args := range [][]string{nil, {"--window", "5m"}, {"--window=5m"}} {
+		ctx, err := NewTestRunContextFromArgs(schema, args, nil, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		values := ctx.FlagValues("window")
+		if ctx.FlagProvided("window") != (len(args) > 0) || ctx.Flag("window") != "5m" || len(values) != 1 || values[0] != "5m" {
+			t.Fatalf("args %v: provided=%v, values=%v", args, ctx.FlagProvided("window"), values)
+		}
+	}
+}

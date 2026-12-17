@@ -193,7 +193,11 @@ declared in the contract and sets `default_agent: local`:
   verify-tool-result rules;
 - only `read`, `write`, `edit`, `shell`, `glob`, and `grep` (web, subagent,
   question, skill, execute, and image generation are off);
-- bounded steps so a small model cannot retry forever.
+- no fixed step limit, so ordinary work can continue until the agent finishes.
+
+OpenCode agent step limits are opt-in. Do not add a default limit when selecting
+a model or launching a session; an explicit limit stops tool use before the work
+is necessarily complete.
 
 Because the profile is contract data, `resource-opencode harness conformance`
 can distinguish a declared projection from a hand-written patch. Selecting a
@@ -367,7 +371,7 @@ than misrouted. See `scenarios/web-console/docs/guides/CONVERSATION_TRACKING.md`
 
 ## Model catalog operations
 
-`resource-opencode models list --json` reads the runner's current model listing without a completion call. `resource-opencode models resolve --model <id> --json` returns the resource-owned canonical pricing identity. Run `resource-opencode policy validate --against-live --json` after a retarget. Record the provider slug and observation date, keep fallbacks no more expensive than their primary where evidence permits, and review catalog changes explicitly within the 14-day staleness budget.
+`resource-opencode models list --json` reads the runner's current model listing without a completion call. `resource-opencode models resolve --model <id> --json` returns the resource-owned canonical pricing identity. Run `resource-opencode policy validate --against-live --json` after a retarget. Record the provider slug and observation date, keep fallbacks no more expensive than their primary where evidence permits, and review catalog changes explicitly. This hand-curated catalog declares a 365-day staleness budget because no local evidence reader refreshes it automatically.
 
 ## References
 

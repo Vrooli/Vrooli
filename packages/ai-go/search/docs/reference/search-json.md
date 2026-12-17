@@ -222,7 +222,10 @@ One labelled corpus per provider, in **one canonical rank-centric shape** that i
   `scenario:<id>` and `path:<prefix>` are passed through `GradeSuite` to the
   shared `SearchQuery.Scope`. Provider endpoints that want search-hub eval runs
   to honor scope declare `{{scope_kind}}` / `{{scope_value}}` placeholders in
-  their `body_template`.
+  their `body_template`. Search Hub also accepts one `{{scenario_scope}}`
+  placeholder for a required single-scenario catalog, or
+  `{{scenario_scope:default-slug}}` when a named fallback catalog is valid
+  for omitted and global scope. Both reject path scopes.
 - **Review state is explicit.** Empty/`reviewed` cases count in the acceptance
   denominator; `candidate` cases are excluded until `search-hub evals promote`
   writes the reviewed state back to the provider's `search.json`.

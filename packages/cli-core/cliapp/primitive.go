@@ -69,7 +69,7 @@ func ProtoList[Resp proto.Message](
 	call func(ctx OperationContext) (Resp, error),
 	report func(ctx OperationContext, resp Resp) ListReport,
 ) PrimitiveHandler {
-	return protoListWithJSONOptions(call, report, protoJSONOptions)
+	return protoList(call, report, protoJSONOptions, "", nil)
 }
 
 // ProtoListWithConnectJSONFlag adds an opt-in JSON spelling for consumers
@@ -87,18 +87,7 @@ func ProtoListWithConnectJSONFlag[Resp proto.Message](
 	report func(ctx OperationContext, resp Resp) ListReport,
 	flagName string,
 ) PrimitiveHandler {
-	connectJSONOptions := protojson.MarshalOptions{Multiline: true, Indent: "  "}
-	return PrimitiveHandler{primitive: PrimitiveProtoList, Run: func(ctx RunContext) error {
-		resp, err := call(ctx)
-		if err != nil {
-			return err
-		}
-		options := protoJSONOptions
-		if ctx.BoolFlag(flagName) {
-			options = connectJSONOptions
-		}
-		return RenderProtoListWithJSONOptions(ctx, resp, report(ctx, resp), options)
-	}}
+	return protoList(call, report, protoJSONOptions, flagName, nil)
 }
 
 // ProtoListEmitUnpopulatedJSON is ProtoList with explicit zero-valued proto
@@ -115,21 +104,7 @@ func ProtoListEmitUnpopulatedJSON[Resp proto.Message](
 		Indent:          "  ",
 		EmitUnpopulated: true,
 	}
-	return protoListWithJSONOptions(call, report, options)
-}
-
-func protoListWithJSONOptions[Resp proto.Message](
-	call func(ctx OperationContext) (Resp, error),
-	report func(ctx OperationContext, resp Resp) ListReport,
-	options protojson.MarshalOptions,
-) PrimitiveHandler {
-	return PrimitiveHandler{primitive: PrimitiveProtoList, Run: func(ctx RunContext) error {
-		resp, err := call(ctx)
-		if err != nil {
-			return err
-		}
-		return RenderProtoListWithJSONOptions(ctx, resp, report(ctx, resp), options)
-	}}
+	return protoList(call, report, options, "", nil)
 }
 
 // ProtoListOutcome is ProtoList plus an outcome mapper for commands whose exit
@@ -147,19 +122,36 @@ func ProtoListOutcome[Resp proto.Message](
 	report func(ctx OperationContext, resp Resp) ListReport,
 	outcome func(resp Resp) error,
 ) PrimitiveHandler {
+	return protoList(call, report, protoJSONOptions, "", outcome)
+}
+
+// All list policies run the operation once. Build human evidence only for
+// human output, and evaluate any outcome after a successful write.
+func protoList[Resp proto.Message](
+	call func(OperationContext) (Resp, error),
+	report func(OperationContext, Resp) ListReport,
+	options protojson.MarshalOptions,
+	connectFlag string,
+	outcome func(Resp) error,
+) PrimitiveHandler {
 	return PrimitiveHandler{primitive: PrimitiveProtoList, Run: func(ctx RunContext) error {
 		resp, err := call(ctx)
 		if err != nil {
 			return err
 		}
-		return renderThenOutcome(func() error {
-			return RenderProtoList(ctx, resp, report(ctx, resp))
-		}, func() error {
-			if outcome == nil {
-				return nil
+		if ctx.JSON() {
+			opts := options
+			if connectFlag != "" && ctx.BoolFlag(connectFlag) {
+				opts.UseProtoNames = false
 			}
-			return outcome(resp)
-		})
+			err = printProtoJSONWithOptions(ctx.Stdout(), resp, opts)
+		} else {
+			err = ctx.RenderList(report(ctx, resp))
+		}
+		if err != nil || outcome == nil {
+			return err
+		}
+		return outcome(resp)
 	}}
 }
 

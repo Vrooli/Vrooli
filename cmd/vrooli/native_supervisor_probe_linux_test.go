@@ -49,6 +49,17 @@ func TestNativeSupervisorCurrentHostSourceIndependentBootstrapProbe(t *testing.T
 	env := []string{"HOME=" + home, "PATH=/usr/local/bin:/usr/bin:/bin", "VROOLI_SOURCE_ROOT=" + missingSource, "VROOLI_ROOT=" + missingSource, "VROOLI_RUNTIME_SUPERVISOR=on", "VROOLI_RUNTIME_SUPERVISOR_RENEW_INTERVAL=200ms"}
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
+	// Reproduce the coordinator's read-only metadata probe before startup.
+	probeHome := t.TempDir()
+	probe := exec.CommandContext(ctx, frozen, "--native-supervisor-definition", home, missingSource, frozen, filepath.Join(home, ".vrooli", "logs", "runtime-supervisor.log"))
+	probe.Dir = probeHome
+	probe.Env = []string{"HOME=" + probeHome, "PATH=/usr/local/bin:/usr/bin:/bin", "VROOLI_SOURCE_ROOT=" + missingSource, "VROOLI_ROOT=" + missingSource}
+	if data, err := probe.CombinedOutput(); err != nil || !json.Valid(data) {
+		t.Fatalf("isolated definition probe: %v, %s", err, data)
+	}
+	if entries, err := os.ReadDir(probeHome); err != nil || len(entries) != 0 {
+		t.Fatalf("definition probe touched runtime state: %v, %v", entries, err)
+	}
 	query := exec.CommandContext(ctx, frozen, "version", "--json")
 	query.Dir = home
 	query.Env = env

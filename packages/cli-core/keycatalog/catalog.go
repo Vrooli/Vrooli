@@ -2,7 +2,42 @@
 // Scopes describe binding intent. They do not prove upstream permissions.
 package keycatalog
 
+// Only explicit setup destinations can be opened or sent in a login notification.
+// General provider URLs and externally indexed directory entries are never promoted.
+var keyPages = map[string]string{
+	"exa":          "https://dashboard.exa.ai/api-keys",
+	"tavily":       "https://app.tavily.com/home",
+	"serpapi":      "https://serpapi.com/manage-api-key",
+	"anthropic":    "https://platform.claude.com/keys/api-keys",
+	"mistral":      "https://console.mistral.ai/api-keys",
+	"cohere":       "https://dashboard.cohere.com/api-keys",
+	"voyage":       "https://dashboard.voyageai.com/api-keys",
+	"replicate":    "https://replicate.com/account/api-tokens",
+	"elevenlabs":   "https://elevenlabs.io/app/developers/api-keys",
+	"stripe":       "https://dashboard.stripe.com/apikeys",
+	"huggingface":  "https://huggingface.co/settings/tokens",
+	"deepseek":     "https://platform.deepseek.com/api_keys",
+	"vercel":       "https://vercel.com/account/tokens",
+	"supabase":     "https://supabase.com/dashboard/account/tokens",
+	"cloudflare":   "https://dash.cloudflare.com/profile/api-tokens",
+	"linear":       "https://linear.app/settings/account/security",
+	"notion":       "https://www.notion.so/my-integrations",
+	"resend":       "https://resend.com/api-keys",
+	"brave-search": "https://api-dashboard.search.brave.com/app/keys",
+	"unsplash":     "https://unsplash.com/oauth/applications",
+	"gitlab":       "https://gitlab.com/-/user_settings/personal_access_tokens",
+	"sentry":       "https://sentry.io/settings/account/api/auth-tokens/",
+	"firecrawl":    "https://www.firecrawl.dev/app/api-keys",
+	"openrouter":   "https://openrouter.ai/settings/keys",
+	"groq":         "https://console.groq.com/keys",
+	"openai":       "https://platform.openai.com/api-keys",
+	"gemini":       "https://aistudio.google.com/apikey",
+	"github":       "https://github.com/settings/personal-access-tokens/new",
+	"jina":         "https://jina.ai/api-dashboard/key-manager",
+}
+
 type Connector struct {
+	KeyPage           string `json:"key_page,omitempty"`
 	ID                string `json:"id"`
 	Name              string `json:"name"`
 	Scope             string `json:"scope"`
@@ -16,7 +51,7 @@ type Connector struct {
 // All returns a fresh list. External discovery sources cannot register keys.
 func All() []Connector {
 	entry := func(id, name, scope, purpose, url string) Connector {
-		connector := Connector{ID: id, Name: name, Scope: scope, Purpose: purpose, URL: url}
+		connector := Connector{KeyPage: keyPages[id], ID: id, Name: name, Scope: scope, Purpose: purpose, URL: url}
 		if check, ok := CheckFor(id); ok {
 			connector.ProviderCheck = check.URL
 			connector.ProviderCheckDocs = check.DocsURL
@@ -31,13 +66,19 @@ func All() []Connector {
 			case "jina":
 				connector.ProviderCheckNote = "The public model-list endpoint does not verify credentials."
 			case "semantic-scholar":
-				connector.ProviderCheckNote = "The API key is optional and has no credential metadata endpoint; verification would run a paper query."
+				connector.ProviderCheckNote = "No account metadata endpoint is documented; verification would send a paper search and consume rate limit."
 			case "posthog":
 				connector.ProviderCheckNote = "The API host varies by region; this connection does not store its region."
 			case "resend":
 				connector.ProviderCheckNote = "Restricted sending-only keys prevent a generic metadata check."
 			case "serpapi":
 				connector.ProviderCheckNote = "The account check requires a query-string key, which the Hub does not send."
+			case "pexels":
+				connector.ProviderCheckNote = "Verification requires a curated-photo read; no separate credential metadata endpoint is documented."
+			case "unsplash":
+				connector.ProviderCheckNote = "Verification requires a photo-list read; no separate credential metadata endpoint is documented."
+			case "voyage":
+				connector.ProviderCheckNote = "Verification requires a file-list read; no account metadata endpoint is documented."
 			}
 		}
 		return connector

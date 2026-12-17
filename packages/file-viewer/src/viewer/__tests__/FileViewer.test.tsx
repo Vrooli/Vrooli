@@ -104,11 +104,15 @@ describe("source capabilities", () => {
     const manifest = createManifestPreviewSource({ scope: "ask:1", files, fetch: fetchText("x") });
     const first = await openFile(manifest, "notes.ts");
     await screen.findByTestId("file-preview-path");
+    fireEvent.click(screen.getByTestId("file-preview-path-search-toggle"));
     expect(screen.queryByTestId("file-preview-open-folder")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("file-preview-path-close"));
     first.unmount();
 
     await openFile({ ...manifest, capabilities: { ...NO_CAPABILITIES, parentFolders: true } }, "notes.ts");
-    expect(await screen.findByTestId("file-preview-open-folder")).toBeInTheDocument();
+    await screen.findByTestId("file-preview-path");
+    fireEvent.click(screen.getByTestId("file-preview-path-search-toggle"));
+    expect(screen.getByTestId("file-preview-open-folder")).toBeInTheDocument();
   });
 
   it("shows image thumbnails in a folder only when the source can make them", async () => {

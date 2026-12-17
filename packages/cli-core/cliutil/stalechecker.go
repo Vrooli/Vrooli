@@ -233,18 +233,10 @@ func (c *StaleChecker) autoRebuild(spec FreshnessSpec) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	// Reserve stdout for the owner-selected snapshot. Neither the source
-	// sampled before admission nor a mutable sidecar identifies that snapshot.
-	var receipt bytes.Buffer
-	cmd.Args = append(cmd.Args, "receipt-v1")
-	cmd.Stdout = &receipt
-	cmd.Stderr = os.Stderr
-
-	if err := c.commandRunner()(cmd); err != nil {
+	digest, err := c.runRefresh(cmd, executable)
+	if err != nil {
 		return false, fmt.Errorf("%s CLI refresh was not admitted or did not complete; retry when available: %w", c.appLabel(), err)
 	}
-
-	digest := strings.TrimSpace(receipt.String())
 	if !validRefreshDigest(digest) {
 		return false, fmt.Errorf("%s CLI refresh returned an invalid receipt; command was not run", c.appLabel())
 	}
@@ -252,6 +244,63 @@ func (c *StaleChecker) autoRebuild(spec FreshnessSpec) (bool, error) {
 		return false, fmt.Errorf("restart refreshed %s CLI: %w", c.appLabel(), err)
 	}
 	return true, nil
+}
+
+func (c *StaleChecker) runRefresh(cmd *exec.Cmd, executable string) (string, error) {
+	// Reserve stdout for the owner-selected snapshot. Neither the source
+	// sampled before admission nor a mutable sidecar identifies that snapshot.
+	var receipt, diagnostics bytes.Buffer
+	cmd.Args = append(cmd.Args, "receipt-v1")
+	cmd.Stdout = &receipt
+	cmd.Stderr = &diagnostics
+
+	err := c.commandRunner()(cmd)
+	digest := strings.TrimSpace(receipt.String())
+	if err != nil && receipt.Len() == 0 && legacyRefreshUsage(diagnostics.String()) {
+		return c.legacyRefresh(cmd, executable)
+	}
+	_, _ = diagnostics.WriteTo(os.Stderr)
+	return digest, err
+}
+
+// Only the pre-receipt parser's exact rejection proves that no refresh
+// started. Never retry admission failures, installation errors or bad receipts.
+func legacyRefreshUsage(diagnostic string) bool {
+	const usage = "cli-refresh requires kind, name, and running executable"
+	switch strings.TrimSpace(diagnostic) {
+	case usage, "Runtime error: " + usage:
+		return true
+	}
+	return false
+}
+
+func (c *StaleChecker) legacyRefresh(request *exec.Cmd, executable string) (string, error) {
+	cmd := exec.Command(request.Path, request.Args[1:len(request.Args)-1]...)
+	cmd.Dir, cmd.Env = request.Dir, request.Env
+	cmd.Stderr = os.Stderr
+	if err := c.commandRunner()(cmd); err != nil {
+		return "", err
+	}
+	// A legacy owner emits no receipt. Bind the installer's source digest
+	// to the actual published bytes, then let the child verify its embedded
+	// fingerprint as usual in case another publication races the launch.
+	manifest, ok, err := ReadFreshnessManifest(FreshnessManifestPath(executable))
+	if err != nil {
+		return "", err
+	}
+	if !ok || manifest.Version != freshnessManifestVersion || manifest.CheckType != "cli" ||
+		len(manifest.KeyInputs) != 0 || !validRefreshDigest(manifest.Digest) ||
+		!validRefreshDigest(manifest.ImageSHA256) {
+		return "", fmt.Errorf("legacy refresh lacks a verifiable installation manifest; update vrooli")
+	}
+	image, err := ImageSHA256(executable)
+	if err != nil {
+		return "", err
+	}
+	if image != manifest.ImageSHA256 {
+		return "", fmt.Errorf("legacy refresh executable does not match its installation manifest")
+	}
+	return manifest.Digest, nil
 }
 
 func (c *StaleChecker) controlPlaneBinary() (string, error) {

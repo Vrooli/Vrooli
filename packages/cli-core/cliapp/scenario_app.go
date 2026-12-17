@@ -77,17 +77,19 @@ type ScenarioOptions struct {
 	APIBaseKeys           []string
 	TokenEnvVars          []string
 	Preflight             func(cmd Command, global GlobalOptions, app *ScenarioApp) error
-	UnknownCommandHint    func(args []string) string
-	BuildFingerprint      string
-	BuildTimestamp        string
-	BuildSourceRoot       string
-	SourceContextPath     string
-	ManifestSourcePath    string
-	FreshnessInputs       []string
-	HTTPClientOptions     cliutil.HTTPClientOptions
-	HTTPTimeoutEnvVars    []string
-	DefaultHTTPTimeout    time.Duration
-	AllowAnonymous        bool
+	// APIRecoveryHint optionally adds a command-specific next step when API discovery or transport fails.
+	APIRecoveryHint    func(command string) string
+	UnknownCommandHint func(args []string) string
+	BuildFingerprint   string
+	BuildTimestamp     string
+	BuildSourceRoot    string
+	SourceContextPath  string
+	ManifestSourcePath string
+	FreshnessInputs    []string
+	HTTPClientOptions  cliutil.HTTPClientOptions
+	HTTPTimeoutEnvVars []string
+	DefaultHTTPTimeout time.Duration
+	AllowAnonymous     bool
 	// HealthFetcher, when non-nil, replaces the built-in REST health probe
 	// used by the standard `status` command and `ensureAPIReachable`
 	// preflight. It must return a JSON body matching the legacy health
@@ -120,6 +122,7 @@ type StandardScenarioOptions struct {
 	ColorEnabled            *bool
 	OnColor                 func(enabled bool)
 	Preflight               func(cmd Command, global GlobalOptions, app *ScenarioApp) error
+	APIRecoveryHint         func(command string) string
 	UnknownCommandHint      func(args []string) string
 	BuildFingerprint        string
 	BuildTimestamp          string
@@ -260,6 +263,7 @@ func NewStandardScenarioApp(opts StandardScenarioOptions) (*ScenarioApp, error) 
 		StartHere:             opts.StartHere,
 		TokenEnvVars:          env.TokenEnvVars,
 		Preflight:             opts.Preflight,
+		APIRecoveryHint:       opts.APIRecoveryHint,
 		UnknownCommandHint:    opts.UnknownCommandHint,
 		BuildFingerprint:      opts.BuildFingerprint,
 		BuildTimestamp:        opts.BuildTimestamp,
@@ -775,6 +779,11 @@ func (a *ScenarioApp) apiRecoveryError(commandName string, ctx apiRecoveryContex
 		MissingAPIBase:    ctx.MissingAPIBase,
 		RuntimeStatus:     ctx.RuntimeStatus,
 	})
+	if hint := a.options.APIRecoveryHint; hint != nil {
+		if text := strings.TrimSpace(hint(commandName)); text != "" {
+			report.NextSteps = append(report.NextSteps, text)
+		}
+	}
 	rendered, err := RenderOperationalReportString(report)
 	if err != nil {
 		return fmt.Errorf("render API recovery report: %w", err)

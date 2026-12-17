@@ -25,10 +25,11 @@ type DKIMRequirement struct {
 }
 
 type ProviderRequirement struct {
-	Name         string
-	SPFMechanism string
-	SPFHost      string
-	DKIM         []DKIMRequirement
+	Name              string
+	SPFMechanism      string
+	SPFHost           string
+	DKIM              []DKIMRequirement
+	RequireSenderAuth bool // Require both SPF and configured DKIM selectors for delivery routes.
 }
 
 type Status string
@@ -77,7 +78,7 @@ func (s *Service) Verify(ctx context.Context, domain string, requirements []Prov
 	domain = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(domain)), ".")
 	key := domain + "|"
 	for _, req := range requirements {
-		key += req.Name + ":" + req.SPFMechanism + ":" + req.SPFHost + ";"
+		key += req.Name + ":" + req.SPFMechanism + ":" + req.SPFHost + ":" + strconv.FormatBool(req.RequireSenderAuth) + ";"
 		for _, d := range req.DKIM {
 			key += d.Selector + ":" + d.Type + ":" + d.Expected + ","
 		}
@@ -91,12 +92,15 @@ func (s *Service) Verify(ctx context.Context, domain string, requirements []Prov
 	s.mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	spf, cost := s.verifySPF(ctx, domain, "", "")
+	spf, cost := s.verifySPF(ctx, domain)
 	report := Report{Domain: domain, CheckedAt: now, DMARC: s.verifyDMARC(ctx, domain)}
 	for _, req := range requirements {
 		v := spf
 		v.Provider = req.Name
 		v.Cost = cost
+		if req.RequireSenderAuth && (req.SPFMechanism == "" || len(req.DKIM) == 0) {
+			v.Status, v.Detail, v.Record = Fail, "provider requires an SPF mechanism and provisioned DKIM selectors", "provider DNS requirements"
+		}
 		if v.Status == Pass && req.SPFMechanism != "" && !containsMechanism(spf.Detail, req.SPFMechanism) {
 			v.Status, v.Detail, v.Record = Fail, "SPF does not authorize the required provider mechanism", "TXT "+domain+" = v=spf1 "+req.SPFMechanism+" ..."
 		}
@@ -117,7 +121,7 @@ func (s *Service) Verify(ctx context.Context, domain string, requirements []Prov
 	return report
 }
 
-func (s *Service) verifySPF(ctx context.Context, domain, _, _ string) (Verdict, int) {
+func (s *Service) verifySPF(ctx context.Context, domain string) (Verdict, int) {
 	if s.resolver == nil {
 		return Verdict{Status: Fail, Detail: "DNS resolver unavailable"}, 0
 	}
@@ -125,58 +129,84 @@ func (s *Service) verifySPF(ctx context.Context, domain, _, _ string) (Verdict, 
 	if err != nil {
 		return Verdict{Status: Fail, Detail: "SPF record lookup failed: " + err.Error(), Record: "TXT " + domain + " = v=spf1 ..."}, 0
 	}
-	var spf []string
-	for _, record := range records {
-		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(record)), "v=spf1") {
-			spf = append(spf, record)
-		}
-	}
-	if len(spf) != 1 {
-		return Verdict{Status: Fail, Detail: fmt.Sprintf("expected exactly one SPF record, found %d", len(spf)), Record: "TXT " + domain + " = v=spf1 ..."}, 0
-	}
-	cost, err := s.spfCost(ctx, spf[0], map[string]bool{domain: true})
+	spf, err := singleSPF(records)
 	if err != nil {
-		return Verdict{Status: Fail, Detail: err.Error(), Record: "TXT " + domain + " = " + spf[0]}, cost
+		return Verdict{Status: Fail, Detail: err.Error(), Record: "TXT " + domain + " = v=spf1 ..."}, 0
 	}
-	if cost > 10 {
-		return Verdict{Status: Fail, Detail: "SPF lookup cost exceeds 10 (cost " + strconv.Itoa(cost) + ")", Record: "TXT " + domain + " = " + spf[0]}, cost
+	cost, err := s.spfCost(ctx, spf, map[string]bool{domain: true}, 0)
+	v := Verdict{Status: Pass, Detail: spf, Record: "TXT " + domain + " = " + spf}
+	if err != nil {
+		v.Status, v.Detail = Fail, err.Error()
 	}
-	return Verdict{Status: Pass, Detail: spf[0], Record: "TXT " + domain + " = " + spf[0]}, cost
+	return v, cost
 }
 
-func (s *Service) spfCost(ctx context.Context, record string, seen map[string]bool) (int, error) {
-	cost := 0
-	for _, mechanism := range strings.Fields(record)[1:] {
-		name := strings.TrimPrefix(strings.TrimPrefix(mechanism, "-"), "~")
-		name = strings.TrimPrefix(strings.TrimPrefix(name, "+"), "?")
-		if !strings.HasPrefix(name, "include:") && !strings.HasPrefix(name, "redirect=") {
+func singleSPF(records []string) (string, error) {
+	var spf string
+	count := 0
+	for _, record := range records {
+		fields := strings.Fields(record)
+		if len(fields) > 0 && strings.EqualFold(fields[0], "v=spf1") {
+			spf = record
+			count++
+		}
+	}
+	if count != 1 {
+		return "", fmt.Errorf("expected exactly one SPF record, found %d", count)
+	}
+	return spf, nil
+}
+
+// Track the current recursion path separately from the cumulative lookup budget.
+func (s *Service) spfCost(ctx context.Context, record string, path map[string]bool, cost int) (int, error) {
+	for _, term := range strings.Fields(record)[1:] {
+		name := strings.TrimLeft(strings.ToLower(term), "+-~?")
+		kind, _, _ := strings.Cut(name, ":")
+		kind, _, _ = strings.Cut(kind, "/")
+		kind, _, _ = strings.Cut(kind, "=")
+		switch kind {
+		case "a", "mx", "ptr", "exists", "include", "redirect":
+			cost++
+			if cost > 10 {
+				return cost, fmt.Errorf("SPF lookup cost exceeds 10 (cost %d)", cost)
+			}
+		default:
 			continue
 		}
-		cost++
-		host := strings.TrimPrefix(strings.TrimPrefix(name, "include:"), "redirect=")
-		if seen[host] {
+		host, include := strings.CutPrefix(name, "include:")
+		if !include {
+			var redirect bool
+			host, redirect = strings.CutPrefix(name, "redirect=")
+			if !redirect {
+				continue
+			}
+		}
+		host = strings.TrimSuffix(host, ".")
+		if path[host] {
 			return cost, fmt.Errorf("SPF include loop at %s", host)
 		}
-		seen[host] = true
 		records, err := s.resolver.LookupTXT(ctx, host)
 		if err != nil {
 			return cost, fmt.Errorf("SPF include %s lookup failed: %w", host, err)
 		}
-		for _, nested := range records {
-			if strings.HasPrefix(strings.ToLower(strings.TrimSpace(nested)), "v=spf1") {
-				nestedCost, err := s.spfCost(ctx, nested, seen)
-				cost += nestedCost
-				if err != nil {
-					return cost, err
-				}
-				break
-			}
+		nested, err := singleSPF(records)
+		if err != nil {
+			return cost, fmt.Errorf("SPF include %s: %w", host, err)
+		}
+		path[host] = true
+		cost, err = s.spfCost(ctx, nested, path, cost)
+		delete(path, host)
+		if err != nil {
+			return cost, err
 		}
 	}
 	return cost, nil
 }
 
 func (s *Service) verifyDKIM(ctx context.Context, domain string, req DKIMRequirement) Verdict {
+	if strings.TrimSpace(req.Selector) == "" {
+		return Verdict{Status: Fail, Detail: "DKIM selector is missing", Record: "provider DKIM selector"}
+	}
 	host := req.Selector + "._domainkey." + domain
 	if s.resolver == nil {
 		return Verdict{Status: Fail, Detail: "DNS resolver unavailable", Record: "TXT " + host + " = " + req.Expected}
@@ -187,15 +217,15 @@ func (s *Service) verifyDKIM(ctx context.Context, domain string, req DKIMRequire
 		if err != nil {
 			return Verdict{Status: Fail, Detail: "DKIM TXT lookup failed", Record: "TXT " + host + " = " + req.Expected}
 		}
-		for _, record := range records {
-			if req.Expected == "" || strings.Contains(strings.ToLower(record), strings.ToLower(req.Expected)) {
-				return Verdict{Status: Pass, Detail: "DKIM TXT selector is published"}
-			}
+		if len(records) == 1 && matchesDKIMKey(records[0], req.Expected) {
+			return Verdict{Status: Pass, Detail: "DKIM TXT selector is published"}
 		}
 		return Verdict{Status: Fail, Detail: "DKIM TXT selector is missing or belongs to another provider", Record: "TXT " + host + " = " + req.Expected}
 	case "CNAME":
 		value, err := s.resolver.LookupCNAME(ctx, host)
-		if err == nil && (req.Expected == "" || strings.Contains(strings.ToLower(value), strings.ToLower(req.Expected))) {
+		target := strings.TrimSuffix(strings.ToLower(value), ".")
+		suffix := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(req.Expected)), ".")
+		if err == nil && suffix != "" && target != strings.ToLower(host) && (target == suffix || strings.HasSuffix(target, "."+suffix)) {
 			return Verdict{Status: Pass, Detail: "DKIM CNAME selector is published"}
 		}
 		return Verdict{Status: Fail, Detail: "DKIM CNAME selector is missing or belongs to another provider", Record: "CNAME " + host + " = " + req.Expected}
@@ -227,7 +257,40 @@ func (s *Service) verifyDMARC(ctx context.Context, domain string) Verdict {
 }
 
 func containsMechanism(spf, mechanism string) bool {
-	return strings.Contains(strings.ToLower(spf), strings.ToLower(mechanism))
+	for _, term := range strings.Fields(spf)[1:] {
+		if strings.EqualFold(strings.TrimLeft(term, "+-~?"), "all") {
+			return false
+		}
+		if strings.EqualFold(strings.TrimPrefix(term, "+"), strings.TrimPrefix(mechanism, "+")) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchesDKIMKey(record, expected string) bool {
+	var key string
+	for _, field := range strings.Split(record, ";") {
+		name, value, ok := strings.Cut(field, "=")
+		if !ok {
+			continue
+		}
+		switch strings.TrimSpace(name) {
+		case "v":
+			if strings.TrimSpace(value) != "DKIM1" {
+				return false
+			}
+		case "p":
+			if key != "" {
+				return false
+			}
+			key = strings.Join(strings.Fields(value), "")
+			if key == "" {
+				return false
+			}
+		}
+	}
+	return key != "" && (expected == "" || key == expected || record == expected)
 }
 
 // NetResolver adapts net.Resolver to the verifier seam.

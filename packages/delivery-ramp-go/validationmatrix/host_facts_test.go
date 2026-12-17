@@ -198,3 +198,15 @@ type refusingDispatcher struct{}
 func (refusingDispatcher) DispatchJob(context.Context, *connect.Request[dispatchv1.DispatchJobRequest]) (*connect.Response[dispatchv1.DispatchJobResponse], error) {
 	return nil, errors.New("verb not allowlisted")
 }
+
+func TestIOSRequiresIOSRuntime(t *testing.T) {
+	for _, tc := range []struct {
+		runtimes string
+		ready    bool
+	}{{"iOS unavailable", false}, {"iOS 18beta", false}, {"tvOS 26.0,watchOS 26.0", false}, {"tvOS 26.0,iOS 18.0", true}} {
+		class, _ := classifyApple(darwinFacts("26.1", tc.runtimes))
+		if (class.Missing == "") != tc.ready {
+			t.Fatalf("%s: %+v", tc.runtimes, class)
+		}
+	}
+}

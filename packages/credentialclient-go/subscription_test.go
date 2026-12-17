@@ -157,3 +157,33 @@ func TestConsumerSessionResolverSerializesSingleUseRefreshes(t *testing.T) {
 		t.Fatalf("refresh calls = %d, want one serialized refresh", calls)
 	}
 }
+
+func TestDisconnectSupersedesPendingAuthorization(t *testing.T) {
+	client := &subscriptionCredentialClient{}
+	resolver := &ConsumerSessionResolver{Credentials: client}
+	started, release := make(chan struct{}), make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		close(started)
+		<-release
+		_, _ = w.Write([]byte(`{"access_token":"late","refresh_token":"late-refresh","expires_at":"2099-01-01T00:00:00Z"}`))
+	}))
+	defer server.Close()
+	done := make(chan error, 1)
+	go func() {
+		_, err := resolver.CompleteAuthorizationCode(context.Background(), server.URL, "web-console", "http://127.0.0.1:3210/", "code", PKCEChallenge{Verifier: "verifier"})
+		done <- err
+	}()
+	select {
+	case <-started:
+	case err := <-done:
+		t.Fatalf("exchange ended before request: %v", err)
+	}
+	err := resolver.ChangeCredential(func() error { client.provisioned = ""; return nil })
+	close(release)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; !errors.Is(err, ErrSubscriptionUnauthorized) || client.provisioned != "" || resolver.access.AccessToken != "" {
+		t.Fatalf("late authorization must not reconnect the session, err=%v", err)
+	}
+}

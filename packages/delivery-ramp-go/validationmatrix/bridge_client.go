@@ -15,6 +15,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/vrooli/api-core/scopecatalog"
 	"io"
 	"net/http"
 	"net/url"
@@ -459,11 +460,15 @@ func (c *Client) distributeArtifact(ctx context.Context, nodeID string, request 
 	}
 }
 
-// nodeReachable reports whether a node can accept a dispatched job right now.
+// The fixed host inventory verb is a control-plane read. A Bridge write
+// grant neither authorizes that read nor proves a toolchain is present.
+func canProbeHost(node *registryv1.Node) bool {
+	return node != nil && scopecatalog.MatchCapability(node.Scopes, "vrooli:read")
+}
 func nodeReachable(node *registryv1.Node) bool {
 	return node != nil && node.Online &&
 		node.Status == registryv1.NodeStatus_NODE_STATUS_ONLINE &&
-		hasDispatchScope(node.Scopes)
+		canProbeHost(node)
 }
 
 func (c *Client) probeHost(ctx context.Context, nodeID string) (HostFacts, error) {
@@ -497,9 +502,9 @@ func nodeTarget(node *registryv1.Node, facts HostFacts, factsErr error, platform
 	case !node.Online || node.Status != registryv1.NodeStatus_NODE_STATUS_ONLINE:
 		reason, missing = deliveryramp.ReasonBridgeOffline, "online bridge node"
 		nextAction = "bring the node online, then probe again"
-	case !hasDispatchScope(node.Scopes):
-		reason, missing = deliveryramp.ReasonBridgeNoDispatchScope, "bridge dispatch scope"
-		nextAction = "grant the node a bridge write scope, then probe again"
+	case !canProbeHost(node):
+		reason, missing = "host inventory requires vrooli:read on the node", "vrooli:read"
+		nextAction = "review the node’s vrooli:read grant for host inventory, then probe again"
 	case factsErr != nil:
 		reason, missing = deliveryramp.ReasonBridgeNoHostProbe, "host toolchain probe"
 		nextAction = "ensure the node answers `host inventory --json` over dispatch, then probe again"
@@ -514,6 +519,11 @@ func nodeTarget(node *registryv1.Node, facts HostFacts, factsErr error, platform
 		capabilities, deviceKind = class.Capabilities, class.DeviceKind
 		if class.Missing != "" {
 			reason, missing, nextAction = deliveryramp.ReasonBridgeNoCapability, class.Missing, class.NextAction
+			break
+		}
+		if !hasDispatchScope(node.Scopes) {
+			reason, missing = deliveryramp.ReasonBridgeNoDispatchScope, "bridge dispatch scope"
+			nextAction = "review release dispatch permissions on the node before running validation"
 			break
 		}
 		available, reason = true, class.Reason

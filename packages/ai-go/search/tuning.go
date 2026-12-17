@@ -97,7 +97,7 @@ const DefaultDenseBudget = 2500 * time.Millisecond
 // strategy document (for example, "4s" and "15m").
 const (
 	DefaultRouterMaxFanoutWidth               = 6
-	DefaultRouterWidenThreshold               = 0.45
+	DefaultRouterAutoExternalThreshold        = 0.60
 	DefaultRouterPerProviderTimeout           = 4 * time.Second
 	DefaultRouterConcurrency                  = 8
 	DefaultRouterQueryBudget                  = 25 * time.Second
@@ -110,7 +110,7 @@ const (
 // failure, rather than an undocumented production behavior change.
 var RouterFactorKeys = []string{
 	"max_fanout_width",
-	"widen_threshold",
+	"auto_external_threshold",
 	"per_provider_timeout",
 	"concurrency",
 	"query_budget",
@@ -192,8 +192,8 @@ var Factors = []Factor{
 		Tradeoff: "bounds automatic provider fan-out; widening improves recall under classifier uncertainty but spends resolver, network, and rerank budget.",
 	},
 	{
-		Key: "widen_threshold", Tier: Router, Kind: FactorFloat, Min: 0, Max: 1, Default: DefaultRouterWidenThreshold,
-		Tradeoff: "confidence floor for retaining a narrow classifier selection; lowering widens more often for recall, while raising reduces fan-out at the risk of silent misses. The historical 0.45 was calibrated for qwen3:1.7b and must be re-measured when the classifier changes.",
+		Key: "auto_external_threshold", Tier: Router, Kind: FactorFloat, Min: 0, Max: 1, Default: DefaultRouterAutoExternalThreshold,
+		Tradeoff: "minimum project hit score that prevents external fallback when automatic external routing is enabled. A higher threshold sends more weak-result queries to external providers.",
 	},
 	{
 		Key: "per_provider_timeout", Tier: Router, Kind: FactorDuration, Default: DefaultRouterPerProviderTimeout,

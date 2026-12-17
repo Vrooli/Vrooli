@@ -41,7 +41,16 @@ describe("MarkdownRenderer local images", () => {
   it("does not render a resolved non-image file as an image", async () => {
     resolveFilePreview.mockResolvedValue(resolvedTo({ kind: "code", blobHref: "/api/v1/private/blob" }));
     render(<MarkdownRenderer content="![Not an image](/home/operator/note.txt)" imageSource={imageSource} />);
-    expect(await screen.findByRole("button", { name: /Not an image/ })).toBeInTheDocument();
+    const fallback = await screen.findByRole("button", { name: /Not an image/ });
+    expect(fallback).toHaveAttribute("data-image-failure", "not-image");
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("reports a missing local image as unavailable rather than not-an-image", async () => {
+    resolveFilePreview.mockResolvedValue({ outcome: "unresolved", inputPath: "/home/operator/missing.png", searchBases: [] });
+    render(<MarkdownRenderer content="![Missing](/home/operator/missing.png)" imageSource={imageSource} />);
+    const fallback = await screen.findByRole("button", { name: /Missing/ });
+    expect(fallback).toHaveAttribute("data-image-failure", "unavailable");
     expect(screen.queryByRole("img")).toBeNull();
   });
 

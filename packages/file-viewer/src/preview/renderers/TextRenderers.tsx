@@ -66,7 +66,11 @@ function htmlPreviewDocument(content: string, runtimeHref?: string, anchor?: str
 
   const resourceOrigin = runtimeOrigin || "about:srcdoc";
   const framePolicy = runtimeOrigin ? runtimeOrigin : "'none'";
-  const documentPolicy = `default-src 'none'; script-src 'unsafe-inline' ${runtimeOrigin}; style-src 'unsafe-inline' ${runtimeOrigin}; img-src ${resourceOrigin} data: blob:; font-src ${resourceOrigin} data:; media-src ${resourceOrigin} data: blob:; base-uri ${resourceOrigin}; connect-src 'none'; form-action 'none'; frame-src ${framePolicy}; navigate-to ${framePolicy}; object-src 'none'`;
+  // `'wasm-unsafe-eval'` lets WASM-based interactive documents (for example Rive)
+  // run in the opaque preview. It is narrower than `'unsafe-eval'`: it permits
+  // WebAssembly compilation only, not string eval, and the sandbox still has no
+  // network (`connect-src 'none'`), forms, same-origin access or navigation.
+  const documentPolicy = `default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' ${runtimeOrigin}; style-src 'unsafe-inline' ${runtimeOrigin}; img-src ${resourceOrigin} data: blob:; font-src ${resourceOrigin} data:; media-src ${resourceOrigin} data: blob:; base-uri ${resourceOrigin}; connect-src 'none'; form-action 'none'; frame-src ${framePolicy}; navigate-to ${framePolicy}; object-src 'none'`;
   // Set the opaque frame's own URL before authored scripts read location.hash.
   // The absolute srcdoc URL avoids resolving the fragment against the runtime base.
   const fragmentScript = anchor

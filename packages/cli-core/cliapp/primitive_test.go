@@ -365,3 +365,34 @@ func TestPrimitive_PropagatesCallError(t *testing.T) {
 type errString string
 
 func (e errString) Error() string { return string(e) }
+
+func TestProtoListMachineOutputSkipsHumanProjection(t *testing.T) {
+	calls, reports := 0, 0
+	call := func(OperationContext) (*wrapperspb.StringValue, error) {
+		calls++
+		return wrapperspb.String("wire"), nil
+	}
+	report := func(OperationContext, *wrapperspb.StringValue) ListReport {
+		reports++
+		return ListReport{Summary: []string{"visible"}}
+	}
+	for _, handler := range []PrimitiveHandler{ProtoList(call, report), ProtoListWithConnectJSONFlag(call, report, "connect"), ProtoListEmitUnpopulatedJSON(call, report), ProtoListOutcome(call, report, nil)} {
+		calls, reports = 0, 0
+		for _, machine := range []bool{true, false} {
+			var out strings.Builder
+			ctx := NewTestRunContext(TestRunContextOptions{Stdout: &out, JSON: machine, Schema: ArgSchema{Flags: []Flag{{Name: "connect", Bool: true}}}, BoolFlags: map[string]bool{"connect": true}})
+			if err := handler.Run(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if machine && (reports != 0 || strings.TrimSpace(out.String()) != `"wire"`) {
+				t.Errorf("JSON used %d human reports and returned %q", reports, out.String())
+			}
+			if !machine && !strings.Contains(out.String(), "visible") {
+				t.Fatal(out.String())
+			}
+		}
+		if calls != 2 || reports != 1 {
+			t.Errorf("calls=%d reports=%d", calls, reports)
+		}
+	}
+}

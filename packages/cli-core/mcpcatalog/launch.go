@@ -151,6 +151,31 @@ func prepareClaudeConfig(data []byte) (LaunchPlan, error) {
 func RenderCodexConfig(servers []Server) ([]byte, error) {
 	entries := make(map[string]any, len(servers))
 	for _, server := range servers {
+		if len(server.ExcludedTools) > 0 {
+			if !server.ReviewedPublic() {
+				return nil, fmt.Errorf("unreviewed filtered public server %q", server.ID)
+			}
+			entries["vrooli_"+server.ID] = map[string]any{"command": "integration-hub", "args": []string{"mcp", "serve", server.ID}, "enabled": true, "enabled_tools": server.ExpectedTools, "default_tools_approval_mode": "writes"}
+			continue
+		}
+		if server.ID == "vrooli-hub" {
+			if !server.ReviewedHub() {
+				return nil, fmt.Errorf("unreviewed shared Hub definition")
+			}
+			entries["vrooli_"+server.ID] = map[string]any{"command": server.Command, "args": server.Args, "enabled": true, "enabled_tools": server.ExpectedTools, "default_tools_approval_mode": "writes"}
+			continue
+		}
+		if server.accountBridge() {
+			// Only reviewed definitions may introduce an executable into managed Codex.
+			if !server.ReviewedAccount() {
+				return nil, fmt.Errorf("unreviewed MCP bridge %q", server.ID)
+			}
+			entries["vrooli_"+server.ID] = map[string]any{
+				"command": server.Command, "args": server.Args, "enabled": true,
+				"enabled_tools": server.AgentTools, "default_tools_approval_mode": "writes",
+			}
+			continue
+		}
 		if server.Transport != "http" || server.Auth.Required || len(server.Headers) != 0 || server.URL == "" || len(server.ExpectedTools) == 0 {
 			return nil, fmt.Errorf("MCP server %q is not eligible for Codex's reviewed keyless HTTP adapter", server.ID)
 		}
@@ -173,6 +198,9 @@ func RenderClaudeConfig(servers []Server) ([]byte, error) {
 	for _, server := range servers {
 		switch server.Transport {
 		case "stdio":
+			if server.ID == "vrooli-hub" && !server.ReviewedHub() {
+				return nil, fmt.Errorf("unreviewed shared Hub definition")
+			}
 			entry := map[string]any{"command": server.Command}
 			if len(server.Args) > 0 {
 				entry["args"] = server.Args
@@ -182,6 +210,13 @@ func RenderClaudeConfig(servers []Server) ([]byte, error) {
 			}
 			entries[server.ID] = entry
 		case "http":
+			if len(server.ExcludedTools) > 0 {
+				if !server.ReviewedPublic() {
+					return nil, fmt.Errorf("unreviewed filtered public server %q", server.ID)
+				}
+				entries[server.ID] = map[string]any{"command": "integration-hub", "args": []string{"mcp", "serve", server.ID}}
+				continue
+			}
 			entry := map[string]any{"type": "http", "url": server.URL}
 			if len(server.Headers) > 0 {
 				entry["headers"] = server.Headers

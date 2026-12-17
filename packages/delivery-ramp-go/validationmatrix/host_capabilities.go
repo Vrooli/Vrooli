@@ -1,6 +1,7 @@
 package validationmatrix
 
 import (
+	"regexp"
 	"strings"
 
 	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
@@ -138,8 +139,9 @@ func classifyApple(facts HostFacts) (platformClass, bool) {
 	switch {
 	case !simctlProbed || !simctl.Present:
 		class.Missing = CapabilitySimctl
+		class.NextAction = "select the full Xcode developer directory on the node and verify xcrun simctl list runtimes --json, then probe again"
 		return class, true
-	case simctl.Version == "":
+	case !hasIOSRuntime(simctl.Version):
 		// simctl works but no runtime is installed. On Intel hosts the
 		// universal runtime variant must be fetched explicitly, so this is a
 		// real and actionable state rather than a broken toolchain.
@@ -190,4 +192,17 @@ func capabilityClassFor(classes []platformClass, platform string) (platformClass
 		}
 	}
 	return platformClass{}, false
+}
+
+var runtimeVersion = regexp.MustCompile(`^[0-9]+(\.[0-9]+)*$`)
+
+// hasIOSRuntime consumes the comma-separated host inventory family/version pairs.
+func hasIOSRuntime(runtimes string) bool {
+	for _, entry := range strings.Split(runtimes, ",") {
+		fields := strings.Fields(entry)
+		if len(fields) == 2 && fields[0] == "iOS" && runtimeVersion.MatchString(fields[1]) {
+			return true
+		}
+	}
+	return false
 }

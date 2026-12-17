@@ -373,12 +373,20 @@
             "default_amount_bytes": 11811160064
           },
           {
+            "label": "cadence:9b-nc",
+            "default_amount_bytes": 9663676416
+          },
+          {
             "label": "model-forge/granite-opencode:lora-v3",
             "default_amount_bytes": 9663676416
           },
           {
             "label": "qwen3.5:4b",
             "default_amount_bytes": 6442450944
+          },
+          {
+            "label": "amkemma-write:3.3-q4",
+            "default_amount_bytes": 5905580032
           },
           {
             "label": "qwen3-vl:4b",

@@ -69,12 +69,13 @@ type probeResponse struct {
 }
 
 type probeProcess struct {
-	cmd     *exec.Cmd
-	stdin   io.WriteCloser
-	lines   chan []byte
-	readErr chan error
-	done    chan struct{}
-	count   int
+	initializeTimeout time.Duration
+	cmd               *exec.Cmd
+	stdin             io.WriteCloser
+	lines             chan []byte
+	readErr           chan error
+	done              chan struct{}
+	count             int
 }
 
 type probeRPC interface {
@@ -98,6 +99,14 @@ func Probe(ctx context.Context, server Server) (ProbeResult, error) {
 // ProbeStdio starts a server directly (without a shell), negotiates one MCP
 // protocol version, and counts tools without retaining tool names or schemas.
 func ProbeStdio(ctx context.Context, server Server) (ProbeResult, error) {
+	if server.ReviewedAccount() {
+		session, closeSession, err := server.OpenAccountTools(ctx)
+		if err != nil {
+			return ProbeResult{}, err
+		}
+		defer closeSession()
+		return session.Observation, nil
+	}
 	if server.Transport != "stdio" {
 		return ProbeResult{}, errProbeStdioRequired
 	}
@@ -136,7 +145,30 @@ func ProbeStdio(ctx context.Context, server Server) (ProbeResult, error) {
 	return listTools(ctx, process, version)
 }
 
+// LoginStdio allows interactive authorization during initialize. Avoid the
+// discovery restart which would invalidate a pending loopback callback.
+func LoginStdio(ctx context.Context, server Server, loginLog io.Writer) (ProbeResult, error) {
+	if server.Transport != "stdio" {
+		return ProbeResult{}, errProbeStdioRequired
+	}
+	process, err := startWithDiagnostics(ctx, server, loginLog)
+	if err != nil {
+		return ProbeResult{}, err
+	}
+	defer stopProbeProcess(process)
+	process.initializeTimeout = 11 * time.Minute
+	version, err := initializeLegacy(ctx, process)
+	if err != nil {
+		return ProbeResult{}, err
+	}
+	return listTools(ctx, process, version)
+}
+
 func startProbeProcess(ctx context.Context, server Server) (*probeProcess, error) {
+	return startWithDiagnostics(ctx, server, io.Discard)
+}
+
+func startWithDiagnostics(ctx context.Context, server Server, diagnostics io.Writer) (*probeProcess, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, errProbeTimeout
 	}
@@ -147,7 +179,7 @@ func startProbeProcess(ctx context.Context, server Server) (*probeProcess, error
 	cmd := exec.Command(server.Command, server.Args...)
 	configureProbeCommand(cmd)
 	cmd.Env = env
-	cmd.Stderr = io.Discard
+	cmd.Stderr = diagnostics
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, errProbeStart
@@ -304,7 +336,14 @@ func (p *probeProcess) request(ctx context.Context, id, method string, params an
 	if _, err := p.stdin.Write(append(encoded, '\n')); err != nil {
 		return probeResponse{}, errProbeExit
 	}
-	timer := time.NewTimer(probeRequestTimeout)
+	timeout := probeRequestTimeout
+	if method == "initialize" && p.initializeTimeout > 0 {
+		timeout = p.initializeTimeout
+	}
+	if method == "tools/call" {
+		timeout = time.Minute
+	}
+	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 	wantID, _ := json.Marshal(id)
 	for {

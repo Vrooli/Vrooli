@@ -145,7 +145,8 @@ type AgentLaunchRequest struct {
 	// FinalizeArgs adapts the final argv/environment after model source and
 	// usage-mode resolution. It exists for harness launch-contract translations
 	// that must not live in the generic launcher. A nil hook is a no-op.
-	FinalizeArgs func(agent, path string, args, environment []string) ([]string, []string)
+	FinalizeArgs   func(agent, path string, args, environment []string) ([]string, []string)
+	FinalizeLaunch func(agent, path, workingDir string, args, environment []string) ([]string, []string, error)
 
 	// Test seams keep fallback behavior deterministic without starting a real
 	// coding agent or requiring a running Agent Manager.
@@ -382,6 +383,12 @@ func launchNativeSession(ctx context.Context, request AgentLaunchRequest, comman
 	}
 	if command == "" && request.FinalizeArgs != nil {
 		request.Args, environment = request.FinalizeArgs(request.Agent, path, request.Args, environment)
+	}
+	if command == "" && request.FinalizeLaunch != nil {
+		request.Args, environment, err = request.FinalizeLaunch(request.Agent, path, request.WorkingDir, request.Args, environment)
+		if err != nil {
+			return LaunchResult{}, &AgentLaunchError{Agent: request.Agent, Err: err}
+		}
 	}
 	var mcpCleanup func() error
 	if command == "" && (request.MCPSelectionSet || len(request.MCPServers) > 0) {

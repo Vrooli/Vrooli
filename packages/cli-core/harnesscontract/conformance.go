@@ -332,10 +332,12 @@ func measurementFor(evidence *MeasurementEvidence, model string) *ModelMeasureme
 // that would otherwise be an unmanaged patch.
 func (c *Contract) matchesProfile(entry map[string]any) bool {
 	prompt, _ := entry["prompt"].(string)
-	steps, _ := entry["steps"].(float64)
+	rawSteps, hasSteps := entry["steps"]
+	steps, validSteps := rawSteps.(float64)
+	_, hasMaxSteps := entry["maxSteps"]
 	tools := object(entry["tools"])
 	for _, profile := range c.AgentProfiles {
-		if prompt != profile.Prompt || int(steps) != profile.Steps {
+		if prompt != profile.Prompt || hasMaxSteps || (profile.Steps == 0 && hasSteps) || (profile.Steps > 0 && (!hasSteps || !validSteps || steps != float64(profile.Steps))) {
 			continue
 		}
 		if toolsMatch(tools, profile.Tools) {

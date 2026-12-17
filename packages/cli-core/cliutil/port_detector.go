@@ -42,7 +42,7 @@ var (
 // tried before either caller pays for a CLI process.
 var (
 	portCacheMu sync.Mutex
-	portCache   = map[string]*portCacheEntry{}
+	portCache   = map[portCacheKey]*portCacheEntry{}
 
 	portCacheNow = time.Now
 )
@@ -130,7 +130,7 @@ type portCacheEntry struct {
 func resetPortDetectorCache() {
 	portCacheMu.Lock()
 	defer portCacheMu.Unlock()
-	portCache = map[string]*portCacheEntry{}
+	portCache = map[portCacheKey]*portCacheEntry{}
 }
 
 // SetPortCacheNowForTest overrides the cache clock so tests can advance time
@@ -144,7 +144,34 @@ func SetPortCacheNowForTest(now func() time.Time) {
 	portCacheNow = now
 }
 
-func portCacheEntryFor(key string) *portCacheEntry {
+// The same target and port can name different services in different runtime
+// homes or desktop bundles. Keep both the gate and its outcome local to the
+// authority. No credentials or request identity are part of a port lookup.
+type portCacheKey struct {
+	target, portVar      string
+	desktop, defaultHome bool
+	noCLI                bool
+	home, bundle         string
+}
+
+func currentPortKey(target, portVar string, noCLI ...bool) portCacheKey {
+	k := portCacheKey{target: target, portVar: portVar, desktop: os.Getenv("VROOLI_DESKTOP_MODE") == "true"}
+	if len(noCLI) > 0 {
+		k.noCLI = noCLI[0]
+	}
+	if k.desktop {
+		k.home, k.bundle = os.Getenv("APP_DATA_DIR"), os.Getenv("BUNDLE_ROOT")
+	} else {
+		k.home = strings.TrimSpace(os.Getenv("VROOLI_HOME"))
+		if k.home == "" {
+			k.defaultHome = true
+			k.home, _ = os.UserHomeDir()
+		}
+	}
+	return k
+}
+
+func portCacheEntryFor(key portCacheKey) *portCacheEntry {
 	portCacheMu.Lock()
 	defer portCacheMu.Unlock()
 	entry, ok := portCache[key]
@@ -155,6 +182,32 @@ func portCacheEntryFor(key string) *portCacheEntry {
 	return entry
 }
 
+// lockPortEntry binds a lookup or invalidation to one runtime. Recheck the
+// authority after contention so a queued caller cannot join an old runtime.
+func lockPortEntry(ctx context.Context, key portCacheKey) (*portCacheEntry, error) {
+	entry := portCacheEntryFor(key)
+	select {
+	case entry.lookupGate <- struct{}{}:
+	default:
+		select {
+		case entry.lookupGate <- struct{}{}:
+			if currentPortKey(key.target, key.portVar, key.noCLI) != key {
+				entry.unlock()
+				return nil, errors.New("runtime authority changed while waiting for port lookup")
+			}
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		entry.unlock()
+		return nil, err
+	}
+	return entry, nil
+}
+
+func (entry *portCacheEntry) unlock() { <-entry.lookupGate }
+
 // LookupScenarioPort resolves <target>'s <portVar> through three rungs: the
 // lifecycle peer record, the runtime registry, and finally `vrooli scenario
 // port`. Each rung is attempted only when the preceding rung misses. One
@@ -163,23 +216,29 @@ func portCacheEntryFor(key string) *portCacheEntry {
 // evaluation. Results are cached per policy window and concurrent callers for
 // one key share one evaluation.
 func LookupScenarioPort(ctx context.Context, target, portVar string, policy PortCachePolicy) ScenarioPortOutcome {
+	return lookupScenarioPort(ctx, target, portVar, policy, true)
+}
+
+// LookupScenarioPortWithoutCLI uses the same peer-record and runtime-registry
+// authorities as LookupScenarioPort but stops before the CLI fallback. Packaged
+// applications use this so local discovery never depends on a host CLI.
+func LookupScenarioPortWithoutCLI(ctx context.Context, target, portVar string, policy PortCachePolicy) ScenarioPortOutcome {
+	return lookupScenarioPort(ctx, target, portVar, policy, false)
+}
+
+func lookupScenarioPort(ctx context.Context, target, portVar string, policy PortCachePolicy, allowCLI bool) ScenarioPortOutcome {
 	lookupCtx, cancel := boundedLookupContext(ctx)
 	defer cancel()
 	if err := lookupCtx.Err(); err != nil {
 		return ScenarioPortOutcome{Err: err}
 	}
 
-	entry := portCacheEntryFor(target + "\x00" + portVar)
-	select {
-	case entry.lookupGate <- struct{}{}:
-		defer func() { <-entry.lookupGate }()
-		if err := lookupCtx.Err(); err != nil {
-			return ScenarioPortOutcome{Err: err}
-		}
-	case <-lookupCtx.Done():
-		return ScenarioPortOutcome{Err: lookupCtx.Err()}
+	key := currentPortKey(target, portVar, !allowCLI)
+	entry, err := lockPortEntry(lookupCtx, key)
+	if err != nil {
+		return ScenarioPortOutcome{Err: err}
 	}
-
+	defer entry.unlock()
 	if !entry.resolved.IsZero() {
 		maxAge := policy.MaxAge
 		if !entry.outcome.Resolved() {
@@ -198,32 +257,22 @@ func LookupScenarioPort(ctx context.Context, target, portVar string, policy Port
 	if policy.OnCacheLookup != nil {
 		policy.OnCacheLookup(false)
 	}
-	if os.Getenv("VROOLI_DESKTOP_MODE") == "true" {
-		outcome := desktopPortLookupFn(lookupCtx, target, portVar)
-		outcome = outcomeAfterLookupContext(outcome, lookupCtx)
-		if lookupCtx.Err() == nil && outcome.Resolved() {
-			entry.outcome, entry.resolved = outcome, portCacheNow()
+	var outcome ScenarioPortOutcome
+	if key.desktop {
+		outcome = desktopPortLookupFn(lookupCtx, target, portVar)
+	} else {
+		outcome = peerRecordLookupFn(target, portVar)
+		if !outcome.Resolved() && lookupCtx.Err() == nil {
+			outcome = runtimeRegistryLookupFn(lookupCtx, target, portVar)
 		}
-		if err := lookupCtx.Err(); err != nil {
-			entry.outcome, entry.resolved = ScenarioPortOutcome{}, time.Time{}
-			return outcomeAfterLookupContext(outcome, lookupCtx)
+		if allowCLI && !outcome.Resolved() && lookupCtx.Err() == nil {
+			outcome = portLookupRunner(lookupCtx, target, portVar)
 		}
-		return outcome
-	}
-
-	outcome := peerRecordLookupFn(target, portVar)
-	if !outcome.Resolved() {
-		if err := lookupCtx.Err(); err != nil {
-			return outcomeAfterLookupContext(outcome, lookupCtx)
-		}
-	}
-	if !outcome.Resolved() {
-		outcome = runtimeRegistryLookupFn(lookupCtx, target, portVar)
-	}
-	if !outcome.Resolved() && lookupCtx.Err() == nil {
-		outcome = portLookupRunner(lookupCtx, target, portVar)
 	}
 	outcome = outcomeAfterLookupContext(outcome, lookupCtx)
+	if currentPortKey(target, portVar, key.noCLI) != key {
+		return ScenarioPortOutcome{Err: errors.New("runtime authority changed during port lookup")}
+	}
 
 	// A cancelled or expired context describes the caller's deadline, not the
 	// target's state. Caching it would let one caller's cancellation deny an
@@ -231,7 +280,7 @@ func LookupScenarioPort(ctx context.Context, target, portVar string, policy Port
 	if lookupCtx.Err() != nil {
 		return outcome
 	}
-	if outcome.Resolved() || scenarioNotRunningOutcome(outcome) {
+	if outcome.Resolved() || (!key.desktop && scenarioNotRunningOutcome(outcome)) {
 		entry.outcome, entry.resolved = outcome, portCacheNow()
 	} else {
 		entry.resolved = time.Time{}
@@ -252,16 +301,11 @@ func InvalidateScenarioPortCache(ctx context.Context, target, portVar string) er
 	if err := lookupCtx.Err(); err != nil {
 		return err
 	}
-	entry := portCacheEntryFor(target + "\x00" + portVar)
-	select {
-	case entry.lookupGate <- struct{}{}:
-		defer func() { <-entry.lookupGate }()
-	case <-lookupCtx.Done():
-		return lookupCtx.Err()
-	}
-	if err := lookupCtx.Err(); err != nil {
+	entry, err := lockPortEntry(lookupCtx, currentPortKey(target, portVar))
+	if err != nil {
 		return err
 	}
+	defer entry.unlock()
 	entry.outcome = ScenarioPortOutcome{}
 	entry.resolved = time.Time{}
 	return nil
@@ -485,7 +529,7 @@ func scenarioPortFailureFromJSON(text string) *ScenarioPortError {
 // hung CLI nor has its own shorter deadline ignored.
 func boundedLookupContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	if _, ok := ctx.Deadline(); ok {
-		return context.WithCancel(ctx)
+		return ctx, func() {}
 	}
 	return context.WithTimeout(ctx, portLookupTimeout)
 }

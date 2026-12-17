@@ -15,17 +15,6 @@
       "scenario": "browser-automation-studio",
       "app_key": "browser-automation-studio",
       "feature": {
-        "id": "browser-automation-studio.ai-navigation",
-        "gateway_roles": [
-          "browser.extract",
-          "extract.structured"
-        ]
-      }
-    },
-    {
-      "scenario": "browser-automation-studio",
-      "app_key": "browser-automation-studio",
-      "feature": {
         "id": "browser-automation-studio.ai-writing",
         "gateway_roles": [
           "write.default"

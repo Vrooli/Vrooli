@@ -123,8 +123,8 @@ func (c *Contract) validateProfiles() []string {
 			problems = append(problems, "agent profile id must be non-empty")
 			continue
 		}
-		if strings.TrimSpace(profile.Prompt) == "" || profile.Steps <= 0 || strings.TrimSpace(profile.Mode) == "" {
-			problems = append(problems, fmt.Sprintf("agent profile %q requires a prompt, positive steps and a mode", name))
+		if strings.TrimSpace(profile.Prompt) == "" || profile.Steps < 0 || strings.TrimSpace(profile.Mode) == "" {
+			problems = append(problems, fmt.Sprintf("agent profile %q requires a prompt, non-negative steps and a mode", name))
 		}
 		if len(profile.Tools) == 0 {
 			problems = append(problems, fmt.Sprintf("agent profile %q requires a tool map", name))

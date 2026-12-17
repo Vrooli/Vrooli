@@ -66,6 +66,9 @@ func BuildCreditFeatureRegistry(root string) (CreditFeatureRegistry, error) {
 			continue
 		}
 		scenario := child.Name()
+		if strings.HasPrefix(scenario, ".") {
+			continue
+		}
 		path := filepath.Join(root, "scenarios", scenario, creditFeatureManifestPath)
 		data, err := os.ReadFile(path)
 		if errors.Is(err, fs.ErrNotExist) {

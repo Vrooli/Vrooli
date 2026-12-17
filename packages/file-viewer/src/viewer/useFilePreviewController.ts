@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { useFileViewerHost } from "../i18n/context.js";
 import { useFileViewerText } from "../i18n/context.js";
@@ -72,11 +72,16 @@ export function useFilePreviewController(source: PreviewSource) {
   const requestAbortRef = useRef<AbortController | null>(null);
 
   const cancelRequest = useCallback(() => { requestAbortRef.current?.abort(); reqIdRef.current++; }, []);
+  const initialScopeRef = useRef(scope);
 
   // A host can keep the viewer mounted while the thing it browses changes (a
   // pane repinned to another session, another decision opened). Reset when the
   // scope changes so a previous scope's preview can never flash in the next.
-  useEffect(() => {
+  // The initial mount is left alone: a host opening a request synchronously
+  // (layout effect) must not have that request wiped by a passive reset.
+  useLayoutEffect(() => {
+    if (initialScopeRef.current === scope) return;
+    initialScopeRef.current = scope;
     requestAbortRef.current?.abort();
     reqIdRef.current++;
     stateRef.current = IDLE_PREVIEW_STATE;

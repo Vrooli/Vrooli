@@ -61,6 +61,7 @@ describe("image inspection gestures", () => {
     fireEvent.click(screen.getByText("100%"));
     const wheel = new WheelEvent("wheel", { deltaY: -Math.log(2) / 0.002, clientX: 250, clientY: 150, cancelable: true });
     act(() => { element.dispatchEvent(wheel); });
+    paint();
     expect(wheel.defaultPrevented).toBe(true);
     expect(screen.getByRole("status")).toHaveTextContent('{"scale":2,"x":-50,"y":0}');
     pointer(element, "pointerdown", 1, 200, 150);

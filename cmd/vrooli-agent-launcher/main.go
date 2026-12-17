@@ -29,6 +29,7 @@ import (
 	"github.com/vrooli/vrooli/internal/cli/vroolicli/sessioncontain"
 	"github.com/vrooli/vrooli/internal/cli/vroolicli/sessionlease"
 	"github.com/vrooli/vrooli/internal/tuning"
+	opencodeversion "github.com/vrooli/vrooli/packages/opencode-version"
 )
 
 func main() {
@@ -95,12 +96,15 @@ func launchWithRecovery(runner string, args []string, self string) (err error) {
 	}()
 
 	return cliutil.LaunchCodingAgent(context.Background(), cliutil.AgentLaunchRequest{
-		Agent:        runner,
-		Args:         args,
-		FinalizeArgs: adaptOpenCodeInteractive,
-		Stdin:        os.Stdin,
-		Stdout:       os.Stdout,
-		Stderr:       os.Stderr,
+		Agent: runner,
+		Args:  args,
+		FinalizeLaunch: func(agent, path, dir string, args, environment []string) ([]string, []string, error) {
+			args, environment = adaptOpenCodeInteractive(agent, path, dir, args, environment)
+			return args, environment, nil
+		},
+		Stdin:  os.Stdin,
+		Stdout: os.Stdout,
+		Stderr: os.Stderr,
 		LookPathInEnvironment: func(binary string, environment []string) (string, error) {
 			return cliutil.ResolveAgentBinaryExcludingInEnvironment(binary, self, environment)
 		},
@@ -126,7 +130,7 @@ func execUnattributed(runner string, args []string, self string) error {
 		return &cliutil.AgentLaunchError{Agent: runner, Err: err}
 	}
 	args, childEnvironment = cliutil.ApplyUsageMode(runner, args, childEnvironment)
-	args, childEnvironment = adaptOpenCodeInteractive(runner, path, args, childEnvironment)
+	args, childEnvironment = adaptOpenCodeInteractive(runner, path, workingDir, args, childEnvironment)
 	return cliutil.ExecAgentInDir(path, binary, args, childEnvironment, workingDir)
 }
 
@@ -149,6 +153,7 @@ func run(args []string) error {
 	sourcePath := fs.String("model-source", "", "per-session model source JSON file; credential supplied through its secret_env")
 	command := fs.Bool("command", false, "protected command session; no coding model")
 	task := fs.String("task", "", "optional task UUID to associate")
+	stepLimit := fs.Int("step-limit", 0, "OpenCode per-launch agent step limit")
 	requireIdentity := fs.Bool("require-native-identity", false, "protected startup; broker refusal is terminal")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -182,6 +187,10 @@ func run(args []string) error {
 		remaining = remaining[1:]
 	}
 
+	if *stepLimit < 0 || int64(*stepLimit) > 2147483647 || (*stepLimit > 0 && *agent != "opencode") {
+		return errors.New("--step-limit requires OpenCode and a positive 32-bit integer")
+	}
+
 	// Resolve past our own shims here too. Without this, an explicit
 	// `vrooli-agent-launcher --agent codex` resolves `codex` to the shim we
 	// installed on PATH and execs through it, adding a pointless hop.
@@ -192,10 +201,16 @@ func run(args []string) error {
 		TaskID:                *task,
 		RequireNativeIdentity: *requireIdentity,
 		Args:                  remaining,
-		FinalizeArgs:          adaptOpenCodeInteractive,
-		Stdin:                 os.Stdin,
-		Stdout:                os.Stdout,
-		Stderr:                os.Stderr,
+		FinalizeLaunch: func(agent, path, dir string, args, env []string) ([]string, []string, error) {
+			args, env = adaptOpenCodeInteractive(agent, path, dir, args, env)
+			if *stepLimit == 0 {
+				return args, env, nil
+			}
+			return opencodeversion.ApplyStepLimit(path, dir, args, env, *stepLimit)
+		},
+		Stdin:  os.Stdin,
+		Stdout: os.Stdout,
+		Stderr: os.Stderr,
 		LookPathInEnvironment: func(binary string, environment []string) (string, error) {
 			return cliutil.ResolveAgentBinaryExcludingInEnvironment(binary, self, environment)
 		},

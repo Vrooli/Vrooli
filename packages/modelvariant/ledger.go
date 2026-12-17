@@ -175,32 +175,62 @@ func (s *FileStore) Get(ctx context.Context, jobID string) (JobRecord, error) {
 
 // List reads every job in stable creation order.
 func (s *FileStore) List(ctx context.Context) ([]JobRecord, error) {
-	_ = ctx
+	out, _, err := s.list(ctx, false)
+	return out, err
+}
+
+// RecordIssue identifies one ledger file that could not be trusted as a valid
+// job record. File is derived from the directory entry, never from decoded
+// record content.
+type RecordIssue struct {
+	File  string `json:"file"`
+	Error string `json:"error"`
+}
+
+// ListForInspection is the read-only, best-effort counterpart to List. It
+// returns only records that pass the same ValidateRecord checks as Get/List;
+// malformed or invalid files are reported separately and never become jobs.
+// Mutating operations and callers that require a complete valid ledger must
+// continue using List/Get.
+func (s *FileStore) ListForInspection(ctx context.Context) ([]JobRecord, []RecordIssue, error) {
+	return s.list(ctx, true)
+}
+
+// list shares file enumeration, validation through Get, and ordering between
+// strict and tolerant reads. Tolerant mode only changes how per-record errors
+// are returned; invalid records are never projected in either mode.
+func (s *FileStore) list(ctx context.Context, tolerateInvalid bool) ([]JobRecord, []RecordIssue, error) {
 	entries, err := os.ReadDir(s.jobsDir())
 	if os.IsNotExist(err) {
-		return []JobRecord{}, nil
+		return []JobRecord{}, []RecordIssue{}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("modelvariant: list jobs: %w", err)
+		return nil, nil, fmt.Errorf("modelvariant: list jobs: %w", err)
 	}
-	out := make([]JobRecord, 0, len(entries))
+	valid := make([]JobRecord, 0, len(entries))
+	issues := make([]RecordIssue, 0)
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
 			continue
 		}
-		record, err := s.Get(ctx, strings.TrimSuffix(entry.Name(), ".json"))
-		if err != nil {
-			return nil, err
+		file := entry.Name()
+		record, getErr := s.Get(ctx, strings.TrimSuffix(file, ".json"))
+		if getErr != nil {
+			if !tolerateInvalid {
+				return nil, nil, getErr
+			}
+			issues = append(issues, RecordIssue{File: file, Error: getErr.Error()})
+			continue
 		}
-		out = append(out, record)
+		valid = append(valid, record)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].CreatedAt.Equal(out[j].CreatedAt) {
-			return out[i].JobID < out[j].JobID
+	sort.Slice(valid, func(i, j int) bool {
+		if valid[i].CreatedAt.Equal(valid[j].CreatedAt) {
+			return valid[i].JobID < valid[j].JobID
 		}
-		return out[i].CreatedAt.Before(out[j].CreatedAt)
+		return valid[i].CreatedAt.Before(valid[j].CreatedAt)
 	})
-	return out, nil
+	return valid, issues, nil
 }
 
 // Transition performs a compare-and-swap state change. from must equal the

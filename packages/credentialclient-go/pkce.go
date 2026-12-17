@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -65,18 +67,34 @@ func (p PKCEChallenge) AuthorizationURL(authority, clientID, redirectURI string)
 	return base.String(), nil
 }
 
-// ValidateLoopbackRedirect rejects custom schemes, non-loopback hosts, and
-// redirects without an explicit port.
+// ValidateLoopbackRedirect is shared by the native client, sign-in authority
+// and scoped desktop link issuer. Never let URL normalization change the target.
 func ValidateLoopbackRedirect(raw string) error {
-	parsed, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || parsed.Scheme != "http" || parsed.User != nil || parsed.Hostname() == "" || parsed.Port() == "" {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Scheme != "http" || parsed.User != nil || parsed.Path == "" || strings.ContainsAny(raw, "?#") || strings.Contains(parsed.Path, `\`) {
 		return ErrInvalidLoopbackRedirect
 	}
-	ip := net.ParseIP(parsed.Hostname())
-	if ip == nil || !ip.IsLoopback() {
+	host := parsed.Hostname()
+	port, err := strconv.ParseUint(parsed.Port(), 10, 16)
+	if err != nil || port == 0 || (host != "127.0.0.1" && host != "::1") || parsed.Host != net.JoinHostPort(host, strconv.FormatUint(port, 10)) {
 		return ErrInvalidLoopbackRedirect
 	}
 	return nil
+}
+
+// ValidS256Challenge accepts only the canonical, unpadded SHA-256 encoding.
+func ValidS256Challenge(challenge string) bool {
+	if len(challenge) != base64.RawURLEncoding.EncodedLen(sha256.Size) {
+		return false
+	}
+	digest, err := base64.RawURLEncoding.Strict().DecodeString(challenge)
+	return err == nil && len(digest) == sha256.Size
+}
+
+func MatchesS256(verifier, challenge string) bool {
+	digest := sha256.Sum256([]byte(verifier))
+	derived := base64.RawURLEncoding.EncodeToString(digest[:])
+	return verifier != "" && subtle.ConstantTimeCompare([]byte(derived), []byte(challenge)) == 1
 }
 
 // ExchangeAuthorizationCode exchanges a one-time code for the same short-
@@ -107,13 +125,23 @@ func (r *ConsumerSessionResolver) CompleteAuthorizationCode(ctx context.Context,
 	if r == nil || r.Credentials == nil {
 		return ConsumerAccess{}, ErrCredentialAuthorityUnavailable
 	}
+	// Do not hold up disconnect while the identity authority responds.
+	r.refreshMu.Lock()
+	version := r.sessionVersion
+	r.refreshMu.Unlock()
 	access, refreshToken, err := exchangeAuthorizationCode(ctx, r.HTTPClient, authority, clientID, redirectURI, code, challenge)
 	if err != nil {
 		return ConsumerAccess{}, err
 	}
+	r.refreshMu.Lock()
+	defer r.refreshMu.Unlock()
+	if version != r.sessionVersion {
+		return ConsumerAccess{}, ErrSubscriptionUnauthorized
+	}
 	if _, err := r.Credentials.Provision(ctx, ProvisionRequest{Identity: SubscriptionIdentity, Field: SubscriptionField, Value: refreshToken}); err != nil {
 		return ConsumerAccess{}, fmt.Errorf("%w: persist authorization refresh token: %v", ErrCredentialAuthorityUnavailable, err)
 	}
+	r.invalidateSessionLocked()
 	r.mu.Lock()
 	r.access = access
 	r.accessBaseURL = strings.TrimRight(strings.TrimSpace(authority), "/")

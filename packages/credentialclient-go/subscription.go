@@ -37,13 +37,14 @@ type ConsumerSessionResolver struct {
 	HTTPClient  *http.Client
 	Now         func() time.Time
 
-	mu            sync.Mutex
-	refreshMu     sync.Mutex
-	access        ConsumerAccess
-	accessBaseURL string
-	identityToken string
-	identityBase  string
-	identity      string
+	mu             sync.Mutex
+	refreshMu      sync.Mutex
+	sessionVersion uint64 // writes hold refreshMu and mu, reads hold either
+	access         ConsumerAccess
+	accessBaseURL  string
+	identityToken  string
+	identityBase   string
+	identity       string
 }
 
 // Resolve refreshes a shared device session when needed. The refresh token is
@@ -82,12 +83,17 @@ func (r *ConsumerSessionResolver) ResolveIdentityAt(ctx context.Context, lpbsBas
 		r.mu.Unlock()
 		return identity, nil
 	}
+	version := r.sessionVersion
 	r.mu.Unlock()
 	identity, err := ResolveConsumerIdentity(ctx, base, token, r.HTTPClient)
 	if err != nil {
 		return "", err
 	}
 	r.mu.Lock()
+	if version != r.sessionVersion {
+		r.mu.Unlock()
+		return "", ErrSubscriptionUnauthorized
+	}
 	r.identityBase, r.identityToken, r.identity = base, token, identity
 	r.mu.Unlock()
 	return identity, nil
@@ -200,7 +206,27 @@ func (r *ConsumerSessionResolver) Clear() {
 	}
 	r.refreshMu.Lock()
 	defer r.refreshMu.Unlock()
+	r.invalidateSessionLocked()
+}
+
+// ChangeCredential serializes an external device credential write or removal
+// with refresh rotation. The callback must not call back into the resolver.
+func (r *ConsumerSessionResolver) ChangeCredential(change func() error) error {
+	if r == nil {
+		return change()
+	}
+	r.refreshMu.Lock()
+	defer r.refreshMu.Unlock()
+	if err := change(); err != nil {
+		return err
+	}
+	r.invalidateSessionLocked()
+	return nil
+}
+
+func (r *ConsumerSessionResolver) invalidateSessionLocked() {
 	r.mu.Lock()
+	r.sessionVersion++
 	r.access = ConsumerAccess{}
 	r.accessBaseURL = ""
 	r.identityBase, r.identityToken, r.identity = "", "", ""

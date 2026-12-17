@@ -242,14 +242,14 @@ func TestGateWithoutClientDoesNotGrantAccess(t *testing.T) {
 }
 
 func TestMeterGateUsesCommittedInventoryAndOfflineClass(t *testing.T) {
-	bas := NewGateForApp(nil, nil, "business_suite", "browser-automation-studio")
-	if got := bas.CachedMeterAt("user@example.com", "workflow_executions", time.Now()); got.Reason != ReasonLeaseUnavailable {
+	bridge := NewGateForApp(nil, nil, "business_suite", "vrooli-bridge")
+	if got := bridge.CachedMeterAt("user@example.com", "workflow_executions", time.Now()); got.Reason != ReasonLeaseUnavailable {
 		t.Fatalf("declared Class B offline meter = %+v", got)
 	}
-	if got := bas.CachedMeterAt("user@example.com", "ai_credits", time.Now()); got.Reason != ReasonMeterRequiresAuthority {
+	if got := NewGateForApp(nil, nil, "business_suite", "web-console").CachedMeterAt("user@example.com", "ai_credits", time.Now()); got.Reason != ReasonMeterRequiresAuthority {
 		t.Fatalf("Class A offline meter = %+v", got)
 	}
-	if got := bas.CachedMeterAt("user@example.com", "not-a-meter", time.Now()); got.Reason != ReasonMeterUndeclared {
+	if got := bridge.CachedMeterAt("user@example.com", "not-a-meter", time.Now()); got.Reason != ReasonMeterUndeclared {
 		t.Fatalf("undeclared offline meter = %+v", got)
 	}
 	webConsole := NewGateForApp(nil, nil, "business_suite", "web-console")

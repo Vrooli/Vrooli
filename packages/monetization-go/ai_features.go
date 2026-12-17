@@ -66,6 +66,9 @@ func BuildAIFeatureRegistry(root string) (AIFeatureRegistry, error) {
 			continue
 		}
 		scenario := child.Name()
+		if strings.HasPrefix(scenario, ".") {
+			continue
+		}
 		manifest := filepath.Join(scenariosRoot, scenario, aiFeatureManifestPath)
 		features, found, err := readScenarioAIFeatures(manifest)
 		if err != nil {

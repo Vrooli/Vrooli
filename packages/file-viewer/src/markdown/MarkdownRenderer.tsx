@@ -1,3 +1,4 @@
+import { MarkdownActions } from "./components/CodeBlock.js";
 import { Component, createContext, memo, useContext, useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type MouseEvent, type ReactNode, type ErrorInfo } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -118,11 +119,13 @@ const MarkdownCallbacksContext = createContext<MarkdownCallbacks>({});
 // images stream in. Replaced by each image's real rendered height once known.
 const IMAGE_PLACEHOLDER_HEIGHT = 360;
 
+type MarkdownImageFailure = "unavailable" | "not-image";
+
 function MarkdownImage({ src, alt = "", title }: ComponentPropsWithoutRef<"img">) {
   const { t } = useFileViewerText();
   const { imageSource, imageBasePath, onFileReferenceClick } = useContext(MarkdownCallbacksContext);
   const localPath = imageSource && src && !/^https?:\/\//i.test(src) ? resolveImageSrc(src, imageBasePath) : null;
-  const [image, setImage] = useState<{ path: string; href?: string; failed?: boolean } | null>(null);
+  const [image, setImage] = useState<{ path: string; href?: string; failed?: MarkdownImageFailure } | null>(null);
   // Defer resolving + decoding a local image until it first nears the viewport,
   // then keep it mounted. Resolving all of a large document's images on open
   // floods the preview API; but unmounting them again on scroll would mutate the
@@ -147,11 +150,16 @@ function MarkdownImage({ src, alt = "", title }: ComponentPropsWithoutRef<"img">
         const preview = result.outcome === "resolved" ? result.model : null;
         if (preview && preview.kind === "image" && preview.blobHref && preview.canPreview) {
           setImage({ path: localPath, href: preview.blobHref });
+        } else if (preview) {
+          // A markdown image reference to a real, previewable non-image file
+          // (for example the README itself) is a bad reference, not a failed
+          // preview. Say so instead of treating it like a missing image.
+          setImage({ path: localPath, failed: "not-image" });
         } else {
-          setImage({ path: localPath, failed: true });
+          setImage({ path: localPath, failed: "unavailable" });
         }
       })
-      .catch(() => { if (active) setImage({ path: localPath, failed: true }); });
+      .catch(() => { if (active) setImage({ path: localPath, failed: "unavailable" }); });
     return () => { active = false; };
   }, [imageSource, localPath, seen]);
 
@@ -160,12 +168,12 @@ function MarkdownImage({ src, alt = "", title }: ComponentPropsWithoutRef<"img">
   // near its true height instead of growing as images stream in.
   if (!seen) return <span ref={holderRef} className="block" style={{ minHeight: IMAGE_PLACEHOLDER_HEIGHT }} />;
   if (image?.path === localPath && image.failed) return (
-    <button type="button" className="text-fv-accent underline break-all" onClick={() => { onFileReferenceClick?.(localPath); }}>
-      {alt || localPath} — {t(strings.viewer.unavailable)}
+    <button type="button" data-image-failure={image.failed} className="text-fv-accent underline break-all" onClick={() => { onFileReferenceClick?.(localPath); }}>
+      {alt || localPath} — {t(image.failed === "not-image" ? strings.viewer.notAnImage : strings.viewer.unavailable)}
     </button>
   );
   if (image?.path !== localPath || !image.href) return <span ref={holderRef} role="status" className="block" style={{ minHeight: IMAGE_PLACEHOLDER_HEIGHT }}>{t(strings.viewer.loadingPreview)} {alt || localPath}</span>;
-  const resolved = <img src={image.href} alt={alt} title={title} loading="lazy" decoding="async" className="max-w-full h-auto" onError={() => { setImage({ path: localPath, failed: true }); }} />;
+  const resolved = <img src={image.href} alt={alt} title={title} loading="lazy" decoding="async" className="max-w-full h-auto" onError={() => { setImage({ path: localPath, failed: "unavailable" }); }} />;
   // A resolved local image opens full-size in the file preview (zoom/pan) on
   // press. Without a preview handler (e.g. plain message bodies) it stays inert.
   if (!onFileReferenceClick) return resolved;
@@ -191,10 +199,11 @@ const markdownComponents = {
     ...props
   }: ComponentPropsWithoutRef<"code"> & { inline?: boolean }) {
     const { onFileReferenceClick, onMermaidOpen } = useContext(MarkdownCallbacksContext);
+    const action = useContext(MarkdownActions);
     const codeContent = extractTextContent(children);
     const isInline = inline ?? (!codeClassName && !codeContent.includes("\n"));
 
-    if (isInline) return <InlineCode onFileReferenceClick={onFileReferenceClick}>{children}</InlineCode>;
+    if (isInline) return <><InlineCode onFileReferenceClick={onFileReferenceClick}>{children}</InlineCode>{action?.(codeContent, "", "inline")}</>;
     if (codeClassName === "language-mermaid") return <MermaidDiagram code={codeContent} onOpenFullscreen={onMermaidOpen} />;
     return <CodeBlock code={codeContent} className={codeClassName} onFileReferenceClick={onFileReferenceClick} {...props} />;
   },
@@ -260,11 +269,16 @@ const markdownComponents = {
     <li className="leading-relaxed break-words [overflow-wrap:anywhere]">{children}</li>
   ),
 
-  blockquote: ({ children }: { children?: ReactNode }) => (
-    <blockquote className="border-l-4 border-fv-accent ps-4 my-3 italic text-fv-text-secondary">
+  blockquote: function Quote({ children, node }: import("react-markdown").ExtraProps & { children?: ReactNode }) {
+    const action = useContext(MarkdownActions);
+    // Only literal quotes. Flattening links or nested code can change shell syntax.
+    const paragraph = node?.children.length === 3 ? node.children[1] : node?.children[0];
+    const literal = paragraph?.type === "element" && paragraph.tagName === "p" && paragraph.children.length === 1 ? paragraph.children[0] : undefined;
+    return <blockquote className="border-l-4 border-fv-accent ps-4 my-3 italic text-fv-text-secondary">
       {children}
-    </blockquote>
-  ),
+      {literal?.type === "text" && action?.(literal.value, "", "quote")}
+    </blockquote>;
+  },
 
   hr: () => <hr className="my-6 border-fv-default" />,
 

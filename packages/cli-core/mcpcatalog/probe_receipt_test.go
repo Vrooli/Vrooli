@@ -173,3 +173,21 @@ func TestLoadProbeStatusRejectsFailedReceiptWithSuccessEvidence(t *testing.T) {
 		t.Fatalf("inconsistent failed receipt was trusted: status=%+v err=%v", status, err)
 	}
 }
+
+func TestAccessDeniedReceipt(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "catalog.json")
+	now := time.Now()
+	server := Server{ID: "test", Transport: "http", URL: "https://example.org/mcp"}
+	partial := ProbeResult{ProtocolVersion: "untrusted", ToolNames: []string{"partial"}, ToolCount: 1}
+	if err := SaveProbeOutcome(path, server, partial, errProbeHTTPAuth, now); err != nil {
+		t.Fatal(err)
+	}
+	status, err := LoadProbeStatus(path, server, now)
+	if err != nil || status.State != "access_denied" || status.Protocol != "" || status.ToolCount != 0 {
+		t.Fatal(status, err)
+	}
+	status, err = LoadProbeStatus(path, server, now.Add(25*time.Hour))
+	if err != nil || status.State != "stale" {
+		t.Fatal(status, err)
+	}
+}

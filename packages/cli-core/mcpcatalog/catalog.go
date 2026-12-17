@@ -73,8 +73,12 @@ type Server struct {
 	AllowPublicCalls bool     `json:"allow_public_calls,omitempty"`
 	Auth             Auth     `json:"auth,omitempty"`
 	Adapters         []string `json:"adapters,omitempty"`
-	ExpectedTools    []string `json:"expected_tools,omitempty"`
-	curatedEndpoint  bool
+	// ExcludedTools participate in inventory drift checks but are never exposed.
+	ExcludedTools []string `json:"excluded_tools,omitempty"`
+	ExpectedTools []string `json:"expected_tools,omitempty"`
+	// AgentTools is an explicit account bridge grant independent of discovery.
+	AgentTools      []string `json:"agent_tools,omitempty"`
+	curatedEndpoint bool
 }
 
 type Auth struct {
@@ -300,11 +304,14 @@ func (c Catalog) Validate() error {
 				return fmt.Errorf("MCP server %q names unsupported adapter %q", server.ID, adapter)
 			}
 		}
-		if len(server.ExpectedTools) > maxExpectedTools {
+		if len(server.ExcludedTools) > 0 && (!server.AllowPublicCalls || server.Transport != "http" || len(server.ExpectedTools) == 0 || server.Auth.Required || len(server.Headers) > 0) {
+			return fmt.Errorf("MCP server %q requires a public HTTP tool selection", server.ID)
+		}
+		if len(server.inventory()) > maxExpectedTools {
 			return fmt.Errorf("MCP server %q expected tool list exceeds %d entries", server.ID, maxExpectedTools)
 		}
 		toolNames := map[string]bool{}
-		for _, name := range server.ExpectedTools {
+		for _, name := range server.inventory() {
 			if strings.TrimSpace(name) != name || name == "" || len(name) > maxToolNameBytes || strings.ContainsAny(name, "\x00\r\n") {
 				return fmt.Errorf("MCP server %q has invalid expected tool name %q", server.ID, name)
 			}
@@ -312,6 +319,15 @@ func (c Catalog) Validate() error {
 				return fmt.Errorf("MCP server %q has duplicate expected tool name %q", server.ID, name)
 			}
 			toolNames[name] = true
+		}
+		if len(server.AgentTools) > 0 && !server.accountBridge() {
+			return fmt.Errorf("MCP server %q requires an account bridge for agent_tools", server.ID)
+		}
+		for _, name := range server.AgentTools {
+			if !toolNames[name] {
+				return fmt.Errorf("MCP server %q has duplicate or unexpected agent tool %q", server.ID, name)
+			}
+			delete(toolNames, name)
 		}
 		for _, probe := range server.Auth.CredentialFiles {
 			if probe.Environment == "" && probe.ConfigRelative == "" {

@@ -23,9 +23,10 @@ type toolObservation struct {
 }
 
 type ToolHealth struct {
-	Name      string `json:"name"`
-	State     string `json:"state"`
-	CheckedAt string `json:"called_at,omitempty"`
+	CurrentSchema bool   `json:"current_schema,omitempty"`
+	Name          string `json:"name"`
+	State         string `json:"state"`
+	CheckedAt     string `json:"called_at,omitempty"`
 }
 
 func toolPath(path string, server Server, name string) (string, error) {
@@ -144,11 +145,14 @@ func readObservation(path string, server Server, name string, now time.Time) (to
 	return entry, nil
 }
 
-// ToolHealth reads only the reviewed tool names of an eligible public server.
+// ToolHealth reads only the callable tools of reviewed public and account servers.
 func (c Catalog) ToolHealth(path, id string, now time.Time) ([]ToolHealth, error) {
 	server, ok := c.PublicToolServer(id)
 	if !ok {
-		return nil, nil
+		server, ok = c.Lookup(id)
+		if !ok || !server.ReviewedAccount() {
+			return nil, nil
+		}
 	}
 	latest, err := readObservation(path, server, "", now)
 	if err != nil {
@@ -156,11 +160,14 @@ func (c Catalog) ToolHealth(path, id string, now time.Time) ([]ToolHealth, error
 	}
 	rows := make([]ToolHealth, 0, len(server.ExpectedTools))
 	for _, name := range server.ExpectedTools {
+		if !server.AllowPublicCalls && !server.AllowsAccountTool(name) {
+			continue
+		}
 		entry, err := readObservation(path, server, name, now)
 		if err != nil {
 			return nil, err
 		}
-		row := ToolHealth{Name: name, State: entry.Outcome}
+		row := ToolHealth{Name: name, State: entry.Outcome, CurrentSchema: ProbeIsCurrent(latest.At, now) && latest.Inputs[name] != "" && latest.Inputs[name] != "blocked"}
 		if !entry.At.IsZero() {
 			row.CheckedAt = entry.At.Format(time.RFC3339)
 		}

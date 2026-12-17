@@ -2,6 +2,7 @@ package repocontract
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"sync/atomic"
@@ -101,4 +102,18 @@ func decodeRuntimeHomeSnapshot(data []byte) (*Contract, error) {
 		return nil, err
 	}
 	return &Contract{doc: contractDoc{RuntimeHome: cloneRuntimeHomeSpec(snapshot.RuntimeHome)}}, nil
+}
+
+// RuntimeHomeBuildFlag embeds the source contract for native entrypoints
+// that call buildinfo.PinCompiledRuntimeHome before accessing operator state.
+func RuntimeHomeBuildFlag(root string) (string, error) {
+	c, err := LoadDefault(root)
+	if err != nil {
+		return "", err
+	}
+	data, err := c.RuntimeHomeSnapshot()
+	if err != nil {
+		return "", err
+	}
+	return "-X github.com/vrooli/vrooli/internal/buildinfo.RuntimeHomeSnapshotBase64=" + base64.StdEncoding.EncodeToString(data), nil
 }

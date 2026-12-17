@@ -58,6 +58,7 @@
     ]
   },
   "live_catalog_mode": "curated",
+  "staleness_budget_days": 365,
   "model_aliases": {
     "openrouter/deepseek/deepseek-v4.1-flash": {
       "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash",

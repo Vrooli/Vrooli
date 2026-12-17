@@ -49,9 +49,18 @@ type Report struct {
 
 // JobSection summarizes the ledger.
 type JobSection struct {
-	Total   int            `json:"total"`
-	ByState map[string]int `json:"by_state"`
-	Items   []JobItem      `json:"items"`
+	Total       int              `json:"total"`
+	Invalid     int              `json:"invalid"`
+	InvalidJobs []InvalidJobItem `json:"invalid_jobs"`
+	ByState     map[string]int   `json:"by_state"`
+	Items       []JobItem        `json:"items"`
+}
+
+// InvalidJobItem identifies a ledger file whose contents did not pass strict
+// job validation. Its filename is diagnostic only; no decoded fields are used.
+type InvalidJobItem struct {
+	File  string `json:"file"`
+	Error string `json:"error"`
 }
 
 // JobItem is one job with its evaluation and promotion state.
@@ -268,7 +277,7 @@ func Build(ctx context.Context, root string, now time.Time) (Report, error) {
 	}
 	report := Report{
 		Schema: Schema, Root: root, GeneratedAt: now.UTC(),
-		Jobs:          JobSection{ByState: map[string]int{}},
+		Jobs:          JobSection{ByState: map[string]int{}, InvalidJobs: []InvalidJobItem{}},
 		Experiments:   ExperimentSection{Items: []ExperimentItem{}},
 		Variants:      VariantSection{Current: map[string]string{}, Variants: []VariantItem{}},
 		Adapters:      AdapterSection{Items: []AdapterItem{}},
@@ -284,9 +293,14 @@ func Build(ctx context.Context, root string, now time.Time) (Report, error) {
 		return Report{}, err
 	}
 	journal.Now = func() time.Time { return now.UTC() }
-	jobs, err := journal.List(ctx)
+	jobs, jobIssues, err := journal.ListForInspection(ctx)
 	if err != nil {
 		return Report{}, err
+	}
+	report.Jobs.Invalid = len(jobIssues)
+	for _, issue := range jobIssues {
+		report.Jobs.InvalidJobs = append(report.Jobs.InvalidJobs, InvalidJobItem{File: issue.File, Error: issue.Error})
+		report.Attention = append(report.Attention, fmt.Sprintf("ledger job %s is invalid and excluded from report state: %s", issue.File, issue.Error))
 	}
 	catalog, err := variantcatalog.NewStore(filepath.Join(root, "catalog", "variants.json"))
 	if err != nil {

@@ -47,12 +47,8 @@ func parseArgs(schema ArgSchema, args []string, core *ScenarioApp, stdout, stder
 		ctx.stderr = os.Stderr
 	}
 
-	for _, f := range schema.Flags {
-		if f.Default != "" && !f.Bool {
-			ctx.flagValues[f.Name] = f.Default
-			ctx.flagLists[f.Name] = []string{f.Default}
-		}
-	}
+	// Keep only explicit inputs here. Flag, FlagValues and FlagBindings
+	// resolve defaults without losing whether the caller supplied a flag.
 
 	rawPositionals := make([]string, 0, len(args))
 	namedPositionals := map[string]string{}
@@ -141,9 +137,6 @@ func parseArgs(schema ArgSchema, args []string, core *ScenarioApp, stdout, stder
 			return nil, fmt.Errorf("invalid value %q for --%s: %s", value, flag.Name, valueChoices(flag))
 		}
 		ctx.flagValues[flag.Name] = value
-		if !ctx.flagSet[flag.Name] {
-			ctx.flagLists[flag.Name] = nil
-		}
 		ctx.flagLists[flag.Name] = append(ctx.flagLists[flag.Name], value)
 		ctx.flagSet[flag.Name] = true
 	}

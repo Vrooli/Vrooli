@@ -52,21 +52,36 @@ export function useImageInspection(stage: ImageDimensions, image: ImageDimension
   };
   const down = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
     event.stopPropagation();
     const rect = event.currentTarget.getBoundingClientRect();
     origin.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     points.current.set(event.pointerId, { x: event.clientX - origin.current.x, y: event.clientY - origin.current.y });
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* capture is optional */ }
     baseline();
   };
   const move = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!points.current.has(event.pointerId)) return;
-    points.current.set(event.pointerId, { x: event.clientX - origin.current.x, y: event.clientY - origin.current.y });
+    const previousPoint = points.current.get(event.pointerId);
+    if (!previousPoint) return;
+    event.preventDefault();
+    const point = { x: event.clientX - origin.current.x, y: event.clientY - origin.current.y };
+    points.current.set(event.pointerId, point);
     const start = gesture.current;
     const [a, b] = Array.from(points.current.values());
     if (!start || !a) return;
-    const center = b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : a;
-    const scale = b && start.distance > 0 ? Math.max(0.01, Math.min(8, start.view.scale * Math.hypot(b.x - a.x, b.y - a.y) / start.distance)) : start.view.scale;
+    if (!b) {
+      // Single-pointer pan is incremental from the last pointer position. A
+      // start-to-current delta feels stuck after clamping at an edge: the
+      // image would not begin moving back until the pointer retraced the
+      // overshoot. Incremental deltas follow the pointer immediately.
+      const dx = point.x - previousPoint.x;
+      const dy = point.y - previousPoint.y;
+      const next = boundImage({ ...current.current, x: current.current.x + dx, y: current.current.y + dy }, dimensions, stage);
+      paint(next);
+      return;
+    }
+    const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const scale = start.distance > 0 ? Math.max(0.01, Math.min(8, start.view.scale * Math.hypot(b.x - a.x, b.y - a.y) / start.distance)) : start.view.scale;
     const ratio = scale / start.view.scale;
     paint(boundImage({ scale, x: center.x - (start.center.x - start.view.x) * ratio, y: center.y - (start.center.y - start.view.y) * ratio }, dimensions, stage));
   };
@@ -84,8 +99,7 @@ export function useImageInspection(stage: ImageDimensions, image: ImageDimension
       const previous = current.current;
       const factor = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? stage.height : 1;
       const next = zoomImage(previous, previous.scale * Math.exp(-event.deltaY * factor * 0.002), { x: event.clientX - rect.left - rect.width / 2, y: event.clientY - rect.top - rect.height / 2 }, rotatedDimensions(image, rotation), stage);
-      current.current = next;
-      setManualView(next);
+      paint(next);
     };
     element.addEventListener("wheel", wheel, { passive: false });
     return () => { element.removeEventListener("wheel", wheel); };

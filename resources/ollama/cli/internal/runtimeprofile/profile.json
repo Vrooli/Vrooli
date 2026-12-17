@@ -61,6 +61,14 @@
     "model-forge/granite-opencode:lora-v4": {
       "context_tokens": 16384,
       "reason": "Matches the OpenCode local provider projection and the v4 adapter serving context. Measured load: 8.04 GiB VRAM at 16384 with no CPU offload."
+    },
+    "amkemma-write:3.3-q4": {
+      "context_tokens": 16384,
+      "reason": "Local human-voice Q4_K_M writing model; 16k context keeps the role's declared window within the explicit runner override and fits the host GPU budget."
+    },
+    "cadence:9b-nc": {
+      "context_tokens": 16384,
+      "reason": "Cadence-9B Q4_K_M local noncommercial experiment role; 16k context matches its declared model-policy window."
     }
   }
 }

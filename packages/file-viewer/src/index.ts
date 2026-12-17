@@ -66,3 +66,4 @@ export {
   READER_FONT_MIN,
   useTypographyPinch,
 } from "./lib/typography.js";
+export { MarkdownActions } from "./markdown/components/CodeBlock.js";

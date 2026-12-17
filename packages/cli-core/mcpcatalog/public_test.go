@@ -102,6 +102,9 @@ func TestPublicDiscoveryAndCall(t *testing.T) {
 			if err != nil || len(session.Tools) != 1 || session.MatchesExpected != (mode != "changed") {
 				t.Fatal("discovery failed", err)
 			}
+			if session.CanCall("search") != (mode != "changed" && mode != "destructive") || session.CanCall("unlisted") || calls.Load() != 0 {
+				t.Fatal("preparation did not respect discovery policy")
+			}
 			for _, input := range []string{"null", "[]", "{}", strings.Repeat(" ", MaxPublicInput+1)} {
 				if _, err := session.Call(t.Context(), "search", json.RawMessage(input)); err == nil {
 					t.Error("invalid input accepted")
@@ -130,5 +133,77 @@ func TestPublicDiscoveryAndCall(t *testing.T) {
 				t.Errorf("expected %d calls, got %d", want, calls.Load())
 			}
 		})
+	}
+}
+
+func TestMissingPublicArgumentDiagnostic(t *testing.T) {
+	for _, field := range []string{"objective", "unsafe\nmessage", strings.Repeat("x", 65)} {
+		s := PublicSession{allowed: map[string][]string{"scrape": {"url", field}}}
+		_, err := s.Call(t.Context(), "scrape", json.RawMessage(`{"url":"private-value"}`))
+		if err == nil || strings.Contains(err.Error(), field) != (field == "objective") || strings.Contains(err.Error(), "private-value") || s.called.Load() {
+			t.Fatalf("unexpected validation error %v", err)
+		}
+	}
+}
+
+func TestFilteredPublicToolBoundary(t *testing.T) {
+	c, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"huggingface-hub", "firecrawl-docs", "tavily-docs", "langchain-docs"} {
+		s, ok := c.PublicToolServer(id)
+		if !ok || len(s.ExcludedTools) == 0 || len(s.ExpectedTools) != 1 {
+			t.Fatal(id)
+		}
+		session := PublicSession{allowed: map[string][]string{}}
+		for _, name := range s.inventory() {
+			session.allowed[name] = nil
+			session.Tools = append(session.Tools, PublicTool{Name: name})
+		}
+		session.restrictPublic(s)
+		if len(session.Tools) != 1 || session.Tools[0].Name != s.ExpectedTools[0] || len(session.allowed) != 1 {
+			t.Fatal(id)
+		}
+		for _, blocked := range s.ExcludedTools {
+			if _, err := session.Call(t.Context(), blocked, json.RawMessage("{}")); err == nil {
+				t.Fatal(blocked)
+			}
+		}
+		for _, render := range []func([]Server) ([]byte, error){RenderClaudeConfig, RenderCodexConfig} {
+			config, err := render([]Server{s})
+			if err != nil || strings.Contains(string(config), s.URL) || !strings.Contains(string(config), `"integration-hub"`) || !strings.Contains(string(config), `"serve"`) {
+				t.Fatal(string(config), err)
+			}
+			altered := s
+			altered.URL = "https://example.org/"
+			if _, err = render([]Server{altered}); err == nil {
+				t.Fatal("modified definition accepted")
+			}
+		}
+	}
+}
+
+func TestHubSelectionPin(t *testing.T) {
+	c, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, ok := c.Lookup("vrooli-hub")
+	if !ok || !s.ReviewedHub() {
+		t.Fatal("review public catalog before changing the hub digest")
+	}
+	for _, client := range []string{"claude", "codex"} {
+		p, err := c.ResolveSelection(client, []string{s.ID})
+		if err != nil || !strings.Contains(string(p.Config), s.Args[3]) {
+			t.Fatal(client, err)
+		}
+	}
+	s.Args = []string{"mcp", "hub", "--account", "firecrawl-oauth"}
+	if _, err := RenderCodexConfig([]Server{s}); err == nil {
+		t.Fatal("account substitution")
+	}
+	if _, err := RenderClaudeConfig([]Server{s}); err == nil {
+		t.Fatal("account substitution")
 	}
 }

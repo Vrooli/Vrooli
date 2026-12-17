@@ -44,6 +44,20 @@ describe("document reader", () => {
     expect(runtime.session.zoom).toHaveBeenLastCalledWith("0.625");
     expect(screen.getByTestId("file-preview-download")).toHaveAttribute("href", "/preview/blob");
   });
+  it("pans the page with a mouse drag while keeping controls clickable", async () => {
+    await loaded();
+    const region = screen.getByRole("region", { name: strings.viewer.pdfPreview });
+    Object.defineProperty(region, "setPointerCapture", { configurable: true, value: vi.fn() });
+    Object.defineProperty(region, "releasePointerCapture", { configurable: true, value: vi.fn() });
+    region.scrollLeft = 20;
+    region.scrollTop = 40;
+    fireEvent.pointerDown(region, { pointerId: 4, pointerType: "mouse", button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(region, { pointerId: 4, pointerType: "mouse", clientX: 40, clientY: 70 });
+    expect(region.scrollLeft).toBe(80);
+    expect(region.scrollTop).toBe(70);
+    fireEvent.pointerUp(region, { pointerId: 4, pointerType: "mouse", clientX: 40, clientY: 70 });
+  });
+
   it("searches text, moves between results and clears highlights when search closes", async () => {
     const { events } = await loaded();
     fireEvent.click(screen.getByRole("button", { name: c.searchDocument }));

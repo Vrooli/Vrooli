@@ -69,3 +69,28 @@ func TestExchangeAuthorizationCodeSendsVerifierAndReturnsTokens(t *testing.T) {
 		t.Fatalf("access = %#v err = %v", access, err)
 	}
 }
+
+func TestPKCECanonicalNativeReturn(t *testing.T) {
+	for _, valid := range []string{"http://[::1]:43111/callback", "http://127.0.0.1:3129/"} {
+		if err := ValidateLoopbackRedirect(valid); err != nil {
+			t.Errorf("%q: %v", valid, err)
+		}
+	}
+	for _, invalid := range []string{"http://127.0.0.1:65536/callback", "http://127.0.0.1:0/callback", "http://localhost:1234/callback", "http://127.0.0.2:1234/callback", "http://127.0.0.1:1234", "http://127.0.0.1:1234/callback?", "http://127.0.0.1:1234/callback#fragment", "http://user@127.0.0.1:1234/callback", "https://127.0.0.1:1234/callback"} {
+		if ValidateLoopbackRedirect(invalid) == nil {
+			t.Errorf("accepted %q", invalid)
+		}
+	}
+	challenge, err := NewPKCEChallenge()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ValidS256Challenge(challenge.Challenge) || !MatchesS256(challenge.Verifier, challenge.Challenge) || MatchesS256("wrong", challenge.Challenge) {
+		t.Fatal("S256 verification failed")
+	}
+	for _, invalid := range []string{"abc", challenge.Challenge + "=", strings.Repeat("A", 42) + "B"} {
+		if ValidS256Challenge(invalid) {
+			t.Error("accepted a malformed challenge")
+		}
+	}
+}

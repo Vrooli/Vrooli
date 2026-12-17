@@ -103,6 +103,10 @@ func BuildMeterInventory(repoRoot string) (MeterInventory, error) {
 	}
 	byKey := make(map[string]*MeterSummary)
 	for _, path := range paths {
+		scenario := filepath.Base(filepath.Dir(filepath.Dir(path)))
+		if strings.HasPrefix(scenario, ".") {
+			continue
+		}
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return MeterInventory{}, fmt.Errorf("read %s: %w", path, err)
@@ -111,7 +115,6 @@ func BuildMeterInventory(repoRoot string) (MeterInventory, error) {
 		if err := json.Unmarshal(data, &declaration); err != nil {
 			return MeterInventory{}, fmt.Errorf("parse %s: %w", path, err)
 		}
-		scenario := filepath.Base(filepath.Dir(filepath.Dir(path)))
 		for _, meter := range declaration.Meters {
 			if meter.LimitKey == "" || meter.Class == "" {
 				return MeterInventory{}, fmt.Errorf("%s contains an incomplete meter", path)

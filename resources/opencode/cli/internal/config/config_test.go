@@ -241,7 +241,7 @@ func TestRender_SamplingOmittedWhenAbsent(t *testing.T) {
 func TestRender_ProjectsAndRemovesManagedLocalAgent(t *testing.T) {
 	op := sampleOllama()
 	profile := testLocalAgent()
-	out, err := Render(nil, Inputs{
+	out, err := Render([]byte(`{"agent":{"local":{"steps":24}}}`), Inputs{
 		Provider: "ollama", ChatModel: "gemma4:12b", CompletionModel: "gemma4:12b", Repoint: true,
 		Ollama: op, LocalAgent: &profile,
 	})
@@ -255,6 +255,9 @@ func TestRender_ProjectsAndRemovesManagedLocalAgent(t *testing.T) {
 	agent := m["agent"].(map[string]any)[localAgentID].(map[string]any)
 	if agent["model"] != "ollama/gemma4:12b" || agent["mode"] != "primary" {
 		t.Fatalf("local agent = %v", agent)
+	}
+	if _, ok := agent["steps"]; ok {
+		t.Fatalf("obsolete step limit survived projection: %v", agent)
 	}
 	if agent["prompt"] != profile.Prompt {
 		t.Fatalf("local agent prompt is not the contract profile prompt")

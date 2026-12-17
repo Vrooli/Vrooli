@@ -9,6 +9,7 @@
         "ai-gateway",
         "audio-tools",
         "browser-automation-studio",
+        "device-control",
         "landing-page-business-suite",
         "switchboard",
         "web-console"
@@ -29,20 +30,9 @@
       ]
     },
     {
-      "limit_key": "voice_minutes",
-      "class": "B",
-      "declared_by": [
-        "audio-tools"
-      ],
-      "bundle_keys": [
-        "business_suite"
-      ]
-    },
-    {
       "limit_key": "workflow_executions",
       "class": "B",
       "declared_by": [
-        "browser-automation-studio",
         "vrooli-bridge"
       ],
       "bundle_keys": [

@@ -389,7 +389,7 @@ describe("HTML text preview", () => {
     const iframe = screen.getByTitle(strings.viewer.htmlPreview);
     expect(iframe).not.toHaveAttribute("src");
     expect(iframe.getAttribute("srcdoc")).toMatch(/<base href="http:\/\/localhost(?::\d+)?\/api\/v1\/sessions\/s\/file-previews\/pv-1\/runtime\/">/);
-    expect(iframe.getAttribute("srcdoc")).toContain("script-src 'unsafe-inline' http://localhost");
+    expect(iframe.getAttribute("srcdoc")).toContain("script-src 'unsafe-inline' 'wasm-unsafe-eval' http://localhost");
     expect(iframe).toHaveAttribute("sandbox", "allow-scripts");
     expect(iframe).not.toHaveAttribute("allow-same-origin");
   });

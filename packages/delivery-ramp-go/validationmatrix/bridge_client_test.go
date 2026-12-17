@@ -101,7 +101,7 @@ func TestDiscoverDerivesIOSCapabilityFromProbedHostFacts(t *testing.T) {
 		Status: registryv1.NodeStatus_NODE_STATUS_ONLINE,
 		// Real nodes advertise verb patterns here, not platform names.
 		Capabilities: []string{"host inventory*", "setup*", "scenario status*"},
-		Scopes:       []string{"vrooli-bridge:read", "vrooli-bridge:write"},
+		Scopes:       []string{"vrooli-bridge:read", "vrooli-bridge:write", "vrooli:read"},
 	}}}, nil, nil, WithPlatform("ios"), WithHostProber(stubHostProber{
 		facts: map[string]HostFacts{"mac-1": darwinFacts("26.1", "iOS 26.1")},
 	}))
@@ -131,7 +131,7 @@ func TestDiscoverDerivesIOSCapabilityFromProbedHostFacts(t *testing.T) {
 // A dispatch scope is "vrooli-bridge:write". Matching a "scenario test" string
 // rejected every real node, because no node has ever carried such a scope.
 func TestDiscoverAcceptsRealBridgeWriteScope(t *testing.T) {
-	for _, scopes := range [][]string{{"vrooli-bridge:write"}, {"vrooli-bridge:read", "vrooli-bridge:write"}} {
+	for _, scopes := range [][]string{{"vrooli-bridge:write", "vrooli:read"}, {"vrooli-bridge:read", "vrooli-bridge:write", "vrooli:read"}} {
 		client := NewClientForTesting(fakeRegistry{nodes: []*registryv1.Node{{
 			Id: "mac-1", Os: "darwin", Online: true, Status: registryv1.NodeStatus_NODE_STATUS_ONLINE, Scopes: scopes,
 		}}}, nil, nil, WithPlatform("ios"), WithHostProber(stubHostProber{
@@ -167,7 +167,7 @@ func TestDiscoverRejectsNodeWithoutDispatchScope(t *testing.T) {
 func TestDiscoverReportsDarwinNodeWithoutXcodeAsUnavailable(t *testing.T) {
 	client := NewClientForTesting(fakeRegistry{nodes: []*registryv1.Node{{
 		Id: "mac-1", Os: "darwin", Online: true, Status: registryv1.NodeStatus_NODE_STATUS_ONLINE,
-		Scopes: []string{"vrooli-bridge:write"},
+		Scopes: []string{"vrooli-bridge:write", "vrooli:read"},
 	}}}, nil, nil, WithPlatform("ios"), WithHostProber(stubHostProber{
 		facts: map[string]HostFacts{"mac-1": darwinFacts("", "")},
 	}))
@@ -189,7 +189,7 @@ func TestDiscoverReportsDarwinNodeWithoutXcodeAsUnavailable(t *testing.T) {
 func TestDiscoverReportsMissingSimulatorRuntimeDistinctly(t *testing.T) {
 	client := NewClientForTesting(fakeRegistry{nodes: []*registryv1.Node{{
 		Id: "mac-1", Os: "darwin", Online: true, Status: registryv1.NodeStatus_NODE_STATUS_ONLINE,
-		Scopes: []string{"vrooli-bridge:write"},
+		Scopes: []string{"vrooli-bridge:write", "vrooli:read"},
 	}}}, nil, nil, WithPlatform("ios"), WithHostProber(stubHostProber{
 		facts: map[string]HostFacts{"mac-1": darwinFacts("26.1", "")},
 	}))
@@ -211,7 +211,7 @@ func TestDiscoverReportsMissingSimulatorRuntimeDistinctly(t *testing.T) {
 func TestDiscoverReportsProbeFailureDistinctFromMissingCapability(t *testing.T) {
 	client := NewClientForTesting(fakeRegistry{nodes: []*registryv1.Node{{
 		Id: "mac-1", Os: "darwin", Online: true, Status: registryv1.NodeStatus_NODE_STATUS_ONLINE,
-		Scopes: []string{"vrooli-bridge:write"},
+		Scopes: []string{"vrooli-bridge:write", "vrooli:read"},
 	}}}, nil, nil, WithPlatform("ios"), WithHostProber(stubHostProber{err: errors.New("probe failed")}))
 
 	targets, err := client.Discover(context.Background())
@@ -227,7 +227,7 @@ func TestDiscoverReportsProbeFailureDistinctFromMissingCapability(t *testing.T) 
 func TestDiscoverNeverReportsLinuxNodeAsIOSTarget(t *testing.T) {
 	client := NewClientForTesting(fakeRegistry{nodes: []*registryv1.Node{{
 		Id: "linux-1", Os: "linux", Online: true, Status: registryv1.NodeStatus_NODE_STATUS_ONLINE,
-		Scopes: []string{"vrooli-bridge:write"},
+		Scopes: []string{"vrooli-bridge:write", "vrooli:read"},
 	}}}, nil, nil, WithPlatform("ios"), WithHostProber(stubHostProber{
 		facts: map[string]HostFacts{"linux-1": androidFacts("linux", true, true)},
 	}))
@@ -257,7 +257,7 @@ func TestDiscoverDerivesAndroidCapabilityAndEmulatorAcceleration(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			client := NewClientForTesting(fakeRegistry{nodes: []*registryv1.Node{{
 				Id: "android-1", Os: "linux", Online: true, Status: registryv1.NodeStatus_NODE_STATUS_ONLINE,
-				Scopes: []string{"vrooli-bridge:write"},
+				Scopes: []string{"vrooli-bridge:write", "vrooli:read"},
 			}}}, nil, nil, WithPlatform("android"), WithHostProber(stubHostProber{
 				facts: map[string]HostFacts{"android-1": tt.facts},
 			}))
@@ -422,7 +422,7 @@ func TestDiscoverDistinguishesUnprobedToolchainFromAbsentToolchain(t *testing.T)
 	}}
 	client := NewClientForTesting(fakeRegistry{nodes: []*registryv1.Node{{
 		Id: "mac-1", Name: "minimouse", Os: "darwin", Online: true,
-		Status: registryv1.NodeStatus_NODE_STATUS_ONLINE, Scopes: []string{"vrooli-bridge:write"},
+		Status: registryv1.NodeStatus_NODE_STATUS_ONLINE, Scopes: []string{"vrooli-bridge:write", "vrooli:read"},
 	}}}, nil, nil, WithPlatform("ios"), WithHostProber(stubHostProber{
 		facts: map[string]HostFacts{"mac-1": legacyFacts},
 	}))
@@ -444,7 +444,7 @@ func TestDiscoverDistinguishesUnprobedToolchainFromAbsentToolchain(t *testing.T)
 	// The distinction matters: an absent Xcode names Xcode instead.
 	absent := NewClientForTesting(fakeRegistry{nodes: []*registryv1.Node{{
 		Id: "mac-2", Os: "darwin", Online: true,
-		Status: registryv1.NodeStatus_NODE_STATUS_ONLINE, Scopes: []string{"vrooli-bridge:write"},
+		Status: registryv1.NodeStatus_NODE_STATUS_ONLINE, Scopes: []string{"vrooli-bridge:write", "vrooli:read"},
 	}}}, nil, nil, WithPlatform("ios"), WithHostProber(stubHostProber{
 		facts: map[string]HostFacts{"mac-2": darwinFacts("", "")},
 	}))
@@ -454,5 +454,17 @@ func TestDiscoverDistinguishesUnprobedToolchainFromAbsentToolchain(t *testing.T)
 	}
 	if absentTargets[0].MissingCapability == target.MissingCapability {
 		t.Fatal("an absent toolchain and an unprobed toolchain must not report the same missing capability")
+	}
+}
+
+func TestHostInventoryAndReleasePermissionsAreIndependent(t *testing.T) {
+	node := &registryv1.Node{Id: "mac-1", Os: "darwin", Online: true, Status: registryv1.NodeStatus_NODE_STATUS_ONLINE, Scopes: []string{"vrooli-bridge:write"}}
+	if nodeReachable(node) || nodeTarget(node, HostFacts{}, nil, "ios").MissingCapability != "vrooli:read" {
+		t.Fatal("bridge write cannot authorize host inventory")
+	}
+	node.Scopes = []string{"vrooli:read"}
+	target := nodeTarget(node, darwinFacts("26.1", "iOS 26.1"), nil, "ios")
+	if !nodeReachable(node) || !target.Supports(CapabilitySimctl) || target.Available || target.BridgeTrust.DispatchAuthorized {
+		t.Fatalf("inventory must preserve capabilities without granting execution: %+v", target)
 	}
 }

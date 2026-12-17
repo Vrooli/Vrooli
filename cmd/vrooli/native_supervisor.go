@@ -13,6 +13,7 @@ import (
 	"github.com/vrooli/repo-contract-go/cliinvoke"
 	runtimeapp "github.com/vrooli/vrooli/internal/app/runtime"
 	"github.com/vrooli/vrooli/internal/buildinfo"
+	"github.com/vrooli/vrooli/internal/clifreshness"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/runtimesupervisor"
 )
@@ -29,6 +30,12 @@ func runNativeSupervisorCommand(args []string, stderr io.Writer) (bool, int) {
 	if err := buildinfo.PinCompiledRuntimeHome(); err != nil {
 		_, _ = fmt.Fprintln(stderr, "native supervisor bootstrap refused: compiled runtime-home authority is invalid")
 		return true, 1
+	}
+	// Recovery resolves runtime paths. Pin the serving image's contract
+	// first, even when the source hint is unavailable. Service mode excludes
+	// checkout re-execution but still requires startup recovery.
+	if refresh := clifreshness.MaybeReexec(context.Background(), "", args, stderr); !shouldDispatchAfterRefresh(refresh) {
+		return true, refresh.ExitCode
 	}
 	if err := guardRootActivationEntrypoint(true); err != nil {
 		_, _ = fmt.Fprintln(stderr, err)

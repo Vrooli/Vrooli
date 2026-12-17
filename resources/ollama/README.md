@@ -72,6 +72,7 @@ instead of hard-coding concrete model names:
 | `classify.routing` | `qwen3.5:4b` | structured routing and classification |
 | `code.local` | `gemma4:12b` | local code-specialized generation (tool-calling capable) |
 | `write.default` | `gemma4:12b` | local prose and editorial writing |
+| `write.human.local` | `amkemma-write:3.3-q4` | local human-voice short-form writing for the `write.human` gateway lane |
 | `vision.default` | `qwen3-vl:4b` | local visual understanding |
 | `chat.uncensored` | `huihui_ai/granite4.1-abliterated:8b` | explicit-only unrestricted local chat; never a default target |
 

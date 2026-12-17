@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ChevronLeft, ChevronRight, Minus, Plus, Search, X } from "lucide-react";
 import { useFileViewerText } from "../../i18n/context.js";
 import { strings } from "../../i18n/strings.js";
@@ -47,6 +47,49 @@ function PdfReader({ model }: PreviewRendererProps) {
   const changeZoom = (value: string) => { setZoom(value); reader.zoom(value); };
   const manualZoom = (factor: number) => { changeZoom(String(Math.max(0.1, Math.min(4, reader.scale * factor)))); };
   const zoomOptions = ["0.5", "0.75", "1", "1.25", "1.5", "2", "3", "4"];
+  // Mouse/pen drag pans the rendered PDF. Touch keeps the browser's native
+  // scroll gesture; links and form controls keep their own clicks. Panning is
+  // incremental so it stays glued to the pointer even past a scroll edge.
+  const panDrag = useRef<{ pointerId: number; x: number; y: number; left: number; top: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+  const onPanDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "touch" || event.button !== 0) return;
+    const target = event.target as Element | null;
+    if (target?.closest("a, button, input, textarea, select, [contenteditable='true']")) return;
+    const element = event.currentTarget;
+    event.preventDefault();
+    panDrag.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      left: element.scrollLeft,
+      top: element.scrollTop,
+      moved: false,
+    };
+    try { element.setPointerCapture(event.pointerId); } catch { /* optional */ }
+  }, []);
+  const onPanMove = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = panDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 3) return;
+    drag.moved = true;
+    event.preventDefault();
+    const element = event.currentTarget;
+    element.scrollLeft = drag.left - dx;
+    element.scrollTop = drag.top - dy;
+  }, []);
+  const finishPan = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = panDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    panDrag.current = null;
+    try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* optional */ }
+    if (drag.moved) {
+      suppressClick.current = true;
+      window.setTimeout(() => { suppressClick.current = false; }, 0);
+    }
+  }, []);
   const metadata = ["PDF", reader.pages ? t(c.pageCount, { count: reader.pages }) : "", formatBytes(model.sizeBytes)].filter(Boolean).join(" · ");
   return <ArtifactFrame testId="file-preview-pdf">
     <PreviewToolbar label={t(c.pdfControls)}>
@@ -79,7 +122,24 @@ function PdfReader({ model }: PreviewRendererProps) {
         </div>
         <p role="status" className="px-1 pb-0.5 pt-1 text-[11px] text-fv-text-muted">{query ? reader.matches.pending ? t(c.searching) : t(c.searchMatches, { current: reader.matches.current, total: reader.matches.total }) : t(c.searchHint)}</p>
       </div>}
-      <div ref={reader.containerRef} role="region" className="fv-pdf-scroll absolute inset-0 overflow-auto" data-testid={selectors.artifactPreview.pdfPages} tabIndex={0} aria-label={t(strings.viewer.pdfPreview)}>
+      <div
+        ref={reader.containerRef}
+        role="region"
+        className="fv-pdf-scroll absolute inset-0 cursor-grab overflow-auto active:cursor-grabbing"
+        data-testid={selectors.artifactPreview.pdfPages}
+        tabIndex={0}
+        aria-label={t(strings.viewer.pdfPreview)}
+        onPointerDown={onPanDown}
+        onPointerMove={onPanMove}
+        onPointerUp={finishPan}
+        onPointerCancel={finishPan}
+        onClickCapture={(event) => {
+          if (!suppressClick.current) return;
+          suppressClick.current = false;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+      >
         <div ref={reader.pagesRef} className="pdfViewer" />
       </div>
       {!ready && !reader.passwordNeeded && !reader.failed && <div className="pointer-events-none absolute inset-0"><PreviewLoading label={t(c.loadingPdf)} /></div>}

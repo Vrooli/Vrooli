@@ -18,6 +18,7 @@ const sessionRequestLimit = 16 << 10
 // endpoints. It stores only the refresh credential through credential
 // authority and never returns the credential value.
 type SessionModule struct {
+	Resolver *credentialclient.ConsumerSessionResolver
 	Client   credentialclient.Client
 	Identity string
 	Field    string
@@ -43,7 +44,12 @@ func (m *SessionModule) Provision(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "refresh_token is required", http.StatusBadRequest)
 		return
 	}
-	response, err := m.Client.Provision(r.Context(), credentialclient.ProvisionRequest{Identity: m.Identity, Field: m.Field, Value: request.RefreshToken})
+	var response credentialclient.ProvisionResponse
+	err := m.Resolver.ChangeCredential(func() error {
+		var err error
+		response, err = m.Client.Provision(r.Context(), credentialclient.ProvisionRequest{Identity: m.Identity, Field: m.Field, Value: request.RefreshToken})
+		return err
+	})
 	if err != nil {
 		http.Error(w, "subscription session could not be stored", http.StatusBadGateway)
 		return
@@ -85,7 +91,9 @@ func (m *SessionModule) Remove(ctx context.Context) error {
 	if m == nil || m.Client == nil {
 		return errors.New("credential authority unavailable")
 	}
-	if err := m.Client.Delete(ctx, m.Identity, m.Field); err != nil {
+	if err := m.Resolver.ChangeCredential(func() error {
+		return m.Client.Delete(ctx, m.Identity, m.Field)
+	}); err != nil {
 		return err
 	}
 	if m.OnDelete != nil {

@@ -63,7 +63,9 @@ describe("persisted view options", () => {
     }));
     render(<Harness previewSource={source(listDirectory)} />, { host: { viewPreferences: preferences } });
     fireEvent.click(screen.getByText("open"));
-    fireEvent.click(await screen.findByTestId("directory-up"));
+    await screen.findByTestId("file-preview-directory");
+    fireEvent.click(screen.getByTestId("file-preview-path-search-toggle"));
+    fireEvent.click(await screen.findByTestId("file-preview-path-parent"));
     await waitFor(() => expect(listDirectory).toHaveBeenLastCalledWith(expect.objectContaining({ resolvedPath: "/" }), expect.anything()));
     await waitFor(() => expect(screen.getByTestId("directory-toggle-hidden")).toBeEnabled());
     fireEvent.click(screen.getByTestId("directory-toggle-hidden"));

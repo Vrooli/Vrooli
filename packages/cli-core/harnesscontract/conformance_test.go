@@ -22,7 +22,6 @@ func withDeclaredLocalAgent(t *testing.T, contract *Contract, config map[string]
 			"description": profile.Description,
 			"mode":        profile.Mode,
 			"prompt":      profile.Prompt,
-			"steps":       float64(profile.Steps),
 			"tools":       tools,
 		},
 	}
@@ -173,7 +172,6 @@ func TestConformanceAcceptsADeclaredAgentProfile(t *testing.T) {
 				"mode":   profile.Mode,
 				"model":  "ollama/gemma:12b",
 				"prompt": profile.Prompt,
-				"steps":  float64(profile.Steps),
 				"tools":  boolMapToAny(profile.Tools),
 			},
 		},
@@ -348,5 +346,27 @@ func TestConformanceReportsUnboundSlashNamedOllamaModel(t *testing.T) {
 	verdict := contract.Conformance(Topology{Config: config, Now: time.Now()})
 	if verdict.Pass || !hasCode(verdict.Findings, "unbound_runtime_digest") {
 		t.Fatalf("an unbound local slash name must fail as unbound: %+v", verdict.Findings)
+	}
+}
+
+func TestLocalProfileRejectsStepLimits(t *testing.T) {
+	contract, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, ok := contract.AgentProfile("local-compact")
+	if !ok || profile.Steps != 0 {
+		t.Fatal("local profile must have no step limit")
+	}
+	entry := map[string]any{"prompt": profile.Prompt, "tools": boolMapToAny(profile.Tools)}
+	if !contract.matchesProfile(entry) {
+		t.Fatal("unlimited profile should match")
+	}
+	for _, key := range []string{"steps", "maxSteps"} {
+		entry[key] = float64(24)
+		if contract.matchesProfile(entry) {
+			t.Fatalf("profile accepted %s limit", key)
+		}
+		delete(entry, key)
 	}
 }

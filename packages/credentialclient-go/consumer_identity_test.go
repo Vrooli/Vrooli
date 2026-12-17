@@ -85,3 +85,16 @@ func TestConsumerSessionResolverCachesIdentityPerIssuerAndToken(t *testing.T) {
 		t.Fatalf("identity authority calls after token rotation = %d, want 2", calls)
 	}
 }
+
+func TestIdentityLookupCannotRepopulateDisconnectedSession(t *testing.T) {
+	resolver := &ConsumerSessionResolver{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		resolver.Clear()
+		_, _ = w.Write([]byte(`{"user":{"email":"previous@example.test"}}`))
+	}))
+	defer server.Close()
+	identity, err := resolver.ResolveIdentityAt(context.Background(), server.URL, "previous")
+	if !errors.Is(err, ErrSubscriptionUnauthorized) || identity != "" || resolver.identity != "" {
+		t.Fatalf("expected disconnected identity to stay cleared, err=%v", err)
+	}
+}
