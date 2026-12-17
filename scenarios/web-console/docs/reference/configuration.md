@@ -232,16 +232,17 @@ Web Console automatically requests `refresh_catalog` when the launcher selects
 an eligible local runner with stale catalog evidence; the manual **Refresh**
 control remains available. This action only re-reads local runner evidence and
 rebuilds the derived catalog, so it stays available when browser-origin proof is
-missing or unreliable. Choices stay selectable except metered ones.
-`operator_command` remains the path for a runner with no evidence reader.
+missing or unreliable. Every declared choice stays selectable; a stale list
+only warns. `operator_command` remains the path for a runner with no evidence
+reader.
 
 ### Launch composition
 
 The launcher sends the shortcut's `launch_command` and, when settings were chosen, an
 `agent_launch` intent. The server resolves it against the catalog and composes the
 command from the harness descriptor, so no client rewrites command text. It refuses a
-model the catalog does not offer, a limit that model cannot take, and a metered
-choice from a stale list. A plain start of the harness takes settings. A wrapper,
+model the catalog does not offer and a limit that model cannot take. A plain start
+of the harness takes settings. A wrapper,
 pipeline, or a command naming its own model or limit is `command_literal`: it runs as
 written, and the panel says the settings do not apply.
 

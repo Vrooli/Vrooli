@@ -126,11 +126,6 @@ vi.mock("../components/MobileToolbar", () => ({
     return <div ref={ref} />;
   }),
 }));
-vi.mock("../components/FloatingToolbar", () => ({
-  default: vi.fn(({ onNewTerminal }: { onNewTerminal: () => void }) => (
-    <button data-testid="toolbar-new" onClick={onNewTerminal}>New</button>
-  )),
-}));
 
 /** Push a session into the session manager's list, as an SSE merge would. */
 function landPane(id: string) {
@@ -152,6 +147,7 @@ describe("launch intents survive the create/SSE race", () => {
     hookState.panes = [{ session: session(EXISTING_ID), supportsMessagesView: false }];
     launchDeferred.resolve = undefined;
     useWorkspaceStore.setState({
+      plusButtonBehavior: "new-terminal",
       panes: [{
         sessionId: EXISTING_ID,
         name: EXISTING_ID,
@@ -173,7 +169,9 @@ describe("launch intents survive the create/SSE race", () => {
     const { rerender } = render(<Workspace />);
     expect(useWorkspaceStore.getState().activePane).toBe(EXISTING_ID);
 
-    fireEvent.click(screen.getByTestId("toolbar-new"));
+    const newButton = screen.getByTestId("workspace-sidebar-new");
+    fireEvent.pointerDown(newButton, { pointerType: "mouse", button: 0 });
+    fireEvent.pointerUp(newButton, { pointerType: "mouse", button: 0 });
 
     // The SSE echo wins: the pane exists while the create call is still open.
     await act(async () => {
@@ -194,7 +192,9 @@ describe("launch intents survive the create/SSE race", () => {
   it("activates the launched pane when the create resolves before the pane arrives", async () => {
     const { rerender } = render(<Workspace />);
 
-    fireEvent.click(screen.getByTestId("toolbar-new"));
+    const newButton = screen.getByTestId("workspace-sidebar-new");
+    fireEvent.pointerDown(newButton, { pointerType: "mouse", button: 0 });
+    fireEvent.pointerUp(newButton, { pointerType: "mouse", button: 0 });
 
     await act(async () => {
       launchDeferred.resolve?.(session(SESSION_ID));

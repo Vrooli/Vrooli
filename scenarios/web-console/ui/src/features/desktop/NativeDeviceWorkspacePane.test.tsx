@@ -36,6 +36,28 @@ function setup(overrides: Partial<PaneProps> = {}) {
 }
 
 describe("NativeDeviceWorkspacePane", () => {
+  it("keeps pinching and two-finger panning local, then maps the next tap through the transformed canvas", () => {
+    const { canvas, bounds, pointer, props } = setup();
+    vi.spyOn(canvas.parentElement!, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 20, 160, 320));
+    const touch = (type: string, id: number, x: number) => {
+      const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: 120, button: 0 });
+      Object.defineProperties(event, { pointerId: { value: id }, isPrimary: { value: id === 1 }, pointerType: { value: "touch" } });
+      fireEvent(canvas, event);
+    };
+    touch("pointerdown", 1, 60);
+    touch("pointerdown", 2, 120);
+    touch("pointermove", 2, 150);
+    touch("pointermove", 1, 30);
+    touch("pointerup", 2, 150);
+    touch("pointerup", 1, 30);
+    expect(canvas.style.transform).toContain("scale(2)");
+    expect(props.onActivateSurface).not.toHaveBeenCalled();
+    bounds.mockReturnValue(new DOMRect(-70, -80, 320, 640));
+    pointer("pointerdown");
+    pointer("pointerup");
+    expect(props.onActivateSurface).toHaveBeenCalledWith(expect.objectContaining({ x: 120, y: 200 }), props.size);
+  });
+
   it("activates from the completed idle tap at its original device coordinates", () => {
     const { pointer, props } = setup();
     pointer("pointerdown");

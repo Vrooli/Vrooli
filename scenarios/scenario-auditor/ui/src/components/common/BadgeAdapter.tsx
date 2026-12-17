@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1.2.5";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 
 interface BadgeProps {
   children: React.ReactNode;

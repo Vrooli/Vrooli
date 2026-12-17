@@ -2,6 +2,7 @@
 export class LatestFrameRenderQueue<Input, Output> {
   private pending?: { value: Input };
   private running = false;
+  private generation = 0;
 
   constructor(
     private readonly prepare: (input: Input) => Promise<Output>,
@@ -16,6 +17,7 @@ export class LatestFrameRenderQueue<Input, Output> {
   }
 
   clear(): void {
+    this.generation += 1;
     this.pending = undefined;
   }
 
@@ -26,6 +28,7 @@ export class LatestFrameRenderQueue<Input, Output> {
       try {
         while (this.pending) {
           const current = this.pending.value;
+          const generation = this.generation;
           this.pending = undefined;
           let output: Output;
           try {
@@ -34,7 +37,9 @@ export class LatestFrameRenderQueue<Input, Output> {
             this.onError(error, current);
             continue;
           }
-          if (this.pending) {
+          // Discard only invalidated work. Waiting for a quiet interval can starve
+          // the canvas indefinitely when decoding is slower than arrival.
+          if (generation !== this.generation) {
             this.discard(output);
             continue;
           }

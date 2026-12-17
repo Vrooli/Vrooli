@@ -524,3 +524,31 @@ func TestSessionPathRejectsMalformedPortalObjectPaths(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, dbus.ObjectPath("/session/child"), path)
 }
+
+func TestRemoteDesktopRotatesApplicationGrant(t *testing.T) {
+	grant := &RestoreGrant{}
+	for _, step := range []struct{ prior, next string }{{"", "first"}, {"first", "second"}, {"second", ""}} {
+		b := &Backend{restore: grant, requestFn: func(_ context.Context, iface, method string, args ...any) (map[string]dbus.Variant, error) {
+			switch method {
+			case "CreateSession":
+				return map[string]dbus.Variant{"session_handle": dbus.MakeVariant("/session/1")}, nil
+			case "SelectDevices":
+				opts := args[1].(map[string]dbus.Variant)
+				require.Equal(t, uint32(1), opts["persist_mode"].Value())
+				if step.prior == "" {
+					require.NotContains(t, opts, "restore_token")
+				} else {
+					require.Equal(t, step.prior, opts["restore_token"].Value())
+				}
+				require.Empty(t, grant.token)
+			case "Start":
+				if step.next != "" {
+					return map[string]dbus.Variant{"restore_token": dbus.MakeVariant(step.next)}, nil
+				}
+			}
+			return map[string]dbus.Variant{}, nil
+		}}
+		require.NoError(t, b.ensureRemoteDesktop(context.Background()))
+		require.Equal(t, step.next, grant.token)
+	}
+}

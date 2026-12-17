@@ -982,6 +982,20 @@ describe("MessagesPane", () => {
       });
     });
 
+    it("opens message selection when the pane menu requests a handoff", async () => {
+      seedEvents([
+        makeEvent({ id: "e1", sequence: 1, role: "user", text: "first question" }),
+        makeEvent({ id: "e2", sequence: 2, text: "an answer" }),
+      ]);
+      useMessagesViewStore.setState({ exportSelectionRequest: null });
+      render(<MessagesPane {...defaultProps} />);
+
+      act(() => { useMessagesViewStore.getState().requestExportSelection("sess-1"); });
+
+      expect(await screen.findByTestId("messages-selection-bar")).toBeInTheDocument();
+      expect(useMessagesViewStore.getState().exportSelectionRequest).toBeNull();
+    });
+
     it("Continue opens the drawer with exactly the selected messages in order", () => {
       seedEvents([
         makeEvent({ id: "e1", sequence: 1, role: "user", text: "first question" }),

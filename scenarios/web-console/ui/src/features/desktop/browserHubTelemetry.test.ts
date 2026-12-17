@@ -17,6 +17,8 @@ describe("BrowserHubTelemetry", () => {
       inputApplied: 1,
       attachToFirstFrameMs: 160,
       inputToPaintedFrameMs: 60,
+      inputToAckP95Ms: 30,
+      inputToPaintedFrameP95Ms: 60,
       inputToPaintedFrameSamples: 1,
       frameAgeMs: 75,
       reconnectCount: 0,
@@ -41,4 +43,18 @@ describe("BrowserHubTelemetry", () => {
     telemetry.recordFramePainted(60);
     expect(telemetry.snapshot()).toMatchObject({ inputApplied: 1, inputToPaintedFrameSamples: 0 });
   });
+});
+
+it("reports the latest 100 inputs and excludes acknowledgements from an earlier stream", () => {
+  const t = new BrowserHubTelemetry();
+  for (let i = 1; i <= 120; i++) {
+    t.recordInputSent(String(i), 0);
+    t.recordInputApplied(String(i), i);
+    t.recordFramePainted(i + 10);
+  }
+  t.recordInputSent("before", 0);
+  t.beginAttach(500);
+  t.recordInputApplied("before", 500);
+  t.recordFramePainted(600);
+  expect(t.snapshot()).toMatchObject({ inputToAckP95Ms: 115, inputToPaintedFrameP95Ms: 125, inputToPaintedFrameSamples: 120 });
 });

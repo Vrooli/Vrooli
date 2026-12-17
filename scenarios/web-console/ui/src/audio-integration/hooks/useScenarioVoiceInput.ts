@@ -55,6 +55,14 @@ function loadCapabilitiesApi(): Promise<CapabilitiesApi> {
  * background refresh interval keep the snapshot warm.
  */
 export async function probeWhisperHealth(): Promise<VoiceCapabilityProbe> {
+  // Embedded viewers may delegate microphone access exclusively to the
+  // parent. Do not reserve a streaming session for an unusable microphone.
+  const policy = typeof document === "undefined" ? undefined :
+    (document as Document & { featurePolicy?: { allowsFeature(name: string): boolean } }).featurePolicy;
+  if (policy && !policy.allowsFeature("microphone")) {
+    return { whisperHealthy: false, streamingAvailable: false,
+      capabilityReason: "This document cannot access the microphone. Use the parent application's voice input." };
+  }
   const {
     fetchCapabilities,
     getCapabilitiesLivenessSnapshot,

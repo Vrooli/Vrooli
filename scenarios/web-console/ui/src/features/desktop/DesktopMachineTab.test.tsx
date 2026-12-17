@@ -166,6 +166,19 @@ beforeEach(async () => { await setLocale("en"); });
 describe("DesktopMachineTab software stand-in", () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
+  it("waits for explicit Wayland open and rechecks the display after consent", async () => {
+    const standIn = installDesktopSoftwareStandIn();
+    standIn.setReadiness({ state: 4, reasonCode: "wayland_portal_consent_required", selectedDisplayId: "display-sim" });
+    render(<DesktopMachineTab nodeId="software-simulation-node" />);
+    const view = await screen.findByRole("button", { name: "View only" });
+    expect(standIn.calls.some(call => call.path.endsWith("/OpenSession"))).toBe(false);
+    standIn.setReadiness({ state: 6, httpsFramesAllowed: true, selectedDisplayId: "display-sim" });
+    fireEvent.click(view);
+    expect(await screen.findByRole("img", { name: "Selected desktop display" })).toBeVisible();
+    expect(standIn.calls.filter(call => call.path.endsWith("/GetReadiness"))).toHaveLength(2);
+    expect(standIn.calls.find(call => call.path.endsWith("/OpenSession"))?.body.control).toBe(false);
+  });
+
   it("uses HTTPS frames and types through the selected lease without an ICE connection", async () => {
     const standIn = installDesktopSoftwareStandIn();
     standIn.setReadiness({ state: "READINESS_STATE_READY", httpsFramesAllowed: true, selectedDisplayId: "display-sim" });

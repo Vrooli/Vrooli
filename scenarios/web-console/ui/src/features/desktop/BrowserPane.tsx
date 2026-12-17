@@ -1,11 +1,15 @@
-import { cloneElement, useEffect, useRef, useState, type CanvasHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode, type WheelEvent as ReactWheelEvent } from "react";
+import { createPortal } from "react-dom";
+import { BrowserNavigationSlot, ManagedBrowserNavigation, browserDestination } from "./ManagedBrowserNavigation";
+import { useSurfaceZoom } from "./useSurfaceZoom";
+import { useContext, cloneElement, useEffect, useRef, useState, type CanvasHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode, type WheelEvent as ReactWheelEvent } from "react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
+import { BrowserControlOverlay } from "./BrowserControlOverlay";
 import { Keyboard, LogOut } from "lucide-react";
 import { createFailureSequenceReporter, logActionFailure } from "../../lib/errors";
 import { BrowserKeyboard } from "./BrowserKeyboard";
 import { projectRemoteSurfaceState, isWorkspaceNavigationKey, workspaceSurfaceTouchAction, WorkspacePaneToolbar, WorkspaceSurfacePane } from "./WorkspaceSurface";
-import { boundedClipboardText, boundedRemoteTextInput, mapSurfacePoint, OrderedLeaseInput, type BrowserSurfaceInput, type RemoteSurfaceState, type SurfaceSize } from "./remoteSurface";
+import { boundedClipboardText, boundedRemoteTextInput, mapSurfacePoint, OrderedLeaseInput, type BrowserSurfaceInput, type RemoteSurfaceState, type SurfaceSize, isRepeatableBrowserKey } from "./remoteSurface";
 
 export interface BrowserPaneSession {
   sessionId: string;
@@ -22,6 +26,7 @@ export interface BrowserPaneSession {
   pages?: Array<{ id: string; title?: string; url?: string; active: boolean }>;
   viewport?: SurfaceSize;
   inputSource?: string;
+  pageOrigin?: string;
   frameSize?: SurfaceSize;
   frameAgeMs?: number;
   stats?: {
@@ -31,6 +36,8 @@ export interface BrowserPaneSession {
     attachToFirstFrameMs?: number;
     inputToPaintedFrameMs?: number;
     inputToPaintedFrameSamples?: number;
+    inputToAckP95Ms?: number;
+    inputToPaintedFrameP95Ms?: number;
     reconnectCount?: number;
     reconnectAttempts?: number;
     reconnectMs?: number;
@@ -39,8 +46,11 @@ export interface BrowserPaneSession {
 }
 
 export interface BrowserInputFrame {
+  /** A discrete event is queued. Stop pacing motion, preserving wire order. */
+  flushMotion?: AbortSignal;
   viewport?: SurfaceSize;
   inputSource?: string;
+  pageOrigin?: string;
 }
 
 const TAP_SLOP = 8;
@@ -48,8 +58,7 @@ const TAP_SLOP = 8;
 function mergeMotion(previous: BrowserSurfaceInput, next: BrowserSurfaceInput): BrowserSurfaceInput | undefined {
   if (previous.type === "pointer" && previous.phase === "move" && next.type === "pointer" && next.phase === "move" &&
     previous.button === next.button && previous.modifiers?.join() === next.modifiers?.join()) return next;
-  if (previous.type === "wheel" && next.type === "wheel" && previous.x === next.x && previous.y === next.y &&
-    previous.deltaX * next.deltaX >= 0 && previous.deltaY * next.deltaY >= 0) {
+  if (previous.type === "wheel" && next.type === "wheel" && previous.x === next.x && previous.y === next.y) {
     return { ...next, deltaX: previous.deltaX + next.deltaX, deltaY: previous.deltaY + next.deltaY };
   }
   return undefined;
@@ -95,9 +104,10 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
   const surfaceRef = useRef<HTMLDivElement>(null);
   const inputQueueRef = useRef(new OrderedLeaseInput());
   const inputFailureReporter = useRef(createFailureSequenceReporter("browser.input.send"));
+  const motionBurst = useRef<AbortController>();
   const pendingMotion = useRef<{ input: BrowserSurfaceInput; context?: BrowserInputFrame; receipt: string; epoch: bigint; result?: Promise<boolean> }>();
   const heldPointerRef = useRef<{ id: number; point: { x: number; y: number }; button: "left" | "middle" | "right"; viewport: SurfaceSize; inputSource?: string }>();
-  const touchGesture = useRef<{ id: number; x: number; y: number; scrolling: boolean }>();
+  const touchGesture = useRef<{ id: number; x: number; y: number; scrolling: boolean; anchor: { x: number; y: number } }>();
   const activationGesture = useRef<{ id: number; x: number; y: number; viewport: SurfaceSize; inputSource?: string; frameSize: SurfaceSize }>();
   const pressedKeysRef = useRef(new Set<string>());
   const sessionRef = useRef<BrowserPaneSession>();
@@ -116,6 +126,11 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
   const controller = authorizationValid && session?.capabilities.control === true && session.controller && Boolean(session.controlReceipt) && (session.sessionEpoch ?? 0n) > 0n && state === "controller";
   const canInteractWithFrame = !surfaceHidden && !framePending && Boolean(session?.viewport && session.frameSize && session.capabilities.frames);
   const canSendInput = canInteractWithFrame && controller && Boolean(onInput);
+  // Address and history commands bind to the document, not pixel geometry.
+  const pageReady = Boolean(!surfaceHidden && !framePending && session?.mode === "user-attached" &&
+    session.inputSource && session.frameSize && session.capabilities.frames && onInput);
+  const canNavigate = pageReady && controller;
+  const canClaimPage = pageReady && authorizationValid && session?.capabilities.control && state === "viewer";
   const canActivate = canInteractWithFrame && authorizationValid && session?.capabilities.control === true && session.state === "viewer" && !controller && Boolean(onActivateSurface && frame);
   const showKeyboard = !surfaceHidden && controller && Boolean(onInput) && (keyboardOpen ?? textComposerOpen);
   const associationLabel = context?.source === "agent-run"
@@ -125,7 +140,7 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
     ? `Browser session · ${session.mode} · ${associationLabel}${context?.threadId ? ` · Thread ${context.threadId}` : ""}${session.page?.url ? ` · ${session.page.url}` : ""}`
     : associationValid ? `${associationLabel} · Open through the owning browser session broker.` : "Select a verified agent run or Web Console conversation before opening a browser session.";
   const stats = session?.stats
-    ? `Frames ${session.stats.frames} · payload bytes this viewer ${session.stats.bytes}${session.stats.inputApplied === undefined ? "" : ` · inputs applied ${session.stats.inputApplied}`}${session.stats.attachToFirstFrameMs === undefined ? "" : ` · attach to first frame ${session.stats.attachToFirstFrameMs} ms`}${session.stats.inputToPaintedFrameMs === undefined ? "" : ` · input to next painted frame ${session.stats.inputToPaintedFrameMs} ms (${session.stats.inputToPaintedFrameSamples ?? 0} samples)`}${session.frameAgeMs === undefined ? "" : ` · frame age ${session.frameAgeMs} ms`}${session.stats.disconnectCode === undefined ? "" : ` · last WebSocket close code ${session.stats.disconnectCode}`}${session.stats.reconnectAttempts ? ` · reconnects ${session.stats.reconnectCount ?? 0}/${session.stats.reconnectAttempts} attempts${session.stats.reconnectMs === undefined ? "" : `, last ${session.stats.reconnectMs} ms`}` : ""}`
+    ? `Frames ${session.stats.frames} · payload bytes this viewer ${session.stats.bytes}${session.stats.inputApplied === undefined ? "" : ` · inputs applied ${session.stats.inputApplied}`}${session.stats.attachToFirstFrameMs === undefined ? "" : ` · attach to first frame ${session.stats.attachToFirstFrameMs} ms`}${session.stats.inputToAckP95Ms === undefined ? "" : ` · input confirmation p95 ${session.stats.inputToAckP95Ms} ms`}${session.stats.inputToPaintedFrameP95Ms === undefined ? "" : ` · next paint p95 ${session.stats.inputToPaintedFrameP95Ms} ms`}${session.stats.inputToPaintedFrameMs === undefined ? "" : ` · input to next painted frame ${session.stats.inputToPaintedFrameMs} ms (${session.stats.inputToPaintedFrameSamples ?? 0} samples)`}${session.frameAgeMs === undefined ? "" : ` · frame age ${session.frameAgeMs} ms`}${session.stats.disconnectCode === undefined ? "" : ` · last WebSocket close code ${session.stats.disconnectCode}`}${session.stats.reconnectAttempts ? ` · reconnects ${session.stats.reconnectCount ?? 0}/${session.stats.reconnectAttempts} attempts${session.stats.reconnectMs === undefined ? "" : `, last ${session.stats.reconnectMs} ms`}` : ""}`
     : undefined;
   const frameSize = session?.frameSize ?? session?.viewport;
   const frameAspectRatio = frameSize && frameSize.width > 0 && frameSize.height > 0
@@ -163,8 +178,10 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
     const receipt = session?.controlReceipt;
     const epoch = session?.sessionEpoch;
     const release = input.type === "key" ? input.phase === "up" : input.type === "pointer" && input.phase === "up";
-    if (!(input.type === "text" || release ? controller : canSendInput) || !receipt || !epoch || !onInput) return Promise.resolve(false);
-    const context = frame?.viewport || frame?.inputSource ? { viewport: frame.viewport, inputSource: frame.inputSource } : undefined;
+    const allowed = input.type === "navigate" || input.type === "history" ? canNavigate :
+      input.type === "text" || release ? controller : canSendInput;
+    if (!allowed || !receipt || !epoch || !onInput) return Promise.resolve(false);
+    const context: BrowserInputFrame | undefined = frame?.viewport || frame?.inputSource ? { viewport: frame.viewport, inputSource: frame.inputSource } : undefined;
     const previous = pendingMotion.current;
     if (previous?.result && previous.receipt === receipt && previous.epoch === epoch &&
       previous.context?.inputSource === context?.inputSource &&
@@ -176,8 +193,16 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
         return previous.result;
       }
     }
+    const motion = input.type === "wheel" || (input.type === "pointer" && input.phase === "move");
+    if (!motion) {
+      motionBurst.current?.abort();
+      motionBurst.current = undefined;
+    } else if (context?.inputSource) {
+      motionBurst.current ??= new AbortController();
+      context.flushMotion = motionBurst.current.signal;
+    }
     const entry = { input, context, receipt, epoch, result: undefined as Promise<boolean> | undefined };
-    pendingMotion.current = input.type === "wheel" || input.type === "pointer" && input.phase === "move" ? entry : undefined;
+    pendingMotion.current = motion ? entry : undefined;
     const detach = () => { if (pendingMotion.current === entry) pendingMotion.current = undefined; };
     entry.result = inputQueueRef.current.enqueue({ id: receipt, epoch, controller }, (order) => {
       detach();
@@ -306,8 +331,12 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
     }
     if (phase === "down") {
       if (gesture) return;
+      // Keep wheel targeting stable through a swipe so pending deltas merge
+      // even when the finger drifts or changes direction.
+      const anchor = mapSurfacePoint(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect(), session.frameSize, session.viewport);
+      if (!anchor) return;
       event.currentTarget.focus({ preventScroll: true });
-      touchGesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, scrolling: false };
+      touchGesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, scrolling: false, anchor };
       event.currentTarget.setPointerCapture?.(event.pointerId);
       return;
     }
@@ -323,13 +352,13 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
     const inputFrame = { viewport: session.viewport, inputSource: session.inputSource };
     if (phase === "move" || gesture.scrolling || Math.hypot(deltaX, deltaY) >= TAP_SLOP) {
       if (deltaX || deltaY) {
-        sendBrowserInput({ type: "wheel", ...point, deltaX, deltaY }, inputFrame);
+        sendBrowserInput({ type: "wheel", ...gesture.anchor, deltaX, deltaY }, inputFrame);
         lastMoveAtRef.current = Date.now();
       }
       gesture.x = event.clientX;
       gesture.y = event.clientY;
       gesture.scrolling = true;
-    } else if (session.association.source === "workspace-target") {
+    } else if (session.association.source === "workspace-target" || session.mode === "user-attached") {
       sendBrowserInput({ type: "pointer", phase: "click", button: "left", ...point }, inputFrame);
     } else {
       sendBrowserInput({ type: "pointer", phase: "down", button: "left", ...point }, inputFrame);
@@ -366,7 +395,12 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
 
   const surfacePointer = (phase: "move" | "down" | "up" | "cancel", event: ReactPointerEvent<HTMLDivElement>) => {
     if (canActivate) activatePointer(phase, event);
-    else if (embedded && event.pointerType === "touch") touchAction(phase, event);
+    else if (session?.mode === "user-attached") {
+      // The extension supports atomic taps and scrolling, never held buttons.
+      if (event.pointerType !== "touch" && phase === "down" &&
+          (event.button !== 0 || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)) return;
+      touchAction(phase, event);
+    } else if (event.pointerType === "touch") touchAction(phase, event);
     else pointerAction(phase === "cancel" ? "up" : phase, event);
   };
 
@@ -384,7 +418,13 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
     }
     event.preventDefault();
     event.stopPropagation();
-    if (!canSendInput || phase === "down" && (event.repeat || pressedKeysRef.current.has(event.key))) return;
+    if (!canSendInput) return;
+    if (phase === "down") {
+      const held = pressedKeysRef.current.has(event.key);
+      const repeatable = isRepeatableBrowserKey(event.key);
+      // Skip ticks under backpressure. A release must never leave a trail of queued deletes.
+      if (event.repeat ? !held || !repeatable || inputQueueRef.current.busy : held) return;
+    }
     const modifiers = [event.shiftKey && "Shift", event.altKey && "Alt", event.ctrlKey && "Control", event.metaKey && "Meta"].filter((value): value is string => Boolean(value));
     if (phase === "down") pressedKeysRef.current.add(event.key);
     else pressedKeysRef.current.delete(event.key);
@@ -403,6 +443,7 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
     heldPointerRef.current = undefined;
   };
 
+  const zoom = useSurfaceZoom(!surfaceHidden && session?.capabilities.frames && frame ? session?.sessionId : undefined, releaseHeldInput);
   const wheelAction = (event: ReactWheelEvent<HTMLDivElement>) => {
     if (!canSendInput || !session?.viewport || !session.frameSize) return;
     event.preventDefault();
@@ -418,8 +459,9 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
   const typingLabel = showKeyboard ? "Hide typing controls" : "Type text";
   const toggleTyping = () => setTextComposerOpen((open) => !open);
   const ownKeyboardToggle = !surfaceHidden && controller && onInput && keyboardOpen === undefined;
-  const canRelease = controller && (!fillWorkspace || onHandBack);
-  const showClaimButton = (!embedded || onTakeControl) && authorizationValid && session?.capabilities.control && !controller && session.state === "viewer";
+  const floatingRelease = fillWorkspace && !surfaceHidden && controller && onHandBack;
+  const canRelease = !floatingRelease && controller && (!fillWorkspace || onHandBack);
+  const showClaimButton = !fillWorkspace && (!embedded || onTakeControl) && authorizationValid && session?.capabilities.control && !controller && session.state === "viewer";
   const showReconnect = (session?.state === "disconnected" || session?.state === "failed") && onReconnect;
   const controls = session && (headerActions || ownKeyboardToggle || session.capabilities.clipboard || showClaimButton || canRelease || session.capabilities.downloads || session.capabilities.console || showReconnect || !embedded) &&
       <WorkspacePaneToolbar label="Browser session controls" state={paneState} nowrap={controlsBeforeFrame}>
@@ -439,7 +481,8 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
         {!embedded && <Button type="button" variant="secondary" size="md" onClick={onClose} disabled={!onClose}>{closeLabel}</Button>}
       </WorkspacePaneToolbar>;
 
-  return <WorkspaceSurfacePane label="Browser session" title="Browser" owner="bas" canControl={Boolean(session?.capabilities.control)} onFocusChange={onSurfaceFocusChange} state={paneState} summary={embedded ? undefined : summary} compact={embedded} showHeader={!embedded} stats={stats} className={fillWorkspace && !surfaceHidden ? "h-full min-h-0" : undefined}>
+  const useFooter = embedded && fillWorkspace && !controlsBeforeFrame && Boolean(stats);
+  return <WorkspaceSurfacePane footerActions={useFooter ? controls : undefined} label="Browser session" title="Browser" owner="bas" canControl={Boolean(session?.capabilities.control)} onFocusChange={onSurfaceFocusChange} state={paneState} summary={embedded ? undefined : summary} compact={embedded} showHeader={!embedded} stats={stats} className={fillWorkspace && !surfaceHidden ? "h-full min-h-0" : undefined}>
     {(error || inputError) && <p role="alert" className="rounded border border-rose-400/30 bg-rose-400/10 p-2 text-xs text-rose-100">{error || inputError}</p>}
     {state === "revoked" && <p aria-hidden="true" className="text-sm">The browser owner revoked this stream. Close and reopen the pane to check whether the run still has a browser.</p>}
     {state === "blocked" && <p role="status" className="text-sm">{!associationValid ? "This browser session is not associated with a verified agent run or conversation thread." : "This browser session does not grant observation."} Control is disabled.</p>}
@@ -456,6 +499,16 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
         session.capabilities.clipboard && "clipboard",
       ].filter(Boolean).join(" · ") || "none"}{session.permissionProfile ? ` · permission profile ${session.permissionProfile}` : ""}</p>}
       {controlsBeforeFrame && controls}
+      {session.mode === "user-attached" && !surfaceHidden && authorizationValid && (
+        <SharedTabAddress key={session.sessionId} origin={session.pageOrigin} source={session.inputSource}
+          state={state} enabled={canNavigate} activate={canClaimPage ? onTakeControl : undefined}
+          send={input => {
+            setInputError("");
+            return sendBrowserInput(input, { inputSource: session.inputSource });
+          }} />
+      )}
+      <div {...zoom.handlers} hidden={surfaceHidden} className={surfaceHidden ? undefined : "relative flex min-h-0 flex-1 flex-col overflow-hidden"}>
+      {zoom.controls}
       <div ref={surfaceRef} hidden={surfaceHidden} role="group" aria-label="Live browser surface"
         aria-description={canActivate ? "Press Enter to control the browser." : undefined}
         aria-disabled={!canSendInput && !canActivate} tabIndex={canSendInput || canActivate ? 0 : -1}
@@ -467,8 +520,8 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
         onPointerUpCapture={(event) => surfacePointer("up", event)}
         onPointerCancelCapture={(event) => surfacePointer("cancel", event)}
         onKeyDownCapture={(event) => keyboardAction("down", event)}
-        onKeyUpCapture={(event) => keyboardAction("up", event)} onWheelCapture={wheelAction}
-        style={{ touchAction: workspaceSurfaceTouchAction(canSendInput), ...(fillWorkspace ? {} : { aspectRatio: frameAspectRatio, maxHeight: embedded ? "70dvh" : "70vh" }) }}
+        onKeyUpCapture={(event) => keyboardAction("up", event)} onWheel={wheelAction}
+        style={{ transform: zoom.transform, touchAction: workspaceSurfaceTouchAction(canSendInput), ...(fillWorkspace ? {} : { aspectRatio: frameAspectRatio, maxHeight: embedded ? "70dvh" : "70vh" }) }}
         className={`relative min-w-0 w-full flex-1 overflow-hidden bg-black ${fillWorkspace ? "min-h-0 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-wc-accent" : "min-h-48 rounded border border-app-border"}${canSendInput ? "" : canActivate ? " cursor-pointer" : " pointer-events-none"}`}>
       {session.capabilities.frames ? frame ? cloneElement(frame, {
         role: frame.props.role ?? "img",
@@ -476,19 +529,92 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
         className: ["block h-full w-full", frame.props.className].filter(Boolean).join(" "),
         style: { display: "block", width: "100%", height: "100%", objectFit: "contain", ...frame.props.style },
       }) : <div className="flex min-h-48 items-center justify-center p-4 text-center text-sm text-white">{state === "connecting" ? "Waiting for the browser owner’s first frame…" : "The browser owner has not provided a live frame."}</div> : <div className="flex min-h-48 items-center justify-center p-4 text-center text-sm text-white">This permission profile does not allow frame viewing.</div>}
+        {loading && !framePending && session.capabilities.frames && <div role="status" className="absolute inset-0 grid place-items-center bg-wc-surface-raised text-sm text-wc-text-secondary">
+          {state === "disconnected" || state === "failed" || state === "revoked" ? "Browser stream unavailable." : "Waiting for the first browser frame…"}
+        </div>}
         {framePending && <div role="status" className="absolute inset-0 grid place-items-center bg-wc-surface-raised text-sm text-wc-text-secondary">Loading the live page…</div>}
         {canActivate && !fillWorkspace && <p aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-3 mx-auto w-fit rounded bg-black/75 px-2.5 py-1 text-xs text-white">
           <span className="[@media(pointer:coarse)]:hidden">Click screen to control</span>
           <span className="hidden [@media(pointer:coarse)]:inline">Tap screen to control</span>
         </p>}
       </div>
-      {!controlsBeforeFrame && controls}
+      {floatingRelease && <BrowserControlOverlay onRelease={floatingRelease} />}
+      </div>
+      {!controlsBeforeFrame && !useFooter && controls}
       {showKeyboard && <BrowserKeyboard key={`${session.sessionId}:${String(session.sessionEpoch)}:${session.controlReceipt ?? ""}`}
-        directKeys={canSendInput} onSend={enterText} onKey={(key, modifiers) => { void pressToolbarKey(key, modifiers); }}
+        directKeys={canSendInput} onSend={enterText} onKey={(key, modifiers, repeating) => {
+          if (!repeating || !inputQueueRef.current.busy) void pressToolbarKey(key, modifiers);
+        }}
         onInvalidShortcut={() => setInputError("Enter a single key for this shortcut.")} />}
       {clipboardStatus && <p role="status" aria-live="polite" className="text-xs text-app-muted">{clipboardStatus}</p>}
       {!controller && !embedded && <p className="text-xs text-app-muted">Observer mode: browser input is unavailable until this verified session holds the controller lease.</p>}
       {!fillWorkspace && !surfaceHidden && controller && !canSendInput && <p className="text-xs text-app-muted">Direct screen input is unavailable.{onInput ? " Use Type text to write into the focused page." : ""}</p>}
     </>}
   </WorkspaceSurfacePane>;
+}
+
+type PageCommand = Extract<BrowserSurfaceInput, { type: "navigate" | "history" }>;
+
+function SharedTabAddress({ origin, source, state, enabled, activate, send }: {
+  origin?: string;
+  source?: string;
+  state: RemoteSurfaceState;
+  enabled: boolean;
+  activate?: () => void;
+  send: (input: PageCommand) => Promise<boolean>;
+}) {
+  const slot = useContext(BrowserNavigationSlot);
+  const [draft, setDraft] = useState<string>();
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState("");
+  const pending = useRef<{ input: PageCommand; source: string }>();
+  const destination = browserDestination(draft ?? "");
+  const differentSite = destination && origin && new URL(destination).origin !== origin;
+  const execute = async (input: PageCommand) => {
+    if (await send(input)) setDraft(undefined);
+    setOpening(false);
+  };
+  const request = (input: PageCommand) => {
+    if (!source || opening || (!enabled && !activate)) return;
+    setError("");
+    setOpening(true);
+    if (enabled) void execute(input);
+    else {
+      pending.current = { input, source };
+      activate?.();
+    }
+  };
+  // Keep the edit mounted across the viewer → controller socket change.
+  useEffect(() => {
+    const queued = pending.current;
+    if (!queued) return;
+    if (enabled && source) {
+      pending.current = undefined;
+      if (queued.source === source) { void execute(queued.input); return; }
+    } else if (["viewer", "connecting", "controller"].includes(state)) return;
+    pending.current = undefined;
+    setError("The tab changed. Check the page and try again.");
+    setOpening(false);
+  });
+  useEffect(() => {
+    if (!opening || !pending.current) return;
+    const timer = window.setTimeout(() => {
+      if (!pending.current) return;
+      pending.current = undefined;
+      setOpening(false);
+      setError("Couldn’t take control. Try again.");
+    }, 10000);
+    return () => window.clearTimeout(timer);
+  }, [opening]);
+  const navigation = <ManagedBrowserNavigation start={false} value={draft ?? origin ?? ""} edited={draft !== undefined}
+    readOnly={(!enabled && !activate) || !source || opening} busy={opening} opening={opening}
+    onReset={() => { setDraft(undefined); setError(""); }}
+    history={operation => request({ type: "history", operation })}
+    onChange={value => { setError(""); setDraft(value); }} onNavigate={url => request({ type: "navigate", url })} />;
+  const message = error || (draft && !destination ? "Enter a valid HTTP or HTTPS address."
+    : differentSite ? "To stay connected, enable “Keep sharing across sites” when sharing in Chrome." : "");
+  return <>
+    {slot ? createPortal(navigation, slot) : <div className="flex min-w-0 rounded-full border border-wc-default bg-wc-surface-raised ps-2">{navigation}</div>}
+    {message && <p className="px-3 py-1 text-xs text-wc-text-secondary" role="status">{message}</p>}
+  </>;
 }

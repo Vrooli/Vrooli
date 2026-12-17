@@ -125,6 +125,7 @@ func (s *Server) setupRoutes() *sessionsH.Adapter {
 	s.router.HandleFunc("/api/v1/credentials/provision", s.credentialDeleteHandler).Methods(http.MethodDelete)
 	s.router.HandleFunc("/api/v1/credentials/test", s.credentialTestHandler).Methods(http.MethodPost)
 	s.router.HandleFunc("/api/v1/activation/status", s.activationStatusHandler).Methods(http.MethodGet)
+	s.router.HandleFunc("/api/v1/portal-origins", portalOriginsHandler).Methods(http.MethodGet)
 	s.router.HandleFunc("/api/v1/phone-access", s.phoneAccessHandler).Methods(http.MethodGet, http.MethodPost)
 	s.router.HandleFunc("/api/v1/integrations/connections", s.connectionsHandler).Methods(http.MethodGet)
 	s.router.HandleFunc("/api/v1/integrations/mcp-checks", s.mcpChecksHandler).Methods(http.MethodGet, http.MethodPost)
@@ -225,6 +226,8 @@ func (s *Server) setupRoutes() *sessionsH.Adapter {
 	paneResolver := newWebConsoleBrowserPaneReceiptResolver(s.sessionStore)
 	var targetActors *workspaceTargetActors
 	if s.db != nil {
+		paneResolver.hosts = newChromeHosts(s.db)
+		paneResolver.hosts.mount(s.router, paneResolver)
 		targetActors = &workspaceTargetActors{
 			bindings: workspaceactor.New(dbx.ReadWrite{Writes: s.db, Reads: s.db.Reader()}),
 			sessions: s.sessionStore,
@@ -232,6 +235,7 @@ func (s *Server) setupRoutes() *sessionsH.Adapter {
 	}
 	s.mountBrowserTargets(paneResolver, targetActors)
 	s.mountDeviceTargets(paneResolver, targetActors)
+	s.router.HandleFunc(chromeExtensionPath, chromeExtensionHandler).Methods(http.MethodGet)
 	s.router.HandleFunc(workspaceConversationTargetPath, targetActors.conversationTarget).Methods(http.MethodGet)
 	s.router.HandleFunc("/api/v1/internal/workspace/sessions/{id}/invocation",
 		workspaceNativeInvocationHandler(s.sessionStore, s.managedCodex.readWorkspaceInvocation)).Methods(http.MethodGet)
@@ -239,6 +243,7 @@ func (s *Server) setupRoutes() *sessionsH.Adapter {
 		return discovery.ResolveScenarioURLDefault(ctx, "browser-automation-studio")
 	}, paneResolver)).Methods(http.MethodGet)
 	s.router.HandleFunc("/api/v1/browser/pane/sessions", browserPaneSessionsHandler(paneResolver)).Methods(http.MethodPost)
+	s.router.HandleFunc("/api/v1/browser/pane/pair", browserPanePairHandler(paneResolver)).Methods(http.MethodPost)
 	s.router.HandleFunc("/api/v1/browser/pane/return", browserPaneReturnHandler(paneResolver)).Methods(http.MethodPost)
 	s.router.PathPrefix("/vrooli.device_control.v1.desktop.DesktopSessionService/").Handler(newDesktopProxy(func(ctx context.Context) (string, error) {
 		return discovery.ResolveScenarioURLDefault(ctx, "device-control")

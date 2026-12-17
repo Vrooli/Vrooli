@@ -1048,3 +1048,67 @@ describe("MobileToolbar — the Send button shows what a press will do", () => {
     expect(useConversationStore.getState().echoes["sess-1"]?.[0]?.state).toBe("submitted");
   });
 });
+
+it("only submits a focused Messages draft once and keeps focus", () => {
+  const ref = createRef<MobileToolbarHandle>();
+  const { onInput, fireSettled } = renderToolbar({ ref, viewMode: "messages" });
+  act(() => ref.current?.appendText("hello"));
+  act(() => ref.current?.sendVoiceMessage());
+  expect(onInput).not.toHaveBeenCalled();
+  act(() => ref.current?.focusInput());
+  const field = document.activeElement;
+  act(() => {
+    ref.current?.sendVoiceMessage();
+    ref.current?.sendVoiceMessage();
+  });
+  expect(onInput).toHaveBeenCalledWith("hello", "bulk_text");
+  expect(onInput).toHaveBeenCalledWith("\r", "typing");
+  act(() => fireSettled(1, true));
+  act(() => ref.current?.sendVoiceMessage());
+  expect(onInput).toHaveBeenCalledTimes(2);
+  expect(document.activeElement).toBe(field);
+});
+
+it("confirms Portal delivery only after the Enter offset settles", () => {
+  const ref = createRef<MobileToolbarHandle>();
+  let offset = 0;
+  const onInput = vi.fn(() => ({ status: "sent" as const, offset: ++offset }));
+  let acknowledge!: InputSettlementCallback;
+  const awaitOffset = vi.fn((_offset: number, callback: InputSettlementCallback) => {
+    acknowledge = callback;
+    return () => {};
+  });
+  const settled = vi.fn();
+  const onFocusTerminal = vi.fn();
+  renderToolbar({ ref, viewMode: "messages", onInput, awaitOffset, onFocusTerminal });
+  act(() => {
+    ref.current?.appendText("hello");
+    ref.current?.focusInput();
+    ref.current?.sendVoiceMessage(settled);
+  });
+  expect(awaitOffset).toHaveBeenCalledWith(2, expect.any(Function));
+  expect(settled).not.toHaveBeenCalled();
+  expect(onFocusTerminal).not.toHaveBeenCalled();
+  const field = ref.current?.voiceEditor();
+  expect(field?.value).toBe("hello");
+  act(() => acknowledge(true));
+  expect(settled).toHaveBeenCalledWith(true);
+  expect(field?.value).toBe("");
+  expect(document.activeElement).toBe(field);
+  act(() => ref.current?.appendText("next draft"));
+  expect(field?.value).toBe("next draft");
+});
+
+it("does not queue Enter when the Portal draft could not be sent immediately", () => {
+  const ref = createRef<MobileToolbarHandle>();
+  const onInput = vi.fn(() => ({ status: "queued" as const, reason: "not-ready" as const }));
+  const settled = vi.fn();
+  renderToolbar({ ref, viewMode: "messages", onInput });
+  act(() => {
+    ref.current?.appendText("hello");
+    ref.current?.focusInput();
+    ref.current?.sendVoiceMessage(settled);
+  });
+  expect(onInput).toHaveBeenCalledTimes(1);
+  expect(settled).toHaveBeenCalledWith(false);
+});

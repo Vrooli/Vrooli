@@ -28,6 +28,7 @@ import (
 func schemaProviders() ([]database.SchemaProvider, error) {
 	providers := []database.SchemaProvider{
 		database.SchemaProviderFunc(intsessions.Schema),
+		database.SchemaProviderFunc(func() string { return chromeHostSchema }),
 		database.SchemaProviderFunc(intsessions.Seed),
 		database.SchemaProviderFunc(func() string { return hostMaintenanceSchema }),
 		database.SchemaProviderFunc(func() string { return codexRecoveryIntentSchema }),

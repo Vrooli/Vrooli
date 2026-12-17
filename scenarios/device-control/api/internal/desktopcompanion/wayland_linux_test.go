@@ -10,9 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"device-control/internal/desktopwebrtc"
 	"device-control/internal/native/wayland"
 	"device-control/internal/sessions"
 	"github.com/stretchr/testify/require"
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 )
 
@@ -106,6 +108,7 @@ func TestWaylandLateFrameCannotCrossSessionReset(t *testing.T) {
 		}
 		return &waylandFramesFixture{}, nil
 	}
+	require.NoError(t, p.open(context.Background()))
 	ready, err := p.Readiness(context.Background(), "")
 	require.NoError(t, err)
 	require.Equal(t, desktopv1.ReadinessState_READINESS_STATE_READY, ready.State)
@@ -117,6 +120,7 @@ func TestWaylandLateFrameCannotCrossSessionReset(t *testing.T) {
 		t.Fatal("capture did not wait for frame")
 	}
 	require.NoError(t, p.Close(context.Background()))
+	require.NoError(t, p.open(context.Background()))
 	ready, err = p.Readiness(context.Background(), "")
 	require.NoError(t, err)
 	require.Equal(t, desktopv1.ReadinessState_READINESS_STATE_READY, ready.State)
@@ -142,6 +146,7 @@ func TestWaylandInputAndCloseWhileWaitingForFrame(t *testing.T) {
 	p.newFrames = func(context.Context, *os.File, wayland.PipeWireStream, int, int) (waylandFrames, error) {
 		return frames, nil
 	}
+	require.NoError(t, p.open(context.Background()))
 	ready, err := p.Readiness(context.Background(), "")
 	require.NoError(t, err)
 	require.Equal(t, desktopv1.ReadinessState_READINESS_STATE_READY, ready.State)
@@ -194,6 +199,7 @@ func TestWaylandProviderBindsFrameAndFencesSession(t *testing.T) {
 		require.Equal(t, 48, h)
 		return frames, nil
 	}
+	require.NoError(t, p.open(context.Background()))
 	ready, err := p.Readiness(context.Background(), "")
 	require.NoError(t, err)
 	require.Equal(t, desktopv1.ReadinessState_READINESS_STATE_READY, ready.State)
@@ -227,6 +233,7 @@ func TestWaylandReadinessReportsHostSessionFailure(t *testing.T) {
 		return nil, nil
 	})
 	require.NoError(t, err)
+
 	ready, err := p.Readiness(context.Background(), "")
 	require.NoError(t, err)
 	require.Equal(t, desktopv1.ReadinessState_READINESS_STATE_NO_SESSION, ready.State)
@@ -234,51 +241,51 @@ func TestWaylandReadinessReportsHostSessionFailure(t *testing.T) {
 	require.Equal(t, "restore_the_bound_unlocked_wayland_session", ready.Recovery)
 }
 
-func TestWaylandReadinessReportsCaptureStartupFailure(t *testing.T) {
+func TestWaylandSharingReportsCaptureStartupFailure(t *testing.T) {
 	native := &waylandNativeFixture{stream: wayland.PipeWireStream{NodeID: 7, LogicalWidth: 64, LogicalHeight: 48}}
 	p, err := newWaylandProvider("test", func(context.Context) error { return nil }, func(context.Context) (waylandNative, error) { return native, nil })
 	require.NoError(t, err)
 	p.newFrames = func(context.Context, *os.File, wayland.PipeWireStream, int, int) (waylandFrames, error) {
 		return nil, errors.New("capture process failed")
 	}
-	ready, err := p.Readiness(context.Background(), "")
-	require.NoError(t, err)
-	require.Equal(t, desktopv1.ReadinessState_READINESS_STATE_FAILED, ready.State)
-	require.Equal(t, "wayland_capture_unavailable", ready.ReasonCode)
-	require.Equal(t, "inspect_portal_stream_and_gstreamer", ready.Recovery)
+	require.ErrorIs(t, p.open(context.Background()), errWaylandCaptureUnavailable)
 	require.True(t, native.closed)
 }
 
-func TestWaylandReadinessTimestampFollowsPortalSetup(t *testing.T) {
-	entered := make(chan struct{})
-	release := make(chan struct{})
+func TestWaylandReadinessAndCaptureNeverRequestSharing(t *testing.T) {
+	calls := 0
 	p, err := newWaylandProvider("test", func(context.Context) error { return nil }, func(context.Context) (waylandNative, error) {
-		close(entered)
-		<-release
+		calls++
 		return &waylandNativeFixture{stream: wayland.PipeWireStream{NodeID: 7, LogicalWidth: 64, LogicalHeight: 48}}, nil
 	})
 	require.NoError(t, err)
 	p.newFrames = func(context.Context, *os.File, wayland.PipeWireStream, int, int) (waylandFrames, error) {
 		return &waylandFramesFixture{}, nil
 	}
-	result := make(chan *desktopv1.DesktopReadiness, 1)
-	go func() { ready, _ := p.Readiness(context.Background(), ""); result <- ready }()
-	select {
-	case <-entered:
-	case <-time.After(time.Second):
-		t.Fatal("portal setup did not start")
+	p.portalDisplay = "display"
+	manager := desktopwebrtc.NewManager(p)
+	surface := &commonv1.SurfaceRef{Target: &commonv1.TargetRef{ResourceId: "fixture"}}
+	passive := func(want int) {
+		ready, err := manager.Readiness(context.Background(), surface, "")
+		require.Equal(t, "wayland_portal_consent_required", ready.GetReasonCode())
+		require.Equal(t, "display", ready.GetSelectedDisplayId())
+		require.NoError(t, err)
+		require.Equal(t, desktopv1.ReadinessState_READINESS_STATE_PERMISSION_REQUIRED, ready.State)
+		_, err = p.CaptureJPEG(context.Background(), "display")
+		require.Error(t, err)
+		require.Equal(t, want, calls)
 	}
-	afterWait := time.Now()
-	close(release)
-	select {
-	case ready := <-result:
-		require.Equal(t, desktopv1.ReadinessState_READINESS_STATE_READY, ready.State)
-		require.False(t, ready.ObservedAt.AsTime().Before(afterWait))
-		require.Equal(t, 10*time.Second, ready.ExpiresAt.AsTime().Sub(ready.ObservedAt.AsTime()))
-	case <-time.After(time.Second):
-		t.Fatal("readiness did not complete")
-	}
+	passive(0)
+	_, err = manager.Open(context.Background(), &desktopv1.OpenSessionRequest{Surface: surface, DisplayId: "wrong"})
+	require.Error(t, err)
+	require.Zero(t, calls)
+	_, err = manager.Open(context.Background(), &desktopv1.OpenSessionRequest{Surface: surface, DisplayId: "display"})
+	require.NoError(t, err)
+	ready, err := p.Readiness(context.Background(), "")
+	require.NoError(t, err)
+	require.Equal(t, desktopv1.ReadinessState_READINESS_STATE_READY, ready.State)
 	require.NoError(t, p.Close(context.Background()))
+	passive(1)
 }
 
 func TestWaylandProviderFailsClosedOnCleanupFailure(t *testing.T) {
@@ -290,6 +297,7 @@ func TestWaylandProviderFailsClosedOnCleanupFailure(t *testing.T) {
 	p.newFrames = func(context.Context, *os.File, wayland.PipeWireStream, int, int) (waylandFrames, error) {
 		return &waylandFramesFixture{}, nil
 	}
+	require.NoError(t, p.open(context.Background()))
 	ready, err := p.Readiness(context.Background(), "")
 	require.NoError(t, err)
 	require.Equal(t, desktopv1.ReadinessState_READINESS_STATE_READY, ready.State)

@@ -1459,6 +1459,7 @@ func main() {
 		log.Fatalf("read kernel boot ID: %v", err)
 	}
 	srv := newServer(db, boot)
+	installLocalWorkspace(srv.router)
 	srv.StartNativeArchiveIndex()
 	srv.StartConversationClassificationBackfill()
 	stopContinuityPublisher := srv.startContinuityPublisher()

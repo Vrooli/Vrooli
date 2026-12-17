@@ -1,10 +1,12 @@
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
-import { ArrowLeft, Check, ChevronRight, Globe, Loader2, Monitor, Plus, Smartphone, TabletSmartphone, Tv } from "lucide-react";
+import { EmulatorSessions, EmulatorSettings, emulatorPlatform, emulatorRepresentatives } from "./EmulatorSessions";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
+import { Settings2, ArrowLeft, Check, ChevronRight, Globe, Loader2, Monitor, Plus, Smartphone, TabletSmartphone, Tv } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { ControlBase } from "@vrooli/react-component-library/ControlBase/1";
-import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
-import { OverlayActionBar, type OverlayActionList } from "@vrooli/react-component-library/OverlayActionBar/1";
+
+
 import { statusBadge } from "../../components/machines/MachineList";
 import { useFleet } from "../../hooks/useFleet";
 import type { BrowserSessionProfile, DeviceTarget, PhysicalDeviceDiscovery } from "./workspaceTargetAPI";
@@ -21,13 +23,14 @@ export interface WorkspaceTargetSummary {
   availability: "ready" | "offline";
   driver: "human" | "agent" | "idle" | "releasing";
   screen_state?: "on" | "off";
+  platform?: string;
   device_class?: "tv";
   attached_conversations?: WorkspaceTargetConversation[];
   session_profile_name?: string;
   source?: "active-run";
 }
 
-export interface EmulatorProfile { id: string; name: string }
+export interface EmulatorProfile { id: string; name: string; platform?: string }
 
 const appearance = {
   browser: { Icon: Globe, label: "browser" },
@@ -37,6 +40,7 @@ const appearance = {
   machine: { Icon: Monitor, label: "machine" },
 };
 
+const card = "overflow-hidden rounded-xl border border-wc-default bg-wc-surface-raised/40";
 const pickerRow = "w-full !rounded-none !px-3 !py-3 text-start !whitespace-normal sm:!px-4 sm:!py-3.5 hover:!translate-y-0 hover:!shadow-none active:!scale-100 focus-visible:!outline focus-visible:!outline-2 focus-visible:!-outline-offset-2 focus-visible:!outline-wc-accent";
 const pickerRowLayout = "grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 sm:gap-3";
 
@@ -59,9 +63,15 @@ interface WorkspaceTargetPickerProps {
   loading?: boolean;
   onRefresh?: () => void;
   error?: string;
+  inventoryError?: string;
   onClose: () => void;
   onSelect: (target: WorkspaceTargetSummary) => void;
-  shareLabel?: string;
+  browserDefault?: string;
+  chromeConnection?: ReactNode;
+  onPersonal?: () => void;
+  onFresh?: () => void;
+  onAuto?: () => void;
+  onFreshGoogle?: () => void;
   onNewBrowser: () => void;
   onBrowseBrowserProfiles?: () => void;
   browserProfileSetup?: {
@@ -71,7 +81,7 @@ interface WorkspaceTargetPickerProps {
     reload: () => void;
     start: (profile: BrowserSessionProfile) => void;
   };
-  onBrowseEmulators: () => void;
+  onBrowseEmulators: (platform?: string) => void;
   onBrowsePhysical: () => void;
   onBrowseMachines?: () => void;
   machineSetup?: { back: () => void; connect: (machineId: string) => void };
@@ -83,6 +93,7 @@ interface WorkspaceTargetPickerProps {
     connect: (target: DeviceTarget) => void;
   };
   emulatorSetup?: {
+    platform?: string;
     profiles: EmulatorProfile[];
     loading?: boolean;
     starting?: EmulatorProfile;
@@ -93,13 +104,12 @@ interface WorkspaceTargetPickerProps {
 }
 
 export function WorkspaceTargetPicker({
-  open, returnFocusRef, targets, selected, busy, loading, onRefresh, error, onClose, onSelect, shareLabel, onNewBrowser, onBrowseEmulators, onBrowsePhysical, emulatorSetup, physicalSetup,
+  open, returnFocusRef, targets, selected, busy, loading, onRefresh, error, inventoryError, onClose, onSelect, chromeConnection, browserDefault, onFresh, onPersonal, onAuto, onFreshGoogle, onNewBrowser, onBrowseEmulators, onBrowsePhysical, emulatorSetup, physicalSetup,
   onBrowseMachines, machineSetup, onBrowseBrowserProfiles, browserProfileSetup,
 }: WorkspaceTargetPickerProps) {
   const { t: translateRaw } = useTranslation();
   const t = translateRaw as (key: string, options?: Record<string, unknown>) => string;
-  const screen = useRef<HTMLDivElement>(null);
-  const targetLabelId = useId();
+  const screen = useRef<HTMLHeadingElement>(null);
   const [adding, setAdding] = useState(false);
   const page = browserProfileSetup ? "browser-profile" : machineSetup ? "machines" : physicalSetup ? "physical" : emulatorSetup ? "emulator" : adding ? "add" : "targets";
   const pageTitle = {
@@ -113,40 +123,93 @@ export function WorkspaceTargetPicker({
   const starting = emulatorSetup?.starting;
   useEffect(() => {
     if (!open) setAdding(false);
-    else screen.current?.focus();
+    else if (screen.current) {
+      screen.current.focus({ preventScroll: true });
+      const pane = screen.current.closest("section");
+      if (pane) pane.scrollTop = 0;
+    }
   }, [open, page]);
 
-  const primaryAction: OverlayActionList[0] = {
-    id: "add-target",
-    label: t("workspaceTargetPicker.title.add"),
-    onSelect: () => setAdding(true),
-    disabled: busy,
-    primary: true,
-    icon: <Plus className="h-4 w-4" aria-hidden="true" />,
-  };
-  const footerActions: OverlayActionList = error && onRefresh
-    ? [primaryAction, {
-        id: "refresh-targets",
-        label: t("workspaceTargetPicker.action.refresh"),
-        onSelect: onRefresh,
-        disabled: busy || loading,
-        primary: false,
-      }]
-    : [primaryAction];
-  const footer = page === "targets" ? (
-    <OverlayActionBar actions={footerActions} />
+  const actions = page === "targets" ? (
+    <>
+      <Button type="button" variant="primary" size="md" onClick={() => setAdding(true)} disabled={busy}>
+        <span className="inline-flex items-center gap-2"><Plus className="size-4" aria-hidden="true" />{t("workspaceTargetPicker.title.add")}</span>
+      </Button>
+      {chromeConnection && <div className="min-w-0 flex-auto">{chromeConnection}</div>}
+      {onRefresh && <Button type="button" variant="secondary" size="md" onClick={onRefresh} disabled={busy || loading}>
+        {t("workspaceTargetPicker.action.refresh")}
+      </Button>}
+    </>
   ) : page === "add" ? <BackButton onClick={() => setAdding(false)} disabled={busy}>{t("workspaceTargetPicker.action.backToTargets")}</BackButton> : undefined;
 
+  useEffect(() => {
+    if (open) return () => returnFocusRef.current?.focus();
+  }, [open, returnFocusRef]);
+  if (!open) return null;
+
+  const isCurrent = (item: WorkspaceTargetSummary) =>
+    item.id === selected?.id && item.kind === selected.kind && item.source === selected.source;
+  const groups: Record<"inUseHere" | "availableGroup" | "offlineGroup", WorkspaceTargetSummary[]> = {
+    inUseHere: [], availableGroup: [], offlineGroup: [],
+  };
+  const representatives = emulatorRepresentatives(targets, isCurrent);
+  for (const item of targets) {
+    if (item.kind === "emulator" && representatives.get(emulatorPlatform(item)) !== item) continue;
+    const group = isCurrent(item) || item.source === "active-run" ? "inUseHere" :
+      item.availability === "offline" ? "offlineGroup" : "availableGroup";
+    groups[group].push(item);
+  }
+  const options = [
+    { kind: "device", name: "title.physical", description: "physicalDescription", action: onBrowsePhysical },
+    { kind: "emulator", name: "title.emulator", description: "emulatorDescription", action: () => onBrowseEmulators() },
+    { kind: "machine", name: "title.machine", description: "machineDescription", action: onBrowseMachines },
+  ] as const;
+  const heading = "mb-2 flex items-center gap-2 text-sm font-semibold text-wc-text-primary";
+  const cards = "grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))]";
+
   return (
-    <ResponsiveDialog open={open} onClose={onClose} initialFocusRef={screen} returnFocusRef={returnFocusRef}
-      title={pageTitle} closeLabel={t("workspaceTargetPicker.action.closePicker")} size="md"
-      contentPadding={page === "targets" || page === "add" ? "none" : "comfortable"} footer={footer}
-      panelClassName="[&>header]:!items-center [&>header]:!px-4 [&>header]:!pb-2 [&>header]:!pt-3 md:[&>header]:!pt-2 [&>footer]:!px-4 [&>footer]:!pt-3 [&>footer>div]:!flex"
-      testId="workspace-target-picker">
-      {error && <p role="alert" className={`text-sm text-wc-text-primary ${page === "targets" || page === "add" ? "px-4 py-3" : "mb-3"}`}>{error}</p>}
+    <section aria-label={pageTitle} data-testid="workspace-target-picker"
+      className="min-h-0 min-w-0 flex-1 overflow-y-auto [container-type:inline-size] overscroll-contain [scrollbar-gutter:stable]"
+      onKeyDown={event => {
+        if (event.key === "Escape" && !event.defaultPrevented) {
+          event.preventDefault();
+          onClose();
+        }
+      }}>
+      <div className="mx-auto max-w-4xl px-[clamp(1rem,4cqw,2.5rem)] pb-12 pt-5">
+        <header className="mb-5 flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h1 ref={screen} tabIndex={-1} className="text-2xl font-semibold tracking-tight text-wc-text-primary sm:text-3xl">{pageTitle}</h1>
+            {page === "targets" && <p className="mt-2 max-w-md text-sm leading-6 text-wc-text-secondary">
+              {t("workspaceTargetPicker.targetGuide")}
+            </p>}
+          </div>
+          <svg aria-hidden="true" viewBox="0 0 180 120" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"
+            className="w-[min(23cqw,9rem)] shrink-0 text-wc-accent">
+            <defs><pattern id="device-grid" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".9" stroke="none" fill="currentColor" /></pattern></defs>
+            <path fill="url(#device-grid)" opacity=".35" stroke="none" d="M0 0h180v120H0z"/>
+            <g transform="translate(17 23) skewY(-8)" className="fill-wc-surface-base">
+              <rect width="119" height="71" rx="6"/><path d="M0 15h119M44 84h31M59 71v13M9 8h3m4 0h3m4 0h3"/>
+              <path d="M17 27h84v32H17z" fill="currentColor" opacity=".14"/>
+              <path d="m50 35 7 7-7 7m12 0h10"/>
+            </g>
+            <g transform="translate(116 39) skewY(10)" className="fill-wc-surface-base">
+              <rect width="39" height="68" rx="6"/><path d="M13 6h13M15 62h9"/><circle cx="20" cy="34" r="5" fill="currentColor"/>
+            </g>
+          </svg>
+        </header>
+        {actions && <div className="mb-4 flex flex-wrap items-start gap-2">
+          {actions}
+        </div>}
+        <div className={page === "targets" || page === "add" ? "" : card}>
+      {error && page !== "targets" && <p role="alert" className={`text-sm text-wc-text-primary ${page === "add" ? "px-4 py-3" : "mb-3"}`}>{error}</p>}
       {browserProfileSetup ? (
-        <div ref={screen} tabIndex={-1} className="space-y-3">
-          <p className="text-sm text-wc-text-secondary">{t("workspaceTargetPicker.browserProfiles.intro")}</p>
+        <div className="space-y-3 p-4">
+          {onAuto && <AddOption kind="browser" name={t("workspaceTargetPicker.add.auto")} description={t("workspaceTargetPicker.add.autoHelp")} busy={busy} onClick={onAuto} />}
+          {onPersonal ? <AddOption kind="browser" name={t("workspaceTargetPicker.add.personal")} description={t("workspaceTargetPicker.add.personalReady")} busy={busy} onClick={onPersonal} /> :
+            chromeConnection ?? <p className="py-3 text-sm text-wc-text-secondary"><strong className="block text-wc-text-primary">{t("workspaceTargetPicker.add.personal")}</strong>{t("workspaceTargetPicker.add.personalHelp")}</p>}
+          {onFresh && <AddOption kind="browser" name={t("workspaceTargetPicker.add.fresh")} description={t("workspaceTargetPicker.add.newBrowserDescription")} busy={busy} onClick={onFresh} />}
+          <p className="mt-4 text-sm text-wc-text-secondary">{t("workspaceTargetPicker.browserProfiles.intro")}</p>
           {browserProfileSetup.loading && <p role="status" className="flex items-center gap-2 text-sm text-wc-text-secondary">
             <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />{t("workspaceTargetPicker.loading.browserProfiles")}
           </p>}
@@ -162,12 +225,12 @@ export function WorkspaceTargetPicker({
           </div>
         </div>
       ) : machineSetup ? (
-        <div ref={screen} tabIndex={-1} className="space-y-3">
+        <div className="space-y-3 p-4">
           <MachineChoices busy={busy} connect={machineSetup.connect} />
           <BackButton onClick={machineSetup.back} disabled={busy}>{t("workspaceTargetPicker.action.back")}</BackButton>
         </div>
       ) : physicalSetup ? (
-        <div ref={screen} tabIndex={-1} className="space-y-3">
+        <div className="space-y-3 p-4">
           {busy && <p role="status" className="flex items-center gap-2 text-sm text-wc-text-secondary">
             <Loader2 className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
             {physicalSetup.connecting ? t("workspaceTargetPicker.loading.connecting", { name: physicalSetup.connecting.name }) : t("workspaceTargetPicker.loading.checkingAndroid")}
@@ -216,7 +279,11 @@ export function WorkspaceTargetPicker({
           </div>
         </div>
       ) : emulatorSetup ? (
-        <div ref={screen} tabIndex={-1}>
+        <div>
+          <EmulatorSessions sessions={targets.filter(item => item.kind === "emulator" && emulatorPlatform(item) === (emulatorSetup.platform ?? "android"))}
+            renderSession={(session, label) => <TargetCard key={session.id} target={session} name={label}
+              current={isCurrent(session)} featured={false} busy={busy || Boolean(starting)}
+              onSelect={() => { emulatorSetup.back(); onSelect(session); }} />} />
           {(emulatorSetup.loading || starting) && <p role="status" className="flex items-center gap-2 py-3 text-sm text-wc-text-secondary">
             <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
             {starting ? t("workspaceTargetPicker.loading.waitingForEmulator", { name: starting.name }) : t("workspaceTargetPicker.loading.emulatorProfiles")}
@@ -242,68 +309,59 @@ export function WorkspaceTargetPicker({
           </div>
         </div>
       ) : adding ? (
-        <div ref={screen} tabIndex={-1}>
-          <ul aria-label={t("workspaceTargetPicker.add.listLabel")} className="divide-y divide-wc-default">
-            <li><AddOption kind="browser" name={t("workspaceTargetPicker.add.newBrowser")} description={t("workspaceTargetPicker.add.newBrowserDescription")} busy={busy} onClick={onNewBrowser} /></li>
-            {onBrowseBrowserProfiles && <li><AddOption kind="browser" name={t("workspaceTargetPicker.add.savedProfile")} description={t("workspaceTargetPicker.add.savedProfileDescription")} busy={busy} onClick={onBrowseBrowserProfiles} /> </li>}
-            <li><AddOption kind="device" name={t("workspaceTargetPicker.title.physical")} description={t("workspaceTargetPicker.add.physicalDescription")} busy={busy} onClick={onBrowsePhysical} /></li>
-            <li><AddOption kind="emulator" name={t("workspaceTargetPicker.title.emulator")} description={t("workspaceTargetPicker.add.emulatorDescription")} busy={busy} onClick={onBrowseEmulators} /></li>
-            {onBrowseMachines && <li><AddOption kind="machine" name={t("workspaceTargetPicker.title.machine")} description={t("workspaceTargetPicker.add.machineDescription")} busy={busy} onClick={onBrowseMachines} /> </li>}
+        <div>
+          <div className={card + " mb-6 flex items-center gap-2"}>
+            <div className="min-w-0 flex-1"><AddOption kind="browser" name={t("workspaceTargetPicker.add.newBrowser")}
+              description={browserDefault ?? t("workspaceTargetPicker.add.newBrowserDescription")} busy={busy} onClick={onNewBrowser} /></div>
+            {onBrowseBrowserProfiles && <IconButton size="sm" surface="ghost" aria-label={t("workspaceTargetPicker.add.savedProfile")} title={t("workspaceTargetPicker.add.savedProfile")} disabled={busy} onClick={onBrowseBrowserProfiles}><Settings2 /></IconButton>}
+          </div>
+          {onFreshGoogle && <AddOption kind="browser" name={t("chromeConnection.freshGoogle")} description={t("workspaceTargetPicker.add.newBrowserDescription")} busy={busy} onClick={onFreshGoogle} />}
+          {chromeConnection && <div className="mb-5">{chromeConnection}</div>}
+          <h2 className={heading}>{t("workspaceTargetPicker.profilesDevices")}</h2>
+          <ul aria-label={t("workspaceTargetPicker.add.listLabel")} className={cards}>
+            {options.map(({ kind, name, description, action }) => action && (
+              <li key={name} className={card}>
+                <AddOption kind={kind} name={t("workspaceTargetPicker." + name)}
+                  description={t("workspaceTargetPicker.add." + description)} busy={busy} onClick={action} />
+              </li>
+            ))}
           </ul>
         </div>
       ) : (
-        <div ref={screen} tabIndex={-1}>
-          <p className="border-b border-wc-default px-4 py-3 text-sm leading-5 text-wc-text-secondary">
-            {shareLabel ? t("workspaceTargetPicker.browserShareGuide", { action: shareLabel }) : t("workspaceTargetPicker.targetGuide")}
-          </p>
+        <div>
+          {(error || inventoryError) && <p role="alert" className="mb-4 text-sm leading-6 text-wc-text-secondary">{error || inventoryError}</p>}
+          <ul aria-label={t("workspaceTargetPicker.action.targetsLabel")} className="space-y-6">
+            {Object.entries(groups).map(([group, members]) => members.length > 0 && (
+              <li key={group}>
+                <h2 className={heading}>
+                  {t("workspaceTargetPicker." + group)}
+                  <span className="rounded-full bg-wc-surface-raised px-2 text-xs tabular-nums text-wc-text-secondary">{members.length}</span>
+                </h2>
+                <ul className={group === "inUseHere" ? "grid gap-3" : cards}>
+                  {members.map((target) => {
+                    const config = target.kind === "browser" && onBrowseBrowserProfiles ? (
+                      <IconButton size="sm" surface="ghost" aria-label={t("workspaceTargetPicker.add.savedProfile") + " · " + target.name}
+                        disabled={busy} onClick={onBrowseBrowserProfiles}><Settings2 /></IconButton>
+                    ) : target.kind === "emulator" && <EmulatorSettings disabled={busy}
+                      label={`${t("workspaceTargetPicker.emulator.listLabel")} · ${target.name}`}
+                      open={() => onBrowseEmulators(emulatorPlatform(target))} />;
+                    return <TargetCard config={config} key={`${target.source ?? target.kind}:${target.id}`} target={target}
+                      current={isCurrent(target)} featured={group === "inUseHere"} busy={busy} onSelect={onSelect} />;
+                  })}
+                </ul>
+              </li>
+            ))}
+          </ul>
           {loading && <p role="status" className="flex items-center gap-2 px-4 py-3 text-sm text-wc-text-secondary">
             <Loader2 className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
             {targets.length ? t("workspaceTargetPicker.loading.more") : t("workspaceTargetPicker.loading.initial")}
           </p>}
-          {!busy && !loading && !error && targets.length === 0 && <p className="px-4 py-5 text-sm text-wc-text-secondary">{t("workspaceTargetPicker.empty.targets")}</p>}
-          <ul aria-label={t("workspaceTargetPicker.action.targetsLabel")} className="divide-y divide-wc-default">
-            {targets.map((target, index) => {
-              const nameId = `${targetLabelId}-name-${index}`;
-              const kindId = `${targetLabelId}-kind-${index}`;
-              const statusId = `${targetLabelId}-status-${index}`;
-              const attachmentId = `${targetLabelId}-attachment-${index}`;
-              const kind = target.device_class === "tv" ? "tv" : target.kind;
-              const label = t(`workspaceTargetPicker.kind.${appearance[kind].label}`);
-              const current = target.id === selected?.id && target.kind === selected.kind && target.source === selected.source;
-              const attachments = target.attached_conversations?.map(({ label }) => label).join(", ");
-              const status = targetStatus(target, t);
-              const Indicator = current ? Check : ChevronRight;
-              return (
-                <li key={`${target.source ?? target.kind}:${target.id}`}>
-                  <ControlBase type="button" variant="ghost" size="lg" disabled={busy} aria-current={current || undefined}
-                    aria-labelledby={nameId} aria-describedby={[kindId, statusId, attachments && attachmentId].filter(Boolean).join(" ")}
-                    className={`${pickerRow} hover:!bg-wc-accent/5 ${current ? "!bg-wc-surface-input" : ""}`} onClick={() => onSelect(target)}>
-                    <span className={pickerRowLayout}>
-                      <TargetGlyph kind={kind} />
-                      <span className="min-w-0">
-                        <span id={nameId} className="block font-semibold leading-5 text-wc-text-primary [overflow-wrap:anywhere]">{target.name}</span>
-                        <span id={kindId} className="block text-xs font-normal leading-4 text-wc-text-secondary">{label}{target.session_profile_name && ` · ${target.session_profile_name}`}</span>
-                        {attachments && <span id={attachmentId} className="mt-0.5 block text-xs font-normal leading-4 text-wc-text-secondary [overflow-wrap:anywhere]">
-                          {`${t(target.source === "active-run" ? "workspaceTargetPicker.attachment.activeRun" : "workspaceTargetPicker.attachment.shared")} ${attachments}`}
-                        </span>}
-                      </span>
-                      <span className="flex min-w-0 items-center gap-1.5 sm:gap-3">
-                        <span className="flex max-w-[6.5rem] items-start gap-1.5 text-xs leading-4 sm:max-w-none"
-                          style={{ color: `color-mix(in srgb, rgb(var(${status.color})) 58%, rgb(var(--wc-text-primary)))` }}>
-                          <span aria-hidden="true" className="mt-[5px] size-1.5 shrink-0 rounded-full bg-current" />
-                          <span id={statusId}>{status.label}</span>
-                        </span>
-                        <Indicator className="size-3.5 shrink-0 text-wc-text-muted" aria-hidden="true" />
-                      </span>
-                    </span>
-                  </ControlBase>
-                </li>
-              );
-            })}
-          </ul>
+          {!busy && !loading && !error && !inventoryError && targets.length === 0 && <p className="px-4 py-5 text-sm text-wc-text-secondary">{t("workspaceTargetPicker.empty.targets")}</p>}
         </div>
       )}
-    </ResponsiveDialog>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -357,7 +415,7 @@ function AddOption({ kind, name, description, busy, onClick }: {
   const descriptionId = useId();
   return (
     <ControlBase type="button" variant="ghost" size="lg" aria-label={name} aria-describedby={descriptionId} disabled={busy} onClick={onClick}
-      className={`${pickerRow} hover:!bg-wc-accent/5`}>
+      className={`${pickerRow} min-w-0 !h-full !min-h-20 hover:!bg-wc-accent/5`}>
       <span className={pickerRowLayout}>
         <TargetGlyph kind={kind} />
         <span className="min-w-0">
@@ -367,5 +425,51 @@ function AddOption({ kind, name, description, busy, onClick }: {
         <ChevronRight className="size-3.5 shrink-0 text-wc-text-muted" aria-hidden="true" />
       </span>
     </ControlBase>
+  );
+}
+
+function TargetCard({ target, config, name, current, featured, busy, onSelect }: Pick<WorkspaceTargetPickerProps, "busy" | "onSelect"> & {
+  target: WorkspaceTargetSummary;
+  config?: ReactNode;
+  name?: string;
+  current: boolean;
+  featured: boolean;
+}) {
+  const { t: translate } = useTranslation();
+  const t = translate as (key: string) => string;
+  const id = useId();
+  const nameId = id + "-name";
+  const kindId = id + "-kind";
+  const statusId = id + "-status";
+  const attachmentId = id + "-attachment";
+  const kind = target.device_class === "tv" ? "tv" : target.kind;
+  const label = t(`workspaceTargetPicker.kind.${appearance[kind].label}`);
+  const attachments = target.attached_conversations?.map(({ label }) => label).join(", ");
+  const status = targetStatus(target, t);
+  const Indicator = current ? Check : ChevronRight;
+  return (
+    <li className={card + (featured ? " !border-wc-accent/50" : "") + (config ? " flex items-center gap-2 pe-2" : "")}>
+      <ControlBase type="button" variant="ghost" size="lg" disabled={busy} aria-current={current || undefined}
+        aria-labelledby={nameId} aria-describedby={[kindId, statusId, attachments && attachmentId].filter(Boolean).join(" ")}
+        className={`${pickerRow} min-w-0 !h-full !min-h-20 hover:!bg-wc-accent/5 ${current ? "!bg-wc-surface-input" : ""}`} onClick={() => onSelect(target)}>
+        <span className={pickerRowLayout}>
+          <TargetGlyph kind={kind} />
+          <span className="min-w-0">
+            <span id={nameId} className="block font-semibold leading-5 text-wc-text-primary [overflow-wrap:anywhere]">{name ?? target.name}</span>
+            <span id={kindId} className="block text-xs font-normal leading-4 text-wc-text-secondary">{label}{target.session_profile_name && ` · ${target.session_profile_name}`}</span>
+            {attachments && <span id={attachmentId} className="mt-0.5 block text-xs font-normal leading-4 text-wc-text-secondary [overflow-wrap:anywhere]">
+              {`${t(target.source === "active-run" ? "workspaceTargetPicker.attachment.activeRun" : "workspaceTargetPicker.attachment.shared")} ${attachments}`}
+            </span>}
+            <span className="mt-1 flex items-start gap-1.5 text-xs leading-4 [overflow-wrap:anywhere]"
+              style={{ color: `color-mix(in srgb, rgb(var(${status.color})) 58%, rgb(var(--wc-text-primary)))` }}>
+              <span aria-hidden="true" className="mt-[5px] size-1.5 shrink-0 rounded-full bg-current" />
+              <span id={statusId}>{status.label}</span>
+            </span>
+          </span>
+          <Indicator className="size-3.5 shrink-0 text-wc-text-muted" aria-hidden="true" />
+        </span>
+      </ControlBase>
+      {config}
+    </li>
   );
 }

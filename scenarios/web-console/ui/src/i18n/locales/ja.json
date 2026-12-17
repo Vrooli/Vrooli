@@ -630,6 +630,17 @@
       "accounts": "アカウント"
     },
     "googleSetup": {
+      "copyPrompt": "エージェント用の指示をコピー",
+      "promptCopied": "コピーしました",
+      "invalidOrigin": "HTTPS または localhost で Web Console を開いてください。",
+      "changedClient": "保存済みの設定と異なります。ウェブアプリ用のクライアントにこの URI を登録し、認証情報を入力してください。",
+      "newSecret": "クライアント ID を変更する場合は対応するシークレットを入力してください。",
+      "refreshRequired": "継続的なアクセスが許可されませんでした。権限を選び直して同意画面へ進んでください。",
+      "retrySetup": "設定を再試行",
+      "accessGuide": "まず読み取り専用で始め、必要に応じて送信や整理を追加します。整理権限には送信も含まれます。",
+      "clientGuide": "同じ Google Cloud プロジェクトで Gmail API とウェブアプリ用 OAuth クライアントを設定します。",
+      "audienceGuide": "同意画面を設定します。テスト中の外部アプリでは自分をテストユーザーに追加します。",
+      "setupPrompt": "Vrooli Web Console で Gmail を接続する手順を案内してください。アプリに表示されたリダイレクト URI を使って Google Cloud の OAuth を設定します。必要な機能を確認し、最小限の権限を提案してください。秘密情報のアプリへの入力、ログイン、同意は私が行うので待ってください。秘密情報、コード、トークンをチャットに貼るよう求めないでください。メールを開かずに接続状態を確認してください。",
       "connectGoogle": "Google アカウントを接続",
       "title": "Google アカウントを接続",
       "intro": "Google クライアントのプロファイルを保存し、要求する権限を選び、Google が確認したアカウントを選択します。",
@@ -2662,8 +2673,15 @@
     "empty": {
       "targets": "利用可能なターゲットはありません。"
     },
-    "targetGuide": "ターゲットは、ここで開けるブラウザーまたはデバイスです。状態には入力できる人が表示されます。エージェントが操作中、別の人が使用中、または自分で操作できる場合があります。操作権は一時的なリースです。終了したら解放してください。",
-    "browserShareGuide": "エージェントは独立した環境で閲覧できます。ブラウザーを共有するには、サイトを開き、「{{action}}」を選びます。パスワードの入力とアカウントへのアクセス許可は、共有前にご自身で行ってください。",
+    "inUseHere": "ここで使用中",
+    "availableGroup": "利用可能",
+    "offlineGroup": "オフライン",
+    "freshBrowser": "新しいブラウザー",
+    "profilesDevices": "プロファイルとデバイス",
+    "targetGuide": "ブラウザーやデバイスを開いて表示します。必要に応じて操作権を別途共有できます。",
+    "browserReady": "エージェントのブラウザーが利用できます",
+    "viewBrowser": "ブラウザーを表示",
+    "dismissBrowserNotice": "閉じる",
     "emptyState": {
       "errorTitle": "ターゲットを利用できません",
       "loadingTitle": "ワークスペースを開いています",
@@ -2745,6 +2763,10 @@
     }
   },
   "workspaceTargetHeader": {
+    "sharedChrome": "Chrome",
+    "agentBrowser": "エージェントのブラウザ",
+    "browserSettings": "ブラウザ設定",
+    "browser": "ブラウザ",
     "hideSidebar": "セッションサイドバーを非表示",
     "showSidebar": "セッションサイドバーを表示",
     "back": "ワークスペースに戻る",
@@ -2795,8 +2817,10 @@
   },
   "workspaceTargetError": {
     "browserUnavailable": "ブラウザーを利用できません。",
+    "inventoryRestricted": "この一覧を表示するには権限が必要です。許可されたエージェントは専用の独立したブラウザーを利用できます。",
     "browserTargetsUnavailable": "ブラウザーターゲットを利用できません。",
     "deviceTargetsUnavailable": "デバイスターゲットを利用できません。",
+    "agentLookupFailed": "エージェントのブラウザを確認できませんでした。更新して再試行してください。",
     "runBrowserUnavailable": "実行のブラウザーを利用できなくなりました。",
     "browserControlNotReturned": "ブラウザーの操作権が実行に戻されていません。再試行してください。",
     "controlChanged": "操作権が変更されました。再度操作権を取得してください。",

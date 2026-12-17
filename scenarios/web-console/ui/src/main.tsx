@@ -3,6 +3,7 @@ import { i18n, localeReady } from "./i18n";
 import { LibraryStringsProvider } from "@vrooli/react-component-library/useLocale/1";
 import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import React from "react";
+import { BrowserRouter } from "react-router-dom";
 import ReactDOM from "react-dom/client";
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { installChunkReloadGuard } from "@vrooli/api-base";
@@ -18,6 +19,9 @@ import "@vrooli/file-viewer/styles.css";
 import "./styles.css";
 import { onProfilerRender } from "./lib/profiler";
 import { initializeActionFailureReporting, logActionFailure, reportFailureMeta } from "./lib/errors";
+import { parseSidePane } from "./lib/workspaceRoutes";
+import { useFilePreviewStore } from "./stores/useFilePreviewStore";
+import type { PreviewSourceContext } from "@vrooli/file-viewer";
 
 const queryClient = new QueryClient({
   queryCache: new QueryCache({
@@ -29,6 +33,20 @@ const queryClient = new QueryClient({
 });
 
 initializeActionFailureReporting();
+
+// Seed the secondary file pane before the first render so a refresh restores
+// the open viewer with no empty frame or layout jump.
+const initialPath = window.location.pathname.replace(/\/+$/, "") || "/";
+const initialPane = initialPath.startsWith("/devices") ? null : parseSidePane(window.location.search);
+if (initialPane?.kind === "files") {
+  useFilePreviewStore.setState({
+    request: {
+      sessionId: initialPane.sessionId,
+      path: initialPane.path,
+      source: initialPane.source as PreviewSourceContext,
+    },
+  });
+}
 
 registerVoiceTransport();
 
@@ -73,9 +91,11 @@ const renderApp = () => {
         <SpatialNavProvider controller={spatialNav}>
           <QueryClientProvider client={queryClient}>
             <FileViewerHost>
-              <React.Profiler id="App" onRender={onProfilerRender}>
-                <App />
-              </React.Profiler>
+              <BrowserRouter>
+                <React.Profiler id="App" onRender={onProfilerRender}>
+                  <App />
+                </React.Profiler>
+              </BrowserRouter>
             </FileViewerHost>
           </QueryClientProvider>
         </SpatialNavProvider>

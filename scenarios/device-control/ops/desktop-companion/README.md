@@ -6,6 +6,24 @@ The host control plane must include `vrooli host desktop-session
 --wayland-user-peer`; GStreamer needs `pipewiresrc`, `videoconvert`,
 `videoscale`, and `fdsink`, and VP8 encoding needs FFmpeg with libvpx. The
 desktop portal asks the user to authorize the selected monitor and input.
+
+Normal project setup checks these media capabilities in a local GNOME or KDE
+Wayland login. On apt, dnf and pacman systems it can repair missing packages
+through an already running setup privilege worker. Otherwise setup lists
+unverified requirements and continues without requesting elevation.
+
+Run `make -C scenarios/device-control companion-portability` to compile Linux,
+Windows and macOS entry points without installing them. This checks build
+compatibility only. Darwin capture requires the native CGO build and Windows
+still needs a native provider.
+
+Readiness, capture and service activation never request a new Wayland grant.
+Choose Open in the full desktop viewer to request sharing and approve
+any compositor dialog. Browser extension sessions do not use this path.
+RemoteDesktop v2 may allow reuse for the running companion and same login.
+The companion rotates the single-use restore token in memory. The compositor
+can still require approval. Stopping the companion clears the token.
+
 Each grant is bound to the active login; a changed login closes the old grant
 before a new one can be admitted. Clipboard transfer is unavailable. Wayland
 capture uses manual preview privacy: pause the preview before opening a

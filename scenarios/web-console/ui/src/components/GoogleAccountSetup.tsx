@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useActionQuery } from "../lib/actionQueries";
@@ -20,6 +21,7 @@ import {
   startGoogleAuthorization,
   type GoogleClientProfile as ApiGoogleClientProfile,
 } from "../api/monetization";
+import { fetchScenarioLink } from "../api/notifications";
 import { APIError } from "../lib/errors";
 import { strings } from "../consts/strings";
 
@@ -31,11 +33,11 @@ interface GoogleAccountSetupProps {
   oauthReturn?: GoogleAccountReturn;
 }
 
-function callbackURI(): string {
-  if (typeof window === "undefined") return "";
+export function callbackURI(href = typeof window === "undefined" ? "" : window.location.href): string {
   try {
-    const origin = new URL(window.location.href).origin;
-    if (!/^https?:$/.test(new URL(origin).protocol)) return "";
+    const { origin, hostname, protocol, username, password } = new URL(href);
+    const loopback = hostname === "localhost" || hostname === "[::1]" || /^127\.\d+\.\d+\.\d+$/.test(hostname);
+    if (username || password || (protocol !== "https:" && !(protocol === "http:" && loopback))) return "";
     return `${origin}/api/v1/integrations/google/oauth/callback`;
   } catch {
     return "";
@@ -45,7 +47,7 @@ function callbackURI(): string {
 function safeAuthorizationURL(value: string): string | null {
   try {
     const url = new URL(value);
-    if (url.protocol !== "https:" || url.hostname !== "accounts.google.com" || url.username || url.password) return null;
+    if (url.protocol !== "https:" || url.host !== "accounts.google.com" || url.pathname !== "/o/oauth2/v2/auth" || url.username || url.password) return null;
     return url.href;
   } catch {
     return null;
@@ -80,6 +82,30 @@ function toProfile(profile: ApiGoogleClientProfile): GoogleAccountProfile {
   };
 }
 
+function OwnerConsoleLink() {
+  const { t } = useTranslation();
+  const { data } = useActionQuery({
+    queryKey: ["scenario-link", "web-console"],
+    queryFn: () => fetchScenarioLink("web-console"),
+    staleTime: 300_000,
+    retry: false,
+    meta: { operation: "integrations.scenario_link.get", context: { scenario: "web-console" } },
+  });
+  if (!data) return null;
+  let target: URL;
+  try {
+    target = new URL(data);
+  } catch {
+    return null;
+  }
+  if (target.protocol !== "https:" || target.username || target.password || target.origin === window.location.origin) return null;
+  return (
+    <a className="underline" href={target.origin + "/settings/integrations?setup=gmail"} rel="noreferrer">
+      {t(copy.connectGoogle)} · {target.host}
+    </a>
+  );
+}
+
 function setupError(error: unknown, translate: (key: string) => string): string {
   if (error instanceof APIError) {
     if (error.status === 401 || error.status === 403) return translate(copy.identityError);
@@ -112,7 +138,10 @@ export default function GoogleAccountSetup({ onClose, oauthReturn }: GoogleAccou
     retry: false,
     meta: { operation: "google_account.profile.load" },
   });
-  const profile = profileQuery.data ? toProfile(profileQuery.data) : null;
+  const saved = profileQuery.data;
+  const changed = Boolean(saved && (saved.kind !== "web" || saved.redirect_uri !== callbackUri));
+  const profile = useMemo(() => saved && !changed ? toProfile(saved) : null, [saved, changed]);
+  const refreshRequired = oauthReturn?.reason === "reauthorization_required";
 
   const candidatesQuery = useActionQuery({
     queryKey: ["google-oauth-candidates"],
@@ -122,14 +151,6 @@ export default function GoogleAccountSetup({ onClose, oauthReturn }: GoogleAccou
     retry: false,
     meta: { operation: "google_account.authorization_candidates.list" },
   });
-
-  useEffect(() => {
-    if (profileQuery.error) setLocalError(setupError(profileQuery.error, translate));
-  }, [profileQuery.error, translate]);
-
-  useEffect(() => {
-    if (candidatesQuery.error) setLocalError(setupError(candidatesQuery.error, translate));
-  }, [candidatesQuery.error, translate]);
 
   const candidates = useMemo<GoogleAccountCandidate[]>(() => {
     const items = (candidatesQuery.data?.candidates ?? []).map((candidate) => ({
@@ -154,6 +175,9 @@ export default function GoogleAccountSetup({ onClose, oauthReturn }: GoogleAccou
     clientSecret: string;
   }) {
     setLocalError(undefined);
+    if (input.clientId !== profile?.clientId && !input.clientSecret.trim()) {
+      throw new Error(translate(copy.newSecret));
+    }
     try {
       await putGoogleClientProfile({
         id: input.id,
@@ -182,7 +206,7 @@ export default function GoogleAccountSetup({ onClose, oauthReturn }: GoogleAccou
         profile_id: PROFILE_ID,
         request_send_access: options.requestSendAccess,
         request_modify_access: options.requestModifyAccess,
-        reauthorize: options.reauthorize,
+        reauthorize: refreshRequired || options.reauthorize,
       });
     } catch (error) {
       throw new Error(setupError(error, translate));
@@ -228,7 +252,18 @@ export default function GoogleAccountSetup({ onClose, oauthReturn }: GoogleAccou
     return { connectionId: connectionId ?? undefined, mailBound, mailAccountId };
   }
 
-  const queryError = profileQuery.error ? setupError(profileQuery.error, translate) : undefined;
+  if (!callbackUri || (profileQuery.error && oauthReturn?.status !== "connected")) {
+    return (
+      <div className="grid gap-3">
+        <p role="alert">{callbackUri ? setupError(profileQuery.error, translate) : t(copy.invalidOrigin)}</p>
+        {profileQuery.error instanceof APIError && [401, 403].includes(profileQuery.error.status) && <OwnerConsoleLink />}
+        <div className="flex flex-wrap gap-2">
+          {callbackUri && <Button type="button" disabled={profileQuery.isFetching} onClick={() => { void profileQuery.refetch(); }}>{t(copy.retrySetup)}</Button>}
+          <Button type="button" variant="secondary" onClick={onClose}>{t(copy.close)}</Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <GoogleAccountConnect
@@ -238,8 +273,14 @@ export default function GoogleAccountSetup({ onClose, oauthReturn }: GoogleAccou
       profileLoading={profileQuery.isLoading}
       candidates={candidates}
       candidatesLoading={candidatesQuery.isLoading || candidatesQuery.isFetching}
-      oauthReturn={oauthReturn}
-      error={localError ?? queryError}
+      oauthReturn={refreshRequired ? undefined : oauthReturn}
+      strings={{
+        clientIntro: t(copy.clientGuide),
+        instructionsConsent: t(copy.audienceGuide),
+        accessIntro: t(copy.accessGuide),
+      }}
+      notice={refreshRequired ? t(copy.refreshRequired) : changed ? t(copy.changedClient) : undefined}
+      error={localError ?? (candidatesQuery.error ? setupError(candidatesQuery.error, translate) : undefined)}
       onSaveProfile={saveProfile}
       onStartAuthorization={startAuthorization}
       onRefreshCandidates={refreshCandidates}

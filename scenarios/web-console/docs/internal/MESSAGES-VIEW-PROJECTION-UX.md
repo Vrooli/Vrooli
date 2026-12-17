@@ -317,3 +317,9 @@ see `docs/guides/CONVERSATION_TRACKING.md`). The reproducible served-browser saf
 - **Flight Log target (2026-11-30):** [`docs/mockups/messages-20261130/index.html`](../../mockups/messages-20261130/index.html) — current desktop and phone mockups, light/dark, state atlas (waiting, search, actions, filters, reader, selection/export), and the full capability map plus scope boundary in `BRIEF.md`. The sessions rail, phone top bar and composer are context only; see `BRIEF.md` §0.
 - Round-two mockup page: `~/.vrooli/plan-artifacts/web-console-messages-view-honest-projection-calm-scrolling/messages-view-redesign-round2.html` (published at https://claude.ai/code/artifact/5be808f9-9665-47e0-8d64-338e3bb7e468).
 - Operator decisions: `~/.vrooli/plan-artifacts/web-console-messages-view-honest-projection-calm-scrolling/operator-decisions-2026-09-11.md`.
+
+### Voice in Messages
+
+Choose Dictation and use persistent listening for consecutive phrases. Say “Focus message input” in a session that supports Messages. Pause, dictate a draft, review it in the composer bar, then say “Send message” as a separate phrase. This invokes Send and press Enter and keeps the field focused. “Literal send message” inserts those words. Expanded drafts and attachments still use their normal review controls.
+
+Only finalized dictation reaches this handler. The terminal command parser reserves the composer phrases before fuzzy matching. The active pane owns the draft. A future device integration should use the same focusInput, appendText and sendVoiceMessage operations through the active workspace, preserving session, focus and pending-send checks. Agent Voice has its own audio path.

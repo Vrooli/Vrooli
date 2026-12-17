@@ -1,4 +1,4 @@
-import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1.3.0";
+import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -6,6 +6,7 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App.tsx'
 import './index.css'
 import { initIframeBridgeChild } from '@vrooli/iframe-bridge/child'
+import { initSpatialNav } from '@vrooli/iframe-bridge/spatial'
 import { installChunkReloadGuard } from '@vrooli/api-base'
 
 // Code-split routes use lazy(); after a rebuild the old hashed chunks are
@@ -51,6 +52,7 @@ if (!rootElement) {
   throw new Error('Scenario Auditor root element was not found')
 }
 
+initSpatialNav()
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>

@@ -1,3 +1,4 @@
+import type { ApprovalDecision } from "../api/approvals";
 import { create } from "zustand";
 
 /**
@@ -6,10 +7,10 @@ import { create } from "zustand";
  * Two concerns, both intentionally tiny:
  *
  *  1. `pendingCount` — the ONE primitive the badge and the mobile banner
- *     subscribe to. A polling query (useApprovals) writes it; the
- *     FloatingToolbar badge and the Workspace banner each read only this number
- *     so a change re-renders just those, never the whole tree. This mirrors the
- *     per-session unread badge isolation pattern (SessionSidebar).
+ *     subscribe to. A polling query (useApprovals) writes it; the sidebar
+ *     badge and the Workspace banner each read only this number so a change
+ *     re-renders just those, never the whole tree. This mirrors the per-session
+ *     unread badge isolation pattern (SessionSidebar).
  *
  *  2. The deep-link slice — web-console has NO router, so a push/chat link that
  *     should land on one decision is parsed at boot (parseApprovalsDeepLink
@@ -21,7 +22,8 @@ import { create } from "zustand";
 export interface ApprovalsState {
   /** Count of still-pending decisions; the badge/banner source. */
   pendingCount: number;
-  setPendingCount: (count: number) => void;
+  pending: ApprovalDecision[];
+  setDecisions: (rows: ApprovalDecision[]) => void;
 
   /** A decision id the inbox should open and select, from a deep link. */
   pendingDeepLinkId: string | null;
@@ -35,7 +37,11 @@ export interface ApprovalsState {
 
 export const useApprovalsStore = create<ApprovalsState>((set) => ({
   pendingCount: 0,
-  setPendingCount: (count) => { set({ pendingCount: Math.max(0, count | 0) }); },
+  pending: [],
+  setDecisions: (rows) => {
+    const pending = rows.filter((row) => row.state === "pending");
+    set({ pending, pendingCount: pending.length });
+  },
 
   pendingDeepLinkId: null,
   shouldOpenDrawer: false,

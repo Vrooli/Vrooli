@@ -57,7 +57,7 @@ export const SPECIAL_KEYS: readonly ToolbarKey[] = [ESC_KEY, TAB_KEY, ENTER_KEY]
 /** Everything a control needs to become an interactive button. */
 export interface ToolbarControlContext {
   /** Send a toolbar key through the input gate, applying live modifiers. */
-  onKey: (key: ToolbarKey) => void;
+  onKey: (key: ToolbarKey, repeating?: boolean) => void;
   modifiers: ModifierState;
   toggleModifier: (modifier: (typeof MODIFIER_KEYS)[number]) => void;
   metaModifier?: { active: boolean; toggle: () => void };
@@ -141,10 +141,9 @@ export function arrowIcon(key: ToolbarKey): LucideIcon {
 }
 
 /**
- * Arrow keys are the only toolbar buttons with hold-to-repeat because users
+ * Arrow keys support hold-to-repeat because users
  * routinely need to scan through shell history, long command lines, and TUI
- * views. Other toolbar buttons are one-shot actions where repeat would only
- * cause accidental misfires.
+ * views. Browser editing keys opt in separately.
  *
  */
 function ArrowButton({
@@ -157,7 +156,7 @@ function ArrowButton({
   testIdPrefix = "",
 }: {
   keyDef: ToolbarKey;
-  onFire: (key: ToolbarKey) => void;
+  onFire: (key: ToolbarKey, repeating?: boolean) => void;
   m: ToolbarMetrics;
   inert?: boolean;
   focusable?: boolean;
@@ -174,7 +173,7 @@ function ArrowButton({
       repeat
       swipeable={swipeable}
       inert={inert}
-      onPress={() => onFire(keyDef)}
+      onPress={(repeating) => repeating ? onFire(keyDef, true) : onFire(keyDef)}
       className={cn(CONTROL_BASE, "border font-medium transition")}
       style={{ ...boxStyle(m.unit, m), paddingInline: 0 }}
     >
@@ -240,6 +239,8 @@ function KeyCap({
   testId,
   label,
   onClick,
+  repeat,
+  swipeable,
   active,
   width,
   m,
@@ -248,7 +249,9 @@ function KeyCap({
 }: {
   testId: string;
   label: string;
-  onClick?: () => void;
+  onClick?: (repeating?: boolean) => void;
+  repeat?: boolean;
+  swipeable?: boolean;
   active?: boolean;
   width: number;
   m: ToolbarMetrics;
@@ -262,6 +265,8 @@ function KeyCap({
       active={active}
       inert={inert}
       label={label}
+      repeat={repeat}
+      swipeable={swipeable}
       onPress={onClick}
       className={cn(CONTROL_BASE, "border font-medium transition")}
       style={{
@@ -347,7 +352,9 @@ export function renderToolbarControl(
               key={key.label}
               testId={tid(`toolbar-key-${slugify(key.label)}`)}
               label={key.label}
-              onClick={() => { ctx.onKey(key); }}
+              repeat={key.input === "Backspace" || key.input === "Delete"}
+              swipeable={swipeable}
+              onClick={(repeating) => repeating ? ctx.onKey(key, true) : ctx.onKey(key)}
               width={capWidth(key.label, m)}
               m={m}
               inert={inert}

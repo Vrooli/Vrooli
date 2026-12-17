@@ -263,7 +263,7 @@ func TestOpenCodeResumeRetainsExplicitProvider(t *testing.T) {
 	}
 }
 
-func TestComposeAgentLaunchRefusesAMeteredChoiceFromAStaleList(t *testing.T) {
+func TestComposeAgentLaunchAllowsDeclaredChoicesFromAStaleList(t *testing.T) {
 	useRepoPolicy(t, "opencode", func(doc map[string]any) {
 		doc["provenance"].(map[string]any)["observed_at"] = "2020-01-01"
 	})
@@ -281,12 +281,11 @@ func TestComposeAgentLaunchRefusesAMeteredChoiceFromAStaleList(t *testing.T) {
 			unmetered = choice
 		}
 	}
-	if _, err := s.composeAgentLaunch(t.Context(), sessionsH.AgentLaunch{AgentID: "opencode", Model: metered.Model, Provider: metered.Source}, "opencode", "local"); !errors.Is(err, sessionsH.ErrFailedPrecondition) {
-		t.Fatalf("metered and stale must be refused: %v", err)
-	}
-	got, err := s.composeAgentLaunch(t.Context(), sessionsH.AgentLaunch{AgentID: "opencode", Model: unmetered.Model, Provider: unmetered.Source}, "opencode", "local")
-	if err != nil || got != "opencode -m "+unmetered.LaunchModel {
-		t.Fatalf("a stale list still offers unmetered choices: %q %v", got, err)
+	for _, choice := range []modelselection.Choice{metered, unmetered} {
+		got, err := s.composeAgentLaunch(t.Context(), sessionsH.AgentLaunch{AgentID: "opencode", Model: choice.Model, Provider: choice.Source}, "opencode", "local")
+		if err != nil || got != "opencode -m "+choice.LaunchModel {
+			t.Fatalf("a stale list must still launch declared choice %s: %q %v", choice.Model, got, err)
+		}
 	}
 }
 

@@ -109,6 +109,12 @@ Unavailable nodes remain visible so an operator can distinguish offline, protoco
 
 Rows that predate these columns are backfilled to `origin='ui'` by an additive `ALTER TABLE` migration; see [data-model](./data-model.md#sessions).
 
+## Portal dictation
+
+`GET /api/v1/portal-origins` returns the exact origins Web Console accepts as its direct, top-level Portal parent. The API discovers Portal’s loopback UI port. To authorize remote Portal deployments, set `WEB_CONSOLE_PORTAL_ORIGINS` to comma-separated HTTPS origins on the Web Console API. Each origin must exclusively serve trusted Portal code. Any script on that origin can request message submission. Paths and wildcards cannot restrict this grant.
+
+The `vrooli.composer.v1` channel focuses an empty Messages editor on the active supported pane. Each insertion remains visible in the draft until a separate send command. Losing editor focus, changing pane or editing the draft requires a fresh session. A successful send result confirms the input stream acknowledged Enter. If confirmation fails, check the session and pending input before retrying because text may already have reached the stream.
+
 ## Terminal I/O (WebSocket)
 
 | Method | Path | Handler |
@@ -179,8 +185,22 @@ The HTML runtime uses the same streaming/range transport for allowed audio and v
 | PUT | `/api/v1/workspace/groups/{id}` | `handleUpdateGroup` |
 | DELETE | `/api/v1/workspace/groups/{id}` | `handleDeleteGroup` |
 | GET | `/api/v1/workspace/sessions/{id}/target` | Read the last confirmed Browser & devices share for the conversation |
+| POST | `/api/v1/browser/pane/sessions` | Resolve agent browsers for a human-owned live conversation. Returns opaque handles. A 403 indicates refused access, a 503 indicates a failed service dependency, and an empty 200 indicates no current session. |
+| POST | `/api/v1/browser/pane/pair` | Prepare a short-lived Chrome connection for the active conversation. Tab sharing still requires approval in Chrome. |
+| POST | `/api/v1/browser/hosts/agent` | Open or reuse a dedicated Chrome tab. Requires an active signed agent identity, a matching live conversation and a registered extension with standing opt-in. Accepts an empty object. Host selection, run and session come from verified state. |
+| POST | `/api/v1/browser/hosts/offer` | Prepare a five-minute registration offer for local Chrome without a running agent. Requires the local owner and same origin. No tab access. |
 
-The target lookup requires a verified human with read access to an owned live
+On a lifecycle-managed Linux installation in `personal_local` mode, Browser & devices accepts same-origin requests through the loopback UI proxy by default. Anyone who can use that local UI can operate the configured owner's browser and device targets. Use a trusted single-user machine. Hosted and packaged desktop authentication are unchanged.
+
+Set `requireSignIn` to `true` in `$XDG_CONFIG_HOME/vrooli/web-console/browser-access.json` (normally under `~/.config`) to require sign-in locally. The optional `owner` field binds the installation to an existing owner's subject. It defaults to `local-workspace`, which has no access to conversations owned by other identities. Restart Web Console after changing the file. The UI resolves its local link from the running service's `/config` port.
+
+For remote access, sign in through the Web Console Cloudflare Access application managed by Tunnel Manager. Web Console verifies the assertion against that application's team domain and audience. The tunnel login alone grants no target capabilities. A verified account takes precedence over local browser proof, even on loopback.
+
+To use an existing local conversation remotely, the account's canonical subject must exactly match the conversation's stored owner. An operator who has independently verified that the account owns that conversation can use [the shared owner binding policy](../../../../docs/concepts/AUTHORIZATION.md). Review the effective binding for the verified Cloudflare subject (the assertion's `sub`, never a guessed email). The first applicable binding wins. Scope access to `web-console` via `resources`, with `web-console:read` for target inventory and `web-console:write` only for approved actions. These capabilities apply across Web Console. Preserve other scenarios' bindings. Restart Web Console after a policy change.
+
+On a trusted single-user installation, the local browser configuration's `owner` can use that same personal canonical subject. Changing it neither migrates existing conversations nor transfers browser targets. Never bind a remote account to a shared fallback such as `ui-fail-open` or `local-workspace`. For a conversation without a verified personal owner, start a new conversation while signed in and share the target again.
+
+The target lookup requires workspace read access to an owned live
 conversation. It returns `{"target":{"provider":"browser","id":"…"}}` or
 `{"target":null}` when the conversation has no confirmed share. A native
 Android target uses `provider: "device"`. The provider authorizes every use

@@ -46,6 +46,7 @@ type WaylandProvider struct {
 	guardReset        func()
 	newNative         func(context.Context) (waylandNative, error)
 	newFrames         waylandFrameFactory
+	portalDisplay     string
 	version           string
 	native            waylandNative
 	frames            waylandFrames
@@ -81,7 +82,16 @@ func (p *WaylandProvider) check(ctx context.Context) error {
 	return nil
 }
 
+// RequestSharing runs only for an explicit desktop session open.
+func (p *WaylandProvider) RequestSharing(ctx context.Context, display string) (err error) {
+	if display == "" || display != p.portalDisplay {
+		return desktopwebrtc.ErrNotReady
+	}
+	return p.open(ctx)
+}
 func (p *WaylandProvider) open(ctx context.Context) (err error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	if err = p.check(ctx); err != nil {
 		_ = p.reset()
 		return err
@@ -159,20 +169,26 @@ func (p *WaylandProvider) open(ctx context.Context) (err error) {
 func (p *WaylandProvider) Readiness(ctx context.Context, requested string) (*desktopv1.DesktopReadiness, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	r := &desktopv1.DesktopReadiness{State: desktopv1.ReadinessState_READINESS_STATE_PERMISSION_REQUIRED, ReasonCode: "wayland_portal_unavailable", Recovery: "approve_the_wayland_desktop_portal", SessionType: "wayland", CompanionVersion: p.version}
-	err := p.open(ctx)
-	// Portal approval and the first frame can take longer than the readiness
-	// lifetime. Timestamp the evidence after that work has completed.
+	r := &desktopv1.DesktopReadiness{State: desktopv1.ReadinessState_READINESS_STATE_FAILED, ReasonCode: "wayland_portal_unavailable", Recovery: "inspect_wayland_companion", SessionType: "wayland", CompanionVersion: p.version}
+	err := p.check(ctx)
+	if err != nil {
+		_ = p.reset()
+	}
 	now := time.Now().UTC()
 	r.ObservedAt, r.ExpiresAt = timestamppb.New(now), timestamppb.New(now.Add(10*time.Second))
+	if errors.Is(err, errWaylandSessionUnavailable) {
+		r.State = desktopv1.ReadinessState_READINESS_STATE_NO_SESSION
+		r.ReasonCode, r.Recovery = "wayland_session_inactive", "restore_the_bound_unlocked_wayland_session"
+	}
 	if err != nil {
-		if errors.Is(err, errWaylandSessionUnavailable) {
-			r.State = desktopv1.ReadinessState_READINESS_STATE_NO_SESSION
-			r.ReasonCode, r.Recovery = "wayland_session_inactive", "restore_the_bound_unlocked_wayland_session"
-		} else if errors.Is(err, errWaylandCaptureUnavailable) {
-			r.State = desktopv1.ReadinessState_READINESS_STATE_FAILED
-			r.ReasonCode, r.Recovery = "wayland_capture_unavailable", "inspect_portal_stream_and_gstreamer"
-		}
+		return r, nil
+	}
+	if p.native == nil || p.frames == nil {
+		r.State = desktopv1.ReadinessState_READINESS_STATE_PERMISSION_REQUIRED
+		r.ReasonCode = "wayland_portal_consent_required"
+		r.Recovery = "open_desktop_session_to_request_sharing"
+		r.SelectedDisplayId = p.portalDisplay
+		r.Displays = []*desktopv1.Display{{Id: p.portalDisplay, Name: "Wayland portal display", Selected: true}}
 		return r, nil
 	}
 	if requested != "" && requested != p.display {
@@ -192,10 +208,11 @@ func (p *WaylandProvider) Readiness(ctx context.Context, requested string) (*des
 
 // next is entered with p.mu held and releases it while waiting for a frame.
 func (p *WaylandProvider) next(ctx context.Context, display string) ([]byte, error) {
-	if err := p.open(ctx); err != nil {
+	if err := p.check(ctx); err != nil {
+		_ = p.reset()
 		return nil, err
 	}
-	if display != p.display {
+	if p.frames == nil || display != p.display {
 		return nil, desktopwebrtc.ErrNotReady
 	}
 	frames, generation := p.frames, p.generation

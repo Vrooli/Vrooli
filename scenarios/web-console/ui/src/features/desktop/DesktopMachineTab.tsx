@@ -331,8 +331,16 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
       setError("");
       const clipboard = Boolean(ready?.clipboardAllowed);
       const opened = await transport.open({ surface: SURFACE(nodeId), displayId: ready?.selectedDisplayId ?? "", ttlSeconds: sessionTtlSeconds, control, clipboard, requestId: newRequestId() });
-      setClipboardGranted(clipboard);
       openedSession = opened;
+      if (ready?.state === 4 && ready.reasonCode === "wayland_portal_consent_required") {
+        // Only the owner can confirm capture, input and the selected display after consent.
+        ready = await transport.readiness({ surface: SURFACE(nodeId), displayId: opened.selectedDisplayId });
+        setReadiness(ready);
+        if (ready.state !== 6 || ready.selectedDisplayId !== opened.selectedDisplayId) {
+          throw new Error(ready.recovery || "Desktop sharing was not confirmed.");
+        }
+      }
+      setClipboardGranted(clipboard);
       setSessionState(opened);
       if (previewIntentRef.current && ready?.previewPrivacyAllowed && opened.controller && !opened.previewPaused) {
         await changeOwnerPreview(opened, true, false);

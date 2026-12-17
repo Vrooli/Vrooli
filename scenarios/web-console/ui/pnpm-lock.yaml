@@ -701,6 +701,11 @@ packages:
     cpu: [arm64]
     os: [android]
 
+  '@rollup/rollup-android-x64@4.68.0':
+    resolution: {integrity: sha512-OnYETr+cZYSbesBD1tCvUjrBUTkjSaOcewRUoIHqD0XI3yn5i9WpdFaE3LZwrMlq0yeJNU0N5sxfHK/fNVMqlQ==}
+    cpu: [x64]
+    os: [android]
+
   '@rollup/rollup-darwin-arm64@4.68.0':
     resolution: {integrity: sha512-2qavWZtFeon/6oMkjsBF3OH7ENKgRTW4xRTwmz9VJeNUYhmPitpR9Jd4sAAc2OZJryHs2neoovMTCYnNvhvANQ==}
     cpu: [arm64]
@@ -4554,6 +4559,9 @@ snapshots:
   '@rollup/rollup-android-arm64@4.68.0':
     optional: true
 
+  '@rollup/rollup-android-x64@4.68.0':
+    optional: true
+
   '@rollup/rollup-darwin-arm64@4.68.0':
     optional: true
 
@@ -7767,6 +7775,7 @@ snapshots:
     optionalDependencies:
       '@rollup/rollup-android-arm-eabi': 4.68.0
       '@rollup/rollup-android-arm64': 4.68.0
+      '@rollup/rollup-android-x64': 4.68.0
       '@rollup/rollup-darwin-arm64': 4.68.0
       '@rollup/rollup-darwin-x64': 4.68.0
       '@rollup/rollup-freebsd-arm64': 4.68.0

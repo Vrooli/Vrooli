@@ -2,7 +2,7 @@ import { newRequestId } from "../../lib/requestId";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { BrowserPane, type BrowserInputFrame, type BrowserPaneProps, type BrowserPaneSession } from "./BrowserPane";
 import { encodeBASHubInput, type BASHubInputSocket } from "./browserHubInput";
-import { SingleFlightSurfaceOperation, type SurfaceSize } from "./remoteSurface";
+import { SingleFlightSurfaceOperation, type SurfaceSize, isRepeatableBrowserKey } from "./remoteSurface";
 import { WorkspaceSurfaceHandoff } from "./workspaceSurfaceContract";
 import { LatestFrameRenderQueue } from "./frameRenderQueue";
 import { BrowserHubTelemetry } from "./browserHubTelemetry";
@@ -31,7 +31,7 @@ const textReceiptTimeoutMs = 10_000;
 const staleSourceMessage = "The active browser tab changed. Check the visible tab and try again.";
 
 type QueuedBrowserFrame = BrowserInputFrame & {
-  data: Uint8Array;
+  data: Uint8Array<ArrayBuffer>;
   mediaType: string;
   width: number;
   height: number;
@@ -61,7 +61,7 @@ export function validateDecodedBrowserFrame(
     && (declaredHeight <= 0 || declaredHeight === decodedHeight);
 }
 
-export function decodeBrowserHubSessionFrame(message: HubMessage, sessionID: string): { image: Uint8Array; mediaType: string; width: number; height: number; capturedAt?: string } | undefined {
+export function decodeBrowserHubSessionFrame(message: HubMessage, sessionID: string): { image: Uint8Array<ArrayBuffer>; mediaType: string; width: number; height: number; capturedAt?: string } | undefined {
   const { data, media_type: mediaType, width, height, captured_at: capturedAt } = message;
   if (message.type !== "session_frame" || message.session_id !== sessionID || !data || !mediaType || !["image/png", "image/jpeg", "image/webp"].includes(mediaType) || typeof width !== "number" || typeof height !== "number" || !validateDecodedBrowserFrame(width, height, width, height) || data.length > 8 * 1024 * 1024 || (capturedAt !== undefined && (typeof capturedAt !== "string" || capturedAt.length > 64)) || (message.timestamp !== undefined && (typeof message.timestamp !== "string" || message.timestamp.length > 64)) || Object.keys(message).some((key) => !["type", "session_id", "data", "media_type", "width", "height", "captured_at", "timestamp"].includes(key))) return undefined;
   try {
@@ -74,15 +74,21 @@ export function decodeBrowserHubSessionFrame(message: HubMessage, sessionID: str
   }
 }
 
-export function decodeBrowserHubBinaryFrame(buffer: ArrayBuffer, sessionID: string): (BrowserInputFrame & { jpeg: Uint8Array; capturedAt?: string }) | undefined {
+export function decodeBrowserHubBinaryFrame(buffer: ArrayBuffer, sessionID: string): (BrowserInputFrame & { jpeg: Uint8Array<ArrayBuffer>; capturedAt?: string }) | undefined {
   if (buffer.byteLength < 6 || buffer.byteLength > 8 * 1024 * 1024) return undefined;
   const bytes = new Uint8Array(buffer);
   const headerLength = new DataView(buffer).getUint32(0, false);
   if (headerLength <= 0 || headerLength > 16 * 1024 || 4 + headerLength + 2 > bytes.length) return undefined;
-  let header: { version?: number; session_id?: string; captured_at?: string; viewport_width?: number; viewport_height?: number; input_source?: string };
+  let header: { version?: number; session_id?: string; captured_at?: string; viewport_width?: number; viewport_height?: number; input_source?: string; page_origin?: string };
   try { header = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + headerLength))) as typeof header; }
   catch { return undefined; }
-  if (!header || header.version !== 1 || header.session_id !== sessionID || (header.captured_at !== undefined && typeof header.captured_at !== "string") || Object.keys(header).some((key) => !["version", "session_id", "captured_at", "viewport_width", "viewport_height", "input_source"].includes(key))) return undefined;
+  if (!header || header.version !== 1 || header.session_id !== sessionID || (header.captured_at !== undefined && typeof header.captured_at !== "string") || Object.keys(header).some((key) => !["version", "session_id", "captured_at", "viewport_width", "viewport_height", "input_source", "page_origin"].includes(key))) return undefined;
+  const pageOrigin = header.page_origin === "" ? undefined : header.page_origin;
+  if (pageOrigin !== undefined) {
+    try {
+      if (typeof pageOrigin !== "string" || !/^https?:\/\//.test(pageOrigin) || new URL(pageOrigin).origin !== pageOrigin) return undefined;
+    } catch { return undefined; }
+  }
   const { viewport_width: width, viewport_height: height, input_source: inputSource } = header;
   if (inputSource !== undefined && (typeof inputSource !== "string" || !/^[0-9a-f]{32}$/.test(inputSource))) return undefined;
   let viewport: SurfaceSize | undefined;
@@ -92,10 +98,8 @@ export function decodeBrowserHubBinaryFrame(buffer: ArrayBuffer, sessionID: stri
   }
   const jpeg = bytes.subarray(4 + headerLength);
   if (jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return undefined;
-  // The render queue copies once when it prepares a frame. Keep this bounded
-  // view into the WebSocket message so decode does not allocate another JPEG
-  // payload buffer before the queue's owned copy.
-  return { jpeg, capturedAt: header.captured_at, viewport, inputSource };
+  // Blob snapshots only the JPEG view when decoding starts.
+  return { jpeg, capturedAt: header.captured_at, viewport, inputSource, pageOrigin };
 }
 
 export interface BrowserHubPaneProps extends Omit<BrowserPaneProps, "frame" | "onInput" | "loading" | "error"> {
@@ -120,14 +124,28 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
   session, onControlReturned, onCloseFailed, onRevalidateOwner, ...paneProps
 }, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const firstPaintTimer = useRef<number>();
   const socketRef = useRef<WebSocket>();
   const telemetry = useMemo(() => new BrowserHubTelemetry(), [session?.sessionId]);
-  const [stats, setStats] = useState<NonNullable<BrowserPaneSession["stats"]>>(() => telemetry.snapshot());
+  const [stats, setStats] = useState(() => telemetry.snapshot());
   const [renderedFrame, setRenderedFrame] = useState<BrowserInputFrame & { size: SurfaceSize }>();
-  const [frameAgeMs, setFrameAgeMs] = useState<number>();
+  // Paint every frame. Publish diagnostics at most twice a second during
+  // steady playback, without waking React for an idle or hidden stream.
+  const statsTimer = useRef<number>();
+  const scheduleStats = () => {
+    if (statsTimer.current !== undefined) return;
+    statsTimer.current = window.setTimeout(() => {
+      statsTimer.current = undefined;
+      setStats(telemetry.snapshot());
+    }, 500);
+  };
+  useEffect(() => () => {
+    window.clearTimeout(statsTimer.current);
+    statsTimer.current = undefined;
+  }, [telemetry]);
   const [streamError, setStreamError] = useState("");
   const [inputSourceError, setInputSourceError] = useState("");
-  const pendingText = useRef<{ id: string; settle: (error?: string) => void }>();
+  const pendingInput = useRef<{ id: string; settle: (error?: string) => void }>();
   const [streamRevoked, setStreamRevoked] = useState(false);
   const streamRevokedRef = useRef(false);
   const frameContextRef = useRef<{
@@ -139,11 +157,7 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
   const frameQueueRef = useRef<LatestFrameRenderQueue<QueuedBrowserFrame, ImageBitmap>>();
   if (!frameQueueRef.current) {
     frameQueueRef.current = new LatestFrameRenderQueue(
-      async (frame) => {
-        const copy = new Uint8Array(frame.data.byteLength);
-        copy.set(frame.data);
-        return createImageBitmap(new Blob([copy.buffer as ArrayBuffer], { type: frame.mediaType }));
-      },
+      (frame) => createImageBitmap(new Blob([frame.data], { type: frame.mediaType })),
       (frame, bitmap) => {
         if (frame.streamGeneration !== frameContextRef.current.streamGeneration) {
           bitmap.close();
@@ -229,10 +243,10 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
   const reportStreamFailure = useCallback((message: string, code: string, requestId: string) => {
     streamFailureReporter.current.report({
       message, code, category: "dependency", retry: true, requestId,
-    }, session?.sessionId ? { session_id: session.sessionId } : {});
+    });
     if (role === "control") dispatchHandoff({ type: "request", operation: "handback" });
     dispatchHandoff({ type: "owner-failed", owner: "bas", message });
-  }, [dispatchHandoff, role, session?.sessionId]);
+  }, [dispatchHandoff, role]);
   const revalidateOwner = useCallback(async (reason: "stream-lost" | "owner-refused") => {
     if (revalidatePendingRef.current) return;
     revalidatePendingRef.current = true;
@@ -245,31 +259,34 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     } catch (cause) {
       // An owner lookup failure is not evidence that a run or session remains active.
       ownerRevalidationFailureReporter.current.report(cause, {
-        ...(session?.sessionId ? { session_id: session.sessionId } : {}),
         region: reason,
       });
       setReconnectAllowed(false);
     } finally {
       revalidatePendingRef.current = false;
     }
-  }, [onRevalidateOwner, session?.sessionId]);
+  }, [onRevalidateOwner]);
 
-  frameContextRef.current.render = ({ capturedAt, viewport, inputSource }, bitmap) => {
+  frameContextRef.current.render = ({ capturedAt, viewport, inputSource, pageOrigin }, bitmap) => {
     try {
       const target = canvasRef.current;
       if (!target || target.width !== bitmap.width || target.height !== bitmap.height) {
         if (target) { target.width = bitmap.width; target.height = bitmap.height; }
       }
       const context = target?.getContext("2d");
-      if (context) {
-        context.drawImage(bitmap, 0, 0, bitmap.width, bitmap.height);
-        telemetry.recordFramePainted(performance.now(), capturedAt, Date.now());
-        const size = { width: bitmap.width, height: bitmap.height };
-        // A cropped or transitional image cannot locate a point across the full CSS viewport.
-        setRenderedFrame({ size, inputSource, viewport: inputSource && viewport && fitsViewport(size, viewport) ? viewport : undefined });
-      }
-      setFrameAgeMs(telemetry.snapshot().frameAgeMs);
-      setStats(telemetry.snapshot());
+      if (!context) return;
+      context.drawImage(bitmap, 0, 0, bitmap.width, bitmap.height);
+      window.clearTimeout(firstPaintTimer.current);
+      telemetry.recordFramePainted(performance.now(), capturedAt, Date.now());
+      const size = { width: bitmap.width, height: bitmap.height };
+      // A cropped or transitional image cannot locate a point across the full CSS viewport.
+      const usable = inputSource && viewport && fitsViewport(size, viewport) ? viewport : undefined;
+      if (renderedFrame?.size.width !== size.width || renderedFrame.size.height !== size.height ||
+          renderedFrame.pageOrigin !== pageOrigin || renderedFrame.inputSource !== inputSource || renderedFrame.viewport?.width !== usable?.width ||
+          renderedFrame.viewport?.height !== usable?.height) {
+        setRenderedFrame({ size, inputSource, pageOrigin, viewport: usable });
+        setStats(telemetry.snapshot());
+      } else scheduleStats();
       if (handoffStateRef.current.pending === "takeover") dispatchHandoff({ type: "owner-control-granted", owner: "bas", leaseHeld: true });
       else if (handoffStateRef.current.pending === "reconnect") dispatchHandoff({ type: "owner-reconnected", owner: "bas", access: controlRoleRequested ? "control" : "observe", leaseHeld: controlRoleRequested });
       else if (handoffStateRef.current.pending === "open") dispatchHandoff({ type: "owner-opened", owner: "bas", canControl: Boolean(session?.capabilities.control), leaseHeld: controlRoleRequested });
@@ -285,7 +302,7 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
             dispatchHandoff({ type: "owner-closed", owner: "bas" });
           }
         }).catch((cause: unknown) => {
-          handbackFailureReporter.current.report(cause, session?.sessionId ? { session_id: session.sessionId } : {});
+          handbackFailureReporter.current.report(cause);
           returnUnconfirmed.current = true;
           if (closeAfterReturnRef.current) {
             closeAfterReturnRef.current = false;
@@ -321,7 +338,6 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     setStats(telemetry.snapshot());
     setRenderedFrame(undefined);
     setInputSourceError("");
-    setFrameAgeMs(undefined);
     setConnectionState("connecting");
     streamRevokedRef.current = false;
     setStreamRevoked(false);
@@ -332,9 +348,26 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     const connectionRequestID = newRequestId();
     const connectionURL = new URL(streamURL);
     connectionURL.searchParams.set("request_id", connectionRequestID);
+    let failureReported = false;
     const socket = new WebSocket(connectionURL);
     socket.binaryType = "arraybuffer";
     socketRef.current = socket;
+    setReconnectAllowed(false);
+    // A successful handshake does not guarantee a usable image. Retry only on
+    // explicit request, through the same owner-authorized attach exchange.
+    const timer = window.setTimeout(() => {
+      if (socketRef.current !== socket || failureReported || streamRevokedRef.current) return;
+      socketRef.current = undefined;
+      frameContextRef.current.streamGeneration += 1;
+      frameQueueRef.current?.clear();
+      socket.close();
+      const message = "The browser did not display a frame within 15 seconds. Reconnect to try again.";
+      reportStreamFailure(message, "browser_first_frame_timeout", connectionRequestID);
+      setStreamError(message);
+      setConnectionState("disconnected");
+      setReconnectAllowed(true);
+    }, 15_000);
+    firstPaintTimer.current = timer;
     socket.addEventListener("open", () => {
       if (socketRef.current !== socket) return;
       streamFailureReporter.current.reset();
@@ -352,7 +385,7 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
         telemetry.addBytes(event.data.byteLength);
         const frame = decodeBrowserHubBinaryFrame(event.data, sessionID);
         if (!frame) { setStreamError("The browser owner sent a frame outside this session."); return; }
-        paintFrame({ data: frame.jpeg, mediaType: "image/jpeg", width: 0, height: 0, capturedAt: frame.capturedAt, viewport: frame.viewport, inputSource: frame.inputSource });
+        paintFrame({ data: frame.jpeg, mediaType: "image/jpeg", width: 0, height: 0, capturedAt: frame.capturedAt, viewport: frame.viewport, inputSource: frame.inputSource, pageOrigin: frame.pageOrigin });
         return;
       }
       if (typeof event.data !== "string") return;
@@ -366,9 +399,12 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
           code: message.code, category: message.category, recovery: message.recovery,
           retry: message.retry, requestId: message.request_id,
         });
-        const details = [failure.message, failure.recovery].filter(Boolean).join(" ");
+        const details = session?.mode === "user-attached"
+          ? role === "control" ? "Couldn’t take control of the shared tab." : "Chrome preview unavailable. Reopen the browser pane to reconnect."
+          : [failure.message, failure.recovery].filter(Boolean).join(" ");
         const reference = errorReference(failure);
         const feedback = reference ? `${details} (${reference})` : details;
+        failureReported = true;
         void revalidateOwner("owner-refused");
         reportStreamFailure(feedback, failure.code ?? "browser_stream_failed", failure.requestId ?? connectionRequestID);
         setStreamError(feedback);
@@ -378,7 +414,7 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
       if (message.type === "session_access_revoked" && message.session_id === sessionID
         && Object.keys(message).every((key) => key === "type" || key === "session_id")) {
         streamRevokedRef.current = true;
-        pendingText.current?.settle("Browser access ended before the text was confirmed.");
+        pendingInput.current?.settle("Browser access ended before input was confirmed.");
         frameContextRef.current.streamGeneration += 1;
         frameQueueRef.current?.clear();
         setRenderedFrame(undefined);
@@ -388,14 +424,21 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
         return;
       }
       if (message.type === "recording_input_applied" && message.session_id === sessionID) {
-        if (pendingText.current?.id === message.input_id) pendingText.current?.settle();
+        if (pendingInput.current?.id === message.input_id) pendingInput.current?.settle();
         telemetry.recordInputApplied(typeof message.input_id === "string" ? message.input_id : undefined, performance.now());
-        setStats(telemetry.snapshot());
+        scheduleStats();
         return;
       }
-      if (message.type === "recording_input_rejected" && message.session_id === sessionID && message.code === "INPUT_SOURCE_CHANGED") {
-        if (pendingText.current?.id === message.input_id) pendingText.current?.settle(staleSourceMessage);
-        setInputSourceError(staleSourceMessage);
+      if (message.type === "recording_input_rejected" && message.session_id === sessionID) {
+        const feedback = message.code === "INPUT_SOURCE_CHANGED" ? staleSourceMessage
+          : message.code === "TAB_INPUT_UNAVAILABLE" ? "Chrome couldn’t confirm this action. Check the shared tab before trying again."
+          : undefined;
+        if (!feedback) {
+          if (pendingInput.current?.id === message.input_id) pendingInput.current?.settle("Chrome rejected the action. Check the shared tab and try again.");
+          return;
+        }
+        if (pendingInput.current?.id === message.input_id) pendingInput.current?.settle(feedback);
+        setInputSourceError(feedback);
         return;
       }
       const frame = decodeBrowserHubSessionFrame(message, sessionID);
@@ -404,9 +447,12 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     });
     socket.addEventListener("close", (event) => {
       if (socketRef.current !== socket || streamRevokedRef.current) return;
-      void revalidateOwner("stream-lost");
+      window.clearTimeout(timer);
       telemetry.markDisconnected(performance.now(), event.code);
       setStats(telemetry.snapshot());
+      // A trailing close still carries telemetry, but must preserve the original failure and retry decision.
+      if (failureReported) return;
+      void revalidateOwner("stream-lost");
       const normalClosure = event.code === 1000 || event.code === 1001;
       if (!normalClosure) {
         reportStreamFailure(`Browser stream closed with WebSocket code ${event.code} (request ${connectionRequestID}).`, "browser_stream_closed", connectionRequestID);
@@ -414,19 +460,36 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
       }
       setConnectionState("disconnected");
     });
-    socket.addEventListener("error", () => { if (streamRevokedRef.current) return; void revalidateOwner("stream-lost"); telemetry.markDisconnected(performance.now()); setStats(telemetry.snapshot()); reportStreamFailure(`Browser stream connection failed (request ${connectionRequestID}).`, "browser_stream_connection_failed", connectionRequestID); setStreamError(`The same-origin browser stream could not connect. Checking whether the run still owns an active browser session. (request ${connectionRequestID})`); setConnectionState("disconnected"); });
+    socket.addEventListener("error", () => {
+      if (socketRef.current !== socket || streamRevokedRef.current || failureReported) return;
+      failureReported = true;
+      void revalidateOwner("stream-lost");
+      telemetry.markDisconnected(performance.now());
+      setStats(telemetry.snapshot());
+      reportStreamFailure(`Browser stream connection failed (request ${connectionRequestID}).`, "browser_stream_connection_failed", connectionRequestID);
+      setStreamError(`The same-origin browser stream could not connect. Checking whether the run still owns an active browser session. (request ${connectionRequestID})`);
+      setConnectionState("disconnected");
+    });
     return () => {
-      pendingText.current?.settle("The browser connection changed before the text was confirmed.");
+      window.clearTimeout(timer);
+      pendingInput.current?.settle("The browser connection changed before input was confirmed.");
       frameContextRef.current.streamGeneration += 1;
       frameQueueRef.current?.clear();
       socketRef.current = undefined;
       if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) socket.close();
     };
-  }, [canObserve, reconnectCount, role, session?.sessionId, streamURL, controlRoleRequested, handoff, dispatchHandoff, reportStreamFailure, revalidateOwner, telemetry]);
+  }, [canObserve, reconnectCount, role, session?.mode, session?.sessionId, streamURL, controlRoleRequested, handoff, dispatchHandoff, reportStreamFailure, revalidateOwner, telemetry]);
 
   const onInput: BrowserPaneProps["onInput"] = async (input, _order, lease, frame) => {
     // The BAS driver applies a key press atomically when it receives key-down.
     if (input.type === "key" && input.phase === "up") return;
+    if (session?.mode === "user-attached" && input.type === "key") {
+      if (input.key.length === 1 && !input.modifiers?.some(key => key !== "Shift")) {
+        input = { type: "text", text: input.key };
+      } else if (input.modifiers?.length || !["Enter", "Escape", "Backspace", "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(input.key)) {
+        return;
+      }
+    }
     const current = currentControlRef.current;
     const socket = socketRef.current as (WebSocket & BASHubInputSocket) | undefined;
     const inputID = `wc-input-${++nextBrowserInputID}`;
@@ -436,35 +499,72 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     }
     setInputSourceError("");
     let receipt: Promise<void> | undefined;
-    if (input.type === "text" && frame?.inputSource) {
+    // Let BrowserPane merge a burst while the driver processes the prior
+    // motion. Bound the wait so a missing ack cannot strand a pointer-up.
+    const motion = input.type === "wheel" || (input.type === "pointer" && input.phase === "move");
+    const flush = motion ? frame?.flushMotion : undefined;
+    const editing = input.type === "key" && isRepeatableBrowserKey(input.key);
+    if ((motion || editing || input.type === "text" || (input.type === "navigate" || input.type === "history")) && frame?.inputSource && !flush?.aborted) {
       receipt = new Promise((resolve, reject) => {
+        const release = () => settle();
         const settle = (message?: string) => {
+          flush?.removeEventListener("abort", release);
           window.clearTimeout(timer);
-          pendingText.current = undefined;
+          pendingInput.current = undefined;
           if (message) reject(new Error(message));
           else resolve();
         };
-        const timer = window.setTimeout(() => settle("The browser did not confirm the text. Check before sending again."), textReceiptTimeoutMs);
-        pendingText.current = { id: inputID, settle };
+        const timer = motion || editing
+          ? window.setTimeout(() => settle(), editing ? 500 : 80)
+          : window.setTimeout(() => settle((input.type === "navigate" || input.type === "history") ? "Chrome did not confirm navigation. Check the shared tab before trying again." : "The browser did not confirm the text. Check before sending again."), textReceiptTimeoutMs);
+        pendingInput.current = { id: inputID, settle };
+        flush?.addEventListener("abort", release, { once: true });
       });
     }
     try {
       socket.send(encoded);
     } catch (cause) {
       if (!receipt) throw cause;
-      pendingText.current?.settle("The browser connection closed before the text was sent.");
+      pendingInput.current?.settle("The browser connection closed before input was sent.");
     }
     telemetry.addBytes(new TextEncoder().encode(encoded).byteLength);
     telemetry.recordInputSent(inputID, performance.now());
-    setStats(telemetry.snapshot());
+    scheduleStats();
     await receipt;
   };
 
   const ownerTerminalState = session && ["offline", "blocked", "revoked", "failed"].includes(session.state) ? session.state : undefined;
   const liveState: BrowserPaneSession["state"] = ownerTerminalState ?? (streamRevoked ? "revoked" : connectionState === "viewer" && controllerActive ? "controller" : connectionState);
-  const liveSession = session ? { ...session, state: liveState, controller: controllerActive, controlReceipt: controllerActive ? localControlLease.receipt : undefined, sessionEpoch: controllerActive ? localControlLease.epoch : undefined, frameSize: renderedFrame?.size, viewport: renderedFrame?.viewport, inputSource: renderedFrame?.inputSource, stats, frameAgeMs } : undefined;
+  const liveSession = session ? { ...session, state: liveState, controller: controllerActive, controlReceipt: controllerActive ? localControlLease.receipt : undefined, sessionEpoch: controllerActive ? localControlLease.epoch : undefined, frameSize: renderedFrame?.size, viewport: renderedFrame?.viewport, pageOrigin: renderedFrame?.pageOrigin, inputSource: renderedFrame?.inputSource, stats, frameAgeMs: stats.frameAgeMs } : undefined;
   const reconnect = () => { void lifecycleRef.current.run("reconnect", async () => { telemetry.startReconnect(performance.now()); setStats(telemetry.snapshot()); dispatchHandoff({ type: "request", operation: "reconnect" }); setStreamError(""); setConnectionState("connecting"); setReconnectCount((count)=>count+1); }); };
-  const takeControl = () => { void lifecycleRef.current.run("takeover", async () => { const pending = dispatchHandoff({ type: "request", operation: "takeover" }); if (pending.pending !== "takeover") return; setStreamError(""); setConnectionState("connecting"); }); };
+  const pendingTap = useRef<{ sessionId: string; reconnectCount: number; point: { x: number; y: number }; frame: BrowserInputFrame }>();
+  const takeControl: NonNullable<BrowserPaneProps["onActivateSurface"]> = (point, frame) => {
+    void lifecycleRef.current.run("takeover", async () => {
+      const pending = dispatchHandoff({ type: "request", operation: "takeover" });
+      if (pending.pending !== "takeover") return;
+      pendingTap.current = session && point && frame?.inputSource && frame.viewport
+        ? { sessionId: session.sessionId, reconnectCount, point, frame } : undefined;
+      setStreamError("");
+      setConnectionState("connecting");
+    });
+  };
+
+  useEffect(() => {
+    const tap = pendingTap.current;
+    if (!tap) return;
+    if (tap.sessionId !== session?.sessionId || tap.reconnectCount !== reconnectCount || !controlRoleRequested ||
+        liveState === "failed" || liveState === "revoked" || liveState === "disconnected") {
+      pendingTap.current = undefined;
+      return;
+    }
+    if (liveState !== "controller" || !renderedFrame) return;
+    pendingTap.current = undefined;
+    if (!renderedFrame.viewport || renderedFrame.inputSource !== tap.frame.inputSource ||
+        renderedFrame.viewport.width !== tap.frame.viewport?.width || renderedFrame.viewport.height !== tap.frame.viewport.height) return;
+    void onInput({ type: "pointer", phase: "click", button: "left", ...tap.point }, 1, localControlLease, tap.frame)
+      .catch(() => setInputSourceError("The browser could not apply the first click."));
+  }, [liveState, renderedFrame, controlRoleRequested, reconnectCount, session?.sessionId, localControlLease, onInput]);
+
   const beginHandback = () => {
     const pending = dispatchHandoff({ type: "request", operation: "handback" });
     if (pending.pending !== "handback" && pending.pending !== "close") return false;
@@ -485,5 +585,5 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     dispatchHandoff({ type: "owner-closed", owner: "bas" });
   };
   useImperativeHandle(ref, () => ({ requestClose: closePane }));
-  return <BrowserPane {...paneProps} onClose={closePane} session={liveSession} frame={<canvas key={`${session?.sessionId ?? "none"}:${session?.sessionEpoch ?? 0n}:${reconnectCount}:${canObserve ? role : "closed"}`} ref={canvasRef} />} onInput={onInput} onTakeControl={takeControl} onHandBack={releaseControl} onReconnect={reconnectAllowed ? reconnect : undefined} onSurfaceFocusChange={(focused) => { dispatchHandoff({ type: "focus", focused }); }} loading={Boolean(session && canObserve && !renderedFrame)} error={streamError || inputSourceError || undefined} />;
+  return <BrowserPane {...paneProps} onClose={closePane} session={liveSession} frame={<canvas key={`${session?.sessionId ?? "none"}:${session?.sessionEpoch ?? 0n}:${reconnectCount}:${canObserve ? role : "closed"}`} ref={canvasRef} />} onInput={onInput} onTakeControl={() => takeControl()} onActivateSurface={takeControl} onHandBack={releaseControl} onReconnect={reconnectAllowed ? reconnect : undefined} onSurfaceFocusChange={(focused) => { dispatchHandoff({ type: "focus", focused }); }} loading={Boolean(session && canObserve && !renderedFrame)} error={streamError || inputSourceError || undefined} />;
 });

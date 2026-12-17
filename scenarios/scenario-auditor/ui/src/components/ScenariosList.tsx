@@ -1,3 +1,4 @@
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { 
@@ -9,11 +10,12 @@ import {
   Search,
   Filter
 } from 'lucide-react'
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 import { useState } from 'react'
 import clsx from 'clsx'
 import { format } from 'date-fns'
 import { apiService } from '../services/api'
-import { Card } from './common/Card'
+import { Card } from "@vrooli/react-component-library/Card/1"
 import { Badge } from './common/BadgeAdapter'
 
 export default function ScenariosList() {
@@ -84,13 +86,13 @@ export default function ScenariosList() {
       </div>
 
       {/* Filters */}
-      <Card>
+      <Card padding="spacious">
         <div className="flex flex-col sm:flex-row gap-4">
           {/* Search */}
           <div className="flex-1">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-dark-400" />
-              <input
+              <RclInput
                 type="text"
                 placeholder="Search scenarios..."
                 value={searchTerm}
@@ -104,17 +106,13 @@ export default function ScenariosList() {
           <div className="sm:w-48">
             <div className="relative">
               <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-dark-400" />
-              <select
+              <RclSelect
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-dark-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white"
-              >
-                {statusOptions.map(option => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+                options={statusOptions}
+                aria-label="Filter scenarios by status"
+                className="w-full pl-10"
+              />
             </div>
           </div>
         </div>
@@ -124,7 +122,7 @@ export default function ScenariosList() {
       {isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map(i => (
-            <Card key={i}>
+            <Card padding="spacious" key={i}>
               <div className="space-y-3">
                 <div className="h-4 bg-dark-200 rounded animate-pulse" />
                 <div className="h-3 bg-dark-200 rounded animate-pulse w-3/4" />
@@ -141,7 +139,7 @@ export default function ScenariosList() {
               to={`/scenario/${scenario.name}`}
               className="group"
             >
-              <Card className="h-full transition-all hover:shadow-lg hover:scale-[1.02]">
+              <Card padding="spacious" className="h-full transition-all hover:shadow-lg hover:scale-[1.02]">
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex items-center gap-2">
                     {getStatusIcon(scenario.status)}

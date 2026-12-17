@@ -49,8 +49,9 @@ func composableLaunchCommand(descriptor harness.Descriptor, command string) bool
 
 // composeAgentLaunch applies one launch's settings to its command. The client sends
 // intent, and this resolves it against the same catalog the choices came from, so a
-// model the catalog no longer offers, a limit that model cannot take, or a metered
-// choice from a stale list is refused here rather than only hidden in a browser.
+// model the catalog no longer offers or a limit that model cannot take is refused
+// here rather than only hidden in a browser. A stale catalog warns in the UI but
+// does not block a declared choice.
 func (s *Server) composeAgentLaunch(ctx context.Context, intent sessionsH.AgentLaunch, command, targetID string) (string, error) {
 	descriptor, ok := harness.Active().ByID(strings.TrimSpace(intent.AgentID))
 	if !ok {
@@ -84,9 +85,6 @@ func (s *Server) composeAgentLaunch(ctx context.Context, intent sessionsH.AgentL
 		chosen = resolveLaunchChoice(policy.Choices, intent.Model, intent.Provider)
 		if chosen == nil {
 			return "", fmt.Errorf("%w: model %q is not offered for %s", sessionsH.ErrInvalidArgument, intent.Model, descriptor.DisplayName)
-		}
-		if chosen.Metered && chosen.Source != "vrooli-credits" && policy.CatalogStale {
-			return "", fmt.Errorf("%w: %s bills per use and this model list is out of date; refresh it first", sessionsH.ErrFailedPrecondition, chosen.DisplayName)
 		}
 		if policy.ModelFlag == "" {
 			return "", fmt.Errorf("%w: %s has no verified model argument", sessionsH.ErrFailedPrecondition, descriptor.DisplayName)

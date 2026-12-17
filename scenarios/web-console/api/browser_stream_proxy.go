@@ -244,11 +244,8 @@ func (p *browserStreamProxy) issueOwnerCookie(ctx context.Context, base *url.URL
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
-	if base.Scheme == "https" {
-		request.Header.Set("Origin", "https://"+base.Host)
-	} else {
-		request.Header.Set("Origin", "http://"+base.Host)
-	}
+	// This is a server exchange authenticated by the scoped receipt. A
+	// synthetic Origin would incorrectly subject it to the BAS UI allowlist.
 	response, err := p.client.Do(request)
 	if err != nil {
 		return "", err
@@ -283,6 +280,11 @@ func writeBrowserProxyError(r *http.Request, conn *websocket.Conn, reason, code 
 		"category": definition.Category, "recovery": definition.Recovery,
 		"retry": code == "dependency_unavailable", "request_id": getRequestID(r),
 	})
+	closeCode := websocket.ClosePolicyViolation
+	if code == "dependency_unavailable" || code == "internal_error" {
+		closeCode = websocket.CloseInternalServerErr
+	}
+	_ = conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(closeCode, reason), time.Now().Add(time.Second))
 }
 
 func isBrowserStreamDisconnect(err error) bool {
@@ -307,19 +309,15 @@ func proxyBrowserWebSockets(r *http.Request, downstream, upstream *websocket.Con
 				}
 				payload = mapped
 			} else {
-				if !allowedBrowserHubOutput(messageType, payload, sessionID) {
-					continue
-				}
 				if messageType == websocket.BinaryMessage {
-					payload, err = sanitizeBrowserBinaryFrame(payload, sessionID)
-					if err != nil {
-						continue
-					}
-					payload, err = rewriteBinaryBrowserSessionID(payload, sessionID, paneHandle)
+					payload, err = sanitizeBrowserBinaryFrame(payload, sessionID, paneHandle)
 					if err != nil {
 						continue
 					}
 				} else {
+					if !allowedBrowserHubOutput(messageType, payload, sessionID) {
+						continue
+					}
 					payload, err = rewriteBrowserHubSessionID(messageType, payload, sessionID, paneHandle)
 					if err != nil {
 						continue
@@ -368,36 +366,6 @@ func rewriteBrowserHubSessionID(messageType int, payload []byte, from, to string
 	return json.Marshal(message)
 }
 
-func rewriteBinaryBrowserSessionID(payload []byte, from, to string) ([]byte, error) {
-	if len(payload) < 4 {
-		return nil, errors.New("frame too short")
-	}
-	n := int(binary.BigEndian.Uint32(payload[:4]))
-	if n <= 0 || 4+n > len(payload) {
-		return nil, errors.New("frame header invalid")
-	}
-	var h map[string]json.RawMessage
-	if err := json.Unmarshal(payload[4:4+n], &h); err != nil {
-		return nil, err
-	}
-	raw := h["session_id"]
-	var selected string
-	if json.Unmarshal(raw, &selected) != nil || selected != from {
-		return nil, errors.New("frame session mismatch")
-	}
-	value, _ := json.Marshal(to)
-	h["session_id"] = value
-	header, err := json.Marshal(h)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]byte, 4+len(header)+len(payload)-4-n)
-	binary.BigEndian.PutUint32(out[:4], uint32(len(header)))
-	copy(out[4:], header)
-	copy(out[4+len(header):], payload[4+n:])
-	return out, nil
-}
-
 func allowedBrowserHubInput(payload []byte, sessionID string) bool {
 	var message map[string]json.RawMessage
 	if err := json.Unmarshal(payload, &message); err != nil {
@@ -432,7 +400,7 @@ func allowedBrowserHubInput(payload []byte, sessionID string) bool {
 
 func allowedBrowserHubOutput(messageType int, payload []byte, sessionID string) bool {
 	if messageType == websocket.BinaryMessage {
-		_, err := sanitizeBrowserBinaryFrame(payload, sessionID)
+		_, err := sanitizeBrowserBinaryFrame(payload, sessionID, sessionID)
 		return err == nil
 	}
 	if messageType != websocket.TextMessage || len(payload) > 8<<20 {
@@ -455,7 +423,7 @@ func allowedBrowserHubOutput(messageType int, payload []byte, sessionID string) 
 	case "recording_input_rejected":
 		var fields map[string]json.RawMessage
 		var code, inputID string
-		if json.Unmarshal(payload, &fields) != nil || json.Unmarshal(fields["code"], &code) != nil || code != "INPUT_SOURCE_CHANGED" {
+		if json.Unmarshal(payload, &fields) != nil || json.Unmarshal(fields["code"], &code) != nil || (code != "INPUT_SOURCE_CHANGED" && code != "TAB_INPUT_UNAVAILABLE") {
 			return false
 		}
 		if rawID, ok := fields["input_id"]; ok {
@@ -474,7 +442,7 @@ func allowedBrowserHubOutput(messageType int, payload []byte, sessionID string) 
 
 // sanitizeBrowserBinaryFrame verifies BAS's source-bearing JPEG envelope and
 // removes page URL/title/page ID metadata before bytes enter browser state.
-func sanitizeBrowserBinaryFrame(payload []byte, sessionID string) ([]byte, error) {
+func sanitizeBrowserBinaryFrame(payload []byte, sessionID, paneHandle string) ([]byte, error) {
 	if len(payload) < 4 || len(payload) > 8<<20 {
 		return nil, errors.New("binary frame size is outside the bounded envelope")
 	}
@@ -489,12 +457,20 @@ func sanitizeBrowserBinaryFrame(payload []byte, sessionID string) ([]byte, error
 		ViewportWidth  *int    `json:"viewport_width,omitempty"`
 		ViewportHeight *int    `json:"viewport_height,omitempty"`
 		InputSource    *string `json:"input_source,omitempty"`
+		PageOrigin     string  `json:"page_origin,omitempty"`
 	}
 	if err := json.Unmarshal(payload[4:4+headerLength], &header); err != nil || header.Version != 1 || header.SessionID != sessionID {
 		return nil, errors.New("binary frame does not belong to the selected session")
 	}
 	if header.InputSource != nil && (len(*header.InputSource) != 32 || strings.Trim(*header.InputSource, "0123456789abcdef") != "") {
 		return nil, errors.New("binary frame input source is invalid")
+	}
+	// Keep full URLs, paths, credentials and query parameters out of preview metadata.
+	if header.PageOrigin != "" {
+		origin, err := url.Parse(header.PageOrigin)
+		if err != nil || (origin.Scheme != "https" && origin.Scheme != "http") || origin.Hostname() == "" || origin.User != nil || header.PageOrigin != origin.Scheme+"://"+origin.Host {
+			return nil, errors.New("invalid browser preview origin")
+		}
 	}
 	const maxViewportSide = 16_384
 	if (header.ViewportWidth == nil) != (header.ViewportHeight == nil) ||
@@ -505,9 +481,18 @@ func sanitizeBrowserBinaryFrame(payload []byte, sessionID string) ([]byte, error
 	if jpeg[0] != 0xff || jpeg[1] != 0xd8 {
 		return nil, errors.New("binary frame is not a JPEG image")
 	}
+	header.SessionID = paneHandle
 	safeHeader, err := json.Marshal(header)
 	if err != nil || len(safeHeader) > 16<<10 {
 		return nil, errors.New("binary frame safe header could not be encoded")
+	}
+	// ReadMessage transfers ownership. Align the safe header against the JPEG
+	// and omit the discarded prefix from the outgoing WebSocket message.
+	if offset := headerLength - len(safeHeader); offset >= 0 {
+		result := payload[offset:]
+		binary.BigEndian.PutUint32(result, uint32(len(safeHeader)))
+		copy(result[4:], safeHeader)
+		return result, nil
 	}
 	result := make([]byte, 4+len(safeHeader)+len(jpeg))
 	binary.BigEndian.PutUint32(result[:4], uint32(len(safeHeader)))

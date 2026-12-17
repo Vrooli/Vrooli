@@ -9,7 +9,7 @@ import type { BrowserPaneSession } from "./BrowserPane";
 const auth = vi.hoisted(() => ({ getAccessToken: vi.fn().mockResolvedValue(null) }));
 vi.mock("../../lib/auth", () => ({ getAccessToken: auth.getAccessToken }));
 
-class PaneSocket extends EventTarget { static CONNECTING=0; static OPEN=1; static urls:string[]=[]; static sent:string[]=[]; static instances:PaneSocket[]=[]; readyState=0; binaryType=""; constructor(url:string){super();PaneSocket.urls.push(url);PaneSocket.instances.push(this);queueMicrotask(()=>{this.readyState=1;this.dispatchEvent(new Event("open"))})} close(){this.readyState=3;this.dispatchEvent(new Event("close"))} send(data:string){PaneSocket.sent.push(data)} message(data:string){const event=new Event("message");Object.defineProperty(event,"data",{value:data});this.dispatchEvent(event)} }
+class PaneSocket extends EventTarget { static CONNECTING=0; static OPEN=1; static urls:string[]=[]; static sent:string[]=[]; static instances:PaneSocket[]=[]; readyState=0; binaryType=""; constructor(url:string | URL){super();PaneSocket.urls.push(String(url));PaneSocket.instances.push(this);queueMicrotask(()=>{this.readyState=1;this.dispatchEvent(new Event("open"))})} close(){this.readyState=3;this.dispatchEvent(new Event("close"))} send(data:string){PaneSocket.sent.push(data)} message(data:string){const event=new Event("message");Object.defineProperty(event,"data",{value:data});this.dispatchEvent(event)} }
 afterEach(()=>{vi.unstubAllGlobals();PaneSocket.instances=[];PaneSocket.urls=[];PaneSocket.sent=[];});
 
 function ActiveRunBrowser({ onUnavailable = () => undefined }: { onUnavailable?: () => void }) {
@@ -31,8 +31,20 @@ function ActiveRunBrowser({ onUnavailable = () => undefined }: { onUnavailable?:
 beforeEach(async () => { await setLocale("en"); });
 
 describe("RunBrowserTarget", () => {
+  it.each([true, false])("honors shared Chrome control permission (%s)", async (allowed) => {
+    const sessions = [{ pane_handle: "b".repeat(48), mode: "user_attached", can_control: allowed }];
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ sessions })));
+    expect(await discoverRunBrowser("wc-session")).toMatchObject({
+      mode: "user-attached", capabilities: { control: allowed, observe: true, frames: true },
+    });
+  });
+
+  it.each([401, 403, 503])("reports failed discovery (%i)", async status => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({}, { status })));
+    await expect(discoverRunBrowser("wc-session")).rejects.toThrow();
+  });
+
   it.each([
-    [403, { sessions: [] }],
     [200, { sessions: [] }],
     [200, { sessions: [], run_finished: true }],
     [200, { sessions: [{ pane_handle: "invalid", mode: "managed" }] }],
@@ -47,6 +59,11 @@ describe("RunBrowserTarget", () => {
     vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({sessions:[{pane_handle:"a".repeat(48),mode:"managed",can_control:true}]}),{status:200,headers:{"Content-Type":"application/json"}})));
     render(<ActiveRunBrowser />);
     await waitFor(()=>expect(screen.getByLabelText("Live browser surface")).toBeInTheDocument());
+    const surface = screen.getByLabelText("Live browser surface");
+    expect(screen.getByTestId("workspace-surface-pane")).toHaveClass("h-full", "min-h-0");
+    expect(surface.style.maxHeight).toBe("");
+    expect(surface.style.aspectRatio).toBe("");
+    expect(screen.getByLabelText("Live browser frame")).toHaveStyle({ objectFit: "contain" });
     expect(screen.queryByText(/run-123|thread-456/)).not.toBeInTheDocument();
   });
   it("keeps browser selectors and secret payloads out of URLs, history, storage and logs",async()=>{
@@ -61,7 +78,7 @@ describe("RunBrowserTarget", () => {
     render(<ActiveRunBrowser />);
     await waitFor(()=>expect(screen.getByLabelText("Live browser surface")).toBeInTheDocument());
     await waitFor(()=>expect(PaneSocket.sent.some((data)=>data.includes('"type":"attach"'))).toBe(true));
-    expect(PaneSocket.urls).toEqual([expect.stringMatching(/\/api\/v1\/browser\/stream$/)]);
+    expect(PaneSocket.urls).toEqual([expect.stringMatching(/\/api\/v1\/browser\/stream\?request_id=[0-9a-f-]{36}$/)]);
     expect(PaneSocket.urls.join(" ")).not.toContain(handle);
     expect(PaneSocket.sent[0]).toContain(handle); // ephemeral owner selector travels only in the socket frame
     expect(window.location.href).toBe(initialURL);
@@ -78,7 +95,8 @@ describe("RunBrowserTarget", () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({sessions:[{pane_handle:first,mode:"managed",can_control:true,node_url:secrets[3],grant:secrets[4],sdp:secrets[5],clipboard:secrets[6],input:secrets[7]}]}),{status:200,headers:{"Content-Type":"application/json"}}))
       .mockResolvedValueOnce(new Response(JSON.stringify({sessions:[{pane_handle:refreshed,mode:"managed",can_control:true}]}),{status:200,headers:{"Content-Type":"application/json"}}))
       .mockResolvedValueOnce(new Response(JSON.stringify({sessions:[],run_finished:true}),{status:200,headers:{"Content-Type":"application/json"}}));
-    vi.stubGlobal("fetch",fetchMock);
+    vi.stubGlobal("fetch", (url: string | URL, init?: RequestInit) =>
+      String(url).includes("/browser/pane/sessions") ? fetchMock(url, init) : Promise.resolve(new Response(null, {status: 204})));
     const storageWrites=vi.spyOn(Storage.prototype,"setItem");
     const historyPush=vi.spyOn(window.history,"pushState");
     const historyReplace=vi.spyOn(window.history,"replaceState");
@@ -90,8 +108,7 @@ describe("RunBrowserTarget", () => {
     const dataLayer=Object.assign([] as unknown[],{push:dataLayerPush});
     vi.stubGlobal("dataLayer",dataLayer);
     const beacon=vi.fn();
-    const fakeNavigator=Object.create(navigator) as Navigator;
-    Object.defineProperty(fakeNavigator,"sendBeacon",{value:beacon});
+    const fakeNavigator=new Proxy(navigator, {get: (target, key) => key === "sendBeacon" ? beacon : Reflect.get(target,key,target)});
     vi.stubGlobal("navigator",fakeNavigator);
     const consoleSinks=[vi.spyOn(console,"log"),vi.spyOn(console,"warn"),vi.spyOn(console,"error")];
     const initialURL=window.location.href;
@@ -130,7 +147,8 @@ describe("RunBrowserTarget", () => {
     const fetchMock=vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({sessions:[{pane_handle:"a".repeat(48),mode:"managed",can_control:true}]}),{status:200,headers:{"Content-Type":"application/json"}}))
       .mockResolvedValueOnce(new Response(JSON.stringify({sessions:[],run_finished:true}),{status:200,headers:{"Content-Type":"application/json"}}));
-    vi.stubGlobal("fetch",fetchMock);
+    vi.stubGlobal("fetch", (url: string | URL, init?: RequestInit) =>
+      String(url).includes("/browser/pane/sessions") ? fetchMock(url, init) : Promise.resolve(new Response(null, {status: 204})));
     render(<ActiveRunBrowser />);
     await waitFor(()=>expect(screen.getByLabelText("Live browser surface")).toBeInTheDocument());
     await waitFor(()=>expect(PaneSocket.instances).toHaveLength(1));
@@ -146,7 +164,8 @@ describe("RunBrowserTarget", () => {
     const fetchMock=vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({sessions:[{pane_handle:first,mode:"managed",can_control:true}]}),{status:200,headers:{"Content-Type":"application/json"}}))
       .mockResolvedValueOnce(new Response(JSON.stringify({sessions:[{pane_handle:refreshed,mode:"managed",can_control:true}]}),{status:200,headers:{"Content-Type":"application/json"}}));
-    vi.stubGlobal("fetch",fetchMock);
+    vi.stubGlobal("fetch", (url: string | URL, init?: RequestInit) =>
+      String(url).includes("/browser/pane/sessions") ? fetchMock(url, init) : Promise.resolve(new Response(null, {status: 204})));
     render(<ActiveRunBrowser />);
     await waitFor(()=>expect(screen.getByLabelText("Live browser surface")).toBeInTheDocument());
     await waitFor(()=>expect(PaneSocket.instances).toHaveLength(1));

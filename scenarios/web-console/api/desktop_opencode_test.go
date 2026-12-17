@@ -16,7 +16,8 @@ import (
 
 func TestDesktopOpenCode(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "opencode"), []byte("#!/bin/sh\necho \"$FIXTURE_VERSION\"\n"), 0700); err != nil {
+	script := "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo \"$FIXTURE_VERSION\"; elif [ \"$FIXTURE_VERSION\" = \"v2.3.2\" ]; then printf '%s' '[{\"info\":{\"default_agent\":\"local\"}}]'; else echo \"$FIXTURE_VERSION\"; fi\n"
+	if err := os.WriteFile(filepath.Join(dir, "opencode"), []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
@@ -29,7 +30,7 @@ func TestDesktopOpenCode(t *testing.T) {
 	if err != nil || first.Executable != filepath.Join(dir, "opencode") || first.Version != "2.3.2" || first.SessionID == "" || first.Command != "opencode --session "+first.SessionID+" --standalone" || first.Environment == nil {
 		t.Fatal("missing private interactive launch")
 	}
-	if first.Environment("")["OPENCODE_CONFIG_CONTENT"] != `{"model":"fixture/local","provider":{"token":"private"}}` {
+	if first.Environment("")["OPENCODE_CONFIG_CONTENT"] != `{"agent":{"local":{"model":"fixture/local"}},"model":"fixture/local","provider":{"token":"private"}}` {
 		t.Error("provider or model missing")
 	}
 	for _, option := range []string{"-m fixture/local", "--model=fixture/local"} {

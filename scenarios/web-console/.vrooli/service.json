@@ -660,6 +660,25 @@
         "description": "Provider-neutral connection metadata and lifecycle owner for managed integrations.",
         "degraded_behavior": "Runtime dependencies and local BYOK behavior remain available; connected-account management reports an explicit unavailable state until Integration Hub recovers."
       },
+      "browser-automation-studio": {
+        "uses": [
+          {
+            "id": "agent-browser",
+            "name": "Agent browser",
+            "description": "Let agents work in a managed browser pane",
+            "group": "agents"
+          }
+        ],
+        "required": false,
+        "startup_policy": "try_start",
+        "bundle_policy": "embed",
+        "include_ui": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Browser sessions run in Browser Automation Studio through its API.",
+        "description": "Managed browser sessions for Web Console agents.",
+        "degraded_behavior": "Terminal sessions and agent runs remain usable without browser control.",
+        "versionRange": ">=1.0.0 <2.0.0"
+      },
       "agent-manager": {
         "uses": [
           {
@@ -683,6 +702,8 @@
         ],
         "required": false,
         "startup_policy": "try_start",
+        "bundle_policy": "embed",
+        "include_ui": false,
         "runtime_only": true,
         "runtime_only_rationale": "Web Console delegates managed agent capabilities through Agent Manager's scenario API boundary; it does not embed Agent Manager implementation code.",
         "description": "Optional owner of managed agent discovery, setup, launch and operation capabilities.",

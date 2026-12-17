@@ -24,7 +24,8 @@ afterEach(() => {
 });
 
 async function openAddOptions(target = "Default browser") {
-  fireEvent.click(await screen.findByRole("button", { name: target }));
+  await screen.findByRole("button", { name: target });
+  fireEvent.click(screen.getByRole("button", { name: strings.workspaceTargetPicker.title.switch }));
   const add = await screen.findByRole("button", { name: strings.workspaceTargetPicker.title.add });
   await waitFor(() => expect(add).toBeEnabled());
   fireEvent.click(add);
@@ -143,10 +144,11 @@ it("creates a distinct browser from a saved workspace profile and shows its orig
   render(<ManagedBrowserWorkspace onClose={() => undefined} />);
   await openAddOptions();
   fireEvent.click(screen.getByRole("button", { name: strings.workspaceTargetPicker.add.savedProfile }));
-  const profiles = await screen.findByRole("dialog", { name: strings.workspaceTargetPicker.title.browserProfiles });
+  const profiles = await screen.findByRole("region", { name: strings.workspaceTargetPicker.title.browserProfiles });
   fireEvent.click(await within(profiles).findByRole("button", { name: profile.name }));
   await screen.findByRole("button", { name: "Profile copy" });
   expect(screen.getByRole("heading", { name: strings.workspaceBrowserNavigation.openTitle }).parentElement).toHaveTextContent("Browser Automation Studio · From QA browser");
+  expect(localStorage.getItem("web-console.browser-workspace.browser-source")).toBe("profile:" + profile.id);
 });
 
 it("offers paired machine desktops and waits for the browser lease to release before opening one", async () => {
@@ -192,7 +194,7 @@ it("offers paired machine desktops and waits for the browser lease to release be
     await screen.findByRole("button", { name: strings.workspaceTargetCommand.browserKeyboard });
     await openAddOptions();
     fireEvent.click(screen.getByRole("button", { name: strings.workspaceTargetPicker.title.machine, description: strings.workspaceTargetPicker.add.machineDescription }));
-    const dialog = screen.getByRole("dialog", { name: strings.workspaceTargetPicker.title.machine });
+    const dialog = screen.getByRole("region", { name: strings.workspaceTargetPicker.title.machine });
     const machine = await within(dialog).findByRole("button", { name: "Studio PC" });
     expect(within(dialog).queryByRole("button", { name: "This computer" })).not.toBeInTheDocument();
     fireEvent.click(machine);
@@ -202,7 +204,7 @@ it("offers paired machine desktops and waits for the browser lease to release be
     finishRelease(new Response(null, { status: 204 }));
     const workspace = screen.getByTestId("managed-browser-workspace");
     await waitFor(() => expect(open).toHaveBeenCalledWith("bridge-node:studio", workspace));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: strings.workspaceTargetPicker.title.machine })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("region", { name: strings.workspaceTargetPicker.title.machine })).not.toBeInTheDocument());
     expect(within(workspace).getByRole("button", { name: "Default browser" })).toBeVisible();
   } finally {
     result.unmount();
@@ -294,7 +296,7 @@ it("leaves the browser selected when an emulator finishes booting after the pick
   await waitFor(() => expect(start).toBeEnabled());
   fireEvent.click(start);
   expect(await screen.findByText(strings.workspaceTargetPicker.loading.waitingForEmulator)).toBeVisible();
-  await userEvent.setup().click(screen.getByTestId("workspace-target-picker.backdrop"));
+  fireEvent.keyDown(screen.getByTestId("workspace-target-picker"), { key: "Escape" });
   await waitFor(() => expect(screen.queryByTestId("workspace-target-picker")).not.toBeInTheDocument());
   expect(screen.getByRole("button", { name: "Default browser" })).toBeVisible();
   await act(async () => {
@@ -327,7 +329,7 @@ it("opens emulator setup directly from an offline emulator", async () => {
   const recover = await screen.findByRole("button", { name: strings.nativeDeviceWorkspace.action.startEmulator });
   await waitFor(() => expect(recover).toBeEnabled());
   fireEvent.click(recover);
-  const picker = await screen.findByRole("dialog", { name: strings.workspaceTargetPicker.title.emulator });
+  const picker = await screen.findByRole("region", { name: strings.workspaceTargetPicker.title.emulator });
   const start = await within(picker).findByRole("button", { name: `${strings.workspaceTargetPicker.action.start} Aquila Android` });
   await waitFor(() => expect(start).toBeEnabled());
   fireEvent.click(start);
@@ -353,7 +355,7 @@ it("lets the user choose a browser while the shared target and Android inventory
   render(<ManagedBrowserWorkspace onClose={() => undefined} conversation={{ id: "thread" }} />);
 
   fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetPicker.emptyState.browse }));
-  const picker = await screen.findByRole("dialog", { name: strings.workspaceTargetPicker.title.targets });
+  const picker = await screen.findByRole("region", { name: strings.workspaceTargetPicker.title.targets });
   expect(await within(picker).findByText(strings.workspaceTargetPicker.loading.more)).toBeVisible();
   const browser = within(picker).getByRole("button", { name: "Default browser" });
   expect(browser).toBeEnabled();
@@ -390,7 +392,7 @@ it("shows known devices while discovery reconciles and adds newly found devices 
 
   await waitFor(() => expect(deviceReads).toBe(1));
   await act(async () => finishRunLookup(Response.json({ sessions: [] })));
-  const picker = await screen.findByRole("dialog", { name: strings.workspaceTargetPicker.title.targets });
+  const picker = await screen.findByRole("region", { name: strings.workspaceTargetPicker.title.targets });
   expect(await within(picker).findByRole("button", { name: tv.name })).toBeEnabled();
   expect(within(picker).queryByText(strings.workspaceTargetPicker.loading.more)).not.toBeInTheDocument();
   expect(within(picker).queryByRole("button", { name: phone.name })).not.toBeInTheDocument();
@@ -445,13 +447,13 @@ it("opens the default without a conversation and creates and reopens a distinct 
   await waitFor(() => expect(create).toBeEnabled());
   fireEvent.click(create);
   await waitFor(() => expect(screen.getByRole("region", { name: "Browser & devices" })).toBeInTheDocument());
-  await waitFor(() => expect(screen.getByRole("button", { name: "New browser", expanded: undefined })).toHaveAttribute("aria-haspopup", "dialog"));
+  await waitFor(() => expect(screen.getByRole("button", { name: strings.workspaceTargetHeader.browser + " · COND", expanded: undefined })).toBeEnabled());
   await waitFor(() => expect(screen.getByRole("region", { name: "Browser & devices" })).toHaveFocus());
   expect(calls.find((call) => call.path === "" && call.method === "POST")?.key).toBeTruthy();
   first.unmount();
 
   render(<ManagedBrowserWorkspace onClose={() => undefined} />);
-  expect(await screen.findByRole("button", { name: "New browser" })).toBeEnabled();
+  expect(await screen.findByRole("button", { name: strings.workspaceTargetHeader.browser + " · COND" })).toBeEnabled();
   expect(calls.filter((call) => call.path === "/browser-second/open")).toHaveLength(1);
   expect(calls.filter((call) => call.path === "/default/open")).toHaveLength(1);
 });
@@ -480,7 +482,7 @@ it("restores each conversation's shared target with a fresh signed-in client", a
   vi.stubGlobal("fetch", fetch);
 
   const first = render(<ManagedBrowserWorkspace onClose={() => undefined} conversation={{ id: "browser/thread" }} />);
-  expect(await screen.findByRole("button", { name: secondBrowser.name })).toBeEnabled();
+  expect(await screen.findByRole("button", { name: strings.workspaceTargetHeader.browser + " · COND" })).toBeEnabled();
   first.unmount();
   expect(localStorage.getItem("web-console.browser-workspace.last-target")).toBe(secondBrowser.id);
 
@@ -513,11 +515,10 @@ it.each([
   vi.stubGlobal("fetch", fetch);
   render(<ManagedBrowserWorkspace onClose={() => undefined} conversation={{ id: "wc-session" }} />);
 
-  const picker = await screen.findByRole("dialog", { name: strings.workspaceTargetPicker.title.targets });
-  expect(await within(picker).findByRole("button", { name: /Default browser/ })).toBeEnabled();
-  expect(within(picker).queryByRole("button", { name: /run browser/i })).not.toBeInTheDocument();
-  fireEvent.click(within(picker).getByRole("button", { name: strings.workspaceTargetPicker.action.closePicker }));
-  expect(await screen.findByText(strings.workspaceTargetPicker.emptyState.conversationDescription)).toBeVisible();
+  const picker = await screen.findByRole("region", { name: strings.workspaceTargetPicker.title.targets });
+  expect(await within(picker).findByRole("button", { name: "Default browser" })).toBeEnabled();
+  expect(within(picker).queryByRole("button", { name: strings.workspaceTargetHeader.agentBrowser })).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(fetch.mock.calls.filter(([url]) => url.endsWith("/open")).map(([url]) => url.split("/").at(-2))).toEqual(
     targetStatus ? ["formerly-shared"] : [],
   );
@@ -537,7 +538,49 @@ it("retries a failed association lookup without opening a target until the servi
   render(<ManagedBrowserWorkspace onClose={() => undefined} conversation={{ id: "wc-session" }} />);
   expect(await screen.findByText("Could not check the target shared with this conversation.")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: strings.workspaceTargetPicker.emptyState.retryShared }));
-  expect(await screen.findByRole("button", { name: secondBrowser.name })).toBeEnabled();
+  expect(await screen.findByRole("button", { name: strings.workspaceTargetHeader.browser + " · COND" })).toBeEnabled();
+});
+
+it.each(["google-cloud", "new-tab"])("keeps the Chrome picker open for %s with a running managed browser", async destination => {
+  vi.stubGlobal("location", new URL("http://localhost/?chromeStart=" + destination));
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/browser/pane/sessions")
+    ? Response.json({ sessions: [{ pane_handle: "a".repeat(48), mode: "managed" }] })
+    : Response.json({ targets: [] })));
+  render(<ManagedBrowserWorkspace onClose={vi.fn()} conversation={{ id: "wc-session" }} />);
+  expect(await screen.findByRole("button", { name: strings.workspaceTargetHeader.agentBrowser })).toBeVisible();
+  expect(screen.getByText(destination === "google-cloud" ? "chromeConnection.connectGoogle" : "chromeConnection.connect")).toBeVisible();
+});
+
+it("shows the service setup failure until conversation discovery recovers", async () => {
+  const message = "Browser viewing is not configured. Ask the workspace operator to check browser service permissions.";
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/browser/pane/sessions")
+    ? Response.json({ message, code: "dependency_unavailable", category: "dependency" }, { status: 503 })
+    : Response.json({ targets: [] })));
+  const props = { startInPicker: true, onClose: vi.fn(), conversation: { id: "wc-session" } };
+  const { rerender } = render(<ManagedBrowserWorkspace {...props} agentBrowserReady={false} />);
+  expect(await screen.findByText(message)).toBeVisible();
+  rerender(<ManagedBrowserWorkspace {...props} agentBrowserReady />);
+  expect(await screen.findByRole("button", { name: strings.workspaceTargetHeader.agentBrowser })).toBeVisible();
+  expect(screen.queryByText(message)).not.toBeInTheDocument();
+});
+
+it.each([403, 503])("reports browser discovery failure %i and refreshes without leaving the picker", async status => {
+  let failed = true;
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url.endsWith("/browser/pane/sessions")) return failed
+      ? new Response(null, { status })
+      : Response.json({ sessions: [{ pane_handle: "a".repeat(48), mode: "managed" }] });
+    return Response.json({ targets: [] });
+  }));
+  render(<ManagedBrowserWorkspace preferAgentBrowser onClose={vi.fn()} conversation={{ id: "wc-session" }} />);
+  const message = status === 403 ? strings.workspaceTargetError.inventoryRestricted : strings.workspaceTargetError.agentLookupFailed;
+  expect(await screen.findByText(message)).toBeVisible();
+  failed = false;
+  const refresh = screen.getByRole("button", { name: strings.workspaceTargetPicker.action.refresh });
+  await waitFor(() => expect(refresh).toBeEnabled());
+  fireEvent.click(refresh);
+  expect(await screen.findByRole("button", { name: strings.workspaceTargetHeader.agentBrowser })).toBeVisible();
+  expect(screen.queryByText(message)).not.toBeInTheDocument();
 });
 
 it("keeps a finished, unjoined run in the normal target picker", async () => {
@@ -557,12 +600,45 @@ it("keeps a finished, unjoined run in the normal target picker", async () => {
   const onClose = vi.fn();
   render(<ManagedBrowserWorkspace onClose={onClose} conversation={{ id: "wc-session" }} />);
 
-  const picker = await screen.findByRole("dialog", { name: strings.workspaceTargetPicker.title.targets });
-  expect(within(picker).queryByRole("button", { name: /run browser/i })).not.toBeInTheDocument();
+  const picker = await screen.findByRole("region", { name: strings.workspaceTargetPicker.title.targets });
+  expect(within(picker).queryByRole("button", { name: strings.workspaceTargetHeader.agentBrowser })).not.toBeInTheDocument();
   fireEvent.click(within(picker).getByRole("button", { name: "Default browser" }));
+  await waitFor(() => expect(picker).not.toBeInTheDocument());
   expect(await screen.findByRole("button", { name: "Default browser" })).toBeVisible();
   expect(onClose).not.toHaveBeenCalled();
   expect(fetch.mock.calls.filter(([url]) => url.endsWith("/browser-default/open"))).toHaveLength(1);
+});
+
+it.each(["managed", "user_attached"])("identifies the current browser by its verified mode (%s)", async mode => {
+  class Socket extends EventTarget {
+    static OPEN = 1;
+    static CONNECTING = 0;
+    readyState = 0;
+    close() { this.readyState = 3; }
+    send() {}
+  }
+  vi.stubGlobal("WebSocket", Socket);
+  const restoring = mode === "user_attached";
+  if (restoring) localStorage.setItem("web-console.browser-workspace.browser-source", "auto");
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url.endsWith("/browser/pane/sessions")) return Response.json({ sessions: [{ pane_handle: "a".repeat(48), mode }] });
+    if (restoring && url.endsWith("/workspace/sessions/wc-session/target")) return Response.json({ target: { provider: "browser", id: "old-browser" } });
+    if (url.endsWith("/workspace/sessions/wc-session/target")) return Response.json({ target: null });
+    return Response.json({ targets: [] });
+  }));
+  render(<ManagedBrowserWorkspace onClose={vi.fn()} conversation={{ id: "wc-session" }} />);
+  const shared = mode === "user_attached";
+  const name = shared ? strings.workspaceTargetHeader.sharedChrome : strings.workspaceTargetHeader.agentBrowser;
+  const selector = await screen.findByRole("button", { name });
+  if (shared) {
+    const header = screen.getByRole("banner");
+    expect(within(header).getByRole("textbox")).toBeVisible();
+    expect(header.querySelector(".wc-address-pill")).toContainElement(selector);
+  }
+  await userEvent.setup().click(selector);
+  expect((await screen.findByRole("menuitem", { name })).querySelector('[aria-current="true"]')).toBeVisible();
+  expect(screen.getByRole("menuitem", { name: strings.workspaceTargetHeader.browserSettings })).toBeVisible();
+  expect(Boolean(screen.queryByRole("menuitem", { name: strings.chromeConnection.connect }))).toBe(!shared);
 });
 
 it("opens an owner-confirmed live run browser inside the same viewer and switches to a durable target", async () => {
@@ -596,13 +672,14 @@ it("opens an owner-confirmed live run browser inside the same viewer and switche
   expect(await screen.findByRole("menuitem", { name: strings.workspaceTargetCommand.attachedTo })).toBeVisible();
   fireEvent.click(options);
   expect(localStorage.getItem("web-console.browser-workspace.last-target")).toBeNull();
-  fireEvent.click(within(workspace).getByRole("button", { name: "Run browser" }));
-  const picker = await screen.findByRole("dialog", { name: strings.workspaceTargetPicker.title.switch });
-  const run = await within(picker).findByRole("button", { name: "Run browser", description: `${strings.workspaceTargetPicker.kind.browser} ${strings.workspaceTargetPicker.status.activeRun} ${strings.workspaceTargetPicker.attachment.activeRun} Current conversation` });
+  fireEvent.click(within(workspace).getByRole("button", { name: strings.workspaceTargetPicker.title.switch }));
+  const picker = await screen.findByRole("region", { name: strings.workspaceTargetPicker.title.switch });
+  const run = await within(picker).findByRole("button", { name: strings.workspaceTargetHeader.agentBrowser, description: `${strings.workspaceTargetPicker.kind.browser} ${strings.workspaceTargetPicker.status.activeRun} ${strings.workspaceTargetPicker.attachment.activeRun} Current conversation` });
   expect(run).toHaveAttribute("aria-current", "true");
   const target = within(picker).getByRole("button", { name: "Default browser", description: `${strings.workspaceTargetPicker.kind.browser} ${strings.workspaceTargetPicker.status.offline} ${strings.workspaceTargetPicker.attachment.shared} Planning session` });
   await waitFor(() => expect(target).toBeEnabled());
   fireEvent.click(target);
+  await waitFor(() => expect(picker).not.toBeInTheDocument());
   expect(await within(workspace).findByRole("button", { name: "Default browser" })).toBeVisible();
   await selectTargetCommand(strings.workspaceTargetCommand.sharedWith);
   expect(onClose).toHaveBeenCalledWith({ mode: "messages", sessionId: "another-session" });
@@ -776,7 +853,7 @@ it("hides stale browser pixels and control during an outage until a new live fra
     expect(frame).toBeVisible();
     fireEvent.keyDown(take, { key: "Enter" });
     const keyboard = await screen.findByRole("button", { name: strings.workspaceTargetCommand.browserKeyboard });
-    expect(screen.getByText(strings.workspaceTargetPicker.status.youHaveControl)).toBeVisible();
+    expect(screen.queryByText(strings.workspaceTargetPicker.status.youHaveControl)).toBeNull();
     online = false;
     const reconnect = await screen.findByRole("button", { name: "Reconnect" });
     expect(screen.getByText(strings.workspaceTargetPicker.status.browserUnavailable)).toBeVisible();
@@ -888,7 +965,7 @@ it("shares from Sessions and returns to the confirmed interrupted conversation",
     fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetCommand.shareWithName }));
     expect(await screen.findByText(strings.workspaceTargetPicker.status.agentDriving)).toBeVisible();
     fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetCommand.takeControl }));
-    expect(await screen.findByText(strings.workspaceTargetPicker.status.youHaveControl)).toBeVisible();
+    await screen.findByRole("button", { name: strings.workspaceTargetCommand.returnToName });
     result.rerender(<ManagedBrowserWorkspace onClose={() => undefined} handoffConversation={{ id: "another-thread", name: "Another agent" }} />);
     fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetCommand.returnToName }));
     expect(await screen.findByText(strings.workspaceTargetPicker.status.agentDriving)).toBeVisible();
@@ -1063,7 +1140,7 @@ it("opens the selected emulator, uses the owner lease and remembers it across vi
   const close = vi.fn();
   const first = render(<ManagedBrowserWorkspace onClose={close} />);
   try {
-    fireEvent.click(await screen.findByRole("button", { name: "Default browser" }));
+    fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetPicker.title.switch }));
     const choice = await screen.findByRole("button", { name: "Aquila Android", description: `${strings.workspaceTargetPicker.kind.emulator} ${strings.workspaceTargetPicker.status.connected}` });
     fireEvent.click(choice);
     const control = await idleSurface(true);
@@ -1315,4 +1392,54 @@ it.each([
   expect(await screen.findByText(message)).toBeVisible();
   expect(screen.queryByText(strings.workspaceTargetPicker.status.agentDriving)).toBeNull();
   canvas.mockRestore();
+});
+
+it("removes private inventory after access is revoked without trying to open a personal browser", async () => {
+  let revoked = false;
+  const requests = vi.fn(async (url: string) => {
+    if (revoked) return new Response(null, { status: 403 });
+    return Response.json({ targets: url.endsWith("/browser/targets") ? [defaultBrowser] : [] });
+  });
+  vi.stubGlobal("fetch", requests);
+  render(<ManagedBrowserWorkspace startInPicker onClose={vi.fn()} />);
+  const browser = await screen.findByRole("button", { name: "Default browser" });
+  const refresh = screen.getByRole("button", { name: strings.workspaceTargetPicker.action.refresh });
+  await waitFor(() => expect(refresh).toBeEnabled());
+  revoked = true;
+  fireEvent.click(refresh);
+  await waitFor(() => expect(browser).not.toBeInTheDocument());
+  expect(await screen.findByRole("alert")).toHaveTextContent(strings.workspaceTargetError.inventoryRestricted);
+  expect(requests.mock.calls.map(([url]) => url).filter(url => url !== "/api/v1/client-failures" && !url.endsWith("/targets"))).toEqual([]);
+});
+
+it("takes an agent-driven browser on first tap and applies one click under the confirmed lease", async () => {
+  const agent = { ...defaultBrowser, availability: "ready", driver: "agent", control_id: "agent-turn", agent_run_id: "active-agent" };
+  const claimed = { ...agent, driver: "human", lease_id: "human-lease", control_id: "human-turn",
+    lease_expires_at: new Date(Date.now() + 60_000).toISOString() };
+  const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext")
+    .mockReturnValue({ drawImage() {} } as unknown as CanvasRenderingContext2D);
+  vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 1280, height: 720, close() {} })));
+  const fetch = vi.fn(async (url: string, _options: RequestInit) => {
+    if (url.endsWith("/history")) return Response.json({ checkpoints: [] });
+    if (url.endsWith("/frame")) return new Response(new Uint8Array([1]));
+    if (url.endsWith("/take-control")) return Response.json(claimed);
+    return Response.json(agent);
+  });
+  vi.stubGlobal("fetch", fetch);
+  const result = render(<ManagedBrowserWorkspace onClose={() => {}} />);
+  try {
+    const surface = await screen.findByLabelText("Live browser surface");
+    await waitFor(() => expect(surface).toHaveAttribute("aria-disabled", "false"));
+    vi.spyOn(surface, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 640, 360));
+    const tap = { pointerId: 1, isPrimary: true, button: 0, clientX: 30, clientY: 40 };
+    fireEvent.pointerDown(surface, tap);
+    fireEvent.pointerUp(surface, tap);
+    await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url.endsWith("/input"))).toHaveLength(1));
+    expect(fetch.mock.calls.find(([url]) => url.endsWith("/take-control"))?.[1].body).toBe(JSON.stringify({ control_id: "agent-turn" }));
+    expect(JSON.parse(String(fetch.mock.calls.find(([url]) => url.endsWith("/input"))?.[1].body))).toMatchObject({ action: "click", x: 60, y: 80 });
+    expect(screen.getByRole("button", { name: "Release control" })).toBeVisible();
+  } finally {
+    result.unmount();
+    canvas.mockRestore();
+  }
 });

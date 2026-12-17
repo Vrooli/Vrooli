@@ -74,7 +74,11 @@ func prepareDesktopOpenCode(ctx context.Context, command string, expectedMajor i
 	plan.SessionID = id
 	plan.Command = "opencode --session " + id + " --standalone"
 	if model != "" {
-		content, err := opencodeversion.MergeInteractiveModel(os.Getenv("OPENCODE_CONFIG_CONTENT"), model)
+		agentName := ""
+		if resolved, err := opencodeversion.ResolveDefaultAgent(path, "", nil, nil, true); err == nil {
+			agentName = resolved
+		}
+		content, err := opencodeversion.MergeInteractiveModelForAgent(os.Getenv("OPENCODE_CONFIG_CONTENT"), model, agentName)
 		if err != nil {
 			return plan, fmt.Errorf("%w: %v", sessionsH.ErrFailedPrecondition, err)
 		}

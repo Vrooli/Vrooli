@@ -8,6 +8,10 @@ import { useWorkspaceStore, type PaneMetadata } from "../stores/useWorkspaceStor
 import { strings } from "../consts/strings";
 import { useSessionActivityStore } from "../stores/useSessionActivityStore";
 
+vi.mock("../hooks/useApprovals", () => ({
+  useApprovals: () => ({ data: [], isLoading: false, error: null, failureInfo: null, refetch: vi.fn() }),
+}));
+
 vi.mock("../hooks/useWorkspaceSync", () => ({
   useWorkspaceSync: () => ({
     syncCreateGroup: vi.fn(),
@@ -109,13 +113,13 @@ describe("SessionSidebar", () => {
     expect(container.innerHTML).toContain("linear-gradient");
   });
 
-  it("has a sort control that updates the store sort mode", () => {
+  it("has a sort menu that updates the store sort mode", async () => {
     const items = buildWorkspaceNavigationItems({ panes: [pane("a", "transparent")], groups: [], activePane: "a" });
     render(<SessionSidebar {...baseProps} buckets={asBuckets(items)} />);
-    const select = screen.getByRole("combobox", { name: strings.sessionSidebar.sortLabel });
-    expect(select).toHaveValue("manual");
-    expect(select).toHaveAttribute("data-variant", "toolbar");
-    fireEvent.change(select, { target: { value: "name" } });
+    const trigger = screen.getByRole("button", { name: `${strings.sessionSidebar.sortLabel}: ${strings.sessionSidebar.sortManual}` });
+    expect(trigger).toHaveAttribute("data-rcl-icon-button");
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: strings.sessionSidebar.sortName }));
     expect(useWorkspaceStore.getState().sidebarSortMode).toBe("name");
   });
 
@@ -276,7 +280,7 @@ describe("SessionSidebar", () => {
     fireEvent.click(screen.getByTestId("sidebar-archive-search-all"));
     expect(onOpenArchiveDrawer).toHaveBeenCalledWith();
     fireEvent.click(screen.getByTestId("sidebar-archive-back"));
-    expect(screen.getByTestId("sidebar-sort-select")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: `${strings.sessionSidebar.sortLabel}: ${strings.sessionSidebar.sortManual}` })).toBeInTheDocument();
   });
 
   it("routes pane context actions through the sidebar", () => {
@@ -616,4 +620,43 @@ describe("SessionSidebar swipe actions", () => {
     fireEvent.contextMenu(screen.getByTestId("sidebar-session-a"));
     expect(useWorkspaceStore.getState().tabContextMenu?.sessionId).toBe("a");
   });
+  it("uses an icon back button beside the search field in the settings sidebar", async () => {
+    useWorkspaceStore.setState({ sidebarView: "settings", panes: [pane("a", "transparent")] });
+    const items = buildWorkspaceNavigationItems({ panes: [pane("a", "transparent")], groups: [], activePane: "a" });
+    render(<SessionSidebar {...baseProps} buckets={asBuckets(items)} />, { route: "/settings/voice-input" });
+
+    expect(screen.getByTestId("sidebar-settings-view")).toBeInTheDocument();
+    expect(screen.getByTestId("sidebar-settings-back")).toBeInTheDocument();
+    expect(screen.getByTestId("sidebar-settings-search")).toBeInTheDocument();
+    expect(screen.getByTestId("settings-tab-voice-input")).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.change(screen.getByTestId("sidebar-settings-search"), { target: { value: "voice" } });
+    expect(screen.getByTestId("settings-tab-voice-input")).toBeInTheDocument();
+    expect(screen.queryByTestId("settings-tab-sessions")).not.toBeInTheDocument();
+  });
+
+  it("shows the attention queue itself in the attention sidebar", async () => {
+    useWorkspaceStore.setState({
+      sidebarView: "attention",
+      panes: [pane("a", "transparent")],
+      groups: [],
+      roles: [],
+    });
+    useSessionActivityStore.setState({ activities: { a: {
+      state: "waiting", source: "hook", confidence: 1, since: "2026-12-08T12:00:00Z", harness: "test",
+      prompt: { kind: "question", text: "Choose an option", options: [], answerable: true },
+    } } });
+    const items = buildWorkspaceNavigationItems({ panes: [pane("a", "transparent")], groups: [], activePane: "a" });
+    render(<SessionSidebar {...baseProps} buckets={asBuckets(items)} />, { route: "/attention?filter=needs-you" });
+
+    expect(screen.getByTestId("sidebar-attention-view")).toBeInTheDocument();
+    expect(screen.getByTestId("sidebar-attention-back")).toBeInTheDocument();
+    expect(screen.getByTestId("sidebar-attention-search")).toBeInTheDocument();
+    expect(screen.getByTestId("sidebar-attention-item-session:a")).toBeInTheDocument();
+    expect(screen.queryByTestId("sidebar-attention-filter-pending")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId("sidebar-attention-search"), { target: { value: "missing" } });
+    expect(screen.getByTestId("sidebar-attention-empty")).toBeInTheDocument();
+  });
+
 });

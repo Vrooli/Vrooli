@@ -12,7 +12,7 @@ import { ENTER_KEY } from "../consts/toolbar-keys";
 import { onProfilerRender } from "../lib/profiler";
 import ErrorBoundary from "./AppErrorBoundary";
 import TerminalPane from "./TerminalPane";
-const MessagesPane = lazy(() => import("./MessagesPane"));
+const MessagesPane = lazy(() => import("./MessagesPane").then((m) => { console.log("MP_MODULE_RESOLVED", typeof m.default); return m; }).catch((e) => { console.error("MP_MODULE_FAILED", e); throw e; }));
 import type { PreviewSourceContext } from "@vrooli/file-viewer";
 import type { SummarizationLevel } from "./tts/PlaybackModeControl";
 

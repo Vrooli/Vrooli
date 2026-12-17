@@ -24,3 +24,7 @@ describe("voice command parser", () => {
     expect(parseCommandDirect("zzzzzzzzzzzzzz")).toBeNull();
   });
 });
+
+it.each(["Send message.", "send message tomorrow", "literal send", "focus message input"])("keeps %s out of terminal commands", (phrase) => {
+  expect(parseCommandDirect(phrase)).toBeNull();
+});

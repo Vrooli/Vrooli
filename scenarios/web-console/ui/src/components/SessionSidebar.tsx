@@ -1,20 +1,24 @@
 import { IconBadge } from "./IconBadge";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Archive, ArrowLeft, ArrowRight, Circle, Globe, GripVertical, MessageSquareText, Pencil, Pin, PanelLeft, Plus, Settings, TerminalSquare, X } from "lucide-react";
+import { Archive, ArrowLeft, ArrowRight, ArrowUpDown, Circle, GripVertical, MessageSquareText, Pencil, Pin, PanelLeftClose, Plus, Settings, ShieldCheck, TerminalSquare, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useShallow } from "zustand/react/shallow";
 import { strings } from "../consts/strings";
 import { cn } from "../lib/classnames";
 import { contrastingTextColor, paneAccentStyle } from "../lib/paneColor";
 import { buildOriginBucketedNavigation, countWorkspaceUnreadMessages, type BuildOriginBucketedNavigationOptions } from "../lib/workspaceNavigation";
 import { useActivityTime, useConversationNavigation } from "../hooks/useConversationNavigation";
 import type { OriginBucketNavigation } from "../lib/workspaceNavigation";
-import type { PaneMetadata, RoleMeta, SidebarOriginTab } from "../stores/useWorkspaceStore";
+import type { PaneMetadata, RoleMeta, SidebarOriginTab, SidebarSortMode } from "../stores/useWorkspaceStore";
 import { SwipeActions, type SwipeAction } from "@vrooli/react-component-library/SwipeActions/1";
-import { Select } from "@vrooli/react-component-library/Select/2";
+import { Menu, MenuContent, MenuLabel, MenuRadioItem, MenuTrigger } from "@vrooli/react-component-library/Menu/2";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { useLongPress } from "../hooks/useLongPress";
 import { usePressGesture } from "../hooks/usePressGesture";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
+import { useMessagesViewStore } from "../stores/useMessagesViewStore";
 import { useWorkspaceSync } from "../hooks/useWorkspaceSync";
 import { useGroupActions } from "../hooks/useGroupActions";
 import { createFailureSequenceReporter } from "../lib/errors";
@@ -41,11 +45,20 @@ import { ArchiveSessionRow } from "./ArchiveSessionRow";
 import { SessionAttentionIndicator } from "./SessionAttentionIndicator";
 import { SessionAttentionRollup } from "./SessionAttentionRollup";
 import { AttentionInboxButton } from "./AttentionInboxButton";
+import { useAttentionInboxCounts } from "../hooks/useAttentionInboxCounts";
+import { DEFAULT_SETTINGS_TAB, SETTINGS_TAB_GROUPS, SETTINGS_TAB_IDS, useSettingsTabs, type SettingsTabId } from "./settings/settingsTabRegistry";
+import { attentionPath, archivePath, parseWorkspaceRoute, sessionPath, settingsPath } from "../lib/workspaceRoutes";
+import { useApprovals } from "../hooks/useApprovals";
+import { getSessionUnreadCount, useConversationStore } from "../stores/useConversationStore";
+import { useSessionActivityStore } from "../stores/useSessionActivityStore";
+import { buildSessionAttentionQueue } from "./approvals/attentionQueue";
+import { decisionTitle, sourceLabel } from "./approvals/approvalsFormat";
+import type { NotificationBadgeSegment } from "@vrooli/react-component-library/NotificationBadge/1";
 
 const SIDEBAR_LONG_PRESS_MS = 500;
 const SIDEBAR_PRESS_MOVE_THRESHOLD = 8;
 const SIDEBAR_FOOTER_ROW_CLASS =
-  "flex min-h-11 w-full shrink-0 items-center gap-2 border-t border-wc-default px-3 py-2 text-start text-sm text-wc-text-secondary hover:bg-wc-surface-raised hover:text-wc-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-wc-accent/60";
+  "flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 py-2 text-start text-sm text-wc-text-secondary hover:bg-wc-surface-raised hover:text-wc-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-wc-accent/60";
 
 interface SessionSidebarProps {
   /** Session navigation partitioned into origin buckets (UI-owned / Programmatic
@@ -60,13 +73,14 @@ interface SessionSidebarProps {
   onCloseMobile: () => void;
   /** Opens the drawer from an edge drag. Without it the gesture stays off. */
   onOpenMobile?: () => void;
+  onOpenBeside?: (sessionId: string) => void;
   onActivatePane: (sessionId: string) => void;
   onPromoteScratchRun?: (sessionId: string) => void;
   onClosePane: (sessionId: string) => void;
   onDeletePanePermanently: (sessionId: string) => void;
   onNewTerminal: () => void;
   launcherActive?: boolean;
-  onCollapseHome?: () => void;
+  onCollapseSidebar?: () => void;
   onOpenLauncher: () => void;
   onNewSessionInGroup: (groupId: string) => void;
   /** Start a waiting role's command. The row becomes a pane once it exists. */
@@ -76,9 +90,7 @@ interface SessionSidebarProps {
   /** Open a waiting role's overflow menu. */
   onOpenRoleMenu: (role: RoleMeta, position: { x: number; y: number }) => void;
   onOpenArchiveDrawer?: (sessionId?: string) => void;
-  onOpenBrowserWorkspace?: (opener: HTMLButtonElement) => void;
-  browserWorkspaceActive?: boolean;
-  /** Desktop navbar access to the approvals inbox, mirroring the mobile top bar. */
+  /** Sidebar access to the approvals inbox; the header and collapsed toggle share it. */
   onOpenApprovals?: () => void;
   approvalsPendingCount?: number;
 }
@@ -117,15 +129,24 @@ function SidebarArchive({ sessions, total, loading, failed, retry, filter, onFil
 
   return (
     <Stack data-testid="sidebar-archive-view" className="min-h-0 flex-1" gap="none">
-      <Stack inset="sm" gap="xs">
-        <Button variant="ghost" size="sm" icon={document.documentElement.dir === "rtl" ? <ArrowRight aria-hidden /> : <ArrowLeft aria-hidden />}
-          data-testid="sidebar-archive-back" onClick={onBack}>
-          {t(strings.sessionSidebar.archiveBack)}
-        </Button>
-        <SearchInput shape="pill" appearance="toolbar" testId="sidebar-archive-filter" groupTestId="sidebar-archive-filter-group"
-          value={filter} onValueChange={onFilter} placeholder={t(strings.sessionSidebar.archiveFilterPlaceholder)}
-          aria-label={t(strings.archiveDrawer.sessionSearch)} />
-      </Stack>
+      <div className="flex items-center gap-2 px-2 pt-2">
+        <IconButton
+          data-testid="sidebar-archive-back"
+          aria-label={t(strings.sessionSidebar.archiveBack)}
+          title={t(strings.sessionSidebar.archiveBack)}
+          surface="ghost"
+          shape="rounded"
+          size="sm"
+          onClick={onBack}
+        >
+          {document.documentElement.dir === "rtl" ? <ArrowRight aria-hidden /> : <ArrowLeft aria-hidden />}
+        </IconButton>
+        <div className="min-w-0 flex-1">
+          <SearchInput shape="pill" appearance="toolbar" testId="sidebar-archive-filter" groupTestId="sidebar-archive-filter-group"
+            value={filter} onValueChange={onFilter} placeholder={t(strings.sessionSidebar.archiveFilterPlaceholder)}
+            aria-label={t(strings.archiveDrawer.sessionSearch)} />
+        </div>
+      </div>
       <ScrollArea ref={viewport.ref} className="min-h-0 flex-1">
         <CollectionList
           appearance="rows"
@@ -153,6 +174,236 @@ function SidebarArchive({ sessions, total, loading, failed, retry, filter, onFil
   );
 }
 
+function returnToActiveSession(navigate: ReturnType<typeof useNavigate>) {
+  const active = useWorkspaceStore.getState().activePane;
+  const mode = active ? (useMessagesViewStore.getState().viewModes[active] ?? "terminal") : "terminal";
+  navigate(active ? sessionPath(active, mode) : "/new");
+}
+
+function SidebarPageHeader({ backTestId, searchTestId, placeholder, query, onQueryChange, onBack }: {
+  backTestId: string;
+  searchTestId: string;
+  placeholder: string;
+  query: string;
+  onQueryChange: (value: string) => void;
+  onBack: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex shrink-0 items-center gap-2 px-2 pt-2">
+      <IconButton
+        data-testid={backTestId}
+        aria-label={t(strings.sessionSidebar.archiveBack)}
+        title={t(strings.sessionSidebar.archiveBack)}
+        surface="ghost"
+        shape="rounded"
+        size="sm"
+        className="shrink-0"
+        onClick={onBack}
+      >
+        {document.documentElement.dir === "rtl" ? <ArrowRight aria-hidden /> : <ArrowLeft aria-hidden />}
+      </IconButton>
+      <div className="min-w-0 flex-1">
+        <SearchInput
+          shape="pill"
+          appearance="toolbar"
+          testId={searchTestId}
+          groupTestId={`${searchTestId}-group`}
+          value={query}
+          onValueChange={onQueryChange}
+          placeholder={placeholder}
+          aria-label={placeholder}
+        />
+      </div>
+    </div>
+  );
+}
+
+function SidebarSettings({ section, onNavigate }: { section?: string; onNavigate?: () => void }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [query, setQuery] = useState("");
+  const tabs = useSettingsTabs();
+  const activeId = (SETTINGS_TAB_IDS as readonly string[]).includes(section ?? "")
+    ? section as SettingsTabId
+    : DEFAULT_SETTINGS_TAB;
+  const needle = query.trim().toLowerCase();
+  const filtered = needle
+    ? tabs.filter((tab) => `${tab.label} ${tab.shortLabel} ${tab.description} ${tab.keywords} ${tab.id}`.toLowerCase().includes(needle))
+    : tabs;
+  const groups = SETTINGS_TAB_GROUPS.map((group) => ({
+    ...group,
+    label: t(group.labelKey),
+    tabs: group.tabIds.flatMap((id) => {
+      const tab = filtered.find((candidate) => candidate.id === id);
+      return tab ? [tab] : [];
+    }),
+  })).filter((group) => group.tabs.length > 0);
+  return (
+    <div data-testid="sidebar-settings-view" className="flex min-h-0 flex-1 flex-col">
+      <SidebarPageHeader
+        backTestId="sidebar-settings-back"
+        searchTestId="sidebar-settings-search"
+        placeholder={t("settings.searchPlaceholder", { defaultValue: "Search settings" })}
+        query={query}
+        onQueryChange={setQuery}
+        onBack={() => { returnToActiveSession(navigate); }}
+      />
+      {groups.length === 0 ? (
+        <div data-testid="sidebar-settings-empty" className="px-4 py-6 text-center text-xs text-wc-text-muted">
+          No settings match “{query.trim()}”.
+        </div>
+      ) : (
+        <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-1" role="tablist" aria-label={t(strings.settings.sidebarAria)}>
+          {groups.map((group) => (
+            <div key={group.id} role="group" aria-label={group.label} data-testid={`settings-group-${group.id}`}>
+              <h3 className="mb-1 mt-4 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-wc-text-muted first:mt-2">
+                {group.label}
+              </h3>
+              <div className="space-y-0.5">
+                {group.tabs.map((tab) => {
+                  const isActive = tab.id === activeId;
+                  const Icon = tab.icon;
+                  return (
+                    <button
+                      key={tab.id}
+                      data-testid={`settings-tab-${tab.id}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      className={cn(
+                        "flex min-h-10 w-full items-center gap-2.5 rounded-md px-3 py-1.5 text-start text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-wc-accent/60",
+                        isActive
+                          ? "bg-wc-surface-raised font-medium text-wc-text-primary"
+                          : "text-wc-text-secondary/85 hover:bg-wc-surface-raised/60 hover:text-wc-text-primary",
+                      )}
+                      onClick={() => { navigate(settingsPath(tab.id)); onNavigate?.(); }}
+                    >
+                      <Icon className={cn("h-4 w-4 shrink-0", isActive ? "text-wc-accent" : "text-wc-text-muted")} aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+      )}
+    </div>
+  );
+}
+
+function SidebarAttention({ filter: filterProp, itemId, onNavigate }: { filter?: string; itemId?: string; onNavigate?: () => void }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [query, setQuery] = useState("");
+  const filter = filterProp ?? "pending";
+  const panes = useWorkspaceStore((s) => s.panes);
+  const groups = useWorkspaceStore((s) => s.groups);
+  const activities = useSessionActivityStore((s) => s.activities);
+  const unreadCounts = useConversationStore(useShallow((state) => Object.fromEntries(
+    panes.map((pane) => [pane.sessionId, getSessionUnreadCount(state, pane.sessionId)]),
+  )));
+  const groupNames = useMemo(
+    () => Object.fromEntries(groups.map((group) => [group.id, group.name])),
+    [groups],
+  );
+  const attentionSessions = useMemo(
+    () => buildSessionAttentionQueue(panes, activities, unreadCounts, groupNames),
+    [activities, groupNames, panes, unreadCounts],
+  );
+  const wantsHistory = filter === "resolved" || filter === "all" || filter === "expired";
+  const { data: approvals = [], isLoading } = useApprovals({ openOnly: !wantsHistory, enabled: true });
+  const rows = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const includes = (value: string | undefined) => !needle || (value ?? "").toLowerCase().includes(needle);
+    const sessionRows = (filter === "resolved" || filter === "expired")
+      ? []
+      : attentionSessions
+        .filter((entry) => filter !== "needs-you" || entry.category === "needs-you")
+        .filter((entry) => includes(entry.name) || includes(entry.groupName) || includes(entry.activity?.prompt?.text))
+        .map((entry) => ({
+          id: `session:${entry.sessionId}`,
+          kind: "session" as const,
+          title: entry.name,
+          meta: [
+            entry.groupName,
+            entry.category === "needs-you"
+              ? t(strings.sessionAttention.needsYou)
+              : entry.category === "done"
+                ? t(strings.sessionAttention.done)
+                : entry.unreadCount > 0
+                  ? t(strings.sessionAttention.unreadReplies, { count: entry.unreadCount })
+                  : t(strings.sessionAttention.manualUnread),
+          ].filter(Boolean).join(" · "),
+        }));
+    const approvalRows = (approvals ?? [])
+      .filter((decision) => {
+        if (filter === "pending" || filter === "needs-you") return decision.state === "pending";
+        if (filter === "resolved") return decision.state === "answered";
+        if (filter === "expired") return decision.state === "expired";
+        return true;
+      })
+      .filter((decision) => includes(decisionTitle(decision)) || includes(decision.question) || includes(sourceLabel(decision.source)))
+      .map((decision) => ({
+        id: `approval:${decision.id}`,
+        kind: "approval" as const,
+        title: decisionTitle(decision),
+        meta: [
+          sourceLabel(decision.source),
+          decision.state === "pending" ? t(strings.approvals.filterPending)
+            : decision.state === "expired" ? t(strings.approvals.filterExpired)
+              : t(strings.approvals.answered, { label: decision.answerLabel || decision.answer }),
+        ].filter(Boolean).join(" · "),
+      }));
+    return [...sessionRows, ...approvalRows];
+  }, [approvals, attentionSessions, filter, query, t]);
+
+  return (
+    <div data-testid="sidebar-attention-view" className="flex min-h-0 flex-1 flex-col">
+      <SidebarPageHeader
+        backTestId="sidebar-attention-back"
+        searchTestId="sidebar-attention-search"
+        placeholder={t(strings.sessionAttention.searchPlaceholder)}
+        query={query}
+        onQueryChange={setQuery}
+        onBack={() => { returnToActiveSession(navigate); }}
+      />
+      <nav className="min-h-0 flex-1 overflow-y-auto p-2" aria-label={t(strings.sessionAttention.queueTitle)}>
+        {rows.length === 0 ? (
+          <div data-testid="sidebar-attention-empty" className="px-3 py-6 text-center text-xs text-wc-text-muted">
+            {isLoading ? "Loading attention…" : t(query.trim() ? strings.sessionAttention.noMatches : strings.approvals.empty)}
+          </div>
+        ) : rows.map((item) => {
+          const active = itemId === item.id;
+          const Icon = item.kind === "session" ? MessageSquareText : ShieldCheck;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              data-testid={`sidebar-attention-item-${item.id}`}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "mb-0.5 flex min-h-11 w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-wc-accent/60",
+                active
+                  ? "bg-wc-surface-raised text-wc-text-primary"
+                  : "text-wc-text-secondary hover:bg-wc-surface-raised/60 hover:text-wc-text-primary",
+              )}
+              onClick={() => { navigate(attentionPath(filter, item.id)); onNavigate?.(); }}
+            >
+              <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", active ? "text-wc-accent" : "text-wc-text-muted")} aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium">{item.title}</span>
+                {item.meta && <span className="mt-0.5 block truncate text-[11px] text-wc-text-muted">{item.meta}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
 export default function SessionSidebar({
   buckets,
   containerRef,
@@ -161,25 +412,27 @@ export default function SessionSidebar({
   isCreating,
   onCloseMobile,
   onOpenMobile,
+  onOpenBeside,
   onActivatePane,
   onPromoteScratchRun,
   onClosePane,
   onDeletePanePermanently,
   onNewTerminal,
   launcherActive,
-  onCollapseHome,
+  onCollapseSidebar,
   onOpenLauncher,
   onNewSessionInGroup,
   onStartRole,
   onHandoffToRole,
   onOpenRoleMenu,
   onOpenArchiveDrawer,
-  onOpenBrowserWorkspace,
-  browserWorkspaceActive,
   onOpenApprovals,
   approvalsPendingCount = 0,
 }: SessionSidebarProps) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const route = parseWorkspaceRoute(location.pathname, location.search);
   const sidebarRef = useRef<HTMLDivElement>(null);
   const tabContextMenu = useWorkspaceStore((s) => s.tabContextMenu);
   const setTabContextMenu = useWorkspaceStore((s) => s.setTabContextMenu);
@@ -350,12 +603,42 @@ export default function SessionSidebar({
   const items = activeBucket?.items ?? [];
 
   const paneItems = items.filter((item) => item.kind === "pane");
-  const totalUnread = paneItems.reduce((sum, item) => sum + item.unreadCount, 0);
-  const workspaceAttentionSessions = Array.from(new Map(buckets.flatMap((bucket) => bucket.items.flatMap((item) => {
-    if (item.kind === "group-label") return item.attentionSessions.map((session) => [session.sessionId, session] as const);
-    if (item.kind === "pane") return [[item.pane.sessionId, { sessionId: item.pane.sessionId, manuallyUnread: item.pane.manuallyUnread }] as const];
-    return [];
-  }))).values());
+  const sortOptions: { value: SidebarSortMode; label: keyof typeof strings.sessionSidebar }[] = [
+    { value: "manual", label: "sortManual" },
+    { value: "name", label: "sortName" },
+    { value: "activity", label: "sortActivity" },
+    { value: "unread", label: "sortUnread" },
+  ];
+  const currentSortLabel = t(strings.sessionSidebar[sortOptions.find((option) => option.value === sidebarSortMode)?.label ?? "sortManual"]);
+  const sortMenu = (
+    <Menu>
+      <MenuTrigger {...{ asChild: true }}>
+        <IconButton
+          data-testid="sidebar-sort-menu"
+          aria-label={`${t(strings.sessionSidebar.sortLabel)}: ${currentSortLabel}`}
+          title={`${t(strings.sessionSidebar.sortLabel)}: ${currentSortLabel}`}
+          surface="ghost"
+          shape="rounded"
+          size="xs"
+          className="size-8 shrink-0"
+        >
+          <ArrowUpDown className="size-4" />
+        </IconButton>
+      </MenuTrigger>
+      <MenuContent>
+        <MenuLabel>{t(strings.sessionSidebar.sortLabel)}</MenuLabel>
+        {sortOptions.map((option) => (
+          <MenuRadioItem
+            key={option.value}
+            checked={sidebarSortMode === option.value}
+            onCheckedChange={() => { setSidebarSortMode(option.value); }}
+          >
+            {t(strings.sessionSidebar[option.label])}
+          </MenuRadioItem>
+        ))}
+      </MenuContent>
+    </Menu>
+  );
 
   useEffect(() => {
     if (!editingPaneId) return;
@@ -449,27 +732,18 @@ export default function SessionSidebar({
 
   const sidebarContent = (
     <>
-      <div className={cn("flex shrink-0 select-none items-center border-b border-wc-default", launcherActive ? "h-14 gap-1 px-2" : "h-11 gap-2 px-3")}>
+      <div className="flex h-11 shrink-0 select-none items-center gap-1 border-b border-wc-default px-2">
         {/* Aquila's applied mark. Sourced from the brand-manager-written
             /public/logo.svg so it follows any future brand change. */}
-        <button type="button" data-testid="sidebar-home" aria-label={t(strings.terminalLauncher.newSession)} onClick={() => { setSidebarView("list"); handleSidebarOpenLauncher(); }} className="grid size-10 shrink-0 place-items-center"><img src="/public/logo.svg" alt="" className="size-7" /></button>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium text-wc-text-primary">
-            {t(strings.sessionSidebar.title)}
-          </div>
-          <div className="truncate text-[11px] text-wc-text-muted">
-            {totalUnread > 0
-              ? t(strings.sessionSidebar.unreadSummary, { count: totalUnread })
-              : t(strings.sessionSidebar.sessionCount, { count: paneItems.length })}
-            {workspaceAttentionSessions.length > 0 && <span className="ms-2"><SessionAttentionRollup sessions={workspaceAttentionSessions} /></span>}
-          </div>
-        </div>
+        <button type="button" data-testid="sidebar-home" aria-label={t(strings.terminalLauncher.newSession)} onClick={() => { setSidebarView("list"); handleSidebarOpenLauncher(); }} className="grid size-9 shrink-0 place-items-center"><img src="/public/logo.svg" alt="" className="size-6" /></button>
+        <div className="min-w-0 flex-1" />
+        {!showOriginTabs && sidebarView === "list" && sortMenu}
         <Button
           data-testid="workspace-sidebar-new"
           variant="ghost"
           size="icon"
           shape="square"
-          className="h-8 w-8 shrink-0"
+          className="h-11 w-11 shrink-0 md:h-8 md:w-8"
           disabled={isCreating}
           title={plusButtonBehavior === "launcher" ? t(strings.floatingToolbar.launcherFirstTitle) : t(strings.floatingToolbar.terminalFirstTitle)}
           onPointerDown={plusHandlers.onPointerDown}
@@ -479,39 +753,38 @@ export default function SessionSidebar({
         >
           <Plus className="h-4 w-4" />
         </Button>
-        {!isMobile && (
-          <Button data-testid="nav-settings" variant="ghost" size="icon" shape="square"
-            className="h-8 w-8 shrink-0" title={t(strings.workspace.settingsTitle)}
-            onClick={() => { useWorkspaceStore.getState().setSettingsModalOpen(true); }}>
-            <Settings className="h-4 w-4" />
-          </Button>
-        )}
-        {!isMobile && onOpenApprovals && (
+        {onOpenApprovals && (
           <AttentionInboxButton
             testId="sidebar-approvals"
             approvalsPendingCount={approvalsPendingCount}
             onOpen={onOpenApprovals}
-            className="h-8 w-8"
+            className="h-11 w-11 shrink-0 md:h-8 md:w-8"
             shape="square"
           />
         )}
-        {launcherActive && !isMobile && onCollapseHome && (
-          <Button variant="ghost" size="icon" shape="square" className="size-8 shrink-0"
-            aria-label={t(strings.sessionSidebar.close)} onClick={onCollapseHome}>
-            <PanelLeft className="size-4" />
-          </Button>
-        )}
-        {isMobile && (
+        {isMobile ? (
           <Button
             data-testid="workspace-sidebar-close"
             variant="ghost"
             size="icon"
             shape="square"
-            className="h-8 w-8"
+            className="h-11 w-11 shrink-0"
             onClick={onCloseMobile}
             title={t(strings.sessionSidebar.close)}
           >
             <X className="h-4 w-4" />
+          </Button>
+        ) : onCollapseSidebar && (
+          <Button
+            data-testid="sidebar-collapse"
+            variant="ghost"
+            size="icon"
+            shape="square"
+            className="h-8 w-8 shrink-0"
+            onClick={onCollapseSidebar}
+            title={t(strings.sessionSidebar.close)}
+          >
+            <PanelLeftClose className="size-4 shrink-0" aria-hidden="true" />
           </Button>
         )}
       </div>
@@ -520,43 +793,32 @@ export default function SessionSidebar({
         <TerminalSquare className="size-4" />{t(strings.terminalLauncher.newSession)}
       </button>}
       {sidebarView === "list" && showOriginTabs && (
-        <div className="select-none border-b border-wc-default px-2">
-          <Tabs
-            mode="controlled"
-            density="compact"
-            testId="sidebar-origin-tabs"
-            ariaLabel={t(strings.sessionSidebar.originTabsAria)}
-            active={activeBucket?.bucket}
-            onChange={(next) => { setSidebarOriginTab(next as SidebarOriginTab); }}
-            itemTestId={(id) => `sidebar-origin-tab-${id}`}
-            items={buckets.map((bucket) => ({
-              id: bucket.bucket,
-              label: t(ORIGIN_TAB_LABEL[bucket.bucket]),
-              badge: bucket.items.reduce((sum, item) => sum + (item.kind === "pane" ? 1 : 0), 0),
-            }))}
-          />
+        <div className="flex select-none items-center gap-1 border-b border-wc-default pe-1">
+          <div className="min-w-0 flex-1 px-2">
+            <Tabs
+              mode="controlled"
+              density="compact"
+              testId="sidebar-origin-tabs"
+              ariaLabel={t(strings.sessionSidebar.originTabsAria)}
+              active={activeBucket?.bucket}
+              onChange={(next) => { setSidebarOriginTab(next as SidebarOriginTab); }}
+              itemTestId={(id) => `sidebar-origin-tab-${id}`}
+              items={buckets.map((bucket) => ({
+                id: bucket.bucket,
+                label: t(ORIGIN_TAB_LABEL[bucket.bucket]),
+                badge: bucket.items.reduce((sum, item) => sum + (item.kind === "pane" ? 1 : 0), 0),
+              }))}
+            />
+          </div>
+          {sortMenu}
         </div>
       )}
 
-      {sidebarView === "list" ? <div className="flex-1 select-none overflow-y-auto p-2">
-        <div className="mb-1 flex items-center justify-between gap-2 ps-2">
-          <label htmlFor="sidebar-sort-select" className="shrink-0 text-xs text-wc-text-muted">
-            {t(strings.sessionSidebar.sortLabel)}
-          </label>
-          <Select
-            id="sidebar-sort-select"
-            data-testid="sidebar-sort-select"
-            variant="toolbar"
-            value={sidebarSortMode}
-            options={[
-              { value: "manual", label: t(strings.sessionSidebar.sortManual) },
-              { value: "name", label: t(strings.sessionSidebar.sortName) },
-              { value: "activity", label: t(strings.sessionSidebar.sortActivity) },
-              { value: "unread", label: t(strings.sessionSidebar.sortUnread) },
-            ]}
-            onValueChange={(value) => { setSidebarSortMode(value as typeof sidebarSortMode); }}
-          />
-        </div>
+      {sidebarView === "settings" ? (
+        <SidebarSettings section={route.kind === "settings" ? route.section : undefined} onNavigate={() => { if (isMobile) onCloseMobile(); }} />
+      ) : sidebarView === "attention" ? (
+        <SidebarAttention filter={route.kind === "attention" ? route.filter : undefined} itemId={route.kind === "attention" ? route.itemId : undefined} onNavigate={() => { if (isMobile) onCloseMobile(); }} />
+      ) : sidebarView === "list" ? <div className="flex-1 select-none overflow-y-auto p-2">
         {items.map((item) => {
           if (item.kind === "group-label") {
             const { group, tabCount, waitingCount, attentionSessions } = item;
@@ -797,7 +1059,7 @@ export default function SessionSidebar({
                   title={t(strings.tabBar.closeTabTitle)}
                   aria-label={t(strings.tabBar.closeTabAria, { name: pane.name })}
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -846,31 +1108,35 @@ export default function SessionSidebar({
       </div> : (
         <SidebarArchive sessions={archivedSessions} total={archivedTotal} loading={archiveLoading}
           failed={archiveFailed} retry={() => void refreshArchive()} filter={archiveFilter} onFilter={setArchiveFilter}
-          onBack={() => setSidebarView("list")} onOpen={onOpenArchiveDrawer} />
+          onBack={() => {
+            useWorkspaceStore.getState().setSidebarView("list");
+            const active = useWorkspaceStore.getState().activePane;
+            navigate(active ? sessionPath(active, "terminal") : "/new");
+          }} onOpen={onOpenArchiveDrawer} />
       )}
 
-      {onOpenBrowserWorkspace && (
+      <div className="flex shrink-0 items-stretch border-t border-wc-default">
         <button
           type="button"
-          className={cn(SIDEBAR_FOOTER_ROW_CLASS, browserWorkspaceActive && "bg-wc-surface-raised")}
-          data-testid="sidebar-browser-targets"
-          aria-current={browserWorkspaceActive ? "page" : undefined}
-          onClick={event => onOpenBrowserWorkspace(event.currentTarget)}
+          data-testid="sidebar-archive-footer"
+          className={SIDEBAR_FOOTER_ROW_CLASS}
+          onClick={() => { useWorkspaceStore.getState().setSidebarView("archive"); navigate(archivePath()); }}
         >
-          <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="flex-1">Browser &amp; devices</span>
+          <Archive className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="flex-1">{t(strings.sessionSidebar.archive)}</span>
+          <span className="rounded bg-wc-surface-input px-1.5 text-xs">{archivedTotal}</span>
         </button>
-      )}
-      <button
-        type="button"
-        data-testid="sidebar-archive-footer"
-        className={SIDEBAR_FOOTER_ROW_CLASS}
-        onClick={() => { setSidebarView("archive"); }}
-      >
-        <Archive className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="flex-1">{t(strings.sessionSidebar.archive)}</span>
-        <span className="rounded bg-wc-surface-input px-1.5 text-xs">{archivedTotal}</span>
-      </button>
+        <button
+          type="button"
+          data-testid="nav-settings"
+          aria-label={t(strings.workspace.settingsTitle)}
+          title={t(strings.workspace.settingsTitle)}
+          className="flex min-h-11 w-12 shrink-0 items-center justify-center border-s border-wc-default text-wc-text-secondary hover:bg-wc-surface-raised hover:text-wc-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-wc-accent/60"
+          onClick={() => { useWorkspaceStore.getState().setSidebarView("settings"); navigate(settingsPath()); if (isMobile) onCloseMobile(); }}
+        >
+          <Settings className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
     </>
   );
 
@@ -937,6 +1203,11 @@ export default function SessionSidebar({
             position={tabContextMenu.position}
             sessionId={tabContextMenu.sessionId}
             currentGroupId={paneItem.pane.groupId}
+            onOpenBeside={!paneItem.isActive && onOpenBeside ? () => {
+              onOpenBeside(tabContextMenu.sessionId);
+              setTabContextMenu(null);
+              if (isMobile) onCloseMobile();
+            } : undefined}
             isManuallyUnread={paneItem.pane.manuallyUnread}
             onToggleManuallyUnread={() => { toggleManualUnread(tabContextMenu.sessionId); }}
             onRename={() => {
@@ -1026,13 +1297,42 @@ export function WorkspaceSessionSidebar({ navigation, ...props }: Omit<SessionSi
   return <SessionSidebar {...props} buckets={buckets} />;
 }
 
-export function WorkspaceUnreadBadge({ panes, flagged = false, children }: {
+export function WorkspaceUnreadBadge({ panes, flagged = false, approvalsPendingCount = 0, children }: {
   children: ReactNode;
   panes: PaneMetadata[];
   flagged?: boolean;
+  approvalsPendingCount?: number;
 }) {
+  const { t } = useTranslation();
   const sessions = useConversationNavigation(panes.map(pane => pane.sessionId));
-  const count = countWorkspaceUnreadMessages(panes, sessions);
-  if (!count && !flagged) return children;
-  return <IconBadge testId={count ? "workspace-sidebar-toggle-unread" : "workspace-sidebar-toggle-flagged"} count={count || undefined}>{children}</IconBadge>;
+  const unreadCount = countWorkspaceUnreadMessages(panes, sessions);
+  const { totalCount: attentionCount } = useAttentionInboxCounts(approvalsPendingCount);
+  const segments: NotificationBadgeSegment[] = [];
+  if (attentionCount > 0) {
+    segments.push({
+      value: attentionCount,
+      tone: "primary",
+      badgeLabel: `${t(strings.sessionAttention.queueTitle)}: ${attentionCount}`,
+    });
+  }
+  if (unreadCount > 0) {
+    segments.push({
+      value: unreadCount,
+      tone: "neutral",
+      badgeLabel: t(strings.sessionSidebar.unreadSummary, { count: unreadCount }),
+    });
+  }
+  if (segments.length === 0) {
+    if (!flagged) return children;
+    return <IconBadge testId="workspace-sidebar-toggle-flagged">{children}</IconBadge>;
+  }
+  return (
+    <IconBadge
+      testId={unreadCount > 0 ? "workspace-sidebar-toggle-unread" : "workspace-sidebar-toggle-attention"}
+      segments={segments}
+      badgeLabel={segments.map((segment) => segment.badgeLabel).filter(Boolean).join(", ")}
+    >
+      {children}
+    </IconBadge>
+  );
 }

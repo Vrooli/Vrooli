@@ -1,3 +1,5 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 import { useMutation, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { format } from 'date-fns'
@@ -26,7 +28,8 @@ import {
 } from 'recharts'
 import { apiService } from '../services/api'
 import { Badge } from './common/BadgeAdapter'
-import { Card } from './common/Card'
+import { Card } from "@vrooli/react-component-library/Card/1"
+import { DataTable } from "@vrooli/react-component-library/DataTable/1"
 
 type BaselineConfig = {
   duration_seconds: number
@@ -51,7 +54,7 @@ export default function PerformanceMetrics() {
     enabled: !!selectedScenario,
   })
 
-  const { data: performanceAlerts } = useQuery({
+  const { data: performanceAlerts, isLoading: arePerformanceAlertsLoading } = useQuery({
     queryKey: ['performanceAlerts'],
     queryFn: apiService.getPerformanceAlerts,
     refetchInterval: 60000,
@@ -93,18 +96,18 @@ export default function PerformanceMetrics() {
           <h1 className="text-2xl font-bold text-dark-900">Performance Metrics</h1>
           <p className="text-dark-500 mt-1">Monitor API performance and create baselines</p>
         </div>
-        <button
+        <RclButton
           onClick={() => refetchMetrics()}
           className="flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-medium text-dark-700 shadow-sm border border-dark-200 hover:bg-dark-50 transition-colors"
         >
           <RefreshCw className="h-4 w-4" />
           Refresh
-        </button>
+        </RclButton>
       </div>
 
       {/* Performance Score Overview */}
       <div className="grid gap-4 md:grid-cols-4">
-        <Card padding="sm">
+        <Card padding="comfortable">
           <div className="flex items-center justify-between mb-2">
             <Gauge className="h-5 w-5 text-primary-500" />
             <Badge variant={performanceScore >= 80 ? 'success' : performanceScore >= 60 ? 'warning' : 'danger'} size="sm">
@@ -115,7 +118,7 @@ export default function PerformanceMetrics() {
           <p className="text-sm text-dark-600">Performance Score</p>
         </Card>
 
-        <Card padding="sm">
+        <Card padding="comfortable">
           <div className="flex items-center justify-between mb-2">
             <Clock className="h-5 w-5 text-blue-500" />
           </div>
@@ -123,7 +126,7 @@ export default function PerformanceMetrics() {
           <p className="text-sm text-dark-600">Avg Response Time</p>
         </Card>
 
-        <Card padding="sm">
+        <Card padding="comfortable">
           <div className="flex items-center justify-between mb-2">
             <TrendingUp className="h-5 w-5 text-success-500" />
           </div>
@@ -131,7 +134,7 @@ export default function PerformanceMetrics() {
           <p className="text-sm text-dark-600">Throughput</p>
         </Card>
 
-        <Card padding="sm">
+        <Card padding="comfortable">
           <div className="flex items-center justify-between mb-2">
             <Activity className="h-5 w-5 text-warning-500" />
           </div>
@@ -141,7 +144,7 @@ export default function PerformanceMetrics() {
       </div>
 
       {/* Baseline Configuration */}
-      <Card>
+      <Card padding="spacious">
         <h2 className="text-lg font-semibold text-dark-900 mb-4">Performance Baseline</h2>
 
         <div className="flex flex-col sm:flex-row gap-4">
@@ -149,37 +152,36 @@ export default function PerformanceMetrics() {
             <label className="block text-sm font-medium text-dark-700 mb-2">
               Scenario
             </label>
-            <select
+            <RclSelect
               value={selectedScenario}
               onChange={(e) => setSelectedScenario(e.target.value)}
-              className="w-full rounded-lg border border-dark-300 bg-white px-4 py-2 text-dark-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
-            >
-              <option value="">Select a scenario</option>
-              {scenarios?.map((scenario) => (
-                <option key={scenario.name} value={scenario.name}>
-                  {scenario.name}
-                </option>
-              ))}
-            </select>
+              placeholder="Select a scenario"
+              options={scenarios?.map((scenario) => ({
+                value: scenario.name,
+                label: scenario.name,
+              })) ?? []}
+              className="w-full"
+            />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-dark-700 mb-2">
               Duration
             </label>
-            <select
+            <RclSelect
               value={baselineConfig.duration_seconds}
               onChange={(e) => setBaselineConfig(prev => ({
                 ...prev,
                 duration_seconds: parseInt(e.target.value)
               }))}
-              className="rounded-lg border border-dark-300 bg-white px-4 py-2 text-dark-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
-            >
-              <option value="60">1 minute</option>
-              <option value="300">5 minutes</option>
-              <option value="600">10 minutes</option>
-              <option value="1800">30 minutes</option>
-            </select>
+              options={[
+                { value: "60", label: "1 minute" },
+                { value: "300", label: "5 minutes" },
+                { value: "600", label: "10 minutes" },
+                { value: "1800", label: "30 minutes" },
+              ]}
+              className="w-full"
+            />
           </div>
 
           <div>
@@ -188,7 +190,7 @@ export default function PerformanceMetrics() {
             </label>
             <div className="flex gap-2">
               {(['light', 'moderate', 'heavy'] as const).map((level) => (
-                <button
+                <RclButton
                   key={level}
                   onClick={() => setBaselineConfig(prev => ({ ...prev, load_level: level }))}
                   className={clsx(
@@ -199,13 +201,13 @@ export default function PerformanceMetrics() {
                   )}
                 >
                   {level}
-                </button>
+                </RclButton>
               ))}
             </div>
           </div>
 
           <div className="flex items-end">
-            <button
+            <RclButton
               onClick={() => selectedScenario && baselineMutation.mutate(selectedScenario)}
               disabled={!selectedScenario || baselineMutation.isPending}
               className="flex items-center gap-2 rounded-lg bg-primary-500 px-4 py-2 text-sm font-medium text-white hover:bg-primary-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -221,7 +223,7 @@ export default function PerformanceMetrics() {
                   Create Baseline
                 </>
               )}
-            </button>
+            </RclButton>
           </div>
         </div>
 
@@ -236,7 +238,7 @@ export default function PerformanceMetrics() {
       {/* Charts */}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Response Time Chart */}
-        <Card>
+        <Card padding="spacious">
           <h3 className="text-lg font-semibold text-dark-900 mb-4">Response Time Percentiles</h3>
           <ResponsiveContainer width="100%" height={250}>
             <LineChart data={responseTimeData}>
@@ -259,7 +261,7 @@ export default function PerformanceMetrics() {
         </Card>
 
         {/* Throughput Chart */}
-        <Card>
+        <Card padding="spacious">
           <h3 className="text-lg font-semibold text-dark-900 mb-4">Endpoint Throughput</h3>
           <ResponsiveContainer width="100%" height={250}>
             <BarChart data={throughputData}>
@@ -280,82 +282,31 @@ export default function PerformanceMetrics() {
       </div>
 
       {/* Performance Alerts */}
-      <Card>
+      <Card padding="spacious">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-dark-900">Performance Alerts</h2>
           <Badge variant="default">{performanceAlerts?.count || 0} active</Badge>
         </div>
 
-        {performanceAlerts && performanceAlerts.alerts.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-dark-200">
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Alert
-                  </th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Scenario
-                  </th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Severity
-                  </th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Threshold
-                  </th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Time
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-dark-100">
-                {performanceAlerts.alerts.map((alert: any, idx: number) => (
-                  <tr key={idx} className="hover:bg-dark-50">
-                    <td className="py-3">
-                      <div className="flex items-center gap-2">
-                        <AlertCircle className={clsx(
-                          'h-4 w-4',
-                          alert.severity === 'high' && 'text-danger-500',
-                          alert.severity === 'medium' && 'text-warning-500',
-                          alert.severity === 'low' && 'text-blue-500'
-                        )} />
-                        <span className="text-sm font-medium text-dark-900">{alert.title}</span>
-                      </div>
-                    </td>
-                    <td className="py-3 text-sm text-dark-600">
-                      {alert.scenario}
-                    </td>
-                    <td className="py-3">
-                      <Badge
-                        variant={
-                          alert.severity === 'high' ? 'danger' :
-                            alert.severity === 'medium' ? 'warning' :
-                              'info'
-                        }
-                        size="sm"
-                      >
-                        {alert.severity}
-                      </Badge>
-                    </td>
-                    <td className="py-3 text-sm text-dark-600">
-                      {alert.threshold}
-                    </td>
-                    <td className="py-3 text-sm text-dark-500">
-                      {alert.created_at && !isNaN(new Date(alert.created_at).getTime())
-                        ? format(new Date(alert.created_at), 'MMM d, HH:mm')
-                        : 'N/A'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        {arePerformanceAlertsLoading ? (
+          <p role="status" className="py-8 text-center text-sm text-dark-600">Loading performance alerts…</p>
         ) : (
-          <div className="text-center py-8">
-            <Zap className="h-12 w-12 text-success-500 mx-auto mb-3" />
-            <p className="text-sm text-dark-600">No performance alerts</p>
-            <p className="text-xs text-dark-500 mt-1">System is performing within expected parameters</p>
-          </div>
+          <DataTable
+            caption="Performance Alerts"
+            rows={performanceAlerts?.alerts ?? []}
+            getRowKey={(alert, index) => `${alert.title}-${index}`}
+            hideQueryControls
+            hideDensityControl
+            emptyMessage="No performance alerts"
+            emptyDetail="System is performing within expected parameters"
+            columns={[
+              { id: 'alert', header: 'Alert', accessor: (alert) => <span className="flex items-center gap-2"><AlertCircle className={clsx('h-4 w-4', alert.severity === 'high' && 'text-danger-500', alert.severity === 'medium' && 'text-warning-500', alert.severity === 'low' && 'text-blue-500')} />{alert.title}</span> },
+              { id: 'scenario', header: 'Scenario', accessor: (alert) => alert.scenario },
+              { id: 'severity', header: 'Severity', accessor: (alert) => <Badge variant={alert.severity === 'high' ? 'danger' : alert.severity === 'medium' ? 'warning' : 'info'} size="sm">{alert.severity}</Badge> },
+              { id: 'threshold', header: 'Threshold', accessor: (alert) => alert.threshold },
+              { id: 'time', header: 'Time', accessor: (alert) => alert.created_at && !isNaN(new Date(alert.created_at).getTime()) ? format(new Date(alert.created_at), 'MMM d, HH:mm') : 'N/A' },
+            ]}
+          />
         )}
       </Card>
     </div>

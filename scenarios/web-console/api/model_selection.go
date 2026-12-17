@@ -121,12 +121,11 @@ func (s *Server) GetRoleModelChoices(_ context.Context, agentID, targetID, launc
 	result.PolicyStatus = "ready"
 	result.ModelFlag = selection.Flag
 	// A stale list warns (LD-2): the status stays informative for every consumer,
-	// and the choices stay offered. Only metered choices wait for a refresh, since
-	// a price or route the list no longer describes costs money.
+	// and every declared choice remains offered and launchable.
 	if len(agentcatalog.CatalogStalenessFindings(catalog, time.Now(), false)) > 0 {
 		result.PolicyStatus = "stale"
 		result.CatalogStale = true
-		result.Detail = "this model list may be out of date; metered choices need a refresh"
+		result.Detail = "this model list may be out of date; refresh it when convenient"
 		if !agentcatalog.CanRefreshCatalog(catalog.Runner) {
 			result.OperatorCommand = "$EDITOR resources/" + resource + "/model-policy.json"
 		}

@@ -7,6 +7,7 @@
     "dev": "vrooli lifecycle protect -- vite",
     "build": "npm run typecheck && vite build",
     "lint": "eslint . --max-warnings 0",
+    "test": "vitest run src/components/table-presentations.test.tsx --reporter=dot",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc --noEmit"
   },
@@ -26,6 +27,7 @@
     "recharts": "^2.10.0"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.1.0",
     "@types/node": "^20.11.0",
     "@types/react": "^19.1.4",
     "@types/react-dom": "^19.1.4",
@@ -36,10 +38,12 @@
     "eslint": "^8.57.0",
     "eslint-plugin-react-hooks": "^4.6.0",
     "eslint-plugin-react-refresh": "^0.4.5",
+    "jsdom": "^25.0.1",
     "postcss": "^8.5.32",
     "tailwindcss": "^3.4.1",
     "typescript": "^5.3.3",
-    "vite": "^5.4.21"
+    "vite": "^5.4.21",
+    "vitest": "^2.1.9"
   },
   "packageManager": "pnpm@10.34.9+sha512.f49b5a8ea0fdedb44bb3c0c1d6575092a53c2950d95b7ad15df11f17974877a2de3a01c07e934e9b28ce716e51c09a94962c7306d09be2e1e4b18a8c8762fd32"
 }

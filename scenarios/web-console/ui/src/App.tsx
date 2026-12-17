@@ -4,6 +4,7 @@ import { lazy, Profiler, Suspense, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useActionQuery } from "./lib/actionQueries";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import { fetchHealth } from "./api/health";
 import { HEALTH_RETRY_COUNT, HEALTH_RETRY_DELAY_MS } from "./consts/config";
 import { HandednessProvider } from "@vrooli/react-component-library/useHandedness";
@@ -33,14 +34,12 @@ export default function App() {
   // the query afterward so a refresh does not reopen the inbox.
   const requestApprovalsOpen = useApprovalsStore((state) => state.requestOpen);
   const requestFilePreview = useFilePreviewDeepLinkStore((state) => state.request);
-  const setSettingsModalOpen = useWorkspaceStore((state) => state.setSettingsModalOpen);
-  const setSettingsInitialTab = useWorkspaceStore((state) => state.setSettingsInitialTab);
+  const navigate = useNavigate();
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (!new URLSearchParams(window.location.search).has("google_oauth")) return;
-    setSettingsInitialTab("integrations");
-    setSettingsModalOpen(true);
-  }, [setSettingsModalOpen, setSettingsInitialTab]);
+    navigate({ pathname: "/settings/integrations", search: window.location.search }, { replace: true });
+  }, [navigate]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;

@@ -111,6 +111,16 @@ func TestQualifiedPaidCodingChoiceIsApplicationOwnedAndFixed(t *testing.T) {
 	t.Fatal("qualified local OpenCode policy did not advertise the application-owned paid route")
 }
 
+func TestOpenCodeCuratedCatalogUsesLongerStalenessBudget(t *testing.T) {
+	useRepoPolicy(t, "opencode", func(doc map[string]any) {
+		doc["provenance"].(map[string]any)["observed_at"] = time.Now().UTC().AddDate(0, 0, -100).Format("2006-01-02")
+	})
+	got := (&Server{}).GetRoleModelChoices(t.Context(), "opencode", "local", "")
+	if got.CatalogStale || got.PolicyStatus != "ready" {
+		t.Fatalf("a hand-curated catalog within its declared budget must stay fresh: %+v", got)
+	}
+}
+
 func TestRoleModelChoicesExposeStalePolicyAndRejectRemoteCatalogGuess(t *testing.T) {
 	root := t.TempDir()
 	policyDir := filepath.Join(root, "resources", "opencode")

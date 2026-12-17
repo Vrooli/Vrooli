@@ -53,7 +53,7 @@ import {
 } from "./approvalsFormat";
 import { buildSessionAttentionQueue, type SessionAttentionEntry } from "./attentionQueue";
 
-type FilterMode = "needs-you" | "pending" | "all" | "resolved" | "expired";
+export type FilterMode = "needs-you" | "pending" | "all" | "resolved" | "expired";
 type AttentionSelection = { kind: "approval" | "session"; id: string; explicit: boolean; direct?: ApprovalDecision | "loading" | "missing" | "failed" };
 
 function attentionSelection(item: AttentionListItem, explicit: boolean): AttentionSelection {
@@ -80,6 +80,14 @@ interface ApprovalsDrawerProps {
   open: boolean;
   onClose: () => void;
   onActivateSession?: (sessionId: string, intent?: "prompt") => void;
+  /** Render as a routed page inside the workspace instead of a full-page drawer. */
+  embedded?: boolean;
+  /** Controlled filter when the route owns attention navigation. */
+  filter?: FilterMode;
+  onFilterChange?: (filter: FilterMode) => void;
+  /** Routed item selected from the attention sidebar. */
+  selectedItemId?: string;
+  onSelectItem?: (itemId: string | null) => void;
 }
 
 /**
@@ -87,13 +95,18 @@ interface ApprovalsDrawerProps {
  * collection rows, row actions, filters, and mobile collection/detail flow;
  * this component owns only attention data and approval/session actions.
  */
-export default function ApprovalsDrawer({ open, onClose, onActivateSession }: ApprovalsDrawerProps) {
+export default function ApprovalsDrawer({ open, onClose, onActivateSession, embedded = false, filter: controlledFilter, onFilterChange, selectedItemId, onSelectItem }: ApprovalsDrawerProps) {
   const { t } = useTranslation();
   const rclStrings = useStrings();
   const queryClient = useQueryClient();
   const isMobile = useCollectionSinglePane();
 
-  const [filter, setFilter] = useState<FilterMode>("pending");
+  const [internalFilter, setInternalFilter] = useState<FilterMode>("pending");
+  const filter = controlledFilter ?? internalFilter;
+  const setFilter = (next: FilterMode) => {
+    if (onFilterChange) onFilterChange(next);
+    else setInternalFilter(next);
+  };
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<AttentionSelection | null>(null);
   // Desktop previews the first row. Only a deliberate selection or deep link
@@ -241,6 +254,36 @@ export default function ApprovalsDrawer({ open, onClose, onActivateSession }: Ap
     );
   }, [open, pendingDeepLinkId, data, clearDeepLinkIntent]);
 
+  useEffect(() => {
+    if (!embedded) return;
+    if (!selectedItemId) {
+      setSelection((current) => current?.explicit ? null : current);
+      return;
+    }
+    const colon = selectedItemId.indexOf(":");
+    const kind = colon > 0 ? selectedItemId.slice(0, colon) : "";
+    const id = colon > 0 ? selectedItemId.slice(colon + 1) : selectedItemId;
+    if (kind === "session") {
+      setSelection((current) => current?.kind === "session" && current.id === id
+        ? current
+        : { kind: "session", id, explicit: true });
+      return;
+    }
+    const present = data?.some((row) => row.id === id);
+    setSelection((current) => {
+      if (current?.kind === "approval" && current.id === id) {
+        if (current.direct === "missing" && present) return { ...current, direct: undefined };
+        return current;
+      }
+      return {
+        kind: "approval",
+        id,
+        explicit: true,
+        ...(present ? {} : data ? { direct: "missing" as const } : {}),
+      };
+    });
+  }, [data, embedded, selectedItemId]);
+
   const deepLinkDecision = typeof selection?.direct === "object" ? selection.direct : undefined;
   const selected = selectedId ? data?.find(row => row.id === selectedId) ?? deepLinkDecision ?? null : null;
 
@@ -329,9 +372,9 @@ export default function ApprovalsDrawer({ open, onClose, onActivateSession }: Ap
   const refreshInbox = useCallback(() => {
     void Promise.allSettled([
       refetch(),
-      queryClient.invalidateQueries({ queryKey: ["approvals-badge"] }),
+      wantsHistory && queryClient.invalidateQueries({ queryKey: ["approvals", true] }),
     ]);
-  }, [refetch, queryClient]);
+  }, [refetch, queryClient, wantsHistory]);
 
   const submitAnswer = useCallback(async (decision: ApprovalDecision, optionKey: string, submittedNote: string) => {
     if (inFlightRef.current) return;
@@ -415,6 +458,7 @@ export default function ApprovalsDrawer({ open, onClose, onActivateSession }: Ap
 
   const selectAttentionItem = (item: AttentionListItem) => {
     setSelection(attentionSelection(item, true));
+    onSelectItem?.(item.id);
   };
   const filterOptions = ([
     ["pending", strings.approvals.filterPending],
@@ -479,6 +523,7 @@ export default function ApprovalsDrawer({ open, onClose, onActivateSession }: Ap
   const [packetActions, setPacketActions] = useState<HTMLSpanElement | null>(null);
   const backToQueue = () => {
     setSelection(null);
+    onSelectItem?.(null);
   };
   const selectedContent = selectedSessionEntry ? (
     <SessionAttentionDetail
@@ -527,6 +572,7 @@ export default function ApprovalsDrawer({ open, onClose, onActivateSession }: Ap
         onValueChange={(value) => {
           setQuery(value);
           setSelection(null);
+          onSelectItem?.(null);
         }}
         actions={(
           <Select
@@ -552,6 +598,111 @@ export default function ApprovalsDrawer({ open, onClose, onActivateSession }: Ap
     </Container>
   );
 
+  const collectionPage = (
+          <CollectionPage
+            gutter="none"
+            mode="controlled"
+            mobilePane={mobilePane}
+            detailLabel={t(strings.sessionAttention.queueTitle)}
+            regions={{
+              header: false,
+              filters: false,
+              collection: (
+                <>
+                  <div>
+                    {!isMobile && !embedded && searchTools}
+                    {receipt && (
+                      <Cluster gap="xs">
+                        <Text as="p" textStyle="label" role="status">{t(strings.approvals.answered, { label: receipt })}</Text>
+                        <Button type="button" variant="ghost" onClick={() => { setReceipt(null); }} aria-label={t(strings.approvals.cancel)}>
+                          <X aria-hidden="true" />
+                        </Button>
+                      </Cluster>
+                    )}
+                    {alreadyResolved && (
+                      <div role="status" data-testid="approvals-already-resolved">
+                        <StatusBadge tone="warning">{t(strings.approvals.alreadyResolved)}</StatusBadge>
+                        <Button type="button" variant="ghost" onClick={() => { setAlreadyResolved(false); }} aria-label={t(strings.approvals.cancel)}>
+                          <X aria-hidden="true" />
+                        </Button>
+                      </div>
+                    )}
+                    {errorState && <div data-testid={approvalSignInRequired ? "approvals-session-expired" : unavailable ? "approvals-unavailable" : "approvals-error"}>{errorState}{authError && <ErrorBanner error={authError} />}</div>}
+                  </div>
+                  <div data-testid="approvals-list">
+                    <CollectionList
+                      appearance="rows"
+                      {...collection}
+                      fields={{ key: "id", title: "title", description: "summary", meta: "meta", status: "status", statusTone: "statusTone", testId: "testId" }}
+                      currentKey={isMobile && mobilePane === "collection" ? undefined : selectedKey ?? undefined}
+                      label={t(strings.sessionAttention.queueTitle)}
+                      onOpen={selectAttentionItem}
+                      actions={collectionActions}
+                      empty={<EmptyState density="compact" icon={<ShieldCheck aria-hidden="true" />} title={t(query.trim() ? strings.sessionAttention.noMatches : strings.approvals.empty)} description={query.trim() ? undefined : t(strings.approvals.emptyBody)} />}
+                      loading={isLoading && attentionItems.length === 0}
+                      virtualize={attentionItems.length > 5 ? {
+                        overscan: 6,
+                        initialScrollTop: queueScroll.current,
+                        onScrollPositionChange: top => { queueScroll.current = top; },
+                      } : false}
+                      height="100%"
+                    />
+                  </div>
+                </>
+              ),
+              inspector: hasPacket && selectedApproval ? (
+                <DecisionPacket key={selectedApproval.id + ":" + selectedApproval.revision}
+                  id={selectedApproval.id} revision={selectedApproval.revision ?? 0} actions={packetActions}>
+                  {brief}
+                </DecisionPacket>
+              ) : brief,
+            }}
+          />
+  );
+
+  if (embedded) {
+    return (
+      <>
+        <div data-testid="attention-page" className="flex h-full min-h-0 flex-col overflow-hidden bg-wc-surface-base">
+          <div className="flex min-h-11 shrink-0 items-center border-b border-wc-default px-4">
+            <span ref={titleRef} tabIndex={-1} className="text-sm font-semibold text-wc-text-primary">
+              {queueVisible ? t(strings.sessionAttention.queueTitle) : (
+                <Button type="button" variant="ghost" size="sm" onClick={backToQueue}>{t(strings.approvals.viewAll)}</Button>
+              )}
+            </span>
+          </div>
+          <div className="shrink-0 border-b border-wc-default">{searchTools}</div>
+          <div className="min-h-0 flex-1 overflow-hidden">{collectionPage}</div>
+        </div>
+      {confirming && (
+        <AlertDialog
+          open
+          title={t(strings.approvals.confirmTitle)}
+          description={t(strings.approvals.confirmIrreversible, {
+            option: optionLabel(confirming.decision, confirming.optionKey),
+            question: confirming.decision.question,
+          })}
+          destructive
+          busy={answering}
+          confirmLabel={t(strings.approvals.confirm)}
+          cancelLabel={t(strings.approvals.cancel)}
+          busyLabel={t(strings.approvals.answering)}
+          onCancel={() => { if (!answering) setConfirming(null); }}
+          onConfirm={() => submitAnswer(confirming.decision, confirming.optionKey, confirming.note.trim())}
+          testIdPrefix="approvals-confirm"
+        >
+          <ApprovalNote note={confirming.note} disabled={answering} onChange={(value) => {
+            setConfirming((current) => current ? { ...current, note: value } : current);
+          }} t={t} />
+          {answerError?.id === confirming.decision.id && (
+            <Text as="p" textStyle="caption" tone="danger" role="alert">{answerError.message}</Text>
+          )}
+        </AlertDialog>
+      )}
+    </>
+  );
+}
+
   return (
     <>
       <FullPageDrawer
@@ -569,67 +720,8 @@ export default function ApprovalsDrawer({ open, onClose, onActivateSession }: Ap
         subheader={isMobile && mobilePane === "collection" ? searchTools : undefined}
         avoidKeyboard
       >
-        <CollectionPage
-          gutter="none"
-          mode="controlled"
-          mobilePane={mobilePane}
-          detailLabel={t(strings.sessionAttention.queueTitle)}
-          regions={{
-            header: false,
-            filters: false,
-            collection: (
-              <>
-                <div>
-                  {!isMobile && searchTools}
-                  {receipt && (
-                    <Cluster gap="xs">
-                      <Text as="p" textStyle="label" role="status">{t(strings.approvals.answered, { label: receipt })}</Text>
-                      <Button type="button" variant="ghost" onClick={() => { setReceipt(null); }} aria-label={t(strings.approvals.cancel)}>
-                        <X aria-hidden="true" />
-                      </Button>
-                    </Cluster>
-                  )}
-                  {alreadyResolved && (
-                    <div role="status" data-testid="approvals-already-resolved">
-                      <StatusBadge tone="warning">{t(strings.approvals.alreadyResolved)}</StatusBadge>
-                      <Button type="button" variant="ghost" onClick={() => { setAlreadyResolved(false); }} aria-label={t(strings.approvals.cancel)}>
-                        <X aria-hidden="true" />
-                      </Button>
-                    </div>
-                  )}
-                  {errorState && <div data-testid={approvalSignInRequired ? "approvals-session-expired" : unavailable ? "approvals-unavailable" : "approvals-error"}>{errorState}{authError && <ErrorBanner error={authError} />}</div>}
-                </div>
-                <div data-testid="approvals-list">
-                  <CollectionList
-                    appearance="rows"
-                    {...collection}
-                    fields={{ key: "id", title: "title", description: "summary", meta: "meta", status: "status", statusTone: "statusTone", testId: "testId" }}
-                    currentKey={isMobile && mobilePane === "collection" ? undefined : selectedKey ?? undefined}
-                    label={t(strings.sessionAttention.queueTitle)}
-                    onOpen={selectAttentionItem}
-                    actions={collectionActions}
-                    empty={<EmptyState density="compact" icon={<ShieldCheck aria-hidden="true" />} title={t(query.trim() ? strings.sessionAttention.noMatches : strings.approvals.empty)} description={query.trim() ? undefined : t(strings.approvals.emptyBody)} />}
-                    loading={isLoading && attentionItems.length === 0}
-                    virtualize={attentionItems.length > 5 ? {
-                      overscan: 6,
-                      initialScrollTop: queueScroll.current,
-                      onScrollPositionChange: top => { queueScroll.current = top; },
-                    } : false}
-                    height="100%"
-                  />
-                </div>
-              </>
-            ),
-            inspector: hasPacket && selectedApproval ? (
-              <DecisionPacket key={selectedApproval.id + ":" + selectedApproval.revision}
-                id={selectedApproval.id} revision={selectedApproval.revision ?? 0} actions={packetActions}>
-                {brief}
-              </DecisionPacket>
-            ) : brief,
-          }}
-        />
+        {collectionPage}
       </FullPageDrawer>
-
       {confirming && (
         <AlertDialog
           open

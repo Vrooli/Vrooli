@@ -1,5 +1,5 @@
 import { authenticatedRestFetch } from "../../api/client";
-import { requireSuccessfulResponse } from "../../lib/errors";
+import { APIError, requireSuccessfulResponse } from "../../lib/errors";
 import type { WorkspaceTargetSummary } from "./WorkspaceTargetPicker";
 
 type TargetRequestOptions = { method?: "POST"; data?: unknown; lease?: string; idempotencyKey?: string; signal?: AbortSignal; frameTag?: string };
@@ -72,7 +72,14 @@ export async function fetchTarget(provider: TargetProvider, endpoint: string, op
 
 export async function workspaceTargetRequest(provider: TargetProvider, endpoint: string, options?: TargetRequestOptions) {
   const response = await fetchTarget(provider, endpoint, options);
-  return requireSuccessfulResponse(response, `The ${provider} target request failed`);
+  try {
+    return await requireSuccessfulResponse(response, `The ${provider} target request failed`);
+  } catch (failure) {
+    if (provider === "device" && failure instanceof APIError && failure.code === "input_uncertain") {
+      failure.message = "Input may have been applied. Check the device before repeating it.";
+    }
+    throw failure;
+  }
 }
 
 export async function listBrowserSessionProfiles(signal?: AbortSignal): Promise<BrowserSessionProfile[]> {

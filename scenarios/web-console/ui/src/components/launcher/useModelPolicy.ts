@@ -24,14 +24,17 @@ export function hasOwnerEnforcedLimit(choice: RoleModelChoice): boolean {
   return !choice.metered && limit.kind === LimitKind.NO_MONETARY_SPEND;
 }
 
-/** A metered choice bills per use, so it cannot be chosen from a list past its freshness budget. */
-export function choiceBlocked(choice: RoleModelChoice, stale: boolean): boolean {
+/**
+ * Only a route whose owner is unknown is unsafe to offer. A stale catalog is a
+ * warning, not a lockout: the operator can still choose any declared model, and
+ * metered choices use the same explicit cost review as a fresh list.
+ */
+export function choiceBlocked(choice: RoleModelChoice): boolean {
   // An unclassified source is not safe to launch even when the catalog failed
   // to mark it metered: absence of owner metadata is not a no-cost route.
   if (choice.routeKind === RouteKind.UNSPECIFIED) return true;
-  if (!choice.metered) return false;
-  if (!hasOwnerEnforcedLimit(choice)) return true;
-  return stale && !choice.policyCurrent;
+  if (choice.routeKind === RouteKind.VROOLI_CREDITS) return !hasOwnerEnforcedLimit(choice);
+  return false;
 }
 
 /** The options a model offers, largest first. None may exceed its window. */
@@ -164,9 +167,9 @@ export function useModelPolicy(open: boolean, agentId: string | null, targetId: 
   // though the agent itself is ready, and only a metered option was offered.
   // Fall back to the first choice that can still launch so the operator can
   // start the agent; an operator's own saved choice is never replaced.
-  const defaultBlocked = Boolean(declaredDefault && choiceBlocked(declaredDefault, stale));
+  const defaultBlocked = Boolean(declaredDefault && choiceBlocked(declaredDefault));
   const fallbackChoice = defaultBlocked
-    ? choices.find((choice) => choice.source !== VROOLI_CREDITS_SOURCE && !choiceBlocked(choice, stale))
+    ? choices.find((choice) => choice.source !== VROOLI_CREDITS_SOURCE && !choiceBlocked(choice))
     : undefined;
   const defaultChoice = fallbackChoice ?? declaredDefault;
   const explicitChoice = explicitKey === null ? undefined : choices.find((choice) => roleChoiceKey(choice) === explicitKey);

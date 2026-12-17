@@ -117,7 +117,7 @@ function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPow
   const currentValue = lowered && !effectiveChoice ? LOWERED_VALUE : selected ? roleChoiceKey(selected) : "";
   const modelOptions = [
     ...(lowered && !effectiveChoice ? [{ value: LOWERED_VALUE, label: lowered }] : []),
-    ...sourceChoices.map((choice) => ({ value: roleChoiceKey(choice), label: choiceLabel(choice), disabled: choiceBlocked(choice, stale) })),
+    ...sourceChoices.map((choice) => ({ value: roleChoiceKey(choice), label: choiceLabel(choice), disabled: choiceBlocked(choice) })),
   ];
   const useModelComparison = selectable && !fullPower && choices.length > 1;
   const providerChoice = effectiveChoice;
@@ -127,14 +127,14 @@ function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPow
     ? (
       <Select aria-label={t(strings.terminalLauncher.modelSource)} data-testid="launcher-model-source" value={providerSource} options={sources.map((source) => {
         const inSource = choices.filter((choice) => choice.source === source);
-        return { value: source, label: inSource[0]?.sourceLabel || source, disabled: inSource.every((choice) => choiceBlocked(choice, stale)) };
+        return { value: source, label: inSource[0]?.sourceLabel || source, disabled: inSource.every((choice) => choiceBlocked(choice)) };
       })}
         onValueChange={(value) => {
           if (defaultChoice && value === defaultChoice.source) {
             model.choose(saveAgent?.model ? roleChoiceKey(defaultChoice) : null);
             return;
           }
-          const next = choices.find((choice) => choice.source === value && !choiceBlocked(choice, stale));
+          const next = choices.find((choice) => choice.source === value && !choiceBlocked(choice));
           if (next) model.choose(roleChoiceKey(next));
         }} />
     )
@@ -163,7 +163,6 @@ function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPow
   if (!hint && !model.loading && policy?.detail && !stale) hint = policy.detail;
 
   const age = policy?.observedAt ? Date.now() - Date.parse(policy.observedAt) : NaN;
-  const hasMetered = choices.some((choice) => choice.metered);
   const offerFullPower = !explicitChoice && !model.literal && saveAgent?.model && saveAgent.fullPowerArgs;
   const refreshRun = refresh.run;
   const refreshing = refreshRun?.phase === "running";
@@ -174,7 +173,6 @@ function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPow
           <TriangleAlert className="h-3.5 w-3.5 flex-none" aria-hidden />
           <span className="min-w-0 flex-1 py-1.5">
             {Number.isFinite(age) ? t(strings.terminalLauncher.modelListAge, { age: formatLongDuration(age, i18n.resolvedLanguage) }) : t(strings.terminalLauncher.modelListOld)}
-            {hasMetered && ` ${t(strings.terminalLauncher.modelListMeteredOff)}`}
           </span>
           {policy?.operatorCommand
             ? <button type="button" data-testid="launcher-catalog-fix" onClick={onOpenDetail} className={cn("min-h-11 flex-none rounded-[var(--radius-control)] px-1 font-semibold underline underline-offset-2", FOCUS_RING)}>{t(strings.terminalLauncher.modelListDetails)}</button>
@@ -192,7 +190,7 @@ function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPow
           <p data-testid="launcher-route-kind" className="m-0 font-medium text-wc-text-secondary">{routeKindLabel(providerChoice.routeKind, t)}</p>
           <p data-testid="launcher-applicable-limit" className="m-0">{routeLimitDisclosure(providerChoice, t, i18n.resolvedLanguage)}</p>
           <div data-testid="launcher-model-economics" data-model-input-price={providerChoice.economics?.inputPricePerMillionUsd || ""} data-model-output-price={providerChoice.economics?.outputPricePerMillionUsd || ""} data-model-allowance-factor={providerChoice.economics?.subscriptionAllowanceFactor || ""} data-model-quality-status={providerChoice.economics?.qualityStatus || ""} className="mt-1 border-t border-wc-default/60 pt-1" aria-label={t(strings.terminalLauncher.modelEconomics)}>{economicsDisclosure(providerChoice, t, i18n.resolvedLanguage)}</div>
-          {(providerChoice.routeKind === RouteKind.UNSPECIFIED || (providerChoice.metered && choiceBlocked(providerChoice, stale))) && <p className="m-0 text-wc-warning">{t(strings.terminalLauncher.routeLimitMissingBlocksMetered)}</p>}
+          {(providerChoice.routeKind === RouteKind.UNSPECIFIED || choiceBlocked(providerChoice)) && <p className="m-0 text-wc-warning">{t(strings.terminalLauncher.routeLimitMissingBlocksMetered)}</p>}
         </div>
       )}
       <Row testId="launcher-model-selection">

@@ -64,6 +64,7 @@ import type { ActionsOrigin } from "./messages/MessageActionList";
 import { usePressGesture } from "../hooks/usePressGesture";
 import { useTouchControls } from "../hooks/useTouchControls";
 import { SessionStateSlot } from "./messages/SessionStateSlot";
+import { ConversationApprovals } from "./approvals/ConversationApprovals";
 import { inlineAnswerPrompt, resolveStateSlot } from "./messages/resolveStateSlot";
 import { answerPrompt } from "../api/promptAnswer";
 import { useSessionActivityStore } from "../stores/useSessionActivityStore";
@@ -150,6 +151,7 @@ function conversationTimeAt(list: readonly ConversationEvent[], index: number, d
 const NO_THREADS: readonly ConversationThreadSummary[] = [];
 const NO_THREAD_GROUPS: readonly ConversationThreadSummary[] = [];
 
+console.log("MP_MODULE_EVAL");
 export default function MessagesPane({
   sessionId,
   onHandoff,
@@ -288,6 +290,8 @@ export default function MessagesPane({
   const [exportEventsById, setExportEventsById] = useState<ReadonlyMap<string, ConversationEvent>>(new Map());
   const [exportDrawerOpen, setExportDrawerOpen] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
+  const exportSelectionRequest = useMessagesViewStore((state) => state.exportSelectionRequest);
+  const consumeExportSelectionRequest = useMessagesViewStore((state) => state.consumeExportSelectionRequest);
   const selectionAnchorRef = useRef<string | null>(null);
 
   // --- File preview ---
@@ -1058,6 +1062,12 @@ export default function MessagesPane({
     setExportSelectedIds(new Set());
   }, []);
 
+  useEffect(() => {
+    if (!exportSelectionRequest || exportSelectionRequest.sessionId !== sessionId || readOnly) return;
+    enterSelection();
+    consumeExportSelectionRequest(exportSelectionRequest.id);
+  }, [consumeExportSelectionRequest, enterSelection, exportSelectionRequest, readOnly, sessionId]);
+
   const toggleSelected = useCallback((eventId: string, shiftKey: boolean) => {
     setExportResolutionError(undefined);
     if (shiftKey && selectionAnchorRef.current) {
@@ -1739,6 +1749,8 @@ export default function MessagesPane({
           </div>
         ))}
       </div>
+
+      {!readOnly && !readerShown && !selectionMode && <ConversationApprovals sessionId={sessionId} />}
 
       {/* Fixed-height status strip above the composer. The reserved slot is
           always present, so the working state appearing or clearing never

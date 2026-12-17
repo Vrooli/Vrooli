@@ -1,3 +1,5 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 import { RuleScenarioTestResult, StandardsViolation } from '@/types/api'
 import { AlertTriangle, ChevronDown, ChevronUp, XCircle } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -163,29 +165,33 @@ export default function ScenarioTestResults({ results, completedAt }: ScenarioTe
       {/* Filter and Sort Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <select
+          <RclSelect
             value={filterMode}
             onChange={(e) => setFilterMode(e.target.value as FilterMode)}
-            className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <option value="all">All Results ({results.length})</option>
-            <option value="passed">Passed Only ({stats.passed})</option>
-            <option value="violations">With Violations ({stats.withViolations})</option>
-            <option value="failed">Failed Only ({stats.failed})</option>
-            <option value="warnings">Warnings Only ({stats.warnings})</option>
-          </select>
-          <select
+            options={[
+              { value: "all", label: `All Results (${results.length})` },
+              { value: "passed", label: `Passed Only (${stats.passed})` },
+              { value: "violations", label: `With Violations (${stats.withViolations})` },
+              { value: "failed", label: `Failed Only (${stats.failed})` },
+              { value: "warnings", label: `Warnings Only (${stats.warnings})` },
+            ]}
+            aria-label="Filter test results"
+            className="text-sm"
+          />
+          <RclSelect
             value={sortMode}
             onChange={(e) => setSortMode(e.target.value as SortMode)}
-            className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <option value="scenario">Sort by Scenario Name</option>
-            <option value="violations">Sort by Violations Count</option>
-            <option value="duration">Sort by Duration</option>
-            <option value="files">Sort by Files Scanned</option>
-          </select>
+            options={[
+              { value: "scenario", label: "Sort by Scenario Name" },
+              { value: "violations", label: "Sort by Violations Count" },
+              { value: "duration", label: "Sort by Duration" },
+              { value: "files", label: "Sort by Files Scanned" },
+            ]}
+            aria-label="Sort test results"
+            className="text-sm"
+          />
         </div>
-        <button
+        <RclButton
           onClick={toggleExpandAll}
           className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
         >
@@ -200,7 +206,7 @@ export default function ScenarioTestResults({ results, completedAt }: ScenarioTe
               Expand All
             </>
           )}
-        </button>
+        </RclButton>
       </div>
 
       {/* Results List */}
@@ -228,7 +234,7 @@ export default function ScenarioTestResults({ results, completedAt }: ScenarioTe
                 }`}
               >
                 {/* Collapsible Header */}
-                <button
+                <RclButton
                   onClick={() => toggleExpanded(resultIndex)}
                   className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-white/50"
                 >
@@ -272,7 +278,7 @@ export default function ScenarioTestResults({ results, completedAt }: ScenarioTe
                       <ChevronDown className="h-5 w-5 text-slate-400" />
                     )}
                   </div>
-                </button>
+                </RclButton>
 
                 {/* Expanded Content */}
                 {isExpanded && (

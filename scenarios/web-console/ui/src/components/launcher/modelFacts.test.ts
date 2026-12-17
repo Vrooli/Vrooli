@@ -16,6 +16,6 @@ describe("model source economics", () => {
       routeKind: RouteKind.VROOLI_CREDITS, metered: true,
       applicableLimit: {kind: LimitKind.SELECTABLE_CREDITS_CAP, defaultValue: 5000n, maxValue: 10000n, options: [5000n, amount]},
     });
-    expect(choiceBlocked(choice, false)).toBe(true);
+    expect(choiceBlocked(choice)).toBe(true);
   });
 });

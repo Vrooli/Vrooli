@@ -205,7 +205,39 @@ body {
   inset: 0;
 }
 
+/* One quiet scrollbar treatment for workspace chrome and pane content. The
+ * transparent track and rounded padding-box thumb keep the marine palette
+ * visible through the scrollbar instead of painting an OS-colored strip. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--wc-border-hover)) transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: rgb(var(--wc-border-hover));
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(var(--wc-accent) / 0.55);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
 
+
+[data-surface-owner="file-preview"] [data-fv-chrome-row="header"] {
+  height: 2.75rem;
+  color: var(--wc-chrome-fg, inherit);
+}
+[data-surface-owner="file-preview"] [data-fv-chrome-row="header"],
 .wc-chrome-surface {
   background-color: var(--wc-chrome-color, rgb(var(--wc-surface-header)));
   transition: background-color 200ms ease;
@@ -481,10 +513,54 @@ body {
   padding-inline: 3px;
   max-inline-size: none;
 }
+/* Multi-count pills keep the same single-bubble language as a one-number
+   badge: one accent pill with the counts separated by a quiet dot. Center the
+   wider pill over the glyph so it never clips at the control edge. */
+[data-wc-icon-badge] > [data-rcl-notification-badge-indicator][data-multi="true"] {
+  inset-inline-end: auto;
+  inset-inline-start: 50%;
+  inset-block-start: 0;
+  transform: translate(-50%, -45%);
+  gap: 0;
+  min-inline-size: 0;
+  block-size: 16px;
+  padding-inline: 5px;
+  max-inline-size: none;
+  background: rgb(var(--wc-accent));
+  border-color: rgb(var(--wc-accent));
+  color: rgb(var(--wc-accent-fg));
+  font-size: 10px;
+  overflow: hidden;
+}
+[data-wc-icon-badge] > [data-rcl-notification-badge-indicator][data-multi="true"] [data-rcl-notification-badge-segment] {
+  block-size: auto;
+  min-inline-size: 0;
+  padding-inline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+}
+[data-wc-icon-badge] > [data-rcl-notification-badge-indicator][data-multi="true"] [data-rcl-notification-badge-separator] {
+  padding-inline: 2px;
+  color: rgb(var(--wc-accent-fg) / 0.65);
+  font: inherit;
+  line-height: 1;
+}
 
 /* The button's nested icon slot and button both clip the 99+ overhang.
    Keep clipping on other buttons and on text labels. */
 [data-rcl-button]:has([data-wc-icon-badge]),
 [data-rcl-button] span:has([data-wc-icon-badge]) {
   overflow: visible;
+}
+
+@keyframes browser-control-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+textarea[data-portal-voice="selected"] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
 }

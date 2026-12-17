@@ -22,6 +22,25 @@ const session = {
 beforeEach(async () => { await setLocale("en"); });
 
 describe("BrowserPane", () => {
+  it("zooms and pans locally without sending browser input and restores fit", () => {
+    const onInput = vi.fn(async () => undefined);
+    const controlled = { ...session, state: "controller" as const, controller: true, controlReceipt: "opaque", sessionEpoch: 3n };
+    render(<BrowserPane session={controlled} frame={<canvas />} onInput={onInput} />);
+    const surface = screen.getByLabelText("Live browser surface");
+    vi.spyOn(surface.parentElement!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 100));
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pan live screen" }));
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 50, clientY: 50 });
+    fireEvent.pointerMove(surface, { pointerId: 1, clientX: 60, clientY: 50 });
+    fireEvent.pointerUp(surface, { pointerId: 1, clientX: 60, clientY: 50 });
+    expect(surface.style.transform).toBe("translate(10px, 0px) scale(1.5)");
+    fireEvent.click(screen.getByRole("button", { name: "Fit" }));
+    expect(surface.style.transform).toBe("");
+    fireEvent.wheel(surface, { ctrlKey: true, deltaY: -100, clientX: 50, clientY: 50 });
+    expect(surface.style.transform).toContain("scale(1.22");
+    expect(onInput).not.toHaveBeenCalled();
+  });
+
   it.each([320, 375, 1280])("uses the shared pane and toolbar contract at %i px", (width) => {
     render(<div style={{ width }}><BrowserPane session={session} frame={<canvas aria-label="Browser frame" />} onTakeControl={() => undefined} onClose={() => undefined} /></div>);
     expect(screen.getByTestId("workspace-surface-pane")).toHaveAttribute("data-state", "observe");
@@ -228,6 +247,21 @@ describe("BrowserPane", () => {
     expect(sendInput).not.toHaveBeenCalled();
   });
 
+  it.each(["mouse", "touch"])("sends one atomic shared Chrome click from %s", async pointerType => {
+    const onInput = vi.fn(async (_input: BrowserSurfaceInput) => undefined);
+    const controlled = { ...session, mode: "user-attached" as const, state: "controller" as const, controller: true, controlReceipt: "opaque", sessionEpoch: 3n, inputSource: "a".repeat(32) };
+    render(<BrowserPane session={controlled} frame={<canvas />} onInput={onInput} />);
+    const surface = screen.getByLabelText("Live browser surface");
+    vi.spyOn(surface, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 100));
+    const tap = { pointerType, pointerId: 1, clientX: 50, clientY: 30, button: 0 };
+    fireEvent.pointerDown(surface, tap);
+    expect(onInput).not.toHaveBeenCalled();
+    fireEvent.pointerUp(surface, tap);
+    await waitFor(() => expect(onInput).toHaveBeenCalledOnce());
+    expect(onInput).toHaveBeenCalledWith({ type: "pointer", phase: "click", button: "left", x: 50, y: 5 }, 1,
+      { receipt: "opaque", epoch: 3n }, expect.objectContaining({ viewport: session.viewport, inputSource: controlled.inputSource }));
+  });
+
   it("maps HiDPI frame coordinates and queues typed input under the opaque lease epoch", async () => {
     const onInput = vi.fn(async (_input: BrowserSurfaceInput) => undefined);
     const controlled = { ...session, state: "controller" as const, controller: true, controlReceipt: "opaque", sessionEpoch: 3n };
@@ -255,6 +289,35 @@ describe("BrowserPane", () => {
       { type: "pointer", phase: "down", button: "left", x: 50, y: 5, modifiers: [] },
       { type: "key", phase: "up", key: "Shift", modifiers: [] },
       { type: "pointer", phase: "up", button: "left", x: 50, y: 5 },
+    ]);
+  });
+
+  it("merges a moving touch swipe while a previous input waits for the browser", async () => {
+    let finish!: () => void;
+    const onInput = vi.fn<(input: BrowserSurfaceInput) => Promise<void>>()
+      .mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }))
+      .mockResolvedValue(undefined);
+    const controlled = { ...session, state: "controller" as const, controller: true, controlReceipt: "opaque", sessionEpoch: 3n };
+    render(<BrowserPane session={controlled} frame={<canvas />} onInput={onInput} />);
+    const surface = screen.getByLabelText("Live browser surface");
+    vi.spyOn(surface, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 100));
+    const finger = { pointerId: 4, pointerType: "touch", isPrimary: true, button: 0, clientX: 50, clientY: 65 };
+    fireEvent.pointerDown(surface, finger);
+    fireEvent.pointerMove(surface, { ...finger, clientY: 55 });
+    await waitFor(() => expect(onInput).toHaveBeenCalledOnce());
+    const clock = vi.spyOn(Date, "now");
+    try {
+      for (let i = 1; i <= 10; i++) {
+        clock.mockReturnValue(Date.now() + 40);
+        fireEvent.pointerMove(surface, { ...finger, clientX: 50 + i % 2, clientY: 55 - i * 2 });
+      }
+      fireEvent.pointerUp(surface, { ...finger, clientY: 35 });
+    } finally { clock.mockRestore(); }
+    finish();
+    await waitFor(() => expect(onInput).toHaveBeenCalledTimes(2));
+    expect(onInput.mock.calls.map(([input]) => input)).toMatchObject([
+      { type: "wheel", y: 40, deltaY: 10 },
+      { type: "wheel", y: 40, deltaY: 20, deltaX: 0 },
     ]);
   });
 

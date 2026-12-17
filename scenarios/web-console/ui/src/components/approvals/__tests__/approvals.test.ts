@@ -1,3 +1,4 @@
+import { ConversationApprovals } from "../ConversationApprovals";
 import { fetchScenarioLink } from "../../../api/notifications";
 vi.mock("../../../api/notifications", () => ({ fetchScenarioLink: vi.fn() }));
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -37,6 +38,7 @@ vi.mock("../../../api/approvals", async (importOriginal) => {
 const mobile = vi.hoisted(() => vi.fn(() => false));
 vi.mock("@vrooli/react-component-library/useMediaQuery/1", () => ({ useMediaQuery: mobile, useBreakpoint: () => true }));
 afterEach(() => {
+  useApprovalsStore.getState().setDecisions([]);
   mobile.mockReset();
   vi.clearAllMocks();
   useApprovalsStore.setState({ pendingDeepLinkId: null, shouldOpenDrawer: false });
@@ -236,6 +238,26 @@ describe("ApprovalsDrawer context interactions", () => {
     await waitFor(() => { expect(screen.queryByTestId("approvals-list")).not.toBeInTheDocument(); });
     view.rerender(createElement(ApprovalsDrawer, { open: true, onClose, onActivateSession }));
     await waitFor(() => { expect(getQueueViewport().scrollTop).toBe(140); });
+  });
+
+  it("selects a routed sidebar item and reports row selection in the embedded attention page", async () => {
+    await setLocale("en");
+    const first = decision({ id: "first", question: "Approve the first plan?" });
+    const second = decision({ id: "second", question: "Approve the second plan?" });
+    vi.mocked(useApprovals).mockReturnValue({ data: [first, second], isLoading: false, error: null, refetch: vi.fn() } as never);
+    const onSelectItem = vi.fn();
+    renderWithProviders(createElement(ApprovalsDrawer, {
+      open: true,
+      embedded: true,
+      onClose: vi.fn(),
+      selectedItemId: "approval:second",
+      onSelectItem,
+    }), { route: "/attention" });
+
+    expect(await screen.findByTestId("attention-page")).toBeInTheDocument();
+    expect(screen.getByTestId("approvals-detail")).toHaveTextContent("Approve the second plan?");
+    fireEvent.click(screen.getByTestId("approval-row-first"));
+    expect(onSelectItem).toHaveBeenCalledWith("approval:first");
   });
 
   it("previews and searches the first unread reply without acknowledging it, then follows the live cursor", async () => {
@@ -832,4 +854,21 @@ describe("parseApprovalsDeepLink", () => {
     expect(parseApprovalsDeepLink("?foo=bar")).toEqual({ open: false, decisionId: null });
     expect(parseApprovalsDeepLink("")).toEqual({ open: false, decisionId: null });
   });
+});
+
+it("opens only the live session's pending decision for review without submitting consent", () => {
+  const linked = { webConsoleSessionId: "s1" };
+  useApprovalsStore.getState().setDecisions([
+    decision({ ...linked, id: "share", question: "Share browser tab?" }),
+    decision({ ...linked, id: "done", state: "answered" }),
+    decision({ ...linked, id: "old", deadline: "2000-01-01T00:00:00Z" }),
+    decision({ webConsoleSessionId: "s2" }),
+    decision({ id: "unlinked" }),
+  ]);
+  renderWithProviders(createElement(ConversationApprovals, { sessionId: "s1" }));
+  fireEvent.click(screen.getByRole("button"));
+  expect(useApprovalsStore.getState()).toMatchObject({ pendingDeepLinkId: "share", shouldOpenDrawer: true });
+  expect(answerApproval).not.toHaveBeenCalled();
+  act(() => useApprovalsStore.getState().setDecisions([]));
+  expect(screen.queryByRole("button")).toBeNull();
 });

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { Loader2, SendHorizontal } from "lucide-react";
+import { Keyboard, Loader2, SendHorizontal } from "lucide-react";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { InputGroup } from "@vrooli/react-component-library/InputGroup/1";
 import { ToolbarComposerGroup } from "../../components/toolbar/ToolbarComposerGroup";
@@ -7,6 +7,7 @@ import ToolbarSurface from "../../components/toolbar/ToolbarSurface";
 import { ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT, ARROW_UP, ENTER_KEY, ESC_KEY, TAB_KEY } from "../../consts/toolbar-keys";
 import { useElementWidth } from "../../hooks/useElementWidth";
 import { layoutToolbar, type ToolbarControlSpec, type ToolbarPrefs } from "../../lib/toolbarLayout";
+import { BrowserKeyRows } from "./BrowserKeyRows";
 import { REMOTE_SURFACE_TEXT_INPUT_LIMIT } from "./remoteSurface";
 
 const modifierNames = { ctrl: "Control", alt: "Alt", shift: "Shift" } as const;
@@ -22,18 +23,20 @@ const browserKeys: Record<string, string> = {
 };
 const controls: readonly ToolbarControlSpec[] = [
   { id: "special", kind: "keys", keys: ["Esc", "Tab", "Enter"], pinned: true },
-  { id: "arrows", kind: "arrows", inStrip: true },
-  { id: "modifiers", kind: "keys", keys: ["Ctrl", "Alt", "Shift"], inStrip: true },
-  { id: "navigation", kind: "keys", keys: editingKeys.map(({ label }) => label), inStrip: true },
+  { id: "arrows", kind: "arrows" },
+  { id: "modifiers", kind: "keys", keys: ["Ctrl", "Alt", "Shift"] },
+  { id: "navigation", kind: "keys", keys: editingKeys.map(({ label }) => label) },
 ];
-const toolbarPrefs: ToolbarPrefs = { preset: "custom", density: "large", arrows: "inline", maxRows: 1, overflow: "strip", enabled: {} };
+const toolbarPrefs: ToolbarPrefs = { preset: "custom", density: "standard", arrows: "inline", maxRows: 1, overflow: "strip", enabled: {} };
 
 export function BrowserKeyboard({ onSend, onKey, onInvalidShortcut, directKeys }: {
   onSend: (text: string, modifiers: string[]) => Promise<boolean> | undefined;
-  onKey: (key: string, modifiers: string[]) => void;
+  onKey: (key: string, modifiers: string[], repeating?: boolean) => void;
   onInvalidShortcut: () => void;
   directKeys: boolean;
 }) {
+  const [full, setFull] = useState(false);
+  const showFull = full && directKeys;
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [modifiers, setModifiers] = useState<string[]>([]);
@@ -41,10 +44,20 @@ export function BrowserKeyboard({ onSend, onKey, onInvalidShortcut, directKeys }
   const draftRef = useRef<HTMLTextAreaElement>(null);
   const composition = useRef(false);
   const activeModifiers = directKeys ? modifiers : [];
-  const layout = layoutToolbar(toolbarPrefs, width ?? 320, { controls, compactSpacing: true });
+  const toggle = (key: string) => setModifiers((current) =>
+    current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
+  const fitted = layoutToolbar(toolbarPrefs, width ?? 320, { controls, compactSpacing: true });
+  // Unlike the terminal this toolbar has no More menu. Reserve a swipe strip
+  // when fitting another group would hide the remaining keys.
+  const layout = fitted.overflow.length && !fitted.strip
+    ? layoutToolbar(toolbarPrefs, width ?? 320, {
+        controls: controls.map((control) => ({ ...control, inStrip: !control.pinned })),
+        compactSpacing: true,
+      })
+    : fitted;
 
   // The workspace header commits the open state inside the tap on iOS.
-  useLayoutEffect(() => { draftRef.current?.focus({ preventScroll: true }); }, []);
+  useLayoutEffect(() => { draftRef.current?.focus({ preventScroll: true }); }, [showFull]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -64,8 +77,14 @@ export function BrowserKeyboard({ onSend, onKey, onInvalidShortcut, directKeys }
     } finally { setSending(false); }
   };
 
-  return <div className="min-w-0 shrink-0">
-    <form onSubmit={(event) => { void submit(event); }}>
+  return <div className="wc-chrome-surface-raised min-w-0 shrink-0 border-t border-wc-default px-1 py-1">
+    {!showFull && <div className="flex items-center gap-2 px-1">
+    {directKeys && <button type="button" title="Full keyboard" aria-label="Full"
+      className="flex min-h-9 items-center gap-1 rounded-md bg-wc-surface-input px-2 text-xs font-medium text-wc-text-primary"
+      onClick={() => setFull(true)}>
+      <Keyboard size={16} aria-hidden="true" /> Full
+    </button>}
+    <form className="min-w-0 flex-1" onSubmit={(event) => { void submit(event); }}>
       <ToolbarComposerGroup>
         <InputGroup.Field>
           <textarea ref={draftRef} aria-label="Text to enter in browser" rows={1} data-private
@@ -89,21 +108,25 @@ export function BrowserKeyboard({ onSend, onKey, onInvalidShortcut, directKeys }
         </InputGroup.Action>
       </ToolbarComposerGroup>
     </form>
+    </div>}
     {directKeys && <div ref={toolbarRef} role="group" aria-label="Browser keyboard controls">
-      <ToolbarSurface testId="browser-keyboard-toolbar" layout={layout} className="[&_.toolbar-overflow-strip]:overscroll-x-contain [&_.toolbar-overflow-strip]:[scrollbar-width:thin]" onMouseDown={(event) => event.preventDefault()}
+      {showFull ? <BrowserKeyRows onToolbar={() => setFull(false)} compact={(width ?? 320) < 640} modifiers={activeModifiers} toggle={toggle}
+        press={(key, repeating) => {
+          if (key.length === 1) void onSend(key, activeModifiers);
+          else if (repeating) onKey(key, activeModifiers, true);
+          else onKey(key, activeModifiers);
+          setModifiers([]);
+        }} /> : <ToolbarSurface testId="browser-keyboard-toolbar" layout={layout} className="[&_.toolbar-overflow-strip]:overscroll-x-contain [&_.toolbar-overflow-strip]:[scrollbar-width:thin]" onMouseDown={(event) => event.preventDefault()}
         ctx={{
           labels: {}, focusable: true, testIdPrefix: "browser-", navigationKeys: editingKeys,
           modifiers: { ctrl: modifiers.includes("Control"), alt: modifiers.includes("Alt"), shift: modifiers.includes("Shift") },
-          toggleModifier: (modifier) => {
-            const key = modifierNames[modifier];
-            setModifiers((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
-          },
-          onKey: (key) => {
+          toggleModifier: (modifier) => toggle(modifierNames[modifier]),
+          onKey: (key, repeating) => {
             const nativeKey = browserKeys[key.input];
-            if (nativeKey) onKey(nativeKey, activeModifiers);
+            if (nativeKey) onKey(nativeKey, activeModifiers, repeating);
             setModifiers([]);
           },
-        }} />
+        }} />}
     </div>}
   </div>;
 }

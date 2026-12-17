@@ -211,7 +211,8 @@ cleared when it exits.
 Desktop launches record the installed OpenCode version. OpenCode 1 takes
 the model on the command line. OpenCode 2 starts a private server for the pane,
 uses a preallocated conversation ID and receives the model through
-`OPENCODE_CONFIG_CONTENT`. Provider configuration stays in the process
+`OPENCODE_CONFIG_CONTENT`, applied to both the top-level config and the
+effective default agent so an agent-specific model cannot override it. Provider configuration stays in the process
 environment. If the active major has changed, select the original major
 before reopening the conversation.
 

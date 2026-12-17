@@ -161,6 +161,85 @@ describe("BrowserHubPane", () => {
     expect(drawImage).not.toHaveBeenCalled();
   });
 
+  it.each([true, false])("takes control on a tap and forwards it once only for the same source (same: %s)", async (same) => {
+    vi.stubGlobal("WebSocket", FakeWebSocket);
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 100, height: 100, close() {} })));
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage() {} } as unknown as CanvasRenderingContext2D);
+    render(<BrowserHubPane embedded fillWorkspace session={{ sessionId: "tap-session", mode: "managed", state: "viewer", controller: false,
+      association: { source: "agent-run", verified: true }, capabilities: { observe: true, control: true, frames: true } }} />);
+    const paint = (index: number, source: string) => {
+      const socket = FakeWebSocket.created[index]!;
+      act(() => {
+        socket.open();
+        socket.binaryMessage(frameFor("tap-session", { viewport_width: 100, viewport_height: 100, input_source: source.repeat(32) }));
+      });
+      return socket;
+    };
+    paint(0, "a");
+    const surface = screen.getByLabelText("Live browser surface");
+    await waitFor(() => expect(surface).toHaveAttribute("aria-disabled", "false"));
+    vi.spyOn(surface, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 100));
+    const tap = { pointerId: 1, isPrimary: true, button: 0, clientX: 30, clientY: 40 };
+    fireEvent.pointerDown(surface, tap);
+    fireEvent.pointerUp(surface, tap);
+    await waitFor(() => expect(FakeWebSocket.created).toHaveLength(2));
+    const socket = paint(1, same ? "a" : "b");
+    const release = await screen.findByRole("button", { name: "Release control" });
+    expect(release.closest('[role="toolbar"]')).toBeNull();
+    const grip = screen.getByTitle("Drag to move");
+    fireEvent.pointerDown(grip, tap);
+    fireEvent.pointerMove(grip, { ...tap, clientX: -10, clientY: -10 });
+    fireEvent.pointerUp(grip, tap);
+    expect(release.parentElement).toHaveStyle({ left: "0%", top: "0%" });
+    expect(screen.getByRole("button", { name: "Connection details" })).toHaveAccessibleDescription(/Frames/);
+    const clicks = socket.sent.map(value => JSON.parse(value)).filter(value => value.type === "recording_input");
+    expect(clicks).toHaveLength(same ? 1 : 0);
+    if (same) expect(clicks[0].input).toMatchObject({ action: "click", x: 30, y: 40 });
+    if (same) {
+      const wheel = { clientX: 30, clientY: 40, deltaY: 5 };
+      const start = socket.sent.length;
+      fireEvent.wheel(surface, wheel);
+      await act(async () => {});
+      const first = JSON.parse(socket.sent[start]!);
+      for (let n = 0; n < 40; n++) {
+        fireEvent.wheel(surface, wheel);
+        await act(async () => {});
+      }
+      expect(socket.sent.length).toBe(start + 1);
+      act(() => socket.message(JSON.stringify({ type: "recording_input_applied", session_id: "tap-session", input_id: first.input.input_id })));
+      await act(async () => {});
+      expect(socket.sent.length).toBe(start + 2);
+      expect(JSON.parse(socket.sent[start + 1]!).input.delta_y).toBe(200);
+      // No further receipt or timer tick. The key must flush both the
+      // in-flight motion wait and the next queued scroll before sending.
+      fireEvent.wheel(surface, wheel);
+      fireEvent.keyDown(surface, { key: "x" });
+      await act(async () => {});
+      expect(socket.sent.slice(start + 2).map(raw => JSON.parse(raw).input)).toMatchObject([
+        { type: "wheel", delta_y: 5 }, { type: "keyboard", key: "x" },
+      ]);
+
+      const startDelete = socket.sent.length;
+      fireEvent.keyDown(surface, { key: "Backspace" });
+      await act(async () => {});
+      const deletion = JSON.parse(socket.sent[startDelete]!).input;
+      expect(deletion.key).toBe("Backspace");
+      for (let n = 0; n < 30; n++) fireEvent.keyDown(surface, { key: "Backspace", repeat: true });
+      act(() => socket.message(JSON.stringify({ type: "recording_input_applied", session_id: "tap-session", input_id: deletion.input_id })));
+      await act(async () => {});
+      expect(socket.sent.length).toBe(startDelete + 1);
+      fireEvent.keyDown(surface, { key: "Backspace", repeat: true });
+      fireEvent.keyUp(surface, { key: "Backspace" });
+      await act(async () => {});
+      expect(socket.sent.length).toBe(startDelete + 2);
+      const repeated = JSON.parse(socket.sent[startDelete + 1]!).input;
+      act(() => socket.message(JSON.stringify({ type: "recording_input_applied", session_id: "tap-session", input_id: repeated.input_id })));
+      await act(async () => {});
+    }
+    fireEvent.click(release);
+    await waitFor(() => expect(FakeWebSocket.created).toHaveLength(3));
+  });
+
   it("takes control through a fresh owner receipt and releases it by rotating to observe", async () => {
     vi.stubGlobal("WebSocket", FakeWebSocket);
     vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 100, height: 100, close() {} })));
@@ -221,6 +300,8 @@ describe("BrowserHubPane", () => {
     await waitFor(() => expect(screen.getByLabelText("Browser transport statistics")).toHaveTextContent(/input to next painted frame .* \(1 samples\)/));
     expect(screen.queryByText(/stream is not ready for input/)).toBeNull();
     expect(surface).toHaveAttribute("aria-disabled", "true");
+    act(() => socket.message(JSON.stringify({ type: "recording_input_rejected", session_id: "bas-session-17", code: "TAB_INPUT_UNAVAILABLE", input_id: sentInput.input.input_id })));
+    await screen.findByText(/Check the shared tab before trying again/);
     act(() => socket.message(JSON.stringify({ type: "recording_input_rejected", session_id: "bas-session-17", code: "INPUT_SOURCE_CHANGED" })));
     await screen.findByText(/active browser tab changed/);
     act(()=>{socket.close();});
@@ -257,6 +338,37 @@ describe("BrowserHubPane", () => {
     act(() => returned.binaryMessage(frame.buffer));
     await waitFor(() => expect(returnRun).toHaveBeenCalledTimes(2));
     expect(reconnected.readyState).toBe(FakeWebSocket.CLOSED);
+  });
+
+  it("requires manual retry after a silent stream and stops the deadline after paint", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", FakeWebSocket);
+    const drawImage = vi.fn();
+    const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D);
+    vi.stubGlobal("createImageBitmap", async () => ({ width: 800, height: 600, close() {} }));
+    try {
+      const session = { sessionId: "silent", mode: "managed" as const, state: "viewer" as const, controller: false,
+        association: { source: "agent-run" as const, verified: true }, capabilities: { observe: true, frames: true } };
+      render(<BrowserHubPane session={session} />);
+      const first = FakeWebSocket.created[0]!;
+      act(() => first.open());
+      expect(screen.getByText(/Waiting for the first browser frame/)).toBeVisible();
+      act(() => vi.advanceTimersByTime(30_000));
+      expect(first.readyState).toBe(FakeWebSocket.CLOSED);
+      expect(FakeWebSocket.created).toHaveLength(1);
+      expect(screen.getByRole("alert")).toHaveTextContent(/15 seconds/);
+      first.binaryMessage(frameFor(session.sessionId));
+      fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+      const second = FakeWebSocket.created[1]!;
+      await act(async () => { second.open(); second.binaryMessage(frameFor(session.sessionId)); });
+      act(() => vi.advanceTimersByTime(30_000));
+      expect(drawImage).toHaveBeenCalledOnce();
+      expect(second.readyState).toBe(FakeWebSocket.OPEN);
+      expect(screen.queryByText(/Waiting for the first browser frame/)).toBeNull();
+    } finally {
+      context.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it("reconnects through the owner with a fresh server-side receipt exchange", async()=>{
@@ -298,6 +410,11 @@ describe("BrowserHubPane", () => {
     const socket=FakeWebSocket.created[0]!;
     act(()=>{socket.open(); socket.message(JSON.stringify({type:"browser_stream_error"}));});
     await waitFor(()=>expect(onRevalidateOwner).toHaveBeenCalledWith("owner-refused"));
+    act(() => {
+      socket.dispatchEvent(new Event("error"));
+      socket.dispatchEvent(new CloseEvent("close", { code: 1006 }));
+    });
+    expect(onRevalidateOwner).toHaveBeenCalledOnce();
     expect(screen.queryByRole("button",{name:"Reconnect"})).not.toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(/refused or lost/i);
   });
@@ -358,4 +475,47 @@ describe("BrowserHubPane", () => {
     }
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
+});
+
+it.each(["navigate", "go-back", "go-forward", "reload", "changed-page"])("takes control before shared tab %s and binds it to the displayed source", async operation => {
+  vi.stubGlobal("WebSocket", FakeWebSocket);
+  vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 100, height: 100, close() {} })));
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage() {} } as unknown as CanvasRenderingContext2D);
+  render(<BrowserHubPane session={{ sessionId: "shared", mode: "user-attached", state: "viewer", controller: false,
+    association: { source: "agent-run", verified: true }, capabilities: { observe: true, control: true, frames: true } }} />);
+  const source = "b".repeat(32);
+  const paint = async (index: number) => {
+    await waitFor(() => expect(FakeWebSocket.created).toHaveLength(index + 1));
+    const socket = FakeWebSocket.created[index]!;
+    act(() => {
+      socket.open();
+      socket.binaryMessage(frameFor("shared", { viewport_width: 100, viewport_height: operation === "navigate" ? 50 : 100, input_source: index && operation === "changed-page" ? "c".repeat(32) : source, page_origin: "https://example.com" }));
+    });
+    return socket;
+  };
+  const viewer = await paint(0);
+  const field = await screen.findByDisplayValue("https://example.com");
+  expect(field).not.toHaveAttribute("readonly");
+  if (operation === "navigate" || operation === "changed-page") {
+    fireEvent.change(field, { target: { value: "other.example/path" } });
+    expect(screen.getByText(/Keep sharing across sites/)).toBeVisible();
+    fireEvent.submit(field.closest("form")!);
+  } else {
+    const buttons = field.closest("form")!.querySelectorAll("nav button");
+    fireEvent.click(buttons[["go-back", "go-forward", "reload"].indexOf(operation)]!);
+  }
+  expect(viewer.sent.some(packet => packet.includes("recording_input"))).toBe(false);
+  const socket = await paint(1);
+  if (operation === "changed-page") {
+    expect(await screen.findByText(/The tab changed/)).toBeVisible();
+    expect(field).toHaveValue("other.example/path");
+    expect(socket.sent.some(packet => packet.includes("recording_input"))).toBe(false);
+    return;
+  }
+  await waitFor(() => expect(socket.sent).toHaveLength(3));
+  const { input } = JSON.parse(socket.sent[2]!);
+  const action = operation === "navigate" ? { type: "navigate", url: "https://other.example/path" } : { type: "history", operation };
+  expect(input).toEqual({ ...action, expected_input_source: source, input_id: expect.any(String) });
+  act(() => socket.message(JSON.stringify({ type: "recording_input_rejected", session_id: "shared", input_id: input.input_id, code: "TAB_INPUT_UNAVAILABLE" })));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/couldn’t confirm/);
 });

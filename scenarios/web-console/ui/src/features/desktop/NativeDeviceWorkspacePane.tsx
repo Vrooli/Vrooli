@@ -1,3 +1,4 @@
+import { useSurfaceZoom } from "./useSurfaceZoom";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, House, Loader2, Smartphone, Tv } from "lucide-react";
@@ -140,6 +141,7 @@ export function NativeDeviceWorkspacePane({
     else queued.current ??= { send: () => { void dispatchInput(input); }, at: performance.now() };
   };
 
+  const zoom = useSurfaceZoom(status ? undefined : target.id, () => { down.current = undefined; });
   const sendTVKey = (kind: DeviceControllerAction, physical = false) => {
     if (canSendRemote) {
       if (physical) {
@@ -153,11 +155,12 @@ export function NativeDeviceWorkspacePane({
       {controller && onRelease && <div className="flex shrink-0 justify-end px-2 py-1">
         <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={onRelease}>{t(strings.nativeDeviceWorkspace.releaseControl)}</Button>
       </div>}
-      <div data-preview-status={status ? true : undefined} className={`wc-device-screen relative grid min-h-0 flex-1 place-items-center overflow-hidden [container-type:size] ${status ? "bg-wc-surface-base" : "bg-black"}`}>
+      <div {...zoom.handlers} data-preview-status={status ? true : undefined} className={`wc-device-screen relative grid min-h-0 flex-1 place-items-center overflow-hidden [container-type:size] ${status ? "bg-wc-surface-base" : "bg-black"}`}>
         <canvas ref={canvasRef} aria-label={t(strings.nativeDeviceWorkspace.liveFrame)} hidden={Boolean(status)}
           role={canActivate ? "button" : undefined} tabIndex={canActivate ? 0 : undefined}
           className={`block h-auto w-full object-contain focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-wc-accent ${canActivate ? "cursor-pointer" : ""}`}
           style={{
+            transform: zoom.transform,
             width: size ? `min(100cqw, ${100 * size.width / size.height}cqh)` : undefined,
             touchAction: canInput || canActivate ? "none" : undefined,
             display: status ? "none" : undefined,
@@ -224,6 +227,7 @@ export function NativeDeviceWorkspacePane({
             </Button>
           )}
         </div>}
+        {zoom.controls}
         {remote && <FloatingTVRemote key={remote.id} targetKey={target.id} profile={remote}
           available={canSendRemote || canActivateRemote} onAction={sendTVKey} />}
       </div>

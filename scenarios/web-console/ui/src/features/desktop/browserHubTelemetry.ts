@@ -5,6 +5,8 @@ export interface BrowserHubTelemetrySnapshot {
   attachToFirstFrameMs?: number;
   inputToPaintedFrameMs?: number;
   inputToPaintedFrameSamples: number;
+  inputToPaintedFrameP95Ms?: number;
+  inputToAckP95Ms?: number;
   frameAgeMs?: number;
   reconnectCount: number;
   reconnectAttempts: number;
@@ -14,8 +16,24 @@ export interface BrowserHubTelemetrySnapshot {
 
 type PendingInput = { sentAt: number; appliedAt?: number };
 
+// Keep recent delays visible even after an isolated fast response.
+class LatencyWindow {
+  private values: number[] = [];
+  private cursor = 0;
+  add(ms: number) {
+    this.values[this.cursor] = Math.max(0, Math.round(ms));
+    this.cursor = (this.cursor + 1) % 100;
+  }
+  p95() {
+    if (!this.values.length) return undefined;
+    return [...this.values].sort((a, b) => a - b)[Math.ceil(this.values.length * 0.95) - 1];
+  }
+}
+
 /** In-memory, per-viewer measurements for the same-origin BAS stream. */
 export class BrowserHubTelemetry {
+  private readonly ack = new LatencyWindow();
+  private readonly paint = new LatencyWindow();
   private frames = 0;
   private bytes = 0;
   private inputApplied = 0;
@@ -37,6 +55,8 @@ export class BrowserHubTelemetry {
   }
 
   beginAttach(at: number): void {
+    this.acknowledgedInputs.clear();
+    this.pendingInputs.clear();
     if (this.attachStartedAt === undefined) this.attachStartedAt = at;
   }
 
@@ -71,7 +91,8 @@ export class BrowserHubTelemetry {
     this.inputApplied += 1;
     if (!inputID) return;
     const pending = this.pendingInputs.get(inputID);
-    if (!pending) return;
+    if (!pending || pending.appliedAt !== undefined) return;
+    this.ack.add(at - pending.sentAt);
     pending.appliedAt = at;
     this.acknowledgedInputs.add(inputID);
   }
@@ -92,6 +113,7 @@ export class BrowserHubTelemetry {
       if (pending?.appliedAt !== undefined) {
         // This is send-to-next-painted-frame latency, not proof that a pixel changed.
         this.inputToPaintedFrameMs = Math.max(0, Math.round(at - pending.sentAt));
+        this.paint.add(this.inputToPaintedFrameMs);
         this.inputToPaintedFrameSamples += 1;
         this.pendingInputs.delete(inputID);
       }
@@ -102,6 +124,8 @@ export class BrowserHubTelemetry {
   snapshot(): BrowserHubTelemetrySnapshot {
     return {
       frames: this.frames,
+      inputToAckP95Ms: this.ack.p95(),
+      inputToPaintedFrameP95Ms: this.paint.p95(),
       bytes: this.bytes,
       inputApplied: this.inputApplied,
       attachToFirstFrameMs: this.attachToFirstFrameMs,

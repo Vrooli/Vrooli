@@ -9,11 +9,7 @@ const validModes: ReadonlySet<string> = new Set(["managed", "installed", "user-a
 
 /** The owner must attest to one active attachment before it can appear as a target. */
 export async function discoverRunBrowser(sessionId: string, signal?: AbortSignal): Promise<BrowserPaneSession | undefined> {
-  try {
-    return (await lookupRunBrowser(sessionId, signal)).session;
-  } catch {
-    return;
-  }
+  return (await lookupRunBrowser(sessionId, signal)).session;
 }
 
 async function lookupRunBrowser(sessionId: string, signal?: AbortSignal): Promise<{ session?: BrowserPaneSession; finished?: boolean }> {
@@ -21,17 +17,17 @@ async function lookupRunBrowser(sessionId: string, signal?: AbortSignal): Promis
     method: "POST", headers: { "Content-Type": "application/json" }, signal,
     body: JSON.stringify({ web_console_session_id: sessionId }),
   });
-  if (response.status === 401 || response.status === 403) return {};
   const result = await (await requireSuccessfulResponse(response, "The browser owner could not check this conversation.")).json() as PaneDiscovery;
   if (!Array.isArray(result?.sessions)) throw new Error("The browser owner returned an invalid attachment.");
   if (result.run_finished) return { finished: true };
   if (result.sessions.length !== 1) return {};
   const active = result.sessions[0];
+  const mode = active?.mode === "user_attached" ? "user-attached" : active?.mode;
   if (!active || typeof active.pane_handle !== "string" || !/^[a-f0-9]{48}$/.test(active.pane_handle) ||
-    !validModes.has(active.mode)) return {};
+    !mode || !validModes.has(mode)) return {};
   return { session: {
     sessionId: active.pane_handle,
-    mode: active.mode as BrowserPaneSession["mode"],
+    mode: mode as BrowserPaneSession["mode"],
     state: "viewer",
     controller: false,
     association: { source: "agent-run", verified: true },
@@ -42,13 +38,14 @@ async function lookupRunBrowser(sessionId: string, signal?: AbortSignal): Promis
 interface RunBrowserTargetProps {
   conversationId: string;
   initialSession: BrowserPaneSession;
+  onSessionChange?: (session: BrowserPaneSession) => void;
   onClose: () => void;
   onCloseFailed: () => void;
   onUnavailable: (finished: boolean) => void;
 }
 
 export const RunBrowserTarget = forwardRef<BrowserHubPaneHandle, RunBrowserTargetProps>(function RunBrowserTarget({
-  conversationId, initialSession, onClose, onCloseFailed, onUnavailable,
+  conversationId, initialSession, onSessionChange, onClose, onCloseFailed, onUnavailable,
 }, ref) {
   const [session, setSession] = useState(initialSession);
   const currentSession = useRef(session);
@@ -66,11 +63,12 @@ export const RunBrowserTarget = forwardRef<BrowserHubPaneHandle, RunBrowserTarge
     if (reason === "stream-lost") {
       currentSession.current = next;
       setSession(next);
+      onSessionChange?.(next);
       return true;
     }
     // A refusal after reconnect is authoritative. Avoid spinning on fresh aliases.
     return false;
-  }, [conversationId, onUnavailable]);
+  }, [conversationId, onSessionChange, onUnavailable]);
 
   const returnToRun = async () => {
     const response = await authenticatedRestFetch("/api/v1/browser/pane/return", {
@@ -80,6 +78,6 @@ export const RunBrowserTarget = forwardRef<BrowserHubPaneHandle, RunBrowserTarge
     await requireSuccessfulResponse(response, "Agent Manager has not confirmed return to the run.");
   };
 
-  return <BrowserHubPane ref={ref} session={session} embedded onClose={onClose} onCloseFailed={onCloseFailed}
+  return <BrowserHubPane ref={ref} session={session} embedded fillWorkspace onClose={onClose} onCloseFailed={onCloseFailed}
     onControlReturned={returnToRun} onRevalidateOwner={revalidateOwner} />;
 });

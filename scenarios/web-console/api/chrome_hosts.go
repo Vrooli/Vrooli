@@ -1,0 +1,376 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/authn"
+	"web-console/internal/dbx"
+)
+
+const chromeHostsPath = "/api/v1/browser/hosts"
+const chromeExtensionOrigin = "chrome-extension://offokopcpedbcbhcpgfclbhgnibkjeem"
+
+// Only the extension's receipt digest survives restart. A registration routes
+// requests, never grants browser access. BAS and Agent Manager still issue and
+// consume each one-time code and own the resulting tab lease.
+const chromeHostSchema = `CREATE TABLE IF NOT EXISTS chrome_hosts (
+ id TEXT PRIMARY KEY, owner_key TEXT NOT NULL, digest TEXT UNIQUE NOT NULL,
+ registered_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chrome_hosts_owner ON chrome_hosts(owner_key);`
+
+type chromeRequest struct {
+	panePairResponse
+	RequestID   string `json:"request_id"`
+	Destination string `json:"destination"`
+}
+type chromeOffer struct {
+	owner   string
+	expires time.Time
+}
+type chromeHosts struct {
+	db             dbx.Handle
+	mu             sync.Mutex
+	offers         map[string]chromeOffer
+	listeners      map[string]chan chromeRequest
+	agentListeners map[string]chan chromeRequest
+	ready          map[string]string
+	launching      map[string]bool
+}
+
+func newChromeHosts(db dbx.Handle) *chromeHosts {
+	return &chromeHosts{db: db, offers: map[string]chromeOffer{}, listeners: map[string]chan chromeRequest{}, agentListeners: map[string]chan chromeRequest{}, ready: map[string]string{}, launching: map[string]bool{}}
+}
+func chromeDigest(value string) string {
+	sum := sha256.Sum256([]byte(value))
+	return hex.EncodeToString(sum[:])
+}
+
+func chromeOwner(r *http.Request) string {
+	p, err := authn.RequireIndependentHuman(r.Context())
+	if err != nil || !validPaneHuman(p) || p.OwnerSubject() == "" || r.Header.Get("Sec-Fetch-Site") != "same-origin" {
+		return ""
+	}
+	capability := "web-console:read"
+	if r.Method == http.MethodPost {
+		if !webSocketSameOrigin(r) {
+			return ""
+		}
+		capability = "web-console:write"
+	}
+	if _, err := authn.RequireCapability(r.Context(), capability); err != nil {
+		return ""
+	}
+	return chromeDigest(p.OwnerSubject())
+}
+
+func (h *chromeHosts) offer(r *http.Request, expires time.Time) (string, string) {
+	port, err := strconv.ParseUint(os.Getenv("API_PORT"), 10, 16)
+	if err != nil || port == 0 || !localOperatorTransport(r) {
+		return "", ""
+	}
+	owner := chromeOwner(r)
+	if owner == "" {
+		return "", ""
+	}
+	var key [32]byte
+	if _, err := rand.Read(key[:]); err != nil {
+		return "", ""
+	}
+	code := hex.EncodeToString(key[:])
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	now := time.Now()
+	for k, v := range h.offers {
+		if !v.expires.After(now) {
+			delete(h.offers, k)
+		}
+	}
+	if len(h.offers) >= 128 {
+		return "", ""
+	}
+	h.offers[chromeDigest(code)] = chromeOffer{owner, expires}
+	return code, "http://127.0.0.1:" + strconv.Itoa(int(port))
+}
+
+func (h *chromeHosts) mount(router *mux.Router, resolver *webConsoleBrowserPaneReceiptResolver) {
+	for _, path := range []string{"", "/request", "/forget", "/offer"} {
+		method := http.MethodPost
+		if path == "" {
+			method = http.MethodGet
+		}
+		router.HandleFunc(chromeHostsPath+path, h.console(resolver)).Methods(method)
+	}
+	router.HandleFunc(chromeHostsPath+"/agent", h.agent(resolver)).Methods(http.MethodPost)
+	for _, path := range []string{"/register", "/poll", "/unregister", "/ready"} {
+		router.HandleFunc(chromeHostsPath+path, h.extension).Methods(http.MethodPost)
+	}
+}
+
+func decodeChromeBody(w http.ResponseWriter, r *http.Request, v any) bool {
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	d.DisallowUnknownFields()
+	if d.Decode(v) != nil || d.Decode(new(any)) != io.EOF {
+		w.WriteHeader(http.StatusBadRequest)
+		return false
+	}
+	return true
+}
+
+func (h *chromeHosts) console(resolver *webConsoleBrowserPaneReceiptResolver) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		owner := chromeOwner(r)
+		if owner == "" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if r.Method == http.MethodGet {
+			h.list(w, r, owner)
+			return
+		}
+		// Registration belongs to the host, independent of any agent run or tab.
+		if r.URL.Path == chromeHostsPath+"/offer" {
+			expires := time.Now().Add(5 * time.Minute)
+			code, origin := h.offer(r, expires)
+			if code == "" {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			writeNoStoreJSON(w, http.StatusOK, map[string]any{"registration_code": code, "registration_origin": origin, "expires_at": expires})
+			return
+		}
+		var body struct {
+			Host        string `json:"host_id"`
+			Session     string `json:"web_console_session_id"`
+			Destination string `json:"destination"`
+		}
+		if !decodeChromeBody(w, r, &body) {
+			return
+		}
+		var id string
+		if err := h.db.QueryRowContext(r.Context(), "SELECT id FROM chrome_hosts WHERE id=? AND owner_key=?", body.Host, owner).Scan(&id); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				w.WriteHeader(404)
+			} else {
+				w.WriteHeader(503)
+			}
+			return
+		}
+		if r.URL.Path == chromeHostsPath+"/forget" {
+			h.remove(w, r, id)
+			return
+		}
+		if strings.TrimSpace(body.Session) == "" || (body.Destination != "new-tab" && body.Destination != "existing" && body.Destination != "google-cloud") {
+			w.WriteHeader(400)
+			return
+		}
+		h.mu.Lock()
+		listener := h.listeners[id]
+		h.mu.Unlock()
+		if listener == nil {
+			w.WriteHeader(409)
+			return
+		}
+		grant, ok := resolver.pairForHost(w, r, body.Session)
+		if !ok {
+			return
+		}
+		// Only deliver to the currently listening instance. Forget and disconnect
+		// remove its channel. Never spool pairing material to a database or log.
+		h.mu.Lock()
+		sent := false
+		if ch := h.listeners[id]; ch != nil && grant.ExpiresAt.After(time.Now()) {
+			select {
+			case ch <- chromeRequest{grant, body.Session, body.Destination}:
+				sent = true
+			default:
+			}
+		}
+		h.mu.Unlock()
+		if !sent {
+			w.WriteHeader(409)
+			return
+		}
+		writeNoStoreJSON(w, 200, map[string]time.Time{"expires_at": grant.ExpiresAt})
+	}
+}
+
+func (h *chromeHosts) list(w http.ResponseWriter, r *http.Request, owner string) {
+	rows, err := h.db.QueryContext(r.Context(), "SELECT id FROM chrome_hosts WHERE owner_key=? ORDER BY registered_at DESC,id", owner)
+	if err != nil {
+		w.WriteHeader(503)
+		return
+	}
+	defer rows.Close()
+	hostname, _ := os.Hostname()
+	if hostname == "" {
+		hostname = "Host"
+	}
+	hosts := []map[string]any{}
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) != nil {
+			w.WriteHeader(503)
+			return
+		}
+		h.mu.Lock()
+		online := h.listeners[id] != nil
+		h.mu.Unlock()
+		hosts = append(hosts, map[string]any{"id": id, "label": "Chrome · " + hostname, "online": online})
+	}
+	if rows.Err() != nil {
+		w.WriteHeader(503)
+		return
+	}
+	writeNoStoreJSON(w, 200, map[string]any{"hosts": hosts})
+}
+
+func (h *chromeHosts) remove(w http.ResponseWriter, r *http.Request, id string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if _, err := h.db.ExecContext(r.Context(), "DELETE FROM chrome_hosts WHERE id=?", id); err != nil {
+		w.WriteHeader(503)
+		return
+	}
+	delete(h.ready, id)
+	delete(h.agentListeners, id)
+	if ch := h.listeners[id]; ch != nil {
+		delete(h.listeners, id)
+		close(ch)
+	}
+	w.WriteHeader(204)
+}
+
+// Registration requires a local offer and explicit extension opt-in. A lost response can
+// be retried with the same token, even after a server restart.
+func (h *chromeHosts) activate(ctx context.Context, digest string, register bool) (string, error) {
+	if offer, ok := h.offers[digest]; ok && register {
+		if offer.expires.After(time.Now()) {
+			var key [16]byte
+			if _, err := rand.Read(key[:]); err != nil {
+				return "", err
+			}
+			_, err := h.db.ExecContext(ctx, "INSERT INTO chrome_hosts(id,owner_key,digest,registered_at) VALUES(?,?,?,?)", hex.EncodeToString(key[:]), offer.owner, digest, time.Now().Unix())
+			if err != nil {
+				return "", err
+			}
+		}
+		delete(h.offers, digest)
+	}
+	var id string
+	err := h.db.QueryRowContext(ctx, "SELECT id FROM chrome_hosts WHERE digest=?", digest).Scan(&id)
+	return id, err
+}
+
+func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	peer, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil || !net.ParseIP(peer).IsLoopback() || r.Host != "127.0.0.1:"+os.Getenv("API_PORT") || len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != chromeExtensionOrigin {
+		w.WriteHeader(403)
+		return
+	}
+	for _, header := range []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "CF-Connecting-IP", "Authorization", "Cookie", "X-Vrooli-Test-Mode"} {
+		if len(r.Header.Values(header)) > 0 {
+			w.WriteHeader(403)
+			return
+		}
+	}
+	w.Header().Set("Access-Control-Allow-Origin", chromeExtensionOrigin)
+	var body struct {
+		Token     string `json:"token"`
+		AgentTabs bool   `json:"agent_tabs"`
+		SessionID string `json:"session_id"`
+	}
+	if !decodeChromeBody(w, r, &body) {
+		return
+	}
+	if len(body.Token) != 64 {
+		w.WriteHeader(403)
+		return
+	}
+	h.mu.Lock()
+	digest := chromeDigest(body.Token)
+	if r.URL.Path == chromeHostsPath+"/unregister" {
+		delete(h.offers, digest)
+	}
+	register := r.URL.Path == chromeHostsPath+"/register"
+	id, err := h.activate(r.Context(), digest, register)
+	if err != nil {
+		h.mu.Unlock()
+		if errors.Is(err, sql.ErrNoRows) {
+			w.WriteHeader(403)
+		} else {
+			w.WriteHeader(503)
+		}
+		return
+	}
+	if r.URL.Path == chromeHostsPath+"/unregister" {
+		h.mu.Unlock()
+		h.remove(w, r, id)
+		return
+	}
+	if register {
+		h.mu.Unlock()
+		w.WriteHeader(204)
+		return
+	}
+	if r.URL.Path == chromeHostsPath+"/ready" {
+		defer h.mu.Unlock()
+		if body.SessionID == "" || len(body.SessionID) > 128 {
+			w.WriteHeader(400)
+			return
+		}
+		h.ready[id] = body.SessionID
+		w.WriteHeader(204)
+		return
+	}
+	if h.listeners[id] != nil {
+		h.mu.Unlock()
+		w.WriteHeader(409)
+		return
+	}
+	ch := make(chan chromeRequest)
+	delete(h.ready, id)
+	h.listeners[id] = ch
+	if body.AgentTabs {
+		h.agentListeners[id] = ch
+	}
+	h.mu.Unlock()
+	defer func() {
+		h.mu.Lock()
+		if h.listeners[id] == ch {
+			delete(h.agentListeners, id)
+			delete(h.listeners, id)
+		}
+		h.mu.Unlock()
+	}()
+	timer := time.NewTimer(18 * time.Second)
+	defer timer.Stop()
+	select {
+	case request, ok := <-ch:
+		if !ok {
+			w.WriteHeader(403)
+			return
+		}
+		writeNoStoreJSON(w, 200, request)
+	case <-timer.C:
+		w.WriteHeader(204)
+	case <-r.Context().Done():
+	}
+}

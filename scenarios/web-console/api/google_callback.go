@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 // googleOAuthCallbackProxy completes the owner's Google consent in the browser.
@@ -37,9 +38,10 @@ func (s *Server) googleOAuthCallbackProxy(w http.ResponseWriter, r *http.Request
 		return
 	}
 	hubHeaders(upstreamRequest.Header, r)
-	ctx, cancel := contextWithHubTimeout(r)
-	defer cancel()
-	response, err := hubHTTPClient(http.DefaultClient).Do(upstreamRequest.WithContext(ctx))
+	// Allow the Hub's 20-second token exchange plus identity verification and credential storage.
+	client := hubHTTPClient(http.DefaultClient)
+	client.Timeout = 35 * time.Second
+	response, err := client.Do(upstreamRequest)
 	if err != nil {
 		redirectGoogleOAuth(w, r, "error", "callback_failed", "")
 		return
@@ -54,6 +56,8 @@ func (s *Server) googleOAuthCallbackProxy(w http.ResponseWriter, r *http.Request
 		reason := "callback_failed"
 		if query.Get("error") != "" {
 			reason = "cancelled"
+		} else if response.StatusCode == http.StatusPreconditionRequired {
+			reason = "reauthorization_required"
 		}
 		redirectGoogleOAuth(w, r, "error", reason, "")
 		return

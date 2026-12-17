@@ -11,7 +11,7 @@ export const activeToolbarControlStyle: CSSProperties = {
 interface KeyCapProps {
   label: string;
   children?: ReactNode;
-  onPress?: () => void;
+  onPress?: (repeating?: boolean) => void;
   active?: boolean;
   repeat?: boolean;
   swipeable?: boolean;
@@ -24,7 +24,7 @@ interface KeyCapProps {
 
 /** A touch key that preserves the active input, independent of its transport. */
 export function ToolbarKeyCap({ label, children, onPress, active, repeat, swipeable, inert, tabIndex, testId, className, style }: KeyCapProps) {
-  const handlers = useHoldRepeat({ onFire: () => onPress?.(), deferTouch: swipeable });
+  const handlers = useHoldRepeat({ onFire: (repeating) => onPress?.(repeating), deferTouch: swipeable });
   return (
     <Button
       data-testid={testId}

@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Bell, BellOff, ClipboardCopy, Dot, Gauge, FolderCog, FolderMinus, FolderPlus, MailOpen, Palette, Pencil, Trash2, X } from "lucide-react";
+import { PanelRightOpen, ArrowDown, ArrowUp, Bell, BellOff, ClipboardCopy, Dot, Gauge, FolderCog, FolderMinus, FolderPlus, MailOpen, Palette, Pencil, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ContextMenu, type ContextMenuItem } from "@vrooli/react-component-library/ContextMenu/1";
 import { strings } from "../consts/strings";
@@ -17,6 +17,7 @@ interface TabContextMenuProps {
   isManuallyUnread: boolean;
   /** Toggle the manual unread flag. */
   onToggleManuallyUnread: () => void;
+  onOpenBeside?: () => void;
   onRename: () => void;
   onCustomize: () => void;
   onRemoveFromGroup: () => void;
@@ -48,6 +49,7 @@ export default function TabContextMenu({
   currentGroupId,
   isManuallyUnread,
   onToggleManuallyUnread,
+  onOpenBeside,
   onRename,
   onCustomize,
   onRemoveFromGroup,
@@ -62,6 +64,13 @@ export default function TabContextMenu({
   const { t } = useTranslation();
   const sessionNotifications = useSessionNotificationMute(sessionId);
   const items: ContextMenuItem[] = [
+    ...(onOpenBeside ? [{
+      id: "open-beside",
+      label: "Open in side pane",
+      icon: <PanelRightOpen className="h-4 w-4 shrink-0" />,
+      testId: "tab-ctx-open-beside",
+      onSelect: onOpenBeside,
+    }] : []),
     {
       id: "rename",
       label: t(strings.tabContextMenu.rename),

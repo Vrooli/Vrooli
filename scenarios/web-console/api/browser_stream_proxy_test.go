@@ -60,6 +60,10 @@ func TestBrowserStreamProxyExchangesReceiptForOwnerCookieAndRelaysFrames(t *test
 		switch r.URL.Path {
 		case "/api/v1/browser/sessions/session-42/stream-cookie":
 			cookieCalls.Add(1)
+			if r.Header.Get("Origin") != "" {
+				http.Error(w, "unexpected browser origin", http.StatusForbidden)
+				return
+			}
 			if r.Method != http.MethodPost {
 				t.Errorf("cookie method=%s", r.Method)
 			}
@@ -177,8 +181,8 @@ func TestBrowserHubProxyMessageAllowlistIsSessionBound(t *testing.T) {
 		t.Fatal("cross-session frame was allowed")
 	}
 	const source = "abcdef1234567890abcdef1234567890"
-	packet := browserFramePacket(t, `{"version":1,"session_id":"s-1","page_id":"private-page","page_title":"Private title","page_url":"https://example.test/private?token=secret","captured_at":"2026-11-19T00:00:00Z","viewport_width":1280,"viewport_height":720,"input_source":"`+source+`"}`, []byte{0xff, 0xd8, 0xff, 0xd9})
-	sanitized, err := sanitizeBrowserBinaryFrame(packet, "s-1")
+	packet := browserFramePacket(t, `{"version":1,"session_id":"s-1","page_origin":"https://example.test","page_id":"private-page","page_title":"Private title","page_url":"https://example.test/private?token=secret","captured_at":"2026-11-19T00:00:00Z","viewport_width":1280,"viewport_height":720,"input_source":"`+source+`"}`, []byte{0xff, 0xd8, 0xff, 0xd9})
+	sanitized, err := sanitizeBrowserBinaryFrame(packet, "s-1", "pane")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,6 +190,18 @@ func TestBrowserHubProxyMessageAllowlistIsSessionBound(t *testing.T) {
 	var safeHeader map[string]any
 	if err := json.Unmarshal(sanitized[4:4+headerSize], &safeHeader); err != nil {
 		t.Fatal(err)
+	}
+	if safeHeader["session_id"] != "pane" || string(sanitized[4+headerSize:]) != "\xff\xd8\xff\xd9" {
+		t.Fatal("pane alias or JPEG changed")
+	}
+	if safeHeader["page_origin"] != "https://example.test" {
+		t.Fatal("missing preview origin")
+	}
+	for _, bad := range []string{"https://example.test/private", "https://example.test?token=x", "https://user@example.test", "file://test"} {
+		packet := browserFramePacket(t, `{"version":1,"session_id":"s-1","page_origin":"`+bad+`"}`, []byte{0xff, 0xd8})
+		if _, err := sanitizeBrowserBinaryFrame(packet, "s-1", "pane"); err == nil {
+			t.Fatal("unsafe origin reached preview")
+		}
 	}
 	if _, exists := safeHeader["page_url"]; exists {
 		t.Fatal("page URL reached the browser frame envelope")
@@ -201,7 +217,7 @@ func TestBrowserHubProxyMessageAllowlistIsSessionBound(t *testing.T) {
 	}
 	for _, raw := range []string{`""`, `"ABCDEF1234567890abcdef1234567890"`, `"a-page-id"`, `42`} {
 		packet := browserFramePacket(t, `{"version":1,"session_id":"s-1","input_source":`+raw+`}`, []byte{0xff, 0xd8})
-		if _, err := sanitizeBrowserBinaryFrame(packet, "s-1"); err == nil {
+		if _, err := sanitizeBrowserBinaryFrame(packet, "s-1", "pane"); err == nil {
 			t.Fatalf("invalid input source allowed: %s", raw)
 		}
 	}
@@ -209,8 +225,11 @@ func TestBrowserHubProxyMessageAllowlistIsSessionBound(t *testing.T) {
 		payload string
 		allow   bool
 	}{
+		{`{"type":"recording_input_rejected","session_id":"s-1","code":"TAB_INPUT_UNAVAILABLE","input_id":"wc-input-3"}`, true},
 		{`{"type":"recording_input_rejected","session_id":"s-1","code":"INPUT_SOURCE_CHANGED","input_id":"wc-input-3"}`, true},
+		{`{"type":"recording_input_rejected","session_id":"s-2","code":"TAB_INPUT_UNAVAILABLE"}`, false},
 		{`{"type":"recording_input_rejected","session_id":"s-2","code":"INPUT_SOURCE_CHANGED"}`, false},
+		{`{"type":"recording_input_rejected","session_id":"s-1","code":"TAB_INPUT_UNAVAILABLE","detail":"private"}`, false},
 		{`{"type":"recording_input_rejected","session_id":"s-1","code":"INPUT_SOURCE_CHANGED","detail":"private"}`, false},
 		{`{"type":"recording_input_rejected","session_id":"s-1","code":"PRIVATE_PROVIDER_ERROR"}`, false},
 	} {
@@ -224,7 +243,7 @@ func TestBrowserHubProxyMessageAllowlistIsSessionBound(t *testing.T) {
 		`{"version":1,"session_id":"s-1","viewport_width":16385,"viewport_height":720}`,
 		`{"version":1,"session_id":"s-1","viewport_width":1280,"viewport_height":720.5}`,
 	} {
-		if _, err := sanitizeBrowserBinaryFrame(browserFramePacket(t, header, []byte{0xff, 0xd8}), "s-1"); err == nil {
+		if _, err := sanitizeBrowserBinaryFrame(browserFramePacket(t, header, []byte{0xff, 0xd8}), "s-1", "pane"); err == nil {
 			t.Fatalf("invalid viewport allowed: %s", header)
 		}
 	}
@@ -316,7 +335,27 @@ func TestBrowserStreamProxyKeepsBASReceiptDenialFailClosed(t *testing.T) {
 	if !strings.Contains(string(payload), "owner_denied") {
 		t.Fatalf("error frame=%s", payload)
 	}
+	if _, _, err := conn.ReadMessage(); !websocket.IsCloseError(err, websocket.ClosePolicyViolation) {
+		t.Fatalf("expected explicit policy close after denial, got %v", err)
+	}
 	if streamDials.Load() != 0 {
 		t.Fatalf("Hub stream opened %d times after BAS denied the receipt", streamDials.Load())
+	}
+}
+
+func BenchmarkBrowserPaneFrame(b *testing.B) {
+	header := []byte(`{"version":1,"session_id":"session","viewport_width":1280,"viewport_height":720,"title":"private","page_url":"https://example.com/this-is-private"}`)
+	packet := make([]byte, 4+len(header)+(256<<10))
+	binary.BigEndian.PutUint32(packet, uint32(len(header)))
+	copy(packet[4:], header)
+	copy(packet[4+len(header):], []byte{0xff, 0xd8})
+	alias := strings.Repeat("a", 48)
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		binary.BigEndian.PutUint32(packet, uint32(len(header)))
+		copy(packet[4:], header)
+		if _, err := sanitizeBrowserBinaryFrame(packet, "session", alias); err != nil {
+			b.Fatal(err)
+		}
 	}
 }

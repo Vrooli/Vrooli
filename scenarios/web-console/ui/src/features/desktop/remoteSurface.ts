@@ -52,6 +52,8 @@ export interface SurfaceFrameEnvelope {
 }
 
 export type BrowserSurfaceInput =
+  | { type: "history"; operation: import("./ManagedBrowserNavigation").BrowserHistoryOperation }
+  | { type: "navigate"; url: string }
   | { type: "pointer"; phase: "move" | "down" | "up" | "click"; button: "left" | "middle" | "right"; x: number; y: number; modifiers?: string[] }
   | { type: "wheel"; x: number; y: number; deltaX: number; deltaY: number }
   | { type: "key"; phase: "down" | "up"; key: string; modifiers: string[] }
@@ -96,6 +98,8 @@ export class OrderedLeaseInput {
   /** Keep slow owner transports from turning pointer motion into unbounded memory. */
   constructor(private readonly maxPending = 64) {}
 
+  get busy(): boolean { return this.pending > 0; }
+
   updateLease(lease?: ControllerLease): void {
     const next = lease?.controller && lease.id && lease.epoch > 0n
       ? `${lease.id}:${lease.epoch}`
@@ -138,4 +142,8 @@ export function boundedRemoteTextInput(text: string): string {
     throw new Error("Browser text input exceeds the 4 KiB remote-surface limit.");
   }
   return text;
+}
+
+export function isRepeatableBrowserKey(key: string): boolean {
+  return ["Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key);
 }

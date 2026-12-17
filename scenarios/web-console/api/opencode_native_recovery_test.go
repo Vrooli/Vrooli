@@ -143,8 +143,11 @@ func nativeOpenCodeRecovery(t *testing.T, interact func(*testing.T, *exec.Cmd, s
 		}
 		cmd.Dir = work
 		if major == 2 {
-			if modelConfig != `{"model":"fixture/local"}` {
-				t.Fatalf("missing interactive model: %q", modelConfig)
+			var modelDoc struct {
+				Model string `json:"model"`
+			}
+			if err := json.Unmarshal([]byte(modelConfig), &modelDoc); err != nil || modelDoc.Model != "fixture/local" {
+				t.Fatalf("missing interactive model: %q %v", modelConfig, err)
 			}
 			cmd.Env = append(cmd.Env, "OPENCODE_CONFIG_CONTENT="+modelConfig)
 		}

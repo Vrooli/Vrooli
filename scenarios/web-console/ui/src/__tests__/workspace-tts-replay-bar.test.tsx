@@ -177,7 +177,6 @@ vi.mock("../components/MobileToolbar", () => ({
   }),
 }));
 vi.mock("../components/AiInput", () => ({ default: vi.fn(() => null) }));
-vi.mock("../components/FloatingToolbar", () => ({ default: vi.fn(() => null) }));
 vi.mock("../components/ErrorBanner", () => ({ default: vi.fn(() => null) }));
 vi.mock("../components/AiSuggestBar", () => ({ default: vi.fn(() => null) }));
 

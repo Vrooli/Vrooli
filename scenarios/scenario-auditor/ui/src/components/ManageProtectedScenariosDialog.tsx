@@ -1,3 +1,6 @@
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 import { Scenario } from '@/types/api'
 import { Shield, X, Lock, Unlock, Search } from 'lucide-react'
 import { useState, useMemo, useEffect } from 'react'
@@ -91,7 +94,7 @@ export default function ManageProtectedScenariosDialog({
 
         <div className="relative transform overflow-hidden rounded-lg bg-white px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
           <div className="absolute right-0 top-0 hidden pr-4 pt-4 sm:block">
-            <button
+            <RclButton
               type="button"
               className="rounded-md bg-white text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
               onClick={onClose}
@@ -99,7 +102,7 @@ export default function ManageProtectedScenariosDialog({
             >
               <span className="sr-only">Close</span>
               <X className="h-6 w-6" />
-            </button>
+            </RclButton>
           </div>
 
           <div className="sm:flex sm:items-start">
@@ -122,7 +125,7 @@ export default function ManageProtectedScenariosDialog({
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <Search className="h-4 w-4 text-gray-400" />
               </div>
-              <input
+              <RclInput
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -137,7 +140,7 @@ export default function ManageProtectedScenariosDialog({
                 <span className="text-sm text-gray-600">
                   {selectedScenarios.size} of {scenarios.length} scenarios protected
                 </span>
-                <button
+                <RclButton
                   type="button"
                   onClick={handleSelectAll}
                   className="text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline"
@@ -145,7 +148,7 @@ export default function ManageProtectedScenariosDialog({
                   {selectedScenarios.size === filteredScenarios.length && filteredScenarios.length > 0
                     ? 'Deselect All Filtered'
                     : 'Select All Filtered'}
-                </button>
+                </RclButton>
               </div>
             )}
 
@@ -168,8 +171,7 @@ export default function ManageProtectedScenariosDialog({
                         onClick={() => handleToggleScenario(scenario.name)}
                       >
                         <div className="flex items-center gap-3">
-                          <input
-                            type="checkbox"
+                          <RclCheckbox
                             checked={isProtected}
                             onChange={() => handleToggleScenario(scenario.name)}
                             onClick={(e) => e.stopPropagation()}
@@ -207,22 +209,22 @@ export default function ManageProtectedScenariosDialog({
 
           {/* Action Buttons */}
           <div className="mt-5 sm:mt-6 sm:flex sm:flex-row-reverse gap-3">
-            <button
+            <RclButton
               type="button"
               onClick={handleSave}
               disabled={isSaving}
               className="inline-flex w-full justify-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50 disabled:cursor-not-allowed sm:w-auto"
             >
               {isSaving ? 'Saving...' : 'Save'}
-            </button>
-            <button
+            </RclButton>
+            <RclButton
               type="button"
               onClick={onClose}
               disabled={isSaving}
               className="mt-3 inline-flex w-full justify-center rounded-md bg-white px-4 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 disabled:opacity-50 sm:mt-0 sm:w-auto"
             >
               Cancel
-            </button>
+            </RclButton>
           </div>
         </div>
       </div>

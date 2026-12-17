@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 
 interface UseHoldRepeatOptions {
-  onFire: () => void;
+  onFire: (repeating?: boolean) => void;
   /** ms before auto-repeat begins after the initial press. */
   initialDelayMs?: number;
   /** ms between repeats once repeating. */
@@ -72,7 +72,7 @@ export function useHoldRepeat({
         const firstTouchPress = pendingTouch.current !== null;
         pendingTouch.current = null;
         repeatTimerRef.current = setInterval(() => {
-          onFireRef.current();
+          onFireRef.current(true);
         }, repeatIntervalMs);
         if (firstTouchPress) onFireRef.current();
       }, initialDelayMs);

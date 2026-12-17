@@ -473,3 +473,17 @@ describe("voice capture lifecycle server-final wedge", () => {
     expect(getActiveMicLeases()).toHaveLength(1);
   });
 });
+
+it("does not preconnect a microphone forbidden by the embedding policy", async () => {
+  const policy = vi.fn(() => false);
+  const original = Object.getOwnPropertyDescriptor(document, "featurePolicy");
+  Object.defineProperty(document, "featurePolicy", { configurable: true, value: { allowsFeature: policy } });
+  try {
+    const { probeWhisperHealth } = await import("../../audio-integration/hooks/useScenarioVoiceInput");
+    await expect(probeWhisperHealth()).resolves.toMatchObject({ whisperHealthy: false, streamingAvailable: false });
+    expect(policy).toHaveBeenCalledWith("microphone");
+  } finally {
+    if (original) Object.defineProperty(document, "featurePolicy", original);
+    else Reflect.deleteProperty(document, "featurePolicy");
+  }
+});

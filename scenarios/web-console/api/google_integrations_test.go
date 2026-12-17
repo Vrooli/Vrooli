@@ -152,6 +152,10 @@ func TestGoogleOAuthCallbackProxyRedirectsBackToConsole(t *testing.T) {
 	seen := make(chan observation, 4)
 	hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen <- observation{uri: r.URL.RequestURI(), header: r.Header.Get("Cf-Access-Jwt-Assertion")}
+		if r.URL.Query().Get("code") == "offline" {
+			http.Error(w, "private detail", http.StatusPreconditionRequired)
+			return
+		}
 		if r.URL.Query().Get("error") != "" {
 			http.Error(w, "Google authorization was canceled", http.StatusBadRequest)
 			return
@@ -176,6 +180,14 @@ func TestGoogleOAuthCallbackProxyRedirectsBackToConsole(t *testing.T) {
 		t.Fatalf("upstream=%+v", got)
 	}
 
+	offline := httptest.NewRequest(http.MethodGet, googleCallbackPath+"?state=state-value&code=offline", nil)
+	offline.Header.Set("Cf-Access-Jwt-Assertion", "signed-owner")
+	retry := httptest.NewRecorder()
+	server.googleOAuthCallbackProxy(retry, offline)
+	if retry.Header().Get("Location") != "/?google_oauth=error&reason=reauthorization_required" || retry.Body.Len() != 0 {
+		t.Fatalf("retry response %v", retry)
+	}
+	<-seen
 	cancelRequest := httptest.NewRequest(http.MethodGet, "/api/v1/integrations/google/oauth/callback?state=state-value&error=access_denied", nil)
 	cancelRequest.Header.Set("Cf-Access-Jwt-Assertion", "signed-owner")
 	cancelResponse := httptest.NewRecorder()

@@ -47,8 +47,7 @@ import { useAgentUsage } from "./launcher/useAgentUsage";
 import { useBillingAccount } from "./launcher/useBillingAccount";
 import { useEffectiveShortcuts } from "./launcher/useEffectiveShortcuts";
 import { declaredWindowsFor, useHarnesses } from "./launcher/useHarnesses";
-import { readStoredChoice, writeStoredChoice, roleChoiceKey, choiceBlocked, hasOwnerEnforcedLimit, modelLabel, usageModelChoice, useModelPolicy } from "./launcher/useModelPolicy";
-import { RouteKind } from "@vrooli/proto-types/web-console/v1/modelselection/model_selection_pb";
+import { readStoredChoice, writeStoredChoice, roleChoiceKey, choiceBlocked, modelLabel, usageModelChoice, useModelPolicy } from "./launcher/useModelPolicy";
 import UsageModeSheet from "./launcher/UsageModeSheet";
 import ErrorBanner from "./ErrorBanner";
 import { useUsageMode } from "./launcher/useUsageMode";
@@ -360,7 +359,7 @@ export default function TerminalLauncher({
     reopen: onResumeAccount, restore: restoreModel, reload: model.reload,
   });
   const routeChanged = accountReturn.recovering || model.needsReview(effectiveChoice);
-  const modelBlocked = routeChanged || !model.literal && Boolean(effectiveChoice && choiceBlocked(effectiveChoice, model.stale));
+  const modelBlocked = routeChanged || !model.literal && Boolean(effectiveChoice && choiceBlocked(effectiveChoice));
   const effectiveModelName = effectiveChoice?.displayName ?? modeModel;
   const tuning = model.tuning(model.literal ? undefined : effectiveChoice);
   const appliedLimit = tuning.contextLimit;
@@ -381,7 +380,7 @@ export default function TerminalLauncher({
     if (invalidStepLimit) return t("launcher.invalidStepLimit", "Enter a whole number between 1 and 2,147,483,647 for the step limit.");
     if (model.loading) return t(strings.terminalLauncher.launchModelLoading);
     if (model.usesVrooliCredits && billing.blocked) return t(strings.terminalLauncher.launchBillingBlocked);
-    if (effectiveChoice && (effectiveChoice.routeKind === RouteKind.UNSPECIFIED || (effectiveChoice.metered && !hasOwnerEnforcedLimit(effectiveChoice)))) return t(strings.terminalLauncher.routeLimitMissingBlocksMetered);
+    if (effectiveChoice && choiceBlocked(effectiveChoice)) return t(strings.terminalLauncher.routeLimitMissingBlocksMetered);
     if (routeChanged) return t("launcher.reviewModel", "Your model or source changed. Choose a model before starting.");
     if (modelBlocked) return t(strings.terminalLauncher.launchModelBlocked);
     return undefined;
@@ -443,13 +442,17 @@ export default function TerminalLauncher({
     // replacement on the launch, or the server would compose the paused default
     // from the policy and defeat the block.
     const replacement = model.explicitChoice || modeModel ? undefined : model.fallbackChoice;
-    const chosenModel = model.failed ? undefined : paid ? paid.model : fullPower ? saveAgent?.usualModel : model.explicitChoice?.model ?? replacement?.model;
+    // Name the resolved default explicitly too: a bare runner command can pick
+    // a different local model from its own config than the one shown here.
+    const selectedWithoutMode = modeModel ? undefined : model.selectedChoice;
+    const chosenModel = model.failed ? undefined : paid ? paid.model : fullPower ? saveAgent?.usualModel : model.explicitChoice?.model ?? selectedWithoutMode?.model ?? replacement?.model;
+    const chosenProvider = paid ? paid.source : tuning.effort ? effectiveChoice?.source : fullPower ? modeChoice?.source : model.explicitChoice?.source ?? selectedWithoutMode?.source ?? replacement?.source;
     const hasSettings = !model.literal && (chosenModel !== undefined || tuning.effort || appliedLimit !== null || stepLimit !== undefined);
     onLaunch(buildLaunchOptions(selectedCard.command, hasSettings ? {
       agent_id: selectedCard.agentID,
       model: tuning.effort ? effectiveChoice?.model : chosenModel,
       reasoning_effort: tuning.effort || undefined,
-      provider: paid ? paid.source : tuning.effort ? effectiveChoice?.source : fullPower ? modeChoice?.source : model.explicitChoice?.source ?? replacement?.source,
+      provider: chosenProvider,
       max_credits: model.usesVrooliCredits ? billing.maxCredits : undefined,
       context_limit_tokens: appliedLimit ?? undefined,
       step_limit: stepLimit,
@@ -680,7 +683,7 @@ export default function TerminalLauncher({
         </div>
       </ResponsiveDialog>
       {picking && <ModelPicker restored={restored} key={JSON.stringify([selected.id, selectedAgentId, selectedCard?.command])} startWithSources={panel === "sources"} onOpenAccount={openAccount} tuning={model.tuning} setTuning={model.setTuning} open={!settingsOpen} onClose={closePicker} loading={model.loading} unavailable={!browse} onRetry={model.reload} returnFocusRef={panel === "sources" ? sourceButton : modelButton}
-        choices={model.choices} selected={effectiveChoice ?? model.defaultChoice} stale={model.stale}
+        choices={model.choices} selected={effectiveChoice ?? model.defaultChoice}
         onSelect={choice => {
           model.choose(roleChoiceKey(choice));
           closePicker();

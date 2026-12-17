@@ -103,7 +103,8 @@ export function DesktopPane({
   const displaySize = display?.width && display.height ? { width: display.width, height: display.height } : undefined;
   const stats = session?.transportStats;
   const blocked = state === "blocked" || state === "offline" || state === "revoked";
-  const readyToOpen = state === "ready" && !session;
+  const needsConsent = readiness?.state === 4 && readiness.reasonCode === "wayland_portal_consent_required";
+  const readyToOpen = (state === "ready" || needsConsent) && !session;
   const hasViewer = Boolean((session || fullscreen && operation) && (!blocked || !session));
   const connected = state === "viewer" || state === "controller";
   const ownerPaused = connected && Boolean(session?.previewPaused || ownerPreviewPrivacy === "paused");
@@ -394,7 +395,8 @@ export function DesktopPane({
             <Button type="button" variant="secondary" onClick={() => setManualPrivacy(false)}>Show preview</Button>}
         </div>}
       </RemoteSurfaceViewport> : readyToOpen ? <div className="desktop-control-entry">
-        <p>{display?.name || "A desktop display is ready."}</p>
+        <p>{needsConsent ? "Opening a desktop may ask someone on that computer to approve sharing." :
+          display?.name || "A desktop display is ready."}</p>
         <div className="desktop-control-actions">
           <Button type="button" onClick={onOpen} disabled={Boolean(operation) || !onOpen}>Open with control</Button>
           <Button type="button" variant="secondary" onClick={onOpenViewer} disabled={Boolean(operation) || !onOpenViewer}>View only</Button>

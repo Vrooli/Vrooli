@@ -54,7 +54,7 @@ export type PlusButtonBehavior = "launcher" | "new-terminal";
 /** Sidebar ordering: "manual" honors backend sort_order (drag-reorderable);
  *  the rest are view-only sorts that never write sort_order. */
 export type SidebarSortMode = "manual" | "name" | "activity" | "unread";
-export type SidebarView = "list" | "archive";
+export type SidebarView = "list" | "archive" | "settings" | "attention";
 
 /** Which origin bucket the sidebar tab strip currently shows. Mirrors the
  *  session-origin buckets (see workspaceNavigation.originBucket): a session with

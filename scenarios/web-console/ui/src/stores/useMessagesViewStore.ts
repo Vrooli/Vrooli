@@ -47,6 +47,8 @@ interface MessagesViewState {
   readers: Record<string, OpenReader>;
   attentionTarget: AttentionTarget | null;
   attentionReturns: Record<string, MessagesPosition>;
+  /** A request to open the message export selection flow for one session. */
+  exportSelectionRequest: { sessionId: string; id: number } | null;
 }
 
 interface MessagesViewActions {
@@ -58,6 +60,9 @@ interface MessagesViewActions {
   setAttentionTarget: (target: AttentionTarget | null) => void;
   /** Opens (or moves) a session's reader; null closes it. */
   setReader: (sessionId: string, reader: OpenReader | null) => void;
+  /** Opens the message export selection flow the next time the session's messages are visible. */
+  requestExportSelection: (sessionId: string) => void;
+  consumeExportSelectionRequest: (id: number) => void;
   /** Drops everything remembered for a session; called when it is deleted. */
   forget: (sessionId: string) => void;
 }
@@ -86,6 +91,13 @@ export const useMessagesViewStore = create<MessagesViewState & MessagesViewActio
       readers: {},
       attentionTarget: null,
       attentionReturns: {},
+      exportSelectionRequest: null,
+      requestExportSelection: (sessionId) => set((state) => ({
+        exportSelectionRequest: { sessionId, id: (state.exportSelectionRequest?.id ?? 0) + 1 },
+      })),
+      consumeExportSelectionRequest: (id) => set((state) => (
+        state.exportSelectionRequest?.id === id ? { exportSelectionRequest: null } : state
+      )),
       setAttentionReturn: (sessionId, position) => set(state => {
         const attentionReturns = { ...state.attentionReturns };
         if (position) attentionReturns[sessionId] = position;
@@ -123,6 +135,7 @@ export const useMessagesViewStore = create<MessagesViewState & MessagesViewActio
           attentionReturns: Object.fromEntries(Object.entries(state.attentionReturns).filter(([id]) => id !== sessionId)),
           readers: Object.fromEntries(Object.entries(state.readers).filter(([id]) => id !== sessionId)),
           attentionTarget: state.attentionTarget?.sessionId === sessionId ? null : state.attentionTarget,
+          exportSelectionRequest: state.exportSelectionRequest?.sessionId === sessionId ? null : state.exportSelectionRequest,
         }));
       },
     }),

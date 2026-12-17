@@ -96,7 +96,7 @@ export async function extractAPIError(res: Response, fallback: string): Promise<
   const operationId = res.headers.get("X-Web-Console-Operation-ID");
   try {
     const body = (await res.json()) as APIErrorBody;
-    const message = body.error || body.message;
+    const message = body.error || body.message || (body.code ? fallback : undefined);
     if (message) {
       return new APIError(res.status, {
         ...body,

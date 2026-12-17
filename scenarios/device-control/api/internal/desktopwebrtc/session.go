@@ -294,6 +294,13 @@ func (m *Manager) Open(ctx context.Context, req *desktopv1.OpenSessionRequest) (
 	if req == nil || req.GetSurface() == nil || req.GetSurface().GetTarget() == nil || strings.TrimSpace(req.GetSurface().GetTarget().GetResourceId()) == "" || strings.TrimSpace(req.GetDisplayId()) == "" {
 		return nil, ErrInvalidCall
 	}
+	if provider, ok := m.provider.(interface {
+		RequestSharing(context.Context, string) error
+	}); ok {
+		if err := provider.RequestSharing(ctx, req.GetDisplayId()); err != nil {
+			return nil, fmt.Errorf("%w: sharing_request_failed", ErrNotReady)
+		}
+	}
 	ready, err := m.Readiness(ctx, req.GetSurface(), req.GetDisplayId())
 	if err != nil || ready == nil || ready.GetState() != desktopv1.ReadinessState_READINESS_STATE_READY {
 		return nil, fmt.Errorf("%w: %s", ErrNotReady, readinessReason(ready, err))

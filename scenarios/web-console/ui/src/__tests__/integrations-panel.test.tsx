@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "@vrooli/api-base/testing";
+import { callbackURI } from "../components/GoogleAccountSetup";
 import IntegrationsPanel from "../components/IntegrationsPanel";
 import { i18n } from "../i18n";
 import type { CapabilitiesResponse, CapabilityState } from "../api/capabilities";
@@ -168,6 +169,75 @@ beforeEach(async () => {
 });
 
 describe("IntegrationsPanel", () => {
+  it("uses only the secure Console origin or local loopback for the callback", () => {
+    for (const origin of ["https://console.example.org", "http://127.0.0.1:8000", "http://[::1]:9000"]) {
+      expect(callbackURI(origin + "/?code=private#fragment")).toBe(origin + "/api/v1/integrations/google/oauth/callback");
+    }
+    for (const address of ["http://console.example.org", "http://127.example.org", "https://user@example.org", "file:///tmp/index.html"]) {
+      expect(callbackURI(address)).toBe("");
+    }
+  });
+
+  it("offers the discovered HTTPS owner console after a local Google identity failure", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.fetchScenarioLink.mockResolvedValue("https://console.example.test/?ignored=value");
+    mocks.listGoogleAuthorizationCandidates.mockResolvedValue({ candidates: [] });
+    mocks.getGoogleClientProfile.mockRejectedValueOnce(new APIError(403, { error: "denied" }));
+    renderWithProviders(<IntegrationsPanel open />);
+    fireEvent.click(await screen.findByRole("button", { name: "Connect Gmail" }));
+    expect(await screen.findByRole("link", { name: /Connect Gmail · console.example.test/ }))
+      .toHaveAttribute("href", "https://console.example.test/settings/integrations?setup=gmail");
+  });
+
+  it("recovers a failed profile lookup before accepting credentials for a changed origin", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getGoogleClientProfile.mockRejectedValueOnce(new APIError(503, { error: "unavailable" }))
+      .mockResolvedValue({
+        id: "default", kind: "web", client_id: "fixture", secret_configured: true,
+        redirect_uri: "https://old.example.org/api/v1/integrations/google/oauth/callback",
+      });
+    mocks.listGoogleAuthorizationCandidates.mockResolvedValue({ candidates: [] });
+    renderWithProviders(<IntegrationsPanel open />);
+    fireEvent.click(await screen.findByRole("button", { name: "Connect Gmail" }));
+    const retry = await screen.findByRole("button", { name: "Retry setup" });
+    expect(screen.queryByTestId("google-client-secret")).toBeNull();
+    fireEvent.click(retry);
+    expect(await screen.findByText(/saved app uses another address/)).toBeVisible();
+    expect(screen.getByTestId("google-callback-uri")).toHaveTextContent(callbackURI());
+    expect(screen.queryByRole("button", { name: "Continue to Google" })).toBeNull();
+  });
+
+  it("offers read-only consent again when Google did not grant ongoing access", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getGoogleClientProfile.mockResolvedValue({
+      id: "default", kind: "web", client_id: "fixture", redirect_uri: callbackURI(), secret_configured: true,
+    });
+    mocks.listGoogleAuthorizationCandidates.mockResolvedValue({ candidates: [] });
+    mocks.startGoogleAuthorization.mockResolvedValue({ authorization_url: "https://accounts.google.com/unexpected" });
+    window.history.replaceState({}, "", "/?google_oauth=error&reason=reauthorization_required");
+    renderWithProviders(<IntegrationsPanel open />);
+    expect(await screen.findByText(/Google did not grant ongoing access/)).toBeVisible();
+    fireEvent.click(await screen.findByRole("button", { name: "Continue to Google" }));
+    await waitFor(() => expect(mocks.startGoogleAuthorization).toHaveBeenCalledWith({
+      profile_id: "default", request_send_access: false, request_modify_access: false, reauthorize: true,
+    }));
+    expect(await screen.findByText(/unexpected Google authorization link/)).toBeVisible();
+  });
+
+  it("copies Gmail guidance and offers manual selection if clipboard access fails", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("Denied"));
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    renderWithProviders(<IntegrationsPanel open />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Copy agent prompt" }));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("Never ask me to paste secrets"));
+    expect(writeText.mock.calls[0]?.[0]).toContain(callbackURI());
+    expect(writeText.mock.calls[0]?.[0]).toContain("https://console.cloud.google.com/auth/clients");
+    fireEvent.click(await screen.findByRole("button", { name: "Prompt copied" }));
+    expect(await screen.findByRole("textbox", { name: "Copy agent prompt" })).toHaveValue(writeText.mock.calls[0]?.[0]);
+  });
+
   it("saves a Google OAuth app in the browser and starts Google consent with the selected scopes", async () => {
     mocks.fetchCapabilities.mockResolvedValue(catalogue);
     mocks.getGoogleClientProfile.mockRejectedValue(new APIError(404, { error: "profile unavailable", code: "not_found", category: "validation" }));

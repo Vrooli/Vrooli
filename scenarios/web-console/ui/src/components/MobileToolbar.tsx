@@ -109,6 +109,8 @@ export interface MobileToolbarHandle {
   /** Focus the command textarea. Used after mic permission is granted so the
    *  user lands in a useful input target instead of nowhere. */
   focusInput: () => void;
+  voiceEditor: () => HTMLTextAreaElement | null;
+  sendVoiceMessage: (settled?: (ok: boolean) => void, selected?: HTMLTextAreaElement) => void;
   /** Clear the command textarea and its draft persistence. */
   clearInput: () => void;
 }
@@ -356,17 +358,6 @@ export default forwardRef<MobileToolbarHandle, MobileToolbarProps>(function Mobi
     });
   }, [draft, resizeTextarea]);
 
-  useImperativeHandle(ref, () => ({
-    appendText: (text: string) => {
-      draft.appendAtCaret(text);
-    },
-    focusInput: () => {
-      textareaRef.current?.focus();
-    },
-    clearInput: () => {
-      draft.reset();
-    },
-  }), [draft]);
   const [sendStatus, setSendStatus] = useState<SendStatus>("idle");
   const [snippetPickerOpen, setSnippetPickerOpen] = useState(false);
   /** Draft snapshot taken at submit time; restored on ack failure. */
@@ -440,7 +431,7 @@ export default forwardRef<MobileToolbarHandle, MobileToolbarProps>(function Mobi
   // This device's sends, for the History control (localStorage, never synced).
   const { entries: historyEntries, push: pushHistory, clear: clearHistory } = useCommandHistory();
 
-  const sendDraft = useCallback((pressEnter: boolean, resendText?: string) => {
+  const sendDraft = useCallback((pressEnter: boolean, resendText?: string, settled?: (ok: boolean) => void) => {
     // When the text box is exactly empty (length 0, NOT whitespace-only),
     // act as an Enter key press. This lets mobile users tap Send twice to
     // type a command and then confirm it with Enter — a very common pattern
@@ -496,19 +487,28 @@ export default forwardRef<MobileToolbarHandle, MobileToolbarProps>(function Mobi
       // "disposed" means the pane has torn down. In either case the
       // draft should stay visible and no status change is needed.
       pendingSendRef.current = null;
+      settled?.(false);
       return;
     }
 
     // "Send and press Enter", the explicit long-press gesture: Enter follows
     // the text on the same ordered lane. A plain Send never presses Enter.
-    if (pressEnter) onInput(ENTER_KEY.input, "typing");
+    const enter = pressEnter && (!settled || result.status === "sent") ? onInput(ENTER_KEY.input, "typing") : undefined;
+    if (settled && enter?.status !== "sent") {
+      pendingSendRef.current = null;
+      showStatus("failed");
+      settled(false);
+      return;
+    }
 
     if (result.status === "queued") {
+      pendingSendRef.current = null;
       // The input was not sent immediately. Reason tells us why:
       //   - "not-ready"  — session_ready hasn't arrived; flushes later.
       //   - "ws-closed"  — socket is reconnecting; flushes on next open.
       //   - "paused"     — an explicit higher-level pause held it back.
       // Preserve the draft (user sees the pending-input pill).
+      settled?.(false);
       showStatus("queued");
       onFocusTerminal?.();
       return;
@@ -523,7 +523,7 @@ export default forwardRef<MobileToolbarHandle, MobileToolbarProps>(function Mobi
 
     const finalizeSuccess = () => {
       pendingSendRef.current = null;
-      if (fromDraft) draft.reset(sentFrom);
+      if (fromDraft && (draft.getSessionId() !== sentFrom || draft.getValue() === draftText)) draft.reset(sentFrom);
       showStatus("sent");
       // Messages shows the send until the harness records it, and this device
       // keeps it in history. A modifier combo is a keystroke, not a message.
@@ -546,7 +546,8 @@ export default forwardRef<MobileToolbarHandle, MobileToolbarProps>(function Mobi
 
     if (awaitOffset) {
       settlementUnsubRef.current?.();
-      settlementUnsubRef.current = awaitOffset(result.offset, (ok) => {
+      settlementUnsubRef.current = awaitOffset(settled && enter?.status === "sent" ? enter.offset : result.offset, (ok) => {
+        settled?.(ok);
         settlementUnsubRef.current = null;
         if (ok) finalizeSuccess();
         else finalizeFailure();
@@ -557,10 +558,38 @@ export default forwardRef<MobileToolbarHandle, MobileToolbarProps>(function Mobi
       finalizeSuccess();
     }
 
-    // After submitting a command, focus the terminal so the user can
-    // immediately see and interact with the output.
-    onFocusTerminal?.();
+    // The Portal editor session is revoked on blur. Preserve it across
+    // acknowledged Messages sends, even if the terminal focus is deferred.
+    if (!settled) onFocusTerminal?.();
   }, [onInput, draft, showStatus, onFocusTerminal, clearModifiers, awaitOffset, pushHistory]);
+
+  useImperativeHandle(ref, () => ({
+    appendText: (text: string) => {
+      draft.appendAtCaret(text);
+    },
+    focusInput: () => {
+      textareaRef.current?.focus();
+    },
+    voiceEditor: () => textareaRef.current,
+    sendVoiceMessage: (settled, selected) => {
+      const field = textareaRef.current;
+      const mods = useWorkspaceStore.getState().modifiers;
+      const voiceSelected = settled && selected && selected === field &&
+        selected.dataset.portalVoice === "selected" && document.activeElement === document.body;
+      if (!field || (!voiceSelected && field !== document.activeElement) || field.readOnly || viewMode !== "messages"
+        || !activeSessionId || draft.getSessionId() !== activeSessionId || !draft.getValue().trim()
+        || hasStagedSend || sendStatus === "sending" || pendingSendRef.current || pendingInputEntries.length
+        || mods.ctrl || mods.alt || mods.shift || (settled && !awaitOffset)) {
+        settled?.(false);
+        return;
+      }
+      sendDraft(true, undefined, settled);
+      if (!voiceSelected) field.focus();
+    },
+    clearInput: () => {
+      draft.reset();
+    },
+  }), [draft, viewMode, activeSessionId, hasStagedSend, sendStatus, pendingInputEntries, sendDraft, awaitOffset]);
 
   const submitCommand = useCallback(() => { sendDraft(false); }, [sendDraft]);
 

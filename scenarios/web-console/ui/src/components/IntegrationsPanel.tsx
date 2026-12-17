@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useActionQuery, useActionMutation } from "../lib/actionQueries";
 import { ExternalLink } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { copyText } from "../lib/clipboard";
 import type { TFunction } from "i18next";
 import { useCapabilities } from "../hooks/useCapabilities";
 import { strings } from "../consts/strings";
@@ -28,7 +29,7 @@ import { getAccessToken } from "../lib/auth";
 import { PrivateBrowserLaunch } from "../features/desktop/PrivateBrowserLaunch";
 import KeyControls from "./KeyControls";
 import PublicMCPChecks from "./PublicMCPChecks";
-import GoogleAccountSetup, { readGoogleOAuthReturn, stripGoogleOAuthReturn } from "./GoogleAccountSetup";
+import GoogleAccountSetup, { callbackURI, readGoogleOAuthReturn, stripGoogleOAuthReturn } from "./GoogleAccountSetup";
 import OptionalDependencies from "./OptionalDependencies";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
@@ -383,8 +384,8 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
   const queryClient = useQueryClient();
   const [pendingId, setPendingId] = useState<string>();
   const [outcome, setOutcome] = useState<ActionOutcome>();
-  const [oauthReturn] = useState<GoogleAccountReturn | undefined>(() => readGoogleOAuthReturn());
-  const [googleSetupOpen, setGoogleSetupOpen] = useState(Boolean(oauthReturn));
+  const [oauthReturn, setOAuthReturn] = useState<GoogleAccountReturn | undefined>(() => readGoogleOAuthReturn());
+  const [googleSetupOpen, setGoogleSetupOpen] = useState(() => Boolean(oauthReturn) || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("setup") === "gmail"));
   useEffect(() => {
     if (oauthReturn) stripGoogleOAuthReturn();
   }, [oauthReturn]);
@@ -435,6 +436,7 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
               <Button type="button" size="sm" onClick={() => { setGoogleSetupOpen(true); }}>
                 {t(P.googleSetup.connectGoogle)}
               </Button>
+              <GoogleSetupPrompt />
               <span className="text-xs text-wc-text-muted">Gmail · Google OAuth</span>
             </div>
             {open && !connections.isError && keyConnectors.length > 0 && (
@@ -470,7 +472,7 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
     <div data-testid="integrations-panel">
       <PrivateBrowserLaunch open={open} />
       {googleSetupOpen ? (
-        <GoogleAccountSetup onClose={() => { setGoogleSetupOpen(false); }} oauthReturn={oauthReturn} />
+        <GoogleAccountSetup onClose={() => { setGoogleSetupOpen(false); setOAuthReturn(undefined); }} oauthReturn={oauthReturn} />
       ) : <>
         <IntegrationsOverview
           header={header}
@@ -501,5 +503,33 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
         </div>
       </>}
     </div>
+  );
+}
+
+function GoogleSetupPrompt() {
+  const { t } = useTranslation();
+  const [status, setStatus] = useState<"idle" | "copied" | "manual">("idle");
+  const prompt = [
+    t(P.googleSetup.setupPrompt),
+    t(P.googleSetup.clientGuide),
+    "https://console.cloud.google.com/apis/library/gmail.googleapis.com",
+    "https://console.cloud.google.com/auth/clients",
+    callbackURI() || t(P.googleSetup.invalidOrigin),
+  ].join("\n");
+
+  async function copyPrompt() {
+    setStatus((await copyText(prompt)) ? "copied" : "manual");
+  }
+
+  return (
+    <>
+      <Button type="button" size="sm" variant="secondary" onClick={() => { void copyPrompt(); }}>
+        {t(status === "copied" ? P.googleSetup.promptCopied : P.googleSetup.copyPrompt)}
+      </Button>
+      {status === "manual" && (
+        <textarea readOnly className="w-full text-xs" rows={5} aria-label={t(P.googleSetup.copyPrompt)}
+          value={prompt} onFocus={(event) => event.currentTarget.select()} />
+      )}
+    </>
   );
 }

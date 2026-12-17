@@ -29,7 +29,6 @@ interface ModelPickerProps {
   onClose: () => void;
   choices: readonly RoleModelChoice[];
   selected?: RoleModelChoice;
-  stale: boolean;
   loading: boolean;
   onRetry: () => void;
   unavailable: boolean;
@@ -56,7 +55,7 @@ function choiceMeta(choice: RoleModelChoice, t: TFunction): string {
   ].filter(Boolean).join(" · ");
 }
 
-export default function ModelPicker({ restored, startWithSources = false, onOpenAccount, tuning, setTuning, open, onClose, choices, selected, stale, loading, unavailable, onRetry, onSelect, returnFocusRef }: ModelPickerProps) {
+export default function ModelPicker({ restored, startWithSources = false, onOpenAccount, tuning, setTuning, open, onClose, choices, selected, loading, unavailable, onRetry, onSelect, returnFocusRef }: ModelPickerProps) {
   const { t, i18n } = useTranslation();
   const [drafts, setDrafts] = useState<Record<string, Tuning>>(() =>
     restored?.tuning ? { [restored.choice]: restored.tuning } : {});
@@ -91,7 +90,7 @@ export default function ModelPicker({ restored, startWithSources = false, onOpen
         ].filter((value): value is string => Boolean(value)).some((value) => value.toLocaleLowerCase().includes(term));
       })
       .map((choice) => {
-        const blocked = choiceBlocked(choice, stale);
+        const blocked = choiceBlocked(choice);
         return {
           id: roleChoiceKey(choice),
           title: choice.displayName,
@@ -103,7 +102,7 @@ export default function ModelPicker({ restored, startWithSources = false, onOpen
           blocked,
         };
       });
-  }, [choices, sources, i18n.resolvedLanguage, query, sourceFilter, stale, t]);
+  }, [choices, sources, i18n.resolvedLanguage, query, sourceFilter, t]);
 
   if (!open) return null;
 

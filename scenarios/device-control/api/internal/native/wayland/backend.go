@@ -73,8 +73,11 @@ type Backend struct {
 	sessionCheckFn func(context.Context) error
 	login          *SessionProbe
 	loginID        string
+	restore        *RestoreGrant
 	openRemoteFn   func(context.Context, dbus.ObjectPath) (*os.File, error)
 }
+
+func PortalDisplayID(compositor string) string { return "wayland-" + compositor + "-portal" }
 
 func New(ctx context.Context, compositor string) (*Backend, error) {
 	compositor = strings.ToLower(strings.TrimSpace(compositor))
@@ -102,7 +105,7 @@ func New(ctx context.Context, compositor string) (*Backend, error) {
 		conn.Close()
 		return nil, ErrUnavailable
 	}
-	return &Backend{conn: conn, busID: busID, compositor: compositor, displayID: "wayland-" + compositor + "-portal", heldKeys: make(map[int32]bool), heldButtons: make(map[uint32]bool)}, nil
+	return &Backend{conn: conn, busID: busID, compositor: compositor, displayID: PortalDisplayID(compositor), heldKeys: make(map[int32]bool), heldButtons: make(map[uint32]bool)}, nil
 }
 
 // NewForSession binds a helper to the exact login in its private bootstrap.
@@ -423,6 +426,21 @@ func (b *Backend) screenshot(ctx context.Context) ([]byte, error) {
 	return data, nil
 }
 
+// RestoreGrant is held in memory by one serialized companion for one login.
+// Helpers and other callers retain the default one-session behavior.
+type RestoreGrant struct{ token string }
+
+func NewForSharing(ctx context.Context, compositor string, grant *RestoreGrant) (*Backend, error) {
+	b, err := New(ctx, compositor)
+	if err != nil {
+		return nil, err
+	}
+	if b.portalUint(ctx, "org.freedesktop.portal.RemoteDesktop", "version") >= 2 {
+		b.restore = grant
+	}
+	return b, nil
+}
+
 func (b *Backend) ensureRemoteDesktop(ctx context.Context) (err error) {
 	if b.started {
 		return nil
@@ -451,19 +469,30 @@ func (b *Backend) ensureRemoteDesktop(ctx context.Context) (err error) {
 			err = errors.Join(err, b.closeSession(cleanup, path))
 		}
 	}()
-	if _, err = b.portalRequest(ctx, "org.freedesktop.portal.RemoteDesktop", "SelectDevices", path, map[string]dbus.Variant{"types": dbus.MakeVariant(deviceKeyboard | devicePointer)}); err != nil {
+	options := map[string]dbus.Variant{"types": dbus.MakeVariant(deviceKeyboard | devicePointer)}
+	if b.restore != nil {
+		options["persist_mode"] = dbus.MakeVariant(uint32(1))
+		if b.restore.token != "" {
+			options["restore_token"] = dbus.MakeVariant(b.restore.token)
+			b.restore.token = ""
+		}
+	}
+	if _, err = b.portalRequest(ctx, "org.freedesktop.portal.RemoteDesktop", "SelectDevices", path, options); err != nil {
 		return err
 	}
 	// Select monitor sources on the same RemoteDesktop session before Start.
 	// RemoteDesktop.Start then returns the stream list, which is the only safe
 	// coordinate space for absolute pointer notifications.
-	if _, err = b.portalRequest(ctx, "org.freedesktop.portal.ScreenCast", "SelectSources", path, screenSourceOptions(b.availableCursorModes(ctx))); err != nil {
+	if _, err = b.portalRequest(ctx, "org.freedesktop.portal.ScreenCast", "SelectSources", path, screenSourceOptions(b.portalUint(ctx, "org.freedesktop.portal.ScreenCast", "AvailableCursorModes"))); err != nil {
 		return err
 	}
 	b.screenSession = path
 	started, err := b.portalRequest(ctx, "org.freedesktop.portal.RemoteDesktop", "Start", path, "", map[string]dbus.Variant{})
 	if err != nil {
 		return err
+	}
+	if b.restore != nil {
+		b.restore.token, _ = started["restore_token"].Value().(string)
 	}
 	// An absolute pointer requires a ScreenCast stream. The portal may omit it
 	// for keyboard-only grants; refusing in that case prevents a wrong-target
@@ -476,14 +505,14 @@ func (b *Backend) ensureRemoteDesktop(ctx context.Context) (err error) {
 	return nil
 }
 
-func (b *Backend) availableCursorModes(ctx context.Context) uint32 {
+func (b *Backend) portalUint(ctx context.Context, iface, property string) uint32 {
 	if b.conn == nil {
 		return 0
 	}
 	bounded, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	var value dbus.Variant
-	if err := b.conn.Object(portalName, portalPath).CallWithContext(bounded, "org.freedesktop.DBus.Properties.Get", 0, "org.freedesktop.portal.ScreenCast", "AvailableCursorModes").Store(&value); err != nil {
+	if err := b.conn.Object(portalName, portalPath).CallWithContext(bounded, "org.freedesktop.DBus.Properties.Get", 0, iface, property).Store(&value); err != nil {
 		return 0
 	}
 	modes, _ := value.Value().(uint32)
@@ -527,6 +556,9 @@ func extractStream(v dbus.Variant) (uint32, uint64, int32, int32, bool) {
 	}
 	// The D-Bus decoder represents structs as []interface{} even inside
 	// arrays; Store converts that wire representation to the typed tuple.
+	if v.Value() == nil {
+		return 0, 0, 0, 0, false
+	}
 	if err := dbus.Store([]any{v.Value()}, &streams); err != nil || len(streams) != 1 {
 		return 0, 0, 0, 0, false
 	}
