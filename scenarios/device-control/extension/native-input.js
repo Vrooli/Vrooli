@@ -1,0 +1,159 @@
+// The page receives the target and viewport only. Text travels directly from
+// this worker to Chrome. Neither a selector nor an event can supply a CDP verb.
+const allowedKeys = new Map([
+  ['Backspace', 8], ['Tab', 9], ['Enter', 13], ['Escape', 27],
+  ['ArrowLeft', 37], ['ArrowUp', 38], ['ArrowRight', 39], ['ArrowDown', 40],
+]);
+
+// The viewer draws over its own frame. No cursor, script, style or timer is
+// injected into the site for presentation, even for a hidden Chrome tab.
+function contact(kind, result) {
+  const x = Math.floor(result.x), y = Math.floor(result.y);
+  const { width, height } = result;
+  if (![x, y, width, height].every(Number.isInteger) || x < 0 || y < 0 ||
+      x >= width || y >= height || width > 65536 || height > 65536) return { kind };
+  return { kind, at: { x, y }, size: { width, height } };
+}
+
+function controlAllowed(lease) {
+  return leaseIsLive(lease) && lease.socket?.readyState === WebSocket.OPEN &&
+    lease.profile.control === true && lease.profile.effect !== 'observe' && lease.role !== 'observe';
+}
+
+const targetActions = new Set(['click', 'type', 'focus', 'hover']);
+
+function validateInput(action, frame) {
+  const { type, selector, value, x = 0, y = 0, delta_x: dx = 0, delta_y: dy = 0 } = action;
+  if (action.ref !== undefined) {
+    if (!targetActions.has(type) || selector !== undefined || typeof action.ref !== 'string' ||
+        !/^e[0-9]{1,90}$/.test(action.ref)) return 'reference_invalid';
+  } else if (targetActions.has(type)) {
+    if (typeof selector !== 'string' || !selector || selector.length > 2048 ||
+        selector.trim().startsWith('@bas-')) return 'selector_invalid';
+  } else if (type !== 'scroll' || action.url || action.viewport_width || action.viewport_height) {
+    if (!frame || action.url !== frame.url || action.viewport_width !== frame.width ||
+        action.viewport_height !== frame.height || !Number.isInteger(x) || !Number.isInteger(y) ||
+        x < 0 || y < 0 || x >= frame.width || y >= frame.height) return 'invalid_preview_input';
+  }
+  if (type === 'scroll' && (![x, y, dx, dy].every(n => Number.isInteger(n) && Math.abs(n) <= 10000) ||
+      x < 0 || y < 0 || (!dx && !dy))) return 'scroll_invalid';
+  if (type === 'press_key' && !allowedKeys.has(value)) return 'invalid_preview_input';
+  if (type === 'type' || type === 'insert_text') {
+    if (type === 'type' && action.clear_first === true && (value === '' || value === undefined)) return;
+    if (typeof value !== 'string' || !value || value.length > 4096 || new TextEncoder().encode(value).length > 4096) return 'invalid_preview_input';
+  }
+}
+
+// No clicks, keystrokes or text are replayed after a timeout. A dispatch that
+// times out has an unknown effect. End the lease instead of guessing.
+async function nativeInput(lease, tab, action, present) {
+  const { type, x = 0, y = 0 } = action;
+  const { ref } = action;
+  const selector = targetActions.has(type) ? action.selector : undefined;
+  const frame = targetActions.has(type) || (type === 'scroll' && !action.url) ? undefined : lease.previewFrame;
+  const invalid = validateInput(action, frame);
+  if (invalid) return invalid;
+  const socket = lease.socket;
+  const epoch = lease.epoch;
+  const snapshot = ref ? lease.controls : undefined;
+  const fresh = () => snapshot && lease.controls === snapshot && snapshot.epoch === epoch &&
+    snapshot.url === tab.url && snapshot.refs.has(ref) && Date.now() < snapshot.expires;
+  if (ref && !fresh()) return 'reference_stale';
+  const current = () => (!ref || fresh()) && controlAllowed(lease) && lease.socket === socket && lease.epoch === epoch &&
+    (!frame || (frame === lease.previewFrame && tab.url === frame.url));
+  if (!current()) return 'control_disabled';
+  const target = await tabDeadline(attachDebugger(lease), 1500);
+  if (!target || !current()) return 'input_unavailable';
+  const documentId = snapshot?.documentId || frame?.documentId;
+  const document = { tabId: tab.id, ...(documentId && { documentIds: [documentId] }) };
+  const inspect = confirm => tabDeadline(chrome.scripting.executeScript({
+    target: document, func: inspectInput,
+    args: [{ type, selector, ref, x, y, url: tab.url, frame, policy: fieldPolicy, confirm, clearFirst: action.clear_first !== false }],
+  }), 1000);
+  if (ref) {
+    // A human may have begun entering a password or an account secret since
+    // the observation. Use the same guard as protected screenshots and text.
+    const [check] = await tabDeadline(chrome.scripting.executeScript({
+      target: document, func: inspectPage, args: [tab.url, fieldPolicy],
+    }), 1000);
+    if (!current() || check?.frameId !== 0 || check.documentId !== documentId ||
+        !check.result || check.result.private) return 'private_content';
+  }
+  const [probe] = await inspect(false);
+  const result = probe?.result;
+  if (!current() || !result || !probe.documentId || (documentId && documentId !== probe.documentId)) return 'input_unavailable';
+  if (result.destination && !allowedDestination(lease, result.destination)) return 'url_scope';
+  if (type === 'focus') {
+    if (!result.focused) return 'input_unavailable';
+    present?.(contact('focus', result));
+    return null;
+  }
+  // A focus change can synchronously replace a field or schedule navigation.
+  // Recheck the worker's authority and the exact node before sending input.
+  const unchanged = async () => {
+    const activeTab = await sharedTab(lease);
+    if (!current() || !activeTab || activeTab.url !== tab.url) return false;
+    const [verified] = await inspect(true);
+    const match = verified?.result;
+    return current() && verified?.frameId === 0 && verified.documentId === probe.documentId && match &&
+      match.editable === result.editable && match.x === result.x && match.y === result.y &&
+      match.destination === result.destination;
+  };
+  const hiddenHover = type === 'hover' && result.hidden && lease.background;
+  if (ref && !hiddenHover && !await unchanged()) return 'reference_stale';
+  const dispatch = async (method, params) => {
+    if (!current()) throw new Error('Control ended.');
+    await tabDeadline(chrome.debugger.sendCommand(target, method, params), 1000);
+  };
+  const clear = type === 'type' && action.clear_first === true && !action.value;
+  if (clear && !result.editable) return 'input_unavailable';
+  if ((type === 'type' && !clear) || type === 'insert_text') {
+    if (!result.editable) return 'input_unavailable';
+    await dispatch('Input.insertText', { text: action.value });
+  } else if (type === 'press_key' || clear) {
+    const key = clear ? 'Backspace' : action.value;
+    const event = { key, code: key, windowsVirtualKeyCode: allowedKeys.get(key) };
+    const down = key === 'Enter' ? { type: 'keyDown', text: '\r' } : { type: 'rawKeyDown' };
+    await dispatch('Input.dispatchKeyEvent', { ...event, ...down });
+    await dispatch('Input.dispatchKeyEvent', { ...event, type: 'keyUp' });
+  } else {
+    if (!Number.isFinite(result.x) || !Number.isFinite(result.y)) return 'input_unavailable';
+    const point = { x: result.x, y: result.y };
+    if (type === 'hover') {
+      // Hidden tabs do not receive Chrome's mouseMoved acknowledgement.
+      // Enable focus inside just this page during hover, without activating
+      // the tab or changing windows. Drop the lease on failed restoration.
+      const attachment = lease.debuggerReady;
+      try {
+        if (hiddenHover) {
+          await dispatch('Emulation.setFocusEmulationEnabled', { enabled: true });
+          if (!await unchanged()) return 'reference_stale';
+        }
+        await dispatch('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point, button: 'none', buttons: 0 });
+      } finally {
+        if (hiddenHover && lease.debuggerReady === attachment) {
+          try {
+            await tabDeadline(chrome.debugger.sendCommand(target, 'Emulation.setFocusEmulationEnabled', { enabled: false }), 1000);
+          } catch {
+            await revokeLease(lease);
+          }
+        }
+      }
+    } else if (type === 'scroll') {
+      await dispatch('Input.dispatchMouseEvent', { type: 'mouseWheel', ...point, deltaX: action.delta_x ?? 0, deltaY: action.delta_y ?? 0 });
+    } else {
+      const mouse = { ...point, button: 'left', clickCount: 1 };
+      await dispatch('Input.dispatchMouseEvent', { ...mouse, type: 'mousePressed', buttons: 1 });
+      await dispatch('Input.dispatchMouseEvent', { ...mouse, type: 'mouseReleased', buttons: 0 });
+    }
+  }
+  if (present && current()) {
+    // Enter text once. Splitting a field value to animate it would produce
+    // additional input events on the site and expose the typing length.
+    if (type === 'type') present({ kind: 'typing' });
+    if (type === 'click') present(contact('click', result));
+    if (type === 'hover') present(contact('move', result));
+    if (type === 'scroll') present(contact('scroll', result));
+  }
+  return null;
+}

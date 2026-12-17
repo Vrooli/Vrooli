@@ -16,7 +16,7 @@ import {
   AlertCircle,
   X,
 } from "lucide-react";
-import { Popover, PopoverTrigger, PopoverContent } from "../ui/popover";
+import { Popover, PopoverTrigger, PopoverContent } from "@vrooli/react-component-library/Popover/1";
 import { useSessionStore } from "../../store/sessionStore";
 import { executeSessionControl, type ControlResult } from "../../lib/api/sessions";
 
@@ -126,7 +126,7 @@ export function SessionControlsMenu() {
 
   return (
     <Popover>
-      <PopoverTrigger>
+      <PopoverTrigger asChild>
         <button
           type="button"
           className="flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium text-blue-300 border border-blue-800/50 hover:bg-blue-950/30 hover:text-blue-200 transition"
@@ -135,7 +135,7 @@ export function SessionControlsMenu() {
           Controls
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" side="bottom" className="max-h-[70vh] overflow-y-auto">
+      <PopoverContent placement="bottom-end" className="max-h-[70vh] overflow-y-auto">
         {error && (
           <div className="flex items-center gap-2 px-3 py-1.5 bg-red-950/40 border-b border-red-800/40">
             <AlertCircle className="h-3 w-3 text-red-400 shrink-0" />

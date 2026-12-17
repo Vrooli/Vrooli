@@ -17,8 +17,8 @@ import (
 	"vrooli-bridge/agent/internal/platform"
 )
 
-// commandRunner is the exec seam the OS managers drive their native tool through
-// (systemctl / launchctl / sc.exe). Production runs os/exec; tests substitute a fake that
+// commandRunner is the exec seam the systemd/launchd managers drive their native
+// tool through (Windows uses shared platform-go Task Scheduler APIs). Production runs os/exec; tests substitute a fake that
 // records argv and returns canned output, so the exact command sequence — and
 // the idempotent re-install path — is unit-testable without touching the host's
 // service manager.
@@ -116,14 +116,11 @@ func (m systemdManager) Install(ctx context.Context, d Definition) (InstallResul
 	if err != nil {
 		return InstallResult{}, err
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil { // #nosec G301 -- native service managers require a traversable unit directory.
-		return InstallResult{}, fmt.Errorf("create systemd user unit dir %q: %w", dir, err)
-	}
 	unitName := m.unitName(d)
 	unitPath := filepath.Join(dir, unitName)
 	// Rewrite the whole unit every time (never append) so the on-disk unit always
 	// reflects the current Definition and the write itself is replay-safe.
-	if err := os.WriteFile(unitPath, []byte(unit), 0o644); err != nil { // #nosec G306 -- unit files contain no secrets and must be readable by the supervisor.
+	if err := platformgo.WriteFileAtomic(unitPath, []byte(unit), 0o644); err != nil { // #nosec G306 -- unit files contain no secrets and must be readable by the supervisor.
 		return InstallResult{}, fmt.Errorf("write systemd user unit %q: %w", unitPath, err)
 	}
 	if _, err := m.runner.run(ctx, systemdArgs(d, "daemon-reload")...); err != nil {
@@ -140,11 +137,12 @@ func (m systemdManager) Install(ctx context.Context, d Definition) (InstallResul
 		return InstallResult{}, err
 	}
 	return InstallResult{
-		Kind:     platform.ServiceManagerSystemd,
-		UnitName: unitName,
-		UnitPath: unitPath,
-		Enabled:  true,
-		Running:  true,
+		Kind:       platform.ServiceManagerSystemd,
+		UnitName:   unitName,
+		UnitPath:   unitPath,
+		Configured: true,
+		Enabled:    true,
+		Running:    true,
 	}, nil
 }
 
@@ -349,11 +347,8 @@ func (m launchdManager) Install(ctx context.Context, d Definition) (InstallResul
 		if dirErr != nil {
 			return InstallResult{}, dirErr
 		}
-		if err := os.MkdirAll(dir, 0o755); err != nil { // #nosec G301 -- LaunchAgents must be searchable by launchd.
-			return InstallResult{}, fmt.Errorf("create LaunchAgents dir %q: %w", dir, err)
-		}
 		plistPath = filepath.Join(dir, LaunchdLabel(d.Name)+".plist")
-		if err := os.WriteFile(plistPath, []byte(plist), 0o644); err != nil { // #nosec G306 -- plist contains no secrets and launchd reads it as the supervisor.
+		if err := platformgo.WriteFileAtomic(plistPath, []byte(plist), 0o644); err != nil { // #nosec G306 -- plist contains no secrets and launchd reads it as the supervisor.
 			return InstallResult{}, fmt.Errorf("write launchd plist %q: %w", plistPath, err)
 		}
 	}
@@ -404,11 +399,12 @@ func (m launchdManager) Install(ctx context.Context, d Definition) (InstallResul
 		return InstallResult{}, err
 	}
 	return InstallResult{
-		Kind:     platform.ServiceManagerLaunchd,
-		UnitName: LaunchdLabel(d.Name),
-		UnitPath: plistPath,
-		Enabled:  true,
-		Running:  true,
+		Kind:       platform.ServiceManagerLaunchd,
+		UnitName:   LaunchdLabel(d.Name),
+		UnitPath:   plistPath,
+		Configured: true,
+		Enabled:    true,
+		Running:    true,
 	}, nil
 }
 
@@ -531,26 +527,76 @@ func launchctlStateDetail(out string) string {
 }
 
 // ---------------------------------------------------------------------------
-// Windows Service Control Manager
+// Windows Task Scheduler
 // ---------------------------------------------------------------------------
 
-// windowsManager drives the Windows Service Control Manager through sc.exe.
-// The command runner is injected for tests so command construction and state
-// parsing are covered on non-Windows hosts without pretending to have native
-// Windows evidence. The installed agent is responsible for entering the SCM
-// service dispatcher when it is launched by the service manager.
-type windowsManager struct{ runner commandRunner }
+// windowsNativeServiceOps is the shared platform-go native-service seam. Tests
+// inject a fake to assert the exact options passed to Task Scheduler without
+// pretending to be a Windows host.
+type windowsNativeServiceOps interface {
+	Install(platformgo.NativeServiceOptions) (platformgo.NativeServiceResult, error)
+	Uninstall(platformgo.NativeServiceOptions) (platformgo.NativeServiceResult, error)
+	Status(platformgo.NativeServiceOptions) (platformgo.NativeServiceResult, error)
+}
 
-func newWindowsManager() windowsManager { return windowsManager{runner: execRunner{}} }
+type platformWindowsNativeServiceOps struct{}
+
+func (platformWindowsNativeServiceOps) Install(options platformgo.NativeServiceOptions) (platformgo.NativeServiceResult, error) {
+	return platformgo.InstallNativeService(options)
+}
+
+func (platformWindowsNativeServiceOps) Uninstall(options platformgo.NativeServiceOptions) (platformgo.NativeServiceResult, error) {
+	return platformgo.UninstallNativeService(options)
+}
+
+func (platformWindowsNativeServiceOps) Status(options platformgo.NativeServiceOptions) (platformgo.NativeServiceResult, error) {
+	return platformgo.NativeServiceStatus(options)
+}
+
+// windowsManager drives the shared platform-go Task Scheduler definition and
+// installer. A daemon becomes a boot-triggered S4U task running as the
+// configured user without storing a password, which is the Windows analogue of
+// a systemd user unit and keeps the two trust tiers intact.
+type windowsManager struct {
+	ops      windowsNativeServiceOps
+	taskPath func(Definition) (string, error)
+}
+
+func newWindowsManager() windowsManager {
+	return windowsManager{ops: platformWindowsNativeServiceOps{}, taskPath: defaultWindowsTaskDefinitionPath}
+}
+
+func defaultWindowsTaskDefinitionPath(d Definition) (string, error) {
+	base, err := os.UserConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("resolve Windows task definition dir: %w", err)
+	}
+	return filepath.Join(base, "Vrooli", "Bridge", "tasks", d.Name+".xml"), nil
+}
 
 func (windowsManager) Kind() platform.ServiceManagerKind { return platform.ServiceManagerWindows }
 
 func (windowsManager) Render(d Definition) (string, error) {
-	args, err := WindowsServiceCreateArgs(d)
-	if err != nil {
-		return "", err
+	return WindowsTask(d)
+}
+
+func (m windowsManager) options(d Definition, artifact platformgo.RenderedArtifact, taskPath string) platformgo.NativeServiceOptions {
+	return platformgo.NativeServiceOptions{
+		Name:       d.Name,
+		Path:       taskPath,
+		Content:    artifact.Primary().Content,
+		User:       true,
+		Executable: d.ExecPath,
+		Args:       append([]string(nil), d.Args...),
+		Kind:       platformgo.KindDaemon,
 	}
-	return "sc.exe " + strings.Join(args, " "), nil
+}
+
+func (m windowsManager) taskPathFor(d Definition) (string, error) {
+	if m.taskPath != nil {
+		return m.taskPath(d)
+	}
+	return defaultWindowsTaskDefinitionPath(d)
 }
 
 func (m windowsManager) Install(ctx context.Context, d Definition) (InstallResult, error) {
@@ -560,51 +606,37 @@ func (m windowsManager) Install(ctx context.Context, d Definition) (InstallResul
 	if strings.TrimSpace(d.User) == "" {
 		return InstallResult{}, errors.New("windows service user is required")
 	}
-	if m.runner == nil {
-		return InstallResult{}, errors.New("windows service command runner is required")
+	if m.ops == nil {
+		return InstallResult{}, errors.New("windows native service operations are required")
 	}
-	_, installed, err := m.query(ctx, d)
+	artifact, err := d.Artifact("windows")
 	if err != nil {
 		return InstallResult{}, err
 	}
-	if installed {
-		// `sc config` is the convergent path for a re-install: it updates the
-		// executable, arguments, account, and auto-start policy without deleting
-		// a service that may currently own an active node identity.
-		if _, err := m.runner.run(ctx, "sc.exe", "config", d.Name,
-			"binPath=", d.execLine(),
-			"start=", "auto",
-			"DisplayName=", fallback(d.Description, d.Name),
-			"obj=", d.User); err != nil {
-			return InstallResult{}, fmt.Errorf("configure Windows service %q: %w", d.Name, err)
-		}
-	} else {
-		args, err := WindowsServiceCreateArgs(d)
-		if err != nil {
-			return InstallResult{}, err
-		}
-		if _, err := m.runner.run(ctx, append([]string{"sc.exe"}, args...)...); err != nil {
-			return InstallResult{}, fmt.Errorf("create Windows service %q: %w", d.Name, err)
-		}
+	if verdict := platformgo.ValidateArtifact(artifact, systemdScope(d)); verdict.Rejected() {
+		return InstallResult{}, fmt.Errorf("task scheduler rejected the rendered %s task: %s", d.Name, verdict.Output)
 	}
-	if out, err := m.runner.run(ctx, "sc.exe", "start", d.Name); err != nil && !windowsAlreadyRunning(out, err) {
-		return InstallResult{}, fmt.Errorf("start Windows service %q: %w", d.Name, err)
-	}
-	status, err := m.Status(ctx, d)
+	taskPath, err := m.taskPathFor(d)
 	if err != nil {
 		return InstallResult{}, err
 	}
-	if !status.Configured {
-		return InstallResult{}, fmt.Errorf("Windows service %q does not match the requested executable or principal: %s", d.Name, status.Detail)
+	if err := os.MkdirAll(filepath.Dir(taskPath), 0o700); err != nil {
+		return InstallResult{}, fmt.Errorf("create Windows task definition dir: %w", err)
 	}
-	if !status.Running {
-		return InstallResult{}, fmt.Errorf("Windows service %q did not reach running state: %s", d.Name, status.Detail)
+	result, err := m.ops.Install(m.options(d, artifact, taskPath))
+	if err != nil {
+		return InstallResult{}, fmt.Errorf("install Windows task %q: %w", d.Name, err)
+	}
+	if result.State == platformgo.ServiceStateFailed {
+		return InstallResult{}, fmt.Errorf("Windows task %q failed to start: %s", d.Name, result.Evidence.Detail)
 	}
 	return InstallResult{
-		Kind:     platform.ServiceManagerWindows,
-		UnitName: d.Name,
-		Enabled:  status.Enabled,
-		Running:  true,
+		Kind:       platform.ServiceManagerWindows,
+		UnitName:   d.Name,
+		UnitPath:   taskPath,
+		Configured: true,
+		Enabled:    result.Enabled,
+		Running:    result.Running || result.State == platformgo.ServiceStateRunning,
 	}, nil
 }
 
@@ -612,29 +644,42 @@ func (m windowsManager) Status(ctx context.Context, d Definition) (StatusResult,
 	if err := d.validate(); err != nil {
 		return StatusResult{}, err
 	}
-	if m.runner == nil {
-		return StatusResult{}, errors.New("windows service command runner is required")
+	if strings.TrimSpace(d.User) == "" {
+		return StatusResult{}, errors.New("windows service user is required")
 	}
-	query, installed, err := m.query(ctx, d)
+	if m.ops == nil {
+		return StatusResult{}, errors.New("windows native service operations are required")
+	}
+	artifact, err := d.Artifact("windows")
 	if err != nil {
 		return StatusResult{}, err
 	}
-	res := StatusResult{Kind: platform.ServiceManagerWindows, UnitName: d.Name}
-	if !installed {
-		res.Detail = "SERVICE_STATUS=not-installed"
+	taskPath, err := m.taskPathFor(d)
+	if err != nil {
+		return StatusResult{}, err
+	}
+	res := StatusResult{Kind: platform.ServiceManagerWindows, UnitName: d.Name, UnitPath: taskPath}
+	content, readErr := os.ReadFile(taskPath)
+	if readErr != nil {
+		if os.IsNotExist(readErr) {
+			res.Detail = "TASK_DEFINITION=not-installed"
+			return res, nil
+		}
+		return StatusResult{}, fmt.Errorf("read Windows task definition %q: %w", taskPath, readErr)
+	}
+	res.Installed = true
+	res.Configured = strings.TrimSpace(string(content)) == strings.TrimSpace(artifact.Primary().Content)
+	state, statusErr := m.ops.Status(m.options(d, artifact, taskPath))
+	if statusErr != nil {
+		res.Detail = fmt.Sprintf("CONFIGURED=%t; status query failed: %v", res.Configured, statusErr)
 		return res, nil
 	}
-	qc, err := m.runner.run(ctx, "sc.exe", "qc", d.Name)
-	if err != nil {
-		return StatusResult{}, fmt.Errorf("query Windows service configuration %q: %w", d.Name, err)
+	res.Running = state.Running || state.State == platformgo.ServiceStateRunning
+	res.Enabled = state.Enabled
+	res.Detail = fmt.Sprintf("STATE=%s CONFIGURED=%t", state.State, res.Configured)
+	if state.Evidence.Detail != "" {
+		res.Detail += " " + state.Evidence.Detail
 	}
-	running, state := parseSCState(query)
-	res.Installed = true
-	res.Configured = windowsServiceConfigurationMatches(qc, d)
-	res.Running = running
-	res.Enabled = parseSCAutoStart(qc)
-	res.PID = parseSCPID(query)
-	res.Detail = fmt.Sprintf("STATE=%s PID=%d START_TYPE=%s CONFIGURED=%t", state, res.PID, parseSCStartType(qc), res.Configured)
 	if !res.Configured {
 		res.Detail += " CONFIGURATION_MISMATCH"
 	}
@@ -645,144 +690,35 @@ func (m windowsManager) Uninstall(ctx context.Context, d Definition) (UninstallR
 	if err := d.validate(); err != nil {
 		return UninstallResult{}, err
 	}
-	if m.runner == nil {
-		return UninstallResult{}, errors.New("windows service command runner is required")
+	if strings.TrimSpace(d.User) == "" {
+		return UninstallResult{}, errors.New("windows service user is required")
 	}
-	_, installed, err := m.query(ctx, d)
+	if m.ops == nil {
+		return UninstallResult{}, errors.New("windows native service operations are required")
+	}
+	artifact, err := d.Artifact("windows")
 	if err != nil {
 		return UninstallResult{}, err
 	}
-	res := UninstallResult{Kind: platform.ServiceManagerWindows, UnitName: d.Name}
-	if !installed {
-		return res, nil
-	}
-	if out, err := m.runner.run(ctx, "sc.exe", "stop", d.Name); err != nil && !windowsNotActive(out, err) {
-		return UninstallResult{}, fmt.Errorf("stop Windows service %q: %w", d.Name, err)
-	}
-	if out, err := m.runner.run(ctx, "sc.exe", "delete", d.Name); err != nil && !windowsServiceMissing(out, err) {
-		return UninstallResult{}, fmt.Errorf("delete Windows service %q: %w", d.Name, err)
-	}
-	res.Removed = true
-	return res, nil
-}
-
-func (m windowsManager) query(ctx context.Context, d Definition) (string, bool, error) {
-	out, err := m.runner.run(ctx, "sc.exe", "queryex", d.Name)
+	taskPath, err := m.taskPathFor(d)
 	if err != nil {
-		if windowsServiceMissing(out, err) {
-			return "", false, nil
-		}
-		return "", false, fmt.Errorf("query Windows service %q: %w", d.Name, err)
+		return UninstallResult{}, err
 	}
-	return out, true, nil
-}
-
-func windowsServiceMissing(output string, err error) bool {
-	text := strings.ToLower(output + " " + errorText(err))
-	return strings.Contains(text, "1060") || strings.Contains(text, "does not exist") || strings.Contains(text, "not exist")
-}
-
-func windowsAlreadyRunning(output string, err error) bool {
-	text := strings.ToLower(output + " " + errorText(err))
-	return strings.Contains(text, "1056") || strings.Contains(text, "already running")
-}
-
-func windowsNotActive(output string, err error) bool {
-	text := strings.ToLower(output + " " + errorText(err))
-	return strings.Contains(text, "1062") || strings.Contains(text, "not started") || strings.Contains(text, "not active")
-}
-
-func errorText(err error) string {
-	if err == nil {
-		return ""
+	res := UninstallResult{Kind: platform.ServiceManagerWindows, UnitName: d.Name, UnitPath: taskPath}
+	_, readErr := os.Stat(taskPath)
+	_, err = m.ops.Uninstall(m.options(d, artifact, taskPath))
+	if err != nil {
+		return UninstallResult{}, fmt.Errorf("uninstall Windows task %q: %w", d.Name, err)
 	}
-	return err.Error()
-}
-
-func parseSCState(output string) (bool, string) {
-	for _, line := range strings.Split(output, "\n") {
-		if !strings.HasPrefix(strings.TrimSpace(line), "STATE") {
-			continue
-		}
-		_, value, ok := strings.Cut(line, ":")
-		if !ok {
-			continue
-		}
-		fields := strings.Fields(value)
-		if len(fields) == 0 {
-			continue
-		}
-		if len(fields) == 1 {
-			return fields[0] == "4", fields[0]
-		}
-		return fields[0] == "4", strings.Join(fields, " ")
+	if removeErr := os.Remove(taskPath); removeErr == nil {
+		res.Removed = true
+	} else if !os.IsNotExist(removeErr) {
+		return UninstallResult{}, fmt.Errorf("remove Windows task definition %q: %w", taskPath, removeErr)
 	}
-	return false, "UNKNOWN"
-}
-
-func parseSCPID(output string) int { return parseSCIntField(output, "PID") }
-
-func parseSCStartType(output string) string {
-	for _, line := range strings.Split(output, "\n") {
-		if !strings.HasPrefix(strings.TrimSpace(line), "START_TYPE") {
-			continue
-		}
-		_, value, ok := strings.Cut(line, ":")
-		if ok {
-			return strings.TrimSpace(value)
-		}
+	if readErr == nil && !res.Removed {
+		res.Removed = true
 	}
-	return "UNKNOWN"
-}
-
-func parseSCAutoStart(output string) bool {
-	return strings.HasPrefix(strings.TrimSpace(parseSCStartType(output)), "2")
-}
-
-func windowsServiceConfigurationMatches(output string, d Definition) bool {
-	binaryPath := strings.TrimSpace(parseSCStringField(output, "BINARY_PATH_NAME"))
-	serviceUser := strings.TrimSpace(parseSCStringField(output, "SERVICE_START_NAME"))
-	return normalizeSCValue(binaryPath) == normalizeSCValue(d.execLine()) &&
-		normalizeSCValue(serviceUser) == normalizeSCValue(d.User)
-}
-
-func parseSCStringField(output, field string) string {
-	for _, line := range strings.Split(output, "\n") {
-		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, field) {
-			continue
-		}
-		_, value, ok := strings.Cut(line, ":")
-		if ok {
-			return strings.TrimSpace(value)
-		}
-	}
-	return ""
-}
-
-func normalizeSCValue(value string) string {
-	return strings.ToLower(strings.Join(strings.Fields(strings.TrimSpace(value)), " "))
-}
-
-func parseSCIntField(output, field string) int {
-	for _, line := range strings.Split(output, "\n") {
-		if !strings.HasPrefix(strings.TrimSpace(line), field) {
-			continue
-		}
-		_, value, ok := strings.Cut(line, ":")
-		if !ok {
-			continue
-		}
-		fields := strings.Fields(value)
-		if len(fields) == 0 {
-			continue
-		}
-		n, err := strconv.Atoi(fields[0])
-		if err == nil {
-			return n
-		}
-	}
-	return 0
+	return res, nil
 }
 
 // unsupportedManager is returned for a GOOS with no native service manager; the

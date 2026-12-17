@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
-	strategyregistry "device-control/strategy/registry"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 type volumeCastFixture struct {
@@ -444,7 +444,7 @@ func TestExecuteVolumeOwnsLeaseSelectsRemoteAndReturnsHonestVerification(t *test
 	if len(svc.ListLiveSessions()) != 0 {
 		t.Fatal("semantic operation leaked its internal lease")
 	}
-	audits := svc.Audit()
+	audits := auditRecords(t, svc)
 	if len(audits) != 1 || audits[0].OperationID != "op-fixed" || audits[0].Verb != "semantic-volume" {
 		t.Fatalf("missing operation audit: %#v", audits)
 	}
@@ -465,8 +465,8 @@ func TestExecuteVolumeRetriesOnceAfterTypedSessionLoss(t *testing.T) {
 	if result.RecoveryAttempts != 1 || len(remote.calls) != 2 || result.OperationID != "op-retry" {
 		t.Fatalf("expected one recovery retry with stable identity: %#v calls=%d", result, len(remote.calls))
 	}
-	if len(svc.Audit()) != 1 || svc.Audit()[0].OperationID != "op-retry" {
-		t.Fatalf("expected one terminal semantic audit, got %#v", svc.Audit())
+	if len(auditRecords(t, svc)) != 1 || auditRecords(t, svc)[0].OperationID != "op-retry" {
+		t.Fatalf("expected one terminal semantic audit, got %#v", auditRecords(t, svc))
 	}
 }
 

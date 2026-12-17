@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"device-control/internal/desktopwebrtc"
-	"device-control/internal/native/atspi"
-	"device-control/internal/native/x11"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopwebrtc"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/atspi"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/x11"
 
 	"github.com/godbus/dbus/v5"
 )

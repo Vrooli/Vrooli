@@ -71,7 +71,7 @@ func TestReporterSendsReferencesAndMapsDegradedToFailed(t *testing.T) {
 	err := reporter.ReportJourney(context.Background(), smoketest.EvidenceReportInput{
 		ProfileID: "profile-1", GitCommit: "deadbeef", Platform: "linux", RunID: "run-1",
 		Disposition: "degraded", Target: &domainv1.EvidenceTarget{Kind: domainv1.EvidenceTarget_KIND_LOCAL},
-		Captures: []captures.Capture{{ID: "journey-1", Type: captures.CaptureJourney, FileSizeBytes: 10, Checksum: "sha256:j", CreatedAt: time.Now()}, {ID: "recording-1", Type: captures.CaptureRecording, FileSizeBytes: 20, Checksum: "sha256:r", CreatedAt: time.Now()}},
+		Captures: []captures.Capture{{ID: "journey-1", SourceSession: "smoke-test:run-1", Type: captures.CaptureJourney, FileSizeBytes: 10, Checksum: "sha256:j", CreatedAt: time.Now()}, {ID: "recording-1", SourceSession: "smoke-test:run-1", Type: captures.CaptureRecording, FileSizeBytes: 20, Checksum: "sha256:r", CreatedAt: time.Now()}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -85,10 +85,12 @@ func TestReporterSendsReferencesAndMapsDegradedToFailed(t *testing.T) {
 }
 
 func TestReporterUnreachableFailsClosed(t *testing.T) {
-	reporter := NewConnectReporter(&fakeEvidenceClient{err: errors.New("connection refused")})
-	err := reporter.ReportJourney(context.Background(), smoketest.EvidenceReportInput{ProfileID: "profile", GitCommit: "commit", Platform: "linux", RunID: "run", Disposition: "pass", Captures: []captures.Capture{{ID: "j", Type: captures.CaptureJourney, CreatedAt: time.Now()}}})
-	if err == nil {
-		t.Fatal("unreachable deployment-manager must return an error")
+	failure := errors.New("connection refused")
+	reporter := NewConnectReporter(&fakeEvidenceClient{err: failure})
+	err := reporter.ReportJourney(context.Background(), smoketest.EvidenceReportInput{ProfileID: "profile", GitCommit: "commit", Platform: "linux", RunID: "run", Disposition: "pass",
+		Captures: []captures.Capture{{ID: "j", SourceSession: "smoke-test:run", Type: captures.CaptureJourney}, {ID: "r", SourceSession: "smoke-test:run", Type: captures.CaptureRecording}}})
+	if !errors.Is(err, failure) {
+		t.Fatalf("expected unreachable deployment-manager error, got %v", err)
 	}
 }
 
@@ -99,7 +101,7 @@ func TestReporterReportsExactOwnerReadinessIdentity(t *testing.T) {
 	err := reporter.ReportJourney(context.Background(), smoketest.EvidenceReportInput{
 		ProfileID: "profile-1", GitCommit: "commit-1", ArtifactDigest: "sha256:artifact", ScenarioName: "demo",
 		Platform: "linux-x64", Channel: "stable", RunID: "run-1", Disposition: "pass",
-		Captures: []captures.Capture{{ID: "journey-1", Type: captures.CaptureJourney, CreatedAt: time.Now()}, {ID: "recording-1", Type: captures.CaptureRecording, CreatedAt: time.Now()}},
+		Captures: []captures.Capture{{ID: "journey-1", SourceSession: "smoke-test:run-1", Type: captures.CaptureJourney, CreatedAt: time.Now()}, {ID: "recording-1", SourceSession: "smoke-test:run-1", Type: captures.CaptureRecording, CreatedAt: time.Now()}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +115,7 @@ func TestReporterDoesNotClaimReadinessWithoutArtifactIdentity(t *testing.T) {
 	readiness := &fakeReadinessClient{}
 	err := NewConnectReporterWithClients(&fakeEvidenceClient{}, readiness).ReportJourney(context.Background(), smoketest.EvidenceReportInput{
 		ProfileID: "profile-1", GitCommit: "commit-1", ScenarioName: "demo", Platform: "linux-x64", RunID: "run-1", Disposition: "pass",
-		Captures: []captures.Capture{{ID: "journey-1", Type: captures.CaptureJourney}, {ID: "recording-1", Type: captures.CaptureRecording}},
+		Captures: []captures.Capture{{ID: "journey-1", SourceSession: "smoke-test:run-1", Type: captures.CaptureJourney}, {ID: "recording-1", SourceSession: "smoke-test:run-1", Type: captures.CaptureRecording}},
 	})
 	if err == nil || readiness.request != nil {
 		t.Fatalf("missing artifact identity was accepted: err=%v request=%#v", err, readiness.request)
@@ -153,5 +155,14 @@ func TestReporterRequiresJourneyAndRecording(t *testing.T) {
 				t.Fatal("incomplete evidence must not be sent")
 			}
 		})
+	}
+}
+
+func TestReporterRejectsForeignPairBeforeTransport(t *testing.T) {
+	f := &fakeEvidenceClient{}
+	input := smoketest.EvidenceReportInput{ProfileID: "profile", GitCommit: "commit", RunID: "current", Disposition: "pass",
+		Captures: []captures.Capture{{ID: "j", Type: captures.CaptureJourney, SourceSession: "smoke-test:current"}, {ID: "r", Type: captures.CaptureRecording, SourceSession: "smoke-test:previous"}}}
+	if NewConnectReporter(f).ReportJourney(context.Background(), input) == nil || f.request != nil {
+		t.Fatal("unrelated recording reached the deployment verdict")
 	}
 }

@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	"device-control/internal/identity"
-	"device-control/strategy"
-	"device-control/strategy/androidadb"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 
 	"github.com/stretchr/testify/require"
 )
@@ -118,6 +118,7 @@ func TestWorkspaceReadsStandbyWithoutScreenshotAndReconnectsOfflineADB(t *testin
 	var connected atomic.Bool
 	var awake atomic.Bool
 	var acceptReconnect atomic.Bool
+	var captures atomic.Int32
 	var frame bytes.Buffer
 	require.NoError(t, png.Encode(&frame, image.NewRGBA(image.Rect(0, 0, 8, 8))))
 	acceptReconnect.Store(true)
@@ -145,6 +146,7 @@ func TestWorkspaceReadsStandbyWithoutScreenshotAndReconnectsOfflineADB(t *testin
 		case "adb -s " + endpoint + " shell dumpsys window":
 			return []byte("KeyguardServiceDelegate\n  showing=false"), nil
 		case "adb -s " + endpoint + " exec-out screencap -p":
+			captures.Add(1)
 			if awake.Load() {
 				return frame.Bytes(), nil
 			}
@@ -165,7 +167,7 @@ func TestWorkspaceReadsStandbyWithoutScreenshotAndReconnectsOfflineADB(t *testin
 	record, found := svc.devices.Get(id)
 	require.True(t, found)
 	require.Len(t, record.Transports, 1)
-	require.Equal(t, strategy.StatusUnavailable, record.Transports[0].Capabilities[strategy.CapScreenshot].Status)
+	require.Equal(t, strategy.StatusUnverified, record.Transports[0].Capabilities[strategy.CapScreenshot].Status)
 	require.Equal(t, strategy.StatusAvailable, record.Transports[0].Capabilities[strategy.CapNativeRecording].Status)
 	target, err := svc.GetDeviceTarget(ctx, id, "owner")
 	require.NoError(t, err)
@@ -180,8 +182,13 @@ func TestWorkspaceReadsStandbyWithoutScreenshotAndReconnectsOfflineADB(t *testin
 	require.NoError(t, err)
 	require.Equal(t, "on", target.ScreenState)
 	require.True(t, target.CanObserve, "wake must recover preview without waiting for inventory")
+	_, err = svc.ReconnectDevice(ctx, id)
+	require.NoError(t, err)
+	require.Zero(t, captures.Load(), "explicit reconnect must verify identity without taking a screenshot")
+	require.Zero(t, captures.Load(), "discovery and the wake probe must leave screen contents private")
 	capture, err := svc.ObserveDeviceTarget(ctx, id)
 	require.NoError(t, err)
+	require.EqualValues(t, 1, captures.Load())
 	require.Equal(t, 8, capture.Width)
 	require.Equal(t, 8, capture.Height)
 
@@ -197,6 +204,7 @@ func TestWorkspaceReadsStandbyWithoutScreenshotAndReconnectsOfflineADB(t *testin
 	require.False(t, target.CanObserve)
 	_, err = svc.ObserveDeviceTarget(ctx, id)
 	require.ErrorIs(t, err, ErrDeviceTargetUnavailable)
+	require.EqualValues(t, 1, captures.Load())
 }
 
 type androidADBRunnerFunc func(context.Context, string, ...string) ([]byte, error)
@@ -235,27 +243,27 @@ func TestAndroidTVNetworkADBOnboardingAndApplicationLifecycle(t *testing.T) { //
 	// A firmware log preamble precedes the PNG, mirroring the live SmartTV.
 	screencap := append([]byte("Init wrapper sys mutex successful\n"), frame.Bytes()...)
 
-	endpoint := "192.168.1.158:5555"
+	endpoint := "192.0.2.15:5555"
 	runner := &scriptedADBRunner{responses: map[string][]byte{
-		"adb connect 192.168.1.158:5555":                                        []byte("connected to 192.168.1.158:5555"),
-		"adb devices -l":                                                        []byte("List of devices attached\n192.168.1.158:5555\tdevice model:SmartTV_4K\n"),
-		"adb -s 192.168.1.158:5555 shell getprop ro.serialno":                   []byte("AE70A4D38B\n"),
-		"adb -s 192.168.1.158:5555 shell getprop ro.build.version.release":      []byte("12\n"),
-		"adb -s 192.168.1.158:5555 exec-out screencap -p":                       screencap,
-		"adb -s 192.168.1.158:5555 shell input --help":                          []byte("usage: input"),
-		"adb -s 192.168.1.158:5555 shell pm list packages":                      []byte("package:org.smarttube.stable\n"),
-		"adb -s 192.168.1.158:5555 shell pm list packages org.smarttube.stable": []byte("package:org.smarttube.stable\n"),
-		"adb -s 192.168.1.158:5555 shell dumpsys package org.smarttube.stable":  []byte("versionName=32.47"),
-		"adb -s 192.168.1.158:5555 shell pm list packages com.example.absent":   []byte(""),
+		"adb connect 192.0.2.15:5555":                                        []byte("connected to 192.0.2.15:5555"),
+		"adb devices -l":                                                     []byte("List of devices attached\n192.0.2.15:5555\tdevice model:SmartTV_4K\n"),
+		"adb -s 192.0.2.15:5555 shell getprop ro.serialno":                   []byte("TV-fixture-1\n"),
+		"adb -s 192.0.2.15:5555 shell getprop ro.build.version.release":      []byte("12\n"),
+		"adb -s 192.0.2.15:5555 exec-out screencap -p":                       screencap,
+		"adb -s 192.0.2.15:5555 shell input --help":                          []byte("usage: input"),
+		"adb -s 192.0.2.15:5555 shell pm list packages":                      []byte("package:org.smarttube.stable\n"),
+		"adb -s 192.0.2.15:5555 shell pm list packages org.smarttube.stable": []byte("package:org.smarttube.stable\n"),
+		"adb -s 192.0.2.15:5555 shell dumpsys package org.smarttube.stable":  []byte("versionName=32.47"),
+		"adb -s 192.0.2.15:5555 shell pm list packages com.example.absent":   []byte(""),
 	}}
 
 	svc := New(strategyregistry.New(androidadb.NewWithRunner(runner, "")))
 
 	// Onboarding derives identity from the hardware serial, publishes
-	// app-lifecycle, and decodes the log-prefixed screenshot.
+	// app-lifecycle, and leaves pixels private until explicitly requested.
 	device, err := svc.OnboardNetworkADB(context.Background(), endpoint)
 	require.NoError(t, err)
-	require.Equal(t, "AE70A4D38B", device.Serial)
+	require.Equal(t, "TV-fixture-1", device.Serial)
 	require.Equal(t, endpoint, device.Endpoint)
 	require.Equal(t, "wireless", device.Transport)
 	require.NotContains(t, device.ID, endpoint)
@@ -263,19 +271,24 @@ func TestAndroidTVNetworkADBOnboardingAndApplicationLifecycle(t *testing.T) { //
 	require.NoError(t, err, "a verified endpoint coalesced under its existing serial identity is already attached")
 	require.True(t, attached.Confirmed)
 	require.Equal(t, device.ID, attached.CanonicalID)
-	require.Equal(t, "adb-serial=AE70A4D38B", attached.Claim)
+	require.Equal(t, "adb-serial=TV-fixture-1", attached.Claim)
 	caps := map[string]string{}
 	for _, c := range device.Capabilities {
 		caps[c.Name] = c.Status
 	}
 	require.Equal(t, "available", caps["app-lifecycle"], "network TV must publish app-lifecycle")
-	require.Equal(t, "available", caps["screenshot"], "log-prefixed screenshot must decode")
+	require.Equal(t, strategy.StatusUnverified, caps["screenshot"], "onboarding does not read the private display")
 
 	// An unselected transport routes to the endpoint-bound strategy, never the
 	// ambient base adapter.
 	routed, ok := svc.strategyForFlow(device.ID, "")
 	require.True(t, ok)
 	require.NotNil(t, routed)
+	observer, ok := routed.(strategy.Observer)
+	require.True(t, ok)
+	captured, err := observer.Observe(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, 8, captured.Width, "an explicit capture still decodes the log-prefixed frame")
 
 	// package-state is verified against the live device, under a lease.
 	session, err := svc.Acquire(device.ID, "test", time.Minute)

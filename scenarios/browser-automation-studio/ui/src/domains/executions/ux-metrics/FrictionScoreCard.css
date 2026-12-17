@@ -1,6 +1,0 @@
-.friction-score-progress[data-rcl-progress] {
-  inline-size: 100%;
-  min-inline-size: 0;
-  --rcl-progress-track: var(--color-neutral-slate-800);
-  --rcl-progress-thickness: .5rem;
-}

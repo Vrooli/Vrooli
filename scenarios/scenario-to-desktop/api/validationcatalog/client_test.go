@@ -21,7 +21,7 @@ func TestResolveMapsProviderOwnedJourneyCatalog(t *testing.T) {
 			t.Fatalf("unexpected catalog request: %s", r.URL.String())
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"journeys":[{"journey_id":"sample/bas/cases/login.json","display_name":"Login","source_path":"bas/cases/login.json","execution_mode":"observer","required":true,"category":"existing-bas-case","requirements":["auth"],"estimated_duration_seconds":12,"safety":{"mutating":false,"requires_isolation":false,"requires_confirmation":false}}]}`))
+		_, _ = w.Write([]byte(`{"journeys":[{"journey_id":"sample/bas/cases/login.json","display_name":"Login","source_path":"bas/cases/login.json","execution_mode":"observer","required":true,"category":"existing-browser-case","requirements":["auth"],"estimated_duration_seconds":12,"safety":{"mutating":false,"requires_isolation":false,"requires_confirmation":false}}]}`))
 	}))
 	defer server.Close()
 
@@ -61,31 +61,6 @@ func TestDesktopSmokeCatalogEntryDoesNotReplaceProviderEntry(t *testing.T) {
 	}
 }
 
-func TestPackagedBASConsentJourneyIsRegisteredOnlyForBAS(t *testing.T) {
-	journeys := []validationmatrix.JourneySelection{{JourneyID: "bas/cases/example.json", DisplayName: "Existing BAS case"}}
-	bas := withPackagedBASConsentJourney("browser-automation-studio", journeys)
-	if len(bas) != 2 || bas[1].JourneyID != "browser-automation-studio:a15/packaged-bas-consent" || bas[1].ExecutionMode != "s2d-packaged-fixture" || bas[1].SourcePath == "" {
-		t.Fatalf("BAS consent journey was not registered with its runnable fixture: %+v", bas)
-	}
-	if len(journeys) != 1 {
-		t.Fatalf("BAS catalog registration mutated the provider snapshot: %+v", journeys)
-	}
-	other := withPackagedBASConsentJourney("web-console", journeys)
-	if len(other) != 1 {
-		t.Fatalf("BAS-specific fixture leaked into another scenario catalog: %+v", other)
-	}
-	selection, err := (validationmatrix.MatrixSelection{
-		ScenarioName: "browser-automation-studio",
-		Journeys:     []validationmatrix.JourneySelection{{JourneyID: "browser-automation-studio:a15/packaged-bas-consent", Required: true}},
-	}).WithCatalog(context.Background(), staticCatalog{journeys: bas})
-	if err != nil {
-		t.Fatalf("registered packaged consent journey was rejected by matrix selection: %v", err)
-	}
-	if got := selection.Journeys[0].ExecutionMode; got != "s2d-packaged-fixture" {
-		t.Fatalf("selected journey execution mode = %q", got)
-	}
-}
-
 func TestPackagedWebConsoleMonetizationJourneyIsRegisteredOnlyForWebConsole(t *testing.T) {
 	journeys := []validationmatrix.JourneySelection{{JourneyID: "existing", DisplayName: "Existing provider journey"}}
 	webConsole := withPackagedWebConsoleMonetizationJourney("web-console", journeys)
@@ -95,7 +70,7 @@ func TestPackagedWebConsoleMonetizationJourneyIsRegisteredOnlyForWebConsole(t *t
 	if len(journeys) != 1 {
 		t.Fatalf("Web Console catalog registration mutated the provider snapshot: %+v", journeys)
 	}
-	other := withPackagedWebConsoleMonetizationJourney("browser-automation-studio", journeys)
+	other := withPackagedWebConsoleMonetizationJourney("device-control", journeys)
 	if len(other) != 1 {
 		t.Fatalf("Web Console-specific fixture leaked into another scenario catalog: %+v", other)
 	}

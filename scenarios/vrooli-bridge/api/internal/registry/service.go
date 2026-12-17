@@ -160,7 +160,8 @@ func (s *service) Register(ctx context.Context, in RegisterInput) (Node, error) 
 	if err := s.validateScopes(in.Scopes); err != nil {
 		return Node{}, err
 	}
-	return s.repo.Create(ctx, Node{
+	correlationID := strings.TrimSpace(in.PairingCorrelationID)
+	node, err := s.repo.Create(ctx, Node{
 		Name:                 name,
 		Kind:                 kind,
 		DeploymentTier:       tier,
@@ -171,8 +172,18 @@ func (s *service) Register(ctx context.Context, in RegisterInput) (Node, error) 
 		Endpoint:             strings.TrimSpace(in.Endpoint),
 		Capabilities:         trimAll(in.Capabilities),
 		Scopes:               trimAll(in.Scopes),
-		PairingCorrelationID: strings.TrimSpace(in.PairingCorrelationID),
+		PairingCorrelationID: correlationID,
 	})
+	if err != nil && correlationID != "" {
+		// Enrollment correlation is the idempotency key for node creation:
+		// concurrent or retried pairing sagas converge on the first node the
+		// unique index accepted instead of surfacing a constraint error or
+		// minting a duplicate node.
+		if existing, getErr := s.repo.GetByPairingCorrelation(ctx, correlationID); getErr == nil {
+			return existing, nil
+		}
+	}
+	return node, err
 }
 
 func (s *service) UpdateArchitecture(ctx context.Context, id, machineArch, binaryArch string) error {

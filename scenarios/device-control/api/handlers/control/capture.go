@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	internal "device-control/internal/control"
 	"github.com/gorilla/mux"
+	internal "github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
 )
 
 func (h *handler) captureDevice(w http.ResponseWriter, r *http.Request) {

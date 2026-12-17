@@ -4,12 +4,12 @@ import (
 	"context"
 	"testing"
 
-	devicedomain "device-control/internal/devices"
-	internalflows "device-control/internal/flows"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 func TestAgentRunRecordsSelectedInferenceSourceWhenTypedRouteSkipsInference(t *testing.T) {

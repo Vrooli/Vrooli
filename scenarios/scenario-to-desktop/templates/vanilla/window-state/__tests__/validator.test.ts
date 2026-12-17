@@ -46,15 +46,19 @@ const DEFAULT_CONFIG: WindowStateConfig = {
     minHeight: 300,
 };
 
-function createWindowState(overrides: Partial<WindowState> = {}): WindowState {
+function createWindowState(overrides: Partial<Omit<WindowState, "x" | "y">> & {
+    x?: number | undefined;
+    y?: number | undefined;
+} = {}): WindowState {
+    const { x, y, ...options } = { x: 100, y: 100, ...overrides };
     return {
-        x: 100,
-        y: 100,
+        ...(x !== undefined && { x }),
+        ...(y !== undefined && { y }),
         width: 800,
         height: 600,
         isMaximized: false,
         isFullScreen: false,
-        ...overrides,
+        ...options,
     };
 }
 

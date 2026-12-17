@@ -11,7 +11,7 @@ import (
 )
 
 // CDPPage is the target-owned subset of Chrome's /json/list response needed
-// to bind BAS to one Electron renderer without guessing from page order.
+// to bind Device Control to one Electron renderer without guessing from page order.
 type CDPPage struct {
 	ID                   string `json:"id"`
 	Title                string `json:"title"`

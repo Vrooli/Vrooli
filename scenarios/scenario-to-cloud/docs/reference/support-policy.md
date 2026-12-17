@@ -100,7 +100,7 @@ Rules the readiness computation applies (`api/certification`, tests in
    `not_ready` and the report names the cells.
 2. Receipts never expire by wall-clock alone, but every receipt outside the
    `package` lane expires **with the release**: a new candidate has no real,
-   QEMU, BAS, soak or review evidence until those lanes run again against
+   QEMU, Device Control, soak or review evidence until those lanes run again against
    it. A "small change" is still a new candidate.
 3. A live observation (`health/observation`, `edge status`) is evidence of
    the moment it was taken (`freshness: current|stale|unknown`); it never
@@ -136,7 +136,7 @@ them can be absorbed by editing evidence:
 
 Certification is: run the deterministic lanes (`go test ./...` in `api/`
 and `cli/`, the UI suite) for the candidate; run the QEMU lane journeys and
-the authorised real-VPS journeys against the candidate; re-run the BAS
+the authorised real-VPS journeys against the candidate; re-run the Device Control
 journeys on the candidate's UI build; complete the independent review and
 the soak window for that candidate; then compute readiness
 (`api/certification` report) and record the verdict in the release notes.

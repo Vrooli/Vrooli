@@ -1,6 +1,7 @@
 package control
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -8,23 +9,24 @@ import (
 	"strings"
 	"sync/atomic"
 
-	authdomain "device-control/internal/auth"
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
 
+	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
+
 	"github.com/stretchr/testify/require"
 )
 
 func TestCaptureUsesProbedObserverAndPreservesFullFrame(t *testing.T) {
 	adapter := fakes.New("capture-fixture", strategy.StatusAvailable, strategy.CapScreenshot)
-	svc := New(strategyregistry.New(adapter))
+	svc := newCaptureService(t, adapter)
 	svc.devices.Upsert(devicedomain.Record{ID: "target", Kind: "fixture", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 	result, err := svc.Capture(context.Background(), CaptureRequest{Device: "target", Kind: "screenshot", Actor: "test"})
 	require.NoError(t, err)
@@ -49,7 +51,7 @@ func TestCaptureUsesProbedObserverAndPreservesFullFrame(t *testing.T) {
 
 func TestCaptureHomeNavigatesWithoutChangingDefaultLauncher(t *testing.T) {
 	adapter := &flowAuthStrategy{Strategy: fakes.New("capture-fixture", strategy.StatusAvailable, strategy.CapScreenshot, strategy.CapInput, strategy.CapScreenControl)}
-	svc := New(strategyregistry.New(adapter))
+	svc := newCaptureService(t, adapter)
 	svc.devices.Upsert(devicedomain.Record{ID: "target", Kind: "physical", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 
 	result, err := svc.Capture(context.Background(), CaptureRequest{Device: "target", Kind: "screenshot", Wake: true, Home: true, Actor: "test"})
@@ -67,7 +69,7 @@ func TestCaptureHomeNavigatesWithoutChangingDefaultLauncher(t *testing.T) {
 
 func TestCapturePrefersSelectedWirelessTransportOverUSB(t *testing.T) {
 	adapter := fakes.New("capture-fixture", strategy.StatusAvailable, strategy.CapScreenshot)
-	svc := New(strategyregistry.New(adapter))
+	svc := newCaptureService(t, adapter)
 	now := time.Now().UTC()
 	svc.devices.Upsert(devicedomain.Record{
 		ID: "target", Kind: "physical", StrategyID: adapter.ID(), Transport: "wireless", Endpoint: "192.0.2.8:5555",
@@ -115,7 +117,7 @@ func (*recoveringCaptureFixture) WirelessEndpoint() string { return "192.0.2.9:5
 
 func TestCaptureReconnectsStaleWirelessRouteBeforeCapabilityPreflight(t *testing.T) {
 	adapter := &recoveringCaptureFixture{Strategy: fakes.New("android-adb", strategy.StatusAvailable, strategy.CapScreenshot)}
-	svc := New(strategyregistry.New(adapter))
+	svc := newCaptureService(t, adapter)
 	now := time.Now().UTC()
 	svc.devices.Upsert(devicedomain.Record{
 		ID: "target", Kind: "physical", Serial: "serial-1", StrategyID: adapter.ID(), Transport: "wireless", Endpoint: "192.0.2.8:5555",
@@ -137,7 +139,7 @@ func TestCaptureUnlocksAndRestoresOriginalOffScreen(t *testing.T) {
 		locked:      true,
 		screenState: "off",
 	}
-	svc := New(strategyregistry.New(adapter))
+	svc := newCaptureService(t, adapter)
 	svc.devices.Upsert(devicedomain.Record{ID: "target", Kind: "physical", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 	resolver := &flowAuthResolver{value: "runtime-only-fixture"}
 	store, err := authdomain.NewStore(nil, resolver)
@@ -159,7 +161,7 @@ func TestCaptureUnlocksAndRestoresOriginalOffScreen(t *testing.T) {
 	require.Equal(t, "restored", result.Restoration[0].Status)
 	require.Len(t, result.Evidence, 1)
 	var unlockAudit *Audit
-	for _, audit := range svc.Audit() {
+	for _, audit := range auditRecords(t, svc) {
 		if audit.Verb == "device_unlock" {
 			unlockAudit = &audit
 		}
@@ -242,7 +244,7 @@ func TestDarkRecordingIsRetainedButDoesNotProveVisibleContent(t *testing.T) {
 	video, err := os.ReadFile(path)
 	require.NoError(t, err)
 	fixture := &flowRecordingFixture{Strategy: fakes.New("recorder", strategy.StatusAvailable, strategy.CapScreenRecording), artifact: strategy.RecordingArtifact{Bytes: video, Method: "native", ClaimClass: strategy.ClaimTransition}}
-	svc := New(strategyregistry.New(fixture))
+	svc := newCaptureService(t, fixture)
 	svc.devices.Upsert(devicedomain.Record{ID: "target", Kind: "fixture", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 	result, err := svc.Capture(context.Background(), CaptureRequest{Device: "target", Kind: "recording", Seconds: 1})
 	require.NoError(t, err)
@@ -262,7 +264,7 @@ func TestDarkRecordingIsRetainedButDoesNotProveVisibleContent(t *testing.T) {
 	require.Nil(t, result.Evidence[0].Capture.AuxiliarySampler, "unsupported sampler counters stay absent rather than fabricated")
 	require.Equal(t, "degraded", string(result.Evidence[0].Disposition))
 	require.Contains(t, result.Evidence[0].DispositionReason, "visible content cannot be verified")
-	retained, _, err := svc.Artifact(result.Evidence[0].ID)
+	retained, _, err := testArtifact(svc, t.Context(), result.Evidence[0].ID)
 	require.NoError(t, err)
 	require.Equal(t, video, retained)
 	serializedResult := string(mustJSON(t, result))
@@ -309,7 +311,7 @@ func TestCaptureRequiredAudioIsNotSilentlyDropped(t *testing.T) {
 			require.NoError(t, err)
 			rmsDBFS, peak := -18.5, 8192
 			fixture := &audioRecordingFixture{flowRecordingFixture: &flowRecordingFixture{Strategy: fakes.New("recorder", strategy.StatusAvailable, strategy.CapScreenRecording, strategy.CapRecordingAudio), artifact: strategy.RecordingArtifact{Bytes: video, Method: "native", ClaimClass: strategy.ClaimTransition, AudioMetricsStatus: "measured", AudioRMSDBFS: &rmsDBFS, AudioPeakSample: &peak}}}
-			svc := New(strategyregistry.New(fixture))
+			svc := newCaptureService(t, fixture)
 			svc.devices.Upsert(devicedomain.Record{ID: "target", Kind: "physical", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 			result, err := svc.Capture(context.Background(), CaptureRequest{Device: "target", Kind: "recording", Seconds: 1, RequireAudio: true})
 			require.NoError(t, err)
@@ -394,7 +396,7 @@ func TestCaptureRejectsOneFrameAsRecordingEvidence(t *testing.T) {
 	video, err := os.ReadFile(path)
 	require.NoError(t, err)
 	fixture := &flowRecordingFixture{Strategy: fakes.New("recorder", strategy.StatusAvailable, strategy.CapScreenRecording), artifact: strategy.RecordingArtifact{Bytes: video, Method: "native", ClaimClass: strategy.ClaimTransition}}
-	svc := New(strategyregistry.New(fixture))
+	svc := newCaptureService(t, fixture)
 	svc.devices.Upsert(devicedomain.Record{ID: "target", Kind: "physical", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 	result, err := svc.Capture(context.Background(), CaptureRequest{Device: "target", Kind: "recording", Seconds: 1})
 	require.NoError(t, err)
@@ -454,8 +456,7 @@ func TestCaptureRequiredAudioRetainsArtifactReturnedWithStopError(t *testing.T) 
 		stopErr:  errors.New("display-state restoration failed after artifact finalization"),
 		artifact: strategy.RecordingArtifact{Bytes: video, Method: "native", ClaimClass: strategy.ClaimTransition, PrimaryDropCounterSource: "fixture-primary-encoder", PrimaryDropCounterScope: "primary_video_encoder", SourceFrames: &sourceFrames, DroppedFrames: &droppedFrames},
 	}}
-	svc := New(strategyregistry.New(fixture))
-	svc.SetEvidenceDir(t.TempDir())
+	svc := newCaptureService(t, fixture)
 	svc.devices.Upsert(devicedomain.Record{ID: "target", Kind: "fixture", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 
 	result, err := svc.Capture(context.Background(), CaptureRequest{Device: "target", Kind: "recording", Seconds: 1, RequireAudio: true})
@@ -482,7 +483,7 @@ func TestCaptureRequiredAudioRetainsArtifactReturnedWithStopError(t *testing.T) 
 	require.Equal(t, "persisted", result.Chapters[len(result.Chapters)-1].Outcome.ObservationStatus)
 	require.True(t, (svc.externalRecordings["recording-fixture"].State == stateUncertain), "do not clear producer cleanup uncertainty")
 	require.Equal(t, 1, fixture.stops, "never replay stop after uncertain cleanup")
-	retained, _, err := svc.Artifact(ref.ID)
+	retained, _, err := testArtifact(svc, t.Context(), ref.ID)
 	require.NoError(t, err)
 	require.Equal(t, video, retained)
 	serializedResult := string(mustJSON(t, result))
@@ -497,7 +498,6 @@ func TestFinalizeReviewRecordingRetainsProducerOwnedReviewCopy(t *testing.T) {
 		t.Skip("ffmpeg is required for the recording producer test")
 	}
 	svc, _ := testService(t)
-	svc.SetEvidenceDir(t.TempDir())
 	session, err := svc.Acquire("fake", "operator", 5*time.Minute)
 	require.NoError(t, err)
 	chapterPath := filepath.Join(t.TempDir(), "chapter.mp4")
@@ -506,10 +506,12 @@ func TestFinalizeReviewRecordingRetainsProducerOwnedReviewCopy(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, svc.persistRecording(context.Background(), "chapter-1", chapter, "fake", session.ID))
 	require.NoError(t, svc.persistRecording(context.Background(), "chapter-2", chapter, "fake", session.ID))
-	// A restarted service can find retained bytes on disk but has no in-memory
-	// kind or path index for them.
-	delete(svc.artifacts, "chapter-2")
-	delete(svc.artifactKinds, "chapter-2")
+	// An old chapter has a valid content digest and binding but no kind.
+	path, err := svc.artifactPath(t.Context(), "chapter-2")
+	require.NoError(t, err)
+	raw, err := os.ReadFile(path + ".provenance")
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path+".provenance", bytes.Replace(raw, []byte(`"kind":"video",`), nil, 1), 0600))
 
 	result, err := svc.FinalizeReviewRecording(context.Background(), "fake", "operator", session.LeaseToken, []string{"chapter-1", "chapter-2"})
 	require.NoError(t, err)
@@ -524,7 +526,7 @@ func TestFinalizeReviewRecordingRetainsProducerOwnedReviewCopy(t *testing.T) {
 	require.True(t, filepath.IsAbs(result.Path))
 	_, err = os.Stat(result.Path)
 	require.NoError(t, err)
-	retained, kind, err := svc.Artifact(result.Reference.ID)
+	retained, kind, err := testArtifact(svc, t.Context(), result.Reference.ID)
 	require.NoError(t, err)
 	require.Equal(t, "video", kind)
 	require.NotEmpty(t, retained)
@@ -537,7 +539,6 @@ func TestFinalizeReviewRecordingPreservesAudioAndLabelsMissingChapters(t *testin
 	for _, secondHasAudio := range []bool{true, false} {
 		t.Run(fmt.Sprintf("second-audio-%t", secondHasAudio), func(t *testing.T) {
 			svc, _ := testService(t)
-			svc.SetEvidenceDir(t.TempDir())
 			session, err := svc.Acquire("fake", "operator", 5*time.Minute)
 			require.NoError(t, err)
 			for index, withAudio := range []bool{true, secondHasAudio} {
@@ -587,7 +588,6 @@ func TestReviewRecordingPreservesDelayedAudioStart(t *testing.T) {
 		t.Skip("ffmpeg unavailable")
 	}
 	svc, _ := testService(t)
-	svc.SetEvidenceDir(t.TempDir())
 	session, err := svc.Acquire("fake", "operator", 5*time.Minute)
 	require.NoError(t, err)
 	path := filepath.Join(t.TempDir(), "delayed.mp4")
@@ -635,7 +635,6 @@ func TestFinalizeReviewRecordingRejectsUnverifiedProvenance(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			svc, _ := testService(t)
-			svc.SetEvidenceDir(t.TempDir())
 			session, err := svc.Acquire("fake", "operator", time.Minute)
 			require.NoError(t, err)
 			if tc.legacy {
@@ -647,7 +646,9 @@ func TestFinalizeReviewRecordingRejectsUnverifiedProvenance(t *testing.T) {
 				}
 				require.NoError(t, svc.persistRecording(context.Background(), "chapter", []byte("video"), tc.ownerDevice, leaseID))
 				if tc.tamper {
-					require.NoError(t, os.WriteFile(svc.artifacts["chapter"], []byte("changed"), 0o600))
+					path, err := svc.artifactPath(t.Context(), "chapter")
+					require.NoError(t, err)
+					require.NoError(t, os.WriteFile(path, []byte("changed"), 0o600))
 				}
 			}
 			_, err = svc.FinalizeReviewRecording(context.Background(), "fake", "operator", session.LeaseToken, []string{"chapter"})
@@ -748,7 +749,6 @@ func TestStopRecordingPreservesRedactedArtifactWhenRestorationFails(t *testing.T
 		t.Skip("ffmpeg required")
 	}
 	svc, _ := testService(t)
-	svc.SetEvidenceDir(t.TempDir())
 	session, err := svc.Acquire("fake", "operator", time.Minute)
 	require.NoError(t, err)
 	path := filepath.Join(t.TempDir(), "partial.mp4")
@@ -766,7 +766,7 @@ func TestStopRecordingPreservesRedactedArtifactWhenRestorationFails(t *testing.T
 	require.Equal(t, "unknown", recovered.Reference.Capture.DropAccounting)
 	require.NotEmpty(t, recovered.Reference.Capture.DropReason)
 	require.Equal(t, "evidence_persisted", recovered.Reference.Capture.VerificationStage)
-	bytes, kind, err := svc.Artifact(recovered.Reference.ID)
+	bytes, kind, err := testArtifact(svc, t.Context(), recovered.Reference.ID)
 	require.NoError(t, err)
 	require.NotEmpty(t, bytes)
 	require.Equal(t, "video", kind)
@@ -782,7 +782,6 @@ func TestSuccessorLeaseRetainsOriginalRecordingProvenance(t *testing.T) {
 		t.Skip("ffmpeg required")
 	}
 	svc, _ := testService(t)
-	svc.SetEvidenceDir(t.TempDir())
 	session, err := svc.Acquire("fake", "operator", time.Minute)
 	require.NoError(t, err)
 	path := filepath.Join(t.TempDir(), "partial.mp4")
@@ -793,10 +792,10 @@ func TestSuccessorLeaseRetainsOriginalRecordingProvenance(t *testing.T) {
 	svc.externalRecordings["handle"] = externalRecording{DeviceID: "fake", LeaseID: "original-lease", Recorder: recorder, Handle: strategy.RecordingHandle{ID: "handle", StartedAt: time.Now()}}
 	recovered, err := svc.StopExternalRecording(context.Background(), "fake", "operator", session.LeaseToken, "handle")
 	require.ErrorContains(t, err, "restore failed")
-	retained, _, err := svc.Artifact(recovered.Reference.ID)
+	_, err = svc.readChapter(t.Context(), recovered.Reference.ID, "fake", "original-lease")
 	require.NoError(t, err)
-	require.NoError(t, svc.verifyRecordingProvenance(context.Background(), recovered.Reference.ID, retained, "fake", "original-lease"))
-	require.Error(t, svc.verifyRecordingProvenance(context.Background(), recovered.Reference.ID, retained, "fake", session.ID))
+	_, err = svc.readChapter(t.Context(), recovered.Reference.ID, "fake", session.ID)
+	require.Error(t, err)
 }
 
 func TestStopRecordingPreservesRestorationErrorWhenArtifactProcessingFails(t *testing.T) {

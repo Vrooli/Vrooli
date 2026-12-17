@@ -1,72 +1,54 @@
 package strategy
 
-// verifyDeclaredInterfaces catches a class of capability lies that the
-// executor would otherwise discover only after a caller selected the route.
-// It is structural only: it must not call an operation or probe a target.
-func verifyDeclaredInterfaces(s Strategy, d Declaration) []string {
-	available := func(name string) bool { return d.Capabilities[name].Status == StatusAvailable }
-	var failures []string
-	if available(CapAppLifecycle) {
-		if _, ok := s.(AppLifecycle); !ok {
-			failures = append(failures, "app-lifecycle: declared capability without AppLifecycle")
-		}
-	}
-	if available(CapPermissions) {
-		if _, ok := s.(AppLifecycle); !ok {
-			failures = append(failures, "permissions: declared capability without AppLifecycle")
-		}
-	}
-	if available(CapSemanticTree) {
-		_, observer := s.(SemanticObserver)
-		_, resolver := s.(SemanticResolver)
-		if !observer && !resolver {
-			failures = append(failures, "semantic-tree: declared capability without SemanticObserver or SemanticResolver")
-		}
-	}
-	if available(CapDeviceRestart) {
-		if _, ok := s.(DeviceRestarter); !ok {
-			failures = append(failures, "device-restart: declared capability without DeviceRestarter")
-		}
-	}
-	if available(CapWirelessDebugging) {
-		if _, ok := s.(WirelessDebuggingController); !ok {
-			failures = append(failures, "wireless-debugging: declared capability without WirelessDebuggingController")
-		}
-	}
-	if available(CapWebViewAttach) {
-		_, transactional := s.(WebViewTransactionalAttacher)
-		_, legacy := s.(WebViewAttacher)
-		if !transactional && !legacy {
-			failures = append(failures, "webview-attach: declared capability without a WebView attacher")
-		}
-	}
-	if available(CapScreenRecording) || available(CapNativeRecording) {
-		if _, ok := s.(SessionRecorder); !ok {
-			failures = append(failures, "screen-recording: declared capability without SessionRecorder")
-		}
-	}
-	if available(CapRecordingAudio) {
-		if _, ok := s.(AudioSessionRecorder); !ok {
-			failures = append(failures, "recording-audio: declared capability without AudioSessionRecorder")
-		}
-	}
-	if available(CapControllerState) {
-		if _, ok := s.(StatefulController); !ok {
-			failures = append(failures, "controller-state: declared capability without StatefulController")
-		}
-	}
-	if available(CapReverseTCP) {
-		if _, ok := s.(ReverseTCPForwarder); !ok {
-			failures = append(failures, "reverse-tcp: declared capability without ReverseTCPForwarder")
-		}
-		if _, ok := s.(ReverseTCPRemover); !ok {
-			failures = append(failures, "reverse-tcp: declared capability without ReverseTCPRemover")
-		}
-	}
-	if available(CapDeviceLogs) {
-		if _, ok := s.(ApplicationLogReader); !ok {
-			failures = append(failures, "device-logs: declared capability without ApplicationLogReader")
-		}
-	}
-	return failures
+// Adapter requirements are shared by the declarative capability report and
+// individual flow operations. Checking a method set never calls the device.
+func implements[T any](s Strategy) bool {
+	_, ok := s.(T)
+	return ok
 }
+
+type capabilityContract struct {
+	capability string
+	required   string
+	supports   func(Strategy) bool
+	proof      string
+}
+
+var contracts = []capabilityContract{
+	{CapInput, "InputActuator", implements[InputActuator], "actuate-interface"},
+	{CapScreenshot, "Observer", implements[Observer], "observe-interface"},
+	{CapAppLifecycle, "AppLifecycle", implements[AppLifecycle], ""},
+	{CapPermissions, "AppLifecycle", implements[AppLifecycle], ""},
+	{CapClipboard, "InputActuator", implements[InputActuator], ""},
+	{CapNetworkControl, "InputActuator", implements[InputActuator], ""},
+	{CapOrientation, "InputActuator, StateReader and StateRestorer", func(s Strategy) bool {
+		return implements[InputActuator](s) && implements[StateReader](s) && implements[StateRestorer](s)
+	}, ""},
+	{CapScreenControl, "screen control and StateReader", func(s Strategy) bool {
+		return implements[StateReader](s) && (implements[ScreenController](s) || implements[InputActuator](s))
+	}, ""},
+	{CapSemanticTree, "SemanticObserver or SemanticResolver", func(s Strategy) bool { return implements[SemanticObserver](s) || implements[SemanticResolver](s) }, ""},
+	{CapDeviceRestart, "DeviceRestarter", implements[DeviceRestarter], ""},
+	{CapWirelessDebugging, "WirelessDebuggingController", implements[WirelessDebuggingController], ""},
+	{CapWebViewAttach, "WebViewController", implements[WebViewController], ""},
+	{CapScreenRecording, "SessionRecorder", implements[SessionRecorder], ""},
+	{CapNativeRecording, "SessionRecorder", implements[SessionRecorder], ""},
+	{CapRecordingAudio, "AudioSessionRecorder", implements[AudioSessionRecorder], ""},
+	{CapControllerState, "StatefulController and ControllerProfileProvider", func(s Strategy) bool {
+		return implements[StatefulController](s) && implements[ControllerProfileProvider](s)
+	}, ""},
+	{CapReverseTCP, "ReverseTCPForwarder and ReverseTCPRemover", func(s Strategy) bool { return implements[ReverseTCPForwarder](s) && implements[ReverseTCPRemover](s) }, ""},
+	{CapDeviceLogs, "ApplicationLogReader or InputActuator", func(s Strategy) bool { return implements[ApplicationLogReader](s) || implements[InputActuator](s) }, ""},
+	{CapProperty, "PropertyActuator", implements[PropertyActuator], "property"},
+	{CapSensor, "SensorReader", implements[SensorReader], "sensor"},
+	{CapMedia, "MediaController", implements[MediaController], "media"},
+	{CapPairing, "Pairer", implements[Pairer], "pairing"},
+}
+
+var contractFor = func() map[string]capabilityContract {
+	result := make(map[string]capabilityContract, len(contracts))
+	for _, contract := range contracts {
+		result[contract.capability] = contract
+	}
+	return result
+}()

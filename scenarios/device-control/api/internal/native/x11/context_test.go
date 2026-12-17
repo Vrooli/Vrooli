@@ -5,20 +5,19 @@ import (
 	"encoding/binary"
 	"image/color"
 	"os"
-	"strings"
 	"testing"
 
-	"device-control/internal/sessions"
 	"github.com/jezek/xgb/composite"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 
 	"github.com/jezek/xgb/xproto"
 	"github.com/stretchr/testify/require"
 )
 
 func TestActivationContextCapturesPriorWindowWithoutChangingFocus(t *testing.T) { // NAT-05
-	display := isolatedDisplay(t)
+	display, cookie := isolatedDisplay(t)
 	allowed := true
-	b, err := newBackend(context.Background(), display, strings.Repeat("00", 16), func(context.Context, Peer) error {
+	b, err := newBackend(context.Background(), display, cookie, func(context.Context, Peer) error {
 		if !allowed {
 			return ErrUnavailable
 		}
@@ -110,9 +109,9 @@ func TestActivationContextCapturesPriorWindowWithoutChangingFocus(t *testing.T) 
 }
 
 func TestActivationImageUsesSelectedWindowBackingStorage(t *testing.T) {
-	display := isolatedDisplay(t)
+	display, cookie := isolatedDisplay(t)
 	allowed := true
-	b, err := newBackend(context.Background(), display, strings.Repeat("00", 16), func(context.Context, Peer) error {
+	b, err := newBackend(context.Background(), display, cookie, func(context.Context, Peer) error {
 		if !allowed {
 			return ErrUnavailable
 		}

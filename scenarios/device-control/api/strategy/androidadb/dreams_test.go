@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"github.com/stretchr/testify/require"
 )

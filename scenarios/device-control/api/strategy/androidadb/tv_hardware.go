@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 const maxTVHardwareProbeBytes = 256 << 10

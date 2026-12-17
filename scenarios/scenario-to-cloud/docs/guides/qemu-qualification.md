@@ -21,6 +21,16 @@ When the program acquires a guest, it calls the generated `scenario-to-cloud/qem
 
 Snapshot and reset remain optional test-provider capabilities in Compute Manager. The shared cloud provider interface does not require them.
 
+## One offline website verification guest
+
+Compute Manager owns a [focused product qualification](../../../compute-manager/docs/operations/RUNBOOK.md#boot-one-offline-linux-verification-guest)
+using the pinned Ubuntu 24.04 amd64 image. It checks the same raw private
+capacity review consumed by the dedicated worker, the generated bootstrap,
+KVM guest lifecycle and the seller's checkout adapter. All provider facts
+and customer authority are disposable fixtures. The guest has no QEMU
+network device or host port. This test grants no cells in the cloud
+qualification matrix and leaves its review gate in place.
+
 ## Operator path and current gate
 
 No terminal command sequence is required for this lane. QEMU host requirements and approved image readiness must be provided through the normal `vrooli setup` path. Clean-host setup closure is still open because plain `vrooli setup` does not yet expand scenario asset plans.

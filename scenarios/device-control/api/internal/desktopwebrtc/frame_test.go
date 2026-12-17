@@ -17,7 +17,7 @@ type frameProvider struct {
 	captureErr    error
 }
 
-func (p *frameProvider) CaptureJPEG(context.Context, string) ([]byte, error) {
+func (p *frameProvider) CaptureJPEG(context.Context, CaptureTarget) ([]byte, error) {
 	if p.beforeCapture != nil {
 		p.beforeCapture()
 	}

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	strategyregistry "device-control/strategy/registry"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -51,7 +51,7 @@ func TestDeviceTargetHandoffUsesExactTurnAndRun(t *testing.T) {
 	require.ErrorIs(t, err, ErrDeviceTargetLease)
 	require.ErrorIs(t, svc.ReleaseDeviceTarget(ctx, initial.ID, first.Owner, held.LeaseToken), ErrDeviceTargetLease)
 	tap := workspaceTap(0, 1, 2, 2)
-	require.NoError(t, svc.TapDeviceTargetAgent(ctx, first, agent.ControlID, tap))
+	require.NoError(t, svc.InputDeviceTargetAgent(ctx, first, agent.ControlID, tap))
 	require.Len(t, fake.Calls(), 1)
 
 	human, err := svc.TakeDeviceTarget(ctx, initial.ID, first.Owner, agent.ControlID)
@@ -62,7 +62,7 @@ func TestDeviceTargetHandoffUsesExactTurnAndRun(t *testing.T) {
 	require.Empty(t, human.AgentRunID)
 	_, _, err = svc.DeviceTargetAgentTurn(ctx, initial.ID)
 	require.ErrorIs(t, err, ErrDeviceTargetLease)
-	require.ErrorIs(t, svc.TapDeviceTargetAgent(ctx, first, agent.ControlID, tap), ErrDeviceTargetLease)
+	require.ErrorIs(t, svc.InputDeviceTargetAgent(ctx, first, agent.ControlID, tap), ErrDeviceTargetLease)
 	wrongGrant := first
 	wrongGrant.GrantReceipt = "another-receipt"
 	_, err = svc.ReturnDeviceTarget(ctx, wrongGrant, human.LeaseToken, human.ControlID)
@@ -70,7 +70,7 @@ func TestDeviceTargetHandoffUsesExactTurnAndRun(t *testing.T) {
 	second := targetRun(first.Owner)
 	_, err = svc.ReturnDeviceTarget(ctx, second, human.LeaseToken, human.ControlID)
 	require.ErrorIs(t, err, ErrDeviceTargetLease)
-	require.NoError(t, svc.TapDeviceTarget(ctx, initial.ID, first.Owner, human.LeaseToken, tap))
+	require.NoError(t, svc.InputDeviceTarget(ctx, initial.ID, first.Owner, human.LeaseToken, tap))
 
 	returned, err := svc.ReturnDeviceTarget(ctx, first, human.LeaseToken, human.ControlID)
 	require.NoError(t, err)
@@ -90,7 +90,7 @@ func TestDeviceTargetHandoffUsesExactTurnAndRun(t *testing.T) {
 	require.Equal(t, second.RunID.String(), next.AgentRunID)
 	require.ErrorIs(t, svc.RevokeDeviceTargetAgent(ctx, first, next.ControlID), ErrDeviceTargetLease)
 	require.NoError(t, svc.RevokeDeviceTargetAgent(ctx, second, next.ControlID))
-	require.ErrorIs(t, svc.TapDeviceTargetAgent(ctx, second, next.ControlID, tap), ErrDeviceTargetLease)
+	require.ErrorIs(t, svc.InputDeviceTargetAgent(ctx, second, next.ControlID, tap), ErrDeviceTargetLease)
 	require.Len(t, fake.Calls(), 2)
 }
 
@@ -111,7 +111,7 @@ func TestDeviceTargetRevocationFencesSuspendedGrantButPreservesHuman(t *testing.
 	require.Empty(t, state.ReturnToRunID)
 	_, err = svc.ReturnDeviceTarget(ctx, binding, human.LeaseToken, human.ControlID)
 	require.ErrorIs(t, err, ErrDeviceTargetLease)
-	require.NoError(t, svc.TapDeviceTarget(ctx, initial.ID, binding.Owner, human.LeaseToken, workspaceTap(0, 0, 2, 2)))
+	require.NoError(t, svc.InputDeviceTarget(ctx, initial.ID, binding.Owner, human.LeaseToken, workspaceTap(0, 0, 2, 2)))
 }
 
 func TestDeviceTargetTakeWaitsForDrainAndReservesTheNextDriver(t *testing.T) {
@@ -216,7 +216,7 @@ func TestDeviceTargetCompetingAgentAssignmentsAndGrantExpiry(t *testing.T) {
 	require.NoError(t, err)
 	freshDecision := binding
 	freshDecision.ExpiresAt = time.Now().Add(-time.Second)
-	require.ErrorIs(t, svc.TapDeviceTargetAgent(ctx, freshDecision, state.ControlID, workspaceTap(0, 0, 2, 2)), ErrDeviceTargetLease)
+	require.ErrorIs(t, svc.InputDeviceTargetAgent(ctx, freshDecision, state.ControlID, workspaceTap(0, 0, 2, 2)), ErrDeviceTargetLease)
 	require.NoError(t, svc.RevokeDeviceTargetAgent(ctx, freshDecision, state.ControlID))
 }
 
@@ -243,7 +243,7 @@ func TestDeviceTargetRestartClearsAgentAuthorityAndAllowsNewClaim(t *testing.T) 
 	target := restarted.ListDeviceTargets(ctx, binding.Owner)[0]
 	require.Equal(t, initial.ID, target.ID)
 	require.NotEqual(t, initial.ControlID, target.ControlID)
-	require.ErrorIs(t, restarted.TapDeviceTargetAgent(ctx, binding, agent.ControlID, workspaceTap(0, 0, 2, 2)), ErrDeviceTargetLease)
+	require.ErrorIs(t, restarted.InputDeviceTargetAgent(ctx, binding, agent.ControlID, workspaceTap(0, 0, 2, 2)), ErrDeviceTargetLease)
 	_, err = restarted.ClaimDeviceTarget(ctx, target.ID, binding.Owner, "")
 	require.NoError(t, err)
 }

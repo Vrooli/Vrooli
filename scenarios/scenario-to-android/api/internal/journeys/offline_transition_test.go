@@ -50,7 +50,7 @@ func (f *offlineFixtureDevice) AttachWebViewWithTransport(_ context.Context, lea
 	if lease.DeviceID != f.acquiredTarget || pkg != "com.example.generated" {
 		return WebViewAttachment{}, errors.New("attachment lost device/package identity")
 	}
-	return WebViewAttachment{CDPEndpoint: "http://127.0.0.1:9222", RendererID: "fixture-renderer"}, f.attachErr
+	return WebViewAttachment{AttachmentID: "fixture-attachment", RendererURL: "https://fixture.test", RendererID: "fixture-renderer"}, f.attachErr
 }
 
 func (f *offlineFixtureDevice) Execute(ctx context.Context, lease Lease, action string, args map[string]string) (ActionResult, error) {

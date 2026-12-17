@@ -5,12 +5,12 @@ import (
 	"testing"
 	"time"
 
-	strategyregistry "device-control/strategy/registry"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 
 	"github.com/stretchr/testify/require"
 )
 
-func TestDeviceTargetSnapshotReconcilesRestoredTarget(t *testing.T) {
+func TestDeviceTargetSnapshotLeavesRestoredTargetOfflineUntilDiscovery(t *testing.T) {
 	_, db := testService(t)
 	_, adapter := newNativeWorkspaceFixture(t)
 	registry := strategyregistry.New(adapter)
@@ -24,7 +24,7 @@ func TestDeviceTargetSnapshotReconcilesRestoredTarget(t *testing.T) {
 	restarted, err := NewWithDB(registry, db)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = restarted.QuiesceObservers(context.Background()) })
-	// Keep discovery queued at the inventory gate until the first snapshot has
+	// Block the inventory gate until the first snapshot has
 	// returned. The general service lock also remains held during this read.
 	unlockInventory, err := restarted.lockInventory(t.Context())
 	require.NoError(t, err)
@@ -48,13 +48,15 @@ func TestDeviceTargetSnapshotReconcilesRestoredTarget(t *testing.T) {
 		unlockInventory()
 		t.Fatal("snapshot waited for the service lock or inventory gate")
 	}
-	require.True(t, retained.pending)
+	require.False(t, retained.pending)
 	require.Len(t, retained.targets, 1)
 	require.Equal(t, initial[0].ID, retained.targets[0].ID)
 	require.Equal(t, "offline", retained.targets[0].Availability)
 	require.False(t, retained.targets[0].CanControl)
 
-	require.Eventually(t, func() bool { return !restarted.targetDiscovery.active() }, time.Second, 10*time.Millisecond)
+	require.False(t, restarted.targetDiscovery.active())
+	_, err = restarted.DiscoverPhysicalDeviceTargets(t.Context(), "owner")
+	require.NoError(t, err)
 	targets, pending := restarted.DeviceTargetSnapshot(t.Context(), "owner")
 	require.False(t, pending)
 	require.Len(t, targets, 1)
@@ -64,7 +66,7 @@ func TestDeviceTargetSnapshotReconcilesRestoredTarget(t *testing.T) {
 	require.True(t, targets[0].CanControl)
 }
 
-func TestRestoredDeviceStateReconcilesWithoutListingTargets(t *testing.T) {
+func TestRestoredDeviceStateRequiresExplicitReconnect(t *testing.T) {
 	_, db := testService(t)
 	_, adapter := newNativeWorkspaceFixture(t)
 	registry := strategyregistry.New(adapter)
@@ -80,8 +82,8 @@ func TestRestoredDeviceStateReconcilesWithoutListingTargets(t *testing.T) {
 	first, err := restarted.GetDeviceTarget(t.Context(), initial[0].ID, "owner")
 	require.NoError(t, err)
 	require.Equal(t, "offline", first.Availability)
-	require.Eventually(t, func() bool {
-		target, err := restarted.GetDeviceTarget(t.Context(), initial[0].ID, "owner")
-		return err == nil && target.Availability == "ready"
-	}, 2*time.Second, 10*time.Millisecond)
+	require.False(t, restarted.targetDiscovery.active())
+	target, err := restarted.ReconnectDeviceTarget(t.Context(), initial[0].ID, "owner")
+	require.NoError(t, err)
+	require.Equal(t, "ready", target.Availability)
 }

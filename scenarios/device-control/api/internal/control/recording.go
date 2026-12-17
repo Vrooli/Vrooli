@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	authdomain "device-control/internal/auth"
-	"device-control/internal/evidence"
-	"device-control/strategy"
+	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/evidence"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"github.com/google/uuid"
 )
@@ -532,22 +532,9 @@ func (s *Service) FinalizeReviewRecording(ctx context.Context, deviceID, actor, 
 	audioTracks := make([]bool, 0, len(referenceIDs))
 	audioCount := 0
 	for index, id := range referenceIDs {
-		data, kind, readErr := s.ArtifactContext(ctx, id)
+		data, readErr := s.readChapter(ctx, id, deviceID, session.ID)
 		if readErr != nil {
-			return ReviewRecordingResult{}, fmt.Errorf("read chapter recording %q: %w", id, readErr)
-		}
-		if err := s.verifyRecordingProvenance(ctx, id, data, deviceID, session.ID); err != nil {
-			return ReviewRecordingResult{}, err
-		}
-		// Artifact kinds are currently kept in memory, so retained recordings
-		// lose their kind when the service restarts. Validate those bytes as a
-		// video rather than rejecting a recoverable producer-owned artifact.
-		if kind == "" {
-			if _, _, _, probeErr := evidence.MeasureVideo(data); probeErr != nil {
-				return ReviewRecordingResult{}, fmt.Errorf("chapter evidence %q has no retained kind and is not a readable video: %w", id, probeErr)
-			}
-		} else if kind != "video" {
-			return ReviewRecordingResult{}, fmt.Errorf("chapter evidence %q is %q, not video", id, kind)
+			return ReviewRecordingResult{}, readErr
 		}
 		hasAudio, audioErr := evidence.InspectAudioTrack(data)
 		if audioErr != nil {

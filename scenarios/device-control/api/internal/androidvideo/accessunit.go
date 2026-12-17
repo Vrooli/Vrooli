@@ -26,6 +26,42 @@ func NewAccessUnitAssembler(maxBytes int) *AccessUnitAssembler {
 	return &AccessUnitAssembler{limit: maxBytes}
 }
 
+// ReadPicture needs at most two bytes of lookahead. Waiting for the entire
+// next NAL would also wait for a third start code, adding a full display
+// update of latency and sometimes stranding an idle screen's last picture.
+// A stream ending without another boundary is not proof of a complete frame.
+func (a *AccessUnitAssembler) ReadPicture(r *AnnexBReader) (*AccessUnit, error) {
+	for {
+		nal, err := r.Next()
+		if err != nil {
+			return nil, err
+		}
+		if unit, err := a.Push(nal); err != nil || unit != nil {
+			return unit, err
+		}
+		if a.hasSlice {
+			// The encoder writes a picture whole. Quiet after it is its end.
+			if r.Settled() {
+				return a.take(), nil
+			}
+			next, err := r.r.Peek(2)
+			for errors.Is(err, errQuiet) {
+				next, err = r.r.Peek(2)
+			}
+			if err != nil {
+				return nil, err
+			}
+			if next[0]&0x80 == 0 && pictureBoundary(next[0]&31, next[1]&0x80 != 0) {
+				return a.take(), nil
+			}
+		}
+	}
+}
+
+func pictureBoundary(kind byte, first bool) bool {
+	return (kind == 1 || kind == 5) && first || (kind >= 6 && kind <= 11) || (kind >= 13 && kind <= 18)
+}
+
 // Push consumes a single header-plus-payload NAL. A non-nil result is the
 // completed previous picture; the supplied NAL starts the next one.
 func (a *AccessUnitAssembler) Push(nal []byte) (*AccessUnit, error) {
@@ -49,7 +85,7 @@ func (a *AccessUnitAssembler) Push(nal []byte) (*AccessUnit, error) {
 			return nil, ErrUnsupportedH264
 		}
 	}
-	boundary := a.hasSlice && ((!isSlice && (kind == 6 || kind == 7 || kind == 8 || kind == 9 || kind == 10 || kind == 11 || kind == 13 || kind == 14 || kind == 15 || kind == 16 || kind == 17 || kind == 18)) || (isSlice && first))
+	boundary := a.hasSlice && pictureBoundary(kind, first)
 	var completed *AccessUnit
 	if boundary {
 		completed = a.take()

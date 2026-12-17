@@ -13,9 +13,9 @@ import (
 	"log"
 	"net/http"
 
-	"device-control/internal/clock"
-	"device-control/internal/middleware"
-	"device-control/internal/module"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/clock"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/middleware"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/module"
 
 	"github.com/gorilla/handlers"
 	"github.com/gorilla/mux"

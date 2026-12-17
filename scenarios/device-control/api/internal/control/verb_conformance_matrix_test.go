@@ -7,13 +7,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"device-control/internal/androidartifact"
-	"device-control/internal/conformance"
-	"device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidartifact"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/conformance"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 func flowFromVerbRoute(route conformance.VerbRoute) Flow {

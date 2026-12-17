@@ -6,10 +6,11 @@ import (
 	"strings"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	identitydomain "device-control/internal/identity"
-	"device-control/strategy"
-	"device-control/strategy/androidtvremote"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	identitydomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidtvremote"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/googlecast"
 )
 
 func (s *Service) strategyForDevice(deviceID string) (strategy.Strategy, bool) {
@@ -54,6 +55,26 @@ func (s *Service) strategyForEffect(deviceID, requestedTransport string) (strate
 	return s.strategyForRoute(deviceID, requestedTransport, true)
 }
 
+// A flow can outlast a discovery result or a pairing credential. Resolve
+// connection-backed effects again before each attempt under the active lease.
+func (s *Service) flowEffectStrategy(ctx context.Context, session Session, transport string, selected strategy.Strategy) (strategy.Strategy, error) {
+	if _, remote := selected.(*androidtvremote.Strategy); !remote {
+		return selected, nil
+	}
+	route, err := s.requireCurrentEffectRoute(session.DeviceID, transport)
+	if err != nil {
+		return nil, err
+	}
+	adapter, ok, err := s.leasedEffectStrategy(ctx, session, session.DeviceID, route)
+	if err != nil {
+		return nil, err
+	}
+	if !ok || adapter.ID() != selected.ID() {
+		return nil, noCurrentEffectRoute(session.DeviceID)
+	}
+	return adapter, nil
+}
+
 // leasedEffectStrategy reuses the Android TV Remote connection only inside
 // one still-held lease. The route is resolved afresh before this method, and
 // the reuse key includes the currently loaded pairing credential and exact
@@ -67,39 +88,43 @@ func (s *Service) leasedEffectStrategy(ctx context.Context, session Session, dev
 	if !isRemote {
 		return adapter, true, nil
 	}
-	key, supported, err := remote.LeaseReuseKey(ctx)
-	if err != nil {
-		return nil, false, err
-	}
-	if !supported {
-		return adapter, true, nil
-	}
-
+	prepared, key, err := remote.PrepareLease(ctx)
 	s.sessionMu.Lock()
-	current, held := s.sessions[session.ID]
-	if !held || current.State != "held" || current.DeviceID != deviceID || current.LeaseToken != session.LeaseToken || !time.Now().Before(current.ExpiresAt) {
+	_, current, held := s.operationLeaseLocked(ctx, session, deviceID)
+	if !held {
 		s.sessionMu.Unlock()
 		return nil, false, fmt.Errorf("lease is no longer held")
+	}
+	previous := s.leaseEffectAdapters[session.ID]
+	if err == nil && key != "" && previous.deviceID == deviceID && previous.key == key {
+		s.sessionMu.Unlock()
+		return previous.adapter, true, nil
+	}
+	if previous.timer != nil {
+		previous.timer.Stop()
+	}
+	// Unpairing or a failed credential lookup also invalidates an existing
+	// negotiation, even though there is no replacement connection.
+	if err != nil || key == "" {
+		delete(s.leaseEffectAdapters, session.ID)
+		s.sessionMu.Unlock()
+		closeEffectAdapter(previous.adapter)
+		if err != nil {
+			return nil, false, err
+		}
+		return prepared, true, nil
 	}
 	if s.leaseEffectAdapters == nil {
 		s.leaseEffectAdapters = make(map[string]leasedEffectAdapter)
 	}
-	if cached, exists := s.leaseEffectAdapters[session.ID]; exists && cached.deviceID == deviceID && cached.key == key {
-		s.sessionMu.Unlock()
-		return cached.adapter, true, nil
-	}
-	previous := s.leaseEffectAdapters[session.ID]
-	if previous.timer != nil {
-		previous.timer.Stop()
-	}
-	entry := leasedEffectAdapter{deviceID: deviceID, key: key, adapter: adapter}
+	entry := leasedEffectAdapter{deviceID: deviceID, key: key, adapter: prepared}
 	entry.timer = time.AfterFunc(time.Until(current.ExpiresAt), func() {
 		s.closeExpiredLeaseEffectAdapter(session.ID, key)
 	})
 	s.leaseEffectAdapters[session.ID] = entry
 	s.sessionMu.Unlock()
 	closeEffectAdapter(previous.adapter)
-	return adapter, true, nil
+	return prepared, true, nil
 }
 
 func closeEffectAdapter(adapter strategy.Strategy) {
@@ -249,11 +274,18 @@ func (s *Service) strategyForTransportProfile(record devicedomain.Record, profil
 	if !found {
 		return nil, false
 	}
+	if cast, ok := base.(*googlecast.Strategy); ok {
+		receiver, valid := retainedCast(record, profile)
+		if !valid {
+			return nil, false
+		}
+		return cast.ForReceiver(receiver), true
+	}
 	// Apply the durable hardware identity before endpoint scoping. A composed
 	// identity can have a different primary serial and several live endpoints.
 	serial := record.Serial
 	if strings.EqualFold(profile.StrategyID, "android-adb") {
-		serial = firstNonEmpty(adbSerialClaim(record), record.Serial)
+		serial = firstNonEmpty(record.ADBSerialClaim(), record.Serial)
 	}
 	if scoped, ok := base.(strategy.DeviceScoped); ok && serial != "" {
 		base = scoped.ForDevice(serial)
@@ -280,11 +312,3 @@ func legacyEmulatorRecord(record devicedomain.Record) bool {
 
 // adbSerialClaim returns the hardware serial an identity carries as an
 // adb-serial claim, or "" when it has none.
-func adbSerialClaim(record devicedomain.Record) string {
-	for _, claim := range record.Claims {
-		if claim.Kind == identitydomain.ADBSerial {
-			return claim.Value
-		}
-	}
-	return ""
-}

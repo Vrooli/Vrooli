@@ -9,9 +9,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 
-	"device-control/internal/desktophelper"
-	"device-control/internal/sessions"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 )
 
 type desktopPinWitness bool

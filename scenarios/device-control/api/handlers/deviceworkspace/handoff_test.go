@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/control"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -54,7 +54,7 @@ func TestDeviceWorkspaceHandoffGatewayScopesExactTargetAndOwner(t *testing.T) {
 		require.Equal(t, initial.ID, binding.TargetID)
 		require.Equal(t, owner, binding.Owner)
 		return statusActive, statusErr
-	}).Mount(router)
+	}, NewViewers(service)).Mount(router)
 	post := func(action, caller, bearer, lease string, payload handoffRequest) *httptest.ResponseRecorder {
 		body, err := json.Marshal(payload)
 		require.NoError(t, err)

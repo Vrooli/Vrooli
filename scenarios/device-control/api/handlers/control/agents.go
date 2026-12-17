@@ -7,10 +7,10 @@ import (
 	"net/http"
 	"strings"
 
-	internal "device-control/internal/control"
-	internalflows "device-control/internal/flows"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/cli-core/cliutil"
+	internal "github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
 )
 
 func (h *handler) listAgents(w http.ResponseWriter, _ *http.Request) {

@@ -4,9 +4,14 @@ package smoketest
 
 import (
 	"fmt"
+	"os/exec"
 	"runtime"
 	"time"
 )
+
+func stampProcessStart(cmd *exec.Cmd) {
+	cmd.Env = append(cmd.Env, "S2D_PROCESS_STARTED_AT="+time.Now().UTC().Format(time.RFC3339Nano))
+}
 
 func cleanupProcessSession(sessionID, _ string, _ time.Duration) ([]int, error) {
 	if sessionID == "" {

@@ -90,12 +90,6 @@ vrooli scenario test vrooli-bridge
 vrooli scenario stop vrooli-bridge
 ```
 
-Use [`bootstrap/README.md`](bootstrap/README.md) for a fresh node. The
-installed agent can discover the control plane over DNS-SD, request pairing,
-show key-derived confirmation words, and persist its assigned identity. An
-owner approves the request with a catalog permission preset; read-only is the
-default.
-
 ## Documentation Map
 
 | Need | Start Here |

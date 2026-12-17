@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"device-control/handlers/health"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/handlers/health"
 
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/require"

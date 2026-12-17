@@ -30,7 +30,7 @@ func (s *Supervisor) prepareWorkspaceLinks() {
 		if a == "" || b == "" {
 			continue
 		}
-		server, client, err := desktop.NewPair(edge.Provider, edge.Caller)
+		server, client, err := edge.Pair()
 		if err != nil {
 			continue
 		} // The optional channel fails closed; the app can still launch.
@@ -40,8 +40,8 @@ func (s *Supervisor) prepareWorkspaceLinks() {
 		if records[b] == nil {
 			records[b] = map[string]string{}
 		}
-		records[a][edge.Caller] = server
-		records[b][edge.Provider] = client
+		records[a][edge.Key()] = server
+		records[b][edge.Key()] = client
 	}
 	for id, links := range records {
 		data, err := json.Marshal(links)
@@ -53,10 +53,7 @@ func (s *Supervisor) prepareWorkspaceLinks() {
 
 func (s *Supervisor) bindWorkspaceLinks(svc manifest.Service, env map[string]string) {
 	delete(env, desktop.LaunchEnv)
-	profile := s.opts.Manifest.Authentication
-	if s.authModes != nil {
-		profile = s.authModes.currentProfile()
-	}
+	profile := s.activeDesktopProfile()
 	if profile == nil {
 		return
 	}
@@ -68,4 +65,13 @@ func (s *Supervisor) bindWorkspaceLinks(svc manifest.Service, env map[string]str
 	if links := s.workspaceLinks[svc.ID]; links != "" {
 		env[desktop.LaunchEnv] = links
 	}
+}
+
+func (s *Supervisor) activeDesktopProfile() *manifest.AuthenticationProfile {
+	if s.authModes == nil {
+		return s.opts.Manifest.Authentication
+	}
+	s.authModes.mu.RLock()
+	defer s.authModes.mu.RUnlock()
+	return s.authModes.currentProfile()
 }

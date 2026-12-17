@@ -8,7 +8,7 @@ import (
 )
 
 // browserPermissionProbePath identifies the artifact-owned page through which
-// a managed BAS session can ask an extension to report its own current grants.
+// a managed Device Control session can ask an extension to report its own current grants.
 // It uses chrome.permissions.getAll() and does not add a manifest permission.
 const browserPermissionProbePath = "__vrooli_bas/permission-report.html"
 
@@ -56,7 +56,7 @@ const browserPermissionProbeJS = `(() => {
 func ensureBrowserPermissionProbe(root string) error {
 	directory := filepath.Join(root, "__vrooli_bas")
 	if err := os.MkdirAll(directory, 0o755); err != nil {
-		return fmt.Errorf("create BAS permission-report directory: %w", err)
+		return fmt.Errorf("create Device Control permission-report directory: %w", err)
 	}
 	for name, want := range map[string][]byte{
 		"permission-report.html": []byte(browserPermissionProbeHTML),
@@ -66,15 +66,15 @@ func ensureBrowserPermissionProbe(root string) error {
 		got, err := os.ReadFile(path)
 		if err == nil {
 			if !bytes.Equal(got, want) {
-				return fmt.Errorf("reserved BAS permission-report asset already exists with different content: %s", name)
+				return fmt.Errorf("reserved Device Control permission-report asset already exists with different content: %s", name)
 			}
 			continue
 		}
 		if !os.IsNotExist(err) {
-			return fmt.Errorf("read BAS permission-report asset %s: %w", name, err)
+			return fmt.Errorf("read Device Control permission-report asset %s: %w", name, err)
 		}
 		if err := os.WriteFile(path, want, 0o644); err != nil {
-			return fmt.Errorf("write BAS permission-report asset %s: %w", name, err)
+			return fmt.Errorf("write Device Control permission-report asset %s: %w", name, err)
 		}
 	}
 	return nil

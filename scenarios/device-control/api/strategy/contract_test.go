@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"testing"
 
-	strategy "device-control/strategy"
-	"device-control/strategy/androidadb"
-	"device-control/strategy/iosmirror"
-	"device-control/strategy/iossimctl"
-	"device-control/strategy/iosxcuitest"
+	strategy "github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/iosmirror"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/iossimctl"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/iosxcuitest"
 
 	"github.com/stretchr/testify/require"
 )
@@ -116,14 +116,16 @@ func TestDeclaredAndroidStepsHaveExecutorImplementations(t *testing.T) {
 	declaration, err := androidadb.NewWithRunner(successfulProbeRunner{}, "").Describe(context.Background())
 	require.NoError(t, err)
 	require.Equal(t, strategy.StatusAvailable, declaration.Status)
-	implemented := map[string]bool{}
-	for _, kind := range []string{"observe", "tap", "key", "wait", "reverse-tcp", "reverse-tcp-remove", "swipe", "long-press", "double-tap", "drag", "fling", "scroll-to", "text", "screen", "semantic-target", "semantic-assert", "install", "install-artifact", "launch", "focus", "close", "minimize", "restore", "stop", "uninstall", "clear-data", "package-state", "settings-open", "grant-permission", "revoke-permission", "device-logs", "framework-logs", "logcat-start", "logcat-stop", "clock-sample", "screenshot", "clipboard-read", "clipboard-write", "screenrecord", "rotate", "network", "deep-link", "share"} {
-		implemented[kind] = true
+	adapter := androidadb.NewWithRunner(successfulProbeRunner{}, "")
+	steps := strategy.ExecutableStepKinds(adapter, declaration)
+	require.NotEmpty(t, steps)
+	for _, kind := range steps {
+		op := strategy.Operation(kind)
+		require.Equal(t, kind, op.Kind)
+		require.Empty(t, op.Gap(adapter, declaration))
 	}
-	implemented["recording-start"] = true
-	implemented["recording-stop"] = true
-	for _, kind := range strategy.StepKinds(declaration) {
-		require.Truef(t, implemented[kind], "capability declaration exposed unsupported step %q", kind)
+	for _, kind := range []string{"pinch", "screenrecord", "bluetooth", "airplane-mode"} {
+		require.NotContains(t, steps, kind)
 	}
 }
 

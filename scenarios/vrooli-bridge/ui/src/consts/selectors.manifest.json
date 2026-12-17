@@ -121,6 +121,50 @@
       "testId": "fleet-pairing-requests",
       "selector": "[data-testid=\"fleet-pairing-requests\"]"
     },
+    "fleet.addMachine.panel": {
+      "testId": "fleet-add-machine",
+      "selector": "[data-testid=\"fleet-add-machine\"]"
+    },
+    "fleet.addMachine.joinTab": {
+      "testId": "fleet-add-machine-join-tab",
+      "selector": "[data-testid=\"fleet-add-machine-join-tab\"]"
+    },
+    "fleet.addMachine.sshTab": {
+      "testId": "fleet-add-machine-ssh-tab",
+      "selector": "[data-testid=\"fleet-add-machine-ssh-tab\"]"
+    },
+    "fleet.firewall.actions": {
+      "testId": "fleet-firewall-actions",
+      "selector": "[data-testid=\"fleet-firewall-actions\"]"
+    },
+    "fleet.firewall.ipInput": {
+      "testId": "fleet-firewall-ip-input",
+      "selector": "[data-testid=\"fleet-firewall-ip-input\"]"
+    },
+    "fleet.join.panel": {
+      "testId": "fleet-join-panel",
+      "selector": "[data-testid=\"fleet-join-panel\"]"
+    },
+    "fleet.join.os": {
+      "testId": "fleet-join-os",
+      "selector": "[data-testid=\"fleet-join-os\"]"
+    },
+    "fleet.join.nodeName": {
+      "testId": "fleet-join-node-name",
+      "selector": "[data-testid=\"fleet-join-node-name\"]"
+    },
+    "fleet.join.controlPlaneUrl": {
+      "testId": "fleet-join-control-plane-url",
+      "selector": "[data-testid=\"fleet-join-control-plane-url\"]"
+    },
+    "fleet.join.command": {
+      "testId": "fleet-join-command",
+      "selector": "[data-testid=\"fleet-join-command\"]"
+    },
+    "fleet.join.copy": {
+      "testId": "fleet-join-copy",
+      "selector": "[data-testid=\"fleet-join-copy\"]"
+    },
     "fleet.onboard.form": {
       "testId": "fleet-onboard-form",
       "selector": "[data-testid=\"fleet-onboard-form\"]"
@@ -192,6 +236,14 @@
     "fleet.onboard.setupPreset": {
       "testId": "fleet-onboard-setup-preset",
       "selector": "[data-testid=\"fleet-onboard-setup-preset\"]"
+    },
+    "fleet.onboard.cliCommand": {
+      "testId": "fleet-onboard-cli-command",
+      "selector": "[data-testid=\"fleet-onboard-cli-command\"]"
+    },
+    "fleet.onboard.copyCliCommand": {
+      "testId": "fleet-onboard-copy-cli-command",
+      "selector": "[data-testid=\"fleet-onboard-copy-cli-command\"]"
     },
     "fleet.onboard.setupResources": {
       "testId": "fleet-onboard-setup-resources",
@@ -715,7 +767,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "11bd40692d6bcc12a17d5d226a3a398211e7fe994f86443929a8bd1e54a3bd80",
-    "ui/src/consts/selectors.ts": "f3fa9d43bbcd1e145e9018d69e418fbb40a423e54714ee454e4392fcb89cd266",
+    "ui/src/consts/selectors.ts": "f9e92ebbd676da5f46a92c2c0ba8d63d0eed658027817dfd4e53f2840160fbcc",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

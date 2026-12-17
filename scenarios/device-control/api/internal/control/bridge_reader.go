@@ -77,7 +77,7 @@ func (r *lazyBridgeAttachedReader) Get(ctx context.Context, id string) (Attached
 	if err != nil {
 		return AttachedDevice{}, fmt.Errorf("get bridge attached device: %w", err)
 	}
-	if resp == nil || resp.Msg.Device == nil {
+	if resp == nil || resp.Msg == nil || resp.Msg.Device == nil {
 		return AttachedDevice{}, fmt.Errorf("bridge returned no attached device")
 	}
 	return attachedFromProto(resp.Msg.Device), nil
@@ -87,7 +87,7 @@ func attachedFromProto(d *attachedv1.AttachedDevice) AttachedDevice {
 	if d == nil {
 		return AttachedDevice{}
 	}
-	return AttachedDevice{ID: d.Id, Name: d.Name, HostNodeID: d.HostNodeId, Kind: d.Kind, Transport: d.Transport, Serial: d.Serial, OSVersion: d.OsVersion, TrustState: d.TrustState, Reachability: d.Reachability, HealthReason: d.HealthReason}
+	return AttachedDevice{ID: d.Id, Name: d.Name, HostNodeID: d.HostNodeId, Kind: d.Kind, Transport: d.Transport, Serial: d.Serial, OSVersion: d.OsVersion, TrustState: d.TrustState, Revoked: d.RevokedAt != nil, Reachability: d.Reachability, HealthReason: d.HealthReason}
 }
 
 // ownerSessionHTTPClient supplies Bridge's owner credential without putting a

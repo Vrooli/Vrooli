@@ -6,8 +6,8 @@ import (
 	"io"
 	"time"
 
-	authdomain "device-control/internal/auth"
-	"device-control/strategy"
+	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"github.com/google/uuid"
 )
@@ -153,10 +153,6 @@ func (s *Service) recordAuthAudit(ctx context.Context, actor, deviceID, verb, ou
 		record.BeforeLockState = unlock.BeforeLockState
 		record.AfterLockState = unlock.AfterLockState
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.db != nil {
-		_, _ = s.db.ExecContext(ctx, `INSERT INTO device_control_audits (id, actor, device_id, lease_id, verb, outcome, created_at, redaction_verified, redaction_opted_out, profile_id, method, attempts, provider_state, before_lock_state, after_lock_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, record.ID, record.Actor, record.DeviceID, record.LeaseID, record.Verb, record.Outcome, record.CreatedAt.Format(time.RFC3339Nano), 1, 0, record.ProfileID, record.Method, record.Attempts, record.ProviderState, record.BeforeLockState, record.AfterLockState)
-	}
-	s.audits = append(s.audits, record)
+
+	s.journal.Append(ctx, record)
 }

@@ -8,7 +8,6 @@ import (
 
 	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	"scenario-to-desktop-api/procmetrics"
-	"scenario-to-desktop-api/smoketest"
 )
 
 const PerformanceBaselineSchemaVersion = 1
@@ -215,39 +214,6 @@ func slowestRole(samples []PerformanceSample) string {
 		}
 	}
 	return name
-}
-
-// LaunchPhaseDurations derives named segments without inferring missing
-// events as zero. This is the stable input to later cold/warm aggregation.
-func LaunchPhaseDurations(trace smoketest.LaunchTrace) []deliveryramp.PhaseDuration {
-	segments := []struct {
-		name       string
-		start, end smoketest.LaunchEventName
-	}{
-		{"process_to_splash_first_paint", smoketest.EventDemoSpawn, smoketest.EventSplashFirstPaint},
-		{"splash_to_app_ready", smoketest.EventSplashFirstPaint, smoketest.EventAppReady},
-		{"runtime_spawn_to_ready", smoketest.EventRuntimeSpawned, smoketest.EventRuntimeReady},
-		{"server_to_app_ready", smoketest.EventServerReady, smoketest.EventAppReady},
-	}
-	result := make([]deliveryramp.PhaseDuration, 0, len(segments))
-	for _, segment := range segments {
-		duration, err := trace.Segment(segment.start, segment.end)
-		if err != nil {
-			result = append(result, deliveryramp.PhaseDuration{Name: segment.name, Reason: err.Error()})
-			continue
-		}
-		result = append(result, deliveryramp.PhaseDuration{Name: segment.name, Available: true, DurationMs: duration.Milliseconds()})
-	}
-	return result
-}
-
-func PackagedLaunchPhaseDurations(sample smoketest.PackagedLaunchSample) []deliveryramp.PhaseDuration {
-	phases := smoketest.PackagedLaunchPhases(sample)
-	result := make([]deliveryramp.PhaseDuration, 0, len(phases))
-	for _, phase := range phases {
-		result = append(result, deliveryramp.PhaseDuration{Name: phase.Name, Available: phase.Available, DurationMs: phase.DurationMs, Reason: phase.Reason})
-	}
-	return result
 }
 
 // Distribution is the deterministic summary used by baseline comparisons.

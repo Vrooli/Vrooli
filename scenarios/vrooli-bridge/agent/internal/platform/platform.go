@@ -3,18 +3,19 @@
 // assumptions (OT-P0-007). Phase 0 ships the portable pieces every later phase
 // builds on: the per-OS state directory and a typed identifier for the native
 // service manager. The privileged-helper install adapters (systemd / launchd /
-// Windows Service) land in Phase 4 behind ServiceManagerKind.
+// Windows Task Scheduler S4U task) live behind ServiceManagerKind.
 //
-// Everything here uses the cross-platform stdlib (os.UserConfigDir, runtime)
-// rather than hardcoded paths or build-tagged files, so the package compiles
+// Everything here uses shared platform state-dir resolution and the stdlib
+// runtime rather than hardcoded paths or build-tagged files, so the package compiles
 // and behaves identically across the CGO_ENABLED=0 cross-compile matrix.
 package platform
 
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"runtime"
+
+	nodestate "github.com/vrooli/platform-go/nodestate"
 )
 
 // ServiceManagerKind names the platform-native background-service mechanism the
@@ -25,9 +26,9 @@ type ServiceManagerKind string
 
 const (
 	ServiceManagerUnknown ServiceManagerKind = "unknown"
-	ServiceManagerSystemd ServiceManagerKind = "systemd"         // Linux
-	ServiceManagerLaunchd ServiceManagerKind = "launchd"         // macOS
-	ServiceManagerWindows ServiceManagerKind = "windows-service" // Windows
+	ServiceManagerSystemd ServiceManagerKind = "systemd"      // Linux
+	ServiceManagerLaunchd ServiceManagerKind = "launchd"      // macOS
+	ServiceManagerWindows ServiceManagerKind = "windows-task" // Windows Task Scheduler S4U
 )
 
 // NativeServiceManager reports the service manager for the OS the agent is
@@ -48,12 +49,12 @@ func NativeServiceManager() ServiceManagerKind {
 
 // StateDir returns the directory the agent persists its runtime state in
 // (the Ed25519 credential, the pinned control-plane key, a small amount of
-// run bookkeeping). It is rooted at the OS-appropriate per-user config
-// location via os.UserConfigDir:
+// run bookkeeping). It uses the shared per-user state root so foreground runs
+// and bootstrap/service installs converge on the same location:
 //
-//	Linux:   $XDG_CONFIG_HOME/vrooli-bridge-agent  (~/.config/...)
-//	macOS:   ~/Library/Application Support/vrooli-bridge-agent
-//	Windows: %AppData%\vrooli-bridge-agent
+//	Linux:   $XDG_STATE_HOME/vrooli-bridge-agent  (~/.local/state/...)
+//	macOS:   $XDG_STATE_HOME/vrooli-bridge-agent  (~/.local/state/...)
+//	Windows: %LOCALAPPDATA%\Vrooli\Bridge\agent
 //
 // A BRIDGE_AGENT_STATE_DIR override takes precedence so a service install
 // (which runs as a dedicated non-privileged user, DECISIONS.md) and tests can
@@ -63,11 +64,11 @@ func StateDir() (string, error) {
 	if override := os.Getenv("BRIDGE_AGENT_STATE_DIR"); override != "" {
 		return ensureDir(override)
 	}
-	base, err := os.UserConfigDir()
+	home, err := os.UserHomeDir()
 	if err != nil {
-		return "", fmt.Errorf("resolve user config dir: %w", err)
+		return "", fmt.Errorf("resolve agent state dir: %w", err)
 	}
-	return ensureDir(filepath.Join(base, "vrooli-bridge-agent"))
+	return ensureDir(nodestate.DefaultStateDir(runtime.GOOS, home, os.Getenv))
 }
 
 func ensureDir(path string) (string, error) {

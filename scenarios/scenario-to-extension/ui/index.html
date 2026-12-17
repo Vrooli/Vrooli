@@ -270,10 +270,10 @@
             <section id="tab-testing" class="tab-content">
                 <div class="card">
                     <h2>Managed Extension Validation</h2>
-                    <p>Extension validation runs only inside an existing Agent Manager authorized BAS session. This page has no browser grant and cannot install or launch an extension.</p>
+                    <p>Extension validation runs only inside an existing Agent Manager authorized Device Control session. This page has no browser grant and cannot install or launch an extension.</p>
                     <p>From the authorized run, validate a ready build with the production owner path:</p>
-                    <pre><code>scenario-to-extension extension test --build-id BUILD_ID --session-id BAS_SESSION_ID</code></pre>
-                    <p>The resulting owner receipt binds the generated artifact and manifest digests to the BAS session, permission profile, lease, install, reload, validation, and permission inventory.</p>
+                    <pre><code>scenario-to-extension extension test --build-id BUILD_ID --session-id BROWSER_SESSION_ID</code></pre>
+                    <p>The resulting owner receipt binds the generated artifact and manifest digests to the Device Control session, permission profile, lease, install, reload, validation, and permission inventory.</p>
                 </div>
             </section>
         </div>

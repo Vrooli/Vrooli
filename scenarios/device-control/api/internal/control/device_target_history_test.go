@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/devicehistory"
-	"device-control/strategy"
-	"device-control/strategy/androidadb"
-	strategyregistry "device-control/strategy/registry"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/devicehistory"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 
 	"github.com/stretchr/testify/require"
 )
@@ -121,7 +121,7 @@ func TestDeviceHistoryCannotDelayTakeoverOrPublishAfterIt(t *testing.T) {
 	defer cancel()
 	human, err := service.TakeDeviceTarget(takeoverCtx, target.ID, binding.Owner, turn.ControlID)
 	require.NoError(t, err)
-	require.NoError(t, service.TapDeviceTarget(takeoverCtx, target.ID, binding.Owner, human.LeaseToken, workspaceTap(0, 0, 2, 2)))
+	require.NoError(t, service.InputDeviceTarget(takeoverCtx, target.ID, binding.Owner, human.LeaseToken, workspaceTap(0, 0, 2, 2)))
 	close(unblock)
 	require.Eventually(t, func() bool {
 		service.deviceHistoryJobs.mu.Lock()

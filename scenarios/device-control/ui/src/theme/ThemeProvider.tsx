@@ -1,22 +1,16 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-
-export type ThemeChoice = "light" | "dark" | "system";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { ThemeContext, type ThemeChoice, type ThemeContextValue } from "./useTheme";
 
 const STORAGE_KEY = "vrooli.theme";
 
-interface ThemeContextValue {
-  /** The user's stated choice (light/dark/system). */
-  choice: ThemeChoice;
-  /** The currently-applied theme; `system` resolves to light or dark via media query. */
-  resolved: "light" | "dark";
-  setTheme: (choice: ThemeChoice) => void;
-}
-
-const ThemeContext = createContext<ThemeContextValue | null>(null);
-
 const readStoredChoice = (): ThemeChoice => {
   if (typeof window === "undefined") return "system";
-  const stored = window.localStorage.getItem(STORAGE_KEY);
+  let stored: string | null;
+  try {
+    stored = window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return "system";
+  }
   if (stored === "light" || stored === "dark" || stored === "system") {
     return stored;
   }
@@ -51,7 +45,7 @@ interface ThemeProviderProps {
 
 export function ThemeProvider({ children, initialChoice }: ThemeProviderProps) {
   const [choice, setChoice] = useState<ThemeChoice>(() => initialChoice ?? readStoredChoice());
-  const [resolved, setResolved] = useState<"light" | "dark">(() => resolveChoice(initialChoice ?? readStoredChoice()));
+  const [resolved, setResolved] = useState<"light" | "dark">(() => resolveChoice(choice));
 
   useEffect(() => {
     applyTheme(resolved, choice);
@@ -70,19 +64,15 @@ export function ThemeProvider({ children, initialChoice }: ThemeProviderProps) {
     setChoice(next);
     setResolved(resolveChoice(next));
     if (typeof window !== "undefined") {
-      window.localStorage.setItem(STORAGE_KEY, next);
+      try {
+        window.localStorage.setItem(STORAGE_KEY, next);
+      } catch {
+        /* Tab only. */
+      }
     }
   }, []);
 
   const value = useMemo<ThemeContextValue>(() => ({ choice, resolved, setTheme }), [choice, resolved, setTheme]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
-}
-
-export function useTheme(): ThemeContextValue {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) {
-    throw new Error("useTheme must be called inside <ThemeProvider>");
-  }
-  return ctx;
 }

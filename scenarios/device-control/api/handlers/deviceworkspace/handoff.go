@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"device-control/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"

@@ -5,12 +5,26 @@ package smoketest
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
+
+// Node process.hrtime and the Linux launcher share CLOCK_MONOTONIC. A
+// paired UTC stamp also lets Electron detect wall-clock changes at startup.
+func stampProcessStart(cmd *exec.Cmd) {
+	var monotonic unix.Timespec
+	err := unix.ClockGettime(unix.CLOCK_MONOTONIC, &monotonic)
+	cmd.Env = append(cmd.Env, "S2D_PROCESS_STARTED_AT="+time.Now().UTC().Format(time.RFC3339Nano))
+	if err == nil {
+		cmd.Env = append(cmd.Env, "S2D_PROCESS_MONOTONIC_NS="+strconv.FormatInt(monotonic.Nano(), 10))
+	}
+}
 
 // cleanupProcessSession includes children that move groups or sanitize their
 // environment. The optional root is allocated by the smoke owner before launch.

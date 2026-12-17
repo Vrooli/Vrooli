@@ -11,7 +11,7 @@ The `scenario-to-extension` scenario provides a complete system for generating b
 - **🔧 Full Extension Generation**: Complete extensions with background services, content scripts, and popup interfaces
 - **📄 Specialized Templates**: Content script only, background only, or popup only variants
 - **🚀 Automated Build System**: Complete development tooling with hot reload and production builds  
-- **🧪 Integrated Testing**: BAS/Playwright-powered testing with screenshot validation
+- **🧪 Integrated Testing**: Device Control/Playwright-powered testing with screenshot validation
 - **⚙️ API Integration**: Seamless connection between extensions and scenario APIs
 - **🎨 Modern UI**: Web-based management interface for generation and testing
 
@@ -20,9 +20,9 @@ The `scenario-to-extension` scenario provides a complete system for generating b
 ### Prerequisites
 
 - Vrooli platform running locally
-- browser-automation-studio available (for testing)
+- device-control available (for testing)
 - Node.js 18+ (for extension builds)
-- Browser Automation Studio and an existing Agent Manager authorized session (for extension validation)
+- Device Control and an existing Agent Manager authorized session (for extension validation)
 
 ### Installation
 
@@ -51,22 +51,22 @@ scenario-to-extension generate web-scraper \
 # Build the extension  
 scenario-to-extension build ./platforms/extension
 
-# Validate in the caller's already-open authorized BAS session.
-scenario-to-extension extension test --build-id BUILD_ID --session-id BAS_SESSION_ID
+# Validate in the caller's already-open authorized Device Control session.
+scenario-to-extension extension test --build-id BUILD_ID --session-id BROWSER_SESSION_ID
 ```
 
-For the managed-session production path, pass a ready build id and an existing BAS
+For the managed-session production path, pass a ready build id and an existing Device Control
 session id. The extension owner uses the build id as an opaque artifact reference,
-checks the recorded SHA-256, then asks BAS to install, reload, and validate the
+checks the recorded SHA-256, then asks Device Control to install, reload, and validate the
 extension inside that same session:
 
 ```bash
-scenario-to-extension extension test --build-id BUILD_ID --session-id BAS_SESSION_ID
+scenario-to-extension extension test --build-id BUILD_ID --session-id BROWSER_SESSION_ID
 ```
 
-The extension id is derived from the verified artifact manifest by BAS. To assert a known
-expected id, pass `--expect-extension-id CHROME_EXTENSION_ID`; BAS still derives and authorizes
-the id from the artifact. This path requires the BAS origin in `BAS_AGENT_ACCESS_URL` and forwards exactly one Agent Manager identity token and browser-grant receipt from the authorized run headers. Redirects are not followed, so those credentials cannot cross to another origin. BAS rechecks the run grant and session permission for each lifecycle operation. The returned `lifecycle_receipt` binds build/artifact digests, session, BAS owner/lease/profile/permission/caller tuple, install/reload/validation receipts and fresh permission inventory. Permission evidence reports `scope: grant_set_only` and `per_tab_site_access: not_measured`; it records runtime grants only and does not prove extension access to the current site, including for `activeTab`. Stale, replayed, or cross-run receipt chains fail before the next effect. It never accepts a host filesystem path as an install artifact and never starts a second browser. The selected-tab bridge template
+The extension id is derived from the verified artifact manifest by Device Control. To assert a known
+expected id, pass `--expect-extension-id CHROME_EXTENSION_ID`; Device Control still derives and authorizes
+the id from the artifact. The API discovers Device Control by scenario name. For an explicit deployment, set `DEVICE_CONTROL_API_BASE_URL` to its origin without a path. The API forwards exactly one Agent Manager identity token and browser-grant receipt from the authorized run headers. Redirects are not followed, so those credentials cannot cross to another origin. Device Control rechecks the run grant and session permission for each lifecycle operation. The returned `lifecycle_receipt` binds build/artifact digests, session, Device Control owner/lease/profile/permission/caller tuple, install/reload/validation receipts and fresh permission inventory. Permission evidence reports `scope: grant_set_only` and `per_tab_site_access: not_measured`; it records runtime grants only and does not prove extension access to the current site, including for `activeTab`. Stale, replayed, or cross-run receipt chains fail before the next effect. It never accepts a host filesystem path as an install artifact and never starts a second browser. The [Device Control extension](../device-control/extension/README.md)
 is a separate consented attachment path and does not install or reload extensions
 in a user's signed-in browser.
 
@@ -145,8 +145,8 @@ scenario-to-extension build ./platforms/extension --minify
 
 ### Testing  
 ```bash
-# Use the owner-issued build and the caller's existing authorized BAS session.
-scenario-to-extension extension test --build-id BUILD_ID --session-id BAS_SESSION_ID
+# Use the owner-issued build and the caller's existing authorized Device Control session.
+scenario-to-extension extension test --build-id BUILD_ID --session-id BROWSER_SESSION_ID
 ```
 
 ### Status & Management
@@ -361,7 +361,7 @@ Create specialized templates for specific use cases:
 - **Extension Documentation**: Generated extensions include complete README files
 - **Chrome Extension APIs**: https://developer.chrome.com/extensions
 - **Firefox WebExtensions**: https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions
-- **Browser Automation (BAS/Playwright)**: scenarios/browser-automation-studio
+- **Browser Automation (Device Control/Playwright)**: scenarios/device-control
 - **Vrooli Platform**: https://github.com/vrooli/vrooli
 
 ## 🐛 Troubleshooting

@@ -91,26 +91,46 @@ use the same byte-ordered path/content framing. Run `test:stamp` for isolated
 read-only/stale-input regressions; the normal build-tools test entry includes them.
 A valid input stamp is a freshness check, not a native packaging/release verdict.
 
-A committed shell needs one reviewed generation input shared with its comparator.
-BAS's source shell uses `.vrooli/electron-shell-config.json` (proxy/basic), while
-its historical `.vrooli/desktop-config.json` remains a distinct saved bundled
-profile. Neither profile is silently substituted for the other. The reviewed
-source shell preserves current presentation and the existing bundle resource and
-Linux signing hook. Source regeneration can use the supported template-generator
-CLI with the explicit source-profile JSON from the BAS scenario directory;
-dependency installation remains governed separately. A source-only refresh sets
-`SKIP_DESKTOP_DEPENDENCY_INSTALL=1`. Do not hand-edit generated output or weaken
-byte/security comparisons to reconcile a mismatched profile.
+### Bundle Device Control
 
+Follow the [Device Control staging procedure](../../../device-control/bundle/README.md#transfer-interactive-desktop-browser-assets).
+The generated bundle takes its service definitions from the scenario.
+Device Control packages the driver, Node and verified browser under one
+asset root. Confirm that the target host supports sandboxed launch and the
+[local verification worker](../../../device-control/verification/README.md#desktop-requirements).
+Select the platform for which the staged assets were verified.
+The [Linux AppImage guide](linux-appimage.md) covers first use, reopen,
+private extraction on hosts without FUSE and focused launcher validation.
 
-New generation build-status artifacts retain`derived_config_sha256` for the exact
-temporary JSON bytes and`derived_config_status=ephemeral-not-retained`. The worker
-removes that temporary file; it no longer advertises`config_path` as reusable.
+The standalone Device Control shell serves its UI on its own loopback port.
+The shell uses that URL even when custom-scheme optimization is requested,
+because the original requesting frame must be available to the main process.
+A child frame, different origin or reused request cannot open the private
+browser channel. The supervisor forwards each admitted request to the
+installation's own personal-browser socket. The live development instance
+and a second installation use different sockets.
+
+Run the renderer check on a Linux builder with Electron dependencies installed.
+From `scenarios/scenario-to-desktop`, choose a fresh private output directory
+for `OUT` and run the following commands.
+
+```sh
+templates/vanilla/node_modules/.bin/esbuild templates/vanilla/runtime/device-control-renderer.ts --bundle --platform=node --outfile="$OUT/renderer.cjs"
+export DEVICE_CONTROL_TEST_RENDERER="$OUT/renderer.cjs"
+export DEVICE_CONTROL_TEST_ELECTRON="$PWD/templates/vanilla/node_modules/electron/dist/electron"
+(cd runtime && xvfb-run -a go test . -run 'TestDeviceControl(Electron|Renderer)')
+```
+
+The check uses a private API fixture. Native packaging, update and clean-host
+qualification still need a verified browser inventory on each target.
+
+New generation build-status artifacts retain `derived_config_sha256` for the exact
+temporary JSON bytes and `derived_config_status=ephemeral-not-retained`. The worker
+removes that temporary file after generation.
 The digest remains diagnostic evidence on successful and failed attempts. It does
 not store arbitrary feature/native-extension/signing inputs, recover their values
 or promise full reproduction. No neighboring profile is automatically asserted to
-be the source. BAS's committed source profile is independently bound by its
-comparator/docs; a generic typed input-reference contract remains future work.
+be the source. A generic typed input reference remains future work.
 Existing historical records are not rewritten or represented as newly qualified.
 
 ## Bounded external experiments
@@ -229,6 +249,12 @@ against each service. A service needs an available matching binary or a
 nonempty source-build declaration. Unsupported cells fail with the target,
 service, and reason; an existing bundle is left untouched by this preflight
 failure.
+
+For a service with a Go build declaration, packaging always runs the Go
+build. Go can reuse its build cache. An existing file at the manifest path
+cannot bypass the current source, distribution flags or native runtime
+settings. If the build fails, packaging stops. Standalone projects outside
+a Vrooli checkout keep their own linker settings.
 
 Each successful package includes `platform-matrix.json` at the bundle root. It
 lists all six target cells, service disposition, and whether each selected

@@ -23,7 +23,7 @@
         "navigate": {
           "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
           "scenario": "scenario-to-desktop",
-          "scenario_path": "/?view=generator&scenario=scenario-to-desktop&bas_fixture=1",
+          "scenario_path": "/?view=generator&scenario=scenario-to-desktop&browser_fixture=1",
           "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
           "timeout_ms": 30000
         },

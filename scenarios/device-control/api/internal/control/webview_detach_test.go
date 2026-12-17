@@ -12,22 +12,14 @@ import (
 	"testing"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
 	repocontract "github.com/vrooli/repo-contract-go"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 	_ "modernc.org/sqlite"
 )
-
-type webViewDetachFixture struct {
-	*fakes.Strategy
-	endpoint  strategy.WebViewEndpoint
-	attached  int
-	detached  []strategy.WebViewEndpoint
-	detachErr error
-}
 
 type durableWebViewTrace struct {
 	mu                sync.Mutex
@@ -49,10 +41,6 @@ type durableWebViewFixture struct {
 	*fakes.Strategy
 	endpoint strategy.WebViewEndpoint
 	trace    *durableWebViewTrace
-}
-
-func (f *durableWebViewFixture) AttachWebView(context.Context, string) (strategy.WebViewEndpoint, error) {
-	return f.endpoint, nil
 }
 
 func (f *durableWebViewFixture) PrepareWebViewAttach(_ context.Context, packageName string) (strategy.WebViewEndpoint, error) {
@@ -485,7 +473,7 @@ func TestWebViewCleanupJournalRestoresWirelessAdapterAfterRestart(t *testing.T) 
 	base := &durableWebViewFixture{Strategy: fakes.New("android-adb", strategy.StatusAvailable, strategy.CapWebViewAttach), endpoint: trace.forwardEndpoint, trace: trace}
 	svc, err := NewWithDB(strategyregistry.New(base), db)
 	require.NoError(t, err)
-	require.NoError(t, svc.persistTransportState(context.Background(), transportState{DeviceID: "wireless-phone", Serial: "wireless-serial", StrategyID: "android-adb", Transport: "wireless", Endpoint: "192.0.2.10:5555", UpdatedAt: time.Now().UTC()}))
+	require.NoError(t, svc.persistInventory(context.Background(), &transportState{DeviceID: "wireless-phone", Serial: "wireless-serial", StrategyID: "android-adb", Transport: "wireless", Endpoint: "192.0.2.10:5555", UpdatedAt: time.Now().UTC()}))
 	endpoint, err := svc.registerWebViewAttachment(context.Background(), ownedWebViewAttachment{endpoint: trace.forwardEndpoint, deviceID: "wireless-phone", actor: "fixture-owner", leaseID: "old-lease", transport: "wireless", strategyID: "android-adb", serial: "wireless-serial", phase: "active"})
 	require.NoError(t, err)
 	require.NoError(t, db.Close())
@@ -504,22 +492,17 @@ func TestWebViewCleanupJournalRestoresWirelessAdapterAfterRestart(t *testing.T) 
 	trace.mu.Unlock()
 }
 
-func (f *webViewDetachFixture) AttachWebView(context.Context, string) (strategy.WebViewEndpoint, error) {
-	f.attached++
-	return f.endpoint, nil
-}
-
-func (f *webViewDetachFixture) DetachWebView(_ context.Context, endpoint strategy.WebViewEndpoint) error {
-	f.detached = append(f.detached, endpoint)
-	return f.detachErr
-}
-
 func TestWebViewAttachmentHasOwnerBoundDetachAfterLeaseRelease(t *testing.T) {
-	fixture := &webViewDetachFixture{
+	trace := &durableWebViewTrace{}
+	fixture := &durableWebViewFixture{trace: trace,
 		Strategy: fakes.New("android-adb", strategy.StatusAvailable, strategy.CapWebViewAttach),
 		endpoint: strategy.WebViewEndpoint{Package: "com.example.app", Socket: "webview_devtools_remote_1234", CDPEndpoint: "http://127.0.0.1:43123", RendererID: "renderer-1", RendererURL: "https://example.test", Transport: "adb-forward"},
 	}
-	svc := New(strategyregistry.New(fixture))
+	db, err := sql.Open("sqlite", "file:"+t.Name()+"?mode=memory&cache=shared")
+	require.NoError(t, err)
+	defer db.Close()
+	svc, err := NewWithDB(strategyregistry.New(fixture), db)
+	require.NoError(t, err)
 	now := time.Now().UTC()
 	capability := strategy.Capability{Name: strategy.CapWebViewAttach, Status: strategy.StatusAvailable}
 	svc.devices.Upsert(devicedomain.Record{
@@ -531,7 +514,7 @@ func TestWebViewAttachmentHasOwnerBoundDetachAfterLeaseRelease(t *testing.T) {
 
 	_, err = svc.AttachWebView(context.Background(), "phone", "other-actor", lease.LeaseToken, "com.example.app", "usb")
 	require.ErrorContains(t, err, "owned by another actor")
-	require.Zero(t, fixture.attached)
+	require.False(t, trace.forward)
 
 	attachment, err := svc.AttachWebView(context.Background(), "phone", "operator", lease.LeaseToken, "com.example.app", "usb")
 	require.NoError(t, err)
@@ -540,34 +523,34 @@ func TestWebViewAttachmentHasOwnerBoundDetachAfterLeaseRelease(t *testing.T) {
 
 	_, err = svc.AttachWebView(context.Background(), "phone", "operator", lease.LeaseToken, "com.example.app", "usb")
 	require.ErrorContains(t, err, "already has an attached WebView")
-	require.Equal(t, 1, fixture.attached)
+	require.True(t, trace.forward)
 
 	_, err = svc.Release(lease.ID)
 	require.NoError(t, err)
 	_, err = svc.DetachWebView(context.Background(), "phone", "someone-else", attachment.AttachmentID)
 	require.ErrorContains(t, err, "not owned")
-	require.Empty(t, fixture.detached)
+	require.Empty(t, trace.detached)
 	_, err = svc.DetachWebView(context.Background(), "other-device", "operator", attachment.AttachmentID)
 	require.ErrorContains(t, err, "not owned")
-	require.Empty(t, fixture.detached)
+	require.Empty(t, trace.detached)
 
-	fixture.detachErr = errors.New("synthetic forward removal failure")
+	trace.detachErr = errors.New("synthetic forward removal failure")
 	_, err = svc.DetachWebView(context.Background(), "phone", "operator", attachment.AttachmentID)
 	require.ErrorContains(t, err, "synthetic forward removal failure")
-	require.Len(t, fixture.detached, 1)
-	fixture.detachErr = nil
+	require.Len(t, trace.detached, 1)
+	trace.detachErr = nil
 	result, err := svc.DetachWebView(context.Background(), "phone", "operator", attachment.AttachmentID)
 	require.NoError(t, err)
 	require.True(t, result.Detached)
-	require.Len(t, fixture.detached, 2)
-	require.Equal(t, attachment.AttachmentID, fixture.detached[1].AttachmentID)
+	require.Len(t, trace.detached, 2)
+	require.Equal(t, attachment.AttachmentID, trace.detached[1].AttachmentID)
 
-	audits := svc.AuditContext(context.Background())
+	audits := auditRecords(t, svc)
 	require.Len(t, audits, 3)
-	require.Equal(t, "webview-attach", audits[0].Verb)
+	require.Equal(t, "webview-attach", audits[2].Verb)
 	require.Equal(t, "webview-detach", audits[1].Verb)
 	require.Equal(t, "failure", audits[1].Outcome)
-	require.Equal(t, "success", audits[2].Outcome)
+	require.Equal(t, "success", audits[0].Outcome)
 	for _, audit := range audits {
 		require.NotContains(t, audit.Details, "renderer_url")
 		require.NotContains(t, audit.Details, "do-not-audit")

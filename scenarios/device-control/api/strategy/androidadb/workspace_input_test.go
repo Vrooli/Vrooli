@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/androidinput"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidinput"
 )
 
 type closingWriter struct{ closed chan struct{} }

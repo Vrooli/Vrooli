@@ -19,6 +19,7 @@ import (
 	instancev1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance"
 	instancev1connect "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance/instance_v1connect"
 	"scenario-to-cloud/identity"
+	bridgereach "scenario-to-cloud/reach/bridge"
 )
 
 const (
@@ -32,6 +33,7 @@ const (
 type URLResolver func(context.Context) (string, error)
 
 type Client struct {
+	Bindings   bridgereach.BindingReader
 	HTTP       *http.Client
 	ResolveURL URLResolver
 }

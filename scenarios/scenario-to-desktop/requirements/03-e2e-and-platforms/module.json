@@ -194,7 +194,7 @@
       "validation": [
         {
           "type": "test",
-          "ref": "api/smoketest/provider_journey_test.go::TestWorkflowReferenceFromProviderCarriesBASArtifactsAndIdentity",
+          "ref": "api/smoketest/provider_journey_test.go::TestWorkflowReferenceFromProviderCarriesBrowserArtifactsAndIdentity",
           "phase": "unit",
           "status": "implemented"
         }

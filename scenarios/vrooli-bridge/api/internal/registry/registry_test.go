@@ -92,3 +92,26 @@ func TestRegistryEnrollmentGenerationIsBridgeAssignedMonotonicAndDurable(t *test
 	require.NoError(t, err)
 	require.EqualValues(t, 2, loaded.EnrollmentGeneration)
 }
+
+func TestRegistryRegisterWithCorrelationIsIdempotent(t *testing.T) {
+	d, clk := newSchemaDB(t)
+	ctx := context.Background()
+	repo := registry.NewSQLiteRepository(d, clk)
+	svc := registry.NewService(repo)
+
+	input := registry.RegisterInput{
+		Name: "node-a", OS: "linux", Arch: "amd64",
+		PairingCorrelationID: "pairing-code:code-1",
+	}
+	first, err := svc.Register(ctx, input)
+	require.NoError(t, err)
+	require.Len(t, first.ID, 36)
+
+	second, err := svc.Register(ctx, input)
+	require.NoError(t, err, "a retried correlation registration converges instead of failing on the unique index")
+	require.Equal(t, first.ID, second.ID)
+
+	all, err := repo.List(ctx)
+	require.NoError(t, err)
+	require.Len(t, all, 1, "idempotent correlation registration must not create a duplicate node")
+}

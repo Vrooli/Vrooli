@@ -437,22 +437,39 @@ func (baselineFixture) Plan(JourneyInput) deliveryramp.JourneyPlan {
 	settle := defaultSettle("visual_settle", "allow the application surface to settle for human review")
 	return deliveryramp.JourneyPlan{
 		SchemaVersion: "2",
-		ID:            "desktop.launch.baseline.v2",
+		ID:            "desktop.launch.baseline.v3",
 		Capability:    "desktop.launch.baseline",
 		Purpose:       "Prove an arbitrary generated desktop application launches, accepts basic window/input actions, and shuts down cleanly.",
 		Profile:       "normal-review",
 		Steps: []deliveryramp.JourneyStepSpec{
 			{ID: "activate", Purpose: "Bring the generated application window to the foreground.", Action: "window_activate", Capture: true, Readiness: windowReady, Settle: settle},
 			{ID: "maximize", Purpose: "Prove the application can occupy the review display.", Action: "window_maximize", Capture: true, Readiness: windowReady, Settle: settle, Assertion: &deliveryramp.AssertionSpec{ID: "window.maximized", Expected: "window covers at least 90% of the display"}},
-			{ID: "pointer_click", Purpose: "Prove pointer input reaches the generated application.", Action: "pointer_click", Capture: true, Readiness: windowReady, Settle: settle},
-			{ID: "key_press", Purpose: "Prove keyboard input reaches the generated application.", Action: "key_press", Capture: true, Readiness: windowReady, Settle: settle},
+			{ID: "pointer_click", Purpose: "Open the native context menu without activating an unknown button.", Action: "pointer_click", Capture: true, Readiness: windowReady, Settle: settle},
+			{ID: "key_press", Purpose: "Dismiss the menu using Escape and move keyboard focus into the application.", Action: "key_press", Capture: true, Readiness: windowReady, Settle: settle},
 			{ID: "resize", Purpose: "Prove the window can be resized without losing the application surface.", Action: "window_resize", Capture: true, Readiness: windowReady, Settle: settle},
 			{ID: "move", Purpose: "Prove the window can be moved on the review display.", Action: "window_move", Capture: true, Readiness: windowReady, Settle: settle},
 			{ID: "quit", Purpose: "Prove the application accepts a clean shutdown request.", Action: "quit_app", Capture: true, Readiness: windowReady, Settle: defaultSettle("shutdown_settle", "allow the process and window manager to settle after shutdown")},
 		},
 	}
 }
-func (baselineFixture) Actions() map[string]JourneyAction { return nil }
+
+// A generic launch cannot know whether the focused control is destructive.
+// Exercise the application menu and keyboard traversal. Keep the same
+// before/after pixel requirement as a semantic fixture.
+func (baselineFixture) Actions() map[string]JourneyAction {
+	return map[string]JourneyAction{
+		"pointer_click": func(ctx context.Context, d DesktopDriver, _ JourneyAPIProbe, in JourneyInput) (JourneyObservation, error) {
+			err := d.Click(ctx, in.Display, in.DisplayWidth/2, in.DisplayHeight/2, 3)
+			return JourneyObservation{Observed: "context_menu"}, err
+		},
+		"key_press": func(ctx context.Context, d DesktopDriver, _ JourneyAPIProbe, in JourneyInput) (JourneyObservation, error) {
+			if err := d.KeyPress(ctx, in.Display, "Escape"); err != nil {
+				return JourneyObservation{}, err
+			}
+			return JourneyObservation{Observed: "keyboard_traversal"}, d.KeyPress(ctx, in.Display, "Tab")
+		},
+	}
+}
 
 // providerBaselineFixture keeps explicit provider certification focused on
 // window/runtime evidence. The provider-owned workflow supplies the

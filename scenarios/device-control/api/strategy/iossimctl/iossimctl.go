@@ -3,6 +3,7 @@ package iossimctl
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 type Adapter struct{ udid string }
@@ -35,9 +36,9 @@ type simctlDeviceInfo struct {
 	State string `json:"state"`
 }
 
-func selectBootedDevice(listed simctlDeviceList, udid string) (string, error) {
+func selectBootedDevice(listed simctlDeviceList, udid string) (simctlDeviceInfo, error) {
 	if strings.TrimSpace(udid) == "" {
-		return "", &strategy.AvailabilityError{Reason: "no iOS simulator UDID is selected", NextAction: "Set IOS_SIMULATOR_UDID to the UDID of an already booted simulator on this macOS host."}
+		return simctlDeviceInfo{}, &strategy.AvailabilityError{Reason: "no iOS simulator UDID is selected", NextAction: "Set IOS_SIMULATOR_UDID to the UDID of an already booted simulator on this macOS host."}
 	}
 	for runtimeID, devices := range listed.Devices {
 		if !strings.HasPrefix(runtimeID, "com.apple.CoreSimulator.SimRuntime.iOS-") && !strings.HasPrefix(runtimeID, "iOS ") {
@@ -48,33 +49,62 @@ func selectBootedDevice(listed simctlDeviceList, udid string) (string, error) {
 				continue
 			}
 			if device.State != "Booted" {
-				return "", &strategy.AvailabilityError{Reason: fmt.Sprintf("selected iOS simulator %q is not booted (state %q)", device.Name, device.State), NextAction: "Boot the selected simulator through the authorized simulator workflow, then retry observation."}
+				return simctlDeviceInfo{}, &strategy.AvailabilityError{Reason: fmt.Sprintf("selected iOS simulator %q is not booted (state %q)", device.Name, device.State), NextAction: "Boot the selected simulator through the authorized simulator workflow, then retry observation."}
 			}
-			return device.UDID, nil
+			return device, nil
 		}
 	}
-	return "", &strategy.AvailabilityError{Reason: "selected iOS simulator UDID is not present in the available simulator inventory", NextAction: "Select an installed simulator UDID reported by xcrun simctl list devices available."}
+	return simctlDeviceInfo{}, &strategy.AvailabilityError{Reason: "selected iOS simulator UDID is not present in the available simulator inventory", NextAction: "Select an installed simulator UDID reported by xcrun simctl list devices available."}
 }
 
 // selectedBootedDevice is deliberately read-only: this adapter never boots,
 // shuts down, or changes the selected simulator's configuration.
-func (a *Adapter) selectedBootedDevice(ctx context.Context) (string, error) {
+func (a *Adapter) selectedBootedDevice(ctx context.Context) (simctlDeviceInfo, error) {
 	if strings.TrimSpace(a.udid) == "" {
 		return selectBootedDevice(simctlDeviceList{}, a.udid)
 	}
 	if _, err := exec.LookPath("xcrun"); err != nil {
-		return "", &strategy.AvailabilityError{Reason: "Apple xcrun tooling is unavailable", NextAction: "Run Device Control on a macOS host with Xcode and an iOS Simulator runtime installed."}
+		return simctlDeviceInfo{}, &strategy.AvailabilityError{Reason: "Apple xcrun tooling is unavailable", NextAction: "Run Device Control on a macOS host with Xcode and an iOS Simulator runtime installed."}
 	}
 	cmd := exec.CommandContext(ctx, "xcrun", "simctl", "list", "devices", "available", "--json")
 	output, err := cmd.Output()
 	if err != nil {
-		return "", fmt.Errorf("list available iOS simulators: %w", err)
+		return simctlDeviceInfo{}, fmt.Errorf("list available iOS simulators: %w", err)
 	}
 	var listed simctlDeviceList
 	if err := json.Unmarshal(output, &listed); err != nil {
-		return "", fmt.Errorf("decode iOS simulator inventory: %w", err)
+		return simctlDeviceInfo{}, fmt.Errorf("decode iOS simulator inventory: %w", err)
 	}
 	return selectBootedDevice(listed, a.udid)
+}
+
+// Enumerate exposes only the operator-selected, already booted iOS runtime.
+// A never-selected simulator cannot acquire a target simply by booting.
+func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
+	if strategy.HostOS != "darwin" || a.udid == "" {
+		return nil, nil
+	}
+	device, err := a.selectedBootedDevice(ctx)
+	if err != nil {
+		var unavailable *strategy.AvailabilityError
+		if errors.As(err, &unavailable) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	digest := sha256.Sum256([]byte(device.UDID))
+	return []strategy.Device{{
+		ID: fmt.Sprintf("ios-simulator-%x", digest[:12]), Name: strings.TrimSpace(device.Name), Model: "iOS Simulator",
+		Serial: device.UDID, StrategyID: a.ID(), Transport: "simctl", Health: strategy.StatusAvailable, ObservedAt: time.Now().UTC(),
+	}}, nil
+}
+
+// ForDevice fences retained identities when the selected UDID changes.
+func (a *Adapter) ForDevice(serial string) strategy.Strategy {
+	if serial != a.udid {
+		return New()
+	}
+	return a
 }
 
 func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
@@ -89,7 +119,7 @@ func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
 		return strategy.WithSupportedHostOS(strategy.UnavailableDeclaration(a.ID(), "iOS Simulator through simctl", []strategy.Capability{{Name: strategy.CapInput, Status: strategy.StatusUnavailable, Prerequisite: err.Error()}, {Name: strategy.CapScreenshot, Status: strategy.StatusUnavailable, Prerequisite: err.Error()}}, "Check Xcode and the selected simulator runtime."), "darwin"), nil
 	}
 	caps := map[string]strategy.Capability{}
-	caps[strategy.CapInput] = strategy.ProbeCapability(strategy.CapInput, true, "", "", "simctl openurl on selected simulator")
+	caps[strategy.CapInput] = strategy.Capability{Name: strategy.CapInput, Status: strategy.StatusAvailable, InputSteps: []string{"navigate"}, ProbeEvidence: "simctl openurl on selected simulator"}
 	caps[strategy.CapScreenshot] = strategy.ProbeCapability(strategy.CapScreenshot, true, "", "", "simctl screenshot on selected simulator")
 	d := strategy.Declaration{StrategyID: a.ID(), Description: "Read-only screenshots and URL navigation through iOS Simulator simctl", Status: strategy.StatusAvailable, Capabilities: caps, Promotable: true, EvidenceClass: "release-grade"}
 	d = strategy.WithSupportedHostOS(d, "darwin")
@@ -98,7 +128,7 @@ func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
 }
 
 func (a *Adapter) Observe(ctx context.Context) (strategy.Frame, error) {
-	udid, err := a.selectedBootedDevice(ctx)
+	device, err := a.selectedBootedDevice(ctx)
 	if err != nil {
 		return strategy.Frame{}, err
 	}
@@ -108,7 +138,7 @@ func (a *Adapter) Observe(ctx context.Context) (strategy.Frame, error) {
 	}
 	defer os.RemoveAll(dir)
 	path := filepath.Join(dir, "screen.png")
-	command := exec.CommandContext(ctx, "xcrun", "simctl", "io", udid, "screenshot", path)
+	command := exec.CommandContext(ctx, "xcrun", "simctl", "io", device.UDID, "screenshot", path)
 	if output, err := command.CombinedOutput(); err != nil {
 		return strategy.Frame{}, fmt.Errorf("capture selected iOS simulator: %w: %s", err, strings.TrimSpace(string(output)))
 	}
@@ -127,12 +157,12 @@ func (a *Adapter) Observe(ctx context.Context) (strategy.Frame, error) {
 }
 
 func (a *Adapter) Actuate(ctx context.Context, event strategy.Actuation) error {
-	udid, err := a.selectedBootedDevice(ctx)
+	device, err := a.selectedBootedDevice(ctx)
 	if err != nil {
 		return err
 	}
 	if event.Action != "open-url" || event.Pointer != nil || event.Key != nil || event.Text != "" || event.Package != "" || event.Component != "" || event.LogTag != "" || event.LogPriority != "" || event.Permission != "" || event.Expected != "" || event.Output != nil {
-		return &strategy.AvailabilityError{Reason: "simctl supports URL navigation but not arbitrary pointer, keyboard, or text input", NextAction: "Use the EX9 journey actuator for supported UI actions; use Action=open-url only for simulator deep-link navigation."}
+		return &strategy.AvailabilityError{Reason: "simctl supports URL navigation but not arbitrary pointer, keyboard, or text input", NextAction: "Use open-url on a selected, booted iOS simulator."}
 	}
 	urlValue := strings.TrimSpace(event.Value)
 	if urlValue == "" || strings.ContainsAny(urlValue, "\r\n\x00") {
@@ -140,7 +170,7 @@ func (a *Adapter) Actuate(ctx context.Context, event strategy.Actuation) error {
 	}
 	parsed, err := url.Parse(urlValue)
 	if err != nil {
-		return fmt.Errorf("open-url requires an absolute URL: %w", err)
+		return fmt.Errorf("open-url requires a valid absolute URL")
 	}
 	if !parsed.IsAbs() || parsed.Scheme == "" {
 		return fmt.Errorf("open-url requires an absolute URL with a scheme")
@@ -151,9 +181,9 @@ func (a *Adapter) Actuate(ctx context.Context, event strategy.Actuation) error {
 	if parsed.Scheme == "file" || parsed.Scheme == "data" || parsed.Scheme == "javascript" {
 		return fmt.Errorf("open-url does not allow the %q URL scheme", parsed.Scheme)
 	}
-	command := exec.CommandContext(ctx, "xcrun", "simctl", "openurl", udid, urlValue)
-	if output, err := command.CombinedOutput(); err != nil {
-		return fmt.Errorf("navigate selected iOS simulator to URL: %w: %s", err, strings.TrimSpace(string(output)))
+	command := exec.CommandContext(ctx, "xcrun", "simctl", "openurl", device.UDID, urlValue)
+	if err := command.Run(); err != nil {
+		return fmt.Errorf("navigate selected iOS simulator to URL: %w", err)
 	}
 	return nil
 }

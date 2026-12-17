@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime/debug"
+	"sync/atomic"
 	"time"
 
 	"scenario-to-cloud/apierrors"
@@ -25,23 +26,23 @@ type worker struct {
 	resumed bool
 
 	plan      *execplan.Plan
-	lost      chan struct{} // closed when a fenced write is refused
-	lostOnce  func()
+	lost      atomic.Bool // a step or heartbeat lost the ownership fence
 	committed int
 }
 
 func (w *worker) run(ctx context.Context) {
-	w.lost = make(chan struct{})
-	var once bool
-	w.lostOnce = func() {
-		if !once {
-			once = true
-			close(w.lost)
-		}
-	}
+	// The step owner replaces w.op as it reloads receipts. The heartbeat
+	// only needs the immutable operation ID for this ownership attempt.
 	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	go w.heartbeat(ctx, cancel)
+	stopped := make(chan struct{})
+	go func(id string) {
+		defer close(stopped)
+		w.heartbeat(ctx, cancel, id)
+	}(w.op.ID)
+	defer func() {
+		cancel()
+		<-stopped
+	}()
 
 	defer func() {
 		if r := recover(); r != nil {
@@ -87,11 +88,9 @@ func (w *worker) run(ctx context.Context) {
 	w.publish("", "attempt started")
 
 	execErr := w.svc.runner.Execute(ctx, &ExecutionContext{Operation: w.op, Plan: plan, Fence: w.fence, Steps: w, Options: w.options, Resumed: w.resumed})
-	select {
-	case <-w.lost:
+	if w.lost.Load() {
 		w.svc.log("operation attempt ended after losing the fence; no terminal write", map[string]interface{}{"operation_id": w.op.ID, "fence": w.fence})
 		return
-	default:
 	}
 	w.conclude(ctx, execErr)
 }
@@ -103,7 +102,7 @@ func (w *worker) conclude(ctx context.Context, execErr error) {
 		return
 	}
 	if current.Fence != w.fence {
-		w.lostOnce()
+		w.lost.Store(true)
 		return
 	}
 	w.op = current
@@ -166,7 +165,7 @@ func (w *worker) transitionTo(ctx context.Context, to State, patch persistence.S
 		return fmt.Errorf("reload operation: %v", err)
 	}
 	if current.Fence != w.fence {
-		w.lostOnce()
+		w.lost.Store(true)
 		return fenceLost(current, w.fence)
 	}
 	w.op = current
@@ -180,7 +179,7 @@ func (w *worker) setState(ctx context.Context, from, to State, patch persistence
 	}
 	if err := w.svc.repo.SetState(ctx, w.op.ID, w.fence, from, to, patch); err != nil {
 		if apierrors.Is(err, apierrors.CodeFenceStale) {
-			w.lostOnce()
+			w.lost.Store(true)
 		}
 		w.svc.log("operation state write refused", map[string]interface{}{"operation_id": w.op.ID, "from": string(from), "to": string(to), "error": err.Error()})
 		return err
@@ -212,7 +211,7 @@ func (w *worker) completedCount() int {
 	return n
 }
 
-func (w *worker) heartbeat(ctx context.Context, cancel context.CancelFunc) {
+func (w *worker) heartbeat(ctx context.Context, cancel context.CancelFunc, operationID string) {
 	ticker := time.NewTicker(w.svc.cfg.HeartbeatInterval)
 	defer ticker.Stop()
 	for {
@@ -223,14 +222,14 @@ func (w *worker) heartbeat(ctx context.Context, cancel context.CancelFunc) {
 			if w.svc.heartbeatsPaused.Load() {
 				continue
 			}
-			if err := w.svc.repo.Heartbeat(ctx, w.op.ID, w.svc.cfg.WorkerID, w.fence, w.svc.cfg.LeaseTTL); err != nil {
+			if err := w.svc.repo.Heartbeat(ctx, operationID, w.svc.cfg.WorkerID, w.fence, w.svc.cfg.LeaseTTL); err != nil {
 				if apierrors.Is(err, apierrors.CodeFenceStale) || apierrors.Is(err, apierrors.CodeOperationNotFound) {
-					w.svc.log("heartbeat refused; worker lost ownership", map[string]interface{}{"operation_id": w.op.ID, "fence": w.fence, "error": err.Error()})
-					w.lostOnce()
+					w.svc.log("heartbeat refused; worker lost ownership", map[string]interface{}{"operation_id": operationID, "fence": w.fence, "error": err.Error()})
+					w.lost.Store(true)
 					cancel()
 					return
 				}
-				w.svc.log("heartbeat failed", map[string]interface{}{"operation_id": w.op.ID, "error": err.Error()})
+				w.svc.log("heartbeat failed", map[string]interface{}{"operation_id": operationID, "error": err.Error()})
 			}
 		}
 	}
@@ -264,7 +263,7 @@ func (w *worker) Begin(ctx context.Context, action execplan.Action) (Decision, e
 		return DecisionSkip, fmt.Errorf("reload operation before %s: %v", action.ID, err)
 	}
 	if current.Fence != w.fence {
-		w.lostOnce()
+		w.lost.Store(true)
 		return DecisionSkip, fenceLost(current, w.fence)
 	}
 	w.op = current
@@ -287,7 +286,7 @@ func (w *worker) Begin(ctx context.Context, action execplan.Action) (Decision, e
 	marker := &domain.ActiveStep{Step: action.ID, Fence: w.fence, StartedAt: time.Now().UTC().Format(time.RFC3339Nano)}
 	if err := w.svc.repo.SetActiveStep(ctx, w.op.ID, w.fence, marker); err != nil {
 		if apierrors.Is(err, apierrors.CodeFenceStale) {
-			w.lostOnce()
+			w.lost.Store(true)
 		}
 		return DecisionSkip, err
 	}
@@ -371,7 +370,7 @@ func (w *worker) recordUnknown(ctx context.Context, action execplan.Action, reas
 	effect := UnknownEffect{Step: action.ID, Reason: reason, Retry: action.Retry, NextAction: next}
 	if err := w.svc.repo.RecordUnknownEffect(ctx, w.op.ID, w.fence, effect); err != nil {
 		if apierrors.Is(err, apierrors.CodeFenceStale) {
-			w.lostOnce()
+			w.lost.Store(true)
 		}
 		return err
 	}
@@ -437,7 +436,7 @@ func (w *worker) Commit(ctx context.Context, action execplan.Action, outcome Ste
 func (w *worker) commit(ctx context.Context, receipt StepReceipt) error {
 	err := w.svc.repo.CommitStep(ctx, w.op.ID, w.fence, receipt)
 	if err != nil && apierrors.Is(err, apierrors.CodeFenceStale) {
-		w.lostOnce()
+		w.lost.Store(true)
 	}
 	return err
 }

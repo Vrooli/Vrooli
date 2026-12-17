@@ -30,6 +30,7 @@ func (m *mockPreflightService) RunBundlePreflight(request preflight.Request) (*p
 	if m.response == nil {
 		return &preflight.Response{
 			Status: "ok",
+			Ready:  &preflight.Ready{Ready: true},
 			Checks: []preflight.Check{
 				{Name: "manifest", Status: "pass", Step: "validation"},
 			},
@@ -550,4 +551,23 @@ func findSubstring(s, substr string) bool {
 		}
 	}
 	return false
+}
+
+func TestPreflightRejectsMissingOrPendingRuntime(t *testing.T) {
+	stage := NewPreflightStage()
+	for name, response := range map[string]*preflight.Response{
+		"nil":                      nil,
+		"missing":                  {Status: "ok"},
+		"API did not become ready": {Status: "ok", Ready: &preflight.Ready{Ready: false}, Checks: []preflight.Check{{Step: "services", Status: "pending"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			result := newStageResult(stage.Name(), stage.timeProvider)
+			if !stage.validateResponse(response, result) || result.Error == "" {
+				t.Fatal("preflight did not fail")
+			}
+			if response != nil && result.Details != response {
+				t.Fatal("missing diagnostic result")
+			}
+		})
+	}
 }

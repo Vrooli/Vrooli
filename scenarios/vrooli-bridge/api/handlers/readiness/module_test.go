@@ -49,7 +49,7 @@ func TestConfigureEndpointPersistsAndRejectsUnsafeURL(t *testing.T) {
 	}
 	store := internalreadiness.NewStore(db, internalreadiness.Endpoint{URL: "http://192.168.1.173:18767", Mode: "lan", Source: "derived"})
 	router := mux.NewRouter()
-	Module(readyPinger{}, stubOnboard{}, store, true).Mount(router)
+	Module(readyPinger{}, stubOnboard{}, store, true, Dependencies{}).Mount(router)
 	request := httptest.NewRequest(http.MethodPut, "/api/v1/readiness/endpoint", strings.NewReader(`{"endpoint":"https://bridge.example.test","reachability_mode":"manual"}`))
 	request = request.WithContext(auth.WithIdentity(request.Context(), auth.Identity{OwnerID: "owner"}))
 	response := httptest.NewRecorder()
@@ -67,6 +67,17 @@ func TestConfigureEndpointPersistsAndRejectsUnsafeURL(t *testing.T) {
 	router.ServeHTTP(blocked, unsafe)
 	if blocked.Code != http.StatusBadRequest {
 		t.Fatalf("unsafe status=%d", blocked.Code)
+	}
+}
+
+func TestInstallScriptBaseURLTracksRepositoryOverride(t *testing.T) {
+	t.Setenv("VROOLI_GITHUB_REPOSITORY", "")
+	if got := installScriptBaseURL(); got != "https://raw.githubusercontent.com/Vrooli/Vrooli/main/install" {
+		t.Fatalf("default install base = %q", got)
+	}
+	t.Setenv("VROOLI_GITHUB_REPOSITORY", "Fork/Vrooli")
+	if got := installScriptBaseURL(); got != "https://raw.githubusercontent.com/Fork/Vrooli/main/install" {
+		t.Fatalf("fork install base = %q", got)
 	}
 }
 
@@ -96,7 +107,7 @@ func TestReadinessIsOwnerGatedAndReportsDurableAdmission(t *testing.T) {
 	}
 	store := internalreadiness.NewStore(db, internalreadiness.Endpoint{URL: "http://192.168.1.173:18767", Mode: "lan", Source: "configured"})
 	broker := &stubBroker{result: hostbroker.Result{Version: "v1", Status: "verified", Evidence: hostbroker.Evidence{Available: true, Active: true}}}
-	mod := Module(readyPinger{}, stubOnboard{ops: []onboard.Op{{ID: "op", Host: "mini", ControlPlaneURL: "http://192.168.1.173:18767", ReachabilityMode: "lan", State: onboard.StateFailed, FailureReason: onboard.FailureControlPlaneUnreachable}}, events: []onboard.StepEvent{{StepID: onboard.StepAdmission, Detail: "endpoint http://192.168.1.173:18767; candidate source 192.168.1.176; curl-exit-28"}}}, store, true, broker)
+	mod := Module(readyPinger{}, stubOnboard{ops: []onboard.Op{{ID: "op", Host: "mini", ControlPlaneURL: "http://192.168.1.173:18767", ReachabilityMode: "lan", State: onboard.StateFailed, FailureReason: onboard.FailureControlPlaneUnreachable}}, events: []onboard.StepEvent{{StepID: onboard.StepAdmission, Detail: "endpoint http://192.168.1.173:18767; candidate source 192.168.1.176; curl-exit-28"}}}, store, true, Dependencies{Broker: broker})
 	router := mux.NewRouter()
 	mod.Mount(router)
 	unauth := httptest.NewRecorder()
@@ -129,7 +140,7 @@ func TestReadinessDoesNotMislabelNonFirewallOnboardingFailureAsCandidateBlocked(
 	}
 	store := internalreadiness.NewStore(db, internalreadiness.Endpoint{URL: "http://192.168.1.173:18767", Mode: "lan", Source: "configured"})
 	router := mux.NewRouter()
-	Module(readyPinger{}, stubOnboard{ops: []onboard.Op{{ID: "op", Host: "mini", ControlPlaneURL: "http://192.168.1.173:18767", State: onboard.StateFailed, FailureReason: onboard.FailureEndpointNameUnresolvable}}}, store, true).Mount(router)
+	Module(readyPinger{}, stubOnboard{ops: []onboard.Op{{ID: "op", Host: "mini", ControlPlaneURL: "http://192.168.1.173:18767", State: onboard.StateFailed, FailureReason: onboard.FailureEndpointNameUnresolvable}}}, store, true, Dependencies{}).Mount(router)
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/readiness", nil).WithContext(auth.WithIdentity(context.Background(), auth.Identity{OwnerID: "owner"}))
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, request)
@@ -138,6 +149,89 @@ func TestReadinessDoesNotMislabelNonFirewallOnboardingFailureAsCandidateBlocked(
 	}
 	if strings.Contains(response.Body.String(), `"status":"candidate_blocked"`) {
 		t.Fatalf("non-firewall admission failure was mislabeled: %s", response.Body.String())
+	}
+}
+
+type stubPendingJoinSource struct {
+	candidate PendingJoinCandidate
+	ok        bool
+	err       error
+}
+
+func (s stubPendingJoinSource) PendingJoinCandidate(context.Context) (PendingJoinCandidate, bool, error) {
+	return s.candidate, s.ok, s.err
+}
+
+func TestFirewallAdmissionAcceptsExplicitOwnerConfirmedCandidateWithoutOnboardingRecord(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(internalreadiness.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	broker := &stubBroker{result: hostbroker.Result{Version: "v1", Status: "changed", Changed: true}}
+	router := mux.NewRouter()
+	Module(readyPinger{}, stubOnboard{}, internalreadiness.NewStore(db, internalreadiness.Endpoint{}), true, Dependencies{Broker: broker}).Mount(router)
+	post := func(body string) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodPost, "/api/v1/readiness/firewall", strings.NewReader(body)).
+			WithContext(auth.WithIdentity(context.Background(), auth.Identity{OwnerID: "owner"}))
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		return response
+	}
+	if response := post(`{"action":"allow","candidate_ip":"192.168.1.176"}`); response.Code != http.StatusBadRequest {
+		t.Fatalf("unconfirmed allow status=%d", response.Code)
+	}
+	if response := post(`{"action":"allow","confirm":true,"candidate_ip":"127.0.0.1"}`); response.Code != http.StatusBadRequest {
+		t.Fatalf("loopback allow status=%d", response.Code)
+	}
+	if response := post(`{"action":"allow","confirm":true,"candidate_ip":"192.168.1.0/24"}`); response.Code != http.StatusBadRequest {
+		t.Fatalf("cidr allow status=%d", response.Code)
+	}
+	if response := post(`{"action":"allow","confirm":true}`); response.Code != http.StatusConflict {
+		t.Fatalf("missing candidate status=%d", response.Code)
+	}
+	response := post(`{"action":"allow","confirm":true,"candidate_ip":"192.168.1.176"}`)
+	if response.Code != http.StatusOK || len(broker.requests) != 1 || broker.requests[0].Action != "bridge.ufw.allow" || broker.requests[0].Subject.CandidateIP != "192.168.1.176" {
+		t.Fatalf("status=%d body=%s requests=%#v", response.Code, response.Body.String(), broker.requests)
+	}
+	preview := post(`{"action":"preview","candidate_ip":"192.168.1.176"}`)
+	if preview.Code != http.StatusOK || len(broker.requests) != 1 || !strings.Contains(preview.Body.String(), `"candidate_ip":"192.168.1.176"`) {
+		t.Fatalf("preview=%d body=%s requests=%d", preview.Code, preview.Body.String(), len(broker.requests))
+	}
+}
+
+func TestFirewallAdmissionFallsBackToPendingJoinCandidate(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(internalreadiness.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	broker := &stubBroker{result: hostbroker.Result{Version: "v1", Status: "verified", Evidence: hostbroker.Evidence{Available: true, Active: true, RuleFound: true}}}
+	pending := stubPendingJoinSource{candidate: PendingJoinCandidate{Name: "win-laptop", Endpoint: "192.168.1.177", State: "pending"}, ok: true}
+	router := mux.NewRouter()
+	Module(readyPinger{}, stubOnboard{}, internalreadiness.NewStore(db, internalreadiness.Endpoint{URL: "http://192.168.1.173:18767", Mode: "lan", Source: "configured"}), true, Dependencies{Broker: broker, PendingJoins: pending}).Mount(router)
+	ready := httptest.NewRequest(http.MethodGet, "/api/v1/readiness", nil).WithContext(auth.WithIdentity(context.Background(), auth.Identity{OwnerID: "owner"}))
+	readyResponse := httptest.NewRecorder()
+	router.ServeHTTP(readyResponse, ready)
+	if readyResponse.Code != http.StatusOK {
+		t.Fatalf("readiness status=%d body=%s", readyResponse.Code, readyResponse.Body.String())
+	}
+	for _, expected := range []string{`"pending_join"`, `"host":"win-laptop"`, `"source_ip":"192.168.1.177"`, `"rule_found":true`, `"broker_available":true`} {
+		if !strings.Contains(readyResponse.Body.String(), expected) {
+			t.Fatalf("body %q missing %q", readyResponse.Body.String(), expected)
+		}
+	}
+	preview := httptest.NewRequest(http.MethodPost, "/api/v1/readiness/firewall", strings.NewReader(`{"action":"preview"}`)).WithContext(auth.WithIdentity(context.Background(), auth.Identity{OwnerID: "owner"}))
+	previewResponse := httptest.NewRecorder()
+	router.ServeHTTP(previewResponse, preview)
+	if previewResponse.Code != http.StatusOK || !strings.Contains(previewResponse.Body.String(), `"candidate_ip":"192.168.1.177"`) {
+		t.Fatalf("preview=%d body=%s", previewResponse.Code, previewResponse.Body.String())
 	}
 }
 
@@ -153,7 +247,7 @@ func TestFirewallMutationRequiresOwnerAndConfirmation(t *testing.T) {
 	broker := &stubBroker{result: hostbroker.Result{Version: "v1", Status: "changed", Changed: true}}
 	onboardStub := stubOnboard{ops: []onboard.Op{{ID: "op", Host: "192.168.1.176", ControlPlaneURL: "http://192.168.1.173:18767", State: onboard.StateFailed, FailureReason: onboard.FailureControlPlaneUnreachable}}, events: []onboard.StepEvent{{StepID: onboard.StepAdmission, Detail: "candidate source 192.168.1.176"}}}
 	router := mux.NewRouter()
-	Module(readyPinger{}, onboardStub, internalreadiness.NewStore(db, internalreadiness.Endpoint{}), true, broker).Mount(router)
+	Module(readyPinger{}, onboardStub, internalreadiness.NewStore(db, internalreadiness.Endpoint{}), true, Dependencies{Broker: broker}).Mount(router)
 	noConfirm := httptest.NewRequest(http.MethodPost, "/api/v1/readiness/firewall", strings.NewReader(`{"action":"allow","candidate_ip":"192.168.1.176"}`)).WithContext(auth.WithIdentity(context.Background(), auth.Identity{OwnerID: "owner"}))
 	blocked := httptest.NewRecorder()
 	router.ServeHTTP(blocked, noConfirm)

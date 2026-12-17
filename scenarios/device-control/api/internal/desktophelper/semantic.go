@@ -11,10 +11,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"device-control/internal/native/atspi"
-	"device-control/internal/sessions"
 	"github.com/google/uuid"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/atspi"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 

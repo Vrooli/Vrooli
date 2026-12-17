@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"device-control/internal/desktopinput"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopinput"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/targetmodel"
@@ -121,7 +121,7 @@ func (h *DesktopUnixHelper) Serve(ctx context.Context, listener *net.UnixListene
 	var connections atomic.Int32
 	requests := newDesktopRequestTracker()
 	server := &http.Server{
-		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 16 * 1024,
+		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 36 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 16 * 1024,
 		BaseContext: func(net.Listener) context.Context { return child },
 		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
 			return context.WithValue(ctx, desktopConnectionKey{}, c)
@@ -245,7 +245,17 @@ func leaseToWire(l DesktopLease) *desktopv1.Lease {
 	return &desktopv1.Lease{Ref: l.Ref.Proto(), Actor: l.Actor, HelperId: l.HelperID, Epoch: l.Epoch, ExpiresAt: timestamppb.New(l.ExpiresAt), Control: l.Control}
 }
 
-func desktopRPCError(err error) error {
+// DesktopRPCError carries only fixed, public failure categories across both
+// private hops. Native errors can contain session paths and process details.
+func DesktopRPCError(err error) error {
+	const resultHeader = "X-Device-Control-Desktop-Result"
+	var upstream *connect.Error
+	declined := errors.As(err, &upstream) && upstream.Code() == connect.CodeFailedPrecondition && upstream.Meta().Get(resultHeader) == "sharing_declined"
+	if errors.Is(err, ErrDesktopSharingDeclined) || declined {
+		result := connect.NewError(connect.CodeFailedPrecondition, ErrDesktopSharingDeclined)
+		result.Meta().Set(resultHeader, "sharing_declined")
+		return result
+	}
 	if errors.Is(err, ErrDesktopAdmission) {
 		return connect.NewError(connect.CodePermissionDenied, ErrDesktopAdmission)
 	}
@@ -255,11 +265,11 @@ func desktopRPCError(err error) error {
 func (s *desktopRPC) Open(ctx context.Context, r *connect.Request[desktopv1.OpenRequest]) (*connect.Response[desktopv1.OpenResponse], error) {
 	lease, err := leaseFromWire(r.Msg.Lease)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	lease, err = s.controller.Open(ctx, lease, r.Msg.ExpectedEpoch, r.Msg.Takeover)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	return connect.NewResponse(&desktopv1.OpenResponse{Lease: leaseToWire(lease)}), nil
 }
@@ -267,10 +277,10 @@ func (s *desktopRPC) Open(ctx context.Context, r *connect.Request[desktopv1.Open
 func (s *desktopRPC) Stop(ctx context.Context, r *connect.Request[desktopv1.StopRequest]) (*connect.Response[desktopv1.StopResponse], error) {
 	lease, err := leaseFromWire(r.Msg.Lease)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	if err = s.controller.Stop(ctx, lease); err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	return connect.NewResponse(&desktopv1.StopResponse{}), nil
 }
@@ -315,18 +325,18 @@ func validDesktopAction(action *desktopv1.Action) bool {
 func (s *desktopRPC) Act(ctx context.Context, r *connect.Request[desktopv1.ActRequest]) (*connect.Response[desktopv1.ActResponse], error) {
 	lease, err := leaseFromWire(r.Msg.Lease)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	if !validDesktopAction(r.Msg.Action) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid desktop action"))
 	}
 	payload, err := protojson.Marshal(r.Msg.Action)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	receipt, err := s.controller.Act(ctx, DesktopCommand{Lease: lease, ID: r.Msg.CommandId, GeometryRevision: r.Msg.GeometryRevision, Payload: payload})
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	return connect.NewResponse(&desktopv1.ActResponse{Receipt: &desktopv1.Receipt{CommandId: receipt.CommandID, Digest: receipt.Digest, Outcome: receipt.Outcome}}), nil
 }
@@ -344,33 +354,33 @@ func (b *desktopPNGBuffer) Write(p []byte) (int, error) {
 func (s *desktopRPC) Observe(ctx context.Context, r *connect.Request[desktopv1.ObserveRequest]) (*connect.Response[desktopv1.ObserveResponse], error) {
 	lease, err := leaseFromWire(r.Msg.Lease)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	var snapshot DesktopObservation
 	if r.Msg.ApplicationId != "" || r.Msg.ApplicationRevision != "" {
 		if r.Msg.ProcessId != 0 {
-			return nil, desktopRPCError(ErrDesktopAdmission)
+			return nil, DesktopRPCError(ErrDesktopAdmission)
 		}
 		snapshot, err = s.controller.ObserveApplication(ctx, lease, r.Msg.ApplicationId, r.Msg.ApplicationRevision)
 	} else {
 		snapshot, err = s.controller.ObserveProcess(ctx, lease, r.Msg.ProcessId)
 	}
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	var encoded desktopPNGBuffer
 	encoder := png.Encoder{CompressionLevel: png.BestSpeed}
 	if err = encoder.Encode(&encoded, snapshot.Image); err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	if s.controller.authority.Authorize(ctx, lease, "observe") != nil {
-		return nil, desktopRPCError(ErrDesktopAdmission)
+		return nil, DesktopRPCError(ErrDesktopAdmission)
 	}
 	var semantic *desktopv1.SemanticObservation
 	if snapshot.Semantic != nil {
 		source := snapshot.Semantic
 		if !s.controller.now().Before(source.ExpiresAt) {
-			return nil, desktopRPCError(ErrDesktopAdmission)
+			return nil, DesktopRPCError(ErrDesktopAdmission)
 		}
 		semantic = &desktopv1.SemanticObservation{Revision: source.Revision, ExpiresAt: timestamppb.New(source.ExpiresAt), ProcessId: source.ProcessID, RefreshEpoch: source.RefreshEpoch}
 		for _, element := range source.Elements {
@@ -383,11 +393,11 @@ func (s *desktopRPC) Observe(ctx context.Context, r *connect.Request[desktopv1.O
 func (s *desktopRPC) Applications(ctx context.Context, r *connect.Request[desktopv1.ApplicationsRequest]) (*connect.Response[desktopv1.ApplicationsResponse], error) {
 	lease, err := leaseFromWire(r.Msg.Lease)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	catalog, err := s.controller.Applications(ctx, lease)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	out := &desktopv1.ApplicationsResponse{Revision: catalog.Revision, ExpiresAt: timestamppb.New(catalog.ExpiresAt)}
 	for _, app := range catalog.Applications {
@@ -399,19 +409,19 @@ func (s *desktopRPC) Applications(ctx context.Context, r *connect.Request[deskto
 func (s *desktopRPC) Resolve(ctx context.Context, r *connect.Request[desktopv1.ResolveRequest]) (*connect.Response[desktopv1.ResolveResponse], error) {
 	lease, err := leaseFromWire(r.Msg.Lease)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	selector := r.Msg.Selector
 	if selector == nil {
-		return nil, desktopRPCError(ErrDesktopAdmission)
+		return nil, DesktopRPCError(ErrDesktopAdmission)
 	}
 	matchMode := SemanticMatchMode(selector.MatchMode)
 	if matchMode > SemanticMatchFuzzy {
-		return nil, desktopRPCError(ErrDesktopAdmission)
+		return nil, DesktopRPCError(ErrDesktopAdmission)
 	}
 	result, err := s.controller.Resolve(ctx, lease, DesktopSelector{Revision: selector.ObservationRevision, WindowID: selector.WindowId, Name: selector.Name, EditableOnly: selector.EditableOnly, MatchMode: matchMode, Role: selector.Role, RefreshEpoch: selector.RefreshEpoch, AllowHidden: selector.AllowHidden, AllowDisabled: selector.AllowDisabled, AllowOffscreen: selector.AllowOffscreen})
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	kind := desktopv1.ResolveResponse_DISPOSITION_UNSPECIFIED
 	switch result.Disposition {
@@ -436,11 +446,11 @@ func flowRecordToWire(record DesktopFlowClaim) *desktopv1.FlowRecord {
 func (s *desktopRPC) ClaimFlow(ctx context.Context, r *connect.Request[desktopv1.ClaimFlowRequest]) (*connect.Response[desktopv1.ClaimFlowResponse], error) {
 	lease, err := leaseFromWire(r.Msg.Lease)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	record, fresh, err := s.controller.ClaimFlow(ctx, lease, r.Msg.RunId, r.Msg.Digest, r.Msg.Steps)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	return connect.NewResponse(&desktopv1.ClaimFlowResponse{Record: flowRecordToWire(record), Fresh: fresh}), nil
 }
@@ -448,11 +458,11 @@ func (s *desktopRPC) ClaimFlow(ctx context.Context, r *connect.Request[desktopv1
 func (s *desktopRPC) FinishFlow(ctx context.Context, r *connect.Request[desktopv1.FinishFlowRequest]) (*connect.Response[desktopv1.FlowRecord], error) {
 	lease, err := leaseFromWire(r.Msg.Lease)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	record, err := s.controller.FinishFlow(ctx, lease, r.Msg.RunId, r.Msg.Digest, r.Msg.Disposition)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	return connect.NewResponse(flowRecordToWire(record)), nil
 }
@@ -460,14 +470,14 @@ func (s *desktopRPC) FinishFlow(ctx context.Context, r *connect.Request[desktopv
 func (s *desktopRPC) ReadCleanup(ctx context.Context, r *connect.Request[desktopv1.StopRequest]) (*connect.Response[desktopv1.CleanupResponse], error) {
 	lease, err := leaseFromWire(r.Msg.Lease)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	receipt, err := s.controller.ReadCleanup(ctx, lease)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("cleanup evidence unavailable"))
 	}
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	return connect.NewResponse(&desktopv1.CleanupResponse{Lease: leaseToWire(receipt.Lease), Released: receipt.Released, ObservedAt: timestamppb.New(receipt.ObservedAt)}), nil
 }
@@ -479,11 +489,11 @@ func activationReferenceWire(ref DesktopActivationReference) *desktopv1.Activati
 func (s *desktopRPC) CaptureActivation(ctx context.Context, r *connect.Request[desktopv1.StopRequest]) (*connect.Response[desktopv1.ActivationReference], error) {
 	lease, err := leaseFromWire(r.Msg.Lease)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	ref, err := s.controller.CaptureActivationReference(ctx, lease)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	return connect.NewResponse(activationReferenceWire(ref)), nil
 }
@@ -491,11 +501,11 @@ func (s *desktopRPC) CaptureActivation(ctx context.Context, r *connect.Request[d
 func (s *desktopRPC) ReadActivation(ctx context.Context, r *connect.Request[desktopv1.ReadActivationRequest]) (*connect.Response[desktopv1.ActivationReference], error) {
 	lease, err := leaseFromWire(r.Msg.Lease)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	ref, err := s.controller.ReadActivation(ctx, lease, r.Msg.ContextId)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	return connect.NewResponse(activationReferenceWire(ref)), nil
 }
@@ -503,7 +513,7 @@ func (s *desktopRPC) ReadActivation(ctx context.Context, r *connect.Request[desk
 func (s *desktopRPC) CaptureCompanionActivation(ctx context.Context, r *connect.Request[desktopv1.CompanionActivationRequest]) (*connect.Response[desktopv1.ActivationReference], error) {
 	lease, err := leaseFromWire(r.Msg.Lease)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	var ref DesktopActivationReference
 	if r.Msg.IncludeImage {
@@ -512,7 +522,7 @@ func (s *desktopRPC) CaptureCompanionActivation(ctx context.Context, r *connect.
 		ref, err = s.controller.CaptureCompanionActivation(ctx, lease, r.Msg.CompanionWindow, r.Msg.CompanionPid)
 	}
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	return connect.NewResponse(activationReferenceWire(ref)), nil
 }
@@ -520,10 +530,10 @@ func (s *desktopRPC) CaptureCompanionActivation(ctx context.Context, r *connect.
 func (s *desktopRPC) DeleteActivation(ctx context.Context, r *connect.Request[desktopv1.ReadActivationRequest]) (*connect.Response[desktopv1.StopResponse], error) {
 	lease, err := leaseFromWire(r.Msg.Lease)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	if err = s.controller.DeleteActivation(ctx, lease, r.Msg.ContextId); err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	return connect.NewResponse(&desktopv1.StopResponse{}), nil
 }
@@ -531,22 +541,22 @@ func (s *desktopRPC) DeleteActivation(ctx context.Context, r *connect.Request[de
 func (s *desktopRPC) ReadActivationImage(ctx context.Context, r *connect.Request[desktopv1.ReadActivationRequest]) (*connect.Response[desktopv1.ActivationImage], error) {
 	lease, err := leaseFromWire(r.Msg.Lease)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	ref, pixels, err := s.controller.ReadActivationImage(ctx, lease, r.Msg.ContextId)
 	if err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	var encoded desktopPNGBuffer
 	encoder := png.Encoder{CompressionLevel: png.BestSpeed}
 	if err = encoder.Encode(&encoded, pixels); err != nil {
-		return nil, desktopRPCError(err)
+		return nil, DesktopRPCError(err)
 	}
 	// Encoding may outlast expiry or concurrent deletion. Confirm the exact frozen
 	// reference again before releasing pixels; this does not capture or renew.
 	current, err := s.controller.ReadActivation(ctx, lease, r.Msg.ContextId)
 	if err != nil || current != ref || ctx.Err() != nil {
-		return nil, desktopRPCError(ErrDesktopAdmission)
+		return nil, DesktopRPCError(ErrDesktopAdmission)
 	}
 	return connect.NewResponse(&desktopv1.ActivationImage{Reference: activationReferenceWire(ref), Png: encoded.Bytes()}), nil
 }

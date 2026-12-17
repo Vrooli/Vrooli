@@ -17,9 +17,9 @@ import (
 	"sync"
 	"time"
 
-	"device-control/strategy"
 	platform "github.com/vrooli/platform-go"
 	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 const webViewBrokerRecordVersion = 1
@@ -370,7 +370,13 @@ func (s *Service) installWebViewBrokerRecord(record *webViewBrokerRecord) error 
 		if existing.detacher != nil {
 			item.detacher = existing.detacher
 		}
-		item.inFlight = existing.inFlight
+		// The recovery journal deliberately omits renderer details. Preserve
+		// them only for this process's matching live attachment.
+		if existing.endpoint.Package != item.endpoint.Package || existing.endpoint.Socket != item.endpoint.Socket || existing.endpoint.CDPEndpoint != item.endpoint.CDPEndpoint || existing.endpoint.Transport != item.endpoint.Transport {
+			return fmt.Errorf("WebView broker route conflicts with local recovery state")
+		}
+		item.endpoint, item.detachMu = existing.endpoint, existing.detachMu
+		item.inFlight, item.consumed, item.expiry = existing.inFlight, existing.consumed, existing.expiry
 	}
 	if s.webViewAttachments == nil {
 		s.webViewAttachments = make(map[string]ownedWebViewAttachment)

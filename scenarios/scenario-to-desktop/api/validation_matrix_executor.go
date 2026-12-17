@@ -6,12 +6,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"scenario-to-desktop-api/artifactcustody"
 	"scenario-to-desktop-api/captures"
 	"scenario-to-desktop-api/livedesktop"
 	"scenario-to-desktop-api/smoketest"
@@ -71,7 +71,7 @@ func (e validationMatrixLocalExecutor) Execute(ctx context.Context, request vali
 		return validationmatrix.CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_UNAVAILABLE, Reason: fmt.Sprintf("resolve desktop artifact: %v", err)}
 	}
 	if digest := strings.TrimSpace(request.ArtifactDigest); strings.HasPrefix(digest, "sha256:") {
-		if actual, hashErr := fileDigest(artifactPath); hashErr != nil {
+		if actual, hashErr := artifactcustody.FileDigest(artifactPath); hashErr != nil {
 			return validationmatrix.CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_FAILED, Reason: fmt.Sprintf("hash desktop artifact: %v", hashErr)}
 		} else if actual != digest {
 			return validationmatrix.CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_FAILED, Reason: fmt.Sprintf("desktop artifact digest mismatch: want %s got %s", digest, actual)}
@@ -79,8 +79,6 @@ func (e validationMatrixLocalExecutor) Execute(ctx context.Context, request vali
 	}
 	if request.Journey.ExecutionMode == "s2d-packaged-fixture" {
 		switch request.Cell.GetJourneyId() {
-		case packagedBASConsentJourneyID:
-			return e.executePackagedBASConsentFixture(ctx, request, artifactPath)
 		case packagedWebConsoleMonetizationJourneyID:
 			return e.executePackagedWebConsoleMonetizationFixture(ctx, request, artifactPath)
 		default:
@@ -94,7 +92,8 @@ func (e validationMatrixLocalExecutor) Execute(ctx context.Context, request vali
 	smokeID := "validation-" + request.Cell.GetCellId()
 	deploymentMode := validationSmokeDeploymentMode(request.DeploymentMode, artifactPath)
 	e.smokeStore.Save(&smoketest.Status{
-		SmokeTestID:  smokeID,
+		SmokeTestID: smokeID,
+		PipelineID:  request.PipelineID, ArtifactDigest: request.ArtifactDigest,
 		ScenarioName: request.Cell.GetScenarioName(),
 		Platform:     e.smokeService.CurrentPlatform(),
 		Status:       "running",
@@ -107,7 +106,7 @@ func (e validationMatrixLocalExecutor) Execute(ctx context.Context, request vali
 		},
 	})
 	smoketest.RunSmokeTestRequest(ctx, e.smokeService, smoketest.SmokeTestRequest{
-		SmokeTestID: smokeID, ScenarioName: request.Cell.GetScenarioName(), ArtifactPath: artifactPath,
+		SmokeTestID: smokeID, PipelineID: request.PipelineID, ArtifactDigest: request.ArtifactDigest, ScenarioName: request.Cell.GetScenarioName(), ArtifactPath: artifactPath,
 		Platform: e.smokeService.CurrentPlatform(), DeploymentMode: deploymentMode,
 	})
 	status, ok := e.smokeStore.Get(smokeID)
@@ -122,7 +121,7 @@ func (e validationMatrixLocalExecutor) Execute(ctx context.Context, request vali
 		if reason == "" {
 			reason = "desktop smoke test failed"
 		}
-		return validationmatrix.CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_FAILED, Reason: reason}
+		return validationmatrix.CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_FAILED, Reason: reason, Evidence: smokeEvidence(status, e.captures, request)}
 	}
 	if strings.EqualFold(status.JourneyDisposition, "degraded") || status.PerformanceStatus == "degraded" {
 		return validationmatrix.CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_DEGRADED, Reason: firstNonEmpty(status.JourneyDegradedReason, status.PerformanceReason, "desktop evidence degraded"), Evidence: smokeEvidence(status, e.captures, request)}
@@ -318,19 +317,6 @@ func smokeEvidence(status *smoketest.Status, captureService *captures.Service, r
 		}
 	}
 	return evidence
-}
-
-func fileDigest(path string) (string, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer file.Close()
-	hash := sha256.New()
-	if _, err := io.Copy(hash, file); err != nil {
-		return "", err
-	}
-	return "sha256:" + hex.EncodeToString(hash.Sum(nil)), nil
 }
 
 func firstNonEmpty(values ...string) string {

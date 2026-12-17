@@ -426,7 +426,7 @@ func TestExtensionTestingBusinessLogic(t *testing.T) {
 			"https://site3.com",
 		})
 
-		result := unavailableExtensionTest(&req, "managed BAS session required")
+		result := unavailableExtensionTest(&req, "managed Device Control session required")
 
 		if result == nil {
 			t.Fatal("Expected test result")

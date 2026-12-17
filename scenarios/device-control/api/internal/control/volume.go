@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"github.com/google/uuid"
 )
@@ -546,7 +546,7 @@ func (s *Service) ExecuteVolume(ctx context.Context, request VolumeRequest) (Vol
 		result.VerificationClass = "unavailable"
 		result.NextAction = "Reconnect or pair the selected volume transport, then retry the same operation"
 		audit := Audit{ID: uuid.NewString(), Actor: firstNonEmpty(request.Actor, "semantic-volume"), DeviceID: device.ID, Transport: plan.ActionTransport, CausationID: causationID, OperationID: opID, LeaseID: lease.ID, Verb: "semantic-volume", Outcome: "unavailable", CreatedAt: time.Now().UTC(), RedactionVerified: true, Interactive: true, EvidenceBacked: false}
-		s.persistDirectAudit(ctx, audit)
+		s.journal.Append(ctx, audit)
 		result.Audit = audit
 		return result, actuationErr
 	}
@@ -561,7 +561,7 @@ func (s *Service) ExecuteVolume(ctx context.Context, request VolumeRequest) (Vol
 		result.NextAction = "Use a state-bearing transport or inspect the device directly; command delivery alone is not verification"
 	}
 	audit := Audit{ID: uuid.NewString(), Actor: firstNonEmpty(request.Actor, "semantic-volume"), DeviceID: device.ID, Transport: plan.ActionTransport, CausationID: causationID, OperationID: opID, LeaseID: lease.ID, Verb: "semantic-volume", Outcome: result.VerificationClass, CreatedAt: time.Now().UTC(), RedactionVerified: true, Interactive: true, EvidenceBacked: result.VerificationClass == "verified"}
-	s.persistDirectAudit(ctx, audit)
+	s.journal.Append(ctx, audit)
 	result.Audit = audit
 	return result, nil
 }
@@ -679,25 +679,15 @@ func (s *Service) resolveVolumeDevice(ctx context.Context, selector string) (Dev
 		// cached record cannot yet route a volume operation; ordinary requests
 		// stay on the fast cached path.
 		if !recordHasAvailableVolumeRoute(record) {
-			_ = s.Devices(ctx)
+			_, _ = s.ReconnectDevice(ctx, record.ID)
 			if refreshed, refreshedOK := s.devices.Get(record.ID); refreshedOK {
 				record = refreshed
 			}
 		}
 		return deviceFromRecord(record), nil
 	}
-	for _, record := range s.devices.ListActionable(time.Now().UTC(), 15*time.Minute) {
-		if strings.EqualFold(strings.TrimSpace(record.Name), selector) {
-			return deviceFromRecord(record), nil
-		}
-	}
-	for _, device := range s.Devices(ctx) {
-		if device.ID == selector {
-			return device, nil
-		}
-	}
 	var matches []Device
-	for _, device := range s.Devices(ctx) {
+	for _, device := range s.StoredDevices() {
 		if strings.EqualFold(strings.TrimSpace(device.Name), selector) {
 			matches = append(matches, device)
 		}

@@ -4,12 +4,11 @@ package host
 
 import (
 	"context"
-	"errors"
+	"image"
 )
 
-// screenCaptureKitCapture is unavailable when the helper is built without the
-// Darwin Objective-C toolchain. The caller may use its compatibility command
-// seam, which still classifies an empty or failed capture as permission data.
-func screenCaptureKitCapture(context.Context) ([]byte, error) {
-	return nil, errors.New("ScreenCaptureKit requires a Darwin cgo build")
+func screenCaptureKitCapture(context.Context) (*image.RGBA, error) { return nil, ErrNativeBuild }
+func screenCaptureKitDisplay(context.Context) (darwinDisplay, error) {
+	return darwinDisplay{}, ErrNativeBuild
 }
+func postQuartzEvent(quartzEvent) error { return ErrNativeBuild }

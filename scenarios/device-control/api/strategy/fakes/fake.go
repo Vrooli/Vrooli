@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // Strategy is a deterministic adapter fake used by conformance and flow
@@ -26,9 +26,17 @@ type Strategy struct {
 func New(id string, status string, capabilities ...string) *Strategy {
 	caps := make(map[string]strategy.Capability, len(capabilities))
 	for _, name := range capabilities {
-		caps[name] = strategy.Capability{Name: name, Status: status}
+		capability := strategy.Capability{Name: name, Status: status}
+		if name == strategy.CapInput {
+			capability.InputSteps = append(strategy.TouchInputSteps(), "screen")
+		}
+		caps[name] = capability
 	}
-	return &Strategy{Declaration: strategy.Declaration{StrategyID: id, Description: "deterministic test strategy", Status: status, Capabilities: caps, EvidenceClass: "release-grade", MinimumUsefulFPS: 5, Promotable: true}}
+	var operations []string
+	if _, ok := caps[strategy.CapMedia]; ok {
+		operations = []string{"play", "pause", "stop", "next", "previous", "volume"}
+	}
+	return &Strategy{Declaration: strategy.Declaration{Operations: operations, StrategyID: id, Description: "deterministic test strategy", Status: status, Capabilities: caps, EvidenceClass: "release-grade", MinimumUsefulFPS: 5, Promotable: true}}
 }
 func (s *Strategy) ID() string                                             { return s.Declaration.StrategyID }
 func (s *Strategy) Describe(context.Context) (strategy.Declaration, error) { return s.Declaration, nil }

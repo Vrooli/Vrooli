@@ -470,6 +470,56 @@ func (p *recordingBundlePackager) Package(_ string, _ string, _ []string) (*Bund
 	return p.result, p.err
 }
 
+func TestPostGenerateStepsAppliesPreStagedAppImageSettings(t *testing.T) {
+	// The pipeline runs bundle before generate. The wrapper service has
+	// no packager to call again, and the generator has just written these
+	// defaults over anything the earlier bundle stage could have selected.
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "bundle"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	manifest := filepath.Join(dir, "bundle", "bundle.json")
+	if err := os.WriteFile(manifest, []byte(`{"services":[{"id":"api","env":{"PLAYWRIGHT_BROWSERS_PATH":"resources/managed-browser"}}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pkg := filepath.Join(dir, "package.json")
+	const defaults = `{"name":"device-control-desktop","build":{"appImage":{"license":null},"extraResources":[{"from":"bundle","to":"bundle"}]}}`
+	if err := os.WriteFile(pkg, []byte(defaults), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	status := &BuildStatus{Status: "ready"}
+	config := &DesktopConfig{DeploymentMode: "bundled", OutputPath: dir, BundleManifestPath: manifest, Platforms: []string{"linux"}}
+	service := &DefaultService{}
+	service.postGenerateSteps(config, status)
+	var output struct {
+		DesktopName string
+		Build       struct {
+			Toolsets map[string]string
+			AppImage struct {
+				Compression    string
+				ExecutableArgs []string
+			}
+			ExtraResources []any
+		}
+	}
+	data, err := os.ReadFile(pkg)
+	if err != nil || json.Unmarshal(data, &output) != nil {
+		t.Fatalf("missing generated metadata: %v", err)
+	}
+	if status.Status != "ready" || output.Build.Toolsets["appimage"] != "1.0.3" ||
+		output.DesktopName != "device-control-desktop.desktop" || output.Build.AppImage.Compression != "zstd" ||
+		output.Build.AppImage.ExecutableArgs == nil || len(output.Build.AppImage.ExecutableArgs) != 0 || len(output.Build.ExtraResources) != 1 {
+		t.Fatalf("generated wrapper lost staged Linux startup policy: %s", data)
+	}
+	if err := os.WriteFile(manifest, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	service.postGenerateSteps(config, status)
+	if status.Status != "failed" {
+		t.Fatal("malformed staged manifest was ignored")
+	}
+}
+
 func TestPostGenerateStepsCapturesIconWarningsAndBundleMetadata(t *testing.T) {
 	iconSyncer := &recordingIconSyncer{err: errors.New("icon unavailable")}
 	packager := &recordingBundlePackager{result: &BundlePackageResult{

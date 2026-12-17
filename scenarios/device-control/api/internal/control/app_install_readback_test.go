@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"device-control/internal/androidartifact"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidartifact"
 )
 
 func TestInstallAppSeparatesAcceptanceFromPostErrorPackageReadback(t *testing.T) {

@@ -182,6 +182,7 @@ var Table = []Route{
 
 	// Preflight and host repair (legacy body-addressed target).
 	{Method: "POST", Path: api + "/preflight", Effect: EffectRead, Scope: ScopeRead, BodyTarget: true, RemoteReach: true, Description: "Run preflight checks against a target named in the body."},
+	{Method: "GET", Path: api + "/preflight/capacity", Effect: EffectRead, Scope: ScopeRead, Description: "Review a private bounded workload against an owned Compute Manager lease and spend receipt."},
 	{Method: "GET", Path: api + "/preflight/requirements", Effect: EffectRead, Scope: ScopeRead, ServiceAllowed: true, Description: "Preflight requirement catalog."},
 	{Method: "POST", Path: api + "/preflight/fix/firewall", Effect: EffectHost, Scope: ScopeDestructive, BodyTarget: true, RemoteReach: true, Description: "Open firewall ports on a target."},
 	{Method: "POST", Path: api + "/preflight/fix/stop-processes", Effect: EffectHost, Scope: ScopeDestructive, BodyTarget: true, RemoteReach: true, Description: "Stop scenario processes on a target."},

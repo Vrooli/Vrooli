@@ -11,14 +11,14 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/androidartifact"
-	authdomain "device-control/internal/auth"
-	devicedomain "device-control/internal/devices"
-	identitydomain "device-control/internal/identity"
-	"device-control/internal/testutil/gherkin"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidartifact"
+	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	identitydomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/testutil/gherkin"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 
 	"github.com/stretchr/testify/require"
 )
@@ -327,7 +327,7 @@ func registerPairingSteps(s *gherkin.Suite[featureWorld]) {
 			w.pairing.closeErr = errors.New("close uncertain")
 		}
 		w.svc.mu.Lock()
-		w.svc.pendingPairings["pairing-expired"] = pendingPairing{deviceID: "tv", session: w.pairing, expiresAt: time.Now().Add(-time.Second)}
+		w.svc.pendingPairings["pairing-expired"] = pendingPairing{deviceID: "tv", owner: "operator", session: w.pairing, expiresAt: time.Now().Add(-time.Second)}
 		w.svc.mu.Unlock()
 	})
 	s.Step(`the expiry sweep starts closing it`, func(t *testing.T, w *featureWorld, _ []string) {
@@ -355,7 +355,7 @@ func registerPairingSteps(s *gherkin.Suite[featureWorld]) {
 		require.Empty(t, lifecyclePairingStatus(work, "pairing/pairing-expired"))
 	})
 	s.Step(`completing the pairing is refused`, func(t *testing.T, w *featureWorld, _ []string) {
-		_, err := w.svc.CompletePairDevice(context.Background(), "tv", "pairing-expired", []byte("835B64"))
+		_, err := w.svc.CompletePairDevice(context.Background(), "operator", "tv", "pairing-expired", []byte("835B64"))
 		require.Error(t, err)
 	})
 	s.Step(`the session has been closed exactly once`, func(t *testing.T, w *featureWorld, _ []string) {
@@ -392,7 +392,7 @@ func registerUnlockSteps(s *gherkin.Suite[featureWorld]) {
 	})
 	s.Step(`the result never contains the PIN`, func(t *testing.T, w *featureWorld, _ []string) {
 		require.NotContains(t, string(mustJSON(t, w.readyRes)), fixturePIN)
-		require.NotContains(t, string(mustJSON(t, w.svc.Audit())), fixturePIN)
+		require.NotContains(t, string(mustJSON(t, auditRecords(t, w.svc))), fixturePIN)
 	})
 	s.Step(`making it ready is refused as still locked`, func(t *testing.T, w *featureWorld, _ []string) {
 		require.ErrorContains(t, w.readyErr, "unlocked device")
@@ -432,7 +432,7 @@ func registerInstallSteps(s *gherkin.Suite[featureWorld]) {
 	s.Step(`a phone that can install and screenshot, reporting version code (\d+) after an install`, func(t *testing.T, w *featureWorld, a []string) {
 		code, _ := strconv.ParseInt(a[0], 10, 64)
 		w.fixture = &lifecycleFixture{Strategy: fakes.New("launch-fixture", strategy.StatusAvailable, strategy.CapAppLifecycle, strategy.CapScreenshot), installVersion: code, installVersionName: "1.0"}
-		w.svc = New(strategyregistry.New(w.fixture))
+		w.svc = newCaptureService(t, w.fixture)
 		w.svc.devices.Upsert(devicedomain.Record{ID: "target", Name: "moto", Kind: "physical", StrategyID: w.fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 	})
 	s.Step(`the device accepts an install but installs nothing`, func(t *testing.T, w *featureWorld, _ []string) { w.fixture.installRefused = true })

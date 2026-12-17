@@ -91,6 +91,25 @@ describe("OnboardNodeForm wizard", () => {
     expect(screen.getByTestId(s.revision)).toHaveValue("@cp");
   });
 
+  it("shows a copyable CLI equivalent that never contains the SSH password", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<OnboardNodeForm />);
+
+    await user.type(screen.getByTestId(s.host), "node-01.example.com");
+    await user.type(screen.getByTestId(s.user), "operator");
+    await user.click(screen.getByTestId(s.next));
+    await user.type(screen.getByTestId(s.password), "s3cret-pw-not-in-argv");
+    await user.click(screen.getByTestId(s.next));
+
+    const command = screen.getByTestId(s.cliCommand).textContent ?? "";
+    expect(command).toContain("vrooli-bridge onboard start");
+    expect(command).toContain("--host node-01.example.com");
+    expect(command).toContain("--user operator");
+    expect(command).toContain("--prompt-password");
+    expect(command).not.toContain("s3cret-pw-not-in-argv");
+    expect(screen.getByTestId(s.copyCliCommand)).toBeInTheDocument();
+  });
+
   it("gates Next on a non-empty address and lets Back return to it", async () => {
     const user = userEvent.setup();
     renderWithProviders(<OnboardNodeForm />);
@@ -264,6 +283,7 @@ describe("OnboardNodeForm submission", () => {
     renderWithProviders(<OnboardNodeForm />);
     await toReview(user);
     await openAdvanced(user);
+    await user.clear(screen.getByTestId(s.setupPreset));
 	await user.type(screen.getByTestId(s.setupPreset), "production");
 	await user.type(screen.getByTestId(s.controlPlaneUrl), "http://control-plane.example.com:8080");
     await user.click(screen.getByTestId(s.submit));
@@ -274,7 +294,7 @@ describe("OnboardNodeForm submission", () => {
 	expect(input?.controlPlaneUrl).toBe("http://control-plane.example.com:8080");
   });
 
-  it("omits the setup profile (blank fields, optional off) by default", async () => {
+  it("defaults to the low-resource presence profile and server-side endpoint", async () => {
     startOnboarding.mockResolvedValue({ opId: "op-def" });
     getOnboarding.mockResolvedValue(
       makeGetOnboardingResponse({ id: "op-def", state: OnboardingState.BOOTSTRAPPING }, [makeStepEvent()]),
@@ -284,9 +304,25 @@ describe("OnboardNodeForm submission", () => {
     await startOnboard();
     await waitFor(() => expect(startOnboarding).toHaveBeenCalledTimes(1));
     const input = startOnboarding.mock.calls[0]?.[0];
-	expect(input?.setupPreset).toBe("");
+    expect(input?.setupPreset).toBe("presence");
     // Blank control-plane URL falls through to the server-side default.
     expect(input?.controlPlaneUrl).toBe("");
+  });
+
+  it("allows clearing the setup profile to use the node's own setup defaults", async () => {
+    startOnboarding.mockResolvedValue({ opId: "op-blank-profile" });
+    getOnboarding.mockResolvedValue(
+      makeGetOnboardingResponse({ id: "op-blank-profile", state: OnboardingState.BOOTSTRAPPING }, [makeStepEvent()]),
+    );
+
+    const user = userEvent.setup();
+    renderWithProviders(<OnboardNodeForm />);
+    await toReview(user);
+    await openAdvanced(user);
+    await user.clear(screen.getByTestId(s.setupPreset));
+    await user.click(screen.getByTestId(s.submit));
+    await waitFor(() => expect(startOnboarding).toHaveBeenCalledTimes(1));
+    expect(startOnboarding.mock.calls[0]?.[0]?.setupPreset).toBe("");
   });
 
   it("defaults to working-tree source and switches to pinned (with a push note) when unchecked", async () => {

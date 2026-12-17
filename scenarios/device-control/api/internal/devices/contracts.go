@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"device-control/internal/identity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
 )
 
 // RelationEvidence is intentionally non-authoritative. It explains why two

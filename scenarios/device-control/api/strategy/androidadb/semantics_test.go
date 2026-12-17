@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"device-control/strategy"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func TestSemanticSnapshotCapturesControlsAndRedactsEditableValues(t *testing.T) {
@@ -118,5 +118,10 @@ func TestSemanticAssertVerifiesAccessibilityText(t *testing.T) {
 	}}
 	adapter := NewWithRunner(runner, "serial-1")
 	require.NoError(t, adapter.Actuate(context.Background(), strategy.Actuation{Action: "semantic-assert", Value: "state", Expected: "Connectivity: offline"}))
-	require.ErrorContains(t, adapter.Actuate(context.Background(), strategy.Actuation{Action: "semantic-assert", Value: "state", Expected: "Connectivity: online"}), "expected text")
+	err := adapter.Actuate(context.Background(), strategy.Actuation{Action: "semantic-assert", Value: "state", Expected: "Connectivity: online"})
+	require.ErrorIs(t, err, strategy.ErrTextMismatch)
+	require.NotContains(t, err.Error(), "Connectivity")
+	missing := adapter.Actuate(context.Background(), strategy.Actuation{Action: "semantic-assert", Value: "missing", Expected: "Connectivity: online"})
+	require.ErrorContains(t, missing, "not found")
+	require.NotErrorIs(t, missing, strategy.ErrTextMismatch)
 }

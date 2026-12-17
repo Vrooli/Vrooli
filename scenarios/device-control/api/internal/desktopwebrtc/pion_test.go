@@ -111,7 +111,7 @@ func TestPionPeerNotifiesOwnerWhenBrowserClosesPeer(t *testing.T) {
 	}
 	defer peer.Close()
 	failed := make(chan struct{})
-	peer.SetFailureHandler(func() { close(failed) })
+	peer.setSessionHandlers(nil, func() { close(failed) })
 	if err := peer.pc.Close(); err != nil {
 		t.Fatal(err)
 	}

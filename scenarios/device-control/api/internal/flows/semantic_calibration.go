@@ -14,8 +14,8 @@ import (
 	"syscall"
 	"time"
 
-	"device-control/strategy"
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 const (

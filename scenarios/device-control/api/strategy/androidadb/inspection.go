@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // Inspect uses a fixed read-only vocabulary. Probe failures remain unknown;

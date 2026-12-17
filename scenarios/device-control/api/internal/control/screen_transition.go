@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 const screenTransitionPollInterval = 200 * time.Millisecond

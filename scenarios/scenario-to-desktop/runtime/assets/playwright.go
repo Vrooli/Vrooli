@@ -1,14 +1,8 @@
 package assets
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"fmt"
-	"io"
-	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -17,252 +11,105 @@ import (
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/infra"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/ports"
-	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/telemetry"
 )
-
-type browserClosure struct {
-	SchemaVersion           string                         `json:"schema_version"`
-	Platform                string                         `json:"platform"`
-	HostPlatform            string                         `json:"playwright_host_platform"`
-	Identity                browserclosure.RuntimeIdentity `json:"runtime_identity"`
-	HeadlessRev             string                         `json:"headless_shell_revision"`
-	FFmpegRev               string                         `json:"ffmpeg_revision"`
-	Executable              string                         `json:"executable_path"`
-	ExecutableSHA           string                         `json:"executable_sha256"`
-	SupportMatrix           string                         `json:"support_matrix_schema"`
-	LayoutStatus            string                         `json:"bundle_layout_status"`
-	ArtifactStatus          string                         `json:"browser_artifact_status"`
-	CleanHostStatus         string                         `json:"clean_host_status"`
-	OnlineAcquisitionStatus string                         `json:"online_acquisition_status"`
-	OfflineTransferStatus   string                         `json:"offline_transfer_status"`
-	OfflineTransferScope    string                         `json:"offline_transfer_scope"`
-	OfflineArtifactStatus   string                         `json:"offline_browser_artifact_status"`
-	OfflineCleanHostStatus  string                         `json:"offline_clean_host_status"`
-	TargetLifecycleStatus   map[string]string              `json:"target_lifecycle_status"`
-}
-
-type offlineBrowserInstallReceipt struct {
-	SchemaVersion string                         `json:"schema_version"`
-	ArchiveSHA256 string                         `json:"archive_sha256"`
-	Identity      browserclosure.RuntimeIdentity `json:"runtime_identity"`
-}
-
-var exactDriverVersion = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 
 type PlaywrightConfig struct {
 	BundlePath string
 	FS         infra.FileSystem
-	EnvReader  infra.EnvReader
 	Ports      ports.Allocator
-	Telemetry  telemetry.Recorder
 }
 
-// ApplyPlaywrightConventions binds packaged Playwright services to the exact
-// executable named by their staged closure manifest. It never consults a user
-// cache, system browser, or Electron fallback.
+const (
+	PackageDir   = browserclosure.BrowserRoot
+	DriverPort   = "playwright_driver"
+	DriverScript = browserclosure.Entry
+	DriverDir    = browserclosure.BrowserRoot + "/" + browserclosure.DriverDir
+	BrowserDir   = browserclosure.BrowserRoot + "/" + browserclosure.RuntimeDir
+)
+
+// ApplyPlaywrightConventions binds a supervised browser to its private port
+// and packaged files, without consulting a system browser or user cache.
 func ApplyPlaywrightConventions(cfg PlaywrightConfig, svc manifest.Service, env map[string]string) error {
 	if !ServiceUsesPlaywright(svc) {
 		return nil
 	}
-	if _, ok := env["PLAYWRIGHT_DRIVER_PORT"]; !ok {
-		if port, err := cfg.Ports.Resolve(svc.ID, "http"); err == nil {
-			env["PLAYWRIGHT_DRIVER_PORT"] = strconv.Itoa(port)
-		}
-	}
-	if _, ok := env["PLAYWRIGHT_DRIVER_URL"]; !ok {
-		if port, err := cfg.Ports.Resolve(svc.ID, "http"); err == nil {
-			env["PLAYWRIGHT_DRIVER_URL"] = fmt.Sprintf("http://127.0.0.1:%d", port)
-		}
-	}
-	if _, ok := env["ENGINE"]; !ok {
-		env["ENGINE"] = "playwright"
-	}
-
-	browserDir := strings.TrimSpace(env["PLAYWRIGHT_BROWSERS_PATH"])
-	if browserDir == "" {
-		// A standalone explicit executable remains supported for existing non-bundle callers.
-		// It is never filled from ambient environment or searched for.
+	if svc.Env["PLAYWRIGHT_DRIVER_DIR"] == "" && env["PLAYWRIGHT_BROWSERS_PATH"] == "" {
 		return validateExplicitExecutable(cfg, svc, env)
 	}
-	browserDir = manifest.ResolvePath(cfg.BundlePath, browserDir)
-	info, err := cfg.FS.Stat(browserDir)
-	if err != nil || !info.IsDir() {
-		return fmt.Errorf("Playwright browser closure directory missing for %s: %s", svc.ID, browserDir)
+	if cfg.Ports == nil {
+		return fmt.Errorf("missing packaged driver port allocator for %s", svc.ID)
 	}
-	manifestPath := filepath.Join(browserDir, "browser-closure.json")
-	contents, err := os.ReadFile(manifestPath)
+	port, err := cfg.Ports.Resolve(svc.ID, DriverPort)
+	if err != nil || port <= 0 || port > 65535 || strconv.Itoa(port) == env["API_PORT"] {
+		return fmt.Errorf("dedicated browser driver port missing for %s", svc.ID)
+	}
+	if declared := env["PLAYWRIGHT_DRIVER_PORT"]; declared != "" && declared != strconv.Itoa(port) {
+		return fmt.Errorf("browser driver port conflicts with allocation for %s", svc.ID)
+	}
+	launch, err := inspectPackage(cfg.BundlePath, svc, env)
 	if err != nil {
-		return fmt.Errorf("Playwright browser closure manifest missing for %s: %s", svc.ID, manifestPath)
-	}
-	var closure browserClosure
-	if err := json.Unmarshal(contents, &closure); err != nil {
-		return fmt.Errorf("invalid Playwright browser closure manifest for %s: %w", svc.ID, err)
-	}
-	expectedDriverVersion, err := packagedDriverVersion(cfg.BundlePath, svc)
-	if err != nil || closure.SchemaVersion != "v3" || closure.Platform != browserPlatform() || !compatiblePlaywrightHost(closure.Platform, closure.HostPlatform) || closure.Identity.Validate() != nil || closure.Identity.Engine != "chromium" || closure.Identity.Driver != "rebrowser-playwright-core" || closure.Identity.DriverVersion != expectedDriverVersion || closure.HeadlessRev != closure.Identity.BrowserVersion || closure.FFmpegRev == "" || closure.SupportMatrix != "v3" || !validTargetLifecycleStatus(closure.Platform, closure.TargetLifecycleStatus) || closure.LayoutStatus != "source-fixture-tested" || closure.ArtifactStatus != "unqualified-no-provisioned-artifact" || closure.CleanHostStatus != "unqualified-no-receipt" || closure.OnlineAcquisitionStatus != "unsupported-no-governed-browser-source" || closure.OfflineTransferStatus != "source-fixture-tested-linux-x64" || closure.OfflineTransferScope != "Deterministic archive and install fixtures run on linux-x64 only." || closure.OfflineArtifactStatus != "unqualified-no-provisioned-artifact" || closure.OfflineCleanHostStatus != "unqualified-no-receipt" {
-		return fmt.Errorf("Playwright browser closure metadata mismatch for %s", svc.ID)
-	}
-	if err := validateOfflineBrowserInstallReceipt(browserDir, closure.Identity); err != nil {
-		return fmt.Errorf("Playwright offline install receipt mismatch for %s: %w", svc.ID, err)
-	}
-	if closure.Executable == "" || filepath.IsAbs(closure.Executable) || filepath.Clean(closure.Executable) != closure.Executable || strings.HasPrefix(closure.Executable, ".."+string(filepath.Separator)) || closure.Executable == ".." {
-		return fmt.Errorf("Playwright closure executable path is not a safe relative path for %s", svc.ID)
-	}
-	root, err := filepath.EvalSymlinks(browserDir)
-	if err != nil {
-		return fmt.Errorf("resolve Playwright closure root for %s: %w", svc.ID, err)
-	}
-	executable := filepath.Join(browserDir, closure.Executable)
-	resolved, err := filepath.EvalSymlinks(executable)
-	if err != nil {
-		return fmt.Errorf("Playwright closure executable missing for %s: %s", svc.ID, executable)
-	}
-	rel, err := filepath.Rel(root, resolved)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return fmt.Errorf("Playwright closure executable escapes package for %s", svc.ID)
-	}
-	st, err := os.Stat(resolved)
-	if err != nil || !st.Mode().IsRegular() || (runtime.GOOS != "windows" && st.Mode().Perm()&0o111 == 0) {
-		return fmt.Errorf("Playwright closure executable is not executable for %s: %s", svc.ID, resolved)
-	}
-	digest, err := browserclosure.ComputeRuntimeDigest(browserDir)
-	if err != nil || digest != closure.Identity.SHA256 {
-		return fmt.Errorf("Playwright browser runtime bundle digest mismatch for %s", svc.ID)
-	}
-	f, err := os.Open(resolved)
-	if err != nil {
-		return fmt.Errorf("open Playwright executable for checksum: %w", err)
-	}
-	h := sha256.New()
-	_, copyErr := io.Copy(h, f)
-	closeErr := f.Close()
-	if copyErr != nil {
-		return copyErr
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	if hex.EncodeToString(h.Sum(nil)) != closure.ExecutableSHA {
-		return fmt.Errorf("Playwright closure executable checksum mismatch for %s", svc.ID)
-	}
-	if supplied := strings.TrimSpace(env["BROWSER_EXECUTABLE_PATH"]); supplied != "" {
-		if manifest.ResolvePath(cfg.BundlePath, supplied) != resolved {
-			return fmt.Errorf("BROWSER_EXECUTABLE_PATH conflicts with packaged closure for %s", svc.ID)
-		}
-	}
-	env["PLAYWRIGHT_BROWSERS_PATH"] = browserDir
-	env["BAS_SIDECAR_DRIVER_DIR"] = manifest.ResolvePath(cfg.BundlePath, svc.Env["BAS_SIDECAR_DRIVER_DIR"])
-	env["BROWSER_EXECUTABLE_PATH"] = resolved
-	return nil
-}
-
-func validTargetLifecycleStatus(platform string, lifecycle map[string]string) bool {
-	expected := "unqualified-no-node"
-	switch platform {
-	case "linux-x64":
-		expected = "unqualified-no-receipt"
-	case "linux-arm64", "darwin-x64", "darwin-arm64", "windows-x64":
-	default:
-		return false
-	}
-	want := map[string]string{
-		"runtime_launch": expected, "browser_task": expected, "web_console_pane": expected,
-		"update_rollback": expected, "uninstall": expected,
-	}
-	if len(lifecycle) != len(want) {
-		return false
-	}
-	for name, status := range want {
-		if lifecycle[name] != status {
-			return false
-		}
-	}
-	return true
-}
-
-func packagedDriverVersion(bundlePath string, svc manifest.Service) (string, error) {
-	driverDir := strings.TrimSpace(svc.Env["BAS_SIDECAR_DRIVER_DIR"])
-	if driverDir == "" {
-		return "", fmt.Errorf("service must declare its packaged BAS driver directory")
-	}
-	driverRoot := manifest.ResolvePath(bundlePath, driverDir)
-	root, err := filepath.EvalSymlinks(bundlePath)
-	if err != nil {
-		return "", err
-	}
-	resolved, err := filepath.EvalSymlinks(driverRoot)
-	if err != nil {
-		return "", err
-	}
-	rel, err := filepath.Rel(root, resolved)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", fmt.Errorf("packaged BAS driver directory escapes bundle")
-	}
-	data, err := os.ReadFile(filepath.Join(resolved, "package.json"))
-	if err != nil {
-		return "", err
-	}
-	var pkg struct {
-		Dependencies map[string]string `json:"dependencies"`
-	}
-	if err := json.Unmarshal(data, &pkg); err != nil {
-		return "", err
-	}
-	version := strings.TrimSpace(pkg.Dependencies["rebrowser-playwright"])
-	if !exactDriverVersion.MatchString(version) {
-		return "", fmt.Errorf("packaged BAS driver must pin rebrowser-playwright to an exact version")
-	}
-	return version, nil
-}
-
-func validateOfflineBrowserInstallReceipt(browserDir string, identity browserclosure.RuntimeIdentity) error {
-	path := filepath.Join(browserDir, ".offline-install-receipt.json")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return fmt.Errorf("verified browser install receipt is required: %w", err)
-	}
-	var receipt offlineBrowserInstallReceipt
-	if err := json.Unmarshal(data, &receipt); err != nil {
 		return err
 	}
-	if receipt.SchemaVersion != "v3" || !validBrowserSHA256(receipt.ArchiveSHA256) || receipt.Identity.Validate() != nil || receipt.Identity != identity {
-		return fmt.Errorf("receipt does not attest the exact staged runtime identity")
-	}
+	env["PLAYWRIGHT_DRIVER_PORT"] = strconv.Itoa(port)
+	env["PLAYWRIGHT_DRIVER_DIR"] = launch.Driver
+	env["PLAYWRIGHT_DRIVER_SCRIPT"] = DriverScript
+	env["PLAYWRIGHT_BROWSERS_PATH"] = launch.Root
+	env["PLAYWRIGHT_NODE_PATH"] = launch.Interpreter
+	env["BROWSER_EXECUTABLE_PATH"] = launch.Executable
 	return nil
 }
 
-func validBrowserSHA256(value string) bool {
-	if len(value) != 64 || strings.ToLower(value) != value {
-		return false
+// Both packaging and launch check the exact tree. Reject conflicts before
+// mutating the process environment. The scenario verifies its compiled pin.
+func inspectPackage(root string, svc manifest.Service, env map[string]string) (browserclosure.Launch, error) {
+	var empty browserclosure.Launch
+	prefix := ""
+	if owner, _, embedded := strings.Cut(svc.ID, "--"); embedded {
+		if !filepath.IsLocal(owner) || owner == "." || strings.ContainsAny(owner, `/\`) {
+			return empty, fmt.Errorf("invalid embedded browser owner %q", owner)
+		}
+		prefix = "peers/" + owner + "/"
 	}
-	_, err := hex.DecodeString(value)
-	return err == nil
+	if svc.Env["PLAYWRIGHT_DRIVER_DIR"] != prefix+DriverDir || svc.Env["PLAYWRIGHT_BROWSERS_PATH"] != prefix+BrowserDir ||
+		env["PLAYWRIGHT_BROWSERS_PATH"] == "" || env["PLAYWRIGHT_DRIVER_URL"] != "" || svc.Env["PLAYWRIGHT_DRIVER_URL"] != "" {
+		return empty, fmt.Errorf("incomplete or conflicting packaged driver configuration for %s", svc.ID)
+	}
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return empty, err
+	}
+	packageDir := filepath.Join(abs, prefix+PackageDir)
+	resolved, err := filepath.EvalSymlinks(packageDir)
+	realRoot, rootErr := filepath.EvalSymlinks(abs)
+	if err != nil || rootErr != nil || resolved != filepath.Join(realRoot, prefix+PackageDir) {
+		return empty, fmt.Errorf("browser package missing or outside bundle for %s", svc.ID)
+	}
+	launch, err := browserclosure.VerifyRelease(packageDir, nil)
+	if err != nil {
+		return empty, err
+	}
+	for key, expected := range map[string]string{
+		"PLAYWRIGHT_DRIVER_DIR": launch.Driver, "PLAYWRIGHT_BROWSERS_PATH": launch.Root,
+		"BROWSER_EXECUTABLE_PATH": launch.Executable, "PLAYWRIGHT_NODE_PATH": launch.Interpreter,
+	} {
+		if declared := env[key]; declared != "" && manifest.ResolvePath(abs, declared) != expected {
+			return empty, fmt.Errorf("%s conflicts with packaged release for %s", key, svc.ID)
+		}
+	}
+	if script := env["PLAYWRIGHT_DRIVER_SCRIPT"]; script != "" && script != DriverScript {
+		return empty, fmt.Errorf("conflicting packaged driver entry point for %s", svc.ID)
+	}
+	return launch, nil
 }
 
-func browserPlatform() string {
-	arch := runtime.GOARCH
-	if arch == "amd64" {
-		arch = "x64"
+func ValidateBrowserPayload(root string, svc manifest.Service, targets []string) error {
+	for _, target := range targets {
+		if target != browserclosure.HostPlatform() {
+			return fmt.Errorf("browser payload for %s cannot serve %s", browserclosure.HostPlatform(), target)
+		}
 	}
-	if runtime.GOOS == "windows" {
-		return "windows-" + arch
-	}
-	return runtime.GOOS + "-" + arch
-}
-
-func compatiblePlaywrightHost(platform, host string) bool {
-	switch {
-	case platform == "windows-x64":
-		return host == "win64"
-	case platform == "darwin-x64":
-		return strings.HasPrefix(host, "mac") && !strings.HasSuffix(host, "-arm64")
-	case platform == "darwin-arm64":
-		return strings.HasPrefix(host, "mac") && strings.HasSuffix(host, "-arm64")
-	case strings.HasPrefix(platform, "linux-"):
-		return strings.HasSuffix(host, "-"+strings.TrimPrefix(platform, "linux-"))
-	default:
-		return false
-	}
+	_, err := inspectPackage(root, svc, svc.Env)
+	return err
 }
 
 func validateExplicitExecutable(cfg PlaywrightConfig, svc manifest.Service, env map[string]string) error {
@@ -289,44 +136,4 @@ func ServiceUsesPlaywright(svc manifest.Service) bool {
 		}
 	}
 	return false
-}
-
-// ValidateBrowserPayload checks the transferred tree using the runtime's
-// executable, revision and hash checks. One browser tree serves one target.
-func ValidateBrowserPayload(root string, svc manifest.Service, targets []string) error {
-	for _, target := range targets {
-		if target != runtime.GOOS+"-"+runtime.GOARCH {
-			return fmt.Errorf("browser payload for %s cannot serve %s", browserPlatform(), target)
-		}
-	}
-	cfg := PlaywrightConfig{BundlePath: root, FS: infra.RealFileSystem{}, Ports: &ports.Manager{}}
-	env := make(map[string]string, len(svc.Env))
-	for key, value := range svc.Env {
-		env[key] = value
-	}
-	if env["PLAYWRIGHT_BROWSERS_PATH"] == "" {
-		return fmt.Errorf("missing packaged browser directory")
-	}
-	if err := ApplyPlaywrightConventions(cfg, svc, env); err != nil {
-		return err
-	}
-	for _, file := range []string{"dist/server.js", "node_modules/rebrowser-playwright/package.json"} {
-		path := filepath.Join(env["BAS_SIDECAR_DRIVER_DIR"], file)
-		resolved, err := filepath.EvalSymlinks(path)
-		if err != nil {
-			return fmt.Errorf("packaged driver %s: %w", file, err)
-		}
-		base, err := filepath.EvalSymlinks(root)
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(base, resolved)
-		if err != nil || !filepath.IsLocal(rel) {
-			return fmt.Errorf("packaged driver %s escapes bundle", file)
-		}
-		if info, err := os.Stat(resolved); err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
-			return fmt.Errorf("invalid packaged driver %s", file)
-		}
-	}
-	return nil
 }

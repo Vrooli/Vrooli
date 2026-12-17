@@ -2,7 +2,10 @@ package onboard_test
 
 import (
 	"context"
+	"errors"
+	"sync"
 	"testing"
+	"time"
 
 	"vrooli-bridge/internal/onboard"
 	"vrooli-bridge/internal/onboard/mocks"
@@ -133,7 +136,7 @@ func TestStart_PinnedModeNeverShipsTree(t *testing.T) {
 	require.Equal(t, 0, src.Calls, "pinned mode must not snapshot the working tree")
 	require.Equal(t, 0, driver.SyncTreeCalls, "pinned mode must not ship a tree")
 	require.Equal(t, 1, driver.DetectPlatformCalls, "pinned mode still detects the target to select its native bootstrap")
-	require.Equal(t, 0, driver.PushArtifactsCalls, "pinned mode does not transfer live-tree artifacts")
+	require.Equal(t, 0, driver.PushArtifactsCalls, "pinned mode does not ship the live tree and this fake offers no pinned tree")
 	require.NotContains(t, driver.CapturedArgs, "--source-dir")
 	require.Equal(t, onboard.SourceModePinned, op.SourceMode)
 	require.Empty(t, op.WorkingTreeDigest)
@@ -157,4 +160,157 @@ func TestStart_WorkingTreeWithoutSourceIsRefused(t *testing.T) {
 	var invalid onboard.ErrInvalid
 	require.ErrorAs(t, err, &invalid)
 	require.Equal(t, "source_mode", invalid.Field)
+}
+
+type pinnedTreeStub struct {
+	mu             sync.Mutex
+	snapshotCalls  int
+	materializeHit int
+	cleanupCalls   int
+	revision       string
+	dir            string
+	err            error
+}
+
+func (p *pinnedTreeStub) Snapshot(context.Context) (onboard.WorkingTreeSnapshot, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.snapshotCalls++
+	return onboard.WorkingTreeSnapshot{}, errors.New("pinned mode must not snapshot the working tree")
+}
+
+func (p *pinnedTreeStub) Materialize(_ context.Context, revision string) (string, func(), error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.materializeHit++
+	p.revision = revision
+	if p.err != nil {
+		return "", nil, p.err
+	}
+	return p.dir, func() {
+		p.mu.Lock()
+		p.cleanupCalls++
+		p.mu.Unlock()
+	}, nil
+}
+
+func (p *pinnedTreeStub) counts() (snapshot, materialize, cleanup int, revision string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.snapshotCalls, p.materializeHit, p.cleanupCalls, p.revision
+}
+
+func pinnedService(repo *mocks.FakeRepository, driver *mocks.FakeSSHDriver, source *pinnedTreeStub, builder *mocks.FakeArtifactBuilder, resolver onboard.RevisionResolver) onboard.Service {
+	return onboard.NewService(repo, driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(),
+		onboard.WithRevisionResolver(resolver),
+		onboard.WithWorkingTreeSource(source),
+		onboard.WithArtifactBuilder(builder),
+		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}),
+	)
+}
+
+func TestStart_PinnedModeTransfersPrebuiltArtifactsForResolvedRevision(t *testing.T) {
+	repo := mocks.NewFakeRepository()
+	driver := &mocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)}
+	source := &pinnedTreeStub{dir: "/tmp/clean-pinned-tree"}
+	builder := &mocks.FakeArtifactBuilder{}
+	revision := "2222222222222222222222222222222222222222"
+	res := &fakeRevResolver{resolved: revision}
+	svc := pinnedService(repo, driver, source, builder, res)
+
+	in := validInput()
+	in.SourceMode = onboard.SourceModePinned
+	in.TargetRevision = ""
+	in.SetupPreset = "presence"
+
+	dec, err := svc.Start(context.Background(), in)
+	require.NoError(t, err)
+	op := waitTerminal(t, svc, dec.OpID)
+	require.Equal(t, onboard.StatePaired, op.State)
+
+	snapshotCalls, materializeCalls, cleanupCalls, seenRevision := source.counts()
+	require.Equal(t, 0, snapshotCalls)
+	require.Equal(t, 1, materializeCalls)
+	require.Equal(t, revision, seenRevision)
+	require.Equal(t, 1, builder.Calls)
+	require.Equal(t, "/tmp/clean-pinned-tree", builder.Last.RepoDir)
+	require.Equal(t, revision, builder.Last.CacheKey)
+	require.Equal(t, onboard.NodePlatform{OS: "linux", Arch: "amd64"}, builder.Last.Target)
+	require.Equal(t, 1, driver.PushArtifactsCalls)
+	require.Contains(t, driver.CapturedArgs, "--vrooli-bin")
+	require.Contains(t, driver.CapturedArgs, "/tmp/artifacts/vrooli")
+	require.Contains(t, driver.CapturedArgs, "--bridge-cli")
+	require.Contains(t, driver.CapturedArgs, "--agent-bin")
+	require.NotContains(t, driver.CapturedArgs, "--source-dir")
+	require.Eventually(t, func() bool {
+		_, _, cleanup, _ := source.counts()
+		return cleanup == 1
+	}, time.Second, 10*time.Millisecond)
+	_ = cleanupCalls
+}
+
+func TestStart_PinnedLowResourceRequiresPrebuiltArtifacts(t *testing.T) {
+	repo := mocks.NewFakeRepository()
+	driver := &mocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)}
+	source := &pinnedTreeStub{err: errors.New("target commit is not available locally")}
+	builder := &mocks.FakeArtifactBuilder{}
+	revision := "3333333333333333333333333333333333333333"
+	res := &fakeRevResolver{resolved: revision}
+	svc := pinnedService(repo, driver, source, builder, res)
+
+	in := validInput()
+	in.SourceMode = onboard.SourceModePinned
+	in.TargetRevision = ""
+	in.SetupPreset = "presence"
+
+	dec, err := svc.Start(context.Background(), in)
+	require.NoError(t, err)
+	op := waitTerminal(t, svc, dec.OpID)
+	require.Equal(t, onboard.StateFailed, op.State)
+	require.Equal(t, onboard.FailurePrebuiltArtifacts, op.FailureReason)
+	require.Equal(t, 0, builder.Calls)
+	require.Equal(t, 0, driver.PushArtifactsCalls)
+
+	_, events, eventErr := svc.GetOp(context.Background(), dec.OpID)
+	require.NoError(t, eventErr)
+	sawFailure := false
+	for _, event := range events {
+		if event.StepID == onboard.StepPrebuiltArtifacts && event.Status == onboard.StepStatusFailed {
+			sawFailure = true
+		}
+	}
+	require.True(t, sawFailure)
+}
+
+func TestStart_PinnedDevelopmentFallsBackToSourceBuildWhenArtifactsUnavailable(t *testing.T) {
+	repo := mocks.NewFakeRepository()
+	driver := &mocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)}
+	source := &pinnedTreeStub{err: errors.New("target commit is not available locally")}
+	builder := &mocks.FakeArtifactBuilder{}
+	revision := "4444444444444444444444444444444444444444"
+	res := &fakeRevResolver{resolved: revision}
+	svc := pinnedService(repo, driver, source, builder, res)
+
+	in := validInput()
+	in.SourceMode = onboard.SourceModePinned
+	in.TargetRevision = ""
+	in.SetupPreset = "development"
+
+	dec, err := svc.Start(context.Background(), in)
+	require.NoError(t, err)
+	op := waitTerminal(t, svc, dec.OpID)
+	require.Equal(t, onboard.StatePaired, op.State)
+	require.Equal(t, 0, builder.Calls)
+	require.Equal(t, 0, driver.PushArtifactsCalls)
+	require.NotContains(t, driver.CapturedArgs, "--vrooli-bin")
+
+	_, events, eventErr := svc.GetOp(context.Background(), dec.OpID)
+	require.NoError(t, eventErr)
+	sawSkip := false
+	for _, event := range events {
+		if event.StepID == onboard.StepPrebuiltArtifacts && event.Status == onboard.StepStatusSkipped {
+			sawSkip = true
+		}
+	}
+	require.True(t, sawSkip)
 }

@@ -34,6 +34,7 @@ type Result struct {
 	RequestID         string
 	NodeID            string
 	ControlPlaneKey   string
+	KeyFingerprint    string
 	ConfirmationWords []string
 }
 
@@ -41,7 +42,12 @@ type Client struct {
 	HTTPClient *http.Client
 	BaseURL    string
 	PollEvery  time.Duration
-	Display    func([]string)
+	// OnRequest receives the initial request identity, key fingerprint, and
+	// confirmation words once the server accepts the request. Callers surface
+	// these immediately so the owner can approve while Join keeps polling.
+	OnRequest func(Result)
+	// Display receives updated confirmation words if the server changes them.
+	Display func([]string)
 }
 
 func (c Client) Join(ctx context.Context, cred *nodecred.Credential, facts Facts) (Result, error) {
@@ -69,7 +75,14 @@ func (c Client) Join(ctx context.Context, cred *nodecred.Credential, facts Facts
 	if requested == nil || requested.Msg == nil || strings.TrimSpace(requested.Msg.GetRequestId()) == "" {
 		return Result{}, errors.New("pairing: server returned no request id")
 	}
-	result := Result{RequestID: requested.Msg.GetRequestId(), ConfirmationWords: append([]string(nil), requested.Msg.GetConfirmationWords()...)}
+	result := Result{
+		RequestID:         requested.Msg.GetRequestId(),
+		KeyFingerprint:    requested.Msg.GetKeyFingerprint(),
+		ConfirmationWords: append([]string(nil), requested.Msg.GetConfirmationWords()...),
+	}
+	if c.OnRequest != nil {
+		c.OnRequest(result)
+	}
 	if len(result.ConfirmationWords) > 0 && c.Display != nil {
 		c.Display(result.ConfirmationWords)
 	}

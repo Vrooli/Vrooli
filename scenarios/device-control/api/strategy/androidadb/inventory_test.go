@@ -8,8 +8,8 @@ import (
 	"image/png"
 	"testing"
 
-	"device-control/strategy"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func TestDescribeCaptureProbesOnlyRequestedModality(t *testing.T) {
@@ -139,4 +139,26 @@ func TestCapabilityProbeKeepsIndependentCapabilitiesAfterScreenshotDecodeFailure
 	for _, cap := range []string{strategy.CapInput, strategy.CapSemanticTree, strategy.CapAppLifecycle, strategy.CapPermissions, strategy.CapOrientation, strategy.CapDeviceLogs} {
 		require.Equalf(t, strategy.StatusAvailable, decl.Capabilities[cap].Status, "capability %q must survive a screenshot decode failure", cap)
 	}
+}
+
+func TestInventoryOnlyUsesPreviouslyVerifiedFrameEvidence(t *testing.T) {
+	var pngFrame bytes.Buffer
+	require.NoError(t, png.Encode(&pngFrame, image.NewRGBA(image.Rect(0, 0, 4, 4))))
+	const capture = "adb -s serial exec-out screencap -p"
+	runner := &scriptedRunner{responses: map[string][]byte{
+		"adb devices -l": []byte("List of devices attached\nserial device\n"),
+		capture:          pngFrame.Bytes(),
+	}}
+	a := NewWithRunner(runner, "serial")
+	passive, err := strategy.DescribeInventory(t.Context(), a)
+	require.NoError(t, err)
+	require.Equal(t, strategy.StatusUnverified, passive.Capabilities[strategy.CapScreenshot].Status)
+	require.Zero(t, countCalls(runner, capture))
+	require.Zero(t, countCalls(runner, "adb -s serial logcat -d -t 1"))
+	_, err = a.Observe(t.Context())
+	require.NoError(t, err)
+	passive, err = strategy.DescribeInventory(t.Context(), a)
+	require.NoError(t, err)
+	require.Equal(t, strategy.StatusAvailable, passive.Capabilities[strategy.CapScreenshot].Status)
+	require.Equal(t, 1, countCalls(runner, capture))
 }

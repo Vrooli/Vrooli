@@ -12,7 +12,7 @@
  * const { t } = useTranslation();
  * return <h1>{t(strings.app.title)}</h1>;
  * // strings.app.title === "app.title"
- * // t("app.title") === "Device Control" / "シナリオテンプレート" / …
+ * // t("app.title") === "Device Control" / "デバイスコントロール" / …
  * ```
  *
  * Why this shape (instead of inlining `t("app.title")` directly):

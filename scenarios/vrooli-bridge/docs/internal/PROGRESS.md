@@ -32,6 +32,12 @@ work lands, not while work is still speculative.
 | 2026-06-18 | Claude (agi) | Phase 0 — Foundations. | Archived |
 | 2026-06-18 | Claude (agi) | Greenfield regeneration from `react-vite` (the prior doc-injection bridge was removed — see [`DECISIONS.md`](DECISIONS.md) superseded log). | Archived |
 
+| 2026-12-17 | OpenCode | done | Hardened pairing enrollment with one atomic, correlation-keyed saga for code redeem and request approval; concurrent replay converges on one node/credential, rejection cannot race an approval claim, and partial credential failures reconcile. |
+
+| 2026-12-17 | OpenCode | done | Centralized agent state paths in `platform-go/nodestate` and runtime bin layout in `packages/node-bundle`; moved release install off the builder boundary, removed leaf re-exports, and adopted typed platform vocabulary in node bootstrap. |
+
+| 2026-12-17 | OpenCode | done | Replaced readiness handler dependency bags with typed dependencies, centralized node-agent service identifiers, tightened bootstrap service-result parsing, and documented the CLI omission boundary for closure-shipment RPCs; Bridge CLI suite is green. |
+
 ## Entry Template
 
 | 2026-09-18 | Codex | Documentation-first remote desktop baseline | Added the canonical Bridge/Device Control/Web Console ownership model, interactive channel security and testing contracts, macOS readiness/runbook guidance, and links to the focused implementation plan. |

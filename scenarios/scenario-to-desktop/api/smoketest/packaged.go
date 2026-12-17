@@ -103,12 +103,22 @@ func ReadPackagedLaunch(path string) (PackagedLaunchSample, error) {
 	if err != nil {
 		return PackagedLaunchSample{}, fmt.Errorf("read packaged launch %q: %w", path, err)
 	}
+	sample, err := DecodePackagedLaunch(data)
+	if err != nil {
+		return PackagedLaunchSample{}, fmt.Errorf("read packaged launch %q: %w", path, err)
+	}
+	return sample, nil
+}
+
+// DecodePackagedLaunch validates the exact bytes that an evidence owner
+// checksums. Do not reopen a trace between validation and persistence.
+func DecodePackagedLaunch(data []byte) (PackagedLaunchSample, error) {
 	var sample PackagedLaunchSample
 	if err := json.Unmarshal(data, &sample); err != nil {
-		return PackagedLaunchSample{}, fmt.Errorf("decode packaged launch %q: %w", path, err)
+		return PackagedLaunchSample{}, fmt.Errorf("decode packaged launch: %w", err)
 	}
 	if err := sample.Validate(); err != nil {
-		return PackagedLaunchSample{}, fmt.Errorf("validate packaged launch %q: %w", path, err)
+		return PackagedLaunchSample{}, fmt.Errorf("validate packaged launch: %w", err)
 	}
 	return sample, nil
 }

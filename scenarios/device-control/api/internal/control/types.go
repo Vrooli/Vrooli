@@ -5,13 +5,13 @@ import (
 	"strings"
 	"time"
 
-	auditdomain "device-control/internal/audit"
-	devicedomain "device-control/internal/devices"
-	executiondomain "device-control/internal/execution"
-	internalflows "device-control/internal/flows"
-	identitydomain "device-control/internal/identity"
-	sessionsdomain "device-control/internal/sessions"
-	"device-control/strategy"
+	auditdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/audit"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	executiondomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/execution"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	identitydomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
+	sessionsdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 type Device struct {
@@ -55,10 +55,15 @@ func deviceFromRecord(record devicedomain.Record) Device {
 		kind = "desktop"
 	}
 	onboardingKind := ""
-	if record.StrategyID == "android-adb" {
+	switch record.StrategyID {
+	case "android-adb":
 		onboardingKind = "android"
-	} else if record.StrategyID == "android-tv-remote" || record.StrategyID == "google-cast" {
+	case "android-tv-remote", "google-cast":
 		onboardingKind = "google-tv"
+	case "ios-simctl":
+		onboardingKind, kind = "ios-simulator", "emulator"
+	case "ios-xcuitest", "ios-mirror":
+		onboardingKind = "ios"
 	}
 	for _, profile := range record.Transports {
 		if profile.StrategyID == "android-tv-remote" {
@@ -67,22 +72,29 @@ func deviceFromRecord(record devicedomain.Record) Device {
 		}
 	}
 	health, healthReason := devicedomain.AggregateHealth(record, time.Now().UTC(), 15*time.Minute)
+	// A reachable Bridge identity can have no actionable local routes.
+	if record.BridgeID != "" && strings.HasPrefix(record.HealthReason, currentRouteObservationGap) {
+		health, healthReason = record.Health, record.HealthReason
+	}
 	status := record.Status
 	if status == "" || status == "available" {
 		status = health
 	}
-	return Device{ID: record.ID, IdentityKey: record.IdentityKey, Claims: append([]identitydomain.IdentityClaim(nil), record.Claims...), IdentityReason: record.IdentityReason, Name: record.Name, Kind: kind, OnboardingKind: onboardingKind, Serial: record.Serial, Endpoint: record.Endpoint, Model: record.Model, OSVersion: record.OSVersion, StrategyID: record.StrategyID, Status: status, Health: health, HealthReason: healthReason, HostNodeID: record.HostNodeID, Transport: record.Transport, Capabilities: capabilities, Properties: append([]strategy.PropertyDescriptor(nil), record.Properties...), Transports: append([]strategy.DeviceTransport(nil), record.Transports...), ObservedAt: record.ObservedAt, FirstSeenAt: record.FirstSeenAt, LastSeenAt: record.LastSeenAt}
+	transports := append([]strategy.DeviceTransport(nil), record.Transports...)
+	for i := range transports {
+		transports[i].CastPeerSHA256 = ""
+	}
+	return Device{ID: record.ID, IdentityKey: record.IdentityKey, Claims: append([]identitydomain.IdentityClaim(nil), record.Claims...), IdentityReason: record.IdentityReason, Name: record.Name, Kind: kind, OnboardingKind: onboardingKind, Serial: record.Serial, Endpoint: record.Endpoint, Model: record.Model, OSVersion: record.OSVersion, StrategyID: record.StrategyID, Status: status, Health: health, HealthReason: healthReason, HostNodeID: record.HostNodeID, Transport: record.Transport, Capabilities: capabilities, Properties: append([]strategy.PropertyDescriptor(nil), record.Properties...), Transports: transports, ObservedAt: record.ObservedAt, FirstSeenAt: record.FirstSeenAt, LastSeenAt: record.LastSeenAt}
 }
 
 type (
 	WebViewAttachment = strategy.WebViewEndpoint
 	AttachedDevice    struct {
 		ID, Name, HostNodeID, Kind, Transport, Serial, OSVersion, TrustState, Reachability, HealthReason string
+		Revoked                                                                                          bool
 	}
 	AttachedReader interface {
 		List(context.Context) ([]AttachedDevice, error)
-	}
-	AttachedRevocationReader interface {
 		Get(context.Context, string) (AttachedDevice, error)
 	}
 )

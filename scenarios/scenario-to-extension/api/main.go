@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/server"
 
@@ -104,28 +105,28 @@ type ExtensionTestResult struct {
 	PerTabSiteAccess         string                        `json:"per_tab_site_access,omitempty"`
 	PermissionObservedAt     time.Time                     `json:"permission_observed_at,omitempty"`
 	LifecycleReceipt         *ExtensionLifecycleRunReceipt `json:"lifecycle_receipt,omitempty"`
-	CleanupReceipt           *BASExtensionReceipt          `json:"cleanup_receipt,omitempty"`
+	CleanupReceipt           *BrowserExtensionReceipt      `json:"cleanup_receipt,omitempty"`
 	TestResults              []ExtensionSiteResult         `json:"test_results"`
 	Summary                  ExtensionTestSummary          `json:"summary"`
 	ReportTime               time.Time                     `json:"report_time"`
 }
 
-// ExtensionLifecycleRunReceipt links the scenario build to the exact BAS run
+// ExtensionLifecycleRunReceipt links the scenario build to the exact Device Control run
 // binding and lifecycle responses accepted by the runner. It contains no AM
 // token or browser grant credential.
 type ExtensionLifecycleRunReceipt struct {
-	BuildID             string                 `json:"build_id"`
-	SessionID           string                 `json:"session_id"`
-	ArtifactSHA256      string                 `json:"artifact_sha256"`
-	ManifestSHA256      string                 `json:"manifest_sha256"`
-	RunBinding          BASRunBindingReceipt   `json:"run_binding"`
-	Install             BASExtensionReceipt    `json:"install"`
-	Reload              BASExtensionReceipt    `json:"reload"`
-	Validation          BASExtensionValidation `json:"validation"`
-	InventoryObservedAt time.Time              `json:"inventory_observed_at"`
+	BuildID             string                     `json:"build_id"`
+	SessionID           string                     `json:"session_id"`
+	ArtifactSHA256      string                     `json:"artifact_sha256"`
+	ManifestSHA256      string                     `json:"manifest_sha256"`
+	RunBinding          BrowserRunBindingReceipt   `json:"run_binding"`
+	Install             BrowserExtensionReceipt    `json:"install"`
+	Reload              BrowserExtensionReceipt    `json:"reload"`
+	Validation          BrowserExtensionValidation `json:"validation"`
+	InventoryObservedAt time.Time                  `json:"inventory_observed_at"`
 }
 
-type BASRunBindingReceipt struct {
+type BrowserRunBindingReceipt struct {
 	Backend       string `json:"backend"`
 	ProfileID     string `json:"profile_id"`
 	PermissionRef string `json:"permission_ref"`
@@ -640,7 +641,7 @@ func generateExtensionHandler(w http.ResponseWriter, r *http.Request) {
 		"build_id":             buildID,
 		"extension_path":       build.ExtensionPath,
 		"install_instructions": getInstallInstructions(req.TemplateType),
-		"test_command":         fmt.Sprintf("scenario-to-extension extension test --build-id %s --session-id BAS_SESSION_ID", buildID),
+		"test_command":         fmt.Sprintf("scenario-to-extension extension test --build-id %s --session-id BROWSER_SESSION_ID", buildID),
 		"status":               "building",
 	}
 
@@ -743,15 +744,15 @@ func testExtensionHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// The production path addresses a ready extension by its owner-issued build
-	// reference and operates inside an existing BAS session. It never accepts a
+	// reference and operates inside an existing Device Control session. It never accepts a
 	// filesystem path for installation.
 	if req.BuildID != "" || req.SessionID != "" {
 		if req.BuildID == "" || req.SessionID == "" {
-			respondWithError(w, http.StatusBadRequest, "build_id and session_id are required for BAS session validation")
+			respondWithError(w, http.StatusBadRequest, "build_id and session_id are required for Device Control session validation")
 			return
 		}
 		if req.ExtensionPath != "" || len(req.TestSites) != 0 || req.Headless || req.Screenshot {
-			respondWithError(w, http.StatusBadRequest, "BAS session validation accepts only a build reference, session id, and optional expected extension id")
+			respondWithError(w, http.StatusBadRequest, "Device Control session validation accepts only a build reference, session id, and optional expected extension id")
 			return
 		}
 		build, ok := buildManager.Get(req.BuildID)
@@ -759,21 +760,32 @@ func testExtensionHandler(w http.ResponseWriter, r *http.Request) {
 			respondWithError(w, http.StatusNotFound, "Ready extension build not found")
 			return
 		}
-		base := strings.TrimSpace(os.Getenv("BAS_AGENT_ACCESS_URL"))
-		client, err := newBASSessionExtensionHTTPClient(base, nil, r.Header)
+		base := strings.TrimSpace(os.Getenv("DEVICE_CONTROL_API_BASE_URL"))
+		if base == "" {
+			ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+			discovered, err := discovery.ResolveScenarioURLDefault(ctx, "device-control")
+			cancel()
+			if err != nil {
+				w.Header().Set("Content-Type", "application/json")
+				writeJSON(w, unavailableExtensionTest(&req, "Device Control is unavailable"), "extension test")
+				return
+			}
+			base = discovered
+		}
+		client, err := newBrowserSessionExtensionHTTPClient(base, nil, r.Header)
 		if err != nil {
 			result := unavailableExtensionTest(&req, err.Error())
 			w.Header().Set("Content-Type", "application/json")
 			writeJSON(w, result, "extension test")
 			return
 		}
-		result := runBASSessionExtensionTest(r.Context(), build, req.SessionID, req.ExtensionID, client)
+		result := runBrowserSessionExtensionTest(r.Context(), build, req.SessionID, req.ExtensionID, client)
 		w.Header().Set("Content-Type", "application/json")
 		writeJSON(w, result, "extension test")
 		return
 	}
 	if req.ExtensionPath != "" || len(req.TestSites) != 0 || req.Headless || req.Screenshot {
-		respondWithError(w, http.StatusGone, "filesystem-path extension testing was removed; use a ready build and an existing authorized BAS session")
+		respondWithError(w, http.StatusGone, "filesystem-path extension testing was removed; use a ready build and an existing authorized Device Control session")
 		return
 	}
 	respondWithError(w, http.StatusBadRequest, "build_id and session_id are required for managed extension validation")
@@ -1545,7 +1557,7 @@ For development:
 - Use 'npm run pack' to create distributable ZIP file
 
 For testing:
-- Use 'scenario-to-extension extension test --build-id BUILD_ID --session-id BAS_SESSION_ID' inside an Agent Manager run that already owns the BAS session
+- Use 'scenario-to-extension extension test --build-id BUILD_ID --session-id BROWSER_SESSION_ID' inside an Agent Manager run that already owns the Device Control session
 - Check the returned lifecycle receipt and permission inventory; local extension paths are not accepted
 `
 

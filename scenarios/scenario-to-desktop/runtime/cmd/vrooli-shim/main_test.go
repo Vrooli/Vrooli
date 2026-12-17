@@ -12,6 +12,7 @@ import (
 
 	"github.com/vrooli/vrooli/internal/peerrecord"
 	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
+	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 	runtimemanifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 	"google.golang.org/protobuf/proto"
 )
@@ -106,11 +107,11 @@ func TestEmbeddedPeerScenarioPortRequiresUniqueLocalService(t *testing.T) {
 func TestRootScenarioPortPreservesRuntimeTranslation(t *testing.T) {
 	bundle := embeddedPeerFixture("1.3.0")
 	var output bytes.Buffer
-	handled, err := runPeerScenarioPort([]string{"scenario", "port", "browser-automation-studio", "API_PORT"}, bundle, &output)
+	handled, err := runPeerScenarioPort([]string{"scenario", "port", "device-control", "API_PORT"}, bundle, &output)
 	if handled || err != nil {
 		t.Fatalf("root scenario should use runtime translation: handled=%t err=%v", handled, err)
 	}
-	args, err := translateScenarioPort(bundle, []string{"browser-automation-studio", "API_PORT"})
+	args, err := translateScenarioPort(bundle, []string{"device-control", "API_PORT"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +123,7 @@ func TestRootScenarioPortPreservesRuntimeTranslation(t *testing.T) {
 
 func embeddedPeerFixture(version string) *bundleInfo {
 	return &bundleInfo{
-		App:   runtimemanifest.App{Scenario: "browser-automation-studio"},
+		App:   runtimemanifest.App{Scenario: "device-control"},
 		Peers: []runtimemanifest.Peer{{Scenario: "vrooli-memory", VersionRange: ">=1.2.0 <2.0.0", EmbeddedVersion: version}},
 		Services: []runtimemanifest.Service{
 			{ID: "api", Type: "api-binary", Ports: &runtimemanifest.ServicePorts{Requested: []runtimemanifest.PortRequest{{Name: "http"}}}},
@@ -186,7 +187,7 @@ func TestOfflineRendererProfileRejectsUnboundedArguments(t *testing.T) {
 func TestOfflineRendererProfileResolverHasTwentySecondDeadline(t *testing.T) {
 	var output bytes.Buffer
 	var deadline time.Time
-	resolve := func(ctx context.Context, _ string, _ string, _ []runtimemanifest.ToolProfilePackage) (proto.Message, error) {
+	resolve := func(ctx context.Context, _ string, _ string, _ []resourcedeployment.ToolProfilePackage) (proto.Message, error) {
 		var ok bool
 		deadline, ok = ctx.Deadline()
 		if !ok {

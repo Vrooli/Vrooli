@@ -533,11 +533,14 @@ Source-inspection findings for the follow-up review:
 |---|---|---|
 | Remote configuration | `api/internal/onboard/orchestrator.go` calls onboarding handoff and `ApplyAndReadiness`; `docs/concepts/ONBOARDING-BOUNDARY.md` assigns one write authority. | Preserve the existing seam; prove remote answers, apply, readiness, drift, and re-apply on real targets. |
 | Selected source shipment | `api/internal/onboard/worktree.go` enumerates tracked and non-ignored untracked repository files; onboarding has `/api/v2/union`. | The inspected shipment path is whole-tree. A union-to-shipment integration and clean-target proof remain necessary. |
-| Windows service lifecycle | `agent/internal/service/service_install.go` returns `errRenderOnly("windows")` for install, status, and uninstall. | Native Windows lifecycle is incomplete; cross-compilation does not prove installability. |
+| Windows node lifecycle | `agent/internal/service/service_install.go` now installs and verifies a shared platform-go Task Scheduler S4U task; `install.ps1`, `bootstrap.ps1`, and `bridge-node.ps1` implement the native bundle/join path and `node-status.json` ONLINE proof; `platform-go`'s operator-session runner and Bridge's PowerShell node-CLI path remove the Windows credential-store skip/rotation refusal. Windows host identity resolves USER/USERNAME/current account, POSIX ownership migration is recorded not-applicable instead of deferred, `InstallUserFile` writes atomically without POSIX helpers, and autoheal verifies the real Task Scheduler registration/definition rather than assuming a non-Linux scheduler is active. | Native Windows install/reboot/removal/helper-ACL qualification on a real host remains required; cross-build and unit tests do not prove host behavior. |
+| Node bootstrap duplication | Node orchestration lives in the cross-platform Go engine `internal/nodebootstrap` (`vrooli node join`); release installation lives in shared Go `internal/releaseinstall` (`vrooli node install-release`); `bootstrap.sh`/`bootstrap.ps1` are thin CLI launchers and `bridge-node.*` run the installer then call `vrooli node join`. Bridge onboarding cross-builds prebuilt node bundles from exact source in both working-tree and pinned modes so low-resource profiles need no node-side Go toolchain; `packages/node-bundle` owns the shared target/filename/sidecar contract while `internal/nodebundle` / `cmd/vrooli-dist --node-bundle` owns node bundle builds for release packaging, Bridge prebuilds, and release installation; `internal/setup` and Bridge onboarding resolve host profiles from the shared `packages/setup-contract` registry. The bundle also ships the emergency watchdog and autoheal loop plus a loop freshness manifest so the minimal profile's required safeguards install without node-side Go; minimal nodes skip post-online control-plane project builds and the Darwin desktop companion build. Node join keys setup sentinels by exact source identity and tracks service binary fingerprints so upgrades rerun setup/restart the service while identical re-runs no-op. Windows `path_hygiene` now manages the persisted `HKCU\Environment\Path` value instead of reporting not-implemented. | Go releaseinstall/node-bootstrap/nodebundle tests, real nodebundle support-artifact build/freshness verification, Bridge onboard pinned/working-tree artifact tests, POSIX installer and launcher contract tests, and Windows cross-builds pass; PowerShell scripts and real Windows install/reboot/service-upgrade behavior still need real-host execution, and Bridge pinned prebuild currently requires the target commit in the local control-plane object database. |
+| Windows SSH admission probe | `onboard.ProbeEndpoint` now falls back from the POSIX probe to a native PowerShell probe deriving the route-selected IPv4 source with a connected UDP socket and classifying `curl.exe` exit codes when the POSIX probe returns no evidence; unit tests cover both commands and the fallback path. | Real Windows OpenSSH host qualification is still required, including PowerShell/cmd default shells, built-in `curl.exe` availability, and the Windows bootstrap script parsing now covered in CI. |
+| Terminal-free join admission | `api/handlers/readiness/module.go` accepts an explicit owner-confirmed unicast candidate when no failed onboarding admission exists, reports the latest pending pairing request as `pending_join`, and inspects its firewall rule; the agent reports its route-selected endpoint in pairing requests. | Broker/UFW mutation and Windows/LAN host behavior still need real-host evidence; the rule remains restricted to one IP and TCP 18767. |
 | Privilege boundary | `agent/internal/privsep/peer_uid_other.go` refuses peer identity outside Linux/Darwin; SECURITY.md retains G8 live-principal proof. | Require real per-OS runner/helper identity and unauthorized-caller rejection evidence. |
 | Browser journeys | Seven entries in `bas/registry.json` describe observer checks. `complete-onboarding-wizard.json` only navigates and asserts page/heading visibility. | These do not certify completed remote operations. Add controlled action journeys with remote postconditions and evidence. |
 | Durable recovery | `api/internal/queue/reconcile.go`, scheduler durable-store option, and handler runs-store adapter exist. | The old memory-only queue entry is stale. Measure restart/reconnect/acknowledgment semantics before prescribing more implementation. |
-| Pairing concurrency | Uncorrelated `pairing.Service.Redeem` registers a node and stores its credential before `BurnCode`. | Investigate concurrent redemption and partial failures; prove exactly one authorized identity and no orphan credential. This is source-level risk, not a demonstrated exploit. |
+| Pairing concurrency | Resolved 2026-12-17: every code redeem (correlated and uncorrelated) and every request approval now claims its owner-issued authority atomically before creating a node, records one durable `pairing_enrollment_sagas` entry keyed by a deterministic correlation, and finalizes the code/request only after the credential is stored. Registry creation with a pairing correlation is idempotent, and `ReconcileEnrollments` resumes both code and request sagas after partial failure. | Concurrent replays converge on one node and one credential; a rejection cannot race an in-progress approval claim, and a failed credential write is resumable without burning a second identity. Real control-plane crash injection on a live host remains unexercised, but repository/service concurrency and failure-injection tests prove the contract. |
 | External proofs | Existing ledger retains minimouse configuration/session proof gaps; SECURITY.md retains external audit readback and supply-chain/retention hardening leads. | Re-measure against the release candidate; historical completion labels do not close these proofs. |
 
 Recommended completion sequence: reconcile target kinds and P0 acceptance;
@@ -954,7 +957,7 @@ an authorized refresh or redeployment supplies the missing procedure.
   - A TPM host's setup creates the store with no passphrase wrap, so Bridge
     escrows nothing there (no control-plane recovery copy) until securestore
     can add a passphrase wrap to an open store.
-  - Windows nodes are skipped by the step.
+  - Windows nodes were skipped by the step (superseded 2026-12-16: native PowerShell node-CLI path and direct operator-session execution; real-host qualification pending).
   - `TestArtifactBuilderCachesBySnapshotAndBuildsExecutablesInParallel` is a
     timing flake (5/5 then 3/5 passing in consecutive runs), unrelated.
 - Measured: 2026-09-15
@@ -1006,8 +1009,9 @@ an authorized refresh or redeployment supplies the missing procedure.
   `VerifyPassphrase`); the credential-store step adds, proves, or reports the
   escrowed recovery wrap and finishes an interrupted rotation; new
   `vrooli-bridge machines rotate-store <machine>` with a pending escrow field
-  and crash-safe ordering (DECISIONS 2026-09-15). Windows skip reason is now
-  explicit in the step event and docs.
+  and crash-safe ordering (DECISIONS 2026-09-15). The Windows skip was removed
+  2026-12-16 when both the operator-session runner and Bridge's node-CLI path
+  became native on Windows.
 - Evidence of repair: `go test ./internal/securestore/` (add/verify/rotation
   follow tests); `go test ./internal/onboard/ -run 'CredentialStore|Rotation'`
   (idempotent TPM escrow, old-CLI refusal, interruption at every rotation
@@ -1018,7 +1022,8 @@ an authorized refresh or redeployment supplies the missing procedure.
   disabled (points at an Aug 18 test path, no receipt), so neither its store
   nor the node escrow in it is backed up; choosing a sink is an operator
   decision (`vrooli credentials store copy configure --sink …`). Windows node
-  escrow is unimplemented and unvalidated (no Windows node).
+  escrow/rotation is implemented through the PowerShell node-CLI path but has
+  not yet been validated on a real Windows host.
 - Measured: 2026-09-15
 
 ## Work ladder

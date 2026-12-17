@@ -13,26 +13,11 @@ import (
 	"strings"
 	"time"
 
-	"device-control/internal/desktophelper"
-	"device-control/internal/native/atspi"
-	"device-control/internal/native/wayland"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/hostdesktop"
 )
 
-type portalDesktop interface {
-	CheckSession(context.Context) error
-	Close() error
-}
-
-// No observation, portal screen request, grant, or input is needed to bind the
-// selected login. Native permission checks still apply at operation time.
-func checkDesktop(ctx context.Context, config desktophelper.Config) (portalDesktop, error) {
-	if config.WaylandBackend != "" {
-		return wayland.NewForSession(ctx, config.WaylandBackend, config.SessionID)
-	}
-	return desktophelper.OpenX11Session(ctx, config.Display, config.XAuthorityFile, config.SessionID)
-}
-
-func preparePortalOwner(ctx context.Context, args []string, out, diagnostics io.Writer, check func(context.Context, desktophelper.Config) (portalDesktop, error)) error {
+func preparePortalOwner(ctx context.Context, args []string, out, diagnostics io.Writer, check desktophelper.OpenLogin) error {
 	flags := flag.NewFlagSet("prepare-portal-owner", flag.ContinueOnError)
 	flags.SetOutput(diagnostics)
 	var cfg desktophelper.Config
@@ -43,7 +28,7 @@ func preparePortalOwner(ctx context.Context, args []string, out, diagnostics io.
 	flags.StringVar(&cfg.AccessibilitySocket, "accessibility-socket", "", "Explicit local AT-SPI bus socket for semantic fields")
 	dir := flags.String("create", "", "Create a new private owner directory under an existing private parent (default: check only)")
 	host := flags.String("host", "", "Enrolled Bridge host node ID")
-	device := flags.String("device", "", "Existing Device Control device ID for the same desktop")
+	device := flags.String("device", hostdesktop.ID, "Device Control exclusion ID for this desktop")
 	pair := flags.Bool("confirm-on-desktop", false, "Confirm the first signed-in operator on this Wayland desktop")
 	subject := flags.String("operator-subject", "", "Exact authenticated operator subject")
 	if err := flags.Parse(args); err != nil {
@@ -64,23 +49,13 @@ func preparePortalOwner(ctx context.Context, args []string, out, diagnostics io.
 		cfg.Display = uint16(n)
 	}
 	if *dir != "" && (*host == "" || *device == "" || (*subject == "") != *pair || (*pair && cfg.WaylandBackend == "")) {
-		return errors.New("--create requires --host, --device and either --operator-subject or --confirm-on-desktop (Wayland)")
+		return errors.New("--create requires --host, a valid desktop ID and either --operator-subject or --confirm-on-desktop (Wayland)")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	native, err := check(ctx, cfg)
+	err := desktophelper.VerifyLogin(ctx, &cfg, check, nil)
 	if err != nil {
-		return fmt.Errorf("desktop login unavailable; check the selected session and host CLI: %w", err)
-	}
-	defer native.Close()
-	if cfg.AccessibilitySocket != "" {
-		cfg.AccessibilityBusID, err = atspi.RegistryID(ctx, cfg.AccessibilitySocket, native.CheckSession)
-		if err != nil {
-			return fmt.Errorf("accessibility registry unavailable: %w", err)
-		}
-	}
-	if err = native.CheckSession(ctx); err != nil {
-		return errors.New("desktop login changed during verification")
+		return err
 	}
 	result := map[string]any{"session": cfg.SessionID, "login_verified": true, "accessibility_bus_verified": cfg.AccessibilityBusID != "", "created": false}
 	if *dir != "" {

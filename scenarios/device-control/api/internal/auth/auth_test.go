@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"github.com/stretchr/testify/require"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
@@ -89,6 +89,8 @@ func TestProfilePersistenceNeverStoresCredentialMaterial(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 	resolver := &fakeResolver{status: ProviderStatus{Provider: "fake", ProviderState: "available"}}
+	_, err = db.ExecContext(t.Context(), Schema())
+	require.NoError(t, err)
 	store, err := NewStore(db, resolver)
 	require.NoError(t, err)
 	profile, err := store.Create(context.Background(), testProfile())
@@ -131,7 +133,10 @@ func TestPairingCertificateUsesCredentialAuthority(t *testing.T) {
 	store, err := NewStore(nil, resolver)
 	require.NoError(t, err)
 	bundle := []byte(`{"certificate":"fixture-cert","private_key":"fixture-key"}`)
+	require.False(t, store.HasPairingCertificate(t.Context(), "TV-Serial"))
 	require.NoError(t, store.SavePairingCertificate(context.Background(), "TV-Serial", bundle))
+	require.True(t, store.HasPairingCertificate(t.Context(), "TV-Serial"))
+	require.Zero(t, resolver.resolveCalls, "enumeration must not load a paired private key")
 	loaded, err := store.LoadPairingCertificate(context.Background(), "TV-Serial")
 	require.NoError(t, err)
 	require.Equal(t, bundle, loaded)
@@ -229,13 +234,11 @@ func TestUnlockMapsProviderStatesWithoutExposingValue(t *testing.T) {
 	}
 }
 
-func TestUnlockRejectsNonNumericMethodsBeforeResolvingCredential(t *testing.T) {
+func TestUnlockRejectsHumanOnlyMethodsBeforeResolvingCredential(t *testing.T) {
 	for _, tc := range []struct {
 		method  string
 		outcome string
 	}{
-		{MethodPassword, OutcomeUnsupported},
-		{MethodPattern, OutcomeUnsupported},
 		{MethodBiometric, OutcomeHumanRequired},
 		{MethodHumanGated, OutcomeHumanRequired},
 	} {

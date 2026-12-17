@@ -158,8 +158,6 @@ func TestCorrelatedRedemptionRecoversAfterCredentialWriteFailure(t *testing.T) {
 	clock := scheduletest.New(time.Date(2026, 7, 17, 12, 0, 0, 0, time.UTC))
 	registrar := &correlatedRegistrar{nodes: map[string]string{}, updates: map[string][]string{}}
 	repo := pairing.NewSQLiteRepository(d, clock)
-	enrollmentRepo, ok := repo.(pairing.EnrollmentRepository)
-	require.True(t, ok)
 	svc := pairing.NewService(repo, registrar, clock, pairing.WithGrantValidator(func([]string) error { return nil }))
 
 	_, err := d.ExecContext(ctx, `CREATE TRIGGER fail_pairing_credential_insert
@@ -174,7 +172,7 @@ func TestCorrelatedRedemptionRecoversAfterCredentialWriteFailure(t *testing.T) {
 	require.Error(t, err)
 	nodeID := registrar.nodes["attempt-credential-failure"]
 	require.NotEmpty(t, nodeID)
-	saga, err := enrollmentRepo.GetEnrollmentSaga(ctx, "attempt-credential-failure")
+	saga, err := repo.GetEnrollmentSaga(ctx, "attempt-credential-failure")
 	require.NoError(t, err)
 	require.Equal(t, "node_registered", saga.State)
 	require.Equal(t, nodeID, saga.NodeID)
@@ -188,7 +186,7 @@ func TestCorrelatedRedemptionRecoversAfterCredentialWriteFailure(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 1, resumed)
 
-	saga, err = enrollmentRepo.GetEnrollmentSaga(ctx, "attempt-credential-failure")
+	saga, err = repo.GetEnrollmentSaga(ctx, "attempt-credential-failure")
 	require.NoError(t, err)
 	require.Equal(t, "completed", saga.State)
 	require.Equal(t, nodeID, saga.NodeID)

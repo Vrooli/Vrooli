@@ -1,3 +1,4 @@
+import { VerificationHost } from "./VerificationHost";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -7,7 +8,6 @@ import {
   Cloud,
   Server,
   CheckCircle2,
-  AlertCircle,
   History,
   Trash2,
 } from "lucide-react";
@@ -30,7 +30,10 @@ function loadSavedDeployment(): SavedDeployment | null {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
-      return JSON.parse(saved);
+      const value = JSON.parse(saved) as Partial<SavedDeployment> | null;
+      if (typeof value?.manifestJson === "string" && typeof value.currentStep === "number" && typeof value.timestamp === "number") {
+        return { manifestJson: value.manifestJson, currentStep: value.currentStep, timestamp: value.timestamp };
+      }
     }
   } catch {
     // Ignore parse errors
@@ -72,10 +75,13 @@ export function Dashboard({ onStartNew, onResume }: DashboardProps) {
   const savedScenarioInfo = savedDeployment
     ? (() => {
         try {
-          const manifest = JSON.parse(savedDeployment.manifestJson);
+          const manifest = JSON.parse(savedDeployment.manifestJson) as {
+            scenario?: { id?: unknown };
+            edge?: { domain?: unknown };
+          } | null;
           return {
-            scenarioId: manifest?.scenario?.id ?? "Unknown",
-            domain: manifest?.edge?.domain ?? "Not set",
+            scenarioId: typeof manifest?.scenario?.id === "string" ? manifest.scenario.id : "Unknown",
+            domain: typeof manifest?.edge?.domain === "string" ? manifest.edge.domain : "Not set",
             step: savedDeployment.currentStep,
             timestamp: new Date(savedDeployment.timestamp).toLocaleString(),
           };
@@ -194,6 +200,8 @@ export function Dashboard({ onStartNew, onResume }: DashboardProps) {
           </Card>
         )}
       </div>
+
+      <VerificationHost />
 
       {/* API Status Section */}
       <Card>

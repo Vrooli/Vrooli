@@ -9,12 +9,17 @@ import (
 	"sync"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // ReadScreenState reads the power and keyguard state without querying unrelated
 // device, application, or network diagnostics.
 func (a *Adapter) ReadScreenState(ctx context.Context) (strategy.DeviceState, error) {
+	if r, ok := a.runner.(avdRunner); ok && runnerGuest(r.Runner) != nil {
+		if _, err := a.ReadWorkspaceDisplay(ctx); err == nil {
+			return strategy.DeviceState{ScreenState: "on", LockState: "unlocked"}, nil
+		}
+	}
 	power, err := a.runner.Run(ctx, "adb", a.args("shell", "dumpsys", "power")...)
 	if err != nil {
 		return strategy.DeviceState{}, err

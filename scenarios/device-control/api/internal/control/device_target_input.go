@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/androidadb"
-	"device-control/strategy/androidtvremote"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidtvremote"
 )
 
 const maxDeviceTargetSwipeMS = 1000

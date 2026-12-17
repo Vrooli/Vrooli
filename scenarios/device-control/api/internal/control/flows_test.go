@@ -10,17 +10,17 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	devicedomain "device-control/internal/devices"
-	internalflows "device-control/internal/flows"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
 	coredb "github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/storage"
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 type visualInferenceFixture struct {
@@ -120,9 +120,9 @@ func TestFlowInstallAcknowledgementWithoutPackageReadbackFailsClosed(t *testing.
 }
 
 func TestSettingsOpenFlowDispatchesTypedAction(t *testing.T) {
-	fake := fakes.New("settings-open-flow", strategy.StatusAvailable, strategy.CapAppLifecycle, strategy.CapInput)
+	fake := fakes.New("android-adb", strategy.StatusAvailable, strategy.CapAppLifecycle, strategy.CapInput)
 	svc := New(strategyregistry.New(fake))
-	svc.devices.Upsert(devicedomain.Record{ID: "settings-open-flow", StrategyID: "settings-open-flow", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, Capabilities: []strategy.Capability{{Name: strategy.CapAppLifecycle, Status: strategy.StatusAvailable}, {Name: strategy.CapInput, Status: strategy.StatusAvailable}}})
+	svc.devices.Upsert(devicedomain.Record{ID: "settings-open-flow", StrategyID: fake.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, Capabilities: []strategy.Capability{{Name: strategy.CapAppLifecycle, Status: strategy.StatusAvailable}, {Name: strategy.CapInput, Status: strategy.StatusAvailable}}})
 
 	result, err := svc.Run(context.Background(), Flow{Steps: []Step{{ID: "wifi", Kind: "settings-open", Target: "wifi", RequiredCapabilities: []string{strategy.CapAppLifecycle}}}}, "settings-open-flow", "operator")
 	require.NoError(t, err)
@@ -188,26 +188,37 @@ func TestRequestStorageUsesRoutedDatabaseAndFileRoots(t *testing.T) { // [REQ:DV
 	leaseID := "device-control-routing-test"
 	testCtx := coredb.WithTestMode(context.Background())
 	testDBPath := filepath.Join(t.TempDir(), "test.db")
+	routed.SetTestPoolInitializer(func(ctx context.Context, pool *sql.DB) error {
+		// An older shadow copy must be ready before the first input.
+		_, err := pool.ExecContext(ctx, `CREATE TABLE device_control_sessions (
+ id TEXT PRIMARY KEY, device_id TEXT NOT NULL, actor TEXT NOT NULL,
+ state TEXT NOT NULL, lease_token TEXT NOT NULL DEFAULT '', kill_reason TEXT NOT NULL DEFAULT '',
+ expires_at TEXT NOT NULL, created_at TEXT NOT NULL
+ )`)
+		if err != nil {
+			return err
+		}
+
+		return PrepareDatabase(ctx, pool)
+	})
 	require.NoError(t, routed.InstallTestPool(context.Background(), testDBPath, leaseID, time.Minute))
 	testRoots := storage.Paths{DataDir: t.TempDir()}
 	require.NoError(t, roots.InstallTestRoots(testRoots, leaseID, time.Minute))
 	t.Cleanup(func() { _ = routed.ClearTestPool(leaseID) })
 	t.Cleanup(func() { _ = roots.ClearTestRoots(leaseID) })
 
-	_, err = routed.ExecContext(testCtx, `CREATE TABLE device_control_sessions (
- id TEXT PRIMARY KEY, device_id TEXT NOT NULL, actor TEXT NOT NULL,
- state TEXT NOT NULL, lease_token TEXT NOT NULL DEFAULT '', kill_reason TEXT NOT NULL DEFAULT '',
- expires_at TEXT NOT NULL, created_at TEXT NOT NULL
- )`)
-	require.NoError(t, err)
-
 	session, err := svc.AcquireContext(testCtx, "fake", "routing-test", time.Minute)
 	require.NoError(t, err)
-	require.Len(t, svc.ListSessionsContext(testCtx), 1)
-	require.Empty(t, svc.ListSessions(), "test-mode session must not leak into the primary database")
+	require.Len(t, svc.ListLiveSessionsContext(testCtx), 1)
+	require.Empty(t, svc.ListLiveSessions(), "test-mode session must not leak into the primary database")
 
+	require.Error(t, svc.ValidateLease(t.Context(), "fake", session.LeaseToken))
+	_, err = svc.Release(session.ID)
+	require.ErrorIs(t, err, ErrDeviceTargetLease)
+	require.NoError(t, svc.ValidateLease(testCtx, "fake", session.LeaseToken))
+	require.Zero(t, countRows(t, routed.Primary(), "SELECT count(*) FROM device_control_sessions"))
 	require.NoError(t, svc.persistArtifact(testCtx, "routed-artifact", []byte("redacted"), "log"))
-	artifact, kind, err := svc.ArtifactContext(testCtx, "routed-artifact")
+	artifact, kind, err := testArtifact(svc, testCtx, "routed-artifact")
 	require.NoError(t, err)
 	require.Equal(t, "log", kind)
 	require.Equal(t, []byte("redacted"), artifact)
@@ -215,14 +226,15 @@ func TestRequestStorageUsesRoutedDatabaseAndFileRoots(t *testing.T) { // [REQ:DV
 	_, err = os.Stat(filepath.Join(testRoots.DataDir, "evidence", "routed-artifact.bin"))
 	require.NoError(t, err)
 
-	_, _ = svc.ReleaseContext(testCtx, session.ID)
+	_, err = svc.ReleaseContext(testCtx, session.ID)
+	require.NoError(t, err)
 }
 
 func TestRunRetainsRedactedCaptureAndTapCoordinates(t *testing.T) { // [REQ:DVC-P0-008]
 	svc, _ := testService(t)
 	result, err := svc.Run(context.Background(), Flow{ID: "flow-1", Steps: []Step{
 		{ID: "capture", Kind: "observe", RequiredCapabilities: []string{strategy.CapScreenshot}},
-		{ID: "tap", Kind: "tap", Target: "12,34", RequiredCapabilities: []string{strategy.CapInput}},
+		{ID: "tap", Kind: "tap", Target: "12,34", Arguments: map[string]any{"coordinate_space": "pixel"}, RequiredCapabilities: []string{strategy.CapInput}},
 	}}, "fake", "operator")
 	require.NoError(t, err)
 	require.Equal(t, "passed", result.Disposition)
@@ -232,7 +244,8 @@ func TestRunRetainsRedactedCaptureAndTapCoordinates(t *testing.T) { // [REQ:DVC-
 	require.Len(t, result.Evidence, 1)
 	require.NotEmpty(t, result.Evidence[0].SHA256)
 	require.Greater(t, result.Evidence[0].SizeBytes, int64(0))
-	artifactPath := svc.artifacts[result.Evidence[0].ID]
+	artifactPath, err := svc.artifactPath(t.Context(), result.Evidence[0].ID)
+	require.NoError(t, err)
 	contents, err := os.ReadFile(artifactPath)
 	require.NoError(t, err)
 	require.Len(t, contents, int(result.Evidence[0].SizeBytes))
@@ -241,6 +254,7 @@ func TestRunRetainsRedactedCaptureAndTapCoordinates(t *testing.T) { // [REQ:DVC-
 	actuator := fake.(*fakes.Strategy)
 	calls := actuator.Calls()
 	require.Len(t, calls, 1)
+	require.False(t, calls[0].Pointer.Normalized)
 	require.InDelta(t, 12, calls[0].Pointer.X, 0)
 	require.InDelta(t, 34, calls[0].Pointer.Y, 0)
 }
@@ -274,8 +288,8 @@ func TestPropertyActuationPublishesLocalStateChangeWithSharedCausation(t *testin
 		require.Equal(t, strategy.StateBearing, event.StateClass)
 		require.NotEmpty(t, event.CausationID)
 		require.NotEmpty(t, event.ObservedAt)
-		require.NotEmpty(t, svc.Audit())
-		require.Equal(t, event.CausationID, svc.Audit()[0].CausationID)
+		require.NotEmpty(t, auditRecords(t, svc))
+		require.Equal(t, event.CausationID, auditRecords(t, svc)[0].CausationID)
 	case <-time.After(time.Second):
 		t.Fatal("property actuation did not publish a local state-change event")
 	}
@@ -353,9 +367,17 @@ func TestFlowIdempotencyReceiptSurvivesServiceReconstruction(t *testing.T) {
 	require.NoError(t, err)
 	svc.devices.Upsert(devicedomain.Record{ID: "durable-retry-device", StrategyID: property.ID(), Transport: "rest", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 	flow := Flow{Transport: "rest", Steps: []Step{{ID: "set-volume", Kind: "property-set", IdempotencyKey: "durable-volume-change", Arguments: map[string]any{"name": "volume", "value": 30.0}}}}
+	preview := flow
+	preview.SuppressActuation = true
+	dry, err := svc.Run(t.Context(), preview, "durable-retry-device", "operator")
+	require.NoError(t, err)
+	require.Equal(t, "passed", dry.Disposition)
+	require.Empty(t, property.Changes)
+	require.Contains(t, dry.Chapters[0].Message, "suppressed")
 	first, err := svc.Run(context.Background(), flow, "durable-retry-device", "operator")
 	require.NoError(t, err)
 	require.Equal(t, "passed", first.Disposition)
+	require.Len(t, property.Changes, 1, "preview must not consume the command receipt")
 
 	restarted, err := NewWithDB(strategyregistry.New(property), db)
 	require.NoError(t, err)
@@ -413,7 +435,7 @@ func TestUnredactedCaptureIsAuditedWithActor(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, result.Evidence, 1)
 	require.True(t, result.Evidence[0].OptedOut)
-	records := svc.Audit()
+	records := auditRecords(t, svc)
 	require.NotEmpty(t, records)
 	require.Equal(t, "owner-1", records[0].Actor)
 	require.True(t, records[0].RedactionOptedOut)
@@ -427,7 +449,7 @@ func TestLocalCaptureDefaultsUnredactedAndExplicitRedactionIsRecorded(t *testing
 	defaultRef := defaultResult.Evidence[0]
 	require.False(t, defaultRef.RedactionVerified)
 	require.Contains(t, defaultRef.AppliedRules, "redaction_not_requested")
-	stored, kind, err := svc.Artifact(defaultRef.ID)
+	stored, kind, err := testArtifact(svc, t.Context(), defaultRef.ID)
 	require.NoError(t, err)
 	require.Equal(t, "image", kind)
 	require.Equal(t, defaultRef.SizeBytes, int64(len(stored)))
@@ -448,8 +470,8 @@ func TestRunReusesHeldLeaseTokenWithoutConflict(t *testing.T) { // [REQ:DVC-P0-0
 	result, err := svc.RunWithLease(context.Background(), Flow{Steps: []Step{{ID: "wait", Kind: "wait"}}}, "fake", "operator", session.LeaseToken)
 	require.NoError(t, err)
 	require.Equal(t, "passed", result.Disposition)
-	require.Len(t, svc.ListSessions(), 1)
-	require.Equal(t, "held", svc.ListSessions()[0].State)
+	require.Len(t, svc.ListLiveSessions(), 1)
+	require.Equal(t, "held", svc.ListLiveSessions()[0].State)
 	_, err = svc.Release(session.ID)
 	require.NoError(t, err)
 }

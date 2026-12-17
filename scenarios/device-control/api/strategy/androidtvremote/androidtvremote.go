@@ -14,10 +14,11 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
-	"device-control/internal/discovery"
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/discovery"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 type Device struct {
@@ -53,25 +54,15 @@ type conformanceClient struct{}
 func (conformanceClient) Key(context.Context, string) error                  { return nil }
 func (conformanceClient) Media(context.Context, strategy.MediaCommand) error { return nil }
 
-// PairingClient owns the Android TV Remote protocol exchange. Keeping it
-// optional makes the strategy deterministic in fixture tests while allowing a
-// production transport to perform the pairing-code/certificate handshake.
+// PairingClient opens the Android TV Remote exchange through its prompt.
+// The protocol session returns certificate material only to this adapter.
 type PairingClient interface {
-	Pair(context.Context, Device, string) ([]byte, error)
+	Begin(context.Context, Device) (PairingSession, error)
 }
 
-// PairingSession represents the protocol state after the television has been
-// asked to display its pairing code and before the code-derived secret is sent.
-// The session remains in memory only; it is never serialized or persisted.
 type PairingSession interface {
 	Complete(context.Context, string) ([]byte, error)
 	Close() error
-}
-
-// InteractivePairingClient exposes the two-stage pairing exchange needed by
-// operator surfaces: begin the handshake first, then submit the displayed code.
-type InteractivePairingClient interface {
-	Begin(context.Context, Device) (PairingSession, error)
 }
 
 type TextClient interface {
@@ -79,6 +70,8 @@ type TextClient interface {
 }
 
 type CertificateStore interface {
+	CertificateLoader
+	HasPairingCertificate(context.Context, string) bool
 	SavePairingCertificate(context.Context, string, []byte) error
 }
 
@@ -200,22 +193,20 @@ func (s *Strategy) ConformanceTarget() strategy.Strategy {
 func (s *Strategy) SetCertificateStore(store CertificateStore) { s.pairings = store }
 
 func (s *Strategy) IsPaired(ctx context.Context, serial string) bool {
-	loader, ok := s.pairings.(CertificateLoader)
-	if !ok {
-		return false
+	if s.client != nil {
+		return true
 	}
-	certificate, err := loader.LoadPairingCertificate(ctx, strings.TrimSpace(serial))
-	return err == nil && len(certificate) > 0
+	return s.pairings != nil && s.pairings.HasPairingCertificate(ctx, strings.TrimSpace(serial))
 }
 
 func (s *Strategy) Describe(context.Context) (strategy.Declaration, error) {
 	zero, one := 0.0, 1.0
 	return strategy.Declaration{
 		StrategyID: s.ID(), Description: "Google TV / Android TV Remote transport", Status: strategy.StatusAvailable,
-		Operations:      []string{"volume-up", "volume-down", "mute"},
+		Operations:      []string{"play", "pause", "stop", "next", "previous", "volume-up", "volume-down", "mute"},
 		SupportedHostOS: []string{"linux", "macos", "windows"}, Promotable: true, EvidenceClass: "transport-fixture",
 		Capabilities: map[string]strategy.Capability{
-			strategy.CapInput:           {Name: strategy.CapInput, Status: strategy.StatusAvailable, StateClass: strategy.EventBearing, ProbeEvidence: "Android TV Remote key transport"},
+			strategy.CapInput:           {Name: strategy.CapInput, Status: strategy.StatusAvailable, InputSteps: []string{"key", "text"}, StateClass: strategy.EventBearing, ProbeEvidence: "Android TV Remote key transport"},
 			strategy.CapControllerState: {Name: strategy.CapControllerState, Status: strategy.StatusAvailable, Reason: "digital D-pad and navigation buttons support explicit press/release; analog axes are unsupported", NextAction: "Use an authorized bridge for analog axes", ProbeEvidence: "Android TV Remote v2 RemoteKeyInject START_LONG/END_LONG directions", ControllerProfile: controllerProfile()},
 			strategy.CapMedia:           {Name: strategy.CapMedia, Status: strategy.StatusAvailable, StateClass: strategy.EventBearing, ProbeEvidence: "Android TV Remote media transport"},
 			strategy.CapPairing:         {Name: strategy.CapPairing, Status: strategy.StatusAvailable, StateClass: strategy.EventBearing, ProbeEvidence: "Android TV Remote pairing-code/certificate exchange"},
@@ -234,7 +225,14 @@ func (s *Strategy) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 	if err != nil {
 		return nil, err
 	}
-	return toDevices(devices), nil
+	out := toDevices(devices)
+	for i := range out {
+		if !s.IsPaired(ctx, out[i].Serial) {
+			out[i].Health = strategy.StatusUnavailable
+			out[i].HealthReason = "pairing_required"
+		}
+	}
+	return out, nil
 }
 
 func (s *Strategy) DiscoverMDNS(ctx context.Context) ([]Device, error) {
@@ -249,6 +247,26 @@ func (s *Strategy) discoveredDevices(ctx context.Context) ([]Device, error) {
 		return append([]Device(nil), s.devices...), nil
 	}
 	return discoverMDNS(ctx)
+}
+
+func (d Device) InventoryID() string {
+	id := strings.TrimSpace(d.IdentityKey)
+	if id == "" {
+		id = strings.TrimSpace(d.Serial)
+	}
+	return "android-tv:" + id
+}
+
+func (s *Strategy) PairingAvailable() bool { return s.pairings != nil }
+
+// ForPairing pins the selected observation through the code exchange. The
+// initial exchange has no stored certificate with which to verify a new peer.
+func (s *Strategy) ForPairing(device Device) *Strategy {
+	clone := *s
+	clone.serial = strings.TrimSpace(device.Serial)
+	clone.discover = nil
+	clone.devices = []Device{device}
+	return &clone
 }
 
 func (s *Strategy) ForDevice(serial string) strategy.Strategy {
@@ -281,21 +299,19 @@ func (s *Strategy) ForObservedDevice(serial, endpoint string) strategy.Strategy 
 	return &clone
 }
 
-// LeaseReuseKey identifies the exact observed remote route and the current
-// pairing credential without exposing credential material. Device Control
-// uses it to reuse a negotiated socket only for the same held lease, peer
-// endpoint, and still-current pairing certificate.
-func (s *Strategy) LeaseReuseKey(ctx context.Context) (string, bool, error) {
+// PrepareLease binds the same observed endpoint and credential to both the
+// reuse key and the client. Constructing the client does not dial the peer.
+func (s *Strategy) PrepareLease(ctx context.Context) (*Strategy, string, error) {
 	if s.client != nil || s.pairings == nil {
-		return "", false, nil
+		return s, "", nil
 	}
-	loader, ok := s.pairings.(CertificateLoader)
-	if !ok {
-		return "", false, nil
-	}
-	endpoint, bundle, err := s.pairedTarget(ctx, loader)
+	endpoint, bundle, err := s.pairedTarget(ctx, s.pairings)
 	if err != nil {
-		return "", true, err
+		return nil, "", err
+	}
+	client, err := newWireClient(endpoint, bundle)
+	if err != nil {
+		return nil, "", fmt.Errorf("prepare Android TV Remote transport: %w", err)
 	}
 	material := strings.Join([]string{
 		strings.TrimSpace(s.serial),
@@ -305,7 +321,9 @@ func (s *Strategy) LeaseReuseKey(ctx context.Context) (string, bool, error) {
 		strings.TrimSpace(bundle.PeerKeySHA256),
 	}, "\x00")
 	digest := sha256.Sum256([]byte(material))
-	return hex.EncodeToString(digest[:]), true, nil
+	clone := *s
+	clone.client = client
+	return &clone, hex.EncodeToString(digest[:]), nil
 }
 
 func (s *Strategy) Actuate(ctx context.Context, event strategy.Actuation) error {
@@ -500,14 +518,19 @@ func (s *Strategy) ensureClient(ctx context.Context) (Client, error) {
 	if s.client != nil {
 		return s.client, nil
 	}
+	client, err := s.storedClient(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s.client = client
+	return client, nil
+}
+
+func (s *Strategy) storedClient(ctx context.Context) (Client, error) {
 	if s.pairings == nil {
 		return nil, &strategy.AvailabilityError{Reason: "Android TV Remote is not paired", NextAction: "Pair the Google TV transport and retain its certificate."}
 	}
-	loader, ok := s.pairings.(CertificateLoader)
-	if !ok {
-		return nil, &strategy.AvailabilityError{Reason: "Android TV Remote certificate loader is unavailable", NextAction: "Configure the device-control credential authority for Android TV Remote certificates."}
-	}
-	endpoint, bundle, err := s.pairedTarget(ctx, loader)
+	endpoint, bundle, err := s.pairedTarget(ctx, s.pairings)
 	if err != nil {
 		return nil, err
 	}
@@ -515,7 +538,6 @@ func (s *Strategy) ensureClient(ctx context.Context) (Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("prepare Android TV Remote transport: %w", err)
 	}
-	s.client = client
 	return client, nil
 }
 
@@ -585,113 +607,86 @@ func (s *Strategy) targetDevice(ctx context.Context) (Device, error) {
 	return Device{}, fmt.Errorf("android-tv remote target %q was not discovered", s.serial)
 }
 
-// Pair performs the pairing-code/certificate exchange through the injected protocol
-// client and persists only the resulting certificate through the credential
-// store. Private material never enters declarations or audit records.
-func (s *Strategy) Pair(ctx context.Context, request strategy.PairRequest) (strategy.PairResult, error) {
-	defer zeroBytes(request.Secret)
-	if s.pairing == nil {
-		s.pairing = wirePairingClient{}
-	}
-	if _, interactive := s.pairing.(InteractivePairingClient); interactive {
-		pending, err := s.BeginPairing(ctx)
-		if err != nil {
-			return strategy.PairResult{Outcome: "failed", Transport: s.ID(), Detail: "pairing target was not discovered"}, err
-		}
-		return s.CompletePairing(ctx, pending, request.Secret)
-	}
-	serial := strings.TrimSpace(s.serial)
-	target, err := s.targetForSerial(ctx, serial)
-	if err != nil {
-		return strategy.PairResult{Outcome: "failed", Transport: s.ID(), Detail: "pairing target was not discovered"}, err
-	}
-	certificate, err := s.pairing.Pair(ctx, target, string(request.Secret))
-	if err != nil {
-		return strategy.PairResult{Outcome: "failed", Transport: s.ID(), Detail: "pairing exchange failed"}, fmt.Errorf("android-tv remote pairing exchange failed")
-	}
-	if err := s.PairCertificate(ctx, serial, certificate); err != nil {
-		return strategy.PairResult{Outcome: "failed", Transport: s.ID(), Detail: "pairing certificate could not be stored"}, err
-	}
-	if bundle, decodeErr := decodeCertificateBundle(certificate); decodeErr == nil {
-		if client, clientErr := newWireClient(target.Endpoint, bundle); clientErr == nil {
-			s.client = client
-		}
-	}
-	return strategy.PairResult{Outcome: "paired", Transport: s.ID(), Detail: "certificate stored"}, nil
-}
-
 type strategyPairingSession struct {
-	session PairingSession
-	target  Device
+	close     func() error
+	consumed  atomic.Bool
+	protocol  PairingSession
+	store     CertificateStore
+	serial    string
+	transport string
 }
 
-func (p *strategyPairingSession) Complete(ctx context.Context, pin string) ([]byte, error) {
-	return p.session.Complete(ctx, pin)
-}
-
-func (p *strategyPairingSession) Close() error { return p.session.Close() }
-
-// BeginPairing opens the protocol through the configuration acknowledgement.
-// At that point the television is showing its pairing code and the caller can
-// safely ask the owner for the code.
-func (s *Strategy) BeginPairing(ctx context.Context) (PairingSession, error) {
-	if s.pairing == nil {
-		s.pairing = wirePairingClient{}
+// BeginPairing binds the credential destination to the same device that
+// displayed this prompt, before the operator provides any code.
+func (s *Strategy) BeginPairing(ctx context.Context) (strategy.PairingSession, error) {
+	if s.pairings == nil {
+		return nil, fmt.Errorf("Android TV Remote certificate storage is unavailable")
 	}
-	serial := strings.TrimSpace(s.serial)
-	target, err := s.targetForSerial(ctx, serial)
+	target, err := s.targetForSerial(ctx, s.serial)
 	if err != nil {
 		return nil, err
 	}
-	interactive, ok := s.pairing.(InteractivePairingClient)
-	if !ok {
-		return nil, fmt.Errorf("interactive Android TV Remote pairing is unavailable")
+	client := s.pairing
+	if client == nil {
+		client = wirePairingClient{}
 	}
-	session, err := interactive.Begin(ctx, target)
+	session, err := client.Begin(ctx, target)
 	if err != nil {
 		return nil, err
 	}
-	return &strategyPairingSession{session: session, target: target}, nil
+	if session == nil {
+		return nil, fmt.Errorf("Android TV Remote did not start pairing")
+	}
+	return &strategyPairingSession{
+		protocol: session, store: s.pairings, serial: target.Serial, transport: s.ID(),
+		close: sync.OnceValue(session.Close),
+	}, nil
 }
 
-// CompletePairing sends the owner-provided pairing code, persists the resulting
-// certificate, and prepares the paired remote client for reconnects.
-func (s *Strategy) CompletePairing(ctx context.Context, session PairingSession, secret []byte) (strategy.PairResult, error) {
-	defer zeroBytes(secret)
-	pending, ok := session.(*strategyPairingSession)
-	if !ok || pending == nil {
-		return strategy.PairResult{Outcome: "failed", Transport: s.ID(), Detail: "pairing session is invalid"}, fmt.Errorf("android-tv remote pairing session is invalid")
-	}
-	defer pending.Close()
-	certificate, err := pending.Complete(ctx, string(secret))
-	if err != nil {
-		return strategy.PairResult{Outcome: "failed", Transport: s.ID(), Detail: "pairing exchange failed"}, fmt.Errorf("android-tv remote pairing exchange failed")
-	}
-	serial := strings.TrimSpace(s.serial)
-	if err := s.PairCertificate(ctx, serial, certificate); err != nil {
-		return strategy.PairResult{Outcome: "failed", Transport: s.ID(), Detail: "pairing certificate could not be stored"}, err
-	}
-	if bundle, decodeErr := decodeCertificateBundle(certificate); decodeErr == nil {
-		if client, clientErr := newWireClient(pending.target.Endpoint, bundle); clientErr == nil {
-			s.client = client
-		}
-	}
-	return strategy.PairResult{Outcome: "paired", Transport: s.ID(), Detail: "certificate stored"}, nil
+func (p *strategyPairingSession) Close() error {
+	p.consumed.Store(true)
+	return p.close()
 }
 
-func zeroBytes(value []byte) {
-	for i := range value {
-		value[i] = 0
+func (p *strategyPairingSession) Complete(ctx context.Context, secret []byte) (strategy.PairResult, error) {
+	defer clear(secret)
+	failed := func(detail string) (strategy.PairResult, error) {
+		return strategy.PairResult{Outcome: "failed", Transport: p.transport, Detail: detail}, errors.New(detail)
 	}
+	if p.consumed.Swap(true) {
+		return failed("pairing prompt is no longer active")
+	}
+	defer p.Close()
+	certificate, err := p.protocol.Complete(ctx, string(secret))
+	defer clear(certificate)
+	if err != nil || len(certificate) == 0 {
+		return failed("pairing exchange failed")
+	}
+	if err := p.store.SavePairingCertificate(ctx, p.serial, certificate); err != nil {
+		return failed("pairing certificate could not be stored")
+	}
+	return strategy.PairResult{Outcome: "paired", Transport: p.transport, Detail: "certificate stored"}, nil
 }
 
 // ReadState uses the optional RemoteSetVolumeLevel status stream when the
 // production wire client is paired. Other Remote clients remain explicitly
 // unavailable rather than fabricating a zero value.
 func (s *Strategy) ReadState(ctx context.Context) (strategy.DeviceState, error) {
-	client, err := s.ensureClient(ctx)
-	if err != nil {
-		return strategy.DeviceState{Unavailable: map[string]string{"state": "Android TV Remote volume status is unavailable: " + err.Error()}}, nil
+	// An observation outside a held transport has no subsequent lease teardown.
+	// Own its connection for the duration of this read only. A command's
+	// existing connection still supplies its own post-command status.
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	client := s.client
+	if client == nil {
+		var err error
+		client, err = s.storedClient(ctx)
+		if err != nil {
+			return strategy.DeviceState{Unavailable: map[string]string{"state": "Android TV Remote volume status is unavailable: " + err.Error()}}, nil
+		}
+		if wire, ok := client.(*wireClient); ok {
+			defer wire.close()
+		}
 	}
 	reader, ok := client.(interface {
 		ReadRemoteVolumeState(context.Context) (strategy.DeviceState, error)
@@ -717,18 +712,6 @@ func (s *Strategy) targetForSerial(ctx context.Context, serial string) (Device, 
 		}
 	}
 	return Device{}, fmt.Errorf("android-tv remote pairing target %q was not discovered", serial)
-}
-
-// PairCertificate is the persistence seam for an already-completed protocol
-// exchange, useful when a credential authority performs the handshake.
-func (s *Strategy) PairCertificate(ctx context.Context, serial string, certificate []byte) error {
-	if s.pairings == nil {
-		return fmt.Errorf("android-tv remote pairing store is unavailable")
-	}
-	if strings.TrimSpace(serial) == "" || len(certificate) == 0 {
-		return fmt.Errorf("android-tv remote pairing requires serial and certificate")
-	}
-	return s.pairings.SavePairingCertificate(ctx, serial, append([]byte(nil), certificate...))
 }
 
 type certificateBundle struct {
@@ -839,12 +822,7 @@ func toDevices(devices []Device) []strategy.Device {
 		if serial == "" {
 			continue
 		}
-		identity := device.IdentityKey
-		id := identity
-		if id == "" {
-			id = serial
-		}
-		out = append(out, strategy.Device{ID: "android-tv:" + id, Serial: serial, IdentityKey: device.IdentityKey, IdentityKind: device.IdentityKind, Name: device.Name, Model: device.Model, Endpoint: device.Endpoint, StrategyID: "android-tv-remote", Transport: "mdns", Health: strategy.StatusAvailable, ObservedAt: time.Now().UTC()})
+		out = append(out, strategy.Device{ID: device.InventoryID(), Serial: serial, IdentityKey: device.IdentityKey, IdentityKind: device.IdentityKind, Name: device.Name, Model: device.Model, Endpoint: device.Endpoint, StrategyID: "android-tv-remote", Transport: "mdns", Health: strategy.StatusAvailable, ObservedAt: time.Now().UTC()})
 	}
 	return out
 }

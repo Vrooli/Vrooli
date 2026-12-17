@@ -24,7 +24,7 @@ import (
 
 	gen "github.com/vrooli/api-core/endpoints/gen"
 
-	"device-control/internal/modules"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/modules"
 )
 
 func main() {

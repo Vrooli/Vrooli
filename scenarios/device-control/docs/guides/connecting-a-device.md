@@ -4,6 +4,24 @@ Device Control is designed so the owner can follow this guide without opening
 source code. Run the commands through the installed CLI after starting the
 scenario with `vrooli scenario start device-control`.
 
+## Choosing what to discover
+
+**Devices** shows saved connections. Opening it, reloading it or opening
+**Connect** leaves hardware and the local network untouched. Choose a type
+and use **Check connection** to refresh that kind of target. An Android
+check includes attached devices and saved wireless routes. After restart,
+choose **Reconnect** on one saved device to check just that route.
+
+To find a TV or speaker, choose **TV or media player** and **Search local
+network**. Browsing leaves the inventory unchanged. Choose **Add device**
+for a Cast receiver, or **Pair TV** for a remote that needs a code. The
+optional minute-by-minute search runs only while this panel is visible to
+the same operator. Hiding the tab, closing the panel, starting pairing or
+changing operators ends it. **Host checks** reuses the last search.
+
+A separate temporary Android guest and a managed browser can run without
+searching personal devices. Device access still requires its own permission.
+
 Once a device is listed, inspect live state with
 `device-control device state <device-id> --json`. The report is sourced from
 the phone at request time; an unavailable field names the exact probe command.
@@ -234,7 +252,7 @@ The governed onboarding sequence is:
    becomes another transport of that same TV instead of a second identity:
 
    ```sh
-   device-control device onboard-network --endpoint 192.168.1.158:5555 --attach-to google-cast:<id> --json
+   device-control device onboard-network --endpoint 192.0.2.25:5555 --attach-to google-cast:<id> --json
    ```
 
    If both identities already exist (for example from an earlier onboarding),
@@ -262,18 +280,12 @@ The governed onboarding sequence is:
    package-state` returns a verified `installed` flag and `version`), and launch
    by explicit package identity.
 
-Network ADB endpoints reconnect during inventory: an absent endpoint (the TV slept,
-or the adb server restarted) is retried once, then not again for 60 seconds. If the TV
-reports `unauthorized`, accept the "Allow USB debugging" prompt on its screen and choose
-Always allow; `capability_gap` results name this step.
-
-Validated live on 2026-09-17 against a SmartTV 4K at `192.168.1.158:5555`
-(serial `AE70A4D38B`): onboarding exposed every ADB capability, `device state`
-returned full state, `package-state` reported the installed SmartTube build and
-correctly reported a bogus package absent, and `app-launch`/`app-stop` completed
-under lease with persisted audit receipts. A raw manual `adb install -r` remains
-owner-diagnostic only; it is not product evidence and must not be used by flows
-or agents.
+Use `device-control device reconnect <device-id>` after the TV sleeps or
+the ADB server restarts. To refresh all Android routes, run
+`device-control device discover --scope android`. Its automatic retry for
+an absent saved wireless endpoint is limited to once per minute. If the TV
+reports `unauthorized`, review the debugging prompt on its screen and approve
+only a host you trust.
 
 Do not place raw serials or arbitrary ADB commands in flows. The serial and
 endpoint belong to the governed device profile; the flow names the stable
@@ -283,8 +295,14 @@ device id and package/artifact identity.
 
 The Android TV Remote adapter browses DNS-SD directly and controls directional
 keys, text, playback, and relative volume changes without Home Assistant or
-Docker. The remote protocol does not expose a screen or view hierarchy, so
-those capabilities are reported unavailable rather than synthesized.
+Docker. The remote protocol exposes no screen or view hierarchy.
+
+In Studio, open **Devices**, select the unpaired television and choose **Pair TV**.
+Enter the six-character code shown on that television. The prompt belongs to
+this operator and television for two minutes. A rejected code consumes the
+attempt. Choose **Pair TV** again to get a fresh code. **Cancel** closes the
+prompt. After pairing, choose **Take control** and try **Select** on a safe
+screen. Choose **Release control** when finished.
 
 ### Owner procedure
 
@@ -293,13 +311,14 @@ those capabilities are reported unavailable rather than synthesized.
    television identity that has an `android-tv-remote` transport.
 3. Wake the television and leave it ready to display an owner pairing prompt.
 4. Run `device-control device pair <id> --pin-stdin`. The command starts the
-   Android TV Remote handshake; then type the six-character hexadecimal code shown on the
+   Android TV Remote handshake. Type the six-character hexadecimal code shown on the
    television. The pairing code is never retained in
    device state, audit data, shell history, or process list.
 5. Run `device-control device discover --json` again and confirm the
-   Remote transport is paired; the Cast transport needs no pairing. Then run
-   `device-control device list --json` to materialize both transport profiles
-   in the durable inventory.
+   Remote certificate is stored. For each service you intend to add, run
+   `device-control device discover --scope google-tv --device-id <service-id> --json`.
+   Cast needs no pairing. Verify the saved profiles with
+   `device-control device list --json`.
 6. If the Remote and Cast observations have different device ids, confirm
    they are the same television and merge them with the owner-asserted Cast
    claim: `device-control device merge <remote-id> <cast-id>
@@ -317,9 +336,10 @@ those capabilities are reported unavailable rather than synthesized.
 ### Google Cast
 
 Google Cast is discovered on `_googlecast._tcp` and requires no pairing on a
-trusted local network. It supplies receiver status, application/media state,
-absolute volume, mute, and application launch. Directional navigation remains
-an Android TV Remote operation.
+trusted local network. Studio uses receiver status, volume and mute. A TV
+with both Cast and Android TV Remote can use the Remote transport for
+directional navigation and playback. Select the transport in Live to see
+exactly which controls it offers.
 
 ### Troubleshooting
 
@@ -341,7 +361,7 @@ is never returned in a device declaration or written to an audit record.
 Home Assistant is not a Vrooli-managed resource. To attach to an operator-run
 instance, configure `HOME_ASSISTANT_URL` and `HOME_ASSISTANT_TOKEN` (the
 `*_BASE_URL` and `*_ACCESS_TOKEN` aliases are also accepted), then run
-`device-control device list --json`. The adapter reads `/api/states`, gives each
+`device-control device discover --scope home-assistant --json`. The adapter reads `/api/states`, gives each
 entity a stable `home-assistant:<entity_id>` identity, and reports typed
 capabilities by domain. Sensors are read-only; cameras are the only entities
 that expose frame observation; media players expose playback and volume.
@@ -382,6 +402,15 @@ from `xcrun simctl list devices available`, and set `IOS_SIMULATOR_UDID` in
 the Device Control API environment. Run `device-control strategy list` on
 that host to inspect the probe. The simctl strategy supports screenshots
 and URL navigation. It never starts a simulator or selects one implicitly.
+
+In **Devices**, open that simulator, choose **Take control**, and enter an
+HTTP or HTTPS address. To save an action, start recording before opening
+the page. Stop the recording and choose **Create program draft**. The
+`navigate` step accepts one web address. Replace a redacted destination
+before validation. A saved step cannot include credentials, query parameters,
+fragments, extra arguments, or automatic retries. Review the target and
+address before approving a run. If the selected simulator stops, replay
+ends without switching to another simulator.
 
 ## Physical iPhone
 

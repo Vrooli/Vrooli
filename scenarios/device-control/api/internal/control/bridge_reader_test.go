@@ -5,11 +5,16 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
+	attachedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/attached_devices"
+	attachedconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/attached_devices/attached_devices_v1connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type bridgeHTTPClientFunc func(*http.Request) (*http.Response, error)
@@ -79,4 +84,47 @@ func TestOwnerTokenFileUsesInjectedConfigAndFallback(t *testing.T) {
 	token, err = readOwnerTokenFile(BridgeCredentialConfig{AuthTokenFile: authPath})
 	require.NoError(t, err)
 	require.Equal(t, "auth-token", token, "the authenticator path remains a fallback")
+}
+
+type bridgeGetHandler struct {
+	attachedconnect.UnimplementedAttachedDeviceServiceHandler
+	device    *attachedv1.AttachedDevice
+	requested []string
+}
+
+func (h *bridgeGetHandler) GetAttachedDevice(_ context.Context, req *connect.Request[attachedv1.GetAttachedDeviceRequest]) (*connect.Response[attachedv1.AttachedDeviceResponse], error) {
+	h.requested = append(h.requested, req.Msg.Id)
+	return connect.NewResponse(&attachedv1.AttachedDeviceResponse{Device: h.device}), nil
+}
+
+func TestBridgeExactLookupOverConnect(t *testing.T) {
+	svc, remote, phone := pairedPhone(t)
+	ctx := t.Context()
+	svc.Devices(ctx)
+	a := remote.device
+	handler := &bridgeGetHandler{device: &attachedv1.AttachedDevice{Id: a.ID, Kind: a.Kind, HostNodeId: a.HostNodeID, Serial: a.Serial, Reachability: a.Reachability, TrustState: a.TrustState}}
+	_, mux := attachedconnect.NewAttachedDeviceServiceHandler(handler)
+	// Exercise the actual Connect client and wire contract in memory. Do not
+	// read credentials, resolve a scenario or open a listening port.
+	svc.attached = &lazyBridgeAttachedReader{
+		resolveURL: func(context.Context, string) (string, error) { return "http://bridge.test", nil },
+		httpClient: bridgeHTTPClientFunc(func(req *http.Request) (*http.Response, error) {
+			recorder := httptest.NewRecorder()
+			mux.ServeHTTP(recorder, req)
+			return recorder.Result(), nil
+		}),
+	}
+	lease, err := svc.Acquire(localUSB, "owner", 0)
+	require.NoError(t, err)
+	act := func() error {
+		_, err := svc.ActuateDevice(ctx, localUSB, "owner", lease.LeaseToken, DirectActuation{Key: "HOME"})
+		return err
+	}
+	require.NoError(t, act())
+	handler.device.RevokedAt = timestamppb.Now()
+	require.Error(t, act())
+	handler.device = nil
+	require.Error(t, act())
+	require.Equal(t, []string{a.ID, a.ID, a.ID}, handler.requested)
+	require.Len(t, phone.Calls(), 1)
 }

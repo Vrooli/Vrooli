@@ -6,7 +6,10 @@ import (
 )
 
 // Repository is the persistence seam the pairing service depends on. Production
-// wires the sqlite implementation; service unit tests wire mocks.FakeRepository.
+// wires the sqlite implementation. Enrollment authority claim, durable saga,
+// and encryption-key methods are part of the same contract: an enrollment
+// cannot claim a code/request without its saga, and a node identity cannot be
+// enrolled without its credentials.
 type Repository interface {
 	// CreateCode persists a new (hashed) pairing code. The implementation
 	// populates ID/CreatedAt.
@@ -43,30 +46,29 @@ type Repository interface {
 	GetRequest(ctx context.Context, id string) (PairingRequest, error)
 
 	// DecideRequest records an approve/reject decision (and the minted node id
-	// on approval). It MUST fail (ErrRequestDecided) if already decided.
+	// on approval). It MUST fail (ErrRequestDecided) if already decided or
+	// claimed by an in-progress approval.
 	DecideRequest(ctx context.Context, id string, status RequestStatus, nodeID string) error
 
 	// ListRequests returns pending requests (newest-first); includeDecided adds
 	// approved/rejected ones.
 	ListRequests(ctx context.Context, includeDecided bool) ([]PairingRequest, error)
-}
 
-// EnrollmentRepository is implemented by durable pairing repositories. It is
-// deliberately separate from Repository so small legacy test fakes remain
-// focused; production requires it whenever a correlation is supplied.
-type EnrollmentRepository interface {
+	// ClaimCode/ClaimRequest atomically reserve the owner-issued authority for
+	// one enrollment before any node or credential is created. A second claim
+	// fails closed, while a retry finds the durable EnrollmentSaga and resumes.
 	ClaimCode(context.Context, string) error
+	ClaimRequest(context.Context, string) error
+
+	// EnrollmentSaga persistence for replay-safe, correlation-keyed enrollment.
 	PrepareEnrollmentSaga(context.Context, EnrollmentSaga) (EnrollmentSaga, error)
 	GetEnrollmentSaga(context.Context, string) (EnrollmentSaga, error)
 	UpdateEnrollmentSaga(context.Context, EnrollmentSaga) error
 	ListIncompleteEnrollmentSagas(context.Context) ([]EnrollmentSaga, error)
 	FinalizeClaimedCode(context.Context, string, string) error
-}
+	FinalizeClaimedRequest(context.Context, string, string) error
 
-// EncryptionKeyRepository stores the independently generated X25519 public
-// key. It is optional in the legacy Repository seam so focused pairing fakes
-// remain valid while production sqlite supports key-add and rotation.
-type EncryptionKeyRepository interface {
+	// StoreEncryptionPublicKey stores the independently generated X25519 key.
 	StoreEncryptionPublicKey(context.Context, EncryptionKey) error
 	ActiveEncryptionPublicKey(context.Context, string) ([]byte, bool, error)
 	RevokeEncryptionKey(context.Context, string) error

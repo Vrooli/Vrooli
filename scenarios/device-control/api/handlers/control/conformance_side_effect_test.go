@@ -8,9 +8,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	internal "device-control/internal/control"
-	"device-control/strategy/androidadb"
-	strategyregistry "device-control/strategy/registry"
+	internal "github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/require"

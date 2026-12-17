@@ -8,29 +8,27 @@ import (
 	"strings"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
-// Unlock performs the narrow Android PIN/numeric-passcode procedure. It does
-// not use `input text`: every digit is translated to a non-secret Android key
-// code before it reaches adb. The only success proof is a fresh keyguard probe
-// after submission.
+// Unlock enters a saved PIN, password or pattern on the Android lock screen.
+// It never sends the whole secret as one argument: see unlockEntries. The
+// only success proof is a fresh keyguard probe after submission.
 func (a *Adapter) Unlock(ctx context.Context, request strategy.UnlockRequest) (strategy.UnlockResult, error) {
 	defer clear(request.Secret)
 
-	if request.Method != "pin" && request.Method != "numeric_passcode" {
+	entry, supported := unlockEntries[request.Method]
+	if !supported {
 		if request.Method == "biometric" || request.Method == "human_gated" {
 			return strategy.UnlockResult{Outcome: "human_required", Detail: "this authentication method requires an operator"}, nil
 		}
-		return strategy.UnlockResult{Outcome: "unsupported_method", Detail: "android adb supports only numeric PIN methods"}, nil
+		return strategy.UnlockResult{Outcome: "unsupported_method", Detail: "android adb enters a PIN, password or pattern"}, nil
 	}
 	if len(request.Secret) == 0 {
 		return strategy.UnlockResult{Outcome: "credential_unconfigured", Detail: "the resolved credential was empty"}, nil
 	}
-	for _, digit := range request.Secret {
-		if digit < '0' || digit > '9' {
-			return strategy.UnlockResult{Outcome: "invalid_credential", Detail: "numeric PIN contains a non-digit"}, nil
-		}
+	if !entry.valid(request.Secret) {
+		return strategy.UnlockResult{Outcome: "invalid_credential", Detail: "the saved value does not have the form this method enters"}, nil
 	}
 	if request.AttemptLimit <= 0 {
 		request.AttemptLimit = 15 * time.Second
@@ -73,15 +71,12 @@ func (a *Adapter) Unlock(ctx context.Context, request strategy.UnlockRequest) (s
 		return strategy.UnlockResult{Outcome: unlockErrorOutcome(err, "timeout"), Detail: "PIN entry window expired"}, nil
 	}
 
-	// A request can submit the PIN only once. In particular, a lost or
+	// A request can submit the secret only once. In particular, a lost or
 	// ambiguous postcondition must not trigger a second submission.
-	for _, digit := range request.Secret {
-		if outcome, err := a.sendUnlockKey(attemptCtx, "KEYCODE_"+string(digit)); err != nil {
-			return strategy.UnlockResult{Outcome: outcome, Attempts: 1, Detail: "Android PIN key delivery failed"}, err
-		}
-	}
-	if outcome, err := a.sendUnlockKey(attemptCtx, "KEYCODE_ENTER"); err != nil {
-		return strategy.UnlockResult{Outcome: outcome, Attempts: 1, Detail: "Android PIN submission failed"}, err
+	if outcome, err := entry.enter(a, attemptCtx, request.Secret); err != nil {
+		return strategy.UnlockResult{Outcome: outcome, Attempts: 1, Detail: "Android unlock entry failed"}, err
+	} else if outcome != "" {
+		return strategy.UnlockResult{Outcome: outcome, Detail: "the saved unlock method could not be entered on this lock screen"}, nil
 	}
 	if err := waitForUnlockSettle(attemptCtx, request.Settle); err != nil {
 		return strategy.UnlockResult{Outcome: unlockErrorOutcome(err, "timeout"), Attempts: 1, Detail: "unlock settle window expired"}, nil

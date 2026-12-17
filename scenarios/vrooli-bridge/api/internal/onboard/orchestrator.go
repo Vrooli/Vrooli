@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	setupcontract "github.com/vrooli/vrooli/packages/setup-contract"
 	"vrooli-bridge/internal/onboarding"
 )
 
@@ -119,13 +120,16 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 	}
 	s.emit(ctx, opID, &seq, StepPushScript, StepStatusOK, "bootstrap script staged on node")
 
-	// ---- Phase: SYNC_TREE (working-tree source mode only) ----
-	// Ship the control plane's LOCAL tree to the node over the established SSH
-	// channel so uncommitted work onboards without a commit or push. The bootstrap
-	// then verifies the pre-synced tree instead of cloning. Pinned mode skips this
-	// entirely (the node clones the pushed commit itself).
+	// ---- Phase: PREBUILT_ARTIFACTS ----
+	// Both source modes can transfer exact prebuilt binaries so the node needs no
+	// local Go toolchain. Working-tree mode ships its live tree first; pinned mode
+	// materializes a clean worktree of the resolved target commit. If pinned
+	// prebuilding is unavailable, non-minimal profiles fall back to a node-side
+	// source build, while low-resource profiles require the prebuilt bundle.
 	var wtDigest, wtSourceDir string
 	var remoteArtifacts RemoteArtifacts
+	setupProfile, _ := profileForSetupPreset(trimField(in.SetupPreset))
+	requiresPrebuilt := setupProfile == setupcontract.ProfileMinimal
 	if in.WorkingTree() {
 		s.emit(ctx, opID, &seq, StepSyncTree, StepStatusStarted, "shipping control-plane working tree to node")
 		snap, snErr := s.worktree.Snapshot(ctx)
@@ -161,28 +165,38 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 			s.finishCancelled(ctx, opID, &seq)
 			return
 		}
-
-		// The node needs no local Go toolchain: discover its one target, build all
-		// executable inputs from the exact RepoDir just shipped, then transfer them
-		// and their sidecars before bootstrap starts.
-		s.emit(ctx, opID, &seq, StepPrebuiltArtifacts, StepStatusStarted, "cross-building prebuilt binaries for node")
-		built, bErr := s.artifacts.Build(ctx, ArtifactBuildParams{RepoDir: snap.RepoDir, Target: platform, CacheKey: wtDigest})
-		if built.Directory != "" {
-			defer os.RemoveAll(built.Directory)
-		}
-		if bErr != nil {
-			s.emit(ctx, opID, &seq, StepPrebuiltArtifacts, StepStatusFailed, bErr.Error())
-			s.finishFailed(ctx, opID, &seq, FailurePrebuiltArtifacts, 0, "control-plane cross-build failed: "+bErr.Error(), "")
+		remoteArtifacts, err = s.buildAndPushPrebuiltArtifacts(ctx, opID, &seq, conn, platform, snap.RepoDir, wtDigest,
+			"cross-building prebuilt binaries for node", true)
+		if err != nil {
+			s.finishFailed(ctx, opID, &seq, FailurePrebuiltArtifacts, 0, err.Error(), "")
 			return
 		}
-		remoteArtifacts, bErr = s.driver.PushArtifacts(ctx, ArtifactPushParams{Conn: conn, Artifacts: built})
-		if bErr != nil {
-			s.emit(ctx, opID, &seq, StepPrebuiltArtifacts, StepStatusFailed, bErr.Error())
-			s.finishFailed(ctx, opID, &seq, FailurePrebuiltArtifacts, 0, "prebuilt artifact transfer failed: "+bErr.Error(), "")
-			return
+	} else if pinnedTree, ok := s.worktree.(PinnedTreeSource); ok && s.artifacts != nil {
+		dir, cleanup, materializeErr := pinnedTree.Materialize(ctx, in.TargetRevision)
+		if materializeErr != nil {
+			detail := "prebuilt artifacts unavailable for pinned revision: " + materializeErr.Error()
+			if requiresPrebuilt {
+				s.emit(ctx, opID, &seq, StepPrebuiltArtifacts, StepStatusFailed, detail)
+				s.finishFailed(ctx, opID, &seq, FailurePrebuiltArtifacts, 0, detail, "")
+				return
+			}
+			s.emit(ctx, opID, &seq, StepPrebuiltArtifacts, StepStatusSkipped, detail+" — node will build from source")
+		} else {
+			remoteArtifacts, err = func() (RemoteArtifacts, error) {
+				defer cleanup()
+				return s.buildAndPushPrebuiltArtifacts(ctx, opID, &seq, conn, platform, dir, in.TargetRevision,
+					"cross-building prebuilt binaries for pinned revision "+shortDigest(in.TargetRevision), requiresPrebuilt)
+			}()
+			if err != nil {
+				s.finishFailed(ctx, opID, &seq, FailurePrebuiltArtifacts, 0, err.Error(), "")
+				return
+			}
 		}
-		s.emit(ctx, opID, &seq, StepPrebuiltArtifacts, StepStatusOK, fmt.Sprintf(
-			"received prebuilt binaries for %s/%s (fingerprint %s)", platform.OS, platform.Arch, shortDigest(built.Fingerprint)))
+	} else if requiresPrebuilt {
+		detail := "prebuilt node artifacts are required by the selected low-resource setup profile, but this control plane has no artifact builder or pinned-tree source configured"
+		s.emit(ctx, opID, &seq, StepPrebuiltArtifacts, StepStatusFailed, detail)
+		s.finishFailed(ctx, opID, &seq, FailurePrebuiltArtifacts, 0, detail, "")
+		return
 	}
 
 	// ---- Issue the server-side pairing code (operator never handles one) ----
@@ -502,6 +516,40 @@ func (s *service) handleMarker(ctx context.Context, opID string, seq *uint64, m 
 	}
 }
 
+// buildAndPushPrebuiltArtifacts cross-builds one target from repoDir and ships
+// the bundle to the node. Required mode (working-tree, or low-resource pinned
+// setup) fails the op; optional pinned mode skips artifacts so the node builds
+// from source instead.
+func (s *service) buildAndPushPrebuiltArtifacts(ctx context.Context, opID string, seq *uint64, conn Conn, platform NodePlatform, repoDir, cacheKey, startDetail string, required bool) (RemoteArtifacts, error) {
+	s.emit(ctx, opID, seq, StepPrebuiltArtifacts, StepStatusStarted, startDetail)
+	built, buildErr := s.artifacts.Build(ctx, ArtifactBuildParams{RepoDir: repoDir, Target: platform, CacheKey: cacheKey})
+	if built.Directory != "" {
+		defer os.RemoveAll(built.Directory)
+	}
+	if buildErr != nil {
+		if !required {
+			s.emit(ctx, opID, seq, StepPrebuiltArtifacts, StepStatusSkipped, "prebuilt artifacts unavailable: "+buildErr.Error()+" — node will build from source")
+			return RemoteArtifacts{}, nil
+		}
+		wrapped := fmt.Errorf("control-plane cross-build failed: %w", buildErr)
+		s.emit(ctx, opID, seq, StepPrebuiltArtifacts, StepStatusFailed, wrapped.Error())
+		return RemoteArtifacts{}, wrapped
+	}
+	remote, pushErr := s.driver.PushArtifacts(ctx, ArtifactPushParams{Conn: conn, Artifacts: built})
+	if pushErr != nil {
+		if !required {
+			s.emit(ctx, opID, seq, StepPrebuiltArtifacts, StepStatusSkipped, "prebuilt artifact transfer unavailable: "+pushErr.Error()+" — node will build from source")
+			return RemoteArtifacts{}, nil
+		}
+		wrapped := fmt.Errorf("prebuilt artifact transfer failed: %w", pushErr)
+		s.emit(ctx, opID, seq, StepPrebuiltArtifacts, StepStatusFailed, wrapped.Error())
+		return RemoteArtifacts{}, wrapped
+	}
+	s.emit(ctx, opID, seq, StepPrebuiltArtifacts, StepStatusOK, fmt.Sprintf(
+		"received prebuilt binaries for %s/%s (fingerprint %s)", platform.OS, platform.Arch, shortDigest(built.Fingerprint)))
+	return remote, nil
+}
+
 // buildBootstrapArgs assembles the bootstrap flags from a validated input. The
 // pairing code is deliberately NOT among them — it rides stdin (env-only). In
 // working-tree mode wtSourceDir/wtDigest are set (the node-side tree the
@@ -516,7 +564,7 @@ func buildBootstrapArgsForScopes(in StartInput, wtSourceDir, wtDigest string, ar
 	// partial install from an earlier control-plane database or interrupted run;
 	// the pairing service makes same-key redemption idempotent while the explicit
 	// flag keeps direct/manual bootstrap conservative by default.
-	args := []string{"--control-plane-url", in.ControlPlaneURL, "--revision", in.TargetRevision, "--reconcile-pairing"}
+	args := []string{"--control-plane-url", in.ControlPlaneURL, "--revision", in.TargetRevision, "--reconcile-pairing", "--ignore-config"}
 	if wtSourceDir != "" {
 		// Working-tree mode: point the script at the pre-synced tree and give it the
 		// content digest so a re-ship of changed work re-runs node-side setup.
@@ -577,12 +625,12 @@ func buildBootstrapArgsForScopes(in StartInput, wtSourceDir, wtDigest string, ar
 	if in.SkipPrereqs {
 		args = append(args, "--skip-prereqs")
 	}
-	// Setup profile — the values are metachar-validated at Start (validateSetupProfile),
-	// so they are safe to pass as bootstrap flags; the script quotes them defensively
-	// and splices them into `make setup SETUP_ARGS=…`.
+	// Setup profile — presets are validated at Start and resolved through the
+	// shared setup profile registry; `vrooli node join` forwards the canonical
+	// profile as argv to `vrooli setup` without shell interpolation.
 	if preset := trimField(in.SetupPreset); preset != "" {
-		if env, ok := environmentForSetupPreset(preset); ok && env != "" {
-			args = append(args, "--setup-environment", env)
+		if profile, ok := profileForSetupPreset(preset); ok && profile != "" {
+			args = append(args, "--setup-profile", profile)
 		}
 	}
 	if helper := trimField(in.ProvisionServiceUser); helper != "" {

@@ -66,7 +66,7 @@
         "relay",
         "qemu",
         "real_vps",
-        "bas_ui",
+        "browser_ui",
         "independent_review",
         "soak"
       ]

@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/androidtvremote"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidtvremote"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 type controllerFixture struct {
@@ -68,9 +68,10 @@ func profiledControllerService(t *testing.T, profile strategy.ControllerProfile)
 	t.Helper()
 	base := &controllerFixture{Strategy: fakes.New("fake-pad", strategy.StatusAvailable, strategy.CapControllerState), disconnect: make(chan error, 1)}
 	adapter := &profiledControllerFixture{controllerFixture: base, profile: profile}
-	svc := New(strategyregistry.New(adapter))
+	svc := newCaptureService(t, adapter)
 	now := time.Now().UTC()
 	capability := strategy.Capability{Name: strategy.CapControllerState, Status: strategy.StatusAvailable, ControllerProfile: profilePointer(profile)}
+	base.Declaration.Capabilities[strategy.CapControllerState] = capability
 	svc.devices.Upsert(devicedomain.Record{ID: "pad", StrategyID: "fake-pad", Transport: "fake-pad", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: []strategy.Capability{capability}, Transports: []strategy.DeviceTransport{{Name: "fake-pad", StrategyID: "fake-pad", Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapControllerState: capability}}}})
 	lease, err := svc.Acquire("pad", "owner", time.Minute)
 	require.NoError(t, err)
@@ -89,7 +90,7 @@ func TestHoldControllerStateReleasesSimultaneousButtonsAfterDuration(t *testing.
 	require.Empty(t, states[1].Buttons)
 	require.Empty(t, states[1].Axes)
 	require.NotEmpty(t, result.AuditID)
-	audits := svc.Audit()
+	audits := auditRecords(t, svc)
 	require.Len(t, audits, 1)
 	require.Equal(t, "controller-hold", audits[0].Verb)
 	require.False(t, audits[0].EvidenceBacked, "transport acknowledgement is not target-side verification")
@@ -155,8 +156,8 @@ func TestControllerClearIsIdempotentAndLeaseOwnerIsFenced(t *testing.T) {
 	require.Len(t, states, 2)
 	require.Empty(t, states[0].Buttons)
 	require.Empty(t, states[1].Buttons)
-	require.Len(t, svc.Audit(), 2)
-	require.Equal(t, "controller-clear", svc.Audit()[0].Verb)
+	require.Len(t, auditRecords(t, svc), 2)
+	require.Equal(t, "controller-clear", auditRecords(t, svc)[0].Verb)
 }
 
 func TestControllerStateValidationRejectsDuplicatesBeforeAdapter(t *testing.T) {
@@ -293,3 +294,38 @@ func TestAndroidTVRemoteControllerProfileRejectsAliasDuplicatesBeforeDispatch(t 
 }
 
 func profilePointer(profile strategy.ControllerProfile) *strategy.ControllerProfile { return &profile }
+
+func TestStudioControllerUsesOnlyObservedProfileAndNeutralizesState(t *testing.T) {
+	profile := strategy.ControllerProfile{Buttons: []strategy.ControllerButtonProfile{{Name: "A", Aliases: []string{"select"}}}}
+	s, adapter, generic := profiledControllerService(t, profile)
+	_, err := s.Release(generic.ID)
+	require.NoError(t, err)
+	ctx := t.Context()
+	view, err := s.NativeSurface(t.Context(), "pad", "studio")
+	require.NoError(t, err)
+	require.Contains(t, view.Actions, "controller")
+	require.Equal(t, &profile, view.ControllerProfile)
+	claim, err := s.ClaimNativeSurface(ctx, "pad", "studio", "")
+	require.NoError(t, err)
+	token := claim.LeaseToken
+	state := strategy.ControllerState{Buttons: []string{"select"}}
+	_, err = s.SetNativeController(ctx, "pad", "other", token, state, time.Millisecond)
+	require.ErrorIs(t, err, ErrDeviceTargetLease)
+	_, err = s.SetNativeController(ctx, "pad", "studio", token, strategy.ControllerState{Buttons: []string{"B"}}, time.Millisecond)
+	require.ErrorIs(t, err, ErrDeviceTargetInput)
+	_, err = s.HoldControllerState(ctx, "pad", deviceTargetActorPrefix+"studio", token, "fake-pad", state, time.Millisecond, 0)
+	require.Error(t, err)
+	require.Empty(t, adapter.snapshot())
+	_, err = s.SetNativeController(ctx, "pad", "studio", token, state, time.Millisecond)
+	require.NoError(t, err)
+	_, err = s.SetNativeController(ctx, "pad", "studio", token, strategy.ControllerState{}, 0)
+	require.NoError(t, err)
+	states := adapter.snapshot()
+	require.Len(t, states, 3)
+	require.Equal(t, []string{"A"}, states[0].Buttons)
+	require.Empty(t, states[1].Buttons)
+	require.Empty(t, states[2].Buttons)
+	require.NoError(t, s.ReleaseDeviceTarget(ctx, "pad", "studio", token))
+	_, err = s.SetNativeController(ctx, "pad", "studio", token, state, time.Millisecond)
+	require.ErrorIs(t, err, ErrDeviceTargetLease)
+}

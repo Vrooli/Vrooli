@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"device-control/internal/execution"
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/targetmodel"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/execution"
 )
 
 // Saved flow access retains actor and destination authority across source lease

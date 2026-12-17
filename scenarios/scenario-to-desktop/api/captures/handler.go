@@ -27,6 +27,15 @@ func NewHandler(service *Service) *Handler {
 
 // RegisterRoutes registers all captures API routes.
 func (h *Handler) RegisterRoutes(r *mux.Router) {
+	r = r.NewRoute().Subrouter()
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "private, no-store")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+			next.ServeHTTP(w, r)
+		})
+	})
 	r.HandleFunc("/api/v1/captures/{scenario}", h.listCaptures).Methods("GET")
 	r.HandleFunc("/api/v1/captures/{scenario}/summary", h.summary).Methods("GET")
 	r.HandleFunc("/api/v1/captures/{scenario}/manifest", h.manifest).Methods("GET")
@@ -53,7 +62,7 @@ func (h *Handler) manifest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, item := range items {
-		if item.Type != CaptureRecording || (item.PipelineID != identity && item.SourceSession != "smoke-test:"+identity) {
+		if item.VoidedAt != nil || item.Type != CaptureRecording || (item.PipelineID != identity && item.SourceSession != "smoke-test:"+identity) {
 			continue
 		}
 		path, pathErr := h.service.CaptureFilePath(scenario, item.ID)

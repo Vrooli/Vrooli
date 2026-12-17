@@ -67,15 +67,19 @@ describe("NodeManagementPanel", () => {
 
   it("requires confirmation for both revocation and removal of a revoked node", async () => {
     const user = userEvent.setup();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     renderWithProviders(<NodeManagementPanel node={makeNode(NodeStatus.REVOKED)} onClose={vi.fn()} />);
 
     expect(screen.getByRole("button", { name: strings.fleet.management.removeAction })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: new RegExp(strings.fleet.management.revoke) }));
-    await user.click(screen.getByRole("button", { name: strings.fleet.management.removeAction }));
-
+    expect(revokeMutate).not.toHaveBeenCalled();
+    await user.click(await screen.findByTestId("overlays.alert-dialog.confirm"));
     await waitFor(() => expect(revokeMutate).toHaveBeenCalledWith("node-1", expect.any(Object)));
-    expect(removeMutate).toHaveBeenCalledWith("node-1", expect.any(Object));
+    await waitFor(() => expect(screen.queryByTestId("overlays.alert-dialog.confirm")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: strings.fleet.management.removeAction }));
+    expect(removeMutate).not.toHaveBeenCalled();
+    await user.click(await screen.findByTestId("overlays.alert-dialog.confirm"));
+    await waitFor(() => expect(removeMutate).toHaveBeenCalledWith("node-1", expect.any(Object)));
   });
 
   it("disables each destructive action while its mutation is pending", () => {

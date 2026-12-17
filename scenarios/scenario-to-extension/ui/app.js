@@ -1182,7 +1182,7 @@ function createTemplateElement(template) {
 // Extension Testing
 // ============================================
 
-// Browser validation requires an Agent Manager run grant and an existing BAS
+// Browser validation requires an Agent Manager run grant and an existing Device Control
 // session. The standalone management UI has neither authority and deliberately
 // exposes only the managed CLI path in its static instructions.
 function initializeTesting() {}

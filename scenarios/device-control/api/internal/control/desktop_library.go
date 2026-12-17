@@ -4,12 +4,12 @@ import (
 	"context"
 
 	"connectrpc.com/connect"
-	internalflows "device-control/internal/flows"
-	"device-control/internal/sessions"
 	"github.com/vrooli/api-core/targetmodel"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/shared"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
@@ -43,23 +43,23 @@ func savedDesktopProto(saved internalflows.SavedDesktopFlow) (*desktopv1.SavedDe
 func (p *desktopOwnerRPC) PromoteFlow(ctx context.Context, r *connect.Request[desktopv1.OwnerPromoteFlowRequest]) (*connect.Response[desktopv1.SavedDesktopFlow], error) {
 	s, err := p.libraryAdmission(ctx, r.Msg.Session, true)
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	source, err := targetmodel.SessionRefFromProto(r.Msg.SourceSession)
 	if err != nil || source.Surface != s.grant.Lease.Ref.Surface {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	scope := internalflows.DesktopRunScope{Actor: s.grant.Lease.Actor, DeviceID: p.owner.deviceID, Surface: source.Surface, DesktopSessionID: source.DesktopSessionID, LeaseID: source.SessionID, RunID: r.Msg.SourceRunId}
 	saved, err := p.owner.service.desktopRuns.Promote(ctx, scope, r.Msg.ContextKey, r.Msg.Id, r.Msg.ExpectedVersion)
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	if _, err := p.libraryAdmission(ctx, r.Msg.Session, true); err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	wire, err := savedDesktopProto(saved)
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	return connect.NewResponse(wire), nil
 }
@@ -67,18 +67,18 @@ func (p *desktopOwnerRPC) PromoteFlow(ctx context.Context, r *connect.Request[de
 func (p *desktopOwnerRPC) GetSavedFlow(ctx context.Context, r *connect.Request[desktopv1.OwnerGetSavedFlowRequest]) (*connect.Response[desktopv1.SavedDesktopFlow], error) {
 	s, err := p.libraryAdmission(ctx, r.Msg.Session, false)
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	saved, err := p.owner.service.desktopRuns.GetSaved(ctx, p.savedScope(s, r.Msg.ContextKey), r.Msg.Id, r.Msg.Version)
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	if _, err := p.libraryAdmission(ctx, r.Msg.Session, false); err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	wire, err := savedDesktopProto(saved)
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	return connect.NewResponse(wire), nil
 }
@@ -86,15 +86,15 @@ func (p *desktopOwnerRPC) GetSavedFlow(ctx context.Context, r *connect.Request[d
 func (p *desktopOwnerRPC) RunSavedFlow(ctx context.Context, r *connect.Request[desktopv1.OwnerRunSavedFlowRequest]) (*connect.Response[desktopv1.FlowRecord], error) {
 	s, err := p.libraryAdmission(ctx, r.Msg.Session, true)
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	saved, err := p.owner.service.desktopRuns.GetSaved(ctx, p.savedScope(s, r.Msg.ContextKey), r.Msg.Id, r.Msg.Version)
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	wire, err := savedDesktopProto(saved)
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	return p.runFlow(ctx, connect.NewRequest(&desktopv1.OwnerRunFlowRequest{Session: r.Msg.Session, RunId: r.Msg.RunId, ApplicationId: r.Msg.ApplicationId, ApplicationRevision: r.Msg.ApplicationRevision, Flow: wire.Flow}), &internalflows.DesktopFlowRevision{ID: saved.ID, Version: saved.Version, ContextKey: saved.Scope.ContextKey})
 }

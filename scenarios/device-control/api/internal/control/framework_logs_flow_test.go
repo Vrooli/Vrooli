@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 
 	"github.com/stretchr/testify/require"
 	_ "modernc.org/sqlite"
@@ -46,7 +46,7 @@ func TestFrameworkLogFlowCarriesWarningAndInfoPriorityIntoSanitizedEvidence(t *t
 
 			base := fakes.New("fake-logs", strategy.StatusAvailable, strategy.CapDeviceLogs)
 			adapter := &frameworkLogsFlowStrategy{Strategy: base}
-			svc, err := NewWithDB(strategyregistry.New(adapter), db)
+			svc, err := NewWithDB(strategyregistry.New(adapter), db, evidenceRoots(t))
 			require.NoError(t, err)
 
 			result, err := svc.Run(context.Background(), Flow{ID: "framework-logs", Steps: []Step{{
@@ -62,7 +62,7 @@ func TestFrameworkLogFlowCarriesWarningAndInfoPriorityIntoSanitizedEvidence(t *t
 			require.Len(t, calls, 1)
 			require.Equal(t, priority, calls[0].LogPriority)
 
-			artifact, _, err := svc.Artifact(result.Evidence[0].ID)
+			artifact, _, err := testArtifact(svc, t.Context(), result.Evidence[0].ID)
 			require.NoError(t, err)
 			require.Contains(t, string(artifact), `"priority":"`+priority+`"`)
 			require.NotContains(t, string(artifact), "private-secret")

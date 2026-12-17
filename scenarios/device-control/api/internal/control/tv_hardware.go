@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"device-control/strategy"
 	"github.com/google/uuid"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 const tvHardwareProbeTimeout = 15 * time.Second
@@ -75,7 +75,7 @@ func (s *Service) SelectTVInput(ctx context.Context, request TVInputSelectionReq
 	if request.DeviceID == "" || request.Actor == "" || request.LeaseToken == "" || request.InputID == "" {
 		return result, fmt.Errorf("device, actor, lease token, and exact input ID are required")
 	}
-	session, err := s.sessionForLease(ctx, request.DeviceID, request.LeaseToken)
+	session, err := s.sessionToken(ctx, request.DeviceID, request.LeaseToken, false)
 	if err != nil {
 		return result, fmt.Errorf("validate TV input lease: %w", err)
 	}
@@ -205,7 +205,7 @@ func (s *Service) finishTVInputSelection(ctx context.Context, session Session, r
 	}
 	causationID := uuid.NewString()
 	audit := Audit{ID: uuid.NewString(), Actor: session.Actor, DeviceID: result.DeviceID, Transport: result.Transport, CausationID: causationID, LeaseID: session.ID, Verb: "tv-input-select", Outcome: auditOutcome, CreatedAt: time.Now().UTC(), RedactionVerified: true, Interactive: true, EvidenceBacked: result.Verified, Details: map[string]string{"input_id": result.InputID, "dispatch_status": result.DispatchStatus, "readback_status": result.ReadbackStatus, "verified": fmt.Sprint(result.Verified)}}
-	s.persistDirectAudit(ctx, audit)
+	s.journal.Append(ctx, audit)
 	result.AuditID = audit.ID
 	return result
 }

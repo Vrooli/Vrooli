@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"testing"
 
-	devicedomain "device-control/internal/devices"
-	identitydomain "device-control/internal/identity"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	identitydomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 type screenErrorAfterEffectFixture struct {
@@ -125,8 +125,8 @@ func TestReadyHomeReadbackSeparatesAppliedAdapterErrorFromAcceptance(t *testing.
 	require.Equal(t, "com.example.home", result.After.ForegroundPackage)
 	require.Contains(t, result.Detail, "acceptance is uncertain")
 	require.Equal(t, 1, adapter.calls, "Home command must not be replayed after an adapter error")
-	require.Len(t, svc.Audit(), 1)
-	require.Equal(t, "failed", svc.Audit()[0].Outcome, "audit preserves the adapter outcome separately from verified current state")
+	require.Len(t, auditRecords(t, svc), 1)
+	require.Equal(t, "failed", auditRecords(t, svc)[0].Outcome, "audit preserves the adapter outcome separately from verified current state")
 }
 
 func TestReadyHomeAdapterErrorWithUnmatchedForegroundRemainsUnverified(t *testing.T) {
@@ -247,8 +247,8 @@ func TestSemanticScreenVerifiesStateAfterCommandReturnsErrorWithoutReplay(t *tes
 	require.Equal(t, "unproven", screen.CausalityStatus)
 	require.Contains(t, result.Detail, "adapter reported a command error")
 	require.Equal(t, []string{"on"}, adapter.calls, "an uncertain dispatch must be verified without replaying the effect")
-	require.Len(t, svc.Audit(), 1)
-	require.Equal(t, "failed", svc.Audit()[0].Outcome, "audit records adapter command outcome separately from observed state")
+	require.Len(t, auditRecords(t, svc), 1)
+	require.Equal(t, "failed", auditRecords(t, svc)[0].Outcome, "audit records adapter command outcome separately from observed state")
 	require.Empty(t, svc.ListLiveSessions())
 }
 

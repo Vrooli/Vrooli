@@ -12,18 +12,21 @@ import (
 // CreatePortalOwner only initializes a new deployment. An existing directory
 // may contain a pinned identity or unresolved leases and must never be replaced.
 func CreatePortalOwner(dir, host, device, subject string, native Config) (OwnerBootstrap, error) {
-	return createPortalOwner(dir, host, device, subject, native, false)
+	if subject == "" {
+		return OwnerBootstrap{}, ErrBootstrap
+	}
+	return createDesktopOwner(dir, host, native, OwnerBootstrap{DeviceID: device, OperatorSubject: subject})
 }
 
 func CreatePairablePortalOwner(dir, host, device string, native Config) (OwnerBootstrap, error) {
-	return createPortalOwner(dir, host, device, "", native, true)
+	return createDesktopOwner(dir, host, native, OwnerBootstrap{DeviceID: device, ConfirmOnDesktop: true})
 }
 
-func createPortalOwner(dir, host, device, subject string, native Config, pair bool) (OwnerBootstrap, error) {
+func createDesktopOwner(dir, host string, native Config, config OwnerBootstrap) (OwnerBootstrap, error) {
 	var empty OwnerBootstrap
-	ids := []string{host, device, native.SessionID}
-	if !pair {
-		ids = append(ids, subject)
+	ids := []string{host, config.DeviceID, native.SessionID}
+	if config.OperatorSubject != "" {
+		ids = append(ids, config.OperatorSubject)
 	}
 	for _, id := range ids {
 		if id == "" || len(id) > 256 || strings.TrimSpace(id) != id || strings.ContainsAny(id, "\x00\r\n") {
@@ -34,19 +37,10 @@ func createPortalOwner(dir, host, device, subject string, native Config, pair bo
 		return empty, ErrBootstrap
 	}
 	parent := filepath.Dir(dir)
-	if _, err := os.Stat(parent); err != nil {
+	if err := checkPrivateDirectory(parent); err != nil {
 		return empty, err
 	}
-	if err := privateDirectory(parent); err != nil {
-		return empty, err
-	}
-	// Build all authority-bearing fields locally. Only OS bindings are copied.
-	config := OwnerBootstrap{ConfirmOnDesktop: pair, DeviceID: device, OperatorSubject: subject, HelperConfigPath: filepath.Join(dir, "helper.json"), Helper: Config{
-		Version: 1, Surface: targetmodel.SurfaceRef{OwnerScenario: "device-control", SurfaceID: "desktop", Target: targetmodel.TargetRef{OwnerScenario: "vrooli-bridge", HostNodeID: host, ResourceID: host}},
-		SessionID: native.SessionID, Display: native.Display, XAuthorityFile: native.XAuthorityFile, WaylandBackend: native.WaylandBackend,
-		AccessibilitySocket: native.AccessibilitySocket, AccessibilityBusID: native.AccessibilityBusID,
-		StateDirectory: filepath.Join(dir, "state"), GrantStatusFile: filepath.Join(dir, "grants.json"),
-	}}
+	config = ownerConfig(dir, host, native, config)
 	if err := os.Mkdir(dir, 0700); err != nil {
 		return empty, err
 	}
@@ -74,4 +68,16 @@ func PinPortalOperator(path string, expected OwnerBootstrap, subject string) err
 	current.ConfirmOnDesktop = false
 	current.OperatorSubject = subject
 	return writePrivateJSON(path, current)
+}
+
+func ownerConfig(dir, host string, native Config, config OwnerBootstrap) OwnerBootstrap {
+	// Build all authority-bearing fields locally. Only OS bindings are copied.
+	config.HelperConfigPath = filepath.Join(dir, "helper.json")
+	config.Helper = Config{
+		Version: 1, Surface: targetmodel.SurfaceRef{OwnerScenario: "device-control", SurfaceID: "desktop", Target: targetmodel.TargetRef{OwnerScenario: "vrooli-bridge", HostNodeID: host, ResourceID: host}},
+		SessionID: native.SessionID, Display: native.Display, XAuthorityFile: native.XAuthorityFile, WaylandBackend: native.WaylandBackend,
+		AccessibilitySocket: native.AccessibilitySocket, AccessibilityBusID: native.AccessibilityBusID,
+		StateDirectory: filepath.Join(dir, "state"), GrantStatusFile: filepath.Join(dir, "grants.json"),
+	}
+	return config
 }

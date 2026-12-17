@@ -242,6 +242,7 @@ func NewServer() (*Server, error) {
 		return nil, fmt.Errorf("management authorization: %w", err)
 	}
 
+	capacityOwner := computemanager.New()
 	srv := &Server{
 		config:           cfg,
 		router:           mux.NewRouter(),
@@ -259,7 +260,7 @@ func NewServer() (*Server, error) {
 		dnsService:       dnsService,
 		tlsService:       tlsService,
 		tlsALPNRunner:    tlsALPNRunner,
-		computeManager:   computemanager.New(),
+		computeManager:   capacityOwner,
 	}
 	if strings.EqualFold(strings.TrimSpace(os.Getenv("VROOLI_ONBOARDING_HANDOFF_ENABLED")), "true") {
 		srv.onboardingHandoff = onboarding.NewClient()
@@ -304,8 +305,12 @@ func NewServer() (*Server, error) {
 	// target effect of a plan (verbs and artifact delivery) goes through it.
 	targetReach := newProductionTargetReach(nil)
 	if token := strings.TrimSpace(os.Getenv("VROOLI_BRIDGE_API_TOKEN")); token != "" {
-		bridgeClient := nodereach.New(nodereach.Config{Token: token})
-		targetReach.Bridge = &bridgereach.Adapter{Client: bridgeClient, Artifacts: bridgereach.NewArtifactClient(bridgeClient), Bindings: bridgereach.NewBindingReader(bridgeClient)}
+		// Keep the owner request on the Bridge origin selected by discovery.
+		bridgeClient := nodereach.New(nodereach.Config{Token: token, HTTPClient: &http.Client{
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		}})
+		capacityOwner.Bindings = bridgereach.NewBindingReader(bridgeClient)
+		targetReach.Bridge = &bridgereach.Adapter{Client: bridgeClient, Artifacts: bridgereach.NewArtifactClient(bridgeClient), Bindings: capacityOwner.Bindings}
 	}
 	sshRunner := srv.sshRunner
 	if sshRunner == nil {
@@ -417,6 +422,7 @@ func (s *Server) setupRoutes() {
 		HasBlockingIssues: manifest.HasBlockingIssues,
 	})).Methods("POST")
 	api.HandleFunc("/preflight/requirements", vpspreflight.HandleRequirements()).Methods("GET")
+	api.HandleFunc("/preflight/capacity", s.handleCapacityReview).Methods("GET")
 	api.HandleFunc("/secrets/{scenario}", secrets.HandleGetSecrets(s.secretsFetcher)).Methods("GET")
 	api.HandleFunc("/vps/setup/plan", s.handleVPSSetupPlan).Methods("POST")
 	api.HandleFunc("/vps/setup/apply", gate(authz.EffectHost, s.handleVPSSetupApply)).Methods("POST")

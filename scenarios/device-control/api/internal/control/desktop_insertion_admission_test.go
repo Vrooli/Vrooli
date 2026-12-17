@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/desktophelper"
-	"device-control/internal/sessions"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"

@@ -10,19 +10,18 @@ listed here cannot be required by a step or reported by a probe.
 
 ## Host desktop readiness
 
-The legacy `host-desktop` adapter probes capture by executing the capture path
-and decoding the complete PNG. Command discovery and PNG headers alone do not
-prove readiness. A probe has a five-second command deadline, a 32 MiB output
-limit, and a 64-million-pixel decode limit. Inventory retains dimensions and the
-probe timestamp, not captured pixels. Failed capture reports unavailable; the
-legacy command interface cannot reliably classify permission denial separately
-from other failures.
+Device discovery reads the `host-desktop` inventory descriptor without
+taking a screenshot or sending input. Where a live capture session is
+required, discovery reports capture as unverified. An explicit capture
+probe decodes the complete PNG under a five-second deadline, a 32 MiB
+output limit and a 64-million-pixel limit. A failed probe reports capture
+as unavailable. The command interface cannot reliably distinguish
+permission denial from other capture failures.
 
-Input readiness remains unavailable until user-session admission is verified.
-Discovery never sends a click to test permission. These checks do not establish
-authenticated helper identity, OS-session isolation, native semantic control, or
-live Windows/Wayland support rows; those remain separate helper and acceptance
-evidence.
+Studio routes local desktop input through the authenticated desktop owner.
+The caller needs an active lease and the current frame revision. A stale
+revision is rejected before input reaches the helper. Platform support
+still depends on the selected backend and OS session permissions.
 
 ## Desktop helper transport
 
@@ -130,12 +129,12 @@ the owner explicitly merges transport identities.
 ## The mandatory contract
 
 Every strategy supplies stable identity and a declaration. Modalities are
-optional interfaces, and each declared modality is verified by probing.
+optional interfaces. Conformance checks implementations against the declaration. Verify physical behavior separately.
 
 | Operation | Signature intent | Guarantees |
 |---|---|---|
 | `ID()` | returns a stable strategy identifier | Inventory can correlate transports without guessing from names or addresses. |
-| `Describe()` | returns a `CapabilityDeclaration` | What this strategy claims; claims are verified separately — see [`../internal/SEAMS.md`](../internal/SEAMS.md#why-describe-and-capabilityprober-are-two-seams). |
+| `Describe()` | returns a `Declaration` | Reports support and prerequisites. See [capabilities and proof](../internal/SEAMS.md#capabilities-and-proof). |
 | Optional `observe()` / `actuate()` | returns frames or accepts input events | Only the corresponding declared capabilities and step kinds are available. |
 
 The contract is deliberately this small because screenless transports such as
@@ -160,7 +159,7 @@ and gap reports.
 | `native-recording` | Native video recording | The transport provides its own video capture. |
 | `recording-audio` | Recording with playback audio | The transport implements an explicit audio-recording session; a requested audio track is verified in the result. |
 | `device-logs` | Device logs | Read the device's system or application log stream. |
-| `webview-attach` | WebView attach | Attach a debugger to an application WebView. Required by `bas.*` delegation. |
+| `webview-attach` | WebView attach | Observe or click an element in one foreground Android WebView during a reviewed device run. |
 | `multi-touch` | Multi-touch pointer streams | Two simultaneous normalized pointer streams are available for gestures such as pinch. |
 | `property` | Property control | Read or write typed, declared device properties. |
 | `sensor` | Sensor readings | Read typed observations that may change over time. |
@@ -185,6 +184,42 @@ selection. For an Android device with a locked keyguard and no profile, ready
 may request credential-free keyguard dismissal and then must verify unlocked;
 secure or unknown keyguard states remain unavailable. Device-reported screen state does not independently prove the
 physical panel is lit. Network reachability is not screen-state evidence.
+
+#### Unlock methods
+
+How a device unlocks is one list, defined in `api/internal/auth/methods.go`.
+Each entry names the method and the kind of code it takes. The same list
+validates a saved code, selects how the Android adapter enters it
+(`api/strategy/androidadb/unlock_entry.go`) and draws the setup form in Studio.
+A new method is one entry in each of those two tables.
+
+| Method | Code | How Android ADB enters it |
+| --- | --- | --- |
+| `swipe` | none | Wake, then dismiss the keyguard. Nothing is saved. |
+| `pin` | 4 to 16 digits | One key event per digit, then Enter. |
+| `password` | 4 to 16 printable characters | Open the credential page, one text event per character, then Enter. |
+| `pattern` | 4 to 9 dots, numbered 1 to 9 from the top left | Read the dot grid from the device, then one touch through each dot's center. Needs Android 10 or later. |
+
+`GET /api/v1/surfaces/{id}/unlock` returns the saved method and this list,
+never the code. `POST /api/v1/surfaces/{id}/unlock` with `method` and `secret`
+replaces what was saved. The code goes to the credential store under
+`device-control/<device id>/unlock` and is cleared from memory. Only the
+operator of the workspace may read or change it, and only for a physical
+Android device reached over ADB.
+
+`POST /api/v1/surfaces/{id}/ready` wakes the device and opens its lock. With
+nothing saved it tries a swipe. It answers `unlock_required` when the lock
+needs a code that is not saved, and `unlock_rejected` when the device refused
+the saved code. A refused code is not entered again until a new one is saved.
+A lock screen that does not use the stock Android credential views reports the
+method as unsupported instead of guessing where to type.
+
+`POST /api/v1/surfaces/{id}/lock` turns the screen off, which locks a device
+that has a lock. With `{"restore": true}` it acts only on a device that was
+found locked and unlocked from this workspace; Studio sends that when a Live
+page is left. The API also restores such a device by itself once no picture of
+it is watched and no control turn holds it (`DEVICE_CONTROL_RELOCK_ON_LEAVE`),
+so a closed tab or a finished run leaves the device as it was found.
 
 Flows may use a `screen` step targeting `wake` or `sleep` with `screen-on` or
 `screen-off` postconditions. Unknown screen state fails these conditions. Flows
@@ -290,14 +325,55 @@ playback; use performance observations and recording evidence to assess those.
 
 Android application logs are a distinct optional modality; the bounded snapshot
 is limited to one identified application process, 500 logcat lines and 256 KiB.
-An empty snapshot is `no_evidence`; missing or ambiguous processes are not
-treated as proof of no logs. Logs do not
-guarantee JavaScript console messages or network requests. A debuggable WebView
-may be attached through the existing WebView/BAS integration; native-app traffic
-and non-debuggable WebViews do not thereby gain a network-inspection claim.
-Direct `--kind console` and `--kind network` requests currently return
-`no_evidence` with the available WebView route; they do not claim that no
-console messages or requests occurred.
+An empty snapshot is `no_evidence`. A missing or ambiguous process cannot prove
+that no logs exist. Logs may omit JavaScript console messages and network
+requests. Direct `--kind console` and `--kind network` requests currently
+return `no_evidence`.
+
+## Android WebView steps
+
+Use a development build of an app you control with WebView debugging enabled.
+Open it on an unlocked Android device or temporary guest. Leave the page in
+the foreground, then release live control so the run can take its turn. Under
+**Library**, create a device program. Add **Check WebView element** before
+and after **Click in WebView**. Choose **Test program**, check the package,
+origin, selector and device, validate, and approve one run. **Runs** shows
+the native and web steps together.
+
+This example expects the test app to show a reservation button and then a
+confirmation. Replace the package, origin and selectors with your own.
+
+```json
+{
+  "steps": [
+    {"id":"start", "kind":"assert-foreground", "target":"org.example.station"},
+    {"id":"ready", "kind":"webview-visible", "target":"org.example.station",
+     "arguments":{"origin":"https://station.example", "selector":"#book"}},
+    {"id":"reserve", "kind":"webview-click", "target":"org.example.station",
+     "arguments":{"origin":"https://station.example", "selector":"#book"}},
+    {"id":"result", "kind":"webview-visible", "target":"org.example.station",
+     "arguments":{"origin":"https://station.example", "selector":"#done"}},
+    {"id":"end", "kind":"assert-foreground", "target":"org.example.station"}
+  ]
+}
+```
+
+Keep web steps adjacent. Use one HTTP or HTTPS origin without a path,
+credentials, query or fragment. Use a simple ID such as `#book` or an exact test
+ID such as `[data-testid="book"]`. Each reviewed run uses one exclusive
+device lease and one app process, renderer and origin. Device Control checks
+those identities around every web action. The handoff never launches an app,
+attaches to a personal browser, types credentials or retries a click. If the
+app loses focus, the renderer changes, or a step fails, inspect the app's
+actual state before approving another run. A click may already have taken
+effect.
+
+The [attachment owner](../../api/internal/control/webview.go) passes a
+single-use attachment ID and renderer identity to delivery workflows. The
+local debugger address stays private. Completion, failure, cancellation and
+lease expiry release the owned forward. An uncertain or reassigned mapping
+stays fenced for owner recovery. Fully isolated Android guests retire their
+private ADB server with the guest.
 
 ## App lifecycle control
 
@@ -412,74 +488,88 @@ port alone cannot establish which AVD should own the older evidence.
 
 ## Step kinds and what they require
 
-The mandatory floor is identity plus declaration. Every device step below is
-capability-gated; a screenless or read-only transport is valid and simply has
-fewer executable steps.
+<!-- Generated by api/strategy/operations_reference_test.go from NativeOperations. -->
 
-### `device.*`
+Use these exact names in a native flow’s `steps[].kind` field. For example, use `key` with `target` set to `HOME` on an Android transport that offers that key. Check `executable_step_kinds` for the selected transport first. A capability alone cannot prove that the adapter implements a particular step. The runner checks every step, any additional `required_capabilities` and its arguments before the first action.
 
-| Step | Requires |
-|---|---|
-| `device.observe` | `screenshot` |
-| `device.tap` | `input` |
-| `device.swipe` | `input` |
-| `device.long-press` | `input` |
-| `device.double-tap` | `input` |
-| `device.drag` | `input` |
-| `device.fling` | `input` |
-| `device.pinch` | `input` + `multi-touch` |
-| `device.scroll-to` | `semantic-tree` or a resolver rung |
-| `device.type` | `input` |
-| `device.key` | `input` |
-| `device.record` | `screenshot` or `native-recording` |
-| `device.install` | `app-lifecycle` |
-| `device.launch` | `app-lifecycle` |
-| `device.share` | `app-lifecycle` |
-| `device.stop` | `app-lifecycle` |
-| `device.uninstall` | `app-lifecycle` |
-| `device.permission` | `permission-control` |
-| `device.network` | `network-control` |
-| `wireless-debugging` / `wireless-debugging-assert` | `wireless-debugging` over authorized USB |
-| `device.orientation` | `orientation` |
-| `device.clipboard` | `clipboard` |
-| `device.push` / `device.pull` | `file-transfer` |
-| `device.logs` | `device-logs` |
-| `device.property-get` / `device.property-set` | `property` |
-| `device.sensor-read` | `sensor` |
-| `device.media-play` / `device.media-pause` / `device.media-stop` | `media` |
-| `device.media-next` / `device.media-previous` / `device.media-volume` | `media` |
+The **Agent** column describes what a planner can propose. A dash means the operation is excluded. Each proposal still requires an active grant, the current turn and a valid lease for device actions. The default policy requires confirmation for a listed risk. Semantic targets also inherit risk from the observed control label. Confirmation cannot enable an unavailable operation.
 
-### `ai.*`, `flow.*`, `wait.*`, `bas.*`
+**Preview** means the step still runs when `suppress_actuation` is set. Preview can read the screen and retain evidence. **Retry** means a bounded retry budget applies. The runner never repeats an effect to resolve a lost acknowledgement. **Assertion** marks a check that can conclude a reusable flow.
 
-| Step | Requires | Notes |
-|---|---|---|
-| `ai.see` | `screenshot` + `ai-gateway` visual request kind | Requires a frame-bearing transport. |
-| `ai.extract` | `screenshot` + `ai-gateway` visual request kind | Requires a frame-bearing transport. |
-| `ai.verify` | `screenshot` + `ai-gateway` visual request kind | Requires a frame-bearing transport. |
-| `ai.decide` | `ai-gateway` text generation | Not blocked — takes prior step results, not a frame. |
-| `flow.*` | — | Executor-level. Never touches a device. |
-| `wait.*` (fixed duration) | — | Executor-level. |
-| `wait.*` (until target appears) | at least one resolution rung | Inherits the rung's requirements. |
-| `bas.*` | `webview-attach` | Delegates to `browser-automation-studio`. |
+| Step | Required capability or input | Agent | Risk class | Execution rules |
+|---|---|---|---|---|
+| `observe` | `screenshot` | Observe | — | Visible screen, Preview |
+| `screenshot` | `screenshot` | — | — | Visible screen |
+| `wait` | Bounded `settle_ms` | — | — | Preview, Retry |
+| `assert-frame-different` | `screenshot` and two captures | — | — | Assertion, Preview |
+| `assert-foreground` | `StateReader` and package name | — | — | Visible screen, Assertion, Preview, Retry |
+| `semantic-target` | `input` with `tap` and either `semantic-tree` or `screenshot` | Flow | — | Visible screen |
+| `semantic-assert` | `semantic-tree` | — | — | Visible screen, Assertion, Retry |
+| `tap` | `input` offering this step | — | — | — |
+| `key` | `input` offering this step | Direct | — | — |
+| `swipe` | `input` offering this step | — | — | — |
+| `long-press` | `input` offering this step | — | — | — |
+| `double-tap` | `input` offering this step | — | — | — |
+| `drag` | `input` offering this step | — | — | — |
+| `fling` | `input` offering this step | — | — | — |
+| `scroll-to` | `input` offering this step | Flow | — | — |
+| `text` | `input` offering this step | — | — | — |
+| `navigate` | `input` on the selected iOS Simulator | — | external | — |
+| `webview-visible` | `webview-attach` on one foreground Android app with a debug-enabled WebView, exact HTTP(S) origin and element ID or test ID | — | — | Explicit confirmation, Visible screen, Assertion |
+| `webview-click` | `webview-attach` on one foreground Android app with a debug-enabled WebView, exact HTTP(S) origin and element ID or test ID | — | external | Explicit confirmation, Visible screen |
+| `controller` | `controller-state` and a matching controller profile | — | — | — |
+| `home-set` | `app-lifecycle` | — | irreversible | Read back `home-state` |
+| `install` | `app-lifecycle` and the APK input adapter | — | irreversible | Read back `package-state` |
+| `install-artifact` | `app-lifecycle` with the Android artifact resolver and installer | — | irreversible | Explicit confirmation |
+| `launch` | `app-lifecycle` | Flow | — | Read back `foreground-state` |
+| `focus` | `app-lifecycle` | Flow | — | Read back `foreground-state` |
+| `restore` | `app-lifecycle` | Flow | — | Read back `foreground-state` |
+| `minimize` | `app-lifecycle` | Flow | — | — |
+| `close` | `app-lifecycle` | Flow | destructive | — |
+| `stop` | `app-lifecycle` | Flow | destructive | — |
+| `uninstall` | `app-lifecycle` | Flow | destructive | — |
+| `clear-data` | `app-lifecycle` | Flow | destructive | — |
+| `package-state` | `app-lifecycle` | Flow | irreversible | — |
+| `grant-permission` | `permissions` and `app-lifecycle` | — | permission | — |
+| `revoke-permission` | `permissions` and `app-lifecycle` | — | permission | — |
+| `settings-open` | `app-lifecycle` on Android ADB | Flow | — | — |
+| `deep-link` | `app-lifecycle` | — | external | — |
+| `share` | `app-lifecycle` | — | external | — |
+| `screen` | `screen-control` or explicit `screen` input, plus `StateReader` | — | — | — |
+| `rotate` | `orientation` | — | irreversible | — |
+| `network` | `network-control` | — | external | — |
+| `restart-device` | `device-restart` | — | irreversible | — |
+| `wireless-debugging` | `wireless-debugging` | — | permission | — |
+| `wireless-debugging-assert` | `wireless-debugging` | — | — | Assertion, Preview, Retry |
+| `reverse-tcp` | `reverse-tcp` | — | external | — |
+| `reverse-tcp-remove` | `reverse-tcp` | — | external | — |
+| `clipboard-read` | `clipboard` | — | credential | — |
+| `clipboard-write` | `clipboard` | — | credential | — |
+| `device-logs` | `device-logs` | — | — | — |
+| `framework-logs` | `device-logs` | — | — | — |
+| `logcat-start` | `device-logs` | — | destructive | — |
+| `logcat-stop` | `device-logs` | — | — | — |
+| `clock-sample` | `device-logs` | — | — | — |
+| `recording-start` | `screen-recording` or `native-recording`, plus `SessionRecorder` | — | — | Visible screen |
+| `recording-stop` | `screen-recording` or `native-recording`, plus `SessionRecorder` | — | — | — |
+| `property-get` | `property` with access to the named property | Observe | — | Preview, Retry |
+| `property-set` | `property` with access to the named property | Direct | — | — |
+| `property-assert` | `property` with access to the named property | — | — | Assertion, Preview, Retry |
+| `sensor-read` | `sensor` | — | — | Preview, Retry |
+| `media-play` | `media` offering this command | Direct | — | — |
+| `media-pause` | `media` offering this command | Direct | — | — |
+| `media-stop` | `media` offering this command | Direct | — | — |
+| `media-next` | `media` offering this command | Direct | — | — |
+| `media-previous` | `media` offering this command | Direct | — | — |
+| `media-volume` | `media` offering this command | Direct | — | — |
 
-### The `device.record` recording paths
+### Authoring and checking native flows
 
-`device.record` requires a frame or native-recording capability. It is not
-available to a screenless transport such as Google Cast.
-
-| Strategy declares | Path taken | Evidence records |
-|---|---|---|
-| `native-recording` | Transport's own capture (`adb screenrecord`, `simctl recordVideo`) | `method: native`, plus effective frame rate |
-| `screenshot` without `native-recording` | Synthesized from the `observe()` frame stream | `method: synthesized`, plus effective frame rate |
-
-Both are legitimate evidence. They support different claims, so the method
-and the effective frame rate are structural fields on the result, not
-optional metadata — a reviewer must be able to distinguish a 2 fps
-reconstruction from a 60 fps native capture without opening the file. See
-the provenance rule in [`../internal/SEAMS.md`](../internal/SEAMS.md#the-provenance-rule).
-
-This fallback exists because frame-bearing devices may lack native capture;
-the declaration still makes the frame prerequisite explicit.
+- A visible-screen step checks that the screen is on and unlocked when the adapter reports that state. Tap coordinates use the normalized range from 0 to 1 unless `arguments.coordinate_space` is `pixel`. Recorded Android gestures bind to both original frame dimensions. The adapter checks current visible geometry before dispatch.
+- Pair `recording-start` with `recording-stop` and set the stop step’s `target` to the start step’s ID. Set `require_audio` on the start step only when the adapter offers audio capture. Check the resulting artifact’s method, measured duration and frames before using it as evidence.
+- For `semantic-assert`, supply the visible label in `target` and the expected text in `arguments.expected`. To verify selection instead, use `arguments.selected` set to `true`. That check requires a fresh semantic observation.
+- For `media-volume`, use `arguments.value` with an offered direction such as `down`, or a numeric level from 0 to 1 on a transport offering absolute volume. The configured volume ceiling applies.
+- An explicit `install-artifact` approval belongs to the run request. The saved flow cannot supply it. Lifecycle operations use the indicated readback unless explicit postconditions replace it. A matching state after a transport error establishes what was observed. Causation can remain unproven.
 
 ## Resolution rungs
 
@@ -555,7 +645,7 @@ implementation will resolve — recorded as unknown rather than guessed.
 | `file-transfer` | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
 | `native-recording` | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ✅ |
 | `device-logs` | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
-| `webview-attach` | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| `webview-attach` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Expected profile** | `full` | `remote` | `cast-state` | `driver`+`manager` | `driver`+`manager` | `observer` | `manager` |
 
 Legend: ✅ expected · ❌ expected absent · ⚠️ partial · ➖ not meaningful · ? unknown
@@ -632,7 +722,7 @@ Exercisable covers three mechanisms — a step **requires** it
 | `file-transfer` | `device.push` / `device.pull` | step |
 | `native-recording` | `device.record` | path |
 | `device-logs` | `device.logs` | step |
-| `webview-attach` | `bas.*` | step |
+| `webview-attach` | `webview-visible` / `webview-click` | step |
 
 Two mismatches surfaced while first assembling the registry. Both are now
 closed, and the registry, the step vocabulary, and `OT-P0-001` agree on the
@@ -658,7 +748,7 @@ same ten optional capabilities.
 ## Cross-References
 
 - [`../concepts/DOMAINS.md`](../concepts/DOMAINS.md) — the `strategies` and `flows` domains
-- [`../internal/SEAMS.md`](../internal/SEAMS.md) — the `Strategy`, `CapabilityProber`, `Recorder`, and `TargetResolver` seams
+- [`../internal/SEAMS.md`](../internal/SEAMS.md) — strategy verification, control, recording and ownership
 - [`../internal/ERROR-HANDLING.md`](../internal/ERROR-HANDLING.md) — `unavailable` versus `unsupported` for a missing capability
 - [`../internal/DECISIONS.md`](../internal/DECISIONS.md) — `D-001`, `D-002`, `D-004`, `D-009`
 - [`../guides/adding-a-strategy.md`](../guides/adding-a-strategy.md) — implementing against this registry, and reading a `strategy verify` report
@@ -674,10 +764,18 @@ ID and X cookie; managed startup is not implemented by this probe.
 
 ## Lifecycle-managed helper bootstrap
 
-The `desktop-helper` sidecar builds `api/cmd/desktop-helper` and is enabled only
-when `DEVICE_CONTROL_DESKTOP_HELPER_CONFIG` is set. Use the ordinary scenario
-lifecycle to launch it. Its process guard rejects direct unmanaged execution.
-Unavailable or locked bootstrap retries without claiming capture/input readiness.
+The `desktop-helper` sidecar runs under the scenario lifecycle. An unconfigured
+login can enroll from [Studio](../guides/portal-desktop-owner.md). Until then the
+helper sleeps and opens no display. The live Linux instance discovers a saved
+owner in the private `$XDG_RUNTIME_DIR/vrooli-desktop-owner` directory. An
+isolated variant or standalone browser bundle cannot adopt that pairing.
+
+A deployment with its own owner declares `DEVICE_CONTROL_DESKTOP_OWNER_CONFIG`
+on the API and helper. The owner file supplies the public helper configuration
+path. Any explicit `DEVICE_CONTROL_DESKTOP_HELPER_CONFIG` must match it. Shell
+exports are outside the managed launch configuration. The helper validates
+the login each time it starts. A locked or unavailable login can wait for
+recovery without granting observation or control.
 
 The private JSON config has these fields: `version` (1), `surface` (shared
 SurfaceRef for the local Bridge host), `session_id`, `display` (number),

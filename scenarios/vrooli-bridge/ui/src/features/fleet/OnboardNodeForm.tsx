@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckCircle2, ChevronRight, Eye, EyeOff, Loader2, Rocket, XCircle } from "lucide-react";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 
@@ -348,6 +348,45 @@ function StepIndicator({ current }: { current: number }) {
   );
 }
 
+function shellArg(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return "''";
+  if (/^[A-Za-z0-9_@%+=:,./-]+$/.test(trimmed)) return trimmed;
+  return `'${trimmed.replace(/'/g, `'\\''`)}'`;
+}
+
+function buildOnboardCliCommand(input: {
+  host: string;
+  user: string;
+  port: string;
+  nodeName: string;
+  revision: string;
+  controlPlaneUrl: string;
+  reachabilityMode: string;
+  provisionSudo: boolean;
+  capabilities: string;
+  setupPreset: string;
+  workingTree: boolean;
+}): string {
+  const parts = ["vrooli-bridge onboard start"];
+  parts.push("--host", shellArg(input.host));
+  if (input.user.trim()) parts.push("--user", shellArg(input.user));
+  if (input.port.trim()) parts.push("--port", shellArg(input.port));
+  if (input.nodeName.trim()) parts.push("--name", shellArg(input.nodeName));
+  const revision = input.revision.trim() || DEFAULT_REVISION;
+  parts.push("--revision", shellArg(revision));
+  if (input.controlPlaneUrl.trim()) parts.push("--control-plane-url", shellArg(input.controlPlaneUrl));
+  if (input.reachabilityMode && input.reachabilityMode !== "lan") {
+    parts.push("--reachability-mode", shellArg(input.reachabilityMode));
+  }
+  parts.push(input.provisionSudo ? "--provision-sudo" : "--no-provision-sudo");
+  if (input.capabilities.trim()) parts.push("--capabilities", shellArg(input.capabilities));
+  if (input.setupPreset.trim()) parts.push("--preset", shellArg(input.setupPreset));
+  parts.push("--source", input.workingTree ? "working-tree" : "pinned");
+  parts.push("--prompt-password");
+  return parts.join(" ");
+}
+
 /**
  * Guided "Add a node" wizard: three plain-language steps (Connect → Unlock →
  * Review & start) that drive a raw SSH host from bare OS to a paired, ONLINE
@@ -361,7 +400,20 @@ function StepIndicator({ current }: { current: number }) {
  * moving between steps. Once an op is started the wizard is replaced by the live
  * progress view (GetOnboarding polled until terminal), so a reload re-attaches.
  */
-export function OnboardNodeForm({ retryTarget }: { retryTarget?: OnboardingOp | null } = {}) {
+function OnboardSurface({ embedded, children }: { embedded: boolean; children: ReactNode }) {
+  if (embedded) return <div className="flex flex-col">{children}</div>;
+  return (
+    <section
+      id="add-node"
+      aria-labelledby="fleet-onboard-heading"
+      className="rounded-panel border border-app-border bg-app-surface p-4"
+    >
+      {children}
+    </section>
+  );
+}
+
+export function OnboardNodeForm({ retryTarget, embedded = false }: { retryTarget?: OnboardingOp | null; embedded?: boolean } = {}) {
   const { t } = useTranslation();
   const start = useStartOnboardingMutation();
 
@@ -380,10 +432,10 @@ export function OnboardNodeForm({ retryTarget }: { retryTarget?: OnboardingOp | 
   // $BRIDGE_CONTROL_PLANE_URL or the control plane's own derived address.
   const [controlPlaneUrl, setControlPlaneUrl] = useState("");
   const [reachabilityMode, setReachabilityMode] = useState("lan");
-  // Setup profile — blank fields fall through to the node's `vrooli setup`
-  // defaults (the sensible fleet default: don't reshape a node's setup unless the
-  // operator asks). includeOptional defaults off (required safeguards only).
-  const [setupPreset, setSetupPreset] = useState("");
+  // Default to the canonical low-resource presence posture. Operators may
+  // change it (for example, "production" or "development") or clear it to use
+  // the node's own `vrooli setup` defaults. includeOptional defaults off.
+  const [setupPreset, setSetupPreset] = useState("presence");
   // Source mode: default working-tree — ship THIS computer's current files
   // (uncommitted work included) over SSH, so onboarding your own machines needs no
   // git push. Unchecking switches to pinned (the node downloads a pushed revision),
@@ -394,6 +446,7 @@ export function OnboardNodeForm({ retryTarget }: { retryTarget?: OnboardingOp | 
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [opId, setOpId] = useState<string | null>(null);
 	const [retryUnavailable, setRetryUnavailable] = useState(false);
+  const [copiedCommand, setCopiedCommand] = useState(false);
 
   // A saved failed attempt pre-fills only durable, non-secret target identity.
   // The SSH password is deliberately absent from OnboardingOp and must be
@@ -442,6 +495,29 @@ export function OnboardNodeForm({ retryTarget }: { retryTarget?: OnboardingOp | 
   };
   const goBack = () => setStep((s) => Math.max(0, s - 1));
 
+  const cliCommand = buildOnboardCliCommand({
+    host,
+    user,
+    port,
+    nodeName,
+    revision,
+    controlPlaneUrl,
+    reachabilityMode,
+    provisionSudo,
+    capabilities,
+    setupPreset,
+    workingTree,
+  });
+
+  const copyCliCommand = () => {
+    const clipboard = navigator.clipboard as Clipboard | undefined;
+    if (!clipboard) return;
+    void clipboard.writeText(cliCommand).then(() => {
+      setCopiedCommand(true);
+      window.setTimeout(() => setCopiedCommand(false), 1500);
+    });
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     // Enter on an earlier step advances rather than starting onboarding; only
@@ -486,19 +562,17 @@ export function OnboardNodeForm({ retryTarget }: { retryTarget?: OnboardingOp | 
   // Once an op is started, the wizard is replaced by the live progress view.
   if (showProgress) {
     return (
-      <section
-        id="add-node"
-        aria-labelledby="fleet-onboard-heading"
-        className="rounded-panel border border-app-border bg-app-surface p-4"
-      >
-        <h3
-          id="fleet-onboard-heading"
-          ref={headingRef}
-          tabIndex={-1}
-          className="text-sm font-semibold text-app-foreground outline-none"
-        >
-          {t(strings.fleet.onboard.heading)}
-        </h3>
+      <OnboardSurface embedded={embedded}>
+        {!embedded && (
+          <h3
+            id="fleet-onboard-heading"
+            ref={headingRef}
+            tabIndex={-1}
+            className="text-sm font-semibold text-app-foreground outline-none"
+          >
+            {t(strings.fleet.onboard.heading)}
+          </h3>
+        )}
         <div
           data-testid={selectors.fleet.onboard.progress}
           className="mt-3 flex flex-col gap-2 rounded-panel border border-app-border bg-app-background p-3"
@@ -521,25 +595,25 @@ export function OnboardNodeForm({ retryTarget }: { retryTarget?: OnboardingOp | 
           )}
           {op && isTerminalOnboarding(op.state) && <TerminalBanner op={op} />}
         </div>
-      </section>
+      </OnboardSurface>
     );
   }
 
   return (
-    <section
-      id="add-node"
-      aria-labelledby="fleet-onboard-heading"
-      className="rounded-panel border border-app-border bg-app-surface p-4"
-    >
-      <h3
-        id="fleet-onboard-heading"
-        ref={headingRef}
-        tabIndex={-1}
-        className="text-sm font-semibold text-app-foreground outline-none"
-      >
-        {t(strings.fleet.onboard.heading)}
-      </h3>
-      <p className="mt-1 text-xs text-app-muted-foreground">{t(strings.fleet.onboard.description)}</p>
+    <OnboardSurface embedded={embedded}>
+      {!embedded && (
+        <>
+          <h3
+            id="fleet-onboard-heading"
+            ref={headingRef}
+            tabIndex={-1}
+            className="text-sm font-semibold text-app-foreground outline-none"
+          >
+            {t(strings.fleet.onboard.heading)}
+          </h3>
+          <p className="mt-1 text-xs text-app-muted-foreground">{t(strings.fleet.onboard.description)}</p>
+        </>
+      )}
 
       <div className="mt-4">
         <StepIndicator current={step} />
@@ -637,6 +711,28 @@ export function OnboardNodeForm({ retryTarget }: { retryTarget?: OnboardingOp | 
                   ? t(strings.fleet.onboard.sourceSummaryWorkingTree)
                   : t(strings.fleet.onboard.sourceSummaryPinned, { revision: revision.trim() || DEFAULT_REVISION })}
               </p>
+            </div>
+
+            <div className="flex flex-col gap-2 rounded-panel border border-app-border bg-app-background p-3">
+              <p className="text-xs font-medium text-app-foreground">{t(strings.fleet.onboard.cliCommandLabel)}</p>
+              <div className="flex flex-wrap items-start gap-2">
+                <pre
+                  data-testid={selectors.fleet.onboard.cliCommand}
+                  className="min-w-0 flex-1 overflow-x-auto whitespace-pre-wrap break-words rounded-control bg-app-surface p-2 font-mono text-[0.7rem] text-app-foreground"
+                >
+                  {cliCommand}
+                </pre>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  data-testid={selectors.fleet.onboard.copyCliCommand}
+                  onClick={copyCliCommand}
+                >
+                  {copiedCommand ? t(strings.fleet.onboard.copiedCommand) : t(strings.fleet.onboard.copyCommand)}
+                </Button>
+              </div>
+              <p className="text-[0.65rem] text-app-muted-foreground">{t(strings.fleet.onboard.cliCommandHelp)}</p>
             </div>
 
             <div className="rounded-panel border border-app-border p-3">
@@ -779,6 +875,6 @@ export function OnboardNodeForm({ retryTarget }: { retryTarget?: OnboardingOp | 
           )}
         </div>
       </form>
-    </section>
+    </OnboardSurface>
   );
 }

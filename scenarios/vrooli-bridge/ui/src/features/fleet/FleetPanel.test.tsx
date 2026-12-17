@@ -172,40 +172,36 @@ describe("FleetPanel", () => {
     const node = makeNode({ id: "retired", status: NodeStatus.REVOKED, online: false });
     listNodes.mockResolvedValue({ nodes: [node] });
     removeNode.mockResolvedValue({ removedNodeId: "retired" });
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderWithProviders(<FleetPanel />);
     await user.click(await screen.findByText(strings.fleet.management.details));
     await user.click(screen.getByText(strings.fleet.management.removeAction));
+    expect(removeNode).not.toHaveBeenCalled();
+    await user.click(await screen.findByTestId("overlays.alert-dialog.confirm"));
     await waitFor(() => expect(removeNode).toHaveBeenCalledWith({ id: "retired" }));
-    confirmSpy.mockRestore();
   });
 
   it("revokes a node only after confirmation", async () => {
     const user = userEvent.setup();
     listNodes.mockResolvedValue({ nodes: [makeNode({ id: "n1", name: "win-box" })] });
     revokeNode.mockResolvedValue({});
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderWithProviders(<FleetPanel />);
 
     await waitFor(() => expect(screen.getByTestId(selectors.fleet.row({ id: "n1" }))).toBeInTheDocument());
     await user.click(screen.getByTestId(selectors.fleet.revoke({ id: "n1" })));
-
-    expect(confirmSpy).toHaveBeenCalled();
+    expect(revokeNode).not.toHaveBeenCalled();
+    await user.click(await screen.findByTestId("overlays.alert-dialog.confirm"));
     await waitFor(() => expect(revokeNode).toHaveBeenCalledWith({ id: "n1" }));
-    confirmSpy.mockRestore();
   });
 
   it("does not revoke when the confirm is dismissed", async () => {
     const user = userEvent.setup();
     listNodes.mockResolvedValue({ nodes: [makeNode({ id: "n1" })] });
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
     renderWithProviders(<FleetPanel />);
 
     await waitFor(() => expect(screen.getByTestId(selectors.fleet.row({ id: "n1" }))).toBeInTheDocument());
     await user.click(screen.getByTestId(selectors.fleet.revoke({ id: "n1" })));
-
+    await user.click(await screen.findByTestId("overlays.alert-dialog.cancel"));
     expect(revokeNode).not.toHaveBeenCalled();
-    confirmSpy.mockRestore();
   });
 
   it("renders the empty state when the fleet has no nodes", async () => {
@@ -293,7 +289,6 @@ describe("FleetPanel", () => {
 
   it("confirms a scoped broker admission for the recorded failed candidate", async () => {
     const user = userEvent.setup();
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
     listNodes.mockResolvedValue({ nodes: [] });
     fetchBridgeReadiness.mockResolvedValue({
       status: "candidate_blocked", endpoint: "http://bridge.test:18767", port: 18767, endpoint_source: "configured", reachability_mode: "lan", local_api: true,
@@ -303,14 +298,13 @@ describe("FleetPanel", () => {
     performBridgeFirewallAction.mockResolvedValue({ status: "changed", changed: true });
     renderWithProviders(<FleetPanel />);
     await user.click(await screen.findByText(strings.fleet.bridgeReadinessAllow));
-    expect(confirmSpy).toHaveBeenCalled();
+    expect(performBridgeFirewallAction).not.toHaveBeenCalled();
+    await user.click(await screen.findByTestId("overlays.alert-dialog.confirm"));
     await waitFor(() => expect(performBridgeFirewallAction).toHaveBeenCalledWith("allow", "192.168.1.176", true));
-    confirmSpy.mockRestore();
   });
 
   it("previews and revokes only the recorded candidate rule", async () => {
     const user = userEvent.setup();
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
     listNodes.mockResolvedValue({ nodes: [] });
     fetchBridgeReadiness.mockResolvedValue({
       status: "candidate_blocked", endpoint: "http://bridge.test:18767", port: 18767, endpoint_source: "configured", reachability_mode: "lan", local_api: true,
@@ -322,7 +316,7 @@ describe("FleetPanel", () => {
     await user.click(await screen.findByText(strings.fleet.bridgeReadinessPreview));
     await waitFor(() => expect(performBridgeFirewallAction).toHaveBeenCalledWith("preview", "192.168.1.176", false));
     await user.click(screen.getByText(strings.fleet.bridgeReadinessRevoke));
+    await user.click(await screen.findByTestId("overlays.alert-dialog.confirm"));
     await waitFor(() => expect(performBridgeFirewallAction).toHaveBeenCalledWith("revoke", "192.168.1.176", true));
-    confirmSpy.mockRestore();
   });
 });

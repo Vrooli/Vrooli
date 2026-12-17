@@ -1,71 +1,40 @@
-# Start Here — Device Control
+# Choose the right surface
 
-Device Control drives owner-authorized TVs, Google TVs, Android phones and
-tablets, and other devices through leased, audited, evidence-backed operations.
-Read the section that matches what you are doing.
+A **device** is the machine or hardware. A **surface** is the particular tab, display, application or remote you can observe or control. One TV might offer directional keys over Android TV Remote and screenshots through authorized ADB. A browser can exist without a physical host in your inventory.
 
-## I want a device to do something
+## Work in a browser
 
-Use the one-call verbs. Each wakes the screen when needed, verifies its own
-result, and on failure prints the exact next command (`next_actions`).
+Use a clean managed browser for a public website or local scenario. A signed Agent Manager run receives the ordinary isolated capability automatically. A person opens Device Control in a browser and works immediately, with no sign-in or terminal step. A shell with no signed run identity does not become somebody else's agent.
 
-| Ask | Command |
-|---|---|
-| Which devices can I use? | `device-control device list` (`--all` adds unreachable rows, `--full` every probe) |
-| Screenshot of the TV or phone | `device-control device screenshot "SmartTV 4K" [--home]` |
-| Short screen recording | `device-control device record "<name>" --seconds 8` |
-| Open Netflix, YouTube, Settings, any package | `device-control device open "<name>" --app netflix` |
-| Wake the screen or go Home | `device-control device screen "<name>" --operation ready [--home]` |
-| What is on the screen now | `device-control device state "<name>"` or `semantics` |
-| Save evidence again | `device-control device evidence <evidence-id> --out file` |
-| Same asks as programs (with learning) | `program-runtime library run device-control.check-app` (screenshot, or install an APK, open it, capture it) |
-| Change volume | `program-runtime library run device-control.volume` |
-| Reuse or author a multi-step flow | `device-control.do-task`, `author-flow`, `replay-flow` |
+```sh
+vrooli browser open --backend managed --start-url "$URL"
+printf '%s' '{"operation":"read"}' | vrooli browser task "$SESSION"
+```
 
-A TV known only over Google Cast has no screen frame. Cast, the Android TV
-Remote and ADB-over-network are three transports of one physical TV; the
-capture verbs need ADB. When a capture ends in `capability_gap`, run the command
-it names: usually `device relations` then `device relation-confirm <candidate>`,
-or `device onboard-network --endpoint <tv-ip>:5555 --attach-to <tv-id>` when no
-ADB identity exists. The TV needs Developer options, Network debugging, and a
-first "Allow USB debugging" tap on its screen.
+Set `URL` to the authorized application and `SESSION` to the returned session ID. Choose a reference from the current page and read again after the action. The [browser skill](../skills/browser-agent-access/SKILL.md) covers acting, reconnecting, stopping and handling uncertain delivery.
 
-A locked phone unlocks itself when it has an unlock profile: `device-control auth list` shows it, and the setup is
-`device-control auth create --device <id> --method pin --credential-identity device-control/<id>/unlock --credential-field pin`
-then `read -rs PIN && printf %s "$PIN" | device-control auth provision <profile-id>`. The PIN never appears in a command line or
-in chat, and a profile whose last attempt failed is not retried until re-provisioned.
+For a signed-in page, approve the tab in **Browser & devices** in Web Console. Keep that exact target. A fresh cloud session cannot replace it. Use **Take control** for authentication or consent. Return control only when the private step is complete.
 
-Development devices that share one PIN can point every per-device profile at the shared credential identity
-`device-control/dev-default/unlock` (field `pin`), so the PIN is provisioned once while each device keeps its own profile.
-The PIN lives only in the credential authority; never commit it. Device Control resolves the device's active profile
-automatically for `screen ready` and for flows that set `require_unlocked`.
+## Choose a device
 
-To open Audio Tools' live microphone page on a phone through a lease-owned reverse tunnel, run
-`ops/device-capture-session.sh` (or `device-control flow run --file fixtures/device-capture.json --device <id> --actor operator`).
-It auto-unlocks the phone, opens `http://localhost:<ui-port>/device-capture` in Chrome, and holds the tunnel for the flow
-window; the live transcript renders on the phone.
+| Need | First move |
+| --- | --- |
+| A disposable Android guest | In a signed run, use `device-control agent emulator --json`. Check the returned status for host prerequisites. |
+| A phone or TV you own | Follow [device setup](guides/connecting-a-device.md). A network address alone cannot authorize access. |
+| A remote display | Check [the desktop session](guides/portal-desktop-owner.md) for signs of lock, missing permission or an unavailable helper. |
+| A command-only television | Use the available remote buttons. Add a capture-capable transport only when a picture is required. |
+| A shared device for an agent | Use [an approved target ID](agent-skill.md) and release the turn at the end. |
 
-## I want to understand it
+To reconnect a previously enrolled wireless Android device, run `device-control device reconnect <device-id> --json`. Verify identity before changing its saved endpoint. For approved unlock profiles, provision the credential through the private CLI input and confirm the result with a fresh lock-state observation. Never pass the PIN in command arguments, chat or a saved program.
 
-- [concepts/ARCHITECTURE.md](concepts/ARCHITECTURE.md): identity, transports, leases, flows.
-- [reference/capabilities.md](reference/capabilities.md): what each modality means and how it is probed.
-- [guides/connecting-a-device.md](guides/connecting-a-device.md): phone, Google TV and ADB setup.
-- [internal/DECISIONS.md](internal/DECISIONS.md): choices with alternatives and switch costs.
+## Turn a demonstration into a check
 
-Core rules: capabilities are probed, never inferred from device kind; a
-capability gap is a successful, honest answer with its next step; one physical
-device has one durable identity however many transports reach it; every effect
-holds a lease and writes an audit record.
+1. Open **Live** and select the surface. Take control and start a recording. Stop before any private decision.
+2. Stop recording and inspect the steps. Exclude sensitive input. Require a visible outcome for an important change.
+3. Open the draft in **Library** and review the target, parameters, environment and actions. Keep the original recording until replay is verified.
+4. Run the reviewed version on a clean fixture. In **Runs**, inspect any missing evidence separately from failed expectations.
+5. In **Schedules**, choose an eligible version, timing and limits. Pause recurring work before changing target access.
 
-## I want to change it
+## Where to go next
 
-- Start a scenario: `make start`; logs: `make logs`; stop: `make stop`.
-- Tests: `vrooli scenario test device-control --phases <phase>`; see
-  [internal/TESTING.md](internal/TESTING.md). Specifications of behavior live as
-  Gherkin `.feature` files under `api/internal/control/features/`, run by
-  `TestFeatures` through `api/internal/testutil/gherkin`.
-- API/CLI/UI share proto contracts under `packages/proto/schemas/device-control`.
-  Regenerate only through `cd packages/proto && make generate SCENARIO=device-control`.
-- The CLI surface is declared in `cli/manifest.json`; program bindings derive from it.
-- Record a non-obvious choice in [internal/DECISIONS.md](internal/DECISIONS.md) and
-  known gaps in [internal/PROBLEMS.md](internal/PROBLEMS.md).
+Use the [CLI reference](reference/cli-commands.md) for application, transport and evidence operations. For a single independent page check, run the [quickstart fixture](QUICKSTART.md). For integration work, start with [the architecture](concepts/ARCHITECTURE.md) and [the operating decisions](internal/DECISIONS.md).

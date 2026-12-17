@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	internalflows "device-control/internal/flows"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/targetmodel"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 func TestDesktopPromotionKeepsScopeAndOutcomeChecks(t *testing.T) { // [REQ:DEVICECONTROL-EVERYWHERE-FLOW-04] [REQ:DEVICECONTROL-EVERYWHERE-FLOW-05] [REQ:DEVICECONTROL-EVERYWHERE-FLOW-06]
@@ -28,8 +28,7 @@ func TestDesktopPromotionKeepsScopeAndOutcomeChecks(t *testing.T) { // [REQ:DEVI
 	repeat, err := s.desktopRuns.Promote(ctx, scope, "editor:v1", "", 0)
 	require.NoError(t, err)
 	require.Equal(t, saved, repeat)
-	reopened, err := internalflows.NewSQLiteDesktopRuns(ctx, db)
-	require.NoError(t, err)
+	reopened := internalflows.NewSQLiteDesktopRuns(db)
 	restored, err := reopened.GetSaved(ctx, saved.Scope, saved.ID, saved.Version)
 	require.NoError(t, err)
 	require.Equal(t, saved, restored)
@@ -186,8 +185,7 @@ func TestValidatedFlowPersistsAndRepairPreservesChecks(t *testing.T) { // FLOW-0
 	saved, err := s.SaveValidatedFlow(ctx, "run1", "tv", "settings:v1", "", 0)
 	require.NoError(t, err)
 	idsBeforeMismatch, _ := s.LiveRunInventory()
-	restarted, err := internalflows.NewSQLiteLibrary(db)
-	require.NoError(t, err)
+	restarted := internalflows.NewSQLiteLibrary(db)
 	restored, err := restarted.Get(ctx, saved.ID, 1)
 	require.NoError(t, err)
 	require.Equal(t, flow, restored.Flow)
@@ -266,8 +264,7 @@ func TestPropertyOutcomeReplayAndRestart(t *testing.T) { // [REQ:DVC-AGENT-REUSE
 	require.Equal(t, "passed", result.Disposition)
 	saved, err := s.SaveValidatedFlow(ctx, result.RunID, "fixture-tv", "fixture:volume:v1", "", 0)
 	require.NoError(t, err)
-	s.library, err = internalflows.NewSQLiteLibrary(db)
-	require.NoError(t, err)
+	s.library = internalflows.NewSQLiteLibrary(db)
 	var retainedAtPublication internalflows.RetainedRun
 	replay, err := s.runSavedFlow(ctx, saved.ID, saved.Version, "fixture-tv", "fixture:volume:v1", "test", func(published RunResult) {
 		// This callback runs synchronously after canonical publication and before

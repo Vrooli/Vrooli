@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/androidartifact"
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidartifact"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 type semanticConsentFlowFixture struct {

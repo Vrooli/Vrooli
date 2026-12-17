@@ -54,7 +54,7 @@
     "api": 900,
     "workflow": 1800,
     "relay": 1800,
-    "bas_ui": 1800,
+    "browser_ui": 1800,
     "qemu": 7200,
     "real_vps": 10800,
     "independent_review": 0,

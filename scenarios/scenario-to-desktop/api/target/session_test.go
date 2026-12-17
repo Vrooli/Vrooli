@@ -384,6 +384,92 @@ func TestIsExpectedElectronTermination(t *testing.T) {
 	}
 }
 
+func TestAppImageLaunchOwnsFreshExtractionAcrossRestart(t *testing.T) {
+	artifact := filepath.Join(t.TempDir(), "Desktop app.AppImage")
+	if err := os.WriteFile(artifact, []byte("fixture"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	starter := fakeElectronStarter(`[{"id":"main","type":"page","url":"http://127.0.0.1:4400","webSocketDebuggerUrl":"ws://main"}]`)
+	var roots []string
+	start := func(ctx context.Context, path string, args, env []string) (ElectronProcess, error) {
+		t.Helper()
+		temp := ""
+		for _, entry := range env {
+			if value, ok := strings.CutPrefix(entry, "TMPDIR="); ok {
+				if temp != "" {
+					t.Fatal("more than one temporary directory")
+				}
+				temp = value
+			}
+			if strings.HasPrefix(entry, "NO_CLEANUP=") {
+				t.Fatal("inherited opt-out of cleanup")
+			}
+		}
+		if path != artifact || !strings.Contains(strings.Join(env, "\n"), "APPIMAGE_EXTRACT_AND_RUN=1") {
+			t.Fatal("the exact artifact must run in extract-and-run mode")
+		}
+		if info, err := os.Lstat(temp); err != nil || !info.IsDir() || info.Mode().Perm() != 0o700 {
+			t.Fatal("missing private temporary directory", err)
+		}
+		for _, previous := range roots {
+			if temp == previous {
+				t.Fatal("reused an earlier extraction path")
+			}
+		}
+		roots = append(roots, temp)
+		if err := os.Mkdir(filepath.Join(temp, "appimage_extracted_fixture"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if len(roots) == 1 {
+			return nil, fmt.Errorf("simulated startup failure")
+		}
+		return starter(ctx, path, args, env)
+	}
+	options := ElectronSessionOptions{
+		ArtifactPath: artifact, Launch: sessionLaunchOptions(), Renderer: RendererExpectation{URLPrefix: "http://127.0.0.1:4400"},
+		StartProcess: start, Environment: map[string]string{"NO_CLEANUP": "1", "TMPDIR": filepath.Dir(artifact)},
+	}
+	cleaned := func(count int) {
+		t.Helper()
+		if len(roots) != count {
+			t.Fatalf("got %d temporary directories, want %d", len(roots), count)
+		}
+		for _, dir := range roots {
+			if _, err := os.Lstat(dir); !os.IsNotExist(err) {
+				t.Fatalf("extraction survived exit: %s", dir)
+			}
+		}
+		if _, err := os.Stat(artifact); err != nil {
+			t.Fatal("removed a caller-owned path", err)
+		}
+	}
+	ctx := t.Context()
+	if _, err := StartElectronSession(ctx, options); err == nil {
+		t.Fatal("expected simulated startup failure")
+	}
+	cleaned(1)
+	first, err := StartElectronSession(ctx, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close(context.Background())
+	if err := first.RequestExit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.WaitForExit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	cleaned(2)
+	next, err := first.Restart(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := next.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	cleaned(3)
+}
+
 func TestElectronRestartPreservesProfileAndTransfersCleanup(t *testing.T) {
 	artifact := fakeElectronArtifact(t)
 	session, err := StartElectronSession(context.Background(), ElectronSessionOptions{

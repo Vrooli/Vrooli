@@ -26,9 +26,8 @@ import (
 
 const DefaultScenarioBASFlowPath = "bas/cases/mobile/conformance-flow.json"
 
-// HTTPBASClient submits the existing scenario BAS flow unchanged through the
-// WorkflowsService adhoc RPC. BAS receives the already-running WebView target
-// and owns only compilation/execution of web-content steps.
+// HTTPBASClient runs the scenario's existing workflow in Device Control.
+// The opaque attachment resolves under the original Android lease.
 type HTTPBASClient struct {
 	BaseURL  string
 	FlowRoot string
@@ -148,6 +147,9 @@ func (c HTTPBASClient) Execute(ctx context.Context, request BASRequest) (BASResu
 	if strings.TrimSpace(c.BaseURL) == "" {
 		return BASResult{}, fmt.Errorf("BAS URL is not configured")
 	}
+	if strings.TrimSpace(request.AttachmentID) == "" || strings.TrimSpace(request.RendererID) == "" || strings.TrimSpace(request.IsolationLeaseID) == "" {
+		return BASResult{}, errors.New("Android WebView requires a leased attachment and renderer identity")
+	}
 	if strings.TrimSpace(request.RendererURL) == "" {
 		return BASResult{}, fmt.Errorf("Android WebView renderer URL is not configured")
 	}
@@ -170,10 +172,20 @@ func (c HTTPBASClient) Execute(ctx context.Context, request BASRequest) (BASResu
 		WaitForCompletion: true,
 		Metadata:          &basexecution.ExecutionMetadata{Name: request.StepID, Description: "scenario-to-android Android WebView conformance"},
 		Parameters:        androidWebViewExecutionParameters(projectRoot),
-		Options:           &basexecution.ExecuteWorkflowOptions{AppTarget: &basexecution.AppTarget{TargetKind: "android-webview", TargetId: request.TargetID, CdpEndpoint: request.CDPEndpoint, RendererId: request.RendererID, RendererUrl: request.RendererURL, ScenarioName: request.Scenario, ArtifactDigest: request.Artifact.Checksum, ContextId: request.RunID, CdpTransport: "loopback-authenticated"}, ValidationContext: &basexecution.ValidationContext{ContextId: request.RunID, ScenarioName: request.Scenario, ArtifactDigest: request.Artifact.Checksum, TargetId: request.TargetID, WorkflowId: request.RunID, IsolationLeaseId: request.IsolationLeaseID}},
+		Options: &basexecution.ExecuteWorkflowOptions{AppTarget: &basexecution.AppTarget{
+			TargetKind: "android-webview", TargetId: request.AttachmentID,
+			RendererId: request.RendererID, RendererUrl: request.RendererURL,
+			ScenarioName: request.Scenario, ArtifactDigest: request.Artifact.Checksum,
+			ContextId: request.RunID, CdpTransport: "loopback-authenticated",
+		}, ValidationContext: &basexecution.ValidationContext{
+			ContextId: request.RunID, ScenarioName: request.Scenario,
+			ArtifactDigest: request.Artifact.Checksum, TargetId: request.AttachmentID,
+			WorkflowId: request.RunID, IsolationLeaseId: request.IsolationLeaseID,
+		},
+		},
 	}))
 	if err != nil {
-		return BASResult{}, fmt.Errorf("execute BAS Android WebView flow: %w", err)
+		return BASResult{}, fmt.Errorf("execute Android WebView flow: %w", err)
 	}
 	executionID := strings.TrimSpace(response.Msg.GetExecutionId())
 	executions := basconnect.NewExecutionsServiceClient(httpClient, baseURL)
@@ -182,7 +194,7 @@ func (c HTTPBASClient) Execute(ctx context.Context, request BASRequest) (BASResu
 			timeline, timelineErr := executions.GetExecutionTimeline(ctx, connect.NewRequest(&basapi.GetExecutionTimelineRequest{ExecutionId: executionID}))
 			if timelineErr == nil {
 				if nodes := closedWebViewFailureNodes(timeline.Msg); len(nodes) > 0 {
-					return BASResult{ExecutionID: executionID}, &transientWebViewClosureError{ExecutionID: executionID, NodeIDs: nodes}
+					return BASResult{ExecutionID: executionID}, &webViewClosureError{ExecutionID: executionID, NodeIDs: nodes}
 				}
 			}
 		}
@@ -239,14 +251,14 @@ func androidWebViewExecutionParameters(projectRoot string) *basexecution.Executi
 	}
 }
 
-// transientWebViewClosureError preserves the failed BAS execution identity
+// webViewClosureError preserves the failed BAS execution identity
 // while exposing only failed node IDs, not page content or raw browser errors.
-type transientWebViewClosureError struct {
+type webViewClosureError struct {
 	ExecutionID string
 	NodeIDs     []string
 }
 
-func (e *transientWebViewClosureError) Error() string {
+func (e *webViewClosureError) Error() string {
 	return fmt.Sprintf("BAS execution %q lost its WebView context during node(s) %s", e.ExecutionID, strings.Join(e.NodeIDs, ", "))
 }
 
@@ -265,11 +277,6 @@ func closedWebViewFailureNodes(timeline *bastimeline.ExecutionTimeline) []string
 		}
 	}
 	return nodes
-}
-
-func isTransientBASExecutionError(err error) bool {
-	var closure *transientWebViewClosureError
-	return errors.As(err, &closure)
 }
 
 func basRuntimeSummaryEvidence(executionID string, flow *basworkflows.WorkflowDefinitionV2, timeline *bastimeline.ExecutionTimeline) (deliveryramp.EvidenceReference, error) {

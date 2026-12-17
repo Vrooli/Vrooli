@@ -25,12 +25,14 @@ CREATE INDEX IF NOT EXISTS idx_pairing_codes_expires_at ON pairing_codes(expires
 CREATE UNIQUE INDEX IF NOT EXISTS idx_pairing_codes_correlation
   ON pairing_codes(correlation_id) WHERE correlation_id <> '';
 
--- A durable saga record is written before a correlated redemption can create a
--- Registry Node. It contains only public key/facts and enables restart-safe
--- reconciliation of the otherwise cross-domain Registry/credential/code work.
+-- A durable saga record is written before any enrollment (code redeem or
+-- request approval) can create a Registry Node. It contains only public
+-- key/facts and enables restart-safe reconciliation of the otherwise
+-- cross-domain Registry/credential/code/request work.
 CREATE TABLE IF NOT EXISTS pairing_enrollment_sagas (
   correlation_id TEXT PRIMARY KEY,
-  code_id TEXT NOT NULL,
+  code_id TEXT NOT NULL DEFAULT '',
+  request_id TEXT NOT NULL DEFAULT '',
   public_key TEXT NOT NULL,
   facts TEXT NOT NULL DEFAULT '{}',
   state TEXT NOT NULL DEFAULT 'prepared',
@@ -79,7 +81,8 @@ CREATE TABLE IF NOT EXISTS pairing_requests (
   status       TEXT NOT NULL DEFAULT 'pending',
   node_id      TEXT NOT NULL DEFAULT '',
   created_at   TEXT NOT NULL,
-  decided_at   TEXT NOT NULL DEFAULT ''
+  decided_at   TEXT NOT NULL DEFAULT '',
+  claimed_at   TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_pairing_requests_status ON pairing_requests(status, created_at DESC);

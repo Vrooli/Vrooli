@@ -97,6 +97,15 @@
     }
   },
   "dependencies": {
+    "scenarios": {
+      "device-control": {
+        "enabled": true,
+        "required": false,
+        "startup_policy": "try_start",
+        "description": "Validates generated artifacts in an existing managed browser session with an Agent Manager grant.",
+        "degraded_behavior": "Generating and downloading extensions remains available. Session validation reports that the browser is unavailable."
+      }
+    },
     "resources": {
       "postgres": {
         "enabled": true,

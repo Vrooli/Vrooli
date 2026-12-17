@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/encoding/protowire"
@@ -625,4 +625,17 @@ func fixturePairingCode(t *testing.T, client tls.Certificate, server *x509.Certi
 	}
 	t.Fatal("could not construct a valid fixture pairing code")
 	return ""
+}
+
+func TestRemoteVolumeReadExitsOnPeerDisconnect(t *testing.T) {
+	left, right := net.Pipe()
+	defer left.Close()
+	defer right.Close()
+	done := make(chan struct{})
+	close(done)
+	client := &wireClient{conn: left, readerDone: done, volumeChanged: make(chan struct{})}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	_, err := client.ReadRemoteVolumeState(ctx)
+	require.ErrorContains(t, err, "disconnected")
 }

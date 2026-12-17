@@ -18,11 +18,11 @@ import (
 	"testing"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/androidtvremote"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidtvremote"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 
 	"github.com/stretchr/testify/require"
 )
@@ -83,6 +83,11 @@ func (d *blockedRemoteDiscovery) DiscoverMDNS(context.Context) ([]androidtvremot
 }
 
 func TestPinnedRemoteDirectActuationUsesCurrentLeasedEndpoint(t *testing.T) {
+	t.Run("release", func(t *testing.T) { checkPinnedRemoteLease(t, false) })
+	t.Run("unpaired", func(t *testing.T) { checkPinnedRemoteLease(t, true) })
+}
+
+func checkPinnedRemoteLease(t *testing.T, removePairing bool) {
 	const serial = "02:11:22:33:44:55"
 	const deviceID = "android-tv:" + serial
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
@@ -181,15 +186,15 @@ func TestPinnedRemoteDirectActuationUsesCurrentLeasedEndpoint(t *testing.T) {
 				received <- payload
 			}
 		}
-		for range 1 {
+		for range 2 {
 			size, err := binary.ReadUvarint(reader)
 			if err != nil || size == 0 || size > 256 {
-				serverDone <- fmt.Errorf("expected second command on the leased connection, got length %d: %v", size, err)
+				serverDone <- fmt.Errorf("expected another command on the leased connection, got length %d: %v", size, err)
 				return
 			}
 			payload := make([]byte, size)
 			if _, err := io.ReadFull(reader, payload); err != nil || payload[0] != 0x52 {
-				serverDone <- fmt.Errorf("expected second remote key command: %v", err)
+				serverDone <- fmt.Errorf("expected remote key command: %v", err)
 				return
 			}
 			received <- payload
@@ -211,6 +216,29 @@ func TestPinnedRemoteDirectActuationUsesCurrentLeasedEndpoint(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, lease.ID, second.LeaseID)
 	require.Equal(t, []byte{0x52, 0x04, 0x08, 0x14, 0x10, 0x03}, <-received)
+	// Reviewed replay and live input must share one peer, one credential and
+	// one connection. This listener deliberately accepts no second client.
+	result, err := svc.RunWithLease(ctx, Flow{Transport: "mdns", Steps: []Step{{
+		ID: "replay", Kind: "key", Target: "KEYCODE_DPAD_UP", TimeoutMS: 1000,
+	}}}, deviceID, "fixture", lease.LeaseToken)
+	require.NoError(t, err)
+	require.Equal(t, "passed", result.Disposition, "%+v", result.Chapters)
+	require.Equal(t, lease.ID, result.Binding.LeaseID)
+	require.Equal(t, []byte{0x52, 0x04, 0x08, 0x13, 0x10, 0x03}, <-received)
+	// No fourth command, second connection or consumed receipt for a preview.
+	preview, err := svc.RunWithLease(ctx, Flow{Transport: "mdns", SuppressActuation: true, Steps: []Step{{
+		ID: "preview", Kind: "media-pause", TimeoutMS: 1000,
+	}}}, deviceID, "fixture", lease.LeaseToken)
+	require.NoError(t, err)
+	require.Equal(t, "passed", preview.Disposition)
+	require.Contains(t, preview.Chapters[0].Message, "suppressed")
+	if removePairing {
+		store.certificate = nil
+		_, err := svc.ActuateDevice(ctx, deviceID, "fixture", lease.LeaseToken, request)
+		require.ErrorContains(t, err, "not paired")
+		require.NoError(t, <-serverDone, "an unusable pairing must close the old connection before lease expiry")
+		return
+	}
 	require.Zero(t, discovery.calls, "the current leased route already supplied the pinned peer endpoint")
 	_, err = svc.ReleaseContext(context.Background(), lease.ID)
 	require.NoError(t, err)

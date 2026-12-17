@@ -309,7 +309,7 @@ describe("ValidationWorkspace", () => {
     );
     expect(screen.getByText("file:///tmp/desktop.webm")).toBeInTheDocument();
     expect(screen.getByText(/Desktop runtime: present/)).toBeInTheDocument();
-    expect(screen.getByText(/BAS workflow: not reported/)).toBeInTheDocument();
+    expect(screen.getByText(/Browser workflow: not reported/)).toBeInTheDocument();
     expect(screen.getByText("redacted")).toBeInTheDocument();
     expect(calls.some((call) => call.url.endsWith("/wait"))).toBe(true);
   });
@@ -353,7 +353,7 @@ describe("ValidationWorkspace", () => {
                 source_path: "bas/cases/login.json",
                 execution_mode: "observer",
                 required: false,
-                category: "existing-bas-case",
+                category: "existing-browser-case",
                 requirements: ["auth"],
                 estimated_duration_seconds: 12,
                 safety: { mutating: false },
@@ -374,7 +374,7 @@ describe("ValidationWorkspace", () => {
     await user.click(screen.getByTestId(selectors.validation.discoverCatalog));
     await screen.findByText("Login existing case");
     expect(
-      screen.getByRole("heading", { name: "existing-bas-case" }),
+      screen.getByRole("heading", { name: "existing-browser-case" }),
     ).toBeInTheDocument();
     expect(screen.getByText("observer · ~12s")).toBeInTheDocument();
     expect(

@@ -68,7 +68,7 @@
     },
     {
       "criticality": "P0",
-      "description": "Implement the spine `Driver` seam by delegating native shell operations to device-control verbs — selecting the `ios-simctl`, `ios-xcuitest`, or `ios-mirror` strategy by what the cell must prove — and web-content steps to a browser-automation-studio flow, interleaved on a single chaptered timeline. The ramp implements no device driving of its own and holds a device-control lease for the duration of a run.",
+      "description": "Implement the spine `Driver` seam by delegating native shell operations to device-control verbs — selecting the `ios-simctl`, `ios-xcuitest`, or `ios-mirror` strategy by what the cell must prove — and web-content steps to a device-control flow, interleaved on a single chaptered timeline. The ramp implements no device driving of its own and holds a device-control lease for the duration of a run.",
       "id": "S2I-P0-005",
       "prd_ref": "OT-P0-005",
       "status": "complete",

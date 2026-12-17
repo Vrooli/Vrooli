@@ -20,13 +20,13 @@ an already retained failed pipeline. See the PT2 owner evidence linked from
 Added traceable EARS requirements for provider-owned desktop journeys,
 journey-kind provenance, same-run capture ownership, observed isolation counts,
 probe app identity, independent manifest gates, and private bundled runtime
-targeting. Added Web Console requirements for BAS session preconditions,
+targeting. Added Web Console requirements for browser session preconditions,
 display-mode restoration, and explicit instance-relative seeding. Both
 requirements registries validate successfully.
 
 The canonical evidence contract now keeps the capability matrix pending until
 phase-16 certification supplies run IDs and defines the bounded claim of a
-passing desktop BAS cell. The delivered CLI path is now the documented
+passing desktop browser cell. The delivered CLI path is now the documented
 operator path for pipeline wait, evidence manifest lookup, and validation
 matrix create/start/wait/show; manual UI/CLI retention is no longer required
 as a workaround. Historical provider and native runtime limitations remain
@@ -202,8 +202,8 @@ or quality floor was weakened to hide those findings.
 | 2026-08-17 | Codex | Reduced the desktop lint surface without changing behavior: removed an unused journey-test field, replaced an unnecessary command wrapper with `exec.CommandContext`, and used the canonical workflow-artifact conversion. | Archived |
 | 2026-08-17 | Codex | Non-regression cleanup: `ElectronSession.Target()` now uses `proto.Clone` instead of shallow-copying a protobuf message with mutex state. | Archived |
 | 2026-08-09 | Codex | Produced fresh canonical Linux Electron evidence for both `scenario-to-desktop` and `secrets-manager`: pipelines `4d992263-9aee-63b1-42a6-56bb4e8d97ab` and `dbcbe219-cf34-3f6a-1506-d08c70a0d3f0` passed protocol smoke and desktop journeys, with persisted H.264 captures `28e189cd-4d3b-4191-93cd-e0bee23fc1b8` and `470e2b2c-eb82-4285-826d-7b63c87afda6`. | Archived |
-| 2026-08-09 | Codex | Produced the primary mutating Electron video deliverable from fresh pipeline `9b0aaa42-7067-d9e3-8a6c-8f1c8935056e`: BAS leased-desktop evidence passed 1/1 through authenticated loopback CDP, the visible result reported `leased writes: 3`, and persisted capture `048f1780-3eec-4548-a46b-61468664800d` is a 44.2-second H.264 MP4. | Archived |
-| 2026-08-09 | Codex | Captured and reviewed a real Secrets Manager Electron AppImage video through the live-desktop recorder and BAS dashboard case: 30-second H.264 MP4, 1920x1080, persisted capture `7fef7af1-216b-415d-a17c-e97aee34a95d`, passed Workflow Health run `a7311bcb-4358-4858-beeb-4f3f2b5bf186`, and zero primary-storage requests/writes. | Archived |
+| 2026-08-09 | Codex | Produced the primary mutating Electron video deliverable from fresh pipeline `9b0aaa42-7067-d9e3-8a6c-8f1c8935056e`: browser workflow leased-desktop evidence passed 1/1 through authenticated loopback CDP, the visible result reported `leased writes: 3`, and persisted capture `048f1780-3eec-4548-a46b-61468664800d` is a 44.2-second H.264 MP4. | Archived |
+| 2026-08-09 | Codex | Captured and reviewed a real Secrets Manager Electron AppImage video through the live-desktop recorder and browser workflow dashboard case: 30-second H.264 MP4, 1920x1080, persisted capture `7fef7af1-216b-415d-a17c-e97aee34a95d`, passed Workflow Health run `a7311bcb-4358-4858-beeb-4f3f2b5bf186`, and zero primary-storage requests/writes. | Archived |
 
 ## Current State
 

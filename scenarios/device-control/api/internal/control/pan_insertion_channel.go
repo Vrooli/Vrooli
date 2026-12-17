@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"device-control/internal/sessions"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"

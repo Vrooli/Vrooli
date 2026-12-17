@@ -161,7 +161,7 @@ use the highest failed work-ladder gate. Take one attributable repair per cycle.
 
 This skill's cycle does not edit other scenarios or shared packages. Shared
 matrix policy stays in `delivery-ramp-go`; host remediation stays in `internal/`;
-BAS owns semantic execution, Test Genie owns test runs/storage leases, Bridge owns
+Device Control owns semantic execution, Test Genie owns test runs/storage leases, Bridge owns
 remote transport, and Deployment Manager owns release approval.
 
 Learning routes are selected before interpreting a trend: missing or legacy

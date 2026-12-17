@@ -5,19 +5,12 @@ import (
 	"strings"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 const agentSemanticSnapshotMaxAge = 500 * time.Millisecond
 
 type semanticSnapshotContextKey struct{}
-
-// semanticSnapshotTargetResolver is an optional adapter seam for resolving a
-// target from an already observed accessibility snapshot without taking a
-// second screenshot or hierarchy dump.
-type semanticSnapshotTargetResolver interface {
-	ResolveSemanticSnapshot(context.Context, string, strategy.SemanticSnapshot) ([4]int, error)
-}
 
 type freshSemanticObserver interface {
 	ObserveSemanticsFresh(context.Context) (strategy.SemanticSnapshot, error)

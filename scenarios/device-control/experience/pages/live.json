@@ -1,0 +1,122 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "live",
+    "title": "Live",
+    "routes": [
+      "/live",
+      "/devices/:deviceId"
+    ],
+    "purpose": "Choose a connected target, watch the surface and understand who controls it before sending input.",
+    "prd_refs": [
+      "OT-P0-004",
+      "OT-P0-012",
+      "OT-P0-009",
+      "OT-P1-008"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Put current control status and release within reach of the screen."
+    },
+    {
+      "statement": "Offer only the inputs declared by the active adapter. Preserve useful remote controls on devices that cannot produce a frame."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Connected devices and active controllers on the current host.",
+      "setup": {
+        "route": "/live"
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "live",
+      "name": "Live",
+      "description": "The Live destination displays a connected list, access guidance or its current loading or recovery state.",
+      "role": "generic"
+    },
+    {
+      "id": "session",
+      "name": "Device session",
+      "description": "Selecting a live target opens its own addressable session.",
+      "role": "generic"
+    },
+    {
+      "id": "control",
+      "name": "Control",
+      "description": "The control action names the next available transition.",
+      "role": "button"
+    },
+    {
+      "id": "record",
+      "name": "Record",
+      "description": "Recording starts only after the operator reviews the capture choices.",
+      "role": "button"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "live": {
+        "testid": "page-live"
+      },
+      "session": {
+        "testid": "page-device-detail"
+      },
+      "control": {
+        "testid": "control-toggle"
+      },
+      "record": {
+        "testid": "record-toggle"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "live-visible",
+      "type": "element-present",
+      "statement": "The Live destination displays a connected list, access guidance or its current loading or recovery state.",
+      "elements": [
+        "live"
+      ],
+      "states": [
+        "default"
+      ],
+      "tier": "machine",
+      "rationale": "Opening Live must not select or control an arbitrary target."
+    },
+    {
+      "id": "real-session",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Follow a target from Live. Reconnect an offline managed profile from Devices. On a screen-capable target, take control only with a current frame, interact, hide the tab, then return. Verify viewing resumes without taking control.",
+      "rationale": "A disconnected frame and a stale lease must never turn a pointer into unintended input."
+    },
+    {
+      "id": "review-before-edit",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "In a disposable browser, record a local click, stop and play the action map. Observe the local fixture receives no new clicks. Only after choosing Create program draft may the editor open.",
+      "rationale": "Watching an action should be distinct from executing it."
+    },
+    {
+      "id": "hardware-boundary",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Connect a supported gamepad. Verify test input stays local until opted in, then disconnect it while sending to a test target. Inspect the neutral reset and the bounded lifetime of the last state.",
+      "rationale": "A stuck control would continue acting after the operator lets go."
+    },
+    {
+      "id": "guest-ownership",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "On a temporary guest, review an incoming agent request. Check that a different run cannot receive a previously reviewed approval. Take control back, release it, then confirm ending the guest erases only this temporary device.",
+      "rationale": "Stopping control, granting another run access and deleting a temporary device are independent decisions."
+    }
+  ]
+}

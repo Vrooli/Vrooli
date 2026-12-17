@@ -7,10 +7,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	"device-control/internal/execution"
 	"github.com/stretchr/testify/require"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/execution"
 )
 
 type desktopFlowFixture struct {

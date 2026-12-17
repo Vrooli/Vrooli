@@ -208,7 +208,7 @@ func (bm *BuildManager) VerifyBrowserExtensionArtifact(buildID, expectedDigest s
 	permissionProbe := ""
 	if len(probeFiles) != 0 {
 		if len(probeFiles) != 2 {
-			return BrowserExtensionArtifactMetadata{}, errors.New("release artifact has an incomplete BAS permission-report contract")
+			return BrowserExtensionArtifactMetadata{}, errors.New("release artifact has an incomplete Device Control permission-report contract")
 		}
 		for path, expected := range map[string][]byte{
 			browserPermissionProbePath:          []byte(browserPermissionProbeHTML),
@@ -216,12 +216,12 @@ func (bm *BuildManager) VerifyBrowserExtensionArtifact(buildID, expectedDigest s
 		} {
 			reader, openErr := probeFiles[path].Open()
 			if openErr != nil {
-				return BrowserExtensionArtifactMetadata{}, errors.New("release artifact BAS permission-report contract cannot be read")
+				return BrowserExtensionArtifactMetadata{}, errors.New("release artifact Device Control permission-report contract cannot be read")
 			}
 			content, readErr := io.ReadAll(io.LimitReader(reader, int64(len(expected))+1))
 			closeErr := reader.Close()
 			if readErr != nil || closeErr != nil || !bytes.Equal(content, expected) {
-				return BrowserExtensionArtifactMetadata{}, errors.New("release artifact BAS permission-report contract does not match the supported owner source")
+				return BrowserExtensionArtifactMetadata{}, errors.New("release artifact Device Control permission-report contract does not match the supported owner source")
 			}
 		}
 		permissionProbe = "chrome.permissions.getAll.v1"

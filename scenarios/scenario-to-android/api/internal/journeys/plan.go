@@ -1,6 +1,6 @@
 // Package conformance declares the generated-app Android behavior contract.
 // It contains no device implementation: native steps name device-control
-// verbs and web steps name Browser Automation Studio flows.
+// verbs and web steps reference browser workflows executed by Device Control.
 package journeys
 
 import (

@@ -17,6 +17,7 @@ import (
 
 	"github.com/vrooli/api-core/discovery"
 	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
+	"scenario-to-desktop-api/artifactcustody"
 	"scenario-to-desktop-api/captures"
 	"scenario-to-desktop-api/procmetrics"
 	"scenario-to-desktop-api/screenrecording"
@@ -157,13 +158,21 @@ func (s *DefaultService) performSmokeTestWithJourney(ctx context.Context, smokeT
 	}
 	defer s.cancelManager.Clear(smokeTestID)
 	defer s.recoverFromPanic(smokeTestID)
-	jobRoot := smokeUserDataDirPath(smokeTestID, "", nil)
-	defer func() {
-		if err := os.RemoveAll(jobRoot); err != nil {
+	jobRoot, err := createJobRoot(smokeTestID)
+	if err != nil {
+		s.recordTypedFailure(smokeTestID, NewExecutionError("reserve smoke job directory", err, nil))
+		return
+	}
+	cleanupJob := sync.OnceValue(func() error {
+		err := os.RemoveAll(jobRoot)
+		if err != nil {
 			s.recordTypedFailure(smokeTestID, NewExecutionError("user-data cleanup failed", err, nil))
 		}
-	}()
-	if err := os.MkdirAll(jobRoot, 0o700); err != nil {
+		return err
+	})
+	defer cleanupJob()
+	status, _ := s.store.Get(smokeTestID)
+	if err := prepareProfileHomes(smokeTestID, status); err != nil {
 		s.recordTypedFailure(smokeTestID, NewExecutionError("create smoke job directory", err, nil))
 		return
 	}
@@ -215,9 +224,6 @@ func (s *DefaultService) performSmokeTestWithJourney(ctx context.Context, smokeT
 	}
 
 	recordingErr := s.finalizeRecording(ctx, smokeTestID, rec.captureID)
-	if journey != nil {
-		s.reportJourneyEvidence(ctx, smokeTestID, platform, journey)
-	}
 	manifestErr := s.writeEvidenceManifest(ctx, smokeTestID, artifactPath, platform, journey)
 
 	// Process results
@@ -238,8 +244,7 @@ func (s *DefaultService) performSmokeTestWithJourney(ctx context.Context, smokeT
 	if rec.cleanup != nil {
 		rec.cleanup()
 	}
-	if err := os.RemoveAll(jobRoot); err != nil {
-		s.recordTypedFailure(smokeTestID, NewExecutionError("job cleanup failed", err, nil))
+	if cleanupJob() != nil {
 		return
 	}
 	s.processResults(smokeTestID, scenarioName, platform, artifactPath, displayCommand, execResult, execErr)
@@ -494,7 +499,8 @@ func (s *DefaultService) resolveCommand(smokeTestID, platform, artifactPath stri
 func (s *DefaultService) executeSmokeTest(ctx context.Context, smokeTestID, artifactPath, cmd string, args []string, displayCommand, displayID string, displayWidth, displayHeight int) (*ExecutionResult, error) {
 	smokeTimeout := s.config.Timeout()
 	smokeTimeoutMS := s.config.TimeoutMS()
-	if status, ok := s.store.Get(smokeTestID); ok {
+	status, ok := s.store.Get(smokeTestID)
+	if ok {
 		smokeTimeout = s.config.TimeoutForDeploymentMode(status.DeploymentMode)
 		smokeTimeoutMS = s.config.TimeoutMSForDeploymentMode(status.DeploymentMode)
 		args = append(args, "--user-data-dir="+smokeUserDataDirPath(smokeTestID, "protocol", status))
@@ -502,7 +508,7 @@ func (s *DefaultService) executeSmokeTest(ctx context.Context, smokeTestID, arti
 	// Build environment
 	uploadURL := telemetryIngestURL(s.port)
 	profile := profileDirPath(smokeTestID, "protocol")
-	if status, ok := s.store.Get(smokeTestID); ok && status.Measured {
+	if ok && status.Measured {
 		profile = measuredProfileDirPath(smokeTestID)
 	}
 	env := []string{
@@ -514,13 +520,9 @@ func (s *DefaultService) executeSmokeTest(ctx context.Context, smokeTestID, arti
 		fmt.Sprintf("S2D_PROFILE_MODE=%s", configuredProfileMode()),
 		fmt.Sprintf("S2D_PROFILE_DIR=%s", profile),
 	}
-	if runtime.GOOS == "linux" {
-		env = append(env, "TMPDIR="+smokeUserDataDirPath(smokeTestID, "", nil))
-	}
-	if status, ok := s.store.Get(smokeTestID); ok {
+	env = appendProfileEnvironment(env, smokeTestID, "protocol", status)
+	if ok {
 		env = appendMeasuredLaunchEnvironment(env, status)
-	}
-	if status, ok := s.store.Get(smokeTestID); ok {
 		env = append(env, s.validationRendererEnvForStatus(ctx, status)...)
 	}
 
@@ -588,7 +590,8 @@ func (s *DefaultService) executeDemoLaunch(ctx context.Context, smokeTestID, sce
 
 	// Strip --smoke-test from args so the app launches in normal mode
 	args = StripSmokeTestFlag(args)
-	if status, ok := s.store.Get(smokeTestID); ok {
+	status, ok := s.store.Get(smokeTestID)
+	if ok {
 		args = append(args, "--user-data-dir="+smokeUserDataDirPath(smokeTestID, "demo", status))
 	}
 	releaseFile := filepath.Join(os.TempDir(), "scenario-to-desktop", "demo-release-"+smokeTestID)
@@ -596,7 +599,7 @@ func (s *DefaultService) executeDemoLaunch(ctx context.Context, smokeTestID, sce
 	_ = os.MkdirAll(filepath.Dir(releaseFile), 0o700)
 	measured := false
 	profile := profileDirPath(smokeTestID, "demo")
-	if status, ok := s.store.Get(smokeTestID); ok && status.Measured {
+	if ok && status.Measured {
 		measured = true
 		profile = measuredProfileDirPath(smokeTestID)
 	}
@@ -613,14 +616,12 @@ func (s *DefaultService) executeDemoLaunch(ctx context.Context, smokeTestID, sce
 		fmt.Sprintf("SMOKE_TEST_DEMO_RELEASE_FILE=%s", releaseFile),
 	}
 	args, env = captureDisplay(args, env, rec.displayID)
-	if runtime.GOOS == "linux" {
-		env = append(env, "TMPDIR="+smokeUserDataDirPath(smokeTestID, "", nil))
-	}
-	if status, ok := s.store.Get(smokeTestID); ok {
+	env = appendProfileEnvironment(env, smokeTestID, "demo", status)
+	if ok {
 		env = appendMeasuredLaunchEnvironment(env, status)
 		env = append(env, s.validationRendererEnvForStatus(ctx, status)...)
 	}
-	if status, ok := s.store.Get(smokeTestID); ok && status.Measured && status.Condition == "cold" {
+	if ok && status.Measured && status.Condition == "cold" {
 		residency, evictErr := evictAndMeasureArtifactPageCache(artifactPath)
 		if evictErr != nil {
 			s.store.Update(smokeTestID, func(status *Status) { status.Error = fmt.Sprintf("cold page-cache eviction unavailable: %v", evictErr) })
@@ -788,10 +789,12 @@ func (s *DefaultService) attachProviderJourney(ctx context.Context, journey *del
 	if !filepath.IsAbs(workflowPath) {
 		workflowPath = filepath.Join(s.providerScenarioRoot, scenarioName, workflowPath)
 	}
-	digest := ""
-	if data, err := os.ReadFile(artifactPath); err == nil {
-		hash := sha256.Sum256(data)
-		digest = "sha256:" + hex.EncodeToString(hash[:])
+	digest, err := artifactcustody.FileDigest(artifactPath)
+	if err != nil {
+		journey.WorkflowRequired = true
+		journey.Disposition = deliveryramp.DispositionFailed
+		journey.DegradedReason = "could not identify the packaged artifact"
+		return
 	}
 	profileID := strings.TrimSpace(os.Getenv("S2D_JOURNEY_PROFILE"))
 	if profileID == "" && journey != nil {
@@ -933,55 +936,39 @@ func appendWorkflowChapter(journey *deliveryramp.JourneyResult, reference *deliv
 	journey.CompletedAt = end
 }
 
-// reportJourneyEvidence is deliberately called after finalizeRecording. A
-// verdict is not useful if it references the journey but omits the recording
-// that a reviewer must inspect. Reporting remains non-fatal to the local
-// smoke-test result, but its failure is recorded explicitly in status.
-func (s *DefaultService) reportJourneyEvidence(ctx context.Context, smokeTestID, platform string, journey *deliveryramp.JourneyResult) {
-	if s.evidenceReporter == nil || journey == nil {
-		return
-	}
+// reportJourneyEvidence runs only after local validation and durable capture.
+// Local checks can finish offline. A release requires a confirmed report.
+func (s *DefaultService) reportJourneyEvidence(ctx context.Context, smokeTestID, scenarioName, platform string, journey *deliveryramp.JourneyResult, artifactDigest string, items []captures.Capture) bool {
 	profileID := strings.TrimSpace(os.Getenv("DEPLOYMENT_MANAGER_PROFILE_ID"))
 	gitCommit := strings.TrimSpace(os.Getenv("VROOLI_GIT_COMMIT"))
-	if profileID == "" || gitCommit == "" || s.captures == nil {
-		return
+	if s.evidenceReporter == nil || profileID == "" || gitCommit == "" {
+		return false
 	}
-	status, ok := s.store.Get(smokeTestID)
-	if !ok || strings.TrimSpace(status.JourneyCaptureID) == "" {
-		return
-	}
-	items, err := s.captures.Store().List(status.ScenarioName)
-	if err != nil {
-		s.recordEvidenceReportFailure(smokeTestID, fmt.Errorf("list captures for evidence report: %w", err))
-		return
+	if expected := strings.TrimSpace(os.Getenv("VROOLI_ARTIFACT_DIGEST")); expected != "" && expected != artifactDigest {
+		s.recordEvidenceReportFailure(smokeTestID, fmt.Errorf("built artifact does not match the expected digest"))
+		return false
 	}
 	producerBaseURL, _ := discovery.ResolveScenarioURLDefault(ctx, "scenario-to-desktop")
-	artifactDigest := strings.TrimSpace(os.Getenv("VROOLI_ARTIFACT_DIGEST"))
-	if artifactDigest == "" && journey.WorkflowReference != nil {
-		artifactDigest = strings.TrimSpace(journey.WorkflowReference.ArtifactDigest)
-	}
-	if artifactDigest == "" && journey.ProviderObservation != nil {
-		artifactDigest = strings.TrimSpace(journey.ProviderObservation.ArtifactDigest)
-	}
 	reportErr := s.evidenceReporter.ReportJourney(ctx, EvidenceReportInput{
 		ProfileID: profileID, GitCommit: gitCommit, ArtifactDigest: artifactDigest,
 		CandidateID:           strings.TrimSpace(os.Getenv("DEPLOYMENT_MANAGER_CANDIDATE_ID")),
 		DestinationRevisionID: strings.TrimSpace(os.Getenv("DEPLOYMENT_MANAGER_DESTINATION_REVISION_ID")),
 		Channel:               strings.TrimSpace(os.Getenv("DEPLOYMENT_MANAGER_CHANNEL")), PolicyVersion: 2,
-		ScenarioName: status.ScenarioName,
+		ScenarioName: scenarioName,
 		Platform:     platform, RunID: smokeTestID, Disposition: string(journey.Disposition),
 		Target: &domainv1.EvidenceTarget{Kind: domainv1.EvidenceTarget_KIND_LOCAL}, Captures: items,
 		Journey: journey, ProducerBaseURL: producerBaseURL,
 	})
 	if reportErr != nil {
 		s.recordEvidenceReportFailure(smokeTestID, reportErr)
-		return
+		return false
 	}
 	s.store.Update(smokeTestID, func(status *Status) {
 		status.EvidenceReportDisposition = "reported"
 		status.EvidenceReportError = ""
 		status.Logs = append(status.Logs, "Evidence verdict reported to deployment-manager")
 	})
+	return true
 }
 
 func (s *DefaultService) recordEvidenceReportFailure(smokeTestID string, err error) {
@@ -1008,38 +995,21 @@ func (s *DefaultService) writeEvidenceManifest(ctx context.Context, smokeTestID,
 	if profile == "" {
 		profile = "visual"
 	}
-	governanceReported := status.EvidenceReportDisposition == "reported"
 	journeyCaptureID, recordingCaptureID := status.JourneyCaptureID, ""
 	for _, item := range items {
 		if item.Type == captures.CaptureRecording && item.SourceSession == "smoke-test:"+smokeTestID {
 			recordingCaptureID = item.ID
 		}
 	}
-	visualReadiness := "unavailable"
-	if journey != nil {
-		for _, step := range journey.Steps {
-			if step.Disposition == deliveryramp.StepPassed && step.Geometry != nil && step.Geometry.Width > 0 && step.Geometry.Height > 0 {
-				visualReadiness = "usable"
-				break
-			}
-		}
-	}
-	demoTracePath := status.DemoTracePath
-	if strings.TrimSpace(demoTracePath) != "" {
-		if _, statErr := os.Stat(demoTracePath); statErr != nil {
-			// Launch traces are transient runtime files. Preserve strict trace
-			// validation when the file is present, but do not turn a durable
-			// journey/capture into a false visual-gate failure after cleanup.
-			demoTracePath = ""
-		}
-	}
 	err = s.manifestWriter.WriteManifest(ctx, EvidenceManifestInput{
 		RunID: smokeTestID, ScenarioName: status.ScenarioName, Platform: platform,
 		ArtifactPath: artifactPath, Profile: profile, StartedAt: status.StartedAt,
 		CompletedAt: time.Now().UTC(), Journey: journey, Captures: items,
-		GovernanceReported:      governanceReported,
+		Report: func(digest string, captures []captures.Capture) bool {
+			return s.reportJourneyEvidence(ctx, smokeTestID, status.ScenarioName, platform, journey, digest, captures)
+		},
 		ProtocolTracePath:       status.ProtocolTracePath,
-		DemoTracePath:           demoTracePath,
+		DemoTracePath:           status.DemoTracePath,
 		ProtocolResourceSummary: status.ProtocolResourceSummary,
 		DemoResourceSummary:     status.DemoResourceSummary,
 		DemoProcessTree:         status.DemoProcessTree,
@@ -1047,11 +1017,19 @@ func (s *DefaultService) writeEvidenceManifest(ctx context.Context, smokeTestID,
 		ProtocolProfileDir:      status.ProtocolProfileDir,
 		DemoProfileDir:          status.DemoProfileDir,
 		ProfileMode:             configuredProfileMode(),
-		ProtocolPassed:          status.ProtocolPassed, VisualReadiness: visualReadiness,
-		JourneyCaptureID: journeyCaptureID, RecordingCaptureID: recordingCaptureID,
+		ProtocolPassed:          status.ProtocolPassed,
+		JourneyCaptureID:        journeyCaptureID, RecordingCaptureID: recordingCaptureID,
 		ScreenContentSource:   status.ScreenContentSource,
 		IsolationObservations: status.IsolationObservations,
 	})
+	if failed, ok := err.(*EvidenceGateError); ok {
+		s.store.Update(smokeTestID, func(status *Status) {
+			status.EvidenceReportDisposition = "gate_failed"
+			status.EvidenceReportError = failed.Error()
+			status.Logs = append(status.Logs, "Evidence manifest persisted with a failed requirement. "+failed.Error())
+		})
+		return failed
+	}
 	if err != nil {
 		s.store.Update(smokeTestID, func(status *Status) {
 			status.EvidenceReportDisposition = "manifest_failed"

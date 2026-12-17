@@ -11,8 +11,8 @@ import (
 	"net/http"
 	"time"
 
-	"device-control/internal/control"
-	"device-control/internal/module"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/module"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -60,6 +60,10 @@ var Endpoints = []module.EndpointDescriptor{
 		Reason: module.RESTReasonBrowserSurface,
 		Note:   "An ephemeral binary feed carries bounded JPEG frames and logical Android input dimensions.",
 	}},
+	{ID: "device_target_activity", Path: Path + "/{id}/activity", Method: "GET", Summary: "Watch transient input feedback for the current Android agent turn", Category: "devices", RESTException: &module.RESTException{
+		Reason: module.RESTReasonBrowserSurface,
+		Note:   "The selected device viewer consumes a live NDJSON stream of value-free agent contacts. It has no history.",
+	}},
 	{ID: "device_target_h264_stream", Path: Path + "/{id}/h264-stream", Method: "GET", Summary: "Stream encoded Android pictures without taking control", Category: "devices", RESTException: &module.RESTException{
 		Reason: module.RESTReasonBrowserSurface,
 		Note:   "An ephemeral binary feed carries bounded H.264 pictures with keyframe flags and host receipt times.",
@@ -80,20 +84,14 @@ type emulatorLifecycle interface {
 type RunStatusChecker func(context.Context, control.DeviceTargetRunBinding) (bool, error)
 
 func Module(service *control.Service, verifier authn.TokenVerifier) module.Module {
-	return ModuleWithRunStatus(service, verifier, nil)
+	return ModuleWithRunStatus(service, verifier, nil, NewViewers(service))
 }
 
-func ModuleWithRunStatus(service *control.Service, verifier authn.TokenVerifier, status RunStatusChecker) module.Module {
-	return moduleWithEmulators(service, verifier, control.AndroidEmulators{}, status)
+func ModuleWithRunStatus(service *control.Service, verifier authn.TokenVerifier, status RunStatusChecker, viewers *Viewers) module.Module {
+	return moduleWithEmulators(service, verifier, control.AndroidEmulators{}, status, viewers)
 }
 
-func moduleWithEmulators(service *control.Service, verifier authn.TokenVerifier, emulators emulatorLifecycle, status RunStatusChecker) module.Module {
-	frames := make(chan struct{}, 4)
-	frameHub := workspaceFrameHub{streams: make(map[string]*workspaceFrameCapture)}
-	if service != nil {
-		frameHub.produce = service.WatchDeviceTargetFrames
-		frameHub.produceH264 = service.WatchDeviceTargetH264Pictures
-	}
+func moduleWithEmulators(service *control.Service, verifier authn.TokenVerifier, emulators emulatorLifecycle, status RunStatusChecker, viewers *Viewers) module.Module {
 	return module.Module{Name: "device-workspace", Endpoints: Endpoints, Mount: func(router *mux.Router) {
 		mountHandoff(router, service, verifier)
 		mountHistory(router, service, func(next gatewayHandler) http.Handler {
@@ -187,24 +185,25 @@ func moduleWithEmulators(service *control.Service, verifier authn.TokenVerifier,
 			}
 			writeJSON(w, http.StatusOK, target)
 		})).Methods(http.MethodGet)
-		router.Handle(Path+"/{id}/frame", requireGateway(service, verifier, func(w http.ResponseWriter, r *http.Request, _, id, _ string) {
-			select {
-			case frames <- struct{}{}:
-				defer func() { <-frames }()
-			default:
-				writeError(w, control.ErrDeviceTargetUnavailable)
+		for path, serve := range map[string]func(http.ResponseWriter, *http.Request, string){
+			"frame": viewers.ServeFrame, "frame-stream": viewers.ServeFrames, "h264-stream": viewers.ServeH264,
+		} {
+			router.Handle(Path+"/{id}/"+path, requireGateway(service, verifier, func(w http.ResponseWriter, r *http.Request, _, id, _ string) {
+				serve(w, r, id)
+			})).Methods(http.MethodGet)
+		}
+		router.Handle(Path+"/{id}/activity", requireGateway(service, verifier, func(w http.ResponseWriter, r *http.Request, owner, id, _ string) {
+			if r.URL.RawQuery != "" || r.ContentLength != 0 || len(r.Header.Values(LeaseHeader)) != 0 || len(r.Header.Values(ControlHeader)) != 0 {
+				writeError(w, control.ErrDeviceTargetInput)
 				return
 			}
-			frame, err := service.ObserveDeviceTarget(r.Context(), id)
+			sub, err := service.SubscribeDeviceTargetActivity(r.Context(), id, owner, status)
 			if err != nil {
 				writeError(w, err)
 				return
 			}
-			w.Header().Set("Content-Type", "image/png")
-			_, _ = w.Write(frame.Bytes)
+			sub.ServeHTTP(w, r)
 		})).Methods(http.MethodGet)
-		router.Handle(Path+"/{id}/frame-stream", requireGateway(service, verifier, frameHub.serve)).Methods(http.MethodGet)
-		router.Handle(Path+"/{id}/h264-stream", requireGateway(service, verifier, frameHub.serveH264)).Methods(http.MethodGet)
 		router.Handle(Path+"/{id}/claim", requireGateway(service, verifier, func(w http.ResponseWriter, r *http.Request, owner, id, token string) {
 			target, err := service.ClaimDeviceTarget(r.Context(), id, owner, token)
 			if err != nil {
@@ -311,14 +310,14 @@ func writeError(w http.ResponseWriter, err error) {
 		writeRefusal(w, http.StatusForbidden, "prepare_forbidden", control.ErrDeviceTargetPrepareForbidden.Error())
 	case errors.Is(err, control.ErrDeviceTargetInputUncertain):
 		writeRefusal(w, http.StatusUnprocessableEntity, "input_uncertain", control.ErrDeviceTargetInputUncertain.Error())
+	case errors.Is(err, control.ErrDesktopSharingDeclined):
+		writeRefusal(w, http.StatusConflict, "desktop_sharing_declined", control.ErrDesktopSharingDeclined.Error())
 	case errors.Is(err, control.ErrDeviceTargetUnavailable):
 		writeRefusal(w, http.StatusServiceUnavailable, "target_unavailable", control.ErrDeviceTargetUnavailable.Error())
 	case errors.Is(err, control.ErrDeviceTargetBusy):
 		writeRefusal(w, http.StatusConflict, "control_busy", control.ErrDeviceTargetBusy.Error())
 	case errors.Is(err, control.ErrDeviceTargetLease):
 		writeRefusal(w, http.StatusConflict, "lease_invalid", control.ErrDeviceTargetLease.Error())
-	case errors.Is(err, control.ErrDeviceTargetTap):
-		writeRefusal(w, http.StatusBadRequest, "invalid_input", control.ErrDeviceTargetTap.Error())
 	case errors.Is(err, control.ErrDeviceTargetInput):
 		writeRefusal(w, http.StatusBadRequest, "invalid_input", control.ErrDeviceTargetInput.Error())
 	case errors.Is(err, control.ErrDeviceTargetHandoff):

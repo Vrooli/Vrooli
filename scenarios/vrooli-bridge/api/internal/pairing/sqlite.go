@@ -106,7 +106,50 @@ func (s *sqliteRepository) FinalizeClaimedCode(ctx context.Context, id, nodeID s
 	return nil
 }
 
+func (s *sqliteRepository) ClaimRequest(ctx context.Context, id string) error {
+	if err := s.ensureColumns(ctx); err != nil {
+		return err
+	}
+	now := s.clock.Now().UTC().Format(timeFormat)
+	result, err := s.db.ExecContext(ctx, `UPDATE pairing_requests SET claimed_at=? WHERE id=? AND status='pending' AND claimed_at=''`, now, id)
+	if err != nil {
+		return fmt.Errorf("claim pairing request: %w", err)
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("claim pairing request rows: %w", err)
+	}
+	if changed == 0 {
+		return ErrRequestDecided
+	}
+	return nil
+}
+
+func (s *sqliteRepository) FinalizeClaimedRequest(ctx context.Context, id, nodeID string) error {
+	if err := s.ensureColumns(ctx); err != nil {
+		return err
+	}
+	now := s.clock.Now().UTC().Format(timeFormat)
+	result, err := s.db.ExecContext(ctx,
+		`UPDATE pairing_requests SET status=?, node_id=?, decided_at=? WHERE id=? AND status='pending' AND claimed_at<>''`,
+		string(RequestApproved), nodeID, now, id)
+	if err != nil {
+		return fmt.Errorf("finalize pairing request: %w", err)
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("finalize pairing request rows: %w", err)
+	}
+	if changed == 0 {
+		return ErrRequestDecided
+	}
+	return nil
+}
+
 func (s *sqliteRepository) PrepareEnrollmentSaga(ctx context.Context, saga EnrollmentSaga) (EnrollmentSaga, error) {
+	if err := s.ensureColumns(ctx); err != nil {
+		return EnrollmentSaga{}, err
+	}
 	if saga.CreatedAt.IsZero() {
 		saga.CreatedAt = s.clock.Now().UTC()
 	}
@@ -120,9 +163,9 @@ func (s *sqliteRepository) PrepareEnrollmentSaga(ctx context.Context, saga Enrol
 	if err != nil {
 		return EnrollmentSaga{}, fmt.Errorf("encode enrollment facts: %w", err)
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO pairing_enrollment_sagas (correlation_id,code_id,public_key,facts,state,node_id,last_error,created_at,updated_at,completed_at)
-        VALUES (?,?,?,?,?,?,?, ?,?,?) ON CONFLICT(correlation_id) DO NOTHING`,
-		saga.CorrelationID, saga.CodeID, saga.PublicKey, string(facts), saga.State, saga.NodeID, saga.LastError,
+	_, err = s.db.ExecContext(ctx, `INSERT INTO pairing_enrollment_sagas (correlation_id,code_id,request_id,public_key,facts,state,node_id,last_error,created_at,updated_at,completed_at)
+        VALUES (?,?,?,?,?,?,?,?, ?,?,?) ON CONFLICT(correlation_id) DO NOTHING`,
+		saga.CorrelationID, saga.CodeID, saga.RequestID, saga.PublicKey, string(facts), saga.State, saga.NodeID, saga.LastError,
 		saga.CreatedAt.Format(timeFormat), saga.UpdatedAt.Format(timeFormat), formatNullableTime(saga.CompletedAt))
 	if err != nil {
 		return EnrollmentSaga{}, fmt.Errorf("prepare enrollment saga: %w", err)
@@ -131,11 +174,17 @@ func (s *sqliteRepository) PrepareEnrollmentSaga(ctx context.Context, saga Enrol
 }
 
 func (s *sqliteRepository) GetEnrollmentSaga(ctx context.Context, correlationID string) (EnrollmentSaga, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT correlation_id,code_id,public_key,facts,state,node_id,last_error,created_at,updated_at,completed_at FROM pairing_enrollment_sagas WHERE correlation_id=?`, correlationID)
+	if err := s.ensureColumns(ctx); err != nil {
+		return EnrollmentSaga{}, err
+	}
+	row := s.db.QueryRowContext(ctx, `SELECT correlation_id,code_id,request_id,public_key,facts,state,node_id,last_error,created_at,updated_at,completed_at FROM pairing_enrollment_sagas WHERE correlation_id=?`, correlationID)
 	return scanEnrollmentSaga(row)
 }
 
 func (s *sqliteRepository) UpdateEnrollmentSaga(ctx context.Context, saga EnrollmentSaga) error {
+	if err := s.ensureColumns(ctx); err != nil {
+		return err
+	}
 	saga.UpdatedAt = s.clock.Now().UTC()
 	result, err := s.db.ExecContext(ctx, `UPDATE pairing_enrollment_sagas SET state=?,node_id=?,last_error=?,updated_at=?,completed_at=? WHERE correlation_id=?`, saga.State, saga.NodeID, saga.LastError, saga.UpdatedAt.Format(timeFormat), formatNullableTime(saga.CompletedAt), saga.CorrelationID)
 	if err != nil {
@@ -152,7 +201,10 @@ func (s *sqliteRepository) UpdateEnrollmentSaga(ctx context.Context, saga Enroll
 }
 
 func (s *sqliteRepository) ListIncompleteEnrollmentSagas(ctx context.Context) ([]EnrollmentSaga, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT correlation_id,code_id,public_key,facts,state,node_id,last_error,created_at,updated_at,completed_at FROM pairing_enrollment_sagas WHERE state <> 'completed' ORDER BY created_at`)
+	if err := s.ensureColumns(ctx); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT correlation_id,code_id,request_id,public_key,facts,state,node_id,last_error,created_at,updated_at,completed_at FROM pairing_enrollment_sagas WHERE state NOT IN ('completed','cancelled') ORDER BY created_at`)
 	if err != nil {
 		return nil, fmt.Errorf("list incomplete enrollment sagas: %w", err)
 	}
@@ -302,7 +354,7 @@ func (s *sqliteRepository) ActiveNodeByPublicKey(ctx context.Context, publicKey 
 }
 
 func (s *sqliteRepository) CreateRequest(ctx context.Context, r PairingRequest) (PairingRequest, error) {
-	if err := s.ensureRequestColumns(ctx); err != nil {
+	if err := s.ensureColumns(ctx); err != nil {
 		return PairingRequest{}, err
 	}
 	if r.ID == "" {
@@ -333,7 +385,7 @@ func (s *sqliteRepository) CreateRequest(ctx context.Context, r PairingRequest) 
 }
 
 func (s *sqliteRepository) GetRequest(ctx context.Context, id string) (PairingRequest, error) {
-	if err := s.ensureRequestColumns(ctx); err != nil {
+	if err := s.ensureColumns(ctx); err != nil {
 		return PairingRequest{}, err
 	}
 	row := s.db.QueryRowContext(ctx,
@@ -350,6 +402,9 @@ func (s *sqliteRepository) GetRequest(ctx context.Context, id string) (PairingRe
 }
 
 func (s *sqliteRepository) DecideRequest(ctx context.Context, id string, status RequestStatus, nodeID string) error {
+	if err := s.ensureColumns(ctx); err != nil {
+		return err
+	}
 	if !RequestPending.CanTransitionTo(status) {
 		if !status.Valid() {
 			return ErrInvalid{Field: "status", Reason: fmt.Sprintf("unknown target request status %q", status)}
@@ -358,7 +413,7 @@ func (s *sqliteRepository) DecideRequest(ctx context.Context, id string, status 
 	}
 	now := s.clock.Now().UTC().Format(timeFormat)
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE pairing_requests SET status = ?, node_id = ?, decided_at = ? WHERE id = ? AND status = 'pending'`,
+		`UPDATE pairing_requests SET status = ?, node_id = ?, decided_at = ? WHERE id = ? AND status = 'pending' AND claimed_at = ''`,
 		string(status), nodeID, now, id)
 	if err != nil {
 		return fmt.Errorf("decide pairing request: %w", err)
@@ -374,7 +429,7 @@ func (s *sqliteRepository) DecideRequest(ctx context.Context, id string, status 
 }
 
 func (s *sqliteRepository) ListRequests(ctx context.Context, includeDecided bool) ([]PairingRequest, error) {
-	if err := s.ensureRequestColumns(ctx); err != nil {
+	if err := s.ensureColumns(ctx); err != nil {
 		return nil, err
 	}
 	query := `SELECT id, public_key, name, os, arch, machine_arch, binary_arch, endpoint, capabilities, status, node_id, created_at, decided_at
@@ -404,11 +459,13 @@ func (s *sqliteRepository) ListRequests(ctx context.Context, includeDecided bool
 	return out, nil
 }
 
-func (s *sqliteRepository) ensureRequestColumns(ctx context.Context) error {
+func (s *sqliteRepository) ensureColumns(ctx context.Context) error {
 	s.migrateOnce.Do(func() {
 		for _, stmt := range []string{
 			`ALTER TABLE pairing_requests ADD COLUMN machine_arch TEXT NOT NULL DEFAULT ''`,
 			`ALTER TABLE pairing_requests ADD COLUMN binary_arch TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE pairing_requests ADD COLUMN claimed_at TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE pairing_enrollment_sagas ADD COLUMN request_id TEXT NOT NULL DEFAULT ''`,
 		} {
 			_, s.migrateErr = s.db.ExecContext(ctx, stmt)
 			if s.migrateErr != nil && !strings.Contains(s.migrateErr.Error(), "duplicate column") {
@@ -460,7 +517,7 @@ func scanCode(s rowScanner) (PairingCode, error) {
 func scanEnrollmentSaga(s rowScanner) (EnrollmentSaga, error) {
 	var saga EnrollmentSaga
 	var facts, created, updated, completed string
-	if err := s.Scan(&saga.CorrelationID, &saga.CodeID, &saga.PublicKey, &facts, &saga.State, &saga.NodeID, &saga.LastError, &created, &updated, &completed); err != nil {
+	if err := s.Scan(&saga.CorrelationID, &saga.CodeID, &saga.RequestID, &saga.PublicKey, &facts, &saga.State, &saga.NodeID, &saga.LastError, &created, &updated, &completed); err != nil {
 		return EnrollmentSaga{}, err
 	}
 	if err := json.Unmarshal([]byte(facts), &saga.Facts); err != nil {

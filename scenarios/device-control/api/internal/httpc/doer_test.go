@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"device-control/internal/httpc"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/httpc"
 
 	"github.com/vrooli/api-core/apihttptest"
 

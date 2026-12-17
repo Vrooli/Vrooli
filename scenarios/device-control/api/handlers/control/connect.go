@@ -3,15 +3,16 @@ package control
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 
-	internalflows "device-control/internal/flows"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
 
 	"google.golang.org/protobuf/types/known/structpb"
 
-	internal "device-control/internal/control"
-	"device-control/strategy"
+	internal "github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
@@ -117,7 +118,7 @@ func (c *deviceConnect) InspectSystemInventory(ctx context.Context, req *connect
 }
 
 func (c *deviceConnect) ListDevices(ctx context.Context, _ *connect.Request[devicesv1.ListDevicesRequest]) (*connect.Response[devicesv1.ListDevicesResponse], error) {
-	items := c.h.service.Devices(ctx)
+	items := c.h.service.StoredDevices()
 	out := make([]*devicesv1.Device, 0, len(items))
 	for _, d := range items {
 		out = append(out, deviceProto(d))
@@ -128,18 +129,15 @@ func (c *deviceConnect) ListDevices(ctx context.Context, _ *connect.Request[devi
 func (c *deviceConnect) ConnectDevice(ctx context.Context, req *connect.Request[devicesv1.ConnectDeviceRequest]) (*connect.Response[devicesv1.ConnectDeviceResponse], error) {
 	rungs := c.h.service.OnboardingLive(ctx, req.Msg.Kind)
 	out := make([]*devicesv1.OnboardingRung, 0, len(rungs))
-	first := ""
+	first := internal.FirstOnboardingAction(rungs)
 	for _, rung := range rungs {
 		out = append(out, &devicesv1.OnboardingRung{Id: rung["id"], Prerequisite: rung["prerequisite"], Owner: rung["owner"], Status: rung["status"], NextAction: rung["next_action"]})
-		if first == "" && rung["status"] != "available" {
-			first = rung["next_action"]
-		}
 	}
 	return connect.NewResponse(&devicesv1.ConnectDeviceResponse{Rungs: out, FirstNextAction: first}), nil
 }
 
 func (c *deviceConnect) ReconnectDevice(ctx context.Context, req *connect.Request[devicesv1.ReconnectDeviceRequest]) (*connect.Response[devicesv1.ReconnectDeviceResponse], error) {
-	device, err := c.h.service.ReconnectWireless(ctx, req.Msg.DeviceId)
+	device, err := c.h.service.ReconnectDevice(ctx, req.Msg.DeviceId)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
@@ -264,7 +262,7 @@ type strategyConnect struct{ h *handler }
 func (c *strategyConnect) ListStrategies(ctx context.Context, _ *connect.Request[strategiesv1.ListStrategiesRequest]) (*connect.Response[strategiesv1.ListStrategiesResponse], error) {
 	out := make([]*strategiesv1.Strategy, 0)
 	for _, d := range c.h.service.Strategies(ctx) {
-		out = append(out, strategyProto(d))
+		out = append(out, strategyProto(d, c.h.service.ExecutableSteps(d)))
 	}
 	return connect.NewResponse(&strategiesv1.ListStrategiesResponse{Strategies: out}), nil
 }
@@ -277,8 +275,8 @@ func (c *strategyConnect) VerifyStrategy(ctx context.Context, req *connect.Reque
 	return connect.NewResponse(&strategiesv1.ConformanceReport{StrategyId: r.StrategyID, Status: r.Status, Passed: r.Passed, Failed: r.Failed, Tiers: r.Tiers, ExecutableStepKinds: r.ExecutableStepKinds, NextActions: r.NextActions, Promotable: r.Promotable, EvidenceClass: r.EvidenceClass, MinimumUsefulFps: r.MinimumUsefulFPS}), nil
 }
 
-func strategyProto(d strategy.Declaration) *strategiesv1.Strategy {
-	out := &strategiesv1.Strategy{Id: d.StrategyID, Description: d.Description, Status: d.Status, Tiers: d.Tiers, ExecutableStepKinds: strategy.StepKinds(d), NextActions: d.NextActions, Promotable: d.Promotable, EvidenceClass: d.EvidenceClass, MinimumUsefulFps: d.MinimumUsefulFPS}
+func strategyProto(d strategy.Declaration, steps []string) *strategiesv1.Strategy {
+	out := &strategiesv1.Strategy{Id: d.StrategyID, Description: d.Description, Status: d.Status, Tiers: d.Tiers, ExecutableStepKinds: steps, NextActions: d.NextActions, Promotable: d.Promotable, EvidenceClass: d.EvidenceClass, MinimumUsefulFps: d.MinimumUsefulFPS}
 	for _, c := range d.Capabilities {
 		out.Capabilities = append(out.Capabilities, &strategiesv1.Capability{Name: c.Name, Status: c.Status, Prerequisite: c.Prerequisite, NextAction: c.NextAction})
 	}
@@ -307,7 +305,7 @@ func (c *sessionConnect) AcquireSession(ctx context.Context, req *connect.Reques
 }
 
 func (c *sessionConnect) KillSession(ctx context.Context, req *connect.Request[sessionsv1.KillSessionRequest]) (*connect.Response[sessionsv1.SessionResponse], error) {
-	s, err := c.h.service.KillContext(ctx, req.Msg.Id, "operator requested kill")
+	s, err := c.h.service.EndPublicSession(ctx, req.Msg.Id, true)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
@@ -315,7 +313,7 @@ func (c *sessionConnect) KillSession(ctx context.Context, req *connect.Request[s
 }
 
 func (c *sessionConnect) ReleaseSession(ctx context.Context, req *connect.Request[sessionsv1.ReleaseSessionRequest]) (*connect.Response[sessionsv1.SessionResponse], error) {
-	s, err := c.h.service.ReleaseContext(ctx, req.Msg.Id)
+	s, err := c.h.service.EndPublicSession(ctx, req.Msg.Id, false)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
@@ -439,12 +437,20 @@ func conditionFromProto(condition *sharedv1.Condition) internal.Condition {
 
 type evidenceConnect struct{ h *handler }
 
-func (c *evidenceConnect) ListAudit(ctx context.Context, _ *connect.Request[evidencev1.ListAuditRequest]) (*connect.Response[evidencev1.ListAuditResponse], error) {
-	out := make([]*evidencev1.AuditRecord, 0)
-	for _, a := range c.h.service.AuditContext(ctx) {
+func (c *evidenceConnect) ListAudit(ctx context.Context, req *connect.Request[evidencev1.ListAuditRequest]) (*connect.Response[evidencev1.ListAuditResponse], error) {
+	history, err := c.h.service.ListAudit(ctx, req.Msg.GetSessionId(), "")
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
+	out := make([]*evidencev1.AuditRecord, 0, len(history.Records))
+	for _, a := range history.Records {
 		out = append(out, &evidencev1.AuditRecord{Id: a.ID, Actor: a.Actor, DeviceId: a.DeviceID, LeaseId: a.LeaseID, Verb: a.Verb, Outcome: a.Outcome, CreatedAt: timestamppb.New(a.CreatedAt), RedactionVerified: a.RedactionVerified, RedactionOptedOut: a.RedactionOptedOut})
 	}
-	return connect.NewResponse(&evidencev1.ListAuditResponse{Records: out}), nil
+	res := connect.NewResponse(&evidencev1.ListAuditResponse{Records: out})
+	if history.LostWrites > 0 {
+		res.Header().Set("X-Device-Control-Audit-Gaps", strconv.FormatUint(history.LostWrites, 10))
+	}
+	return res, nil
 }
 
 func savedProto(f internalflows.SavedFlow) *flowsv1.SavedFlow {

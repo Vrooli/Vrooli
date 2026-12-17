@@ -120,8 +120,8 @@ func sortCollectionReport(report *CollectionReport) {
 // bytes and the fresh target-owner operation receipt before granting the
 // in-process pass capability consumed by the append-only writer.
 type AssertionOwnerReaders struct {
-	Bridge BridgeAssertionOwner
-	BAS    BASAssertionOwner
+	Bridge  BridgeAssertionOwner
+	Browser BrowserAssertionOwner
 }
 
 func CollectFullyAuthenticatedDriverResults(ctx context.Context, evidenceDir string, results []DriverResult, receipts ValidationReceiptReader, artifacts TestGenieArtifactOwner, targets TargetReceiptOwner, ownerReaders ...AssertionOwnerReaders) (CollectionReport, error) {
@@ -209,8 +209,8 @@ func requireLaneOwnerReader(result DriverResult, readers []AssertionOwnerReaders
 	if result.Cell.Lane == LaneRelay && (len(readers) != 1 || readers[0].Bridge == nil) {
 		return &CollectionIssue{Cell: result.Cell, Error: "relay lane requires exactly one Bridge assertion owner reader"}
 	}
-	if result.Cell.Lane == LaneBASUI && (len(readers) != 1 || readers[0].BAS == nil) {
-		return &CollectionIssue{Cell: result.Cell, Error: "BAS UI lane requires exactly one BAS assertion owner reader"}
+	if result.Cell.Lane == LaneBrowserUI && (len(readers) != 1 || readers[0].Browser == nil) {
+		return &CollectionIssue{Cell: result.Cell, Error: "browser UI lane requires exactly one Device Control assertion owner reader"}
 	}
 	return nil
 }
@@ -223,12 +223,12 @@ func verifyLaneAssertionOwner(ctx context.Context, result DriverResult, assertio
 			return result, err
 		}
 		result.BridgeOwnerProof = &proof
-	case LaneBASUI:
-		proof, err := VerifyBASAssertionOwnerReceipt(ctx, readers[0].BAS, result, assertion)
+	case LaneBrowserUI:
+		proof, err := VerifyBrowserAssertionOwnerReceipt(ctx, readers[0].Browser, result, assertion)
 		if err != nil {
 			return result, err
 		}
-		result.BASOwnerProof = &proof
+		result.BrowserOwnerProof = &proof
 	}
 	return result, nil
 }

@@ -12,34 +12,13 @@ import (
 
 	blenderrenderer "github.com/vrooli/vrooli/internal/tools/blender-renderer"
 	ffmpegvideo "github.com/vrooli/vrooli/internal/tools/ffmpeg-video"
-	rendererprofile "github.com/vrooli/vrooli/internal/tools/renderer-profile"
-	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
+	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
+	rendererprofile "github.com/vrooli/vrooli/packages/resource-deployment/rendererprofile"
 	"google.golang.org/protobuf/proto"
 )
 
-const (
-	BlenderToolID = "blender"
-	FFmpegToolID  = "ffmpeg-video"
-)
-
-// PinnedDeclaration exposes the finite package identity to release builders.
-// It is derived from the same owners used by Resolve; callers cannot provide
-// their own profile hashes or install paths.
-func PinnedDeclaration(selector string) (manifest.ToolProfilePackage, string, bool) {
-	switch selector {
-	case BlenderToolID:
-		artifact := blenderrenderer.PinnedArtifact()
-		return manifest.ToolProfilePackage{ToolID: BlenderToolID, ProfileID: artifact.ProfileID, OS: "linux", Architecture: "amd64", TreeSHA256: artifact.TreeSHA256}, blenderrenderer.ToolName, true
-	case FFmpegToolID:
-		artifact := ffmpegvideo.PinnedArtifact()
-		return manifest.ToolProfilePackage{ToolID: FFmpegToolID, ProfileID: artifact.ProfileID, OS: "linux", Architecture: "amd64", TreeSHA256: ffmpegvideo.TreeSHA256}, FFmpegToolID, true
-	default:
-		return manifest.ToolProfilePackage{}, "", false
-	}
-}
-
 // Resolve returns the typed owner observation for one supported selector.
-func Resolve(ctx context.Context, bundleRoot, selector string, declarations []manifest.ToolProfilePackage) (proto.Message, error) {
+func Resolve(ctx context.Context, bundleRoot, selector string, declarations []resourcedeployment.ToolProfilePackage) (proto.Message, error) {
 	if ctx == nil {
 		return nil, errors.New("tool profile context is nil")
 	}
@@ -50,41 +29,37 @@ func Resolve(ctx context.Context, bundleRoot, selector string, declarations []ma
 	if err != nil {
 		return nil, err
 	}
-	declaration, declared, err := findDeclaration(selector, declarations)
+	pin, _, ok := rendererprofile.PinnedDeclaration(selector)
+	if !ok {
+		return nil, fmt.Errorf("unsupported renderer profile %q", selector)
+	}
+	if err := resourcedeployment.ValidateToolProfiles(declarations); err != nil {
+		return nil, err
+	}
+	declared := false
+	for _, item := range declarations {
+		if item.ToolID == selector {
+			if item != pin {
+				return nil, fmt.Errorf("bundle renderer profile %q does not match its release pin", selector)
+			}
+			declared = true
+		}
+	}
+	root, err := selectedToolRoot(bundleRoot, selector)
 	if err != nil {
 		return nil, err
 	}
 	switch selector {
-	case BlenderToolID:
-		artifact := blenderrenderer.PinnedArtifact()
-		if declared {
-			if err := checkDeclaration(declaration, artifact.ProfileID, artifact.TreeSHA256); err != nil {
-				return nil, err
-			}
-		}
-		root, err := selectedToolRoot(bundleRoot, BlenderToolID)
-		if err != nil {
-			return nil, err
-		}
-		observation, err := blenderrenderer.Resolve(ctx, root, declared, artifact, runtime.GOOS, runtime.GOARCH, nil)
+	case resourcedeployment.BlenderToolID:
+		observation, err := blenderrenderer.Resolve(ctx, root, declared, blenderrenderer.PinnedArtifact(), runtime.GOOS, runtime.GOARCH, nil)
 		if err != nil {
 			return nil, err
 		}
 		return rendererprofile.Blender(observation), nil
-	case FFmpegToolID:
-		artifact := ffmpegvideo.PinnedArtifact()
-		if declared {
-			if err := checkDeclaration(declaration, artifact.ProfileID, ffmpegvideo.TreeSHA256); err != nil {
-				return nil, err
-			}
-		}
-		root, err := selectedToolRoot(bundleRoot, FFmpegToolID)
-		if err != nil {
-			return nil, err
-		}
+	case resourcedeployment.FFmpegToolID:
 		return ffmpegvideo.ResolveBundleProfile(ctx, root, declared)
 	default:
-		return nil, fmt.Errorf("unsupported renderer profile %q; supported profiles are blender and ffmpeg-video", selector)
+		return nil, fmt.Errorf("missing renderer profile adapter for %q", selector)
 	}
 }
 
@@ -146,39 +121,4 @@ func selectedToolRoot(bundleRoot, selector string) (string, error) {
 		return "", fmt.Errorf("inspect selected renderer package: %w", err)
 	}
 	return selected, nil
-}
-
-func findDeclaration(selector string, declarations []manifest.ToolProfilePackage) (manifest.ToolProfilePackage, bool, error) {
-	var found manifest.ToolProfilePackage
-	count := 0
-	for _, item := range declarations {
-		if item.ToolID == selector {
-			found, count = item, count+1
-		}
-	}
-	if count > 1 {
-		return manifest.ToolProfilePackage{}, false, fmt.Errorf("bundle repeats renderer profile %q", selector)
-	}
-	if !counted(selector) {
-		return manifest.ToolProfilePackage{}, false, fmt.Errorf("unsupported renderer profile %q; supported profiles are blender and ffmpeg-video", selector)
-	}
-	if count == 0 {
-		return manifest.ToolProfilePackage{}, false, nil
-	}
-	return found, true, nil
-}
-
-func counted(selector string) bool { return selector == BlenderToolID || selector == FFmpegToolID }
-
-func checkDeclaration(declaration manifest.ToolProfilePackage, profileID, treeSHA string) error {
-	if declaration.ProfileID != profileID {
-		return fmt.Errorf("bundle renderer profile %q declares unexpected profile ID", declaration.ToolID)
-	}
-	if declaration.TreeSHA256 != treeSHA {
-		return fmt.Errorf("bundle renderer profile %q declares an unrecognized tree digest", declaration.ToolID)
-	}
-	if declaration.OS != "linux" || declaration.Architecture != "amd64" {
-		return fmt.Errorf("bundle renderer profile %q declares an unrecognized platform", declaration.ToolID)
-	}
-	return nil
 }

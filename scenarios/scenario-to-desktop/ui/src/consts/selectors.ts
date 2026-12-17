@@ -1,10 +1,10 @@
 import { librarySelectors } from "./selectors.library";
 export { librarySelectors };
 /**
- * Stable UI contract for Browser Automation Studio playbooks.
+ * Stable UI contract for Device Control playbooks.
  *
  * This is the single source of truth for semantic test IDs. The generated
- * selectors.manifest.json lets BAS resolve @selector/<group>.<name> without
+ * selectors.manifest.json lets Device Control resolve @selector/<group>.<name> without
  * coupling workflows to CSS or visible copy.
  */
 const literalSelectors = {

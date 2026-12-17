@@ -14,19 +14,22 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/draw"
 	"image/png"
-	"os"
+	"math"
 	"os/exec"
 	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
-	"device-control/internal/desktopvideo"
-	"device-control/internal/sessions"
 	"github.com/google/uuid"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopvideo"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -37,6 +40,9 @@ const (
 )
 
 var (
+	ErrScreenLocked     = errors.New("macOS screen locked")
+	ErrNoDisplay        = errors.New("no active macOS display")
+	ErrNativeBuild      = errors.New("native macOS companion build required")
 	ErrUnavailable      = errors.New("native host desktop unavailable")
 	ErrPermissionDenied = errors.New("native host desktop permission denied")
 )
@@ -44,7 +50,7 @@ var (
 type (
 	commandFn        func(context.Context, string, ...string) ([]byte, error)
 	runFn            func(context.Context, string, ...string) error
-	captureFn        func(context.Context) ([]byte, error)
+	captureFn        func(context.Context) (*image.RGBA, error)
 	clipboardWriteFn func(context.Context, string) error
 )
 
@@ -65,8 +71,12 @@ type Backend struct {
 	platform                                     string
 	command                                      commandFn
 	run                                          runFn
+	input                                        func(context.Context, []string, string) error
 	lookPath                                     func(string) (string, error)
 	nativeCapture                                captureFn
+	quartz                                       func(quartzEvent) error
+	displayFacts                                 func(context.Context) (darwinDisplay, error)
+	encoder                                      desktopvideo.VP8Encoder
 	clipboardWrite                               clipboardWriteFn
 	display                                      string
 	session                                      string
@@ -82,7 +92,7 @@ type Backend struct {
 	semanticProcessID                            uint32
 	semanticExpires                              time.Time
 	activationRootX, activationRootY             int32
-	heldKeys                                     map[string]uint16
+	heldKeys                                     map[uint16]bool
 	heldButtons                                  map[desktopv1.PointerAction_Button]bool
 	closeOnce                                    sync.Once
 	closeErr                                     error
@@ -152,8 +162,11 @@ func NewForSession(sessionID string) (*Backend, error) {
 		return nil, ErrUnavailable
 	}
 	b := newBackendForPlatform(runtime.GOOS, runCommand, runCommandError)
+	b.input = runInput
 	if runtime.GOOS == "darwin" {
 		b.nativeCapture = screenCaptureKitCapture
+		b.quartz = postQuartzEvent
+		b.displayFacts = screenCaptureKitDisplay
 	}
 	b.session = strings.TrimSpace(sessionID)
 	return b, nil
@@ -164,12 +177,11 @@ func newBackendForPlatform(platform string, command commandFn, run runFn) *Backe
 	if platform == "darwin" {
 		display = "main"
 	}
-	return &Backend{platform: platform, command: command, run: run, lookPath: exec.LookPath, clipboardWrite: writeClipboard, display: display, heldKeys: make(map[string]uint16), heldButtons: make(map[desktopv1.PointerAction_Button]bool)}
+	return &Backend{platform: platform, command: command, run: run, lookPath: exec.LookPath, clipboardWrite: writeClipboard, display: display, heldKeys: make(map[uint16]bool), heldButtons: make(map[desktopv1.PointerAction_Button]bool)}
 }
 
-// NativeProbe is the small, non-secret readiness snapshot exposed to the
-// desktop-session adapter. It is deliberately derived from the same capture
-// and session checks used by the native helper, not from process presence.
+// NativeProbe exposes permission and display metadata only. Reading
+// readiness must never create a capture or inspect the clipboard.
 type NativeProbe struct {
 	ActiveUser          string
 	SessionType         string
@@ -198,59 +210,122 @@ func (b *Backend) supportsVP8Encoder(ctx context.Context) bool {
 		return false
 	}
 	output, err := b.commandWithTimeout(ctx, []string{"ffmpeg", "-hide_banner", "-encoders"})
-	return err == nil && bytes.Contains(output, []byte("libvpx"))
+	if err != nil {
+		return false
+	}
+	for line := range strings.Lines(string(output)) {
+		fields := strings.Fields(line)
+		if len(fields) >= 2 && strings.HasPrefix(fields[0], "V") && fields[1] == "libvpx" {
+			return true
+		}
+	}
+	return false
+}
+
+type darwinDisplay struct {
+	user          string
+	id            uint32
+	width, height int
+	screen, input bool
+}
+
+func (v darwinDisplay) revision() string {
+	hash := sha256.Sum256([]byte(fmt.Sprintf("main/%d/%d/%d", v.id, v.width, v.height)))
+	return fmt.Sprintf("%x", hash[:])
+}
+
+func validNativeFrame(width, height int) bool {
+	return width > 0 && height > 0 && width <= 8192 && height <= 8192 && width*height <= 16<<20
+}
+
+// ScreenCaptureKit rows can include alignment padding. Copy just the
+// selected pixels while the native buffer is locked.
+func fromBGRA(data []byte, width, height, stride int) (*image.RGBA, error) {
+	if !validNativeFrame(width, height) || stride < 4*width || stride > 8192*8 || len(data) < stride*height {
+		return nil, ErrUnavailable
+	}
+	img := image.NewRGBA(image.Rect(0, 0, width, height))
+	for y := 0; y < height; y++ {
+		src := data[y*stride : y*stride+img.Stride]
+		dst := img.Pix[y*img.Stride : (y+1)*img.Stride]
+		for x := 0; x < img.Stride; x += 4 {
+			dst[x], dst[x+1], dst[x+2], dst[x+3] = src[x+2], src[x+1], src[x], src[x+3]
+		}
+	}
+	return img, nil
+}
+
+func (b *Backend) currentDisplay(ctx context.Context) (darwinDisplay, error) {
+	if b.displayFacts == nil || b.platform != "darwin" || ctx.Err() != nil {
+		return darwinDisplay{}, ErrUnavailable
+	}
+	v, err := b.displayFacts(ctx)
+	if err != nil {
+		return darwinDisplay{}, err
+	}
+	if v.user == "" || v.user == "root" || v.id == 0 || !validNativeFrame(v.width, v.height) {
+		return darwinDisplay{}, ErrUnavailable
+	}
+	return v, nil
 }
 
 func (b *Backend) Probe(ctx context.Context) (NativeProbe, error) {
-	if err := b.CheckSession(ctx); err != nil {
-		return NativeProbe{}, err
-	}
-	activeUser := ""
-	if b.platform == "darwin" {
-		data, err := b.commandWithTimeout(ctx, []string{"stat", "-f", "%Su", "/dev/console"})
-		if err != nil {
-			return NativeProbe{}, err
-		}
-		activeUser = strings.TrimSpace(string(data))
-		if activeUser == "" || activeUser == "root" {
-			return NativeProbe{ActiveUser: activeUser}, nil
-		}
-		// The console device alone is not proof of an Aqua login. The per-user
-		// launchd GUI domain is the session-owned fact we can probe without
-		// treating a desktop process or attached display as readiness.
-		uid, err := b.commandWithTimeout(ctx, []string{"stat", "-f", "%u", "/dev/console"})
-		if err != nil {
-			return NativeProbe{ActiveUser: activeUser}, nil
-		}
-		if _, err := b.commandWithTimeout(ctx, []string{"launchctl", "print", "gui/" + strings.TrimSpace(string(uid))}); err != nil {
-			return NativeProbe{ActiveUser: activeUser, SessionType: ""}, nil
+	v, err := b.currentDisplay(ctx)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrNativeBuild):
+			return NativeProbe{PermissionCode: "native_build_required"}, nil
+		case errors.Is(err, ErrScreenLocked):
+			return NativeProbe{PermissionCode: "screen_locked"}, nil
+		case errors.Is(err, ErrNoDisplay):
+			return NativeProbe{PermissionCode: "no_display"}, nil
+		case ctx.Err() != nil:
+			return NativeProbe{}, ctx.Err()
+		default:
+			return NativeProbe{}, nil
 		}
 	}
-	if !b.supportsVP8Encoder(ctx) {
-		return NativeProbe{ActiveUser: activeUser, SessionType: "Aqua", PermissionCode: "vp8_encoder_unavailable"}, nil
-	}
-	if _, err := b.Observe(ctx); err != nil {
-		if errors.Is(err, ErrPermissionDenied) {
-			return NativeProbe{ActiveUser: activeUser, SessionType: "Aqua", PermissionCode: "screen_recording_required"}, nil
-		}
-		return NativeProbe{}, err
-	}
-	b.mu.Lock()
-	probe := NativeProbe{ActiveUser: activeUser, SessionType: "Aqua", DisplayID: b.display, Width: uint32(b.width), Height: uint32(b.height), GeometryRevision: b.revision, ClipboardAllowed: true, VP8EncoderAvailable: true}
-	b.mu.Unlock()
-	if b.platform == "darwin" {
-		// Probe clipboard capability without retaining or emitting its content.
-		if _, err := b.ReadClipboard(ctx); err != nil {
-			probe.ClipboardAllowed = false
-			probe.PermissionCode = "clipboard_unavailable"
-		}
+	probe := NativeProbe{ActiveUser: v.user, SessionType: "Aqua"}
+	switch {
+	case !v.screen:
+		probe.PermissionCode = "screen_recording_required"
+	case !v.input:
+		probe.PermissionCode = "accessibility_required"
+	case !b.supportsVP8Encoder(ctx):
+		probe.PermissionCode = "vp8_encoder_unavailable"
+	default:
+		probe.VP8EncoderAvailable = true
+		probe.DisplayID, probe.Width, probe.Height, probe.GeometryRevision = b.display, uint32(v.width), uint32(v.height), v.revision()
+		// Availability of the optional text commands does not grant clipboard
+		// access. The exact control lease is checked again at each transfer.
+		_, readErr := b.lookPath("pbpaste")
+		_, writeErr := b.lookPath("pbcopy")
+		probe.ClipboardAllowed = readErr == nil && writeErr == nil && b.clipboardWrite != nil
+		b.mu.Lock()
+		b.width, b.height, b.revision = v.width, v.height, probe.GeometryRevision
+		b.mu.Unlock()
 	}
 	return probe, nil
+}
+
+func (b *Backend) admittedDisplay(ctx context.Context, revision string) error {
+	v, err := b.currentDisplay(ctx)
+	if err != nil || !v.input || !v.screen || revision == "" || v.revision() != revision {
+		return ErrUnavailable
+	}
+	return nil
 }
 
 func (b *Backend) ReadClipboard(ctx context.Context) (string, error) {
 	if b.platform != "darwin" {
 		return "", ErrUnavailable
+	}
+	if b.displayFacts != nil {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		if err := b.admittedDisplay(ctx, b.revision); err != nil {
+			return "", err
+		}
 	}
 	data, err := b.commandWithTimeout(ctx, []string{"pbpaste"})
 	if err != nil {
@@ -269,6 +344,13 @@ func (b *Backend) WriteClipboard(ctx context.Context, text string) error {
 	if len([]byte(text)) > 64*1024 {
 		return ErrUnavailable
 	}
+	if b.displayFacts != nil {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		if err := b.admittedDisplay(ctx, b.revision); err != nil {
+			return err
+		}
+	}
 	return b.clipboardWrite(ctx, text)
 }
 
@@ -279,12 +361,12 @@ func (b *Backend) WriteClipboard(ctx context.Context, text string) error {
 func (b *Backend) CheckSession(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, commandTimeout)
 	defer cancel()
+	if b.displayFacts != nil {
+		_, err := b.currentDisplay(ctx)
+		return err
+	}
 	if b.platform == "darwin" {
-		data, err := b.command(ctx, "stat", "-f", "%u", "/dev/console")
-		if err != nil || strings.TrimSpace(string(data)) != strconv.Itoa(os.Getuid()) {
-			return ErrUnavailable
-		}
-		return nil
+		return ErrNativeBuild
 	}
 	data, err := b.command(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "[System.Diagnostics.Process]::GetCurrentProcess().SessionId")
 	if err != nil || strings.TrimSpace(string(data)) == "" || strings.TrimSpace(string(data)) == "0" {
@@ -317,22 +399,37 @@ func (b *Backend) Observe(ctx context.Context) (sessions.DesktopObservation, err
 }
 
 func (b *Backend) observePixelsLocked(ctx context.Context) (sessions.DesktopObservation, error) {
-	data, err := b.capture(ctx)
-	if err != nil {
-		return sessions.DesktopObservation{}, err
-	}
-	img, err := decodePNG(data)
-	if err != nil {
-		return sessions.DesktopObservation{}, err
-	}
-	b.width, b.height = img.Bounds().Dx(), img.Bounds().Dy()
-	hash := sha256.Sum256([]byte(fmt.Sprintf("%s/%d/%d", b.display, b.width, b.height)))
-	b.revision = fmt.Sprintf("%x", hash[:])
-	rgba := image.NewRGBA(img.Bounds())
-	for y := img.Bounds().Min.Y; y < img.Bounds().Max.Y; y++ {
-		for x := img.Bounds().Min.X; x < img.Bounds().Max.X; x++ {
-			rgba.Set(x, y, img.At(x, y))
+	var before darwinDisplay
+	if b.displayFacts != nil {
+		var err error
+		before, err = b.currentDisplay(ctx)
+		if err != nil {
+			return sessions.DesktopObservation{}, err
 		}
+		if !before.screen {
+			return sessions.DesktopObservation{}, ErrPermissionDenied
+		}
+	}
+	img, err := b.capture(ctx)
+	if err != nil {
+		return sessions.DesktopObservation{}, err
+	}
+	width, height := img.Bounds().Dx(), img.Bounds().Dy()
+	if b.displayFacts != nil {
+		after, err := b.currentDisplay(ctx)
+		if err != nil || after != before || width != before.width || height != before.height || ctx.Err() != nil {
+			return sessions.DesktopObservation{}, ErrUnavailable
+		}
+		b.revision = before.revision()
+	} else {
+		hash := sha256.Sum256([]byte(fmt.Sprintf("%s/%d/%d", b.display, width, height)))
+		b.revision = fmt.Sprintf("%x", hash[:])
+	}
+	b.width, b.height = width, height
+	rgba, ok := img.(*image.RGBA)
+	if !ok {
+		rgba = image.NewRGBA(img.Bounds())
+		draw.Draw(rgba, rgba.Bounds(), img, img.Bounds().Min, draw.Src)
 	}
 	return sessions.DesktopObservation{Image: rgba, DisplayID: b.display, GeometryRevision: b.revision, CapturedAt: time.Now().UTC()}, nil
 }
@@ -515,6 +612,11 @@ func (b *Backend) Resolve(ctx context.Context, selector sessions.DesktopSelector
 func (b *Backend) Validate(ctx context.Context, command sessions.DesktopCommand) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if b.displayFacts != nil {
+		if err := b.admittedDisplay(ctx, command.GeometryRevision); err != nil {
+			return err
+		}
+	}
 	if b.session != "" {
 		if err := b.CheckSession(ctx); err != nil {
 			return err
@@ -536,6 +638,11 @@ func (b *Backend) Validate(ctx context.Context, command sessions.DesktopCommand)
 func (b *Backend) Apply(ctx context.Context, command sessions.DesktopCommand) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if b.displayFacts != nil {
+		if err := b.admittedDisplay(ctx, command.GeometryRevision); err != nil {
+			return err
+		}
+	}
 	if b.session != "" {
 		if err := b.CheckSession(ctx); err != nil {
 			return err
@@ -625,43 +732,43 @@ func (b *Backend) Apply(ctx context.Context, command sessions.DesktopCommand) er
 	if pointer := action.GetPointer(); pointer != nil && (b.platform == "windows" || b.platform == "darwin") {
 		return b.applyPointer(ctx, pointer)
 	}
-	return b.apply(ctx, action)
+	if wheel := action.GetWheel(); wheel != nil {
+		if b.platform == "darwin" {
+			return b.postQuartz(ctx, quartzEvent{wheel: wheel, flags: b.macOSHeldFlags(0, false)})
+		}
+		return b.applyWindows(ctx, action)
+	}
+	return ErrUnavailable
 }
 
 func (b *Backend) applyPointer(ctx context.Context, pointer *desktopv1.PointerAction) error {
-	native := b.applyWindows
-	if b.platform == "darwin" {
-		native = b.applyMacOS
-	}
-	if pointer == nil || pointer.Kind == desktopv1.PointerAction_KIND_MOVE {
-		return native(ctx, &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: pointer}})
-	}
-	held := b.heldButtons[pointer.Button]
-	if pointer.Kind == desktopv1.PointerAction_KIND_DOWN {
-		if held {
-			return nil
-		}
-		b.heldButtons[pointer.Button] = true
-		return native(ctx, &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: pointer}})
-	}
-	if pointer.Kind == desktopv1.PointerAction_KIND_UP {
-		if !held {
-			return ErrUnavailable
-		}
-		if err := native(ctx, &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: pointer}}); err != nil {
-			return err
-		}
-		delete(b.heldButtons, pointer.Button)
-		return nil
-	}
-	if held {
+	if pointer == nil {
 		return ErrUnavailable
 	}
+	send := func(p *desktopv1.PointerAction) error {
+		if b.platform == "darwin" {
+			return b.macPointer(ctx, p)
+		}
+		return b.applyWindows(ctx, &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: p}})
+	}
+	if pointer.Kind == desktopv1.PointerAction_KIND_MOVE {
+		return send(pointer)
+	}
+	held := b.heldButtons[pointer.Button]
+	if pointer.Kind == desktopv1.PointerAction_KIND_DOWN && held {
+		return nil
+	}
+	if (pointer.Kind == desktopv1.PointerAction_KIND_UP) != held {
+		return ErrUnavailable
+	}
+	// A failed post may have sent a down event. Keep it for ReleaseHeld.
 	b.heldButtons[pointer.Button] = true
-	if err := native(ctx, &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: pointer}}); err != nil {
+	if err := send(pointer); err != nil {
 		return err
 	}
-	delete(b.heldButtons, pointer.Button)
+	if pointer.Kind != desktopv1.PointerAction_KIND_DOWN {
+		delete(b.heldButtons, pointer.Button)
+	}
 	return nil
 }
 
@@ -676,42 +783,56 @@ func (b *Backend) applyKey(ctx context.Context, key *desktopv1.KeyAction) error 
 	if !ok {
 		return ErrUnavailable
 	}
-	heldID := heldKeyID(key.Key)
+
 	if key.Kind == desktopv1.KeyAction_KIND_DOWN {
-		if _, held := b.heldKeys[heldID]; held {
+		if b.heldKeys[code] {
 			return nil
 		}
 		// Record before sending; a transport failure may follow the key-down.
-		b.heldKeys[heldID] = code
+		b.heldKeys[code] = true
 		return b.applyKeyCode(ctx, code, true)
 	}
 	if key.Kind == desktopv1.KeyAction_KIND_UP {
-		if held, ok := b.heldKeys[heldID]; !ok || held != code {
+		if !b.heldKeys[code] {
 			return ErrUnavailable
 		}
 		if err := b.applyKeyCode(ctx, code, false); err != nil {
 			return err
 		}
-		delete(b.heldKeys, heldID)
+		delete(b.heldKeys, code)
 		return nil
 	}
 	return ErrUnavailable
 }
 
 func (b *Backend) applyKeyPress(ctx context.Context, key string) error {
-	if b.platform == "darwin" {
-		// Use virtual keys for named controls and shortcuts with held modifiers.
-		// Unmodified printable text continues through native text entry.
-		if _, ok := keyCode(b.platform, key); ok && (len(key) > 1 || b.macOSHeldFlags(0, false) != 0) {
-			if err := b.applyKey(ctx, &desktopv1.KeyAction{Kind: desktopv1.KeyAction_KIND_DOWN, Key: key}); err != nil {
-				return err
-			}
-			return b.applyKey(ctx, &desktopv1.KeyAction{Kind: desktopv1.KeyAction_KIND_UP, Key: key})
+	// Named keys and modifier combinations use the same key codes as held
+	// events. Never interpret user-supplied key names as SendKeys syntax.
+	if _, ok := keyCode(b.platform, key); ok && (len(key) > 1 || len(b.heldKeys) > 0) {
+		if err := b.applyKey(ctx, &desktopv1.KeyAction{Kind: desktopv1.KeyAction_KIND_DOWN, Key: key}); err != nil {
+			return err
 		}
-		return b.runWithTimeout(ctx, []string{"osascript", "-e", fmt.Sprintf("tell application \"System Events\" to keystroke %s", appleScriptString(key))})
+		return b.applyKey(ctx, &desktopv1.KeyAction{Kind: desktopv1.KeyAction_KIND_UP, Key: key})
 	}
-	script := "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait(" + powershellString(key) + ")"
-	return b.runWithTimeout(ctx, []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script})
+	if !printableKey(key) {
+		return ErrUnavailable
+	}
+	if b.platform == "darwin" {
+		ch, _ := utf8.DecodeRuneInString(key)
+		if err := b.postQuartz(ctx, quartzEvent{character: ch, down: true}); err != nil {
+			return err
+		}
+		return b.postQuartz(ctx, quartzEvent{character: ch})
+	}
+	if strings.ContainsAny(key, "+^%~()[]{}") {
+		key = "{" + key + "}"
+	}
+	return b.inputWithTimeout(ctx, windowsCommand("Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait("+windowsReadInput+")"), key)
+}
+
+func printableKey(key string) bool {
+	r, n := utf8.DecodeRuneInString(key)
+	return n == len(key) && r != utf8.RuneError && unicode.IsPrint(r)
 }
 
 func (b *Backend) applyKeyCode(ctx context.Context, code uint16, down bool) error {
@@ -721,10 +842,10 @@ func (b *Backend) applyKeyCode(ctx context.Context, code uint16, down bool) erro
 			released = macOSModifierFlag(code)
 		}
 		flags := b.macOSHeldFlags(code, !down)
-		return b.runWithTimeout(ctx, macOSKeyCodeCommand(code, down, flags, released))
+		return b.postQuartz(ctx, quartzEvent{code: code, down: down, flags: flags, released: released})
 	}
 	script := "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class VrooliKey { [DllImport(\"user32.dll\")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra); }'; " + windowsKeyCodeExpression(code, down)
-	return b.runWithTimeout(ctx, []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script})
+	return b.runWithTimeout(ctx, windowsCommand(script))
 }
 
 func (b *Backend) validateSemanticAction(ctx context.Context, command sessions.DesktopCommand, action *desktopv1.Action) error {
@@ -783,11 +904,11 @@ func (b *Backend) ReleaseHeld(ctx context.Context) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	var result error
-	for key, code := range b.heldKeys {
+	for code := range b.heldKeys {
 		if err := b.applyKeyCode(ctx, code, false); err != nil {
 			result = errors.Join(result, err)
 		} else {
-			delete(b.heldKeys, key)
+			delete(b.heldKeys, code)
 		}
 	}
 	for button := range b.heldButtons {
@@ -795,7 +916,7 @@ func (b *Backend) ReleaseHeld(ctx context.Context) error {
 		if b.platform == "windows" {
 			err = b.releaseWindowsButton(ctx, button)
 		} else if b.platform == "darwin" {
-			err = b.runWithTimeout(ctx, macOSReleaseButtonCommand(button))
+			err = b.postQuartz(ctx, quartzEvent{pointer: &desktopv1.PointerAction{Kind: desktopv1.PointerAction_KIND_UP, Button: button}, releaseHere: true})
 		} else {
 			delete(b.heldButtons, button)
 			continue
@@ -814,6 +935,7 @@ func (b *Backend) Close() error {
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), commandTimeout)
 		b.closeErr = b.ReleaseHeld(cleanupCtx)
 		cancel()
+		_ = b.encoder.Close()
 	})
 	return b.closeErr
 }
@@ -838,21 +960,17 @@ func (b *Backend) CaptureActivationImage(ctx context.Context) (sessions.DesktopA
 	if err != nil {
 		return sessions.DesktopActivationImage{}, err
 	}
-	data, err := b.capture(ctx)
+	decoded, err := b.capture(ctx)
 	if err != nil {
 		return sessions.DesktopActivationImage{}, err
 	}
 	// The screenshot is an independent native operation. Recheck the bound
-	// user session before decoding or publishing it so a session transition
+	// user session before publishing it so a session transition
 	// during capture cannot associate pixels with the prior activation.
 	if b.session != "" {
 		if err := b.CheckSession(ctx); err != nil {
 			return sessions.DesktopActivationImage{}, err
 		}
-	}
-	decoded, err := decodePNG(data)
-	if err != nil {
-		return sessions.DesktopActivationImage{}, ErrUnavailable
 	}
 	originX := int(metadata.SourceBounds.X - rootX)
 	originY := int(metadata.SourceBounds.Y - rootY)
@@ -864,11 +982,7 @@ func (b *Backend) CaptureActivationImage(ctx context.Context) (sessions.DesktopA
 		return sessions.DesktopActivationImage{}, ErrUnavailable
 	}
 	rgba := image.NewRGBA(image.Rect(0, 0, int(metadata.SourceBounds.Width), int(metadata.SourceBounds.Height)))
-	for y := 0; y < rgba.Bounds().Dy(); y++ {
-		for x := 0; x < rgba.Bounds().Dx(); x++ {
-			rgba.Set(x, y, decoded.At(x+windowRect.Min.X, y+windowRect.Min.Y))
-		}
-	}
+	draw.Draw(rgba, rgba.Bounds(), decoded, windowRect.Min, draw.Src)
 	return sessions.DesktopActivationImage{Context: metadata, Image: rgba}, nil
 }
 
@@ -948,29 +1062,19 @@ func (b *Backend) activationProbe(ctx context.Context) (activationRecord, error)
 	return record, nil
 }
 
-func (b *Backend) capture(ctx context.Context) ([]byte, error) {
+func (b *Backend) capture(ctx context.Context) (image.Image, error) {
 	ctx, cancel := context.WithTimeout(ctx, commandTimeout)
 	defer cancel()
 	if b.platform == "darwin" {
-		if b.nativeCapture != nil {
-			data, err := b.nativeCapture(ctx)
-			if err == nil && len(data) > 0 {
-				return data, nil
-			}
-			// A production Darwin backend is always constructed with the native
-			// ScreenCaptureKit seam. Once that seam is present, failure is
-			// permission/capture evidence; silently switching capture authorities
-			// would make readiness and selected-display guarantees unverifiable.
-			return nil, fmt.Errorf("%w: ScreenCaptureKit capture failed: %v", ErrPermissionDenied, err)
+		if b.nativeCapture == nil {
+			return nil, ErrNativeBuild
 		}
-		// This branch is retained only for deterministic in-package seams that
-		// construct a backend without a native capture function.
-		data, err := b.command(ctx, "screencapture", "-x", "-t", "png", "-")
-		if err != nil || len(data) == 0 {
-			// screencapture is present on supported macOS hosts; a failed
-			// capture is therefore permission evidence rather than permission
-			// inferred from executable discovery.
-			return nil, fmt.Errorf("%w: screen recording capture failed: %v", ErrPermissionDenied, err)
+		data, err := b.nativeCapture(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if data == nil || data.Bounds().Empty() || !validNativeFrame(data.Bounds().Dx(), data.Bounds().Dy()) || data.Stride != 4*data.Bounds().Dx() || len(data.Pix) != data.Stride*data.Bounds().Dy() || ctx.Err() != nil {
+			return nil, ErrUnavailable
 		}
 		return data, nil
 	}
@@ -987,35 +1091,61 @@ func (b *Backend) capture(ctx context.Context) ([]byte, error) {
 	if err != nil {
 		return nil, ErrUnavailable
 	}
-	return data, nil
+	return decodePNG(data)
 }
 
-// CaptureVP8 captures the currently authorized display and encodes one bounded
-// VP8 key/sample for the Device Control Pion track. The capture remains inside
-// the native user-session boundary; callers receive only the ephemeral codec
-// payload and never a PNG or pixel buffer.
-func (b *Backend) CaptureVP8(ctx context.Context) ([]byte, time.Duration, error) {
-	if b == nil {
-		return nil, 0, ErrUnavailable
-	}
-	if b.platform == "darwin" && b.display != "main" {
-		return nil, 0, ErrUnavailable
-	}
-	if b.session != "" {
-		if err := b.CheckSession(ctx); err != nil {
-			return nil, 0, err
-		}
-	}
-	pngData, err := b.capture(ctx)
+// CaptureVP8 and the HTTPS fallback use the same admitted display. One
+// encoder process serves the active session. Closing its last viewer releases it.
+func (b *Backend) CaptureVP8(ctx context.Context, revision string) ([]byte, time.Duration, error) {
+	view, err := b.videoFrame(ctx, revision)
 	if err != nil {
 		return nil, 0, err
 	}
-	frame, err := desktopvideo.EncodePNG(ctx, pngData)
+	frame, err := b.encoder.EncodeRGBA(ctx, view.Image.Bounds().Dx(), view.Image.Bounds().Dy(), view.Image.Pix)
 	if err != nil {
+		return nil, 0, err
+	}
+	if err = b.admittedDisplay(ctx, view.GeometryRevision); err != nil {
 		return nil, 0, err
 	}
 	return frame, 33 * time.Millisecond, nil
 }
+
+func (b *Backend) CaptureJPEG(ctx context.Context, revision string, limit int) ([]byte, error) {
+	view, err := b.videoFrame(ctx, revision)
+	if err != nil {
+		return nil, err
+	}
+	frame, err := desktopvideo.EncodeJPEG(view.Image, limit)
+	if err != nil {
+		return nil, err
+	}
+	if err = b.admittedDisplay(ctx, view.GeometryRevision); err != nil {
+		return nil, err
+	}
+	return frame, nil
+}
+
+func (b *Backend) videoFrame(ctx context.Context, revision string) (sessions.DesktopObservation, error) {
+	if b == nil || b.platform != "darwin" || b.display != "main" {
+		return sessions.DesktopObservation{}, ErrUnavailable
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if err := b.admittedDisplay(ctx, revision); err != nil {
+		return sessions.DesktopObservation{}, err
+	}
+	view, err := b.observePixelsLocked(ctx)
+	if err != nil {
+		return sessions.DesktopObservation{}, err
+	}
+	if view.GeometryRevision != revision {
+		return sessions.DesktopObservation{}, ErrUnavailable
+	}
+	return view, nil
+}
+
+func (b *Backend) ResetVideo() { b.encoder.Reset() }
 
 func (b *Backend) commandWithTimeout(ctx context.Context, args []string) ([]byte, error) {
 	if len(args) == 0 || b.command == nil {
@@ -1048,7 +1178,7 @@ func (b *Backend) validateAction(action *desktopv1.Action) error {
 		return ErrUnavailable
 	}
 	if p := action.GetPointer(); p != nil {
-		if p.DisplayId != b.display || p.X < 0 || p.Y < 0 || p.X >= float64(b.width) || p.Y >= float64(b.height) || p.Kind < desktopv1.PointerAction_KIND_MOVE || p.Kind > desktopv1.PointerAction_KIND_CLICK || p.Button < desktopv1.PointerAction_BUTTON_UNSPECIFIED || p.Button > desktopv1.PointerAction_BUTTON_MIDDLE || (p.Kind != desktopv1.PointerAction_KIND_MOVE && p.Button == desktopv1.PointerAction_BUTTON_UNSPECIFIED) {
+		if p.DisplayId != b.display || math.IsNaN(p.X) || math.IsNaN(p.Y) || p.X < 0 || p.Y < 0 || p.X >= float64(b.width) || p.Y >= float64(b.height) || p.Kind < desktopv1.PointerAction_KIND_MOVE || p.Kind > desktopv1.PointerAction_KIND_CLICK || p.Button < desktopv1.PointerAction_BUTTON_UNSPECIFIED || p.Button > desktopv1.PointerAction_BUTTON_MIDDLE || (p.Kind != desktopv1.PointerAction_KIND_MOVE && p.Button == desktopv1.PointerAction_BUTTON_UNSPECIFIED) {
 			return ErrUnavailable
 		}
 		if (b.platform == "windows" || b.platform == "darwin") && p.Kind != desktopv1.PointerAction_KIND_MOVE {
@@ -1062,22 +1192,22 @@ func (b *Backend) validateAction(action *desktopv1.Action) error {
 		}
 	}
 	if k := action.GetKey(); k != nil {
-		if k.Kind < desktopv1.KeyAction_KIND_DOWN || k.Kind > desktopv1.KeyAction_KIND_PRESS || strings.TrimSpace(k.Key) == "" || len(k.Key) > 128 {
-			return ErrUnavailable
-		}
-		heldID := heldKeyID(k.Key)
-		if _, held := b.heldKeys[heldID]; held && k.Kind == desktopv1.KeyAction_KIND_PRESS {
-			return ErrUnavailable
-		}
-		if k.Kind == desktopv1.KeyAction_KIND_DOWN {
-			if _, ok := keyCode(b.platform, k.Key); !ok {
+		code, named := keyCode(b.platform, k.Key)
+		switch k.Kind {
+		case desktopv1.KeyAction_KIND_DOWN:
+			if !named {
 				return ErrUnavailable
 			}
-			// A repeated DOWN is idempotent for the helper-owned key.
-		} else if k.Kind == desktopv1.KeyAction_KIND_UP {
-			if _, ok := b.heldKeys[heldID]; !ok {
+		case desktopv1.KeyAction_KIND_UP:
+			if !named || !b.heldKeys[code] {
 				return ErrUnavailable
 			}
+		case desktopv1.KeyAction_KIND_PRESS:
+			if named && b.heldKeys[code] || !named && !printableKey(k.Key) {
+				return ErrUnavailable
+			}
+		default:
+			return ErrUnavailable
 		}
 	}
 	if w := action.GetWheel(); w != nil {
@@ -1088,34 +1218,11 @@ func (b *Backend) validateAction(action *desktopv1.Action) error {
 		if v < 0 {
 			v = -v
 		}
-		if w.DisplayId != b.display || w.X < 0 || w.Y < 0 || w.X >= float64(b.width) || w.Y >= float64(b.height) || h+v == 0 || h+v > 20 {
+		if w.DisplayId != b.display || math.IsNaN(w.X) || math.IsNaN(w.Y) || w.X < 0 || w.Y < 0 || w.X >= float64(b.width) || w.Y >= float64(b.height) || h+v == 0 || h+v > 20 {
 			return ErrUnavailable
 		}
 	}
 	return nil
-}
-
-func (b *Backend) apply(ctx context.Context, action *desktopv1.Action) error {
-	if b.platform == "darwin" {
-		return b.applyMacOS(ctx, action)
-	}
-	return b.applyWindows(ctx, action)
-}
-
-func (b *Backend) applyMacOS(ctx context.Context, action *desktopv1.Action) error {
-	if pointer := action.GetPointer(); pointer != nil {
-		return b.runWithTimeout(ctx, macOSPointerCommand(pointer))
-	}
-	var script string
-	switch {
-	case action.GetKey() != nil:
-		script = fmt.Sprintf("tell application \"System Events\" to keystroke %s", appleScriptString(action.GetKey().Key))
-	case action.GetWheel() != nil:
-		script = macOSWheelScript(action.GetWheel())
-	default:
-		return ErrUnavailable
-	}
-	return b.run(ctx, "osascript", "-e", script)
 }
 
 func (b *Backend) applyWindows(ctx context.Context, action *desktopv1.Action) error {
@@ -1123,20 +1230,21 @@ func (b *Backend) applyWindows(ctx context.Context, action *desktopv1.Action) er
 	switch {
 	case action.GetPointer() != nil:
 		p := action.GetPointer()
-		expression = windowsPointerExpression(strconv.Itoa(int(p.X)), strconv.Itoa(int(p.Y)), p.Kind, p.Button)
-	case action.GetKey() != nil:
-		expression = fmt.Sprintf("[System.Windows.Forms.SendKeys]::SendWait(%s)", powershellString(action.GetKey().Key))
+		expression = windowsPointerExpression(int(p.X), int(p.Y), p.Kind, p.Button)
 	case action.GetWheel() != nil:
 		expression = windowsWheelExpression(action.GetWheel())
 	default:
 		return ErrUnavailable
 	}
-	script := "Add-Type -AssemblyName System.Windows.Forms; Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class VrooliInput { [DllImport(\"user32.dll\")] public static extern bool SetCursorPos(int X, int Y); [DllImport(\"user32.dll\")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra); }'; " + expression
-	return b.run(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script)
+	script := "Add-Type -AssemblyName System.Windows.Forms; Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class VrooliInput { [DllImport(\"user32.dll\")] public static extern bool SetCursorPos(int X, int Y); [DllImport(\"user32.dll\")] public static extern void mouse_event(uint flags, uint dx, uint dy, int data, UIntPtr extra); }'; " + fmt.Sprintf("$v=[System.Windows.Forms.SystemInformation]::VirtualScreen; if($v.Width -ne %d -or $v.Height -ne %d){throw 'display changed'}; ", b.width, b.height) + expression
+	return b.runWithTimeout(ctx, windowsCommand(script))
 }
 
 func keyCode(platform, key string) (uint16, bool) {
-	name := strings.ToUpper(strings.TrimSpace(key))
+	if key != strings.TrimSpace(key) || len(key) > 32 {
+		return 0, false
+	}
+	name := strings.ToUpper(key)
 	if platform == "darwin" {
 		codes := map[string]uint16{
 			"A": 0, "B": 11, "C": 8, "D": 2, "E": 14, "F": 3, "G": 5, "H": 4, "I": 34, "J": 38, "K": 40, "L": 37, "M": 46,
@@ -1165,8 +1273,6 @@ func keyCode(platform, key string) (uint16, bool) {
 	return code, ok
 }
 
-func heldKeyID(key string) string { return strings.ToUpper(strings.TrimSpace(key)) }
-
 func windowsKeyCodeExpression(code uint16, down bool) string {
 	flags := uint32(0)
 	if !down {
@@ -1177,7 +1283,7 @@ func windowsKeyCodeExpression(code uint16, down bool) string {
 
 func (b *Backend) macOSHeldFlags(releasingCode uint16, releasing bool) uint32 {
 	var flags uint32
-	for _, code := range b.heldKeys {
+	for code := range b.heldKeys {
 		if !releasing || code != releasingCode {
 			flags |= macOSModifierFlag(code)
 		}
@@ -1198,47 +1304,6 @@ func macOSModifierFlag(code uint16) uint32 {
 	default:
 		return 0
 	}
-}
-
-func macOSKeyCodeCommand(code uint16, down bool, flags, released uint32) []string {
-	script := fmt.Sprintf("ObjC.import('CoreGraphics'); const event=$.CGEventCreateKeyboardEvent(null,%d,%t); if(event===null) throw new Error('keyboard event unavailable'); const flags=($.CGEventSourceFlagsState($.kCGEventSourceStateHIDSystemState)&~%d)|%d; $.CGEventSetFlags(event,flags); $.CGEventPost($.kCGHIDEventTap,event);", code, down, released, flags)
-	return []string{"osascript", "-l", "JavaScript", "-e", script}
-}
-
-func macOSPointerCommand(pointer *desktopv1.PointerAction) []string {
-	if pointer == nil {
-		return nil
-	}
-	button := "$.kCGMouseButtonLeft"
-	down, up := "$.kCGEventLeftMouseDown", "$.kCGEventLeftMouseUp"
-	if pointer.Button == desktopv1.PointerAction_BUTTON_SECONDARY {
-		button, down, up = "$.kCGMouseButtonRight", "$.kCGEventRightMouseDown", "$.kCGEventRightMouseUp"
-	} else if pointer.Button == desktopv1.PointerAction_BUTTON_MIDDLE {
-		button, down, up = "$.kCGMouseButtonCenter", "$.kCGEventOtherMouseDown", "$.kCGEventOtherMouseUp"
-	}
-	point := fmt.Sprintf("$.CGPointMake(%d,%d)", int(pointer.X), int(pointer.Y))
-	if pointer.Kind == desktopv1.PointerAction_KIND_MOVE {
-		return []string{"osascript", "-l", "JavaScript", "-e", fmt.Sprintf("ObjC.import('CoreGraphics'); $.CGWarpMouseCursorPosition(%s);", point)}
-	}
-	eventType := down
-	if pointer.Kind == desktopv1.PointerAction_KIND_UP {
-		eventType = up
-	}
-	return []string{"osascript", "-l", "JavaScript", "-e", fmt.Sprintf("ObjC.import('CoreGraphics'); const point=%s; $.CGWarpMouseCursorPosition(point); const event=$.CGEventCreateMouseEvent(null,%s,point,%s); if(event===null) throw new Error('mouse event unavailable'); $.CGEventPost($.kCGHIDEventTap,event);", point, eventType, button)}
-}
-
-func macOSReleaseButtonCommand(button desktopv1.PointerAction_Button) []string {
-	if button == desktopv1.PointerAction_BUTTON_UNSPECIFIED {
-		return nil
-	}
-	buttonName := "$.kCGMouseButtonLeft"
-	eventType := "$.kCGEventLeftMouseUp"
-	if button == desktopv1.PointerAction_BUTTON_SECONDARY {
-		buttonName, eventType = "$.kCGMouseButtonRight", "$.kCGEventRightMouseUp"
-	} else if button == desktopv1.PointerAction_BUTTON_MIDDLE {
-		buttonName, eventType = "$.kCGMouseButtonCenter", "$.kCGEventOtherMouseUp"
-	}
-	return []string{"osascript", "-l", "JavaScript", "-e", fmt.Sprintf("ObjC.import('CoreGraphics'); const current=$.CGEventCreate(null); const point=$.CGEventGetLocation(current); const event=$.CGEventCreateMouseEvent(null,%s,point,%s); if(event===null) throw new Error('mouse release unavailable'); $.CGEventPost($.kCGHIDEventTap,event);", eventType, buttonName)}
 }
 
 func decodeAction(payload []byte) (*desktopv1.Action, error) {
@@ -1278,29 +1343,68 @@ func runCommandError(ctx context.Context, name string, args ...string) error {
 	return exec.CommandContext(ctx, name, args...).Run()
 }
 
+// Read private values from redirected standard input, even in a process
+// without an attached console. No user text is part of the command line.
+const windowsReadInput = "[System.IO.StreamReader]::new([Console]::OpenStandardInput(),[System.Text.UTF8Encoding]::new($false,$true)).ReadToEnd()"
+
+func windowsCommand(script string) []string {
+	const preamble = "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); "
+	return []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-Command", preamble + script}
+}
+
+func runInput(ctx context.Context, args []string, input string) error {
+	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+	cmd.Stdin = strings.NewReader(input)
+	return cmd.Run()
+}
+
+// Keep typed values out of command lines, logs and script source.
+func (b *Backend) inputWithTimeout(ctx context.Context, args []string, value string) error {
+	if b.input == nil || len(args) == 0 {
+		return ErrUnavailable
+	}
+	ctx, cancel := context.WithTimeout(ctx, commandTimeout)
+	defer cancel()
+	return b.input(ctx, args, value)
+}
+
 func windowsCaptureCommand() []string {
 	script := "$v=[System.Windows.Forms.SystemInformation]::VirtualScreen; $b=New-Object Drawing.Bitmap $v.Width,$v.Height; $g=[Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($v.Left,$v.Top,0,0,$b.Size); $m=New-Object IO.MemoryStream; $b.Save($m,[Drawing.Imaging.ImageFormat]::Png); [Convert]::ToBase64String($m.ToArray()); $g.Dispose(); $b.Dispose(); $m.Dispose()"
-	return []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; " + script}
+	return windowsCommand("Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; " + script)
 }
 
 func windowsActivationProbeCommand() []string {
-	script := `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Windows.Forms; Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class VrooliActivation { [StructLayout(LayoutKind.Sequential)] public struct P { public int X; public int Y; } [StructLayout(LayoutKind.Sequential)] public struct R { public int L; public int T; public int R; public int B; } [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r); [DllImport("user32.dll")] public static extern bool GetCursorPos(out P p); }'; $h=[VrooliActivation]::GetForegroundWindow(); $p=[uint32]0; [VrooliActivation]::GetWindowThreadProcessId($h,[ref]$p)|Out-Null; $r=New-Object VrooliActivation+R; $c=New-Object VrooliActivation+P; if($h -eq [IntPtr]::Zero -or $p -eq 0 -or -not [VrooliActivation]::GetWindowRect($h,[ref]$r) -or -not [VrooliActivation]::GetCursorPos([ref]$c)){ throw 'foreground window unavailable' }; $v=[System.Windows.Forms.SystemInformation]::VirtualScreen; [pscustomobject]@{active_window=[uint64]$h.ToInt64();process_id=$p;pointer_window=[uint64]$h.ToInt64();pointer_x=[int32]$c.X;pointer_y=[int32]$c.Y;x=[int32]$r.L;y=[int32]$r.T;width=[uint32]($r.R-$r.L);height=[uint32]($r.B-$r.T);root_x=[int32]$v.Left;root_y=[int32]$v.Top} | ConvertTo-Json -Compress`
-	return []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script}
+	script := `Add-Type -AssemblyName System.Windows.Forms; Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class VrooliActivation { [StructLayout(LayoutKind.Sequential)] public struct P { public int X; public int Y; } [StructLayout(LayoutKind.Sequential)] public struct R { public int L; public int T; public int R; public int B; } [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r); [DllImport("user32.dll")] public static extern bool GetCursorPos(out P p); }'; $h=[VrooliActivation]::GetForegroundWindow(); $p=[uint32]0; [VrooliActivation]::GetWindowThreadProcessId($h,[ref]$p)|Out-Null; $r=New-Object VrooliActivation+R; $c=New-Object VrooliActivation+P; if($h -eq [IntPtr]::Zero -or $p -eq 0 -or -not [VrooliActivation]::GetWindowRect($h,[ref]$r) -or -not [VrooliActivation]::GetCursorPos([ref]$c)){ throw 'foreground window unavailable' }; $v=[System.Windows.Forms.SystemInformation]::VirtualScreen; [pscustomobject]@{active_window=[uint64]$h.ToInt64();process_id=$p;pointer_window=[uint64]$h.ToInt64();pointer_x=[int32]$c.X;pointer_y=[int32]$c.Y;x=[int32]$r.L;y=[int32]$r.T;width=[uint32]($r.R-$r.L);height=[uint32]($r.B-$r.T);root_x=[int32]$v.Left;root_y=[int32]$v.Top} | ConvertTo-Json -Compress`
+	return windowsCommand(script)
 }
 
 func windowsVerifyWindowProcessCommand(window uint64, pid uint32) []string {
-	script := fmt.Sprintf(`$ErrorActionPreference='Stop'; Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class VrooliVerify { [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); }'; $p=[uint32]0; $h=[IntPtr]::new([int64]%d); if(-not [VrooliVerify]::IsWindow($h) -or [VrooliVerify]::GetWindowThreadProcessId($h,[ref]$p) -eq 0 -or $p -ne [uint32]%d){ throw 'window process mismatch' }`, window, pid)
-	return []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script}
+	script := fmt.Sprintf(`Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class VrooliVerify { [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); }'; $p=[uint32]0; $h=[IntPtr]::new([int64]%d); if(-not [VrooliVerify]::IsWindow($h) -or [VrooliVerify]::GetWindowThreadProcessId($h,[ref]$p) -eq 0 -or $p -ne [uint32]%d){ throw 'window process mismatch' }`, window, pid)
+	return windowsCommand(script)
 }
 
 func windowsApplicationsCommand() []string {
-	script := `$ErrorActionPreference='Stop'; Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes; $root=[System.Windows.Automation.AutomationElement]::RootElement; $windows=$root.FindAll([System.Windows.Automation.TreeScope]::Children,[System.Windows.Automation.Condition]::TrueCondition); $out=@(); foreach($w in $windows){ try { $c=$w.Current; if($c.ProcessId -gt 0 -and $c.ControlType.Id -eq 50032){ $out += [pscustomobject]@{name=[string]$c.Name; runtime_id=([string]::Join(',',($w.GetRuntimeId()))); process_id=[int]$c.ProcessId} } } catch {} }; if($out.Count -eq 0){ '[]' } else { $out | ConvertTo-Json -Compress -Depth 4 }`
-	return []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script}
+	script := `Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes; $root=[System.Windows.Automation.AutomationElement]::RootElement; $windows=$root.FindAll([System.Windows.Automation.TreeScope]::Children,[System.Windows.Automation.Condition]::TrueCondition); $out=@(); foreach($w in $windows){ try { $c=$w.Current; if($c.ProcessId -gt 0 -and $c.ControlType.Id -eq 50032){ $out += [pscustomobject]@{name=[string]$c.Name; runtime_id=([string]::Join(',',($w.GetRuntimeId()))); process_id=[int]$c.ProcessId} } } catch {} }; if($out.Count -eq 0){ '[]' } else { $out | ConvertTo-Json -Compress -Depth 4 }`
+	return windowsCommand(script)
 }
 
 func windowsApplicationForProcessCommand(processID uint32) []string {
-	script := fmt.Sprintf(`$ErrorActionPreference='Stop'; Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes; $root=[System.Windows.Automation.AutomationElement]::RootElement; $windows=$root.FindAll([System.Windows.Automation.TreeScope]::Children,[System.Windows.Automation.Condition]::TrueCondition); $out=@(); foreach($w in $windows){ try { $c=$w.Current; if($c.ProcessId -eq %d -and $c.ControlType.Id -eq 50032){ $out += [pscustomobject]@{name=[string]$c.Name; runtime_id=([string]::Join(',',($w.GetRuntimeId()))); process_id=[int]$c.ProcessId} } } catch {} }; if($out.Count -eq 0){ '[]' } elseif($out.Count -eq 1){ $out | ConvertTo-Json -Compress -Depth 4 } else { $out | Select-Object -First 1 | ConvertTo-Json -Compress -Depth 4 }`, processID)
-	return []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script}
+	script := fmt.Sprintf(`Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes
+$owner=[int]%d
+$root=[System.Windows.Automation.AutomationElement]::RootElement
+$condition=[System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty,$owner)
+$windows=$root.FindAll([System.Windows.Automation.TreeScope]::Children,$condition)
+foreach($w in $windows){
+    try {
+        $c=$w.Current
+        if($c.ProcessId -eq $owner -and $c.ControlType.Id -eq 50032){
+            [pscustomobject]@{name=[string]$c.Name; runtime_id=([string]::Join(',',($w.GetRuntimeId()))); process_id=[int]$c.ProcessId} | ConvertTo-Json -Compress -Depth 4
+            return
+        }
+    } catch {}
+}
+'[]'`, processID)
+	return windowsCommand(script)
 }
 
 func macOSApplicationsCommand() []string {
@@ -1335,7 +1439,7 @@ func macOSSemanticCommand(runtimeID string) []string {
 // Reacquire the observed top-level window before resolving an element.
 // Restrict the desktop search to direct children and verify its process.
 func windowsWindowLookup(windowID string, processID uint32) string {
-	return fmt.Sprintf(`$ErrorActionPreference='Stop'; Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes;
+	return fmt.Sprintf(`Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes;
 $property=[System.Windows.Automation.AutomationElement]::RuntimeIdProperty
 $root=[System.Windows.Automation.AutomationElement]::RootElement
 $condition=[System.Windows.Automation.PropertyCondition]::new($property,[int[]]@(%s))
@@ -1347,28 +1451,48 @@ if($null -eq $window -or $window.Current.ProcessId -ne %d){ throw 'window unavai
 func windowsElementLookup(element windowsElement, processID uint32) string {
 	return windowsWindowLookup(element.windowRuntimeID, processID) + fmt.Sprintf(`$condition=[System.Windows.Automation.PropertyCondition]::new($property,[int[]]@(%s))
 $e=$window.FindFirst([System.Windows.Automation.TreeScope]::Subtree,$condition)
-if($null -eq $e -or $e.Current.IsPassword){ throw 'element unavailable' }
+if($null -eq $e -or $e.Current.ProcessId -ne $window.Current.ProcessId -or $e.Current.IsPassword){ throw 'element unavailable' }
 `, element.runtimeID)
 }
 
 func windowsSemanticCommand(runtimeID string, processID uint32) []string {
-	script := windowsWindowLookup(runtimeID, processID) + `$out=New-Object System.Collections.Generic.List[object]; function Walk([System.Windows.Automation.AutomationElement]$e,[int]$parent,[int]$depth){ if($out.Count -ge 128 -or $depth -gt 16){ return }; try { $c=$e.Current; $id=$out.Count; $editable=$false; $pattern=$null; try { $editable=$e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$pattern) } catch {}; $value=''; if($c.IsPassword){ $editable=$false }; if($editable){ try { $value=[string]$pattern.Current.Value } catch {} }; $out.Add([pscustomobject]@{name=[string]$c.Name; runtime_id=([string]::Join(',',($e.GetRuntimeId()))); value=$value; editable=[bool]$editable; role=[int]$c.ControlType.Id; parent_index=$parent; window_index=0}); $children=$e.FindAll([System.Windows.Automation.TreeScope]::Children,[System.Windows.Automation.Condition]::TrueCondition); foreach($child in $children){ Walk $child $id ($depth+1) } } catch {} }; Walk $window -1 0; if($out.Count -eq 0){ '[]' } else { $out | ConvertTo-Json -Compress -Depth 5 }`
-	return []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script}
+	script := windowsWindowLookup(runtimeID, processID) + `
+$out=New-Object System.Collections.Generic.List[object]
+$owner=$window.Current.ProcessId
+function Walk([System.Windows.Automation.AutomationElement]$e,[int]$parent,[int]$depth){
+    if($out.Count -ge 128 -or $depth -gt 16){ return }
+    try {
+        $c=$e.Current
+        if($c.ProcessId -ne $owner -or $c.IsPassword){ return }
+        $id=$out.Count
+        $editable=$false
+        $pattern=$null
+        try { $editable=$e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$pattern) } catch {}
+        $value=''
+        if($editable){ try { $value=[string]$pattern.Current.Value } catch {} }
+        $out.Add([pscustomobject]@{name=[string]$c.Name; runtime_id=([string]::Join(',',($e.GetRuntimeId()))); value=$value; editable=[bool]$editable; role=[int]$c.ControlType.Id; parent_index=$parent; window_index=0})
+        $children=$e.FindAll([System.Windows.Automation.TreeScope]::Children,[System.Windows.Automation.Condition]::TrueCondition)
+        foreach($child in $children){ Walk $child $id ($depth+1) }
+    } catch {}
+}
+Walk $window -1 0
+if($out.Count -eq 0){ '[]' } else { $out | ConvertTo-Json -Compress -Depth 5 }`
+	return windowsCommand(script)
 }
 
 func windowsReadTextCommand(element windowsElement, processID uint32) []string {
 	script := windowsElementLookup(element, processID) + `$p=$null; if(-not $e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$p)){ throw 'value pattern unavailable' }; ([string]$p.Current.Value) | ConvertTo-Json -Compress`
-	return []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script}
+	return windowsCommand(script)
 }
 
-func windowsSetTextCommand(element windowsElement, processID uint32, value string) []string {
-	script := windowsElementLookup(element, processID) + fmt.Sprintf(`$p=$null; if(-not $e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$p)){ throw 'value pattern unavailable' }; $p.SetValue(%s)`, powershellString(value))
-	return []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script}
+func windowsSetTextCommand(element windowsElement, processID uint32) []string {
+	script := windowsElementLookup(element, processID) + `$p=$null; if(-not $e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$p)){ throw 'value pattern unavailable' }; $p.SetValue(` + windowsReadInput + ")"
+	return windowsCommand(script)
 }
 
 func windowsInvokeCommand(element windowsElement, processID uint32) []string {
 	script := windowsElementLookup(element, processID) + `$p=$null; if(-not $e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$p)){ throw 'invoke pattern unavailable' }; $p.Invoke()`
-	return []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script}
+	return windowsCommand(script)
 }
 
 func (b *Backend) readSemanticText(ctx context.Context, element windowsElement) (string, error) {
@@ -1397,11 +1521,11 @@ func (b *Backend) setSemanticText(ctx context.Context, element windowsElement, v
 	if !b.validRuntimeID(element.runtimeID) || (b.platform == "windows" && !validRuntimeID(element.windowRuntimeID)) {
 		return ErrUnavailable
 	}
-	command := windowsSetTextCommand(element, b.semanticProcessID, value)
+	command := windowsSetTextCommand(element, b.semanticProcessID)
 	if b.platform == "darwin" {
-		command = macOSSetTextCommand(element.runtimeID, value)
+		command = macOSSetTextCommand(element.runtimeID)
 	}
-	return b.runWithTimeout(ctx, command)
+	return b.inputWithTimeout(ctx, command, value)
 }
 
 func (b *Backend) invokeSemantic(ctx context.Context, element windowsElement) error {
@@ -1497,9 +1621,9 @@ func macOSReadTextCommand(runtimeID string) []string {
 	return []string{"osascript", "-l", "JavaScript", "-e", script}
 }
 
-func macOSSetTextCommand(runtimeID, value string) []string {
+func macOSSetTextCommand(runtimeID string) []string {
 	pid, window, element := macOSRuntimeParts(runtimeID)
-	script := fmt.Sprintf(`const se=Application("System Events"); const pid=%d; const wi=%d; const ei=%d; const value=%s; let target=null; for (const p of se.applicationProcesses()) { try { if (Number(p.unixId())===pid) { const ws=p.windows(); if(wi>=0 && wi<ws.length){ target=ws[wi]; if(ei>0){ const all=target.entireContents(); target=all[ei-1]; } } break; } } catch(e) {} } if(!target) throw new Error("element not found"); target.value=value;`, pid, window, element, strconv.Quote(value))
+	script := fmt.Sprintf(`const se=Application("System Events"); const pid=%d; const wi=%d; const ei=%d; ObjC.import('Foundation'); const value=ObjC.unwrap($.NSString.alloc.initWithDataEncoding($.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile,$.NSUTF8StringEncoding)); let target=null; for (const p of se.applicationProcesses()) { try { if (Number(p.unixId())===pid) { const ws=p.windows(); if(wi>=0 && wi<ws.length){ target=ws[wi]; if(ei>0){ const all=target.entireContents(); target=all[ei-1]; } } break; } } catch(e) {} } if(!target) throw new Error("element not found"); target.value=value;`, pid, window, element)
 	return []string{"osascript", "-l", "JavaScript", "-e", script}
 }
 
@@ -1609,22 +1733,29 @@ func roleFromRuntimeRecord(record windowsElementRecord) uint32 {
 	return 0
 }
 
-func windowsPointerExpression(x, y string, kind desktopv1.PointerAction_Kind, button desktopv1.PointerAction_Button) string {
+func windowsMove(x, y int) string {
+	return fmt.Sprintf("if(-not [VrooliInput]::SetCursorPos(($v.Left + %d),($v.Top + %d))){throw 'pointer unavailable'}", x, y)
+}
+
+func windowsPointerExpression(x, y int, kind desktopv1.PointerAction_Kind, button desktopv1.PointerAction_Button) string {
 	flags := map[desktopv1.PointerAction_Button]string{desktopv1.PointerAction_BUTTON_PRIMARY: "0x0002", desktopv1.PointerAction_BUTTON_SECONDARY: "0x0008", desktopv1.PointerAction_BUTTON_MIDDLE: "0x0020"}
 	ups := map[desktopv1.PointerAction_Button]string{desktopv1.PointerAction_BUTTON_PRIMARY: "0x0004", desktopv1.PointerAction_BUTTON_SECONDARY: "0x0010", desktopv1.PointerAction_BUTTON_MIDDLE: "0x0040"}
 	flag, up := flags[button], ups[button]
 	if flag == "" {
 		flag, up = flags[desktopv1.PointerAction_BUTTON_PRIMARY], ups[desktopv1.PointerAction_BUTTON_PRIMARY]
 	}
-	move := fmt.Sprintf("[VrooliInput]::SetCursorPos(%s,%s)", x, y)
+	move := windowsMove(x, y)
 	switch kind {
 	case desktopv1.PointerAction_KIND_DOWN:
 		return move + fmt.Sprintf("; [VrooliInput]::mouse_event(%s,0,0,0,[UIntPtr]::Zero)", flag)
 	case desktopv1.PointerAction_KIND_UP:
 		return move + fmt.Sprintf("; [VrooliInput]::mouse_event(%s,0,0,0,[UIntPtr]::Zero)", up)
-	default:
+	case desktopv1.PointerAction_KIND_MOVE:
+		return move
+	case desktopv1.PointerAction_KIND_CLICK:
 		return move + fmt.Sprintf("; [VrooliInput]::mouse_event(%s,0,0,0,[UIntPtr]::Zero); [VrooliInput]::mouse_event(%s,0,0,0,[UIntPtr]::Zero)", flag, up)
 	}
+	return ""
 }
 
 func (b *Backend) releaseWindowsButton(ctx context.Context, button desktopv1.PointerAction_Button) error {
@@ -1633,15 +1764,15 @@ func (b *Backend) releaseWindowsButton(ctx context.Context, button desktopv1.Poi
 	if !ok {
 		return ErrUnavailable
 	}
-	script := "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class VrooliInput { [DllImport(\"user32.dll\")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra); }'; " + fmt.Sprintf("[VrooliInput]::mouse_event(%s,0,0,0,[UIntPtr]::Zero)", up)
-	return b.runWithTimeout(ctx, []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script})
+	script := "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class VrooliInput { [DllImport(\"user32.dll\")] public static extern void mouse_event(uint flags, uint dx, uint dy, int data, UIntPtr extra); }'; " + fmt.Sprintf("[VrooliInput]::mouse_event(%s,0,0,0,[UIntPtr]::Zero)", up)
+	return b.runWithTimeout(ctx, windowsCommand(script))
 }
 
 func windowsWheelExpression(action *desktopv1.WheelAction) string {
 	if action == nil {
 		return ""
 	}
-	move := fmt.Sprintf("[VrooliInput]::SetCursorPos(%d,%d)", int(action.X), int(action.Y))
+	move := windowsMove(int(action.X), int(action.Y))
 	parts := []string{move}
 	if action.VerticalTicks != 0 {
 		parts = append(parts, fmt.Sprintf("[VrooliInput]::mouse_event(0x0800,0,0,%d,[UIntPtr]::Zero)", int(action.VerticalTicks)*120))
@@ -1650,42 +1781,4 @@ func windowsWheelExpression(action *desktopv1.WheelAction) string {
 		parts = append(parts, fmt.Sprintf("[VrooliInput]::mouse_event(0x1000,0,0,%d,[UIntPtr]::Zero)", int(action.HorizontalTicks)*120))
 	}
 	return strings.Join(parts, "; ")
-}
-
-func macOSWheelScript(action *desktopv1.WheelAction) string {
-	if action == nil {
-		return ""
-	}
-	var commands []string
-	appendScroll := func(direction string, ticks int32) {
-		if ticks < 0 {
-			direction = oppositeScrollDirection(direction)
-			ticks = -ticks
-		}
-		for i := int32(0); i < ticks; i++ {
-			commands = append(commands, "scroll "+direction)
-		}
-	}
-	appendScroll("up", action.VerticalTicks)
-	appendScroll("right", action.HorizontalTicks)
-	return "tell application \"System Events\"\n" + strings.Join(commands, "\n") + "\nend tell"
-}
-
-func oppositeScrollDirection(direction string) string {
-	switch direction {
-	case "up":
-		return "down"
-	case "right":
-		return "left"
-	default:
-		return direction
-	}
-}
-
-func powershellString(value string) string { return "'" + strings.ReplaceAll(value, "'", "''") + "'" }
-
-func appleScriptString(value string) string {
-	value = strings.ReplaceAll(value, `\`, `\\`)
-	value = strings.ReplaceAll(value, `"`, `\"`)
-	return `"` + value + `"`
 }

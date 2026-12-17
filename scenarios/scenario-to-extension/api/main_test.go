@@ -381,8 +381,8 @@ func TestTestExtensionHandler(t *testing.T) {
 		}
 
 		assertErrorResponse(t, w, http.StatusGone)
-		if !strings.Contains(w.Body.String(), "existing authorized BAS session") {
-			t.Fatalf("legacy path rejection should direct callers to managed BAS validation: %s", w.Body.String())
+		if !strings.Contains(w.Body.String(), "existing authorized Device Control session") {
+			t.Fatalf("legacy path rejection should direct callers to managed Device Control validation: %s", w.Body.String())
 		}
 	})
 

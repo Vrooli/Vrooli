@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -412,17 +413,16 @@ func (c *HTTPDeviceClient) AttachWebView(ctx context.Context, lease Lease, packa
 }
 
 func (c *HTTPDeviceClient) AttachWebViewWithTransport(ctx context.Context, lease Lease, packageName, transport string) (WebViewAttachment, error) {
+	if strings.TrimSpace(lease.DeviceID) == "" || strings.TrimSpace(lease.Token) == "" || strings.TrimSpace(packageName) == "" {
+		return WebViewAttachment{}, fmt.Errorf("WebView requires a leased device identity, token and package")
+	}
 	if strings.TrimSpace(transport) == "" {
 		transport = strings.TrimSpace(c.DeviceTransport)
 	}
 	requestCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 	var response struct {
-		Endpoint struct {
-			CDPEndpoint string `json:"cdp_endpoint"`
-			RendererID  string `json:"renderer_id"`
-			RendererURL string `json:"renderer_url"`
-		} `json:"endpoint"`
+		Endpoint WebViewAttachment `json:"endpoint"`
 	}
 	request := map[string]string{"actor": c.actor(""), "lease_token": lease.Token, "package": packageName}
 	if strings.TrimSpace(transport) != "" {
@@ -431,8 +431,8 @@ func (c *HTTPDeviceClient) AttachWebViewWithTransport(ctx context.Context, lease
 	if err := c.post(requestCtx, "/api/v1/devices/"+urlPathSegment(lease.DeviceID)+"/webview/attach", request, &response); err != nil {
 		return WebViewAttachment{}, err
 	}
-	if strings.TrimSpace(response.Endpoint.CDPEndpoint) == "" {
-		return WebViewAttachment{}, fmt.Errorf("device-control WebView attach omitted cdp endpoint")
+	if strings.TrimSpace(response.Endpoint.AttachmentID) == "" {
+		return WebViewAttachment{}, fmt.Errorf("device-control WebView attach omitted attachment id")
 	}
 	if strings.TrimSpace(response.Endpoint.RendererID) == "" {
 		return WebViewAttachment{}, fmt.Errorf("device-control WebView attach omitted renderer id")
@@ -440,7 +440,7 @@ func (c *HTTPDeviceClient) AttachWebViewWithTransport(ctx context.Context, lease
 	if strings.TrimSpace(response.Endpoint.RendererURL) == "" {
 		return WebViewAttachment{}, fmt.Errorf("device-control WebView attach omitted renderer url")
 	}
-	return WebViewAttachment{CDPEndpoint: response.Endpoint.CDPEndpoint, RendererID: response.Endpoint.RendererID, RendererURL: response.Endpoint.RendererURL}, nil
+	return response.Endpoint, nil
 }
 
 func (c *HTTPDeviceClient) actor(actor string) string {
@@ -627,3 +627,5 @@ func (c *HTTPDeviceClient) ClientOrDefault() *http.Client {
 }
 
 var _ DeviceClient = (*HTTPDeviceClient)(nil)
+
+func urlPathSegment(value string) string { return url.PathEscape(strings.TrimSpace(value)) }

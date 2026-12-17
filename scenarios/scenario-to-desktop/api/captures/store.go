@@ -3,7 +3,9 @@ package captures
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -67,12 +69,24 @@ func (s *FileStore) load() error {
 	return json.Unmarshal(raw, &s.data)
 }
 
-func (s *FileStore) flush() error {
-	raw, err := json.Marshal(s.data)
+// commit requires the write lock. New metadata becomes visible to readers
+// only after the ledger is durable. Keep the old view on failed writes.
+func (s *FileStore) commit(scenario string, captures []Capture) error {
+	next := maps.Clone(s.data)
+	if len(captures) == 0 {
+		delete(next, scenario)
+	} else {
+		next[scenario] = captures
+	}
+	raw, err := json.Marshal(next)
 	if err != nil {
 		return fmt.Errorf("marshaling captures metadata: %w", err)
 	}
-	return storage.WriteFileAtomic(s.metaPath, raw, 0)
+	if err := storage.WriteFileAtomic(s.metaPath, raw, 0o600); err != nil {
+		return err
+	}
+	s.data = next
+	return nil
 }
 
 func (s *FileStore) List(scenarioName string) ([]Capture, error) {
@@ -87,67 +101,57 @@ func (s *FileStore) List(scenarioName string) ([]Capture, error) {
 	return out, nil
 }
 
-func (s *FileStore) Add(capture Capture) error {
+func (s *FileStore) Add(c Capture) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.data[capture.ScenarioName] = append(s.data[capture.ScenarioName], capture)
-	return s.flush()
+	return s.commit(c.ScenarioName, append(s.data[c.ScenarioName], c))
 }
 
-func (s *FileStore) UpdatePipelineID(scenarioName, captureID, pipelineID string) error {
+func (s *FileStore) update(scenario, id string, change func(*Capture)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for i := range s.data[scenarioName] {
-		if s.data[scenarioName][i].ID == captureID {
-			s.data[scenarioName][i].PipelineID = pipelineID
-			return s.flush()
+	caps := slices.Clone(s.data[scenario])
+	for i := range caps {
+		if caps[i].ID == id {
+			if change == nil {
+				caps = slices.Delete(caps, i, i+1)
+			} else {
+				change(&caps[i])
+			}
+			return s.commit(scenario, caps)
 		}
 	}
-	return fmt.Errorf("capture %q not found for scenario %q", captureID, scenarioName)
+	return fmt.Errorf("capture %q not found for scenario %q", id, scenario)
 }
 
-func (s *FileStore) Void(scenarioName, captureID, reason, supersededBy string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for i := range s.data[scenarioName] {
-		if s.data[scenarioName][i].ID == captureID {
-			now := time.Now().UTC()
-			s.data[scenarioName][i].VoidReason = reason
-			s.data[scenarioName][i].VoidedAt = &now
-			s.data[scenarioName][i].SupersededBy = supersededBy
-			return s.flush()
-		}
-	}
-	return fmt.Errorf("capture %q not found for scenario %q", captureID, scenarioName)
+func (s *FileStore) UpdatePipelineID(scenario, id, pipelineID string) error {
+	return s.update(scenario, id, func(c *Capture) { c.PipelineID = pipelineID })
 }
 
-func (s *FileStore) Delete(scenarioName, captureID string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	caps := s.data[scenarioName]
-	for i, c := range caps {
-		if c.ID == captureID {
-			s.data[scenarioName] = append(caps[:i], caps[i+1:]...)
-			return s.flush()
-		}
-	}
-	return fmt.Errorf("capture %q not found for scenario %q", captureID, scenarioName)
+func (s *FileStore) Void(scenario, id, reason, supersededBy string) error {
+	return s.update(scenario, id, func(c *Capture) {
+		now := time.Now().UTC()
+		c.VoidReason = reason
+		c.VoidedAt = &now
+		c.SupersededBy = supersededBy
+	})
 }
 
-func (s *FileStore) DeleteAll(scenarioName string) ([]Capture, error) {
+func (s *FileStore) Delete(scenario, id string) error {
+	return s.update(scenario, id, nil)
+}
+
+func (s *FileStore) DeleteAll(scenario string) ([]Capture, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	deleted := s.data[scenarioName]
-	if deleted == nil {
+	deleted := s.data[scenario]
+	if len(deleted) == 0 {
 		return []Capture{}, nil
 	}
-	out := make([]Capture, len(deleted))
-	copy(out, deleted)
-	delete(s.data, scenarioName)
-	if err := s.flush(); err != nil {
+	if err := s.commit(scenario, nil); err != nil {
 		return nil, err
 	}
-	return out, nil
+	return deleted, nil
 }
 
 func (s *FileStore) Summary(scenarioName string) (CapturesSummary, error) {

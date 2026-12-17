@@ -20,7 +20,7 @@ export function createLoopbackAuthorization(
             response.setHeader("Connection", "close");
             response.setHeader("Content-Type", "text/plain; charset=utf-8");
             const target = request.url ?? "";
-            const path = target.split("?", 1)[0];
+            const [path = ""] = target.split("?", 1);
             const query = target.slice(path.length + 1);
             if (controller.signal.aborted || request.method !== "GET" || request.headers.host !== redirect.host || path !== redirect.pathname) {
                 response.writeHead(404).end();
@@ -52,7 +52,7 @@ export function createLoopbackAuthorization(
         };
         const fail = (error: unknown) => {
             close();
-            reject(error);
+            reject(error instanceof Error ? error : new Error("Unable to complete sign-in"));
         };
         const cancel = () => fail(new Error("Sign-in was cancelled"));
         cancelPending = cancel;

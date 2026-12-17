@@ -3,8 +3,8 @@
 package main
 
 import (
-	"device-control/internal/desktopcompanion"
-	"device-control/internal/desktopwebrtc"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopcompanion"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopwebrtc"
 )
 
 type waylandCompanion interface {

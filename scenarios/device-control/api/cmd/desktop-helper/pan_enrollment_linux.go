@@ -9,7 +9,7 @@ import (
 	"flag"
 	"io"
 
-	"device-control/internal/desktoprelease"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktoprelease"
 )
 
 func verifyPanEnrollment(ctx context.Context, args []string, stdout, stderr io.Writer) error {

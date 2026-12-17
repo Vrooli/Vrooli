@@ -53,19 +53,21 @@ describe("DashboardPage", () => {
     vi.clearAllMocks();
   });
 
-  it("leads with the fleet, then the wizard, run history, and a demoted health card", () => {
+  it("leads with the fleet, then Add a machine, run history, and a demoted health card", () => {
     renderWithProviders(<DashboardPage />);
 
     expect(screen.getByTestId(selectors.pages.dashboard)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: strings.pages.dashboard.title })).toBeInTheDocument();
 
     const fleet = screen.getByTestId(selectors.fleet.panel);
-    const wizard = screen.getByTestId(selectors.fleet.onboard.form);
+    const addMachine = screen.getByTestId(selectors.fleet.addMachine.panel);
+    const join = screen.getByTestId(selectors.fleet.join.panel);
     const runs = screen.getByTestId(selectors.runs.panel);
     const health = screen.getByTestId(selectors.health.card);
-    // Fleet first, then the wizard, then runs, then the (demoted) health card.
-    expect(follows(fleet, wizard)).toBe(true);
-    expect(follows(wizard, runs)).toBe(true);
+    // Fleet first, then the Add a machine panel (machine-side join by default), then runs, then the demoted health card.
+    expect(addMachine).toContainElement(join);
+    expect(follows(fleet, addMachine)).toBe(true);
+    expect(follows(addMachine, runs)).toBe(true);
     expect(follows(runs, health)).toBe(true);
   });
 

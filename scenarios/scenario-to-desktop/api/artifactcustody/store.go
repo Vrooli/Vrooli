@@ -584,3 +584,17 @@ func (s *Store) persist() error {
 	_, err = storage.WriteReaderAtomic(filepath.Join(s.root, "index.json"), bytes.NewReader(b), 0600)
 	return err
 }
+
+// FileDigest streams an artifact through SHA-256 without retaining package bytes in memory.
+func FileDigest(path string) (string, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return "", err
+	}
+	return "sha256:" + hex.EncodeToString(hash.Sum(nil)), nil
+}

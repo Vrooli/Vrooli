@@ -32,16 +32,17 @@ import (
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/testutil"
 )
 
-func TestApplyPlaywrightConventionsUsesAllocatedPort(t *testing.T) {
+func TestApplyPlaywrightConventionsDoesNotReuseAPIListener(t *testing.T) {
 	ports := testutil.NewMockPortAllocator()
-	ports.SetPort("playwright-driver", "http", 48000)
+	ports.SetPort("api", "http", 48000)
 	s := &Supervisor{opts: Options{BundlePath: t.TempDir()}, fs: RealFileSystem{}, envReader: RealEnvReader{}, telemetry: telemetry.NopRecorder{}, portAllocator: ports}
-	env := map[string]string{}
-	if err := s.applyPlaywrightConventions(manifest.Service{ID: "playwright-driver"}, env); err == nil {
-		t.Fatal("missing packaged browser path should fail closed")
+	svc := manifest.Service{ID: "api", Env: map[string]string{"PLAYWRIGHT_DRIVER_DIR": "resources/playwright-driver"}}
+	env := map[string]string{"API_PORT": "48000"}
+	if err := s.applyPlaywrightConventions(svc, env); err == nil {
+		t.Fatal("missing packaged browser allowed")
 	}
-	if env["PLAYWRIGHT_DRIVER_PORT"] != "48000" || env["PLAYWRIGHT_DRIVER_URL"] != "http://127.0.0.1:48000" || env["ENGINE"] != "playwright" {
-		t.Fatalf("allocated browser route was not published: %#v", env)
+	if env["PLAYWRIGHT_DRIVER_PORT"] != "" || env["PLAYWRIGHT_DRIVER_URL"] != "" {
+		t.Fatal("bound an unverified driver to the API listener")
 	}
 }
 
@@ -507,7 +508,7 @@ func TestPublishPeerRecordUsesAllocatedPorts(t *testing.T) {
 	allocator.SetPort("api", "api", 23117)
 	allocator.SetPort("landing-page-business-suite--api", "api", 23119)
 	m := &manifest.Manifest{
-		App:      manifest.App{Scenario: "browser-automation-studio", Version: "1.2.3"},
+		App:      manifest.App{Scenario: "device-control", Version: "1.2.3"},
 		IPC:      manifest.IPC{Port: 23118, AuthTokenRel: "runtime/auth-token"},
 		Services: []manifest.Service{{ID: "api"}, {ID: "landing-page-business-suite--api"}},
 	}
@@ -521,7 +522,7 @@ func TestPublishPeerRecordUsesAllocatedPorts(t *testing.T) {
 	if err := s.publishPeerRecord(); err != nil {
 		t.Fatalf("publishPeerRecord() error = %v", err)
 	}
-	record, err := peerrecord.Read(home, "browser-automation-studio")
+	record, err := peerrecord.Read(home, "device-control")
 	if err != nil {
 		t.Fatal(err)
 	}

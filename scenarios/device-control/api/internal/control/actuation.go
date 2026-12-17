@@ -2,14 +2,15 @@ package control
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
-	authdomain "device-control/internal/auth"
-	"device-control/internal/execution"
-	"device-control/strategy"
+	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/execution"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"github.com/google/uuid"
 )
@@ -50,7 +51,7 @@ type ScreenResult struct {
 	Detail    string                       `json:"detail,omitempty"`
 }
 
-func (s *Service) resolveExactOrUniqueDevice(ctx context.Context, selector string) (Device, error) {
+func (s *Service) resolveExactOrUniqueDevice(_ context.Context, selector string) (Device, error) {
 	selector = strings.TrimSpace(selector)
 	if selector == "" {
 		return Device{}, fmt.Errorf("device is required")
@@ -75,7 +76,7 @@ func (s *Service) resolveExactOrUniqueDevice(ctx context.Context, selector strin
 		// route and adapter probes the caller performs next still prove it.
 		matches = named
 	} else {
-		for _, device := range s.Devices(ctx) {
+		for _, device := range s.StoredDevices() {
 			if device.ID == selector {
 				matches = []Device{device}
 				break
@@ -113,14 +114,13 @@ func (s *Service) Screen(ctx context.Context, req ScreenRequest) (result ScreenR
 		return result, err
 	}
 	defer func() {
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		if _, releaseErr := s.ReleaseContext(cleanupCtx, lease.ID); releaseErr != nil {
+
+		if _, releaseErr := s.ReleaseContext(ctx, lease.ID); releaseErr != nil {
 			result.Status = "unavailable"
 			if err == nil {
 				err = fmt.Errorf("screen operation completed but lease release failed: %w", releaseErr)
 			} else {
-				err = fmt.Errorf("%v; lease release failed: %w", err, releaseErr)
+				err = errors.Join(err, fmt.Errorf("lease release failed: %w", releaseErr))
 			}
 		}
 	}()
@@ -210,7 +210,7 @@ func (s *Service) applyScreenOperation(ctx context.Context, req ScreenRequest, r
 	if err != nil {
 		return result, fmt.Errorf("read screen state before operation: %w", err)
 	}
-	if workspacePrepare && (!knownDeviceTargetScreen(result.Before) || (result.Before.LockState == "locked" && req.AuthProfileID == "")) {
+	if workspacePrepare && !knownDeviceTargetScreen(result.Before) {
 		return result, ErrDeviceTargetUnavailable
 	}
 	want := "on"
@@ -232,7 +232,7 @@ func (s *Service) applyScreenOperation(ctx context.Context, req ScreenRequest, r
 		if commandErr != nil {
 			audit.Outcome = "failed"
 		}
-		s.persistDirectAudit(ctx, audit)
+		s.journal.Append(ctx, audit)
 	}
 	var verifyErr error
 	result.After, err, verifyErr = waitForScreenState(ctx, read, want)
@@ -244,7 +244,7 @@ func (s *Service) applyScreenOperation(ctx context.Context, req ScreenRequest, r
 		return result, verifyErr
 	}
 	if op == "ready" {
-		if result.After.LockState == "locked" && req.AuthProfileID == "" && !workspacePrepare {
+		if result.After.LockState == "locked" && req.AuthProfileID == "" {
 			dismisser, supported := selected.(strategy.KeyguardDismisser)
 			if supported {
 				if err = validate(); err != nil {
@@ -255,7 +255,7 @@ func (s *Service) applyScreenOperation(ctx context.Context, req ScreenRequest, r
 				if err != nil {
 					audit.Outcome = "failed"
 				}
-				s.persistDirectAudit(ctx, audit)
+				s.journal.Append(ctx, audit)
 				if err != nil {
 					return result, fmt.Errorf("keyguard dismissal failed: %w", err)
 				}
@@ -342,7 +342,7 @@ func (s *Service) applyScreenOperation(ctx context.Context, req ScreenRequest, r
 			if homeErr != nil {
 				audit.Outcome = "failed"
 			}
-			s.persistDirectAudit(ctx, audit)
+			s.journal.Append(ctx, audit)
 			for attempt := 0; attempt < 5; attempt++ {
 				result.After, err = read(ctx)
 				homeOutcome.ObservationSource = "StateReader"
@@ -413,10 +413,15 @@ func (s *Service) ActuateDevice(ctx context.Context, deviceID, actor, leaseToken
 	if strings.TrimSpace(leaseToken) == "" {
 		return Audit{}, fmt.Errorf("direct actuation requires a lease")
 	}
-	session, err := s.sessionForLease(ctx, deviceID, leaseToken)
+	session, err := s.sessionToken(ctx, deviceID, leaseToken, false)
 	if err != nil {
 		return Audit{}, err
 	}
+	return s.actuate(ctx, session, actor, request)
+}
+
+func (s *Service) actuate(ctx context.Context, session Session, actor string, request DirectActuation) (Audit, error) {
+	deviceID := session.DeviceID
 	operationCtx, finish, err := s.registerSessionOperation(ctx, session, deviceID, 30*time.Second)
 	if err != nil {
 		return Audit{}, err
@@ -449,8 +454,13 @@ func (s *Service) ActuateDevice(ctx context.Context, deviceID, actor, leaseToken
 			return Audit{}, fmt.Errorf("transport %q is unavailable for direct actuation on device %q", request.Transport, deviceID)
 		}
 		capability, found := profile.Capabilities[directActuationCapability(request)]
-		if !found || capability.Status != strategy.StatusAvailable {
+		if !found || capability.Status != strategy.StatusAvailable || !declaresDirectAction(profile, request) {
 			return Audit{}, fmt.Errorf("transport %q does not currently prove capability %q for device %q", request.Transport, directActuationCapability(request), deviceID)
+		}
+	}
+	if isDeviceTargetActor(session.Actor) && localAndroidTarget(deviceRecord) && (request.Key != "" || request.Text != "") {
+		if err := s.requireTargetInputScreen(operationCtx, session); err != nil {
+			return Audit{}, err
 		}
 	}
 	adapter, ok, err := s.leasedEffectStrategy(operationCtx, session, deviceID, request.Transport)
@@ -510,6 +520,11 @@ func (s *Service) ActuateDevice(ctx context.Context, deviceID, actor, leaseToken
 			return Audit{}, &strategy.UnsupportedCapabilityError{Capability: strategy.CapInput, Operation: "direct actuation"}
 		}
 		for i := 0; i < repeat && err == nil; i++ {
+			if i > 0 {
+				if err = s.checkLeaseAttachment(operationCtx, session); err != nil {
+					break
+				}
+			}
 			if err = operationCtx.Err(); err == nil {
 				err = input.Actuate(operationCtx, strategy.Actuation{Key: keyEvent(request.Key), Text: request.Text, CausationID: causationID})
 			}
@@ -537,11 +552,8 @@ func (s *Service) ActuateDevice(ctx context.Context, deviceID, actor, leaseToken
 	// A command failure is still an interactive actuation attempt and must be
 	// auditable. It remains explicitly non-evidence-backed; only flow runs
 	// create reproducible evidence.
-	s.persistDirectAudit(ctx, record)
-	if err != nil {
-		return Audit{}, err
-	}
-	return record, nil
+	s.journal.Append(ctx, record)
+	return record, err
 }
 
 func directActuationCapability(request DirectActuation) string {
@@ -571,6 +583,19 @@ func keyEvent(key string) *strategy.KeyEvent {
 	return &strategy.KeyEvent{Kind: "press", Key: key}
 }
 
+// Both automatic and explicit transport selection must match the operation
+// advertised by the current profile. A Cast receiver with volume control does
+// not own playback on a separate Android TV Remote transport.
+func declaresDirectAction(profile strategy.DeviceTransport, request DirectActuation) bool {
+	if property := strings.TrimSpace(request.Property); property != "" {
+		return profileHasWritableProperty(profile, property)
+	}
+	if operation := strings.TrimSpace(firstNonEmpty(request.Media, request.Action)); operation != "" {
+		return slices.Contains(profile.Operations, operation)
+	}
+	return true
+}
+
 func (s *Service) transportForDirectActuation(deviceID string, request DirectActuation) string {
 	record, ok := s.devices.Get(deviceID)
 	if !ok {
@@ -581,8 +606,9 @@ func (s *Service) transportForDirectActuation(deviceID string, request DirectAct
 		mediaAction = strings.TrimSpace(request.Action)
 	}
 	now := time.Now().UTC()
+	var eventRoute string
 	for _, profile := range record.Transports {
-		if !profileAvailable(profile) {
+		if !profileAvailable(profile) || !declaresDirectAction(profile, request) {
 			continue
 		}
 		observedAt := profile.ObservedAt
@@ -608,27 +634,20 @@ func (s *Service) transportForDirectActuation(deviceID string, request DirectAct
 		}
 		if mediaAction != "" {
 			if _, ok := candidate.(strategy.MediaController); ok && profile.Capabilities[strategy.CapMedia].Status == strategy.StatusAvailable {
-				if profile.Capabilities[strategy.CapMedia].StateClass == strategy.StateBearing {
+				switch profile.Capabilities[strategy.CapMedia].StateClass {
+				case strategy.StateBearing:
 					return profile.Name
+				case strategy.EventBearing:
+					// Prefer a route with state feedback. An event-only remote
+					// can still execute the exact commands it advertised.
+					if eventRoute == "" {
+						eventRoute = profile.Name
+					}
 				}
 			}
 		}
 	}
-	return ""
-}
-
-func (s *Service) persistDirectAudit(ctx context.Context, record Audit) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.db != nil {
-		details, _ := json.Marshal(record.Details)
-		interactive := 0
-		if record.Interactive {
-			interactive = 1
-		}
-		_, _ = s.db.ExecContext(ctx, `INSERT INTO device_control_audits (id, actor, device_id, transport, causation_id, operation_id, lease_id, verb, outcome, created_at, redaction_verified, redaction_opted_out, interactive, evidence_backed, details_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, record.ID, record.Actor, record.DeviceID, record.Transport, record.CausationID, record.OperationID, record.LeaseID, record.Verb, record.Outcome, record.CreatedAt.Format(time.RFC3339Nano), 1, 0, interactive, 0, string(details))
-	}
-	s.audits = append(s.audits, record)
+	return eventRoute
 }
 
 // freshNameWindow bounds how old an observation may be to resolve a display

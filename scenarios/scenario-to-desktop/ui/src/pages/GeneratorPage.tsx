@@ -51,7 +51,7 @@ export function GeneratorPage({
   const basEvidenceFixture = useMemo(
     () =>
       typeof window !== "undefined" &&
-      new URLSearchParams(window.location.search).get("bas_fixture") === "1",
+      new URLSearchParams(window.location.search).get("browser_fixture") === "1",
     [],
   );
   const [fixtureStatus, setFixtureStatus] = useState<string | null>(null);
@@ -177,7 +177,7 @@ export function GeneratorPage({
         {basEvidenceFixture && (
           <section className="rounded-lg border border-[color:var(--color-warning-amber-700)]/70 bg-[color:var(--color-warning-amber-950)]/20 p-4">
             <h2 className="text-sm font-semibold text-[color:var(--color-warning-amber-100)]">
-              BAS isolated evidence fixture
+              Isolated browser evidence fixture
             </h2>
             <p className="mt-1 text-xs text-[color:var(--color-warning-amber-200)]/80">
               Available only to routed test-mode requests. It creates a

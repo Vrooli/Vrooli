@@ -1,6 +1,6 @@
 package capabilities
 
-import "device-control/internal/module"
+import "github.com/vrooli/vrooli/scenarios/device-control/api/internal/module"
 
 var Endpoints = []module.EndpointDescriptor{
 	{

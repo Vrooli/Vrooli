@@ -284,8 +284,8 @@ func certificationAssertionFixtureForCell(t *testing.T, cell CellID) (DriverResu
 	if cell.Lane == LaneQEMU || cell.Lane == LaneRealVPS {
 		ownerReceiptRef = "target-receipt://op-77/apply?fence=1"
 	}
-	if cell.Lane == LaneBASUI {
-		ownerReceiptRef = "bas-execution://00000000-0000-4000-8000-000000000077/00000000-0000-4000-8000-000000000078"
+	if cell.Lane == LaneBrowserUI {
+		ownerReceiptRef = "device-control-execution://00000000-0000-4000-8000-000000000077/00000000-0000-4000-8000-000000000078"
 	}
 	if cell.Lane == LaneIndependentReview {
 		ownerReceiptRef = "reviewer-attestation://review-77"

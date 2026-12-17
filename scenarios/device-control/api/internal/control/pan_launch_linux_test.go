@@ -16,11 +16,11 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/desktophelper"
-	"device-control/internal/desktoprelease"
-	"device-control/internal/testutil"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/targetmodel"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktoprelease"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/testutil"
 	"golang.org/x/sys/unix"
 )
 

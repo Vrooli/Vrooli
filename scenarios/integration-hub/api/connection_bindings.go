@@ -41,6 +41,11 @@ func (h *Hub) bind(ctx context.Context, req *connect.Request[commonv1.Connection
 	if err != nil || prepared.response != nil {
 		return prepared.response, err
 	}
+	if record.ConnectorID == "browserbase" {
+		if err := h.prepareBrowserGrant(ctx, &record, req.Msg, add); err != nil {
+			return nil, err
+		}
+	}
 	if err := applyConnectionBinding(&record, slug, req.Msg.GetBindingContext(), req.Msg.GetRequiredScopes(), add); err != nil {
 		return nil, err
 	}

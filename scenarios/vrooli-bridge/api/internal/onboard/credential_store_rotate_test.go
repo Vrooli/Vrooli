@@ -9,9 +9,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/vrooli/api-core/schedule"
 	"vrooli-bridge/internal/onboard"
 	"vrooli-bridge/internal/onboard/mocks"
+
+	"github.com/vrooli/api-core/schedule"
 )
 
 const rotateMachineID = "machine-rotate"
@@ -45,7 +46,7 @@ func newRotator(t *testing.T, node *nodeScript, escrow *fakeEscrow) (onboard.Cre
 	driver := &mocks.FakeSSHDriver{NodeCLI: node.run}
 	grant := &agentGrant{node: node, escrow: escrow}
 	svc := onboard.NewService(mocks.NewFakeRepository(), driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(),
-		onboard.WithCredentialStoreEscrow(escrow), onboard.WithNodeStoreGrant(grant))
+		onboard.WithCredentialStoreEscrow(escrow), onboard.WithNodeStoreGrant(grant), onboard.WithRevisionResolver(&fakeRevResolver{}))
 	rotator, ok := svc.(onboard.CredentialStoreRotator)
 	require.True(t, ok, "the onboarding service owns rotation")
 	return rotator, driver, grant
@@ -229,17 +230,18 @@ func TestRotation_RefusesAStoreThisControlPlaneDoesNotHold(t *testing.T) {
 	require.False(t, rotationErr.Retryable())
 }
 
-func TestRotation_WindowsNodesAreRefusedWithTheDocumentedReason(t *testing.T) {
+func TestRotation_WindowsNodeRotatesThroughTheSameNodeCLISeam(t *testing.T) {
 	node := passphraseNode("original")
-	rotator, driver, _ := newRotator(t, node, escrowHolding("original"))
+	escrow := escrowHolding("original")
+	rotator, driver, _ := newRotator(t, node, escrow)
 	input := rotateInput()
 	input.Platform.OS = "windows"
-	_, err := rotator.RotateCredentialStore(context.Background(), input)
-	var rotationErr onboard.ErrCredentialStoreRotation
-	require.ErrorAs(t, err, &rotationErr)
-	require.Equal(t, onboard.RotationUnsupportedPlatform, rotationErr.Code)
-	require.Contains(t, rotationErr.Detail, "DPAPI")
-	require.Empty(t, driver.NodeCLIRecorded())
+	result, err := rotator.RotateCredentialStore(context.Background(), input)
+	require.NoError(t, err)
+	require.Equal(t, onboard.AgentUnlockVerified, result.AgentUnlock)
+	require.NotEqual(t, "original", node.passphrase)
+	require.Equal(t, node.passphrase, string(escrow.values[rotateMachineID]))
+	require.NotEmpty(t, driver.NodeCLIRecorded())
 }
 
 // On a store that opens unattended at boot, the agent's copy is recovery-only.

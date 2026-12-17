@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 	_ "modernc.org/sqlite"
 )
 
@@ -50,7 +50,7 @@ func TestInspectSystemInventoryRequiresOwningLeaseAndAuditsSummary(t *testing.T)
 	require.Equal(t, "device_system_inventory", result.Audit.Verb)
 	require.Equal(t, "1", result.Audit.Details["installed_package_count"])
 	require.NotContains(t, result.Audit.Details, "com.example.app")
-	records := svc.AuditContext(context.Background())
+	records := auditRecords(t, svc)
 	require.Len(t, records, 1)
 	require.False(t, records[0].Interactive)
 	require.NotContains(t, fmt.Sprint(records[0].Details), "com.example.app")

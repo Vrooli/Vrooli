@@ -93,7 +93,6 @@ type service struct {
 
 	defaultControlPlaneURL string
 	endpointResolver       EndpointResolver
-	defaultRevision        string
 	defaultScopes          []string
 	revResolver            RevisionResolver
 	worktree               WorkingTreeSource
@@ -137,12 +136,6 @@ func WithEndpointResolver(resolver EndpointResolver) Option {
 	return func(s *service) { s.endpointResolver = resolver }
 }
 
-// WithDefaultRevision sets the target revision used when a request omits one and
-// no RevisionResolver is wired (the legacy fallback).
-func WithDefaultRevision(rev string) Option {
-	return func(s *service) { s.defaultRevision = rev }
-}
-
 // WithDefaultScopes sets the posture-selected execution scopes carried by a
 // newly issued onboarding pairing code. The slice is copied so the policy
 // remains immutable after service construction; an explicit narrower grant is
@@ -151,24 +144,27 @@ func WithDefaultScopes(scopes []string) Option {
 	return func(s *service) { s.defaultScopes = append([]string(nil), scopes...) }
 }
 
-// WithRevisionResolver wires the control-plane revision resolver. When set, the
-// target revision is defaulted (empty/"@cp" → the control plane's commit),
-// metacharacter-validated, and preflighted against the clone remote; when unset,
-// the legacy WithDefaultRevision behaviour applies.
+// WithRevisionResolver wires the control-plane revision resolver. It defaults
+// the target revision (empty/"@cp" → the control plane's commit),
+// metacharacter-validates it, and preflights it against the clone remote.
 func WithRevisionResolver(r RevisionResolver) Option {
 	return func(s *service) { s.revResolver = r }
 }
 
-// WithWorkingTreeSource wires the control-plane working-tree snapshotter used in
-// working-tree source mode. Unset (the default), a working-tree StartOnboarding is
-// refused at Start with a clear error rather than silently degrading to pinned.
+// WithWorkingTreeSource wires the control-plane tree source used for
+// working-tree snapshots and, when it also implements PinnedTreeSource, for
+// clean-tree materialization of pinned revisions. Unset (the default), a
+// working-tree StartOnboarding is refused at Start with a clear error rather
+// than silently degrading to pinned.
 func WithWorkingTreeSource(w WorkingTreeSource) Option {
 	return func(s *service) { s.worktree = w }
 }
 
-// WithArtifactBuilder wires the control-plane cross-builder used by working-tree
-// onboarding. It is deliberately separate from SSH transport and is never used
-// by pinned-revision mode.
+// WithArtifactBuilder wires the control-plane cross-builder used to transfer
+// prebuilt node executables for both working-tree and pinned onboarding. It is
+// deliberately separate from SSH transport. A pinned build failure falls back to
+// node-side source build unless the selected low-resource setup profile requires
+// prebuilt artifacts.
 func WithArtifactBuilder(b ArtifactBuilder) Option {
 	return func(s *service) { s.artifacts = b }
 }
@@ -196,8 +192,8 @@ func WithFirewallAdmitter(admitter FirewallAdmitter) Option {
 }
 
 // WithProtectionProvisioner wires the cleanup domain's typed protection
-// operation into the named onboarding step. It is optional for isolated legacy
-// callers; production always supplies it.
+// operation into the named onboarding step. Production always supplies it;
+// isolated tests may omit it, and Protect fails closed if it is unset.
 func WithProtectionProvisioner(provisioner ProtectionProvisioner) Option {
 	return func(s *service) { s.protection = provisioner }
 }
@@ -283,37 +279,31 @@ func (s *service) Start(ctx context.Context, in StartInput) (Decision, error) {
 		return Decision{}, ErrInvalid{Field: "source_mode", Reason: "working-tree onboarding is not available on this control plane (no prebuilt artifact builder configured)"}
 	}
 
-	revision := trimField(in.TargetRevision)
-	if s.revResolver != nil {
-		// Default (empty/"@cp" → the control plane's commit) and validate. Pinned
-		// mode ALSO preflights the commit against the clone remote (an unpushed
-		// commit hard-fails here); working-tree mode skips that preflight because the
-		// tree is shipped over SSH, not fetched — an unpushed base is expected.
-		var resolved string
-		var rerr error
-		if in.WorkingTree() {
-			resolved, rerr = s.revResolver.ResolveWorkingTree(ctx, revision)
-		} else {
-			resolved, rerr = s.revResolver.Resolve(ctx, revision)
-		}
-		if rerr != nil {
-			zeroBytes(in.Password)
-			return Decision{}, rerr
-		}
-		revision = resolved
-	} else {
-		if revision == "" {
-			revision = s.defaultRevision
-		}
-		if revision == "" {
-			zeroBytes(in.Password)
-			return Decision{}, ErrInvalid{Field: "target_revision", Reason: "required"}
-		}
+	if s.revResolver == nil {
+		zeroBytes(in.Password)
+		return Decision{}, ErrInvalid{Field: "target_revision", Reason: "revision resolution is unavailable on this control plane"}
 	}
+	revision := trimField(in.TargetRevision)
+	// Default (empty/"@cp" → the control plane's commit) and validate. Pinned
+	// mode ALSO preflights the commit against the clone remote (an unpushed
+	// commit hard-fails here); working-tree mode skips that preflight because the
+	// tree is shipped over SSH, not fetched — an unpushed base is expected.
+	var resolved string
+	var rerr error
+	if in.WorkingTree() {
+		resolved, rerr = s.revResolver.ResolveWorkingTree(ctx, revision)
+	} else {
+		resolved, rerr = s.revResolver.Resolve(ctx, revision)
+	}
+	if rerr != nil {
+		zeroBytes(in.Password)
+		return Decision{}, rerr
+	}
+	revision = resolved
 
-	// Validate the operator-chosen setup profile (metachar rejection + enum-ish
-	// environment) before any host is touched, so a shell-injectable or nonsense
-	// value fails here, loudly, rather than deep in the node-side script.
+	// Validate the operator-chosen setup preset before any host is touched, so
+	// an unregistered value fails here, loudly, rather than deep in the node-side
+	// bootstrap.
 	if err := validateSetupProfile(in); err != nil {
 		zeroBytes(in.Password)
 		return Decision{}, err

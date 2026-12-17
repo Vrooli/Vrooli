@@ -1,49 +1,86 @@
-import { app, dialog, Menu, nativeImage, Tray, type BrowserWindow } from "electron";
+import { app, dialog, Menu, nativeImage, Tray, type BrowserWindow, type MenuItemConstructorOptions as Item } from "electron";
 import type { PresentationController } from "./presentation";
+
+type Mode = Parameters<PresentationController["reveal"]>[0];
 
 interface DesktopMenuOptions {
     appConfig: {
         ENABLE_MENU: boolean;
         ENABLE_SYSTEM_TRAY: boolean;
+        ENABLE_DEV_TOOLS: boolean;
         APP_DISPLAY_NAME: string;
         APP_VERSION: string;
-        APP_URL?: string;
     };
-    updateConfig: { PROVIDER: string; CHANNEL: string };
+    updatesEnabled: boolean;
+    updateChannel: string;
+    fileCommands: boolean;
     companion: boolean;
     diagnosticsEnabled: boolean;
-    getWindow(): BrowserWindow | null;
-    getPresentation(): PresentationController | undefined;
-    getAppIcon(): string | undefined;
-    openRuntimeDiagnostics(): Promise<void>;
-    checkForUpdatesManually(): Promise<void>;
+    getWindow: () => BrowserWindow | null;
+    getPresentation: () => PresentationController | undefined;
+    revealWindow: (mode: Mode) => void;
+    getAppIcon: () => string | undefined;
+    openRuntimeDiagnostics: () => Promise<void>;
+    checkForUpdatesManually: () => Promise<void>;
 }
 
 // Keep the tray alive for the lifetime of the desktop process.
 let tray: Tray | null = null;
 
-export function installDesktopMenus({
-    appConfig, updateConfig, companion, diagnosticsEnabled, getWindow, getPresentation,
-    getAppIcon, openRuntimeDiagnostics, checkForUpdatesManually,
-}: DesktopMenuOptions): void {
+export function developerToolsEnabled(config: { ENABLE_DEV_TOOLS: boolean }): boolean {
+    return !app.isPackaged && config.ENABLE_DEV_TOOLS;
+}
+
+function documentMenu({ getWindow }: DesktopMenuOptions): Item {
+    function currentWindow() {
+        const window = getWindow();
+        return window && !window.isDestroyed() ? window : null;
+    }
+
+    async function openFile() {
+        const window = currentWindow();
+        if (!window) return;
+        const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+            properties: ["openFile"], filters: [{ name: "All Files", extensions: ["*"] }],
+        });
+        if (canceled || !filePaths[0] || currentWindow() !== window) return;
+        window.webContents.send("menu-action", { action: "open", filePath: filePaths[0] });
+    }
+
+    return {
+        label: "File",
+        submenu: [
+            { label: "New", accelerator: "CmdOrCtrl+N", click: () => currentWindow()?.webContents.send("menu-action", { action: "new" }) },
+            { label: "Open…", accelerator: "CmdOrCtrl+O", click: () => {
+                void openFile().catch(() => dialog.showErrorBox("Open file", "Could not open the file picker. Try again."));
+            } },
+            { type: "separator" },
+            process.platform === "darwin" ? { role: "close" } : { role: "quit" },
+        ],
+    };
+}
+
+export function installDesktopMenus(options: DesktopMenuOptions): boolean {
+    const { appConfig, companion, diagnosticsEnabled, getWindow, getPresentation, revealWindow } = options;
+    const name = appConfig.APP_DISPLAY_NAME;
     let trayMenu: Menu | null = null;
     let backgroundMode = false;
 
-    function reveal(mode: "expanded" | "palette"): void {
-        const controller = getPresentation();
-        if (controller) {
-            controller.reveal(mode);
-        } else {
-            const window = getWindow();
-            window?.show();
-            window?.focus();
-        }
+    function showAbout() {
+        const channel = options.updatesEnabled ? "\nUpdate channel: " + options.updateChannel : "";
+        const message: Electron.MessageBoxOptions = {
+            type: "info", title: "About " + name, message: name, detail: "Version " + appConfig.APP_VERSION + channel,
+        };
+        const window = getWindow();
+        if (window && !window.isDestroyed()) void dialog.showMessageBox(window, message);
+        else void dialog.showMessageBox(message);
     }
 
-    function backgroundMenuOption(): Electron.MenuItemConstructorOptions {
-        return { id: "companion-background", label: "Keep running when window closes (this session)",
+    function backgroundMenuOption(): Item {
+        return {
+            id: "companion-background", label: "Keep running when window closes (this session)",
             type: "checkbox", checked: backgroundMode, accelerator: "CmdOrCtrl+Shift+B",
-            click: (item: Electron.MenuItem) => {
+            click: (item) => {
                 const accepted = getPresentation()?.setBackground(item.checked) ?? false;
                 if (accepted) backgroundMode = item.checked;
                 for (const menu of [Menu.getApplicationMenu(), trayMenu]) {
@@ -51,60 +88,88 @@ export function installDesktopMenus({
                     if (option) option.checked = backgroundMode;
                 }
                 if (!accepted) void dialog.showMessageBox({ type: "info", message: "Background mode requires a registered activation shortcut." });
-            } };
+            },
+        };
     }
 
-    function createSystemTray(): void {
-        if (!appConfig.ENABLE_SYSTEM_TRAY && !companion) return;
-        const iconPath = getAppIcon();
-        if (!iconPath) return;
+    function createSystemTray(): boolean {
+        if (!appConfig.ENABLE_SYSTEM_TRAY && !companion) return false;
+        const iconPath = options.getAppIcon();
+        if (!iconPath) return false;
         try {
             const icon = nativeImage.createFromPath(iconPath);
+            if (icon.isEmpty()) return false;
             tray = new Tray(icon.resize({ width: 16, height: 16 }));
-            const contextMenu = Menu.buildFromTemplate([
-                { label: `Show ${appConfig.APP_DISPLAY_NAME}`, click: () => { reveal("expanded") } },
+            trayMenu = Menu.buildFromTemplate([
+                { label: "Show " + name, click: () => revealWindow("expanded") },
                 ...(companion ? [
-                    { label: "Palette", click: () => { getPresentation()?.reveal("palette"); } },
-                    { label: "Pill", click: () => { getPresentation()?.reveal("pill"); } },
-                    { label: "Expanded", click: () => { getPresentation()?.reveal("expanded"); } },
+                    { label: "Palette", click: () => revealWindow("palette") },
+                    { label: "Pill", click: () => revealWindow("pill") },
+                    { label: "Expanded", click: () => revealWindow("expanded") },
                     backgroundMenuOption(),
                 ] : []),
-                { label: `About ${appConfig.APP_DISPLAY_NAME}`, click: () => { dialog.showMessageBox(getWindow()!, { type: "info", title: `About ${appConfig.APP_DISPLAY_NAME}`, message: appConfig.APP_DISPLAY_NAME, detail: `Version ${appConfig.APP_VERSION}\n\nBuilt with scenario-to-desktop` }); } },
+                { label: "About " + name, click: showAbout },
                 { type: "separator" },
-                { label: "Quit", click: () => { app.quit(); } },
+                { label: "Quit", click: () => app.quit() },
             ]);
-            trayMenu = contextMenu;
-            tray.setToolTip(appConfig.APP_DISPLAY_NAME);
-            tray.setContextMenu(contextMenu);
-            tray.on("double-click", () => { reveal("palette") });
-        } catch (error) { console.error("[Desktop App] Failed to create system tray:", error); }
+            tray.setToolTip(name);
+            tray.setContextMenu(trayMenu);
+            tray.on("double-click", () => revealWindow(companion ? "palette" : "expanded"));
+            return true;
+        } catch (error) {
+            tray?.destroy();
+            tray = null;
+            trayMenu = null;
+            console.error("[Desktop App] Failed to create system tray:", error);
+            return false;
+        }
     }
 
     function createApplicationMenu(): void {
-        if (!appConfig.ENABLE_MENU) return;
-        const template: Electron.MenuItemConstructorOptions[] = [
-            { label: "File", submenu: [
-                { label: "New", accelerator: "CmdOrCtrl+N", click: () => { getWindow()?.webContents.send("menu-action", { action: "new" }); } },
-                { label: "Open", accelerator: "CmdOrCtrl+O", click: async () => { const window = getWindow(); if (!window) return; const result = await dialog.showOpenDialog(window, { properties: ["openFile"], filters: [{ name: "All Files", extensions: ["*"] }] }); if (!result.canceled && result.filePaths.length > 0) getWindow()?.webContents.send("menu-action", { action: "open", filePath: result.filePaths[0] }); } },
-                { type: "separator" },
-                process.platform === "darwin" ? { role: "close" } : { role: "quit" },
+        if (!appConfig.ENABLE_MENU) {
+            Menu.setApplicationMenu(null);
+            return;
+        }
+        const mac = process.platform === "darwin";
+        const about: Item[] = [{ label: "About " + name, click: showAbout }];
+        if (options.updatesEnabled) {
+            about.push({ label: "Check for Updates…", click: () => { void options.checkForUpdatesManually(); } });
+        }
+        const application: Item[] = [...about, { type: "separator" }];
+        if (mac) {
+            application.push(
+                { role: "services" }, { type: "separator" }, { role: "hide" },
+                { role: "hideOthers" }, { role: "unhide" }, { type: "separator" },
+            );
+        }
+        application.push({ role: "quit" });
+
+        // An unsolicited reload can discard a live session or an unsaved edit.
+        const view: Item[] = [];
+        if (options.fileCommands || !app.isPackaged) view.push({ role: "reload" }, { role: "forceReload" });
+        if (developerToolsEnabled(appConfig)) view.push({ role: "toggleDevTools" });
+        if (view.length > 0) view.push({ type: "separator" });
+        view.push({ role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { type: "separator" }, { role: "togglefullscreen" });
+        if (diagnosticsEnabled) {
+            view.push({ type: "separator" }, { label: "Runtime Diagnostics", click: () => { void options.openRuntimeDiagnostics(); } });
+        }
+        const template: Item[] = [];
+        if (mac || !options.fileCommands) template.push({ label: name, submenu: application });
+        if (options.fileCommands) template.push(documentMenu(options));
+        template.push(
+            { label: "Edit", submenu: [
+                { role: "undo" }, { role: "redo" }, { type: "separator" },
+                { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" },
             ] },
-            { label: "Edit", submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }] },
-            { label: "View", submenu: [
-                { role: "reload" }, { role: "forceReload" }, { role: "toggleDevTools" }, { type: "separator" },
-                { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { type: "separator" }, { role: "togglefullscreen" },
-                ...(diagnosticsEnabled ? [{ type: "separator" as const }, { label: "Runtime Diagnostics", click: () => { void openRuntimeDiagnostics(); } }] : []),
+            { label: "View", submenu: view },
+            { label: "Window", submenu: [
+                { role: "minimize" }, { role: "close" }, ...(companion ? [backgroundMenuOption()] : []),
             ] },
-            { label: "Window", submenu: [{ role: "minimize" }, { role: "close" }, ...(companion ? [backgroundMenuOption()] : [])] },
-            { label: "Help", submenu: [
-                { label: "Check for Updates...", enabled: updateConfig.PROVIDER !== "none", click: () => { void checkForUpdatesManually(); } },
-                { type: "separator" },
-                { label: `About ${appConfig.APP_DISPLAY_NAME}`, click: () => { const channelInfo = updateConfig.PROVIDER !== "none" ? `\nUpdate Channel: ${updateConfig.CHANNEL}` : ""; dialog.showMessageBox(getWindow()!, { type: "info", title: `About ${appConfig.APP_DISPLAY_NAME}`, message: appConfig.APP_DISPLAY_NAME, detail: `Version ${appConfig.APP_VERSION}${channelInfo}\n\nBuilt with scenario-to-desktop\n\n${appConfig.APP_URL || ""}` }); } },
-            ] },
-        ];
+        );
+        if (options.fileCommands && !mac) template.push({ label: "Help", submenu: about });
         Menu.setApplicationMenu(Menu.buildFromTemplate(template));
     }
 
     createApplicationMenu();
-    createSystemTray();
+    return createSystemTray();
 }

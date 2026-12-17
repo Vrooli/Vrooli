@@ -150,7 +150,7 @@ belong in [`DATA.md`](DATA.md).
 
 ### Cross-cutting: the node-agent
 
-The cross-compiled **node-agent** (OT-P0-007) is not a control-plane domain — it is the thin client installed on each node. It holds the dial-out channel (presence) in **presence-only posture by default**; verified job and provisioning frames are dropped until an explicit policy-approved control-action configuration opts in. When enabled, it accepts typed jobs (dispatch), runs them durably via the local `vrooli` CLI (runs), and executes privileged provisioning when explicitly invoked (provisioning). It installs itself as a platform-native service (systemd / launchd / Windows Service). It is bridge-owned so the root `vrooli` CLI stays scenario-agnostic. See [`ARCHITECTURE.md`](ARCHITECTURE.md).
+The cross-compiled **node-agent** (OT-P0-007) is not a control-plane domain — it is the thin client installed on each node. It holds the dial-out channel (presence) in **presence-only posture by default**; verified job and provisioning frames are dropped until an explicit policy-approved control-action configuration opts in. When enabled, it accepts typed jobs (dispatch), runs them durably via the local `vrooli` CLI (runs), and executes privileged provisioning when explicitly invoked (provisioning). It installs itself as a platform-native service (systemd / launchd / Windows Task Scheduler S4U task). It is bridge-owned so the root `vrooli` CLI stays scenario-agnostic. See [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ## Shared Concepts
 

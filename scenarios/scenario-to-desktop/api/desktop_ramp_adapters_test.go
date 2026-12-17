@@ -16,6 +16,7 @@ import (
 	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	validationmatrix "github.com/vrooli/vrooli/packages/delivery-ramp-go/validationmatrix"
 	domainv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain"
+	"scenario-to-desktop-api/artifactcustody"
 	"scenario-to-desktop-api/livedesktop"
 	"scenario-to-desktop-api/target"
 	"scenario-to-desktop-api/validationprovider"
@@ -76,7 +77,7 @@ func TestMatrixExecutorCarriesBundledModeToElectronAndProvider(t *testing.T) {
 	}
 	executor.executeProviderJourney(context.Background(), request, request.ArtifactPath)
 	if !desktop.launch.BundledRuntime || !workflow.request.BundledRuntime || workflow.request.BrowserAutomationStudioVariant != "preview-2" {
-		t.Fatalf("adapter binding lost: Electron bundled=%v provider bundled=%v BAS variant=%q", desktop.launch.BundledRuntime, workflow.request.BundledRuntime, workflow.request.BrowserAutomationStudioVariant)
+		t.Fatalf("adapter binding lost: Electron bundled=%v provider bundled=%v browser variant=%q", desktop.launch.BundledRuntime, workflow.request.BundledRuntime, workflow.request.BrowserAutomationStudioVariant)
 	}
 }
 
@@ -94,7 +95,7 @@ func TestValidationUsesSelectedStagedArtifactWithoutRediscovery(t *testing.T) {
 	if err != nil || got != path || builder.calls != 0 {
 		t.Fatalf("selected staged artifact replaced: path=%q err=%v rediscoveries=%d", got, err, builder.calls)
 	}
-	if actual, err := fileDigest(got); err != nil || actual != digest {
+	if actual, err := artifactcustody.FileDigest(got); err != nil || actual != digest {
 		t.Fatalf("artifact digest=%q err=%v", actual, err)
 	}
 }

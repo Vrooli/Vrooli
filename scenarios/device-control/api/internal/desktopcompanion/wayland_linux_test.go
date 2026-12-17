@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/desktopwebrtc"
-	"device-control/internal/native/wayland"
-	"device-control/internal/sessions"
 	"github.com/stretchr/testify/require"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopwebrtc"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/wayland"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 )
 
 type waylandNativeFixture struct {
@@ -98,7 +98,7 @@ func TestWaylandLateFrameCannotCrossSessionReset(t *testing.T) {
 	oldFrames := &lateWaylandFrames{entered: make(chan struct{}), release: make(chan struct{})}
 	created := 0
 	p, err := newWaylandProvider("test", func(context.Context) error { return nil }, func(context.Context) (waylandNative, error) {
-		return &waylandNativeFixture{stream: wayland.PipeWireStream{NodeID: 7, LogicalWidth: 64, LogicalHeight: 48}}, nil
+		return &waylandNativeFixture{stream: wayland.PipeWireStream{NodeID: 7, LogicalWidth: 64, LogicalHeight: 48, InputAllowed: true}}, nil
 	})
 	require.NoError(t, err)
 	p.newFrames = func(context.Context, *os.File, wayland.PipeWireStream, int, int) (waylandFrames, error) {
@@ -113,7 +113,10 @@ func TestWaylandLateFrameCannotCrossSessionReset(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, desktopv1.ReadinessState_READINESS_STATE_READY, ready.State)
 	result := make(chan error, 1)
-	go func() { _, err := p.CaptureJPEG(context.Background(), "display"); result <- err }()
+	go func() {
+		_, err := p.CaptureJPEG(context.Background(), desktopwebrtc.CaptureTarget{DisplayID: "display", GeometryRevision: "revision"})
+		result <- err
+	}()
 	select {
 	case <-oldFrames.entered:
 	case <-time.After(time.Second):
@@ -131,7 +134,7 @@ func TestWaylandLateFrameCannotCrossSessionReset(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("old capture did not finish")
 	}
-	jpeg, err := p.CaptureJPEG(context.Background(), "display")
+	jpeg, err := p.CaptureJPEG(context.Background(), desktopwebrtc.CaptureTarget{DisplayID: "display", GeometryRevision: "revision"})
 	require.NoError(t, err)
 	require.NotEmpty(t, jpeg)
 	require.Equal(t, 2, created, "old capture must not reset the new session")
@@ -139,7 +142,7 @@ func TestWaylandLateFrameCannotCrossSessionReset(t *testing.T) {
 }
 
 func TestWaylandInputAndCloseWhileWaitingForFrame(t *testing.T) {
-	native := &waylandNativeFixture{stream: wayland.PipeWireStream{NodeID: 7, LogicalWidth: 64, LogicalHeight: 48}}
+	native := &waylandNativeFixture{stream: wayland.PipeWireStream{NodeID: 7, LogicalWidth: 64, LogicalHeight: 48, InputAllowed: true}}
 	frames := &blockingWaylandFrames{entered: make(chan struct{}), release: make(chan struct{}), closed: make(chan struct{})}
 	p, err := newWaylandProvider("test", func(context.Context) error { return nil }, func(context.Context) (waylandNative, error) { return native, nil })
 	require.NoError(t, err)
@@ -151,7 +154,10 @@ func TestWaylandInputAndCloseWhileWaitingForFrame(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, desktopv1.ReadinessState_READINESS_STATE_READY, ready.State)
 	result := make(chan error, 1)
-	go func() { _, err := p.CaptureJPEG(context.Background(), "display"); result <- err }()
+	go func() {
+		_, err := p.CaptureJPEG(context.Background(), desktopwebrtc.CaptureTarget{DisplayID: "display", GeometryRevision: "revision"})
+		result <- err
+	}()
 	select {
 	case <-frames.entered:
 	case <-time.After(time.Second):
@@ -184,7 +190,7 @@ func TestWaylandInputAndCloseWhileWaitingForFrame(t *testing.T) {
 
 func TestWaylandProviderBindsFrameAndFencesSession(t *testing.T) {
 	allowed := true
-	native := &waylandNativeFixture{stream: wayland.PipeWireStream{NodeID: 7, Serial: 9, LogicalWidth: 64, LogicalHeight: 48}}
+	native := &waylandNativeFixture{stream: wayland.PipeWireStream{NodeID: 7, Serial: 9, LogicalWidth: 64, LogicalHeight: 48, InputAllowed: true}}
 	frames := &waylandFramesFixture{}
 	p, err := newWaylandProvider("test", func(context.Context) error {
 		if !allowed {
@@ -205,14 +211,16 @@ func TestWaylandProviderBindsFrameAndFencesSession(t *testing.T) {
 	require.Equal(t, desktopv1.ReadinessState_READINESS_STATE_READY, ready.State)
 	require.Equal(t, "revision", ready.GeometryRevision)
 	require.True(t, ready.RelativePointerAllowed)
-	jpeg, err := p.CaptureJPEG(context.Background(), "display")
+	_, err = p.CaptureJPEG(t.Context(), desktopwebrtc.CaptureTarget{DisplayID: "display", GeometryRevision: "stale"})
+	require.ErrorIs(t, err, desktopwebrtc.ErrNotReady)
+	jpeg, err := p.CaptureJPEG(context.Background(), desktopwebrtc.CaptureTarget{DisplayID: "display", GeometryRevision: "revision"})
 	require.NoError(t, err)
 	require.NotEmpty(t, jpeg)
 	req := &desktopv1.InputRequest{GeometryRevision: "revision", Action: &desktopv1.Action{Action: &desktopv1.Action_Key{Key: &desktopv1.KeyAction{Kind: desktopv1.KeyAction_KIND_PRESS, Key: "A"}}}}
 	require.NoError(t, p.ApplyInput(context.Background(), req))
 	require.True(t, native.applied)
 	allowed = false
-	_, err = p.CaptureJPEG(context.Background(), "display")
+	_, err = p.CaptureJPEG(context.Background(), desktopwebrtc.CaptureTarget{DisplayID: "display", GeometryRevision: "revision"})
 	require.Error(t, err)
 	require.True(t, native.closed)
 	require.True(t, frames.closed)
@@ -242,7 +250,7 @@ func TestWaylandReadinessReportsHostSessionFailure(t *testing.T) {
 }
 
 func TestWaylandSharingReportsCaptureStartupFailure(t *testing.T) {
-	native := &waylandNativeFixture{stream: wayland.PipeWireStream{NodeID: 7, LogicalWidth: 64, LogicalHeight: 48}}
+	native := &waylandNativeFixture{stream: wayland.PipeWireStream{NodeID: 7, LogicalWidth: 64, LogicalHeight: 48, InputAllowed: true}}
 	p, err := newWaylandProvider("test", func(context.Context) error { return nil }, func(context.Context) (waylandNative, error) { return native, nil })
 	require.NoError(t, err)
 	p.newFrames = func(context.Context, *os.File, wayland.PipeWireStream, int, int) (waylandFrames, error) {
@@ -256,7 +264,7 @@ func TestWaylandReadinessAndCaptureNeverRequestSharing(t *testing.T) {
 	calls := 0
 	p, err := newWaylandProvider("test", func(context.Context) error { return nil }, func(context.Context) (waylandNative, error) {
 		calls++
-		return &waylandNativeFixture{stream: wayland.PipeWireStream{NodeID: 7, LogicalWidth: 64, LogicalHeight: 48}}, nil
+		return &waylandNativeFixture{stream: wayland.PipeWireStream{NodeID: 7, LogicalWidth: 64, LogicalHeight: 48, InputAllowed: true}}, nil
 	})
 	require.NoError(t, err)
 	p.newFrames = func(context.Context, *os.File, wayland.PipeWireStream, int, int) (waylandFrames, error) {
@@ -271,7 +279,7 @@ func TestWaylandReadinessAndCaptureNeverRequestSharing(t *testing.T) {
 		require.Equal(t, "display", ready.GetSelectedDisplayId())
 		require.NoError(t, err)
 		require.Equal(t, desktopv1.ReadinessState_READINESS_STATE_PERMISSION_REQUIRED, ready.State)
-		_, err = p.CaptureJPEG(context.Background(), "display")
+		_, err = p.CaptureJPEG(context.Background(), desktopwebrtc.CaptureTarget{DisplayID: "display", GeometryRevision: "revision"})
 		require.Error(t, err)
 		require.Equal(t, want, calls)
 	}
@@ -290,7 +298,7 @@ func TestWaylandReadinessAndCaptureNeverRequestSharing(t *testing.T) {
 
 func TestWaylandProviderFailsClosedOnCleanupFailure(t *testing.T) {
 	cleanupErr := errors.New("portal cleanup failed")
-	native := &waylandNativeFixture{stream: wayland.PipeWireStream{NodeID: 7, LogicalWidth: 64, LogicalHeight: 48}, closeErr: cleanupErr}
+	native := &waylandNativeFixture{stream: wayland.PipeWireStream{NodeID: 7, LogicalWidth: 64, LogicalHeight: 48, InputAllowed: true}, closeErr: cleanupErr}
 	created := 0
 	p, err := newWaylandProvider("test", func(context.Context) error { return nil }, func(context.Context) (waylandNative, error) { created++; return native, nil })
 	require.NoError(t, err)
@@ -306,4 +314,18 @@ func TestWaylandProviderFailsClosedOnCleanupFailure(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEqual(t, desktopv1.ReadinessState_READINESS_STATE_READY, ready.State)
 	require.Equal(t, 1, created, "a failed cleanup must not open another portal grant")
+}
+
+func TestWaylandMissingPortalNeverAsksForConsent(t *testing.T) {
+	p, err := newWaylandProvider("test", func(context.Context) error { return nil }, func(context.Context) (waylandNative, error) {
+		t.Fatal("readiness attempted to open a session")
+		return nil, nil
+	})
+	require.NoError(t, err)
+	p.checkSharing = func(context.Context) error { return wayland.ErrUnavailable }
+	r, err := p.Readiness(t.Context(), "")
+	require.NoError(t, err)
+	require.Equal(t, "wayland_portal_unavailable", r.ReasonCode)
+	require.Empty(t, r.Displays)
+	require.False(t, r.InputAllowed)
 }

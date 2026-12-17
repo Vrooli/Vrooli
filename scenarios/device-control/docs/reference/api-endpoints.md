@@ -1,30 +1,16 @@
-# API Endpoints — Device Control
+# Device Control API
 
-Human-readable reference for the API. The machine-readable
-source of truth is [`.vrooli/endpoints.json`](../../.vrooli/endpoints.json) —
-doc generators, Postman collection builders, and SDK stubs read it
-directly. The CI gate fails if the JSON drifts from the registered
-handlers or from the CLI commands it claims to mirror.
+Start with [the endpoint catalog](../../.vrooli/endpoints.json). It lists public paths by category, including [native contracts](../../../../packages/proto/schemas/device-control/v1), [browser protocols](../../../../packages/proto/schemas/browser-automation-studio/v1) and the following HTTP resources.
 
-Connect-RPC wire shapes live in
-`packages/proto/schemas/device-control/v1/<domain>/<file>.proto`.
-Proto-typed calls use generated Connect-RPC handlers and clients.
-Tests, handlers, UI clients, and CLI handlers all consume generated
-types — no hand-written struct mirror exists to drift.
+| Resource | Purpose | Authority |
+| --- | --- | --- |
+| [Surfaces](../../api/internal/surfaces/module.go) under `/api/v1/surfaces` | Inventory, sessions, interactions, media, recording and reconnect | Scoped to the caller and selected target. A preview grants no input authority. |
+| [Workbench](../../api/internal/workbench/module.go) under `/api/v1/workbench` | Catalog, revisions, validation, runs and schedules | Review the exact revision and environment before a run. |
+| [Verifications](../../api/internal/verification/module.go) under `/api/v1/verifications` | Preflight, submit and retrieve evidence | Keep private and purchased jobs separate. A buyer can retrieve only the purchased result within its lifetime. |
 
-Connect-RPC errors use Connect's canonical error envelope and code set.
-REST exceptions, such as multipart uploads, use the template error
-envelope (`packages/proto/schemas/device-control/v1/shared/errors.proto`):
+A browser procedure can retain an older wire name. Discover and call it on Device Control. For a CLI or agent, start with [the browser guide](../../cli/browser/README.md). The local operator gets Studio immediately. An identified service or agent keeps its own authority. Sensitive actions use an explicit handoff.
 
-```json
-{ "code": "<canonical_code>", "message": "<human readable>", "details": [...] }
-```
-
-Canonical REST codes used today: `invalid_request` (400),
-`not_found` (404), `internal` (500). Add to the proto enum when a new
-REST-exception failure mode appears.
-
----
+Connect handlers return canonical Connect status codes. HTTP handlers can also report domain failures such as an unavailable target, stale revision or missing approval. Inspect the response and refresh the relevant state before deciding whether an action is safe to repeat.
 
 ## System
 
@@ -51,6 +37,27 @@ The proto type lives at `packages/proto/schemas/device-control/v1/shared/health.
 and mirrors `api-core/health.Response` field-for-field.
 
 ---
+
+## Temporary Android guests
+
+Use the authenticated Studio owner route. `GET /api/v1/surfaces` includes
+`android_guest` with current capacity, host readiness, lifetime and idle
+timeout. Starting a temporary guest requires an installed image and KVM.
+No personal profile or serial is accepted.
+
+| Owner request under `/api/v1/surfaces` | Result |
+|---|---|
+| `POST /emulators` with `{}` and a new `Idempotency-Key` | Boot receipt. Reuse the same key to recover a lost reply. |
+| `GET /emulators/{boot}` | Owner-scoped `starting`, `ready` with a live target, or `failed` with a code. |
+| `GET /{id}` | Current guest, expiry and any pending run request visible to its owner. |
+| `POST /{id}/share` with `X-Surface-Lease`, `control_id` and `request_id` | Transfer this turn to the verified requesting run after owner approval. |
+| `POST /{id}/close` with `{}` | 204 after the idle guest and private profile close. An active driver receives 409. |
+
+Use the normal frame, claim, input, recording and release routes on the
+returned target. Release ends control. A saved recording remains in the
+owner's library after the guest ends. Review the exact destination before
+replaying a recorded draft on a fresh guest. See [agent controls](cli-commands.md#android-controls-for-agents)
+for handoff and release behavior.
 
 ## Android workspace preparation, input and history
 
@@ -98,7 +105,7 @@ while offline. The response contains an oldest-first `checkpoints` array with
 or out-of-scope image returns 404. The gateway binds both routes to the
 authenticated workspace owner and disables caching.
 
-See the [capture policy](../concepts/redaction-policy.md#android-workspace-history)
+See the [capture policy](../concepts/REDACTION.md#android-workspace-history)
 for eligibility and retention.
 
 ## LAN device operations
@@ -126,9 +133,35 @@ availability; it does not signal the encoder or read artifact bytes. Inspection
 never clears an uncertain stop or replays it. Strategies without native
 inspection support return `process_state: "unknown"` with a reason.
 
-`GET /api/v1/devices/discover` performs a bounded DNS-SD browse and returns
-every service instance with its transport, endpoint, and TXT-derived identity
-keys. A browse failure returns `health: unreachable` and a named `reason`.
+`HEAD /api/v1/surfaces` checks Studio access without loading inventory.
+An admitted operator receives 200 and an opaque `X-Surface-Scope` matching
+the inventory response. A rejected request receives 403 and no scope.
+The header partitions local previews and cannot authorize a request.
+
+Inventory reads are passive. `GET /api/v1/surfaces`, `GET /api/v1/devices`,
+the workspace target list and ConnectRPC `ListDevices` return known identities.
+A fresh installation can return an empty list. Saved transports start offline
+after a restart. `POST /api/v1/devices/{id}/reconnect` checks one saved route
+and accepts an empty JSON object. The caller cannot supply a replacement address.
+
+`POST /api/v1/devices/discover` requires owner write authority. Supply one
+JSON object with an explicit `scope`. The optional `timeout_seconds` can
+shorten the host discovery limit. Query overrides and duplicate keys fail.
+
+| Scope | Operation |
+| --- | --- |
+| `nearby` | Browse TV and Cast services without saving them. Return the services and host checks from this search. Optional `services` narrows the transports by DNS-SD service type. |
+| `google-tv` | Refresh TV and Cast inventory. Pass `device_id` from a nearby result to save just that receiver. An unknown selection cannot fall back to another result. |
+| `android` | Refresh host ADB inventory, including saved wireless routes. |
+| `ios`, `ios-simulator` | Check the selected Apple device family. |
+| `desktop` | Refresh desktop adapters. |
+| `home-assistant` | Read entities from an already configured Home Assistant instance. |
+| `all` | Refresh every configured adapter and Bridge attachment. |
+
+A nearby result can include network addresses and TXT records. Keep these
+details in operator diagnostics. Card labels use human names and models.
+A failed browse reports `health: unreachable` and a named `reason`. Partial
+success retains reachable results with `health: degraded`.
 
 `POST /api/v1/devices/onboard-network` accepts `{ "endpoint": "host:port" }` and
 adopts a directly-addressable Android ADB endpoint (classic TCP 5555 for a TV or
@@ -144,13 +177,16 @@ through the configuration acknowledgement and returns a short-lived pairing
 session id. The television displays its six-character hexadecimal pairing code
 at this boundary.
 
-`POST /api/v1/devices/{id}/pair/complete` accepts the session id and the
-owner-entered pairing code, completes the exchange, and stores the resulting
-certificate. The code is passed only through the pairing request, then
-discarded; it is not logged, audited, serialized in declarations, or returned
-in the response. The legacy `POST /api/v1/devices/{id}/pair` route remains
-available for non-interactive callers, and the CLI `--pin-stdin` path uses the
-two-stage handshake.
+`POST /api/v1/devices/{id}/pair/complete` accepts `pairing_id` and the
+owner-entered six-character hexadecimal `pin`. Each attempt belongs to its
+initiating owner and television, expires after two minutes and can be submitted
+once. Start a fresh attempt after an incorrect code. Only the resulting
+certificate goes to the credential store. Pairing codes stay out of logs,
+audit records, declarations and replies.
+
+`POST /api/v1/devices/{id}/pair/cancel` accepts `pairing_id` and closes the
+handshake. Cancellation returns 204 when the attempt is already gone. Both
+Studio and the CLI use these same owner-bound operations.
 
 `POST /api/v1/devices/{id}/actuate` accepts exactly one lease-owned direct key,
 text, media, or property command. Media uses `{ "media": "pause" }`; a key may
@@ -168,47 +204,17 @@ resulting identities.
 events from the existing local event bus. Each event is emitted as an SSE
 `data:` record.
 
-## Domain endpoints — `<domain>`
-
-Each product domain exposes its endpoints under
-`POST /vrooli.device_control.v1.<domain>.<Domain>Service/<Method>`
-for proto-typed Connect-RPC calls, with REST exceptions (such as
-multipart uploads) mounted at explicit REST paths. Document your
-domain's endpoints here as you build them — one section per RPC, with
-its auth, request/response proto shapes, error codes, and CLI mirror.
-
----
-
 ## Adding a new endpoint
 
-For a new domain, copy the worked vertical slice in the fenced example
-above first, then replace it once your real domain is green.
-
-For an endpoint inside an existing domain:
-
-1. Add or extend the `.proto` messages and service in
-   `packages/proto/schemas/device-control/v1/<domain>/`, then run
-   `make generate`.
-2. Implement the generated handler method in
-   `handlers/<domain>/connect_handler.go`; keep it thin.
-3. Update endpoint metadata in `handlers/<domain>/module.go`.
-4. If the endpoint has a CLI mirror, bind it (or list it in `omitted[]`
-   with a reason) in `cli/manifest.json` — the single source of truth for
-   the CLI surface.
-5. Run `make endpoints`; do not edit
-   [`.vrooli/endpoints.json`](../../.vrooli/endpoints.json) by hand.
-6. Update this document and add tests for the touched layers.
-7. Add a row to [`internal/SEAMS.md`](../internal/SEAMS.md) if you
-   introduced a new interface that production wires once and tests
-   substitute.
-
-The CI gate enforces endpoint-manifest freshness and the API↔CLI mapping
-contract (every Connect endpoint is bound or omitted in `cli/manifest.json`).
+1. Choose the [domain owner](../concepts/DOMAINS.md). Add a method to its protocol when the operation is typed. Follow [the schema owner’s generation instructions](../../../../packages/proto/README.md).
+2. Mount the handler and register its descriptor in the [module inventory](../../api/internal/modules/registry.go). The [browser list](../../api/internal/modules/browser.go) reads product methods directly from descriptors.
+3. If the CLI mirrors the operation, update the [command manifest](../../cli/manifest.json) and handler together. From the scenario root, run `make endpoints` and inspect the changed catalog.
+4. Exercise the new method through its real caller. Include an unauthorized request, cancellation and duplicate submission where applicable. Check parity with `(cd api && go test ./internal/modules -run TestProtoConnectParity)`.
 
 ## Cross-references
 
 - [`cli-commands.md`](cli-commands.md) — CLI commands that mirror these endpoints
 - [`configuration.md`](configuration.md) — env vars (e.g., `API_PORT`)
-- [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md#proto-as-the-canonical-contract) — proto bridge details
+- [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md) — execution and ownership
 - [`../internal/SEAMS.md`](../internal/SEAMS.md) — handler/service/repository seams
 - [`../internal/TESTING.md`](../internal/TESTING.md) — endpoint test patterns

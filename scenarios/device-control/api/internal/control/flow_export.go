@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	internalflows "device-control/internal/flows"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
 )
 
 type FlowExport struct {

@@ -59,12 +59,12 @@
       "status": "planned",
       "prd_ref": "OT-P0-010",
       "criticality": "P0",
-      "description": "When the console performs a mutating desktop journey, the system shall use a routed leased state root and retain BAS evidence of the generated artifact, build, and smoke outcome.",
+      "description": "When the console performs a mutating desktop journey, the system shall use a routed leased state root and retain Device Control evidence of the generated artifact, build, and smoke outcome.",
       "validation": [
         {
           "type": "manual",
           "status": "planned",
-          "notes": "Requires a routed BAS run that proves the lease, generated artifact, build result, and smoke report."
+          "notes": "Requires a routed browser run that proves the lease, generated artifact, build result, and smoke report."
         }
       ]
     },

@@ -6,13 +6,13 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/conformance"
-	"device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/androidtvremote"
-	"device-control/strategy/googlecast"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/conformance"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidtvremote"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/googlecast"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 // tvRemoteFaultClient models a command that reaches the TV but loses its

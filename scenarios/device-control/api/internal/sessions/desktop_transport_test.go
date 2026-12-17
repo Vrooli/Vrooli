@@ -4,8 +4,8 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
-	"device-control/internal/testutil"
 	"errors"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/testutil"
 	"net"
 	"net/http"
 	"os"
@@ -427,4 +427,16 @@ func TestRelativePointerWireValidation(t *testing.T) {
 	require.True(t, validDesktopAction(action))
 	pointer.Y = 1
 	require.False(t, validDesktopAction(action))
+}
+
+func TestDesktopSharingRefusalDoesNotExposeNativeErrors(t *testing.T) {
+	const secret = "private fixture name"
+	refused := DesktopRPCError(errors.Join(ErrDesktopSharingDeclined, errors.New(secret)))
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(refused))
+	require.NotContains(t, refused.Error(), secret)
+	for _, err := range []error{errors.New(secret), connect.NewError(connect.CodeFailedPrecondition, errors.New(secret))} {
+		other := DesktopRPCError(err)
+		require.Equal(t, connect.CodeUnavailable, connect.CodeOf(other))
+		require.NotContains(t, other.Error(), secret)
+	}
 }

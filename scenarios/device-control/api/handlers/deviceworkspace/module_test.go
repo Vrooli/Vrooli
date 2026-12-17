@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/control"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/assert"
@@ -208,13 +208,17 @@ func TestDeviceWorkspaceNavigationUsesHumanGatewayAndLease(t *testing.T) {
 	require.Equal(t, &strategy.PointerEvent{Kind: "swipe", X: 1, Y: 1, Button: "1,0", DurationMS: 180}, calls[0].Pointer)
 	require.Equal(t, "KEYCODE_BACK", calls[1].Key.Key)
 	require.Equal(t, "KEYCODE_HOME", calls[2].Key.Key)
-	audits := service.Audit()
+	history, err := service.ListAudit(t.Context(), "", target)
+	require.NoError(t, err)
+	require.Zero(t, history.LostWrites)
+	audits := history.Records
 	require.Len(t, audits, 3)
 	for i, verb := range []string{"device-target-swipe", "device-target-back", "device-target-home"} {
-		require.Equal(t, verb, audits[i].Verb)
-		require.Equal(t, calls[i].CausationID, audits[i].CausationID)
-		require.Equal(t, "success", audits[i].Outcome)
-		require.Empty(t, audits[i].Details)
+		audit := audits[len(calls)-1-i] // The receipt journal returns newest first.
+		require.Equal(t, verb, audit.Verb)
+		require.Equal(t, calls[i].CausationID, audit.CausationID)
+		require.Equal(t, "success", audit.Outcome)
+		require.Empty(t, audit.Details)
 	}
 }
 
@@ -288,23 +292,21 @@ func TestDeviceWorkspaceListReturnsSnapshotWhileDiscoveryRuns(t *testing.T) {
 		handler.ServeHTTP(reply, req)
 		return reply
 	}
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	initial := make(chan *httptest.ResponseRecorder, 1)
-	go func() { initial <- request(ctx) }()
-	select {
-	case reply := <-initial:
-		require.Equal(t, http.StatusOK, reply.Code)
-		require.JSONEq(t, `{"targets":[],"discovery_pending":true}`, reply.Body.String())
-	case <-time.After(time.Second):
-		t.Fatal("target list blocked on device discovery")
-	}
-	cancel()
-
 	reply := request(t.Context())
+	require.Equal(t, http.StatusOK, reply.Code)
+	require.JSONEq(t, `{"targets":[]}`, reply.Body.String())
+	require.Zero(t, adapter.calls.Load())
+	scanned := make(chan error, 1)
+	go func() {
+		_, err := service.DiscoverPhysicalDeviceTargets(t.Context(), strings.Repeat("a", 64))
+		scanned <- err
+	}()
+	require.Eventually(t, func() bool { return adapter.calls.Load() == 1 }, time.Second, 5*time.Millisecond)
+	reply = request(t.Context())
 	require.Equal(t, http.StatusOK, reply.Code)
 	require.JSONEq(t, `{"targets":[],"discovery_pending":true}`, reply.Body.String())
 	close(adapter.release)
+	require.NoError(t, <-scanned)
 
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		reply := request(t.Context())
@@ -442,7 +444,7 @@ func TestDeviceWorkspaceEmulatorLifecycleRequiresGatewayAndRelaysRefusals(t *tes
 	})
 	emulators := &emulatorLifecycleFixture{err: control.ErrAndroidEmulatorBusy}
 	router := mux.NewRouter()
-	workspace := moduleWithEmulators(service, verifier, emulators, nil)
+	workspace := moduleWithEmulators(service, verifier, emulators, nil, NewViewers(service))
 	workspace.Mount(router)
 	local := LocalGatewayHandler(workspace)
 	request := func(handler http.Handler, method, path, token string) *httptest.ResponseRecorder {
@@ -487,4 +489,15 @@ func TestDeviceWorkspaceEmulatorLifecycleRequiresGatewayAndRelaysRefusals(t *tes
 
 	reply = request(local, http.MethodPost, "/android-1/agent/attach", "")
 	require.Equal(t, http.StatusNotFound, reply.Code)
+}
+
+func TestDesktopSharingDeniedIsDistinctFromMissingDesktop(t *testing.T) {
+	reply := httptest.NewRecorder()
+	writeError(reply, control.ErrDesktopSharingDeclined)
+	require.Equal(t, http.StatusConflict, reply.Code)
+	require.Contains(t, reply.Body.String(), "desktop_sharing_declined")
+	reply = httptest.NewRecorder()
+	writeError(reply, control.ErrDeviceTargetUnavailable)
+	require.Equal(t, http.StatusServiceUnavailable, reply.Code)
+	require.NotContains(t, reply.Body.String(), "desktop_sharing_declined")
 }

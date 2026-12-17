@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"device-control/strategy"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func TestPromoteWirelessVerifiesSerialAndKeepsIdentity(t *testing.T) { // [REQ:DVC-P0-011]

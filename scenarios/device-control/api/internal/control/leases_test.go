@@ -7,16 +7,16 @@ import (
 	"testing"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 func TestObservationOnlyFlowDoesNotRestoreUnchangedDeviceState(t *testing.T) {
 	adapter := &flowAuthStrategy{Strategy: fakes.New("fake", strategy.StatusAvailable, strategy.CapInput, strategy.CapScreenshot)}
-	svc := New(strategyregistry.New(adapter))
+	svc := newCaptureService(t, adapter)
 	result, err := svc.Run(context.Background(), Flow{RequireUnlocked: true, Steps: []Step{{ID: "frame", Kind: "observe"}}}, "fake", "operator")
 	require.NoError(t, err)
 	require.Equal(t, "passed", result.Disposition)
@@ -33,9 +33,8 @@ func TestLeaseAndAuditSurviveServiceReconstruction(t *testing.T) {
 
 	reloaded, err := NewWithDB(strategyregistry.New(), db)
 	require.NoError(t, err)
-	sessions := reloaded.ListSessions()
-	require.Len(t, sessions, 1)
-	require.Equal(t, "killed", sessions[0].State)
+	require.Empty(t, reloaded.sessions)
+	require.Equal(t, 1, countRows(t, db, "SELECT count(*) FROM device_control_sessions WHERE state='killed' AND lease_digest=''"))
 }
 
 func TestHeldLeaseCanBeReleasedAfterServiceReconstruction(t *testing.T) {
@@ -59,10 +58,10 @@ func TestConcurrentControllersOnlyCurrentLeaseHolderActs(t *testing.T) { // AUTH
 	require.Empty(t, second.LeaseToken)
 	_, err = svc.ActuateDevice(context.Background(), "fake", "actor-b", "forged-token", DirectActuation{Key: "DPAD_DOWN"})
 	require.Error(t, err)
-	require.Empty(t, svc.Audit())
+	require.Empty(t, auditRecords(t, svc))
 	_, err = svc.ActuateDevice(context.Background(), "fake", "actor-a", first.LeaseToken, DirectActuation{Key: "DPAD_DOWN"})
 	require.NoError(t, err)
-	require.Len(t, svc.Audit(), 1)
+	require.Len(t, auditRecords(t, svc), 1)
 }
 
 // REM-08: Bridge-owned peripheral revocation is checked at the input boundary
@@ -77,7 +76,7 @@ func TestRevokedAttachedDeviceCannotActuateHeldLease(t *testing.T) {
 	require.NoError(t, err)
 	_, err = svc.ActuateDevice(context.Background(), "fake", "operator", lease.LeaseToken, DirectActuation{Key: "DPAD_DOWN"})
 	require.ErrorContains(t, err, "no longer authorized")
-	require.Empty(t, svc.Audit(), "revoked input must not reach the transport or create an actuation receipt")
+	require.Empty(t, auditRecords(t, svc), "revoked input must not reach the transport or create an actuation receipt")
 }
 
 func TestLocalDesktopLeaseDoesNotRequireBridgeAttachment(t *testing.T) {
@@ -147,14 +146,15 @@ func TestDeviceDisconnectReleasesLeaseAndRetainsPriorEvidence(t *testing.T) { //
 }
 
 func TestListLiveSessionsExcludesFinishedLeases(t *testing.T) {
-	svc, _ := testService(t)
+	svc, db := testService(t)
 	session, err := svc.Acquire("fake", "operator", time.Minute)
 	require.NoError(t, err)
 	require.Len(t, svc.ListLiveSessions(), 1)
 	_, err = svc.Release(session.ID)
 	require.NoError(t, err)
 	require.Empty(t, svc.ListLiveSessions())
-	require.Len(t, svc.ListSessions(), 1)
+	require.Empty(t, svc.sessions)
+	require.Equal(t, 1, countRows(t, db, "SELECT count(*) FROM device_control_sessions WHERE state='released' AND lease_digest=''"))
 }
 
 func TestKillStopsAnInFlightFlow(t *testing.T) { // [REQ:DVC-P0-009]
@@ -190,7 +190,7 @@ func TestObservationSessionsCoexistWithoutInputAuthority(t *testing.T) {
 	require.Error(t, svc.ValidateLease(ctx, "fake", observe.LeaseToken))
 	_, err = svc.ActuateDevice(ctx, "fake", "reader", observe.LeaseToken, DirectActuation{Key: "DPAD_DOWN"})
 	require.ErrorContains(t, err, "observation session")
-	require.Empty(t, svc.Audit())
+	require.Empty(t, auditRecords(t, svc))
 	require.NoError(t, svc.ValidateLease(ctx, "fake", control.LeaseToken))
 	require.Error(t, svc.ValidateObservationLease(ctx, "wrong", observe.LeaseToken))
 	rebuilt, err := NewWithDB(svc.registry, db)
@@ -259,4 +259,46 @@ func TestObservationSessionsAreBounded(t *testing.T) {
 	require.NoError(t, err)
 	_, err = svc.AcquireObservationContext(ctx, "fake", "reader", time.Minute)
 	require.NoError(t, err)
+}
+
+func TestLeaseVerifierSurvivesRestartButIsNotAControlToken(t *testing.T) {
+	s, db := testService(t)
+	ctx := t.Context()
+	lease, err := s.AcquireContext(ctx, "fake", "owner", time.Minute)
+	require.NoError(t, err)
+	var verifier string
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT lease_digest FROM device_control_sessions WHERE id=?`, lease.ID).Scan(&verifier))
+	require.NotEmpty(t, lease.LeaseToken)
+	require.NotEqual(t, lease.LeaseToken, verifier)
+	require.Len(t, verifier, 64)
+	require.Empty(t, s.sessions[lease.ID].LeaseToken)
+	require.Zero(t, countRows(t, db, "SELECT count(*) FROM pragma_table_info('device_control_sessions') WHERE name='lease_token'"))
+	reopened, err := NewWithDB(s.registry, db)
+	require.NoError(t, err)
+	require.NoError(t, reopened.ValidateLease(ctx, "fake", lease.LeaseToken))
+	require.Error(t, reopened.ValidateLease(ctx, "fake", verifier))
+	public := reopened.ListLiveSessionsContext(ctx)
+	require.Len(t, public, 1)
+	require.Empty(t, public[0].Verifier)
+	require.Empty(t, public[0].LeaseToken)
+	_, err = reopened.Release(lease.ID)
+	require.NoError(t, err)
+	require.Error(t, reopened.ValidateLease(ctx, "fake", lease.LeaseToken))
+	require.Empty(t, reopened.sessions)
+}
+
+func TestSessionStartupSkipsHistoryAndExpiresStaleGrants(t *testing.T) {
+	s, db := testService(t)
+	ctx := t.Context()
+	_, err := db.ExecContext(ctx, `WITH RECURSIVE c(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM c WHERE n<2500)
+ INSERT INTO device_control_sessions(id,actor,device_id,expires_at,created_at,state,lease_digest)
+ SELECT n,'owner','fake','2000-01-01T00:00:00Z','1999-12-31T00:00:00Z','held','retired' FROM c`)
+	require.NoError(t, err)
+	svc, err := NewWithDB(s.registry, db)
+	require.NoError(t, err)
+	require.Empty(t, svc.sessions)
+	require.Equal(t, 2500, countRows(t, db, "SELECT count(*) FROM device_control_sessions WHERE state='expired' AND lease_digest=''"))
+	_, err = svc.AcquireContext(ctx, "fake", "next", time.Minute)
+	require.NoError(t, err)
+	require.Len(t, svc.sessions, 1)
 }

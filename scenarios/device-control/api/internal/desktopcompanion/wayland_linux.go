@@ -10,12 +10,12 @@ import (
 	"sync"
 	"time"
 
-	"device-control/internal/desktopvideo"
-	"device-control/internal/desktopwebrtc"
-	"device-control/internal/native/wayland"
-	"device-control/internal/sessions"
 	"github.com/vrooli/platform-go/desktopowner"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopvideo"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopwebrtc"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/wayland"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -44,6 +44,7 @@ type WaylandProvider struct {
 	mu                sync.Mutex
 	guard             func(context.Context) error
 	guardReset        func()
+	checkSharing      func(context.Context) error
 	newNative         func(context.Context) (waylandNative, error)
 	newFrames         waylandFrameFactory
 	portalDisplay     string
@@ -87,7 +88,16 @@ func (p *WaylandProvider) RequestSharing(ctx context.Context, display string) (e
 	if display == "" || display != p.portalDisplay {
 		return desktopwebrtc.ErrNotReady
 	}
-	return p.open(ctx)
+	switch err := p.open(ctx); {
+	case err == nil:
+		return nil
+	case errors.Is(err, wayland.ErrPermissionDenied):
+		return desktopwebrtc.ErrSharingDeclined
+	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
+		return desktopwebrtc.ErrSharingTimeout
+	default:
+		return desktopwebrtc.ErrSharingUnavailable
+	}
 }
 func (p *WaylandProvider) open(ctx context.Context) (err error) {
 	p.mu.Lock()
@@ -123,23 +133,8 @@ func (p *WaylandProvider) open(ctx context.Context) (err error) {
 		return errors.Join(desktopwebrtc.ErrNotReady, errWaylandCaptureUnavailable)
 	}
 	defer remote.Close()
-	if p.stream.LogicalWidth <= 0 || p.stream.LogicalHeight <= 0 {
-		return errors.Join(desktopwebrtc.ErrNotReady, errWaylandCaptureUnavailable)
-	}
-	p.width, p.height = int(p.stream.LogicalWidth), int(p.stream.LogicalHeight)
-	if p.width > 1280 || p.height > 1280 {
-		if p.width >= p.height {
-			p.height = p.height * 1280 / p.width
-			p.width = 1280
-		} else {
-			p.width = p.width * 1280 / p.height
-			p.height = 1280
-		}
-	}
-	// VP8 requires even dimensions. Keep aspect rounding within one pixel.
-	p.width -= p.width % 2
-	p.height -= p.height % 2
-	if p.width < 2 || p.height < 2 {
+	p.width, p.height, err = p.stream.FrameSize()
+	if err != nil {
 		return errors.Join(desktopwebrtc.ErrNotReady, errWaylandCaptureUnavailable)
 	}
 	var captureCtx context.Context
@@ -184,6 +179,9 @@ func (p *WaylandProvider) Readiness(ctx context.Context, requested string) (*des
 		return r, nil
 	}
 	if p.native == nil || p.frames == nil {
+		if p.checkSharing != nil && p.checkSharing(ctx) != nil {
+			return r, nil
+		}
 		r.State = desktopv1.ReadinessState_READINESS_STATE_PERMISSION_REQUIRED
 		r.ReasonCode = "wayland_portal_consent_required"
 		r.Recovery = "open_desktop_session_to_request_sharing"
@@ -201,18 +199,18 @@ func (p *WaylandProvider) Readiness(ctx context.Context, requested string) (*des
 	r.Recovery = ""
 	r.SelectedDisplayId, r.GeometryRevision = p.display, p.revision
 	r.Displays = []*desktopv1.Display{{Id: p.display, Name: "Wayland portal display", Width: uint32(p.width), Height: uint32(p.height), Scale: 1, Selected: true}}
-	r.CaptureAllowed, r.InputAllowed, r.HttpsFramesAllowed = true, true, true
-	r.RelativePointerAllowed = true
+	r.CaptureAllowed, r.HttpsFramesAllowed = true, true
+	r.InputAllowed, r.RelativePointerAllowed = p.stream.InputAllowed, p.stream.InputAllowed
 	return r, nil
 }
 
 // next is entered with p.mu held and releases it while waiting for a frame.
-func (p *WaylandProvider) next(ctx context.Context, display string) ([]byte, error) {
+func (p *WaylandProvider) next(ctx context.Context, target desktopwebrtc.CaptureTarget) ([]byte, error) {
 	if err := p.check(ctx); err != nil {
 		_ = p.reset()
 		return nil, err
 	}
-	if p.frames == nil || display != p.display {
+	if p.frames == nil || target.DisplayID != p.display || target.GeometryRevision != p.revision {
 		return nil, desktopwebrtc.ErrNotReady
 	}
 	frames, generation := p.frames, p.generation
@@ -233,10 +231,10 @@ func (p *WaylandProvider) next(ctx context.Context, display string) ([]byte, err
 	}
 	return frame, nil
 }
-func (p *WaylandProvider) CaptureVP8(ctx context.Context, display string) ([]byte, time.Duration, error) {
+func (p *WaylandProvider) CaptureVP8(ctx context.Context, target desktopwebrtc.CaptureTarget) ([]byte, time.Duration, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	frame, err := p.next(ctx, display)
+	frame, err := p.next(ctx, target)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -250,10 +248,10 @@ func (p *WaylandProvider) CaptureVP8(ctx context.Context, display string) ([]byt
 	}
 	return encoded, time.Second / 60, nil
 }
-func (p *WaylandProvider) CaptureJPEG(ctx context.Context, display string) ([]byte, error) {
+func (p *WaylandProvider) CaptureJPEG(ctx context.Context, target desktopwebrtc.CaptureTarget) ([]byte, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	frame, err := p.next(ctx, display)
+	frame, err := p.next(ctx, target)
 	if err != nil {
 		return nil, err
 	}
@@ -271,7 +269,7 @@ func (p *WaylandProvider) CaptureJPEG(ctx context.Context, display string) ([]by
 func (p *WaylandProvider) ApplyInput(ctx context.Context, req *desktopv1.InputRequest) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if req == nil || req.GetAction() == nil || p.native == nil {
+	if req == nil || req.GetAction() == nil || p.native == nil || !p.stream.InputAllowed {
 		return desktopwebrtc.ErrNotReady
 	}
 	if err := p.check(ctx); err != nil {

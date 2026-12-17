@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
@@ -492,4 +492,24 @@ func TestAgentPolicyRequiresExternalConfirmationAndDoesNotTrustRiskLabels(t *tes
 	require.NoError(t, AgentPolicyViolation(policy, AgentPlan{StepKind: "semantic-target", Action: "Allow"}, true))
 	policy.AllowPermissionChanges = false
 	require.ErrorContains(t, AgentPolicyViolation(policy, AgentPlan{StepKind: "grant-permission", Action: "not-a-risk"}, true), "permission")
+}
+
+func TestValidateAgentPlanRejectsForgedOffersAndInconsistentCommands(t *testing.T) {
+	for _, plan := range []AgentPlan{
+		{StepKind: "pinch"}, {StepKind: "host-shell"}, {StepKind: "text", Value: "private"},
+		{StepKind: "share", Action: "send"}, {StepKind: "install-artifact", Action: "com.example.fixture"},
+		{StepKind: "key", Action: "play", Value: "HOME"},
+		{StepKind: "key", Value: map[string]any{"key": "HOME"}},
+		{StepKind: "media-pause", Action: "play"},
+		{StepKind: "media-volume", Action: "volume", Value: 1.25},
+		{StepKind: "media-pause", Action: "pause", Value: "volume-up"},
+		{StepKind: "property-set", Action: "volume"},
+		{StepKind: "property-get", Action: "volume", Value: 0.5},
+		{StepKind: "restore", Action: "com.example.app", Value: "unexpected"},
+	} {
+		require.Error(t, ValidateAgentPlan(plan, []string{plan.StepKind}), plan.StepKind)
+	}
+	for _, direction := range []string{"up", "down", "mute"} {
+		require.NoError(t, ValidateAgentPlan(AgentPlan{StepKind: "media-volume", Action: "volume", Value: direction}, []string{"media-volume"}))
+	}
 }

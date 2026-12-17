@@ -5,12 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"time"
 
-	"connectrpc.com/connect"
-	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
-	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
-	desktopconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop/desktopv1connect"
 	companionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/companion"
 )
 
@@ -62,19 +57,5 @@ func (a localCompanionLifecycleAdapter) handleLinuxCompanion(ctx context.Context
 		response.ReasonCode, response.Recovery = "companion_socket_inactive", "start_desktop_companion"
 		return response
 	}
-	probe, cancel := context.WithTimeout(ctx, 4*time.Second)
-	defer cancel()
-	client := desktopconnect.NewDesktopSessionServiceClient(desktopOwnerClient, "http://desktop-owner")
-	ready, err := client.GetReadiness(probe, connect.NewRequest(&desktopv1.GetReadinessRequest{Surface: &commonv1.SurfaceRef{}}))
-	response.State = companionv1.CompanionState_COMPANION_STATE_DEGRADED
-	if err != nil {
-		response.ReasonCode, response.Recovery = "companion_probe_failed", "inspect_user_systemd"
-		return response
-	}
-	response.ReasonCode, response.Recovery = ready.Msg.GetReasonCode(), ready.Msg.GetRecovery()
-	response.Version = ready.Msg.GetCompanionVersion()
-	if ready.Msg.GetState() == desktopv1.ReadinessState_READINESS_STATE_READY {
-		response.State = companionv1.CompanionState_COMPANION_STATE_READY
-	}
-	return response
+	return a.probe(ctx, response, command.GetDisplayId(), "inspect_user_systemd", false)
 }

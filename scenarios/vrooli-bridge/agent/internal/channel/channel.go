@@ -42,6 +42,7 @@ import (
 	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/cliresolve"
 	"github.com/vrooli/platform-go/desktopowner"
+	nodestate "github.com/vrooli/platform-go/nodestate"
 
 	"vrooli-bridge/agent/internal/artifactdelivery"
 	"vrooli-bridge/agent/internal/buildinfo"
@@ -163,6 +164,7 @@ type Client struct {
 	commandRunner           exec.CommandRunner
 	resolveScenarioPortFunc func(context.Context, string) (int, error)
 	shutdown                func()
+	connectionStatus        func(connected bool, detail string)
 }
 
 // Option customises a Client (transport, sampler, clock, backoff) for tests and
@@ -283,6 +285,13 @@ func WithCompanionLifecycleReporter(reporter CompanionLifecycleReporter) Option 
 // without orphaning the control-plane operation.
 func WithShutdown(shutdown func()) Option { return func(c *Client) { c.shutdown = shutdown } }
 
+// WithConnectionStatus observes the live dial-out channel state. The agent
+// persists this into its local node-status file so bootstrap and operators have
+// one cross-platform ONLINE proof instead of scraping platform service logs.
+func WithConnectionStatus(report func(connected bool, detail string)) Option {
+	return func(c *Client) { c.connectionStatus = report }
+}
+
 // NewClient constructs a channel client from resolved config. The PresenceService
 // Connect client is built over the same HTTP client and the control-plane base
 // URL; it is only invoked once Dial confirms the agent is paired.
@@ -306,7 +315,7 @@ func NewClient(cfg config.Config, opts ...Option) *Client {
 	if c.interactiveReporter == nil {
 		c.interactiveReporter = presenceInteractiveReporter{rpc: c.rpc, cred: c.cred, nodeID: c.cfg.NodeID, now: c.now}
 	}
-	desktop := localDeviceControlInteractiveAdapter{httpClient: c.httpClient, resolvePort: resolveDesktopCompanionPort, ownerSocket: true}
+	desktop := desktopCompanion(runtime.GOOS)
 	c.desktopEndpoint = desktop.endpoint
 	if c.interactiveAdapter == nil {
 		c.interactiveAdapter = desktop
@@ -316,7 +325,7 @@ func NewClient(cfg config.Config, opts ...Option) *Client {
 	}
 	if c.companionAdapter == nil {
 		home, _ := os.UserHomeDir()
-		c.companionAdapter = localCompanionLifecycleAdapter{homeDir: home, runner: c.commandRunner}
+		c.companionAdapter = localCompanionLifecycleAdapter{homeDir: home, runner: c.commandRunner, desktop: desktop}
 	}
 	c.grantRPC = credentialgrantconnect.NewCredentialGrantServiceClient(c.httpClient, base)
 	if c.scenarioRPC == nil {
@@ -436,6 +445,13 @@ func (c *Client) Dial(ctx context.Context) error {
 
 		start := c.now()
 		err := c.session(ctx)
+		if c.connectionStatus != nil && ctx.Err() == nil {
+			detail := ""
+			if err != nil {
+				detail = err.Error()
+			}
+			c.connectionStatus(false, detail)
+		}
 		if ctx.Err() != nil {
 			return nil
 		}
@@ -475,6 +491,9 @@ func (c *Client) session(ctx context.Context) error {
 	defer body.Close()
 
 	c.logger.Printf("channel: dial-out stream open to %s (node %q)", c.cfg.ControlPlaneURL, c.cfg.NodeID)
+	if c.connectionStatus != nil {
+		c.connectionStatus(true, "")
+	}
 
 	hbDone := make(chan struct{})
 	go func() {
@@ -694,6 +713,12 @@ func (c *Client) handleServerFrame(payload string) {
 		}
 		if delivery.GetCompanionArtifact() && !isApprovedCompanionArtifactPath(delivery.GetDestinationPath()) {
 			c.logger.Printf("channel: rejecting companion artifact item_id=%q because destination is not approved", delivery.GetItemId())
+			// An acknowledged delivery without a receipt would leave the
+			// companion installation waiting for placement indefinitely.
+			go c.reportArtifactReceipt(&sharedv1.ArtifactReceipt{
+				DistributionId: delivery.GetDistributionId(), NodeId: c.cfg.NodeID, ItemId: delivery.GetItemId(),
+				DestinationPath: delivery.GetDestinationPath(), Reason: "companion_destination_not_approved",
+			})
 			return
 		}
 		c.logger.Printf("channel: received artifact delivery item_id=%q destination=%q", delivery.GetItemId(), delivery.GetDestinationPath())
@@ -769,8 +794,8 @@ func (c *Client) handleServerFrame(payload string) {
 }
 
 func isApprovedCompanionArtifactPath(path string) bool {
-	clean := filepath.ToSlash(filepath.Clean(strings.TrimSpace(path)))
-	return strings.HasSuffix(clean, "/.vrooli/bin/device-control-companion")
+	home, err := (localCompanionLifecycleAdapter{}).resolveHome()
+	return err == nil && path == newCompanionPaths(home).artifact
 }
 
 func (c *Client) handleCredentialGrant(grant *channelv1.CredentialGrant) {
@@ -1106,7 +1131,7 @@ func (c *Client) runJob(job *channelv1.JobPush) {
 	uploader := &artifactUploader{rpc: c.artifactsRPC, cred: c.cred, nodeID: c.cfg.NodeID, now: c.now}
 	runnerOpts := []exec.Option{
 		exec.WithClock(c.now), exec.WithArtifactUploader(uploader),
-		exec.WithArtifactDir(filepath.Join(c.cfg.StateDir, "artifacts")),
+		exec.WithArtifactDir(nodestate.ArtifactsDir(c.cfg.StateDir)),
 		exec.WithCredentialEnvironment(c.ephemeral),
 	}
 	if c.commandRunner == nil {
@@ -1281,7 +1306,11 @@ func (c *Client) runScenarioRequest(request *channelv1.ScenarioRequest) {
 	transport := c.httpClient
 	var err error
 	if isDesktopSessionRequest(request) {
-		endpointURL, transport, err = c.desktopEndpoint(ctx)
+		if !desktopowner.AllowsRPC(request.GetScenario(), request.GetService(), request.GetMethod(), request.GetHttpPath(), request.GetHttpMethod()) {
+			err = errors.New("desktop request does not match an admitted companion method")
+		} else {
+			endpointURL, transport, err = c.desktopEndpoint(ctx)
+		}
 	} else {
 		var port int
 		port, err = c.resolveScenarioPort(ctx, request.GetScenario())
@@ -1749,6 +1778,9 @@ func (c *Client) sendHeartbeat(ctx context.Context, seq *uint64) {
 			c.logger.Printf("channel: heartbeat seq=%d failed: %v", *seq, err)
 		}
 		return
+	}
+	if c.connectionStatus != nil {
+		c.connectionStatus(true, "")
 	}
 	if resp.Msg.GetCompatibility() == sharedv1.CompatibilityStatus_COMPATIBILITY_STATUS_NEEDS_UPDATE {
 		c.logger.Printf("channel: heartbeat verdict NEEDS_UPDATE — update the agent to receive jobs")

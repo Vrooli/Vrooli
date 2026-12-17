@@ -3,9 +3,9 @@ package androidadb
 import (
 	"testing"
 
-	"device-control/internal/identity"
-	"device-control/strategy"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func TestAVDIdentityFollowsInstallationAndPinsControl(t *testing.T) {
@@ -70,4 +70,37 @@ func requireSingleAVD(t *testing.T, devices []strategy.Device) strategy.Device {
 	require.Equal(t, device.ID, device.Serial)
 	require.Equal(t, string(identity.AndroidAVD), device.IdentityKind)
 	return device
+}
+
+func TestPrivateGuestUsesOnlyItsFirstVerifiedTransport(t *testing.T) {
+	const home = "/tmp/agent-avd-fixture"
+	const id = "emulator-avd-0123456789abcdef0123456789abcdef"
+	base := NewIsolatedGuest("40561", home, "emulator-5586")
+	runner := base.runner.(commandRunner)
+	guest := runner.guest
+	pick := func(id string) (string, error) {
+		return base.ForDevice(id).(*Adapter).runner.(avdRunner).transport(t.Context())
+	}
+	_, err := pick(id)
+	require.Error(t, err)
+	require.False(t, guest.bind("agent-avd-other", home+"/agent-avd-fixture.avd", id, "1"))
+	require.False(t, guest.bind("agent-avd-fixture", "/tmp/other/agent-avd-fixture.avd", id, "1"))
+	require.True(t, guest.bind("agent-avd-fixture", home+"/agent-avd-fixture.avd", id, "2"))
+	require.False(t, guest.bind("agent-avd-fixture", home+"/agent-avd-fixture.avd", id, "3"))
+	require.False(t, guest.bind("agent-avd-fixture", home+"/agent-avd-fixture.avd", id+"0", "2"))
+	connection, err := pick(id)
+	require.NoError(t, err)
+	require.Equal(t, "2", connection)
+	_, err = pick("emulator-avd-0123456789abcdef0123456789abcdee")
+	require.Error(t, err)
+	scoped, err := base.ForDevice(id).(*Adapter).ForWorkspaceOperation(t.Context())
+	require.NoError(t, err)
+	require.True(t, scoped.useFramedWorkspaceCapture(t.Context()))
+	require.False(t, base.ForDevice(id).(*Adapter).useFramedWorkspaceCapture(t.Context()))
+	configured := NewWithRunner(avdRunner{Runner: commandRunner{}, identity: id, pinnedTransport: "2"}, id)
+	require.False(t, configured.useFramedWorkspaceCapture(t.Context()))
+	cmd, err := scoped.runner.(avdRunner).stream(t.Context(), "adb", "-s", id, "exec-out", "screencap", "-p")
+	require.NoError(t, err)
+	require.Equal(t, home, cmd.Dir)
+	require.Equal(t, []string{"adb", "-H", "127.0.0.1", "-P", "40561", "-t", "2", "exec-out", "screencap", "-p"}, cmd.Args)
 }

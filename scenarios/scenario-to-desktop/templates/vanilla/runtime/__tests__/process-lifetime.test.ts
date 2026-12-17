@@ -45,7 +45,8 @@ it("keeps normal application quit pending until runtime cleanup finishes", async
         app: { quit }, packagedLaunch: { complete: vi.fn() },
         shutdownRuntime: vi.fn(() => { context.runtimeProcess = null; return cleanup; }),
         shutdownLocalVrooli: vi.fn(), recordAppSessionOutcome: vi.fn(), recordTelemetry: vi.fn(),
-        ipcRegistration: null, authManager: null, updateApplyTransition: undefined,
+        ipcRegistration: null, authManager: null, desktopUpdater: { beforeQuit: () => false },
+        runLoopbackAuthorization: { cancel: vi.fn() },
     };
     const beforeQuit = vm.runInNewContext(script, context) as (event: { preventDefault(): void }) => void;
     const first = { preventDefault: vi.fn() };
@@ -69,13 +70,59 @@ function mainCallback(owner: string, event: string): string {
     const source = ts.createSourceFile("main.ts", fs.readFileSync(new URL("../../main.ts", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true);
     let callback: ts.Expression | undefined;
     const visit = (node: ts.Node): void => {
-        if (ts.isCallExpression(node) && node.expression.getText(source) === owner && ts.isStringLiteral(node.arguments[0]) && node.arguments[0].text === event) callback = node.arguments[1];
+        if (ts.isCallExpression(node) && node.expression.getText(source) === owner) {
+            const [name, listener] = node.arguments;
+            if (name && ts.isStringLiteral(name) && name.text === event) callback = listener;
+        }
         ts.forEachChild(node, visit);
     };
     visit(source);
     if (!callback) throw new Error(`Missing ${owner} ${event} callback`);
-    return ts.transpileModule(`(${callback!.getText(source)})`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+    return ts.transpileModule(`(${callback.getText(source)})`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
 }
+
+it.each([
+    ["linux", true, false, true],
+    ["linux", true, true, false],
+    ["win32", false, true, true],
+    ["darwin", false, false, false],
+] as const)("handles last window close on %s with configured=%s and actual tray=%s", (platform, configured, tray, quit) => {
+    const app = { quit: vi.fn() };
+    const close = vm.runInNewContext(mainCallback("app.on", "window-all-closed"), {
+        app, process: { platform }, APP_CONFIG: { ENABLE_SYSTEM_TRAY: configured }, systemTrayAvailable: tray,
+    }) as () => void;
+    close();
+    expect(app.quit).toHaveBeenCalledTimes(quit ? 1 : 0);
+});
+
+it("routes a dock activation through the same window owner as the tray", () => {
+    const activateMainWindow = vi.fn();
+    const activate = vm.runInNewContext(mainCallback("app.on", "activate"), { activateMainWindow }) as () => void;
+    activate();
+    expect(activateMainWindow).toHaveBeenCalledOnce();
+});
+
+it.each([true, false])("loads a complete replacement window with bundled=%s and no startup trace", async (bundled) => {
+    const source = ts.createSourceFile("main.ts", fs.readFileSync(new URL("../../main.ts", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true);
+    const loader = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === "loadAndShowMainWindow");
+    if (!loader) throw new Error("Missing renderer loader");
+    const script = ts.transpileModule('(' + loader.getText(source) + ')', { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+    const events: string[] = [];
+    const window = {
+        loadURL: async (url: string) => { events.push("URL " + url); },
+        loadFile: async (file: string) => { events.push("file " + file); },
+        isDestroyed: () => false, show: () => events.push("show"),
+        maximize: () => events.push("maximize"), focus: () => events.push("focus"),
+    };
+    const load = vm.runInNewContext(script, {
+        APP_CONFIG: { SERVER_TYPE: "static", SERVER_PATH: "index.html" },
+        appSessionReadyAt: "ready", isBundledMode: bundled, ownedRendererURL: "http://127.0.0.1:43210/",
+        app: { getAppPath: () => "/app" }, path: { resolve: (a: string, b: string) => a + "/" + b },
+        process: { platform: "linux" }, windowStateManager: { wasMaximized: () => true }, delay: async () => {},
+    }) as (target: typeof window) => Promise<void>;
+    await load(window);
+    expect(events).toEqual([bundled ? "URL http://127.0.0.1:43210/" : "file /app/index.html", "show", "maximize", "focus"]);
+});
 
 it("finishes runtime shutdown before exiting on SIGTERM", async () => {
     let finish!: () => void;
@@ -106,53 +153,16 @@ function readinessBlock(): string {
     return ts.transpileModule(`(async () => { ${statements.slice(start, end).map(node => node.getText(source)).join("\n")} return runtimeReady; })()`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
 }
 
-function readinessContext(criticalOnly: boolean, timeout: number, waitForReady: (remaining: number, criticalOnly: boolean) => Promise<{ ready: boolean }>, clock = { now: 0 }) {
-    return { clock, context: {
+it.each([false, true])("delegates the entire startup deadline to the runtime owner, critical_only=%s", async criticalOnly => {
+    const waitForRuntimeStartup = vi.fn(async () => true);
+    const runtimeControlClient = {};
+    const result = await vm.runInNewContext(readinessBlock(), {
         APP_CONFIG: { OPTIMIZATION_PROFILE: { sharedRuntimeReadiness: criticalOnly } },
-        serverCheckTimeoutMs: timeout, Date: { now: () => clock.now },
-        delay: async (ms: number) => { clock.now += ms; },
-        runtimeControlClient: { waitForReady, request: async () => ({ ready: true }) },
-    }};
-}
-
-it.each([false, true])("uses the canonical readiness wait with critical_only=%s", async criticalOnly => {
-    const wait = vi.fn(async () => ({ ready: true }));
-    const { context } = readinessContext(criticalOnly, 1000, wait);
-    expect(await vm.runInNewContext(readinessBlock(), context)).toBe(true);
-    expect(wait).toHaveBeenCalledWith(1000, criticalOnly);
-});
-
-it("preserves a startup window longer than the server's bounded wait", async () => {
-    const clock = { now: 0 };
-    const wait = vi.fn(async (remaining: number): Promise<{ ready: boolean }> => {
-        if (wait.mock.calls.length === 1) { clock.now += Math.min(120000, remaining); return { ready: false }; }
-        return { ready: true };
+        serverCheckTimeoutMs: 180000, runtimeControlClient, waitForRuntimeStartup,
     });
-    const { context } = readinessContext(true, 180000, wait, clock);
-    expect(await vm.runInNewContext(readinessBlock(), context)).toBe(true);
-    expect(wait).toHaveBeenCalledTimes(2);
-    expect(wait.mock.calls[1][0]).toBeGreaterThan(0);
-    expect(wait.mock.calls[1][0]).toBeLessThanOrEqual(60000);
-    expect(clock.now).toBeLessThan(180000);
+    expect(result).toBe(true);
+    expect(waitForRuntimeStartup).toHaveBeenCalledWith(runtimeControlClient, 180000, criticalOnly);
 });
-
-it("retries a transient readiness request within the original deadline", async () => {
-    const wait = vi.fn(async (): Promise<{ ready: boolean }> => { if (wait.mock.calls.length === 1) throw new Error("transient connection loss"); return { ready: true }; });
-    const { context, clock } = readinessContext(true, 1000, wait);
-    expect(await vm.runInNewContext(readinessBlock(), context)).toBe(true);
-    expect(wait).toHaveBeenCalledTimes(2);
-    expect(clock.now).toBeLessThan(1000);
-});
-
-it("stops readiness waits at the configured startup deadline", async () => {
-    const clock = { now: 0 };
-    const wait = vi.fn(async (remaining: number) => { clock.now += remaining; return { ready: false }; });
-    const { context } = readinessContext(false, 1000, wait, clock);
-    expect(await vm.runInNewContext(readinessBlock(), context)).toBe(false);
-    expect(wait).toHaveBeenCalledOnce();
-    expect(clock.now).toBe(1000);
-});
-
 
 it.each(["2026-10-22T18:00:10.000Z", null])("records only the current application session's runtime waterfall (%s)", async startedAt => {
  const source = ts.createSourceFile("main.ts", fs.readFileSync(new URL("../../main.ts", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true);

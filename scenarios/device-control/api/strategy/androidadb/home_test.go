@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"device-control/strategy"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 const testStockHome = "com.google.android.apps.tv.launcherx/com.google.android.apps.tv.launcherx.home.HomeActivity"

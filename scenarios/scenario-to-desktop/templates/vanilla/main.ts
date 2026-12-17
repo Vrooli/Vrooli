@@ -15,10 +15,13 @@
  * - window-state/ - Window position persistence
  */
 
-import { app, BrowserWindow, net as electronNet, protocol, session, shell, Menu, ipcMain, dialog, Tray, nativeImage, clipboard, safeStorage, screen, contentTracing } from "electron";
+import { app, BrowserWindow, net as electronNet, protocol, session, shell, ipcMain, dialog, clipboard, safeStorage, screen, contentTracing } from "electron";
 import { type ChildProcess, fork, spawn } from "node:child_process";
 import { inheritedPanInsertionOwner, installPanInsertion } from "./native/pan-insertion";
 import { configuredLocalActivationCapture } from "./native/activation-owner";
+import { developerToolsEnabled, installDesktopMenus } from "./native/menus";
+import { createMainWindowActivation, prepareMainWindow } from "./native/main-window";
+import { installEditingMenu } from "./native/editing-menu";
 import { installPresentation, type PresentationController } from "./native/presentation";
 import * as nodeNet from "node:net";
 import { createHash, randomUUID } from "node:crypto";
@@ -27,8 +30,8 @@ import * as fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { autoUpdater } from "electron-updater";
-import { createUpdateApplyTransition } from "./storage/update-apply";
-import { installVerifiedAppImage } from "./storage/appimage-install";
+import { createDesktopUpdater } from "./storage/desktop-updater";
+import { createUpdateReceiptHandlers } from "./storage/update-receipt";
 
 // DOC: docs/internal/SEAMS.md#splash-window-module
 import {
@@ -64,8 +67,7 @@ import {
     createPackagedLaunchRecorder,
     type PackagedLaunchRecorder,
     createLaunchProfiler,
-    type LaunchProfiler,
-    type ProfileArtifact,
+    reportLaunchProfiler,
     type ProfileMode,
 } from "./telemetry";
 
@@ -83,6 +85,7 @@ import {
     createInitialExitInfo,
     createExitTracker,
     createRuntimeControlClient,
+    waitForRuntimeStartup,
     createFetchRuntimeHttpClient,
     createRealTimer,
     createNodeRuntimeFileSystem,
@@ -100,15 +103,9 @@ import {
 import {
     classifyUpdateRecovery,
     clearUpdateIntent,
-    markUpdateIntentApplying,
     readUpdateIntent,
-    writeInstalledUpdateReceipt,
-    writeUpdateIntent,
-    createUpdateStateWriter,
     type InstalledUpdateReceipt,
     type UpdateIntent,
-    type UpdateState,
-    type UpdateStateName,
 } from "./storage/update-recovery";
 
 import { createRendererAuthority, protectRendererNavigation, isExternalBrowserURL } from "./ipc/renderer-authority";
@@ -143,7 +140,8 @@ import {
 } from "./bundle";
 import { isOwnedValidationURL, readDesktopValidationContext, resolveValidationLpbsURL, validationHeaders, validationOrigins } from "./runtime/validation-context";
 import { v8CacheOptionsForProfile } from "./runtime/v8-cache-options";
-import { bundledEnvironmentBase } from "./runtime/bundled-environment";
+import { DeviceControlRenderer } from "./runtime/device-control-renderer";
+import { bundledRuntimeEnvironment } from "./runtime/bundled-environment";
 import { bundledRuntimeSpawnOptions, signalBundledRuntimeGroup } from "./runtime/process-lifetime";
 import { selectBundledAPIPort } from "./runtime/service-ports";
 import { createSecureDesktopSchemeHandler, registerSecureDesktopScheme, SECURE_DESKTOP_URL } from "./runtime/secure-custom-scheme";
@@ -229,8 +227,8 @@ const AUTH_CONFIG = {
 let serverProcess: ChildProcess | null = null;
 let runtimeProcess: ChildProcess | null = null;
 let runtimeQuitPending = false;
-let updateApplyTransition: ReturnType<typeof createUpdateApplyTransition> | undefined;
 let mainWindow: BrowserWindow | null = null;
+let systemTrayAvailable = false;
 let panInsertionOwner: ReturnType<typeof inheritedPanInsertionOwner> | null = null;
 let ownedRendererURL: string | null = null;
 const isTrustedRenderer = createRendererAuthority(() => mainWindow && ownedRendererURL ? {
@@ -238,9 +236,6 @@ const isTrustedRenderer = createRendererAuthority(() => mainWindow && ownedRende
 } : null);
 let splashManager: ISplashWindowManager | null = null;
 let windowStateManager: IWindowStateManager | null = null;
-let tray: Tray | null = null;
-let trayMenu: Menu | null = null;
-let backgroundMode = false;
 let presentationController: PresentationController | undefined;
 const NATIVE_EXTENSION_CONFIG = JSON.parse("{{NATIVE_EXTENSION_CONFIG}}");
 let ipcRegistration: HandlerRegistration | null = null;
@@ -257,10 +252,6 @@ let exitTracker: ReturnType<typeof createExitTracker> | null = null;
 // Session tracking
 const sessionId = randomUUID();
 let sessionKind = "app";
-let appSessionStartedAt: string | null = null;
-let appSessionReadyAt: string | null = null;
-let appSessionFailureMessage: string | null = null;
-let appSessionRecorded = false;
 let runtimeAppDataRoot: string | null = null;
 
 const runLoopbackAuthorization = createLoopbackAuthorization(url => shell.openExternal(url));
@@ -291,12 +282,12 @@ const desktopValidationOrigins = validationOrigins([
     desktopValidationAPIURL,
 ]);
 
-function installDesktopValidationPropagation(): void {
+function installDesktopRequestPolicy(): void {
     // Endpoint overrides are also used by the local smoke harness, which does
     // not have a cross-scenario validation lease. Headers remain opt-in to the
     // full validation context while loopback routing still follows the
     // managed scenario API URL.
-    if (!desktopValidationContext && !desktopValidationAPIURL) return;
+    if (!desktopValidationContext && !desktopValidationAPIURL && !deviceControlRenderer) return;
     const headers = desktopValidationContext ? validationHeaders(desktopValidationContext) : {};
     let validationAPI: URL | null = null;
     try {
@@ -304,7 +295,7 @@ function installDesktopValidationPropagation(): void {
     } catch {
         validationAPI = null;
     }
-    if (validationAPI) {
+    if (validationAPI && !deviceControlRenderer) {
         session.defaultSession.webRequest.onBeforeRequest({ urls: ["<all_urls>"] }, (details, callback) => {
             try {
                 const requestURL = new URL(details.url);
@@ -324,6 +315,7 @@ function installDesktopValidationPropagation(): void {
         if (desktopValidationContext && isOwnedValidationURL(details.url, desktopValidationOrigins)) {
             details.requestHeaders = { ...details.requestHeaders, ...headers };
         }
+        deviceControlRenderer?.authorize(details, mainWindow?.webContents);
         callback({ cancel: false, requestHeaders: details.requestHeaders });
     });
 }
@@ -331,7 +323,13 @@ const shouldBootstrapLocalVrooli = APP_CONFIG.DEPLOYMENT_MODE === "external-serv
     && LOCAL_VROOLI_BOOTSTRAP.ENABLE
     && Boolean(LOCAL_VROOLI_BOOTSTRAP.SCENARIO_NAME);
 const isBundledMode = APP_CONFIG.DEPLOYMENT_MODE === "bundled";
-registerSecureDesktopScheme(protocol, APP_CONFIG.OPTIMIZATION_PROFILE.secureCustomSchemeUI);
+const isDeviceControl = LOCAL_VROOLI_BOOTSTRAP.SCENARIO_NAME === "device-control";
+// The installed Device Control UI needs Chromium's frame and origin
+// attribution. A second main-process fetch for custom schemes loses both.
+const deviceControlRenderer = isBundledMode && LOCAL_VROOLI_BOOTSTRAP.SCENARIO_NAME === "device-control"
+    ? new DeviceControlRenderer() : undefined;
+const useSecureDesktopScheme = !deviceControlRenderer && APP_CONFIG.OPTIMIZATION_PROFILE.secureCustomSchemeUI;
+registerSecureDesktopScheme(protocol, useSecureDesktopScheme);
 let secureDesktopSchemeInstalled = false;
 const isSmokeTest = process.argv.includes("--smoke-test") || process.env.SMOKE_TEST === "1";
 // Test harness only: accepts the normal update-ready confirmation after the
@@ -368,9 +366,10 @@ async function waitForDemoReleaseOrHold(): Promise<void> {
 
 const packagedLaunch: PackagedLaunchRecorder = createPackagedLaunchRecorder({
     runId: process.env.SMOKE_TEST_RUN_ID,
+    electronCreatedAt: process.getCreationTime(),
     runKind: isSmokeTestDemo ? "demo" : "protocol",
     tracePath: process.env.S2D_PACKAGED_LAUNCH_PATH,
-    scenario: process.env.S2D_SCENARIO,
+    scenario: LOCAL_VROOLI_BOOTSTRAP.SCENARIO_NAME || APP_CONFIG.APP_NAME,
     strategy: APP_CONFIG.PACKAGING_STRATEGY,
     optimizationToggles: APP_CONFIG.OPTIMIZATION_PROFILE,
     condition: process.env.SMOKE_TEST_CONDITION,
@@ -378,11 +377,11 @@ const packagedLaunch: PackagedLaunchRecorder = createPackagedLaunchRecorder({
 });
 const profileModeValue = process.env.S2D_PROFILE_MODE?.trim() || "disabled";
 const profileMode: ProfileMode = ["disabled", "chromium", "cpu", "heap", "all"].includes(profileModeValue) ? profileModeValue as ProfileMode : "disabled";
-const launchProfiler: LaunchProfiler = createLaunchProfiler(profileMode, process.env.S2D_PROFILE_DIR || path.join(app.getPath("userData"), "performance"), {
+const launchProfiler = createLaunchProfiler(profileMode, process.env.S2D_PROFILE_DIR || path.join(app.getPath("userData"), "performance"), {
     startChromium: () => contentTracing.startRecording({ included_categories: ["blink", "browser", "gpu", "renderer", "v8"] }),
     stopChromium: (filePath) => contentTracing.stopRecording(filePath).then(() => undefined),
 });
-let profilerStartError = "";
+const { start: startLaunchProfiler, stop: stopLaunchProfiler } = reportLaunchProfiler(launchProfiler, profileMode, recordTelemetry);
 let demoTraceFinalizing = false;
 let demoRecordingEnded = false;
 
@@ -493,106 +492,26 @@ function getUpdateStatePath(): string {
     return path.join(app.getPath("userData"), "update-state.json");
 }
 
-
-async function installedExecutableDigest(): Promise<string | undefined> {
-    try {
-        const digest = createHash("sha256");
-        digest.update(await fs.promises.readFile(process.env.APPIMAGE || process.execPath));
-        return `sha256:${digest.digest("hex")}`;
-    } catch {
-        return undefined;
-    }
-}
-
-async function installedExecutableArtifactRef(): Promise<string | undefined> {
-    try {
-        const digest = createHash("sha512");
-        digest.update(await fs.promises.readFile(process.env.APPIMAGE || process.execPath));
-        return `sha512:${digest.digest("base64")}`;
-    } catch {
-        return undefined;
-    }
-}
-
-async function persistUpdateReceipt(receipt: InstalledUpdateReceipt): Promise<boolean> {
-    try {
-        await writeInstalledUpdateReceipt(createUpdateRecoveryFileSystem(fs.promises), getUpdateReceiptPath(), receipt);
-        await recordTelemetry("update_receipt", receipt, receipt.health === "passed" ? "info" : "warn");
-    } catch (error) {
-        await recordTelemetry("update_receipt_persist_failed", { error: String(error), outcome: receipt.outcome }, "error");
-        return false;
-    }
-    if (receipt.outcome === "applied" && receipt.health === "passed") {
-        try {
-            await reportClientUpdateReceipt(receipt);
-        } catch (error) {
-            await recordTelemetry("update_receipt_report_failed", { error: String(error), outcome: receipt.outcome }, "error");
-            return false;
-        }
-    }
-    return true;
-}
-
-async function reportClientUpdateReceipt(receipt: InstalledUpdateReceipt): Promise<void> {
-    const baseURL = String(process.env.DEPLOYMENT_MANAGER_URL || "").trim();
-    const releaseID = String(process.env.DEPLOYMENT_MANAGER_RELEASE_ID || "").trim();
-    const candidateID = String(process.env.DEPLOYMENT_MANAGER_CANDIDATE_ID || "").trim();
-    const targetID = String(process.env.DEPLOYMENT_MANAGER_TARGET_ID || "").trim();
-    const receiptToken = String(process.env.DEPLOYMENT_MANAGER_RECEIPT_TOKEN || "").trim();
-    const releaseBindingPresent = Boolean(baseURL || releaseID || candidateID || targetID || receiptToken);
-    if (!releaseBindingPresent) {
-        // Standalone/local updates have no Deployment Manager release to report.
-        return;
-    }
-    if (!baseURL || !releaseID || !candidateID || !targetID || !receiptToken || !receipt.fromArtifactRef || !receipt.toArtifactRef) {
-        await recordTelemetry("update_receipt_report_skipped", {
-            reason: "release-bound owner receipt route is incomplete; update remains recoverable",
-            release_id: releaseID || undefined, target_id: targetID || undefined,
-        }, "warn");
-        throw new Error("release-bound client update receipt configuration is incomplete");
-    }
-    const endpoint = new URL("/vrooli.deployment_manager.v1.releases.ReleasesService/RecordClientUpdateReceipt", baseURL).toString();
-    const externalReceipt = `update:${APP_CONFIG.APP_ID}:${receipt.fromVersion}:${receipt.toVersion}:${targetID}`;
-    const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${receiptToken}` },
-        body: JSON.stringify({
-            releaseId: releaseID,
-            receipt: {
-                candidateId: candidateID,
-                predecessorRef: receipt.fromArtifactRef,
-                successorDigest: receipt.toArtifactRef,
-                targetId: targetID,
-                verifiedVersion: receipt.toVersion,
-                outcome: "RECEIPT_OUTCOME_VERIFIED",
-                producer: "scenario-to-desktop",
-                externalReceipt,
-                observedAt: receipt.observedAt,
-            },
-        }),
-    });
-    if (!response.ok) throw new Error(`deployment-manager client receipt rejected (${response.status})`);
-    await recordTelemetry("update_receipt_reported", { release_id: releaseID, target_id: targetID, external_receipt: externalReceipt });
-}
-
-let updateStateWriter: ReturnType<typeof createUpdateStateWriter> | undefined;
-async function persistUpdateState(state: UpdateStateName, fields: Partial<UpdateState> = {}, required = false): Promise<void> {
-    try {
-        updateStateWriter ??= createUpdateStateWriter(createUpdateRecoveryFileSystem(fs.promises), getUpdateStatePath());
-        await updateStateWriter({
-            ...fields,
-            schemaVersion: 1,
-            state,
-            observedAt: new Date().toISOString(),
-        });
-    } catch (error) {
-        await recordTelemetry("update_state_persist_failed", { state, error: String(error) }, "warn");
-        if (required) throw error;
-    }
-}
+const recoveryFS = createUpdateRecoveryFileSystem(fs.promises);
+const installedExecutable = process.env.APPIMAGE || process.execPath;
+const {
+    installedExecutableDigest,
+    installedExecutableArtifactRef,
+    persistUpdateReceipt,
+} = createUpdateReceiptHandlers({
+    appID: APP_CONFIG.APP_ID, installedExecutable,
+    openExecutable: file => fs.createReadStream(file),
+    env: process.env, fetch, recoveryFS, getUpdateReceiptPath, recordTelemetry,
+});
+const desktopUpdater = createDesktopUpdater({
+    appConfig: APP_CONFIG, updateConfig: UPDATE_CONFIG, isUpdateApplyTest,
+    getMainWindow: () => mainWindow,
+    getUpdater: () => autoUpdater,
+    recoveryFS, getUpdateIntentPath, getUpdateStatePath, installedExecutableDigest, recordTelemetry,
+});
+const { persistUpdateState, setupAutoUpdater, checkForUpdatesManually } = desktopUpdater;
 
 async function recoverUpdateIntent(): Promise<void> {
-    const recoveryFS = createUpdateRecoveryFileSystem(fs.promises);
     const markerPath = getUpdateIntentPath();
     if (!(await pathExists(markerPath))) return;
     const intent = await readUpdateIntent(recoveryFS, markerPath);
@@ -651,7 +570,7 @@ async function recoverUpdateIntent(): Promise<void> {
         toVersion: intent.toVersion,
         fromArtifactRef: intent.fromArtifactRef,
         toArtifactRef: intent.toArtifactRef,
-        installedExecutable: process.env.APPIMAGE || process.execPath,
+        installedExecutable,
         installedExecutableDigest: await installedExecutableDigest(),
         installedArtifactRef: observedArtifactRef,
         health: "failed",
@@ -688,7 +607,7 @@ async function finalizeUpdateReceipt(): Promise<void> {
             toVersion: intent.toVersion,
             fromArtifactRef: intent.fromArtifactRef,
             toArtifactRef: intent.toArtifactRef,
-            installedExecutable: process.env.APPIMAGE || process.execPath,
+            installedExecutable,
             installedExecutableDigest: await installedExecutableDigest(),
             installedArtifactRef,
             health: "failed",
@@ -696,7 +615,7 @@ async function finalizeUpdateReceipt(): Promise<void> {
             reason,
         });
         if (persisted) {
-            await clearUpdateIntent(createUpdateRecoveryFileSystem(fs.promises), getUpdateIntentPath());
+            await clearUpdateIntent(recoveryFS, getUpdateIntentPath());
             pendingUpdateIntent = null;
         }
         return;
@@ -712,7 +631,7 @@ async function finalizeUpdateReceipt(): Promise<void> {
         toVersion: intent.toVersion,
         fromArtifactRef: intent.fromArtifactRef,
         toArtifactRef: intent.toArtifactRef,
-        installedExecutable: process.env.APPIMAGE || process.execPath,
+        installedExecutable,
         installedExecutableDigest: await installedExecutableDigest(),
         installedArtifactRef,
         health: "passed",
@@ -728,7 +647,7 @@ async function finalizeUpdateReceipt(): Promise<void> {
             toVersion: intent.toVersion,
             artifactRef: intent.toArtifactRef,
         });
-        await clearUpdateIntent(createUpdateRecoveryFileSystem(fs.promises), getUpdateIntentPath());
+        await clearUpdateIntent(recoveryFS, getUpdateIntentPath());
         pendingUpdateIntent = null;
     }
 }
@@ -747,24 +666,6 @@ async function recordTelemetry(event: string, details: Record<string, unknown> =
     await telemetryRecorder.record(event, details, level);
 }
 
-async function stopLaunchProfiler(): Promise<ProfileArtifact[]> {
-    const artifacts = await launchProfiler.stop();
-    if (artifacts.length > 0) {
-        await recordTelemetry("profiling_completed", { mode: profileMode, artifacts: artifacts.map((artifact) => ({ kind: artifact.kind, path: artifact.path, checksum: artifact.checksum, size_bytes: artifact.sizeBytes, available: artifact.available, reason: artifact.reason })) });
-    }
-    if (profilerStartError) await recordTelemetry("profiling_unavailable", { mode: profileMode, reason: profilerStartError }, "warn");
-    return artifacts;
-}
-
-async function startLaunchProfiler(): Promise<void> {
-    try {
-        await launchProfiler.start();
-    } catch (error) {
-        profilerStartError = String(error);
-        await recordTelemetry("profiling_unavailable", { mode: profileMode, reason: profilerStartError }, "warn");
-    }
-}
-
 async function finalizeDemoTrace(): Promise<void> {
     if (!isSmokeTestDemo || demoTraceFinalizing) return;
     demoTraceFinalizing = true;
@@ -781,6 +682,7 @@ async function finalizeDemoTrace(): Promise<void> {
 }
 
 async function recordPackagedRuntimeWaterfallMarks(): Promise<void> {
+    const appSessionStartedAt = telemetryRecorder?.session.startedAt;
     if (!isSmokeTestDemo || !runtimeControlClient || !appSessionStartedAt) return;
     const sessionStartedAt = Date.parse(appSessionStartedAt);
     try {
@@ -810,18 +712,6 @@ async function recordPackagedRuntimeWaterfallMarks(): Promise<void> {
     } catch (error) {
         await recordTelemetry("packaged_runtime_waterfall_unavailable", { reason: String(error) }, "warn");
     }
-}
-
-async function recordAppSessionOutcome(reason?: string): Promise<void> {
-    if (appSessionRecorded || !telemetryRecorder) return;
-    const failedReason = appSessionFailureMessage || reason || (appSessionReadyAt ? "" : "app_exit_before_ready");
-    const succeeded = failedReason === "";
-    await telemetryRecorder.record(
-        succeeded ? "app_session_succeeded" : "app_session_failed",
-        { started_at: appSessionStartedAt, ready_at: appSessionReadyAt, reason: failedReason },
-        succeeded ? "info" : "error"
-    );
-    appSessionRecorded = true;
 }
 
 // ===== RUNTIME CONTROL CLIENT INTEGRATION =====
@@ -935,6 +825,7 @@ async function showRuntimeDiagnostics(): Promise<void> {
             detail: detailLines.join("\n"),
             buttons,
             defaultId: buttons.length - 1,
+            cancelId: buttons.length - 1,
         });
         const picked = buttons[result.response];
         if (picked === "Copy telemetry path" && diagnostics.telemetryPath) {
@@ -1378,22 +1269,12 @@ async function startBundledRuntime(): Promise<string> {
     RUNTIME_CONTROL.TOKEN_PATH_ENV = tokenPath;
 
     const args = ["--manifest", stagedManifestPath, "--bundle-root", bundleRoot, "--app-data", appData, "--dry-run=false"];
-    const runtimeEnv: Record<string, string | undefined> = bundledEnvironmentBase(process.env, AUTH_CONFIG.LPBS_URL);
-    Object.assign(runtimeEnv, {
-        VROOLI_API_SKIP_STALE_CHECK: "true",
-        VROOLI_LIFECYCLE_MANAGED: "true",
-        VROOLI_DESKTOP_MODE: "true",
-        // Desktop credentials are held by the OS keyring. Selecting this
-        // explicitly avoids repository setup state in downloaded apps.
-        VROOLI_CREDENTIAL_BACKEND: "native",
-        // Backward-compatible root used by existing scenarios.
-        VROOLI_DATA: appData,
-        // Canonical root for api-core/storage class directories.
-        VROOLI_STORAGE_ROOT: path.join(appData, "storage"),
+    const runtimeEnv = bundledRuntimeEnvironment(process.env, {
+        appData,
+        parallelStart: APP_CONFIG.OPTIMIZATION_PROFILE.sharedRuntimeReadiness,
+        ...(AUTH_CONFIG.LPBS_URL ? { nativeSession: { lpbsURL: AUTH_CONFIG.LPBS_URL } } : {}),
     });
-    if (APP_CONFIG.OPTIMIZATION_PROFILE.sharedRuntimeReadiness) {
-        runtimeEnv.VROOLI_DESKTOP_PARALLEL_START = "true";
-    }
+    deviceControlRenderer?.bindSupervisor(runtimeEnv);
     // Bundled runtime ports are allocated from the manifest at launch. Fixed
     // Tier 1 values in PORTS are only valid for thin-client/local-server mode;
     // injecting them here would defeat the bundle allocator's role bands.
@@ -1412,7 +1293,7 @@ async function startBundledRuntime(): Promise<string> {
 
     runtimeProcess = spawn(runtimePath, args, { stdio: ["inherit", "inherit", "pipe"], env: runtimeEnv, ...bundledRuntimeSpawnOptions() });
     runtimeProcess.once("spawn", () => {
-        void packagedLaunch.emit("runtime_exec_completed", "bundled-runtime", "bundled_runtime", { observed_at: new Date().toISOString() });
+        void packagedLaunch.emit("runtime_exec_completed", "bundled-runtime", "bundled_runtime");
     });
     await packagedLaunch.emit("runtime_spawned", "bundled-runtime", "bundled_runtime");
     let stderrErrorEmitted = false;
@@ -1462,15 +1343,9 @@ async function startBundledRuntime(): Promise<string> {
 
     if (isSmokeTest) SmokeTestProtocol.stage.runtimeReadyz();
     updateSplashStatus("checking-ready", "Verifying services are ready...", 60);
-    let runtimeReady = false;
-    const readyDeadline = Date.now() + serverCheckTimeoutMs;
-    while (Date.now() < readyDeadline) {
-        try {
-            runtimeReady = (await runtimeControlClient!.waitForReady(readyDeadline - Date.now(), APP_CONFIG.OPTIMIZATION_PROFILE.sharedRuntimeReadiness)).ready;
-            if (runtimeReady) break;
-        } catch { /* retry transient control failures within the startup window */ }
-        await delay(Math.min(350, Math.max(0, readyDeadline - Date.now())));
-    }
+    const runtimeReady = await waitForRuntimeStartup(
+        runtimeControlClient!, serverCheckTimeoutMs, APP_CONFIG.OPTIMIZATION_PROFILE.sharedRuntimeReadiness,
+    );
     if (!runtimeReady) {
         const error = `Bundled runtime did not become ready within ${serverCheckTimeoutMs}ms`;
         let apiLogTail = "";
@@ -1608,7 +1483,7 @@ async function createSplashWindowManager(): Promise<void> {
     splashManager = createSplashManager(BrowserWindow, app, ipcMain, path, clipboard, {
         alwaysOnTop: false,
         allowEscapeClose: true,
-        onPhase: async (phase) => {
+        onPhase: async (phase, observedAt) => {
             if (phase === "load_completed") await applyStartupDelay("SPLASH_LOAD");
             const names = {
                 created: "splash_created",
@@ -1617,12 +1492,7 @@ async function createSplashWindowManager(): Promise<void> {
                 shown: "splash_shown",
                 first_paint: "splash_first_paint",
             } as const;
-            void packagedLaunch.emit(names[phase], "electron", "splash");
-            // The splash owner knows when the window is visible even when the
-            // renderer's optional IPC-ready signal is delayed or interrupted
-            // by a fast journey quit. Treat visibility as the stable first
-            // paint seam; the IPC callback remains supplemental telemetry.
-            if (phase === "shown") void packagedLaunch.emit("splash_first_paint", "electron", "splash");
+            void packagedLaunch.emit(names[phase], "electron", "splash", observedAt ? { observed_at: observedAt } : {});
         },
     });
     splashManager.onEscapePressed(() => { console.log("[Desktop App] User requested startup cancellation via ESC"); void handleStartupCancellation(); });
@@ -1652,8 +1522,8 @@ async function createMainWindow(rendererURL: string = ownedRendererURL ?? ""): P
     console.log("[Desktop App] Creating main window (hidden)...");
     const storage = createWindowStateStorage(app, fs, path);
     const displayProvider = createDisplayProvider(screen);
-    const debugLogPath = path.join(app.getPath("userData"), "window-state-debug.log");
-    windowStateManager = new WindowStateManager({ storage, displayProvider, debugLogPath }, { defaultWidth: APP_CONFIG.WINDOW_WIDTH, defaultHeight: APP_CONFIG.WINDOW_HEIGHT, minWidth: 400, minHeight: 300 });
+    const debugLogPath = developerToolsEnabled(APP_CONFIG) ? path.join(app.getPath("userData"), "window-state-debug.log") : undefined;
+    windowStateManager = new WindowStateManager({ storage, displayProvider, ...(debugLogPath && { debugLogPath }) }, { defaultWidth: APP_CONFIG.WINDOW_WIDTH, defaultHeight: APP_CONFIG.WINDOW_HEIGHT, minWidth: 400, minHeight: 300 });
     const windowState = await windowStateManager.getInitialState();
     const shouldRestoreFullScreen = windowStateManager.wasFullScreen();
     console.log("[Desktop App] Window state:", windowState);
@@ -1661,9 +1531,16 @@ async function createMainWindow(rendererURL: string = ownedRendererURL ?? ""): P
     const appIcon = getAppIcon();
     mainWindow = new BrowserWindow({
         ...(!shouldRestoreFullScreen && { x: windowState.x, y: windowState.y, width: windowState.width, height: windowState.height }),
+        ...(isDeviceControl && { minWidth: 400, minHeight: 300 }),
         fullscreen: shouldRestoreFullScreen, show: false, backgroundColor: APP_CONFIG.WINDOW_BACKGROUND, title: APP_CONFIG.WINDOW_TITLE,
-        webPreferences: { preload: path.join(__dirname, "preload.js"), nodeIntegration: false, contextIsolation: true, sandbox: true, v8CacheOptions: v8CacheOptionsForProfile(APP_CONFIG.OPTIMIZATION_PROFILE.v8SnapshotCodeCache) },
+        webPreferences: { preload: path.join(__dirname, "preload.js"), nodeIntegration: false, contextIsolation: true, sandbox: true, devTools: developerToolsEnabled(APP_CONFIG), v8CacheOptions: v8CacheOptionsForProfile(APP_CONFIG.OPTIMIZATION_PROFILE.v8SnapshotCodeCache) },
         ...(appIcon && { icon: appIcon }),
+    });
+    const companionWindow = mainWindow;
+    mainWindow.once("closed", () => {
+        if (mainWindow !== companionWindow) return;
+        mainWindow = null;
+        presentationController = undefined;
     });
     const onPackagedLaunchMark = (event: Electron.IpcMainEvent, value: unknown) => {
         if (event.sender !== mainWindow?.webContents || typeof value !== "object" || value === null) return;
@@ -1675,8 +1552,7 @@ async function createMainWindow(rendererURL: string = ownedRendererURL ?? ""): P
     };
     ipcMain.on("packaged-launch-mark", onPackagedLaunchMark);
     mainWindow.once("closed", () => ipcMain.removeListener("packaged-launch-mark", onPackagedLaunchMark));
-    await packagedLaunch.emit("main_window_created", "electron", "renderer");
-    const companionWindow = mainWindow;
+    if (!telemetryRecorder?.session.readyAt) await packagedLaunch.emit("main_window_created", "electron", "renderer");
     const presentation = installPresentation(mainWindow, NATIVE_EXTENSION_CONFIG, NATIVE_EXTENSION_CONFIG?.version >= 3 ? configuredLocalActivationCapture(process.env.VROOLI_DESKTOP_ACTIVATION_CONFIG, () => companionWindow.getNativeWindowHandle()) : undefined);
     presentationController = presentation;
     if (app.isPackaged && LOCAL_VROOLI_BOOTSTRAP.SCENARIO_NAME === "audio-tools") {
@@ -1686,177 +1562,50 @@ async function createMainWindow(rendererURL: string = ownedRendererURL ?? ""): P
     windowStateManager.manage(mainWindow, presentation?.persistenceState);
     protectRendererNavigation(mainWindow.webContents, rendererURL);
     mainWindow.webContents.setWindowOpenHandler(({ url }) => { if (isExternalBrowserURL(url)) void shell.openExternal(url); return { action: "deny" }; });
-    mainWindow.on("closed", () => { mainWindow = null; presentationController = undefined; });
-    if (APP_CONFIG.ENABLE_DEV_TOOLS && !app.isPackaged) mainWindow.webContents.openDevTools();
+    installEditingMenu(mainWindow);
+    if (developerToolsEnabled(APP_CONFIG)) mainWindow.webContents.openDevTools();
     return mainWindow;
 }
 
-// ===== MENU AND TRAY =====
-
-function backgroundMenuOption(): Electron.MenuItemConstructorOptions {
-    return { id: "companion-background", label: "Keep running when window closes (this session)",
-        type: "checkbox", checked: backgroundMode, accelerator: "CmdOrCtrl+Shift+B",
-        click: (item: Electron.MenuItem) => {
-            const accepted = presentationController?.setBackground(item.checked) ?? false;
-            if (accepted) backgroundMode = item.checked;
-            for (const menu of [Menu.getApplicationMenu(), trayMenu]) {
-                const option = menu?.getMenuItemById("companion-background");
-                if (option) option.checked = backgroundMode;
-            }
-            if (!accepted) void dialog.showMessageBox({ type: "info", message: "Background mode requires a registered activation shortcut." });
-        } };
+async function loadAndShowMainWindow(window: BrowserWindow): Promise<void> {
+    if (!ownedRendererURL) throw new Error("The shell-owned renderer destination is not configured");
+    const startup = !telemetryRecorder?.session.readyAt;
+    if (APP_CONFIG.SERVER_TYPE === "static" && !isBundledMode) {
+        await window.loadFile(path.resolve(app.getAppPath(), APP_CONFIG.SERVER_PATH));
+    } else {
+        await window.loadURL(ownedRendererURL);
+    }
+    if (startup) await packagedLaunch.emit("main_window_load_completed", "electron", "renderer");
+    const shouldMaximize = windowStateManager?.wasMaximized() ?? false;
+    if (shouldMaximize && process.platform !== "linux") window.maximize();
+    if (startup) {
+        updateSplashStatus("ready", "Ready!", 100);
+        await closeSplashWindow();
+    }
+    window.show();
+    if (startup) await packagedLaunch.emit("main_window_shown", "electron", "renderer");
+    if (shouldMaximize && process.platform === "linux") {
+        await delay(50);
+        if (!window.isDestroyed()) window.maximize();
+    }
+    if (!window.isDestroyed()) window.focus();
 }
 
-function createSystemTray(): void {
-    if (!APP_CONFIG.ENABLE_SYSTEM_TRAY && !NATIVE_EXTENSION_CONFIG) return;
-    const iconPath = getAppIcon();
-    if (!iconPath) return;
-    try {
-        const icon = nativeImage.createFromPath(iconPath);
-        tray = new Tray(icon.resize({ width: 16, height: 16 }));
-        const contextMenu = Menu.buildFromTemplate([
-            { label: `Show ${APP_CONFIG.APP_DISPLAY_NAME}`, click: () => { if (presentationController) presentationController.reveal("expanded"); else if (mainWindow) { mainWindow.show(); mainWindow.focus(); } } },
-            ...(NATIVE_EXTENSION_CONFIG ? [
-                { label: "Palette", click: () => { presentationController?.reveal("palette"); } },
-                { label: "Pill", click: () => { presentationController?.reveal("pill"); } },
-                { label: "Expanded", click: () => { presentationController?.reveal("expanded"); } },
-                backgroundMenuOption(),
-            ] : []),
-            { label: `About ${APP_CONFIG.APP_DISPLAY_NAME}`, click: () => { dialog.showMessageBox(mainWindow!, { type: "info", title: `About ${APP_CONFIG.APP_DISPLAY_NAME}`, message: APP_CONFIG.APP_DISPLAY_NAME, detail: `Version ${APP_CONFIG.APP_VERSION}\n\nBuilt with scenario-to-desktop` }); } },
-            { type: "separator" },
-            { label: "Quit", click: () => { app.quit(); } },
-        ]);
-        trayMenu = contextMenu;
-        tray.setToolTip(APP_CONFIG.APP_DISPLAY_NAME);
-        tray.setContextMenu(contextMenu);
-        tray.on("double-click", () => { if (presentationController) presentationController.reveal("palette"); else if (mainWindow) { mainWindow.show(); mainWindow.focus(); } });
-    } catch (error) { console.error("[Desktop App] Failed to create system tray:", error); }
-}
+const activateMainWindow = createMainWindowActivation({
+    canActivate: () => Boolean(telemetryRecorder?.session.readyAt) && !runtimeQuitPending,
+    getWindow: () => mainWindow,
+    getPresentation: () => presentationController,
+    create: createMainWindow,
+    loadAndShow: loadAndShowMainWindow,
+    onFailure: () => dialog.showErrorBox(APP_CONFIG.APP_DISPLAY_NAME, "Could not reopen the window. Try opening the app again."),
+});
 
-function createApplicationMenu(): void {
-    if (!APP_CONFIG.ENABLE_MENU) return;
-    const template: Electron.MenuItemConstructorOptions[] = [
-        { label: "File", submenu: [
-            { label: "New", accelerator: "CmdOrCtrl+N", click: () => { if (mainWindow) mainWindow.webContents.send("menu-action", { action: "new" }); } },
-            { label: "Open", accelerator: "CmdOrCtrl+O", click: async () => { if (!mainWindow) return; const result = await dialog.showOpenDialog(mainWindow, { properties: ["openFile"], filters: [{ name: "All Files", extensions: ["*"] }] }); if (!result.canceled && result.filePaths.length > 0) mainWindow.webContents.send("menu-action", { action: "open", filePath: result.filePaths[0] }); } },
-            { type: "separator" },
-            process.platform === "darwin" ? { role: "close" } : { role: "quit" },
-        ] },
-        { label: "Edit", submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }] },
-        { label: "View", submenu: [
-            { role: "reload" }, { role: "forceReload" }, { role: "toggleDevTools" }, { type: "separator" },
-            { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { type: "separator" }, { role: "togglefullscreen" },
-            ...(RUNTIME_CONTROL.ENABLED ? [{ type: "separator" as const }, { label: "Runtime Diagnostics", click: () => { void showRuntimeDiagnostics(); } }] : []),
-        ] },
-        { label: "Window", submenu: [{ role: "minimize" }, { role: "close" }, ...(NATIVE_EXTENSION_CONFIG ? [backgroundMenuOption()] : [])] },
-        { label: "Help", submenu: [
-            { label: "Check for Updates...", enabled: UPDATE_CONFIG.PROVIDER !== "none", click: () => { void checkForUpdatesManually(); } },
-            { type: "separator" },
-            { label: `About ${APP_CONFIG.APP_DISPLAY_NAME}`, click: () => { const channelInfo = UPDATE_CONFIG.PROVIDER !== "none" ? `\nUpdate Channel: ${UPDATE_CONFIG.CHANNEL}` : ""; dialog.showMessageBox(mainWindow!, { type: "info", title: `About ${APP_CONFIG.APP_DISPLAY_NAME}`, message: APP_CONFIG.APP_DISPLAY_NAME, detail: `Version ${APP_CONFIG.APP_VERSION}${channelInfo}\n\nBuilt with scenario-to-desktop\n\n${APP_CONFIG.APP_URL || ""}` }); } },
-        ] },
-    ];
-    Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-}
-
-// ===== AUTO-UPDATER =====
-
-function setupAutoUpdater(): void {
-    if (!APP_CONFIG.ENABLE_AUTO_UPDATER || !app.isPackaged || UPDATE_CONFIG.PROVIDER === "none") { console.log("[Desktop App] Auto-updater disabled"); return; }
-    autoUpdater.logger = console;
-    autoUpdater.autoDownload = true;
-
-    // electron-updater resolves its default stable feed as latest-<platform>.yml.
-    // Assigning "stable" explicitly changes that lookup to stable-<platform>.yml,
-    // which electron-builder does not emit for its normal stable channel.
-    if (UPDATE_CONFIG.CHANNEL !== "stable") autoUpdater.channel = UPDATE_CONFIG.CHANNEL;
-    if (UPDATE_CONFIG.PROVIDER === "github") autoUpdater.allowPrerelease = UPDATE_CONFIG.CHANNEL !== "stable";
-    console.log(`[Desktop App] Auto-updater configured: Provider=${UPDATE_CONFIG.PROVIDER}, Channel=${UPDATE_CONFIG.CHANNEL}`);
-    autoUpdater.on("checking-for-update", () => { console.log("[Desktop App] Checking for update..."); recordTelemetry("update_check_started", { channel: UPDATE_CONFIG.CHANNEL }); });
-    autoUpdater.on("update-available", info => {
-        const version = String(info.version || "").trim();
-        if (!version || version === APP_CONFIG.APP_VERSION) {
-            void recordTelemetry("update_offer_rejected", { version, channel: UPDATE_CONFIG.CHANNEL, reason: "invalid successor version" }, "warn");
-            return;
-        }
-        void persistUpdateState("offered", { applicationId: APP_CONFIG.APP_ID, channel: UPDATE_CONFIG.CHANNEL, platform: process.platform, arch: process.arch, toVersion: version });
-        console.log("[Desktop App] Update available:", version);
-        void recordTelemetry("update_available", { version, channel: UPDATE_CONFIG.CHANNEL, application_id: APP_CONFIG.APP_ID, platform: process.platform, arch: process.arch });
-        if (mainWindow && !mainWindow.isDestroyed()) void dialog.showMessageBox(mainWindow, { type: "info", title: "Update Available", message: `A new version (${version}) is available and will be downloaded automatically.`, buttons: ["OK"] });
+function activateProtocol(url?: string): void {
+    const callback = url?.includes("/auth/callback");
+    if (callback && url) void authManager?.handleCallback(url);
+    void activateMainWindow().then(window => {
+        if (url && !callback && window && !window.isDestroyed()) window.webContents.send("protocol-url", url);
     });
-    autoUpdater.on("update-not-available", info => { console.log("[Desktop App] Already on latest version:", info.version); });
-    autoUpdater.on("error", err => { updateApplyTransition?.failed(); console.error("[Desktop App] Update error:", err.message); void persistUpdateState("failed", { applicationId: APP_CONFIG.APP_ID, channel: UPDATE_CONFIG.CHANNEL, reason: err.message }); void recordTelemetry("update_error", { error: err.message, channel: UPDATE_CONFIG.CHANNEL }); });
-    autoUpdater.on("download-progress", progressObj => { console.log(`[Desktop App] Download progress: ${Math.round(progressObj.percent)}%`); if (progressObj.percent > 0) void persistUpdateState("downloading", { applicationId: APP_CONFIG.APP_ID, channel: UPDATE_CONFIG.CHANNEL, platform: process.platform, arch: process.arch }); });
-    updateApplyTransition = createUpdateApplyTransition({
-        updater: autoUpdater,
-        target: { applicationId: APP_CONFIG.APP_ID, serverURL: UPDATE_CONFIG.SERVER_URL, channel: UPDATE_CONFIG.CHANNEL, platform: process.platform, arch: process.arch },
-        prepare: async update => {
-            const markerPath = getUpdateIntentPath();
-            await writeUpdateIntent(createUpdateRecoveryFileSystem(fs.promises), markerPath, {
-                schemaVersion: 1,
-                fromVersion: APP_CONFIG.APP_VERSION,
-                toVersion: update.version,
-                requestedAt: new Date().toISOString(),
-                nonce: randomUUID(),
-                applicationId: APP_CONFIG.APP_ID,
-                channel: UPDATE_CONFIG.CHANNEL,
-                platform: process.platform,
-                arch: process.arch,
-                fromArtifactRef: await installedExecutableDigest(),
-                toArtifactRef: update.artifactRef,
-                state: "apply_pending",
-            });
-            await persistUpdateState("apply_pending", { applicationId: APP_CONFIG.APP_ID, channel: UPDATE_CONFIG.CHANNEL, platform: process.platform, arch: process.arch, fromVersion: APP_CONFIG.APP_VERSION, toVersion: update.version, artifactRef: update.artifactRef }, true);
-            await markUpdateIntentApplying(createUpdateRecoveryFileSystem(fs.promises), markerPath);
-            await persistUpdateState("applying", { applicationId: APP_CONFIG.APP_ID, channel: UPDATE_CONFIG.CHANNEL, platform: process.platform, arch: process.arch, fromVersion: APP_CONFIG.APP_VERSION, toVersion: update.version, artifactRef: update.artifactRef }, true);
-            await persistUpdateState("installing", {}, true);
-            await recordTelemetry("update_apply_requested", { version: update.version, channel: UPDATE_CONFIG.CHANNEL, to_artifact_ref: update.artifactRef });
-        },
-        install: async (restart, update) => {
-            if (process.platform === "linux" && process.env.APPIMAGE) {
-                if (!update.downloadedFile) throw new Error("verified AppImage download path is unavailable");
-                const successor = await installVerifiedAppImage({
-                    fileSystem: fs.promises,
-                    currentPath: process.env.APPIMAGE,
-                    downloadedFile: update.downloadedFile,
-                    artifactRef: update.artifactRef,
-                });
-                // AppImageUpdater's quitAndInstall executes the new image as a
-                // verification step. That can fail after replacement. Install
-                // the verified bytes atomically, then let Electron close or
-                // relaunch with the selected profile arguments.
-                if (restart) app.relaunch({ execPath: successor, args: process.argv.slice(1) });
-                app.quit();
-                return;
-            }
-            autoUpdater.quitAndInstall(!restart, restart);
-        },
-        onFailure: error => { void persistUpdateState("failed", { reason: String(error) }); void recordTelemetry("update_apply_failed", { error: String(error) }, "error"); },
-    });
-    autoUpdater.on("update-downloaded", info => {
-        if (updateApplyTransition!.phase === "applying" || updateApplyTransition!.phase === "installing") return;
-        console.log("[Desktop App] Update downloaded:", info.version);
-        const result = updateApplyTransition!.downloaded(info);
-        if (!result.ok) {
-            void persistUpdateState("failed", { applicationId: APP_CONFIG.APP_ID, channel: UPDATE_CONFIG.CHANNEL, platform: process.platform, arch: process.arch, toVersion: String(info.version), reason: result.reason });
-            void recordTelemetry("update_rejected", { version: info.version, channel: UPDATE_CONFIG.CHANNEL, reason: result.reason }, "error");
-            return;
-        }
-        void persistUpdateState("verified", { applicationId: APP_CONFIG.APP_ID, channel: UPDATE_CONFIG.CHANNEL, platform: process.platform, arch: process.arch, toVersion: result.update.version, artifactRef: result.update.artifactRef });
-        void recordTelemetry("update_verified", { version: info.version, channel: UPDATE_CONFIG.CHANNEL, application_id: APP_CONFIG.APP_ID, platform: process.platform, arch: process.arch, to_artifact_ref: result.update.artifactRef });
-        const applyUpdate = () => updateApplyTransition!.apply(true).catch(error => { void persistUpdateState("failed", { reason: String(error) }); void recordTelemetry("update_apply_failed", { error: String(error) }, "error"); });
-        if (isUpdateApplyTest) { void applyUpdate(); return; }
-        if (mainWindow && !mainWindow.isDestroyed()) void dialog.showMessageBox(mainWindow, { type: "info", title: "Update Ready", message: `Version ${info.version} has been downloaded. Restart now, or install when you quit the application.`, buttons: ["Restart Now", "Later"], defaultId: 0 }).then(({ response }) => { if (response === 0) void applyUpdate(); });
-    });
-    if (UPDATE_CONFIG.AUTO_CHECK) setTimeout(() => { console.log("[Desktop App] Performing automatic update check..."); autoUpdater.checkForUpdatesAndNotify().catch(err => { console.error("[Desktop App] Failed to check for updates:", err.message); }); }, 3000);
-}
-
-async function checkForUpdatesManually(): Promise<void> {
-    if (UPDATE_CONFIG.PROVIDER === "none") { if (mainWindow && !mainWindow.isDestroyed()) dialog.showMessageBox(mainWindow, { type: "info", title: "Updates Disabled", message: "Auto-updates are not configured for this application.", buttons: ["OK"] }); return; }
-    try {
-        console.log("[Desktop App] Manual update check triggered");
-        const result = await autoUpdater.checkForUpdates();
-        if (!result?.updateInfo && mainWindow && !mainWindow.isDestroyed()) dialog.showMessageBox(mainWindow, { type: "info", title: "No Updates", message: "You are running the latest version.", buttons: ["OK"] });
-    } catch (err) { console.error("[Desktop App] Manual update check failed:", err); if (mainWindow && !mainWindow.isDestroyed()) dialog.showMessageBox(mainWindow, { type: "error", title: "Update Check Failed", message: `Could not check for updates: ${err instanceof Error ? err.message : String(err)}`, buttons: ["OK"] }); }
 }
 
 // ===== SMOKE TEST RUNNER =====
@@ -1944,8 +1693,7 @@ app.whenReady().then(async () => {
         if (!gotTheLock) { app.quit(); return; }
         app.on("second-instance", (_event, commandLine) => {
             const protocolUrl = commandLine.find(arg => arg.startsWith(`${AUTH_CONFIG.PROTOCOL}://`) || arg.startsWith(`${APP_CONFIG.APP_NAME.toLowerCase()}://`));
-            if (protocolUrl) { console.log(`[Desktop App] Protocol URL received (second-instance): ${protocolUrl}`); if (protocolUrl.includes("/auth/callback")) void authManager?.handleCallback(protocolUrl); else if (mainWindow) mainWindow.webContents.send("protocol-url", protocolUrl); }
-            if (presentationController) presentationController.reveal("expanded"); else if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.show(); mainWindow.focus(); }
+            activateProtocol(protocolUrl);
         });
     }
     try {
@@ -1955,8 +1703,14 @@ app.whenReady().then(async () => {
         await createSplashWindowManager();
         console.log(`[Desktop App] Version: ${APP_CONFIG.APP_VERSION}`);
         updateSplashStatus("initializing");
-        createApplicationMenu();
-        createSystemTray();
+        systemTrayAvailable = installDesktopMenus({
+            appConfig: APP_CONFIG, updatesEnabled: desktopUpdater.enabled, updateChannel: UPDATE_CONFIG.CHANNEL,
+            fileCommands: !isDeviceControl,
+            revealWindow: mode => { void activateMainWindow(mode); },
+            companion: Boolean(NATIVE_EXTENSION_CONFIG), diagnosticsEnabled: RUNTIME_CONTROL.ENABLED,
+            getWindow: () => mainWindow, getPresentation: () => presentationController,
+            getAppIcon, openRuntimeDiagnostics: showRuntimeDiagnostics, checkForUpdatesManually,
+        });
 
         // Initialize modules
         const userData = app.getPath("userData");
@@ -1980,7 +1734,7 @@ app.whenReady().then(async () => {
             pathUtils: { dirname: (p: string) => path.dirname(p) },
             config: { protocol: AUTH_CONFIG.PROTOCOL, lpbsUrl: AUTH_CONFIG.LPBS_URL, tokensFile: AUTH_CONFIG.TOKENS_FILE, userFile: AUTH_CONFIG.USER_FILE, tokenRefreshBufferMs: AUTH_CONFIG.TOKEN_REFRESH_BUFFER_MS, appDisplayName: APP_CONFIG.APP_DISPLAY_NAME },
             onAuthChange: (event) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("auth:changed", { event }); },
-            onWindowFocus: () => { if (presentationController) presentationController.reveal("expanded"); else if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.show(); mainWindow.focus(); } },
+            onWindowFocus: () => { void activateMainWindow(); },
             onProtocolUrl: (url) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("protocol-url", url); },
             onLoopbackAuthorization: runLoopbackAuthorization,
             createCodeChallenge: (verifier) => createHash("sha256").update(verifier).digest("base64url"),
@@ -2036,9 +1790,9 @@ app.whenReady().then(async () => {
             },
         });
         await authManager.initialize();
-        installDesktopValidationPropagation();
+        installDesktopRequestPolicy();
 
-        appSessionStartedAt = new Date().toISOString();
+        telemetryRecorder.setSessionStarted(new Date().toISOString());
         await recordTelemetry("app_start", { deploymentMode: APP_CONFIG.DEPLOYMENT_MODE, appVersion: APP_CONFIG.APP_VERSION });
         let targetUrl = desktopValidationTargetURL;
 
@@ -2046,8 +1800,7 @@ app.whenReady().then(async () => {
             if (!BUNDLED_RUNTIME.SUPPORTED) {
                 const message = `Bundled builds require a bundle.json payload. Regenerate with DEPLOYMENT_MODE=external-server if you intended a thin client.`;
                 void recordTelemetry("bundled_mode_blocked", { docsUrl: BUNDLED_RUNTIME.DOCS_URL }, "warn");
-                appSessionFailureMessage = message;
-                await recordAppSessionOutcome(message);
+                await telemetryRecorder?.recordSessionOutcome(message);
                 showSplashError("Bundled Mode Unavailable", message, { recoverable: false, suggestion: `See: ${BUNDLED_RUNTIME.DOCS_URL}`, logs: buildStartupErrorLogs() });
                 setupSplashErrorHandlers({ recoverable: false });
                 return;
@@ -2057,8 +1810,7 @@ app.whenReady().then(async () => {
                 console.error("[Desktop App] Bundled runtime failed to start", startupError);
                 await recordTelemetry("bundled_runtime_failed", { error: String(startupError) }, "error");
                 await shutdownRuntime();
-                appSessionFailureMessage = String(startupError);
-                await recordAppSessionOutcome(String(startupError));
+                await telemetryRecorder?.recordSessionOutcome(String(startupError));
                 const exitInfo = exitTracker?.info;
                 showSplashError("Bundled Startup Error", String(startupError), { recoverable: true, suggestion: "Try restarting the application.", logs: buildStartupErrorLogs(), ...(exitInfo?.stderr ? { stderr: exitInfo.stderr } : {}), ...(exitInfo && exitInfo.code != null ? { exitCode: exitInfo.code } : {}) });
                 setupSplashErrorHandlers({ recoverable: true, includeStderr: true });
@@ -2076,8 +1828,7 @@ app.whenReady().then(async () => {
                     await ensureRuntimeSecretsIfNeeded();
                 } catch (secretError) {
                     await recordTelemetry("runtime_secrets_missing", { error: String(secretError) }, "error");
-                    appSessionFailureMessage = String(secretError);
-                    await recordAppSessionOutcome(String(secretError));
+                    await telemetryRecorder?.recordSessionOutcome(String(secretError));
                     showSplashError("Secrets Required", String(secretError), { recoverable: true, suggestion: "Configure the required secrets and restart.", logs: buildStartupErrorLogs() });
                     setupSplashErrorHandlers({ recoverable: true });
                     return;
@@ -2098,36 +1849,32 @@ app.whenReady().then(async () => {
         });
 
         updateSplashStatus("loading-ui", "Creating application window...");
-        const declaredRendererURL = APP_CONFIG.OPTIMIZATION_PROFILE.secureCustomSchemeUI ? SECURE_DESKTOP_URL :
+        deviceControlRenderer?.bind(targetUrl);
+        const declaredRendererURL = useSecureDesktopScheme ? SECURE_DESKTOP_URL :
             APP_CONFIG.SERVER_TYPE === "static" && !isBundledMode ? pathToFileURL(path.resolve(app.getAppPath(), APP_CONFIG.SERVER_PATH)).href : targetUrl;
-        await createMainWindow(declaredRendererURL);
-        if (APP_CONFIG.SERVER_TYPE !== "static" || isBundledMode) { updateSplashStatus("loading-ui", "Waiting for server..."); await checkServerReady(targetUrl, serverCheckTimeoutMs); }
-        let rendererURL = targetUrl;
-        if (APP_CONFIG.OPTIMIZATION_PROFILE.secureCustomSchemeUI) {
-            if (!secureDesktopSchemeInstalled) {
-                await protocol.handle("vrooli-desktop", createSecureDesktopSchemeHandler(targetUrl, (request) => electronNet.fetch(request)));
-                secureDesktopSchemeInstalled = true;
-            }
-            rendererURL = SECURE_DESKTOP_URL;
+        const window = await prepareMainWindow(
+            () => createMainWindow(declaredRendererURL),
+            async () => {
+                if (APP_CONFIG.SERVER_TYPE === "static" && !isBundledMode) return;
+                updateSplashStatus("loading-ui", "Waiting for server...");
+                await checkServerReady(targetUrl, serverCheckTimeoutMs);
+            },
+            isDeviceControl && isBundledMode,
+        );
+        if (useSecureDesktopScheme && !secureDesktopSchemeInstalled) {
+            await protocol.handle("vrooli-desktop", createSecureDesktopSchemeHandler(targetUrl, (request) => electronNet.fetch(request)));
+            secureDesktopSchemeInstalled = true;
         }
         updateSplashStatus("loading-ui", "Loading application...", 95);
         await applyStartupDelay("MAIN_WINDOW_LOAD");
-        if (APP_CONFIG.SERVER_TYPE === "static" && !isBundledMode) await mainWindow!.loadFile(path.resolve(app.getAppPath(), APP_CONFIG.SERVER_PATH)); else await mainWindow!.loadURL(rendererURL);
-        await packagedLaunch.emit("main_window_load_completed", "electron", "renderer");
-        const shouldMaximize = windowStateManager?.wasMaximized() ?? false;
-        if (shouldMaximize && process.platform !== "linux") mainWindow!.maximize();
-        updateSplashStatus("ready", "Ready!", 100);
-        await closeSplashWindow();
-        mainWindow!.show();
-        await packagedLaunch.emit("main_window_shown", "electron", "renderer");
-        if (shouldMaximize && process.platform === "linux") { await delay(50); mainWindow!.maximize(); }
-        mainWindow!.focus();
+        await loadAndShowMainWindow(window);
+        telemetryRecorder.setSessionReady(new Date().toISOString());
+        await packagedLaunch.emit("app_ready", "electron", "main");
 
         // Demo mode: the app has fully started and is visible. Hold for the
         // recording, then quit gracefully. This gives the screen capture a
         // realistic view of the complete startup experience.
         if (isSmokeTestDemo) {
-            await packagedLaunch.emit("app_ready", "electron", "main");
             console.log(`[Desktop App] Demo recording: app ready, holding for ${smokeTestDemoHoldMs}ms`);
             await waitForDemoReleaseOrHold();
             console.log("[Desktop App] Demo recording: release or hold complete, quitting");
@@ -2137,8 +1884,6 @@ app.whenReady().then(async () => {
         }
 
         console.log(`[Desktop App] ${APP_CONFIG.APP_DISPLAY_NAME} ready!`);
-        appSessionReadyAt = new Date().toISOString();
-        await packagedLaunch.emit("app_ready", "electron", "main");
         await finalizeUpdateReceipt();
         setupAutoUpdater();
         void recordTelemetry("app_ready", { serverUrl: targetUrl, bundled: isBundledMode });
@@ -2147,16 +1892,15 @@ app.whenReady().then(async () => {
         if (runtimeProcess) await shutdownRuntime();
         if (serverProcess) { serverProcess.kill(); serverProcess = null; }
         void recordTelemetry("startup_error", { message: String(error) }, "error");
-        appSessionFailureMessage = String(error);
-        await recordAppSessionOutcome(String(error));
+        await telemetryRecorder?.recordSessionOutcome(String(error));
         const exitInfo = exitTracker?.info;
         showSplashError("Startup Error", `Failed to start ${APP_CONFIG.APP_DISPLAY_NAME}: ${error}`, { recoverable: true, suggestion: "Try restarting the application.", logs: buildStartupErrorLogs(), ...(exitInfo?.stderr ? { stderr: exitInfo.stderr } : {}), ...(exitInfo && exitInfo.code != null ? { exitCode: exitInfo.code } : {}) });
         setupSplashErrorHandlers({ recoverable: true, includeStderr: true });
     }
 });
 
-app.on("window-all-closed", () => { if (process.platform !== "darwin" && !APP_CONFIG.ENABLE_SYSTEM_TRAY) app.quit(); });
-app.on("activate", async () => { if (presentationController) presentationController.reveal("expanded"); else if (BrowserWindow.getAllWindows().length === 0) await createMainWindow(); });
+app.on("window-all-closed", () => { if (process.platform !== "darwin" && !(APP_CONFIG.ENABLE_SYSTEM_TRAY && systemTrayAvailable)) app.quit(); });
+app.on("activate", () => { void activateMainWindow(); });
 app.on("before-quit", (event) => {
     if (isSmokeTestDemo && !demoRecordingEnded) {
         event.preventDefault();
@@ -2165,7 +1909,7 @@ app.on("before-quit", (event) => {
         return;
     }
     if (presentationController && !presentationController.requestQuit()) { event.preventDefault(); return; }
-    if (updateApplyTransition?.beforeQuit(event)) return;
+    if (desktopUpdater.beforeQuit(event)) return;
     runLoopbackAuthorization.cancel();
     presentationController?.prepareQuit();
     if (runtimeProcess || runtimeQuitPending) {
@@ -2182,7 +1926,7 @@ app.on("before-quit", (event) => {
     void packagedLaunch.complete();
     if (serverProcess) { console.log("[Desktop App] Terminating server process..."); serverProcess.kill(); serverProcess = null; }
     void shutdownLocalVrooli();
-    void recordAppSessionOutcome("app_shutdown");
+    if (!isSmokeTest) void telemetryRecorder?.recordSessionOutcome();
     void recordTelemetry("app_shutdown");
     if (ipcRegistration) ipcRegistration.unregister();
     if (authManager) authManager.dispose();
@@ -2190,7 +1934,7 @@ app.on("before-quit", (event) => {
 
 app.setAsDefaultProtocolClient(APP_CONFIG.APP_NAME.toLowerCase());
 if (AUTH_CONFIG.PROTOCOL && AUTH_CONFIG.PROTOCOL !== APP_CONFIG.APP_NAME.toLowerCase()) app.setAsDefaultProtocolClient(AUTH_CONFIG.PROTOCOL);
-app.on("open-url", (event, url) => { event.preventDefault(); console.log(`[Desktop App] Protocol URL received: ${url}`); if (url.includes("/auth/callback")) void authManager?.handleCallback(url); else if (mainWindow) mainWindow.webContents.send("protocol-url", url); });
+app.on("open-url", (event, url) => { event.preventDefault(); activateProtocol(url); });
 
 process.on("uncaughtException", error => { console.error("[Desktop App] Uncaught exception:", error); dialog.showErrorBox("Application Error", `An unexpected error occurred: ${error.message}`); });
 process.on("unhandledRejection", (reason, promise) => { console.error("[Desktop App] Unhandled rejection at:", promise, "reason:", reason); });

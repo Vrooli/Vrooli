@@ -8,41 +8,27 @@ import (
 	"image/png"
 	"strings"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
-// ConformanceTarget keeps the structural strategy verifier away from the
-// selected Android device. Describe normally runs multiple ADB capability
-// probes, including screencap; this clone uses a synthetic device and image.
-// Runtime readiness and capture remain the responsibility of live inventory
-// and explicitly requested operations.
-func (a *Adapter) ConformanceTarget() strategy.Strategy {
-	clone := *a
-	clone.runner = conformanceRunner{serial: a.serial, endpoint: a.endpoint}
-	clone.probes = newProbeCache()
-	return &clone
+const conformanceSerial = "conformance-device"
+
+// Structural checks get fresh registries, capture buffers and a synthetic
+// device. They never inherit a live controller, ADB route or recording.
+func (*Adapter) ConformanceTarget() strategy.Strategy {
+	return newAdapter(conformanceRunner{}, conformanceSerial)
 }
 
-type conformanceRunner struct {
-	serial   string
-	endpoint string
-}
+type conformanceRunner struct{}
 
-func (r conformanceRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
+func (conformanceRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
 	if name != "adb" {
 		return nil, nil
 	}
 	command := strings.Join(args, " ")
 	switch {
 	case strings.Contains(command, "devices"):
-		selector := strings.TrimSpace(r.serial)
-		if r.endpoint != "" {
-			selector = strings.TrimSpace(r.endpoint)
-		}
-		if selector == "" {
-			selector = "conformance-device"
-		}
-		return []byte("List of devices attached\n" + selector + " device\n"), nil
+		return []byte("List of devices attached\n" + conformanceSerial + " device\n"), nil
 	case strings.Contains(command, "exec-out screencap -p"):
 		var encoded bytes.Buffer
 		if err := png.Encode(&encoded, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {

@@ -4,8 +4,11 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
+	"sync/atomic"
 )
 
 type Runner interface {
@@ -65,7 +68,49 @@ type ProcessRunner interface {
 	Start(string, ...string) (Process, error)
 }
 
-type commandRunner struct{ requireDefaultADBServer bool }
+type commandRunner struct {
+	requireDefaultADBServer bool
+	guest                   *guestConnection
+}
+
+// The SDK owns both the server process and its sole emulator. Unlike an
+// operator ADB daemon, this server terminates with the guest. Pin its first
+// verified transport and reject any replacement connection or installation.
+type guestConnection struct {
+	port, home, serial string
+	bound              atomic.Pointer[guestTransport]
+	display            guestDisplay
+}
+type guestTransport struct{ identity, transport string }
+
+func (g *guestConnection) bind(profile, path, identity, transport string) bool {
+	if profile != filepath.Base(g.home) || filepath.Clean(path) != filepath.Join(g.home, profile+".avd") || identity == "" || transport == "" {
+		return false
+	}
+	next := guestTransport{identity, transport}
+	g.bound.CompareAndSwap(nil, &next)
+	return *g.bound.Load() == next
+}
+
+// NewIsolatedGuest pins all commands to the private SDK-owned loopback
+// server. -H prevents adb from starting or falling back to an owner server.
+func NewIsolatedGuest(serverPort, home, serial string) *Adapter {
+	return newAdapter(commandRunner{requireDefaultADBServer: true, guest: &guestConnection{port: serverPort, home: home, serial: serial}}, "")
+}
+
+func (r commandRunner) command(ctx context.Context, name string, args ...string) *exec.Cmd {
+	if r.guest == nil {
+		return exec.CommandContext(ctx, name, args...)
+	}
+	if name == "adb" {
+		args = append([]string{"-H", "127.0.0.1", "-P", r.guest.port}, args...)
+	}
+	cmd := exec.CommandContext(ctx, name, args...)
+	// A late command must fail before exec once the SDK retires this guest.
+	cmd.Dir = r.guest.home
+	cmd.Env = []string{"HOME=" + r.guest.home, "TMPDIR=" + r.guest.home, "PATH=" + os.Getenv("PATH"), "LANG=C.UTF-8"}
+	return cmd
+}
 
 type boundedRunner interface {
 	RunBounded(context.Context, string, int, ...string) ([]byte, error)
@@ -75,22 +120,22 @@ type streamingRunner interface {
 	stream(context.Context, string, ...string) (*exec.Cmd, error)
 }
 
-func (commandRunner) stream(ctx context.Context, name string, args ...string) (*exec.Cmd, error) {
-	return exec.CommandContext(ctx, name, args...), nil
+func (r commandRunner) stream(ctx context.Context, name string, args ...string) (*exec.Cmd, error) {
+	return r.command(ctx, name, args...), nil
 }
 
 const wirelessADBPort = "5555"
 
-func (commandRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
-	output, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
+func (r commandRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
+	output, err := r.command(ctx, name, args...).CombinedOutput()
 	if err != nil && ctx.Err() != nil {
 		return output, fmt.Errorf("command failed (%v) after context ended: %w", err, ctx.Err())
 	}
 	return output, err
 }
 
-func (commandRunner) RunBounded(ctx context.Context, name string, maxBytes int, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
+func (r commandRunner) RunBounded(ctx context.Context, name string, maxBytes int, args ...string) ([]byte, error) {
+	cmd := r.command(ctx, name, args...)
 	var stdout, stderr cappedBuffer
 	stdout.limit, stderr.limit = maxBytes, 8*1024
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -104,6 +149,6 @@ func (commandRunner) RunBounded(ctx context.Context, name string, maxBytes int, 
 	return stdout.buffer.Bytes(), err
 }
 
-func (commandRunner) Start(name string, args ...string) (Process, error) {
-	return &commandProcess{cmd: exec.Command(name, args...)}, nil
+func (r commandRunner) Start(name string, args ...string) (Process, error) {
+	return &commandProcess{cmd: r.command(context.Background(), name, args...)}, nil
 }

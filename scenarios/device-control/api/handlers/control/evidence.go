@@ -2,38 +2,60 @@ package control
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
-	"strings"
+	"time"
 
 	"github.com/gorilla/mux"
 )
 
 func (h *handler) audit(w http.ResponseWriter, r *http.Request) {
-	write(w, http.StatusOK, map[string]any{"records": h.service.AuditContext(r.Context())})
+	q := r.URL.Query()
+	history, err := h.service.ListAudit(r.Context(), q.Get("session_id"), q.Get("device_id"))
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "audit_unavailable", err.Error())
+		return
+	}
+	write(w, http.StatusOK, history)
 }
 
 func (h *handler) artifact(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
-	data, kind, err := h.service.ArtifactContext(r.Context(), id)
+	// Captures may contain content controlled by an application or retained
+	// before typed receipts existed. Never interpret that content as a page on
+	// the operator's origin, even when sniffing reports markup.
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	stream, kind, err := h.service.OpenArtifact(r.Context(), id)
 	if err != nil {
-		writeError(w, http.StatusNotFound, "artifact_not_found", err.Error())
+		writeError(w, http.StatusNotFound, "artifact_not_found", "Evidence is unavailable for this request.")
 		return
 	}
-	contentType := http.DetectContentType(data)
-	switch kind {
-	case "image":
-		if strings.HasPrefix(contentType, "application/octet-stream") {
-			contentType = "image/png"
-		}
-	case "video":
-		contentType = "video/mp4"
-	case "log":
-		contentType = "text/plain; charset=utf-8"
+	defer stream.Close()
+	var prefix [512]byte
+	n, err := stream.Read(prefix[:])
+	if err != nil && err != io.EOF {
+		writeError(w, http.StatusInternalServerError, "artifact_read_failed", "Could not read evidence.")
+		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Type", contentType)
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(data)
+	if _, err := stream.Seek(0, io.SeekStart); err != nil {
+		writeError(w, http.StatusInternalServerError, "artifact_read_failed", "Could not seek evidence.")
+		return
+	}
+	media := http.DetectContentType(prefix[:n])
+	switch {
+	case kind == "log":
+		media = "text/plain; charset=utf-8"
+	case kind == "video":
+		media = "video/mp4"
+	case media == "image/png", media == "image/jpeg", media == "image/webp", media == "image/gif", media == "video/mp4":
+	default:
+		media = "application/octet-stream"
+		w.Header().Set("Content-Disposition", "attachment")
+	}
+	w.Header().Set("Content-Type", media)
+	http.ServeContent(w, r, "", time.Time{}, stream)
 }
 
 func (h *handler) listAnchors(w http.ResponseWriter, _ *http.Request) {

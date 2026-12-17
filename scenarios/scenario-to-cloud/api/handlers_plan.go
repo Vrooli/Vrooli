@@ -22,6 +22,7 @@ import (
 	deploymentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/deployments"
 	setupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/setup/v1"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"scenario-to-cloud/apierrors"
 	"scenario-to-cloud/bundle"
 	"scenario-to-cloud/closure"
@@ -128,10 +129,9 @@ func (s *Server) compileCandidateUpdate(ctx context.Context, in *deploymentsv1.P
 		if rel.Digest != releaseDigest || rel.Inputs.Source.Dirty || strings.TrimSpace(rel.Inputs.Source.Commit) == "" || strings.TrimSpace(in.GetCandidateSourceRevision()) != rel.Inputs.Source.Commit {
 			return nil, apierrors.New(apierrors.CodeReleaseVerificationFailed, "Candidate release must be clean and match candidate_source_revision").WithDetail("release_source_commit", rel.Inputs.Source.Commit).WithDetail("candidate_source_revision", in.GetCandidateSourceRevision()).WithDetail("release_source_dirty", rel.Inputs.Source.Dirty)
 		}
-		clone := *in
-		clone.CandidateBundleSha256 = rel.Manifest.BundleSHA256
-		clone.CandidateBundleSizeBytes = rel.Inputs.Bundle.SizeBytes
-		in = &clone
+		in = proto.CloneOf(in)
+		in.CandidateBundleSha256 = rel.Manifest.BundleSHA256
+		in.CandidateBundleSizeBytes = rel.Inputs.Bundle.SizeBytes
 		candidateRelease = &rel
 	}
 	manifestJSONInput := strings.TrimSpace(in.GetManifestJson())

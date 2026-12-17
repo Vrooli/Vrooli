@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	authdomain "device-control/internal/auth"
+	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
 
 	"github.com/gorilla/mux"
 )

@@ -5,14 +5,14 @@ import (
 	"errors"
 	"testing"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func TestInputStepRunnersDispatchExpectedActuations(t *testing.T) {
 	tests := []struct {
-		name          string
-		step          Step
-		run           func(context.Context, stepDispatch, Step) error
+		name string
+		step Step
+
 		wantN         int
 		wantKind      string
 		wantKey       string
@@ -20,18 +20,18 @@ func TestInputStepRunnersDispatchExpectedActuations(t *testing.T) {
 		wantAct       string
 		wantDirection string
 	}{
-		{name: "tap", step: Step{ID: "tap", Kind: "tap", Arguments: map[string]any{"x": .2, "y": .7}}, run: runTapStep, wantN: 1, wantKind: "tap"},
-		{name: "pixel tap", step: Step{ID: "tap", Kind: "tap", Arguments: map[string]any{"x": 20., "y": 70., "coordinate_space": "pixel"}}, run: runTapStep, wantN: 1, wantKind: "tap"},
-		{name: "key", step: Step{Kind: "key", Target: "BACK"}, run: runKeyStep, wantN: 1, wantKey: "BACK"},
-		{name: "swipe", step: gestureTestStep("swipe"), run: runSwipeStep, wantN: 1, wantKind: "swipe"},
-		{name: "long press", step: gestureTestStep("long-press"), run: runLongPressStep, wantN: 1, wantKind: "long-press"},
-		{name: "double tap", step: gestureTestStep("double-tap"), run: runDoubleTapStep, wantN: 2, wantKind: "tap"},
-		{name: "drag", step: gestureTestStep("drag"), run: runDragStep, wantN: 1, wantKind: "drag"},
-		{name: "fling", step: gestureTestStep("fling"), run: runFlingStep, wantN: 1, wantKind: "fling"},
-		{name: "pinch", step: gestureTestStep("pinch"), run: runPinchStep, wantN: 1, wantAct: "pinch"},
-		{name: "scroll to", step: Step{Kind: "scroll-to", Target: "Settings"}, run: runScrollToStep, wantN: 1, wantAct: "scroll-to"},
-		{name: "scroll up", step: Step{Kind: "scroll-to", Target: "Settings", Arguments: map[string]any{"direction": "up"}}, run: runScrollToStep, wantN: 1, wantAct: "scroll-to", wantDirection: "up"},
-		{name: "text", step: Step{Kind: "text", Target: "hello"}, run: runTextStep, wantN: 1, wantText: "hello"},
+		{name: "tap", step: Step{ID: "tap", Kind: "tap", Arguments: map[string]any{"x": .2, "y": .7}}, wantN: 1, wantKind: "tap"},
+		{name: "pixel tap", step: Step{ID: "tap", Kind: "tap", Arguments: map[string]any{"x": 20., "y": 70., "coordinate_space": "pixel"}}, wantN: 1, wantKind: "tap"},
+		{name: "key", step: Step{Kind: "key", Target: "BACK"}, wantN: 1, wantKey: "BACK"},
+		{name: "swipe", step: gestureTestStep("swipe"), wantN: 1, wantKind: "swipe"},
+		{name: "long press", step: gestureTestStep("long-press"), wantN: 1, wantKind: "long-press"},
+		{name: "double tap", step: gestureTestStep("double-tap"), wantN: 2, wantKind: "tap"},
+		{name: "drag", step: gestureTestStep("drag"), wantN: 1, wantKind: "drag"},
+		{name: "fling", step: gestureTestStep("fling"), wantN: 1, wantKind: "fling"},
+
+		{name: "scroll to", step: Step{Kind: "scroll-to", Target: "Settings"}, wantN: 1, wantAct: "scroll-to"},
+		{name: "scroll up", step: Step{Kind: "scroll-to", Target: "Settings", Arguments: map[string]any{"direction": "up"}}, wantN: 1, wantAct: "scroll-to", wantDirection: "up"},
+		{name: "text", step: Step{Kind: "text", Target: "hello"}, wantN: 1, wantText: "hello"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -40,7 +40,7 @@ func TestInputStepRunnersDispatchExpectedActuations(t *testing.T) {
 				got = append(got, event)
 				return nil
 			}
-			if err := tt.run(context.Background(), dispatch, tt.step); err != nil {
+			if err := runInput(context.Background(), dispatch, tt.step); err != nil {
 				t.Fatalf("runner returned error: %v", err)
 			}
 			if len(got) != tt.wantN {
@@ -72,7 +72,7 @@ func TestTapRunnerPreservesValidationAndDispatchErrors(t *testing.T) {
 		called = true
 		return nil
 	}
-	if err := runTapStep(context.Background(), dispatch, Step{ID: "invalid", Kind: "tap"}); err == nil {
+	if err := runInput(context.Background(), dispatch, Step{ID: "invalid", Kind: "tap"}); err == nil {
 		t.Fatal("expected malformed tap to fail")
 	}
 	if called {
@@ -80,7 +80,7 @@ func TestTapRunnerPreservesValidationAndDispatchErrors(t *testing.T) {
 	}
 
 	wantErr := errors.New("dispatch failed")
-	err := runTapStep(context.Background(), func(context.Context, strategy.Actuation) error { return wantErr }, Step{
+	err := runInput(context.Background(), func(context.Context, strategy.Actuation) error { return wantErr }, Step{
 		ID: "tap", Kind: "tap", Arguments: map[string]any{"x": .1, "y": .2},
 	})
 	if !errors.Is(err, wantErr) {

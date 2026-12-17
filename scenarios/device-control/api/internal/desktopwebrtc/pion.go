@@ -32,6 +32,7 @@ type PionPeer struct {
 	closeDone    chan struct{}
 	closePeerFn  func() error // Test seam for peer shutdown completion.
 	workers      sync.WaitGroup
+	onConnected  func()
 	onFailure    func()
 	failureOnce  sync.Once
 	statsMu      sync.Mutex
@@ -123,6 +124,15 @@ func newPionPeerWithSettings(ctx context.Context, configuration webrtc.Configura
 		data.OnMessage(func(message webrtc.DataChannelMessage) { handler("data", append([]byte(nil), message.Data...)) })
 	}
 	pc.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
+		if state == webrtc.PeerConnectionStateConnected {
+			p.mu.Lock()
+			connected := p.onConnected
+			p.onConnected = nil
+			p.mu.Unlock()
+			if connected != nil {
+				connected()
+			}
+		}
 		if state == webrtc.PeerConnectionStateFailed || state == webrtc.PeerConnectionStateClosed {
 			p.notifyFailure()
 			_ = p.Close()
@@ -136,15 +146,11 @@ func newPionPeerWithSettings(ctx context.Context, configuration webrtc.Configura
 	return p, nil
 }
 
-// SetFailureHandler installs the session-owner callback for failures that
-// originate below the session manager, such as a browser disconnect or a
-// failed native WebRTC write. The callback is invoked at most once.
-func (p *PionPeer) SetFailureHandler(handler func()) {
-	if p == nil {
-		return
-	}
+// Install before answering. Each callback fires at most once, even if the
+// peer temporarily loses connectivity or several workers observe closure.
+func (p *PionPeer) setSessionHandlers(connected, failed func()) {
 	p.mu.Lock()
-	p.onFailure = handler
+	p.onConnected, p.onFailure = connected, failed
 	p.mu.Unlock()
 }
 
@@ -382,6 +388,7 @@ func (p *PionPeer) Close() error {
 		return err
 	}
 	p.closed = true
+	p.onConnected = nil
 	p.closeDone = make(chan struct{})
 	done := p.closeDone
 	cancel := p.cancel

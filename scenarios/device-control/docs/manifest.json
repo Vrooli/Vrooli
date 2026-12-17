@@ -1,7 +1,7 @@
 {
   "version": "2.0.0",
   "title": "Device Control Documentation",
-  "description": "Documentation contract for the template-manager generated from the react-vite template",
+  "description": "Using, extending, operating and qualifying Device Control for browser and device journeys.",
   "defaultDocument": "START-HERE.md",
   "contract": {
     "kind": "scenario-docs",
@@ -80,14 +80,14 @@
             "orientation",
             "onboarding"
           ],
-          "description": "First implementation session after scenario generation",
+          "description": "Choose a surface, connect a device and turn a demonstration into a check",
           "audience": [
             "developers",
             "agents"
           ],
           "canonicalFor": [
             "orientation",
-            "first-implementation-session"
+            "first-journey"
           ],
           "maturity": "active",
           "requiredBy": [
@@ -100,9 +100,10 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Initialization Protocol",
-              "Architecture Rules",
-              "Replacing The Example Domain"
+              "Work in a browser",
+              "Choose a device",
+              "Turn a demonstration into a check",
+              "Where to go next"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -186,7 +187,7 @@
             "design-contract",
             "ui-design"
           ],
-          "description": "Canonical scenario UI design language installed from the selected design kit",
+          "description": "Studio interaction, layout, privacy, accessibility and feedback",
           "audience": [
             "developers",
             "agents",
@@ -210,8 +211,13 @@
           "validation": {
             "requiredHeadings": [
               "Intent",
-              "Feedback & State",
-              "Request Lifecycle"
+              "Destinations",
+              "Visual system",
+              "Connection and control",
+              "Privacy and review",
+              "Account and online permissions",
+              "UX-State Contract",
+              "Accessibility and verification"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -226,7 +232,7 @@
             "quick-start",
             "run-local"
           ],
-          "description": "Clone-to-running in five minutes",
+          "description": "Open Studio and verify a first browser interaction",
           "audience": [
             "users",
             "operators",
@@ -254,6 +260,42 @@
               "[TODO]"
             ]
           }
+        },
+        {
+          "path": "agent-skill.md",
+          "docType": "agent-guide",
+          "title": "Control a surface as an agent",
+          "aliases": [
+            "agent-access",
+            "browser-access"
+          ],
+          "description": "Open an isolated browser, request a shared target and use approved Android actions",
+          "audience": [
+            "users",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "agent-guide"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Browser sessions",
+              "Android controls for agents",
+              "Operator-created temporary guests",
+              "Physical Android targets",
+              "Device access decisions",
+              "Safe sequence"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
         }
       ]
     },
@@ -273,7 +315,7 @@
             "arch",
             "system-architecture"
           ],
-          "description": "System map: surfaces, contracts, boundaries, shared infrastructure, extension rules, and documentation architecture",
+          "description": "Follow a request across authority, connected surfaces, drivers and the workspace",
           "audience": [
             "developers",
             "agents"
@@ -296,16 +338,11 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
-              "Scenario Shape",
-              "System Boundaries",
-              "Contracts And Data Flow",
-              "Shared Infrastructure",
-              "Extension Rules",
-              "Architecture Maturity",
-              "Intentional Deviations",
-              "Documentation Architecture",
-              "Cross-References"
+              "Follow an action",
+              "Where decisions live",
+              "Runtime",
+              "Session lifetimes",
+              "Extend the product"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -350,13 +387,9 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Domain Inventory",
-              "Domain Details",
-              "Shared Concepts",
-              "Deferred Domains",
-              "Non-Domains",
-              "Cross-References"
+              "Editing a behavior",
+              "Boundaries"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -486,13 +519,10 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Flow Inventory",
               "Flow Details",
               "State Machines",
-              "Maturity Ladder",
               "Production Shape",
-              "Deferred / Unmodeled Flows",
               "Cross-References"
             ],
             "forbiddenPlaceholders": [
@@ -533,15 +563,10 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
-              "Storage Overview",
-              "Data Ownership",
-              "Schema Map",
-              "Migrations And Compatibility",
-              "Import / Export",
-              "Retention And Deletion",
-              "Privacy Notes",
-              "Cross-References"
+              "Ownership",
+              "Back up and restore",
+              "Import a retired local browser store",
+              "Retention and deletion"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -582,13 +607,9 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
-              "Dependency Inventory",
-              "Vrooli Resources",
-              "Scenario Dependencies",
-              "Third-Party Services",
-              "Failure Modes",
-              "Cross-References"
+              "Service boundaries",
+              "External providers",
+              "Commercial delivery"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -604,19 +625,18 @@
           "title": "UI Architecture",
           "aliases": [
             "ui-layout",
-            "ui-slots",
-            "slot-taxonomy",
+            "studio",
             "operator-surface",
             "ux-design"
           ],
-          "description": "The operator surface \u2014 design principles, information architecture, and shared primitives \u2014 plus the canonical ui/ source layout and the slot taxonomy consumed by the adoption resolver",
+          "description": "Studio entry, live controls, editor, reports and source map",
           "audience": [
             "developers",
             "agents"
           ],
           "canonicalFor": [
             "ui-architecture",
-            "ui-slot-taxonomy",
+            "studio-source-map",
             "operator-surface-design"
           ],
           "maturity": "active",
@@ -626,12 +646,168 @@
           "completion": "optional",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
-              "Source Layout",
-              "Slots Are A Contract",
-              "Adoption Resolver Flow",
-              "Extending The Manifest",
-              "Cross-References"
+              "Surface by task",
+              "Opening the workspace",
+              "Interaction and feedback",
+              "Editing and validation"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "concepts/DEVICE-MODEL.md",
+          "docType": "device-model",
+          "title": "Devices and transports",
+          "aliases": [
+            "transports"
+          ],
+          "description": "Relate device identity to address changes, modalities and current state",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-model"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Terms",
+              "State provenance and presence",
+              "Correlation candidates",
+              "Device classes and modalities",
+              "Google TV transport pair"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "concepts/DISCOVERY.md",
+          "docType": "discovery",
+          "title": "Local discovery",
+          "aliases": [
+            "dns-sd"
+          ],
+          "description": "How the host locates service instances and resolves network addresses",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "discovery"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "concepts/IDENTITY-AND-EVENTS.md",
+          "docType": "identity-and-events",
+          "title": "Identity and events",
+          "aliases": [
+            "device-identity"
+          ],
+          "description": "Follow device changes across transports",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "identity-and-events"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "One identity, many transports",
+              "State-change substrate"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "concepts/REDACTION.md",
+          "docType": "capture-privacy",
+          "title": "Capture and redaction",
+          "aliases": [
+            "privacy",
+            "redaction"
+          ],
+          "description": "Understand explicit image masks, video limitations, sharing and Android history",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "capture-privacy"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Optional redaction",
+              "Sharing and retention",
+              "Android workspace history"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "concepts/STRATEGY-CONTRACT.md",
+          "docType": "strategy-contract",
+          "title": "Native behavior",
+          "aliases": [],
+          "description": "Read-only observations, state restoration and flow-scoped targets",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "strategy-contract"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "TV qualification target (22 October 2026)",
+              "Learning loop for device operations",
+              "Native flow previews",
+              "Flow-scoped reverse TCP development target",
+              "Read-only TV voice qualification"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -645,7 +821,7 @@
       "title": "Business",
       "icon": "briefcase",
       "description": "Commercial strategy, packaging, pricing hypotheses, channels, and validation",
-      "purpose": "Keep the scenario's business role visible so a generated application can become a product, SKU component, add-on, service accelerator, or internal capability deliberately.",
+      "purpose": "Explain who benefits from verification, how to deliver it and what still needs commercial validation.",
       "extensionPolicy": "Add business docs for durable market, packaging, pricing, channel, or validation strategy. Do not put engineering implementation detail here.",
       "documents": [
         {
@@ -716,12 +892,11 @@
             "launch-strategy",
             "market-validation"
           ],
-          "maturity": "not-applicable",
+          "maturity": "active",
           "requiredBy": [
             "monetizable"
           ],
-          "completion": "conditional",
-          "condition": "Required when the scenario has a market-facing use case or monetization hypothesis.",
+          "completion": "required",
           "ownerSkills": [
             "signal-classifier"
           ],
@@ -737,8 +912,7 @@
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
-            ],
-            "allowNotApplicable": true
+            ]
           }
         }
       ]
@@ -770,7 +944,7 @@
             "delivery-tiers",
             "release-readiness"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "deployable"
           ],
@@ -781,13 +955,11 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
-              "Supported Tiers",
-              "Runtime Requirements",
+              "Supported tiers",
+              "Runtime requirements",
               "Packaging",
-              "Release Checklist",
-              "Rollback",
-              "Cross-References"
+              "Release checklist",
+              "Rollback"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -813,7 +985,7 @@
             "operator-procedures",
             "incident-response"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "deployable"
           ],
@@ -823,13 +995,11 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
-              "Start / Stop / Status",
-              "Common Incidents",
-              "Backup / Restore",
-              "Maintenance Tasks",
-              "Escalation",
-              "Cross-References"
+              "Start, stop and status",
+              "Common incidents",
+              "Backup and restore",
+              "Maintenance",
+              "Escalation"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -857,7 +1027,7 @@
             "health-signals",
             "alerts"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "deployable",
             "monetizable"
@@ -869,13 +1039,44 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Signals",
-              "Logs",
+              "Browser diagnostics",
               "Metrics",
-              "Alerts / Health",
-              "Telemetry Gaps",
-              "Cross-References"
+              "Logs and alerts",
+              "What the measurements leave open"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "operations/RECOVERY.md",
+          "docType": "restore-procedure",
+          "title": "Restore Device Control",
+          "aliases": [
+            "restore"
+          ],
+          "description": "Check the data, external artifacts and a retained startup before resuming work",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "restore-procedure"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Choose one recovery point",
+              "Check the restored index",
+              "Prove the retained runtime can start",
+              "Before any replacement"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -900,7 +1101,7 @@
             "troubleshoot",
             "common-failures"
           ],
-          "description": "Common issues and fixes for any scenario built from this template",
+          "description": "Recover from access, connection, deployment or evidence problems",
           "audience": [
             "users",
             "operators",
@@ -918,14 +1119,12 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Lifecycle and ports",
-              "API and CLI",
-              "Build and dependencies",
-              "Tests",
-              "Storage",
-              "Proto codegen",
-              "When to add a new entry here",
-              "Cross-references"
+              "Studio asks me to sign in",
+              "An agent cannot open a browser",
+              "The device appears twice or is missing",
+              "The screen freezes or input seems delayed",
+              "A check failed or evidence is missing",
+              "A build or deployment changed behavior"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -940,7 +1139,7 @@
             "new-strategy",
             "strategy-authoring"
           ],
-          "description": "Step-by-step guide to implementing a new device control strategy against the capability floor",
+          "description": "Declare and verify a native device adapter with the modalities it supports",
           "audience": [
             "developers",
             "agents"
@@ -956,17 +1155,146 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Before you start",
-              "The contract",
-              "Step 1 \u2014 Implement the floor",
-              "Step 2 \u2014 Declare only what you can back",
-              "Step 3 \u2014 Implement the prober",
-              "Step 4 \u2014 Register the strategy",
-              "Step 5 \u2014 Run the conformance suite",
-              "What you get for free",
-              "What you must never do",
-              "Checklist",
-              "Cross-references"
+              "Decide what to implement",
+              "Declare capabilities",
+              "Implement the modality",
+              "Register and verify",
+              "Prove the outcome"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "guides/browserbase.md",
+          "docType": "browserbase",
+          "title": "Connect Browserbase",
+          "aliases": [
+            "cloud-browser"
+          ],
+          "description": "Approve hosted browsing, check limits and release a session",
+          "audience": [
+            "users",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "browserbase"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Set up a project",
+              "Start one hosted session",
+              "Disconnect or change access",
+              "Operator-managed installations"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "guides/connecting-a-device.md",
+          "docType": "connect-device",
+          "title": "Connect a device",
+          "aliases": [
+            "pairing"
+          ],
+          "description": "Pair or recover a supported phone, emulator, television or remote",
+          "audience": [
+            "users",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "connect-device"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Choosing what to discover",
+              "Android over USB",
+              "Android TV over network ADB",
+              "Google TV / Android TV Remote",
+              "Home Assistant attach-only entities",
+              "Local mobile web checks",
+              "iOS Simulator",
+              "Physical iPhone"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "guides/portal-desktop-owner.md",
+          "docType": "desktop-guide",
+          "title": "Connect a Linux desktop",
+          "aliases": [
+            "desktop-access"
+          ],
+          "description": "Choose a display, share a short turn and recover a locked or disconnected desktop",
+          "audience": [
+            "users",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "desktop-guide"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Connect this computer in Studio",
+              "Advanced setup for Portal",
+              "Recover safely"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "guides/release-checks.md",
+          "docType": "release-checks",
+          "title": "Verify a release",
+          "aliases": [
+            "checks"
+          ],
+          "description": "Choose checks, select evidence and diagnose a failed journey",
+          "audience": [
+            "users",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "release-checks"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Prepare the programs",
+              "Save the sequence",
+              "Review and run",
+              "Read the result and repeat safely"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -992,7 +1320,7 @@
             "api-endpoints",
             "endpoints"
           ],
-          "description": "HTTP API reference (mirrors .vrooli/endpoints.json)",
+          "description": "Connect procedures and HTTP resources by owner",
           "audience": [
             "developers",
             "agents"
@@ -1000,7 +1328,7 @@
           "canonicalFor": [
             "api-reference"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "generated",
             "implemented"
@@ -1009,7 +1337,9 @@
           "validation": {
             "requiredHeadings": [
               "System",
-              "Notes (CRUD reference)",
+              "Temporary Android guests",
+              "Android workspace preparation, input and history",
+              "LAN device operations",
               "Adding a new endpoint",
               "Cross-references"
             ],
@@ -1039,7 +1369,7 @@
           "canonicalFor": [
             "cli-reference"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "generated",
             "implemented"
@@ -1047,12 +1377,15 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
+              "Local Lighthouse checks",
               "Global flags (provided by cli-core)",
               "Built-in commands (auto-provided by `cli-core`)",
-              "Scenario commands \u2014 `notes` (CRUD reference)",
+              "Device commands",
               "Output contracts",
-              "Adding a new command",
-              "Cross-references"
+              "Adding a command",
+              "Cross-references",
+              "Native X11 keyboard actions",
+              "Native X11 wheel actions"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -1090,9 +1423,10 @@
               "Service manifest (`.vrooli/service.json`)",
               "Schema bootstrap",
               "CLI config file",
-              "API-base resolution precedence",
+              "API selection and authority",
               "Test/CI configuration",
-              "Cross-references"
+              "Cross-references",
+              "Desktop accessibility binding"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -1115,7 +1449,7 @@
             "developers",
             "agents"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "generated"
           ],
@@ -1138,7 +1472,7 @@
             "capability-registry",
             "capability-tiers"
           ],
-          "description": "Canonical capability registry: the floor, optional capabilities, which step kinds each unlocks, and expected strategy coverage",
+          "description": "Native strategies, operation requirements and evidence for available steps",
           "audience": [
             "developers",
             "agents",
@@ -1175,7 +1509,7 @@
             "boundaries",
             "boundary-registry"
           ],
-          "description": "Boundary registry \u2014 every interface and its production / test fake",
+          "description": "Where to test an interaction, a grant, a new adapter or a delivered verification",
           "audience": [
             "developers",
             "agents"
@@ -1185,7 +1519,7 @@
             "test-substitution",
             "boundary-registry"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "generated",
             "implemented",
@@ -1197,15 +1531,11 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Wire contracts live in proto, not seams",
-              "Workflow transitions are not seams",
-              "Current seams",
-              "Adding a new seam",
-              "Architecture Alignment Notes",
-              "UI-side seams",
-              "What is NOT a seam",
-              "API contract manifest",
-              "Cross-references"
+              "Boundaries",
+              "Capabilities and proof",
+              "A new adapter",
+              "Contracts",
+              "Choosing proof"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -1283,8 +1613,8 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Shared guidance",
-              "Scenario-specific testing"
+              "Behavior and workflow fixtures",
+              "Desktop acceptance"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -1325,11 +1655,13 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Data Sensitivity",
+              "Threat Model",
               "Auth And Authorization",
               "Secrets",
-              "Threat Model",
+              "Device authentication boundary",
+              "Desktop security invariants",
+              "Open Security Decisions",
               "Security Gaps",
               "Cross-References"
             ],
@@ -1358,7 +1690,7 @@
             "budgets",
             "measurements"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "validated",
             "deployable"
@@ -1370,7 +1702,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Budgets",
               "Current Measurements",
               "Known Constraints",
@@ -1409,8 +1740,8 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Decision Log",
+              "Decision Details",
               "Superseded Decisions",
               "Cross-References"
             ],
@@ -1464,12 +1795,8 @@
           },
           "validation": {
             "requiredHeadings": [
-              "What belongs here",
-              "What does NOT belong here",
-              "Entry template",
               "Entries",
-              "Architecture Drift",
-              "Cross-references"
+              "Prevent regression"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -1485,7 +1812,7 @@
             "changelog",
             "handoff-log"
           ],
-          "description": "Lifecycle log \u2014 append a row whenever work lands",
+          "description": "Dated product changes and qualification evidence",
           "audience": [
             "developers",
             "agents"
@@ -1534,7 +1861,7 @@
           "docType": "goal-charter",
           "title": "Device Control and TV Launcher Maturity Charter",
           "aliases": [],
-          "description": "Scope and authority for sustained Device Control and Portal maturity delivery",
+          "description": "Historical material from the retired device maturity effort. Scope and authority for sustained Device Control and Portal maturity delivery",
           "audience": [
             "developers",
             "agents"
@@ -1542,12 +1869,12 @@
           "canonicalFor": [
             "device-control-maturity-handoff"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
             "implemented",
             "validated"
           ],
-          "completion": "required",
+          "completion": "optional",
           "validation": {
             "requiredHeadings": [],
             "forbiddenPlaceholders": [
@@ -1560,7 +1887,7 @@
           "docType": "goal-status",
           "title": "Device Control Maturity Status",
           "aliases": [],
-          "description": "Authoritative scoreboard, dependencies, forecast and completion gates",
+          "description": "Historical material from the retired device maturity effort. Authoritative scoreboard, dependencies, forecast and completion gates",
           "audience": [
             "developers",
             "agents"
@@ -1568,12 +1895,12 @@
           "canonicalFor": [
             "device-control-maturity-handoff"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
             "implemented",
             "validated"
           ],
-          "completion": "required",
+          "completion": "optional",
           "validation": {
             "requiredHeadings": [],
             "forbiddenPlaceholders": [
@@ -1586,7 +1913,7 @@
           "docType": "goal-feedback",
           "title": "Device Control Maturity User Feedback",
           "aliases": [],
-          "description": "Durable user requirements and physical-device constraints",
+          "description": "Historical material from the retired device maturity effort. Durable user requirements and physical-device constraints",
           "audience": [
             "developers",
             "agents"
@@ -1594,12 +1921,12 @@
           "canonicalFor": [
             "device-control-maturity-handoff"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
             "implemented",
             "validated"
           ],
-          "completion": "required",
+          "completion": "optional",
           "validation": {
             "requiredHeadings": [],
             "forbiddenPlaceholders": [
@@ -1612,7 +1939,7 @@
           "docType": "goal-evidence-log",
           "title": "Device Control Maturity Evidence Log",
           "aliases": [],
-          "description": "Accepted evidence and handoff record for the maturity effort",
+          "description": "Historical material from the retired device maturity effort. Accepted evidence and handoff record for the maturity effort",
           "audience": [
             "developers",
             "agents"
@@ -1620,12 +1947,12 @@
           "canonicalFor": [
             "device-control-maturity-handoff"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
             "implemented",
             "validated"
           ],
-          "completion": "required",
+          "completion": "optional",
           "validation": {
             "requiredHeadings": [],
             "forbiddenPlaceholders": [
@@ -1638,7 +1965,7 @@
           "docType": "goal-evidence-archive",
           "title": "Archived Device Control lifecycle owner history",
           "aliases": [],
-          "description": "Verbatim historical lifecycle owner investigation and implementation evidence archived from the active maturity log",
+          "description": "Historical material from the retired device maturity effort. Verbatim historical lifecycle owner investigation and implementation evidence archived from the active maturity log",
           "audience": [
             "developers",
             "agents"
@@ -1646,7 +1973,7 @@
           "canonicalFor": [
             "device-control-maturity-handoff"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
             "implemented"
           ],
@@ -1663,7 +1990,7 @@
           "docType": "goal-evidence-early-archive",
           "title": "Archived Device Control maturity early evidence",
           "aliases": [],
-          "description": "Verbatim historical entries moved from the active maturity log to preserve its bounded working size",
+          "description": "Historical material from the retired device maturity effort. Verbatim historical entries moved from the active maturity log to preserve its bounded working size",
           "audience": [
             "developers",
             "agents"
@@ -1671,7 +1998,7 @@
           "canonicalFor": [
             "device-control-maturity-handoff"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
             "implemented"
           ],
@@ -1688,7 +2015,7 @@
           "docType": "goal-epoch-e1-inventory-contracts",
           "title": "E1 Inventory Contracts",
           "aliases": [],
-          "description": "Delivery epoch outcome and proof requirements",
+          "description": "Historical material from the retired device maturity effort. Delivery epoch outcome and proof requirements",
           "audience": [
             "developers",
             "agents"
@@ -1696,12 +2023,12 @@
           "canonicalFor": [
             "device-control-maturity-handoff"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
             "implemented",
             "validated"
           ],
-          "completion": "required",
+          "completion": "optional",
           "validation": {
             "requiredHeadings": [],
             "forbiddenPlaceholders": [
@@ -1714,7 +2041,7 @@
           "docType": "goal-epoch-e2-android-device-and-artifact-boundaries",
           "title": "E2 Android Device And Artifact Boundaries",
           "aliases": [],
-          "description": "Delivery epoch outcome and proof requirements",
+          "description": "Historical material from the retired device maturity effort. Delivery epoch outcome and proof requirements",
           "audience": [
             "developers",
             "agents"
@@ -1722,12 +2049,12 @@
           "canonicalFor": [
             "device-control-maturity-handoff"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
             "implemented",
             "validated"
           ],
-          "completion": "required",
+          "completion": "optional",
           "validation": {
             "requiredHeadings": [],
             "forbiddenPlaceholders": [
@@ -1740,7 +2067,7 @@
           "docType": "goal-epoch-e3-capture-audio-performance",
           "title": "E3 Capture Audio Performance",
           "aliases": [],
-          "description": "Delivery epoch outcome and proof requirements",
+          "description": "Historical material from the retired device maturity effort. Delivery epoch outcome and proof requirements",
           "audience": [
             "developers",
             "agents"
@@ -1748,12 +2075,12 @@
           "canonicalFor": [
             "device-control-maturity-handoff"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
             "implemented",
             "validated"
           ],
-          "completion": "required",
+          "completion": "optional",
           "validation": {
             "requiredHeadings": [],
             "forbiddenPlaceholders": [
@@ -1766,7 +2093,7 @@
           "docType": "goal-epoch-e4-semantic-ai-control",
           "title": "E4 Semantic Ai Control",
           "aliases": [],
-          "description": "Delivery epoch outcome and proof requirements",
+          "description": "Historical material from the retired device maturity effort. Delivery epoch outcome and proof requirements",
           "audience": [
             "developers",
             "agents"
@@ -1774,12 +2101,12 @@
           "canonicalFor": [
             "device-control-maturity-handoff"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
             "implemented",
             "validated"
           ],
-          "completion": "required",
+          "completion": "optional",
           "validation": {
             "requiredHeadings": [],
             "forbiddenPlaceholders": [
@@ -1792,7 +2119,7 @@
           "docType": "goal-epoch-e5-portal-launcher",
           "title": "E5 Portal Launcher",
           "aliases": [],
-          "description": "Delivery epoch outcome and proof requirements",
+          "description": "Historical material from the retired device maturity effort. Delivery epoch outcome and proof requirements",
           "audience": [
             "developers",
             "agents"
@@ -1800,12 +2127,12 @@
           "canonicalFor": [
             "device-control-maturity-handoff"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
             "implemented",
             "validated"
           ],
-          "completion": "required",
+          "completion": "optional",
           "validation": {
             "requiredHeadings": [],
             "forbiddenPlaceholders": [
@@ -1818,7 +2145,7 @@
           "docType": "goal-epoch-e6-integrated-qualification",
           "title": "E6 Integrated Qualification",
           "aliases": [],
-          "description": "Delivery epoch outcome and proof requirements",
+          "description": "Historical material from the retired device maturity effort. Delivery epoch outcome and proof requirements",
           "audience": [
             "developers",
             "agents"
@@ -1826,12 +2153,12 @@
           "canonicalFor": [
             "device-control-maturity-handoff"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
             "implemented",
             "validated"
           ],
-          "completion": "required",
+          "completion": "optional",
           "validation": {
             "requiredHeadings": [],
             "forbiddenPlaceholders": [
@@ -1846,7 +2173,7 @@
           "aliases": [
             "goal-message"
           ],
-          "description": "Copyable sustained delivery goal for the Device Control maturity effort",
+          "description": "Historical material from the retired device maturity effort. Copyable sustained delivery goal for the Device Control maturity effort",
           "audience": [
             "developers",
             "agents"
@@ -1854,12 +2181,12 @@
           "canonicalFor": [
             "device-control-maturity-goal"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
             "implemented",
             "validated"
           ],
-          "completion": "required",
+          "completion": "optional",
           "validation": {
             "requiredHeadings": [],
             "forbiddenPlaceholders": [
@@ -1874,7 +2201,7 @@
           "aliases": [
             "scenario-deployment-testing"
           ],
-          "description": "Epoch for temporary/durable scenario app installs and reliable Browser Automation Studio device workflows",
+          "description": "Historical material from the retired device maturity effort. Epoch for temporary/durable scenario app installs and reliable Browser Automation Studio device workflows",
           "audience": [
             "developers",
             "agents"
@@ -1882,12 +2209,12 @@
           "canonicalFor": [
             "device-control-maturity-goal"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
             "implemented",
             "validated"
           ],
-          "completion": "required",
+          "completion": "optional",
           "validation": {
             "requiredHeadings": [
               "Outcome",
@@ -1895,6 +2222,172 @@
               "Work",
               "Proof"
             ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/CHARTER-device-friction.md",
+          "docType": "device-friction",
+          "title": "Device access goals",
+          "aliases": [],
+          "description": "Operator expectations for one-call controls and recoverable connections",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "device-friction"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Operator stance (verbatim, do not soften)",
+              "Evidence (investigation 2026-11-09)",
+              "Outcomes",
+              "Boundaries (to avoid collisions)",
+              "Closing evidence required from each owner",
+              "Status addendum (2026-11-09, end of the first pass)"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/linux-remote-desktop.md",
+          "docType": "linux-desktop-goals",
+          "title": "Linux desktop goals",
+          "aliases": [],
+          "description": "Scope and acceptance criteria from the original remote desktop brief",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "linux-desktop-goals"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Acceptance",
+              "Current proof and open gate"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/goal/device-control-maturity/archive/STATUS-history-2026-11.md",
+          "docType": "goal-status-history",
+          "title": "Device maturity history",
+          "aliases": [],
+          "description": "Dated status of the retired device maturity effort",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "goal-status-history"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "mockups/convergence/design-v2.md",
+          "docType": "design-study-design-v2",
+          "title": "Device setup and live controls",
+          "aliases": [],
+          "description": "Earlier design study. Refer to the current product and design contracts for implemented behavior.",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "design-study-design-v2"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "mockups/convergence/developer-v3.md",
+          "docType": "design-study-developer-v3",
+          "title": "Developer workspace",
+          "aliases": [],
+          "description": "Earlier design study. Refer to the current product and design contracts for implemented behavior.",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "design-study-developer-v3"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "mockups/convergence/market-and-launch.md",
+          "docType": "design-study-market-and-launch",
+          "title": "Initial market hypotheses",
+          "aliases": [],
+          "description": "Earlier design study. Refer to the current product and design contracts for implemented behavior.",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "design-study-market-and-launch"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [],
             "forbiddenPlaceholders": [
               "[TODO]"
             ]

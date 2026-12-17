@@ -27,6 +27,7 @@ type SessionEnvironment struct {
 	SessionType         string
 	WaylandDisplay      string
 	ComponentGeneration string
+	RuntimeInstanceID   string
 }
 
 func activeWaylandSession(session SessionEnvironment) bool {

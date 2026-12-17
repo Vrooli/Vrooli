@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"device-control/strategy"
-	"device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 type appleProbe struct{ strategy.Declaration }

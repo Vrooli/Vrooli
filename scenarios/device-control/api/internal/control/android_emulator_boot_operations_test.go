@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	strategyregistry "device-control/strategy/registry"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 
 	"github.com/stretchr/testify/require"
 )

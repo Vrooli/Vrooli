@@ -5,9 +5,9 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
-	"device-control/internal/testutil"
 	"encoding/json"
 	"errors"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/testutil"
 	"image"
 	"image/png"
 	"net"
@@ -27,9 +27,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	"device-control/internal/desktophelper"
-	internalflows "device-control/internal/flows"
-	"device-control/internal/sessions"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -39,7 +40,23 @@ import (
 	"github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop/desktopv1connect"
 )
 
+// The helper has accepted the grant before the Studio HTTP caller disappears.
+type lostDesktopOpen struct {
+	desktopv1connect.DesktopOwnerServiceClient
+	opened bool
+}
+
+func (c *lostDesktopOpen) Open(ctx context.Context, r *connect.Request[desktopv1.OwnerOpenRequest]) (*connect.Response[desktopv1.OwnerOpenResponse], error) {
+	if _, err := c.DesktopOwnerServiceClient.Open(ctx, r); err != nil {
+		return nil, err
+	}
+	c.opened = true
+	return nil, context.Canceled
+}
+
 type proxyNative struct {
+	resized            atomic.Bool
+	declineSharing     atomic.Bool
 	releases           atomic.Int32
 	effects            atomic.Int32
 	failAfterEffect    atomic.Bool
@@ -94,8 +111,30 @@ func (n *proxyNative) CaptureActivationImage(ctx context.Context) (sessions.Desk
 	return sessions.DesktopActivationImage{Context: metadata, Image: pixels}, err
 }
 
-func (*proxyNative) Observe(context.Context) (sessions.DesktopObservation, error) {
-	return sessions.DesktopObservation{Image: image.NewRGBA(image.Rect(0, 0, 4, 4)), DisplayID: "display", GeometryRevision: "geometry", CapturedAt: time.Now()}, nil
+func (n *proxyNative) Observe(context.Context) (sessions.DesktopObservation, error) {
+	if n.declineSharing.Load() {
+		return sessions.DesktopObservation{}, errors.Join(sessions.ErrDesktopSharingDeclined, errors.New("private session detail"))
+	}
+	geometry := "geometry"
+	if n.resized.Load() {
+		geometry = "display-rearranged"
+	}
+	return sessions.DesktopObservation{Image: image.NewRGBA(image.Rect(0, 0, 4, 4)), DisplayID: "display", GeometryRevision: geometry, CapturedAt: time.Now()}, nil
+}
+
+func TestStudioOnlyDesktopRefusesPortalDiscoveryAndAccountProof(t *testing.T) {
+	ctx := t.Context()
+	owner := &LocalDesktopAdmission{registration: func(context.Context) (desktophelper.Registration, error) {
+		t.Fatal("local login identifiers must stay private")
+		return desktophelper.Registration{}, nil
+	}}
+	rpc := desktopOwnerRPC{owner: owner}
+	described, err := rpc.Describe(ctx, connect.NewRequest(&desktopv1.OwnerDescribeRequest{}))
+	require.Error(t, err)
+	require.Nil(t, described)
+	_, err = owner.authenticateAccount(ctx, "Bearer offered", true)
+	require.Error(t, err)
+	require.Empty(t, owner.webSubject)
 }
 
 func TestDesktopOwnerProxyKeepsGrantInternalAndReleasesLease(t *testing.T) {
@@ -105,7 +144,7 @@ func TestDesktopOwnerProxyKeepsGrantInternalAndReleasesLease(t *testing.T) {
 	dir := testutil.SocketDir(t)
 	require.NoError(t, os.Chmod(dir, 0o700))
 	surface := targetmodel.SurfaceRef{Target: targetmodel.TargetRef{OwnerScenario: "vrooli-bridge", ResourceID: "host", HostNodeID: "host"}, OwnerScenario: "device-control", SurfaceID: "desktop"}
-	config := desktophelper.Config{StateDirectory: dir, GrantStatusFile: filepath.Join(dir, "grants.json")}
+	config := desktophelper.Config{WaylandBackend: "gnome", StateDirectory: dir, GrantStatusFile: filepath.Join(dir, "grants.json")}
 	registration := desktophelper.Registration{Surface: surface, SessionID: "login", HelperID: "helper", Epoch: 1}
 	var registrationEpoch atomic.Uint64
 	registrationEpoch.Store(1)
@@ -115,6 +154,9 @@ func TestDesktopOwnerProxyKeepsGrantInternalAndReleasesLease(t *testing.T) {
 		return current, nil
 	})
 	require.NoError(t, err)
+	// This fixture represents a configured Portal owner. No external
+	// identity lookup or account grant is needed for its descriptor.
+	owner.webIdentity = desktopIdentityFixture{}
 	// The helper reads the publication file, so Open would fail if owner Open
 	// raced the first periodic snapshot instead of awaiting its acknowledgement.
 	authority, err := sessions.NewSignedDesktopAuthority(public, func(_ context.Context, id string) (bool, error) {
@@ -340,8 +382,7 @@ func TestDesktopOwnerProxyKeepsGrantInternalAndReleasesLease(t *testing.T) {
 	require.EqualValues(t, 5, native.effects.Load(), "duplicate must not replay the confirmed or uncertain step")
 	// Terminal provenance survives repository reconstruction and is inaccessible
 	// through a different actor or surface, even with the exact run identifier.
-	reopenedRuns, err := internalflows.NewSQLiteDesktopRuns(ctx, db)
-	require.NoError(t, err)
+	reopenedRuns := internalflows.NewSQLiteDesktopRuns(db)
 	scope := internalflows.DesktopRunScope{Actor: owner.principal.String(), DeviceID: "fake", Surface: surface, DesktopSessionID: "login", LeaseID: opened.Msg.Session.SessionId, RunID: "prefix-run"}
 	storedRun, err := reopenedRuns.Get(ctx, scope)
 	require.NoError(t, err)
@@ -524,6 +565,98 @@ func TestDesktopOwnerProxyKeepsGrantInternalAndReleasesLease(t *testing.T) {
 	require.Equal(t, releases+1, native.releases.Load())
 	require.Empty(t, svc.ListLiveSessions())
 	require.EqualValues(t, 5, native.effects.Load(), "discovery must not invoke native input")
+
+	t.Run("StudioDesktop", func(t *testing.T) {
+		require.Nil(t, svc.LocalDesktop(ctx), "a plain HTTP context must not inherit an OS identity")
+		viewer := svc.desktopViewer.Load()
+		require.NotNil(t, viewer)
+		require.Equal(t, "idle", viewer.State(ctx).Driver)
+		require.Empty(t, svc.ListLiveSessions(), "listing desktop must not admit observation")
+		refreshEpoch()
+		lost := &lostDesktopOpen{DesktopOwnerServiceClient: viewer.client}
+		disconnected := &DesktopViewer{owner: viewer.owner, client: lost}
+		_, err := disconnected.Claim(ctx, "")
+		require.ErrorIs(t, err, ErrDeviceTargetUnavailable)
+		require.True(t, lost.opened)
+		require.Empty(t, svc.ListLiveSessions(), "lost Open response must not strand the operator lease")
+		refreshEpoch()
+		require.True(t, viewer.State(ctx).DesktopPortal)
+		declined, leaveDeclined, err := viewer.Subscribe(ctx, "")
+		require.NoError(t, err)
+		native.declineSharing.Store(true)
+		err = declined.Watch(ctx, func(strategy.Frame) { t.Fatal("no pixels after refusal") })
+		require.ErrorIs(t, err, ErrDesktopSharingDeclined)
+		require.NotContains(t, err.Error(), "private session detail")
+		leaveDeclined()
+		require.Empty(t, svc.ListLiveSessions())
+		native.declineSharing.Store(false)
+		refreshEpoch()
+		frame, err := viewer.Frame(ctx)
+		observation := frame.Revision
+		require.NoError(t, err)
+		require.Equal(t, 4, frame.Width)
+		require.NotEmpty(t, observation)
+		require.Len(t, svc.ListLiveSessions(), 1)
+		require.True(t, svc.ListLiveSessions()[0].ObservationOnly)
+		s, leaveS, err := viewer.Subscribe(ctx, "")
+		require.NoError(t, err)
+		require.True(t, s.Current(observation))
+		refreshEpoch()
+		claim, err := viewer.Claim(ctx, "")
+		require.NoError(t, err)
+		require.NotEmpty(t, claim.LeaseToken)
+		require.False(t, s.Current(observation))
+		require.ErrorIs(t, s.Watch(ctx, func(strategy.Frame) { t.Fatal("old stream cannot deliver control frames") }), ErrDeviceTargetLease)
+		leaveS()
+		require.NotEqual(t, claim.ControlID, claim.LeaseToken)
+		require.Len(t, svc.ListLiveSessions(), 1)
+		_, err = svc.EndPublicSession(ctx, claim.ControlID, true)
+		require.Error(t, err)
+		_, err = viewer.Claim(ctx, "")
+		require.ErrorIs(t, err, ErrDeviceTargetBusy)
+		tap := workspaceTap(0, 1, 4, 4)
+		before := native.effects.Load()
+		require.ErrorIs(t, viewer.Input(ctx, claim.LeaseToken, observation, "", tap), ErrDeviceTargetFrame)
+		frame, err = viewer.Frame(ctx)
+		revision := frame.Revision
+		require.NoError(t, err)
+		require.NotEqual(t, observation, revision)
+		require.ErrorIs(t, viewer.Input(ctx, claim.ControlID, revision, "", tap), ErrDeviceTargetLease)
+		require.ErrorIs(t, viewer.Input(ctx, claim.LeaseToken, revision, "", workspaceTap(1, 1, 8, 4)), ErrDeviceTargetFrame)
+		require.Equal(t, before, native.effects.Load())
+		require.NoError(t, viewer.Input(ctx, claim.LeaseToken, revision, "", tap))
+		require.NoError(t, viewer.Input(ctx, claim.LeaseToken, revision, "Enter", DeviceTargetInput{}))
+		require.Equal(t, before+2, native.effects.Load())
+		live, leaveLive, err := viewer.Subscribe(ctx, "")
+		require.NoError(t, err)
+		delivered := 0
+		require.ErrorIs(t, live.Watch(ctx, func(f strategy.Frame) {
+			require.Equal(t, revision, f.Revision)
+			require.True(t, live.Current(f.Revision))
+			require.False(t, f.Timestamp.IsZero())
+			delivered++
+			native.resized.Store(true)
+		}), ErrDeviceTargetFrame)
+		require.Equal(t, 1, delivered)
+		leaveLive()
+		require.False(t, live.Current(revision))
+		require.ErrorIs(t, viewer.Input(ctx, claim.LeaseToken, revision, "", tap), ErrDeviceTargetFrame)
+		require.Equal(t, before+2, native.effects.Load())
+		native.resized.Store(false)
+		require.NoError(t, viewer.Release(ctx, claim.LeaseToken))
+		require.Empty(t, svc.ListLiveSessions())
+		require.ErrorIs(t, viewer.Input(ctx, claim.LeaseToken, revision, "", tap), ErrDeviceTargetLease)
+		refreshEpoch()
+		one, leaveOne, err := viewer.Subscribe(ctx, "")
+		require.NoError(t, err)
+		two, leaveTwo, err := viewer.Subscribe(ctx, "")
+		require.NoError(t, err)
+		require.Same(t, one, two)
+		leaveOne()
+		require.Len(t, svc.ListLiveSessions(), 1)
+		leaveTwo()
+		require.Empty(t, svc.ListLiveSessions())
+	})
 
 	// Failed native release revokes owner input but cannot be reported as
 	// completed cleanup. Exact historical receipts survive owner revocation.

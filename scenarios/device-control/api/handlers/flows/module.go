@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strings"
 
-	internalflows "device-control/internal/flows"
-	"device-control/internal/module"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/module"
 
 	"github.com/gorilla/mux"
 )

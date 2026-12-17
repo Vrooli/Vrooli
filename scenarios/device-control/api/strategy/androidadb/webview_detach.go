@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // InspectWebViewForward reports only the current exact forward state; it does
@@ -23,7 +23,7 @@ func (a *Adapter) InspectWebViewForward(ctx context.Context, endpoint strategy.W
 	if err != nil {
 		return "", fmt.Errorf("inspect WebView forward: %w", err)
 	}
-	switch webViewForwardState(listing, port, endpoint.Socket) {
+	switch a.webViewForwardState(ctx, listing, port, endpoint.Socket) {
 	case webViewForwardAbsent:
 		return strategy.WebViewForwardAbsent, nil
 	case webViewForwardMatches:
@@ -51,7 +51,7 @@ func (a *Adapter) DetachWebView(ctx context.Context, endpoint strategy.WebViewEn
 	if err != nil {
 		return fmt.Errorf("inspect WebView forward before detach: %w", err)
 	}
-	state := webViewForwardState(list, port, endpoint.Socket)
+	state := a.webViewForwardState(cleanupCtx, list, port, endpoint.Socket)
 	switch state {
 	case webViewForwardAbsent:
 		return nil
@@ -69,7 +69,7 @@ func (a *Adapter) DetachWebView(ctx context.Context, endpoint strategy.WebViewEn
 	// A timed-out remove may still have succeeded. Read back the mapping and
 	// treat absence as success; never infer success from the failed command.
 	list, listErr := a.runner.Run(cleanupCtx, "adb", a.args("forward", "--list")...)
-	if listErr == nil && webViewForwardState(list, port, endpoint.Socket) == webViewForwardAbsent {
+	if listErr == nil && a.webViewForwardState(cleanupCtx, list, port, endpoint.Socket) == webViewForwardAbsent {
 		return nil
 	}
 	return errors.Join(fmt.Errorf("remove WebView forward on port %d: %w", port, removeErr), listErr)
@@ -105,7 +105,7 @@ const (
 	webViewForwardReused
 )
 
-func webViewForwardState(list []byte, port int, socket string) webViewForwardMapping {
+func (a *Adapter) webViewForwardState(ctx context.Context, list []byte, port int, socket string) webViewForwardMapping {
 	local := fmt.Sprintf("tcp:%d", port)
 	remote := "localabstract:" + socket
 	for _, line := range strings.Split(string(list), "\n") {
@@ -113,7 +113,19 @@ func webViewForwardState(list []byte, port int, socket string) webViewForwardMap
 		if len(fields) < 3 || fields[1] != local {
 			continue
 		}
-		if fields[2] == remote {
+		// The forwarding table reports the live ADB serial. An AVD scope
+		// uses a durable ID and resolves its transport through avdRunner.
+		serial := a.adbSelector()
+		if guest := a.verifiedGuest(); guest != nil {
+			serial = guest.serial
+		} else if _, ok := a.runner.(avdRunner); ok {
+			value, err := a.runner.Run(ctx, "adb", a.args("get-serialno")...)
+			if err != nil {
+				return webViewForwardReused
+			}
+			serial = strings.TrimSpace(string(value))
+		}
+		if fields[0] == serial && fields[2] == remote {
 			return webViewForwardMatches
 		}
 		return webViewForwardReused

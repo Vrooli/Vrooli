@@ -17,7 +17,7 @@ isolation to `TestValidateRecoveryCountRejectsFalseZero`; P5 probe identity to
 the loopback identity tests; P6 independent gates to
 `api/evidence/manifest_test.go`; and P7 private runtime isolation to the smoke
 target and isolation tests. Web Console session preconditions, display-mode
-restoration, and target-relative seeding are linked to their BAS cases and
+restoration, and target-relative seeding are linked to their browser cases and
 seeder contract.
 
 Requirements validation passed for both scenarios on 2026-09-16. The
@@ -25,13 +25,13 @@ scenario-to-desktop registry still has historical warning-level unvalidated
 placeholders and stale sync evidence; this phase does not convert those into
 passing claims. The capability matrix remains explicitly pending phase-16
 certifying run IDs. The canonical contract now states that a passing desktop
-BAS cell proves only the selected provider journey and same-run identity
+browser cell proves only the selected provider journey and same-run identity
 bindings, not an untested tier or release readiness.
 
 ## Work ladder
 
 - Rung: W0 (desktop monetization readiness review).
-- Evidence: the operator's 2026-09-07 goal requires secure signed desktop delivery, cross-app dependency coexistence, target-selected native/BAS evidence through Bridge, and Deployment Manager review. `PRD.md` puts "Code signing + notarization" at `OT-P1-001` (post-launch), while `OT-P0-003` states "Windows and macOS are compile-validated only." Generic P0 acceptance does not fully express the requested shared scenario lifecycle and remote desktop evidence. The named-mention goal search returned archived goal `deployment-manager-greenfield-re-platform-to-a-proto-first`, which also calls for professional release readiness and decision-grade evidence.
+- Evidence: the operator's 2026-09-07 goal requires secure signed desktop delivery, cross-app dependency coexistence, target-selected native/browser workflow evidence through Bridge, and Deployment Manager review. `PRD.md` puts "Code signing + notarization" at `OT-P1-001` (post-launch), while `OT-P0-003` states "Windows and macOS are compile-validated only." Generic P0 acceptance does not fully express the requested shared scenario lifecycle and remote desktop evidence. The named-mention goal search returned archived goal `deployment-manager-greenfield-re-platform-to-a-proto-first`, which also calls for professional release readiness and decision-grade evidence.
 - Blocker: align the approved general release contract and support matrix before lower-rung certification. This review does not authorize or perform implementation repair. Existing native-companion targets do not by themselves generalize acceptance to every generated app.
 - Measured: 2026-09-07. Live inspection found only Normal executable among 25 profiles; Bridge inventory returned unauthenticated; latest recorded unit run `20260907-214452-54b12663` failed. These are inspection findings, not newly executed lower-rung gates.
 - Review: visual assessment (preserved HTML) and [retained findings](RESEARCH.md#desktop-release-readiness-review--2026-09-07).
@@ -98,7 +98,7 @@ running scenario, not fixtures. Findings and repairs:
 
 Recorded test-genie run `20260915-201242-0af89331` (phases unit, api, contracts,
 proto) is FAIL for pre-existing, unrelated reasons: template drift in
-`browser-automation-studio` (`TestBrowserAutomationStudioGeneratedShellMatchesTemplate`),
+the retired browser shell,
 a UI branch-coverage threshold miss (84.78% vs 85%, global and spread across
 pre-existing files), `binding.arg_unmapped`/`binding.duplicate` in the
 `pipeline`/`evidence` CLI groups, `proto.shared_type_misplaced` for
@@ -136,7 +136,7 @@ appropriate, and an update to this record.
 
 ## Current Issues
 
-### Per-target BAS desktop-console evidence (PRODUCER EVIDENCE RESOLVED)
+### Per-target browser desktop-console evidence (PRODUCER EVIDENCE RESOLVED)
 
 **Severity**: High
 **Date Discovered**: 2026-07-30
@@ -149,10 +149,10 @@ build, smoke, and launch path, and Hello Desktop has an existing passed native
 manifest from pipeline `cb9b96a2-3830-064a-ae6d-748a9a0d5b00`.
 
 The earlier fixture POST 404 is resolved. Workflow Health run
-`b585ca68-05f8-4857-89a9-65181630d9ad` executed all nine existing BAS cases
+`b585ca68-05f8-4857-89a9-65181630d9ad` executed all nine existing browser cases
 through a real Electron renderer; the leased fixture POST reached the host API
 with HTTP 200, and the target artifact, authenticated CDP identity, and
-renderer-to-host propagation were recorded in the BAS timeline.
+renderer-to-host propagation were recorded in the browser timeline.
 
 **Current state**: The representative local Linux matrix cell persists the
 provider-neutral workflow execution reference beside the platform journey and
@@ -163,19 +163,19 @@ production or target launch evidence.
 
 The final linked matrix proof is `run-d9ca84cdc491292e9def58ab`: one required
 local Linux cell passed with the exact Secrets Manager artifact digest, three
-checksummed BAS artifacts, and playable MP4 capture
+checksummed browser artifacts, and playable MP4 capture
 `36df2d6a-47eb-45df-8c37-63cf941370a3`. Its evidence URI is the persisted
 `/api/v1/captures/secrets-manager/36df2d6a-47eb-45df-8c37-63cf941370a3/file`
 route.
 
 The certification matrix superseding that single-cell proof is
 `run-63a9781eaacc421f49fabd83`: both the required platform desktop smoke cell
-and the required Secrets Manager BAS cell passed (2/2), with separate
-persisted platform and BAS MP4 recordings linked to the same artifact and
+and the required Secrets Manager browser cell passed (2/2), with separate
+persisted platform and browser MP4 recordings linked to the same artifact and
 target.
 
 The current matrix executor also revalidated the mutating representative:
-`run-ca34229709796ab4ef200722` passed both required cells, and its leased BAS
+`run-ca34229709796ab4ef200722` passed both required cells, and its leased browser workflow
 cell produced persisted MP4 `660ae988-baa8-4466-9e93-5752f2179afe` after the
 provider isolation validator confirmed routed isolation and no primary-storage
 leakage.
@@ -184,7 +184,7 @@ leakage.
 only; producer validation and reviewable video evidence are `PASS`. **Owner**:
 release-authority/deployment-manager operator. **Revisit trigger**: configure
 the approved release trust anchor, then rerun the release-evidence sign/submit
-step against the already durable matrix artifacts. No new desktop or BAS
+step against the already durable matrix artifacts. No new desktop or browser workflow
 implementation is required for this residual.
 
 The profile boundary is also fail-closed in the live matrix: offline profile
@@ -213,12 +213,12 @@ evidence that the old blocking test policy is satisfied or ignored.
 **Verification**: `vrooli scenario test scenario-to-desktop` completed with
 19 passed phases, 0 failed, and one inapplicable skipped phase on 2026-07-30.
 
-### Mutating Desktop BAS Journey Has Routed File Isolation (RESOLVED)
+### Mutating Desktop Browser Journey Has Routed File Isolation (RESOLVED)
 
 **Severity**: Medium
 **Date Discovered**: 2026-07-26
 
-**Problem**: The observer-only BAS catalog had no safe way to exercise a
+**Problem**: The observer-only browser catalog had no safe way to exercise a
 desktop-console mutation without risking normal file-backed scenario state.
 
 **Resolution**: `bas/cases/04-evidence/leased-desktop-evidence.json` now runs
@@ -227,7 +227,7 @@ AppImage plus smoke report only in leased storage. The API rejects non-test or
 lease-less requests. Workflow Health run
 `b585ca68-05f8-4857-89a9-65181630d9ad` executed all nine cases; the fixture
 asserted `leased writes: 3`, with zero primary requests and writes reported by
-the lease. Its durable BAS timeline is
+the lease. Its durable browser timeline is
 `coverage/workflow-health/runs/b585ca68-05f8-4857-89a9-65181630d9ad/scenario-to-desktop-bas-cases-04-evidence-leased-desktop-evidence.json/timeline.json`.
 
 **Remaining scope**: The fixture validates the routed console mutation seam;

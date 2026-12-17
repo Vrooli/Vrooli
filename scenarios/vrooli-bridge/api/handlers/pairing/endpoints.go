@@ -101,9 +101,9 @@ var Endpoints = []module.EndpointDescriptor{
 		Description: "Decides a pending join request — approving mints the node and stores its credential. Owner-gated.",
 		Category:    "pairing",
 		Request: &module.Schema{Type: "object", Properties: map[string]string{
-			"request_id": "string (required)",
-			"approve":    "boolean",
-			"scopes":     "array<string>",
+			"request_id":         "string (required)",
+			"approve":            "boolean",
+			"scopes":             "array<string>",
 			"confirmation_words": "array<string> (required when approving)",
 		}},
 		Response: &module.Schema{Type: "object", Properties: map[string]string{

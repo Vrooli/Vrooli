@@ -15,14 +15,16 @@ import (
 	"testing"
 	"time"
 
-	authdomain "device-control/internal/auth"
-	internal "device-control/internal/control"
-	"device-control/internal/execution"
-	"device-control/strategy"
-	"device-control/strategy/androidtvremote"
-	"device-control/strategy/fakes"
-	"device-control/strategy/googlecast"
-	strategyregistry "device-control/strategy/registry"
+	"github.com/vrooli/api-core/filerouting"
+	"github.com/vrooli/api-core/storage"
+	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
+	internal "github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/execution"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidtvremote"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/googlecast"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
@@ -110,17 +112,26 @@ func TestTypedCaptureRequiresAudioAndRefusesVideoOnlyRouteBeforeStart(t *testing
 func TestHTTPCapturePassesSixtySecondRequiredAudioRequestToOwner(t *testing.T) {
 	fixture := &captureAudioCapabilityFixture{Strategy: fakes.New("audio-gate", strategy.StatusAvailable, strategy.CapScreenRecording)}
 	service := internal.New(strategyregistry.New(fixture))
+	// Capture accepts an existing identity. Discover it just as a client would.
+	devices := service.Devices(t.Context())
+	require.Len(t, devices, 1)
 	router := mux.NewRouter()
 	Module(service).Mount(router)
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)
-	request, err := http.NewRequest(http.MethodPost, server.URL+"/api/v1/devices/audio-gate-target/capture", strings.NewReader(`{"kind":"recording","seconds":60,"require_audio":true}`))
+	request, err := http.NewRequest(http.MethodPost, server.URL+"/api/v1/devices/"+devices[0].ID+"/capture", strings.NewReader(`{"kind":"recording","seconds":60,"require_audio":true}`))
 	require.NoError(t, err)
 	request.Header.Set("Content-Type", "application/json")
 	response, err := server.Client().Do(request)
 	require.NoError(t, err)
 	defer response.Body.Close()
-	require.Equal(t, http.StatusOK, response.StatusCode)
+	if response.StatusCode != http.StatusOK {
+		var problem struct {
+			Error struct{ Code, Message string }
+		}
+		require.NoError(t, json.NewDecoder(response.Body).Decode(&problem))
+		t.Fatalf("capture returned %d: %s %s", response.StatusCode, problem.Error.Code, problem.Error.Message)
+	}
 	var result internal.RunResult
 	require.NoError(t, json.NewDecoder(response.Body).Decode(&result))
 	require.Equal(t, "capability_gap", result.Disposition, "60-second request must reach strategy capability preflight")
@@ -293,7 +304,8 @@ func TestRunRetentionDistinguishesMissingRunFromUnavailableStore(t *testing.T) {
 }
 
 func TestRetainedArtifactIsReadableWithoutExposingItsPath(t *testing.T) {
-	service := internal.New(strategyregistry.New(fakes.New("phone-1", strategy.StatusAvailable, strategy.CapInput, strategy.CapScreenshot)))
+	service, err := internal.NewWithDB(strategyregistry.New(fakes.New("phone-1", strategy.StatusAvailable, strategy.CapInput, strategy.CapScreenshot)), nil, filerouting.New(storage.Paths{DataDir: t.TempDir()}))
+	require.NoError(t, err)
 	result, err := service.Run(context.Background(), internal.Flow{Steps: []internal.Step{{ID: "capture", Kind: "observe"}}}, "phone-1", "operator")
 	require.NoError(t, err)
 	require.Len(t, result.Evidence, 1)
@@ -351,7 +363,7 @@ func TestDiscoveryReturnsReachableTransportsWhenAnotherBrowseFails(t *testing.T)
 	Module(service).Mount(router)
 
 	response := httptest.NewRecorder()
-	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/devices/discover", nil))
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/v1/devices/discover", strings.NewReader(`{"scope":"nearby"}`)))
 
 	require.Equal(t, http.StatusOK, response.Code)
 	var body struct {
@@ -490,8 +502,8 @@ func TestStopRecordingReturnsRecoveredReferenceAndUncertainStatus(t *testing.T) 
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
 	recorder := &partialRecordingStrategy{Strategy: fakes.New("fake", strategy.StatusAvailable, strategy.CapInput), data: data}
-	service := internal.New(strategyregistry.New(recorder))
-	service.SetEvidenceDir(t.TempDir())
+	service, err := internal.NewWithDB(strategyregistry.New(recorder), nil, filerouting.New(storage.Paths{DataDir: t.TempDir()}))
+	require.NoError(t, err)
 	session, err := service.Acquire("fake", "operator", time.Minute)
 	require.NoError(t, err)
 	_, err = service.StartExternalRecording(context.Background(), "fake", "operator", session.LeaseToken)
@@ -524,9 +536,8 @@ func TestRunRetentionHTTPShowsSelectedDeadlineOnCaptureListAndRead(t *testing.T)
 	db, err := sql.Open("sqlite", "file:retention-expiry-handler?mode=memory&cache=shared")
 	require.NoError(t, err)
 	defer db.Close()
-	service, err := internal.NewWithDB(strategyregistry.New(fakes.New("fake", strategy.StatusAvailable, strategy.CapInput)), db)
+	service, err := internal.NewWithDB(strategyregistry.New(fakes.New("fake", strategy.StatusAvailable, strategy.CapInput)), db, filerouting.New(storage.Paths{DataDir: t.TempDir()}))
 	require.NoError(t, err)
-	service.SetEvidenceDir(t.TempDir())
 	result, err := service.Run(context.Background(), internal.Flow{Steps: []internal.Step{{ID: "key", Kind: "key", Target: "HOME"}}}, "fake", "operator")
 	require.NoError(t, err)
 	router := mux.NewRouter()

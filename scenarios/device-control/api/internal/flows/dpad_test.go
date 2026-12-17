@@ -3,7 +3,7 @@ package flows
 import (
 	"testing"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func TestPlanDPadPathReturnsOneVerifiedMoveAtATime(t *testing.T) {

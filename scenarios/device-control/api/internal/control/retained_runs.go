@@ -7,7 +7,7 @@ import (
 	"sort"
 	"time"
 
-	internalflows "device-control/internal/flows"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
 )
 
 var ErrLiveRunNotFound = errors.New("completed device run not found")

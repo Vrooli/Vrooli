@@ -4,7 +4,7 @@ package desktopcompanion
 
 import (
 	"context"
-	"device-control/internal/native/wayland"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/wayland"
 	"os"
 	"testing"
 	"time"

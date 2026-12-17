@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"device-control/strategy"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func TestNewWithUDIDKeepsResolvedConfiguration(t *testing.T) {
@@ -31,7 +31,8 @@ func TestSelectBootedDeviceRequiresExactPresentBootedUDID(t *testing.T) {
 
 	selected, err := selectBootedDevice(listed, "booted-1")
 	require.NoError(t, err)
-	require.Equal(t, "booted-1", selected)
+	require.Equal(t, "booted-1", selected.UDID)
+	require.Equal(t, "iPhone Test", selected.Name)
 
 	_, err = selectBootedDevice(listed, "shutdown-1")
 	var unavailable *strategy.AvailabilityError

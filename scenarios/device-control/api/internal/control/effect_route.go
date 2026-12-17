@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 const (

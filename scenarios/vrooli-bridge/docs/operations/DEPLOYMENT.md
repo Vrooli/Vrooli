@@ -38,7 +38,7 @@ Use this document to answer:
 | Local Vrooli stack (control plane on Linux) | supported | Vrooli lifecycle, Go, Node/pnpm, SQLite path; owner token (cli-core `configure token` or `VROOLI_BRIDGE_API_TOKEN`) | Built and running as an ordinary Vrooli scenario. |
 | Per-node agent service (Linux) | supported | Full Vrooli install with `vrooli` CLI on the node; node-agent installed as a systemd user service (requires linger) | Cross-compiled agent + `vrooli-bridge-agent service install` + one-shot onboarding are built and tested. Code-signing is still a convenience gap. |
 | Per-node agent service (macOS) | build-verified | Full Vrooli install with `vrooli` CLI on the node; node-agent installed as a launchd LaunchAgent (requires a logged-in user) | Darwin builds and Linux-runnable launchd contract tests pass. Real-Mac lifecycle, reconnect, and onboarding evidence are required before support can be claimed; see the [platform support matrix](../../../../docs/reference/platform-support.md). |
-| Per-node agent service (Windows) | gated | Full Vrooli install with `vrooli` CLI on the node; node-agent installed as a Windows Service | The typed `sc.exe` manager, service dispatcher, principal-bound named-pipe IPC path, and native PowerShell onboarding path are implemented and cross-built; native Windows install, onboarding, reboot, removal, and clean-host evidence are still required. |
+| Per-node agent service (Windows) | build-verified | Signed native Vrooli/Bridge node bundle; node-agent installed as a passwordless Task Scheduler S4U task | The shared `platform-go` Task Scheduler installer, node-status contract, native PowerShell installer, no-code pairing request path, and `bridge-node.ps1` machine-side entrypoint are implemented and cross-built; real Windows install, reboot, removal, and clean-host evidence are still required. |
 | Control plane on macOS | build-verified | Vrooli-the-platform installable/runnable on macOS | Real-Mac qualification is still required; Bridge does not add a separate platform gate. See the [platform support matrix](../../../../docs/reference/platform-support.md). |
 | Control plane on Windows | gated P2 | Vrooli-the-platform installable/runnable on Windows | Native Windows full-project lifecycle remains outside the current qualification. |
 
@@ -107,13 +107,30 @@ control-plane API still needs TCP `API_PORT` from the node.
   narrow rule in ufw).
 - macOS: approve the local-network/app-firewall prompt for the Bridge or
   installed agent when the operating system presents it.
-- Windows: the node-agent service and terminal-free LAN join remain a gated
-  target in this release. The SCM lifecycle and PowerShell onboarding path are
-  implemented behind the typed manager, but native Windows install/onboarding
-  and IPC ACL evidence are not yet available.
+- Windows: the native PowerShell installer and `bridge-node.ps1` machine-side
+  join are implemented and cross-built (Task Scheduler S4U service, no-code
+  pairing request, node-status ONLINE proof). Real Windows install, reboot,
+  removal, and provisioning-helper IPC ACL evidence remain unqualified.
 
 If multicast or the firewall permission is unavailable, use the documented
 manual control-plane URL. mDNS is never required for off-LAN bootstrap.
+
+### Control-plane firewall admission for machine joins
+
+A machine-initiated join (`bridge-node.sh` / `bridge-node.ps1`) dials the
+control plane; the node still opens no inbound ports. If the control plane's
+host firewall (for example UFW) blocks TCP 18767 before the joining machine can
+submit its pairing request, the owner can admit that machine's candidate IP
+through the same setup-managed broker used for onboarding admission:
+
+```bash
+vrooli-bridge readiness firewall-preview --candidate-ip <machine-ip>
+vrooli-bridge readiness firewall-allow --candidate-ip <machine-ip> --confirm true
+```
+
+The Bridge UI exposes the same controls in the "Add a machine" join panel and
+prefills the candidate reported by a pending pairing request. Rule mutations
+stay narrow (one unicast IP, TCP 18767), owner-confirmed, and recorded.
 
 ### Node
 
@@ -136,10 +153,10 @@ manual control-plane URL. mDNS is never required for off-LAN bootstrap.
 | Control-plane CLI | Go CLI installed through scenario manifest install hooks; full headless parity with the UI. |
 | Proto | Wire contracts for control-plane↔CLI and control-plane↔node live under `packages/proto/schemas/vrooli-bridge/`; generated clients are shared artifacts. The node↔control-plane protocol is proto-versioned with a `DiscardUnknown` backward-compat policy. |
 | Node-agent | One Go codebase cross-compiled `CGO_ENABLED=0` for `linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64`, `windows/amd64`, and `windows/arm64`. Cross-compilation is **built** (`agent/Makefile` `matrix` target + the `agent/build/crosscompile_test.sh` gate, all six targets green). Each build registers as the platform-native service via the rendered unit (see Node-agent below). Code-signing is not yet implemented. |
+| Node bundle contract | `packages/node-bundle` owns the shared target matrix, asset/installed filenames, and freshness suffix; `internal/nodebundle` and `cmd/vrooli-dist --node-bundle` own the build orchestration for the Vrooli CLI, Bridge CLI, node-agent, emergency-watchdog, and autoheal-loop for every target. Release packaging, Bridge onboarding prebuilds, and `vrooli node install-release` consume that same contract; the prebuilt support binaries let the minimal profile satisfy required watchdog safeguards without Go. |
 
-Onboarding a fresh node is one durable, control-plane-driven operation —
-there is **no manual per-node installer to run**. Two equivalent surfaces
-exist:
+Onboarding a fresh node requires no separate per-node installer executable.
+Two sanctioned entry surfaces exist:
 
 - **One-shot onboarding (recommended).** The owner points the control
   plane at a raw SSH host (`vrooli-bridge onboard start …`, or the UI
@@ -159,11 +176,11 @@ exist:
   verified as Mach-O with ScreenCaptureKit/CoreGraphics linkage before pairing.
 - **Manual bootstrap (fallback / air-gapped first touch).** Run
   `bootstrap/bootstrap.sh` directly on the node with
-  `BRIDGE_PAIRING_CODE` in the environment. The script installs **only**
-  the clone prerequisites (`git` and `curl`) and delegates all heavier
-  provisioning to `vrooli setup`, which is the **sole machine-provisioning
-  authority** — bootstrap never duplicates a toolchain install. It clones
-  Vrooli at a pinned revision, runs `vrooli setup` (**elevated** when
+  `BRIDGE_PAIRING_CODE` in the environment (or run `vrooli node join`). The
+  launcher uses an explicit `--vrooli-bin` or the signed release CLI, installing
+  only that CLI from the authenticated release (`install.sh --cli-only`) when
+  absent, and delegates orchestration to the shared Go engine; `vrooli setup`
+  is the **sole machine-provisioning authority**. It clones Vrooli at a pinned revision, runs `vrooli setup` (**elevated** when
   passwordless sudo is available — the one-shot path provisions a
   `sudoers.d` drop-in at first touch; otherwise setup runs unprivileged and
   names the skipped root-required requirements loudly), builds the agent +
@@ -175,13 +192,17 @@ exist:
   list, and exit codes are documented in
   [`../../bootstrap/README.md`](../../bootstrap/README.md).
 
-The working-tree one-shot path never pulls a GitHub release. Linux and Windows
-can reach ONLINE from the transferred bootstrap bundle without building on the
-node; Darwin is the deliberate exception because cross-builds cannot represent
-its Keychain and ScreenCaptureKit/CoreGraphics linkage. Darwin setup installs
-Go, then rebuilds and verifies the native Vrooli CLI and Device Control
-companion from the exact tree sent over SSH. The pinned/manual fallback remains
-available for fetchable revisions.
+The one-shot path never pulls a GitHub release: working-tree mode cross-builds
+from the shipped local tree, and pinned mode cross-builds from a clean temporary
+worktree at the resolved commit when that commit is available in the
+control-plane checkout. Linux and Windows can therefore reach ONLINE from the
+transferred bootstrap bundle without building on the node; Darwin is the
+deliberate exception because cross-builds cannot represent its Keychain and
+ScreenCaptureKit/CoreGraphics linkage. Darwin setup installs Go, then rebuilds
+and verifies the native Vrooli CLI and Device Control companion from the exact
+tree sent over SSH. If pinned prebuild is unavailable, profiles that install Go
+fall back to a node-side source build; low-resource profiles fail early because
+they require prebuilt artifacts.
 
 Everything after onboarding is remote.
 
@@ -222,12 +243,11 @@ byte-matches what `--print-service-unit` prints.
     `/Library/LaunchDaemons`, so auto-login is not required. A GUI-domain
     session may use a LaunchAgent under `~/Library/LaunchAgents`; that mode
     retains macOS's auto-login prerequisite (see [`RUNBOOK.md`](RUNBOOK.md#mac-mini-onboarding)).
-  - **Windows** → the typed manager drives `sc.exe create/config/start/queryex/
-    qc/stop/delete`, verifies the configured binary path and service principal
-    during status, the binary enters the SCM dispatcher when launched as a
-    service, and the helper uses a principal-bound named pipe; live install,
-    onboarding, reboot, and removal are not yet exercised on a native Windows
-    host.
+  - **Windows** → the platform-native Task Scheduler installer registers a
+    boot-triggered S4U task for the configured user (no stored password), and
+    status verifies the on-disk task definition matches the requested service.
+    The helper uses a principal-bound named pipe. Live install, onboarding,
+    reboot, and removal are not yet exercised on a native Windows host.
 - The two trust tiers install as distinct OS principals: the non-privileged
   runner as its service user, and the **privileged provisioning helper** as its
   own separately-installed unit.

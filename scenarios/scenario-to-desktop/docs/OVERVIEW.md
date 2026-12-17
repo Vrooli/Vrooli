@@ -79,9 +79,9 @@ scenario is eligible for every platform or that a release is promotable.
 ## Desktop validation contract
 
 Desktop validation is a matrix of immutable cells: one generated artifact,
-one target, one existing BAS journey, and one environment profile. The
+one target, one existing browser journey, and one environment profile. The
 scenario-to-desktop target owns Electron launch, renderer selection, loopback
-CDP security, lifecycle/native evidence, and cleanup. BAS remains the owner of
+CDP security, lifecycle/native evidence, and cleanup. Device Control remains the owner of
 semantic workflow execution and workflow artifacts; workflow-health and Test
 Genie remain the owners of journey classification and leased test storage.
 
@@ -105,7 +105,7 @@ argv-safe loopback CDP launch arguments, an ephemeral port, an isolated
 user-data directory, scoped validation environment variables, exact renderer
 selection from `/json/list`, process-group cleanup, and the explicit
 `launch-electron-validation` live-desktop endpoint. It never falls back to the
-first renderer. Existing scenario BAS execution and local Linux matrix
+first renderer. Existing scenario Device Control execution and local Linux matrix
 orchestration are implemented. Remote bridge desktop transport remains
 implementation work: bridge dispatch is typed, but it does not claim remote
 desktop streaming or video evidence.
@@ -119,12 +119,11 @@ desktop streaming or video evidence.
 | Bridge node | Typed `EvidenceTarget` and bridge dispatch seams exist | Unsupported for remote desktop evidence until bridge transport exists | Implement authenticated bridge-owned desktop transport and reachability evidence |
 | Windows/macOS | Packaging and platform enums exist; no target runtime evidence on this host | Unavailable for release claims | Capture target-native launch, update, native-surface, and shutdown evidence on each target |
 
-The initial representative journey remains the existing
-`browser-automation-studio:bas/cases/01-foundation/01-projects/new-project-dialog-open.json`
-case plus the platform lifecycle smoke journey. The real Electron run, routed
-mutation proof, and provider-owned reference are complete in one matrix cell.
-The provider reference is an opaque workflow execution reference; Test Genie
-does not inspect or execute BAS internals.
+For a routed mutation check, select the existing
+`scenario-to-desktop:bas/cases/04-evidence/leased-desktop-evidence.json`
+journey alongside platform lifecycle smoke. Test Genie owns the isolated
+lease. Device Control runs the workflow and returns an execution reference.
+Check both results against the same artifact digest and renderer identity.
 
 ## Choose a mode
 

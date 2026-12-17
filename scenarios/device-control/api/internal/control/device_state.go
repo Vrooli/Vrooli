@@ -7,7 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"device-control/strategy"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // ObserveSemantics returns a bounded, ephemeral accessibility snapshot under a
@@ -23,26 +24,25 @@ func (s *Service) ObserveSemanticsFresh(ctx context.Context, deviceID, actor, le
 	return s.observeSemantics(ctx, deviceID, actor, leaseToken, transport, true)
 }
 
-func (s *Service) observeSemantics(ctx context.Context, deviceID, actor, leaseToken, transport string, requireFreshSample bool) (strategy.SemanticSnapshot, error) {
+func (s *Service) observeSemantics(ctx context.Context, deviceID, actor, leaseToken, transport string, requireFreshSample bool) (snapshot strategy.SemanticSnapshot, err error) {
 	if err := authorizeAgentRunOperation(ctx); err != nil {
 		return strategy.SemanticSnapshot{}, err
 	}
-	if strings.TrimSpace(leaseToken) == "" {
-		if strings.TrimSpace(actor) == "" {
-			actor = "cli"
+	var session Session
+	if strings.TrimSpace(leaseToken) != "" {
+		session, err = s.sessionToken(ctx, deviceID, leaseToken, true)
+	} else {
+		session, err = s.agentExecutionSession(ctx, deviceID)
+		if err == nil && session.ID == "" {
+			if strings.TrimSpace(actor) == "" {
+				actor = "cli"
+			}
+			session, err = s.AcquireContext(ctx, deviceID, actor, time.Minute)
+			if err == nil {
+				defer s.ReleaseContext(ctx, session.ID)
+			}
 		}
-		session, err := s.AcquireContext(ctx, deviceID, actor, time.Minute)
-		if err != nil {
-			return strategy.SemanticSnapshot{}, err
-		}
-		leaseToken = session.LeaseToken
-		defer func() {
-			cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			_, _ = s.ReleaseContext(cleanup, session.ID)
-		}()
 	}
-	session, err := s.sessionForAccess(ctx, deviceID, leaseToken, true)
 	if err != nil {
 		return strategy.SemanticSnapshot{}, err
 	}
@@ -51,6 +51,15 @@ func (s *Service) observeSemantics(ctx context.Context, deviceID, actor, leaseTo
 		return strategy.SemanticSnapshot{}, err
 	}
 	defer cleanup()
+	if session.Bridge.ID != "" {
+		defer func() {
+			if err == nil {
+				if err = s.checkLeaseAttachment(probeCtx, session); err != nil {
+					snapshot = strategy.SemanticSnapshot{}
+				}
+			}
+		}()
+	}
 	adapter, ok := s.strategyForFlow(deviceID, transport)
 	if !ok {
 		return strategy.SemanticSnapshot{}, fmt.Errorf("device transport unavailable")
@@ -60,11 +69,7 @@ func (s *Service) observeSemantics(ctx context.Context, deviceID, actor, leaseTo
 		return strategy.SemanticSnapshot{}, &strategy.UnsupportedCapabilityError{Capability: strategy.CapSemanticTree, Operation: "observe"}
 	}
 	if requireFreshSample {
-		if fresh, supports := adapter.(interface {
-			ObserveSemanticsFresh(context.Context) (strategy.SemanticSnapshot, error)
-		}); supports {
-			return fresh.ObserveSemanticsFresh(probeCtx)
-		}
+		return observeSemanticAfterAction(probeCtx, observer)
 	}
 	return observer.ObserveSemantics(probeCtx)
 }
@@ -81,13 +86,20 @@ func (s *Service) ReadDeviceStateOnTransport(ctx context.Context, deviceID, tran
 	if transport == "" {
 		return strategy.DeviceState{}, fmt.Errorf("an exact observed transport is required for hot-path state reads")
 	}
-	if _, found := s.devices.Get(deviceID); !found {
+	record, found := s.devices.Get(deviceID)
+	if !found {
 		return strategy.DeviceState{}, fmt.Errorf("unknown or unavailable device %q", deviceID)
 	}
-	adapter, ok := s.strategyForFlow(deviceID, transport)
-	if !ok {
-		return strategy.DeviceState{}, fmt.Errorf("device transport %q unavailable", transport)
-	}
+	return observeAttached(ctx, s, record, func() (strategy.DeviceState, error) {
+		adapter, ok := s.strategyForFlow(deviceID, transport)
+		if !ok {
+			return strategy.DeviceState{}, fmt.Errorf("device transport %q unavailable", transport)
+		}
+		return readTransportState(ctx, adapter, transport)
+	})
+}
+
+func readTransportState(ctx context.Context, adapter strategy.Strategy, transport string) (strategy.DeviceState, error) {
 	reader, ok := adapter.(strategy.StateReader)
 	if !ok {
 		return strategy.DeviceState{}, &strategy.AvailabilityError{
@@ -124,14 +136,25 @@ func (s *Service) ReadAgentStateFieldsOnTransport(ctx context.Context, deviceID,
 	return state, err
 }
 
-func (s *Service) readAgentStateFieldsOnTransport(ctx context.Context, deviceID, transport string, fields []string) (strategy.DeviceState, string, error) {
+func (s *Service) readAgentStateFieldsOnTransport(ctx context.Context, deviceID, transport string, fields []string) (state strategy.DeviceState, path string, err error) {
 	transport = strings.TrimSpace(transport)
 	if transport == "" {
 		return strategy.DeviceState{}, "", fmt.Errorf("an exact observed transport is required for hot-path agent-state reads")
 	}
-	if _, found := s.devices.Get(deviceID); !found {
+	record, found := s.devices.Get(deviceID)
+	if !found {
 		return strategy.DeviceState{}, "", fmt.Errorf("unknown or unavailable device %q", deviceID)
 	}
+	state, err = observeAttached(ctx, s, record, func() (strategy.DeviceState, error) {
+		var value strategy.DeviceState
+		var readErr error
+		value, path, readErr = s.readSelectedAgentState(ctx, deviceID, transport, fields)
+		return value, readErr
+	})
+	return state, path, err
+}
+
+func (s *Service) readSelectedAgentState(ctx context.Context, deviceID, transport string, fields []string) (strategy.DeviceState, string, error) {
 	adapter, ok := s.strategyForFlow(deviceID, transport)
 	if !ok {
 		return strategy.DeviceState{}, "", fmt.Errorf("device transport %q unavailable", transport)
@@ -161,7 +184,7 @@ func (s *Service) readAgentStateFieldsOnTransport(ctx context.Context, deviceID,
 	// A terminal assertion that the bounded reader omitted can be checked with
 	// the exact selected route's full StateReader. Cross-transport diagnostics
 	// remain an explicit caller choice.
-	state, err := s.ReadDeviceStateOnTransport(ctx, deviceID, transport)
+	state, err := readTransportState(ctx, adapter, transport)
 	return state, "selected_transport_state", err
 }
 
@@ -197,6 +220,13 @@ func (s *Service) readDeviceState(ctx context.Context, deviceID string, allowRec
 	if !found {
 		return strategy.DeviceState{}, fmt.Errorf("unknown or unavailable device %q", deviceID)
 	}
+	return observeAttached(ctx, s, record, func() (strategy.DeviceState, error) {
+		return s.readDeviceProfiles(ctx, record, allowReconnect)
+	})
+}
+
+func (s *Service) readDeviceProfiles(ctx context.Context, record devicedomain.Record, allowReconnect bool) (strategy.DeviceState, error) {
+	deviceID := record.ID
 	profiles := append([]strategy.DeviceTransport(nil), record.Transports...)
 	if len(profiles) == 0 {
 		name := record.Transport

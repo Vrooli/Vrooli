@@ -11,9 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/sessions"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/api-core/storage"
 	"github.com/vrooli/api-core/targetmodel"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 )
 
 func TestReadRegistrationUsesCurrentEpochAndRefusesStoppedGeneration(t *testing.T) {
@@ -41,6 +42,20 @@ func TestReadRegistrationUsesCurrentEpochAndRefusesStoppedGeneration(t *testing.
 	registration, err := ReadRegistration(ctx, path)
 	require.NoError(t, err)
 	require.Equal(t, uint64(9), registration.Epoch, "startup epoch must not be reused")
+	t.Run("read during active capture", func(t *testing.T) {
+		// An in-flight helper operation holds the writer. Inventory and handoff
+		// can read the last committed epoch without competing for that lock.
+		tx, err := db.BeginTx(ctx, nil)
+		require.NoError(t, err)
+		defer tx.Rollback()
+		_, err = tx.ExecContext(ctx, `UPDATE device_control_desktop_sessions SET state='{}' WHERE destination=?`, config.SessionID)
+		require.NoError(t, err)
+		read, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
+		defer cancel()
+		got, err := ReadRegistration(read, path)
+		require.NoError(t, err)
+		require.Equal(t, registration, got)
+	})
 	for _, change := range []func(*sessions.DesktopState){
 		func(s *sessions.DesktopState) { s.Halted = true },
 		func(s *sessions.DesktopState) { s.Halted = false; s.CleanupPending = true },
@@ -82,4 +97,48 @@ func TestLifecycleReceiptRoundTripsShutdownPendingState(t *testing.T) {
 
 	receipt.Status = sessions.HelperLifecycleStatus("done")
 	require.ErrorIs(t, WriteLifecycleReceipt(dir, receipt), ErrBootstrap, "unknown states must not be treated as terminal receipts")
+}
+
+func TestDesktopWriterCommitsWhileRegistrationReads(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "sessions.sqlite")
+	writer, err := openSessionWriter(ctx, path)
+	require.NoError(t, err)
+	defer writer.Close()
+	repo, err := sessions.NewSQLiteDesktopRepository(ctx, writer, "desktop")
+	require.NoError(t, err)
+	require.NoError(t, repo.Update(ctx, func(s *sessions.DesktopState) error {
+		s.HelperID, s.Epoch = "helper", 1
+		return nil
+	}))
+	dsn, err := storage.SQLiteLiveReadOnlyDSNAt(path)
+	require.NoError(t, err)
+	reader, err := sql.Open("sqlite", dsn)
+	require.NoError(t, err)
+	defer reader.Close()
+	// A read transaction deliberately spans the helper's write. The old
+	// journal failed the commit even though the effect had already run.
+	snapshot, err := reader.BeginTx(ctx, nil)
+	require.NoError(t, err)
+	defer snapshot.Rollback()
+	before, err := sessions.ReadDesktopEpoch(ctx, snapshot, "desktop", "helper")
+	require.NoError(t, err)
+	require.Equal(t, uint64(1), before)
+	effects := 0
+	receipt := sessions.DesktopReceipt{CommandID: "click", Digest: "fixture", Outcome: "applied"}
+	require.NoError(t, repo.Update(ctx, func(s *sessions.DesktopState) error {
+		effects++
+		s.Receipts = map[string]sessions.DesktopReceipt{receipt.CommandID: receipt}
+		s.Epoch++
+		return nil
+	}))
+	require.Equal(t, 1, effects)
+	require.NoError(t, snapshot.Rollback())
+	after, err := sessions.ReadDesktopEpoch(ctx, reader, "desktop", "helper")
+	require.NoError(t, err)
+	require.Equal(t, uint64(2), after)
+	require.NoError(t, repo.Update(ctx, func(s *sessions.DesktopState) error {
+		require.Equal(t, receipt, s.Receipts["click"])
+		return nil
+	}))
 }

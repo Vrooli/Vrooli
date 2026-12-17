@@ -1,45 +1,56 @@
-/**
- * AppShell accessibility regression test. Renders the full route table through
- * the test-only memory router so axe sees the actual structural composition
- * (header + landmark nav + main + bottom landmark nav). Feature cards keep
- * their own a11y tests.
- */
-import { afterEach, beforeEach, describe, it } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
-
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, screen } from "@testing-library/react";
 import { expectNoA11yViolations, renderWithProviders } from "../test-utils";
-import { selectors } from "../consts/selectors";
 import { setLocale } from "../i18n";
-import { TestAppRouter } from "../app/routes";
+import { AppRouter } from "../app/routes";
 
-describe("AppShell accessibility", () => {
+describe("studio accessibility", () => {
   beforeEach(async () => {
     await setLocale("en");
   });
-
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
   });
 
-  it("renders the shell without axe violations in English", async () => {
-    const { container } = renderWithProviders(
-      <TestAppRouter initialEntries={["/"]} />,
-      { withoutRouter: true },
-    );
-    await screen.findByTestId(selectors.pages.dashboard);
-    await waitFor(() => {
-      expect(screen.queryByTestId(selectors.health.loading)).not.toBeInTheDocument();
+  it("keeps the example keyboard accessible and independent of server access", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const { container } = renderWithProviders(<AppRouter initialEntries={["/example"]} />, {
+      withoutRouter: true,
     });
+    const heading = await screen.findByRole("heading", { level: 1 });
+    expect(heading).toHaveFocus();
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     await expectNoA11yViolations(container);
+    expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("exposes exactly one primary navigation landmark", async () => {
-    renderWithProviders(
-      <TestAppRouter initialEntries={["/"]} />,
-      { withoutRouter: true },
+  it.each([true, false])("keeps the inventory navigable with owner access %s", async (allowed) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          allowed
+            ? Response.json({
+                surfaces: [
+                  {
+                    id: "studio",
+                    kind: "desktop",
+                    name: "Studio",
+                    driver: "idle",
+                    availability: "ready",
+                    capabilities: ["frame"],
+                  },
+                ],
+              })
+            : Response.json({ code: "owner_required" }, { status: 403 }),
+        ),
+      ),
     );
-    await screen.findByTestId(selectors.pages.dashboard);
-    expect(screen.getAllByRole("navigation", { name: "Primary navigation" })).toHaveLength(1);
-    expect(screen.getByTestId(`${selectors.layout.shell}-tabs`)).toBeInTheDocument();
+    const { container } = renderWithProviders(<AppRouter initialEntries={["/"]} />, { withoutRouter: true });
+    await screen.findByText(allowed ? "Studio" : "Explore an example");
+    expect(screen.queryAllByRole("navigation")).toHaveLength(allowed ? 1 : 0);
+    await expectNoA11yViolations(container);
   });
 });

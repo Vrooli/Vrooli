@@ -34,7 +34,7 @@ func Register(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 			{Name: "status", Description: "Show status for a build", Run: func(args []string) error { return runStatus(core, args) }},
 			{Name: "cancel", Description: "Cancel a running build", Run: func(args []string) error { return runCancel(core, args) }},
 			{Name: "download", Description: "Download a completed build as a ZIP archive", Run: func(args []string) error { return runDownload(core, args) }},
-			{Name: "test", Description: "Install, reload, and validate a ready build in an existing authorized BAS session", Run: func(args []string) error { return runTest(core, args) }},
+			{Name: "test", Description: "Install, reload, and validate a ready build in an existing authorized Device Control session", Run: func(args []string) error { return runTest(core, args) }},
 			{Name: "templates", Aliases: []string{"list-templates"}, Description: "List available extension templates", Run: func(args []string) error { return runTemplates(core, args) }},
 			{Name: "builds", Aliases: []string{"list"}, Description: "List recent extension builds", Run: func(args []string) error { return runBuilds(core, args) }},
 		},
@@ -136,7 +136,7 @@ func runGenerate(core *cliapp.ScenarioApp, args []string) error {
 		fmt.Sprintf("%s extension status %s", support.CLIName, resp.BuildID),
 	}
 	if resp.BuildID != "" {
-		nextCommands = append(nextCommands, fmt.Sprintf("%s extension test --build-id %s --session-id BAS_SESSION_ID", support.CLIName, resp.BuildID))
+		nextCommands = append(nextCommands, fmt.Sprintf("%s extension test --build-id %s --session-id BROWSER_SESSION_ID", support.CLIName, resp.BuildID))
 	}
 	nextCommands = append(nextCommands, fmt.Sprintf("%s extension download %s --output %s.zip", support.CLIName, resp.BuildID, resp.BuildID))
 
@@ -287,8 +287,8 @@ func runDownload(core *cliapp.ScenarioApp, args []string) error {
 
 func runTest(core *cliapp.ScenarioApp, args []string) error {
 	fs := support.NewFlagSet("extension test")
-	buildID := fs.String("build-id", "", "Install, reload, and validate this ready build in an existing BAS session")
-	sessionID := fs.String("session-id", "", "Existing BAS session id for --build-id validation")
+	buildID := fs.String("build-id", "", "Install, reload, and validate this ready build in an existing Device Control session")
+	sessionID := fs.String("session-id", "", "Existing Device Control session id for --build-id validation")
 	expectedExtensionID := fs.String("expect-extension-id", "", "Optionally require the derived Chrome extension id to match this value")
 	bodyFile := fs.String("body-file", "", "Path to JSON containing only build_id, session_id, and optional extension_id")
 	jsonOutput := cliutil.JSONFlag(fs)
@@ -370,7 +370,7 @@ func runTest(core *cliapp.ScenarioApp, args []string) error {
 	}
 	summary := []string{
 		fmt.Sprintf("Build: %s", *buildID),
-		fmt.Sprintf("BAS session: %s", *sessionID),
+		fmt.Sprintf("Device Control session: %s", *sessionID),
 		fmt.Sprintf("Extension ref: %s", extensionPath),
 		fmt.Sprintf("Overall: %s", overall),
 		fmt.Sprintf("Total: %d, Passed: %d, Failed: %d, Success rate: %.1f%%",

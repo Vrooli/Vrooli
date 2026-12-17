@@ -12,8 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"device-control/internal/desktopinput"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopinput"
 
+	"github.com/google/uuid"
 	"github.com/pion/webrtc/v4"
 	"github.com/vrooli/platform-go/desktopowner"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
@@ -28,6 +29,10 @@ const MaxDataMessageBytes = 128 * 1024
 
 var (
 	ErrNotReady            = errors.New(desktopowner.NotReadyMessage)
+	ErrSharingDeclined     = errors.New("Desktop sharing was declined on the selected computer.")
+	ErrSharingTimeout      = errors.New("The desktop sharing request expired before confirmation.")
+	ErrSharingUnavailable  = errors.New("Desktop sharing is unavailable. Check the desktop portal and PipeWire on the selected computer.")
+	ErrSharingViewOnly     = errors.New("The computer allowed viewing only. Choose View only or enable remote interaction on that computer when sharing.")
 	ErrNoSession           = errors.New(desktopowner.SessionAbsentMessage)
 	ErrNotControl          = errors.New(desktopowner.ViewerOnlyMessage)
 	ErrStaleEpoch          = errors.New(desktopowner.StaleLeaseMessage)
@@ -54,7 +59,7 @@ type Provider interface {
 // encoding; Device Control only schedules bounded ephemeral samples into the
 // already-authorized peer.
 type VP8Source interface {
-	CaptureVP8(context.Context, string) ([]byte, time.Duration, error)
+	CaptureVP8(context.Context, CaptureTarget) ([]byte, time.Duration, error)
 }
 
 type closableProvider interface {
@@ -80,22 +85,27 @@ func (UnavailableProvider) ReadClipboard(context.Context) (string, error) { retu
 func (UnavailableProvider) WriteClipboard(context.Context, string) error  { return ErrNotReady }
 
 type Manager struct {
-	mu        sync.Mutex
-	provider  Provider
-	newPeer   func(context.Context, webrtc.Configuration, DataMessageHandler) (*PionPeer, error)
-	now       func() time.Time
-	sessions  map[string]*state
-	previews  map[string]*displayPreview
-	frameBusy bool
+	mu             sync.Mutex
+	provider       Provider
+	newPeer        func(context.Context, webrtc.Configuration, DataMessageHandler) (*PionPeer, error)
+	now            func() time.Time
+	sessions       map[string]*state
+	previews       map[string]*displayPreview
+	frameBusy      bool
+	stopping       bool
+	sharing        map[string]context.CancelFunc
+	sharingCleanup bool
 }
 
 type state struct {
+	inputAllowed    bool
 	relativePointer bool
 	nextFrame       time.Time
 	session         *desktopv1.DesktopSession
 	clipboard       bool
 	revoked         bool
 	cleanupPending  bool
+	heldReleased    bool
 	cleanupError    string
 	inFlight        int
 	actionsInFlight int
@@ -103,6 +113,8 @@ type state struct {
 	releasing       bool
 	releasedLeaseID string
 	releasedEpoch   uint64
+	signalMu        sync.Mutex
+	generation      string
 	peer            *PionPeer
 	peerCancel      context.CancelFunc
 	captureCancel   context.CancelFunc
@@ -125,30 +137,60 @@ func (m *Manager) Signal(ctx context.Context, req *desktopv1.DesktopSignalReques
 		if err := json.Unmarshal(req.GetPayload(), &offer); err != nil {
 			return nil, fmt.Errorf("decode browser offer: %w", err)
 		}
+		if offer.Type != webrtc.SDPTypeOffer || strings.TrimSpace(offer.SDP) == "" {
+			return nil, ErrInvalidCall
+		}
 	case desktopv1.DesktopSignalKind_DESKTOP_SIGNAL_KIND_ICE:
 		if err := json.Unmarshal(req.GetPayload(), &candidate); err != nil {
 			return nil, fmt.Errorf("decode browser ICE candidate: %w", err)
 		}
 	}
+	// Signaling can wait on the network. Serialize it for just this session
+	// and check the current lease after waiting, never under the global lock.
+	sessionID := req.GetSession().GetSessionId()
 	m.mu.Lock()
-	s, err := m.lookupLocked(req.GetSession())
+	target := m.sessions[sessionID]
+	m.mu.Unlock()
+	if target == nil {
+		return nil, ErrNoSession
+	}
+	target.signalMu.Lock()
+	defer target.signalMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	m.mu.Lock()
+	// A signed Bridge ICE envelope carries the session ID and lease, while
+	// a local signal may additionally supply the complete surface binding.
+	s, err := m.lookupIDLocked(sessionID)
+	if err == nil && req.GetSession().GetSurface() != nil && !proto.Equal(req.GetSession(), s.session.GetRef()) {
+		err = ErrNotControl
+	}
 	if err == nil && (req.GetLeaseId() != s.session.GetLeaseId() || s.releasing) {
 		err = ErrNotControl
 	}
 	if err == nil && req.GetLeaseEpoch() != s.session.GetLeaseEpoch() {
 		err = ErrStaleEpoch
 	}
+	if err == nil && req.GetKind() == desktopv1.DesktopSignalKind_DESKTOP_SIGNAL_KIND_ICE &&
+		(s.peer == nil || s.generation != req.GetGeneration()) {
+		err = ErrInvalidCall
+	}
 	if err == nil && s.peer == nil {
 		peerCtx, cancel := context.WithCancel(context.Background())
 		var peer *PionPeer
 		peer, err = m.newPeer(peerCtx, iceConfiguration(req.GetIceServers()), func(label string, payload []byte) {
-			m.handleDataMessage(req.GetSession().GetSessionId(), peer, label, payload)
+			m.handleDataMessage(sessionID, peer, label, payload)
 		})
 		if err == nil {
 			peer.setVideoPaused(s.session.GetPreviewPaused())
-			// A transport worker can report its own send failure. Revoke must run
-			// after that callback returns so peer.Close can join the reporting worker.
-			peer.SetFailureHandler(func() { go m.Revoke(req.GetSession().GetSessionId()) })
+			displayID := s.session.GetSelectedDisplayId()
+			// An offer is not a receiver. Start capture only once DTLS connects.
+			// Let the transport worker return before Close waits on its workers.
+			peer.setSessionHandlers(
+				func() { go m.startCapture(sessionID, displayID) },
+				func() { go m.Revoke(sessionID) },
+			)
 		}
 		s.peer = peer
 		if err == nil {
@@ -157,21 +199,12 @@ func (m *Manager) Signal(ctx context.Context, req *desktopv1.DesktopSignalReques
 			cancel()
 		}
 	}
-	var peer *PionPeer
-	startCapture := false
-	displayID := ""
-	if err == nil {
-		peer = s.peer
-		displayID = s.session.GetSelectedDisplayId()
-		startCapture = s.captureCancel == nil
-	}
-	m.mu.Unlock()
 	if err != nil {
+		m.mu.Unlock()
 		return &desktopv1.DesktopSignalResponse{ReasonCode: reason(err)}, err
 	}
-	if startCapture {
-		m.startCapture(req.GetSession().GetSessionId(), displayID)
-	}
+	peer := s.peer
+	m.mu.Unlock()
 	response := &desktopv1.DesktopSignalResponse{Accepted: true, Kind: req.GetKind(), Generation: req.GetGeneration()}
 	switch req.GetKind() {
 	case desktopv1.DesktopSignalKind_DESKTOP_SIGNAL_KIND_OFFER:
@@ -179,6 +212,7 @@ func (m *Manager) Signal(ctx context.Context, req *desktopv1.DesktopSignalReques
 		if err != nil {
 			return nil, err
 		}
+		s.generation = req.GetGeneration()
 		response.Kind = desktopv1.DesktopSignalKind_DESKTOP_SIGNAL_KIND_ANSWER
 		response.Payload, err = json.Marshal(answer)
 		if err != nil {
@@ -290,20 +324,77 @@ func (m *Manager) Readiness(ctx context.Context, surface *commonv1.SurfaceRef, d
 	return ready, nil
 }
 
-func (m *Manager) Open(ctx context.Context, req *desktopv1.OpenSessionRequest) (*desktopv1.DesktopSession, error) {
+func (m *Manager) Open(ctx context.Context, req *desktopv1.OpenSessionRequest) (_ *desktopv1.DesktopSession, resultErr error) {
 	if req == nil || req.GetSurface() == nil || req.GetSurface().GetTarget() == nil || strings.TrimSpace(req.GetSurface().GetTarget().GetResourceId()) == "" || strings.TrimSpace(req.GetDisplayId()) == "" {
 		return nil, ErrInvalidCall
 	}
-	if provider, ok := m.provider.(interface {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	id := "desktop-" + uuid.NewString()
+	provider, mediated := m.provider.(interface {
 		RequestSharing(context.Context, string) error
-	}); ok {
+	})
+	m.mu.Lock()
+	if m.stopping {
+		m.mu.Unlock()
+		return nil, ErrRevoked
+	}
+	if mediated {
+		if m.sharingCleanup {
+			if m.closeProviderIfIdleLocked(ctx, "") != nil {
+				m.mu.Unlock()
+				return nil, ErrCleanupPending
+			}
+			m.sharingCleanup = false
+		}
+		if m.sharing == nil {
+			m.sharing = make(map[string]context.CancelFunc)
+		}
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(ctx)
+		m.sharing[id] = cancel
+		defer cancel()
+	}
+	m.mu.Unlock()
+	if mediated {
+		// A portal can open a stream yet withhold input. Retire such a grant
+		// after failed admission unless another open or lease still owns it.
+		defer func() {
+			m.mu.Lock()
+			defer m.mu.Unlock()
+			delete(m.sharing, id)
+			cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if m.closeProviderIfIdleLocked(cleanup, "") != nil {
+				m.sharingCleanup = true
+				resultErr = ErrCleanupPending
+			}
+		}()
 		if err := provider.RequestSharing(ctx, req.GetDisplayId()); err != nil {
-			return nil, fmt.Errorf("%w: sharing_request_failed", ErrNotReady)
+			switch err {
+			case ErrSharingDeclined, ErrSharingTimeout, ErrSharingUnavailable:
+				return nil, err
+			default:
+				return nil, ErrNotReady
+			}
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
 		}
 	}
 	ready, err := m.Readiness(ctx, req.GetSurface(), req.GetDisplayId())
 	if err != nil || ready == nil || ready.GetState() != desktopv1.ReadinessState_READINESS_STATE_READY {
 		return nil, fmt.Errorf("%w: %s", ErrNotReady, readinessReason(ready, err))
+	}
+	if !ready.GetCaptureAllowed() || ready.GetGeometryRevision() == "" {
+		return nil, fmt.Errorf("%w: capture_unavailable", ErrNotReady)
+	}
+	if req.GetControl() && !ready.GetInputAllowed() {
+		if mediated {
+			return nil, ErrSharingViewOnly
+		}
+		return nil, ErrNotControl
 	}
 	if ready.GetSelectedDisplayId() != req.GetDisplayId() {
 		return nil, fmt.Errorf("%w: display_not_selected", ErrNotReady)
@@ -313,16 +404,18 @@ func (m *Manager) Open(ctx context.Context, req *desktopv1.OpenSessionRequest) (
 		ttl = 10 * time.Minute
 	}
 	now := m.now()
-	id := fmt.Sprintf("desktop-%d", now.UnixNano())
 	s := &desktopv1.DesktopSession{
-		Ref:       &commonv1.SessionRef{Surface: req.GetSurface(), SessionId: id},
-		ChannelId: "channel-" + id, LeaseId: "lease-" + id, LeaseEpoch: 1,
+		Ref:       &commonv1.SessionRef{Surface: proto.CloneOf(req.GetSurface()), SessionId: id},
+		ChannelId: "channel-" + uuid.NewString(), LeaseId: "lease-" + uuid.NewString(), LeaseEpoch: 1,
 		SelectedDisplayId: req.GetDisplayId(), Codec: "VP8", ConnectionState: "connecting",
 		GeometryRevision: ready.GetGeometryRevision(),
 		Controller:       req.GetControl(), ExpiresAt: timestamppb.New(now.Add(ttl)),
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.stopping {
+		return nil, ErrRevoked
+	}
 	m.reapExpiredLocked("")
 	s.PreviewPaused = m.displayPreviewLocked(req.GetDisplayId()).paused
 	if m.hasPendingCleanupLocked() {
@@ -338,7 +431,9 @@ func (m *Manager) Open(ctx context.Context, req *desktopv1.OpenSessionRequest) (
 			}
 		}
 	}
-	m.sessions[id] = &state{session: s, clipboard: req.GetClipboard(), relativePointer: ready.GetRelativePointerAllowed()}
+	m.sessions[id] = &state{session: s, inputAllowed: ready.GetInputAllowed(),
+		clipboard:       req.GetClipboard() && ready.GetClipboardAllowed(),
+		relativePointer: ready.GetRelativePointerAllowed()}
 	return cloneSession(s), nil
 }
 
@@ -349,8 +444,8 @@ func (m *Manager) startCapture(sessionID, displayID string) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	m.mu.Lock()
-	s, exists := m.sessions[sessionID]
-	if !exists || s.revoked || s.peer == nil || s.captureCancel != nil {
+	s, err := m.lookupIDLocked(sessionID)
+	if err != nil || s.peer == nil || s.captureCancel != nil {
 		m.mu.Unlock()
 		cancel()
 		return
@@ -358,6 +453,7 @@ func (m *Manager) startCapture(sessionID, displayID string) {
 	s.captureCancel = cancel
 	done := make(chan struct{})
 	s.captureDone = done
+	target := captureTarget(s.session)
 	m.mu.Unlock()
 	go func() {
 		defer func() {
@@ -388,7 +484,7 @@ func (m *Manager) startCapture(sessionID, displayID string) {
 			capture, finish := preview.captureContext(ctx)
 			s.inFlight++
 			m.mu.Unlock()
-			payload, duration, err := source.CaptureVP8(capture, displayID)
+			payload, duration, err := source.CaptureVP8(capture, target)
 			finish()
 			m.mu.Lock()
 			s.inFlight--
@@ -483,7 +579,7 @@ func (m *Manager) TakeControl(_ context.Context, req *desktopv1.TakeControlReque
 	if m.hasPendingCleanupLocked() {
 		return nil, ErrCleanupPending
 	}
-	if !req.GetTakeover() && s.session.GetController() {
+	if !s.inputAllowed || (!req.GetTakeover() && s.session.GetController()) {
 		return nil, ErrNotControl
 	}
 	targetID := s.session.GetRef().GetSurface().GetTarget().GetResourceId()
@@ -751,46 +847,9 @@ func (m *Manager) closeSession(ctx context.Context, ref *commonv1.SessionRef, le
 			return nil, ErrStaleEpoch
 		}
 	}
-	if s.releasing {
-		return nil, ErrCleanupPending
-	}
-	if s.revoked && !s.cleanupPending && s.cleanupError == "" {
-		return &desktopv1.CloseSessionResponse{Closed: true}, nil
-	}
-	s.revoked = true
-	s.cleanupPending = true
-	if s.captureCancel != nil {
-		s.captureCancel()
-	}
-	if s.peerCancel != nil {
-		s.peerCancel()
-	}
-	if s.peer != nil {
-		if err := s.peer.Close(); err != nil {
-			s.cleanupError = err.Error()
-			return nil, err
-		}
-	}
-	if s.inFlight != 0 || captureRunning(s.captureDone) {
-		return nil, ErrCleanupPending
-	}
-	if s.session.GetController() {
-		releaser, ok := m.provider.(heldInputReleaser)
-		if !ok {
-			s.cleanupError = "provider cannot confirm held-input release"
-			return nil, ErrCleanupPending
-		}
-		if err := releaser.ReleaseHeld(ctx); err != nil {
-			s.cleanupError = err.Error()
-			return nil, err
-		}
-	}
-	if err := m.closeProviderIfIdleLocked(ref.GetSessionId()); err != nil {
-		s.cleanupError = err.Error()
+	if err := m.retireLocked(ctx, s); err != nil {
 		return nil, err
 	}
-	s.cleanupPending = false
-	s.cleanupError = ""
 	return &desktopv1.CloseSessionResponse{Closed: true}, nil
 }
 
@@ -802,11 +861,19 @@ func (m *Manager) Revoke(sessionID string) bool {
 	if !ok {
 		return false
 	}
+	_ = m.retireLocked(context.Background(), s)
+	return true
+}
+
+// Close, signed revocation, expiry and shutdown share one terminal path.
+// Revoke authority before draining, then release held input before closing
+// an idle provider. A retry after a failed close never repeats a release.
+func (m *Manager) retireLocked(ctx context.Context, s *state) error {
 	if s.releasing {
-		return true
+		return ErrCleanupPending
 	}
 	if s.revoked && !s.cleanupPending && s.cleanupError == "" {
-		return true
+		return nil
 	}
 	s.revoked = true
 	s.cleanupPending = true
@@ -819,30 +886,31 @@ func (m *Manager) Revoke(sessionID string) bool {
 	if s.peer != nil {
 		if err := s.peer.Close(); err != nil {
 			s.cleanupError = err.Error()
-			return true
+			return err
 		}
 	}
 	if s.inFlight != 0 || captureRunning(s.captureDone) {
-		return true
+		return ErrCleanupPending
 	}
-	if s.session.GetController() {
+	if s.session.GetController() && !s.heldReleased {
 		releaser, ok := m.provider.(heldInputReleaser)
 		if !ok {
 			s.cleanupError = "provider cannot confirm held-input release"
-			return true
+			return ErrCleanupPending
 		}
-		if err := releaser.ReleaseHeld(context.Background()); err != nil {
+		if err := releaser.ReleaseHeld(ctx); err != nil {
 			s.cleanupError = err.Error()
-			return true
+			return err
 		}
+		s.heldReleased = true
 	}
-	if err := m.closeProviderIfIdleLocked(sessionID); err != nil {
+	if err := m.closeProviderIfIdleLocked(ctx, s.session.GetRef().GetSessionId()); err != nil {
 		s.cleanupError = err.Error()
-		return true
+		return err
 	}
 	s.cleanupPending = false
 	s.cleanupError = ""
-	return true
+	return nil
 }
 
 func (m *Manager) hasPendingCleanupLocked() bool {
@@ -865,7 +933,10 @@ func (m *Manager) finishAction(s *state) {
 	}
 }
 
-func (m *Manager) closeProviderIfIdleLocked(exceptID string) error {
+func (m *Manager) closeProviderIfIdleLocked(ctx context.Context, exceptID string) error {
+	if len(m.sharing) > 0 {
+		return nil
+	}
 	for id, current := range m.sessions {
 		if id == exceptID {
 			continue
@@ -873,24 +944,34 @@ func (m *Manager) closeProviderIfIdleLocked(exceptID string) error {
 		if current.cleanupPending || current.inFlight != 0 || captureRunning(current.captureDone) {
 			return nil
 		}
-		if !current.revoked && current.session.GetExpiresAt().AsTime().After(m.now()) {
+		if !current.revoked {
 			return nil
 		}
 	}
 	if closer, ok := m.provider.(closableProvider); ok {
-		return closer.Close(context.Background())
+		return closer.Close(ctx)
 	}
 	return nil
 }
 
 func (m *Manager) lookupLocked(ref *commonv1.SessionRef) (*state, error) {
-	if ref == nil || strings.TrimSpace(ref.GetSessionId()) == "" {
+	s, err := m.lookupIDLocked(ref.GetSessionId())
+	if err != nil {
+		return nil, err
+	}
+	if !proto.Equal(ref, s.session.GetRef()) {
+		return nil, ErrNotControl
+	}
+	return s, nil
+}
+func (m *Manager) lookupIDLocked(id string) (*state, error) {
+	if strings.TrimSpace(id) == "" {
 		return nil, ErrInvalidCall
 	}
-	if m.reapExpiredLocked(ref.GetSessionId()) {
+	if m.reapExpiredLocked(id) {
 		return nil, ErrRevoked
 	}
-	s, ok := m.sessions[ref.GetSessionId()]
+	s, ok := m.sessions[id]
 	if !ok {
 		return nil, ErrNoSession
 	}
@@ -907,56 +988,11 @@ func (m *Manager) reapExpiredLocked(exceptionID string) bool {
 		if s == nil || s.revoked || s.releasing || s.session.GetExpiresAt().AsTime().After(now) {
 			continue
 		}
-		s.revoked = true
-		s.cleanupPending = true
-		if s.captureCancel != nil {
-			s.captureCancel()
-		}
-		if s.peerCancel != nil {
-			s.peerCancel()
-		}
-		if s.peer != nil {
-			if err := s.peer.Close(); err != nil {
-				s.cleanupError = err.Error()
-				if id == exceptionID {
-					expiredException = true
-				}
-				continue
-			}
-		}
-		if s.inFlight != 0 || captureRunning(s.captureDone) {
-			if id == exceptionID {
-				expiredException = true
-			}
-			continue
-		}
-		if s.session.GetController() {
-			releaser, ok := m.provider.(heldInputReleaser)
-			if !ok {
-				if id == exceptionID {
-					expiredException = true
-				}
-				continue
-			}
-			if err := releaser.ReleaseHeld(context.Background()); err != nil {
-				s.cleanupError = err.Error()
-				if id == exceptionID {
-					expiredException = true
-				}
-				continue
-			}
-		}
-		if err := m.closeProviderIfIdleLocked(id); err != nil {
-			s.cleanupError = err.Error()
-			if id == exceptionID {
-				expiredException = true
-			}
-			continue
-		}
-		s.cleanupPending = false
-		s.cleanupError = ""
 		if id == exceptionID {
 			expiredException = true
+		}
+		if m.retireLocked(context.Background(), s) != nil {
+			continue
 		}
 		delete(m.sessions, id)
 	}

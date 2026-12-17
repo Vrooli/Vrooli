@@ -1,6 +1,26 @@
+import { createHash } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { createUpdateReceiptHandlers } from "../update-receipt";
 import type { InstalledUpdateReceipt } from "../update-recovery";
+
+it("streams each executable digest afresh through the installed byte check", async () => {
+    let suffix = "first";
+    const { installedExecutableDigest, installedExecutableArtifactRef } = createUpdateReceiptHandlers({
+        appID: "fixture", installedExecutable: "/fixture/app",
+        async *openExecutable() {
+            yield Buffer.from("chunk-");
+            if (!suffix) throw new Error("fixture read interrupted");
+            yield Buffer.from(suffix);
+        },
+        recoveryFS: { readFile: vi.fn(), writeFile: vi.fn() },
+        getUpdateReceiptPath: () => "/fixture/receipt", env: {}, fetch: vi.fn(), recordTelemetry: vi.fn(),
+    });
+    await expect(installedExecutableDigest()).resolves.toBe("sha256:" + createHash("sha256").update("chunk-first").digest("hex"));
+    suffix = "second";
+    await expect(installedExecutableArtifactRef()).resolves.toBe("sha512:" + createHash("sha512").update("chunk-second").digest("base64"));
+    suffix = "";
+    await expect(installedExecutableArtifactRef()).resolves.toBeUndefined();
+});
 
 it("keeps the local receipt and retries reporting when the release owner recovers", async () => {
     const receipt: InstalledUpdateReceipt = {
@@ -17,7 +37,7 @@ it("keeps the local receipt and retries reporting when the release owner recover
     const { persistUpdateReceipt } = createUpdateReceiptHandlers({
         appID: "fixture-app",
         installedExecutable: receipt.installedExecutable,
-        readFile: async () => Buffer.from("fixture binary"),
+        async *openExecutable() { yield Buffer.from("fixture binary"); },
         recoveryFS: { writeFile, readFile: async () => "" },
         getUpdateReceiptPath: () => "/fixture/update-receipt.json",
         env: {
@@ -34,7 +54,9 @@ it("keeps the local receipt and retries reporting when the release owner recover
     expect(writeFile).toHaveBeenCalledWith("/fixture/update-receipt.json", JSON.stringify(receipt), "utf-8");
     await expect(persistUpdateReceipt(receipt)).resolves.toBe(true);
     expect(report.mock.calls[0]).toEqual(report.mock.calls[1]);
-    const [endpoint, request] = report.mock.calls[1];
+    const retry = report.mock.calls[1];
+    if (!retry) throw new Error("Expected a second receipt submission");
+    const [endpoint, request] = retry;
     expect(String(endpoint)).toMatch(/\/RecordClientUpdateReceipt$/);
     expect(JSON.parse(String(request?.body))).toMatchObject({
         releaseId: "release",
@@ -53,7 +75,7 @@ it("does not persist or report an applied receipt whose installed bytes differ f
     const report = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }));
     const { persistUpdateReceipt } = createUpdateReceiptHandlers({
         appID: "fixture-app", installedExecutable: receipt.installedExecutable,
-        readFile: async () => Buffer.from("fixture binary"),
+        async *openExecutable() { yield Buffer.from("fixture binary"); },
         recoveryFS: { writeFile, readFile: async () => "" },
         getUpdateReceiptPath: () => "/fixture/update-receipt.json",
         env: {

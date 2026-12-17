@@ -1,71 +1,54 @@
-# Observability — Device Control
+# Observe a live session
 
-This document records logs, metrics, telemetry, health checks, and
-business/product signals for the scenario.
-
-
-Use this document to answer:
-
-- What signals tell us the scenario is healthy?
-- What signals tell us users are getting value?
-- Which logs or metrics should an operator inspect first?
-- What telemetry gaps remain before deployment or monetization?
+Start with the person’s symptom. Identify the instance, surface class, active controller and last acknowledged action. Keep identifiers for private investigation only.
 
 ## Signals
 
-| Signal | Type | Source | Purpose | Threshold |
-|---|---|---|---|---|
-| `/health` status | health | API | API and dependency reachability | healthy for local development |
-| UI health endpoint | health | UI server | UI bundle/server reachability | responds during lifecycle health check |
-| test-genie result | validation | `make test` | scenario correctness evidence | all required phases pass |
+| Question | Look at | What to do |
+| --- | --- | --- |
+| Can someone start work? | API and UI health, then a fresh local tab | Devices should open without a sign-in. Confirm a managed browser can render and respond. |
+| Has a saved device returned? | Discovery in progress, transport state and last observation | Wait for the first inventory refresh. A saved entry can exist while the screen is asleep, locked or unreachable. |
+| Did control change hands? | Current controller, turn revision and the first frame after handoff | Confirm the previous actor can no longer send input. Ignore stale client state. |
+| Did a command land? | Confirmed receipt and observed state after the action | On an ambiguous write, inspect the target before retrying. |
+| Did a check run? | Runs, environment, profile, findings and missing evidence | Distinguish a failing application from a check that could not execute. |
+| Was an order fulfilled? | Authorized job ID, committed report digest, retrieval and seller reconciliation | One authorized order has at most one charge and one execution. Give support the order reference, never a payment proof. |
 
-### Scenario-specific signals
+## Browser diagnostics
 
-The signals that matter here are about honesty and exclusivity, not volume.
+From an authorized operator session, use the lightest read that answers the question. A viewer does not need to run these commands.
 
-| Signal | Why it matters | Threshold |
-|---|---|---|
-| Capability snapshot age per device | A stale snapshot presented as current is the failure mode this scenario exists to prevent. | Age must be visible wherever a capability is asserted. |
-| Lease contention rate and refusal count | Rising refusals mean consumers are competing for a device. Rising *grants without releases* means a leak. | Refusals: informational. Unreleased grants: investigate. |
-| Resolution rung distribution per flow | A flow drifting from `semantic` toward `vision` is getting slower, costlier, and less deterministic — usually because a UI changed underneath it. | Drift toward `vision` is a regression signal, not a cost signal alone. |
-| Requested redaction transform failures | A failed opt-in transform is a producer quality failure; ordinary unredacted local capture is expected and is not a failure. | **Zero** failed requested transforms; investigate transform errors without classifying ordinary screen content as an incident. |
-| `unavailable` with no next action | Violates the error contract in [`../internal/ERROR-HANDLING.md`](../internal/ERROR-HANDLING.md). | **Zero by contract.** |
-| Semantic volume verification class | Separates receiver readback from physical-output proof. | Never treat `acknowledged` or `conflicted` as verified physical output. |
-| Volume recovery attempts | Shows whether the one permitted typed session refresh was used. | At most one per operation id. |
-| Transport relation candidates | Explains same-host composition without silent identity merges. | Owner confirmation is required before durable merge. |
+```sh
+device-control browser observability status --depth quick --json
+device-control browser observability sessions --json
+device-control browser observability metrics --json
+```
 
-## Logs
-
-| Log | Source | How To Read | Details |
-|---|---|---|---|
-| API logs | lifecycle-managed API process | `make logs` | Request logging uses deterministic clock seam in tests. |
-| UI logs | lifecycle-managed UI server | `make logs` | Production bundle server logs only. |
+When a cached answer conflicts with a fresh observation, use `status --depth standard --no-cache --json` in the same command group. Reserve deep inspection for reproductions. Treat the session list as private. An empty list says nothing about available Chrome tabs on someone’s machine.
 
 ## Metrics
 
-| Metric | Status | Details |
-|---|---|---|
-| Product activation | deferred | Define after PRD users and workflows are real. |
-| Requirement coverage | active | Tracked through requirements and test-genie coverage artifacts. |
-| Performance budgets | deferred | Define in `../internal/PERFORMANCE.md`. |
+| Driver measurement | Interpretation |
+| --- | --- |
+| `playwright_driver_instruction_duration_ms` | Time spent handling an instruction. Include waiting and retries separately when reporting task time. |
+| `playwright_driver_frame_capture_latency_ms` | Delay at the capture source. Compare a moving screen and a static screen separately. |
+| `playwright_driver_frame_processing_ms` | Time in the frame pipeline. Check encoder load and available CPU before reducing quality. |
+| `playwright_driver_frame_skip_total` | Skipped frames. Compare with frame age and visible responsiveness before treating skips as a fault. A slow viewer should skip stale work. |
 
-## Alerts / Health
+Keep the metrics listener private. Use bounded labels. Session IDs, URLs, element names and account data have no place in a metric series. See the [Prometheus instrumentation guidance](https://prometheus.io/docs/practices/instrumentation/).
 
-The generated scenario has lifecycle health checks for API and UI. Add
-deployment-specific alerts only when deployment target and operator
-expectations are known.
+The performance target is a useful picture. Test input to changed pixels alongside server timings. A decoded image alone gives a lower bound. See [budgets and measured conditions](../internal/PERFORMANCE.md).
 
-## Telemetry Gaps
+## Logs and alerts
 
-| Gap | Impact | Revisit Trigger |
-|---|---|---|
-| Product usage telemetry | Cannot validate monetization or adoption. | Add before public launch or monetization review. |
-| Cost telemetry | Cannot evaluate hosted/SaaS unit economics. | Add before managed deployment. |
+Run `vrooli scenario logs device-control` on the correct instance. Match a failure time to startup, the browser process, device presence or a run receipt. Keep the first error and the final outcome. Do not forward raw URLs, screenshots, raw text, clipboard content, tokens or helper configuration.
 
-## Cross-References
+- Stop the affected operation on evidence of a cross-session action, a leaked private value, a duplicate side effect or duplicate settlement. Preserve the minimum private evidence needed to investigate.
+- Treat a missing frame with a healthy controller as a viewing problem until inspection establishes otherwise. Do not reset a working browser to repair one spectator.
+- If every saved Android device is unavailable immediately after startup, inspect the first discovery sweep. The [presence observer](../../api/internal/control/presence.go) runs after admission opens. The default sweep period is 30 seconds. Absent devices back off to a maximum of ten minutes.
+- A maintenance report can show a discovery sweep in progress. Let it finish. If a failed replacement inherited closed admission, recover through the lifecycle owner with the original operation identity.
 
-- [`RUNBOOK.md`](RUNBOOK.md) — operational procedures
-- [`DEPLOYMENT.md`](DEPLOYMENT.md) — readiness gates
-- [`../business/MONETIZATION.md`](../business/MONETIZATION.md) — business validation signals
-- [`../internal/PERFORMANCE.md`](../internal/PERFORMANCE.md) — performance measurements
-- [`../internal/ERROR-HANDLING.md`](../internal/ERROR-HANDLING.md) — the disposition contract these signals measure
+## What the measurements leave open
+
+Local tests do not establish carrier-network latency, customer task success or availability across a physical fleet. Report sample counts and environment alongside percentiles. Keep commercial demand, conversion and repeat use separate from test orders.
+
+[Incident recovery](RUNBOOK.md) · [Storage recovery](RECOVERY.md) · [Privacy](../internal/SECURITY.md) · [Commercial release](../../verification/RELEASE.md)

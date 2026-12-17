@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"device-control/internal/androidartifact"
-	"device-control/internal/identity"
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidartifact"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 type Adapter struct {
@@ -21,7 +21,6 @@ type Adapter struct {
 	compressedSemanticDump bool
 	recordingMu            sync.Mutex
 	recordings             map[string]activeRecording
-	rendererID             func(context.Context, string) (string, error)
 	rendererTarget         func(context.Context, string) (string, string, error)
 	signingInspector       androidartifact.APKSigningInspector
 	probes                 *probeCache
@@ -177,7 +176,7 @@ func (a *Adapter) RestoreWireless(endpoint string) strategy.Strategy {
 func (a *Adapter) newScope() *Adapter {
 	return &Adapter{
 		runner: a.runner, compressedSemanticDump: a.compressedSemanticDump,
-		recordings: map[string]activeRecording{}, rendererID: a.rendererID, rendererTarget: a.rendererTarget,
+		recordings: map[string]activeRecording{}, rendererTarget: a.rendererTarget,
 		signingInspector: a.signingInspector, probes: a.probes,
 		semanticChannels: a.semanticChannels, semanticChannel: a.semanticChannels.forIdentity(a.semanticIdentityKey()),
 		workspaceInputs: a.workspaceInputs, workspaceInput: a.workspaceInputs.forIdentity(a.semanticIdentityKey()),
@@ -186,12 +185,15 @@ func (a *Adapter) newScope() *Adapter {
 
 func (a *Adapter) ID() string { return "android-adb" }
 
-func (a *Adapter) args(args ...string) []string {
-	selector := a.serial
+func (a *Adapter) adbSelector() string {
 	if a.endpoint != "" {
-		selector = a.endpoint
+		return a.endpoint
 	}
-	if selector != "" {
+	return a.serial
+}
+
+func (a *Adapter) args(args ...string) []string {
+	if selector := a.adbSelector(); selector != "" {
 		return append([]string{"-s", selector}, args...)
 	}
 	return args

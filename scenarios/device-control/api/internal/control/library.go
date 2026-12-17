@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	internalflows "device-control/internal/flows"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
 
 	"github.com/google/uuid"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func (s *Service) ListSavedFlows(ctx context.Context, device, cohort string) ([]internalflows.SavedFlow, error) {
@@ -75,10 +76,8 @@ func (s *Service) SaveValidatedFlow(ctx context.Context, runID, device, cohort, 
 			return internalflows.SavedFlow{}, fmt.Errorf("promotion requires all chapters to pass")
 		}
 	}
-	for _, resolution := range result.Resolutions {
-		if resolution.Rung == "vision" {
-			return internalflows.SavedFlow{}, fmt.Errorf("vision-resolved run requires deterministic targeting before promotion")
-		}
+	if err := validatePromotionTargets(result); err != nil {
+		return internalflows.SavedFlow{}, err
 	}
 	if id == "" {
 		if expected != 0 {
@@ -96,15 +95,11 @@ func (s *Service) SaveValidatedFlow(ctx context.Context, runID, device, cohort, 
 		if prior.DeviceID != device || prior.ContextKey != cohort {
 			return internalflows.SavedFlow{}, fmt.Errorf("repair context differs")
 		}
-		if err := preserveFlowChecks(prior.Flow, flow); err != nil {
+		if err := internalflows.PreserveFlowChecks(prior.Flow, flow); err != nil {
 			return internalflows.SavedFlow{}, err
 		}
 	}
 	return s.library.Save(ctx, internalflows.SavedFlow{ID: id, DeviceID: device, ContextKey: cohort, SourceRunID: runID, Flow: flow, Receipt: receipt}, expected)
-}
-
-func preserveFlowChecks(before, after Flow) error {
-	return internalflows.PreserveFlowChecks(before, after)
 }
 
 func (s *Service) RunSavedFlow(ctx context.Context, id string, version int32, device, cohort, actor string) (RunResult, error) {
@@ -122,11 +117,11 @@ func (s *Service) runSavedFlow(ctx context.Context, id string, version int32, de
 	if f.DeviceID != device || f.ContextKey != cohort {
 		return RunResult{}, fmt.Errorf("saved flow device/context mismatch")
 	}
-	return s.executeWithBinding(ctx, f.Flow, device, actor, Session{}, true, false, RunBinding{
+	return s.runWithOptions(ctx, f.Flow, device, actor, "", flowOptions{binding: RunBinding{
 		SavedFlowID:      f.ID,
 		SavedFlowVersion: f.Version,
 		ContextKey:       f.ContextKey,
-	}, afterPublish)
+	}, afterPublish: afterPublish})
 }
 
 func (s *Service) ValidateRepair(ctx context.Context, id string, version int32, candidate Flow) error {
@@ -144,7 +139,16 @@ func (s *Service) ValidateRepair(ctx context.Context, id string, version int32, 
 	if current.Version != version {
 		return fmt.Errorf("flow version conflict")
 	}
-	return preserveFlowChecks(baseline.Flow, candidate)
+	return internalflows.PreserveFlowChecks(baseline.Flow, candidate)
+}
+
+func validatePromotionTargets(result RunResult) error {
+	for _, resolution := range result.Resolutions {
+		if resolution.Rung == internalflows.VisionRung {
+			return fmt.Errorf("vision-resolved run requires deterministic targeting before promotion")
+		}
+	}
+	return nil
 }
 
 // ValidatePromotionCandidate defines the acceptance contract shared by preflight and persistence.
@@ -155,10 +159,8 @@ func ValidatePromotionCandidate(flow Flow) error {
 	if len(flow.Steps) == 0 {
 		return fmt.Errorf("empty flow cannot be promoted")
 	}
-	switch flow.Steps[len(flow.Steps)-1].Kind {
-	case "assert-foreground", "semantic-assert", "assert-frame-different", "property-assert", "wireless-debugging-assert":
-		return nil
-	default:
+	if !strategy.Operation(flow.Steps[len(flow.Steps)-1].Kind).Assertion {
 		return fmt.Errorf("promotion requires a terminal outcome assertion")
 	}
+	return validateFlowContract(flow)
 }

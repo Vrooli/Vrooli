@@ -108,6 +108,7 @@ func TestRunScenarioRequestRoutesDesktopServiceToManagedCompanion(t *testing.T) 
 		Scenario:         deviceControlScenario,
 		Service:          desktopSessionService,
 		Method:           "GetReadiness",
+		HttpPath:         desktopSessionService + "/GetReadiness",
 		Request:          []byte("request"),
 		MaxResponseBytes: 64,
 	})
@@ -121,5 +122,20 @@ func TestRunScenarioRequestRoutesDesktopServiceToManagedCompanion(t *testing.T) 
 	}
 	if ordinaryResolverCalls != 0 {
 		t.Fatalf("ordinary scenario resolver calls = %d, want 0", ordinaryResolverCalls)
+	}
+}
+
+func TestDesktopScenarioRequestCannotSubstituteAnOwnerProcedure(t *testing.T) {
+	collector := scenarioResponseCollector{response: make(chan *sharedv1.ScenarioResponse, 1)}
+	client := NewClient(config.Config{NodeID: "node-1"}, WithScenarioResponseReporter(collector))
+	client.desktopEndpoint = func(context.Context) (string, *http.Client, error) {
+		t.Fatal("unauthorized route reached companion")
+		return "", nil, nil
+	}
+	for _, path := range []string{"", desktopSessionService + "/Signal", desktopSessionService + "/RevokeSession", desktopSessionService + "/Input", "other/GetReadiness"} {
+		client.runScenarioRequest(&channelv1.ScenarioRequest{CorrelationId: "denied", Scenario: deviceControlScenario, Service: desktopSessionService, Method: "GetReadiness", HttpPath: path})
+		if response := <-collector.response; response.GetError() == "" {
+			t.Fatalf("path %q admitted", path)
+		}
 	}
 }

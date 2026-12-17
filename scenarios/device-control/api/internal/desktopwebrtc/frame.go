@@ -10,10 +10,21 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
+// CaptureTarget is copied from the admitted session before releasing the
+// manager lock. A later readiness probe cannot redirect an existing stream.
+type CaptureTarget struct {
+	DisplayID        string
+	GeometryRevision string
+}
+
+func captureTarget(s *desktopv1.DesktopSession) CaptureTarget {
+	return CaptureTarget{DisplayID: s.GetSelectedDisplayId(), GeometryRevision: s.GetGeometryRevision()}
+}
+
 // JPEGSource supplies bounded snapshots for the same-origin fallback.
 // A frame still requires a live session and its current epoch.
 type JPEGSource interface {
-	CaptureJPEG(context.Context, string) ([]byte, error)
+	CaptureJPEG(context.Context, CaptureTarget) ([]byte, error)
 }
 
 // 90 KiB expands to 120 KiB in Connect JSON, within the web proxy limit.
@@ -39,7 +50,8 @@ func (m *Manager) ReadFrame(ctx context.Context, req *desktopv1.ReadFrameRequest
 		m.mu.Unlock()
 		return nil, err
 	}
-	display := s.session.GetSelectedDisplayId()
+	target := captureTarget(s.session)
+	display := target.DisplayID
 	preview := m.displayPreviewLocked(display)
 	if preview.paused {
 		m.mu.Unlock()
@@ -56,7 +68,7 @@ func (m *Manager) ReadFrame(ctx context.Context, req *desktopv1.ReadFrameRequest
 	capture, finish := preview.captureContext(ctx)
 	m.mu.Unlock()
 
-	jpeg, captureErr := source.CaptureJPEG(capture, display)
+	jpeg, captureErr := source.CaptureJPEG(capture, target)
 	finish()
 
 	m.mu.Lock()

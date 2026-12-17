@@ -8,13 +8,15 @@ import (
 	"sync"
 	"time"
 
-	"device-control/internal/desktophelper"
-	"device-control/internal/sessions"
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/localprincipal"
 	"github.com/vrooli/api-core/owneridentity"
 	"github.com/vrooli/api-core/targetmodel"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 )
+
+const desktopOwnerActorPrefix = "desktop-owner:"
 
 // LocalDesktopAdmission is the local user's admission owner. It is deliberately
 // not mounted on the public SessionService: that service's actor field is not
@@ -23,6 +25,7 @@ import (
 type LocalDesktopAdmission struct {
 	admissions     sessions.DesktopAdmissions
 	webIdentity    owneridentity.Validator
+	confirmAgent   func(context.Context, uuid.UUID) error
 	webSubject     string
 	pairingMu      sync.Mutex
 	pair           func(context.Context, owneridentity.Identity) bool
@@ -77,6 +80,18 @@ func (a *LocalDesktopAdmission) acquire(ctx context.Context, peer *net.UnixConn,
 			ttl = remaining
 		}
 	}
+	return a.issue(ctx, actor, time.Now().Add(ttl), control, insertionPID, nil)
+}
+
+// issue is shared by authenticated Unix admission and the in-process transfer
+// of a human-confirmed Studio turn. Neither accepts a caller-supplied actor.
+func (a *LocalDesktopAdmission) issue(ctx context.Context, actor string, end time.Time, control bool, insertionPID uint32, previous *sessions.DesktopGrant) (sessions.DesktopGrant, string, error) {
+	deny := func() (sessions.DesktopGrant, string, error) {
+		return sessions.DesktopGrant{}, "", sessions.ErrDesktopAdmission
+	}
+	if ttl := time.Until(end); ctx.Err() != nil || actor == "" || ttl <= 0 || ttl > 10*time.Minute {
+		return deny()
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for id, lease := range a.grants {
@@ -91,11 +106,24 @@ func (a *LocalDesktopAdmission) acquire(ctx context.Context, peer *net.UnixConn,
 	if err != nil || registration.Surface != a.surface || registration.SessionID == "" || registration.HelperID == "" || registration.Epoch == ^uint64(0) {
 		return deny()
 	}
+	// Only the desktop owner may release the exclusion lease. The signed
+	// helper grant retains the exact admitted actor, separately from the
+	// reserved session namespace used by public device operations.
 	var lease Session
-	if control {
-		lease, err = a.service.AcquireContext(ctx, a.deviceID, actor, ttl)
+	if previous == nil {
+		ttl := time.Until(end)
+		if ttl <= 0 {
+			return deny()
+		}
+		lease, err = a.service.acquireSession(ctx, a.deviceID, desktopOwnerActorPrefix+actor, ttl, !control)
 	} else {
-		lease, err = a.service.AcquireObservationContext(ctx, a.deviceID, actor, ttl)
+		prior := previous.Lease
+		if !control || insertionPID != 0 || !prior.Control || prior.Actor != a.principal.String() ||
+			prior.HelperID != registration.HelperID || prior.Ref.DesktopSessionID != registration.SessionID ||
+			prior.Ref.Surface != registration.Surface || prior.Epoch != registration.Epoch || end.After(prior.ExpiresAt) {
+			return deny()
+		}
+		lease, err = a.transferControl(ctx, a.grants[previous.ID], actor, end)
 	}
 	if err != nil {
 		return sessions.DesktopGrant{}, "", err
@@ -105,7 +133,11 @@ func (a *LocalDesktopAdmission) acquire(ctx context.Context, peer *net.UnixConn,
 		Lease:      sessions.DesktopLease{Ref: targetmodel.SessionRef{Surface: a.surface, SessionID: lease.ID, DesktopSessionID: registration.SessionID}, Actor: actor, HelperID: registration.HelperID, Epoch: registration.Epoch + 1, ExpiresAt: lease.ExpiresAt, Control: control},
 		Operations: []string{"open", "observe", "stop"}, IssuedAt: lease.CreatedAt, ExpiresAt: lease.ExpiresAt,
 	}
-	if insertionPID != 0 {
+	if previous != nil {
+		// A transfer can continue an approved compositor session. It cannot
+		// open a different one if that screen or its permission disappeared.
+		grant.Operations = []string{"transfer", "observe", "act", "stop"}
+	} else if insertionPID != 0 {
 		grant.Operations = []string{"open", sessions.DesktopSelectInsertion, "stop"}
 		grant.Insertion = &sessions.DesktopInsertionGrant{RequesterPID: insertionPID}
 	} else if control {
@@ -119,9 +151,8 @@ func (a *LocalDesktopAdmission) acquire(ctx context.Context, peer *net.UnixConn,
 	if err != nil {
 		// A failed issuance must not leave an invisible held owner lease. Cleanup
 		// uses an independent bounded context even if the caller disconnected.
-		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_, releaseErr := a.service.ReleaseContext(cleanup, lease.ID)
+
+		_, releaseErr := a.service.ReleaseContext(ctx, lease.ID)
 		if releaseErr != nil {
 			return sessions.DesktopGrant{}, "", releaseErr
 		}
@@ -129,6 +160,24 @@ func (a *LocalDesktopAdmission) acquire(ctx context.Context, peer *net.UnixConn,
 	}
 	a.grants[grant.ID] = lease
 	return grant, token, nil
+}
+
+// transferControl retires the exact operator lease and acquires its successor
+// under the same device exclusion lock. The helper independently fences the
+// previous epoch and releases held input before admitting the successor.
+func (a *LocalDesktopAdmission) transferControl(ctx context.Context, prior Session, actor string, end time.Time) (Session, error) {
+	s := a.service
+	s.sessionMu.Lock()
+	defer s.sessionMu.Unlock()
+	ctx, current, valid := s.operationLeaseLocked(ctx, prior, a.deviceID)
+	if !valid || current.ObservationOnly || current.Actor != desktopOwnerActorPrefix+a.principal.String() ||
+		!time.Now().Before(end) || end.After(current.ExpiresAt) {
+		return Session{}, sessions.ErrDesktopAdmission
+	}
+	if _, err := s.finishSessionLocked(ctx, current, "released", ""); err != nil {
+		return Session{}, err
+	}
+	return s.acquireSessionLocked(ctx, a.deviceID, desktopOwnerActorPrefix+actor, 0, false, end)
 }
 
 // Active consults the existing owner lease on every check. Release, kill,

@@ -31,6 +31,9 @@ export function bundledRuntimeEnvironment(
         VROOLI_API_SKIP_STALE_CHECK: "true",
         VROOLI_LIFECYCLE_MANAGED: "true",
         VROOLI_DESKTOP_MODE: "true",
+        // The supervisor binds only the packaged browser driver to this Node
+        // interpreter. The child process selects Electron's Node mode.
+        VROOLI_DESKTOP_NODE_EXECUTABLE: process.execPath,
         VROOLI_CREDENTIAL_BACKEND: "native",
         VROOLI_DATA: options.appData,
         VROOLI_STORAGE_ROOT: join(options.appData, "storage"),

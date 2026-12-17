@@ -4,9 +4,12 @@ package androidsdk
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -132,5 +135,87 @@ func TestAVDAwaitRespectsBootDeadline(t *testing.T) {
 	_, err := layout.awaitAVD(ctx, avdProfile{ID: "alpha", path: "/avd/alpha.avd"}, "emulator-5554", nil)
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestAVDSessionAlwaysUsesFreshGuestAndReapsOnParentDisconnect(t *testing.T) {
+	layout := fixtureAVDLayout(t, `
+case "$*" in
+ "-s emulator-"*" shell getprop sys.boot_completed") printf '1\n' ;;
+ "-s emulator-"*" emu avd name") printf '%s\nOK\n' "$(basename "$ANDROID_AVD_HOME")" ;;
+ "-s emulator-"*" emu avd path") printf '%s/%s.avd\nOK\n' "$ANDROID_AVD_HOME" "$(basename "$ANDROID_AVD_HOME")" ;;
+ *) exit 9 ;;
+esac`, `exec sleep 90`)
+	t.Setenv("ANDROID_AVD_HOME", filepath.Join(layout.Root, "personal"))
+	t.Setenv("ANDROID_EMULATOR_CONSOLE_PORT", "")
+	t.Setenv("AVD_NAME", "alpha")
+	writeAVDTool(t, filepath.Join(layout.CmdlineTools, "bin", "avdmanager"), `
+[ "$1 $2 $3" = "create avd --name" ]
+[ "$4" = "$(basename "$ANDROID_AVD_HOME")" ]
+[ "$7" = "--path" ] && [ "$8" = "$ANDROID_AVD_HOME/$4.avd" ]
+mkdir "$8"
+printf '%s' "$ANDROID_AVD_HOME" > "$ANDROID_SDK_ROOT/guest"`)
+	if err := os.WriteFile(filepath.Join(layout.Root, "system.img"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	parent, release := io.Pipe()
+	defer release.Close()
+	result, boot := io.Pipe()
+	defer result.Close()
+	done := make(chan error, 1)
+	go func() {
+		defer boot.Close()
+		done <- layout.avdSession(t.Context(), "", parent, boot, func(context.Context, sdkLayout) (*guestADB, error) {
+			return &guestADB{port: "5701", stop: func() {}}, nil
+		}, func() error {
+			// A late helper writes a final file after the primary process exits.
+			home, err := os.ReadFile(filepath.Join(layout.Root, "guest"))
+			if err != nil {
+				return err
+			}
+			return os.WriteFile(filepath.Join(string(home), "session_stats"), nil, 0600)
+		})
+	}()
+	var ready avdReady
+	if err := json.NewDecoder(result).Decode(&ready); err != nil {
+		t.Fatalf("read boot: %v (%v)", err, <-done)
+	}
+	home, err := os.ReadFile(filepath.Join(layout.Root, "guest"))
+	if err != nil || !strings.HasPrefix(ready.Profile, "agent-avd-") || filepath.Base(string(home)) != ready.Profile {
+		t.Fatalf("guest = %s, boot = %+v, err = %v", home, ready, err)
+	}
+	_ = release.Close()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("session stayed open after parent disconnect")
+	}
+	if _, err := os.Stat(string(home)); !os.IsNotExist(err) {
+		t.Fatal("guest data retained")
+	}
+}
+
+func TestGuestPortReservationsDoNotLockProfileLifecycle(t *testing.T) {
+	root := t.TempDir()
+	release, err := lockAVD(filepath.Join(root, "lifecycle.lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	first, unlock, err := reserveAVDPort(root, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	second, free, err := reserveAVDPort(root, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer free()
+	if first < 5586 || second < 5586 || first == second {
+		t.Fatalf("overlapping private reservation %d, %d", first, second)
 	}
 }

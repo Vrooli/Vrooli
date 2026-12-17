@@ -1,7 +1,8 @@
 import { selectors } from "../consts/selectors";
 import { GrantPanel } from "../features/trust/GrantPanel";
 import { FleetPanel } from "../features/fleet/FleetPanel";
-import { OnboardNodeForm } from "../features/fleet/OnboardNodeForm";
+import { AddMachinePanel } from "../features/fleet/AddMachinePanel";
+import { PendingPairingPanel } from "../features/fleet/PendingPairingPanel";
 import { RunHistory } from "../features/runs/RunHistory";
 
 type ControlSurfacePageProps = {
@@ -24,8 +25,13 @@ export function ControlSurfacePage({ area, description }: ControlSurfacePageProp
       <p className="text-app-muted-foreground">{description}</p>
       {area === "Sessions" && <RunHistory />}
       {area === "Rollouts" && <FleetPanel />}
-      {area === "Trust" && <GrantPanel />}
-      {area === "Setup" && <OnboardNodeForm />}
+      {area === "Trust" && (
+        <>
+          <GrantPanel />
+          <PendingPairingPanel />
+        </>
+      )}
+      {area === "Setup" && <AddMachinePanel />}
     </section>
   );
 }

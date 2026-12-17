@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/envkit-go"
-	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/repo-contract-go/nativebuild"
 	bundlemanifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 )
 
@@ -20,16 +20,14 @@ type defaultRuntimeBuilder struct{}
 
 // Build compiles a runtime binary for the specified platform.
 func (b *defaultRuntimeBuilder) Build(srcDir, outPath, goos, goarch, target string) error {
-	args := []string{"build", "-o", outPath}
-	switch target {
-	case "runtime":
-		args = append(args, "./cmd/runtime")
-	case "runtimectl":
-		args = append(args, "./cmd/runtimectl")
-	default:
+	if target != "runtime" && target != "runtimectl" {
 		return fmt.Errorf("unknown runtime target %q", target)
 	}
 
+	args, err := nativebuild.GoArgs(srcDir, outPath, "./cmd/"+target, nil)
+	if err != nil {
+		return err
+	}
 	cmd := exec.Command("go", args...)
 	cmd.Dir = srcDir
 	cmd.Env = envkit.Toolchain(envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, envkit.Env{
@@ -105,51 +103,12 @@ func (c *defaultServiceCompiler) Compile(svc bundlemanifest.Service, platform, s
 	}
 }
 
-// A native service must resolve operator state without a checkout. Exported
-// standalone Go projects without a Vrooli source contract keep their own flags.
-func nativeBuildArgs(srcDir string, args []string) ([]string, error) {
-	root, err := repocontract.FindRepoRoot(srcDir)
-	if err != nil {
-		var e *repocontract.Error
-		if errors.As(err, &e) && e.Kind == repocontract.ErrNotFound {
-			return args, nil
-		}
-		return nil, err
-	}
-	flag, err := repocontract.RuntimeHomeBuildFlag(root)
-	if err != nil {
-		return nil, err
-	}
-	args = slices.Clone(args)
-	for i := len(args) - 1; i >= 0; i-- {
-		if strings.HasPrefix(args[i], "-ldflags=") {
-			args[i] += " " + flag
-			return args, nil
-		}
-		if args[i] == "-ldflags" && i+1 < len(args) {
-			args[i+1] += " " + flag
-			return args, nil
-		}
-	}
-	return append(args, "-ldflags", flag), nil
-}
-
 // compileGoBinary builds a platform binary without requiring VCS metadata in exported source trees.
 func compileGoBinary(srcDir, outPath, goos, goarch string, build *bundlemanifest.BuildConfig) error {
-	args := []string{"build", "-buildvcs=false", "-o", outPath}
-
-	flags, err := nativeBuildArgs(srcDir, build.Args)
+	args, err := nativebuild.GoArgs(srcDir, outPath, build.EntryPoint, build.Args)
 	if err != nil {
-		return fmt.Errorf("prepare native runtime home: %w", err)
+		return err
 	}
-	args = append(args, flags...)
-
-	// Add entry point (default to current directory)
-	entryPoint := build.EntryPoint
-	if entryPoint == "" {
-		entryPoint = "."
-	}
-	args = append(args, entryPoint)
 
 	overlay := append(envkit.Env{"CGO_ENABLED=0", "GOOS=" + goos, "GOARCH=" + goarch}, buildOverlay(build.Env)...)
 	cmd := exec.Command("go", args...)

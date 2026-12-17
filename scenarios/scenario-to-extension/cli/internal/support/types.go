@@ -86,39 +86,39 @@ type TestSummary struct {
 
 // TestResult mirrors ExtensionTestResult.
 type TestResult struct {
-	Success                  bool                          `json:"success"`
-	Status                   string                        `json:"status"`
-	Reason                   string                        `json:"reason,omitempty"`
-	BuildID                  string                        `json:"build_id,omitempty"`
-	SessionID                string                        `json:"session_id,omitempty"`
-	ExtensionID              string                        `json:"extension_id,omitempty"`
-	ArtifactSHA256           string                        `json:"artifact_sha256,omitempty"`
-	ManifestSHA256           string                        `json:"manifest_sha256,omitempty"`
-	PermissionEvidenceSource string                        `json:"permission_evidence_source,omitempty"`
-	PermissionEvidenceScope  string                        `json:"permission_evidence_scope,omitempty"`
-	PerTabSiteAccess         string                        `json:"per_tab_site_access,omitempty"`
-	LifecycleReceipt         *ExtensionLifecycleRunReceipt `json:"lifecycle_receipt,omitempty"`
-	CleanupReceipt           *BASExtensionLifecycleReceipt `json:"cleanup_receipt,omitempty"`
-	TestResults              []TestSiteResult              `json:"test_results"`
-	Summary                  TestSummary                   `json:"summary"`
-	ReportTime               *time.Time                    `json:"report_time,omitempty"`
+	Success                  bool                              `json:"success"`
+	Status                   string                            `json:"status"`
+	Reason                   string                            `json:"reason,omitempty"`
+	BuildID                  string                            `json:"build_id,omitempty"`
+	SessionID                string                            `json:"session_id,omitempty"`
+	ExtensionID              string                            `json:"extension_id,omitempty"`
+	ArtifactSHA256           string                            `json:"artifact_sha256,omitempty"`
+	ManifestSHA256           string                            `json:"manifest_sha256,omitempty"`
+	PermissionEvidenceSource string                            `json:"permission_evidence_source,omitempty"`
+	PermissionEvidenceScope  string                            `json:"permission_evidence_scope,omitempty"`
+	PerTabSiteAccess         string                            `json:"per_tab_site_access,omitempty"`
+	LifecycleReceipt         *ExtensionLifecycleRunReceipt     `json:"lifecycle_receipt,omitempty"`
+	CleanupReceipt           *BrowserExtensionLifecycleReceipt `json:"cleanup_receipt,omitempty"`
+	TestResults              []TestSiteResult                  `json:"test_results"`
+	Summary                  TestSummary                       `json:"summary"`
+	ReportTime               *time.Time                        `json:"report_time,omitempty"`
 }
 
 // ExtensionLifecycleRunReceipt carries the owner-returned install/reload/
 // validation chain through the CLI without copying any bearer credential.
 type ExtensionLifecycleRunReceipt struct {
-	BuildID             string                       `json:"build_id"`
-	SessionID           string                       `json:"session_id"`
-	ArtifactSHA256      string                       `json:"artifact_sha256"`
-	ManifestSHA256      string                       `json:"manifest_sha256"`
-	RunBinding          BASRunBindingReceipt         `json:"run_binding"`
-	Install             BASExtensionLifecycleReceipt `json:"install"`
-	Reload              BASExtensionLifecycleReceipt `json:"reload"`
-	Validation          BASExtensionValidation       `json:"validation"`
-	InventoryObservedAt time.Time                    `json:"inventory_observed_at"`
+	BuildID             string                           `json:"build_id"`
+	SessionID           string                           `json:"session_id"`
+	ArtifactSHA256      string                           `json:"artifact_sha256"`
+	ManifestSHA256      string                           `json:"manifest_sha256"`
+	RunBinding          BrowserRunBindingReceipt         `json:"run_binding"`
+	Install             BrowserExtensionLifecycleReceipt `json:"install"`
+	Reload              BrowserExtensionLifecycleReceipt `json:"reload"`
+	Validation          BrowserExtensionValidation       `json:"validation"`
+	InventoryObservedAt time.Time                        `json:"inventory_observed_at"`
 }
 
-type BASRunBindingReceipt struct {
+type BrowserRunBindingReceipt struct {
 	Backend       string `json:"backend"`
 	ProfileID     string `json:"profile_id"`
 	PermissionRef string `json:"permission_ref"`
@@ -127,7 +127,7 @@ type BASRunBindingReceipt struct {
 	CallerID      string `json:"caller_id"`
 }
 
-type BASExtensionLifecycleReceipt struct {
+type BrowserExtensionLifecycleReceipt struct {
 	SessionID      string    `json:"session_id"`
 	Backend        string    `json:"backend"`
 	ProfileID      string    `json:"profile_id"`
@@ -145,9 +145,9 @@ type BASExtensionLifecycleReceipt struct {
 	OccurredAt     time.Time `json:"occurred_at"`
 }
 
-type BASExtensionValidation struct {
-	Receipt BASExtensionLifecycleReceipt `json:"receipt"`
-	Valid   bool                         `json:"valid"`
-	Checks  map[string]bool              `json:"checks"`
-	Message string                       `json:"message,omitempty"`
+type BrowserExtensionValidation struct {
+	Receipt BrowserExtensionLifecycleReceipt `json:"receipt"`
+	Valid   bool                             `json:"valid"`
+	Checks  map[string]bool                  `json:"checks"`
+	Message string                           `json:"message,omitempty"`
 }

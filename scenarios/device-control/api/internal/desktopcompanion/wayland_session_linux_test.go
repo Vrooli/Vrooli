@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestWaylandSessionFactsRequireExactFreshUnlockedPeer(t *testing.T) {
@@ -15,9 +16,9 @@ func TestWaylandSessionFactsRequireExactFreshUnlockedPeer(t *testing.T) {
 	base := cliv1.CliDesktopSessionFacts{SessionId: "86", PeerPid: 42, Uid: 1000, PeerUid: 1000, Type: "wayland", Active: true, Matched: true, ObservedAt: now.Format(time.RFC3339Nano)}
 	require.NoError(t, verifyWaylandSession(&base, "86", 42, 1000, now))
 	require.NoError(t, verifyWaylandSession(&base, "86", 0, 1000, now), "host-discovered positive peer is accepted")
-	missing := base
+	missing := proto.CloneOf(&base)
 	missing.PeerPid = 0
-	require.Error(t, verifyWaylandSession(&missing, "86", 0, 1000, now))
+	require.Error(t, verifyWaylandSession(missing, "86", 0, 1000, now))
 	cases := []func(*cliv1.CliDesktopSessionFacts){
 		func(f *cliv1.CliDesktopSessionFacts) { f.Locked = true }, func(f *cliv1.CliDesktopSessionFacts) { f.Active = false },
 		func(f *cliv1.CliDesktopSessionFacts) { f.Remote = true }, func(f *cliv1.CliDesktopSessionFacts) { f.Matched = false },
@@ -29,20 +30,20 @@ func TestWaylandSessionFactsRequireExactFreshUnlockedPeer(t *testing.T) {
 		func(f *cliv1.CliDesktopSessionFacts) { f.ObservedAt = now.Add(time.Second).Format(time.RFC3339Nano) },
 	}
 	for _, mutate := range cases {
-		f := base
-		mutate(&f)
-		require.Error(t, verifyWaylandSession(&f, "86", 42, 1000, now))
+		f := proto.CloneOf(&base)
+		mutate(f)
+		require.Error(t, verifyWaylandSession(f, "86", 42, 1000, now))
 	}
 }
 
 func TestActiveWaylandSessionPinRequiresResetBeforeRebinding(t *testing.T) {
 	now := time.Now().UTC()
 	first := cliv1.CliDesktopSessionFacts{SessionId: "86", PeerPid: 42, Uid: 1000, PeerUid: 1000, Type: "wayland", Active: true, Matched: true, ObservedAt: now.Format(time.RFC3339Nano)}
-	second := first
+	second := proto.CloneOf(&first)
 	second.SessionId = "87"
 	pin := &waylandSessionPin{requested: "active-user", uid: 1000}
 	require.NoError(t, pin.accept(&first, now))
-	require.Error(t, pin.accept(&second, now), "new login must not inherit the old portal grant")
+	require.Error(t, pin.accept(second, now), "new login must not inherit the old portal grant")
 	pin.reset()
-	require.NoError(t, pin.accept(&second, now))
+	require.NoError(t, pin.accept(second, now))
 }

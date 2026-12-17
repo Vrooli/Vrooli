@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, decodeApiError, uploadFile } from "./client";
+import { ApiError, decodeApiError, request } from "./client";
 
 describe("api/client REST helpers", () => {
   let fetchSpy: ReturnType<typeof vi.fn>;
@@ -35,16 +35,15 @@ describe("api/client REST helpers", () => {
     expect(err.message).toContain("unexpected 502 response");
   });
 
-  it("posts multipart form data through the REST helper", async () => {
-    const formData = new FormData();
-    formData.set("file", new File(["hello"], "hello.txt", { type: "text/plain" }));
+  it("limits authenticated JSON calls to the current host and disables redirects and caches", async () => {
     fetchSpy.mockResolvedValueOnce(new Response("{}", { status: 200 }));
-
-    await uploadFile("/things/thing-1/attachments", formData);
-
+    await request("/api/v1/surfaces", { method: "POST", body: "{}" });
     const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-    expect(url).toMatch(/\/api\/v1\/things\/thing-1\/attachments$/);
-    expect(init).toMatchObject({ method: "POST", body: formData, cache: "no-store" });
-    expect(init.headers).toBeUndefined();
+    expect(url).toMatch(/\/api\/v1\/surfaces$/);
+    expect(init).toMatchObject({ method: "POST", cache: "no-store", credentials: "same-origin", redirect: "error" });
+    const headers = new Headers(init.headers);
+    expect(headers.get("X-Surface-Client")).toBe("studio");
+    expect(headers.get("X-Surface-Lease")).toBeNull();
+    expect(headers.get("Content-Type")).toBe("application/json");
   });
 });

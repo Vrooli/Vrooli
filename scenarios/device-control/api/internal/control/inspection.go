@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"device-control/strategy"
 	"github.com/google/uuid"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 type SystemInventoryRequest struct {
@@ -70,6 +70,6 @@ func (s *Service) InspectSystemInventory(ctx context.Context, request SystemInve
 	}
 	packagesCount := len(inventory.InstalledPackages)
 	audit := Audit{ID: uuid.NewString(), Actor: request.Actor, DeviceID: request.DeviceID, Transport: transport, LeaseID: session.ID, Verb: "device_system_inventory", Outcome: outcome, CreatedAt: time.Now().UTC(), RedactionVerified: true, Interactive: false, EvidenceBacked: false, Details: map[string]string{"cpu_cores_reported": fmt.Sprint(inventory.CPULogicalCores > 0), "memory_reported": fmt.Sprint(inventory.MemoryTotalBytes != nil), "storage_reported": fmt.Sprint(inventory.DataTotalBytes != nil), "installed_package_count": fmt.Sprint(packagesCount), "packages_truncated": fmt.Sprint(inventory.PackagesTruncated)}}
-	s.persistDirectAudit(ctx, audit)
+	s.journal.Append(ctx, audit)
 	return SystemInventoryResponse{DeviceID: request.DeviceID, Transport: transport, Inventory: inventory, Audit: audit}, inspectErr
 }

@@ -21,7 +21,7 @@ The 55 stale cells hold package-lane receipts bound to an earlier candidate
 digest (they pass again when re-run against the final tree; see evidence
 freshness in the support policy). The 53 unavailable cells are QEMU-lane
 receipts recorded honestly as `verdict: unavailable` (host tools absent).
-Every required real, BAS, review and soak cell is missing. No production or staging
+Every required real, Device Control, review and soak cell is missing. No production or staging
 publication was performed; the production deployment was only read.
 Evidence freshness and what a re-certification requires:
 `docs/reference/support-policy.md` §"Compatibility policy and evidence freshness".
@@ -40,10 +40,10 @@ certification claim.
 There is no immutable release candidate, staging publication, destination
 readback, or production promotion in this execution. The production LPBS
 deployment was observed read-only; no disposable target, delegated DNS zone,
-QEMU guest, independent reviewer, BAS mutation run, or soak resource was
+QEMU guest, independent reviewer, Device Control mutation run, or soak resource was
 created. Therefore the exact next action is to obtain the external inputs in
 `plan-artifacts/.../proposals/external-inputs.md`, build a fresh candidate, and
-rerun only the applicable QEMU, real-VPS, publication, review, BAS, and soak
+rerun only the applicable QEMU, real-VPS, publication, review, Device Control, and soak
 lanes. Never substitute the package-lane placeholder receipts above for that
 candidate.
 

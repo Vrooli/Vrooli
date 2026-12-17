@@ -64,7 +64,7 @@
       "status": "complete",
       "prd_ref": "OT-P0-004",
       "criticality": "P0",
-      "description": "Implement the spine `Driver` seam by delegating native shell operations (install, launch, permissions, background, rotate, uninstall) to device-control verbs and web-content steps to a browser-automation-studio flow, interleaved on a single chaptered timeline. The ramp implements no device driving of its own and holds a device-control lease for the duration of a run. The timeline records explicit start/end host-device clock samples and fails launch/render assertions when the required logcat event is absent.",
+      "description": "Implement the spine `Driver` seam by delegating native shell operations (install, launch, permissions, background, rotate, uninstall) to device-control verbs and web-content steps to a device-control flow, interleaved on a single chaptered timeline. The ramp implements no device driving of its own and holds a device-control lease for the duration of a run. The timeline records explicit start/end host-device clock samples and fails launch/render assertions when the required logcat event is absent.",
       "validation": [
         {
           "type": "test",

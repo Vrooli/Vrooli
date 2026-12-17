@@ -13,15 +13,15 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/androidartifact"
-	authdomain "device-control/internal/auth"
-	devicedomain "device-control/internal/devices"
-	internalflows "device-control/internal/flows"
-	"device-control/strategy"
-	"device-control/strategy/androidtvremote"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidartifact"
+	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidtvremote"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 func testService(t *testing.T) (*Service, *sql.DB) {
@@ -30,7 +30,7 @@ func testService(t *testing.T) (*Service, *sql.DB) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	fake := fakes.New("fake", strategy.StatusAvailable, strategy.CapInput, strategy.CapScreenshot)
-	svc, err := NewWithDB(strategyregistry.New(fake), db)
+	svc, err := NewWithDB(strategyregistry.New(fake), db, evidenceRoots(t))
 	require.NoError(t, err)
 	return svc, db
 }
@@ -315,45 +315,35 @@ func (pairingDiscoveryFixture) DiscoverMDNS(context.Context) ([]androidtvremote.
 	}}, nil
 }
 
-type pairingClientFixture struct{ pin string }
-
-func (f *pairingClientFixture) Pair(_ context.Context, _ androidtvremote.Device, pin string) ([]byte, error) {
-	f.pin = pin
-	return []byte("fixture-certificate"), nil
-}
-
 type interactivePairingSessionFixture struct {
+	reject bool
+	closes int
 	pin    string
 	closed bool
 }
 
 func (f *interactivePairingSessionFixture) Complete(_ context.Context, pin string) ([]byte, error) {
 	f.pin = pin
+	if f.reject {
+		return nil, errors.New("remote rejected PIN " + pin)
+	}
 	return []byte("fixture-certificate"), nil
 }
 
 func (f *interactivePairingSessionFixture) Close() error {
+	f.closes++
 	f.closed = true
 	return nil
 }
 
 type interactivePairingClientFixture struct {
+	reject  bool
 	session *interactivePairingSessionFixture
 }
 
-func (f *interactivePairingClientFixture) Pair(context.Context, androidtvremote.Device, string) ([]byte, error) {
-	return nil, nil
-}
-
 func (f *interactivePairingClientFixture) Begin(context.Context, androidtvremote.Device) (androidtvremote.PairingSession, error) {
-	f.session = &interactivePairingSessionFixture{}
+	f.session = &interactivePairingSessionFixture{reject: f.reject}
 	return f.session, nil
-}
-
-type leakyPairingClientFixture struct{}
-
-func (leakyPairingClientFixture) Pair(_ context.Context, _ androidtvremote.Device, pin string) ([]byte, error) {
-	return nil, errors.New("remote rejected PIN " + pin)
 }
 
 type pairingStoreFixture struct {
@@ -367,7 +357,14 @@ func (f *pairingStoreFixture) SavePairingCertificate(_ context.Context, serial s
 	return nil
 }
 
-func (f *pairingStoreFixture) LoadPairingCertificate(context.Context, string) ([]byte, error) {
+func (f *pairingStoreFixture) HasPairingCertificate(_ context.Context, serial string) bool {
+	return serial == f.serial && len(f.certificate) != 0
+}
+
+func (f *pairingStoreFixture) LoadPairingCertificate(ctx context.Context, serial string) ([]byte, error) {
+	if !f.HasPairingCertificate(ctx, serial) {
+		return nil, errors.New("pairing certificate unavailable")
+	}
 	return append([]byte(nil), f.certificate...), nil
 }
 
@@ -540,7 +537,7 @@ func TestDirectActuationRequiresLeaseAndWritesOneNonEvidenceAudit(t *testing.T) 
 	svc, _ := testService(t)
 	_, err := svc.ActuateDevice(context.Background(), "fake", "operator", "", DirectActuation{Key: "DPAD_DOWN"})
 	require.ErrorContains(t, err, "requires a lease")
-	require.Empty(t, svc.Audit())
+	require.Empty(t, auditRecords(t, svc))
 
 	lease, err := svc.Acquire("fake", "operator", time.Minute)
 	require.NoError(t, err)
@@ -549,7 +546,7 @@ func TestDirectActuationRequiresLeaseAndWritesOneNonEvidenceAudit(t *testing.T) 
 	require.True(t, record.Interactive)
 	require.False(t, record.EvidenceBacked)
 	require.NotEmpty(t, record.CausationID)
-	audits := svc.Audit()
+	audits := auditRecords(t, svc)
 	require.Len(t, audits, 1)
 	require.Equal(t, record.ID, audits[0].ID)
 	require.Equal(t, "direct-actuation", audits[0].Verb)
@@ -831,7 +828,7 @@ func TestVerifiedArtifactInstallRequiresConfirmationAndRecordsPostInstallProof(t
 	require.Equal(t, apkBytes, adapter.installedBytes)
 	require.NotEmpty(t, adapter.installedPath)
 	require.False(t, strings.Contains(result.Chapters[0].Message, adapter.installedPath), "proof must not expose the private staging path")
-	audits := svc.Audit()
+	audits := auditRecords(t, svc)
 	require.Len(t, audits, 1)
 	require.Equal(t, descriptor.ImmutableRef, audits[0].Details["immutable_ref"])
 	require.Equal(t, descriptor.APKChecksum, audits[0].Details["apk_checksum"])
@@ -885,7 +882,7 @@ func TestFailedDirectActuationStillWritesInteractiveAudit(t *testing.T) {
 
 	_, err = svc.ActuateDevice(context.Background(), "fake", "operator", lease.LeaseToken, DirectActuation{Key: "DPAD_DOWN"})
 	require.ErrorContains(t, err, "fixture transport unavailable")
-	audits := svc.Audit()
+	audits := auditRecords(t, svc)
 	require.Len(t, audits, 1)
 	require.Equal(t, "failed", audits[0].Outcome)
 	require.True(t, audits[0].Interactive)
@@ -1115,11 +1112,24 @@ func (s *transientPropertyStrategy) GetProperty(ctx context.Context, name string
 
 type failingAttachedReader struct{}
 
+func (failingAttachedReader) Get(context.Context, string) (AttachedDevice, error) {
+	return AttachedDevice{}, context.DeadlineExceeded
+}
+
 func (failingAttachedReader) List(context.Context) ([]AttachedDevice, error) {
 	return nil, context.DeadlineExceeded
 }
 
 type staticAttachedReader struct{ devices []AttachedDevice }
+
+func (r staticAttachedReader) Get(_ context.Context, id string) (AttachedDevice, error) {
+	for _, device := range r.devices {
+		if device.ID == id {
+			return device, nil
+		}
+	}
+	return AttachedDevice{}, errors.New("no attached device")
+}
 
 type persistentWirelessStrategy struct {
 	*fakes.Strategy
@@ -1179,6 +1189,13 @@ type sequenceAttachedReader struct {
 	index     int
 }
 
+func (r *sequenceAttachedReader) Get(ctx context.Context, id string) (AttachedDevice, error) {
+	if r.index == 0 {
+		return AttachedDevice{}, errors.New("no attached device")
+	}
+	return staticAttachedReader{devices: r.responses[r.index-1]}.Get(ctx, id)
+}
+
 func (r *sequenceAttachedReader) List(context.Context) ([]AttachedDevice, error) {
 	if r.index >= len(r.responses) {
 		return nil, nil
@@ -1213,6 +1230,10 @@ type semanticReadinessStrategy struct {
 	locked  bool
 }
 
+func (s *semanticReadinessStrategy) ObserveSemantics(context.Context) (strategy.SemanticSnapshot, error) {
+	return strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Nooch", Enabled: true, Clickable: true}}}, nil
+}
+
 func (s *semanticReadinessStrategy) Actuate(ctx context.Context, event strategy.Actuation) error {
 	s.calls++
 	if s.calls <= s.failFor {
@@ -1231,8 +1252,8 @@ func (s *semanticReadinessStrategy) ReadState(context.Context) (strategy.DeviceS
 
 func semanticReadinessService(t *testing.T, failFor int) (*Service, *semanticReadinessStrategy) {
 	t.Helper()
-	adapter := &semanticReadinessStrategy{Strategy: fakes.New("semantic-ready", strategy.StatusAvailable, strategy.CapInput, strategy.CapScreenshot), failFor: failFor}
-	svc := New(strategyregistry.New(adapter))
+	adapter := &semanticReadinessStrategy{Strategy: fakes.New("semantic-ready", strategy.StatusAvailable, strategy.CapInput, strategy.CapScreenshot, strategy.CapSemanticTree), failFor: failFor}
+	svc := newCaptureService(t, adapter)
 	svc.devices.Upsert(devicedomain.Record{ID: "semantic-tv", StrategyID: adapter.ID(), Transport: "rest", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 	return svc, adapter
 }
@@ -1264,6 +1285,14 @@ func TestSemanticFailureRetainsUnredactedFrameByDefaultBeforeRestoration(t *test
 	require.Len(t, result.Chapters[0].EvidenceIDs, 1)
 }
 
+func TestSemanticTextMismatchSurvivesFailureDiagnosis(t *testing.T) {
+	// A failed diagnostic screen capture wraps the original assertion.
+	// The operator needs to know that the target was present.
+	err := fmt.Errorf("%w; failure frame unavailable", strategy.ErrTextMismatch)
+	require.Equal(t, "text-mismatch", classifyFlowFailure(err))
+	require.Equal(t, "target", classifyFlowFailure(errors.New("accessibility target was not found")))
+}
+
 func TestSemanticFailureDoesNotCaptureLockedScreen(t *testing.T) {
 	svc, adapter := semanticReadinessService(t, 10)
 	adapter.locked = true
@@ -1292,7 +1321,7 @@ func (s *foregroundReadinessStrategy) ReadState(ctx context.Context) (strategy.D
 func foregroundReadinessService(t *testing.T, foreground string, readyAfter int) (*Service, *foregroundReadinessStrategy) {
 	t.Helper()
 	adapter := &foregroundReadinessStrategy{semanticReadinessStrategy: &semanticReadinessStrategy{Strategy: fakes.New("foreground-ready", strategy.StatusAvailable, strategy.CapInput, strategy.CapScreenshot)}, foreground: foreground, readyAfter: readyAfter}
-	svc := New(strategyregistry.New(adapter))
+	svc := newCaptureService(t, adapter)
 	svc.devices.Upsert(devicedomain.Record{ID: "foreground-tv", StrategyID: adapter.ID(), Transport: "rest", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 	return svc, adapter
 }

@@ -1,6 +1,6 @@
 {
   "_metadata": {
-    "description": "Requirement stubs scaffolded from the P2 operational targets.",
+    "description": "Optional extensions to the journey model.",
     "module": "P2-targets",
     "priority": "P2",
     "schema_version": "1.0.0"
@@ -23,11 +23,11 @@
     },
     {
       "criticality": "P2",
-      "description": "Run a flow on a schedule or in response to an event, with the same lease, audit and evidence guarantees as an interactive run.",
+      "description": "When a deployment or other authorized event occurs, Device Control MAY enqueue an eligible journey under its existing schedule limits and evidence policy.",
       "id": "DVC-P2-002",
       "prd_ref": "OT-P2-002",
       "status": "planned",
-      "title": "Scheduled and event-triggered flows",
+      "title": "Event triggers",
       "validation": [
         {
           "type": "manual",

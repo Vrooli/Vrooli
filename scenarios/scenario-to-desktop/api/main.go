@@ -762,7 +762,7 @@ func (s *Server) registerDomainHandlers() {
 	// Icon preview
 	s.router.HandleFunc("/api/v1/icons/preview", s.iconPreviewHandler).Methods("GET")
 
-	// The BAS desktop-evidence fixture is test-mode-only. It is intentionally
+	// The Device Control desktop-evidence fixture is test-mode-only. It is intentionally
 	// not part of the normal desktop-generation surface because it creates
 	// deterministic evidence in the routed lease rather than a shippable app.
 	s.router.HandleFunc("/api/v1/test-fixtures/desktop-evidence", s.desktopEvidenceFixtureHandler).Methods("POST")

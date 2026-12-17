@@ -308,15 +308,36 @@ func (layout sdkLayout) startAVD(ctx context.Context, runtimeDir, name string) (
 	if serial != "" {
 		return layout.awaitAVD(ctx, profile, serial, nil)
 	}
-	port, err := availableAVDPort()
+	ready, _, err := layout.launchAVD(ctx, runtimeDir, profile, serverPort)
+	return ready, err
+}
+
+type avdProcess struct {
+	process *os.Process
+	exited  <-chan struct{}
+}
+
+func (p *avdProcess) stop() {
+	_ = p.process.Kill()
+	<-p.exited
+}
+
+func (layout sdkLayout) launchAVD(ctx context.Context, runtimeDir string, profile avdProfile, serverPort string) (avdReady, *avdProcess, error) {
+	name := profile.ID
+	port, releasePort, err := reserveAVDPort(runtimeDir, layout.AVDHome != "")
 	if err != nil {
-		return avdReady{}, err
+		return avdReady{}, nil, err
 	}
-	serial = fmt.Sprintf("emulator-%d", port)
-	logPath := filepath.Join(runtimeDir, name+".log")
+	defer releasePort()
+	serial := fmt.Sprintf("emulator-%d", port)
+	logDir := runtimeDir
+	if layout.AVDHome != "" {
+		logDir = layout.AVDHome
+	}
+	logPath := filepath.Join(logDir, name+".log")
 	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
-		return avdReady{}, err
+		return avdReady{}, nil, err
 	}
 	defer logFile.Close()
 	cmd := exec.Command(layout.emulatorPath(), "-avd", name, "-port", strconv.Itoa(port), "-no-snapshot",
@@ -325,10 +346,10 @@ func (layout sdkLayout) startAVD(ctx context.Context, runtimeDir, name string) (
 	cmd.SysProcAttr = androidSDKDetachedProcessAttrs()
 	cmd.Stdout, cmd.Stderr = logFile, logFile
 	if err := ctx.Err(); err != nil {
-		return avdReady{}, err
+		return avdReady{}, nil, err
 	}
 	if err := cmd.Start(); err != nil {
-		return avdReady{}, fmt.Errorf("start %s: %w", name, err)
+		return avdReady{}, nil, fmt.Errorf("start %s: %w", name, err)
 	}
 	exited := make(chan struct{})
 	go func() {
@@ -341,9 +362,9 @@ func (layout sdkLayout) startAVD(ctx context.Context, runtimeDir, name string) (
 		// let a failed boot stop a different emulator.
 		_ = cmd.Process.Kill()
 		<-exited
-		return avdReady{}, fmt.Errorf("%w (see %s)", err, logPath)
+		return avdReady{}, nil, fmt.Errorf("%w (see %s)", err, logPath)
 	}
-	return ready, nil
+	return ready, &avdProcess{process: cmd.Process, exited: exited}, nil
 }
 
 func (layout sdkLayout) awaitAVD(ctx context.Context, profile avdProfile, serial string, exited <-chan struct{}) (avdReady, error) {
@@ -380,28 +401,43 @@ func (layout sdkLayout) awaitAVD(ctx context.Context, profile avdProfile, serial
 	}
 }
 
-func availableAVDPort() (int, error) {
+// Hold only the selected port pair between the availability check and
+// verified startup. A clean guest has no shared profile state to lock, so
+// another guest can boot independently without racing for the same port.
+func reserveAVDPort(runtimeDir string, isolated bool) (int, func(), error) {
 	first, last := 5554, 5584
-	if exact := os.Getenv("ANDROID_EMULATOR_CONSOLE_PORT"); exact != "" {
+	if isolated {
+		// Keep the guest outside the default ADB server's auto-scan range.
+		first, last = 5586, 5680
+	} else if exact := os.Getenv("ANDROID_EMULATOR_CONSOLE_PORT"); exact != "" {
 		port, err := strconv.Atoi(exact)
 		if err != nil || port%2 != 0 || port < 5554 || port > 5680 {
-			return 0, errors.New("ANDROID_EMULATOR_CONSOLE_PORT must be an even Android emulator port (5554–5680)")
+			return 0, nil, errors.New("ANDROID_EMULATOR_CONSOLE_PORT must be an even Android emulator port (5554–5680)")
 		}
 		first, last = port, port
 	}
 	for port := first; port <= last; port += 2 {
+		release, err := lockAVD(filepath.Join(runtimeDir, fmt.Sprintf("console-%d.lock", port)))
+		if errors.Is(err, errAVDBusy) {
+			continue
+		}
+		if err != nil {
+			return 0, nil, err
+		}
 		console, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
 		if err != nil {
+			release()
 			continue
 		}
 		transport, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port+1))
 		_ = console.Close()
 		if err == nil {
 			_ = transport.Close()
-			return port, nil
+			return port, release, nil
 		}
+		release()
 	}
-	return 0, errors.New("no free Android emulator port pair")
+	return 0, nil, errors.New("no free Android emulator port pair")
 }
 
 func avdADBServerPort() (string, error) {

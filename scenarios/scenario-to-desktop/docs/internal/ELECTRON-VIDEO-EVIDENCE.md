@@ -35,10 +35,10 @@ The Secrets Manager recording visibly reaches the real dashboard (including
 the `Secrets Manager · Dark Chrome Security Dashboard` window title), rather
 than stopping at the Electron splash or a blank desktop.
 
-### Certification matrix: platform + BAS in one run
+### Certification matrix: platform + Device Control in one run
 
 The stronger certification run puts the platform-conformance journey and the
-real scenario BAS journey in one required matrix against the same artifact,
+real scenario browser journey in one required matrix against the same artifact,
 target, and profile:
 
 - Matrix run: `run-63a9781eaacc421f49fabd83`
@@ -50,17 +50,17 @@ target, and profile:
 - Platform video: [MP4](/api/v1/captures/secrets-manager/b0fd9203-9d54-4a09-be75-b3577ef79d5c/file),
   H.264 1920x1080, 11.800 seconds, checksum
   `sha256:d2f875450de05e0b0d71dc34eadc5698fac639f33e273e953d26d51804c4ee21`
-- BAS workflow run: `5d44569d-4474-4bbd-bc06-15b50714c274`
-- BAS video: [MP4](/api/v1/captures/secrets-manager/90c1d5de-0f9d-4441-a270-5967475d9dbe/file),
+- browser workflow run: `5d44569d-4474-4bbd-bc06-15b50714c274`
+- browser video: [MP4](/api/v1/captures/secrets-manager/90c1d5de-0f9d-4441-a270-5967475d9dbe/file),
   H.264 1920x1080, 12.333 seconds, checksum
   `sha256:a614568a5d325c5b337f410387b3b46192ee8cab96434a604aee74430129354a`
 
-Both cells carry target and machine assertions. The BAS cell additionally
+Both cells carry target and machine assertions. The browser cell additionally
 carries three checksummed Workflow Health artifacts. Both videos were fetched
 from their persisted capture routes and visually inspected; they reach the
 real Secrets Manager Electron dashboard.
 
-### Certification matrix: platform + mutating BAS journey
+### Certification matrix: platform + mutating browser journey
 
 The existing mutating desktop workflow was also rerun through the matrix
 executor against a fresh generated `scenario-to-desktop` AppImage:
@@ -68,24 +68,24 @@ executor against a fresh generated `scenario-to-desktop` AppImage:
 - Matrix run: `run-ca34229709796ab4ef200722`
 - Matrix gate: passed, 2 required / 2 applicable / 2 passing
 - Artifact digest: `sha256:9ab0b7764c2b681fbac4ef19843a2f7eaf6d39d90605dd6e8d164e97a540b975`
-- BAS workflow run: `84a1d07b-3c2c-46fe-ae75-ceef321da8dd`
-- BAS asset: `bas/cases/04-evidence/leased-desktop-evidence.json`
+- browser workflow run: `84a1d07b-3c2c-46fe-ae75-ceef321da8dd`
+- Device Control asset: `bas/cases/04-evidence/leased-desktop-evidence.json`
 - Platform video: [MP4](/api/v1/captures/scenario-to-desktop/416ae74f-d249-468d-8182-0694a81aec2a/file),
   H.264 1920x1080, 10.067 seconds, checksum
   `sha256:d8e158697222acc10319bd6912e6c0eef19dd621c1fbbb7bcb5b482fba847ce2`
-- Mutating BAS video: [MP4](/api/v1/captures/scenario-to-desktop/660ae988-baa8-4466-9e93-5752f2179afe/file),
+- Mutating browser video: [MP4](/api/v1/captures/scenario-to-desktop/660ae988-baa8-4466-9e93-5752f2179afe/file),
   H.264 1920x1080, 14.467 seconds, checksum
   `sha256:bc36ac2e7faa1bfcd41389a082f622e785378b6f691ec901b29772a48668405b`
-- Cell evidence: three checksummed BAS artifacts, desktop video, target
+- Cell evidence: three checksummed browser artifacts, desktop video, target
   identity, and machine assertion; routed isolation validation passed.
 
 The mutating video visibly reaches the generated `Scenario to Desktop`
-Electron application. The BAS workflow's durable timeline contains the
+Electron application. The browser workflow's durable timeline contains the
 leased fixture interaction; the provider's isolation validator rejected any
 run without installed, heartbeating, cleared isolation or with primary
 storage activity.
 
-### Linked BAS + desktop matrix capture
+### Linked Device Control + desktop matrix capture
 
 The final one-cell local Linux matrix run binds provider evidence and the
 playable desktop recording in the same passing cell:
@@ -93,13 +93,13 @@ playable desktop recording in the same passing cell:
 - Matrix run: `run-d9ca84cdc491292e9def58ab`
 - Matrix gate: passed, 1 required / 1 applicable / 1 passing
 - Artifact digest: `sha256:83eb0022a59f76a0dc92eb63271b36da41e8e6d9dabe4a62e30b134c8dd0c781`
-- BAS workflow run: `699e87f6-2021-4cda-b760-87147e027050`
-- BAS asset: `bas/cases/01-foundation/dashboard-smoke.json`
+- browser workflow run: `699e87f6-2021-4cda-b760-87147e027050`
+- Device Control asset: `bas/cases/01-foundation/dashboard-smoke.json`
 - Desktop capture: `36df2d6a-47eb-45df-8c37-63cf941370a3`
 - Capture URL: `/api/v1/captures/secrets-manager/36df2d6a-47eb-45df-8c37-63cf941370a3/file`
 - Video: H.264 MP4, 1920x1080, 18.933 seconds, 2,308,892 bytes
 - Video checksum: `sha256:56d335b029208c39319388019838e05767c6b8ef80f30d6c01f41cc8e081c253`
-- Cell evidence: three checksummed BAS JSON artifacts, the MP4, target identity,
+- Cell evidence: three checksummed Device Control JSON artifacts, the MP4, target identity,
   and machine assertion; cell disposition `PASS`
 
 The MP4 was fetched from the matrix evidence URI and visually inspected. It
@@ -114,10 +114,10 @@ window title, dashboard tabs, credential diagnosis, and keyring report.
 - Target: `local-linux-xvfb`
 - Renderer: `Secrets Manager · Dark Chrome Security Dashboard`
 - Transport: loopback-only, authenticated CDP
-- BAS asset: `bas/cases/01-foundation/dashboard-smoke.json`
+- Device Control asset: `bas/cases/01-foundation/dashboard-smoke.json`
 - Workflow Health run: `a7311bcb-4358-4858-beeb-4f3f2b5bf186`
-- BAS execution: `0a44433f-446a-4d06-b8c1-7a5d7bb16274`
-- BAS result: passed, 1 selected / 1 executed / 1 passed / 0 refused
+- Device Control execution: `0a44433f-446a-4d06-b8c1-7a5d7bb16274`
+- Device Control result: passed, 1 selected / 1 executed / 1 passed / 0 refused
 - Isolation: 0 primary requests, 0 primary writes, 0 test-pool requests, 0 test-root writes
 - Desktop capture: `7fef7af1-216b-415d-a17c-e97aee34a95d`
 - Capture URL: `/api/v1/captures/secrets-manager/7fef7af1-216b-415d-a17c-e97aee34a95d/file`
@@ -138,17 +138,17 @@ output.
 - Target: `local-linux-xvfb`
 - Renderer: `Scenario to Desktop` at `http://127.0.0.1:22829/`
 - Transport: loopback-only, authenticated CDP
-- BAS asset: `bas/cases/04-evidence/leased-desktop-evidence.json`
+- Device Control asset: `bas/cases/04-evidence/leased-desktop-evidence.json`
 - Workflow Health run: `d7daa72a-63e8-48a8-a6a6-f61407d8a62f`
-- BAS execution: `a508201b-4b29-4b44-b49c-6afc0bc2e206`
-- BAS result: passed, 1 selected / 1 executed / 1 passed / 0 refused
+- Device Control execution: `a508201b-4b29-4b44-b49c-6afc0bc2e206`
+- Device Control result: passed, 1 selected / 1 executed / 1 passed / 0 refused
 - Isolation: 0 primary requests, 0 primary writes, 0 test-pool requests; 3 test-root writes
 - Desktop capture: `048f1780-3eec-4548-a46b-61468664800d`
 - Capture URL: `/api/v1/captures/scenario-to-desktop/048f1780-3eec-4548-a46b-61468664800d/file`
 - Video: H.264 MP4, 1920x1080, 44.2 seconds, 1,675,864 bytes
 - Video checksum: `sha256:e35adc9fed4aab26a88025cc4a08f2f509449f0384f97702d0ae70245c0ff918`
 
-The video visibly shows the Electron window and the BAS fixture result:
+The video visibly shows the Electron window and the browser fixture result:
 `passed: fixture-desktop.AppImage and fixture-smoke-report.json; leased writes: 3`.
 
 The generated-app launch path was corrected so a validation renderer URL is

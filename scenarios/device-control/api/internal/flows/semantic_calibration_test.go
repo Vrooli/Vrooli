@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func semanticCalibrationFixture() (AgentWorld, *AgentInferenceEvidence, SemanticCalibrationTerminal) {

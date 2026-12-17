@@ -8,8 +8,8 @@ import (
 	"sync"
 	"testing"
 
-	"device-control/strategy"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 type webViewLifecycleRunner struct {
@@ -81,8 +81,10 @@ func (r *webViewLifecycleRunner) count(fragment string) int {
 func TestAttachWebViewMatchesPackageProcessAndAllocatesCDPForward(t *testing.T) {
 	runner := &webViewLifecycleRunner{pids: "4321\n", sockets: "Num RefCount Protocol Flags Type St Inode Path\n0001 2 0 10000 1 01 7 @webview_devtools_remote_4321\n"}
 	adapter := NewWithRunner(runner, "serial-1")
-	adapter.rendererID = func(context.Context, string) (string, error) { return "renderer-1", nil }
-	endpoint, err := adapter.AttachWebView(context.Background(), "com.example.hello")
+	adapter.rendererTarget = func(context.Context, string) (string, string, error) {
+		return "renderer-1", "https://example.test", nil
+	}
+	endpoint, err := exerciseWebViewForward(t, adapter, "com.example.hello")
 	require.NoError(t, err)
 	require.Equal(t, "com.example.hello", endpoint.Package)
 	require.Equal(t, "webview_devtools_remote_4321", endpoint.Socket)
@@ -95,7 +97,7 @@ func TestAttachWebViewMatchesPackageProcessAndAllocatesCDPForward(t *testing.T) 
 func TestAttachWebViewClassifiesPortForwardFailure(t *testing.T) {
 	forwardErr := errors.New("forward timed out with device transport details")
 	runner := &webViewLifecycleRunner{pids: "4321\n", sockets: "Num RefCount Protocol Flags Type St Inode Path\n0001 2 0 10000 1 01 7 @webview_devtools_remote_4321\n", forwardErr: forwardErr}
-	_, err := NewWithRunner(runner, "serial-1").AttachWebView(context.Background(), "com.example.hello")
+	_, err := exerciseWebViewForward(t, NewWithRunner(runner, "serial-1"), "com.example.hello")
 	var failure *strategy.WebViewAttachFailure
 	require.ErrorAs(t, err, &failure)
 	require.Equal(t, strategy.WebViewStageForwardReadback, failure.Stage)
@@ -164,8 +166,10 @@ func TestAttachWebViewMatchesAnyExactPIDFromPackageProcessSet(t *testing.T) {
 		"0001 2 0 10000 1 01 7 @webview_devtools_remote_9876_child\n" +
 		"0001 2 0 10000 1 01 7 @webview_devtools_remote_9876\n"}
 	adapter := NewWithRunner(runner, "serial-1")
-	adapter.rendererID = func(context.Context, string) (string, error) { return "renderer-1", nil }
-	endpoint, err := adapter.AttachWebView(context.Background(), "com.example.hello")
+	adapter.rendererTarget = func(context.Context, string) (string, string, error) {
+		return "renderer-1", "https://example.test", nil
+	}
+	endpoint, err := exerciseWebViewForward(t, adapter, "com.example.hello")
 	require.NoError(t, err)
 	require.Equal(t, "webview_devtools_remote_9876", endpoint.Socket)
 }
@@ -177,15 +181,28 @@ func TestWebViewSocketMatchingRequiresExactPIDSuffix(t *testing.T) {
 	require.ErrorContains(t, err, "matched process 9876")
 }
 
-func TestAttachWebViewRemovesForwardWhenRendererDiscoveryFails(t *testing.T) {
+func TestWebViewRendererFailureLeavesSingleDetachToJournal(t *testing.T) {
 	runner := &webViewLifecycleRunner{pids: "4321\n", sockets: "Num RefCount Protocol Flags Type St Inode Path\n0001 2 0 10000 1 01 7 @webview_devtools_remote_4321\n"}
 	adapter := NewWithRunner(runner, "serial-1")
-	adapter.rendererID = func(context.Context, string) (string, error) {
-		return "", errors.New("synthetic renderer discovery failure")
+	adapter.rendererTarget = func(context.Context, string) (string, string, error) {
+		return "", "", errors.New("synthetic renderer discovery failure")
 	}
-	_, err := adapter.AttachWebView(context.Background(), "com.example.hello")
+	prepared, err := adapter.PrepareWebViewAttach(t.Context(), "com.example.hello")
+	require.NoError(t, err)
+	_, err = adapter.ActivateWebViewAttach(t.Context(), prepared)
 	var failure *strategy.WebViewAttachFailure
 	require.ErrorAs(t, err, &failure)
 	require.Equal(t, strategy.WebViewStageRendererDiscovery, failure.Stage)
+	require.Zero(t, runner.count("forward --remove tcp:"))
+	require.NoError(t, adapter.DetachWebView(t.Context(), prepared))
 	require.Equal(t, 1, runner.count("forward --remove tcp:"))
+}
+
+func exerciseWebViewForward(t *testing.T, controller strategy.WebViewController, pkg string) (strategy.WebViewEndpoint, error) {
+	t.Helper()
+	endpoint, err := controller.PrepareWebViewAttach(t.Context(), pkg)
+	if err != nil {
+		return strategy.WebViewEndpoint{}, err
+	}
+	return controller.ActivateWebViewAttach(t.Context(), endpoint)
 }

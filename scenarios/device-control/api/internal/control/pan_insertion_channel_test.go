@@ -12,12 +12,12 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"device-control/internal/desktophelper"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/targetmodel"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop/desktopv1connect"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 

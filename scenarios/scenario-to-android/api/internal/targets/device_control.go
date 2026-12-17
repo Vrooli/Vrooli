@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/localhttp"
 	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	devicesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/devices"
 	devicesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/devices/devices_v1connect"
@@ -19,37 +19,26 @@ import (
 // Android ramp. Leases and execution remain device-control responsibilities;
 // this client only projects its typed inventory into ramp observations.
 type DeviceControlInventory struct {
-	Resolve func(context.Context) (string, error)
+	BaseURL string
 	Client  *http.Client
 }
 
 func NewDeviceControlInventory() DeviceControlInventory {
-	return DeviceControlInventory{Resolve: func(ctx context.Context) (string, error) {
-		return discovery.ResolveScenarioURLDefault(ctx, "device-control")
-	}, Client: http.DefaultClient}
+	return DeviceControlInventory{BaseURL: localhttp.BaseURL, Client: &http.Client{Transport: localhttp.NewScenarioTransport("device-control", false)}}
 }
 
 func (c DeviceControlInventory) List(ctx context.Context) ([]DeviceObservation, error) {
-	resolve := c.Resolve
-	if resolve == nil {
-		return nil, fmt.Errorf("device-control URL resolver is not configured")
+	if c.BaseURL == "" || c.Client == nil {
+		return nil, fmt.Errorf("device-control connection is not configured")
 	}
-	baseURL, err := resolve(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("resolve device-control URL: %w", err)
-	}
-	httpClient := c.Client
-	if httpClient == nil {
-		httpClient = http.DefaultClient
-	}
-	client := devicesconnect.NewDeviceServiceClient(httpClient, strings.TrimRight(baseURL, "/"))
+	client := devicesconnect.NewDeviceServiceClient(c.Client, strings.TrimRight(c.BaseURL, "/"))
 	response, err := client.ListDevices(ctx, connect.NewRequest(&devicesv1.ListDevicesRequest{}))
 	if err != nil {
 		return nil, fmt.Errorf("list device-control devices: %w", err)
 	}
 	observations := make([]DeviceObservation, 0, len(response.Msg.Devices))
 	for _, device := range response.Msg.Devices {
-		if device == nil {
+		if device == nil || strings.HasPrefix(device.StrategyId, "ios-") {
 			continue
 		}
 		kind := strings.ToLower(strings.TrimSpace(device.Kind))

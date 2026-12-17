@@ -3,8 +3,8 @@ package execution
 import (
 	"time"
 
-	"device-control/internal/evidence"
-	"device-control/internal/sessions"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/evidence"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 )
 
 type Step struct {

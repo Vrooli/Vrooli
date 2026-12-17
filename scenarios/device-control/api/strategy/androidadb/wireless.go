@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func (a *Adapter) WirelessEndpoint() string { return a.endpoint }

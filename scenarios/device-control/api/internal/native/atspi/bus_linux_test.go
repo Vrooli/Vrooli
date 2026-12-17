@@ -5,8 +5,8 @@ package atspi
 import (
 	"bufio"
 	"context"
-	"device-control/internal/testutil"
 	"github.com/godbus/dbus/v5"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/testutil"
 	"net"
 	"os"
 	"os/exec"

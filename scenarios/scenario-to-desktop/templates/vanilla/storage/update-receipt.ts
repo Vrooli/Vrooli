@@ -1,26 +1,24 @@
-import { createHash } from "node:crypto";
+import { artifactRefForStream } from "./artifact-ref";
 import type { TelemetryLevel } from "../telemetry/types";
 import { writeInstalledUpdateReceipt, type InstalledUpdateReceipt, type UpdateRecoveryFileSystem } from "./update-recovery";
 
 interface UpdateReceiptDependencies {
     appID: string;
     installedExecutable: string;
-    readFile(path: string): Promise<Buffer>;
+    openExecutable: (path: string) => AsyncIterable<Uint8Array>;
     recoveryFS: UpdateRecoveryFileSystem;
-    getUpdateReceiptPath(): string;
+    getUpdateReceiptPath: () => string;
     env: NodeJS.ProcessEnv;
     fetch: typeof fetch;
-    recordTelemetry(event: string, details: Record<string, unknown>, level?: TelemetryLevel): Promise<void>;
+    recordTelemetry: (event: string, details: Record<string, unknown>, level?: TelemetryLevel) => Promise<void>;
 }
 
 export function createUpdateReceiptHandlers({
-    appID, installedExecutable, readFile, recoveryFS, getUpdateReceiptPath, env, fetch, recordTelemetry,
+    appID, installedExecutable, openExecutable, recoveryFS, getUpdateReceiptPath, env, fetch, recordTelemetry,
 }: UpdateReceiptDependencies) {
-    async function installedExecutableDigest(): Promise<string | undefined> {
+    async function executableRef(algorithm: "sha256" | "sha512"): Promise<string | undefined> {
         try {
-            const digest = createHash("sha256");
-            digest.update(await readFile(installedExecutable));
-            return `sha256:${digest.digest("hex")}`;
+            return await artifactRefForStream(openExecutable(installedExecutable), algorithm);
         } catch {
             return undefined;
         }
@@ -50,11 +48,11 @@ export function createUpdateReceiptHandlers({
     }
 
     async function reportClientUpdateReceipt(receipt: InstalledUpdateReceipt): Promise<void> {
-        const baseURL = String(env.DEPLOYMENT_MANAGER_URL || "").trim();
-        const releaseID = String(env.DEPLOYMENT_MANAGER_RELEASE_ID || "").trim();
-        const candidateID = String(env.DEPLOYMENT_MANAGER_CANDIDATE_ID || "").trim();
-        const targetID = String(env.DEPLOYMENT_MANAGER_TARGET_ID || "").trim();
-        const receiptToken = String(env.DEPLOYMENT_MANAGER_RECEIPT_TOKEN || "").trim();
+        const baseURL = env.DEPLOYMENT_MANAGER_URL?.trim() ?? "";
+        const releaseID = env.DEPLOYMENT_MANAGER_RELEASE_ID?.trim() ?? "";
+        const candidateID = env.DEPLOYMENT_MANAGER_CANDIDATE_ID?.trim() ?? "";
+        const targetID = env.DEPLOYMENT_MANAGER_TARGET_ID?.trim() ?? "";
+        const receiptToken = env.DEPLOYMENT_MANAGER_RECEIPT_TOKEN?.trim() ?? "";
         const releaseBindingPresent = Boolean(baseURL || releaseID || candidateID || targetID || receiptToken);
         if (!releaseBindingPresent) {
             // Standalone/local updates have no Deployment Manager release to report.
@@ -91,5 +89,9 @@ export function createUpdateReceiptHandlers({
         await recordTelemetry("update_receipt_reported", { release_id: releaseID, target_id: targetID, external_receipt: externalReceipt });
     }
 
-    return { installedExecutableDigest, persistUpdateReceipt };
+    return {
+        installedExecutableDigest: () => executableRef("sha256"),
+        installedExecutableArtifactRef: () => executableRef("sha512"),
+        persistUpdateReceipt,
+    };
 }

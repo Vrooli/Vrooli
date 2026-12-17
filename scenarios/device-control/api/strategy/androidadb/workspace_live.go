@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"device-control/internal/androidvideo"
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidvideo"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 var ErrWorkspaceLiveCaptureUnavailable = errors.New("Android live encoder is unavailable")
@@ -27,6 +27,7 @@ var ErrWorkspaceLiveCaptureUnavailable = errors.New("Android live encoder is una
 type WorkspaceH264Picture struct {
 	AnnexB        []byte
 	Keyframe      bool
+	Heartbeat     bool
 	ReceivedAt    time.Time
 	Width, Height int
 }
@@ -40,38 +41,12 @@ func (a *Adapter) CaptureWorkspaceH264Pictures(ctx context.Context, display Work
 	if publish == nil {
 		return ErrWorkspaceLiveCaptureUnavailable
 	}
-	return assembleWorkspaceH264(func(onNAL func([]byte) error) error {
-		return a.CaptureWorkspaceH264NALs(ctx, display, onNAL)
-	}, func(picture WorkspaceH264Picture) error {
-		picture.Width, picture.Height = display.Width, display.Height
-		return publish(picture)
-	})
-}
-
-func assembleWorkspaceH264(capture func(func([]byte) error) error, publish func(WorkspaceH264Picture) error) error {
-	assembler := androidvideo.NewAccessUnitAssembler(8 << 20)
-	return capture(func(nal []byte) error {
-		unit, err := assembler.Push(nal)
-		if err != nil {
-			return err
-		}
-		if unit == nil {
-			return nil
-		}
-		return publish(WorkspaceH264Picture{AnnexB: unit.AnnexB, Keyframe: unit.Keyframe, ReceivedAt: time.Now().UTC()})
-	})
-}
-
-// CaptureWorkspaceH264NALs exposes bounded device-encoded NAL units to an
-// owning stream session. The caller must enforce display, lock and session
-// authority before publishing; NAL boundaries alone are not video frames.
-func (a *Adapter) CaptureWorkspaceH264NALs(ctx context.Context, display WorkspaceDisplay, publish func([]byte) error) error {
-	if publish == nil {
-		return ErrWorkspaceLiveCaptureUnavailable
-	}
 	width, height := workspaceLiveSize(display)
 	if width < 2 || height < 2 {
 		return ErrWorkspaceLiveCaptureUnavailable
+	}
+	if a.pinnedGuest() != nil && width == display.Width && height == display.Height {
+		return a.captureGuestVideo(ctx, display, publish)
 	}
 	raw, stop, err := a.startWorkspaceRecorder(ctx, "h264", width, height)
 	if err != nil {
@@ -85,33 +60,44 @@ func (a *Adapter) CaptureWorkspaceH264NALs(ctx context.Context, display Workspac
 		}
 		return err
 	}
-	reader := androidvideo.NewAnnexBReader(input, 4<<20)
+	return assembleWorkspaceH264(ctx, input, display, publish)
+}
+
+func assembleWorkspaceH264(ctx context.Context, input io.Reader, display WorkspaceDisplay, publish func(WorkspaceH264Picture) error) error {
+	// The recorder writes each picture whole and is then silent until the
+	// display changes. See NewLiveAnnexBReader for why that ends a picture.
+	reader, release := androidvideo.NewLiveAnnexBReader(input, 4<<20, workspaceH264Quiet)
+	defer release()
+	assembler := androidvideo.NewAccessUnitAssembler(8 << 20)
 	for {
-		unit, err := reader.Next()
+		unit, err := assembler.ReadPicture(reader)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if err != nil {
 			return err
 		}
-		if err := publish(unit); err != nil {
+		if err := publish(WorkspaceH264Picture{AnnexB: unit.AnnexB, Keyframe: unit.Keyframe, ReceivedAt: time.Now().UTC(), Width: display.Width, Height: display.Height}); err != nil {
 			return err
 		}
 	}
 }
 
 const (
-	workspaceLiveBoundary         = "vrooli-android-live"
-	workspaceLiveJPEGMax          = 8 << 20
-	workspaceLiveMaxSide          = 1080
-	workspaceLiveInterval         = 85 * time.Millisecond
+	workspaceLiveBoundary = "vrooli-android-live"
+	workspaceLiveJPEGMax  = 8 << 20
+	workspaceLiveMaxSide  = 1080
+	workspaceLiveInterval = 85 * time.Millisecond
+	// Longer than the gap between two pictures of a changing display at any
+	// supported rate, and short enough that a still screen appears at once.
+	workspaceH264Quiet            = 150 * time.Millisecond
 	workspaceRecorderVendorPrefix = "Init wrapper sys mutex successful. Pid:"
 )
 
 // CaptureWorkspaceLive observes Android's standard non-secure screen mirror.
 // This path leaves device power, settings, and the input lease untouched.
 func (a *Adapter) CaptureWorkspaceLive(ctx context.Context, display WorkspaceDisplay, tv bool, publish func(strategy.Frame)) error {
-	// Older devices can emit a single H.264 access unit and then wait for
+	// Idle displays can emit a single H.264 access unit and then wait for
 	// the screen to change. A byte-stream decoder holds that unit until it
 	// can identify the next one. Use framed pixels on that route so an idle
 	// display or a single update can be painted immediately.
@@ -125,6 +111,12 @@ func (a *Adapter) CaptureWorkspaceLive(ctx context.Context, display WorkspaceDis
 }
 
 func (a *Adapter) useFramedWorkspaceCapture(ctx context.Context) bool {
+	// The private Android 36 guest can stall on its launcher when a new
+	// decoder waits for the next access unit. Its local ADB pipe can carry
+	// framed pixels at full guest resolution without a second video codec.
+	if runner, ok := a.runner.(avdRunner); ok {
+		return runner.pinnedTransport != "" && runnerGuest(runner.Runner) != nil
+	}
 	if (a.serial == "" && a.endpoint == "") || (a.transport != "usb" && a.transport != "wireless") {
 		return false
 	}

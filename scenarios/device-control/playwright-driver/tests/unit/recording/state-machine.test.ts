@@ -1,0 +1,604 @@
+/**
+ * State Machine Tests
+ *
+ * Tests for the recording pipeline state machine.
+ * Verifies transition rules, verification gate, error handling, and observability.
+ */
+
+import {
+  createRecordingStateMachine,
+  recordingReducer,
+  createInitialState,
+  isValidTransition,
+  RECOVERABLE_ERRORS,
+  type RecordingPipelineState,
+  type RecordingTransition,
+  type PipelineVerification,
+} from '../../../src/recording';
+
+function pipelineState(
+  phase: RecordingPipelineState['phase'],
+  overrides: Partial<Omit<RecordingPipelineState, 'phase'>> = {}
+): RecordingPipelineState {
+  return { phase, totalGenerations: 0, ...overrides };
+}
+
+function initializedState(
+  phase: 'initializing' | 'verifying',
+  injectionAttempts: number
+): RecordingPipelineState {
+  return pipelineState(phase, {
+    initialization: { startedAt: 1, contextId: 'ctx', injectionAttempts },
+  });
+}
+
+function capturingState(
+  recording: Partial<NonNullable<RecordingPipelineState['recording']>> = {},
+): RecordingPipelineState {
+  return pipelineState('capturing', {
+    recording: {
+      sessionId: 's1',
+      recordingId: 'r1',
+      startedAt: 'started',
+      generation: 1,
+      actionCount: 5,
+      ...recording,
+    },
+    totalGenerations: 1,
+  });
+}
+
+describe('RecordingStateMachine', () => {
+  describe('createInitialState', () => {
+    it('should create state with uninitialized phase', () => {
+      const state = createInitialState();
+      expect(state.phase).toBe('uninitialized');
+      expect(state.totalGenerations).toBe(0);
+      expect(state.initialization).toBeUndefined();
+      expect(state.verification).toBeUndefined();
+      expect(state.recording).toBeUndefined();
+      expect(state.error).toBeUndefined();
+    });
+  });
+
+  describe('isValidTransition', () => {
+    it('should allow valid transitions', () => {
+      expect(isValidTransition('uninitialized', 'initializing')).toBe(true);
+      expect(isValidTransition('initializing', 'verifying')).toBe(true);
+      expect(isValidTransition('initializing', 'error')).toBe(true);
+      expect(isValidTransition('verifying', 'ready')).toBe(true);
+      expect(isValidTransition('verifying', 'error')).toBe(true);
+      expect(isValidTransition('ready', 'starting')).toBe(true);
+      expect(isValidTransition('starting', 'capturing')).toBe(true);
+      expect(isValidTransition('capturing', 'stopping')).toBe(true);
+      expect(isValidTransition('stopping', 'uninitialized')).toBe(true);
+      expect(isValidTransition('error', 'ready')).toBe(true);
+      expect(isValidTransition('error', 'uninitialized')).toBe(true);
+    });
+
+    it('should reject invalid transitions', () => {
+      expect(isValidTransition('uninitialized', 'capturing')).toBe(false);
+      expect(isValidTransition('ready', 'capturing')).toBe(false); // Must go through 'starting'
+      expect(isValidTransition('capturing', 'ready')).toBe(false); // Must go through 'stopping'
+      expect(isValidTransition('verifying', 'capturing')).toBe(false);
+      expect(isValidTransition('stopping', 'ready')).toBe(false);
+    });
+  });
+
+  describe('recordingReducer', () => {
+    describe('INITIALIZE transition', () => {
+      it('should transition from uninitialized to initializing', () => {
+        const state = createInitialState();
+        const transition: RecordingTransition = { type: 'INITIALIZE', contextId: 'ctx-123' };
+
+        const newState = recordingReducer(state, transition);
+
+        expect(newState.phase).toBe('initializing');
+        expect(newState.initialization).toBeDefined();
+        expect(newState.initialization?.contextId).toBe('ctx-123');
+        expect(newState.initialization?.injectionAttempts).toBe(0);
+      });
+
+      it('should reject INITIALIZE from non-uninitialized phase', () => {
+        const state = pipelineState('ready');
+        const transition: RecordingTransition = { type: 'INITIALIZE', contextId: 'ctx-123' };
+
+        const newState = recordingReducer(state, transition);
+
+        expect(newState).toBe(state); // No change
+      });
+    });
+
+    describe('INJECTION_COMPLETE transition', () => {
+      it('should transition to verifying on success', () => {
+        const state = initializedState('initializing', 0);
+        const transition: RecordingTransition = { type: 'INJECTION_COMPLETE', success: true };
+
+        const newState = recordingReducer(state, transition);
+
+        expect(newState.phase).toBe('verifying');
+        expect(newState.initialization?.injectionAttempts).toBe(1);
+      });
+
+      it('should transition to error on failure', () => {
+        const state = initializedState('initializing', 0);
+        const transition: RecordingTransition = {
+          type: 'INJECTION_COMPLETE',
+          success: false,
+          error: 'Script injection failed',
+        };
+
+        const newState = recordingReducer(state, transition);
+
+        expect(newState.phase).toBe('error');
+        expect(newState.error?.code).toBe('INJECTION_FAILED');
+        expect(newState.error?.message).toBe('Script injection failed');
+        expect(newState.error?.recoverable).toBe(true);
+      });
+    });
+
+    describe('VERIFICATION_COMPLETE transition', () => {
+      const goodVerification: PipelineVerification = {
+        scriptLoaded: true,
+        scriptReady: true,
+        inMainContext: true,
+        handlersCount: 7,
+        bindingActive: true,
+        verifiedAt: new Date().toISOString(),
+        version: '2.2.0',
+      };
+
+      it('should transition to ready on successful verification', () => {
+        const state = initializedState('verifying', 1);
+        const transition: RecordingTransition = {
+          type: 'VERIFICATION_COMPLETE',
+          verification: goodVerification,
+        };
+
+        const newState = recordingReducer(state, transition);
+
+        expect(newState.phase).toBe('ready');
+        expect(newState.verification).toEqual(goodVerification);
+        expect(newState.error).toBeUndefined();
+      });
+
+      const failedVerifications: Array<{
+        name: string;
+        changes: Partial<PipelineVerification>;
+        errorCode: string;
+        recoverable?: boolean;
+      }> = [
+        {
+          name: 'script not loaded',
+          changes: { scriptLoaded: false },
+          errorCode: 'SCRIPT_NOT_LOADED',
+        },
+        {
+          name: 'wrong context',
+          changes: { inMainContext: false },
+          errorCode: 'WRONG_CONTEXT',
+          recoverable: false,
+        },
+        { name: 'no handlers', changes: { handlersCount: 0 }, errorCode: 'NO_HANDLERS' },
+        {
+          name: 'browser binding inactive',
+          changes: { bindingActive: false },
+          errorCode: 'BINDING_MISSING',
+          recoverable: true,
+        },
+      ];
+
+      it.each(failedVerifications)('should reject $name', ({ changes, errorCode, recoverable }) => {
+        const newState = recordingReducer(pipelineState('verifying'), {
+          type: 'VERIFICATION_COMPLETE',
+          verification: { ...goodVerification, ...changes },
+        });
+
+        expect(newState.phase).toBe('error');
+        expect(newState.error?.code).toBe(errorCode);
+        if (recoverable !== undefined) {
+          expect(newState.error?.recoverable).toBe(recoverable);
+        }
+      });
+
+      it('should allow a fresh verification from a recoverable error', () => {
+        const state: RecordingPipelineState = {
+          phase: 'error',
+          verification: { ...goodVerification, bindingActive: false },
+          error: {
+            code: 'BINDING_MISSING',
+            message: 'Pipeline verification failed: browser binding not active',
+            recoverable: true,
+            occurredAt: new Date().toISOString(),
+            previousPhase: 'verifying',
+          },
+          totalGenerations: 0,
+        };
+
+        const newState = recordingReducer(state, {
+          type: 'VERIFICATION_COMPLETE',
+          verification: goodVerification,
+        });
+
+        expect(newState.phase).toBe('ready');
+        expect(newState.error).toBeUndefined();
+        expect(newState.verification?.bindingActive).toBe(true);
+      });
+    });
+
+    describe('START_RECORDING transition', () => {
+      it('should transition from ready to starting', () => {
+        const state: RecordingPipelineState = {
+          phase: 'ready',
+          verification: {
+            scriptLoaded: true,
+            scriptReady: true,
+            inMainContext: true,
+            handlersCount: 7,
+            bindingActive: true,
+            verifiedAt: new Date().toISOString(),
+            version: '2.2.0',
+          },
+          totalGenerations: 0,
+        };
+        const transition: RecordingTransition = {
+          type: 'START_RECORDING',
+          sessionId: 'session-123',
+          recordingId: 'recording-456',
+        };
+
+        const newState = recordingReducer(state, transition);
+
+        expect(newState.phase).toBe('starting');
+        expect(newState.recording?.sessionId).toBe('session-123');
+        expect(newState.recording?.recordingId).toBe('recording-456');
+        expect(newState.recording?.generation).toBe(1);
+        expect(newState.recording?.actionCount).toBe(0);
+        expect(newState.totalGenerations).toBe(1);
+      });
+
+      it('should increment generation on each recording start', () => {
+        let state: RecordingPipelineState = {
+          phase: 'ready',
+          totalGenerations: 5,
+        };
+
+        state = recordingReducer(state, {
+          type: 'START_RECORDING',
+          sessionId: 's1',
+          recordingId: 'r1',
+        });
+
+        expect(state.recording?.generation).toBe(6);
+        expect(state.totalGenerations).toBe(6);
+      });
+
+      it('should reject START_RECORDING from non-ready phase (verification gate)', () => {
+        const state: RecordingPipelineState = {
+          phase: 'verifying',
+          totalGenerations: 0,
+        };
+        const transition: RecordingTransition = {
+          type: 'START_RECORDING',
+          sessionId: 'session-123',
+          recordingId: 'recording-456',
+        };
+
+        const newState = recordingReducer(state, transition);
+
+        expect(newState).toBe(state); // No change - verification gate enforced
+      });
+    });
+
+    describe('RECORDING_STARTED transition', () => {
+      it('should transition from starting to capturing', () => {
+        const state: RecordingPipelineState = {
+          phase: 'starting',
+          recording: {
+            sessionId: 's1',
+            recordingId: 'r1',
+            startedAt: '',
+            generation: 1,
+            actionCount: 0,
+          },
+          totalGenerations: 1,
+        };
+        const startedAt = new Date().toISOString();
+        const transition: RecordingTransition = { type: 'RECORDING_STARTED', startedAt };
+
+        const newState = recordingReducer(state, transition);
+
+        expect(newState.phase).toBe('capturing');
+        expect(newState.recording?.startedAt).toBe(startedAt);
+      });
+    });
+
+    describe('ACTION_CAPTURED transition', () => {
+      it('should increment action count', () => {
+        const state = capturingState();
+        const transition: RecordingTransition = { type: 'ACTION_CAPTURED', actionType: 'click' };
+
+        const newState = recordingReducer(state, transition);
+
+        expect(newState.recording?.actionCount).toBe(6);
+      });
+
+      it('should return a changed state without mutating the previous state', () => {
+        const state = capturingState();
+
+        const newState = recordingReducer(state, {
+          type: 'ACTION_CAPTURED',
+          actionType: 'click',
+        });
+
+        expect(newState).not.toBe(state);
+        expect(newState.recording).not.toBe(state.recording);
+        expect(newState.recording?.actionCount).toBe(6);
+        expect(state.recording?.actionCount).toBe(5);
+      });
+
+      it('should not change state if not capturing', () => {
+        const state = pipelineState('ready');
+        const transition: RecordingTransition = { type: 'ACTION_CAPTURED', actionType: 'click' };
+
+        const newState = recordingReducer(state, transition);
+
+        expect(newState).toBe(state);
+      });
+    });
+
+    describe('STOP_RECORDING transition', () => {
+      it('should transition from capturing to stopping', () => {
+        const state = capturingState({ actionCount: 10 });
+        const transition: RecordingTransition = { type: 'STOP_RECORDING' };
+
+        const newState = recordingReducer(state, transition);
+
+        expect(newState.phase).toBe('stopping');
+      });
+    });
+
+    describe('RECORDING_STOPPED transition', () => {
+      it('should transition from stopping to uninitialized', () => {
+        const state: RecordingPipelineState = {
+          phase: 'stopping',
+          recording: {
+            sessionId: 's1',
+            recordingId: 'r1',
+            startedAt: new Date().toISOString(),
+            generation: 1,
+            actionCount: 10,
+          },
+          totalGenerations: 1,
+        };
+        const transition: RecordingTransition = { type: 'RECORDING_STOPPED', actionCount: 15 };
+
+        const newState = recordingReducer(state, transition);
+
+        expect(newState.phase).toBe('uninitialized');
+        expect(newState.verification).toBeUndefined();
+        expect(newState.recording?.actionCount).toBe(15); // Updated final count
+      });
+    });
+
+    describe('ERROR transition', () => {
+      it('should transition to error from any phase', () => {
+        const state = capturingState();
+        const transition: RecordingTransition = {
+          type: 'ERROR',
+          code: 'PAGE_CLOSED',
+          message: 'Page was closed',
+        };
+
+        const newState = recordingReducer(state, transition);
+
+        expect(newState.phase).toBe('error');
+        expect(newState.error?.code).toBe('PAGE_CLOSED');
+        expect(newState.error?.previousPhase).toBe('capturing');
+        expect(newState.error?.recoverable).toBe(false); // PAGE_CLOSED is not recoverable
+      });
+
+      it('should mark recoverable errors correctly', () => {
+        const state = pipelineState('capturing', { totalGenerations: 1 });
+        const transition: RecordingTransition = {
+          type: 'ERROR',
+          code: 'SCRIPT_NOT_READY',
+          message: 'Script not ready',
+        };
+
+        const newState = recordingReducer(state, transition);
+
+        expect(newState.error?.recoverable).toBe(true);
+      });
+    });
+
+    describe('RECOVER transition', () => {
+      it('should transition from error to ready if recoverable', () => {
+        const state: RecordingPipelineState = {
+          phase: 'error',
+          error: {
+            code: 'SCRIPT_NOT_READY',
+            message: 'Script not ready',
+            recoverable: true,
+            occurredAt: new Date().toISOString(),
+            previousPhase: 'verifying',
+          },
+          totalGenerations: 0,
+        };
+        const transition: RecordingTransition = { type: 'RECOVER' };
+
+        const newState = recordingReducer(state, transition);
+
+        expect(newState.phase).toBe('ready');
+        expect(newState.error).toBeUndefined();
+      });
+
+      it('should not recover if not recoverable', () => {
+        const state: RecordingPipelineState = {
+          phase: 'error',
+          error: {
+            code: 'WRONG_CONTEXT',
+            message: 'Wrong context',
+            recoverable: false,
+            occurredAt: new Date().toISOString(),
+            previousPhase: 'verifying',
+          },
+          totalGenerations: 0,
+        };
+        const transition: RecordingTransition = { type: 'RECOVER' };
+
+        const newState = recordingReducer(state, transition);
+
+        expect(newState).toBe(state); // No change
+      });
+    });
+
+    describe('RESET transition', () => {
+      it('resets the installation and preserves the generation counter', () => {
+        const state: RecordingPipelineState = {
+          phase: 'error',
+          error: {
+            code: 'WRONG_CONTEXT',
+            message: 'Wrong context',
+            recoverable: false,
+            occurredAt: new Date().toISOString(),
+            previousPhase: 'verifying',
+          },
+          initialization: { startedAt: Date.now(), contextId: 'ctx', injectionAttempts: 3 },
+          totalGenerations: 10,
+        };
+        const transition: RecordingTransition = { type: 'RESET' };
+
+        const newState = recordingReducer(state, transition);
+
+        expect(newState.phase).toBe('uninitialized');
+        expect(newState.totalGenerations).toBe(10);
+        expect(newState.error).toBeUndefined();
+        expect(newState.initialization).toBeUndefined();
+      });
+    });
+
+  });
+
+  describe('createRecordingStateMachine', () => {
+    let machine: ReturnType<typeof createRecordingStateMachine>;
+
+    beforeEach(() => {
+      machine = createRecordingStateMachine();
+    });
+
+    it('should start in uninitialized state', () => {
+      expect(machine.getState().phase).toBe('uninitialized');
+      expect(machine.getPhase()).toBe('uninitialized');
+    });
+
+    it('should dispatch transitions and return new state', () => {
+      const newState = machine.dispatch({ type: 'INITIALIZE', contextId: 'ctx' });
+
+      expect(newState.phase).toBe('initializing');
+      expect(machine.getState().phase).toBe('initializing');
+    });
+
+    it('should notify subscribers on state change', () => {
+      const listener = jest.fn();
+      machine.subscribe(listener);
+
+      machine.dispatch({ type: 'INITIALIZE', contextId: 'ctx' });
+
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener).toHaveBeenCalledWith(
+        expect.objectContaining({ phase: 'initializing' }),
+        { type: 'INITIALIZE', contextId: 'ctx' },
+        expect.objectContaining({ phase: 'uninitialized' })
+      );
+    });
+
+    it('should not notify on invalid transition', () => {
+      const listener = jest.fn();
+      machine.subscribe(listener);
+
+      // Try invalid transition from uninitialized
+      machine.dispatch({ type: 'START_RECORDING', sessionId: 's', recordingId: 'r' });
+
+      expect(listener).not.toHaveBeenCalled();
+    });
+
+    it('should allow unsubscribe', () => {
+      const listener = jest.fn();
+      const unsubscribe = machine.subscribe(listener);
+
+      machine.dispatch({ type: 'INITIALIZE', contextId: 'ctx' });
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      unsubscribe();
+
+      machine.dispatch({ type: 'INJECTION_COMPLETE', success: true });
+      expect(listener).toHaveBeenCalledTimes(1); // Not called again
+    });
+
+    it('should provide convenience methods', () => {
+      expect(machine.isRecording()).toBe(false);
+      expect(machine.isReady()).toBe(false);
+      expect(machine.isError()).toBe(false);
+      expect(machine.getRecordingId()).toBeUndefined();
+      expect(machine.getGeneration()).toBe(0);
+
+      // Go through full lifecycle
+      machine.dispatch({ type: 'INITIALIZE', contextId: 'ctx' });
+      machine.dispatch({ type: 'INJECTION_COMPLETE', success: true });
+      machine.dispatch({
+        type: 'VERIFICATION_COMPLETE',
+        verification: {
+          scriptLoaded: true,
+          scriptReady: true,
+          inMainContext: true,
+          handlersCount: 7,
+          bindingActive: true,
+          verifiedAt: new Date().toISOString(),
+          version: '2.2.0',
+        },
+      });
+
+      expect(machine.isReady()).toBe(true);
+
+      machine.dispatch({
+        type: 'START_RECORDING',
+        sessionId: 's1',
+        recordingId: 'r1',
+      });
+      machine.dispatch({ type: 'RECORDING_STARTED', startedAt: new Date().toISOString() });
+
+      expect(machine.isRecording()).toBe(true);
+      expect(machine.getRecordingId()).toBe('r1');
+      expect(machine.getGeneration()).toBe(1);
+    });
+
+    it('should handle listener errors gracefully', () => {
+      const errorListener = jest.fn(() => {
+        throw new Error('Listener error');
+      });
+      const goodListener = jest.fn();
+
+      machine.subscribe(errorListener);
+      machine.subscribe(goodListener);
+
+      // Should not throw and should call second listener
+      expect(() => {
+        machine.dispatch({ type: 'INITIALIZE', contextId: 'ctx' });
+      }).not.toThrow();
+
+      expect(goodListener).toHaveBeenCalled();
+    });
+  });
+
+  describe('RECOVERABLE_ERRORS', () => {
+    it('should include the right error codes', () => {
+      expect(RECOVERABLE_ERRORS).toContain('SCRIPT_NOT_READY');
+      expect(RECOVERABLE_ERRORS).toContain('BINDING_MISSING');
+      expect(RECOVERABLE_ERRORS).toContain('VERIFICATION_TIMEOUT');
+
+      expect(RECOVERABLE_ERRORS).not.toContain('WRONG_CONTEXT');
+      expect(RECOVERABLE_ERRORS).not.toContain('PAGE_CLOSED');
+    });
+  });
+});

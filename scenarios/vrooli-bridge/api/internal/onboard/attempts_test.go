@@ -132,7 +132,7 @@ func TestMachineEnrollmentCreatesAttemptBeforeSSHAndCompletesIt(t *testing.T) {
 	clk := scheduletest.New(time.Date(2026, 7, 17, 12, 0, 0, 0, time.UTC))
 	repo := onboard.NewSQLiteRepository(d, clk)
 	driver := &onboardmocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)}
-	svc := onboard.NewService(repo, driver, &onboardmocks.FakeCodeIssuer{Code: testCode}, &onboardmocks.FakeOnlineConfirmer{Online: true}, clk, onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}))
+	svc := onboard.NewService(repo, driver, &onboardmocks.FakeCodeIssuer{Code: testCode}, &onboardmocks.FakeOnlineConfirmer{Online: true}, clk, onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}), onboard.WithRevisionResolver(&fakeRevResolver{}))
 	decision, err := svc.StartMachineEnrollment(ctx, "machine-1", validInput())
 	require.NoError(t, err)
 	require.NotEmpty(t, decision.Attempt.ID)
@@ -176,7 +176,7 @@ func TestResumeInterruptedRepairsMachineAttemptAfterSeededPersistenceFailure(t *
 		WHEN NEW.state = 'interrupted'
 		BEGIN SELECT RAISE(ABORT, 'seeded attempt persistence failure'); END`)
 	require.NoError(t, err)
-	svc := onboard.NewService(repo, &onboardmocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)}, &onboardmocks.FakeCodeIssuer{Code: testCode}, &onboardmocks.FakeOnlineConfirmer{Online: true}, clk, onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}))
+	svc := onboard.NewService(repo, &onboardmocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)}, &onboardmocks.FakeCodeIssuer{Code: testCode}, &onboardmocks.FakeOnlineConfirmer{Online: true}, clk, onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}), onboard.WithRevisionResolver(&fakeRevResolver{}))
 
 	count, err := svc.ResumeInterrupted(ctx)
 	require.Equal(t, 1, count)
@@ -214,7 +214,7 @@ func TestRetryMachineEnrollmentCreatesLinkedFreshAttempt(t *testing.T) {
 	require.NoError(t, apiDB.EnsureSchemas(ctx, d, apiDB.SchemaProviderFunc(onboard.Schema)))
 	clk := scheduletest.New(time.Date(2026, 7, 17, 12, 0, 0, 0, time.UTC))
 	repo := onboard.NewSQLiteRepository(d, clk)
-	svc := onboard.NewService(repo, &onboardmocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)}, &onboardmocks.FakeCodeIssuer{Code: testCode}, &onboardmocks.FakeOnlineConfirmer{Online: true}, clk, onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}))
+	svc := onboard.NewService(repo, &onboardmocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)}, &onboardmocks.FakeCodeIssuer{Code: testCode}, &onboardmocks.FakeOnlineConfirmer{Online: true}, clk, onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}), onboard.WithRevisionResolver(&fakeRevResolver{}))
 	first, err := svc.StartMachineEnrollment(ctx, "machine-1", validInput())
 	require.NoError(t, err)
 	_ = waitTerminal(t, svc, first.Decision.OpID)
@@ -245,7 +245,7 @@ func TestRetryMachineEnrollmentRejectsNonTerminalOrForeignAttempt(t *testing.T) 
 	require.NoError(t, err)
 	pending, err = store.CreateAttempt(ctx, pending)
 	require.NoError(t, err)
-	svc := onboard.NewService(repo, &onboardmocks.FakeSSHDriver{}, &onboardmocks.FakeCodeIssuer{}, &onboardmocks.FakeOnlineConfirmer{}, clk)
+	svc := onboard.NewService(repo, &onboardmocks.FakeSSHDriver{}, &onboardmocks.FakeCodeIssuer{}, &onboardmocks.FakeOnlineConfirmer{}, clk, onboard.WithRevisionResolver(&fakeRevResolver{}))
 	_, err = svc.RetryMachineEnrollment(ctx, "machine-1", pending.ID, validInput())
 	require.ErrorContains(t, err, "must be terminal")
 	_, err = svc.RetryMachineEnrollment(ctx, "machine-2", pending.ID, validInput())
@@ -265,7 +265,7 @@ func TestPairedThenBootstrapFailureKeepsCorrelatedMachineLineage(t *testing.T) {
 		&onboardmocks.FakeSSHDriver{RunBootstrapExit: 1, RunBootstrapDiagnostics: "service install failed"},
 		&onboardmocks.FakeCodeIssuer{Code: testCode}, &onboardmocks.FakeOnlineConfirmer{Online: false}, clk,
 		onboard.WithEnrollmentResolver(onboard.EnrollmentResolverFunc(func(context.Context, string) (string, bool, error) { return testNodeID, true, nil })),
-		onboard.WithMachineLinker(linker))
+		onboard.WithMachineLinker(linker), onboard.WithRevisionResolver(&fakeRevResolver{}))
 	decision, err := svc.StartMachineEnrollment(ctx, "machine-1", validInput())
 	require.NoError(t, err)
 	op := waitTerminal(t, svc, decision.Decision.OpID)

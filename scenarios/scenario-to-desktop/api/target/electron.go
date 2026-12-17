@@ -126,7 +126,7 @@ func validateOfflineLoopbackUpstreams(upstreams []OfflineLoopbackUpstream) error
 }
 
 // BuildElectronLaunchArguments creates the narrow Chromium/Electron launch
-// seam required by BAS. It deliberately uses a dedicated profile and numeric
+// seam required by Device Control. It deliberately uses a dedicated profile and numeric
 // loopback binding. Validation identity travels in the environment rather
 // than argv so it cannot be mistaken for an application argument or exposed
 // in process listings as a bearer token.
@@ -166,16 +166,9 @@ func BuildElectronLaunchArguments(opts ElectronLaunchOptions) ([]string, map[str
 		"--remote-debugging-port=" + strconv.Itoa(opts.CDPPort),
 		"--user-data-dir=" + opts.UserDataDir,
 	}
-	// AppImages launched with APPIMAGE_EXTRACT_AND_RUN cannot retain the
-	// packaged chrome-sandbox setuid bit in the temporary extraction tree.
-	// The validation target is already constrained to a managed display,
-	// numeric loopback CDP, and an isolated profile, so Linux must explicitly
-	// select Chromium's supported unsandboxed mode for this launch seam.
-	if runtime.GOOS == "linux" {
-		args = append(args, "--no-sandbox")
-		if opts.ForceX11 {
-			args = append(args, "--ozone-platform=x11")
-		}
+	// Run through the artifact's sandbox policy, including on the test display.
+	if runtime.GOOS == "linux" && opts.ForceX11 {
+		args = append(args, "--ozone-platform=x11")
 	}
 	if len(opts.TrustedCertificateSPKI) > 0 {
 		pins := make([]string, 0, len(opts.TrustedCertificateSPKI))
@@ -196,7 +189,7 @@ func BuildElectronLaunchArguments(opts ElectronLaunchOptions) ([]string, map[str
 	return args, env, nil
 }
 
-// ValidateAppTarget rejects a target unless BAS can attach through an
+// ValidateAppTarget rejects a target unless Device Control can attach through an
 // authenticated loopback-owned CDP transport. Hostname aliases are rejected:
 // the target must prove a numeric loopback address rather than relying on DNS
 // resolution that could change between validation and attachment.

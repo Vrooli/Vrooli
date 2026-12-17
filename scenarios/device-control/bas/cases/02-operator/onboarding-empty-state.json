@@ -1,15 +1,14 @@
 {
   "metadata": {
     "name": "device-control-onboarding-empty-state",
-    "description": "With the phone physically detached, an owner can reach the guided Android onboarding ladder from the zero-device dashboard state.",
+    "description": "On a host with an empty authorized inventory, review managed browser setup without creating a browser.",
     "requirement": "DVC-P1-008",
     "version": "1",
     "labels": {
       "reset": "none",
-      "surface": "onboarding",
+      "surface": "Devices",
       "requires_confirmation": "true",
-      "routed_isolation": "true",
-      "requirements_json": "[\"DVC-P1-008\"]"
+      "routed_isolation": "true"
     },
     "execution_mode": "EXECUTION_MODE_MUTATING"
   },
@@ -17,20 +16,100 @@
   "project_id": "device-control",
   "name": "device-control-onboarding-empty-state",
   "folder_path": "/bas/cases/02-operator",
-  "description": "The owner can reach onboarding without a device row, then read the first actionable rung.",
+  "description": "On a host with an empty authorized inventory, review managed browser setup without creating a browser.",
   "version": 1,
   "flow_definition": {
-    "settings": { "viewport_width": 1440, "viewport_height": 900 },
+    "settings": {
+      "viewport_width": 390,
+      "viewport_height": 844
+    },
     "nodes": [
-      { "id": "open-dashboard", "action": { "type": "ACTION_TYPE_NAVIGATE", "navigate": { "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO", "scenario": "@scenario/self", "scenario_path": "/", "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE", "timeout_ms": 30000 }, "metadata": { "label": "Open Device Control" } } },
-      { "id": "wait-empty-onboarding", "action": { "type": "ACTION_TYPE_WAIT", "wait": { "selector": "@selector/pages.dashboardEmptyReprobe", "state": "WAIT_STATE_VISIBLE", "timeout_ms": 20000 }, "metadata": { "label": "Zero-device onboarding control renders" } } },
-      { "id": "open-onboarding", "action": { "type": "ACTION_TYPE_CLICK", "click": { "selector": "@selector/pages.dashboardEmptyReprobe" }, "metadata": { "label": "Open Android onboarding" } } },
-      { "id": "wait-report", "action": { "type": "ACTION_TYPE_WAIT", "wait": { "selector": "@selector/pages.onboardingReport", "state": "WAIT_STATE_VISIBLE", "timeout_ms": 30000 }, "metadata": { "label": "Onboarding report renders" } } }
+      {
+        "id": "open-route",
+        "action": {
+          "type": "ACTION_TYPE_NAVIGATE",
+          "navigate": {
+            "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+            "scenario": "@scenario/self",
+            "scenario_path": "/",
+            "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+            "timeout_ms": 30000
+          },
+          "metadata": {
+            "label": "Open Devices"
+          }
+        }
+      },
+      {
+        "id": "wait-welcome",
+        "action": {
+          "type": "ACTION_TYPE_WAIT",
+          "wait": {
+            "selector": "@selector/pages.welcome",
+            "state": "WAIT_STATE_VISIBLE",
+            "timeout_ms": 25000
+          },
+          "metadata": {
+            "label": "Show first connection options"
+          }
+        }
+      },
+      {
+        "id": "click-connect",
+        "action": {
+          "type": "ACTION_TYPE_CLICK",
+          "click": {
+            "selector": "@selector/pages.connect"
+          },
+          "metadata": {
+            "label": "Choose a connection"
+          }
+        }
+      },
+      {
+        "id": "click-choosebrowser",
+        "action": {
+          "type": "ACTION_TYPE_CLICK",
+          "click": {
+            "selector": "@selector/pages.chooseBrowser"
+          },
+          "metadata": {
+            "label": "Review a managed browser"
+          }
+        }
+      },
+      {
+        "id": "wait-openbrowser",
+        "action": {
+          "type": "ACTION_TYPE_WAIT",
+          "wait": {
+            "selector": "@selector/pages.openBrowser",
+            "state": "WAIT_STATE_VISIBLE",
+            "timeout_ms": 25000
+          },
+          "metadata": {
+            "label": "Offer an explicit browser launch"
+          }
+        }
+      }
     ],
     "edges": [
-      { "source": "open-dashboard", "target": "wait-empty-onboarding" },
-      { "source": "wait-empty-onboarding", "target": "open-onboarding" },
-      { "source": "open-onboarding", "target": "wait-report" }
+      {
+        "source": "open-route",
+        "target": "wait-welcome"
+      },
+      {
+        "source": "wait-welcome",
+        "target": "click-connect"
+      },
+      {
+        "source": "click-connect",
+        "target": "click-choosebrowser"
+      },
+      {
+        "source": "click-choosebrowser",
+        "target": "wait-openbrowser"
+      }
     ]
   }
 }

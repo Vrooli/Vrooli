@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	nodestate "github.com/vrooli/platform-go/nodestate"
 )
 
 func TestLoad_DefaultsAndStateDir(t *testing.T) {
@@ -17,8 +18,8 @@ func TestLoad_DefaultsAndStateDir(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Equal(t, dir, cfg.StateDir)
-	require.Equal(t, filepath.Join(dir, credentialFileName), cfg.CredentialPath)
-	require.Equal(t, filepath.Join(dir, controlPlaneKeyFileName), cfg.ControlPlaneKeyPath)
+	require.Equal(t, nodestate.CredentialPath(dir), cfg.CredentialPath)
+	require.Equal(t, nodestate.ControlPlaneKeyPath(dir), cfg.ControlPlaneKeyPath)
 	require.Equal(t, defaultHeartbeatInterval, cfg.HeartbeatInterval)
 	require.False(t, cfg.Paired(), "no URL/node id yet")
 	require.Empty(t, cfg.Capabilities)
@@ -75,7 +76,7 @@ func TestLoad_EnvFallback(t *testing.T) {
 
 func TestLoad_RestoresPairedIdentityFromPersistentStateDirectory(t *testing.T) {
 	dir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(dir, nodeIDFileName), []byte("node-minimouse"), 0o600))
+	require.NoError(t, os.WriteFile(nodestate.NodeIDPath(dir), []byte("node-minimouse"), 0o600))
 	cfg, err := Load([]string{"--control-plane-url", "https://cp.example", "--state-dir", dir})
 	require.NoError(t, err)
 	require.Equal(t, "node-minimouse", cfg.NodeID, "restart must recover the identity paired in the same state directory")

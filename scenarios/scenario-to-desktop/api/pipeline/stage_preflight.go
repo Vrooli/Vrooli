@@ -275,6 +275,10 @@ func (s *PreflightStage) runPreflight(input *StageInput, result *StageResult) (*
 // fingerprint errors, and critical check failures.
 // Returns true if the stage should exit early (failure).
 func (s *PreflightStage) validateResponse(response *preflight.Response, result *StageResult) bool {
+	if response == nil {
+		failStage(result, s.timeProvider, errors.ErrPreflightValidationFailed(fmt.Errorf("missing runtime response"), nil))
+		return true
+	}
 	// Check validation result
 	if response.Status == "error" || response.Status == "failed" {
 		failStage(result, s.timeProvider, errors.ErrPreflightValidationFailed(
@@ -300,7 +304,31 @@ func (s *PreflightStage) validateResponse(response *preflight.Response, result *
 		return true
 	}
 
-	return s.validateCriticalChecks(response, result)
+	if s.validateCriticalChecks(response, result) {
+		return true
+	}
+	// This stage requested a running bundle. A successful diagnostics request
+	// alone cannot authorize a build when a required service missed readiness.
+	if response.Ready == nil || !response.Ready.Ready {
+		var unavailable []string
+		if response.Ready != nil {
+			for id, service := range response.Ready.Details {
+				if !service.Ready && !service.Skipped {
+					unavailable = append(unavailable, id)
+				}
+			}
+		}
+		sort.Strings(unavailable)
+		err := "required bundle services did not reach readiness"
+		if len(unavailable) != 0 {
+			err += ": " + strings.Join(unavailable, ", ")
+		}
+		failStage(result, s.timeProvider, errors.ErrPreflightValidationFailed(fmt.Errorf("%s", err), response.Errors).
+			WithRecovery(errors.RecoveryFixInput, "Review runtime readiness and service log tails in the preflight result before rebuilding."))
+		result.Details = response
+		return true
+	}
+	return false
 }
 
 // validateFingerprints checks for service fingerprint errors (missing binaries, etc.).

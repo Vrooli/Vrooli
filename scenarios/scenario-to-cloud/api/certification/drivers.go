@@ -44,7 +44,7 @@ type DriverResult struct {
 	TargetReceiptProof    *TargetReceiptProof
 	TestGenieProof        *TestGenieAssertionProof
 	BridgeOwnerProof      *BridgeAssertionOwnerProof
-	BASOwnerProof         *BASAssertionOwnerProof
+	BrowserOwnerProof     *BrowserAssertionOwnerProof
 	ownerEvidenceVerified bool
 }
 
@@ -110,8 +110,8 @@ func laneEvidenceOwner(lane Lane) (string, string) {
 		return "scenario-to-cloud QEMU lane", "QEMU target owner receipt plus case-specific assertion artifact"
 	case LaneRealVPS:
 		return "scenario-to-cloud VPS lane", "Bridge target owner receipt plus case-specific assertion artifact"
-	case LaneBASUI:
-		return "Browser Automation Studio", "BAS owner receipt plus case-specific assertion artifact"
+	case LaneBrowserUI:
+		return "Device Control", "Device Control owner receipt plus case-specific assertion artifact"
 	case LaneIndependentReview:
 		return "independent reviewer", "signed reviewer receipt plus case-specific artifact"
 	case LaneSoak:
@@ -129,8 +129,8 @@ func laneOwnerReceiptScheme(lane Lane) string {
 		return "bridge-run"
 	case LaneQEMU, LaneRealVPS:
 		return "target-receipt"
-	case LaneBASUI:
-		return "bas-execution"
+	case LaneBrowserUI:
+		return "device-control-execution"
 	case LaneIndependentReview:
 		return "reviewer-attestation"
 	case LaneSoak:
@@ -142,7 +142,7 @@ func laneOwnerReceiptScheme(lane Lane) string {
 
 func laneOwnerProofSupported(lane Lane) bool {
 	switch lane {
-	case LanePackage, LaneAPI, LaneWorkflow, LaneRelay, LaneQEMU, LaneRealVPS, LaneBASUI:
+	case LanePackage, LaneAPI, LaneWorkflow, LaneRelay, LaneQEMU, LaneRealVPS, LaneBrowserUI:
 		return true
 	default:
 		return false
@@ -161,7 +161,7 @@ func validateOwnerReceiptScheme(lane Lane, ref string) error {
 // ReceiptFromDriverResult binds a typed owner result to exactly one matrix
 // cell. It intentionally requires the expected assertion text and leaves
 // external identity/evidence validation to Receipt.Validate and the owners of
-// Test Genie, Bridge, BAS, QEMU, VPS, and soak receipts.
+// Test Genie, Bridge, Device Control, QEMU, VPS, and soak receipts.
 func ReceiptFromDriverResult(m *Matrix, result DriverResult) (Receipt, error) {
 	caseRow, driverRef, err := validateDriverResult(m, result)
 	if err != nil {
@@ -216,9 +216,9 @@ func receiptFromDriverResult(caseRow Case, driverRef string, result DriverResult
 		Assertions:           []string{caseRow.Assertion}, ObservedAt: result.ObservedAt,
 		Limitations:        append([]string(nil), result.Limitations...),
 		TargetReceiptProof: result.TargetReceiptProof, TestGenieAssertionProof: result.TestGenieProof,
-		BridgeAssertionOwnerProof: result.BridgeOwnerProof,
-		BASAssertionOwnerProof:    result.BASOwnerProof,
-		ownerEvidenceVerified:     result.ownerEvidenceVerified,
+		BridgeAssertionOwnerProof:  result.BridgeOwnerProof,
+		BrowserAssertionOwnerProof: result.BrowserOwnerProof,
+		ownerEvidenceVerified:      result.ownerEvidenceVerified,
 	}
 }
 
@@ -238,7 +238,7 @@ func validatePassedDriverResult(result DriverResult, driverRef string) error {
 	if err := validateOptionalBridgeProof(result); err != nil {
 		return err
 	}
-	return validateOptionalBASProof(result)
+	return validateOptionalBrowserProof(result)
 }
 
 func validateOptionalBridgeProof(result DriverResult) error {
@@ -251,12 +251,12 @@ func validateOptionalBridgeProof(result DriverResult) error {
 	return nil
 }
 
-func validateOptionalBASProof(result DriverResult) error {
-	if result.Cell.Lane == LaneBASUI {
-		return validateBASAssertionOwnerProof(result.BASOwnerProof, result.Target, result.TestGenieProof)
+func validateOptionalBrowserProof(result DriverResult) error {
+	if result.Cell.Lane == LaneBrowserUI {
+		return validateBrowserAssertionOwnerProof(result.BrowserOwnerProof, result.Target, result.TestGenieProof)
 	}
-	if result.BASOwnerProof != nil {
-		return fmt.Errorf("BAS owner proof is only valid for bas_ui lane cells")
+	if result.BrowserOwnerProof != nil {
+		return fmt.Errorf("Device Control owner proof is only valid for browser_ui lane cells")
 	}
 	return nil
 }
@@ -266,8 +266,8 @@ func passedDriverArtifactRefs(result DriverResult) []string {
 	if result.BridgeOwnerProof != nil {
 		refs = append(refs, result.BridgeOwnerProof.ArtifactRef)
 	}
-	if result.BASOwnerProof != nil {
-		refs = append(refs, result.BASOwnerProof.ArtifactRef)
+	if result.BrowserOwnerProof != nil {
+		refs = append(refs, result.BrowserOwnerProof.ArtifactRef)
 	}
 	return refs
 }

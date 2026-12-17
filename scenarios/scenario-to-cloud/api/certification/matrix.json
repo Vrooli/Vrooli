@@ -14,7 +14,7 @@
     "relay",
     "qemu",
     "real_vps",
-    "bas_ui",
+    "browser_ui",
     "independent_review",
     "soak"
   ],
@@ -2038,10 +2038,10 @@
       "primary_phase": 19,
       "required": true,
       "lanes": [
-        "bas_ui",
+        "browser_ui",
         "independent_review"
       ],
-      "lane_text": "BAS/UI and independent walkthrough",
+      "lane_text": "Browser UI and independent walkthrough",
       "trigger": "First deploy through UI",
       "assertion": "Operator completes without undocumented shell steps",
       "dimensions": [
@@ -2061,10 +2061,10 @@
       "primary_phase": 19,
       "required": true,
       "lanes": [
-        "bas_ui",
+        "browser_ui",
         "independent_review"
       ],
-      "lane_text": "BAS/UI and independent walkthrough",
+      "lane_text": "Browser UI and independent walkthrough",
       "trigger": "Same operation through CLI and API",
       "assertion": "Equivalent effects and inspectable standing",
       "dimensions": [
@@ -2085,10 +2085,10 @@
       "primary_phase": 19,
       "required": true,
       "lanes": [
-        "bas_ui",
+        "browser_ui",
         "independent_review"
       ],
-      "lane_text": "BAS/UI and independent walkthrough",
+      "lane_text": "Browser UI and independent walkthrough",
       "trigger": "Keyboard-only critical journey",
       "assertion": "Logical focus and accessible controls throughout",
       "dimensions": [
@@ -2108,10 +2108,10 @@
       "primary_phase": 19,
       "required": true,
       "lanes": [
-        "bas_ui",
+        "browser_ui",
         "independent_review"
       ],
-      "lane_text": "BAS/UI and independent walkthrough",
+      "lane_text": "Browser UI and independent walkthrough",
       "trigger": "Narrow viewport and long content",
       "assertion": "No lost primary actions or hidden error context",
       "dimensions": [
@@ -2131,10 +2131,10 @@
       "primary_phase": 19,
       "required": true,
       "lanes": [
-        "bas_ui",
+        "browser_ui",
         "independent_review"
       ],
-      "lane_text": "BAS/UI and independent walkthrough",
+      "lane_text": "Browser UI and independent walkthrough",
       "trigger": "Reconnect during long operation",
       "assertion": "Progress reattaches by durable identity",
       "dimensions": [
@@ -2155,10 +2155,10 @@
       "primary_phase": 19,
       "required": true,
       "lanes": [
-        "bas_ui",
+        "browser_ui",
         "independent_review"
       ],
-      "lane_text": "BAS/UI and independent walkthrough",
+      "lane_text": "Browser UI and independent walkthrough",
       "trigger": "Denied permission or failed prerequisite",
       "assertion": "Explains cause remediation and safe next action",
       "dimensions": [
@@ -2179,10 +2179,10 @@
       "primary_phase": 19,
       "required": true,
       "lanes": [
-        "bas_ui",
+        "browser_ui",
         "independent_review"
       ],
-      "lane_text": "BAS/UI and independent walkthrough",
+      "lane_text": "Browser UI and independent walkthrough",
       "trigger": "Secret display and copy affordances",
       "assertion": "Scoped intentional disclosure with safe default rendering",
       "dimensions": [
@@ -2203,10 +2203,10 @@
       "primary_phase": 19,
       "required": true,
       "lanes": [
-        "bas_ui",
+        "browser_ui",
         "independent_review"
       ],
-      "lane_text": "BAS/UI and independent walkthrough",
+      "lane_text": "Browser UI and independent walkthrough",
       "trigger": "Independent operator recovery",
       "assertion": "Runbook enables diagnosis and restore without author assistance",
       "dimensions": [
@@ -4324,7 +4324,7 @@
     },
     {
       "case_id": "UX-01",
-      "lane": "bas_ui",
+      "lane": "browser_ui",
       "grounds": [
         "qemu",
         "real_vps"
@@ -4340,7 +4340,7 @@
     },
     {
       "case_id": "UX-02",
-      "lane": "bas_ui",
+      "lane": "browser_ui",
       "grounds": [
         "qemu",
         "real_vps"
@@ -4356,7 +4356,7 @@
     },
     {
       "case_id": "UX-03",
-      "lane": "bas_ui",
+      "lane": "browser_ui",
       "grounds": [
         "qemu",
         "real_vps"
@@ -4372,7 +4372,7 @@
     },
     {
       "case_id": "UX-04",
-      "lane": "bas_ui",
+      "lane": "browser_ui",
       "grounds": [
         "qemu",
         "real_vps"
@@ -4388,7 +4388,7 @@
     },
     {
       "case_id": "UX-05",
-      "lane": "bas_ui",
+      "lane": "browser_ui",
       "grounds": [
         "qemu",
         "real_vps"
@@ -4404,7 +4404,7 @@
     },
     {
       "case_id": "UX-06",
-      "lane": "bas_ui",
+      "lane": "browser_ui",
       "grounds": [
         "qemu",
         "real_vps"
@@ -4420,7 +4420,7 @@
     },
     {
       "case_id": "UX-07",
-      "lane": "bas_ui",
+      "lane": "browser_ui",
       "grounds": [
         "qemu",
         "real_vps"
@@ -4436,7 +4436,7 @@
     },
     {
       "case_id": "UX-08",
-      "lane": "bas_ui",
+      "lane": "browser_ui",
       "grounds": [
         "qemu",
         "real_vps"

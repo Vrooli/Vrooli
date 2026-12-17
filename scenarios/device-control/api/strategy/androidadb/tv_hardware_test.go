@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"device-control/strategy"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func tvInspectionRunner(responses map[string][]byte, errors map[string]error) *scriptedRunner {

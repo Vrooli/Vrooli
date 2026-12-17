@@ -119,3 +119,15 @@ func TestStart_ResolverErrorFailsClosed(t *testing.T) {
 		require.Equal(t, byte(0), b, "password must be zeroed on the failure path")
 	}
 }
+
+func TestStart_WithoutRevisionResolverFailsClosed(t *testing.T) {
+	repo := mocks.NewFakeRepository()
+	driver := &mocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)}
+	svc := onboard.NewService(repo, driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(), onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}))
+
+	_, err := svc.Start(context.Background(), validInput())
+	var invalid onboard.ErrInvalid
+	require.ErrorAs(t, err, &invalid)
+	require.Equal(t, "target_revision", invalid.Field)
+	require.Equal(t, 0, driver.FirstTouchCalls)
+}

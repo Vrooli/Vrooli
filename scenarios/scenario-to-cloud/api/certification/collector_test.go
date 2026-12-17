@@ -139,20 +139,20 @@ func TestCollectFullyAuthenticatedDriverResultsRequiresBridgeRunForRelayLane(t *
 	}
 }
 
-func TestCollectFullyAuthenticatedDriverResultsComposesBASExecutionAndTargetOwner(t *testing.T) {
+func TestCollectFullyAuthenticatedDriverResultsComposesBrowserExecutionAndTargetOwner(t *testing.T) {
 	matrix := mustMatrix(t)
 	var cell CellID
 	for _, required := range matrix.RequiredCells() {
-		if required.Lane == LaneBASUI && required.TargetGround == TargetGroundQEMU {
+		if required.Lane == LaneBrowserUI && required.TargetGround == TargetGroundQEMU {
 			cell = required
 			break
 		}
 	}
 	if cell.CaseID == "" {
-		t.Fatal("matrix has no BAS UI QEMU obligation")
+		t.Fatal("matrix has no browser UI QEMU obligation")
 	}
 	result, receipts, artifacts, envelope := certificationAssertionFixtureForCell(t, cell)
-	result.Target = Target{Ground: cell.TargetGround, MachineID: "local-qemu:guest-bas", NodeID: "node-bas", Generation: 12, Transport: "bridge", Architecture: "amd64", OS: "ubuntu-24.04"}
+	result.Target = Target{Ground: cell.TargetGround, MachineID: "local-qemu:guest-browser", NodeID: "node-browser", Generation: 12, Transport: "bridge", Architecture: "amd64", OS: "ubuntu-24.04"}
 	envelope.Target = result.Target
 	body, err := json.Marshal(envelope)
 	if err != nil {
@@ -160,33 +160,33 @@ func TestCollectFullyAuthenticatedDriverResultsComposesBASExecutionAndTargetOwne
 	}
 	artifacts.body = body
 	artifacts.meta.SizeBytes = int64(len(body))
-	result.OperationRefs = []string{"operation:bas-op"}
+	result.OperationRefs = []string{"operation:browser-op"}
 	result.ObservedAt = testNow
-	result.TargetDeploymentID, result.TargetPlanDigest, result.TargetReceiptStep = "bas-dep", "sha256:"+strings.Repeat("e", 64), "apply"
-	_, _, basOwner := basOwnerFixture(t)
+	result.TargetDeploymentID, result.TargetPlanDigest, result.TargetReceiptStep = "browser-dep", "sha256:"+strings.Repeat("e", 64), "apply"
+	_, _, browserOwner := browserOwnerFixture(t)
 	// The execution fixture is deterministic and the envelope names its node.
-	basOwner.execution.Parameters.Env[basTargetMachineParam] = &commonv1.JsonValue{Kind: &commonv1.JsonValue_StringValue{StringValue: result.Target.MachineID}}
-	basOwner.execution.Parameters.Env[basTargetNodeParam] = &commonv1.JsonValue{Kind: &commonv1.JsonValue_StringValue{StringValue: result.Target.NodeID}}
-	basOwner.execution.Parameters.Env[basTargetGenerationParam] = &commonv1.JsonValue{Kind: &commonv1.JsonValue_IntValue{IntValue: int64(result.Target.Generation)}}
+	browserOwner.execution.Parameters.Env[browserTargetMachineParam] = &commonv1.JsonValue{Kind: &commonv1.JsonValue_StringValue{StringValue: result.Target.MachineID}}
+	browserOwner.execution.Parameters.Env[browserTargetNodeParam] = &commonv1.JsonValue{Kind: &commonv1.JsonValue_StringValue{StringValue: result.Target.NodeID}}
+	browserOwner.execution.Parameters.Env[browserTargetGenerationParam] = &commonv1.JsonValue{Kind: &commonv1.JsonValue_IntValue{IntValue: int64(result.Target.Generation)}}
 	targetOwner := targetReceiptOwnerFunc(func(_ context.Context, deploymentID, operationID, step string) (*operationsv1.TargetReceiptRead, error) {
 		return &operationsv1.TargetReceiptRead{SchemaVersion: "1", DeploymentId: deploymentID, OperationId: operationID, PlanDigest: result.TargetPlanDigest, Step: step,
 			Target:  &operationsv1.TargetReceiptTarget{MachineId: result.Target.MachineID, NodeId: result.Target.NodeID, EnrollmentGeneration: result.Target.Generation, Transport: result.Target.Transport},
 			Receipt: &operationsv1.TargetOwnerReceipt{Found: true, Outcome: "succeeded", Fence: 12}}, nil
 	})
-	report, err := CollectFullyAuthenticatedDriverResults(context.Background(), t.TempDir(), []DriverResult{result}, receipts, artifacts, targetOwner, AssertionOwnerReaders{BAS: basOwner})
+	report, err := CollectFullyAuthenticatedDriverResults(context.Background(), t.TempDir(), []DriverResult{result}, receipts, artifacts, targetOwner, AssertionOwnerReaders{Browser: browserOwner})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(report.Recorded) != 1 || report.Recorded[0].Verdict != VerdictPassed || len(report.Pending) != 531 {
-		t.Fatalf("authenticated BAS result not recorded: recorded=%d pending=%d issues=%+v", len(report.Recorded), len(report.Pending), report.Issues)
+		t.Fatalf("authenticated Device Control result not recorded: recorded=%d pending=%d issues=%+v", len(report.Recorded), len(report.Pending), report.Issues)
 	}
 }
 
-func TestCollectFullyAuthenticatedDriverResultsRequiresBASReaderBeforeOwnerReads(t *testing.T) {
+func TestCollectFullyAuthenticatedDriverResultsRequiresBrowserReaderBeforeOwnerReads(t *testing.T) {
 	matrix := mustMatrix(t)
 	var cell CellID
 	for _, required := range matrix.RequiredCells() {
-		if required.Lane == LaneBASUI && required.TargetGround == TargetGroundQEMU {
+		if required.Lane == LaneBrowserUI && required.TargetGround == TargetGroundQEMU {
 			cell = required
 			break
 		}
@@ -202,7 +202,7 @@ func TestCollectFullyAuthenticatedDriverResultsRequiresBASReaderBeforeOwnerReads
 		t.Fatal(err)
 	}
 	if receipts.reads != 0 || artifacts.listed != "" || targetCalled || len(report.Recorded) != 0 || len(report.Pending) != 532 || len(report.Issues) != 1 {
-		t.Fatalf("missing BAS reader did not fail closed before owner reads: reads=%d artifact=%q target=%t report=%+v", receipts.reads, artifacts.listed, targetCalled, report)
+		t.Fatalf("missing Device Control reader did not fail closed before owner reads: reads=%d artifact=%q target=%t report=%+v", receipts.reads, artifacts.listed, targetCalled, report)
 	}
 }
 

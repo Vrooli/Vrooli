@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"device-control/strategy"
 	"github.com/gorilla/mux"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 type androidConformanceRequest struct {
@@ -44,7 +44,7 @@ func (h *handler) listStrategies(w http.ResponseWriter, r *http.Request) {
 		// Tiers are derived from the declared capabilities. Some strategies
 		// intentionally leave Declaration.Tiers empty so the capability model
 		// remains the single source of truth.
-		out = append(out, map[string]any{"id": d.StrategyID, "description": d.Description, "status": d.Status, "reason": d.Reason, "supported_host_os": append([]string{}, d.SupportedHostOS...), "capabilities": d.Capabilities, "tiers": strategy.Tiers(d), "executable_step_kinds": append([]string{}, strategy.StepKinds(d)...), "next_actions": append([]string{}, d.NextActions...), "promotable": d.Promotable, "evidence_class": d.EvidenceClass, "minimum_useful_fps": d.MinimumUsefulFPS})
+		out = append(out, map[string]any{"id": d.StrategyID, "description": d.Description, "status": d.Status, "reason": d.Reason, "supported_host_os": append([]string{}, d.SupportedHostOS...), "capabilities": d.Capabilities, "tiers": strategy.Tiers(d), "executable_step_kinds": h.service.ExecutableSteps(d), "next_actions": append([]string{}, d.NextActions...), "promotable": d.Promotable, "evidence_class": d.EvidenceClass, "minimum_useful_fps": d.MinimumUsefulFPS})
 	}
 	write(w, http.StatusOK, map[string]any{"strategies": out})
 }

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"device-control/internal/androidartifact"
-	executiondomain "device-control/internal/execution"
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidartifact"
+	executiondomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/execution"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // InstallAppRequest is the "try my app on the phone" check: install a local APK,
@@ -136,9 +136,8 @@ func (s *Service) installAndVerify(ctx context.Context, device Device, actor, ap
 		return err
 	}
 	defer func() {
-		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		if _, releaseErr := s.ReleaseContext(cleanup, lease.ID); releaseErr != nil && err == nil {
+
+		if _, releaseErr := s.ReleaseContext(ctx, lease.ID); releaseErr != nil && err == nil {
 			err = fmt.Errorf("install finished but lease release failed: %w", releaseErr)
 		}
 	}()

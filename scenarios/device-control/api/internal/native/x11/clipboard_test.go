@@ -12,18 +12,18 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/sessions"
 	"github.com/stretchr/testify/require"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
 func TestNativeX11ClipboardTransferAndRelease(t *testing.T) {
 	ctx := context.Background()
-	display := isolatedDisplay(t)
+	display, cookie := isolatedDisplay(t)
 	var allowed atomic.Bool
 	allowed.Store(true)
-	owner, err := newBackend(ctx, display, strings.Repeat("00", 16), func(context.Context, Peer) error {
+	owner, err := newBackend(ctx, display, cookie, func(context.Context, Peer) error {
 		if !allowed.Load() {
 			return ErrUnavailable
 		}
@@ -31,7 +31,7 @@ func TestNativeX11ClipboardTransferAndRelease(t *testing.T) {
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, owner.Close()) })
-	client, err := newBackend(ctx, display, strings.Repeat("00", 16), func(context.Context, Peer) error { return nil })
+	client, err := newBackend(ctx, display, cookie, func(context.Context, Peer) error { return nil })
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, client.Close()) })
 	const unicode = "Renée 日本語 🧪\n第二行"
@@ -68,7 +68,7 @@ func TestNativeX11DisposableSignInWithClipboardAndKeys(t *testing.T) {
 	if probe.Run() != nil {
 		t.Skip("GTK Python fixture unavailable")
 	}
-	display := isolatedDisplay(t)
+	display, cookie := isolatedDisplay(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	result := filepath.Join(t.TempDir(), "result")
@@ -97,7 +97,7 @@ Gdk.flush()
 print('ready', flush=True)
 Gtk.main()
 `, result, focus)
-	app.Env = append(os.Environ(), fmt.Sprintf("DISPLAY=:%d", display), "XAUTHORITY=", "GDK_BACKEND=x11", "NO_AT_BRIDGE=1", "GSETTINGS_BACKEND=memory")
+	app.Env = append(os.Environ(), fmt.Sprintf("DISPLAY=:%d", display), "GDK_BACKEND=x11", "NO_AT_BRIDGE=1", "GSETTINGS_BACKEND=memory")
 	ready, err := app.StdoutPipe()
 	require.NoError(t, err)
 	require.NoError(t, app.Start())
@@ -106,7 +106,7 @@ Gtk.main()
 	require.NoError(t, err)
 	require.Equal(t, "ready\n", line)
 
-	backend, err := newBackend(ctx, display, strings.Repeat("00", 16), func(context.Context, Peer) error { return nil })
+	backend, err := newBackend(ctx, display, cookie, func(context.Context, Peer) error { return nil })
 	require.NoError(t, err)
 	defer backend.Close()
 	view, err := backend.Observe(ctx)

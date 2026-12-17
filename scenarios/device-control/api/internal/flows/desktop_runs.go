@@ -8,9 +8,8 @@ import (
 	"errors"
 	"strings"
 
-	"device-control/internal/execution"
-	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/targetmodel"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/execution"
 )
 
 // DesktopRunScope is supplied by owner admission, never a public actor field.
@@ -53,15 +52,7 @@ var desktopRunsSchema string
 
 type SQLiteDesktopRuns struct{ db AnchorDB }
 
-func NewSQLiteDesktopRuns(ctx context.Context, db AnchorDB) (*SQLiteDesktopRuns, error) {
-	if db == nil {
-		return nil, ErrInvalidRequest
-	}
-	if err := database.EnsureSchemas(ctx, db, database.SchemaProviderFunc(func() string { return desktopRunsSchema })); err != nil {
-		return nil, err
-	}
-	return &SQLiteDesktopRuns{db: db}, nil
-}
+func NewSQLiteDesktopRuns(db AnchorDB) *SQLiteDesktopRuns { return &SQLiteDesktopRuns{db: db} }
 
 func validDesktopRunScope(s DesktopRunScope) bool {
 	return s.Actor != "" && len(s.Actor) <= 1024 && s.DeviceID != "" && len(s.DeviceID) <= 256 && s.Surface.Validate() == nil && s.DesktopSessionID != "" && len(s.DesktopSessionID) <= 256 && s.LeaseID != "" && len(s.LeaseID) <= 128 && s.RunID != "" && len(s.RunID) <= 120 && !strings.ContainsRune(s.RunID, ':')

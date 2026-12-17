@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"strings"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func (s *Service) evaluateFlowCondition(ctx context.Context, strat strategy.Strategy, condition Condition, previousFrame, lastFrame []byte) error {
@@ -76,21 +76,18 @@ func (s *Service) evaluateFlowCondition(ctx context.Context, strat strategy.Stra
 	}
 }
 
-func retryableFlowStep(kind string) bool {
-	switch kind {
-	case "wait", "property-get", "property-assert", "sensor-read", "semantic-assert", "assert-foreground", "wireless-debugging-assert":
-		// These operations are observational or locally repeatable. Native
-		// effects remain one-shot unless their strategy supplies a stronger
-		// idempotency contract.
-		return true
-	default:
-		return false
-	}
-}
-
 func classifyFlowFailure(err error) string {
 	if err == nil {
 		return ""
+	}
+	if errors.Is(err, errWebViewStale) {
+		return "app-state"
+	}
+	if errors.Is(err, strategy.ErrInputFrame) {
+		return "frame-size"
+	}
+	if errors.Is(err, strategy.ErrTextMismatch) {
+		return "text-mismatch"
 	}
 	var availability *strategy.AvailabilityError
 	if errors.As(err, &availability) {
@@ -110,14 +107,5 @@ func classifyFlowFailure(err error) string {
 		return "host-session"
 	default:
 		return "execution"
-	}
-}
-
-func requiresVisibleSurface(kind string) bool {
-	switch kind {
-	case "observe", "screenshot", "semantic-target", "semantic-assert", "assert-foreground", "recording-start", "screenrecord":
-		return true
-	default:
-		return false
 	}
 }

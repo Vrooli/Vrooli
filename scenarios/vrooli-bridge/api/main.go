@@ -116,6 +116,25 @@ type registrarAdapter struct {
 	svc internalregistry.Service
 }
 
+// pairingPendingJoinSource exposes the latest pending machine-initiated join
+// request to readiness as candidate evidence, keeping readiness decoupled from
+// the pairing repository schema.
+type pairingPendingJoinSource struct {
+	svc *internalpairing.Service
+}
+
+func (s pairingPendingJoinSource) PendingJoinCandidate(ctx context.Context) (readinessH.PendingJoinCandidate, bool, error) {
+	requests, err := s.svc.ListRequests(ctx, false)
+	if err != nil {
+		return readinessH.PendingJoinCandidate{}, false, err
+	}
+	if len(requests) == 0 {
+		return readinessH.PendingJoinCandidate{}, false, nil
+	}
+	latest := requests[0]
+	return readinessH.PendingJoinCandidate{Name: latest.Name, Endpoint: latest.Endpoint, State: string(latest.Status)}, true, nil
+}
+
 type registryNodeKindResolver struct{ svc internalregistry.Service }
 
 type scenarioResponseSink struct{ broker *internalscenario.Broker }
@@ -138,10 +157,6 @@ func (r registryNodeKindResolver) NodeGeneration(ctx context.Context, nodeID str
 		return 0, false, err
 	}
 	return node.EnrollmentGeneration, !node.RevokedAt.IsZero(), nil
-}
-
-func (a registrarAdapter) RegisterNode(ctx context.Context, facts internalpairing.NodeFacts) (string, error) {
-	return a.registerNode(ctx, facts, "")
 }
 
 func (a registrarAdapter) RegisterNodeWithCorrelation(ctx context.Context, facts internalpairing.NodeFacts, correlationID string) (string, error) {
@@ -986,7 +1001,11 @@ func main() {
 	srv := server.New(
 		server.Deps{Clock: clk, Logger: logger},
 		healthH.Module(db, "vrooli-bridge-api", "1.0.0"),
-		readinessH.Module(db, onboardSvc, endpointStore, true, internalonboard.NewUFWObserver(), hostbroker.NewSocketClient()),
+		readinessH.Module(db, onboardSvc, endpointStore, true, readinessH.Dependencies{
+			Inspector:    internalonboard.NewUFWObserver(),
+			Broker:       hostbroker.NewSocketClient(),
+			PendingJoins: pairingPendingJoinSource{svc: pairingSvc},
+		}),
 		followH.Module(followSvc),
 		// identity: same-origin owner sign-in / registration facade. The browser
 		// never calls scenario-authenticator cross-origin; it calls this bridge RPC,
@@ -1001,7 +1020,7 @@ func main() {
 		companionH.Module(companionManager),
 		// machines: operator-intent identity and lifecycle. It references Node
 		// lineage rather than copying Registry or live Presence state.
-		machinesH.Module(db, clk, sshSvc, registrySvc, pairingSvc, presenceHub, onboardSvc, logger),
+		machinesH.Module(db, clk, sshSvc, registrySvc, pairingSvc, presenceHub, onboardSvc, logger, interactiveNodeRevoker),
 		// registry RevokeNode performs atomic revocation: durable revoke +
 		// credential destruction (pairingSvc) + live-channel drop (presenceHub).
 		registryH.Module(registrySvc, presenceHub, pairingSvc, presenceHub, watchdogConfig.PresenceStaleAfter, logger, interactiveNodeRevoker),

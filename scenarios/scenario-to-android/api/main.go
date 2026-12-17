@@ -130,12 +130,12 @@ func main() {
 		{JourneyID: journeys.VerifyAppPlanID, DisplayName: "Verify an installed scenario app with BAS without reinstalling", SourcePath: "internal/journeys/plan.go", ExecutionMode: "platform", Required: true, Category: "android", Requirements: []string{"expected package and version-name readback", "saved-state assertion before BAS input", "cold and warm BAS assertions", "installed package remains present", "original screen and lock state restored"}, Safety: validationmatrix.JourneySafety{Mutating: true, RequiresIsolation: true, RequiresConfirmation: true}},
 		{JourneyID: journeys.OfflineTransitionPlanID, DisplayName: "Offline and online BAS on an installed hello-mobile fixture", SourcePath: "internal/journeys/plan.go", ExecutionMode: "platform", Required: false, Category: "android", Requirements: []string{"exact Android target on USB", "installed hello-mobile test fixture with matching package and version name/code", "registered mutating hello-mobile smoke flow", "offline and online BAS assertions", "online recovery after interruption", "terminal package identity readback", "original screen and lock state restored"}, Safety: validationmatrix.JourneySafety{Mutating: true, RequiresIsolation: true, RequiresConfirmation: true}},
 	}
-	journeyRunner := func(ctx context.Context, request deliveryramp.DriverRequest, deviceURL, basURL, deviceTransport string, client *http.Client) (deliveryramp.JourneyResult, error) {
+	journeyRunner := func(ctx context.Context, request deliveryramp.DriverRequest, deviceURL, deviceTransport string, client *http.Client) (deliveryramp.JourneyResult, error) {
 		if client == nil {
 			client = http.DefaultClient
 		}
 		if request.Plan.ID == journeys.PlanID {
-			inventory, err := (targets.DeviceControlInventory{Resolve: func(context.Context) (string, error) { return deviceURL, nil }, Client: client}).List(ctx)
+			inventory, err := (targets.DeviceControlInventory{BaseURL: deviceURL, Client: client}).List(ctx)
 			if err != nil {
 				return deliveryramp.JourneyResult{}, fmt.Errorf("resolve Android version for conformance plan: %w", err)
 			}
@@ -157,14 +157,14 @@ func main() {
 		}
 		driver := journeys.Driver{
 			Devices:         &journeys.HTTPDeviceClient{BaseURL: deviceURL, Actor: "scenario-to-android", DeviceTransport: deviceTransport, Client: client},
-			BAS:             journeys.HTTPBASClient{BaseURL: basURL, FlowRoot: repoRoot(), HTTP: client},
+			BAS:             journeys.HTTPBASClient{BaseURL: deviceURL, FlowRoot: repoRoot(), HTTP: client},
 			Actor:           "scenario-to-android",
 			DeviceTransport: deviceTransport,
 		}
 		return driver.Execute(ctx, request)
 	}
 	resolveTransport := func(ctx context.Context, deviceURL, targetID string, client *http.Client) string {
-		observed, err := (targets.DeviceControlInventory{Resolve: func(context.Context) (string, error) { return deviceURL, nil }, Client: client}).List(ctx)
+		observed, err := (targets.DeviceControlInventory{BaseURL: deviceURL, Client: client}).List(ctx)
 		if err == nil {
 			for _, item := range observed {
 				if item.ID == targetID && strings.TrimSpace(item.ADBTransport) != "" {

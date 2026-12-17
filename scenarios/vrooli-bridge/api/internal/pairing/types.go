@@ -134,31 +134,23 @@ type NodeFacts struct {
 }
 
 // NodeRegistrar is the seam pairing creates durable node records through (owned
-// by the registry domain). main.go wires an adapter over registry.Service.
+// by the registry domain). main.go wires an adapter over registry.Service. The
+// Registry owns the stored correlation, so creation is idempotent and pairing
+// can reconcile a crash without identity inference.
 type NodeRegistrar interface {
-	RegisterNode(ctx context.Context, facts NodeFacts) (nodeID string, err error)
-}
-
-// CorrelatedNodeRegistrar extends NodeRegistrar for the durable enrollment
-// path. The Registry owns the stored correlation; pairing only uses it to
-// reconcile a crash without identity inference.
-type CorrelatedNodeRegistrar interface {
-	NodeRegistrar
 	RegisterNodeWithCorrelation(context.Context, NodeFacts, string) (string, error)
 	FindNodeByPairingCorrelation(context.Context, string) (string, error)
-}
-
-// CorrelatedNodeScopeUpdater is the optional registry seam used when a fresh,
-// owner-issued correlated enrollment reuses an existing node identity. The
-// pairing code is the authority for the new grant; the node's self-report is
-// not allowed to preserve stale execution scopes across re-enrollment.
-type CorrelatedNodeScopeUpdater interface {
 	UpdateNodeScopes(context.Context, string, []string) error
 }
 
+// EnrollmentSaga is the durable, replayable record for exactly one node
+// enrollment. CodeID or RequestID identifies the owner-issued authority; the
+// correlation is stored on the Registry node and makes node creation idempotent
+// across concurrent requests and process crashes.
 type EnrollmentSaga struct {
 	CorrelationID string
 	CodeID        string
+	RequestID     string
 	PublicKey     string
 	Facts         NodeFacts
 	State         string

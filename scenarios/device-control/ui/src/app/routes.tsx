@@ -1,87 +1,66 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useState } from "react";
 import {
   createBrowserRouter,
   createMemoryRouter,
+  Link,
   RouterProvider,
   type RouteObject,
 } from "react-router-dom";
-
 import { AppShell } from "../layout/AppShell";
-import { Providers } from "./providers";
-import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { strings } from "../consts/strings";
+import { Loading } from "../components/Feedback";
+import { Devices } from "../devices/Devices";
 
-// Keep the shell and the first route small. Feature pages are independent
-// delivery surfaces and should not make every initial dashboard load pay for
-// flow authoring, evidence review, and settings code.
-const DashboardPage = lazy(async () => ({ default: (await import("../pages/DashboardPage")).DashboardPage }));
-const SettingsPage = lazy(async () => ({ default: (await import("../pages/SettingsPage")).SettingsPage }));
-const FlowsPage = lazy(async () => ({ default: (await import("../pages/FlowsPage")).FlowsPage }));
-const EvidencePage = lazy(async () => ({ default: (await import("../pages/EvidencePage")).EvidencePage }));
-const DeviceDetailPage = lazy(async () => ({ default: (await import("../pages/DeviceDetailPage")).DeviceDetailPage }));
+const Live = lazy(() => import("../live/Live"));
+const Settings = lazy(() => import("../pages/SettingsPage"));
+const Example = lazy(() => import("../devices/Example"));
+const Workbench = lazy(() => import("../workbench/Workbench"));
 
-function PageLoading() {
+function Missing() {
   const { t } = useTranslation();
-  return <div className="p-6 text-app-muted-foreground" role="status">{t(strings.health.loading)}</div>;
+  return (
+    <section className="blank">
+      <h1>{t(strings.common.missing)}</h1>
+      <Link className="button primary" to="/">
+        {t(strings.layout.nav.devices)}
+      </Link>
+    </section>
+  );
 }
 
-function lazyPage(element: ReactNode) {
-  return <Suspense fallback={<PageLoading />}>{element}</Suspense>;
-}
-
-/**
- * Canonical route table. Exported so tests can construct an in-memory router
- * from the same config the production app uses.
- *
- * Add new pages by appending to the `children` array.
- */
-export const routes: RouteObject[] = [
+const routes: RouteObject[] = [
   {
     path: "/",
     element: <AppShell />,
     children: [
-      { index: true, element: lazyPage(<DashboardPage />) },
-      { path: "flows", element: lazyPage(<FlowsPage />) },
-      { path: "evidence", element: lazyPage(<EvidencePage />) },
-      { path: "settings", element: lazyPage(<SettingsPage />) },
-      { path: "devices/:deviceId", element: lazyPage(<DeviceDetailPage />) },
+      { index: true, element: <Devices /> },
+      { path: "example", element: <Example /> },
+      { path: "devices", element: <Devices /> },
+      { path: "devices/:deviceId", element: <Live /> },
+      { path: "live", element: <Devices live /> },
+      ...(["library", "runs", "schedules"] as const).map((page) => ({
+        path: page,
+        element: <Workbench key={page} page={page} />,
+      })),
+      { path: "settings", element: <Settings /> },
+      { path: "*", element: <Missing /> },
     ],
   },
 ];
 
-// Opt in before React Router v7 makes these behaviors the defaults. Data
-// routers own both flags; RouterProvider owns transition scheduling only.
-const dataRouterFuture = {
-  v7_relativeSplatPath: true,
-  v7_startTransition: true,
-};
-const routerProviderFuture = { v7_startTransition: true };
+const future = { v7_relativeSplatPath: true, v7_startTransition: true };
 
-/**
- * Production router (uses real browser history). Built lazily so module load
- * doesn't fail in test environments where `window.location` semantics differ
- * from production.
- */
-export function AppRouter() {
-  // Re-create per mount so HMR / re-mounts pick up updated routes during dev
-  // and so tests that manipulate `window.history` see fresh routing each time.
-  const router = createBrowserRouter(routes, { future: dataRouterFuture });
+export function AppRouter({ initialEntries }: { initialEntries?: string[] }) {
+  const [router] = useState(() => {
+    if (initialEntries) return createMemoryRouter(routes, { initialEntries, future });
+    // The scenario server injects the mounted proxy prefix on deep links.
+    const basename = document.querySelector("base") ? new URL(document.baseURI).pathname.replace(/\/$/, "") : "";
+    return createBrowserRouter(routes, { basename: basename || "/", future });
+  });
   return (
-    <Providers>
-      <RouterProvider router={router} future={routerProviderFuture} />
-    </Providers>
-  );
-}
-
-/**
- * Test helper: render the same routes against an in-memory router with a
- * specific starting URL. Only used by `routes.test.tsx`.
- */
-export function TestAppRouter({ initialEntries }: { initialEntries: string[] }) {
-  const router = createMemoryRouter(routes, { initialEntries, future: dataRouterFuture });
-  return (
-    <Providers>
-      <RouterProvider router={router} future={routerProviderFuture} />
-    </Providers>
+    <Suspense fallback={<Loading />}>
+      <RouterProvider router={router} future={future} />
+    </Suspense>
   );
 }

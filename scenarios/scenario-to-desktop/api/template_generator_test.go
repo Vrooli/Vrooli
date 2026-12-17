@@ -78,20 +78,30 @@ func TestTemplateGeneratorInterpolatesPlaceholders(t *testing.T) {
 	if !strings.Contains(mainContent, `SCENARIO_NAME: "test-scenario"`) {
 		t.Fatalf("scenario name placeholder missing from generated file")
 	}
-	if !strings.Contains(mainContent, "autoUpdater") {
-		t.Fatal("generated main.ts does not include electron-updater wiring")
+	if !strings.Contains(mainContent, "createDesktopUpdater({") || !strings.Contains(mainContent, "getUpdater: () => autoUpdater") || !strings.Contains(mainContent, "desktopUpdater.beforeQuit(event)") {
+		t.Fatal("generated main.ts must route updates and normal quit through the desktop updater")
 	}
-	if !strings.Contains(mainContent, "DEPLOYMENT_MANAGER_RECEIPT_TOKEN") {
-		t.Fatal("generated main.ts does not use the release receipt credential")
+	if !strings.Contains(mainContent, "createUpdateReceiptHandlers({") {
+		t.Fatal("generated main.ts does not bind the release receipt owner")
 	}
-	if strings.Contains(mainContent, "DEPLOYMENT_MANAGER_AUTH_TOKEN") || strings.Contains(mainContent, "DEPLOYMENT_MANAGER_SERVICE_TOKEN") {
-		t.Fatal("generated main.ts must not consume an owner or publisher service credential")
+	receiptBytes, err := os.ReadFile(filepath.Join(outputDir, "src", "storage", "update-receipt.ts"))
+	if err != nil {
+		t.Fatalf("failed to read generated update receipt handler: %v", err)
 	}
-	if !strings.Contains(mainContent, "release-bound client update receipt configuration is incomplete") {
-		t.Fatal("generated main.ts must fail closed for incomplete release-bound receipt reporting")
+	receipts := string(receiptBytes)
+	if !strings.Contains(receipts, "DEPLOYMENT_MANAGER_RECEIPT_TOKEN") {
+		t.Fatal("generated release reporter does not use the receipt credential")
 	}
-	if !strings.Contains(mainContent, "update_receipt_report_failed") {
-		t.Fatal("generated main.ts must distinguish receipt transport failure from local persistence failure")
+	for _, source := range []string{mainContent, receipts} {
+		if strings.Contains(source, "DEPLOYMENT_MANAGER_AUTH_TOKEN") || strings.Contains(source, "DEPLOYMENT_MANAGER_SERVICE_TOKEN") {
+			t.Fatal("generated desktop must not consume an owner or publisher service credential")
+		}
+	}
+	if !strings.Contains(receipts, "release-bound client update receipt configuration is incomplete") {
+		t.Fatal("generated release reporter must fail closed for incomplete release-bound receipt reporting")
+	}
+	if !strings.Contains(receipts, "update_receipt_report_failed") {
+		t.Fatal("generated release reporter must distinguish receipt transport failure from local persistence failure")
 	}
 	if !strings.Contains(mainContent, "await stopLaunchProfiler();\n    await shutdownRuntime();\n    app.quit();") || !strings.Contains(mainContent, "child.kill(\"SIGKILL\")") {
 		t.Fatal("generated main.ts does not await bounded bundled-runtime shutdown before demo quit")

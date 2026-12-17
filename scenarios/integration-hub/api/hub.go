@@ -71,6 +71,7 @@ type ConnectionRecord struct {
 	CredentialVersion      string                        `json:"credential_version,omitempty"`
 	GoogleCandidateID      string                        `json:"google_candidate_id,omitempty"`
 	GoogleProfileID        string                        `json:"google_profile_id,omitempty"`
+	BrowserGrantID         string                        `json:"browser_grant_id,omitempty"`
 	MailBindingID          string                        `json:"mail_binding_id,omitempty"`
 }
 
@@ -345,6 +346,7 @@ func (h *Hub) GetConnection(ctx context.Context, req *connect.Request[commonv1.G
 // credential store. A timeout may follow a successful write. Only persist the
 // operation receipt after both writes succeed.
 func (h *Hub) stageKeyChangeLocked(ctx context.Context, record ConnectionRecord, operation string) error {
+	clearBrowserGrant(&record)
 	record.Status = commonv1.ConnectionStatus_CONNECTION_STATUS_DISCONNECTED
 	record.ProviderCheck = nil
 	record.CredentialVersion = ""

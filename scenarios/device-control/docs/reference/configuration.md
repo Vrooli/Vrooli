@@ -1,11 +1,6 @@
 # Configuration — Device Control
 
-How this scenario is configured — env vars consumed by the binaries,
-the `.vrooli/service.json` manifest, and the per-user CLI config file.
-
-The lifecycle (`vrooli scenario start`, `make start`) sets every
-required variable automatically. You only need this reference when
-running a binary by hand or when a scenario adds a new variable.
+Open Studio on the local machine without signing in. Vrooli sets the required ports, service addresses and private data roots. Use this page to check a deployment or diagnose an override. Keep the operator UI private. Use a protected tunnel for another device and a dedicated worker for commercial checks.
 
 ## Environment variables
 
@@ -24,13 +19,69 @@ scenario starts a separate listener process.
 | Variable | Default | Purpose |
 |---|---|---|
 | _(none)_ | — | The SQLite file location is **not** configurable through the environment. It is resolved from the scenario's own identity by `api-core/storage`, so no inherited variable can point one scenario at another's database. To relocate storage for a test run, set `VROOLI_STORAGE_ROOT`, which redirects the whole class tree and stays scenario-agnostic. |
-| `API_TOKEN` | unset | Shared bearer token for CLI ↔ API auth (only enforce in production deployments). |
 | `UI_BASE_URL` | (resolved by `@vrooli/api-base`) | External UI URL when the scenario is iframe-embedded. |
-| `DEVICE_CONTROL_WORKSPACE_PREPARE_OWNERS` | unset | Optional JSON restriction mapping exact physical Android target IDs to the lowercase SHA-256 hex of a verified Web Console writer's canonical subject. An unset policy uses the existing same-host Web Console human write permission. A malformed policy denies all workspace Prepare requests. |
+| `DEVICE_CONTROL_WORKSPACE_PREPARE_OWNERS` | unset | Optional JSON restriction mapping exact physical Android target IDs to the lowercase SHA-256 hex of a verified Web Console writer's canonical subject. An unset policy lets the verified Web Console writer and the Studio operator of that workspace wake and unlock their own devices. A malformed policy denies all workspace Prepare requests. |
+| `DEVICE_CONTROL_KEEP_CONNECTED` | `true` | Keeps saved phones, TVs and Cast devices connected. Every 30 seconds Device Control reads the local ADB listing and retries the saved route of each absent device, verified against its stored identity, backing off to 10 minutes for one that stays away. It never browses for new devices, pairs, wakes a screen or sends input, and skips a device waiting for USB authorization. Set `false` on a host that must contact devices only when asked. Any other value prevents API startup. |
+| `DEVICE_CONTROL_RELOCK_ON_LEAVE` | `true` | A physical Android device that was found locked and unlocked from the workspace has its screen turned off again when its Live page is left, or after 45 seconds with no watched picture and no control turn. A device found unlocked is never locked. `false` leaves every device to its own screen timeout. The record is kept in memory and does not survive an API restart. |
 | `DEVICE_CONTROL_MAX_VOLUME_PERCENT` | `15` | Safety ceiling for semantic volume operations, as a percentage of normalized volume (`0`–`100`). Absolute requests above it are refused; upward property setpoints clamp to it; upward remote-key operations refuse when state is unavailable and are bounded by the selected transport's key step. Device Control's manifest sets `15` for the household TV. Invalid values prevent API startup. Omit this variable only to raise the limit deliberately for a trusted target. |
 | `DEVICE_CONTROL_ANDROID_UIAUTOMATOR_COMPRESSED` | `false` | Experimental measurement switch for compressed semantic hierarchy capture. Android may omit non-important nodes, so keep it off by default and only enable it on an isolated candidate with matched semantic-assertion coverage. Set it in the scenario manifest's lifecycle environment; caller-shell variables do not propagate to scenario processes. |
 | `DEVICE_CONTROL_SEMANTIC_OPTION_POLICY_FILE` | `<OS user config dir>/vrooli/device-control/semantic-option-policy.json` | Optional path override for the strict version 1 JSON policy for Device Control semantic decisions. When unset, Device Control reads that per-user config file if it exists, otherwise it uses compiled defaults. The policy sets warm, cold-start and fallback deadlines, warm-model TTL, default confidence threshold, and exact resolved-model overrides. Invalid policy prevents API startup. Restart Device Control to load changes. Each decision records `policy_revision` as the SHA-256 of the loaded file. |
 | `DEVICE_CONTROL_AGENT_OBSERVATION_POLICY_FILE` | `<OS user config dir>/vrooli/device-control/agent-observation-policy.json` | Optional path override for the strict version 1 agent observation-selection policy. JSON accepts `{"version":1,"mode":"available"}` with modes `available`, `accessibility-first`, `accessibility-only`, `image-only`, or `text-only`. The policy constrains capture as well as model input: excluded images or semantic snapshots are not collected, and an incompatible strict request preference is refused. Strict accessibility/image modes fail closed when the required live observation is unavailable. The default `available` mode preserves existing capture behavior. Agent stage metrics and each inference receipt record the selected modalities, policy mode, file revision, and selection reason. Invalid policy prevents API startup. Restart Device Control to load changes. |
+
+### Browser evidence and execution
+
+The API reads browser settings once during startup. Configure the lifecycle
+environment for the owning process, then restart Device Control through Vrooli.
+An empty value uses its default. Invalid limits stop startup with the name
+of the setting and leave the archive untouched. Use the manifest to change
+the long-term storage policy that Storage Manager inventories.
+
+The table uses the prefix `DEVICE_CONTROL_BROWSER_`. For example, set
+`DEVICE_CONTROL_BROWSER_CAPTURES_RETENTION_MAX_BYTES=2GiB` to lower the
+local capture budget while keeping the recording budget unchanged.
+
+| Suffix | Default | Effect |
+|---|---|---|
+| `OWNER_RETENTION_ENABLED` | `true` | Allow automatic cleanup of local browser evidence. Turn it off to suspend automatic cleanup during a transfer. |
+| `OWNER_RETENTION_INTERVAL` | `15m` | Positive duration from startup to the first check and between checks. |
+| `OWNER_RETENTION_KEEP_COUNT` | `0` | Protect this many newest items in each folder in addition to active and protected evidence. |
+| `OWNER_RETENTION_MAX_AGE` | unset | Override both folders using positive whole hours or days, for example `72h` or `10d`. Folder overrides take priority. |
+| `RECORDINGS_RETENTION_MAX_AGE`, `CAPTURES_RETENTION_MAX_AGE` | `7d` each | Age limit for one local folder. A size limit can also make older items eligible. |
+| `RECORDINGS_RETENTION_MAX_BYTES`, `CAPTURES_RETENTION_MAX_BYTES` | `20GiB` and `5GiB` | Total capacity limits per folder. Protected items can leave a folder above budget. Zero and unbounded values are rejected. |
+| `EVIDENCE_RETENTION_BATCH_SIZE` | `2000` | Items per automatic pass per folder, from 1 to 100,000. |
+| `RECORDINGS_ROOT`, `CAPTURES_ROOT`, `SESSION_PROFILES_ROOT` | Scenario data directories | Set explicit installation paths before importing archives. A leased test uses its own routed storage. |
+| `ARTIFACT_DEFAULT_PROFILE` | `standard` | Default collection preset for workflow runs. Explicit [execution settings](../../api/browser/config/artifact_profiles.go) can override it. |
+| `SESSION_STRATEGY` | `reuse` | Default for eligible workflows. `fresh` and `clean` isolate runs. A journey or a simulated browser uses a fresh session. This does not grant access to another profile. |
+| `EXECUTION_MAX_CONCURRENT` | `4` | Positive workflow concurrency limit. |
+| `EXECUTION_MAX_TIMEOUT_MS`, `DRIVER_EXECUTION_TIMEOUT_MS` | `7200000` in the service manifest | Ceilings for automatic workflow timeouts and individual driver requests. A shorter caller deadline still applies. Without the manifest overrides the limits are 270,000 and 300,000 ms. |
+| `RECORDING_DEFAULT_STREAM_QUALITY`, `RECORDING_DEFAULT_STREAM_FPS` | `55` and `30` | JPEG quality from 1 to 100 and requested frames per second from 1 to 60. Actual rates depend on capture and transport. |
+
+**Upgrading an existing installation.** Remove the old `BAS_` prefix and use
+`DEVICE_CONTROL_BROWSER_` on retained settings. The API rejects retired
+archive, retention, profile and session settings before opening storage. It
+never reads an old key as a live override. Replace `BAS_OWNER_RETENTION_MAX_BYTES`
+with a separate budget for each folder. The old global limit was read and
+discarded. Set per-run artifact size limits on the workflow itself.
+For a CLI receipt, rename `BAS_BROWSER_CONSENT_RECEIPT` or
+`BAS_BROWSER_APPROVAL_RECEIPT` to `DEVICE_CONTROL_BROWSER_CONSENT_RECEIPT` or
+`DEVICE_CONTROL_BROWSER_APPROVAL_RECEIPT`. Ordinary isolated browsing needs
+neither receipt. Personal access still requires the operator's decision.
+
+See [browser process settings](../../api/browser/config/config.go),
+[local retention](../../api/browser/config/retention.go) and
+[driver settings](../../playwright-driver/CONFIG-TIERS.md). Object store
+lifecycle rules, if used, must be configured on the bucket separately.
+
+### Optional online account
+
+Ordinary local browser sessions and Studio startup do not require a subscription. For online AI, the operator chooses the funding route and approves a budget. The [account handler](../../api/browser/handlers/ai/account.go) uses a [verified subscription](../../api/browser/services/entitlement/service.go). The current bearer and signed lease must agree. AI Gateway and the billing authority own credit reservation and settlement.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DEVICE_CONTROL_ENTITLEMENT_SERVICE_URL` | Discover Landing Page Business Suite through Vrooli | Set the approved subscription authority for this deployment. |
+| `DEVICE_CONTROL_ENTITLEMENT_REQUEST_TIMEOUT_MS` | 5000 | Bound the remote lease lookup in milliseconds. |
+
+The issuing authority determines expiry. A saved lease alone cannot authorize a new online operation. Disconnecting clears the local account and lease. Review [commercial delivery](../business/MONETIZATION.md) separately from personal usage.
 
 ### Agent physical-device availability policy
 
@@ -122,36 +173,17 @@ Single source of truth for everything the lifecycle needs to know.
 | `environment` | static env vars set for every lifecycle step |
 | `dependencies.resources` | shared local resources (postgres, redis, qdrant, …) |
 
-The template ships with `dependencies.resources: {}` — SQLite is
-in-process, so no resource is required. Scenarios add resources here
-when they need shared infrastructure.
+The local data store uses SQLite. Consult [integrations](../concepts/INTEGRATIONS.md) for which operations need another scenario or provider.
 
 ## Schema bootstrap
 
-Schema is owned per-domain. `api/internal/<dom>/schema.sql` declares
-each domain's tables and is embedded into the binary through Go's embed directive
-from `api/internal/<dom>/schema.go::Schema()`. Cross-cutting
-infrastructure (postgres extensions, custom types, cross-domain views)
-lives in `api/internal/database/system.sql` — empty by default in
-SQLite scenarios.
+[Startup](../../api/main.go) initializes each routed database in this order.
 
-The shared registry at `api/internal/modules/registry.go::AllSchemas()`
-collects them in order (system first, then domains alphabetical), and
-`apidb.EnsureSchemas(ctx, db, modules.AllSchemas()...)` from
-`api-core/database` applies them at startup. The path is idempotent —
-all DDL uses `CREATE TABLE IF NOT EXISTS` / `ALTER TABLE … ADD COLUMN
-IF NOT EXISTS`, so re-runs on every boot are no-ops.
+1. Apply the [module schemas](../../api/internal/modules/registry.go), including surfaces, verification and Workbench.
+2. [Initialize browser tables](../../api/browser/database/connection.go), accounting for projects, workflow files and earlier execution metadata in an existing store.
+3. Apply [Workbench retention](../../api/internal/workbench/browser_retention.sql) once the browser storage it references exists.
 
-Adding a column lands in the same diff as the Go struct field, the
-repository scan, and the proto wire shape — single location, single
-edit. Drops/renames in production data need the brownfield
-versioned-migration helpers (`Migrate` / `MigrationProvider` in
-`api-core/database`, deferred until the first scenario hits the pain).
-
-See [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md#domain-owned-schema)
-for the design rationale and [`../internal/SEAMS.md`](../internal/SEAMS.md)
-for the per-seam table including each domain's `<domain>.Schema` and
-`database.SystemSchema`.
+Keep schema, reader and writer changes together. Verify the change on a fresh database and on a private copy with older rows. Confirm repeated startup is safe. Use the [data inventory](../concepts/DATA.md) and [recovery procedure](../operations/RECOVERY.md) for an upgrade that changes stored state or referenced files.
 
 ## CLI config file
 
@@ -163,36 +195,24 @@ Resolution order (first match wins):
 3. `~/.vrooli/config/device-control/config.json`
 4. `~/.config/vrooli/device-control/config.json`
 
-File shape:
+## API selection and authority
 
-```json
-{
-  "api_base": "http://localhost:15001/api/v1",
-  "token": "optional-auth-token"
-}
-```
+Local operators need no configuration and no sign-in. Opening the interface
+makes the person its local operator; `device-control studio --open` opens it.
+Use `device-control --instance <name> ...` to choose a running workspace.
+Verified agent and service identities keep their own bounded access, and a
+request from another website never receives operator access. Reach from
+another device goes through the access-protected tunnel.
+On supported hosts the local operator CLI uses the operating system owner
+socket. An explicit API base selects an endpoint and conveys no authority.
 
-Set values via the CLI rather than editing the file directly:
-
-```bash
-device-control configure api_base http://localhost:15001/api/v1
-device-control configure token <token>
-```
-
-## API-base resolution precedence
-
-When the CLI calls the API, the base URL is resolved in this order
-(first match wins):
-
-1. `--api-base <url>` flag
-2. Scenario-prefixed env vars (above)
-3. CLI config file (`api_base` field)
-4. Vrooli lifecycle port detection (`vrooli scenario port device-control API_PORT`)
-5. Compile-time default (only set if explicitly configured in `app.go`)
-
-If none of these resolve, the command exits with an actionable error
-("API not available — try `--auto-start` or `vrooli scenario start
-device-control`").
+Agent Manager supplies the current identity for agent requests. Shared
+targets require the matching active grant and control ID. Fresh Android
+guests have isolated in-memory inventory, a separate temporary profile and
+a private ADB server. The resource command `resource-android-sdk avd-session`
+requires an installed Android image and Linux KVM. See
+[agent commands](cli-commands.md#android-controls-for-agents) for creation,
+input, duration limits and release.
 
 ## Test/CI configuration
 
@@ -205,6 +225,33 @@ device-control`").
 
 These files are read by tooling (`vrooli scenario test`, `test-genie`,
 the doc viewer) — keep them in sync with the code they describe.
+
+### Temporary Android acceptance check
+
+Run the focused opt-in check from the repository root on a Linux KVM host
+with the Android 36 system image already installed. The test uses a fresh
+profile, private ADB and a synthetic owner inventory. It verifies changed
+pixels after an upward swipe and a bounded Back hold, then checks that the
+controller released. An owner approves one agent, reclaims and returns
+control, and verifies that a second run cannot attach, observe or release.
+After closing the guest, the test reviews and replays the recorded key,
+swipe and controller hold on a second clean profile. It never selects an
+existing device or launches an inference runner. See the
+[Android workspace bridge](../../api/internal/androidinput/README.md)
+for the guest display and encoder prerequisites.
+
+```bash
+(
+  set -eu
+  work=$(mktemp -d)
+  trap 'rm -f "$work/resource-android-sdk" && rmdir "$work"' EXIT
+  (cd resources/android-sdk/cli && go build -o "$work/resource-android-sdk" .)
+  cd scenarios/device-control/api
+  export DEVICE_CONTROL_TEST_ANDROID_SDK_CLI="$work/resource-android-sdk"
+  export DEVICE_CONTROL_TEST_ANDROID_SDK_ROOT="$HOME/.vrooli/resources/android-sdk"
+  go test ./internal/surfaces -run '^TestStudioAgainstIsolatedAndroid$' -count=1 -timeout=360s -v
+)
+```
 
 ### Unit testing policy profile
 

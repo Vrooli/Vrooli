@@ -131,28 +131,19 @@ func (r *DefaultPlatformResolver) resolveLinuxCommand(artifactPath string) (stri
 		return "", nil, "", fmt.Errorf("failed to set AppImage executable bit: %w", err)
 	}
 
-	// Smoke tests must be deterministic in headless CI, where a direct AppImage
-	// launch can hang indefinitely while trying to mount FUSE. AppImage's
-	// extract-and-run mode skips that mount and still exercises the packaged
-	// application. Keep an explicit extraction fallback for older AppImages.
-	script := `set -eu
-APPIMAGE="$1"
-shift
-
-# Avoid a FUSE mount, which is unavailable or can hang in CI/sandboxes.
-APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGE" "$@" && exit 0
-
-# Fallback path (no FUSE required)
-tmp="$(mktemp -d)"
-cleanup() { rm -rf "$tmp"; }
-trap cleanup EXIT
-
-(cd "$tmp" && "$APPIMAGE" --appimage-extract >/dev/null 2>&1)
-(cd "$tmp/squashfs-root" && ./AppRun "$@")`
-
-	args := []string{"-c", script, "sh", artifactPath, "--smoke-test"}
-	display := fmt.Sprintf("%s --smoke-test (with AppImage extract fallback)", artifactPath)
-	return "sh", args, display, nil
+	// Headless workers do not need access to FUSE. Run the packaged entry
+	// point once. A nonzero exit can come from the application itself, so
+	// treating it as a mount failure would repeat effects and mask errors.
+	// A fresh root prevents the AppImage runtime from reusing leftover
+	// binaries on the warm launch. Preserve the profile independently.
+	const extractAndRun = `set -eu
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/image.XXXXXXXX")
+trap 'rm -rf -- "$scratch"' EXIT
+unset NO_CLEANUP
+TMPDIR="$scratch" APPIMAGE_EXTRACT_AND_RUN=1 "$@"`
+	args := []string{"-c", extractAndRun, "appimage", artifactPath, "--smoke-test"}
+	display := fmt.Sprintf("%s --smoke-test (AppImage extract-and-run)", artifactPath)
+	return "/bin/sh", args, display, nil
 }
 
 func (r *DefaultPlatformResolver) resolveWindowsCommand(artifactPath string) (string, []string, string, error) {

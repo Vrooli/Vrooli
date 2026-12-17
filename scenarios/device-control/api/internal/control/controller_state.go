@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"device-control/strategy"
 	"github.com/google/uuid"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 const (
@@ -21,12 +21,13 @@ const (
 // ControllerStateResult describes the bounded hold and whether the full
 // neutral state was acknowledged. It never implies target-side verification.
 type ControllerStateResult struct {
-	Termination string    `json:"termination"`
-	StartedAt   time.Time `json:"started_at"`
-	ReleasedAt  time.Time `json:"released_at"`
-	HoldMS      int64     `json:"hold_ms"`
-	ReleaseOK   bool      `json:"release_ok"`
-	AuditID     string    `json:"audit_id,omitempty"`
+	State       strategy.ControllerState `json:"-"`
+	Termination string                   `json:"termination"`
+	StartedAt   time.Time                `json:"started_at"`
+	ReleasedAt  time.Time                `json:"released_at"`
+	HoldMS      int64                    `json:"hold_ms"`
+	ReleaseOK   bool                     `json:"release_ok"`
+	AuditID     string                   `json:"audit_id,omitempty"`
 }
 
 // ControllerClearResult reports transport acknowledgement separately from
@@ -44,6 +45,18 @@ func (s *Service) HoldControllerState(ctx context.Context, deviceID, actor, leas
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	lease, err := s.sessionToken(ctx, deviceID, leaseToken, false)
+	if err != nil {
+		return ControllerStateResult{}, err
+	}
+	if lease.Actor != actor {
+		return ControllerStateResult{}, fmt.Errorf("lease is owned by another actor")
+	}
+	return s.holdControllerState(ctx, lease, transport, state, hold, deadline)
+}
+
+func (s *Service) holdControllerState(ctx context.Context, lease Session, transport string, state strategy.ControllerState, hold, deadline time.Duration) (ControllerStateResult, error) {
+	deviceID := lease.DeviceID
 	if err := validateControllerState(state, false); err != nil {
 		return ControllerStateResult{}, err
 	}
@@ -57,18 +70,18 @@ func (s *Service) HoldControllerState(ctx context.Context, deviceID, actor, leas
 		return ControllerStateResult{}, fmt.Errorf("controller deadline must be between 1ms and %s", maxControllerDeadline)
 	}
 
-	lease, err := s.sessionForLease(ctx, deviceID, leaseToken)
-	if err != nil {
-		return ControllerStateResult{}, err
-	}
-	if lease.Actor != actor {
-		return ControllerStateResult{}, fmt.Errorf("lease is owned by another actor")
-	}
 	opCtx, finish, err := s.registerSessionOperation(ctx, lease, deviceID, deadline)
 	if err != nil {
 		return ControllerStateResult{}, err
 	}
 	defer finish()
+	return s.applyControllerHold(opCtx, lease, transport, state, hold)
+}
+
+// Both a live command and a flow hold a registered operation here. A second
+// registration would either deadlock or bypass the original drain fence.
+func (s *Service) applyControllerHold(opCtx context.Context, lease Session, transport string, state strategy.ControllerState, hold time.Duration) (ControllerStateResult, error) {
+	deviceID := lease.DeviceID
 	resolved, err := s.requireCurrentEffectRoute(deviceID, transport)
 	if err != nil {
 		return ControllerStateResult{}, err
@@ -94,7 +107,7 @@ func (s *Service) HoldControllerState(ctx context.Context, deviceID, actor, leas
 		}
 		state = normalized
 	}
-	result := ControllerStateResult{StartedAt: time.Now().UTC(), HoldMS: hold.Milliseconds(), Termination: "completed"}
+	result := ControllerStateResult{State: state, StartedAt: time.Now().UTC(), HoldMS: hold.Milliseconds(), Termination: "completed"}
 	actuationErr := controller.SetControllerState(opCtx, cloneControllerState(state))
 	if actuationErr != nil {
 		result.Termination = "actuation_failed"
@@ -105,7 +118,7 @@ func (s *Service) HoldControllerState(ctx context.Context, deviceID, actor, leas
 		}
 	}
 	// Detach cleanup from caller/deadline cancellation but bound it independently.
-	releaseCtx, cancelRelease := context.WithTimeout(context.WithoutCancel(ctx), controllerReleaseTimeout)
+	releaseCtx, cancelRelease := context.WithTimeout(context.WithoutCancel(opCtx), controllerReleaseTimeout)
 	releaseErr := controller.SetControllerState(releaseCtx, strategy.ControllerState{})
 	cancelRelease()
 	result.ReleasedAt = time.Now().UTC()
@@ -113,7 +126,7 @@ func (s *Service) HoldControllerState(ctx context.Context, deviceID, actor, leas
 	if releaseErr != nil {
 		result.Termination = "release_failed"
 	}
-	result.AuditID = s.auditControllerState(ctx, lease, deviceID, resolved, "controller-hold", result.Termination, len(state.Buttons), len(state.Axes), result.HoldMS, result.ReleaseOK)
+	result.AuditID = s.auditControllerState(opCtx, lease, deviceID, resolved, "controller-hold", result.Termination, len(state.Buttons), len(state.Axes), result.HoldMS, result.ReleaseOK)
 	if releaseErr != nil {
 		return result, fmt.Errorf("controller state release failed (%s): %w", result.Termination, releaseErr)
 	}
@@ -212,18 +225,23 @@ func (s *Service) ClearControllerState(ctx context.Context, deviceID, actor, lea
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if deadline <= 0 {
-		deadline = 3 * time.Second
-	}
-	if deadline > maxControllerDeadline {
-		return ControllerClearResult{}, fmt.Errorf("controller deadline exceeds %s", maxControllerDeadline)
-	}
-	lease, err := s.sessionForLease(ctx, deviceID, leaseToken)
+	lease, err := s.sessionToken(ctx, deviceID, leaseToken, false)
 	if err != nil {
 		return ControllerClearResult{}, err
 	}
 	if lease.Actor != actor {
 		return ControllerClearResult{}, fmt.Errorf("lease is owned by another actor")
+	}
+	return s.clearControllerState(ctx, lease, transport, deadline)
+}
+
+func (s *Service) clearControllerState(ctx context.Context, lease Session, transport string, deadline time.Duration) (ControllerClearResult, error) {
+	deviceID := lease.DeviceID
+	if deadline <= 0 {
+		deadline = 3 * time.Second
+	}
+	if deadline > maxControllerDeadline {
+		return ControllerClearResult{}, fmt.Errorf("controller deadline exceeds %s", maxControllerDeadline)
 	}
 	opCtx, finish, err := s.registerSessionOperation(ctx, lease, deviceID, deadline)
 	if err != nil {
@@ -259,15 +277,14 @@ func (s *Service) ClearControllerState(ctx context.Context, deviceID, actor, lea
 }
 
 func (s *Service) auditControllerState(ctx context.Context, lease Session, deviceID, transport, verb, outcome string, buttons, axes int, holdMS int64, releaseOK bool) string {
-	auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
-	defer cancel()
+
 	audit := Audit{
 		ID: uuid.NewString(), Actor: lease.Actor, DeviceID: deviceID, Transport: transport,
 		CausationID: uuid.NewString(), LeaseID: lease.ID, Verb: verb, Outcome: outcome,
 		CreatedAt: time.Now().UTC(), RedactionVerified: true, Interactive: true, EvidenceBacked: false,
 		Details: map[string]string{"button_count": fmt.Sprint(buttons), "axis_count": fmt.Sprint(axes), "hold_ms": fmt.Sprint(holdMS), "release_ok": fmt.Sprint(releaseOK)},
 	}
-	s.persistDirectAudit(auditCtx, audit)
+	s.journal.Append(ctx, audit)
 	return audit.ID
 }
 

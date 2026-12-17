@@ -138,11 +138,9 @@ func TestDefaultCLIStagerStagesCurrentPlatformShim(t *testing.T) {
 		shimName += ".exe"
 	}
 	shimPath := filepath.Join(tmpDir, "bin", shimName)
-	info, err := os.Stat(shimPath)
+	src, err := stager.runtimeResolver.Resolve()
 	if err != nil {
-		t.Fatalf("stat current platform shim %q: %v", shimPath, err)
+		t.Fatal(err)
 	}
-	if info.Size() == 0 {
-		t.Fatalf("current platform shim %q is empty", shimPath)
-	}
+	assertPortableGoBinary(t, shimPath, src)
 }

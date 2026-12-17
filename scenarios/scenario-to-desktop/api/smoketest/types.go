@@ -249,8 +249,8 @@ type Status struct {
 	ArtifactPageCacheResidencyPct *float64                       `json:"artifact_page_cache_residency_pct,omitempty"`
 	PerformanceStatus             string                         `json:"performance_status,omitempty"`
 	PerformanceReason             string                         `json:"performance_reason,omitempty"`
-	ProtocolPhases                []PerformancePhase             `json:"protocol_phases,omitempty"`
-	DemoPhases                    []PerformancePhase             `json:"demo_phases,omitempty"`
+	ProtocolPhases                []deliveryramp.PhaseDuration   `json:"protocol_phases,omitempty"`
+	DemoPhases                    []deliveryramp.PhaseDuration   `json:"demo_phases,omitempty"`
 }
 
 // ProcessLifetimeCheck is retained per packaged launch so smoke and measured
@@ -261,13 +261,6 @@ type ProcessLifetimeCheck struct {
 	Passed    bool   `json:"passed"`
 	Remaining []int  `json:"remaining_descendant_pids,omitempty"`
 	Assertion string `json:"assertion,omitempty"`
-}
-
-type PerformancePhase struct {
-	Name       string `json:"name"`
-	Available  bool   `json:"available"`
-	DurationMs int64  `json:"duration_ms,omitempty"`
-	Reason     string `json:"reason,omitempty"`
 }
 
 type JourneyReview struct {

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"device-control/strategy/androidadb"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
 )
 
 func TestGuardWorkspaceH264FencesInvalidState(t *testing.T) {
@@ -81,5 +81,48 @@ func TestGuardWorkspaceH264BatchesInOrderAndStopsAfterGuardFailure(t *testing.T)
 	})
 	if !errors.Is(err, ErrDeviceTargetUnavailable) || checks != 2 || published < 1 || published > 8 {
 		t.Fatalf("err=%v checks=%d published=%d", err, checks, published)
+	}
+}
+
+func TestGuardWorkspaceH264BoundsAnUnresponsiveViewer(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		bytes, capacity int
+	}{
+		{"picture count", 1, 24},
+		{"encoded bytes", 4 << 20, 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// The downstream viewer is stalled. The producer must reject
+			// pressure instead of accumulating work or dropping a prediction.
+			viewer := make(chan struct{})
+			pressure := make(chan struct{})
+			accepted := 0
+			frame := make([]byte, tc.bytes)
+			capture := func(ctx context.Context, deliver func(androidadb.WorkspaceH264Picture) error) error {
+				defer close(pressure)
+				if err := deliver(androidadb.WorkspaceH264Picture{AnnexB: frame, Keyframe: true, ReceivedAt: time.Now()}); err != nil {
+					return err
+				}
+				<-viewer
+				for i := 0; i <= tc.capacity; i++ {
+					if err := deliver(androidadb.WorkspaceH264Picture{AnnexB: frame, ReceivedAt: time.Now()}); err != nil {
+						return err
+					}
+					accepted++
+				}
+				return nil
+			}
+			err := guardWorkspaceH264(t.Context(), capture, func() bool { return true }, func(pic androidadb.WorkspaceH264Picture) error {
+				if pic.Keyframe {
+					close(viewer)
+					<-pressure
+				}
+				return nil
+			})
+			if !errors.Is(err, ErrDeviceTargetUnavailable) || accepted != tc.capacity {
+				t.Fatalf("admitted %d pending pictures, result %v", accepted, err)
+			}
+		})
 	}
 }

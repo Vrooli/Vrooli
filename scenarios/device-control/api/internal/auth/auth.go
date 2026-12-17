@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"github.com/google/uuid"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
@@ -159,18 +159,6 @@ func NewStore(db dbLike, resolver Resolver) (*Store, error) {
 	s := &Store{db: db, resolver: resolver, profiles: map[string]Profile{}}
 	if db == nil {
 		return s, nil
-	}
-	if _, err := db.ExecContext(context.Background(), `
-CREATE TABLE IF NOT EXISTS device_control_auth_profiles (
- id TEXT PRIMARY KEY, device_id TEXT NOT NULL, method TEXT NOT NULL,
- credential_identity TEXT NOT NULL, credential_field TEXT NOT NULL,
- verification TEXT NOT NULL, max_attempts INTEGER NOT NULL,
- attempt_limit_ms INTEGER NOT NULL, settle_ms INTEGER NOT NULL,
- status TEXT NOT NULL, last_outcome TEXT NOT NULL DEFAULT '',
- revoked_at TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS device_control_auth_profiles_device ON device_control_auth_profiles(device_id, status);`); err != nil {
-		return nil, fmt.Errorf("initialize authentication profiles: %w", err)
 	}
 	return s, s.load(context.Background())
 }
@@ -425,6 +413,13 @@ func (s *Store) SavePairingCertificate(ctx context.Context, serial string, certi
 	return s.resolver.Provision(ctx, identity, pairingCertificateField, string(certificate))
 }
 
+// HasPairingCertificate checks credential metadata only. Browsing Devices
+// must never load private key material into the inventory.
+func (s *Store) HasPairingCertificate(ctx context.Context, serial string) bool {
+	serial = strings.TrimSpace(serial)
+	return s.resolver != nil && serial != "" && s.resolver.Status(ctx, pairingCertificateIdentity(serial), pairingCertificateField).Configured
+}
+
 func (s *Store) LoadPairingCertificate(ctx context.Context, serial string) ([]byte, error) {
 	serial = strings.TrimSpace(serial)
 	if serial == "" {
@@ -506,13 +501,11 @@ func (s *Store) Unlock(ctx context.Context, profileID, deviceID string, before s
 		response.Outcome, response.NextAction = OutcomeUnsupported, "use a strategy with an unlock adapter"
 		return response, nil
 	}
-	switch p.Method {
-	case MethodPIN, MethodNumeric:
-		// The Android adapter currently supports only numeric key-event input.
-	case MethodBiometric, MethodHumanGated:
+	switch method, known := LookupUnlockMethod(p.Method); {
+	case p.Method == MethodBiometric || p.Method == MethodHumanGated:
 		response.Outcome, response.NextAction = OutcomeHumanRequired, nextForOutcome(OutcomeHumanRequired)
 		return response, nil
-	default:
+	case !known || method.Secret == SecretNone:
 		response.Outcome, response.NextAction = OutcomeUnsupported, nextForOutcome(OutcomeUnsupported)
 		return response, nil
 	}
@@ -578,7 +571,7 @@ func nextForOutcome(outcome string) string {
 	case OutcomeHumanRequired:
 		return "have an operator complete authentication, then re-probe"
 	case OutcomeUnsupported:
-		return "use a supported Android PIN method or an operator gate"
+		return "save a PIN, password or pattern for this device, or use an operator gate"
 	case OutcomeWrongCredential:
 		return "verify the credential; automatic retries are disabled"
 	case OutcomeUnknownState:

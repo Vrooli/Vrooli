@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"device-control/internal/environment"
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/environment"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 type Entity struct {
@@ -101,6 +101,7 @@ func (s *Strategy) entityDeclaration() strategy.Declaration {
 	case "sensor", "binary_sensor":
 		capabilities[strategy.CapSensor] = strategy.Capability{Name: strategy.CapSensor, Status: strategy.StatusAvailable, StateClass: strategy.StateBearing}
 	case "media_player":
+		d.Operations = []string{"play", "pause", "stop", "next", "previous", "volume-up", "volume-down", "volume"}
 		capabilities[strategy.CapMedia] = strategy.Capability{Name: strategy.CapMedia, Status: strategy.StatusAvailable, StateClass: strategy.EventBearing}
 	case "camera":
 		capabilities[strategy.CapScreenshot] = strategy.Capability{Name: strategy.CapScreenshot, Status: strategy.StatusAvailable, StateClass: strategy.EventBearing}

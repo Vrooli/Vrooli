@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	internal "device-control/internal/control"
-	internalflows "device-control/internal/flows"
 	"github.com/gorilla/mux"
+	internal "github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
 )
 
 func (h *handler) liveFlowRuns(w http.ResponseWriter, r *http.Request) {

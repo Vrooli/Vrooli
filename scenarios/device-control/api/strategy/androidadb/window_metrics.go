@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 const maxAndroidWindowDumpBytes = 512 * 1024

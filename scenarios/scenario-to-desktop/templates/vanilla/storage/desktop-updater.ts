@@ -1,146 +1,209 @@
 import { randomUUID } from "node:crypto";
-import * as fs from "node:fs";
-import { app, dialog, type BrowserWindow } from "electron";
-import { autoUpdater } from "electron-updater";
+import { app, dialog, type BrowserWindow, type MessageBoxOptions } from "electron";
 import type { TelemetryLevel } from "../telemetry/types";
-import { createUpdateApplyTransition } from "./update-apply";
+import { createUpdateApplyTransition, type VerifiedUpdate } from "./update-apply";
 import { installVerifiedAppImage } from "./appimage-install";
-import { createUpdateStateWriter, markUpdateIntentApplying, writeUpdateIntent, type UpdateRecoveryFileSystem, type UpdateState, type UpdateStateName } from "./update-recovery";
+import {
+    createUpdateStateWriter, markUpdateIntentApplying, writeUpdateIntent,
+    type UpdateRecoveryFileSystem, type UpdateState, type UpdateStateName,
+} from "./update-recovery";
+
+// The generated entry supplies electron-updater. Tests use the same event
+// boundary without loading Electron or opening a real release feed.
+export interface DesktopUpdateClient {
+    autoInstallOnAppQuit: boolean;
+    autoDownload: boolean;
+    allowPrerelease: boolean;
+    channel: string | null;
+    on(event: "checking-for-update", listener: () => void): unknown;
+    on(event: "update-available" | "update-downloaded", listener: (info: { version: string }) => void): unknown;
+    on(event: "download-progress", listener: (progress: { percent: number }) => void): unknown;
+    on(event: "error", listener: (error: Error) => void): unknown;
+    quitAndInstall(silent: boolean, restart: boolean): void;
+    checkForUpdatesAndNotify(): Promise<unknown>;
+    checkForUpdates(): Promise<{ isUpdateAvailable?: boolean; updateInfo?: unknown } | null>;
+}
 
 interface DesktopUpdaterDependencies {
     appConfig: { ENABLE_AUTO_UPDATER: boolean; APP_ID: string; APP_VERSION: string };
     updateConfig: { PROVIDER: string; CHANNEL: string; SERVER_URL: string; AUTO_CHECK: boolean };
     isUpdateApplyTest: boolean;
-    getMainWindow(): BrowserWindow | null;
+    getMainWindow: () => BrowserWindow | null;
+    getUpdater: () => DesktopUpdateClient;
     recoveryFS: UpdateRecoveryFileSystem;
-    getUpdateIntentPath(): string;
-    getUpdateStatePath(): string;
-    installedExecutableDigest(): Promise<string | undefined>;
-    recordTelemetry(event: string, details?: Record<string, unknown>, level?: TelemetryLevel): Promise<void>;
+    getUpdateIntentPath: () => string;
+    getUpdateStatePath: () => string;
+    installedExecutableDigest: () => Promise<string | undefined>;
+    recordTelemetry: (event: string, details?: Record<string, unknown>, level?: TelemetryLevel) => Promise<void>;
 }
 
 export function createDesktopUpdater({
-    appConfig: APP_CONFIG, updateConfig: UPDATE_CONFIG, isUpdateApplyTest, getMainWindow,
+    appConfig, updateConfig, isUpdateApplyTest, getMainWindow, getUpdater,
     recoveryFS, getUpdateIntentPath, getUpdateStatePath, installedExecutableDigest, recordTelemetry,
 }: DesktopUpdaterDependencies) {
-    let updateApplyTransition: ReturnType<typeof createUpdateApplyTransition> | undefined;
+    const { APP_ID: applicationId, APP_VERSION: fromVersion } = appConfig;
+    const { CHANNEL: channel, PROVIDER: provider } = updateConfig;
+    const target = { applicationId, channel, platform: process.platform, arch: process.arch };
+    const enabled = appConfig.ENABLE_AUTO_UPDATER && app.isPackaged && provider !== "none";
+    let transition: ReturnType<typeof createUpdateApplyTransition> | undefined;
+    let client: DesktopUpdateClient | undefined;
+    let writer: ReturnType<typeof createUpdateStateWriter> | undefined;
+    let checking = false;
 
-    let updateStateWriter: ReturnType<typeof createUpdateStateWriter> | undefined;
     async function persistUpdateState(state: UpdateStateName, fields: Partial<UpdateState> = {}, required = false): Promise<void> {
         try {
-            updateStateWriter ??= createUpdateStateWriter(recoveryFS, getUpdateStatePath());
-            await updateStateWriter({
-                ...fields,
-                schemaVersion: 1,
-                state,
-                observedAt: new Date().toISOString(),
-            });
+            writer ??= createUpdateStateWriter(recoveryFS, getUpdateStatePath());
+            await writer({ ...fields, schemaVersion: 1, state, observedAt: new Date().toISOString() });
         } catch (error) {
             await recordTelemetry("update_state_persist_failed", { state, error: String(error) }, "warn");
             if (required) throw error;
         }
     }
 
-    function setupAutoUpdater(): void {
-        if (!APP_CONFIG.ENABLE_AUTO_UPDATER || !app.isPackaged || UPDATE_CONFIG.PROVIDER === "none") { console.log("[Desktop App] Auto-updater disabled"); return; }
-        autoUpdater.logger = console;
-        autoUpdater.autoDownload = true;
+    async function prompt(options: MessageBoxOptions): Promise<number | undefined> {
+        const window = getMainWindow();
+        if (!window || window.isDestroyed()) return;
+        try {
+            const result = await dialog.showMessageBox(window, options);
+            if (!window.isDestroyed() && getMainWindow() === window) return result.response;
+        } catch {
+            await recordTelemetry("update_dialog_unavailable", { channel }, "warn");
+        }
+        return undefined;
+    }
 
-        // electron-updater resolves its default stable feed as latest-<platform>.yml.
-        // Assigning "stable" explicitly changes that lookup to stable-<platform>.yml,
-        // which electron-builder does not emit for its normal stable channel.
-        if (UPDATE_CONFIG.CHANNEL !== "stable") autoUpdater.channel = UPDATE_CONFIG.CHANNEL;
-        if (UPDATE_CONFIG.PROVIDER === "github") autoUpdater.allowPrerelease = UPDATE_CONFIG.CHANNEL !== "stable";
-        console.log(`[Desktop App] Auto-updater configured: Provider=${UPDATE_CONFIG.PROVIDER}, Channel=${UPDATE_CONFIG.CHANNEL}`);
-        autoUpdater.on("checking-for-update", () => { console.log("[Desktop App] Checking for update..."); recordTelemetry("update_check_started", { channel: UPDATE_CONFIG.CHANNEL }); });
-        autoUpdater.on("update-available", info => {
-            const version = String(info.version || "").trim();
-            if (!version || version === APP_CONFIG.APP_VERSION) {
-                void recordTelemetry("update_offer_rejected", { version, channel: UPDATE_CONFIG.CHANNEL, reason: "invalid successor version" }, "warn");
-                return;
-            }
-            void persistUpdateState("offered", { applicationId: APP_CONFIG.APP_ID, channel: UPDATE_CONFIG.CHANNEL, platform: process.platform, arch: process.arch, toVersion: version });
-            console.log("[Desktop App] Update available:", version);
-            void recordTelemetry("update_available", { version, channel: UPDATE_CONFIG.CHANNEL, application_id: APP_CONFIG.APP_ID, platform: process.platform, arch: process.arch });
-            const mainWindow = getMainWindow();
-            if (mainWindow && !mainWindow.isDestroyed()) void dialog.showMessageBox(mainWindow, { type: "info", title: "Update Available", message: `A new version (${version}) is available and will be downloaded automatically.`, buttons: ["OK"] });
+    async function prepare({ version: toVersion, artifactRef }: VerifiedUpdate): Promise<void> {
+        const marker = getUpdateIntentPath();
+        const fromArtifactRef = await installedExecutableDigest();
+        await writeUpdateIntent(recoveryFS, marker, {
+            ...target, schemaVersion: 1, fromVersion, toVersion, requestedAt: new Date().toISOString(), nonce: randomUUID(),
+            ...(fromArtifactRef && { fromArtifactRef }), toArtifactRef: artifactRef, state: "apply_pending",
         });
-        autoUpdater.on("update-not-available", info => { console.log("[Desktop App] Already on latest version:", info.version); });
-        autoUpdater.on("error", err => { updateApplyTransition?.failed(); console.error("[Desktop App] Update error:", err.message); void persistUpdateState("failed", { applicationId: APP_CONFIG.APP_ID, channel: UPDATE_CONFIG.CHANNEL, reason: err.message }); void recordTelemetry("update_error", { error: err.message, channel: UPDATE_CONFIG.CHANNEL }); });
-        autoUpdater.on("download-progress", progressObj => { console.log(`[Desktop App] Download progress: ${Math.round(progressObj.percent)}%`); if (progressObj.percent > 0) void persistUpdateState("downloading", { applicationId: APP_CONFIG.APP_ID, channel: UPDATE_CONFIG.CHANNEL, platform: process.platform, arch: process.arch }); });
-        updateApplyTransition = createUpdateApplyTransition({
-            updater: autoUpdater,
-            target: { applicationId: APP_CONFIG.APP_ID, serverURL: UPDATE_CONFIG.SERVER_URL, channel: UPDATE_CONFIG.CHANNEL, platform: process.platform, arch: process.arch },
-            prepare: async update => {
-                const markerPath = getUpdateIntentPath();
-                await writeUpdateIntent(recoveryFS, markerPath, {
-                    schemaVersion: 1,
-                    fromVersion: APP_CONFIG.APP_VERSION,
-                    toVersion: update.version,
-                    requestedAt: new Date().toISOString(),
-                    nonce: randomUUID(),
-                    applicationId: APP_CONFIG.APP_ID,
-                    channel: UPDATE_CONFIG.CHANNEL,
-                    platform: process.platform,
-                    arch: process.arch,
-                    fromArtifactRef: await installedExecutableDigest(),
-                    toArtifactRef: update.artifactRef,
-                    state: "apply_pending",
-                });
-                await persistUpdateState("apply_pending", { applicationId: APP_CONFIG.APP_ID, channel: UPDATE_CONFIG.CHANNEL, platform: process.platform, arch: process.arch, fromVersion: APP_CONFIG.APP_VERSION, toVersion: update.version, artifactRef: update.artifactRef }, true);
-                await markUpdateIntentApplying(recoveryFS, markerPath);
-                await persistUpdateState("applying", { applicationId: APP_CONFIG.APP_ID, channel: UPDATE_CONFIG.CHANNEL, platform: process.platform, arch: process.arch, fromVersion: APP_CONFIG.APP_VERSION, toVersion: update.version, artifactRef: update.artifactRef }, true);
-                await persistUpdateState("installing", {}, true);
-                await recordTelemetry("update_apply_requested", { version: update.version, channel: UPDATE_CONFIG.CHANNEL, to_artifact_ref: update.artifactRef });
-            },
+        const fields = { ...target, fromVersion, toVersion, artifactRef };
+        await persistUpdateState("apply_pending", fields, true);
+        await markUpdateIntentApplying(recoveryFS, marker);
+        await persistUpdateState("applying", fields, true);
+        await persistUpdateState("installing", {}, true);
+        await recordTelemetry("update_apply_requested", { version: toVersion, channel, to_artifact_ref: artifactRef });
+    }
+
+    function onFailure(error: unknown) {
+        void persistUpdateState("failed", { reason: String(error) });
+        void recordTelemetry("update_apply_failed", { error: String(error) }, "error");
+    }
+
+    function setupAutoUpdater(): void {
+        if (!enabled || client) return;
+        const updater = getUpdater();
+        client = updater;
+        updater.autoDownload = true;
+        // The default stable feed is latest-<platform>.yml. Explicitly
+        // assigning stable would request a file electron-builder never emits.
+        if (channel !== "stable") updater.channel = channel;
+        if (provider === "github") updater.allowPrerelease = channel !== "stable";
+        const install = createUpdateApplyTransition({
+            updater, target: { ...target, serverURL: updateConfig.SERVER_URL }, prepare, onFailure,
             install: async (restart, update) => {
                 if (process.platform === "linux" && process.env.APPIMAGE) {
                     if (!update.downloadedFile) throw new Error("verified AppImage download path is unavailable");
+                    // Replace the existing shortcut target atomically. The default
+                    // AppImage installer can execute the new image before relaunch.
                     const successor = await installVerifiedAppImage({
-                        fileSystem: fs.promises,
                         currentPath: process.env.APPIMAGE,
-                        downloadedFile: update.downloadedFile,
-                        artifactRef: update.artifactRef,
+                        downloadedFile: update.downloadedFile, artifactRef: update.artifactRef,
                     });
                     if (restart) app.relaunch({ execPath: successor, args: process.argv.slice(1) });
                     app.quit();
                     return;
                 }
-                autoUpdater.quitAndInstall(!restart, restart);
+                updater.quitAndInstall(!restart, restart);
             },
-            onFailure: error => { void persistUpdateState("failed", { reason: String(error) }); void recordTelemetry("update_apply_failed", { error: String(error) }, "error"); },
         });
-        autoUpdater.on("update-downloaded", info => {
-            if (updateApplyTransition!.phase === "applying" || updateApplyTransition!.phase === "installing") return;
-            console.log("[Desktop App] Update downloaded:", info.version);
-            const result = updateApplyTransition!.downloaded(info);
-            if (!result.ok) {
-                void persistUpdateState("failed", { applicationId: APP_CONFIG.APP_ID, channel: UPDATE_CONFIG.CHANNEL, platform: process.platform, arch: process.arch, toVersion: String(info.version), reason: result.reason });
-                void recordTelemetry("update_rejected", { version: info.version, channel: UPDATE_CONFIG.CHANNEL, reason: result.reason }, "error");
+        transition = install;
+        let downloading = false;
+        let confirmation = 0;
+        updater.on("checking-for-update", () => {
+            void recordTelemetry("update_check_started", { channel });
+        });
+        updater.on("update-available", (info) => {
+            const version = typeof info.version === "string" ? info.version.trim() : "";
+            if (!version || version === fromVersion) {
+                void recordTelemetry("update_offer_rejected", { version, channel, reason: "invalid successor version" }, "warn");
                 return;
             }
-            void persistUpdateState("verified", { applicationId: APP_CONFIG.APP_ID, channel: UPDATE_CONFIG.CHANNEL, platform: process.platform, arch: process.arch, toVersion: result.update.version, artifactRef: result.update.artifactRef });
-            void recordTelemetry("update_verified", { version: info.version, channel: UPDATE_CONFIG.CHANNEL, application_id: APP_CONFIG.APP_ID, platform: process.platform, arch: process.arch, to_artifact_ref: result.update.artifactRef });
-            const applyUpdate = () => updateApplyTransition!.apply(true).catch(error => { void persistUpdateState("failed", { reason: String(error) }); void recordTelemetry("update_apply_failed", { error: String(error) }, "error"); });
-            if (isUpdateApplyTest) { void applyUpdate(); return; }
-            const mainWindow = getMainWindow();
-            if (mainWindow && !mainWindow.isDestroyed()) void dialog.showMessageBox(mainWindow, { type: "info", title: "Update Ready", message: `Version ${info.version} has been downloaded. Restart now, or install when you quit the application.`, buttons: ["Restart Now", "Later"], defaultId: 0 }).then(({ response }) => { if (response === 0) void applyUpdate(); });
+            downloading = false;
+            void persistUpdateState("offered", { ...target, toVersion: version });
+            void recordTelemetry("update_available", { version, channel, application_id: applicationId, platform: target.platform, arch: target.arch });
+            void prompt({
+                type: "info", title: "Update Available",
+                message: `Version ${version} will download automatically.`, buttons: ["OK"],
+            });
         });
-        if (UPDATE_CONFIG.AUTO_CHECK) setTimeout(() => { console.log("[Desktop App] Performing automatic update check..."); autoUpdater.checkForUpdatesAndNotify().catch(err => { console.error("[Desktop App] Failed to check for updates:", err.message); }); }, 3000);
+        updater.on("error", () => {
+            confirmation++;
+            install.failed();
+            void persistUpdateState("failed", { ...target, reason: "Update service error" });
+            void recordTelemetry("update_error", { channel }, "error");
+        });
+        updater.on("download-progress", ({ percent }) => {
+            if (downloading || !(percent > 0)) return;
+            downloading = true;
+            void persistUpdateState("downloading", target);
+        });
+        updater.on("update-downloaded", (info) => {
+            if (install.phase === "applying" || install.phase === "installing") return;
+            const ticket = ++confirmation;
+            const result = install.downloaded(info);
+            if (!result.ok) {
+                void persistUpdateState("failed", { ...target, toVersion: info.version, reason: result.reason });
+                void recordTelemetry("update_rejected", { version: info.version, channel, reason: result.reason }, "error");
+                return;
+            }
+            const { version, artifactRef } = result.update;
+            void persistUpdateState("verified", { ...target, toVersion: version, artifactRef });
+            void recordTelemetry("update_verified", {
+                version, channel, application_id: applicationId, platform: target.platform, arch: target.arch, to_artifact_ref: artifactRef,
+            });
+            const restart = () => { void install.apply(true).catch(onFailure); };
+            if (isUpdateApplyTest) { restart(); return; }
+            void prompt({
+                type: "info", title: "Update Ready", message: `Version ${version} is ready.`,
+                detail: "Save your work before restarting. Choose Later to install when you quit.",
+                buttons: ["Restart Now", "Later"], defaultId: 1, cancelId: 1,
+            }).then((response) => {
+                if (response === 0 && ticket === confirmation && install.phase === "pending") restart();
+            });
+        });
+        if (updateConfig.AUTO_CHECK) setTimeout(() => {
+            void updater.checkForUpdatesAndNotify().catch(() => recordTelemetry("update_check_failed", { channel }, "warn"));
+        }, 3000);
     }
 
     async function checkForUpdatesManually(): Promise<void> {
-        const mainWindow = getMainWindow();
-        if (UPDATE_CONFIG.PROVIDER === "none") { if (mainWindow && !mainWindow.isDestroyed()) dialog.showMessageBox(mainWindow, { type: "info", title: "Updates Disabled", message: "Auto-updates are not configured for this application.", buttons: ["OK"] }); return; }
+        if (!client || checking) return;
+        checking = true;
         try {
-            console.log("[Desktop App] Manual update check triggered");
-            const result = await autoUpdater.checkForUpdates();
-            if (!result?.updateInfo && mainWindow && !mainWindow.isDestroyed()) dialog.showMessageBox(mainWindow, { type: "info", title: "No Updates", message: "You are running the latest version.", buttons: ["OK"] });
-        } catch (err) { console.error("[Desktop App] Manual update check failed:", err); if (mainWindow && !mainWindow.isDestroyed()) dialog.showMessageBox(mainWindow, { type: "error", title: "Update Check Failed", message: `Could not check for updates: ${err instanceof Error ? err.message : String(err)}`, buttons: ["OK"] }); }
+            const result = await client.checkForUpdates();
+            if (!result || (result.isUpdateAvailable === undefined && !result.updateInfo)) {
+                throw new Error("Update service unavailable");
+            }
+            if (result.isUpdateAvailable === false) {
+                await prompt({
+                    type: "info", title: "No Updates", message: "You are running the latest version.", buttons: ["OK"],
+                });
+            }
+        } catch {
+            await prompt({
+                type: "error", title: "Update Check Failed",
+                message: "Could not check for updates. Check your connection and try again.", buttons: ["OK"],
+            });
+        } finally {
+            checking = false;
+        }
     }
 
     return {
-        setupAutoUpdater, checkForUpdatesManually, persistUpdateState,
-        beforeQuit: (event: { preventDefault(): void }) => updateApplyTransition?.beforeQuit(event) ?? false,
+        enabled, setupAutoUpdater, checkForUpdatesManually, persistUpdateState,
+        beforeQuit: (event: { preventDefault(): void }) => transition?.beforeQuit(event) ?? false,
     };
 }

@@ -2,9 +2,9 @@ package control
 
 import (
 	"context"
-	"device-control/internal/desktophelper"
-	"device-control/internal/native/wayland"
 	"github.com/vrooli/api-core/owneridentity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/wayland"
 	"os/exec"
 	"regexp"
 	"time"

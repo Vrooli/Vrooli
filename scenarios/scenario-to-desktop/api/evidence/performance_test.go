@@ -18,7 +18,7 @@ func TestLaunchPhaseDurationsKeepsUnavailableSegmentsExplicit(t *testing.T) {
 		{Name: smoketest.EventSplashFirstPaint, MonotonicNs: 110},
 		{Name: smoketest.EventAppReady, MonotonicNs: 510},
 	}}
-	phases := LaunchPhaseDurations(trace)
+	phases := smoketest.LaunchPhases(trace)
 	if !phases[0].Available || phases[0].DurationMs != 0 {
 		t.Fatalf("process-to-splash phase = %+v", phases[0])
 	}

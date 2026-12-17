@@ -212,6 +212,11 @@
       }
     },
     "scenarios": {
+      "device-control": {
+        "required": false,
+        "startup_policy": "ignore",
+        "degraded_behavior": "The browser verification lane stays pending when the local execution and timeline owner is unavailable. Deployment and other checks remain independent."
+      },
       "scenario-dependency-analyzer": {
         "enabled": true,
         "required": true,

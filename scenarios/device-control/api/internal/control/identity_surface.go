@@ -4,9 +4,10 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
-	devicedomain "device-control/internal/devices"
-	identitydomain "device-control/internal/identity"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	identitydomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
 )
 
 // MergeDevices records an explicit owner assertion before combining two
@@ -28,6 +29,11 @@ func (s *Service) MergeDevices(ctx context.Context, canonicalID, memberID, claim
 	if err != nil {
 		return Device{}, err
 	}
+	finish, err := s.beginIdentityChange(canonicalID, memberID)
+	if err != nil {
+		return Device{}, err
+	}
+	defer func() { finish(err == nil) }()
 	merged, err := s.devices.MergeWithPersistence(canonicalID, memberID, claim, func(merged devicedomain.Record, snapshot devicedomain.MergeSnapshot) error {
 		return s.persistIdentityMergeTransaction(ctx, canonicalID, memberID, merged, snapshot)
 	})
@@ -35,19 +41,8 @@ func (s *Service) MergeDevices(ctx context.Context, canonicalID, memberID, claim
 		return Device{}, err
 	}
 	s.addAuditAlias(canonicalID, memberID)
-	_ = s.persistObservedTransportProfiles(ctx, merged)
 	s.mu.Lock()
-	if job := s.observerCancels[memberID]; job != nil {
-		job.stopping = true
-		job.cancel()
-	}
-	delete(s.transportStates, memberID)
-	for key, state := range s.transportProfiles {
-		if state.DeviceID == memberID {
-			delete(s.transportProfiles, key)
-		}
-	}
-	s.startObserverLocked(merged)
+	s.clearRouteLocked(memberID)
 	s.mu.Unlock()
 	return deviceFromRecord(merged), nil
 }
@@ -62,24 +57,33 @@ func (s *Service) SplitDevice(ctx context.Context, canonicalID string) ([]Device
 	}
 	defer unlockInventory()
 	canonicalID = strings.TrimSpace(canonicalID)
-	records, err := s.devices.Split(canonicalID)
+	ids := []string{canonicalID}
+	if snapshot, ok := s.devices.MergeSnapshot(canonicalID); ok {
+		for id := range snapshot.Members {
+			ids = append(ids, id)
+		}
+	}
+	finish, err := s.beginIdentityChange(ids...)
 	if err != nil {
 		return nil, err
 	}
-	if s.db != nil {
-		_, _ = s.db.ExecContext(ctx, `DELETE FROM device_control_identity_merges WHERE canonical_id = ?`, canonicalID)
-		_, _ = s.db.ExecContext(ctx, `DELETE FROM device_control_identity_claims WHERE device_id = ?`, canonicalID)
-		_, _ = s.db.ExecContext(ctx, `DELETE FROM device_control_transport_profiles WHERE device_id = ?`, canonicalID)
-		_, _ = s.db.ExecContext(ctx, `DELETE FROM device_control_transports WHERE device_id = ?`, canonicalID)
+	defer func() { finish(err == nil) }()
+	selected := make(map[string]transportState)
+	records, err := s.devices.SplitWithPersistence(canonicalID, func(restored []devicedomain.Record) error {
+		return s.persistSplit(ctx, canonicalID, restored, selected)
+	})
+	if err != nil {
+		return nil, err
 	}
+	s.mu.Lock()
 	for _, record := range records {
-		if err := s.persistIdentityClaims(ctx, record); err != nil {
-			return nil, err
+		s.clearRouteLocked(record.ID)
+		if state, ok := selected[record.ID]; ok {
+			s.transportStates[record.ID] = state
+			s.restoreTransportStrategy(state)
 		}
-		_ = s.persistObservedTransportProfiles(ctx, record)
 	}
-	// Keep the alias relation alive after split for historical audit lookup.
-	s.addAuditAlias(canonicalID, canonicalID)
+	s.mu.Unlock()
 	return devicesFromRecords(records), nil
 }
 
@@ -91,55 +95,45 @@ func devicesFromRecords(records []devicedomain.Record) []Device {
 	return devices
 }
 
-// AuditForDevice resolves historical merge aliases in addition to the current
-// device id. This preserves audit reachability without rewriting immutable
-// audit records when identities are merged or split.
-func (s *Service) AuditForDevice(ctx context.Context, deviceID string) []Audit {
-	ids := s.auditIDs(ctx, strings.TrimSpace(deviceID))
-	if len(ids) == 0 {
-		ids[deviceID] = struct{}{}
-	}
-	all := s.AuditContext(ctx)
-	out := make([]Audit, 0)
-	for _, record := range all {
-		if _, ok := ids[record.DeviceID]; ok {
-			out = append(out, record)
+// Inventory mutations are serialized. Fence only affected identities against
+// new leases while committing so unrelated input and cancellation stay live.
+func (s *Service) beginIdentityChange(ids ...string) (func(bool), error) {
+	s.sessionMu.Lock()
+	defer s.sessionMu.Unlock()
+	now := time.Now()
+	for _, id := range ids {
+		if turn := s.deviceTargetTurns[id]; turn != nil && turn.transferring {
+			return nil, ErrDeviceTargetBusy
+		}
+		for _, session := range s.sessions {
+			if session.DeviceID == id && ((session.State == "held" && session.ExpiresAt.After(now)) || s.activeCancels[session.ID] != nil || s.sessionDrains[session.ID] != nil) {
+				return nil, ErrDeviceTargetBusy
+			}
 		}
 	}
-	return out
+	for _, id := range ids {
+		s.deviceTargetTurnLocked(id).transferring = true
+	}
+	return func(committed bool) {
+		s.sessionMu.Lock()
+		defer s.sessionMu.Unlock()
+		for _, id := range ids {
+			// An idle control ID issued for an older identity must never approve
+			// sharing a newly composed device with an agent.
+			if committed {
+				delete(s.deviceTargetTurns, id)
+			} else {
+				s.deviceTargetTurns[id].transferring = false
+			}
+		}
+	}, nil
 }
 
-func (s *Service) auditIDs(ctx context.Context, deviceID string) map[string]struct{} {
-	ids := map[string]struct{}{deviceID: {}}
-	if s.db != nil {
-		rows, err := s.db.QueryContext(ctx, `SELECT canonical_id, alias_id FROM device_control_identity_aliases WHERE canonical_id = ? OR alias_id = ?`, deviceID, deviceID)
-		if err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var canonical, alias string
-				if rows.Scan(&canonical, &alias) == nil {
-					ids[canonical] = struct{}{}
-					ids[alias] = struct{}{}
-				}
-			}
-			return ids
-		}
+func (s *Service) clearRouteLocked(id string) {
+	delete(s.transportStrategies, id)
+	delete(s.transportStates, id)
+	if job := s.observerCancels[id]; job != nil {
+		job.stopping = true
+		job.cancel()
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for canonical, aliases := range s.auditAliases {
-		if canonical == deviceID {
-			for alias := range aliases {
-				ids[alias] = struct{}{}
-			}
-			continue
-		}
-		if _, ok := aliases[deviceID]; ok {
-			ids[canonical] = struct{}{}
-			for alias := range aliases {
-				ids[alias] = struct{}{}
-			}
-		}
-	}
-	return ids
 }

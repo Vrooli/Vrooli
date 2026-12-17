@@ -18,6 +18,10 @@ type credentialAuthorityFixture struct {
 	deletedVer string
 }
 
+func (a *credentialAuthorityFixture) ActiveReferenceVersion(credentialauthority.Identity, string) (string, error) {
+	return a.status.Version, nil
+}
+
 func (a *credentialAuthorityFixture) Recheck() { a.checks++ }
 func (a *credentialAuthorityFixture) PutCandidate(id credentialauthority.Identity, field, value string) (credentialauthority.CandidateRef, error) {
 	a.identity, a.field, a.value = id, field, value

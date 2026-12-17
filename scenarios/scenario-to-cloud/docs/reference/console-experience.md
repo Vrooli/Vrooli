@@ -3,7 +3,7 @@
 This document is the reconciled cloud experience specification for the
 deployment page (`#/deployments/<id>`) and the wizard's plan review, apply
 and operation views. It is written before the components and is the contract
-the vitest, accessibility and BAS evidence under
+the vitest, accessibility and browser evidence under
 the current scenario-to-cloud qualification evidence and the owner-produced
 receipts for this plan's candidate.
 proves. Requirements: STC-P0-038 (five operator questions), STC-P0-039
@@ -159,7 +159,7 @@ text remains.
 
 - vitest: every component state above, keyboard-only journeys with
   `userEvent.tab()`, axe on each surface.
-- BAS (`bas/cases/19-console/`): observer and mutating journeys against the
+- Device Control (`bas/cases/19-console/`): observer and mutating journeys against the
   running scenario. Apply, restore, and cancel use the routed test-storage
   lease and must emit target/data assertions; observer-only rendering cases
   remain useful but cannot satisfy mutating qualification.

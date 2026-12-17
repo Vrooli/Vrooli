@@ -13,7 +13,10 @@ import (
 	"github.com/vrooli/api-core/targetmodel"
 )
 
-var ErrDesktopAdmission = errors.New("desktop admission refused")
+var (
+	ErrDesktopAdmission       = errors.New("desktop admission refused")
+	ErrDesktopSharingDeclined = errors.New("the desktop did not grant the requested sharing permissions")
+)
 
 // DesktopRepository serializes callbacks across all users of the destination.
 // A successful return means the new state is durable. A callback error leaves
@@ -320,6 +323,13 @@ func (c *DesktopController) Act(ctx context.Context, command DesktopCommand) (De
 	return receipt, err
 }
 
+func (c *DesktopController) endSharing(ctx context.Context, s *DesktopState) error {
+	if portal, ok := c.native.(DesktopSharing); ok && len(s.Observers) == 0 {
+		return portal.EndSharing(ctx)
+	}
+	return nil
+}
+
 func (c *DesktopController) Stop(ctx context.Context, lease DesktopLease) error {
 	if c.authority.Authorize(ctx, lease, "stop") != nil {
 		return ErrDesktopAdmission
@@ -330,6 +340,15 @@ func (c *DesktopController) Stop(ctx context.Context, lease DesktopLease) error 
 	err := c.repo.Update(ctx, func(s *DesktopState) error {
 		if observer, ok := s.Observers[lease.Epoch]; ok && sameDesktopLease(observer.Lease, lease) && lease.HelperID == c.helperID && lease.Ref.Surface == c.surface && lease.Ref.DesktopSessionID == c.desktopID {
 			s.removeObserver(lease.Epoch, c.now())
+			if s.Lease == nil {
+				releaseErr = c.endSharing(ctx, s)
+				if releaseErr != nil {
+					s.CleanupPending = true
+					receipt := s.CleanupReceipts[lease.Epoch]
+					receipt.Released = false
+					s.CleanupReceipts[lease.Epoch] = receipt
+				}
+			}
 			c.pruneActivation(s, false)
 			return nil
 		}
@@ -339,6 +358,9 @@ func (c *DesktopController) Stop(ctx context.Context, lease DesktopLease) error 
 		}
 		c.pruneActivation(s, true)
 		releaseErr = c.native.ReleaseHeld(ctx)
+		if releaseErr == nil {
+			releaseErr = c.endSharing(ctx, s)
+		}
 		s.recordCleanup(c.now(), releaseErr)
 		// Release failure must not preserve authority for further queued actions.
 		s.Lease = nil

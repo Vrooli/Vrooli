@@ -57,22 +57,6 @@ var desktopSmokeJourney = validationmatrix.JourneySelection{
 	Required:      true,
 }
 
-// packagedBASConsentJourney binds the already exercised native PKCE, signed
-// BAS entitlement, consent lifecycle, and fake Gateway dispatch fixture to
-// the scenario-to-desktop execution owner. It is deliberately registered
-// only for BAS; other scenarios continue to use the provider catalog.
-var packagedBASConsentJourney = validationmatrix.JourneySelection{
-	JourneyID:            "browser-automation-studio:a15/packaged-bas-consent",
-	DisplayName:          "Packaged BAS consent and Gateway",
-	SourcePath:           "scenarios/ai-gateway/api/internal/identity:TestGatewayConsentBrowserJourney",
-	ExecutionMode:        "s2d-packaged-fixture",
-	Required:             true,
-	Category:             "packaged-consent-gateway",
-	Requirements:         []string{"native-pkce", "app-scoped-signed-entitlement", "consent-grant-reload-revoke", "fake-gateway-dispatch-refusal"},
-	EstimatedDurationSec: 120,
-	Safety:               validationmatrix.JourneySafety{Mutating: true, RequiresIsolation: true},
-}
-
 // packagedWebConsoleMonetizationJourney binds the Web Console paid-surface
 // fixture to the exact selected AppImage. The fixture is scenario-owned; S2D
 // only runs it and persists its evidence through the matrix contract.
@@ -96,19 +80,6 @@ func withDesktopSmokeJourney(journeys []validationmatrix.JourneySelection) []val
 	}
 	result := append([]validationmatrix.JourneySelection(nil), journeys...)
 	return append(result, desktopSmokeJourney)
-}
-
-func withPackagedBASConsentJourney(scenario string, journeys []validationmatrix.JourneySelection) []validationmatrix.JourneySelection {
-	if strings.TrimSpace(scenario) != "browser-automation-studio" {
-		return journeys
-	}
-	for _, journey := range journeys {
-		if journey.JourneyID == packagedBASConsentJourney.JourneyID {
-			return journeys
-		}
-	}
-	result := append([]validationmatrix.JourneySelection(nil), journeys...)
-	return append(result, packagedBASConsentJourney)
 }
 
 func withPackagedWebConsoleMonetizationJourney(scenario string, journeys []validationmatrix.JourneySelection) []validationmatrix.JourneySelection {
@@ -159,7 +130,6 @@ func (c *Client) Resolve(ctx context.Context, scenario string) (validationmatrix
 		return validationmatrix.CatalogSnapshot{}, fmt.Errorf("decode workflow-health catalog: %w", err)
 	}
 	journeys := withDesktopSmokeJourney(payload.Journeys)
-	journeys = withPackagedBASConsentJourney(scenario, journeys)
 	journeys = withPackagedWebConsoleMonetizationJourney(scenario, journeys)
 	return validationmatrix.CatalogSnapshot{Journeys: journeys}, nil
 }

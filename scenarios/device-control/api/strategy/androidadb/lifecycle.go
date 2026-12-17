@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func (a *Adapter) ReadApplicationLogs(ctx context.Context, pkg string) ([]byte, error) {
@@ -81,8 +81,7 @@ func (a *Adapter) AppLifecycle(ctx context.Context, request strategy.AppLifecycl
 	if operation == "package-enabled-set" {
 		return a.setPackageEnabled(ctx, request)
 	}
-	supported := map[string]bool{"launch": true, "focus": true, "close": true, "minimize": true, "restore": true, "stop": true, "uninstall": true, "clear-data": true, "grant-permission": true, "revoke-permission": true, "package-state": true, "package-signing-state": true, "network-state": true}
-	if !supported[operation] {
+	if operation != "package-signing-state" && strategy.Operation(operation).Route != strategy.RouteLifecycle {
 		return strategy.AppLifecycleResult{}, &strategy.UnsupportedCapabilityError{Capability: strategy.CapAppLifecycle, Operation: operation}
 	}
 	if operation == "package-state" {

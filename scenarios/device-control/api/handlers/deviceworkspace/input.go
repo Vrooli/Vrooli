@@ -5,7 +5,7 @@ import (
 	"io"
 	"net/http"
 
-	"device-control/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
 )
 
 func deviceTargetInput(service *control.Service) gatewayHandler {

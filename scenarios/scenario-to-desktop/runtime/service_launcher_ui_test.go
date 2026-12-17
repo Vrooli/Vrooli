@@ -614,3 +614,25 @@ func TestBuildUIHandlerHistoryBase(t *testing.T) {
 		}
 	}
 }
+
+func TestWebConsoleProxyPreservesOnlyLocalRendererAuthority(t *testing.T) {
+	ports := testutil.NewMockPortAllocator()
+	ports.SetPort("api", "api", 21011)
+	m := uiAPIManifest("api", "api")
+	m.App.Scenario = "web-console"
+	s := &Supervisor{portAllocator: ports, opts: Options{Manifest: m}}
+	proxy := s.buildAPIProxy(manifest.Service{ID: "ui"})
+	for peer, want := range map[string]string{
+		"127.0.0.1:45000": "127.0.0.1:21122",
+		"[::1]:45001":     "127.0.0.1:21122",
+		"192.0.2.4:45002": "",
+	} {
+		r := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:21122/api/v1/private-browser/device-control", nil)
+		r.RemoteAddr = peer
+		r.Header.Set("X-Forwarded-Host", "spoofed.invalid")
+		proxy.Director(r)
+		if got := r.Header.Get("X-Forwarded-Host"); got != want {
+			t.Fatalf("%s forwarded authority %q, want %q", peer, got, want)
+		}
+	}
+}

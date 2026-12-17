@@ -32,6 +32,9 @@ func (c *DesktopController) ActivateHelper(ctx context.Context, previousHelperID
 		// starts its own receipt namespace only after releasing held input.
 		c.pruneActivation(s, true)
 		releaseErr = c.native.ReleaseHeld(ctx)
+		if releaseErr == nil {
+			releaseErr = c.endSharing(ctx, s)
+		}
 		s.recordCleanup(c.now(), releaseErr)
 		s.Lease = nil
 		s.GrantID = ""
@@ -89,6 +92,7 @@ func (c *DesktopController) cleanup(ctx context.Context, force bool) error {
 				}
 			}
 		}
+		hadObservers := len(s.Observers) > 0
 		for epoch, observer := range s.Observers {
 			remove := force || observer.Lease.HelperID != c.helperID || !c.now().Before(observer.Lease.ExpiresAt)
 			if !remove && observer.GrantID != "" {
@@ -112,11 +116,17 @@ func (c *DesktopController) cleanup(ctx context.Context, force bool) error {
 			}
 		}
 		c.pruneActivation(s, false)
+		if _, portal := c.native.(DesktopSharing); portal && hadObservers && len(s.Observers) == 0 && s.Lease == nil {
+			mustRelease = true
+		}
 		if !mustRelease {
 			return nil
 		}
 		c.pruneActivation(s, true)
 		releaseErr = c.native.ReleaseHeld(ctx)
+		if releaseErr == nil {
+			releaseErr = c.endSharing(ctx, s)
+		}
 		s.recordCleanup(c.now(), releaseErr)
 		s.Lease = nil
 		s.GrantID = ""

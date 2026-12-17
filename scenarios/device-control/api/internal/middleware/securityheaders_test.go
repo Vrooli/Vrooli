@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"device-control/internal/middleware"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/middleware"
 
 	"github.com/stretchr/testify/require"
 )

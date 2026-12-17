@@ -10,8 +10,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"device-control/internal/native/atspi"
-	"device-control/internal/sessions"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/atspi"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 
 	"github.com/google/uuid"
 )

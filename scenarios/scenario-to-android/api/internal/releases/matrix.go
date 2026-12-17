@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/localhttp"
 	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	validationmatrix "github.com/vrooli/vrooli/packages/delivery-ramp-go/validationmatrix"
 	domainv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain"
@@ -92,7 +92,7 @@ type Executor struct {
 	JourneyPlan      deliveryramp.JourneyPlan
 	JourneyPlans     map[string]deliveryramp.JourneyPlan
 	ResolveTransport func(context.Context, string, string, *http.Client) string
-	RunJourney       func(context.Context, deliveryramp.DriverRequest, string, string, string, *http.Client) (deliveryramp.JourneyResult, error)
+	RunJourney       func(context.Context, deliveryramp.DriverRequest, string, string, *http.Client) (deliveryramp.JourneyResult, error)
 }
 
 const defaultAndroidPackageName = "com.vrooli.generated.app"
@@ -133,21 +133,17 @@ func (e Executor) Execute(ctx context.Context, request validationmatrix.CellRequ
 	if request.Metadata["package_name"] == "" {
 		request.Metadata["package_name"] = artifact.Metadata["package_name"]
 	}
-	deviceURL, err := resolveURL(ctx, "device-control", os.Getenv("DEVICE_CONTROL_URL"))
-	if err != nil {
-		return validationmatrix.CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_UNAVAILABLE, Reason: err.Error()}
+	// Inventory, lease, native actions and WebView automation belong to
+	// one authenticated Device Control instance for the entire journey.
+	deviceURL := localhttp.BaseURL
+	client := e.HTTP
+	if client == nil {
+		client = &http.Client{Transport: localhttp.NewScenarioTransport("device-control", false)}
+		defer client.CloseIdleConnections()
 	}
 	deviceTransport := transportForTarget(request.Target)
 	if e.ResolveTransport != nil {
-		deviceTransport = e.ResolveTransport(ctx, deviceURL, request.Target.GetTargetId(), e.HTTP)
-	}
-	basURL, err := resolveURL(ctx, "browser-automation-studio", os.Getenv("BAS_URL"))
-	if err != nil {
-		return validationmatrix.CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_UNAVAILABLE, Reason: err.Error()}
-	}
-	client := e.HTTP
-	if client == nil {
-		client = http.DefaultClient
+		deviceTransport = e.ResolveTransport(ctx, deviceURL, request.Target.GetTargetId(), client)
 	}
 	journeyPlan := e.JourneyPlan
 	if selected, ok := e.JourneyPlans[request.Journey.JourneyID]; ok {
@@ -160,7 +156,7 @@ func (e Executor) Execute(ctx context.Context, request validationmatrix.CellRequ
 	if e.RunJourney == nil {
 		return validationmatrix.CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_UNAVAILABLE, Reason: "Android journey runner is not configured"}
 	}
-	result, runErr := e.RunJourney(ctx, requestToRun, deviceURL, basURL, deviceTransport, client)
+	result, runErr := e.RunJourney(ctx, requestToRun, deviceURL, deviceTransport, client)
 	report := map[string]string{}
 	if result.ReviewRecordingPath != "" {
 		report["review_recording_path"] = result.ReviewRecordingPath
@@ -249,17 +245,6 @@ func validImmutableRefForDigest(ref, checksum string) bool {
 		}
 	}
 	return "sha256:"+parts[1] == strings.TrimSpace(checksum)
-}
-
-func resolveURL(ctx context.Context, scenario, configured string) (string, error) {
-	if strings.TrimSpace(configured) != "" {
-		return strings.TrimRight(configured, "/"), nil
-	}
-	url, err := discovery.ResolveScenarioURLDefault(ctx, scenario)
-	if err != nil {
-		return "", fmt.Errorf("resolve %s URL: %w", scenario, err)
-	}
-	return strings.TrimRight(url, "/"), nil
 }
 
 func targetFromDescriptor(descriptor *domainv1.ValidationTargetDescriptor) deliveryramp.Target {

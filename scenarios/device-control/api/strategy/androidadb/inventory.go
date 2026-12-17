@@ -8,9 +8,18 @@ import (
 	"strings"
 	"time"
 
-	"device-control/internal/identity"
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
+
+// ForInventoryEndpoint limits even the property reads in Enumerate to the
+// selected transport. A caller must still verify the returned device ID.
+func (a *Adapter) ForInventoryEndpoint(endpoint, expectedSerial string) *Adapter {
+	adapter := a.newScope()
+	adapter.identitySerial, adapter.endpoint = expectedSerial, endpoint
+	adapter.transport = transportForSerial(endpoint)
+	return adapter
+}
 
 func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 	runner := a.runner
@@ -24,6 +33,7 @@ func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 	}
 	now := time.Now().UTC()
 	devices := make([]strategy.Device, 0)
+	guest := runnerGuest(runner)
 	avdCounts := make(map[string]int)
 	for _, line := range strings.Split(string(out), "\n") {
 		fields := strings.Fields(strings.TrimSpace(line))
@@ -31,6 +41,9 @@ func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 			continue
 		}
 		serial, state := fields[0], fields[1]
+		if guest != nil && serial != guest.serial {
+			continue
+		}
 		if a.endpoint != "" && serial != a.endpoint {
 			continue
 		}
@@ -152,6 +165,33 @@ func (a *Adapter) DescribeCapture(ctx context.Context, kind string) (strategy.De
 }
 
 func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
+	return a.describe(ctx, true)
+}
+
+func (a *Adapter) DescribeInventory(ctx context.Context) (strategy.Declaration, error) {
+	// Enumeration resolves the serial first. An unbound adb shell can silently
+	// target the only attached phone before its identity has been checked.
+	if a.serial == "" {
+		return strategy.Declaration{StrategyID: a.ID(), Description: "Android phones and emulators through ADB", Status: strategy.StatusUnverified, NextActions: []string{"Choose an Android device to check its capabilities."}, SupportedHostOS: []string{"linux", "macos", "windows"}}, nil
+	}
+	return a.describe(ctx, false)
+}
+
+// An inventory poll may reuse evidence that a viewer decoded a real frame.
+// It must never call screencap to obtain that evidence on the user's behalf.
+func (a *Adapter) inventoryScreenshot(ctx context.Context) strategy.Capability {
+	if a.probes.fresh(a.screenshotSelector(), time.Now()) {
+		return strategy.ProbeCapability(strategy.CapScreenshot, true, "", "", "recently decoded ADB frame")
+	}
+	next := "Request a frame to verify screenshot access."
+	_, err := a.runner.Run(ctx, "adb", a.args("shell", "test", "-x", "/system/bin/screencap")...)
+	if err != nil {
+		return strategy.ProbeCapability(strategy.CapScreenshot, false, "screencap is unavailable", next, "adb shell test -x /system/bin/screencap")
+	}
+	return strategy.Capability{Name: strategy.CapScreenshot, Status: strategy.StatusUnverified, NextAction: next, ProbeEvidence: "screencap installed, no frame requested"}
+}
+
+func (a *Adapter) describe(ctx context.Context, capture bool) (strategy.Declaration, error) {
 	if unsupported, ok := strategy.ResolveHostSupport(a.ID(), "Android phones and emulators through ADB", []string{"linux", "darwin", "windows"}); ok {
 		return unsupported, nil
 	}
@@ -163,21 +203,21 @@ func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
 	// Capture probes can be slow on Android TV. Run the independent screenshot
 	// and recorder checks alongside the other capability probes so a slow PNG
 	// does not consume the entire inventory deadline before recorder detection.
-	type screenshotResult struct {
-		available bool
-		next      string
-	}
-	screenshot := make(chan screenshotResult, 1)
+	screenshot := make(chan strategy.Capability, 1)
 	recorder := make(chan error, 1)
-	go func() { available, next := a.probeScreenshot(ctx); screenshot <- screenshotResult{available, next} }()
+	go func() {
+		if !capture {
+			screenshot <- a.inventoryScreenshot(ctx)
+			return
+		}
+		available, next := a.probeScreenshot(ctx)
+		screenshot <- strategy.ProbeCapability(strategy.CapScreenshot, available, next, next, "adb exec-out screencap -p")
+	}()
 	go func() {
 		_, err := a.runner.Run(ctx, "adb", a.args("shell", "screenrecord", "--help")...)
 		recorder <- err
 	}()
-	// AndroidADB's public `input keyevent` command emits a complete key event
-	// pair. It does not expose persistent key-down/up state or analog axes, so
-	// CapInput must not be promoted to the stronger stateful controller claim.
-	caps[strategy.CapControllerState] = unsupportedControllerStateCapability()
+	caps[strategy.CapControllerState] = a.controllerCapability(ctx)
 	probes := []struct {
 		name string
 		args []string
@@ -185,7 +225,6 @@ func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
 	}{
 		{strategy.CapDeviceRestart, []string{"shell", "getprop", "sys.boot_completed"}, "restart requires an authorized, boot-complete Android device"},
 		{strategy.CapInput, []string{"shell", "input", "--help"}, "adb shell input is unavailable; verify the device is authorized"},
-		{strategy.CapScreenshot, []string{"exec-out", "screencap", "-p"}, "adb screencap is unavailable; verify the device is authorized"},
 		{strategy.CapSemanticTree, []string{"shell", "uiautomator", "help"}, "uiautomator is unavailable on this device image"},
 		{strategy.CapAppLifecycle, []string{"shell", "pm", "list", "packages"}, "package manager access is unavailable on this device image"},
 		{strategy.CapPermissions, []string{"shell", "pm", "list", "packages"}, "package permission access is unavailable on this device image"},
@@ -206,15 +245,8 @@ func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
 			caps[probe.name] = strategy.ProbeCapability(probe.name, available, probe.next, probe.next, evidence)
 			continue
 		}
-		if probe.name == strategy.CapScreenshot {
-			// A non-zero exit is not the only screenshot failure: some firmware
-			// images stream a valid container prefixed with log noise, and
-			// others return non-image bytes. Require an actually decodable frame
-			// so the declaration cannot claim screenshot support the observer
-			// path would then reject with "image: unknown format".
-			// The independently running probe is collected after the lightweight
-			// checks; its result remains tied to this exact device and context.
-			continue
+		if !capture && probe.name == strategy.CapDeviceLogs {
+			probe.args = []string{"logcat", "--help"}
 		}
 		_, err := a.runner.Run(ctx, "adb", a.args(probe.args...)...)
 		caps[probe.name] = strategy.ProbeCapability(probe.name, err == nil, probe.next, probe.next, "adb "+strings.Join(probe.args, " "))
@@ -222,20 +254,18 @@ func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
 	screenCap := caps[strategy.CapInput]
 	screenCap.Name = strategy.CapScreenControl
 	caps[strategy.CapScreenControl] = screenCap
+	if input := caps[strategy.CapInput]; input.Status == strategy.StatusAvailable {
+		input.InputSteps = strategy.TouchInputSteps()
+		caps[strategy.CapInput] = input
+	}
 	debugState := a.readWirelessDebuggingState(ctx)
 	nativeAvailable := a.transport == "usb" && debugState != nil && debugState.NativeSupported != nil && *debugState.NativeSupported
 	caps[strategy.CapWirelessDebugging] = strategy.ProbeCapability(strategy.CapWirelessDebugging, nativeAvailable, "native wireless debugging requires a supported Android version and an authorized USB connection", "Connect the device over USB and authorize debugging; use legacy wireless promotion on older Android versions", "Android SDK level and device class; execution must verify the setting")
-	var screenshotProbe screenshotResult
 	select {
-	case screenshotProbe = <-screenshot:
-	default:
-		select {
-		case screenshotProbe = <-screenshot:
-		case <-ctx.Done():
-			screenshotProbe.next = "screenshot probe timed out"
-		}
+	case caps[strategy.CapScreenshot] = <-screenshot:
+	case <-ctx.Done():
+		caps[strategy.CapScreenshot] = strategy.ProbeCapability(strategy.CapScreenshot, false, "screenshot probe timed out", "Check the selected device.", "")
 	}
-	caps[strategy.CapScreenshot] = strategy.ProbeCapability(strategy.CapScreenshot, screenshotProbe.available, screenshotProbe.next, screenshotProbe.next, "adb exec-out screencap -p")
 	var recordingErr error
 	select {
 	case recordingErr = <-recorder:

@@ -23,7 +23,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"strconv"
 	"time"
 )
 
@@ -40,6 +39,7 @@ func main() {
 	uploadError := flag.Bool("upload-error", false, "Simulate telemetry upload error")
 	telemetryPath := flag.String("telemetry-path", "", "Output telemetry path")
 	userData := flag.String("user-data-dir", "", "Isolated desktop profile directory")
+	stderr := flag.Bool("stderr", false, "Write diagnostic output to stderr")
 	flag.Parse()
 
 	// Check for smoke test mode
@@ -56,6 +56,10 @@ func main() {
 		fmt.Fprintln(os.Stdout, "FIXTURE_TEMP_ROOT="+os.TempDir())
 	}
 
+	if *stderr {
+		fmt.Fprintln(os.Stderr, "STDERR: Test fixture stderr output")
+		fmt.Fprintln(os.Stderr, "STDERR: This should appear in stderr logs")
+	}
 	runSmokeTestFixture(*delay, *failInit, *failReady, *failResult, *noExit, *crash, *uploadSuccess, *uploadError, *telemetryPath)
 }
 
@@ -63,18 +67,6 @@ func runSmokeTestFixture(delay int, failInit, failReady, failResult, noExit, cra
 	// Check environment
 	if os.Getenv("SMOKE_TEST") != "1" {
 		_, _ = fmt.Fprintln(os.Stdout, "Warning: SMOKE_TEST environment variable not set to 1")
-	}
-
-	// Check for environment-based delay override
-	if envDelay := os.Getenv("SMOKE_TEST_DELAY_MS"); envDelay != "" {
-		if d, err := strconv.Atoi(envDelay); err == nil && d > 0 {
-			delay = d
-		}
-	}
-
-	if os.Getenv("SMOKE_TEST_STDERR") != "" {
-		fmt.Fprintln(os.Stderr, "STDERR: Test fixture stderr output")
-		fmt.Fprintln(os.Stderr, "STDERR: This should appear in stderr logs")
 	}
 
 	if failInit {

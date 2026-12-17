@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	authdomain "device-control/internal/auth"
-	"device-control/strategy"
+	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // captureGapNextActions names the exact next commands for a capability gap, so

@@ -3,7 +3,7 @@ package control
 import (
 	"slices"
 
-	devicedomain "device-control/internal/devices"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
 )
 
 // DeviceTargetController describes the default virtual controller for a target.
@@ -46,7 +46,9 @@ var televisionVolumeActions = []DeviceTargetControllerAction{
 }
 
 func (s *Service) defaultDeviceTargetController(record devicedomain.Record, target DeviceTarget) *DeviceTargetController {
-	if target.DeviceClass == "tv" {
+	// Only a verified remote transport may select a remote layout. Model names
+	// guide inventory labels, never the set of allowed inputs.
+	if deviceTargetIsTelevision(record) {
 		actions := slices.Clone(televisionNavigationActions)
 		for _, action := range televisionVolumeActions {
 			if route, _ := s.deviceTargetVolumeRoute(record, action.ID); route != nil {

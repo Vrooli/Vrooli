@@ -337,6 +337,8 @@ func (d *FakeSSHDriver) PushArtifacts(_ context.Context, p onboard.ArtifactPushP
 	if d.RemoteArtifacts.Vrooli == "" {
 		return onboard.RemoteArtifacts{
 			Vrooli: "/tmp/artifacts/vrooli", BridgeCLI: "/tmp/artifacts/vrooli-bridge", Agent: "/tmp/artifacts/vrooli-bridge-agent",
+			Watchdog: "/tmp/artifacts/vrooli-watchdog", AutohealLoop: "/tmp/artifacts/vrooli-autoheal-loop",
+			AutohealLoopManifest: "/tmp/artifacts/vrooli-autoheal-loop.freshness.json",
 		}, nil
 	}
 	return d.RemoteArtifacts, nil
@@ -462,7 +464,10 @@ func (f *FakeArtifactBuilder) Build(_ context.Context, p onboard.ArtifactBuildPa
 			Vrooli: "/cp/artifacts/vrooli", VrooliSidecar: "/cp/artifacts/vrooli.fp",
 			BridgeCLI: "/cp/artifacts/vrooli-bridge", BridgeSidecar: "/cp/artifacts/vrooli-bridge.fp",
 			Agent: "/cp/artifacts/vrooli-bridge-agent", AgentSidecar: "/cp/artifacts/vrooli-bridge-agent.fp",
-			Fingerprint: "test-fingerprint", Target: p.Target,
+			Watchdog:             "/cp/artifacts/vrooli-watchdog",
+			AutohealLoop:         "/cp/artifacts/vrooli-autoheal-loop",
+			AutohealLoopManifest: "/cp/artifacts/vrooli-autoheal-loop.freshness.json",
+			Fingerprint:          "test-fingerprint", Target: p.Target,
 		}
 	}
 	return f.Result, nil

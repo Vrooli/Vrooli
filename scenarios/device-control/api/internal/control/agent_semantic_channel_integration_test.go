@@ -13,13 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/devices"
-	internalflows "device-control/internal/flows"
-	"device-control/internal/navigationmemory"
-	"device-control/strategy"
-	"device-control/strategy/androidadb"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/navigationmemory"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 	_ "modernc.org/sqlite"
 )
 
@@ -143,9 +143,8 @@ func TestAgentRunUsesConcreteADBEventChannelAndVerifiedGraphWithoutDumpsOrModel(
 	db, err := sql.Open("sqlite", "file:agent-semantic-channel-integration?mode=memory&cache=shared")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
-	svc, err := NewWithDB(strategyregistry.New(adapter), db)
+	svc, err := NewWithDB(strategyregistry.New(adapter), db, evidenceRoots(t))
 	require.NoError(t, err)
-	svc.SetEvidenceDir(t.TempDir())
 	const deviceID = "event-channel-emulator-fixture"
 	svc.devices.Upsert(devices.Record{ID: deviceID, Name: "Android emulator fixture", Serial: "serial-1", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, Capabilities: caps})
 

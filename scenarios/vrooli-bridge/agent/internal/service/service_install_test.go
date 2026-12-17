@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	platformgo "github.com/vrooli/platform-go"
+
 	"vrooli-bridge/agent/internal/platform"
 
 	"github.com/stretchr/testify/require"
@@ -117,7 +119,7 @@ func TestSystemScopeRequiresExplicitServiceUser(t *testing.T) {
 	_, err := SystemdUnit(d)
 	require.EqualError(t, err, "system service user is required")
 
-	_, err = WindowsServiceCreateArgs(d)
+	_, err = WindowsTask(d)
 	require.EqualError(t, err, "system service user is required")
 }
 
@@ -363,37 +365,71 @@ func TestLaunchdPlist_EscapesXML(t *testing.T) {
 	require.NotContains(t, plist, "&b=2<x>")
 }
 
-// [REQ:BRG-P0-007] Windows drives the SCM through a typed, idempotent command
-// sequence. The fake responses model the native `sc.exe` output; they do not
-// substitute for a real Windows host run.
+type fakeWindowsNativeServiceOps struct {
+	options     platformgo.NativeServiceOptions
+	installed   int
+	uninstalled int
+	status      platformgo.NativeServiceResult
+	writeFile   bool
+}
+
+func (f *fakeWindowsNativeServiceOps) Install(options platformgo.NativeServiceOptions) (platformgo.NativeServiceResult, error) {
+	f.options = options
+	f.installed++
+	if f.writeFile {
+		if err := os.MkdirAll(filepath.Dir(options.Path), 0o700); err != nil {
+			return platformgo.NativeServiceResult{}, err
+		}
+		if err := os.WriteFile(options.Path, []byte(options.Content), 0o600); err != nil {
+			return platformgo.NativeServiceResult{}, err
+		}
+	}
+	return platformgo.NativeServiceResult{Name: options.Name, Path: options.Path, Running: true, Enabled: true, State: platformgo.ServiceStateRunning}, nil
+}
+
+func (f *fakeWindowsNativeServiceOps) Uninstall(options platformgo.NativeServiceOptions) (platformgo.NativeServiceResult, error) {
+	f.uninstalled++
+	return platformgo.NativeServiceResult{Name: options.Name, Path: options.Path, State: platformgo.ServiceStateStopped}, nil
+}
+
+func (f *fakeWindowsNativeServiceOps) Status(options platformgo.NativeServiceOptions) (platformgo.NativeServiceResult, error) {
+	f.options = options
+	return f.status, nil
+}
+
+func newTestWindowsManager(ops *fakeWindowsNativeServiceOps, dir string) windowsManager {
+	if ops.writeFile == false {
+		ops.writeFile = true
+	}
+	if ops.status.State == "" {
+		ops.status = platformgo.NativeServiceResult{Running: true, Enabled: true, State: platformgo.ServiceStateRunning}
+	}
+	return windowsManager{ops: ops, taskPath: func(Definition) (string, error) {
+		return filepath.Join(dir, "vrooli-bridge-agent.xml"), nil
+	}}
+}
+
+// [REQ:BRG-P0-007] Windows uses the shared platform-go Task Scheduler installer
+// with a typed S4U task definition, converges idempotently, and verifies the
+// on-disk definition for tampering.
 func TestWindowsManager_InstallStatusUninstall(t *testing.T) {
 	d := installDef()
-	runner := &scriptedRunner{responses: []scriptedResponse{
-		{err: errFakeErr("1060: service does not exist")},
-		{},
-		{},
-		{out: "STATE              : 4  RUNNING\n        PID                : 4242\n"},
-		{out: "START_TYPE         : 2   AUTO_START\nBINARY_PATH_NAME   : /bin/sh --control-plane-url https://cp.example --node-id n1\nSERVICE_START_NAME : vrooli-agent\n"},
-		{out: "STATE              : 4  RUNNING\n        PID                : 4242\n"},
-		{out: "START_TYPE         : 2   AUTO_START\nBINARY_PATH_NAME   : /bin/sh --control-plane-url https://cp.example --node-id n1\nSERVICE_START_NAME : vrooli-agent\n"},
-		{out: "STATE              : 1  STOPPED\n"},
-		{err: errFakeErr("1062: service is not active")},
-		{},
-	}}
-	m := windowsManager{runner: runner}
+	ops := &fakeWindowsNativeServiceOps{}
+	m := newTestWindowsManager(ops, t.TempDir())
 
 	installed, err := m.Install(context.Background(), d)
 	require.NoError(t, err)
+	require.True(t, installed.Configured)
 	require.True(t, installed.Enabled)
 	require.True(t, installed.Running)
 	require.Equal(t, platform.ServiceManagerWindows, installed.Kind)
-	require.Equal(t, []string{
-		"sc.exe queryex vrooli-bridge-agent",
-		"sc.exe create vrooli-bridge-agent binPath= /bin/sh --control-plane-url https://cp.example --node-id n1 start= auto DisplayName= Vrooli Bridge node agent obj= vrooli-agent",
-		"sc.exe start vrooli-bridge-agent",
-		"sc.exe queryex vrooli-bridge-agent",
-		"sc.exe qc vrooli-bridge-agent",
-	}, runner.argvStrings()[:5])
+	require.Equal(t, 1, ops.installed)
+	require.Equal(t, d.Name, ops.options.Name)
+	require.True(t, ops.options.User)
+	require.Equal(t, d.ExecPath, ops.options.Executable)
+	require.Equal(t, d.Args, ops.options.Args)
+	require.Equal(t, platformgo.KindDaemon, ops.options.Kind)
+	require.Contains(t, ops.options.Content, "<LogonType>S4U</LogonType>")
 
 	status, err := m.Status(context.Background(), d)
 	require.NoError(t, err)
@@ -401,37 +437,33 @@ func TestWindowsManager_InstallStatusUninstall(t *testing.T) {
 	require.True(t, status.Configured)
 	require.True(t, status.Running)
 	require.True(t, status.Enabled)
-	require.Equal(t, 4242, status.PID)
 
 	removed, err := m.Uninstall(context.Background(), d)
 	require.NoError(t, err)
 	require.True(t, removed.Removed)
-	require.Equal(t, []string{
-		"sc.exe queryex vrooli-bridge-agent",
-		"sc.exe stop vrooli-bridge-agent",
-		"sc.exe delete vrooli-bridge-agent",
-	}, runner.argvStrings()[7:])
+	require.Equal(t, 1, ops.uninstalled)
 }
 
-func TestWindowsManagerStatus_RejectsTamperedServiceConfiguration(t *testing.T) {
+func TestWindowsManagerStatus_RejectsTamperedTaskDefinition(t *testing.T) {
 	d := installDef()
-	runner := &scriptedRunner{responses: []scriptedResponse{
-		{out: "STATE              : 4  RUNNING\n        PID                : 4242\n"},
-		{out: "START_TYPE         : 2   AUTO_START\nBINARY_PATH_NAME   : C:\\Users\\Public\\rogue.exe\nSERVICE_START_NAME : Administrator\n"},
-	}}
-	m := windowsManager{runner: runner}
+	ops := &fakeWindowsNativeServiceOps{}
+	m := newTestWindowsManager(ops, t.TempDir())
+	_, err := m.Install(context.Background(), d)
+	require.NoError(t, err)
+	path, err := m.taskPathFor(d)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, []byte("tampered"), 0o600))
 
 	status, err := m.Status(context.Background(), d)
 	require.NoError(t, err)
 	require.True(t, status.Installed)
 	require.False(t, status.Configured)
-	require.True(t, status.Running)
 	require.Contains(t, status.Detail, "CONFIGURATION_MISMATCH")
 }
 
-func TestWindowsManager_MissingServiceIsReadOnlyNoop(t *testing.T) {
-	runner := &scriptedRunner{responses: []scriptedResponse{{err: errFakeErr("1060: does not exist")}, {err: errFakeErr("1060: does not exist")}}}
-	m := windowsManager{runner: runner}
+func TestWindowsManager_MissingTaskIsReadOnlyNoop(t *testing.T) {
+	ops := &fakeWindowsNativeServiceOps{}
+	m := newTestWindowsManager(ops, t.TempDir())
 	res, err := m.Status(context.Background(), installDef())
 	require.NoError(t, err)
 	require.False(t, res.Installed)

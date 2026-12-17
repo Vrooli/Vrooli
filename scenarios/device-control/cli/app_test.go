@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -9,7 +10,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/vrooli/api-core/localhttp"
+	"github.com/vrooli/cli-core/cliapptest"
 	"github.com/vrooli/cli-core/cliutil"
 )
 
@@ -140,5 +144,59 @@ func TestMetadata(t *testing.T) {
 	}
 	if strings.TrimSpace(appVersion) == "" {
 		t.Fatal("appVersion must not be empty")
+	}
+}
+
+func TestLocalDeviceCommandsUseInstanceOwnerSocket(t *testing.T) {
+	if !localhttp.Supported {
+		t.Skip("requires owner sockets")
+	}
+	cliapptest.IsolateAgentEnvironment(t)
+	t.Setenv("VROOLI_CLI_CONFIG_DIR", t.TempDir())
+	for _, key := range []string{"DEVICE_CONTROL_API_BASE_URL", "API_BASE_URL", "VITE_API_BASE_URL", "DEVICE_CONTROL_API_URL", "VROOLI_API_BASE_URL", "DEVICE_CONTROL_API_PORT"} {
+		t.Setenv(key, "")
+	}
+	t.Setenv("DEVICE_CONTROL_API_TOKEN", "fixture")
+	variant := fmt.Sprintf("fixture%d", time.Now().UnixNano())
+	listener, err := localhttp.Listen(cliutil.InstanceSlug(appName, variant))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cliutil.SetInstanceOverride(appName, "")
+	seen := make(chan string, 10)
+	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !localhttp.IsOwner(r.Context()) || r.Header.Get("Authorization") != "" {
+			t.Error("expected owner-only request without credentials")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/health" {
+			_, _ = w.Write([]byte(`{"status":"healthy"}`))
+			return
+		}
+		seen <- r.Method + " " + r.URL.Path
+		_, _ = w.Write([]byte(`{"devices":[]}`))
+	})}
+	done := make(chan error, 1)
+	go func() { done <- localhttp.Serve(server, listener) }()
+	t.Cleanup(func() {
+		_ = server.Close()
+		_ = listener.Close()
+		if err := <-done; err != http.ErrServerClosed {
+			t.Error(err)
+		}
+		_ = os.Remove(listener.Addr().String() + ".lock")
+	})
+	app, err := NewApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Run([]string{"--instance", variant, "device", "list", "--json"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(seen) != 1 {
+		t.Fatalf("expected exactly one inventory request, got %d", len(seen))
+	}
+	if got := <-seen; got != "GET /api/v1/devices" {
+		t.Fatalf("unexpected request %q", got)
 	}
 }

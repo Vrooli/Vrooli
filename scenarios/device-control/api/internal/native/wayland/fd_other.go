@@ -3,6 +3,7 @@
 package wayland
 
 import (
+	"context"
 	"os"
 
 	"github.com/godbus/dbus/v5"
@@ -14,4 +15,8 @@ func portalRemoteFile(fd dbus.UnixFD) *os.File {
 		_ = f.Close()
 	}
 	return nil
+}
+
+func startPortalFrames(context.Context, *os.File, PipeWireStream, int, int) (portalFrames, error) {
+	return nil, ErrUnavailable
 }

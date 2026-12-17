@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -36,16 +37,54 @@ func newPairingDB(t *testing.T) (*sql.DB, *scheduletest.FakeClock) {
 // fakeRegistrar records the facts it was asked to register and hands back
 // sequential node ids.
 type fakeRegistrar struct {
-	calls []pairing.NodeFacts
-	err   error
+	mu     sync.Mutex
+	calls  []pairing.NodeFacts
+	err    error
+	nodes  map[string]string
+	nextID int
 }
 
 func (f *fakeRegistrar) RegisterNode(_ context.Context, facts pairing.NodeFacts) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.calls = append(f.calls, facts)
 	if f.err != nil {
 		return "", f.err
 	}
-	return "node-" + strconv.Itoa(len(f.calls)), nil
+	f.nextID++
+	return "node-" + strconv.Itoa(f.nextID), nil
+}
+
+func (f *fakeRegistrar) RegisterNodeWithCorrelation(_ context.Context, facts pairing.NodeFacts, correlation string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if id := f.nodes[correlation]; id != "" {
+		return id, nil
+	}
+	f.calls = append(f.calls, facts)
+	if f.err != nil {
+		return "", f.err
+	}
+	f.nextID++
+	if f.nodes == nil {
+		f.nodes = map[string]string{}
+	}
+	id := "node-" + strconv.Itoa(f.nextID)
+	f.nodes[correlation] = id
+	return id, nil
+}
+
+func (f *fakeRegistrar) FindNodeByPairingCorrelation(_ context.Context, correlation string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if id := f.nodes[correlation]; id != "" {
+		return id, nil
+	}
+	return "", pairing.ErrCodeNotFound
+}
+
+func (f *fakeRegistrar) UpdateNodeScopes(_ context.Context, _ string, _ []string) error {
+	return nil
 }
 
 func newPubKeyB64(t *testing.T) string {
@@ -280,4 +319,164 @@ func TestService_RevokeCredential(t *testing.T) {
 
 	// Idempotent.
 	require.NoError(t, svc.RevokeCredential(ctx, nodeID))
+}
+
+// Concurrent uncorrelated redemptions of one code must converge on one node and
+// one credential. The old ordering (register/store, then burn) could leave an
+// orphan node/credential when the burn race was lost.
+func TestService_UncorrelatedRedeemConcurrentConverges(t *testing.T) {
+	d, clk := newPairingDB(t)
+	repo := pairing.NewSQLiteRepository(d, clk)
+	reg := &fakeRegistrar{}
+	svc := pairing.NewService(repo, reg, clk, pairing.WithGrantValidator(func([]string) error { return nil }))
+	ctx := context.Background()
+
+	issued, err := svc.IssueCode(ctx, "node-a", nil, 0)
+	require.NoError(t, err)
+	key := newPubKeyB64(t)
+
+	type outcome struct {
+		id  string
+		err error
+	}
+	results := make(chan outcome, 2)
+	for range 2 {
+		go func() {
+			id, err := svc.Redeem(ctx, issued.Code, key, pairing.NodeFacts{Name: "ignored", OS: "linux", Arch: "amd64"})
+			results <- outcome{id: id, err: err}
+		}()
+	}
+	first, second := <-results, <-results
+	require.NoError(t, first.err)
+	require.NoError(t, second.err)
+	require.Equal(t, first.id, second.id)
+	require.Len(t, reg.calls, 1, "one code must register at most one node")
+
+	var credentials int
+	require.NoError(t, d.QueryRowContext(ctx, `SELECT COUNT(*) FROM node_credentials`).Scan(&credentials))
+	require.Equal(t, 1, credentials, "the same enrollment must own exactly one credential")
+
+	var redeemedNode string
+	require.NoError(t, d.QueryRowContext(ctx, `SELECT redeemed_node_id FROM pairing_codes WHERE redeemed_node_id <> ''`).Scan(&redeemedNode))
+	require.Equal(t, first.id, redeemedNode)
+}
+
+// A credential-write failure must leave the enrollment resumable and must not
+// allow a second redemption to create another node or credential. Restart
+// reconciliation finishes the exact same node and burns the code once.
+func TestService_UncorrelatedRedeemRecoversAfterCredentialWriteFailure(t *testing.T) {
+	d, clk := newPairingDB(t)
+	repo := pairing.NewSQLiteRepository(d, clk)
+	reg := &fakeRegistrar{}
+	svc := pairing.NewService(repo, reg, clk, pairing.WithGrantValidator(func([]string) error { return nil }))
+	ctx := context.Background()
+
+	_, err := d.ExecContext(ctx, `CREATE TRIGGER fail_pairing_credential_insert
+		BEFORE INSERT ON node_credentials
+		BEGIN SELECT RAISE(ABORT, 'injected credential failure'); END`)
+	require.NoError(t, err)
+	issued, err := svc.IssueCode(ctx, "node-a", nil, 0)
+	require.NoError(t, err)
+	key := newPubKeyB64(t)
+
+	_, err = svc.Redeem(ctx, issued.Code, key, pairing.NodeFacts{Name: "node-a", OS: "linux", Arch: "amd64"})
+	require.Error(t, err)
+	require.Len(t, reg.calls, 1)
+	sagas, err := repo.ListIncompleteEnrollmentSagas(ctx)
+	require.NoError(t, err)
+	require.Len(t, sagas, 1)
+	correlation := sagas[0].CorrelationID
+	saga := sagas[0]
+	require.Equal(t, "node_registered", saga.State)
+	require.NotEmpty(t, saga.NodeID)
+
+	// Replaying before recovery must not register a second node.
+	_, err = svc.Redeem(ctx, issued.Code, key, pairing.NodeFacts{Name: "node-a", OS: "linux", Arch: "amd64"})
+	require.Error(t, err)
+	require.Len(t, reg.calls, 1)
+
+	_, err = d.ExecContext(ctx, `DROP TRIGGER fail_pairing_credential_insert`)
+	require.NoError(t, err)
+	resumed, err := svc.ReconcileEnrollments(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, resumed)
+
+	saga, err = repo.GetEnrollmentSaga(ctx, correlation)
+	require.NoError(t, err)
+	require.Equal(t, "completed", saga.State)
+	_, active, err := repo.ActivePublicKey(ctx, saga.NodeID)
+	require.NoError(t, err)
+	require.True(t, active)
+
+	_, err = svc.Redeem(ctx, issued.Code, key, pairing.NodeFacts{})
+	require.ErrorIs(t, err, pairing.ErrCodeUsed)
+}
+
+// A request approval that fails while writing the credential remains resumable
+// and never leaves an approved request without its credential or a duplicate
+// node after reconciliation.
+func TestService_RequestApprovalRecoversAfterCredentialWriteFailure(t *testing.T) {
+	d, clk := newPairingDB(t)
+	repo := pairing.NewSQLiteRepository(d, clk)
+	reg := &fakeRegistrar{}
+	svc := pairing.NewService(repo, reg, clk, pairing.WithGrantValidator(func([]string) error { return nil }))
+	ctx := context.Background()
+
+	req, err := svc.RequestPairing(ctx, newPubKeyB64(t), pairing.NodeFacts{Name: "fresh", OS: "linux", Arch: "amd64"})
+	require.NoError(t, err)
+
+	_, err = d.ExecContext(ctx, `CREATE TRIGGER fail_pairing_credential_insert
+		BEFORE INSERT ON node_credentials
+		BEGIN SELECT RAISE(ABORT, 'injected credential failure'); END`)
+	require.NoError(t, err)
+	_, _, err = svc.Approve(ctx, req.ID, true, nil)
+	require.Error(t, err)
+	require.Len(t, reg.calls, 1)
+	saga, err := repo.GetEnrollmentSaga(ctx, "pairing-request:"+req.ID)
+	require.NoError(t, err)
+	require.Equal(t, "node_registered", saga.State)
+	require.Equal(t, "node-1", saga.NodeID)
+
+	stored, err := repo.GetRequest(ctx, req.ID)
+	require.NoError(t, err)
+	require.Equal(t, pairing.RequestPending, stored.Status, "a failed approval must not be reported approved")
+
+	_, err = d.ExecContext(ctx, `DROP TRIGGER fail_pairing_credential_insert`)
+	require.NoError(t, err)
+	resumed, err := svc.ReconcileEnrollments(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, resumed)
+
+	stored, err = repo.GetRequest(ctx, req.ID)
+	require.NoError(t, err)
+	require.Equal(t, pairing.RequestApproved, stored.Status)
+	require.Equal(t, "node-1", stored.NodeID)
+	_, active, err := repo.ActivePublicKey(ctx, stored.NodeID)
+	require.NoError(t, err)
+	require.True(t, active)
+	require.Len(t, reg.calls, 1)
+
+	_, _, err = svc.Approve(ctx, req.ID, true, nil)
+	require.ErrorIs(t, err, pairing.ErrRequestDecided)
+}
+
+// The request claim is an atomic gate: once an approval has claimed a pending
+// request, a concurrent rejection cannot steal the decision and the approval
+// finalizes the same request exactly once.
+func TestSQLiteRepository_RequestClaimPreventsRejectionRace(t *testing.T) {
+	d, clk := newPairingDB(t)
+	repo := pairing.NewSQLiteRepository(d, clk)
+	ctx := context.Background()
+
+	req, err := repo.CreateRequest(ctx, pairing.PairingRequest{PublicKey: newPubKeyB64(t)})
+	require.NoError(t, err)
+	require.NoError(t, repo.ClaimRequest(ctx, req.ID))
+	require.ErrorIs(t, repo.ClaimRequest(ctx, req.ID), pairing.ErrRequestDecided)
+	require.ErrorIs(t, repo.DecideRequest(ctx, req.ID, pairing.RequestRejected, ""), pairing.ErrRequestDecided)
+	require.NoError(t, repo.FinalizeClaimedRequest(ctx, req.ID, "node-1"))
+	stored, err := repo.GetRequest(ctx, req.ID)
+	require.NoError(t, err)
+	require.Equal(t, pairing.RequestApproved, stored.Status)
+	require.Equal(t, "node-1", stored.NodeID)
+	require.ErrorIs(t, repo.ClaimRequest(ctx, req.ID), pairing.ErrRequestDecided)
 }

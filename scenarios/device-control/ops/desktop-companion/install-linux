@@ -14,13 +14,13 @@ else
         printf '%s\n' 'Usage: install-linux COMPANION_BINARY DISPLAY_NUMBER ABSOLUTE_XAUTHORITY SESSION_ID_OR_ACTIVE_USER' >&2
         exit 2
     fi
-    if [[ ! -r "$3" ]] || (( 10#$2 > 65535 )); then
+    if [[ ! -f "$3" || ! -r "$3" || "$3" =~ [[:cntrl:]] ]] || (( 10#$2 > 65535 )); then
         printf '%s\n' 'X11 requires a readable authority file and display number from 0 through 65535.' >&2
         exit 2
     fi
     binary=$1
 fi
-if [[ $(uname -s) != Linux || $(id -u) == 0 || ! -x "$binary" ]]; then
+if [[ $(uname -s) != Linux || $(id -u) == 0 || ! -f "$binary" || ! -x "$binary" ]]; then
     printf '%s\n' 'Run from the intended unprivileged desktop account with a built Linux companion.' >&2
     exit 2
 fi
@@ -28,6 +28,10 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 root=$(git -C "$here" rev-parse --show-toplevel)
 write_var() {
     local value=$2
+    if [[ $value =~ [[:cntrl:]] ]]; then
+        printf '%s\n' 'Configuration values cannot contain control characters.' >&2
+        exit 2
+    fi
     value=${value//\\/\\\\}
     value=${value//\"/\\\"}
     printf '%s="%s"\n' "$1" "$value"
@@ -48,7 +52,7 @@ trap 'rm -f -- "$config" "$artifact"' EXIT
         write_var VROOLI_DESKTOP_AUTHORITY "$3"
     fi
 } > "$config"
-install -m755 "$binary" "$artifact"
+install -m755 -- "$binary" "$artifact"
 mv -f -- "$artifact" "$HOME/.vrooli/bin/device-control-companion"
 mv -f -- "$config" "$HOME/.config/vrooli/desktop-companion-$mode.env"
 install -m644 "$here/vrooli-desktop-companion.socket" "$HOME/.config/systemd/user/"

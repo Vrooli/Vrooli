@@ -1,6 +1,7 @@
 package scenario
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -64,6 +65,7 @@ type scenarioProxyFailure struct {
 	retry          bool
 	upstreamStatus int
 	version        VersionFacts
+	targetDetail   string
 }
 
 // withVersionFacts explains a contract failure as the version skew it almost
@@ -94,7 +96,7 @@ func (f scenarioProxyFailure) withVersionFacts(facts VersionFacts) scenarioProxy
 // stable Connect error. The agent intentionally returns an opaque error string
 // because the scenario response body is otherwise raw protobuf; the Bridge is
 // the first owner that has enough context to classify the failure for callers.
-func classifyScenarioProxyFailure(err error, scenario, procedure string) scenarioProxyFailure {
+func classifyScenarioProxyFailure(err error, scenario, procedure string, responseBody ...[]byte) scenarioProxyFailure {
 	message := strings.TrimSpace(err.Error())
 	failure := scenarioProxyFailure{
 		code:           connect.CodeUnavailable,
@@ -143,7 +145,95 @@ func classifyScenarioProxyFailure(err error, scenario, procedure string) scenari
 		failure.classification = "target_service_failure"
 		failure.message = fmt.Sprintf("target scenario %q failed while answering %s; retry after checking the target service", scenario, procedure)
 	}
+	// device-control's desktop session owns a route-specific allowlist of
+	// privacy/lease outcomes (writeDesktopOwnerOutcome); anything outside that
+	// matrix must stay opaque rather than leak through generic detail.
+	if scenario != desktopowner.Scenario && status != http.StatusUnauthorized && status != http.StatusForbidden {
+		failure.targetDetail = targetErrorDetail(responseBody...)
+		if failure.targetDetail != "" && failure.classification != "target_timeout" {
+			failure.message += ": " + failure.targetDetail
+		}
+	}
 	return failure
+}
+
+// targetErrorDetail extracts one bounded, single-line error message from a
+// target scenario's JSON error body. The Bridge proxy is owner-gated and the
+// target body is already bounded; preserving the target's own explanation keeps
+// platform-unsupported, validation and precondition reasons observable instead
+// of flattening every failure into a generic classification. Non-JSON or
+// boilerplate bodies contribute no detail.
+func targetErrorDetail(bodies ...[]byte) string {
+	if len(bodies) == 0 || len(bodies[0]) == 0 {
+		return ""
+	}
+	body := bytes.TrimSpace(bodies[0])
+	if len(body) == 0 || body[0] != '{' || len(body) > 64<<10 {
+		return ""
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return ""
+	}
+	raw := ""
+	if errValue, ok := payload["error"]; ok {
+		switch value := errValue.(type) {
+		case string:
+			raw = value
+		case map[string]any:
+			raw = firstJSONString(value, "message", "detail")
+		}
+	}
+	if raw == "" {
+		raw = firstJSONString(payload, "message", "detail")
+	}
+	detail := sanitizeTargetDetail(raw)
+	if detail == "" || boilerplateTargetDetail(detail) {
+		return ""
+	}
+	return detail
+}
+
+func firstJSONString(values map[string]any, keys ...string) string {
+	for _, key := range keys {
+		if value, ok := values[key].(string); ok {
+			if trimmed := strings.TrimSpace(value); trimmed != "" {
+				return trimmed
+			}
+		}
+	}
+	return ""
+}
+
+func sanitizeTargetDetail(raw string) string {
+	var builder strings.Builder
+	space := false
+	for _, r := range raw {
+		if r < 0x20 || r == 0x7f || r == '\u2028' || r == '\u2029' {
+			if !space && builder.Len() > 0 {
+				builder.WriteByte(' ')
+				space = true
+			}
+			continue
+		}
+		space = false
+		builder.WriteRune(r)
+	}
+	detail := strings.TrimSpace(builder.String())
+	runes := []rune(detail)
+	if len(runes) > 240 {
+		detail = strings.TrimSpace(string(runes[:240])) + "…"
+	}
+	return detail
+}
+
+func boilerplateTargetDetail(detail string) bool {
+	lower := strings.ToLower(strings.TrimSpace(detail))
+	switch lower {
+	case "404 page not found", "not found", "method not allowed", "bad request", "internal server error":
+		return true
+	}
+	return strings.HasPrefix(lower, "scenario api returned http ")
 }
 
 func writeScenarioProxyFailure(w http.ResponseWriter, r *http.Request, failure scenarioProxyFailure) {
@@ -162,6 +252,9 @@ func writeScenarioProxyFailure(w http.ResponseWriter, r *http.Request, failure s
 		if value != "" {
 			connectErr.Meta().Set(key, value)
 		}
+	}
+	if failure.targetDetail != "" {
+		connectErr.Meta().Set("X-Vrooli-Target-Detail", failure.targetDetail)
 	}
 	if err := connect.NewErrorWriter().Write(w, r, connectErr); err != nil {
 		http.Error(w, failure.message, http.StatusBadGateway)
@@ -267,7 +360,7 @@ func (h *handler) Call(w http.ResponseWriter, r *http.Request) {
 		if writeDesktopOwnerOutcome(w, request, response) {
 			return
 		}
-		failure := classifyScenarioProxyFailure(err, scenarioName, "/"+strings.Trim(vars["procedure"], "/"))
+		failure := classifyScenarioProxyFailure(err, scenarioName, "/"+strings.Trim(vars["procedure"], "/"), response.Body)
 		if h.deps.Facts != nil && (failure.classification == "target_incompatible" || failure.classification == "contract_mismatch") {
 			failure = failure.withVersionFacts(h.deps.Facts.VersionFacts(r.Context(), nodeID, scenarioName))
 		}

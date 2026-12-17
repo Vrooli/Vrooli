@@ -47,17 +47,27 @@ export function MachineLifecyclePanel() {
     {(machines.error || error) && <p role="alert" className="mt-3 text-xs text-app-danger">{errorMessage(machines.error ?? error, t)}</p>}
     {machines.data?.length === 0 && <p className="mt-3 text-xs text-app-muted-foreground">{t(strings.fleet.machines.empty)}</p>}
     <ul className="mt-3 flex flex-col gap-2">
-      {machines.data?.map((machine) => <li key={machine.id} data-testid={selectors.fleet.machineLifecycleRow({ id: machine.id })} className="rounded-control border border-app-border bg-app-background p-3">
+      {machines.data?.map((machine) => {
+        const current = machine.nodeLineage.filter((item) => item.current);
+        const node = current[0];
+        const enrollment = current.length === 1 && node?.nodeId && machine.enrollmentGeneration > 0n && node.enrollmentGeneration === machine.enrollmentGeneration
+          ? { machineId: machine.id, nodeId: node.nodeId, enrollmentGeneration: node.enrollmentGeneration }
+          : undefined;
+        return <li key={machine.id} data-testid={selectors.fleet.machineLifecycleRow({ id: machine.id })} className="rounded-control border border-app-border bg-app-background p-3">
         <p className="break-all text-xs font-medium text-app-foreground">{machine.id}</p>
         <p className="mt-1 text-xs text-app-muted-foreground">{t(strings.fleet.machines.state, { state: machine.lifecycle || t(strings.fleet.unknownValue) })}</p>
+        {enrollment && <p className="mt-1 break-all text-xs text-app-muted-foreground">
+          {t(strings.fleet.machines.currentNode, { id: enrollment.nodeId })} · #{String(enrollment.enrollmentGeneration)}
+        </p>}
         <div className="mt-2 flex flex-wrap gap-2">
           <Button size="sm" type="button" variant="secondary" disabled={busy} onClick={() => setSelectedID(machine.id)}>{t(strings.fleet.machines.details)}</Button>
           <Button size="sm" type="button" variant="secondary" disabled={busy} onClick={() => archive.mutate(machine)}>{t(strings.fleet.machines.archive)}</Button>
-          <Button size="sm" type="button" variant="secondary" disabled={busy} onClick={() => revoke.mutate(machine.id)}>{t(strings.fleet.machines.revokeNode)}</Button>
+          <Button size="sm" type="button" variant="secondary" disabled={busy || !enrollment} onClick={() => enrollment && revoke.mutate(enrollment)}>{t(strings.fleet.machines.revokeNode)}</Button>
           <Button size="sm" type="button" variant="secondary" disabled={busy} onClick={() => cleanup.mutate(machine.id)}>{t(strings.fleet.machines.cleanup)}</Button>
           <Button size="sm" type="button" variant="secondary" disabled={busy} onClick={() => setRemoveCandidate(machine)}>{t(strings.fleet.machines.remove)}</Button>
         </div>
-      </li>)}
+      </li>;
+      })}
     </ul>
     {selectedID && <section data-testid="machine-detail" className="mt-3 rounded-control border border-app-border bg-app-background p-3" aria-live="polite">
       <div className="flex items-center justify-between gap-2"><h4 className="text-sm font-semibold text-app-foreground">{t(strings.fleet.machines.detailHeading, { id: selectedID })}</h4><Button size="sm" type="button" variant="secondary" onClick={() => setSelectedID(null)}>{t(strings.fleet.machines.closeDetails)}</Button></div>

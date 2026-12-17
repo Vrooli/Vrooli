@@ -98,9 +98,9 @@ type TransportWebViewAttacher interface {
 }
 
 type WebViewAttachment struct {
-	CDPEndpoint string
-	RendererID  string
-	RendererURL string
+	AttachmentID string `json:"attachment_id"`
+	RendererID   string `json:"renderer_id"`
+	RendererURL  string `json:"renderer_url"`
 }
 
 // DeviceStateSnapshot contains only the state required to decide whether an
@@ -142,15 +142,12 @@ type PackageSigningStateReader interface {
 }
 
 type BASRequest struct {
-	TargetID         string
-	Scenario         string
-	Artifact         deliveryramp.Artifact
-	StepID           string
-	RunID            string
-	Arguments        map[string]string
-	CDPEndpoint      string
-	RendererID       string
-	RendererURL      string
+	Scenario  string
+	Artifact  deliveryramp.Artifact
+	StepID    string
+	RunID     string
+	Arguments map[string]string
+	WebViewAttachment
 	FlowPath         string
 	IsolationLeaseID string
 }
@@ -238,7 +235,7 @@ func (d Driver) Execute(ctx context.Context, request deliveryramp.DriverRequest)
 				flowPath = DefaultScenarioBASFlowPath
 			}
 			basRequest := BASRequest{
-				TargetID: request.Cell.Target.ID, Scenario: artifactScenario(request.Artifact, request.Cell.Target.Label),
+				Scenario: artifactScenario(request.Artifact, request.Cell.Target.Label),
 				Artifact: request.Artifact, StepID: spec.ID, Arguments: spec.Arguments, FlowPath: flowPath,
 			}
 			flowStep := deliveryramp.JourneyStep{
@@ -500,13 +497,13 @@ func (d Driver) Execute(ctx context.Context, request deliveryramp.DriverRequest)
 				if _, launchErr := d.Devices.Execute(ctx, lease, "launch", map[string]string{"step_id": "update-preflight/launch", "package": packageName}); launchErr != nil {
 					return failInstallPackagePreflight(&result, "could not launch installed app for pre-update saved-state assertion: "+launchErr.Error())
 				}
-				basRequest := BASRequest{TargetID: request.Cell.Target.ID, Scenario: artifactScenario(request.Artifact, request.Cell.Target.Label), Artifact: request.Artifact, StepID: "update-preflight/saved-state", RunID: request.RunID, Arguments: map[string]string{"flow_reference": UpdatePreservationFlowID}, FlowPath: UpdatePreservationFlowPath, IsolationLeaseID: lease.ID}
+				basRequest := BASRequest{Scenario: artifactScenario(request.Artifact, request.Cell.Target.Label), Artifact: request.Artifact, StepID: "update-preflight/saved-state", RunID: request.RunID, Arguments: map[string]string{"flow_reference": UpdatePreservationFlowID}, FlowPath: UpdatePreservationFlowPath, IsolationLeaseID: lease.ID}
 				if attacher, ok := d.Devices.(WebViewAttacher); ok {
 					endpoint, attachErr := attacher.AttachWebView(ctx, lease, packageName)
 					if attachErr != nil {
 						return failInstallPackagePreflight(&result, "could not attach installed app for pre-update saved-state assertion: "+attachErr.Error())
 					}
-					basRequest.CDPEndpoint, basRequest.RendererID, basRequest.RendererURL = endpoint.CDPEndpoint, endpoint.RendererID, endpoint.RendererURL
+					basRequest.WebViewAttachment = endpoint
 				}
 				assertionStarted := time.Now().UTC()
 				assertion := deliveryramp.JourneyStep{ID: basRequest.StepID, Name: basRequest.StepID, Purpose: "verify existing app-owned state before replacing the installed artifact", Action: "bas-flow", StartedAt: assertionStarted, ExpectedState: "registered saved-state sentinel exists on the installed version", AssertionID: "update-preflight/saved-state-present"}
@@ -882,7 +879,7 @@ func (d Driver) Execute(ctx context.Context, request deliveryramp.DriverRequest)
 			if d.BAS == nil {
 				return result, fmt.Errorf("BAS client is unavailable for step %q", spec.ID)
 			}
-			basRequest := BASRequest{TargetID: request.Cell.Target.ID, Scenario: artifactScenario(request.Artifact, request.Cell.Target.Label), Artifact: request.Artifact, StepID: spec.ID, RunID: request.RunID, Arguments: spec.Arguments, FlowPath: strings.TrimSpace(spec.Arguments["flow_path"]), IsolationLeaseID: lease.ID}
+			basRequest := BASRequest{Scenario: artifactScenario(request.Artifact, request.Cell.Target.Label), Artifact: request.Artifact, StepID: spec.ID, RunID: request.RunID, Arguments: spec.Arguments, FlowPath: strings.TrimSpace(spec.Arguments["flow_path"]), IsolationLeaseID: lease.ID}
 			attacher := d.WebView
 			if attacher == nil {
 				attacher, _ = d.Devices.(WebViewAttacher)
@@ -896,43 +893,28 @@ func (d Driver) Execute(ctx context.Context, request deliveryramp.DriverRequest)
 					return result, fmt.Errorf("Android BAS flow %q requires an artifact package identity", spec.ID)
 				}
 			}
-			var basResult BASResult
-			var basErr error
-			for attempt := 0; attempt < 2; attempt++ {
-				if attacher != nil {
-					var endpoint WebViewAttachment
-					var attachErr error
-					if strings.EqualFold(chapterID, "offline_transition") {
-						if routed, ok := attacher.(TransportWebViewAttacher); ok {
-							endpoint, attachErr = routed.AttachWebViewWithTransport(ctx, lease, packageName, "usb")
-						} else {
-							endpoint, attachErr = attacher.AttachWebView(ctx, lease, packageName)
-						}
+			if attacher != nil {
+				var endpoint WebViewAttachment
+				var attachErr error
+				if strings.EqualFold(chapterID, "offline_transition") {
+					if routed, ok := attacher.(TransportWebViewAttacher); ok {
+						endpoint, attachErr = routed.AttachWebViewWithTransport(ctx, lease, packageName, "usb")
 					} else {
 						endpoint, attachErr = attacher.AttachWebView(ctx, lease, packageName)
 					}
-					if attachErr != nil {
-						return result, fmt.Errorf("attach Android WebView for flow %q: %w", spec.ID, attachErr)
-					}
-					basRequest.CDPEndpoint = endpoint.CDPEndpoint
-					basRequest.RendererID = endpoint.RendererID
-					basRequest.RendererURL = endpoint.RendererURL
+				} else {
+					endpoint, attachErr = attacher.AttachWebView(ctx, lease, packageName)
 				}
-				basResult, basErr = d.BAS.Execute(ctx, basRequest)
-				if basErr == nil {
-					break
+				if attachErr != nil {
+					return result, fmt.Errorf("attach Android WebView for flow %q: %w", spec.ID, attachErr)
 				}
-				transientClosure := isTransientWebViewClosure(basErr) || isTransientBASExecutionError(basErr)
-				if !transientClosure || attempt == 1 {
-					break
-				}
-				result.Events = append(result.Events, deliveryramp.JourneyEvent{Type: "bas-retry", StepID: step.ID, Observed: fmt.Sprintf("BAS attempt %d failed transiently; execution_id=%s; reason=%s", attempt+1, basResult.ExecutionID, basErr), StartedAt: step.StartedAt, CompletedAt: time.Now().UTC(), MonotonicStartMs: step.MonotonicStartMs, MonotonicEndMs: time.Since(runStarted).Milliseconds(), Source: "browser-automation-studio"})
-				if err := waitForWebViewRetry(ctx); err != nil {
-					return result, fmt.Errorf("BAS flow %q retry wait: %w", spec.ID, err)
-				}
+				basRequest.WebViewAttachment = endpoint
 			}
+			// Losing the renderer cannot tell us whether a submitted effect
+			// reached the app. Never replay a workflow on a fresh attachment.
+			basResult, basErr := d.BAS.Execute(ctx, basRequest)
 			if basErr != nil {
-				result.Events = append(result.Events, deliveryramp.JourneyEvent{Type: "bas-failure", StepID: step.ID, Observed: fmt.Sprintf("BAS execution failed; execution_id=%s; reason=%s", basResult.ExecutionID, basErr), StartedAt: step.StartedAt, CompletedAt: time.Now().UTC(), MonotonicStartMs: step.MonotonicStartMs, MonotonicEndMs: time.Since(runStarted).Milliseconds(), Source: "browser-automation-studio"})
+				result.Events = append(result.Events, deliveryramp.JourneyEvent{Type: "bas-failure", StepID: step.ID, Observed: fmt.Sprintf("BAS execution failed; execution_id=%s; reason=%s", basResult.ExecutionID, basErr), StartedAt: step.StartedAt, CompletedAt: time.Now().UTC(), MonotonicStartMs: step.MonotonicStartMs, MonotonicEndMs: time.Since(runStarted).Milliseconds(), Source: "device-control"})
 				return result, fmt.Errorf("BAS flow %q failed: %w", spec.ID, basErr)
 			}
 			if !basResult.Completed {
@@ -952,7 +934,7 @@ func (d Driver) Execute(ctx context.Context, request deliveryramp.DriverRequest)
 				CompletedAt:      time.Now().UTC(),
 				MonotonicStartMs: step.MonotonicStartMs,
 				MonotonicEndMs:   time.Since(runStarted).Milliseconds(),
-				Source:           "browser-automation-studio",
+				Source:           "device-control",
 			})
 		} else {
 			arguments := map[string]string{"step_id": spec.ID, "target": spec.Arguments["target"], "reference": spec.Arguments["reference"]}
@@ -1396,25 +1378,6 @@ func basExecutionObservation(executionID string) string {
 		return "BAS flow completed; execution_id=" + id
 	}
 	return "BAS flow completed; execution_id unavailable"
-}
-
-func isTransientWebViewClosure(err error) bool {
-	if isTransientBASExecutionError(err) {
-		return true
-	}
-	message := strings.ToLower(err.Error())
-	return strings.Contains(message, "target page, context or browser has been closed") || strings.Contains(message, "target page or context has been closed")
-}
-
-func waitForWebViewRetry(ctx context.Context) error {
-	timer := time.NewTimer(time.Second)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C:
-		return nil
-	}
 }
 
 func missingCapability(declared string, available []string) string {

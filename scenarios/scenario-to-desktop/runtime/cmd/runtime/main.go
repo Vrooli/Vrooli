@@ -12,12 +12,19 @@ import (
 	"syscall"
 
 	"github.com/vrooli/api-core/preflight"
+	"github.com/vrooli/platform-go/chromesandbox"
 
 	bundleruntime "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 )
 
 func main() {
+	// The AppImage has to select a trusted host sandbox before Electron
+	// starts. No supervisor, manifest, data directory or API is opened.
+	if len(os.Args) == 2 && os.Args[1] == "--browser-sandbox-helper" {
+		fmt.Println(chromesandbox.Helper())
+		return
+	}
 	if preflight.Run(preflight.Config{ScenarioName: "scenario-to-desktop"}) {
 		return
 	}

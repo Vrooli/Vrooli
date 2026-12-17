@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 
 	"github.com/stretchr/testify/require"
 	_ "modernc.org/sqlite"
@@ -21,8 +21,8 @@ type webViewAuditFixture struct {
 	attachErr error
 }
 
-func (f *webViewAuditFixture) AttachWebView(context.Context, string) (strategy.WebViewEndpoint, error) {
-	return strategy.WebViewEndpoint{}, f.attachErr
+func (*webViewAuditFixture) InspectWebViewForward(context.Context, strategy.WebViewEndpoint) (strategy.WebViewForwardInspection, error) {
+	return strategy.WebViewForwardAbsent, nil
 }
 
 func (f *webViewAuditFixture) PrepareWebViewAttach(ctx context.Context, packageName string) (strategy.WebViewEndpoint, error) {
@@ -44,9 +44,8 @@ func TestWebViewAttachAuditRetainsResolvedTransportAndSanitizedFailureStage(t *t
 
 	fixture := &webViewAuditFixture{
 		Strategy:  fakes.New("android-adb", strategy.StatusAvailable, strategy.CapWebViewAttach),
-		attachErr: &strategy.WebViewAttachFailure{Stage: strategy.WebViewStageSocketTableRead, Err: errors.New("raw ADB output must not be copied into the audit")},
+		attachErr: &strategy.WebViewAttachFailure{Stage: strategy.WebViewStageSocketDiscovery, Err: errors.New("raw ADB output must not be copied into the audit")},
 	}
-	fixture.ActuateErr = errors.New("relaunch failed")
 	svc, err := NewWithDB(strategyregistry.New(fixture), db)
 	require.NoError(t, err)
 
@@ -65,15 +64,33 @@ func TestWebViewAttachAuditRetainsResolvedTransportAndSanitizedFailureStage(t *t
 	t.Cleanup(func() { _, _ = svc.Release(lease.ID) })
 
 	_, err = svc.AttachWebView(context.Background(), "phone", "operator", lease.LeaseToken, "com.example.app", "usb")
-	require.ErrorContains(t, err, "relaunch before WebView attach retry")
+	require.ErrorIs(t, err, fixture.attachErr)
+	require.Empty(t, fixture.Calls())
 
-	audits := svc.AuditContext(context.Background())
+	audits := auditRecords(t, svc)
 	require.Len(t, audits, 1)
 	require.Equal(t, "webview-attach", audits[0].Verb)
 	require.Equal(t, "failure", audits[0].Outcome)
 	require.Equal(t, "usb", audits[0].Transport)
-	require.Equal(t, strategy.WebViewStageSocketTableRead, audits[0].Details["failure_stage"])
-	require.Equal(t, "1", audits[0].Details["attach_attempts"])
-	require.Equal(t, "true", audits[0].Details["relaunch_failed"])
+	require.Equal(t, strategy.WebViewStageSocketDiscovery, audits[0].Details["failure_stage"])
 	require.NotContains(t, audits[0].Details["failure_stage"], "raw ADB output")
+}
+
+func TestWebViewPrepareFailureDoesNotLaunchApplication(t *testing.T) {
+	for _, stage := range []string{strategy.WebViewStageProcessLookup, strategy.WebViewStageSocketDiscovery, strategy.WebViewStageRequestValidation, strategy.WebViewStageSocketTableRead, strategy.WebViewStageForwardPreflight, strategy.WebViewStagePortForward} {
+		t.Run(stage, func(t *testing.T) {
+			db, err := sql.Open("sqlite", "file:webview-no-effect-"+t.Name()+"?mode=memory&cache=shared")
+			require.NoError(t, err)
+			defer db.Close()
+			fixture := &webViewAuditFixture{Strategy: fakes.New("android-adb", strategy.StatusAvailable, strategy.CapWebViewAttach), attachErr: &strategy.WebViewAttachFailure{Stage: stage, Err: errors.New("unavailable")}}
+			svc, err := NewWithDB(strategyregistry.New(fixture), db)
+			require.NoError(t, err)
+			lease, err := svc.Acquire("android-adb", "operator", time.Minute)
+			require.NoError(t, err)
+			defer svc.Release(lease.ID)
+			_, err = svc.AttachWebView(context.Background(), "android-adb", "operator", lease.LeaseToken, "com.example.test", "usb")
+			require.ErrorContains(t, err, "unavailable")
+			require.Empty(t, fixture.Calls(), "an invalid, unauthorized or unavailable attach is not a launch request")
+		})
+	}
 }

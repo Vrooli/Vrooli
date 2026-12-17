@@ -10,8 +10,8 @@ import (
 	"context"
 	"net/http"
 
-	"device-control/internal/buildidentity"
-	"device-control/internal/database"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/buildidentity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/database"
 
 	apihealth "github.com/vrooli/api-core/health"
 )

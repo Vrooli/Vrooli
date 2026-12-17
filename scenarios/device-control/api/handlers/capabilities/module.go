@@ -5,8 +5,8 @@ import (
 
 	capabilityregistry "github.com/vrooli/vrooli/packages/capability-registry-go"
 
-	"device-control/internal/capabilities"
-	"device-control/internal/module"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/capabilities"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/module"
 
 	"github.com/gorilla/mux"
 )

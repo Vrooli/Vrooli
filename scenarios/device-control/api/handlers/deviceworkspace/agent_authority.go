@@ -9,9 +9,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
-	"device-control/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/hostdesktop"
 
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/workspaceipc"
@@ -30,6 +32,11 @@ var (
 )
 
 type AgentRunAuthority interface {
+	targetService(string, AgentTargetService) AgentTargetService
+	requestGuestTurn(context.Context, string, string) (*control.TurnRequest, error)
+	desktopCandidate(context.Context, string) (control.DeviceTargetRunBinding, error)
+	OpenIsolated(context.Context, string) (control.DeviceTarget, error)
+	StopIsolated(control.DeviceTargetRunBinding) error
 	VerifyDeviceTargetGrant(context.Context, string, control.DeviceTargetRunBinding) error
 }
 
@@ -38,13 +45,17 @@ type AgentRunStatusChecker interface {
 }
 
 type agentManagerAuthority struct {
-	resolve func(context.Context) (string, error)
-	client  *http.Client
+	emulators GuestPool
+	status    AgentRunStatusChecker
+	resolve   func(context.Context) (string, error)
+	client    *http.Client
 }
 
-func AgentManagerAuthority(resolve func(context.Context) (string, error)) AgentRunAuthority {
+func AgentManagerAuthority(resolve func(context.Context) (string, error)) *agentManagerAuthority {
 	return &agentManagerAuthority{
-		resolve: resolve,
+		resolve:   resolve,
+		emulators: GuestPool{open: openGuest, guests: make(map[uuid.UUID]*guest)},
+		status:    AgentManagerStatusAuthority(),
 		client: &http.Client{
 			// This exchange uses only the credentials explicitly set by the provider.
 			Transport: &http.Transport{ForceAttemptHTTP2: true, IdleConnTimeout: 90 * time.Second},
@@ -90,49 +101,86 @@ type deviceTargetDecision struct {
 }
 
 func (a *agentManagerAuthority) VerifyDeviceTargetGrant(ctx context.Context, token string, binding control.DeviceTargetRunBinding) error {
+	if strings.HasPrefix(binding.GrantReceipt, isolatedGrant) {
+		current, err := a.ordinaryRun(ctx, token)
+		if err != nil {
+			return err
+		}
+		if !a.emulators.authorized(binding, current, true) {
+			return ErrAgentRunRefused
+		}
+		return nil
+	}
+	if binding.GrantReceipt == "" {
+		return ErrAgentRunRefused
+	}
+	decision, err := a.deviceDecision(ctx, token, binding.TargetID, binding.GrantReceipt)
+	if err != nil {
+		return err
+	}
+	if decision.TargetID != binding.TargetID || decision.RunID != binding.RunID || decision.Owner != binding.Owner ||
+		subtle.ConstantTimeCompare([]byte(decision.GrantReceipt), []byte(binding.GrantReceipt)) != 1 ||
+		!decision.ExpiresAt.Equal(binding.ExpiresAt) || !time.Now().Before(decision.ExpiresAt) {
+		return ErrAgentRunRefused
+	}
+	return nil
+}
+
+func (a *agentManagerAuthority) desktopCandidate(ctx context.Context, token string) (control.DeviceTargetRunBinding, error) {
+	if token == "" || cliutil.IsWorkspaceTargetCredential(token) {
+		return control.DeviceTargetRunBinding{}, ErrAgentRunRefused
+	}
+	return a.deviceDecision(ctx, token, hostdesktop.ID, "")
+}
+
+func (a *agentManagerAuthority) deviceDecision(ctx context.Context, token, target, receipt string) (control.DeviceTargetRunBinding, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	if a.resolve == nil {
-		return ErrAgentRunUnavailable
+		return control.DeviceTargetRunBinding{}, ErrAgentRunUnavailable
 	}
 	base, err := a.resolve(ctx)
 	if err != nil {
-		return ErrAgentRunUnavailable
+		return control.DeviceTargetRunBinding{}, ErrAgentRunUnavailable
 	}
-	request, err := agentManagerRequest(ctx, base, agentManagerDevicePath, map[string]string{"target_id": binding.TargetID})
+	selection := map[string]any{"target_id": target}
+	if receipt == "" {
+		selection["request_turn"] = true
+	}
+	request, err := agentManagerRequest(ctx, base, agentManagerDevicePath, selection)
 	if err != nil {
-		return err
+		return control.DeviceTargetRunBinding{}, err
 	}
 	header := cliutil.HeaderAgentIdentityToken
 	if cliutil.IsWorkspaceTargetCredential(token) {
 		header = cliutil.HeaderWorkspaceTargetCredential
 	}
 	request.Header.Set(header, token)
-	request.Header.Set(deviceGrantHeader, binding.GrantReceipt)
+	if receipt != "" {
+		request.Header.Set(deviceGrantHeader, receipt)
+	}
 	response, err := a.client.Do(request)
 	if err != nil {
-		return ErrAgentRunUnavailable
+		return control.DeviceTargetRunBinding{}, ErrAgentRunUnavailable
 	}
 	defer response.Body.Close()
 	switch response.StatusCode {
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return ErrAgentRunRefused
+		return control.DeviceTargetRunBinding{}, ErrAgentRunRefused
 	case http.StatusOK:
 	default:
-		return ErrAgentRunUnavailable
+		return control.DeviceTargetRunBinding{}, ErrAgentRunUnavailable
 	}
 	var decision deviceTargetDecision
 	decoder := json.NewDecoder(io.LimitReader(response.Body, 8<<10))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&decision) != nil || decoder.Decode(new(any)) != io.EOF {
-		return ErrAgentRunUnavailable
+		return control.DeviceTargetRunBinding{}, ErrAgentRunUnavailable
 	}
-	if decision.TargetID != binding.TargetID || decision.RunID != binding.RunID || decision.OwnerKey != binding.Owner ||
-		subtle.ConstantTimeCompare([]byte(decision.GrantReceipt), []byte(binding.GrantReceipt)) != 1 ||
-		!decision.ExpiresAt.Equal(binding.ExpiresAt) || !time.Now().Before(decision.ExpiresAt) {
-		return ErrAgentRunRefused
+	if decision.TargetID != target || decision.RunID == uuid.Nil || decision.OwnerKey == "" || decision.GrantReceipt == "" || !time.Now().Before(decision.ExpiresAt) || strings.HasPrefix(decision.GrantReceipt, isolatedGrant) {
+		return control.DeviceTargetRunBinding{}, ErrAgentRunRefused
 	}
-	return nil
+	return control.DeviceTargetRunBinding{TargetID: target, RunID: decision.RunID, Owner: decision.OwnerKey, GrantReceipt: decision.GrantReceipt, ExpiresAt: decision.ExpiresAt}, nil
 }
 
 func (a *agentManagerStatusAuthority) DeviceTargetGrantActive(ctx context.Context, binding control.DeviceTargetRunBinding) (bool, error) {

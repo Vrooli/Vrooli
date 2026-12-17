@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 )
 
@@ -51,15 +50,14 @@ type RotateCredentialStoreResult struct {
 // Stable rotation refusal codes. The API maps them to status codes and
 // callers branch on them, not on the prose.
 const (
-	RotationUnavailable         = "rotation_unavailable"
-	RotationUnsupportedPlatform = "unsupported_platform"
-	RotationNodeUnreachable     = "node_unreachable"
-	RotationStoreAbsent         = "store_absent"
-	RotationNotEscrowed         = "not_escrowed"
-	RotationEscrowMismatch      = "escrow_mismatch"
-	RotationNodeOutdated        = "node_cli_outdated"
-	RotationEscrowUnavailable   = "escrow_unavailable"
-	RotationNodeCommandFailed   = "node_command_failed"
+	RotationUnavailable       = "rotation_unavailable"
+	RotationNodeUnreachable   = "node_unreachable"
+	RotationStoreAbsent       = "store_absent"
+	RotationNotEscrowed       = "not_escrowed"
+	RotationEscrowMismatch    = "escrow_mismatch"
+	RotationNodeOutdated      = "node_cli_outdated"
+	RotationEscrowUnavailable = "escrow_unavailable"
+	RotationNodeCommandFailed = "node_command_failed"
 )
 
 // ErrCredentialStoreRotation is a typed rotation refusal or failure. Every
@@ -117,9 +115,6 @@ func (s *service) RotateCredentialStore(ctx context.Context, in RotateCredential
 	pendingEscrow, ok := s.storeEscrow.(CredentialStorePendingEscrow)
 	if !ok {
 		return result, ErrCredentialStoreRotation{Code: RotationUnavailable, Detail: "this control plane's escrow cannot hold a pending passphrase, so a rotation could not survive an interruption"}
-	}
-	if strings.EqualFold(in.Platform.OS, "windows") {
-		return result, ErrCredentialStoreRotation{Code: RotationUnsupportedPlatform, Detail: windowsCredentialStoreSkip}
 	}
 	status, err := s.readNodeStoreStatus(ctx, in.Conn, in.Platform)
 	if err != nil {

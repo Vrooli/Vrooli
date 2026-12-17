@@ -102,7 +102,7 @@ count and expects zero. This section is the contract that metric measures.
 The prerequisite must be *named*, not categorized. "A tool is missing" tells
 an operator to go looking; "adb not on `PATH`" tells them what to do. The
 same rule applies to a strategy reporting its own probe results — see
-[`SEAMS.md`](SEAMS.md#why-describe-and-capabilityprober-are-two-seams).
+[`SEAMS.md`](SEAMS.md#capabilities-and-proof).
 
 ### A capability gap report is not an error
 

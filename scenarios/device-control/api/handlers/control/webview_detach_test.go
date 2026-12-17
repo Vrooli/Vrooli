@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -9,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	internal "device-control/internal/control"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/require"
+	internal "github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 type webViewDetachHTTPFixture struct {
@@ -22,7 +23,22 @@ type webViewDetachHTTPFixture struct {
 	detached []strategy.WebViewEndpoint
 }
 
-func (*webViewDetachHTTPFixture) AttachWebView(context.Context, string) (strategy.WebViewEndpoint, error) {
+func webViewHTTPService(t *testing.T, fixture *webViewDetachHTTPFixture) *internal.Service {
+	t.Helper()
+	db, err := sql.Open("sqlite", "file:"+t.Name()+"?mode=memory&cache=shared")
+	require.NoError(t, err)
+	t.Cleanup(func() { db.Close() })
+	svc, err := internal.NewWithDB(strategyregistry.New(fixture), db)
+	require.NoError(t, err)
+	return svc
+}
+func (*webViewDetachHTTPFixture) InspectWebViewForward(context.Context, strategy.WebViewEndpoint) (strategy.WebViewForwardInspection, error) {
+	return strategy.WebViewForwardMatches, nil
+}
+func (*webViewDetachHTTPFixture) ActivateWebViewAttach(_ context.Context, endpoint strategy.WebViewEndpoint) (strategy.WebViewEndpoint, error) {
+	return endpoint, nil
+}
+func (*webViewDetachHTTPFixture) PrepareWebViewAttach(context.Context, string) (strategy.WebViewEndpoint, error) {
 	return strategy.WebViewEndpoint{Package: "com.example.safe", Socket: "webview_devtools_remote_1234", CDPEndpoint: "http://127.0.0.1:43123", RendererID: "page-1", RendererURL: "https://example.test", Transport: "adb-forward"}, nil
 }
 
@@ -33,13 +49,18 @@ func (f *webViewDetachHTTPFixture) DetachWebView(_ context.Context, endpoint str
 
 func TestWebViewDetachHTTPCleansOwnedAttachmentAfterLeaseRelease(t *testing.T) {
 	fixture := &webViewDetachHTTPFixture{Strategy: fakes.New("android-adb", strategy.StatusAvailable, strategy.CapWebViewAttach)}
-	service := internal.New(strategyregistry.New(fixture))
+	service := webViewHTTPService(t, fixture)
 	lease, err := service.Acquire("android-adb", "operator", time.Minute)
 	require.NoError(t, err)
 	router := mux.NewRouter()
 	Module(service).Mount(router)
 
 	attachBody := `{"actor":"operator","lease_token":"` + lease.LeaseToken + `","package":"com.example.safe","transport":"usb"}`
+	for _, extra := range []string{`,"cdp_endpoint":"http://127.0.0.1:1234"}`, `,"package":"org.other"}`} {
+		rejected := httptest.NewRecorder()
+		router.ServeHTTP(rejected, httptest.NewRequest(http.MethodPost, "/api/v1/devices/android-adb/webview/attach", strings.NewReader(strings.TrimSuffix(attachBody, "}")+extra)))
+		require.Equal(t, http.StatusBadRequest, rejected.Code)
+	}
 	attached := httptest.NewRecorder()
 	router.ServeHTTP(attached, httptest.NewRequest(http.MethodPost, "/api/v1/devices/android-adb/webview/attach", strings.NewReader(attachBody)))
 	require.Equal(t, http.StatusOK, attached.Code, attached.Body.String())
@@ -48,6 +69,10 @@ func TestWebViewDetachHTTPCleansOwnedAttachmentAfterLeaseRelease(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(attached.Body.Bytes(), &attachResponse))
 	require.NotEmpty(t, attachResponse.Endpoint.AttachmentID)
+	require.Equal(t, "https://example.test", attachResponse.Endpoint.RendererURL)
+	require.NotContains(t, attached.Body.String(), "cdp_endpoint")
+	require.NotContains(t, attached.Body.String(), "socket")
+	require.NotContains(t, attached.Body.String(), "127.0.0.1")
 
 	_, err = service.Release(lease.ID)
 	require.NoError(t, err)
@@ -62,7 +87,7 @@ func TestWebViewDetachHTTPCleansOwnedAttachmentAfterLeaseRelease(t *testing.T) {
 
 func TestWebViewRecoveryHTTPListsOnlyOriginalActorHandles(t *testing.T) {
 	fixture := &webViewDetachHTTPFixture{Strategy: fakes.New("android-adb", strategy.StatusAvailable, strategy.CapWebViewAttach)}
-	service := internal.New(strategyregistry.New(fixture))
+	service := webViewHTTPService(t, fixture)
 	lease, err := service.Acquire("android-adb", "operator", time.Minute)
 	require.NoError(t, err)
 	router := mux.NewRouter()

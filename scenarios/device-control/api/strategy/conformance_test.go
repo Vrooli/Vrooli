@@ -49,9 +49,9 @@ func (s *conformanceOperationMatrix) ControlMedia(context.Context, MediaCommand)
 	s.operations = append(s.operations, "control-media")
 	return nil
 }
-func (s *conformanceOperationMatrix) Pair(context.Context, PairRequest) (PairResult, error) {
+func (s *conformanceOperationMatrix) BeginPairing(context.Context) (PairingSession, error) {
 	s.operations = append(s.operations, "pair")
-	return PairResult{}, nil
+	return nil, nil
 }
 func (s *conformanceOperationMatrix) ObserveState(context.Context, StateChangeSink) error {
 	s.operations = append(s.operations, "observe-state")

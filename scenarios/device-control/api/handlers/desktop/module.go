@@ -3,16 +3,27 @@ package desktop
 import (
 	"context"
 	"errors"
+	"net/http"
 
 	"connectrpc.com/connect"
-	"device-control/internal/desktopwebrtc"
-	"device-control/internal/module"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
 	"github.com/vrooli/platform-go/desktopowner"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	desktopconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop/desktopv1connect"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopwebrtc"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/module"
 )
+
+const ServicePrefix = "/" + desktopconnect.DesktopSessionServiceName + "/"
+
+// WorkspaceHandler is mounted only on the authenticated Web Console IPC
+// listener. TCP and personal-browser admission are wired independently.
+func WorkspaceHandler(m module.Module) http.Handler {
+	r := mux.NewRouter()
+	m.Mount(r)
+	return r
+}
 
 // Module exposes the browser-operated desktop session contract. The manager
 // owns all lease, controller, and epoch decisions; this adapter only maps
@@ -174,7 +185,9 @@ func mapError(err error) error {
 		code = connect.CodeInvalidArgument
 	case errors.Is(err, desktopwebrtc.ErrNoSession):
 		code = connect.CodeNotFound
-	case errors.Is(err, desktopwebrtc.ErrNotControl), errors.Is(err, desktopwebrtc.ErrClipboard):
+	case errors.Is(err, desktopwebrtc.ErrSharingTimeout):
+		code = connect.CodeDeadlineExceeded
+	case errors.Is(err, desktopwebrtc.ErrSharingDeclined), errors.Is(err, desktopwebrtc.ErrSharingViewOnly), errors.Is(err, desktopwebrtc.ErrNotControl), errors.Is(err, desktopwebrtc.ErrClipboard):
 		code = connect.CodePermissionDenied
 	case errors.Is(err, desktopwebrtc.ErrRevoked), errors.Is(err, desktopwebrtc.ErrStaleEpoch):
 		code = connect.CodeFailedPrecondition

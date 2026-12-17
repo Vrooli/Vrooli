@@ -392,7 +392,10 @@ func isolatedX11Arguments(root string, environment map[string]string) ([]string,
 	}, nil
 }
 
-func isolatedElectronCommand(root, profile, cdpSocketPath, rendererSocketPath string, port int, artifact string, electronArgs []string, upstreams []OfflineLoopbackUpstream, privateSecretService bool, environment map[string]string) (string, []string, error) {
+func isolatedElectronCommand(root, profile, temp, cdpSocketPath, rendererSocketPath string, port int, artifact string, electronArgs []string, upstreams []OfflineLoopbackUpstream, privateSecretService bool, environment map[string]string) (string, []string, error) {
+	if filepath.Dir(temp) != root || filepath.Clean(temp) != temp {
+		return "", nil, fmt.Errorf("offline temporary directory must belong to the session")
+	}
 	artifact, err := filepath.Abs(artifact)
 	if err != nil {
 		return "", nil, fmt.Errorf("resolve offline Electron artifact: %w", err)
@@ -424,10 +427,14 @@ func isolatedElectronCommand(root, profile, cdpSocketPath, rendererSocketPath st
 	args := []string{
 		// A bundled runtime can detach into its own process group. Keep all
 		// descendants in one PID namespace so a failed launch reaps them too.
-		"--unshare-net", "--unshare-pid", "--as-pid-1", "--ro-bind", "/", "/", "--tmpfs", "/run/user", "--tmpfs", "/tmp", "--proc", "/proc", "--dev", "/dev",
+		"--unshare-net", "--unshare-pid", "--as-pid-1", "--ro-bind", "/", "/",
+		// A native library can resolve an account through passwd independently
+		// of HOME. Give those lookups a disposable filesystem too, so host
+		// profiles stay hidden and per-account credential locks remain usable.
+		"--tmpfs", "/home", "--tmpfs", "/root", "--tmpfs", "/run/user", "--tmpfs", "/tmp", "--proc", "/proc", "--dev", "/dev",
 		"--tmpfs", "/dev/shm", "--bind", root, root,
 		"--ro-bind", artifact, artifact,
-		"--setenv", "HOME", profile, "--setenv", "TMPDIR", filepath.Join(root, "tmp"),
+		"--setenv", "HOME", profile, "--setenv", "TMPDIR", temp,
 		"--setenv", "XDG_CACHE_HOME", filepath.Join(root, "cache"),
 		"--setenv", "XDG_DATA_HOME", filepath.Join(root, "xdg-data"),
 		"--setenv", "XDG_CONFIG_HOME", filepath.Join(root, "xdg-config"),

@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"testing"
 
-	"device-control/internal/module"
-	"device-control/internal/server"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/module"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/server"
 
 	httpx "github.com/vrooli/api-core/servertest"
 

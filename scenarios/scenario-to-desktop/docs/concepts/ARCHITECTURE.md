@@ -549,8 +549,8 @@ Desktop apps write telemetry to track deployment health:
 
 The management UI exposes a canonical semantic-selector registry at
 `ui/src/consts/selectors.ts`. Its generated
-`ui/src/consts/selectors.manifest.json` is the contract consumed by Browser
-Automation Studio playbooks: a playbook uses `@selector/group.name`, and BAS
+`ui/src/consts/selectors.manifest.json` is the contract consumed by Device
+Control workflows. A workflow uses `@selector/group.name`, and Device Control
 resolves that reference to the matching `data-testid` selector. The manifest is
 regenerated before UI build, type-check, and test commands, so a renamed UI
 control cannot leave automation using an unreviewed stale selector.

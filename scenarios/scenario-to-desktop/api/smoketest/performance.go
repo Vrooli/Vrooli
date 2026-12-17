@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"time"
+
+	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 )
 
 type phasePair struct {
@@ -19,16 +21,7 @@ var launchPhasePairs = []phasePair{
 	{name: "server_to_app_ready", start: EventServerReady, end: EventAppReady},
 }
 
-type packagedPhasePair struct{ name, start, end string }
-
-var packagedPhasePairs = []packagedPhasePair{
-	{name: "process_to_splash_first_paint", start: "process_spawn", end: "first_window"},
-	{name: "splash_to_app_ready", start: "first_contentful_paint", end: "app_interactive"},
-	{name: "runtime_spawn_to_ready", start: "runtime_spawn", end: "runtime_ready"},
-	{name: "server_to_app_ready", start: "backend_ready", end: "app_interactive"},
-}
-
-func launchPhaseDurations(path string, kind LaunchRunKind) ([]PerformancePhase, error) {
+func launchPhaseDurations(path string, kind LaunchRunKind) ([]deliveryramp.PhaseDuration, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read %s launch trace: %w", kind, err)
@@ -40,12 +33,9 @@ func launchPhaseDurations(path string, kind LaunchRunKind) ([]PerformancePhase, 
 		return nil, fmt.Errorf("decode %s launch evidence: %w", kind, err)
 	}
 	if header.SchemaVersion == PackagedLaunchSchemaVersion {
-		var sample PackagedLaunchSample
-		if err := json.Unmarshal(data, &sample); err != nil {
-			return nil, fmt.Errorf("decode %s packaged launch: %w", kind, err)
-		}
-		if err := sample.Validate(); err != nil {
-			return nil, fmt.Errorf("validate %s packaged launch: %w", kind, err)
+		sample, err := DecodePackagedLaunch(data)
+		if err != nil {
+			return nil, fmt.Errorf("%s launch: %w", kind, err)
 		}
 		return PackagedLaunchPhases(sample), nil
 	}
@@ -56,45 +46,78 @@ func launchPhaseDurations(path string, kind LaunchRunKind) ([]PerformancePhase, 
 	if err := trace.Validate(); err != nil {
 		return nil, fmt.Errorf("validate %s legacy launch trace: %w", kind, err)
 	}
-	result := make([]PerformancePhase, 0, len(launchPhasePairs))
-	for _, pair := range launchPhasePairs {
-		duration, err := trace.Segment(pair.start, pair.end)
+	if trace.RunKind != kind {
+		return nil, fmt.Errorf("expected %s launch, received %s", kind, trace.RunKind)
+	}
+	return LaunchPhases(trace), nil
+}
+
+// Both the smoke status and retained evidence use these exact segments.
+// A shown window or an interactive renderer is a separate observation.
+func LaunchPhases(trace LaunchTrace) []deliveryramp.PhaseDuration {
+	return measuredPhases(trace.Segment)
+}
+
+func PackagedLaunchPhases(sample PackagedLaunchSample) []deliveryramp.PhaseDuration {
+	return measuredPhases(sample.segment)
+}
+
+func measuredPhases(segment func(LaunchEventName, LaunchEventName) (time.Duration, error)) []deliveryramp.PhaseDuration {
+	phases := make([]deliveryramp.PhaseDuration, len(launchPhasePairs))
+	for index, pair := range launchPhasePairs {
+		phase := &phases[index]
+		phase.Name = pair.name
+		duration, err := segment(pair.start, pair.end)
 		if err != nil {
-			result = append(result, PerformancePhase{Name: pair.name, Reason: err.Error()})
+			phase.Reason = err.Error()
 			continue
 		}
-		result = append(result, PerformancePhase{Name: pair.name, Available: true, DurationMs: duration.Milliseconds()})
+		phase.Available = true
+		phase.DurationMs = duration.Milliseconds()
 	}
-	return result, nil
+	return phases
 }
 
-func PackagedLaunchPhases(sample PackagedLaunchSample) []PerformancePhase {
-	result := make([]PerformancePhase, 0, len(packagedPhasePairs))
-	for _, pair := range packagedPhasePairs {
-		start, startOK := sample.Mark(pair.start)
-		end, endOK := sample.Mark(pair.end)
-		if !startOK || !endOK {
-			result = append(result, PerformancePhase{Name: pair.name, Reason: "required packaged-launch marks are missing"})
-			continue
-		}
-		if start.Availability.State != "available" || end.Availability.State != "available" {
-			reason := start.Availability.Reason
-			if end.Availability.State != "available" {
-				reason = end.Availability.Reason
-			}
-			result = append(result, PerformancePhase{Name: pair.name, Reason: reason})
-			continue
-		}
-		if end.ElapsedNs < start.ElapsedNs {
-			result = append(result, PerformancePhase{Name: pair.name, Reason: "packaged-launch mark order is reversed"})
-			continue
-		}
-		result = append(result, PerformancePhase{Name: pair.name, Available: true, DurationMs: time.Duration(end.ElapsedNs - start.ElapsedNs).Milliseconds()})
+func packagedMarkName(event LaunchEventName) string {
+	switch event {
+	case EventDemoSpawn:
+		return "process_spawn"
+	case EventRuntimeSpawned:
+		return "runtime_spawn"
+	case EventServerReady:
+		return "ui_server_ready"
+	default:
+		return string(event)
 	}
-	return result
 }
 
-func performanceStatus(protocol, demo []PerformancePhase, protocolErr, demoErr error) (string, string) {
+func (sample PackagedLaunchSample) segment(start, end LaunchEventName) (time.Duration, error) {
+	elapsed := func(event LaunchEventName) (int64, error) {
+		name := packagedMarkName(event)
+		mark, ok := sample.Mark(name)
+		if !ok {
+			return 0, fmt.Errorf("packaged launch mark %q is missing", name)
+		}
+		if mark.Availability.State != "available" {
+			return 0, fmt.Errorf("%s: %s", name, mark.Availability.Reason)
+		}
+		return mark.ElapsedNs, nil
+	}
+	a, err := elapsed(start)
+	if err != nil {
+		return 0, err
+	}
+	b, err := elapsed(end)
+	if err != nil {
+		return 0, err
+	}
+	if b < a {
+		return 0, fmt.Errorf("packaged launch segment %q to %q is reversed", start, end)
+	}
+	return time.Duration(b - a), nil
+}
+
+func performanceStatus(protocol, demo []deliveryramp.PhaseDuration, protocolErr, demoErr error) (string, string) {
 	if protocolErr != nil || demoErr != nil {
 		reason := ""
 		if protocolErr != nil {

@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"device-control/internal/androidinput"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidinput"
 )
 
 const workspaceInputIdle = 5 * time.Second
@@ -159,11 +159,12 @@ func (a *Adapter) AcquireWorkspaceInput(ctx context.Context) (func(androidinput.
 }
 
 type workspaceInputWire struct {
-	stdin  io.WriteCloser
-	stdout io.ReadCloser
-	cancel context.CancelFunc
-	done   <-chan struct{}
-	once   sync.Once
+	archive string
+	stdin   io.WriteCloser
+	stdout  io.ReadCloser
+	cancel  context.CancelFunc
+	done    <-chan struct{}
+	once    sync.Once
 }
 
 func (w *workspaceInputWire) Read(p []byte) (int, error)  { return w.stdout.Read(p) }
@@ -199,6 +200,26 @@ func (a *Adapter) startWorkspaceInput(ctx context.Context) (workspaceInputExecut
 	}
 	if _, err := a.runner.Run(ctx, "adb", a.args("shell", "test", "-f", "/system/framework/input.jar")...); err != nil {
 		return nil, err
+	}
+	wire, err := a.openWorkspaceHelper(ctx, shellInput)
+	if err != nil {
+		return nil, err
+	}
+	return androidinput.NewClient(ctx, wire)
+}
+
+type workspaceHelper uint8
+
+const (
+	shellInput workspaceHelper = iota
+	guestControl
+)
+
+// Use the same private, verified archive for the fixed entry points. Guest
+// helpers may only be opened after a private AVD transport has been pinned.
+func (a *Adapter) openWorkspaceHelper(ctx context.Context, helper workspaceHelper) (*workspaceInputWire, error) {
+	if helper != shellInput && a.pinnedGuest() == nil {
+		return nil, ErrWorkspaceDisplayUnavailable
 	}
 	var random [16]byte
 	if _, err := rand.Read(random[:]); err != nil {
@@ -238,7 +259,7 @@ func (a *Adapter) startWorkspaceInput(ctx context.Context) (workspaceInputExecut
 	if _, err := a.runner.Run(ctx, "adb", a.args("push", local.Name(), remote)...); err != nil {
 		return nil, err
 	}
-	if _, err := a.runner.Run(ctx, "adb", a.args("shell", "chmod", "600", remote)...); err != nil {
+	if _, err := a.runner.Run(ctx, "adb", a.args("shell", "chmod", "400", remote)...); err != nil {
 		return nil, err
 	}
 	sumOutput, err := a.runner.Run(ctx, "adb", a.args("shell", "sha256sum", remote)...)
@@ -250,9 +271,25 @@ func (a *Adapter) startWorkspaceInput(ctx context.Context) (workspaceInputExecut
 	if len(fields) < 1 || fields[0] != hex.EncodeToString(sum[:]) {
 		return nil, errors.New("Android input bridge checksum mismatch")
 	}
-	runner := a.runner.(streamingRunner)
-	processCtx, cancel := context.WithCancel(context.Background())
 	command := fmt.Sprintf("trap 'rm -f %s' EXIT; CLASSPATH=/system/framework/input.jar:%s app_process /system/bin InputBridge", remote, remote)
+	if helper != shellInput {
+		command = fmt.Sprintf("trap 'rm -f %s' EXIT; CLASSPATH=%s app_process /system/bin GuestDisplay", remote, remote)
+	}
+	wire, err := a.startWorkspaceProcess(command, cleanup)
+	if err != nil {
+		return nil, err
+	}
+	owned = false
+	wire.archive = remote
+	return wire, nil
+}
+
+func (a *Adapter) startWorkspaceProcess(command string, cleanup func()) (*workspaceInputWire, error) {
+	runner, ok := a.runner.(streamingRunner)
+	if !ok {
+		return nil, ErrWorkspaceDisplayUnavailable
+	}
+	processCtx, cancel := context.WithCancel(context.Background())
 	cmd, err := runner.stream(processCtx, "adb", a.args("shell", "-T", command)...)
 	if err != nil {
 		cancel()
@@ -277,7 +314,12 @@ func (a *Adapter) startWorkspaceInput(ctx context.Context) (workspaceInputExecut
 	}
 	done := make(chan struct{})
 	wire := &workspaceInputWire{stdin: stdin, stdout: stdout, cancel: cancel, done: done}
-	owned = false
-	go func() { _ = cmd.Wait(); close(done); cleanup() }()
-	return androidinput.NewClient(ctx, wire)
+	go func() {
+		_ = cmd.Wait()
+		close(done)
+		if cleanup != nil {
+			cleanup()
+		}
+	}()
+	return wire, nil
 }

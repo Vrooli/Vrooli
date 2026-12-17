@@ -92,7 +92,7 @@ stopped.
   "scenario_name": "my-scenario",
   "artifact_digest": "sha256:...",
   "target_id": "local-linux-xvfb",
-  "journey_id": "existing-bas-case",
+  "journey_id": "existing-browser-case",
   "profile_id": "normal",
   "isolation_lease_id": "lease-...",
   "renderer_url_prefix": "http://127.0.0.1:4400"

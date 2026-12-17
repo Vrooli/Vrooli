@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	identitydomain "device-control/internal/identity"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	identitydomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 func TestVerifiedReconnectRefreshesReachabilityAndCapabilities(t *testing.T) {
@@ -182,7 +182,7 @@ func TestDefaultWirelessFlowReportsAndUsesWirelessTransport(t *testing.T) {
 	require.Equal(t, "wireless", result.Binding.Transport)
 	require.Len(t, wireless.Calls(), 1)
 	require.Empty(t, base.Calls())
-	require.Equal(t, "wireless", svc.Audit()[0].Transport)
+	require.Equal(t, "wireless", auditRecords(t, svc)[0].Transport)
 }
 
 func TestImplicitWirelessFlowFallsBackToVerifiedSerialUSBOnlyBeforeActuation(t *testing.T) {
@@ -199,7 +199,7 @@ func TestImplicitWirelessFlowFallsBackToVerifiedSerialUSBOnlyBeforeActuation(t *
 	require.Equal(t, "usb", result.Binding.Transport)
 	require.Len(t, base.Calls(), 1)
 	require.Empty(t, wireless.Calls())
-	require.Equal(t, "usb", svc.Audit()[0].Transport)
+	require.Equal(t, "usb", auditRecords(t, svc)[0].Transport)
 
 	flow.Transport = "wireless"
 	require.False(t, svc.Validate(context.Background(), flow, "phone").Runnable)
@@ -290,18 +290,18 @@ func TestIdentityMergeSplitPreservesClaimsAndAuditReachability(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "tv-canonical", merged.ID)
 	require.Len(t, merged.Claims, 3, "the owner assertion and both observed claims remain readable")
-	require.Len(t, svc.AuditForDevice(context.Background(), "tv-canonical"), 1)
+	require.Len(t, auditForDevice(t, svc, "tv-canonical"), 1)
 
 	split, err := svc.SplitDevice(context.Background(), "tv-canonical")
 	require.NoError(t, err)
 	require.Len(t, split, 2)
-	require.Len(t, svc.AuditForDevice(context.Background(), "tv-canonical"), 1)
-	require.Len(t, svc.AuditForDevice(context.Background(), "tv-member"), 1)
+	require.Len(t, auditForDevice(t, svc, "tv-canonical"), 1)
+	require.Len(t, auditForDevice(t, svc, "tv-member"), 1)
 
 	reloaded, err := NewWithDB(strategyregistry.New(), db)
 	require.NoError(t, err)
-	require.Len(t, reloaded.AuditForDevice(context.Background(), "tv-canonical"), 1)
-	require.Len(t, reloaded.AuditForDevice(context.Background(), "tv-member"), 1)
+	require.Len(t, auditForDevice(t, reloaded, "tv-canonical"), 1)
+	require.Len(t, auditForDevice(t, reloaded, "tv-member"), 1)
 }
 
 func TestIdentityMergePersistenceFailureLeavesBothViewsUnmerged(t *testing.T) {
@@ -330,7 +330,9 @@ func TestIdentityMergePersistenceFailureLeavesBothViewsUnmerged(t *testing.T) {
 		require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM `+table).Scan(&count))
 		require.Zero(t, count, "transaction left partial rows in %s", table)
 	}
-	require.NotContains(t, svc.auditIDs(context.Background(), "tv-canonical"), "tv-member", "failed persistence must not publish an audit alias")
+	ids, queryErr := svc.auditIDs(context.Background(), "tv-canonical")
+	require.NoError(t, queryErr)
+	require.NotContains(t, ids, "tv-member", "failed persistence must not publish an audit alias")
 }
 
 func TestFlowsAndAuditsSelectBothGenericTransportProfiles(t *testing.T) {
@@ -354,7 +356,7 @@ func TestFlowsAndAuditsSelectBothGenericTransportProfiles(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "passed", result.Disposition)
 	}
-	audits := svc.Audit()
+	audits := auditRecords(t, svc)
 	require.Len(t, audits, 2)
 	require.ElementsMatch(t, []string{"rest", "mdns"}, []string{audits[0].Transport, audits[1].Transport})
 }

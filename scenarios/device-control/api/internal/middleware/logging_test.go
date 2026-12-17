@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/middleware"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/middleware"
 
 	"github.com/vrooli/api-core/scheduletest"
 

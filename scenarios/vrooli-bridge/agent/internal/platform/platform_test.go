@@ -38,23 +38,27 @@ func TestStateDir_OverrideIsCreated(t *testing.T) {
 }
 
 func TestStateDir_DefaultUnderUserConfigDir(t *testing.T) {
-	// Force a clean override-free resolution by pointing the OS user config
-	// dir at a temp location via the platform-appropriate env var.
+	// Force a clean override-free resolution by pointing the shared per-user
+	// state root at a temp location via the platform-appropriate env var.
 	t.Setenv("BRIDGE_AGENT_STATE_DIR", "")
 	base := t.TempDir()
 	switch runtime.GOOS {
 	case "windows":
-		t.Setenv("AppData", base)
-	case "darwin":
-		// os.UserConfigDir uses $HOME/Library/Application Support on darwin.
+		t.Setenv("LOCALAPPDATA", base)
 		t.Setenv("HOME", base)
+	case "darwin":
+		t.Setenv("XDG_STATE_HOME", base)
 	default:
-		t.Setenv("XDG_CONFIG_HOME", base)
+		t.Setenv("XDG_STATE_HOME", base)
 	}
 
 	got, err := StateDir()
 	require.NoError(t, err)
-	require.Contains(t, got, "vrooli-bridge-agent")
+	if runtime.GOOS == "windows" {
+		require.Contains(t, filepath.ToSlash(got), "Vrooli/Bridge/agent")
+	} else {
+		require.Equal(t, filepath.Join(base, "vrooli-bridge-agent"), got)
+	}
 
 	info, err := os.Stat(got)
 	require.NoError(t, err)

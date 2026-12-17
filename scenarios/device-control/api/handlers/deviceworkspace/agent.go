@@ -2,17 +2,16 @@ package deviceworkspace
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
 
-	"device-control/internal/control"
-	"device-control/internal/module"
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/module"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/hostdesktop"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -22,18 +21,20 @@ import (
 const (
 	agentPath     = Path + "/{id}/agent"
 	ControlHeader = "X-Device-Target-Control"
+	FrameHeader   = "X-Device-Target-Frame"
 )
 
 var agentTargetID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$`)
 
 var AgentEndpoints = []module.EndpointDescriptor{
-	{ID: "device_target_agent_attach", Path: agentPath + "/attach", Method: "POST", Summary: "Attach the current run to its assigned Android target turn", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
-	{ID: "device_target_agent_frame", Path: agentPath + "/frame", Method: "GET", Summary: "Observe the Android frame during the current agent turn", Category: "devices", RESTException: &module.RESTException{
+	{ID: "device_target_agent_emulator", Path: Path + "/agent/emulator", Method: "POST", Summary: "Open a fresh temporary emulator for the current Agent Manager run", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "device_target_agent_attach", Path: agentPath + "/attach", Method: "POST", Summary: "Attach the current run to its assigned device or request a reviewed desktop turn", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "device_target_agent_frame", Path: agentPath + "/frame", Method: "GET", Summary: "Observe the assigned device frame during the current agent turn", Category: "devices", RESTException: &module.RESTException{
 		Reason: module.RESTReasonBrowserSurface,
 		Note:   "The native PNG is returned without a JSON encoding round trip.",
 	}},
-	{ID: "device_target_agent_tap", Path: agentPath + "/tap", Method: "POST", Summary: "Tap one bounded point during the current agent turn", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
-	{ID: "device_target_agent_release", Path: agentPath + "/release", Method: "POST", Summary: "End the current agent turn without closing the device", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "device_target_agent_input", Path: agentPath + "/input", Method: "POST", Summary: "Send a bounded gesture or navigation action in the current turn", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "device_target_agent_release", Path: agentPath + "/release", Method: "POST", Summary: "Release the turn and retire an isolated guest, leaving shared devices running", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 }
 
 type AgentTargetService interface {
@@ -41,7 +42,7 @@ type AgentTargetService interface {
 	GetDeviceTarget(context.Context, string, string) (control.DeviceTarget, error)
 	ObserveDeviceTarget(context.Context, string) (strategy.Frame, error)
 	WithDeviceTargetAgent(context.Context, control.DeviceTargetRunBinding, string, func(context.Context) error) error
-	TapDeviceTargetAgent(context.Context, control.DeviceTargetRunBinding, string, control.DeviceTargetTap) error
+	InputDeviceTargetAgent(context.Context, control.DeviceTargetRunBinding, string, control.DeviceTargetInput) error
 	ReleaseDeviceTargetAgent(context.Context, control.DeviceTargetRunBinding, string) error
 	QueueDeviceTargetCheckpoint(context.Context, control.DeviceTargetRunBinding, string, string, func(context.Context) error)
 }
@@ -49,8 +50,22 @@ type AgentTargetService interface {
 func AgentModule(service AgentTargetService, authority AgentRunAuthority) module.Module {
 	return module.Module{Name: "device-workspace-agent", Endpoints: AgentEndpoints, Mount: func(router *mux.Router) {
 		frames := make(chan struct{}, 4)
-		router.Handle(agentPath+"/attach", requireAgent(service, authority, true,
-			func(w http.ResponseWriter, r *http.Request, binding control.DeviceTargetRunBinding, controlID string, verify func(context.Context) error) {
+		router.HandleFunc(Path+"/agent/emulator", agentEmulator(authority)).Methods(http.MethodPost)
+		mount := func(action, method string, handle agentTargetHandler) {
+			router.Handle(agentPath+"/"+action, requireAgent(service, authority, action, handle)).Methods(method)
+		}
+		mount("attach", http.MethodPost,
+			func(w http.ResponseWriter, r *http.Request, t agentTurn) {
+				if t.desktop != nil {
+					target, err := t.desktop.Attach(r.Context())
+					if err != nil {
+						writeError(w, err)
+						return
+					}
+					writeJSON(w, http.StatusOK, target)
+					return
+				}
+				service, binding, controlID := t.service, t.binding, t.epoch
 				var target control.DeviceTarget
 				err := service.WithDeviceTargetAgent(r.Context(), binding, controlID, func(ctx context.Context) error {
 					var err error
@@ -67,11 +82,11 @@ func AgentModule(service AgentTargetService, authority AgentRunAuthority) module
 					writeError(w, err)
 					return
 				}
-				service.QueueDeviceTargetCheckpoint(r.Context(), binding, controlID, "attach", verify)
+				service.QueueDeviceTargetCheckpoint(r.Context(), binding, controlID, "attach", t.verify)
 				writeJSON(w, http.StatusOK, target)
-			})).Methods(http.MethodPost)
-		router.Handle(agentPath+"/frame", requireAgent(service, authority, false,
-			func(w http.ResponseWriter, r *http.Request, binding control.DeviceTargetRunBinding, controlID string, _ func(context.Context) error) {
+			})
+		mount("frame", http.MethodGet,
+			func(w http.ResponseWriter, r *http.Request, t agentTurn) {
 				select {
 				case frames <- struct{}{}:
 					defer func() { <-frames }()
@@ -80,11 +95,23 @@ func AgentModule(service AgentTargetService, authority AgentRunAuthority) module
 					return
 				}
 				var frame strategy.Frame
-				err := service.WithDeviceTargetAgent(r.Context(), binding, controlID, func(ctx context.Context) error {
-					var observeErr error
-					frame, observeErr = service.ObserveDeviceTarget(ctx, binding.TargetID)
-					return observeErr
-				})
+				var err error
+				if t.desktop != nil {
+					revision := r.Header.Get(FrameHeader)
+					if revision == "" {
+						revision = uuid.NewString()
+					}
+					frame, err = t.desktop.Observe(r.Context(), revision)
+					if err == nil {
+						w.Header().Set("X-Surface-Frame-Revision", frame.Revision)
+					}
+				} else {
+					err = t.service.WithDeviceTargetAgent(r.Context(), t.binding, t.epoch, func(ctx context.Context) error {
+						var observeErr error
+						frame, observeErr = t.service.ObserveDeviceTarget(ctx, t.binding.TargetID)
+						return observeErr
+					})
+				}
 				if err != nil {
 					writeError(w, err)
 					return
@@ -93,35 +120,65 @@ func AgentModule(service AgentTargetService, authority AgentRunAuthority) module
 				w.Header().Set("X-Content-Type-Options", "nosniff")
 				w.Header().Set("Content-Length", strconv.Itoa(len(frame.Bytes)))
 				_, _ = w.Write(frame.Bytes)
-			})).Methods(http.MethodGet)
-		router.Handle(agentPath+"/tap", requireAgent(service, authority, false,
-			func(w http.ResponseWriter, r *http.Request, binding control.DeviceTargetRunBinding, controlID string, verify func(context.Context) error) {
-				var tap control.DeviceTargetTap
-				decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
-				decoder.DisallowUnknownFields()
-				if decoder.Decode(&tap) != nil || decoder.Decode(new(any)) != io.EOF {
-					writeError(w, control.ErrDeviceTargetTap)
-					return
-				}
-				if err := service.TapDeviceTargetAgent(r.Context(), binding, controlID, tap); err != nil {
+			})
+		mount("input", http.MethodPost,
+			func(w http.ResponseWriter, r *http.Request, t agentTurn) {
+				input, err := decodeDeviceTargetInput(http.MaxBytesReader(w, r.Body, 1024))
+				if err != nil {
 					writeError(w, err)
 					return
 				}
-				service.QueueDeviceTargetCheckpoint(r.Context(), binding, controlID, "tap", verify)
-				w.WriteHeader(http.StatusNoContent)
-			})).Methods(http.MethodPost)
-		router.Handle(agentPath+"/release", requireAgent(service, authority, false,
-			func(w http.ResponseWriter, r *http.Request, binding control.DeviceTargetRunBinding, controlID string, _ func(context.Context) error) {
-				if err := service.ReleaseDeviceTargetAgent(r.Context(), binding, controlID); err != nil {
+				if t.desktop != nil {
+					err = t.desktop.Input(r.Context(), r.Header.Get(FrameHeader), input)
+				} else {
+					err = t.service.InputDeviceTargetAgent(r.Context(), t.binding, t.epoch, input)
+					if err == nil {
+						t.service.QueueDeviceTargetCheckpoint(r.Context(), t.binding, t.epoch, input.Kind, t.verify)
+					}
+				}
+				if err != nil {
 					writeError(w, err)
 					return
 				}
+
 				w.WriteHeader(http.StatusNoContent)
-			})).Methods(http.MethodPost)
+			})
+		mount("release", http.MethodPost,
+			func(w http.ResponseWriter, r *http.Request, t agentTurn) {
+				if t.desktop != nil {
+					if err := t.desktop.Release(r.Context()); err != nil {
+						writeError(w, err)
+						return
+					}
+					w.WriteHeader(http.StatusNoContent)
+					return
+				}
+				if err := t.service.ReleaseDeviceTargetAgent(r.Context(), t.binding, t.epoch); err != nil {
+					writeError(w, err)
+					return
+				}
+				if err := authority.StopIsolated(t.binding); err != nil {
+					writeRefusal(w, http.StatusServiceUnavailable, "guest_cleanup_unverified", "Control ended, but the temporary emulator did not confirm cleanup.")
+					return
+				}
+				w.WriteHeader(http.StatusNoContent)
+			})
 	}}
 }
 
-type agentTargetHandler func(http.ResponseWriter, *http.Request, control.DeviceTargetRunBinding, string, func(context.Context) error)
+type agentTurn struct {
+	service AgentTargetService
+	desktop *control.DesktopAgentTurn
+	binding control.DeviceTargetRunBinding
+	epoch   string
+	verify  func(context.Context) error
+}
+type agentTargetHandler func(http.ResponseWriter, *http.Request, agentTurn)
+
+type desktopAgentProvider interface {
+	CurrentDesktopAgent(context.Context) *control.DesktopAgentTurn
+	RequestDesktopTurn(context.Context, control.DeviceTargetRunBinding) (*control.TurnRequest, error)
+}
 
 func agentTargetCredential(header http.Header) (string, bool) {
 	ordinary := header.Values(cliutil.HeaderAgentIdentityToken)
@@ -138,7 +195,8 @@ func agentTargetCredential(header http.Header) (string, bool) {
 		cliutil.IsWorkspaceTargetCredential(token) == (len(native) == 1)
 }
 
-func requireAgent(service AgentTargetService, authority AgentRunAuthority, attaching bool, next agentTargetHandler) http.Handler {
+func requireAgent(service AgentTargetService, authority AgentRunAuthority, action string, next agentTargetHandler) http.Handler {
+	attaching := action == "attach"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if service == nil || authority == nil {
@@ -152,7 +210,7 @@ func requireAgent(service AgentTargetService, authority AgentRunAuthority, attac
 		}
 		target := mux.Vars(r)["id"]
 		if !agentTargetID.MatchString(target) {
-			writeRefusal(w, http.StatusBadRequest, "invalid_target", "An exact Android target ID is required")
+			writeRefusal(w, http.StatusBadRequest, "invalid_target", "An exact device target ID is required")
 			return
 		}
 		var controlID string
@@ -174,8 +232,43 @@ func requireAgent(service AgentTargetService, authority AgentRunAuthority, attac
 			}
 			controlID = epochs[0]
 		}
-		binding, admittedEpoch, err := service.DeviceTargetAgentTurn(r.Context(), target)
+		if r.URL.RawQuery != "" || (action != "input" && r.ContentLength != 0) {
+			writeError(w, control.ErrDeviceTargetInput)
+			return
+		}
+		if frames := r.Header.Values(FrameHeader); len(frames) != 0 {
+			revision, err := uuid.Parse(frames[0])
+			if target != hostdesktop.ID || len(frames) != 1 || err != nil || revision == uuid.Nil || revision.String() != frames[0] ||
+				(action != "frame" && action != "input") {
+				writeError(w, control.ErrDeviceTargetFrame)
+				return
+			}
+		}
+		var t agentTurn
+		var err error
+		if target == hostdesktop.ID {
+			t.desktop = resolveDesktopTurn(w, r, service, authority, identity, attaching)
+			if t.desktop == nil {
+				return
+			}
+			t.binding, t.epoch = t.desktop.Binding(), t.desktop.ID()
+		} else {
+			t.service = authority.targetService(target, service)
+			t.binding, t.epoch, err = t.service.DeviceTargetAgentTurn(r.Context(), target)
+		}
+		binding := t.binding
 		if err != nil || binding.TargetID != target {
+			if attaching && t.desktop == nil {
+				requested, requestErr := authority.requestGuestTurn(r.Context(), target, identity)
+				if requested != nil {
+					writeRefusal(w, http.StatusForbidden, "owner_approval_pending", "Run "+requested.RunID+" requested a turn. Ask the owner to match this run in Live and approve it, then retry attach.")
+					return
+				}
+				if errors.Is(requestErr, ErrAgentRunUnavailable) {
+					writeRefusal(w, http.StatusServiceUnavailable, "agent_authority_unavailable", ErrAgentRunUnavailable.Error())
+					return
+				}
+			}
 			writeRefusal(w, http.StatusForbidden, "agent_turn_refused", ErrAgentRunRefused.Error())
 			return
 		}
@@ -184,15 +277,50 @@ func requireAgent(service AgentTargetService, authority AgentRunAuthority, attac
 		}
 		if err := verify(r.Context()); err != nil {
 			if errors.Is(err, ErrAgentRunRefused) {
-				writeRefusal(w, http.StatusForbidden, "agent_turn_refused", ErrAgentRunRefused.Error())
+				message := ErrAgentRunRefused.Error()
+				if t.desktop != nil {
+					message = "Only the Web Console run approved at this computer can use this desktop turn."
+				}
+				writeRefusal(w, http.StatusForbidden, "agent_turn_refused", message)
 			} else {
 				writeRefusal(w, http.StatusServiceUnavailable, "agent_authority_unavailable", ErrAgentRunUnavailable.Error())
 			}
 			return
 		}
-		if attaching {
-			controlID = admittedEpoch
+		if !attaching && controlID != t.epoch {
+			writeError(w, control.ErrDeviceTargetLease)
+			return
 		}
-		next(w, r, binding, controlID, verify)
+		t.verify = verify
+		next(w, r, t)
 	})
+}
+
+// A desktop invitation proves eligibility only. The control handle, frame
+// and input routes remain closed until the local person shares that display.
+func resolveDesktopTurn(w http.ResponseWriter, r *http.Request, service AgentTargetService, authority AgentRunAuthority, identity string, attaching bool) *control.DesktopAgentTurn {
+	provider, ok := service.(desktopAgentProvider)
+	if !ok || cliutil.IsWorkspaceTargetCredential(identity) {
+		writeRefusal(w, http.StatusForbidden, "agent_turn_refused", "A current Web Console run and desktop approval are required.")
+		return nil
+	}
+	if turn := provider.CurrentDesktopAgent(r.Context()); turn != nil {
+		return turn
+	}
+	if attaching {
+		decision, err := authority.desktopCandidate(r.Context(), identity)
+		if errors.Is(err, ErrAgentRunUnavailable) {
+			writeRefusal(w, http.StatusServiceUnavailable, "agent_authority_unavailable", ErrAgentRunUnavailable.Error())
+			return nil
+		}
+		if err == nil {
+			pending, err := provider.RequestDesktopTurn(r.Context(), decision)
+			if err == nil {
+				writeRefusal(w, http.StatusForbidden, "owner_approval_pending", "Run "+pending.RunID+" requested a short desktop turn. Ask the person at this computer to review it in Device Control, then retry attach.")
+				return nil
+			}
+		}
+	}
+	writeRefusal(w, http.StatusForbidden, "agent_turn_refused", "No desktop turn is active. An eligible Web Console run can request access with device-control agent attach host-desktop.")
+	return nil
 }

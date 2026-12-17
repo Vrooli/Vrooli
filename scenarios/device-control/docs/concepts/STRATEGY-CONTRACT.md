@@ -30,18 +30,22 @@ frame, and a read-only device cannot accept an input event. They are optional
 interfaces, alongside the existing `SessionRecorder` and `SemanticResolver`:
 
 - `Observer` — `Observe(context.Context) (Frame, error)`.
-- `InputActuator` — `Actuate(context.Context, Actuation) error`.
+- `InputActuator` — `Actuate(context.Context, Actuation) error`. Declare the
+  accepted commands in `Capabilities[CapInput].InputSteps`. Consumers use this
+  list for program review and execution.
 - `PropertyActuator` — typed `GetProperty` and `SetProperty` over declared
   attributes.
 - `SensorReader` — read-only typed sensor readings.
-- `MediaController` — play, pause, stop, next, previous, and volume.
+- `MediaController` — the commands listed in `Operations`.
 - `StateReader` — returns the typed mobile subset plus every declared property
   and explicit unavailable reasons.
 - `StateObserver` — runs until cancellation and publishes one event per changed
   attribute. Push transports use it directly; poll transports declare their
   interval and use `StateReader` as a bounded fallback.
-- `Pairer` — performs an interactive pairing exchange from a non-serializable
-  secret request and returns only a redacted outcome.
+- `Pairer` — `BeginPairing` starts a prompt on the selected target and returns
+  a short-lived `PairingSession`. Its `Complete` method consumes and clears one
+  code. The transport stores the certificate and returns a redacted outcome.
+  Call `Close` to dismiss a prompt or finish cleanup after submission.
 
 The capability constants added by this model are `CapProperty`, `CapSensor`,
 and `CapMedia`. `CapProperty` describes state that can be read or changed;
@@ -100,19 +104,37 @@ flowchart TB
     SENSORDEV[Motion sensor] --> SENSOR
 ```
 
-`Tiers` and `StepKinds` are derived from this declaration. A property-only
-device receives a property rung and property steps; it receives no `observe`,
-`tap`, `key`, or `wait` step. Screen rungs remain available for transports that
-declare both screenshot and input, preserving the Android behavior.
+`Tiers` and `StepKinds` come from the declaration. `ExecutableStepKinds`
+also checks that the selected adapter implements the required Go interfaces.
+Review and dispatch check the selected target again. Property writes require
+a writable descriptor. Controller holds require an observed controller
+profile. A property-only transport exposes no gestures or screenshots.
 
-Conformance accepts a floor-only strategy. It checks the declaration and only
-probes an optional interface when the strategy implements that interface and
-declares the corresponding capability. Existing strategies retain their
-current capability sets: `android-adb` keeps screen/input/semantic and its
-Android extensions; `host-desktop` keeps screenshot/input; `ios-mirror` keeps
-its advisory visual capabilities; `ios-simctl` and `ios-xcuitest` keep their
-simulator/test control capabilities. Their capability sets are transport
-facts, not requirements imposed on new strategies.
+| Transport | Commands supported by the current adapter |
+|---|---|
+| Android ADB | Touch and key input, screenshots and Android operations with successful probes. A private guest may also expose a controller. |
+| Android TV Remote | Paired key and text input, digital controller holds and advertised media commands. |
+| Cast | Receiver volume and mute through typed properties and direct controls. |
+| iOS Simulator | Screenshots and `navigate` on the exact selected, booted simulator. |
+| Physical iPhone | The XCUITest adapter reports unavailable. |
+| Desktop | A separate admitted session checks each capture and control permission. |
+
+Android TV Remote uses one negotiated connection for live controls and
+reviewed replay within a lease. Each attempt checks the current route and
+pairing certificate. A changed endpoint or certificate retires the old
+connection. Release, revocation and expiry close it. An independent state
+read owns and closes its own connection.
+
+## Native flow previews
+
+The native executor accepts `suppress_actuation: true` to compare observations
+without sending commands. It still validates the flow and requires a lease.
+It can observe frames, wait, read properties and sensors, and check frame,
+foreground, property and wireless debugging assertions. A locked target stays
+locked. Command chapters say `actuation suppressed`, with zero attempts and
+dispatch status `not_applicable`. A preview leaves the idempotency key
+available for a subsequent live run. A passing preview proves only the
+observations it made.
 
 ## Flow-scoped reverse TCP development target
 

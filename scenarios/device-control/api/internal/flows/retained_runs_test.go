@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/execution"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/execution"
 	_ "modernc.org/sqlite"
 )
 
@@ -18,9 +18,10 @@ func TestRetainedRunExpiryBoundaryRestartAndLegacy(t *testing.T) {
 	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "runs.sqlite"))
 	require.NoError(t, err)
 	defer db.Close()
-	now := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo, err := NewSQLiteRetainedRuns(ctx, db)
+	_, err = db.ExecContext(t.Context(), Schema())
 	require.NoError(t, err)
+	now := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
+	repo := NewSQLiteRetainedRuns(db)
 	repo.now = func() time.Time { return now }
 	expiry := now.Add(time.Hour)
 	run := RetainedRun{DeviceID: "tv", Result: execution.RunResult{RunID: "current"}, ExpiresAt: &expiry}
@@ -36,8 +37,7 @@ func TestRetainedRunExpiryBoundaryRestartAndLegacy(t *testing.T) {
 	require.NoError(t, err)
 	_, err = db.ExecContext(ctx, `INSERT INTO device_control_retained_runs(run_id,device_id,payload) VALUES(?,?,?)`, "legacy", "tv", string(payload))
 	require.NoError(t, err)
-	restarted, err := NewSQLiteRetainedRuns(ctx, db)
-	require.NoError(t, err)
+	restarted := NewSQLiteRetainedRuns(db)
 	restarted.now = func() time.Time { return now }
 	listed, err := restarted.List(ctx)
 	require.NoError(t, err)
@@ -67,8 +67,9 @@ func TestRetentionRejectsExpiredOrMissingDeadline(t *testing.T) {
 	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "runs.sqlite"))
 	require.NoError(t, err)
 	defer db.Close()
-	repo, err := NewSQLiteRetainedRuns(context.Background(), db)
+	_, err = db.ExecContext(t.Context(), Schema())
 	require.NoError(t, err)
+	repo := NewSQLiteRetainedRuns(db)
 	now := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
 	repo.now = func() time.Time { return now }
 	run := RetainedRun{DeviceID: "tv", Result: execution.RunResult{RunID: "run"}}

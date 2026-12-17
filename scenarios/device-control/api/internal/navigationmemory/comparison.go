@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // ComparisonAnchorCounts are safe, source-independent counts for a semantic

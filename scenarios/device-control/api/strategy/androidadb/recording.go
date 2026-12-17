@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 type activeRecording struct {

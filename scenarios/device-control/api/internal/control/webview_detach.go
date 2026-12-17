@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"device-control/strategy"
 	"github.com/google/uuid"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 type ownedWebViewAttachment struct {
@@ -24,6 +24,8 @@ type ownedWebViewAttachment struct {
 	detachMu   *sync.Mutex
 	phase      string
 	inFlight   bool
+	consumed   bool
+	expiry     *time.Timer
 }
 
 type WebViewDetachResult struct {
@@ -170,6 +172,9 @@ func (s *Service) detachWebViewWithDeviceLock(ctx context.Context, deviceID, act
 	if err := s.clearWebViewBrokerRecord(deviceID, attachmentID); err != nil {
 		s.recordWebViewDetachAudit(ctx, attachment, "failure")
 		return WebViewDetachResult{}, fmt.Errorf("delete durable cross-variant WebView owner record: %w", err)
+	}
+	if attachment.expiry != nil {
+		attachment.expiry.Stop()
 	}
 	s.mu.Lock()
 	delete(s.webViewAttachments, attachmentID)
@@ -332,6 +337,8 @@ func (s *Service) loadWebViewAttachments() error {
 		if item.endpoint.AttachmentID == "" || item.endpoint.AttachmentID != strings.TrimSpace(item.endpoint.AttachmentID) || item.deviceID == "" || item.actor == "" || item.strategyID == "" {
 			return fmt.Errorf("invalid durable WebView cleanup record")
 		}
+		// A restart restores cleanup ownership, never an execution grant.
+		item.consumed = true
 		item.detachMu = &sync.Mutex{}
 		if item.detacher = s.webViewDetacherForAttachment(item); item.detacher == nil {
 			// Keep the record available for an owner retry if the route is restored later.

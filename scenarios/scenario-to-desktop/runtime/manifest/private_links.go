@@ -1,5 +1,7 @@
 package manifest
 
+import "github.com/vrooli/api-core/workspaceipc/desktop"
+
 // EmbeddedOnly identifies providers bound to this installation. Discovery
 // cannot replace one half of an app-private relationship with a registry peer.
 func (m *Manifest) EmbeddedOnly(owner string) bool {
@@ -14,12 +16,16 @@ func (m *Manifest) EmbeddedOnly(owner string) bool {
 	return false
 }
 
-type WorkspaceLink struct{ Provider, Caller string }
-
 // WorkspaceLinks is the trusted API topology. Bundle metadata can select
 // providers but cannot grant a new caller access to a private listener.
-func WorkspaceLinks() []WorkspaceLink {
-	return []WorkspaceLink{{"agent-manager", "web-console"}, {"browser-automation-studio", "agent-manager"}}
+func WorkspaceLinks() []desktop.Link {
+	return []desktop.Link{
+		{Provider: "agent-manager", Caller: "web-console", Channel: desktop.Browser},
+		{Provider: "device-control", Caller: "agent-manager", Channel: desktop.Browser},
+		{Provider: "agent-manager", Caller: "device-control", Channel: desktop.Browser},
+		{Provider: "device-control", Caller: "web-console", Channel: desktop.Workspace},
+		{Provider: "agent-manager", Caller: "device-control", Channel: desktop.Workspace},
+	}
 }
 
 func (m *Manifest) PrivateProvider(owner string) bool {

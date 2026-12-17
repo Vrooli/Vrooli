@@ -17,6 +17,6 @@ The comparison was resolved as follows:
 | State ownership | Use the caller-supplied path | Bridge needs its state directory; scenario-to-cloud retains its existing SSH directory policy. |
 
 The shared package has its own TOFU/change-key tests. The scenario consumers
-retain only compatibility adapters and their existing connection/key APIs; new
+retain only thin delegating adapters and their existing connection/key APIs; new
 host-key behavior must be added to `packages/ssh-core`, never copied into a
 scenario.

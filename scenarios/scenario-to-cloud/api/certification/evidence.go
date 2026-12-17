@@ -46,24 +46,24 @@ type Target struct {
 // Schema v1 receipts remain readable as historical evidence but have no
 // target-ground applicability; v2 receipts carry an explicit target identity.
 type Receipt struct {
-	SchemaVersion             int                        `json:"schema_version"`
-	CaseID                    string                     `json:"case_id"`
-	DriverRef                 string                     `json:"driver_ref,omitempty"`
-	Verdict                   Verdict                    `json:"verdict"`
-	Lane                      Lane                       `json:"lane"`
-	RequirementRefs           []string                   `json:"requirement_refs"`
-	Candidate                 Candidate                  `json:"candidate"`
-	Target                    Target                     `json:"target"`
-	OperationRefs             []string                   `json:"operation_refs"`
-	ValidationReceiptRef      string                     `json:"validation_receipt_ref"`
-	ArtifactRefs              []string                   `json:"artifact_refs"`
-	Assertions                []string                   `json:"assertions"`
-	TargetReceiptProof        *TargetReceiptProof        `json:"target_receipt_proof,omitempty"`
-	TestGenieAssertionProof   *TestGenieAssertionProof   `json:"test_genie_assertion_proof,omitempty"`
-	BridgeAssertionOwnerProof *BridgeAssertionOwnerProof `json:"bridge_assertion_owner_proof,omitempty"`
-	BASAssertionOwnerProof    *BASAssertionOwnerProof    `json:"bas_assertion_owner_proof,omitempty"`
-	ObservedAt                time.Time                  `json:"observed_at"`
-	Limitations               []string                   `json:"limitations"`
+	SchemaVersion              int                         `json:"schema_version"`
+	CaseID                     string                      `json:"case_id"`
+	DriverRef                  string                      `json:"driver_ref,omitempty"`
+	Verdict                    Verdict                     `json:"verdict"`
+	Lane                       Lane                        `json:"lane"`
+	RequirementRefs            []string                    `json:"requirement_refs"`
+	Candidate                  Candidate                   `json:"candidate"`
+	Target                     Target                      `json:"target"`
+	OperationRefs              []string                    `json:"operation_refs"`
+	ValidationReceiptRef       string                      `json:"validation_receipt_ref"`
+	ArtifactRefs               []string                    `json:"artifact_refs"`
+	Assertions                 []string                    `json:"assertions"`
+	TargetReceiptProof         *TargetReceiptProof         `json:"target_receipt_proof,omitempty"`
+	TestGenieAssertionProof    *TestGenieAssertionProof    `json:"test_genie_assertion_proof,omitempty"`
+	BridgeAssertionOwnerProof  *BridgeAssertionOwnerProof  `json:"bridge_assertion_owner_proof,omitempty"`
+	BrowserAssertionOwnerProof *BrowserAssertionOwnerProof `json:"browser_assertion_owner_proof,omitempty"`
+	ObservedAt                 time.Time                   `json:"observed_at"`
+	Limitations                []string                    `json:"limitations"`
 
 	// Ref is the receipt's own identity (file basename without extension when
 	// loaded from a directory). It is reported back in readiness cells.

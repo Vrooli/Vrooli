@@ -22,6 +22,8 @@ func Run(client *Client, args []string) error {
 	switch args[0] {
 	case "run":
 		return runPreflight(client, args[1:])
+	case "capacity":
+		return runCapacity(client, args[1:])
 	case "requirements":
 		return runRequirements(client, args[1:])
 	case "mail-dns-diff":
@@ -46,7 +48,8 @@ Commands:
   run <manifest.json>    Run VPS preflight checks for a cloud manifest
   mail-dns-diff <manifest.json>  Show desired versus published mail DNS; never writes
   mail-dns-apply <manifest.json> Apply reviewed mail DNS with --confirm
-  requirements           Show canonical VPS requirements/policy
+  requirements           Show VPS requirements and verification worker sizing
+  capacity <offer_id> <instance_id>  Review a rental in the verified desktop session
   fix-firewall           Open required firewall ports
   fix-processes          Stop stale scenario processes on target VPS
 
@@ -220,6 +223,13 @@ Flags:
 		resp.VPS.Authentication.RequiredMethod,
 		resp.VPS.Authentication.BootstrapFlow,
 	)
+	for _, w := range resp.Workloads {
+		if w.GetOfferId() == "" {
+			continue
+		}
+		fmt.Printf("\n%s from %s needs %d millicores and %d MiB for %d browser slot(s).\n", w.OfferId, w.Scenario, w.CpuMillis, w.MemoryMib, w.BrowserSlots)
+		fmt.Printf("Review a selected rental with scenario-to-cloud preflight capacity %s <instance_id>\n", w.OfferId)
+	}
 	return nil
 }
 
@@ -350,5 +360,44 @@ func (f *intListFlag) Set(value string) error {
 		return fmt.Errorf("invalid integer %q", value)
 	}
 	f.Values = append(f.Values, n)
+	return nil
+}
+
+func runCapacity(client *Client, args []string) error {
+	const usage = "scenario-to-cloud preflight capacity <offer_id> <instance_id> [--json]"
+	fs := flag.NewFlagSet("preflight capacity", flag.ContinueOnError)
+	fs.Usage = func() {
+		fmt.Printf("Usage: %s\nReview one rental through the verified local desktop session. No purchase or deployment.\n", usage)
+	}
+	jsonOutput := cliutil.JSONFlag(fs)
+	if err := cliutil.ParseInterspersed(fs, args); err != nil {
+		if err == flag.ErrHelp {
+			return nil
+		}
+		return err
+	}
+	if fs.NArg() != 2 {
+		return fmt.Errorf("usage: %s", usage)
+	}
+	for _, v := range fs.Args() {
+		if v == "" || len(v) > 128 || strings.TrimSpace(v) != v || strings.ContainsAny(v, "/\\\n\r\t\x00") {
+			return fmt.Errorf("usage: %s", usage)
+		}
+	}
+	body, review, err := client.Capacity(fs.Arg(0), fs.Arg(1))
+	if err != nil {
+		return err
+	}
+	if *jsonOutput {
+		cliutil.PrintJSON(body)
+	} else {
+		fmt.Printf("%s  %s\n%s\n", review.Workload.OfferId, review.State, review.NextAction)
+		if review.AdmitBefore != "" {
+			fmt.Printf("Stop admitting checks at %s. Lease ends at %s.\n", review.AdmitBefore, review.LeaseEndsAt)
+		}
+	}
+	if review.State != "eligible_for_deployment_review" {
+		return fmt.Errorf("capacity review blocked (%s)", review.State)
+	}
 	return nil
 }

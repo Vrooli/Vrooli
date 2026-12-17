@@ -24,26 +24,31 @@ describe("MachineLifecyclePanel", () => {
   afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
   it("renders durable Machine lifecycle actions", async () => {
-    listMachines.mockResolvedValue({ machines: [{ id: "machine-1", lifecycle: "active", version: 3n, locators: [], nodeLineage: [] }] });
+    listMachines.mockResolvedValue({ machines: [{ id: "machine-1", lifecycle: "active", version: 3n, locators: [], enrollmentGeneration: 8n, nodeLineage: [{ nodeId: "first", current: false, enrollmentGeneration: 7n }, { nodeId: "reviewed", current: true, enrollmentGeneration: 8n }] }] });
     renderWithProviders(<MachineLifecyclePanel />);
     expect(await screen.findByTestId(selectors.fleet.machineLifecycleRow({ id: "machine-1" }))).toHaveTextContent("machine-1");
     await userEvent.click(screen.getByRole("button", { name: strings.fleet.machines.archive }));
     await userEvent.click(screen.getByRole("button", { name: strings.fleet.machines.revokeNode }));
     await userEvent.click(screen.getByRole("button", { name: strings.fleet.machines.cleanup }));
     await waitFor(() => expect(archiveMachine).toHaveBeenCalledWith({ id: "machine-1", version: 3n }));
-    expect(revokeMachineNode).toHaveBeenCalledWith({ machineId: "machine-1" });
+    expect(revokeMachineNode).toHaveBeenCalledWith({ expectedEnrollment: { machineId: "machine-1", nodeId: "reviewed", enrollmentGeneration: 8n } });
     expect(requestMachineSSHCleanup).toHaveBeenCalledWith({ machineId: "machine-1" });
+  });
+
+  it("blocks a machine-only revoke when the visible enrollment has changed", async () => {
+    listMachines.mockResolvedValue({ machines: [{ id: "machine-5", lifecycle: "active", version: 3n, locators: [], enrollmentGeneration: 9n, nodeLineage: [{ current: true, nodeId: "prior", enrollmentGeneration: 8n }] }] });
+    renderWithProviders(<MachineLifecyclePanel />);
+    expect(await screen.findByRole("button", { name: strings.fleet.machines.revokeNode })).toBeDisabled();
   });
 
   it("requires a confirmation before Machine record removal", async () => {
     listMachines.mockResolvedValue({ machines: [{ id: "machine-2", lifecycle: "archived", version: 4n, locators: [], nodeLineage: [] }] });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     renderWithProviders(<MachineLifecyclePanel />);
     await screen.findByTestId(selectors.fleet.machineLifecycleRow({ id: "machine-2" }));
     await userEvent.click(screen.getByRole("button", { name: strings.fleet.machines.remove }));
-    expect(confirm).toHaveBeenCalledOnce();
     expect(removeMachine).not.toHaveBeenCalled();
-    confirm.mockRestore();
+    await userEvent.click(await screen.findByTestId("overlays.alert-dialog.cancel"));
+    expect(removeMachine).not.toHaveBeenCalled();
   });
 
   it("renders explicit loading, error, and empty states", async () => {

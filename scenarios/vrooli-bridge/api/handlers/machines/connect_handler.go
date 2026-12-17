@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log"
 	"strconv"
+	"strings"
+	"vrooli-bridge/internal/registry"
 
 	"vrooli-bridge/internal/auth"
 	internalmachines "vrooli-bridge/internal/machines"
@@ -70,11 +72,11 @@ type HostKeyResetter interface {
 	ForgetHostKey(host string, port int) error
 }
 
-// NodeRevoker composes the three local revocation effects in order: Registry
-// durable identity, pairing credential, then live channel. SSH cleanup remains
+// NodeRevoker revokes the registry identity before shutting down the
+// credential and interactive and presence channels. SSH cleanup remains
 // a separately recorded remote action.
 type NodeRevoker interface {
-	RevokeMachineNode(ctx context.Context, nodeID string) error
+	RevokeMachineNode(ctx context.Context, target registry.Enrollment) error
 }
 
 // Repairer starts the normal Machine enrollment flow with the existing
@@ -356,23 +358,45 @@ func (h *connectHandler) RevokeMachineNode(ctx context.Context, req *connect.Req
 	if h.deps.NodeRevoker == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("node revocation is unavailable"))
 	}
-	machine, err := h.deps.Service.Get(ctx, req.Msg.MachineId)
+	id, scope := req.Msg.GetMachineId(), req.Msg.GetExpectedEnrollment()
+	var expected registry.Enrollment
+	if scope != nil {
+		expected = registry.Enrollment{MachineID: scope.MachineId, NodeID: scope.NodeId, Generation: scope.EnrollmentGeneration}
+		if id != "" || !expected.Valid() || expected.Generation == 0 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("supply only the reviewed machine, node and positive enrollment generation"))
+		}
+		id = expected.MachineID
+	}
+	if strings.TrimSpace(id) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("machine id is required"))
+	}
+	machine, err := h.deps.Service.Get(ctx, id)
 	if err != nil {
 		return nil, h.error("RevokeMachineNode", err)
 	}
-	nodeID := ""
+	current := registry.Enrollment{MachineID: machine.ID, Generation: machine.EnrollmentGeneration}
 	for _, lineage := range machine.Lineage {
-		if lineage.Current {
-			nodeID = lineage.NodeID
-			break
+		if !lineage.Current {
+			continue
 		}
+		if current.NodeID != "" || lineage.NodeID == "" || lineage.EnrollmentGeneration != current.Generation {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, registry.ErrEnrollmentChanged)
+		}
+		current.NodeID = lineage.NodeID
 	}
-	if nodeID == "" {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("Machine has no current paired Node"))
+	if current.MachineID != id || !current.Valid() || (scope != nil && expected != current) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, registry.ErrEnrollmentChanged)
 	}
-	if err := h.deps.NodeRevoker.RevokeMachineNode(ctx, nodeID); err != nil {
+	if req.Header().Get(dryRunHeader) == "true" {
+		return connect.NewResponse(&machinesv1.RevokeMachineNodeResponse{Machine: domainToProto(machine)}), nil
+	}
+	if err := h.deps.NodeRevoker.RevokeMachineNode(ctx, current); err != nil {
+		if errors.Is(err, registry.ErrEnrollmentChanged) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, registry.ErrEnrollmentChanged)
+		}
 		return nil, h.error("RevokeMachineNode", err)
 	}
+	nodeID := current.NodeID
 	h.record(ctx, machine.ID, "revoke_node", nodeID)
 	return connect.NewResponse(&machinesv1.RevokeMachineNodeResponse{Machine: domainToProto(machine), RevokedNodeId: nodeID}), nil
 }

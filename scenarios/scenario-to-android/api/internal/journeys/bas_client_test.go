@@ -124,7 +124,7 @@ func TestHTTPBASClientRejectsWrongUpdatePreservationFlowIdentity(t *testing.T) {
 	require.ErrorContains(t, err, "must declare name and flow_id")
 }
 
-func TestClosedWebViewFailureNodesReadRetryCauseWithoutExposingPageError(t *testing.T) {
+func TestClosedWebViewFailureNodesReadFailureCauseWithoutExposingPageError(t *testing.T) {
 	timeline := &bastimeline.ExecutionTimeline{Entries: []*bastimeline.TimelineEntry{
 		{NodeId: stringPtr("open"), Context: &basbase.EventContext{Success: boolPtr(false), Error: stringPtr("page.waitForLoadState: Target page, context or browser has been closed")}},
 		{NodeId: stringPtr("wait-title"), Context: &basbase.EventContext{Success: boolPtr(false), Error: stringPtr("navigation required before wait-title")}},
@@ -133,12 +133,12 @@ func TestClosedWebViewFailureNodesReadRetryCauseWithoutExposingPageError(t *test
 	if len(nodes) != 1 || nodes[0] != "open" {
 		t.Fatalf("closed WebView failure nodes = %v, want [open]", nodes)
 	}
-	err := &transientWebViewClosureError{ExecutionID: "bas-run-1", NodeIDs: nodes}
-	if !isTransientBASExecutionError(err) || !isTransientWebViewClosure(err) {
-		t.Fatalf("typed closed-WebView failure was not classified as retryable: %v", err)
+	err := &webViewClosureError{ExecutionID: "bas-run-1", NodeIDs: nodes}
+	if !strings.Contains(err.Error(), "bas-run-1") {
+		t.Fatal("closure error omitted execution identity")
 	}
 	if strings.Contains(err.Error(), "page.waitForLoadState") {
-		t.Fatalf("typed retry error exposed raw browser/page detail: %v", err)
+		t.Fatalf("typed WebView error exposed raw browser/page detail: %v", err)
 	}
 }
 
@@ -151,7 +151,7 @@ func TestClosedWebViewFailureNodesDoesNotRetryConfigurationErrors(t *testing.T) 
 	}
 }
 
-func TestClosedWebViewFailureNodesClassifiesDetachedAndroidFrameAsTransient(t *testing.T) {
+func TestClosedWebViewFailureNodesClassifiesDetachedAndroidFrameAsClosure(t *testing.T) {
 	timeline := &bastimeline.ExecutionTimeline{Entries: []*bastimeline.TimelineEntry{
 		{NodeId: stringPtr("open"), Context: &basbase.EventContext{Success: boolPtr(false), Error: stringPtr("Frame not found, url=page.goto: net::ERR_ABORTED; maybe frame was detached?")}},
 	}}
@@ -160,7 +160,7 @@ func TestClosedWebViewFailureNodesClassifiesDetachedAndroidFrameAsTransient(t *t
 	}
 }
 
-func TestClosedWebViewFailureNodesClassifiesMissingCDPTargetAsTransient(t *testing.T) {
+func TestClosedWebViewFailureNodesClassifiesMissingCDPTargetAsClosure(t *testing.T) {
 	timeline := &bastimeline.ExecutionTimeline{Entries: []*bastimeline.TimelineEntry{
 		{NodeId: stringPtr("open"), Context: &basbase.EventContext{Success: boolPtr(false), Error: stringPtr("Instruction may have taken effect: browserContext.newCDPSession: Protocol error (Target.attachToTarget): No target with given id found")}},
 	}}
@@ -169,7 +169,7 @@ func TestClosedWebViewFailureNodesClassifiesMissingCDPTargetAsTransient(t *testi
 	}
 }
 
-func TestClosedWebViewFailureNodesClassifiesStaleCDPPageObjectAsTransient(t *testing.T) {
+func TestClosedWebViewFailureNodesClassifiesStaleCDPPageObjectAsClosure(t *testing.T) {
 	timeline := &bastimeline.ExecutionTimeline{Entries: []*bastimeline.TimelineEntry{
 		{NodeId: stringPtr("open"), Context: &basbase.EventContext{Success: boolPtr(false), Error: stringPtr("Instruction may have taken effect: browserContext.newCDPSession: page: no object with guid page@e28b932b7e77336f0ad8c2ca116eeee9")}},
 	}}
@@ -210,12 +210,12 @@ func boolPtr(value bool) *bool       { return &value }
 
 func TestHTTPBASClientExecutesLiveAndroidFlow(t *testing.T) {
 	if os.Getenv("ANDROID_BAS_LIVE") != "1" {
-		t.Skip("set ANDROID_BAS_LIVE=1 with BAS_URL, ANDROID_CDP_ENDPOINT, ANDROID_RENDERER_ID, and ANDROID_LEASE_ID for live Android WebView validation")
+		t.Skip("set ANDROID_BAS_LIVE=1 with DEVICE_CONTROL_URL, ANDROID_WEBVIEW_ATTACHMENT_ID, ANDROID_RENDERER_ID, ANDROID_RENDERER_ORIGIN and ANDROID_LEASE_ID for live Android WebView validation")
 	}
-	client := HTTPBASClient{BaseURL: os.Getenv("BAS_URL"), FlowRoot: os.Getenv("VROOLI_ROOT")}
+	client := HTTPBASClient{BaseURL: os.Getenv("DEVICE_CONTROL_URL"), FlowRoot: os.Getenv("VROOLI_ROOT")}
 	result, err := client.Execute(context.Background(), BASRequest{
-		TargetID: os.Getenv("ANDROID_TARGET_ID"), Scenario: "hello-mobile", StepID: "hello-mobile-smoke",
-		RunID: "android-live-bas", IsolationLeaseID: os.Getenv("ANDROID_LEASE_ID"), CDPEndpoint: os.Getenv("ANDROID_CDP_ENDPOINT"), RendererID: os.Getenv("ANDROID_RENDERER_ID"),
+		Scenario: "hello-mobile", StepID: "hello-mobile-smoke",
+		RunID: "android-live-bas", IsolationLeaseID: os.Getenv("ANDROID_LEASE_ID"), WebViewAttachment: WebViewAttachment{AttachmentID: os.Getenv("ANDROID_WEBVIEW_ATTACHMENT_ID"), RendererID: os.Getenv("ANDROID_RENDERER_ID"), RendererURL: os.Getenv("ANDROID_RENDERER_ORIGIN")},
 		Artifact: deliveryramp.Artifact{ImmutableRef: "android-debug:live", Checksum: "sha256:live"},
 	})
 	if err != nil {

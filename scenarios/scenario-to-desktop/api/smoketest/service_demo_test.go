@@ -95,13 +95,6 @@ func TestStripSmokeTestFlag(t *testing.T) {
 func TestService_DemoLaunch_RunsAfterPassedTest(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
 	userData := filepath.Join(os.TempDir(), "s2d-test-demo")
-	if err := os.MkdirAll(userData, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(userData, "profile-state"), []byte("owned profile"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
 	fixture := newDemoLaunchFixture("test-demo", true, "bundled")
 	store, executor := fixture.store, fixture.executor
 	service := fixture.service
@@ -134,6 +127,13 @@ func TestService_DemoLaunch_RunsAfterPassedTest(t *testing.T) {
 		}
 		if runtime.GOOS == "linux" && !slices.Contains(call.Env, "TMPDIR="+userData) {
 			t.Errorf("launch temporary directory is not job-owned: %v", call.Env)
+		}
+		if runtime.GOOS == "linux" {
+			for _, key := range []string{"HOME=", "XDG_RUNTIME_DIR=", "XDG_CACHE_HOME=", "XDG_DATA_HOME=", "XDG_STATE_HOME=", "XDG_CONFIG_HOME="} {
+				if !slices.ContainsFunc(call.Env, func(v string) bool { return strings.HasPrefix(v, key+filepath.Join(userData, "home")) }) {
+					t.Errorf("%s is outside the private profile", key)
+				}
+			}
 		}
 		if !slices.Contains(call.Args, "--user-data-dir="+userData) {
 			t.Errorf("launch arguments %v do not isolate the job profile %q", call.Args, userData)
@@ -269,5 +269,27 @@ func TestMeasuredSmokeDoesNotRetryFailedProcess(t *testing.T) {
 	status, _ := store.Get("measured-first")
 	if status.RetryCount != 0 {
 		t.Fatalf("measurement silently retried %d times", status.RetryCount)
+	}
+}
+
+func TestService_DemoLaunch_PreservesUnownedRoot(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	const id = "other-validation-job"
+	root := filepath.Join(os.TempDir(), "s2d-"+id)
+	if err := os.Mkdir(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(root, "profile-state")
+	if err := os.WriteFile(marker, []byte("separate execution"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f := newDemoLaunchFixture(id, true, "bundled")
+	f.service.PerformSmokeTest(context.Background(), id, "fixture", "/app.AppImage", "linux")
+	status, ok := f.store.Get(id)
+	if !ok || status.Status != "failed" || len(f.executor.ExecuteCalls) != 0 {
+		t.Fatalf("expected launch refused before command execution, got %+v", status)
+	}
+	if b, err := os.ReadFile(marker); err != nil || string(b) != "separate execution" {
+		t.Fatalf("changed another job's profile: %v", err)
 	}
 }

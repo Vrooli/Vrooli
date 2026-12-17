@@ -2,9 +2,9 @@ package pairing
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -13,15 +13,9 @@ import (
 	pairingconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/pairing/pairing_v1connect"
 
 	"github.com/vrooli/cli-core/cliapp"
+	nodestate "github.com/vrooli/platform-go/nodestate"
 	"vrooli-bridge/cli/internal/session"
 )
-
-// controlPlaneKeyFileName is the file the redeemed control-plane public key is
-// pinned to inside the agent state dir. It MUST match the agent's
-// config.controlPlaneKeyFileName (<state-dir>/control_plane.pub) — the node-agent
-// reads exactly this path at startup and refuses to run without it. Change both
-// together.
-const controlPlaneKeyFileName = "control_plane.pub"
 
 // handlers bundles the Connect client closure over *cliapp.ScenarioApp.
 type handlers struct {
@@ -121,7 +115,7 @@ func (h *handlers) redeem(ctx cliapp.RunContext) error {
 		// The code is already burned; surface the key so the operator can pin it by
 		// hand rather than having to re-pair.
 		return fmt.Errorf("paired as node %s but could not pin the control-plane key (%w) — write this base64 key to %s (0600) before starting the agent: %s",
-			resp.Msg.NodeId, perr, filepath.Join(pinDir, controlPlaneKeyFileName), resp.Msg.ControlPlanePublicKey)
+			resp.Msg.NodeId, perr, nodestate.ControlPlaneKeyPath(pinDir), resp.Msg.ControlPlanePublicKey)
 	}
 
 	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
@@ -194,7 +188,7 @@ func writePinnedKey(dir, keyB64 string) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", fmt.Errorf("create state dir %q: %w", dir, err)
 	}
-	path := filepath.Join(dir, controlPlaneKeyFileName)
+	path := nodestate.ControlPlaneKeyPath(dir)
 	if err := os.WriteFile(path, []byte(key), 0o600); err != nil {
 		return "", fmt.Errorf("write pinned key %q: %w", path, err)
 	}
@@ -216,19 +210,52 @@ func (h *handlers) request(ctx cliapp.RunContext) error {
 	if resp == nil || resp.Msg == nil {
 		return fmt.Errorf("server returned no response")
 	}
+	changes := make([]string, 0, 2)
+	if resp.Msg.KeyFingerprint != "" {
+		changes = append(changes, fmt.Sprintf("key fingerprint: %s", resp.Msg.KeyFingerprint))
+	}
+	if len(resp.Msg.ConfirmationWords) > 0 {
+		changes = append(changes, fmt.Sprintf("confirmation words: %s", strings.Join(resp.Msg.ConfirmationWords, " ")))
+	}
 	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
 		Result:      []string{fmt.Sprintf("Pairing request %s submitted (%s).", resp.Msg.RequestId, statusLabel(resp.Msg.Status))},
-		NextCommand: []string{"Ask the owner to `pair approve " + resp.Msg.RequestId + "`."},
+		Changes:     changes,
+		NextCommand: []string{"Ask the owner to approve it:", approvalCommand(resp.Msg.RequestId, resp.Msg.ConfirmationWords, "read-only")},
 	})
 }
 
 func (h *handlers) approve(ctx cliapp.RunContext) error {
 	id := ctx.Positional("request-id")
 	approve := !ctx.BoolFlag("reject")
+	explicitScopes := splitCSV(ctx.Flag("scopes"))
+	requestedPreset := strings.TrimSpace(ctx.Flag("preset"))
+	var scopes []string
+	resolvedPreset := ""
+	if approve {
+		if requestedPreset != "" && len(explicitScopes) > 0 {
+			return fmt.Errorf("--preset and --scopes are mutually exclusive")
+		}
+		if len(explicitScopes) > 0 {
+			scopes = explicitScopes
+		} else {
+			list, listErr := h.client.ListPairingRequests(context.Background(), connect.NewRequest(&pairingv1.ListPairingRequestsRequest{}))
+			if listErr != nil {
+				return cliapp.WrapAPIError("load permission presets for approval", listErr, nil)
+			}
+			if list == nil || list.Msg == nil {
+				return fmt.Errorf("server returned no permission presets")
+			}
+			var resolveErr error
+			scopes, resolvedPreset, resolveErr = resolveApproveScopes(list.Msg.GetPresets(), requestedPreset, nil)
+			if resolveErr != nil {
+				return resolveErr
+			}
+		}
+	}
 	resp, err := h.client.ApprovePairing(context.Background(), connect.NewRequest(&pairingv1.ApprovePairingRequest{
 		RequestId:         id,
 		Approve:           approve,
-		Scopes:            splitCSV(ctx.Flag("scopes")),
+		Scopes:            scopes,
 		ConfirmationWords: append([]string(nil), ctx.FlagValues("confirm")...),
 	}))
 	if err != nil {
@@ -241,8 +268,16 @@ func (h *handlers) approve(ctx cliapp.RunContext) error {
 	if resp.Msg.NodeId != "" {
 		result = fmt.Sprintf("Request %s approved — minted node %s.", id, resp.Msg.NodeId)
 	}
+	changes := make([]string, 0, 2)
+	if resolvedPreset != "" {
+		changes = append(changes, fmt.Sprintf("preset: %s", resolvedPreset))
+		changes = append(changes, fmt.Sprintf("granted scopes: %s", strings.Join(scopes, ", ")))
+	} else if len(scopes) > 0 {
+		changes = append(changes, fmt.Sprintf("granted scopes: %s", strings.Join(scopes, ", ")))
+	}
 	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
 		Result:      []string{result},
+		Changes:     changes,
 		NextCommand: []string{"`pair list --all` — review requests", "`nodes list` — see the fleet"},
 	})
 }
@@ -261,11 +296,25 @@ func (h *handlers) list(ctx cliapp.RunContext) error {
 	for _, r := range resp.Msg.Requests {
 		results = append(results, formatRequest(r))
 	}
+	summary := []string{fmt.Sprintf("%d pairing request(s).", len(resp.Msg.Requests))}
+	for _, preset := range resp.Msg.GetPresets() {
+		if preset == nil {
+			continue
+		}
+		line := fmt.Sprintf("Preset %s — %s (scopes: %s", preset.GetName(), preset.GetDescription(), strings.Join(preset.GetScopes(), ", "))
+		if len(preset.GetWithholds()) > 0 {
+			line += "; withholds: " + strings.Join(preset.GetWithholds(), ", ")
+		}
+		summary = append(summary, line+")")
+	}
 	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("%d pairing request(s).", len(resp.Msg.Requests))},
+		Summary:        summary,
 		ResultsHeading: "Requests",
 		Results:        results,
-		RetrievalHints: []string{"`pair approve <request-id>` — approve a request"},
+		RetrievalHints: []string{
+			"`pair approve <request-id> --preset read-only --confirm <word> --confirm <word> --confirm <word>` — approve a request",
+			"`pair list --all` — include already-decided requests",
+		},
 	})
 }
 
@@ -286,11 +335,91 @@ func splitCSV(raw string) []string {
 	return out
 }
 
+func resolveApproveScopes(presets []*pairingv1.PermissionPreset, requestedPreset string, explicitScopes []string) ([]string, string, error) {
+	if len(explicitScopes) > 0 {
+		if strings.TrimSpace(requestedPreset) != "" {
+			return nil, "", errors.New("--preset and --scopes are mutually exclusive")
+		}
+		return append([]string(nil), explicitScopes...), "", nil
+	}
+	if len(presets) == 0 {
+		return nil, "", errors.New("server returned no permission presets; pass --scopes explicitly")
+	}
+	requestedPreset = strings.TrimSpace(requestedPreset)
+	var selected *pairingv1.PermissionPreset
+	if requestedPreset == "" {
+		for _, preset := range presets {
+			if preset != nil && strings.EqualFold(strings.TrimSpace(preset.GetName()), "read-only") {
+				selected = preset
+				break
+			}
+		}
+		if selected == nil {
+			selected = presets[0]
+		}
+	} else {
+		for _, preset := range presets {
+			if preset != nil && strings.EqualFold(strings.TrimSpace(preset.GetName()), requestedPreset) {
+				selected = preset
+				break
+			}
+		}
+	}
+	if selected == nil {
+		names := make([]string, 0, len(presets))
+		for _, preset := range presets {
+			if preset != nil && strings.TrimSpace(preset.GetName()) != "" {
+				names = append(names, preset.GetName())
+			}
+		}
+		return nil, "", fmt.Errorf("unknown permission preset %q (available: %s)", requestedPreset, strings.Join(names, ", "))
+	}
+	return append([]string(nil), selected.GetScopes()...), selected.GetName(), nil
+}
+
+func approvalCommand(requestID string, words []string, preset string) string {
+	parts := []string{"vrooli-bridge", "pair", "approve", requestID}
+	if strings.TrimSpace(preset) != "" {
+		parts = append(parts, "--preset", preset)
+	}
+	for _, word := range words {
+		if strings.TrimSpace(word) != "" {
+			parts = append(parts, "--confirm", word)
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
 func formatRequest(r *pairingv1.PairingRequest) string {
 	if r == nil {
 		return "(nil)"
 	}
-	return fmt.Sprintf("%s — %s [%s/%s status=%s]", r.Id, r.Name, r.Os, r.Arch, statusLabel(r.Status))
+	name := strings.TrimSpace(r.GetName())
+	if name == "" {
+		name = "(unnamed)"
+	}
+	platform := strings.TrimSpace(r.GetOs()) + "/" + strings.TrimSpace(r.GetArch())
+	if platform == "/" {
+		platform = "unknown/unknown"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s — %s [%s status=%s]", r.GetId(), name, platform, statusLabel(r.GetStatus()))
+	if fp := strings.TrimSpace(r.GetKeyFingerprint()); fp != "" {
+		fmt.Fprintf(&b, "\n  key fingerprint: %s", fp)
+	}
+	if words := r.GetConfirmationWords(); len(words) > 0 {
+		fmt.Fprintf(&b, "\n  confirmation words: %s", strings.Join(words, " "))
+	}
+	if endpoint := strings.TrimSpace(r.GetEndpoint()); endpoint != "" {
+		fmt.Fprintf(&b, "\n  endpoint: %s", endpoint)
+	}
+	if caps := r.GetCapabilities(); len(caps) > 0 {
+		fmt.Fprintf(&b, "\n  capabilities: %s", strings.Join(caps, ", "))
+	}
+	if r.GetStatus() == pairingv1.PairingRequestStatus_PAIRING_REQUEST_STATUS_PENDING {
+		fmt.Fprintf(&b, "\n  approve: %s", approvalCommand(r.GetId(), r.GetConfirmationWords(), "read-only"))
+	}
+	return b.String()
 }
 
 func statusLabel(s pairingv1.PairingRequestStatus) string {

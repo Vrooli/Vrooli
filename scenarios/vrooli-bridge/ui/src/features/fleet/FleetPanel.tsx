@@ -23,8 +23,8 @@ import { NodeStatus, type Node } from "../../api/nodes";
 import { OnboardingStepStatus, type OnboardingOp } from "../../api/onboard";
 import { type NodeQueue } from "../../api/queue";
 import { NodeManagementPanel } from "./NodeManagementPanel";
-import { PendingPairingPanel } from "./PendingPairingPanel";
-import { useBridgeFirewallActionMutation, useBridgeReadinessQuery, useFailedOnboardingsQuery, useFleetQueueQuery, useNodesQuery, useOnboardingQuery, useRemoveFailedOnboardingMutation, useRevokeNodeMutation } from "./queries";
+import { FirewallAdmissionActions } from "./FirewallAdmissionActions";
+import { useBridgeReadinessQuery, useFailedOnboardingsQuery, useFleetQueueQuery, useNodesQuery, useOnboardingQuery, useRemoveFailedOnboardingMutation, useRevokeNodeMutation } from "./queries";
 
 const STATUS_LABEL = {
   [NodeStatus.UNSPECIFIED]: strings.fleet.status.unspecified,
@@ -186,7 +186,6 @@ export function FleetPanel({
   const queueQuery = useFleetQueueQuery();
   const failedOnboardingsQuery = useFailedOnboardingsQuery();
   const readinessQuery = useBridgeReadinessQuery();
-  const firewallAction = useBridgeFirewallActionMutation();
   const readinessCandidate = readinessQuery.data?.last_candidate;
   const readinessCandidateIP = readinessCandidate?.source_ip;
   const removeFailedOnboarding = useRemoveFailedOnboardingMutation();
@@ -248,22 +247,11 @@ export function FleetPanel({
           {readinessQuery.data.status === "candidate_blocked" && readinessCandidate && readinessCandidateIP ? (
             <div className="mt-2 rounded-control border border-app-warning/40 bg-app-warning/10 p-2 text-xs text-app-foreground">
               <p>{t(strings.fleet.bridgeReadinessRemediation, { host: readinessCandidate.host, source: readinessCandidateIP })}</p>
-              {readinessQuery.data.firewall?.broker_available ? (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Button size="sm" type="button" variant="secondary" disabled={firewallAction.isPending} onClick={() => firewallAction.mutate({ action: "preview", candidateIP: readinessCandidateIP, confirm: false })}>{t(strings.fleet.bridgeReadinessPreview)}</Button>
-                  <Button size="sm" type="button" disabled={firewallAction.isPending} onClick={() => firewallAction.mutate({ action: "verify", candidateIP: readinessCandidateIP, confirm: false })}>{t(strings.fleet.bridgeReadinessVerify)}</Button>
-                  <Button size="sm" type="button" disabled={firewallAction.isPending} onClick={() => setConfirmation({ title: t(strings.fleet.bridgeReadinessAllow), description: t(strings.fleet.bridgeReadinessAllowConfirm, { source: readinessCandidateIP }), confirmLabel: t(strings.fleet.bridgeReadinessAllow), run: () => firewallAction.mutate({ action: "allow", candidateIP: readinessCandidateIP, confirm: true }) })}>{t(strings.fleet.bridgeReadinessAllow)}</Button>
-                  {readinessQuery.data.firewall.rule_found ? <Button size="sm" type="button" variant="secondary" disabled={firewallAction.isPending} onClick={() => setConfirmation({ title: t(strings.fleet.bridgeReadinessRevoke), description: t(strings.fleet.bridgeReadinessRevokeConfirm, { source: readinessCandidateIP }), confirmLabel: t(strings.fleet.bridgeReadinessRevoke), destructive: true, run: () => firewallAction.mutate({ action: "revoke", candidateIP: readinessCandidateIP, confirm: true }) })}>{t(strings.fleet.bridgeReadinessRevoke)}</Button> : null}
-                </div>
-              ) : <p className="mt-1 text-app-muted-foreground">{t(strings.fleet.bridgeReadinessBrokerUnavailable)}</p>}
-              {firewallAction.data ? <p className="mt-1 text-app-muted-foreground">{t(strings.fleet.bridgeReadinessActionResult, { status: firewallAction.data.status })}</p> : null}
-              {firewallAction.error ? <p className="mt-1 text-app-danger">{errorMessage(firewallAction.error, t)}</p> : null}
+              <FirewallAdmissionActions candidateIP={readinessCandidateIP} firewall={readinessQuery.data.firewall} />
             </div>
           ) : null}
         </section>
       )}
-
-      <PendingPairingPanel />
 
       {nodesQuery.isLoading && (
         <p data-testid={selectors.fleet.loading} className="mt-3 text-sm text-app-muted-foreground">

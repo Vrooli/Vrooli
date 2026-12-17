@@ -1,6 +1,6 @@
 // Command desktop-companion is the Device Control-owned user-session process
-// installed by Bridge. It exposes only the typed desktop-session service on
-// loopback; Bridge and the node agent remain the remote trust boundary.
+// installed by Bridge. Only the local owner socket exposes the typed desktop
+// session service. Bridge and its agent own the remote trust boundary.
 package main
 
 import (
@@ -17,24 +17,21 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 
-	"device-control/handlers/desktop"
-	internalclock "device-control/internal/clock"
-	"device-control/internal/desktopcompanion"
-	"device-control/internal/desktopwebrtc"
-	"device-control/internal/environment"
-	"device-control/internal/native/macos"
-	"device-control/internal/server"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/platform-go/desktopowner"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/handlers/desktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopcompanion"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopwebrtc"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/macos"
 )
 
 var companionVersion = "0.1.0"
 
 func main() {
-	processEnv := environment.OSReader{}
+	check := flag.Bool("preflight", false, "report readiness as JSON without creating a session, opening a socket or requesting permission")
 	configPath := flag.String("config", "", "user-scoped companion configuration path")
 	sessionID := flag.String("x11-session", "", "exact local logind session ID or active-user")
 	display := flag.Uint("x11-display", 0, "local X11 display number")
@@ -43,31 +40,51 @@ func main() {
 	waylandPeer := flag.Int("wayland-peer-pid", 0, "optional exact login process; zero discovers a user-owned peer in the session scope")
 	waylandCompositor := flag.String("wayland-compositor", "", "Wayland compositor: gnome or kde")
 	flag.Parse()
+	if flag.NArg() != 0 {
+		log.Fatal("unexpected positional argument")
+	}
+	x11, wayland := false, false
+	flag.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "x11-session", "x11-display", "x11-authority":
+			x11 = true
+		case "wayland-session", "wayland-peer-pid", "wayland-compositor":
+			wayland = true
+		}
+	})
+	if (x11 || wayland) && runtime.GOOS != "linux" || x11 && wayland || x11 && *sessionID == "" || wayland && *waylandSession == "" {
+		log.Fatal("select exactly one supported desktop binding")
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	var selectedDisplay string
 	if *configPath != "" {
-		if err := validateConfig(*configPath); err != nil {
+		var err error
+		selectedDisplay, err = readDisplay(*configPath)
+		if err != nil {
 			log.Fatalf("desktop companion configuration failed: %v", err)
 		}
 	}
 
-	provider := desktopwebrtc.Provider(desktopwebrtc.UnavailableProvider{})
+	var provider desktopwebrtc.Provider
 	if runtime.GOOS == "darwin" {
 		backend, err := macos.NewHostBackend("")
 		if err != nil {
 			log.Fatalf("desktop companion native backend failed: %v", err)
 		}
-		provider = macos.Provider{Backend: backend, CompanionVersion: companionVersion}
+		provider = macos.Provider{Backend: backend, CompanionVersion: companionVersion, DisplayID: selectedDisplay}
 	}
 
 	var listener net.Listener
-	if runtime.GOOS == "linux" {
-		var err error
-		listener, err = activationListener()
-		if err != nil {
-			log.Fatal(err)
+	if runtime.GOOS == "linux" && (!*check || x11 || wayland) {
+		if !*check {
+			var err error
+			listener, err = activationListener()
+			if err != nil {
+				log.Fatal(err)
+			}
+			defer listener.Close()
 		}
-		defer listener.Close()
 		if *waylandSession != "" {
 			if *sessionID != "" || *authority != "" || *waylandPeer < 0 {
 				log.Fatal("Wayland companion requires an exact Wayland session and an optional user-owned peer")
@@ -93,27 +110,35 @@ func main() {
 			provider = linux
 		}
 	}
-	port := strings.TrimSpace(environment.Value(processEnv, "DEVICE_CONTROL_COMPANION_PORT"))
-	if port == "" {
-		port = strings.TrimSpace(environment.Value(processEnv, "API_PORT"))
+	if *check {
+		if err := preflight(ctx, os.Stdout, runtime.GOOS, provider, selectedDisplay); err != nil {
+			log.Fatal("unable to write readiness report")
+		}
+		return
 	}
-	if port == "" {
-		port = "16465"
+	if runtime.GOOS == "darwin" {
+		var err error
+		listener, err = localhttp.Listen(desktopowner.Service)
+		if err != nil {
+			log.Fatalf("desktop companion owner socket failed: %v", err)
+		}
+		defer listener.Close()
 	}
-	if _, err := strconv.Atoi(port); err != nil {
-		log.Fatalf("invalid companion port %q", port)
+	if listener == nil {
+		log.Fatal("desktop companion requires a supported owner socket")
 	}
 
 	manager := desktopwebrtc.NewManager(provider)
 	go manager.Maintain(ctx)
-	srv := server.New(server.Deps{Clock: internalclock.System(), Logger: log.Default()}, desktop.Module(manager))
 	httpServer := &http.Server{
-		Addr: "127.0.0.1:" + port, Handler: srv.Handler(),
+		Handler: desktop.WorkspaceHandler(desktop.Module(manager)),
 		// The Wayland portal may wait up to 30 seconds for an on-device grant.
 		// Leave time to return its result before the upstream 45-second proxy limit.
 		ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 45 * time.Second, WriteTimeout: 40 * time.Second,
 	}
+	drained := make(chan struct{})
 	go func() {
+		defer close(drained)
 		<-ctx.Done()
 		drain, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 		defer cancel()
@@ -122,14 +147,21 @@ func main() {
 		}
 	}()
 	var err error
-	if listener != nil {
-		log.Printf("device-control companion listening on owner socket")
-		err = httpServer.Serve(listener)
+	log.Printf("device-control companion listening on owner socket")
+	if runtime.GOOS == "darwin" {
+		err = localhttp.Serve(httpServer, listener)
 	} else {
-		err = httpServer.ListenAndServe()
+		err = httpServer.Serve(listener)
 	}
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Printf("desktop companion listener failed: %v", err)
+	}
+	stop()
+	<-drained
+	cleanup, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+	defer cancel()
+	if err := manager.Shutdown(cleanup); err != nil {
+		log.Printf("desktop companion cleanup incomplete: %v", err)
 	}
 }
 
@@ -156,19 +188,23 @@ func activationListener() (net.Listener, error) {
 	return listener, nil
 }
 
-func validateConfig(path string) error {
+func readDisplay(path string) (string, error) {
+	info, err := os.Lstat(path)
+	if err != nil || !filepath.IsAbs(path) || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 4096 {
+		return "", errors.New("expected a private user-scoped desktop configuration")
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return fmt.Errorf("read %q: %w", path, err)
+		return "", fmt.Errorf("read desktop configuration: %w", err)
 	}
 	var config struct {
 		DisplayID string `json:"display_id"`
 	}
 	if err := json.Unmarshal(data, &config); err != nil {
-		return fmt.Errorf("decode %q: %w", path, err)
+		return "", fmt.Errorf("decode desktop configuration: %w", err)
 	}
 	if len(config.DisplayID) > 256 {
-		return fmt.Errorf("display_id exceeds 256 bytes")
+		return "", errors.New("display_id exceeds 256 bytes")
 	}
-	return nil
+	return config.DisplayID, nil
 }

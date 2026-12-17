@@ -10,24 +10,18 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 	"time"
 
+	nodestate "github.com/vrooli/platform-go/nodestate"
+
 	"vrooli-bridge/agent/internal/platform"
 )
 
 // Defaults that are not derived from the OS state directory.
-const (
-	defaultHeartbeatInterval = 15 * time.Second
-	// credentialFileName is the on-disk *file name* the Ed25519 private key is
-	// written to — not a secret value itself.
-	credentialFileName      = "node_credential.key" // #nosec G101 -- this is a filename constant, not an embedded credential.
-	controlPlaneKeyFileName = "control_plane.pub"   // the pinned control-plane public key
-	nodeIDFileName          = "node_id"
-)
+const defaultHeartbeatInterval = 15 * time.Second
 
 // Config is the fully-resolved agent configuration.
 type Config struct {
@@ -74,9 +68,9 @@ type Config struct {
 	PrintPublicKey bool
 
 	// PrintServiceUnit, when true, makes the agent render the platform-native
-	// background-service unit (systemd unit / launchd plist / Windows `sc.exe`
-	// argv) for THIS binary + config and exit. The bootstrap installer pipes it
-	// into the unit file (OT-P0-007). It dials nothing.
+	// background-service unit (systemd unit / launchd plist / Windows Task
+	// Scheduler XML) for THIS binary + config and exit. The bootstrap installer
+	// validates it before installing (OT-P0-007). It dials nothing.
 	PrintServiceUnit bool
 
 	// ServiceUser is the OS principal the rendered service runs as (the
@@ -90,6 +84,20 @@ type Config struct {
 	// cross-network default and the fallback when discovery finds nothing; an
 	// explicit ControlPlaneURL always wins over discovery.
 	Discover bool
+
+	// PairRequest runs only the no-code request/approve enrollment flow: it
+	// loads the node key, submits a pairing request, prints the request id and
+	// confirmation words, waits for owner approval, persists the node identity
+	// and pinned control-plane key, and exits without dialing.
+	PairRequest bool
+
+	// NodeName is the fleet label submitted with a pairing request. Empty falls
+	// back to the OS hostname.
+	NodeName string
+
+	// NodeEndpoint is an explicit reachable address hint reported in pairing
+	// requests. Empty infers the route-selected local IP toward the control plane.
+	NodeEndpoint string
 
 	// PresenceOnly denies all pushed job and provisioning frames after pairing.
 	// It defaults true so a newly enrolled agent can heartbeat without gaining
@@ -161,7 +169,7 @@ func (c Config) Paired() bool {
 // the process environment. It is pure with respect to its inputs except for
 // resolving the OS state directory, which it creates if missing.
 func Load(args []string) (Config, error) {
-	fs := flag.NewFlagSet("vrooli-bridge-agent", flag.ContinueOnError)
+	fs := flag.NewFlagSet(nodestate.AgentServiceName, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 
 	var (
@@ -173,6 +181,9 @@ func Load(args []string) (Config, error) {
 		workDir          = fs.String("work-dir", envOr("BRIDGE_WORK_DIR", ""), "Directory the runner executes jobs in (default: current working directory)")
 		vrooliBin        = fs.String("vrooli-bin", envOr("BRIDGE_VROOLI_BIN", "vrooli"), "Path/name of the local vrooli CLI the runner shells to as an argv")
 		printPublicKey   = fs.Bool("print-public-key", false, "Load-or-generate the node keypair, print its base64 public key, and exit (bootstrap helper)")
+		pairRequest      = fs.Bool("pair-request", envBoolOr("BRIDGE_PAIR_REQUEST", false), "Submit a no-code pairing request, print its approval details, persist identity on approval, and exit")
+		nodeName         = fs.String("node-name", envOr("BRIDGE_NODE_NAME", ""), "Fleet label for pairing requests (default: OS hostname)")
+		nodeEndpoint     = fs.String("node-endpoint", envOr("BRIDGE_NODE_ENDPOINT", ""), "Reachable address hint reported in pairing requests (default: inferred local IP toward the control plane)")
 		printServiceUnit = fs.Bool("print-service-unit", false, "Render this binary's platform-native background-service unit and exit (bootstrap helper)")
 		serviceUser      = fs.String("service-user", envOr("BRIDGE_SERVICE_USER", ""), "OS principal the rendered service runs as (with --print-service-unit)")
 		discover         = fs.Bool("discover", envBoolOr("BRIDGE_DISCOVER", true), "Try mDNS LAN auto-discovery of the control plane when no --control-plane-url is set (manual URL stays the cross-network default)")
@@ -208,7 +219,7 @@ func Load(args []string) (Config, error) {
 	}
 	resolvedNodeID := strings.TrimSpace(*nodeID)
 	if resolvedNodeID == "" && !*provisionHelper {
-		if raw, readErr := os.ReadFile(filepath.Join(stateDir, nodeIDFileName)); readErr == nil {
+		if raw, readErr := os.ReadFile(nodestate.NodeIDPath(stateDir)); readErr == nil {
 			resolvedNodeID = strings.TrimSpace(string(raw))
 		}
 	}
@@ -233,13 +244,16 @@ func Load(args []string) (Config, error) {
 		ControlPlaneURL:          strings.TrimSpace(*controlPlaneURL),
 		NodeID:                   resolvedNodeID,
 		StateDir:                 stateDir,
-		CredentialPath:           filepath.Join(stateDir, credentialFileName),
-		ControlPlaneKeyPath:      filepath.Join(stateDir, controlPlaneKeyFileName),
+		CredentialPath:           nodestate.CredentialPath(stateDir),
+		ControlPlaneKeyPath:      nodestate.ControlPlaneKeyPath(stateDir),
 		HeartbeatInterval:        *heartbeat,
 		Capabilities:             splitCapabilities(*capabilities),
 		WorkDir:                  strings.TrimSpace(*workDir),
 		VrooliBin:                strings.TrimSpace(*vrooliBin),
 		PrintPublicKey:           *printPublicKey,
+		PairRequest:              *pairRequest,
+		NodeName:                 strings.TrimSpace(*nodeName),
+		NodeEndpoint:             strings.TrimSpace(*nodeEndpoint),
 		PrintServiceUnit:         *printServiceUnit,
 		ServiceUser:              strings.TrimSpace(*serviceUser),
 		Discover:                 *discover,

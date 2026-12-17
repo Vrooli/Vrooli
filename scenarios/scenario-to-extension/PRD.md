@@ -66,13 +66,13 @@ This capability fundamentally expands the scope of what Vrooli scenarios can acc
 
 ### Resource Dependencies
 ```yaml
-required:
-  - resource_name: browser-automation-studio
-    purpose: Extension testing and screenshot validation
-    integration_pattern: CLI command
-    access_method: browser-automation-studio screenshot
-
 optional:
+  - scenario_name: device-control
+    purpose: Validate an extension build in a caller-authorized browser session
+    integration_pattern: Authorized session API
+    access_method: /api/v1/browser/sessions/{session_id}/extensions/*
+    fallback: Generation and download stay available without validation
+
   - resource_name: postgres
     purpose: Store extension templates and deployment history
     fallback: File-based template storage
@@ -88,8 +88,8 @@ optional:
 ```yaml
 integration_priorities:
   1_resource_cli:
-    - command: browser-automation-studio screenshot
-      purpose: Validate extension UI and functionality
+    - command: scenario-to-extension extension test --build-id BUILD_ID --session-id BROWSER_SESSION_ID
+      purpose: Validate an owner-issued build in an existing Device Control session
     - command: scenario-to-extension generate
       purpose: Create extension from scenario specification
   
@@ -201,7 +201,7 @@ published_events:
 consumed_events:
   - name: scenario.updated
     action: Regenerate extensions for updated scenarios
-  - name: browser-automation-studio.ready
+  - name: device-control.ready
     action: Start extension testing pipeline
 ```
 
@@ -293,7 +293,7 @@ custom_commands:
 
 ### Upstream Dependencies
 **What capabilities must exist before this can function?**
-- **browser-automation-studio**: Required for extension testing, screenshot validation, and browser automation
+- **device-control**: Required for extension testing, screenshot validation, and browser automation
 - **Scenario API Framework**: Extensions need to communicate with scenario APIs for data exchange
 - **File System Access**: Template storage and extension output generation
 
@@ -320,7 +320,7 @@ provides_to:
     interface: API/CLI
     
 consumes_from:
-  - scenario: browser-automation-studio
+  - scenario: device-control
     capability: Browser automation and testing
     fallback: Manual testing instructions
     
@@ -430,7 +430,7 @@ discovery:
   metadata:
     description: "Transform scenarios into powerful browser extensions"
     keywords: [extension, browser, automation, web, chrome, firefox]
-    dependencies: [browser-automation-studio]
+    dependencies: [device-control]
     enhances: [all_scenarios_with_web_integration_needs]
 ```
 
@@ -482,14 +482,14 @@ structure:
     - initialization
 
 resources:
-  required: [browser-automation-studio]
+  required: [device-control]
   optional: [postgres, redis]
   health_timeout: 60
 
 tests:
-  - name: "browser-automation-studio is accessible"
+  - name: "device-control is accessible"
     type: http
-    service: browser-automation-studio
+    service: device-control
     endpoint: /health
     method: GET
     expect:
@@ -522,7 +522,7 @@ tests:
       output_contains: ["Extension generated successfully"]
       
   - name: "Generated extension loads in browser"
-    type: browser-automation-studio
+    type: device-control
     action: load_extension
     extension_path: "/tmp/test-extension"
     expect:
@@ -588,7 +588,7 @@ tests:
 
 ### Related PRDs
 - web-scraper-manager.PRD.md - Primary consumer of extension capabilities
-- browser-automation-studio.PRD.md - Critical dependency for extension testing
+- device-control.PRD.md - Critical dependency for extension testing
 
 ### External Resources
 - Chrome Extension Developer Guide

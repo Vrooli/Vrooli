@@ -1,0 +1,130 @@
+#!/bin/bash
+# Exercise the real GNOME portal inside a disposable nested compositor.
+# No host HOME, session bus, display socket, hardware or network is shared.
+set -euo pipefail
+mode=desktopcompanion
+case "$#:${1-}" in
+  0:) ;;
+  1:--setup) mode=desktophelper ;;
+  1:--handoff) mode=control ;;
+  *) printf 'Usage: %s [--setup|--handoff]\n' "$0" >&2; exit 2 ;;
+esac
+base=$(cd "$(dirname "$0")"; pwd)
+bind=$(mktemp -d /tmp/dc-wayland-fixture.XXXXXXXX)
+trap 'rm -f "$bind"/{passwd,group,machine-id,hosts,desktop.test,launch,app.py}; rmdir "$bind"' EXIT
+printf 'fixture:x:%s:%s:Test desktop:/home/fixture:/bin/sh\n' "$(id -u)" "$(id -g)" > "$bind/passwd"
+printf 'fixture:x:%s:\n' "$(id -g)" > "$bind/group"
+printf '127.0.0.1 localhost\n' > "$bind/hosts"
+dbus-uuidgen > "$bind/machine-id"
+(cd "$base/../../api" && go test -mod=readonly -c -o "$bind/desktop.test" "./internal/$mode")
+cp "$base/gnome-fixture.py" "$bind/app.py"
+cat >"$bind/launch" <<'NESTED'
+set -eu
+umask 077
+ulimit -c 0
+chmod 700 "$XDG_RUNTIME_DIR"
+test "$HOME" = /home/fixture
+test "$(id -un)" = fixture
+test "$(wc -l </etc/passwd)" = 1
+test ! -S "$XDG_RUNTIME_DIR/bus"
+mkdir -p /run/dbus
+export WAYLAND_DISPLAY=wayland-0 XDG_SESSION_DESKTOP=gnome
+dbus-daemon --session --address "$DBUS_SESSION_BUS_ADDRESS" --fork --nopidfile --nosyslog 2>/tmp/bus.log
+dbus-daemon --session --address unix:path=/run/dbus/system_bus_socket --fork --nopidfile --nosyslog 2>/tmp/system.log
+pipewire >/tmp/pipewire.log 2>&1 &
+mkdir -p /run/systemd/{sessions,seats,machines,users}
+wireplumber >/tmp/wire.log 2>&1 &
+gnome-shell --nested --wayland --sm-disable --no-x11 >/tmp/shell.log 2>&1 &
+gnome=$!
+for try in $(seq 1 80); do
+  if ! kill -0 "$gnome" 2>/dev/null; then break; fi
+  [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || break
+  sleep .1
+done
+if [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; then cat /tmp/shell.log >&2; exit 1; fi
+sleep 2
+gdbus introspect --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop | grep -E 'interface org.freedesktop.portal.(ScreenCast|RemoteDesktop)|Available(Device|Source)Types' >&2
+printf nested-gnome > /run/fixture
+xdotool mousemove 310 310 click 1
+sleep .3
+wait_phase() {
+    local phase=$1
+    for try in $(seq 1 80); do
+      kill -0 "$probe"
+      test ! -f "/tmp/phase-$phase" || break
+      sleep .1
+    done
+    test -f "/tmp/phase-$phase"
+    sleep 2
+}
+if [[ "$DC_GNOME_TEST" = desktophelper ]]; then
+  DEVICE_CONTROL_NESTED_GNOME=setup /fixture/desktop.test -test.v -test.run '^TestPrivateGNOMEEnrollment$' &
+  probe=$!
+  for phase in decline connect; do
+    wait_phase "$phase"
+    if [[ "$phase" = decline ]]; then
+      xdotool key Escape
+    else
+      xdotool key --delay 80 Tab Return
+    fi
+  done
+  wait "$probe"
+  exit
+fi
+GDK_BACKEND=wayland /usr/bin/python3 -I /fixture/app.py > /tmp/app.log 2>&1 &
+app=$!
+sleep 1
+if [[ "$DC_GNOME_TEST" = control ]]; then
+  DEVICE_CONTROL_NESTED_GNOME=handoff /fixture/desktop.test -test.v -test.run '^TestPrivateGNOMEAgentHandoff$' &
+  probe=$!
+  wait_phase connect
+  xdotool key --delay 80 Tab Return
+  wait_phase chooser
+  xdotool mousemove 655 170 click 1
+  sleep .25
+  xdotool mousemove 685 89 click 1
+  wait_phase delegate
+  xdotool key --delay 80 Tab Return
+  wait "$probe"
+  test "$(grep -c '^clicked$' /tmp/app.log)" = 1
+  test "$(grep -c '^typed$' /tmp/app.log)" = 1
+  exit
+fi
+for phase in cancel observer mismatch control helper; do
+  # Only this Xvfb contains the nested compositor. No X server socket,
+  # session bus or authentication file from the caller is mounted.
+  kill -0 "$app" "$gnome"
+  DEVICE_CONTROL_NESTED_GNOME="$phase" /fixture/desktop.test -test.v -test.run '^TestNestedGNOMEDesktop$' &
+  probe=$!
+  sleep 2
+  kill -0 "$probe"
+  case "$phase" in
+    cancel) xdotool mousemove 120 89 click 1 ;;
+    observer|mismatch) xdotool mousemove 685 89 click 1 ;;
+    control|helper)
+      xdotool mousemove 655 170 click 1
+      sleep .25
+      xdotool mousemove 685 89 click 1 ;;
+  esac
+  wait "$probe"
+done
+test "$(grep -c '^clicked$' /tmp/app.log)" = 2
+test "$(grep -c '^typed$' /tmp/app.log)" = 1
+NESTED
+env -i PATH=/usr/bin:/bin /usr/bin/bwrap --unshare-all --new-session --die-with-parent \
+ --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/sbin /sbin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+ --dir /etc --ro-bind /etc/alternatives /etc/alternatives --ro-bind /etc/fonts /etc/fonts --ro-bind /etc/ld.so.cache /etc/ld.so.cache --ro-bind /etc/xdg /etc/xdg \
+ --ro-bind "$bind/passwd" /etc/passwd --ro-bind "$bind/group" /etc/group --ro-bind "$bind/machine-id" /etc/machine-id --ro-bind "$bind/hosts" /etc/hosts \
+ --proc /proc --dev /dev --tmpfs /dev/shm --tmpfs /tmp --dir /run --dir /var --dir /home/fixture --dir "/run/user/$(id -u)" \
+ --ro-bind "$bind" /fixture --chdir /home/fixture \
+ --setenv DC_GNOME_TEST "$mode" --setenv HOME /home/fixture --setenv USER fixture --setenv PATH /usr/bin:/bin --setenv LANG C.UTF-8 \
+ --setenv XDG_SESSION_TYPE wayland --setenv XDG_CURRENT_DESKTOP GNOME --setenv XDG_RUNTIME_DIR "/run/user/$(id -u)" \
+ --setenv GSETTINGS_BACKEND memory --setenv LIBGL_ALWAYS_SOFTWARE 1 --setenv MUTTER_DEBUG_DUMMY_MODE_SPECS 800x600@30 \
+ --setenv NO_AT_BRIDGE 1 --setenv DBUS_SESSION_BUS_ADDRESS "unix:path=/run/user/$(id -u)/bus" \
+ --setenv __EGL_VENDOR_LIBRARY_FILENAMES /usr/share/glvnd/egl_vendor.d/50_mesa.json \
+ --setenv __GLX_VENDOR_LIBRARY_NAME mesa --setenv GALLIUM_DRIVER llvmpipe \
+ -- /bin/bash -ec '
+    ulimit -c 0
+    mkdir -m 1777 /tmp/.X11-unix
+    exec timeout 90s xvfb-run -n 99 -s "-screen 0 1280x960x24 -nolisten tcp" /bin/bash /fixture/launch
+  '

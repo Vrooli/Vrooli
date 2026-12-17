@@ -4,14 +4,20 @@ import (
 	"context"
 	"testing"
 
-	"device-control/strategy"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func TestVerifyUsesSyntheticAndroidADBProbeAndDoesNotReachProductionRunner(t *testing.T) {
 	productionRunner := &scriptedRunner{responses: map[string][]byte{}}
 	adapter := NewWithRunner(productionRunner, "device-under-test")
 
+	fixture := adapter.ConformanceTarget().(*Adapter)
+	require.NotSame(t, adapter.workspaceInputs, fixture.workspaceInputs)
+	require.NotSame(t, adapter.semanticChannels, fixture.semanticChannels)
+	require.NotEqual(t, adapter.serial, fixture.serial)
+	require.Empty(t, fixture.endpoint)
+	require.Empty(t, fixture.ControllerProfile())
 	report := strategy.Verify(context.Background(), adapter)
 
 	require.Empty(t, productionRunner.calls, "Verify must not probe or capture from the selected Android device")

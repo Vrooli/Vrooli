@@ -3,18 +3,21 @@ package control
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	authdomain "device-control/internal/auth"
-	"device-control/internal/conformance"
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/androidtvremote"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/api-core/filerouting"
+	"github.com/vrooli/api-core/storage"
+	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/conformance"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidtvremote"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 func TestSemanticReadyUsesVerifiedAuthenticationProfile(t *testing.T) {
@@ -74,6 +77,14 @@ func TestReadyConformanceFlowRequiresCallerProfileAndRestoresSafetyState(t *test
 	flow := readyRoute.FlowWithAuthProfile(profile.ID)
 	flow = Flow{ID: flow.ID, Name: flow.Name, Steps: flow.Steps, RequireUnlocked: flow.RequireUnlocked, AuthProfileID: flow.AuthProfileID}
 	require.NotContains(t, string(mustJSON(t, flow)), resolver.value)
+	preview := flow
+	preview.SuppressActuation = true
+	dry, err := service.Run(t.Context(), preview, "ready-flow", "operator")
+	require.NoError(t, err)
+	require.Equal(t, "auth_failed", dry.Disposition, "a preview must not use a saved profile to unlock")
+	require.Equal(t, "off", adapter.screenState)
+	require.True(t, adapter.locked)
+	require.Empty(t, adapter.restoredStates, "no wake, unlock or restoration may run during preview")
 	result, err = service.Run(context.Background(), flow, "ready-flow", "operator")
 	require.NoError(t, err)
 	require.Equal(t, "passed", result.Disposition)
@@ -158,7 +169,7 @@ func TestUnlockAuditRetainsSafeTransactionMetadata(t *testing.T) {
 		ProfileID: "profile-1", Method: authdomain.MethodPIN, Attempts: 1, ProviderState: "available", BeforeLockState: "locked", AfterLockState: "unlocked",
 	})
 
-	records := svc.Audit()
+	records := auditRecords(t, svc)
 	require.Len(t, records, 1)
 	require.Equal(t, "profile-1", records[0].ProfileID)
 	require.Equal(t, authdomain.MethodPIN, records[0].Method)
@@ -178,7 +189,7 @@ func TestCredentialProvisionProducesRedactedAudit(t *testing.T) {
 	require.NoError(t, err)
 	_, err = svc.ProvisionAuthCredential(context.Background(), profile.ID, strings.NewReader("fixture-secret"), "operator")
 	require.NoError(t, err)
-	records := svc.Audit()
+	records := auditRecords(t, svc)
 	require.Len(t, records, 1)
 	require.Equal(t, "auth_credential_provision", records[0].Verb)
 	require.Equal(t, "operator", records[0].Actor)
@@ -188,7 +199,7 @@ func TestCredentialProvisionProducesRedactedAudit(t *testing.T) {
 	require.NotContains(t, string(mustJSON(t, records)), "fixture-secret")
 	_, err = svc.ProvisionAuthCredential(context.Background(), profile.ID, strings.NewReader(""), "operator")
 	require.Error(t, err)
-	require.Len(t, svc.Audit(), 1)
+	require.Len(t, auditRecords(t, svc), 1)
 }
 
 func TestUnlockRequiresHeldLease(t *testing.T) {
@@ -199,7 +210,7 @@ func TestUnlockRequiresHeldLease(t *testing.T) {
 
 func TestPairingPINNeverPersistsOutsideInjectedExchange(t *testing.T) {
 	const pin = "835B64"
-	pairing := &pairingClientFixture{}
+	pairing := &interactivePairingClientFixture{}
 	store := &pairingStoreFixture{}
 	remote := androidtvremote.New(
 		androidtvremote.WithDiscovery(pairingDiscoveryFixture{}),
@@ -207,11 +218,15 @@ func TestPairingPINNeverPersistsOutsideInjectedExchange(t *testing.T) {
 		androidtvremote.WithPairingStore(store),
 	)
 	svc := New(strategyregistry.New(remote))
+	root := t.TempDir()
+	svc.fileRoots = filerouting.New(storage.Paths{DataDir: root})
 
-	result, err := svc.PairDeviceSecret(context.Background(), "android-tv:bt-tv-1", []byte(pin))
+	pairingID, err := svc.BeginPairDevice(t.Context(), "operator", "android-tv:bt-tv-1")
+	require.NoError(t, err)
+	result, err := svc.CompletePairDevice(t.Context(), "operator", "android-tv:bt-tv-1", pairingID, []byte(pin))
 	require.NoError(t, err)
 	require.Equal(t, "paired", result.Outcome)
-	require.Equal(t, pin, pairing.pin, "the injected protocol exchange is the only PIN consumer")
+	require.Equal(t, pin, pairing.session.pin, "the injected protocol exchange is the only PIN consumer")
 	require.Equal(t, "bt-tv-1", store.serial)
 	require.Equal(t, []byte("fixture-certificate"), store.certificate)
 	materialized, ok := svc.devices.Get("android-tv:bt-tv-1")
@@ -219,26 +234,30 @@ func TestPairingPINNeverPersistsOutsideInjectedExchange(t *testing.T) {
 	require.Equal(t, "bt-tv-1", materialized.IdentityKey)
 
 	require.NotContains(t, string(mustJSON(t, result)), pin)
-	require.NotContains(t, string(mustJSON(t, svc.Audit())), pin)
+	require.NotContains(t, string(mustJSON(t, auditRecords(t, svc))), pin)
 	declaration, err := remote.Describe(context.Background())
 	require.NoError(t, err)
 	require.NotContains(t, string(mustJSON(t, declaration)), pin)
-	require.Empty(t, svc.artifacts, "pairing must not create evidence artifacts")
+	require.NoDirExists(t, filepath.Join(root, "evidence"), "pairing must not create evidence artifacts")
 }
 
 func TestPairingFailureDoesNotExposePIN(t *testing.T) {
 	const pin = "654321"
 	remote := androidtvremote.New(
 		androidtvremote.WithDiscovery(pairingDiscoveryFixture{}),
-		androidtvremote.WithPairingClient(leakyPairingClientFixture{}),
+		androidtvremote.WithPairingClient(&interactivePairingClientFixture{reject: true}),
+		androidtvremote.WithPairingStore(&pairingStoreFixture{}),
 	)
 	svc := New(strategyregistry.New(remote))
 
-	_, err := svc.PairDeviceSecret(context.Background(), "android-tv:bt-tv-1", []byte(pin))
+	pairingID, err := svc.BeginPairDevice(t.Context(), "operator", "android-tv:bt-tv-1")
+	require.NoError(t, err)
+	_, err = svc.CompletePairDevice(t.Context(), "operator", "android-tv:bt-tv-1", pairingID, []byte(pin))
+	require.Empty(t, svc.pendingPairings, "a rejected PIN with a closed socket cannot block shutdown")
 	require.Error(t, err)
 	require.NotContains(t, err.Error(), pin)
 	require.NotContains(t, err.Error(), "remote rejected")
-	require.NotContains(t, string(mustJSON(t, svc.Audit())), pin)
+	require.NotContains(t, string(mustJSON(t, auditRecords(t, svc))), pin)
 }
 
 func TestInteractivePairingStartsHandshakeBeforePINSubmission(t *testing.T) {
@@ -251,13 +270,13 @@ func TestInteractivePairingStartsHandshakeBeforePINSubmission(t *testing.T) {
 	)
 	svc := New(strategyregistry.New(remote))
 
-	pairingID, err := svc.BeginPairDevice(context.Background(), "android-tv:bt-tv-1")
+	pairingID, err := svc.BeginPairDevice(t.Context(), "operator", "android-tv:bt-tv-1")
 	require.NoError(t, err)
 	require.NotEmpty(t, pairingID)
 	require.NotNil(t, pairing.session)
 	require.Empty(t, pairing.session.pin, "the PIN must be submitted only after the TV handshake starts")
 
-	result, err := svc.CompletePairDevice(context.Background(), "android-tv:bt-tv-1", pairingID, []byte("835B64"))
+	result, err := svc.CompletePairDevice(t.Context(), "operator", "android-tv:bt-tv-1", pairingID, []byte("835B64"))
 	require.NoError(t, err)
 	require.Equal(t, "paired", result.Outcome)
 	require.Equal(t, "835B64", pairing.session.pin)
@@ -313,7 +332,7 @@ func TestLockedAuthFlowRestoresOriginalKeyguardState(t *testing.T) {
 	require.True(t, strategyUnderTest.locked, "flow must restore a device that started locked")
 	require.Len(t, result.Restoration, 1)
 	require.Equal(t, "restored", result.Restoration[0].Status)
-	audits := service.Audit()
+	audits := auditRecords(t, service)
 	require.Equal(t, authdomain.OutcomeUnlocked, audits[0].Outcome)
 	require.Equal(t, profile.ID, audits[0].ProfileID)
 	require.NotContains(t, string(mustJSON(t, audits[0])), resolver.value)
@@ -401,4 +420,38 @@ func TestGoogleTVOnboardingPreservesPartialDiscovery(t *testing.T) {
 	require.Equal(t, "available", byID["google-tv-discovery"]["status"])
 	require.Contains(t, byID["google-tv-discovery"]["next_action"], "Living Room")
 	require.Contains(t, byID["google-tv-discovery"]["next_action"], "degraded")
+}
+
+func TestPairingAttemptBelongsToOneOperatorAndOneTV(t *testing.T) {
+	const device = "android-tv:bt-tv-1"
+	client := &interactivePairingClientFixture{}
+	store := &pairingStoreFixture{}
+	remote := androidtvremote.New(androidtvremote.WithDiscovery(pairingDiscoveryFixture{}), androidtvremote.WithPairingClient(client), androidtvremote.WithPairingStore(store))
+	svc := New(strategyregistry.New(remote))
+	id, err := svc.BeginPairDevice(t.Context(), "alice", device)
+	require.NoError(t, err)
+	original := client.session
+	_, err = svc.BeginPairDevice(t.Context(), "bob", device)
+	require.Error(t, err)
+	require.Same(t, original, client.session)
+	require.NoError(t, svc.CancelPairDevice("bob", device, id))
+	require.NoError(t, svc.CancelPairDevice("alice", "other", id))
+	secret := []byte("ABC123")
+	_, err = svc.CompletePairDevice(t.Context(), "bob", device, id, secret)
+	require.Error(t, err)
+	require.Equal(t, make([]byte, len(secret)), secret)
+	require.Empty(t, original.pin)
+	require.False(t, original.closed)
+	require.NoError(t, svc.CancelPairDevice("alice", device, id))
+	require.NoError(t, svc.CancelPairDevice("alice", device, id))
+	require.Equal(t, 1, original.closes)
+	_, err = svc.CompletePairDevice(t.Context(), "alice", device, id, []byte("ABC123"))
+	require.Error(t, err)
+	require.Empty(t, store.certificate)
+	id, err = svc.BeginPairDevice(t.Context(), "alice", device)
+	require.NoError(t, err)
+	_, err = svc.CompletePairDevice(t.Context(), "alice", device, id, []byte("A19B6C"))
+	require.NoError(t, err)
+	require.Equal(t, 1, client.session.closes)
+	require.Empty(t, svc.pendingPairings)
 }

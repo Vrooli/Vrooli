@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"scenario-to-desktop-api/bundle"
 	"scenario-to-desktop-api/signing"
 	"scenario-to-desktop-api/storagepaths"
 
@@ -746,7 +747,16 @@ func (s *DefaultService) postGenerateSteps(config *DesktopConfig, status *BuildS
 		}
 	}
 
-	if config.DeploymentMode != "bundled" || config.BundleManifestPath == "" || s.bundlePackager == nil {
+	if config.DeploymentMode != "bundled" {
+		return
+	}
+	if config.BundleManifestPath == "" || s.bundlePackager == nil {
+		// The pipeline stages the payload before generating the wrapper.
+		// Only now does the final package.json exist.
+		if err := bundle.ConfigureBundlePackage(config.OutputPath); err != nil {
+			status.Status = "failed"
+			status.ErrorLog = append(status.ErrorLog, fmt.Sprintf("Configure bundled desktop: %v", err))
+		}
 		return
 	}
 

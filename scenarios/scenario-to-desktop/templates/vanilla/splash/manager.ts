@@ -141,7 +141,7 @@ export class SplashWindowManager implements ISplashWindowManager {
             await this.config.onPhase?.("created");
             this.window.on("ready-to-show", () => {
                 void Promise.resolve(this.config.onPhase?.("ready_to_show"));
-                if (this.window && !this.window.isDestroyed()) void Promise.resolve(this.config.onPhase?.("shown"));
+                if (this.window && !this.window.isDestroyed() && this.window.isVisible()) void Promise.resolve(this.config.onPhase?.("shown"));
             });
 
             // Set up IPC listeners
@@ -192,10 +192,14 @@ export class SplashWindowManager implements ISplashWindowManager {
             });
         });
 
-        // Listen for splash ready notification
-        this.deps.ipcMain.on(SPLASH_IPC_CHANNELS.READY, () => {
-            this.log("Splash window reports ready");
-            void Promise.resolve(this.config.onPhase?.("first_paint"));
+        let painted = false;
+        this.deps.ipcMain.on(SPLASH_IPC_CHANNELS.FIRST_PAINT, (event, observedAt: unknown) => {
+            if (painted || !this.window || this.window.isDestroyed()) return;
+            const source = this.window.webContents;
+            if (event.sender !== source || event.senderFrame !== source.mainFrame) return;
+            if (typeof observedAt !== "string" || !Number.isFinite(Date.parse(observedAt))) return;
+            painted = true;
+            void Promise.resolve(this.config.onPhase?.("first_paint", observedAt));
         });
 
         // Listen for copy logs request
@@ -393,7 +397,7 @@ export class SplashWindowManager implements ISplashWindowManager {
         // Remove IPC listeners
         try {
             this.deps.ipcMain.removeAllListeners(SPLASH_IPC_CHANNELS.ESCAPE_PRESSED);
-            this.deps.ipcMain.removeAllListeners(SPLASH_IPC_CHANNELS.READY);
+            this.deps.ipcMain.removeAllListeners(SPLASH_IPC_CHANNELS.FIRST_PAINT);
             this.deps.ipcMain.removeAllListeners(SPLASH_IPC_CHANNELS.COPY_LOGS);
             this.deps.ipcMain.removeAllListeners(SPLASH_IPC_CHANNELS.RETRY);
         } catch (error) {

@@ -1,17 +1,19 @@
 package control
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
-	internal "device-control/internal/control"
-	"device-control/strategy"
 	"github.com/gorilla/mux"
+	internal "github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/operator"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func (h *handler) listDevices(w http.ResponseWriter, r *http.Request) {
@@ -19,7 +21,7 @@ func (h *handler) listDevices(w http.ResponseWriter, r *http.Request) {
 		write(w, http.StatusOK, map[string]any{"devices": h.service.CachedDevices()})
 		return
 	}
-	write(w, http.StatusOK, map[string]any{"devices": h.service.Devices(r.Context())})
+	write(w, http.StatusOK, map[string]any{"devices": h.service.StoredDevices()})
 }
 
 func (h *handler) deviceRelations(w http.ResponseWriter, r *http.Request) {
@@ -142,33 +144,93 @@ func (h *handler) deviceSemantics(w http.ResponseWriter, r *http.Request) {
 	write(w, http.StatusOK, result)
 }
 
-func (h *handler) discoverDevices(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	if seconds, parseErr := strconv.Atoi(r.URL.Query().Get("timeout_seconds")); parseErr == nil && seconds > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, time.Duration(seconds)*time.Second)
-		defer cancel()
+// Neither a URL nor a read capability authorizes a scan. Keep endpoint
+// selection server-side and reject ambiguous or unbounded input.
+func readDeviceRequest(w http.ResponseWriter, r *http.Request, request any) bool {
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.DisallowUnknownFields()
+	if r.URL.RawQuery != "" || err != nil || !singleRequestObject(data) || d.Decode(request) != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", "Send one valid device request in the body.")
+		return false
 	}
-	services, err := h.service.DiscoverLAN(ctx)
+	return true
+}
+
+// encoding/json accepts repeated struct keys (including case variants) and
+// silently applies the last one. A second scope must not broaden consent.
+func singleRequestObject(data []byte) bool {
+	d := json.NewDecoder(bytes.NewReader(data))
+	if first, _ := d.Token(); first != json.Delim('{') {
+		return false
+	}
+	seen := make(map[string]bool)
+	for d.More() {
+		key, err := d.Token()
+		name, ok := key.(string)
+		if err != nil || !ok || name != strings.ToLower(name) || seen[name] || d.Decode(new(json.RawMessage)) != nil {
+			return false
+		}
+		seen[name] = true
+	}
+	last, err := d.Token()
+	return err == nil && last == json.Delim('}') && d.Decode(new(any)) == io.EOF
+}
+
+func emptyDeviceRequest(w http.ResponseWriter, r *http.Request) bool {
+	if r.ContentLength == 0 && r.URL.RawQuery == "" {
+		return true
+	}
+	return readDeviceRequest(w, r, &struct{}{})
+}
+
+func (h *handler) discoverDevices(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Scope    string   `json:"scope"`
+		DeviceID string   `json:"device_id"`
+		Timeout  int      `json:"timeout_seconds"`
+		Services []string `json:"services"`
+	}
+	if !readDeviceRequest(w, r, &in) {
+		return
+	}
+	if in.Timeout < 0 || in.Timeout > 30 || (in.Scope == "nearby" && in.DeviceID != "") || (in.Scope != "nearby" && len(in.Services) > 0) {
+		writeError(w, http.StatusBadRequest, "invalid_request", "Choose a discovery scope and a timeout up to 30 seconds.")
+		return
+	}
+	if in.Timeout == 0 {
+		in.Timeout = 10
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), time.Duration(in.Timeout)*time.Second)
+	defer cancel()
+	if in.Scope != "nearby" {
+		devices, err := h.service.DiscoverDevices(ctx, in.Scope, in.DeviceID)
+		if errors.Is(err, internal.ErrDeviceTargetUnavailable) {
+			writeError(w, http.StatusConflict, "device_unavailable", "That receiver is no longer available. Search again to choose a device.")
+			return
+		}
+		if errors.Is(err, internal.ErrDiscoveryScope) {
+			writeError(w, http.StatusBadRequest, "invalid_scope", err.Error())
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusServiceUnavailable, "discovery_unavailable", "Device discovery did not finish. Check the selected connection and try again.")
+			return
+		}
+		write(w, http.StatusOK, map[string]any{"devices": devices})
+		return
+	}
+	services, err := h.service.DiscoverLAN(ctx, in.Services...)
+	if errors.Is(err, internal.ErrDiscoveryScope) {
+		writeError(w, http.StatusBadRequest, "invalid_scope", err.Error())
+		return
+	}
 	if err != nil && len(services) == 0 {
 		write(w, http.StatusServiceUnavailable, map[string]any{"services": services, "health": "unreachable", "reason": err.Error()})
 		return
 	}
-	requested := r.URL.Query()["service"]
-	if len(requested) > 0 {
-		allowed := map[string]bool{}
-		for _, service := range requested {
-			allowed[strings.ToLower(strings.TrimSpace(service))] = true
-		}
-		filtered := services[:0]
-		for _, service := range services {
-			if allowed[strings.ToLower(service.Service)] {
-				filtered = append(filtered, service)
-			}
-		}
-		services = filtered
-	}
-	response := map[string]any{"services": services}
+	rungs := h.service.NearbyChecks(services, err)
+	response := map[string]any{"services": services, "report": map[string]any{"kind": "google-tv", "rungs": rungs, "first_next_action": internal.FirstOnboardingAction(rungs)}}
 	if err != nil {
 		response["health"] = "degraded"
 		response["reason"] = err.Error()
@@ -177,61 +239,57 @@ func (h *handler) discoverDevices(w http.ResponseWriter, r *http.Request) {
 }
 
 type pairRequest struct {
-	PIN string `json:"pin"`
-}
-
-type pairCompleteRequest struct {
 	PairingID string `json:"pairing_id"`
 	PIN       string `json:"pin"`
 }
 
 func (h *handler) startPairDevice(w http.ResponseWriter, r *http.Request) {
-	pairingID, err := h.service.BeginPairDevice(r.Context(), mux.Vars(r)["id"])
+	owner, ok := operator.Authorize(r)
+	if !ok {
+		writeError(w, http.StatusForbidden, "owner_required", "Pairing requires the device owner.")
+		return
+	}
+	if !emptyDeviceRequest(w, r) {
+		return
+	}
+	id := mux.Vars(r)["id"]
+	pairingID, err := h.service.BeginPairDevice(r.Context(), owner, id)
 	if err != nil {
 		writeError(w, http.StatusConflict, "pairing_start_failed", err.Error())
 		return
 	}
-	write(w, http.StatusOK, map[string]any{"pairing_started": true, "pairing_id": pairingID, "device_id": mux.Vars(r)["id"], "transport": "android-tv-remote"})
+	write(w, http.StatusOK, map[string]any{"pairing_started": true, "pairing_id": pairingID, "device_id": id, "transport": "android-tv-remote"})
 }
 
-func (h *handler) completePairDevice(w http.ResponseWriter, r *http.Request) {
-	var in pairCompleteRequest
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "pairing completion request is invalid")
+func (h *handler) finishPairDevice(w http.ResponseWriter, r *http.Request) {
+	owner, ok := operator.Authorize(r)
+	if !ok {
+		writeError(w, http.StatusForbidden, "owner_required", "Pairing requires the device owner.")
 		return
 	}
-	secret := []byte(strings.TrimSpace(in.PIN))
-	defer func() {
-		for i := range secret {
-			secret[i] = 0
-		}
-	}()
-	result, err := h.service.CompletePairDevice(r.Context(), mux.Vars(r)["id"], in.PairingID, secret)
-	if err != nil {
-		writeError(w, http.StatusConflict, "pairing_failed", err.Error())
-		return
-	}
-	write(w, http.StatusOK, map[string]any{"paired": true, "device_id": mux.Vars(r)["id"], "outcome": result.Outcome, "transport": result.Transport, "detail": result.Detail})
-}
-
-func (h *handler) pairDevice(w http.ResponseWriter, r *http.Request) {
 	var in pairRequest
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "pairing request is invalid")
+	if !readDeviceRequest(w, r, &in) {
 		return
 	}
-	secret := []byte(strings.TrimSpace(in.PIN))
-	defer func() {
-		for i := range secret {
-			secret[i] = 0
+	if in.PairingID == "" {
+		writeError(w, http.StatusBadRequest, "invalid_request", "A pairing ID is required.")
+		return
+	}
+	id := mux.Vars(r)["id"]
+	if strings.HasSuffix(r.URL.Path, "/cancel") {
+		if err := h.service.CancelPairDevice(owner, id, in.PairingID); err != nil {
+			writeError(w, http.StatusConflict, "pairing_close_failed", err.Error())
+			return
 		}
-	}()
-	result, err := h.service.PairDeviceSecret(r.Context(), mux.Vars(r)["id"], secret)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	result, err := h.service.CompletePairDevice(r.Context(), owner, id, in.PairingID, []byte(strings.TrimSpace(in.PIN)))
 	if err != nil {
 		writeError(w, http.StatusConflict, "pairing_failed", err.Error())
 		return
 	}
-	write(w, http.StatusOK, map[string]any{"paired": true, "device_id": mux.Vars(r)["id"], "outcome": result.Outcome, "transport": result.Transport, "detail": result.Detail})
+	write(w, http.StatusOK, map[string]any{"paired": true, "device_id": id, "outcome": result.Outcome, "transport": result.Transport, "detail": result.Detail})
 }
 
 func (h *handler) actuateDevice(w http.ResponseWriter, r *http.Request) {
@@ -355,7 +413,11 @@ func (h *handler) splitDevice(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) deviceEvents(w http.ResponseWriter, r *http.Request) {
-	subscription := h.service.SubscribeStateChanges(32)
+	subscription, err := h.service.WatchDevice(mux.Vars(r)["id"], 32)
+	if err != nil {
+		writeError(w, http.StatusConflict, "device_unavailable", "Refresh this device before observing events.")
+		return
+	}
 	defer subscription.Cancel()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -396,22 +458,26 @@ type webViewAttachRequest struct {
 }
 
 func (h *handler) attachWebView(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	var in webViewAttachRequest
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+	if !readDeviceRequest(w, r, &in) {
 		return
 	}
 	endpoint, err := h.service.AttachWebView(r.Context(), mux.Vars(r)["id"], in.Actor, in.LeaseToken, in.Package, in.Transport)
 	if err != nil {
 		var recovery *internal.WebViewAttachmentRecoveryError
 		if errors.As(err, &recovery) {
-			write(w, http.StatusConflict, map[string]any{"attachment_id": recovery.AttachmentID, "error": map[string]any{"code": "webview_cleanup_pending", "message": err.Error()}})
+			write(w, http.StatusConflict, map[string]any{"attachment_id": recovery.AttachmentID, "error": map[string]any{"code": "webview_cleanup_pending", "message": "The attachment needs owner cleanup before it can run again."}})
 			return
 		}
-		writeError(w, http.StatusConflict, leaseErrorCode(err), err.Error())
+		writeError(w, http.StatusConflict, leaseErrorCode(err), "Check the device lease and open a single debug-enabled WebView in the requested app.")
 		return
 	}
-	write(w, http.StatusOK, map[string]any{"endpoint": endpoint})
+	// The engine resolves the private forward from this one-use attachment.
+	// A caller cannot choose or retain a raw debugging connection.
+	write(w, http.StatusOK, map[string]any{"endpoint": map[string]string{
+		"attachment_id": endpoint.AttachmentID, "renderer_id": endpoint.RendererID, "renderer_url": endpoint.RendererURL,
+	}})
 }
 
 type webViewRecoveryRequest struct {
@@ -447,7 +513,16 @@ func (h *handler) listWebViewAttachmentRecoveries(w http.ResponseWriter, r *http
 }
 
 func (h *handler) forgetDevice(w http.ResponseWriter, r *http.Request) {
-	if !h.service.ForgetDeviceContext(r.Context(), mux.Vars(r)["id"]) {
+	forgotten, err := h.service.ForgetDevice(r.Context(), mux.Vars(r)["id"])
+	if errors.Is(err, internal.ErrDeviceTargetBusy) {
+		writeError(w, http.StatusConflict, "device_busy", "Release the active device session before removing this device.")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "forget_failed", "Device removal could not be saved.")
+		return
+	}
+	if !forgotten {
 		writeError(w, http.StatusNotFound, "device_not_found", "unknown device "+mux.Vars(r)["id"])
 		return
 	}
@@ -464,9 +539,12 @@ func (h *handler) promoteDevice(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) reconnectDevice(w http.ResponseWriter, r *http.Request) {
-	device, err := h.service.ReconnectWireless(r.Context(), mux.Vars(r)["id"])
+	if !emptyDeviceRequest(w, r) {
+		return
+	}
+	device, err := h.service.ReconnectDevice(r.Context(), mux.Vars(r)["id"])
 	if err != nil {
-		writeError(w, http.StatusConflict, "wireless_reconnect_failed", err.Error())
+		writeError(w, http.StatusConflict, "reconnect_failed", err.Error())
 		return
 	}
 	write(w, http.StatusOK, map[string]any{"device": device, "transport": device.Transport})
@@ -511,23 +589,10 @@ func (h *handler) onboardNetworkDevice(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) connectDevice(w http.ResponseWriter, r *http.Request) {
 	var in connectRequest
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+	if !readDeviceRequest(w, r, &in) {
 		return
 	}
 	rungs := h.service.OnboardingLive(r.Context(), in.Kind)
-	next := ""
-	wirelessReady := false
-	for _, v := range rungs {
-		if v["id"] == "wireless-adb" && v["status"] == "available" {
-			wirelessReady = true
-		}
-	}
-	for _, v := range rungs {
-		if v["status"] != "available" && !(wirelessReady && v["id"] == "usb-bus") {
-			next = v["next_action"]
-			break
-		}
-	}
+	next := internal.FirstOnboardingAction(rungs)
 	write(w, http.StatusOK, map[string]any{"kind": strings.ToLower(in.Kind), "rungs": rungs, "first_next_action": next})
 }

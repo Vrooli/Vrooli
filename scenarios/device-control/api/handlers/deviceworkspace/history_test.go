@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"device-control/internal/control"
-	strategyregistry "device-control/strategy/registry"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"

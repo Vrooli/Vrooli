@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bundledEnvironmentBase } from "../bundled-environment";
+import { bundledEnvironmentBase, bundledRuntimeEnvironment } from "../bundled-environment";
 
 describe("bundledEnvironmentBase", () => {
     it("passes the app endpoint to the embedded Gateway without taking host routing", () => {
@@ -32,4 +32,17 @@ describe("bundledEnvironmentBase", () => {
         expect(env).not.toHaveProperty("VROOLI_ROOT");
         expect(env).not.toHaveProperty("VROOLI_AGENT_SESSION");
     });
+});
+
+it("supplies the bundled Node interpreter without inheriting host browser authority", () => {
+    const env = bundledRuntimeEnvironment({
+        VROOLI_DESKTOP_NODE_EXECUTABLE: "/host/forged",
+        PLAYWRIGHT_NODE_PATH: "/host/node",
+        PLAYWRIGHT_DRIVER_URL: "https://outside.invalid/",
+        ELECTRON_RUN_AS_NODE: "1",
+    }, { appData: "/private", parallelStart: false });
+    expect(env.VROOLI_DESKTOP_NODE_EXECUTABLE).toBe(process.execPath);
+    expect(env.PLAYWRIGHT_NODE_PATH).toBeUndefined();
+    expect(env.PLAYWRIGHT_DRIVER_URL).toBeUndefined();
+    expect(env.ELECTRON_RUN_AS_NODE).toBeUndefined();
 });

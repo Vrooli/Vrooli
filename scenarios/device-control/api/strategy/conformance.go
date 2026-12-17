@@ -1,8 +1,6 @@
 package strategy
 
-import (
-	"context"
-)
+import "context"
 
 type ConformanceReport struct {
 	StrategyID          string   `json:"strategy_id"`
@@ -21,69 +19,10 @@ type ConformanceReport struct {
 // interfaces are present on the selected adapter. Unlike StepKinds, it is
 // safe for runtime route selection and never calls Describe or an operation.
 func ExecutableStepKinds(s Strategy, d Declaration) []string {
-	if s == nil || d.Status != StatusAvailable || d.StrategyID != s.ID() || len(verifyDeclaredInterfaces(s, d)) != 0 {
+	if s == nil || d.Status != StatusAvailable || d.StrategyID != s.ID() {
 		return []string{}
 	}
-	available := func(capability string) bool { return d.Capabilities[capability].Status == StatusAvailable }
-	if available(CapScreenshot) {
-		if _, ok := s.(Observer); !ok {
-			return []string{}
-		}
-	}
-	if available(CapInput) || available(CapMultiTouch) || available(CapOrientation) || available(CapNetworkControl) || available(CapClipboard) {
-		if _, ok := s.(InputActuator); !ok {
-			return []string{}
-		}
-	}
-	if available(CapScreenControl) {
-		if _, ok := s.(ScreenController); !ok {
-			return []string{}
-		}
-		if _, ok := s.(StateReader); !ok {
-			return []string{}
-		}
-	}
-	if available(CapProperty) {
-		if _, ok := s.(PropertyActuator); !ok {
-			return []string{}
-		}
-		if _, ok := s.(StateReader); !ok {
-			return []string{}
-		}
-		if len(d.Properties) == 0 {
-			return []string{}
-		}
-		for _, descriptor := range d.Properties {
-			if descriptor.Name == "" || descriptor.ValueType == "" {
-				return []string{}
-			}
-		}
-	}
-	if available(CapSensor) {
-		if _, ok := s.(SensorReader); !ok {
-			return []string{}
-		}
-	}
-	if available(CapMedia) {
-		if _, ok := s.(MediaController); !ok {
-			return []string{}
-		}
-	}
-	if available(CapPairing) {
-		if _, ok := s.(Pairer); !ok {
-			return []string{}
-		}
-	}
-	observationMode := d.StateObservation.Mode
-	if observationMode == "" {
-		observationMode = d.ObservationMode
-	}
-	if observationMode == "push" {
-		if _, ok := s.(StateObserver); !ok {
-			return []string{}
-		}
-	}
-	return StepKinds(d)
+	return checkDeclaration(s, d).ExecutableStepKinds
 }
 
 // Verify checks declaration and interface conformance. It does not call
@@ -102,10 +41,7 @@ func Verify(ctx context.Context, s Strategy) ConformanceReport {
 		r.Failed = append(r.Failed, "describe: "+err.Error())
 		return r
 	}
-	if d.StrategyID != s.ID() {
-		r.Failed = append(r.Failed, "identity: declaration strategy_id does not match selected strategy")
-	}
-	r.Status, r.Tiers, r.ExecutableStepKinds, r.NextActions, r.Promotable, r.EvidenceClass, r.MinimumUsefulFPS = d.Status, Tiers(d), StepKinds(d), append([]string{}, d.NextActions...), d.Promotable, d.EvidenceClass, d.MinimumUsefulFPS
+	r = checkDeclaration(s, d)
 	if conformanceFixture {
 		// A synthetic or transport-isolated target can prove only structural
 		// compatibility. Do not forward a release-grade evidence class or a
@@ -113,91 +49,52 @@ func Verify(ctx context.Context, s Strategy) ConformanceReport {
 		r.Promotable = false
 		r.EvidenceClass = "structural-only"
 	}
+	return r
+}
+
+func checkDeclaration(s Strategy, d Declaration) ConformanceReport {
+	r := ConformanceReport{StrategyID: s.ID(), Passed: []string{}, Failed: []string{}, ExecutableStepKinds: []string{}}
+	if d.StrategyID != s.ID() {
+		r.Failed = append(r.Failed, "identity: declaration strategy_id does not match selected strategy")
+	}
+	r.Status, r.Tiers, r.NextActions, r.Promotable, r.EvidenceClass, r.MinimumUsefulFPS = d.Status, Tiers(d), append([]string{}, d.NextActions...), d.Promotable, d.EvidenceClass, d.MinimumUsefulFPS
 	if d.Status != StatusAvailable {
 		r.Passed = append(r.Passed, "transcript-replay", "unavailable-disposition")
 		return r
 	}
-	r.Failed = append(r.Failed, verifyDeclaredInterfaces(s, d)...)
-	if d.Capabilities[CapScreenshot].Status == StatusAvailable {
-		if _, ok := s.(Observer); !ok {
-			r.Failed = append(r.Failed, "observe: declared screenshot capability without Observer")
-		} else {
-			// Verification is also exposed by a read-like GET endpoint. Keep it
-			// declarative: observing here can capture private content or open a
-			// platform permission flow. Runtime capture belongs to a leased task.
-			r.Passed = append(r.Passed, "observe-interface")
+	available := func(cap string) bool { return d.Capabilities[cap].Status == StatusAvailable }
+	for _, contract := range contracts {
+		if !available(contract.capability) {
+			continue
+		}
+		if !contract.supports(s) {
+			r.Failed = append(r.Failed, contract.capability+": declared capability without "+contract.required)
+		} else if contract.proof != "" {
+			r.Passed = append(r.Passed, contract.proof)
 		}
 	}
-	if d.Capabilities[CapInput].Status == StatusAvailable {
-		if _, ok := s.(InputActuator); !ok {
-			r.Failed = append(r.Failed, "actuate: declared input capability without InputActuator")
-		} else {
-			// Never inject a "neutral" input during verification. Even pointer
-			// moves and ENTER can alter the active UI or launch content.
-			r.Passed = append(r.Passed, "actuate-interface")
-		}
-	} else {
-		if _, ok := s.(Observer); !ok {
+	if !available(CapInput) {
+		if !implements[Observer](s) {
 			r.Passed = append(r.Passed, "screenless-floor")
 		}
-		if _, ok := s.(InputActuator); !ok {
+		if !implements[InputActuator](s) {
 			r.Passed = append(r.Passed, "non-actuating-floor")
 		}
 	}
-	if d.Capabilities[CapProperty].Status == StatusAvailable {
-		if _, ok := s.(PropertyActuator); !ok {
-			r.Failed = append(r.Failed, "property: declared property capability without PropertyActuator")
-		} else if len(d.Properties) == 0 {
-			r.Failed = append(r.Failed, "property: available property capability without descriptors")
-		} else {
-			invalid := false
-			for _, descriptor := range d.Properties {
-				if descriptor.Name == "" || descriptor.ValueType == "" {
-					invalid = true
-					break
-				}
-			}
-			if invalid {
-				r.Failed = append(r.Failed, "property: descriptor name and value type are required")
-			} else {
-				r.Passed = append(r.Passed, "property")
-			}
-		}
+	if available(CapProperty) && len(d.Properties) == 0 {
+		r.Failed = append(r.Failed, "property: available property capability without descriptors")
 	}
-	if d.Capabilities[CapScreenControl].Status == StatusAvailable {
-		if _, ok := s.(ScreenController); !ok {
-			r.Failed = append(r.Failed, "screen-control: declared capability without ScreenController")
-		}
-		if _, ok := s.(StateReader); !ok {
-			r.Failed = append(r.Failed, "screen-control: declared capability without StateReader")
+	for _, descriptor := range d.Properties {
+		if descriptor.Name == "" || descriptor.ValueType == "" {
+			r.Failed = append(r.Failed, "property: descriptor name and value type are required")
+			break
 		}
 	}
 	if len(d.Properties) > 0 {
-		if _, ok := s.(StateReader); !ok {
-			r.Failed = append(r.Failed, "state-reader: property-bearing strategy without StateReader")
-		} else {
+		if implements[StateReader](s) {
 			r.Passed = append(r.Passed, "state-reader")
-		}
-	}
-	if d.Capabilities[CapSensor].Status == StatusAvailable {
-		if _, ok := s.(SensorReader); !ok {
-			r.Failed = append(r.Failed, "sensor: declared sensor capability without SensorReader")
 		} else {
-			r.Passed = append(r.Passed, "sensor")
-		}
-	}
-	if d.Capabilities[CapMedia].Status == StatusAvailable {
-		if _, ok := s.(MediaController); !ok {
-			r.Failed = append(r.Failed, "media: declared media capability without MediaController")
-		} else {
-			r.Passed = append(r.Passed, "media")
-		}
-	}
-	if d.Capabilities[CapPairing].Status == StatusAvailable {
-		if _, ok := s.(Pairer); !ok {
-			r.Failed = append(r.Failed, "pairing: declared pairing capability without Pairer")
-		} else {
-			r.Passed = append(r.Passed, "pairing")
+			r.Failed = append(r.Failed, "state-reader: property-bearing strategy without StateReader")
 		}
 	}
 	observationMode := d.StateObservation.Mode
@@ -218,6 +115,8 @@ func Verify(ctx context.Context, s Strategy) ConformanceReport {
 		// for advertising an executable route, even if unrelated steps might
 		// happen to work. Keep the failure details, but fail the hint closed.
 		r.ExecutableStepKinds = []string{}
+	} else {
+		r.ExecutableStepKinds = availableSteps(s, d)
 	}
 	return r
 }

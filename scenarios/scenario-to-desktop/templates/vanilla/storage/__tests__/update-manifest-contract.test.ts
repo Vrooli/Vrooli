@@ -7,7 +7,7 @@ import { createUpdateApplyTransition } from "../update-apply";
 
 const target = { applicationId: "com.vrooli.web-console", serverURL: "http://127.0.0.1:39565/api/v1/updates/web-console", channel: "stable", platform: "linux", arch: "x64" };
 let temporary: string;
-let manifests: Record<string, { vrooli: Record<string, unknown> }>;
+let manifests: Record<"amd64" | "arm64", { vrooli: Record<string, unknown> }>;
 beforeAll(() => {
     let root = process.cwd();
     while (!existsSync(path.join(root, "scenarios/landing-page-business-suite/api/go.mod"))) {

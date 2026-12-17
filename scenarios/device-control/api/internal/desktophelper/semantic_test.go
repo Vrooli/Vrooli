@@ -9,11 +9,11 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"device-control/internal/native/atspi"
-	"device-control/internal/sessions"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/targetmodel"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/atspi"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 

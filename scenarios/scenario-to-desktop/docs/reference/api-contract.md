@@ -174,7 +174,7 @@ Relationships: Tracks builds per scenario.
 | Event | Action |
 |-------|--------|
 | `scenario.updated` | Regenerate desktop applications for updated scenarios |
-| `browser-automation-studio.ready` | Start desktop app testing pipeline |
+| `device-control.ready` | Start desktop app testing pipeline |
 
 ## Release Authority
 
@@ -215,5 +215,5 @@ Any new ramp scenario implements this same caller side. Target-specific behavior
 
 | Scenario | Capability | Fallback |
 |----------|-----------|----------|
-| browser-automation-studio | Desktop application UI testing and screenshot capture | Manual testing instructions |
+| device-control | Desktop application UI testing and screenshot capture | Manual testing instructions |
 | notification-hub | Build completion notifications | CLI output only |

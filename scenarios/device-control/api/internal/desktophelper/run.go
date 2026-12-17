@@ -11,12 +11,13 @@ import (
 	"syscall"
 	"time"
 
-	"device-control/internal/native/atspi"
-	nativehost "device-control/internal/native/host"
-	"device-control/internal/native/wayland"
-	"device-control/internal/sessions"
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/storage"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/atspi"
+	nativehost "github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/host"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/wayland"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	_ "modernc.org/sqlite"
 )
 
@@ -48,59 +49,59 @@ func RunBound(ctx context.Context, path, ownerPath string, session SessionEnviro
 		return err
 	}
 	defer unlock()
+	if err := announceLaunch(ctx, path, config, session); err != nil {
+		return err
+	}
 	var native sessions.DesktopNative
 	if runtime.GOOS == "linux" {
-		if activeWaylandSession(session) {
-			backend, backendErr := wayland.NewForSession(ctx, config.WaylandBackend, config.SessionID)
-			if backendErr != nil {
+		var pixels semanticPixels
+		var focus focusedDesktop
+		if config.WaylandBackend != "" {
+			backend, err := wayland.NewForSession(ctx, config.WaylandBackend, config.SessionID)
+			if err != nil {
 				return ErrBootstrap
 			}
 			defer backend.Close()
-			native = backend
-			if config.AccessibilitySocket != "" {
-				conn, dialErr := atspi.DialBound(ctx, config.AccessibilitySocket, config.AccessibilityBusID, func(check context.Context, _, _ uint32) error { return backend.CheckSession(check) })
-				if dialErr != nil {
-					return ErrBootstrap
-				}
-				defer conn.Close()
-				client, clientErr := atspi.New(conn, func(check context.Context, ref atspi.Ref) error {
-					if ref.BusID != config.AccessibilityBusID {
-						return atspi.ErrRefused
-					}
-					return backend.CheckSession(check)
-				})
-				if clientErr != nil {
-					return ErrBootstrap
-				}
-				native = &semanticBackend{pixels: backend, access: client, busID: config.AccessibilityBusID}
-			}
+			pixels = backend
 		} else {
-			if config.WaylandBackend != "" {
+			if activeWaylandSession(session) {
 				return ErrBootstrap
 			}
-			backend, backendErr := OpenX11Session(ctx, config.Display, config.XAuthorityFile, config.SessionID)
-			if backendErr != nil {
+			backend, err := OpenX11Session(ctx, config.Display, config.XAuthorityFile, config.SessionID)
+			if err != nil {
 				return ErrBootstrap
 			}
 			defer backend.Close()
-			native = backend
-			if config.AccessibilitySocket != "" {
-				conn, dialErr := atspi.DialBound(ctx, config.AccessibilitySocket, config.AccessibilityBusID, func(check context.Context, _, _ uint32) error { return backend.CheckSession(check) })
-				if dialErr != nil {
-					return ErrBootstrap
+			pixels, focus = backend, backend
+		}
+		native = pixels
+		if config.AccessibilitySocket != "" {
+			conn, err := atspi.DialBound(ctx, config.AccessibilitySocket, config.AccessibilityBusID, func(check context.Context, _, _ uint32) error { return pixels.CheckSession(check) })
+			if err != nil {
+				return ErrBootstrap
+			}
+			defer conn.Close()
+			client, err := atspi.New(conn, func(check context.Context, ref atspi.Ref) error {
+				if ref.BusID != config.AccessibilityBusID {
+					return atspi.ErrRefused
 				}
-				defer conn.Close()
-				client, clientErr := atspi.New(conn, func(check context.Context, ref atspi.Ref) error {
-					if ref.BusID != config.AccessibilityBusID {
-						return atspi.ErrRefused
-					}
-					return backend.CheckSession(check)
-				})
-				if clientErr != nil {
-					return ErrBootstrap
-				}
-				native = &semanticBackend{pixels: backend, access: client, busID: config.AccessibilityBusID,
-					insertion: &focusedInsertion{display: backend, access: client, busID: config.AccessibilityBusID}}
+				return pixels.CheckSession(check)
+			})
+			if err != nil {
+				return ErrBootstrap
+			}
+			semantic := &semanticBackend{pixels: pixels, access: client, busID: config.AccessibilityBusID}
+			if focus != nil {
+				semantic.insertion = &focusedInsertion{display: focus, access: client, busID: config.AccessibilityBusID}
+			}
+			native = semantic
+			// Accessibility adds field operations. The compositor remains
+			// responsible for every screen-sharing grant and its revocation.
+			if sharing, ok := pixels.(sessions.DesktopSharing); ok {
+				native = struct {
+					*semanticBackend
+					sessions.DesktopSharing
+				}{semantic, sharing}
 			}
 		}
 	} else {
@@ -139,12 +140,7 @@ func RunBound(ctx context.Context, path, ownerPath string, session SessionEnviro
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	db, err := database.Open(ctx, database.Config{
-		Driver:       database.DriverSQLite,
-		DSN:          databasePath,
-		MaxOpenConns: 1,
-		MaxIdleConns: 1,
-	})
+	db, err := openSessionWriter(ctx, databasePath)
 	if err != nil {
 		return err
 	}
@@ -196,6 +192,19 @@ func RunBound(ctx context.Context, path, ownerPath string, session SessionEnviro
 	if err = os.Chmod(socketPath, 0o600); err != nil {
 		return err
 	}
+	// This safe metadata lets admission name the exact helper generation/epoch.
+	registration := Registration{HelperID: helperID, Epoch: epoch + 1, SessionID: config.SessionID, Surface: config.Surface, SocketPath: socketPath}
+	registration.ComponentGeneration = session.ComponentGeneration
+	if err = writeRegistration(config.StateDirectory, registration); err != nil {
+		return err
+	}
+	// From this point a failed native cleanup must remain visible, including
+	// when the controller never reaches Serve.
+	lifecycleReceipt := LifecycleReceipt{HelperID: helperID, Epoch: registration.Epoch, SessionID: registration.SessionID, Surface: registration.Surface, RuntimeInstanceID: session.RuntimeInstanceID, Status: sessions.HelperLifecycleUncertain, ObservedAt: nowUTC()}
+	lifecycleReceipt.ComponentGeneration = registration.ComponentGeneration
+	if err = WriteLifecycleReceipt(config.StateDirectory, lifecycleReceipt); err != nil {
+		return err
+	}
 	if err = controller.ActivateHelper(ctx, previous, epoch); err != nil {
 		return err
 	}
@@ -203,14 +212,8 @@ func RunBound(ctx context.Context, path, ownerPath string, session SessionEnviro
 	if err != nil {
 		return err
 	}
-	// This safe metadata lets admission name the exact helper generation/epoch.
-	registration := Registration{HelperID: helperID, Epoch: epoch + 1, SessionID: config.SessionID, Surface: config.Surface, SocketPath: socketPath}
-	registration.ComponentGeneration = session.ComponentGeneration
-	if err = writeRegistration(config.StateDirectory, registration); err != nil {
-		return err
-	}
-	lifecycleReceipt := LifecycleReceipt{HelperID: helperID, Epoch: registration.Epoch, SessionID: registration.SessionID, Surface: registration.Surface, Status: sessions.HelperLifecycleRunning, ObservedAt: nowUTC()}
-	lifecycleReceipt.ComponentGeneration = registration.ComponentGeneration
+	lifecycleReceipt.Status = sessions.HelperLifecycleRunning
+	lifecycleReceipt.ObservedAt = nowUTC()
 	if err = WriteLifecycleReceipt(config.StateDirectory, lifecycleReceipt); err != nil {
 		return err
 	}
@@ -237,4 +240,20 @@ func checkOwnerConfiguration(ownerPath, helperPath string, generated Config) err
 		return ErrBootstrap
 	}
 	return nil
+}
+
+// Registration checks run in the API process while the helper commits
+// captured frames and action receipts. WAL prevents a reader from blocking
+// a commit after a native effect. Keep full durability for those receipts.
+func openSessionWriter(ctx context.Context, databasePath string) (*database.RoutedDB, error) {
+	dsn, err := storage.SQLiteDSNAt(databasePath, storage.SQLiteTuning{BusyTimeout: time.Second, Synchronous: "FULL"})
+	if err != nil {
+		return nil, err
+	}
+	return database.Open(ctx, database.Config{
+		Driver:       database.DriverSQLite,
+		DSN:          dsn,
+		MaxOpenConns: 1,
+		MaxIdleConns: 1,
+	})
 }

@@ -35,14 +35,14 @@ type PolicySnapshot struct {
 }
 
 var builtInProfiles = map[string]Profile{
-	"managed-connection": {ID: "managed-connection", Version: "v1", Preset: "managed-connection", Scenarios: []string{"vrooli-bridge"}, SuggestedScopes: []string{"presence.read"}, RequiredCapabilities: []string{privilegedops.CapabilitySSHManagement}},
-	"presence":           {ID: "presence", Version: "v1", Preset: "presence", Scenarios: []string{"vrooli-bridge"}, SuggestedScopes: []string{"presence.read"}, RequiredCapabilities: []string{privilegedops.CapabilityAgentPresence}},
-	"deployment-target":  {ID: "deployment-target", Version: "v1", Preset: "deployment-target", Scenarios: []string{"deployment-manager", "vrooli-bridge"}, SuggestedScopes: []string{"presence.read", "provision.execute"}, RequiredCapabilities: []string{privilegedops.CapabilityAgentPresence, privilegedops.CapabilityProvisioning}},
-	"production-runtime": {ID: "production-runtime", Version: "v1", Preset: "production-runtime", Scenarios: []string{"system-monitor", "vrooli-bridge"}, SuggestedScopes: []string{"presence.read"}, RequiredCapabilities: []string{privilegedops.CapabilityAgentPresence, privilegedops.CapabilityRuntime}},
-	"development-runner": {ID: "development-runner", Version: "v1", Preset: "development-runner", Scenarios: []string{"test-genie", "vrooli-bridge"}, SuggestedScopes: []string{"presence.read", "runs.execute"}, RequiredCapabilities: []string{privilegedops.CapabilityAgentPresence, "runner"}},
+	"managed-connection": {ID: "managed-connection", Version: "v1", Scenarios: []string{"vrooli-bridge"}, SuggestedScopes: []string{"presence.read"}, RequiredCapabilities: []string{privilegedops.CapabilitySSHManagement}},
+	"presence":           {ID: "presence", Version: "v1", Scenarios: []string{"vrooli-bridge"}, SuggestedScopes: []string{"presence.read"}, RequiredCapabilities: []string{privilegedops.CapabilityAgentPresence}},
+	"deployment-target":  {ID: "deployment-target", Version: "v1", Scenarios: []string{"deployment-manager", "vrooli-bridge"}, SuggestedScopes: []string{"presence.read", "provision.execute"}, RequiredCapabilities: []string{privilegedops.CapabilityAgentPresence, privilegedops.CapabilityProvisioning}},
+	"production-runtime": {ID: "production-runtime", Version: "v1", Scenarios: []string{"system-monitor", "vrooli-bridge"}, SuggestedScopes: []string{"presence.read"}, RequiredCapabilities: []string{privilegedops.CapabilityAgentPresence, privilegedops.CapabilityRuntime}},
+	"development-runner": {ID: "development-runner", Version: "v1", Scenarios: []string{"test-genie", "vrooli-bridge"}, SuggestedScopes: []string{"presence.read", "runs.execute"}, RequiredCapabilities: []string{privilegedops.CapabilityAgentPresence, "runner"}},
 	// custom is intentionally a constrained built-in base plus explicit
 	// overrides; it is not profile CRUD or an authorization escape hatch.
-	"custom": {ID: "custom", Version: "v1", Preset: "custom", Scenarios: []string{"vrooli-bridge"}, SuggestedScopes: []string{"presence.read"}, RequiredCapabilities: []string{privilegedops.CapabilityAgentPresence}},
+	"custom": {ID: "custom", Version: "v1", Scenarios: []string{"vrooli-bridge"}, SuggestedScopes: []string{"presence.read"}, RequiredCapabilities: []string{privilegedops.CapabilityAgentPresence}},
 }
 
 func ResolveProfile(machineID, id, version string, overrides map[string]string) (PolicySnapshot, error) {
@@ -53,6 +53,7 @@ func ResolveProfile(machineID, id, version string, overrides map[string]string) 
 	if version != "" && version != profile.Version {
 		return PolicySnapshot{}, ErrInvalid{"profile_version", "unsupported"}
 	}
+	profile.Preset = profile.ID
 	if preset := strings.TrimSpace(overrides["preset"]); preset != "" {
 		if _, ok := builtInProfiles[preset]; !ok {
 			return PolicySnapshot{}, ErrInvalid{"overrides.preset", "must name a built-in setup preset"}

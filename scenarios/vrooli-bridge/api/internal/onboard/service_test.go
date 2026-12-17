@@ -53,7 +53,7 @@ func successMarkers(nodeID string) []onboard.Marker {
 }
 
 func newTestService(repo *mocks.FakeRepository, driver *mocks.FakeSSHDriver, issuer *mocks.FakeCodeIssuer, confirmer *mocks.FakeOnlineConfirmer) onboard.Service {
-	return onboard.NewService(repo, driver, issuer, confirmer, schedule.System(), onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}))
+	return onboard.NewService(repo, driver, issuer, confirmer, schedule.System(), onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}), onboard.WithRevisionResolver(&fakeRevResolver{}))
 }
 
 type fixedEnrollmentResolver struct {
@@ -213,7 +213,7 @@ func TestProtectOnboardingFreshMaterialRecordsNamedStep(t *testing.T) {
 	driver := &mocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)}
 	protector := &fakeProtectionProvisioner{status: "completed", operationID: "cleanup-1", detail: "material established"}
 	svc := onboard.NewService(repo, driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(),
-		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}), onboard.WithProtectionProvisioner(protector))
+		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}), onboard.WithProtectionProvisioner(protector), onboard.WithRevisionResolver(&fakeRevResolver{}))
 	decision, err := svc.Start(context.Background(), validInput())
 	require.NoError(t, err)
 	op := waitTerminal(t, svc, decision.OpID)
@@ -236,7 +236,7 @@ func TestProtectOnboardingExistingMaterialSucceedsWithoutOverwrite(t *testing.T)
 	repo := mocks.NewFakeRepository()
 	protector := &fakeProtectionProvisioner{status: "completed", operationID: "cleanup-existing", detail: "existing material unchanged"}
 	svc := onboard.NewService(repo, &mocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)}, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(),
-		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}), onboard.WithProtectionProvisioner(protector))
+		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}), onboard.WithProtectionProvisioner(protector), onboard.WithRevisionResolver(&fakeRevResolver{}))
 	decision, err := svc.Start(context.Background(), validInput())
 	require.NoError(t, err)
 	op := waitTerminal(t, svc, decision.OpID)
@@ -250,7 +250,7 @@ func TestProtectOnboardingDeclinedRecordsMissingCapability(t *testing.T) {
 	repo := mocks.NewFakeRepository()
 	protector := &fakeProtectionProvisioner{status: "completed", operationID: "should-not-run"}
 	svc := onboard.NewService(repo, &mocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)}, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(),
-		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}), onboard.WithProtectionProvisioner(protector))
+		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}), onboard.WithProtectionProvisioner(protector), onboard.WithRevisionResolver(&fakeRevResolver{}))
 	decision, err := svc.Start(context.Background(), validInput())
 	require.NoError(t, err)
 	op := waitTerminal(t, svc, decision.OpID)
@@ -298,6 +298,7 @@ func TestStart_UnavailableHandoffWithoutRequestFinishesPairingOnly(t *testing.T)
 	svc := onboard.NewService(repo, driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(),
 		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}),
 		onboard.WithOnboardingHandoff(handoff),
+		onboard.WithRevisionResolver(&fakeRevResolver{}),
 	)
 
 	dec, err := svc.Start(context.Background(), validInput())
@@ -338,6 +339,7 @@ func TestStart_MachineTargetedSelectionReachesHandoffAsTheNode(t *testing.T) {
 			svc := onboard.NewService(repo, driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(),
 				onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}),
 				onboard.WithOnboardingHandoff(handoff),
+				onboard.WithRevisionResolver(&fakeRevResolver{}),
 			)
 			in := validInput()
 			in.MachineID = "machine-1"
@@ -369,6 +371,7 @@ func TestStart_OnboardingHandoffReceivesIdentityAndAppliesReturnedSelection(t *t
 	svc := onboard.NewService(repo, driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(),
 		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}),
 		onboard.WithOnboardingHandoff(handoff),
+		onboard.WithRevisionResolver(&fakeRevResolver{}),
 	)
 
 	in := validInput()
@@ -404,6 +407,7 @@ func TestStart_ThreadsPostureDefaultScopesIntoPairing(t *testing.T) {
 	svc := onboard.NewService(repo, driver, issuer, confirmer, schedule.System(),
 		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}),
 		onboard.WithDefaultScopes([]string{"vrooli-bridge:read", "vrooli-bridge:write"}),
+		onboard.WithRevisionResolver(&fakeRevResolver{}),
 	)
 
 	dec, err := svc.Start(context.Background(), validInput())
@@ -422,6 +426,7 @@ func TestStart_ReEnrollmentUsesExistingApprovedScopesInsteadOfPostureDefaults(t 
 	svc := onboard.NewService(repo, driver, issuer, confirmer, schedule.System(),
 		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}),
 		onboard.WithDefaultScopes([]string{"vrooli-bridge:read", "vrooli-bridge:write"}),
+		onboard.WithRevisionResolver(&fakeRevResolver{}),
 	)
 
 	in := validInput()
@@ -485,8 +490,8 @@ func TestStart_SetupProfileThreadsToBootstrapArgs(t *testing.T) {
 	op := waitTerminal(t, svc, dec.OpID)
 	require.Equal(t, onboard.StatePaired, op.State)
 
-	// The preset is the only setup value expanded at the bootstrap seam.
-	requireArgPair(t, driver.CapturedArgs, "--setup-environment", "production")
+	// The preset expands to one canonical setup profile at the bootstrap seam.
+	requireArgPair(t, driver.CapturedArgs, "--setup-profile", "production")
 }
 
 func TestStart_ProvisionServiceUserThreadsToBootstrapArgs(t *testing.T) {
@@ -515,7 +520,7 @@ func TestStart_SetupProfileOmittedWhenEmpty(t *testing.T) {
 	op := waitTerminal(t, svc, dec.OpID)
 	require.Equal(t, onboard.StatePaired, op.State)
 
-	for _, flag := range []string{"--setup-environment", "--setup-resources", "--setup-scenarios", "--include-optional"} {
+	for _, flag := range []string{"--setup-profile", "--setup-environment", "--setup-resources", "--setup-scenarios", "--include-optional"} {
 		require.NotContains(t, driver.CapturedArgs, flag, "empty profile must not emit %s", flag)
 	}
 }
@@ -525,10 +530,10 @@ func TestStart_SetupProfileValidation(t *testing.T) {
 		mutate func(*onboard.StartInput)
 		field  string
 	}{
-		"metachar in preset":       {func(in *onboard.StartInput) { in.SetupPreset = "dev|x" }, "setup_preset"},
-		"bad preset":               {func(in *onboard.StartInput) { in.SetupPreset = "staging" }, "setup_preset"},
-		"unsafe provisioning user": {func(in *onboard.StartInput) { in.ProvisionServiceUser = "root;bad" }, "provision_service_user"},
-		"same provisioning user":   {func(in *onboard.StartInput) { in.ProvisionServiceUser = in.User }, "provision_service_user"},
+		"unknown preset with shell characters": {func(in *onboard.StartInput) { in.SetupPreset = "dev|x" }, "setup_preset"},
+		"bad preset":                           {func(in *onboard.StartInput) { in.SetupPreset = "staging" }, "setup_preset"},
+		"unsafe provisioning user":             {func(in *onboard.StartInput) { in.ProvisionServiceUser = "root;bad" }, "provision_service_user"},
+		"same provisioning user":               {func(in *onboard.StartInput) { in.ProvisionServiceUser = in.User }, "provision_service_user"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -609,7 +614,6 @@ func TestStart_Validation(t *testing.T) {
 	cases := map[string]func(*onboard.StartInput){
 		"host":              func(in *onboard.StartInput) { in.Host = "" },
 		"control_plane_url": func(in *onboard.StartInput) { in.ControlPlaneURL = "" },
-		"target_revision":   func(in *onboard.StartInput) { in.TargetRevision = "" },
 	}
 	for field, mutate := range cases {
 		t.Run(field, func(t *testing.T) {
@@ -662,7 +666,7 @@ func TestStart_FailAtEachPhase(t *testing.T) {
 		// Bootstrap text is not identity evidence; an absent durable result fails.
 		markers := []onboard.Marker{{Event: "run-start"}, {Event: "run-ok", Detail: "done"}}
 		driver := &mocks.FakeSSHDriver{RunBootstrapMarkers: markers}
-		svc := onboard.NewService(mocks.NewFakeRepository(), driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(), onboard.WithEnrollmentResolver(fixedEnrollmentResolver{}))
+		svc := onboard.NewService(mocks.NewFakeRepository(), driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(), onboard.WithEnrollmentResolver(fixedEnrollmentResolver{}), onboard.WithRevisionResolver(&fakeRevResolver{}))
 		dec, err := svc.Start(context.Background(), validInput())
 		require.NoError(t, err)
 		op := waitTerminal(t, svc, dec.OpID)
@@ -723,6 +727,7 @@ func TestStart_BootstrapFailureDoesNotRequirePairingRow(t *testing.T) {
 	svc := onboard.NewService(
 		mocks.NewFakeRepository(), driver, &mocks.FakeCodeIssuer{Code: testCode},
 		&mocks.FakeOnlineConfirmer{Online: true}, schedule.System(), onboard.WithEnrollmentResolver(resolver),
+		onboard.WithRevisionResolver(&fakeRevResolver{}),
 	)
 
 	dec, err := svc.Start(context.Background(), validInput())
@@ -840,6 +845,7 @@ func TestStart_IncompleteConfigurationFinishesSucceededAndNamesBlockers(t *testi
 	svc := onboard.NewService(repo, driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(),
 		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}),
 		onboard.WithOnboardingHandoff(handoff),
+		onboard.WithRevisionResolver(&fakeRevResolver{}),
 	)
 	in := validInput()
 	in.MachineID = "machine-1"
@@ -879,6 +885,7 @@ func TestStart_IncompleteConfigurationIsRecognisedOnAnyExitCodeThatNamesBlockers
 	svc := onboard.NewService(repo, driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(),
 		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}),
 		onboard.WithOnboardingHandoff(handoff),
+		onboard.WithRevisionResolver(&fakeRevResolver{}),
 	)
 	in := validInput()
 	in.MachineID = "machine-1"
@@ -903,6 +910,7 @@ func TestStart_RemoteFailureWithoutBlockersStillFails(t *testing.T) {
 	svc := onboard.NewService(repo, driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(),
 		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}),
 		onboard.WithOnboardingHandoff(handoff),
+		onboard.WithRevisionResolver(&fakeRevResolver{}),
 	)
 	in := validInput()
 	in.MachineID = "machine-1"

@@ -1,0 +1,222 @@
+// A debugger attachment belongs to one approved tab lease. Dropping the lease
+// retires the attachment, including an attach that is still pending in Chrome.
+function stopPreview(lease) {
+  lease.controls = null;
+  lease.previewFrame = null;
+  const ready = lease.debuggerReady;
+  lease.debuggerReady = null;
+  if (ready) lease.debuggerStopping = ready.then(target => target && chrome.debugger.detach(target)).catch(() => {});
+}
+
+async function attachDebugger(lease) {
+  if (lease.debuggerStopping) {
+    await lease.debuggerStopping;
+    lease.debuggerStopping = null;
+  }
+  if (!leaseIsLive(lease)) return;
+  if (lease.debuggerReady) return lease.debuggerReady;
+  const target = { tabId: lease.tabId };
+  const ready = chrome.debugger.attach(target, '1.3').then(async () => {
+    // A small, discarded screencast prevents a background compositor stall.
+    // Only verified Page.captureScreenshot frames can leave the worker.
+    if (lease.agentTab && leaseIsLive(lease) && lease.debuggerReady === ready) {
+      await tabDeadline(chrome.debugger.sendCommand(target, 'Page.startScreencast', {
+        format: 'jpeg', maxWidth: 10, maxHeight: 10, everyNthFrame: 10,
+      }), 500).catch(() => {});
+    }
+    return target;
+  });
+  lease.debuggerReady = ready;
+  return ready;
+}
+
+// The script runs in the top-level isolated world. Presence of sensitive
+// content blocks observation, without returning any field value to the worker.
+function inspectPage(expectedURL, policy, text = false) {
+  if (location.href !== expectedURL) return;
+  const pattern = new RegExp(policy.label, 'i');
+  const candidates = policy.markers + ',input,textarea,[contenteditable],[role="textbox"]';
+  const pending = [document];
+  while (pending.length) {
+    const node = pending.pop();
+    for (const field of node.querySelectorAll(candidates)) {
+      if (!field.getClientRects().length) continue;
+      if (field.matches(policy.markers)) return { private: true };
+      if (field !== node.activeElement && !field.value && !field.isContentEditable) continue;
+      const masked = getComputedStyle(field).webkitTextSecurity;
+      if (field.matches(policy.selectors) || (masked && masked !== 'none') ||
+          policy.attributes.some(attr => pattern.test(field.getAttribute(attr) || '')) ||
+          Array.from(field.labels || []).some(label => pattern.test(label.textContent)) ||
+          field.getAttribute('aria-labelledby')?.split(/\s+/).some(id => pattern.test(node.getElementById(id)?.textContent || ''))) return { private: true };
+    }
+    for (const element of node.querySelectorAll('*')) {
+      if (element.shadowRoot) pending.push(element.shadowRoot);
+    }
+  }
+  if (text) {
+    // Form and editable text are never needed to identify page structure.
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const parts = [];
+    let length = 0;
+    while (walker.nextNode() && length < 20000) {
+      const parent = walker.currentNode.parentElement;
+      if (!parent || parent.isContentEditable || parent.closest('script,style,noscript,textarea,select,input,[hidden],[aria-hidden=true]')) continue;
+      const part = walker.currentNode.textContent.trim();
+      if (!part || !parent.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true })) continue;
+      parts.push(part.slice(0, 20000 - length));
+      length += part.length + 1;
+    }
+    return { title: document.title, url: location.href, text: parts.join(' ') };
+  }
+  return { origin: location.origin, pageWidth: innerWidth, pageHeight: innerHeight };
+}
+
+async function captureFrame(lease, target) {
+  const ready = lease.debuggerReady;
+  const { data } = await chrome.debugger.sendCommand(target, 'Page.captureScreenshot', {
+    format: 'jpeg', quality: 85, captureBeyondViewport: false,
+  });
+  if (!leaseIsLive(lease) || ready !== lease.debuggerReady || !data) return;
+  const bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(data) : Uint8Array.from(atob(data), c => c.charCodeAt(0));
+  const frame = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+  try {
+    const scale = Math.min(1, 1280 / Math.max(frame.width, frame.height));
+    const width = Math.round(frame.width * scale);
+    const height = Math.round(frame.height * scale);
+    if (width < 1 || height < 1) return;
+    let encoded = data;
+    if (scale < 1 || data.length > 1398100) {
+      const canvas = new OffscreenCanvas(width, height);
+      canvas.getContext('2d').drawImage(frame, 0, 0, width, height);
+      const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.72 });
+      const jpeg = new Uint8Array(await blob.arrayBuffer());
+      let binary = '';
+      for (let i = 0; i < jpeg.length; i += 32768) binary += String.fromCharCode(...jpeg.subarray(i, i + 32768));
+      encoded = btoa(binary);
+    }
+    if (encoded.length > 1398100) return;
+    return { data: encoded, width, height, media_type: 'image/jpeg', captured_at: new Date().toISOString() };
+  } finally {
+    frame.close();
+  }
+}
+
+async function observe(requestId, lease = active) {
+  if (!leaseIsLive(lease)) return revokeLease(lease);
+  if (!lease.profile.view) return send({ type: 'denied', request_id: requestId, reason: 'view_disabled' });
+  const tab = await commandTab(lease, requestId);
+  if (!tab) return;
+  const epoch = lease.epoch;
+  const [proof] = await tabDeadline(chrome.scripting.executeScript({
+    target: { tabId: lease.tabId }, args: [tab.url, fieldPolicy, true], func: inspectPage,
+  }));
+  if (!leaseIsLive(lease)) return;
+  if (proof?.result?.private) return send({ type: 'denied', request_id: requestId, reason: 'private_content' });
+  if (epoch !== lease.epoch || proof?.result?.url !== tab.url) return send({ type: 'error', request_id: requestId, error: 'page_changed' });
+  send({ type: 'observed', request_id: requestId, selected_tab: proof.result });
+}
+
+// Verify both ends of the capture. Same-URL document replacements and viewport
+// resizes also invalidate the frame. A missed read may be retried once.
+async function preview(requestId, lease, retry = true) {
+  if (!lease.profile.view) return send({ type: 'denied', request_id: requestId, reason: 'view_disabled' });
+  const tab = await commandTab(lease, requestId);
+  if (!tab) return;
+  const epoch = lease.epoch;
+  const socket = lease.socket;
+  const same = () => leaseIsLive(lease) && lease.socket === socket && socket?.readyState === WebSocket.OPEN;
+  const changed = () => {
+    lease.previewFrame = null;
+    send({ type: 'error', request_id: requestId, error: 'page_changed' });
+  };
+  const verify = async documentId => {
+    const [proof] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, ...(documentId && { documentIds: [documentId] }) },
+      func: inspectPage, args: [tab.url, fieldPolicy],
+    });
+    return proof;
+  };
+  async function capture() {
+    const target = await attachDebugger(lease);
+    if (!target || !same() || epoch !== lease.epoch) return;
+    const proof = await verify();
+    if (!same() || epoch !== lease.epoch || !proof?.documentId) return;
+    const { pageWidth, pageHeight, origin, private: hidden } = proof.result || {};
+    if (hidden) return { hidden };
+    if (origin !== new URL(tab.url).origin || !(pageWidth > 0 && pageHeight > 0)) return;
+    const screenshot = await captureFrame(lease, target);
+    if (!same() || epoch !== lease.epoch) return;
+    if (!screenshot?.data) throw new Error('Capture unavailable.');
+    const current = await verify(proof.documentId);
+    if (current?.result?.private) return { hidden: true };
+    if (current?.documentId !== proof.documentId || current.result?.origin !== origin ||
+        current.result?.pageWidth !== pageWidth || current.result?.pageHeight !== pageHeight) return;
+    return { screenshot, frame: { documentId: proof.documentId, pageWidth, pageHeight, url: tab.url, width: screenshot.width, height: screenshot.height } };
+  }
+  try {
+    const result = await tabDeadline(capture(), 1500);
+    if (!same()) return;
+    const after = await sharedTab(lease);
+    if (!after) return revokeLease(lease);
+    if (!same()) return;
+    if (!result || after.url !== tab.url || epoch !== lease.epoch) return changed();
+    if (result.hidden) {
+      lease.previewFrame = null;
+      return send({ type: 'denied', request_id: requestId, reason: 'private_content' });
+    }
+    const { screenshot, frame } = result;
+    lease.previewFrame = frame;
+    send({ type: 'previewed', request_id: requestId, selected_tab: {
+      url: tab.url, screenshot, preview_source: [frame.documentId, frame.pageWidth, frame.pageHeight].join('/'),
+    } });
+  } catch (error) {
+    if (!same()) return;
+    lease.previewFrame = null;
+    if (epoch !== lease.epoch) return changed();
+    const timeout = error instanceof TabDeadlineError;
+    if (timeout) stopPreview(lease);
+    if (retry && (timeout || await lease.debuggerReady?.catch(() => null))) return preview(requestId, lease, false);
+    stopPreview(lease);
+    send({ type: 'error', request_id: requestId, error: timeout ? 'preview_timeout' : 'preview_unavailable' });
+  }
+}
+
+// A view-only share can inspect labels without debugger attachment. Bind all
+// probes to the same top-level document, URL, live socket and permission epoch.
+async function observeControls(requestId, lease) {
+  lease.controls = null;
+  const epoch = lease.epoch;
+  const socket = lease.socket;
+  const live = () => leaseIsLive(lease) && lease.socket === socket && socket?.readyState === WebSocket.OPEN;
+  const deny = reason => live() && send({ type: 'denied', request_id: requestId, reason });
+  if (!lease.profile.view) return deny('view_disabled');
+  const tab = await commandTab(lease, requestId);
+  if (!tab) return;
+  if (!live() || epoch !== lease.epoch) return deny('page_changed');
+  const target = { tabId: tab.id };
+  const inspect = async (func, args) => {
+    const [proof] = await tabDeadline(chrome.scripting.executeScript({ target, func, args }), 1500);
+    if (!live() || epoch !== lease.epoch || !proof?.documentId || proof.frameId !== 0 ||
+        (target.documentIds && proof.documentId !== target.documentIds[0])) return;
+    target.documentIds = [proof.documentId];
+    return proof.result;
+  };
+  try {
+    const before = await inspect(inspectPage, [tab.url, fieldPolicy]);
+    if (!before || before.private) return deny(before ? 'private_content' : 'page_changed');
+    const controls = await inspect(inspectInput, [{ type: 'accessibility_tree', url: tab.url, policy: fieldPolicy }]);
+    if (!controls) return deny('controls_unavailable');
+    const after = await inspect(inspectPage, [tab.url, fieldPolicy]);
+    if (!after || after.private || after.origin !== before.origin) return deny('private_content');
+    const current = await sharedTab(lease);
+    if (!live() || !current || current.url !== tab.url || epoch !== lease.epoch) return deny('page_changed');
+    lease.controls = {
+      documentId: target.documentIds[0], epoch, url: tab.url,
+      expires: Math.min(lease.expiresAt, Date.now() + 60000),
+      refs: new Set(controls.nodes.map(item => item.ref).filter(Boolean)),
+    };
+    send({ type: 'accessibility_tree', request_id: requestId, url: tab.url, controls });
+  } catch {
+    deny('controls_unavailable');
+  }
+}

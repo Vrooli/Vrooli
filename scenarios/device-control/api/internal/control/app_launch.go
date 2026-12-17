@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	executiondomain "device-control/internal/execution"
-	"device-control/strategy"
+	executiondomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/execution"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // LaunchAppRequest opens one application by common name ("netflix") or by an
@@ -109,9 +109,8 @@ func (s *Service) LaunchApp(ctx context.Context, request LaunchAppRequest) (resu
 		return result, err
 	}
 	defer func() {
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		if _, releaseErr := s.ReleaseContext(cleanupCtx, lease.ID); releaseErr != nil && err == nil {
+
+		if _, releaseErr := s.ReleaseContext(ctx, lease.ID); releaseErr != nil && err == nil {
 			err = fmt.Errorf("app launch finished but lease release failed: %w", releaseErr)
 		}
 	}()

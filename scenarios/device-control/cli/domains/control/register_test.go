@@ -237,6 +237,24 @@ func TestReadPairingPINReadsOneLineWithoutWaitingForEOF(t *testing.T) {
 	}
 }
 
+func TestPairingCodeCannotBeProvidedInProcessArguments(t *testing.T) {
+	for _, command := range Group(nil).Subcommands {
+		if command.Name != "pair" {
+			continue
+		}
+		if len(command.Args.Flags) != 1 || command.Args.Flags[0].Name != "pin-stdin" || !command.Args.Flags[0].Bool {
+			t.Fatal("pairing must read the code after the prompt opens")
+		}
+		for _, input := range []string{"12", "nothex", "12345678"} {
+			if code, err := readPairingPIN(strings.NewReader(input), io.Discard); err == nil || code != "" || strings.Contains(err.Error(), input) {
+				t.Fatal("invalid pairing input must fail without returning the code")
+			}
+		}
+		return
+	}
+	t.Fatal("missing pair command")
+}
+
 func TestPairInteractiveStartsHandshakeBeforeReadingPIN(t *testing.T) {
 	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -400,7 +418,7 @@ func TestInspectSystemCommandCarriesLeaseActorAndTransport(t *testing.T) {
 		t.Fatal(err)
 	}
 	if received.DeviceId != "phone-1" || received.LeaseToken != "lease-token" || received.Actor != "operator" || received.Transport != "wireless" {
-		t.Fatalf("inspection request lost lease scope: %+v", received)
+		t.Fatalf("inspection request lost lease scope: %+v", &received)
 	}
 	if !strings.Contains(out.String(), "installed_packages") {
 		t.Fatalf("inventory output = %q, want parsed inventory fields", out.String())
@@ -537,5 +555,85 @@ func TestFlowRetainSendsExplicitExpiryAndShowsDeadline(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "2099-01-01T00:00:00Z") {
 		t.Fatalf("deadline missing from output: %s", out.String())
+	}
+}
+
+func TestPairInteractiveCancelsWhenInputEnds(t *testing.T) {
+	var cancelled atomic.Bool
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/devices/tv-1/pair/start":
+			_, _ = w.Write([]byte(`{"pairing_id":"attempt-1"}`))
+		case "/api/v1/devices/tv-1/pair/cancel":
+			var req map[string]string
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req) != 1 || req["pairing_id"] != "attempt-1" {
+				t.Errorf("wrong cancellation body")
+				return
+			}
+			cancelled.Store(true)
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected request to %s", r.URL.Path)
+		}
+	}))
+	app, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd, err := cliapp.NewTestRunContextFromArgs(cliapp.ArgSchema{}, nil, app, io.Discard, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = pairInteractive(cmd, app, "tv-1", strings.NewReader(""), io.Discard); err == nil || !cancelled.Load() {
+		t.Fatalf("EOF did not cancel pairing, err=%v", err)
+	}
+}
+
+func TestDeviceDiscoveryRequiresAnExplicitScopedPost(t *testing.T) {
+	for _, tc := range []struct {
+		scope, deviceID string
+		args            []string
+	}{
+		{"nearby", "", nil}, {"android", "", []string{"--scope", "android"}}, {"google-tv", "google-cast:chosen", []string{"--scope", "google-tv", "--device-id", "google-cast:chosen"}},
+	} {
+		t.Run(tc.scope, func(t *testing.T) {
+			var seen atomic.Int32
+			server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodPost || r.URL.Path != "/api/v1/devices/discover" || r.URL.RawQuery != "" {
+					t.Errorf("request = %s %s", r.Method, r.URL)
+				}
+				var request struct {
+					Scope    string   `json:"scope"`
+					DeviceID string   `json:"device_id"`
+					Timeout  int      `json:"timeout_seconds"`
+					Services []string `json:"services"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.Scope != tc.scope || request.DeviceID != tc.deviceID || request.Timeout != 10 || len(request.Services) != 0 {
+					t.Errorf("unexpected scope request %#v (%v)", request, err)
+				}
+				seen.Add(1)
+				_, _ = io.WriteString(w, `{"services":[]}`)
+			}))
+			core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, cmd := range Group(core).Subcommands {
+				if cmd.Name != "discover" {
+					continue
+				}
+				var stdout bytes.Buffer
+				ctx, err := cliapp.NewTestRunContextFromArgs(cmd.Args, append(tc.args, "--json"), core, &stdout, &stdout)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err = cmd.RunCtx(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if seen.Load() != 1 {
+				t.Fatalf("requested %d scans", seen.Load())
+			}
+		})
 	}
 }

@@ -3,7 +3,7 @@ package control
 import (
 	"context"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // DiscoverPhysicalDeviceTargets uses the Device Control inventory, which
@@ -14,8 +14,8 @@ func (s *Service) DiscoverPhysicalDeviceTargets(ctx context.Context, owner strin
 	if _, canEnumerate := adapter.(strategy.Enumerator); !canEnumerate {
 		return nil, ErrDeviceTargetUnavailable
 	}
-	inventory, err := s.refreshDevices(ctx)
-	targets := s.listDeviceTargets(owner, true)
+	inventory, err := s.DiscoverDevices(ctx, "android", "")
+	targets := s.listDeviceTargets(ctx, owner, true)
 	if err != nil {
 		return targets, ErrDeviceTargetUnavailable
 	}
@@ -44,7 +44,7 @@ func (s *Service) ReconnectDeviceTarget(ctx context.Context, id, owner string) (
 		return DeviceTarget{}, err
 	}
 	if target.Availability != "ready" {
-		if _, err := s.refreshDevices(ctx); err != nil {
+		if _, err := s.ReconnectDevice(ctx, id); err != nil {
 			return DeviceTarget{}, ErrDeviceTargetUnavailable
 		}
 		target, err = s.GetDeviceTarget(ctx, id, owner)
@@ -68,14 +68,8 @@ func (s *Service) ReconnectPhysicalDeviceTarget(ctx context.Context, id, owner s
 	if err != nil || target.Availability == "ready" {
 		return target, err
 	}
-	if s.hasTransportStrategy(id) {
-		if _, err := s.ReconnectWireless(ctx, id); err != nil {
-			return DeviceTarget{}, ErrDeviceTargetUnavailable
-		}
-	} else {
-		if _, err := s.refreshDevices(ctx); err != nil {
-			return DeviceTarget{}, ErrDeviceTargetUnavailable
-		}
+	if _, err := s.ReconnectDevice(ctx, id); err != nil {
+		return DeviceTarget{}, ErrDeviceTargetUnavailable
 	}
 	if ctx.Err() != nil {
 		return DeviceTarget{}, ErrDeviceTargetUnavailable

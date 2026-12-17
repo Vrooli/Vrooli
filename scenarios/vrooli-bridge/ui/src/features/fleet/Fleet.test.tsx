@@ -142,15 +142,14 @@ describe("[REQ:BRG-P1-005] Fleet dashboard", () => {
     listNodes.mockResolvedValue({ nodes: [makeNode({ id: "n1", name: "win-box" })] });
     listQueue.mockResolvedValue({ nodes: [] });
     revokeNode.mockResolvedValue({});
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderFleet();
 
     await screen.findByTestId(selectors.fleet.row({ id: "n1" }));
     await user.click(screen.getByTestId(selectors.fleet.revoke({ id: "n1" })));
+    expect(revokeNode).not.toHaveBeenCalled();
+    await user.click(await screen.findByTestId("overlays.alert-dialog.confirm"));
 
-    expect(confirmSpy).toHaveBeenCalled();
     await waitFor(() => expect(revokeNode).toHaveBeenCalledWith({ id: "n1" }));
-    confirmSpy.mockRestore();
   });
 
   describe("pairing flow", () => {

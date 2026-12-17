@@ -166,21 +166,12 @@ func (r *ConnectReporter) ReportJourney(ctx context.Context, input smoketest.Evi
 	if strings.TrimSpace(input.ProfileID) == "" || strings.TrimSpace(input.GitCommit) == "" {
 		return fmt.Errorf("profile ID and git commit are required for evidence reporting")
 	}
-	refs := make([]*commonv1.EvidenceRef, 0, 2)
-	var hasJourney, hasRecording bool
-	for _, item := range input.Captures {
-		switch item.Type {
-		case captures.CaptureJourney:
-			hasJourney = true
-			refs = append(refs, CaptureToEvidenceRef(item))
-		case captures.CaptureRecording:
-			hasRecording = true
-			refs = append(refs, CaptureToEvidenceRef(item))
-		}
+	if strings.TrimSpace(input.RunID) == "" || len(input.Captures) != 2 || len(capturesForRun(input.Captures, input.RunID)) != 2 ||
+		input.Captures[0].Type == input.Captures[1].Type || input.Captures[0].ID == input.Captures[1].ID {
+		return fmt.Errorf("exactly one journey and recording from this run are required")
 	}
-	if !hasJourney || !hasRecording {
-		return fmt.Errorf("journey and recording references are both required")
-	}
+	refs := []*commonv1.EvidenceRef{CaptureToEvidenceRef(input.Captures[0]), CaptureToEvidenceRef(input.Captures[1])}
+
 	verdict := &commonv1.TargetVerdict{
 		Target:        TargetToEvidenceTarget(input.Target, input.Platform),
 		Disposition:   disposition(input.Disposition),

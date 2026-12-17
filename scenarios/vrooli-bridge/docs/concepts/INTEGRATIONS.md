@@ -85,7 +85,7 @@ reuse the typed Device Control contract later.
 
 | Service | Status | Reason | Contract |
 |---|---|---|---|
-| None | not-applicable | Bridge talks only to Vrooli installs the owner controls; OS service managers (systemd/launchd/Windows Service) are platform facilities, not third-party services, and mDNS (P1) is a LAN protocol, not an external API. | Add only if a hosted cloud-runner provider is integrated (P2). |
+| None | not-applicable | Bridge talks only to Vrooli installs the owner controls; OS service managers (systemd/launchd/Windows Task Scheduler) are platform facilities, not third-party services, and mDNS (P1) is a LAN protocol, not an external API. | Add only if a hosted cloud-runner provider is integrated (P2). |
 
 ## Failure Modes
 

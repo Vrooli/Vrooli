@@ -190,6 +190,7 @@ Target readiness checks and host fixes
 |---|---|---|---|---|
 | `preflight run` | read | true | local | Run preflight checks for a manifest. Human report by default, --json for the raw body. Exits non-zero on a failing check; warnings print and never fail. |
 | `preflight requirements` | read | true | local | Print the canonical VPS requirement policy |
+| `preflight capacity` | read | false | local | Review one bounded rental for an offer in a verified desktop session. No provisioning or deployment. A blocked review exits non-zero. |
 | `preflight fix-firewall` | destructive | true | local | Open the required inbound ports on the target (--deployment <id> \| <id> \| --scenario <id> --environment <env> \| --scenario <id> --domain <domain> \| --scenario <id> --host <host>) |
 | `preflight fix-processes` | destructive | true | local | Stop stale scenario processes on the target (--deployment <id> \| <id> \| --scenario <id> --environment <env> \| --scenario <id> --domain <domain> \| --scenario <id> --host <host>) |
 
@@ -198,6 +199,7 @@ Examples:
 ```bash
 scenario-to-cloud preflight run "<manifest>" [--json]
 scenario-to-cloud preflight requirements [--json]
+scenario-to-cloud preflight capacity "<offer_id>" "<instance_id>" [--json]
 scenario-to-cloud preflight fix-firewall [deployment_id] [--deployment "<value>"] [--scenario "<value>"] [--environment "<value>"] [--domain "<value>"] [--host "<value>"] [--user "<value>"] [--key-path "<value>"] [--ssh-port "<value>"] [--json]
 scenario-to-cloud preflight fix-processes [deployment_id] [--deployment "<value>"] [--scenario "<value>"] [--environment "<value>"] [--domain "<value>"] [--host "<value>"] [--user "<value>"] [--key-path "<value>"] [--ssh-port "<value>"] [--workdir "<value>"] [--json]
 ```

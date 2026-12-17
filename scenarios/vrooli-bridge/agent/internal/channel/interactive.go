@@ -3,16 +3,15 @@ package channel
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net"
 	"net/http"
 	"os"
 	"runtime"
-	"strconv"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/platform-go/desktopowner"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
@@ -30,11 +29,6 @@ var (
 )
 
 const maxInteractiveSignalBytes = 256 * 1024
-
-const (
-	desktopCompanionPortEnv     = "DEVICE_CONTROL_COMPANION_PORT"
-	defaultDesktopCompanionPort = 16465
-)
 
 // InteractiveSignalAdapter is the node-local companion boundary. The agent
 // authenticates and bounds the Bridge grant, then delegates SDP/ICE to Device
@@ -73,53 +67,42 @@ func (r presenceInteractiveReporter) ReportInteractiveSignalResponse(ctx context
 	return err
 }
 
-// localDeviceControlInteractiveAdapter is the node-local hop. The Bridge
-// agent resolves the local Device Control API through the same scenario-port
-// ladder used by other node-local scenario requests; no node URL or bearer
-// credential crosses the owner-facing Bridge API.
+// The lifecycle probe, typed actions, signals and revocation all use the
+// same private endpoint. Never fall back to scenario discovery or a TCP port.
 type localDeviceControlInteractiveAdapter struct {
-	httpClient  *http.Client
-	resolvePort func(context.Context, string) (int, error)
-	ownerSocket bool
+	base       string
+	httpClient *http.Client
 }
 
-func resolveDesktopCompanionPort(context.Context, string) (int, error) {
-	value := strings.TrimSpace(os.Getenv(desktopCompanionPortEnv))
-	if value == "" {
-		return defaultDesktopCompanionPort, nil
+func desktopCompanion(platform string) localDeviceControlInteractiveAdapter {
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	switch platform {
+	case "darwin":
+		client.Transport = localhttp.NewTransport(desktopowner.Service, false)
+		return localDeviceControlInteractiveAdapter{base: localhttp.BaseURL, httpClient: client}
+	case "linux":
+		client.Transport = &http.Transport{
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, "unix", desktopowner.SocketPath(os.Getuid()))
+			},
+			IdleConnTimeout: 30 * time.Second,
+		}
+		return localDeviceControlInteractiveAdapter{base: "http://desktop-owner", httpClient: client}
+	default:
+		return localDeviceControlInteractiveAdapter{}
 	}
-	port, err := strconv.Atoi(value)
-	if err != nil || port < 1 || port > 65535 {
-		return 0, fmt.Errorf("invalid %s %q", desktopCompanionPortEnv, value)
-	}
-	return port, nil
 }
 
-// endpoint keeps all desktop RPCs on the same node-local owner transport.
-func (a localDeviceControlInteractiveAdapter) endpoint(ctx context.Context) (string, *http.Client, error) {
-	if a.ownerSocket && runtime.GOOS == "linux" {
-		return "http://desktop-owner", desktopOwnerClient, nil
+func (a localDeviceControlInteractiveAdapter) endpoint(context.Context) (string, *http.Client, error) {
+	if a.base == "" || a.httpClient == nil {
+		return "", nil, errors.New("desktop companion is unavailable")
 	}
-	if a.resolvePort == nil {
-		return "", nil, errors.New("local Device Control port resolver is unavailable")
-	}
-	port, err := a.resolvePort(ctx, "device-control-companion")
-	if err != nil {
-		return "", nil, err
-	}
-	return fmt.Sprintf("http://127.0.0.1:%d", port), a.httpClient, nil
+	return a.base, a.httpClient, nil
 }
 
 func desktopOwnerOptedIn() bool {
-	return runtime.GOOS == "linux" && os.Getenv(desktopowner.OptInEnvironment) == "1"
+	return (runtime.GOOS == "linux" || runtime.GOOS == "darwin") && os.Getenv(desktopowner.OptInEnvironment) == "1"
 }
-
-var desktopOwnerClient = &http.Client{Transport: &http.Transport{
-	DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "unix", desktopowner.SocketPath(os.Getuid()))
-	},
-	IdleConnTimeout: 30 * time.Second,
-}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 func (a localDeviceControlInteractiveAdapter) HandleInteractiveSignal(ctx context.Context, signal *channelv1.InteractiveSignal) (*channelv1.InteractiveSignalResponse, error) {
 	if signal == nil || strings.TrimSpace(signal.GetSessionId()) == "" || strings.TrimSpace(signal.GetLeaseId()) == "" {

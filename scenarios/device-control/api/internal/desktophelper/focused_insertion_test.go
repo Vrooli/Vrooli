@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/native/atspi"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/atspi"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"

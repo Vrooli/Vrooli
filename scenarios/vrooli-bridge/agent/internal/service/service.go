@@ -1,6 +1,6 @@
 // Package service installs the node-agent as the platform-native background
-// service (OT-P0-007): systemd on Linux, launchd on macOS, the Windows Service
-// Control Manager on Windows. A single codebase renders all three unit shapes
+// service (OT-P0-007): systemd on Linux, launchd on macOS, and a Task Scheduler
+// S4U task on Windows. A single codebase renders all three unit shapes
 // from one typed Definition — there are no Linux-only assumptions and no
 // hardcoded POSIX paths; every path comes from the Definition the caller
 // resolves via package platform. The unit renderers are pure functions so the
@@ -30,7 +30,7 @@ import (
 // install. The renderers below project it onto each OS's native unit format.
 type Definition struct {
 	// Name is the service identifier (systemd unit name, launchd label suffix,
-	// Windows service name). Required; must be a safe identifier.
+	// Windows task name). Required; must be a safe identifier.
 	Name string
 
 	// Description is the human-readable service description.
@@ -177,25 +177,6 @@ func (d Definition) principalHome() string {
 	return ""
 }
 
-// execLine renders the ExecPath + Args as a single space-joined command line,
-// quoting any token that contains whitespace. It feeds the Windows SCM
-// binPath, which takes one string.
-func (d Definition) execLine() string {
-	parts := make([]string, 0, len(d.Args)+1)
-	parts = append(parts, quoteIfNeeded(d.ExecPath))
-	for _, a := range d.Args {
-		parts = append(parts, quoteIfNeeded(a))
-	}
-	return strings.Join(parts, " ")
-}
-
-func quoteIfNeeded(s string) string {
-	if strings.ContainsAny(s, " \t") {
-		return `"` + s + `"`
-	}
-	return s
-}
-
 // SystemdUnit renders the [Unit]/[Service]/[Install] file for Linux through
 // the shared renderer: restart on failure, User= only under the system
 // manager, WantedBy=default.target for a user unit so it starts at boot.
@@ -223,29 +204,19 @@ func LaunchdLabel(name string) string {
 	return "com.vrooli.bridge." + name
 }
 
-// WindowsServiceCreateArgs renders the `sc.exe create` argv that registers the
-// service with the Windows Service Control Manager. It is returned as a typed
-// argv (never a shell string); binPath carries the quoted ExecPath + Args, and
-// obj= carries Definition.User when set. The SCM has no unit document, so this
-// is the one Windows path that derives its arguments from the definition
-// instead of rendering a file.
-func WindowsServiceCreateArgs(d Definition) ([]string, error) {
-	if err := d.validate(); err != nil {
-		return nil, err
+// WindowsTask renders the shared Task Scheduler XML for the Definition. It is
+// the inspectable artifact behind `windowsManager.Render`; the installer writes
+// this exact content and validates it before registration.
+func WindowsTask(d Definition) (string, error) {
+	artifact, err := d.Artifact("windows")
+	if err != nil {
+		return "", err
 	}
-	if strings.TrimSpace(d.User) == "" {
-		return nil, fmt.Errorf("windows service user is required")
+	content := artifact.Primary().Content
+	if strings.TrimSpace(content) == "" {
+		return "", fmt.Errorf("windows task renderer produced no document")
 	}
-	args := []string{
-		"create", d.Name,
-		"binPath=", d.execLine(),
-		"start=", "auto",
-		"DisplayName=", fallback(d.Description, d.Name),
-	}
-	if d.User != "" {
-		args = append(args, "obj=", d.User)
-	}
-	return args, nil
+	return content, nil
 }
 
 func fallback(primary, secondary string) string {
@@ -257,22 +228,23 @@ func fallback(primary, secondary string) string {
 
 // Manager installs/uninstalls/queries the node-agent service for the host OS.
 // NewManager returns the OS-appropriate implementation; the concrete managers
-// (in service_install.go) shell to the native tool (systemctl/launchctl/sc) and
-// use the pure renderers above for their unit content.
+// (in service_install.go) drive the native supervisor (systemctl, launchctl, or
+// the shared platform-go Task Scheduler path) and use the pure renderers above
+// for their unit content.
 //
 // Install/Status/Uninstall are the real capability the bootstrap installer
 // drives (OT-P0-007). They are idempotent by construction: Install rewrites the
 // unit and converges the service state (reload → enable → restart) so re-running
 // it is a no-op-shaped convergence, never an error; Uninstall tolerates an
-// already-absent unit; Status is read-only. Windows drives the Service Control
-// Manager through `sc.exe` with the same typed Definition and command seam.
+// already-absent unit; Status is read-only. Windows installs a passwordless
+// Task Scheduler S4U task through platform-go rather than SCM accounts.
 type Manager interface {
 	// Kind reports which native service mechanism this manager drives.
 	Kind() platform.ServiceManagerKind
 
-	// Render returns the native unit content (systemd unit / launchd plist) or,
-	// for Windows, the joined `sc.exe` argv — so the install artifact is
-	// inspectable before anything touches the host.
+	// Render returns the native unit content (systemd unit / launchd plist /
+	// Windows Task Scheduler XML) so the install artifact is inspectable before
+	// anything touches the host.
 	Render(d Definition) (string, error)
 
 	// Install writes the rendered unit to the OS's unit location, then enables +
@@ -293,11 +265,12 @@ type Manager interface {
 // InstallResult reports where the unit landed and the converged service state
 // after Install.
 type InstallResult struct {
-	Kind     platform.ServiceManagerKind `json:"kind"`
-	UnitName string                      `json:"unit_name"` // systemd unit name / launchd label
-	UnitPath string                      `json:"unit_path"` // absolute path of the written unit file
-	Enabled  bool                        `json:"enabled"`   // set to auto-start
-	Running  bool                        `json:"running"`   // started
+	Kind       platform.ServiceManagerKind `json:"kind"`
+	UnitName   string                      `json:"unit_name"`  // systemd unit name / launchd label
+	UnitPath   string                      `json:"unit_path"`  // absolute path of the written unit file
+	Configured bool                        `json:"configured"` // native definition matches the requested service
+	Enabled    bool                        `json:"enabled"`    // set to auto-start
+	Running    bool                        `json:"running"`    // started
 }
 
 // StatusResult is the read-only view of an installed service.

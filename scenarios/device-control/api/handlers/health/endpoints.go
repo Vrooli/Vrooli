@@ -1,6 +1,6 @@
 package health
 
-import "device-control/internal/module"
+import "github.com/vrooli/vrooli/scenarios/device-control/api/internal/module"
 
 // Endpoints is the machine-readable description of every route this
 // module mounts. The codegen at api/cmd/gen-endpoints reads this slice

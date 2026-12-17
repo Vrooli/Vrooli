@@ -30,11 +30,11 @@ func TestDeviceControlInventoryUsesActionableProfileAndPreservesIdentity(t *test
 			{StrategyId: "android-adb", Name: "wireless", Health: "available"},
 			{StrategyId: "android-adb", Name: "usb", Health: "available"},
 		},
-	}}})
+	}, {Id: "ios-simulator-1", Kind: "emulator", StrategyId: "ios-simctl", Status: "available"}}})
 	server := httptest.NewServer(handler)
 	defer server.Close()
 
-	observations, err := (DeviceControlInventory{Resolve: func(context.Context) (string, error) { return server.URL, nil }, Client: server.Client()}).List(context.Background())
+	observations, err := (DeviceControlInventory{BaseURL: server.URL, Client: server.Client()}).List(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

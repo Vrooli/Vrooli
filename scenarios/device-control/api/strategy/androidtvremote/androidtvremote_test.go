@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"github.com/stretchr/testify/require"
 )
@@ -146,11 +146,6 @@ func TestControllerStateReleasesAfterTransportDisconnectAndOnClose(t *testing.T)
 	require.Equal(t, []string{"DPAD_LEFT:START_LONG", "DPAD_LEFT:END_LONG", "DPAD_RIGHT:START_LONG", "DPAD_RIGHT:END_LONG"}, client.directions)
 }
 
-type fakePairingClient struct {
-	serial string
-	pin    string
-}
-
 type fakePairingSession struct {
 	pin    string
 	closed bool
@@ -168,18 +163,9 @@ func (f *fakePairingSession) Close() error {
 
 type fakeInteractivePairingClient struct{ session *fakePairingSession }
 
-func (f *fakeInteractivePairingClient) Pair(context.Context, Device, string) ([]byte, error) {
-	return nil, nil
-}
-
 func (f *fakeInteractivePairingClient) Begin(context.Context, Device) (PairingSession, error) {
 	f.session = &fakePairingSession{}
 	return f.session, nil
-}
-
-func (f *fakePairingClient) Pair(_ context.Context, device Device, pin string) ([]byte, error) {
-	f.serial, f.pin = device.Serial, pin
-	return []byte("fixture-certificate"), nil
 }
 
 type fakeCertificateStore struct {
@@ -196,6 +182,10 @@ func (f fixtureDiscovery) DiscoverMDNS(context.Context) ([]Device, error) {
 func (f *fakeCertificateStore) SavePairingCertificate(_ context.Context, serial string, certificate []byte) error {
 	f.serial, f.certificate = serial, append([]byte(nil), certificate...)
 	return nil
+}
+
+func (f *fakeCertificateStore) HasPairingCertificate(_ context.Context, serial string) bool {
+	return serial == f.serial && len(f.certificate) != 0
 }
 
 func (f *fakeCertificateStore) LoadPairingCertificate(_ context.Context, serial string) ([]byte, error) {
@@ -251,19 +241,6 @@ func TestAndroidTVRemoteReadsPhysicalVolumeStateWhenClientProvidesIt(t *testing.
 	require.Equal(t, false, state.Properties["muted"].Value)
 }
 
-func TestPairPerformsProtocolExchangeAndPersistsCertificate(t *testing.T) {
-	pairing := &fakePairingClient{}
-	store := &fakeCertificateStore{}
-	s := New(WithDevices(Device{Serial: "tv-serial", Endpoint: "tv.local:6466"}), WithPairingClient(pairing), WithPairingStore(store))
-	result, err := s.ForDevice("tv-serial").(strategy.Pairer).Pair(context.Background(), strategy.PairRequest{Secret: []byte("123456")})
-	require.NoError(t, err)
-	require.Equal(t, "paired", result.Outcome)
-	require.Equal(t, "tv-serial", pairing.serial)
-	require.Equal(t, "123456", pairing.pin)
-	require.Equal(t, "tv-serial", store.serial)
-	require.Equal(t, []byte("fixture-certificate"), store.certificate)
-}
-
 func TestInteractivePairingBeginsBeforePINAndCompletesSession(t *testing.T) {
 	pairing := &fakeInteractivePairingClient{}
 	store := &fakeCertificateStore{}
@@ -274,12 +251,20 @@ func TestInteractivePairingBeginsBeforePINAndCompletesSession(t *testing.T) {
 	require.NotNil(t, pairing.session)
 	require.Empty(t, pairing.session.pin, "the PIN must not be consumed during handshake startup")
 
-	result, err := scoped.CompletePairing(context.Background(), session, []byte("123456"))
+	code := []byte("123456")
+	result, err := session.Complete(t.Context(), code)
 	require.NoError(t, err)
 	require.Equal(t, "paired", result.Outcome)
 	require.Equal(t, "123456", pairing.session.pin)
 	require.True(t, pairing.session.closed)
 	require.Equal(t, "tv-serial", store.serial)
+	require.Equal(t, []byte("fixture-certificate"), store.certificate)
+	require.Equal(t, make([]byte, 6), code)
+	retry := []byte("987654")
+	_, err = session.Complete(t.Context(), retry)
+	require.ErrorContains(t, err, "no longer active")
+	require.Equal(t, make([]byte, 6), retry)
+	require.Equal(t, "123456", pairing.session.pin)
 }
 
 func TestAndroidTVRemoteConformanceRequiresSecretSafePairer(t *testing.T) {

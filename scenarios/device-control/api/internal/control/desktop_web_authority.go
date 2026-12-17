@@ -5,9 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"device-control/internal/sessions"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/owneridentity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 )
 
 type desktopWebIdentityKey struct{}
@@ -55,6 +55,9 @@ func (a *LocalDesktopAdmission) authenticateAccount(ctx context.Context, authori
 }
 
 func (a *LocalDesktopAdmission) sessionActorAllowed(ctx context.Context, actor string, control bool) bool {
+	if turn, _ := ctx.Value(desktopAgentKey{}).(*DesktopAgentTurn); turn != nil {
+		return turn.stream.viewer.owner == a && actor == turn.actor() && (!control || turn.ctx.Err() == nil)
+	}
 	if identity, ok := ctx.Value(desktopWebIdentityKey{}).(owneridentity.Identity); ok {
 		return identity.Subject == actor && a.pinned(identity.Subject) && desktopIdentityAllows(identity, control, time.Now())
 	}

@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"device-control/internal/devicehistory"
-	"device-control/strategy"
-	"device-control/strategy/androidadb"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/devicehistory"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
 
 	"github.com/google/uuid"
 )
@@ -133,11 +133,15 @@ func (s *Service) captureDeviceTargetCheckpoint(run context.Context, job *device
 	}
 	// Recheck the exact admitted epoch independently of the transport. A
 	// newer human or agent turn must not produce pixels for this checkpoint.
-	if !s.historyTurnHeld(binding, job.epoch) || job.verify(ctx) != nil || !s.historyTurnHeld(binding, job.epoch) {
+	if !s.historyTurnHeld(ctx, binding, job.epoch) || job.verify(ctx) != nil || !s.historyTurnHeld(ctx, binding, job.epoch) {
 		return
 	}
 	record, err := s.deviceTarget(binding.TargetID)
 	if err != nil {
+		return
+	}
+	bindingAtCapture := attachmentOf(record)
+	if s.checkAttachment(ctx, binding.TargetID, bindingAtCapture) != nil {
 		return
 	}
 	adapter, _ := s.deviceTargetAdapter(record, false)
@@ -171,10 +175,10 @@ func (s *Service) captureDeviceTargetCheckpoint(run context.Context, job *device
 	if availability == devicehistory.Available {
 		entry.Width, entry.Height, image = frame.Width, frame.Height, frame.Bytes
 	}
-	if ctx.Err() != nil || !s.historyTurnHeld(binding, job.epoch) || job.verify(ctx) != nil || !s.historyTurnHeld(binding, job.epoch) {
+	if ctx.Err() != nil || !s.historyTurnHeld(ctx, binding, job.epoch) || job.verify(ctx) != nil || !s.historyTurnHeld(ctx, binding, job.epoch) {
 		return
 	}
-	if _, err := s.deviceTarget(binding.TargetID); err != nil {
+	if _, err := s.deviceTarget(binding.TargetID); err != nil || s.checkAttachment(ctx, binding.TargetID, bindingAtCapture) != nil {
 		return
 	}
 	err = devicehistory.New(s.db).AppendIfHeld(ctx, binding.Owner, binding.TargetID, job.epoch, deviceTargetAgentActorPrefix+binding.RunID.String(), entry, image)
@@ -183,10 +187,10 @@ func (s *Service) captureDeviceTargetCheckpoint(run context.Context, job *device
 	}
 }
 
-func (s *Service) historyTurnHeld(binding DeviceTargetRunBinding, epoch string) bool {
+func (s *Service) historyTurnHeld(ctx context.Context, binding DeviceTargetRunBinding, epoch string) bool {
 	s.sessionMu.Lock()
 	defer s.sessionMu.Unlock()
-	_, err := s.deviceTargetAgentLeaseLocked(binding, epoch)
+	_, err := s.deviceTargetAgentLeaseLocked(ctx, binding, epoch)
 	return err == nil
 }
 

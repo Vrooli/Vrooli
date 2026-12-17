@@ -2,44 +2,53 @@ package control
 
 import (
 	"context"
-	authdomain "device-control/internal/auth"
 	"fmt"
 	"os/exec"
 	"strings"
 
-	"device-control/strategy"
+	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func (s *Service) Onboarding(kind string) []map[string]string {
 	kind = strings.ToLower(strings.TrimSpace(kind))
-	common := []map[string]string{{"id": "host-node", "prerequisite": "A trusted bridge host node is online.", "owner": "owner", "status": "available", "next_action": "No action required."}}
-	if kind == "android" {
+	switch kind {
+	case "android":
 		sdkStatus := probeCommand("adb")
 		sdkNext := "Run `vrooli resource install android-sdk` and verify `adb version`."
-		if sdkStatus == "available" {
+		if sdkStatus == strategy.StatusAvailable {
 			sdkNext = "No action required."
 		}
-		return append(common,
-			map[string]string{"id": "android-sdk", "prerequisite": "android-sdk resource provides adb and platform-tools.", "owner": "scenario", "status": sdkStatus, "next_action": sdkNext},
-			map[string]string{"id": "usb-bus", "prerequisite": "An Android device is visible on the host USB bus.", "owner": "owner", "status": "unavailable", "next_action": "Connect a data-capable cable and set USB mode to File Transfer."},
-			map[string]string{"id": "wireless-adb", "prerequisite": "An Android device is visible through authorized wireless ADB.", "owner": "owner", "status": "unavailable", "next_action": "Enable Wireless debugging and authorize this host."},
-			map[string]string{"id": "unattended-unlock", "prerequisite": "A locked phone can be used without unlocking it by hand: an active unlock profile with a provisioned PIN (the lock screen's security settings are never changed).", "owner": "owner", "status": "unavailable", "next_action": "Once per phone: device-control auth create --device <device-id> --method pin --credential-identity device-control/<device-id>/unlock --credential-field pin, then read -rs PIN && printf %s \"$PIN\" | device-control auth provision <profile-id>."},
-			map[string]string{"id": "usb-debugging", "prerequisite": "USB debugging is enabled and the device authorizes this host.", "owner": "owner", "status": "unavailable", "next_action": "Enable Developer Options and USB debugging, then accept the RSA prompt."})
-	}
-	if kind == "google-tv" || kind == "googletv" {
-		return append(common,
-			map[string]string{"id": "lan-multicast", "prerequisite": "The control host and television share a multicast-reachable LAN segment.", "owner": "owner", "status": "available", "next_action": "No action required."},
-			map[string]string{"id": "google-tv-discovery", "prerequisite": "The television advertises Android TV Remote or Google Cast DNS-SD services.", "owner": "owner", "status": "unavailable", "next_action": "Enable network access on the television and run device discover."},
-			map[string]string{"id": "remote-pairing", "prerequisite": "The owner has opened the Android TV Remote pairing prompt and has its six-character hexadecimal code.", "owner": "owner", "status": "unavailable", "next_action": "Open the pairing prompt on the television, then run device pair with the displayed six-character hexadecimal code."},
-			map[string]string{"id": "paired-transport", "prerequisite": "The Android TV Remote certificate is stored in the credential authority and reconnects.", "owner": "scenario", "status": "unavailable", "next_action": "Complete pairing once; subsequent discovery should show the remote as paired."})
-	}
-	switch kind {
+		return []map[string]string{
+			{"id": "android-sdk", "prerequisite": "Android platform tools provide adb.", "owner": "scenario", "status": sdkStatus, "next_action": sdkNext},
+			{"id": "usb-bus", "prerequisite": "The host can see a phone on USB.", "owner": "owner", "status": strategy.StatusUnavailable, "optional": "true", "next_action": "Connect a data-capable cable and set USB mode to File Transfer."},
+			{"id": "usb-debugging", "prerequisite": "The phone authorizes this host over USB.", "owner": "owner", "status": strategy.StatusUnavailable, "next_action": "Enable USB debugging and accept the host prompt, or authorize this host with Wireless debugging."},
+			{"id": "wireless-adb", "prerequisite": "A phone authorizes this host over wireless ADB.", "owner": "owner", "status": strategy.StatusUnavailable, "optional": "true", "next_action": "Enable Wireless debugging and authorize this host."},
+			{"id": "unattended-unlock", "prerequisite": "A phone has an active unlock profile and a provisioned PIN.", "owner": "owner", "status": strategy.StatusUnavailable, "optional": "true", "next_action": "Unlock the phone by hand. For unattended access, use device-control auth create and device-control auth provision."},
+		}
+	case "google-tv", "googletv":
+		return []map[string]string{
+			{"id": "lan-multicast", "prerequisite": "The host can discover the television over multicast.", "owner": "owner", "status": strategy.StatusUnavailable, "next_action": "Connect the television and this host to the same network and allow multicast discovery."},
+			{"id": "google-tv-discovery", "prerequisite": "The television advertises Android TV Remote or Google Cast.", "owner": "owner", "status": strategy.StatusUnavailable, "next_action": "Turn on the television and run device-control device discover."},
+			{"id": "remote-pairing", "prerequisite": "Android TV Remote is paired.", "owner": "owner", "status": strategy.StatusUnavailable, "next_action": "In Devices, choose Pair TV and enter the six-character code shown on the television."},
+			{"id": "paired-transport", "prerequisite": "The Android TV Remote certificate is stored.", "owner": "scenario", "status": strategy.StatusUnavailable, "next_action": "Complete pairing once to save the remote certificate."},
+		}
 	case "ios-simulator":
 		return []map[string]string{{"id": "ios-simctl", "prerequisite": "The selected iOS Simulator is booted and supports screenshots and URL navigation.", "owner": "owner", "status": strategy.StatusUnavailable, "next_action": "Run scenario-to-ios ios targets, then select a booted simulator with IOS_SIMULATOR_UDID on the macOS Device Control host."}}
 	case "ios":
 		return []map[string]string{{"id": "ios-xcuitest", "prerequisite": "A trusted physical iPhone has a signed WebDriverAgent and a semantic control adapter.", "owner": "owner", "status": strategy.StatusUnavailable, "next_action": "Connect the iPhone to a trusted Mac and check the ios-xcuitest strategy. Physical control is unavailable until the adapter is connected."}}
 	}
-	return append(common, map[string]string{"id": "kind", "prerequisite": "A supported device kind is selected.", "owner": "owner", "status": "unavailable", "next_action": "Select a supported onboarding kind."})
+
+	return []map[string]string{{"id": "kind", "prerequisite": "A supported device kind is selected.", "owner": "owner", "status": strategy.StatusUnavailable, "next_action": "Select a supported onboarding kind."}}
+}
+
+func FirstOnboardingAction(rungs []map[string]string) string {
+	for _, rung := range rungs {
+		if rung["status"] != strategy.StatusAvailable && rung["optional"] != "true" {
+			return rung["next_action"]
+		}
+	}
+	return ""
 }
 
 func (s *Service) OnboardingLive(ctx context.Context, kind string) []map[string]string {
@@ -47,77 +56,85 @@ func (s *Service) OnboardingLive(ctx context.Context, kind string) []map[string]
 	switch strings.ToLower(strings.TrimSpace(kind)) {
 	case "ios-simulator":
 		s.probeAppleTarget(ctx, rungs[0], strategy.CapScreenshot, strategy.CapInput)
-		return rungs
 	case "ios":
 		s.probeAppleTarget(ctx, rungs[0], strategy.CapSemanticTree)
-		return rungs
-	}
-	if strings.ToLower(strings.TrimSpace(kind)) == "google-tv" || strings.ToLower(strings.TrimSpace(kind)) == "googletv" {
+	case "google-tv", "googletv":
 		services, err := s.DiscoverLAN(ctx)
 		return applyGoogleTVOnboardingProbe(rungs, services, err)
-	}
-	if strings.ToLower(strings.TrimSpace(kind)) != "android" {
-		return rungs
-	}
-	for _, item := range s.registry.List(ctx) {
-		if item.StrategyID != "android-adb" {
-			continue
-		}
-		adapter, ok := s.registry.Get(item.StrategyID)
-		if !ok {
-			continue
-		}
-		enumerator, ok := adapter.(strategy.Enumerator)
-		if !ok {
-			continue
-		}
-		bus := sampleUSBLink()
-		busStatus, busReason := bus.Status, bus.Reason
-		status, reason := "unavailable", "No Android device is visible to adb. Use a data-capable cable and set USB mode to File Transfer."
-		if busStatus == "unavailable" {
-			reason = busReason
-		}
-		devices, _ := enumerator.Enumerate(ctx)
-		for _, device := range devices {
-			status = "available"
-			reason = "Device " + device.Serial + " is authorized and reachable."
-			if device.Health != strategy.StatusAvailable {
-				status = "unavailable"
-				reason = device.HealthReason
+	case "android":
+		if adapter, ok := s.registry.Get("android-adb"); ok {
+			if _, allowed := adapter.(strategy.Enumerator); allowed {
+				devices, _ := s.DiscoverDevices(ctx, "android", "")
+				applyAndroidOnboardingProbe(rungs, devices, sampleUSBLink())
 			}
-			for i := range rungs {
-				if rungs[i]["id"] == "wireless-adb" && device.Transport == "wireless" && status == "available" {
-					rungs[i]["status"] = "available"
-					rungs[i]["next_action"] = "No action required; authorized wireless ADB is reachable."
+		}
+		if s.canUnlockPhone(ctx) {
+			for _, rung := range rungs {
+				if rung["id"] == "unattended-unlock" {
+					rung["status"] = strategy.StatusAvailable
+					rung["next_action"] = "At least one phone has a usable unlock profile. Check device-control auth list."
 				}
-			}
-			break
-		}
-		for i := range rungs {
-			if rungs[i]["id"] == "unattended-unlock" && s.auth != nil {
-				ready := 0
-				for _, p := range s.auth.List(ctx) {
-					if _, reason := authdomain.UnlockCandidate([]authdomain.Profile{p}, p.DeviceID); reason == "" && p.Status == "active" {
-						ready++
-					}
-				}
-				if ready > 0 {
-					rungs[i]["status"] = "available"
-					rungs[i]["next_action"] = "No action required; at least one phone has a usable unlock profile (device-control auth list)."
-				}
-			}
-			if rungs[i]["id"] == "usb-bus" {
-				rungs[i]["status"] = busStatus
-				rungs[i]["next_action"] = busReason
-				rungs[i]["flap_count"] = fmt.Sprintf("%d", bus.FlapCount)
-			}
-			if rungs[i]["id"] == "usb-debugging" {
-				rungs[i]["status"] = status
-				rungs[i]["next_action"] = reason
 			}
 		}
 	}
 	return rungs
+}
+
+func (s *Service) canUnlockPhone(ctx context.Context) bool {
+	if s.auth == nil {
+		return false
+	}
+	for _, profile := range s.auth.List(ctx) {
+		if _, reason := authdomain.UnlockCandidate([]authdomain.Profile{profile}, profile.DeviceID); reason == "" && s.auth.ProviderStatus(ctx, profile).Configured {
+			return true
+		}
+	}
+	return false
+}
+
+// USB and wireless are alternative phone transports. A running emulator proves
+// neither, even though adb reports an emulator alongside wired devices.
+func applyAndroidOnboardingProbe(rungs []map[string]string, devices []Device, bus usbBusInspection) {
+	var wired, wireless map[string]string
+	for _, rung := range rungs {
+		switch rung["id"] {
+		case "usb-bus":
+			rung["status"], rung["next_action"] = bus.Status, bus.Reason
+			rung["flap_count"] = fmt.Sprintf("%d", bus.FlapCount)
+		case "usb-debugging":
+			wired = rung
+		case "wireless-adb":
+			wireless = rung
+		}
+	}
+	for _, device := range devices {
+		if device.Kind == "emulator" || strings.HasPrefix(device.Endpoint, "emulator-") {
+			continue
+		}
+		var target map[string]string
+		switch device.Transport {
+		case "usb":
+			target = wired
+		case "wireless":
+			target = wireless
+		default:
+			continue
+		}
+		if device.Health == strategy.StatusAvailable {
+			target["status"] = strategy.StatusAvailable
+			target["next_action"] = "An authorized phone is reachable."
+		} else if target["status"] != strategy.StatusAvailable && device.HealthReason != "" {
+			target["next_action"] = device.HealthReason
+		}
+	}
+	if wireless["status"] == strategy.StatusAvailable {
+		wired["optional"] = "true"
+	}
+}
+
+// NearbyChecks projects a completed browse without initiating another one.
+func (s *Service) NearbyChecks(services []DiscoveredService, err error) []map[string]string {
+	return applyGoogleTVOnboardingProbe(s.Onboarding("google-tv"), services, err)
 }
 
 func applyGoogleTVOnboardingProbe(rungs []map[string]string, services []DiscoveredService, discoverErr error) []map[string]string {
@@ -132,7 +149,7 @@ func applyGoogleTVOnboardingProbe(rungs []map[string]string, services []Discover
 	for _, service := range services {
 		instance := strings.TrimSpace(service.Name)
 		if instance == "" {
-			instance = strings.TrimSpace(service.ID)
+			instance = service.StrategyID
 		}
 		if instance != "" {
 			if _, alreadySeen := seenInstances[instance]; !alreadySeen {
@@ -146,8 +163,15 @@ func applyGoogleTVOnboardingProbe(rungs []map[string]string, services []Discover
 		}
 	}
 	for i := range rungs {
+		if !remoteFound && (rungs[i]["id"] == "remote-pairing" || rungs[i]["id"] == "paired-transport") {
+			rungs[i]["optional"] = "true"
+			rungs[i]["next_action"] = "Only Android TV Remote needs a pairing code. Select a Cast receiver to verify it and use volume or mute."
+		}
 		switch rungs[i]["id"] {
 		case "lan-multicast":
+			if discoverErr == nil && !found {
+				continue
+			}
 			if discoverErr == nil {
 				rungs[i]["status"] = "available"
 				rungs[i]["next_action"] = "No action required."
@@ -169,14 +193,12 @@ func applyGoogleTVOnboardingProbe(rungs []map[string]string, services []Discover
 		case "remote-pairing":
 			if remotePaired {
 				rungs[i]["status"] = "available"
-				rungs[i]["next_action"] = "No action required; the Android TV Remote certificate is stored."
-			} else if remoteFound {
-				rungs[i]["next_action"] = "Enter the six-character hexadecimal code shown by the television with device pair."
+				rungs[i]["next_action"] = "The Android TV Remote certificate is stored."
 			}
 		case "paired-transport":
 			if remotePaired {
 				rungs[i]["status"] = "available"
-				rungs[i]["next_action"] = "No action required; the paired transport reconnects without another code."
+				rungs[i]["next_action"] = "Open Live to check whether the stored certificate connects without another code."
 			}
 		}
 	}

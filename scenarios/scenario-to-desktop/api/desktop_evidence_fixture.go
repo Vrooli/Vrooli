@@ -14,7 +14,7 @@ import (
 )
 
 // desktopEvidenceFixtureHandler creates a small, deterministic artifact set
-// exclusively for a BAS request that already carries the routed test-mode
+// exclusively for a browser request that already carries the routed test-mode
 // context. It gives the browser journey a real mutating success path without
 // ever allowing a test fixture to write to an operator's desktop state.
 func (s *Server) desktopEvidenceFixtureHandler(w http.ResponseWriter, r *http.Request) {
@@ -34,7 +34,7 @@ func (s *Server) desktopEvidenceFixtureHandler(w http.ResponseWriter, r *http.Re
 		return
 	}
 	artifactPath := filepath.Join(fixtureRoot, "fixture-desktop.AppImage")
-	if err := os.WriteFile(artifactPath, []byte("Vrooli BAS leased desktop artifact\n"), 0o644); err != nil {
+	if err := os.WriteFile(artifactPath, []byte("Vrooli Device Control leased desktop artifact\n"), 0o644); err != nil {
 		http.Error(w, "write leased desktop artifact: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -50,17 +50,17 @@ func (s *Server) desktopEvidenceFixtureHandler(w http.ResponseWriter, r *http.Re
 	now := time.Now().UTC()
 	_, err = s.stateService.SaveState(r.Context(), "scenario-to-desktop", state.SaveStateRequest{
 		FormState: state.FormState{
-			SelectedTemplate: "bas-evidence-fixture",
+			SelectedTemplate: "browser-evidence-fixture",
 			Framework:        "electron",
-			AppDisplayName:   "BAS Desktop Evidence Fixture",
+			AppDisplayName:   "Desktop Evidence Fixture",
 			DeploymentMode:   "bundled",
 			LocationMode:     "staging",
 			Platforms:        state.PlatformSelection{Linux: true},
 		},
 		BuildArtifacts: []state.BuildArtifact{{
 			Platform: "linux", Status: "ready", FilePath: artifactPath,
-			FileName: filepath.Base(artifactPath), FileSize: int64(len("Vrooli BAS leased desktop artifact\n")),
-			BuildID: "bas-leased-fixture", BuiltAt: &now,
+			FileName: filepath.Base(artifactPath), FileSize: int64(len("Vrooli Device Control leased desktop artifact\n")),
+			BuildID: "browser-leased-fixture", BuiltAt: &now,
 		}},
 		StageResults: map[string]json.RawMessage{
 			state.StageGenerate:  json.RawMessage(`{"status":"passed","artifact":"fixture-desktop.AppImage"}`),

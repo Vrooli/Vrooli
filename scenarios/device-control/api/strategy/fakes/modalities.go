@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sync"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // FloorOnly proves that ID and Describe are sufficient for a strategy that

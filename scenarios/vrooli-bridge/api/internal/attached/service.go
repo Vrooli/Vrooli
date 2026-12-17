@@ -116,22 +116,23 @@ func (s *Service) List(ctx context.Context) []Device {
 	if err != nil {
 		return nil
 	}
-	if s.presence == nil {
-		return items
-	}
 	for i := range items {
-		if strings.TrimSpace(items[i].HostNodeID) == "" {
-			continue
-		}
-		if s.presence.IsOnline(items[i].HostNodeID) {
-			items[i].Reachability = "reachable"
-			items[i].HealthReason = ""
-			continue
-		}
-		items[i].Reachability = "unreachable"
-		items[i].HealthReason = "host node " + items[i].HostNodeID + " is offline"
+		s.projectPresence(&items[i])
 	}
 	return items
+}
+
+// Stored reachability reflects pairing time. Inventory and access decisions
+// both need the current channel for the exact host bound to the device.
+func (s *Service) projectPresence(device *Device) {
+	if s.presence == nil || strings.TrimSpace(device.HostNodeID) == "" {
+		return
+	}
+	if s.presence.IsOnline(device.HostNodeID) {
+		device.Reachability, device.HealthReason = "reachable", ""
+	} else {
+		device.Reachability, device.HealthReason = "unreachable", "host node "+device.HostNodeID+" is offline"
+	}
 }
 
 // Get returns the durable trust state, including revoked records. List is
@@ -141,7 +142,12 @@ func (s *Service) Get(ctx context.Context, id string) (Device, error) {
 	if strings.TrimSpace(id) == "" {
 		return Device{}, fmt.Errorf("attached device id is required")
 	}
-	return s.repo.Get(ctx, strings.TrimSpace(id))
+	device, err := s.repo.Get(ctx, strings.TrimSpace(id))
+	if err != nil {
+		return Device{}, err
+	}
+	s.projectPresence(&device)
+	return device, nil
 }
 
 func (s *Service) Revoke(ctx context.Context, id string) (Device, error) {

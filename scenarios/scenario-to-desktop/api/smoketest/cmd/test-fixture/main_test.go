@@ -9,9 +9,8 @@ import (
 
 func TestRunSmokeTestFixtureReportsCompleteLifecycleAndTelemetry(t *testing.T) {
 	t.Setenv("SMOKE_TEST", "1")
-	t.Setenv("SMOKE_TEST_DELAY_MS", "1")
 	output := captureStdout(t, func() {
-		runSmokeTestFixture(0, false, false, false, false, false, true, true, "/tmp/events.json")
+		runSmokeTestFixture(1, false, false, false, false, false, true, true, "/tmp/events.json")
 	})
 	for _, marker := range []string{
 		"SMOKE_TEST_INIT=started",

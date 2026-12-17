@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	authdomain "device-control/internal/auth"
+	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"

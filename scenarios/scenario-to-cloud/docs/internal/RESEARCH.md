@@ -40,7 +40,7 @@ Open the interactive visual assessment (preserved HTML).
 
 ### Recommended ownership
 
-Deployment Manager owns profiles, promotion and evidence review. Scenario-to-cloud owns desired VPS deployment state and release lifecycle. Bridge owns trusted node identity, reach and typed remote dispatch, composing existing byte transport. Onboarding owns machine configuration and required operator input. The control plane owns host checks, privileged repair and resource lifecycle. The credential authority owns secret storage and access. Test Genie/BAS own validation runs and journey evidence; autoheal owns ongoing supervision. Provider provisioning may be a cloud adapter; it is not a reason to add provider-specific account logic to Bridge.
+Deployment Manager owns profiles, promotion and evidence review. Scenario-to-cloud owns desired VPS deployment state and release lifecycle. Bridge owns trusted node identity, reach and typed remote dispatch, composing existing byte transport. Onboarding owns machine configuration and required operator input. The control plane owns host checks, privileged repair and resource lifecycle. The credential authority owns secret storage and access. Test Genie/Device Control own validation runs and journey evidence; autoheal owns ongoing supervision. Provider provisioning may be a cloud adapter; it is not a reason to add provider-specific account logic to Bridge.
 
 ### 01. Management authority — Launch blocker
 
@@ -134,7 +134,7 @@ Deployment Manager owns profiles, promotion and evidence review. Scenario-to-clo
 
 ### 10. Executable acceptance and receipts — Evidence gap
 
-**Observed:** Test Genie returned no recorded runs. All seven paths in the BAS registry are absent. VPS setup/deploy/TLS YAML files explicitly say manual/E2E placeholder. Requirements contain 10 in_progress, 3 complete and 4 planned entries; validation refs contain 15 failing, 6 implemented and 4 planned statuses. These are stored metadata, not fresh test results.
+**Observed:** Test Genie returned no recorded runs. All seven paths in the browser workflow registry are absent. VPS setup/deploy/TLS YAML files explicitly say manual/E2E placeholder. Requirements contain 10 in_progress, 3 complete and 4 planned entries; validation refs contain 15 failing, 6 implemented and 4 planned statuses. These are stored metadata, not fresh test results.
 
 **Recommendation:** Replace placeholder acceptance with runnable owner-managed journeys and traceable assertions. Use QEMU for fresh-host system behavior and a disposable VPS for real DNS/TLS/network boundaries. Publish immutable receipts to deployment-manager.
 
@@ -148,7 +148,7 @@ Deployment Manager owns profiles, promotion and evidence review. Scenario-to-clo
 
 **Recommendation:** Use one plan → review → execute → inspect/recover flow across UI, CLI and API. Show target identity, change, expected interruption, credential references and recovery action. Provide resumable onboarding, meaningful progress, safe logs and exact next actions.
 
-**Acceptance:** Given the same deployment intent through each surface, the plan and outcome agree. Prove keyboard and screen-reader operation, interrupted sessions, readable error recovery, long-running jobs and target disambiguation with BAS evidence and human usability review.
+**Acceptance:** Given the same deployment intent through each surface, the plan and outcome agree. Prove keyboard and screen-reader operation, interrupted sessions, readable error recovery, long-running jobs and target disambiguation with browser evidence and human usability review.
 
 **Sources:** [scenarios/scenario-to-cloud/ui/src/components/deployments/DeploymentDetails.tsx](../../ui/src/components/deployments/DeploymentDetails.tsx), [scenarios/scenario-to-cloud/cli/app.go](../../cli/app.go)
 
@@ -172,7 +172,7 @@ Deployment Manager owns profiles, promotion and evidence review. Scenario-to-clo
 
 4. **Complete transport and credential integration** — Bridge + onboarding + credential authority. Connect enrolled-machine dispatch and artifact delivery; preserve one configuration surface; implement complete credential rotation and recovery. Exit: Direct and Bridge paths, when supported, satisfy one acceptance contract on clean and existing hosts.
 
-5. **Prove the release on independent environments** — Test Genie + BAS + cloud. Run deterministic contracts, real-service integration, disposable QEMU, staging VPS, adversarial tests, load/soak and operator journeys. Use representative workload shapes rather than one named product. Exit: Current, immutable evidence identifies exact artifact, target, environment, assertions and limitations.
+5. **Prove the release on independent environments** — Test Genie + Device Control + cloud. Run deterministic contracts, real-service integration, disposable QEMU, staging VPS, adversarial tests, load/soak and operator journeys. Use representative workload shapes rather than one named product. Exit: Current, immutable evidence identifies exact artifact, target, environment, assertions and limitations.
 
 6. **Operate and promote with confidence** — Deployment Manager + cloud + autoheal. Bind approvals to release and target, rehearse publishing and recovery, add external alerting and rotation/backup schedules, and document incident handling. Exit: A canary is promoted only when required receipts pass; monitoring continues after release.
 

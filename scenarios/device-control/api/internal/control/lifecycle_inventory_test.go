@@ -7,8 +7,9 @@ import (
 	"testing"
 	"time"
 
-	devicedomain "device-control/internal/devices"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 type lifecyclePairingSession struct {
@@ -18,7 +19,9 @@ type lifecyclePairingSession struct {
 	closes   atomic.Int32
 }
 
-func (*lifecyclePairingSession) Complete(context.Context, string) ([]byte, error) { return nil, nil }
+func (*lifecyclePairingSession) Complete(context.Context, []byte) (strategy.PairResult, error) {
+	return strategy.PairResult{}, nil
+}
 
 func (p *lifecyclePairingSession) Close() error {
 	if p.closes.Add(1) == 1 {

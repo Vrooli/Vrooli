@@ -1,6 +1,0 @@
-.execution-progress[data-rcl-progress] {
-  inline-size: 100%;
-  min-inline-size: 0;
-  --rcl-progress-fill: rgb(var(--flow-accent));
-  --rcl-progress-thickness: .375rem;
-}

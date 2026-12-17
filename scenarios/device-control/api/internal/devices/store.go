@@ -9,12 +9,13 @@ import (
 	"sync"
 	"time"
 
-	"device-control/internal/identity"
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 type Record struct {
 	ID, Name, Kind, Serial, Model, OSVersion, StrategyID string
+	BridgeID, BridgeKind                                 string
 	IdentityKey                                          string
 	IdentityKind                                         string
 	Claims                                               []identity.IdentityClaim
@@ -45,6 +46,28 @@ func NewStore() *Store {
 	return &Store{records: map[string]Record{}, merges: map[string]MergeSnapshot{}}
 }
 
+// ADBSerialClaim identifies the Android hardware even when a composed
+// device currently selects a Cast or TV remote endpoint.
+func (r Record) ADBSerialClaim() string {
+	for _, claim := range r.Claims {
+		if claim.Kind == identity.ADBSerial {
+			return claim.Value
+		}
+	}
+	return ""
+}
+
+// Local enumeration refreshes routes independently of the attached-device
+// registry. It cannot silently detach a previously bound identity.
+func inheritAttachment(record *Record, existing Record) {
+	if existing.BridgeID != "" && record.BridgeID == "" {
+		record.BridgeID, record.BridgeKind = existing.BridgeID, existing.BridgeKind
+		if record.HostNodeID == "" {
+			record.HostNodeID = existing.HostNodeID
+		}
+	}
+}
+
 func (s *Store) Upsert(record Record) Record {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -53,6 +76,7 @@ func (s *Store) Upsert(record Record) Record {
 		now = time.Now().UTC()
 	}
 	old, existed := s.records[record.ID]
+	inheritAttachment(&record, old)
 	if !existed || old.FirstSeenAt.IsZero() {
 		record.FirstSeenAt = now
 	} else {
@@ -74,6 +98,13 @@ func (s *Store) Upsert(record Record) Record {
 // stale endpoint-keyed rows for the same physical target. A transport address
 // is deliberately treated as an alias, never as a second device.
 func (s *Store) UpsertIdentity(record Record) Record {
+	saved, _ := s.UpsertIdentityWithPersistence(record, nil)
+	return saved
+}
+
+// UpsertIdentityWithPersistence retains the resolved identity and its
+// profiles before readers can act on a newly trusted transport.
+func (s *Store) UpsertIdentityWithPersistence(record Record, persist func(Record) error) (Record, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	record.Claims = normalizedClaims(record)
@@ -113,6 +144,7 @@ func (s *Store) UpsertIdentity(record Record) Record {
 	}
 	if hasExisting {
 		record.ID = canonicalID
+		inheritAttachment(&record, existing)
 		record.FirstSeenAt = existing.FirstSeenAt
 		record.Transports = mergeTransports(existing.Transports, record)
 		record.Claims = mergeClaims(existing.Claims, record.Claims)
@@ -152,8 +184,13 @@ func (s *Store) UpsertIdentity(record Record) Record {
 	if len(record.Properties) == 0 {
 		record.Properties = old.Properties
 	}
+	if persist != nil {
+		if err := persist(clone(record)); err != nil {
+			return Record{}, err
+		}
+	}
 	s.records[record.ID] = clone(record)
-	return clone(record)
+	return clone(record), nil
 }
 
 func normalizedClaims(record Record) []identity.IdentityClaim {
@@ -225,6 +262,7 @@ func mergeTransports(existing []strategy.DeviceTransport, record Record) []strat
 	}
 	for i := range merged {
 		if merged[i].StrategyID == transport.StrategyID && merged[i].Name == transport.Name {
+			transport.CastPeerSHA256 = merged[i].CastPeerSHA256
 			merged[i] = transport
 			return merged
 		}
@@ -254,6 +292,9 @@ func mergeTransport(merged *[]strategy.DeviceTransport, transport strategy.Devic
 	}
 	for i := range *merged {
 		if (*merged)[i].StrategyID == transport.StrategyID && (*merged)[i].Name == transport.Name {
+			if transport.CastPeerSHA256 == "" {
+				transport.CastPeerSHA256 = (*merged)[i].CastPeerSHA256
+			}
 			transport.Operations = mergeStrings((*merged)[i].Operations, transport.Operations)
 			transport.Endpoints = mergeStrings((*merged)[i].Endpoints, transport.Endpoints, []string{(*merged)[i].Endpoint, transport.Endpoint})
 			(*merged)[i] = transport
@@ -309,10 +350,20 @@ func (s *Store) Get(id string) (Record, bool) {
 // disappearance uses MarkAbsent so audit attribution survives reconnects;
 // forgetting is the deliberate, irreversible removal of that retained row.
 func (s *Store) Forget(id string) bool {
+	ok, _ := s.ForgetWithPersistence(id, nil)
+	return ok
+}
+
+func (s *Store) ForgetWithPersistence(id string, persist func() error) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.records[id]; !ok {
-		return false
+		return false, nil
+	}
+	if persist != nil {
+		if err := persist(); err != nil {
+			return false, err
+		}
 	}
 	delete(s.records, id)
 	for canonical, snapshot := range s.merges {
@@ -324,7 +375,7 @@ func (s *Store) Forget(id string) bool {
 			delete(s.merges, canonical)
 		}
 	}
-	return true
+	return true, nil
 }
 
 // Merge combines two identities only after the caller has supplied a valid
@@ -363,8 +414,18 @@ func (s *Store) MergeWithPersistence(canonicalID, memberID string, claim identit
 	if claim.Evidence != "owner-asserted" && !identity.ClaimsMatch([]identity.IdentityClaim{claim}, member.Claims) {
 		return Record{}, fmt.Errorf("member identity %q does not carry claim %s=%s", memberID, claim.Kind, claim.Value)
 	}
-	canonicalBefore := clone(canonical)
-	merged := canonical
+	if _, containsMembers := s.merges[memberID]; containsMembers {
+		return Record{}, fmt.Errorf("split %q before merging it into another device", memberID)
+	}
+	merged := clone(canonical)
+	if canonical.BridgeID != "" && member.BridgeID != "" &&
+		(canonical.BridgeID != member.BridgeID || canonical.HostNodeID != member.HostNodeID || canonical.BridgeKind != member.BridgeKind) {
+		return Record{}, fmt.Errorf("cannot combine different Bridge attachments")
+	}
+	inheritAttachment(&merged, member)
+	if merged.BridgeID != "" && canonical.ADBSerialClaim() != "" && member.ADBSerialClaim() != "" && canonical.ADBSerialClaim() != member.ADBSerialClaim() {
+		return Record{}, fmt.Errorf("cannot transfer a Bridge attachment to another Android serial")
+	}
 	merged.Claims = mergeClaims(canonical.Claims, member.Claims)
 	merged.Claims = appendUniqueClaim(merged.Claims, claim)
 	merged.Transports = mergeTransports(canonical.Transports, Record{StrategyID: member.StrategyID, Transport: member.Transport, Endpoint: member.Endpoint, Health: member.Health, HealthReason: member.HealthReason, Capabilities: member.Capabilities, Properties: member.Properties, ObservedAt: member.ObservedAt})
@@ -378,7 +439,15 @@ func (s *Store) MergeWithPersistence(canonicalID, memberID string, claim identit
 		merged.Model = member.Model
 	}
 	merged.IdentityReason = "merged-on-" + string(claim.Kind)
-	snapshot := MergeSnapshot{CanonicalBefore: canonicalBefore, Members: map[string]Record{memberID: clone(member)}, Claim: claim}
+	snapshot := MergeSnapshot{CanonicalBefore: clone(canonical), Members: map[string]Record{memberID: clone(member)}, Claim: claim}
+	if current, ok := s.merges[canonicalID]; ok {
+		// Every member belongs to the original group, including when a second
+		// merge is performed before the next restart.
+		snapshot.CanonicalBefore = clone(current.CanonicalBefore)
+		for id, record := range current.Members {
+			snapshot.Members[id] = clone(record)
+		}
+	}
 	if persist != nil {
 		if err := persist(clone(merged), snapshot); err != nil {
 			return Record{}, err
@@ -396,6 +465,12 @@ func (s *Store) MergeWithPersistence(canonicalID, memberID string, claim identit
 // Split restores every pre-merge identity for canonicalID. The operation is
 // intentionally all-or-nothing from the store's perspective.
 func (s *Store) Split(canonicalID string) ([]Record, error) {
+	return s.SplitWithPersistence(canonicalID, nil)
+}
+
+// SplitWithPersistence only publishes the restored members after their
+// snapshots, routes and claims have committed together.
+func (s *Store) SplitWithPersistence(canonicalID string, persist func([]Record) error) ([]Record, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	snapshot, ok := s.merges[canonicalID]
@@ -403,13 +478,32 @@ func (s *Store) Split(canonicalID string) ([]Record, error) {
 		return nil, fmt.Errorf("identity %q has no merge history", canonicalID)
 	}
 	restored := []Record{clone(snapshot.CanonicalBefore)}
-	s.records[canonicalID] = clone(snapshot.CanonicalBefore)
-	for memberID, record := range snapshot.Members {
-		s.records[memberID] = clone(record)
+	for _, record := range snapshot.Members {
+		if _, present := s.records[record.ID]; present {
+			return nil, fmt.Errorf("cannot replace rediscovered device %q", record.ID)
+		}
 		restored = append(restored, clone(record))
 	}
-	delete(s.merges, canonicalID)
+	// A pairing may have arrived after these snapshots were taken.
+	// Carry it only to the member with the original hardware claim.
+	current := s.records[canonicalID]
+	if serial := current.ADBSerialClaim(); current.BridgeID != "" && serial != "" {
+		for i := range restored {
+			if restored[i].ADBSerialClaim() == serial {
+				inheritAttachment(&restored[i], current)
+			}
+		}
+	}
 	sort.Slice(restored, func(i, j int) bool { return restored[i].ID < restored[j].ID })
+	if persist != nil {
+		if err := persist(restored); err != nil {
+			return nil, err
+		}
+	}
+	for _, record := range restored {
+		s.records[record.ID] = clone(record)
+	}
+	delete(s.merges, canonicalID)
 	return restored, nil
 }
 

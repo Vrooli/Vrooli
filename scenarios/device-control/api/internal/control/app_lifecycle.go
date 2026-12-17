@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"device-control/strategy"
 	"github.com/google/uuid"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 var androidPackageName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$`)
@@ -30,8 +30,11 @@ type AppLifecycleResponse struct {
 }
 
 func lifecycleNeedsConfirmation(operation string) bool {
+	if op := strategy.Operation(operation); op.Route == strategy.RouteLifecycle {
+		return op.Kind != "package-state"
+	}
 	switch operation {
-	case "home-state", "package-state", "package-signing-state", "network-state", "accessibility-state", "foreground-state", "process-state", "app-status", "performance-state":
+	case "home-state", "package-signing-state", "network-state", "accessibility-state", "foreground-state", "process-state", "app-status", "performance-state":
 		return false
 	default:
 		return true
@@ -160,6 +163,11 @@ func (s *Service) lifecycleTargetOn(ctx context.Context, deviceID string, sessio
 		}
 		return lifecycleTarget{}, &strategy.AvailabilityError{Reason: reason, NextAction: nextAction}
 	}
+	if op := strategy.Operation(operation); op.Route == strategy.RouteLifecycle {
+		if gap := op.Gap(adapter, declaration); gap != "" {
+			return lifecycleTarget{}, &strategy.UnsupportedCapabilityError{Capability: op.Capability, Operation: operation}
+		}
+	}
 	lifecycle, ok := adapter.(strategy.AppLifecycle)
 	if !ok {
 		return lifecycleTarget{}, &strategy.UnsupportedCapabilityError{Capability: strategy.CapAppLifecycle, Operation: operation}
@@ -180,7 +188,7 @@ func (s *Service) runLifecycle(ctx context.Context, target lifecycleTarget, requ
 		outcome = "failed"
 	}
 	audit := Audit{ID: uuid.NewString(), Actor: request.Actor, DeviceID: target.deviceID, Transport: target.transport, OperationID: commandID, LeaseID: target.session.ID, Verb: "app-" + request.Operation, Outcome: outcome, CreatedAt: time.Now().UTC(), RedactionVerified: true, Interactive: true, EvidenceBacked: false}
-	s.persistDirectAudit(ctx, audit)
+	s.journal.Append(ctx, audit)
 	response := AppLifecycleResponse{CommandID: commandID, Result: result, Audit: audit}
 	return response, operationErr
 }

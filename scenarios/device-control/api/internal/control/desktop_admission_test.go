@@ -4,17 +4,19 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
-	"device-control/internal/testutil"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/testutil"
 	"net"
 	"path/filepath"
 	"testing"
 	"time"
 
-	"device-control/internal/desktophelper"
-	"device-control/internal/sessions"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/localprincipal"
 	"github.com/vrooli/api-core/targetmodel"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/hostdesktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 func admissionPeer(t *testing.T) *net.UnixConn {
@@ -33,17 +35,19 @@ func admissionPeer(t *testing.T) *net.UnixConn {
 
 func TestLocalDesktopAdmissionSharesDeviceExclusionAndRevocation(t *testing.T) {
 	svc, _ := testService(t)
+	// A Wayland destination is addressable without a hardware scan or an X11 display.
+	svc.registry = registry.New(hostdesktop.NewWithConfig(hostdesktop.Config{SessionType: "wayland"}))
 	public, private, err := ed25519.GenerateKey(rand.Reader)
 	require.NoError(t, err)
 	surface := targetmodel.SurfaceRef{Target: targetmodel.TargetRef{OwnerScenario: "vrooli-bridge", ResourceID: "host", HostNodeID: "host"}, OwnerScenario: "device-control", SurfaceID: "desktop"}
 	registration := desktophelper.Registration{Surface: surface, HelperID: "helper", SessionID: "os-session", Epoch: 1}
-	owner, err := NewLocalDesktopAdmission(svc, private, "fake", surface, func(context.Context) (desktophelper.Registration, error) { return registration, nil })
+	owner, err := NewLocalDesktopAdmission(svc, private, hostdesktop.ID, surface, func(context.Context) (desktophelper.Registration, error) { return registration, nil })
 	require.NoError(t, err)
 	peer := admissionPeer(t)
 	ctx := context.Background()
 	_, _, err = owner.Acquire(ctx, nil, time.Minute, true)
 	require.ErrorIs(t, err, sessions.ErrDesktopAdmission)
-	ordinary, err := svc.Acquire("fake", "flow", time.Minute)
+	ordinary, err := svc.Acquire(hostdesktop.ID, "flow", time.Minute)
 	require.NoError(t, err)
 	_, _, err = owner.Acquire(ctx, peer, time.Minute, true)
 	require.Error(t, err, "a desktop grant must not bypass a flow's lease")
@@ -60,7 +64,7 @@ func TestLocalDesktopAdmissionSharesDeviceExclusionAndRevocation(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{grant.ID}, status.Active)
 	require.LessOrEqual(t, status.ExpiresAt.Sub(status.ObservedAt), time.Second)
-	concurrent, err := svc.Acquire("fake", "flow", time.Minute)
+	concurrent, err := svc.Acquire(hostdesktop.ID, "flow", time.Minute)
 	require.NoError(t, err, "observation must not occupy control authority")
 	_, err = svc.Release(concurrent.ID)
 	require.NoError(t, err)

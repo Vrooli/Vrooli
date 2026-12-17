@@ -36,6 +36,25 @@ use the configured loopback ADB server. For an isolated Android environment,
 set the standard Android home variables, use a running private ADB server,
 and reserve an even port pair with `ANDROID_EMULATOR_CONSOLE_PORT`.
 
+### Temporary Android guests
+
+`resource-android-sdk avd-session --check --json` reports local readiness
+for Device Control. It checks KVM, SDK tools and the installed image without
+starting ADB, creating profiles or enumerating the user's devices.
+
+Device Control calls `resource-android-sdk avd-session --json` with an open
+stdin pipe. The command uses the already installed image and a new empty
+profile. It starts a private loopback ADB server with a USB selector that
+matches no real device and launches the emulator outside the ordinary ADB
+discovery range. The first line on stdout identifies the booted profile,
+serial, private server port and temporary home for the calling provider.
+Keep these coordinates internal to the provider.
+
+Closing the pipe ends this guest and its private ADB server and removes the
+temporary directory. Existing profiles and the operator's ADB server remain
+independent. The command takes no profile or device selector. It never
+installs or downloads a system image.
+
 For hermetic unit tests, set `ANDROID_SDK_SKIP_COMPONENTS=1` and provide a
 platform-tools test archive through `ANDROID_PLATFORM_TOOLS_URL`. This bypass
 also skips the large JDK/Gradle archives and is intentionally not used by the

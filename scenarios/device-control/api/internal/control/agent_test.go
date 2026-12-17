@@ -10,14 +10,14 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	devicedomain "device-control/internal/devices"
-	internalflows "device-control/internal/flows"
-	"device-control/internal/navigationmemory"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/navigationmemory"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 	_ "modernc.org/sqlite"
 )
 
@@ -39,7 +39,7 @@ func TestPromoteAgentRejectsUnverifiedModelAssertion(t *testing.T) {
 	_, err := svc.PromoteAgent("unverified")
 	require.ErrorContains(t, err, "verified flow chapter")
 	candidate := svc.agents["unverified"]
-	candidate.Result.Chapters = []Chapter{{ID: "iteration-1", Title: "Agent iteration-1", Disposition: "passed", Message: "proposed=launch verdict=accepted actuation=completed"}}
+	candidate.Result.Chapters = []Chapter{{ID: "iteration-1", Title: "Agent iteration-1", Disposition: "passed", Outcome: &OperationOutcome{Action: "launch", DispatchStatus: "acknowledged"}}}
 	svc.agents["unverified"] = candidate
 	_, err = svc.PromoteAgent("unverified")
 	require.ErrorContains(t, err, "independently verified goal")
@@ -63,7 +63,7 @@ func TestPromoteAgentAddsTypedTerminalAssertionForReplay(t *testing.T) {
 				ID: id, Goal: "Find Gmail", State: "completed", GoalVerified: true,
 				ExpectedForegroundPackage: tc.foreground, ExpectedSelectedControl: tc.selected,
 				PlannedSteps: []Step{{ID: "iteration-1", Kind: "semantic-target", Target: "Gmail"}},
-				Result:       RunResult{Disposition: "passed", Chapters: []Chapter{{ID: "iteration-1", Title: "Agent iteration-1", Disposition: "passed", Message: "proposed=semantic-target verdict=accepted actuation=completed"}}},
+				Result:       RunResult{Disposition: "passed", Chapters: []Chapter{{ID: "iteration-1", Title: "Agent iteration-1", Disposition: "passed", Outcome: &OperationOutcome{Action: "semantic-target", DispatchStatus: "acknowledged"}}}},
 			}
 			promoted, err := svc.PromoteAgent(id)
 			require.NoError(t, err)
@@ -972,7 +972,7 @@ func TestAgentUsesKnownUSBWhenPreferredWirelessIsUnavailable(t *testing.T) {
 	require.Equal(t, "unverified", run.Result.Disposition)
 	require.Len(t, base.Calls(), 1)
 	require.Empty(t, wireless.Calls())
-	require.Equal(t, "usb", svc.Audit()[0].Transport)
+	require.Equal(t, "usb", auditRecords(t, svc)[0].Transport)
 }
 
 func TestAgentKeepsImplicitUSBFallbackWhenSavedWirelessAdapterIsMissing(t *testing.T) {
@@ -989,7 +989,7 @@ func TestAgentKeepsImplicitUSBFallbackWhenSavedWirelessAdapterIsMissing(t *testi
 	require.Equal(t, "unverified", run.State, "%+v", run.Result.Chapters)
 	require.Equal(t, "unverified", run.Result.Disposition)
 	require.Len(t, base.Calls(), 1)
-	require.Equal(t, "usb", svc.Audit()[0].Transport)
+	require.Equal(t, "usb", auditRecords(t, svc)[0].Transport)
 }
 
 func TestAgentRecoversKnownWirelessBeforePlanning(t *testing.T) {
@@ -2033,7 +2033,7 @@ func TestExactVisibleSelectionUsesNoInference(t *testing.T) {
 	for _, label := range []string{"Settings", "Quick Settings", "settings"} {
 		already := label == "settings"
 		fixture := &selectionFixture{already: already, semanticAgentFixture: &semanticAgentFixture{semanticSnapshotFixture: &semanticSnapshotFixture{Strategy: fakes.New("selected-agent", strategy.StatusAvailable, strategy.CapSemanticTree, strategy.CapInput)}}}
-		svc := New(strategyregistry.New(fixture))
+		svc := newCaptureService(t, fixture)
 		svc.devices.Upsert(devicedomain.Record{ID: "target", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 		planner := &capturingAgentPlanner{}
 		svc.SetAgentPlanner(planner)

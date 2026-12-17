@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"time"
 
-	"device-control/internal/desktopwebrtc"
-	"device-control/internal/native/wayland"
 	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopwebrtc"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/wayland"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -65,9 +65,19 @@ func NewWayland(sessionID string, peerPID int, compositor, version string) (*Way
 	})
 	if err == nil {
 		provider.portalDisplay = wayland.PortalDisplayID(compositor)
+		provider.checkSharing = func(ctx context.Context) error { return checkSharing(ctx, compositor) }
 		provider.guardReset = func() { probe.Close(); pin.reset() }
 	}
 	return provider, err
+}
+
+func checkSharing(ctx context.Context, compositor string) error {
+	backend, err := wayland.New(ctx, compositor)
+	if err != nil {
+		return err
+	}
+	defer backend.Close()
+	return backend.CheckSharing(ctx)
 }
 
 // Calls are serialized by the provider mutex. A changed active login fails

@@ -216,7 +216,7 @@ func (s *SmokeTestStage) executeValidationMatrix(ctx context.Context, input *Sta
 		failStage(result, s.timeProvider, errors.New(errors.CodeDependencyError, "build validation matrix selection: "+err.Error()).InDomain("validationmatrix"))
 		return result
 	}
-	run, err := s.matrix.Create(selection)
+	run, err := s.matrix.CreateForPipeline(input.PipelineID, selection)
 	if err != nil {
 		failStage(result, s.timeProvider, errors.New(errors.CodeDependencyError, "create validation matrix: "+err.Error()).InDomain("validationmatrix"))
 		return result

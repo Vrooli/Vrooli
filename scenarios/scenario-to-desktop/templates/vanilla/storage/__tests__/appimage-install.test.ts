@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile, chmod, copyFile, rename, unlink, stat } from "node:fs/promises";
+import { createReadStream, constants } from "node:fs";
+import { mkdtemp, readdir, readFile, rm, writeFile, chmod, copyFile, rename, unlink, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -22,7 +23,6 @@ describe("verified AppImage installation", () => {
             await writeFile(current, "predecessor executable");
             await writeFile(downloaded, bytes);
             const result = await installVerifiedAppImage({
-                fileSystem: { copyFile, readFile, chmod, rename, unlink },
                 currentPath: current,
                 downloadedFile: downloaded,
                 artifactRef: artifactRef(bytes),
@@ -44,12 +44,39 @@ describe("verified AppImage installation", () => {
             await writeFile(current, "predecessor executable");
             await writeFile(downloaded, "different successor executable");
             await expect(installVerifiedAppImage({
-                fileSystem: { copyFile, readFile, chmod, rename, unlink },
                 currentPath: current,
                 downloadedFile: downloaded,
                 artifactRef: artifactRef(Buffer.from("verified successor executable")),
             })).rejects.toThrow("does not match the verified artifact digest");
             await expect(readFile(current, "utf-8")).resolves.toBe("predecessor executable");
+        } finally {
+            await rm(directory, { recursive: true, force: true });
+        }
+    });
+
+    it("checks the full staged stream after copy and removes a changed candidate", async () => {
+        const directory = await mkdtemp(path.join(tmpdir(), "appimage-install-"));
+        try {
+            const current = path.join(directory, "Portal.AppImage");
+            const downloaded = path.join(directory, "Portal-1.1.0.AppImage");
+            const bytes = Buffer.alloc(1024 * 192, 42);
+            await writeFile(current, "predecessor executable");
+            await writeFile(downloaded, bytes);
+            await expect(installVerifiedAppImage({
+                fileSystem: {
+                    async copyFile(source, destination, flags) {
+                        expect(flags).toBe(constants.COPYFILE_EXCL);
+                        await copyFile(source, destination, flags);
+                        const changed = Buffer.from(bytes);
+                        changed[changed.length - 1] = 43;
+                        await writeFile(destination, changed);
+                    },
+                    createReadStream, chmod, rename, unlink,
+                },
+                currentPath: current, downloadedFile: downloaded, artifactRef: artifactRef(bytes),
+            })).rejects.toThrow("staged AppImage does not match the verified artifact digest");
+            await expect(readFile(current, "utf-8")).resolves.toBe("predecessor executable");
+            expect((await readdir(directory)).sort()).toEqual(["Portal-1.1.0.AppImage", "Portal.AppImage"]);
         } finally {
             await rm(directory, { recursive: true, force: true });
         }
@@ -64,7 +91,7 @@ describe("verified AppImage installation", () => {
             await writeFile(current, "predecessor executable");
             await writeFile(downloaded, bytes);
             await expect(installVerifiedAppImage({
-                fileSystem: { copyFile, readFile, chmod, rename: async () => { throw new Error("atomic replace failed"); }, unlink },
+                fileSystem: { copyFile, createReadStream, chmod, rename: async () => { throw new Error("atomic replace failed"); }, unlink },
                 currentPath: current,
                 downloadedFile: downloaded,
                 artifactRef: artifactRef(bytes),

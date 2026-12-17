@@ -22,6 +22,7 @@ import (
 
 	setupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/setup/v1"
 	onboardv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/onboard"
+	setupcontract "github.com/vrooli/vrooli/packages/setup-contract"
 )
 
 // dryRunHeader is the canonical header cli-core sets on `--dry-run`
@@ -33,8 +34,8 @@ func selectionFromProto(value *setupv1.Selection) (*onboarding.Selection, error)
 	if value == nil {
 		return nil, nil
 	}
-	if version := strings.TrimSpace(value.GetSchemaVersion()); version != "" && version != "v1" {
-		return nil, fmt.Errorf("unsupported setup selection schema version %q; supported version is %q", version, "v1")
+	if err := setupcontract.ValidateSelectionVersion(value.GetSchemaVersion()); err != nil {
+		return nil, err
 	}
 	return &onboarding.Selection{
 		SchemaVersion:       value.GetSchemaVersion(),
@@ -74,8 +75,8 @@ func selectionFromJSON(value string) (*onboarding.Selection, error) {
 	if err := json.Unmarshal([]byte(value), &selection); err != nil {
 		return nil, fmt.Errorf("decode desired selection: %w", err)
 	}
-	if version := strings.TrimSpace(selection.SchemaVersion); version != "" && version != "v1" {
-		return nil, fmt.Errorf("unsupported setup selection schema version %q; supported version is %q", version, "v1")
+	if err := setupcontract.ValidateSelectionVersion(selection.SchemaVersion); err != nil {
+		return nil, err
 	}
 	return &selection, nil
 }
@@ -396,7 +397,7 @@ func (h *connectHandler) StartOnboarding(ctx context.Context, req *connect.Reque
 		selectedMachine = &machine
 		profileID := machine.DesiredProfileID
 		if preset := strings.ToLower(strings.TrimSpace(req.Msg.GetSetupPreset())); preset != "" {
-			profileID, err = profileForSetupPreset(preset)
+			profileID, err = onboard.MachinePolicyForSetupPreset(preset)
 			if err != nil {
 				return nil, connect.NewError(connect.CodeInvalidArgument, err)
 			}
@@ -517,25 +518,6 @@ func (h *connectHandler) StartOnboarding(ctx context.Context, req *connect.Reque
 		MachineId:           machineID,
 		EnrollmentAttemptId: attemptID,
 	}), nil
-}
-
-func profileForSetupPreset(preset string) (string, error) {
-	switch preset {
-	case "minimal", "managed-connection":
-		return "managed-connection", nil
-	case "production", "production-runtime":
-		return "production-runtime", nil
-	case "development", "development-runner":
-		return "development-runner", nil
-	case "presence":
-		return "presence", nil
-	case "deployment-target":
-		return "deployment-target", nil
-	case "custom":
-		return "custom", nil
-	default:
-		return "", fmt.Errorf("setup_preset: unknown named preset %q", preset)
-	}
 }
 
 // ProtectOnboarding is the named post-pairing protection step. The caller has

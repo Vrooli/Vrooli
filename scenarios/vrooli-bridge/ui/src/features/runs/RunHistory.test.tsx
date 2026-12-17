@@ -189,15 +189,13 @@ describe("[REQ:BRG-P1-005] Run history", () => {
       ],
     });
     abortRun.mockResolvedValue({});
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderWithProviders(<RunHistory />);
 
     await screen.findByTestId(selectors.runs.row({ id: "running1" }));
     await user.click(screen.getByTestId(selectors.runs.cancel({ id: "running1" })));
-
-    expect(confirmSpy).toHaveBeenCalled();
+    expect(abortRun).not.toHaveBeenCalled();
+    await user.click(await screen.findByTestId("overlays.alert-dialog.confirm"));
     await waitFor(() => expect(abortRun).toHaveBeenCalledWith({ id: "running1" }));
-    confirmSpy.mockRestore();
   });
 
 	it("shows a terminal state (no spinner) for a finished run", async () => {

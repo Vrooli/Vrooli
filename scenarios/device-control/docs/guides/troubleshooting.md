@@ -1,263 +1,34 @@
-# Troubleshooting — Device Control
+# When something stops working
 
-Common issues that surface across any scenario built from the
-`react-vite` template. Scenario-specific issues belong in
-[`internal/PROBLEMS.md`](../internal/PROBLEMS.md), not here.
+## Studio asks me to sign in
 
-## Lifecycle and ports
+Open the assigned local UI directly. A new tab should reach **Devices** without a terminal, sign-in or an agent link. A remote device uses the protected access route. Check the selected instance and the proxy’s origin before changing any access rule. For a service that fails to open, use the [operator runbook](../operations/RUNBOOK.md).
 
-### "Port already in use" or "address already in use"
+## An agent cannot open a browser
 
-A previous scenario instance still holds the port. The lifecycle
-allocates from declared ranges (`API_PORT 15000-19999`,
-`UI_PORT 20000-24999`), so collisions usually mean a previous run
-did not stop cleanly.
+A fresh ordinary Agent Manager run includes an isolated browser. Start there for public sites and local scenarios. Use [the agent guide](../agent-skill.md#browser-sessions) to check the session and read its page. An old run can lack the current launch configuration. Preserve active work while checking the [service route](../reference/configuration.md#api-selection-and-authority). A login in someone’s personal Chrome profile cannot be substituted for an isolated browser.
 
-```bash
-make restart
-# or, if that doesn't recover:
-make stop
-make start
-```
+For a personal page, share only the intended tab through Web Console. Check the extension version and refresh an updated unpacked extension. If approval expired, select the same tab again and review the new request. Take control for passwords and account consent. If the site changed, start with a fresh review.
 
-If a process is genuinely orphaned, let the control plane reconcile its owned state:
+## The device appears twice or is missing
 
-```bash
-vrooli scenario status device-control
-make stop
-vrooli scenario start device-control --clean-stale
-```
+Check the [connection guide](connecting-a-device.md) and the last-seen time. An address can change without the device changing. A different device can reuse an old address. Confirm the receiver or pairing identity before reconnecting. On a TV, remote keys and casting have separate requirements. A working remote can coexist with an unavailable Cast route.
 
-**Don't** use `make stop && make start` on autopilot — `make restart`
-is the canonical command and gives the lifecycle a chance to clean
-state in order.
+If a desktop owner is absent, check the [signed-in display session](portal-desktop-owner.md). Review the exact host and display. A locked session should clear the view. Reopen the session on the host before authorizing another turn.
 
-### Vrooli CLI command not found
+## The screen freezes or input seems delayed
 
-The Vrooli CLI isn't on your `PATH`. Run the workspace-root setup:
+Inspect [connection and frame signals](../operations/OBSERVABILITY.md). Compare the last frame time with the time of the action, then reopen the same surface. A viewer reconnect should preserve the underlying workspace. If ownership changed or the frame is stale, read again before attempting input. Do not resubmit an action with unknown effects.
 
-```bash
-cd ../../..   # to the Vrooli repo root
-make setup
-```
+## A check failed or evidence is missing
 
-Then re-source your shell or open a new terminal.
+In **Runs**, inspect the target, revision, requested checks and individual receipts. A blocked prerequisite, a failed functional check and an unavailable artifact require different repairs. See [release checks](release-checks.md). Reproduce on a disposable environment before changing a workflow or its acceptance conditions.
 
-### Scenario won't open in browser
+For missing files or a locked store, preserve the data root and inspect the active instance and job owners. Follow [recovery](../operations/RECOVERY.md) on a private copy. Never delete SQLite journal files or reset storage to recover an evidence link.
 
-Confirm the UI server is running:
+## A build or deployment changed behavior
 
-```bash
-make status
-vrooli scenario port device-control UI_PORT
-```
-
-Then open the localhost UI URL shown by the port command directly. If the URL works
-but `make open` doesn't, the issue is your default-browser handler,
-not the scenario.
-
-## API and CLI
-
-### CLI: "API not available at http://localhost:..."
-
-The API isn't running, or it's running on a different port than the
-CLI is looking at. Resolution order is documented in
-[`../reference/configuration.md`](../reference/configuration.md#api-base-resolution-precedence).
-
-Quick fixes:
-
-```bash
-# Start the API if it's not running
-make start
-
-# Or let the CLI auto-start it
-device-control status --auto-start
-
-# Or override the API base for this invocation
-device-control status --api-base "http://localhost:$(vrooli scenario port device-control API_PORT)/api/v1"
-```
-
-### CLI behaves like an old version after editing source
-
-cli-core auto-rebuilds the binary when sources change, but only
-before commands marked `NeedsAPI: true`. If your edit landed in a
-non-API command, force a rebuild:
-
-```bash
-make setup   # rebuilds CLI from sources
-```
-
-### `device-control configure` doesn't persist
-
-Check which config-file path resolved (precedence in
-[`../reference/configuration.md`](../reference/configuration.md#cli-config-file)).
-Most commonly `~/.vrooli/config/device-control/config.json`. The
-parent directory is created on first write — if that fails, your
-home directory is read-only or `XDG_CONFIG_HOME` is set to an
-unwritable path.
-
-### API returns `400 invalid_request` on multipart upload
-
-Likely cause: the upload request is not valid `multipart/form-data` or
-is missing the `file` part. Proto-typed operations use Connect-RPC and
-will surface Connect codes such as `invalid_argument`; `invalid_request`
-is reserved for REST exceptions like file upload.
-
-## Build and dependencies
-
-### `go build` fails with `cgo` errors
-
-The template requires `CGO_ENABLED=0`. SQLite is via `modernc.org/sqlite`
-(pure-Go), and the CI gate proves no C dependency has snuck in. If
-your build fails with cgo errors, a recently added dependency wants C:
-
-```bash
-cd api && go list -deps -f '{{`{{.ImportPath}}: {{.CgoFiles}}`}}' ./... | grep -v ': $'
-```
-
-Replace the offending dependency with a pure-Go alternative.
-
-### `pnpm install` fails or installs the wrong tree
-
-Run normal setup from the scenario directory:
-
-```bash
-make setup
-```
-
-For dependency additions or changes, use
-`scenario-dependency-analyzer deps install` through
-[package governance](../../../../docs/package-governance.md). Do not run a raw package manager.
-
-The UI is a standalone pnpm project, isolated from the repo-root
-`packages/*` workspace. The template's `ui/pnpm-workspace.yaml` is a
-workspace boundary: it stops pnpm from discovering the parent workspace
-and keeps the UI's lockfile and overrides in scope. Keep this file in place.
-
-If setup reports "Scope: N workspace projects" and includes the repo-root
-workspace, check `ui/pnpm-workspace.yaml`. Restore a missing boundary file
-from the scenario's template, then rerun `make setup` from the scenario
-directory. Workspace isolation does not replace dependency governance.
-
-### UI build is slow (5–10 minutes)
-
-`vite build` processes 4400+ modules in the production bundle. This
-is expected. Use `pnpm dev` (via `make start`) for the fast iteration
-loop and reserve `pnpm build` for verification.
-
-### `pnpm strings:check` fails in CI
-
-The codegen is out of sync with `en.json`. Regenerate locally:
-
-```bash
-cd ui
-pnpm strings:gen
-git add src/consts/strings.generated.ts
-```
-
-Commit `en.json`, the locale files, **and** `strings.generated.ts`
-together — never one without the others.
-
-## Tests
-
-### Vitest test fails with `t('app.title')` returning the literal key
-
-That's by design. The test runner sets i18next to `cimode` so
-component tests are copy-independent. Assert against the typed
-`strings.x.y` registry, not real translations. If your test needs
-real-locale behaviour, opt back in with `await setLocale("en")` in
-its own `beforeEach` (see `App.test.tsx` for an example).
-
-### Go test fails with `dial tcp: connection refused` on `httpx.NewLiveServer`
-
-The harness binds to `127.0.0.1:0` and lets the OS assign a port. If
-this fails, you have a system-level limit (`ulimit -n`, IPv4 disabled).
-Increase open-file limits or check that loopback is reachable.
-
-### API E2E test (`go test -tags=e2e`) hangs
-
-The E2E harness boots the actual binary and waits for `/health`. If
-schema bootstrap fails (corrupt SQLite file, unwritable data
-directory), `/health` never returns ready and the test times out.
-Wipe the test data dir and retry. The default lives under
-`${XDG_DATA_HOME:-~/.local/share}/vrooli/device-control/`.
-
-### Coverage gate fails (`API coverage 71.4% < 75%`)
-
-Coverage dropped below the floor. The fix is to add tests to the
-file the report names — never to lower the threshold. Floors live in
-[Shared harness recipes](/scenarios/template-manager/docs/internal/TESTING-RECIPES.md#coverage-thresholds).
-
-## Storage
-
-### The resolved database directory is not writable
-
-The default route is `${SCENARIO_DATA_DIR}/device-control.db` via
-`api-core/storage`. If your filesystem is unusual (read-only home,
-strict sandboxing), override:
-
-```bash
-# Redirect the whole storage tree, not one database file. The root is
-# scenario-agnostic, so every scenario beneath it still resolves to its own
-# separate path.
-export VROOLI_STORAGE_ROOT=/tmp/vrooli-storage
-make start
-```
-
-The schema is embedded and idempotent, so a fresh path is always
-safe.
-
-### "database is locked"
-
-SQLite single-writer behaviour. If two processes (e.g., a stale API
-plus a new one) hold the file, find and kill the older one:
-
-```bash
-fuser "${SCENARIO_DATA_DIR}/device-control.db"
-```
-
-`make stop` followed by `make start` is usually sufficient.
-
-## Proto codegen
-
-### "type not found" after editing a `.proto`
-
-You haven't regenerated. From the workspace root:
-
-```bash
-make generate
-```
-
-The generator runs entirely on local plugins (no BSR network calls) and
-writes to language-specific output paths: Go under
-`packages/proto/gen/go/device-control/v1/`, TypeScript under
-`packages/proto/gen/typescript/device-control/v1/`, and Python under
-`packages/proto/gen/python/device_control/v1/`.
-
-### Codegen ran but Go imports still fail
-
-The generated package paths follow `packages/proto/gen/go/device-control/v1/<domain>/`.
-After a rename, run `go mod tidy` from the affected module (`api/`
-and `cli/`) so the import paths resolve.
-
-## When to add a new entry here
-
-Add to this guide if:
-
-- The issue can occur in **any** scenario from this template
-- The root cause is non-obvious from the error message
-- The fix is a stable, repeatable command
-
-Add to [`../internal/PROBLEMS.md`](../internal/PROBLEMS.md) if:
-
-- The issue is specific to your scenario
-- It's tech debt or a known workaround pending a real fix
-- It needs scenario-specific context to act on
-
-## Cross-references
-
-- [`../QUICKSTART.md`](../QUICKSTART.md) — first-touch setup
-- [`../reference/configuration.md`](../reference/configuration.md) — env vars and config precedence
-- [`../reference/cli-commands.md`](../reference/cli-commands.md) — CLI command reference
-- [`../internal/TESTING.md`](../internal/TESTING.md) — test patterns and coverage gates
-- [`../internal/PROBLEMS.md`](../internal/PROBLEMS.md) — scenario-specific issues
+1. Record the build, selected variant and [configuration](../reference/configuration.md). Check [runtime prerequisites](../operations/DEPLOYMENT.md#runtime-requirements) and the [CLI](../reference/cli-commands.md).
+2. For a missing generated symbol, run `make -C packages/proto verify-committed-gen` at the repository root. Follow the owner’s instructions if it confirms drift.
+3. Keep the current runtime while [rehearsing the candidate](../operations/DEPLOYMENT.md#release-checklist). Check a new workspace, a refused action and a resumed session on that candidate.
+4. Capture the first reproducible failure, sanitized evidence and affected version in [open issues](../internal/PROBLEMS.md). Omit page data, secrets and signed URLs.

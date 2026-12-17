@@ -23,7 +23,7 @@ type Store struct {
 }
 
 // NewRoutedStore resolves its state root from each request context. The
-// test-mode middleware marks BAS requests, and RoutedRoots then selects the
+// test-mode middleware marks Device Control requests, and RoutedRoots then selects the
 // lease-owned state directory instead of the live one.
 func NewRoutedStore(roots *filerouting.RoutedRoots) (*Store, error) {
 	if roots == nil {

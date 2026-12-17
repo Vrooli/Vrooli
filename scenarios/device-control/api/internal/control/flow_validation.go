@@ -3,12 +3,17 @@ package control
 import (
 	"context"
 	"fmt"
+	"math"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
+
+var androidArtifactRef = regexp.MustCompile(`^android-(debug|release):[0-9a-f]{64}$`)
 
 func (s *Service) Validate(ctx context.Context, flow Flow, strategyID string) GapReport {
 	// A device id may be supplied for preflight so validation sees the same
@@ -16,18 +21,8 @@ func (s *Service) Validate(ctx context.Context, flow Flow, strategyID string) Ga
 	// for wireless devices: the registry's generic android-adb strategy has no
 	// live capabilities until it is bound to the device's restored transport.
 	if strat, ok := s.strategyForFlow(strategyID, flow.Transport); ok {
-		report, transportUnavailable := validateAgainstDeclarationDetailed(ctx, flow, strat)
-		fallbackStrategy, fallbackReport, fallback := s.preflightUSBForImplicitWireless(ctx, strategyID, flow, report)
-		if fallback {
-			return s.validateServiceRouteDependencies(flow, fallbackStrategy, fallbackReport)
-		}
-		if transportUnavailable && !report.Runnable && strings.TrimSpace(flow.Transport) == "" && s.recoverWirelessBeforeUse(ctx, strategyID) {
-			if recovered, ok := s.strategyForFlow(strategyID, "wireless"); ok {
-				recoveredReport, _ := validateAgainstDeclarationDetailed(ctx, flow, recovered)
-				return s.validateServiceRouteDependencies(flow, recovered, recoveredReport)
-			}
-		}
-		return s.validateServiceRouteDependencies(flow, strat, report)
+		_, _, report := s.preflight(ctx, flow, strategyID, strat, flow.Transport)
+		return report.GapReport
 	}
 	if record, exists := s.devices.Get(strategyID); exists {
 		requested := strings.TrimSpace(flow.Transport)
@@ -44,23 +39,37 @@ func (s *Service) Validate(ctx context.Context, flow Flow, strategyID string) Ga
 	if !ok {
 		return GapReport{Gaps: []string{"unknown strategy " + strategyID}}
 	}
-	return s.validateServiceRouteDependencies(flow, d, validateAgainstDeclaration(ctx, flow, d))
+	return s.validateServiceRouteDependencies(flow, validateAgainstDeclaration(ctx, flow, d).GapReport)
 }
 
-func (s *Service) validateServiceRouteDependencies(flow Flow, adapter strategy.Strategy, report GapReport) GapReport {
+// Validation and execution select the same typed route. A named transport
+// never falls back. No reconnect or fallback is attempted after dispatch.
+func (s *Service) preflight(ctx context.Context, flow Flow, device string, adapter strategy.Strategy, transport string) (strategy.Strategy, string, flowAdmission) {
+	requested := flow
+	flow.Transport = transport
+	report := validateAgainstDeclaration(ctx, flow, adapter)
+	if usb, gaps, ok := s.preflightUSBForImplicitWireless(ctx, device, requested, report); ok {
+		adapter, transport, report = usb, "usb", gaps
+	} else if report.unavailable && strings.TrimSpace(requested.Transport) == "" && s.recoverWirelessBeforeUse(ctx, device) {
+		if wireless, ok := s.strategyForFlow(device, "wireless"); ok {
+			flow.Transport = "wireless"
+			adapter, transport, report = wireless, "wireless", validateAgainstDeclaration(ctx, flow, wireless)
+		}
+	}
+	report.GapReport = s.validateServiceRouteDependencies(flow, report.GapReport)
+	return adapter, transport, report
+}
+
+func (s *Service) validateServiceRouteDependencies(flow Flow, report GapReport) GapReport {
+	if !report.Runnable {
+		return report
+	}
 	for _, step := range flow.Steps {
-		if step.Kind != "install-artifact" {
-			continue
-		}
-		if adapter.ID() != "android-adb" {
+		if strategy.Operation(step.Kind).Route == strategy.RouteWebView && s.webViews == nil {
 			report.Runnable = false
-			report.Gaps = append(report.Gaps, fmt.Sprintf("step %s verified Android artifact install requires android-adb", step.ID))
-			continue
+			report.Gaps = append(report.Gaps, fmt.Sprintf("step %s needs the Android WebView driver", step.ID))
 		}
-		s.mu.Lock()
-		resolverAvailable := s.androidArtifactResolver != nil
-		s.mu.Unlock()
-		if !resolverAvailable {
+		if strategy.Operation(step.Kind).Route == strategy.RouteArtifact && !s.hasArtifactResolver() {
 			report.Runnable = false
 			report.Gaps = append(report.Gaps, fmt.Sprintf("step %s verified Android artifact producer is unavailable", step.ID))
 		}
@@ -70,7 +79,7 @@ func (s *Service) validateServiceRouteDependencies(flow Flow, adapter strategy.S
 
 // preflightUSBForImplicitWireless only selects the serial-bound USB strategy
 // before execution starts. A requested transport is never silently replaced.
-func (s *Service) preflightUSBForImplicitWireless(ctx context.Context, deviceID string, flow Flow, report GapReport) (strategy.Strategy, GapReport, bool) {
+func (s *Service) preflightUSBForImplicitWireless(ctx context.Context, deviceID string, flow Flow, report flowAdmission) (strategy.Strategy, flowAdmission, bool) {
 	if report.Runnable || strings.TrimSpace(flow.Transport) != "" {
 		return nil, report, false
 	}
@@ -117,144 +126,195 @@ func (s *Service) recoverWirelessBeforeUse(ctx context.Context, deviceID string)
 	return err == nil
 }
 
-func validateAgainstDeclaration(ctx context.Context, flow Flow, d strategy.Strategy) GapReport {
-	report, _ := validateAgainstDeclarationDetailed(ctx, flow, d)
-	return report
+// Keep the admitted declaration for this run. Receipt and media routing
+// must refer to the same transport profile checked before the first effect.
+type flowAdmission struct {
+	GapReport
+	declaration strategy.Declaration
+	unavailable bool // only transport failures permit reconnect
 }
 
-// validateAgainstDeclarationDetailed separates a transport that cannot currently
-// be observed from a healthy transport that lacks a requested capability. Only
-// the former is eligible for automatic reconnect; reconnecting cannot add support
-// for a capability the adapter does not provide.
-func validateAgainstDeclarationDetailed(ctx context.Context, flow Flow, d strategy.Strategy) (GapReport, bool) {
-	var decl strategy.Declaration
-	if prober, ok := d.(strategy.CaptureDescriber); ok && simpleCaptureKind(flow) != "" {
-		decl, _ = prober.DescribeCapture(ctx, simpleCaptureKind(flow))
-	} else {
-		decl, _ = d.Describe(ctx)
-	}
-	g := GapReport{Runnable: true, Gaps: []string{}, Warnings: []string{}}
+func validateAgainstDeclaration(ctx context.Context, flow Flow, d strategy.Strategy) flowAdmission {
+	g := flowAdmission{GapReport: GapReport{Runnable: true, Gaps: []string{}, Warnings: []string{}}}
+	reject := func(reason string) { g.Runnable = false; g.Gaps = append(g.Gaps, reason) }
 	if err := validateFlowContract(flow); err != nil {
-		g.Runnable = false
-		g.Gaps = append(g.Gaps, err.Error())
+		reject(err.Error())
+		return g
 	}
+	var decl strategy.Declaration
+	var err error
+	if prober, ok := d.(strategy.CaptureDescriber); ok && simpleCaptureKind(flow) != "" {
+		decl, err = prober.DescribeCapture(ctx, simpleCaptureKind(flow))
+	} else {
+		decl, err = d.Describe(ctx)
+	}
+	if err != nil || decl.Status != strategy.StatusAvailable {
+		reject("transport unavailable: " + firstNonEmpty(decl.Reason, strings.Join(decl.NextActions, " "), "cannot verify this transport"))
+		g.unavailable = true
+		return g
+	}
+	g.declaration = decl
 	for _, step := range flow.Steps {
-		if routeGap := executableFlowRouteGap(step, d); routeGap != "" {
-			g.Runnable = false
-			g.Gaps = append(g.Gaps, fmt.Sprintf("step %s has no executable typed route: %s", step.ID, routeGap))
-		}
-		if (step.Kind == "wireless-debugging" || step.Kind == "wireless-debugging-assert") && step.Target != "enable" && step.Target != "disable" {
-			g.Runnable = false
-			g.Gaps = append(g.Gaps, fmt.Sprintf("step %s requires target enable or disable", step.ID))
-		}
-		if value, present := step.Arguments["require_audio"]; present {
-			if _, ok := value.(bool); !ok || step.Kind != "recording-start" {
-				g.Runnable = false
-				g.Gaps = append(g.Gaps, fmt.Sprintf("step %s requires a boolean require_audio on recording-start", step.ID))
-			}
-		}
-		if !knownStepKind(step.Kind) {
-			g.Runnable = false
-			g.Gaps = append(g.Gaps, fmt.Sprintf("step %s uses unsupported kind %q", step.ID, step.Kind))
-		}
-		if step.Kind == "semantic-target" && decl.Capabilities[strategy.CapSemanticTree].Status != strategy.StatusAvailable && (decl.Capabilities[strategy.CapScreenshot].Status != strategy.StatusAvailable || decl.Capabilities[strategy.CapInput].Status != strategy.StatusAvailable) {
-			g.Runnable = false
-			g.Gaps = append(g.Gaps, fmt.Sprintf("step %s requires %s or both %s and %s", step.ID, strategy.CapSemanticTree, strategy.CapScreenshot, strategy.CapInput))
-		}
-		if step.Kind == "semantic-target" {
-			if _, ok := d.(strategy.InputActuator); !ok {
-				g.Runnable = false
-				g.Gaps = append(g.Gaps, fmt.Sprintf("step %s requires input actuation", step.ID))
-			}
-			if decl.Capabilities[strategy.CapSemanticTree].Status != strategy.StatusAvailable {
-				if _, ok := d.(strategy.Observer); !ok {
-					g.Runnable = false
-					g.Gaps = append(g.Gaps, fmt.Sprintf("step %s requires a screenshot observer for visual target resolution", step.ID))
-				}
-			}
-		}
-		if step.Kind == "observe" && decl.Capabilities[strategy.CapScreenshot].Status != strategy.StatusAvailable {
-			g.Runnable = false
-			g.Gaps = append(g.Gaps, fmt.Sprintf("step %s requires %s", step.ID, strategy.CapScreenshot))
-		}
-		if (step.Kind == "recording-start" || step.Kind == "recording-stop") && decl.Capabilities[strategy.CapScreenRecording].Status != strategy.StatusAvailable && decl.Capabilities[strategy.CapNativeRecording].Status != strategy.StatusAvailable {
-			g.Runnable = false
-			g.Gaps = append(g.Gaps, fmt.Sprintf("step %s requires %s", step.ID, strategy.CapScreenRecording))
-		}
-		if required, _ := step.Arguments["require_audio"].(bool); step.Kind == "recording-start" && required {
-			if _, ok := d.(strategy.AudioSessionRecorder); !ok || decl.Capabilities[strategy.CapRecordingAudio].Status != strategy.StatusAvailable {
-				g.Runnable = false
-				g.Gaps = append(g.Gaps, fmt.Sprintf("step %s requires recording with audio", step.ID))
-			}
-		}
-		if step.Kind == "pinch" && decl.Capabilities[strategy.CapMultiTouch].Status != strategy.StatusAvailable {
-			g.Runnable = false
-			g.Gaps = append(g.Gaps, fmt.Sprintf("step %s requires %s", step.ID, strategy.CapMultiTouch))
+		op := strategy.Operation(step.Kind)
+		if gap := op.Gap(d, decl); gap != "" {
+			reject(fmt.Sprintf("step %s requires %s", step.ID, gap))
+		} else if err := validateStepRoute(op, step, d, decl); err != nil {
+			reject(fmt.Sprintf("step %s: %s", step.ID, err))
 		}
 		for _, cap := range step.RequiredCapabilities {
 			if decl.Capabilities[cap].Status != strategy.StatusAvailable {
-				g.Runnable = false
-				g.Gaps = append(g.Gaps, fmt.Sprintf("step %s requires %s (%s)", step.ID, cap, decl.Capabilities[cap].NextAction))
-			}
-		}
-		if capability, ok := capabilityForDerivedStep(step.Kind); ok && decl.Capabilities[capability].Status != strategy.StatusAvailable {
-			g.Runnable = false
-			detail := decl.Capabilities[capability].Reason
-			if detail == "" {
-				detail = decl.Capabilities[capability].NextAction
-			}
-			if detail == "" {
-				g.Gaps = append(g.Gaps, fmt.Sprintf("step %s requires %s", step.ID, capability))
-			} else {
-				g.Gaps = append(g.Gaps, fmt.Sprintf("step %s requires %s (%s)", step.ID, capability, detail))
+				reject(fmt.Sprintf("step %s requires %s (%s)", step.ID, cap, decl.Capabilities[cap].NextAction))
 			}
 		}
 	}
-	return g, decl.Status != strategy.StatusAvailable
+	return g
 }
 
-func executableFlowRouteGap(step Step, adapter strategy.Strategy) string {
-	switch step.Kind {
-	case "semantic-target":
-		if _, ok := adapter.(strategy.InputActuator); !ok {
-			return "semantic target resolution requires an InputActuator"
+// The catalog checks adapter-wide support. These checks depend on a
+// particular step, surface, or named property and do not actuate the target.
+func validateStepRoute(op strategy.NativeOperation, step Step, d strategy.Strategy, decl strategy.Declaration) error {
+	switch op.Route {
+	case strategy.RouteController:
+		state, _, err := parseControllerStep(step)
+		if err != nil {
+			return err
 		}
-	case "observe", "screenshot":
-		if _, ok := adapter.(strategy.Observer); !ok {
-			return "screenshot capability is declared but the strategy has no Observer"
+		profile := d.(strategy.ControllerProfileProvider).ControllerProfile()
+		_, err = normalizeControllerStateForProfile(state, profile)
+		return err
+	case strategy.RouteInput:
+		if d.ID() == "android-adb" && step.Kind == "key" && !strategy.ValidAndroidKey(step.Target) {
+			return fmt.Errorf("invalid Android key")
 		}
-	case "screen":
-		if _, screen := adapter.(strategy.ScreenController); !screen {
-			if _, input := adapter.(strategy.InputActuator); !input {
-				return "screen control needs ScreenController or InputActuator"
+		event, err := inputEvent(step)
+		if err != nil {
+			return err
+		}
+		if event.Pointer != nil && event.Pointer.Width != 0 && d.ID() != "android-adb" {
+			return fmt.Errorf("the selected adapter cannot check a recorded Android frame")
+		}
+	case strategy.RouteProperty:
+		name := stepProperty(step)
+		index := slices.IndexFunc(decl.Properties, func(p strategy.PropertyDescriptor) bool {
+			return name != "" && p.Name == name && (step.Kind != "property-set" || p.Writable)
+		})
+		if index < 0 {
+			return fmt.Errorf("no declared property %q with matching access", name)
+		}
+		if _, ok := step.Arguments["equals"]; step.Kind == "property-assert" && !ok {
+			return fmt.Errorf("property assertion requires name and equals")
+		}
+		if step.Kind == "property-set" {
+			value := stepValue(step)
+			if value == nil {
+				return fmt.Errorf("property-set requires a value")
+			}
+			return strategy.ValidatePropertyValue(decl.Properties[index], value)
+		}
+	case strategy.RouteMedia:
+		_, err := decl.MediaCommandFor(step.Kind, stepValue(step))
+		return err
+	case strategy.RouteSettings:
+		if _, ok := strategy.AndroidSettingsAction(step.Target); !ok {
+			return fmt.Errorf("unknown Android settings route")
+		}
+	case strategy.RouteRecording:
+		if audio, _ := step.Arguments["require_audio"].(bool); audio {
+			if _, ok := d.(strategy.AudioSessionRecorder); !ok || decl.Capabilities[strategy.CapRecordingAudio].Status != strategy.StatusAvailable {
+				return fmt.Errorf("requires recording with audio")
 			}
 		}
-		if _, ok := adapter.(strategy.StateReader); !ok {
-			return "screen control requires StateReader for typed post-command verification"
+	case strategy.RouteWireless, strategy.RouteWirelessAssert:
+		if step.Target != "enable" && step.Target != "disable" {
+			return fmt.Errorf("requires target enable or disable")
 		}
-	case "install-artifact":
-		if _, ok := adapter.(strategy.AppLifecycle); !ok {
-			return "verified install requires AppLifecycle package and signer readback"
+	case strategy.RouteScreen:
+		if step.Target != "wake" && step.Target != "sleep" {
+			return fmt.Errorf("screen requires wake or sleep")
 		}
-		if _, ok := adapter.(strategy.InputActuator); !ok {
-			return "verified install requires InputActuator"
-		}
-	case "assert-foreground":
-		if _, ok := adapter.(strategy.StateReader); !ok {
-			return "foreground assertion requires StateReader"
-		}
-	case "key":
-		if _, ok := adapter.(strategy.InputActuator); !ok {
-			return "input capability is declared but the strategy has no InputActuator"
-		}
-	default:
-		if lifecycleFlowAction(step.Kind) {
-			if _, ok := adapter.(strategy.AppLifecycle); !ok {
-				return "app-lifecycle capability is declared but the strategy has no AppLifecycle"
+	case strategy.RouteWait:
+		if raw, present := step.Arguments["settle_ms"]; present {
+			ms, ok := number(raw)
+			if !ok || ms != math.Trunc(ms) || !(ms >= 0 && ms <= float64(maxStepTimeoutMS)) {
+				return fmt.Errorf("invalid settle_ms")
 			}
+		}
+	case strategy.RouteRotate:
+		if _, valid := strategy.AndroidRotation(step.Target); !valid && d.ID() == "android-adb" {
+			return fmt.Errorf("invalid Android rotation")
+		}
+	case strategy.RouteCommand:
+		switch step.Kind {
+		case "network":
+			value := strings.ToLower(strings.TrimSpace(step.Target))
+			if value != "offline" && value != "online" {
+				return fmt.Errorf("network requires offline or online")
+			}
+		case "deep-link", "share", "clipboard-write":
+			if strings.TrimSpace(step.Target) == "" {
+				return fmt.Errorf("%s requires a target", step.Kind)
+			}
+		}
+	case strategy.RouteLogs:
+		pkg, _ := step.Arguments["package"].(string)
+		_, canRead := d.(strategy.ApplicationLogReader)
+		if step.Kind == "device-logs" && (step.Target != "" && step.Target != "crash" || step.Target == "crash" && pkg == "") {
+			return fmt.Errorf("device logs require an optional package or the crash target with a package")
+		}
+		if _, ok := d.(strategy.InputActuator); !ok && (!canRead || step.Kind != "device-logs" || pkg == "" || step.Target != "") {
+			return fmt.Errorf("this log request requires InputActuator")
+		}
+	case strategy.RouteLifecycle, strategy.RouteInstall:
+		pkg := stepString(step, "package")
+		if strings.TrimSpace(pkg) == "" || len(pkg) > 256 || d.ID() == "android-adb" && !androidPackageName.MatchString(pkg) {
+			return fmt.Errorf("an exact application identity is required")
+		}
+		if op.Capability == strategy.CapPermissions {
+			permission := stepString(step, "permission")
+			if permission == pkg || len(permission) > 256 || !androidPackageName.MatchString(permission) {
+				return fmt.Errorf("an exact permission name is required")
+			}
+		}
+		if step.Kind == "package-state" {
+			if expected, ok := step.Arguments["expected"]; ok && expected != "present" && expected != "absent" {
+				return fmt.Errorf("package-state expects present or absent")
+			}
+		}
+	case strategy.RouteSemanticTarget:
+		if strings.TrimSpace(step.Target) == "" {
+			return fmt.Errorf("semantic target is required")
+		}
+	case strategy.RouteSemanticAssert:
+		if selected, present := step.Arguments["selected"]; present {
+			_, observer := d.(strategy.SemanticObserver)
+			if selected != true || len(step.Arguments) != 1 || strings.TrimSpace(step.Target) == "" || !observer {
+				return fmt.Errorf("a selected-control assertion requires a target, selected=true and SemanticObserver")
+			}
+			return nil
+		}
+		if _, ok := d.(strategy.InputActuator); !ok {
+			return fmt.Errorf("semantic text assertion requires InputActuator")
+		}
+		if text, _ := step.Arguments["expected"].(string); strings.TrimSpace(text) == "" || strings.TrimSpace(step.Target) == "" {
+			return fmt.Errorf("semantic assertion requires a target and expected text")
 		}
 	}
-	return ""
+	return nil
+}
+
+func stepValue(step Step) any {
+	if value, ok := step.Arguments["value"]; ok {
+		return value
+	}
+	if step.Target != "" && (step.Kind != "property-set" || step.Arguments["name"] != nil) {
+		return step.Target
+	}
+	return nil
+}
+
+func stepProperty(step Step) string {
+	name, _ := step.Arguments["name"].(string)
+	return firstNonEmpty(name, step.Target)
 }
 
 // Only the exact simple capture shapes use targeted preflight. Complex flows
@@ -264,7 +324,7 @@ func simpleCaptureKind(flow Flow) string {
 		step := flow.Steps[0]
 		kind, cap := "", ""
 		switch step.Kind {
-		case "observe":
+		case "observe", "screenshot":
 			kind, cap = "screenshot", strategy.CapScreenshot
 		case "device-logs":
 			kind, cap = "logs", strategy.CapDeviceLogs
@@ -316,9 +376,43 @@ func validateFlowContract(flow Flow) error {
 	if flow.RetryBudget < 0 || flow.RetryBudget > maxRetryBudget {
 		return fmt.Errorf("flow retry_budget must be between 0 and %d", maxRetryBudget)
 	}
+	if err := ValidateWebViewSteps(flow); err != nil {
+		return err
+	}
 	ids := map[string]struct{}{}
+	keys := map[string]string{}
 	reversePorts := map[int]bool{}
+	recordings := map[string]bool{}
 	for _, step := range flow.Steps {
+		op := strategy.Operation(step.Kind)
+		if op.Route == 0 || nativeHandlers[op.Route] == nil {
+			return fmt.Errorf("step %s uses unsupported kind %q", step.ID, step.Kind)
+		}
+		if op.Route == strategy.RouteController && flow.RetryBudget != 0 {
+			return fmt.Errorf("step %s cannot replay a controller hold on retry", step.ID)
+		}
+		if step.Kind == "recording-start" {
+			recordings[step.ID] = true
+		}
+		if step.Kind == "recording-stop" {
+			if !recordings[step.Target] {
+				return fmt.Errorf("step %q requires an active recording-start ID", step.ID)
+			}
+			delete(recordings, step.Target)
+		}
+		if v, ok := step.Arguments["require_audio"]; ok {
+			if _, valid := v.(bool); !valid || step.Kind != "recording-start" {
+				return fmt.Errorf("step %s requires a boolean require_audio on recording-start", step.ID)
+			}
+		}
+		if step.Kind == "navigate" {
+			if err := ValidateNavigationStep(step); err != nil {
+				return err
+			}
+			if flow.RetryBudget != 0 {
+				return fmt.Errorf("simulator navigation cannot inherit retries")
+			}
+		}
 		if step.Kind == "install-artifact" {
 			artifactRef, _ := step.Arguments["artifact_ref"].(string)
 			packageName, _ := step.Arguments["package"].(string)
@@ -369,6 +463,10 @@ func validateFlowContract(flow Flow) error {
 			return fmt.Errorf("step %q retry_budget must be between 0 and %d", step.ID, maxRetryBudget)
 		}
 		if key := strings.TrimSpace(step.IdempotencyKey); key != "" {
+			if prior, seen := keys[key]; seen && prior != step.Kind {
+				return fmt.Errorf("step %q cannot reuse a %s idempotency key for %s", step.ID, prior, step.Kind)
+			}
+			keys[key] = step.Kind
 			if len(key) > 128 {
 				return fmt.Errorf("step %q idempotency_key exceeds 128 bytes", step.ID)
 			}

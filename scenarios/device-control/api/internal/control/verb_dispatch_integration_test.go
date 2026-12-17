@@ -9,13 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"device-control/internal/androidartifact"
-	"device-control/internal/conformance"
-	"device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidartifact"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/conformance"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
 )
 
 // executableVerbFixture implements the actual interfaces consumed by direct
@@ -105,8 +104,7 @@ func (f *executableVerbFixture) AppLifecycle(_ context.Context, request strategy
 
 func newVerbMatrixService(t *testing.T, fixture *executableVerbFixture) *Service {
 	t.Helper()
-	service := New(strategyregistry.New(fixture))
-	service.SetEvidenceDir(t.TempDir())
+	service := newCaptureService(t, fixture)
 	service.devices.Upsert(devices.Record{ID: "target", Kind: "physical", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 	return service
 }

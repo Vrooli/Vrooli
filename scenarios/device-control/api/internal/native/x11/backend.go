@@ -5,7 +5,6 @@ package x11
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -15,12 +14,12 @@ import (
 	"sync"
 	"time"
 
-	"device-control/internal/sessions"
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/randr"
 	"github.com/jezek/xgb/xproto"
 	"github.com/jezek/xgb/xtest"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -50,7 +49,7 @@ type Snapshot = sessions.DesktopObservation
 func (b *Backend) DisplayGeometry(ctx context.Context) (string, string, uint16, uint16, error) {
 	var width, height uint16
 	var revision string
-	err := b.operation(ctx, true, func() error {
+	err := b.readDisplay(ctx, func() error {
 		var err error
 		width, height, revision, err = b.geometry()
 		if err == nil {
@@ -92,7 +91,7 @@ func newBackend(ctx context.Context, display uint16, cookieHex string, check Ses
 		wire.Close()
 		return nil, ErrUnavailable
 	}
-	fail := func() (*Backend, error) { conn.Close(); wire.Close(); return nil, ErrUnavailable }
+	fail := func() (*Backend, error) { closeConnection(conn, wire, nil); return nil, ErrUnavailable }
 	if xtest.Init(conn) != nil || randr.Init(conn) != nil {
 		return fail()
 	}
@@ -125,6 +124,26 @@ func newBackend(ctx context.Context, display uint16, cookieHex string, check Ses
 func (b *Backend) operation(ctx context.Context, check bool, work func() error) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	return b.operationLocked(ctx, check, interruptWire, work)
+}
+
+type cancelMode uint8
+
+const (
+	interruptWire cancelMode = iota
+	drainRead
+)
+
+// X11 replies are ordered on a shared socket. Retiring an observation may
+// happen during GetImage on every takeover or page reload. Drain that one
+// bounded reply so the next session can still release held input safely.
+func (b *Backend) readDisplay(ctx context.Context, work func() error) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.operationLocked(ctx, true, drainRead, work)
+}
+
+func (b *Backend) operationLocked(ctx context.Context, check bool, mode cancelMode, work func() error) error {
 	if ctx.Err() != nil || b.conn == nil {
 		return ErrUnavailable
 	}
@@ -138,8 +157,23 @@ func (b *Backend) operation(ctx context.Context, check bool, work func() error) 
 	if b.wire.SetDeadline(deadline) != nil {
 		return ErrUnavailable
 	}
-	stop := context.AfterFunc(ctx, func() { b.wire.Close() })
-	defer func() { stop(); _ = b.wire.SetDeadline(time.Time{}) }()
+	interrupted := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		defer close(interrupted)
+		if mode == drainRead {
+			if grace := time.Now().Add(250 * time.Millisecond); grace.Before(deadline) {
+				_ = b.wire.SetDeadline(grace)
+			}
+			return
+		}
+		_ = b.wire.Close()
+	})
+	defer func() {
+		if !stop() {
+			<-interrupted
+		}
+		_ = b.wire.SetDeadline(time.Time{})
+	}()
 	err := work()
 	if ctx.Err() != nil {
 		return ErrUnavailable
@@ -165,23 +199,25 @@ func (b *Backend) geometry() (uint16, uint16, string, error) {
 
 func (b *Backend) Observe(ctx context.Context) (Snapshot, error) {
 	var snapshot Snapshot
-	err := b.operation(ctx, true, func() error {
+	err := b.readDisplay(ctx, func() error {
 		width, height, revision, err := b.geometry()
-		if err != nil {
-			return err
-		}
-		reply, err := xproto.GetImage(b.conn, xproto.ImageFormatZPixmap, xproto.Drawable(b.root), 0, 0, width, height, 0xffffffff).Reply()
-		if err != nil || reply == nil || len(reply.Data) != int(width)*int(height)*4 {
+		if err != nil || ctx.Err() != nil {
 			return ErrUnavailable
 		}
-		pixels := image.NewRGBA(image.Rect(0, 0, int(width), int(height)))
-		for i := 0; i < len(reply.Data); i += 4 {
-			v := binary.LittleEndian.Uint32(reply.Data[i:])
-			pixels.Pix[i] = byte(v >> 16)
-			pixels.Pix[i+1] = byte(v >> 8)
-			pixels.Pix[i+2] = byte(v)
-			pixels.Pix[i+3] = 255
+		reply, err := xproto.GetImage(b.conn, xproto.ImageFormatZPixmap, xproto.Drawable(b.root), 0, 0, width, height, 0xffffffff).Reply()
+		if err != nil || ctx.Err() != nil || reply == nil || len(reply.Data) != int(width)*int(height)*4 {
+			return ErrUnavailable
 		}
+		// XGB gives each reply its own data buffer. Convert the validated
+		// little-endian BGRX visual in place instead of copying a full frame.
+		p := reply.Data
+		for i := 0; i < len(p); i += 4 {
+			p[i], p[i+2], p[i+3] = p[i+2], p[i], 255
+		}
+		if ctx.Err() != nil {
+			return ErrUnavailable
+		}
+		pixels := &image.RGBA{Pix: p, Stride: int(width) * 4, Rect: image.Rect(0, 0, int(width), int(height))}
 		// Reject observations taken across a display-layout transition.
 		_, _, current, err := b.geometry()
 		if err != nil || current != revision {
@@ -191,7 +227,10 @@ func (b *Backend) Observe(ctx context.Context) (Snapshot, error) {
 		snapshot = Snapshot{Image: pixels, DisplayID: b.displayID, GeometryRevision: revision, CapturedAt: time.Now().UTC()}
 		return nil
 	})
-	return snapshot, err
+	if err != nil {
+		return Snapshot{}, err
+	}
+	return snapshot, nil
 }
 
 func (b *Backend) pointer(command sessions.DesktopCommand) (*desktopv1.PointerAction, error) {
@@ -306,43 +345,44 @@ func (b *Backend) Apply(ctx context.Context, command sessions.DesktopCommand) er
 	})
 }
 func (b *Backend) ReleaseHeld(ctx context.Context) error {
-	return b.operation(ctx, false, func() error {
-		var result error
-		if b.clipboard != nil {
-			result = b.clipboard.clear()
-		}
-		for name, code := range b.heldKeys {
-			if err := b.event(xproto.KeyRelease, code, 0, 0); err != nil {
-				result = errors.Join(result, err)
-			} else {
-				delete(b.heldKeys, name)
-			}
-		}
-		for button := range b.held {
-			if err := b.event(xproto.ButtonRelease, button, 0, 0); err != nil {
-				result = errors.Join(result, err)
-			} else {
-				delete(b.held, button)
-			}
-		}
-		return result
-	})
+	return b.operation(ctx, false, b.releaseHeldLocked)
 }
-func (b *Backend) Close() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	err := b.ReleaseHeld(ctx)
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.conn != nil {
-		b.conn.Close()
-		b.wire.Close()
-		b.conn = nil
-		if b.clipboard != nil {
-			<-b.clipboard.done
-			b.clipboard = nil
+
+func (b *Backend) releaseHeldLocked() error {
+	var result error
+	if b.clipboard != nil {
+		result = b.clipboard.clear()
+	}
+	for name, code := range b.heldKeys {
+		if err := b.event(xproto.KeyRelease, code, 0, 0); err != nil {
+			result = errors.Join(result, err)
+		} else {
+			delete(b.heldKeys, name)
 		}
 	}
+	for button := range b.held {
+		if err := b.event(xproto.ButtonRelease, button, 0, 0); err != nil {
+			result = errors.Join(result, err)
+		} else {
+			delete(b.held, button)
+		}
+	}
+	return result
+}
+
+// Hold the input lock through neutral and disconnect. A concurrent command
+// cannot start another press between the last release and socket shutdown.
+func (b *Backend) Close() error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.conn == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err := b.operationLocked(ctx, false, interruptWire, b.releaseHeldLocked)
+	closeConnection(b.conn, b.wire, b.clipboard)
+	b.conn, b.clipboard = nil, nil
 	return err
 }
 
@@ -350,4 +390,22 @@ func (b *Backend) Close() error {
 // sends commands, allowing lock/user-session changes to release held input.
 func (b *Backend) CheckSession(ctx context.Context) error {
 	return b.operation(ctx, true, func() error { return nil })
+}
+
+// XGB owns the socket after a successful handshake. Its Close queues a
+// final round trip. Closing the socket underneath that request races the
+// writer and turns a normal shutdown into an I/O failure.
+func closeConnection(conn *xgb.Conn, wire net.Conn, clipboard *clipboardSelection) {
+	_ = wire.SetDeadline(time.Now().Add(2 * time.Second))
+	conn.Close()
+	if clipboard != nil {
+		<-clipboard.done
+		return
+	}
+	for {
+		event, err := conn.WaitForEvent()
+		if event == nil && err == nil {
+			return
+		}
+	}
 }

@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"device-control/strategy"
-	"device-control/strategy/androidadb"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 type tvHardwareFixture struct {
@@ -80,8 +80,8 @@ func TestSelectTVInputOneShotAndRequiresVerifiedFreshReadback(t *testing.T) {
 		if len(adapter.selectCalls) != 1 || adapter.selectCalls[0] != "com.vendor/.TvInput/HDMI2" || adapter.reads != 2 {
 			t.Fatalf("expected one exact dispatch and one post-readback, calls=%v reads=%d", adapter.selectCalls, adapter.reads)
 		}
-		if result.AuditID == "" || len(svc.Audit()) != 1 {
-			t.Fatalf("selection audit missing: result=%#v audits=%#v", result, svc.Audit())
+		if result.AuditID == "" || len(auditRecords(t, svc)) != 1 {
+			t.Fatalf("selection audit missing: result=%#v audits=%#v", result, auditRecords(t, svc))
 		}
 	})
 

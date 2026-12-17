@@ -1,91 +1,35 @@
-# Security — Device Control
-
-This document records the scenario's security and privacy posture.
-Update it before adding auth, user data, external APIs, payment flows,
-secrets, or sensitive business data.
-
-
-Use this document to answer:
-
-- What sensitive data exists?
-- How is access controlled?
-- Where do secrets come from?
-- Which threats are known and how are they mitigated?
+# Authority, privacy and incident response
 
 ## Data Sensitivity
 
-This scenario has an unusually high security ceiling for its size. It can
-tap anything on a personal phone, read anything rendered on its screen, and
-install software. Treat the control capability itself as a credential.
+A screen shows what the person can see, including account details, messages and other applications. Treat raw pixels, video, site storage, traces and report files as private. URLs and element text can contain personal data. The [data guide](../concepts/DATA.md) identifies the stores, age policy and deletion boundaries.
 
-| Data | Sensitivity | Owner | Details |
-|---|---|---|---|
-| Screen captures (frames, recordings) | **high** | flows | Authorized local capture is unredacted by default and uses the existing lease, evidence access, audit, and retention behavior. Optional redaction applies only configured transforms; metadata states whether it ran and that semantic content classification was not performed. |
-| Device logs | high | sessions | Application logs pulled from a device routinely contain tokens and personal identifiers. Local evidence follows the same explicit redaction choice; governed external sharing requires its separate classification checks. |
-| Clipboard contents | high | sessions | A copy/paste step can move credentials between apps. Clipboard values are never persisted to a run record; only the fact of the transfer is. |
-| Verb audit | medium | sessions | Reveals what was done to which device, when, by whom. Not secret, but it is the accountability record and must not be silently truncated. |
-| Lease records | medium | sessions | Show who held a device and when. Retained past expiry deliberately. |
-| Capability snapshots | low | devices | What a device can do; no user content. |
-| Flow definitions | low–medium | flows | Ordinarily benign, but a flow may embed a target string that is itself sensitive (an account name, a search term). Treated as owner data, not shared by default. |
-| Explicitly retained flow runs | potentially high | flows | Owner-selected durable records contain the full flow and run result, including targets, arguments and messages; they can contain private URLs or text. They are not automatically retained. Clipboard-step flows are refused, but this is not a general secret detector. Owner deletion removes the record, not live cache, artifact files, backups or SQLite WAL remnants. |
-| Strategy registrations | low | strategies | Adapter metadata only. |
-| Authentication profiles | high metadata | auth | Device binding, method, policy, and a credential-authority reference only. No credential value, pattern points, screen text, or capture path is stored. |
-
-Lease tokens are bearer credentials. `session acquire` returns the token once;
-live-session listings, kill responses, release responses, and audit surfaces
-return only the session id and lease metadata. Callers use that id for kill and
-release, while flows continue to send the token they received at acquisition.
+| Material | Handling |
+| --- | --- |
+| Native lease and browser grant | Keep with the current actor. Use the session ID for inspection. Never copy a bearer into a timeline or a bug report. |
+| Personal tab and profile | Explicitly share the intended target. Keep other tabs, cookies and the operating system out of scope. |
+| Input and clipboard | Enter secrets during a private handoff. Suppress sensitive input in the semantic record. Do not rely on a text filter to protect pixels. |
+| Screenshots and video | Stop recording before sensitive work. Confirm the preview, masks and recipients before export. [Capture limitations](../concepts/REDACTION.md) apply. |
+| Automation and evidence | Review literal values, targets, screenshots and each nested step. A recording is a candidate for reuse. Require an explicit review of any new effect. |
+| Buyer order file | Keep in a private directory. The bearer can retrieve private output. Share a sanitized finding, never the file. |
 
 ## Threat Model
 
-| Threat | Mitigation | Status |
-|---|---|---|
-| A consumer drives a device it was never granted | `vrooli-bridge` owns scopes, allowlisted verbs, and the short-lived device-lease authorization record; this scenario owns lease lifecycle semantics. Device-scoped dispatch is refused and audited unless bridge's held record matches the device and token. | Designed; `DVC-P0-004`. |
-| Two consumers silently interleave on one device | Exclusive leases with refusal (not queueing) on contention. Several strategies are physically single-session, so collision would otherwise corrupt evidence rather than error. | Designed; `DVC-P0-004`. |
-| Personal content appears in a local frame | Local authorized capture follows the existing lease and evidence path; optional configured transforms are explicit in evidence metadata and do not claim semantic classification. External sharing and publication remain subject to their separate governance. | Local behavior and optional transform are enforced in source and focused tests. |
-| An agent run goes further than intended | Bounds on step count, cost, and lease scope; abort at any moment; every action audited as a flow step. | Designed; `DVC-P1-005`. |
-| A session is left running unnoticed | Live sessions are persistently visible with holder and expiry, leases expire on their own, and kill is one action from CLI or UI. | Designed; `DVC-P0-009`. |
-| Screen content leaks to an inference provider | All inference routes through `ai-gateway`, which owns provider policy, privacy class, and route evidence. This scenario holds no provider client and cannot exfiltrate directly. | **Mitigated** — the vision rung uses the generated Connect client and caller-owned downscaling; unavailable routes are typed and never bypass the boundary. |
-| Provider secrets leak from this scenario | This scenario stores no provider credential of any kind. Enforced by an AST check, mirroring `ai-gateway`'s conformance rule. | Designed; `DVC-P0-007`. |
+A webpage can trigger requests to local services. A caller can also supply misleading identity headers, a workflow can reference a different target and a disconnected controller can submit old input. Check scope at the destination for every effect. Revalidate transient targets, control ownership and revocation. After uncertain delivery observe the result before repeating an action.
+
+The local workspace assumes a trusted machine. Bind it to loopback or the approved ingress. Keep untrusted code off the operator host. Browser origin checks address cross-site requests. A general-purpose network client can construct HTTP headers. Never expose the operator listener as a public service. Only the [dedicated worker](../../verification/DEDICATED.md) belongs behind the approved hosted verification channel.
 
 ## Auth And Authorization
 
-Authorization is two-layer, and neither layer substitutes for the other.
-
-1. **Reach authorization — owned by `vrooli-bridge`.** Whether this caller
-   may address a given node or attached device at all: pairing, trust,
-   per-node scopes, and the allowlisted verb manifest. This scenario asks;
-   it never decides.
-2. **Exclusivity — owned by this scenario.** Whether this caller may act on
-   that device *right now*, given that someone else may hold it. That is the
-   lease (`DVC-P0-004`). For a device-scoped verb, bridge also requires its
-   own held lease record to match the device and presented token; an opaque
-   token alone is never accepted.
-
-**Key invariant: no verb reaches a strategy without both a bridge-authorized
-reach and a held, unexpired lease.** A verb that passes one check and fails
-the other is refused, audited, and reported with which check failed.
-
-Authorization is enforced at the API/service layer. The CLI and UI render
-the decision; they never make it locally. This matters more than usual here,
-because the CLI is the agent-facing control surface — a check that lives
-only in the CLI is a check an agent can be steered around.
-
-There is no end-user auth model because there is exactly one owner. If the
-fleet ever spans owners, that is a security architecture change rather than
-a configuration change; see obstacle 1 in
-[`../business/MONETIZATION.md`](../business/MONETIZATION.md).
+1. **Local access** starts at [operator.Open](../../api/internal/operator/local.go). A person opening the application gets the local workspace immediately. Verified callers retain their identity. A rejected credential, cross-site request or delegated actor cannot fall back to local access. Keep checks for missing and failed credentials distinct.
+2. **Agent access** starts with a signed run and a fresh isolated browser by default. Scope the target and permitted destinations. A custom profile can restrict this. A personal session needs a separate handoff. A run cannot claim a session by supplying another actor's identifier.
+3. **Native input** requires a current exclusive lease. For a remote device, Bridge establishes reach and allowed operations. The local strategy verifies feasibility. A direct Studio desktop additionally requires local enrollment and confirmation in the active GUI login.
+4. **Observation** never grants control. Starting control, starting capture and allowing transfer are separate decisions. Verify [browser ingress](../../api/browser/ingress.go) before exposing a workflow, evidence or callback route.
+5. **Paid access** covers only the ordered verification. Match the buyer, site, checks, resource limits and artifact. The seller controls order state. Do not forward any private workspace authority to a worker.
 
 ## Secrets
 
-| Secret | Source | Required? | Details |
-|---|---|---|---|
-| `vrooli-bridge` API token | secrets-manager, injected by the lifecycle | yes | Authenticates dispatch to the reach plane under this scenario's consumer identity. Never logged and never written into evidence. |
-| Provider API keys | **not held** | no | This scenario stores no provider credential of any kind. All inference routes through `ai-gateway`, which owns provider policy. Enforced by an AST check (`DVC-P0-007`). |
-| ADB device keys | host, `~/.android` | no | Host-level trust between a host node and an attached Android device. Owned by the host; this scenario consumes the resulting reachability, not the key. |
-| iOS signing identity | host keychain on the macOS node | no | Needed by `ios-xcuitest` to sign WebDriverAgent. The private key never leaves the node and is never handled by this scenario. |
-
-## Open Security Decisions
+Keep provider secrets with Integration Hub or the credential authority. Browserbase is an explicit provider choice. AI analysis requires the selected funding route and consent. Do not silently switch to a cloud browser or remote inference after a local failure. Use secret references in saved programs. Suppress request headers, signed URLs, grant receipts and private step data in diagnostics.
 
 ## Device authentication boundary
 
@@ -122,26 +66,20 @@ These policy questions remain open for the first physical-device strategy:
 3. **Grant granularity.** Per-consumer scoped grants — by device, by verb
    class, by time window — versus a single all-or-nothing control grant.
 
-## Security Gaps
-
 ## Desktop security invariants
 
-- Capture and input require an active approved GUI user session and explicit
-  macOS permissions; readiness failures are fail-closed typed states.
-- One controller lease exists per desktop session. Raw input, semantic input,
-  and clipboard writes require the current lease epoch.
-- Viewers are read-only and cannot escalate through browser messages.
-- Clipboard text is explicit, bounded, direction-labeled, and excluded from
-  logs/evidence by default.
-- The companion has no general shell authority and is revocable by Bridge.
-- Screen frames and input events are not persisted.
+- Preserve any current login owner. A different user session or an ambiguous seat cannot acquire an existing grant. Verify both the effective desktop session and each platform permission.
+- Keep the unconfigured helper idle. Confirm the current API runtime and helper generation before lifecycle changes. A cleanup receipt and observed process exit answer different questions.
+- Bind pointer, keyboard, semantic and clipboard writes to the current control epoch. Cancel in-flight work on transfer. Screen delivery and presented cursor motion are passive.
+- Revoke Studio and Bridge reach independently. An explicitly enrolled Studio-only desktop stays out of Portal discovery. A discoverable display still needs a lease to accept input.
 
-| Gap | Severity | Revisit Trigger |
-|---|---|---|
-| Redaction policy needs broader owner review | **high** | Before additional consumers or retention policies expose real-device evidence beyond the current verified producer rules. |
-| No per-consumer grant granularity | medium | Before any consumer beyond the delivery ramps holds a lease. |
-| Unattended agent control unresolved | medium | Before `DVC-P1-005` (agent mode) ships. |
-| No visual-understanding route in `ai-gateway` | blocking for `ai.*` only | Declared dependency, not a workaround target. `ai.*` steps report `unavailable` naming it until the gateway capability exists. |
+## Open Security Decisions
+
+Before expanding distribution, qualify the actual compositor, macOS permissions and remote route on each host. Record the operating system, consent outcome and typed failure. A private nested desktop proves the tested path only. Review sensitive fields in every new recording source and deny unreviewed evidence transfer.
+
+## Security Gaps
+
+There is no general guarantee of automatic video redaction. A retained recording can include pixels outside a field the system recognized. Treat any possible exposure as an incident. Stop sharing, release or revoke the affected controller, restrict access to artifacts and determine the affected scope from metadata. Work through the secret owner for any necessary rotation. Do not paste the content into logs or chat.
 
 ## Cross-References
 

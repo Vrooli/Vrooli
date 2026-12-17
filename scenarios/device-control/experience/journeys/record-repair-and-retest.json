@@ -1,0 +1,62 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "record-repair-and-retest",
+    "title": "Record, repair and retest a browser action",
+    "purpose": "Turn a controlled local action into a program, keep a failed result, then verify a deliberate repair.",
+    "prd_refs": [
+      "OT-P0-004",
+      "OT-P0-005",
+      "OT-P0-008",
+      "OT-P1-008"
+    ]
+  },
+  "steps": [
+    {
+      "page": "devices",
+      "state": "browsers",
+      "intent": "Choose a disposable managed browser. Reconnect if its previous page is unavailable."
+    },
+    {
+      "page": "live",
+      "state": "default",
+      "intent": "Open the named target. Take control, start action recording, navigate to the isolated form and submit once.",
+      "via": "named device"
+    },
+    {
+      "page": "library",
+      "state": "default",
+      "intent": "Stop recording, review the action map, create a draft, remove any stale starting page, save, validate and approve a single attempt.",
+      "via": "Create program draft"
+    },
+    {
+      "page": "runs",
+      "state": "default",
+      "intent": "Inspect the expected failure after the fixture changes the submit button selector.",
+      "via": "execution receipt"
+    },
+    {
+      "page": "library",
+      "state": "default",
+      "intent": "Correct the target, save a revision and review the new attempt.",
+      "via": "Repair in editor"
+    },
+    {
+      "page": "runs",
+      "state": "default",
+      "intent": "Confirm completion, one additional local receipt and the unchanged prior failure.",
+      "via": "Run once"
+    }
+  ],
+  "claims": [
+    {
+      "id": "effects",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Exactly two local submissions occur, one manual and one from the successful retest. Playback, validation and failed resolution have no side effect.",
+      "rationale": "An external receipt distinguishes execution from interface feedback."
+    }
+  ]
+}

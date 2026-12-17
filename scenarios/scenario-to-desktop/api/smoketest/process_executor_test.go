@@ -592,3 +592,53 @@ func TestProcessExecutorCleansOwnedExecutableAfterMarkersAreCleared(t *testing.T
 		t.Fatalf("sibling executable outside the owned root was stopped: %v", err)
 	}
 }
+
+func TestProcessExecutorMeasuresOnlyExplicitSmokeLaunch(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		repocontracttest.SkipPlatform(t, "managed AppImage execution")
+	}
+	executor := smoketest.NewProcessExecutor(mocks.NewMockLogger())
+	// An inherited smoke ID must not enable a stamp on build commands.
+	t.Setenv("SMOKE_TEST_RUN_ID", "ambient")
+	t.Setenv("S2D_PROCESS_STARTED_AT", "")
+	t.Setenv("S2D_PROCESS_MONOTONIC_NS", "")
+	const script = `printf '%s %s' "$S2D_PROCESS_STARTED_AT" "$S2D_PROCESS_MONOTONIC_NS"`
+	ordinary, err := executor.ExecuteWithResult(t.Context(), "", "/bin/sh", []string{"-c", script}, nil, time.Second)
+	if err != nil || strings.TrimSpace(ordinary.Stdout) != "" {
+		t.Fatalf("unexpected stamp on ordinary command: %v, %v", ordinary, err)
+	}
+	before := time.Now()
+	measured, err := executor.ExecuteWithResult(t.Context(), "", "/bin/sh", []string{"-c", script},
+		[]string{"SMOKE_TEST_RUN_ID=fixture", "S2D_PROCESS_STARTED_AT=untrusted", "S2D_PROCESS_MONOTONIC_NS=-1"}, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wall string
+	var ticks int64
+	if _, err := fmt.Sscan(measured.Stdout, &wall, &ticks); err != nil || ticks <= 0 {
+		t.Fatalf("missing paired clock: %q, %v", measured.Stdout, err)
+	}
+	stamp, err := time.Parse(time.RFC3339Nano, wall)
+	if err != nil || stamp.Before(before) || stamp.After(time.Now()) {
+		t.Fatalf("expected actual launch time, got %q, %v", wall, err)
+	}
+}
+
+func TestProcessExecutorPrivateSmokeEnvironment(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		repocontracttest.SkipPlatform(t, "managed AppImage execution")
+	}
+	for _, key := range []string{"HOME", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "S2D_PRIVATE_SENTINEL", "SSH_AUTH_SOCK", "XAUTHORITY"} {
+		t.Setenv(key, "host-environment")
+	}
+	executor := smoketest.NewProcessExecutor(mocks.NewMockLogger())
+	for _, root := range []string{"", t.TempDir()} {
+		res, err := executor.ExecuteWithResult(t.Context(), "", "/usr/bin/env", nil, []string{"SMOKE_TEST_RUN_ID=fixture", "TMPDIR=" + root, "HOME=/fixture", "DISPLAY=:991"}, time.Second)
+		if err != nil || res.ExitCode != 0 {
+			t.Fatalf("could not inspect fixture environment: %v", err)
+		}
+		if strings.Contains(res.Stdout, "host-environment") || !strings.Contains(res.Stdout, "HOME=/fixture\n") || !strings.Contains(res.Stdout, "DISPLAY=:991\n") {
+			t.Fatal("packaged validation must inherit only explicit profile and display values")
+		}
+	}
+}

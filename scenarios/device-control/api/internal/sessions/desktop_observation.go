@@ -60,6 +60,14 @@ type DesktopApplicationObserver interface {
 	ObserveApplication(context.Context, string, string, string) (DesktopObservation, error)
 }
 
+// DesktopSharing is implemented only by displays with a separate compositor
+// grant. Keep its local consent prompt outside the lease database lock.
+type DesktopSharing interface {
+	NeedsSharing(control bool) bool
+	PrepareObservation(context.Context, bool) error
+	EndSharing(context.Context) error
+}
+
 type DesktopObserver interface {
 	Observe(context.Context) (DesktopObservation, error)
 }
@@ -90,6 +98,24 @@ func (c *DesktopController) observe(ctx context.Context, lease DesktopLease, pro
 	}
 	ctx, cancel := c.nativeContext(ctx, lease)
 	defer cancel()
+	if sharing, ok := c.native.(DesktopSharing); ok && sharing.NeedsSharing(lease.Control) {
+		// A transfer-only grant cannot replace the original shared screen or
+		// start a new compositor prompt after that permission was withdrawn.
+		if c.authority.Authorize(ctx, lease, "open") != nil {
+			return snapshot, ErrDesktopAdmission
+		}
+		if err := c.repo.Update(ctx, func(s *DesktopState) error {
+			if !c.admitted(s, lease) {
+				return ErrDesktopAdmission
+			}
+			return nil
+		}); err != nil {
+			return snapshot, err
+		}
+		if err := sharing.PrepareObservation(ctx, lease.Control); err != nil {
+			return snapshot, err
+		}
+	}
 	// Capture is serialized with takeover, expiry and input. Recheck admission
 	// after capture so a mid-capture expiry/revocation cannot release pixels.
 	err := c.repo.Update(ctx, func(s *DesktopState) error {

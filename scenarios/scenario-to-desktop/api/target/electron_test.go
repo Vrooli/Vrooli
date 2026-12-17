@@ -120,7 +120,7 @@ func TestBuildElectronLaunchArgumentsBindsLoopbackAndScopedIdentity(t *testing.T
 		"--user-data-dir=/tmp/vrooli-validation/profile",
 	}
 	if runtime.GOOS == "linux" {
-		wantArgs = append(wantArgs, "--no-sandbox", "--ozone-platform=x11")
+		wantArgs = append(wantArgs, "--ozone-platform=x11")
 	}
 	wantArgs = append(wantArgs, "--ignore-certificate-errors-spki-list="+fixturePin)
 	if !reflect.DeepEqual(args, wantArgs) {

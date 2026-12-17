@@ -1,64 +1,53 @@
 package x11
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"database/sql"
-	"device-control/internal/testutil"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/testutil"
 	"image/png"
 	"net"
 	"net/http"
-	"os"
-	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
-	"device-control/internal/sessions"
 	"github.com/jezek/xgb/xproto"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/localprincipal"
 	"github.com/vrooli/api-core/targetmodel"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop/desktopv1connect"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	_ "modernc.org/sqlite"
 )
 
-func isolatedDisplay(t *testing.T) uint16 {
+func isolatedDisplay(t *testing.T) (uint16, string) {
 	t.Helper()
-	path, err := exec.LookPath("Xvfb")
-	if err != nil {
-		t.Skip("Xvfb fixture unavailable")
+	display, cookie, _ := testutil.IsolatedDisplay(t)
+	return display, cookie
+}
+
+func TestXvfbRejectsUnapprovedClients(t *testing.T) {
+	display, _ := isolatedDisplay(t)
+	b, err := newBackend(t.Context(), display, strings.Repeat("00", 16), func(context.Context, Peer) error { return nil })
+	if b != nil {
+		defer b.Close()
 	}
-	read, write, err := os.Pipe()
-	require.NoError(t, err)
-	ctx, cancel := context.WithCancel(context.Background())
-	command := exec.CommandContext(ctx, path, "-displayfd", "3", "-screen", "0", "640x480x24", "-nolisten", "tcp", "-ac")
-	command.ExtraFiles = []*os.File{write}
-	require.NoError(t, command.Start())
-	write.Close()
-	t.Cleanup(func() { cancel(); _ = command.Wait(); read.Close() })
-	require.NoError(t, read.SetReadDeadline(time.Now().Add(5*time.Second)))
-	line, err := bufio.NewReader(read).ReadString('\n')
-	require.NoError(t, err)
-	number, err := strconv.ParseUint(strings.TrimSpace(line), 10, 16)
-	require.NoError(t, err)
-	return uint16(number)
+	require.ErrorIs(t, err, ErrUnavailable)
 }
 
 func TestNativeX11CapturePointerAndRelease(t *testing.T) { // [REQ:DEVICECONTROL-EVERYWHERE-NAT-01] [REQ:DEVICECONTROL-EVERYWHERE-NAT-09]
-	display := isolatedDisplay(t)
+	display, cookie := isolatedDisplay(t)
 	allowed := true
-	backend, err := newBackend(context.Background(), display, strings.Repeat("00", 16), func(context.Context, Peer) error {
+	backend, err := newBackend(context.Background(), display, cookie, func(context.Context, Peer) error {
 		if !allowed {
 			return ErrUnavailable
 		}
@@ -117,9 +106,9 @@ func TestNativeX11CapturePointerAndRelease(t *testing.T) { // [REQ:DEVICECONTROL
 }
 
 func TestNativeX11KeyboardOwnershipAndRelease(t *testing.T) { // [REQ:DEVICECONTROL-EVERYWHERE-NAT-09]
-	display := isolatedDisplay(t)
+	display, cookie := isolatedDisplay(t)
 	allowed := true
-	b, err := newBackend(context.Background(), display, strings.Repeat("00", 16), func(context.Context, Peer) error {
+	b, err := newBackend(context.Background(), display, cookie, func(context.Context, Peer) error {
 		if !allowed {
 			return ErrUnavailable
 		}
@@ -170,8 +159,8 @@ func TestNativeX11KeyboardOwnershipAndRelease(t *testing.T) { // [REQ:DEVICECONT
 }
 
 func TestNativeX11WheelDeliveryAndBounds(t *testing.T) {
-	display := isolatedDisplay(t)
-	b, err := newBackend(context.Background(), display, strings.Repeat("00", 16), func(context.Context, Peer) error { return nil })
+	display, cookie := isolatedDisplay(t)
+	b, err := newBackend(context.Background(), display, cookie, func(context.Context, Peer) error { return nil })
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = b.Close() })
 	require.NoError(t, xproto.ChangeWindowAttributesChecked(b.conn, b.root, xproto.CwEventMask, []uint32{xproto.EventMaskButtonPress | xproto.EventMaskButtonRelease}).Check())
@@ -215,10 +204,16 @@ func TestNativeX11WheelDeliveryAndBounds(t *testing.T) {
 }
 
 func TestAuthenticatedHelperObservesAndControlsNativeX11(t *testing.T) {
-	display := isolatedDisplay(t)
-	backend, err := newBackend(context.Background(), display, strings.Repeat("00", 16), func(context.Context, Peer) error { return nil })
+	display, cookie := isolatedDisplay(t)
+	backend, err := newBackend(context.Background(), display, cookie, func(context.Context, Peer) error { return nil })
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = backend.Close() })
+	// This second connection is a tiny synthetic application on the private
+	// Xvfb display. It changes color only after receiving the actual X event.
+	app, err := newBackend(t.Context(), display, cookie, func(context.Context, Peer) error { return nil })
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = app.Close() })
+	require.NoError(t, xproto.ChangeWindowAttributesChecked(app.conn, app.root, xproto.CwEventMask, []uint32{xproto.EventMaskButtonRelease}).Check())
 	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "helper.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { db.Close() })
@@ -275,6 +270,7 @@ func TestAuthenticatedHelperObservesAndControlsNativeX11(t *testing.T) {
 	require.Equal(t, 480, pixels.Bounds().Dy())
 	act := connect.NewRequest(&desktopv1.ActRequest{Lease: wireLease, CommandId: "native-wire-click", GeometryRevision: captured.Msg.GeometryRevision, Action: &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: &desktopv1.PointerAction{Kind: desktopv1.PointerAction_KIND_CLICK, Button: desktopv1.PointerAction_BUTTON_PRIMARY, DisplayId: captured.Msg.DisplayId, X: 210, Y: 130}}}})
 	act.Header().Set("Authorization", "DesktopGrant "+token)
+	start := time.Now()
 	receipt, err := client.Act(context.Background(), act)
 	require.NoError(t, err)
 	require.Equal(t, "applied", receipt.Msg.Receipt.Outcome)
@@ -283,6 +279,24 @@ func TestAuthenticatedHelperObservesAndControlsNativeX11(t *testing.T) {
 	require.EqualValues(t, 210, pointer.RootX)
 	require.EqualValues(t, 130, pointer.RootY)
 	require.Zero(t, pointer.Mask&xproto.ButtonMask1)
+	require.Eventually(t, func() bool {
+		event, err := app.conn.PollForEvent()
+		click, ok := event.(xproto.ButtonReleaseEvent)
+		return err == nil && ok && click.Detail == 1 && click.RootX == 210 && click.RootY == 130
+	}, time.Second, time.Millisecond)
+	require.NoError(t, xproto.ChangeWindowAttributesChecked(app.conn, app.root, xproto.CwBackPixel, []uint32{0x00ff00}).Check())
+	require.NoError(t, xproto.ClearAreaChecked(app.conn, false, app.root, 0, 0, 0, 0).Check())
+	changed, err := client.Observe(t.Context(), observe)
+	require.NoError(t, err)
+	painted, err := png.Decode(bytes.NewReader(changed.Msg.Png))
+	require.NoError(t, err)
+	_, priorGreen, _, _ := pixels.At(210, 130).RGBA()
+	r, g, b, _ := painted.At(210, 130).RGBA()
+	require.Zero(t, priorGreen)
+	require.Zero(t, r)
+	require.EqualValues(t, 65535, g)
+	require.Zero(t, b)
+	t.Logf("private Xvfb click to changed decoded frame in %s", time.Since(start).Round(time.Millisecond))
 	// Revoke after a native press, without sending any further helper request.
 	// The maintenance loop must release it while the original lease is unexpired.
 	act.Msg.CommandId = "native-held-button"
@@ -298,4 +312,52 @@ func TestAuthenticatedHelperObservesAndControlsNativeX11(t *testing.T) {
 		return err == nil && pointer != nil && pointer.Mask&xproto.ButtonMask1 == 0
 	}, 2*time.Second, 10*time.Millisecond)
 
+}
+
+func TestNativeX11CloseReleasesControl(t *testing.T) {
+	display, cookie := isolatedDisplay(t)
+	create := func() *Backend {
+		b, err := newBackend(t.Context(), display, cookie, func(context.Context, Peer) error { return nil })
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, b.Close()) })
+		return b
+	}
+	app, controller := create(), create()
+	screen, err := controller.Observe(t.Context())
+	require.NoError(t, err)
+	payload, err := protojson.Marshal(&desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: &desktopv1.PointerAction{
+		Kind: desktopv1.PointerAction_KIND_DOWN, Button: desktopv1.PointerAction_BUTTON_PRIMARY,
+		DisplayId: screen.DisplayID, X: 12, Y: 23,
+	}}})
+	require.NoError(t, err)
+	cmd := sessions.DesktopCommand{Payload: payload, GeometryRevision: screen.GeometryRevision}
+	require.NoError(t, controller.Apply(t.Context(), cmd))
+	pointer, err := xproto.QueryPointer(app.conn, app.root).Reply()
+	require.NoError(t, err)
+	require.NotZero(t, pointer.Mask&xproto.ButtonMask1)
+	require.NoError(t, controller.Close())
+	require.ErrorIs(t, controller.Apply(t.Context(), cmd), ErrUnavailable)
+	pointer, err = xproto.QueryPointer(app.conn, app.root).Reply()
+	require.NoError(t, err)
+	require.Zero(t, pointer.Mask&xproto.ButtonMask1)
+}
+
+func TestCancelledDisplayReadPreservesControlConnection(t *testing.T) {
+	display, cookie := isolatedDisplay(t)
+	b, err := newBackend(t.Context(), display, cookie, func(context.Context, Peer) error { return nil })
+	require.NoError(t, err)
+	defer b.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	require.ErrorIs(t, b.readDisplay(ctx, func() error {
+		cancel()
+		// The canceled read must drain on this connection. A replacement
+		// connection would silently discard any prior XTEST state.
+		_, _, _, err := b.geometry()
+		return err
+	}), ErrUnavailable)
+	require.NoError(t, b.ReleaseHeld(t.Context()))
+	frame, err := b.Observe(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, 640, frame.Image.Bounds().Dx())
 }

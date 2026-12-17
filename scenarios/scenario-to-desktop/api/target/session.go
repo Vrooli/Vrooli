@@ -216,6 +216,16 @@ func StartElectronSession(ctx context.Context, opts ElectronSessionOptions) (*El
 	}
 
 	args, scopedEnv, err := BuildElectronLaunchArguments(opts.Launch)
+	var imageTemp string
+	if err == nil && strings.EqualFold(filepath.Ext(opts.ArtifactPath), ".AppImage") {
+		// Some runtimes reuse files in a predictable directory below TMPDIR
+		// and can leave the tree behind on exit. Give each launch new private
+		// scratch space, even when restarting with the same profile.
+		imageTemp, err = os.MkdirTemp(opts.networkRoot, "image-")
+		if err != nil {
+			err = fmt.Errorf("prepare private AppImage extraction: %w", err)
+		}
+	}
 	if err != nil {
 		if cdpBridge != nil {
 			_ = cdpBridge.Close()
@@ -228,6 +238,14 @@ func StartElectronSession(ctx context.Context, opts ElectronSessionOptions) (*El
 		}
 		return nil, err
 	}
+	var process ElectronProcess
+	if imageTemp != "" {
+		defer func() {
+			if process == nil {
+				_ = os.RemoveAll(imageTemp)
+			}
+		}()
+	}
 	env := append([]string(nil), os.Environ()...)
 	for key, value := range opts.Environment {
 		env = append(env, key+"="+value)
@@ -235,11 +253,14 @@ func StartElectronSession(ctx context.Context, opts ElectronSessionOptions) (*El
 	for key, value := range scopedEnv {
 		env = append(env, key+"="+value)
 	}
+	launchTemp := imageTemp
 	if opts.OfflineNetwork {
+		if launchTemp == "" {
+			launchTemp = filepath.Join(opts.networkRoot, "tmp")
+		}
 		env = scrubOfflineCredentialEnvironment(env)
 		env = append(env,
 			"HOME="+opts.Launch.UserDataDir,
-			"TMPDIR="+filepath.Join(opts.networkRoot, "tmp"),
 			"XDG_CACHE_HOME="+filepath.Join(opts.networkRoot, "cache"),
 			"XDG_DATA_HOME="+filepath.Join(opts.networkRoot, "xdg-data"),
 			"XDG_CONFIG_HOME="+filepath.Join(opts.networkRoot, "xdg-config"),
@@ -255,13 +276,14 @@ func StartElectronSession(ctx context.Context, opts ElectronSessionOptions) (*El
 		env = withoutEnvironmentKey(env, "S2D_BUNDLED_TARGET_PATH")
 		env = append(env, "S2D_BUNDLED_TARGET_PATH="+descriptorPath)
 	}
-	// AppImage's normal launch path attempts a FUSE mount. Validation runs in
-	// managed/headless environments where FUSE is commonly unavailable; use
-	// the AppImage-supported extraction mode instead. This is an environment
-	// toggle, not a shell wrapper, so the artifact still receives the exact
-	// validation argv and remains owned by this session.
-	if strings.EqualFold(filepath.Ext(opts.ArtifactPath), ".AppImage") {
-		env = append(env, "APPIMAGE_EXTRACT_AND_RUN=1")
+	if launchTemp != "" {
+		env = append(withoutEnvironmentKey(env, "TMPDIR"), "TMPDIR="+launchTemp)
+	}
+	if imageTemp != "" {
+		// Keep the exact artifact and argv under session ownership. No
+		// shell or FUSE access is needed for the headless worker.
+		env = withoutEnvironmentKey(env, "NO_CLEANUP")
+		env = append(withoutEnvironmentKey(env, "APPIMAGE_EXTRACT_AND_RUN"), "APPIMAGE_EXTRACT_AND_RUN=1")
 	}
 	starter := opts.StartProcess
 	if starter == nil {
@@ -270,7 +292,7 @@ func StartElectronSession(ctx context.Context, opts ElectronSessionOptions) (*El
 	processPath, processArgs := opts.ArtifactPath, args
 	upstreamBridges := make([]*unixUpstreamBridge, 0, len(opts.Launch.OfflineLoopbackUpstreams))
 	if opts.OfflineNetwork {
-		processPath, processArgs, err = isolatedElectronCommand(opts.networkRoot, opts.Launch.UserDataDir, cdpBridge.socketPath, filepath.Join(opts.networkRoot, "renderer.sock"), opts.Launch.CDPPort, opts.ArtifactPath, args, opts.Launch.OfflineLoopbackUpstreams, opts.Launch.PrivateSecretService, opts.Environment)
+		processPath, processArgs, err = isolatedElectronCommand(opts.networkRoot, opts.Launch.UserDataDir, launchTemp, cdpBridge.socketPath, filepath.Join(opts.networkRoot, "renderer.sock"), opts.Launch.CDPPort, opts.ArtifactPath, args, opts.Launch.OfflineLoopbackUpstreams, opts.Launch.PrivateSecretService, opts.Environment)
 		if err != nil {
 			_ = cdpBridge.Close()
 			if ownedNetworkRoot {
@@ -293,7 +315,7 @@ func StartElectronSession(ctx context.Context, opts ElectronSessionOptions) (*El
 			upstreamBridges = append(upstreamBridges, bridge)
 		}
 	}
-	process, err := starter(ctx, processPath, processArgs, env)
+	process, err = starter(ctx, processPath, processArgs, env)
 	if err != nil {
 		for _, bridge := range upstreamBridges {
 			_ = bridge.Close()
@@ -327,6 +349,11 @@ func StartElectronSession(ctx context.Context, opts ElectronSessionOptions) (*El
 	}
 	go func() {
 		waitErr := process.Wait()
+		if imageTemp != "" {
+			if err := os.RemoveAll(imageTemp); err != nil {
+				waitErr = fmt.Errorf("remove private AppImage extraction after exit (%v): %w", waitErr, err)
+			}
+		}
 		session.waitMu.Lock()
 		session.waitErr = waitErr
 		session.waitMu.Unlock()

@@ -1,4 +1,47 @@
-# Linux desktop companion
+# Device Control desktop companion
+
+## macOS and minimouse qualification
+
+This check requires the Mac owner's explicit approval for the named node,
+account and display. Use an empty test login with a disposable window that
+changes color on a button click or Enter. Keep personal screens, accounts and
+clipboard data out of the check. If the node is offline or the user has not
+shared the display, leave it untouched.
+
+1. Confirm that the Bridge node is online and has a verified control-plane
+   pin. Follow the [Bridge activation instructions](../../../vrooli-bridge/docs/operations/RUNBOOK.md#macos-desktop-activation)
+   to inspect the companion, verify the native build and activate it only
+   after consent. Use the target's active GUI user and display `main`.
+   The Bridge agent and companion communicate over the same user's private
+   socket. The agent's presence-only mode needs an explicit desktop opt-in.
+2. In Web Console open **Settings → Devices → approved Mac → Details → Desktop**.
+   Inspect readiness before starting a viewer. This preflight checks session,
+   display, permission and encoder availability without capturing pixels or
+   reading clipboard content. The Mac user handles Screen Recording and
+   Accessibility prompts locally. The LaunchAgent searches `/opt/homebrew/bin`
+   and `/usr/local/bin` for FFmpeg with libvpx VP8 support.
+3. On the shared test display, attach as an observer. Confirm that the viewer
+   shows the test window and that input requires control. Check HTTPS frames
+   and, only on an approved peer route, WebRTC. Take control, click the test
+   button and press Enter. Check that each action changes the displayed color
+   once. Measure from user action to visible change for each transport.
+4. Pause the preview before sensitive input. Confirm that viewers stop seeing
+   fresh content. Release control and confirm the released lease cannot send
+   input. Close the viewer and reconnect with a new session. Have the Mac
+   owner lock the test session and confirm that capture and input stop.
+   After unlock, check the selected monitor and acquire fresh control.
+5. Close the session and inspect readiness. If this was a temporary activation,
+   obtain consent to revoke it and check the typed receipt. Removal is a
+   separate owner decision. Keep only versions, timings, result codes and
+   redacted session references.
+
+The Linux qualification covers the private signed Bridge route, isolated X11
+capture, authorization and revocation, virtual WebRTC, independently decoded
+VP8 and portable Darwin builds. Native Apple SDK linkage, ScreenCaptureKit,
+TCC permission prompts, Retina scaling and real Mac latency require the opt-in
+hardware check above.
+
+## Linux desktop companion
 
 For a Wayland login, build the Linux companion and install it from the desktop
 account with `install-linux --wayland <binary> active-user gnome` (or `kde`).
@@ -55,12 +98,36 @@ desktop protocol with `VROOLI_BRIDGE_DESKTOP_COMPANION=1` in its user service
 environment. This leaves general scenario requests, shell jobs and
 provisioning restricted. The agent must have a verified control-plane pin.
 
-Use **Web Console → Settings → Devices → swarminator → Details → Desktop**.
+Use **Web Console → Settings → Devices → approved computer → Details → Desktop**.
 The Linux companion offers same-origin HTTPS frames for phone or tunnel
 connections and WebRTC for networks with a viable peer route. Device Control
 owns the session, input lease, and frame lifecycle in both cases. The
 on-screen typing field sends printable ASCII to the focused desktop field and
-clears after submit. Linux clipboard transfer is currently unavailable.
+clears after submit. X11 offers clipboard transfer only when the desktop
+grants that capability and the browser permits the requested action.
+Wayland does not offer clipboard transfer.
+
+### Check the desktop session
+
+1. Use an explicitly shared test login and a blank window that visibly
+   responds to a click. Open **View only** and confirm that a click has no
+   effect. Select **Done**, then **Open with WebRTC** on the same display.
+2. Wait for the first live image. Web Console sends the offer before its
+   network candidates. The companion starts capture when the peer connects.
+   A displayed round-trip time measures network transport. Measure input
+   response separately from pointer release to the first changed pixels.
+3. In **More desktop options**, choose **Pause desktop capture** before
+   private entry. Check that the preview disappears. Resume, then choose
+   **Release control**. Observe mode must ignore clicks. Choose **Take
+   control** to obtain a fresh lease.
+4. Lock the test login while viewing. The companion retires the session
+   and releases held keys. The viewer removes the previous image when
+   the data channel closes. Unlock locally and choose **Reconnect**.
+   A revoked lease requires closing the session and opening a new one.
+   Check the selected display and control status before continuing.
+5. Select **Done**. If cleanup is pending, retry closing that same session
+   before starting another. A new controller remains blocked until the
+   companion can confirm that held input was released.
 
 Inspect with `systemctl --user status vrooli-desktop-companion.socket
 vrooli-desktop-companion.service`. To withdraw access, stop the service and

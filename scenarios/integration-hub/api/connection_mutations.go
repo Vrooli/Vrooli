@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/browserbase"
 	"github.com/vrooli/cli-core/keycatalog"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 )
@@ -49,6 +50,9 @@ func createConnector(request *commonv1.ConnectionMutationRequest) (keycatalog.Co
 	spec, ok := keycatalog.Lookup(strings.TrimSpace(request.GetConnectorId()))
 	if !ok {
 		return keycatalog.Connector{}, connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported connector"))
+	}
+	if spec.ID == "browserbase" && request.GetConnectionId() != "" && !(browserbase.Request{ConnectionID: request.GetConnectionId()}).Valid() {
+		return keycatalog.Connector{}, connect.NewError(connect.CodeInvalidArgument, errors.New("a short Browserbase connection ID is required"))
 	}
 	if strings.TrimSpace(request.GetCredentialValue()) == "" {
 		return keycatalog.Connector{}, connect.NewError(connect.CodeInvalidArgument, errors.New("write-only credential value is required"))
@@ -119,6 +123,7 @@ func (h *Hub) RotateConnection(ctx context.Context, req *connect.Request[commonv
 }
 
 func (h *Hub) commitRotation(ctx context.Context, record ConnectionRecord, key string, request *commonv1.ConnectionMutationRequest) (*connect.Response[commonv1.ConnectionMutationResponse], error) {
+	clearBrowserGrant(&record)
 	record.Status = commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED
 	record.ReasonCode = ""
 	record.ProviderCheck = nil
@@ -161,6 +166,7 @@ func (h *Hub) checkConnection(ctx context.Context, req *connect.Request[commonv1
 
 func applyCredentialStatus(record *ConnectionRecord, status CredentialStatus, statusErr error, now time.Time) {
 	if statusErr != nil || status.ProviderState != "available" || !status.Configured || status.Version != record.CredentialVersion {
+		clearBrowserGrant(record)
 		record.ProviderCheck = nil
 		record.CredentialVersion = ""
 	}

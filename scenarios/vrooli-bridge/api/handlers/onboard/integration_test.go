@@ -41,6 +41,18 @@ const (
 	intCode   = "INTEGRATIONPAIRINGCODE234567ABCD"
 )
 
+// passThroughRevisionResolver returns explicit revisions unchanged for handler
+// tests that exercise transport rather than revision resolution.
+type passThroughRevisionResolver struct{}
+
+func (passThroughRevisionResolver) Resolve(_ context.Context, requested string) (string, error) {
+	return requested, nil
+}
+
+func (passThroughRevisionResolver) ResolveWorkingTree(_ context.Context, requested string) (string, error) {
+	return requested, nil
+}
+
 // TestOnboarding_FullFlow_ThroughConnectHandler drives StartOnboarding →
 // WaitOnboarding through the real Connect handler and the real SSH capability
 // (system ssh/scp + the streaming remote exec) against an in-process sshd, with
@@ -66,7 +78,7 @@ func TestOnboarding_FullFlow_ThroughConnectHandler(t *testing.T) {
 	driver := onboard.NewSSHDriver(sshSvc, stubPath)
 	issuer := &mocks.FakeCodeIssuer{Code: intCode}
 	confirmer := &mocks.FakeOnlineConfirmer{Online: true}
-	svc := onboard.NewService(onboard.NewSQLiteRepository(d, schedule.System()), driver, issuer, confirmer, schedule.System(), onboard.WithEnrollmentResolver(onboard.EnrollmentResolverFunc(func(context.Context, string) (string, bool, error) { return intNodeID, true, nil })))
+	svc := onboard.NewService(onboard.NewSQLiteRepository(d, schedule.System()), driver, issuer, confirmer, schedule.System(), onboard.WithEnrollmentResolver(onboard.EnrollmentResolverFunc(func(context.Context, string) (string, bool, error) { return intNodeID, true, nil })), onboard.WithRevisionResolver(&passThroughRevisionResolver{}))
 
 	handler := onboardhandler.NewConnectHandler(onboardhandler.Deps{Service: svc, SelfTargetCheck: func(string) error { return nil }})
 
@@ -193,7 +205,7 @@ func TestOnboarding_RestartResume_RealSQLite(t *testing.T) {
 	require.NoError(t, err)
 
 	// Process B boots over the same DB and reconciles orphans at startup.
-	svcB := onboard.NewService(onboard.NewSQLiteRepository(d, clk), &mocks.FakeSSHDriver{}, &mocks.FakeCodeIssuer{Code: intCode}, &mocks.FakeOnlineConfirmer{}, clk)
+	svcB := onboard.NewService(onboard.NewSQLiteRepository(d, clk), &mocks.FakeSSHDriver{}, &mocks.FakeCodeIssuer{Code: intCode}, &mocks.FakeOnlineConfirmer{}, clk, onboard.WithRevisionResolver(&passThroughRevisionResolver{}))
 	n, err := svcB.ResumeInterrupted(context.Background())
 	require.NoError(t, err)
 	require.Equal(t, 1, n)

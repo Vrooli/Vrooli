@@ -12,11 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"device-control/internal/discovery"
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/discovery"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
-
-const defaultPort = 8009
 
 type Device struct {
 	ID, Name, Model, Endpoint string
@@ -26,6 +25,9 @@ type Device struct {
 	Address                   string
 	Port                      int
 	TXT                       map[string]string
+	// Cast's DNS-SD service may have both A and AAAA records.
+	alternatives []string
+	PeerSHA256   string
 }
 
 type ReceiverStatus struct {
@@ -48,7 +50,6 @@ type Client interface {
 	SetVolume(context.Context, float64) error
 	SetMuted(context.Context, bool) error
 	Launch(context.Context, string) error
-	Media(context.Context, string) error
 	Observe(context.Context, Observer) error
 	Close() error
 }
@@ -59,8 +60,7 @@ type Discovery interface {
 
 type Strategy struct {
 	devices  []Device
-	serial   string
-	endpoint string
+	selected *Device
 	client   Client
 	discover Discovery
 	interval time.Duration
@@ -123,34 +123,55 @@ func propertyDescriptors() []strategy.PropertyDescriptor {
 	}
 }
 
+func (d Device) InventoryID() string {
+	key := d.IdentityKey
+	if key == "" {
+		key = d.ID
+	}
+	return "google-cast:" + key
+}
+
 func (s *Strategy) Enumerate(ctx context.Context) ([]strategy.Device, error) {
+	if s.selected != nil {
+		receiver, err := s.probe(ctx, *s.selected)
+		if err != nil {
+			return nil, err
+		}
+		return []strategy.Device{receiver.observed(strategy.StatusAvailable)}, nil
+	}
 	devices, err := s.discoveredDevices(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]strategy.Device, 0, len(devices))
 	for _, d := range devices {
-		key := d.IdentityKey
-		if key == "" {
-			key = d.ID
-		}
-		out = append(out, strategy.Device{ID: "google-cast:" + key, Serial: key, IdentityKey: d.IdentityKey, IdentityKind: d.IdentityKind, Name: d.Name, Model: d.Model, Endpoint: d.Endpoint, StrategyID: s.ID(), Transport: "cast", Health: strategy.StatusAvailable, ObservedAt: time.Now().UTC()})
+		// A DNS advertisement alone cannot establish control or presence.
+		out = append(out, d.observed(strategy.HealthUnreachable))
 	}
 	return out, nil
 }
 
-func (s *Strategy) ForDevice(serial string) strategy.Strategy {
-	clone := *s
-	clone.serial = strings.TrimSpace(serial)
-	return &clone
+func (d Device) observed(health string) strategy.Device {
+	key := d.IdentityKey
+	if key == "" {
+		key = d.ID
+	}
+	device := strategy.Device{ID: d.InventoryID(), Serial: key, IdentityKey: key, IdentityKind: string(identity.CastID), Name: d.Name, Model: d.Model, Endpoint: d.Endpoint, StrategyID: "google-cast", Transport: "cast", Health: health, ObservedAt: time.Now().UTC()}
+	if d.PeerSHA256 != "" {
+		device.Transports = []strategy.DeviceTransport{{StrategyID: device.StrategyID, Name: device.Transport, CastPeerSHA256: d.PeerSHA256}}
+	}
+	return device
 }
 
-// ForEndpoint binds a composed identity to the exact Cast service profile.
-// This matters when a canonical device identity was first contributed by a
-// different transport with a different serial-like claim.
-func (s *Strategy) ForEndpoint(endpoint string) strategy.Strategy {
+func (s *Strategy) ForDevice(serial string) strategy.Strategy {
+	return s.ForReceiver(Device{IdentityKey: strings.TrimSpace(serial)})
+}
+
+// ForReceiver is scoped by the Cast identity, even on a composed TV with
+// a different primary serial. Only the profile owner supplies an address.
+func (s *Strategy) ForReceiver(receiver Device) *Strategy {
 	clone := *s
-	clone.endpoint = strings.TrimSpace(endpoint)
+	clone.selected = &receiver
 	return &clone
 }
 
@@ -169,36 +190,61 @@ func (s *Strategy) discoveredDevices(ctx context.Context) ([]Device, error) {
 	if err != nil {
 		return nil, fmt.Errorf("discover Google Cast services: %w", err)
 	}
+	return services(records)
+}
+
+func services(records []discovery.ServiceInstance) ([]Device, error) {
 	out := make([]Device, 0, len(records))
 	for _, record := range records {
 		if record.Port == 0 || len(record.Addrs) == 0 {
 			continue
 		}
 		key := strings.TrimSpace(record.TXT["id"])
+		if _, err := identity.NewClaim(string(identity.CastID), key, "google-cast", "observed"); err != nil {
+			continue
+		}
 		addresses := append([]net.IP(nil), record.Addrs...)
-		// Prefer a stable LAN IPv4 endpoint when a service advertises both
-		// families. IPv6 remains available through the retained endpoint
-		// aliases, while the stable choice lets independent transport browses
-		// correlate without relying on an address as identity.
-		sort.SliceStable(addresses, func(i, j int) bool {
-			return addresses[i].To4() == nil && addresses[j].To4() != nil
-		})
+		// Prefer a LAN IPv4 address, then a routable IPv6 address. Keep
+		// alternatives on this service, never as additional receivers.
+		sort.SliceStable(addresses, func(i, j int) bool { return rankIP(addresses[i]) < rankIP(addresses[j]) })
+		device := Device{ID: key, IdentityKey: key, IdentityKind: string(identity.CastID), Name: first(record.TXT["fn"], record.Instance), Model: record.TXT["md"], Service: "_googlecast._tcp", Port: record.Port, TXT: cloneTXT(record.TXT)}
 		for _, address := range addresses {
-			port := record.Port
-			if port == 0 {
-				port = defaultPort
+			if address.IsUnspecified() || address.IsMulticast() || address.IsLoopback() {
+				continue
 			}
 			host := address.String()
-			if address.IsLinkLocalUnicast() && strings.TrimSpace(record.Interface) != "" {
+			if address.To4() == nil && address.IsLinkLocalUnicast() {
+				if strings.TrimSpace(record.Interface) == "" {
+					continue
+				}
 				host += "%" + strings.TrimSpace(record.Interface)
 			}
-			out = append(out, Device{ID: key, IdentityKey: key, IdentityKind: "cast-id", Name: first(record.TXT["fn"], record.Instance), Model: record.TXT["md"], Endpoint: net.JoinHostPort(host, strconv.Itoa(port)), Service: "_googlecast._tcp", Address: address.String(), Port: port, TXT: cloneTXT(record.TXT)})
+			endpoint := net.JoinHostPort(host, strconv.Itoa(record.Port))
+			if device.Endpoint == "" {
+				device.Endpoint = endpoint
+				device.Address = address.String()
+			} else if endpoint != device.Endpoint {
+				device.alternatives = append(device.alternatives, endpoint)
+			}
+		}
+		if device.Endpoint != "" {
+			out = append(out, device)
 		}
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("DNS-SD browse returned no reachable _googlecast._tcp instances")
 	}
 	return out, nil
+}
+
+func rankIP(ip net.IP) int {
+	if ip.To4() != nil {
+		return 0
+	}
+	if ip.IsLinkLocalUnicast() {
+		return 2
+	}
+	return 1
 }
 
 func cloneTXT(values map[string]string) map[string]string {
@@ -221,42 +267,18 @@ func first(values ...string) string {
 	return "Google Cast receiver"
 }
 
-func (s *Strategy) boundClient(ctx context.Context) (Client, error) {
+func (s *Strategy) boundClient() (Client, error) {
 	if s.client != nil {
 		return s.client, nil
 	}
-	devices, err := s.discoveredDevices(ctx)
-	if err != nil {
-		return nil, err
+	if s.selected == nil || s.selected.PeerSHA256 == "" || s.selected.Endpoint == "" || s.selected.IdentityKey == "" {
+		return nil, errReceiverProof
 	}
-	var serialMatch *Device
-	for _, d := range devices {
-		if s.endpoint != "" && d.Endpoint == s.endpoint {
-			client, err := newWireClient(d.Endpoint)
-			if err != nil {
-				return nil, err
-			}
-			s.client = client
-			return client, nil
-		}
-		if s.serial != "" && (d.IdentityKey == s.serial || d.ID == s.serial) && serialMatch == nil {
-			candidate := d
-			serialMatch = &candidate
-		}
-	}
-	if serialMatch != nil {
-		client, err := newWireClient(serialMatch.Endpoint)
-		if err != nil {
-			return nil, err
-		}
-		s.client = client
-		return client, nil
-	}
-	return nil, fmt.Errorf("Google Cast target %q was not discovered", s.serial)
+	return &wireClient{endpoint: s.selected.Endpoint, expectedKey: s.selected.PeerSHA256}, nil
 }
 
 func (s *Strategy) ReadState(ctx context.Context) (strategy.DeviceState, error) {
-	client, err := s.boundClient(ctx)
+	client, err := s.boundClient()
 	if err != nil {
 		return strategy.DeviceState{}, err
 	}
@@ -357,7 +379,7 @@ func (s *Strategy) GetProperty(ctx context.Context, name string) (any, error) {
 }
 
 func (s *Strategy) SetProperty(ctx context.Context, set strategy.PropertySet) error {
-	client, err := s.boundClient(ctx)
+	client, err := s.boundClient()
 	if err != nil {
 		return err
 	}
@@ -401,23 +423,24 @@ func asFloat(value any) (float64, bool) {
 }
 
 func (s *Strategy) ControlMedia(ctx context.Context, command strategy.MediaCommand) error {
-	client, err := s.boundClient(ctx)
-	if err != nil {
-		return err
-	}
 	action := strings.ToLower(strings.TrimSpace(command.Action))
-	if action == "launch" {
-		id, ok := command.Value.(string)
-		if !ok || id == "" {
-			return fmt.Errorf("Cast launch requires an application id")
+	// Receiver-level controls use SET_VOLUME. They are independent of the
+	// current media session and must preserve the caller's requested value.
+	switch action {
+	case "volume-set":
+		return s.SetProperty(ctx, strategy.PropertySet{Name: "volume", Value: command.Value})
+	case "mute":
+		value := command.Value
+		if value == nil {
+			value = true
 		}
-		return client.Launch(ctx, id)
+		return s.SetProperty(ctx, strategy.PropertySet{Name: "muted", Value: value})
 	}
-	return client.Media(ctx, action)
+	return &strategy.UnsupportedCapabilityError{Capability: strategy.CapMedia, Operation: "Cast media " + action}
 }
 
 func (s *Strategy) ObserveState(ctx context.Context, sink strategy.StateChangeSink) error {
-	client, err := s.boundClient(ctx)
+	client, err := s.boundClient()
 	if err != nil {
 		return err
 	}

@@ -1,285 +1,145 @@
-# Flows — Device Control
+# Device Control journeys
 
-This document is the canonical workflow and state-transition map for
-the scenario. Use it when behavior depends on ordered states, retries,
-cancellation, stale completion, background jobs, polling, or mutually
-exclusive UI modes.
-
-
-Use this document to answer:
-
-- Which user/system workflows matter?
-- Which workflows have explicit states and events?
-- Which transitions are illegal?
-- Which tests prove workflow correctness?
-- Which flows are known but not modeled yet?
-
-Plain CRUD with no meaningful ordering constraints does not need a
-workflow model.
+Start with the outcome. Use **Devices** to connect, **Live** to drive or observe a screen, **Library** to prepare an automation, **Runs** to inspect evidence and **Schedules** to repeat reviewed work.
 
 ## Flow Inventory
 
-An authentication precondition is expressed with `require_unlocked: true` and
-an optional `auth_profile_id`. The executor acquires or reuses the exclusive
-lease, probes live keyguard state, short-circuits an already-unlocked device,
-and performs one profile-bound transaction when locked. Screenshot-dependent
-steps (`observe`, semantic capture, and recording start) perform another live
-state check immediately before dispatch and fail closed when state is locked,
-off, or unknown. A failed precondition never silently continues.
-
-`health` is a stateless reporting domain and ships no workflows. List
-each real stateful flow your domains add below, with its owner, trigger,
-outcome, statefulness, and validation level.
-
-| Flow | Domain | Trigger | Outcome | Statefulness | Validation |
-|---|---|---|---|---|---|
-| Capability probe | devices | Scheduled sweep, bridge fleet change, or explicit refresh. | A capability snapshot per device recording each capability as available or unavailable with its missing prerequisite. | Stateful per device; a probe that cannot complete records unavailable rather than retaining the prior snapshot. | Level 3 — matrix over capability × probe outcome. |
-| Lease acquisition | sessions | A consumer requests control of a device. | An exclusive, expiring lease, or a refusal naming the current holder. | Ordered: requested → held → (renewed) → released \| expired \| killed. Terminal states are absorbing. | Level 4 — declarative contract; concurrency is the risk. |
-| Flow validation | flows | A flow is saved, or a run is requested. | A capability gap report: the set of required capabilities this strategy cannot satisfy. | Stateless pure function over (flow, capability declaration). | Level 3 — matrix over step kind × declared capability. |
-| Flow run | flows | Operator, agent, delivery ramp, or schedule. | A chaptered evidence record with a terminal disposition. | Ordered: validated → leased → running → terminal (passed \| failed \| aborted \| unavailable). Bounded waits inside each step. | Level 5 — this is the flow that produces release-relevant evidence. |
-| Target resolution | flows | Each step that names a target by intent. | A concrete coordinate or element handle, plus the rung used and its confidence. | Stateless per attempt; falls down the ladder, never up. | Level 3 — matrix over rung × strategy tier. |
-| Agent run | agent | `device-control agent start --device <id> --goal <goal>`. | A terminal goal outcome plus a recorded step sequence eligible for promotion. | Bounded: step count, cost ceiling, lease scope. Abortable at any point. | Level 4 — bounds are the safety property. |
-| Agent-run promotion | agent | Operator promotes a successful agent run. | A deterministic flow whose replay contains no `ai.*` step. | Stateless transform over a completed run's step record. | Level 3 — replay equivalence. |
-| Application install and launch | devices/flows | Operator, delivery ramp, or an app-scoped agent requests a package operation. | Verified artifact installed or an explicit typed refusal; package state and foreground launch are separately verified. | Ordered: artifact-resolved → capability-checked → leased → installing → installed → package-verified → launching → foreground-verified → terminal. | Level 4 — artifact identity, lease, confirmation, and post-action verification are the safety properties. |
-
-### Target resolution
-
-The target resolver is exposed through `POST /api/v1/flows/resolve-target`
-for the flow executor and CLI surfaces. The caller submits a frame and target
-intent; device-control decodes and downsizes the frame before sending it to
-ai-gateway with role `locate.visual`. The gateway response is canonical
-normalized bounds. Device-control converts those bounds against the original
-capture dimensions, preserving device coordinates even when the submission
-was downscaled.
-
-The evidence sequence is ordered and redaction-safe:
-
-1. `attempt_vision` records the vision rung and submitted dimensions.
-2. `resolved` records the selected rung and confidence, or `fallback` records
-   the reason for selecting the lower `visual-anchor` rung.
-3. `unresolved` records a typed reason when neither the gateway route nor a
-   caller-owned anchor can resolve the target.
-
-No event contains frame bytes, screen text, provider URLs, model slugs, or
-credentials.
-
-The current resolution order is deterministic semantic tree, persisted visual
-anchor, then vision. A semantic hit is asserted without an ai-gateway call;
-successful vision resolutions may be promoted to an anchor with normalized
-bounds and a frame checksum. Flow steps use normalized pointer coordinates by
-default. The typed vocabulary includes swipe, long-press, double-tap, drag,
-fling, scroll-to, and capability-gated pinch; pixel coordinates are an
-explicit non-portable escape hatch.
-
-### Application installation and launch
-
-Application control is a governed flow, not a shell escape hatch. The caller
-resolves an artifact through its owning authority, checks package identity and
-checksum, confirms that the live target exposes `app-lifecycle`, acquires the
-device lease, and records the transport profile. Installation is followed by
-package-state verification; launch is followed by foreground verification when
-the target can expose it. A successful ADB exit code without those checks is
-`unverified`, not `passed`.
-
-The flow must fail closed for an absent or stale endpoint, a package mismatch,
-an unconfirmed mutation, a missing lease, an unavailable lifecycle capability,
-or a target that cannot verify the requested postcondition. App-scoped agent
-runs carry package identity, artifact reference, transport, capability
-snapshot, confirmation, and evidence into every promoted step so replay cannot
-silently operate on a different application.
-
-Session-scoped recordings carry a claim class (`static`, `transition`, or
-`animation`) and a measured effective frame rate. A recording below its class
-minimum is `degraded`, never silently treated as passed. Before publication,
-the producer also decodes a bounded sample outside the status/navigation bands
-and rejects a uniformly near-black body. A valid MP4 container is not proof
-that the device surface was captured. Device state changes are owned by the
-lease and restored in reverse order when a session ends. Android keyguard
-restoration uses a bounded confirmation window because the power transition is
-asynchronous. Android `share` dispatches a text SEND intent, optionally scoped
-to a package; multi-word text is shell-quoted at the ADB boundary, and an
-unscoped dispatch may be observed through the platform resolver.
+| Goal | Owner | Evidence |
+| --- | --- | --- |
+| Browse and verify a page | [Browser agent access](../../api/browser/automation/agentaccess) | Bound session, current observation and action result |
+| Let a person take over | [Surface service](../../api/internal/surfaces/module.go) | Acknowledgment of the change in control and a fresh view |
+| Connect a computer or phone | [Native control](../../api/internal/control) | Authorized route, supported inputs and connection status |
+| Turn a demonstration into a test | [Recordings](../../api/internal/recordings) and [Workbench](../../api/internal/workbench/recording.go) | Stopped timeline and editable draft |
+| Check a release | [Run owner](../../api/internal/workbench/execute.go) | Reviewed revision, execution result, checks and omissions |
+| Repeat a release check | [Schedules](../../api/internal/workbench/jobs.go) | Occurrence, selected job revision, decision and outcome |
+| Buy a page check | [Verification](../../verification/README.md) and commerce | Bounded order, buyer-scoped results or an explicit fulfillment failure |
 
 ## Flow Details
 
-Document each real flow here with its owner domain, trigger, inputs,
-ordered steps, outputs, failure modes, retry/cancel behavior, tests, and
-generated subpackages. The worked example below shows the expected shape.
+### Open a browser and hand it back
+
+Open the local UI directly. A verified agent can start a clean browser without
+asking the operator to sign in. It can navigate a permitted page, read a
+compact observation and act on current references. A stale target needs a new
+observation. Check the destination before repeating any action that could have
+taken effect.
+
+For an existing signed-in account, ask the person to share a tab. The
+[Chrome extension](../../extension) confirms the target. A cloud session, a
+second tab and the whole desktop each have their own permissions. Keep private
+input, password entry and account consent with the person.
+
+1. Observe the current turn in Live or Web Console.
+2. Choose **Take control**. Use the newly granted turn for input. A delayed
+   action from the suspended run must be refused.
+3. Complete the private step. A page refresh can reconnect the viewer.
+4. Return control explicitly. Validate that the same suspended run and
+   target are still eligible. Otherwise leave the session for the person.
+5. Have the agent observe again and verify the result.
+
+A stream can disconnect while the browser continues. Closing a viewer,
+releasing control, revoking the grant and closing the browser have distinct
+effects. See [browser access](../../skills/browser-agent-access/SKILL.md).
+
+### Connect a device
+
+Select an authorized device or boot a saved emulator. Rejoin a pending boot
+using its identifier. An offline device keeps its identity. A replacement at
+the same address needs verification. Where several transports belong to one
+device, select a transport capable of the requested operation.
+
+For local Linux, follow [desktop setup](../guides/portal-desktop-owner.md).
+The owner checks the foreground login. The person selects the screen where
+the compositor requires it. Input requires a current control turn and a fresh
+frame. A separate computer uses the trusted Bridge route. A television with
+remote keys can be useful without video.
+
+### Resolve and operate a native target
+
+Use [the operation reference](../reference/capabilities.md) to check for
+gaps. The native executor can resolve intent against an eligible semantic
+tree, a verified visual anchor or an approved vision request. Record the
+method and uncertainty. Keep frame bytes and screen text out of diagnostics.
+A failed lookup cannot authorize another target or a different inference
+funding source.
+
+For Android installation, bind the artifact, package identity, checksum,
+transport, device lease and confirmation before changing application state.
+Verify installation against package metadata and verify launch against the
+foreground app. A successful transport response alone cannot prove either
+postcondition. Preserve those checks when promoting a successful run.
+See [the execution owner](../../api/internal/control/execution.go).
+
+### Record and repair
+
+Start recording explicitly. Review and stop the timeline before creating a
+program. Opening the same browser timeline again returns its draft so a lost
+reply cannot overwrite a repair. Imported events are untrusted authoring
+input. Keep typed content private and replace omitted values with safe
+parameters or a human checkpoint.
+
+Distinguish a confirmed action from its visual explanation. A click animation
+is presentation. A step showing an intended target needs independent evidence
+that the outcome occurred. A missing or interrupted observation calls for
+review before replay.
+
+Native capture reports its source and effective frame rate where available.
+Check the claimed motion class and actual decoded frames before relying on
+the video. A low frame rate can support a static assertion while failing to
+show a transition. A screenless transport can still leave an action history.
+
+### Review a run
+
+Select the saved revision, environment and checks. Preview resolves this
+combination before confirmation. A manual run approval expires after five
+minutes. Editing the request, selecting another surface or changing the
+revision calls for a fresh review.
+
+Use **Block** for evidence required to pass, **Report** for information and
+**Off** to omit a check. Check console, network and accessibility at relevant
+points in the journey. Interpret failures under deliberately offline conditions
+separately from failures after reconnecting. Review measured clicks and
+target travel separately from predicted pointing difficulty. An automated
+accessibility scan leaves manual keyboard and assistive technology review
+open. [Run checks](../../api/internal/workbench/check_policy.go) define
+the supported limits.
+
+A repository test remains in its scenario directory. Library references
+preserve its identity. Workflow Health owns safe selection, mutation policy
+and release evidence. Retain the original failed result when repairing a
+draft and compare like environments when verifying the fix.
+
+### Schedule reviewed work
+
+1. Open **Schedules** and choose a device program, a browser program, a project workflow, a suite, a supported action or an Android goal. Use a reversible task with a known result. A goal can open a particular settings view or return to a launcher.
+2. Choose hourly, daily or weekly timing, a named time zone, a run limit and a deadline. Review the upcoming occurrences. Saving a schedule leaves it paused.
+3. Review the program version and target before activation. An edited project must be reviewed again. Duplicate ticks for the same occurrence do not authorize another execution.
+4. Review each occurrence by default. A qualifying local observation can use a scoped [monitor approval](../../api/internal/workbench/job_monitor.go) for 7, 30 or 90 days. Approve only a fixed route of a local scenario and visibility checks on the named elements. Each check opens a fresh anonymous browser. A literal URL, account data, variables, query parameters or input actions require review on every occurrence. Pausing revokes the approval early.
+5. Inspect the result in **Runs**. A missing permission, offline device or changed source needs a fresh decision. Check whether a previous action took effect before attempting a replacement.
+
+[Earlier browser schedules](../../api/internal/workbench/job_archive.go) appear as history. Choose **Review as new** to inspect the current workflow. Old input values, approvals, due times and enabled flags cannot start a new run.
 
 ## State Machines
 
-List each modeled flow's states, illegal transitions, and how they are
-enforced. Plain CRUD with no ordering constraints does not appear here.
-
-| Domain/Flow | States | Illegal Transitions | Enforcement |
-|---|---|---|---|
-| sessions / lease | requested, held, renewed, released, expired, killed | Grant while another lease is held; renew after expiry; any transition out of a terminal state; verb dispatch without `held`. | `*.flow.json` contract, generated Quint model, concurrency tests asserting the second claim is refused rather than queued. |
-| flows / run | validated, leased, running, passed, failed, aborted, unavailable | Run before validation; run without a held lease; terminal-state escape; a step completing after abort; an exceeded bounded wait resolving as success. | `*.flow.json` contract, generated Quint model, replay tests over recorded runs. |
-| flows / resolution | attempt_semantic, attempt_anchor, attempt_vision, resolved, unresolved | Climbing back up the ladder after a lower rung was used; resolving via a rung the strategy did not declare; recording `resolved` without a rung and confidence. | Matrix tests over rung × strategy tier; evidence assertion that the rung is always recorded. |
-| agent / run | planning, acting, observing, terminal | Acting after a bound is exhausted; acting without a held lease; continuing after abort. | Bound-exhaustion tests, abort tests, audit completeness assertion. |
-| devices / app lifecycle | artifact-resolved, capability-checked, leased, installing, installed, package-verified, launching, foreground-verified, terminal | Install without verified artifact/confirmation/lease; launch without package identity; success without package or foreground verification. | Typed lifecycle service, artifact checksum/package checks, lease fence, audit record, and post-action state assertions. |
-
-## Maturity Ladder
-
-Temporal workflows mature in layers. Do not skip the executable layers
-to add a standalone formal document.
-
-| Level | Name | What exists |
-|---|---|---|
-| 0 | Unmodeled risk | Lifecycle behavior exists only inside handlers, components, callbacks, or jobs. |
-| 1 | Inventory | The flow is listed here with owner, source links, risk, and next step. |
-| 2 | Workflow model | State/status values, event values, `Transition`, and `CheckInvariants` live beside the owning domain or feature. |
-| 3 | Matrix + traces | Tests cover every state/event pair and replay representative traces against production transition logic. |
-| 4 | Declarative contract | A domain-local `*.flow.json` declares states, events, transitions, invariants, and named traces. |
-| 5 | Checked formal model | Quint/TLA+ or an equivalent tool is generated from the contract, checked, and replayed by production tests. |
+| Transition | What invalidates an earlier decision |
+| --- | --- |
+| Observed → controlled | Different surface, actor, expired lease or a newer turn |
+| Controlled → input | Stale geometry, lost route, revoked permission or takeover |
+| Recording → draft | Unknown source, interrupted sequence or private fields |
+| Reviewed → running | Expired confirmation, changed plan or unavailable prerequisites |
+| Running → verified | Missing observations, an unmet assertion or uncertain dispatch |
+| Authorized order → delivered | Failed provisioning, missing required evidence or a different buyer |
 
 ## Production Shape
 
-Three (Go) or four (UI) files per flow at the top of the feature folder,
-plus one `generated/` sibling. Everything in `generated/` is codegen output.
-
-Every flow lives in a `flow/` subdirectory next to its consumer with
-conventional file names. API domains that own durable lifecycle state use:
-
-```text
-api/internal/<domain>/
-  flow/
-    flow.json                   # hand: source of truth (schema v6)
-    transition.go               # hand: wrapper (package flow)
-    flow_test.go                # hand: thin replay delegation (package flow)
-    generated/
-      model.qnt
-      artifact.json
-      runtime.go                # package generated
-      replay.go
-```
-
-UI features that own client-side modes use:
-
-```text
-ui/src/features/<domain>/
-  flow/
-    flow.json                   # hand: source of truth (schema v6)
-    transition.ts               # hand: wrapper
-    fixtures.ts                 # hand: replay fixtures
-    flow.test.ts                # hand: thin replay delegation
-    generated/
-      model.qnt
-      artifact.json
-      runtime.ts
-      replay.helper.ts
-```
-
-Every flow uses the same file names. The `flow/` directory IS the unit;
-the contract no longer declares any output paths or module names.
-
-The workflow owns state/status values, events, `Transition`, and
-`CheckInvariants`. It should be pure or nearly pure. Effects live
-outside the workflow behind seams: repositories, BlobStore, clocks,
-timers, HTTP clients, or UI API modules.
-
-The `*.flow.json` contract is the source of truth. Level 5 generated
-Quint models, formal artifacts, and Go/TypeScript declarations are
-checked-in source artifacts for reviewability, but they are refreshed
-and checked by the `flow-verifier` scenario CLI; the
-scenario lifecycle runs `make temporal-models` (which calls
-`flow-verifier verify check`) before the normal test
-suite. A Quint file by itself is not accepted: the model must typecheck,
-test, verify named invariants, emit deterministic artifacts, and those
-artifacts must replay against the production Go/TypeScript transition
-functions.
-
-The generated declarations keep state/event topology and formal
-freshness metadata out of hand-maintained test lists. They also provide
-pure status-transition helpers generated from the `*.flow.json`
-transition matrix. For TypeScript flows, the same declarations can own
-the discriminated state/event union shape and replay fixture contract.
-Production workflow wrappers call those helpers for abstract validity
-and next-status outcomes, while keeping payload validation, side-effect
-orchestration, and rich state construction in hand-authored code. API
-replay tests get expected paths, hashes, invariants, and generated checks
-from `generated/<folder>/runtime.go`; UI replay tests import the same metadata
-from `generated/<folder>/runtime.ts`. The generated `replay.{go,helper.ts}`
-files own the assertion calls; the hand-authored top-level test simply binds
-the wrapper's transition function and the fixtures and invokes
-`RunReplay`/`runFormalReplay` once.
-
-Formal artifacts use schema v6 coverage metadata. Matrix completeness,
-terminal transition checks, named trace coverage, and generated MBT trace
-coverage are separate fields. Do not treat generated trace
-`allPairsCovered` as required proof of correctness; replay tests require
-the complete transition matrix and named traces, while generated trace
-coverage reports how much the model explorer happened to visit.
-
-Schema v6 `flow.json` files carry no path or module information. The
-`replay` block declares only `transition.function` (plus
-`transition.statusAccessor` for TS or `transition.stateType` /
-`transition.statusField` for Go). Everything else is derived from the
-flow directory.
-
-Go flows emit `flow/generated/replay.go` and require a hand-authored
-`flow/flow_test.go` (package `flow`) that calls `generated.RunReplay`.
-TypeScript flows emit `flow/generated/replay.helper.ts` and require a
-hand-authored `flow/flow.test.ts` that calls
-`runFormalReplay({ transition, fixtures })` at module top level.
-`flow-verifier verify check` byte-compares every generated file and runs an
-AST-level lint over the hand-authored test, so a silent bypass — missing
-import, stubbed transition, or call buried inside a guarded block —
-fails the check.
-
-To scaffold a new flow:
-
-```bash
-flow-verifier flows new ui/src/features/<feature> --flow-id <flow-id> --lang ts --root .
-flow-verifier flows new api/internal/<domain>     --flow-id <flow-id> --lang go --root .
-```
-
-The scaffold writes the hand-authored files and immediately runs
-`generate`, so `check` is green from the moment it returns.
-
-To add or rename a state/event:
-
-1. Edit the owning `*.flow.json`.
-2. Regenerate that flow with `flow-verifier verify run --flow <flow-id>`.
-3. Update only payload-specific wrapper branches that need new runtime
-   data; the abstract transition table is generated.
-4. Update the UI replay fixture module. The generated formal replay fixture
-   interface should make missing state/event fixtures a type error.
-5. Run `make temporal-models` and the scenario tests.
-
-## Deferred / Unmodeled Flows
-
-## Desktop session lifecycle
-
-```mermaid
-stateDiagram-v2
-  [*] --> probing
-  probing --> permission_required
-  probing --> no_active_gui_session
-  probing --> display_unavailable
-  probing --> ready
-  ready --> connecting
-  connecting --> active
-  active --> reconnecting: transport lost
-  reconnecting --> active: fresh lease + transport
-  active --> revoked
-  active --> closed
-  permission_required --> probing: owner approves locally
-  no_active_gui_session --> probing: approved GUI session appears
-  revoked --> [*]
-  closed --> [*]
-```
-
-Only `active` with the current controller epoch may apply input or clipboard
-writes. Viewers may receive frames but never become controllers implicitly.
-
-| Flow | Risk | Next Step |
-|---|---|---|
-| None yet. | Generated scaffold. | Add real scenario workflows when domains have stateful behavior. |
+A runtime check can find a defect and still deliver what the buyer ordered.
+Record a failed application verdict separately from an incomplete service.
+Retry a lost reply with the same request identity. Preserve the original
+receipt. The commercial worker has no entitlement to a personal browser,
+a device lease or a private network. [Dedicated workers](../../verification/DEDICATED.md)
+describe the deployment boundary.
 
 ## Cross-References
 
-- [`DOMAINS.md`](DOMAINS.md) — owning domain map
-- [`DATA.md`](DATA.md) — persisted state and retention
-- [`../internal/SEAMS.md`](../internal/SEAMS.md) — side-effect boundaries
-- [Shared harness recipes](/scenarios/template-manager/docs/internal/TESTING-RECIPES.md#temporal-workflow-tests) — matrix and trace testing
+See [Architecture](ARCHITECTURE.md), [Data](DATA.md), [Operations](../operations/RUNBOOK.md)
+and [current qualification gaps](../internal/PROBLEMS.md).

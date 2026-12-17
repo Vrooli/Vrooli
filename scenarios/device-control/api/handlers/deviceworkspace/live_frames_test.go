@@ -7,7 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"github.com/stretchr/testify/require"
 )
@@ -15,7 +16,7 @@ import (
 func TestWorkspaceFrameHubSharesCaptureAndKeepsOnlyLatest(t *testing.T) {
 	feeds := make(chan func(strategy.Frame), 4)
 	leave := make(chan struct{}, 4)
-	hub := workspaceFrameHub{
+	hub := Viewers{
 		streams: make(map[string]*workspaceFrameCapture),
 		produce: func(ctx context.Context, _ string, publish func(strategy.Frame)) error {
 			feeds <- publish
@@ -24,10 +25,10 @@ func TestWorkspaceFrameHubSharesCaptureAndKeepsOnlyLatest(t *testing.T) {
 			return ctx.Err()
 		},
 	}
-	first, oldFrames, leaveFirst, err := hub.subscribe("target")
+	first, oldFrames, leaveFirst, err := hub.subscribe("target", nil)
 	require.NoError(t, err)
 	defer leaveFirst()
-	second, newFrames, leaveSecond, err := hub.subscribe("target")
+	second, newFrames, leaveSecond, err := hub.subscribe("target", nil)
 	require.NoError(t, err)
 	defer leaveSecond()
 	require.Same(t, first, second)
@@ -69,9 +70,28 @@ func TestWorkspaceFrameHubDoesNotServeFrameAfterCaptureStopped(t *testing.T) {
 		viewers: map[chan strategy.Frame]struct{}{make(chan strategy.Frame, 1): {}},
 		latest:  strategy.Frame{Width: 10, Height: 10, Bytes: []byte("old frame"), Timestamp: time.Now()},
 	}
-	hub := workspaceFrameHub{streams: map[string]*workspaceFrameCapture{"target": capture}}
+	hub := Viewers{streams: map[string]*workspaceFrameCapture{"target": capture}}
 	w := httptest.NewRecorder()
-	hub.serve(w, httptest.NewRequest("GET", "/", nil), "", "target", "")
+	hub.ServeFrames(w, httptest.NewRequest("GET", "/", nil), "target")
 	require.NotEqual(t, "application/octet-stream", w.Header().Get("Content-Type"))
 	require.NotContains(t, w.Body.String(), "old frame")
+}
+
+func TestWorkspaceFrameHubRejectsPublicSubscriberToPrivateDesktop(t *testing.T) {
+	capture := &workspaceFrameCapture{
+		desktop: &control.DesktopStream{},
+		done:    make(chan struct{}),
+		viewers: map[chan strategy.Frame]struct{}{make(chan strategy.Frame, 1): {}},
+		latest:  strategy.Frame{Width: 1, Height: 1, Timestamp: time.Now(), Bytes: []byte("private")},
+	}
+	hub := Viewers{streams: map[string]*workspaceFrameCapture{"desktop": capture}}
+	w := httptest.NewRecorder()
+	hub.ServeFrames(w, httptest.NewRequest("GET", "/", nil), "desktop")
+	require.NotEqual(t, 200, w.Code)
+	require.NotContains(t, w.Body.String(), "private")
+	require.Len(t, capture.viewers, 1)
+	w = httptest.NewRecorder()
+	hub.ServeDesktop(w, httptest.NewRequest("GET", "/", nil), &control.DesktopViewer{}, "")
+	require.NotEqual(t, 200, w.Code)
+	require.NotContains(t, w.Body.String(), "private")
 }

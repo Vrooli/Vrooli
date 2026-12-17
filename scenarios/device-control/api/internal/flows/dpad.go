@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // DPadMove is one deterministic focus edge and its required post-move

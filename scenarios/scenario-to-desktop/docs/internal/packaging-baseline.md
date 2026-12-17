@@ -1,5 +1,15 @@
 # Packaged launch baseline — E1
 
+## Current launch check
+
+`desktop.launch.baseline.v3` opens the native editing menu, dismisses it
+with Escape and advances focus with Tab. The runner verifies visible changes
+from actual input on the capture display. This checks basic interaction in
+the packaged app. A scenario-specific journey must verify product behavior.
+Linux launch checks use an isolated temporary home and a dedicated X11 display.
+Cold checks give the protocol and measured launch separate profiles.
+The older receipts below retain the exact steps used at the time.
+
 The four selected references each have comparable ten-run cold and warm groups
 with the required measurements, and the historical startup waterfall is
 attributed below. Single-run probes and rejected repeats remain diagnostic and
@@ -470,7 +480,7 @@ evidence of onboarding app readiness. GCT's retained journey inventory was
 also rechecked: its four journeys consist of two earlier
 `capability_not_registered` attempts and two current generic runs that fail at
 `pointer_click` (`surface_unchanged`). Neither candidate supplies a qualifying
-current app journey under E1's admitted source and BAS constraints.
+current app journey under E1's admitted source and Device Control constraints.
 
 The rebuilt current-source sidecar artifact from pipeline
 `adae8084-1a45-c0b2-4817-1700ebd0bed8` was captured with the correct
@@ -552,4 +562,4 @@ documented above.
 
 ## GCT exclusion
 
-GCT does not qualify for the fourth slot. The current proxy diagnostic artifact emitted app-interactive and process metrics, but its journey failed at `pointer_click` (`surface_unchanged`). The bundled current-source attempt panicked because the API could not find `../.vrooli/service.json` inside the bundle. The retained current journey therefore fails the required semantic check; no GCT source change or BAS action was made. LPBS is the selected D2-approved substitute.
+GCT does not qualify for the fourth slot. The current proxy diagnostic artifact emitted app-interactive and process metrics, but its journey failed at `pointer_click` (`surface_unchanged`). The bundled current-source attempt panicked because the API could not find `../.vrooli/service.json` inside the bundle. The retained current journey therefore fails the required semantic check; no GCT source change or Device Control action was made. LPBS is the selected D2-approved substitute.

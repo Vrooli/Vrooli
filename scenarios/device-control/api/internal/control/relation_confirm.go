@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode"
 
-	devicedomain "device-control/internal/devices"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
 )
 
 // RelationConfirmation is the outcome of an owner-confirmed transport relation.
@@ -102,7 +102,7 @@ func (s *Service) AttachNetworkTransport(ctx context.Context, adbID, targetID st
 		if !ok {
 			return RelationConfirmation{}, fmt.Errorf("unknown device %q to attach to", targetID)
 		}
-		serial := adbSerialClaim(record)
+		serial := record.ADBSerialClaim()
 		s.mu.Lock()
 		state, hasState := s.transportStates[adbID]
 		s.mu.Unlock()

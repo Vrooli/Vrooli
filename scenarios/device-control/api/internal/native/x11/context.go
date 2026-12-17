@@ -6,10 +6,10 @@ import (
 	"image"
 	"time"
 
-	"device-control/internal/sessions"
 	"github.com/jezek/xgb/composite"
 	"github.com/jezek/xgb/res"
 	"github.com/jezek/xgb/xproto"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 )
 
 // ActivationContext is short-lived native evidence. Window IDs and PIDs are

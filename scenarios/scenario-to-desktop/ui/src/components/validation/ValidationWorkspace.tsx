@@ -285,7 +285,7 @@ const PROFILE_LABELS = Object.fromEntries(
 );
 
 const EVIDENCE_LAYERS = [
-  { value: "1", label: "BAS workflow" },
+  { value: "1", label: "Browser workflow" },
   { value: "2", label: "Desktop runtime" },
   { value: "3", label: "Target" },
   { value: "4", label: "Machine assertion" },
@@ -786,7 +786,7 @@ export function ValidationWorkspace() {
               <div>
                 <h4 className="font-medium text-[color:var(--color-contrast-light)]">Journey catalog</h4>
                 <p className="text-xs text-app-muted-foreground">
-                  Platform journeys and provider-owned existing BAS cases share
+                  Platform journeys and provider-owned existing browser cases share
                   one typed selection contract.
                 </p>
               </div>

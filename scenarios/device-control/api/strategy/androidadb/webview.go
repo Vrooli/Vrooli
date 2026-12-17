@@ -9,11 +9,11 @@ import (
 	"net"
 	"net/http"
 	"regexp"
-	"strconv"
+	"slices"
 	"strings"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 const (
@@ -21,27 +21,25 @@ const (
 	maxWebViewTargetCount     = 128
 )
 
-// AttachWebView discovers the debugging socket owned by packageName and asks
-// adb to allocate a local TCP forward. This is intentionally implemented at
-// the Android strategy boundary: callers above device-control never execute
-// adb and never need to know the device's abstract socket naming convention.
-func (a *Adapter) AttachWebView(ctx context.Context, packageName string) (strategy.WebViewEndpoint, error) {
-	prepared, err := a.PrepareWebViewAttach(ctx, packageName)
-	if err != nil {
-		return strategy.WebViewEndpoint{}, err
-	}
-	return a.ActivateWebViewAttach(ctx, prepared)
-}
+var _ strategy.WebViewController = (*Adapter)(nil)
+
+var (
+	webviewPackage = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.]*$`)
+	webviewPID     = regexp.MustCompile(`^\d+$`)
+)
 
 // PrepareWebViewAttach discovers the exact package-owned socket and reserves a
 // candidate localhost port without creating an ADB forward. The returned
 // identity can be written to a recovery journal before Activate is called.
 func (a *Adapter) PrepareWebViewAttach(ctx context.Context, packageName string) (strategy.WebViewEndpoint, error) {
+	if a.adbSelector() == "" {
+		return strategy.WebViewEndpoint{}, &strategy.WebViewAttachFailure{Stage: strategy.WebViewStageRequestValidation, Err: errors.New("WebView attachment requires an exact device")}
+	}
 	packageName = strings.TrimSpace(packageName)
 	if packageName == "" {
 		return strategy.WebViewEndpoint{}, &strategy.WebViewAttachFailure{Stage: strategy.WebViewStageRequestValidation, Err: fmt.Errorf("webview attach requires an application package")}
 	}
-	if !regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.]*$`).MatchString(packageName) {
+	if !webviewPackage.MatchString(packageName) {
 		return strategy.WebViewEndpoint{}, &strategy.WebViewAttachFailure{Stage: strategy.WebViewStageRequestValidation, Err: fmt.Errorf("webview attach rejected invalid package %q", packageName)}
 	}
 	socket, err := a.webViewSocket(ctx, packageName)
@@ -63,7 +61,7 @@ func (a *Adapter) PrepareWebViewAttach(ctx context.Context, packageName string) 
 	if err != nil {
 		return strategy.WebViewEndpoint{}, &strategy.WebViewAttachFailure{Stage: strategy.WebViewStageForwardPreflight, Err: fmt.Errorf("inspect candidate port before WebView journal: %w", err)}
 	}
-	if webViewForwardState(listing, port, socket) != webViewForwardAbsent {
+	if a.webViewForwardState(ctx, listing, port, socket) != webViewForwardAbsent {
 		return strategy.WebViewEndpoint{}, &strategy.WebViewAttachFailure{Stage: strategy.WebViewStageForwardPreflight, Err: fmt.Errorf("candidate WebView port %d is already owned by an existing mapping", port)}
 	}
 	cdpEndpoint := fmt.Sprintf("http://127.0.0.1:%d", port)
@@ -85,7 +83,7 @@ func (a *Adapter) ActivateWebViewAttach(ctx context.Context, endpoint strategy.W
 	if err != nil {
 		return strategy.WebViewEndpoint{}, &strategy.WebViewAttachFailure{Stage: strategy.WebViewStageForwardPreflight, Err: fmt.Errorf("inspect candidate port before WebView activation: %w", err)}
 	}
-	if webViewForwardState(before, port, endpoint.Socket) != webViewForwardAbsent {
+	if a.webViewForwardState(ctx, before, port, endpoint.Socket) != webViewForwardAbsent {
 		return strategy.WebViewEndpoint{}, &strategy.WebViewAttachFailure{Stage: strategy.WebViewStageForwardPreflight, Err: fmt.Errorf("journaled WebView port %d is already owned by an existing mapping", port)}
 	}
 	forward := "localabstract:" + endpoint.Socket
@@ -96,7 +94,7 @@ func (a *Adapter) ActivateWebViewAttach(ctx context.Context, endpoint strategy.W
 	if listErr != nil {
 		return strategy.WebViewEndpoint{}, &strategy.WebViewAttachFailure{Stage: strategy.WebViewStageForwardReadback, Err: errors.Join(forwardErr, fmt.Errorf("read back WebView forward: %w", listErr))}
 	}
-	switch webViewForwardState(listing, port, endpoint.Socket) {
+	switch a.webViewForwardState(ctx, listing, port, endpoint.Socket) {
 	case webViewForwardAbsent:
 		return strategy.WebViewEndpoint{}, &strategy.WebViewAttachFailure{Stage: strategy.WebViewStageForwardReadback, Err: errors.Join(forwardErr, fmt.Errorf("journaled WebView forward is absent after activation"))}
 	case webViewForwardReused:
@@ -110,37 +108,26 @@ func (a *Adapter) ActivateWebViewAttach(ctx context.Context, endpoint strategy.W
 		// never claim or remove the mapping based only on endpoint equality.
 		return strategy.WebViewEndpoint{}, &strategy.WebViewAttachFailure{Stage: strategy.WebViewStageForwardReadback, Err: fmt.Errorf("WebView forward command failed although the exact mapping is present; ownership is uncertain: %w", forwardErr)}
 	}
-	var rendererID, rendererURL string
-	if a.rendererID != nil {
-		rendererID, err = a.rendererID(ctx, cdpEndpoint)
-	} else {
-		readRenderer := a.rendererTarget
-		if readRenderer == nil {
-			readRenderer = discoverWebViewRenderer
+	readRenderer := a.rendererTarget
+	if readRenderer == nil {
+		readRenderer = discoverWebViewRenderer
+	}
+	rendererID, rendererURL, err := readRenderer(ctx, cdpEndpoint)
+	// The owner journal drives the one detach on a failed activation. A
+	// second detach could remove a new forward that reused the same port.
+	if err != nil {
+		return strategy.WebViewEndpoint{}, &strategy.WebViewAttachFailure{
+			Stage: strategy.WebViewStageRendererDiscovery, Err: fmt.Errorf("discover WebView renderer for %q: %w", packageName, err),
 		}
-		rendererID, rendererURL, err = readRenderer(ctx, cdpEndpoint)
 	}
 	rendererURL = sanitizeWebViewRendererURL(rendererURL)
-	if err != nil {
-		attachErr := fmt.Errorf("discover WebView renderer for %q: %w", packageName, err)
-		return strategy.WebViewEndpoint{}, a.cleanupFailedWebViewAttach(endpoint, strategy.WebViewStageRendererDiscovery, attachErr)
-	}
-	if strings.TrimSpace(rendererID) == "" || (a.rendererID == nil && strings.TrimSpace(rendererURL) == "") {
-		attachErr := fmt.Errorf("discover WebView renderer for %q returned incomplete identity", packageName)
-		return strategy.WebViewEndpoint{}, a.cleanupFailedWebViewAttach(endpoint, strategy.WebViewStageRendererIdentity, attachErr)
+	if strings.TrimSpace(rendererID) == "" || !(strings.HasPrefix(rendererURL, "https://") || strings.HasPrefix(rendererURL, "http://")) {
+		return strategy.WebViewEndpoint{}, &strategy.WebViewAttachFailure{
+			Stage: strategy.WebViewStageRendererIdentity, Err: errors.New("WebView needs one identified HTTP or HTTPS page"),
+		}
 	}
 	endpoint.RendererID, endpoint.RendererURL = rendererID, rendererURL
 	return endpoint, nil
-}
-
-func (a *Adapter) cleanupFailedWebViewAttach(endpoint strategy.WebViewEndpoint, stage string, attachErr error) error {
-	cleanupCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	cleanupErr := a.DetachWebView(cleanupCtx, endpoint)
-	if cleanupErr != nil {
-		attachErr = errors.Join(attachErr, fmt.Errorf("remove failed WebView forward: %w", cleanupErr))
-	}
-	return &strategy.WebViewAttachFailure{Stage: stage, Err: attachErr}
 }
 
 func (a *Adapter) webViewSocket(ctx context.Context, packageName string) (string, error) {
@@ -155,7 +142,7 @@ func (a *Adapter) webViewSocket(ctx context.Context, packageName string) (string
 			pid := strings.Fields(string(pids))
 			validPIDs := make([]string, 0, len(pid))
 			for _, candidate := range pid {
-				if regexp.MustCompile(`^\d+$`).MatchString(candidate) {
+				if webviewPID.MatchString(candidate) {
 					validPIDs = append(validPIDs, candidate)
 				}
 			}
@@ -192,7 +179,7 @@ func discoverWebViewRenderer(ctx context.Context, endpoint string) (string, stri
 	if err != nil {
 		return "", "", err
 	}
-	client := &http.Client{Timeout: 5 * time.Second}
+	client := &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	response, err := client.Do(request)
 	if err != nil {
 		return "", "", err
@@ -219,15 +206,24 @@ func discoverWebViewRenderer(ctx context.Context, endpoint string) (string, stri
 	if len(targets) > maxWebViewTargetCount {
 		return "", "", fmt.Errorf("CDP target listing exceeds %d targets", maxWebViewTargetCount)
 	}
+	var id, origin string
 	for _, target := range targets {
-		if strings.EqualFold(target.Type, "page") && strings.TrimSpace(target.ID) != "" {
-			if strings.TrimSpace(target.URL) == "" {
-				return "", "", fmt.Errorf("CDP page renderer %q omitted its URL", target.ID)
-			}
-			return strings.TrimSpace(target.ID), sanitizeWebViewRendererURL(target.URL), nil
+		if !strings.EqualFold(target.Type, "page") {
+			continue
+		}
+		if id != "" {
+			return "", "", errors.New("WebView must have one page renderer")
+		}
+		id = strings.TrimSpace(target.ID)
+		origin = sanitizeWebViewRendererURL(target.URL)
+		if id == "" || origin == "" {
+			return "", "", errors.New("WebView page renderer omitted its identity")
 		}
 	}
-	return "", "", fmt.Errorf("CDP target listing contained no page renderer")
+	if id == "" {
+		return "", "", errors.New("CDP target listing contained no page renderer")
+	}
+	return id, origin, nil
 }
 
 func webViewSocketForPID(data []byte, pid string) (string, error) {
@@ -238,7 +234,7 @@ func webViewSocketForPIDs(data []byte, pids []string) (string, error) {
 	ownedSockets := make(map[string]struct{}, len(pids))
 	validPIDs := make([]string, 0, len(pids))
 	for _, pid := range pids {
-		if !regexp.MustCompile(`^\d+$`).MatchString(pid) {
+		if !webviewPID.MatchString(pid) {
 			continue
 		}
 		validPIDs = append(validPIDs, pid)
@@ -247,6 +243,7 @@ func webViewSocketForPIDs(data []byte, pids []string) (string, error) {
 	if len(ownedSockets) == 0 {
 		return "", fmt.Errorf("no valid package process IDs were returned")
 	}
+	var matchedSocket string
 	for _, line := range strings.Split(string(data), "\n") {
 		fields := strings.Fields(line)
 		if len(fields) == 0 {
@@ -254,8 +251,14 @@ func webViewSocketForPIDs(data []byte, pids []string) (string, error) {
 		}
 		name := strings.TrimPrefix(fields[len(fields)-1], "@")
 		if _, matched := ownedSockets[name]; matched {
-			return name, nil
+			if matchedSocket != "" && matchedSocket != name {
+				return "", errors.New("multiple package-owned WebView sockets")
+			}
+			matchedSocket = name
 		}
+	}
+	if matchedSocket != "" {
+		return matchedSocket, nil
 	}
 	if len(validPIDs) == 1 {
 		return "", fmt.Errorf("no webview_devtools_remote socket matched process %s", validPIDs[0])
@@ -263,30 +266,24 @@ func webViewSocketForPIDs(data []byte, pids []string) (string, error) {
 	return "", fmt.Errorf("no webview_devtools_remote socket matched package processes %s", strings.Join(validPIDs, ","))
 }
 
-func forwardedPort(output []byte, socket string) (int, error) {
-	remote := "localabstract:" + socket
-	portPattern := regexp.MustCompile(`(?:^|\s)(?:tcp:)?([1-9][0-9]{1,4})(?:\s|$)`)
-	for _, line := range strings.Split(string(output), "\n") {
-		if strings.Contains(line, remote) {
-			fields := strings.Fields(line)
-			for _, field := range fields {
-				if match := portPattern.FindStringSubmatch(" " + field + " "); len(match) == 2 {
-					port, _ := strconv.Atoi(match[1])
-					if port > 0 && port <= 65535 {
-						return port, nil
-					}
-				}
-			}
-		}
+// ValidateWebView verifies the original transport and process before talking
+// to the forward. Never inspect another page to recover a missing renderer.
+func (a *Adapter) ValidateWebView(ctx context.Context, endpoint strategy.WebViewEndpoint) error {
+	state, err := a.ReadState(ctx)
+	if err != nil || state.LockState != "unlocked" || state.ScreenState != "on" || state.ForegroundPackage != endpoint.Package {
+		return errors.New("WebView app must be foreground and unlocked")
 	}
-	if match := portPattern.FindStringSubmatch(" " + strings.TrimSpace(string(output)) + " "); len(match) == 2 {
-		port, _ := strconv.Atoi(match[1])
-		if port > 0 && port <= 65535 {
-			return port, nil
-		}
+	pids, err := a.runner.Run(ctx, "adb", a.args("shell", "pidof", endpoint.Package)...)
+	if err != nil || !slices.Contains(strings.Fields(string(pids)), strings.TrimPrefix(endpoint.Socket, "webview_devtools_remote_")) {
+		return errors.New("WebView app process changed")
 	}
-	// Some adb versions do not print the allocated port for tcp:0. The list
-	// command is the authoritative fallback and keeps the allocation owned by
-	// this adapter.
-	return 0, fmt.Errorf("adb did not report a local port for WebView socket %q", socket)
+	current, err := a.InspectWebViewForward(ctx, endpoint)
+	if err != nil || current != strategy.WebViewForwardMatches {
+		return errors.New("WebView forwarding identity changed")
+	}
+	id, origin, err := discoverWebViewRenderer(ctx, endpoint.CDPEndpoint)
+	if err != nil || id != endpoint.RendererID || origin != endpoint.RendererURL {
+		return errors.New("WebView page changed")
+	}
+	return nil
 }

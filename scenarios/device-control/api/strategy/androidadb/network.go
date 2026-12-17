@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func (a *Adapter) readNetworkState(ctx context.Context) (*strategy.NetworkState, error) {

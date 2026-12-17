@@ -10,6 +10,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -121,6 +123,17 @@ func (e *DefaultProcessExecutor) ExecuteWithResult(ctx context.Context, workDir,
 	if err := commandContextError(execCtx.Err(), timeout); err != nil {
 		return result(false), err
 	}
+	if slices.ContainsFunc(env, func(entry string) bool {
+		value, ok := strings.CutPrefix(entry, "SMOKE_TEST_RUN_ID=")
+		return ok && strings.TrimSpace(value) != ""
+	}) {
+		// Stamp only the explicit validation launch, before any wrapper or
+		// AppImage extraction. A caller cannot supply its own timing origin.
+		cmd.Env = slices.DeleteFunc(cmd.Env, func(entry string) bool {
+			return strings.HasPrefix(entry, "S2D_PROCESS_STARTED_AT=") || strings.HasPrefix(entry, "S2D_PROCESS_MONOTONIC_NS=")
+		})
+		stampProcessStart(cmd)
+	}
 	if err := e.startProcess(cmd); err != nil {
 		return result(false), err
 	}
@@ -154,10 +167,16 @@ func (e *DefaultProcessExecutor) executionCommand(workDir, command string, args,
 	configureProcessGroup(cmd)
 	sessionID := newProcessSessionID()
 	env = append(env, "S2D_PROCESS_SESSION="+sessionID)
-	if len(env) > 0 {
+	scopeRoot := smokeProcessRoot(env)
+	if runtime.GOOS == "linux" && slices.ContainsFunc(env, func(entry string) bool { return strings.HasPrefix(entry, "SMOKE_TEST_RUN_ID=") }) {
+		// Only explicit launch values can cross into the packaged process.
+		// Inheriting the builder's login, session bus or desktop allows
+		// validation to touch real profiles and makes results host-dependent.
+		cmd.Env = envkit.WithOverlay(envkit.Env{"PATH=/usr/bin:/bin", "LANG=C.UTF-8"}, envkit.ForeignScenario, envkit.Env(env))
+	} else {
 		cmd.Env = envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, envkit.Env(env))
 	}
-	capture := executionCapture{stdout: newLimitedWriter(e.maxOutputBytes), stderr: newLimitedWriter(e.maxOutputBytes), combined: newLimitedWriter(e.maxOutputBytes), processSessionID: sessionID, processScopeRoot: smokeProcessRoot(env)}
+	capture := executionCapture{stdout: newLimitedWriter(e.maxOutputBytes), stderr: newLimitedWriter(e.maxOutputBytes), combined: newLimitedWriter(e.maxOutputBytes), processSessionID: sessionID, processScopeRoot: scopeRoot}
 	cmd.Stdout = io.MultiWriter(capture.stdout, capture.combined)
 	cmd.Stderr = io.MultiWriter(capture.stderr, capture.combined)
 	return cmd, capture
@@ -173,7 +192,7 @@ func smokeProcessRoot(env []string) string {
 		}
 	}
 	id := values["SMOKE_TEST_RUN_ID"]
-	if id == "" || id == "." || id == ".." || filepath.Base(id) != id {
+	if !validJobID(id) {
 		return ""
 	}
 	root := smokeUserDataDirPath(id, "", nil)

@@ -233,23 +233,9 @@ func (h *connectHandler) RevokeNode(ctx context.Context, req *connect.Request[re
 		return nil, connectErr
 	}
 
-	// Atomic revocation (SECURITY.md): durable identity is revoked above; now
-	// sever the node's mutual-auth credential AND force-drop its live channel,
-	// so its job/provisioning/heartbeat rights all die in this one operation.
-	// Credential destruction is best-effort-logged: a failure must not leave the
-	// node marked active, but the durable revoke already stands.
-	if h.deps.Credentials != nil {
-		if err := h.deps.Credentials.RevokeCredential(ctx, node.ID); err != nil {
-			h.deps.Logger.Printf("registry.RevokeNode(%q): revoke credential: %v", node.ID, err)
-		}
-	}
-	if h.deps.RevokeInteractive != nil {
-		if err := h.deps.RevokeInteractive(ctx, node.ID); err != nil {
-			h.deps.Logger.Printf("registry.RevokeNode(%q): revoke interactive channels: %v", node.ID, err)
-		}
-	}
-	if h.deps.Disconnect != nil {
-		h.deps.Disconnect.Disconnect(node.ID)
+	// The durable revoke stands even if cleanup needs a retry.
+	if err := registry.CloseAccess(ctx, node.ID, h.deps.Credentials, h.deps.RevokeInteractive, h.deps.Disconnect); err != nil {
+		h.deps.Logger.Printf("registry.RevokeNode(%q): %v", node.ID, err)
 	}
 
 	// A revoked node is offline by definition; do not consult presence.

@@ -1,17 +1,17 @@
 ---
 name: "device-control"
-description: "Screenshot or screen-record my Android phone, tablet, TV or Google TV; open an app such as Netflix, YouTube or Settings; install and test my app on the phone; turn on or wake the TV, press home, check what app is running or what is on screen; change volume. One-call device-control verbs; also reuses saved flows."
+description: "Browse or test a local scenario, access a shared Chrome tab, start an isolated Android emulator, control an authorized desktop, TV or phone, inspect app state, capture media or replay a device flow."
 license: "CC-BY-4.0"
 metadata:
   kind: "skill"
   schemaVersion: 1
   modes: ["tools"]
-  tags: ["tv", "turn-on-tv", "press-home", "home-screen", "google-tv", "android", "phone", "screenshot", "screen-recording", "open-app", "wake-tv", "test-on-device", "adb", "volume"]
+  tags: ["browser", "chrome", "agent", "tv", "turn-on-tv", "press-home", "home-screen", "google-tv", "android", "desktop", "emulator", "phone", "screenshot", "screen-recording", "open-app", "wake-tv", "test-on-device", "adb", "volume"]
   icon: "play"
   status: "active"
-  revision: 65
+  revision: 68
   createdAt: "2026-09-04T00:00:00Z"
-  updatedAt: "2026-12-08T00:00:00Z"
+  updatedAt: "2026-12-17T18:38:00Z"
   requires:
     scenarios: ["device-control", "program-runtime", "vrooli-memory"]
     commands: ["device-control", "program-runtime", "vrooli-memory", "ajv"]
@@ -23,14 +23,75 @@ metadata:
 ---
 ## Tools focus: Device Control
 
-Control owner-authorized devices through device-control. Resolve durable device
-identity before acting; inventory order, a remembered IP, or a matching model
-alone does not identify the user's target. This skill covers televisions,
-phones, and other declared strategies. Repairing the capability belongs to
-`device-control-improve`. Role/rung canon:
-`path:docs/agent-system/SKILL_AUTHORING.md`.
-Read `path:scenarios/device-control/docs/reference/capabilities.md` when the
-selected task needs an unfamiliar modality.
+Start with the surface the user intends. An ordinary signed Agent Manager
+run can use a fresh browser or isolated Android guest without scanning
+hardware or asking the operator to pair a device. Existing tabs, authenticated
+profiles and physical targets require their own authorization.
+
+For website research or a local scenario, run
+`device-control browser capabilities --json` and read
+`prompt-manager skill read browser-agent-access`. That skill covers
+element references, personal Chrome sharing, handoff and browser harnesses.
+For a website verification report, read `prompt-manager skill read verify-website`.
+
+For physical devices, resolve the durable ID before acting. Inventory order,
+a remembered IP or a matching model alone cannot identify the target.
+See [capabilities](../../docs/reference/capabilities.md) for unfamiliar
+modalities and `device-control-improve` for capability repairs.
+
+### Isolated Android testing
+
+When a clean Android environment fits the request, run
+`device-control agent emulator --json` under the current Agent Manager
+identity. This creates a fresh guest or recovers the same run’s active
+guest. No operator device selection or Connect prompt is involved.
+Use the returned `id` and `control_id` with `device-control agent frame`,
+`tap`, `swipe` or `key`. Read
+`path:scenarios/device-control/docs/reference/cli-commands.md` for exact
+arguments. End the guest with `device-control agent release`.
+
+If the operator supplies the exact ID of a temporary guest they created
+in Devices, `device-control agent attach "$target" --json` requests one
+turn. A pending request conveys no access. Ask the operator to match
+the run in Live, take control and use Review request. After approval,
+attach again for the active control ID. On release the guest remains
+available to the operator. Never approve your own turn on an operator's
+device.
+
+If the request needs a personal phone or existing profile, have the
+operator share the exact target in Web Console. Attach with
+`device-control agent attach "$target" --json` and use that turn’s control
+ID. Leave credentials, consent and sensitive account decisions to the
+operator. If the operator takes control, wait for them to return it and
+attach again. An existing personal target must never substitute for an
+unavailable clean guest.
+
+### One reviewed Linux desktop turn
+
+Use a personal screen only when the operator requests it. For isolated
+scenario testing use a fresh browser or guest. An eligible Web Console run
+can request `device-control agent attach host-desktop --json`. Show the
+operator your run ID, then wait for them to verify it in Studio and approve
+on that computer. Never answer that prompt yourself.
+
+Attach again after approval. Follow the short turn in
+`path:scenarios/device-control/docs/guides/portal-desktop-owner.md`.
+Each click or navigation key needs a fresh local frame. Keep images local
+and release the turn before credentials, consent or sensitive decisions.
+A takeover ends the assignment. Never replay an uncertain action.
+
+### Find a physical device
+
+`device-control device list --all --json` reads inventory without scanning.
+If the operator wants to find or enroll hardware, choose the narrowest
+discovery scope. Discovery does not grant an agent control.
+
+| Owner intent | Next step |
+|---|---|
+| Browse nearby TVs and Cast receivers without enrollment | `device-control device discover --scope nearby --json` **[S1]** |
+| Save the chosen receiver | `device-control device discover --scope google-tv --device-id <exact-service-id> --json` **[S1]** |
+| Refresh Android and retry enrolled wireless routes | `device-control device discover --scope android --json` **[S1]** |
+| Connect another supported device | Use the [connection guide](../../docs/guides/connecting-a-device.md) for the exact platform, prerequisites and consent. **[S1]** |
 
 ### Physical test access
 
@@ -91,7 +152,7 @@ Read rows in order; the first matching row is the next step.
 | Inspect controls and labels without a screenshot | Run `device-control device semantics <exact-id-or-unique-name> --json`. Check availability and `truncated`; editable content is omitted, but other labels may be private. **[S1]** |
 | Device is not paired/onboarded | Run `device-control device connect` for its kind and follow the first unavailable rung. **[S1]** |
 | Need one device task with identity resolution and outcome capture | Run `device-control.do-task` with device, context_key, actor, and a selected flow/revision or candidate. **[S4]** |
-| One task must act in both a browser and a device | Run `program-runtime.cross-surface-task` with an asserted BAS step, exact durable `device_id`, actor, device goal, exactly one independent device assertion, and explicit `device_dry_run`. BAS runs first under its own browser grant; Device Control starts only after BAS verification and an active Agent Manager grant for that exact device. `device_dry_run` does not dry-run BAS, so the browser leg still executes. Remote sources require the matching Agent Manager run policy and a positive `ai_max_spend_micros`; never pass credentials or consent receipts as inputs. **[S4]** |
+| One task must act in both a browser and a device | Use `program-runtime.cross-surface-task` with the current browser session and its independent assertion, exact `device_id`, actor, device goal, terminal assertion and explicit `device_dry_run`. The browser runs even in device dry-run mode. Device access requires verified browser success and its own Agent Manager grant. Respect the selected inference policy and spend limit. **[S4]** |
 | Need a volume change on a device | Run `program-runtime library run device-control.volume --input device=<logical-id-or-unique-name> --input actor=<actor> --input goal='turn down by 50 percent' --input confirm=true`. The service resolves the selected device's declared volume operations, owns the lease, one recovery retry, and honest verification. `confirm=true` is required for this governed write and is never sent to the device. **[S3]** |
 | Need the intended device and reusable task flows | Run `device-control.prepare-task` with exact device ID or unique name and context_key. **[S3]** |
 | Multiple devices match | Ask the operator to identify the target; never select the first row. **[S0]** |

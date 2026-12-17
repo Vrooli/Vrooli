@@ -6,12 +6,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"device-control/strategy"
-	"device-control/strategy/androidadb"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
 )
 
-// WatchDeviceTargetH264Pictures is an encoded capture seam for a future
-// authenticated workspace transport. It creates a fresh encoder for each
+// WatchDeviceTargetH264Pictures creates a fresh encoder for each
 // call; callers must not join an existing stream without keyframe recovery.
 // A stale picture ends the stream because dropping inter-predicted pictures
 // and continuing would corrupt subsequent decoding.
@@ -21,6 +20,11 @@ func (s *Service) WatchDeviceTargetH264Pictures(ctx context.Context, id string, 
 	}
 	record, err := s.deviceTarget(id)
 	if err != nil {
+		return err
+	}
+	defer s.locks.watch(id)() // A watched picture is use of the device.
+	binding := attachmentOf(record)
+	if err := s.checkAttachment(ctx, id, binding); err != nil {
 		return err
 	}
 	provider, route := s.deviceTargetAdapter(record, false)
@@ -42,7 +46,7 @@ func (s *Service) WatchDeviceTargetH264Pictures(ctx context.Context, id string, 
 	}
 	guard := func() bool {
 		current, err := s.deviceTarget(id)
-		if err != nil {
+		if err != nil || attachmentOf(current) != binding || (binding.ID != "" && s.checkAttachment(ctx, id, binding) != nil) {
 			return false
 		}
 		provider, currentRoute := s.deviceTargetAdapter(current, false)
@@ -88,18 +92,40 @@ func guardWorkspaceH264(ctx context.Context, capture func(context.Context, func(
 	}()
 	defer func() { cancel(); <-done }()
 	started := false
+	// A motionless launcher can produce no pictures for minutes. Revalidate
+	// the display before signaling liveness. A heartbeat cannot start a
+	// stream or substitute for a missing first keyframe.
+	const idleInterval = 5 * time.Second
+	idle := time.NewTimer(idleInterval)
+	defer idle.Stop()
 	for {
 		var first androidadb.WorkspaceH264Picture
 		var ok bool
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case <-idle.C:
+			ready := guard()
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if !ready {
+				return ErrDeviceTargetUnavailable
+			}
+			if started {
+				if err := publish(androidadb.WorkspaceH264Picture{Heartbeat: true}); err != nil {
+					return err
+				}
+			}
+			idle.Reset(idleInterval)
+			continue
 		case first, ok = <-pictures:
 			if !ok {
 				<-done
 				return captureErr
 			}
 		}
+		idle.Reset(idleInterval)
 		queuedBytes.Add(-int64(len(first.AnnexB)))
 		batch := []androidadb.WorkspaceH264Picture{first}
 		for len(batch) < 8 {
@@ -150,6 +176,11 @@ func (s *Service) WatchDeviceTargetFrames(ctx context.Context, id string, publis
 	if err != nil {
 		return err
 	}
+	defer s.locks.watch(id)() // A watched picture is use of the device.
+	binding := attachmentOf(record)
+	if err := s.checkAttachment(ctx, id, binding); err != nil {
+		return err
+	}
 	provider, route := s.deviceTargetAdapter(record, false)
 	adapter, ok := provider.(*androidadb.Adapter)
 	if !ok {
@@ -190,7 +221,7 @@ func (s *Service) WatchDeviceTargetFrames(ctx context.Context, id string, publis
 	const idleProbeInterval = 500 * time.Millisecond
 	guard := func() bool {
 		current, err := s.deviceTarget(id)
-		if err != nil {
+		if err != nil || attachmentOf(current) != binding || (binding.ID != "" && s.checkAttachment(ctx, id, binding) != nil) {
 			return false
 		}
 		provider, currentRoute := s.deviceTargetAdapter(current, false)

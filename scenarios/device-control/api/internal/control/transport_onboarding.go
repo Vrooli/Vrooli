@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // PromoteWireless changes transport on an existing USB-onboarded identity
@@ -57,7 +57,7 @@ func (s *Service) PromoteWireless(ctx context.Context, id string) (Device, error
 		return Device{}, fmt.Errorf("strategy %q did not expose a verified wireless endpoint", record.StrategyID)
 	}
 	state := transportState{DeviceID: id, Serial: record.Serial, StrategyID: record.StrategyID, Transport: "wireless", Endpoint: strings.TrimSpace(endpointProvider.WirelessEndpoint()), UpdatedAt: time.Now().UTC()}
-	if err := s.persistTransportState(ctx, state); err != nil {
+	if err := s.persistInventory(ctx, &state); err != nil {
 		return Device{}, err
 	}
 	s.transportStrategies[id] = base
@@ -101,7 +101,7 @@ func (s *Service) OnboardNetworkADB(ctx context.Context, endpoint string) (Devic
 	if err != nil {
 		return Device{}, err
 	}
-	declaration, err := adapter.Describe(ctx)
+	declaration, err := strategy.DescribeInventory(ctx, adapter)
 	if err != nil {
 		return Device{}, fmt.Errorf("probe onboarded endpoint capabilities: %w", err)
 	}
@@ -134,14 +134,12 @@ func (s *Service) OnboardNetworkADB(ctx context.Context, endpoint string) (Devic
 	}
 	merged := s.devices.UpsertIdentity(record)
 	state := transportState{DeviceID: merged.ID, Serial: discovered.Serial, StrategyID: adapter.ID(), Transport: discovered.Transport, Endpoint: discovered.Endpoint, UpdatedAt: time.Now().UTC()}
-	if err := s.persistTransportState(ctx, state); err != nil {
+	if err := s.persistInventory(ctx, &state, merged); err != nil {
 		return Device{}, err
 	}
 	s.transportStrategies[merged.ID] = adapter
 	s.transportStates[merged.ID] = state
-	_ = s.persistObservedTransportProfiles(ctx, merged)
-	_ = s.persistIdentityClaims(ctx, merged)
-	s.startObserverLocked(merged)
+
 	return deviceFromRecord(merged), nil
 }
 
@@ -199,15 +197,15 @@ func (s *Service) ReconnectWireless(ctx context.Context, id string) (Device, err
 	}
 	// Reconnect proves identity and reachability. Probe capabilities on that
 	// verified endpoint instead of carrying forward a stale capability set.
-	declaration, err := adapter.Describe(ctx)
+	declaration, err := strategy.DescribeInventory(ctx, adapter)
 	if err != nil {
 		return Device{}, fmt.Errorf("probe reconnected endpoint: %w", err)
 	}
 	if declaration.Status != strategy.StatusAvailable {
 		return Device{}, fmt.Errorf("reconnected endpoint is not available: %s", declaration.Status)
 	}
-	state := transportState{DeviceID: id, Serial: firstNonEmpty(adbSerialClaim(record), record.Serial), StrategyID: adapter.ID(), Transport: "wireless", Endpoint: strings.TrimSpace(endpointProvider.WirelessEndpoint()), UpdatedAt: time.Now().UTC()}
-	if err := s.persistTransportState(ctx, state); err != nil {
+	state := transportState{DeviceID: id, Serial: firstNonEmpty(record.ADBSerialClaim(), record.Serial), StrategyID: adapter.ID(), Transport: "wireless", Endpoint: strings.TrimSpace(endpointProvider.WirelessEndpoint()), UpdatedAt: time.Now().UTC()}
+	if err := s.persistInventory(ctx, &state); err != nil {
 		return Device{}, err
 	}
 	s.mu.Lock()
@@ -234,14 +232,18 @@ func (s *Service) ReconnectWireless(ctx context.Context, id string) (Device, err
 	return deviceFromRecord(updated), nil
 }
 
-// recordWirelessReconnectFailure withdraws only the transport whose recovery
-// failed. The identity remains retained for diagnosis and later reconnect;
-// other recently observed transports remain eligible for their own route.
 func (s *Service) recordWirelessReconnectFailure(ctx context.Context, deviceID, strategyID string, cause error) error {
-	now := time.Now().UTC()
-	reason := "wireless reconnect failed: " + cause.Error()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.withdrawTransportLocked(ctx, deviceID, strategyID, "wireless", cause)
+}
+
+// Withdraw only the route that failed. A composed device remains usable
+// through its other current profiles and retains the failed route for
+// future reconnects. Call while holding s.mu.
+func (s *Service) withdrawTransportLocked(ctx context.Context, deviceID, strategyID, transport string, cause error) error {
+	now := time.Now().UTC()
+	reason := transport + " reconnect failed: " + cause.Error()
 	record, found := s.devices.Get(deviceID)
 	if !found {
 		return fmt.Errorf("device %q disappeared while recording reconnect failure", deviceID)
@@ -249,7 +251,7 @@ func (s *Service) recordWirelessReconnectFailure(ctx context.Context, deviceID, 
 	matched := false
 	for index := range record.Transports {
 		profile := &record.Transports[index]
-		if !strings.EqualFold(profile.Name, "wireless") || (strategyID != "" && profile.StrategyID != strategyID) {
+		if !strings.EqualFold(profile.Name, transport) || (strategyID != "" && profile.StrategyID != strategyID) {
 			continue
 		}
 		profile.Health = strategy.StatusUnavailable
@@ -260,20 +262,20 @@ func (s *Service) recordWirelessReconnectFailure(ctx context.Context, deviceID, 
 	}
 	if !matched {
 		capabilities := map[string]strategy.Capability{}
-		if strings.EqualFold(record.Transport, "wireless") {
+		if strings.EqualFold(record.Transport, transport) {
 			for _, capability := range record.Capabilities {
 				capabilities[capability.Name] = capability
 			}
 		}
 		record.Transports = append(record.Transports, strategy.DeviceTransport{
-			Name: "wireless", StrategyID: strategyID, Endpoint: record.Endpoint,
+			Name: transport, StrategyID: strategyID, Endpoint: record.Endpoint,
 			Health: strategy.StatusUnavailable, HealthReason: reason,
 			ObservedAt: now, Capabilities: unavailableCapabilityMap(capabilities, reason),
 		})
 	}
 	otherRouteAvailable := false
 	for _, profile := range record.Transports {
-		if strings.EqualFold(profile.Name, "wireless") || !profileAvailable(profile) {
+		if strings.EqualFold(profile.Name, transport) || !profileAvailable(profile) {
 			continue
 		}
 		observedAt := profile.ObservedAt
@@ -293,16 +295,16 @@ func (s *Service) recordWirelessReconnectFailure(ctx context.Context, deviceID, 
 		record.Capabilities = unavailableCapabilities(record.Capabilities, reason)
 	} else {
 		// Preserve device-level readiness from another current route while
-		// making the failed wireless route visible as a degraded transport.
+		// making the failed route visible as a degraded transport.
 		record.Status = strategy.StatusAvailable
 		record.Health = "degraded"
 	}
 	// Update the existing identity without re-merging the aggregate device
 	// health into each transport profile; UpsertIdentity would otherwise turn
-	// this failed wireless profile back into `degraded` and make it routable.
+	// this failed profile back into `degraded` and make it routable.
 	updated := s.devices.Upsert(record)
-	if err := s.persistObservedTransportProfiles(ctx, updated); err != nil {
-		return fmt.Errorf("persist degraded wireless transport profile: %w", err)
+	if err := s.persistInventory(ctx, nil, updated); err != nil {
+		return fmt.Errorf("persist degraded %s transport profile: %w", transport, err)
 	}
 	return nil
 }
@@ -323,7 +325,7 @@ func unavailableCapabilityMap(capabilities map[string]strategy.Capability, reaso
 // profile that established the durable identity; the strategy verifies that
 // serial again before the endpoint can be persisted.
 func (s *Service) repromoteWirelessFromKnownUSB(ctx context.Context, record devicedomain.Record, strategyID string) (strategy.Strategy, bool, error) {
-	serial := firstNonEmpty(adbSerialClaim(record), record.Serial)
+	serial := firstNonEmpty(record.ADBSerialClaim(), record.Serial)
 	knownUSB := false
 	for _, profile := range record.Transports {
 		if profile.Name == "usb" && profile.StrategyID == strategyID && serial != "" {

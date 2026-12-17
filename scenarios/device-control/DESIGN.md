@@ -1,354 +1,99 @@
----
-id: vrooli-default
-version: 0.2.0
-name: Vrooli Operational Console
-description: Dense, responsive, customizable operational UI for generated Vrooli scenarios.
-colors:
-  primary: "#2563eb"
-  secondary: "#0891b2"
-  neutral: "#f8fafc"
-  surface: "#ffffff"
-  on-surface: "#0f172a"
-  error: "#dc2626"
-  success: "#16a34a"
-  warning: "#d97706"
-typography:
-  body-md:
-    fontFamily: Inter
-    fontSize: 16px
-    fontWeight: "400"
-    lineHeight: 1.5
-    letterSpacing: 0em
-  body-sm:
-    fontFamily: Inter
-    fontSize: 14px
-    fontWeight: "400"
-    lineHeight: 1.45
-    letterSpacing: 0em
-  label-md:
-    fontFamily: Inter
-    fontSize: 14px
-    fontWeight: "600"
-    lineHeight: 1.25
-    letterSpacing: 0em
-  code-md:
-    fontFamily: JetBrains Mono
-    fontSize: 14px
-    fontWeight: "400"
-    lineHeight: 1.5
-    letterSpacing: 0em
-rounded:
-  sm: 0.375rem
-  md: 0.5rem
-  lg: 1rem
-  full: 9999px
-spacing:
-  unit: 0.25rem
-  touch: 44px
-  sidebar: 20rem
-  panel-gap: 1rem
-components:
-  button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "#ffffff"
-    typography: "{typography.label-md}"
-    rounded: "{rounded.sm}"
-    height: "{spacing.touch}"
-    padding: 0 1rem
-  button-primary-loading:
-    backgroundColor: "{colors.primary}"
-    textColor: "#ffffff"
-    typography: "{typography.label-md}"
-    rounded: "{rounded.sm}"
-    height: "{spacing.touch}"
-    padding: 0 1rem
-  button-disabled:
-    backgroundColor: "#cbd5e1"
-    textColor: "#64748b"
-    typography: "{typography.label-md}"
-    rounded: "{rounded.sm}"
-    height: "{spacing.touch}"
-    padding: 0 1rem
-  input-error:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.on-surface}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.sm}"
-    padding: 0.75rem
-  alert-error:
-    backgroundColor: "#fef2f2"
-    textColor: "{colors.error}"
-    typography: "{typography.body-sm}"
-    rounded: "{rounded.md}"
-    padding: 1rem
-  toast-success:
-    backgroundColor: "#ecfdf5"
-    textColor: "{colors.success}"
-    typography: "{typography.body-sm}"
-    rounded: "{rounded.md}"
-    padding: 0.75rem
-  empty-state:
-    backgroundColor: "#f1f5f9"
-    textColor: "#64748b"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.md}"
-    padding: 1.5rem
-  skeleton:
-    backgroundColor: "#e2e8f0"
-    rounded: "{rounded.sm}"
-    height: 1rem
-  inline-progress:
-    backgroundColor: "#dbeafe"
-    textColor: "{colors.primary}"
-    typography: "{typography.body-sm}"
-    rounded: "{rounded.full}"
-    padding: 0.25rem 0.625rem
-  retry-action:
-    backgroundColor: "transparent"
-    textColor: "{colors.primary}"
-    typography: "{typography.label-md}"
-    rounded: "{rounded.sm}"
-    height: "{spacing.touch}"
-    padding: 0 0.75rem
-tokens:
-  color:
-    background: "#f8fafc"
-    shell: "#020617"
-    surface: "#ffffff"
-    surfaceMuted: "#f1f5f9"
-    surfaceRaised: "#ffffff"
-    foreground: "#0f172a"
-    mutedForeground: "#64748b"
-    border: "#cbd5e1"
-    primary: "#2563eb"
-    primaryForeground: "#ffffff"
-    accent: "#0891b2"
-    success: "#16a34a"
-    danger: "#dc2626"
-    warning: "#d97706"
-    info: "#0284c7"
-    darkBackground: "#020617"
-    darkSurface: "#0f172a"
-    darkSurfaceMuted: "#1e293b"
-    darkForeground: "#f8fafc"
-    darkMutedForeground: "#94a3b8"
-    darkBorder: "#334155"
-  radius:
-    control: "0.375rem"
-    panel: "0.5rem"
-    sheet: "1rem"
-    pill: "9999px"
-  typography:
-    fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-    monoFamily: "JetBrains Mono, Fira Code, SF Mono, Consolas, Liberation Mono, Menlo, monospace"
-    baseSize: "16px"
-    lineHeight: "1.5"
-  spacing:
-    unit: "0.25rem"
-    touchTarget: "44px"
-    desktopSidebar: "20rem"
-    desktopSidebarMin: "16.25rem"
-    desktopSidebarMax: "30rem"
-constraints:
-  letterSpacing: "0"
-  cardRadiusMaximum: "0.5rem"
-  defaultMode: "light"
-  supportedModes: ["light", "dark", "system"]
-  responsiveBaseline: "mobile-first"
-  dominantPalette: "neutral-operational-with-blue-cyan-and-semantic-status"
----
+# Device Control
 
-# Vrooli Operational Console Design
-
-`DESIGN.md` is the source of truth for scenario UI decisions. Stack-specific adapters may translate these tokens into CSS, Tailwind, egui, native mobile themes, or future targets, but adapters must not redefine the design language.
-
-## Scenario adaptation — Device Control
-
-The Operational Console language fits this scenario without modification, and
-the token contract is kept intact.
-
-**Why it fits.** The primary user is an operator answering three dense
-questions at a glance: which devices do I control, what can each one *actually*
-do right now, and what is running on them. That is a fleet console, not a
-content surface — it wants tabular density, tight vertical rhythm, and status
-encoded in form as well as colour. The kit's `app-success` / `app-warning` /
-`app-danger` / `app-info` roles map directly onto this scenario's disposition
-vocabulary, which is the single most repeated element in the UI:
-
-| Disposition | Token role | Meaning |
-|---|---|---|
-| available / passed | `app-success` | Probed and proven. |
-| unavailable | `app-warning` | Missing right now; names the prerequisite and next action. |
-| unsupported | `app-muted-foreground` | Categorically impossible here. Terminal, not degraded. |
-| failed | `app-danger` | Attempted and did not hold. |
-
-These four are semantic status colours, not accents — they never carry brand
-emphasis, and `app-primary` is reserved for actions.
-
-**Scenario-specific demands on the design.**
-
-1. *A live session must be unmistakable.* This scenario can drive a personal
-   phone. Whenever a session is live, the holding consumer, the lease expiry,
-   and a one-click kill are persistently visible — not nested behind a detail
-   view. This is the one place where the calm/dense default yields to
-   deliberate prominence.
-2. *The video frame is evidence, not the interface.* A live device view shows
-   a frame, but every control and every piece of state must be operable and
-   perceivable without it. A screen reader user, or a user whose frame has not
-   loaded, must still be able to read device state, see the active step, and
-   kill the session. Accessibility floors therefore apply to the surrounding
-   chrome with no exemption for the media region, which is labelled and
-   described rather than treated as the source of truth.
-
-## How To Read This Document
-
-This file mixes two kinds of guidance, and the distinction matters.
-
-- **Binding contract** (must follow): the tokens, color roles, typography scale, spacing, radius, motion rules, status-color semantics, responsive transformations, accessibility floors, and the overall "calm/dense/operational" feel target. These define the design language and must be respected.
-- **Illustrative examples** (shape, not checklist): any concrete list of components, layouts, page surfaces, settings controls, or copy. These exist to communicate *shape and feel*, not to enumerate the features your scenario must (or must not) ship. If a section lists "preferred primitives" or sketches an example settings page, treat that as a representative sample — your scenario should implement every feature its users actually need, even if it is not listed here.
-
-Concrete rule of thumb: this design tells you *how* a control should look, behave, and feel — not *which* controls your scenario must include. Match the design's visual and behavioral floor; do not constrain your scenario's feature set to whatever examples appear below.
+Use [the experience contract](experience/index.json) for routes and testable behavior. The [Design B studies](docs/mockups/convergence/) document the visual direction. The shipped interface reads the host’s inventory and the current operator’s access.
 
 ## Intent
 
-Vrooli Operational Console is the default design language for scenario applications. It is built for operators, agents, reviewers, maintainers, and builders who need to understand system state quickly and act repeatedly without friction.
+A person should be able to identify a target, see who controls it and act without guessing what will happen. A repeatable task starts as a draft. Validation, approval and execution are separate decisions. An interrupted or failed attempt keeps its own outcome.
 
-The interface should feel calm, technical, dense, legible, and durable. It should borrow the strongest patterns from Swarm Manager and Git Control Tower: dark operational chrome, precise status color, compact information surfaces, resizable desktop panels, mobile-first navigation adaptations, and strong support for long-running workflows. It should not feel like a marketing site, decorative dashboard, consumer social app, or generic purple-gradient AI product.
+## Destinations
 
-## Layout
+| Destination | Main question | First action |
+| --- | --- | --- |
+| Local example at `/example` | What does recording capture? | Watch a three-step tour being recorded, then replay it or record up to six actions of your own. |
+| Start page with nothing connected | What does this product do? | Drive the browser in the hero, watch the phone mirror it, then replay the steps in place. |
+| Devices at `/` or `/devices` | What can I reach? | Open a device, or connect the first one. |
+| Live at `/live` | Which targets are connected right now? | Choose a named target. Active controllers appear first. |
+| Live at `/devices/:deviceId` | What is happening on this target? | Watch, reconnect or request control. |
+| Library at `/library` | Which program should I use? | Open a recording draft, project workflow or test source. |
+| Runs at `/runs` | What happened? | Choose a receipt and inspect its steps. |
+| Schedules at `/schedules` | What will run again? | Review an eligible workflow and its schedule. |
+| Settings at `/settings` | How is my workspace configured? | Choose Appearance, Streaming, Controllers, Account & AI, Access & privacy, Connections, Compute, Local storage or Diagnostics. |
 
-Use full-width application surfaces. Prefer navigation, toolbars, tables, forms, split panes, file/code viewers, graph canvases, command bars, and compact panels over oversized hero sections or decorative cards.
+Activity and Settings stay in the application header. The core five destinations move to the bottom edge on smaller screens. A short landscape session puts the navigation back above the viewer. The selected device remains in Live, including after a direct link or refresh. A missing route offers a path back to Devices.
 
-Desktop layouts should maximize screen space. Sidebars and inspector panels sit beside the main content and reduce the main content width when opened. Resizable sidebars and split panes are preferred for work surfaces where users compare lists, details, diffs, logs, previews, or execution output. Preserve enough adjacent content width that opening a panel never makes the workspace unusable.
+## Visual system
 
-Mobile layouts are not shrunken desktop layouts. Sidebars become full-width drawers or route-level panels. Main route navigation may become bottom navigation when it replaces desktop sidebar or header navigation. Complex dialogs become full-screen panels or bottom sheets, especially when they contain forms, review steps, filters, file actions, or multi-step decisions. Mobile primary actions should live near the bottom edge, respect safe-area insets, and support optional left-handed or right-handed placement when the action is frequent.
+The controls sit on warm paper with white work surfaces. Forest green carries primary actions and focus, pale mint marks a selection, and red marks a destructive action, error or recording stop. Pair each state with text or a labeled icon. Set these colors in [theme tokens](ui/src/theme/tokens.css), including the dark equivalents. Use the locally licensed Plus Jakarta Sans for Latin text and system fonts for other scripts. Keep directional navigation logical in Arabic. Directional controls that affect a remote device keep their physical meanings.
 
-Use cards only for repeated records, focused tools, modals, and intentionally framed objects. Do not wrap whole page sections in floating cards. Keep page-level structure unframed unless the content is a true object or tool.
+Vite serves `ui/public/` at the app root. Keep the icons and [installation manifest](ui/public/public/site.webmanifest) in `ui/public/public/` so they follow [Vrooli’s anonymous asset convention](../../docs/concepts/PUBLIC_ASSETS.md). A relative manifest scope keeps installed launches inside the correct scenario prefix.
 
-## Color
+An illustrated cover helps a person recognize a device without exposing its screen. Compact rows trade the illustrations for more names and status at a glance. Preserve this choice locally. Search and type filters belong to the URL. Keep the primary action legible on narrow screens and put secondary choices in a native dialog with a titled close action.
 
-Default presentation is light mode with a neutral work surface and optional dark shell chrome. Dark mode is first-class and should preserve the deep slate operational feel of existing Vrooli tools. System mode should follow the platform preference.
+The screen is the largest element in a session. The dark viewing area frames the remote image and its own navigation, capture and stream controls. Preserve the image’s aspect ratio and draw presentation feedback locally. Put keyboard, trackpad, remote and controller inputs alongside at desktop size and below on a phone. Keep any gesture inside the actual displayed target and map it to the latest logical viewport. Label icon-only controls for assistive technology.
 
-Use neutral slate surfaces as the dominant base. Use blue for primary commands and selected navigation, cyan for technical emphasis, green for success or completed work, amber for warnings or pending attention, and red for destructive, failed, or blocked states. Do not rely on color alone for status; pair it with labels, icons, position, or shape.
+Each input surface shares the last pointer position in the current viewport. A held drag retains its press state. A tap marks the contact briefly and reduced motion keeps that mark stationary. The system cursor setting leaves the native pointer visible on the screen. The trackpad still shows a target because the operating system pointer is elsewhere. Allow changes in Stream health without releasing the session. Expanding keeps the renderer and recording mounted while retiring hardware listeners. Return to the previous input panel when the operator exits the expanded view.
 
-Avoid one-note palettes dominated by a single hue family. Avoid decorative gradient blobs, bokeh, and atmospheric backgrounds. Gradients may be used sparingly for product-specific hero metrics or specialized visualizations, but not as the default application background.
+## Connection and control
 
-## Typography
+An empty authorized workspace offers both browser and device setup when the browser service is available. The anonymous page keeps its separate local example. Start with a managed browser, desktop, phone, TV or emulator. Report available providers from the host. A named managed browser creates a separate profile. A cloud request requires an enabled provider, an explicit name, a charge warning and separate consent. Keep a creation request’s identity across retries. An unavailable hosted session cannot silently create a replacement.
 
-Use Inter or the platform sans stack for application UI. Use a monospace stack for code, diffs, hashes, paths, identifiers, logs, tabular metrics, and command output.
+When a retained browser reopens without its last page, explain the failure beside the address field. Offer **Enter another address** only to the person holding control. The shortcut focuses the field without navigating. Keep saved recordings available through History even when the target is offline. Reviewing actions must never open, provision or control a target.
 
-Base body text is 16px for mobile input safety and accessibility. Dense desktop panels may use 14px body text when the interaction benefits from scanning, but controls must remain legible and targets must remain usable. Support user font-size scaling. Letter spacing is zero by default except for rare compact labels where local implementation has a clear reason.
+Show the connection checks for the selected platform. Identify optional steps, keep technical observations separate, and show the next useful action for an unavailable prerequisite. A booted iOS Simulator supports the screen and opening a web address. Do not infer touch, keyboard, event feeds or physical iPhone access from the simulator.
 
-Reserve hero-scale type for true landing or product-identity screens. Scenario applications should usually use compact page titles, section headers, labels, and status text sized to their container.
+A discovered TV opens only by its exact service identifier or one matching hardware identity. Pair an unpaired Android TV Remote from its Live screen. Use the discovered service for a second transport on a merged TV. An explicit action requests a single code, which stays in the masked form until submitted or discarded. Cancel unfinished attempts when leaving the form. A rejected code requires a new attempt. Pairing never takes control. Show only operations supported by the selected playback connection and write volume only to an admitted writable property.
 
-## Components
+A temporary Android device starts from a clean local profile. Show availability, maximum lifetime and idle timeout from the host. Listing saved profiles requires opening that separate option. Boot retries reuse the same request after a lost response. Releasing control leaves the temporary device running. Ending it requires a second decision and an idle device. A recorded gesture carries the screen geometry for later verification before replay.
 
-Controls should be predictable, stable, and optimized for repeated work. Use icon buttons for familiar tool actions, segmented controls for modes, toggles or checkboxes for binary settings, sliders or inputs for numeric values, menus for option sets, tabs for sibling views, and command bars for high-frequency workflow actions.
+Only an operator holding control can approve an incoming guest request. Identify the exact requesting run. A replacement or expired request removes the approval action. Show the reviewed run when interrupting or returning control. If the active run or control turn changes while the dialog is open, disable confirmation and ask the operator to review the current turn. Keep access decisions independent of recording and deletion.
 
-Example primitives (illustrative, not a feature checklist — include whatever your scenario actually needs, styled to match these patterns):
+An agent can use an isolated browser by default. Studio keeps its own managed profiles. In Web Console, the person approves a request for a single Chrome tab and selects **Share this tab** in the Device Control extension. Stop sharing for private steps. Passwords, consent and other account decisions stay with the person. An Android phone, ADB-enabled TV or saved emulator needs an explicit share in the verified conversation. A screenless TV remote has no Studio sharing option.
 
-- **Shells:** desktop sidebars, collapsible panes, resizable inspectors, bottom mobile navigation, route-level mobile panels.
-- **Dialogs:** compact modal on desktop; bottom sheet or full-screen panel on mobile when content is more than a short confirmation.
-- **Lists and tables:** dense rows, sticky headers when useful, clear selected state, empty/loading/error states, and bulk action affordances.
-- **Status:** semantic chips, health indicators, badges, progress bars, and validation summaries with both text and color.
-- **Code and files:** monospace text, stable line height, visible focus, preserved whitespace, horizontal scroll affordances, and clear added/modified/deleted states.
-- **Actions:** primary action near the active work surface; destructive actions separated, confirmed, and visually distinct.
+Use **Access** in Live to review and copy task instructions. Exclude the current web address, personal device identifiers and control receipts. A temporary Android invitation includes its guest ID and requests a separate approval. Copying instructions never sends a message or grants a turn.
 
-Text must not overflow or overlap at mobile or desktop sizes. Fixed-format controls such as boards, tiles, counters, toolbars, nav items, and badges need stable dimensions or responsive constraints so dynamic content cannot shift the surrounding layout.
+Visitors can try the gallery before granting access. The example uses only page memory and does not fetch an inventory, create a run or save a recording. Keep private navigation out of this view and expose language, appearance and return controls. Reopening or refreshing the example restores the first scene.
 
-## Responsiveness
+The example and the start-page hero share one gallery tour (`ui/src/devices/tour`). Motion there explains the product and is never decoration alone: a recorded step travels from its control into the list, a labelled pointer presses the same controls during replay, and the scene wipes in the direction of travel. An opening tour runs once when the stage is on screen and hands over with "Your turn"; any touch or key stops it. Reduced motion, from the system or from Settings, shows every state without movement and never starts the opening tour. Ambient light behind the hero settles within a minute. The hero's footer states that nothing is connected or saved and links to the full example.
 
-Design mobile first, then expand to tablet and desktop. Mobile should provide complete capability, not a read-only fallback. If a workflow is important on desktop, define the mobile equivalent deliberately.
+Device Control works by itself. Opening the interface makes the person its local operator, with no sign-in, account or terminal step. Never show a login wall or a launch command on the way in. Verified agent and service identities keep their own bounded access. A request from another website never receives operator access, and reach from another device goes through the access-protected tunnel. If the page is refused anyway, say so plainly, offer **Try again** and the example, and never ask for a terminal.
 
-Breakpoints should be treated as behavior changes, not only width changes. Common transformations:
+A fresh session starts in view-only mode. Show a screen only when supported. A screenless remote remains usable and labels its illustration. Input needs the current control grant and, on a visible screen, a current frame. Never infer tap or typing support from a picture. For a physical controller, local testing precedes transmission. Keep virtual and physical controller holds bounded, coalesce old samples, and clear held input on release or disconnect. Leaving the session, losing connectivity or hiding the tab releases control. Resuming a view does not reclaim it.
 
-- Desktop sidebar -> mobile full-width drawer.
-- Desktop modal -> mobile bottom sheet or full-screen panel.
-- Desktop header/sidebar route navigation -> mobile bottom navigation where appropriate.
-- Desktop split panes -> mobile stepwise panels or tabs with preserved context.
-- Desktop hover affordance -> mobile visible affordance or long-press-safe alternative.
+## Privacy and review
 
-Use safe-area padding for mobile bottom and top chrome. Primary touch targets should be at least 44px. Avoid hiding essential actions behind hover-only UI.
+- A new operator or verified loss of access retires the previous workspace. Close dialogs and pending confirmations, discard cached activity, release held input and start a fresh view at the same route. A delayed response cannot restore the previous operator.
+- The inventory never polls for pictures. Saving a cover requires a deliberate action in Stream health. Keep a timestamp and at most 12 reduced frames in the current tab. Clear them when the tab hides, authority changes, a target disappears or privacy settings prohibit them.
+- Show only the browser origin when the address field is idle. Enter on the unchanged origin must preserve the current page. Reject addresses with embedded credentials. Clear typed input after submission, leaving the field and Go button, or losing control. Keep grants, pairing codes, raw frame buffers and session links out of saved preferences.
+- The action timeline redacts typed text. Action playback highlights steps without executing them. Review targets and missing inputs before creating a draft.
+- The optional silent local clip can show private text and page content. It starts unchecked, requires a supporting browser and is unavailable in private cover mode. Bound it to three minutes or 48 MiB. Include the local pointer and touch feedback. Discard the in-memory copy when the tab hides, the operator enables private covers or review closes. Restoring the preference cannot restart a previous clip. A downloaded copy is the operator’s responsibility.
+- A failed result remains reviewable. Repair the source, save a new revision and explicitly approve a new attempt.
 
-## Customization
+## Account and online permissions
 
-Every generated scenario should be able to support light, dark, and system mode unless the product explicitly documents a different reason. Font size scaling, reduced motion, and RTL layout should be planned from the start. For mobile-heavy workflows with frequent bottom actions, support optional left-handed and right-handed action placement when feasible.
+[Account & AI](ui/src/pages/Account.tsx) keeps local analysis and device control available without a subscription. Signing in connects a shared subscription across Vrooli apps on this device. Confirm sign-out separately. Enter the emailed six-digit code only in the sign-in sheet. Keep the request identifier and code out of persisted state, URLs and diagnostics.
 
-Build a full settings/preferences surface covering everything your scenario actually needs — theme, font scale, locale, accessibility preferences, account or workspace controls, notification toggles, and scenario-specific options. Do not treat any specific subset of preferences mentioned elsewhere in this document as the complete set; those are illustrative. Style and behavior of the settings surface are governed by this design; *which* settings exist is governed by your scenario's users.
+Review online providers separately. Show the data that may leave the host, the selected source and the provider’s retention terms before enabling confirmation. The one-day permission sends no model request, grants no control and approves no spending. Only the tab that received the private proof can use it before reload. An active grant remains revocable from another signed-in tab. Never treat an unavailable permission service as proof that no grant exists.
 
-Customization should be implemented through tokens and stateful preferences, not one-off component rewrites. Local product themes may extend this design, but they should keep semantic color roles, focus behavior, responsive transformations, and accessibility guarantees intact.
-
-## Workflow Ergonomics
-
-Design from the user's flow, not from component inventory. For each major screen, identify the primary repeated action, the highest-risk action, the most common comparison, and the first thing a new user needs to understand.
-
-Experienced users should be able to move quickly with short pointer travel, predictable keyboard focus, visible shortcuts where appropriate, persisted panel sizes, remembered filters, and stable navigation state. New users should see enough structure, labels, and progressive disclosure to understand what is actionable without reading documentation.
-
-## Feedback & State
-
-Every user-triggered operation needs visible state. Loading, submitting, saving, syncing, refreshing, empty, partial, stale, success, validation-error, request-error, permission-denied, offline, and retry states are part of the design contract, not implementation polish.
-
-Buttons that start asynchronous work should acknowledge the click immediately, show a busy state, prevent duplicate submission when duplicate work would be harmful, and restore a usable state when the operation finishes. Forms should preserve user input on failure, place field-level validation near the affected control, and show a form-level summary when the submit action fails. Lists, tables, panels, and dashboards should have purposeful loading, empty, partial, and error states instead of blank space.
-
-Use inline feedback near the action when the user needs to continue working in context. Use toasts only for transient confirmation or background results. Use alert panels for failures that need reading, retry, or escalation. Error messages should explain what happened, what is still safe, and the next available action without exposing stack traces, secrets, raw tokens, or irrelevant internals.
+A failed private browser report starts with the checks drawn from its recorded steps. Opening [model options](ui/src/components/Analysis.tsx) shows the six facts that the model would receive, the output limit and the provider cost cap. Prefer local inference when available. If local inference is unavailable, leave the source unselected. Require a fresh, separate confirmation for each online request and show the exact charge only when a receipt supplies it. Keep the operation ID visible if delivery is uncertain. Never retry or switch models automatically.
 
 ## UX-State Contract
 
-Every major surface declares the lifecycle states that users can encounter:
-`idle`, `pending`, `success`, `loading`, `saving`, `syncing`, `refreshing`,
-`empty`, `partial`, `stale`, `validation-error`, `request-error`, `retrying`,
-`permission-denied`, and `offline`. A scenario may add a more specific state,
-but it must keep the generic state legible and actionable. The state must be
-represented in the accessibility tree with a role, name, status, or alert that
-explains what changed and what the user can do next.
+| State | Operator feedback and recovery |
+| --- | --- |
+| Idle or loading | Name the destination. Show progress as inventory, a connection or a frame is requested. |
+| Empty | Offer the relevant first action. An empty filter can be cleared without changing access. |
+| Pending or saving | Disable repeated submission. Keep the intended target and entered values visible where safe. |
+| Success | Reflect the acknowledged controller, completed connection, saved version or actual receipt. |
+| Refreshing or syncing | Preserve available content and indicate work in progress. Never turn a last-known cover into a live claim. |
+| Partial or stale | Keep unrelated capabilities available. Disable affected input, expose the missing prerequisite and offer refresh. |
+| Validation error | Keep the editable draft and identify the missing field or failed check. |
+| Request error or retrying | Explain what failed in the affected area. Offer a retry or a route back. Do not replay an uncertain effect. |
+| Permission denied | Rare: only another website or an unverified agent is refused. Say the page cannot use Device Control, offer **Try again**, and never ask for sign-in or a terminal. Personal-tab authority is separate. |
+| Offline | Keep the known device visible. Offer a supported reconnect action or a route to setup. |
 
-Experience-manager's state coverage check uses this section as the contract
-source. Pages that do not encounter a state may omit it with a documented
-reason in their experience spec; a blank or silent state is never an omission
-reason.
+## Accessibility and verification
 
-## Baseline Capture Matrix
+Use the skip link, visible keyboard focus, named navigation, status messages, native controls and modal focus behavior. Prefer 44-pixel touch targets, keep controls above safe areas and respect reduced motion. Test the main actions at 1440 × 940, 390 × 844 and 844 × 390, then inspect narrower phones, dark appearance, Arabic and Japanese.
 
-The default machine-evidence run uses a bounded covering set of at most 12
-captures per active surface. It includes every declared viewport, light and
-dark desktop coverage, English and Arabic direction coverage, both motion
-preferences, and rest/hover/focus-visible/pressed interaction states. The
-matrix is a covering set rather than a Cartesian product so capture cost stays
-predictable; a claim scoped to an additional axis opts into the smallest
-targets needed for that claim.
-
-## Request Lifecycle
-
-For every network call, long-running local task, file operation, generation step, or resource mutation, design the lifecycle deliberately: idle, pending, success, failure, retrying, and disabled/unavailable. Slow operations should show progress, skeletons, spinners, streaming output, or queued status appropriate to the surface. If exact progress is unknown, show an indeterminate but visible pending state with stable layout.
-
-Optimistic updates are allowed only when rollback is clear. If an optimistic change fails, restore the previous state or mark the item as unsynced with a retry action. Background sync should expose freshness, last-updated time, stale data, and reconnection status when the result affects decisions.
-
-## Accessibility
-
-Interactive controls need visible focus states, disabled states, hover/active states where supported, and readable contrast in both light and dark modes. Do not rely on color alone to communicate status. Keep target sizes usable for mouse, keyboard, touch, and remote/TV-like pointer input when relevant.
-
-Respect reduced-motion preferences. Animations should clarify spatial change, such as drawers and sheets entering from their origin, and should never block task completion. Scrollbars and overflow regions must be discoverable on pointer-based devices.
-
-## Do's and Don'ts
-
-### Do
-
-- Start UI work by reading this file and mapping the main user flows.
-- Prefer compact operational surfaces over decorative composition.
-- Support light, dark, and system mode from the beginning.
-- Use responsive behavior changes for sidebars, dialogs, navigation, and split panes.
-- Use semantic status colors consistently and pair them with text or icons.
-- Preserve user preferences for theme, font scale, panel sizing, filters, and active views when useful.
-- Design loading, empty, partial, success, validation-error, request-error, and retry states for every asynchronous workflow.
-- Preserve user input and provide a clear next step when a form submission or mutation fails.
-
-### Don't
-
-- Create a marketing-style landing page as the first screen of a scenario application.
-- Make mobile a cramped version of desktop.
-- Hide important mobile actions behind hover-only affordances.
-- Use decorative gradients, orbs, or background effects as the default visual identity.
-- Let component libraries or adapter assets become a separate source of design truth.
-- Introduce a new product theme without updating the scenario's root `DESIGN.md`.
-- Leave users without visible feedback after they submit, save, generate, refresh, or delete something.
-- Use silent failure, blank panels, disabled controls without explanation, or toasts as the only record of a blocking error.
+[Route cases](bas/README.md) exercise addressable destinations. Verify sensitive interactions on isolated fixtures, including a failed submission with no receipt, a repaired submission with one receipt, and a real hide and wake while controlling a browser. A simulated gamepad or phone is useful for input mapping. Hardware readiness still requires the relevant physical transport.

@@ -17,7 +17,7 @@ type pauseCaptureProvider struct {
 	finish   chan struct{}
 }
 
-func (p *pauseCaptureProvider) CaptureVP8(ctx context.Context, _ string) ([]byte, time.Duration, error) {
+func (p *pauseCaptureProvider) CaptureVP8(ctx context.Context, _ CaptureTarget) ([]byte, time.Duration, error) {
 	p.captures <- ctx
 	<-p.finish // Simulate a provider completing acquisition after cancellation.
 	return []byte{0x10, 0, 0}, 33 * time.Millisecond, nil

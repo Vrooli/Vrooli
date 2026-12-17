@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 var (

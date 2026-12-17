@@ -5,10 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
-	"strings"
+	"slices"
 	"time"
 
-	execution "device-control/internal/execution"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/execution"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // SavedFlow is one immutable, device/context-scoped revision. A successful
@@ -35,17 +36,7 @@ type Library interface {
 }
 type SQLiteLibrary struct{ db AnchorDB }
 
-func NewSQLiteLibrary(db AnchorDB) (*SQLiteLibrary, error) {
-	if db == nil {
-		return nil, fmt.Errorf("flow library requires durable storage")
-	}
-	_, err := db.ExecContext(context.Background(), `CREATE TABLE IF NOT EXISTS device_control_flow_library (
- id TEXT NOT NULL, version INTEGER NOT NULL, device_id TEXT NOT NULL, context_key TEXT NOT NULL,
- source_run_id TEXT NOT NULL, flow_json TEXT NOT NULL, receipt_json TEXT NOT NULL, created_at TEXT NOT NULL,
- PRIMARY KEY(id, version), UNIQUE(source_run_id, device_id, context_key));
- CREATE INDEX IF NOT EXISTS device_control_flow_library_lookup ON device_control_flow_library(device_id, context_key);`)
-	return &SQLiteLibrary{db: db}, err
-}
+func NewSQLiteLibrary(db AnchorDB) *SQLiteLibrary { return &SQLiteLibrary{db: db} }
 
 func (r *SQLiteLibrary) Save(ctx context.Context, f SavedFlow, expected int32) (SavedFlow, error) {
 	if f.ID == "" || f.DeviceID == "" || f.ContextKey == "" || f.SourceRunID == "" || expected < 0 {
@@ -161,18 +152,30 @@ func PreserveFlowChecks(before, after execution.Flow) error {
 	if before.RequireUnlocked && !after.RequireUnlocked || before.AuthProfileID != after.AuthProfileID || before.AllowUnredactedCapture != after.AllowUnredactedCapture || before.RedactSensitiveContent != after.RedactSensitiveContent || before.Transport != after.Transport {
 		return fmt.Errorf("repair cannot change authentication, redaction, or transport policy")
 	}
+	repaired := make(map[string]execution.Step, len(after.Steps))
+	for _, step := range after.Steps {
+		repaired[step.ID] = step
+	}
 	for _, check := range before.Steps {
-		if strings.Contains(check.Kind, "assert") {
-			found := false
-			for _, step := range after.Steps {
-				if step.ID == check.ID && reflect.DeepEqual(step, check) {
-					found = true
-				}
-			}
-			if !found {
+		step := repaired[check.ID]
+		if strategy.Operation(check.Kind).Assertion || check.Kind == "desktop-text-assert" {
+			if !reflect.DeepEqual(step, check) {
 				return fmt.Errorf("repair must preserve assertion %s", check.ID)
 			}
 		}
+		if check.ObservationRequired && !step.ObservationRequired ||
+			!keepsConditions(check.Preconditions, step.Preconditions) || !keepsConditions(check.Postconditions, step.Postconditions) {
+			return fmt.Errorf("repair must preserve action checks on step %s", check.ID)
+		}
 	}
 	return nil
+}
+
+func keepsConditions(before, after []execution.Condition) bool {
+	for _, condition := range before {
+		if !slices.ContainsFunc(after, func(c execution.Condition) bool { return reflect.DeepEqual(condition, c) }) {
+			return false
+		}
+	}
+	return true
 }

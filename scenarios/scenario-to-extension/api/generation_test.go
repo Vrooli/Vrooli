@@ -532,12 +532,12 @@ func TestGenerateREADME(t *testing.T) {
 }
 
 // TestUnavailableExtensionResultNeverClaimsPrivatePathSuccess protects the
-// legacy response helper while the endpoint only accepts managed BAS runs.
+// legacy response helper while the endpoint only accepts managed Device Control runs.
 func TestUnavailableExtensionResultNeverClaimsPrivatePathSuccess(t *testing.T) {
 	result := unavailableExtensionTest(&ExtensionTestRequest{
 		ExtensionPath: "/local/extension",
 		TestSites:     []string{"https://example.com", "https://test.example"},
-	}, "managed BAS session required")
+	}, "managed Device Control session required")
 	if result.Success || result.Status != "unavailable" || result.Reason == "" {
 		t.Fatalf("unavailable result = %#v", result)
 	}

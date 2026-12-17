@@ -3,12 +3,12 @@ package macos
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
-	"device-control/internal/native/host"
-	"device-control/internal/sessions"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopwebrtc"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/host"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -79,21 +79,29 @@ func (b *HostBackend) ReleaseHeld(ctx context.Context) error {
 	return b.native.ReleaseHeld(ctx)
 }
 
-func (b *HostBackend) Close(context.Context) error {
+func (b *HostBackend) Close(ctx context.Context) error {
 	if b == nil || b.native == nil {
 		return nil
 	}
-	return b.native.Close()
+	b.native.ResetVideo()
+	return b.native.ReleaseHeld(ctx)
 }
 
-func (b *HostBackend) CaptureVP8(ctx context.Context, displayID string) ([]byte, time.Duration, error) {
+func (b *HostBackend) CaptureVP8(ctx context.Context, target desktopwebrtc.CaptureTarget) ([]byte, time.Duration, error) {
 	if b == nil || b.native == nil {
 		return nil, 0, errors.New("native companion unavailable")
 	}
-	if strings.TrimSpace(displayID) != "main" {
+	if target.DisplayID != "main" {
 		return nil, 0, errors.New("requested display is not the selected main display")
 	}
-	return b.native.CaptureVP8(ctx)
+	return b.native.CaptureVP8(ctx, target.GeometryRevision)
 }
 
 var _ Backend = (*HostBackend)(nil)
+
+func (b *HostBackend) CaptureJPEG(ctx context.Context, target desktopwebrtc.CaptureTarget) ([]byte, error) {
+	if b == nil || b.native == nil || target.DisplayID != "main" {
+		return nil, errors.New("requested display is not the selected main display")
+	}
+	return b.native.CaptureJPEG(ctx, target.GeometryRevision, desktopwebrtc.MaxJPEGBytes)
+}

@@ -44,4 +44,4 @@ export {
     type LaunchEventName,
 } from "./packaged-launch";
 
-export { createLaunchProfiler, type LaunchProfiler, type ProfileArtifact, type ProfileMode } from "./profiling";
+export { createLaunchProfiler, reportLaunchProfiler, type LaunchProfiler, type ProfileArtifact, type ProfileMode } from "./profiling";

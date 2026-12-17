@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // screencapImageSignatures are the encoded-frame prefixes device-control
@@ -200,14 +200,18 @@ func (c *probeCache) remember(key string, until time.Time) {
 	c.mu.Unlock()
 }
 
+func (a *Adapter) screenshotSelector() string {
+	if selector := strings.Join(a.args(), "|"); selector != "" {
+		return selector
+	}
+	return "default"
+}
+
 // probeScreenshot proves the device returns a decodable frame. Only a success is
 // cached, per adb selector: a failure is always re-probed so a recovered device
 // is never reported unavailable from memory.
 func (a *Adapter) probeScreenshot(ctx context.Context) (bool, string) {
-	selector := strings.Join(a.args(), "|")
-	if selector == "" {
-		selector = "default"
-	}
+	selector := a.screenshotSelector()
 	if a.probes.fresh(selector, time.Now()) {
 		return true, "adb screencap is unavailable; verify the device is authorized"
 	}
@@ -251,5 +255,6 @@ func (a *Adapter) observe(ctx context.Context, byteLimit, pixelLimit int) (strat
 	if err != nil {
 		return strategy.Frame{}, fmt.Errorf("decode adb screenshot: %w", err)
 	}
+	a.probes.remember(a.screenshotSelector(), time.Now().Add(screenshotProbeTTL))
 	return strategy.Frame{Width: bounds.Dx(), Height: bounds.Dy(), Scale: 1, Timestamp: time.Now().UTC(), MediaType: "image/" + format, Bytes: data}, nil
 }

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "case_id": "UX-01",
   "verdict": "unavailable",
-  "lane": "bas_ui",
+  "lane": "browser_ui",
   "requirement_refs": [
     "STC-P0-038",
     "STC-P0-039"
@@ -25,12 +25,12 @@
     "~/.vrooli/plan-artifacts/scenario-to-cloud-professional-vps-delivery-certification/evidence/P19-operator-experience.md"
   ],
   "assertions": [
-    "First deploy through UI: behaviour proven in vitest (jsdom, axe, userEvent.tab) against wire-shaped fixtures; BAS journey authored as observer-only"
+    "First deploy through UI: behaviour proven in vitest (jsdom, axe, userEvent.tab) against wire-shaped fixtures; browser journey authored as observer-only"
   ],
   "observed_at": "2026-09-09T18:40:00Z",
   "limitations": [
-    "bas_ui lane not run: no Test Genie workflow run was executed in phase 19; the BAS case is registered (bas/registry.json) but unexecuted, so the cell stays unavailable",
-    "mutating journeys (apply, cancel, restore) need the routed test-storage lease (docs/agent-system/routed-test-db.md), which is not installed for scenario-to-cloud; they are observer-only in BAS and proven in vitest",
+    "browser_ui lane not run: no Test Genie workflow run was executed in phase 19; the browser case is registered (bas/registry.json) but unexecuted, so the cell stays unavailable",
+    "mutating journeys (apply, cancel, restore) need the routed test-storage lease (docs/agent-system/routed-test-db.md), which is not installed for scenario-to-cloud; they are observer-only in Device Control and proven in vitest",
     "independent_review lane pending EXT-08 (independent operator walkthrough)"
   ]
 }

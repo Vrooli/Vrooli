@@ -27,7 +27,7 @@ func Group(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 
 func groupWithClock(core *cliapp.ScenarioApp, now func() time.Time) cliapp.SubcommandGroup {
 	return cliapp.SubcommandGroup{Name: "device", Description: "Inventory and onboard governed devices", NeedsAPI: true, Subcommands: append(append(inspectionCommands(core), userVerbsWithClock(core, now)...), []cliapp.Command{
-		command("list", "List your TVs, Google TVs, phones and tablets: one short row each with the one-call verbs it supports (screenshot, record, open, wake)", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "all", Bool: true, Description: "include unreachable and retained-but-absent rows"}, {Name: "full", Bool: true, Description: "print the complete inventory with every capability probe"}}}, func(ctx cliapp.RunContext) error {
+		command("list", "List known devices without scanning. Use device discover --scope android to refresh Android targets", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "all", Bool: true, Description: "include unreachable and retained-but-absent rows"}, {Name: "full", Bool: true, Description: "print the complete inventory with every capability probe"}}}, func(ctx cliapp.RunContext) error {
 			b, err := core.Request(http.MethodGet, "/devices", nil, nil)
 			if err != nil {
 				return err
@@ -93,39 +93,26 @@ func groupWithClock(core *cliapp.ScenarioApp, now func() time.Time) cliapp.Subco
 			}
 			return post(ctx, core, "/devices/"+ctx.Positional("id")+"/volume", body, "Semantic volume operation")
 		}),
-		command("discover", "Browse the LAN for DNS-SD device services", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "service", Description: "service type to include; repeatable"}, {Name: "timeout-seconds", Default: "10", Description: "bounded browse window"}}}, func(ctx cliapp.RunContext) error {
+		command("discover", "Search the selected device transports", cliapp.ArgSchema{Flags: []cliapp.Flag{
+			{Name: "scope", Default: "nearby", Description: "nearby (browse only), android, google-tv, ios, ios-simulator, desktop, home-assistant, or all (includes Bridge and saved wireless routes)"},
+			{Name: "device-id", Description: "only enroll this TV or Cast ID from a nearby search (with --scope google-tv)"},
+			{Name: "service", Description: "DNS-SD type to search, repeatable"},
+			{Name: "timeout-seconds", Default: "10", Description: "bounded browse window"},
+		}}, func(ctx cliapp.RunContext) error {
 			timeout, err := strconv.Atoi(ctx.Flag("timeout-seconds"))
 			if err != nil || timeout < 1 || timeout > 30 {
 				return fmt.Errorf("timeout-seconds must be between 1 and 30")
 			}
-			query := url.Values{"timeout_seconds": []string{strconv.Itoa(timeout)}}
-			for _, service := range ctx.FlagValues("service") {
-				if strings.TrimSpace(service) != "" {
-					query.Add("service", service)
-				}
-			}
-			b, err := core.Request(http.MethodGet, "/devices/discover", query, nil)
-			if err != nil {
-				return err
-			}
-			return emit(ctx, b, "LAN devices")
+			return post(ctx, core, "/devices/discover", map[string]any{"scope": ctx.Flag("scope"), "device_id": ctx.Flag("device-id"), "timeout_seconds": timeout, "services": ctx.FlagValues("service")}, "Device discovery")
 		}),
-		command("pair", "Pair a Google TV Android TV Remote transport", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}, Flags: []cliapp.Flag{{Name: "pin", Description: "six-character hexadecimal code shown on the television"}, {Name: "pin-stdin", Bool: true, Description: "read the six-character hexadecimal code from standard input"}}}, func(ctx cliapp.RunContext) error {
-			deviceID := ctx.Positional("id")
-			pin := ctx.Flag("pin")
-			if ctx.BoolFlag("pin-stdin") {
-				if pin != "" {
-					return fmt.Errorf("use either --pin or --pin-stdin, not both")
-				}
-				return pairInteractive(ctx, core, deviceID, os.Stdin, os.Stderr)
-			} else if pin == "" {
-				return fmt.Errorf("one of --pin or --pin-stdin is required")
+		command("pair", "Pair an Android TV Remote using the code shown after the prompt opens", cliapp.ArgSchema{
+			Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}},
+			Flags:       []cliapp.Flag{{Name: "pin-stdin", Bool: true, Description: "read the television code from standard input after the handshake"}},
+		}, func(ctx cliapp.RunContext) error {
+			if !ctx.BoolFlag("pin-stdin") {
+				return fmt.Errorf("use --pin-stdin to open the pairing prompt and enter the code from the television")
 			}
-			if len(pin) != 6 || strings.Trim(pin, "0123456789abcdefABCDEF") != "" {
-				return fmt.Errorf("pairing code must contain exactly six hexadecimal characters")
-			}
-			defer func() { pin = "" }()
-			return post(ctx, core, "/devices/"+deviceID+"/pair", map[string]string{"pin": pin}, "Device paired")
+			return pairInteractive(ctx, core, ctx.Positional("id"), os.Stdin, os.Stderr)
 		}),
 		command("merge", "Merge two device identities under an owner-asserted hardware claim", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "canonical device id"}, {Name: "member", Required: true, Description: "device identity to merge"}}, Flags: []cliapp.Flag{{Name: "claim", Required: true, Description: "claim such as cast-id=receiver-id"}}}, func(ctx cliapp.RunContext) error {
 			return post(ctx, core, "/devices/"+ctx.Positional("id")+"/merge", map[string]string{"member_id": ctx.Positional("member"), "claim": ctx.Flag("claim")}, "Device identities merged")
@@ -153,7 +140,7 @@ func groupWithClock(core *cliapp.ScenarioApp, now func() time.Time) cliapp.Subco
 			}
 			return emit(ctx, b, "Device forgotten")
 		}),
-		command("onboard-network", "Onboard a directly-addressable network ADB endpoint (TV/box, classic TCP 5555 or Wireless Debugging/TLS)", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "endpoint", Required: true, Description: "host:port of the ADB endpoint (e.g. 192.168.1.158:5555)"}, {Name: "attach-to", Description: "existing device id (for example the Cast TV) that this ADB endpoint belongs to; folds ADB in as another transport of the same device"}}}, func(ctx cliapp.RunContext) error {
+		command("onboard-network", "Onboard a directly-addressable network ADB endpoint (TV/box, classic TCP 5555 or Wireless Debugging/TLS)", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "endpoint", Required: true, Description: "host:port of the ADB endpoint (e.g. 192.0.2.25:5555)"}, {Name: "attach-to", Description: "existing device id (for example the Cast TV) that this ADB endpoint belongs to; folds ADB in as another transport of the same device"}}}, func(ctx cliapp.RunContext) error {
 			return post(ctx, core, "/devices/onboard-network", map[string]string{"endpoint": ctx.Flag("endpoint"), "attach_to": ctx.Flag("attach-to")}, "Network device onboarding")
 		}),
 		command("promote", "Promote an onboarded Android device to wireless ADB", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "USB-onboarded device id"}}, Flags: []cliapp.Flag{{Name: "transport", Required: true, Description: "wireless"}}}, func(ctx cliapp.RunContext) error {
@@ -162,8 +149,8 @@ func groupWithClock(core *cliapp.ScenarioApp, now func() time.Time) cliapp.Subco
 			}
 			return post(ctx, core, "/devices/"+ctx.Positional("id")+"/promote", map[string]string{"transport": "wireless"}, "Device transport promotion")
 		}),
-		command("reconnect", "Reconnect a promoted Android device over wireless ADB", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}}, func(ctx cliapp.RunContext) error {
-			return post(ctx, core, "/devices/"+ctx.Positional("id")+"/reconnect", nil, "Wireless device reconnect")
+		command("reconnect", "Reconnect one saved device", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}}, func(ctx cliapp.RunContext) error {
+			return post(ctx, core, "/devices/"+url.PathEscape(ctx.Positional("id"))+"/reconnect", struct{}{}, "Device reconnect")
 		}),
 	}...)}
 }
@@ -211,11 +198,16 @@ func readPairingPIN(reader io.Reader, prompt io.Writer) (string, error) {
 		}
 		return "", fmt.Errorf("read PIN from stdin: no PIN provided")
 	}
-	return strings.TrimSpace(scanner.Text()), nil
+	pin := strings.TrimSpace(scanner.Text())
+	if len(pin) != 6 || strings.Trim(pin, "0123456789abcdefABCDEF") != "" {
+		return "", fmt.Errorf("pairing code must contain exactly six hexadecimal characters")
+	}
+	return pin, nil
 }
 
 func pairInteractive(ctx cliapp.RunContext, core *cliapp.ScenarioApp, deviceID string, reader io.Reader, prompt io.Writer) error {
-	startBody, err := core.Request(http.MethodPost, "/devices/"+deviceID+"/pair/start", nil, []byte(`{}`))
+	base := "/devices/" + url.PathEscape(deviceID) + "/pair/"
+	startBody, err := core.Request(http.MethodPost, base+"start", nil, []byte(`{}`))
 	if err != nil {
 		return err
 	}
@@ -225,6 +217,13 @@ func pairInteractive(ctx cliapp.RunContext, core *cliapp.ScenarioApp, deviceID s
 	if err := json.Unmarshal(startBody, &started); err != nil || strings.TrimSpace(started.PairingID) == "" {
 		return fmt.Errorf("pairing start returned no session")
 	}
+	completed := false
+	defer func() {
+		if !completed {
+			request, _ := json.Marshal(map[string]string{"pairing_id": started.PairingID})
+			_, _ = core.Request(http.MethodPost, base+"cancel", nil, request)
+		}
+	}()
 	pin, err := readPairingPIN(reader, prompt)
 	if err != nil {
 		return err
@@ -233,13 +232,12 @@ func pairInteractive(ctx cliapp.RunContext, core *cliapp.ScenarioApp, deviceID s
 	if err != nil {
 		return fmt.Errorf("encode pairing completion: %w", err)
 	}
-	response, err := core.Request(http.MethodPost, "/devices/"+deviceID+"/pair/complete", nil, body)
-	for i := range body {
-		body[i] = 0
-	}
+	response, err := core.Request(http.MethodPost, base+"complete", nil, body)
+	clear(body)
 	if err != nil {
 		return err
 	}
+	completed = true
 	return emit(ctx, response, "Device paired")
 }
 
@@ -423,7 +421,7 @@ func agentStartCommand(core *cliapp.ScenarioApp) cliapp.Command {
 				SkillAvailable: ctx.BoolFlag("skill-available"), DryRun: ctx.BoolFlag("dry-run"),
 				ExpectSelected: ctx.Flag("expect-selected"), ExpectForegroundPackage: ctx.Flag("expect-foreground-package"),
 				ExpectScreenState: ctx.Flag("expect-screen-state"), AiSource: ctx.Flag("ai-source"),
-				PlanningMode: ctx.Flag("planning-mode"),
+				PlanningMode:  ctx.Flag("planning-mode"),
 				MaxIterations: int32(maxIterations), MaxDurationMs: int32(maxDurationMS),
 			})
 			if err := setAgentInferenceHeaders(request.Header()); err != nil {
@@ -468,7 +466,7 @@ func setAgentInferenceHeaders(header http.Header) error {
 }
 
 func AgentGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
-	return cliapp.SubcommandGroup{Name: "agent", Description: "Operate a shared Android target or run deterministic skill-gated device agents", NeedsAPI: true, Subcommands: append(workspaceAgentCommands(core, cliutil.ResolveWorkspaceTargetCredential), []cliapp.Command{
+	return cliapp.SubcommandGroup{Name: "agent", Description: "Start a clean Android emulator, operate a shared target or run a device agent", NeedsAPI: true, Subcommands: append(workspaceAgentCommands(core, cliutil.ResolveWorkspaceTargetCredential), []cliapp.Command{
 		agentStartCommand(core),
 		command("abort", "Abort an active agent run", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true}}}, func(ctx cliapp.RunContext) error {
 			b, e := core.Request(http.MethodPost, "/agents/"+ctx.Positional("id")+"/abort", nil, nil)
@@ -656,7 +654,7 @@ func flowRequest(ctx cliapp.RunContext, core *cliapp.ScenarioApp, path string, r
 	// A flow run legitimately lasts up to the five-minute flow contract, so it
 	// must not inherit the CLI's ordinary 30-second request deadline. The
 	// server's write timeout is that budget plus one minute for evidence.
-	b, e := core.APIClient.WithTimeout(6 * time.Minute).Request(http.MethodPost, core.APIPath(path), nil, body)
+	b, e := core.APIClient.WithTimeout(6*time.Minute).Request(http.MethodPost, core.APIPath(path), nil, body)
 	if e != nil {
 		return e
 	}
@@ -676,7 +674,7 @@ func watchDevice(ctx cliapp.RunContext, core *cliapp.ScenarioApp, deviceID strin
 		return fmt.Errorf("create watch request: %w", err)
 	}
 	core.HTTPClient.ApplyRequestHeaders(req)
-	resp, err := (&http.Client{}).Do(req)
+	resp, err := (&http.Client{Transport: core.HTTPClient.Transport()}).Do(req)
 	if err != nil {
 		return fmt.Errorf("open device event stream: %w", err)
 	}

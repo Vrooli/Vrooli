@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	internalflows "device-control/internal/flows"
-	"device-control/strategy"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func TestPrepareSemanticCalibrationCaptureFailsBeforeActionWithoutPrivateDestination(t *testing.T) {

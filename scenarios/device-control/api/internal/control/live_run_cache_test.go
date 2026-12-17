@@ -16,9 +16,8 @@ func TestForgetLiveRunRemovesOnlyVolatileIndexes(t *testing.T) {
 	s.runs[result.RunID] = result
 	s.flowRuns[result.RunID] = flow
 	s.runDevices[result.RunID] = "tv"
-	s.artifacts["evidence-1"] = "/tmp/evidence-1.png"
-	s.artifactKinds["evidence-1"] = "screenshot"
-	s.audits = append(s.audits, Audit{ID: "audit-1"})
+	require.NoError(t, s.persistArtifact(ctx, "evidence-1", []byte("captured"), "screenshot"))
+	s.journal.Append(ctx, Audit{ID: "audit-1"})
 
 	require.NoError(t, s.RetainRun(ctx, result.RunID, time.Now().UTC().Add(time.Hour)))
 	saved, err := s.SaveValidatedFlow(ctx, result.RunID, "tv", "living-room", "", 0)
@@ -30,9 +29,11 @@ func TestForgetLiveRunRemovesOnlyVolatileIndexes(t *testing.T) {
 	ids, active := s.LiveRunInventory()
 	require.Empty(t, ids)
 	require.Zero(t, active)
-	require.Equal(t, "/tmp/evidence-1.png", s.artifacts["evidence-1"])
-	require.Equal(t, "screenshot", s.artifactKinds["evidence-1"])
-	require.Equal(t, "audit-1", s.audits[0].ID)
+	data, kind, err := testArtifact(s, ctx, "evidence-1")
+	require.NoError(t, err)
+	require.Equal(t, "screenshot", kind)
+	require.Equal(t, "captured", string(data))
+	require.Equal(t, "audit-1", auditRecords(t, s)[0].ID)
 
 	retained, err := s.RetainedRun(ctx, result.RunID)
 	require.NoError(t, err)
@@ -67,8 +68,8 @@ func TestForgetLiveRunExcludesPromotedAgentEntries(t *testing.T) {
 	s.agents["agent-1"] = AgentRun{
 		ID: "agent-1", Goal: "open app", State: "completed", GoalVerified: true,
 		ExpectedForegroundPackage: "com.example.tv",
-		Result: RunResult{Disposition: "passed", Chapters: []Chapter{{ID: "iteration-1", Disposition: "passed", Message: "proposed=launch verdict=accepted actuation=completed"}}},
-		PlannedSteps: []Step{{ID: "iteration-1", Kind: "launch", Target: "com.example.tv"}},
+		Result:                    RunResult{Disposition: "passed", Chapters: []Chapter{{ID: "iteration-1", Disposition: "passed", Outcome: &OperationOutcome{Action: "launch", DispatchStatus: "acknowledged"}}}},
+		PlannedSteps:              []Step{{ID: "iteration-1", Kind: "launch", Target: "com.example.tv"}},
 	}
 	promoted, err := s.PromoteAgent("agent-1")
 	require.NoError(t, err)

@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
-	devicedomain "device-control/internal/devices"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 func TestAndroidCapabilitySelfTestUnavailableResultEmitsPhysicalTargetVerdict(t *testing.T) {
@@ -27,13 +27,14 @@ func TestAndroidCapabilitySelfTestRefreshesBridgeInventoryBeforeLease(t *testing
 	reader := staticAttachedReader{devices: []AttachedDevice{{
 		ID: "bridge-android-1", Name: "Galaxy", HostNodeID: "host-1", Kind: "android",
 		Transport: "usb", Serial: "serial-1", OSVersion: "13", TrustState: "trusted", Reachability: "reachable",
-	}}}
+	}, {ID: "bridge-android-2", Name: "Unselected", HostNodeID: "host-1", Kind: "android", Serial: "other"}}}
 	svc := NewWithAttached(strategyregistry.New(), reader)
 	result, err := svc.RunAndroidCapabilitySelfTest(context.Background(), "bridge-android-1", "operator", "")
 	require.NoError(t, err)
 	require.Equal(t, "unavailable", result.Disposition)
 	require.Equal(t, "serial-1", result.Serial)
 	require.Equal(t, "host-1", result.HostNodeID)
+	require.Len(t, svc.StoredDevices(), 1, "a self-test must not import other attachments")
 }
 
 func TestAndroidCapabilitySelfTestAcceptsEmulatorKind(t *testing.T) {

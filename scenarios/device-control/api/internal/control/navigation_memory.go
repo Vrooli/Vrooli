@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"device-control/internal/navigationmemory"
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/navigationmemory"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // PlanKnownGoal targets screens learned from earlier successful runs of the

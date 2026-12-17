@@ -20,8 +20,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	"device-control/internal/native/atspi"
-	"device-control/internal/sessions"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/atspi"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/databasetest"

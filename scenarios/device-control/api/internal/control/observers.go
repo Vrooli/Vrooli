@@ -4,11 +4,12 @@ import (
 	"context"
 	"reflect"
 	"strings"
+	"sync"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
 	"github.com/google/uuid"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // ActuationCorrelationWindow links a transport event to the operator command
@@ -37,9 +38,42 @@ func (s scopedStateSink) Publish(event strategy.StateChangeEvent) {
 // observerJob identifies one reservation so a cancelled, stale worker cannot
 // remove or replace an observer started for a later incarnation of a device.
 type observerJob struct {
+	watchers int
 	cancel   context.CancelFunc
 	stopping bool
 	done     chan struct{}
+}
+
+// WatchDevice observes the exact selected device for the lifetime of the
+// active subscriptions. Discovery alone must never keep contacting it.
+func (s *Service) WatchDevice(id string, buffer int) (strategy.StateSubscription, error) {
+	s.mu.Lock()
+	record, found, err := s.requireCurrentDeviceObservation(id)
+	if err != nil || !found || record.ID != id || record.HostNodeID != "" || s.observerAdmissionClosed {
+		s.mu.Unlock()
+		return strategy.StateSubscription{}, ErrDeviceTargetUnavailable
+	}
+	if job := s.observerCancels[id]; job != nil && job.stopping {
+		s.mu.Unlock()
+		return strategy.StateSubscription{}, ErrDeviceTargetUnavailable
+	}
+	sub := s.stateEvents.Subscribe(buffer)
+	s.startObserverLocked(record)
+	job := s.observerCancels[id]
+	job.watchers++
+	s.mu.Unlock()
+	stop := sub.Cancel
+	sub.Cancel = sync.OnceFunc(func() {
+		stop()
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		job.watchers--
+		if job.watchers == 0 {
+			job.stopping = true
+			job.cancel()
+		}
+	})
+	return sub, nil
 }
 
 func (s *Service) startObserverLocked(record devicedomain.Record) {
@@ -68,40 +102,31 @@ func (s *Service) runDeviceObserver(ctx context.Context, record devicedomain.Rec
 		}
 		s.mu.Unlock()
 	}()
-	type candidate struct{ strategyID, endpoint string }
-	candidates := make([]candidate, 0, len(record.Transports)+1)
-	seen := make(map[candidate]bool)
-	add := func(id, endpoint string) {
-		item := candidate{strings.TrimSpace(id), strings.TrimSpace(endpoint)}
-		if item.strategyID != "" && !seen[item] {
-			seen[item] = true
-			candidates = append(candidates, item)
-		}
+	candidates := record.Transports
+	if len(candidates) == 0 {
+		candidates = []strategy.DeviceTransport{{StrategyID: record.StrategyID, Name: record.Transport, Endpoint: record.Endpoint}}
 	}
-	for _, profile := range record.Transports {
-		id := profile.StrategyID
-		if strings.TrimSpace(id) == "" {
-			id = profile.Name
-		}
-		add(id, profile.Endpoint)
-	}
-	add(record.StrategyID, record.Endpoint)
+	now := time.Now()
 	for _, selected := range candidates {
-		transport = selected.strategyID
+		if len(record.Transports) > 0 {
+			observed := selected.ObservedAt
+			if observed.IsZero() {
+				observed = record.ObservedAt
+			}
+			if !profileAvailable(selected) || !recentRouteObservation(observed, now) {
+				continue
+			}
+		}
+		if selected.StrategyID == "" {
+			selected.StrategyID = selected.Name
+		}
+		transport = selected.StrategyID
 		if ctx.Err() != nil {
 			return
 		}
-		base, ok := s.registry.Get(selected.strategyID)
+		base, ok := s.strategyForTransportProfile(record, selected)
 		if !ok {
 			continue
-		}
-		if scoped, ok := base.(strategy.DeviceScoped); ok && record.Serial != "" {
-			base = scoped.ForDevice(record.Serial)
-		}
-		if scoped, ok := base.(interface {
-			ForEndpoint(string) strategy.Strategy
-		}); ok && selected.endpoint != "" {
-			base = scoped.ForEndpoint(selected.endpoint)
 		}
 		observer, hasObserver := base.(strategy.StateObserver)
 		reader, hasReader := base.(strategy.StateReader)
@@ -109,7 +134,7 @@ func (s *Service) runDeviceObserver(ctx context.Context, record devicedomain.Rec
 			continue
 		}
 		probeCtx, stopProbe := context.WithTimeout(ctx, 8*time.Second)
-		declaration, err := base.Describe(probeCtx)
+		declaration, err := strategy.DescribeInventory(probeCtx, base)
 		stopProbe()
 		if err != nil || ctx.Err() != nil {
 			continue
@@ -128,19 +153,19 @@ func (s *Service) runDeviceObserver(ctx context.Context, record devicedomain.Rec
 			if interval <= 0 {
 				interval = time.Second
 			}
-			s.runPollObserver(ctx, record.ID, selected.strategyID, reader, interval)
+			s.runPollObserver(ctx, record.ID, selected.StrategyID, reader, interval)
 			return
 		}
 		backoff := time.Second
 		for {
-			err := observer.ObserveState(ctx, scopedStateSink{service: s, deviceID: record.ID, transport: selected.strategyID})
+			err := observer.ObserveState(ctx, scopedStateSink{service: s, deviceID: record.ID, transport: selected.StrategyID})
 			if ctx.Err() != nil {
 				return
 			}
 			if err != nil {
-				s.EmitStateChange(strategy.StateChangeEvent{DeviceID: record.ID, Transport: selected.strategyID, Attribute: "transport_health", OldValue: "available", NewValue: "unreachable", StateClass: strategy.EventBearing, CausationID: uuid.NewString()})
+				s.EmitStateChange(strategy.StateChangeEvent{DeviceID: record.ID, Transport: selected.StrategyID, Attribute: "transport_health", OldValue: "available", NewValue: "unreachable", StateClass: strategy.EventBearing, CausationID: uuid.NewString()})
 			} else {
-				s.EmitStateChange(strategy.StateChangeEvent{DeviceID: record.ID, Transport: selected.strategyID, Attribute: "transport_health", OldValue: "unreachable", NewValue: "available", StateClass: strategy.EventBearing, CausationID: uuid.NewString()})
+				s.EmitStateChange(strategy.StateChangeEvent{DeviceID: record.ID, Transport: selected.StrategyID, Attribute: "transport_health", OldValue: "unreachable", NewValue: "available", StateClass: strategy.EventBearing, CausationID: uuid.NewString()})
 			}
 			timer := time.NewTimer(backoff)
 			select {

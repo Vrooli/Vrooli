@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"github.com/stretchr/testify/require"
 )
@@ -21,6 +21,7 @@ type unlockRunner struct {
 	powerReads         int
 	submitted          bool
 	digitErr           error
+	sdk, tree          string
 	calls              []string
 }
 
@@ -121,8 +122,12 @@ func (r *unlockRunner) Run(_ context.Context, name string, args ...string) ([]by
 			return []byte(r.power[min(r.powerReads-1, len(r.power)-1)]), nil
 		}
 		return []byte(readyUnlockPower), nil
-	case strings.HasSuffix(call, "KEYCODE_ENTER"):
+	case strings.HasSuffix(call, "KEYCODE_ENTER"), strings.Contains(call, " UP "):
 		r.submitted = true
+	case strings.HasSuffix(call, "getprop ro.build.version.sdk"):
+		return []byte(r.sdk), nil
+	case strings.Contains(call, "uiautomator dump"):
+		return []byte(r.tree), nil
 	case strings.HasSuffix(call, "KEYCODE_1"):
 		return nil, r.digitErr
 	}
@@ -256,21 +261,6 @@ func TestUnlockMapsCancellationAndTransportFailures(t *testing.T) {
 		require.Error(t, err)
 		require.Equal(t, "transport_error", result.Outcome)
 	})
-}
-
-func TestUnlockReportsHumanAndUnsupportedMethodsWithoutActuation(t *testing.T) {
-	runner := &unlockRunner{}
-	adapter := NewWithRunner(runner, "serial-1")
-	for _, method := range []string{"biometric", "pattern", "password"} {
-		result, err := adapter.Unlock(context.Background(), strategy.UnlockRequest{Method: method, Secret: []byte("not-used")})
-		require.NoError(t, err)
-		if method == "biometric" {
-			require.Equal(t, "human_required", result.Outcome)
-		} else {
-			require.Equal(t, "unsupported_method", result.Outcome)
-		}
-	}
-	require.Empty(t, runner.calls)
 }
 
 func TestRestoreStateReLocksDeviceThatStartedLocked(t *testing.T) {

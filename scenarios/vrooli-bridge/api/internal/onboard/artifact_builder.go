@@ -10,12 +10,14 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	nodebundle "github.com/vrooli/vrooli/packages/node-bundle"
 )
 
-// controlPlaneArtifactBuilder builds all node executables from one repository
-// root. The Vrooli binary is delegated to cmd/vrooli-dist, the shared primitive
-// also used by release packaging; bridge-specific modules are cross-built with
-// the same target environment.
+// controlPlaneArtifactBuilder builds one node bundle from one repository root.
+// It delegates the entire build to cmd/vrooli-dist's shared node-bundle mode,
+// the same contract used by release packaging, so Bridge never duplicates
+// module paths, sidecar rules, or asset naming.
 type controlPlaneArtifactBuilder struct {
 	lookPath  func(string) (string, error)
 	run       func(context.Context, string, []string, string, []string) error
@@ -83,60 +85,38 @@ func (b *controlPlaneArtifactBuilder) Build(ctx context.Context, p ArtifactBuild
 		}
 	}()
 
-	ext := ""
-	if p.Target.OS == "windows" {
-		ext = ".exe"
-	}
-	vrooliPath := filepath.Join(dir, "vrooli"+ext)
-	bridgePath := filepath.Join(dir, "vrooli-bridge"+ext)
-	agentPath := filepath.Join(dir, "vrooli-bridge-agent"+ext)
-	env := crossBuildEnv(p.Target)
-
-	vrooliArgs := []string{
-		"run", "./cmd/vrooli-dist", "--root", root,
-		"--goos", p.Target.OS, "--goarch", p.Target.Arch, "--output", vrooliPath,
+	args := []string{
+		"run", "./cmd/vrooli-dist", "--node-bundle",
+		"--root", root, "--goos", p.Target.OS, "--goarch", p.Target.Arch, "--out-dir", dir,
 	}
 	if p.Target.OS == "darwin" {
 		// A Linux control plane cannot link the macOS Security framework. The
 		// resulting Darwin binary is explicitly bootstrap-only: the remote
 		// bootstrap applies host requirements, then rebuilds the final Vrooli
 		// CLI natively with CGO and the macOS SDK before installing the agent.
-		vrooliArgs = append(vrooliArgs, "--allow-missing-darwin-keychain")
+		args = append(args, "--allow-missing-darwin-keychain")
 	}
-	buildCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	type buildJob struct {
-		dir   string
-		args  []string
-		name  string
-		env   []string
-		label string
-	}
-	jobs := []buildJob{
-		{dir: root, args: vrooliArgs, name: "go", label: "vrooli with shared distribution primitive"},
-		{dir: filepath.Join(root, "scenarios", "vrooli-bridge", "cli"), args: []string{"build", "-trimpath", "-o", bridgePath, "."}, name: "go", env: env, label: "vrooli-bridge CLI"},
-		{dir: filepath.Join(root, "scenarios", "vrooli-bridge", "agent"), args: []string{"build", "-trimpath", "-o", agentPath, "."}, name: "go", env: env, label: "node agent"},
-	}
-	errs := make(chan error, len(jobs))
-	var wg sync.WaitGroup
-	for _, job := range jobs {
-		job := job
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			if err := b.run(buildCtx, job.dir, job.args, job.name, job.env); err != nil {
-				errs <- fmt.Errorf("cross-build %s: %w", job.label, err)
-				cancel()
-			}
-		}()
-	}
-	wg.Wait()
-	close(errs)
-	for err := range errs {
-		return PrebuiltArtifacts{}, err
+	if err := b.run(ctx, root, args, "go", nil); err != nil {
+		return PrebuiltArtifacts{}, fmt.Errorf("cross-build node artifacts: %w", err)
 	}
 
-	vrooliSidecar := vrooliPath + ".fp"
+	vrooliName, bridgeName, agentName, watchdogName, loopName, loopManifestName := localArtifactNames(p.Target)
+	vrooliPath := filepath.Join(dir, vrooliName)
+	bridgePath := filepath.Join(dir, bridgeName)
+	agentPath := filepath.Join(dir, agentName)
+	watchdogPath := filepath.Join(dir, watchdogName)
+	loopPath := filepath.Join(dir, loopName)
+	loopManifestPath := filepath.Join(dir, loopManifestName)
+	vrooliSidecar := vrooliPath + nodebundle.SidecarSuffix
+	bridgeSidecar := bridgePath + nodebundle.SidecarSuffix
+	agentSidecar := agentPath + nodebundle.SidecarSuffix
+	for _, name := range localBundleFileNames(p.Target) {
+		path := filepath.Join(dir, name)
+		info, statErr := os.Stat(path)
+		if statErr != nil || info.IsDir() || info.Size() == 0 {
+			return PrebuiltArtifacts{}, fmt.Errorf("node bundle artifact %s is missing or empty", name)
+		}
+	}
 	fingerprintBytes, err := os.ReadFile(vrooliSidecar)
 	if err != nil {
 		return PrebuiltArtifacts{}, fmt.Errorf("read shared Vrooli freshness sidecar: %w", err)
@@ -145,19 +125,13 @@ func (b *controlPlaneArtifactBuilder) Build(ctx context.Context, p ArtifactBuild
 	if fingerprint == "" {
 		return PrebuiltArtifacts{}, fmt.Errorf("shared Vrooli freshness sidecar is empty")
 	}
-	bridgeSidecar := bridgePath + ".fp"
-	agentSidecar := agentPath + ".fp"
-	for _, sidecar := range []string{bridgeSidecar, agentSidecar} {
-		if err := os.WriteFile(sidecar, []byte(fingerprint+"\n"), 0o644); err != nil {
-			return PrebuiltArtifacts{}, fmt.Errorf("write artifact sidecar %s: %w", filepath.Base(sidecar), err)
-		}
-	}
 
 	keep = true
 	result := PrebuiltArtifacts{
 		Directory: dir, Vrooli: vrooliPath, VrooliSidecar: vrooliSidecar,
 		BridgeCLI: bridgePath, BridgeSidecar: bridgeSidecar,
 		Agent: agentPath, AgentSidecar: agentSidecar,
+		Watchdog: watchdogPath, AutohealLoop: loopPath, AutohealLoopManifest: loopManifestPath,
 		Fingerprint: fingerprint, Target: p.Target,
 		VrooliBootstrapOnly: p.Target.OS == "darwin",
 	}
@@ -166,7 +140,6 @@ func (b *controlPlaneArtifactBuilder) Build(ctx context.Context, p ArtifactBuild
 	}
 	return result, nil
 }
-
 func (b *controlPlaneArtifactBuilder) cacheDir(key string, target NodePlatform) string {
 	clean := strings.NewReplacer("/", "_", "\\", "_", " ", "_").Replace(strings.TrimSpace(key))
 	return filepath.Join(b.cacheRoot, clean+"-"+target.OS+"-"+target.Arch)
@@ -174,12 +147,8 @@ func (b *controlPlaneArtifactBuilder) cacheDir(key string, target NodePlatform) 
 
 func (b *controlPlaneArtifactBuilder) loadCache(key string, target NodePlatform) (PrebuiltArtifacts, bool) {
 	dir := b.cacheDir(key, target)
-	ext := ""
-	if target.OS == "windows" {
-		ext = ".exe"
-	}
-	paths := []string{"vrooli" + ext, "vrooli" + ext + ".fp", "vrooli-bridge" + ext, "vrooli-bridge" + ext + ".fp", "vrooli-bridge-agent" + ext, "vrooli-bridge-agent" + ext + ".fp"}
-	for _, name := range paths {
+	names := localBundleFileNames(target)
+	for _, name := range names {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 			return PrebuiltArtifacts{}, false
 		}
@@ -188,18 +157,30 @@ func (b *controlPlaneArtifactBuilder) loadCache(key string, target NodePlatform)
 	if err != nil {
 		return PrebuiltArtifacts{}, false
 	}
-	for _, name := range paths {
+	for _, name := range names {
 		if err := copyArtifact(filepath.Join(dir, name), filepath.Join(tmp, name)); err != nil {
 			_ = os.RemoveAll(tmp)
 			return PrebuiltArtifacts{}, false
 		}
 	}
-	fingerprint, err := os.ReadFile(filepath.Join(tmp, "vrooli"+ext+".fp"))
+	vrooliName, bridgeName, agentName, watchdogName, loopName, loopManifestName := localArtifactNames(target)
+	vrooliPath := filepath.Join(tmp, vrooliName)
+	bridgePath := filepath.Join(tmp, bridgeName)
+	agentPath := filepath.Join(tmp, agentName)
+	watchdogPath := filepath.Join(tmp, watchdogName)
+	loopPath := filepath.Join(tmp, loopName)
+	loopManifestPath := filepath.Join(tmp, loopManifestName)
+	fingerprint, err := os.ReadFile(vrooliPath + nodebundle.SidecarSuffix)
 	if err != nil || strings.TrimSpace(string(fingerprint)) == "" {
 		_ = os.RemoveAll(tmp)
 		return PrebuiltArtifacts{}, false
 	}
-	return PrebuiltArtifacts{Directory: tmp, Vrooli: filepath.Join(tmp, "vrooli"+ext), VrooliSidecar: filepath.Join(tmp, "vrooli"+ext+".fp"), BridgeCLI: filepath.Join(tmp, "vrooli-bridge"+ext), BridgeSidecar: filepath.Join(tmp, "vrooli-bridge"+ext+".fp"), Agent: filepath.Join(tmp, "vrooli-bridge-agent"+ext), AgentSidecar: filepath.Join(tmp, "vrooli-bridge-agent"+ext+".fp"), Fingerprint: strings.TrimSpace(string(fingerprint)), Target: target, VrooliBootstrapOnly: target.OS == "darwin"}, true
+	return PrebuiltArtifacts{
+		Directory: tmp, Vrooli: vrooliPath, VrooliSidecar: vrooliPath + nodebundle.SidecarSuffix,
+		BridgeCLI: bridgePath, BridgeSidecar: bridgePath + nodebundle.SidecarSuffix, Agent: agentPath, AgentSidecar: agentPath + nodebundle.SidecarSuffix,
+		Watchdog: watchdogPath, AutohealLoop: loopPath, AutohealLoopManifest: loopManifestPath,
+		Fingerprint: strings.TrimSpace(string(fingerprint)), Target: target, VrooliBootstrapOnly: target.OS == "darwin",
+	}, true
 }
 
 func (b *controlPlaneArtifactBuilder) saveCache(key string, target NodePlatform, artifacts PrebuiltArtifacts) {
@@ -211,7 +192,7 @@ func (b *controlPlaneArtifactBuilder) saveCache(key string, target NodePlatform,
 		return
 	}
 	defer os.RemoveAll(stage)
-	for _, path := range []string{artifacts.Vrooli, artifacts.VrooliSidecar, artifacts.BridgeCLI, artifacts.BridgeSidecar, artifacts.Agent, artifacts.AgentSidecar} {
+	for _, path := range artifacts.files() {
 		if err := copyArtifact(path, filepath.Join(stage, filepath.Base(path))); err != nil {
 			return
 		}
@@ -240,31 +221,24 @@ func copyArtifact(src, dst string) error {
 	return out.Close()
 }
 
+func nodeBundleTarget(target NodePlatform) nodebundle.Target {
+	return nodebundle.Target{OS: target.OS, Arch: target.Arch}
+}
+
 func supportedBridgeTarget(target NodePlatform) bool {
-	if target.OS != "linux" && target.OS != "darwin" && target.OS != "windows" {
-		return false
-	}
-	return target.Arch == "amd64" || target.Arch == "arm64"
+	return nodebundle.Supported(nodeBundleTarget(target))
 }
 
-func crossBuildEnv(target NodePlatform) []string {
-	env := append([]string(nil), os.Environ()...)
-	env = setArtifactEnv(env, "CGO_ENABLED", "0")
-	env = setArtifactEnv(env, "GOOS", target.OS)
-	env = setArtifactEnv(env, "GOARCH", target.Arch)
-	env = setArtifactEnv(env, "GOWORK", "off")
-	return env
+func localArtifactNames(target NodePlatform) (string, string, string, string, string, string) {
+	cli, bridge, agent := nodebundle.Paths(nodeBundleTarget(target), false)
+	watchdog, loop, loopManifest := nodebundle.SupportPaths(nodeBundleTarget(target), false)
+	return cli, bridge, agent, watchdog, loop, loopManifest
 }
 
-func setArtifactEnv(env []string, key, value string) []string {
-	prefix := key + "="
-	for i := range env {
-		if strings.HasPrefix(env[i], prefix) {
-			env[i] = prefix + value
-			return env
-		}
-	}
-	return append(env, prefix+value)
+func localBundleFileNames(target NodePlatform) []string {
+	cli, bridge, agent, watchdog, loop, loopManifest := localArtifactNames(target)
+	suffix := nodebundle.SidecarSuffix
+	return []string{cli, cli + suffix, bridge, bridge + suffix, agent, agent + suffix, watchdog, loop, loopManifest}
 }
 
 func runArtifactCommand(ctx context.Context, dir string, args []string, name string, env []string) error {

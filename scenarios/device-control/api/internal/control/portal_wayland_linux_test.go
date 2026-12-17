@@ -12,13 +12,13 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"device-control/internal/desktophelper"
-	"device-control/internal/native/atspi"
-	"device-control/internal/native/wayland"
 	"github.com/stretchr/testify/require"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop/desktopv1connect"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/atspi"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/wayland"
 )
 
 // The optional live test exercises the login, helper generation, registration
@@ -49,6 +49,7 @@ func TestPortalWaylandDiscovery(t *testing.T) {
 	require.NoError(t, err)
 	owner, err := service.provisionDesktopAdmission(authority, cfg.HelperConfigPath, cfg.DeviceID, cfg.Helper)
 	require.NoError(t, err)
+	owner.webIdentity = desktopIdentityFixture{}
 	listener, closeListener, err := desktophelper.ListenOwner(ownerFile)
 	require.NoError(t, err)
 	defer closeListener()

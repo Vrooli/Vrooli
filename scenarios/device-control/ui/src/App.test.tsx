@@ -4,7 +4,7 @@
  * `App` is a tiny composition of `<Providers>` + `<AppRouter>`. Per-route
  * behaviour lives in `app/routes.test.tsx`, shell wiring in
  * `layout/AppShell.test.tsx`, theme persistence in
- * `theme/ThemeProvider.test.tsx`. This file uses `TestAppRouter` directly
+ * `theme/ThemeProvider.test.tsx`. This file uses `AppRouter` directly
  * because `<App>` mounts `createBrowserRouter`, which doesn't play with the
  * memory-router wrapper inside `renderWithProviders`.
  */
@@ -13,7 +13,7 @@ import { cleanup, screen } from "@testing-library/react";
 
 import { renderWithProviders } from "./test-utils";
 import { Providers } from "./app/providers";
-import { TestAppRouter } from "./app/routes";
+import { AppRouter } from "./app/routes";
 import { selectors } from "./consts/selectors";
 import App from "./App";
 
@@ -25,7 +25,7 @@ describe("App composition", () => {
   it("renders the shell title (smoke: providers + routes wire up)", () => {
     renderWithProviders(
       <Providers>
-        <TestAppRouter initialEntries={["/"]} />
+        <AppRouter initialEntries={["/"]} />
       </Providers>,
       { withoutRouter: true },
     );

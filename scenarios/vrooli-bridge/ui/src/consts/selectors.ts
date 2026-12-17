@@ -48,6 +48,23 @@ const literalSelectors = {
     pairingRequests: {
       panel: "fleet-pairing-requests",
     },
+    addMachine: {
+      panel: "fleet-add-machine",
+      joinTab: "fleet-add-machine-join-tab",
+      sshTab: "fleet-add-machine-ssh-tab",
+    },
+    firewall: {
+      actions: "fleet-firewall-actions",
+      ipInput: "fleet-firewall-ip-input",
+    },
+    join: {
+      panel: "fleet-join-panel",
+      os: "fleet-join-os",
+      nodeName: "fleet-join-node-name",
+      controlPlaneUrl: "fleet-join-control-plane-url",
+      command: "fleet-join-command",
+      copy: "fleet-join-copy",
+    },
     onboard: {
       form: "fleet-onboard-form",
       addNode: "fleet-onboard-add-node",
@@ -67,6 +84,8 @@ const literalSelectors = {
       provisionSudo: "fleet-onboard-provision-sudo",
       controlPlaneUrl: "fleet-onboard-control-plane-url",
       setupPreset: "fleet-onboard-setup-preset",
+      cliCommand: "fleet-onboard-cli-command",
+      copyCliCommand: "fleet-onboard-copy-cli-command",
       setupResources: "fleet-onboard-setup-resources",
       setupScenarios: "fleet-onboard-setup-scenarios",
       includeOptional: "fleet-onboard-include-optional",

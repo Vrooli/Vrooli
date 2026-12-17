@@ -39,6 +39,14 @@ def load_driver(source, globals_for_driver):
 
 
 class CertificationDriverContractTests(unittest.TestCase):
+    def test_declared_inputs_include_only_supported_target_lanes(self):
+        for filename, _ground in PROGRAMS:
+            path = ROOT / ".vrooli/program-runtime" / filename
+            self.assertEqual(
+                set(json.loads(path.with_suffix(".json").read_text())["inputs"]["lane"]["enum"]),
+                set(assignments(path.read_text())["LANE_EVIDENCE_OWNERS"]),
+            )
+
     def test_case_assertions_match_frozen_matrix(self):
         expected = {
             row["id"]: {"trigger": row["trigger"], "assertion": row["assertion"]}
@@ -58,7 +66,7 @@ class CertificationDriverContractTests(unittest.TestCase):
             "relay": "Vrooli Bridge",
             "qemu": "scenario-to-cloud QEMU lane",
             "real_vps": "scenario-to-cloud VPS lane",
-            "bas_ui": "Browser Automation Studio",
+            "browser_ui": "Device Control",
             "independent_review": "independent reviewer",
             "soak": "scenario-to-cloud soak owner",
         }

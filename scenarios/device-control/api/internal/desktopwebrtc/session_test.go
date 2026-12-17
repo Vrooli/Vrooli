@@ -17,16 +17,17 @@ import (
 )
 
 type fakeProvider struct {
-	ready           desktopv1.ReadinessState
-	relativePointer bool
-	selectedDisplay string
-	clipboard       string
-	inputs          int
-	releases        int
-	closes          int
-	releaseSignal   chan struct{}
-	releaseErr      error
-	closeErr        error
+	noCapture, readOnly, noClipboard bool
+	ready                            desktopv1.ReadinessState
+	relativePointer                  bool
+	selectedDisplay                  string
+	clipboard                        string
+	inputs                           int
+	releases                         int
+	closes                           int
+	releaseSignal                    chan struct{}
+	releaseErr                       error
+	closeErr                         error
 }
 
 type captureProvider struct {
@@ -70,7 +71,7 @@ type blockingCaptureProvider struct {
 	entered, release, finished chan struct{}
 }
 
-func (p *blockingCaptureProvider) CaptureVP8(context.Context, string) ([]byte, time.Duration, error) {
+func (p *blockingCaptureProvider) CaptureVP8(context.Context, CaptureTarget) ([]byte, time.Duration, error) {
 	close(p.entered)
 	<-p.release // Deliberately ignore cancellation to test the owner boundary.
 	close(p.finished)
@@ -96,7 +97,7 @@ func TestIceConfigurationPreservesEphemeralTURNMetadata(t *testing.T) {
 	}
 }
 
-func (p *captureProvider) CaptureVP8(context.Context, string) ([]byte, time.Duration, error) {
+func (p *captureProvider) CaptureVP8(context.Context, CaptureTarget) ([]byte, time.Duration, error) {
 	select {
 	case p.captures <- struct{}{}:
 	default:
@@ -112,7 +113,7 @@ func (f *fakeProvider) Readiness(context.Context, string) (*desktopv1.DesktopRea
 	if display == "" {
 		display = "main"
 	}
-	return &desktopv1.DesktopReadiness{State: f.ready, ReasonCode: "fixture", SelectedDisplayId: display, GeometryRevision: "geometry-1", RelativePointerAllowed: f.relativePointer}, nil
+	return &desktopv1.DesktopReadiness{State: f.ready, CaptureAllowed: !f.noCapture, InputAllowed: !f.readOnly, ClipboardAllowed: !f.noClipboard, ReasonCode: "fixture", SelectedDisplayId: display, GeometryRevision: "geometry-1", RelativePointerAllowed: f.relativePointer}, nil
 }
 
 func TestManagerRequiresAdvertisedRelativePointerCapability(t *testing.T) {
@@ -329,7 +330,7 @@ func TestProviderCloseWaitsForRevokedSessionWork(t *testing.T) {
 		cleanupPending: true,
 		inFlight:       1,
 	}
-	if err := m.closeProviderIfIdleLocked(""); err != nil {
+	if err := m.closeProviderIfIdleLocked(t.Context(), ""); err != nil {
 		t.Fatal(err)
 	}
 	if provider.closes != 0 {
@@ -415,6 +416,19 @@ func TestManagerRejectsMalformedSignalBeforeCreatingPeer(t *testing.T) {
 	}
 	if _, err := m.Signal(context.Background(), &desktopv1.DesktopSignalRequest{Session: s.Ref, LeaseId: s.LeaseId, LeaseEpoch: s.LeaseEpoch, Kind: desktopv1.DesktopSignalKind_DESKTOP_SIGNAL_KIND_OFFER, Generation: "generation-1", Payload: []byte("not-json")}); err == nil {
 		t.Fatal("expected malformed offer refusal")
+	}
+	m.newPeer = func(context.Context, webrtc.Configuration, DataMessageHandler) (*PionPeer, error) {
+		t.Error("unbound ICE or empty offer started peer setup")
+		return nil, ErrInvalidCall
+	}
+	for _, kind := range []desktopv1.DesktopSignalKind{desktopv1.DesktopSignalKind_DESKTOP_SIGNAL_KIND_OFFER, desktopv1.DesktopSignalKind_DESKTOP_SIGNAL_KIND_ICE} {
+		_, err := m.Signal(t.Context(), &desktopv1.DesktopSignalRequest{
+			Session: s.Ref, LeaseId: s.LeaseId, LeaseEpoch: s.LeaseEpoch,
+			Kind: kind, Generation: "pending", Payload: []byte(`{}`),
+		})
+		if !errors.Is(err, ErrInvalidCall) {
+			t.Fatalf("unbound signal %v was admitted: %v", kind, err)
+		}
 	}
 	m.mu.Lock()
 	peer := m.sessions[s.Ref.GetSessionId()].peer
@@ -772,6 +786,10 @@ func TestManagerDoesNotPersistClipboardContent(t *testing.T) {
 func TestManagerAnswersBrowserOfferThroughTypedSignal(t *testing.T) {
 	p := &captureProvider{fakeProvider: fakeProvider{ready: desktopv1.ReadinessState_READINESS_STATE_READY}, captures: make(chan struct{}, 1)}
 	m := NewManager(p)
+	settings := loopbackSettings(t)
+	m.newPeer = func(ctx context.Context, configuration webrtc.Configuration, handler DataMessageHandler) (*PionPeer, error) {
+		return newPionPeerWithSettings(ctx, configuration, handler, &settings)
+	}
 	s, err := m.Open(context.Background(), &desktopv1.OpenSessionRequest{Surface: surface(), DisplayId: "main", Control: true})
 	if err != nil {
 		t.Fatal(err)
@@ -780,7 +798,7 @@ func TestManagerAnswersBrowserOfferThroughTypedSignal(t *testing.T) {
 	if err := mediaEngine.RegisterCodec(webrtc.RTPCodecParameters{RTPCodecCapability: webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP8, ClockRate: 90000}, PayloadType: 96}, webrtc.RTPCodecTypeVideo); err != nil {
 		t.Fatal(err)
 	}
-	browser, err := webrtc.NewAPI(webrtc.WithMediaEngine(mediaEngine)).NewPeerConnection(webrtc.Configuration{})
+	browser, err := webrtc.NewAPI(webrtc.WithMediaEngine(mediaEngine), webrtc.WithSettingEngine(settings)).NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -808,14 +826,32 @@ func TestManagerAnswersBrowserOfferThroughTypedSignal(t *testing.T) {
 	if err != nil || !answer.GetAccepted() || answer.GetKind() != desktopv1.DesktopSignalKind_DESKTOP_SIGNAL_KIND_ANSWER {
 		t.Fatalf("answer=%v err=%v", answer, err)
 	}
-	select {
-	case <-p.captures:
-	case <-time.After(time.Second):
-		t.Fatal("native VP8 capture pump did not run")
+	defer m.Revoke(s.Ref.SessionId)
+	m.mu.Lock()
+	started := m.sessions[s.Ref.SessionId].captureCancel != nil
+	m.mu.Unlock()
+	if started {
+		t.Fatal("offer alone started native VP8 capture before the receiver connected")
+	}
+	_, err = m.Signal(t.Context(), &desktopv1.DesktopSignalRequest{
+		Session: s.Ref, LeaseId: s.LeaseId, LeaseEpoch: s.LeaseEpoch,
+		Kind: desktopv1.DesktopSignalKind_DESKTOP_SIGNAL_KIND_ICE, Generation: "older",
+		Payload: []byte(`{"candidate":""}`),
+	})
+	if !errors.Is(err, ErrInvalidCall) {
+		t.Fatalf("candidate from another generation: %v", err)
 	}
 	var description webrtc.SessionDescription
 	if err := json.Unmarshal(answer.GetPayload(), &description); err != nil || description.Type != webrtc.SDPTypeAnswer {
 		t.Fatalf("answer description=%+v err=%v", description, err)
+	}
+	if err := browser.SetRemoteDescription(description); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-p.captures:
+	case <-time.After(3 * time.Second):
+		t.Fatal("connected receiver got no native VP8 capture")
 	}
 	if _, err := m.Signal(context.Background(), &desktopv1.DesktopSignalRequest{Session: s.Ref, LeaseId: s.LeaseId + "-stale", LeaseEpoch: s.LeaseEpoch, Kind: desktopv1.DesktopSignalKind_DESKTOP_SIGNAL_KIND_ICE, Generation: "generation-1", Payload: []byte(`{"candidate":"candidate"}`)}); err != ErrNotControl {
 		t.Fatalf("stale signal error=%v", err)
@@ -1059,5 +1095,123 @@ func TestSignedChannelRevokesOnlyExactCurrentLease(t *testing.T) {
 	}
 	if provider.releases != 1 || provider.closes != 1 {
 		t.Fatalf("terminal cleanup counts: releases=%d closes=%d", provider.releases, provider.closes)
+	}
+}
+
+func TestCompanionShutdownDrainsLiveInputAndFencesNewAdmissions(t *testing.T) {
+	p := &blockingInputProvider{fakeProvider: fakeProvider{ready: desktopv1.ReadinessState_READINESS_STATE_READY}, entered: make(chan struct{}), release: make(chan struct{})}
+	m := NewManager(p)
+	open := &desktopv1.OpenSessionRequest{Surface: surface(), DisplayId: "main", Control: true}
+	session, err := m.Open(t.Context(), open)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := m.Input(t.Context(), &desktopv1.InputRequest{Session: session.Ref, LeaseId: session.LeaseId, LeaseEpoch: session.LeaseEpoch, DisplayId: "main", GeometryRevision: session.GeometryRevision, CommandId: "test"})
+		done <- err
+	}()
+	<-p.entered
+	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Millisecond)
+	defer cancel()
+	if err := m.Shutdown(ctx); !errors.Is(err, ErrCleanupPending) {
+		t.Fatalf("expected a pending drain, got %v", err)
+	}
+	if _, err := m.Open(t.Context(), open); !errors.Is(err, ErrRevoked) {
+		t.Fatalf("shutdown accepted a session: %v", err)
+	}
+	if p.releases != 0 || p.closes != 0 {
+		t.Fatal("shutdown completed before last action")
+	}
+	close(p.release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := m.Shutdown(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if p.releases != 1 || p.closes != 1 {
+		t.Fatalf("releases=%d closes=%d", p.releases, p.closes)
+	}
+}
+
+func TestCompanionShutdownRetriesFailedProviderWithoutRepeatingInputRelease(t *testing.T) {
+	p := &fakeProvider{ready: desktopv1.ReadinessState_READINESS_STATE_READY, closeErr: errors.New("encoder failed")}
+	m := NewManager(p)
+	_, err := m.Open(t.Context(), &desktopv1.OpenSessionRequest{Surface: surface(), DisplayId: "main", Control: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Shutdown(t.Context()); !errors.Is(err, p.closeErr) {
+		t.Fatalf("lost provider error: %v", err)
+	}
+	p.closeErr = nil
+	if err := m.Shutdown(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if p.releases != 1 || p.closes != 2 {
+		t.Fatalf("releases=%d closes=%d", p.releases, p.closes)
+	}
+}
+
+func TestDesktopGrantsRemainDistinctAcrossSameClockAndSurfaceSubstitution(t *testing.T) {
+	p := &fakeProvider{ready: desktopv1.ReadinessState_READINESS_STATE_READY}
+	m := NewManager(p)
+	now := time.Now()
+	m.now = func() time.Time { return now }
+	defer m.Shutdown(t.Context())
+	a, err := m.Open(t.Context(), &desktopv1.OpenSessionRequest{Surface: surface(), DisplayId: "main", Control: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := m.Open(t.Context(), &desktopv1.OpenSessionRequest{Surface: surface(), DisplayId: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.GetRef().GetSessionId() == b.GetRef().GetSessionId() || a.LeaseId == b.LeaseId || a.ChannelId == b.ChannelId {
+		t.Fatal("simultaneous admissions shared a binding")
+	}
+	other := proto.CloneOf(a.Ref)
+	other.Surface.SurfaceId = "another-surface"
+	if _, err := m.Input(t.Context(), &desktopv1.InputRequest{Session: other, LeaseId: a.LeaseId, LeaseEpoch: a.LeaseEpoch, GeometryRevision: a.GeometryRevision, DisplayId: "main"}); !errors.Is(err, ErrNotControl) || p.inputs != 0 {
+		t.Fatalf("cross-surface input: %v", err)
+	}
+	if _, err := m.AttachViewer(t.Context(), &desktopv1.AttachViewerRequest{Session: other}); !errors.Is(err, ErrNotControl) {
+		t.Fatalf("cross-surface attach: %v", err)
+	}
+}
+
+func TestManagerHonorsReadinessThroughHandoff(t *testing.T) {
+	p := &fakeProvider{ready: desktopv1.ReadinessState_READINESS_STATE_READY, noCapture: true}
+	m := NewManager(p)
+	defer m.Shutdown(t.Context())
+	req := &desktopv1.OpenSessionRequest{Surface: surface(), DisplayId: "main", Clipboard: true}
+	if _, err := m.Open(t.Context(), req); !errors.Is(err, ErrNotReady) {
+		t.Fatalf("capture denied, open returned %v", err)
+	}
+	p.noCapture, p.readOnly, req.Control = false, true, true
+	if _, err := m.Open(t.Context(), req); !errors.Is(err, ErrNotControl) {
+		t.Fatalf("control denied, open returned %v", err)
+	}
+	req.Control = false
+	observer, err := m.Open(t.Context(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.readOnly = false
+	if _, err := m.TakeControl(t.Context(), &desktopv1.TakeControlRequest{Session: observer.Ref, Takeover: true}); !errors.Is(err, ErrNotControl) {
+		t.Fatalf("view-only takeover returned %v", err)
+	}
+	p.noClipboard, req.Control = true, true
+	s, err := m.Open(t.Context(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Surface.Target.ResourceId = "changed-after-open"
+	_, err = m.Clipboard(t.Context(), &desktopv1.ClipboardRequest{Session: s.Ref, LeaseId: s.LeaseId, LeaseEpoch: s.LeaseEpoch, Direction: desktopv1.ClipboardDirection_CLIPBOARD_DIRECTION_TO_DESKTOP, Text: "fixture"})
+	if !errors.Is(err, ErrClipboard) || p.clipboard != "" {
+		t.Fatalf("clipboard capability bypassed, got %v", err)
 	}
 }

@@ -8,9 +8,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"device-control/internal/execution"
 	"github.com/google/uuid"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/execution"
 )
 
 type desktopTextStep struct {

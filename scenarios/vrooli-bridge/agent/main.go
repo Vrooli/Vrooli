@@ -44,6 +44,7 @@ import (
 	"github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/pairing/pairing_v1connect"
 	"google.golang.org/protobuf/encoding/protojson"
 
+	nodestate "github.com/vrooli/platform-go/nodestate"
 	"vrooli-bridge/agent/internal/buildinfo"
 	"vrooli-bridge/agent/internal/channel"
 	"vrooli-bridge/agent/internal/config"
@@ -60,12 +61,6 @@ import (
 )
 
 func main() {
-	if handled, err := runWindowsService(os.Args[1:]); handled {
-		if err != nil {
-			log.Fatalf("vrooli-bridge-agent Windows service: %v", err)
-		}
-		return
-	}
 	if err := run(os.Args[1:]); err != nil {
 		log.Fatalf("vrooli-bridge-agent: %v", err)
 	}
@@ -141,14 +136,17 @@ func runWithContext(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("load node credential: %w", err)
 	}
+	if cfg.PairRequest {
+		return runPairRequest(ctx, cfg, cred, logger, os.Stdout)
+	}
 	// Encryption identity is deliberately generated and persisted independently
 	// of the Ed25519 signing identity. Pairing adds its public half to the
 	// control plane; the private half never leaves this state directory.
-	encryption, err := nodecred.LoadOrCreateEncryption(filepath.Join(cfg.StateDir, "encryption.key"))
+	encryption, err := nodecred.LoadOrCreateEncryption(nodestate.EncryptionKeyPath(cfg.StateDir))
 	if err != nil {
 		return fmt.Errorf("load node encryption credential: %w", err)
 	}
-	grants, err := credentialgrant.LoadFile(filepath.Join(cfg.StateDir, "credential-grants.json"))
+	grants, err := credentialgrant.LoadFile(nodestate.CredentialGrantsPath(cfg.StateDir))
 	if err != nil {
 		return fmt.Errorf("load credential grants: %w", err)
 	}
@@ -157,6 +155,16 @@ func runWithContext(ctx context.Context, args []string) error {
 		fmt.Println(cred.PublicKeyBase64())
 		return nil
 	}
+
+	statusWriter := nodestate.NewWriter(cfg.StateDir, cfg.NodeID, cfg.ControlPlaneURL)
+	if cfg.ControlPlaneURL != "" {
+		if cfg.NodeID == "" {
+			_ = statusWriter.Set(nodestate.StatePairing, "")
+		} else {
+			_ = statusWriter.Set(nodestate.StateStarting, "")
+		}
+	}
+	defer func() { _ = statusWriter.Disconnected("agent stopped") }()
 
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -181,11 +189,9 @@ func runWithContext(ctx context.Context, args []string) error {
 	// control-plane key. Use the open request/approve flow so an operator can
 	// enroll it from a Vrooli UI without a repository, Go toolchain, or terminal.
 	if cfg.ControlPlaneURL != "" && cfg.NodeID == "" {
-		hostname, _ := os.Hostname()
-		joined, joinErr := (pairingclient.Client{
-			BaseURL: cfg.ControlPlaneURL,
-			Display: func(words []string) { logger.Printf("pairing confirmation words: %s", strings.Join(words, " ")) },
-		}).Join(ctx, cred, pairingclient.Facts{Name: hostname, OS: runtime.GOOS, Arch: runtime.GOARCH, MachineArch: channel.MachineArchitecture(), BinaryArch: runtime.GOARCH, Capabilities: cfg.Capabilities})
+		joined, joinErr := joinPairing(ctx, cfg, cred, logger, func(result pairingclient.Result) {
+			logger.Printf("pairing request %s submitted (key fingerprint %s)", result.RequestID, result.KeyFingerprint)
+		})
 		if joinErr != nil {
 			if errors.Is(joinErr, pairingclient.ErrRejected) {
 				return fmt.Errorf("pairing rejected: %w", joinErr)
@@ -196,6 +202,8 @@ func runWithContext(ctx context.Context, args []string) error {
 			return err
 		}
 		cfg.NodeID = joined.NodeID
+		statusWriter.SetIdentity(cfg.NodeID)
+		_ = statusWriter.Set(nodestate.StateStarting, "")
 		logger.Printf("pairing approved: node_id=%s; control-plane key pinned at %s", cfg.NodeID, cfg.ControlPlaneKeyPath)
 	}
 
@@ -223,7 +231,14 @@ func runWithContext(ctx context.Context, args []string) error {
 	}
 
 	storeUnlock := &storeunlock.Holder{}
-	client := channel.NewClient(cfg, channel.WithLogger(logger), channel.WithCredential(cred), channel.WithEncryptionCredential(encryption), channel.WithCredentialGrants(grants), channel.WithCredentialSink(cliCredentialSink{binary: cfg.VrooliBin, workDir: cfg.WorkDir}), channel.WithCPVerifier(cpVerifier), channel.WithShutdown(stop), channel.WithStoreUnlock(storeUnlock))
+	client := channel.NewClient(cfg, channel.WithLogger(logger), channel.WithCredential(cred), channel.WithEncryptionCredential(encryption), channel.WithCredentialGrants(grants), channel.WithCredentialSink(cliCredentialSink{binary: cfg.VrooliBin, workDir: cfg.WorkDir}), channel.WithCPVerifier(cpVerifier), channel.WithShutdown(stop), channel.WithStoreUnlock(storeUnlock),
+		channel.WithConnectionStatus(func(connected bool, detail string) {
+			if connected {
+				_ = statusWriter.Connected()
+			} else {
+				_ = statusWriter.Disconnected(detail)
+			}
+		}))
 	startStoreUnlockServer(ctx, logger, storeUnlock)
 	if err := retryControlPlane(ctx, logger, "sync credential grants", func() error {
 		return client.SyncCredentialGrants(ctx)
@@ -249,17 +264,109 @@ func runWithContext(ctx context.Context, args []string) error {
 	return nil
 }
 
+func joinPairing(ctx context.Context, cfg config.Config, cred *nodecred.Credential, logger *log.Logger, onRequest func(pairingclient.Result)) (pairingclient.Result, error) {
+	hostname, _ := os.Hostname()
+	name := strings.TrimSpace(cfg.NodeName)
+	if name == "" {
+		name = hostname
+	}
+	return (pairingclient.Client{
+		BaseURL:   cfg.ControlPlaneURL,
+		OnRequest: onRequest,
+		Display: func(words []string) {
+			if logger != nil {
+				logger.Printf("pairing confirmation words: %s", strings.Join(words, " "))
+			}
+		},
+	}).Join(ctx, cred, pairingclient.Facts{
+		Name:         name,
+		OS:           runtime.GOOS,
+		Arch:         runtime.GOARCH,
+		MachineArch:  channel.MachineArchitecture(),
+		BinaryArch:   runtime.GOARCH,
+		Endpoint:     pairingEndpoint(cfg.ControlPlaneURL, cfg.NodeEndpoint),
+		Capabilities: cfg.Capabilities,
+	})
+}
+
+// runPairRequest is the machine-initiated join path. It uses the same
+// pairingclient.Join protocol as first startup, but surfaces the request id
+// and confirmation words on stdout immediately and exits after persisting the
+// approved identity. Bootstrap scripts can therefore pair a node without a
+// pre-shared code and then install the native service against the pinned key.
+func runPairRequest(ctx context.Context, cfg config.Config, cred *nodecred.Credential, logger *log.Logger, stdout io.Writer) error {
+	if strings.TrimSpace(cfg.ControlPlaneURL) == "" {
+		return errors.New("--pair-request requires --control-plane-url")
+	}
+	joined, err := joinPairing(ctx, cfg, cred, logger, func(result pairingclient.Result) {
+		writePairRequestPrompt(stdout, result)
+	})
+	if err != nil {
+		if errors.Is(err, pairingclient.ErrRejected) {
+			return fmt.Errorf("pairing rejected: %w", err)
+		}
+		return fmt.Errorf("request pairing: %w", err)
+	}
+	if err := persistNodeIdentity(cfg.StateDir, joined.NodeID, joined.ControlPlaneKey); err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(stdout, "Paired as node %s; control-plane key pinned at %s\n", joined.NodeID, cfg.ControlPlaneKeyPath)
+	return nil
+}
+
+func writePairRequestPrompt(stdout io.Writer, result pairingclient.Result) {
+	_, _ = fmt.Fprintf(stdout, "Pairing request: %s\n", result.RequestID)
+	if result.KeyFingerprint != "" {
+		_, _ = fmt.Fprintf(stdout, "Key fingerprint: %s\n", result.KeyFingerprint)
+	}
+	_, _ = fmt.Fprintf(stdout, "Confirmation words: %s\n", strings.Join(result.ConfirmationWords, " "))
+	_, _ = fmt.Fprintln(stdout, "Waiting for owner approval. On the control plane, run:")
+	_, _ = fmt.Fprintf(stdout, "  %s\n", pairApprovalCommand(result))
+}
+
+func pairApprovalCommand(result pairingclient.Result) string {
+	parts := []string{"vrooli-bridge", "pair", "approve", result.RequestID, "--preset", "read-only"}
+	for _, word := range result.ConfirmationWords {
+		parts = append(parts, "--confirm", word)
+	}
+	return strings.Join(parts, " ")
+}
+
 func persistNodeIdentity(stateDir, nodeID, controlPlaneKey string) error {
 	if strings.TrimSpace(nodeID) == "" || strings.TrimSpace(controlPlaneKey) == "" {
 		return errors.New("pairing returned incomplete node identity")
 	}
-	if err := os.WriteFile(filepath.Join(stateDir, "node_id"), []byte(strings.TrimSpace(nodeID)), 0o600); err != nil {
+	if err := writePrivateStateFile(stateDir, nodestate.NodeIDFileName, nodeID); err != nil {
 		return fmt.Errorf("persist paired node id: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(stateDir, "control_plane.pub"), []byte(strings.TrimSpace(controlPlaneKey)), 0o600); err != nil {
+	if err := writePrivateStateFile(stateDir, nodestate.ControlPlaneKeyFileName, controlPlaneKey); err != nil {
 		return fmt.Errorf("persist control-plane public key: %w", err)
 	}
 	return nil
+}
+
+func writePrivateStateFile(stateDir, name, value string) error {
+	if err := os.MkdirAll(stateDir, 0o700); err != nil {
+		return fmt.Errorf("create state dir: %w", err)
+	}
+	temp, err := os.CreateTemp(stateDir, "."+name+"-*.tmp")
+	if err != nil {
+		return err
+	}
+	tempPath := temp.Name()
+	defer os.Remove(tempPath)
+	if err := temp.Chmod(0o600); err != nil {
+		_ = temp.Close()
+		return err
+	}
+	if _, err := temp.WriteString(strings.TrimSpace(value)); err != nil {
+		_ = temp.Close()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tempPath, filepath.Join(stateDir, name))
 }
 
 const (
@@ -454,7 +561,7 @@ func runCleanupStdin(cfg config.Config) error {
 		return fmt.Errorf("decode typed cleanup command: %w", err)
 	}
 	helper := privsep.NewHelper(cfg.VrooliBin, cfg.WorkDir, nil,
-		privsep.WithSealingSeedPath(filepath.Join(cfg.StateDir, "encryption.key")),
+		privsep.WithSealingSeedPath(nodestate.EncryptionKeyPath(cfg.StateDir)),
 		privsep.WithClientUID(cfg.ProvisionClientUID),
 		privsep.WithClientHome(cfg.ProvisionClientHome),
 	)
@@ -491,10 +598,10 @@ func serviceDefinition(cfg config.Config) (service.Definition, error) {
 		return service.Definition{}, fmt.Errorf("resolve agent binary path: %w", err)
 	}
 	var args []string
-	name := "vrooli-bridge-agent"
+	name := nodestate.AgentServiceName
 	description := "Vrooli Bridge node agent"
 	if cfg.ProvisionHelper {
-		name = "vrooli-bridge-provisioner"
+		name = nodestate.ProvisionerServiceName
 		description = "Vrooli Bridge privileged provisioning helper"
 		args = []string{"--state-dir", cfg.StateDir, "--provision-helper", "--provision-socket", cfg.ProvisionSocket}
 		if cfg.ProvisionClientUID >= 0 {
@@ -542,8 +649,8 @@ func serviceDefinition(cfg config.Config) (service.Definition, error) {
 		Args:              args,
 		WorkingDir:        cfg.WorkDir,
 		User:              cfg.ServiceUser,
-		StandardOutPath:   filepath.Join(cfg.StateDir, "agent.stdout.log"),
-		StandardErrorPath: filepath.Join(cfg.StateDir, "agent.stderr.log"),
+		StandardOutPath:   nodestate.StdoutLogPath(cfg.StateDir),
+		StandardErrorPath: nodestate.StderrLogPath(cfg.StateDir),
 		System:            cfg.SystemService,
 	}, nil
 }

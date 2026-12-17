@@ -1,0 +1,15 @@
+export {
+  executeProtectedFillOrClear,
+  executeProtectedSubmit,
+  executeProtectedConfirm,
+  ProtectedFillError,
+  ProtectedSubmitError,
+  ProtectedConfirmError,
+  type ProtectedField,
+  type ProtectedFillRequest,
+  type ProtectedFillResult,
+  type ProtectedSubmitRequest,
+  type ProtectedSubmitResult,
+  type ProtectedConfirmRequest,
+  type ProtectedConfirmResult,
+} from './protected-fill';

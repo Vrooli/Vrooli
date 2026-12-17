@@ -9,8 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"device-control/internal/execution"
-	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/execution"
 )
 
 // RetainedRun is explicitly selected by the owner. Flow definitions can contain
@@ -44,14 +43,8 @@ type SQLiteRetainedRuns struct {
 
 var ErrClipboardRetention = errors.New("clipboard flows cannot be retained")
 
-func NewSQLiteRetainedRuns(ctx context.Context, db AnchorDB) (*SQLiteRetainedRuns, error) {
-	if db == nil {
-		return nil, ErrInvalidRequest
-	}
-	if err := database.EnsureSchemas(ctx, db, database.SchemaProviderFunc(func() string { return retainedRunsSchema })); err != nil {
-		return nil, err
-	}
-	return &SQLiteRetainedRuns{db: db, now: time.Now}, nil
+func NewSQLiteRetainedRuns(db AnchorDB) *SQLiteRetainedRuns {
+	return &SQLiteRetainedRuns{db: db, now: time.Now}
 }
 
 func (r *SQLiteRetainedRuns) Put(ctx context.Context, run RetainedRun) error {

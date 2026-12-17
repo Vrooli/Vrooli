@@ -1,59 +1,50 @@
 # Decisions — Device Control
 
-This document records durable decisions and tradeoffs future agents
-should not accidentally relitigate.
-
-
-Use this document when a choice:
-
-- affects multiple files or future agents,
-- rejects a plausible alternative,
-- changes architecture, deployment, data, security, monetization, or
-  testing direction,
-- needs a revisit trigger.
-
-Routine implementation log entries belong in [`PROGRESS.md`](PROGRESS.md).
-Known unresolved issues belong in [`PROBLEMS.md`](PROBLEMS.md).
+Use these decisions to resolve conflicts between code, guides and former product plans. The [product contract](../../PRD.md) defines the user outcomes. [Progress](PROGRESS.md) records evidence. [Open problems](PROBLEMS.md) identifies missing qualification.
 
 ## Decision Log
 
 | ID | Date | Decision | Revisit Trigger |
 |---|---|---|---|
-| D-000 | 2026-08-10 | Use the generated `react-vite` scenario documentation contract. | Scenario adopts a different template or doc contract. |
+| D-000 | 2026-12-17 | Document the operations users can exercise. | A new reader or deployment needs its own guide. |
 | D-001 | 2026-08-10 | The strategy contract requires stable identity and a declaration; observation, input, media, properties, and other modalities are optional and probed. | A transport needs a mandatory interface beyond identity and declaration. |
 | D-002 | 2026-08-10 | Capabilities are probed, never inferred from device kind. | Never — this is the scenario's core honesty property. |
-| D-003 | 2026-08-10 | One flow envelope, several step vocabularies. | A vocabulary needs semantics the shared envelope cannot express. |
+| D-003 | 2026-12-17 | One scenario owns browser and device execution. Preserve domain-specific operations and external test references. | Another runtime can prove equivalent effects, isolation and evidence. |
 | D-004 | 2026-08-10 | Target resolution is a ladder, not a strategy choice. | A fourth rung appears, or rung ordering stops holding. |
 | D-005 | 2026-08-10 | All inference goes through `ai-gateway`; the generated `locate.visual` role unblocks the vision rung without reversing the boundary. | A fourth inference transport or a change to the gateway's provider-neutral contract. |
 | D-006 | 2026-08-10 | Leases are P0, not a later refinement. | Never while any single-session strategy exists. |
-| D-007 | 2026-08-10 | The CLI is the contract, because the agent drives it. | Agent mode stops driving the CLI. |
+| D-007 | 2026-12-17 | Humans and agents use the same owner through Studio, CLI, API or governed programs. | A capability lacks an appropriate caller surface. |
 | D-008 | 2026-08-13 | `vrooli-bridge` owns reach and the short-lived device-lease authorization record; this scenario owns lease semantics and operation. Device-scoped bridge dispatch requires a matching held lease record and is audited on refusal. | Bridge changes its fleet model, or a device class fits neither side. |
-| D-009 | 2026-08-10 | Recording is a guaranteed capability with a synthesized fallback. | The ramps stop requiring video evidence. |
+| D-009 | 2026-12-17 | Label recorded interactions, native video and reconstructed frame sequences separately. | A new source of evidence has different reliability or privacy properties. |
 | D-010 | 2026-08-10 | A capability gap report is a successful response, not an error. | Never — making it an error would hide the scenario's most common honest answer. |
 | D-011 | 2026-08-10 | Errors carry identifiers and reasons, never device content. | Never — this is a redaction bypass, not a style preference. |
 | D-012 | 2026-08-10 | Every declared capability is exercisable by some flow construct. | Never — an unexercisable capability is an unfalsifiable claim. |
-| D-013 | 2026-08-13 | Android generated-app conformance belongs to scenario-to-android; device-control retains only the provider-neutral device capability self-test. | The delivery ramp needs to vary its chapter set without changing the device strategy, while device-control must prove install, permissions, screenshot, and recording independently of a fixture. | Revisit when a device capability cannot be self-tested without an application supplied by a delivery ramp. |
+| D-013 | 2026-08-13 | Scenario to Android proves the generated application. Device Control tests the provider. | A device capability cannot be exercised without a specific application. |
 | D-014 | 2026-09-06 | Keep the native desktop adapter in the lifecycle-managed Go helper and do not add Terminator as a runtime dependency. | A pinned Terminator release must expose a supported, embeddable adapter boundary with equivalent helper-owned identity, lease/session checks, and packaging evidence. |
 | D-015 | 2026-09-17 | Treat Android TV and TV boxes as first-class Android targets of `android-adb`, with controller-owned network transport profiles and owner-asserted composition with Cast/Android TV Remote. Application install and launch stay behind the same lease, artifact-identity, capability-probe, audit, and postcondition gates as phone control. | A future Android transport or vendor API provides a stronger identity and application-control contract without weakening the common strategy boundary. |
 | D-016 | 2026-11-09 | Cast, Android TV Remote and ADB-over-network are transports of one TV. A same-host candidate is confirmed explicitly (`device relation-confirm`, or `onboard-network --attach-to`); the non-ADB identity stays canonical; model disagreement refuses unless forced. | A transport offers a hardware claim shared with Cast, making confirmation automatic and safe. |
 | D-017 | 2026-11-09 | One-call verbs (`screenshot`, `record`, `open`) own wake and evidence download; capture gaps and failures always carry `next_actions`; `device list` is compact by default. | A verb needs a side effect the owner has not authorized (for example Home), or callers need the full inventory by default. |
 | D-018 | 2026-11-09 | Inventory reconnects an absent network ADB endpoint once, gated by a 60 s backoff per device; a display name resolves without inventory only when freshly observed and available. | A transport reports presence cheaply enough to poll, or name collisions make cached resolution unsafe. |
-| D-019 | 2026-11-09 | Observe and open-app are programs bound to new typed `DeviceService` RPCs (`CaptureDevice`, `LaunchApp`), not canned flows. | The flow engine gains transport selection and wake as step semantics. |
+| D-019 | 2026-11-09 | Governed programs use typed service operations for capture and launch. | A new verb needs a different binding. |
 | D-020 | 2026-11-09 | Owner-held resources with a fallible close (pairing handshake, native recording) share one explicit protocol: open, closing, uncertain; an uncertain close is never replayed. | A third owner needs a retry-from-uncertain policy. |
 | D-021 | 2026-11-09 | Executable specifications of user journeys are Gherkin `.feature` files run by `internal/testutil/gherkin` (`TestFeatures`); unit-level Go tests remain for pure functions and fixtures too rich for plain steps. | A maintained Gherkin framework is approved as a dependency and replaces the in-repo runner. |
 | D-022 | 2026-11-09 | The lifecycle provider declares `OPERATION_DURABLE` fence persistence, reports not-drained while owner quiescence is owed, and serves `/health` and `/api/v1/health` behind a closed fence. | The shared `api-core` lifecycle provider replaces the local one. |
 | D-023 | 2026-11-09 | Hands-free unlock: when a swipe does not unlock a locked phone, `screen ready` (and so every one-call verb) uses the device's own active unlock profile; a profile whose last outcome was wrong, failed or unconfigured is never retried automatically. Lock-screen security settings are never changed. | A stronger unattended-unlock mechanism (for example a trusted-place or trusted-device policy the owner configures) replaces the PIN path. |
 | D-024 | 2026-11-09 | "Try an app on a phone" is one verb (`device install --apk --open --screenshot`, RPC `InstallApp`) and one program (`device-control.check-app`); `check-app` also covers screenshot-only and the install-free TV path. The separate `observe` and `open-app` programs were folded into it. | Programs need recording or log capture, or a second program shape (then reinstate `observe`). |
 | D-025 | 2026-12-05 | Device agent inference defaults to the local source and local-only profile. Explicit own-key or Vrooli-credit requests carry the caller bearer and source-scoped consent receipt to AI Gateway; the gateway alone authenticates, validates consent, selects providers, and bills. Never expose provider/model identifiers or silently cross funding sources. | Gateway source/consent contract changes or Device Control gains a verified first-party caller identity and consent exchange. |
+| D-026 | 2026-12-17 | Studio opens locally without account setup. | A new ingress path changes which caller is local. |
+| D-027 | 2026-12-17 | The viewer can leave and rejoin without changing the controller or closing the target. | New streaming transports have their own termination rules. |
+| D-028 | 2026-12-17 | Approvals pin an execution revision and its allowed targets. | Adding shared or editable schedules changes review scope. |
+| D-029 | 2026-12-17 | Sell an isolated verification outcome. | A future offer needs broader access or variable charges. |
+| D-030 | 2026-12-17 | A saved desktop pairing can outlive many helper launches. | Another platform takes over process ownership. |
 
 ## Decision Details
 
-### D-000 — Generated `react-vite` documentation contract
+### D-000 — Keep one user contract
 
-The scenario scaffold was generated from the template, so docs start with
-stubs and maturity metadata in `docs/manifest.json`. Maturity values are
-maintained to match actual content in both directions — a doc that
-over-claims `active` is as much a defect as one that under-claims `stub`.
+The documentation index follows the [product](../START-HERE.md). Link to the
+owning implementation for technical limits, flag unqualified integrations and
+keep environment-specific proof in the work record.
 
 ### D-001 — Identity and declaration are mandatory; modalities are optional
 
@@ -80,21 +71,19 @@ named prerequisite and next action.
 validated something it never ran. "Android phones usually have X" is not
 evidence about *this* phone right now.
 
-### D-003 — One flow envelope, several step vocabularies
+### D-003 — Keep the target and the action explicit
 
-`device.*`, `ai.*`, `flow.*`, `wait.*`, `bas.*` share one envelope, one
-timeline, and one evidence record.
+Device Control owns the isolated browser, shared Chrome, device targets and
+WebViews. A surface names what a caller may operate. Browser element references
+expire with the observation. Native input uses the current display and lease.
+A WebView attachment also binds an application and transport. Preserve the
+distinction through execution, recording and review.
 
-*Why not one unified action vocabulary:* device verbs and web-content verbs
-are genuinely different domains — tapping a coordinate is not clicking a
-selector. But a real automation crosses that boundary constantly (drive
-native onboarding, then drive the web content inside the app). Sharing the
-envelope makes them composable; merging the vocabularies would make both
-worse.
-
-*Consequence:* `browser-automation-studio` remains the authority for web
-content on every surface, and this scenario never grows a competing
-web-automation engine.
+A live action goes straight to its owner. A recorded demonstration produces
+a draft. A saved program binds typed steps to the selected surfaces. Repository
+workflow files stay with their scenarios. Device Control's [browser compiler](../../api/browser/automation/compiler)
+interprets the existing file vocabulary and Workflow Health owns safe selection.
+Moving a Library reference cannot move the underlying file.
 
 ### D-004 — Target resolution is a ladder, not a strategy choice
 
@@ -117,13 +106,9 @@ back to device coordinates. If the route is unavailable, the flow reports a
 typed unavailable disposition or uses an existing visual anchor; it never
 reaches for a provider client.
 
-*Why preserve the boundary:* the alternative is the shortcut
-`browser-automation-studio` already took — a direct OpenRouter/Anthropic/
-Ollama client in `playwright-driver/src/ai/vision-client/` — which is
-exactly the coupling `ai-gateway`'s conformance phase exists to flag. Taking
-it twice would make the gateway boundary fictional. The device-control
-caller therefore names an intent and role, never a provider, model, URL, or
-credential.
+Model choice, provider credentials, metering and routing remain with the
+gateway. A detector or planner returns a proposal. The execution owner checks
+the target and permission again before acting.
 
 ### D-006 — Leases are P0, not a later refinement
 
@@ -133,14 +118,12 @@ each other's evidence. That is the hardest class of failure to diagnose
 after the fact, and retrofitting exclusivity into an executor that assumed
 it was free is expensive.
 
-### D-007 — The CLI is the contract, because the agent drives it
+### D-007 — Keep interfaces useful on their own
 
-CLI completeness is a P0 target rather than a convenience.
-
-*Why:* the prompt-manager skill drives devices through this scenario's CLI,
-while the bounded agent loop uses the same lease-owned control surface. Any
-capability reachable only from the API or UI is invisible to the agent, so
-CLI parity is a functional requirement, not ergonomics.
+The human entry point is Studio. Agents can observe and act through the CLI,
+the governed program surface and their signed browser tools. All routes use
+the same ownership and privacy checks. The [portable verification client](../../verification)
+needs only its service offer, endpoint and approved job parameters.
 
 ### D-008 — `vrooli-bridge` owns reach; this scenario owns operation
 
@@ -163,24 +146,13 @@ it appends the refusal to the dispatch audit trail. This keeps the trust-plane
 check at the point where reach is granted without moving device operation into
 bridge.
 
-### D-009 — Recording is capability-gated with a synthesized fallback
+### D-009 — Preserve capture provenance
 
-Native when the strategy declares it; synthesized from the `observe()` frame
-stream otherwise. The evidence always records which path produced the video
-and its effective frame rate.
-
-Recording is optional because a screenless transport cannot honestly produce
-frames. A frame-bearing strategy may use native recording or synthesize a
-labeled recording from its observation stream; Google Cast declares the
-screen and recording capabilities unavailable.
-
-*Why the fallback is sound:* the strategy declaration makes the frame stream
-explicit, and encoding it into video is a local, deterministic operation.
-
-*What it must never do:* label a synthesized capture as native, or omit the
-effective frame rate. A 2 fps reconstruction and a 60 fps native capture are
-both legitimate evidence, but they support different claims, and a reviewer
-must be able to tell them apart without opening the file.
+A timeline can contain confirmed actions without containing any pixels.
+Native recording needs a provider and a supported mode. A sampled sequence
+must state its source, frame rate and gaps. A screenless remote still supports
+the operations it declares. A successful dispatch can be promoted only after
+the intended outcome has been checked.
 
 ### D-010 — A capability gap report is a successful response, not an error
 
@@ -198,69 +170,24 @@ parse error strings to recover structured data the API already holds.
 stricter and is actually weaker — callers end up catching broadly and losing
 the per-capability detail that makes the gap report useful.
 
-### D-011 — Errors carry identifiers and reasons, never device content
+### D-011 — Keep diagnostics separate from private evidence
 
-No error message, log line, or CLI output may contain frame bytes, capture
-paths, text read from a device screen, clipboard values, device logs, or
-credentials.
+Errors identify the operation, affected reference and reason. A general log,
+analytics event or formatted error cannot carry typed values, page text,
+clipboard data, headers, cookies, frame bytes or credentials. Deliver requested
+private content only to the authorized consumer of that operation.
 
-*Why:* errors do not pass through `EvidenceSink`, so they never receive
-redaction verification. That makes the error channel the one path by which
-device content could leave unchecked — a redaction bypass rather than a
-formatting preference.
+### D-012 — Capabilities must change behavior
 
-*Rejected alternative:* echo what the resolver searched for and what it saw.
-This is the *natural* implementation and the reason the rule needs writing
-down: `could not find target "password" in frame; visible text was "Enter
-code 481920"` is a genuinely helpful debugging message and a credential leak
-in the same sentence. Naming the target identifier and the per-rung outcome
-is strictly more useful for debugging and carries nothing off the device.
+An input gates a step. A semantic tree enables target resolution. A native
+encoder changes the recording path. A capability needs an implementation,
+an observable selection decision and a test for absence.
 
-### D-012 — Every declared capability is exercisable by some flow construct
+### D-013 — Test the provider and the application separately
 
-No capability may be declarable unless something in the flow vocabulary
-behaves differently because of it, and no flow construct may require a
-capability the registry does not list.
-
-"Exercisable" rather than "has a verb", because there are three legitimate
-mechanisms and only the first is a step requirement:
-
-| Mechanism | Example |
-|---|---|
-| A step **requires** it | `device.install` requires `app-lifecycle` |
-| A resolution **rung** requires it | the `semantic` rung requires `semantic-tree` |
-| A step's execution **path** selects on it | `device.record` uses `native-recording` when declared, synthesis otherwise |
-
-The first draft of this decision said "reachable by at least one step verb",
-and verifying it immediately flagged `semantic-tree` and `native-recording` as
-violations — both of which are perfectly legitimate. The rule was too narrow,
-not the registry. Recorded here because the narrow version is the obvious one
-to reach for again.
-
-*Context:* assembling [`../reference/capabilities.md`](../reference/capabilities.md)
-surfaced five capabilities — `network-control`, `orientation`, `clipboard`,
-`file-transfer`, `device-logs` — that a strategy could declare and probe but
-that no step could ever use. `device.network`, `device.orientation`,
-`device.clipboard`, `device.push` / `device.pull`, and `device.logs` were added
-to close the gap.
-
-*Why the rule rather than just the fix:* an unreachable capability is an
-**unfalsifiable claim**. It can be declared, it can be probed, it can appear
-`available` in a report — and nothing can ever exercise it to prove the
-declaration was true. That is the same class of confident-but-empty statement
-`D-002` refuses when it insists capabilities are probed rather than inferred,
-arriving by a different route. The registry is only trustworthy if every row
-in it is exercisable.
-
-*Rejected alternative:* drop the five capabilities as aspirational. Cheaper,
-and wrong for two of them — `file-transfer` and `device-logs` are load-bearing
-for the delivery ramps, which need to pull artifacts and diagnostics off a
-device after a conformance journey.
-
-*Consequence:* adding a capability now requires adding the construct that
-exercises it in the same change. The reverse also holds — a proposed construct
-whose capability is not in the registry is a signal that the registry is
-incomplete, which is how `webview-attach` was found.
+Device Control verifies transport, install, launch, capture and teardown on
+controlled fixtures. Scenario to Android owns the generated app's checks.
+A successful provider check cannot certify an app release.
 
 ### D-014 — Native helper adapter selection
 
@@ -298,27 +225,12 @@ falls back to USB only when no wireless strategy exists. Explicit transport
 selection is still honored and unknown transports are still refused. See
 `TestFlowTransportResolvesWirelessToEndpointBoundStrategy`.
 
-## Superseded Decisions
+### Desktop ownership
 
-## 2026-09-18 — Desktop ownership and first-release shape
-
-Device Control owns desktop sessions and semantics; Bridge owns trusted
-interactive reach/signaling/revocation; Web Console owns the desktop pane.
-The first implementation uses a Pion Go companion, native ScreenCaptureKit,
-Quartz/CGEvent input, VP8, one selected display, raw plus semantic input, and
-text clipboard. Direct WebRTC is preferred with TURN fallback. A separate
-remote-desktop scenario is not introduced for this release.
-
-| Date | Superseded Decision | Replacement | Details |
-|---|---|---|---|
-| None yet. | n/a | n/a | Add when a durable decision is replaced. |
-
-## Cross-References
-
-- [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md) — system decisions
-- [`SEAMS.md`](SEAMS.md) — the seams these decisions imply
-- [`PROBLEMS.md`](PROBLEMS.md) — unresolved drift and debt
-- [`PROGRESS.md`](PROGRESS.md) — completed work history
+Device Control owns local desktop, authenticated companion and WebRTC
+sessions. Bridge verifies the trusted remote route. Web Console renders
+the shared display. Consent to a selected display is separate from consent
+to act, inspect fields or use the clipboard.
 
 ### D-016 — One TV, several transports (2026-11-09)
 
@@ -416,3 +328,62 @@ itself (aapt), installs through the transport that declares app lifecycle, prove
 leaves filled the list. Folding `observe` and `open-app` into `check-app` restored 15/16. Recall budgets leaf count, not only wording.
 *TV.* The TV path of `check-app` sends no install: `app` given, open then screenshot only.
 *Switch cost.* Reinstating a program is a JSON and Python file pair over existing bindings.
+
+### D-025 — Keep inference funding explicit
+
+Ask AI Gateway for the selected source and role. Local work stays local.
+Using a personal key or Vrooli credits requires the matching consent.
+An unavailable role leaves the deterministic result intact.
+
+### D-026 — Open locally by default
+
+Open Studio directly. No sign-in, account, link from a terminal or startup
+token is required on the machine. The [operator boundary](../../api/internal/operator/local.go)
+keeps identified agents and services in their scopes. Cross-site requests
+cannot acquire local authority. A fresh agent starts with isolated browser
+access. Personal tabs, physical devices and sensitive decisions require a
+separate, explicit handoff.
+
+### D-027 — Separate viewing from execution
+
+A stream can reconnect or shed stale frames. Human takeover cancels pending
+agent input. Returning from sleep does not repeat a command or open another
+tab. A viewer may animate confirmed targets and click feedback. Decorative
+cursor travel stays out of measured interaction distance.
+
+### D-028 — Pin what the operator reviewed
+
+A schedule or manual approval identifies the revision, surfaces and limits
+it covers. Do not follow later edits under a prior approval. Check current
+permissions and device availability again at dispatch. Preserve uncertainty
+after interrupted writes and record skipped, unavailable and failed checks
+separately.
+
+### D-029 — Keep commercial fulfillment narrow
+
+A completed check can find a defect. Failure to supply the promised worker
+is a service failure. Bind the result, receipt, retry key and permitted
+target to the buyer's order. Commerce owns collection and accounting.
+A paid job has no route to the operator's devices, profile or private
+workspace. See [worker isolation](../../verification/DEDICATED.md).
+
+### D-030 — Bind maintenance to the actual desktop launch
+
+A private per-login owner can survive an upgrade. The [helper](../../api/cmd/desktop-helper)
+may wait for that login without any input permission. The [API](../../api/desktop_runtime.go)
+compares each receipt with the current runtime instance and registers only
+its exact launch generation for process-owner shutdown. A controller cleanup
+receipt records release of desktop state. Only the launcher can confirm
+process exit. An unrelated, absent or uncertain receipt must stay visible.
+
+## Superseded Decisions
+
+| Date | Superseded choice | Current decision |
+| --- | --- | --- |
+| 2026-12-17 | A separate scenario owns web actions. | D-003 assigns them to Device Control. Existing workflow documents retain their meaning. |
+| 2026-12-17 | A person needs a private launch link to open the local workspace. | D-026 uses the existing local entry boundary. |
+| 2026-12-17 | A saved login alone can supply a helper generation for maintenance. | D-030 checks the current runtime before draining. |
+
+## Cross-References
+
+See [Architecture](../concepts/ARCHITECTURE.md), [Capabilities](../reference/capabilities.md) and [Security](SECURITY.md).

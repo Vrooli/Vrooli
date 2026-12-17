@@ -58,7 +58,7 @@ type DefaultService struct {
 	providerScenarioRoot string
 }
 
-// WithProviderJourneyExecutor enables provider-owned BAS execution inside the
+// WithProviderJourneyExecutor enables provider-owned Device Control execution inside the
 // existing smoke journey, before its single evidence manifest is written.
 func (s *DefaultService) WithProviderJourneyExecutor(executor ProviderJourneyExecutor, scenarioRoot string) {
 	s.providerJourney = executor
@@ -261,7 +261,7 @@ type EvidenceReporter interface {
 }
 
 // EvidenceManifestWriter persists the producer-owned, reviewable manifest
-// after capture and governance reporting have settled.
+// before calling the optional governance reporter with this run’s validated captures.
 type EvidenceManifestWriter interface {
 	WriteManifest(context.Context, EvidenceManifestInput) error
 }
@@ -277,7 +277,7 @@ type EvidenceManifestInput struct {
 	Journey                 *deliveryramp.JourneyResult
 	WorkflowReference       *deliveryramp.WorkflowExecutionReference
 	Captures                []captures.Capture
-	GovernanceReported      bool
+	Report                  func(digest string, items []captures.Capture) bool
 	ProtocolTracePath       string
 	DemoTracePath           string
 	PerformanceArtifacts    []PerformanceArtifact
@@ -292,7 +292,6 @@ type EvidenceManifestInput struct {
 	DemoProfileDir          string
 	ProfileMode             string
 	ProtocolPassed          bool
-	VisualReadiness         string
 	JourneyCaptureID        string
 	RecordingCaptureID      string
 	ScreenContentSource     string

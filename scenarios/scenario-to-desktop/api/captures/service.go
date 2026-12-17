@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,12 +39,12 @@ func (s *Service) Store() Store {
 
 func (s *Service) capturesDir() (string, error) {
 	if s.filesDir != "" {
-		if err := os.MkdirAll(s.filesDir, storage.DefaultDirPerm); err != nil {
+		if err := os.MkdirAll(s.filesDir, 0o700); err != nil {
 			return "", err
 		}
 		return s.filesDir, nil
 	}
-	return storage.EnsureClassDir(s.resolver, s.opts, storage.ClassData, 0)
+	return storage.EnsureClassDir(s.resolver, s.opts, storage.ClassData, 0o700)
 }
 
 // SaveCapture moves a file from srcPath into the persistent captures directory and records metadata.
@@ -53,29 +54,30 @@ func (s *Service) SaveCapture(scenarioName string, captureType CaptureType, sour
 		return nil, fmt.Errorf("resolving captures directory: %w", err)
 	}
 
+	switch captureType {
+	case CaptureScreenshot, CaptureRecording, CaptureJourney:
+	default:
+		return nil, fmt.Errorf("unknown capture type")
+	}
 	id := uuid.New().String()
-	ext := filepath.Ext(srcPath)
-	filename := fmt.Sprintf("%s-%d-%s%s", captureType, time.Now().UnixMilli(), id[:8], ext)
+	filename := fmt.Sprintf("%s-%d-%s%s", captureType, time.Now().UnixMilli(), id, filepath.Ext(srcPath))
 	destPath := filepath.Join(dir, filename)
 
-	// Read source and write atomically to destination
-	data, err := os.ReadFile(srcPath)
+	// Hash while copying so a long recording does not occupy its full size
+	// in memory. Keep the original until the new metadata is durable.
+	src, err := os.Open(srcPath)
 	if err != nil {
-		return nil, fmt.Errorf("reading source file: %w", err)
+		return nil, fmt.Errorf("opening source file: %w", err)
 	}
-	digest := checksum(data)
-	if _, statErr := os.Stat(destPath); os.IsNotExist(statErr) {
-		if err := storage.WriteFileAtomic(destPath, data, 0); err != nil {
-			return nil, fmt.Errorf("writing capture file: %w", err)
-		}
-	}
-
-	// Remove original
-	_ = os.Remove(srcPath)
-
-	info, err := os.Stat(destPath)
+	hash := sha256.New()
+	size, err := storage.WriteReaderAtomic(destPath, io.TeeReader(src, hash), 0o600)
+	closeErr := src.Close()
 	if err != nil {
-		return nil, fmt.Errorf("stat capture file: %w", err)
+		return nil, fmt.Errorf("writing capture file: %w", err)
+	}
+	if closeErr != nil {
+		_ = os.Remove(destPath)
+		return nil, fmt.Errorf("closing capture source: %w", closeErr)
 	}
 
 	capturedAt := time.Now().UTC()
@@ -84,26 +86,23 @@ func (s *Service) SaveCapture(scenarioName string, captureType CaptureType, sour
 		ScenarioName:  scenarioName,
 		Type:          captureType,
 		Filename:      filename,
-		FileSizeBytes: info.Size(),
+		FileSizeBytes: size,
 		Width:         width,
 		Height:        height,
 		DurationMs:    durationMs,
-		Checksum:      digest,
+		Checksum:      "sha256:" + hex.EncodeToString(hash.Sum(nil)),
 		SourceSession: sourceSession,
 		CreatedAt:     capturedAt,
 		CapturedAt:    capturedAt,
 	}
 
 	if err := s.store.Add(capture); err != nil {
+		_ = os.Remove(destPath)
 		return nil, fmt.Errorf("persisting capture metadata: %w", err)
 	}
 
+	_ = os.Remove(srcPath)
 	return &capture, nil
-}
-
-func checksum(data []byte) string {
-	digest := sha256.Sum256(data)
-	return "sha256:" + hex.EncodeToString(digest[:])
 }
 
 // DeleteCapture removes a single capture file and its metadata.
@@ -122,10 +121,10 @@ func (s *Service) DeleteCapture(scenarioName, captureID string) error {
 			if err != nil {
 				return err
 			}
-			if refs, ok := s.store.(FilenameReferences); !ok || func() bool { n, e := refs.FilenameReferences(c.Filename); return e != nil || n <= 1 }() {
-				_ = os.Remove(path)
+			if err := s.store.Delete(scenarioName, captureID); err != nil {
+				return err
 			}
-			return s.store.Delete(scenarioName, captureID)
+			return s.removeUnreferenced(c.Filename, path)
 		}
 	}
 	return fmt.Errorf("capture %q not found", captureID)
@@ -139,6 +138,19 @@ func (s *Service) VoidCapture(scenarioName, captureID, reason, supersededBy stri
 	return voider.Void(scenarioName, captureID, reason, supersededBy)
 }
 
+func (s *Service) removeUnreferenced(name, path string) error {
+	if refs, ok := s.store.(FilenameReferences); ok {
+		n, err := refs.FilenameReferences(name)
+		if err != nil || n > 0 {
+			return err
+		}
+	}
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
 // CleanAll removes all captures for a scenario.
 func (s *Service) CleanAll(scenarioName string) error {
 	deleted, err := s.store.DeleteAll(scenarioName)
@@ -150,14 +162,8 @@ func (s *Service) CleanAll(scenarioName string) error {
 		return nil // metadata already cleaned, file cleanup is best-effort
 	}
 	for _, c := range deleted {
-		refs := 0
-		if referenceStore, ok := s.store.(FilenameReferences); ok {
-			refs, _ = referenceStore.FilenameReferences(c.Filename)
-		}
-		if refs == 0 {
-			if path, err := capturePath(dir, c.Filename); err == nil {
-				_ = os.Remove(path)
-			}
+		if path, err := capturePath(dir, c.Filename); err == nil {
+			_ = s.removeUnreferenced(c.Filename, path)
 		}
 	}
 	return nil
@@ -184,7 +190,7 @@ func (s *Service) CaptureFilePath(scenarioName, captureID string) (string, error
 		return "", err
 	}
 	for _, c := range caps {
-		if c.ID == captureID {
+		if c.ID == captureID && c.VoidedAt == nil {
 			dir, err := s.capturesDir()
 			if err != nil {
 				return "", err
@@ -195,31 +201,19 @@ func (s *Service) CaptureFilePath(scenarioName, captureID string) (string, error
 	return "", fmt.Errorf("capture %q not found", captureID)
 }
 
-// capturePath resolves a metadata filename beneath the configured captures
-// root. It validates both lexical traversal and symlink resolution so a
-// corrupted metadata file cannot turn the file-serving or cleanup paths into
-// arbitrary filesystem access.
+// All producers write flat, regular files. Reject aliases before a read
+// or cleanup so metadata cannot expose sibling evidence or the whole root.
 func capturePath(dir, filename string) (string, error) {
-	root, err := filepath.Abs(dir)
-	if err != nil {
+	if !filepath.IsLocal(filename) || filename == "." || filepath.Base(filename) != filename || strings.ContainsAny(filename, "/\\:") {
+		return "", fmt.Errorf("invalid capture filename")
+	}
+	path := filepath.Join(dir, filename)
+	info, err := os.Lstat(path)
+	if err != nil && !os.IsNotExist(err) {
 		return "", err
 	}
-	candidate, err := filepath.Abs(filepath.Join(dir, filename))
-	if err != nil {
-		return "", err
+	if err == nil && !info.Mode().IsRegular() {
+		return "", fmt.Errorf("capture must be a regular file")
 	}
-	if candidate != root && !strings.HasPrefix(candidate, root+string(os.PathSeparator)) {
-		return "", fmt.Errorf("capture path escapes captures root")
-	}
-	resolved := candidate
-	if real, err := filepath.EvalSymlinks(candidate); err == nil {
-		resolved, err = filepath.Abs(real)
-		if err != nil {
-			return "", err
-		}
-	}
-	if resolved != root && !strings.HasPrefix(resolved, root+string(os.PathSeparator)) {
-		return "", fmt.Errorf("capture path resolves outside captures root")
-	}
-	return candidate, nil
+	return path, nil
 }

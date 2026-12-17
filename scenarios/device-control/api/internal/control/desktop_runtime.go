@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"device-control/internal/desktophelper"
 	"github.com/vrooli/api-core/owneridentity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
 )
 
 // RunDesktopOwner is an optional API-lifetime task. It provisions the managed
@@ -30,10 +30,15 @@ func (s *Service) RunDesktopOwner(ctx context.Context, bootstrapPath string, sta
 		case <-startup:
 		}
 		owner.webSubject = config.OperatorSubject
+		owner.confirmAgent = desktophelper.AgentConfirmation(bootstrapPath, config)
 		if config.ConfirmOnDesktop {
 			owner.pair = confirmDesktopOperator(bootstrapPath, config)
 		}
-		owner.webIdentity = owneridentity.NewClient(owneridentity.Config{Resolver: desktopIdentityResolver{}})
+		// A Studio-only setup has no Portal account. Refuse forwarded
+		// credentials before consulting any identity service.
+		if config.ConfirmOnDesktop || config.OperatorSubject != "" {
+			owner.webIdentity = owneridentity.NewClient(owneridentity.Config{Resolver: desktopIdentityResolver{}})
+		}
 		listener, closeListener, err := desktophelper.ListenOwner(bootstrapPath)
 		if err != nil {
 			return err

@@ -775,22 +775,32 @@ func TestStaleWorkerIsRefusedOnCommitAndTargetMutation(t *testing.T) {
 	target := newFakeTarget()
 	runnerA := newFakeRunner(target)
 	stall := make(chan struct{})
+	release := sync.OnceFunc(func() { close(stall) })
+	defer release()
 	runnerA.gates["release.activate"] = stall
 	ownerA := newService(t, repo, "owner-a", runnerA, target, nil)
 	op := admitPlan(t, repo, "op-1", "k1", testPlan(execplan.SchemaVersion))
 	ownerA.Submit(context.Background(), op.ID, ExecuteOptions{})
-	// Wait until A committed release.stage and is stalled before activate.
+	// Observe a real renewal after the step owner has reloaded the operation.
+	// The heartbeat must keep the original claim while activation is stalled.
+	var entered, first *domain.CloudOperation
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
-		if cur, _ := repo.GetOperation(context.Background(), op.ID); cur != nil {
-			if _, ok := cur.Receipt("release.stage"); ok {
+		if cur, _ := repo.GetOperation(context.Background(), op.ID); cur != nil && cur.LeaseExpiresAt != nil {
+			marker := cur.ActiveStepMarker()
+			if entered == nil && marker != nil && marker.Step == "release.activate" {
+				entered = cur
+			} else if entered != nil && cur.LeaseExpiresAt.After(*entered.LeaseExpiresAt) {
+				first = cur
 				break
 			}
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	if first == nil || first.Fence != entered.Fence || first.WorkerID != "owner-a" {
+		t.Fatal("original owner did not renew the active step on its own fence")
+	}
 	ownerA.PauseHeartbeats(true)
-	first, _ := repo.GetOperation(context.Background(), op.ID)
 
 	runnerB := newFakeRunner(target)
 	ownerB := newService(t, repo, "owner-b", runnerB, target, nil)
@@ -812,7 +822,7 @@ func TestStaleWorkerIsRefusedOnCommitAndTargetMutation(t *testing.T) {
 	}
 	// A wakes up: its target mutation carries the old fence and is refused;
 	// its commit is refused with fence_stale; the record is untouched.
-	close(stall)
+	release()
 	time.Sleep(200 * time.Millisecond)
 	after, _ := repo.GetOperation(context.Background(), op.ID)
 	if after.State != Succeeded || after.Fence != final.Fence || after.UpdatedAt.After(final.UpdatedAt.Add(time.Millisecond)) {

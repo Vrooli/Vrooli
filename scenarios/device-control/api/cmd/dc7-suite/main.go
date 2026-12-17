@@ -23,11 +23,11 @@ import (
 	"strings"
 	"time"
 
-	"device-control/internal/control"
-	"device-control/internal/evidence"
-	"device-control/internal/flows"
-	"device-control/internal/navigationmemory"
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/evidence"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/navigationmemory"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 	"go.yaml.in/yaml/v3"
 )
 

@@ -53,7 +53,7 @@ print('detached runtime started', flush=True)
 	if err := os.WriteFile(artifact, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	path, args, err := isolatedElectronCommand(root, filepath.Join(root, "profile"), filepath.Join(root, "cdp.sock"), filepath.Join(root, "renderer.sock"), 19224, artifact, nil, nil, false, nil)
+	path, args, err := isolatedElectronCommand(root, filepath.Join(root, "profile"), filepath.Join(root, "tmp"), filepath.Join(root, "cdp.sock"), filepath.Join(root, "renderer.sock"), 19224, artifact, nil, nil, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,6 +96,11 @@ func TestOfflineElectronSessionBlocksExternalNetworkAndBridgesLoopbackAcrossRest
 	t.Setenv("XDG_DATA_HOME", "/home/operator/.local/share")
 	script := `#!/usr/bin/env python3
 import http.server, json, os, signal, socket, sqlite3, subprocess, sys, tempfile, threading, urllib.request
+with open('/proc/self/mountinfo') as mounts:
+ private = {line.split()[4] for line in mounts if ' - tmpfs ' in line}
+assert {'/home', '/root'} <= private
+with tempfile.TemporaryDirectory(dir='/home') as account:
+ with open(os.path.join(account, 'credential.lock'), 'x'): pass
 port = next(int(a.split('=',1)[1]) for a in sys.argv[1:] if a.startswith('--remote-debugging-port='))
 renderer_port = int(os.environ['VROOLI_TEST_RENDERER_PORT'])
 api_port = int(os.environ['VROOLI_TEST_API_PORT'])

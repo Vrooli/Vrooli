@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/control"
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -53,10 +53,10 @@ func (s *grantedAgentTarget) WithDeviceTargetAgent(ctx context.Context, binding 
 	return act(ctx)
 }
 
-func (s *grantedAgentTarget) TapDeviceTargetAgent(ctx context.Context, binding control.DeviceTargetRunBinding, controlID string, tap control.DeviceTargetTap) error {
+func (s *grantedAgentTarget) InputDeviceTargetAgent(ctx context.Context, binding control.DeviceTargetRunBinding, controlID string, tap control.DeviceTargetInput) error {
 	return s.WithDeviceTargetAgent(ctx, binding, controlID, func(context.Context) error {
 		if tap.X == nil || *tap.X != 0 || tap.Y == nil || *tap.Y != 1 || tap.Width != 2 || tap.Height != 2 {
-			return control.ErrDeviceTargetTap
+			return control.ErrDeviceTargetInput
 		}
 		s.taps++
 		return nil
@@ -133,10 +133,10 @@ func TestAndroidAgentRoutesRecheckRunAndControlForEveryOperation(t *testing.T) {
 	require.Contains(t, attached.Body.String(), s.controlID)
 	require.Equal(t, http.StatusOK, call(http.MethodGet, id, "frame", run, s.controlID, "").Code)
 	tap := `{"kind":"tap","x":0,"y":1,"width":2,"height":2}`
-	require.Equal(t, http.StatusConflict, call(http.MethodPost, id, "tap", run, uuid.NewString(), tap).Code)
-	require.Equal(t, http.StatusNoContent, call(http.MethodPost, id, "tap", run, s.controlID, tap).Code)
+	require.Equal(t, http.StatusConflict, call(http.MethodPost, id, "input", run, uuid.NewString(), tap).Code)
+	require.Equal(t, http.StatusNoContent, call(http.MethodPost, id, "input", run, s.controlID, tap).Code)
 	revoked.Store(true)
-	require.Equal(t, http.StatusForbidden, call(http.MethodPost, id, "tap", run, s.controlID, tap).Code)
+	require.Equal(t, http.StatusForbidden, call(http.MethodPost, id, "input", run, s.controlID, tap).Code)
 	require.Equal(t, http.StatusForbidden, call(http.MethodGet, id, "frame", run, s.controlID, "").Code)
 	require.Equal(t, http.StatusForbidden, call(http.MethodPost, id, "release", run, s.controlID, "").Code)
 	require.Equal(t, 1, s.taps)
@@ -216,10 +216,10 @@ func TestAndroidNativeAgentUsesOnlyExactHeldTurn(t *testing.T) {
 	require.Equal(t, http.StatusOK, call(http.MethodGet, "frame", s.controlID, "", native))
 	tap := `{"kind":"tap","x":0,"y":1,"width":2,"height":2}`
 	mismatchedGrant.Store(true)
-	require.Equal(t, http.StatusForbidden, call(http.MethodPost, "tap", s.controlID, tap, native))
+	require.Equal(t, http.StatusForbidden, call(http.MethodPost, "input", s.controlID, tap, native))
 	require.Zero(t, s.taps)
 	mismatchedGrant.Store(false)
-	require.Equal(t, http.StatusNoContent, call(http.MethodPost, "tap", s.controlID, tap, native))
+	require.Equal(t, http.StatusNoContent, call(http.MethodPost, "input", s.controlID, tap, native))
 	require.Equal(t, http.StatusNoContent, call(http.MethodPost, "release", s.controlID, "", native))
 	require.Equal(t, []string{"attach", "tap"}, s.checkpoints)
 	require.EqualValues(t, 5, exchanges.Load())

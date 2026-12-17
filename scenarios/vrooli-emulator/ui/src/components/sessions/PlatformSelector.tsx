@@ -1,6 +1,6 @@
 import { Monitor, Laptop, Smartphone, Terminal } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Badge } from "../ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { cn } from "../../lib/utils";
 
 interface PlatformOption {

@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"net/http"
 
-	internal "device-control/internal/control"
-	internalflows "device-control/internal/flows"
-	"device-control/internal/module"
 	"github.com/gorilla/mux"
+	internal "github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/module"
 )
 
 type ModuleDeps struct{ Service *internal.Service }
@@ -36,7 +36,7 @@ func ModuleWithAgentAuthority(s *internal.Service, resolve func(context.Context)
 	h := &handler{service: s, anchors: anchors, resolveGatewayCreditCaller: resolve, authorizeAgentRun: authorize}
 	return module.Module{Name: "device-control", Mount: func(r *mux.Router) {
 		r.HandleFunc("/api/v1/devices", h.listDevices).Methods(http.MethodGet)
-		r.HandleFunc("/api/v1/devices/discover", h.discoverDevices).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/devices/discover", h.discoverDevices).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/relations", h.deviceRelations).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/devices/relations/confirm", h.confirmRelation).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/diagnostics", h.deviceDiagnostics).Methods(http.MethodGet)
@@ -49,8 +49,8 @@ func ModuleWithAgentAuthority(s *internal.Service, resolve func(context.Context)
 		r.HandleFunc("/api/v1/devices/{id}/tv-input/select", h.selectTVInput).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/semantics", h.deviceSemantics).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/pair/start", h.startPairDevice).Methods(http.MethodPost)
-		r.HandleFunc("/api/v1/devices/{id}/pair/complete", h.completePairDevice).Methods(http.MethodPost)
-		r.HandleFunc("/api/v1/devices/{id}/pair", h.pairDevice).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/devices/{id}/pair/complete", h.finishPairDevice).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/devices/{id}/pair/cancel", h.finishPairDevice).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/actuate", h.actuateDevice).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/screen", h.screenDevice).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/capture", h.captureDevice).Methods(http.MethodPost)
@@ -136,12 +136,12 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "flow_run_retained_get", Path: "/api/v1/flows/{id}/retained", Method: "GET", Summary: "Read a retained run and flow", Category: "flows", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "flow_run_retained_delete", Path: "/api/v1/flows/{id}/retained", Method: "DELETE", Summary: "Delete a retained run record", Category: "flows", RESTException: module.ThirdPartyJSONREST("DELETE")},
 	{ID: "devices_list", Path: "/api/v1/devices", Method: "GET", Summary: "List devices and probed capabilities", Category: "devices", RESTException: module.ThirdPartyJSONREST("GET")},
-	{ID: "devices_discover", Path: "/api/v1/devices/discover", Method: "GET", Summary: "Browse the LAN for DNS-SD device services", Category: "devices", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "devices_discover", Path: "/api/v1/devices/discover", Method: "POST", Summary: "Search selected device transports or browse nearby TV and Cast services", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_semantics", Path: "/api/v1/devices/{id}/semantics", Method: "POST", Summary: "Read a bounded accessibility snapshot under a device lease", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_state", Path: "/api/v1/devices/{id}/state", Method: "GET", Summary: "Read live device state", Category: "devices", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "devices_pair_start", Path: "/api/v1/devices/{id}/pair/start", Method: "POST", Summary: "Start the owner-present Android TV Remote pairing handshake", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_pair_complete", Path: "/api/v1/devices/{id}/pair/complete", Method: "POST", Summary: "Complete an owner-present Android TV Remote pairing handshake", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
-	{ID: "devices_pair", Path: "/api/v1/devices/{id}/pair", Method: "POST", Summary: "Pair a Google TV Android TV Remote transport", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "devices_pair_cancel", Path: "/api/v1/devices/{id}/pair/cancel", Method: "POST", Summary: "Dismiss the active Android TV Remote pairing prompt", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_actuate", Path: "/api/v1/devices/{id}/actuate", Method: "POST", Summary: "Send one lease-owned direct device command", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_controller_hold", Path: "/api/v1/devices/{id}/controller/hold", Method: "POST", Summary: "Hold a complete button/axis state for a bounded interval under an exclusive lease, then release to neutral", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_controller_clear", Path: "/api/v1/devices/{id}/controller/clear", Method: "POST", Summary: "Release all stateful controller buttons and axes under the current exclusive lease", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},

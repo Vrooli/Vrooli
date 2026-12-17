@@ -1,22 +1,27 @@
 package deviceworkspace
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"io"
 	"log"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
-	"device-control/internal/control"
-	"device-control/strategy"
-	"device-control/strategy/androidadb"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
 )
 
+// Viewers shares admission and encoder ownership between Studio and the Web Console.
 // A capture belongs to the current target, not its viewers. Each client can
 // keep one pending frame. Slow clients never queue work for the encoder.
-type workspaceFrameHub struct {
+type Viewers struct {
+	still       chan struct{}
+	service     *control.Service
 	mu          sync.Mutex
 	streams     map[string]*workspaceFrameCapture
 	encoded     map[string]bool
@@ -24,7 +29,36 @@ type workspaceFrameHub struct {
 	produceH264 func(context.Context, string, func(androidadb.WorkspaceH264Picture) error) error
 }
 
+func NewViewers(service *control.Service) *Viewers {
+	return &Viewers{
+		service: service, still: make(chan struct{}, 4),
+		streams:     make(map[string]*workspaceFrameCapture),
+		produce:     service.WatchDeviceTargetFrames,
+		produceH264: service.WatchDeviceTargetH264Pictures,
+	}
+}
+
+func (hub *Viewers) ServeFrame(w http.ResponseWriter, r *http.Request, id string) {
+	select {
+	case hub.still <- struct{}{}:
+		defer func() { <-hub.still }()
+	default:
+		writeError(w, control.ErrDeviceTargetUnavailable)
+		return
+	}
+	frame, err := hub.service.ObserveDeviceTarget(r.Context(), id)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("X-Surface-Frame-Width", strconv.Itoa(frame.Width))
+	w.Header().Set("X-Surface-Frame-Height", strconv.Itoa(frame.Height))
+	_, _ = w.Write(frame.Bytes)
+}
+
 type workspaceFrameCapture struct {
+	desktop *control.DesktopStream
 	cancel  context.CancelFunc
 	viewers map[chan strategy.Frame]struct{}
 	done    chan struct{}
@@ -32,7 +66,7 @@ type workspaceFrameCapture struct {
 	latest  strategy.Frame
 }
 
-func (hub *workspaceFrameHub) subscribe(id string) (*workspaceFrameCapture, chan strategy.Frame, func(), error) {
+func (hub *Viewers) subscribe(id string, desktop *control.DesktopStream) (*workspaceFrameCapture, chan strategy.Frame, func(), error) {
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
 	if hub.encoded[id] {
@@ -40,13 +74,34 @@ func (hub *workspaceFrameHub) subscribe(id string) (*workspaceFrameCapture, chan
 	}
 
 	capture := hub.streams[id]
+	if capture != nil && capture.desktop != desktop {
+		// A public target name never grants access to the private owner
+		// stream. Only replace an already retired desktop admission.
+		if desktop == nil || capture.desktop == nil {
+			return nil, nil, nil, control.ErrDeviceTargetUnavailable
+		}
+		select {
+		case <-capture.desktop.Done():
+			capture.cancel()
+			delete(hub.streams, id)
+			capture = nil
+		default:
+			return nil, nil, nil, control.ErrDeviceTargetUnavailable
+		}
+	}
+	if desktop != nil && capture != nil && len(capture.viewers) == 0 {
+		// An immediate reconnect may race a cancelled HTTP response.
+		// DesktopStream serializes outstanding captures for this session.
+		delete(hub.streams, id)
+		capture = nil
+	}
 	if capture == nil {
 		if len(hub.streams)+len(hub.encoded) >= 4 {
 			return nil, nil, nil, control.ErrDeviceTargetUnavailable
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		capture = &workspaceFrameCapture{
-			cancel: cancel, viewers: make(map[chan strategy.Frame]struct{}), done: make(chan struct{}),
+			desktop: desktop, cancel: cancel, viewers: make(map[chan strategy.Frame]struct{}), done: make(chan struct{}),
 		}
 		hub.streams[id] = capture
 		go hub.run(ctx, id, capture)
@@ -57,7 +112,7 @@ func (hub *workspaceFrameHub) subscribe(id string) (*workspaceFrameCapture, chan
 	}
 
 	viewer := make(chan strategy.Frame, 1)
-	if !capture.latest.Timestamp.IsZero() && time.Since(capture.latest.Timestamp) < 250*time.Millisecond {
+	if desktop == nil && !capture.latest.Timestamp.IsZero() && time.Since(capture.latest.Timestamp) < 250*time.Millisecond {
 		viewer <- capture.latest
 	}
 	capture.viewers[viewer] = struct{}{}
@@ -71,9 +126,9 @@ func (hub *workspaceFrameHub) subscribe(id string) (*workspaceFrameCapture, chan
 	}, nil
 }
 
-// serveH264 owns one encoder per target. It never drops dependent pictures:
+// ServeH264 owns one encoder per target. It never drops dependent pictures:
 // a slow or disconnected client terminates capture instead.
-func (hub *workspaceFrameHub) serveH264(w http.ResponseWriter, r *http.Request, _, id, _ string) {
+func (hub *Viewers) ServeH264(w http.ResponseWriter, r *http.Request, id string) {
 	hub.mu.Lock()
 	if hub.encoded == nil {
 		hub.encoded = make(map[string]bool)
@@ -96,6 +151,16 @@ func (hub *workspaceFrameHub) serveH264(w http.ResponseWriter, r *http.Request, 
 	err := hub.produceH264(ctx, id, func(picture androidadb.WorkspaceH264Picture) error {
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		if picture.Heartbeat && wrote && len(picture.AnnexB) == 0 {
+			_ = response.SetWriteDeadline(time.Now().Add(3 * time.Second))
+			var heartbeat [21]byte
+			if n, err := w.Write(heartbeat[:]); err != nil {
+				return err
+			} else if n != len(heartbeat) {
+				return io.ErrShortWrite
+			}
+			return response.Flush()
 		}
 		if len(picture.AnnexB) == 0 || len(picture.AnnexB) > 8<<20 || picture.Width < 1 || picture.Height < 1 || picture.Width > 16384 || picture.Height > 16384 {
 			return control.ErrDeviceTargetUnavailable
@@ -140,8 +205,8 @@ func (hub *workspaceFrameHub) serveH264(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
-func (hub *workspaceFrameHub) run(ctx context.Context, id string, capture *workspaceFrameCapture) {
-	err := hub.produce(ctx, id, func(frame strategy.Frame) {
+func (hub *Viewers) run(ctx context.Context, id string, capture *workspaceFrameCapture) {
+	publish := func(frame strategy.Frame) {
 		hub.mu.Lock()
 		defer hub.mu.Unlock()
 		capture.latest = frame
@@ -152,17 +217,58 @@ func (hub *workspaceFrameHub) run(ctx context.Context, id string, capture *works
 			}
 			viewer <- frame
 		}
-	})
+	}
+	var err error
+	if capture.desktop != nil {
+		err = capture.desktop.Watch(ctx, publish)
+	} else {
+		err = hub.produce(ctx, id, publish)
+	}
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
 	capture.cancel()
 	capture.err = err
-	delete(hub.streams, id)
+	if hub.streams[id] == capture {
+		delete(hub.streams, id)
+	}
 	close(capture.done)
 }
 
-func (hub *workspaceFrameHub) serve(w http.ResponseWriter, r *http.Request, _, id, _ string) {
-	capture, frames, unsubscribe, err := hub.subscribe(id)
+func (hub *Viewers) ServeFrames(w http.ResponseWriter, r *http.Request, id string) {
+	hub.serveFrames(w, r, id, nil)
+}
+
+func (hub *Viewers) ServeDesktop(w http.ResponseWriter, r *http.Request, viewer *control.DesktopViewer, tab string) {
+	if viewer == nil || hub.service.LocalDesktop(r.Context()) != viewer {
+		writeError(w, control.ErrDeviceTargetUnavailable)
+		return
+	}
+	stream, leave, err := viewer.Subscribe(r.Context(), tab)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	defer leave()
+	hub.serveFrames(w, r, viewer.ID(), stream)
+}
+
+// encoderHandover bounds how long a JPEG viewer waits for this target's
+// H.264 encoder to stop. A viewer that gives up on H.264 asks for JPEG at
+// once, while the device is still closing the encoder it just abandoned.
+const encoderHandover = 3 * time.Second
+
+func (hub *Viewers) encoding(id string) bool {
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+	return hub.encoded[id]
+}
+
+func (hub *Viewers) serveFrames(w http.ResponseWriter, r *http.Request, id string, desktop *control.DesktopStream) {
+	capture, frames, unsubscribe, err := hub.subscribe(id, desktop)
+	for deadline := time.Now().Add(encoderHandover); err != nil && hub.encoding(id) && time.Now().Before(deadline) && r.Context().Err() == nil; {
+		time.Sleep(50 * time.Millisecond)
+		capture, frames, unsubscribe, err = hub.subscribe(id, desktop)
+	}
 	if err != nil {
 		writeError(w, err)
 		return
@@ -185,10 +291,27 @@ func (hub *workspaceFrameHub) serve(w http.ResponseWriter, r *http.Request, _, i
 		return
 	}
 
+	if desktop != nil {
+		if !desktop.Current(first.Revision) {
+			writeError(w, control.ErrDeviceTargetFrame)
+			return
+		}
+		w.Header().Set("X-Surface-Frame-Revision", first.Revision)
+	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("X-Accel-Buffering", "no")
 	response := http.NewResponseController(w)
+	var previous []byte
 	write := func(frame strategy.Frame) error {
+		if desktop != nil && len(frame.Bytes) > 0 {
+			if first.Revision != frame.Revision || !desktop.Current(frame.Revision) {
+				return control.ErrDeviceTargetFrame
+			}
+			if bytes.Equal(previous, frame.Bytes) {
+				return nil
+			}
+			previous = frame.Bytes
+		}
 		_ = response.SetWriteDeadline(time.Now().Add(3 * time.Second))
 		var header [12]byte
 		if len(frame.Bytes) > 0 {

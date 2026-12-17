@@ -1,9 +1,9 @@
 package x11
 
 import (
-	"device-control/internal/sessions"
 	"github.com/jezek/xgb/xproto"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 

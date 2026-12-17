@@ -58,11 +58,13 @@ type sdkLayout struct {
 	ToolchainRoot string
 	JDKRoot       string
 	GradleRoot    string
+	AVDHome       string
+	SessionPort   string
 }
 
 func Run(ctx context.Context, args []string) error {
 	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Println("resource-android-sdk: install, status, kvm-check, avd-list, avd-create, avd-start, avd-stop, avd-delete, toolchain-install, version")
+		fmt.Println("resource-android-sdk: install, status, kvm-check, avd-list, avd-create, avd-start, avd-stop, avd-session, avd-delete, toolchain-install, version")
 		return nil
 	}
 	command := "status"
@@ -79,6 +81,8 @@ func Run(ctx context.Context, args []string) error {
 		return status()
 	case "kvm-check":
 		return reportKVM()
+	case "avd-session":
+		return runAVDSession(ctx, args[1:], os.Stdin, os.Stdout)
 	case "avd-create":
 		return avdCreate(os.Getenv("AVD_NAME"), os.Getenv("SYSTEM_IMAGE"))
 	case "avd-list", "avd-start", "avd-stop":
@@ -662,6 +666,17 @@ func runSDKToolInput(ctx context.Context, layout sdkLayout, input, path string, 
 func sdkEnvironment(layout sdkLayout) []string {
 	env := append([]string{}, os.Environ()...)
 	env = append(env, "ANDROID_HOME="+layout.SDKRoot, "ANDROID_SDK_ROOT="+layout.SDKRoot)
+	if layout.AVDHome != "" {
+		// No inherited USB, remote ADB or personal emulator settings in a guest.
+		env = []string{"HOME=" + layout.AVDHome, "TMPDIR=" + layout.AVDHome, "PATH=" + os.Getenv("PATH"), "LANG=C.UTF-8", "ANDROID_HOME=" + layout.SDKRoot,
+			"ANDROID_SDK_ROOT=" + layout.SDKRoot, "ANDROID_AVD_HOME=" + layout.AVDHome, "ADB_LOCAL_TRANSPORT_MAX_PORT=5553"}
+		if layout.SessionPort != "" {
+			env = append(env, "ANDROID_ADB_SERVER_PORT="+layout.SessionPort)
+		}
+		if java := os.Getenv("JAVA_HOME"); java != "" {
+			env = append(env, "JAVA_HOME="+java)
+		}
+	}
 	if _, err := os.Stat(filepath.Join(layout.JDKRoot, "bin", executable("java"))); err == nil {
 		env = append(env, "JAVA_HOME="+layout.JDKRoot)
 		path := os.Getenv("PATH")

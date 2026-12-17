@@ -148,14 +148,18 @@ describe("verified update apply boundary", () => {
             f.transition.failed();
             f.transition.failed(); // Repeated errors must preserve the in-flight operation.
             expect(f.transition.downloaded({ ...offer, version: "0.0.3" }).ok).toBe(false);
-            releases[0]();
+            const releaseOld = releases.shift();
+            if (!releaseOld) throw new Error("Initial preparation did not start");
+            releaseOld();
             await expect(old).rejects.toThrow("updater failure");
             expect(f.transition.phase).toBe("failed");
             expect(f.install).not.toHaveBeenCalled();
             expect(f.transition.downloaded({ ...offer, version: "0.0.3" }).ok).toBe(true);
             const current = f.transition.apply(false);
             await Promise.resolve();
-            releases[1]();
+            const releaseCurrent = releases.shift();
+            if (!releaseCurrent) throw new Error("New preparation did not start");
+            releaseCurrent();
             await current;
             expect(f.installs).toEqual([false]);
         } finally { await f.cleanup(); }

@@ -788,3 +788,78 @@ func TestDesktopActivationImageRejectsInvalidEvidence(t *testing.T) {
 		})
 	}
 }
+
+type portalNative struct {
+	observingNative
+	prepares, ends int
+	blocked        chan struct{}
+	denyEnd        bool
+}
+
+func (p *portalNative) NeedsSharing(bool) bool { return true }
+func (p *portalNative) PrepareObservation(ctx context.Context, control bool) error {
+	p.prepares++
+	if p.blocked != nil {
+		close(p.blocked)
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	return nil
+}
+func (p *portalNative) EndSharing(context.Context) error {
+	p.ends++
+	if p.denyEnd {
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
+func TestDesktopSharingUsesOnlyAdmittedViewsAndEndsWhenIdle(t *testing.T) {
+	c, repo, _, _, control := desktopFixture(t)
+	portal := new(portalNative)
+	c.native = portal
+	observer := control
+	observer.Control = false
+	observer.Ref.SessionID = "observer"
+	_, err := c.Observe(t.Context(), observer)
+	require.ErrorIs(t, err, ErrDesktopAdmission)
+	require.Zero(t, portal.prepares)
+	observer, err = c.Open(t.Context(), observer, control.Epoch, false)
+	require.NoError(t, err)
+	_, err = c.Observe(t.Context(), observer)
+	require.NoError(t, err)
+	require.Equal(t, 1, portal.prepares)
+	require.NoError(t, c.Stop(t.Context(), control))
+	require.Zero(t, portal.ends)
+	portal.denyEnd = true
+	require.Error(t, c.Stop(t.Context(), observer))
+	require.Equal(t, 1, portal.ends)
+	receipt, err := repo.ReadCleanup(t.Context(), observer)
+	require.NoError(t, err)
+	require.False(t, receipt.Released)
+	portal.denyEnd = false
+	require.NoError(t, c.ReapExpired(t.Context()))
+	require.Equal(t, 2, portal.ends)
+	receipt, err = repo.ReadCleanup(t.Context(), observer)
+	require.NoError(t, err)
+	require.True(t, receipt.Released)
+}
+
+func TestDesktopSharingPromptDoesNotBlockStopOrLeaseMonitor(t *testing.T) {
+	c, _, _, _, control := desktopFixture(t)
+	portal := &portalNative{blocked: make(chan struct{})}
+	c.native = portal
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { _, err := c.Observe(ctx, control); done <- err }()
+	select {
+	case <-portal.blocked:
+	case <-ctx.Done():
+		t.Fatal("prompt was not reached")
+	}
+	require.NoError(t, c.ReapExpired(ctx))
+	require.NoError(t, c.Stop(ctx, control))
+	require.ErrorIs(t, <-done, context.Canceled)
+	require.Equal(t, 1, portal.ends)
+}

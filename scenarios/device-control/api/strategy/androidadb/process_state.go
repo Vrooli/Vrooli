@@ -2,8 +2,8 @@ package androidadb
 
 import (
 	"context"
-	"device-control/strategy"
 	"fmt"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 	"regexp"
 	"strconv"
 	"strings"

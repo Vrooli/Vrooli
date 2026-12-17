@@ -19,6 +19,7 @@ import (
 	"time"
 
 	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
+	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/config"
 	runtimemanifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/peerlookup"
@@ -122,7 +123,7 @@ func loadBundle(path string) (*bundleInfo, error) {
 	if strings.TrimSpace(manifest.App.Name) == "" {
 		return nil, errors.New("bundle manifest has no app name")
 	}
-	if err := runtimemanifest.ValidateToolProfiles(manifest.ToolProfiles); err != nil {
+	if err := resourcedeployment.ValidateToolProfiles(manifest.ToolProfiles); err != nil {
 		return nil, fmt.Errorf("validate bundle tool profiles: %w", err)
 	}
 	return &manifest, nil
@@ -134,7 +135,7 @@ func runOfflineToolProfile(args []string, bundleRoot string, bundle *bundleInfo,
 
 const rendererProfileQueryTimeout = 20 * time.Second
 
-func runOfflineToolProfileWithResolver(args []string, bundleRoot string, bundle *bundleInfo, output io.Writer, resolve func(context.Context, string, string, []runtimemanifest.ToolProfilePackage) (proto.Message, error)) (bool, error) {
+func runOfflineToolProfileWithResolver(args []string, bundleRoot string, bundle *bundleInfo, output io.Writer, resolve func(context.Context, string, string, []resourcedeployment.ToolProfilePackage) (proto.Message, error)) (bool, error) {
 	if len(args) == 0 || args[0] != "host" {
 		return false, nil
 	}

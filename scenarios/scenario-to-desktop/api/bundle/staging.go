@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/envkit-go"
+	"github.com/vrooli/repo-contract-go/nativebuild"
 )
 
 // defaultCLIStager is the default implementation of CLIStager.
@@ -69,7 +70,11 @@ func (s *defaultCLIStager) Stage(bundleRoot, platform string) error {
 		return fmt.Errorf("close temporary vrooli shim output: %w", err)
 	}
 	defer os.Remove(tmpPath)
-	cmd := exec.Command("go", "build", "-o", tmpPath, "./cmd/vrooli-shim")
+	args, err := nativebuild.GoArgs(runtimeDir, tmpPath, "./cmd/vrooli-shim", nil)
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command("go", args...)
 	cmd.Dir = runtimeDir
 	cmd.Env = envkit.Toolchain(envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, envkit.Env{"CGO_ENABLED=0", "GOOS=" + goos, "GOARCH=" + goarch}), envkit.ToolchainOptions{})
 	output, err := cmd.CombinedOutput()

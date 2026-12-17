@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -244,4 +245,38 @@ func TestScenarioProxyRequiresOwnerBeforeAdmission(t *testing.T) {
 
 	require.Equal(t, http.StatusUnauthorized, rec.Code)
 	require.False(t, svc.called)
+}
+
+func TestClassifyScenarioProxyFailurePreservesTargetDetail(t *testing.T) {
+	body := []byte(`{"code":"unimplemented","message":"host unit accounting requires Linux cgroup v2"}`)
+	failure := classifyScenarioProxyFailure(
+		errors.New("target scenario: scenario API returned HTTP 501"),
+		"system-monitor", "/vrooli.system_monitor.v1.capacity.CapacityService/GetCapacityConsumers", body,
+	)
+	require.Equal(t, connect.CodeUnimplemented, failure.code)
+	require.Equal(t, "target_unsupported", failure.classification)
+	require.Contains(t, failure.message, "host unit accounting requires Linux cgroup v2")
+	require.Equal(t, "host unit accounting requires Linux cgroup v2", failure.targetDetail)
+
+	rec := httptest.NewRecorder()
+	writeScenarioProxyFailure(rec, httptest.NewRequest(http.MethodPost, "/", nil), failure)
+	require.Contains(t, rec.Body.String(), "host unit accounting requires Linux cgroup v2")
+
+	nested := classifyScenarioProxyFailure(
+		errors.New("target scenario: scenario API returned HTTP 400"),
+		"system-monitor", "/vrooli.system_monitor.v1.settings.SettingsService/UpdateSettings",
+		[]byte(`{"error":{"code":"validation","message":"retention_days must be positive"}}`),
+	)
+	require.Equal(t, "contract_mismatch", nested.classification)
+	require.Contains(t, nested.message, "retention_days must be positive")
+}
+
+func TestTargetErrorDetailIsBoundedAndIgnoresBoilerplate(t *testing.T) {
+	require.Empty(t, targetErrorDetail([]byte(`{"message":"404 page not found"}`)))
+	require.Empty(t, targetErrorDetail([]byte(`not json`)))
+	require.Empty(t, targetErrorDetail())
+	long := targetErrorDetail([]byte(`{"message":"line one\nline two ` + strings.Repeat("x", 400) + `"}`))
+	require.Contains(t, long, "line one line two")
+	require.NotContains(t, long, "\n")
+	require.LessOrEqual(t, len([]rune(long)), 241)
 }

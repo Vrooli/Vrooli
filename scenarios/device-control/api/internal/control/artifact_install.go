@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"device-control/internal/androidartifact"
-	"device-control/internal/execution"
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidartifact"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/execution"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func (s *Service) installVerifiedAndroidArtifact(ctx context.Context, deviceID string, lease Session, adapter strategy.Strategy, step Step) (*execution.ArtifactInstallProof, error) {

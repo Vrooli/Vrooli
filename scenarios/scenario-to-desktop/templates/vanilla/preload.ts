@@ -8,54 +8,68 @@ contextBridge.exposeInMainWorld("__VROOLI_DISTRIBUTION__", "{{DISTRIBUTION_CHANN
 // performance.mark("app-interactive"); otherwise the bounded fallback waits
 // for FCP, a successful same-origin API response, and 500 ms without a long task.
 (() => {
-    let fcpAt: number | undefined;
+    let painted = false;
     let apiCompleted = false;
-    let lastLongTaskAt = 0;
-    let fallbackSent = false;
-    const send = (name: "first_contentful_paint" | "app_interactive", source = "declared_mark", rendererTime?: number) => {
-        ipcRenderer.send("packaged-launch-mark", { name, observed_at: new Date(performance.timeOrigin + (rendererTime ?? performance.now())).toISOString(), source });
-    };
-    const maybeFallback = () => {
-        if (fallbackSent || fcpAt === undefined || !apiCompleted) return;
-        const observedLongTaskAt = lastLongTaskAt;
-        setTimeout(() => {
-            if (fallbackSent || lastLongTaskAt !== observedLongTaskAt) return;
-            fallbackSent = true;
-            send("app_interactive", "fallback");
-        }, 500);
-    };
-    try {
-        new PerformanceObserver((list) => {
-            for (const entry of list.getEntries()) {
-                if (entry.name === "first-contentful-paint" && fcpAt === undefined) {
-                    fcpAt = entry.startTime;
-                    send("first_contentful_paint", "renderer_paint", entry.startTime);
-                    maybeFallback();
-                }
-            }
-        }).observe({ type: "paint", buffered: true });
-    } catch { /* paint observation is unavailable in this renderer */ }
-    try {
-        new PerformanceObserver((list) => {
-            if (list.getEntries().some((entry) => entry.name === "app-interactive") && !fallbackSent) {
-                fallbackSent = true;
-                const mark = list.getEntries().find((entry) => entry.name === "app-interactive");
-                send("app_interactive", "declared_mark", mark?.startTime);
-            }
-        }).observe({ type: "mark", buffered: true });
-    } catch { /* mark observation is unavailable in this renderer */ }
-    try {
-        new PerformanceObserver(() => { lastLongTaskAt = performance.now(); }).observe({ type: "longtask", buffered: true });
-    } catch { /* long-task observation is unavailable in this renderer */ }
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = async (...args) => {
-        const response = await originalFetch(...args);
+    let interactive = false;
+    let timer: number | undefined;
+    const observers = new Map<string, PerformanceObserver>();
+    const observe = (type: string, onEntries: (entries: PerformanceEntry[]) => void) => {
         try {
-            const requestURL = new URL(args[0] instanceof Request ? args[0].url : String(args[0]), location.href);
-            if (requestURL.origin === location.origin && response.ok) { apiCompleted = true; maybeFallback(); }
-        } catch { /* opaque or non-URL request: not an API readiness signal */ }
-        return response;
+            const observer = new PerformanceObserver(list => onEntries(list.getEntries()));
+            observer.observe({ type, buffered: true });
+            observers.set(type, observer);
+        } catch { /* This Chromium build does not expose that timing signal. */ }
     };
+    const send = (name: "first_contentful_paint" | "app_interactive", source: string, rendererTime = performance.now()) => {
+        ipcRenderer.send("packaged-launch-mark", {
+            name, observed_at: new Date(performance.timeOrigin + rendererTime).toISOString(), source,
+        });
+    };
+    const ready = (source: "fallback" | "declared_mark", time?: number) => {
+        if (interactive) return;
+        interactive = true;
+        window.clearTimeout(timer);
+        for (const type of ["longtask", "resource", "mark"]) observers.get(type)?.disconnect();
+        send("app_interactive", source, time);
+    };
+    const waitForIdle = () => {
+        if (interactive || !painted || !apiCompleted) return;
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => ready("fallback"), 500);
+    };
+    observe("paint", entries => {
+        const paint = entries.find(entry => entry.name === "first-contentful-paint");
+        if (!paint || painted) return;
+        painted = true;
+        observers.get("paint")?.disconnect();
+        send("first_contentful_paint", "renderer_paint", paint.startTime);
+        waitForIdle();
+    });
+    observe("mark", entries => {
+        const mark = entries.find(entry => entry.name === "app-interactive");
+        if (mark) ready("declared_mark", mark.startTime);
+    });
+    observe("longtask", waitForIdle);
+    // With context isolation, replacing fetch in preload cannot observe page
+    // requests. Resource timing exposes response status without reading bodies
+    // or sending a URL to the main process.
+    observe("resource", entries => {
+        if (interactive || apiCompleted) return;
+        for (const entry of entries) {
+            const request = entry as PerformanceResourceTiming;
+            if (!["fetch", "xmlhttprequest"].includes(request.initiatorType)) continue;
+            if (!(request.responseStatus >= 200 && request.responseStatus < 300)) continue;
+            try {
+                const url = new URL(request.name);
+                if (url.origin !== location.origin || url.protocol !== location.protocol) continue;
+                if (!/\/api(?:\/|$)|\/[a-z0-9_]+(?:\.[a-z0-9_]+)+\/[a-z0-9_]+$/i.test(url.pathname)) continue;
+                apiCompleted = true;
+                observers.get("resource")?.disconnect();
+                waitForIdle();
+                return;
+            } catch { /* Ignore opaque or malformed entries. */ }
+        }
+    });
 })();
 
 // ===== DESKTOP API BRIDGE - GENERATED BY SCENARIO-TO-DESKTOP =====

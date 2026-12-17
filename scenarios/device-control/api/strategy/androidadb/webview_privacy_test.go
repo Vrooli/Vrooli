@@ -33,7 +33,7 @@ func TestAttachWebViewRedactsInjectedRendererTargetURL(t *testing.T) {
 	adapter.rendererTarget = func(context.Context, string) (string, string, error) {
 		return "page-1", "https://example.test/private?account=secret#photo", nil
 	}
-	endpoint, err := adapter.AttachWebView(context.Background(), "com.example.safe")
+	endpoint, err := exerciseWebViewForward(t, adapter, "com.example.safe")
 	require.NoError(t, err)
 	require.Equal(t, "https://example.test", endpoint.RendererURL)
 }
@@ -66,4 +66,24 @@ func TestDiscoverWebViewRendererBoundsSyntheticTargetCount(t *testing.T) {
 	_, _, err := discoverWebViewRenderer(context.Background(), server.URL)
 	require.ErrorContains(t, err, "exceeds 128 targets")
 	require.NotContains(t, err.Error(), "example.test")
+}
+
+func TestDiscoverWebViewRendererRejectsMultiplePagesOrRedirect(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/json/list", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/other", http.StatusFound) })
+	mux.HandleFunc("/other", func(w http.ResponseWriter, r *http.Request) {
+		t.Error("followed a redirect away from the device-owned listing")
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	_, _, err := discoverWebViewRenderer(t.Context(), server.URL)
+	require.Error(t, err)
+	pages := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`[{"id":"one","type":"page","url":"https://example.test"},{"id":"two","type":"page","url":"https://example.test"}]`))
+	}))
+	defer pages.Close()
+	_, _, err = discoverWebViewRenderer(t.Context(), pages.URL)
+	require.ErrorContains(t, err, "one page")
+	_, err = webViewSocketForPIDs([]byte("@webview_devtools_remote_2\n@webview_devtools_remote_3\n"), []string{"2", "3"})
+	require.Error(t, err)
 }

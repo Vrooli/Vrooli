@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	internalflows "device-control/internal/flows"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
 )
 
 const semanticCalibrationDirectoryEnv = "DEVICE_CONTROL_SEMANTIC_CALIBRATION_DIR"

@@ -14,6 +14,7 @@ import (
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/health"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/provenance"
 	"github.com/vrooli/api-core/server"
@@ -82,6 +83,7 @@ func main() {
 	mux.Handle("/api/v1/internal/mail/send", gmailSendHandler(sendBroker))
 	mux.Handle("/api/v1/internal/mail/modify", gmailModifyHandler(modifyBroker))
 	mux.Handle("/api/v1/internal/mail-binding/resolve", mailBindingResolutionHandler(hub))
+	mux.HandleFunc("/api/v1/internal/device-control/browserbase", hub.resolveBrowserGrant)
 	mux.Handle("/api/v1/internal/provider-account/resolve", providerAccountResolutionHandler(hub))
 	rootMux := http.NewServeMux()
 	routing := devrouting.NewService(db, fileRoots)
@@ -97,9 +99,10 @@ func main() {
 	}
 	slog.Info("integration-hub listening", "port", port)
 	if err := server.Run(server.Config{
-		Port:        port,
-		Handler:     handler,
-		ReadTimeout: 30 * time.Second,
+		Port:             port,
+		LocalOwnerSocket: localhttp.ScenarioNamespace("integration-hub"),
+		Handler:          handler,
+		ReadTimeout:      30 * time.Second,
 		Cleanup: func(context.Context) error {
 			if db != nil {
 				return db.Close()

@@ -7,47 +7,56 @@ import (
 	"flag"
 	"fmt"
 	"log"
-	"net"
 	"net/http"
 	"os"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
-	"device-control/internal/androidartifact"
-	"device-control/internal/capabilities"
-	internalclock "device-control/internal/clock"
-	"device-control/internal/environment"
-	internalflows "device-control/internal/flows"
-	"device-control/internal/modules"
-	"device-control/internal/server"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidartifact"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/capabilities"
+	internalclock "github.com/vrooli/vrooli/scenarios/device-control/api/internal/clock"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/environment"
+	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/modules"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/server"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/surfaces"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/verification"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/workbench"
 
 	"github.com/gorilla/handlers"
 	"github.com/vrooli/api-core/apihttp"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/filerouting"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
 	"github.com/vrooli/api-core/workspaceipc"
+	"github.com/vrooli/vrooli/internal/buildinfo"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser"
+	browserdb "github.com/vrooli/vrooli/scenarios/device-control/api/browser/database"
 	_ "modernc.org/sqlite"
 
-	capsH "device-control/handlers/capabilities"
-	controlH "device-control/handlers/control"
-	desktopH "device-control/handlers/desktop"
-	deviceworkspaceH "device-control/handlers/deviceworkspace"
-	flowsH "device-control/handlers/flows"
-	healthH "device-control/handlers/health"
-	lifecycleH "device-control/handlers/lifecycle"
-	"device-control/internal/control"
-	"device-control/internal/desktophelper"
-	"device-control/internal/desktopwebrtc"
-	"device-control/internal/devicehistory"
-	nativemacos "device-control/internal/native/macos"
-	strategyregistry "device-control/strategy/registry"
+	capsH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/capabilities"
+	controlH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/control"
+	desktopH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/desktop"
+	deviceworkspaceH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/deviceworkspace"
+	flowsH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/flows"
+	healthH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/health"
+	lifecycleH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/lifecycle"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopwebrtc"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/devicehistory"
+	nativemacos "github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/macos"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/operator"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 // scenarioStorageRoots resolves all filesystem storage classes once at
@@ -69,10 +78,15 @@ func scenarioStorageRoots() (storage.Paths, error) {
 }
 
 func main() {
-	// This must precede environment/config work so a stale-source rebuild can
-	// re-exec the binary before any startup behavior runs.
 	if preflight.Run(preflight.Config{ScenarioName: "device-control"}) {
 		return
+	}
+	// All local installations must serialize WebView ownership in the
+	// same host namespace, even when there is no source checkout.
+	if os.Getenv("VROOLI_DESKTOP_MODE") == "true" || os.Getenv("VROOLI_RUNTIME_RELEASE_ID") != "" || buildinfo.RuntimeHomeSnapshotBase64 != "" {
+		if err := buildinfo.PinCompiledRuntimeHome(); err != nil {
+			log.Fatalf("resolve compiled runtime home: %v", err)
+		}
 	}
 	processEnv := desktophelper.WithRuntimeOwner(environment.OSReader{})
 	configPath := flag.String("config", "", "user-scoped companion configuration path")
@@ -83,8 +97,17 @@ func main() {
 		}
 	}
 
+	registry, err := capabilities.NewRegistry()
+	if err != nil {
+		log.Fatalf("resolve device capabilities: %v", err)
+	}
+
+	dsn, err := storage.SQLiteDSN(storage.SQLiteConfig{Scenario: "device-control", Tuning: storage.SQLiteTuning{TimeFormat: "sqlite", PageSizeBytes: 4096, MMapSizeBytes: 268435456}})
+	if err != nil {
+		log.Fatalf("resolve device storage: %v", err)
+	}
 	db, err := database.Open(context.Background(), database.Config{
-		Driver:       database.DriverSQLite,
+		Driver: database.DriverSQLite, DSN: dsn,
 		Scenario:     "device-control",
 		MaxOpenConns: 1,
 		MaxIdleConns: 1,
@@ -93,11 +116,23 @@ func main() {
 		log.Fatalf("Database connection failed: %v", err)
 	}
 
-	if err := database.EnsureSchemas(context.Background(), db.Primary(), modules.AllSchemas()...); err != nil {
+	initialize := func(ctx context.Context, pool *sql.DB) error {
+		if err := database.EnsureSchemas(ctx, pool, modules.AllSchemas()...); err != nil {
+			return err
+		}
+		if err := browserdb.Initialize(pool); err != nil {
+			return err
+		}
+		return database.EnsureSchemas(ctx, pool, database.SchemaProviderFunc(workbench.BrowserRetentionSchema))
+	}
+	if err := initialize(context.Background(), db.Primary()); err != nil {
 		log.Fatalf("schema initialization failed: %v", err)
 	}
 	db.SetTestPoolInitializer(func(ctx context.Context, pool *sql.DB) error {
-		return database.EnsureSchemas(ctx, pool, database.SchemaProviderFunc(devicehistory.Schema))
+		if err := initialize(ctx, pool); err != nil {
+			return err
+		}
+		return control.PrepareDatabase(ctx, pool)
 	})
 	primaryFileRoots, err := scenarioStorageRoots()
 	if err != nil {
@@ -153,7 +188,6 @@ func main() {
 		Inspector:        androidartifact.AAPTInspector{ADBPath: "adb"},
 		SigningInspector: androidartifact.AndroidSDKSigningInspector{ADBPath: "adb"},
 	})
-	controlService.SetEvidenceDir(environment.Value(processEnv, "DEVICE_CONTROL_EVIDENCE_DIR"))
 	observationPolicy, err := internalflows.NewAgentObservationPolicyFromFile(environment.Value(processEnv, "DEVICE_CONTROL_AGENT_OBSERVATION_POLICY_FILE"))
 	if err != nil {
 		log.Fatalf("agent observation policy initialization failed: %v", err)
@@ -166,20 +200,21 @@ func main() {
 		log.Fatalf("semantic decision policy initialization failed: %v", err)
 	}
 	controlService.SetSemanticOptionController(semanticOptionController)
-	desktopOwnerBootstrap := environment.Value(processEnv, "DEVICE_CONTROL_DESKTOP_OWNER_CONFIG")
 	startup := lifecycleProvider.StartupAdmission()
-	desktopCtx, stopDesktop := context.WithCancel(context.Background())
-	desktopDone := make(chan struct{})
-	var desktopOwnerErr error // Read only after desktopDone closes.
-	if desktopOwnerBootstrap != "" {
-		go func() {
-			defer close(desktopDone)
-			desktopOwnerErr = controlService.RunDesktopOwner(desktopCtx, desktopOwnerBootstrap, startup, func(err error) { log.Printf("desktop admission owner unavailable: %v", err) })
-		}()
-	} else {
-		close(desktopDone)
+	if (os.Getenv(desktophelper.OwnerEnv) != "" || os.Getenv(desktophelper.HelperEnv) != "") && environment.Value(processEnv, desktophelper.HelperEnv) == "" {
+		log.Print("desktop owner configuration unavailable or inconsistent, leaving the local desktop disabled")
 	}
-	defer stopDesktop()
+	login := &desktopRuntime{
+		helperPath: environment.Value(processEnv, desktophelper.HelperEnv), instance: environment.Value(processEnv, "VROOLI_RUNTIME_INSTANCE_ID"), admission: startup,
+		run: func(ctx context.Context, path string) error {
+			return controlService.RunDesktopOwner(ctx, path, startup, func(err error) { log.Printf("desktop admission owner unavailable: %v", err) })
+		}}
+	if path := environment.Value(processEnv, desktophelper.OwnerEnv); path != "" {
+		if err := login.activate(path); err != nil {
+			log.Fatalf("desktop owner initialization: %v", err)
+		}
+	}
+	defer login.stop()
 
 	desktopProvider := desktopwebrtc.Provider(desktopwebrtc.UnavailableProvider{})
 	if runtime.GOOS == "darwin" {
@@ -195,49 +230,26 @@ func main() {
 		desktopWork, desktopBlockers, desktopComplete := desktopManager.LifecycleInventory(ctx)
 		work := append(controlWork, desktopWork...)
 		blockers := append(controlBlockers, desktopBlockers...)
-		select {
-		case <-desktopDone:
-			if desktopOwnerErr != nil {
-				blockers = append(blockers, &commonv1.LifecycleBlocker{Code: "desktop_owner_cleanup_uncertain", Message: "API desktop owner cleanup did not finish successfully", Disposition: commonv1.LifecycleBlockerDisposition_LIFECYCLE_BLOCKER_DISPOSITION_UNKNOWN, Observed: true})
-			}
-		default:
-			select {
-			case <-startup:
-				blockers = append(blockers, &commonv1.LifecycleBlocker{Code: "desktop_owner_active", Message: "API desktop owner has not joined its accepted RPC handlers", Disposition: commonv1.LifecycleBlockerDisposition_LIFECYCLE_BLOCKER_DISPOSITION_BLOCKING, Observed: true})
-			default:
-			}
+		if blocker := login.ownerBlocker(); blocker != nil {
+			blockers = append(blockers, blocker)
 		}
 		return work, blockers, controlComplete && desktopComplete
 	})
-	lifecycleProvider.SetComponentMaintenance(func(ctx context.Context, exits map[string]string) ([]*commonv1.LifecycleManagedComponent, []*commonv1.LifecycleWorkItem, []*commonv1.LifecycleBlocker, bool) {
-		select {
-		case <-startup:
-		default:
-			if desktopOwnerBootstrap != "" && len(exits) == 0 {
-				if component := idleReplacementHelper(ctx, desktopOwnerBootstrap); component != nil {
-					return []*commonv1.LifecycleManagedComponent{component}, []*commonv1.LifecycleWorkItem{{Id: "owner/desktop-helper-startup", Kind: "desktop-helper-startup", Status: "idle"}}, nil, true
-				}
-			}
-		}
-		return desktopHelperManagedInventory(ctx, desktopOwnerBootstrap, exits)
-	}, func(ctx context.Context) error {
-		if err := controlService.QuiesceObservers(ctx); err != nil {
-			return err
-		}
-		stopDesktop()
-		select {
-		case <-desktopDone:
-			return desktopOwnerErr
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	})
-
-	historyCtx, stopHistory := context.WithCancel(context.Background())
-	defer stopHistory()
-	historyDone := make(chan struct{})
-	go func() {
-		defer close(historyDone)
+	presence, err := control.ParsePresence(environment.Value(processEnv, "DEVICE_CONTROL_KEEP_CONNECTED"))
+	if err != nil {
+		log.Fatalf("device presence configuration failed: %v", err)
+	}
+	relock, err := control.ParseRelock(environment.Value(processEnv, "DEVICE_CONTROL_RELOCK_ON_LEAVE"))
+	if err != nil {
+		log.Fatalf("device relock configuration failed: %v", err)
+	}
+	background, stopBackground := context.WithCancel(context.Background())
+	defer stopBackground()
+	backgroundDone := afterAdmission(background, startup, func(ctx context.Context) {
+		controlService.KeepConnected(ctx, presence)
+	}, func(ctx context.Context) {
+		controlService.RestoreLocks(ctx, relock)
+	}, func(historyCtx context.Context) {
 		store := devicehistory.New(db)
 		ticker := time.NewTicker(time.Hour)
 		defer ticker.Stop()
@@ -246,6 +258,9 @@ func main() {
 			if err := store.Prune(pruneCtx, time.Now()); err != nil && historyCtx.Err() == nil {
 				log.Print("device control could not expire Android workspace checkpoints")
 			}
+			if err := verification.Prune(pruneCtx, db.Primary(), time.Now()); err != nil && historyCtx.Err() == nil {
+				log.Printf("verification evidence cleanup failed: %v", err)
+			}
 			cancel()
 			select {
 			case <-historyCtx.Done():
@@ -253,62 +268,99 @@ func main() {
 			case <-ticker.C:
 			}
 		}
-	}()
+	})
+	// Stopping these workers commits this generation to replacement. An
+	// ordinary admission pause leaves them running. A replacement inherits
+	// the fence and waits for the exact resume receipt before probing.
+	stopObservers := func(ctx context.Context) error {
+		stopBackground()
+		if err := controlService.QuiesceObservers(ctx); err != nil {
+			return err
+		}
+		select {
+		case <-backgroundDone:
+			return login.wait(ctx)
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	lifecycleProvider.SetComponentMaintenance(login.components, stopObservers)
 
 	resolveAgentManager := func(ctx context.Context) (string, error) {
 		return discovery.ResolveScenarioURLDefault(ctx, "agent-manager")
 	}
 	agentAuthority := deviceworkspaceH.AgentManagerAuthority(resolveAgentManager)
-	authorizeAgentRun := func(ctx context.Context, identity, targetID string) (func(context.Context) error, control.Session, error) {
-		binding, session, err := controlService.DeviceTargetAgentSession(ctx, targetID)
-		if err != nil || binding.TargetID != targetID {
-			return nil, control.Session{}, deviceworkspaceH.ErrAgentRunRefused
-		}
-		if err := agentAuthority.VerifyDeviceTargetGrant(ctx, identity, binding); err != nil {
-			return nil, control.Session{}, err
-		}
-		return func(effectCtx context.Context) error {
-			current, _, err := controlService.DeviceTargetAgentSession(effectCtx, targetID)
-			if err != nil || current != binding {
-				return deviceworkspaceH.ErrAgentRunRefused
-			}
-			return agentAuthority.VerifyDeviceTargetGrant(effectCtx, identity, binding)
-		}, session, nil
+	defer agentAuthority.Close()
+	runAuthority := deviceworkspaceH.RunAuthorizer{
+		Current: controlService.DeviceTargetAgentSession,
+		Verify:  agentAuthority.VerifyDeviceTargetGrant,
 	}
-	agentStatus := deviceworkspaceH.AgentManagerStatusAuthority()
-	workspace := deviceworkspaceH.ModuleWithRunStatus(controlService, deviceworkspaceH.GatewayRole.NewVerifier(), agentStatus.DeviceTargetGrantActive)
+	viewers := deviceworkspaceH.NewViewers(controlService)
+	nativeTargets := surfaces.NativeTargets{Primary: controlService, Viewers: viewers, Guests: agentAuthority.Guests()}
+	nativeTargets.DesktopSetup = desktophelper.NewLocalEnrollment(environment.OSReader{}, hostNodeID, login.activate)
+	workspace := deviceworkspaceH.ModuleWithRunStatus(controlService, deviceworkspaceH.GatewayRole.NewVerifier(), agentAuthority.DeviceTargetGrantActive, viewers)
 	localWorkspace := handlers.RecoveryHandler()(lifecycleProvider.Middleware(deviceworkspaceH.LocalGatewayHandler(workspace)))
-	stopWorkspace, err := workspaceipc.Serve(context.Background(), "device-control", "web-console", localWorkspace)
+	rootMux := http.NewServeMux()
+	devrouting.RegisterWithFileRoots(rootMux, db, fileRoots)
+	creditAuthorization := gatewayCreditCallerAuthorization()
+	browsers, err := browser.Mount(rootMux, db, fileRoots, creditAuthorization)
+	if err != nil {
+		log.Fatalf("initialize browser control: %v", err)
+	}
+	if browsers.WebViews != nil {
+		browsers.WebViews.SetOwner(controlService.ClaimWebView)
+		controlService.SetWebViewEngine(browsers.WebViews)
+		agentAuthority.Guests().WebViews = browsers.WebViews
+	}
+	// Only the local Web Console peer can connect to this listener.
+	private := http.NewServeMux()
+	desktop := desktopH.Module(desktopManager)
+	private.Handle(desktopH.ServicePrefix, handlers.RecoveryHandler()(lifecycleProvider.Middleware(desktopH.WorkspaceHandler(desktop))))
+	private.Handle("/api/v1/browser/targets", lifecycleProvider.Middleware(browsers.Workspace))
+	private.Handle("/api/v1/browser/targets/", lifecycleProvider.Middleware(browsers.Workspace))
+	private.Handle("/", localWorkspace)
+	stopWorkspace, err := workspaceipc.Serve(context.Background(), "device-control", "web-console", private)
 	if err != nil {
 		log.Printf("Local Android workspace transport unavailable: %v", err)
+	}
+	authentication, err := authn.WithDesktopSessionFromEnvironment(os.Getenv)
+	if err != nil {
+		log.Fatalf("configure request authentication: %v", err)
 	}
 	srv := server.New(
 		server.Deps{Clock: internalclock.System(), Logger: log.Default(), Admission: lifecycleProvider},
 		healthH.Module(db, "device-control-api", "1.0.0"),
 		lifecycleH.Module(lifecycleProvider),
-		capsH.Module(capabilities.NewRegistry()),
-		controlH.ModuleWithAgentAuthority(controlService, gatewayCreditCallerAuthorization(), authorizeAgentRun),
+		capsH.Module(registry),
+		operator.Native(controlH.ModuleWithAgentAuthority(controlService, creditAuthorization, runAuthority.Bind)),
 		workspace,
 		deviceworkspaceH.AgentModule(controlService, agentAuthority),
-		desktopH.Module(desktopManager),
-		flowsH.Module(internalflows.NewResolverWithAnchors(gateway, controlService.Anchors())),
+		operator.Private(desktop),
+		surfaces.Module(nativeTargets, browsers.Targets, db, agentAuthority.DeviceTargetGrantActive),
+		workbench.Module(db, nativeTargets, browsers.StudioPrograms, authentication),
+		verification.Module(db),
+		operator.Native(flowsH.Module(internalflows.NewResolverWithAnchors(gateway, controlService.Anchors()))),
 	)
 
 	// Top-level mux that mounts the API handler plus, when in development
 	// mode, the dev-only RoutingService used by test-genie to install a
 	// runtime test DB pool without restarting this scenario.
-	rootMux := http.NewServeMux()
-	devrouting.RegisterWithFileRoots(rootMux, db, fileRoots)
 
 	rootMux.Handle("/", srv.Handler())
 
 	// apihttp.TestModeMiddleware reads X-Vrooli-Test-Mode: 1 and marks the
 	// request context so *database.RoutedDB routes the call to the
 	// installed test pool. Self-disables in production mode.
-	handler := lifecycleProvider.Middleware(apihttp.TestModeMiddleware(rootMux))
+	// The interface works by itself: opening Device Control on this machine
+	// needs no sign-in and no terminal launcher. See operator.Open.
+	handler := lifecycleProvider.Middleware(apihttp.TestModeMiddleware(operator.Open(rootMux)))
 
 	if err := apiserver.Run(apiserver.Config{
-		Handler: handler,
+		Authentication:   &authentication,
+		Handler:          handler,
+		BindAddress:      "127.0.0.1",
+		LocalOwnerSocket: localhttp.ScenarioNamespace("device-control"),
+		CleanupTimeout:   30 * time.Second,
 		// Device Control has a domain provider that also accounts for Android,
 		// Cast and desktop helper generations; its own middleware closes ingress.
 		LifecycleConfiguredExternally: true,
@@ -321,9 +373,10 @@ func main() {
 			if stopWorkspace != nil {
 				stopWorkspace()
 			}
-			stopDesktop()
-			stopHistory()
-			if err := controlService.QuiesceObservers(ctx); err != nil {
+			login.stop()
+			stopBackground()
+			browserErr := browsers.Close(ctx)
+			if err := stopObservers(ctx); err != nil {
 				return err
 			}
 			if err := controlService.CloseSemanticChannels(ctx); err != nil {
@@ -332,12 +385,8 @@ func main() {
 			if err := controlService.QuiesceDeviceTargetHistory(ctx); err != nil {
 				return err
 			}
-			for _, done := range []chan struct{}{desktopDone, historyDone} {
-				select {
-				case <-done:
-				case <-ctx.Done():
-					return ctx.Err()
-				}
+			if browserErr != nil {
+				return browserErr
 			}
 			return db.Close()
 		},
@@ -346,84 +395,27 @@ func main() {
 	}
 }
 
-func desktopHelperManagedInventory(ctx context.Context, ownerBootstrapPath string, exits map[string]string) ([]*commonv1.LifecycleManagedComponent, []*commonv1.LifecycleWorkItem, []*commonv1.LifecycleBlocker, bool) {
-	work, blockers, complete := desktopHelperLifecycleInventory(ctx, ownerBootstrapPath)
-	if ownerBootstrapPath == "" {
-		return nil, work, blockers, complete
-	}
-	owner, err := desktophelper.LoadOwnerBootstrap(ownerBootstrapPath)
-	if err != nil {
-		return nil, work, blockers, false
-	}
-	receipt, err := desktophelper.ReadLifecycleReceipt(ctx, owner.HelperConfigPath)
-	if err != nil || receipt.ComponentGeneration == "" {
-		return nil, work, blockers, false
-	}
-	components := []*commonv1.LifecycleManagedComponent{{Name: "desktop-helper", Generation: receipt.ComponentGeneration}}
-	// A valid current registration enumerates the component without claiming
-	// present liveness. Unknown exit remains a blocker until its owner waits.
-	if exits["desktop-helper"] != receipt.ComponentGeneration {
-		return components, work, blockers, true
-	}
-	for _, item := range work {
-		if item.GetKind() == "desktop-helper-process-exit" {
-			item.Status = "completed"
+// A replacement may start behind a durable admission fence. Do not contact
+// devices or expire history until this generation is admitted.
+func afterAdmission(ctx context.Context, ready <-chan struct{}, jobs ...func(context.Context)) <-chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		select {
+		case <-ctx.Done():
+			return
+		case <-ready:
 		}
-	}
-	kept := blockers[:0]
-	for _, blocker := range blockers {
-		if blocker.GetCode() != "desktop_helper_process_exit_unobserved" && blocker.GetCode() != "desktop_helper_liveness_unconfirmed" {
-			kept = append(kept, blocker)
+		if ctx.Err() != nil {
+			return
 		}
-	}
-	// Exit is independent of controller cleanup. Missing success remains a
-	// blocker even after the process owner has proved process termination.
-	if receipt.Status != "controller-cleanup-completed" && len(kept) == 0 {
-		kept = append(kept, &commonv1.LifecycleBlocker{Code: "desktop_helper_cleanup_uncertain", Message: "exited helper has no successful controller cleanup receipt", Disposition: commonv1.LifecycleBlockerDisposition_LIFECYCLE_BLOCKER_DISPOSITION_UNKNOWN, Observed: true})
-	}
-	return components, work, kept, true
-}
-
-func desktopHelperLifecycleInventory(ctx context.Context, ownerBootstrapPath string) ([]*commonv1.LifecycleWorkItem, []*commonv1.LifecycleBlocker, bool) {
-	if ownerBootstrapPath == "" {
-		return nil, nil, true
-	}
-	unknown := func(message string) ([]*commonv1.LifecycleWorkItem, []*commonv1.LifecycleBlocker, bool) {
-		return []*commonv1.LifecycleWorkItem{{Id: "owner/desktop-helper-shutdown", Kind: "desktop-helper-shutdown", Status: "unknown"}, {Id: "owner/desktop-helper-process-exit", Kind: "desktop-helper-process-exit", Status: "unknown"}}, []*commonv1.LifecycleBlocker{{Code: "desktop_helper_receipt_unavailable", Message: message, Disposition: commonv1.LifecycleBlockerDisposition_LIFECYCLE_BLOCKER_DISPOSITION_UNKNOWN, Observed: true}}, false
-	}
-	owner, err := desktophelper.LoadOwnerBootstrap(ownerBootstrapPath)
-	if err != nil {
-		return unknown("desktop helper owner bootstrap could not be read for lifecycle inventory")
-	}
-	receipt, err := desktophelper.ReadLifecycleReceipt(ctx, owner.HelperConfigPath)
-	if err != nil {
-		return unknown("desktop helper shutdown receipt is missing or invalid")
-	}
-	workStatus := string(receipt.Status)
-	blockers := []*commonv1.LifecycleBlocker{}
-	// A recognized receipt completes owner-work enumeration even when it leaves
-	// shutdown, liveness, cleanup, or process exit unresolved. Those conditions
-	// remain explicit blockers; the control plane needs the complete component
-	// list before it can quiesce and stop the exact generation safely.
-	complete := true
-	switch receipt.Status {
-	case "controller-cleanup-completed":
-		workStatus = "completed"
-	case "running":
-		workStatus = "unknown"
-		blockers = append(blockers, &commonv1.LifecycleBlocker{Code: "desktop_helper_liveness_unconfirmed", Message: "last helper receipt reports running, but current process liveness is unconfirmed", Disposition: commonv1.LifecycleBlockerDisposition_LIFECYCLE_BLOCKER_DISPOSITION_UNKNOWN, Observed: true})
-	case "stopping":
-		blockers = append(blockers, &commonv1.LifecycleBlocker{Code: "desktop_helper_shutdown_pending", Message: fmt.Sprintf("desktop helper shutdown is pending with %d accepted RPC handler(s); receipt code %s", receipt.ActiveRequests, receipt.ErrorCode), Disposition: commonv1.LifecycleBlockerDisposition_LIFECYCLE_BLOCKER_DISPOSITION_BLOCKING, Observed: true})
-	case "uncertain":
-		blockers = append(blockers, &commonv1.LifecycleBlocker{Code: "desktop_helper_cleanup_uncertain", Message: "desktop helper cleanup did not produce a successful terminal receipt", Disposition: commonv1.LifecycleBlockerDisposition_LIFECYCLE_BLOCKER_DISPOSITION_UNKNOWN, Observed: true})
-	default:
-		return unknown("desktop helper shutdown receipt has an unsupported state")
-	}
-	// The helper receipt is written before RunBound's deferred native/SQLite
-	// teardown. Only the external process owner can confirm process exit.
-	work := []*commonv1.LifecycleWorkItem{{Id: "owner/desktop-helper-shutdown", Kind: "desktop-helper-shutdown", Status: workStatus}, {Id: "owner/desktop-helper-process-exit", Kind: "desktop-helper-process-exit", Status: "unknown"}}
-	blockers = append(blockers, &commonv1.LifecycleBlocker{Code: "desktop_helper_process_exit_unobserved", Message: "desktop helper cleanup receipt does not establish helper process exit", Disposition: commonv1.LifecycleBlockerDisposition_LIFECYCLE_BLOCKER_DISPOSITION_UNKNOWN, Observed: true})
-	return work, blockers, complete
+		var running sync.WaitGroup
+		for _, job := range jobs {
+			running.Go(func() { job(ctx) })
+		}
+		running.Wait()
+	}()
+	return done
 }
 
 func validateCompanionConfig(path string) error {
@@ -441,28 +433,4 @@ func validateCompanionConfig(path string) error {
 		return fmt.Errorf("display_id exceeds 256 bytes")
 	}
 	return nil
-}
-
-// idleReplacementHelper is only used before initial admission. A matching
-// live helper is waiting for the new owner, not a shutdown receipt from the
-// previous generation. Unknown, busy or unreconciled state stays blocking.
-func idleReplacementHelper(ctx context.Context, path string) *commonv1.LifecycleManagedComponent {
-	cfg, err := desktophelper.LoadOwnerBootstrap(path)
-	if err != nil {
-		return nil
-	}
-	receipt, err := desktophelper.ReadLifecycleReceipt(ctx, cfg.HelperConfigPath)
-	if err != nil || receipt.ComponentGeneration == "" || receipt.Status != "running" || receipt.ActiveRequests != 0 || receipt.ErrorCode != "" {
-		return nil
-	}
-	reg, err := desktophelper.ReadRegistration(ctx, cfg.HelperConfigPath)
-	if err != nil || reg.HelperID != receipt.HelperID || reg.Epoch != receipt.Epoch || reg.ComponentGeneration != receipt.ComponentGeneration {
-		return nil
-	}
-	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", reg.SocketPath)
-	if err != nil {
-		return nil
-	}
-	conn.Close()
-	return &commonv1.LifecycleManagedComponent{Name: "desktop-helper", Generation: receipt.ComponentGeneration}
 }

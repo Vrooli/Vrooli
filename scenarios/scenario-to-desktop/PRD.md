@@ -33,7 +33,7 @@
 - [x] OT-P0-007 | Runtime auto-update | Both Linux evidence runs observed electron-updater detect version 1.0.1, download it, execute the replacement AppImage, and quit the prior 1.0.0 process. The signed evidence manifest records the two updater logs and display recordings.
 - [ ] OT-P0-008 | Deployment eligibility | The deployment stage resolves selected scenario/resource host requirements and resource artifacts through the canonical host-requirement policy, records verdicts, reasons, privilege, bundling, and provenance in the target plan, and renders them before packaging.
 - [ ] OT-P0-009 | Release trust boundary | Production accepts only a release-authority-signed manifest; the project-managed native-secure-store authority signs staged bytes, while development-local remains explicitly non-promotable.
-- [ ] OT-P0-010 | Isolated desktop-console evidence | The routed mutating BAS fixture creates a leased deterministic artifact and smoke report, persists only leased state, asserts the routed write count, and is retained in the signed evidence release.
+- [ ] OT-P0-010 | Isolated desktop-console evidence | The routed mutating browser fixture creates a leased deterministic artifact and smoke report, persists only leased state, asserts the routed write count, and is retained in the signed evidence release.
 
 - [ ] OT-P0-011 | Governed native extensions | When a scenario supplies a native extension, the desktop ramp shall validate its versioned contract, preserve vanilla generation, isolate remote content from host privileges, and package declared helpers through governed profiles.
 - [ ] OT-P0-012 | Verified portable native delivery | When a companion package is released for Windows, macOS, or a named Linux environment, the desktop ramp shall verify clean installation, update continuity, interrupted-update recovery, retention-aware uninstall, and the identity of the tested artifact.
@@ -85,7 +85,7 @@ X11, capture, and public API/CLI/UI adapters.
 
 ## 🤝 Dependencies & Launch Plan
 
-**Required resources**: None mandatory; optional dependencies include browser-automation-studio (UI testing), postgres (template/build history), and redis (build cache)
+**Required resources**: None mandatory; optional dependencies include device-control (UI testing), postgres (template/build history), and redis (build cache)
 
 **Scenario dependencies**:
 - deployment-manager for bundled builds and tier-2 automation

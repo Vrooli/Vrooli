@@ -192,6 +192,16 @@ checks `GET /user` and confirms GitHub recognizes the token. That check does
 not prove the token can access a particular repository or that its permissions
 are sufficient for a task.
 
+## Connect a hosted Browserbase project
+
+Use **Web Console → Settings → Integrations** to save a dedicated project key.
+Open its account and choose **Allow local Device Control**. Only the operator
+on this installation can select that shared key in private Studio. The
+[Browserbase setup guide](../../device-control/docs/guides/browserbase.md)
+covers the read-only project check, time limit and approval required before
+each paid launch. **Stop Device Control access** withdraws the grant and
+retains the key. Replacing the key requires a new grant.
+
 ## Use a saved key for one web search
 
 Choose the provider and use its exact scope when binding a saved key.

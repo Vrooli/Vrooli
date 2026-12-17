@@ -14,13 +14,15 @@ import (
 func TestStatusRendersCanonicalEndpointAndCandidateEvidence(t *testing.T) {
 	core := clitest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "/api/v1/readiness", r.URL.Path)
-		_, _ = io.WriteString(w, `{"status":"ready","endpoint":"http://192.168.1.173:18767","port":18767,"endpoint_source":"configured","reachability_mode":"lan","local_api":true,"last_candidate":{"host":"mac","state":"FAILED","category":"control_plane_unreachable","source_ip":"192.168.1.176"}}`)
+		_, _ = io.WriteString(w, `{"status":"ready","endpoint":"http://192.168.1.173:18767","port":18767,"endpoint_source":"configured","reachability_mode":"lan","local_api":true,"last_candidate":{"host":"mac","state":"FAILED","category":"control_plane_unreachable","source_ip":"192.168.1.176"},"pending_join":{"host":"win-laptop","endpoint":"192.168.1.177","state":"pending","source_ip":"192.168.1.177"}}`)
 	}))
 	var out bytes.Buffer
 	err := status(cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Core: core, Stdout: &out}))
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "http://192.168.1.173:18767")
 	require.Contains(t, out.String(), "candidate source: 192.168.1.176")
+	require.Contains(t, out.String(), "Pending machine join")
+	require.Contains(t, out.String(), "readiness firewall-allow --candidate-ip 192.168.1.177 --confirm true")
 }
 
 func TestConfigureSendsOnlyEndpointAndMode(t *testing.T) {

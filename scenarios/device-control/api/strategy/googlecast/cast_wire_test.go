@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"github.com/stretchr/testify/require"
 )
@@ -145,3 +145,10 @@ func TestCastObserveRefreshesHeartbeatOnPeerPong(t *testing.T) {
 		t.Fatal("server did not finish")
 	}
 }
+
+// The external control-path test runs a real, private TLS receiver. Share
+// only the Cast envelope codec with it.
+type Frame = castMessage
+
+var ReadFrame = readCast
+var WriteFrame = writeCast

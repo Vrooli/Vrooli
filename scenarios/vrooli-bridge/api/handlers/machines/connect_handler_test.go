@@ -178,8 +178,8 @@ func (f *fakeAttemptReader) ListAttemptsForMachine(_ context.Context, machineID 
 	return f.attempts, nil
 }
 
-func (f *fakeNodeRevoker) RevokeMachineNode(_ context.Context, nodeID string) error {
-	f.nodeID = nodeID
+func (f *fakeNodeRevoker) RevokeMachineNode(_ context.Context, target registry.Enrollment) error {
+	f.nodeID = target.NodeID
 	return nil
 }
 

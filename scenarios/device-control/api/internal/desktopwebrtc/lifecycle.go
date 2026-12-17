@@ -2,6 +2,7 @@ package desktopwebrtc
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
@@ -23,12 +24,20 @@ func (m *Manager) LifecycleInventory(ctx context.Context) ([]*commonv1.Lifecycle
 	}
 	defer m.mu.Unlock()
 
-	if len(m.sessions) == 0 {
+	if len(m.sessions) == 0 && len(m.sharing) == 0 && !m.sharingCleanup {
 		return []*commonv1.LifecycleWorkItem{{Id: "owner/desktop-webrtc", Kind: "desktop-webrtc", Status: "idle"}}, nil, true
 	}
 	work := make([]*commonv1.LifecycleWorkItem, 0, len(m.sessions))
 	blockers := make([]*commonv1.LifecycleBlocker, 0, len(m.sessions))
 	complete := true
+	if len(m.sharing) != 0 || m.sharingCleanup {
+		status, message := "pending", "desktop sharing request awaiting confirmation"
+		if m.sharingCleanup {
+			status, message = "stopping", "desktop sharing cleanup pending"
+		}
+		work = append(work, &commonv1.LifecycleWorkItem{Id: "desktop-webrtc/sharing", Kind: "desktop-webrtc", Status: status})
+		blockers = append(blockers, &commonv1.LifecycleBlocker{Code: "desktop_webrtc_sharing_pending", Message: message, Disposition: commonv1.LifecycleBlockerDisposition_LIFECYCLE_BLOCKER_DISPOSITION_BLOCKING, Observed: true})
+	}
 	for id, s := range m.sessions {
 		if s == nil || s.session == nil {
 			complete = false
@@ -99,6 +108,47 @@ func (m *Manager) Maintain(ctx context.Context) {
 			for _, id := range pending {
 				m.Revoke(id)
 			}
+		}
+	}
+}
+
+// Shutdown is called by the standalone companion when its listener stops.
+// The API lifecycle manager has its own drain policy and does not invoke it
+// on a failed readiness check or during normal session maintenance.
+func (m *Manager) Shutdown(ctx context.Context) error {
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		m.mu.Lock()
+		m.stopping = true
+		var failures error
+		waiting := len(m.sharing) != 0
+		for _, cancel := range m.sharing {
+			cancel()
+		}
+		if m.sharingCleanup {
+			if err := m.closeProviderIfIdleLocked(ctx, ""); err != nil {
+				failures = errors.Join(failures, err)
+			} else {
+				m.sharingCleanup = false
+			}
+		}
+		for _, s := range m.sessions {
+			err := m.retireLocked(ctx, s)
+			if errors.Is(err, ErrCleanupPending) {
+				waiting = true
+			} else if err != nil {
+				failures = errors.Join(failures, err)
+			}
+		}
+		m.mu.Unlock()
+		if failures != nil || !waiting {
+			return failures
+		}
+		select {
+		case <-ctx.Done():
+			return errors.Join(ErrCleanupPending, ctx.Err())
+		case <-ticker.C:
 		}
 	}
 }

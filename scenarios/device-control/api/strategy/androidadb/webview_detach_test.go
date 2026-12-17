@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"device-control/strategy"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func webViewTestEndpoint() strategy.WebViewEndpoint {
@@ -104,4 +104,14 @@ func (r *scriptedRunner) callsFor(command string) []string {
 		}
 	}
 	return calls
+}
+
+func TestWebViewDetachRefusesAnotherSerialWithSamePIDAndPort(t *testing.T) {
+	runner := &scriptedRunner{responses: map[string][]byte{"adb -s serial-1 forward --list": []byte("serial-2 tcp:43123 localabstract:webview_devtools_remote_4321\n")}}
+	a := NewWithRunner(runner, "serial-1")
+	state, err := a.InspectWebViewForward(t.Context(), webViewTestEndpoint())
+	require.NoError(t, err)
+	require.Equal(t, strategy.WebViewForwardReused, state)
+	require.Error(t, a.DetachWebView(t.Context(), webViewTestEndpoint()))
+	require.Zero(t, countCalls(runner, "adb -s serial-1 forward --remove tcp:43123"))
 }

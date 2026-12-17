@@ -1,0 +1,137 @@
+import { AppWindow, Globe, Layers, Monitor, Smartphone, Speaker, Tv } from "lucide-react";
+import type { Inventory, Surface } from "../api/surfaces";
+import { strings } from "../consts/strings";
+import type { Preferences } from "../app/preferences";
+
+export const kinds = {
+  browser: Globe,
+  device: Smartphone,
+  desktop: Monitor,
+  tv: Tv,
+  speaker: Speaker,
+  emulator: Layers,
+  other: AppWindow,
+} as const;
+export type Kind = keyof typeof kinds;
+
+export function browserUnavailable(inventory: Inventory) {
+  return inventory.browser_issue === "credential_store_unavailable"
+    ? strings.errors.credentialStore
+    : strings.connect.unavailable;
+}
+
+export function typeOf(surface: Surface): Kind {
+  return Object.prototype.hasOwnProperty.call(kinds, surface.kind) ? surface.kind : "other";
+}
+
+// Keep transport addresses in diagnostics. DNS-SD often uses a receiver's
+// hardware address or a generated UUID as the fallback friendly name.
+export function displayLabel(value?: string) {
+  const label = value?.trim();
+  if (
+    !label ||
+    /(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|[0-9a-f]{12,}|(?:[0-9]{1,3}\.){3}[0-9]{1,3}|\.local\b/iu.test(
+      label,
+    )
+  )
+    return;
+  return label;
+}
+
+export function nameOf(surface: Surface, prefs: Preferences) {
+  const chosen = prefs.devices[surface.id]?.name;
+  if (chosen) return chosen;
+  if (surface.kind === "browser") return surface.name || "Chromium";
+  return (
+    displayLabel(surface.name) ||
+    displayLabel(surface.device?.model) ||
+    transportNames.get(surface.device?.strategy_id ?? "") ||
+    "Device"
+  );
+}
+
+const transportNames = new Map([
+  ["android-tv-remote", "Android TV Remote"],
+  ["google-cast", "Google Cast"],
+  ["android-adb", "Android · ADB"],
+  ["ios-simctl", "iOS Simulator"],
+  ["ios-xcuitest", "iOS · XCUITest"],
+  ["ios-mirror", "iOS"],
+  ["usb", "USB"],
+  ["wireless", "Wi-Fi"],
+  ["mdns", "mDNS"],
+  ["simctl", "iOS Simulator"],
+  ["cast", "Google Cast"],
+]);
+
+export function connectionName({ strategy_id, transport }: { strategy_id: string; transport?: string }) {
+  if (!transport || transport === "local") return;
+  if (transport === "mdns" && transportNames.has(strategy_id)) return transportNames.get(strategy_id);
+  return transportNames.get(transport) ?? displayLabel(transport);
+}
+
+export function surfaceInfo({ device, kind, provider }: Surface) {
+  // AVDs use the host's ADB selector and have no physical USB connection.
+  const connection =
+    kind === "emulator" && device?.strategy_id === "android-adb" ? "ADB" : device && connectionName(device);
+  const info = [displayLabel(device?.host_node_id), displayLabel(device?.os_version), connection].filter(
+    Boolean,
+  );
+  if (info.length) return info.join(" · ");
+  if (kind === "browser") return provider === "browserbase" ? "Browserbase" : "Chromium";
+  return displayLabel(device?.model) || transportNames.get(device?.strategy_id ?? "") || "";
+}
+
+// A discovered endpoint may have been merged into a single device with
+// several transports. Only an exact service ID or one verified identity
+// can select its Live destination. Similar names and suffixes are not IDs.
+export function discoveryTarget(
+  surfaces: Surface[],
+  service: { id: string; identity_key?: string; strategy_id?: string },
+): Surface | undefined {
+  // A merged TV may show an ADB serial as its primary identity. Only
+  // the Cast claim can identify its receiver. Never match by address.
+  if (service.strategy_id === "google-cast" && service.identity_key?.trim()) {
+    const key = service.identity_key.toLowerCase();
+    const matches = surfaces.filter(({ id, device }) => {
+      const claims =
+        device?.claims?.filter((claim) => claim.kind === "cast-id" && claim.strategy_id === "google-cast") ??
+        [];
+      if (claims.length) return claims.every((claim) => claim.value.toLowerCase() === key);
+      return id === service.id && (!device?.identity_key || device.identity_key.toLowerCase() === key);
+    });
+    return matches.length === 1 ? matches[0] : undefined;
+  }
+  const exact = surfaces.find(({ id }) => !!service.id && id === service.id);
+  if (exact) {
+    const identity = exact.device?.identity_key;
+    if (identity && service.identity_key && service.identity_key !== identity) return;
+    return exact;
+  }
+  if (!service.identity_key?.trim()) return;
+  const merged = surfaces.filter(({ device }) => device?.identity_key === service.identity_key);
+  return merged.length === 1 ? merged[0] : undefined;
+}
+
+export function requiresPairing(surface: Surface) {
+  return (
+    surface.kind === "tv" &&
+    surface.availability === "offline" &&
+    surface.device?.strategy_id === "android-tv-remote" &&
+    surface.device.health_reason === "pairing_required"
+  );
+}
+
+export function availability(surface: Surface) {
+  if (requiresPairing(surface)) return strings.connect.unpaired;
+  if (surface.availability !== "ready") return strings.inventory.offline;
+  if (surface.driver === "agent") return strings.inventory.agent;
+  if (surface.driver === "human") return strings.inventory.human;
+  if (surface.driver === "releasing") return strings.inventory.releasing;
+  if (surface.lock_state === "locked") return strings.inventory.locked;
+  if (surface.screen_state === "off") return strings.inventory.asleep;
+  if (!surface.capabilities.includes("frame") && !surface.capabilities.includes("frame-stream"))
+    return strings.inventory.remote;
+  if (!surface.capabilities.includes("input")) return strings.inventory.watching;
+  return strings.inventory.ready;
+}

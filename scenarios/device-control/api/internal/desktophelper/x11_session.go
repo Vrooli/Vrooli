@@ -4,7 +4,7 @@ import (
 	"context"
 	"os"
 
-	"device-control/internal/native/x11"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/x11"
 )
 
 // OpenX11Session binds a trusted bootstrap's exact local display and login

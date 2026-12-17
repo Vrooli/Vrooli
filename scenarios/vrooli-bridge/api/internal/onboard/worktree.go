@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
+	"time"
 )
 
 // gitWorkingTreeSource is the production WorkingTreeSource: it enumerates the
@@ -31,8 +33,9 @@ import (
 // its provenance for a working-tree ship is the base HEAD + digest the op
 // records. The ship itself is an in-place delta (tree_delta.go).
 type gitWorkingTreeSource struct {
-	repoDir string
-	run     func(ctx context.Context, dir, name string, args ...string) ([]byte, error)
+	repoDir      string
+	run          func(ctx context.Context, dir, name string, args ...string) ([]byte, error)
+	materializes sync.Mutex
 }
 
 // NewWorkingTreeSource constructs the production WorkingTreeSource over the
@@ -146,6 +149,55 @@ func (g *gitWorkingTreeSource) Snapshot(ctx context.Context) (WorkingTreeSnapsho
 		Entries:    entries,
 	}, nil
 }
+
+// Materialize checks out an exact local commit in a temporary Git worktree so
+// pinned onboarding can cross-build the same node bundle working-tree mode
+// ships, without mutating the control-plane checkout. A commit that is not
+// available in the local object database returns an error; callers treat that
+// as unavailable prebuilt artifacts and may fall back to node-side source build.
+func (g *gitWorkingTreeSource) Materialize(ctx context.Context, revision string) (string, func(), error) {
+	g.materializes.Lock()
+	defer g.materializes.Unlock()
+	revision = strings.TrimSpace(revision)
+	if revision == "" {
+		return "", nil, fmt.Errorf("pinned tree revision is required")
+	}
+	rootOut, err := g.run(ctx, g.repoDir, "git", "rev-parse", "--show-toplevel")
+	if err != nil {
+		return "", nil, fmt.Errorf("resolve control-plane repo root: %w", err)
+	}
+	root := strings.TrimSpace(string(rootOut))
+	if root == "" {
+		return "", nil, fmt.Errorf("control-plane repo root is empty")
+	}
+	if _, err := g.run(ctx, root, "git", "cat-file", "-e", revision+"^{commit}"); err != nil {
+		return "", nil, fmt.Errorf("target commit %s is not available in the control-plane checkout: %w", revision, err)
+	}
+	dir, err := os.MkdirTemp("", "vrooli-bridge-pinned-*")
+	if err != nil {
+		return "", nil, fmt.Errorf("create pinned worktree staging path: %w", err)
+	}
+	if err := os.Remove(dir); err != nil {
+		return "", nil, fmt.Errorf("prepare pinned worktree staging path: %w", err)
+	}
+	if _, err := g.run(ctx, root, "git", "worktree", "add", "--detach", dir, revision); err != nil {
+		_ = os.RemoveAll(dir)
+		return "", nil, fmt.Errorf("materialize target commit %s: %w", revision, err)
+	}
+	cleanup := func() {
+		g.materializes.Lock()
+		defer g.materializes.Unlock()
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if _, removeErr := g.run(cleanupCtx, root, "git", "worktree", "remove", "--force", dir); removeErr != nil {
+			_, _ = g.run(cleanupCtx, root, "git", "worktree", "prune")
+		}
+		_ = os.RemoveAll(dir)
+	}
+	return dir, cleanup, nil
+}
+
+var _ PinnedTreeSource = (*gitWorkingTreeSource)(nil)
 
 // validateWorkingTreeSourceClosure fails before any SSH transfer when the
 // working-tree enumeration omits required offline Proto inputs. This catches a

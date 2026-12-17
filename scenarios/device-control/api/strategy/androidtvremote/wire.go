@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"google.golang.org/protobuf/encoding/protowire"
 )
@@ -42,15 +42,6 @@ const (
 // certificate bundle returned to the credential authority is the durable
 // identity of this controller on the television.
 type wirePairingClient struct{}
-
-func (wirePairingClient) Pair(ctx context.Context, device Device, pin string) ([]byte, error) {
-	session, err := (wirePairingClient{}).Begin(ctx, device)
-	if err != nil {
-		return nil, err
-	}
-	defer session.Close()
-	return session.Complete(ctx, pin)
-}
 
 func (wirePairingClient) Begin(ctx context.Context, device Device) (PairingSession, error) {
 	bundle, clientCertificate, err := newCertificateBundle()
@@ -470,6 +461,9 @@ func (c *wireClient) ReadRemoteVolumeState(ctx context.Context) (strategy.Device
 			return strategy.DeviceState{}, err
 		}
 	}
+	c.mu.Lock()
+	disconnected := c.readerDone
+	c.mu.Unlock()
 	for {
 		c.volumeMu.Lock()
 		volume := c.volume
@@ -481,6 +475,8 @@ func (c *wireClient) ReadRemoteVolumeState(ctx context.Context) (strategy.Device
 		select {
 		case <-ctx.Done():
 			return strategy.DeviceState{}, ctx.Err()
+		case <-disconnected:
+			return strategy.DeviceState{}, fmt.Errorf("Android TV Remote disconnected before sending volume status")
 		case <-changed:
 		}
 	}

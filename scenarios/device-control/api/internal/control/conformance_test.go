@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/evidence"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/evidence"
 )
 
 func TestAndroidSelfTestPassRequiresEvidenceProvenance(t *testing.T) {

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"google.golang.org/protobuf/proto"
 
 	"scenario-to-cloud/apierrors"
 	"scenario-to-cloud/bundle"
@@ -202,9 +203,9 @@ func TestPreviewDeploymentUpdateIsReadOnlyAndBindsExactTarget(t *testing.T) {
 	if preview.GetDataCompatibility() != "compatible" || !strings.Contains(preview.GetDataCompatibilityEvidence(), "no independent") {
 		t.Fatalf("compatibility declaration was presented as proof: %+v", preview)
 	}
-	changedCandidate := *request
+	changedCandidate := proto.CloneOf(request)
 	changedCandidate.CandidateId = "artifact-43"
-	changedPreviewResponse, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(&changedCandidate))
+	changedPreviewResponse, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(changedCandidate))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,9 +213,9 @@ func TestPreviewDeploymentUpdateIsReadOnlyAndBindsExactTarget(t *testing.T) {
 	if changedPreview.GetPlanDigest() == preview.GetPlanDigest() {
 		t.Fatal("candidate_id was not bound into the reviewed plan digest")
 	}
-	changedCompatibility := *request
+	changedCompatibility := proto.CloneOf(request)
 	changedCompatibility.DataCompatibility = "unknown"
-	compatPreviewResponse, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(&changedCompatibility))
+	compatPreviewResponse, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(changedCompatibility))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,9 +235,9 @@ func TestPreviewDeploymentUpdateIsReadOnlyAndBindsExactTarget(t *testing.T) {
 		t.Fatalf("preview admitted %d operations", n)
 	}
 
-	wrong := *request
+	wrong := proto.CloneOf(request)
 	wrong.TargetId = "host:198.51.100.4"
-	if _, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(&wrong)); err == nil {
+	if _, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(wrong)); err == nil {
 		t.Fatal("mismatched target/deployment identity was accepted")
 	}
 	var changedTarget domain.CloudManifest
@@ -245,24 +246,24 @@ func TestPreviewDeploymentUpdateIsReadOnlyAndBindsExactTarget(t *testing.T) {
 	}
 	changedTarget.Target.VPS.Host = "198.51.100.4"
 	changedJSON, _ := json.Marshal(changedTarget)
-	wrong = *request
+	wrong = proto.CloneOf(request)
 	wrong.ManifestJson = string(changedJSON)
-	if _, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(&wrong)); err == nil {
+	if _, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(wrong)); err == nil {
 		t.Fatal("candidate manifest target change was accepted")
 	}
-	wrong = *request
+	wrong = proto.CloneOf(request)
 	wrong.CandidateBundleSha256 = strings.Repeat("d", 64)
-	if _, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(&wrong)); err == nil {
+	if _, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(wrong)); err == nil {
 		t.Fatal("candidate bundle bytes that mismatch the declared digest were accepted")
 	}
-	wrong = *request
+	wrong = proto.CloneOf(request)
 	wrong.CandidateBundlePath = ""
-	if _, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(&wrong)); err == nil {
+	if _, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(wrong)); err == nil {
 		t.Fatal("candidate preview without bundle bytes was accepted")
 	}
-	wrong = *request
+	wrong = proto.CloneOf(request)
 	wrong.CandidateBundleSizeBytes++
-	if _, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(&wrong)); err == nil {
+	if _, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(wrong)); err == nil {
 		t.Fatal("candidate bundle bytes that mismatch the declared size were accepted")
 	}
 	if n := countOperations(t, db); n != 0 {

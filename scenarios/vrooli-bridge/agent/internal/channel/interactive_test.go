@@ -6,13 +6,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
-	"strconv"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/platform-go/desktopowner"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
@@ -43,7 +43,6 @@ func TestIceServersCarriesOnlyBoundedTURNRoutes(t *testing.T) {
 
 func TestLocalInteractiveAdapterForwardsOnlyTURNRoutes(t *testing.T) {
 	var forwarded desktopv1.DesktopSignalRequest
-	var resolvedName string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/vrooli.device_control.v1.desktop.DesktopSessionService/Signal" {
 			t.Fatalf("path=%q", r.URL.Path)
@@ -59,15 +58,7 @@ func TestLocalInteractiveAdapterForwardsOnlyTURNRoutes(t *testing.T) {
 		_, _ = w.Write(response)
 	}))
 	defer server.Close()
-	parsed, err := url.Parse(server.URL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	port, err := strconv.Atoi(parsed.Port())
-	if err != nil {
-		t.Fatal(err)
-	}
-	adapter := localDeviceControlInteractiveAdapter{httpClient: server.Client(), resolvePort: func(_ context.Context, name string) (int, error) { resolvedName = name; return port, nil }}
+	adapter := localDeviceControlInteractiveAdapter{httpClient: server.Client(), base: server.URL}
 	response, err := adapter.HandleInteractiveSignal(context.Background(), &channelv1.InteractiveSignal{
 		SessionId: "session-1", LeaseId: "lease-1", LeaseEpoch: 4, Kind: uint32(desktopv1.DesktopSignalKind_DESKTOP_SIGNAL_KIND_OFFER), Generation: "generation-1", Payload: []byte("offer"),
 		Routes: []*interactivev1.RouteCandidate{
@@ -81,43 +72,33 @@ func TestLocalInteractiveAdapterForwardsOnlyTURNRoutes(t *testing.T) {
 	if !response.GetAccepted() || response.GetGeneration() != "generation-1" {
 		t.Fatalf("response=%v", response)
 	}
-	if resolvedName != "device-control-companion" {
-		t.Fatalf("resolved local service %q, want dedicated companion", resolvedName)
-	}
 	if len(forwarded.GetIceServers()) != 1 || forwarded.GetIceServers()[0].GetUrl() != "turn:relay.example" || forwarded.GetIceServers()[0].GetCredential() != "credential" {
 		t.Fatalf("ice servers=%v", forwarded.GetIceServers())
 	}
 }
 
-func TestResolveDesktopCompanionPortUsesDedicatedDefaultAndRejectsInvalidOverride(t *testing.T) {
-	t.Setenv(desktopCompanionPortEnv, "")
-	port, err := resolveDesktopCompanionPort(context.Background(), "ignored")
-	if err != nil || port != defaultDesktopCompanionPort {
-		t.Fatalf("default port=%d err=%v", port, err)
-	}
-	t.Setenv(desktopCompanionPortEnv, "17654")
-	port, err = resolveDesktopCompanionPort(context.Background(), "ignored")
-	if err != nil || port != 17654 {
-		t.Fatalf("override port=%d err=%v", port, err)
-	}
-	for _, value := range []string{"0", "65536", "not-a-port"} {
-		t.Setenv(desktopCompanionPortEnv, value)
-		if _, err := resolveDesktopCompanionPort(context.Background(), "ignored"); err == nil {
-			t.Fatalf("override %q was accepted", value)
-		}
-	}
-}
-
-func TestNewClientWiresInteractiveTrafficToDedicatedCompanionResolver(t *testing.T) {
-	t.Setenv(desktopCompanionPortEnv, "")
+func TestDesktopCompanionNeverDiscoversOrAcceptsNetworkDestinations(t *testing.T) {
+	t.Setenv("DEVICE_CONTROL_COMPANION_PORT", "16465")
 	client := NewClient(config.Config{ControlPlaneURL: "http://127.0.0.1:1", NodeID: "node-1"})
 	adapter, ok := client.interactiveAdapter.(localDeviceControlInteractiveAdapter)
 	if !ok {
-		t.Fatalf("interactive adapter = %T, want local companion adapter", client.interactiveAdapter)
+		t.Fatalf("interactive adapter=%T", client.interactiveAdapter)
 	}
-	port, err := adapter.resolvePort(context.Background(), "device-control-companion")
-	if err != nil || port != defaultDesktopCompanionPort {
-		t.Fatalf("wired resolver port=%d err=%v", port, err)
+	endpoint, transport, err := client.desktopEndpoint(t.Context())
+	if runtime.GOOS == "linux" || runtime.GOOS == "darwin" {
+		if err != nil || transport == nil || transport != adapter.httpClient || endpoint != adapter.base || transport == client.httpClient {
+			t.Fatal("interactive and scenario channels must use one dedicated companion client")
+		}
+	}
+	mac := desktopCompanion("darwin")
+	if mac.base != localhttp.BaseURL {
+		t.Fatal("Darwin must dial local owner IPC")
+	}
+	if _, err := mac.httpClient.Get("http://127.0.0.1:1/"); err == nil || !strings.Contains(err.Error(), "private owner HTTP destination") {
+		t.Fatalf("non-IPC destination was not rejected by transport: %v", err)
+	}
+	if _, _, err := desktopCompanion("unknown").endpoint(t.Context()); err == nil {
+		t.Fatal("unsupported platform fell back to a network address")
 	}
 }
 
@@ -232,12 +213,8 @@ func TestInteractiveRevokeCarriesExactLeaseAndRetriesOwnerCleanup(t *testing.T) 
 					return connect.NewResponse(&desktopv1.CloseSessionResponse{Closed: true}), nil
 				}))
 			defer server.Close()
-			port, err := strconv.Atoi(strings.TrimPrefix(server.URL, "http://127.0.0.1:"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			adapter := localDeviceControlInteractiveAdapter{httpClient: server.Client(), resolvePort: func(context.Context, string) (int, error) { return port, nil }}
-			err = adapter.HandleInteractiveRevoke(t.Context(), &channelv1.InteractiveRevoke{
+			adapter := localDeviceControlInteractiveAdapter{httpClient: server.Client(), base: server.URL}
+			err := adapter.HandleInteractiveRevoke(t.Context(), &channelv1.InteractiveRevoke{
 				ChannelId: "channel-1", NodeId: "node-1", Surface: surface, SessionId: "session-1",
 				LeaseId: "lease-1", LeaseEpoch: 4, Reason: "operator_revoke",
 			})

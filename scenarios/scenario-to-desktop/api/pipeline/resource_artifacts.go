@@ -16,8 +16,7 @@ import (
 	"github.com/vrooli/binaryfetch"
 	hostreq "github.com/vrooli/vrooli/packages/hostreq"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
-	bundlemanifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
-	desktoptoolprofiles "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/toolprofiles"
+	rendererprofile "github.com/vrooli/vrooli/packages/resource-deployment/rendererprofile"
 )
 
 // ResourceDeploymentPlan is an immutable per-target deployment decision. It
@@ -449,7 +448,7 @@ type rendererPackPin struct {
 }
 
 func rendererPin(id string) (rendererPackPin, bool) {
-	declaration, registryName, ok := desktoptoolprofiles.PinnedDeclaration(id)
+	declaration, registryName, ok := rendererprofile.PinnedDeclaration(id)
 	if !ok {
 		return rendererPackPin{}, false
 	}
@@ -1071,21 +1070,21 @@ func addRendererDeclarations(path string, packs []RendererPackPlanItem) error {
 	if err := json.Unmarshal(data, &document); err != nil {
 		return fmt.Errorf("parse packaged bundle manifest: %w", err)
 	}
-	decls := make([]bundlemanifest.ToolProfilePackage, 0, len(packs))
+	decls := make([]resourcedeployment.ToolProfilePackage, 0, len(packs))
 	if existing := document["tool_profiles"]; len(existing) > 0 {
 		if err := json.Unmarshal(existing, &decls); err != nil {
 			return fmt.Errorf("parse existing bundle renderer declarations: %w", err)
 		}
 	}
-	if err := bundlemanifest.ValidateToolProfiles(decls); err != nil {
+	if err := resourcedeployment.ValidateToolProfiles(decls); err != nil {
 		return fmt.Errorf("validate existing bundle tool declarations: %w", err)
 	}
-	byID := make(map[string]bundlemanifest.ToolProfilePackage, len(decls)+len(packs))
+	byID := make(map[string]resourcedeployment.ToolProfilePackage, len(decls)+len(packs))
 	for _, declared := range decls {
 		byID[declared.ToolID] = declared
 	}
 	for _, item := range packs {
-		wanted := bundlemanifest.ToolProfilePackage{ToolID: item.ToolID, ProfileID: item.ProfileID, OS: item.OS, Architecture: item.Architecture, TreeSHA256: item.TreeSHA256}
+		wanted := resourcedeployment.ToolProfilePackage{ToolID: item.ToolID, ProfileID: item.ProfileID, OS: item.OS, Architecture: item.Architecture, TreeSHA256: item.TreeSHA256}
 		if existing, ok := byID[item.ToolID]; ok && existing != wanted {
 			return fmt.Errorf("bundle manifest renderer declaration %q conflicts with selected profile", item.ToolID)
 		}
@@ -1095,7 +1094,7 @@ func addRendererDeclarations(path string, packs []RendererPackPlanItem) error {
 	for _, declared := range byID {
 		decls = append(decls, declared)
 	}
-	if err := bundlemanifest.ValidateToolProfiles(decls); err != nil {
+	if err := resourcedeployment.ValidateToolProfiles(decls); err != nil {
 		return fmt.Errorf("validate packaged bundle tool declarations: %w", err)
 	}
 	sort.Slice(decls, func(i, j int) bool { return decls[i].ToolID < decls[j].ToolID })

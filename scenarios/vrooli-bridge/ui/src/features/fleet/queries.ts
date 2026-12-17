@@ -135,7 +135,8 @@ export function useRemoveMachineMutation() {
 export function useRevokeMachineNodeMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (machineId: string) => machinesClient.revokeMachineNode({ machineId }),
+    mutationFn: (expectedEnrollment: { machineId: string; nodeId: string; enrollmentGeneration: bigint }) =>
+      machinesClient.revokeMachineNode({ expectedEnrollment }),
     onSuccess: () => {
       invalidateMachines(queryClient);
       return void queryClient.invalidateQueries({ queryKey: NODES_QUERY_KEY });

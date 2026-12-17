@@ -42,7 +42,7 @@ func TestEveryLaneHasExplicitOwnerAndEvidenceSource(t *testing.T) {
 	want := map[Lane]string{
 		LanePackage: "scenario-to-cloud", LaneAPI: "scenario-to-cloud", LaneWorkflow: "scenario-to-cloud",
 		LaneRelay: "Vrooli Bridge", LaneQEMU: "scenario-to-cloud QEMU lane", LaneRealVPS: "scenario-to-cloud VPS lane",
-		LaneBASUI: "Browser Automation Studio", LaneIndependentReview: "independent reviewer", LaneSoak: "scenario-to-cloud soak owner",
+		LaneBrowserUI: "Device Control", LaneIndependentReview: "independent reviewer", LaneSoak: "scenario-to-cloud soak owner",
 	}
 	m := mustMatrix(t)
 	for _, lane := range m.LaneVocabulary {
@@ -59,7 +59,7 @@ func TestEveryLaneHasExplicitOwnerAndEvidenceSource(t *testing.T) {
 func TestLaneOwnerReceiptSchemesMatchTypedOwnerBoundary(t *testing.T) {
 	want := map[Lane]string{
 		LanePackage: "test-genie", LaneAPI: "test-genie", LaneWorkflow: "test-genie", LaneRelay: "bridge-run",
-		LaneQEMU: "target-receipt", LaneRealVPS: "target-receipt", LaneBASUI: "bas-execution",
+		LaneQEMU: "target-receipt", LaneRealVPS: "target-receipt", LaneBrowserUI: "device-control-execution",
 		LaneIndependentReview: "reviewer-attestation", LaneSoak: "soak-run",
 	}
 	for lane, scheme := range want {
@@ -75,7 +75,7 @@ func TestLaneOwnerReceiptSchemesMatchTypedOwnerBoundary(t *testing.T) {
 			t.Errorf("lane %q claimed an unimplemented owner adapter", lane)
 		}
 	}
-	for _, lane := range []Lane{LanePackage, LaneAPI, LaneWorkflow, LaneRelay, LaneQEMU, LaneRealVPS, LaneBASUI} {
+	for _, lane := range []Lane{LanePackage, LaneAPI, LaneWorkflow, LaneRelay, LaneQEMU, LaneRealVPS, LaneBrowserUI} {
 		if !laneOwnerProofSupported(lane) {
 			t.Errorf("implemented owner lane %q is marked unavailable", lane)
 		}

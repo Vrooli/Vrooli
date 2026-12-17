@@ -1,38 +1,80 @@
-/**
- * Routing smoke — for each canonical path (`/`, `/flows`, `/evidence`, `/settings`) the
- * matching page selector is in the document. Page-internal behaviour is
- * exercised in per-page tests; this file's job is to assert the router config.
- */
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
-
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanupTestProviders } from "@vrooli/api-base/testing";
+import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../test-utils";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
-import { TestAppRouter } from "./routes";
+import { AppRouter } from "./routes";
+import { setOperatorScope } from "./operator";
 
-describe("AppRouter", () => {
+vi.mock("../workbench/Workbench", () => ({ default: ({ page }: { page: string }) => <h1>{page}</h1> }));
+
+function open(path: string) {
+  return renderWithProviders(<AppRouter initialEntries={[path]} />, { withoutRouter: true });
+}
+
+describe("studio routes", () => {
+  beforeEach(() =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init: RequestInit) => {
+        const headers = { "X-Surface-Scope": "fixture" };
+        return Promise.resolve(init.method === "HEAD"
+          ? new Response(null, { headers })
+          : Response.json({ surfaces: [] }, { headers }));
+      }),
+    ),
+  );
   afterEach(() => {
-    cleanup();
+    cleanupTestProviders();
+    setOperatorScope(null);
+    vi.unstubAllGlobals();
   });
 
-  it("renders the dashboard at /", async () => {
-    renderWithProviders(<TestAppRouter initialEntries={["/"]} />, { withoutRouter: true });
-    await waitFor(() => expect(screen.getByTestId(selectors.pages.dashboard)).toBeInTheDocument());
+  it.each([
+    ["/", strings.welcome.title],
+    ["/devices", strings.welcome.title],
+    ["/live", strings.inventory.live],
+    ["/settings", strings.pages.settings.title],
+    ["/unknown", strings.common.missing],
+  ])("renders %s", async (path, title) => {
+    open(path);
+    expect(await screen.findByRole("heading", { name: title, level: 1 })).toBeInTheDocument();
   });
 
-  it("renders the flows page at /flows", async () => {
-    renderWithProviders(<TestAppRouter initialEntries={["/flows"]} />, { withoutRouter: true });
-    await waitFor(() => expect(screen.getByText(strings.pages.flows.title)).toBeInTheDocument());
+  it("offers a first connection when Live opens without any saved device", async () => {
+    open("/live");
+    expect(await screen.findByRole("button", { name: strings.welcome.browser })).toBeEnabled();
+    expect(screen.getByRole("button", { name: strings.welcome.connect })).toBeEnabled();
+    expect(screen.queryByText(strings.inventory.none)).toBeNull();
   });
 
-  it("renders the evidence page at /evidence", async () => {
-    renderWithProviders(<TestAppRouter initialEntries={["/evidence"]} />, { withoutRouter: true });
-    await waitFor(() => expect(screen.getByText(strings.pages.evidence.title)).toBeInTheDocument());
+  it.each(["/", "/live"])("offers only device setup when the host has no browser service on %s", async path => {
+    vi.mocked(fetch).mockImplementation(() =>
+      Promise.resolve(Response.json({ surfaces: [], browser_available: false })),
+    );
+    open(path);
+    expect(await screen.findByRole("button", { name: strings.welcome.connect })).toBeEnabled();
+    expect(screen.getByText(strings.welcome.subtitle)).toBeVisible();
+    expect(screen.queryByRole("button", { name: strings.welcome.browser })).toBeNull();
   });
 
-  it("renders the settings page at /settings", async () => {
-    renderWithProviders(<TestAppRouter initialEntries={["/settings"]} />, { withoutRouter: true });
-    await waitFor(() => expect(screen.getByTestId(selectors.pages.settings)).toBeInTheDocument());
+  it("links back to saved devices when Live has only offline sessions", async () => {
+    vi.mocked(fetch).mockImplementation(() => Promise.resolve(Response.json({
+      surfaces: [{
+        id: "retained", name: "Saved", kind: "browser", driver: "idle",
+        capabilities: ["open"], availability: "offline",
+      }],
+    })));
+    open("/live");
+    expect(await screen.findByText(strings.inventory.allOffline)).toBeVisible();
+    expect(screen.getByRole("link", { name: strings.detail.viewAll })).toHaveAttribute("href", "/");
+    expect(screen.queryByText(strings.inventory.none)).toBeNull();
+  });
+
+  it.each(["library", "runs", "schedules"] as const)("opens the %s workspace directly", async (page) => {
+    open("/" + page);
+    expect(await screen.findByRole("heading", { name: page })).toBeInTheDocument();
+    expect(screen.getByTestId(selectors.layout.link({ key: page }))).toHaveAttribute("aria-current", "page");
   });
 });

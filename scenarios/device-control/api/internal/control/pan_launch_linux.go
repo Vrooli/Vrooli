@@ -15,8 +15,8 @@ import (
 	"syscall"
 	"time"
 
-	"device-control/internal/desktoprelease"
-	"device-control/internal/sessions"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktoprelease"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 
 	"golang.org/x/sys/unix"
 )

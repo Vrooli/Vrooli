@@ -4,8 +4,8 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
-	"device-control/internal/testutil"
 	"errors"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/testutil"
 	"net"
 	"path/filepath"
 	"runtime"
@@ -369,3 +369,50 @@ func TestRevokedAbsenceWaitsForInFlightAdmission(t *testing.T) {
 	require.False(t, outcome.receipt.Released, "committed lease must remain pending")
 	require.Zero(t, native.effects)
 }
+
+// The signed successor can use the exact share the operator approved. A
+// compositor disconnect must not allow this grant to open a new chooser.
+func TestSignedDesktopTransferCannotReplaceSharedScreen(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skip("Unix peer credentials require Linux or macOS")
+	}
+	c, _, _, _, previous := desktopFixture(t)
+	portal := &transferPortal{}
+	c.native = portal
+	public, private, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	principal, err := localprincipal.Current()
+	require.NoError(t, err)
+	now := time.Now().UTC()
+	next := previous
+	next.Ref.SessionID, next.Actor = "agent-controller", "fixture-agent"
+	next.Epoch++
+	grant := DesktopGrant{ID: "confirmed", Principal: principal, Lease: next, Operations: []string{"transfer", "observe", "act", "stop"}, IssuedAt: now, ExpiresAt: next.ExpiresAt}
+	token, err := SignDesktopGrant(private, grant, now)
+	require.NoError(t, err)
+	authority, err := NewSignedDesktopAuthority(public, func(context.Context, string) (bool, error) { return true, nil })
+	require.NoError(t, err)
+	ctx, err := authority.AuthenticatePeer(t.Context(), desktopPeer(t), token)
+	require.NoError(t, err)
+	c.authority = authority
+	next, err = c.Open(ctx, next, previous.Epoch, true)
+	require.NoError(t, err)
+	require.Zero(t, portal.ends)
+	picture, err := c.Observe(ctx, next)
+	require.NoError(t, err)
+	require.NotNil(t, picture.Image)
+	portal.lost = true
+	picture, err = c.Observe(ctx, next)
+	require.ErrorIs(t, err, ErrDesktopAdmission)
+	require.Nil(t, picture.Image)
+	require.Zero(t, portal.prepares)
+	require.NoError(t, c.Stop(ctx, next))
+	require.Equal(t, 1, portal.ends)
+}
+
+type transferPortal struct {
+	portalNative
+	lost bool
+}
+
+func (p *transferPortal) NeedsSharing(bool) bool { return p.lost }

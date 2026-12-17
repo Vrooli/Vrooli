@@ -169,14 +169,37 @@ func (h *handlers) applyPolicy(ctx cliapp.RunContext) error {
 	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{Result: []string{fmt.Sprintf("Applied %s@%s to Machine %s.", resp.Msg.Policy.ProfileId, resp.Msg.Policy.ProfileVersion, id)}, Changes: []string{formatMachine(resp.Msg.Machine), fmt.Sprintf("preset=%s suggested scopes=%s", resp.Msg.Policy.SetupPreset, strings.Join(resp.Msg.Policy.SuggestedScopes, ","))}})
 }
 
+func revocationTarget(id, node, generation string) (*machinesv1.RevokeMachineNodeRequest, error) {
+	if id == "" || strings.TrimSpace(id) != id {
+		return nil, fmt.Errorf("machine id is required")
+	}
+	if node == "" && generation == "" {
+		return &machinesv1.RevokeMachineNodeRequest{MachineId: id}, nil
+	}
+	n, err := strconv.ParseInt(generation, 10, 64)
+	if node == "" || strings.TrimSpace(node) != node || err != nil || n <= 0 || strconv.FormatInt(n, 10) != generation {
+		return nil, fmt.Errorf("supply both --expected-node and --expected-generation with the exact reviewed id and positive generation")
+	}
+	// No machine_id on this request. Older Bridge servers must fail
+	// closed instead of resolving whichever enrollment is current.
+	return &machinesv1.RevokeMachineNodeRequest{ExpectedEnrollment: &machinesv1.ReviewedEnrollment{MachineId: id, NodeId: node, EnrollmentGeneration: n}}, nil
+}
+
 func (h *handlers) revokeNode(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
-	resp, err := h.client.RevokeMachineNode(context.Background(), connect.NewRequest(&machinesv1.RevokeMachineNodeRequest{MachineId: id}))
+	target, err := revocationTarget(id, ctx.Flag("expected-node"), ctx.Flag("expected-generation"))
+	if err != nil {
+		return err
+	}
+	resp, err := h.client.RevokeMachineNode(context.Background(), connect.NewRequest(target))
 	if err != nil {
 		return cliapp.WrapAPIError(fmt.Sprintf("revoke current Node for Machine %q", id), err, nil)
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no node revocation")
+	if resp == nil || resp.Msg == nil || resp.Msg.Machine == nil || resp.Msg.Machine.Id != id || resp.Msg.RevokedNodeId == "" {
+		return fmt.Errorf("server returned no matching node revocation")
+	}
+	if e := target.ExpectedEnrollment; e != nil && (resp.Msg.RevokedNodeId != e.NodeId || resp.Msg.Machine.EnrollmentGeneration != e.EnrollmentGeneration) {
+		return fmt.Errorf("revocation receipt does not match the reviewed enrollment")
 	}
 	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{Result: []string{fmt.Sprintf("Revoked Node %s for Machine %s.", resp.Msg.RevokedNodeId, id)}, Changes: []string{"Durable Node identity, credential, and live channel were revoked locally. SSH cleanup remains a separate explicit effect."}})
 }
@@ -242,7 +265,21 @@ func formatMachine(m *machinesv1.Machine) string {
 	if m.CreatedAt != nil {
 		created = m.CreatedAt.AsTime().Format(time.RFC3339)
 	}
-	return fmt.Sprintf("%s — lifecycle=%s version=%d locators=%d lineage=%d profile=%s@%s created=%s", m.Id, m.Lifecycle, m.Version, len(m.Locators), len(m.NodeLineage), m.DesiredProfileId, m.DesiredProfileVersion, created)
+	summary := fmt.Sprintf("%s — lifecycle=%s version=%d locators=%d lineage=%d profile=%s@%s created=%s", m.Id, m.Lifecycle, m.Version, len(m.Locators), len(m.NodeLineage), m.DesiredProfileId, m.DesiredProfileVersion, created)
+	var current string
+	for _, item := range m.NodeLineage {
+		if !item.GetCurrent() {
+			continue
+		}
+		if current != "" || item.NodeId == "" || item.EnrollmentGeneration <= 0 || item.EnrollmentGeneration != m.EnrollmentGeneration {
+			return summary + " enrollment=unverified"
+		}
+		current = item.NodeId
+	}
+	if current == "" {
+		return summary
+	}
+	return fmt.Sprintf("%s current-node=%s enrollment-generation=%d", summary, current, m.EnrollmentGeneration)
 }
 
 func (h *handlers) rotateStore(ctx cliapp.RunContext) error {

@@ -1,6 +1,8 @@
 package bundle
 
 import (
+	"bytes"
+	"debug/buildinfo"
 	"os"
 	"path/filepath"
 	"strings"
@@ -8,6 +10,26 @@ import (
 
 	bundlemanifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 )
+
+func assertPortableGoBinary(t *testing.T, output, source string) {
+	t.Helper()
+	data, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(data, []byte(filepath.ToSlash(source))) {
+		t.Errorf("%s contains its build directory", output)
+	}
+	info, err := buildinfo.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, setting := range info.Settings {
+		if strings.HasPrefix(setting.Key, "vcs.") {
+			t.Errorf("%s contains checkout metadata %s", output, setting.Key)
+		}
+	}
+}
 
 func TestDefaultServiceCompilerCompile(t *testing.T) {
 	compiler := &defaultServiceCompiler{
@@ -120,12 +142,31 @@ func TestDefaultServiceCompilerCompilesGoAndCustomServices(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(src, "main.go"), []byte("package main\nfunc main() {}\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		out, err := compiler.Compile(bundlemanifest.Service{ID: "fixture", Build: &bundlemanifest.BuildConfig{Type: "go", SourceDir: "service", EntryPoint: "."}}, "linux-amd64", root)
+		svc := bundlemanifest.Service{ID: "fixture", Build: &bundlemanifest.BuildConfig{Type: "go", SourceDir: "service", EntryPoint: "."}}
+		out, err := compiler.Compile(svc, "linux-amd64", root)
 		if err != nil {
 			t.Fatalf("compile Go service: %v", err)
 		}
-		if info, err := os.Stat(out); err != nil || info.Size() == 0 {
-			t.Fatalf("compiled output = %q, %v", out, err)
+		assertPortableGoBinary(t, out, src)
+
+		// A manifest path alone cannot bind a prebuilt file to the current
+		// source or runtime home. Supply a stale file under that path.
+		if err := os.WriteFile(filepath.Join(root, "old"), []byte("stale"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		svc.Binaries = map[string]bundlemanifest.Binary{"linux-amd64": {Path: "old"}}
+		p := NewPackager()
+		if got := p.planServicePlatform(svc, "linux-amd64", root); got.Disposition != "build-configured" {
+			t.Errorf("expected a Go source build, got %+v", got)
+		}
+		copied, err := p.stageServiceBinaries(svc, []string{"linux-amd64"}, t.TempDir(), root, root)
+		if err != nil || len(copied) != 1 {
+			t.Fatalf("stage Go service %v: %v", copied, err)
+		}
+		assertPortableGoBinary(t, copied[0], src)
+		svc.Build.SourceDir = "missing"
+		if _, err := p.stageServiceBinaries(svc, []string{"linux-amd64"}, t.TempDir(), root, root); err == nil {
+			t.Fatal("accepted the stale binary after the source build failed")
 		}
 	})
 
@@ -145,6 +186,27 @@ func TestDefaultServiceCompilerCompilesGoAndCustomServices(t *testing.T) {
 			t.Fatalf("custom output = %q, %v", data, err)
 		}
 	})
+}
+
+func TestRuntimeBinariesOmitBuildLocation(t *testing.T) {
+	src := t.TempDir()
+	if err := os.WriteFile(filepath.Join(src, "go.mod"), []byte("module fixture\n\ngo 1.22\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{"runtime", "runtimectl"} {
+		dir := filepath.Join(src, "cmd", target)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\nfunc main() {}\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := filepath.Join(src, target)
+		if err := (&defaultRuntimeBuilder{}).Build(src, out, "linux", "amd64", target); err != nil {
+			t.Fatal(err)
+		}
+		assertPortableGoBinary(t, out, src)
+	}
 }
 
 func TestCompilerRejectsMissingSourceAndUnknownRuntimeTarget(t *testing.T) {
@@ -231,25 +293,5 @@ func TestRustTarget(t *testing.T) {
 				t.Errorf("rustTarget(%q, %q) = %q, want %q", tt.goos, tt.goarch, result, tt.expected)
 			}
 		})
-	}
-}
-
-func TestNativeBuildArgsPreserveLinkerFlags(t *testing.T) {
-	src, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, args := range [][]string{nil, {"-ldflags", "-s -w"}, {"-ldflags=-s -w"}} {
-		original := strings.Join(args, " ")
-		got, err := nativeBuildArgs(src, args)
-		if err != nil {
-			t.Fatal(err)
-		}
-		joined := strings.Join(got, " ")
-		if !strings.HasPrefix(joined, original) || strings.Count(joined, "-ldflags") != 1 ||
-			!strings.Contains(joined, "-X github.com/vrooli/vrooli/internal/buildinfo.RuntimeHomeSnapshotBase64=") ||
-			strings.Join(args, " ") != original {
-			t.Fatal("expected one layout flag without mutating the input build")
-		}
 	}
 }

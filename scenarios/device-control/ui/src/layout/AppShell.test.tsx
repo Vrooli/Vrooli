@@ -1,83 +1,163 @@
-/**
- * AppShell tests — focus on the shell's structural contract (header + sidebar
- * + main + bottom nav) and compact header. Page content is exercised in the
- * per-page tests; this file only verifies the shell composes correctly.
- */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanupTestProviders } from "@vrooli/api-base/testing";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { renderWithProviders } from "../test-utils";
-import { selectors } from "../consts/selectors";
 import { setLocale } from "../i18n";
 import en from "../i18n/locales/en.json";
 import ja from "../i18n/locales/ja.json";
 import ar from "../i18n/locales/ar.json";
-import { TestAppRouter } from "../app/routes";
+import { AppRouter } from "../app/routes";
+import { setOperatorScope } from "../app/operator";
 
-const renderShell = () =>
-  renderWithProviders(<TestAppRouter initialEntries={["/"]} />, { withoutRouter: true });
+function renderShell(path = "/") {
+  return renderWithProviders(<AppRouter initialEntries={[path]} />, { withoutRouter: true });
+}
 
-describe("AppShell structure (cimode)", () => {
-  afterEach(() => {
-    cleanup();
-  });
-
-  it("renders the title, sidebar, bottom nav, and main outlet", async () => {
-    renderShell();
-    expect(await screen.findByTestId(selectors.layout.shell)).toBeInTheDocument();
-    expect(screen.getByTestId(`${selectors.layout.shell}-header`)).toBeInTheDocument();
-    expect(screen.getByTestId(`${selectors.layout.shell}-sidebar`)).toBeInTheDocument();
-    expect(screen.getByTestId(`${selectors.layout.shell}-tabs`)).toBeInTheDocument();
-    expect(screen.getByTestId(`${selectors.layout.shell}-main`)).toBeInTheDocument();
-    expect(screen.getByTestId(selectors.app.title)).toBeInTheDocument();
-  });
-
-  it("keeps locale switching out of the header chrome", () => {
-    renderShell();
-    expect(screen.queryByTestId(selectors.settingsPage.localeOption({ code: "en" }))).not.toBeInTheDocument();
-    expect(screen.queryByTestId(selectors.settingsPage.localeOption({ code: "ja" }))).not.toBeInTheDocument();
-  });
-});
-
-describe("Locale switching through the shell (real locales)", () => {
+describe("Device Control shell", () => {
   beforeEach(async () => {
     await setLocale("en");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(Response.json({ surfaces: [] }, { headers: { "X-Surface-Scope": "owner" } })),
+      ),
+    );
   });
-
   afterEach(() => {
-    cleanup();
+    cleanupTestProviders();
+    setOperatorScope(null);
+    vi.unstubAllGlobals();
   });
 
-  it("renders English copy by default and reflects it on <html>", async () => {
+  it("declares a working inventory only after contentful paint", async () => {
+    const clock = performance;
+    const mark = vi.fn();
+    vi.stubGlobal("performance", { now: () => clock.now(), getEntriesByName: () => [], mark });
+    const observers = new Set<(name: string) => void>();
+    class Observer {
+      static supportedEntryTypes = ["paint"];
+      private readonly receive: (name: string) => void;
+      constructor(callback: (list: { getEntriesByName: (name: string) => object[] }) => void) {
+        this.receive = (name) =>
+          callback({ getEntriesByName: (expected) => (expected === name ? [{}] : []) });
+      }
+      observe() {
+        observers.add(this.receive);
+      }
+      disconnect() {
+        observers.delete(this.receive);
+      }
+    }
+    vi.stubGlobal("PerformanceObserver", Observer);
+    renderShell("/");
+    await screen.findByRole("button", { name: en.welcome.browser });
+    expect(observers.size).toBe(1);
+    observers.forEach((notify) => notify("first-paint"));
+    expect(mark).not.toHaveBeenCalled();
+    observers.forEach((notify) => notify("first-contentful-paint"));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(mark).toHaveBeenCalledOnce();
+    expect(mark).toHaveBeenCalledWith("app-interactive");
+    expect(observers.size).toBe(0);
+  });
+
+  it.each([401, 403, 502, 503])(
+    "settles a bare %i without remounting the destination and recovers on request",
+    async (status) => {
+      const denied = status === 401 || status === 403;
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(new Response(null, { status }))
+        .mockImplementation(() => Promise.resolve(Response.json({ surfaces: [] })));
+      vi.stubGlobal("fetch", fetch);
+      renderShell("/");
+      const retry = await screen.findByRole("button", { name: denied ? en.access.check : en.common.retry });
+      expect(screen.queryByRole("navigation")).toBeNull();
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await userEvent.setup().click(retry);
+      await screen.findByRole("navigation");
+      expect(fetch).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it.each(["/library?new=browser", "/runs", "/schedules", "/settings"])(
+    "checks the operator at %s without requiring the device inventory",
+    async (path) => {
+      const access = vi.fn((_url: string, init: RequestInit) =>
+        Promise.resolve(
+          new Response(null, {
+            status: init.method === "HEAD" ? 200 : 503,
+            headers: { "X-Surface-Scope": "owner" },
+          }),
+        ),
+      );
+      vi.stubGlobal("fetch", access);
+      renderShell(path);
+      await screen.findByRole("navigation");
+      const inventory = access.mock.calls.filter(([url]) => url.endsWith("/surfaces"));
+      expect(inventory).toEqual([[expect.anything(), expect.objectContaining({ method: "HEAD" })]]);
+    },
+  );
+
+  it.each([200, 403, 503])(
+    "stops before mounting private saved work when access returns %i without a scope",
+    async (status) => {
+      const access = vi.fn(() => Promise.resolve(new Response(null, { status })));
+      vi.stubGlobal("fetch", access);
+      renderShell("/library?new=browser");
+      await screen.findByRole("button", { name: status === 403 ? en.access.check : en.common.retry });
+      expect(screen.queryByRole("navigation")).toBeNull();
+      expect(access).toHaveBeenCalledTimes(1);
+      expect(access).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: "HEAD" }));
+    },
+  );
+
+  it("drops expired operator state once before settling a denied reentry", async () => {
+    setOperatorScope("previous");
+    const access = vi.fn(() => Promise.resolve(new Response(null, { status: 403 })));
+    vi.stubGlobal("fetch", access);
+    renderShell("/runs");
+    await screen.findByRole("button", { name: en.access.check });
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(access).toHaveBeenCalledTimes(2);
+  });
+
+  it("shares one navigation and a working skip link across screen sizes", async () => {
     renderShell();
-    // Sidebar + bottom-nav both render the label, so there will be ≥1 match.
-    expect((await screen.findAllByText(en.layout.nav.dashboard)).length).toBeGreaterThan(0);
-    expect(document.documentElement.lang).toBe("en");
-    expect(document.documentElement.dir).toBe("ltr");
+    const user = userEvent.setup();
+    const nav = await screen.findByRole("navigation");
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((item) => item.textContent),
+    ).toEqual(["Devices", "Live", "Library", "Runs", "Schedules"]);
+    expect(within(nav).getByRole("link", { name: "Devices" })).toHaveAttribute("aria-current", "page");
+    await user.click(screen.getByText(en.layout.skip));
+    expect(screen.getByRole("main")).toHaveFocus();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
-  it("switches to Japanese when the 日本語 toggle is clicked", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<TestAppRouter initialEntries={["/settings"]} />, { withoutRouter: true });
-    await screen.findByTestId(selectors.pages.settings);
-    await user.click(screen.getByTestId(selectors.settingsPage.localeOption({ code: "ja" })));
-
-    await waitFor(() => {
-      expect(screen.getAllByText(ja.layout.nav.dashboard).length).toBeGreaterThan(0);
-    });
-    expect(document.documentElement.lang).toBe("ja");
+  it.each(["/devices", "/devices/"])("keeps the inventory selected at %s", async (path) => {
+    renderShell(path);
+    const nav = await screen.findByRole("navigation");
+    expect(within(nav).getByRole("link", { name: en.layout.nav.devices })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(within(nav).getByRole("link", { name: en.layout.nav.live })).not.toHaveAttribute("aria-current");
   });
 
-  it("flips <html dir> to rtl when an RTL locale (ar) is chosen", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<TestAppRouter initialEntries={["/settings"]} />, { withoutRouter: true });
-    await screen.findByTestId(selectors.pages.settings);
-    await user.click(screen.getByTestId(selectors.settingsPage.localeOption({ code: "ar" })));
-
-    await waitFor(() => {
-      expect(document.documentElement.dir).toBe("rtl");
-      expect(screen.getAllByText(ar.layout.nav.dashboard).length).toBeGreaterThan(0);
-    });
+  it.each([
+    ["ja", "ltr", ja],
+    ["ar", "rtl", ar],
+  ] as const)("switches the whole shell to %s in Settings", async (code, dir, messages) => {
+    renderShell("/settings");
+    const select = await screen.findByRole("combobox", { name: en.pages.settings.localeHeading });
+    await userEvent.setup().selectOptions(select, code);
+    expect(await screen.findByRole("link", { name: messages.layout.nav.devices })).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe(code);
+    expect(document.documentElement.dir).toBe(dir);
   });
 });

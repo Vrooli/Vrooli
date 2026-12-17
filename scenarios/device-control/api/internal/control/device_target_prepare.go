@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	authdomain "device-control/internal/auth"
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/androidadb"
+	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
 )
 
 const deviceTargetPrepareActorPrefix = "web-console:device-target-prepare:"
@@ -76,7 +76,7 @@ func parseWorkspacePrepareOwners(raw string) (map[string]string, error) {
 
 func (s *Service) canPrepareDeviceTarget(ctx context.Context, record devicedomain.Record, owner string) bool {
 	if !prepareOwnerID.MatchString(owner) || !localAndroidTarget(record) || deviceFromRecord(record).Kind != "physical" ||
-		record.Status == "unauthorized" || firstNonEmpty(adbSerialClaim(record), record.Serial) == "" {
+		record.Status == "unauthorized" || firstNonEmpty(record.ADBSerialClaim(), record.Serial) == "" {
 		return false
 	}
 	s.mu.Lock()
@@ -124,7 +124,7 @@ func (s *Service) deviceTargetPrepareProfile(ctx context.Context, id string) str
 		return ""
 	}
 	candidate, reason := authdomain.UnlockCandidate(s.auth.List(ctx), id)
-	if reason != "" || (candidate.Method != authdomain.MethodPIN && candidate.Method != authdomain.MethodNumeric) {
+	if method, known := authdomain.LookupUnlockMethod(candidate.Method); reason != "" || !known || method.Secret == authdomain.SecretNone {
 		return ""
 	}
 	status := s.auth.ProviderStatus(ctx, candidate)
@@ -144,13 +144,25 @@ func (s *Service) PrepareDeviceTarget(ctx context.Context, id, owner string) (De
 	if !s.canPrepareDeviceTarget(ctx, record, owner) {
 		return DeviceTarget{}, ErrDeviceTargetPrepareForbidden
 	}
-	if err := s.prepareDeviceTargetScreen(ctx, id, owner); err != nil {
+	before, err := s.prepareDeviceTargetScreen(ctx, id, owner, "ready")
+	if err != nil {
 		return DeviceTarget{}, err
+	}
+	if before.LockState == "locked" {
+		// It was locked when this workspace opened it, so it is locked again
+		// once nobody here is using it.
+		s.locks.owe(id, owner, time.Now())
 	}
 	return s.GetDeviceTarget(ctx, id, owner)
 }
 
-func (s *Service) prepareDeviceTargetScreen(ctx context.Context, id, owner string) (err error) {
+// prepareDeviceTargetScreen runs one verified screen operation, "ready" or
+// "sleep", and reports the state it found.
+func (s *Service) prepareDeviceTargetScreen(ctx context.Context, id, owner, operation string) (before strategy.DeviceState, err error) {
+	return before, s.deviceTargetScreen(ctx, id, owner, operation, &before)
+}
+
+func (s *Service) deviceTargetScreen(ctx context.Context, id, owner, operation string, before *strategy.DeviceState) (err error) {
 	lease, err := s.acquireSession(ctx, id, deviceTargetPrepareActorPrefix+owner, deviceTargetTTL, false)
 	if errors.Is(err, ErrDeviceTargetBusy) {
 		return ErrDeviceTargetBusy
@@ -159,9 +171,8 @@ func (s *Service) prepareDeviceTargetScreen(ctx context.Context, id, owner strin
 		return ErrDeviceTargetUnavailable
 	}
 	defer func() {
-		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		if _, releaseErr := s.ReleaseContext(cleanup, lease.ID); releaseErr != nil {
+
+		if _, releaseErr := s.ReleaseContext(ctx, lease.ID); releaseErr != nil {
 			err = ErrDeviceTargetUnavailable
 		}
 	}()
@@ -189,9 +200,23 @@ func (s *Service) prepareDeviceTargetScreen(ctx context.Context, id, owner strin
 	}
 	profileID := s.deviceTargetPrepareProfile(opCtx, id)
 	request := ScreenRequest{AuthProfileID: profileID}
-	result := ScreenResult{DeviceID: id, Operation: "ready", Status: "unavailable", Transport: route}
-	if result, err := s.applyScreenOperation(opCtx, request, result, lease, adapter, true); err != nil || result.Status != "verified" || opCtx.Err() != nil {
+	result := ScreenResult{DeviceID: id, Operation: operation, Status: "unavailable", Transport: route}
+	result, err = s.applyScreenOperation(opCtx, request, result, lease, adapter, true)
+	*before = result.Before
+	switch {
+	case opCtx.Err() != nil:
 		return ErrDeviceTargetUnavailable
+	case err == nil && result.Status == "verified":
+		return nil
+	case result.After.LockState != "locked":
+		return ErrDeviceTargetUnavailable
+	case profileID == "":
+		// A swipe did not open it, so it has a code nobody saved or one the
+		// device already refused.
+		return ErrDeviceTargetLocked
 	}
-	return nil
+	if profile, _ := s.auth.Get(opCtx, profileID); profile.LastOutcome == authdomain.OutcomeWrongCredential {
+		return ErrDeviceTargetUnlockRejected
+	}
+	return ErrDeviceTargetUnavailable
 }

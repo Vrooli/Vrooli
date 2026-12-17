@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/desktophelper"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/owneridentity"
 	"github.com/vrooli/api-core/targetmodel"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
 )
 
 type desktopIdentityFixture struct {

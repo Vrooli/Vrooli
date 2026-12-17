@@ -76,6 +76,12 @@ func (s *DefaultService) processResults(smokeTestID, scenarioName, platform, art
 	}
 
 	// Check execution error
+	if failed, ok := execErr.(*EvidenceGateError); ok {
+		s.recordTypedFailure(smokeTestID, NewValidationError(failed.Error(), map[string]string{
+			"gate": string(failed.Name), "disposition": string(failed.Disposition),
+		}))
+		return
+	}
 	if execErr != nil {
 		smokeErr := s.buildExecutionError(execErr, execResult, displayCommand, platform, lastState)
 		s.recordTypedFailure(smokeTestID, smokeErr)

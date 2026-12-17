@@ -63,13 +63,6 @@ func NewAnchorStoreWithDB(db AnchorDB) (*AnchorStore, error) {
 	if db == nil {
 		return s, nil
 	}
-	if _, err := db.ExecContext(context.Background(), `CREATE TABLE IF NOT EXISTS device_control_anchors (
- id TEXT PRIMARY KEY, name TEXT NOT NULL, target TEXT NOT NULL, bounds_json TEXT NOT NULL,
- confidence REAL NOT NULL, created_at TEXT NOT NULL, frame_sha256 TEXT NOT NULL DEFAULT ''
-); CREATE INDEX IF NOT EXISTS device_control_anchors_target ON device_control_anchors(target, name);`); err != nil {
-		return nil, fmt.Errorf("initialize anchor store: %w", err)
-	}
-	_, _ = db.ExecContext(context.Background(), `ALTER TABLE device_control_anchors ADD COLUMN frame_sha256 TEXT NOT NULL DEFAULT ''`)
 	rows, err := db.QueryContext(context.Background(), `SELECT id, name, target, bounds_json, confidence, created_at, frame_sha256 FROM device_control_anchors`)
 	if err != nil {
 		return nil, fmt.Errorf("load anchors: %w", err)

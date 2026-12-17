@@ -17,11 +17,14 @@
 package modules
 
 import (
-	"device-control/internal/module"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/module"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/surfaces"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/verification"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/workbench"
 
-	capsH "device-control/handlers/capabilities"
-	controlH "device-control/handlers/control"
-	deviceworkspaceH "device-control/handlers/deviceworkspace"
+	capsH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/capabilities"
+	controlH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/control"
+	deviceworkspaceH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/deviceworkspace"
 
 	apidb "github.com/vrooli/api-core/database"
 	agentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/agents"
@@ -40,9 +43,9 @@ import (
 	strategiesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/strategies/strategies_v1connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	healthH "device-control/handlers/health"
-	lifecycleH "device-control/handlers/lifecycle"
-	localdb "device-control/internal/database"
+	healthH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/health"
+	lifecycleH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/lifecycle"
+	localdb "github.com/vrooli/vrooli/scenarios/device-control/api/internal/database"
 )
 
 // AllEndpoints returns every domain's static endpoint descriptors in a
@@ -57,6 +60,10 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, deviceworkspaceH.Endpoints...)
 	out = append(out, deviceworkspaceH.HistoryEndpoints...)
 	out = append(out, deviceworkspaceH.AgentEndpoints...)
+	out = append(out, surfaces.Endpoints...)
+	out = append(out, verification.Endpoints...)
+	out = append(out, workbench.Endpoints...)
+	out = append(out, browserEndpoints()...)
 	out = append(out,
 		module.EndpointDescriptor{ID: "auth_rpc_list", Path: authconnect.AuthenticationServiceListProfilesProcedure, Method: "POST", Summary: "List authentication profiles", Category: "auth"},
 		module.EndpointDescriptor{ID: "auth_rpc_get", Path: authconnect.AuthenticationServiceGetProfileProcedure, Method: "POST", Summary: "Get authentication profile", Category: "auth"},
@@ -114,7 +121,7 @@ type ProtoFileEntry struct {
 // AllProtoFiles returns the proto FileDescriptor backing each
 // Connect-mounted domain module, in registration order.
 func AllProtoFiles() []ProtoFileEntry {
-	return []ProtoFileEntry{
+	return append([]ProtoFileEntry{
 		{Module: "auth", File: authv1.File_device_control_v1_auth_auth_proto},
 		{Module: "agents", File: agentsv1.File_device_control_v1_agents_agents_proto},
 		{Module: "devices", File: devicesv1.File_device_control_v1_devices_devices_proto},
@@ -122,7 +129,7 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "sessions", File: sessionsv1.File_device_control_v1_sessions_sessions_proto},
 		{Module: "flows", File: flowsv1.File_device_control_v1_flows_flows_proto},
 		{Module: "evidence", File: evidencev1.File_device_control_v1_evidence_evidence_proto},
-	}
+	}, browserProtocols...)
 }
 
 // AllSchemas returns every domain's schema provider plus the system
@@ -137,5 +144,8 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(localdb.SystemSchema),
 		apidb.SchemaProviderFunc(healthH.Schema),
 		apidb.SchemaProviderFunc(lifecycleH.Schema),
+		apidb.SchemaProviderFunc(surfaces.Schema),
+		apidb.SchemaProviderFunc(verification.Schema),
+		apidb.SchemaProviderFunc(workbench.Schema),
 	}
 }

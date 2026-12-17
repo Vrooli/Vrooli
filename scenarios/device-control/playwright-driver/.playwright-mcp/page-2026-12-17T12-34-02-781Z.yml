@@ -1,0 +1,3 @@
+- RootWebArea "Broker fixture"
+  - button "Continue" [ref=e223]
+  - textbox "Search" [ref=e256]

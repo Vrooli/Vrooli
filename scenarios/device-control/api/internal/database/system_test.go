@@ -11,7 +11,7 @@ import (
 
 	apidb "github.com/vrooli/api-core/database"
 
-	localdb "device-control/internal/database"
+	localdb "github.com/vrooli/vrooli/scenarios/device-control/api/internal/database"
 )
 
 // TestSystemSchema_IsEmpty is a deliberate tripwire. The system file

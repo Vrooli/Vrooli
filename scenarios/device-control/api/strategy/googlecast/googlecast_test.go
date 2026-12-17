@@ -2,18 +2,18 @@ package googlecast
 
 import (
 	"context"
+	"net"
 	"testing"
 
-	"device-control/strategy"
-
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/discovery"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 type fixtureClient struct {
 	status ReceiverStatus
 	volume float64
 	muted  bool
-	media  []string
 }
 
 func (f *fixtureClient) Status(context.Context) (ReceiverStatus, error) { return f.status, nil }
@@ -26,11 +26,7 @@ func (f *fixtureClient) SetMuted(_ context.Context, value bool) error {
 	f.muted = value
 	return nil
 }
-func (f *fixtureClient) Launch(context.Context, string) error { return nil }
-func (f *fixtureClient) Media(_ context.Context, action string) error {
-	f.media = append(f.media, action)
-	return nil
-}
+func (f *fixtureClient) Launch(context.Context, string) error    { return nil }
 func (f *fixtureClient) Observe(context.Context, Observer) error { return nil }
 func (f *fixtureClient) Close() error                            { return nil }
 
@@ -58,8 +54,7 @@ func TestGoogleCastDeclaresStateBearingPropertiesAndReadsThem(t *testing.T) {
 	require.Equal(t, "Cast reports receiver volume, not the physical output volume", state.Unavailable["physical_output_volume"])
 	require.NoError(t, s.SetProperty(context.Background(), strategy.PropertySet{Name: "volume", Value: 0.7}))
 	require.Equal(t, 0.7, client.volume)
-	require.NoError(t, s.ControlMedia(context.Background(), strategy.MediaCommand{Action: "pause"}))
-	require.Equal(t, []string{"pause"}, client.media)
+	require.Error(t, s.ControlMedia(context.Background(), strategy.MediaCommand{Action: "pause"}))
 }
 
 func TestGoogleCastConformanceCoversFramelessStateAndMediaTransport(t *testing.T) {
@@ -98,3 +93,35 @@ func TestGoogleCastEnumerationPreservesHardwareIdentity(t *testing.T) {
 type fixtureDiscovery struct{ devices []Device }
 
 func (f fixtureDiscovery) DiscoverCast(context.Context) ([]Device, error) { return f.devices, nil }
+
+func TestCastReceiverCommandsUseTypedProperties(t *testing.T) {
+	client := &fixtureClient{}
+	s := New(WithClient(client))
+	require.NoError(t, s.ControlMedia(t.Context(), strategy.MediaCommand{Action: "volume-set", Value: 0.34}))
+	require.Equal(t, 0.34, client.volume)
+	require.NoError(t, s.ControlMedia(t.Context(), strategy.MediaCommand{Action: "mute"}))
+	require.True(t, client.muted)
+	require.NoError(t, s.ControlMedia(t.Context(), strategy.MediaCommand{Action: "mute", Value: false}))
+	require.False(t, client.muted)
+	require.Error(t, s.ControlMedia(t.Context(), strategy.MediaCommand{Action: "volume-set", Value: 1.5}))
+	require.Equal(t, 0.34, client.volume)
+	require.Error(t, s.ControlMedia(t.Context(), strategy.MediaCommand{Action: "play"}))
+}
+
+func TestCastDiscoveryTreatsDualStackAsOneReceiver(t *testing.T) {
+	records := []discovery.ServiceInstance{
+		{Instance: "speaker", Interface: "lan0", Port: 8009, Addrs: []net.IP{net.ParseIP("fe80::9"), net.ParseIP("2001:db8::1"), net.ParseIP("192.0.2.4")}, TXT: map[string]string{"id": "speaker", "fn": "Kitchen"}},
+		{Instance: "missing-id", Port: 8009, Addrs: []net.IP{net.ParseIP("192.0.2.5")}},
+	}
+	found, err := services(records)
+	require.NoError(t, err)
+	require.Len(t, found, 1)
+	require.Equal(t, "google-cast:speaker", found[0].InventoryID())
+	require.Equal(t, "192.0.2.4:8009", found[0].Endpoint)
+	require.Equal(t, []string{"[2001:db8::1]:8009", "[fe80::9%lan0]:8009"}, found[0].alternatives)
+	duplicate := found[0]
+	duplicate.Endpoint = "192.0.2.1:8009"
+	client := &fixtureClient{}
+	_, err = New(WithDevices(found[0], duplicate), WithClient(client)).ForDevice("speaker").(strategy.Enumerator).Enumerate(t.Context())
+	require.ErrorContains(t, err, "multiple Cast services")
+}

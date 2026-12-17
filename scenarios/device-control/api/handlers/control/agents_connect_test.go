@@ -2,9 +2,9 @@ package control
 
 import (
 	"context"
-	internal "device-control/internal/control"
 	"errors"
 	"github.com/vrooli/cli-core/cliutil"
+	internal "github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
 	"strings"
 	"testing"
 

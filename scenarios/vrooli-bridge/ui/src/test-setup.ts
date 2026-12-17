@@ -55,6 +55,11 @@ afterEach(() => {
 // rather than process-wide unwiring.
 vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 
+// jsdom does not implement scrolling; overlay scroll-lock restores position via
+// window.scrollTo on close, so dialogs would emit console errors under the
+// console guard without this environment stub.
+window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+
 Object.defineProperty(window, "matchMedia", {
   configurable: true,
   writable: true,

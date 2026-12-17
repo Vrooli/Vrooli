@@ -1,15 +1,16 @@
 package control
 
 import (
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"testing"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	"device-control/internal/identity"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 func TestRetainedAVDIdentityDoesNotRouteLegacyPortLease(t *testing.T) {
@@ -29,11 +30,11 @@ func TestRetainedAVDIdentityDoesNotRouteLegacyPortLease(t *testing.T) {
 		record.Kind, record.Endpoint, record.StrategyID, record.Transport = "emulator", endpoint, fixture.ID(), "usb"
 		record.Status, record.Health = strategy.StatusAvailable, strategy.StatusAvailable
 		record = service.devices.UpsertIdentity(record)
-		require.NoError(t, service.persistObservedTransportProfiles(ctx, record))
-		require.NoError(t, service.persistIdentityClaims(ctx, record))
+		require.NoError(t, service.persistInventory(ctx, nil, record))
+
 	}
 	now := time.Now().UTC()
-	_, err := db.ExecContext(ctx, `INSERT INTO device_control_sessions (id, device_id, actor, state, lease_token, expires_at, created_at) VALUES (?, ?, 'legacy operator', 'held', 'legacy-token', ?, ?)`, "legacy-session", legacyID, now.Add(time.Minute).Format(time.RFC3339Nano), now.Format(time.RFC3339Nano))
+	_, err := db.ExecContext(ctx, `INSERT INTO device_control_sessions (id, device_id, actor, state, lease_digest, expires_at, created_at) VALUES (?, ?, 'legacy operator', 'held', ?, ?, ?)`, "legacy-session", legacyID, sessions.Digest("legacy-token"), now.Add(time.Minute).Format(time.RFC3339Nano), now.Format(time.RFC3339Nano))
 	require.NoError(t, err)
 
 	reloaded, err := NewWithDB(registry, db)

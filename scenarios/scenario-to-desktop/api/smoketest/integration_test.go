@@ -133,7 +133,6 @@ func TestIntegration_TimeoutBehavior(t *testing.T) {
 
 	absPath, _ := filepath.Abs(fixturePath)
 
-	// Test actual timeout using SMOKE_TEST_DELAY_MS environment variable
 	store := mocks.NewMockStore()
 	store.AddStatus(&smoketest.Status{
 		SmokeTestID:  "integration-timeout",
@@ -175,7 +174,7 @@ func TestIntegration_TimeoutBehavior(t *testing.T) {
 		Err     error
 	}{
 		Cmd:     absPath,
-		Args:    []string{"--smoke-test"},
+		Args:    []string{"--smoke-test", "--delay=10000"},
 		Display: absPath + " --smoke-test",
 	}
 
@@ -195,12 +194,6 @@ func TestIntegration_TimeoutBehavior(t *testing.T) {
 	)
 
 	ctx := context.Background()
-
-	// Set the delay via environment variable to cause timeout
-	// The executor allows five seconds for bounded diagnostics after the
-	// configured one-second readiness budget. Keep the fixture beyond both.
-	os.Setenv("SMOKE_TEST_DELAY_MS", "10000")
-	defer os.Unsetenv("SMOKE_TEST_DELAY_MS")
 
 	service.PerformSmokeTest(ctx, "integration-timeout", "test-scenario", absPath, "linux")
 
@@ -255,7 +248,7 @@ func TestIntegration_StderrCapture(t *testing.T) {
 		Err     error
 	}{
 		Cmd:     absPath,
-		Args:    []string{"--smoke-test"},
+		Args:    []string{"--smoke-test", "--stderr"},
 		Display: absPath + " --smoke-test",
 	}
 
@@ -273,10 +266,6 @@ func TestIntegration_StderrCapture(t *testing.T) {
 		8080,
 		nil, // telemetryExtractor - not needed for this test
 	)
-
-	// Set environment to trigger stderr output
-	os.Setenv("SMOKE_TEST_STDERR", "1")
-	defer os.Unsetenv("SMOKE_TEST_STDERR")
 
 	ctx := context.Background()
 	service.PerformSmokeTest(ctx, "integration-stderr", "test-scenario", absPath, "linux")

@@ -29,7 +29,7 @@ export function HealthCard() {
       refreshing={isFetching && !isLoading}
       onRefresh={handleRefresh}
       title={t(strings.health.title)}
-      description={t(strings.pages.dashboard.description)}
+      description={t(strings.common.host)}
       serviceLabel={t(strings.health.serviceLabel)}
       timestampLabel={t(strings.health.timestampLabel)}
       loadingLabel={t(strings.health.loading)}
@@ -54,9 +54,6 @@ export function HealthCard() {
               </dd>
             </div>
           </dl>
-          <p data-testid={selectors.notifications.summary}>
-            {t(strings.notifications.summary, { count: refreshCount })}
-          </p>
         </>
       }
       testIds={selectors.health}

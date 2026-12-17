@@ -13,15 +13,14 @@ import (
 	"sync"
 	"testing"
 
-	"device-control/internal/androidartifact"
-	"device-control/internal/conformance"
-	"device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/androidadb"
-	"device-control/strategy/androidtvremote"
-	"device-control/strategy/googlecast"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidartifact"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/conformance"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidtvremote"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/googlecast"
 )
 
 // androidADBRouteRunner is a stateful, command-level fixture for the concrete
@@ -176,8 +175,7 @@ func androidADBFixturePNG() []byte {
 func androidADBRouteService(t *testing.T, runner *androidADBRouteRunner) (*Service, *androidadb.Adapter) {
 	t.Helper()
 	adapter := androidadb.NewWithRunner(runner, "serial-1")
-	service := New(strategyregistry.New(adapter))
-	service.SetEvidenceDir(t.TempDir())
+	service := newCaptureService(t, adapter)
 	capabilities := []strategy.Capability{
 		{Name: strategy.CapScreenControl, Status: strategy.StatusAvailable},
 		{Name: strategy.CapInput, Status: strategy.StatusAvailable},

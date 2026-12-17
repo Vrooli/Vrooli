@@ -33,6 +33,11 @@ import { i18n } from "./i18n";
 
 installJsdomTestEnvironment();
 
+if (!Reflect.has(HTMLDialogElement.prototype, "showModal")) {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+}
+
 let finishConsoleGuard: () => void;
 
 beforeEach(async () => {

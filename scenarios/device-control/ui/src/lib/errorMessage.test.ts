@@ -1,7 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { makeApiError } from "../api/client";
+import { makeApiError, DeviceControlApiError } from "../api/client";
 import { i18n } from "../i18n";
 import { errorMessage } from "./errorMessage";
 
@@ -20,6 +20,13 @@ describe("errorMessage", () => {
     const err = makeApiError("invalid_request", "title is required", 400);
 
     expect(errorMessage(err, i18n.t)).toContain("Invalid input:");
+  });
+
+  it("shows recovery guidance without exposing the remote driver message", () => {
+    const privateMessage = "https://fixture.test/sign-in?code=private";
+    expect(errorMessage(new DeviceControlApiError("control_busy", privateMessage, 409), i18n.t)).toContain("Activity");
+    expect(errorMessage(new DeviceControlApiError("input_uncertain", privateMessage, 422), i18n.t)).toContain("uncertain");
+    expect(errorMessage(new DeviceControlApiError("unmapped", privateMessage, 500), i18n.t)).not.toContain("private");
   });
 
   it("falls back to ordinary error messages", () => {

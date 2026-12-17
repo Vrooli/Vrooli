@@ -79,7 +79,7 @@ export function createUpdateApplyTransition(options: {
             if (state.phase !== "applying" || state.completion !== completion) throw new Error("update application was cancelled by an updater failure");
             state = { phase: "installing" };
             await options.install(restart, update);
-        }).catch(error => {
+        }).catch((error: unknown) => {
             state = { phase: "failed" };
             throw error;
         });
@@ -88,7 +88,12 @@ export function createUpdateApplyTransition(options: {
     };
     return {
         get phase() { return state.phase; },
-        failed() { state = { phase: "failed", completion: state.phase === "applying" || state.phase === "failed" ? state.completion : undefined }; },
+        failed() {
+            if (state.phase === "failed") return;
+            state = state.phase === "applying"
+                ? { phase: "failed", completion: state.completion }
+                : { phase: "failed" };
+        },
         downloaded(info: unknown): UpdateVerification {
             if (state.phase === "applying" || state.phase === "installing" || (state.phase === "failed" && state.completion)) return { ok: false, reason: "update installation is already in progress" };
             const result = verifyDownloadedUpdate(info, options.target);
@@ -99,7 +104,7 @@ export function createUpdateApplyTransition(options: {
         beforeQuit(event: { preventDefault(): void }): boolean {
             if (state.phase !== "pending" && state.phase !== "applying") return false;
             event.preventDefault();
-            void apply(false).catch(options.onFailure);
+            void apply(false).catch((error: unknown) => options.onFailure(error));
             return true;
         },
     };

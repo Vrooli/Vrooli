@@ -11,11 +11,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"device-control/internal/desktophelper"
-	"device-control/internal/desktopvideo"
-	"device-control/internal/desktopwebrtc"
-	"device-control/internal/native/x11"
-	"device-control/internal/sessions"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopvideo"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopwebrtc"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/native/x11"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 
 	"github.com/vrooli/platform-go/desktopowner"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
@@ -111,8 +111,8 @@ func (p *X11Provider) Readiness(ctx context.Context, displayID string) (*desktop
 	return r, nil
 }
 
-func (p *X11Provider) CaptureVP8(ctx context.Context, displayID string) ([]byte, time.Duration, error) {
-	frame, err := p.capture(ctx, displayID, func(ctx context.Context, view x11.Snapshot) ([]byte, error) {
+func (p *X11Provider) CaptureVP8(ctx context.Context, target desktopwebrtc.CaptureTarget) ([]byte, time.Duration, error) {
+	frame, err := p.capture(ctx, target, func(ctx context.Context, view x11.Snapshot) ([]byte, error) {
 		return p.encoder.EncodeRGBA(ctx, view.Image.Bounds().Dx(), view.Image.Bounds().Dy(), view.Image.Pix)
 	})
 	if errors.Is(err, desktopwebrtc.ErrPreviewProtected) || errors.Is(err, desktopwebrtc.ErrPreviewFocusUnknown) {
@@ -205,13 +205,13 @@ func (p *X11Provider) Shutdown() error {
 var _ desktopwebrtc.Provider = (*X11Provider)(nil)
 var _ desktopwebrtc.VP8Source = (*X11Provider)(nil)
 
-func (p *X11Provider) CaptureJPEG(ctx context.Context, displayID string) ([]byte, error) {
-	return p.capture(ctx, displayID, func(_ context.Context, view x11.Snapshot) ([]byte, error) {
+func (p *X11Provider) CaptureJPEG(ctx context.Context, target desktopwebrtc.CaptureTarget) ([]byte, error) {
+	return p.capture(ctx, target, func(_ context.Context, view x11.Snapshot) ([]byte, error) {
 		return desktopvideo.EncodeJPEG(view.Image, desktopwebrtc.MaxJPEGBytes)
 	})
 }
 
-func (p *X11Provider) capture(ctx context.Context, displayID string, encode func(context.Context, x11.Snapshot) ([]byte, error)) ([]byte, error) {
+func (p *X11Provider) capture(ctx context.Context, target desktopwebrtc.CaptureTarget, encode func(context.Context, x11.Snapshot) ([]byte, error)) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 4*time.Second)
 	defer cancel()
 	backend, err := p.native(ctx)
@@ -227,7 +227,7 @@ func (p *X11Provider) capture(ctx context.Context, displayID string, encode func
 		return nil, err
 	}
 	view, err := backend.Observe(ctx)
-	if err != nil || view.DisplayID != displayID {
+	if err != nil || view.DisplayID != target.DisplayID || view.GeometryRevision != target.GeometryRevision {
 		return nil, x11.ErrUnavailable
 	}
 	frame, err := encode(ctx, view)

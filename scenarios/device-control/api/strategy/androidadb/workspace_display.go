@@ -39,6 +39,12 @@ func (a *Adapter) readWorkspaceDisplay(ctx context.Context, tv bool) (WorkspaceD
 	if err != nil {
 		return WorkspaceDisplay{}, ErrWorkspaceDisplayUnavailable
 	}
+	if guest := scoped.pinnedGuest(); guest != nil {
+		display, err := guest.display.read(ctx, scoped)
+		if err != ErrWorkspaceDisplayUnavailable || ctx.Err() != nil {
+			return display, err
+		}
+	}
 
 	// Read fresh evidence for each operation. Run the independent filtered
 	// probes together so neither input nor capture pays three serial dumps.

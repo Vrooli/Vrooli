@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	authdomain "device-control/internal/auth"
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
+	authdomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/auth"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 
 	"github.com/stretchr/testify/require"
 )
@@ -23,6 +23,9 @@ type preparePhoneFixture struct {
 	*semanticScreenFixture
 	wrongCredential bool
 	unlockAttempts  int
+	swipeOpens      bool
+	dismissals      int
+	entered         []string
 	wakeStarted     chan struct{}
 	wakeCancelled   chan struct{}
 	wakeDrain       chan struct{}
@@ -41,8 +44,17 @@ func (f *preparePhoneFixture) SetScreenState(ctx context.Context, state string) 
 	return f.semanticScreenFixture.SetScreenState(ctx, state)
 }
 
+func (f *preparePhoneFixture) DismissKeyguard(context.Context) error {
+	f.dismissals++
+	if f.swipeOpens {
+		f.state.LockState = "unlocked"
+	}
+	return nil
+}
+
 func (f *preparePhoneFixture) Unlock(ctx context.Context, request strategy.UnlockRequest) (strategy.UnlockResult, error) {
 	f.unlockAttempts++
+	f.entered = append(f.entered, request.Method+":"+string(request.Secret))
 	if f.wrongCredential {
 		return strategy.UnlockResult{Outcome: authdomain.OutcomeWrongCredential, Attempts: 1}, nil
 	}
@@ -107,7 +119,7 @@ func TestDeviceTargetPrepareBindsExactOwnerAndReleasesControl(t *testing.T) {
 	}
 	_, err := svc.PrepareDeviceTarget(ctx, "Fixture phone", owner)
 	require.ErrorIs(t, err, ErrDeviceTargetUnknown)
-	require.Empty(t, svc.ListSessions())
+	require.Empty(t, svc.ListLiveSessions())
 	require.Empty(t, phone.calls)
 	require.Zero(t, phone.unlockAttempts)
 
@@ -166,12 +178,22 @@ func TestDeviceTargetPrepareUsesExistingVerifiedWorkspaceWriterAndSavedProfile(t
 		_, err = svc.PrepareDeviceTarget(request.ctx, preparePhoneID, request.owner)
 		require.ErrorIs(t, err, ErrDeviceTargetPrepareForbidden)
 	}
+	// A phone with nothing saved is tried with a swipe. A lock that needs a
+	// code stays locked and says so; a swipe lock opens.
 	unprofiled, err := svc.GetDeviceTarget(writer, otherPreparePhoneID, owner)
 	require.NoError(t, err)
-	require.False(t, unprofiled.CanPrepare)
+	require.True(t, unprofiled.CanPrepare)
 	_, err = svc.PrepareDeviceTarget(writer, otherPreparePhoneID, owner)
+	require.ErrorIs(t, err, ErrDeviceTargetLocked)
 	require.ErrorIs(t, err, ErrDeviceTargetUnavailable)
-	require.Empty(t, other.calls)
+	require.Equal(t, []string{"on"}, other.calls)
+	require.Equal(t, 1, other.dismissals)
+	require.Zero(t, other.unlockAttempts)
+	other.swipeOpens = true
+	swiped, err := svc.PrepareDeviceTarget(writer, otherPreparePhoneID, owner)
+	require.NoError(t, err)
+	require.Equal(t, "unlocked", swiped.LockState)
+	require.Zero(t, other.unlockAttempts)
 
 	before, err := svc.GetDeviceTarget(writer, preparePhoneID, owner)
 	require.NoError(t, err)
@@ -181,6 +203,7 @@ func TestDeviceTargetPrepareUsesExistingVerifiedWorkspaceWriterAndSavedProfile(t
 	require.Equal(t, "unlocked", after.LockState)
 	require.True(t, after.CanControl)
 	require.Equal(t, 1, phone.unlockAttempts)
+	require.Zero(t, phone.dismissals)
 	require.Empty(t, svc.ListLiveSessions())
 }
 
@@ -214,17 +237,22 @@ func TestDeviceTargetPrepareRefusesUnknownScreenAndDoesNotRetryWrongCredential(t
 
 	phone.state.LockState, phone.wrongCredential = "locked", true
 	_, err = svc.PrepareDeviceTarget(t.Context(), preparePhoneID, owner)
+	require.ErrorIs(t, err, ErrDeviceTargetUnlockRejected)
 	require.ErrorIs(t, err, ErrDeviceTargetUnavailable)
 	require.Equal(t, []string{"on"}, phone.calls)
 	require.Equal(t, 1, phone.unlockAttempts)
 	state, err = svc.GetDeviceTarget(t.Context(), preparePhoneID, owner)
 	require.NoError(t, err)
-	require.False(t, state.CanPrepare)
 	require.False(t, state.CanObserve)
 	require.False(t, state.CanControl)
+	// The refused code is never entered again. The next attempt can only
+	// swipe, and reports that the device needs its method saved.
 	_, err = svc.PrepareDeviceTarget(t.Context(), preparePhoneID, owner)
-	require.ErrorIs(t, err, ErrDeviceTargetUnavailable)
+	require.ErrorIs(t, err, ErrDeviceTargetLocked)
 	require.Equal(t, 1, phone.unlockAttempts)
+	unlock, err := svc.DeviceUnlock(t.Context(), preparePhoneID, owner)
+	require.NoError(t, err)
+	require.Equal(t, DeviceUnlock{Method: authdomain.MethodPIN, Attention: UnlockRejected, Methods: authdomain.UnlockMethods()}, unlock)
 	require.Empty(t, svc.ListLiveSessions())
 }
 
@@ -281,7 +309,7 @@ func TestDeviceTargetPrepareOwnerConfigurationFailsClosed(t *testing.T) {
 		require.ErrorIs(t, err, ErrDeviceTargetPrepareForbidden)
 	}
 	require.Empty(t, phone.calls)
-	require.Empty(t, svc.ListSessions())
+	require.Empty(t, svc.ListLiveSessions())
 }
 
 func TestSemanticScreenHoldsDeviceFenceUntilCancelledAdapterDrains(t *testing.T) {

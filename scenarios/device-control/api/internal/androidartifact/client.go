@@ -17,7 +17,7 @@ import (
 	"strconv"
 	"strings"
 
-	"device-control/internal/httpc"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/httpc"
 )
 
 const maxAPKBytes int64 = 1 << 30

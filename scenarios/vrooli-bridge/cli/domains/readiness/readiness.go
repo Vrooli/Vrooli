@@ -24,13 +24,13 @@ func Register(core *cliapp.ScenarioApp, _ []byte) (cliapp.SubcommandGroup, error
 		{Name: "firewall-inspect", Description: "Inspect exact UFW admission evidence through the setup-managed broker", NeedsAPI: true, DryRun: cliapp.DryRunUnsupported, Args: firewallArgs(false), RunCtx: firewallAction("inspect", false)},
 		{Name: "firewall-preview", Description: "Preview the exact scoped admission before confirming a mutation", NeedsAPI: true, DryRun: cliapp.DryRunUnsupported, Args: firewallArgs(false), RunCtx: firewallAction("preview", false)},
 		{Name: "firewall-verify", Description: "Verify exact UFW admission evidence through the setup-managed broker", NeedsAPI: true, DryRun: cliapp.DryRunUnsupported, Args: firewallArgs(false), RunCtx: firewallAction("verify", false)},
-		{Name: "firewall-allow", Description: "Allow one candidate IP to Bridge port 18767 after explicit confirmation", NeedsAPI: true, DryRun: cliapp.DryRunUnsupported, Args: firewallArgs(true), RunCtx: firewallAction("allow", true)},
+		{Name: "firewall-allow", Description: "Allow one candidate IP (onboarding admission, pending join, or explicit owner IP) to Bridge port 18767 after confirmation", NeedsAPI: true, DryRun: cliapp.DryRunUnsupported, Args: firewallArgs(true), RunCtx: firewallAction("allow", true)},
 		{Name: "firewall-revoke", Description: "Remove the exact managed candidate admission rule after explicit confirmation", NeedsAPI: true, DryRun: cliapp.DryRunUnsupported, Args: firewallArgs(true), RunCtx: firewallAction("revoke", true)},
 	}}, nil
 }
 
 func firewallArgs(mutation bool) cliapp.ArgSchema {
-	flags := []cliapp.Flag{{Name: "candidate-ip", Required: true, Description: "Exact source IP recorded for the failed candidate admission"}}
+	flags := []cliapp.Flag{{Name: "candidate-ip", Required: true, Description: "Candidate source IP recorded by a failed onboarding admission, reported by a pending machine join, or supplied explicitly by the owner"}}
 	if mutation {
 		flags = append(flags, cliapp.Flag{Name: "confirm", Required: true, Description: "Required literal confirmation: true"})
 	}
@@ -50,6 +50,12 @@ type readinessResponse struct {
 		Category string `json:"category"`
 		SourceIP string `json:"source_ip"`
 	} `json:"last_candidate"`
+	PendingJoin *struct {
+		Host     string `json:"host"`
+		Endpoint string `json:"endpoint"`
+		State    string `json:"state"`
+		SourceIP string `json:"source_ip"`
+	} `json:"pending_join"`
 }
 
 func status(ctx cliapp.RunContext) error {
@@ -78,11 +84,28 @@ func status(ctx cliapp.RunContext) error {
 		}
 		triage = append(triage, cliapp.TriageGroup{Heading: "Latest candidate admission", Items: items})
 	}
-	return ctx.RenderOperational(cliapp.OperationalReport{Status: []string{"Bridge readiness: " + result.Status, strings.Join(lines, "\n")}, Triage: triage, NextSteps: []string{"Use `readiness configure --endpoint <url> --reachability-mode <lan|tunnel|manual>` to set the default."}})
+	if result.PendingJoin != nil {
+		items := []string{fmt.Sprintf("name: %s", result.PendingJoin.Host), fmt.Sprintf("state: %s", result.PendingJoin.State)}
+		if result.PendingJoin.Endpoint != "" {
+			items = append(items, "endpoint: "+result.PendingJoin.Endpoint)
+		}
+		if result.PendingJoin.SourceIP != "" {
+			items = append(items, "candidate source: "+result.PendingJoin.SourceIP)
+		}
+		triage = append(triage, cliapp.TriageGroup{Heading: "Pending machine join", Items: items})
+	}
+	next := []string{"Use `readiness configure --endpoint <url> --reachability-mode <lan|tunnel|manual>` to set the default."}
+	if result.PendingJoin != nil && result.PendingJoin.SourceIP != "" {
+		next = append(next, fmt.Sprintf("If the firewall blocks the join, run `readiness firewall-allow --candidate-ip %s --confirm true`.", result.PendingJoin.SourceIP))
+	}
+	return ctx.RenderOperational(cliapp.OperationalReport{Status: []string{"Bridge readiness: " + result.Status, strings.Join(lines, "\n")}, Triage: triage, NextSteps: next})
 }
 
 func firewallAction(action string, mutation bool) func(cliapp.RunContext) error {
 	return func(ctx cliapp.RunContext) error {
+		if mutation && ctx.Flag("confirm") != "true" {
+			return fmt.Errorf("--confirm true is required for firewall mutation")
+		}
 		payload := map[string]any{"action": action, "candidate_ip": ctx.Flag("candidate-ip")}
 		if mutation {
 			payload["confirm"] = ctx.Flag("confirm") == "true"
@@ -98,9 +121,6 @@ func firewallAction(action string, mutation bool) func(cliapp.RunContext) error 
 		}
 		if err := json.Unmarshal(data, &result); err != nil {
 			return fmt.Errorf("decode firewall result: %w", err)
-		}
-		if mutation && ctx.Flag("confirm") != "true" {
-			return fmt.Errorf("--confirm true is required for firewall mutation")
 		}
 		return ctx.RenderMutation(cliapp.MutationReport{Result: []string{fmt.Sprintf("Firewall %s: %s", action, result.Status)}, Changes: []string{fmt.Sprintf("candidate IP: %s", ctx.Flag("candidate-ip")), fmt.Sprintf("changed: %t", result.Changed)}, NextCommand: []string{"`readiness status` — refresh candidate admission evidence; retry onboarding after verified admission."}})
 	}

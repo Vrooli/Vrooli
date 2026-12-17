@@ -1,6 +1,6 @@
 {
   "_metadata": {
-    "description": "Requirement stubs scaffolded from the P0 operational targets.",
+    "description": "Core device capabilities and control safety.",
     "last_validated_at": "2026-11-22T20:54:03-05:00",
     "module": "P0-targets",
     "priority": "P0",
@@ -35,7 +35,7 @@
       "status": "complete",
       "prd_ref": "OT-P0-002",
       "criticality": "P0",
-      "description": "`device-control strategy verify \u003cid\u003e` runs a fixed suite against any registered strategy and reports which capability tiers it satisfies and therefore which flow step kinds it can execute. Adding a strategy means implementing the floor and passing the suite — no engine changes.",
+      "description": "`device-control strategy verify <id>` runs a fixed suite against any registered strategy and reports which capability tiers it satisfies and therefore which flow step kinds it can execute. Adding a strategy means implementing the floor and passing the suite — no engine changes.",
       "validation": [
         {
           "type": "test",
@@ -97,11 +97,11 @@
     },
     {
       "id": "DVC-P0-005",
-      "title": "Flow schema, bounded waits, and pre-execution capability gap report",
+      "title": "Flow readiness and limits",
       "status": "complete",
       "prd_ref": "OT-P0-005",
       "criticality": "P0",
-      "description": "One flow envelope with composable step vocabularies: device verbs, AI-assisted steps, control flow, bounded readiness and settle policies, and delegation to a browser-automation-studio flow. Steps declare required capabilities so a flow is checked against a strategy before execution and yields a capability gap report instead of a mid-run failure. Waits are named bounded policies with upper bounds; an exceeded bound is an evidence-visible failure, never a longer sleep.",
+      "description": "Resolve a typed sequence of device, embedded web, goal and control-flow steps against probed capabilities before dispatch. Apply bounded readiness and settle policies and report unmet conditions and timeouts.",
       "validation": [
         {
           "type": "test",

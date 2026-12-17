@@ -480,6 +480,80 @@ advisory persistent-footprint information and do not replace that measured
 transaction budget.
 ```
 
+The additive `workloads` list describes candidate jobs. The website verification
+profile links to a read-only Compute Manager comparison. It carries the pilot's
+sizing, one-hour maximum lease, 45-second worker limit and two-minute drain
+window. No authenticated account or current availability is implied.
+
+### GET /preflight/capacity
+
+From the verified local desktop session, run
+`scenario-to-cloud preflight capacity website-verification 42`.
+`--json` retains the complete machine-readable review. A blocked review exits
+non-zero. `scenario-to-cloud preflight requirements` prints candidate sizing
+without consulting the rental. The capacity command uses the existing operator
+transport. It never requests an alternate proof for a denied review.
+
+Use `/api/v1/preflight/capacity?offer_id=website-verification&instance_id=42`
+with the instance selected in the original verified local desktop session.
+The number here is an example. Supply exactly one offer and one instance.
+The dashboard's **Website verification host** panel and the CLI use the same
+private review. The trusted desktop preload supplies a local session for this
+one direct, same-origin, loopback request. A frame, remote origin, proxy path
+or unexpected API base cannot request the proof. The page omits cookies and
+refuses redirects. It never saves or displays the session. The route reads the exact instance and original spend receipt
+through Compute Manager, verifies current membership through the server's
+Bridge reader and re-reads the instance before returning deployment settings.
+It returns `Cache-Control: no-store` and makes no provider or host request.
+There is no deployment, purchase or automatic enrollment.
+
+The response contains `state`, `next_action`, `workload` and, for valid bounded
+times, `lease_ends_at` and `admit_before`. A running matching Hetzner CX23 in
+fsn1 or nbg1 must have a complete approved monthly price, current at admission,
+with the exact provider instance, quote, IPv4 and pre-tax cap. An active
+release, missing expiry, wrong machine, unverified spend or incomplete
+enrollment blocks review. At two minutes before expiry the response changes
+to `draining`. The strongest result is `eligible_for_deployment_review`.
+The server requires its own Bridge authority. An unavailable owner,
+offline machine, trust drift, stale enrollment generation, mismatched node
+or nonexclusive rental address blocks eligibility. A release, changed rental
+or cutoff during those reads invalidates the review. Deployment approval
+and healthy worker admission remain separate gates. The paid offer stays
+in sandbox mode. The dashboard discards the result on input change, marks a
+review stale after one minute and closes admission at the original cutoff.
+Request another review before any handoff.
+
+Only an eligible review includes `target_sha256`, `binding_sha256`,
+`reviewed_at` and `worker_environment`. Keep this response private.
+The target digest covers the exact UTF-8 Bridge key (`machine:<id>`) in
+the typed deployment health observation's `target_id`. The binding
+digest pins the original compute receipt and rental, tenant, current
+node, enrollment generation, address and host identity. Bridge records
+the SSH host key as a locator. One verified key and one IPv4 rental
+address must agree with the approved machine. Additional endpoints,
+ambiguous or obsolete keys and changed enrollments require review.
+
+The [worker supervisor](../../../device-control/verification/DEDICATED.md#hand-off-to-checkout)
+compares each live response with the signed review. Deliver a fresh
+authenticated response every minute before cutoff. A response from
+the future, an older observation, a changed binding or a sample aged
+120 seconds stops the listener. A later timestamp cannot extend the lease.
+Keep the original signed manifest unchanged throughout the run.
+The exact two worker settings
+belong together in the reviewed deployment. `DEVICE_CONTROL_VERIFICATION_SLOTS`
+is `1`. `DEVICE_CONTROL_VERIFICATION_DRAIN_AT` equals `admit_before` in UTC
+RFC 3339 with terminal `Z` and up to nine fractional digits. Never extend or
+recompute it from launch time. Neither setting grants deployment permission.
+An incomplete pair blocks new checks on the worker. Omitting both selects the
+ordinary local configuration, so reject a leased deployment if either value
+is absent. Confirm one available slot on the deployed worker before routing
+any jobs. A failed review never supplies these settings.
+
+Malformed selections return 400, invalid authentication 401, denied sessions 403, unresolved owner
+records 404 and unavailable owner reads 503. Responses omit payment references,
+addresses, provider IDs, identities and credentials. See the
+[no-cost qualification](../../../compute-manager/docs/operations/RUNBOOK.md#compare-a-website-verification-worker).
+
 ### POST /preflight
 
 Run preflight checks against a VPS.

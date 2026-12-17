@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 func TestInventoryEnumeratesIndependentStrategiesConcurrently(t *testing.T) {
@@ -125,7 +125,7 @@ func TestInventoryDoesNotEnumerateAfterCancellation(t *testing.T) {
 	svc := New(strategyregistry.New(broken))
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	results := svc.enumerateBaseStrategies(ctx, []strategy.Declaration{{StrategyID: "broken"}}, make(chan struct{}, 8))
+	results := enumerateBaseStrategies(ctx, svc.registry, []strategy.Declaration{{StrategyID: "broken"}}, make(chan struct{}, 8))
 	require.Len(t, results, 1)
 	<-results[0].done
 	require.ErrorIs(t, results[0].err, context.Canceled)
@@ -143,22 +143,37 @@ func TestInventoryDescribesBaseStrategyOnce(t *testing.T) {
 func TestObserverProbeDoesNotBlockInventoryOrCachedReads(t *testing.T) {
 	probe := &slowObserverProbe{countingInventoryProbe: &countingInventoryProbe{Strategy: fakes.New("counted", strategy.StatusAvailable)}, started: make(chan struct{}, 1), release: make(chan struct{})}
 	svc := New(strategyregistry.New(probe))
-	done := make(chan struct{})
-	go func() { svc.Devices(context.Background()); close(done) }()
+	require.Len(t, svc.Devices(t.Context()), 1)
+	require.Empty(t, svc.observerCancels)
+	first, err := svc.WatchDevice("counted-device", 1)
+	require.NoError(t, err)
+	defer first.Cancel()
+	second, err := svc.WatchDevice("counted-device", 1)
+	require.NoError(t, err)
+	defer second.Cancel()
 	<-probe.started
+	svc.mu.Lock()
+	job := svc.observerCancels["counted-device"]
+	svc.mu.Unlock()
+	first.Cancel()
+	select {
+	case <-job.done:
+		t.Fatal("the second subscriber still owns observation")
+	default:
+	}
 	read := make(chan struct{})
 	go func() { svc.CachedDevices(); close(read) }()
-	select {
-	case <-done:
-	case <-time.After(time.Second):
-		close(probe.release)
-		t.Fatal("observer qualification held inventory open")
-	}
 	select {
 	case <-read:
 	case <-time.After(time.Second):
 		close(probe.release)
 		t.Fatal("observer qualification blocked cached device reads")
+	}
+	second.Cancel()
+	select {
+	case <-job.done:
+	case <-time.After(time.Second):
+		t.Fatal("observer stayed active after the last subscription closed")
 	}
 	close(probe.release)
 }
@@ -186,7 +201,9 @@ func TestForgottenDeviceObserverRemainsLifecycleBlockerUntilExit(t *testing.T) {
 	svc.mu.Unlock()
 	<-probe.started
 
-	require.True(t, svc.ForgetDeviceContext(context.Background(), "blocked-device"))
+	forgotten, err := svc.ForgetDevice(t.Context(), "blocked-device")
+	require.NoError(t, err)
+	require.True(t, forgotten)
 	work, blockers, complete := svc.LifecycleInventory(context.Background())
 	require.True(t, complete)
 	require.NotEmpty(t, blockers, "cancellation does not prove the observer exited")
@@ -287,7 +304,7 @@ func TestForgetWaitsForInventoryBeforeRemovingIdentity(t *testing.T) {
 	go func() { svc.Devices(context.Background()); close(inventoryDone) }()
 	<-probe.started
 	forgotten := make(chan bool, 1)
-	go func() { forgotten <- svc.ForgetDevice("target") }()
+	go func() { removed, err := svc.ForgetDevice(t.Context(), "target"); forgotten <- removed && err == nil }()
 	select {
 	case <-forgotten:
 		close(probe.release)
@@ -450,7 +467,10 @@ func TestBridgeFailureAppearsInDiagnosticsBesidePhysicalInventory(t *testing.T) 
 		devices:  []strategy.Device{{ID: "android-stable", Serial: "serial-1", Model: "Pixel", OSVersion: "13", StrategyID: "fake-android", Transport: "usb", Health: strategy.StatusAvailable}},
 	}
 	svc := NewWithAttached(strategyregistry.New(adapter), failingAttachedReader{})
-	diagnostics := svc.DiagnosticDevices(context.Background())
+	require.Empty(t, svc.DiagnosticDevices(t.Context()), "reading diagnostics must not start Bridge discovery")
+	_, err := svc.DiscoverDevices(t.Context(), "all", "")
+	require.NoError(t, err)
+	diagnostics := svc.DiagnosticDevices(t.Context())
 	require.Len(t, diagnostics, 1)
 	require.Equal(t, "bridge-inventory", diagnostics[0].ID)
 	require.Equal(t, "bridge", diagnostics[0].Kind)
@@ -675,4 +695,55 @@ func TestEnumerationFailureRemainsVisibleAsUnreachableDevice(t *testing.T) {
 	require.Equal(t, "unreachable:lan-failure", devices[0].ID)
 	require.Equal(t, strategy.HealthUnreachable, devices[0].Health)
 	require.Contains(t, devices[0].HealthReason, "multicast interface unavailable")
+}
+
+func TestAndroidOnboardingRequiresAnAuthorizedPhoneOnEitherRoute(t *testing.T) {
+	wifi := Device{Transport: "wireless", Health: strategy.StatusAvailable}
+	usb := Device{Transport: "usb", Health: strategy.StatusAvailable}
+	offline := Device{Transport: "usb", Health: strategy.StatusUnavailable, HealthReason: "Allow debugging on this phone."}
+	emulator := Device{Endpoint: "emulator-5554", Transport: "usb", Health: strategy.StatusAvailable}
+	for _, test := range []struct {
+		name                        string
+		devices                     []Device
+		wired, wireless, actionable bool
+	}{
+		{"emulator", []Device{emulator}, false, false, true},
+		{"unauthorized", []Device{offline}, false, false, true},
+		{"wireless", []Device{offline, wifi}, false, true, false},
+		{"wired", []Device{usb, offline}, true, false, false},
+		{"both", []Device{offline, usb, wifi}, true, true, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			rungs := (&Service{}).Onboarding("android")
+			applyAndroidOnboardingProbe(rungs, test.devices, usbBusInspection{Status: usbBusCannotInspect})
+			byID := map[string]map[string]string{}
+			for _, rung := range rungs {
+				byID[rung["id"]] = rung
+			}
+			require.NotContains(t, byID, "host-node")
+			byID["android-sdk"]["status"] = strategy.StatusAvailable
+			require.Equal(t, test.wired, byID["usb-debugging"]["status"] == strategy.StatusAvailable)
+			require.Equal(t, test.wireless, byID["wireless-adb"]["status"] == strategy.StatusAvailable)
+			require.Equal(t, "true", byID["unattended-unlock"]["optional"])
+			require.Equal(t, test.actionable, FirstOnboardingAction(rungs) != "")
+		})
+	}
+}
+
+func TestGoogleTVOnboardingRequiresRealSightingsAndAllowsCastAlone(t *testing.T) {
+	rungs := (&Service{}).Onboarding("google-tv")
+	applyGoogleTVOnboardingProbe(rungs, nil, nil)
+	require.NotEmpty(t, FirstOnboardingAction(rungs))
+	require.Equal(t, strategy.StatusUnavailable, rungs[0]["status"])
+	applyGoogleTVOnboardingProbe(rungs, []DiscoveredService{{StrategyID: "google-cast", Name: "Local Cast fixture"}}, nil)
+	require.Empty(t, FirstOnboardingAction(rungs))
+	for _, rung := range rungs {
+		if rung["id"] == "remote-pairing" || rung["id"] == "paired-transport" {
+			require.Equal(t, "true", rung["optional"])
+			require.Equal(t, strategy.StatusUnavailable, rung["status"])
+		}
+	}
+	rungs = (&Service{}).Onboarding("google-tv")
+	applyGoogleTVOnboardingProbe(rungs, []DiscoveredService{{StrategyID: "android-tv-remote", Name: "Local Remote fixture"}}, nil)
+	require.Contains(t, FirstOnboardingAction(rungs), "Pair TV")
 }

@@ -621,7 +621,7 @@ func TestPromoteChannelProjectsArchitectureQualifiedTargets(t *testing.T) {
 func TestArtifactMetadataCarriesManifestPolicyAndBuiltChecksums(t *testing.T) {
 	requiresEntitlement := true
 	metadata := artifactMetadata(&UploadRequest{
-		AppKey:         "browser-automation-studio",
+		AppKey:         "device-control",
 		Platform:       "linux",
 		ReleaseVersion: "2.4.0",
 		ReleaseID:      "release-1", ArtifactManifestDigest: "sha256:manifest",
@@ -629,13 +629,13 @@ func TestArtifactMetadataCarriesManifestPolicyAndBuiltChecksums(t *testing.T) {
 	}, &MonetizationManifest{
 		Version:             2,
 		BundleKey:           "business_suite",
-		AppKey:              "browser-automation-studio",
+		AppKey:              "device-control",
 		RequiresEntitlement: &requiresEntitlement,
 	}, "sha256", "sha512", true)
 
 	for key, want := range map[string]interface{}{
 		"bundle_key":               "business_suite",
-		"app_key":                  "browser-automation-studio",
+		"app_key":                  "device-control",
 		"platform":                 "linux",
 		"release_version":          "2.4.0",
 		"sha256":                   "sha256",

@@ -364,3 +364,7 @@ func packagedWebConsoleMonetizationEnvironment(inputs packagedWebConsoleTestInpu
 	}
 	return env
 }
+
+func stringPointer(value string) *string {
+	return &value
+}

@@ -138,20 +138,34 @@ type ArtifactBuildParams struct {
 // PrebuiltArtifacts are the three control-plane-built executables and their
 // freshness sidecars. Directory is temporary and owned by the caller.
 type PrebuiltArtifacts struct {
-	Directory     string
-	Vrooli        string
-	VrooliSidecar string
-	BridgeCLI     string
-	BridgeSidecar string
-	Agent         string
-	AgentSidecar  string
-	Fingerprint   string
-	Target        NodePlatform
+	Directory            string
+	Vrooli               string
+	VrooliSidecar        string
+	BridgeCLI            string
+	BridgeSidecar        string
+	Agent                string
+	AgentSidecar         string
+	Watchdog             string
+	AutohealLoop         string
+	AutohealLoopManifest string
+	Fingerprint          string
+	Target               NodePlatform
 	// VrooliBootstrapOnly is true for Darwin artifacts built on a non-Darwin
 	// control plane. Such an artifact may only run the bootstrap-only setup
 	// phase; the node must replace it with a native CGO-enabled build before
 	// pairing the agent or accepting jobs.
 	VrooliBootstrapOnly bool
+}
+
+// files returns the complete prebuilt node bundle file set in one stable order
+// shared by transfer validation and cache persistence.
+func (a PrebuiltArtifacts) files() []string {
+	return []string{
+		a.Vrooli, a.VrooliSidecar,
+		a.BridgeCLI, a.BridgeSidecar,
+		a.Agent, a.AgentSidecar,
+		a.Watchdog, a.AutohealLoop, a.AutohealLoopManifest,
+	}
 }
 
 // ArtifactBuilder cross-compiles the exact live tree for one detected node
@@ -171,9 +185,12 @@ type ArtifactPushParams struct {
 // RemoteArtifacts are the node-side paths bootstrap receives as its prebuilt
 // intake flags.
 type RemoteArtifacts struct {
-	Vrooli    string
-	BridgeCLI string
-	Agent     string
+	Vrooli               string
+	BridgeCLI            string
+	Agent                string
+	Watchdog             string
+	AutohealLoop         string
+	AutohealLoopManifest string
 }
 
 // SSHDriver is the SSH-capability seam: establish passwordless SSH, copy the
@@ -205,7 +222,7 @@ type SSHDriver interface {
 	// called only after passwordless SSH is established.
 	DetectPlatform(ctx context.Context, conn Conn) (NodePlatform, error)
 
-	// PushArtifacts stages the three executables and their .fp sidecars in a
+	// PushArtifacts stages the executables and their freshness sidecars in a
 	// private node-side directory and returns their executable paths.
 	PushArtifacts(ctx context.Context, p ArtifactPushParams) (RemoteArtifacts, error)
 
@@ -260,6 +277,19 @@ type WorkingTreeSource interface {
 	Snapshot(ctx context.Context) (WorkingTreeSnapshot, error)
 }
 
+// PinnedTreeSource is the optional capability that materializes a clean tree at
+// an exact target commit for control-plane prebuilds. Pinned onboarding uses it
+// to transfer prebuilt node binaries like working-tree mode does; when a source
+// implementation cannot provide the commit, pinned onboarding falls back to the
+// node building from source (or fails if the selected setup profile requires
+// prebuilt binaries).
+type PinnedTreeSource interface {
+	// Materialize checks out revision into a temporary clean tree and returns its
+	// directory plus a cleanup function. It must not mutate the control-plane
+	// checkout's working tree.
+	Materialize(ctx context.Context, revision string) (dir string, cleanup func(), err error)
+}
+
 // NodeRevisionRecorder writes a node's provenance revision after onboarding
 // verifies it ONLINE, so `nodes list` / node detail / the fleet UI render what
 // the node was actually brought to — a pinned commit, or a "<base>+dirty" marker
@@ -274,9 +304,8 @@ type NodeRevisionRecorder interface {
 // revision before an op is dispatched. An empty or "@cp" request resolves to the
 // control plane's current commit; any other value passes through after a
 // metacharacter validation and a remote push-check (so a commit the node could
-// never fetch is refused loudly here). Production wires api/internal/cprev; unit
-// tests fake it or leave it unset (legacy: default via WithDefaultRevision and
-// require a non-empty revision).
+// never fetch is refused loudly here). Production wires api/internal/cprev;
+// unit tests inject a deterministic fake; Start fails closed when unset.
 type RevisionResolver interface {
 	Resolve(ctx context.Context, requested string) (string, error)
 
@@ -324,9 +353,9 @@ type MachineLinker interface {
 	RecordCorrelatedTrust(context.Context, string, Conn) error
 }
 
-// ConfigurationRecorder is optional so legacy onboarding callers can still
-// pair nodes without a Machine record. Production records applied profile
-// evidence after remote readiness succeeds.
+// ConfigurationRecorder is an optional adapter capability on MachineLinker for
+// pairing-only callers without a Machine record. Production records applied
+// profile evidence after remote readiness succeeds.
 type ConfigurationRecorder interface {
 	RecordConfigurationOutcome(context.Context, string, string, string, []string, time.Time) error
 }

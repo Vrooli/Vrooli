@@ -188,8 +188,12 @@ func TestBuildBootstrapArgs_ForwardsProvisioningServiceUser(t *testing.T) {
 		TargetRevision:       "revision",
 		ProvisionServiceUser: "root",
 	}, "", "", RemoteArtifacts{})
-	if !strings.Contains(strings.Join(args, "\x00"), "--provision-service-user\x00root") {
+	joined := strings.Join(args, "\x00")
+	if !strings.Contains(joined, "--provision-service-user\x00root") {
 		t.Fatalf("provisioning service user was not forwarded: %#v", args)
+	}
+	if !strings.Contains(joined, "--ignore-config") {
+		t.Fatalf("control-plane onboarding must not inherit stale node join intent: %#v", args)
 	}
 }
 

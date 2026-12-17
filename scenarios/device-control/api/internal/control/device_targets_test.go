@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/androidinput"
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/fakes"
-	strategyregistry "device-control/strategy/registry"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidinput"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/fakes"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 
 	"github.com/stretchr/testify/require"
 )
@@ -66,8 +66,8 @@ func newNativeWorkspaceFixture(t *testing.T) (*Service, *nativeWorkspaceFixture)
 	return svc, fake
 }
 
-func workspaceTap(x, y, width, height int) DeviceTargetTap {
-	return DeviceTargetTap{Kind: "tap", X: &x, Y: &y, Width: width, Height: height}
+func workspaceTap(x, y, width, height int) DeviceTargetInput {
+	return DeviceTargetInput{Kind: "tap", X: &x, Y: &y, Width: width, Height: height}
 }
 
 func TestDeviceTargetFollowsInventoryAndObservesWithoutClaim(t *testing.T) {
@@ -98,7 +98,7 @@ func TestDeviceTargetFollowsInventoryAndObservesWithoutClaim(t *testing.T) {
 	require.Equal(t, 2, frame.Width)
 	require.Len(t, svc.ListLiveSessions(), 1)
 	require.Empty(t, fake.Calls())
-	require.Empty(t, svc.Audit())
+	require.Empty(t, auditRecords(t, svc))
 
 	_, err = svc.ClaimDeviceTarget(ctx, deviceTargetTestID, "owner-a", "")
 	require.ErrorIs(t, err, ErrDeviceTargetBusy)
@@ -133,26 +133,26 @@ func TestDeviceTargetLeaseBindsTargetActorAndNativeTap(t *testing.T) {
 	require.Empty(t, state.ControlID)
 	require.Nil(t, state.LeaseExpires)
 	require.ErrorIs(t, svc.ReleaseDeviceTarget(ctx, deviceTargetTestID, "owner-b", claim.LeaseToken), ErrDeviceTargetLease)
-	require.ErrorIs(t, svc.TapDeviceTarget(ctx, "wrong-device", "owner-a", claim.LeaseToken, workspaceTap(1, 1, 2, 2)), ErrDeviceTargetLease)
-	require.ErrorIs(t, svc.TapDeviceTarget(ctx, deviceTargetTestID, "owner-b", claim.LeaseToken, workspaceTap(1, 1, 2, 2)), ErrDeviceTargetLease)
+	require.ErrorIs(t, svc.InputDeviceTarget(ctx, "wrong-device", "owner-a", claim.LeaseToken, workspaceTap(1, 1, 2, 2)), ErrDeviceTargetLease)
+	require.ErrorIs(t, svc.InputDeviceTarget(ctx, deviceTargetTestID, "owner-b", claim.LeaseToken, workspaceTap(1, 1, 2, 2)), ErrDeviceTargetLease)
 	require.Error(t, svc.ValidateLease(ctx, deviceTargetTestID, claim.LeaseToken))
 	require.Error(t, svc.ValidateObservationLease(ctx, deviceTargetTestID, claim.LeaseToken))
-	require.ErrorIs(t, svc.TapDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(2, 1, 2, 2)), ErrDeviceTargetTap)
-	require.ErrorIs(t, svc.TapDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(1, 1, 3, 2)), ErrDeviceTargetFrame)
+	require.ErrorIs(t, svc.InputDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(2, 1, 2, 2)), ErrDeviceTargetInput)
+	require.ErrorIs(t, svc.InputDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(1, 1, 3, 2)), ErrDeviceTargetFrame)
 	require.Empty(t, fake.Calls())
 
-	require.NoError(t, svc.TapDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(1, 0, 2, 2)))
+	require.NoError(t, svc.InputDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(1, 0, 2, 2)))
 	require.Len(t, fake.Calls(), 1)
 	require.Equal(t, &strategy.PointerEvent{Kind: "tap", X: 1, Y: 0}, fake.Calls()[0].Pointer)
-	require.Equal(t, "device-target-tap", svc.Audit()[0].Verb)
-	require.Empty(t, svc.Audit()[0].Details)
+	require.Equal(t, "device-target-tap", auditRecords(t, svc)[0].Verb)
+	require.Empty(t, auditRecords(t, svc)[0].Details)
 	require.NoError(t, svc.ReleaseDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken))
 
 	next, err := svc.ClaimDeviceTarget(ctx, deviceTargetTestID, "owner-b", "")
 	require.NoError(t, err)
 	require.NotEqual(t, claim.ControlID, next.ControlID)
 	require.ErrorIs(t, svc.ReleaseDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken), ErrDeviceTargetLease)
-	require.ErrorIs(t, svc.TapDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(0, 0, 2, 2)), ErrDeviceTargetLease)
+	require.ErrorIs(t, svc.InputDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(0, 0, 2, 2)), ErrDeviceTargetLease)
 }
 
 func TestDeviceTargetReportsUncertainInputWithoutRetry(t *testing.T) {
@@ -162,10 +162,10 @@ func TestDeviceTargetReportsUncertainInputWithoutRetry(t *testing.T) {
 	claim, err := svc.ClaimDeviceTarget(ctx, deviceTargetTestID, "owner-a", "")
 	require.NoError(t, err)
 	fake.ActuateErr = androidinput.ErrUncertainDelivery
-	err = svc.TapDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(1, 0, 2, 2))
+	err = svc.InputDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(1, 0, 2, 2))
 	require.ErrorIs(t, err, ErrDeviceTargetInputUncertain)
 	require.Len(t, fake.Calls(), 1)
-	require.Equal(t, "failed_uncertain", svc.Audit()[0].Outcome)
+	require.Equal(t, "failed_uncertain", auditRecords(t, svc)[0].Outcome)
 }
 
 func TestDeviceTargetWithholdsFramesAndInputWhenScreenLocks(t *testing.T) {
@@ -188,7 +188,7 @@ func TestDeviceTargetWithholdsFramesAndInputWhenScreenLocks(t *testing.T) {
 	frame, err := svc.ObserveDeviceTarget(ctx, deviceTargetTestID)
 	require.ErrorIs(t, err, ErrDeviceTargetUnavailable)
 	require.Empty(t, frame.Bytes)
-	require.ErrorIs(t, svc.TapDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(1, 1, 2, 2)), ErrDeviceTargetUnavailable)
+	require.ErrorIs(t, svc.InputDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(1, 1, 2, 2)), ErrDeviceTargetUnavailable)
 	for _, kind := range []string{"back", "home", "up", "down", "left", "right", "select"} {
 		require.ErrorIs(t, svc.InputDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, DeviceTargetInput{Kind: kind}), ErrDeviceTargetUnavailable)
 	}
@@ -235,7 +235,7 @@ func TestDeviceTargetSendsVolumeThroughCurrentRemoteRoute(t *testing.T) {
 	}
 	record.Transports = append(record.Transports, profile)
 	svc.devices.Upsert(record)
-	controller := svc.deviceTargetView(record, "owner-a").Controller
+	controller := svc.deviceTargetView(t.Context(), record, "owner-a").Controller
 	require.NotNil(t, controller)
 	require.Equal(t, "tv-remote", controller.Layout)
 	require.Contains(t, controller.Actions, DeviceTargetControllerAction{ID: "volume-down", Label: "Volume down"})
@@ -269,10 +269,10 @@ func TestDeviceTargetSendsVolumeThroughCurrentRemoteRoute(t *testing.T) {
 	}
 	require.Len(t, screen.Calls(), len(profile.Operations))
 	require.Len(t, remote.calls, len(profile.Operations))
-	audits := svc.Audit()
+	audits := auditRecords(t, svc)
 	require.Len(t, audits, 2*len(profile.Operations))
 	for i, action := range profile.Operations {
-		audit := audits[i+len(profile.Operations)]
+		audit := audits[len(profile.Operations)-1-i]
 		require.Equal(t, action, remote.calls[i].Action)
 		require.NotEmpty(t, remote.calls[i].CausationID)
 		require.Equal(t, remote.calls[i].CausationID, audit.CausationID)
@@ -284,7 +284,7 @@ func TestDeviceTargetSendsVolumeThroughCurrentRemoteRoute(t *testing.T) {
 	index := len(record.Transports) - 1
 	record.Transports[index].Operations = []string{"volume-down"}
 	svc.devices.Upsert(record)
-	controller = svc.deviceTargetView(record, "owner-a").Controller
+	controller = svc.deviceTargetView(t.Context(), record, "owner-a").Controller
 	require.Contains(t, controller.Actions, DeviceTargetControllerAction{ID: "volume-down", Label: "Volume down"})
 	require.NotContains(t, controller.Actions, DeviceTargetControllerAction{ID: "mute", Label: "Mute"})
 	require.ErrorIs(t, input("owner-a", claim.LeaseToken, "mute"), ErrDeviceTargetUnavailable)
@@ -322,7 +322,7 @@ func TestDeviceTargetSwipeRequiresStableFreshGeometry(t *testing.T) {
 	swipe.Width = 3
 	require.ErrorIs(t, send(), ErrDeviceTargetFrame)
 	require.Empty(t, fake.Calls())
-	require.Empty(t, svc.Audit())
+	require.Empty(t, auditRecords(t, svc))
 }
 
 func TestDeviceTargetDiscardsFrameWhenKeyguardChangesDuringCapture(t *testing.T) {
@@ -356,14 +356,14 @@ func TestDeviceTargetReleaseCancelsInputAndFencesUntilDrain(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- svc.TapDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(0, 0, 2, 2))
+		done <- svc.InputDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(0, 0, 2, 2))
 	}()
 	select {
 	case <-fake.tapEntered:
 	case <-time.After(time.Second):
 		t.Fatal("the native adapter did not receive the first input")
 	}
-	require.ErrorIs(t, svc.TapDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(0, 0, 2, 2)), ErrDeviceTargetLease)
+	require.ErrorIs(t, svc.InputDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(0, 0, 2, 2)), ErrDeviceTargetLease)
 	require.ErrorIs(t, svc.InputDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, DeviceTargetInput{Kind: "home"}), ErrDeviceTargetLease)
 	require.NoError(t, svc.ReleaseDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken))
 	_, err = svc.AcquireContext(ctx, deviceTargetTestID, "agent", time.Minute)
@@ -387,10 +387,14 @@ func TestDeviceTargetRejectsExpiredClaimAndCompetingInitialClaims(t *testing.T) 
 	svc.ListDeviceTargets(ctx, "owner-a")
 	start := make(chan struct{})
 	results := make(chan error, 2)
+	claimed := make(chan string, 2)
 	for _, owner := range []string{"owner-a", "owner-b"} {
 		go func() {
 			<-start
-			_, err := svc.ClaimDeviceTarget(ctx, deviceTargetTestID, owner, "")
+			grant, err := svc.ClaimDeviceTarget(ctx, deviceTargetTestID, owner, "")
+			if err == nil {
+				claimed <- grant.LeaseToken
+			}
 			results <- err
 		}()
 	}
@@ -400,15 +404,18 @@ func TestDeviceTargetRejectsExpiredClaimAndCompetingInitialClaims(t *testing.T) 
 	sessions := svc.ListLiveSessionsContext(ctx)
 	require.Len(t, sessions, 1)
 	old := sessions[0]
+	token := <-claimed
+	require.NotEmpty(t, token)
+	require.Empty(t, old.LeaseToken)
 	svc.sessionMu.Lock()
-	expired := old
+	expired := svc.sessions[old.ID]
 	expired.ExpiresAt = time.Now().Add(-time.Second)
 	svc.sessions[old.ID] = expired
 	svc.sessionMu.Unlock()
 	owner := old.Actor[len(deviceTargetActorPrefix):]
-	_, err := svc.ClaimDeviceTarget(ctx, deviceTargetTestID, owner, old.LeaseToken)
+	_, err := svc.ClaimDeviceTarget(ctx, deviceTargetTestID, owner, token)
 	require.ErrorIs(t, err, ErrDeviceTargetLease)
-	require.ErrorIs(t, svc.TapDeviceTarget(ctx, deviceTargetTestID, owner, old.LeaseToken, workspaceTap(0, 0, 2, 2)), ErrDeviceTargetLease)
+	require.ErrorIs(t, svc.InputDeviceTarget(ctx, deviceTargetTestID, owner, token, workspaceTap(0, 0, 2, 2)), ErrDeviceTargetLease)
 	_, err = svc.ClaimDeviceTarget(ctx, deviceTargetTestID, owner, "")
 	require.NoError(t, err)
 }

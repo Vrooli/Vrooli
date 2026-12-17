@@ -8,17 +8,17 @@ import (
 	"strings"
 	"sync"
 
-	"device-control/internal/environment"
-	identitydomain "device-control/internal/identity"
-	"device-control/strategy"
-	"device-control/strategy/androidadb"
-	"device-control/strategy/androidtvremote"
-	"device-control/strategy/googlecast"
-	"device-control/strategy/homeassistant"
-	"device-control/strategy/hostdesktop"
-	"device-control/strategy/iosmirror"
-	"device-control/strategy/iossimctl"
-	"device-control/strategy/iosxcuitest"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/environment"
+	identitydomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidtvremote"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/googlecast"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/homeassistant"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/hostdesktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/iosmirror"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/iossimctl"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/iosxcuitest"
 )
 
 type Registry struct{ items map[string]strategy.Strategy }
@@ -57,7 +57,6 @@ func DefaultWithEnvironment(env environment.Reader) *Registry {
 		homeassistant.NewWithEnvironment(env),
 		hostdesktop.NewWithConfig(hostdesktop.Config{
 			Display:          strings.TrimSpace(environment.Value(env, "DISPLAY")),
-			XAuthority:       strings.TrimSpace(environment.Value(env, "XAUTHORITY")),
 			HelperConfigPath: strings.TrimSpace(environment.Value(env, "DEVICE_CONTROL_DESKTOP_HELPER_CONFIG")),
 			HostNodeID:       hostNodeID(env),
 			SessionID:        strings.TrimSpace(environment.Value(env, "XDG_SESSION_ID")),
@@ -174,7 +173,7 @@ func (r *Registry) List(ctx context.Context) []strategy.Declaration {
 				out[index] = strategy.UnavailableDeclaration(id, "strategy probe failed", []strategy.Capability{{Name: strategy.CapInput}, {Name: strategy.CapScreenshot}}, err.Error())
 				return
 			}
-			d, err := r.items[id].Describe(ctx)
+			d, err := strategy.DescribeInventory(ctx, r.items[id])
 			if err != nil {
 				d = strategy.UnavailableDeclaration(id, "strategy probe failed", []strategy.Capability{{Name: strategy.CapInput}, {Name: strategy.CapScreenshot}}, err.Error())
 			}
@@ -215,7 +214,7 @@ func (r *Registry) ListDevices(ctx context.Context) []DeviceDeclaration {
 			}); ok && device.Endpoint != "" {
 				driver = endpointScoped.ForEndpoint(device.Endpoint)
 			}
-			declaration, err := driver.Describe(ctx)
+			declaration, err := strategy.DescribeInventory(ctx, driver)
 			if err != nil {
 				declaration = strategy.UnavailableDeclaration(id, "device description failed", nil, err.Error())
 			}

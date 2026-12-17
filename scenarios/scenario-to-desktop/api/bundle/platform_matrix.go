@@ -118,20 +118,35 @@ func (p *DefaultPackager) planPlatformMatrix(manifest *bundlemanifest.Manifest, 
 	return matrix, selectedKeys, nil
 }
 
+// A prebuilt path cannot establish that the executable matches today's
+// source and runtime-home contract. Let Go reuse its content-addressed cache.
+func rebuildGoService(service bundlemanifest.Service) bool {
+	return service.Build != nil && strings.EqualFold(service.Build.Type, "go")
+}
+
 func (p *DefaultPackager) planServicePlatform(service bundlemanifest.Service, platform, manifestRoot string) PlatformMatrixService {
 	if isUIService(service.Type) {
 		return PlatformMatrixService{ID: service.ID, Disposition: "shared-ui"}
 	}
 	if binary, ok := p.platform.ResolveBinaryForPlatform(service, platform); ok {
 		item := PlatformMatrixService{ID: service.ID, ArtifactPath: binary.Path}
-		if manifestRoot == "" {
-			item.Disposition = "prebuilt-declared"
+		var resolved string
+		if manifestRoot != "" {
+			var err error
+			resolved, err = resolveManifestPath(p.fileOps, manifestRoot, binary.Path)
+			if err != nil {
+				item.Disposition = "unsupported"
+				item.Reason = fmt.Sprintf("binary path %q is invalid: %v", binary.Path, err)
+				return item
+			}
+		}
+		if rebuildGoService(service) {
+			item.Disposition = "build-configured"
+			item.Reason = "rebuild Go service with current source and runtime settings"
 			return item
 		}
-		resolved, err := resolveManifestPath(p.fileOps, manifestRoot, binary.Path)
-		if err != nil {
-			item.Disposition = "unsupported"
-			item.Reason = fmt.Sprintf("binary path %q is invalid: %v", binary.Path, err)
+		if manifestRoot == "" {
+			item.Disposition = "prebuilt-declared"
 			return item
 		}
 		if _, err := os.Stat(resolved); err == nil {

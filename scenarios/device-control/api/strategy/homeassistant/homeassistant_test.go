@@ -7,8 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"device-control/internal/environment"
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/environment"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"github.com/stretchr/testify/require"
 )

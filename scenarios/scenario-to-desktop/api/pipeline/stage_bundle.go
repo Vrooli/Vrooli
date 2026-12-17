@@ -209,11 +209,23 @@ func (s *BundleStage) resolveManifest(ctx context.Context, result *StageResult, 
 	}
 
 	if s.manifestGenerator != nil {
+		digest, err := prepareDesktopRenderer(ctx, scenarioPath)
+		if err != nil {
+			return "", errors.ErrBundleManifestGeneration(err)
+		}
+		if digest != "" {
+			appendInfo(result, "Built desktop UI before generating asset manifest. Entry point %s", digest)
+		}
 		appendInfo(result, "Generating manifest via deployment-manager...")
 		outputDir := filepath.Dir(manifestPath)
 		generatedPath, genErr := s.manifestGenerator.GenerateManifest(ctx, config.ScenarioName, outputDir, config.ArtifactTrustMode)
 		if genErr != nil {
 			return "", errors.ErrBundleManifestGeneration(genErr)
+		}
+		if digest != "" {
+			if err := verifyDesktopRendererEntry(generatedPath, digest); err != nil {
+				return "", errors.ErrBundleManifestGeneration(err)
+			}
 		}
 		appendInfo(result, "Generated manifest: %s", generatedPath)
 		return generatedPath, nil

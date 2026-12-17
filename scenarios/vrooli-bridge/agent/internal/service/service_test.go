@@ -86,35 +86,34 @@ func TestLaunchdPlist_RendersProgramArguments(t *testing.T) {
 	require.Contains(t, daemonPlist, "<string>vrooli-agent</string>", "a LaunchDaemon keeps its principal")
 }
 
-// [REQ:BRG-P0-007] The Windows registration is a typed `sc.exe create` argv
-// (never a shell string) carrying the configured binPath and auto start.
-func TestWindowsServiceCreateArgs_TypedArgv(t *testing.T) {
-	args, err := service.WindowsServiceCreateArgs(sampleDef())
+// [REQ:BRG-P0-007] The Windows registration renders the shared Task Scheduler
+// XML as a passwordless S4U task for the configured user.
+func TestWindowsTask_TypedTaskSchedulerDefinition(t *testing.T) {
+	task, err := service.WindowsTask(sampleDef())
 	require.NoError(t, err)
-	require.Equal(t, "create", args[0])
-	require.Equal(t, "vrooli-bridge-agent", args[1])
-	require.Contains(t, args, "binPath=")
-	require.Contains(t, args, "start=")
-	require.Contains(t, args, "auto")
-	require.Contains(t, args, "obj=")
-	require.Contains(t, args, "vrooli-agent")
+	require.Contains(t, task, "<LogonType>S4U</LogonType>")
+	require.Contains(t, task, "<UserId>vrooli-agent</UserId>")
+	require.Contains(t, task, "<BootTrigger>")
+	require.Contains(t, task, "<Command>/opt/vrooli/bin/vrooli-bridge-agent</Command>")
+	require.Contains(t, task, "--control-plane-url")
 }
 
-func TestWindowsServiceCreateArgs_RequiresExplicitServiceUser(t *testing.T) {
+func TestWindowsTask_RequiresExplicitServiceUser(t *testing.T) {
 	d := sampleDef()
 	d.User = "  "
-	_, err := service.WindowsServiceCreateArgs(d)
-	require.EqualError(t, err, "windows service user is required")
+	_, err := service.WindowsTask(d)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "username")
 }
 
-func TestWindowsServiceCreateArgs_QuotesProtectedAndNonASCIIPaths(t *testing.T) {
+func TestWindowsTask_QuotesProtectedAndNonASCIIPaths(t *testing.T) {
 	d := sampleDef()
 	d.ExecPath = `C:\Program Files\Vrooli\桥.exe`
 	d.Args = []string{`--state-dir`, `C:\Program Files\Vrooli Data`}
-	args, err := service.WindowsServiceCreateArgs(d)
+	task, err := service.WindowsTask(d)
 	require.NoError(t, err)
-	require.Contains(t, args, "binPath=")
-	require.Contains(t, args, `"C:\Program Files\Vrooli\桥.exe" --state-dir "C:\Program Files\Vrooli Data"`)
+	require.Contains(t, task, `<Command>C:\Program Files\Vrooli\桥.exe</Command>`)
+	require.Contains(t, task, `C:\Program Files\Vrooli Data`)
 }
 
 // [REQ:BRG-P0-007] The privileged provisioning helper installs under its OWN
@@ -144,7 +143,7 @@ func TestRenderers_RejectMissingFields(t *testing.T) {
 	require.Error(t, err, "missing exec path")
 	_, err = service.LaunchdPlist(service.Definition{ExecPath: "/x"})
 	require.Error(t, err, "missing name")
-	_, err = service.WindowsServiceCreateArgs(service.Definition{})
+	_, err = service.WindowsTask(service.Definition{})
 	require.Error(t, err)
 }
 

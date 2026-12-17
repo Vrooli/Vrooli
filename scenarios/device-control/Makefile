@@ -14,7 +14,7 @@
 # This Makefile is a thin wrapper. All user-facing output (status, banners,
 # colors) is owned by the `vrooli scenario` CLI itself.
 
-.PHONY: help start run stop restart test logs status clean build dev fmt fmt-go fmt-ui lint lint-go lint-ui check setup open orient temporal-models endpoints companion-build companion-portability
+.PHONY: help start run stop restart test logs status clean build dev fmt fmt-go fmt-ui lint lint-go lint-ui check setup open temporal-models endpoints companion-build companion-portability verification-package verification-clients verification-qualify verification-worker-package verification-worker-qualify retain-runtime
 
 .DEFAULT_GOAL := help
 
@@ -35,8 +35,15 @@ help: ## Show the supported scenario entrypoints
 	@printf "  make test                       Run scenario tests\n"
 	@printf "  make temporal-models            Check formal temporal-model artifacts\n"
 	@printf "  make open                       Open the scenario in a browser\n"
-	@printf "  make orient                     Show generated-scenario orientation progress\n"
 	@printf "  make endpoints                  Regenerate .vrooli/endpoints.json from API modules\n"
+	@printf "  make verification-browser       Provision pinned Linux browser and recording assets (BROWSER_ARCHIVES=... for offline)\n"
+	@printf "  make verification-package       Build the standalone website verification client\n"
+	@printf "  make verification-clients       Package standalone client targets (OUT=...)\n"
+	@printf "  make verification-qualify       Rehearse packaged delivery and compare releases (OUT=...)\n"
+	@printf "  make verification-worker-package Stage the private checkout worker (OUT=...)\n"
+	@printf "  make verification-worker-qualify Exercise a temporary isolated checkout worker\n"
+	@printf "  make verification-review        Review exact trusted artifacts against official feeds\n"
+	@printf "  make retain-runtime             Stage and verify serving runtime bytes (VARIANT=...)\n"
 	@printf "  make companion-build            Build the Darwin Device Control companion artifact\n"
 	@printf "  make companion-portability      Cross-compile Linux, Windows and macOS entry points\n"
 	@printf "  make run                        Alias for make start\n"
@@ -81,9 +88,6 @@ temporal-models: ## Verify formal flow artifacts via the flow-verifier scenario 
 open: ## Open the scenario in a browser
 	@vrooli scenario open "$(SCENARIO_NAME)"
 
-orient: ## Show generated-scenario orientation progress
-	@template-manager orient "$(SCENARIO_NAME)"
-
 endpoints: ## Regenerate .vrooli/endpoints.json from API modules (validated against cli/manifest.json)
 	@cd api && go run ./cmd/gen-endpoints --output ../.vrooli/endpoints.json
 
@@ -100,3 +104,39 @@ companion-build: ## Build the Darwin Device Control companion artifact for Bridg
 run: start
 
 dev: start
+
+.PHONY: verification-browser verification-review
+verification-review verification-browser verification-package verification-clients verification-qualify verification-worker-package verification-worker-qualify: override export GOTOOLCHAIN := $(strip $(file <verification/assets/go.version))
+verification-browser: ## Provision the pinned browser, Node and separate Playwright video encoder
+	@if [ ! -e tools/verification-browser/node_modules/playwright-core/package.json ] && [ -z "$(BROWSER_ARCHIVES)" ]; then \
+	  scenario-dependency-analyzer deps install "npm/playwright-core@$$(jq -er '.dependencies["playwright-core"]' tools/verification-browser/package.json)" \
+	    --scenario device-control --surface tools/verification-browser --exact --apply; \
+	fi
+	@cd ../.. && go run ./scenarios/device-control/verification/assets/stage --provision --recording --archives "$(if $(BROWSER_ARCHIVES),$(abspath $(BROWSER_ARCHIVES)))"
+
+verification-review: ## Check current official browser, Node and Go releases and run vulnerability scans
+	@bash verification/review.sh "$(OUT)" "$(CLIENT_DIR)" "$(WORKER_DIR)"
+
+verification-package: ## Build the static service client for scenario-to-plugin
+	@cd ../.. && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags='-s -w' -o scenarios/device-control/verification/bin/device-control-verification ./scenarios/device-control/verification/mcp
+
+verification-clients: ## Stage per-platform plugins in a fresh private output directory
+	@bash verification/clients.sh "$(OUT)" "$(CLIENT_TARGET)" "$(REHEARSAL)"
+
+verification-qualify: verification-package ## Qualify a packaged client and worker outside the checkout
+	@bash verification/qualify.sh "$(OUT)" "$(VARIANT)" "$(RELEASE_ID)"
+
+verification-worker-package: ## Stage the dedicated Linux verification worker
+	@bash verification/worker-package.sh "$(OUT)"
+
+verification-worker-qualify: ## Exercise a dedicated worker with disposable credentials and no public traffic
+	@bash verification/worker-qualify.sh "$(CLIENT_DIR)" "$(OUT)"
+
+retain-runtime: ## Capture and verify one explicit serving variant without selecting a release
+	@node bundle/retain-runtime.mjs "$(VARIANT)" "$(RUNTIME_SOURCE)"
+
+.PHONY: desktop-assets desktop-verify
+desktop-assets: ## Build the private desktop driver using provisioned browser files
+	@node bundle/stage-desktop-driver.mjs
+desktop-verify: ## Recheck both packaged trees without consulting the local browser cache
+	@cd ../.. && go run ./scenarios/device-control/verification/assets/stage --desktop --verify-only --out scenarios/device-control/resources/managed-browser

@@ -7,7 +7,7 @@ import (
 	"scenario-to-desktop-api/validationdesktop"
 )
 
-func TestWorkflowReferenceFromProviderCarriesBASArtifactsAndIdentity(t *testing.T) {
+func TestWorkflowReferenceFromProviderCarriesBrowserArtifactsAndIdentity(t *testing.T) {
 	result := validationdesktop.Result{
 		Disposition:   "pass",
 		ProviderRunID: "provider-run-1",
@@ -25,7 +25,7 @@ func TestWorkflowReferenceFromProviderCarriesBASArtifactsAndIdentity(t *testing.
 		t.Fatalf("workflow reference failed link validation: %v", err)
 	}
 	if ref.Provider != "workflow-health" || ref.ExecutionID != "provider-run-1" || len(ref.Artifacts) != 1 {
-		t.Fatalf("workflow reference = %+v, want provider identity and one BAS artifact", ref)
+		t.Fatalf("workflow reference = %+v, want provider identity and one browser artifact", ref)
 	}
 }
 

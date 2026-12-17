@@ -3,12 +3,13 @@ module github.com/vrooli/vrooli/scenarios/scenario-to-extension
 go 1.26.0
 
 require (
-	github.com/go-chi/chi/v5 v5.3.1
+	github.com/go-chi/chi/v5 v5.5.0
 	github.com/gorilla/mux v1.8.1
 	github.com/rs/cors v1.10.1
 	github.com/vrooli/api-core v0.0.0
-	github.com/vrooli/browser-automation-studio v0.0.0
 )
+
+require github.com/vrooli/vrooli-cli-go v0.0.0 // indirect
 
 require (
 	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.11-20260709200747-435963d16310.1 // indirect
@@ -30,8 +31,9 @@ require (
 	github.com/vrooli/envkit-go v0.0.0 // indirect
 	github.com/vrooli/platform-go v0.0.0 // indirect
 	github.com/vrooli/repo-contract-go v0.0.0 // indirect
-	github.com/vrooli/vrooli v0.0.0 // indirect
+	github.com/vrooli/vrooli v3.2.0+incompatible // indirect
 	github.com/vrooli/vrooli/packages/proto v0.0.0 // indirect
+	github.com/vrooli/vrooli/scenarios/device-control/api v0.0.0
 	go.uber.org/multierr v1.11.0 // indirect
 	golang.org/x/mod v0.42.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
@@ -46,8 +48,6 @@ require (
 
 replace github.com/vrooli/api-core => ../../../packages/api-core
 
-replace github.com/vrooli/browser-automation-studio => ../../browser-automation-studio/api
-
 replace github.com/vrooli/repo-contract-go => ../../../packages/repo-contract-go
 
 replace github.com/vrooli/cli-core => ../../../packages/cli-core
@@ -61,3 +61,7 @@ replace github.com/vrooli/platform-go => ../../../packages/platform-go
 replace github.com/vrooli/vrooli => ../../../
 
 replace github.com/vrooli/binaryfetch => ../../../packages/binaryfetch
+
+replace github.com/vrooli/vrooli/scenarios/device-control/api => ../../device-control/api
+
+replace github.com/vrooli/vrooli-cli-go => ../../../packages/vrooli-cli-go

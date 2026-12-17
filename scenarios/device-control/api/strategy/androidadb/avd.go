@@ -25,6 +25,10 @@ func observeAVD(ctx context.Context, runner Runner, fields []string) (avdObserva
 	if len(fields) < 2 || fields[1] != "device" || !strings.HasPrefix(fields[0], "emulator-") {
 		return avdObservation{}, "", false
 	}
+	guest := runnerGuest(runner)
+	if guest != nil && fields[0] != guest.serial {
+		return avdObservation{}, "", false
+	}
 	var transport string
 	for _, field := range fields[2:] {
 		if value, ok := strings.CutPrefix(field, "transport_id:"); ok {
@@ -61,7 +65,16 @@ func observeAVD(ctx context.Context, runner Runner, fields []string) (avdObserva
 		return avdObservation{}, "", false
 	}
 	digest := sha256.Sum256([]byte(filepath.Clean(path) + "\x00" + strings.ToLower(installation)))
-	return avdObservation{identity: avdIdentityPrefix + hex.EncodeToString(digest[:16]), name: name, version: version}, transport, true
+	identity := avdIdentityPrefix + hex.EncodeToString(digest[:16])
+	if guest != nil && !guest.bind(name, path, identity, transport) {
+		return avdObservation{}, "", false
+	}
+	return avdObservation{identity: identity, name: name, version: version}, transport, true
+}
+
+func runnerGuest(r Runner) *guestConnection {
+	command, _ := r.(commandRunner)
+	return command.guest
 }
 
 // avdRunner verifies the durable identity before selecting a live transport.
@@ -76,6 +89,13 @@ type avdRunner struct {
 func (r avdRunner) transport(ctx context.Context) (string, error) {
 	if r.pinnedTransport != "" {
 		return r.pinnedTransport, nil
+	}
+	if guest := runnerGuest(r.Runner); guest != nil {
+		bound := guest.bound.Load()
+		if bound == nil || bound.identity != r.identity {
+			return "", fmt.Errorf("temporary Android guest identity is not verified")
+		}
+		return bound.transport, nil
 	}
 	out, err := r.Runner.Run(ctx, "adb", "devices", "-l")
 	if err != nil {

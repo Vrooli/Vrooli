@@ -30,10 +30,10 @@ type SQLiteDesktopRepository struct {
 // repository. Both *sql.DB and database.RoutedDB satisfy it, so production
 // callers retain test-pool routing while unit tests can use an ordinary pool.
 type desktopDB interface {
+	desktopStateReader
 	BeginTx(context.Context, *sql.TxOptions) (*sql.Tx, error)
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-	QueryRowContext(context.Context, string, ...any) *sql.Row
 	Close() error
 }
 
@@ -50,18 +50,42 @@ func NewSQLiteDesktopRepository(ctx context.Context, db desktopDB, destination s
 	return &SQLiteDesktopRepository{db: db, destination: destination}, nil
 }
 
+type desktopStateReader interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func readDesktopState(ctx context.Context, reader desktopStateReader, destination string) (DesktopState, error) {
+	var state DesktopState
+	var raw []byte
+	if err := reader.QueryRowContext(ctx, `SELECT state FROM device_control_desktop_sessions WHERE destination=?`, destination).Scan(&raw); err != nil {
+		return state, err
+	}
+	err := json.Unmarshal(raw, &state)
+	return state, err
+}
+
+// ReadDesktopEpoch looks up an existing helper without initializing storage
+// or competing with capture for its writer. A signed Open still compares this
+// snapshot with the current epoch inside the helper's exclusive transaction.
+func ReadDesktopEpoch(ctx context.Context, reader desktopStateReader, destination, helperID string) (uint64, error) {
+	state, err := readDesktopState(ctx, reader, destination)
+	if err != nil {
+		return 0, err
+	}
+	if helperID == "" || state.HelperID != helperID || state.Epoch == 0 || state.Halted || state.CleanupPending {
+		return 0, ErrDesktopAdmission
+	}
+	return state.Epoch, nil
+}
+
 func (r *SQLiteDesktopRepository) Update(ctx context.Context, change func(*DesktopState) error) error {
 	tx, err := r.acquire(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	var raw string
-	if err := tx.QueryRowContext(ctx, `SELECT state FROM device_control_desktop_sessions WHERE destination=?`, r.destination).Scan(&raw); err != nil {
-		return err
-	}
-	var state DesktopState
-	if err := json.Unmarshal([]byte(raw), &state); err != nil {
+	state, err := readDesktopState(ctx, tx, r.destination)
+	if err != nil {
 		return err
 	}
 	state.grantRevoked = func(id string) (bool, error) {

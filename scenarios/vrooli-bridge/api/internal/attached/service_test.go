@@ -137,3 +137,29 @@ func TestListProjectsOfflineNodeWithExplicitReason(t *testing.T) {
 	require.Equal(t, "unreachable", items[0].Reachability)
 	require.Equal(t, "host node node-1 is offline", items[0].HealthReason)
 }
+
+func TestGetRechecksPresenceAndPreservesRevocation(t *testing.T) {
+	live := presenceStub{online: map[string]bool{"paired": true, "other": true}}
+	service := NewServiceWithRepositoryAndPresence(newMemoryRepository(), live)
+	expected, err := service.Pair(t.Context(), PairInput{HostNodeID: "paired", Kind: "android", Serial: "fixture", HostNodeOnline: true})
+	require.NoError(t, err)
+	live.online["paired"] = false
+	current, err := service.Get(t.Context(), expected.ID)
+	require.NoError(t, err)
+	require.Equal(t, "unreachable", current.Reachability)
+	require.Equal(t, "host node paired is offline", current.HealthReason)
+	require.Equal(t, service.List(t.Context())[0], current)
+	require.Equal(t, "trusted", current.TrustState)
+	live.online["paired"] = true
+	current, err = service.Get(t.Context(), expected.ID)
+	require.NoError(t, err)
+	require.Equal(t, "reachable", current.Reachability)
+	require.Empty(t, current.HealthReason)
+	_, err = service.Revoke(t.Context(), expected.ID)
+	require.NoError(t, err)
+	require.Empty(t, service.List(t.Context()))
+	current, err = service.Get(t.Context(), expected.ID)
+	require.NoError(t, err)
+	require.Equal(t, "revoked", current.TrustState)
+	require.False(t, current.RevokedAt.IsZero())
+}

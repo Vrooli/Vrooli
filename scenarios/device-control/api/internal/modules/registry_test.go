@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"device-control/internal/modules"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/modules"
 
 	db "github.com/vrooli/api-core/databasetest"
 
@@ -13,7 +13,7 @@ import (
 
 	apidb "github.com/vrooli/api-core/database"
 
-	localdb "device-control/internal/database"
+	localdb "github.com/vrooli/vrooli/scenarios/device-control/api/internal/database"
 )
 
 // TestAllEndpoints_NonEmpty pins the smoke contract: at minimum the

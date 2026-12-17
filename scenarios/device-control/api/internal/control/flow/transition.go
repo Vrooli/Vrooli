@@ -1,7 +1,7 @@
 package flow
 
 import (
-	"device-control/internal/control/flow/generated"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control/flow/generated"
 )
 
 // TransitionDeviceLease is the hand-authored wrapper around the

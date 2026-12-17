@@ -7,9 +7,11 @@ export interface BridgeReadiness {
   endpoint: string;
   port: number;
   endpoint_source: "configured" | "tunnel" | "derived";
+  install_base_url?: string;
   reachability_mode: "lan" | "tunnel" | "manual";
   local_api: boolean;
   last_candidate?: { host: string; endpoint: string; mode: string; state: string; category?: string; source_ip?: string };
+  pending_join?: { host: string; endpoint: string; mode: string; state: string; category?: string; source_ip?: string };
   firewall?: { available: boolean; inspectable: boolean; active: boolean; rule_found: boolean; privileged: boolean; broker_available: boolean; broker_status?: string };
 }
 

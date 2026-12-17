@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"device-control/internal/control"
-	"device-control/internal/devicehistory"
-	"device-control/internal/module"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/devicehistory"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/module"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"

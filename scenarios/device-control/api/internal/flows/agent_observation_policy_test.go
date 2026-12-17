@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func TestAgentObservationPolicyConfigIsStrictAndRevisioned(t *testing.T) {

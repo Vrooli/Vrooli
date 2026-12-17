@@ -175,8 +175,8 @@ const (
 	// StepSyncTree — the working-tree ship phase (tar-over-SSH of the control
 	// plane's local tree to the node). Only emitted in working-tree source mode.
 	StepSyncTree = "sync-tree"
-	// StepPrebuiltArtifacts — target detection, control-plane cross-build, and
-	// transfer of the three prebuilt node executables plus sidecars.
+	// StepPrebuiltArtifacts — control-plane cross-build and transfer of the
+	// three prebuilt node executables plus sidecars for either source mode.
 	StepPrebuiltArtifacts = "prebuilt-artifacts"
 	// StepRun — the bootstrap run envelope (run-start / run-ok / run-fail).
 	StepRun = "run"
@@ -316,7 +316,7 @@ type StartInput struct {
 	// attempt. It is internal until the typed Machine API cutover.
 	EnrollmentCorrelationID string
 	// SSHKeyName selects the Bridge-owned client key. Machine enrollment assigns
-	// a stable per-Machine value; direct legacy onboarding leaves it empty.
+	// a stable per-Machine value; direct onboarding without a Machine leaves it empty.
 	SSHKeyName string
 
 	Host     string
@@ -351,10 +351,9 @@ type StartInput struct {
 	// non-interactive SSH. Declining never fails onboarding.
 	ProvisionSudo bool
 
-	// Setup profile — the operator-chosen shape of the node-side `vrooli setup`
-	// the bootstrap runs. Threaded into `make setup SETUP_ARGS=…`; each value is
-	// metacharacter-validated at Start so no shell-injectable token reaches the
-	// remote script. Empty falls through to the node's `vrooli setup` defaults.
+	// Setup preset — names a Bridge onboarding preset resolved to a canonical
+	// host setup profile at Start (see presets.go). Empty falls through to the
+	// node's `vrooli setup` defaults.
 	SetupPreset string // named setup preset | ""
 	Selection   *onboarding.Selection
 	// ProvisionServiceUser selects the separate OS principal for the privileged
@@ -475,34 +474,12 @@ func IsWorkingTreeRevision(revision string) bool {
 	return strings.HasSuffix(strings.TrimSpace(revision), dirtyMarker)
 }
 
-// setupProfileMetachars is the shell-metacharacter set a setup-profile value may
-// never contain. It mirrors the shared cliresolve shell-token policy so a value
-// this boundary accepts is one the node-side script — which splices these into
-// `make setup SETUP_ARGS=…` — can also splice safely. A comma is deliberately
-// allowed (resource/scenario selections are comma lists).
-const setupProfileMetachars = "|&;<>()$`\\\"'\n\r\t*?[]{}!#~ "
-
 var provisionServiceUserPattern = regexp.MustCompile(`^[a-zA-Z0-9._-]+$`)
 
-// validateSetupProfile rejects any profile value carrying a shell metacharacter
-// (mirroring the cprev revision filter so the rejection is friendly here rather
-// than an opaque failure deep in the node-side script). Empty values pass — the
-// node falls through to its own setup defaults.
+// validateSetupProfile rejects an unregistered setup preset before any host is
+// touched. Presets are resolved to canonical setup profiles at Start and then
+// passed as argv to `vrooli setup`; they are never shell-interpolated.
 func validateSetupProfile(in StartInput) error {
-	for field, value := range map[string]string{
-		"setup_preset": in.SetupPreset,
-	} {
-		v := trimField(value)
-		if v == "" {
-			continue
-		}
-		if i := strings.IndexAny(v, setupProfileMetachars); i >= 0 {
-			return ErrInvalid{
-				Field:  field,
-				Reason: fmt.Sprintf("contains disallowed character %q (setup profile values are spliced into the node's setup command, so shell metacharacters are refused)", string(v[i])),
-			}
-		}
-	}
 	if preset := trimField(in.SetupPreset); preset != "" {
 		if !knownSetupPreset(preset) {
 			return ErrInvalid{Field: "setup_preset", Reason: "must name a registered setup preset"}

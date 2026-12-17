@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/desktophelper"
-	"device-control/internal/sessions"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/targetmodel"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 )
 
 func TestDesktopHelperLifecycleInventorySurfacesPendingReceiptAndStillBlocksExit(t *testing.T) {
@@ -41,30 +41,34 @@ func TestDesktopHelperLifecycleInventorySurfacesPendingReceiptAndStillBlocksExit
 	receipt := desktophelper.LifecycleReceipt{HelperID: "helper-generation-4", Epoch: 4, SessionID: helper.SessionID, Surface: surface, Status: sessions.HelperLifecycleStopping, ActiveRequests: 2, ErrorCode: "rpc_drain_timeout", ObservedAt: time.Now().UTC()}
 	require.NoError(t, desktophelper.WriteLifecycleReceipt(stateDir, receipt))
 
-	work, blockers, complete := desktopHelperLifecycleInventory(context.Background(), ownerBootstrapPath)
-	require.True(t, complete, "a valid receipt completes enumeration even while shutdown is pending")
+	startup := make(chan struct{})
+	close(startup)
+	runtime := desktopRuntime{admission: startup, path: ownerBootstrapPath, helperPath: helperConfigPath}
+	observe := func(exits map[string]string) ([]*commonv1.LifecycleManagedComponent, []*commonv1.LifecycleWorkItem, []*commonv1.LifecycleBlocker, bool) {
+		return runtime.components(context.Background(), exits)
+	}
+	components, work, blockers, complete := observe(nil)
+	require.False(t, complete, "a receipt without its component launch can describe work but cannot authorize a pinned wait")
+	require.Empty(t, components)
 	require.Contains(t, lifecycleWorkStatus(work, "desktop-helper-shutdown"), "stopping")
 	require.Contains(t, lifecycleWorkStatus(work, "desktop-helper-process-exit"), "unknown")
 	require.Contains(t, lifecycleBlockerCode(blockers, "desktop_helper_shutdown_pending"), "desktop_helper_shutdown_pending")
 	require.Contains(t, lifecycleBlockerCode(blockers, "desktop_helper_process_exit_unobserved"), "desktop_helper_process_exit_unobserved")
-	components, _, _, enumerated := desktopHelperManagedInventory(context.Background(), ownerBootstrapPath, nil)
-	require.False(t, enumerated, "owner work can be enumerated while exact component generation is unavailable")
-	require.Empty(t, components)
 
 	// Launch binding makes enumeration complete while exit remains a blocker.
 	receipt.ComponentGeneration = "component-generation"
 	require.NoError(t, desktophelper.WriteLifecycleReceipt(stateDir, receipt))
 	writeJSON(filepath.Join(stateDir, "registration.json"), desktophelper.Registration{HelperID: receipt.HelperID, Epoch: receipt.Epoch, SessionID: helper.SessionID, Surface: surface, SocketPath: filepath.Join(stateDir, "helper.sock"), ComponentGeneration: receipt.ComponentGeneration})
-	components, managedWork, managedBlockers, enumerated := desktopHelperManagedInventory(context.Background(), ownerBootstrapPath, nil)
+	components, managedWork, managedBlockers, enumerated := observe(nil)
 	require.True(t, enumerated)
 	require.Len(t, components, 1)
 	require.Equal(t, "unknown", lifecycleWorkStatus(managedWork, "desktop-helper-process-exit"))
 	require.NotEmpty(t, managedBlockers)
-	_, managedWork, managedBlockers, enumerated = desktopHelperManagedInventory(context.Background(), ownerBootstrapPath, map[string]string{"desktop-helper": "other-generation"})
+	_, managedWork, managedBlockers, enumerated = observe(map[string]string{"desktop-helper": "other-generation"})
 	require.True(t, enumerated)
 	require.Equal(t, "unknown", lifecycleWorkStatus(managedWork, "desktop-helper-process-exit"))
 	require.NotEmpty(t, managedBlockers)
-	_, managedWork, managedBlockers, enumerated = desktopHelperManagedInventory(context.Background(), ownerBootstrapPath, map[string]string{"desktop-helper": receipt.ComponentGeneration})
+	_, managedWork, managedBlockers, enumerated = observe(map[string]string{"desktop-helper": receipt.ComponentGeneration})
 	require.True(t, enumerated)
 	require.Equal(t, "completed", lifecycleWorkStatus(managedWork, "desktop-helper-process-exit"))
 	require.NotEmpty(t, managedBlockers, "process exit cannot hide pending controller cleanup")
@@ -74,7 +78,7 @@ func TestDesktopHelperLifecycleInventorySurfacesPendingReceiptAndStillBlocksExit
 	receipt.ErrorCode = ""
 	receipt.ObservedAt = time.Now().UTC()
 	require.NoError(t, desktophelper.WriteLifecycleReceipt(stateDir, receipt))
-	work, blockers, complete = desktopHelperLifecycleInventory(context.Background(), ownerBootstrapPath)
+	_, work, blockers, complete = observe(nil)
 	require.True(t, complete, "a last-known running receipt still enumerates its owner work")
 	require.Equal(t, "unknown", lifecycleWorkStatus(work, "desktop-helper-shutdown"))
 	require.Contains(t, lifecycleBlockerCode(blockers, "desktop_helper_liveness_unconfirmed"), "desktop_helper_liveness_unconfirmed")
@@ -84,15 +88,40 @@ func TestDesktopHelperLifecycleInventorySurfacesPendingReceiptAndStillBlocksExit
 	receipt.ErrorCode = ""
 	receipt.ObservedAt = time.Now().UTC()
 	require.NoError(t, desktophelper.WriteLifecycleReceipt(stateDir, receipt))
-	work, blockers, complete = desktopHelperLifecycleInventory(context.Background(), ownerBootstrapPath)
+	_, work, blockers, complete = observe(nil)
 	require.True(t, complete, "cleanup receipt plus registration enumerates the process-exit work item")
 	require.Equal(t, "completed", lifecycleWorkStatus(work, "desktop-helper-shutdown"))
 	require.Equal(t, "unknown", lifecycleWorkStatus(work, "desktop-helper-process-exit"))
 	require.Contains(t, lifecycleBlockerCode(blockers, "desktop_helper_process_exit_unobserved"), "desktop_helper_process_exit_unobserved")
-	_, managedWork, managedBlockers, enumerated = desktopHelperManagedInventory(context.Background(), ownerBootstrapPath, map[string]string{"desktop-helper": receipt.ComponentGeneration})
+	_, managedWork, managedBlockers, enumerated = observe(map[string]string{"desktop-helper": receipt.ComponentGeneration})
 	require.True(t, enumerated)
 	require.Equal(t, "completed", lifecycleWorkStatus(managedWork, "desktop-helper-process-exit"))
 	require.Empty(t, managedBlockers, "matching owner wait plus successful cleanup must release the blocker")
+	// A completed wait for an earlier instance cannot be reused, even if
+	// its protected directory and all registrations survived replacement.
+	runtime.instance = "new-instance"
+	stale, _, blocked, ok := observe(map[string]string{"desktop-helper": receipt.ComponentGeneration})
+	require.False(t, ok)
+	require.Empty(t, stale)
+	require.NotEmpty(t, blocked)
+
+	// A locked login has no active controller, but still requires the exact
+	// launcher to wait for the process at shutdown.
+	receipt = desktophelper.LifecycleReceipt{RuntimeInstanceID: runtime.instance, ComponentGeneration: "new-generation", Status: desktophelper.WaitingForLogin, SessionID: helper.SessionID, Surface: surface}
+	require.NoError(t, desktophelper.WriteLifecycleReceipt(stateDir, receipt))
+	runtime.admission = make(chan struct{})
+	standby, _, blocked, ok := observe(nil)
+	require.True(t, ok)
+	require.Empty(t, blocked)
+	require.Equal(t, "new-generation", standby[0].Generation)
+	runtime.admission = startup
+	_, _, blocked, ok = observe(map[string]string{"desktop-helper": "other"})
+	require.True(t, ok)
+	require.NotEmpty(t, blocked)
+	_, _, blocked, ok = observe(map[string]string{"desktop-helper": receipt.ComponentGeneration})
+	require.True(t, ok)
+	require.Empty(t, blocked)
+
 }
 
 func TestMainRunsPreflightBeforeCompanionConfigValidation(t *testing.T) {
@@ -175,12 +204,65 @@ func TestDesktopReplacementInventoryWithIdleHelper(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	component := idleReplacementHelper(ctx, path)
-	require.NotNil(t, component)
-	require.NotEmpty(t, component.Generation)
-	// The same helper must still block shutdown until the process owner proves exit.
-	components, _, blockers, complete := desktopHelperManagedInventory(ctx, path, nil)
+	owner, err := desktophelper.LoadOwnerBootstrap(path)
+	require.NoError(t, err)
+	receipt, err := desktophelper.ReadLifecycleReceipt(ctx, owner.HelperConfigPath)
+	require.NoError(t, err)
+	runtime := desktopRuntime{instance: receipt.RuntimeInstanceID, path: path, helperPath: owner.HelperConfigPath, admission: make(chan struct{})}
+	initial, _, blockers, complete := runtime.components(ctx, nil)
 	require.True(t, complete)
-	require.Equal(t, []*commonv1.LifecycleManagedComponent{component}, components)
+	require.Empty(t, blockers)
+	require.Len(t, initial, 1)
+	require.NotEmpty(t, initial[0].Generation)
+
+	opened := make(chan struct{})
+	close(opened)
+	runtime.admission = opened
+	components, _, blockers, complete := runtime.components(ctx, nil)
+	require.True(t, complete)
+	require.Equal(t, initial, components)
 	require.NotEmpty(t, blockers)
+}
+
+func TestPresenceWaitsForAdmissionAndExitsWithOwner(t *testing.T) { // [REQ:DVC-P0-033]
+	ready := make(chan struct{})
+	called := make(chan struct{}, 2)
+	ctx, cancel := context.WithCancel(t.Context())
+	pending := afterAdmission(ctx, ready, func(context.Context) { called <- struct{}{} })
+	cancel()
+	select {
+	case <-pending:
+	case <-time.After(time.Second):
+		t.Fatal("canceled replacement never exited")
+	}
+	require.Empty(t, called)
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	released := make(chan struct{})
+	job := func(ctx context.Context) {
+		called <- struct{}{}
+		<-ctx.Done()
+		<-released
+	}
+	done := afterAdmission(ctx, ready, job, job)
+	close(ready)
+	for range 2 {
+		select {
+		case <-called:
+		case <-time.After(time.Second):
+			t.Fatal("admitted owner did not start independent workers")
+		}
+	}
+	stop()
+	select {
+	case <-done:
+		t.Fatal("cancellation was accepted as worker completion")
+	default:
+	}
+	close(released)
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("worker exit was never observed")
+	}
 }

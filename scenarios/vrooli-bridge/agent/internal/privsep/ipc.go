@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	nodestate "github.com/vrooli/platform-go/nodestate"
 	channelv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/channel"
 	cleanupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/cleanup"
 	provisionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/provision"
@@ -177,9 +178,9 @@ func serveConn(ctx context.Context, conn net.Conn, vrooliBin, workDir string, al
 	// Both Bridge services stay alive until their terminal cleanup receipt has
 	// crossed the agent/control-plane channel. Removing either service first
 	// would destroy that reporting path or kill this helper mid-apply.
-	opts := []Option{WithDeferredServiceNames("vrooli-bridge-agent", "vrooli-bridge-provisioner")}
+	opts := []Option{WithDeferredServiceNames(nodestate.AgentServiceName, nodestate.ProvisionerServiceName)}
 	if stateDir != "" {
-		opts = append(opts, WithSealingSeedPath(filepath.Join(stateDir, "encryption.key")))
+		opts = append(opts, WithSealingSeedPath(nodestate.EncryptionKeyPath(stateDir)))
 	}
 	opts = append(opts, WithClientUID(allowedClientUID))
 	helper := NewHelper(vrooliBin, workDir, nil, opts...)

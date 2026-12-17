@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "agent-profile/v1",
+  "name": "device-control-prioritize-check",
+  "profileKey": "device-control/prioritize-check",
+  "description": "Recommend a local validation check using only reviewed route names and an objective. No tools, network, writable paths or device access.",
+  "roleRef": "code.cheap",
+  "maxTurns": 1,
+  "timeout": "45s",
+  "allowedTools": [],
+  "deniedTools": [
+    "read",
+    "glob",
+    "grep",
+    "write",
+    "edit",
+    "shell",
+    "web_search",
+    "web_fetch"
+  ],
+  "toolRestrictionPolicy": "enforced",
+  "skipPermissionPrompt": false,
+  "networkAccess": "NETWORK_ACCESS_NONE",
+  "sandboxConfig": {
+    "mode": "SANDBOX_MODE_PROTECTED",
+    "writePolicy": {
+      "paths": []
+    },
+    "networkMode": "NETWORK_ACCESS_NONE",
+    "manualReview": false,
+    "autoApply": false,
+    "applyOnFailure": false
+  },
+  "createdBy": "device-control",
+  "declaredScopes": [],
+  "effort": "low"
+}

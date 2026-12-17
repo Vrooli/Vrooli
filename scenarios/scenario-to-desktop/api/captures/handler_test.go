@@ -252,3 +252,55 @@ func TestDownload_MultipleFiles(t *testing.T) {
 	assert.Equal(t, http.StatusOK, rr.Code)
 	assert.Equal(t, "application/zip", rr.Header().Get("Content-Type"))
 }
+
+func TestVoidedCaptureKeepsPrivateHistoryAndWithdrawsBytes(t *testing.T) {
+	h, service := newTestHandler(t)
+	r := newTestRouter(h)
+	c := seedCapture(t, service, "demo", "private-session")
+	path, err := service.CaptureFilePath("demo", c.ID)
+	require.NoError(t, err)
+	info, err := os.Stat(path)
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	paths := []string{"/api/v1/captures/demo/" + c.ID + "/file", "/api/v1/captures/demo/download?ids=" + c.ID}
+	for _, url := range paths {
+		rr := httptest.NewRecorder()
+		r.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, url, nil))
+		require.Equal(t, http.StatusOK, rr.Code)
+		assert.Equal(t, "private, no-store", rr.Header().Get("Cache-Control"))
+	}
+	require.NoError(t, service.VoidCapture("demo", c.ID, "private session", ""))
+	for _, url := range paths {
+		rr := httptest.NewRecorder()
+		r.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, url, nil))
+		assert.Equal(t, http.StatusNotFound, rr.Code)
+	}
+	assert.FileExists(t, path)
+	caps, err := service.Store().List("demo")
+	require.NoError(t, err)
+	require.Len(t, caps, 1)
+	assert.NotNil(t, caps[0].VoidedAt)
+}
+
+func TestMetadataFailureKeepsDurableViewAndSource(t *testing.T) {
+	svc, dir := newTestService(t)
+	c := seedCapture(t, svc, "demo", "s1")
+	original, err := svc.CaptureFilePath("demo", c.ID)
+	require.NoError(t, err)
+	svc.store.(*FileStore).metaPath = dir // Cannot atomically replace a directory.
+	require.Error(t, svc.VoidCapture("demo", c.ID, "private", ""))
+	require.Error(t, svc.DeleteCapture("demo", c.ID))
+	require.FileExists(t, original)
+	src := filepath.Join(dir, "new.png")
+	require.NoError(t, os.WriteFile(src, []byte("diagnostic"), 0o600))
+	_, err = svc.SaveCapture("demo", CaptureScreenshot, "s2", src, 1, 1, 0)
+	require.Error(t, err)
+	require.FileExists(t, src)
+	caps, err := svc.Store().List("demo")
+	require.NoError(t, err)
+	require.Len(t, caps, 1)
+	assert.Nil(t, caps[0].VoidedAt)
+	files, err := os.ReadDir(svc.filesDir)
+	require.NoError(t, err)
+	require.Len(t, files, 1)
+}

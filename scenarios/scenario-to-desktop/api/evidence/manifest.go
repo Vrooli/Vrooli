@@ -11,6 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/storage"
+	"scenario-to-desktop-api/artifactcustody"
+
 	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	"scenario-to-desktop-api/captures"
 	"scenario-to-desktop-api/screenrecording"
@@ -45,16 +48,10 @@ func (w *ManifestWriter) WriteManifest(ctx context.Context, input smoketest.Evid
 	if len(manifest.Artifacts) < 2 {
 		return fmt.Errorf("journey and recording captures are both required")
 	}
-	appendPerformanceArtifacts(&manifest, input)
+	demo := appendPerformanceArtifacts(&manifest, input)
 	setPerformanceSummary(&manifest, input)
-	manifest.Gates = manifestGates(input, profile, recordingOK, persistenceOK, startedAt, completedAt)
-	if allRequiredGatesPassed(manifest) {
-		manifest.State = deliveryramp.StatePassed
-	}
-	if err := manifest.Validate(); err != nil {
-		return fmt.Errorf("validate evidence manifest: %w", err)
-	}
-	return persistManifest(manifest)
+	manifest.Gates = manifestGates(ctx, input, artifactDigest, profile, demo, recordingOK, persistenceOK, startedAt, completedAt)
+	return commitAndReport(manifest, items, input.Report)
 }
 
 func prepareManifestInput(w *ManifestWriter, input smoketest.EvidenceManifestInput) (deliveryramp.Profile, time.Time, time.Time, string, []captures.Capture, error) {
@@ -82,7 +79,7 @@ func prepareManifestInput(w *ManifestWriter, input smoketest.EvidenceManifestInp
 	if completedAt.IsZero() || completedAt.Before(startedAt) {
 		completedAt = time.Now().UTC()
 	}
-	artifactDigest, err := fileDigest(input.ArtifactPath)
+	artifactDigest, err := artifactcustody.FileDigest(input.ArtifactPath)
 	if err != nil {
 		return "", time.Time{}, time.Time{}, "", nil, fmt.Errorf("hash built artifact: %w", err)
 	}
@@ -90,8 +87,8 @@ func prepareManifestInput(w *ManifestWriter, input smoketest.EvidenceManifestInp
 	if err := rejectCrossRunReferences(input.Journey, input.Captures, input.RunID); err != nil {
 		return "", time.Time{}, time.Time{}, "", nil, err
 	}
-	if len(items) == 0 {
-		return "", time.Time{}, time.Time{}, "", nil, fmt.Errorf("no persisted captures found for run %q", input.RunID)
+	if err := validateCapturePair(items, input.JourneyCaptureID, input.RecordingCaptureID); err != nil {
+		return "", time.Time{}, time.Time{}, "", nil, err
 	}
 	for _, item := range items {
 		capturedAt := item.CapturedAt
@@ -209,14 +206,14 @@ func (w *ManifestWriter) appendCaptureArtifacts(ctx context.Context, manifest *d
 		if err != nil {
 			return false, false, fmt.Errorf("resolve %s capture %q: %w", item.Type, item.ID, err)
 		}
-		data, readErr := os.ReadFile(path)
-		if readErr != nil || checksumBytes(data) != item.Checksum {
+		digest, readErr := artifactcustody.FileDigest(path)
+		if readErr != nil || digest != item.Checksum {
 			persistenceOK = false
 		}
 		switch item.Type {
 		case captures.CaptureRecording:
 			inspection, inspectErr := screenrecording.InspectVideo(ctx, path)
-			recordingOK = recordingOK || inspectErr == nil
+			recordingOK = recordingOK || (inspectErr == nil && inspection.UsefulFrame)
 			manifest.Artifacts = append(manifest.Artifacts, artifactFromCapture(item, path, inspection))
 		case captures.CaptureJourney:
 			manifest.Timeline.JourneyRef = "capture:" + item.ID
@@ -231,57 +228,48 @@ func checksumBytes(data []byte) string {
 	return "sha256:" + hex.EncodeToString(digest[:])
 }
 
-func appendPerformanceArtifacts(manifest *deliveryramp.Manifest, input smoketest.EvidenceManifestInput) {
-	for _, tracePath := range []struct {
-		path    string
-		kind    string
-		runKind smoketest.LaunchRunKind
+func appendPerformanceArtifacts(manifest *deliveryramp.Manifest, input smoketest.EvidenceManifestInput) demoLaunchProof {
+	var demo demoLaunchProof
+	for _, source := range []struct {
+		path string
+		kind smoketest.LaunchRunKind
 	}{
-		{path: input.ProtocolTracePath, kind: "protocol_launch_trace", runKind: smoketest.LaunchRunProtocol},
-		{path: input.DemoTracePath, kind: "demo_launch_trace", runKind: smoketest.LaunchRunDemo},
+		{input.ProtocolTracePath, smoketest.LaunchRunProtocol},
+		{input.DemoTracePath, smoketest.LaunchRunDemo},
 	} {
-		if strings.TrimSpace(tracePath.path) == "" {
+		if strings.TrimSpace(source.path) == "" {
 			continue
 		}
-		if sample, err := smoketest.ReadPackagedLaunch(tracePath.path); err == nil {
-			artifact, artifactErr := performanceArtifact(tracePath.path, recordingPathFor(manifest.Artifacts))
-			if artifactErr != nil {
-				manifest.Performance.Status, manifest.Performance.Reason = "degraded", artifactErr.Error()
-				continue
-			}
-			artifact.Kind = strings.TrimSuffix(tracePath.kind, "_launch_trace") + "_packaged_launch"
-			manifest.Artifacts = append(manifest.Artifacts, artifact)
-			manifest.Performance.TraceRefs = append(manifest.Performance.TraceRefs, artifact.ImmutableRef)
-			phases := PackagedLaunchPhaseDurations(sample)
-			if tracePath.runKind == smoketest.LaunchRunProtocol {
-				manifest.Performance.ProtocolPhases = phases
-			} else {
-				manifest.Performance.DemoPhases = phases
+		trace, err := readValidatedLaunchTrace(source.path, source.kind, input)
+		if err != nil {
+			manifest.Performance.Status, manifest.Performance.Reason = "degraded", err.Error()
+			if source.kind == smoketest.LaunchRunDemo {
+				demo.missing = "demo trace could not be validated"
 			}
 			continue
 		}
-		trace, err := readValidatedLaunchTrace(tracePath.path, tracePath.runKind)
+		artifact, err := persistPerformanceArtifact(source.path, recordingPathFor(manifest.Artifacts), trace.data)
 		if err != nil {
 			manifest.Performance.Status, manifest.Performance.Reason = "degraded", err.Error()
+			if source.kind == smoketest.LaunchRunDemo {
+				demo.missing = "demo trace could not be persisted"
+			}
 			continue
 		}
-		artifact, err := performanceArtifact(tracePath.path, recordingPathFor(manifest.Artifacts))
-		if err != nil {
-			manifest.Performance.Status, manifest.Performance.Reason = "degraded", err.Error()
-			continue
-		}
-		artifact.Kind = tracePath.kind
+		artifact.Kind = trace.kind
 		manifest.Artifacts = append(manifest.Artifacts, artifact)
 		manifest.Performance.TraceRefs = append(manifest.Performance.TraceRefs, artifact.ImmutableRef)
-		if tracePath.runKind == smoketest.LaunchRunProtocol {
-			manifest.Performance.ProtocolPhases = LaunchPhaseDurations(trace)
+		if source.kind == smoketest.LaunchRunProtocol {
+			manifest.Performance.ProtocolPhases = trace.phases
 		} else {
-			manifest.Performance.DemoPhases = LaunchPhaseDurations(trace)
+			manifest.Performance.DemoPhases = trace.phases
+			demo = trace.demo
 		}
 	}
 	for _, profileDir := range []string{input.ProtocolProfileDir, input.DemoProfileDir} {
 		appendProfileArtifacts(manifest, input, profileDir)
 	}
+	return demo
 }
 
 func appendProfileArtifacts(manifest *deliveryramp.Manifest, input smoketest.EvidenceManifestInput, profileDir string) {
@@ -327,60 +315,22 @@ func setPerformanceSummary(manifest *deliveryramp.Manifest, input smoketest.Evid
 	}
 }
 
-func manifestGates(input smoketest.EvidenceManifestInput, profile deliveryramp.Profile, recordingOK, persistenceOK bool, startedAt, completedAt time.Time) []deliveryramp.GateResult {
+func manifestGates(ctx context.Context, input smoketest.EvidenceManifestInput, artifactDigest string, profile deliveryramp.Profile, demo demoLaunchProof, recordingOK, persistenceOK bool, startedAt, completedAt time.Time) []deliveryramp.GateResult {
 	journeyReason := "platform-smoke journey"
 	if input.WorkflowReference != nil || (input.Journey != nil && input.Journey.WorkflowReference != nil) {
 		journeyReason = "provider-workflow:" + input.ScenarioName
 	}
-	visualSignal := input.VisualReadiness
-	if strings.TrimSpace(input.DemoTracePath) != "" {
-		visualSignal = visualLaunchSignal(input)
-	}
 	gates := []deliveryramp.GateResult{
-		gate(deliveryramp.GateProtocol, input.ProtocolPassed, "protocol smoke completed", startedAt, completedAt),
-		gateReadiness(deliveryramp.GateVisual, visualSignal, "usable application window and visual launch", startedAt, completedAt),
+		protocolGate(ctx, input, artifactDigest, startedAt, completedAt),
+		demo.gate(input.Journey, recordingOK, startedAt, completedAt),
 		gate(deliveryramp.GateJourney, input.Journey != nil && input.Journey.Disposition == deliveryramp.DispositionPass, journeyReason, startedAt, completedAt),
 		gate(deliveryramp.GateCapture, recordingOK, "MP4 decoded with useful frames", startedAt, completedAt),
 		gate(deliveryramp.GatePersistence, persistenceOK && strings.TrimSpace(input.JourneyCaptureID) != "" && strings.TrimSpace(input.RecordingCaptureID) != "", "journey and recording captures persisted and checksummed", startedAt, completedAt),
 	}
 	if profile == deliveryramp.ProfileReleaseVisual {
-		gates = append(gates, gate(deliveryramp.GateGovernance, input.GovernanceReported, "deployment-manager evidence report", startedAt, completedAt))
+		gates = append(gates, gate(deliveryramp.GateGovernance, false, "deployment-manager report unconfirmed", startedAt, completedAt))
 	}
 	return gates
-}
-
-func visualLaunchSignal(input smoketest.EvidenceManifestInput) string {
-	if input.Journey == nil || len(input.Journey.Steps) == 0 {
-		return "unavailable"
-	}
-	usableWindow := false
-	for _, step := range input.Journey.Steps {
-		if step.Disposition == deliveryramp.StepPassed && step.Geometry != nil && step.Geometry.Width > 0 && step.Geometry.Height > 0 {
-			usableWindow = true
-			break
-		}
-	}
-	trace, err := readValidatedLaunchTrace(input.DemoTracePath, smoketest.LaunchRunDemo)
-	if err != nil {
-		return "unavailable"
-	}
-	if usableWindow && trace.Has(smoketest.EventMainWindowShown) && trace.Has(smoketest.EventAppReady) {
-		return "usable"
-	}
-	return "failed"
-}
-
-func gateReadiness(name deliveryramp.GateName, signal, reason string, startedAt, completedAt time.Time) deliveryramp.GateResult {
-	result := gate(name, signal == "passed" || signal == "usable", reason, startedAt, completedAt)
-	if signal == "unavailable" {
-		result.Disposition = deliveryramp.GateUnavailable
-		result.Reason = reason + ": unavailable"
-	}
-	if signal == "degraded" {
-		result.Disposition = deliveryramp.GateDegraded
-		result.Reason = reason + ": degraded"
-	}
-	return result
 }
 
 func persistManifest(manifest deliveryramp.Manifest) error {
@@ -392,33 +342,10 @@ func persistManifest(manifest deliveryramp.Manifest) error {
 	if err != nil {
 		return fmt.Errorf("marshal evidence manifest: %w", err)
 	}
-	if err := os.WriteFile(recordingPath+".manifest.json", append(data, '\n'), 0o600); err != nil {
+	if err := storage.WriteFileAtomic(recordingPath+".manifest.json", append(data, '\n'), 0o600); err != nil {
 		return fmt.Errorf("persist evidence manifest: %w", err)
 	}
 	return nil
-}
-
-func readValidatedLaunchTrace(path string, expectedKind smoketest.LaunchRunKind) (smoketest.LaunchTrace, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return smoketest.LaunchTrace{}, fmt.Errorf("read launch trace %q: %w", path, err)
-	}
-	var trace smoketest.LaunchTrace
-	if err := json.Unmarshal(data, &trace); err != nil {
-		return smoketest.LaunchTrace{}, fmt.Errorf("decode launch trace %q: %w", path, err)
-	}
-	if trace.RunKind != expectedKind {
-		return smoketest.LaunchTrace{}, fmt.Errorf("launch trace %q has run kind %q, want %q", path, trace.RunKind, expectedKind)
-	}
-	if err := trace.Validate(); err != nil {
-		return smoketest.LaunchTrace{}, fmt.Errorf("validate launch trace %q: %w", path, err)
-	}
-	return trace, nil
-}
-
-func validateLaunchTraceFile(path string, expectedKind smoketest.LaunchRunKind) error {
-	_, err := readValidatedLaunchTrace(path, expectedKind)
-	return err
 }
 
 func capturesForRun(items []captures.Capture, runID string) []captures.Capture {
@@ -463,15 +390,18 @@ func performanceArtifact(sourcePath, recordingPath string) (deliveryramp.Artifac
 	if err != nil {
 		return deliveryramp.Artifact{}, fmt.Errorf("read performance artifact %q: %w", sourcePath, err)
 	}
+	return persistPerformanceArtifact(sourcePath, recordingPath, data)
+}
+
+func persistPerformanceArtifact(sourcePath, recordingPath string, data []byte) (deliveryramp.Artifact, error) {
 	if len(data) == 0 {
 		return deliveryramp.Artifact{}, fmt.Errorf("performance artifact %q is empty", sourcePath)
 	}
-	digest := sha256.Sum256(data)
-	checksum := "sha256:" + hex.EncodeToString(digest[:])
+	checksum := checksumBytes(data)
 	destination := sourcePath
 	if recordingPath != "" {
 		destination = recordingPath + "." + filepath.Base(filepath.Dir(sourcePath)) + "." + filepath.Base(sourcePath)
-		if err := os.WriteFile(destination, data, 0o600); err != nil {
+		if err := storage.WriteFileAtomic(destination, data, 0o600); err != nil {
 			return deliveryramp.Artifact{}, fmt.Errorf("persist performance artifact: %w", err)
 		}
 	}
@@ -484,15 +414,6 @@ func performanceArtifact(sourcePath, recordingPath string) (deliveryramp.Artifac
 		UsefulFrames: true,
 		CreatedAt:    time.Now().UTC(),
 	}, nil
-}
-
-func fileDigest(path string) (string, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return "", err
-	}
-	digest := sha256.Sum256(data)
-	return "sha256:" + hex.EncodeToString(digest[:]), nil
 }
 
 func gitCommit() string {
@@ -510,15 +431,73 @@ func gate(name deliveryramp.GateName, passed bool, reason string, startedAt, com
 	return deliveryramp.GateResult{Name: name, Disposition: disposition, Required: true, Reason: reason, StartedAt: startedAt, CompletedAt: completedAt}
 }
 
-func allRequiredGatesPassed(manifest deliveryramp.Manifest) bool {
-	byName := make(map[deliveryramp.GateName]deliveryramp.GateResult, len(manifest.Gates))
-	for _, item := range manifest.Gates {
-		byName[item.Name] = item
-	}
-	for _, name := range deliveryramp.RequiredGates(manifest.Profile) {
-		if byName[name].Disposition != deliveryramp.GatePassed {
-			return false
+// Persist both outcomes. A durable failure must still fail its matrix
+// cell, even when the application's protocol reported a successful launch.
+func commitManifest(manifest deliveryramp.Manifest) error {
+	manifest.State = deliveryramp.StatePassed
+	var failed *smoketest.EvidenceGateError
+	for _, gate := range manifest.Gates {
+		if gate.Required && gate.Disposition != deliveryramp.GatePassed {
+			manifest.State = deliveryramp.StateFailed
+			failed = &smoketest.EvidenceGateError{Name: gate.Name, Disposition: gate.Disposition}
+			break
 		}
 	}
-	return true
+	// Validate also rejects missing or incorrectly optional profile gates.
+	if err := manifest.Validate(); err != nil {
+		return fmt.Errorf("validate evidence manifest: %w", err)
+	}
+	if err := persistManifest(manifest); err != nil {
+		return err
+	}
+	if failed != nil {
+		return failed
+	}
+	return nil
+}
+
+// Persist a closed release gate first. No remote readiness event may precede
+// the actual, durable local proof. A rejected report leaves the gate closed.
+func commitAndReport(m deliveryramp.Manifest, items []captures.Capture, report func(string, []captures.Capture) bool) error {
+	governance := -1
+	for i, g := range m.Gates {
+		if g.Name == deliveryramp.GateGovernance {
+			governance = i
+			m.Gates[i].Disposition = deliveryramp.GateFailed
+			m.Gates[i].Reason = "deployment-manager report unconfirmed"
+		} else if g.Required && g.Disposition != deliveryramp.GatePassed {
+			return commitManifest(m)
+		}
+	}
+	err := commitManifest(m)
+	if err != nil {
+		if failure, ok := err.(*smoketest.EvidenceGateError); !ok || failure.Name != deliveryramp.GateGovernance {
+			return err
+		}
+	}
+	if report == nil || !report(m.Provenance.ArtifactDigest, items) || governance < 0 {
+		return err
+	}
+	m.Gates[governance].Disposition = deliveryramp.GatePassed
+	m.Gates[governance].Reason = "deployment-manager evidence reported"
+	return commitManifest(m)
+}
+
+func validateCapturePair(items []captures.Capture, journeyID, recordingID string) error {
+	if len(items) != 2 || journeyID == "" || recordingID == "" || journeyID == recordingID {
+		return fmt.Errorf("expected one identified journey and recording for this run")
+	}
+	var journey, recording bool
+	for _, item := range items {
+		switch item.Type {
+		case captures.CaptureJourney:
+			journey = item.ID == journeyID
+		case captures.CaptureRecording:
+			recording = item.ID == recordingID
+		}
+	}
+	if !journey || !recording {
+		return fmt.Errorf("capture identities do not match this journey and recording")
+	}
+	return nil
 }

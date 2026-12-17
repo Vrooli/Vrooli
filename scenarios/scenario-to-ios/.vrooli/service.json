@@ -108,7 +108,7 @@
         "startup_policy": "must_start"
       },
       "device-control": {
-        "purpose": "Every device verb under a held lease, across the ios-simctl, ios-xcuitest, and ios-mirror strategies. This ramp implements no device driving of its own.",
+        "purpose": "Owns the native device lease, app installation, input, screen evidence and the scenario’s browser journeys on the same WKWebView target.",
         "required": true,
         "degraded_behavior": "Journey cells report unavailable naming device-control as the missing capability. The ramp never drives simctl or a device directly, because that would bypass leases and audit — and the mirroring strategy is physically single-session, so a missing lease guarantees corruption.",
         "startup_policy": "must_start"
@@ -117,12 +117,6 @@
         "purpose": "Consumes this ramp's reference-only common.v1.TargetVerdict and owns the cross-ramp release gate.",
         "required": true,
         "degraded_behavior": "The local gate still computes and evidence is retained; verdict emission retries. Evidence is never discarded because the consumer is down.",
-        "startup_policy": "must_start"
-      },
-      "browser-automation-studio": {
-        "purpose": "Executes a scenario's own named web-content flows against the generated app's WKWebView, so an author writes a flow once and it replays on iOS unchanged.",
-        "required": true,
-        "degraded_behavior": "Web-content chapters report unavailable; native shell chapters still execute and the run reports partial honestly rather than passing.",
         "startup_policy": "must_start"
       },
       "graphics-studio": {

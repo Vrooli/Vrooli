@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"device-control/internal/desktopwebrtc"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
@@ -20,12 +19,13 @@ import (
 	desktopconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop/desktopv1connect"
 	interactivev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/interactive"
 	interactiveconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/interactive/interactive_v1connect"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopwebrtc"
 )
 
 type readyProvider struct{}
 
 func (readyProvider) Readiness(context.Context, string) (*desktopv1.DesktopReadiness, error) {
-	return &desktopv1.DesktopReadiness{State: desktopv1.ReadinessState_READINESS_STATE_READY, SelectedDisplayId: "display-1", GeometryRevision: "geometry-1"}, nil
+	return &desktopv1.DesktopReadiness{State: desktopv1.ReadinessState_READINESS_STATE_READY, SelectedDisplayId: "display-1", GeometryRevision: "geometry-1", CaptureAllowed: true, InputAllowed: true, ClipboardAllowed: true}, nil
 }
 func (readyProvider) ApplyInput(context.Context, *desktopv1.InputRequest) error { return nil }
 func (readyProvider) ReadClipboard(context.Context) (string, error)             { return "", nil }

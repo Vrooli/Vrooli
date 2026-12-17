@@ -12,7 +12,7 @@ import (
 
 // Run in an interactive Windows session with DEVICE_CONTROL_TEST_UIA=1.
 // The only window targeted is the fixture process created by this test.
-func TestWindowsUIALiveEditor(t *testing.T) {
+func TestWindowsUIALiveEditor(t *testing.T) { // [REQ:DEVICECONTROL-EVERYWHERE-NAT-03]
 	if os.Getenv("DEVICE_CONTROL_TEST_UIA") != "1" {
 		t.Skip("requires an interactive Windows session")
 	}
@@ -26,6 +26,12 @@ func TestWindowsUIALiveEditor(t *testing.T) {
  $box.AccessibleName='Fixture editor'
  $box.Text='before'
  $form.Controls.Add($box)
+ $secret=[System.Windows.Forms.TextBox]::new()
+ $secret.AccessibleName='Private fixture'
+ $secret.UseSystemPasswordChar=$true
+ $secret.Text='sentinel password'
+ $secret.Top=40
+ $form.Controls.Add($secret)
  [System.Windows.Forms.Application]::Run($form)`)
 	require.NoError(t, editor.Start())
 	defer func() { cancel(); _ = editor.Wait() }()
@@ -46,6 +52,8 @@ func TestWindowsUIALiveEditor(t *testing.T) {
 	}, 15*time.Second, 250*time.Millisecond)
 	out, err := run(windowsSemanticCommand(window, pid))
 	require.NoError(t, err)
+	require.NotContains(t, string(out), "sentinel password")
+	require.NotContains(t, string(out), "Private fixture")
 	records, err := decodeWindowsElements(out)
 	require.NoError(t, err)
 	var e windowsElement
@@ -56,14 +64,14 @@ func TestWindowsUIALiveEditor(t *testing.T) {
 		}
 	}
 	require.True(t, validRuntimeID(e.runtimeID))
-	_, err = run(windowsSetTextCommand(e, pid+1, "wrong process"))
+	err = runInput(ctx, windowsSetTextCommand(e, pid+1), "wrong process")
 	require.Error(t, err)
 	out, err = run(windowsReadTextCommand(e, pid))
 	require.NoError(t, err)
 	require.JSONEq(t, `"before"`, string(out))
-	_, err = run(windowsSetTextCommand(e, pid, "after"))
+	err = runInput(ctx, windowsSetTextCommand(e, pid), "quoted ’ +%^{TAB} 東京")
 	require.NoError(t, err)
 	out, err = run(windowsReadTextCommand(e, pid))
 	require.NoError(t, err)
-	require.JSONEq(t, `"after"`, string(out))
+	require.JSONEq(t, `"quoted ’ +%^{TAB} 東京"`, string(out))
 }

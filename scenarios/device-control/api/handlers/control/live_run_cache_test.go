@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	internal "device-control/internal/control"
-	strategyregistry "device-control/strategy/registry"
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/require"
+	internal "github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 func TestForgetLiveFlowRunRequiresCacheOnlyAcknowledgment(t *testing.T) {

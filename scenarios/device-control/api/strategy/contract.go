@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 )
@@ -52,13 +53,24 @@ func AllAgentStateFields() []string {
 }
 
 const (
-	StatusAvailable    = "available"
-	StatusUnavailable  = "unavailable"
-	StatusUnsupported  = "unsupported"
-	StatusDegraded     = "degraded"
+	StatusAvailable   = "available"
+	StatusUnavailable = "unavailable"
+	StatusUnsupported = "unsupported"
+	StatusDegraded    = "degraded"
+	// A transport is present but probing this capability requires an
+	// explicit operation (for example capturing a user's screen).
+	StatusUnverified   = "unverified"
 	HealthUnreachable  = "unreachable"
 	HealthUnauthorized = "unauthorized"
 )
+
+// ErrInputFrame means the recorded pointer's screen geometry did not match
+// the target. Input was rejected before dispatch.
+var ErrInputFrame = errors.New("recorded screen size does not match the target display")
+
+// ErrTextMismatch means the asserted control was found, but its value
+// differed. Keep both the observed and expected values out of reports.
+var ErrTextMismatch = errors.New("the control was found but its value differed from the expected text")
 
 type PointerEvent struct {
 	Kind       string  `json:"kind"`
@@ -66,6 +78,10 @@ type PointerEvent struct {
 	Y          float64 `json:"y"`
 	Button     string  `json:"button,omitempty"`
 	Normalized bool    `json:"normalized,omitempty"`
+	// Both dimensions are required for a frame-bound gesture. Omitting them
+	// keeps authored coordinates scalable.
+	Width      int     `json:"width,omitempty"`
+	Height     int     `json:"height,omitempty"`
 	DurationMS int     `json:"duration_ms,omitempty"`
 	Velocity   float64 `json:"velocity,omitempty"`
 }
@@ -192,25 +208,27 @@ type AudioSessionRecorder interface {
 	StartRecordingWithAudio(context.Context, ClaimClass) (RecordingHandle, error)
 }
 
-// PairRequest contains operator-provided pairing material. Secret is never
-// serialized, logged, audited, or retained by a strategy after Pair returns.
-type PairRequest struct {
-	Secret []byte
-}
-
 type PairResult struct {
 	Outcome   string `json:"outcome"`
 	Transport string `json:"transport"`
 	Detail    string `json:"detail,omitempty"`
 }
 
-// Pairer performs an interactive transport pairing exchange. The strategy is
-// normally device-scoped before this method is called.
+// Pairer starts a prompt on a selected target. Only the session that opened
+// the prompt can accept the code or cancel it.
 type Pairer interface {
-	Pair(context.Context, PairRequest) (PairResult, error)
+	BeginPairing(context.Context) (PairingSession, error)
+}
+
+type PairingSession interface {
+	// Complete consumes and clears the code. Only the transport's credential
+	// store receives the resulting certificate.
+	Complete(context.Context, []byte) (PairResult, error)
+	Close() error
 }
 
 type Frame struct {
+	Revision  string    `json:"-"` // Opaque session and display geometry for input, when required.
 	Width     int       `json:"width"`
 	Height    int       `json:"height"`
 	Scale     float64   `json:"scale"`
@@ -450,13 +468,16 @@ type Device struct {
 // Capability profiles belong here because the same device can expose a
 // different operation set through each transport.
 type DeviceTransport struct {
-	StrategyID   string                `json:"strategy_id"`
-	Name         string                `json:"name"`
-	Role         string                `json:"role,omitempty"`
-	Endpoint     string                `json:"endpoint,omitempty"`
-	Health       string                `json:"health"`
-	HealthReason string                `json:"health_reason,omitempty"`
-	Capabilities map[string]Capability `json:"capabilities"`
+	// CastPeerSHA256 identifies the receiver signing key across ephemeral
+	// TLS certificate rotations and network changes. Public digest only.
+	CastPeerSHA256 string                `json:"cast_peer_sha256,omitempty"`
+	StrategyID     string                `json:"strategy_id"`
+	Name           string                `json:"name"`
+	Role           string                `json:"role,omitempty"`
+	Endpoint       string                `json:"endpoint,omitempty"`
+	Health         string                `json:"health"`
+	HealthReason   string                `json:"health_reason,omitempty"`
+	Capabilities   map[string]Capability `json:"capabilities"`
 	// Operations are semantic operations this transport explicitly supports.
 	// They let higher-level programs select a transport by declared behavior
 	// instead of knowing a concrete strategy or device class.
@@ -509,24 +530,23 @@ type SemanticSnapshot struct {
 	FreshnessMS int64             `json:"freshness_ms,omitempty"`
 }
 
-// WebViewAttacher exposes the device-owned debugging socket and port-forward
-// seam used by a browser automation client. The client never receives an adb
-// command or a device socket name that it can reinterpret; it receives only
-// the bounded local CDP endpoint selected under the device lease.
-type WebViewAttacher interface {
-	AttachWebView(context.Context, string) (WebViewEndpoint, error)
-}
-
-// WebViewTransactionalAttacher separates device-owned socket discovery and
-// local-port selection from forward activation. Control can durably journal
-// the exact endpoint between these steps before a forward exists.
-type WebViewTransactionalAttacher interface {
+// WebViewController performs the device operations for a single grant.
+// Preparation never exposes a socket. The owner journals the exact endpoint
+// before activation and detaches once, including on renderer discovery failure.
+type WebViewController interface {
+	Strategy
+	WebViewForwardInspector
+	WebViewDetacher
 	PrepareWebViewAttach(context.Context, string) (WebViewEndpoint, error)
 	ActivateWebViewAttach(context.Context, WebViewEndpoint) (WebViewEndpoint, error)
 }
 
-// WebViewDetacher releases the local forward created for a successful attach.
-// The caller must use the endpoint returned by the same adapter operation.
+// WebViewValidator checks the currently visible app, forward and exact renderer.
+type WebViewValidator interface {
+	ValidateWebView(context.Context, WebViewEndpoint) error
+}
+
+// WebViewDetacher releases the exact forward created for an attachment.
 type WebViewDetacher interface {
 	DetachWebView(context.Context, WebViewEndpoint) error
 }
@@ -843,6 +863,9 @@ type Capability struct {
 	// It is optional for existing capabilities and required for new modality
 	// declarations by the conformance helpers.
 	StateClass string `json:"state_class,omitempty"`
+	// InputSteps lists the commands accepted through InputActuator.
+	// An interface alone cannot prove touch, key or navigation support.
+	InputSteps []string `json:"input_steps,omitempty"`
 	// ControllerProfile provides structured button/axis support when this is
 	// the controller-state capability. Free-text reasons remain explanatory.
 	ControllerProfile *ControllerProfile `json:"controller_profile,omitempty"`
@@ -1036,6 +1059,18 @@ type Strategy interface {
 	Describe(context.Context) (Declaration, error)
 }
 
+// DescribeInventory never requests an active capability probe when the
+// adapter separates discovery from observation. Use Describe or a modality
+// specific preflight inside the operation that needs active evidence.
+func DescribeInventory(ctx context.Context, adapter Strategy) (Declaration, error) {
+	if passive, ok := adapter.(interface {
+		DescribeInventory(context.Context) (Declaration, error)
+	}); ok {
+		return passive.DescribeInventory(ctx)
+	}
+	return adapter.Describe(ctx)
+}
+
 var (
 	ErrUnavailable = errors.New("strategy unavailable")
 	ErrUnsupported = errors.New("strategy capability unsupported")
@@ -1104,67 +1139,21 @@ type ReverseTCPRemover interface {
 	RemoveReverseTCP(context.Context, int, int) error
 }
 
-func StepKinds(d Declaration) []string {
-	if d.Status != StatusAvailable {
-		return []string{}
+func (d Declaration) SupportsInputStep(kind string) bool {
+	input := d.Capabilities[CapInput]
+	return input.Status == StatusAvailable && slices.Contains(input.InputSteps, kind)
+}
+
+func (d Declaration) SupportsMediaStep(kind string) bool {
+	if d.Capabilities[CapMedia].Status != StatusAvailable {
+		return false
 	}
-	steps := []string{}
-	if d.Capabilities[CapReverseTCP].Status == StatusAvailable {
-		steps = append(steps, "reverse-tcp", "reverse-tcp-remove")
+	action, ok := strings.CutPrefix(kind, "media-")
+	if !ok {
+		return false
 	}
-	if d.Capabilities[CapScreenshot].Status == StatusAvailable {
-		steps = append(steps, "observe")
+	if action == "volume" && (slices.Contains(d.Operations, "volume-set") || slices.Contains(d.Operations, "volume-up") && slices.Contains(d.Operations, "volume-down")) {
+		return true
 	}
-	if d.Capabilities[CapInput].Status == StatusAvailable {
-		steps = append(steps, "tap", "key", "wait", "swipe", "long-press", "double-tap", "drag", "fling", "scroll-to", "text")
-	}
-	if d.Capabilities[CapScreenControl].Status == StatusAvailable || d.Capabilities[CapInput].Status == StatusAvailable {
-		steps = append(steps, "screen")
-	}
-	if d.Capabilities[CapMultiTouch].Status == StatusAvailable {
-		steps = append(steps, "pinch")
-	}
-	if d.Capabilities[CapSemanticTree].Status == StatusAvailable {
-		steps = append(steps, "semantic-target", "semantic-assert")
-	}
-	if d.Capabilities[CapAppLifecycle].Status == StatusAvailable {
-		steps = append(steps, "install", "launch", "focus", "close", "minimize", "restore", "stop", "uninstall", "clear-data", "package-state")
-		if d.StrategyID == "android-adb" {
-			steps = append(steps, "install-artifact", "settings-open")
-		}
-	}
-	if d.Capabilities[CapPermissions].Status == StatusAvailable {
-		steps = append(steps, "grant-permission", "revoke-permission")
-	}
-	if d.Capabilities[CapDeviceLogs].Status == StatusAvailable {
-		steps = append(steps, "device-logs", "framework-logs", "logcat-start", "logcat-stop", "clock-sample")
-	}
-	if d.Capabilities[CapScreenshot].Status == StatusAvailable {
-		steps = append(steps, "screenshot")
-	}
-	if d.Capabilities[CapClipboard].Status == StatusAvailable {
-		steps = append(steps, "clipboard-read", "clipboard-write")
-	}
-	if d.Capabilities[CapOrientation].Status == StatusAvailable {
-		steps = append(steps, "rotate")
-	}
-	if d.Capabilities[CapNetworkControl].Status == StatusAvailable {
-		steps = append(steps, "network")
-	}
-	if d.Capabilities[CapAppLifecycle].Status == StatusAvailable {
-		steps = append(steps, "deep-link", "share")
-	}
-	if d.Capabilities[CapScreenRecording].Status == StatusAvailable || d.Capabilities[CapNativeRecording].Status == StatusAvailable {
-		steps = append(steps, "screenrecord", "recording-start", "recording-stop")
-	}
-	if d.Capabilities[CapProperty].Status == StatusAvailable {
-		steps = append(steps, "property-get", "property-set")
-	}
-	if d.Capabilities[CapSensor].Status == StatusAvailable {
-		steps = append(steps, "sensor-read")
-	}
-	if d.Capabilities[CapMedia].Status == StatusAvailable {
-		steps = append(steps, "media-play", "media-pause", "media-stop", "media-next", "media-previous", "media-volume")
-	}
-	return steps
+	return slices.Contains(d.Operations, action)
 }

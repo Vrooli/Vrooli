@@ -9,13 +9,11 @@ import (
 	"image/png"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
-	"device-control/internal/androidinput"
-	devicedomain "device-control/internal/devices"
-	"device-control/strategy"
-	"device-control/strategy/androidadb"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/androidinput"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidadb"
 
 	"github.com/google/uuid"
 )
@@ -29,12 +27,11 @@ const (
 )
 
 var (
-	ErrDeviceTargetUnknown        = errors.New("Android target not found")
-	ErrDeviceTargetUnavailable    = errors.New("Android screen is unavailable")
+	ErrDeviceTargetUnknown        = errors.New("device target not found")
+	ErrDeviceTargetUnavailable    = errors.New("device screen is unavailable")
 	ErrDeviceTargetBusy           = errors.New("device input is already held or draining")
 	ErrDeviceTargetLease          = errors.New("device input lease is missing, expired or no longer current")
-	ErrDeviceTargetTap            = errors.New("tap coordinates must be inside the displayed frame")
-	ErrDeviceTargetInput          = errors.New("invalid Android input")
+	ErrDeviceTargetInput          = errors.New("invalid device input")
 	ErrDeviceTargetInputUncertain = errors.New("input may have been applied; check the device before repeating it")
 	ErrDeviceTargetFrame          = errors.New("the display geometry changed. Refresh the live screen before sending input")
 	ErrDeviceTargetHandoff        = errors.New("invalid device target handoff")
@@ -43,36 +40,33 @@ var (
 // DeviceTarget is the workspace projection of a Device Control inventory row.
 // Routing details, identity claims and transport diagnostics stay with the owner.
 type DeviceTarget struct {
-	ID              string                  `json:"id"`
-	Name            string                  `json:"name"`
-	Kind            string                  `json:"kind"`
-	DeviceClass     string                  `json:"device_class,omitempty"`
-	Controller      *DeviceTargetController `json:"controller,omitempty"`
-	Availability    string                  `json:"availability"`
-	Driver          string                  `json:"driver"`
-	ControlID       string                  `json:"control_id,omitempty"`
-	AgentRunID      string                  `json:"agent_run_id,omitempty"`
-	ReturnToRunID   string                  `json:"return_to_run_id,omitempty"`
-	LeaseExpires    *time.Time              `json:"lease_expires_at,omitempty"`
-	CanObserve      bool                    `json:"can_observe"`
-	CanControl      bool                    `json:"can_control"`
-	CanPrepare      bool                    `json:"can_prepare,omitempty"`
-	ScreenState     string                  `json:"screen_state,omitempty"`
-	LockState       string                  `json:"lock_state,omitempty"`
-	ConnectionIssue string                  `json:"connection_issue,omitempty"`
+	ID            string                  `json:"id"`
+	Name          string                  `json:"name"`
+	Kind          string                  `json:"kind"`
+	DeviceClass   string                  `json:"device_class,omitempty"`
+	Controller    *DeviceTargetController `json:"controller,omitempty"`
+	Availability  string                  `json:"availability"`
+	Driver        string                  `json:"driver"`
+	ControlID     string                  `json:"control_id,omitempty"`
+	AgentRunID    string                  `json:"agent_run_id,omitempty"`
+	ReturnToRunID string                  `json:"return_to_run_id,omitempty"`
+	LeaseExpires  *time.Time              `json:"lease_expires_at,omitempty"`
+	DesktopPortal bool                    `json:"desktop_portal,omitempty"`
+	CanObserve    bool                    `json:"can_observe"`
+	CanControl    bool                    `json:"can_control"`
+	CanPrepare    bool                    `json:"can_prepare,omitempty"`
+	// CanLock offers turning the screen off. Relock says the device was found
+	// locked, so it is locked again once this workspace stops using it.
+	CanLock         bool   `json:"can_lock,omitempty"`
+	Relock          bool   `json:"relock,omitempty"`
+	ScreenState     string `json:"screen_state,omitempty"`
+	LockState       string `json:"lock_state,omitempty"`
+	ConnectionIssue string `json:"connection_issue,omitempty"`
 }
 
 type DeviceTargetClaim struct {
 	DeviceTarget
 	LeaseToken string `json:"lease_id"`
-}
-
-type DeviceTargetTap struct {
-	Kind   string `json:"kind"`
-	X      *int   `json:"x"`
-	Y      *int   `json:"y"`
-	Width  int    `json:"width"`
-	Height int    `json:"height"`
 }
 
 func isDeviceTargetActor(actor string) bool {
@@ -81,10 +75,17 @@ func isDeviceTargetActor(actor string) bool {
 		strings.HasPrefix(actor, deviceTargetPrepareActorPrefix)
 }
 
+func localDeviceRoute(record devicedomain.Record) bool {
+	if record.HostNodeID == "" && record.BridgeID == "" {
+		return true
+	}
+	return record.BridgeID != "" && record.HostNodeID != "" && strings.EqualFold(record.BridgeKind, "android") && record.ADBSerialClaim() != "" && len(record.Transports) > 0
+}
+
 func localAndroidTarget(record devicedomain.Record) bool {
-	// Bridge-attached identities have their own reach and observation grants.
-	// Device targets here are those directly inventoried by this instance.
-	if record.HostNodeID != "" || strings.HasPrefix(record.ID, "unreachable:") {
+	// A Bridge descriptor alone never supplies a local route. A matched
+	// ADB observation can use the regular workspace under the same trust fence.
+	if !localDeviceRoute(record) || strings.HasPrefix(record.ID, "unreachable:") {
 		return false
 	}
 	if record.StrategyID == "android-adb" {
@@ -98,32 +99,18 @@ func localAndroidTarget(record devicedomain.Record) bool {
 	return false
 }
 
-func targetName(record devicedomain.Record, fallback string) string {
-	// Use the Android model label, never the transport selector or raw identity.
-	name := strings.TrimSpace(strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return -1
-		}
-		return r
-	}, record.Model))
-	if name == "" || name == record.Serial || name == record.Endpoint || !utf8.ValidString(name) || len(name) > 128 {
-		return fallback
-	}
-	return name
-}
-
 func (s *Service) ListDeviceTargets(ctx context.Context, owner string) []DeviceTarget {
 	// This is the discovery entry point. Retained Android identities remain
 	// selectable when offline, using the same canonical ID as existing flows.
-	s.Devices(ctx)
-	return s.listDeviceTargets(owner, false)
+	_, _ = s.DiscoverDevices(ctx, "android", "")
+	return s.listDeviceTargets(ctx, owner, false)
 }
 
-func (s *Service) listDeviceTargets(owner string, physicalOnly bool) []DeviceTarget {
+func (s *Service) listDeviceTargets(ctx context.Context, owner string, physicalOnly bool) []DeviceTarget {
 	targets := make([]DeviceTarget, 0)
 	for _, record := range s.devices.List() {
-		if localAndroidTarget(record) && (!physicalOnly || deviceFromRecord(record).Kind == "physical") {
-			targets = append(targets, s.deviceTargetView(record, owner))
+		if localAndroidTarget(record) && !retiredObservation(record) && (!physicalOnly || deviceFromRecord(record).Kind == "physical") {
+			targets = append(targets, s.deviceTargetView(ctx, record, owner))
 		}
 	}
 	return targets
@@ -137,7 +124,7 @@ func (s *Service) deviceTarget(id string) (devicedomain.Record, error) {
 	return record, nil
 }
 
-func (s *Service) deviceTargetView(record devicedomain.Record, owner string) DeviceTarget {
+func (s *Service) deviceTargetView(ctx context.Context, record devicedomain.Record, owner string) DeviceTarget {
 	target := DeviceTarget{ID: record.ID, Kind: "device", Availability: "offline", Driver: "idle"}
 	fallback := "Android device"
 	if deviceFromRecord(record).Kind == "emulator" {
@@ -145,7 +132,7 @@ func (s *Service) deviceTargetView(record devicedomain.Record, owner string) Dev
 	} else if record.Status == "unauthorized" {
 		target.ConnectionIssue = "authorization_required"
 	}
-	if deviceTargetIsTelevision(record) {
+	if deviceTargetIsTelevision(record) || (target.Kind != "emulator" && mediaClass(record) == "tv") {
 		target.DeviceClass, fallback = "tv", "Android TV"
 	}
 	target.Name = targetName(record, fallback)
@@ -160,20 +147,27 @@ func (s *Service) deviceTargetView(record devicedomain.Record, owner string) Dev
 		}
 	}
 	target.Controller = s.defaultDeviceTargetController(record, target)
+	return s.targetDriver(ctx, owner, target)
+}
+
+func (s *Service) targetDriver(ctx context.Context, owner string, target DeviceTarget) DeviceTarget {
 	s.sessionMu.Lock()
 	defer s.sessionMu.Unlock()
 	now := time.Now()
-	turn := s.deviceTargetTurns[record.ID]
+	turn := s.deviceTargetTurns[target.ID]
 	if turn != nil && turn.transferring {
 		target.Driver = "releasing"
 		return target
 	}
-	session, found := s.controllingSessionLocked(record.ID, now)
+	session, found := s.controllingSessionLocked(target.ID, now)
 	switch {
 	case !found:
 		if target.CanControl {
-			target.ControlID = s.deviceTargetTurnLocked(record.ID).idleControlID(owner)
+			target.ControlID = s.deviceTargetTurnLocked(target.ID).idleControlID(owner)
 		}
+	case !s.sessionVisible(ctx, session):
+		target.Driver = "busy"
+		target.CanControl = false
 	case session.State != "held" || !now.Before(session.ExpiresAt) || strings.HasPrefix(session.Actor, deviceTargetPrepareActorPrefix):
 		target.Driver = "releasing"
 	case turn != nil && turn.sessionID == session.ID && turn.agent != nil:
@@ -199,23 +193,30 @@ func (s *Service) GetDeviceTarget(ctx context.Context, id, owner string) (Device
 	if err != nil {
 		return DeviceTarget{}, err
 	}
-	target := s.deviceTargetView(record, owner)
+	target := s.deviceTargetView(ctx, record, owner)
+	if target.Driver == "agent" && target.ControlID != "" {
+		defer func() {
+			if ctx.Err() == nil {
+				s.setActivityDisplay(id, target.ControlID, target.CanObserve && target.CanControl && target.ScreenState == "on" && target.LockState == "unlocked")
+			}
+		}()
+	}
 	adapter, route := s.deviceTargetAdapter(record, false)
 	if adapter == nil {
 		adapter, route = s.deviceTargetRoute(record, false, false)
 	}
 	if adapter == nil || target.ConnectionIssue != "" {
-		// Restored workspaces poll this endpoint without necessarily listing
-		// targets first. Reconcile stale inventory in the background so an
-		// attached device can become available without an operator retry.
-		s.startDeviceTargetDiscovery(ctx)
 		return target, nil
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, deviceTargetIOTimeout)
 	defer cancel()
-	state, readErr := readDeviceTargetScreen(probeCtx, adapter)
+	state, readErr := observeAttached(probeCtx, s, record, func() (strategy.DeviceState, error) {
+		return readDeviceTargetScreen(probeCtx, adapter)
+	})
+	if record.BridgeID != "" && readErr != nil {
+		return DeviceTarget{}, ErrDeviceTargetUnavailable
+	}
 	if readErr != nil || !hasObservedDeviceState(state) {
-		s.startDeviceTargetDiscovery(ctx)
 		target.Availability, target.CanObserve, target.CanControl = "offline", false, false
 		if target.Driver == "idle" {
 			target.ControlID = ""
@@ -228,12 +229,17 @@ func (s *Service) GetDeviceTarget(ctx context.Context, id, owner string) (Device
 	if state.LockState == "locked" || state.LockState == "unlocked" {
 		target.LockState = state.LockState
 	}
+	target.Relock = s.lockOwed(id, state)
+	if deviceTargetScreenReady(state) {
+		target.CanLock = (target.Driver == "idle" || target.ControlID != "") && s.canPrepareDeviceTarget(probeCtx, record, owner) &&
+			deviceTargetPrepareRoute(record, route, adapter)
+	}
 	if !deviceTargetScreenReady(state) {
 		target.CanObserve, target.CanControl = false, false
 		if target.Driver == "idle" {
 			target.ControlID = ""
 			target.CanPrepare = knownDeviceTargetScreen(state) && s.canPrepareDeviceTarget(probeCtx, record, owner) &&
-				deviceTargetPrepareRoute(record, route, adapter) && (state.LockState == "unlocked" || s.deviceTargetPrepareProfile(probeCtx, id) != "")
+				deviceTargetPrepareRoute(record, route, adapter)
 		}
 	}
 	return target, nil
@@ -260,6 +266,29 @@ func readNativeDeviceTargetDisplay(ctx context.Context, adapter *androidadb.Adap
 		return adapter.ReadWorkspaceTVDisplay(ctx)
 	}
 	return adapter.ReadWorkspaceDisplay(ctx)
+}
+
+// Private target turns may only drive a ready display. The same last-mile
+// check applies to an agent's reviewed flow and a direct key press.
+func (s *Service) requireTargetInputScreen(ctx context.Context, session Session) error {
+	record, err := s.deviceTarget(session.DeviceID)
+	if err != nil {
+		return err
+	}
+	adapter, route := s.deviceTargetAdapter(record, true)
+	if adapter == nil {
+		return ErrDeviceTargetUnavailable
+	}
+	probe, cancel := context.WithTimeout(ctx, deviceTargetIOTimeout)
+	defer cancel()
+	err = requireDeviceTargetScreen(probe, adapter, wirelessTVTarget(record, route))
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err != nil {
+		s.setActivityDisplay(session.DeviceID, session.ID, false)
+	}
+	return err
 }
 
 func requireDeviceTargetScreen(ctx context.Context, adapter strategy.Strategy, tv bool) error {
@@ -334,11 +363,12 @@ func (s *Service) deviceTargetRoute(record devicedomain.Record, capture, touch b
 				if profile.Capabilities[strategy.CapScreenshot].Status == strategy.StatusAvailable {
 					return adapter, transport
 				}
-				// An inventory screenshot can fail in standby even while the
-				// Android screen recorder and its exact route remain available.
-				// Capture still requires fresh screen readiness before publishing.
+				// Passive discovery never reads pixels. An installed capture
+				// route can be tried on demand, subject to current display
+				// readiness and frame validation before publishing.
 				if _, native := adapter.(*androidadb.Adapter); native && captureFallback == nil &&
-					profile.Capabilities[strategy.CapNativeRecording].Status == strategy.StatusAvailable {
+					(profile.Capabilities[strategy.CapScreenshot].Status == strategy.StatusUnverified ||
+						profile.Capabilities[strategy.CapNativeRecording].Status == strategy.StatusAvailable) {
 					captureFallback, fallbackTransport = adapter, transport
 				}
 			}
@@ -377,6 +407,13 @@ func readTargetPNG(ctx context.Context, adapter strategy.Strategy, tv bool) (str
 	if err := requireDeviceTargetScreen(ctx, adapter, tv); err != nil {
 		return strategy.Frame{}, err
 	}
+	return normalizeTargetPNG(frame)
+}
+
+func normalizeTargetPNG(frame strategy.Frame) (strategy.Frame, error) {
+	if len(frame.Bytes) > deviceTargetFrameLimit {
+		return strategy.Frame{}, ErrDeviceTargetUnavailable
+	}
 	dimensions, format, err := image.DecodeConfig(bytes.NewReader(frame.Bytes))
 	if err != nil || dimensions.Width <= 0 || dimensions.Height <= 0 ||
 		dimensions.Width > deviceTargetPixelLimit/dimensions.Height {
@@ -408,10 +445,13 @@ func (s *Service) ObserveDeviceTarget(ctx context.Context, id string) (strategy.
 	if err != nil {
 		return strategy.Frame{}, err
 	}
+	s.locks.use(id, time.Now())
 	adapter, route := s.deviceTargetAdapter(record, false)
 	probeCtx, cancel := context.WithTimeout(ctx, deviceTargetIOTimeout)
 	defer cancel()
-	return readTargetPNG(probeCtx, adapter, wirelessTVTarget(record, route))
+	return observeAttached(probeCtx, s, record, func() (strategy.Frame, error) {
+		return readTargetPNG(probeCtx, adapter, wirelessTVTarget(record, route))
+	})
 }
 
 func (s *Service) ClaimDeviceTarget(ctx context.Context, id, owner, token string) (DeviceTargetClaim, error) {
@@ -427,7 +467,9 @@ func (s *Service) ClaimDeviceTarget(ctx context.Context, id, owner, token string
 	var session Session
 	if token == "" {
 		probeCtx, cancel := context.WithTimeout(ctx, deviceTargetIOTimeout)
-		err = requireDeviceTargetScreen(probeCtx, adapter, wirelessTVTarget(record, route))
+		if err = s.checkAttachment(probeCtx, id, attachmentOf(record)); err == nil {
+			err = requireDeviceTargetScreen(probeCtx, adapter, wirelessTVTarget(record, route))
+		}
 		cancel()
 		if err != nil {
 			return DeviceTargetClaim{}, err
@@ -439,7 +481,7 @@ func (s *Service) ClaimDeviceTarget(ctx context.Context, id, owner, token string
 	if err != nil {
 		return DeviceTargetClaim{}, err
 	}
-	target := s.deviceTargetView(record, owner)
+	target := s.deviceTargetView(ctx, record, owner)
 	if target.ControlID != session.ID {
 		return DeviceTargetClaim{}, ErrDeviceTargetLease
 	}
@@ -448,21 +490,40 @@ func (s *Service) ClaimDeviceTarget(ctx context.Context, id, owner, token string
 
 // targetLeaseLocked requires exact actor and target binding. This lease
 // deliberately cannot authorize the generic flow or actuation entry points.
-func (s *Service) targetLeaseLocked(id, actor, token string) (Session, error) {
+func (s *Service) targetLeaseLocked(ctx context.Context, id, actor, token string) (Session, error) {
 	session, found := s.controllingSessionLocked(id, time.Now())
-	if !found || token == "" || session.Actor != actor || session.LeaseToken != token ||
+	if !found || !s.sessionVisible(ctx, session) || session.Actor != actor || !session.Accepts(token) ||
 		session.State != "held" || !time.Now().Before(session.ExpiresAt) {
 		return Session{}, ErrDeviceTargetLease
 	}
+	session.LeaseToken = token
 	return session, nil
 }
 
 func (s *Service) renewDeviceTarget(ctx context.Context, id, actor, token string) (Session, error) {
+	if s.attachmentFor(id).ID != "" {
+		s.sessionMu.Lock()
+		prior, err := s.targetLeaseLocked(ctx, id, actor, token)
+		s.sessionMu.Unlock()
+		if err != nil {
+			return Session{}, err
+		}
+		if err := s.checkLeaseAttachment(ctx, prior); err != nil {
+			return Session{}, err
+		}
+	}
 	s.sessionMu.Lock()
 	defer s.sessionMu.Unlock()
-	session, err := s.targetLeaseLocked(id, actor, token)
+	ctx, valid := s.pinSessionRoute(ctx)
+	if !valid {
+		return Session{}, ErrDeviceTargetLease
+	}
+	session, err := s.targetLeaseLocked(ctx, id, actor, token)
 	if err != nil {
 		return Session{}, err
+	}
+	if session.Bridge != s.attachmentFor(id) {
+		return Session{}, ErrDeviceTargetLease
 	}
 	session.ExpiresAt = time.Now().UTC().Add(deviceTargetTTL)
 	if s.db != nil {
@@ -470,7 +531,7 @@ func (s *Service) renewDeviceTarget(ctx context.Context, id, actor, token string
 			return Session{}, err
 		}
 	}
-	s.sessions[session.ID] = session
+	s.sessions[session.ID] = session.WithoutToken()
 	return session, nil
 }
 
@@ -479,22 +540,11 @@ func (s *Service) ReleaseDeviceTarget(ctx context.Context, id, owner, token stri
 	// lease itself proves the target ID and owner for this non-actuating call.
 	s.sessionMu.Lock()
 	defer s.sessionMu.Unlock()
-	session, err := s.targetLeaseLocked(id, deviceTargetActorPrefix+owner, token)
+	session, err := s.targetLeaseLocked(ctx, id, deviceTargetActorPrefix+owner, token)
 	if err != nil {
 		return err
 	}
 	_, err = s.finishSessionLocked(ctx, session, "released", "")
-	return err
-}
-
-func (s *Service) TapDeviceTarget(ctx context.Context, id, owner, token string, tap DeviceTargetTap) error {
-	if tap.Kind != "tap" {
-		return ErrDeviceTargetTap
-	}
-	err := s.InputDeviceTarget(ctx, id, owner, token, tap.input())
-	if errors.Is(err, ErrDeviceTargetInput) {
-		return ErrDeviceTargetTap
-	}
 	return err
 }
 
@@ -503,7 +553,7 @@ func (s *Service) InputDeviceTarget(ctx context.Context, id, owner, token string
 		return ErrDeviceTargetInput
 	}
 	s.sessionMu.Lock()
-	session, err := s.targetLeaseLocked(id, deviceTargetActorPrefix+owner, token)
+	session, err := s.targetLeaseLocked(ctx, id, deviceTargetActorPrefix+owner, token)
 	s.sessionMu.Unlock()
 	if err != nil {
 		return err
@@ -511,27 +561,19 @@ func (s *Service) InputDeviceTarget(ctx context.Context, id, owner, token string
 	return s.inputDeviceTarget(ctx, session, action)
 }
 
-func (tap DeviceTargetTap) valid() bool {
-	return tap.Kind == "tap" && tap.input().valid()
-}
-
-func (tap DeviceTargetTap) input() DeviceTargetInput {
-	return DeviceTargetInput{Kind: tap.Kind, X: tap.X, Y: tap.Y, Width: tap.Width, Height: tap.Height}
-}
-
-func (s *Service) TapDeviceTargetAgent(ctx context.Context, binding DeviceTargetRunBinding, expectedControlID string, tap DeviceTargetTap) error {
-	if !tap.valid() {
-		return ErrDeviceTargetTap
+func (s *Service) InputDeviceTargetAgent(ctx context.Context, binding DeviceTargetRunBinding, expectedControlID string, input DeviceTargetInput) error {
+	if !input.valid() {
+		return ErrDeviceTargetInput
 	}
 	s.sessionMu.Lock()
-	session, err := s.deviceTargetAgentLeaseLocked(binding, expectedControlID)
+	session, err := s.deviceTargetAgentLeaseLocked(ctx, binding, expectedControlID)
 	s.sessionMu.Unlock()
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithDeadline(ctx, binding.ExpiresAt)
 	defer cancel()
-	return s.inputDeviceTarget(ctx, session, tap.input())
+	return s.inputDeviceTarget(ctx, session, input)
 }
 
 func (s *Service) inputDeviceTarget(ctx context.Context, session Session, action DeviceTargetInput) error {
@@ -561,6 +603,9 @@ func (s *Service) inputDeviceTarget(ctx context.Context, session Session, action
 	} else {
 		actuate, releaseInput, route, err = s.deviceTargetScreenAction(opCtx, record, action)
 		if err != nil {
+			if opCtx.Err() == nil && errors.Is(err, ErrDeviceTargetUnavailable) {
+				s.setActivityDisplay(id, session.ID, false)
+			}
 			return err
 		}
 		defer releaseInput()
@@ -578,10 +623,11 @@ func (s *Service) inputDeviceTarget(ctx context.Context, session Session, action
 		outcome = "failed_uncertain"
 	} else if err != nil {
 		outcome = "failed"
+	} else if strings.HasPrefix(session.Actor, deviceTargetAgentActorPrefix) {
+		s.presentDeviceActivity(opCtx, session, action.activity())
 	}
-	auditCtx, cancelAudit := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
-	defer cancelAudit()
-	s.persistDirectAudit(auditCtx, Audit{ID: uuid.NewString(), Actor: session.Actor, DeviceID: id, Transport: route, CausationID: causationID, LeaseID: session.ID, Verb: "device-target-" + action.Kind, Outcome: outcome, CreatedAt: time.Now().UTC(), RedactionVerified: true, Interactive: true})
+
+	s.journal.Append(ctx, Audit{ID: uuid.NewString(), Actor: session.Actor, DeviceID: id, Transport: route, CausationID: causationID, LeaseID: session.ID, Verb: "device-target-" + action.Kind, Outcome: outcome, CreatedAt: time.Now().UTC(), RedactionVerified: true, Interactive: true})
 	if err != nil {
 		if errors.Is(err, androidinput.ErrUncertainDelivery) {
 			return ErrDeviceTargetInputUncertain

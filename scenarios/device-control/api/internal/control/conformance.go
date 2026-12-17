@@ -6,8 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"device-control/internal/conformance"
-	"device-control/internal/evidence"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/conformance"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/evidence"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -43,27 +44,43 @@ func (s *Service) AndroidCapabilitySelfTestPlan() conformance.Plan {
 func (s *Service) RunAndroidCapabilitySelfTest(ctx context.Context, deviceID, actor, leaseToken string) (AndroidCapabilitySelfTestResult, error) {
 	plan := conformance.AndroidCapabilityPlan()
 	result := AndroidCapabilitySelfTestResult{PlanID: plan.ID, DeviceID: deviceID, RunID: fmt.Sprintf("%s-%d", plan.ID, time.Now().UTC().UnixNano()), Disposition: "not_run", Chapters: make([]ConformanceChapterResult, 0, len(plan.Chapters))}
-	_ = s.Devices(ctx)
+	var session Session
+	var err error
+	if leaseToken != "" {
+		session, err = s.sessionToken(ctx, deviceID, leaseToken, false)
+		if err != nil {
+			return result, err
+		}
+	}
 	record, found := s.devices.Get(deviceID)
-	if !found {
+	// A self-test names one target. A Bridge attachment can prove identity
+	// for the verdict, but cannot grant a local ADB session.
+	if !found && s.attached != nil && strings.TrimSpace(deviceID) != "" {
+		_, _ = s.refreshInventory(ctx, inventoryScan{scope: "bridge", id: deviceID})
+		record, found = s.devices.Get(deviceID)
+	}
+	if !found || record.ID != deviceID {
 		result.Disposition = "unavailable"
 		result.Reason = fmt.Sprintf("Android target %s is not present in device-control inventory", deviceID)
 		result.Verdict = conformanceVerdict(result, nil)
 		return result, nil
 	}
-	if found {
-		result.Serial = record.Serial
-		result.HostNodeID = record.HostNodeID
-		if item, exists := s.registry.Get(record.StrategyID); exists {
-			if declaration, describeErr := item.Describe(ctx); describeErr == nil {
-				result.EvidenceClass = declaration.EvidenceClass
+	result.Serial = record.Serial
+	result.HostNodeID = record.HostNodeID
+	if (record.Kind != "" && record.Kind != "physical" && record.Kind != "emulator") || (record.StrategyID != "" && !localAndroidTarget(record)) {
+		result.Disposition = "unavailable"
+		result.Reason = fmt.Sprintf("Android capability self-test requires a local Android device or emulator. Check the connection for %s.", deviceID)
+		result.Verdict = conformanceVerdict(result, nil)
+		return result, nil
+	}
+	if localAndroidTarget(record) {
+		if _, _, err := s.requireCurrentDeviceObservation(deviceID); err != nil {
+			if _, err := s.ReconnectDevice(ctx, deviceID); err != nil {
+				result.Disposition = "unavailable"
+				result.Reason = "Reconnect the selected Android device before running the self-test."
+				result.Verdict = conformanceVerdict(result, nil)
+				return result, nil
 			}
-		}
-		if record.Kind != "" && record.Kind != "physical" && record.Kind != "emulator" {
-			result.Disposition = "unavailable"
-			result.Reason = fmt.Sprintf("Android capability self-test requires an Android device or emulator; %s is %s", deviceID, record.Kind)
-			result.Verdict = conformanceVerdict(result, nil)
-			return result, nil
 		}
 	}
 	if err := plan.Validate(); err != nil {
@@ -78,20 +95,24 @@ func (s *Service) RunAndroidCapabilitySelfTest(ctx context.Context, deviceID, ac
 		return result, nil
 	}
 
-	var session Session
-	var err error
-	if strings.TrimSpace(leaseToken) != "" {
-		session, err = s.sessionForLease(ctx, deviceID, leaseToken)
-	} else {
-		session, err = s.AcquireContext(ctx, deviceID, actor, 15*time.Minute)
-	}
-	if err != nil {
-		return result, err
-	}
 	if leaseToken == "" {
+		session, err = s.AcquireContext(ctx, deviceID, actor, 15*time.Minute)
+		if err != nil {
+			return result, err
+		}
 		defer func() { _, _ = s.ReleaseContext(ctx, session.ID) }()
 	}
+	if err = s.checkLeaseAttachment(ctx, session); err != nil {
+		result.Disposition, result.Reason = "failed", "The current device connection could not be authorized."
+		result.Verdict = conformanceVerdict(result, nil)
+		return result, nil
+	}
 	result.RunID = fmt.Sprintf("%s-%s", plan.ID, session.ID)
+	if adapter, ok := s.strategyForFlow(deviceID, ""); ok {
+		if declaration, err := strategy.DescribeInventory(ctx, adapter); err == nil {
+			result.EvidenceClass = declaration.EvidenceClass
+		}
+	}
 
 	allPassed := true
 	var refs []evidence.Reference

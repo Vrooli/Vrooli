@@ -15,15 +15,19 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--write", action="store_true", help="replace the generated jar")
     args = parser.parse_args()
-    javac = shutil.which("javac")
+    javac = SDK / "toolchains/jdk-17/bin/javac"
+    if not javac.is_file():
+        javac = shutil.which("javac")
+    platform = SDK / "platforms/android-36/android.jar"
     d8 = SDK / "build-tools/35.0.0/d8"
-    if not javac or not d8.is_file():
-        raise SystemExit("javac and Android SDK build-tools 35.0.0 are required")
+    if not javac or not d8.is_file() or not platform.is_file():
+        raise SystemExit("javac, Android platform 36 and Android SDK build-tools 35.0.0 are required")
+    sources = ("InputBridge", "GuestDisplay", "GuestVideo")
     with tempfile.TemporaryDirectory(prefix="vrooli-input-bridge-") as tmp:
         directory = Path(tmp)
-        subprocess.run([javac, "--release", "8", "-d", str(directory), str(HERE / "InputBridge.java")], check=True)
+        subprocess.run([str(javac), "--release", "8", "-classpath", str(platform), "-d", str(directory), *(str(HERE / f"{name}.java") for name in sources)], check=True)
         result = directory / "input-bridge.jar"
-        subprocess.run([str(d8), "--min-api", "26", "--output", str(result), str(directory / "InputBridge.class")], check=True)
+        subprocess.run([str(d8), "--min-api", "26", "--output", str(result), *(str(directory / f"{name}.class") for name in sources)], check=True)
         generated = result.read_bytes()
         target = HERE / "input-bridge.jar"
         if args.write:

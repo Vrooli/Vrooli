@@ -15,6 +15,9 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	desktopconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop/desktopv1connect"
 	companionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/companion"
 	presencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/presence"
 	presenceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/presence/presence_v1connect"
@@ -59,7 +62,6 @@ const (
 	companionLabel       = "com.vrooli.device-control.desktop"
 	companionArtifactRel = ".vrooli/bin/device-control-companion"
 	companionConfigRel   = "Library/Application Support/Vrooli/desktop.json"
-	companionPort        = "16465"
 )
 
 // localCompanionLifecycleAdapter owns the user-scoped macOS lifecycle after a
@@ -69,6 +71,7 @@ const (
 type localCompanionLifecycleAdapter struct {
 	homeDir string
 	runner  bridgeexec.CommandRunner
+	desktop localDeviceControlInteractiveAdapter
 }
 
 func (a localCompanionLifecycleAdapter) HandleCompanionCommand(ctx context.Context, command *companionv1.CompanionCommand) (*companionv1.CompanionResponse, error) {
@@ -119,18 +122,25 @@ func newCompanionPaths(home string) companionPathSet {
 
 func (a localCompanionLifecycleAdapter) resolveHome() (string, error) {
 	if home := strings.TrimSpace(a.homeDir); home != "" {
-		return filepath.Abs(home)
+		return companionHome(home)
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Abs(home)
+	return companionHome(home)
+}
+
+func companionHome(home string) (string, error) {
+	if !filepath.IsAbs(home) || filepath.Clean(home) == string(os.PathSeparator) {
+		return "", errors.New("desktop companion requires an absolute user home")
+	}
+	return filepath.Clean(home), nil
 }
 
 func (a localCompanionLifecycleAdapter) inspect(ctx context.Context, response *companionv1.CompanionResponse, paths companionPathSet) *companionv1.CompanionResponse {
-	info, err := os.Stat(paths.artifact)
-	if err != nil || !info.Mode().IsRegular() || info.Mode()&0o111 == 0 {
+	info, err := os.Lstat(paths.artifact)
+	if err != nil || !info.Mode().IsRegular() || info.Mode()&0o100 == 0 || info.Mode().Perm()&0022 != 0 {
 		response.State, response.ReasonCode, response.Recovery = companionv1.CompanionState_COMPANION_STATE_ABSENT, "artifact_not_installed", "deliver_verified_companion_artifact"
 		return response
 	}
@@ -138,17 +148,17 @@ func (a localCompanionLifecycleAdapter) inspect(ctx context.Context, response *c
 		response.State, response.ReasonCode, response.Recovery = companionv1.CompanionState_COMPANION_STATE_DEGRADED, "launch_agent_missing", "install_user_launch_agent"
 		return response
 	}
-	if code, runErr := a.run(ctx, []string{"launchctl", "print", launchDomain(paths.home) + "/" + companionLabel}); runErr != nil || code != 0 {
+	if code, runErr := a.run(ctx, []string{"launchctl", "print", launchDomain() + "/" + companionLabel}); runErr != nil || code != 0 {
 		response.State, response.ReasonCode, response.Recovery = companionv1.CompanionState_COMPANION_STATE_DEGRADED, "launch_agent_not_running", "restart_user_launch_agent"
 		return response
 	}
-	response.State, response.UserLaunchAgent = companionv1.CompanionState_COMPANION_STATE_READY, true
-	return response
+	response.UserLaunchAgent = true
+	return a.probe(ctx, response, "", "inspect_user_launch_agent", false)
 }
 
 func (a localCompanionLifecycleAdapter) install(ctx context.Context, response *companionv1.CompanionResponse, paths companionPathSet, displayID string) *companionv1.CompanionResponse {
-	info, err := os.Stat(paths.artifact)
-	if err != nil || !info.Mode().IsRegular() || info.Mode()&0o111 == 0 {
+	info, err := os.Lstat(paths.artifact)
+	if err != nil || !info.Mode().IsRegular() || info.Mode()&0o100 == 0 || info.Mode().Perm()&0022 != 0 {
 		response.State, response.ReasonCode, response.Recovery = companionv1.CompanionState_COMPANION_STATE_FAILED, "artifact_not_installed", "deliver_verified_companion_artifact"
 		return response
 	}
@@ -170,21 +180,35 @@ func (a localCompanionLifecycleAdapter) install(ctx context.Context, response *c
 	}
 	// Bootout is idempotent for the upgrade path; its failure is intentionally
 	// ignored because a first install has no existing service.
-	_, _ = a.run(ctx, []string{"launchctl", "bootout", launchDomain(paths.home) + "/" + companionLabel})
-	if code, err := a.run(ctx, []string{"launchctl", "bootstrap", launchDomain(paths.home), paths.plist}); err != nil || code != 0 {
+	_, _ = a.run(ctx, []string{"launchctl", "bootout", launchDomain() + "/" + companionLabel})
+	if code, err := a.run(ctx, []string{"launchctl", "bootstrap", launchDomain(), paths.plist}); err != nil || code != 0 {
 		return companionFailure(response, "launch_agent_bootstrap_failed", "approve_user_session_permissions")
 	}
-	response.State, response.UserLaunchAgent = companionv1.CompanionState_COMPANION_STATE_READY, true
-	return response
+	response.UserLaunchAgent = true
+	return a.probe(ctx, response, displayID, "inspect_user_launch_agent", true)
 }
 
 func (a localCompanionLifecycleAdapter) revoke(ctx context.Context, response *companionv1.CompanionResponse, paths companionPathSet, remove bool) *companionv1.CompanionResponse {
-	code, runErr := a.run(ctx, []string{"launchctl", "bootout", launchDomain(paths.home) + "/" + companionLabel})
-	if !remove && (runErr != nil || code != 0) {
+	code, runErr := a.run(ctx, []string{"launchctl", "bootout", launchDomain() + "/" + companionLabel})
+	if runErr != nil || code != 0 {
+		// Removal may follow a confirmed earlier revoke. Never unlink the
+		// binary while the user agent is still loaded.
+		if _, err := os.Lstat(paths.plist); !remove || !errors.Is(err, os.ErrNotExist) {
+			return companionFailure(response, "launch_agent_revoke_failed", "inspect_user_launch_agent")
+		}
+		// A missing service returns a positive launchctl exit status plus
+		// *exec.ExitError. Failure to run launchctl itself returns -1.
+		status, _ := a.run(ctx, []string{"launchctl", "print", launchDomain() + "/" + companionLabel})
+		if status <= 0 || ctx.Err() != nil {
+			return companionFailure(response, "launch_agent_revoke_failed", "inspect_user_launch_agent")
+		}
+	}
+	// bootout alone would silently restore access on the next GUI login.
+	if err := os.Remove(paths.plist); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return companionFailure(response, "launch_agent_revoke_failed", "inspect_user_launch_agent")
 	}
 	if remove {
-		for _, path := range []string{paths.plist, paths.config, paths.artifact} {
+		for _, path := range []string{paths.config, paths.artifact} {
 			if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return companionFailure(response, "companion_remove_failed", "remove_companion_artifact_manually")
 			}
@@ -213,7 +237,7 @@ func (a localCompanionLifecycleAdapter) run(ctx context.Context, argv []string) 
 	return -1, err
 }
 
-func launchDomain(home string) string {
+func launchDomain() string {
 	return "gui/" + strconv.Itoa(os.Getuid())
 }
 
@@ -250,8 +274,11 @@ func atomicWrite(path string, data []byte, mode os.FileMode) error {
 func renderLaunchAgent(program, config string) string {
 	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict><key>Label</key><string>%s</string><key>ProgramArguments</key><array><string>%s</string><string>--config</string><string>%s</string></array><key>EnvironmentVariables</key><dict><key>DEVICE_CONTROL_COMPANION_PORT</key><string>%s</string></dict><key>RunAtLoad</key><true/><key>KeepAlive</key><true/></dict></plist>
-`, xmlEscape(companionLabel), xmlEscape(program), xmlEscape(config), companionPort)
+<plist version="1.0"><dict><key>Label</key><string>%s</string><key>ProgramArguments</key><array><string>%s</string><string>--config</string><string>%s</string></array><key>EnvironmentVariables</key><dict>
+<key>PATH</key><string>/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin</string>
+</dict>
+<key>RunAtLoad</key><true/><key>KeepAlive</key><true/></dict></plist>
+`, xmlEscape(companionLabel), xmlEscape(program), xmlEscape(config))
 }
 
 func xmlEscape(value string) string {
@@ -295,5 +322,38 @@ func validCompanionCommand(command *companionv1.CompanionCommand) bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Service registration is distinct from a usable GUI. Probe only readiness
+// and report the version and permission outcome from the actual companion.
+func (a localCompanionLifecycleAdapter) probe(ctx context.Context, response *companionv1.CompanionResponse, displayID, recovery string, starting bool) *companionv1.CompanionResponse {
+	probe, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	response.State = companionv1.CompanionState_COMPANION_STATE_DEGRADED
+	response.ReasonCode, response.Recovery = "companion_probe_failed", recovery
+	base, transport, err := a.desktop.endpoint(probe)
+	if err != nil {
+		return response
+	}
+	client := desktopconnect.NewDesktopSessionServiceClient(transport, base)
+	for {
+		ready, err := client.GetReadiness(probe, connect.NewRequest(&desktopv1.GetReadinessRequest{Surface: &commonv1.SurfaceRef{}, DisplayId: displayID}))
+		if err == nil {
+			response.ReasonCode, response.Recovery = ready.Msg.GetReasonCode(), ready.Msg.GetRecovery()
+			response.Version = ready.Msg.GetCompanionVersion()
+			if ready.Msg.GetState() == desktopv1.ReadinessState_READINESS_STATE_READY {
+				response.State = companionv1.CompanionState_COMPANION_STATE_READY
+			}
+			return response
+		}
+		if !starting || connect.CodeOf(err) != connect.CodeUnavailable {
+			return response
+		}
+		select {
+		case <-probe.Done():
+			return response
+		case <-time.After(150 * time.Millisecond):
+		}
 	}
 }

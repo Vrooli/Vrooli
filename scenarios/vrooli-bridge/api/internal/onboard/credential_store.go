@@ -152,23 +152,12 @@ var (
 	storeChangePassphraseArgs = []string{"credentials", "store", "change-passphrase"}
 )
 
-// windowsCredentialStoreSkip is the operator-visible reason Windows nodes keep
-// their setup-time store. `vrooli setup` on Windows protects the store with a
-// DPAPI wrap bound to the node user, but Bridge's node-CLI path runs a POSIX
-// shell command over SSH, so no recovery passphrase is escrowed for Windows
-// nodes yet. No Windows node has validated either path.
-const windowsCredentialStoreSkip = "Windows node: its credential store stays as `vrooli setup` created it (DPAPI, bound to the node user). Bridge does not yet escrow a recovery passphrase for Windows nodes because it reaches the node CLI with a POSIX shell command; keep a recovery bundle (`vrooli credentials recovery export`) for this node"
-
 // provisionCredentialStore gives an online node its own encrypted credential
 // store with nothing done at the node. Every outcome is recorded; none of them
 // fails an otherwise-paired onboarding, because the node is usable and the
 // step can converge on the next connect.
 func (s *service) provisionCredentialStore(ctx context.Context, opID string, seq *uint64, conn Conn, platform NodePlatform, machineID, nodeID string) {
 	if s.storeEscrow == nil {
-		return
-	}
-	if strings.EqualFold(platform.OS, "windows") {
-		s.emit(ctx, opID, seq, StepCredentialStore, StepStatusSkipped, windowsCredentialStoreSkip)
 		return
 	}
 	s.emit(ctx, opID, seq, StepCredentialStore, StepStatusStarted, "checking the node's encrypted credential store")

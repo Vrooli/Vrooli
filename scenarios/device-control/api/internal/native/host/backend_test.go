@@ -3,21 +3,19 @@ package host
 import (
 	"bytes"
 	"context"
-	"device-control/internal/desktopvideo"
 	"encoding/base64"
 	"errors"
 	"image"
+	"image/jpeg"
 	"image/png"
-	"os"
 	"os/exec"
-	"strconv"
 	"strings"
 	"testing"
 
-	"device-control/internal/sessions"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/targetmodel"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -28,16 +26,77 @@ func framePNG(t *testing.T) []byte {
 	return out.Bytes()
 }
 
-func TestEncodePNGToVP8ProducesBoundedFrame(t *testing.T) {
-	if _, err := exec.LookPath("ffmpeg"); err != nil {
-		t.Skip("ffmpeg is required for VP8 encoder coverage")
+func darwinFixture(t *testing.T) (*Backend, *darwinDisplay) {
+	t.Helper()
+	v := &darwinDisplay{user: "fixture", width: 64, height: 48, screen: true, input: true, id: 7}
+	b := newBackendForPlatform("darwin", func(_ context.Context, name string, args ...string) ([]byte, error) {
+		if name != "ffmpeg" {
+			t.Fatalf("unexpected readiness or session command %q", name)
+		}
+		return []byte(" V....D libvpx               libvpx VP8 (codec vp8)\n"), nil
+	}, func(context.Context, string, ...string) error { return nil })
+	b.lookPath = func(binary string) (string, error) { return "/fixture/" + binary, nil }
+	b.displayFacts = func(context.Context) (darwinDisplay, error) { return *v, nil }
+	b.nativeCapture = func(context.Context) (*image.RGBA, error) {
+		t.Fatal("unexpected pixel capture")
+		return nil, ErrUnavailable
 	}
-	var input bytes.Buffer
-	require.NoError(t, png.Encode(&input, image.NewRGBA(image.Rect(0, 0, 4, 4))))
-	frame, err := desktopvideo.EncodePNG(context.Background(), input.Bytes())
+	t.Cleanup(func() { require.NoError(t, b.Close()) })
+	return b, v
+}
+
+func TestDarwinVideoAndJPEGRequireExactAdmittedDisplay(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg required")
+	}
+	b, v := darwinFixture(t)
+	ready, err := b.Probe(t.Context())
 	require.NoError(t, err)
-	require.NotEmpty(t, frame)
-	require.LessOrEqual(t, len(frame), maxCaptureBytes)
+	require.NotEmpty(t, ready.GeometryRevision)
+	input := image.NewRGBA(image.Rect(0, 0, v.width, v.height))
+	b.nativeCapture = func(context.Context) (*image.RGBA, error) { return input, nil }
+	for run := 0; run < 2; run++ {
+		for i := 0; i < 3; i++ {
+			picture, _, err := b.CaptureVP8(t.Context(), ready.GeometryRevision)
+			require.NoError(t, err)
+			require.NotEmpty(t, picture)
+			require.LessOrEqual(t, len(picture), maxCaptureBytes)
+		}
+		b.ResetVideo()
+	}
+	picture, err := b.CaptureJPEG(t.Context(), ready.GeometryRevision, 90<<10)
+	require.NoError(t, err)
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(picture))
+	require.NoError(t, err)
+	require.Equal(t, v.width, cfg.Width)
+	require.Equal(t, v.height, cfg.Height)
+	b.nativeCapture = func(context.Context) (*image.RGBA, error) {
+		t.Fatal("stale capture touched pixels")
+		return nil, ErrUnavailable
+	}
+	v.id++ // Same logical "main" display and dimensions, different monitor.
+	next, err := b.Probe(t.Context())
+	require.NoError(t, err)
+	require.NotEqual(t, ready.GeometryRevision, next.GeometryRevision)
+	picture, err = b.CaptureJPEG(t.Context(), ready.GeometryRevision, 90<<10)
+	require.ErrorIs(t, err, ErrUnavailable)
+	require.Empty(t, picture)
+	_, _, err = b.CaptureVP8(t.Context(), ready.GeometryRevision)
+	require.ErrorIs(t, err, ErrUnavailable)
+	require.ErrorIs(t, b.Apply(t.Context(), sessions.DesktopCommand{GeometryRevision: ready.GeometryRevision}), ErrUnavailable)
+}
+
+func TestDarwinRevocationDuringCaptureDiscardsFrame(t *testing.T) {
+	b, v := darwinFixture(t)
+	ready, err := b.Probe(t.Context())
+	require.NoError(t, err)
+	input := image.NewRGBA(image.Rect(0, 0, v.width, v.height))
+	b.nativeCapture = func(context.Context) (*image.RGBA, error) { v.screen = false; return input, nil }
+	picture, err := b.CaptureJPEG(t.Context(), ready.GeometryRevision, 90<<10)
+	require.ErrorIs(t, err, ErrUnavailable)
+	require.Empty(t, picture)
+	_, err = b.ReadClipboard(t.Context())
+	require.ErrorIs(t, err, ErrUnavailable)
 }
 
 func actionPayload(t *testing.T, action *desktopv1.Action) []byte {
@@ -47,16 +106,16 @@ func actionPayload(t *testing.T, action *desktopv1.Action) []byte {
 	return payload
 }
 
+func quartzFixture(t *testing.T, events *[]quartzEvent) *Backend {
+	b := newBackendForPlatform("darwin", nil, nil)
+	b.nativeCapture = func(context.Context) (*image.RGBA, error) { return image.NewRGBA(image.Rect(0, 0, 4, 5)), nil }
+	b.quartz = func(e quartzEvent) error { *events = append(*events, e); return nil }
+	return b
+}
+
 func TestDarwinBackendCapturesAndAppliesPointerInBoundUserSession(t *testing.T) {
-	pngData := framePNG(t)
-	var calls [][]string
-	b := newBackendForPlatform("darwin", func(_ context.Context, name string, args ...string) ([]byte, error) {
-		require.Equal(t, "screencapture", name)
-		return pngData, nil
-	}, func(_ context.Context, name string, args ...string) error {
-		calls = append(calls, append([]string{name}, args...))
-		return nil
-	})
+	var events []quartzEvent
+	b := quartzFixture(t, &events)
 	snapshot, err := b.Observe(context.Background())
 	require.NoError(t, err)
 	require.Equal(t, 4, snapshot.Image.Bounds().Dx())
@@ -66,7 +125,9 @@ func TestDarwinBackendCapturesAndAppliesPointerInBoundUserSession(t *testing.T) 
 	command := sessions.DesktopCommand{GeometryRevision: snapshot.GeometryRevision, Payload: payload}
 	require.NoError(t, b.Validate(context.Background(), command))
 	require.NoError(t, b.Apply(context.Background(), command))
-	require.Equal(t, "osascript", calls[0][0])
+	require.Len(t, events, 2)
+	require.Equal(t, desktopv1.PointerAction_KIND_DOWN, events[0].pointer.Kind)
+	require.Equal(t, desktopv1.PointerAction_KIND_UP, events[1].pointer.Kind)
 }
 
 func TestDarwinVP8RejectsAnUnselectedDisplay(t *testing.T) {
@@ -75,23 +136,23 @@ func TestDarwinVP8RejectsAnUnselectedDisplay(t *testing.T) {
 		return nil, nil
 	}, func(context.Context, string, ...string) error { return nil })
 	b.display = "secondary"
-	_, _, err := b.CaptureVP8(context.Background())
+	_, _, err := b.CaptureVP8(context.Background(), "revision")
 	require.ErrorIs(t, err, ErrUnavailable)
 }
 
-func TestDarwinBackendPrefersScreenCaptureKitWhenConfigured(t *testing.T) {
-	pngData := framePNG(t)
+func TestDarwinBackendUsesOnlyScreenCaptureKit(t *testing.T) {
+	frame := image.NewRGBA(image.Rect(0, 0, 4, 5))
 	commandCalled := false
 	b := newBackendForPlatform("darwin", func(context.Context, string, ...string) ([]byte, error) {
 		commandCalled = true
 		return nil, errors.New("compatibility capture must not be selected")
 	}, func(context.Context, string, ...string) error { return nil })
-	b.nativeCapture = func(context.Context) ([]byte, error) { return pngData, nil }
+	b.nativeCapture = func(context.Context) (*image.RGBA, error) { return frame, nil }
 
 	snapshot, err := b.Observe(context.Background())
 	require.NoError(t, err)
 	require.Equal(t, 4, snapshot.Image.Bounds().Dx())
-	require.False(t, commandCalled, "configured ScreenCaptureKit capture should run before the compatibility command")
+	require.False(t, commandCalled, "ScreenCaptureKit should not shell out")
 }
 
 func TestDarwinBackendDoesNotFallbackWhenScreenCaptureKitUnavailable(t *testing.T) {
@@ -99,13 +160,12 @@ func TestDarwinBackendDoesNotFallbackWhenScreenCaptureKitUnavailable(t *testing.
 	commandCalled := false
 	b := newBackendForPlatform("darwin", func(_ context.Context, name string, args ...string) ([]byte, error) {
 		commandCalled = true
-		require.Equal(t, "screencapture", name)
 		return pngData, nil
 	}, func(context.Context, string, ...string) error { return nil })
-	b.nativeCapture = func(context.Context) ([]byte, error) { return nil, errors.New("ScreenCaptureKit unavailable") }
+	b.nativeCapture = func(context.Context) (*image.RGBA, error) { return nil, errors.New("ScreenCaptureKit unavailable") }
 
 	_, err := b.Observe(context.Background())
-	require.ErrorIs(t, err, ErrPermissionDenied)
+	require.ErrorContains(t, err, "ScreenCaptureKit unavailable")
 	require.False(t, commandCalled, "native capture failure must not switch capture authorities")
 }
 
@@ -121,12 +181,13 @@ func TestWindowsBackendDecodesBoundedCaptureAndAppliesKey(t *testing.T) {
 	})
 	snapshot, err := b.Observe(context.Background())
 	require.NoError(t, err)
-	payload := actionPayload(t, &desktopv1.Action{Action: &desktopv1.Action_Key{Key: &desktopv1.KeyAction{Kind: desktopv1.KeyAction_KIND_PRESS, Key: "CTRL+L"}}})
+	payload := actionPayload(t, &desktopv1.Action{Action: &desktopv1.Action_Key{Key: &desktopv1.KeyAction{Kind: desktopv1.KeyAction_KIND_PRESS, Key: "Tab"}}})
 	command := sessions.DesktopCommand{GeometryRevision: snapshot.GeometryRevision, Payload: payload}
 	require.NoError(t, b.Validate(context.Background(), command))
 	require.NoError(t, b.Apply(context.Background(), command))
 	require.Equal(t, "powershell.exe", calls[0][0])
-	require.Contains(t, calls[0][len(calls[0])-1], "CTRL+L")
+	require.Len(t, calls, 2)
+	require.Contains(t, calls[0][len(calls[0])-1], "keybd_event([byte]0x09,")
 }
 
 func TestWindowsHeldKeyIsReleasedAndDuplicateDownIsIdempotent(t *testing.T) {
@@ -145,7 +206,7 @@ func TestWindowsHeldKeyIsReleasedAndDuplicateDownIsIdempotent(t *testing.T) {
 	require.NoError(t, b.Apply(context.Background(), command))
 	require.NoError(t, b.Validate(context.Background(), command))
 	require.NoError(t, b.Apply(context.Background(), command))
-	require.Equal(t, uint16(0xa0), b.heldKeys["SHIFTLEFT"])
+	require.True(t, b.heldKeys[0xa0])
 	require.Len(t, calls, 1, "duplicate DOWN must not send a second native effect")
 	require.NoError(t, b.ReleaseHeld(context.Background()))
 	require.Empty(t, b.heldKeys)
@@ -155,29 +216,23 @@ func TestWindowsHeldKeyIsReleasedAndDuplicateDownIsIdempotent(t *testing.T) {
 }
 
 func TestMacOSHeldKeyUsesQuartzRelease(t *testing.T) {
-	var calls [][]string
-	b := newBackendForPlatform("darwin", func(context.Context, string, ...string) ([]byte, error) { return framePNG(t), nil }, func(_ context.Context, name string, args ...string) error {
-		calls = append(calls, append([]string{name}, args...))
-		return nil
-	})
+	var events []quartzEvent
+	b := quartzFixture(t, &events)
 	snapshot, err := b.Observe(context.Background())
 	require.NoError(t, err)
 	command := sessions.DesktopCommand{GeometryRevision: snapshot.GeometryRevision, Payload: actionPayload(t, &desktopv1.Action{Action: &desktopv1.Action_Key{Key: &desktopv1.KeyAction{Kind: desktopv1.KeyAction_KIND_DOWN, Key: "ShiftLeft"}}})}
 	require.NoError(t, b.Apply(context.Background(), command))
 	require.NoError(t, b.ReleaseHeld(context.Background()))
 	require.Empty(t, b.heldKeys)
-	require.Len(t, calls, 2)
-	require.Contains(t, calls[0][len(calls[0])-1], "CGEventCreateKeyboardEvent")
-	require.Contains(t, calls[0][len(calls[0])-1], ",true)")
-	require.Contains(t, calls[1][len(calls[1])-1], ",false)")
+	require.Equal(t, []quartzEvent{
+		{code: 56, down: true, flags: 1 << 17},
+		{code: 56, released: 1 << 17},
+	}, events)
 }
 
 func TestMacOSVirtualKeysPreserveHeldCommandAndSendNamedControls(t *testing.T) {
-	var scripts []string
-	b := newBackendForPlatform("darwin", func(context.Context, string, ...string) ([]byte, error) { return framePNG(t), nil }, func(_ context.Context, _ string, args ...string) error {
-		scripts = append(scripts, args[len(args)-1])
-		return nil
-	})
+	var events []quartzEvent
+	b := quartzFixture(t, &events)
 	ctx := context.Background()
 	snapshot, err := b.Observe(ctx)
 	require.NoError(t, err)
@@ -192,16 +247,10 @@ func TestMacOSVirtualKeysPreserveHeldCommandAndSendNamedControls(t *testing.T) {
 	send(desktopv1.KeyAction_KIND_DOWN, "a")
 	send(desktopv1.KeyAction_KIND_DOWN, "a") // native keycode zero remains held
 	send(desktopv1.KeyAction_KIND_UP, "a")
-	require.Len(t, scripts, 8)
-	require.Contains(t, scripts[1], "CGEventCreateKeyboardEvent(null,9,true)")
-	require.Contains(t, scripts[1], "&~0)|1048576")
-	require.Contains(t, scripts[2], "CGEventCreateKeyboardEvent(null,9,false)")
-	require.Contains(t, scripts[2], "&~0)|1048576")
-	require.Contains(t, scripts[3], "&~1048576)|0")
-	require.Contains(t, scripts[4], "CGEventCreateKeyboardEvent(null,48,true)")
-	require.Contains(t, scripts[5], "CGEventCreateKeyboardEvent(null,48,false)")
-	require.Contains(t, scripts[6], "CGEventCreateKeyboardEvent(null,0,true)")
-	require.Contains(t, scripts[7], "CGEventCreateKeyboardEvent(null,0,false)")
+	require.Equal(t, []quartzEvent{
+		{code: 55, down: true, flags: 1 << 20}, {code: 9, down: true, flags: 1 << 20}, {code: 9, flags: 1 << 20},
+		{code: 55, released: 1 << 20}, {code: 48, down: true}, {code: 48}, {code: 0, down: true}, {code: 0},
+	}, events)
 	require.Empty(t, b.heldKeys)
 }
 
@@ -221,17 +270,14 @@ func TestWindowsHeldPointerIsReleasedWithoutMovingCursor(t *testing.T) {
 	require.NoError(t, b.ReleaseHeld(context.Background()))
 	require.Empty(t, b.heldButtons)
 	require.Len(t, calls, 2)
-	require.Contains(t, calls[0][len(calls[0])-1], "SetCursorPos(1,2)")
+	require.Contains(t, calls[0][len(calls[0])-1], "SetCursorPos(($v.Left + 1),($v.Top + 2))")
 	require.NotContains(t, calls[1][len(calls[1])-1], "SetCursorPos")
 	require.Contains(t, calls[1][len(calls[1])-1], "0x0004")
 }
 
 func TestMacOSHeldPointerUsesQuartzAndReleasesAtCurrentLocation(t *testing.T) {
-	var calls [][]string
-	b := newBackendForPlatform("darwin", func(context.Context, string, ...string) ([]byte, error) { return framePNG(t), nil }, func(_ context.Context, name string, args ...string) error {
-		calls = append(calls, append([]string{name}, args...))
-		return nil
-	})
+	var events []quartzEvent
+	b := quartzFixture(t, &events)
 	snapshot, err := b.Observe(context.Background())
 	require.NoError(t, err)
 	action := &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: &desktopv1.PointerAction{Kind: desktopv1.PointerAction_KIND_DOWN, DisplayId: snapshot.DisplayID, X: 1, Y: 2, Button: desktopv1.PointerAction_BUTTON_PRIMARY}}}
@@ -240,9 +286,10 @@ func TestMacOSHeldPointerUsesQuartzAndReleasesAtCurrentLocation(t *testing.T) {
 	require.True(t, b.heldButtons[desktopv1.PointerAction_BUTTON_PRIMARY])
 	require.NoError(t, b.ReleaseHeld(context.Background()))
 	require.Empty(t, b.heldButtons)
-	require.Len(t, calls, 2)
-	require.Contains(t, calls[0][len(calls[0])-1], "CGEventCreateMouseEvent")
-	require.Contains(t, calls[1][len(calls[1])-1], "CGEventGetLocation")
+	require.Len(t, events, 2)
+	require.Equal(t, desktopv1.PointerAction_KIND_DOWN, events[0].pointer.Kind)
+	require.Equal(t, desktopv1.PointerAction_KIND_UP, events[1].pointer.Kind)
+	require.True(t, events[1].releaseHere)
 }
 
 func TestWindowsBackendAppliesWheelWithBoundedNativeDeltas(t *testing.T) {
@@ -268,14 +315,8 @@ func TestWindowsBackendAppliesWheelWithBoundedNativeDeltas(t *testing.T) {
 }
 
 func TestDarwinBackendAppliesWheelDirections(t *testing.T) {
-	pngData := framePNG(t)
-	var calls [][]string
-	b := newBackendForPlatform("darwin", func(_ context.Context, name string, args ...string) ([]byte, error) {
-		return pngData, nil
-	}, func(_ context.Context, name string, args ...string) error {
-		calls = append(calls, append([]string{name}, args...))
-		return nil
-	})
+	var events []quartzEvent
+	b := quartzFixture(t, &events)
 	snapshot, err := b.Observe(context.Background())
 	require.NoError(t, err)
 	action := &desktopv1.Action{Action: &desktopv1.Action_Wheel{Wheel: &desktopv1.WheelAction{
@@ -283,121 +324,88 @@ func TestDarwinBackendAppliesWheelDirections(t *testing.T) {
 	}}}
 	command := sessions.DesktopCommand{GeometryRevision: snapshot.GeometryRevision, Payload: actionPayload(t, action)}
 	require.NoError(t, b.Apply(context.Background(), command))
-	require.Len(t, calls, 1)
-	require.Contains(t, calls[0][len(calls[0])-1], "scroll down")
-	require.Contains(t, calls[0][len(calls[0])-1], "scroll right")
+	require.Len(t, events, 1)
+	require.Equal(t, action.GetWheel(), events[0].wheel)
 }
 
 func TestBackendRejectsStaleGeometryAndInvalidCapture(t *testing.T) {
-	b := newBackendForPlatform("darwin", func(context.Context, string, ...string) ([]byte, error) { return []byte("not png"), nil }, func(context.Context, string, ...string) error { return nil })
+	b := newBackendForPlatform("darwin", nil, nil)
+	b.nativeCapture = func(context.Context) (*image.RGBA, error) { return &image.RGBA{}, nil }
 	_, err := b.Observe(context.Background())
 	require.Error(t, err)
 	require.Error(t, b.Validate(context.Background(), sessions.DesktopCommand{GeometryRevision: "stale", Payload: []byte(`{"key":{"key":"A"}}`)}))
 }
 
 func TestDarwinCaptureFailureSurfacesPermissionEvidence(t *testing.T) {
-	b := newBackendForPlatform("darwin", func(context.Context, string, ...string) ([]byte, error) {
-		return nil, errors.New("screen recording denied")
-	}, func(context.Context, string, ...string) error { return nil })
+	b := newBackendForPlatform("darwin", nil, nil)
+	b.nativeCapture = func(context.Context) (*image.RGBA, error) { return nil, ErrPermissionDenied }
 	_, err := b.Observe(context.Background())
 	require.Error(t, err)
 	require.ErrorIs(t, err, ErrPermissionDenied)
 }
 
-func TestDarwinEmptyCaptureSurfacesPermissionEvidence(t *testing.T) {
-	b := newBackendForPlatform("darwin", func(context.Context, string, ...string) ([]byte, error) {
-		return nil, nil
-	}, func(context.Context, string, ...string) error { return nil })
-	_, err := b.Observe(context.Background())
-	require.ErrorIs(t, err, ErrPermissionDenied)
+func TestDarwinEmptyCaptureDoesNotInferPermissionDenial(t *testing.T) {
+	b := newBackendForPlatform("darwin", nil, nil)
+	_, err := b.Observe(t.Context())
+	require.ErrorIs(t, err, ErrNativeBuild)
+	b.nativeCapture = func(context.Context) (*image.RGBA, error) { return nil, nil }
+	_, err = b.Observe(t.Context())
+	require.ErrorIs(t, err, ErrUnavailable)
 }
 
-func TestDarwinProbeMapsCapturePermissionToActionableReadinessEvidence(t *testing.T) {
-	b := newBackendForPlatform("darwin", func(_ context.Context, name string, args ...string) ([]byte, error) {
-		switch name {
-		case "stat":
-			if len(args) > 1 && args[1] == "%Su" {
-				return []byte("alice\n"), nil
-			}
-			return []byte(strconv.Itoa(os.Getuid()) + "\n"), nil
-		case "launchctl":
-			return []byte("gui session\n"), nil
-		case "ffmpeg":
-			return []byte(" V....D libvpx               libvpx VP8 (codec vp8)\n"), nil
-		case "screencapture":
-			return nil, errors.New("screen recording denied")
-		default:
-			return nil, errors.New("unexpected probe command")
-		}
-	}, func(context.Context, string, ...string) error { return nil })
-	b.nativeCapture = func(context.Context) ([]byte, error) { return nil, errors.New("ScreenCaptureKit denied") }
-	observed, err := b.Probe(context.Background())
+func TestDarwinProbeChecksPermissionsWithoutScreenOrClipboard(t *testing.T) {
+	b, v := darwinFixture(t)
+	v.screen = false
+	ready, err := b.Probe(t.Context())
 	require.NoError(t, err)
-	require.Equal(t, "alice", observed.ActiveUser)
-	require.Equal(t, "Aqua", observed.SessionType)
-	require.Equal(t, "screen_recording_required", observed.PermissionCode)
+	require.Equal(t, "screen_recording_required", ready.PermissionCode)
+	v.screen, v.input = true, false
+	ready, err = b.Probe(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, "accessibility_required", ready.PermissionCode)
+	v.input = true
+	ready, err = b.Probe(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, "main", ready.DisplayID)
+	require.True(t, ready.ClipboardAllowed)
+	require.True(t, ready.VP8EncoderAvailable)
+	require.NotEmpty(t, ready.GeometryRevision)
+	v.user = ""
+	ready, err = b.Probe(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, ready)
+	require.ErrorIs(t, b.CheckSession(t.Context()), ErrUnavailable)
 }
 
-func TestDarwinProbeRefusesUnavailableClipboardWithoutRetainingContent(t *testing.T) {
-	pngData := framePNG(t)
-	var clipboardRead bool
-	b := newBackendForPlatform("darwin", func(_ context.Context, name string, args ...string) ([]byte, error) {
-		switch name {
-		case "stat":
-			if len(args) > 1 && args[1] == "%Su" {
-				return []byte("alice\n"), nil
-			}
-			return []byte(strconv.Itoa(os.Getuid()) + "\n"), nil
-		case "launchctl":
-			return []byte("gui session\n"), nil
-		case "ffmpeg":
-			return []byte(" V....D libvpx               libvpx VP8 (codec vp8)\n"), nil
-		case "pbpaste":
-			clipboardRead = true
-			return nil, errors.New("pasteboard unavailable")
-		default:
-			return nil, errors.New("unexpected probe command")
-		}
-	}, func(context.Context, string, ...string) error { return nil })
-	b.nativeCapture = func(context.Context) ([]byte, error) { return pngData, nil }
-	observed, err := b.Probe(context.Background())
+func TestDarwinProbeRequiresVP8AndRejectsVP9Only(t *testing.T) {
+	b, _ := darwinFixture(t)
+	b.command = func(context.Context, string, ...string) ([]byte, error) {
+		return []byte(" V....D libvpx-vp9 libvpx VP9 (codec vp9)\n"), nil
+	}
+	ready, err := b.Probe(t.Context())
 	require.NoError(t, err)
-	require.True(t, clipboardRead)
-	require.Equal(t, "clipboard_unavailable", observed.PermissionCode)
-	require.False(t, observed.ClipboardAllowed)
+	require.Equal(t, "vp8_encoder_unavailable", ready.PermissionCode)
 }
 
 func TestDarwinProbeRefusesMissingVP8EncoderBeforeReportingReady(t *testing.T) {
-	b := newBackendForPlatform("darwin", func(_ context.Context, name string, args ...string) ([]byte, error) {
-		switch name {
-		case "stat":
-			if len(args) > 1 && args[1] == "%Su" {
-				return []byte("alice\n"), nil
-			}
-			return []byte(strconv.Itoa(os.Getuid()) + "\n"), nil
-		case "launchctl":
-			return []byte("gui session\n"), nil
-		default:
-			t.Fatalf("capture must not run when the encoder is unavailable: %s", name)
-			return nil, nil
-		}
-	}, func(context.Context, string, ...string) error { return nil })
+	b, _ := darwinFixture(t)
 	b.lookPath = func(string) (string, error) { return "", errors.New("ffmpeg missing") }
-	observed, err := b.Probe(context.Background())
+	ready, err := b.Probe(t.Context())
 	require.NoError(t, err)
-	require.Equal(t, "vp8_encoder_unavailable", observed.PermissionCode)
-	require.False(t, observed.VP8EncoderAvailable)
+	require.Equal(t, "vp8_encoder_unavailable", ready.PermissionCode)
+	require.False(t, ready.VP8EncoderAvailable)
 }
 
 func TestAcceptanceNAT04MacOSRevokeDoesNotReuseStaleCapture(t *testing.T) {
-	pngData := framePNG(t)
+	frame := image.NewRGBA(image.Rect(0, 0, 4, 5))
 	active := true
-	b := newBackendForPlatform("darwin", func(context.Context, string, ...string) ([]byte, error) {
+	b := newBackendForPlatform("darwin", nil, nil)
+	b.nativeCapture = func(context.Context) (*image.RGBA, error) {
 		if !active {
-			return nil, errors.New("screen recording permission revoked")
+			return nil, ErrPermissionDenied
 		}
-		return pngData, nil
-	}, func(context.Context, string, ...string) error { return nil })
+		return frame, nil
+	}
 	first, err := b.Observe(context.Background())
 	require.NoError(t, err)
 	require.NotNil(t, first.Image)
@@ -422,7 +430,7 @@ func TestBackendBoundsPointerWheelAndCaptureOutput(t *testing.T) {
 	var output boundedOutput
 	_, err := output.Write(make([]byte, maxCaptureBytes+1))
 	require.Error(t, err)
-	b := newBackendForPlatform("darwin", func(context.Context, string, ...string) ([]byte, error) { return framePNG(t), nil }, func(context.Context, string, ...string) error { return nil })
+	b := quartzFixture(t, new([]quartzEvent))
 	snapshot, err := b.Observe(context.Background())
 	require.NoError(t, err)
 	invalid := []*desktopv1.Action{
@@ -489,10 +497,13 @@ func TestWindowsUIAutomationEnumeratesResolvesAndSetsText(t *testing.T) {
 		}
 	}
 	var runs [][]string
-	b := newBackendForPlatform("windows", command, func(_ context.Context, name string, args ...string) error {
-		runs = append(runs, append([]string{name}, args...))
+	b := newBackendForPlatform("windows", command, nil)
+	b.input = func(_ context.Context, args []string, value string) error {
+		runs = append(runs, args)
+		require.NotContains(t, strings.Join(args, " "), "after")
+		require.Contains(t, value, "after")
 		return nil
-	})
+	}
 	catalog, err := b.Applications(context.Background(), "session-1")
 	require.NoError(t, err)
 	require.Len(t, catalog.Applications, 1)
@@ -672,7 +683,7 @@ func TestMacOSWindowVerificationRefusesNonFrontmostProcess(t *testing.T) {
 }
 
 func TestMacOSActivationProbeAndImageRemainBounded(t *testing.T) {
-	pngData := framePNG(t)
+	frame := image.NewRGBA(image.Rect(0, 0, 4, 5))
 	commands := 0
 	b := newBackendForPlatform("darwin", func(_ context.Context, name string, args ...string) ([]byte, error) {
 		commands++
@@ -680,11 +691,9 @@ func TestMacOSActivationProbeAndImageRemainBounded(t *testing.T) {
 		if strings.Contains(script, "frontmost process unavailable") {
 			return []byte(`{"active_window":42,"process_id":42,"pointer_window":42,"pointer_x":0,"pointer_y":0,"x":0,"y":0,"width":4,"height":5,"root_x":0,"root_y":0}`), nil
 		}
-		if name == "screencapture" {
-			return pngData, nil
-		}
 		return nil, errors.New("unexpected macOS activation command")
 	}, func(_ context.Context, _ string, _ ...string) error { return nil })
+	b.nativeCapture = func(context.Context) (*image.RGBA, error) { commands++; return frame, nil }
 	imageEvidence, err := b.CaptureActivationImage(context.Background())
 	require.NoError(t, err)
 	require.Equal(t, uint64(42), imageEvidence.Context.ActiveWindow)
@@ -777,14 +786,10 @@ func TestSessionBoundSemanticInvokeRechecksBeforeEffect(t *testing.T) {
 }
 
 func TestMacOSAccessibilityEnumeratesResolvesAndSetsText(t *testing.T) {
-	pngData := framePNG(t)
+	frame := image.NewRGBA(image.Rect(0, 0, 4, 5))
 	var runs [][]string
 	command := func(_ context.Context, name string, args ...string) ([]byte, error) {
 		switch name {
-		case "stat":
-			return []byte("1000\n"), nil
-		case "screencapture":
-			return pngData, nil
 		case "osascript":
 			script := args[len(args)-1]
 			switch {
@@ -801,10 +806,17 @@ func TestMacOSAccessibilityEnumeratesResolvesAndSetsText(t *testing.T) {
 			return nil, errors.New("unexpected macOS command")
 		}
 	}
-	b := newBackendForPlatform("darwin", command, func(_ context.Context, name string, args ...string) error {
-		runs = append(runs, append([]string{name}, args...))
+	b := newBackendForPlatform("darwin", command, nil)
+	b.input = func(_ context.Context, args []string, value string) error {
+		runs = append(runs, args)
+		require.NotContains(t, strings.Join(args, " "), "after")
+		require.Contains(t, value, "after")
 		return nil
-	})
+	}
+	b.nativeCapture = func(context.Context) (*image.RGBA, error) { return frame, nil }
+	b.displayFacts = func(context.Context) (darwinDisplay, error) {
+		return darwinDisplay{user: "fixture", id: 7, width: 4, height: 5, screen: true, input: true}, nil
+	}
 	catalog, err := b.Applications(context.Background(), "lease-mac")
 	require.NoError(t, err)
 	require.Len(t, catalog.Applications, 1)
@@ -825,15 +837,11 @@ func TestMacOSAccessibilityEnumeratesResolvesAndSetsText(t *testing.T) {
 }
 
 func TestMacOSSemanticInvokeRefusesReplacedElement(t *testing.T) {
-	pngData := framePNG(t)
+	frame := image.NewRGBA(image.Rect(0, 0, 4, 5))
 	semanticCalls := 0
 	runs := 0
 	command := func(_ context.Context, name string, args ...string) ([]byte, error) {
 		switch name {
-		case "stat":
-			return []byte("1000\n"), nil
-		case "screencapture":
-			return pngData, nil
 		case "osascript":
 			script := args[len(args)-1]
 			switch {
@@ -856,6 +864,10 @@ func TestMacOSSemanticInvokeRefusesReplacedElement(t *testing.T) {
 		runs++
 		return nil
 	})
+	b.nativeCapture = func(context.Context) (*image.RGBA, error) { return frame, nil }
+	b.displayFacts = func(context.Context) (darwinDisplay, error) {
+		return darwinDisplay{user: "fixture", id: 7, width: 4, height: 5, screen: true, input: true}, nil
+	}
 	catalog, err := b.Applications(context.Background(), "lease-mac")
 	require.NoError(t, err)
 	snapshot, err := b.ObserveApplication(context.Background(), catalog.Applications[0].ID, catalog.Revision, "lease-mac")
@@ -882,8 +894,11 @@ func TestWindowsRuntimeIDRejectsNegativeComponent(t *testing.T) {
 }
 
 func TestWindowsUIACommandsResolveInsideObservedWindow(t *testing.T) {
+	cmd := windowsApplicationForProcessCommand(7)
+	require.Contains(t, cmd[len(cmd)-1], "::ProcessIdProperty,$owner")
+	require.NotContains(t, cmd[len(cmd)-1], "::TrueCondition")
 	e := windowsElement{windowRuntimeID: "42,100", runtimeID: "42,101"}
-	for _, cmd := range [][]string{windowsSemanticCommand(e.windowRuntimeID, 7), windowsReadTextCommand(e, 7), windowsSetTextCommand(e, 7, "hello"), windowsInvokeCommand(e, 7)} {
+	for _, cmd := range [][]string{windowsSemanticCommand(e.windowRuntimeID, 7), windowsReadTextCommand(e, 7), windowsSetTextCommand(e, 7), windowsInvokeCommand(e, 7)} {
 		script := cmd[len(cmd)-1]
 		require.NotContains(t, script, "FromRuntimeId")
 		require.Contains(t, script, "::RuntimeIdProperty")
@@ -891,11 +906,35 @@ func TestWindowsUIACommandsResolveInsideObservedWindow(t *testing.T) {
 		require.Contains(t, script, "[int[]]@(42,100)")
 		require.Contains(t, script, "$window.Current.ProcessId -ne 7")
 		if strings.Contains(script, "parent_index") {
-			require.Contains(t, script, "$c.IsPassword")
+			require.Contains(t, script, "$c.ProcessId -ne $owner -or $c.IsPassword")
 			continue
 		}
 		require.Contains(t, script, "[int[]]@(42,101)")
 		require.Contains(t, script, "$window.FindFirst([System.Windows.Automation.TreeScope]::Subtree")
-		require.Contains(t, script, "$e.Current.IsPassword")
+		require.Contains(t, script, "$e.Current.ProcessId -ne $window.Current.ProcessId -or $e.Current.IsPassword")
+	}
+}
+
+func TestDarwinPixelsDropPaddingAndReleaseNativeBuffer(t *testing.T) {
+	source := []byte{1, 2, 3, 255, 99, 0, 0, 0, 4, 5, 6, 255, 88, 0, 0, 0}
+	frame, err := fromBGRA(source, 1, 2, 8)
+	require.NoError(t, err)
+	clear(source)
+	require.Equal(t, []byte{3, 2, 1, 255, 6, 5, 4, 255}, frame.Pix)
+	for _, item := range [][3]int{{1, 2, 3}, {2, 2, 9}, {-1, 2, 8}, {8193, 2, 8}, {1, 2, 1 << 30}} {
+		_, err = fromBGRA(source, item[0], item[1], item[2])
+		require.ErrorIs(t, err, ErrUnavailable)
+	}
+}
+
+func TestDarwinProbeReportsOnlyObservedConditions(t *testing.T) {
+	b, _ := darwinFixture(t)
+	for err, code := range map[error]string{ErrNoDisplay: "no_display", ErrScreenLocked: "screen_locked", ErrNativeBuild: "native_build_required", ErrUnavailable: ""} {
+		b.displayFacts = func(context.Context) (darwinDisplay, error) { return darwinDisplay{}, err }
+		p, e := b.Probe(t.Context())
+		require.NoError(t, e)
+		require.Equal(t, code, p.PermissionCode)
+		require.Empty(t, p.GeometryRevision)
+		require.False(t, p.ClipboardAllowed)
 	}
 }

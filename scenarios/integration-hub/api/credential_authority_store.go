@@ -10,6 +10,7 @@ import (
 
 type credentialAuthority interface {
 	Recheck()
+	ActiveReferenceVersion(credentialauthority.Identity, string) (string, error)
 	ReadActiveExpected(credentialauthority.Identity, string, string) (string, string, error)
 	PutCandidate(credentialauthority.Identity, string, string) (credentialauthority.CandidateRef, error)
 	ActivateCandidate(credentialauthority.CandidateRef) error
@@ -131,4 +132,18 @@ func (s authorityCredentialStore) readKey(ctx context.Context, ref, version stri
 	}
 	value, _, err := a.ReadActiveExpected(identity, credentialField, version)
 	return value, err
+}
+
+// activeReferenceVersion is deliberately separate from Status, which checks
+// that a value exists and may therefore have to read the active credential.
+func (s authorityCredentialStore) activeReferenceVersion(ctx context.Context, ref, field string) (string, error) {
+	authority, err := s.get(ctx)
+	if err != nil {
+		return "", err
+	}
+	id, err := credentialauthority.ParseIdentity(ref)
+	if err != nil {
+		return "", err
+	}
+	return authority.ActiveReferenceVersion(id, field)
 }

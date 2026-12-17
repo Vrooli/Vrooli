@@ -3,23 +3,53 @@ package control
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
-	devicedomain "device-control/internal/devices"
-	"device-control/internal/identity"
-	"device-control/strategy"
+	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
 const defaultInventoryTimeout = 10 * time.Second
 
 func (s *Service) Strategies(ctx context.Context) []strategy.Declaration { return s.registry.List(ctx) }
 
-// CachedDevices returns the most recently observed inventory without probing
-// every transport. The dashboard uses this snapshot for its first paint so a
-// slow or unavailable device adapter cannot hold the operator shell hostage;
-// explicit operator refreshes still call Devices and update the snapshot.
+// ExecutableSteps binds a declaration to its provider without another probe.
+func (s *Service) ExecutableSteps(d strategy.Declaration) []string {
+	provider, _ := s.registry.Get(d.StrategyID)
+	return s.serviceSteps(strategy.ExecutableStepKinds(provider, d))
+}
+
+func (s *Service) hasArtifactResolver() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.androidArtifactResolver != nil
+}
+
+func (s *Service) serviceSteps(steps []string) []string {
+	if !s.hasArtifactResolver() {
+
+		steps = slices.DeleteFunc(steps, func(kind string) bool { return strategy.Operation(kind).Route == strategy.RouteArtifact })
+	}
+	return steps
+}
+
+// StoredDevices includes offline identities without revalidating their routes.
+func (s *Service) StoredDevices() []Device {
+	out := make([]Device, 0)
+	for _, row := range s.devices.List() {
+		if (row.Kind == "physical" || row.Kind == "emulator" || row.Kind == "desktop") && !retiredObservation(row) && !strings.HasPrefix(row.ID, "unreachable:") {
+			out = append(out, deviceFromRecord(row))
+		}
+	}
+	return out
+}
+
+// CachedDevices restricts the passive inventory to recently actionable routes.
 func (s *Service) CachedDevices() []Device {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -51,10 +81,12 @@ func hasFreshAvailableTransport(record devicedomain.Record, now time.Time, maxAg
 }
 
 func (s *Service) Verify(ctx context.Context, id string) (strategy.ConformanceReport, error) {
-	return s.registry.Verify(ctx, id)
+	report, err := s.registry.Verify(ctx, id)
+	report.ExecutableStepKinds = s.serviceSteps(report.ExecutableStepKinds)
+	return report, err
 }
 
-// Devices holds the inventory gate throughout a refresh. Release only the general
+// Discovery holds the inventory gate during a refresh. Release only the general
 // service lock around external calls, restoring it even if a provider panics.
 func (s *Service) inventoryProbe(probe func()) {
 	s.mu.Unlock()
@@ -151,7 +183,7 @@ func startDeviceDescriptions(ctx context.Context, scoped strategy.DeviceScoped, 
 				device.Transport == "wireless" && device.Endpoint != "" {
 				adapter = restorer.RestoreWireless(device.Endpoint)
 			}
-			result.declaration, result.err = adapter.Describe(probeCtx)
+			result.declaration, result.err = strategy.DescribeInventory(probeCtx, adapter)
 		}(result, device)
 	}
 	return results
@@ -159,10 +191,10 @@ func startDeviceDescriptions(ctx context.Context, scoped strategy.DeviceScoped, 
 
 // Probe independent base transports concurrently, then merge their results in
 // declaration order. Endpoint-bound promoted transports are probed separately.
-func (s *Service) enumerateBaseStrategies(ctx context.Context, declarations []strategy.Declaration, limit chan struct{}) []*baseEnumeration {
+func enumerateBaseStrategies(ctx context.Context, candidates *registry.Registry, declarations []strategy.Declaration, limit chan struct{}) []*baseEnumeration {
 	results := make([]*baseEnumeration, len(declarations))
 	for index, declaration := range declarations {
-		base, ok := s.registry.Get(declaration.StrategyID)
+		base, ok := candidates.Get(declaration.StrategyID)
 		if !ok {
 			continue
 		}
@@ -248,52 +280,55 @@ func startPromotedDiscoveries(ctx context.Context, adapters map[string]strategy.
 						}
 					}
 				}
+				if result.enumerateErr != nil || len(result.devices) == 0 || (len(result.devices) == 1 && result.devices[0].Health == strategy.HealthUnreachable) {
+					result.describeErr = ErrDeviceTargetUnavailable
+					return
+				}
 			}
 			probeCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
-			result.declaration, result.describeErr = adapter.Describe(probeCtx)
+			result.declaration, result.describeErr = strategy.DescribeInventory(probeCtx, adapter)
 			cancel()
 		}(id, adapter, result)
 	}
 	return results
 }
 
+// Devices performs a full, explicit integration probe. Inventory readers use StoredDevices.
 func (s *Service) Devices(ctx context.Context) []Device {
-	devices, _ := s.refreshDevices(ctx)
+	devices, _ := s.DiscoverDevices(ctx, "all", "")
 	return devices
 }
 
-func (s *Service) refreshDevices(ctx context.Context) ([]Device, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	timeout := s.inventoryTimeout
-	if timeout <= 0 {
-		timeout = defaultInventoryTimeout
-	}
-	inventoryCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	unlockInventory, err := s.lockInventory(inventoryCtx)
+func (s *Service) refreshInventory(ctx context.Context, scan inventoryScan) ([]Device, error) {
+	inventoryCtx, finish, err := s.beginDiscovery(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer unlockInventory()
+	defer finish()
+	if err := s.selectCast(inventoryCtx, &scan); err != nil {
+		return nil, err
+	}
+	changes := make(map[string]devicedomain.Record)
+	candidates := scan.registry(s.registry)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.restoreTransportStrategies()
 	var declarations []strategy.Declaration
-	s.inventoryProbe(func() { declarations = s.registry.List(inventoryCtx) })
+	s.inventoryProbe(func() { declarations = candidates.List(inventoryCtx) })
 	limit := make(chan struct{}, 8)
 	adapters := make(map[string]strategy.Strategy, len(s.transportStrategies))
 	for id, adapter := range s.transportStrategies {
-		if _, exists := s.devices.Get(id); exists && adapter != nil {
+		if adapter != nil && scan.includes(adapter.ID()) && (scan.id == "" || scan.id == id) && scan.adbEndpoint == "" {
+			if _, exists := s.devices.Get(id); !exists {
+				continue
+			}
 			adapters[id] = adapter
 		}
 	}
 	var baseResults []*baseEnumeration
 	var promotedResults map[string]*promotedDiscovery
 	s.inventoryProbe(func() {
-		baseResults = s.enumerateBaseStrategies(inventoryCtx, declarations, limit)
+		baseResults = enumerateBaseStrategies(inventoryCtx, candidates, declarations, limit)
 		promotedResults = startPromotedDiscoveries(inventoryCtx, adapters, limit, s.reconnects)
 	})
 	declarationByID := make(map[string]strategy.Declaration, len(declarations))
@@ -309,8 +344,7 @@ func (s *Service) refreshDevices(ctx context.Context) ([]Device, error) {
 		}
 	}
 	for declarationIndex, d := range declarations {
-		enumerating := false
-		if base, ok := s.registry.Get(d.StrategyID); ok {
+		if base, ok := candidates.Get(d.StrategyID); ok {
 			// Enumerate the unscoped adapter as well as any promoted transport
 			// adapters. A promoted wireless phone must stay endpoint-bound for
 			// its verbs, but it must not hide a concurrently running emulator
@@ -346,7 +380,6 @@ func (s *Service) refreshDevices(ctx context.Context) ([]Device, error) {
 					}
 				}
 				if _, ok := item.(strategy.Enumerator); ok {
-					enumerating = true
 					var discovered []strategy.Device
 					var enumerateErr error
 					if candidate.promoted {
@@ -357,7 +390,31 @@ func (s *Service) refreshDevices(ctx context.Context) ([]Device, error) {
 						s.inventoryProbe(func() { <-result.done })
 						discovered, enumerateErr = result.devices, result.err
 					}
+					if enumerateErr != nil && scan.cast != nil {
+						if err := inventoryCtx.Err(); err != nil {
+							return nil, err
+						}
+						if scan.retained {
+							if err := s.withdrawTransportLocked(inventoryCtx, scan.id, "google-cast", "cast", ErrDeviceTargetUnavailable); err != nil {
+								return nil, err
+							}
+						}
+						return nil, ErrDeviceTargetUnavailable
+					}
 					if enumerateErr == nil {
+						if scan.id != "" || scan.adbEndpoint != "" {
+							matching := make([]strategy.Device, 0, 1)
+							for _, item := range discovered {
+								if (scan.id == "" || item.ID == scan.id || scan.cast != nil && item.ID == scan.cast.InventoryID()) && (scan.adbEndpoint == "" || firstNonEmpty(item.Endpoint, item.Serial) == scan.adbEndpoint) {
+									if len(matching) > 0 && (matching[0].Endpoint != item.Endpoint || matching[0].Serial != item.Serial) {
+										// A duplicate advertisement must not redirect the selected receiver.
+										return nil, ErrDeviceTargetUnavailable
+									}
+									matching = append(matching, item)
+								}
+							}
+							discovered = matching
+						}
 						var deviceResults []*deviceDescription
 						if scoped, scopedOK := item.(strategy.DeviceScoped); scopedOK && !candidate.promoted {
 							s.inventoryProbe(func() {
@@ -394,14 +451,13 @@ func (s *Service) refreshDevices(ctx context.Context) ([]Device, error) {
 							// process. HostNodeID is reserved for Bridge-attached
 							// peripherals; populating it here makes the lease fence ask
 							// Bridge to authorize a local TV that Bridge never registered.
-							record := devicedomain.Record{ID: discoveredDevice.ID, IdentityKey: identityKey, IdentityKind: discoveredDevice.IdentityKind, Claims: claimsForDevice(discoveredDevice), Name: discoveredDevice.Model, Kind: deviceKind(discoveredDevice), Serial: discoveredDevice.Serial, Endpoint: discoveredDevice.Endpoint, Model: discoveredDevice.Model, OSVersion: discoveredDevice.OSVersion, StrategyID: discoveredDevice.StrategyID, Status: discoveredDevice.Health, Health: discoveredDevice.Health, HealthReason: discoveredDevice.HealthReason, Transport: discoveredDevice.Transport, ObservedAt: discoveredDevice.ObservedAt, Capabilities: mapCaps(deviceDeclaration), Operations: append([]string(nil), deviceDeclaration.Operations...), Properties: append([]strategy.PropertyDescriptor(nil), deviceDeclaration.Properties...)}
-							if record.Name == "" {
-								record.Name = record.Serial
+							record := devicedomain.Record{ID: discoveredDevice.ID, IdentityKey: identityKey, IdentityKind: discoveredDevice.IdentityKind, Claims: claimsForDevice(discoveredDevice), Name: firstNonEmpty(discoveredDevice.Name, discoveredDevice.Model, discoveredDevice.Serial), Kind: deviceKind(discoveredDevice), Serial: discoveredDevice.Serial, Endpoint: discoveredDevice.Endpoint, Model: discoveredDevice.Model, OSVersion: discoveredDevice.OSVersion, StrategyID: discoveredDevice.StrategyID, Status: discoveredDevice.Health, Health: discoveredDevice.Health, HealthReason: discoveredDevice.HealthReason, Transport: discoveredDevice.Transport, ObservedAt: discoveredDevice.ObservedAt, Capabilities: mapCaps(deviceDeclaration), Operations: append([]string(nil), deviceDeclaration.Operations...), Properties: append([]strategy.PropertyDescriptor(nil), deviceDeclaration.Properties...)}
+							if scan.cast != nil {
+								record.Transports = discoveredDevice.Transports
+								return s.saveCast(inventoryCtx, scan.id, record)
 							}
 							merged := s.devices.UpsertIdentity(record)
-							_ = s.persistObservedTransportProfiles(inventoryCtx, merged)
-							_ = s.persistIdentityClaims(inventoryCtx, merged)
-							s.startObserverLocked(merged)
+							changes[merged.ID] = merged
 							seen[merged.ID] = true
 						}
 					} else {
@@ -417,19 +473,21 @@ func (s *Service) refreshDevices(ctx context.Context) ([]Device, error) {
 				}
 			}
 		}
-		if enumerating {
-			continue
-		}
-		// Strategies are exposed by /strategies. The device inventory contains
-		// physical identities (and bridge-attached identities) only; a strategy
-		// row is not a device and must not be presented as one.
-		_ = d
-	}
-	if len(seen) == 0 {
-		seen = map[string]bool{}
 	}
 	if inventoryCtx.Err() == nil {
-		s.devices.MarkAbsentExcept(time.Now().UTC(), seen, func(item devicedomain.Record) string {
+		// Missing from a scoped scan says nothing about other transports.
+		keep := make(map[string]bool, len(seen))
+		for _, item := range s.devices.List() {
+			keep[item.ID] = seen[item.ID] || !scan.includes(item.StrategyID) ||
+				(scan.id != "" && item.ID != scan.id) || (scan.adbEndpoint != "" && firstNonEmpty(item.Endpoint, item.Serial) != scan.adbEndpoint) ||
+				(scan.scope != "all" && item.HostNodeID != "" && item.BridgeID == "")
+			for _, profile := range item.Transports {
+				if !scan.includes(profile.StrategyID) {
+					keep[item.ID] = true
+				}
+			}
+		}
+		s.devices.MarkAbsentExcept(time.Now().UTC(), keep, func(item devicedomain.Record) string {
 			if item.HostNodeID != "" {
 				return "device not present on host node " + item.HostNodeID
 			}
@@ -438,15 +496,25 @@ func (s *Service) refreshDevices(ctx context.Context) ([]Device, error) {
 	}
 	out := make([]Device, 0)
 	for _, item := range s.devices.ListActionable(time.Now().UTC(), 15*time.Minute) {
-		if seen[item.ID] || item.Kind == "physical" || item.Kind == "emulator" || item.Kind == "desktop" {
+		if seen[item.ID] || scan.scope == "all" {
 			out = append(out, deviceFromRecord(item))
 		}
 	}
-	if s.attached != nil {
+	if (scan.scope == "all" || scan.scope == "bridge") && s.attached != nil {
 		reader := s.attached
 		var attached []AttachedDevice
 		var err error
-		s.inventoryProbe(func() { attached, err = reader.List(inventoryCtx) })
+		s.inventoryProbe(func() {
+			if scan.id != "" {
+				var d AttachedDevice
+				d, err = reader.Get(inventoryCtx, scan.id)
+				if err == nil && !d.Revoked && d.TrustState == "trusted" {
+					attached = []AttachedDevice{d}
+				}
+				return
+			}
+			attached, err = reader.List(inventoryCtx)
+		})
 		if err != nil {
 			s.bridgeInventoryErr = fmt.Sprintf("list Bridge attached devices: %v", err)
 			// A failed bridge lookup must not manufacture a pseudo-device beside
@@ -458,87 +526,7 @@ func (s *Service) refreshDevices(ctx context.Context) ([]Device, error) {
 			}
 		} else {
 			s.bridgeInventoryErr = ""
-			byID := make(map[string]int, len(out))
-			bySerial := make(map[string]int, len(out))
-			for i, device := range out {
-				if device.Kind != "physical" {
-					continue
-				}
-				byID[device.ID] = i
-				if device.Serial != "" {
-					bySerial[device.Serial] = i
-				}
-			}
-			for _, d := range attached {
-				const routeGap = currentRouteObservationGap + "; attached-device route unavailable"
-				index, found := byID[d.ID]
-				if !found && d.Serial != "" {
-					index, found = bySerial[d.Serial]
-				}
-				if found {
-					device := &out[index]
-					if device.StrategyID == "" && strings.EqualFold(d.Kind, "android") {
-						device.StrategyID = "android-adb"
-					}
-					if d.Name != "" {
-						device.Name = d.Name
-						if device.Model == "" {
-							device.Model = d.Name
-						}
-					}
-					if d.OSVersion != "" {
-						device.OSVersion = d.OSVersion
-					}
-					if d.Transport != "" {
-						device.Transport = d.Transport
-					}
-					if d.HostNodeID != "" {
-						device.HostNodeID = d.HostNodeID
-					}
-					if len(device.Capabilities) == 0 {
-						if declaration, ok := declarationByID[device.StrategyID]; ok {
-							device.Capabilities = mapCaps(declaration)
-						}
-					}
-					// Bridge trust and host-channel presence establish an attached identity,
-					// not a route this Device Control process can operate. Only an exact
-					// identity seen by the current local enumeration owns readiness.
-					if !seen[device.ID] {
-						device.Status, device.Health = strategy.StatusUnavailable, "degraded"
-						device.HealthReason = routeGap
-						device.Capabilities = unavailableCapabilities(device.Capabilities, routeGap)
-						device.Endpoint = ""
-						device.Transports = routeGapTransports(device.Transports, routeGap)
-					}
-					merged := s.devices.UpsertIdentity(recordFromDevice(*device))
-					_ = s.persistObservedTransportProfiles(inventoryCtx, merged)
-					_ = s.persistIdentityClaims(inventoryCtx, merged)
-					s.startObserverLocked(merged)
-					continue
-				}
-				byID[d.ID] = len(out)
-				if d.Serial != "" {
-					bySerial[d.Serial] = len(out)
-				}
-				strategyID := ""
-				if strings.EqualFold(d.Kind, "android") {
-					strategyID = "android-adb"
-				}
-				capabilities := make([]strategy.Capability, 0)
-				if declaration, ok := declarationByID[strategyID]; ok {
-					capabilities = mapCaps(declaration)
-				}
-				// Bridge's attached-device contract carries the platform kind
-				// (currently "android"), while device-control's inventory kind
-				// answers whether the row is a physical target. Keep those
-				// concepts separate: every bridge peripheral is physical, and
-				// the strategy id carries the platform-specific driver.
-				merged := s.devices.UpsertIdentity(devicedomain.Record{ID: d.ID, IdentityKey: d.Serial, Name: d.Name, Kind: "physical", Serial: d.Serial, Model: d.Name, OSVersion: d.OSVersion, StrategyID: strategyID, Transport: d.Transport, HostNodeID: d.HostNodeID, Status: strategy.StatusUnavailable, Health: "degraded", HealthReason: routeGap, Capabilities: unavailableCapabilities(capabilities, routeGap), ObservedAt: time.Now().UTC()})
-				_ = s.persistObservedTransportProfiles(inventoryCtx, merged)
-				_ = s.persistIdentityClaims(inventoryCtx, merged)
-				s.startObserverLocked(merged)
-				out = append(out, deviceFromRecord(merged))
-			}
+			out = s.mergeAttachments(scan, attached, out, seen, changes, declarationByID)
 		}
 	}
 	// Keep the promoted route selected when this refresh verified it. Copy the
@@ -568,7 +556,7 @@ func (s *Service) refreshDevices(ctx context.Context) ([]Device, error) {
 				record.OSVersion = firstNonEmpty(device.OSVersion, record.OSVersion)
 				if enrolled, ok := s.transportStates[id]; ok && enrolled.Endpoint != device.Endpoint {
 					enrolled.Endpoint, enrolled.Serial, enrolled.UpdatedAt = device.Endpoint, device.Serial, device.ObservedAt
-					if err := s.persistTransportState(inventoryCtx, enrolled); err == nil {
+					if err := s.persistInventory(inventoryCtx, &enrolled); err == nil {
 						s.transportStates[id] = enrolled
 					}
 				}
@@ -577,7 +565,14 @@ func (s *Service) refreshDevices(ctx context.Context) ([]Device, error) {
 			}
 		}
 	}
-	return out, inventoryCtx.Err()
+	if err := inventoryCtx.Err(); err != nil {
+		return out, err
+	}
+	records := make([]devicedomain.Record, 0, len(changes))
+	for _, record := range changes {
+		records = append(records, record)
+	}
+	return out, s.persistInventory(inventoryCtx, nil, records...)
 }
 
 func claimsForDevice(device strategy.Device) []identity.IdentityClaim {
@@ -607,12 +602,6 @@ func (s *Service) DescribeDevice(ctx context.Context, id string) (Device, error)
 	if record, found := s.devices.Get(id); found {
 		return deviceFromRecord(record), nil
 	}
-	// Discover only when the identity has never been observed locally.
-	for _, device := range s.Devices(ctx) {
-		if device.ID == id {
-			return device, nil
-		}
-	}
 	return Device{}, fmt.Errorf("unknown device %q", id)
 }
 
@@ -620,12 +609,10 @@ func (s *Service) DescribeDevice(ctx context.Context, id string) (Device, error)
 // deliberately not folded into durable identity until an owner confirms a
 // hardware claim through MergeDevices.
 func (s *Service) CorrelationCandidates(ctx context.Context) []devicedomain.CorrelationCandidate {
-	_ = s.Devices(ctx)
 	return s.devices.CorrelationCandidates(time.Now().UTC())
 }
 
 func (s *Service) DiagnosticDevices(ctx context.Context) []Device {
-	_ = s.Devices(ctx)
 	records := s.devices.Diagnostics(time.Now().UTC(), 15*time.Minute)
 	out := make([]Device, 0, len(records))
 	for _, record := range records {
@@ -648,6 +635,9 @@ func adbDeviceKind(serial string) string {
 }
 
 func deviceKind(device strategy.Device) string {
+	if device.StrategyID == "ios-simctl" {
+		return "emulator"
+	}
 	if strings.EqualFold(strings.TrimSpace(device.StrategyID), "host-desktop") {
 		return "desktop"
 	}
@@ -657,38 +647,26 @@ func deviceKind(device strategy.Device) string {
 // ForgetDevice removes a retained identity only when the owner explicitly
 // requests it. Device discovery never calls this path, preserving stable ids
 // across disconnects and adb-server restarts.
-func (s *Service) ForgetDevice(id string) bool {
-	return s.ForgetDeviceContext(context.Background(), id)
-}
-
-func (s *Service) ForgetDeviceContext(ctx context.Context, id string) bool {
+func (s *Service) ForgetDevice(ctx context.Context, id string) (bool, error) {
 	unlockInventory, err := s.lockInventory(ctx)
 	if err != nil {
-		return false
+		return false, err
 	}
 	defer unlockInventory()
+	id = strings.TrimSpace(id)
+	finish, err := s.beginIdentityChange(id)
+	if err != nil {
+		return false, err
+	}
+	var forgotten bool
+	defer func() { finish(err == nil && forgotten) }()
+	forgotten, err = s.devices.ForgetWithPersistence(id, func() error { return s.persistForget(ctx, id) })
+	if err != nil || !forgotten {
+		return false, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	id = strings.TrimSpace(id)
-	forgotten := s.devices.Forget(id)
-	delete(s.transportStrategies, id)
-	if job := s.observerCancels[id]; job != nil {
-		job.stopping = true
-		job.cancel()
-	}
-	delete(s.transportStates, id)
-	for key, state := range s.transportProfiles {
-		if state.DeviceID == id {
-			delete(s.transportProfiles, key)
-		}
-	}
-	if s.db != nil {
-		_, _ = s.db.ExecContext(ctx, `DELETE FROM device_control_transports WHERE device_id = ?`, id)
-		_, _ = s.db.ExecContext(ctx, `DELETE FROM device_control_transport_profiles WHERE device_id = ?`, id)
-		_, _ = s.db.ExecContext(ctx, `DELETE FROM device_control_identity_claims WHERE device_id = ?`, id)
-		_, _ = s.db.ExecContext(ctx, `DELETE FROM device_control_identity_merges WHERE canonical_id = ? OR member_id = ?`, id, id)
-		_, _ = s.db.ExecContext(ctx, `DELETE FROM device_control_identity_aliases WHERE canonical_id = ? OR alias_id = ?`, id, id)
-	}
+	s.clearRouteLocked(id)
 	delete(s.auditAliases, id)
 	for canonical, aliases := range s.auditAliases {
 		delete(aliases, id)
@@ -696,7 +674,7 @@ func (s *Service) ForgetDeviceContext(ctx context.Context, id string) bool {
 			delete(s.auditAliases, canonical)
 		}
 	}
-	return forgotten
+	return true, nil
 }
 
 func mapCaps(d strategy.Declaration) []strategy.Capability {
@@ -714,16 +692,75 @@ func mapCaps(d strategy.Declaration) []strategy.Capability {
 	return out
 }
 
-func recordFromDevice(device Device) devicedomain.Record {
-	capabilities := make([]strategy.Capability, len(device.Capabilities))
-	copy(capabilities, device.Capabilities)
-	return devicedomain.Record{
-		ID: device.ID, IdentityKey: device.IdentityKey, Claims: append([]identity.IdentityClaim(nil), device.Claims...), IdentityReason: device.IdentityReason, Name: device.Name, Kind: device.Kind, Serial: device.Serial,
-		Model: device.Model, OSVersion: device.OSVersion, StrategyID: device.StrategyID,
-		Status: device.Status, Health: device.Health, HealthReason: device.HealthReason,
-		HostNodeID: device.HostNodeID, Transport: device.Transport, Capabilities: capabilities,
-		Transports: append([]strategy.DeviceTransport(nil), device.Transports...),
-		Endpoint:   device.Endpoint,
-		ObservedAt: device.ObservedAt, FirstSeenAt: device.FirstSeenAt, LastSeenAt: device.LastSeenAt,
+// Bridge owns the attachment identity and trust. Only a current local
+// observation can supply the endpoint, operation set and transport health.
+// In particular a Bridge-only refresh cannot relabel or re-age a USB route.
+func (s *Service) mergeAttachments(scan inventoryScan, attached []AttachedDevice, out []Device, seen map[string]bool, changes map[string]devicedomain.Record, declarations map[string]strategy.Declaration) []Device {
+	const routeGap = currentRouteObservationGap + "; attached-device route unavailable"
+	positions := make(map[string]int, len(out))
+	for i, row := range out {
+		positions[row.ID] = i
 	}
+	bySerial := make(map[string]string)
+	for _, row := range s.devices.List() {
+		if row.Kind == "physical" {
+			if serial := row.ADBSerialClaim(); serial != "" {
+				bySerial[serial] = row.ID
+			}
+		}
+	}
+	for _, d := range attached {
+		android := strings.EqualFold(d.Kind, "android")
+		if d.ID == "" || d.Kind == "" || d.HostNodeID == "" || (scan.id != "" && (d.ID != scan.id || !android)) {
+			continue
+		}
+		row, found := s.devices.Get(d.ID)
+		if android && d.Serial != "" {
+			if id := bySerial[d.Serial]; id != "" {
+				if found && id != row.ID {
+					continue
+				}
+				row, found = s.devices.Get(id)
+			}
+		}
+		if found {
+			// A list refresh must never rebind a previously paired device or
+			// transfer a local route to an unrelated platform or serial.
+			if row.Kind != "physical" || (row.HostNodeID != "" && row.HostNodeID != d.HostNodeID) ||
+				(row.BridgeID != "" && (row.BridgeID != d.ID || row.BridgeKind != d.Kind)) ||
+				firstNonEmpty(row.ADBSerialClaim(), row.Serial) != d.Serial {
+				continue
+			}
+		} else {
+			row = devicedomain.Record{ID: d.ID, Kind: "physical", Serial: d.Serial, Transport: d.Transport, ObservedAt: time.Now().UTC()}
+			if android {
+				row.StrategyID = "android-adb"
+				row.IdentityKey = d.Serial
+				row.Claims = claimsForDevice(strategy.Device{Serial: d.Serial, StrategyID: row.StrategyID})
+				row.Capabilities = mapCaps(declarations[row.StrategyID])
+			}
+		}
+		row.Name = firstNonEmpty(d.Name, row.Name)
+		row.Model = firstNonEmpty(row.Model, d.Name)
+		row.OSVersion = firstNonEmpty(d.OSVersion, row.OSVersion)
+		row.HostNodeID, row.BridgeID, row.BridgeKind = d.HostNodeID, d.ID, d.Kind
+		if !found || (!seen[row.ID] && scan.scope == "all") || len(row.Transports) == 0 {
+			row.Status, row.Health, row.HealthReason = strategy.StatusUnavailable, "degraded", routeGap
+			row.Capabilities = unavailableCapabilities(row.Capabilities, routeGap)
+			row.Endpoint = ""
+			row.Transports = routeGapTransports(row.Transports, routeGap)
+		}
+		merged := s.devices.Upsert(row)
+		changes[merged.ID] = merged
+		if serial := merged.ADBSerialClaim(); serial != "" {
+			bySerial[serial] = merged.ID
+		}
+		if i, ok := positions[merged.ID]; ok {
+			out[i] = deviceFromRecord(merged)
+		} else {
+			positions[merged.ID] = len(out)
+			out = append(out, deviceFromRecord(merged))
+		}
+	}
+	return out
 }

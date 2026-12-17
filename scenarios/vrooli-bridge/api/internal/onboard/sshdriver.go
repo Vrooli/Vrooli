@@ -10,9 +10,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
+	nodebundle "github.com/vrooli/vrooli/packages/node-bundle"
 	"vrooli-bridge/internal/onboard/ssh"
 	"vrooli-bridge/internal/onboarding"
 )
@@ -128,7 +130,9 @@ func (d *sshDriver) PushScript(ctx context.Context, conn Conn, target NodePlatfo
 // ProbeEndpoint performs the authoritative remote admission test. curl's
 // failure codes preserve DNS/TCP/TLS/timeout distinctions without attempting
 // to parse pairing prose; the only successful result is an actual /health HTTP
-// response from the exact endpoint.
+// response from the exact endpoint. Windows OpenSSH commonly runs cmd.exe or
+// PowerShell as its default shell, so a POSIX probe that returns no evidence
+// falls back to the PowerShell probe instead of reporting a false block.
 func (d *sshDriver) ProbeEndpoint(ctx context.Context, conn Conn, endpoint string) (AdmissionResult, error) {
 	cfg := d.config(conn)
 	const marker = "VBADMISSION="
@@ -136,15 +140,20 @@ func (d *sshDriver) ProbeEndpoint(ctx context.Context, conn Conn, endpoint strin
 	if commandErr != nil {
 		return AdmissionResult{Endpoint: endpoint, Category: AdmissionEndpointInvalid, Detail: commandErr.Error(), Retryable: false}, commandErr
 	}
-	var line string
 	started := time.Now()
-	res, err := d.svc.RunStreaming(ctx, cfg, command, ssh.StreamOptions{Run: admissionRunOptions(), OnStdoutLine: func(v string) {
-		if strings.HasPrefix(v, marker) {
-			line = strings.TrimPrefix(v, marker)
+	line, err := d.runAdmissionProbe(ctx, cfg, command, marker)
+	if line == "" {
+		if windowsCommand, windowsErr := windowsAdmissionProbeCommand(endpoint, marker); windowsErr == nil {
+			if windowsLine, windowsRunErr := d.runAdmissionProbe(ctx, cfg, windowsCommand, marker); windowsLine != "" {
+				line = windowsLine
+				err = windowsRunErr
+			} else if err == nil {
+				err = windowsRunErr
+			}
 		}
-	}})
+	}
 	result := AdmissionResult{Endpoint: endpoint, Duration: time.Since(started), Retryable: true}
-	if err != nil || res.ExitCode != 0 || line == "" {
+	if err != nil || line == "" {
 		result.Category, result.Detail = AdmissionControlPlaneUnreachable, "remote admission probe could not complete"
 		if err != nil {
 			result.Detail += ": " + err.Error()
@@ -170,6 +179,22 @@ func (d *sshDriver) ProbeEndpoint(ctx context.Context, conn Conn, endpoint strin
 	return result, nil
 }
 
+func (d *sshDriver) runAdmissionProbe(ctx context.Context, cfg ssh.ConnectionConfig, command, marker string) (string, error) {
+	var line string
+	res, err := d.runStreaming(ctx, cfg, command, ssh.StreamOptions{Run: admissionRunOptions(), OnStdoutLine: func(v string) {
+		if strings.HasPrefix(v, marker) {
+			line = strings.TrimPrefix(v, marker)
+		}
+	}})
+	if err != nil {
+		return line, err
+	}
+	if res.ExitCode != 0 && line == "" {
+		return line, fmt.Errorf("admission probe exited %d", res.ExitCode)
+	}
+	return line, nil
+}
+
 // admissionProbeCommand deliberately derives src from the candidate's route to
 // the Bridge endpoint. SSH_CONNECTION instead describes the Bridge SSH client,
 // which is the wrong address for an inbound UFW rule on the Bridge host.
@@ -187,6 +212,41 @@ func admissionProbeCommand(endpoint, marker string) (string, error) {
 		"case $rc in 0) cat=passed;;6) cat=dns;;7) cat=tcp;;28) cat=timeout;;35|51|60) cat=tls;;22) cat=http;;*) cat=unreachable;; esac; " +
 		"printf '" + marker + "%s|%s|curl-exit-%s\\n' \"$cat\" \"$src\" \"$rc\""
 	return command, nil
+}
+
+// windowsAdmissionProbeCommand is the native Windows counterpart. It derives
+// the route-selected source address with a connected UDP socket (no packets),
+// then classifies curl.exe's exit code exactly like the POSIX probe.
+func windowsAdmissionProbeCommand(endpoint, marker string) (string, error) {
+	u, err := url.Parse(strings.TrimSpace(endpoint))
+	if err != nil || u.Hostname() == "" {
+		return "", fmt.Errorf("invalid candidate-admission endpoint %q", endpoint)
+	}
+	healthURL := strings.TrimRight(endpoint, "/") + "/health"
+	port := u.Port()
+	if port == "" {
+		if strings.EqualFold(u.Scheme, "https") {
+			port = "443"
+		} else {
+			port = "80"
+		}
+	}
+	portNumber, convErr := strconv.Atoi(port)
+	if convErr != nil || portNumber < 1 || portNumber > 65535 {
+		return "", fmt.Errorf("invalid candidate-admission endpoint port %q", port)
+	}
+	literalHealth := windowsPowerShellLiteral(healthURL)
+	literalHost := windowsPowerShellLiteral(u.Hostname())
+	literalMarker := windowsPowerShellLiteral(marker)
+	script := `$ErrorActionPreference='SilentlyContinue'; ` +
+		`$src=''; try { $s=New-Object System.Net.Sockets.Socket([System.Net.Sockets.AddressFamily]::InterNetwork,[System.Net.Sockets.SocketType]::Dgram,[System.Net.Sockets.ProtocolType]::Udp); ` +
+		`$s.Connect('` + literalHost + `',` + port + `); $src=$s.LocalEndPoint.Address.IPAddressToString; $s.Close() } catch {}; ` +
+		`$marker='` + literalMarker + `'; $curl=Get-Command curl.exe -ErrorAction SilentlyContinue; ` +
+		`if(-not $curl){ Write-Output ($marker+'unreachable|'+$src+'|curl-unavailable'); exit 0 }; ` +
+		`& $curl.Source -fsS --connect-timeout 5 --max-time 12 -o NUL '` + literalHealth + `'; ` +
+		`$rc=$LASTEXITCODE; switch($rc){ 0 {$cat='passed'} 6 {$cat='dns'} 7 {$cat='tcp'} 28 {$cat='timeout'} 35 {$cat='tls'} 51 {$cat='tls'} 60 {$cat='tls'} 22 {$cat='http'} default {$cat='unreachable'} }; ` +
+		`Write-Output ($marker+$cat+'|'+$src+'|curl-exit-'+$rc)`
+	return `powershell.exe -NoProfile -NonInteractive -Command "` + strings.ReplaceAll(script, `"`, `"`) + `"`, nil
 }
 
 func admissionRunOptions() ssh.RunOptions {
@@ -438,11 +498,7 @@ func normaliseNodeArch(value string) string {
 // A final remote chmod/touch makes the executables runnable and sidecars no
 // older than their binaries for freshness validation.
 func (d *sshDriver) PushArtifacts(ctx context.Context, p ArtifactPushParams) (RemoteArtifacts, error) {
-	files := []string{
-		p.Artifacts.Vrooli, p.Artifacts.VrooliSidecar,
-		p.Artifacts.BridgeCLI, p.Artifacts.BridgeSidecar,
-		p.Artifacts.Agent, p.Artifacts.AgentSidecar,
-	}
+	files := p.Artifacts.files()
 	for _, path := range files {
 		if info, err := os.Stat(path); err != nil || info.IsDir() {
 			if err == nil {
@@ -486,12 +542,16 @@ func (d *sshDriver) PushArtifacts(ctx context.Context, p ArtifactPushParams) (Re
 		return RemoteArtifacts{}, fmt.Errorf("remote artifact extract failed (exit %d): %s", res.ExitCode, res.Stderr)
 	}
 	remote := RemoteArtifacts{
-		Vrooli:    remoteArtifactPath(remoteDir, filepath.Base(p.Artifacts.Vrooli), p.Artifacts.Target.OS),
-		BridgeCLI: remoteArtifactPath(remoteDir, filepath.Base(p.Artifacts.BridgeCLI), p.Artifacts.Target.OS),
-		Agent:     remoteArtifactPath(remoteDir, filepath.Base(p.Artifacts.Agent), p.Artifacts.Target.OS),
+		Vrooli:               remoteArtifactPath(remoteDir, filepath.Base(p.Artifacts.Vrooli), p.Artifacts.Target.OS),
+		BridgeCLI:            remoteArtifactPath(remoteDir, filepath.Base(p.Artifacts.BridgeCLI), p.Artifacts.Target.OS),
+		Agent:                remoteArtifactPath(remoteDir, filepath.Base(p.Artifacts.Agent), p.Artifacts.Target.OS),
+		Watchdog:             remoteArtifactPath(remoteDir, filepath.Base(p.Artifacts.Watchdog), p.Artifacts.Target.OS),
+		AutohealLoop:         remoteArtifactPath(remoteDir, filepath.Base(p.Artifacts.AutohealLoop), p.Artifacts.Target.OS),
+		AutohealLoopManifest: remoteArtifactPath(remoteDir, filepath.Base(p.Artifacts.AutohealLoopManifest), p.Artifacts.Target.OS),
 	}
 	finalise := "chmod 700 " + shellQuote(remote.Vrooli) + " " + shellQuote(remote.BridgeCLI) + " " + shellQuote(remote.Agent) +
-		"; touch " + shellQuote(remote.Vrooli+".fp") + " " + shellQuote(remote.BridgeCLI+".fp") + " " + shellQuote(remote.Agent+".fp")
+		" " + shellQuote(remote.Watchdog) + " " + shellQuote(remote.AutohealLoop) +
+		"; touch " + shellQuote(remote.Vrooli+nodebundle.SidecarSuffix) + " " + shellQuote(remote.BridgeCLI+nodebundle.SidecarSuffix) + " " + shellQuote(remote.Agent+nodebundle.SidecarSuffix)
 	if p.Artifacts.Target.OS == "windows" {
 		finalise = windowsArtifactFinaliseCommand(remote)
 	}
@@ -582,7 +642,7 @@ func windowsTarExtractCommand(dir string) string {
 }
 
 func windowsArtifactFinaliseCommand(remote RemoteArtifacts) string {
-	paths := []string{remote.Vrooli, remote.BridgeCLI, remote.Agent}
+	paths := []string{remote.Vrooli, remote.BridgeCLI, remote.Agent, remote.Watchdog, remote.AutohealLoop, remote.AutohealLoopManifest}
 	for i := range paths {
 		paths[i] = "'" + windowsPowerShellLiteral(paths[i]) + "'"
 	}
@@ -757,16 +817,16 @@ func (d *sshDriver) RunBootstrap(ctx context.Context, p RunParams, onMarker func
 // secret, if any, rides stdin and is zeroed on return.
 func (d *sshDriver) RunNodeCLI(ctx context.Context, conn Conn, platform NodePlatform, args []string, stdin []byte) (NodeCommandResult, error) {
 	defer zeroBytes(stdin)
-	if strings.EqualFold(platform.OS, "windows") {
-		return NodeCommandResult{}, fmt.Errorf("running the node CLI over SSH is not supported on Windows nodes")
-	}
 	remote := `"$HOME/.vrooli/bin/vrooli" ` + quoteArgs(args)
+	if strings.EqualFold(platform.OS, "windows") {
+		remote = windowsNodeCLICommand(args)
+	}
 	options := ssh.DefaultRunOptions()
 	options.ControlMaster = false
 	options.CommandTimeout = 3 * time.Minute
 	options.MaxOutputBytes = 256 * 1024
 	var stdout strings.Builder
-	res, err := d.svc.RunStreaming(ctx, d.config(conn), remote, ssh.StreamOptions{
+	res, err := d.runStreaming(ctx, d.config(conn), remote, ssh.StreamOptions{
 		Run:   options,
 		Stdin: stdin,
 		OnStdoutLine: func(line string) {
@@ -775,6 +835,23 @@ func (d *sshDriver) RunNodeCLI(ctx context.Context, conn Conn, platform NodePlat
 		},
 	})
 	return NodeCommandResult{ExitCode: res.ExitCode, Stdout: stdout.String(), Stderr: res.Stderr}, err
+}
+
+// windowsNodeCLICommand invokes the installed CLI at its fixed user path
+// through native PowerShell, mirroring the POSIX path-qualified invocation.
+// Every argument is a PowerShell single-quoted literal; the secret, when one
+// is needed, rides stdin and is never placed in the command string.
+func windowsNodeCLICommand(args []string) string {
+	quoted := make([]string, len(args))
+	for i, arg := range args {
+		quoted[i] = "'" + windowsPowerShellLiteral(arg) + "'"
+	}
+	invoke := "& $vrooli"
+	if len(quoted) > 0 {
+		invoke += " " + strings.Join(quoted, " ")
+	}
+	script := "$ErrorActionPreference='Stop'; $vrooli=Join-Path $env:USERPROFILE '.vrooli\\bin\\vrooli.exe'; " + invoke + "; exit $LASTEXITCODE"
+	return `powershell.exe -NoProfile -NonInteractive -Command "` + script + `"`
 }
 
 // diagnosticsTailMaxBytes bounds the node-side diagnostic tail carried on a

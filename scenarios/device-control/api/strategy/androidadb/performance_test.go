@@ -1,7 +1,7 @@
 package androidadb
 
 import (
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 	"testing"
 )
 

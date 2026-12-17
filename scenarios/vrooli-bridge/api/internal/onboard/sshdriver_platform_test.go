@@ -1,10 +1,13 @@
 package onboard
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"vrooli-bridge/internal/onboard/ssh"
 )
 
 func TestPlatformProbeCommandSupportsWindowsOpenSSH(t *testing.T) {
@@ -51,4 +54,41 @@ func TestWindowsArtifactPathsAndValidationUseAbsolutePaths(t *testing.T) {
 		Agent:     remoteArtifactPath(dir, "agent.exe", "windows"),
 	})
 	require.Contains(t, command, "Test-Path")
+}
+
+func TestWindowsNodeCLICommandUsesPowerShellAndQuotesArguments(t *testing.T) {
+	command := windowsNodeCLICommand([]string{"credentials", "store", "status", "--format", "json"})
+	require.Contains(t, command, "powershell.exe -NoProfile -NonInteractive")
+	require.Contains(t, command, "Join-Path $env:USERPROFILE '.vrooli\\bin\\vrooli.exe'")
+	require.Contains(t, command, "'credentials' 'store' 'status' '--format' 'json'")
+	require.Contains(t, command, "exit $LASTEXITCODE")
+
+	quoted := windowsNodeCLICommand([]string{"arg'with'quotes"})
+	require.Contains(t, quoted, "'arg''with''quotes'")
+}
+
+func TestRunNodeCLIWindowsUsesPowerShellAndCarriesSecretsOnStdin(t *testing.T) {
+	var gotCommand string
+	var gotStdin []byte
+	driver := &sshDriver{stream: func(_ context.Context, _ ssh.ConnectionConfig, command string, opts ssh.StreamOptions) (ssh.Result, error) {
+		gotCommand = command
+		gotStdin = append([]byte(nil), opts.Stdin...)
+		opts.OnStdoutLine(`{"initialized":true}`)
+		return ssh.Result{ExitCode: 3, Stderr: "fixture stderr"}, nil
+	}}
+	stdin := []byte("passphrase-through-stdin\n")
+	result, err := driver.RunNodeCLI(context.Background(), Conn{Host: "win-node", Port: 22, User: "owner"},
+		NodePlatform{OS: "windows", Arch: "amd64"},
+		[]string{"credentials", "store", "status", "--format", "json"}, stdin)
+	require.NoError(t, err)
+	require.Equal(t, 3, result.ExitCode)
+	require.Equal(t, `{"initialized":true}`+"\n", result.Stdout)
+	require.Equal(t, "fixture stderr", result.Stderr)
+	require.Contains(t, gotCommand, "powershell.exe -NoProfile -NonInteractive")
+	require.Contains(t, gotCommand, "'credentials' 'store' 'status' '--format' 'json'")
+	require.NotContains(t, gotCommand, "passphrase-through-stdin")
+	require.Equal(t, "passphrase-through-stdin\n", string(gotStdin))
+	for _, b := range stdin {
+		require.Zero(t, b, "the caller's stdin slice is zeroed after the command")
+	}
 }

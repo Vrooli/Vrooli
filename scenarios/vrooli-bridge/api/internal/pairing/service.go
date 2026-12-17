@@ -115,8 +115,11 @@ func (s *Service) issueCode(ctx context.Context, name string, scopes []string, t
 // Redeem burns a valid code and enrols the redeeming node: it registers the
 // durable node record (carrying the code's name/scopes merged with the node's
 // self-reported facts), stores the node's Ed25519 public key, and marks the
-// code used. Returns the new node id. An expired/unknown/already-used code is
-// rejected before any node is created.
+// code used. Every enrollment goes through one durable EnrollmentSaga keyed by
+// a deterministic correlation, so concurrent redeems cannot create duplicate
+// nodes/credentials and a partial failure is reconciled without burning a
+// second identity. An expired/unknown/already-used code is rejected before any
+// node is created.
 func (s *Service) Redeem(ctx context.Context, code, nodePublicKeyB64 string, facts NodeFacts) (nodeID string, err error) {
 	if strings.TrimSpace(code) == "" {
 		return "", ErrInvalid{Field: "code", Reason: "is required"}
@@ -139,11 +142,9 @@ func (s *Service) Redeem(ctx context.Context, code, nodePublicKeyB64 string, fac
 	}
 	if stored.Redeemed() {
 		if stored.CorrelationID != "" {
-			if repo, ok := s.repo.(EnrollmentRepository); ok {
-				saga, sagaErr := repo.GetEnrollmentSaga(ctx, stored.CorrelationID)
-				if sagaErr == nil && saga.State == "completed" {
-					return saga.NodeID, nil
-				}
+			saga, sagaErr := s.repo.GetEnrollmentSaga(ctx, stored.CorrelationID)
+			if sagaErr == nil && saga.State == "completed" {
+				return saga.NodeID, nil
 			}
 		}
 		return "", ErrCodeUsed
@@ -151,54 +152,53 @@ func (s *Service) Redeem(ctx context.Context, code, nodePublicKeyB64 string, fac
 	if s.clock.Now().UTC().After(stored.ExpiresAt) {
 		return "", ErrCodeExpired
 	}
-	if stored.CorrelationID != "" {
-		return s.redeemCorrelated(ctx, stored, nodePublicKeyB64, facts)
-	}
-	if nodeID, ok, err := s.existingNodeByPublicKey(ctx, nodePublicKeyB64); err != nil {
-		return "", err
-	} else if ok {
-		if err := s.repo.BurnCode(ctx, stored.ID, nodeID); err != nil {
+	// Uncorrelated codes keep the pre-saga fast path for an already-active
+	// node credential: no Registry or credential write is needed, only the
+	// atomic single-use burn. Correlated codes must run the saga so owner
+	// scopes can be reconciled onto the existing node.
+	if stored.CorrelationID == "" {
+		if nodeID, ok, err := s.existingNodeByPublicKey(ctx, nodePublicKeyB64); err != nil {
 			return "", err
+		} else if ok {
+			if err := s.repo.BurnCode(ctx, stored.ID, nodeID); err != nil {
+				return "", err
+			}
+			return nodeID, nil
 		}
-		return nodeID, nil
 	}
-
-	// The owner-assigned name/scopes from the code win; os/arch/endpoint/caps are
-	// the node's self-report.
 	regFacts := facts
 	if stored.Name != "" {
 		regFacts.Name = stored.Name
 	}
 	regFacts.Scopes = normalizeScopes(stored.Scopes)
-
-	nodeID, err = s.registrar.RegisterNode(ctx, regFacts)
-	if err != nil {
-		return "", fmt.Errorf("register node: %w", err)
-	}
-	if err := s.repo.StoreCredential(ctx, Credential{NodeID: nodeID, PublicKey: nodePublicKeyB64, CreatedAt: s.clock.Now().UTC()}); err != nil {
-		return "", fmt.Errorf("store credential: %w", err)
-	}
-	// Atomic single-use gate: a concurrent second redeem loses here.
-	if err := s.repo.BurnCode(ctx, stored.ID, nodeID); err != nil {
-		return "", err // ErrCodeUsed
-	}
-	return nodeID, nil
+	return s.enrollCodeThroughSaga(ctx, stored, nodePublicKeyB64, regFacts)
 }
 
-func (s *Service) redeemCorrelated(ctx context.Context, code PairingCode, publicKey string, facts NodeFacts) (string, error) {
-	repo, ok := s.repo.(EnrollmentRepository)
-	if !ok {
-		return "", fmt.Errorf("correlated pairing requires enrollment-capable repository")
+// codeEnrollmentCorrelation is the durable correlation recorded on the
+// Registry node for one pairing code. Owner/onboarding-issued codes carry an
+// explicit correlation; directly-issued codes derive one from the immutable
+// code id so retries and concurrent redeems converge on one saga.
+func codeEnrollmentCorrelation(code PairingCode) string {
+	if correlation := strings.TrimSpace(code.CorrelationID); correlation != "" {
+		return correlation
 	}
-	registrar, ok := s.registrar.(CorrelatedNodeRegistrar)
-	if !ok {
-		return "", fmt.Errorf("correlated pairing requires correlation-capable node registrar")
-	}
-	// Correlated enrollment is owner-directed. Carry the scopes from the
-	// single-use pairing code into the durable saga instead of trusting the
-	// agent's self-report, which may be stale or intentionally presence-only.
-	facts.Scopes = normalizeScopes(code.Scopes)
-	saga, err := repo.PrepareEnrollmentSaga(ctx, EnrollmentSaga{CorrelationID: code.CorrelationID, CodeID: code.ID, PublicKey: publicKey, Facts: facts})
+	return "pairing-code:" + strings.TrimSpace(code.ID)
+}
+
+// requestEnrollmentCorrelation is the durable correlation for one
+// request/approve enrollment. It is derived from the immutable request id.
+func requestEnrollmentCorrelation(requestID string) string {
+	return "pairing-request:" + strings.TrimSpace(requestID)
+}
+
+func (s *Service) enrollCodeThroughSaga(ctx context.Context, code PairingCode, publicKey string, facts NodeFacts) (string, error) {
+	correlation := codeEnrollmentCorrelation(code)
+	saga, err := s.repo.PrepareEnrollmentSaga(ctx, EnrollmentSaga{
+		CorrelationID: correlation,
+		CodeID:        code.ID,
+		PublicKey:     publicKey,
+		Facts:         facts,
+	})
 	if err != nil {
 		return "", err
 	}
@@ -208,37 +208,65 @@ func (s *Service) redeemCorrelated(ctx context.Context, code PairingCode, public
 	if saga.State == "completed" {
 		return saga.NodeID, nil
 	}
-	if nodeID, ok, err := s.existingNodeByPublicKey(ctx, publicKey); err != nil {
+	saga, err = s.claimEnrollment(ctx, saga)
+	if err != nil {
 		return "", err
-	} else if ok && saga.State == "prepared" {
-		// Reconciliation is still a normal correlated saga: claim and finalize
-		// the newly issued code, but bind it to the existing credential instead
-		// of creating a duplicate registry node.
-		if err := repo.ClaimCode(ctx, code.ID); err != nil && err != ErrCodeUsed {
-			return "", err
-		}
-		saga.NodeID, saga.State = nodeID, "claimed"
-		if err := repo.UpdateEnrollmentSaga(ctx, saga); err != nil {
-			return "", err
-		}
-		if err := s.reconcileNodeScopes(ctx, registrar, nodeID, code.Scopes); err != nil {
-			return "", err
-		}
-		return s.continueEnrollment(ctx, repo, registrar, saga)
 	}
-	if saga.State == "prepared" {
-		if err := repo.ClaimCode(ctx, code.ID); err != nil && err != ErrCodeUsed {
-			return "", err
-		}
-		saga.State = "claimed"
-		if err := repo.UpdateEnrollmentSaga(ctx, saga); err != nil {
-			return "", err
-		}
-	}
-	return s.continueEnrollment(ctx, repo, registrar, saga)
+	return s.continueEnrollment(ctx, saga)
 }
 
-func (s *Service) reconcileNodeScopes(ctx context.Context, registrar CorrelatedNodeRegistrar, nodeID string, scopes []string) error {
+// claimEnrollment atomically reserves the owner-issued authority (code or
+// request) before any node/credential is created. A retry after a crash or a
+// concurrent caller finds the same saga and resumes instead of creating a
+// second node. A request that lost a concurrent rejection decision is marked
+// cancelled and never registers a node.
+func (s *Service) claimEnrollment(ctx context.Context, saga EnrollmentSaga) (EnrollmentSaga, error) {
+	if saga.State != "prepared" {
+		return saga, nil
+	}
+	switch {
+	case saga.CodeID != "":
+		if err := s.repo.ClaimCode(ctx, saga.CodeID); err != nil {
+			if errors.Is(err, ErrCodeUsed) {
+				// The same code's saga already claimed it (or a concurrent
+				// caller won the claim). Resume convergence; a different key
+				// was rejected by the saga identity check above.
+				return saga, nil
+			}
+			return saga, err
+		}
+	case saga.RequestID != "":
+		if err := s.repo.ClaimRequest(ctx, saga.RequestID); err != nil {
+			if !errors.Is(err, ErrRequestDecided) {
+				return saga, err
+			}
+			req, getErr := s.repo.GetRequest(ctx, saga.RequestID)
+			if getErr != nil {
+				return saga, getErr
+			}
+			if req.Status == RequestPending {
+				// Another concurrent caller already claimed the request; resume
+				// the same saga so both converge on one node.
+				return saga, nil
+			}
+			// The request was decided before this approval could claim it
+			// (for example a concurrent rejection won). Never create a node.
+			saga.State = "cancelled"
+			saga.LastError = "request was decided before enrollment claimed it"
+			_ = s.repo.UpdateEnrollmentSaga(ctx, saga)
+			return saga, ErrRequestDecided
+		}
+	default:
+		return saga, fmt.Errorf("enrollment saga has neither a code nor a request")
+	}
+	saga.State = "claimed"
+	if err := s.repo.UpdateEnrollmentSaga(ctx, saga); err != nil {
+		return saga, err
+	}
+	return saga, nil
+}
+
+func (s *Service) reconcileNodeScopes(ctx context.Context, nodeID string, scopes []string) error {
 	// An onboarding reconnect can be issued while the control plane is in the
 	// shared/presence-only posture, whose pairing code intentionally carries no
 	// grants. Empty scopes must not turn that posture into an implicit revocation
@@ -247,14 +275,7 @@ func (s *Service) reconcileNodeScopes(ctx context.Context, registrar CorrelatedN
 	if len(scopes) == 0 {
 		return nil
 	}
-	updater, ok := registrar.(CorrelatedNodeScopeUpdater)
-	if !ok {
-		// Older test and embedded registrars may not expose the optional update
-		// seam. They can still complete enrollment; production wiring implements
-		// the seam through the registry service.
-		return nil
-	}
-	if err := updater.UpdateNodeScopes(ctx, nodeID, normalizeScopes(scopes)); err != nil {
+	if err := s.registrar.UpdateNodeScopes(ctx, nodeID, normalizeScopes(scopes)); err != nil {
 		return fmt.Errorf("reconcile node scopes: %w", err)
 	}
 	return nil
@@ -274,84 +295,131 @@ func (s *Service) existingNodeByPublicKey(ctx context.Context, publicKey string)
 	return nodeID, found, nil
 }
 
-func (s *Service) continueEnrollment(ctx context.Context, repo EnrollmentRepository, registrar CorrelatedNodeRegistrar, saga EnrollmentSaga) (string, error) {
+func (s *Service) continueEnrollment(ctx context.Context, saga EnrollmentSaga) (string, error) {
 	if saga.State == "completed" {
 		return saga.NodeID, nil
 	}
+	if saga.State == "cancelled" {
+		if saga.LastError != "" {
+			return "", errors.New(saga.LastError)
+		}
+		return "", ErrRequestDecided
+	}
 	nodeID := saga.NodeID
 	if nodeID == "" {
-		known, err := registrar.FindNodeByPairingCorrelation(ctx, saga.CorrelationID)
-		if err == nil {
+		if known, err := s.registrar.FindNodeByPairingCorrelation(ctx, saga.CorrelationID); err == nil && strings.TrimSpace(known) != "" {
 			nodeID = known
-		} else {
-			nodeID, err = registrar.RegisterNodeWithCorrelation(ctx, saga.Facts, saga.CorrelationID)
-			if err != nil {
+		}
+	}
+	// A correlated onboarding reconnect for an intact node key reuses the
+	// existing Registry identity instead of minting a duplicate node.
+	if nodeID == "" && saga.CodeID != "" {
+		if existing, ok, err := s.existingNodeByPublicKey(ctx, saga.PublicKey); err != nil {
+			return "", err
+		} else if ok {
+			nodeID = existing
+			// The newly issued code's scopes are authoritative. Empty scopes
+			// preserve an existing explicit grant instead of revoking it.
+			if err := s.reconcileNodeScopes(ctx, nodeID, saga.Facts.Scopes); err != nil {
+				return "", err
+			}
+		}
+	}
+	if nodeID == "" {
+		var err error
+		nodeID, err = s.registrar.RegisterNodeWithCorrelation(ctx, saga.Facts, saga.CorrelationID)
+		if err != nil {
+			// A concurrent enrollment may have won the Registry unique-index
+			// race between Find and Register. The correlation is the identity;
+			// converge on the winner instead of failing or creating a second.
+			if known, findErr := s.registrar.FindNodeByPairingCorrelation(ctx, saga.CorrelationID); findErr == nil && strings.TrimSpace(known) != "" {
+				nodeID = known
+			} else {
 				saga.LastError = err.Error()
-				_ = repo.UpdateEnrollmentSaga(ctx, saga)
+				_ = s.repo.UpdateEnrollmentSaga(ctx, saga)
 				return "", fmt.Errorf("register correlated node: %w", err)
 			}
 		}
+	}
+	if saga.NodeID != nodeID || saga.State == "" || saga.State == "prepared" {
 		saga.NodeID, saga.State, saga.LastError = nodeID, "node_registered", ""
-		if err := repo.UpdateEnrollmentSaga(ctx, saga); err != nil {
+		if err := s.repo.UpdateEnrollmentSaga(ctx, saga); err != nil {
 			return "", err
 		}
 	}
 	if err := s.repo.StoreCredential(ctx, Credential{NodeID: nodeID, PublicKey: saga.PublicKey, CreatedAt: s.clock.Now().UTC()}); err != nil {
 		saga.LastError = err.Error()
-		_ = repo.UpdateEnrollmentSaga(ctx, saga)
+		_ = s.repo.UpdateEnrollmentSaga(ctx, saga)
 		return "", fmt.Errorf("store credential: %w", err)
 	}
-	if err := repo.FinalizeClaimedCode(ctx, saga.CodeID, nodeID); err != nil && err != ErrCodeUsed {
+	if err := s.finalizeSagaSource(ctx, saga, nodeID); err != nil {
+		saga.LastError = err.Error()
+		_ = s.repo.UpdateEnrollmentSaga(ctx, saga)
 		return "", err
 	}
 	saga.State, saga.NodeID, saga.LastError, saga.CompletedAt = "completed", nodeID, "", s.clock.Now().UTC()
-	if err := repo.UpdateEnrollmentSaga(ctx, saga); err != nil {
+	if err := s.repo.UpdateEnrollmentSaga(ctx, saga); err != nil {
 		return "", err
 	}
 	return nodeID, nil
+}
+
+// finalizeSagaSource performs the terminal owner-issued write for the saga's
+// source: burn the claimed pairing code or decide the claimed request. It is
+// intentionally idempotent so concurrent callers and restart reconciliation
+// settle on the same node.
+func (s *Service) finalizeSagaSource(ctx context.Context, saga EnrollmentSaga, nodeID string) error {
+	switch {
+	case saga.CodeID != "":
+		if err := s.repo.FinalizeClaimedCode(ctx, saga.CodeID, nodeID); err != nil && !errors.Is(err, ErrCodeUsed) {
+			return err
+		}
+		return nil
+	case saga.RequestID != "":
+		if err := s.repo.FinalizeClaimedRequest(ctx, saga.RequestID, nodeID); err != nil {
+			if errors.Is(err, ErrRequestDecided) {
+				req, getErr := s.repo.GetRequest(ctx, saga.RequestID)
+				if getErr == nil && req.Status == RequestApproved && req.NodeID == nodeID {
+					return nil
+				}
+			}
+			return err
+		}
+		return nil
+	default:
+		return fmt.Errorf("enrollment saga has neither a code nor a request")
+	}
 }
 
 // ReconcileEnrollments resumes every incomplete correlated pairing saga after a
 // restart. Registry correlation makes the operation idempotent even if the
 // prior process died after creating the Node and before recording its ID.
 func (s *Service) ReconcileEnrollments(ctx context.Context) (int, error) {
-	repo, ok := s.repo.(EnrollmentRepository)
-	if !ok {
-		return 0, nil
-	}
-	registrar, ok := s.registrar.(CorrelatedNodeRegistrar)
-	if !ok {
-		return 0, nil
-	}
-	sagas, err := repo.ListIncompleteEnrollmentSagas(ctx)
+	sagas, err := s.repo.ListIncompleteEnrollmentSagas(ctx)
 	if err != nil {
 		return 0, err
 	}
+	resumed := 0
 	for _, saga := range sagas {
-		if saga.State == "prepared" {
-			if err := repo.ClaimCode(ctx, saga.CodeID); err != nil && err != ErrCodeUsed {
-				return 0, err
+		next, claimErr := s.claimEnrollment(ctx, saga)
+		if claimErr != nil {
+			if errors.Is(claimErr, ErrRequestDecided) || errors.Is(claimErr, ErrCodeUsed) {
+				continue
 			}
-			saga.State = "claimed"
-			if err := repo.UpdateEnrollmentSaga(ctx, saga); err != nil {
-				return 0, err
-			}
+			return resumed, claimErr
 		}
-		if _, err := s.continueEnrollment(ctx, repo, registrar, saga); err != nil {
-			return 0, err
+		if _, err := s.continueEnrollment(ctx, next); err != nil {
+			return resumed, err
 		}
+		resumed++
 	}
-	return len(sagas), nil
+	return resumed, nil
 }
 
 // ResolveEnrollment returns the Node associated with a correlated redemption.
 // It is a typed control-plane result, not bootstrap output parsing.
 func (s *Service) ResolveEnrollment(ctx context.Context, correlationID string) (string, bool, error) {
-	repo, ok := s.repo.(EnrollmentRepository)
-	if !ok {
-		return "", false, nil
-	}
-	saga, err := repo.GetEnrollmentSaga(ctx, strings.TrimSpace(correlationID))
+	saga, err := s.repo.GetEnrollmentSaga(ctx, strings.TrimSpace(correlationID))
 	if err == ErrCodeNotFound {
 		return "", false, nil
 	}
@@ -433,29 +501,43 @@ func (s *Service) approve(ctx context.Context, requestID string, approve bool, s
 	}
 
 	if !approve {
-		if err := s.repo.DecideRequest(ctx, req.ID, decision, ""); err != nil {
+		if err := s.repo.DecideRequest(ctx, req.ID, RequestRejected, ""); err != nil {
 			return "", "", err
 		}
 		return RequestRejected, "", nil
 	}
 
-	nodeID, err = s.registrar.RegisterNode(ctx, NodeFacts{
-		Name:         req.Name,
-		OS:           req.OS,
-		Arch:         req.Arch,
-		MachineArch:  req.MachineArch,
-		BinaryArch:   req.BinaryArch,
-		Endpoint:     req.Endpoint,
-		Capabilities: req.Capabilities,
-		Scopes:       normalizeScopes(scopes),
+	correlation := requestEnrollmentCorrelation(req.ID)
+	saga, err := s.repo.PrepareEnrollmentSaga(ctx, EnrollmentSaga{
+		CorrelationID: correlation,
+		RequestID:     req.ID,
+		PublicKey:     req.PublicKey,
+		Facts: NodeFacts{
+			Name:         req.Name,
+			OS:           req.OS,
+			Arch:         req.Arch,
+			MachineArch:  req.MachineArch,
+			BinaryArch:   req.BinaryArch,
+			Endpoint:     req.Endpoint,
+			Capabilities: req.Capabilities,
+			Scopes:       normalizeScopes(scopes),
+		},
 	})
 	if err != nil {
-		return "", "", fmt.Errorf("register node: %w", err)
+		return "", "", err
 	}
-	if err := s.repo.StoreCredential(ctx, Credential{NodeID: nodeID, PublicKey: req.PublicKey, CreatedAt: s.clock.Now().UTC()}); err != nil {
-		return "", "", fmt.Errorf("store credential: %w", err)
+	if saga.RequestID != req.ID || saga.PublicKey != req.PublicKey {
+		return "", "", ErrInvalid{Field: "request_id", Reason: "does not match the original request"}
 	}
-	if err := s.repo.DecideRequest(ctx, req.ID, decision, nodeID); err != nil {
+	if saga.State == "completed" {
+		return RequestApproved, saga.NodeID, nil
+	}
+	saga, err = s.claimEnrollment(ctx, saga)
+	if err != nil {
+		return "", "", err
+	}
+	nodeID, err = s.continueEnrollment(ctx, saga)
+	if err != nil {
 		return "", "", err
 	}
 	return RequestApproved, nodeID, nil
@@ -485,21 +567,14 @@ func (s *Service) RevokeCredential(ctx context.Context, nodeID string) error {
 	if err := s.repo.RevokeCredential(ctx, nodeID); err != nil {
 		return err
 	}
-	if keys, ok := s.repo.(EncryptionKeyRepository); ok {
-		return keys.RevokeEncryptionKey(ctx, nodeID)
-	}
-	return nil
+	return s.repo.RevokeEncryptionKey(ctx, nodeID)
 }
 
 // SealingPublicKey returns the node-bound X25519 public key used to seal
 // operator authorization envelopes. It is derived from the already-pinned
 // Ed25519 identity; no additional private key is stored or transported.
 func (s *Service) SealingPublicKey(ctx context.Context, nodeID string) ([]byte, error) {
-	keys, ok := s.repo.(EncryptionKeyRepository)
-	if !ok {
-		return nil, fmt.Errorf("node %q has no encryption-key repository", nodeID)
-	}
-	public, found, err := keys.ActiveEncryptionPublicKey(ctx, nodeID)
+	public, found, err := s.repo.ActiveEncryptionPublicKey(ctx, nodeID)
 	if err != nil {
 		return nil, err
 	}
@@ -520,15 +595,11 @@ func (s *Service) RegisterEncryptionKey(ctx context.Context, nodeID, signingPubl
 	if !ok || base64.StdEncoding.EncodeToString(active) != strings.TrimSpace(signingPublicKey) {
 		return ErrInvalid{Field: "node_auth", Reason: "active Ed25519 credential required"}
 	}
-	keys, ok := s.repo.(EncryptionKeyRepository)
-	if !ok {
-		return fmt.Errorf("encryption-key repository is not configured")
-	}
 	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encryptionPublicKey))
 	if err != nil || len(raw) != 32 {
 		return ErrInvalid{Field: "encryption_public_key", Reason: "must be 32-byte X25519 base64"}
 	}
-	return keys.StoreEncryptionPublicKey(ctx, EncryptionKey{NodeID: nodeID, PublicKey: base64.StdEncoding.EncodeToString(raw), Algorithm: "x25519"})
+	return s.repo.StoreEncryptionPublicKey(ctx, EncryptionKey{NodeID: nodeID, PublicKey: base64.StdEncoding.EncodeToString(raw), Algorithm: "x25519"})
 }
 
 func (s *Service) RegisterEncryptionKeyAuthenticated(ctx context.Context, nodeID, encryptionPublicKey string) error {

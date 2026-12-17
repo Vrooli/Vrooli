@@ -2,7 +2,7 @@
 
 package main
 
-import "device-control/internal/desktopwebrtc"
+import "github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopwebrtc"
 
 type waylandCompanion interface {
 	desktopwebrtc.Provider

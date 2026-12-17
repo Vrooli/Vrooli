@@ -56,26 +56,33 @@ func TestPackagedLaunchPhasesRequireAvailableMarks(t *testing.T) {
 			{Name: "backend_ready", ElapsedNs: 700_000_000, Availability: LaunchAvailability{State: "available", Reason: "measured"}},
 		},
 	}
+	// Legacy samples distinguish window visibility, contentful paint and
+	// renderer interactivity but do not establish splash or app readiness.
+	phases := PackagedLaunchPhases(sample)
+	if phases[0].Available || phases[1].Available || phases[3].Available {
+		t.Fatalf("unrelated marks were accepted in place of required events: %+v", phases)
+	}
+
+	sample.Marks = append(sample.Marks,
+		PackagedLaunchMark{Name: "splash_first_paint", ElapsedNs: 350_000_000, Availability: LaunchAvailability{State: "available", Reason: "renderer observation"}},
+		PackagedLaunchMark{Name: "ui_server_ready", ElapsedNs: 710_000_000, Availability: LaunchAvailability{State: "available", Reason: "measured"}},
+		PackagedLaunchMark{Name: "app_ready", ElapsedNs: 820_000_000, Availability: LaunchAvailability{State: "available", Reason: "measured"}},
+	)
 	if err := sample.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	phases := PackagedLaunchPhases(sample)
-	if !phases[0].Available || phases[0].DurationMs != 300 {
-		t.Fatalf("first window phase = %+v", phases[0])
-	}
-	if !phases[1].Available || phases[1].DurationMs != 500 {
-		t.Fatalf("interactive phase = %+v", phases[1])
-	}
-	if !phases[2].Available || phases[2].DurationMs != 200 {
-		t.Fatalf("runtime phase = %+v", phases[2])
-	}
-	if !phases[3].Available || phases[3].DurationMs != 200 {
-		t.Fatalf("backend phase = %+v", phases[3])
+	phases = PackagedLaunchPhases(sample)
+	for index, want := range []int64{350, 470, 200, 110} {
+		if !phases[index].Available || phases[index].DurationMs != want {
+			t.Errorf("expected %dms for %+v", want, phases[index])
+		}
 	}
 
-	sample.Marks[3].Availability = LaunchAvailability{State: "unavailable", Reason: "renderer closed early"}
-	if phases = PackagedLaunchPhases(sample); phases[1].Available || phases[1].Reason != "renderer closed early" {
-		t.Fatalf("unavailable interactive mark was presented as measured: %+v", phases[1])
+	sample.Marks[7].Availability = LaunchAvailability{State: "unavailable", Reason: "splash disabled"}
+	sample.Marks[8].ElapsedNs = 830_000_000
+	phases = PackagedLaunchPhases(sample)
+	if phases[0].Available || phases[1].Available || phases[1].Reason != "splash_first_paint: splash disabled" || phases[3].Available {
+		t.Fatalf("missing or reversed events were reported as durations: %+v", phases)
 	}
 }
 
@@ -87,7 +94,7 @@ func TestLaunchPhaseDurationsReadPackagedLaunchJSON(t *testing.T) {
 		CapturedAt:    time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC),
 		Marks: []PackagedLaunchMark{
 			{Name: "process_spawn", Availability: LaunchAvailability{State: "available", Reason: "measured"}},
-			{Name: "first_window", ElapsedNs: 20_000_000, Availability: LaunchAvailability{State: "available", Reason: "measured"}},
+			{Name: "splash_first_paint", ElapsedNs: 20_000_000, Availability: LaunchAvailability{State: "available", Reason: "measured"}},
 		},
 	}
 	data, err := json.Marshal(sample)

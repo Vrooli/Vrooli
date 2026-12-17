@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"time"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"github.com/google/uuid"
 )
@@ -35,6 +35,27 @@ type AndroidEmulatorBoot struct {
 
 // AndroidEmulators uses the Android SDK resource's lifecycle contract.
 type AndroidEmulators struct{}
+
+// GuestUnavailable inspects prerequisites without starting ADB or listing
+// any configured Android profiles. Only known reason codes leave the API.
+func (AndroidEmulators) GuestUnavailable(ctx context.Context) string {
+	ctx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+	var response struct {
+		Available bool   `json:"available"`
+		Reason    string `json:"reason"`
+	}
+	if androidSDKCommand(ctx, "", &response, "avd-session", "--check", "--json") == nil {
+		if response.Available && response.Reason == "" {
+			return ""
+		}
+		switch response.Reason {
+		case "android_image_unavailable", "android_kvm_unavailable":
+			return response.Reason
+		}
+	}
+	return "android_sdk_unavailable"
+}
 
 func (AndroidEmulators) List(ctx context.Context) ([]AndroidEmulatorProfile, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -112,9 +133,8 @@ func (s *Service) StartAndroidEmulator(ctx context.Context, owner, profile strin
 		if err != nil {
 			outcome = "failed"
 		}
-		auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
-		defer cancel()
-		s.persistDirectAudit(auditCtx, Audit{
+
+		s.journal.Append(ctx, Audit{
 			ID: uuid.NewString(), Actor: deviceTargetActorPrefix + owner, DeviceID: target.ID,
 			Verb: "device-target-start-emulator", Outcome: outcome, CreatedAt: time.Now().UTC(),
 			Interactive: true, RedactionVerified: true, Details: map[string]string{"profile": profile},
@@ -135,7 +155,8 @@ func (s *Service) readyAndroidEmulator(ctx context.Context, owner string, boot A
 	tick := time.NewTicker(500 * time.Millisecond)
 	defer tick.Stop()
 	for {
-		for _, device := range s.Devices(ctx) {
+		inventory, _ := s.refreshInventory(ctx, inventoryScan{scope: "android", adbEndpoint: boot.Serial})
+		for _, device := range inventory {
 			if device.Kind != "emulator" || device.Endpoint != boot.Serial || device.Model != boot.Profile {
 				continue
 			}
@@ -176,9 +197,8 @@ func (s *Service) prepareAndroidEmulator(ctx context.Context, id, owner string) 
 		return err
 	}
 	defer func() {
-		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), deviceTargetIOTimeout)
-		defer cancel()
-		if _, releaseErr := s.ReleaseContext(cleanup, lease.ID); releaseErr != nil {
+
+		if _, releaseErr := s.ReleaseContext(ctx, lease.ID); releaseErr != nil {
 			err = ErrDeviceTargetUnavailable
 		}
 	}()

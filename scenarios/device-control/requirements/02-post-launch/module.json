@@ -1,6 +1,6 @@
 {
   "_metadata": {
-    "description": "Requirement stubs scaffolded from the P1 operational targets.",
+    "description": "Platform support, goal-directed actions and operator controls.",
     "last_validated_at": "2026-09-06T12:34:34-04:00",
     "module": "P1-targets",
     "priority": "P1",
@@ -103,26 +103,47 @@
     },
     {
       "id": "DVC-P1-007",
-      "title": "Browser-automation-studio delegation step",
-      "status": "planned",
+      "title": "Embedded web content",
+      "status": "complete",
       "prd_ref": "OT-P1-007",
       "criticality": "P1",
-      "description": "A flow step attaches to an application WebView and hands control to a named BAS flow, so native shell automation and web content automation compose on a single timeline with one evidence record.",
+      "description": "Require both the approved application target and a valid Android lease. Correlate WebView outcomes with native steps in the same run.",
       "validation": [
         {
-          "type": "manual",
-          "status": "planned",
-          "notes": "integration phase — planned test `api/flows/basdelegation_test.go::TestWebViewDelegationSharesOneTimeline`. A delegation step attaches to a WebView, runs a named BAS flow, and merges its result into the same chaptered evidence timeline."
+          "type": "test",
+          "ref": "api/browser/automation/engine/android_webview_engine_test.go::TestAndroidWebViewEngineRequiresTargetAndLease",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/browser/automation/engine/android_webview_engine_test.go::TestDefaultFactoryRegistersAndroidWebViewEngine",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/control/flow_webview_test.go::TestWebViewNativeTimeline",
+          "status": "implemented",
+          "notes": "An approved Android 36 guest run showed native foreground checks, WebView visibility, one click and its result in a single Studio timeline. Direct ADB checks confirmed forward removal on completion, cancellation, navigation away and failure."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/control/flow_webview_test.go::TestWebViewGrantCannotCrossLeaseOrRenderer",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/workbench/webview_test.go::TestWebViewReviewRechecksStoredOrigin",
+          "status": "implemented"
         }
       ]
     },
     {
       "id": "DVC-P1-008",
-      "title": "Operator UI",
+      "title": "Operator workspace",
       "status": "in_progress",
       "prd_ref": "OT-P1-008",
       "criticality": "P1",
-      "description": "Live device view with session controls, flow authoring and validation, run review with chaptered evidence, capability-composed television/phone panels, LAN discovery and pairing, application inventory and install/launch status, app-scoped agent context, and a strategy conformance matrix showing what each device can actually prove right now.",
+      "description": "When a user opens a device, Device Control SHOULD offer compatible remotes, application management, scoped agent context, live control, editable steps, run evidence and a clear setup action for each missing capability.",
       "validation": [
         {
           "type": "test",
@@ -230,6 +251,41 @@
           "ref": "../vrooli-bridge/api/internal/dispatch/service_test.go::TestDispatch_DeviceScopedVerbWithoutHeldLease_IsRefusedAndAudited",
           "status": "not_implemented",
           "notes": "Targeted bridge service test proves failed-precondition refusal, no run/push side effects, and a rejected audit record; the held-record acceptance path is covered beside it."
+        }
+      ]
+    },
+    {
+      "id": "DVC-P1-015",
+      "title": "Playable first run",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-012",
+      "criticality": "P1",
+      "description": "The start page drawing is a playable gallery tour: the visitor records up to six steps, replays them with a visible pointer and resets, without any request beyond the inventory. The example page and the start page share one tour engine. An opening tour runs once when the stage is on screen, stops on any touch or key, and never starts when motion is reduced.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/devices/tour/Tour.test.tsx::lets a first-time visitor record, replay and reset on the start page",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/devices/tour/Tour.test.tsx::links the start page to the full example",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/devices/tour/Tour.test.tsx::records an opening tour by itself, then hands the controls over",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/devices/tour/Tour.test.tsx::stops the opening tour as soon as the visitor touches the page",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/devices/tour/Tour.test.tsx::never starts the opening tour when motion is reduced",
+          "status": "implemented"
         }
       ]
     }

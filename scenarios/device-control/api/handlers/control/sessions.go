@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	internal "device-control/internal/control"
 	"github.com/gorilla/mux"
+	internal "github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
 )
 
 func (h *handler) listSessions(w http.ResponseWriter, r *http.Request) {
@@ -127,7 +127,7 @@ func (h *handler) acquire(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) kill(w http.ResponseWriter, r *http.Request) {
-	s, err := h.service.KillContext(r.Context(), mux.Vars(r)["id"], "operator requested kill")
+	s, err := h.service.EndPublicSession(r.Context(), mux.Vars(r)["id"], true)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "not_found", err.Error())
 		return
@@ -136,7 +136,7 @@ func (h *handler) kill(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) release(w http.ResponseWriter, r *http.Request) {
-	s, err := h.service.ReleaseContext(r.Context(), mux.Vars(r)["id"])
+	s, err := h.service.EndPublicSession(r.Context(), mux.Vars(r)["id"], false)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "not_found", err.Error())
 		return

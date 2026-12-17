@@ -26,9 +26,23 @@ func WithAgentExecutionSession(ctx context.Context, session Session) context.Con
 	return context.WithValue(ctx, agentExecutionSessionKey{}, session)
 }
 
-func agentExecutionSession(ctx context.Context) (Session, bool) {
-	session, ok := ctx.Value(agentExecutionSessionKey{}).(Session)
-	return session, ok && session.ID != "" && session.LeaseToken != ""
+// A grant is an internal observation of one exact turn. It carries no
+// bearer and never qualifies for public token-based operations. A missing
+// or stale authority on an attached request must not acquire a new lease.
+func (s *Service) agentExecutionSession(ctx context.Context, deviceID string) (Session, error) {
+	issued, attached := ctx.Value(agentExecutionSessionKey{}).(Session)
+	if !attached {
+		return Session{}, nil
+	}
+	authorize, _ := ctx.Value(agentEffectAuthorityKey{}).(func(context.Context) error)
+	if authorize == nil || issued.ID == "" || issued.DeviceID != deviceID {
+		return Session{}, ErrDeviceTargetLease
+	}
+	_, current, err := s.DeviceTargetAgentSession(ctx, deviceID)
+	if err != nil || issued != current || current.Bridge != s.attachmentFor(deviceID) {
+		return Session{}, ErrDeviceTargetLease
+	}
+	return current, nil
 }
 
 func authorizeAgentRunOperation(ctx context.Context) error {
@@ -43,13 +57,10 @@ func authorizeAgentRunOperation(ctx context.Context) error {
 }
 
 func (s *Service) agentIterationLease(ctx context.Context, deviceID, actor string) (Session, bool, error) {
-	if session, attached := agentExecutionSession(ctx); attached {
-		current, err := s.sessionForLease(ctx, deviceID, session.LeaseToken)
-		if err != nil || current.ID != session.ID {
-			return Session{}, false, ErrDeviceTargetLease
-		}
-		return current, false, nil
+	session, err := s.agentExecutionSession(ctx, deviceID)
+	if err != nil || session.ID != "" {
+		return session, false, err
 	}
-	session, err := s.AcquireContext(ctx, deviceID, actor, 2*time.Minute)
+	session, err = s.AcquireContext(ctx, deviceID, actor, 2*time.Minute)
 	return session, true, err
 }

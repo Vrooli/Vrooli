@@ -259,7 +259,7 @@ func TestDesktopJourney_DefaultsToPlatformOnlyFixtureForNonHelloScenario(t *test
 	if result.Disposition != deliveryramp.Disposition(journeyPass) {
 		t.Fatalf("disposition = %q, want pass: %+v", result.Disposition, result)
 	}
-	if result.Capability != "desktop.launch.baseline" || result.PlanID != "desktop.launch.baseline.v2" {
+	if result.Capability != "desktop.launch.baseline" || result.PlanID != "desktop.launch.baseline.v3" {
 		t.Fatalf("non-Hello scenario selected the wrong platform fixture: %+v", result)
 	}
 	if len(result.Steps) != 7 {
@@ -313,7 +313,7 @@ func TestAppendWorkflowChapterKeepsJourneyTimelineOrdered(t *testing.T) {
 	start := time.Date(2026, 8, 7, 15, 0, 0, 0, time.UTC)
 	journey := deliveryramp.JourneyResult{
 		SchemaVersion: deliveryramp.JourneySchemaVersion, EvidenceVersion: deliveryramp.JourneyEvidenceVersion, SmokeTestID: "run-1",
-		ScenarioName: "fixture", Capability: "desktop.launch.baseline", PlanID: "desktop.launch.baseline.v2",
+		ScenarioName: "fixture", Capability: "desktop.launch.baseline", PlanID: "desktop.launch.baseline.v3",
 		CreatedAt: start, CompletedAt: start.Add(time.Second), Steps: []deliveryramp.JourneyStep{{ID: "launch", StartedAt: start, CompletedAt: start.Add(time.Second), MonotonicStartMs: 0, MonotonicEndMs: 10}},
 	}
 	ref := &deliveryramp.WorkflowExecutionReference{Provider: "workflow-provider", AssetID: "asset-1", ExecutionID: "execution-1", RunID: "run-1", ArtifactDigest: "sha256:artifact", TargetID: "target-1", CellID: "cell-1", Disposition: string(deliveryramp.DispositionPass), Artifacts: []deliveryramp.EvidenceReference{{ID: "workflow-trace", Kind: "trace", URI: "evidence/workflow-trace.json", Checksum: "sha256:trace", Redacted: true}}}

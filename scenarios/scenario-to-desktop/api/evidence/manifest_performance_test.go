@@ -31,10 +31,10 @@ func TestValidateLaunchTraceFileRequiresContractAndRunKind(t *testing.T) {
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := validateLaunchTraceFile(path, smoketest.LaunchRunProtocol); err != nil {
+	if _, err := readValidatedLaunchTrace(path, smoketest.LaunchRunProtocol, smoketest.EvidenceManifestInput{RunID: "run"}); err != nil {
 		t.Fatalf("valid trace rejected: %v", err)
 	}
-	if err := validateLaunchTraceFile(path, smoketest.LaunchRunDemo); err == nil {
+	if _, err := readValidatedLaunchTrace(path, smoketest.LaunchRunDemo, smoketest.EvidenceManifestInput{RunID: "run"}); err == nil {
 		t.Fatal("expected run-kind mismatch to fail")
 	}
 
@@ -46,7 +46,7 @@ func TestValidateLaunchTraceFileRequiresContractAndRunKind(t *testing.T) {
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := validateLaunchTraceFile(path, smoketest.LaunchRunProtocol); err == nil {
+	if _, err := readValidatedLaunchTrace(path, smoketest.LaunchRunProtocol, smoketest.EvidenceManifestInput{RunID: "run"}); err == nil {
 		t.Fatal("expected malformed trace to fail validation")
 	}
 }

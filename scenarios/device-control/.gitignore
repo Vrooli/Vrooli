@@ -1,44 +1,43 @@
-# Scenario-local build output and runtime state.
-#
-# The repo root ignores the standard shapes (api/*-api, api/main, cli/cli, ...).
-# This file is the scenario's own boundary for anything named after THIS
-# scenario, which a root glob cannot express. Add an entry here whenever a build
-# step writes an executable or generated file into the scenario tree.
-#
-# Mirrors the per-resource convention in resources/*/.gitignore. `vrooli hygiene`
-# fails the repo if a compiled binary is ever committed, so a missed entry here
-# is caught before it reaches history rather than years later.
-
-# Compiled Go binaries (any -o name, plus bare `go build` output)
+# Host and per-instance binaries
 /api/api
 /api/main
-/api/*-api
+/api/device-control
+/api/device-control-api
+/api/device-control-api-*
+/api/device-control-desktop-helper
+/api/device-control-desktop-helper-*
+/api/device-control-companion
+/api/device-control-companion-*
+/api/*.exe
 /cli/cli
 /cli/main
 /cli/*.exe
+/cli/bin/
+/api/bin/
 
-# Go test/coverage output
+# Generated tests, build products and local evidence
 /api/*.test
 /cli/*.test
-/api/coverage.out
-/cli/coverage.out
+/api/*.out
+/cli/*.out
 /api/*.prof
 /cli/*.prof
-
-# UI build output and dependencies
 /ui/dist/
+/ui/dist-*/
 /ui/node_modules/
 /ui/.vite/
+/android-capture/.gradle/
+/android-capture/app/build/
+/android-capture/build/
+/_apalache-out/
+/fixtures/hello-mobile.apk
+/.build-fingerprint.json
 
-# Local runtime state (databases, uploads, logs)
+# Local state and reproducible desktop runtimes
 /data/
 /logs/
 /api/uploads/
-
-# Generated conformance fixture artifact
-/fixtures/hello-mobile.apk
-
-# Build-freshness stamps
-/.build-fingerprint.json
-api/device-control-desktop-helper
-api/device-control-companion
+/resources/playwright/
+/resources/playwright-driver/
+/resources/managed-browser/
+/resources/.build-driver-*/

@@ -58,10 +58,14 @@ func (a bindingBridgeAPI) ConnectTransport(context.Context, string) connect.HTTP
 type machineBindingHandler struct {
 	machinesconnect.UnimplementedMachineServiceHandler
 	requestID string
+	response  *machinesv1.GetMachineResponse
 }
 
 func (h *machineBindingHandler) GetMachine(_ context.Context, req *connect.Request[machinesv1.GetMachineRequest]) (*connect.Response[machinesv1.GetMachineResponse], error) {
 	h.requestID = req.Msg.GetId()
+	if h.response != nil {
+		return connect.NewResponse(h.response), nil
+	}
 	return connect.NewResponse(&machinesv1.GetMachineResponse{
 		Machine:     &machinesv1.Machine{Id: "machine-9", Lifecycle: "active", EnrollmentGeneration: 9, NodeLineage: []*machinesv1.NodeLineage{{NodeId: "node-9", Current: true, EnrollmentGeneration: 9}}},
 		CurrentNode: &machinesv1.CurrentNodeProjection{NodeId: "node-9", EnrollmentGeneration: 9},
@@ -263,5 +267,71 @@ func TestNegotiateDistinguishesNodeStates(t *testing.T) {
 	}
 	if _, err := testAdapterFor(&fakeClient{}).Negotiate(context.Background(), target()); !reach.IsKind(err, reach.KindEnrollmentRevoked) {
 		t.Fatalf("unknown node must be enrollment_revoked, got %v", err)
+	}
+}
+
+func TestConnectBindingRefusesStaleOrUntrustedProjection(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		invalid bool
+		edit    func(*machinesv1.GetMachineResponse)
+	}{
+		{"live", false, nil},
+		{"offline", false, func(r *machinesv1.GetMachineResponse) { r.CurrentNode.Online = false }},
+		{"no trust assessment", false, func(r *machinesv1.GetMachineResponse) { r.Readiness = nil }},
+		{"unapproved host key", false, func(r *machinesv1.GetMachineResponse) { r.Readiness.Reasons = []string{"host_key_not_verified"} }},
+		{"policy drift", false, func(r *machinesv1.GetMachineResponse) { r.Drift = []*machinesv1.MachineDrift{{Kind: "policy"}} }},
+		{"archived", false, func(r *machinesv1.GetMachineResponse) { r.Machine.ArchivedAt = timestamppb.Now() }},
+		{"different machine", true, func(r *machinesv1.GetMachineResponse) { r.Machine.Id = "other" }},
+		{"duplicate lineage", true, func(r *machinesv1.GetMachineResponse) {
+			r.Machine.NodeLineage = append(r.Machine.NodeLineage, r.Machine.NodeLineage[0])
+		}},
+		{"superseded lineage", true, func(r *machinesv1.GetMachineResponse) { r.Machine.NodeLineage[0].EnrollmentGeneration = 8 }},
+		{"superseded projection", true, func(r *machinesv1.GetMachineResponse) { r.CurrentNode.EnrollmentGeneration = 8 }},
+		{"no projection", true, func(r *machinesv1.GetMachineResponse) { r.CurrentNode = nil }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			response := &machinesv1.GetMachineResponse{
+				Machine: &machinesv1.Machine{Id: "machine-9", Lifecycle: "active", EnrollmentGeneration: 9,
+					Locators:    []*machinesv1.ConnectionLocator{{Kind: "ip", Value: "192.0.2.3"}},
+					NodeLineage: []*machinesv1.NodeLineage{{NodeId: "node-9", Current: true, EnrollmentGeneration: 9}}},
+				CurrentNode: &machinesv1.CurrentNodeProjection{NodeId: "node-9", EnrollmentGeneration: 9, Online: true},
+				Readiness:   &machinesv1.MachineReadiness{Ready: true},
+			}
+			if tc.edit != nil {
+				tc.edit(response)
+			}
+			_, handler := machinesconnect.NewMachineServiceHandler(&machineBindingHandler{response: response})
+			server := httptest.NewServer(handler)
+			defer server.Close()
+			reader := NewBindingReader(bindingBridgeAPI{url: server.URL, client: server.Client()})
+			snapshot, err := reader.ReadBinding(context.Background(), "machine-9")
+			if (err != nil) != tc.invalid || snapshot.Ready != (tc.edit == nil) || (err == nil && snapshot.ExclusiveIP != "192.0.2.3") {
+				t.Fatalf("unexpected binding %+v err=%v", snapshot, err)
+			}
+		})
+	}
+}
+
+func TestDisposableRentalLocators(t *testing.T) {
+	ip := &machinesv1.ConnectionLocator{Kind: "ip", Value: "192.0.2.4"}
+	key := &machinesv1.ConnectionLocator{Kind: "ssh-host-key", Value: "SHA256:+xnpm5VjUOcN6iaLLxLwQNy49Q7ufxeCSeZthq5WvBw"}
+	for _, locators := range [][]*machinesv1.ConnectionLocator{{ip, key}, {key, ip}} {
+		got, pin := rentalLocators(locators)
+		if got != ip.Value || pin != key.Value {
+			t.Fatalf("trusted IP and host identity were lost")
+		}
+	}
+	for _, locators := range [][]*machinesv1.ConnectionLocator{
+		{ip}, {key}, {ip, ip, key}, {ip, key, key}, {ip, key, nil},
+		{ip, key, {Kind: "hostname", Value: "elsewhere.invalid"}},
+		{ip, key, {Kind: "ssh", Value: "root@elsewhere.invalid"}},
+		{ip, {Kind: "ssh-host-key", Value: "SHA256:bad"}},
+		{{Kind: "ip", Value: "127.0.0.1"}, key}, {{Kind: "ip", Value: "10.0.0.1"}, key},
+	} {
+		got, pin := rentalLocators(locators)
+		if got != "" && pin != "" {
+			t.Fatalf("ambiguous or invalid target emitted a complete rental identity")
+		}
 	}
 }

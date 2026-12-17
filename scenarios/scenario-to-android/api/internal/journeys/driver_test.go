@@ -386,7 +386,7 @@ func (*transientThenPassingBAS) ValidateFlow(context.Context, BASRequest) error 
 func (b *transientThenPassingBAS) Execute(context.Context, BASRequest) (BASResult, error) {
 	b.calls++
 	if b.calls == 1 {
-		return BASResult{ExecutionID: "bas-closed-context"}, &transientWebViewClosureError{ExecutionID: "bas-closed-context", NodeIDs: []string{"open"}}
+		return BASResult{ExecutionID: "bas-closed-context"}, &webViewClosureError{ExecutionID: "bas-closed-context", NodeIDs: []string{"open"}}
 	}
 	return BASResult{Completed: true, ExecutionID: fmt.Sprintf("bas-pass-%d", b.calls)}, nil
 }
@@ -581,25 +581,17 @@ func TestTemporaryScenarioAppCleansUpAfterUncertainInstallFailure(t *testing.T) 
 	require.Equal(t, "locked", device.state.LockState)
 }
 
-func TestTemporaryScenarioAppRecordsAndRetriesClosedWebViewExecutionOnce(t *testing.T) {
+func TestTemporaryScenarioAppDoesNotReplayAfterWebViewClosure(t *testing.T) {
 	device := &scenarioInstallFakeDevice{}
 	bas := &transientThenPassingBAS{}
-	result, err := (Driver{Devices: device, BAS: bas}).Execute(context.Background(), appInstallRequest(t, "temporary"))
-	if err != nil {
-		t.Fatalf("transient BAS context closure did not recover: %v; result=%#v", err, result)
-	}
-	if bas.calls != 3 { // one failed cold-start attempt, then cold and warm pass
-		t.Fatalf("BAS calls = %d, want 3", bas.calls)
-	}
-	var retryRecorded bool
+	result, _ := (Driver{Devices: device, BAS: bas}).Execute(context.Background(), appInstallRequest(t, "temporary"))
+	require.Equal(t, 1, bas.calls)
 	for _, event := range result.Events {
-		if event.Type == "bas-retry" && strings.Contains(event.Observed, "execution_id=bas-closed-context") {
-			retryRecorded = true
+		if event.Type == "bas-failure" && strings.Contains(event.Observed, "execution_id=bas-closed-context") {
+			return
 		}
 	}
-	if !retryRecorded {
-		t.Fatalf("retry attempt and BAS execution identity were not retained: %#v", result.Events)
-	}
+	t.Fatal("WebView closure omitted failed execution identity")
 }
 
 func TestDurableScenarioAppKeepsPackageInstalled(t *testing.T) {
@@ -910,7 +902,7 @@ func TestDriverCorrelatesCompletedBASFlowAsObservation(t *testing.T) {
 	if result.Disposition != deliveryramp.DispositionPass || result.Steps[0].AssertionStatus != "observed" {
 		t.Fatalf("completed BAS flow did not satisfy its assertion: %#v", result)
 	}
-	if len(result.Events) == 0 || result.Events[0].Type != "bas-observation" || result.Events[0].Source != "browser-automation-studio" {
+	if len(result.Events) == 0 || result.Events[0].Type != "bas-observation" || result.Events[0].Source != "device-control" {
 		t.Fatalf("BAS observation event was not retained: %#v", result.Events)
 	}
 }
@@ -1111,15 +1103,6 @@ func TestDriverMapsNativeActionTargetsToDeviceArguments(t *testing.T) {
 	}
 }
 
-func TestTransientWebViewClosureIsRetryableButOtherBASFailuresAreNot(t *testing.T) {
-	if !isTransientWebViewClosure(errors.New("step 0 failed: Target page, context or browser has been closed")) {
-		t.Fatal("known renderer closure was not classified as retryable")
-	}
-	if isTransientWebViewClosure(errors.New("selector did not become visible")) {
-		t.Fatal("ordinary BAS failure was incorrectly classified as retryable")
-	}
-}
-
 func TestHTTPDeviceClientSamplesDeviceClockThroughRedactedEvidence(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -1261,7 +1244,7 @@ func TestHTTPDeviceClientUsesUSBForOfflineTransitionWebViewAndRecording(t *testi
 				t.Fatalf("decode WebView request: %v", err)
 			}
 			webViewTransport = request["transport"]
-			_, _ = w.Write([]byte(`{"endpoint":{"cdp_endpoint":"http://127.0.0.1:9222","renderer_id":"renderer-1","renderer_url":"http://localhost"}}`))
+			_, _ = w.Write([]byte(`{"endpoint":{"attachment_id":"fixture-attachment","renderer_id":"renderer-1","renderer_url":"http://localhost"}}`))
 		default:
 			http.NotFound(w, r)
 		}

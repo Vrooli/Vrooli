@@ -7,8 +7,10 @@ package bridge
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/netip"
 	"path/filepath"
 	"strings"
 	"time"
@@ -75,6 +77,11 @@ type bridgeAPI interface {
 // A cloud deployment's cached NodeID is usable only while it remains the
 // active Machine lineage; a stale binding is refused before target effects.
 type BindingSnapshot struct {
+	// Ready is Bridge's live trust, presence and policy projection. A
+	// connection locator by itself cannot establish an enrolled host.
+	Ready                bool
+	ExclusiveIP          string
+	SSHHostKey           string
 	Active               bool
 	CurrentNodeID        string
 	EnrollmentGeneration uint64
@@ -85,6 +92,32 @@ type BindingReader interface {
 }
 
 type connectBindingReader struct{ api bridgeAPI }
+
+// Bridge persists its verified SSH host key as a locator alongside the
+// connection address. A disposable rental must have one unambiguous IP and
+// one host identity. Alternate routes and historical keys need review.
+func rentalLocators(locators []*machinesv1.ConnectionLocator) (ip, hostKey string) {
+	for _, l := range locators {
+		switch l.GetKind() {
+		case "ip":
+			addr, err := netip.ParseAddr(l.GetValue())
+			if err != nil || ip != "" || !addr.Is4() || !addr.IsGlobalUnicast() || addr.IsPrivate() {
+				return "", ""
+			}
+			ip = addr.String()
+		case "ssh-host-key":
+			raw, ok := strings.CutPrefix(l.GetValue(), "SHA256:")
+			digest, err := base64.RawStdEncoding.Strict().DecodeString(raw)
+			if !ok || hostKey != "" || len(raw) != 43 || err != nil || len(digest) != 32 {
+				return "", ""
+			}
+			hostKey = l.GetValue()
+		default:
+			return "", ""
+		}
+	}
+	return ip, hostKey
+}
 
 // NewBindingReader returns an owner-authenticated Bridge Machine reader.
 func NewBindingReader(api bridgeAPI) BindingReader { return &connectBindingReader{api: api} }
@@ -106,15 +139,19 @@ func (r *connectBindingReader) ReadBinding(ctx context.Context, machineID string
 		return BindingSnapshot{}, errors.New("Bridge returned no machine binding")
 	}
 	machine := resp.Msg.GetMachine()
-	snapshot := BindingSnapshot{Active: machine.GetLifecycle() == "active"}
+	if machineID == "" || machine.GetId() != machineID {
+		return BindingSnapshot{}, errors.New("Bridge returned a different machine")
+	}
+	snapshot := BindingSnapshot{Active: machine.GetLifecycle() == "active" && machine.ArchivedAt == nil && machine.RemovedAt == nil}
+	snapshot.ExclusiveIP, snapshot.SSHHostKey = rentalLocators(machine.GetLocators())
 	machineGeneration := machine.GetEnrollmentGeneration()
 	if machineGeneration <= 0 {
 		return BindingSnapshot{}, errors.New("Bridge machine has no authoritative enrollment generation")
 	}
 	for _, lineage := range machine.GetNodeLineage() {
 		if lineage.GetCurrent() {
-			if snapshot.CurrentNodeID != "" {
-				return BindingSnapshot{}, errors.New("Bridge machine has multiple current nodes")
+			if snapshot.CurrentNodeID != "" || strings.TrimSpace(lineage.GetNodeId()) == "" {
+				return BindingSnapshot{}, errors.New("Bridge machine has an invalid current node lineage")
 			}
 			snapshot.CurrentNodeID = lineage.GetNodeId()
 			if lineage.GetEnrollmentGeneration() != machineGeneration {
@@ -123,10 +160,12 @@ func (r *connectBindingReader) ReadBinding(ctx context.Context, machineID string
 		}
 	}
 	projection := resp.Msg.GetCurrentNode()
-	if projection == nil || projection.GetNodeId() != snapshot.CurrentNodeID || projection.GetEnrollmentGeneration() != machineGeneration {
+	if snapshot.CurrentNodeID == "" || projection == nil || projection.GetNodeId() != snapshot.CurrentNodeID || projection.GetEnrollmentGeneration() != machineGeneration {
 		return BindingSnapshot{}, errors.New("Bridge current-node projection does not match machine enrollment generation")
 	}
 	snapshot.EnrollmentGeneration = uint64(machineGeneration)
+	readiness := resp.Msg.GetReadiness()
+	snapshot.Ready = snapshot.Active && projection.GetOnline() && readiness.GetReady() && len(readiness.GetReasons()) == 0 && len(resp.Msg.GetDrift()) == 0
 	return snapshot, nil
 }
 

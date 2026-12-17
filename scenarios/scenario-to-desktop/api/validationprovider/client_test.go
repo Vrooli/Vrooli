@@ -115,7 +115,7 @@ func TestExecuteCarriesBundledRuntimeInConnectBinding(t *testing.T) {
 	}
 }
 
-func TestExecutePersistsSelectedBASVariantInDurableBinding(t *testing.T) {
+func TestExecutePersistsSelectedBrowserVariantInDurableBinding(t *testing.T) {
 	provider := &bindingCaptureProvider{}
 	path, handler := scenariovalidationconnect.NewDurableValidationRunServiceHandler(provider)
 	mux := http.NewServeMux()
@@ -129,7 +129,7 @@ func TestExecutePersistsSelectedBASVariantInDurableBinding(t *testing.T) {
 		ProfileID: "normal", ContextID: "context", ArtifactDigest: "sha256:artifact", BrowserAutomationStudioVariant: "preview-2",
 	})
 	if provider.binding == nil || provider.binding.GetBrowserAutomationStudioVariant() != "preview-2" {
-		t.Fatalf("durable binding = %+v, want selected BAS variant preview-2", provider.binding)
+		t.Fatalf("durable binding = %+v, want selected browser variant preview-2", provider.binding)
 	}
 }
 

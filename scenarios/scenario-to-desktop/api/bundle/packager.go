@@ -11,7 +11,9 @@ import (
 
 	harnesscatalog "github.com/vrooli/cli-core/agentcatalog/harness"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/assets"
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/infra"
 	bundlemanifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/telemetry"
 )
 
 // DefaultPackager is the default implementation of Packager.
@@ -477,7 +479,7 @@ func (p *DefaultPackager) Package(appPath, manifestPath, framework string, reque
 	}
 	copied = append(copied, svcCopied...)
 	for _, svc := range m.Services {
-		if svc.Env["BAS_SIDECAR_DRIVER_DIR"] != "" && svc.Env["PLAYWRIGHT_BROWSERS_PATH"] != "" {
+		if svc.Env["PLAYWRIGHT_DRIVER_DIR"] != "" || svc.Env["PLAYWRIGHT_BROWSERS_PATH"] != "" {
 			if err := assets.ValidateBrowserPayload(bundleDir, svc, platforms); err != nil {
 				return nil, fmt.Errorf("validate staged browser for %s: %w", svc.ID, err)
 			}
@@ -510,7 +512,7 @@ func (p *DefaultPackager) Package(appPath, manifestPath, framework string, reque
 	}
 	copied = append(copied, matrixPath)
 
-	if err := ensureBundleExtraResources(paths.outputRootAbs, framework); err != nil {
+	if err := ConfigureBundlePackage(filepath.Dir(bundleDir)); err != nil {
 		return nil, fmt.Errorf("update package.json: %w", err)
 	}
 
@@ -692,13 +694,13 @@ func (p *DefaultPackager) stageServiceBinariesDetailed(svc bundlemanifest.Servic
 			if err != nil {
 				return nil, nil, fmt.Errorf("resolve binary for %s: %w", svc.ID, err)
 			}
-			// Check if binary exists
-			if _, statErr := os.Stat(resolved); statErr == nil {
+			if _, statErr := os.Stat(resolved); statErr == nil && !rebuildGoService(svc) {
 				src = resolved
 			}
 		}
 
-		// If binary doesn't exist or wasn't in manifest, try to compile
+		// Declared Go services always build from source, even if an older
+		// binary exists. Never fall back to that file when compilation fails.
 		if src == "" {
 			if svc.Build == nil {
 				if !ok {
@@ -912,95 +914,50 @@ func validateEmbeddedPeerServices(m *bundlemanifest.Manifest) error {
 
 // Helper functions
 
-// stageUIService copies a UI service's entry point and assets to the bundle.
-// UI services contain pre-built static assets (HTML/CSS/JS from a build tool like Vite),
-// not compiled binaries. We include them in the bundle to:
-//  1. Make the bundle fully self-contained and portable
-//  2. Allow preflight to validate all assets before the Electron build
-//  3. Ensure the desktop app has everything it needs without external dependencies
-//
-// The entry point (typically index.html) is specified in the service's Binaries map,
-// and additional assets are listed in the Assets array.
+// UI binaries describe the same static entry point on every platform.
+// Use the confined asset transfer once and verify the bytes actually staged.
 func (p *DefaultPackager) stageUIService(svc bundlemanifest.Service, appPath, bundleDir, manifestRoot string, additionalRoots ...string) ([]string, error) {
-	var copied []string
-
-	// UI services have their entry point in the Binaries map (e.g., "ui/dist/index.html").
-	// All platforms share the same entry point, so we only need to copy once.
-	// We use the first platform's binary path as the canonical entry.
-	var entryPath string
-	for _, bin := range svc.Binaries {
-		if bin.Path != "" {
-			entryPath = bin.Path
-			break
-		}
-	}
-
-	if entryPath != "" {
-		// The entry path in the manifest is relative to the bundle root.
-		// We need to find the source by looking in the app directory.
-		srcPath := filepath.Join(appPath, entryPath)
-		if _, err := os.Stat(srcPath); err != nil {
-			// Try relative to manifest root as fallback
-			srcPath = filepath.Join(manifestRoot, entryPath)
-			if _, err := os.Stat(srcPath); err != nil {
-				if alternate, ok := firstExistingPath(additionalRoots, entryPath); ok {
-					srcPath = alternate
-				} else {
-					return nil, fmt.Errorf("UI entry point not found for %s: tried %s and %s",
-						svc.ID, filepath.Join(appPath, entryPath), srcPath)
-				}
-			}
-		}
-
-		dstPath := p.fileOps.NormalizeBundlePath(entryPath)
-		dst, err := resolveBundlePath(p.fileOps, bundleDir, dstPath)
-		if err != nil {
-			return nil, fmt.Errorf("stage UI entry for %s: %w", svc.ID, err)
-		}
-		if err := p.fileOps.CopyPath(srcPath, dst); err != nil {
-			return nil, fmt.Errorf("copy UI entry for %s: %w", svc.ID, err)
-		}
-		copied = append(copied, dst)
-	}
-
-	// Copy all UI assets (JS chunks, CSS, images, fonts, etc.)
+	declared := make(map[string]bool, len(svc.Assets))
 	for _, asset := range svc.Assets {
-		// Try to find the asset in the app directory first
-		srcPath := filepath.Join(appPath, asset.Path)
-		if _, err := os.Stat(srcPath); err != nil {
-			// Fall back to manifest root
-			srcPath = filepath.Join(manifestRoot, asset.Path)
-			if _, err := os.Stat(srcPath); err != nil {
-				if alternate, ok := firstExistingPath(additionalRoots, asset.Path); ok {
-					srcPath = alternate
-				} else {
-					return nil, fmt.Errorf("UI asset not found for %s: %s", svc.ID, asset.Path)
-				}
-			}
+		declared[asset.Path] = true
+	}
+	for _, bin := range svc.Binaries {
+		if bin.Path != "" && !declared[bin.Path] {
+			svc.Assets = append(svc.Assets, bundlemanifest.Asset{Path: bin.Path})
+			declared[bin.Path] = true
 		}
-
-		dstPath := p.fileOps.NormalizeBundlePath(asset.Path)
-		dst, err := resolveBundlePath(p.fileOps, bundleDir, dstPath)
+	}
+	roots := append([]string{manifestRoot}, additionalRoots...)
+	copied, err := p.stageServiceAssets(svc, bundleDir, appPath, roots...)
+	if err != nil {
+		return nil, fmt.Errorf("stage UI %s: %w", svc.ID, err)
+	}
+	verifier := assets.NewVerifier(bundleDir, infra.RealFileSystem{}, telemetry.NopRecorder{})
+	if err := verifier.EnsureAssets(svc); err != nil {
+		return nil, fmt.Errorf("verify staged UI %s: %w", svc.ID, err)
+	}
+	if svc.DistRoot != "" && svc.DistRoot != "." && len(svc.AssetDirs) == 0 && len(svc.Assets) > 0 {
+		root, err := resolveManifestPath(p.fileOps, bundleDir, svc.DistRoot)
 		if err != nil {
-			return nil, fmt.Errorf("stage UI asset %s: %w", asset.Path, err)
+			return nil, err
 		}
-		if err := p.fileOps.CopyPath(srcPath, dst); err != nil {
-			return nil, fmt.Errorf("copy UI asset %s: %w", asset.Path, err)
+		if err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			rel, err := filepath.Rel(bundleDir, path)
+			if err != nil {
+				return err
+			}
+			if d.Type()&os.ModeSymlink != 0 || !declared[filepath.ToSlash(rel)] {
+				return fmt.Errorf("unexpected file in staged UI %s: %s. Use a clean staging directory", svc.ID, rel)
+			}
+			return nil
+		}); err != nil {
+			return nil, err
 		}
-		copied = append(copied, dst)
 	}
-
 	return copied, nil
-}
-
-func firstExistingPath(roots []string, relativePath string) (string, bool) {
-	for _, root := range roots {
-		candidate := filepath.Join(root, filepath.FromSlash(relativePath))
-		if pathExists(candidate) {
-			return candidate, true
-		}
-	}
-	return "", false
 }
 
 // isUIService returns true if the service type indicates a UI/frontend service.
@@ -1072,11 +1029,10 @@ func resolveBundlePath(fileOps FileOperations, root, rel string) (string, error)
 	return clean, nil
 }
 
-func ensureBundleExtraResources(outputRoot, framework string) error {
-	if framework == "" {
-		framework = "electron"
-	}
-	pkgPath := filepath.Join(outputRoot, "platforms", framework, "package.json")
+// ConfigureBundlePackage reconciles the generated builder settings with the
+// staged payload. Generation can run before packaging or after it in a pipeline.
+func ConfigureBundlePackage(desktopPath string) error {
+	pkgPath := filepath.Join(desktopPath, "package.json")
 
 	// Skip if no package.json (Go-only scenarios, etc.)
 	if _, err := os.Stat(pkgPath); os.IsNotExist(err) {
@@ -1108,6 +1064,18 @@ func ensureBundleExtraResources(outputRoot, framework string) error {
 		extra = append(extra, entry)
 	}
 	build["extraResources"] = extra
+	manifest, err := bundlemanifest.LoadManifest(filepath.Join(desktopPath, "bundle", "bundle.json"))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("inspect staged desktop payload: %w", err)
+	}
+	if manifest != nil {
+		for _, service := range manifest.Services {
+			if service.Env["PLAYWRIGHT_BROWSERS_PATH"] != "" {
+				configureBrowserAppImage(pkg, build)
+				break
+			}
+		}
+	}
 	pkg["build"] = build
 
 	updated, err := json.MarshalIndent(pkg, "", "  ")
@@ -1116,6 +1084,32 @@ func ensureBundleExtraResources(outputRoot, framework string) error {
 	}
 	updated = append(updated, '\n')
 	return os.WriteFile(pkgPath, updated, 0o644)
+}
+
+// electron-builder's legacy AppImage runtime requires libfuse2 and emits
+// --no-sandbox in the desktop shortcut. The static runtime mounts via FUSE
+// directly and uses the same zstd image for explicit extract-and-run.
+func configureBrowserAppImage(pkg, build map[string]any) {
+	section := func(name string) map[string]any {
+		options, _ := build[name].(map[string]any)
+		if options == nil {
+			options = make(map[string]any)
+			build[name] = options
+		}
+		return options
+	}
+	section("toolsets")["appimage"] = "1.0.3"
+	image := section("appImage")
+	image["compression"] = "zstd"
+	if _, ok := image["executableArgs"]; !ok {
+		image["executableArgs"] = []string{}
+	}
+	if name, _ := pkg["name"].(string); name != "" {
+		if _, ok := pkg["desktopName"]; !ok {
+			pkg["desktopName"] = name + ".desktop"
+		}
+		section("linux")["syncDesktopName"] = true
+	}
 }
 
 func bundleExtraExists(entries []interface{}) bool {

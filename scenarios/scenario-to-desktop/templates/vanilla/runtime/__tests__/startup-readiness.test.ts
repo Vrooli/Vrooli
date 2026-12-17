@@ -30,8 +30,8 @@ it("preserves a startup window longer than the server's bounded wait", async () 
     const { timer } = readinessClock(clock);
     expect(await waitForRuntimeStartup({ waitForReady: wait }, 180000, true, timer)).toBe(true);
     expect(wait).toHaveBeenCalledTimes(2);
-    expect(wait.mock.calls[1][0]).toBeGreaterThan(0);
-    expect(wait.mock.calls[1][0]).toBeLessThanOrEqual(60000);
+    expect(wait.mock.calls[1]?.[0]).toBeGreaterThan(0);
+    expect(wait.mock.calls[1]?.[0]).toBeLessThanOrEqual(60000);
     expect(clock.now).toBeLessThan(180000);
 });
 

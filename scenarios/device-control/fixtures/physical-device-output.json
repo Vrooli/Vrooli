@@ -4,6 +4,8 @@
   "steps": [
     {"id": "tree", "kind": "semantic-target", "target": "com.sec.android.app.launcher", "required_capabilities": ["semantic-tree"], "timeout_ms": 10000},
     {"id": "logs", "kind": "device-logs", "arguments": {"package": "com.android.systemui"}, "required_capabilities": ["device-logs"], "timeout_ms": 10000},
-    {"id": "record", "kind": "screenrecord", "required_capabilities": ["native-recording"], "timeout_ms": 10000}
+    {"id": "record", "kind": "recording-start", "required_capabilities": ["native-recording"], "timeout_ms": 10000},
+    {"id": "interval", "kind": "wait", "arguments": {"settle_ms": 1000}, "timeout_ms": 1500},
+    {"id": "stop", "kind": "recording-stop", "target": "record", "arguments": {"minimum_duration_ms": 500}, "timeout_ms": 15000}
   ]
 }

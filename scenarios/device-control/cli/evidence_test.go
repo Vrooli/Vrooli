@@ -6,8 +6,6 @@ import (
 
 	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/cli-core/cliapptest"
-
-	"device-control/cli/domains"
 )
 
 // TestPrimitiveEvidenceArtifactCurrent keeps this scenario's committed static
@@ -24,7 +22,7 @@ import (
 // The test runs with the cli/ directory as its working dir, so the scenario root
 // is one level up.
 func TestPrimitiveEvidenceArtifactCurrent(t *testing.T) {
-	groups, err := domains.SubcommandGroups(nil, manifestBytes)
+	groups, err := commandTree(nil)
 	if err != nil {
 		t.Fatalf("assemble command tree: %v", err)
 	}
@@ -41,7 +39,7 @@ func TestPrimitiveEvidenceArtifactCurrent(t *testing.T) {
 // guard — a new command declared but not built with a cli-core primitive fails
 // here rather than silently claiming verified L4 from manifest text.
 func TestEveryDeclaredPrimitiveHasEvidence(t *testing.T) { // [REQ:DVC-P0-010]
-	groups, err := domains.SubcommandGroups(nil, manifestBytes)
+	groups, err := commandTree(nil)
 	if err != nil {
 		t.Fatalf("assemble command tree: %v", err)
 	}
@@ -59,21 +57,19 @@ func TestEveryDeclaredPrimitiveHasEvidence(t *testing.T) { // [REQ:DVC-P0-010]
 	if err != nil {
 		t.Fatalf("parse manifest: %v", err)
 	}
-	for _, g := range m.Groups {
-		for _, c := range g.Commands {
-			arch := c.Architecture.CommandArchitecture()
-			if arch.Primitive == "" {
-				continue
-			}
-			path := g.Name + " " + c.Name
-			got, ok := observed[path]
-			if !ok {
-				t.Errorf("command %q declares primitive %q but has no observed evidence (build the handler with the matching cli-core primitive and register via LoadFromManifestPrimitives)", path, arch.Primitive)
-				continue
-			}
-			if cliapp.ClassifyPrimitiveEvidence(arch.Primitive, got) != cliapp.EvidenceVerified {
-				t.Errorf("command %q declared %q but observed %q — not verified", path, arch.Primitive, got)
-			}
+	m.WalkCommands(func(path string, c cliapp.ManifestCommand) {
+		arch := c.Architecture.CommandArchitecture()
+		if arch.Primitive == "" {
+			return
 		}
-	}
+
+		got, ok := observed[path]
+		if !ok {
+			t.Errorf("command %q declares primitive %q but has no observed evidence (build the handler with the matching cli-core primitive and register via LoadFromManifestPrimitives)", path, arch.Primitive)
+			return
+		}
+		if cliapp.ClassifyPrimitiveEvidence(arch.Primitive, got) != cliapp.EvidenceVerified {
+			t.Errorf("command %q declared %q but observed %q — not verified", path, arch.Primitive, got)
+		}
+	})
 }

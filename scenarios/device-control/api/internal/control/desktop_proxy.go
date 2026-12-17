@@ -9,14 +9,13 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect"
-	"device-control/internal/desktophelper"
-	"device-control/internal/sessions"
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/localprincipal"
 	"github.com/vrooli/api-core/owneridentity"
@@ -24,6 +23,8 @@ import (
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop/desktopv1connect"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -40,6 +41,7 @@ type desktopOwnerRPC struct {
 	owner    *LocalDesktopAdmission
 	helper   desktopv1connect.DesktopHelperServiceClient
 	refresh  chan chan error
+	input    sync.RWMutex // exclude forwarded effects while the native confirmation is open
 	mu       sync.Mutex
 	sessions map[string]ownerDesktopSession
 }
@@ -104,9 +106,14 @@ func (t *desktopOwnerRequestTracker) wait(ctx context.Context) error {
 // Describe projects registered identity only. Reading registration does not
 // capture the screen, acquire a lease, or establish permission to inject input.
 func (p *desktopOwnerRPC) Describe(ctx context.Context, _ *connect.Request[desktopv1.OwnerDescribeRequest]) (*connect.Response[desktopv1.OwnerDescribeResponse], error) {
+	// Portal is the discovery client of this RPC. A local-only Studio
+	// owner must not advertise a login it will never admit to an account.
+	if p.owner.webIdentity == nil {
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
+	}
 	registration, err := p.owner.registration(ctx)
 	if err != nil || registration.Surface != p.owner.surface || registration.SessionID == "" {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	now := time.Now().UTC()
 	descriptor := targetmodel.SurfaceDescriptor{Ref: p.owner.surface, Kind: targetmodel.SurfaceDesktop, DisplayLabel: "Desktop session " + registration.SessionID, DesktopSessionID: registration.SessionID, ProtocolVersions: []string{"vrooli.desktop.owner.v1"}}
@@ -115,16 +122,9 @@ func (p *desktopOwnerRPC) Describe(ctx context.Context, _ *connect.Request[deskt
 	}
 	wire, err := descriptor.Proto()
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	return connect.NewResponse(&desktopv1.OwnerDescribeResponse{Surface: wire}), nil
-}
-
-func ownerError(err error) error {
-	if errors.Is(err, sessions.ErrDesktopAdmission) {
-		return connect.NewError(connect.CodePermissionDenied, err)
-	}
-	return connect.NewError(connect.CodeUnavailable, errors.New("desktop operation incomplete; do not blindly retry input"))
 }
 
 func (p *desktopOwnerRPC) publish(ctx context.Context) error {
@@ -158,24 +158,24 @@ func (p *desktopOwnerRPC) Open(ctx context.Context, r *connect.Request[desktopv1
 	defer cancel()
 	surface, err := targetmodel.SurfaceRefFromProto(r.Msg.Surface)
 	if err != nil || surface != p.owner.surface {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	peer, ok := ctx.Value(ownerConnectionKey{}).(*net.UnixConn)
 	if !ok {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	forwarded := false
 	if r.Msg.RequestId != "" {
 		actor, err := p.requestActor(ctx, r.Msg.Control)
 		if err != nil {
-			return nil, ownerError(err)
+			return nil, sessions.DesktopRPCError(err)
 		}
 		_, created, err := p.owner.admissions.ReserveOpen(ctx, r.Msg.RequestId, actor, sessions.DesktopOpenIntent{Surface: surface, Control: r.Msg.Control, TTLSeconds: r.Msg.TtlSeconds}, time.Now().Add(10*time.Second))
 		if err != nil {
-			return nil, ownerError(err)
+			return nil, sessions.DesktopRPCError(err)
 		}
 		if !created {
-			return nil, ownerError(sessions.ErrDesktopAdmission)
+			return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 		}
 		defer func() {
 			if !forwarded {
@@ -195,8 +195,15 @@ func (p *desktopOwnerRPC) Open(ctx context.Context, r *connect.Request[desktopv1
 	}
 	grant, token, err := p.owner.Acquire(ctx, peer, time.Duration(r.Msg.TtlSeconds)*time.Second, r.Msg.Control)
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
+	return p.install(ctx, grant, token, r.Msg.RequestId, &forwarded)
+}
+
+// install publishes the signed grant before helper admission. The same
+// durable record and rollback cover human and delegated turns.
+func (p *desktopOwnerRPC) install(ctx context.Context, grant sessions.DesktopGrant, token, requestID string, forwarded *bool) (response *connect.Response[desktopv1.OwnerOpenResponse], returnedErr error) {
+	var err error
 	success := false
 	defer func() {
 		if !success {
@@ -205,31 +212,31 @@ func (p *desktopOwnerRPC) Open(ctx context.Context, r *connect.Request[desktopv1
 			_, releaseErr := p.owner.service.ReleaseContext(cleanup, grant.Lease.Ref.SessionID)
 			publishErr := p.publish(cleanup)
 			if releaseErr != nil || publishErr != nil {
-				returnedErr = ownerError(errors.Join(returnedErr, releaseErr, publishErr))
+				returnedErr = sessions.DesktopRPCError(errors.Join(returnedErr, releaseErr, publishErr))
 			}
 		}
 	}()
 	// Persist before any helper Open can take effect, including an unknown reply.
-	if r.Msg.RequestId == "" {
+	if requestID == "" {
 		if err = p.owner.admissions.Put(ctx, grant); err != nil {
-			return nil, ownerError(err)
+			return nil, sessions.DesktopRPCError(err)
 		}
 	}
 	if err = p.publish(ctx); err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
-	if r.Msg.RequestId != "" {
-		forwarded, err = p.owner.admissions.BindOpen(ctx, r.Msg.RequestId, grant.Lease.Actor, grant)
+	if requestID != "" {
+		*forwarded, err = p.owner.admissions.BindOpen(ctx, requestID, grant.Lease.Actor, grant)
 		if err != nil {
-			return nil, ownerError(err)
+			return nil, sessions.DesktopRPCError(err)
 		}
-		if !forwarded {
-			return nil, ownerError(sessions.ErrDesktopAdmission)
+		if !*forwarded {
+			return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 		}
 	}
-	_, err = p.helper.Open(ctx, helperRequest(&desktopv1.OpenRequest{Lease: helperLease(grant), ExpectedEpoch: grant.Lease.Epoch - 1}, token))
+	_, err = p.helper.Open(ctx, helperRequest(&desktopv1.OpenRequest{Lease: helperLease(grant), ExpectedEpoch: grant.Lease.Epoch - 1, Takeover: slices.Contains(grant.Operations, "transfer")}, token))
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	p.sessions[grant.Lease.Ref.SessionID] = ownerDesktopSession{grant: grant, token: token}
 	success = true
@@ -243,6 +250,9 @@ func (p *desktopOwnerRPC) resolve(ctx context.Context, wire *commonv1.SessionRef
 		return ownerDesktopSession{}, sessions.ErrDesktopAdmission
 	}
 	s, ok := p.sessions[ref.SessionID]
+	if a, _ := ctx.Value(desktopAgentKey{}).(*DesktopAgentTurn); a != nil && (a.stream.viewer.rpc != p || a.ID() != ref.SessionID) {
+		return ownerDesktopSession{}, sessions.ErrDesktopAdmission
+	}
 	if !ok || s.grant.Lease.Ref != ref || !p.owner.sessionActorAllowed(ctx, s.grant.Lease.Actor, false) {
 		return ownerDesktopSession{}, sessions.ErrDesktopAdmission
 	}
@@ -258,28 +268,33 @@ func (p *desktopOwnerRPC) Observe(ctx context.Context, r *connect.Request[deskto
 	s, err := p.resolve(ctx, r.Msg.Session)
 	p.mu.Unlock()
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	out, err := p.helper.Observe(ctx, helperRequest(&desktopv1.ObserveRequest{Lease: helperLease(s.grant), ProcessId: r.Msg.ProcessId, ApplicationId: r.Msg.ApplicationId, ApplicationRevision: r.Msg.ApplicationRevision}, s.token))
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	return connect.NewResponse(out.Msg), nil
 }
 
 func (p *desktopOwnerRPC) Act(ctx context.Context, r *connect.Request[desktopv1.OwnerActRequest]) (*connect.Response[desktopv1.ActResponse], error) {
+	// Discard competing input instead of queuing it behind the dialog.
+	if !p.input.TryRLock() {
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
+	}
+	defer p.input.RUnlock()
 	p.mu.Lock()
 	s, err := p.resolve(ctx, r.Msg.Session)
 	p.mu.Unlock()
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	if !s.grant.Lease.Control || !p.owner.sessionActorAllowed(ctx, s.grant.Lease.Actor, true) {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	out, err := p.helper.Act(ctx, helperRequest(&desktopv1.ActRequest{Lease: helperLease(s.grant), CommandId: r.Msg.CommandId, GeometryRevision: r.Msg.GeometryRevision, Action: r.Msg.Action}, s.token))
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	return connect.NewResponse(out.Msg), nil
 }
@@ -289,7 +304,7 @@ func (p *desktopOwnerRPC) Stop(ctx context.Context, r *connect.Request[desktopv1
 	defer p.mu.Unlock()
 	s, err := p.resolve(ctx, r.Msg.Session)
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	_, stopErr := p.helper.Stop(ctx, helperRequest(&desktopv1.StopRequest{Lease: helperLease(s.grant)}, s.token))
 	cleanup, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -298,7 +313,7 @@ func (p *desktopOwnerRPC) Stop(ctx context.Context, r *connect.Request[desktopv1
 	publishErr := p.publish(cleanup)
 	delete(p.sessions, s.grant.Lease.Ref.SessionID)
 	if err = errors.Join(stopErr, releaseErr, publishErr); err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	return connect.NewResponse(&desktopv1.StopResponse{}), nil
 }
@@ -310,7 +325,12 @@ func (a *LocalDesktopAdmission) serveDesktopOwner(ctx context.Context, listener 
 		return (&net.Dialer{}).DialContext(ctx, "unix", filepath.Join(config.StateDirectory, "helper.sock"))
 	}}
 	defer transport.CloseIdleConnections()
-	rpc := &desktopOwnerRPC{owner: a, helper: desktopv1connect.NewDesktopHelperServiceClient(&http.Client{Transport: transport, Timeout: 10 * time.Second}, "http://desktop-helper", connect.WithReadMaxBytes(33*1024*1024)), refresh: make(chan chan error), sessions: make(map[string]ownerDesktopSession)}
+	helperTimeout := 10 * time.Second
+	if config.WaylandBackend != "" {
+		// Leave room for the desktop's bounded 30-second permission prompt.
+		helperTimeout = 37 * time.Second
+	}
+	rpc := &desktopOwnerRPC{owner: a, helper: desktopv1connect.NewDesktopHelperServiceClient(&http.Client{Transport: transport, Timeout: helperTimeout}, "http://desktop-helper", connect.WithReadMaxBytes(33*1024*1024)), refresh: make(chan chan error), sessions: make(map[string]ownerDesktopSession)}
 	path, handler := desktopv1connect.NewDesktopOwnerServiceHandler(rpc, connect.WithReadMaxBytes(128*1024))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
@@ -363,6 +383,12 @@ func (a *LocalDesktopAdmission) serveDesktopOwner(ctx context.Context, listener 
 			mux.ServeHTTP(w, r.WithContext(requestCtx))
 		}),
 	}
+	viewer, transport := newDesktopViewer(a, listener, helperTimeout+2*time.Second)
+	viewer.portal = config.WaylandBackend != ""
+	viewer.rpc, viewer.lifetime = rpc, child
+	defer transport.CloseIdleConnections()
+	a.service.desktopViewer.Store(viewer)
+	defer a.service.desktopViewer.CompareAndSwap(viewer, nil)
 	serving, publishing := make(chan error, 1), make(chan error, 1)
 	go func() { serving <- server.Serve(listener) }()
 	go func() {
@@ -423,11 +449,11 @@ func (p *desktopOwnerRPC) Applications(ctx context.Context, r *connect.Request[d
 	s, err := p.resolve(ctx, r.Msg.Session)
 	p.mu.Unlock()
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	out, err := p.helper.Applications(ctx, helperRequest(&desktopv1.ApplicationsRequest{Lease: helperLease(s.grant)}, s.token))
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	return connect.NewResponse(out.Msg), nil
 }
@@ -437,11 +463,11 @@ func (p *desktopOwnerRPC) Resolve(ctx context.Context, r *connect.Request[deskto
 	session, err := p.resolve(ctx, r.Msg.Session)
 	p.mu.Unlock()
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	out, err := p.helper.Resolve(ctx, helperRequest(&desktopv1.ResolveRequest{Lease: helperLease(session.grant), Selector: r.Msg.Selector}, session.token))
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	return connect.NewResponse(out.Msg), nil
 }
@@ -454,11 +480,11 @@ func (p *desktopOwnerRPC) ListAdmissions(ctx context.Context, r *connect.Request
 		actor = identity.Subject
 	}
 	if !p.owner.sessionActorAllowed(ctx, actor, false) {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	page, err := p.owner.admissions.List(ctx, p.owner.surface, actor, r.Msg.PageToken, int(r.Msg.PageSize))
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	out := &desktopv1.OwnerListAdmissionsResponse{NextPageToken: page.NextPageToken}
 	for _, grant := range page.Grants {
@@ -470,36 +496,36 @@ func (p *desktopOwnerRPC) ListAdmissions(ctx context.Context, r *connect.Request
 func (p *desktopOwnerRPC) ReadCleanup(ctx context.Context, r *connect.Request[desktopv1.OwnerStopRequest]) (*connect.Response[desktopv1.OwnerCleanupResponse], error) {
 	ref, err := targetmodel.SessionRefFromProto(r.Msg.Session)
 	if err != nil || ref.Surface != p.owner.surface {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	actor := p.owner.principal.String()
 	if identity, ok := ctx.Value(desktopWebIdentityKey{}).(owneridentity.Identity); ok {
 		actor = identity.Subject
 	}
 	if !p.owner.sessionActorAllowed(ctx, actor, false) {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	grant, err := p.owner.admissions.Get(ctx, ref, actor)
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	active, err := p.owner.Active(ctx, grant.ID)
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	grant.Revoked = !active
 	token, err := sessions.SignDesktopGrant(p.owner.key, grant, grant.IssuedAt)
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	request := connect.NewRequest(&desktopv1.StopRequest{Lease: helperLease(grant)})
 	request.Header().Set("Authorization", "DesktopCleanup "+token)
 	reply, err := p.helper.ReadCleanup(ctx, request)
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	if reply == nil || reply.Msg == nil || !proto.Equal(reply.Msg.Lease, helperLease(grant)) || reply.Msg.ObservedAt == nil || reply.Msg.ObservedAt.CheckValid() != nil {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	return connect.NewResponse(&desktopv1.OwnerCleanupResponse{Session: ref.Proto(), Released: reply.Msg.Released, ObservedAt: reply.Msg.ObservedAt}), nil
 }
@@ -518,15 +544,15 @@ func (p *desktopOwnerRPC) requestActor(ctx context.Context, control bool) (strin
 func (p *desktopOwnerRPC) ReconcileOpen(ctx context.Context, r *connect.Request[desktopv1.OwnerOpenRequest]) (*connect.Response[desktopv1.OwnerOpenDisposition], error) {
 	surface, err := targetmodel.SurfaceRefFromProto(r.Msg.Surface)
 	if err != nil || surface != p.owner.surface {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	actor, err := p.requestActor(ctx, false)
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	attempt, err := p.owner.admissions.ReconcileOpen(ctx, r.Msg.RequestId, actor, sessions.DesktopOpenIntent{Surface: surface, Control: r.Msg.Control, TTLSeconds: r.Msg.TtlSeconds})
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	out := &desktopv1.OwnerOpenDisposition{RequestId: attempt.ID, State: attempt.State}
 	if attempt.Grant != nil {
@@ -548,14 +574,14 @@ func (p *desktopOwnerRPC) ReadActivation(ctx context.Context, r *connect.Request
 func (p *desktopOwnerRPC) activation(ctx context.Context, ref *commonv1.SessionRef, id string, read bool, window uint64, pid uint32, includeImage bool) (*connect.Response[desktopv1.ActivationReference], error) {
 	if read {
 		if _, err := uuid.Parse(id); err != nil || len(id) != 36 {
-			return nil, ownerError(sessions.ErrDesktopAdmission)
+			return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 		}
 	}
 	p.mu.Lock()
 	session, err := p.resolve(ctx, ref)
 	p.mu.Unlock()
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	var out *connect.Response[desktopv1.ActivationReference]
 	if read {
@@ -568,7 +594,7 @@ func (p *desktopOwnerRPC) activation(ctx context.Context, ref *commonv1.SessionR
 		}
 	}
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	// A helper reply cannot outlive current owner admission or silently substitute
 	// another context during a read. Return a known-field projection only.
@@ -576,10 +602,10 @@ func (p *desktopOwnerRPC) activation(ctx context.Context, ref *commonv1.SessionR
 	current, err := p.resolve(ctx, ref)
 	p.mu.Unlock()
 	if err != nil || current.grant.ID != session.grant.ID || ctx.Err() != nil {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	if out == nil || !validActivationReference(out.Msg, session.grant.Lease.ExpiresAt, time.Now()) || (read && out.Msg.ContextId != id) || (!read && out.Msg.HasImage != includeImage) {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	return connect.NewResponse(projectActivationReference(out.Msg)), nil
 }
@@ -604,15 +630,15 @@ func validActivationReference(value *desktopv1.ActivationReference, leaseExpiry,
 // as the identity of the native process owning a window on this desktop.
 func (p *desktopOwnerRPC) CaptureCompanionActivation(ctx context.Context, r *connect.Request[desktopv1.OwnerCompanionActivationRequest]) (*connect.Response[desktopv1.ActivationReference], error) {
 	if _, forwarded := ctx.Value(desktopWebIdentityKey{}).(owneridentity.Identity); forwarded {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	socket, ok := ctx.Value(ownerConnectionKey{}).(*net.UnixConn)
 	if !ok || r.Msg.CompanionWindow == 0 {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	pid, err := localprincipal.PeerPID(socket)
 	if err != nil {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	return p.activation(ctx, r.Msg.Session, "", false, r.Msg.CompanionWindow, pid, r.Msg.IncludeImage)
 }
@@ -620,17 +646,17 @@ func (p *desktopOwnerRPC) CaptureCompanionActivation(ctx context.Context, r *con
 func (p *desktopOwnerRPC) DeleteActivation(ctx context.Context, r *connect.Request[desktopv1.OwnerReadActivationRequest]) (*connect.Response[desktopv1.StopResponse], error) {
 	id, err := uuid.Parse(r.Msg.ContextId)
 	if err != nil || id == uuid.Nil || id.String() != r.Msg.ContextId {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	p.mu.Lock()
 	session, err := p.resolve(ctx, r.Msg.Session)
 	p.mu.Unlock()
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	_, err = p.helper.DeleteActivation(ctx, helperRequest(&desktopv1.ReadActivationRequest{Lease: helperLease(session.grant), ContextId: r.Msg.ContextId}, session.token))
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	return connect.NewResponse(&desktopv1.StopResponse{}), nil
 }
@@ -638,25 +664,25 @@ func (p *desktopOwnerRPC) DeleteActivation(ctx context.Context, r *connect.Reque
 func (p *desktopOwnerRPC) ReadActivationImage(ctx context.Context, r *connect.Request[desktopv1.OwnerReadActivationRequest]) (*connect.Response[desktopv1.ActivationImage], error) {
 	id, err := uuid.Parse(r.Msg.ContextId)
 	if err != nil || id == uuid.Nil || id.String() != r.Msg.ContextId {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	p.mu.Lock()
 	session, err := p.resolve(ctx, r.Msg.Session)
 	p.mu.Unlock()
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	out, err := p.helper.ReadActivationImage(ctx, helperRequest(&desktopv1.ReadActivationRequest{Lease: helperLease(session.grant), ContextId: r.Msg.ContextId}, session.token))
 	if err != nil {
-		return nil, ownerError(err)
+		return nil, sessions.DesktopRPCError(err)
 	}
 	if out == nil || out.Msg == nil || !validActivationImage(out.Msg, session.grant.Lease.ExpiresAt, time.Now()) || out.Msg.Reference.ContextId != r.Msg.ContextId {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	// Reuse owner and helper admission/read validation after pixel transfer.
 	current, err := p.activation(ctx, r.Msg.Session, r.Msg.ContextId, true, 0, 0, false)
 	if err != nil || !proto.Equal(current.Msg, projectActivationReference(out.Msg.Reference)) {
-		return nil, ownerError(sessions.ErrDesktopAdmission)
+		return nil, sessions.DesktopRPCError(sessions.ErrDesktopAdmission)
 	}
 	return connect.NewResponse(&desktopv1.ActivationImage{Reference: current.Msg, Png: out.Msg.Png}), nil
 }

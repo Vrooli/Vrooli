@@ -692,6 +692,16 @@
               "description": "Machine id"
             }
           ],
+          "flags": [
+            {
+              "name": "expected-node",
+              "description": "Reviewed node id. Pair with --expected-generation for a scoped release."
+            },
+            {
+              "name": "expected-generation",
+              "description": "Positive enrollment generation recorded with --expected-node."
+            }
+          ],
           "binding": {
             "kind": "connect-rpc",
             "service": "MachineService",
@@ -853,8 +863,12 @@
               "description": "Reject the request instead of approving it"
             },
             {
+              "name": "preset",
+              "description": "Catalog-derived permission preset to grant (read-only | operate | full-control). Defaults to read-only when neither --preset nor --scopes is supplied."
+            },
+            {
               "name": "scopes",
-              "description": "Comma-separated catalog grants (<namespace>:<effect>, with catalog wildcards)"
+              "description": "Comma-separated catalog grants (<namespace>:<effect>, with catalog wildcards). Mutually exclusive with --preset."
             },
             {
               "name": "confirm",
@@ -2343,7 +2357,7 @@
       "commands": [
         {
           "name": "status",
-          "description": "Show canonical endpoint, local health, and latest candidate admission",
+          "description": "Show canonical endpoint, local health, latest candidate admission, and pending machine join",
           "binding": { "kind": "local" },
           "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] }
         },
@@ -2360,29 +2374,29 @@
         {
           "name": "firewall-inspect",
           "description": "Inspect exact UFW admission evidence through the setup-managed broker",
-          "flags": [{ "name": "candidate-ip", "required": true, "description": "Exact source IP recorded for the failed candidate admission" }],
+          "flags": [{ "name": "candidate-ip", "required": true, "description": "Candidate source IP recorded by a failed onboarding admission, reported by a pending machine join, or supplied explicitly by the owner" }],
           "binding": { "kind": "local" },
           "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] }
         },
         {
           "name": "firewall-preview",
           "description": "Preview the exact scoped admission before confirming a mutation",
-          "flags": [{ "name": "candidate-ip", "required": true, "description": "Exact source IP recorded for the failed candidate admission" }],
+          "flags": [{ "name": "candidate-ip", "required": true, "description": "Candidate source IP recorded by a failed onboarding admission, reported by a pending machine join, or supplied explicitly by the owner" }],
           "binding": { "kind": "local" },
           "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] }
         },
         {
           "name": "firewall-verify",
           "description": "Verify exact UFW admission evidence through the setup-managed broker",
-          "flags": [{ "name": "candidate-ip", "required": true, "description": "Exact source IP recorded for the failed candidate admission" }],
+          "flags": [{ "name": "candidate-ip", "required": true, "description": "Candidate source IP recorded by a failed onboarding admission, reported by a pending machine join, or supplied explicitly by the owner" }],
           "binding": { "kind": "local" },
           "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] }
         },
         {
           "name": "firewall-allow",
-          "description": "Allow one candidate IP to Bridge port 18767 after explicit confirmation",
+          "description": "Allow one candidate IP (onboarding admission, pending join, or explicit owner IP) to Bridge port 18767 after explicit confirmation",
           "flags": [
-            { "name": "candidate-ip", "required": true, "description": "Exact source IP recorded for the failed candidate admission" },
+            { "name": "candidate-ip", "required": true, "description": "Candidate source IP recorded by a failed onboarding admission, reported by a pending machine join, or supplied explicitly by the owner" },
             { "name": "confirm", "required": true, "description": "Required literal confirmation: true" }
           ],
           "binding": { "kind": "local" },
@@ -2392,7 +2406,7 @@
           "name": "firewall-revoke",
           "description": "Remove the exact managed candidate admission rule after explicit confirmation",
           "flags": [
-            { "name": "candidate-ip", "required": true, "description": "Exact source IP recorded for the failed candidate admission" },
+            { "name": "candidate-ip", "required": true, "description": "Candidate source IP recorded by a failed onboarding admission, reported by a pending machine join, or supplied explicitly by the owner" },
             { "name": "confirm", "required": true, "description": "Required literal confirmation: true" }
           ],
           "binding": { "kind": "local" },
@@ -2537,6 +2551,26 @@
       "service": "ArtifactsService",
       "method": "UploadRunArtifact",
       "reason": "Node-facing authenticated upload called by the bridge agent after a typed job produces bounded evidence; there is no operator upload command."
+    },
+    {
+      "service": "ArtifactsService",
+      "method": "StartClosureShipment",
+      "reason": "Closure shipment is initiated by the onboarding/deployment-manager handoff with a verified selection receipt and exact inventory; there is no standalone operator CLI command."
+    },
+    {
+      "service": "ArtifactsService",
+      "method": "GetClosureShipment",
+      "reason": "Closure shipment receipts are read in the owner's deployment/onboarding workflow; the CLI exposes the underlying distribution and run-artifact commands instead."
+    },
+    {
+      "service": "ArtifactsService",
+      "method": "ReconcileClosureShipment",
+      "reason": "Closure shipment reconciliation is part of the control-plane recovery workflow, not a routine operator CLI command."
+    },
+    {
+      "service": "ArtifactsService",
+      "method": "RollbackClosureShipment",
+      "reason": "Closure shipment rollback is governed by the deployment/onboarding workflow rather than a standalone artifact CLI command."
     },
     {
       "service": "PairingService",

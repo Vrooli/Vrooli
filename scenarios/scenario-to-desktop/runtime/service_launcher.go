@@ -46,9 +46,7 @@ func (s *Supervisor) applyPlaywrightConventions(svc manifest.Service, env map[st
 	cfg := assets.PlaywrightConfig{
 		BundlePath: s.opts.BundlePath,
 		FS:         s.fs,
-		EnvReader:  s.envReader,
 		Ports:      s.portAllocator,
-		Telemetry:  s.telemetry,
 	}
 	return assets.ApplyPlaywrightConventions(cfg, svc, env)
 }
@@ -343,6 +341,7 @@ func (s *Supervisor) prepareServiceEnv(ctx context.Context, svc manifest.Service
 		return nil, err
 	}
 
+	s.bindDeviceControl(ownerScenario, envMap)
 	s.bindWorkspaceLinks(svc, envMap)
 	return envMap, nil
 }
@@ -550,9 +549,19 @@ func (s *Supervisor) buildUIHandler(svc manifest.Service, serveRoot string) http
 	}
 
 	apiProxy := s.buildAPIProxy(svc)
+	privateRenderer := s.privateRenderer(svc)
 	fileServer := http.FileServer(http.Dir(serveRoot))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if privateRenderer != nil {
+			w.Header().Set("X-Frame-Options", "DENY")
+			w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+			if deviceControlAPI(r.URL.Path) {
+				privateRenderer.ServeHTTP(w, r)
+				return
+			}
+			r.Header.Del(rendererProofHeader)
+		}
 		if r.URL.Path == healthPath {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
@@ -583,7 +592,7 @@ func (s *Supervisor) buildUIHandler(svc manifest.Service, serveRoot string) http
 				return
 			}
 		}
-		if apiProxy != nil {
+		if apiProxy != nil && privateRenderer == nil {
 			apiProxy.ServeHTTP(w, r)
 			return
 		}
@@ -601,7 +610,20 @@ func (s *Supervisor) buildAPIProxy(ui ...manifest.Service) *httputil.ReverseProx
 		return nil
 	}
 	target, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", apiPort))
-	return httputil.NewSingleHostReverseProxy(target)
+	proxy := httputil.NewSingleHostReverseProxy(target)
+	if len(ui) == 1 && ui[0].ID == "ui" && s.opts.Manifest.App.Scenario == "web-console" {
+		// Web Console binds operator requests to its allocated UI authority.
+		// Replace any client-supplied authority only on the local renderer hop.
+		direct := proxy.Director
+		proxy.Director = func(r *http.Request) {
+			direct(r)
+			r.Header.Del("X-Forwarded-Host")
+			if peer, _, err := net.SplitHostPort(r.RemoteAddr); err == nil && net.ParseIP(peer).IsLoopback() {
+				r.Header.Set("X-Forwarded-Host", r.Host)
+			}
+		}
+	}
+	return proxy
 }
 
 // resolveAPIPort binds each UI to its own declared API. Embedded peer APIs

@@ -48,7 +48,7 @@ func TestPackagedWebConsoleFixtureRefusesWrongScenarioModeAndMissingTargetOwner(
 	}{
 		{name: "wrong scenario", request: func() validationmatrix.CellRequest {
 			r := base
-			r.Cell = &domainv1.ValidationCell{ScenarioName: "browser-automation-studio", JourneyId: packagedWebConsoleMonetizationJourneyID}
+			r.Cell = &domainv1.ValidationCell{ScenarioName: "device-control", JourneyId: packagedWebConsoleMonetizationJourneyID}
 			return r
 		}(), artifact: artifact, contains: "outside its registered scenario"},
 		{name: "proxy artifact", request: func() validationmatrix.CellRequest { r := base; r.DeploymentMode = "proxy"; return r }(), artifact: artifact, contains: "bundled root API"},

@@ -40,7 +40,7 @@ remained available.
 
 ### Architectural recommendation
 
-Reuse `delivery-ramp-go` for matrix semantics, BAS for semantic workflows,
+Reuse `delivery-ramp-go` for matrix semantics, Device Control for semantic workflows,
 Bridge for authenticated transport, desktop adapters for native execution,
 the credential authority for secret policy, and Deployment Manager for approval.
 Keep host lifecycle and recovery in the control plane.
@@ -94,7 +94,7 @@ acceptance evidence for each work stage.
 ## Related Scenarios & Resources
 - **deployment-manager** and **scenario-dependency-analyzer** will consume desktop telemetry and bundle manifests once offline builds mature.
 - **app-monitor**/**Cloudflare tunnel** remain the primary exposure path for thin clients; **scenario-auditor** references deployment telemetry for health signals.
-- Capabilities that matter for bundling: `postgres` (build metadata), `redis` (cache), `browser-automation-studio` (screenshot validation), and eventually local model runtimes for offline inference.
+- Capabilities that matter for bundling: `postgres` (build metadata), `redis` (cache), `device-control` (screenshot validation), and eventually local model runtimes for offline inference.
 
 ## Open Questions
 - How will bundle manifests express dependency swaps (e.g., Ollama/Postgres replacements) so desktop runtime can honor them without shipping heavy services?

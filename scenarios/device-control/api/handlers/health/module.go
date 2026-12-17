@@ -3,8 +3,8 @@ package health
 import (
 	"net/http"
 
-	"device-control/internal/database"
-	"device-control/internal/module"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/database"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/module"
 
 	"github.com/gorilla/mux"
 )

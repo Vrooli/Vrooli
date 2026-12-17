@@ -11,7 +11,7 @@ describe("desktop validation context propagation", () => {
     const artifactDigest = `sha256:${"a".repeat(64)}`;
     const validationEnv = (extra: Record<string, string> = {}) => ({
         VROOLI_VALIDATION_CONTEXT_ID: "ctx-1",
-        VROOLI_VALIDATION_SCENARIO: "browser-automation-studio",
+        VROOLI_VALIDATION_SCENARIO: "device-control",
         VROOLI_VALIDATION_ARTIFACT_DIGEST: artifactDigest,
         VROOLI_VALIDATION_TARGET_ID: "local-linux-amd64",
         VROOLI_VALIDATION_ISOLATION_LEASE: "lease-1",

@@ -26,11 +26,37 @@ import (
 	pairingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/pairing"
 )
 
-type fakeRegistrar struct{ n int }
+type fakeRegistrar struct {
+	n     int
+	nodes map[string]string
+}
 
 func (f *fakeRegistrar) RegisterNode(_ context.Context, _ internalpairing.NodeFacts) (string, error) {
 	f.n++
 	return "node-1", nil
+}
+
+func (f *fakeRegistrar) RegisterNodeWithCorrelation(_ context.Context, _ internalpairing.NodeFacts, correlation string) (string, error) {
+	if id := f.nodes[correlation]; id != "" {
+		return id, nil
+	}
+	f.n++
+	if f.nodes == nil {
+		f.nodes = map[string]string{}
+	}
+	f.nodes[correlation] = "node-1"
+	return "node-1", nil
+}
+
+func (f *fakeRegistrar) FindNodeByPairingCorrelation(_ context.Context, correlation string) (string, error) {
+	if id := f.nodes[correlation]; id != "" {
+		return id, nil
+	}
+	return "", internalpairing.ErrCodeNotFound
+}
+
+func (f *fakeRegistrar) UpdateNodeScopes(_ context.Context, _ string, _ []string) error {
+	return nil
 }
 
 func newHandler(t *testing.T) *connectHandler {

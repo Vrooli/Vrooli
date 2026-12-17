@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"device-control/internal/desktophelper"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
 )
 
 type testLogin struct {
@@ -20,9 +20,11 @@ type testLogin struct {
 	checkErr error
 }
 
-func (l *testLogin) Close() error                                                      { l.closed = true; return nil }
-func (l *testLogin) CheckSession(context.Context) error                                { return l.checkErr }
-func (l *testLogin) open(context.Context, desktophelper.Config) (portalDesktop, error) { return l, nil }
+func (l *testLogin) Close() error                       { l.closed = true; return nil }
+func (l *testLogin) CheckSession(context.Context) error { return l.checkErr }
+func (l *testLogin) open(context.Context, desktophelper.Config) (desktophelper.Login, error) {
+	return l, nil
+}
 
 func TestPortalOwnerPreparation(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "new")
@@ -90,7 +92,7 @@ func TestPortalOwnerRejectsAmbiguousOrUnprotectedSetup(t *testing.T) {
 func TestDesktopPairingBootstrap(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "owner")
 	require.NoError(t, os.Chmod(filepath.Dir(dir), 0700))
-	args := []string{"--session", "86", "--wayland", "gnome", "--create", dir, "--host", "node", "--device", "device", "--confirm-on-desktop"}
+	args := []string{"--session", "86", "--wayland", "gnome", "--create", dir, "--host", "node", "--confirm-on-desktop"}
 	login := &testLogin{}
 	require.Error(t, preparePortalOwner(context.Background(), append(args, "--operator-subject", "other"), io.Discard, io.Discard, login.open))
 	require.NoError(t, preparePortalOwner(context.Background(), args, io.Discard, io.Discard, login.open))
@@ -98,6 +100,7 @@ func TestDesktopPairingBootstrap(t *testing.T) {
 	cfg, err := desktophelper.LoadOwnerBootstrap(path)
 	require.NoError(t, err)
 	require.True(t, cfg.ConfirmOnDesktop)
+	require.Equal(t, "host-desktop", cfg.DeviceID)
 	require.Empty(t, cfg.OperatorSubject)
 	require.NoError(t, desktophelper.PinPortalOperator(path, cfg, "one"))
 	require.Error(t, desktophelper.PinPortalOperator(path, cfg, "two"))

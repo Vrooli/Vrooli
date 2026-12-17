@@ -10,9 +10,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/vrooli/api-core/schedule"
 	"vrooli-bridge/internal/onboard"
 	"vrooli-bridge/internal/onboard/mocks"
+
+	"github.com/vrooli/api-core/schedule"
 )
 
 // fakeEscrow records every save and the order of events against the node CLI,
@@ -193,11 +194,17 @@ func boolText(value bool) string {
 
 func runStoreOnboarding(t *testing.T, node *nodeScript, escrow *fakeEscrow) (*mocks.FakeSSHDriver, onboard.Op, []onboard.StepEvent) {
 	t.Helper()
+	return runStoreOnboardingOn(t, node, escrow, onboard.NodePlatform{})
+}
+
+func runStoreOnboardingOn(t *testing.T, node *nodeScript, escrow *fakeEscrow, platform onboard.NodePlatform) (*mocks.FakeSSHDriver, onboard.Op, []onboard.StepEvent) {
+	t.Helper()
 	repo := mocks.NewFakeRepository()
-	driver := &mocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID), NodeCLI: node.run}
+	driver := &mocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID), NodeCLI: node.run, DetectedPlatform: platform}
 	svc := onboard.NewService(repo, driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(),
 		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}),
 		onboard.WithCredentialStoreEscrow(escrow),
+		onboard.WithRevisionResolver(&fakeRevResolver{}),
 	)
 	dec, err := svc.Start(context.Background(), validInput())
 	require.NoError(t, err)
@@ -266,6 +273,31 @@ func TestCredentialStore_NewNodeGetsAStoreWhosePassphraseIsEscrowedFirst(t *test
 	require.Equal(t, onboard.StepStatusOK, last.Status)
 	require.Contains(t, last.Detail, "escrowed on this control plane")
 	require.Contains(t, last.Detail, "login keychain is locked", "a blocked unattended wrap is reported, not fatal")
+	assertSecretNowhere(t, secret, driver, op, events)
+}
+
+// Windows nodes use the same credential-store onboarding path as every other
+// platform: the node CLI is reached through PowerShell, the generated
+// passphrase rides stdin, and the escrow is recorded before node changes.
+func TestCredentialStore_WindowsNodeIsProvisionedAndEscrowed(t *testing.T) {
+	node := &nodeScript{rewrapExit: 1, rewrapOut: `{"enabled":false,"blocked":"DPAPI wrap unavailable"}`}
+	escrow := &fakeEscrow{}
+	escrow.journal = &node.journal
+	driver, op, events := runStoreOnboardingOn(t, node, escrow, onboard.NodePlatform{OS: "windows", Arch: "amd64"})
+
+	require.Equal(t, onboard.StatePaired, op.State)
+	key := "node-" + testNodeID
+	require.Equal(t, []string{key}, escrow.saved)
+	secret := string(escrow.values[key])
+	require.NotEmpty(t, secret)
+	require.Equal(t, []string{"status", "escrow-save", "init", "rewrap"}, node.journal)
+
+	final := storeEvents(events)
+	require.NotEmpty(t, final)
+	last := final[len(final)-1]
+	require.Equal(t, onboard.StepStatusOK, last.Status)
+	require.Contains(t, last.Detail, "escrowed on this control plane")
+	require.NotContains(t, last.Detail, "Windows node: its credential store stays")
 	assertSecretNowhere(t, secret, driver, op, events)
 }
 
@@ -414,6 +446,7 @@ func runStoreOnboardingWithGrant(t *testing.T, node *nodeScript, escrow *fakeEsc
 		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}),
 		onboard.WithCredentialStoreEscrow(escrow),
 		onboard.WithNodeStoreGrant(grant),
+		onboard.WithRevisionResolver(&fakeRevResolver{}),
 	)
 	dec, err := svc.Start(context.Background(), validInput())
 	require.NoError(t, err)

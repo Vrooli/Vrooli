@@ -1,51 +1,54 @@
-# Quickstart — Device Control
+# Run your first check
 
-Run the scenario, see your devices, and take a screenshot.
+Start with an isolated browser. No phone, personal tab, payment or cloud account is required.
 
 ## Prerequisites
 
-- The `vrooli` CLI on `PATH` (`vrooli help`); run `make setup` once from the workspace root if it is missing.
-- `adb` (the `android-sdk` resource) for Android phones, tablets and Google TVs.
+In a Vrooli checkout, use the workspace Go and Node toolchains, pnpm and the `vrooli` CLI. The managed browser needs the pinned Chromium runtime. The [standalone verification client](../verification/INSTALL.md) has its own installation path for agents and CI.
 
-## Start
+## 1 — Setup
 
-```bash
-make setup   # once, and after dependency changes
-make start   # API and UI; ports are allocated for you
-make status
+From `scenarios/device-control`, prepare the service and its local tools.
+
+```sh
+make setup
 ```
 
-## Use it
+If the verification browser is missing, use [the runtime instructions](../verification/README.md). For an offline installation, use the retained archives described in the [packaging guide](../bundle/README.md). Install Android or desktop helpers only for those surfaces.
 
-```bash
-device-control device list                       # your devices, one row each, with what each can do
-device-control device screenshot "SmartTV 4K"    # wakes it, captures, prints the saved PNG path
-device-control device open "SmartTV 4K" --app netflix
-device-control device record moto_g_7_ --seconds 8
-device-control device evidence <evidence-id> --out shot.png
+## 2 — Start
+
+```sh
+make start
+vrooli scenario wait device-control
 ```
 
-Every verb accepts `--json`. A `capability_gap` or failure prints
-`next_actions`, the exact commands that fix it.
+The wait command returns when startup succeeds or fails. Read the reported failure and consult the [runbook](operations/RUNBOOK.md) if it exits unsuccessfully.
 
-## Connect a device
+## 3 — Open
 
-```bash
-device-control device connect --kind android     # guided ladder for a phone (USB, then wireless)
-device-control device connect --kind google-tv   # discovery, pairing, ADB network debugging
-device-control device relations                  # transports that may be one device
-device-control device relation-confirm <candidate-id>
+Open Device Control in your browser. There is no sign-in and no terminal step: the person who opens it is its local operator. To find or open the address from a shell:
+
+```sh
+device-control studio --open
 ```
 
-[guides/connecting-a-device.md](guides/connecting-a-device.md) has the full
-walkthrough.
+From another device, use Web Console through the access-protected tunnel. Try the example first or connect an isolated browser. **Live** shows who has control. Personal Chrome tabs, passwords and account consent stay with you; to connect an existing tab, follow [the sharing steps](../skills/browser-agent-access/SKILL.md#share-a-tab-or-pause-for-the-user).
 
-## Test it
+## 4 — Verify a page
 
-```bash
-make test                                        # vrooli scenario test device-control
-vrooli scenario test device-control --phases unit
+The built-in healthy fixture exposes a button that reveals text. This command loads the fixture in fresh desktop and mobile Chromium contexts, checks the initial text, clicks the button and checks the new content.
+
+```sh
+device-control verify website fixture://healthy --profile standard --expect Ready \
+  --click 'Show details' --then Details --key quickstart-1 --json
+device-control verify list --json
 ```
 
-Next: [START-HERE.md](START-HERE.md), [concepts/ARCHITECTURE.md](concepts/ARCHITECTURE.md),
-[internal/TESTING.md](internal/TESTING.md).
+Save the returned ID to retrieve the result later. Reuse the key for a retry of the same request. Choose a new key for a new check. The mobile view is browser emulation. Real phone interaction requires a separate target.
+
+If a check finds a defect, the CLI returns a nonzero status with the report. If it says `unavailable`, inspect the explanation before drawing a conclusion about the page. See [verification and evidence](../verification/README.md).
+
+## 5 — Run the tests
+
+Use [the targeted checks](internal/TESTING.md) for the boundary you changed. For scenario release validation, use Test Genie and its returned wait command. Keep real devices, personal accounts and paid services out of fixture runs.

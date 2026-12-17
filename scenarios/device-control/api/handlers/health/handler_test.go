@@ -8,10 +8,10 @@ import (
 	"net/http"
 	"testing"
 
-	"device-control/handlers/health"
-	"device-control/internal/buildidentity"
-	"device-control/internal/module"
-	"device-control/internal/server"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/handlers/health"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/buildidentity"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/module"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/server"
 
 	"github.com/vrooli/api-core/apihttptest"
 	"github.com/vrooli/api-core/databasetest"

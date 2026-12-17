@@ -83,11 +83,6 @@ interface SplashAPI {
     notifyEscape: () => void;
 
     /**
-     * Notify main process that splash is ready (fully loaded).
-     */
-    notifyReady: () => void;
-
-    /**
      * Register a callback for log entries.
      * @param callback - Function called when a log is appended
      */
@@ -127,13 +122,25 @@ const copyLogsResultCallbacks = new Set<CopyLogsResultCallback>();
 const CHANNELS = {
     STATUS_UPDATE: "splash:status-update",
     ESCAPE_PRESSED: "splash:escape-pressed",
-    READY: "splash:ready",
+    FIRST_PAINT: "splash:first-paint",
     LOG_APPEND: "splash:log-append",
     LOG_CLEAR: "splash:log-clear",
     COPY_LOGS: "splash:copy-logs",
     COPY_LOGS_RESULT: "splash:copy-logs-result",
     RETRY: "splash:retry",
 };
+
+// Observe paint from the isolated preload. Visibility, DOM readiness and
+// IPC delivery time cannot establish when Chromium first painted the splash.
+if (typeof PerformanceObserver !== "undefined" && PerformanceObserver.supportedEntryTypes.includes("paint")) {
+    const observer = new PerformanceObserver((list) => {
+        const paint = list.getEntriesByName("first-paint", "paint")[0];
+        if (!paint) return;
+        observer.disconnect();
+        ipcRenderer.send(CHANNELS.FIRST_PAINT, new Date(performance.timeOrigin + paint.startTime).toISOString());
+    });
+    observer.observe({ type: "paint", buffered: true });
+}
 
 // Create the splash API
 const splashAPI: SplashAPI = {
@@ -166,11 +173,6 @@ const splashAPI: SplashAPI = {
     notifyEscape: () => {
         console.log("[Splash] Escape key pressed, notifying main process");
         ipcRenderer.send(CHANNELS.ESCAPE_PRESSED);
-    },
-
-    notifyReady: () => {
-        console.log("[Splash] Splash window ready");
-        ipcRenderer.send(CHANNELS.READY);
     },
 
     onLogAppend: (callback: LogAppendCallback) => {

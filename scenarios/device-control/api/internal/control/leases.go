@@ -2,6 +2,8 @@ package control
 
 import (
 	"context"
+
+	"crypto/subtle"
 	"fmt"
 	"sort"
 	"strings"
@@ -9,18 +11,22 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/vrooli/api-core/database"
+	coredb "github.com/vrooli/api-core/database"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 )
 
 func (s *Service) loadSessions() error {
 	if s.db == nil {
 		return nil
 	}
-	// Agent grants and in-flight Prepare operations belong to this process.
-	if _, err := s.db.ExecContext(context.Background(), `UPDATE device_control_sessions SET state = 'expired', lease_token = '' WHERE state = 'held' AND (actor GLOB ? OR actor GLOB ?)`, deviceTargetAgentActorPrefix+"*", deviceTargetPrepareActorPrefix+"*"); err != nil {
+	// Agent, Prepare and signed desktop grants belong to this process.
+	if _, err := s.db.ExecContext(context.Background(), `UPDATE device_control_sessions SET state = 'expired', lease_digest = '',
+ bridge_device_id='', bridge_host_id='', bridge_kind='', bridge_serial='' WHERE state = 'held' AND (lease_digest='' OR julianday(expires_at)<=julianday('now') OR actor GLOB ? OR actor GLOB ? OR actor GLOB ?)`, deviceTargetAgentActorPrefix+"*", deviceTargetPrepareActorPrefix+"*", desktopOwnerActorPrefix+"*"); err != nil {
 		return fmt.Errorf("expire transient device target sessions: %w", err)
 	}
-	rows, err := s.db.QueryContext(context.Background(), `SELECT id, device_id, actor, state, lease_token, kill_reason, expires_at, created_at, observation_only FROM device_control_sessions`)
+	rows, err := s.db.QueryContext(context.Background(), `SELECT id, device_id, actor, state, lease_digest, kill_reason, expires_at, created_at, observation_only,
+ bridge_device_id, bridge_host_id, bridge_kind, bridge_serial
+ FROM device_control_sessions WHERE state='held'`)
 	if err != nil {
 		return fmt.Errorf("load device sessions: %w", err)
 	}
@@ -28,7 +34,8 @@ func (s *Service) loadSessions() error {
 	for rows.Next() {
 		var session Session
 		var expires, created string
-		if err := rows.Scan(&session.ID, &session.DeviceID, &session.Actor, &session.State, &session.LeaseToken, &session.KillReason, &expires, &created, &session.ObservationOnly); err != nil {
+		if err := rows.Scan(&session.ID, &session.DeviceID, &session.Actor, &session.State, &session.Verifier, &session.KillReason, &expires, &created, &session.ObservationOnly,
+			&session.Bridge.ID, &session.Bridge.HostNodeID, &session.Bridge.Kind, &session.Bridge.Serial); err != nil {
 			return fmt.Errorf("read device session: %w", err)
 		}
 		session.ExpiresAt, err = time.Parse(time.RFC3339Nano, expires)
@@ -48,8 +55,8 @@ func (s *Service) loadSessions() error {
 // lease release and other operations using the same lease.
 func (s *Service) registerSessionOperation(ctx context.Context, session Session, deviceID string, duration time.Duration) (context.Context, func(), error) {
 	s.sessionMu.Lock()
-	current, held := s.sessions[session.ID]
-	if !held || current.State != "held" || current.DeviceID != deviceID || current.LeaseToken != session.LeaseToken || !time.Now().Before(current.ExpiresAt) {
+	ctx, current, held := s.operationLeaseLocked(ctx, session, deviceID)
+	if !held {
 		s.sessionMu.Unlock()
 		return nil, nil, fmt.Errorf("lease is no longer held")
 	}
@@ -76,9 +83,16 @@ func (s *Service) registerSessionOperation(ctx context.Context, session Session,
 			s.sessionMu.Lock()
 			delete(s.activeCancels, session.ID)
 			delete(s.sessionDrains, session.ID)
+			if s.sessions[session.ID].State != "held" {
+				delete(s.sessions, session.ID)
+			}
 			close(done)
 			s.sessionMu.Unlock()
 		})
+	}
+	if err := s.checkLeaseAttachment(operationCtx, current); err != nil {
+		cleanup()
+		return nil, nil, err
 	}
 	return operationCtx, cleanup, nil
 }
@@ -88,8 +102,8 @@ func (s *Service) Acquire(deviceID, actor string, ttl time.Duration) (Session, e
 }
 
 func (s *Service) AcquireContext(ctx context.Context, deviceID, actor string, ttl time.Duration) (Session, error) {
-	if isDeviceTargetActor(actor) {
-		return Session{}, fmt.Errorf("actor name is reserved for device targets")
+	if isDeviceTargetActor(actor) || strings.HasPrefix(actor, desktopOwnerActorPrefix) {
+		return Session{}, fmt.Errorf("actor name is reserved for a private control session")
 	}
 	return s.acquireSession(ctx, deviceID, actor, ttl, false)
 }
@@ -97,8 +111,8 @@ func (s *Service) AcquireContext(ctx context.Context, deviceID, actor string, tt
 // AcquireObservationContext creates bounded read authority without occupying the
 // exclusive input lease. No existing actuation token validator accepts it.
 func (s *Service) AcquireObservationContext(ctx context.Context, deviceID, actor string, ttl time.Duration) (Session, error) {
-	if isDeviceTargetActor(actor) {
-		return Session{}, fmt.Errorf("actor name is reserved for device targets")
+	if isDeviceTargetActor(actor) || strings.HasPrefix(actor, desktopOwnerActorPrefix) {
+		return Session{}, fmt.Errorf("actor name is reserved for a private control session")
 	}
 	if ttl <= 0 || ttl > 10*time.Minute {
 		return Session{}, fmt.Errorf("invalid observation lifetime")
@@ -110,34 +124,12 @@ func (s *Service) acquireSession(ctx context.Context, deviceID, actor string, tt
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if err := s.ensureSessionTable(ctx); err != nil {
-		return Session{}, err
-	}
 	s.sessionMu.Lock()
 	defer s.sessionMu.Unlock()
-	if !observationOnly && s.deviceTargetTurns[deviceID] != nil && s.deviceTargetTurns[deviceID].transferring {
+	if s.deviceTargetTurns[deviceID] != nil && s.deviceTargetTurns[deviceID].transferring {
 		return Session{}, ErrDeviceTargetBusy
 	}
 	return s.acquireSessionLocked(ctx, deviceID, actor, ttl, observationOnly, time.Time{})
-}
-
-func (s *Service) ensureSessionTable(ctx context.Context) error {
-	// Routed test pools (and other per-request database selectors) can be
-	// installed after Service construction. Reconcile the additive session
-	// column on the active pool before the first write so an older or freshly
-	// created routed table cannot fail at lease admission.
-	if s.db != nil {
-		if err := database.EnsureSchemas(ctx, s.db, database.SchemaProviderFunc(func() string {
-			return `CREATE TABLE IF NOT EXISTS device_control_sessions (
- id TEXT PRIMARY KEY, device_id TEXT NOT NULL, actor TEXT NOT NULL,
- state TEXT NOT NULL, lease_token TEXT NOT NULL DEFAULT '', kill_reason TEXT NOT NULL DEFAULT '',
- expires_at TEXT NOT NULL, created_at TEXT NOT NULL, observation_only INTEGER NOT NULL DEFAULT 0
-);`
-		})); err != nil {
-			return fmt.Errorf("ensure session schema: %w", err)
-		}
-	}
-	return nil
 }
 
 func (s *Service) acquireSessionLocked(ctx context.Context, deviceID, actor string, ttl time.Duration, observationOnly bool, grantExpires time.Time) (Session, error) {
@@ -148,25 +140,40 @@ func (s *Service) acquireSessionLocked(ctx context.Context, deviceID, actor stri
 	if !grantExpires.IsZero() && !now.Before(grantExpires) {
 		return Session{}, ErrDeviceTargetLease
 	}
-	for id, old := range s.sessions {
-		if old.State == "held" && now.After(old.ExpiresAt) {
+	ctx, valid := s.pinSessionRoute(ctx)
+	pool := coredb.ContextPartition(ctx)
+	if !valid {
+		return Session{}, ErrDeviceTargetLease
+	}
+	for _, old := range s.sessions {
+		if old.State != "held" {
+			continue
+		}
+		switch {
+		case old.Partition.Retired():
+			// Its database has gone away. Never persist this cleanup through
+			// the replacement pool. The drain still blocks a competing input.
 			old.State = "expired"
-			s.sessions[id] = old
-			if cancel := s.activeCancels[id]; cancel != nil {
-				cancel()
+			old.Verifier = ""
+			s.retireSessionLocked(old)
+		case old.Partition == pool && !now.Before(old.ExpiresAt):
+			if _, err := s.finishSessionLocked(ctx, old, "expired", ""); err != nil {
+				return Session{}, err
 			}
-			s.closeLeaseEffectAdapterLocked(id)
 		}
 	}
 	if !observationOnly {
 		if old, found := s.controllingSessionLocked(deviceID, now); found {
+			if old.Partition != pool {
+				return Session{}, ErrDeviceTargetBusy
+			}
 			return Session{}, fmt.Errorf("%w: device %s already has a held lease owned by %q until %s", ErrDeviceTargetBusy, deviceID, old.Actor, old.ExpiresAt.Format(time.RFC3339))
 		}
 	}
 	if observationOnly {
 		count := 0
 		for _, old := range s.sessions {
-			if old.DeviceID == deviceID && old.State == "held" && old.ObservationOnly {
+			if old.DeviceID == deviceID && old.State == "held" && old.ObservationOnly && now.Before(old.ExpiresAt) {
 				count++
 			}
 		}
@@ -184,84 +191,87 @@ func (s *Service) acquireSessionLocked(ctx context.Context, deviceID, actor stri
 	if !grantExpires.IsZero() {
 		expires = grantExpires.UTC()
 	}
-	sess := Session{ObservationOnly: observationOnly, ID: uuid.NewString(), DeviceID: deviceID, Actor: actor, State: "held", LeaseToken: uuid.NewString(), ExpiresAt: expires, CreatedAt: now}
+	sess := Session{Bridge: s.attachmentFor(deviceID), ObservationOnly: observationOnly, ID: uuid.NewString(), DeviceID: deviceID, Actor: actor, State: "held", LeaseToken: uuid.NewString(), Partition: pool, ExpiresAt: expires, CreatedAt: now}
+	sess.Verifier = sessions.Digest(sess.LeaseToken)
 	if s.db != nil {
-		if _, err := s.db.ExecContext(ctx, `INSERT INTO device_control_sessions (id, device_id, actor, state, lease_token, kill_reason, expires_at, created_at, observation_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, sess.ID, sess.DeviceID, sess.Actor, sess.State, sess.LeaseToken, sess.KillReason, sess.ExpiresAt.Format(time.RFC3339Nano), sess.CreatedAt.Format(time.RFC3339Nano), sess.ObservationOnly); err != nil {
+		// Persist the original binding. A later inventory refresh must not
+		// upgrade a previously local lease when this service reopens storage.
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO device_control_sessions
+ (id, device_id, actor, state, lease_digest, kill_reason, expires_at, created_at, observation_only,
+  bridge_device_id, bridge_host_id, bridge_kind, bridge_serial)
+ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			sess.ID, sess.DeviceID, sess.Actor, sess.State, sess.Verifier, sess.KillReason, sess.ExpiresAt.Format(time.RFC3339Nano), sess.CreatedAt.Format(time.RFC3339Nano), sess.ObservationOnly,
+			sess.Bridge.ID, sess.Bridge.HostNodeID, sess.Bridge.Kind, sess.Bridge.Serial); err != nil {
 			return Session{}, fmt.Errorf("persist lease: %w", err)
 		}
 	}
-	s.sessions[sess.ID] = sess
+	s.sessions[sess.ID] = sess.WithoutToken()
 	if !observationOnly {
 		if turn := s.deviceTargetTurns[deviceID]; turn != nil {
 			turn.idleEpoch = uuid.New()
-			turn.sessionID, turn.agent, turn.returnTo = "", nil, nil
+			turn.clearAssignment()
 		}
 	}
 	return sess, nil
 }
 
-func (s *Service) ListSessions() []Session {
-	return s.ListSessionsContext(context.Background())
+// Pin the exact database generation before reading cached authority or
+// persisting a transition. Another pool can reuse a lease name. Device
+// exclusivity, by contrast, is global to the hardware.
+func (s *Service) pinSessionRoute(ctx context.Context) (context.Context, bool) {
+	if !coredb.IsTestMode(ctx) {
+		return ctx, true
+	}
+	db, ok := s.db.(interface {
+		ActiveLeaseID() string
+		PinTestPool(context.Context, string) (context.Context, error)
+	})
+	if !ok {
+		return ctx, false
+	}
+	pinned, err := db.PinTestPool(ctx, db.ActiveLeaseID())
+	if err != nil {
+		return ctx, false
+	}
+	return pinned, true
 }
 
-func (s *Service) ListSessionsContext(ctx context.Context) []Session {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
-	if s.db != nil {
-		timeout := s.sessionQueryTimeout
-		if timeout <= 0 {
-			timeout = 750 * time.Millisecond
-		}
-		queryCtx, cancel := context.WithTimeout(ctx, timeout)
-		rows, err := s.db.QueryContext(queryCtx, `SELECT id, device_id, actor, state, lease_token, kill_reason, expires_at, created_at, observation_only FROM device_control_sessions ORDER BY created_at DESC`)
-		if err == nil {
-			defer cancel()
-			defer rows.Close()
-			out := make([]Session, 0)
-			for rows.Next() {
-				var v Session
-				var expires, created string
-				if err := rows.Scan(&v.ID, &v.DeviceID, &v.Actor, &v.State, &v.LeaseToken, &v.KillReason, &expires, &created, &v.ObservationOnly); err != nil {
-					continue
-				}
-				v.ExpiresAt, _ = time.Parse(time.RFC3339Nano, expires)
-				v.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
-				out = append(out, v)
-			}
-			if err := rows.Err(); err == nil {
-				return out
-			}
-		} else {
-			cancel()
-		}
-	}
-	out := make([]Session, 0, len(s.sessions))
-	for _, v := range s.sessions {
-		out = append(out, v)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
-	return out
+func (s *Service) sessionVisible(ctx context.Context, session Session) bool {
+	pinned, ok := s.pinSessionRoute(ctx)
+	return ok && session.Partition == coredb.ContextPartition(pinned)
 }
 
-// ListLiveSessions returns only leases that can currently authorize device
-// work. Historical released, killed, and expired sessions remain available to
-// ListSessions for audit/reconstruction, but must not appear in operator live
-// lease surfaces.
+// Call with sessionMu held. A snapshot returned by admission cannot be
+// reused on another device, a newer lease or a different test route.
+func (s *Service) operationLeaseLocked(ctx context.Context, prior Session, deviceID string) (context.Context, Session, bool) {
+	ctx, valid := s.pinSessionRoute(ctx)
+	current, held := s.sessions[prior.ID]
+	return ctx, current, valid && held && current.State == "held" && current.DeviceID == deviceID &&
+		current.Verifier == prior.Verifier && current.Partition == prior.Partition && current.Bridge == prior.Bridge &&
+		time.Now().Before(current.ExpiresAt) && current.Partition == coredb.ContextPartition(ctx)
+}
+
 func (s *Service) ListLiveSessions() []Session {
 	return s.ListLiveSessionsContext(context.Background())
 }
 
 func (s *Service) ListLiveSessionsContext(ctx context.Context) []Session {
+	ctx, ok := s.pinSessionRoute(ctx)
+	pool := coredb.ContextPartition(ctx)
+	if !ok {
+		return []Session{}
+	}
 	now := time.Now()
 	live := make([]Session, 0)
-	for _, session := range s.ListSessionsContext(ctx) {
-		if session.State == "held" && now.Before(session.ExpiresAt) {
-			live = append(live, session)
+	s.sessionMu.Lock()
+	for _, v := range s.sessions {
+		if v.Partition == pool && v.State == "held" && now.Before(v.ExpiresAt) {
+			v.Verifier = ""
+			live = append(live, v.WithoutToken())
 		}
 	}
+	s.sessionMu.Unlock()
+	sort.Slice(live, func(i, j int) bool { return live[i].CreatedAt.After(live[j].CreatedAt) })
 	return live
 }
 
@@ -277,8 +287,13 @@ func (s *Service) Release(id string) (Session, error) {
 	return s.ReleaseContext(context.Background(), id)
 }
 
+// ReleaseContext cleans up an acquired turn, including after a cancelled
+// command. A concurrent kill or expiry may already have finished it. Public
+// requests use EndPublicSession, which still requires a known public session.
 func (s *Service) ReleaseContext(ctx context.Context, id string) (Session, error) {
-	return s.finishContext(ctx, id, "released", "")
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	return s.finishContext(cleanup, id, "released", "")
 }
 
 func (s *Service) sessionForLease(ctx context.Context, deviceID, token string) (Session, error) {
@@ -286,49 +301,33 @@ func (s *Service) sessionForLease(ctx context.Context, deviceID, token string) (
 }
 
 func (s *Service) sessionForAccess(ctx context.Context, deviceID, token string, observation bool) (Session, error) {
-	if err := ctx.Err(); err != nil {
+	session, err := s.sessionToken(ctx, deviceID, token, observation)
+	if err != nil {
 		return Session{}, err
 	}
-	// Attached-device trust is owned by Bridge. Re-read it at the input
-	// boundary so revoking a peripheral grant immediately fences an already
-	// held lease while leaving unrelated local sessions untouched. Inventory is
-	// allowed to cache descriptors; actuation is not allowed to cache trust.
-	if !observation {
-		if device, found := s.devices.Get(deviceID); found && !(device.Kind == "desktop" && (strings.EqualFold(strings.TrimSpace(device.StrategyID), "host-desktop") || strings.EqualFold(strings.TrimSpace(device.Transport), "local"))) && strings.TrimSpace(device.HostNodeID) != "" && s.attached != nil {
-			var attached AttachedDevice
-			var foundAttached bool
-			var err error
-			if reader, ok := s.attached.(AttachedRevocationReader); ok {
-				attached, err = reader.Get(ctx, deviceID)
-				foundAttached = err == nil
-			} else {
-				var devices []AttachedDevice
-				devices, err = s.attached.List(ctx)
-				if err == nil {
-					for _, candidate := range devices {
-						if candidate.ID == deviceID {
-							attached, foundAttached = candidate, true
-							break
-						}
-					}
-				}
-			}
-			if err != nil || !foundAttached {
-				if err == nil {
-					err = fmt.Errorf("device %q was not returned by attached inventory", deviceID)
-				}
-				return Session{}, fmt.Errorf("attached device trust state unavailable: %w", err)
-			}
-			if strings.EqualFold(strings.TrimSpace(attached.TrustState), "revoked") || !strings.EqualFold(strings.TrimSpace(attached.Reachability), "reachable") {
-				return Session{}, fmt.Errorf("attached device %q is no longer authorized", deviceID)
-			}
-		}
+	if err := s.checkLeaseAttachment(ctx, session); err != nil {
+		return Session{}, err
+	}
+	return session, nil
+}
+
+// sessionToken performs only local admission. Callers dispatching operations
+// validate the binding once in registerSessionOperation, under its deadline.
+func (s *Service) sessionToken(ctx context.Context, deviceID, token string, observation bool) (Session, error) {
+	if err := ctx.Err(); err != nil {
+		return Session{}, err
 	}
 	s.sessionMu.Lock()
 	defer s.sessionMu.Unlock()
 	now := time.Now().UTC()
+	ctx, valid := s.pinSessionRoute(ctx)
+	pool := coredb.ContextPartition(ctx)
+	if !valid || token == "" {
+		return Session{}, ErrDeviceTargetLease
+	}
+	verifier := sessions.Digest(token)
 	for _, session := range s.sessions {
-		if session.LeaseToken == token {
+		if session.Partition == pool && subtle.ConstantTimeCompare([]byte(session.Verifier), []byte(verifier)) == 1 {
 			if isDeviceTargetActor(session.Actor) {
 				return Session{}, fmt.Errorf("lease token is invalid for this operation")
 			}
@@ -344,6 +343,7 @@ func (s *Service) sessionForAccess(ctx context.Context, deviceID, token string, 
 			if session.ObservationOnly && !observation {
 				return Session{}, fmt.Errorf("observation session cannot authorize input")
 			}
+			session.LeaseToken = token
 			return session, nil
 		}
 	}
@@ -357,10 +357,35 @@ func (s *Service) ValidateLease(ctx context.Context, deviceID, token string) err
 	return err
 }
 
+// EndPublicSession prevents the unscoped session API from terminating
+// a workspace turn by its visible control ID. Those callers must release
+// through the exact owner lease or use the trusted revocation path.
+func (s *Service) EndPublicSession(ctx context.Context, id string, kill bool) (Session, error) {
+	s.sessionMu.Lock()
+	v, ok := s.sessions[id]
+	if !ok || isDeviceTargetActor(v.Actor) || strings.HasPrefix(v.Actor, desktopOwnerActorPrefix) {
+		s.sessionMu.Unlock()
+		return Session{}, fmt.Errorf("session %q not found", id)
+	}
+	state, reason := "released", ""
+	if kill {
+		state, reason = "killed", "operator requested kill"
+	}
+	finished, err := s.finishSessionLocked(ctx, v, state, reason)
+	s.sessionMu.Unlock()
+	if err == nil {
+		s.retirePendingWebView(ctx, id)
+	}
+	return finished, err
+}
+
 func (s *Service) finishContext(ctx context.Context, id, state, reason string) (Session, error) {
 	s.sessionMu.Lock()
 	defer s.sessionMu.Unlock()
 	v, ok := s.sessions[id]
+	if state == "released" && (!ok || v.State != "held") {
+		return Session{}, nil
+	}
 	if !ok {
 		return Session{}, fmt.Errorf("session %q not found", id)
 	}
@@ -368,23 +393,37 @@ func (s *Service) finishContext(ctx context.Context, id, state, reason string) (
 }
 
 func (s *Service) finishSessionLocked(ctx context.Context, v Session, state, reason string) (Session, error) {
+	ctx, valid := s.pinSessionRoute(ctx)
+	if !valid || v.Partition != coredb.ContextPartition(ctx) {
+		return Session{}, ErrDeviceTargetLease
+	}
 	v.State = state
+	v.Verifier = ""
 	v.KillReason = reason
 	v.LeaseToken = ""
 	if s.db != nil {
-		if _, err := s.db.ExecContext(ctx, `UPDATE device_control_sessions SET state = ?, kill_reason = ?, lease_token = ? WHERE id = ?`, v.State, v.KillReason, v.LeaseToken, v.ID); err != nil {
+		if _, err := s.db.ExecContext(ctx, `UPDATE device_control_sessions SET state = ?, kill_reason = ?, lease_digest = ?,
+ bridge_device_id='', bridge_host_id='', bridge_kind='', bridge_serial='' WHERE id = ?`, v.State, v.KillReason, v.Verifier, v.ID); err != nil {
 			return Session{}, fmt.Errorf("persist session state: %w", err)
 		}
 	}
-	s.sessions[v.ID] = v
+	s.retireSessionLocked(v)
+	return v, nil
+}
+
+func (s *Service) retireSessionLocked(v Session) {
+	if s.activeCancels[v.ID] != nil {
+		s.sessions[v.ID] = v
+	} else {
+		delete(s.sessions, v.ID)
+	}
 	if turn := s.deviceTargetTurns[v.DeviceID]; turn != nil && turn.sessionID == v.ID {
-		turn.sessionID, turn.agent, turn.returnTo = "", nil, nil
+		turn.clearAssignment()
 	}
 	if cancel := s.activeCancels[v.ID]; cancel != nil {
 		cancel()
 	}
 	s.closeLeaseEffectAdapterLocked(v.ID)
-	return v, nil
 }
 
 // An expired or released controller still excludes new input until its

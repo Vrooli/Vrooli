@@ -53,6 +53,8 @@ export function createTelemetryRecorder(
     }
 
     const recorder: ITelemetryRecorder = {
+        session: sessionInfo,
+
         async initialize(): Promise<void> {
             if (initialized) return;
 
@@ -84,8 +86,9 @@ export function createTelemetryRecorder(
         },
 
         async recordSessionOutcome(reason?: string): Promise<void> {
-            if (sessionOutcomeRecorded) return;
-            if (!initialized) return;
+            if (sessionOutcomeRecorded || !initialized) return;
+            // A startup error can race the quit handler during the append.
+            sessionOutcomeRecorded = true;
 
             const failedReason =
                 sessionInfo.failureMessage ||
@@ -102,8 +105,6 @@ export function createTelemetryRecorder(
                 },
                 succeeded ? "info" : "error"
             );
-
-            sessionOutcomeRecorded = true;
         },
 
         getFilePath(): string | null {
@@ -152,8 +153,9 @@ export async function readTelemetryEvents(
             if (parsed && typeof parsed === "object") {
                 events.push(parsed as Record<string, unknown>);
             }
-        } catch (error) {
-            throw new Error(`Telemetry line ${index + 1} is invalid JSON: ${error}`);
+        } catch {
+            // A parser error may quote private values from the malformed line.
+            throw new Error(`Telemetry line ${index + 1} is invalid JSON`);
         }
     });
 

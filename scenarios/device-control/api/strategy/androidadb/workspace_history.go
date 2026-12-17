@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"device-control/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 // ErrWorkspaceCaptureWithheld means Android could not establish a supported

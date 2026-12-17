@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"device-control/strategy"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
 func TestInstallReusesPackageDataForUpdateMigration(t *testing.T) {

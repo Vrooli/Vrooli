@@ -3,10 +3,12 @@
 package wayland
 
 import (
+	"context"
 	"os"
 	"syscall"
 
 	"github.com/godbus/dbus/v5"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopvideo"
 )
 
 func portalRemoteFile(fd dbus.UnixFD) *os.File {
@@ -16,4 +18,8 @@ func portalRemoteFile(fd dbus.UnixFD) *os.File {
 		_ = syscall.Close(int(fd))
 	}
 	return f
+}
+
+func startPortalFrames(ctx context.Context, remote *os.File, stream PipeWireStream, w, h int) (portalFrames, error) {
+	return desktopvideo.StartPipeWireFrames(ctx, remote, stream.NodeID, stream.Serial, w, h)
 }

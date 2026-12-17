@@ -37,7 +37,7 @@ const (
 	LaneRelay             Lane = "relay"
 	LaneQEMU              Lane = "qemu"
 	LaneRealVPS           Lane = "real_vps"
-	LaneBASUI             Lane = "bas_ui"
+	LaneBrowserUI         Lane = "browser_ui"
 	LaneIndependentReview Lane = "independent_review"
 	LaneSoak              Lane = "soak"
 )

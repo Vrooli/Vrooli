@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"device-control/internal/environment"
-	"device-control/strategy"
-	"device-control/strategy/androidtvremote"
-	"device-control/strategy/homeassistant"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/environment"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/androidtvremote"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/homeassistant"
 
 	"github.com/stretchr/testify/require"
 )
