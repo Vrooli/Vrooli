@@ -197,6 +197,30 @@ describe('apiFetch and protoFetch', () => {
     expect(toApiError('network')).toMatchObject({ detail: { code: 'network' } });
   });
 
+  it('relays desktop account and local-session proof only to the same origin', async () => {
+    const desktop = (window as Window & { desktop?: { auth?: { getAccessToken?: () => Promise<string | null>; getLocalSessionToken?: () => Promise<string | null> } } }).desktop;
+    (window as Window & { desktop?: unknown }).desktop = {
+      auth: {
+        getAccessToken: async () => 'account-token',
+        getLocalSessionToken: async () => 'local-session-token',
+      },
+    };
+    try {
+      fetchMock.mockResolvedValueOnce(ok({ value: 1 }));
+      await apiFetch('/metrics/current');
+      const headers = new Headers(fetchMock.mock.calls.at(-1)?.[1]?.headers);
+      expect(headers.get('Authorization')).toBe('Bearer account-token');
+      expect(headers.get('X-Vrooli-Local-Session')).toBe('local-session-token');
+
+      fetchMock.mockResolvedValueOnce(ok({ value: 1 }));
+      await apiFetch('/metrics/current', { headers: { Authorization: 'Bearer caller' } });
+      const explicit = new Headers(fetchMock.mock.calls.at(-1)?.[1]?.headers);
+      expect(explicit.get('Authorization')).toBe('Bearer caller');
+    } finally {
+      (window as Window & { desktop?: unknown }).desktop = desktop;
+    }
+  });
+
   it('covers raw routes, malformed bodies, window units, and connect failures', async () => {
     fetchMock.mockResolvedValueOnce(ok('primitive'));
     await expect(apiFetch('/raw')).resolves.toBe('primitive');

@@ -66,4 +66,15 @@ describe('FleetPage machine connection actions', () => {
     renderWithProviders(<FleetPage machines={machines} discovery="ready" refresh={vi.fn()} link={vi.fn()} pendingRequests={1} />);
     expect(screen.getByText('1 waiting')).toBeVisible();
   });
+
+  it('opens the machine list and rent flow from the mockup-aligned toolbar', () => {
+    const onRent = vi.fn();
+    const link = vi.fn();
+    renderWithProviders(<FleetPage machines={machines} discovery="ready" refresh={vi.fn()} link={link} onRent={onRent} />);
+    expect(screen.getByRole('link', { name: 'Find capacity' })).toHaveAttribute('href', '/plan');
+    fireEvent.click(screen.getByRole('button', { name: /Rent a machine/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Switch or link/ }));
+    expect(onRent).toHaveBeenCalledOnce();
+    expect(link).toHaveBeenCalledOnce();
+  });
 });

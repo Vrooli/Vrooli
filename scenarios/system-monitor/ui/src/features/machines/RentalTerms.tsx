@@ -38,7 +38,7 @@ export function RentalSummary({ machines }: { machines: Machine[] }) {
   }
   const missing = Array.from(new Set(machines.filter(m => m.rental_unavailable).map(m => m.name)));
   const notice = missing.length > 0 && <p className="rental-missing" role="status">
-    Couldn’t verify rates or cleanup dates for {missing.join(', ')}. Check Manage rentals for possible charges.
+    Couldn’t verify rates or cleanup dates for {missing.join(', ')}. Review rental records for possible charges.
   </p>;
   if (count < 2) return notice;
   return <section className="rental-summary" aria-label="Linked monthly estimates">
@@ -64,9 +64,9 @@ export function RentalTerms({ rental, now }: { rental: NonNullable<Machine['rent
       <div>
         <b>{state === 'overdue' ? 'Cleanup overdue' : state === 'soon' ? 'Cleanup within 30 minutes' : 'Cleanup due'}</b>
         <time dateTime={due}>{new Date(due).toLocaleString()}</time>
-        {state === 'overdue' ? 'Billing may continue. Check Compute Manager.'
-          : state === 'soon' ? 'Save your results before cleanup. Confirm release in Compute Manager.'
-          : 'Check provider release to confirm billing has stopped.'}
+        {state === 'overdue' ? 'Billing may continue. Confirm deletion.'
+          : state === 'soon' ? 'Save your results before cleanup. Confirm deletion.'
+          : 'Confirm provider deletion to stop billing.'}
       </div>
     </div>}
   </div>;

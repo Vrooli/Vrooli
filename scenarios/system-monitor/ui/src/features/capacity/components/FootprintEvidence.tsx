@@ -10,6 +10,8 @@ interface FootprintEvidenceProps {
   footprints: CapacityFootprint[];
   /** The machine's clock, so "last seen" matches the rest of the page. */
   clock?: HostClock;
+  /** Injectable observation time so weekday relative-time rendering is testable. */
+  now?: Date;
 }
 
 type Marker = 'measured' | 'partial' | 'seed';
@@ -57,7 +59,7 @@ const readings = (samples: bigint | number) => {
  * resource, rung, highest use seen, how many readings, and whether the row
  * counts as a measurement at all.
  */
-export const FootprintEvidence = ({ footprints, clock }: FootprintEvidenceProps) => {
+export const FootprintEvidence = ({ footprints, clock, now }: FootprintEvidenceProps) => {
   if (footprints.length === 0) {
     return (
       <p className="footprint-evidence__empty">
@@ -83,7 +85,7 @@ export const FootprintEvidence = ({ footprints, clock }: FootprintEvidenceProps)
       <ul className="footprint-evidence__list">
         {footprints.map(footprint => {
           const marker = MARKER[markerOf(footprint)];
-          const lastSeen = formatWhen(footprint.lastSeenAt, clock);
+          const lastSeen = formatWhen(footprint.lastSeenAt, clock, now);
           const entries = [
             { term: 'Pool', description: poolText(footprint) },
             { term: 'Rung', description: RUNG_LABEL[footprint.rung] ?? (footprint.rung || 'unnamed rung') },

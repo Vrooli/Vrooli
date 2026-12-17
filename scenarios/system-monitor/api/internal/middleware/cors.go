@@ -27,7 +27,7 @@ func NewCORS(config CORSConfig) func(http.Handler) http.Handler {
 		config.AllowedMethods = []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"}
 	}
 	if len(config.AllowedHeaders) == 0 {
-		config.AllowedHeaders = []string{"Content-Type", "Authorization", "X-Requested-With", "Accept"}
+		config.AllowedHeaders = []string{"Content-Type", "Authorization", "X-Requested-With", "Accept", "X-Vrooli-Local-Session"}
 	}
 	if config.MaxAge == 0 {
 		config.MaxAge = 86400

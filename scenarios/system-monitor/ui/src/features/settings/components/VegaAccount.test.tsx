@@ -77,8 +77,8 @@ it('rechecks scoped rental evidence for disconnect and never presents an incompl
   expect(screen.getByRole('heading', { name: 'Provider billing' })).toHaveFocus();
   expect(screen.queryByText('Build server')).toBeNull();
   expect(screen.getByText(/Offline or unlinked/)).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Manage rentals' })).toHaveAttribute('href', '/manage-rentals');
-  expect(screen.getByRole('link', { name: 'Rental requests' })).toHaveAttribute('href', '/rent-compute');
+  expect(screen.getByRole('link', { name: 'Open Compute Manager' })).toHaveAttribute('href', '/manage-rentals');
+  expect(screen.getByRole('link', { name: 'Rental request lookup' })).toHaveAttribute('href', '/rent-compute');
   expect(fetch.mock.calls.filter(([url]) => String(url).endsWith('/machines?view=fleet'))).toHaveLength(2);
   const posts = fetch.mock.calls.filter(([, init]) => init?.method === 'POST');
   expect(posts.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ workspace: 'vega', action: 'resume' }]);

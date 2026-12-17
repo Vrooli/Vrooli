@@ -54,7 +54,8 @@ func TestFleetTermsBoundToSessionAndEnrollment(t *testing.T) {
 		t.Fatal("missing approved terms")
 	}
 	duplicate := &registry.Node{Id: node.Id, EnrollmentGeneration: 1}
-	if reader.read(r, []*registry.Node{duplicate, node, node}) != nil || calls.Load() != 1 {
+	ambiguous := reader.read(r, []*registry.Node{duplicate, node, node})
+	if ambiguous["mini"] != nil || len(ambiguous) != 1 || calls.Load() != 1 {
 		t.Fatal("ambiguous node ID caused a billing read")
 	}
 	node.EnrollmentGeneration++
@@ -83,5 +84,18 @@ func TestRentalViewDistinguishesMissingEvidence(t *testing.T) {
 	}
 	if term, missing := rentalView(map[string]*fleetRental{"host": {}}, "host", "", true); term != nil || missing {
 		t.Fatal("unbound host showed rental information")
+	}
+}
+
+func TestMissingComputeManagerDoesNotLabelFleetTermsUnverified(t *testing.T) {
+	node := &registry.Node{Id: "mini", RegistryRecordPresent: true, HeartbeatFresh: true, Dispatchable: true, EnrollmentGeneration: 2, OwnerRevision: 3, Scopes: []string{"system-monitor:read", "vrooli-bridge:read"}}
+	r := httptest.NewRequest("GET", "/machines?view=fleet", nil)
+	reader := &fleetRentalReader{
+		auth:    authn.Config{Providers: []authn.Provider{authn.NewPersonalLocalProviderWithSessionToken("fixture")}},
+		resolve: func(context.Context, string) (string, error) { return "http://127.0.0.1:1", nil },
+	}
+	terms, available := reader.readTerms(r, []*registry.Node{node})
+	if available || terms != nil {
+		t.Fatal("unavailable compute manager was treated as complete rental evidence")
 	}
 }

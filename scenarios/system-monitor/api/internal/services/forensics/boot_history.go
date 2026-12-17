@@ -3,6 +3,7 @@ package forensics
 import (
 	"context"
 	"regexp"
+	"runtime"
 	"time"
 
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/services/journal"
@@ -42,6 +43,10 @@ func (s *Service) BootHistory(ctx context.Context) Envelope {
 func (s *Service) computeBootHistory(ctx context.Context, now time.Time) Envelope {
 	env := Envelope{GeneratedAt: now}
 
+	if runtime.GOOS != "linux" {
+		env.Reason = "System boot history is not available on this platform: journald is read on Linux only"
+		return env
+	}
 	if s.journal == nil {
 		env.Reason = "journal reader not configured"
 		return env

@@ -1,7 +1,7 @@
 # Seams & Architecture Boundaries
 
 ## Last Updated
-2026-11-03
+2026-12-16
 
 ## Integration Seams
 
@@ -79,6 +79,8 @@
 - **RetentionScheduler** (`api/internal/services/retention_scheduler.go`): Owns *when* scheduled retention runs (startup + live `retention_check_interval_seconds`), delegating storage work to `MetricsMaintenanceService`. Replaces the former repository-owned cleanup goroutine, so timing decisions live in the service layer. Settings are read live each cycle. Testability: high — inject settings + a maintenance service over a fake repo. [CODE: api/internal/services/retention_scheduler.go]
 
 - **CommandRunner** (`api/internal/services/command.go`): `CommandRunner` interface abstracts OS command execution (`Run(ctx, name, args, dir) → stdout, stderr, exitCode, err`). `ExecCommandRunner` wraps `os/exec` for production. Injected into `ScriptService` via optional constructor parameter. Testability: high — mock `CommandRunner` to test script execution without running real bash. [CODE: api/internal/services/command.go]
+
+- **API authentication seam** (`api/internal/server/auth_policy.go`): wraps the router with the shared `api-core/authn` provider chain and enforces the manifest-derived capability per route (read/write/destructive) whenever providers or the desktop local session are configured. `/health` and `/api/v1/health` stay public; hosted-account and owner-alert routes retain their own verified-owner/session-token boundaries. Production with no configured authorization fails closed. Testability: high — middleware tests inject stub providers and local-session token files without a live IdP. [CODE: api/internal/server/auth_policy.go]
 
 ## Responsibility Zones
 

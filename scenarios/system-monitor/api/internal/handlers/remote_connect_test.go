@@ -60,7 +60,7 @@ func TestRemoteConnectRelayForwardsReadOnlyJSONProcedure(t *testing.T) {
 
 	// No bridge reader is configured, so binding validation refuses the stale
 	// or unverifiable target rather than forwarding it.
-	if nextCalled || rec.Code != http.StatusServiceUnavailable {
+	if nextCalled || rec.Code != http.StatusConflict {
 		t.Fatalf("unverified binding: status=%d next=%v body=%s", rec.Code, nextCalled, rec.Body.String())
 	}
 

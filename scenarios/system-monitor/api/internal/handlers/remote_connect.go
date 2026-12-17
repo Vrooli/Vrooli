@@ -21,7 +21,9 @@ import (
 	_ "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/alerts"
 	_ "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/capacity"
 	_ "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/devicegraph"
+	_ "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/forensics"
 	_ "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/investigations"
+	_ "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/logs"
 	_ "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/metrics"
 	_ "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/reports"
 	_ "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/scripts"
@@ -90,11 +92,11 @@ func (h *RemoteConnectRelay) handle(w http.ResponseWriter, r *http.Request, node
 		return
 	}
 	if h.caller == nil {
-		httputil.HandleError(w, h.log, r, apierrors.Unavailable("remote node"))
+		httputil.HandleError(w, h.log, r, apierrors.Unavailable("Vrooli Bridge"))
 		return
 	}
 	if !remoteTargetCurrent(r, h.bridge, nodeID) {
-		httputil.HandleError(w, h.log, r, apierrors.Unavailable("remote node"))
+		httputil.HandleError(w, h.log, r, apierrors.Conflict(remoteStaleAccessMessage))
 		return
 	}
 
@@ -128,16 +130,19 @@ func (h *RemoteConnectRelay) handle(w http.ResponseWriter, r *http.Request, node
 		Body: wire, Timeout: 9 * time.Second, MaxResponse: 8 << 20,
 	})
 	if err != nil {
-		httputil.HandleError(w, h.log, r, apierrors.Unavailable("remote node"))
+		if h.log != nil {
+			h.log.Warn("remote Connect relay failed", "node", nodeID, "procedure", serviceName+"."+methodName, "error", err.Error())
+		}
+		httputil.HandleError(w, h.log, r, remoteFailure(err))
 		return
 	}
 	if !remoteTargetCurrent(r, h.bridge, nodeID) {
-		httputil.HandleError(w, h.log, r, apierrors.Unavailable("remote node"))
+		httputil.HandleError(w, h.log, r, apierrors.Conflict(remoteStaleAccessMessage))
 		return
 	}
 	response := dynamicpb.NewMessage(method.Output())
 	if err := proto.Unmarshal(raw, response); err != nil {
-		httputil.HandleError(w, h.log, r, apierrors.Unavailable("remote node"))
+		httputil.HandleError(w, h.log, r, apierrors.Unavailable("selected machine returned an invalid response"))
 		return
 	}
 	payload, err := protojson.MarshalOptions{UseProtoNames: false}.Marshal(response)
@@ -184,7 +189,7 @@ var remoteReadableProcedures = map[string]map[string]bool{
 	"vrooli.system_monitor.v1.metrics.MetricsService": {
 		"GetCurrentMetrics": true, "GetDetailedMetrics": true, "GetNetworkDiagnostic": true,
 		"GetProcessMonitor": true, "GetProcessTimeline": true, "GetInfrastructureMonitor": true,
-		"GetMetricsTimeline": true, "GetDiskDetail": true,
+		"GetMetricsTimeline": true, "GetDiskDetail": true, "GetDiskReadActivity": true,
 	},
 	"vrooli.system_monitor.v1.devicegraph.DeviceGraphService": {
 		"GetDeviceGraph": true,
@@ -206,6 +211,12 @@ var remoteReadableProcedures = map[string]map[string]bool{
 		"GetCapacityOverview": true, "ListCapacityClaims": true, "ReconcileCapacity": true,
 		"CheckJobFit": true, "GetCapacityUsage": true, "GetCapacityQueue": true,
 		"GetCapacityFootprints": true, "GetCapacityConsumers": true, "GetCapacityPolicy": true,
+	},
+	"vrooli.system_monitor.v1.logs.LogsService": {
+		"QueryLogs": true, "ListLogUnits": true, "ListLogBoots": true,
+	},
+	"vrooli.system_monitor.v1.forensics.ForensicsService": {
+		"GetForensicsSummary": true, "GetPstore": true, "GetBootHistory": true, "GetMCE": true,
 	},
 }
 

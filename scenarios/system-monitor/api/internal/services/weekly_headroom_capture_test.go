@@ -104,7 +104,7 @@ func TestGenerateWeeklyHeadroomFromCapturedLiveTimeline(t *testing.T) {
 		TimeCoverageComplete: resources.Complete, AttributionComplete: resources.AttributionComplete,
 		PossiblyTruncated: snapshot.PossiblyTruncated, ReturnedProcessGroups: resources.ReturnedProcessGroups,
 		MissingSourceFields: []string{"swap_kb", "per-process GPU inventory completeness", "per-process disk I/O"},
-		Owners: make([]partialWeeklyOwnerRow, 0, len(resources.Owners)),
+		Owners:              make([]partialWeeklyOwnerRow, 0, len(resources.Owners)),
 	}
 	if unknownGroups > 0 {
 		result.AttributionComplete = false

@@ -289,6 +289,44 @@ and backup posture.
 
 `[CODE: api/internal/services/maintenance.go, api/internal/services/retention_scheduler.go]`
 
+## Authentication and deployment modes
+
+Vega declares a non-secret authentication profile in
+`scenarios/system-monitor/.vrooli/service.json` (`profile:
+scenario_authenticator`, provider `scenario-authenticator`, default mode
+`personal_local`, supported modes `personal_local`, `local_multi_user`,
+`remote_vrooli`). The API reads the provider-neutral bindings supplied by the
+lifecycle (`VROOLI_AUTH_MODE`, `VROOLI_AUTH_PROVIDERS`, provider audience/JWKS
+configuration, and `VROOLI_AUTH_LOCAL_TOKEN_FILE` for desktop sessions) rather
+than trusting caller-supplied identity.
+
+| Mode | Identity source | API behavior |
+|---|---|---|
+| `personal_local` (default) | No provider in evaluation; bundled desktop supplies the loopback local session file | Local loopback evaluation stays open for development; desktop requires its private local session token on protected routes |
+| `local_multi_user` | `scenario-authenticator` with audience `scenario-authenticator:system-monitor` | Every protected route requires a verified principal and capability |
+| `remote_vrooli` | Hosted ingress/provider chain (for example Cloudflare Access or `scenario-authenticator`) with explicit owner bindings | Every protected route requires a verified principal and capability; production without configuration fails closed |
+
+Capabilities declared by the manifest are `system-monitor:read` (read routes
+and Connect methods; agent-eligible), `system-monitor:write` (settings,
+investigations/scripts mutations, capacity policy, machine lifecycle,
+acknowledgements), and `system-monitor:destructive` (`MetricsRetentionApply`
+and `MetricsCompactionApply`). A desktop `personal_local` session is the owner
+of this machine and is allowed all three without coarse scopes. Machine
+lifecycle mutations require a verified human operator in every configured
+mode. The public surface is limited to `/health` and `/api/v1/health`;
+`/api/v1/auth/hosted/account` remains behind its verified-owner flow, and
+`/api/v1/owner/` alerts authenticate a per-session Agent Manager identity
+token inside the handler.
+
+Bootstrap and recovery: local development needs no configuration; a desktop
+bundle gets its local session token from the runtime; a hosted deployment must
+configure providers and owner bindings before exposing Vega, otherwise
+protected routes return `503`. Signed-out or expired sessions receive `401`,
+verified sessions without the needed capability receive `403`, and missing
+provider configuration or invalid provider configuration fails closed. Offline
+personal use continues with local SQLite storage; hosted account linking is
+independent and remains optional.
+
 ## Optional account connection
 
 Settings → Vrooli account shows a verified read-only plan, subscription state and credit balance for the current installation and signed-in operator. The user approves access for one hour in a separate browser page. Check the product, tenant, machine and matching reference before approving. Disconnect ends this connection only. Running rentals and subscription renewals continue independently.
@@ -300,7 +338,7 @@ Local monitoring and planning work without this integration. An unconfigured ins
 | Vega | `VEGA_HOSTED_ORIGIN` | Exact public HTTPS origin of the Vega UI without a trailing slash |
 | Vega | `VEGA_HOSTED_ACCOUNT_SOURCE` | Unique registered source beginning with `system-monitor-` |
 | Vega | `LPBS_URL` | Trusted HTTPS origin of the account authority without a trailing slash |
-| Operator authentication | `VROOLI_AUTH_PROVIDERS` and provider configuration | Independent human with `system-monitor:write`. Managed Access requires an explicit operator binding. |
+| Operator authentication | `VROOLI_AUTH_PROVIDERS` and provider configuration | Independent human with the required `system-monitor:read|write|destructive` capability. Managed Access requires an explicit operator binding. |
 | Credential authority | Service principal for the registered source and the shared HostedAccount role | Resolve the principal credential server-side. Never put it in browser configuration. |
 | Landing Page Business Suite | `LPBS_HOSTED_INSTALLATIONS` | JSON object keyed by verified source with `tenant` and `installation` labels. The legacy `LPBS_HOSTED_WEB_CONSOLES` map cannot enable Vega. |
 

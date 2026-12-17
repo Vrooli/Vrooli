@@ -55,9 +55,30 @@ volume readings. For a narrower inspection, run
 `system-monitor metrics storage --mount / --scan-depth 1`.
 An incomplete walk cannot establish that a directory is empty.
 
-## No Authentication
+## Authentication
 
-The API has no authentication middleware. All endpoints are publicly accessible. Do not expose the API port to untrusted networks.
+`/health` and `/api/v1/health` are public for lifecycle supervisors. Every
+other `/api/v1/` and Connect route follows the scenario manifest authentication
+profile (`scenarios/system-monitor/.vrooli/service.json`):
+
+- **Local evaluation (`personal_local`, no providers):** open on loopback for
+  development, as before.
+- **Bundled desktop:** the desktop runtime supplies
+  `VROOLI_AUTH_LOCAL_TOKEN_FILE`; requests carry the runtime loopback local
+  session and are verified before reads or mutations.
+- **Hosted or multi-user:** configure `VROOLI_AUTH_PROVIDERS` (for example
+  `scenario_authenticator`) and owner bindings. Reads require
+  `system-monitor:read`; mutations require `system-monitor:write`; retention
+  apply, compaction apply and other destructive procedures require
+  `system-monitor:destructive`.
+
+A `401` means the request has no verified session; `403` means the session is
+verified but lacks the required capability; `503` on a protected route means
+production has no authorization configuration or the configured provider
+chain is invalid. Machine lifecycle mutations additionally require a verified
+human operator (see `docs/operations/RUNBOOK.md`). Attached-session owner alert
+routes under `/api/v1/owner/` verify the Agent Manager agent identity token in
+the handler instead of a browser session.
 
 ## Logs
 

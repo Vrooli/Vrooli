@@ -37,8 +37,8 @@ function ProviderCharges({ billing, reviewing }: { billing: ProviderBilling; rev
     <p>Offline or unlinked rentals may still incur charges.</p>
     <div className="vega-account__actions">
       {(discovery === 'error' || machines.some(m => m.rental_unavailable)) && <ActionButton type="button" onClick={retryDiscovery}>Retry machine check</ActionButton>}
-      <a href={manage} target="_blank" rel="noopener noreferrer">Manage rentals <ExternalLink size={14} aria-hidden /></a>
-      <a href={receipts} target="_blank" rel="noopener noreferrer">Rental requests <ExternalLink size={14} aria-hidden /></a>
+      <a href={manage} target="_blank" rel="noopener noreferrer">Open Compute Manager <ExternalLink size={14} aria-hidden /></a>
+      <a href={receipts} target="_blank" rel="noopener noreferrer">Rental request lookup <ExternalLink size={14} aria-hidden /></a>
     </div>
   </section>;
 }

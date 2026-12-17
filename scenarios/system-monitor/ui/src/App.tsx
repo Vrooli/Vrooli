@@ -1,11 +1,11 @@
 // DOC: docs/concepts/ARCHITECTURE.md#ui
-import { lazy, startTransition, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, startTransition, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { getProxyInfo } from '@vrooli/api-base/client/detect';
 import { Spinner } from '@vrooli/react-component-library/Spinner/1';
 import { VegaShell } from './shared/components/VegaShell';
-import { readingBinding } from './features/machines/presence';
+import { describeMachine, readingBinding } from './features/machines/presence';
 import { resetRemoteSubject, setRemoteSubject } from './shared/api/remoteSubject';
 import { RemoteReadOnlyContext } from './features/machines/subjectContext';
 import { useMachineSelection } from './features/machines/useMachineSelection';
@@ -28,15 +28,17 @@ import type { TimelineEntry } from './features/monitoring/components/IncidentTim
 import { incidentLogsSearch } from './features/monitoring/incidentSources';
 import { TimeRangeProvider, useTimeRange } from './shared/time/TimeRangeContext';
 import { MachineIdentityStrip } from './features/machines/components/MachineIdentityStrip';
-import { MachineConnectDialog } from './features/machines/components/MachineConnectDialog';
+import { MachinesDrawer, type MachineEntry, type MachinesView, type RentalDemand } from '@vrooli/compute-ui';
+import '@vrooli/compute-ui/styles.css';
 import { fetchMachineConnect, grantMachineMonitorAccess } from './features/machines/api';
+import { createComputeClient, fetchScenarioLink } from './features/machines/compute';
+import { machineConnectClient } from './features/machines/connectClient';
 import type { Alert, CardType, PanelType } from './types';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/app-composition.css';
 import './shared/components/Modal.css';
 import { ActionButton } from './shared/components/ActionButton';
-import { LocalOnlyRouteNotice } from './features/machines/components/LocalOnlyRouteNotice';
 import { revealWorkspace } from './shared/dom/revealWorkspace';
 import { appShellScrollTop, setAppShellScrollTop } from './shared/dom/appShellScroll';
 import { LOADING_INDICATOR_DELAY_MS } from './shared/asyncPresentation';
@@ -160,7 +162,8 @@ function AppContent() {
   const [terminalVisible, setTerminalVisible] = useState(false);
 
   const [systemSettingsModalOpen, setSystemSettingsModalOpen] = useState(false);
-  const [machineConnectOpen, setMachineConnectOpen] = useState(false);
+  const [machineDrawer, setMachineDrawer] = useState<{ open: boolean; view: MachinesView; instanceId?: string; demand?: RentalDemand }>({ open: false, view: 'list' });
+  const [scenarioLinks, setScenarioLinks] = useState<Record<string, string>>({});
   const [pendingJoinCount, setPendingJoinCount] = useState(0);
   const [pendingJoinCheck, setPendingJoinCheck] = useState(0);
   // The machine lives in the URL, not in component state. It is the subject of
@@ -245,17 +248,56 @@ function AppContent() {
     openDeferredWorkspace(id, announce, event.detail === 0);
   };
 
-  const base = getRouterBasename();
-  const hosted = base.startsWith('/apps/');
-  // Bundled Electron serves static files without the Node server's sibling
-  // routes. Hosted sessions have their own proxy routes to the same owners.
-  const desktop = (window as Window & { desktopUtils?: { isDesktop?: boolean } }).desktopUtils?.isDesktop;
-  const owners = hosted ? {
-    link: '/apps/vrooli-bridge/proxy/', manage: '/apps/compute-manager/proxy/', receipts: '/apps/compute-manager/proxy/request',
-  } : desktop ? undefined : {
-    link: base + '/link-machine', manage: base + '/manage-rentals', receipts: base + '/rent-compute',
+  useEffect(() => {
+    const controller = new AbortController();
+    const scenarios = ['compute-manager', 'vrooli-bridge', 'web-console'];
+    void Promise.all(scenarios.map(async scenario => [scenario, await fetchScenarioLink(scenario, controller.signal).catch(() => '')] as const))
+      .then(entries => { if (!controller.signal.aborted) setScenarioLinks(Object.fromEntries(entries)); });
+    return () => { controller.abort(); };
+  }, []);
+  const computeClient = useMemo(() => createComputeClient(), []);
+  const computeManagerURL = scenarioLinks['compute-manager'] ?? '';
+  const billing = computeManagerURL
+    ? { manage: computeManagerURL, receipts: computeManagerURL.replace(/\/+$/, '') + '/request' }
+    : undefined;
+  const bridgeLink = scenarioLinks['vrooli-bridge'] ? { label: 'Open in Bridge', url: scenarioLinks['vrooli-bridge'] } : undefined;
+  const externalLinks = [
+    scenarioLinks['web-console'] ? { label: 'Open in Web Console', url: scenarioLinks['web-console'] } : undefined,
+    computeManagerURL ? { label: 'Open Compute Manager', url: computeManagerURL } : undefined,
+  ].filter((link): link is { label: string; url: string } => Boolean(link));
+  const openMachines = (view: MachinesView = 'list', demand?: RentalDemand) => { setMachineDrawer({ open: true, view, demand }); };
+  const openAddMachine = () => { openMachines('link'); };
+  const openRentForDemand = (demand?: RentalDemand) => { openMachines('rent', demand); };
+  const machineEntries: MachineEntry[] = machines.map(machine => {
+    const presence = describeMachine(machine);
+    const revoked = machine.status.includes('REVOKED');
+    const needsAccess = Boolean(machine.id && machine.dispatchable && machine.heartbeat_fresh &&
+      (machine.read_access === false || (machine.read_access === undefined && !readingBinding(machine))));
+    const unreachable = Boolean(machine.id && (!machine.dispatchable || !machine.heartbeat_fresh));
+    const status = !machine.id ? 'Online' : revoked ? 'Revoked' : unreachable ? 'Offline' : needsAccess ? 'Access needed' : machine.online && machine.heartbeat_fresh ? 'Online' : 'Offline';
+    const tone = !machine.id ? 'ok' : revoked || !machine.online ? 'muted' : unreachable || needsAccess ? 'warn' : 'ok';
+    const bridgeState = !machine.id && machine.bridge
+      ? (machine.bridge.online && machine.bridge.heartbeat_fresh ? 'Bridge connected' : 'Bridge offline')
+      : undefined;
+    return {
+      id: machine.id, name: machine.name, kind: machine.id ? 'linked' : 'local', status, tone,
+      ownership: machine.id ? 'Linked' : 'Local',
+      detail: [machine.os, machine.arch].filter(Boolean).join('/') || presence.platform,
+      meta: bridgeState,
+      os: machine.os, arch: machine.arch, online: machine.online, heartbeat_fresh: machine.heartbeat_fresh,
+      heartbeat_age_seconds: machine.heartbeat_age_seconds, dispatchable: machine.dispatchable,
+      read_access: machine.read_access, grant_level: machine.grant_level, grant: machine.grant,
+      scopes: machine.scopes, readiness: machine.readiness, revoked,
+    };
+  });
+  const selectFromDrawer = (id: string) => {
+    setMachineDrawer(current => ({ ...current, open: false }));
+    if (location.pathname === '/fleet') {
+      void navigate({ pathname: '/', search: id ? '?' + new URLSearchParams({ machine: id }).toString() : '' });
+      return;
+    }
+    setSelectedMachineID(id);
   };
-  const openAddMachine = () => { setMachineConnectOpen(true); };
 
   setRemoteSubject(viewingRemote ? { node: selectedMachineID, binding } : undefined);
   const noReadingsPossible = viewingRemote && !binding;
@@ -350,17 +392,16 @@ function AppContent() {
     startTransition(() => { void navigate({ pathname: '/', search: subjectSearch }); });
   };
 
-  const localOnlyRoute = (name: string, content: ReactNode) => viewingRemote ? (
-    <LocalOnlyRouteNotice
-      workspace={name}
-      machineName={selectedMachine?.name ?? selectedMachineID}
-      onViewThisComputer={() => {
-        const routeID = location.pathname.split('/').filter(Boolean)[0] ?? '';
-        preloadNavigation(routeID);
-        setSelectedMachineID('');
-      }}
-      onBackToOverview={handleBackToDashboard}
-    />
+  // A remote read route never mounts until the selected machine has a
+  // verified binding; otherwise an initial render could query an unverified
+  // node before inventory settles.
+  const remoteVerifiedRoute = (name: string, content: ReactNode) => viewingRemote && !binding ? (
+    <div className="machine-strip" role="status">
+      <div className="machine-strip__bar">
+        <span>{name} data is withheld until <b>{selectedMachine?.name ?? selectedMachineID}</b> has a verified reading binding.</span>
+        <ActionButton type="button" onClick={() => { setSelectedMachineID(''); }}>Back to this computer</ActionButton>
+      </div>
+    </div>
   ) : content;
 
   const handleOpenIncidentSource = (source: 'logs' | 'forensics', entry: TimelineEntry) => {
@@ -577,7 +618,7 @@ function AppContent() {
             )} />
             <Route
               path="/forensics"
-              element={localOnlyRoute('Forensics', (
+              element={remoteVerifiedRoute('Forensics', (
                 <RouteBoundary message="Forensics page failed to render.">
                   <ForensicsPage />
                 </RouteBoundary>
@@ -585,7 +626,7 @@ function AppContent() {
             />
             <Route
               path="/logs"
-              element={localOnlyRoute('Logs', (
+              element={remoteVerifiedRoute('Logs', (
                 <RouteBoundary message="Logs page failed to render.">
                   <LogsPage />
                 </RouteBoundary>
@@ -595,8 +636,8 @@ function AppContent() {
               pathname: location.hash === '#capacity-consumers' ? '/workloads' : location.hash === '#capacity-answers' ? '/history' : '/plan',
               search: location.search, hash: location.hash,
             }} />} />
-            <Route path="/fleet" element={<FleetPage rentalReview={owners?.receipts} machines={machines} discovery={machineDiscovery} refresh={refreshMachineData} link={openAddMachine} pendingRequests={pendingJoinCount} rentals={owners?.manage} />} />
-            <Route path="/plan"  element={<CapacityPage rentalReview={owners?.receipts} discovery={machineDiscovery} linkMachine={openAddMachine} machines={machines} refreshMachines={refreshMachineData} />} />
+            <Route path="/fleet" element={<FleetPage onRent={() => { openMachines('rent'); }} machines={machines} discovery={machineDiscovery} refresh={refreshMachineData} link={() => { openMachines('list'); }} pendingRequests={pendingJoinCount} />} />
+            <Route path="/plan"  element={<CapacityPage onRentCompute={demand => { openRentForDemand({ cores: demand.cpuMillis / 1000, memoryGb: demand.memoryMib / 1024, minutes: demand.durationMinutes }); }} discovery={machineDiscovery} linkMachine={openAddMachine} machines={machines} refreshMachines={refreshMachineData} />} />
             <Route path="/workloads" element={<WorkloadsPage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/incidents" element={(
@@ -619,13 +660,28 @@ function AppContent() {
           </RemoteReadOnlyContext.Provider>
         </RouteContentBoundary>
 
-        <MachineConnectDialog
-          open={machineConnectOpen}
-          onClose={() => { setMachineConnectOpen(false); }}
+        <MachinesDrawer
+          open={machineDrawer.open}
+          onClose={() => { setMachineDrawer(current => ({ ...current, open: false })); }}
+          initialView={machineDrawer.view}
+          initialInstanceId={machineDrawer.instanceId}
+          machines={machineEntries}
+          selectedMachineId={selectedMachineID}
+          onSelectMachine={selectFromDrawer}
+          connect={machineConnectClient}
+          pendingConnectRequests={pendingJoinCount}
+          compute={computeClient}
+          pendingOrderStorageKey="vega.compute.pending-order"
+          rentalDemand={machineDrawer.demand}
+          onCompareStart={() => { setMachineDrawer(current => ({ ...current, open: false })); void navigate({ pathname: '/plan', search: subjectSearch }); }}
+          onInspectMachine={machineID => {
+            const match = machines.find(machine => machine.id === machineID);
+            if (match) selectFromDrawer(match.id);
+            else void navigate('/fleet');
+          }}
+          externalLinks={externalLinks}
+          bridgeLink={bridgeLink}
           onRefresh={refreshMachineData}
-          localMachine={machines.find(machine => !machine.id)}
-          machines={machines}
-          bridgeURL={owners?.link}
         />
 
         {terminalVisible ? (
@@ -663,7 +719,7 @@ function AppContent() {
             <Suspense fallback={<LazyActionFallback label="system settings" />}>
               <SystemSettingsModal
                 isOpen={systemSettingsModalOpen}
-                billing={owners}
+                billing={billing}
                 onClose={() => { setSystemSettingsModalOpen(false); }}
               />
             </Suspense>

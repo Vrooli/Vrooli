@@ -12,6 +12,47 @@
       "web-public-v1"
     ]
   },
+  "authentication": {
+    "version": 1,
+    "profile": "scenario_authenticator",
+    "provider": "scenario-authenticator",
+    "resource": "system-monitor",
+    "default_mode": "personal_local",
+    "supported_modes": [
+      "personal_local",
+      "local_multi_user",
+      "remote_vrooli"
+    ],
+    "human_sign_in": "optional",
+    "scenario_audience": "scenario-authenticator:system-monitor",
+    "requires_authenticator": false,
+    "offline": true,
+    "public_routes": [
+      "/health",
+      "/api/v1/health"
+    ],
+    "protected_routes": [
+      "/api/v1/",
+      "/vrooli."
+    ],
+    "capabilities": [
+      {
+        "id": "system-monitor:read",
+        "effect": "read",
+        "agent_eligible": true
+      },
+      {
+        "id": "system-monitor:write",
+        "effect": "write",
+        "agent_eligible": false
+      },
+      {
+        "id": "system-monitor:destructive",
+        "effect": "destructive",
+        "agent_eligible": false
+      }
+    ]
+  },
   "storage": {
     "entries": {
       "database": {

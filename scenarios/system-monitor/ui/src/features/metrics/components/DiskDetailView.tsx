@@ -47,7 +47,7 @@ export interface DiskDetailViewProps {
   onBack: () => void;
 }
 
-export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, historyError, diskLastUpdated, node, binding, remote = false, onBack }: DiskDetailViewProps) => {
+export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, historyError, diskLastUpdated, node, binding, onBack }: DiskDetailViewProps) => {
   const { range } = useTimeRange();
   const DEFAULT_DEPTH = 2;
   const [searchParams] = useSearchParams();
@@ -304,7 +304,7 @@ export const DiskDetailView = ({ detailedMetrics, storageIO, metricHistory, hist
           valueDomains={{ read: [0, Number.MAX_VALUE], write: [0, Number.MAX_VALUE] }}
         />
       </SurfaceCard></DetailSection>
-      <ProcessReadActivitySection mount={selectedMountLabel} disabledReason={remote ? 'On-demand process read sampling is not available for remote machines in this build.' : undefined} />
+      <ProcessReadActivitySection mount={selectedMountLabel} />
 
       <DiskStorageOverview detailedMetrics={detailedMetrics} storageIO={storageIO} />
 

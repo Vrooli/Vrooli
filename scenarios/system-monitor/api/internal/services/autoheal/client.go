@@ -78,7 +78,7 @@ func (c *Client) Forensics(ctx context.Context) Envelope {
 
 	url, err := c.resolveURL(ctx)
 	if err != nil {
-		return Envelope{Reason: "resolve autoheal url: " + err.Error()}
+		return Envelope{Reason: "Vrooli Autoheal is not running on this host (scenario port unavailable)"}
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url+"/api/v1/status", nil)

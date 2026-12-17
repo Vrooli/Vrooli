@@ -6,11 +6,18 @@ investigation notes.
 
 ## Privacy and deployment
 
-Some monitoring routes are accessible without authentication. Run Vega only
-in a trusted local or private deployment. Keep its API off public networks.
-Metrics and investigation records use the scenario-owned SQLite store by
-default. In-memory storage is a development mode and is not accepted for
-production.
+Vega shows host metrics, process details, logs and investigation records, so
+its API authenticates requests whenever authentication is configured. The
+default `personal_local` mode keeps local evaluation and the bundled desktop
+app private to this machine; desktop requests carry the runtime-owned loopback
+local session. Multi-user and remote deployments configure the
+`scenario-authenticator` provider and require verified principals with
+`system-monitor:read`, `system-monitor:write` or
+`system-monitor:destructive` capability. `/health` and `/api/v1/health` stay
+public for supervisors. A production process with no authentication configured
+fails closed for protected routes. Metrics and investigation records use the
+scenario-owned SQLite store by default. In-memory storage is a development
+mode and is not accepted for production.
 
 ## Open the app
 

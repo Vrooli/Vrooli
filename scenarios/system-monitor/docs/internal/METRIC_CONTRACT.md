@@ -95,6 +95,8 @@ filesystem snapshot into a time-series signal.
   observation. The Disk detail surface keeps storage-layer bytes separate from
   bytes returned to readers, exposes coverage and platform state, and does not
   claim attribution to the selected mount. It is not part of steady collection.
+  `MetricsService/GetDiskReadActivity` relays the same explicit observation for a
+  selected remote node; macOS keeps the `unsupported` state with its reason.
 - Charts include only `measured` values. A measured zero remains a plotted zero.
 - API projection treats an explicit `failed`, `unsupported`, `stale`, or
   `not_yet_sampled` state as authoritative even when a legacy scalar is also

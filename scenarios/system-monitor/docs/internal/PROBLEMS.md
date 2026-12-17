@@ -10,9 +10,6 @@ live in [DESIGN-ADOPTION.md](DESIGN-ADOPTION.md).
   exists. The UI states this explicitly and exposes no inert kill control.
   Any future implementation needs an authorized process-identity contract;
   see [process-monitoring requirements](../../requirements/09-process-monitoring-and-management/).
-- **Authentication** (`SYSTEM-MONITOR-AUTH`): the API has no authentication
-  middleware. Run only in a trusted local environment; networked deployment
-  requires an owning security design.
 - **Development memory storage** (`SYSTEM-MONITOR-MEMORY-LIFETIME`): SQLite is
   the runtime default. Explicit `SYSTEM_MONITOR_STORAGE_MODE=memory` is
   development-only and loses history on restart.

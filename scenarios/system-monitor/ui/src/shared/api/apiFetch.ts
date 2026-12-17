@@ -134,6 +134,54 @@ function networkError(): APIError {
   };
 }
 
+type DesktopAuthWindow = Window & {
+  desktop?: {
+    auth?: {
+      getAccessToken?: () => Promise<string | null>;
+      getLocalSessionToken?: () => Promise<string | null>;
+    };
+  };
+};
+
+function headersHave(headers: HeadersInit | undefined, name: string): boolean {
+  if (!headers) return false;
+  const target = name.toLowerCase();
+  try {
+    const normalized = new Headers(headers);
+    return normalized.has(target);
+  } catch {
+    return false;
+  }
+}
+
+async function withDesktopAuth(url: string, options?: RequestInit): Promise<RequestInit | undefined> {
+  if (typeof window === 'undefined') return options;
+  const auth = (window as DesktopAuthWindow).desktop?.auth;
+  if (!auth) return options;
+  let token: string | null | undefined;
+  try {
+    token = await auth.getAccessToken?.();
+  } catch {
+    token = undefined;
+  }
+  const hasAuthorization = headersHave(options?.headers, 'Authorization');
+  const headers = new Headers(options?.headers);
+  if (token && !hasAuthorization) headers.set('Authorization', 'Bearer ' + token);
+  if (!headersHave(options?.headers, 'X-Vrooli-Local-Session')) {
+    try {
+      const parsed = new URL(url, window.location.origin);
+      if (parsed.origin === window.location.origin) {
+        const local = await auth.getLocalSessionToken?.();
+        if (local) headers.set('X-Vrooli-Local-Session', local);
+      }
+    } catch {
+      // Leave the request without a local-session header.
+    }
+  }
+  if ([...headers.keys()].length === 0) return options;
+  return { ...options, headers };
+}
+
 /** Execute the transport phase shared by both JSON and protobuf requests. */
 async function fetchSuccessfulResponse(url: string, options?: RequestInit): Promise<Response> {
   let response: Response;
@@ -188,7 +236,8 @@ export async function apiFetch<T>(
 ): Promise<T | unknown> {
   const parser = typeof parserOrOptions === 'function' ? parserOrOptions : undefined;
   const requestOptions = typeof parserOrOptions === 'function' ? options : parserOrOptions;
-  const response = await fetchSuccessfulResponse(buildApiUrl(applyRemoteSubject(path)), requestOptions);
+  const url = buildApiUrl(applyRemoteSubject(path));
+  const response = await fetchSuccessfulResponse(url, await withDesktopAuth(url, requestOptions));
   const json = await readJsonResponse(response);
   if (!parser) return json;
   try {
@@ -216,13 +265,14 @@ export async function protoFetch<T>(
   const connectCall = buildConnectCall(path, options);
   const binary = connectCall && parser.binary;
   const url = connectCall ? buildRootUrl(connectCall.procedure + remoteSubjectQuery(path)) : buildApiUrl(applyRemoteSubject(path));
-  const response = await fetchSuccessfulResponse(url, {
+  const requestOptions: RequestInit = {
     ...options,
     method: connectCall ? 'POST' : options?.method,
     body: connectCall && binary ? new Uint8Array(binary.encode(connectCall.body))
       : connectCall ? JSON.stringify(connectCall.body) : options?.body,
     headers: mergeHeaders({ 'Content-Type': binary ? 'application/proto' : 'application/json' }, options?.headers),
-  });
+  };
+  const response = await fetchSuccessfulResponse(url, await withDesktopAuth(url, requestOptions));
   if (binary) {
     const bytes = await response.arrayBuffer();
     try {

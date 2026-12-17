@@ -173,8 +173,8 @@ func Run(cfg *config.Config) error {
 	journalReader := journal.NewReader(executor)
 	forensicsSvc := forensics.NewService(journalReader, executor, forensics.DefaultFileSystem(), time.Now)
 	autohealClient := autoheal.NewClient(autoheal.Config{BaseURL: cfg.Resources.AutohealURL})
-	forensicsHandler := handlers.NewForensicsHandler(forensicsSvc, autohealClient, apiLog.With("handler", "forensics"))
-	logsHandler := handlers.NewLogsHandler(journalReader, apiLog.With("handler", "logs"))
+	forensicsHandler := handlers.NewForensicsHandler(forensicsSvc, autohealClient, apiLog.With("handler", "forensics"), cfg)
+	logsHandler := handlers.NewLogsHandler(journalReader, apiLog.With("handler", "logs"), cfg)
 	diskPressureHandler := handlers.NewDiskPressureHandler(thresholdScheduler, repo, apiLog.With("handler", "disk-pressure"))
 
 	// The device-graph read verb serves from the monitor service's shared
@@ -184,7 +184,8 @@ func Run(cfg *config.Config) error {
 
 	deviceGraphHandler := handlers.NewDeviceGraphHandler(monitorSvc.DeviceGraphs(), apiLog.With("handler", "device-graph"), cfg)
 
-	router := buildRouter(cfg, healthHandler, metricsHandler, investigationHandler, reportHandler, settingsHandler, maintenanceHandler, capacityHandler, forensicsHandler, logsHandler, diskPressureHandler, deviceGraphHandler, alertsHandler, ownerAlertsHandler)
+	computeHandler := handlers.NewComputeHandler(apiLog.With("handler", "compute"))
+	router := buildRouter(cfg, healthHandler, metricsHandler, investigationHandler, reportHandler, settingsHandler, maintenanceHandler, capacityHandler, forensicsHandler, logsHandler, diskPressureHandler, deviceGraphHandler, alertsHandler, ownerAlertsHandler, computeHandler)
 	rootMux := http.NewServeMux()
 	// This operator-invoked diagnostic runs a bounded historical replay without
 	// writing alert rows or invoking notification, escalation, or remediation.
@@ -194,7 +195,8 @@ func Run(cfg *config.Config) error {
 	}
 	remoteRelay := handlers.NewRemoteConnectRelay(cfg, apiLog.With("handler", "remote-connect"))
 	rootMux.Handle("/", remoteRelay.Wrap(router))
-	handler := apihttp.TestModeMiddleware(buildMiddleware(cfg, rootMux, apiLog))
+	authPolicy := newAPIAuthPolicy(cfg, apiLog.With("component", "auth"))
+	handler := apihttp.TestModeMiddleware(buildMiddleware(cfg, rootMux, apiLog, authPolicy))
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.Server.APIPort,

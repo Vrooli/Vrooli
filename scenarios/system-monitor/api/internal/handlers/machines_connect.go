@@ -196,6 +196,9 @@ func (h *MetricsHandler) HandleMachineConnect(w http.ResponseWriter, r *http.Req
 // resolved from Bridge's own presets. The browser never submits arbitrary
 // grants, so a malformed request cannot widen the permission ceiling.
 func (h *MetricsHandler) HandleIssueMachinePairingCode(w http.ResponseWriter, r *http.Request) {
+	if !h.requireMachineMutationOperator(w, r) {
+		return
+	}
 	if h.bridge == nil {
 		httputil.HandleError(w, h.log, r, apierrors.Unavailable("Vrooli Bridge"))
 		return
@@ -238,6 +241,9 @@ func (h *MetricsHandler) HandleIssueMachinePairingCode(w http.ResponseWriter, r 
 // Approval requires both a server-resolved preset and the confirmation words
 // the joining machine displayed; Bridge validates those words again.
 func (h *MetricsHandler) HandleDecideMachinePairing(w http.ResponseWriter, r *http.Request) {
+	if !h.requireMachineMutationOperator(w, r) {
+		return
+	}
 	if h.bridge == nil {
 		httputil.HandleError(w, h.log, r, apierrors.Unavailable("Vrooli Bridge"))
 		return
@@ -287,6 +293,9 @@ func (h *MetricsHandler) HandleDecideMachinePairing(w http.ResponseWriter, r *ht
 // "online but no read access" state without granting write or destructive
 // authority.
 func (h *MetricsHandler) HandleGrantMachineMonitorAccess(w http.ResponseWriter, r *http.Request) {
+	if !h.requireMachineMutationOperator(w, r) {
+		return
+	}
 	if h.bridge == nil {
 		httputil.HandleError(w, h.log, r, apierrors.Unavailable("Vrooli Bridge"))
 		return
@@ -335,6 +344,9 @@ func (h *MetricsHandler) HandleGrantMachineMonitorAccess(w http.ResponseWriter, 
 // through Bridge's compare-and-set update, preserving its grant and transport
 // fields. The local control-plane enrollment stays managed in Bridge.
 func (h *MetricsHandler) HandleRenameMachine(w http.ResponseWriter, r *http.Request) {
+	if !h.requireMachineMutationOperator(w, r) {
+		return
+	}
 	if h.bridge == nil {
 		httputil.HandleError(w, h.log, r, apierrors.Unavailable("Vrooli Bridge"))
 		return
@@ -378,6 +390,9 @@ func (h *MetricsHandler) HandleRenameMachine(w http.ResponseWriter, r *http.Requ
 // destructive authority require an explicit confirmation; Bridge still owns
 // preset validation and the revision-guarded update.
 func (h *MetricsHandler) HandleApplyMachinePermissions(w http.ResponseWriter, r *http.Request) {
+	if !h.requireMachineMutationOperator(w, r) {
+		return
+	}
 	if h.bridge == nil {
 		httputil.HandleError(w, h.log, r, apierrors.Unavailable("Vrooli Bridge"))
 		return
@@ -428,6 +443,9 @@ func (h *MetricsHandler) HandleApplyMachinePermissions(w http.ResponseWriter, r 
 // confirms the machine name so a destructive fleet action cannot be triggered
 // by a stray click; Bridge's Forget sequence revokes before removing.
 func (h *MetricsHandler) HandleForgetMachine(w http.ResponseWriter, r *http.Request) {
+	if !h.requireMachineMutationOperator(w, r) {
+		return
+	}
 	if h.bridge == nil {
 		httputil.HandleError(w, h.log, r, apierrors.Unavailable("Vrooli Bridge"))
 		return

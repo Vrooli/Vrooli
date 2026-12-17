@@ -1,6 +1,6 @@
 import { revealInMain } from '../../../shared/dom/appShellScroll';
 import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from 'react';
-import { ArrowRight, ArrowUpRight, Clock3, Monitor, Server, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, Clock3, Monitor, Server, SlidersHorizontal } from 'lucide-react';
 import { AgentHandoff } from '../../agents/AgentHandoff';
 import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -42,7 +42,7 @@ function previewCommand(demand: NonNullable<Result['demand']>) {
 }
 
 export interface MachineOptions {
-  rentalReview?: string;
+  onRentCompute?: (demand: NonNullable<Result['demand']>) => void;
   machines?: Machine[];
   discovery?: 'loading' | 'ready' | 'error';
   refreshMachines?: () => void;
@@ -403,17 +403,7 @@ function FitSummary({ result, remote = false }: { result: Result; remote?: boole
 
 type Comparison = { binding: string; result: Result };
 
-// A fragment survives the local redirect without putting job data in the HTTP request.
-function rentalLink(base: string, demand: Result['demand']) {
-  if (!demand) return base;
-  const { cpuMillis, memoryMib, durationMinutes, gpuIndex, gpuMemoryMib } = demand;
-  const hints = new URLSearchParams({ cpuMillis: String(cpuMillis), memoryMib: String(memoryMib) });
-  if (durationMinutes) hints.set('minutes', String(durationMinutes));
-  if (gpuIndex !== undefined) hints.set('vramMib', String(gpuMemoryMib));
-  return base + '#job?' + hints.toString();
-}
-
-function JobOptions({ edit, rentalReview, result, selected, inspect, machines = [], discovery = 'ready', refreshMachines: refresh, linkMachine, pools = [], clock }: MachineOptions & WindowControl & {
+function JobOptions({ edit, onRentCompute, result, selected, inspect, machines = [], discovery = 'ready', refreshMachines: refresh, linkMachine, pools = [], clock }: MachineOptions & WindowControl & {
   result: Result; edit: (name: string) => void; pools?: PoolUsage[]; clock?: HostClock;
 }) {
   const linked = discovery === 'ready' ? machines.filter(m => m.id) : [];
@@ -482,10 +472,10 @@ function JobOptions({ edit, rentalReview, result, selected, inspect, machines = 
       }}>
         <Monitor /><span>Compare a linked machine</span><small>Check fit</small>
       </button>}
-      {rentalReview && <a href={rentalLink(rentalReview, demand)} target="_blank" rel="noopener noreferrer">
-        <Server />Review rental prices in Compute Manager<small>Paid <ArrowUpRight /></small>
-      </a>}
-      {rentalReview && demand && <p className="text-muted">Only resource amounts and duration are shared. Check the size and cleanup time before renting.</p>}
+      {onRentCompute && demand && <button type="button" onClick={() => { onRentCompute(demand); }}>
+        <Server /><span>Review rental prices</span><small>Rent a machine</small>
+      </button>}
+      {onRentCompute && demand && <p className="text-muted">Only job resource amounts and duration are shared.</p>}
     </SurfaceCard>}
     {!timelineFirst && timeline}
     <SurfaceCard className="job-fit__options">
@@ -499,8 +489,8 @@ function JobOptions({ edit, rentalReview, result, selected, inspect, machines = 
         {discovery !== 'ready' ? <p role="status">{discovery === 'loading' ? 'Checking linked machines…' : 'Couldn’t load linked machines. Refresh to try again.'}</p> :
           linked.length === 0 ? <>
             <strong>Have another machine?</strong>
-            <p className="text-muted">Pair it in Bridge, confirm the matching words, then return here and refresh. Your job settings stay here.</p>
-            {linkMachine && <ActionButton type="button" onClick={linkMachine}>Open Bridge ↗</ActionButton>}
+            <p className="text-muted">Link it, then return here to compare fit. Your job settings stay here.</p>
+            {linkMachine && <ActionButton type="button" onClick={linkMachine}>Link a machine</ActionButton>}
           </> : <>
             <strong>Compare a linked machine</strong>
             <p className="text-muted">Only resource amounts and duration are sent. Your work stays here.</p>

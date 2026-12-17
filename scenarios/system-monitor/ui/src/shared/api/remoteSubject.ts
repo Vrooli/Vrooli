@@ -28,12 +28,13 @@ const REMOTE_SCOPED_PREFIXES = [
   '/investigations',
   '/reports',
   '/capacity/',
+  '/logs',
+  '/forensics',
 ];
 
 // These calls coordinate multiple machines or sample the control plane host,
 // so they must not be redirected to the selected remote machine.
 const LOCAL_ONLY_PATHS = [
-  '/metrics/disk/read-activity',
   '/capacity/check-remote-job-fit',
 ];
 

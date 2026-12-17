@@ -17,7 +17,7 @@ function machine(id: string, seconds: number): Machine {
       cleanup_due_at: new Date(Date.now() + seconds * 1000).toISOString() } };
 }
 function fleet(machines: Machine[]) {
-  return <FleetPage machines={machines} discovery="ready" refresh={vi.fn()} link={vi.fn()} rentals="/manage-rentals" />;
+  return <FleetPage machines={machines} discovery="ready" refresh={vi.fn()} link={vi.fn()} />;
 }
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
 

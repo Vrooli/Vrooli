@@ -3,10 +3,13 @@ package handlers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
+	platformgo "github.com/vrooli/platform-go"
 	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
 	engine "github.com/vrooli/vrooli/internal/capacity"
 	capacitypb "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/capacity"
@@ -147,4 +150,17 @@ func TestCapacity_SetPolicy_InvalidValueIsInvalidArgument(t *testing.T) {
 
 func (f *fakeCapacityProvider) CheckJobFit(_ context.Context, demand capacityapp.JobDemand) (capacityapp.JobFit, error) {
 	return capacityapp.JobFit{Fits: demand.CPUMillis == 1500 && demand.MemoryMiB == 8192}, nil
+}
+
+func TestGetCapacityConsumersMapsUnsupportedPlatform(t *testing.T) {
+	platformErr := fmt.Errorf("read the host's units: %w", platformgo.ErrUnsupported)
+	handler := NewCapacityHandler(&fakeCapacityProvider{consumersErr: platformErr}, nil)
+	_, err := handler.GetCapacityConsumers(context.Background(), connect.NewRequest(&capacitypb.GetCapacityConsumersRequest{}))
+	var connectErr *connect.Error
+	if !errors.As(err, &connectErr) || connectErr.Code() != connect.CodeUnimplemented {
+		t.Fatalf("unsupported consumers error = %v", err)
+	}
+	if !strings.Contains(connectErr.Message(), "Linux cgroup v2") {
+		t.Fatalf("unsupported consumers message = %q", connectErr.Message())
+	}
 }

@@ -96,7 +96,7 @@ func newConnectRouteTestServer(t *testing.T, monitor *handlermocks.MonitorQuerie
 	if options.validateRunCaller {
 		investigation.SetRunCallerValidator(routerOwnerVerifier{})
 	}
-	mountConnectRoutes(r, health, metrics, reports, settings, capacity, maintenance, investigation, handlers.NewDeviceGraphHandler(stubDeviceGraphProvider{}, nil), nil)
+	mountConnectRoutes(r, health, metrics, reports, settings, capacity, maintenance, investigation, handlers.NewDeviceGraphHandler(stubDeviceGraphProvider{}, nil), nil, nil, nil)
 	r.HandleFunc("GET /api/v1/reports/schedule-runs", reports.HandleListWeeklyScheduleRuns)
 
 	server := httptest.NewServer(r)
@@ -736,7 +736,7 @@ func TestDeviceGraphConnectRouteServesGradedRungs(t *testing.T) {
 	maintenance := handlers.NewMaintenanceHandler(newFakeMaintenanceProvider(), nil)
 	investigation := handlers.NewInvestigationHandler(&config.Config{}, newFakeInvestigationManager(), newFakeScriptRunner(), nil)
 	mountConnectRoutes(r, health, metrics, reports, settings, capacity, maintenance, investigation,
-		handlers.NewDeviceGraphHandler(stubDeviceGraphProvider{}, nil), nil)
+		handlers.NewDeviceGraphHandler(stubDeviceGraphProvider{}, nil), nil, nil, nil)
 
 	server := httptest.NewServer(r)
 	defer server.Close()

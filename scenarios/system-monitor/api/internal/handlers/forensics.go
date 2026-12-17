@@ -1,25 +1,21 @@
 // Package handlers — forensics surfaces.
 //
-// PRAGMATIC DEVIATION FROM PLAN §7.4 ("REST + protobuf-JSON"):
-// these endpoints emit plain JSON via httputil.JSON with typed Go structs,
-// not generated proto messages. The plan called for adding ~6 new proto
-// messages (ForensicsSummary, BootHistory, PstoreReport, MCEReport,
-// LogEntry, LogQueryResponse) plus a convert/ layer to mirror the metrics
-// pattern. That cost was disproportionate for a forensics surface that:
-//   - never re-uses the messages outside this scenario
-//   - is consumed by one UI feature with no cross-scenario clients
-//   - already mixes both styles in the existing codebase (/health is plain
-//     JSON, /metrics/* is proto)
-//
-// If we later need typed clients (CLI generation, cross-scenario consumers)
-// promoting these to proto is a mechanical migration. — 2026-05-07.
+// The REST responses stay plain JSON with typed Go structs so existing UI
+// parsers and docs remain stable. The governed Connect verbs now wrap the same
+// service so a remote machine can render the same page through Bridge without
+// widening authority.
 package handlers
 
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/nodereach"
+	"github.com/vrooli/api-core/operatorsession"
+
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/config"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/httputil"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/logx"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/services/autoheal"
@@ -42,27 +38,49 @@ type AutohealClient interface {
 type ForensicsHandler struct {
 	svc      ForensicsService
 	autoheal AutohealClient
+	bridge   *nodereach.Client
 	log      logx.Logger
 	now      func() time.Time
 }
 
-// NewForensicsHandler builds the handler.
-func NewForensicsHandler(svc ForensicsService, ah AutohealClient, log logx.Logger) *ForensicsHandler {
-	return &ForensicsHandler{svc: svc, autoheal: ah, log: log, now: time.Now}
+// NewForensicsHandler builds the handler. Passing config enables remote node
+// reads through the shared Bridge transport; local forensics still works
+// without Bridge.
+func NewForensicsHandler(svc ForensicsService, ah AutohealClient, log logx.Logger, configs ...*config.Config) *ForensicsHandler {
+	var bridge *nodereach.Client
+	if len(configs) > 0 && configs[0] != nil {
+		bridge = nodereach.New(nodereach.Config{
+			Token:         configs[0].Server.BridgeToken,
+			TokenProvider: operatorsession.LocalOwnerTokenProvider(),
+		})
+	}
+	return &ForensicsHandler{svc: svc, autoheal: ah, bridge: bridge, log: log, now: time.Now}
 }
 
 // Pstore handles GET /api/v1/forensics/pstore.
 func (h *ForensicsHandler) Pstore(w http.ResponseWriter, r *http.Request) {
+	if nodeID := strings.TrimSpace(r.URL.Query().Get("node")); nodeID != "" {
+		h.handleRemoteForensics(w, r, nodeID, "pstore")
+		return
+	}
 	httputil.JSON(w, h.svc.Pstore()) //nolint:errcheck // response write failure cannot be recovered after disconnect
 }
 
 // BootHistory handles GET /api/v1/forensics/boot-history.
 func (h *ForensicsHandler) BootHistory(w http.ResponseWriter, r *http.Request) {
+	if nodeID := strings.TrimSpace(r.URL.Query().Get("node")); nodeID != "" {
+		h.handleRemoteForensics(w, r, nodeID, "boot-history")
+		return
+	}
 	httputil.JSON(w, h.svc.BootHistory(r.Context())) //nolint:errcheck // response write failure cannot be recovered after disconnect
 }
 
 // MCE handles GET /api/v1/forensics/mce.
 func (h *ForensicsHandler) MCE(w http.ResponseWriter, r *http.Request) {
+	if nodeID := strings.TrimSpace(r.URL.Query().Get("node")); nodeID != "" {
+		h.handleRemoteForensics(w, r, nodeID, "mce")
+		return
+	}
 	httputil.JSON(w, h.svc.MCE(r.Context())) //nolint:errcheck // response write failure cannot be recovered after disconnect
 }
 
@@ -75,9 +93,7 @@ type SummaryResponse struct {
 	Autoheal    autoheal.Envelope  `json:"autoheal"`
 }
 
-// Summary handles GET /api/v1/forensics/summary.
-func (h *ForensicsHandler) Summary(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (h *ForensicsHandler) summary(ctx context.Context) SummaryResponse {
 	resp := SummaryResponse{
 		GeneratedAt: h.now().UTC(),
 		Pstore:      h.svc.Pstore(),
@@ -89,5 +105,14 @@ func (h *ForensicsHandler) Summary(w http.ResponseWriter, r *http.Request) {
 	} else {
 		resp.Autoheal = autoheal.Envelope{Reason: "autoheal client not configured"}
 	}
-	httputil.JSON(w, resp) //nolint:errcheck // response write failure cannot be recovered after disconnect
+	return resp
+}
+
+// Summary handles GET /api/v1/forensics/summary.
+func (h *ForensicsHandler) Summary(w http.ResponseWriter, r *http.Request) {
+	if nodeID := strings.TrimSpace(r.URL.Query().Get("node")); nodeID != "" {
+		h.handleRemoteForensics(w, r, nodeID, "summary")
+		return
+	}
+	httputil.JSON(w, h.summary(r.Context())) //nolint:errcheck // response write failure cannot be recovered after disconnect
 }

@@ -13,7 +13,8 @@ describe('remote subject API routing', () => {
     setRemoteSubject({ node: 'node-1', binding: 'node-1/0/1' });
     expect(applyRemoteSubject('/alerts?status=active')).toBe('/alerts?status=active&node=node-1&binding=node-1%2F0%2F1');
     expect(applyRemoteSubject('/api/v1/capacity/usage?include_recent=true')).toBe('/api/v1/capacity/usage?include_recent=true&node=node-1&binding=node-1%2F0%2F1');
-    expect(applyRemoteSubject('/logs?limit=10')).toBe('/logs?limit=10');
+    expect(applyRemoteSubject('/logs?limit=10')).toBe('/logs?limit=10&node=node-1&binding=node-1%2F0%2F1');
+    expect(remoteSubjectQuery('/forensics/summary')).toBe('?node=node-1&binding=node-1%2F0%2F1');
     expect(remoteSubjectQuery('/alerts?status=active')).toBe('?node=node-1&binding=node-1%2F0%2F1');
     expect(remoteSubjectQuery('/api/v1/metrics/processes/timeline?window=1h')).toBe('?node=node-1&binding=node-1%2F0%2F1');
     expect(remoteSubjectQuery('/investigations/scripts')).toBe('?node=node-1&binding=node-1%2F0%2F1');
@@ -32,7 +33,7 @@ describe('remote subject API routing', () => {
     expect(applyRemoteSubject('/api/v1/capacity/check-remote-job-fit')).toBe('/api/v1/capacity/check-remote-job-fit');
     expect(remoteSubjectQuery('/api/v1/capacity/check-remote-job-fit')).toBe('');
     expect(remoteSubjectQuery('/capacity/check-remote-job-fit')).toBe('');
-    expect(applyRemoteSubject('/metrics/disk/read-activity')).toBe('/metrics/disk/read-activity');
+    expect(remoteSubjectQuery('/metrics/disk/read-activity')).toBe('?node=node-1&binding=b');
     expect(remoteSubjectQuery('/machines')).toBe('');
     expect(applyRemoteSubject('/health')).toBe('/health');
   });

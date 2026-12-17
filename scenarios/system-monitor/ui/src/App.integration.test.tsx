@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, cleanup, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App, { LazyActionFallback } from './App';
 import * as shellScroll from './shared/dom/appShellScroll';
+import { clearLogsRouteSnapshot } from './features/logs/pages/LogsPage';
 import { revealWorkspace } from './shared/dom/revealWorkspace';
 import { LOADING_INDICATOR_DELAY_MS } from './shared/asyncPresentation';
 import { GetCapacityConsumersResponseSchema } from './shared/api/proto-contracts/capacity';
@@ -268,6 +269,7 @@ async function openDetailSection(title: string) {
 
 describe('App production surfaces', () => {
   beforeEach(() => {
+    clearLogsRouteSnapshot();
     installFixtures();
     mocks.getProxyInfo.mockReturnValue(null);
     Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true });
@@ -508,7 +510,7 @@ describe('App production surfaces', () => {
     fireEvent.click(retry);
     const picker = await screen.findByTestId('machine-picker');
     expect(picker).toHaveTextContent('This machine');
-    await waitFor(() => expect(picker).toHaveFocus());
+    await waitFor(() => expect(picker).toHaveFocus(), { timeout: 3000 });
     expect(window.location.pathname).toBe('/logs');
   });
 
@@ -537,7 +539,7 @@ describe('App production surfaces', () => {
     fireEvent.click(retry);
     expect(await screen.findByTestId('machine-picker')).toHaveTextContent('minimouse');
     expect(window.location.search).toBe('?machine=minimouse-id');
-    expect(mocks.fetchLogs).not.toHaveBeenCalled();
+    await waitFor(() => { expect(mocks.fetchLogs).toHaveBeenCalled(); });
   });
 
   it('opens on the machine the link names', async () => {
@@ -958,16 +960,14 @@ describe('App production surfaces', () => {
   }, 15000);
 
   it.each([
-    ['/logs', 'Logs'], ['/forensics', 'Forensics'],
-  ])('keeps %s local-only for a remote subject and offers deliberate return', async (path, name) => {
+    ['/logs', 'Logs'], ['/forensics', 'Crash Forensics'],
+  ])('opens %s for a remote subject and fetches its node-scoped data', async (path, heading) => {
     window.history.replaceState({}, '', `${path}?machine=minimouse-id`);
     render(<App />);
-    expect(await screen.findByText(`${name} is local only`)).toBeInTheDocument();
-    expect(screen.getByText(`No ${name.toLowerCase()} data is available for minimouse.`)).toBeInTheDocument();
-    expect(window.location.search).toBe('?machine=minimouse-id');
-    fireEvent.click(screen.getByRole('button', { name: 'Switch to this computer' }));
-    await waitFor(() => { expect(window.location.search).toBe(''); });
-    await waitFor(() => { expect(screen.queryByText(`${name} is local only`)).not.toBeInTheDocument(); });
+    expect(await screen.findByText(heading, { selector: 'h1, h2, h3' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByText(/is local only/)).not.toBeInTheDocument();
+    if (path === '/logs') await waitFor(() => { expect(mocks.fetchLogs).toHaveBeenCalled(); });
+    else await waitFor(() => { expect(mocks.fetchForensicsSummary).toHaveBeenCalled(); });
   }, 15000);
 
   it('shows no readings at all for a machine it cannot reach', async () => {

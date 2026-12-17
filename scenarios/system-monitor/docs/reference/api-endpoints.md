@@ -2,7 +2,16 @@
 
 **Base URL**: `http://localhost:${API_PORT}` (port assigned by lifecycle system, default 8080)
 
-**Authentication**: None currently. All endpoints are publicly accessible.
+**Authentication**: Manifest-declared (`scenarios/system-monitor/.vrooli/service.json`).
+`/health` and `/api/v1/health` are public. When authentication is configured
+(desktop local session or hosted providers), other `/api/v1/` and Connect
+routes require a verified principal with `system-monitor:read` (reads),
+`system-monitor:write` (ordinary mutations) or `system-monitor:destructive`
+(retention/compaction apply). Local evaluation with no configured providers
+stays open on loopback. Production with no authorization configuration fails
+closed with `503` on protected routes. `/api/v1/auth/hosted/account` is owned
+by its verified-owner flow; `/api/v1/owner/` routes verify an attached Agent
+Manager session token themselves.
 
 **Runtime contract**: Proto-owned operations are served through generated
 Connect procedure paths such as
@@ -66,6 +75,27 @@ These REST routes are the explicit machine-connection exceptions beside the
 Connect metrics/capacity APIs. They use the same owner-authenticated Bridge
 client as remote reads; pairing credentials and approval stay in Bridge.
 
+### Scenario links and compute
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/scenario-links?scenario=<slug>` | Resolves the browser-openable URL of another scenario relative to the request origin (LAN/tunnel host or loopback port). Returns an empty `url` when the scenario is unavailable; callers omit dead links. `[CODE: api/internal/handlers/scenario_links.go]` |
+| GET | `/api/v1/compute/providers` | Public Compute Manager provider catalogue with per-provider readiness and fresh prices when the caller can read them. `provider_actions` reports whether the verified session may perform operator-scoped price actions. |
+| POST | `/api/v1/compute/preview` | Reviews a provider-account selection through Compute Manager without reserving capacity. Requires a verified human proof and returns the quote digest, cap decision, expiry and source evidence. |
+| GET | `/api/v1/compute/instances` | Lists the verified owner's compute instances. |
+| POST | `/api/v1/compute/instances` | Orders a reviewed provider selection using the exact quote digest and idempotency key. Compute Manager remains authoritative for admission and provider effects. |
+| GET | `/api/v1/compute/instances/{id}` | Returns one owned instance plus its release review/receipt when available. |
+| POST | `/api/v1/compute/instances/{id}/release` | Starts or reads back a reviewed release using a stable 16-128 character idempotency key. |
+| POST | `/api/v1/compute/instances/{id}/renewal` | Submits a quote-bound renewal request to Compute Manager; unsupported providers are durably refused by the owner. |
+| GET | `/api/v1/compute/receipts/{spend,release,renewal}/{key}` | Reads the durable owner receipt for an order, release or renewal by its original key. |
+
+`[CODE: api/internal/handlers/compute.go]`
+
+The compute routes forward only the caller's verified proof to Compute Manager
+on loopback. Vega never stores provider credentials, owner IDs or prices from
+browser input, and a missing Compute Manager installation leaves monitoring and
+linked-machine views available.
+
 ### GET /api/v1/metrics/current
 
 Query parameters:
@@ -85,13 +115,25 @@ Response:
 `[CODE: api/internal/handlers/metrics.go]`
 
 The `node` parameter is supported on current metrics, detailed metrics,
-process-monitor, timeline, disk-detail, disk read-activity (unsupported on macOS),
-infrastructure, device-graph and process-timeline reads. Governed read-only
-system-monitor Connect procedures (alerts, investigations, scripts, reports and
-capacity reads) also relay through Bridge when the request carries
-`node=<id>` and the optional `binding=<node>/<generation>/<owner-revision>`
-stale-selection guard. Mutating procedures stay denied on remote nodes; local
-data is never relabeled as remote evidence.
+process-monitor, timeline, disk-detail, disk read-activity (relayed; macOS
+returns its explicit `unsupported` platform state), infrastructure, device-graph
+and process-timeline reads, and on `/api/v1/logs*` and `/api/v1/forensics/*`.
+Governed read-only system-monitor Connect procedures (alerts, investigations,
+scripts, reports, capacity, logs and forensics) also relay through Bridge when
+the request carries `node=<id>` and the optional
+`binding=<node>/<generation>/<owner-revision>` stale-selection guard. The
+LogsService (`QueryLogs`, `ListLogUnits`, `ListLogBoots`) and
+ForensicsService (`GetForensicsSummary`, `GetPstore`, `GetBootHistory`,
+`GetMCE`) procedures keep the REST payload shapes stable for the browser.
+Mutations stay denied on remote nodes; local data is never relabeled as remote
+evidence. Platform-specific unavailability is preserved rather than flattened
+to a generic outage: macOS logs/forensics reasons and unsupported host-scope
+platforms surface as explicit messages. `GetCapacityConsumers` has a native
+macOS process-grouped host-scope backend (processes sharing an executable
+basename form one synthetic `/darwin/<name>` host unit); platforms without a
+backend return `unimplemented` and the UI renders the platform-unsupported
+state. The Connect procedure `GetDiskReadActivity` on `MetricsService` backs
+the remote read-activity relay.
 
 ---
 
@@ -301,7 +343,7 @@ is mounted at them.
 | `GetCapacityUsage` | `GET /api/v1/capacity/usage?pool=&days=` | Usage record per pool: `now` (measured/used/firm/held/free), `week` (7 host-local weekdays × 24 hours, firm % of pool, -1 = no history), `ahead` (next 24 h forecast), quiet hours, the host's `zone` and `utc_offset_seconds` at the reading (the week and quiet hours are host local time), and admission answers by owner family with denial reasons. Optional `include_recent=true` adds the current and preceding 23 UTC hour slots in `recent_hours`. Only sampled hours appear. Each carries its own capacity and sample count. Missing hours have unknown usage. |
 | `GetCapacityQueue` | `GET /api/v1/capacity/queue` | Deferred-work queue: waiting and running jobs (hold kind and reason, demand, due, deadline, run estimate) and recently finished jobs (estimated vs actual seconds) |
 | `GetCapacityFootprints` | `GET /api/v1/capacity/footprints?resource=` | Sizing evidence: per resource and rung, the measured peak, sample count, first/last seen, and the engine's markers `seed_equal` (not a measurement) and `partial` (measured in part; raises only). Read only |
-| `GetCapacityConsumers` | `GET /api/v1/capacity/consumers?sort=&limit=&include_rankings=true` | Who is using the machine now: every unit (service, resource, agent session) with memory that cannot be dropped, cache, swap, CPU over a one second window and threads, beside what its claims reserve. `sort` is `memory` (default), `cpu` or `tasks`; `limit` keeps the first n units (0 keeps all) while totals cover every unit. A figure the host did not expose is `-1`, never 0. With a positive limit, optional `include_rankings=true` returns the other two rankings from the same one-second sample. Each ranking is limited separately after sorting all units. Read only |
+| `GetCapacityConsumers` | `GET /api/v1/capacity/consumers?sort=&limit=&include_rankings=true` | Who is using the machine now: every unit (service, resource, agent session; on macOS processes grouped by executable basename into `/darwin/<name>` host units) with memory that cannot be dropped, cache, swap, CPU over a one second window and threads, beside what its claims reserve. `sort` is `memory` (default), `cpu` or `tasks`; `limit` keeps the first n units (0 keeps all) while totals cover every unit. A figure the host did not expose is `-1`, never 0. With a positive limit, optional `include_rankings=true` returns the other two rankings from the same one-second sample. Each ranking is limited separately after sorting all units. Read only |
 | `ReconcileCapacity` | `GET /api/v1/capacity/reconcile` | Observed GPU consumers classified against the ledger |
 | `GetCapacityPolicy` / `SetCapacityPolicy` | `GET`/`POST /api/v1/capacity/policy` | Policy levers; set validates through the engine |
 

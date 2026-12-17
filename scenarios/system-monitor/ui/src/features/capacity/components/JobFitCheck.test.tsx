@@ -32,7 +32,7 @@ describe('Local job fit', () => {
       observedAt: '2026-12-14T19:00:00Z',
       decisions: [{ resourceKind: 'ram', verdict: 'deny', refusal: 'unsensed', reason: 'Missing memory reading' }],
     }));
-    render(<JobFitCheck rentalReview="/rent-compute" gpus={[]} />);
+    render(<JobFitCheck onRentCompute={vi.fn()} gpus={[]} />);
     for (const input of screen.getAllByRole('spinbutton')) fireEvent.change(input, { target: {value: '1'} });
     fireEvent.click(screen.getByText('Check fit'));
     expect(await screen.findByText('Fit unconfirmed')).toBeVisible();
@@ -155,7 +155,8 @@ it('promotes an explicitly checked alternative only while its binding is current
     observedAt, demand, nodeId: 'mini', fits: true,
   }));
   const refresh = vi.fn();
-  const view = (binding: string) => <JobFitCheck rentalReview="/rent-compute" gpus={[]} refreshMachines={refresh} machines={[{
+  const onRent = vi.fn();
+  const view = (binding: string) => <JobFitCheck onRentCompute={onRent} gpus={[]} refreshMachines={refresh} machines={[{
     id: 'mini', name: 'Mini', online: true, heartbeat_fresh: true, dispatchable: true,
     status: 'online', comparison_binding: binding,
   }]} />;
@@ -165,7 +166,9 @@ it('promotes an explicitly checked alternative only while its binding is current
   fireEvent.click(screen.getByRole('button', { name: /Compare a linked machine/ }));
   expect(screen.getByLabelText('Machine')).toHaveFocus();
   fireEvent.change(await screen.findByLabelText('Machine'), {target:{value:'mini'}});
-  expect(await screen.findByText(/Review rental prices/)).toHaveAttribute("href", "/rent-compute#job?cpuMillis=2000&memoryMib=8192");
+  const rent = await screen.findByRole("button", { name: /Review rental prices/ });
+  fireEvent.click(rent);
+  expect(onRent).toHaveBeenCalledWith(expect.objectContaining(demand));
   fireEvent.click(screen.getByText('Check Mini'));
   expect(await screen.findByText('Fits on Mini')).toBeVisible();
   expect(screen.queryByText('Ask an agent to recheck')).toBeNull();
@@ -194,13 +197,13 @@ it('separates discovery failure from an empty fleet and keeps linking independen
   fireEvent.click(screen.getByText('2 hrs'));
   fireEvent.click(screen.getByText('Check fit'));
   expect(await screen.findByText(/Couldn’t load linked/)).toBeVisible();
-  expect(screen.queryByText(/Open Bridge/)).toBeNull();
+  expect(screen.queryByText(/Link a machine/)).toBeNull();
   fireEvent.click(screen.getByText('Refresh machines'));
   expect(refresh).toHaveBeenCalledOnce();
   rerender(view('loading'));
   expect(screen.getByText(/Checking linked/)).toBeVisible();
   rerender(view('ready'));
-  fireEvent.click(screen.getByText(/Open Bridge/));
+  fireEvent.click(screen.getByText(/Link a machine/));
   expect(link).toHaveBeenCalledOnce();
   expect(vi.mocked(checkRemoteJobFit).mock.calls).toHaveLength(before);
 });

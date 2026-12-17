@@ -2,7 +2,7 @@ import { cleanupState, linkedTerms, providerLabel, useRentalClock } from './rent
 import { RentalSummary, RentalTerms } from './RentalTerms';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CalendarClock, ExternalLink, Monitor, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ArrowRight, CalendarClock, Monitor, RefreshCw, Server, ShieldCheck } from 'lucide-react';
 import { ActionButton } from '../../shared/components/ActionButton';
 import { isApiError, toApiError } from '../../shared/api/apiFetch';
 import { useTheme } from '../../shared/theme/ThemeProvider';
@@ -21,14 +21,13 @@ interface Props {
   refresh: () => void;
   link?: () => void;
   pendingRequests?: number;
-  rentals?: string;
-  rentalReview?: string;
+  onRent?: () => void;
 }
 const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const pct = (value?: number) => value === undefined ? '—' : String(Math.round(value)) + '%';
 const errorText = (error: unknown) => isApiError(error) ? toApiError(error).error : error instanceof Error ? error.message : 'The machine action could not be completed.';
 
-export default function FleetPage({ machines, discovery, refresh, link, pendingRequests = 0, rentals, rentalReview }: Props) {
+export default function FleetPage({ machines, discovery, refresh, link, pendingRequests = 0, onRent }: Props) {
   const [index, setIndex] = useState(0);
   const [grantingID, setGrantingID] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -45,6 +44,7 @@ export default function FleetPage({ machines, discovery, refresh, link, pendingR
       ? [{ name: machine.name, target, deadline: Date.parse(due), state }] : [];
   }).sort((a, b) => a.deadline - b.deadline)[0];
   const visible = ordered.slice(page * pageSize, (page + 1) * pageSize);
+  const localBridgeOffline = machines.some(machine => !machine.id && machine.bridge && !(machine.bridge.online && machine.bridge.heartbeat_fresh));
   const key = JSON.stringify(visible.map(m => [m.id, readingBinding(m)]));
   const grant = async (machine: Machine) => {
     if (!machine.id) return;
@@ -67,27 +67,28 @@ export default function FleetPage({ machines, discovery, refresh, link, pendingR
     </div>
     <p>10-minute RAM trends · Local time</p>
     <div className="fleet-actions fleet-tools">
-      <Link className="fleet-primary" to="/plan"><CalendarClock size={16} />Find capacity</Link>
+      <Link to="/plan" className="fleet-primary"><CalendarClock size={16} />Find capacity</Link>
+      {onRent && <ActionButton variant="secondary" type="button" onClick={onRent}>
+        <span className="fleet-label"><Server size={16} />Rent a machine</span>
+      </ActionButton>}
       {link && <ActionButton variant="secondary" type="button" onClick={link}>
         <span className="fleet-label">
           <Monitor size={16} />Switch or link
           {pendingRequests > 0 && <span className="fleet-pending">{pendingRequests} waiting</span>}
         </span>
       </ActionButton>}
-      {rentalReview && <a href={rentalReview} target="_blank" rel="noopener noreferrer">Rent compute <ExternalLink aria-hidden="true" size={15} /></a>}
-      {rentals && <a href={rentals} target="_blank" rel="noopener noreferrer">Manage rentals <ExternalLink aria-hidden="true" size={15} /></a>}
     </div>
-    {!link && !rentals && <p>Use Vrooli Bridge to link a machine or Compute Manager to review rentals. Refresh here after making changes.</p>}
     {actionError && <p role="alert" className="fleet-error">{actionError}</p>}
+    {localBridgeOffline && <p role="status" className="fleet-warning">Vrooli Bridge is offline. Linked machines and approvals return when it reconnects. Refresh to check again.</p>}
     {discovery === 'ready' && <RentalSummary machines={machines} />}
     {discovery === 'ready' && elsewhere && <div className="fleet-actions">
       <span role="status">{elsewhere.state === 'overdue' ? 'Cleanup overdue' : 'Cleanup within 30 minutes'} · {elsewhere.name}</span>
       <ActionButton type="button" onClick={() => { setIndex(elsewhere.target); }}>View rental</ActionButton>
     </div>}
-    {discovery === 'error' && visible[0]?.remote_unavailable && <p role="status">Showing this machine only. Connect Vrooli Bridge and refresh to check linked machines and rentals.</p>}
+    {discovery === 'error' && visible[0]?.remote_unavailable && <p role="status">Showing this machine only. Refresh to check linked machines and rentals.</p>}
     {(discovery === 'ready' || (discovery === 'error' && visible[0]?.remote_unavailable)) && visible.length ? <FleetSnapshot
       key={key} machines={visible} refresh={refresh} grantingID={grantingID} onGrant={grant} /> :
-      <p role="status">{discovery === 'loading' ? 'Checking machines…' : 'Machine list unavailable. Refresh to try again. You can still check rental receipts in Compute Manager.'}</p>}
+      <p role="status">{discovery === 'loading' ? 'Checking machines…' : 'Machine list unavailable. Refresh to try again.'}</p>}
     {pages > 1 && <div className="fleet-actions">
       <ActionButton type="button" disabled={!page} onClick={() => { setIndex(page - 1); }}>Previous</ActionButton>
       <span>Page {page + 1} of {pages}</span>
@@ -164,6 +165,9 @@ function FleetCard({ machine, sample, failed, now, refresh, granting, onGrant }:
         : `Stable over ${spanMinutes} min`
     : undefined;
   const observationTimes = readable ? [...new Set(sample?.times ?? [])].sort().map(clock).join(' – ') : '';
+  const unreachableText = unreachable
+    ? [presence.unreachableReason ?? 'not responding', presence.age ? 'last seen ' + presence.age + ' ago' : 'never seen'].join(' · ')
+    : '';
   const detail = machine.id ? '/?' + new URLSearchParams({ machine: machine.id }).toString() : '/';
   const localBridge = !machine.id && machine.bridge
     ? (machine.bridge.online && machine.bridge.heartbeat_fresh ? ' · Bridge connected' : ' · Bridge offline')
@@ -191,7 +195,8 @@ function FleetCard({ machine, sample, failed, now, refresh, granting, onGrant }:
     </div>
     {rental && <RentalTerms rental={rental} now={Date.now()} />}
     <footer>
-      <small title={observationTimes || undefined}>{readable ? (trend ?? observationTimes) :
+      <small title={observationTimes || unreachableText || undefined}>{readable ? (trend ?? observationTimes) :
+        unreachable ? unreachableText :
         presence.age ? 'Last seen ' + presence.age + ' ago' : presence.grantLabel}</small>
       <div className="fleet-card-actions">
         {needsAccess ? (

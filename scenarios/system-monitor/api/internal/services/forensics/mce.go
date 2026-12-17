@@ -3,6 +3,7 @@ package forensics
 import (
 	"context"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -44,6 +45,10 @@ func (s *Service) MCE(ctx context.Context) Envelope {
 func (s *Service) computeMCE(ctx context.Context, now time.Time) Envelope {
 	env := Envelope{GeneratedAt: now}
 
+	if runtime.GOOS != "linux" {
+		env.Reason = "Machine check errors are not available on this platform: ras-mc-ctl is Linux only"
+		return env
+	}
 	if s.exec == nil {
 		env.Reason = "command executor not configured"
 		return env

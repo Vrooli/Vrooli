@@ -19,6 +19,7 @@ describe('FootprintEvidence', () => {
   it('folds the evidence and marks each row as measured, measured in part, or a seed', async () => {
     const { container } = render(<FootprintEvidence
       clock={{ zone: 'UTC', offsetSeconds: 0 }}
+      now={new Date('2026-12-11T12:00:00Z')}
       footprints={[
         footprint({ resource: 'ollama', rung: 'preferred', gpuIndex: 1, peakBytes: 7n * GiB, samples: 500n, tunablesKey: 'ctx=8192', lastSeenAt: '2026-12-10T09:00:00Z' }),
         footprint({ resource: 'model-forge', rung: 'operation', peakBytes: 12n * GiB, samples: 1n, partial: true }),

@@ -9,8 +9,10 @@ import (
 	alertsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/alerts/alertsconnect"
 	capacityconnect "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/capacity/capacityconnect"
 	devicegraphconnect "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/devicegraph/devicegraphconnect"
+	forensicsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/forensics/forensicsconnect"
 	healthconnect "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/health/healthconnect"
 	investigationsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/investigations/investigationsconnect"
+	logsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/logs/logsconnect"
 	maintenanceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/maintenance/maintenanceconnect"
 	metricsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/metrics/metricsconnect"
 	reportsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/reports/reportsconnect"
@@ -21,11 +23,11 @@ import (
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/handlers"
 )
 
-func buildRouter(cfg *config.Config, health *handlers.HealthHandler, metrics *handlers.MetricsHandler, investigation *handlers.InvestigationHandler, report *handlers.ReportHandler, settings *handlers.SettingsHandler, maintenance *handlers.MaintenanceHandler, capacity *handlers.CapacityHandler, forensicsH *handlers.ForensicsHandler, logsH *handlers.LogsHandler, diskPressure *handlers.DiskPressureHandler, deviceGraph *handlers.DeviceGraphHandler, alerts *handlers.AlertsHandler, ownerAlerts *handlers.OwnerAlertsHandler) http.Handler {
+func buildRouter(cfg *config.Config, health *handlers.HealthHandler, metrics *handlers.MetricsHandler, investigation *handlers.InvestigationHandler, report *handlers.ReportHandler, settings *handlers.SettingsHandler, maintenance *handlers.MaintenanceHandler, capacity *handlers.CapacityHandler, forensicsH *handlers.ForensicsHandler, logsH *handlers.LogsHandler, diskPressure *handlers.DiskPressureHandler, deviceGraph *handlers.DeviceGraphHandler, alerts *handlers.AlertsHandler, ownerAlerts *handlers.OwnerAlertsHandler, compute *handlers.ComputeHandler) http.Handler {
 	r := http.NewServeMux()
 	mountHostedAccount(r)
 	mountDebugRoutes(cfg, r)
-	mountConnectRoutes(r, health, metrics, report, settings, capacity, maintenance, investigation, deviceGraph, alerts)
+	mountConnectRoutes(r, health, metrics, report, settings, capacity, maintenance, investigation, deviceGraph, alerts, forensicsH, logsH)
 	if ownerAlerts != nil {
 		ownerAlerts.Register(r)
 	}
@@ -43,6 +45,19 @@ func buildRouter(cfg *config.Config, health *handlers.HealthHandler, metrics *ha
 	r.HandleFunc("POST /api/v1/machines/{id}/rename", metrics.HandleRenameMachine)
 	r.HandleFunc("POST /api/v1/machines/{id}/permissions", metrics.HandleApplyMachinePermissions)
 	r.HandleFunc("POST /api/v1/machines/{id}/forget", metrics.HandleForgetMachine)
+	r.HandleFunc("GET /api/v1/scenario-links", handlers.HandleScenarioLink)
+	if compute != nil {
+		r.HandleFunc("GET /api/v1/compute/providers", compute.HandleCatalogue)
+		r.HandleFunc("POST /api/v1/compute/preview", compute.HandlePreview)
+		r.HandleFunc("GET /api/v1/compute/instances", compute.HandleListInstances)
+		r.HandleFunc("POST /api/v1/compute/instances", compute.HandleRequest)
+		r.HandleFunc("GET /api/v1/compute/instances/{id}", compute.HandleGetInstance)
+		r.HandleFunc("POST /api/v1/compute/instances/{id}/release", compute.HandleRelease)
+		r.HandleFunc("POST /api/v1/compute/instances/{id}/renewal", compute.HandleRenewal)
+		r.HandleFunc("GET /api/v1/compute/receipts/spend/{key}", compute.HandleSpendReceipt)
+		r.HandleFunc("GET /api/v1/compute/receipts/release/{key}", compute.HandleDestroyReceipt)
+		r.HandleFunc("GET /api/v1/compute/receipts/renewal/{key}", compute.HandleRenewalReceipt)
+	}
 	r.HandleFunc("GET /api/v1/metrics/devices", deviceGraph.HandleGetDeviceGraph)
 	// Remote machine selection uses the REST query form so the node id can
 	// remain a transport concern of the system-monitor API. Local metrics still
@@ -91,7 +106,7 @@ func buildRouter(cfg *config.Config, health *handlers.HealthHandler, metrics *ha
 	return r
 }
 
-func mountConnectRoutes(r *http.ServeMux, health *handlers.HealthHandler, metrics *handlers.MetricsHandler, report *handlers.ReportHandler, settings *handlers.SettingsHandler, capacity *handlers.CapacityHandler, maintenance *handlers.MaintenanceHandler, investigation *handlers.InvestigationHandler, deviceGraph *handlers.DeviceGraphHandler, alerts *handlers.AlertsHandler) {
+func mountConnectRoutes(r *http.ServeMux, health *handlers.HealthHandler, metrics *handlers.MetricsHandler, report *handlers.ReportHandler, settings *handlers.SettingsHandler, capacity *handlers.CapacityHandler, maintenance *handlers.MaintenanceHandler, investigation *handlers.InvestigationHandler, deviceGraph *handlers.DeviceGraphHandler, alerts *handlers.AlertsHandler, forensics *handlers.ForensicsHandler, logs *handlers.LogsHandler) {
 	healthPath, healthHandler := healthconnect.NewHealthServiceHandler(health)
 	r.Handle(healthPath, healthHandler)
 	metricsPath, metricsHandler := metricsconnect.NewMetricsServiceHandler(metrics)
@@ -113,6 +128,14 @@ func mountConnectRoutes(r *http.ServeMux, health *handlers.HealthHandler, metric
 	if alerts != nil {
 		alertsPath, alertsHandler := alertsconnect.NewAlertsServiceHandler(alerts)
 		r.Handle(alertsPath, alertsHandler)
+	}
+	if logs != nil {
+		logsPath, logsHandler := logsconnect.NewLogsServiceHandler(logs)
+		r.Handle(logsPath, logsHandler)
+	}
+	if forensics != nil {
+		forensicsPath, forensicsHandler := forensicsconnect.NewForensicsServiceHandler(forensics)
+		r.Handle(forensicsPath, forensicsHandler)
 	}
 }
 

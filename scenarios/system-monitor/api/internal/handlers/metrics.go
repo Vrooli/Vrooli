@@ -284,6 +284,10 @@ func (h *MetricsHandler) handleRemoteDiskDetail(w http.ResponseWriter, r *http.R
 // HandleGetDiskReadActivity runs a bounded, explicit host-wide process I/O
 // observation for the Disk detail's hot-writer inspection.
 func (h *MetricsHandler) HandleGetDiskReadActivity(w http.ResponseWriter, r *http.Request) {
+	if nodeID := diskReadActivityNodeID(r); nodeID != "" {
+		h.handleRemoteDiskReadActivity(w, r, nodeID)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 	activity, err := h.monitorSvc.GetDiskReadActivity(ctx)
@@ -346,8 +350,9 @@ func (h *MetricsHandler) HandleGetMachines(w http.ResponseWriter, r *http.Reques
 	}
 	var rentals map[string]*fleetRental
 	fleet := r.URL.Query().Get("view") == "fleet"
-	if fleet && len(nodes) > 0 {
-		rentals = h.rentals.read(r, nodes)
+	rentalsKnown := false
+	if fleet && len(nodes) > 0 && h.rentals != nil {
+		rentals, rentalsKnown = h.rentals.readTerms(r, nodes)
 	}
 	result := make([]machineView, 1, len(nodes)+1)
 	result[0] = local
@@ -357,7 +362,7 @@ func (h *MetricsHandler) HandleGetMachines(w http.ResponseWriter, r *http.Reques
 		}
 		level, summary := grantSummary(node.GetScopes())
 		binding := comparisonBinding(node)
-		term, unavailable := rentalView(rentals, node.Id, binding, fleet)
+		term, unavailable := rentalView(rentals, node.Id, binding, fleet && rentalsKnown)
 		result = append(result, machineView{
 			Rental: term, RentalUnavailable: unavailable, ID: node.GetId(), Name: firstNonEmpty(node.GetName(), node.GetId()), OS: node.GetOs(), Arch: node.GetArch(),
 			Online: node.GetOnline(), HeartbeatFresh: node.GetHeartbeatFresh(), HeartbeatAgeSeconds: heartbeatAge(node),
@@ -462,7 +467,7 @@ func (h *MetricsHandler) handleRemoteCurrentMetrics(w http.ResponseWriter, r *ht
 }
 
 func (h *MetricsHandler) handleNodeClientError(w http.ResponseWriter, r *http.Request, err error) {
-	httputil.HandleError(w, h.log, r, apierrors.Unavailable("remote node"))
+	httputil.HandleError(w, h.log, r, remoteFailure(err))
 }
 
 func firstNonEmpty(values ...string) string {

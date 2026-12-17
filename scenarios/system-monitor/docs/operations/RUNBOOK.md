@@ -274,3 +274,84 @@ Use the alert ID to correlate a persisted finding with service logs. An enabled 
 | `invalid webhook configuration` | Check the endpoint configuration locally. Keep secret URLs out of support exports. |
 
 Receivers should treat IDs as opaque. The `system_alert` envelope retains system name and timestamp. Its alert includes ID, type, severity, metric name and value, timestamp, resolution time when present and a generated summary. Integrations that parsed free text or diagnostic details should retrieve evidence locally by ID. The original message and evidence stay in the incident record.
+
+## Deploy or update the Vega node API on a trusted machine
+
+Linked machines run their own Vega API process, resolved through Bridge on the
+local scenario port. Use the checked-in node deployment workflow instead of
+manually copying binaries or running a full scenario restart on a node with
+unhealthy optional integrations:
+
+```bash
+scenarios/system-monitor/scripts/deploy-node-api.sh \
+  --host user@node \
+  --ssh-key ~/.vrooli/data/vrooli/vrooli-bridge/onboard-ssh/<machine-key>
+```
+
+The script resolves the exact local Go package directories imported by the API,
+streams a self-contained source snapshot to the node, builds with
+`CGO_ENABLED=1` (required for macOS Mach/IOKit/libproc collectors), installs the
+binary atomically, preserves the previous process environment (including
+`API_PORT`, `UI_PORT` and scenario identity), and waits for `/health`.
+
+Service supervision is platform-specific:
+
+- **macOS:** a user LaunchAgent `com.vrooli.vega.system-monitor-api`
+  (`~/Library/LaunchAgents/com.vrooli.vega.system-monitor-api.plist`) with
+  `RunAtLoad` and `KeepAlive`, logging to
+  `~/.vrooli/logs/vega-system-monitor-api.log`. The node's system-monitor API
+  does not need Local Network privacy because Bridge's root agent reaches it on
+  loopback. The previous binary is kept at `system-monitor-api.prev`.
+- **Linux:** a `systemd --user` unit (`vrooli-vega-system-monitor-api.service`)
+  when available, otherwise a detached `nohup` process with the same log path.
+
+Override `--remote-root` (default `~/vrooli`), `--build-root` (default
+`/tmp/vega-src`) and `--go-bin` when a node uses different paths. The script
+fails closed if the remote toolchain or `/health` verification is unavailable.
+Do not run `vrooli scenario restart system-monitor` on nodes whose optional
+Agent Manager/Autoheal/Ollama dependencies are unhealthy; that path waits on
+those unrelated services. Use this deployment script for node updates.
+
+## API authentication modes
+
+Vega's manifest declares the `scenario_authenticator` profile with default
+mode `personal_local`. Protected routes are `/api/v1/` and Connect
+`/vrooli.*`; `/health` and `/api/v1/health` remain public.
+
+- **Local development:** with no auth providers configured the API stays open
+  on loopback for evaluation.
+- **Desktop:** the desktop runtime writes `VROOLI_AUTH_LOCAL_TOKEN_FILE` and
+  the UI attaches `X-Vrooli-Local-Session` on same-origin requests. Anonymous
+  protected requests return `401`.
+- **Hosted/multi-user:** configure `VROOLI_AUTH_PROVIDERS` and owner bindings.
+  Reads require `system-monitor:read`, ordinary mutations require
+  `system-monitor:write`, and retention/compaction apply requires
+  `system-monitor:destructive`. Missing or invalid production configuration
+  fails closed with `503`.
+- **Self-verifying routes:** `/api/v1/auth/hosted/account` uses its verified
+  owner flow; `/api/v1/owner/` alerts verify the attached Agent Manager
+  session identity token inside the handler.
+
+The auth policy is implemented in `api/internal/server/auth_policy.go` and
+tested in `auth_policy_test.go` (public/development open, desktop local
+session, capability enforcement, destructive boundary, production fail-closed,
+invalid configuration fail-closed). See
+[configuration reference](../reference/configuration.md#authentication-and-deployment-modes)
+for the deployment-mode table.
+
+## Machine lifecycle authorization
+
+Machine mutations (pairing code, approval/decision, monitor-access grant,
+rename, permissions and forget) require a verified human operator whenever
+authentication is configured for the process:
+
+- **Local evaluation development:** no auth providers are configured, so the
+  existing local browser workflow remains available.
+- **Desktop:** the desktop runtime supplies `VROOLI_AUTH_LOCAL_TOKEN_FILE` and
+  the UI attaches `X-Vrooli-Local-Session`; the guard verifies that loopback
+  session before the server uses its own Bridge owner token.
+- **Hosted production:** configure `VROOLI_AUTH_PROVIDERS` (and owner bindings
+  as needed) before rollout. A production process with no auth providers fails
+  closed with `503` on machine mutations. Native-token callers also need the
+  `system-monitor:write` capability; attached agents and conflicting credential
+  channels are refused.

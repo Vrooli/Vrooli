@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	platformgo "github.com/vrooli/platform-go"
 	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
 	engine "github.com/vrooli/vrooli/internal/capacity"
 	capacitypb "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/capacity"
@@ -137,6 +138,9 @@ func (h *CapacityHandler) GetCapacityConsumers(ctx context.Context, req *connect
 	}
 	consumers, err := h.capacity.Consumers(ctx, capacityapp.ConsumersRequest{Sort: req.Msg.GetSort(), Limit: int(req.Msg.GetLimit()), IncludeRankings: req.Msg.GetIncludeRankings()})
 	if err != nil {
+		if errors.Is(err, platformgo.ErrUnsupported) {
+			return nil, connect.NewError(connect.CodeUnimplemented, errors.New("Who is using this machine is not available on this platform: host unit accounting requires Linux cgroup v2"))
+		}
 		return nil, connectError(apierrors.Internal("failed to read who is using the machine", err))
 	}
 	return connect.NewResponse(convert.CapacityConsumersToProto(consumers)), nil

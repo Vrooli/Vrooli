@@ -363,6 +363,22 @@
           "architecture": {
             "primitive": "proto_list"
           }
+        },
+        {
+          "name": "disk-read-activity",
+          "description": "Run one bounded on-demand process read sample",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "MetricsService",
+            "method": "GetDiskReadActivity"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
         }
       ]
     },
@@ -1117,6 +1133,130 @@
           "governance": {
             "effect": "write",
             "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "logs",
+      "description": "Read host journal entries, units and boot records. Journald is Linux only.",
+      "commands": [
+        {
+          "name": "query",
+          "description": "Query host journal entries",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "LogsService",
+            "method": "QueryLogs"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "units",
+          "description": "List observed journal unit names",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "LogsService",
+            "method": "ListLogUnits"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "boots",
+          "description": "List recorded boots",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "LogsService",
+            "method": "ListLogBoots"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "forensics",
+      "description": "Read crash forensics evidence (pstore, boot history, MCE, autoheal).",
+      "commands": [
+        {
+          "name": "summary",
+          "description": "Read the aggregated forensics summary",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ForensicsService",
+            "method": "GetForensicsSummary"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "pstore",
+          "description": "Read persistent-store crash artifacts",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ForensicsService",
+            "method": "GetPstore"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "boot-history",
+          "description": "Read boot history and clean-shutdown annotations",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ForensicsService",
+            "method": "GetBootHistory"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "mce",
+          "description": "Read machine-check exception summary",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ForensicsService",
+            "method": "GetMCE"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
             "permissions": [
               "network:internal"
             ]

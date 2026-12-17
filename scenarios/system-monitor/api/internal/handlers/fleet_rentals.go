@@ -40,8 +40,19 @@ func newFleetRentalReader() *fleetRentalReader {
 // A failed lookup cannot suppress monitoring. The operator's own session
 // must be verified at both ends, independently of Bridge's inventory access.
 func (reader *fleetRentalReader) read(r *http.Request, nodes []*registry.Node) map[string]*fleetRental {
-	if reader == nil {
+	terms, _ := reader.readTerms(r, nodes)
+	if len(terms) == 0 {
 		return nil
+	}
+	return terms
+}
+
+// readTerms distinguishes a complete successful lookup from an unavailable
+// service or caller proof. A missing Compute Manager must not label every
+// linked machine as having unverified billing evidence.
+func (reader *fleetRentalReader) readTerms(r *http.Request, nodes []*registry.Node) (map[string]*fleetRental, bool) {
+	if reader == nil || r == nil {
+		return nil, false
 	}
 	eligible := map[string]int64{}
 	out := map[string]*fleetRental{}
@@ -62,19 +73,19 @@ func (reader *fleetRentalReader) read(r *http.Request, nodes []*registry.Node) m
 		}
 	}
 	if len(eligible) == 0 {
-		return nil
+		return out, true
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 1500*time.Millisecond)
 	defer cancel()
 	local, err := reader.auth.LocalReadClient(r.WithContext(ctx), "compute-manager", instanceconnect.InstanceServiceListFleetRentalsProcedure, reader.resolve)
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	client := instanceconnect.NewInstanceServiceClient(local, local.BaseURL())
 	req := connect.NewRequest(&instance.ListFleetRentalsRequest{})
 	resp, err := client.ListFleetRentals(ctx, req)
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	for _, row := range resp.Msg.GetRentals() {
 		if row.GetEnrollmentGeneration() <= 0 || eligible[row.GetNodeId()] != row.GetEnrollmentGeneration() {
@@ -91,7 +102,7 @@ func (reader *fleetRentalReader) read(r *http.Request, nodes []*registry.Node) m
 		}
 		out[row.NodeId] = term
 	}
-	return out
+	return out, true
 }
 
 // A successful lookup can return no terms for a privately owned machine.
