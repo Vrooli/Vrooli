@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 
 	pairingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/pairing"
 	pairingconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/pairing/pairing_v1connect"
@@ -128,6 +129,34 @@ func (c *Client) IssueCode(ctx context.Context, req CodeRequest, timeout time.Du
 	return resp.Msg, nil
 }
 
+// GetNode returns one owner-visible registry record with current readiness.
+func (c *Client) GetNode(ctx context.Context, nodeID string, timeout time.Duration) (*registryv1.Node, error) {
+	nodeID = strings.TrimSpace(nodeID)
+	if nodeID == "" {
+		return nil, &Error{Kind: ErrInvalidRequest, Err: errors.New("a node id is required")}
+	}
+	callCtx, cancel := c.requestContext(ctx, timeout)
+	defer cancel()
+	baseURL, err := c.endpoint(callCtx)
+	if err != nil {
+		return nil, err
+	}
+	client := registryconnect.NewNodeRegistryServiceClient(c.transport(callCtx, baseURL), baseURL)
+	return readNode(callCtx, client, nodeID)
+}
+
+func readNode(callCtx context.Context, client registryconnect.NodeRegistryServiceClient, nodeID string) (*registryv1.Node, error) {
+	current, err := client.GetNode(callCtx, connect.NewRequest(&registryv1.GetNodeRequest{Id: nodeID}))
+	if err != nil {
+		return nil, &Error{Kind: ErrTransport, Node: nodeID, Err: err}
+	}
+	node := current.Msg.GetNode()
+	if node == nil || node.GetId() != nodeID {
+		return nil, &Error{Kind: ErrNodeNotFound, Node: nodeID, Err: errors.New("Bridge holds no such machine")}
+	}
+	return node, nil
+}
+
 // SetScopes replaces what one linked node is allowed to do. The registry
 // treats the update as the desired post-state of the owner-editable surface,
 // so the node's other fields are carried through unchanged.
@@ -143,27 +172,72 @@ func (c *Client) SetScopes(ctx context.Context, nodeID string, scopes []string, 
 		return nil, err
 	}
 	client := registryconnect.NewNodeRegistryServiceClient(c.transport(callCtx, baseURL), baseURL)
-	current, err := client.GetNode(callCtx, connect.NewRequest(&registryv1.GetNodeRequest{Id: nodeID}))
+	node, err := readNode(callCtx, client, nodeID)
 	if err != nil {
-		return nil, &Error{Kind: ErrTransport, Node: nodeID, Err: err}
+		return nil, err
 	}
-	node := current.Msg.GetNode()
-	if node == nil {
-		return nil, &Error{Kind: ErrNodeNotFound, Node: nodeID, Err: errors.New("Bridge holds no such machine")}
+	if node.OwnerRevision <= 0 || node.GetRevokedAt() != nil {
+		return nil, &Error{Kind: ErrInvalidRequest, Node: nodeID, Err: errors.New("machine has no active owner revision")}
 	}
+	// A concurrent owner edit must surface to the caller. Never resubmit the
+	// requested grant against a newer revision.
+	return writeNode(callCtx, client, node, node.GetName(), scopes)
+}
+
+// Rename changes one active node's owner-visible label with compare-and-set on
+// its owner revision. Every other registry field is carried through unchanged.
+func (c *Client) Rename(ctx context.Context, nodeID, name string, timeout time.Duration) (*registryv1.Node, error) {
+	nodeID = strings.TrimSpace(nodeID)
+	name = strings.TrimSpace(name)
+	if nodeID == "" {
+		return nil, &Error{Kind: ErrInvalidRequest, Err: errors.New("a node id is required")}
+	}
+	if name == "" || len(name) > 128 || strings.ContainsAny(name, "\r\n\t") {
+		return nil, &Error{Kind: ErrInvalidRequest, Node: nodeID, Err: errors.New("a machine name up to 128 characters is required")}
+	}
+	callCtx, cancel := c.requestContext(ctx, timeout)
+	defer cancel()
+	baseURL, err := c.endpoint(callCtx)
+	if err != nil {
+		return nil, err
+	}
+	client := registryconnect.NewNodeRegistryServiceClient(c.transport(callCtx, baseURL), baseURL)
+	node, err := readNode(callCtx, client, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	if node.OwnerRevision <= 0 || node.GetRevokedAt() != nil {
+		return nil, &Error{Kind: ErrInvalidRequest, Node: nodeID, Err: errors.New("machine has no active owner revision")}
+	}
+	return writeNode(callCtx, client, node, name, node.GetScopes())
+}
+
+// writeNode submits one owner-revision-guarded update. A conflict or validation
+// refusal from Bridge stays an invalid-request error so a surface can ask the
+// operator to refresh instead of reporting the control plane as unavailable.
+func writeNode(callCtx context.Context, client registryconnect.NodeRegistryServiceClient, node *registryv1.Node, name string, scopes []string) (*registryv1.Node, error) {
+	nodeID := node.GetId()
 	resp, err := client.UpdateNode(callCtx, connect.NewRequest(&registryv1.UpdateNodeRequest{
-		Id:           nodeID,
-		Name:         node.GetName(),
-		Endpoint:     node.GetEndpoint(),
-		Capabilities: append([]string(nil), node.GetCapabilities()...),
-		Scopes:       append([]string(nil), scopes...),
-		Revision:     node.GetRevision(),
-		Kind:         node.GetKind(),
+		RequestId:        uuid.NewString(),
+		ExpectedRevision: &node.OwnerRevision,
+		DeploymentTier:   node.GetDeploymentTier(),
+		Id:               nodeID,
+		Name:             name,
+		Endpoint:         node.GetEndpoint(),
+		Capabilities:     append([]string(nil), node.GetCapabilities()...),
+		Scopes:           append([]string(nil), scopes...),
+		Revision:         node.GetRevision(),
+		Kind:             node.GetKind(),
 	}))
 	if err != nil {
-		return nil, &Error{Kind: ErrTransport, Node: nodeID, Err: err}
+		kind := ErrTransport
+		switch connect.CodeOf(err) {
+		case connect.CodeInvalidArgument, connect.CodeFailedPrecondition, connect.CodeAborted, connect.CodeAlreadyExists:
+			kind = ErrInvalidRequest
+		}
+		return nil, &Error{Kind: kind, Node: nodeID, Err: err}
 	}
-	if resp == nil || resp.Msg == nil {
+	if resp == nil || resp.Msg == nil || resp.Msg.GetNode().GetId() != nodeID {
 		return nil, &Error{Kind: ErrTransport, Node: nodeID, Err: errors.New("Bridge returned no updated machine")}
 	}
 	return resp.Msg.GetNode(), nil

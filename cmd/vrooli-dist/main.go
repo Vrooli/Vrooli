@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/vrooli/internal/buildinfo"
+	"github.com/vrooli/vrooli/internal/nodebundle"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
 
@@ -36,7 +37,9 @@ func run(args []string) int {
 	targets := flags.String("targets", "", "comma-separated os/arch subset to build (for example darwin/amd64,darwin/arm64)")
 	skipExisting := flags.Bool("skip-existing", false, "skip targets whose output binary is already staged, so a release can adopt binaries built on another runner")
 	allowMissingDarwinKeychain := flags.Bool("allow-missing-darwin-keychain", false,
-		"permit building darwin from a non-darwin host, producing a CLI with no macOS credential backend; never use for a release")
+		"permit building darwin from a non-darwin host, producing a CLI/node bundle with no macOS credential backend; never use for a release")
+	nodeBundle := flags.Bool("node-bundle", false, "build the Vrooli CLI plus Bridge CLI and node agent as one node bundle")
+	releaseLayout := flags.Bool("release-layout", false, "use release asset filenames for --node-bundle output (versus installed executable names)")
 	matrixJSON := flags.Bool("matrix-json", false, "print the supported target matrix as JSON")
 	resourceArtifacts := flags.Bool("resource-artifacts", false, "build and stage release-signable resource controller and service artifacts")
 	resourceSelection := flags.String("resource", "", "comma-separated resource names to stage (defaults to every supported resource)")
@@ -82,6 +85,40 @@ func run(args []string) int {
 			fmt.Printf("verified %d artifacts in development-local mode (non-promotable)\n", len(manifest.Artifacts))
 		} else {
 			fmt.Printf("verified %d artifacts in production mode (key %s)\n", len(manifest.Artifacts), signature.KeyID)
+		}
+		return 0
+	}
+	if *nodeBundle {
+		if strings.TrimSpace(*root) == "" || strings.TrimSpace(*outDir) == "" {
+			fmt.Fprintln(os.Stderr, "--node-bundle requires --root and --out-dir")
+			return invalidInvocationExitCode
+		}
+		var selected []buildinfo.DistributionTarget
+		if *all || strings.TrimSpace(*targets) != "" {
+			var err error
+			selected, err = selectTargets(*targets)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return invalidInvocationExitCode
+			}
+		} else {
+			if strings.TrimSpace(*goos) == "" || strings.TrimSpace(*goarch) == "" {
+				fmt.Fprintln(os.Stderr, "--node-bundle requires --goos/--goarch or --all/--targets")
+				return invalidInvocationExitCode
+			}
+			selected = []buildinfo.DistributionTarget{{OS: strings.TrimSpace(*goos), Arch: strings.TrimSpace(*goarch)}}
+		}
+		for _, target := range selected {
+			result, err := nodebundle.Build(context.Background(), nodebundle.BuildOptions{
+				Root: *root, OutDir: *outDir, Target: target, Version: *version,
+				ReleaseLayout: *releaseLayout, SkipExisting: *skipExisting,
+				AllowMissingDarwinKeychain: *allowMissingDarwinKeychain,
+			})
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+			fmt.Printf("%s/%s: node bundle %s (fingerprint %s)\n", target.OS, target.Arch, result.Vrooli, result.Fingerprint)
 		}
 		return 0
 	}

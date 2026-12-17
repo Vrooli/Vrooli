@@ -14,7 +14,8 @@
   ],
   "defaultPackage": "curl",
   "packages": {
-    "brew": "curl"
+    "brew": "curl",
+    "winget": "cURL.cURL"
   },
   "installHint": "Install curl for HTTP-based setup and diagnostics",
   "bundling": "host-required",

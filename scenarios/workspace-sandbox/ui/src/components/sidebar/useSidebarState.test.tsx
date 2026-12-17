@@ -3,7 +3,7 @@
  *
  * The state shape for this hook is *the* contract for tab independence
  * (per-tab search, per-tab filters, per-tab sort), so these tests pin
- * the cross-tab isolation invariant we rely on in the rendered Sidebar.
+ * the cross-tab isolation invariant used by the sandbox list panel.
  */
 
 import { describe, it, expect } from "vitest";

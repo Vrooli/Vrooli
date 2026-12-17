@@ -217,3 +217,35 @@ func TestPendingStateReportsStaleBinary(t *testing.T) {
 		}
 	}
 }
+
+func TestPrebuiltWatchdogSourceRequiresMatchingCheckoutStamp(t *testing.T) {
+	root, err := repocontract.ResolveRepoRoot()
+	if err != nil {
+		t.Skip("no repository root")
+	}
+	want, err := expectedWatchdogVersion(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prebuilt := filepath.Join(t.TempDir(), "vrooli-watchdog")
+	if err := os.WriteFile(prebuilt, []byte("watchdog image"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	previousPath, previousVersion := prebuiltWatchdogPathFn, installedWatchdogVersion
+	defer func() { prebuiltWatchdogPathFn, installedWatchdogVersion = previousPath, previousVersion }()
+	prebuiltWatchdogPathFn = func() string { return prebuilt }
+	installedWatchdogVersion = func(path string) string {
+		if path == prebuilt {
+			return want
+		}
+		return ""
+	}
+	source, found, err := prebuiltWatchdogSource(root)
+	if err != nil || !found || source.prebuilt != prebuilt || source.digest == "" {
+		t.Fatalf("prebuiltWatchdogSource = %+v, %v, %v", source, found, err)
+	}
+	installedWatchdogVersion = func(string) string { return "managed:" + strings.Repeat("0", 64) }
+	if _, found, err := prebuiltWatchdogSource(root); err == nil || found || !strings.Contains(err.Error(), "does not match checkout") {
+		t.Fatalf("mismatched prebuilt watchdog = found %v err %v", found, err)
+	}
+}

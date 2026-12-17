@@ -22,11 +22,12 @@ import {
   ChevronRight,
   Tag,
 } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "@vrooli/react-component-library/Card/1.3.1";
-import { Badge } from "./ui/badge";
-import { Button } from "./ui/button";
+import { Card, CardHeader, CardTitle, CardContent } from "@vrooli/react-component-library/Card/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ScrollArea } from "./ui/scroll-area";
-import { DiffViewer, type HunkSelection } from "./DiffViewer";
+import { SandboxChanges } from "./SandboxChanges";
+import type { HunkSelection } from "../lib/sandboxPatch";
 import { onProfilerRender } from "../lib/profiler";
 import type { Sandbox, DiffResult, Status, ViewMode } from "../lib/api";
 import { formatBytes, formatRelativeTime } from "../lib/api";
@@ -58,62 +59,60 @@ interface SandboxDetailProps {
   // Review mode state (lifted to parent)
   isReviewMode: boolean;
   onReviewModeChange: (enabled: boolean) => void;
-  selectedFileIds: string[];
-  onSelectedFileIdsChange: (ids: string[]) => void;
   selectedHunks: HunkSelection[];
   onSelectedHunksChange: (hunks: HunkSelection[]) => void;
   // View mode props
   viewMode?: ViewMode;
   onViewModeChange?: (mode: ViewMode) => void;
-  /** When true, hide the DiffViewer section (used on mobile where diff has its own tab) */
+  /** When true, hide the SandboxChanges section (used on mobile where diff has its own tab) */
   hideDiffViewer?: boolean;
 }
 
-const STATUS_CONFIG: Record<Status, { icon: React.ReactNode; label: string; variant: Status }> = {
+const STATUS_CONFIG: Record<Status, { icon: React.ReactNode; label: string; tone: "neutral" | "info" | "success" | "warning" | "danger" }> = {
   creating: {
     icon: <Loader2 className="h-4 w-4 animate-spin" />,
     label: "Creating",
-    variant: "creating",
+    tone: "info",
   },
   active: {
     icon: <Play className="h-4 w-4" />,
     label: "Active",
-    variant: "active",
+    tone: "success",
   },
   stopped: {
     icon: <Square className="h-4 w-4" />,
     label: "Stopped",
-    variant: "stopped",
+    tone: "warning",
   },
   checkpointing: {
     icon: <PauseCircle className="h-4 w-4" />,
     label: "Checkpointing",
-    variant: "checkpointed",
+    tone: "info",
   },
   checkpointed: {
     icon: <PauseCircle className="h-4 w-4" />,
     label: "Checkpointed",
-    variant: "checkpointed",
+    tone: "info",
   },
   approved: {
     icon: <CheckCircle className="h-4 w-4" />,
     label: "Approved",
-    variant: "approved",
+    tone: "success",
   },
   rejected: {
     icon: <XCircle className="h-4 w-4" />,
     label: "Rejected",
-    variant: "rejected",
+    tone: "danger",
   },
   deleted: {
     icon: <Box className="h-4 w-4" />,
     label: "Deleted",
-    variant: "deleted",
+    tone: "neutral",
   },
   error: {
     icon: <AlertCircle className="h-4 w-4" />,
     label: "Error",
-    variant: "error",
+    tone: "danger",
   },
 };
 
@@ -218,8 +217,6 @@ function SandboxDetailImpl({
   isDiscarding: _isDiscarding,
   isReviewMode,
   onReviewModeChange,
-  selectedFileIds,
-  onSelectedFileIdsChange,
   selectedHunks,
   onSelectedHunksChange,
   viewMode,
@@ -397,7 +394,7 @@ function SandboxDetailImpl({
               Details
             </CardTitle>
             <div className="flex items-center gap-2">
-              <Badge variant={statusConfig.variant}>
+              <Badge tone={statusConfig.tone}>
                 <span className="flex items-center gap-1.5">
                   {statusConfig.icon}
                   {statusConfig.label}
@@ -554,11 +551,11 @@ function SandboxDetailImpl({
               {canStop && (
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="xs"
                   onClick={onStop}
                   disabled={isStopping}
                   data-testid={SELECTORS.stopButton}
-                >
+                 shape="square">
                   {isStopping ? (
                     <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
                   ) : (
@@ -571,11 +568,11 @@ function SandboxDetailImpl({
               {canStart && (
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="xs"
                   onClick={onStart}
                   disabled={isStarting}
                   data-testid={SELECTORS.startButton}
-                >
+                 shape="square">
                   {isStarting ? (
                     <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
                   ) : (
@@ -588,10 +585,10 @@ function SandboxDetailImpl({
               {sandbox.status === "active" && onLaunchAgent && (
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="xs"
                   onClick={onLaunchAgent}
                   data-testid={SELECTORS.launchAgentButton}
-                >
+                 shape="square">
                   <Terminal className="h-3.5 w-3.5 mr-1.5" />
                   Launch Agent
                 </Button>
@@ -607,18 +604,17 @@ function SandboxDetailImpl({
               {!hideDiffViewer && canApproveReject && onApproveSelected && (
                 <Button
                   variant={isReviewMode ? "default" : "outline"}
-                  size="sm"
+                  size="xs"
                   onClick={() => {
                     const newMode = !isReviewMode;
                     onReviewModeChange(newMode);
                     if (!newMode) {
                       // Clear selections when exiting review mode
-                      onSelectedFileIdsChange([]);
                       onSelectedHunksChange([]);
                     }
                   }}
                   data-testid="selection-mode-toggle"
-                >
+                 shape="square">
                   <MousePointerClick className="h-3.5 w-3.5 mr-1.5" />
                   {isReviewMode ? "Exit Review" : "Review"}
                 </Button>
@@ -628,7 +624,7 @@ function SandboxDetailImpl({
               {!hideDiffViewer && canApproveReject && isReviewMode && hasSelection && onApproveSelected && (
                 <Button
                   variant="success"
-                  size="sm"
+                  size="xs"
                   onClick={() => {
                     onApproveSelected({
                       hunkRanges: selectedHunks.map((h) => ({
@@ -638,12 +634,11 @@ function SandboxDetailImpl({
                       })),
                     });
                     // Clear selections after approval
-                    onSelectedFileIdsChange([]);
                     onSelectedHunksChange([]);
                   }}
                   disabled={isApproving}
                   data-testid="approve-selected-button"
-                >
+                 shape="square">
                   {isApproving ? (
                     <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
                   ) : (
@@ -662,14 +657,14 @@ function SandboxDetailImpl({
                         <span className="text-xs text-slate-400 mr-1">Approve all changes?</span>
                         <Button
                           variant="success"
-                          size="sm"
+                          size="xs"
                           onClick={() => {
                             (onOverrideAcceptance || onApprove)();
                             setShowApproveAllConfirm(false);
                           }}
                           disabled={isApproving}
                           data-testid={SELECTORS.confirmApprove}
-                        >
+                         shape="square">
                           {isApproving ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           ) : (
@@ -678,21 +673,21 @@ function SandboxDetailImpl({
                         </Button>
                         <Button
                           variant="ghost"
-                          size="sm"
+                          size="xs"
                           onClick={() => setShowApproveAllConfirm(false)}
                           data-testid={SELECTORS.cancelAction}
-                        >
+                         shape="square">
                           No
                         </Button>
                       </div>
                     ) : (
                       <Button
                         variant="success"
-                        size="sm"
+                        size="xs"
                         onClick={() => setShowApproveAllConfirm(true)}
                         disabled={isApproving}
                         data-testid={SELECTORS.approveButton}
-                      >
+                       shape="square">
                         <CheckCircle className="h-3.5 w-3.5 mr-1.5" />
                         Approve All
                       </Button>
@@ -705,14 +700,14 @@ function SandboxDetailImpl({
                           <span className="text-xs text-slate-400 mr-1">Approve accepted changes?</span>
                           <Button
                             variant="success"
-                            size="sm"
+                            size="xs"
                             onClick={() => {
                               onApprove();
                               setShowApproveConfirm(false);
                             }}
                             disabled={isApproving}
                             data-testid={SELECTORS.confirmApprove}
-                          >
+                           shape="square">
                             {isApproving ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             ) : (
@@ -721,24 +716,24 @@ function SandboxDetailImpl({
                           </Button>
                           <Button
                             variant="ghost"
-                            size="sm"
+                            size="xs"
                             onClick={() => setShowApproveConfirm(false)}
                             data-testid={SELECTORS.cancelAction}
-                          >
+                           shape="square">
                             No
                           </Button>
                         </div>
                       ) : (
                         <Button
                           variant="success"
-                          size="sm"
+                          size="xs"
                           onClick={() => {
                             setShowApproveAllConfirm(false);
                             setShowApproveConfirm(true);
                           }}
                           disabled={isApproving}
                           data-testid={SELECTORS.approveButton}
-                        >
+                         shape="square">
                           <CheckCircle className="h-3.5 w-3.5 mr-1.5" />
                           Approve Accepted
                         </Button>
@@ -751,13 +746,13 @@ function SandboxDetailImpl({
                             <span className="text-xs text-slate-400 mr-1">Override acceptance rules?</span>
                             <Button
                               variant="success"
-                              size="sm"
+                              size="xs"
                               onClick={() => {
                                 onOverrideAcceptance();
                                 setShowApproveAllConfirm(false);
                               }}
                               disabled={isApproving}
-                            >
+                             shape="square">
                               {isApproving ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                               ) : (
@@ -766,22 +761,22 @@ function SandboxDetailImpl({
                             </Button>
                             <Button
                               variant="ghost"
-                              size="sm"
+                              size="xs"
                               onClick={() => setShowApproveAllConfirm(false)}
-                            >
+                             shape="square">
                               No
                             </Button>
                           </div>
                         ) : (
                           <Button
                             variant="outline"
-                            size="sm"
+                            size="xs"
                             onClick={() => {
                               setShowApproveConfirm(false);
                               setShowApproveAllConfirm(true);
                             }}
                             disabled={isApproving}
-                          >
+                           shape="square">
                             <CheckCircle className="h-3.5 w-3.5 mr-1.5" />
                             Override Acceptance
                           </Button>
@@ -794,15 +789,15 @@ function SandboxDetailImpl({
                     <div className="flex items-center gap-1">
                       <span className="text-xs text-slate-400 mr-1">Discard changes?</span>
                       <Button
-                        variant="destructive"
-                        size="sm"
+                        variant="danger"
+                        size="xs"
                         onClick={() => {
                           onReject();
                           setShowRejectConfirm(false);
                         }}
                         disabled={isRejecting}
                         data-testid={SELECTORS.confirmReject}
-                      >
+                       shape="square">
                         {isRejecting ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
@@ -811,21 +806,21 @@ function SandboxDetailImpl({
                       </Button>
                       <Button
                         variant="ghost"
-                        size="sm"
+                        size="xs"
                         onClick={() => setShowRejectConfirm(false)}
                         data-testid={SELECTORS.cancelAction}
-                      >
+                       shape="square">
                         No
                       </Button>
                     </div>
                   ) : (
                     <Button
-                      variant="destructive"
-                      size="sm"
+                      variant="danger"
+                      size="xs"
                       onClick={() => setShowRejectConfirm(true)}
                       disabled={isRejecting}
                       data-testid={SELECTORS.rejectButton}
-                    >
+                     shape="square">
                       <XCircle className="h-3.5 w-3.5 mr-1.5" />
                       Reject
                     </Button>
@@ -839,14 +834,14 @@ function SandboxDetailImpl({
                   <div className="flex items-center gap-1">
                     <span className="text-xs text-red-400 mr-1">Delete sandbox?</span>
                     <Button
-                      variant="destructive"
-                      size="sm"
+                      variant="danger"
+                      size="xs"
                       onClick={() => {
                         onDelete();
                         setShowDeleteConfirm(false);
                       }}
                       disabled={isDeleting}
-                    >
+                     shape="square">
                       {isDeleting ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
@@ -855,20 +850,20 @@ function SandboxDetailImpl({
                     </Button>
                     <Button
                       variant="ghost"
-                      size="sm"
+                      size="xs"
                       onClick={() => setShowDeleteConfirm(false)}
-                    >
+                     shape="square">
                       No
                     </Button>
                   </div>
                 ) : (
                   <Button
                     variant="ghost"
-                    size="sm"
+                    size="xs"
                     onClick={() => setShowDeleteConfirm(true)}
                     disabled={isDeleting}
                     data-testid={SELECTORS.deleteButton}
-                  >
+                   shape="square">
                     <Trash2 className="h-3.5 w-3.5 mr-1.5" />
                     Delete
                   </Button>
@@ -891,16 +886,12 @@ function SandboxDetailImpl({
       {/* Diff Viewer - hidden on mobile (separate tab) */}
       {!hideDiffViewer && (
         <div className="flex-1 min-h-0">
-          <DiffViewer
+          <SandboxChanges
             diff={diff}
             isLoading={isDiffLoading}
             error={diffError}
             showFileActions={canApproveReject && !!onDiscardFile}
             onRejectFile={onDiscardFile}
-            // File selection props for partial approval
-            showFileSelection={isReviewMode && canApproveReject}
-            selectedFiles={selectedFileIds}
-            onFileSelectionChange={onSelectedFileIdsChange}
             // Hunk selection props for partial approval
             showHunkSelection={isReviewMode && canApproveReject}
             selectedHunks={selectedHunks}

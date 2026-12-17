@@ -3,6 +3,7 @@ package autohealwatchdog
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -127,5 +128,73 @@ func TestLoopBinaryVerdictUnknownWhenManifestCorrupt(t *testing.T) {
 	}
 	if verdict, _ := loopBinaryVerdict(root, loop); verdict != verdictUnknown {
 		t.Fatalf("verdict = %q, want unknown for a corrupt manifest", verdict)
+	}
+}
+
+func prebuiltLoopFixture(t *testing.T, root, loop string, body string) string {
+	t.Helper()
+	prebuilt := filepath.Join(t.TempDir(), "vrooli-autoheal-loop")
+	if err := os.WriteFile(prebuilt, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	spec := cliutil.FreshnessSpec{
+		SourceRoot:   loopModuleDir(root),
+		ContextRoot:  root,
+		Inputs:       []string{"scenarios/vrooli-autoheal/cli/loop"},
+		SkipFiles:    []string{filepath.Base(loop)},
+		SkipSuffixes: []string{"_test.go", cliutil.FreshnessManifestSuffix},
+	}
+	manifest, err := cliutil.ComputeFreshnessManifest(spec, "go_module", map[string]string{"cgo_enabled": "0"}, time.Now().Add(time.Minute).UnixNano())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cliutil.WriteFreshnessManifest(cliutil.FreshnessManifestPath(prebuilt), manifest); err != nil {
+		t.Fatal(err)
+	}
+	return prebuilt
+}
+
+func TestInstallPrebuiltAutohealLoopCopiesMatchingBundle(t *testing.T) {
+	root, loop := writeLoopComponent(t)
+	if err := os.Remove(loop); err != nil {
+		t.Fatal(err)
+	}
+	prebuilt := prebuiltLoopFixture(t, root, loop, "prebuilt-loop")
+	previous := prebuiltLoopPathFn
+	t.Cleanup(func() { prebuiltLoopPathFn = previous })
+	prebuiltLoopPathFn = func() string { return prebuilt }
+
+	installed, note := installPrebuiltAutohealLoop(root, loop)
+	if !installed || !strings.Contains(note, "installed node-bundle prebuilt") {
+		t.Fatalf("installPrebuiltAutohealLoop = %v, %q", installed, note)
+	}
+	content, err := os.ReadFile(loop)
+	if err != nil || string(content) != "prebuilt-loop" {
+		t.Fatalf("installed loop = %q, %v", content, err)
+	}
+	if verdict, reason := loopBinaryVerdict(root, loop); verdict != verdictFresh {
+		t.Fatalf("installed prebuilt verdict = %q (%s), want fresh", verdict, reason)
+	}
+}
+
+func TestInstallPrebuiltAutohealLoopRejectsDifferentSource(t *testing.T) {
+	root, loop := writeLoopComponent(t)
+	if err := os.Remove(loop); err != nil {
+		t.Fatal(err)
+	}
+	prebuilt := prebuiltLoopFixture(t, root, loop, "prebuilt-loop")
+	if err := os.WriteFile(filepath.Join(loopModuleDir(root), "main.go"), []byte("package main\n// changed after bundle build\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	previous := prebuiltLoopPathFn
+	t.Cleanup(func() { prebuiltLoopPathFn = previous })
+	prebuiltLoopPathFn = func() string { return prebuilt }
+
+	installed, note := installPrebuiltAutohealLoop(root, loop)
+	if installed || !strings.Contains(note, "different source") {
+		t.Fatalf("stale prebuilt result = %v, %q", installed, note)
+	}
+	if _, err := os.Stat(loop); !os.IsNotExist(err) {
+		t.Fatalf("stale prebuilt wrote the loop path: %v", err)
 	}
 }

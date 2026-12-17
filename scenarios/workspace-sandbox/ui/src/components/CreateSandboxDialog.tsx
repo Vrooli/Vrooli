@@ -11,16 +11,16 @@ import {
   Pencil,
 } from "lucide-react";
 import {
-  Dialog,
+  DialogRoot as Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogClose,
-} from "./ui/dialog";
-import { Button } from "./ui/button";
-import { Input, Label } from "./ui/input";
-import { Select } from "./ui/select";
+  DialogBody,
+} from "@vrooli/react-component-library/Dialog/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import type { CreateRequest, OwnerType, Sandbox } from "../lib/api";
 import { validatePath } from "../lib/api";
 import { SELECTORS } from "../consts/selectors";
@@ -309,7 +309,9 @@ function PathPreview({
             <div
               key={i}
               className="flex items-center gap-1"
-              style={{ paddingLeft: `${i * 12}px` }}
+              style={{
+                paddingLeft: `${i * 12}px`,
+              }}
             >
               {isReserved ? (
                 <Pencil className="h-3 w-3 text-emerald-400" />
@@ -537,11 +539,9 @@ export function CreateSandboxDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
+    <Dialog open={open} onOpenChange={handleClose} closeLabel="Close dialog" fullScreenMobile>
       <DialogContent className="max-w-lg" data-testid={SELECTORS.createDialog}>
-        <DialogClose onClose={handleClose} />
-
-        <DialogHeader>
+        <DialogHeader onClose={handleClose}>
           <DialogTitle className="flex items-center gap-2">
             <FolderOpen className="h-5 w-5 text-slate-400" />
             Create Sandbox
@@ -551,11 +551,12 @@ export function CreateSandboxDialog({
             reviewed and selectively applied.
           </DialogDescription>
         </DialogHeader>
+        <DialogBody>
 
         <form ref={formRef} onSubmit={handleSubmit} className="mt-4 space-y-4">
           {/* Name - Optional */}
           <div className="space-y-2">
-            <Label htmlFor="name">Name (optional)</Label>
+            <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="name">Name (optional)</label>
             <Input
               id="name"
               placeholder="e.g., Feature X implementation"
@@ -571,9 +572,9 @@ export function CreateSandboxDialog({
 
           {/* Reserved Directory - Required */}
           <div className="space-y-2">
-            <Label htmlFor="reservedPath">
+            <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="reservedPath">
               Reserved Path(s) {!noLock && <span className="text-red-400">*</span>}
-            </Label>
+            </label>
             <div className="relative">
               <div className="flex gap-2">
                 <Input
@@ -610,7 +611,7 @@ export function CreateSandboxDialog({
                     !reservedPathInput.trim() ||
                     reservedInputValidation.status !== "valid"
                   }
-                >
+                 size="md" shape="square">
                   Add
                 </Button>
               </div>
@@ -666,7 +667,7 @@ export function CreateSandboxDialog({
 
           {/* Project Root - Optional */}
           <div className="space-y-2">
-            <Label htmlFor="projectRoot">Project Root (full repo mount)</Label>
+            <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="projectRoot">Project Root (full repo mount)</label>
             <div className="relative">
               <Input
                 id="projectRoot"
@@ -726,7 +727,7 @@ export function CreateSandboxDialog({
             <div className="space-y-4 pl-4 border-l-2 border-slate-700">
               {/* Mount Scope (advanced) */}
               <div className="space-y-2">
-                <Label htmlFor="mountScopePath">Mount Scope (advanced)</Label>
+                <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="mountScopePath">Mount Scope (advanced)</label>
                 <Input
                   id="mountScopePath"
                   placeholder={projectRootPlaceholder}
@@ -740,7 +741,7 @@ export function CreateSandboxDialog({
 
               {/* Owner */}
               <div className="space-y-2">
-                <Label htmlFor="owner">Owner</Label>
+                <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="owner">Owner</label>
                 <Input
                   id="owner"
                   placeholder="claude-agent, matt, task-12345"
@@ -755,8 +756,9 @@ export function CreateSandboxDialog({
 
               {/* Owner Type with descriptions */}
               <div className="space-y-2">
-                <Label>Owner Type</Label>
+                <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="owner-type">Owner Type</label>
                 <Select
+                  id="owner-type"
                   value={ownerType}
                   onValueChange={(v) => setOwnerType(v as OwnerType)}
                   options={OWNER_TYPE_OPTIONS}
@@ -774,6 +776,7 @@ export function CreateSandboxDialog({
             { id: "cancel", label: "Cancel", onSelect: handleClose, disabled: isCreating },
           ]} />
         </form>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

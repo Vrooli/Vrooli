@@ -101,3 +101,30 @@ func TestResolveScenarioURLDoesNotReusePriorVariantAfterEnvironmentLoss(t *testi
 		t.Fatalf("recovered URL = %q, want live endpoint on port %s", liveURL, livePort)
 	}
 }
+
+func TestSharedResolverClockDoesNotMaskAuthorityChange(t *testing.T) {
+	t.Setenv("VROOLI_DESKTOP_MODE", "false")
+	calls := 0
+	t.Cleanup(cliutil.SetPortLookupRunner(func(context.Context, string, string) cliutil.ScenarioPortOutcome {
+		calls++
+		if calls == 1 {
+			return cliutil.ScenarioPortOutcome{Port: "19001"}
+		}
+		return cliutil.ScenarioPortOutcome{Port: "19002"}
+	}))
+	now := time.Now()
+	resolver := NewResolver(ResolverConfig{Now: func() time.Time { return now }, CacheTTL: time.Minute})
+	ctx := context.Background()
+	for _, want := range []int{19001, 19002} {
+		t.Setenv("VROOLI_HOME", t.TempDir())
+		for range 2 {
+			got, err := resolver.ResolveScenarioPortDefault(ctx, "authority-clock-test")
+			if err != nil || got != want {
+				t.Fatalf("got port %d, %v, want %d", got, err, want)
+			}
+		}
+	}
+	if calls != 2 {
+		t.Fatalf("lookups=%d, want one per runtime", calls)
+	}
+}

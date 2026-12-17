@@ -244,6 +244,11 @@ func LoadOwnerInventory(opts InventoryOptions) (OwnerInventory, error) {
 						return nil
 					}
 					parts := strings.Split(filepath.ToSlash(relative), "/")
+					// Hidden work copies can carry a stale service.json with the
+					// same owner ID and sort before the live scenario.
+					if strings.HasPrefix(parts[0], ".") {
+						return fs.SkipDir
+					}
 					if len(parts) >= 3 || (len(parts) == 2 && parts[1] != ".vrooli") {
 						return fs.SkipDir
 					}

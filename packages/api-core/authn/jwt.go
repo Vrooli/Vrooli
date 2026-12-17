@@ -118,6 +118,10 @@ func (v *JWTVerifier) VerifyRequest(ctx context.Context, req *http.Request) (ide
 	if req == nil {
 		return identity.Principal{}, identity.NewFailure(identity.FailureMissing, v.Source())
 	}
+	return v.Verify(ctx, v.requestToken(req))
+}
+
+func (v *JWTVerifier) requestToken(req *http.Request) string {
 	raw := strings.TrimSpace(req.Header.Get("Authorization"))
 	if strings.HasPrefix(raw, "Bearer ") {
 		raw = strings.TrimSpace(strings.TrimPrefix(raw, "Bearer "))
@@ -129,13 +133,15 @@ func (v *JWTVerifier) VerifyRequest(ctx context.Context, req *http.Request) (ide
 			raw = strings.TrimSpace(cookie.Value)
 		}
 	}
-	if raw == "" {
-		return identity.Principal{}, identity.NewFailure(identity.FailureMissing, v.Source())
-	}
-	return v.Verify(ctx, raw)
+	return raw
 }
 
 func (v *JWTVerifier) Verify(ctx context.Context, raw string) (identity.Principal, error) {
+	return v.verify(ctx, raw, nil)
+}
+
+// recipient further restricts the configured relying party's own audience check.
+func (v *JWTVerifier) verify(ctx context.Context, raw string, recipient func(json.RawMessage) bool) (identity.Principal, error) {
 	if v == nil {
 		return identity.Principal{}, identity.NewFailure(identity.FailureUnavailable, identity.SourceUnknown)
 	}
@@ -197,7 +203,7 @@ func (v *JWTVerifier) Verify(ctx context.Context, raw string) (identity.Principa
 			}
 		}
 	}
-	if !audienceMatched {
+	if !audienceMatched || (recipient != nil && !recipient(claims.Audience)) {
 		return identity.Principal{}, v.failure(identity.FailureInvalid, header, claims, false)
 	}
 	now := v.cfg.Now().UTC()

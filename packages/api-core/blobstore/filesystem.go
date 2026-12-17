@@ -200,6 +200,14 @@ func restoreMetadata(path string, previous []byte, mode os.FileMode, existed boo
 	return os.Rename(tmpPath, path)
 }
 
+// LocalPath resolves the on-disk path for a blob key. It lets HTTP media
+// handlers stream filesystem-backed blobs with http.ServeContent (Range and
+// HEAD support) without loading a whole video into memory. Stores that live
+// elsewhere simply do not implement this optional method.
+func (s *filesystemBlobStore) LocalPath(key string) (string, error) {
+	return s.pathFor(key)
+}
+
 func (s *filesystemBlobStore) pathFor(key string) (string, error) {
 	key = strings.TrimSpace(filepath.ToSlash(key))
 	if key == "" {

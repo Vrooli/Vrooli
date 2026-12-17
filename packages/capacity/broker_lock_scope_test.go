@@ -82,7 +82,7 @@ func TestBrokerAdmitDoesNotHoldAdmissionLockWhileSensingHost(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	const sensing = 600 * time.Millisecond
-	gpu := hostinventory.GPU{Index: 0, UUID: "GPU-x", Name: "test", VRAMBytes: 24 << 30}
+	gpu := hostinventory.GPU{Index: 0, UUID: "GPU-x", Name: "test", VRAMBytes: 24 << 30, VRAMTotalStatus: "measured", VRAMUsedStatus: "measured"}
 	broker := NewBrokerWithSource(store, slowHostSource{delay: sensing, gpus: []hostinventory.GPU{gpu}})
 
 	var hold time.Duration

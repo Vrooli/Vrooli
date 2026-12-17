@@ -118,11 +118,21 @@ describe('reloadForStaleChunk', () => {
     vi.useRealTimers()
   })
 
-  it('still reloads when sessionStorage is unavailable', () => {
-    const { win, reload } = fakeWindow({ brokenStorage: true })
+  it('leaves recovery to the caller when sessionStorage is unavailable', () => {
+    const { win, reload, dispatchPreloadError } = fakeWindow({ brokenStorage: true })
+    installChunkReloadGuard(win)
+    expect(dispatchPreloadError().defaultPrevented).toBe(false)
+    expect(reload).not.toHaveBeenCalled()
+  })
 
-    expect(reloadForStaleChunk(win)).toBe(true)
-    expect(reload).toHaveBeenCalledTimes(1)
+  it.each(['denied', 'discarded'])('prevents a reload loop when writes are %s', mode => {
+    const { win, reload } = fakeWindow()
+    win.sessionStorage.setItem = () => {
+      if (mode === 'denied') throw new Error('Quota exceeded')
+    }
+    expect(reloadForStaleChunk(win)).toBe(false)
+    expect(reloadForStaleChunk(win)).toBe(false)
+    expect(reload).not.toHaveBeenCalled()
   })
 })
 

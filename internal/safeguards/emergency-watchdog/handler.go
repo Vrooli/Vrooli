@@ -134,6 +134,67 @@ var installedWatchdogVersion = func(binary string) string {
 	return probeWatchdogVersion(binary)
 }
 
+// prebuiltWatchdogPathFn resolves the node-bundle watchdog sibling of the
+// running Vrooli CLI. Tests replace it with a fixture path.
+var prebuiltWatchdogPathFn = defaultPrebuiltWatchdogPath
+
+func defaultPrebuiltWatchdogPath() string {
+	if override := strings.TrimSpace(os.Getenv("VROOLI_PREBUILT_WATCHDOG")); override != "" {
+		return override
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	name := "vrooli-watchdog"
+	if strings.EqualFold(filepath.Ext(executable), ".exe") {
+		name += ".exe"
+	}
+	candidate := filepath.Join(filepath.Dir(executable), name)
+	info, err := os.Stat(candidate)
+	if err != nil || info.IsDir() || info.Size() == 0 {
+		return ""
+	}
+	return candidate
+}
+
+// prebuiltWatchdogSource returns a node-bundle watchdog only when its embedded
+// source stamp matches the checkout setup is converging. A mismatched prebuilt
+// image is ignored (with a note) so source-build profiles can rebuild, while a
+// Go-less node fails the normal build with its own actionable diagnostic.
+func prebuiltWatchdogSource(root string) (watchdogSource, bool, error) {
+	path := strings.TrimSpace(prebuiltWatchdogPathFn())
+	if path == "" {
+		return watchdogSource{}, false, nil
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return watchdogSource{}, false, nil
+		}
+		return watchdogSource{}, false, fmt.Errorf("inspect prebuilt watchdog %s: %w", path, err)
+	}
+	if info.IsDir() || info.Size() == 0 {
+		return watchdogSource{}, false, fmt.Errorf("prebuilt watchdog %s is not a non-empty file", path)
+	}
+	stamp := installedWatchdogVersion(path)
+	if !watchdogStampPattern.MatchString(stamp) {
+		return watchdogSource{}, false, fmt.Errorf("prebuilt watchdog %s has no managed build stamp", path)
+	}
+	want, err := expectedWatchdogVersion(root)
+	if err != nil {
+		return watchdogSource{}, false, err
+	}
+	if stamp != want {
+		return watchdogSource{}, false, fmt.Errorf("prebuilt watchdog %s stamp %s does not match checkout %s", path, stamp, want)
+	}
+	digest, err := watchdogImageDigest(path)
+	if err != nil {
+		return watchdogSource{}, false, fmt.Errorf("digest prebuilt watchdog %s: %w", path, err)
+	}
+	return watchdogSource{prebuilt: path, digest: digest}, true, nil
+}
+
 var buildWatchdogFn = func(root, output string) error {
 	version, err := expectedWatchdogVersion(root)
 	if err != nil {
@@ -320,6 +381,15 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 			fmt.Sprintf("dry-run: would build %s and install the native watchdog scheduler for %s", p.Binary, host.OS))
 		return status, nil
 	}
+	source := watchdogSource{}
+	if root, rootErr := resolveWatchdogRootFn(); rootErr == nil && strings.TrimSpace(root) != "" {
+		if prebuilt, found, prebuiltErr := prebuiltWatchdogSource(root); prebuiltErr != nil {
+			status.Notes = append(status.Notes, "prebuilt watchdog unavailable: "+prebuiltErr.Error())
+		} else if found {
+			source = prebuilt
+			status.Notes = append(status.Notes, "using node-bundle prebuilt watchdog "+prebuilt.prebuilt)
+		}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	if hostreqspec.PlatformFromGOOS(host.OS) != hostreqspec.PlatformLinux {
@@ -330,14 +400,14 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 			return status, nil
 		}
 		defer release()
-		if err := updateWatchdogBinaryLocked(ctx, p, watchdogSource{}); err != nil {
+		if err := updateWatchdogBinaryLocked(ctx, p, source); err != nil {
 			status.ExecutionState = hostreqkit.ExecutionFailed
 			status.Notes = append(status.Notes, "watchdog update did not qualify: "+err.Error())
 			return status, nil
 		}
 		return applyNative(host.OS, p, status, opts)
 	}
-	verdict, err := installLinux(ctx, p, watchdogSource{}, opts)
+	verdict, err := installLinux(ctx, p, source, opts)
 	if verdict != nil {
 		recordVerdict(&status, *verdict)
 	}

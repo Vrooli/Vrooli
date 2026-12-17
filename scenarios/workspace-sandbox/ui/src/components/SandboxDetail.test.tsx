@@ -3,12 +3,9 @@ import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../test-utils";
 import userEvent from "@testing-library/user-event";
 import { SandboxDetail } from "./SandboxDetail";
-import type { Sandbox } from "../lib/api";
-
-// Mock DiffViewer to avoid complex setup
-vi.mock("./DiffViewer", () => ({
-  DiffViewer: () => <div data-testid="diff-viewer-mock" />,
-}));
+import { useState } from "react";
+import type { HunkSelection } from "../lib/sandboxPatch";
+import type { DiffResult, Sandbox } from "../lib/api";
 
 function makeSandbox(overrides: Partial<Sandbox> = {}): Sandbox {
   return {
@@ -58,14 +55,69 @@ const defaultProps = {
   isDeleting: false,
   isReviewMode: false,
   onReviewModeChange: vi.fn(),
-  selectedFileIds: [] as string[],
-  onSelectedFileIdsChange: vi.fn(),
   selectedHunks: [],
   onSelectedHunksChange: vi.fn(),
   hideDiffViewer: true,
 };
 
 describe("SandboxDetail", () => {
+  it("approves only the checked ranges using the original file IDs and patch origins", async () => {
+    const user = userEvent.setup();
+    const approve = vi.fn();
+    const sandbox = makeSandbox();
+    const diff: DiffResult = {
+      sandboxId: sandbox.id, generated: sandbox.createdAt,
+      files: ["src/main.ts", "old.txt"].map((filePath, i) => ({
+        id: "file-" + i, sandboxId: sandbox.id, filePath, changeType: i ? "deleted" : "modified",
+        fileSize: 10, fileMode: 420, detectedAt: sandbox.createdAt, approvalStatus: "pending",
+      })),
+      stats: { filesChanged: 2, filesAdded: 0, filesModified: 1, filesDeleted: 1, linesAdded: 2, linesRemoved: 2, totalBytes: 20 },
+      unifiedDiff: [
+        "diff --git a/src/main.ts b/src/main.ts", "--- a/src/main.ts", "+++ b/src/main.ts",
+        "@@ -8 +8,2 @@", " keep", "+insert", "@@ -41,2 +42,2 @@", "-old", "+new", " last",
+        "diff --git a/old.txt b/old.txt", "--- a/old.txt", "+++ /dev/null", "@@ -1 +0,0 @@", "-gone",
+      ].join("\n"),
+    };
+    function Review() {
+      const [selected, select] = useState<HunkSelection[]>([]);
+      return <SandboxDetail {...defaultProps} sandbox={sandbox} diff={diff} hideDiffViewer={false} isReviewMode viewMode="source"
+        selectedHunks={selected} onSelectedHunksChange={select} onApproveSelected={approve} />;
+    }
+    renderWithProviders(<Review />);
+    const row = (text: string) => screen.getByText(text).closest("[data-rcl-diff-row]");
+    expect(row("old")).toHaveAttribute("data-old-line", "41");
+    expect(row("new")).toHaveAttribute("data-new-line", "42");
+    expect(row("last")).toHaveAttribute("data-old-line", "42");
+    expect(row("last")).toHaveAttribute("data-new-line", "43");
+    const file = screen.getByLabelText("Select file src/main.ts");
+    await user.click(file);
+    expect(file).toBeChecked();
+    await user.click(screen.getByLabelText("@@ -8 +8,2 @@"));
+    expect(file).toBePartiallyChecked();
+    await user.click(screen.getByTestId("approve-selected-button"));
+    expect(approve).toHaveBeenCalledWith({ hunkRanges: [{ fileId: "file-0", startLine: 42, endLine: 43 }] });
+    expect(file).not.toBeChecked();
+    expect(screen.queryByTestId("approve-selected-button")).not.toBeInTheDocument();
+    await user.click(screen.getByTestId("select-all-button"));
+    expect(file).toBeChecked();
+    await user.click(file);
+    await user.click(screen.getByTestId("approve-selected-button"));
+    expect(approve).toHaveBeenLastCalledWith({ hunkRanges: [{ fileId: "file-1", startLine: 0, endLine: 0 }] });
+  });
+
+  it("keeps malformed patches out of selection", () => {
+    const sandbox = makeSandbox();
+    const diff: DiffResult = {
+      sandboxId: sandbox.id, generated: sandbox.createdAt, files: [],
+      stats: { filesChanged: 1, filesAdded: 1, filesModified: 0, filesDeleted: 0, linesAdded: 2, linesRemoved: 0, totalBytes: 2 },
+      unifiedDiff: "diff --git a/a b/a\n@@ -0,0 +1,2 @@\n+truncated",
+    };
+    renderWithProviders(<SandboxDetail {...defaultProps} sandbox={sandbox} diff={diff} hideDiffViewer={false} isReviewMode />);
+    expect(screen.getByTestId("diff-error")).toHaveTextContent("Hunk row counts do not match");
+    expect(screen.queryByTestId("select-all-button")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("approve-selected-button")).not.toBeInTheDocument();
+  });
+
   describe("R9: MetadataRow font selection", () => {
     it("renders without font-mono by default for non-path metadata", () => {
       renderWithProviders(<SandboxDetail sandbox={makeSandbox()} {...defaultProps} />);

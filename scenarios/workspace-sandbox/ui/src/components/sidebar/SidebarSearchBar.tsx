@@ -7,7 +7,7 @@
 
 import { Search, X } from "lucide-react";
 
-import { Input } from "../ui/input";
+import { Input } from "@vrooli/react-component-library/Input/1";
 
 interface SidebarSearchBarProps {
   value: string;

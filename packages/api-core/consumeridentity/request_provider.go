@@ -33,6 +33,10 @@ func (p *RequestProvider) VerifyRequest(_ context.Context, req *http.Request) (i
 	if err != nil {
 		return identity.Principal{}, identity.NewFailure(ClassifyRequestError(err), identity.SourceConsumerAccessToken)
 	}
+	// A metered operation does not establish a human principal.
+	if claims.Credit != nil {
+		return identity.Principal{}, identity.NewFailure(identity.FailureInvalid, identity.SourceConsumerAccessToken)
+	}
 	subject := strings.TrimSpace(claims.UserID)
 	if subject == "" {
 		subject = strings.TrimSpace(claims.Subject)

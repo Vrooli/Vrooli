@@ -1,13 +1,13 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import { MousePointerClick, CheckCircle, Loader2 } from "lucide-react";
-import { Button } from "./components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { useQueryClient } from "@tanstack/react-query";
 import { StatusHeader } from "./components/StatusHeader";
-import { Sidebar } from "./components/sidebar/Sidebar";
+import { SandboxListPanel } from "./components/sidebar/SandboxListPanel";
 import { useSidebarState } from "./components/sidebar/useSidebarState";
 import { SandboxDetail } from "./components/SandboxDetail";
 import { ClosedSandboxDetail } from "./components/ClosedSandboxDetail";
-import { DiffViewer } from "./components/DiffViewer";
+import { SandboxChanges } from "./components/SandboxChanges";
 import { FileTree } from "./components/FileTree";
 import { CreateSandboxDialog } from "./components/CreateSandboxDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
@@ -15,8 +15,8 @@ import { CommitPendingDialog } from "./components/CommitPendingDialog";
 import { LaunchAgentDialog, type LaunchConfig } from "./components/LaunchAgentDialog";
 import { MobileNav, type MobilePanel } from "./components/layout/MobileNav";
 import { MobileHeader } from "./components/layout/MobileHeader";
-import { useIsMobile } from "./hooks/useViewportSize";
-import type { HunkSelection } from "./components/DiffViewer";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
+import type { HunkSelection } from "./lib/sandboxPatch";
 import {
   useHealth,
   useSandboxes,
@@ -60,7 +60,7 @@ function getUrlParams(): { sandboxId: string | null; autoReview: boolean } {
 
 export default function App() {
   const queryClient = useQueryClient();
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 639px)");
 
   // URL parameters for deep-linking
   const urlParams = useMemo(() => getUrlParams(), []);
@@ -94,10 +94,9 @@ export default function App() {
 
   // Review mode state (lifted from SandboxDetail for sidebar coordination)
   const [isReviewMode, setIsReviewMode] = useState(false);
-  const [selectedFileIds, setSelectedFileIds] = useState<string[]>([]);
   const [selectedHunks, setSelectedHunks] = useState<HunkSelection[]>([]);
 
-  // View mode state for DiffViewer
+  // View mode state for SandboxChanges
   const [viewMode, setViewMode] = useState<ViewMode>("diff");
 
   // Sidebar resize state.
@@ -427,7 +426,6 @@ export default function App() {
   // Exit review mode and clear selections
   const handleExitReviewMode = useCallback(() => {
     setIsReviewMode(false);
-    setSelectedFileIds([]);
     setSelectedHunks([]);
   }, []);
 
@@ -676,8 +674,6 @@ export default function App() {
     isDiscarding: discardMutation.isPending,
     isReviewMode,
     onReviewModeChange: setIsReviewMode,
-    selectedFileIds,
-    onSelectedFileIdsChange: setSelectedFileIds,
     selectedHunks,
     onSelectedHunksChange: setSelectedHunks,
     viewMode,
@@ -791,7 +787,7 @@ export default function App() {
         <main className="flex-1 min-h-0 overflow-hidden pb-16">
           {mobileActivePanel === "sandboxes" && (
             <div className="h-full overflow-y-auto">
-              <Sidebar
+              <SandboxListPanel
                 sandboxes={sandboxes}
                 selectedId={currentSandbox?.id}
                 isLoading={sandboxesQuery.isLoading}
@@ -828,17 +824,16 @@ export default function App() {
                 <div className="flex-shrink-0 px-3 py-2 border-b border-slate-800 flex flex-wrap items-center gap-2 bg-slate-900/50">
                   <Button
                     variant={isReviewMode ? "default" : "outline"}
-                    size="sm"
+                    size="xs"
                     onClick={() => {
                       const newMode = !isReviewMode;
                       setIsReviewMode(newMode);
                       if (!newMode) {
-                        setSelectedFileIds([]);
                         setSelectedHunks([]);
                       }
                     }}
                     data-testid="mobile-review-toggle"
-                  >
+                   shape="square">
                     <MousePointerClick className="h-3.5 w-3.5 mr-1.5" />
                     {isReviewMode ? "Exit Review" : "Review"}
                   </Button>
@@ -846,7 +841,7 @@ export default function App() {
                   {isReviewMode && selectedHunks.length > 0 && (
                     <Button
                       variant="success"
-                      size="sm"
+                      size="xs"
                       onClick={() => {
                         handleApproveSelected({
                           hunkRanges: selectedHunks.map((h) => ({
@@ -855,12 +850,11 @@ export default function App() {
                             endLine: h.endLine,
                           })),
                         });
-                        setSelectedFileIds([]);
                         setSelectedHunks([]);
                       }}
                       disabled={approveMutation.isPending}
                       data-testid="mobile-approve-selected"
-                    >
+                     shape="square">
                       {approveMutation.isPending ? (
                         <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
                       ) : (
@@ -888,15 +882,12 @@ export default function App() {
 
               {/* Diff viewer */}
               <div className="flex-1 min-h-0">
-                <DiffViewer
+                <SandboxChanges
                   diff={diffQuery.data}
                   isLoading={diffQuery.isLoading}
                   error={diffQuery.error}
                   showFileActions={canReview && !!handleDiscardFile}
                   onRejectFile={handleDiscardFile}
-                  showFileSelection={isReviewMode && canReview}
-                  selectedFiles={selectedFileIds}
-                  onFileSelectionChange={setSelectedFileIds}
                   showHunkSelection={isReviewMode && canReview}
                   selectedHunks={selectedHunks}
                   onHunkSelectionChange={setSelectedHunks}
@@ -944,7 +935,9 @@ export default function App() {
         <div
           ref={sidebarPaneRef}
           className="flex-shrink-0 border-r border-slate-800 overflow-hidden"
-          style={{ width: sidebarWidth }}
+          style={{
+            width: String(sidebarWidth) + "px",
+          }}
         >
           {isReviewMode && currentSandbox ? (
             <FileTree
@@ -955,7 +948,7 @@ export default function App() {
               onExitReview={handleExitReviewMode}
             />
           ) : (
-            <Sidebar
+            <SandboxListPanel
               sandboxes={sandboxes}
               selectedId={currentSandbox?.id}
               isLoading={sandboxesQuery.isLoading}

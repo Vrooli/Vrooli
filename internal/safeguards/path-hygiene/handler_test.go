@@ -239,12 +239,124 @@ func TestApplyCreatesProfileWhenNoStartupFileExists(t *testing.T) {
 	}
 }
 
-// Windows user PATH lives in the registry, not in shell startup files.
-func TestInspectIsUnsupportedOnWindows(t *testing.T) {
-	withHome(t, "/usr/bin", nil)
+type windowsPathFixture struct {
+	home        string
+	userPath    string
+	processPath string
+	written     []string
+}
+
+// withWindowsPath wires the Windows registry and process-environment seams so
+// Windows path hygiene can be exercised without touching the host registry.
+func withWindowsPath(t *testing.T, home, userPath, processPath string) *windowsPathFixture {
+	t.Helper()
+	fixture := &windowsPathFixture{home: home, userPath: userPath, processPath: processPath}
+	origHome, origRead, origWrite := homeDirFn, windowsReadPathFn, windowsWritePathFn
+	origPath, origSet, origExec := pathEnvFn, setProcessPathEnvFn, isExecutableFileFn
+	origSetProcess := setProcessPathEnvFn
+	homeDirFn = func() (string, error) { return fixture.home, nil }
+	windowsReadPathFn = func() (string, error) { return fixture.userPath, nil }
+	windowsWritePathFn = func(value string) error {
+		fixture.userPath = value
+		fixture.written = append(fixture.written, value)
+		return nil
+	}
+	pathEnvFn = func() string { return fixture.processPath }
+	setProcessPathEnvFn = func(key, value string) error {
+		if key == "PATH" {
+			fixture.processPath = value
+		}
+		return nil
+	}
+	_ = origSetProcess
+	t.Cleanup(func() {
+		homeDirFn, windowsReadPathFn, windowsWritePathFn = origHome, origRead, origWrite
+		pathEnvFn, setProcessPathEnvFn, isExecutableFileFn = origPath, origSet, origExec
+	})
+	return fixture
+}
+
+func TestInspectWindowsReportsMissingCanonicalPath(t *testing.T) {
+	withWindowsPath(t, `C:\Users\alice`, `C:\Windows;C:\Tools`, "")
 	status := newHandler().Inspect(winHost(), req(false))
-	if status.SupportClass != hostreqkit.SupportUnsupported {
-		t.Errorf("SupportClass = %q, want %q", status.SupportClass, hostreqkit.SupportUnsupported)
+	if status.SupportClass != hostreqkit.SupportSupported {
+		t.Fatalf("SupportClass = %q, want supported; notes=%v", status.SupportClass, status.Notes)
+	}
+	if status.Applied {
+		t.Fatal("Applied = true for a user PATH missing the canonical Vrooli bin")
+	}
+	if !notesContain(status, `C:\Users\alice\.vrooli\bin`) {
+		t.Fatalf("note did not name the canonical bin: %v", status.Notes)
+	}
+}
+
+func TestApplyWindowsMovesCanonicalPathFirstAndUpdatesProcessPath(t *testing.T) {
+	fixture := withWindowsPath(t,
+		`C:\Users\alice`,
+		`C:\Windows;c:\users\ALICE\.vrooli\bin;C:\Tools;%USERPROFILE%\.vrooli\bin`,
+		`C:\Windows;C:\Users\alice\.vrooli\bin`)
+	h := newHandler()
+	status := h.Inspect(winHost(), req(false))
+	if status.Applied || !notesContain(status, "2 times") {
+		t.Fatalf("Inspect pending status = %+v", status)
+	}
+	applied, err := h.Apply(winHost(), status, hostreqkit.EnsureOptions{})
+	if err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	if !applied.Applied || applied.ExecutionState != hostreqkit.ExecutionApplied {
+		t.Fatalf("Apply result = %+v", applied)
+	}
+	wantUserPath := `C:\Users\alice\.vrooli\bin;C:\Windows;C:\Tools`
+	if fixture.userPath != wantUserPath {
+		t.Fatalf("written user PATH = %q, want %q", fixture.userPath, wantUserPath)
+	}
+	wantProcessPath := `C:\Users\alice\.vrooli\bin;C:\Windows`
+	if fixture.processPath != wantProcessPath {
+		t.Fatalf("process PATH = %q, want %q", fixture.processPath, wantProcessPath)
+	}
+	if len(fixture.written) != 1 {
+		t.Fatalf("user PATH write count = %d, want 1", len(fixture.written))
+	}
+
+	again := h.Inspect(winHost(), req(false))
+	if !again.Applied || again.ExecutionState != hostreqkit.ExecutionAlreadyPresent {
+		t.Fatalf("second Inspect = %+v; notes=%v", again, again.Notes)
+	}
+	if !notesContain(again, "current") {
+		t.Fatalf("second Inspect did not report current path: %v", again.Notes)
+	}
+}
+
+func TestApplyWindowsDryRunWritesNothing(t *testing.T) {
+	fixture := withWindowsPath(t, `C:\Users\alice`, `C:\Windows`, `C:\Windows`)
+	h := newHandler()
+	status, err := h.Apply(winHost(), h.Inspect(winHost(), req(false)), hostreqkit.EnsureOptions{DryRun: true})
+	if err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	if status.ExecutionState != hostreqkit.ExecutionWouldApply {
+		t.Errorf("ExecutionState = %q, want %q", status.ExecutionState, hostreqkit.ExecutionWouldApply)
+	}
+	if len(fixture.written) != 0 || fixture.userPath != `C:\Windows` {
+		t.Fatalf("dry run changed user PATH: %+v", fixture)
+	}
+}
+
+func TestInspectWindowsReportsDuplicatesAndShadowingEntries(t *testing.T) {
+	withWindowsPath(t, `C:\Users\alice`, `C:\Early;C:\Tools;C:\Early;C:\Users\alice\.vrooli\bin`, "")
+	origExec := isExecutableFileFn
+	isExecutableFileFn = func(path string) bool {
+		return strings.EqualFold(path, `C:\Early\vrooli.exe`)
+	}
+	t.Cleanup(func() { isExecutableFileFn = origExec })
+
+	status := newHandler().Inspect(winHost(), req(false))
+	if !notesContain(status, "duplicates") {
+		t.Fatalf("duplicate PATH note missing: %v", status.Notes)
+	}
+	if !notesContain(status, `C:\Early\vrooli.exe`) {
+		t.Fatalf("shadowing binary note missing: %v", status.Notes)
 	}
 }
 

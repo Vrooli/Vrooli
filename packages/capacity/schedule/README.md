@@ -18,6 +18,17 @@ start rule, `capacity.Broker.Start` (packages/capacity), which answers *run* or
 A hold is recorded on the job (`Hold`, `LastReason`), uses no attempt, and is
 asked again on the next tick.
 
+`Store.Reschedule` moves waiting work without replacing its identity or run
+history. Selection and broker admission happen outside the lease transaction.
+The scheduler checks each selected job’s generation before applying a grant
+or a hold. If any job changed, the whole decision is discarded and the
+broker lease is released. The next tick evaluates the eligible jobs again.
+
+The SQLite `leases` column is a generation counter. Taking a lease, changing
+the earliest start, and reusing a terminal job ID all advance it. Only
+`Attempts` measures charged attempts. Runners should use the claim returned
+by the current lease to heartbeat or finish work.
+
 ```
 Submit ──> Store (SQLite: jobs, runs, model dwell)
               │

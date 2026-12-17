@@ -67,7 +67,30 @@ var (
 	// procRoot is the procfs mount used to identify the running unit's
 	// executable. Tests point it at a fixture tree.
 	procRoot = "/proc"
+	// prebuiltLoopPathFn resolves the node-bundle autoheal loop sibling of the
+	// running Vrooli CLI. Tests replace it with a fixture path.
+	prebuiltLoopPathFn = defaultPrebuiltLoopPath
 )
+
+func defaultPrebuiltLoopPath() string {
+	if override := strings.TrimSpace(os.Getenv("VROOLI_PREBUILT_AUTOHEAL_LOOP")); override != "" {
+		return override
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	name := loopBinaryName
+	if strings.EqualFold(filepath.Ext(executable), ".exe") {
+		name += ".exe"
+	}
+	candidate := filepath.Join(filepath.Dir(executable), name)
+	info, err := os.Stat(candidate)
+	if err != nil || info.IsDir() || info.Size() == 0 {
+		return ""
+	}
+	return candidate
+}
 
 func (h handler) Inspect(host hostreqkit.Host, requirement hostreqspec.ResolvedRequirement) hostreqkit.ItemStatus {
 	status := hostreqkit.BaseStatus(requirement)
@@ -206,22 +229,41 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 			return status, nil
 		}
 		before, _ := fileSHA256(loop)
-		if err := setupScenarioFn(root, home, opts); err != nil {
-			status.ExecutionState = hostreqkit.ExecutionFailed
-			status.Notes = append(status.Notes, "autoheal loop rebuild through `vrooli scenario setup "+autohealScenario+"` failed: "+err.Error())
-			return status, nil
+		installedPrebuilt, prebuiltNote := installPrebuiltAutohealLoop(root, loop)
+		if prebuiltNote != "" {
+			status.Notes = append(status.Notes, prebuiltNote)
 		}
-		after, err := fileSHA256(loop)
-		if err != nil {
-			status.ExecutionState = hostreqkit.ExecutionFailed
-			status.Notes = append(status.Notes, "autoheal loop binary is missing after scenario setup: "+err.Error())
-			return status, nil
-		}
-		if after != before {
-			rebuiltLoop = true
-			status.Notes = append(status.Notes, "rebuilt autoheal loop binary through the lifecycle engine ("+verdict+": "+reason+"); sha256 "+shortDigest(before)+" -> "+shortDigest(after))
+		if installedPrebuilt {
+			after, afterErr := fileSHA256(loop)
+			if afterErr != nil {
+				status.ExecutionState = hostreqkit.ExecutionFailed
+				status.Notes = append(status.Notes, "autoheal loop binary is missing after installing the node-bundle prebuilt: "+afterErr.Error())
+				return status, nil
+			}
+			if after != before {
+				rebuiltLoop = true
+				status.Notes = append(status.Notes, "installed prebuilt autoheal loop binary; sha256 "+shortDigest(before)+" -> "+shortDigest(after))
+			} else {
+				status.Notes = append(status.Notes, "prebuilt autoheal loop binary already matched the installed image; sha256 "+shortDigest(after))
+			}
 		} else {
-			status.Notes = append(status.Notes, "lifecycle engine re-verified the autoheal loop binary ("+verdict+": "+reason+"); sha256 unchanged "+shortDigest(after))
+			if err := setupScenarioFn(root, home, opts); err != nil {
+				status.ExecutionState = hostreqkit.ExecutionFailed
+				status.Notes = append(status.Notes, "autoheal loop rebuild through `vrooli scenario setup "+autohealScenario+"` failed: "+err.Error())
+				return status, nil
+			}
+			after, err := fileSHA256(loop)
+			if err != nil {
+				status.ExecutionState = hostreqkit.ExecutionFailed
+				status.Notes = append(status.Notes, "autoheal loop binary is missing after scenario setup: "+err.Error())
+				return status, nil
+			}
+			if after != before {
+				rebuiltLoop = true
+				status.Notes = append(status.Notes, "rebuilt autoheal loop binary through the lifecycle engine ("+verdict+": "+reason+"); sha256 "+shortDigest(before)+" -> "+shortDigest(after))
+			} else {
+				status.Notes = append(status.Notes, "lifecycle engine re-verified the autoheal loop binary ("+verdict+": "+reason+"); sha256 unchanged "+shortDigest(after))
+			}
 		}
 	}
 	artifact, path, name, err := nativeArtifact(host.OS, root, home)
@@ -443,14 +485,7 @@ func loopBinaryVerdict(root, loop string) (string, string) {
 	if !ok {
 		return verdictUnknown, "no freshness manifest at " + manifestPath + "; the lifecycle engine has not built the loop component"
 	}
-	spec := cliutil.FreshnessSpec{
-		SourceRoot:   loopModuleDir(root),
-		ContextRoot:  root,
-		Inputs:       manifest.Inputs,
-		SkipFiles:    []string{filepath.Base(loop)},
-		SkipSuffixes: []string{"_test.go", cliutil.FreshnessManifestSuffix},
-	}
-	verdict, err := cliutil.EvaluateFreshness(spec, manifest, manifest.KeyInputs)
+	verdict, err := cliutil.EvaluateFreshness(loopFreshnessSpec(root, loop, manifest.Inputs), manifest, manifest.KeyInputs)
 	if err != nil {
 		return verdictUnknown, "freshness evaluation failed: " + err.Error()
 	}
@@ -462,6 +497,108 @@ func loopBinaryVerdict(root, loop string) (string, string) {
 		return verdictStale, reason
 	}
 	return verdictFresh, ""
+}
+
+func loopFreshnessSpec(root, loop string, inputs []string) cliutil.FreshnessSpec {
+	return cliutil.FreshnessSpec{
+		SourceRoot:   loopModuleDir(root),
+		ContextRoot:  root,
+		Inputs:       inputs,
+		SkipFiles:    []string{filepath.Base(loop)},
+		SkipSuffixes: []string{"_test.go", cliutil.FreshnessManifestSuffix},
+	}
+}
+
+// installPrebuiltAutohealLoop materializes the node-bundle loop sibling of the
+// running Vrooli CLI into the source checkout when its freshness manifest
+// matches the checkout. A mismatched or stale prebuilt is refused with a note
+// so source-build profiles fall back to the lifecycle build, while a Go-less
+// node reports the actionable rebuild failure.
+func installPrebuiltAutohealLoop(root, loop string) (bool, string) {
+	prebuilt := strings.TrimSpace(prebuiltLoopPathFn())
+	if prebuilt == "" {
+		return false, ""
+	}
+	info, err := os.Stat(prebuilt)
+	if err != nil || info.IsDir() || info.Size() == 0 {
+		if err != nil && os.IsNotExist(err) {
+			return false, ""
+		}
+		return false, "ignoring prebuilt autoheal loop: source file " + prebuilt + " is unavailable"
+	}
+	manifestPath := cliutil.FreshnessManifestPath(prebuilt)
+	manifest, ok, err := cliutil.ReadFreshnessManifest(manifestPath)
+	if err != nil {
+		return false, "ignoring prebuilt autoheal loop: freshness manifest unreadable: " + err.Error()
+	}
+	if !ok {
+		return false, "ignoring prebuilt autoheal loop: no freshness manifest at " + manifestPath
+	}
+	verdict, err := cliutil.EvaluateFreshness(loopFreshnessSpec(root, loop, manifest.Inputs), manifest, manifest.KeyInputs)
+	if err != nil {
+		return false, "ignoring prebuilt autoheal loop: evaluate freshness: " + err.Error()
+	}
+	if verdict.Stale {
+		detail := verdict.Reason
+		if verdict.File != "" {
+			detail += " (" + verdict.File + ")"
+		}
+		return false, "ignoring prebuilt autoheal loop: built for different source (" + detail + ")"
+	}
+	if err := publishPrebuiltLoopFile(prebuilt, loop); err != nil {
+		return false, "ignoring prebuilt autoheal loop: " + err.Error()
+	}
+	installedManifestPath := cliutil.FreshnessManifestPath(loop)
+	if err := cliutil.WriteFreshnessManifest(installedManifestPath, manifest); err != nil {
+		return false, "prebuilt autoheal loop installed but its freshness manifest could not be recorded: " + err.Error()
+	}
+	if err := assignInvokingOwnership(loop, installedManifestPath); err != nil {
+		return false, "prebuilt autoheal loop installed but ownership could not be restored: " + err.Error()
+	}
+	return true, "installed node-bundle prebuilt autoheal loop from " + prebuilt
+}
+
+func assignInvokingOwnership(paths ...string) error {
+	uid, gid, ok := hostreqkit.InvokingUserIDs()
+	if !ok {
+		return nil
+	}
+	for _, path := range paths {
+		if err := os.Chown(path, uid, gid); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func publishPrebuiltLoopFile(source, destination string) error {
+	dir := filepath.Dir(destination)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	input, err := os.Open(source)
+	if err != nil {
+		return err
+	}
+	defer input.Close()
+	staged, err := os.CreateTemp(dir, ".autoheal-loop-*")
+	if err != nil {
+		return err
+	}
+	stagedPath := staged.Name()
+	defer os.Remove(stagedPath)
+	if _, err := io.Copy(staged, input); err != nil {
+		_ = staged.Close()
+		return err
+	}
+	if err := staged.Chmod(0o700); err != nil {
+		_ = staged.Close()
+		return err
+	}
+	if err := staged.Close(); err != nil {
+		return err
+	}
+	return platformgo.AtomicReplace(stagedPath, destination)
 }
 
 // recordProcessIdentity compares the executable the unit's main process is

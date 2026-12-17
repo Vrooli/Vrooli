@@ -125,3 +125,86 @@ func TestSetScopesRefusesAnEmptyNode(t *testing.T) {
 		t.Errorf("SetScopes(empty) = %v, want an invalid-request error", err)
 	}
 }
+
+type grantRegistry struct {
+	registryconnect.UnimplementedNodeRegistryServiceHandler
+	stale bool
+}
+
+func (g grantRegistry) GetNode(context.Context, *connect.Request[registryv1.GetNodeRequest]) (*connect.Response[registryv1.GetNodeResponse], error) {
+	return connect.NewResponse(&registryv1.GetNodeResponse{Node: &registryv1.Node{Id: "mini", Name: "Studio", OwnerRevision: 7, Revision: "build-one", DeploymentTier: "local", Scopes: []string{"*:read"}}}), nil
+}
+
+func (g grantRegistry) UpdateNode(_ context.Context, req *connect.Request[registryv1.UpdateNodeRequest]) (*connect.Response[registryv1.UpdateNodeResponse], error) {
+	m := req.Msg
+	if m.GetExpectedRevision() != 7 || m.RequestId == "" || m.Id != "mini" || m.Name != "Studio" || m.Revision != "build-one" || m.DeploymentTier != "local" || strings.Join(m.Scopes, ",") != "system-monitor:read,vrooli-bridge:read" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid grant update"))
+	}
+	if g.stale {
+		return nil, connect.NewError(connect.CodeAborted, errors.New("owner changed"))
+	}
+	return connect.NewResponse(&registryv1.UpdateNodeResponse{Node: &registryv1.Node{Id: m.Id, OwnerRevision: 8, Scopes: m.Scopes}}), nil
+}
+
+type renameRegistry struct {
+	registryconnect.UnimplementedNodeRegistryServiceHandler
+	last *registryv1.UpdateNodeRequest
+}
+
+func (r *renameRegistry) GetNode(context.Context, *connect.Request[registryv1.GetNodeRequest]) (*connect.Response[registryv1.GetNodeResponse], error) {
+	return connect.NewResponse(&registryv1.GetNodeResponse{Node: &registryv1.Node{
+		Id: "mini", Name: "Studio", OwnerRevision: 7, Revision: "build-one", DeploymentTier: "local",
+		Endpoint: "10.0.0.5", Capabilities: []string{"system-monitor"}, Scopes: []string{"*:read"},
+	}}), nil
+}
+
+func (r *renameRegistry) UpdateNode(_ context.Context, req *connect.Request[registryv1.UpdateNodeRequest]) (*connect.Response[registryv1.UpdateNodeResponse], error) {
+	r.last = req.Msg
+	m := req.Msg
+	if m.GetExpectedRevision() != 7 || m.GetName() != "Studio Annex" || m.GetEndpoint() != "10.0.0.5" ||
+		strings.Join(m.GetCapabilities(), ",") != "system-monitor" || strings.Join(m.GetScopes(), ",") != "*:read" || m.GetRevision() != "build-one" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid rename update"))
+	}
+	return connect.NewResponse(&registryv1.UpdateNodeResponse{Node: &registryv1.Node{Id: m.GetId(), Name: m.GetName(), OwnerRevision: 8, Scopes: m.GetScopes()}}), nil
+}
+
+func TestRenameUsesOwnerRevisionAndPreservesRegistryFields(t *testing.T) {
+	recorder := &renameRegistry{}
+	path, handler := registryconnect.NewNodeRegistryServiceHandler(recorder)
+	mux := http.NewServeMux()
+	mux.Handle(path, handler)
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	client := New(Config{BridgeURL: server.URL})
+
+	node, err := client.Rename(context.Background(), "mini", " Studio Annex ", time.Second)
+	if err != nil {
+		t.Fatalf("Rename() error = %v", err)
+	}
+	if node.GetName() != "Studio Annex" || node.GetOwnerRevision() != 8 {
+		t.Fatalf("renamed node = %+v", node)
+	}
+	if recorder.last == nil || recorder.last.GetId() != "mini" {
+		t.Fatalf("update request = %+v", recorder.last)
+	}
+	if _, err := client.Rename(context.Background(), "mini", "  ", time.Second); !IsKind(err, ErrInvalidRequest) {
+		t.Errorf("Rename(empty) = %v, want an invalid-request error", err)
+	}
+}
+
+func TestSetScopesUsesOwnerRevisionAndPreservesRegistryFields(t *testing.T) {
+	for _, stale := range []bool{false, true} {
+		_, handler := registryconnect.NewNodeRegistryServiceHandler(grantRegistry{stale: stale})
+		server := httptest.NewServer(handler)
+		client := New(Config{BridgeURL: server.URL})
+		node, err := client.SetScopes(context.Background(), "mini", []string{"system-monitor:read", "vrooli-bridge:read"}, time.Second)
+		server.Close()
+		if stale {
+			if node != nil || connect.CodeOf(err) != connect.CodeAborted {
+				t.Fatalf("stale write: %v %v", node, err)
+			}
+		} else if err != nil || node.GetOwnerRevision() != 8 {
+			t.Fatalf("scope update: %v %v", node, err)
+		}
+	}
+}

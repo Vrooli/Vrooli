@@ -20,7 +20,8 @@ func admitHost(gpus ...hostinventory.GPU) hostinventory.Snapshot {
 }
 
 func admitGPU(index int, uuid string) hostinventory.GPU {
-	return hostinventory.GPU{Index: index, UUID: uuid, Name: "test-" + uuid, VRAMBytes: 8 << 30, VRAMUsedBytes: 1 << 30}
+	return hostinventory.GPU{Index: index, UUID: uuid, Name: "test-" + uuid, VRAMBytes: 8 << 30, VRAMUsedBytes: 1 << 30,
+		VRAMTotalStatus: "measured", VRAMUsedStatus: "measured"}
 }
 
 func admitBroker(t *testing.T, snapshot hostinventory.Snapshot) (*Broker, *internalcapacity.SQLiteStore) {

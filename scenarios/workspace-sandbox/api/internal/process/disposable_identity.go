@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"runtime"
-	"strings"
 
 	"workspace-sandbox/internal/types"
 )
@@ -76,12 +75,4 @@ func InspectDisposableChild(child types.DisposableScenarioChild) ChildGroupState
 		return ChildGroupAbsent
 	}
 	return ChildGroupUnknown
-}
-
-func currentLinuxBootID() (string, error) {
-	data, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(string(data)), nil
 }

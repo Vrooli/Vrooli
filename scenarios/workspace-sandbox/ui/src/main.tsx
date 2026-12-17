@@ -5,6 +5,7 @@ import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import App from "./App";
 import { onProfilerRender } from "./lib/profiler";
 import { initSpatialNav } from '@vrooli/iframe-bridge/spatial';
+import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import "./styles.css";
 
 const queryClient = new QueryClient();
@@ -25,6 +26,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           inner <Profiler> boundaries around heavy subtrees as needed; do
           not remove this one. */}
       <React.Profiler id="App" onRender={onProfilerRender}>
+        <BaseStyles />
         <App />
       </React.Profiler>
     </QueryClientProvider>

@@ -190,3 +190,23 @@ func ownerByKind(owners []OwnerManifest, kind OwnerKind) *OwnerManifest {
 	}
 	return nil
 }
+
+func TestHiddenScenarioWorkCopiesCannotShadowOwner(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{".alpha-review.abc123", "alpha"} {
+		writeOwnerFixture(t, filepath.Join(root, "scenarios", dir, ".vrooli", "service.json"), `{"service":{"name":"alpha"}}`)
+	}
+	inventory, err := LoadOwnerInventory(InventoryOptions{RepoRoot: root, Platform: PlatformLinux})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	for _, owner := range inventory.Owners {
+		if owner.Kind == OwnerScenario {
+			paths = append(paths, owner.ManifestPath)
+		}
+	}
+	if len(paths) != 1 || paths[0] != filepath.Join(root, "scenarios", "alpha", ".vrooli", "service.json") {
+		t.Fatalf("expected only canonical scenario, got %v", paths)
+	}
+}

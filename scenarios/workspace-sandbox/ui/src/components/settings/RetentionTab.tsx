@@ -21,8 +21,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Archive, Check, Info, Loader2, RotateCcw } from "lucide-react";
 
-import { Button } from "../ui/button";
-import { Input, Label } from "../ui/input";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import {
   useRetentionConfig,
   useUpdateRetentionConfig,
@@ -114,7 +114,7 @@ export function RetentionTab() {
       <div className="p-6 rounded-lg bg-red-950/30 border border-red-800/50" data-testid="retention-error">
         <p className="text-sm text-red-300">Failed to load retention configuration.</p>
         <p className="text-xs text-slate-400 mt-1">{query.error?.message}</p>
-        <Button variant="outline" size="sm" className="mt-3" onClick={() => query.refetch()}>
+        <Button variant="outline" size="xs" className="mt-3" onClick={() => query.refetch()} shape="square">
           <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Retry
         </Button>
       </div>
@@ -173,7 +173,7 @@ export function RetentionTab() {
       </div>
 
       <div>
-        <Label htmlFor="retention-age-days">Maximum age (days)</Label>
+        <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="retention-age-days">Maximum age (days)</label>
         <Input
           id="retention-age-days"
           type="text"
@@ -199,7 +199,7 @@ export function RetentionTab() {
       </div>
 
       <div>
-        <Label htmlFor="retention-size">Maximum total archive size</Label>
+        <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="retention-size">Maximum total archive size</label>
         <Input
           id="retention-size"
           type="text"
@@ -229,7 +229,7 @@ export function RetentionTab() {
       </div>
 
       <div>
-        <Label htmlFor="retention-per-project">Maximum archives per project</Label>
+        <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="retention-per-project">Maximum archives per project</label>
         <Input
           id="retention-per-project"
           type="text"
@@ -275,14 +275,14 @@ export function RetentionTab() {
           onClick={handleReset}
           disabled={!dirty || mutation.isPending}
           data-testid="retention-reset"
-        >
+         size="md" shape="square">
           Reset
         </Button>
         <Button
           type="submit"
           disabled={!dirty || !validation.allValid || mutation.isPending}
           data-testid="retention-save"
-        >
+         variant="primary" size="md" shape="square">
           {mutation.isPending ? (
             <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
           ) : null}

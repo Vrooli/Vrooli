@@ -56,11 +56,14 @@ func TestLifecycleControlMountRejectsCallerPathShapes(t *testing.T) {
 	if err := os.WriteFile(regular, []byte("no"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := addLifecycleControlSocketBind(&cfg, regular); err == nil {
-		t.Fatal("accepted non-socket caller path")
+	if err := addLifecycleControlSocketBind(&cfg, regular); err == nil || lifecycleBindFailureCode(err) != "socket_type_invalid" {
+		t.Fatalf("non-socket failure = %v, code %q", err, lifecycleBindFailureCode(err))
 	}
-	if err := addLifecycleControlSocketBind(&cfg, "relative.sock"); err == nil {
-		t.Fatal("accepted relative socket path")
+	if err := addLifecycleControlSocketBind(&cfg, filepath.Join(t.TempDir(), "missing.sock")); err == nil || lifecycleBindFailureCode(err) != "socket_missing" {
+		t.Fatalf("missing socket failure = %v, code %q", err, lifecycleBindFailureCode(err))
+	}
+	if err := addLifecycleControlSocketBind(&cfg, "relative.sock"); err == nil || lifecycleBindFailureCode(err) != "socket_path_invalid" {
+		t.Fatalf("relative socket failure = %v, code %q", err, lifecycleBindFailureCode(err))
 	}
 	if len(cfg.ReadOnlyBinds) != 0 {
 		t.Fatalf("rejected path mutated binds: %#v", cfg.ReadOnlyBinds)
@@ -87,8 +90,8 @@ func TestLifecycleControlMountRejectsProfileAndMaskCollisions(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			cfg := driverexec.DefaultBwrapConfig()
 			configure(&cfg)
-			if err := addLifecycleControlSocketBind(&cfg, path); err == nil {
-				t.Fatal("accepted destination collision")
+			if err := addLifecycleControlSocketBind(&cfg, path); err == nil || lifecycleBindFailureCode(err) != "socket_mount_target_overlap" {
+				t.Fatalf("collision failure = %v, code %q", err, lifecycleBindFailureCode(err))
 			}
 			if _, ok := cfg.ReadOnlyBinds[path]; ok {
 				t.Fatal("collision failure mutated bind map")

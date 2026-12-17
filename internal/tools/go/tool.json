@@ -124,6 +124,20 @@
         "runtime_env": {
           "GOROOT": "go"
         }
+      },
+      {
+        "when": {
+          "os": "windows",
+          "arch": "arm64"
+        },
+        "url": "https://go.dev/dl/go1.26.0.windows-arm64.zip",
+        "sha256": "73bdbb9f64aa152758024485c5243a1098182bb741fcc603b6fb664ee5e0fe35",
+        "archive": "zip",
+        "layout": "dir",
+        "bin_path": "go/bin/go.exe",
+        "runtime_env": {
+          "GOROOT": "go"
+        }
       }
     ]
   },

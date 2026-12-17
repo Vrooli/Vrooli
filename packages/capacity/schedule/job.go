@@ -207,8 +207,8 @@ type Job struct {
 	FinishedAt     *time.Time `json:"finishedAt,omitempty"`
 	LeaseOwner     string     `json:"leaseOwner,omitempty"`
 	LeaseExpiresAt *time.Time `json:"leaseExpiresAt,omitempty"`
-	// leases counts every lease ever taken. It fences a lease to one taking,
-	// which Attempts cannot: a refused attempt is given back.
+	// leases fences admission and execution. Leasing, rescheduling and
+	// replacing a job advance it even when no attempt is charged.
 	leases int
 }
 

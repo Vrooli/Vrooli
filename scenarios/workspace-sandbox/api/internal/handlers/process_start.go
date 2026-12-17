@@ -133,7 +133,12 @@ func (h *Handlers) StartProcess(w http.ResponseWriter, r *http.Request) {
 	}
 	if h.LifecycleControlSocket != "" {
 		if err := addLifecycleControlSocketBind(&cfg, h.LifecycleControlSocket); err != nil {
-			h.JSONError(w, "private lifecycle control socket is unavailable", http.StatusServiceUnavailable)
+			writeJSONStatus(w, http.StatusServiceUnavailable, map[string]any{
+				"error":   "private lifecycle control socket is unavailable",
+				"reason":  "private_lifecycle_control_unavailable",
+				"diagnostic_code": lifecycleBindFailureCode(err),
+				"success": false,
+			})
 			return
 		}
 	}

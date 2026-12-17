@@ -150,3 +150,33 @@ func isLoopbackRequest(req *http.Request) bool {
 }
 
 var _ Provider = PersonalLocalProvider{}
+
+// WithDesktopSessionFromEnvironment keeps desktop sessions separate from shared bearer verification. The local
+// provider only accepts loopback requests with the configured session proof.
+func WithDesktopSessionFromEnvironment(getenv func(string) string) (Config, error) {
+	if getenv == nil {
+		return Config{}, nil
+	}
+	cfg, err := FromEnvironment(getenv)
+	mode := strings.ToLower(strings.TrimSpace(getenv("VROOLI_AUTH_MODE")))
+	if err == nil && !cfg.Enabled() && (mode == "" || mode == "personal_local") {
+		if path := strings.TrimSpace(getenv("VROOLI_AUTH_LOCAL_TOKEN_FILE")); path != "" {
+			cfg.Providers = []Provider{NewPersonalLocalProviderWithTokenFile(path)}
+		}
+	}
+	return cfg, err
+}
+
+// VerifiedDesktopSession returns only the local proof presented by this request.
+// Callers may relay it to another trusted loopback service. Never substitute a
+// server credential or forward a consumer bearer token.
+func (c Config) VerifiedDesktopSession(r *http.Request) string {
+	if len(c.Providers) != 1 || c.Providers[0] == nil || c.Providers[0].Source() != identity.SourcePersonalLocal || r == nil || r.Header.Get("X-Agent-Identity-Token") != "" {
+		return ""
+	}
+	p, err := c.Authenticate(r.Context(), r)
+	if err != nil || !p.Verified || !p.IsHuman() || p.Source != identity.SourcePersonalLocal {
+		return ""
+	}
+	return extractLocalSessionToken(r)
+}

@@ -463,7 +463,7 @@ export async function getDiff(id: string, mode: ViewMode = "diff"): Promise<Diff
 }
 
 // Fetch the raw bytes of a single archived file blob, addressed by path
-// inside the archive's index. Used by DiffViewer for on-demand expansion
+// inside the archive's index. Used by SandboxChanges for on-demand expansion
 // of large diffs whose per-file content was not embedded in the listing
 // response.
 export async function getArchivedFileContent(

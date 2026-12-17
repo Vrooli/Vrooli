@@ -41,6 +41,18 @@ func Serve(ctx context.Context, provider, caller string, handler http.Handler) (
 	if err != nil {
 		return nil, err
 	}
+	return serveSocket(ctx, path, caller, handler)
+}
+
+func servePair(ctx context.Context, provider, caller string, handler http.Handler) (func(), error) {
+	path, err := pairPath(provider, caller)
+	if err != nil {
+		return nil, err
+	}
+	return serveSocket(ctx, path, caller, handler)
+}
+
+func serveSocket(ctx context.Context, path, caller string, handler http.Handler) (func(), error) {
 	if err := removeStaleSocket(path); err != nil {
 		return nil, err
 	}
@@ -96,6 +108,18 @@ func dialProvider(ctx context.Context, provider string) (net.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
+	return dialSocket(ctx, path, provider)
+}
+
+func dialPair(ctx context.Context, provider, caller string) (net.Conn, error) {
+	path, err := pairPath(provider, caller)
+	if err != nil {
+		return nil, err
+	}
+	return dialSocket(ctx, path, provider)
+}
+
+func dialSocket(ctx context.Context, path, provider string) (net.Conn, error) {
 	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", path)
 	if err != nil {
 		return nil, err
@@ -109,11 +133,25 @@ func dialProvider(ctx context.Context, provider string) (net.Conn, error) {
 }
 
 func socketPath(provider string) (string, error) {
+	if provider == "" {
+		return "", errUnavailable
+	}
+	return runtimeSocketPath(scenarioInstance(provider))
+}
+
+func pairPath(provider, caller string) (string, error) {
+	if provider == "" || caller == "" || strings.ContainsAny(provider+caller, "\x00@") {
+		return "", errUnavailable
+	}
+	return runtimeSocketPath(scenarioInstance(provider) + "\x00" + caller)
+}
+
+func runtimeSocketPath(key string) (string, error) {
 	base := os.Getenv("XDG_RUNTIME_DIR")
 	if base == "" {
 		base = filepath.Join("/run/user", strconv.Itoa(os.Geteuid()))
 	}
-	if !filepath.IsAbs(base) || provider == "" {
+	if !filepath.IsAbs(base) {
 		return "", errUnavailable
 	}
 	for _, dir := range []string{base, filepath.Join(base, "vrooli-workspace")} {
@@ -131,7 +169,7 @@ func socketPath(provider string) (string, error) {
 			return "", errUnavailable
 		}
 	}
-	sum := sha256.Sum256([]byte(scenarioInstance(provider)))
+	sum := sha256.Sum256([]byte(key))
 	return filepath.Join(base, "vrooli-workspace", hex.EncodeToString(sum[:12])+".sock"), nil
 }
 

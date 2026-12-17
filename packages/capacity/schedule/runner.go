@@ -385,10 +385,11 @@ func (s *Scheduler) dispatch(ctx context.Context, batch []Job, seconds map[strin
 		if ctx.Err() != nil {
 			return "", true, ctx.Err()
 		}
-		if err := s.store.Hold(ctx, request.JobIDs, holdError, "the start question failed: "+startErr.Error()); err != nil {
+		if n, err := s.store.hold(ctx, request.JobIDs, batch, holdError, "the start question failed: "+startErr.Error()); err != nil {
 			return "", true, err
+		} else {
+			result.Held += n
 		}
-		result.Held += len(batch)
 		return "start: " + startErr.Error(), false, nil
 	}
 	if !start.Run {
@@ -396,10 +397,11 @@ func (s *Scheduler) dispatch(ctx context.Context, batch []Job, seconds map[strin
 		if reason == "" {
 			reason = start.Hold
 		}
-		if err := s.store.Hold(ctx, request.JobIDs, start.Hold, reason); err != nil {
+		if n, err := s.store.hold(ctx, request.JobIDs, batch, start.Hold, reason); err != nil {
 			return "", true, err
+		} else {
+			result.Held += n
 		}
-		result.Held += len(batch)
 		if start.Hold == holdDowntime {
 			return "hold: " + holdDowntime + ": " + reason, true, nil
 		}
@@ -410,13 +412,13 @@ func (s *Scheduler) dispatch(ctx context.Context, batch []Job, seconds map[strin
 		lease = releasedLease{}
 	}
 
-	leased, err := s.store.Lease(ctx, LeaseOptions{
+	leased, err := s.store.lease(ctx, LeaseOptions{
 		JobIDs:     request.JobIDs,
 		Owner:      s.leaseOwner,
 		TTL:        s.leaseTTL,
 		ModelDwell: s.policy.ModelDwell,
 		Seconds:    seconds,
-	})
+	}, batch)
 	if err != nil {
 		if errors.Is(err, ErrNotLeasable) || errors.Is(err, ErrJobNotFound) {
 			// Another runner leased the batch between selection and this call.

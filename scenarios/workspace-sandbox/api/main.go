@@ -24,6 +24,7 @@ import (
 	"github.com/vrooli/api-core/preflight"
 	apicoreserver "github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
+	repocontract "github.com/vrooli/repo-contract-go"
 
 	"workspace-sandbox/internal/audit"
 	"workspace-sandbox/internal/blobstore"
@@ -382,7 +383,7 @@ func NewServer() (*Server, error) {
 	}
 
 	srv.setupRoutes()
-	controlDir, err := os.MkdirTemp("/tmp", "wsb-")
+	controlDir, err := lifecycleControlDirectory()
 	if err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("create private lifecycle control directory: %w", err)
@@ -412,6 +413,37 @@ func NewServer() (*Server, error) {
 	return srv, nil
 }
 
+// lifecycleControlDirectory keeps the private host control socket under the
+// managed runtime state tree. /tmp may be cleaned while this long-lived API
+// process is still serving requests, leaving every later sandbox launch
+// unable to bind the required socket.
+func lifecycleControlDirectory() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("resolve runtime home: %w", err)
+	}
+	stateDir, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyState)
+	if err != nil {
+		return "", fmt.Errorf("resolve managed runtime state: %w", err)
+	}
+	base := filepath.Join(stateDir, "workspace-sandbox")
+	if err := os.MkdirAll(base, 0700); err != nil {
+		return "", fmt.Errorf("create managed lifecycle-control directory: %w", err)
+	}
+	if err := os.Chmod(base, 0700); err != nil {
+		return "", fmt.Errorf("secure managed lifecycle-control directory: %w", err)
+	}
+	dir, err := os.MkdirTemp(base, "control-")
+	if err != nil {
+		return "", err
+	}
+	if err := os.Chmod(dir, 0700); err != nil {
+		_ = os.RemoveAll(dir)
+		return "", err
+	}
+	return dir, nil
+}
+
 func (s *Server) setupRoutes() {
 	// Apply cross-cutting middleware. Round 4 Phase 3 extracted these
 	// into internal/server so the live-HTTP test harness exercises the
@@ -429,6 +461,12 @@ func (s *Server) setupRoutes() {
 	healthHandler := health.New().
 		Version("1.0.0").
 		Check(health.DB(s.db), health.Critical).
+		Check(health.Func("lifecycle_control_socket", func(context.Context) error {
+			if s.lifecycleControl == nil {
+				return errors.New("private lifecycle control socket is not configured")
+			}
+			return checkLifecycleControlSocket(s.lifecycleControl.Path())
+		}), health.Critical).
 		Handler()
 	s.router.HandleFunc("/health", healthHandler).Methods("GET")
 	s.router.HandleFunc("/api/v1/health", healthHandler).Methods("GET")

@@ -210,6 +210,28 @@ The following issues were addressed in the 2025-12-16 Idempotency & Temporal Flo
 
 ## Resolved Incidents
 
+### R-002: Private lifecycle socket survives temporary-directory cleanup
+**Symptom**: Workspace Sandbox continued serving while its listener remained
+bound to a pathname under `/tmp` that had been removed. Agent starts then
+failed with `private_lifecycle_control_unavailable` even though the process
+still held the socket inode.
+**Root cause**: The long-lived API used a temporary directory for its private
+host lifecycle socket. System cleanup removed the path without stopping the
+listener. The socket directory now lives under managed runtime state and is
+created with mode `0700`; `api/lifecycle_control_directory_test.go` verifies
+its location and permissions.
+**Detection**: `/health` now treats the lifecycle socket path, socket type,
+socket permissions, and private parent directory as a critical dependency.
+Focused `TestCheckLifecycleControlSocket` covers absent and non-socket paths,
+valid private sockets, unsafe socket permissions, and an unsafe parent. The
+fix is now deployed and verified after safe process turnover. Restart operation
+`startop-c527f20438eaefac6fa1ef2a1cd52e1c` succeeded with build identity
+`sha256:b9cae9756d146299d003e904fd16b316d5abd2744bfc2d0381640b099029108d`.
+The live `/health` response reports the critical `lifecycle_control_socket`
+dependency connected, and `ss` confirms the bound socket exists at
+`~/.vrooli/state/workspace-sandbox/control-1762436695/control.sock` (PID
+187790), outside `/tmp`.
+
 ### R-001: SSE exit-event race (2026-04-28)
 **Symptom**: Fast-failing processes (e.g. bwrap chdir failures, exit in ~10ms) closed the SSE log stream before `spawnExitReaper` called `RecordExit`. `StreamProcessLogs`'s best-effort `GetExitInfo` lookup returned nil, so no `event: exit` frame was ever sent. Agent-manager's SandboxLauncher treated the missing frame as a clean success.
 **Fix**: `process.Tracker.WaitForExit` blocks on a per-process `exitCh` channel that `RecordExit` closes; `StreamProcessLogs` awaits it with a 5s bounded timeout before emitting `event: exit` (or `event: error` if the timeout fires). See `scenarios/workspace-sandbox/docs/SEAMS.md` (Process Tracker seam).

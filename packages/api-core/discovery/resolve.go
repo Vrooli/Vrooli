@@ -60,8 +60,13 @@ type ResolverConfig struct {
 	// the default; set it negative to retry stopped targets on every lookup.
 	NegativeCacheTTL time.Duration
 
-	// Now supplies time for deterministic cache tests. Nil uses time.Now.
+	// Now controls the private cache for an injected runner or binary.
+	// Shared lookups use cliutil's clock (SetPortCacheNowForTest in tests).
 	Now func() time.Time
+
+	// NoCLI disables only the final host CLI fallback. Peer records and the
+	// runtime registry remain available for packaged applications.
+	NoCLI bool
 }
 
 // DemandOptions opts one URL resolution into a bounded demand lease. The
@@ -98,7 +103,7 @@ type Resolver struct {
 	cacheTTL      time.Duration
 	negativeTTL   time.Duration
 	sharedLookup  bool
-	customClock   bool
+	noCLI         bool
 	now           func() time.Time
 	cacheMu       sync.Mutex
 	cache         map[string]*cachedPort
@@ -285,8 +290,8 @@ func NewResolver(cfg ResolverConfig) *Resolver {
 		// Only an unconfigured resolver may use the shared seam; an injected
 		// runner or binary path is an explicit request for this resolver's own
 		// execution path.
-		sharedLookup: cfg.CommandRunner == nil && cfg.VrooliPath == "",
-		customClock:  cfg.Now != nil,
+		sharedLookup: cfg.CommandRunner == nil && cfg.VrooliPath == "" || cfg.NoCLI,
+		noCLI:        cfg.NoCLI,
 		now:          now,
 		cache:        make(map[string]*cachedPort),
 	}
@@ -351,7 +356,7 @@ func (r *Resolver) ResolveScenarioPort(ctx context.Context, scenarioSlug, portKe
 	if portKey == "" {
 		portKey = defaultPortKey
 	}
-	if r.sharedLookup && !r.customClock {
+	if r.sharedLookup {
 		ctx = beginResolverCacheSample(ctx)
 		port, derr := r.lookupPortWithFallback(ctx, scenarioSlug, portKey)
 		if ctxErr := ctx.Err(); ctxErr != nil {
@@ -501,9 +506,7 @@ func (r *Resolver) invalidateScenarioCache(ctx context.Context, scenarioSlug, po
 				return &Error{Kind: ErrTimeout, Scenario: cacheTarget, PortKey: portKey, Err: err}
 			}
 		}
-		if !r.customClock {
-			return nil
-		}
+		return nil
 	}
 	entry := r.entryFor(resolverCacheKey(scenarioSlug, portKey))
 	select {
@@ -549,6 +552,18 @@ func (r *Resolver) runLookup(ctx context.Context, target, portKey string) (portT
 			}
 		}
 		outcome := cliutil.LookupScenarioPort(ctx, target, portKey, policy)
+		if r.noCLI {
+			outcome = cliutil.LookupScenarioPortWithoutCLI(ctx, target, portKey, policy)
+			if !outcome.Resolved() {
+				err := outcome.Err
+				if err == nil {
+					err = errors.New("scenario URL lookup has no local CLI fallback")
+				} else {
+					err = fmt.Errorf("scenario URL lookup has no local CLI fallback: %w", err)
+				}
+				return outcome.Port, outcome.Output, err
+			}
+		}
 		return outcome.Port, outcome.Output, outcome.Err
 	}
 	raw, runErr := r.runner(ctx, r.vrooliPath, "scenario", "port", target, portKey)
@@ -811,12 +826,8 @@ func (r *Resolver) ResolveScenarioURLDefaultWithOptions(ctx context.Context, sce
 	return r.ResolveScenarioURLWithOptions(ctx, scenarioSlug, defaultPortKey, options...)
 }
 
-// sharedResolver backs the package-level convenience wrappers. It must be a
-// process-wide singleton: the Resolver's cache is a field, so constructing a
-// Resolver per call — as these wrappers previously did — guaranteed a cache miss
-// and forked `vrooli scenario port` on every single call. With 130+ callsites,
-// several of them on request paths, that turned inbound HTTP volume directly
-// into process-creation volume.
+// sharedResolver backs the package-level convenience wrappers. cliutil owns
+// the port cache across all default resolvers and direct CLI consumers.
 var (
 	sharedResolverOnce sync.Once
 	sharedResolver     *Resolver
@@ -856,9 +867,7 @@ func ResolveScenarioURLDefault(ctx context.Context, scenarioSlug string) (string
 // disables its final host CLI fallback. Packaged applications can still use
 // lifecycle and runtime registry records without requiring a local Vrooli CLI.
 func ResolveScenarioURLDefaultNoCLI(ctx context.Context, scenarioSlug string) (string, error) {
-	resolver := NewResolver(ResolverConfig{CommandRunner: func(context.Context, string, ...string) ([]byte, error) {
-		return nil, errors.New("scenario URL lookup has no local CLI fallback")
-	}})
+	resolver := NewResolver(ResolverConfig{NoCLI: true})
 	return resolver.ResolveScenarioURLDefault(ctx, scenarioSlug)
 }
 

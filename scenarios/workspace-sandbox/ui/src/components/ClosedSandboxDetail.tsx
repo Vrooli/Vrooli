@@ -2,7 +2,7 @@
  * ClosedSandboxDetail — read-only detail view for History selections.
  *
  * Renders the archive metadata, snapshot timestamp, and the same
- * `DiffViewer` used by the Active tab — but fed from the durable
+ * `SandboxChanges` used by the Active tab — but fed from the durable
  * archive (`/sandboxes/{id}/diff` resolves to the archive when the
  * sandbox status is terminal). No action buttons appear here; History
  * sandboxes are state-machine-terminal and cannot be restarted,
@@ -30,10 +30,10 @@ import {
 import type { DiffArchive, DiffResult } from "../lib/api";
 import { formatBytes, formatRelativeTime } from "../lib/api";
 import { sandboxDisplayName, formatOwner } from "../lib/utils";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { ScrollArea } from "./ui/scroll-area";
-import { Badge } from "./ui/badge";
-import { DiffViewer } from "./DiffViewer";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { SandboxChanges } from "./SandboxChanges";
 import { SELECTORS } from "../consts/selectors";
 
 interface ClosedSandboxDetailProps {
@@ -76,7 +76,7 @@ export function ClosedSandboxDetail({
             <Archive className="h-4 w-4 text-slate-500" />
             Archive
           </CardTitle>
-          <Badge variant={archive.sandboxStatus}>
+          <Badge tone={archive.sandboxStatus === "approved" ? "success" : archive.sandboxStatus === "rejected" ? "danger" : "neutral"}>
             <span className="flex items-center gap-1.5">
               {STATUS_ICON[archive.sandboxStatus]}
               {STATUS_LABEL[archive.sandboxStatus] ?? archive.sandboxStatus}
@@ -163,12 +163,11 @@ export function ClosedSandboxDetail({
 
       {/* Diff viewer (read-only) */}
       <div className="flex-1 min-h-0 mt-2">
-        <DiffViewer
+        <SandboxChanges
           diff={diff}
           isLoading={isDiffLoading}
           error={diffError}
           showFileActions={false}
-          showFileSelection={false}
           showHunkSelection={false}
         />
       </div>

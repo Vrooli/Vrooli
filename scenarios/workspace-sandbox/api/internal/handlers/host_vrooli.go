@@ -42,6 +42,7 @@ type hostVrooliCLIRefreshRequest struct {
 	Kind              string `json:"kind"`
 	Name              string `json:"name"`
 	RunningExecutable string `json:"running_executable"`
+	Receipt           bool   `json:"receipt,omitempty"`
 }
 
 type hostVrooliCLIRefreshResponse struct {
@@ -146,9 +147,13 @@ func (h *Handlers) HostVrooliCLIRefresh(w http.ResponseWriter, r *http.Request) 
 
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Minute)
 	defer cancel()
+	args := []string{"cli-refresh", req.Kind, req.Name, req.RunningExecutable}
+	if req.Receipt {
+		args = append(args, "receipt-v1")
+	}
 	result, err := process.Run(ctx, h.Starter, process.StartOpts{
 		Path:        "vrooli",
-		Args:        []string{"cli-refresh", req.Kind, req.Name, req.RunningExecutable},
+		Args:        args,
 		Dir:         hostLifecycleDir(),
 		Env:         hostLifecycleEnv(os.Environ()),
 		SysProcAttr: process.NewProcessGroupSysProcAttr(),

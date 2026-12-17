@@ -36,6 +36,7 @@ func runTransportTest(t *testing.T) {
 	t.Cleanup(func() { _ = os.RemoveAll(runtimeDir) })
 	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
 	t.Setenv("VROOLI_VARIANT", "")
+	t.Setenv("TEST_WORKSPACE_VARIANT", "live")
 	t.Setenv("PATH", runtimeDir+":"+os.Getenv("PATH"))
 	t.Setenv("VROOLI_BIN", filepath.Join(runtimeDir, "vrooli"))
 	api, err := net.Listen("tcp4", "127.0.0.1:0")
@@ -54,7 +55,7 @@ case "$1" in
     printf '{"success":true,"port":%s}\n' "$TEST_WORKSPACE_PORT"
     ;;
   runtime)
-    printf '{"instance_id":"inst-workspace-test","scenario":"provider","variant":"live","status":"running","process_ref_observation_complete":true,"process_refs":[{"pid":%s,"recorded_status":"running","process_state":"present"}]}\n' "$TEST_WORKSPACE_PID"
+    printf '{"instance_id":"inst-workspace-test","scenario":"provider","variant":"%s","status":"running","process_ref_observation_complete":true,"process_refs":[{"pid":%s,"recorded_status":"running","process_state":"present"}]}\n' "${TEST_WORKSPACE_VARIANT:-live}" "$TEST_WORKSPACE_PID"
     ;;
   *) exit 2 ;;
 esac
@@ -91,4 +92,49 @@ esac
 	stop = open("provider")
 	t.Cleanup(stop)
 	status(http.StatusOK)
+	testPairIsolation(t)
+}
+
+// Keep the original provider socket open while testing both caller sockets.
+func testPairIsolation(t *testing.T) {
+	ctx := context.Background()
+	for _, caller := range []string{"provider", "different-scenario"} {
+		stop, err := servePair(ctx, "provider", caller, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(stop)
+	}
+	for caller, want := range map[string]int{"provider": http.StatusNoContent, "different-scenario": http.StatusForbidden} {
+		client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return dialPair(ctx, "provider", caller)
+		}}}
+		res, err := client.Get(BaseURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		client.CloseIdleConnections()
+		if res.StatusCode != want {
+			t.Fatalf("caller %s got %d, want %d", caller, res.StatusCode, want)
+		}
+	}
+
+	stop, err := servePair(ctx, "different-provider", "provider", http.NotFoundHandler())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stop)
+	if conn, err := dialPair(ctx, "different-provider", "provider"); err == nil {
+		conn.Close()
+		t.Fatal("accepted provider with mismatched registration")
+	}
+
+	t.Setenv("TEST_WORKSPACE_VARIANT", "preview")
+	if conn, err := dialPair(ctx, "provider", "provider"); err == nil {
+		conn.Close()
+		t.Fatal("accepted provider registered in another variant")
+	}
 }

@@ -703,3 +703,45 @@ func TestStorePathIsAbsolute(t *testing.T) {
 		t.Fatalf("path = %q, want an absolute path", path)
 	}
 }
+
+func TestReschedulePreservesOneJobAndInvalidatesEarlierSelection(t *testing.T) {
+	store, clock := newTestStore(t)
+	ctx := context.Background()
+	deadline := testEpoch.Add(3 * time.Hour)
+	job, err := store.Submit(ctx, jobSpec("build", "embed", "owner", func(j *Job) { j.Deadline = &deadline }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	selected, err := store.Ready(ctx, nil, 10)
+	if err != nil || len(selected) != 1 {
+		t.Fatalf("ready %v %v", selected, err)
+	}
+	if _, err := store.Reschedule(ctx, job.ID, deadline); !errors.Is(err, ErrInvalidJob) {
+		t.Fatal(err)
+	}
+	later := testEpoch.Add(time.Hour)
+	got, err := store.Reschedule(ctx, job.ID, later)
+	if err != nil || !got.NotBefore.Equal(later) || got.ID != job.ID || got.Attempts != 0 || !got.CreatedAt.Equal(job.CreatedAt) {
+		t.Fatalf("reschedule %+v %v", got, err)
+	}
+	if _, err := store.Lease(ctx, LeaseOptions{JobIDs: []string{selected[0].ID}, Owner: "runner"}); !errors.Is(err, ErrNotLeasable) {
+		t.Fatal(err)
+	}
+	clock.Set(later)
+	if _, err := store.Lease(ctx, LeaseOptions{JobIDs: []string{job.ID}, Owner: "runner"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Reschedule(ctx, job.ID, later.Add(time.Hour)); !errors.Is(err, ErrNotLeasable) {
+		t.Fatal(err)
+	}
+	if _, err := store.Cancel(ctx, job.ID, "operator withdrew"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Reschedule(ctx, job.ID, later.Add(time.Hour)); !errors.Is(err, ErrNotLeasable) {
+		t.Fatal(err)
+	}
+	rows, err := store.List(ctx, ListFilter{})
+	if err != nil || len(rows) != 1 || rows[0].State != StateCanceled {
+		t.Fatalf("jobs %+v %v", rows, err)
+	}
+}

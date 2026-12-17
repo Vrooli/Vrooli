@@ -12,8 +12,8 @@ import {
   Settings,
   GitCommit,
 } from "lucide-react";
-import { Button } from "./ui/button";
-import { Badge } from "./ui/badge";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import type { HealthResponse, SandboxStats } from "../lib/api";
 import { formatBytes } from "../lib/api";
 import { SELECTORS } from "../consts/selectors";
@@ -59,22 +59,22 @@ export function StatusHeader({
           data-testid={SELECTORS.healthIndicator}
         >
           {isHealthy ? (
-            <Badge variant="success" className="flex items-center gap-1">
+            <Badge tone="success" className="flex items-center gap-1">
               <CheckCircle className="h-3 w-3" />
               Healthy
             </Badge>
           ) : health ? (
-            <Badge variant="error" className="flex items-center gap-1">
+            <Badge tone="danger" className="flex items-center gap-1">
               <AlertCircle className="h-3 w-3" />
               Unhealthy
             </Badge>
           ) : isLoading ? (
-            <Badge variant="default" className="flex items-center gap-1">
+            <Badge tone="neutral" className="flex items-center gap-1">
               <Loader2 className="h-3 w-3 animate-spin" />
               Checking...
             </Badge>
           ) : (
-            <Badge variant="warning" className="flex items-center gap-1">
+            <Badge tone="warning" className="flex items-center gap-1">
               <AlertCircle className="h-3 w-3" />
               Unknown
             </Badge>
@@ -83,7 +83,7 @@ export function StatusHeader({
           {/* Driver status */}
           {health && (
             <Badge
-              variant={driverAvailable ? "success" : "error"}
+              tone={driverAvailable ? "success" : "danger"}
               className="flex items-center gap-1 text-[10px]"
             >
               <Activity className="h-2.5 w-2.5" />
@@ -159,7 +159,7 @@ export function StatusHeader({
           size="icon"
           onClick={onCommitClick}
           title="Commit pending changes"
-        >
+         shape="square">
           <GitCommit className="h-4 w-4" />
         </Button>
 
@@ -168,7 +168,7 @@ export function StatusHeader({
           size="icon"
           onClick={onSettingsClick}
           title="Settings"
-        >
+         shape="square">
           <Settings className="h-4 w-4" />
         </Button>
 
@@ -179,7 +179,7 @@ export function StatusHeader({
           disabled={isLoading}
           data-testid={SELECTORS.refreshButton}
           title="Refresh"
-        >
+         shape="square">
           <RefreshCw
             className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`}
           />
@@ -187,9 +187,9 @@ export function StatusHeader({
 
         <Button
           onClick={onCreateClick}
-          size="sm"
+          size="xs"
           data-testid={SELECTORS.createButton}
-        >
+         variant="primary" shape="square">
           <Plus className="h-4 w-4 mr-1.5" />
           Create Sandbox
         </Button>

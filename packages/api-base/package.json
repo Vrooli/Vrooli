@@ -32,6 +32,10 @@
       "import": "./dist/server/index.js",
       "types": "./dist/server/index.d.ts"
     },
+    "./hosted-account": {
+      "import": "./dist/client/hosted-account.js",
+      "types": "./dist/client/hosted-account.d.ts"
+    },
     "./notifications": {
       "import": "./dist/client/notification-preferences.js",
       "types": "./dist/client/notification-preferences.d.ts"

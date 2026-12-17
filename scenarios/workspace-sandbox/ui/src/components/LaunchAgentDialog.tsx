@@ -18,14 +18,14 @@ import {
   Network,
 } from "lucide-react";
 import {
-  Dialog,
+  DialogRoot as Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogClose,
-} from "./ui/dialog";
-import { Input, Label } from "./ui/input";
+  DialogBody,
+} from "@vrooli/react-component-library/Dialog/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import type { Sandbox, IsolationProfile } from "../lib/api";
 import { networkAccessLabel } from "../lib/networkAccess";
 import { useProfiles, useExecutionConfig } from "../lib/hooks";
@@ -569,14 +569,12 @@ ${JSON.stringify(wsBody, null, 2)}`;
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
+    <Dialog open={open} onOpenChange={handleClose} closeLabel="Close dialog" fullScreenMobile>
       <DialogContent
-        className="max-w-6xl max-h-[90vh] overflow-y-auto"
+        className="!w-[min(100%,72rem)] max-w-6xl max-h-[90vh] overflow-y-auto"
         data-testid={SELECTORS.launchDialog}
       >
-        <DialogClose onClose={handleClose} />
-
-        <DialogHeader>
+        <DialogHeader onClose={handleClose}>
           <DialogTitle className="flex items-center gap-2">
             <Terminal className="h-5 w-5 text-slate-400" />
             Launch Agent in Sandbox
@@ -585,11 +583,12 @@ ${JSON.stringify(wsBody, null, 2)}`;
             Configure how to run commands in this isolated workspace
           </DialogDescription>
         </DialogHeader>
+        <DialogBody>
 
         <form ref={formRef} onSubmit={handleSubmit} className="mt-4 space-y-5">
           {/* Execution Mode Selection */}
           <div className="space-y-2">
-            <Label>Execution Mode</Label>
+            <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Execution Mode</label>
             <div className="grid grid-cols-3 gap-2">
               {EXECUTION_MODES.map((m) => (
                 <ModeCard
@@ -604,7 +603,7 @@ ${JSON.stringify(wsBody, null, 2)}`;
 
           {/* Isolation Profile Selection */}
           <div className="space-y-2">
-            <Label>Isolation Profile</Label>
+            <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Isolation Profile</label>
             {profilesQuery.isLoading ? (
               <div className="flex items-center gap-2 text-sm text-slate-500 py-2">
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -630,13 +629,13 @@ ${JSON.stringify(wsBody, null, 2)}`;
 
           {/* Command Input */}
           <div className="space-y-2">
-            <Label htmlFor="command">
+            <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="command">
               Command{" "}
               {mode !== "interactive" && <span className="text-red-400">*</span>}
               {mode === "interactive" && (
                 <span className="text-slate-500 font-normal">(optional)</span>
               )}
-            </Label>
+            </label>
             <Input
               id="command"
               placeholder={
@@ -659,7 +658,7 @@ ${JSON.stringify(wsBody, null, 2)}`;
           {/* Process Name (for background) */}
           {mode === "run" && (
             <div className="space-y-2">
-              <Label htmlFor="name">Process Name (optional)</Label>
+              <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="name">Process Name (optional)</label>
               <Input
                 id="name"
                 placeholder="my-agent"
@@ -773,9 +772,9 @@ ${JSON.stringify(wsBody, null, 2)}`;
 
                 {/* Working directory */}
                 <div className="space-y-1">
-                  <Label htmlFor="workdir" className="text-xs">
+                  <label htmlFor="workdir" className="text-xs">
                     Working Directory
-                  </Label>
+                  </label>
                   <Input
                     id="workdir"
                     value={workingDir}
@@ -867,6 +866,7 @@ ${JSON.stringify(wsBody, null, 2)}`;
             { id: "close", label: isInteractiveMode ? "Close" : "Cancel", onSelect: handleClose, disabled: isLaunching },
           ]} />
         </form>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

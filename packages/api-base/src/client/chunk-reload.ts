@@ -44,38 +44,26 @@ export function isStaleChunkError(error: unknown): boolean {
   )
 }
 
-function readReloadMarker(win: Window): number {
-  try {
-    return Number(win.sessionStorage.getItem(RELOAD_MARKER_KEY) ?? 0)
-  } catch {
-    // Storage can be unavailable (sandboxed iframe, privacy mode). Treat as
-    // "never reloaded" — worst case is one extra reload attempt.
-    return 0
-  }
-}
-
-function writeReloadMarker(win: Window, now: number): void {
-  try {
-    win.sessionStorage.setItem(RELOAD_MARKER_KEY, String(now))
-  } catch {
-    // Ignore: without storage we cannot rate-limit, but we also do not loop
-    // because the caller only invokes this on an actual chunk failure.
-  }
-}
-
 /**
  * Reload the page to pick up the new deploy — at most once per cooldown
  * window, so a genuinely broken bundle cannot cause a reload loop.
  *
- * @returns true when a reload was triggered; false when the cooldown
- * suppressed it (the caller should fall back to its normal error UI).
+ * @returns true when a reload was triggered; false when storage or the
+ * cooldown prevented it (the caller should fall back to its normal error UI).
  */
 export function reloadForStaleChunk(win: Window = window): boolean {
   const now = Date.now()
-  if (now - readReloadMarker(win) < RELOAD_COOLDOWN_MS) {
+  try {
+    const storage = win.sessionStorage
+    const previous = Number(storage.getItem(RELOAD_MARKER_KEY) ?? 0)
+    if (now - previous < RELOAD_COOLDOWN_MS) return false
+    storage.setItem(RELOAD_MARKER_KEY, String(now))
+    // A persistent missing chunk would reload on every mount if this
+    // document cannot leave a cooldown marker for the next document.
+    if (storage.getItem(RELOAD_MARKER_KEY) !== String(now)) return false
+  } catch {
     return false
   }
-  writeReloadMarker(win, now)
   win.location.reload()
   return true
 }

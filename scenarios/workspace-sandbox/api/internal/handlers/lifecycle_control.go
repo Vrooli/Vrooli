@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -15,40 +16,74 @@ import (
 
 const lifecycleControlSocketEnv = "VROOLI_HOST_LIFECYCLE_SOCKET"
 
+type lifecycleControlBindError struct {
+	code  string
+	cause error
+}
+
+func (e *lifecycleControlBindError) Error() string {
+	return "private lifecycle control socket bind failed: " + e.code
+}
+
+func (e *lifecycleControlBindError) Unwrap() error { return e.cause }
+
+func lifecycleBindFailure(code string, cause error) error {
+	return &lifecycleControlBindError{code: code, cause: cause}
+}
+
+func lifecycleBindFailureCode(err error) string {
+	var bindErr *lifecycleControlBindError
+	if errors.As(err, &bindErr) && bindErr.code != "" {
+		return bindErr.code
+	}
+	return "socket_bind_failed"
+}
+
 // addLifecycleControlSocketBind adds only the server-owned socket at a fixed
 // destination. The source is validated here so callers cannot turn this into
 // a general host-path bind mechanism.
 func addLifecycleControlSocketBind(cfg *driverexec.BwrapConfig, path string) error {
 	if cfg == nil || !filepath.IsAbs(path) {
-		return os.ErrInvalid
+		return lifecycleBindFailure("socket_path_invalid", os.ErrInvalid)
 	}
 	info, err := os.Lstat(path)
 	if err != nil {
-		return err
+		code := "socket_stat_failed"
+		if errors.Is(err, os.ErrNotExist) {
+			code = "socket_missing"
+		}
+		return lifecycleBindFailure(code, err)
 	}
 	if info.Mode()&os.ModeSocket == 0 || info.Mode()&os.ModeSymlink != 0 {
-		return os.ErrInvalid
+		return lifecycleBindFailure("socket_type_invalid", os.ErrInvalid)
 	}
 	parent, err := os.Lstat(filepath.Dir(path))
 	if err != nil {
-		return err
+		code := "socket_parent_stat_failed"
+		if errors.Is(err, os.ErrNotExist) {
+			code = "socket_parent_missing"
+		}
+		return lifecycleBindFailure(code, err)
 	}
-	if !parent.IsDir() || parent.Mode().Perm()&0077 != 0 {
-		return os.ErrPermission
+	if !parent.IsDir() {
+		return lifecycleBindFailure("socket_parent_not_directory", os.ErrInvalid)
+	}
+	if parent.Mode().Perm()&0077 != 0 {
+		return lifecycleBindFailure("socket_parent_not_private", os.ErrPermission)
 	}
 	for _, target := range cfg.ReadOnlyBinds {
 		if bindTargetsOverlap(target, lifecycleControlSocketDestination) {
-			return os.ErrInvalid
+			return lifecycleBindFailure("socket_mount_target_overlap", os.ErrInvalid)
 		}
 	}
 	for _, target := range cfg.ReadWriteBinds {
 		if bindTargetsOverlap(target, lifecycleControlSocketDestination) {
-			return os.ErrInvalid
+			return lifecycleBindFailure("socket_mount_target_overlap", os.ErrInvalid)
 		}
 	}
 	for _, masked := range cfg.MaskPaths {
 		if bindTargetsOverlap(masked, lifecycleControlSocketDestination) {
-			return os.ErrInvalid
+			return lifecycleBindFailure("socket_mount_target_overlap", os.ErrInvalid)
 		}
 	}
 	cfg.ReadOnlyBinds[path] = lifecycleControlSocketDestination

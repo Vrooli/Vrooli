@@ -33,6 +33,17 @@ func TestRequestProviderVerifiesBearerAndCookieRequestsConcurrently(t *testing.T
 	cache := NewCache(signer.Issuer, 0, time.Hour, func(*http.Request) ([]byte, error) { return jwks, nil })
 	provider := NewRequestProvider(cache)
 
+	delegated, _, err := signer.Sign(Claims{Subject: "subject", UserID: "account", SessionID: "session", Credit: &CreditAssertion{OperationID: "operation"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Authorization", "Bearer "+delegated)
+	_, err = provider.VerifyRequest(context.Background(), req)
+	if failure, ok := identity.FailureFromError(err); !ok || failure.Class != identity.FailureInvalid {
+		t.Fatalf("credit assertion failure=%v, want FailureInvalid", err)
+	}
+
 	var wg sync.WaitGroup
 	for i := 0; i < 12; i++ {
 		wg.Add(1)

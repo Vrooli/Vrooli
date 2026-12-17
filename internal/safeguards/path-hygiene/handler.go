@@ -28,11 +28,14 @@ var startupFiles = []string{".profile", ".bashrc", ".zshrc"}
 
 // Test seams. Production wiring is the real host.
 var (
-	homeDirFn   = hostreqkit.InvokingUserHomeDir
-	pathEnvFn   = func() string { return os.Getenv("PATH") }
-	readFileFn  = func(path string) ([]byte, error) { return os.ReadFile(path) }
-	statFn      = func(path string) (os.FileInfo, error) { return os.Stat(path) }
-	writeFileFn = writeFileAtomic
+	homeDirFn           = hostreqkit.InvokingUserHomeDir
+	pathEnvFn           = func() string { return os.Getenv("PATH") }
+	readFileFn          = func(path string) ([]byte, error) { return os.ReadFile(path) }
+	statFn              = func(path string) (os.FileInfo, error) { return os.Stat(path) }
+	writeFileFn         = writeFileAtomic
+	windowsReadPathFn   = readWindowsUserPath
+	windowsWritePathFn  = writeWindowsUserPath
+	setProcessPathEnvFn = os.Setenv
 )
 
 type handler struct {
@@ -67,15 +70,13 @@ func (h handler) Inspect(host hostreqkit.Host, requirement hostreqspec.ResolvedR
 		return status
 	}
 
-	// Windows sets user PATH through the registry (setx / Environment key),
-	// not shell startup files, so this safeguard has nothing to manage
-	// there. Report Unsupported so it disappears cleanly rather than
-	// failing.
+	if hostreqspec.PlatformFromGOOS(host.OS) == hostreqspec.PlatformWindows {
+		return h.inspectWindows(status)
+	}
 	if host.OS != string(hostreqspec.PlatformLinux) && host.OS != string(hostreqspec.PlatformDarwin) {
 		status.SupportClass = hostreqkit.SupportUnsupported
 		status.ExecutionState = hostreqkit.ExecutionUnsupported
-		status.Notes = append(status.Notes,
-			"PATH hygiene is POSIX-only; Windows user PATH lives in the registry and needs a separate design")
+		status.Notes = append(status.Notes, "PATH hygiene is not implemented for host OS "+host.OS)
 		return status
 	}
 
@@ -108,6 +109,64 @@ func (h handler) Inspect(host hostreqkit.Host, requirement hostreqspec.ResolvedR
 	// Observations the safeguard reports but never auto-fixes.
 	status.Notes = append(status.Notes, h.observePath(home)...)
 	return status
+}
+
+// inspectWindows manages the persisted HKCU\Environment\Path value through
+// the registry instead of shell startup files. The live process PATH is
+// normalized during Apply so setup and child processes see the same ordering.
+func (h handler) inspectWindows(status hostreqkit.ItemStatus) hostreqkit.ItemStatus {
+	home, err := homeDirFn()
+	if err != nil {
+		status.SupportClass = hostreqkit.SupportNotApplicable
+		status.ExecutionState = hostreqkit.ExecutionNotApplicable
+		status.Notes = append(status.Notes, "cannot resolve the invoking user's home directory: "+err.Error())
+		return status
+	}
+	userPath, err := windowsReadPathFn()
+	if err != nil {
+		status.ExecutionState = hostreqkit.ExecutionFailed
+		status.Notes = append(status.Notes, "read Windows user PATH: "+err.Error())
+		return status
+	}
+	canonical := windowsCanonicalBin(home)
+	rewritten, findings := RewriteWindowsPath(userPath, home)
+	status.Applied = !findings.Changed
+	if status.Applied {
+		status.ExecutionState = hostreqkit.ExecutionAlreadyPresent
+		status.Notes = append(status.Notes, "managed user PATH block current (first entry "+canonical+")")
+	} else {
+		status.Notes = append(status.Notes, describeWindowsPending(canonical, findings))
+		_ = rewritten
+	}
+	status.Notes = append(status.Notes, h.observeWindowsPath(userPath, home, canonical)...)
+	return status
+}
+
+func (h handler) observeWindowsPath(pathEnv, home, canonical string) []string {
+	if strings.TrimSpace(pathEnv) == "" {
+		return nil
+	}
+	notes := make([]string, 0, pathNoteCapacity)
+	total, unique := windowsPathCounts(pathEnv, home)
+	if total > unique {
+		worst := make([]string, 0, worstPathLimit)
+		for i, entry := range windowsDuplicateEntries(pathEnv, home) {
+			if i == worstPathLimit {
+				break
+			}
+			worst = append(worst, fmt.Sprintf("%s x%d", entry.Dir, entry.Count))
+		}
+		notes = append(notes, fmt.Sprintf(
+			"user PATH has %d entries, %d unique (%s) — duplicates make every lookup miss scan farther; not auto-removed because they are not all Vrooli's",
+			total, unique, strings.Join(worst, ", ")))
+	}
+	if shadows := windowsShadowingBinaries(pathEnv, canonical, "vrooli", home); len(shadows) > 0 {
+		slices.Sort(shadows)
+		notes = append(notes, fmt.Sprintf(
+			"another vrooli binary precedes %s on user PATH: %s — a bare `vrooli` may run a stale build; remove it or let the managed entry take the front",
+			canonical, strings.Join(shadows, ", ")))
+	}
+	return notes
 }
 
 // plan computes the rewrite for every managed startup file.
@@ -227,6 +286,9 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 		status.ExecutionState = hostreqkit.ExecutionAlreadyPresent
 		return status, nil
 	}
+	if hostreqspec.PlatformFromGOOS(host.OS) == hostreqspec.PlatformWindows {
+		return h.applyWindows(status, opts)
+	}
 
 	home, err := homeDirFn()
 	if err != nil {
@@ -266,6 +328,55 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 	status.ExecutionState = hostreqkit.ExecutionApplied
 	status.Notes = append(status.Notes,
 		"open a new shell (or `exec $SHELL -l`) for the corrected PATH to take effect")
+	return status, nil
+}
+
+func (h handler) applyWindows(status hostreqkit.ItemStatus, opts hostreqkit.EnsureOptions) (hostreqkit.ItemStatus, error) {
+	home, err := homeDirFn()
+	if err != nil {
+		status.ExecutionState = hostreqkit.ExecutionFailed
+		status.Notes = append(status.Notes, "cannot resolve the invoking user's home directory: "+err.Error())
+		return status, nil
+	}
+	userPath, err := windowsReadPathFn()
+	if err != nil {
+		status.ExecutionState = hostreqkit.ExecutionFailed
+		status.Notes = append(status.Notes, "read Windows user PATH: "+err.Error())
+		return status, nil
+	}
+	rewritten, findings := RewriteWindowsPath(userPath, home)
+	canonical := windowsCanonicalBin(home)
+	if !findings.Changed {
+		status.Applied = true
+		status.ExecutionState = hostreqkit.ExecutionAlreadyPresent
+		return status, nil
+	}
+	if opts.DryRun {
+		status.ExecutionState = hostreqkit.ExecutionWouldApply
+		status.Notes = append(status.Notes, "dry-run: would update Windows user PATH to "+rewritten)
+		return status, nil
+	}
+	if err := windowsWritePathFn(rewritten); err != nil {
+		status.ExecutionState = hostreqkit.ExecutionFailed
+		status.Notes = append(status.Notes, "write Windows user PATH: "+err.Error())
+		return status, nil
+	}
+	// Update this process too so setup and its children resolve the CLI from
+	// the canonical first entry without waiting for a new terminal.
+	processPath := pathEnvFn()
+	if processPath != "" {
+		if normalized, _ := RewriteWindowsPath(processPath, home); normalized != processPath {
+			if err := setProcessPathEnvFn("PATH", normalized); err != nil {
+				status.Notes = append(status.Notes, "could not update this process PATH: "+err.Error())
+			}
+		}
+	} else if err := setProcessPathEnvFn("PATH", rewritten); err != nil {
+		status.Notes = append(status.Notes, "could not update this process PATH: "+err.Error())
+	}
+	status.Applied = true
+	status.ExecutionState = hostreqkit.ExecutionApplied
+	status.Notes = append(status.Notes, describeWindowsPending(canonical, findings))
+	status.Notes = append(status.Notes, "Windows user PATH updated; open a new terminal to inherit the corrected environment")
 	return status, nil
 }
 
