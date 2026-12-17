@@ -20,12 +20,12 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	return cliapp.LoadFromManifestPrimitives(manifest, "meter", map[string]cliapp.PrimitiveHandler{
 		"MeterService.Usage":        cliapp.ProtoList(h.usageCall, h.usageReport),
 		"MeterService.Reservations": cliapp.ProtoList(h.reservationsCall, h.reservationsReport),
-		"MeterService.Ceiling":      cliapp.ProtoMutation(h.ceilingCall, h.ceilingReport),
+		"MeterService.Ceiling":      cliapp.ProtoOperational(h.ceilingCall, h.ceilingReport),
 	})
 }
 
 func (h *handlers) usageCall(ctx cliapp.OperationContext) (*meterv1.UsageResponse, error) {
-	response, err := h.client.Usage(context.Background(), connect.NewRequest(&meterv1.UsageRequest{InstanceId: ctx.Flag("instance-id"), Tenant: ctx.Flag("tenant")}))
+	response, err := h.client.Usage(context.Background(), connect.NewRequest(&meterv1.UsageRequest{InstanceId: ctx.Flag("instance-id")}))
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +35,7 @@ func (h *handlers) usageCall(ctx cliapp.OperationContext) (*meterv1.UsageRespons
 func (h *handlers) usageReport(_ cliapp.OperationContext, response *meterv1.UsageResponse) cliapp.ListReport {
 	results := make([]string, 0, len(response.GetUsage()))
 	for _, item := range response.GetUsage() {
-		results = append(results, fmt.Sprintf("%s %s %d", item.GetInstanceId(), item.GetTenant(), item.GetQuantity()))
+		results = append(results, fmt.Sprintf("%s · rental owner %s · %d compute minutes", item.GetInstanceId(), item.GetTenant(), item.GetQuantity()))
 	}
 	return cliapp.ListReport{Summary: []string{fmt.Sprintf("%d usage record(s).", len(results))}, ResultsHeading: "Usage", Results: results}
 }
@@ -56,14 +56,21 @@ func (h *handlers) reservationsReport(_ cliapp.OperationContext, response *meter
 	return cliapp.ListReport{Summary: []string{fmt.Sprintf("%d reservation(s).", len(results))}, ResultsHeading: "Reservations", Results: results}
 }
 
-func (h *handlers) ceilingCall(ctx cliapp.OperationContext) (*meterv1.CeilingResponse, error) {
-	response, err := h.client.Ceiling(context.Background(), connect.NewRequest(&meterv1.CeilingRequest{Tenant: ctx.Flag("tenant")}))
+func (h *handlers) ceilingCall(_ cliapp.OperationContext) (*meterv1.CeilingResponse, error) {
+	response, err := h.client.Ceiling(context.Background(), connect.NewRequest(&meterv1.CeilingRequest{}))
 	if err != nil {
 		return nil, err
 	}
 	return response.Msg, nil
 }
 
-func (h *handlers) ceilingReport(_ cliapp.OperationContext, response *meterv1.CeilingResponse) cliapp.MutationReport {
-	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Tenant ceiling usage: %d; limit: %d.", response.GetUsed(), response.GetLimit())}}
+func (h *handlers) ceilingReport(_ cliapp.OperationContext, response *meterv1.CeilingResponse) cliapp.OperationalReport {
+	return ceilingStatus(response.GetUsed(), response.GetLimit())
+}
+
+func ceilingStatus(used, limit int64) cliapp.OperationalReport {
+	if limit <= 0 {
+		return cliapp.OperationalReport{Status: []string{fmt.Sprintf("%d compute minutes held or pending. No tenant ceiling configured.", used)}}
+	}
+	return cliapp.OperationalReport{Status: []string{fmt.Sprintf("%d of %d compute minutes held or pending. %d remaining under the tenant ceiling.", used, limit, max(limit-used, 0))}}
 }

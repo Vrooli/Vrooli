@@ -136,19 +136,19 @@ message GpuCapacity {
   string name = 2;
 
   // Total VRAM in bytes.
-  int64 total_bytes = 3;
+  optional int64 total_bytes = 3;
 
   // Observed VRAM in use in bytes (live, from the inventory).
-  int64 used_bytes = 4;
+  optional int64 used_bytes = 4;
 
-  // Free VRAM in bytes (total - used).
-  int64 free_bytes = 5;
+  // Broker headroom after accounting for unobserved reservations.
+  optional int64 free_bytes = 5;
 
   // Sum of active claim amounts attributed to this GPU in bytes.
-  int64 claimed_bytes = 6;
+  optional int64 claimed_bytes = 6;
 
   // GPU memory utilization percent (observed).
-  double memory_utilization_percent = 7;
+  optional double memory_utilization_percent = 7;
 }
 
 // CapacityFinding is one reconciliation classification (mirrors engine.Finding).
@@ -218,6 +218,9 @@ message PoolNow {
 
   // Capacity admission would grant from (total - used, never negative).
   int64 free = 4;
+
+  // Direct observation before grants. Absent when admission uses a fallback.
+  optional int64 measured = 5;
 }
 
 // UsageHour is one recorded clock hour of a pool. Units follow the pool.
@@ -239,6 +242,9 @@ message UsageHour {
 
   // Highest sum of live grants seen in the hour.
   int64 held_peak = 6;
+
+  // Recorded capacity for this bucket, in the same unit as used_peak.
+  int64 total = 7;
 }
 
 // WeekDay is one local weekday's row of the week-by-hour profile.
@@ -301,6 +307,10 @@ message PoolUsage {
 
   // Mean occupied capacity over the history, percent of the pool (0-100).
   int32 mean_used_pct = 11;
+
+  // Sampled UTC hours in the 24 slots ending at observation time, oldest first.
+  // Missing slots have no reading and must not be interpreted as zero use.
+  repeated UsageHour recent_hours = 12;
 }
 
 // AdmissionUsage is how one owner family's requests to one pool at one tier
@@ -498,6 +508,59 @@ message ReconcileCapacityResponse {
   string error = 3;
 }
 
+// CheckJobFitRequest describes a new batch job. GPU memory and device index
+// must be supplied together. All demands are incremental, never replacement.
+message CheckJobFitRequest {
+  int32 cpu_millis = 1;
+  int32 memory_mib = 2;
+  int32 gpu_memory_mib = 3;
+  optional int32 gpu_index = 4;
+  // Zero requests only a current check. Otherwise 1..1440 minutes.
+  int32 duration_minutes = 5;
+}
+
+// CheckRemoteJobFitRequest selects one registered Bridge target explicitly.
+// Only the nested demand travels to the target's local CheckJobFit method.
+message CheckRemoteJobFitRequest {
+  string node_id = 1;
+  CheckJobFitRequest demand = 2;
+  // Registry enrollment and owner revision from machine discovery.
+  string binding = 3;
+}
+
+// JobWindow is an hourly candidate over the next 24 complete hours.
+// Its estimate never authorizes admission.
+message JobWindow {
+  string start = 1;
+  string end = 2;
+  // One of room, tight or unknown. Gaps never count as available.
+  string outlook = 3;
+  repeated string limiting_pools = 4;
+  repeated string missing_pools = 5;
+}
+
+// JobPoolDecision is the broker decision for one exact demand.
+message JobPoolDecision {
+  string resource_kind = 1;
+  string verdict = 2;
+  string refusal = 3;
+  string reason = 4;
+  repeated string warnings = 5;
+}
+
+// CheckJobFitResponse is a point-in-time assessment. It grants no lease.
+message CheckJobFitResponse {
+  string observed_at = 1;
+  bool fits = 2;
+  repeated JobPoolDecision decisions = 3;
+  CheckJobFitRequest demand = 4;
+  // Ordered by start time. Fits above describes current admission only.
+  repeated JobWindow windows = 5;
+  string forecast_warning = 6;
+  // Set by the comparing host after revalidating the target.
+  string node_id = 7;
+}
+
 // GetCapacityUsageRequest selects the usage record to read.
 message GetCapacityUsageRequest {
   // Pool kind prefix: "" (all) | "vram" | "ram" | "cpu". Anything else is
@@ -506,6 +569,9 @@ message GetCapacityUsageRequest {
 
   // Days of history to read, 0-366; zero reads everything retained.
   int32 days = 2;
+
+  // Include recent_hours for the hourly history view.
+  bool include_recent = 3;
 }
 
 // GetCapacityUsageResponse is the host's account of how full it has been,
@@ -696,6 +762,9 @@ message GetCapacityConsumersRequest {
 
   // Keep the first this many units; 0 keeps all. Totals always cover all.
   int32 limit = 2;
+
+  // Include the other two rankings from this same observation. Requires a positive limit.
+  bool include_rankings = 3;
 }
 
 // GetCapacityConsumersResponse is every unit of the host with what it uses and
@@ -734,6 +803,14 @@ message GetCapacityConsumersResponse {
 
   // Error message (if failed).
   string error = 13;
+
+  // Additional orders, each bounded by the same limit as consumers.
+  repeated CapacityConsumerRanking rankings = 14;
+}
+
+message CapacityConsumerRanking {
+  string sort = 1;
+  repeated CapacityConsumer consumers = 2;
 }
 
 // CapacityService provides the capacity governance RPC surface.
@@ -751,6 +828,22 @@ service CapacityService {
   // ReconcileCapacity classifies observed GPU consumers against the ledger.
   rpc ReconcileCapacity(ReconcileCapacityRequest) returns (ReconcileCapacityResponse) {
     option (google.api.http) = {get: "/api/v1/capacity/reconcile"};
+  }
+
+  // CheckRemoteJobFit is a local comparison operation, never a relay destination.
+  rpc CheckRemoteJobFit(CheckRemoteJobFitRequest) returns (CheckJobFitResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/capacity/check-remote-job-fit"
+      body: "*"
+    };
+  }
+
+  // CheckJobFit evaluates a single host snapshot without a sweep, reclaim or claim.
+  rpc CheckJobFit(CheckJobFitRequest) returns (CheckJobFitResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/capacity/check-job-fit"
+      body: "*"
+    };
   }
 
   // GetCapacityUsage returns the usage record: each pool now, by hour of the

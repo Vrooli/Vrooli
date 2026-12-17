@@ -19,6 +19,7 @@ import (
 )
 
 type acquireCMFixture struct {
+	instanceconnect.UnimplementedInstanceServiceHandler
 	requestCalls    int
 	acquireCalls    int
 	acquireErr      error
@@ -114,15 +115,6 @@ func (f *acquireCMFixture) GetInstance(context.Context, *connect.Request[instanc
 	}
 	return connect.NewResponse(&instancev1.GetInstanceResponse{Instance: f.instance}), nil
 }
-func (*acquireCMFixture) ListInstances(context.Context, *connect.Request[instancev1.ListInstancesRequest]) (*connect.Response[instancev1.ListInstancesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, nil)
-}
-func (*acquireCMFixture) ExtendInstance(context.Context, *connect.Request[instancev1.ExtendInstanceRequest]) (*connect.Response[instancev1.ExtendInstanceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, nil)
-}
-func (*acquireCMFixture) DestroyInstance(context.Context, *connect.Request[instancev1.DestroyInstanceRequest]) (*connect.Response[instancev1.DestroyInstanceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, nil)
-}
 func (*acquireCMFixture) GetDestroyReceipt(context.Context, *connect.Request[instancev1.GetDestroyReceiptRequest]) (*connect.Response[instancev1.GetDestroyReceiptResponse], error) {
 	return nil, connect.NewError(connect.CodeNotFound, nil)
 }
@@ -162,7 +154,7 @@ func TestCloudComputeAcquirerReconcilesLostRequestFromPersistedReceipt(t *testin
 	fixture.requestReceipt = approvedAcquireReceipt("stable-key", "cm-fixture-1", now)
 	server := acquireCMServer(t, fixture)
 	defer server.Close()
-	acquirer := &cloudComputeAcquirer{resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client(), now: func() time.Time { return now }}
+	acquirer := &cloudComputeLifecycle{tokens: testComputeTokens(), resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client(), now: func() time.Time { return now }}
 	result, err := acquirer.AcquireCloudCompute(context.Background(), approvedAcquireRequest("stable-key"))
 	if err != nil {
 		t.Fatal(err)
@@ -182,7 +174,7 @@ func TestCloudComputeAcquirerReadsExistingReceiptBeforeAnyRequest(t *testing.T) 
 	fixture.receipt = fixture.acquireReceipt
 	server := acquireCMServer(t, fixture)
 	defer server.Close()
-	acquirer := &cloudComputeAcquirer{resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client(), now: func() time.Time { return now }}
+	acquirer := &cloudComputeLifecycle{tokens: testComputeTokens(), resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client(), now: func() time.Time { return now }}
 	result, err := acquirer.AcquireCloudCompute(context.Background(), approvedAcquireRequest("stable-key"))
 	if err != nil {
 		t.Fatal(err)
@@ -200,7 +192,7 @@ func TestCloudComputeAcquirerRefusesPersistedOverCapReceiptBeforeRequest(t *test
 	fixture.receipt = fixture.acquireReceipt
 	server := acquireCMServer(t, fixture)
 	defer server.Close()
-	acquirer := &cloudComputeAcquirer{resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client(), now: func() time.Time { return now }}
+	acquirer := &cloudComputeLifecycle{tokens: testComputeTokens(), resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client(), now: func() time.Time { return now }}
 	if _, err := acquirer.AcquireCloudCompute(context.Background(), approvedAcquireRequest("stable-key")); err == nil || !strings.Contains(err.Error(), "A2") || fixture.acquireCalls != 0 {
 		t.Fatalf("err=%v calls=%d", err, fixture.acquireCalls)
 	}
@@ -215,7 +207,7 @@ func TestCloudComputeAcquirerTreatsStoredBlockedStateAsRefusalWithoutTarget(t *t
 	fixture.acquireReason = "quote exceeds the approved cap"
 	server := acquireCMServer(t, fixture)
 	defer server.Close()
-	acquirer := &cloudComputeAcquirer{resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client(), now: func() time.Time { return now }}
+	acquirer := &cloudComputeLifecycle{tokens: testComputeTokens(), resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client(), now: func() time.Time { return now }}
 	if _, err := acquirer.AcquireCloudCompute(context.Background(), approvedAcquireRequest("stable-key")); err == nil || errors.Is(err, releases.ErrCloudAcquireAmbiguous) || !strings.Contains(err.Error(), "blocked") || fixture.acquireCalls != 0 {
 		t.Fatalf("err=%v acquire calls=%d", err, fixture.acquireCalls)
 	}
@@ -226,7 +218,7 @@ func TestCloudComputeAcquirerKeepsMissingReceiptReadbackAmbiguous(t *testing.T) 
 	fixture.readErr = connect.NewError(connect.CodeUnavailable, nil)
 	server := acquireCMServer(t, fixture)
 	defer server.Close()
-	acquirer := &cloudComputeAcquirer{resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client()}
+	acquirer := &cloudComputeLifecycle{tokens: testComputeTokens(), resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client()}
 	_, err := acquirer.AcquireCloudCompute(context.Background(), approvedAcquireRequest("stable-key"))
 	if err == nil || !strings.Contains(err.Error(), "ambiguous") || fixture.acquireCalls != 0 {
 		t.Fatalf("err=%v calls=%d", err, fixture.acquireCalls)
@@ -238,7 +230,7 @@ func TestCloudComputeAcquirerDoesNotCallLostBeginWithoutReceiptAmbiguous(t *test
 	fixture.acquireErr = connect.NewError(connect.CodeUnavailable, nil)
 	server := acquireCMServer(t, fixture)
 	defer server.Close()
-	acquirer := &cloudComputeAcquirer{resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client()}
+	acquirer := &cloudComputeLifecycle{tokens: testComputeTokens(), resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client()}
 	_, err := acquirer.AcquireCloudCompute(context.Background(), approvedAcquireRequest("stable-key"))
 	if err == nil || !errors.Is(err, releases.ErrCloudAcquireAmbiguous) || fixture.acquireCalls != 1 {
 		t.Fatalf("err=%v calls=%d", err, fixture.acquireCalls)
@@ -264,7 +256,7 @@ func TestCloudComputeEnrollerUsesStableReceiptAndAcceptsOnlyExactReadyEvidence(t
 			fixture.instance.BridgeMachineId = tc.machine
 			server := acquireCMServer(t, fixture)
 			defer server.Close()
-			adapter := &cloudComputeAcquirer{resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client()}
+			adapter := &cloudComputeLifecycle{tokens: testComputeTokens(), resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client()}
 			result, err := adapter.EnrollCloudCompute(context.Background(), releases.CloudEnrollmentRequest{IdempotencyKey: "stable-enrollment", AcquisitionIdempotencyKey: "stable-acquire", InstanceID: "cm-fixture-1"})
 			if tc.wantError != nil {
 				if err == nil || !errors.Is(err, tc.wantError) || fixture.enrollCalls != 0 {
@@ -287,7 +279,7 @@ func TestCloudComputeEnrollerReconcilesLostEnrollReplyAndRejectsWrongTarget(t *t
 	fixture.instance.BridgeMachineId = "bridge-fixture-1"
 	server := acquireCMServer(t, fixture)
 	defer server.Close()
-	adapter := &cloudComputeAcquirer{resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client()}
+	adapter := &cloudComputeLifecycle{tokens: testComputeTokens(), resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client()}
 	result, err := adapter.EnrollCloudCompute(context.Background(), releases.CloudEnrollmentRequest{IdempotencyKey: "stable-enrollment", AcquisitionIdempotencyKey: "stable-acquire", InstanceID: "cm-fixture-1"})
 	if err != nil || result == nil || result.State != "ready" || fixture.enrollCalls != 1 || fixture.enrollmentReads != 2 {
 		t.Fatalf("result=%+v err=%v calls=%d reads=%d", result, err, fixture.enrollCalls, fixture.enrollmentReads)
@@ -317,6 +309,11 @@ func acquireCMServer(t *testing.T, fixture *acquireCMFixture) *httptest.Server {
 	t.Helper()
 	path, handler := instanceconnect.NewInstanceServiceHandler(fixture)
 	mux := http.NewServeMux()
-	mux.Handle(path, handler)
+	mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer fixture-access" {
+			t.Errorf("missing lifecycle token on %s", r.URL.Path)
+		}
+		handler.ServeHTTP(w, r)
+	})
 	return httptest.NewServer(mux)
 }

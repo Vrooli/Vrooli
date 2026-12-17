@@ -42,6 +42,12 @@ const (
 	// CapacityServiceReconcileCapacityProcedure is the fully-qualified name of the CapacityService's
 	// ReconcileCapacity RPC.
 	CapacityServiceReconcileCapacityProcedure = "/vrooli.system_monitor.v1.capacity.CapacityService/ReconcileCapacity"
+	// CapacityServiceCheckRemoteJobFitProcedure is the fully-qualified name of the CapacityService's
+	// CheckRemoteJobFit RPC.
+	CapacityServiceCheckRemoteJobFitProcedure = "/vrooli.system_monitor.v1.capacity.CapacityService/CheckRemoteJobFit"
+	// CapacityServiceCheckJobFitProcedure is the fully-qualified name of the CapacityService's
+	// CheckJobFit RPC.
+	CapacityServiceCheckJobFitProcedure = "/vrooli.system_monitor.v1.capacity.CapacityService/CheckJobFit"
 	// CapacityServiceGetCapacityUsageProcedure is the fully-qualified name of the CapacityService's
 	// GetCapacityUsage RPC.
 	CapacityServiceGetCapacityUsageProcedure = "/vrooli.system_monitor.v1.capacity.CapacityService/GetCapacityUsage"
@@ -71,6 +77,10 @@ type CapacityServiceClient interface {
 	ListCapacityClaims(context.Context, *connect.Request[capacity.ListCapacityClaimsRequest]) (*connect.Response[capacity.ListCapacityClaimsResponse], error)
 	// ReconcileCapacity classifies observed GPU consumers against the ledger.
 	ReconcileCapacity(context.Context, *connect.Request[capacity.ReconcileCapacityRequest]) (*connect.Response[capacity.ReconcileCapacityResponse], error)
+	// CheckRemoteJobFit is a local comparison operation, never a relay destination.
+	CheckRemoteJobFit(context.Context, *connect.Request[capacity.CheckRemoteJobFitRequest]) (*connect.Response[capacity.CheckJobFitResponse], error)
+	// CheckJobFit evaluates a single host snapshot without a sweep, reclaim or claim.
+	CheckJobFit(context.Context, *connect.Request[capacity.CheckJobFitRequest]) (*connect.Response[capacity.CheckJobFitResponse], error)
 	// GetCapacityUsage returns the usage record: each pool now, by hour of the
 	// week, the next 24 hours, and how admission requests were answered.
 	GetCapacityUsage(context.Context, *connect.Request[capacity.GetCapacityUsageRequest]) (*connect.Response[capacity.GetCapacityUsageResponse], error)
@@ -118,6 +128,18 @@ func NewCapacityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(capacityServiceMethods.ByName("ReconcileCapacity")),
 			connect.WithClientOptions(opts...),
 		),
+		checkRemoteJobFit: connect.NewClient[capacity.CheckRemoteJobFitRequest, capacity.CheckJobFitResponse](
+			httpClient,
+			baseURL+CapacityServiceCheckRemoteJobFitProcedure,
+			connect.WithSchema(capacityServiceMethods.ByName("CheckRemoteJobFit")),
+			connect.WithClientOptions(opts...),
+		),
+		checkJobFit: connect.NewClient[capacity.CheckJobFitRequest, capacity.CheckJobFitResponse](
+			httpClient,
+			baseURL+CapacityServiceCheckJobFitProcedure,
+			connect.WithSchema(capacityServiceMethods.ByName("CheckJobFit")),
+			connect.WithClientOptions(opts...),
+		),
 		getCapacityUsage: connect.NewClient[capacity.GetCapacityUsageRequest, capacity.GetCapacityUsageResponse](
 			httpClient,
 			baseURL+CapacityServiceGetCapacityUsageProcedure,
@@ -162,6 +184,8 @@ type capacityServiceClient struct {
 	getCapacityOverview   *connect.Client[capacity.GetCapacityOverviewRequest, capacity.GetCapacityOverviewResponse]
 	listCapacityClaims    *connect.Client[capacity.ListCapacityClaimsRequest, capacity.ListCapacityClaimsResponse]
 	reconcileCapacity     *connect.Client[capacity.ReconcileCapacityRequest, capacity.ReconcileCapacityResponse]
+	checkRemoteJobFit     *connect.Client[capacity.CheckRemoteJobFitRequest, capacity.CheckJobFitResponse]
+	checkJobFit           *connect.Client[capacity.CheckJobFitRequest, capacity.CheckJobFitResponse]
 	getCapacityUsage      *connect.Client[capacity.GetCapacityUsageRequest, capacity.GetCapacityUsageResponse]
 	getCapacityQueue      *connect.Client[capacity.GetCapacityQueueRequest, capacity.GetCapacityQueueResponse]
 	getCapacityFootprints *connect.Client[capacity.GetCapacityFootprintsRequest, capacity.GetCapacityFootprintsResponse]
@@ -183,6 +207,16 @@ func (c *capacityServiceClient) ListCapacityClaims(ctx context.Context, req *con
 // ReconcileCapacity calls vrooli.system_monitor.v1.capacity.CapacityService.ReconcileCapacity.
 func (c *capacityServiceClient) ReconcileCapacity(ctx context.Context, req *connect.Request[capacity.ReconcileCapacityRequest]) (*connect.Response[capacity.ReconcileCapacityResponse], error) {
 	return c.reconcileCapacity.CallUnary(ctx, req)
+}
+
+// CheckRemoteJobFit calls vrooli.system_monitor.v1.capacity.CapacityService.CheckRemoteJobFit.
+func (c *capacityServiceClient) CheckRemoteJobFit(ctx context.Context, req *connect.Request[capacity.CheckRemoteJobFitRequest]) (*connect.Response[capacity.CheckJobFitResponse], error) {
+	return c.checkRemoteJobFit.CallUnary(ctx, req)
+}
+
+// CheckJobFit calls vrooli.system_monitor.v1.capacity.CapacityService.CheckJobFit.
+func (c *capacityServiceClient) CheckJobFit(ctx context.Context, req *connect.Request[capacity.CheckJobFitRequest]) (*connect.Response[capacity.CheckJobFitResponse], error) {
+	return c.checkJobFit.CallUnary(ctx, req)
 }
 
 // GetCapacityUsage calls vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityUsage.
@@ -226,6 +260,10 @@ type CapacityServiceHandler interface {
 	ListCapacityClaims(context.Context, *connect.Request[capacity.ListCapacityClaimsRequest]) (*connect.Response[capacity.ListCapacityClaimsResponse], error)
 	// ReconcileCapacity classifies observed GPU consumers against the ledger.
 	ReconcileCapacity(context.Context, *connect.Request[capacity.ReconcileCapacityRequest]) (*connect.Response[capacity.ReconcileCapacityResponse], error)
+	// CheckRemoteJobFit is a local comparison operation, never a relay destination.
+	CheckRemoteJobFit(context.Context, *connect.Request[capacity.CheckRemoteJobFitRequest]) (*connect.Response[capacity.CheckJobFitResponse], error)
+	// CheckJobFit evaluates a single host snapshot without a sweep, reclaim or claim.
+	CheckJobFit(context.Context, *connect.Request[capacity.CheckJobFitRequest]) (*connect.Response[capacity.CheckJobFitResponse], error)
 	// GetCapacityUsage returns the usage record: each pool now, by hour of the
 	// week, the next 24 hours, and how admission requests were answered.
 	GetCapacityUsage(context.Context, *connect.Request[capacity.GetCapacityUsageRequest]) (*connect.Response[capacity.GetCapacityUsageResponse], error)
@@ -266,6 +304,18 @@ func NewCapacityServiceHandler(svc CapacityServiceHandler, opts ...connect.Handl
 		CapacityServiceReconcileCapacityProcedure,
 		svc.ReconcileCapacity,
 		connect.WithSchema(capacityServiceMethods.ByName("ReconcileCapacity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	capacityServiceCheckRemoteJobFitHandler := connect.NewUnaryHandler(
+		CapacityServiceCheckRemoteJobFitProcedure,
+		svc.CheckRemoteJobFit,
+		connect.WithSchema(capacityServiceMethods.ByName("CheckRemoteJobFit")),
+		connect.WithHandlerOptions(opts...),
+	)
+	capacityServiceCheckJobFitHandler := connect.NewUnaryHandler(
+		CapacityServiceCheckJobFitProcedure,
+		svc.CheckJobFit,
+		connect.WithSchema(capacityServiceMethods.ByName("CheckJobFit")),
 		connect.WithHandlerOptions(opts...),
 	)
 	capacityServiceGetCapacityUsageHandler := connect.NewUnaryHandler(
@@ -312,6 +362,10 @@ func NewCapacityServiceHandler(svc CapacityServiceHandler, opts ...connect.Handl
 			capacityServiceListCapacityClaimsHandler.ServeHTTP(w, r)
 		case CapacityServiceReconcileCapacityProcedure:
 			capacityServiceReconcileCapacityHandler.ServeHTTP(w, r)
+		case CapacityServiceCheckRemoteJobFitProcedure:
+			capacityServiceCheckRemoteJobFitHandler.ServeHTTP(w, r)
+		case CapacityServiceCheckJobFitProcedure:
+			capacityServiceCheckJobFitHandler.ServeHTTP(w, r)
 		case CapacityServiceGetCapacityUsageProcedure:
 			capacityServiceGetCapacityUsageHandler.ServeHTTP(w, r)
 		case CapacityServiceGetCapacityQueueProcedure:
@@ -343,6 +397,14 @@ func (UnimplementedCapacityServiceHandler) ListCapacityClaims(context.Context, *
 
 func (UnimplementedCapacityServiceHandler) ReconcileCapacity(context.Context, *connect.Request[capacity.ReconcileCapacityRequest]) (*connect.Response[capacity.ReconcileCapacityResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.system_monitor.v1.capacity.CapacityService.ReconcileCapacity is not implemented"))
+}
+
+func (UnimplementedCapacityServiceHandler) CheckRemoteJobFit(context.Context, *connect.Request[capacity.CheckRemoteJobFitRequest]) (*connect.Response[capacity.CheckJobFitResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.system_monitor.v1.capacity.CapacityService.CheckRemoteJobFit is not implemented"))
+}
+
+func (UnimplementedCapacityServiceHandler) CheckJobFit(context.Context, *connect.Request[capacity.CheckJobFitRequest]) (*connect.Response[capacity.CheckJobFitResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.system_monitor.v1.capacity.CapacityService.CheckJobFit is not implemented"))
 }
 
 func (UnimplementedCapacityServiceHandler) GetCapacityUsage(context.Context, *connect.Request[capacity.GetCapacityUsageRequest]) (*connect.Response[capacity.GetCapacityUsageResponse], error) {

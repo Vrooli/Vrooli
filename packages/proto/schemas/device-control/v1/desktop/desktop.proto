@@ -158,6 +158,8 @@ message SemanticElement {
  bool bounds_known = 14;
  bool state_known = 15;
  string fingerprint = 16;
+ // Unicode insertion offset at the end of a readable editable field. Absence means unknown.
+ optional uint32 end_offset = 17;
 }
 message SemanticObservation {
  string revision = 1;

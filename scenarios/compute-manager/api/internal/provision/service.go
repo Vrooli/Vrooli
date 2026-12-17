@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"sync"
 	"time"
 
 	"compute-manager/internal/clock"
@@ -18,104 +17,95 @@ import (
 )
 
 type Service struct {
-	Intents  intent.Service
-	Meter    meter.Service
-	Prices   PriceCatalog
-	MoneyCap MoneyCap
+	Billing interface {
+		Payer(owner string) (string, error)
+		VerifyPayer(context.Context, string) error
+	}
+	PurchaseCheck func(context.Context, string, string, string) (bool, error)
+	Intents       intent.Service
+	Meter         meter.Service
+	Prices        PriceCatalog
+	MoneyCap      MoneyCap
 	// Effects defaults to stub when absent. Every production source must have
 	// an explicit live setting before provision may cross its mutation boundary.
 	Effects   *effectgate.Gate
 	Provider  provider.Provider
 	Providers *provider.Registry
 	Window    time.Duration
-	DB        interface {
-		ExecContext(context.Context, string, ...any) (sql.Result, error)
-		QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-	}
-	Now func() time.Time
-	Mu  *sync.Mutex
-}
-
-// RenewReservations advances each held reservation before releasing its
-// predecessor. A transient release failure therefore leaves two holds rather
-// than leaving a running instance unreserved.
-func (s Service) RenewReservations(ctx context.Context) error {
-	if s.DB == nil || s.Window <= 0 {
-		return nil
-	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT i.id,i.tenant,i.reservation_id,r.quantity FROM instances i JOIN reservations r ON r.id=i.reservation_id WHERE i.state='running' AND r.state='held'`)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	type candidate struct {
-		instanceID, tenant, predecessor string
-		amount                          int64
-	}
-	var candidates []candidate
-	for rows.Next() {
-		var item candidate
-		if err := rows.Scan(&item.instanceID, &item.tenant, &item.predecessor, &item.amount); err != nil {
-			return err
-		}
-		candidates = append(candidates, item)
-	}
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	for _, item := range candidates {
-		amount := float64(item.amount)
-		if amount < 1 {
-			amount = 1
-		}
-		next, err := s.Meter.Reserve(ctx, item.tenant, amount, s.Window)
-		if err != nil {
-			return fmt.Errorf("renew reservation for %s: %w", item.instanceID, err)
-		}
-		now := clock.System{}.Now
-		if s.Now != nil {
-			now = s.Now
-		}
-		if _, err := s.DB.ExecContext(ctx, `INSERT INTO reservations (id,instance_id,supersedes,meter_key,state,held_at,quantity) VALUES (?,?,?,?,?,?,?)`, next.ID, item.instanceID, item.predecessor, "compute_minutes", "held", now().UTC().Format(time.RFC3339Nano), int64(amount)); err != nil {
-			_ = s.Meter.Release(ctx, next.ID)
-			return fmt.Errorf("record renewed reservation for %s: %w", item.instanceID, err)
-		}
-		if err := s.Meter.Release(ctx, item.predecessor); err != nil {
-			return fmt.Errorf("release predecessor reservation for %s: %w", item.instanceID, err)
-		}
-		if _, err := s.DB.ExecContext(ctx, `UPDATE reservations SET state='released',settled_at=? WHERE id=? AND state='held'`, now().UTC().Format(time.RFC3339Nano), item.predecessor); err != nil {
-			return fmt.Errorf("close predecessor reservation for %s: %w", item.instanceID, err)
-		}
-		if _, err := s.DB.ExecContext(ctx, `UPDATE instances SET reservation_id=? WHERE id=?`, next.ID, item.instanceID); err != nil {
-			return fmt.Errorf("link renewed reservation for %s: %w", item.instanceID, err)
-		}
-	}
-	return nil
+	DB        *sql.DB
+	Now       func() time.Time
 }
 
 func (s Service) ReleaseReservation(ctx context.Context, id string) error {
 	if id == "" {
 		return nil
 	}
-	return s.Meter.Release(ctx, id)
+	if err := s.Meter.Release(ctx, id); err != nil {
+		return err
+	}
+	return s.markSettled(ctx, id, "released", 0)
 }
 
 func (s Service) FinalizeReservation(ctx context.Context, id string, amount float64) error {
 	if id == "" {
 		return nil
 	}
-	return s.Meter.Finalize(ctx, id, amount)
+	// Preserve the subscription ledger's whole-minute settlement policy.
+	if _, err := meter.Minutes(amount); err != nil || amount < 1 {
+		return errors.New("invalid settlement duration")
+	}
+	minutes := int64(amount)
+	if err := s.Meter.Finalize(ctx, id, float64(minutes)); err != nil {
+		return err
+	}
+	return s.markSettled(ctx, id, "finalized", minutes)
+}
+
+func (s Service) markSettled(ctx context.Context, id, state string, minutes int64) error {
+	if s.DB == nil {
+		return nil
+	}
+	// A confirmed settlement and its owner-visible usage must survive a
+	// disconnect together. Retrying the same hold cannot append a second row.
+	persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	tx, err := s.DB.BeginTx(persist, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	stamp := s.now().UTC().Format(time.RFC3339Nano)
+	result, err := tx.ExecContext(persist, `UPDATE reservations SET state=?,settled_at=? WHERE id=? AND state='held'`, state, stamp, id)
+	if err != nil {
+		return err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if changed == 1 && state == "finalized" {
+		_, err = tx.ExecContext(persist, `INSERT INTO usage_records(id,instance_id,tenant,quantity,started_at,ended_at)
+ SELECT 'settlement:'||r.id,i.id,i.tenant,?,i.created_at,
+ CASE WHEN i.destroyed_at IN ('','1970-01-01T00:00:00Z') THEN ? ELSE i.destroyed_at END
+ FROM reservations r JOIN instances i ON i.id=r.instance_id AND i.reservation_id=r.id
+ JOIN instance_intents t ON t.id=r.intent_id AND t.requested_by=i.tenant AND t.provider=i.provider AND t.instance_id=i.provider_instance_id
+ WHERE r.id=? AND r.meter_key='compute_minutes' AND i.tenant<>'' AND t.state='fulfilled'`, minutes, stamp, id)
+		if err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s Service) Create(ctx context.Context, req intent.Request, amount float64) (intent.Record, provider.Instance, error) {
-	return s.create(ctx, req, amount, s.Provider)
+	return s.create(ctx, req, amount, s.Provider, nil)
 }
 
 func (s Service) CreateWithProvider(ctx context.Context, req intent.Request, amount float64, selected provider.Provider) (intent.Record, provider.Instance, error) {
-	return s.create(ctx, req, amount, selected)
+	return s.create(ctx, req, amount, selected, nil)
 }
 
-func (s Service) create(ctx context.Context, req intent.Request, amount float64, selected provider.Provider) (intent.Record, provider.Instance, error) {
+func (s Service) create(ctx context.Context, req intent.Request, amount float64, selected provider.Provider, review *Confirmation) (intent.Record, provider.Instance, error) {
 	if selected == nil {
 		return intent.Record{}, provider.Instance{}, fmt.Errorf("provider is unavailable")
 	}
@@ -126,21 +116,24 @@ func (s Service) create(ctx context.Context, req intent.Request, amount float64,
 	// CD3's admitted selection always includes one IPv4 address; carry that
 	// exact selection through both the quote and provider request.
 	req.Spec.IPv4 = true
-	if s.Mu != nil {
-		s.Mu.Lock()
-		defer s.Mu.Unlock()
+	quantity, err := meter.Minutes(amount)
+	if err != nil {
+		return intent.Record{}, provider.Instance{}, err
 	}
-	if req.IdempotencyKey == "" {
-		return intent.Record{}, provider.Instance{}, fmt.Errorf("idempotency key is required")
-	}
-	if existing, lookupErr := s.Intents.Store.GetByIDOrKey(ctx, req.IdempotencyKey); lookupErr == nil {
-		return existing, provider.Instance{}, fmt.Errorf("existing intent %q in state %q requires reconciliation; provider create was not repeated", req.IdempotencyKey, existing.State)
-	} else if !errors.Is(lookupErr, intent.ErrNotFound) {
-		return intent.Record{}, provider.Instance{}, fmt.Errorf("check idempotency key before spend admission: %w", lookupErr)
+	var quote StoredQuote
+	if review != nil {
+		verified, checkErr := s.Review(ctx, req, review.Seconds)
+		if checkErr != nil {
+			return intent.Record{}, provider.Instance{}, errors.Join(ErrReviewChanged, checkErr)
+		}
+		if verified.Digest == "" || verified.Digest != review.Digest {
+			return intent.Record{}, provider.Instance{}, ErrReviewChanged
+		}
+		quote = verified.Quote
 	}
 	record, err := s.Intents.CreateIntent(ctx, req)
 	if err != nil {
-		return intent.Record{}, provider.Instance{}, err
+		return record, provider.Instance{}, err
 	}
 	if record.State != intent.StateOpen {
 		return record, provider.Instance{}, nil
@@ -148,19 +141,26 @@ func (s Service) create(ctx context.Context, req intent.Request, amount float64,
 	if s.DB == nil {
 		return record, provider.Instance{}, fmt.Errorf("spend admission unavailable: durable quote store is not configured")
 	}
-	var quote StoredQuote
 	if selected.Name() == "local-qemu" {
 		err = validateLocalQEMUSelection(req.Spec.Region, req.Spec.Size, req.Spec.Profile)
 	}
-	if err == nil {
+	if err == nil && review == nil {
 		quote, err = priceSelection(ctx, s.Prices, selected.Name(), req.Spec.Region, req.Spec.Size, req.IdempotencyKey, req.Spec.IPv4, s.MoneyCap, s.now())
+	}
+	if err == nil && review == nil && s.Billing != nil && quote.State == "approved" {
+		var payer string
+		payer, err = s.Billing.Payer(req.RequestedBy)
+		quote.PayerBinding = payerBinding(req.RequestedBy, payer)
+		if err != nil || quote.PayerBinding == "" {
+			err = errors.New("subscription account binding required")
+		}
 	}
 	if err == nil && selected.Name() == akash.Name {
 		err = akash.ValidateIntentBinding(quote.PriceProvenanceJSON, record.Spec)
 	}
 	if err != nil {
 		unavailable := StoredQuote{IdempotencyKey: req.IdempotencyKey, Provider: selected.Name(), Region: req.Spec.Region, Size: req.Spec.Size, IPv4: true, Term: "monthly", State: "refused_billing_facts", Reason: err.Error(), SourceVersion: "unavailable", CreatedAt: s.now()}
-		if storeErr := persistQuoteUnavailable(ctx, s.DB, &unavailable, s.MoneyCap); storeErr != nil {
+		if _, storeErr := persistQuote(ctx, s.DB, &unavailable, s.MoneyCap); storeErr != nil {
 			err = errors.Join(err, storeErr)
 		}
 		record.ResolvedAt = s.now().UTC()
@@ -193,6 +193,8 @@ func (s Service) create(ctx context.Context, req intent.Request, amount float64,
 		}
 		return record, provider.Instance{}, refusalErr
 	}
+	// Use the intent ledger for both the temporary hold and its replacement.
+	s.Meter.DB = s.DB
 	ceilingHold, err := s.Meter.AcquireCeilingHold(ctx, req.RequestedBy, amount, s.Window)
 	if err != nil {
 		record.ResolvedAt = clock.System{}.Now().UTC()
@@ -201,8 +203,12 @@ func (s Service) create(ctx context.Context, req intent.Request, amount float64,
 		}
 		return record, provider.Instance{}, err
 	}
-	defer func() { _ = s.Meter.ReleaseCeilingHold(ctx, ceilingHold) }()
-	reservation, err := s.Meter.Reserve(ctx, req.RequestedBy, amount, s.Window)
+	defer func() {
+		if ceilingHold != "" {
+			_ = s.Meter.ReleaseCeilingHold(context.WithoutCancel(ctx), ceilingHold)
+		}
+	}()
+	reservation, err := s.Meter.Reserve(ctx, req.RequestedBy, float64(quantity), s.Window)
 	if err != nil {
 		record.ResolvedAt = clock.System{}.Now().UTC()
 		refusalErr := fmt.Errorf("capacity refused: %w", err)
@@ -212,39 +218,50 @@ func (s Service) create(ctx context.Context, req intent.Request, amount float64,
 		return record, provider.Instance{}, refusalErr
 	}
 	record.ReservationID = reservation.ID
-	if s.DB != nil {
-		now := time.Now
-		if s.Now != nil {
-			now = s.Now
-		}
-		if _, err := s.DB.ExecContext(ctx, `INSERT INTO reservations (id,intent_id,meter_key,state,held_at,quantity) VALUES (?,?,?,?,?,?)`, reservation.ID, record.ID, "compute_minutes", "held", now().UTC().Format(time.RFC3339Nano), int64(amount)); err != nil {
-			_ = s.Meter.Release(ctx, reservation.ID)
-			return record, provider.Instance{}, fmt.Errorf("record reservation: %w", err)
-		}
+	if err := s.Meter.RecordReservation(ctx, ceilingHold, record.ID, reservation.ID, quantity, s.now()); err != nil {
+		releaseErr := s.Meter.Release(context.WithoutCancel(ctx), reservation.ID)
+		return record, provider.Instance{}, errors.Join(fmt.Errorf("record reservation: %w", err), releaseErr)
 	}
+	ceilingHold = ""
 	if err := s.Intents.SaveOpen(ctx, record); err != nil {
-		_ = s.Meter.Release(ctx, reservation.ID)
-		if s.DB != nil {
-			_, _ = s.DB.ExecContext(ctx, `UPDATE reservations SET state='released',settled_at=? WHERE id=?`, clock.System{}.Now().UTC().Format(time.RFC3339Nano), reservation.ID)
-		}
+		err = errors.Join(err, s.ReleaseReservation(context.WithoutCancel(ctx), reservation.ID))
 		return record, provider.Instance{}, err
 	}
 	req.Spec.Tags = withIntentTag(req.Spec.Tags, record.ID)
-	created, err := selected.Create(ctx, req.Spec)
+	// Reserving subscription minutes may outlive the approved price. Check
+	// at dispatch, while it is still certain no provider order was sent.
+	var created provider.Instance
+	deadline := quote.ExpiresAt
+	if raw, ok := req.Spec.Tags["vrooli-expiry"]; ok {
+		// The handler binds this instant to both bootstrap and cleanup.
+		// A malformed deadline cannot authorize a paid create.
+		expiry, parseErr := time.Parse(time.RFC3339Nano, raw)
+		if parseErr != nil || expiry.Before(deadline) {
+			deadline = expiry
+		}
+	}
+	if DirectCloud(req.Provider) && !s.now().Before(deadline) {
+		err = ErrReviewChanged
+	} else {
+		created, err = selected.Create(ctx, req.Spec)
+	}
 	if err != nil {
 		if errors.Is(err, provider.ErrCreateResponseLost) {
 			return record, provider.Instance{}, err
 		}
-		_ = s.Meter.Release(ctx, reservation.ID)
-		if s.DB != nil {
-			_, _ = s.DB.ExecContext(ctx, `UPDATE reservations SET state='released',settled_at=? WHERE id=?`, clock.System{}.Now().UTC().Format(time.RFC3339Nano), reservation.ID)
-		}
-		record.ResolvedAt = time.Now().UTC()
-		if transitionErr := s.Intents.Transition(ctx, &record, intent.StateRefused); transitionErr != nil {
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		record.ResolvedAt = s.now()
+		if transitionErr := s.Intents.Transition(cleanup, &record, intent.StateRefused); transitionErr != nil {
 			err = errors.Join(err, fmt.Errorf("record refused intent: %w", transitionErr))
 		}
+		err = errors.Join(err, s.ReleaseReservation(cleanup, reservation.ID))
 		return record, provider.Instance{}, err
 	}
+	// The provider committed. A disconnected buyer must still be able to
+	// recover the original purchase and its reservation.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
 	record.InstanceID = created.ID
 	record.ResolvedAt = clock.System{}.Now().UTC()
 	if err := s.Intents.Transition(ctx, &record, intent.StateFulfilled); err != nil {

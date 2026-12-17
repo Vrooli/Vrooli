@@ -27,6 +27,10 @@ message Offer {
   string cpu = 3;
   string memory = 4;
   repeated string regions = 5;
+  // Advertised catalogue amounts. Zero means unspecified, never available capacity.
+  uint32 vcpu_count = 6;
+  // Provider's nominal GB label, not a measured count of usable bytes.
+  uint32 memory_gb = 7;
 }
 message Provider {
   string id = 1;

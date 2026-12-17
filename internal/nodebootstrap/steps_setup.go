@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	projectsetup "github.com/vrooli/vrooli/internal/setup"
 )
 
 func (e *Engine) setupFlags(ctx context.Context, bootstrapOnly bool) []string {
@@ -46,6 +48,53 @@ func (e *Engine) copyProtoSnapshot() {
 	}
 }
 
+// setupSourceIdentity names the exact source tree and revision that node-side
+// setup must converge for. Release-installed source trees live under
+// ~/.vrooli/src/<digest>/Vrooli; working-tree ships carry --source-digest;
+// pinned clones carry the resolved commit; a prebuilt bundle fingerprint and
+// explicit source path complete the fallback identities.
+func (e *Engine) setupSourceIdentity() (string, string) {
+	if digest := strings.TrimSpace(e.setupDigest); digest != "" {
+		return "digest:" + digest, "working-tree " + shortDisplay(digest)
+	}
+	if digest := releaseSourceDigest(e.home, e.opts.SourceDir); digest != "" {
+		return "release:" + digest, "release source " + shortDisplay(digest)
+	}
+	if revision := strings.TrimSpace(e.revisionSHA); revision != "" && revision != "working-tree" && !strings.HasSuffix(revision, "+dirty") {
+		return "revision:" + revision, revision
+	}
+	if fingerprint := strings.TrimSpace(e.prebuiltFingerprint); fingerprint != "" {
+		return "prebuilt:" + fingerprint, "prebuilt " + shortDisplay(fingerprint)
+	}
+	path := filepath.Clean(strings.TrimSpace(e.opts.CheckoutDir))
+	return "path:" + shortHash(path, 24), "source " + path
+}
+
+func releaseSourceDigest(home, sourceDir string) string {
+	sourceDir = strings.TrimSpace(sourceDir)
+	if home == "" || sourceDir == "" {
+		return ""
+	}
+	srcBase := filepath.Join(home, ".vrooli", "src")
+	rel, err := filepath.Rel(srcBase, filepath.Clean(sourceDir))
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return ""
+	}
+	parts := strings.Split(filepath.ToSlash(rel), "/")
+	if len(parts) == 2 && parts[1] == "Vrooli" && strings.TrimSpace(parts[0]) != "" {
+		return parts[0]
+	}
+	return ""
+}
+
+func shortDisplay(value string) string {
+	value = strings.TrimSpace(value)
+	if len(value) > 12 {
+		return value[:12]
+	}
+	return value
+}
+
 func (e *Engine) stepSetup(ctx context.Context) (stepResult, error) {
 	if e.opts.WorkDir == "" {
 		e.opts.WorkDir = e.opts.CheckoutDir
@@ -64,12 +113,19 @@ func (e *Engine) stepSetup(ctx context.Context) (stepResult, error) {
 		return stepResult{}, failf(1, "create bootstrap state directory: %v", err)
 	}
 	flags := e.setupFlags(ctx, e.goos == "darwin" && e.prebuilt)
-	profileToken := shortHash(e.revisionSHA+"|"+strings.Join(flags, " ")+"|"+e.setupDigest, 16)
-	sentinelName := "setup-" + e.revisionSHA + "-" + profileToken + ".done"
+	identity, label := e.setupSourceIdentity()
+	e.setupIdentity = identity
+	e.setupLabel = label
+	// Setup policy belongs to one exact source revision and profile. Release
+	// installs use distinct digest source roots, working-tree ships use their
+	// content digest, and pinned clones use the resolved commit, so an upgrade
+	// reruns setup while an identical re-run remains a no-op.
+	profileToken := shortHash(identity+"|"+strings.Join(flags, " ")+"|"+e.goos+"/"+e.goarch, 16)
+	sentinelName := "setup-" + shortHash(identity, 12) + "-" + profileToken + ".done"
 	e.setupSentinel = filepath.Join(bootstrapState, sentinelName)
 	if !e.opts.ForceSetup {
 		if _, err := os.Stat(e.setupSentinel); err == nil {
-			return skip(fmt.Sprintf("already set up at %s for this profile", e.revisionSHA)), nil
+			return skip(fmt.Sprintf("already set up at %s for this profile", label)), nil
 		}
 	}
 	resultFile := filepath.Join(bootstrapState, "setup-result.json")
@@ -114,7 +170,7 @@ func (e *Engine) stepSetup(ctx context.Context) (stepResult, error) {
 	if elevated {
 		mode = "elevated"
 	}
-	detail := fmt.Sprintf("setup complete at %s (%s)", e.revisionSHA, mode)
+	detail := fmt.Sprintf("setup complete at %s (%s)", label, mode)
 	if skipped != "" {
 		detail += " — " + skipped
 	}
@@ -207,11 +263,7 @@ func (e *Engine) stepToolchain(ctx context.Context) (stepResult, error) {
 		}
 	}
 	if len(absent) > 0 {
-		profile := strings.ToLower(strings.TrimSpace(e.opts.SetupProfile))
-		if profile == "presence" || profile == "bridge-node" || profile == "managed-connection" {
-			profile = "minimal"
-		}
-		if profile == "minimal" && !e.prebuilt {
+		if e.opts.SetupProfile == projectsetup.ProfileMinimal && !e.prebuilt {
 			return stepResult{}, failf(1, "build toolchain(s) missing after setup: %s — the low-resource setup profile does not install Go, and no complete prebuilt node bundle was transferred; use onboarding that ships prebuilt binaries (working-tree or signed release bundle) or select a development/production setup profile for a source build", strings.Join(absent, " "))
 		}
 		return stepResult{}, failf(1, "build toolchain(s) missing after setup: %s — the node's 'vrooli setup' toolchain requirements did not deliver them (checked PATH and known install dirs: $HOME/.vrooli/bin, $HOME/.local/bin, $HOME/go/bin, /usr/local/go/bin, /opt/homebrew/bin, /usr/local/bin). Run 'vrooli setup status' on this node to see why (e.g. a group skipped for privilege) then re-run; use --skip-setup only if you provision these another way.", strings.Join(absent, " "))
@@ -288,13 +340,17 @@ func (e *Engine) stepBuildNativeVrooli(ctx context.Context) (stepResult, error) 
 	if !isExecutable(e.runtimeCLI, e.goos) {
 		return stepResult{}, failf(1, "native macOS Vrooli build produced no executable at %s", e.runtimeCLI)
 	}
-	sourceKey := e.opts.SourceDigest
+	sourceKey := e.setupIdentity
+	if sourceKey == "" {
+		sourceKey = e.opts.SourceDigest
+	}
 	if sourceKey == "" {
 		sourceKey = e.revisionSHA
 	}
 	if err := writeFile(e.runtimeCLI+".fp", sourceKey+"\n", 0o600); err != nil {
 		return stepResult{}, failf(1, "record native CLI freshness: %v", err)
 	}
+	e.installPrebuiltSupportBinaries(installDir)
 	return ok("native CGO-enabled Vrooli CLI installed at " + e.runtimeCLI), nil
 }
 

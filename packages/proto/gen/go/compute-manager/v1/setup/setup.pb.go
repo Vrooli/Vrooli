@@ -183,12 +183,16 @@ func (x *Probe) GetReadOnly() bool {
 }
 
 type Offer struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Label         string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
-	Cpu           string                 `protobuf:"bytes,3,opt,name=cpu,proto3" json:"cpu,omitempty"`
-	Memory        string                 `protobuf:"bytes,4,opt,name=memory,proto3" json:"memory,omitempty"`
-	Regions       []string               `protobuf:"bytes,5,rep,name=regions,proto3" json:"regions,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Label   string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	Cpu     string                 `protobuf:"bytes,3,opt,name=cpu,proto3" json:"cpu,omitempty"`
+	Memory  string                 `protobuf:"bytes,4,opt,name=memory,proto3" json:"memory,omitempty"`
+	Regions []string               `protobuf:"bytes,5,rep,name=regions,proto3" json:"regions,omitempty"`
+	// Advertised catalogue amounts. Zero means unspecified, never available capacity.
+	VcpuCount uint32 `protobuf:"varint,6,opt,name=vcpu_count,json=vcpuCount,proto3" json:"vcpu_count,omitempty"`
+	// Provider's nominal GB label, not a measured count of usable bytes.
+	MemoryGb      uint32 `protobuf:"varint,7,opt,name=memory_gb,json=memoryGb,proto3" json:"memory_gb,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -256,6 +260,20 @@ func (x *Offer) GetRegions() []string {
 		return x.Regions
 	}
 	return nil
+}
+
+func (x *Offer) GetVcpuCount() uint32 {
+	if x != nil {
+		return x.VcpuCount
+	}
+	return 0
+}
+
+func (x *Offer) GetMemoryGb() uint32 {
+	if x != nil {
+		return x.MemoryGb
+	}
+	return 0
 }
 
 type Provider struct {
@@ -1117,13 +1135,16 @@ const file_compute_manager_v1_setup_setup_proto_rawDesc = "" +
 	"\n" +
 	"permission\x18\x04 \x01(\tR\n" +
 	"permission\x12\x1b\n" +
-	"\tread_only\x18\x05 \x01(\bR\breadOnly\"q\n" +
+	"\tread_only\x18\x05 \x01(\bR\breadOnly\"\xad\x01\n" +
 	"\x05Offer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x10\n" +
 	"\x03cpu\x18\x03 \x01(\tR\x03cpu\x12\x16\n" +
 	"\x06memory\x18\x04 \x01(\tR\x06memory\x12\x18\n" +
-	"\aregions\x18\x05 \x03(\tR\aregions\"\xfc\x04\n" +
+	"\aregions\x18\x05 \x03(\tR\aregions\x12\x1d\n" +
+	"\n" +
+	"vcpu_count\x18\x06 \x01(\rR\tvcpuCount\x12\x1b\n" +
+	"\tmemory_gb\x18\a \x01(\rR\bmemoryGb\"\xfc\x04\n" +
 	"\bProvider\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1f\n" +

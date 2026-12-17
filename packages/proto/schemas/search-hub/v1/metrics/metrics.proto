@@ -160,4 +160,27 @@ message InsightsResponse {
   // provider degradation so a reranker outage is not charged to every leaf.
   repeated ProviderDegradationReason substrate_degradation_reasons = 22;
   int64 substrate_degraded_legs = 23;
+  // Recorded observations only. Older servers omit this breakdown.
+  repeated RoutingBucket routing_buckets = 24;
+}
+
+// One routing mode and selected-provider count range in the requested window.
+// Stage p95s describe separate distributions and cannot be added together.
+// Zero stage durations include calls that did not use a stage.
+message RoutingBucket {
+  // A bounded routing label. Unclassified and legacy traffic uses "unknown".
+  string routing_mode = 1;
+  // Selected providers grouped as 0, 1, 2-6, 7-12, 13-24, 25+ or unknown.
+  string fanout_bucket = 2;
+  int64 queries = 3;
+  int64 degraded_queries = 4;
+  int64 zero_result_queries = 5;
+  // Below InsightsResponse.minimum_sample_count the percentile fields are omitted.
+  bool sample_sufficient = 6;
+  int64 latency_p50_ms = 7;
+  int64 latency_p95_ms = 8;
+  int64 classifier_p95_ms = 9;
+  int64 resolver_p95_ms = 10;
+  int64 fanout_p95_ms = 11;
+  int64 rerank_p95_ms = 12;
 }

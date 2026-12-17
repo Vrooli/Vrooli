@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Input } from "@vrooli/react-component-library/Input/1";
 
@@ -26,7 +26,7 @@ export function AdoptionDraftForm({ onSubmit, copy }: { onSubmit: (draft: Adopti
   const [taxBasis, setTaxBasis] = useState("");
   const [error, setError] = useState<AdoptionDraftError>();
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const result = buildAdoptionDraft({ displayName, host, user, monthlyCostMinor, currency, taxBasis });
     if (!result.ok) {

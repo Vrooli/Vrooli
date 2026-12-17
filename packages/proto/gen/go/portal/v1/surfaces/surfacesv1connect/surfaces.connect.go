@@ -107,6 +107,9 @@ const (
 	// DesktopSessionServiceStopProcedure is the fully-qualified name of the DesktopSessionService's
 	// Stop RPC.
 	DesktopSessionServiceStopProcedure = "/vrooli.portal.v1.surfaces.DesktopSessionService/Stop"
+	// OperatorSessionServiceEnableDeviceControlProcedure is the fully-qualified name of the
+	// OperatorSessionService's EnableDeviceControl RPC.
+	OperatorSessionServiceEnableDeviceControlProcedure = "/vrooli.portal.v1.surfaces.OperatorSessionService/EnableDeviceControl"
 	// OperatorSessionServiceLoginProcedure is the fully-qualified name of the OperatorSessionService's
 	// Login RPC.
 	OperatorSessionServiceLoginProcedure = "/vrooli.portal.v1.surfaces.OperatorSessionService/Login"
@@ -880,6 +883,8 @@ func (UnimplementedDesktopSessionServiceHandler) Stop(context.Context, *connect.
 // OperatorSessionServiceClient is a client for the vrooli.portal.v1.surfaces.OperatorSessionService
 // service.
 type OperatorSessionServiceClient interface {
+	// Explicit operator action. Only the authenticated account is eligible.
+	EnableDeviceControl(context.Context, *connect.Request[surfaces.EnableDeviceControlRequest]) (*connect.Response[accounts.ScopeResponse], error)
 	Login(context.Context, *connect.Request[accounts.LoginRequest]) (*connect.Response[accounts.LoginResponse], error)
 	Register(context.Context, *connect.Request[accounts.RegisterRequest]) (*connect.Response[accounts.RegisterResponse], error)
 	Refresh(context.Context, *connect.Request[accounts.RefreshRequest]) (*connect.Response[accounts.RefreshResponse], error)
@@ -898,6 +903,12 @@ func NewOperatorSessionServiceClient(httpClient connect.HTTPClient, baseURL stri
 	baseURL = strings.TrimRight(baseURL, "/")
 	operatorSessionServiceMethods := surfaces.File_portal_v1_surfaces_surfaces_proto.Services().ByName("OperatorSessionService").Methods()
 	return &operatorSessionServiceClient{
+		enableDeviceControl: connect.NewClient[surfaces.EnableDeviceControlRequest, accounts.ScopeResponse](
+			httpClient,
+			baseURL+OperatorSessionServiceEnableDeviceControlProcedure,
+			connect.WithSchema(operatorSessionServiceMethods.ByName("EnableDeviceControl")),
+			connect.WithClientOptions(opts...),
+		),
 		login: connect.NewClient[accounts.LoginRequest, accounts.LoginResponse](
 			httpClient,
 			baseURL+OperatorSessionServiceLoginProcedure,
@@ -927,10 +938,16 @@ func NewOperatorSessionServiceClient(httpClient connect.HTTPClient, baseURL stri
 
 // operatorSessionServiceClient implements OperatorSessionServiceClient.
 type operatorSessionServiceClient struct {
-	login    *connect.Client[accounts.LoginRequest, accounts.LoginResponse]
-	register *connect.Client[accounts.RegisterRequest, accounts.RegisterResponse]
-	refresh  *connect.Client[accounts.RefreshRequest, accounts.RefreshResponse]
-	logout   *connect.Client[accounts.LogoutRequest, accounts.LogoutResponse]
+	enableDeviceControl *connect.Client[surfaces.EnableDeviceControlRequest, accounts.ScopeResponse]
+	login               *connect.Client[accounts.LoginRequest, accounts.LoginResponse]
+	register            *connect.Client[accounts.RegisterRequest, accounts.RegisterResponse]
+	refresh             *connect.Client[accounts.RefreshRequest, accounts.RefreshResponse]
+	logout              *connect.Client[accounts.LogoutRequest, accounts.LogoutResponse]
+}
+
+// EnableDeviceControl calls vrooli.portal.v1.surfaces.OperatorSessionService.EnableDeviceControl.
+func (c *operatorSessionServiceClient) EnableDeviceControl(ctx context.Context, req *connect.Request[surfaces.EnableDeviceControlRequest]) (*connect.Response[accounts.ScopeResponse], error) {
+	return c.enableDeviceControl.CallUnary(ctx, req)
 }
 
 // Login calls vrooli.portal.v1.surfaces.OperatorSessionService.Login.
@@ -956,6 +973,8 @@ func (c *operatorSessionServiceClient) Logout(ctx context.Context, req *connect.
 // OperatorSessionServiceHandler is an implementation of the
 // vrooli.portal.v1.surfaces.OperatorSessionService service.
 type OperatorSessionServiceHandler interface {
+	// Explicit operator action. Only the authenticated account is eligible.
+	EnableDeviceControl(context.Context, *connect.Request[surfaces.EnableDeviceControlRequest]) (*connect.Response[accounts.ScopeResponse], error)
 	Login(context.Context, *connect.Request[accounts.LoginRequest]) (*connect.Response[accounts.LoginResponse], error)
 	Register(context.Context, *connect.Request[accounts.RegisterRequest]) (*connect.Response[accounts.RegisterResponse], error)
 	Refresh(context.Context, *connect.Request[accounts.RefreshRequest]) (*connect.Response[accounts.RefreshResponse], error)
@@ -969,6 +988,12 @@ type OperatorSessionServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewOperatorSessionServiceHandler(svc OperatorSessionServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	operatorSessionServiceMethods := surfaces.File_portal_v1_surfaces_surfaces_proto.Services().ByName("OperatorSessionService").Methods()
+	operatorSessionServiceEnableDeviceControlHandler := connect.NewUnaryHandler(
+		OperatorSessionServiceEnableDeviceControlProcedure,
+		svc.EnableDeviceControl,
+		connect.WithSchema(operatorSessionServiceMethods.ByName("EnableDeviceControl")),
+		connect.WithHandlerOptions(opts...),
+	)
 	operatorSessionServiceLoginHandler := connect.NewUnaryHandler(
 		OperatorSessionServiceLoginProcedure,
 		svc.Login,
@@ -995,6 +1020,8 @@ func NewOperatorSessionServiceHandler(svc OperatorSessionServiceHandler, opts ..
 	)
 	return "/vrooli.portal.v1.surfaces.OperatorSessionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case OperatorSessionServiceEnableDeviceControlProcedure:
+			operatorSessionServiceEnableDeviceControlHandler.ServeHTTP(w, r)
 		case OperatorSessionServiceLoginProcedure:
 			operatorSessionServiceLoginHandler.ServeHTTP(w, r)
 		case OperatorSessionServiceRegisterProcedure:
@@ -1011,6 +1038,10 @@ func NewOperatorSessionServiceHandler(svc OperatorSessionServiceHandler, opts ..
 
 // UnimplementedOperatorSessionServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedOperatorSessionServiceHandler struct{}
+
+func (UnimplementedOperatorSessionServiceHandler) EnableDeviceControl(context.Context, *connect.Request[surfaces.EnableDeviceControlRequest]) (*connect.Response[accounts.ScopeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.portal.v1.surfaces.OperatorSessionService.EnableDeviceControl is not implemented"))
+}
 
 func (UnimplementedOperatorSessionServiceHandler) Login(context.Context, *connect.Request[accounts.LoginRequest]) (*connect.Response[accounts.LoginResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.portal.v1.surfaces.OperatorSessionService.Login is not implemented"))

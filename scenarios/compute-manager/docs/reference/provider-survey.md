@@ -1,10 +1,9 @@
 # Provider Survey — Resale Terms And Billing Facts
 
-**Nothing in this scenario is implemented.** This document is a survey carried
-out during design. No provider account has been opened, no credential has been
-configured, and no capacity has been provisioned. The survey exists because the
-choice of first adapter was made on contract terms rather than on API quality,
-and that reasoning is worthless if it cannot be re-checked.
+**Historical research only.** The Hetzner and DigitalOcean adapters now
+exist. This survey records the reasoning behind their selection. It grants
+no offer eligibility. Use the [managed launch checklist](../business/GO-TO-MARKET.md#launch-gating-checklist)
+before enabling a supplier or channel.
 
 **This is not legal advice.** It is a record of what specific clauses in
 specific documents said on specific dates, so that a human can re-read them
@@ -30,7 +29,7 @@ to write the Hetzner adapter first.
 Three method rules produced different answers than a casual reading would have.
 
 **A provider's general terms are not the whole contract.** Scaleway's General
-Terms of Service are silent on reselling, which reads as permission. The
+Terms of Service are silent on reselling. The
 Specific Conditions applicable to Instance Services forbid it outright and
 declare themselves to take precedence on conflict. Reading only the headline
 agreement produced the opposite answer to the correct one. Every row below

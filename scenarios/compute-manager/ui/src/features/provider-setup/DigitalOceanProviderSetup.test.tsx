@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProviderSetupPage } from "../../pages/ProviderSetupPage";
-import { strings } from "../../consts/strings";
+import strings from "../../i18n/locales/en.json";
+import { i18n } from "../../i18n";
 
 const setupMock = vi.hoisted(() => ({
   listProviders: vi.fn(),
@@ -42,7 +43,8 @@ const paragraphsContaining = (container: HTMLElement, fragment: string) =>
   Array.from(container.querySelectorAll("p")).filter((paragraph) => paragraph.textContent.includes(fragment));
 
 describe("DigitalOcean catalogue setup UI", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("en");
     vi.clearAllMocks();
     setupMock.listProviders.mockResolvedValue({ providers: [digitalOceanDescriptor] });
     setupMock.getReadiness.mockResolvedValue(readiness("credential_needed", "missing"));
@@ -135,15 +137,42 @@ describe("DigitalOcean catalogue setup UI", () => {
   });
 
   it("shows a failed verification as unverified with its detail and source", async () => {
+    const detail = "Probe unknown; the provider API did not verify this permission.";
     setupMock.getReadiness.mockResolvedValue(readiness("credential_needed", "configured", [], [{
       id: "probe:droplets", state: "account_usable", verified: false,
-      detail: "Probe unknown; the provider API did not verify this permission.",
+      detail,
       sourceUrl: "https://api.digitalocean.com/v2/droplets",
     }]));
     render(<ProviderSetupPage />);
     expect(await screen.findByRole("region", { name: strings.providerSetup.evidenceHeading })).toBeInTheDocument();
     expect(screen.getByText((_, element) => element?.tagName === "STRONG" && element.textContent === `${strings.providerSetup.unverified} · account usable`)).toBeInTheDocument();
-    expect(screen.getByText("Probe unknown; the provider API did not verify this permission.")).toBeInTheDocument();
+    expect(screen.getByText(detail)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "https://api.digitalocean.com/v2/droplets" })).toHaveAttribute("href", "https://api.digitalocean.com/v2/droplets");
+  });
+
+  it("withdraws quote eligibility when a source expires while viewing the page", async () => {
+    vi.useFakeTimers();
+    try {
+      const seconds = BigInt(Math.floor(Date.now() / 1000));
+      const result = readiness("purchase_enabled", "configured", [{
+        provider: "digitalocean", offerId: "s-1vcpu-1gb", size: "s-1vcpu-1gb", region: "nyc3",
+        currency: "USD", taxBasis: "pre-tax", serverMinorPerMonth: 600n, ipv4MinorPerMonth: 0n,
+        sourceUrl: "https://prices.example.invalid/", sourceVersion: "fixture",
+        observedAt: { seconds: seconds - 60n, nanos: 0 }, expiresAt: { seconds: seconds + 1n, nanos: 0 },
+      }], digitalOceanDescriptor.consoleSteps.map(({ id }) => ({
+        id: `console:${id}`, state: "needs_console_steps", verified: true,
+      })));
+      result.readiness.purchaseEnabled = true;
+      setupMock.getReadiness.mockResolvedValue(result);
+      await act(async () => { render(<ProviderSetupPage />); await Promise.resolve(); });
+      expect(screen.getByText(strings.providerSetup.eligible)).toBeInTheDocument();
+      expect(screen.getByText(strings.providerSetup.fresh)).toBeInTheDocument();
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(screen.getByText(strings.providerSetup.blocked)).toBeInTheDocument();
+      expect(screen.getByText(strings.providerSetup.expired)).toBeInTheDocument();
+      expect(screen.queryByText(strings.providerSetup.eligible)).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

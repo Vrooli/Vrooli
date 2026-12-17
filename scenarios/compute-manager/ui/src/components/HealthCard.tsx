@@ -35,7 +35,10 @@ export function HealthCard() {
       loadingLabel={t(strings.health.loading)}
       errorLabel={t(strings.health.error)}
       refreshLabel={t(strings.health.refresh)}
-      formatTimestamp={(timestamp) => formatDate(new Date(timestamp), { dateStyle: "medium", timeStyle: "short" })}
+      formatTimestamp={(timestamp) => {
+        const date = new Date(timestamp);
+        return Number.isFinite(date.getTime()) ? formatDate(date, { dateStyle: "medium", timeStyle: "short" }) : "—";
+      }}
       refreshCount={refreshCount}
       refreshCountLabel={t(strings.health.refreshCount, { count: refreshCount })}
       footer={

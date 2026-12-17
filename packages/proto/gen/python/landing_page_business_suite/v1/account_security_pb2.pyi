@@ -36,10 +36,34 @@ class ListSessionsRequest(_message.Message):
     def __init__(self) -> None: ...
 
 class ListSessionsResponse(_message.Message):
-    __slots__ = ("sessions",)
+    __slots__ = ("sessions", "providers")
     SESSIONS_FIELD_NUMBER: _ClassVar[int]
+    PROVIDERS_FIELD_NUMBER: _ClassVar[int]
     sessions: _containers.RepeatedCompositeFieldContainer[AccountSession]
-    def __init__(self, sessions: _Optional[_Iterable[_Union[AccountSession, _Mapping]]] = ...) -> None: ...
+    providers: _containers.RepeatedCompositeFieldContainer[LinkedSignInProvider]
+    def __init__(self, sessions: _Optional[_Iterable[_Union[AccountSession, _Mapping]]] = ..., providers: _Optional[_Iterable[_Union[LinkedSignInProvider, _Mapping]]] = ...) -> None: ...
+
+class LinkedSignInProvider(_message.Message):
+    __slots__ = ("id", "issuer", "linked_at")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    ISSUER_FIELD_NUMBER: _ClassVar[int]
+    LINKED_AT_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    issuer: str
+    linked_at: _timestamp_pb2.Timestamp
+    def __init__(self, id: _Optional[str] = ..., issuer: _Optional[str] = ..., linked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class RemoveProviderLinkRequest(_message.Message):
+    __slots__ = ("id",)
+    ID_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    def __init__(self, id: _Optional[str] = ...) -> None: ...
+
+class RemoveProviderLinkResponse(_message.Message):
+    __slots__ = ("removed",)
+    REMOVED_FIELD_NUMBER: _ClassVar[int]
+    removed: bool
+    def __init__(self, removed: _Optional[bool] = ...) -> None: ...
 
 class RevokeSessionRequest(_message.Message):
     __slots__ = ("session_id",)

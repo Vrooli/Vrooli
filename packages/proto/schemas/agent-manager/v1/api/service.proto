@@ -1234,6 +1234,9 @@ message CreateRunRequest {
   repeated AdmissionContractSnapshot admission_contracts = 20
       [(buf.validate.field).repeated.max_items = 8];
   // Bind this child to exactly one declaration made by parent_run_id.
+  // Require this exact profile revision at atomic run admission.
+  optional string expected_profile_revision = 22;
+
   optional string parent_contract_id = 21 [(buf.validate.field).string = {
     min_len: 1
     max_len: 128

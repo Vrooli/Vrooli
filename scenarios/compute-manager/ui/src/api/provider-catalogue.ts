@@ -8,13 +8,18 @@ import {
 
 import { transport } from "./client";
 
-const setup = createClient(SetupService, transport);
+export const setup = createClient(SetupService, transport);
+
+// A catalogue entry remains public even when its operator-only status is unavailable.
+export async function fetchProviderReadiness(providerId: string) {
+  const response = await setup.getReadiness(create(GetReadinessRequestSchema, { providerId })).catch(() => undefined);
+  return response?.readiness;
+}
 
 export async function fetchProviderCatalogue() {
   const { providers } = await setup.listProviders(create(ListProvidersRequestSchema));
   const readiness = await Promise.all(providers.map(async (provider) => {
-    const result = await setup.getReadiness(create(GetReadinessRequestSchema, { providerId: provider.id }));
-    return [provider.id, result.readiness] as const;
+    return [provider.id, await fetchProviderReadiness(provider.id)] as const;
   }));
   return { providers, readiness: Object.fromEntries(readiness) };
 }

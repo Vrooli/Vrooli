@@ -262,6 +262,7 @@ type Hub struct {
 	log                *logrus.Logger
 	mu                 sync.RWMutex
 	streamGrantMu      sync.Mutex
+	tabInputForwarder  func(string, []byte, func() bool) (*driver.ForwardInputResponse, error)
 	inputForwarder     InputForwarder // Optional: forwards input events to playwright-driver
 	inputStateReleaser InputStateReleaser
 	latestFrames       map[string]latestLiveFrame
@@ -289,6 +290,7 @@ type recordingStreamGrant struct {
 	expiresAt   time.Time
 	secretHash  [sha256.Size]byte
 	revoking    bool
+	selectedTab bool
 }
 
 type sessionExecutionOwner struct {
@@ -338,6 +340,22 @@ func (h *Hub) IssueSessionStreamCookie(sessionID, executionID, leaseID string) (
 // IssueSessionStreamCookieRole binds a short-lived view or control receipt to
 // one immutable broker lease. View clients cannot forward input frames.
 func (h *Hub) IssueSessionStreamCookieRole(sessionID, executionID, leaseID, role string, expiresAt time.Time) (string, string, error) {
+	return h.issueStreamCookie(sessionID, executionID, leaseID, role, expiresAt, false)
+}
+
+func (h *Hub) SetTabInputForwarder(f func(string, []byte, func() bool) (*driver.ForwardInputResponse, error)) {
+	h.tabInputForwarder = f
+}
+
+// Selected tabs accept only atomic actions. They never hold driver input state.
+func (h *Hub) IssueTabControlCookie(sessionID, executionID, leaseID string, expiresAt time.Time) (string, string, error) {
+	if h.tabInputForwarder == nil {
+		return "", "", ErrSessionStreamGrantUnavailable
+	}
+	return h.issueStreamCookie(sessionID, executionID, leaseID, "control", expiresAt, true)
+}
+
+func (h *Hub) issueStreamCookie(sessionID, executionID, leaseID, role string, expiresAt time.Time, selectedTab bool) (string, string, error) {
 	if _, err := uuid.Parse(sessionID); err != nil || executionID == "" || leaseID == "" {
 		return "", "", ErrSessionStreamGrantUnavailable
 	}
@@ -360,7 +378,7 @@ func (h *Hub) IssueSessionStreamCookieRole(sessionID, executionID, leaseID, role
 		return "", "", fmt.Errorf("create session stream grant: %w", err)
 	}
 	value := base64.RawURLEncoding.EncodeToString(secret)
-	grant := recordingStreamGrant{executionID: executionID, leaseID: leaseID, role: role, expiresAt: expiresAt, secretHash: sha256.Sum256([]byte(value))}
+	grant := recordingStreamGrant{selectedTab: selectedTab, executionID: executionID, leaseID: leaseID, role: role, expiresAt: expiresAt, secretHash: sha256.Sum256([]byte(value))}
 	h.mu.Lock()
 	if owner := h.sessionExecutionOwners[sessionID]; owner.executionFinished || owner.sessionClosed {
 		h.mu.Unlock()
@@ -459,7 +477,7 @@ func (h *Hub) revokeStreamGrants(sessionID string, matches func(recordingStreamG
 		return nil
 	}
 	var releaseErr error
-	if controller.role == "control" {
+	if controller.role == "control" && !controller.selectedTab {
 		if releaser == nil {
 			releaseErr = fmt.Errorf("control stream input owner is unavailable")
 		} else {
@@ -804,7 +822,7 @@ func (h *Hub) BroadcastTabPreview(sessionID, cookie string, frame []byte) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	grant, ok := h.recordingGrants[sessionID][hash]
-	if ok && !grant.revoking && grant.role == "observe" && grant.expiresAt.After(time.Now()) && subtle.ConstantTimeCompare(hash[:], grant.secretHash[:]) == 1 {
+	if ok && !grant.revoking && (grant.role == "observe" || grant.selectedTab) && grant.expiresAt.After(time.Now()) && subtle.ConstantTimeCompare(hash[:], grant.secretHash[:]) == 1 {
 		h.broadcastRecordingLocked(sessionID, frame, &hash)
 	}
 }
@@ -1172,20 +1190,42 @@ func (c *Client) readPump() {
 				c.Hub.log.Warn("recording_input missing input payload")
 				continue
 			}
-			textBytes, validationErr := validateRecordingInput(input)
+			c.Hub.mu.RLock()
+			grant, active := c.Hub.recordingGrants[sessionID][c.recordingGrantHash]
+			c.Hub.mu.RUnlock()
+			if !active || grant.revoking {
+				continue
+			}
+			textBytes, validationErr := validateStreamInput(input, grant.selectedTab)
+			// Address changes are authorized and validated by the selected-tab
+			// broker. Never pass navigation to the generic driver input route.
 			if validationErr != nil {
 				c.Hub.log.WithError(validationErr).WithField("session_id", sessionID).Warn("Rejected invalid recording input")
 				continue
 			}
-			if c.Hub.inputForwarder != nil {
+			if grant.selectedTab || c.Hub.inputForwarder != nil {
 				// Await forwarding so button/key transitions retain received order.
 				// The read loop provides backpressure without a per-event goroutine.
-				receipt, err := c.Hub.inputForwarder(sessionID, input)
-				if driver.IsInputSourceChanged(err) {
-					rejected := map[string]any{
-						"type": "recording_input_rejected", "session_id": sessionID, "code": driver.InputSourceChanged,
+				var receipt *driver.ForwardInputResponse
+				var err error
+				if grant.selectedTab {
+					body, marshalErr := json.Marshal(input)
+					if marshalErr != nil {
+						continue
 					}
-					if inputID, ok := input["input_id"].(string); ok && len(inputID) <= 128 {
+					receipt, err = c.Hub.tabInputForwarder(sessionID, body, func() bool { return c.Hub.authorizesRecordingInput(c, sessionID) })
+				} else {
+					receipt, err = c.Hub.inputForwarder(sessionID, input)
+				}
+				if changed := driver.IsInputSourceChanged(err); changed || (grant.selectedTab && err != nil) {
+					code := driver.InputSourceChanged
+					if !changed {
+						code = "TAB_INPUT_UNAVAILABLE"
+					}
+					rejected := map[string]any{
+						"type": "recording_input_rejected", "session_id": sessionID, "code": code,
+					}
+					if inputID, ok := input["input_id"].(string); ok && inputID != "" && len(inputID) <= 128 {
 						rejected["input_id"] = inputID
 					}
 					c.trySendMessage(rejected)
@@ -1211,6 +1251,23 @@ func (c *Client) readPump() {
 		}
 		c.handleSubscription(msgType, msg)
 	}
+}
+
+func validateStreamInput(input map[string]any, selectedTab bool) (int, error) {
+	if selectedTab && input["type"] == "history" {
+		switch input["operation"] {
+		case "go-back", "go-forward", "reload":
+			return 0, nil
+		}
+		return 0, errors.New("unsupported shared tab history operation")
+	}
+	if selectedTab && input["type"] == "navigate" {
+		if dest, ok := input["url"].(string); ok && len(dest) > 0 && len(dest) <= 8192 {
+			return 0, nil
+		}
+		return 0, errors.New("shared tab navigation requires a bounded URL")
+	}
+	return validateRecordingInput(input)
 }
 
 func validateRecordingInput(input map[string]any) (int, error) {

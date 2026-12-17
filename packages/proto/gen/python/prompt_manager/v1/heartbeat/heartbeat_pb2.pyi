@@ -2,7 +2,7 @@ from google.protobuf import struct_pb2 as _struct_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
-from collections.abc import Mapping as _Mapping
+from collections.abc import Iterable as _Iterable, Mapping as _Mapping
 from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
@@ -166,3 +166,61 @@ class JsonResponse(_message.Message):
     DATA_FIELD_NUMBER: _ClassVar[int]
     data: _struct_pb2.Value
     def __init__(self, data: _Optional[_Union[_struct_pb2.Value, _Mapping]] = ...) -> None: ...
+
+class ConversationPreview(_message.Message):
+    __slots__ = ("team_id", "agent_id", "profile_key", "role_ref", "max_turns", "profile_revision")
+    TEAM_ID_FIELD_NUMBER: _ClassVar[int]
+    AGENT_ID_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_KEY_FIELD_NUMBER: _ClassVar[int]
+    ROLE_REF_FIELD_NUMBER: _ClassVar[int]
+    MAX_TURNS_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_REVISION_FIELD_NUMBER: _ClassVar[int]
+    team_id: str
+    agent_id: str
+    profile_key: str
+    role_ref: str
+    max_turns: int
+    profile_revision: str
+    def __init__(self, team_id: _Optional[str] = ..., agent_id: _Optional[str] = ..., profile_key: _Optional[str] = ..., role_ref: _Optional[str] = ..., max_turns: _Optional[int] = ..., profile_revision: _Optional[str] = ...) -> None: ...
+
+class ListConversationThreadsRequest(_message.Message):
+    __slots__ = ("agent_id", "team_id")
+    AGENT_ID_FIELD_NUMBER: _ClassVar[int]
+    TEAM_ID_FIELD_NUMBER: _ClassVar[int]
+    agent_id: str
+    team_id: str
+    def __init__(self, agent_id: _Optional[str] = ..., team_id: _Optional[str] = ...) -> None: ...
+
+class ListConversationThreadsResponse(_message.Message):
+    __slots__ = ("threads",)
+    THREADS_FIELD_NUMBER: _ClassVar[int]
+    threads: _containers.RepeatedCompositeFieldContainer[ConversationThread]
+    def __init__(self, threads: _Optional[_Iterable[_Union[ConversationThread, _Mapping]]] = ...) -> None: ...
+
+class ConversationThread(_message.Message):
+    __slots__ = ("first_request_id", "run_id", "agent_id", "team_id", "created_at")
+    FIRST_REQUEST_ID_FIELD_NUMBER: _ClassVar[int]
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    AGENT_ID_FIELD_NUMBER: _ClassVar[int]
+    TEAM_ID_FIELD_NUMBER: _ClassVar[int]
+    CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    first_request_id: str
+    run_id: str
+    agent_id: str
+    team_id: str
+    created_at: str
+    def __init__(self, first_request_id: _Optional[str] = ..., run_id: _Optional[str] = ..., agent_id: _Optional[str] = ..., team_id: _Optional[str] = ..., created_at: _Optional[str] = ...) -> None: ...
+
+class RunTask(_message.Message):
+    __slots__ = ("run_id", "task_id", "title", "status", "current_run_id")
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    TASK_ID_FIELD_NUMBER: _ClassVar[int]
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    CURRENT_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    run_id: str
+    task_id: str
+    title: str
+    status: str
+    current_run_id: str
+    def __init__(self, run_id: _Optional[str] = ..., task_id: _Optional[str] = ..., title: _Optional[str] = ..., status: _Optional[str] = ..., current_run_id: _Optional[str] = ...) -> None: ...

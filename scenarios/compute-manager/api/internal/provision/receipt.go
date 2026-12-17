@@ -17,6 +17,8 @@ var ErrSpendReceiptNotFound = errors.New("spend receipt not found")
 // SpendReceipt is the persisted quote joined with the cap decision that
 // admission recorded before any provider effect.
 type SpendReceipt struct {
+	PayerReference             string
+	Owner                      string
 	IdempotencyKey             string
 	Provider                   string
 	OfferID                    string
@@ -48,16 +50,13 @@ type SpendReceipt struct {
 }
 
 func (s Service) GetSpendReceipt(ctx context.Context, idempotencyKey string) (SpendReceipt, error) {
-	queryer, ok := s.DB.(interface {
-		QueryRowContext(context.Context, string, ...any) *sql.Row
-	})
-	if !ok || s.DB == nil {
+	if s.DB == nil {
 		return SpendReceipt{}, errors.New("spend receipt storage is unavailable")
 	}
 	var receipt SpendReceipt
 	var observedAt, expiresAt, createdAt string
 	var quoteJSON string
-	err := queryer.QueryRowContext(ctx, `SELECT q.idempotency_key,q.provider,q.offer_id,q.region,q.size,q.ipv4,q.term,q.currency,q.server_minor,q.ipv4_minor,q.monthly_minor,q.tax_basis,q.source_url,q.source_version,q.observed_at,q.expires_at,q.state,q.reason,a.cap_currency,a.cap_monthly_minor,a.cap_tax_basis,a.decision,a.reason,q.created_at,COALESCE(i.state,''),COALESCE(i.instance_id,''),q.quote_json FROM spend_quotes q JOIN spend_admissions a ON a.idempotency_key=q.idempotency_key LEFT JOIN instance_intents i ON i.idempotency_key=q.idempotency_key WHERE q.idempotency_key=?`, idempotencyKey).Scan(&receipt.IdempotencyKey, &receipt.Provider, &receipt.OfferID, &receipt.Region, &receipt.Size, &receipt.IPv4, &receipt.Term, &receipt.Currency, &receipt.ServerMinor, &receipt.IPv4Minor, &receipt.MonthlyMinor, &receipt.TaxBasis, &receipt.SourceURL, &receipt.SourceVersion, &observedAt, &expiresAt, &receipt.QuoteState, &receipt.QuoteReason, &receipt.CapCurrency, &receipt.CapMonthly, &receipt.CapTaxBasis, &receipt.Decision, &receipt.AdmissionReason, &createdAt, &receipt.RequestState, &receipt.InstanceID, &quoteJSON)
+	err := s.DB.QueryRowContext(ctx, `SELECT q.idempotency_key,q.provider,q.offer_id,q.region,q.size,q.ipv4,q.term,q.currency,q.server_minor,q.ipv4_minor,q.monthly_minor,q.tax_basis,q.source_url,q.source_version,q.observed_at,q.expires_at,q.state,q.reason,a.cap_currency,a.cap_monthly_minor,a.cap_tax_basis,a.decision,a.reason,q.created_at,COALESCE(i.state,''),COALESCE(i.instance_id,''),q.quote_json,COALESCE(i.requested_by,'') FROM spend_quotes q JOIN spend_admissions a ON a.idempotency_key=q.idempotency_key LEFT JOIN instance_intents i ON i.idempotency_key=q.idempotency_key WHERE q.idempotency_key=?`, idempotencyKey).Scan(&receipt.IdempotencyKey, &receipt.Provider, &receipt.OfferID, &receipt.Region, &receipt.Size, &receipt.IPv4, &receipt.Term, &receipt.Currency, &receipt.ServerMinor, &receipt.IPv4Minor, &receipt.MonthlyMinor, &receipt.TaxBasis, &receipt.SourceURL, &receipt.SourceVersion, &observedAt, &expiresAt, &receipt.QuoteState, &receipt.QuoteReason, &receipt.CapCurrency, &receipt.CapMonthly, &receipt.CapTaxBasis, &receipt.Decision, &receipt.AdmissionReason, &createdAt, &receipt.RequestState, &receipt.InstanceID, &quoteJSON, &receipt.Owner)
 	if errors.Is(err, sql.ErrNoRows) {
 		return SpendReceipt{}, ErrSpendReceiptNotFound
 	}
@@ -71,6 +70,7 @@ func (s Service) GetSpendReceipt(ctx context.Context, idempotencyKey string) (Sp
 	if storedQuote.IdempotencyKey != receipt.IdempotencyKey || storedQuote.Provider != receipt.Provider || storedQuote.OfferID != receipt.OfferID || storedQuote.Region != receipt.Region || storedQuote.Currency != receipt.Currency || storedQuote.MonthlyMinor != receipt.MonthlyMinor || storedQuote.SourceURL != receipt.SourceURL || storedQuote.SourceVersion != receipt.SourceVersion {
 		return SpendReceipt{}, errors.New("stored spend quote JSON does not match indexed quote columns")
 	}
+	receipt.PayerReference = storedQuote.PayerReference()
 	receipt.PriceProvenanceJSON = storedQuote.PriceProvenanceJSON
 	receipt.PriceProvenanceFingerprint = storedQuote.PriceProvenanceFingerprint
 	receipt.ObservedAt, err = time.Parse(time.RFC3339Nano, observedAt)

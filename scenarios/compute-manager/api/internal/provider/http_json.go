@@ -9,6 +9,13 @@ import (
 	"net/http"
 )
 
+type HTTPNotFound struct {
+	Body    []byte
+	Message string
+}
+
+func (e *HTTPNotFound) Error() string { return e.Message }
+
 // DoJSONRequest sends an authenticated JSON request to a provider API.
 func DoJSONRequest(ctx context.Context, token func(context.Context) (string, error), client *http.Client, baseURL, defaultBaseURL, name, method, path string, payload, out any) error {
 	if token == nil {
@@ -46,6 +53,9 @@ func DoJSONRequest(ctx context.Context, token func(context.Context) (string, err
 	data, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		message := fmt.Sprintf("%s returned %s: %s", name, resp.Status, string(data))
+		if resp.StatusCode == http.StatusNotFound {
+			return &HTTPNotFound{Body: data, Message: message}
+		}
 		if resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests {
 			return fmt.Errorf("%w: %s", ErrProviderUnavailable, message)
 		}

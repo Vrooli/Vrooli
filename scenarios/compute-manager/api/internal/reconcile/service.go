@@ -4,6 +4,7 @@ package reconcile
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -20,6 +21,7 @@ const (
 )
 
 type Local struct {
+	Owner         string
 	InstanceID    string
 	ProviderID    string
 	State         string
@@ -28,6 +30,7 @@ type Local struct {
 }
 
 type Finding struct {
+	InstanceID string
 	Kind       Kind
 	ProviderID string
 	Detail     string
@@ -44,19 +47,19 @@ type CostObservation struct {
 // CompareCost compares locally-derived lifecycle usage with provider
 // accounting observations. It only reports; it never alters usage or money.
 func CompareCost(metered map[string]int64, statements []provider.BillingStatement, threshold int64) []CostObservation {
-	if threshold < 0 {
-		threshold = 0
-	}
 	out := make([]CostObservation, 0, len(statements))
 	for _, statement := range statements {
-		local := metered[statement.ProviderInstanceID]
-		delta := local - statement.Minutes
-		if delta < 0 {
-			delta = -delta
-		}
-		out = append(out, CostObservation{ProviderID: statement.Provider, InstanceID: statement.ProviderInstanceID, MeteredMinutes: local, ProviderMinutes: statement.Minutes, DeltaMinutes: delta, Alarm: delta > threshold})
+		out = append(out, compareMinutes(metered[statement.ProviderInstanceID], statement, threshold))
 	}
 	return out
+}
+
+func compareMinutes(local int64, statement provider.BillingStatement, threshold int64) CostObservation {
+	delta := local - statement.Minutes
+	if delta < 0 {
+		delta = -delta
+	}
+	return CostObservation{ProviderID: statement.Provider, InstanceID: statement.ProviderInstanceID, MeteredMinutes: local, ProviderMinutes: statement.Minutes, DeltaMinutes: delta, Alarm: delta > max(0, threshold)}
 }
 
 type Service struct {
@@ -84,16 +87,26 @@ func (s Service) Sweep(ctx context.Context, local []Local) ([]Finding, error) {
 		localByID[item.ProviderID] = item
 		observedItem, ok := byID[item.ProviderID]
 		if !ok {
+			// Inventory may be paginated or stale. Only exact absence closes usage.
+			exact, err := s.Provider.Describe(ctx, item.ProviderID)
+			if err == nil && exact.ID == item.ProviderID && exact.ID != "" {
+				observedItem, ok = exact, true
+			} else if !errors.Is(err, provider.ErrInstanceNotFound) {
+				findings = append(findings, Finding{InstanceID: item.InstanceID, Kind: StateDrift, ProviderID: item.ProviderID, Detail: "provider absence unconfirmed; usage remains open"})
+				continue
+			}
+		}
+		if !ok {
 			if s.Settle != nil {
 				if err := s.Settle(ctx, item); err != nil {
 					return nil, fmt.Errorf("settle local-only instance %s: %w", item.ProviderID, err)
 				}
 			}
-			findings = append(findings, Finding{Kind: LocalOnly, ProviderID: item.ProviderID, Detail: "local instance is absent at provider"})
+			findings = append(findings, Finding{InstanceID: item.InstanceID, Kind: LocalOnly, ProviderID: item.ProviderID, Detail: "local instance is absent at provider"})
 			continue
 		}
 		if item.State != "" && item.State != "running" {
-			findings = append(findings, Finding{Kind: StateDrift, ProviderID: item.ProviderID, Detail: fmt.Sprintf("local state %s differs from provider instance %s", item.State, observedItem.ID)})
+			findings = append(findings, Finding{InstanceID: item.InstanceID, Kind: StateDrift, ProviderID: item.ProviderID, Detail: fmt.Sprintf("local state %s differs from provider instance %s", item.State, observedItem.ID)})
 		}
 	}
 	for _, item := range observed {

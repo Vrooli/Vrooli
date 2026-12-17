@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"compute-manager/internal/module"
+	"compute-manager/internal/ownership"
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	intentv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/intent"
@@ -36,8 +37,12 @@ func NewModule(database db) (module.Module, error) {
 }
 
 func (s *service) ListIntents(ctx context.Context, req *connect.Request[intentv1.ListIntentsRequest]) (*connect.Response[intentv1.ListIntentsResponse], error) {
-	query := `SELECT id,idempotency_key,requested_by,provider,reservation_id,instance_id,state,created_at,resolved_at FROM instance_intents WHERE (?='' OR state=?) AND (?='' OR provider=?) ORDER BY created_at DESC`
-	rows, err := s.db.QueryContext(ctx, query, req.Msg.GetState(), req.Msg.GetState(), req.Msg.GetProvider(), req.Msg.GetProvider())
+	owner, err := ownership.Human(ctx)
+	if err != nil {
+		return nil, err
+	}
+	query := `SELECT id,idempotency_key,requested_by,provider,reservation_id,instance_id,state,created_at,resolved_at FROM instance_intents WHERE requested_by=? AND (?='' OR state=?) AND (?='' OR provider=?) ORDER BY created_at DESC`
+	rows, err := s.db.QueryContext(ctx, query, owner, req.Msg.GetState(), req.Msg.GetState(), req.Msg.GetProvider(), req.Msg.GetProvider())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -57,7 +62,11 @@ func (s *service) ListIntents(ctx context.Context, req *connect.Request[intentv1
 }
 
 func (s *service) GetIntent(ctx context.Context, req *connect.Request[intentv1.GetIntentRequest]) (*connect.Response[intentv1.GetIntentResponse], error) {
-	row := s.db.QueryRowContext(ctx, `SELECT id,idempotency_key,requested_by,provider,reservation_id,instance_id,state,created_at,resolved_at FROM instance_intents WHERE id=? OR idempotency_key=? LIMIT 1`, req.Msg.GetIdOrKey(), req.Msg.GetIdOrKey())
+	owner, err := ownership.Human(ctx)
+	if err != nil {
+		return nil, err
+	}
+	row := s.db.QueryRowContext(ctx, `SELECT id,idempotency_key,requested_by,provider,reservation_id,instance_id,state,created_at,resolved_at FROM instance_intents WHERE requested_by=? AND (id=? OR idempotency_key=?) LIMIT 1`, owner, req.Msg.GetIdOrKey(), req.Msg.GetIdOrKey())
 	item, err := scan(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("intent %q not found", req.Msg.GetIdOrKey()))

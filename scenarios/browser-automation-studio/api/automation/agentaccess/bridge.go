@@ -260,10 +260,11 @@ func (t *webSocketTab) Done() <-chan struct{} { return t.done }
 func (t *webSocketTab) Revoked() bool         { return t.revoked.Load() }
 
 type TabObservation struct {
-	URL        string                            `json:"url"`
-	Title      string                            `json:"title"`
-	Text       string                            `json:"text,omitempty"`
-	Screenshot *driver.CaptureScreenshotResponse `json:"screenshot,omitempty"`
+	PreviewSource string                            `json:"preview_source,omitempty"`
+	URL           string                            `json:"url"`
+	Title         string                            `json:"title"`
+	Text          string                            `json:"text,omitempty"`
+	Screenshot    *driver.CaptureScreenshotResponse `json:"screenshot,omitempty"`
 }
 
 func validateSelectedTabScreenshot(screenshot *driver.CaptureScreenshotResponse) error {
@@ -286,10 +287,16 @@ func validateSelectedTabScreenshot(screenshot *driver.CaptureScreenshotResponse)
 }
 
 type TabAction struct {
-	Type     string `json:"type"`
-	URL      string `json:"url,omitempty"`
-	Selector string `json:"selector,omitempty"`
-	Value    string `json:"value,omitempty"`
+	ViewportWidth  int    `json:"viewport_width,omitempty"`
+	ViewportHeight int    `json:"viewport_height,omitempty"`
+	X              int32  `json:"x,omitempty"`
+	Y              int32  `json:"y,omitempty"`
+	DeltaX         int32  `json:"delta_x,omitempty"`
+	DeltaY         int32  `json:"delta_y,omitempty"`
+	Type           string `json:"type"`
+	URL            string `json:"url,omitempty"`
+	Selector       string `json:"selector,omitempty"`
+	Value          string `json:"value,omitempty"`
 }
 
 type PairRequest struct {
@@ -681,6 +688,13 @@ func bridgeAction(instruction contracts.CompiledInstruction) (TabAction, string,
 		}
 		return TabAction{Type: "navigate", URL: nav.GetUrl()}, nav.GetUrl(), nil
 	}
+	if scroll := instruction.Action.GetScroll(); scroll != nil {
+		x, y, dx, dy := scroll.GetX(), scroll.GetY(), scroll.GetDeltaX(), scroll.GetDeltaY()
+		if scroll.GetSelector() != "" || !validScroll(x, y, dx, dy) {
+			return TabAction{}, "", errors.New("selected-tab scroll requires bounded coordinates and a nonzero bounded delta")
+		}
+		return TabAction{Type: "scroll", X: x, Y: y, DeltaX: dx, DeltaY: dy}, "", nil
+	}
 	if click := instruction.Action.GetClick(); click != nil {
 		if click.GetSelector() == "" {
 			return TabAction{}, "", errors.New("click selector is required")
@@ -693,5 +707,5 @@ func bridgeAction(instruction contracts.CompiledInstruction) (TabAction, string,
 		}
 		return TabAction{Type: "type", Selector: input.GetSelector(), Value: input.GetValue()}, "", nil
 	}
-	return TabAction{}, "", errors.New("selected-tab bridge supports only typed navigate, click, and non-sensitive input")
+	return TabAction{}, "", errors.New("selected-tab bridge supports only typed navigate, scroll, click, and non-sensitive input")
 }

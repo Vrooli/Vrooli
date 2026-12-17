@@ -171,14 +171,31 @@ class TeamInput(_message.Message):
     def __init__(self, id: _Optional[str] = ..., display_name: _Optional[str] = ..., mission: _Optional[str] = ..., enabled: _Optional[bool] = ..., runtime: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., coordination: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., execution: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., operating_contract: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., purpose: _Optional[str] = ..., lifetime: _Optional[str] = ..., effort_refs: _Optional[_Iterable[str]] = ..., archived: _Optional[bool] = ..., home_path: _Optional[str] = ...) -> None: ...
 
 class ListTeamsRequest(_message.Message):
-    __slots__ = ()
-    def __init__(self) -> None: ...
+    __slots__ = ("include_roster",)
+    INCLUDE_ROSTER_FIELD_NUMBER: _ClassVar[int]
+    include_roster: bool
+    def __init__(self, include_roster: _Optional[bool] = ...) -> None: ...
+
+class TeamRoster(_message.Message):
+    __slots__ = ("agent_ids",)
+    AGENT_IDS_FIELD_NUMBER: _ClassVar[int]
+    agent_ids: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, agent_ids: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class ListTeamsResponse(_message.Message):
-    __slots__ = ("teams",)
+    __slots__ = ("teams", "rosters")
+    class RostersEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: TeamRoster
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[TeamRoster, _Mapping]] = ...) -> None: ...
     TEAMS_FIELD_NUMBER: _ClassVar[int]
+    ROSTERS_FIELD_NUMBER: _ClassVar[int]
     teams: _containers.RepeatedCompositeFieldContainer[Team]
-    def __init__(self, teams: _Optional[_Iterable[_Union[Team, _Mapping]]] = ...) -> None: ...
+    rosters: _containers.MessageMap[str, TeamRoster]
+    def __init__(self, teams: _Optional[_Iterable[_Union[Team, _Mapping]]] = ..., rosters: _Optional[_Mapping[str, TeamRoster]] = ...) -> None: ...
 
 class GetTeamRequest(_message.Message):
     __slots__ = ("id",)

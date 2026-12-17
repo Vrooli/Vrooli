@@ -11,6 +11,9 @@ import "google/protobuf/struct.proto";
 // is represented by explicit fields; evolving agent-manager payloads remain
 // Value-backed until that upstream contract is proto-owned.
 service HeartbeatService {
+  // Read the configured member profile without reserving a thread or dispatching.
+  rpc PreviewConversation(MemberRequest) returns (ConversationPreview);
+  rpc ListConversationThreads(ListConversationThreadsRequest) returns (ListConversationThreadsResponse);
   rpc ListHeartbeats(TeamRequest) returns (JsonResponse);
   rpc GetHeartbeat(MemberRequest) returns (JsonResponse);
   // Refreshes the owner-derived standing-supervision cut without dispatch.
@@ -49,6 +52,8 @@ service HeartbeatService {
   rpc CreateInvestigationRun(JsonMutationRequest) returns (JsonResponse);
   rpc CreateInvestigationApplyRun(JsonMutationRequest) returns (JsonResponse);
   rpc GetRun(RunRequest) returns (JsonResponse);
+  // Read the execution task bound to this run. Never returns the assembled prompt.
+  rpc GetRunTask(RunRequest) returns (RunTask);
   rpc RetryRun(RunMutationRequest) returns (JsonResponse);
   rpc GetRunEvents(RunQueryRequest) returns (JsonResponse);
   rpc ContinueRun(RunMutationRequest) returns (JsonResponse);
@@ -82,3 +87,41 @@ message RunQueryRequest { string run_id = 1; map<string, string> query = 2; }
 message RunMutationRequest { string run_id = 1; google.protobuf.Value body = 2; }
 message JsonMutationRequest { google.protobuf.Value body = 1; }
 message JsonResponse { google.protobuf.Value data = 1; }
+
+// One exact membership. An empty team selects the independent persona.
+// Portable execution intent only. Concrete runner, billing and model are
+// unknown before owner admission. This message cannot authorize a purchase.
+message ConversationPreview {
+  string team_id = 1;
+  string agent_id = 2;
+  string profile_key = 3;
+  string role_ref = 4;
+  int32 max_turns = 5;
+  string profile_revision = 6;
+}
+message ListConversationThreadsRequest {
+  string agent_id = 1;
+  string team_id = 2;
+}
+message ListConversationThreadsResponse {
+  repeated ConversationThread threads = 1;
+}
+// Prompt Manager owns the destination index. Agent Manager owns transcripts.
+// The first request identifies the thread before a run is acknowledged.
+message ConversationThread {
+  string first_request_id = 1;
+  string run_id = 2; // Empty while acceptance is unconfirmed.
+  string agent_id = 3;
+  string team_id = 4;
+  string created_at = 5;
+}
+
+// RunTask is an Agent Manager execution task, independent of team board cards.
+message RunTask {
+  string run_id = 1;
+  string task_id = 2;
+  string title = 3;
+  string status = 4;
+  // Optional owner-reported attempt, which may differ from the requested run.
+  string current_run_id = 5;
+}

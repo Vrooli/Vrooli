@@ -1909,10 +1909,10 @@ type CurrentVRAMDevice struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Index         int32                  `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
 	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	TotalBytes    int64                  `protobuf:"varint,3,opt,name=total_bytes,json=totalBytes,proto3" json:"total_bytes,omitempty"`
-	UsedBytes     int64                  `protobuf:"varint,4,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
-	FreeBytes     int64                  `protobuf:"varint,5,opt,name=free_bytes,json=freeBytes,proto3" json:"free_bytes,omitempty"`
-	ClaimedBytes  int64                  `protobuf:"varint,6,opt,name=claimed_bytes,json=claimedBytes,proto3" json:"claimed_bytes,omitempty"`
+	TotalBytes    *int64                 `protobuf:"varint,3,opt,name=total_bytes,json=totalBytes,proto3,oneof" json:"total_bytes,omitempty"`
+	UsedBytes     *int64                 `protobuf:"varint,4,opt,name=used_bytes,json=usedBytes,proto3,oneof" json:"used_bytes,omitempty"`
+	FreeBytes     *int64                 `protobuf:"varint,5,opt,name=free_bytes,json=freeBytes,proto3,oneof" json:"free_bytes,omitempty"`
+	ClaimedBytes  *int64                 `protobuf:"varint,6,opt,name=claimed_bytes,json=claimedBytes,proto3,oneof" json:"claimed_bytes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1962,29 +1962,29 @@ func (x *CurrentVRAMDevice) GetName() string {
 }
 
 func (x *CurrentVRAMDevice) GetTotalBytes() int64 {
-	if x != nil {
-		return x.TotalBytes
+	if x != nil && x.TotalBytes != nil {
+		return *x.TotalBytes
 	}
 	return 0
 }
 
 func (x *CurrentVRAMDevice) GetUsedBytes() int64 {
-	if x != nil {
-		return x.UsedBytes
+	if x != nil && x.UsedBytes != nil {
+		return *x.UsedBytes
 	}
 	return 0
 }
 
 func (x *CurrentVRAMDevice) GetFreeBytes() int64 {
-	if x != nil {
-		return x.FreeBytes
+	if x != nil && x.FreeBytes != nil {
+		return *x.FreeBytes
 	}
 	return 0
 }
 
 func (x *CurrentVRAMDevice) GetClaimedBytes() int64 {
-	if x != nil {
-		return x.ClaimedBytes
+	if x != nil && x.ClaimedBytes != nil {
+		return *x.ClaimedBytes
 	}
 	return 0
 }
@@ -2868,17 +2868,21 @@ const file_system_monitor_v1_reports_reports_proto_rawDesc = "" +
 	"\bwarnings\x18\x04 \x03(\tR\bwarnings\x12M\n" +
 	"\adevices\x18\x05 \x03(\v23.vrooli.system_monitor.v1.reports.CurrentVRAMDeviceR\adevices\x12J\n" +
 	"\x06claims\x18\x06 \x03(\v22.vrooli.system_monitor.v1.reports.CurrentVRAMClaimR\x06claims\x12&\n" +
-	"\x0einterpretation\x18\a \x01(\tR\x0einterpretation\"\xc1\x01\n" +
+	"\x0einterpretation\x18\a \x01(\tR\x0einterpretation\"\x95\x02\n" +
 	"\x11CurrentVRAMDevice\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\x05R\x05index\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1f\n" +
-	"\vtotal_bytes\x18\x03 \x01(\x03R\n" +
-	"totalBytes\x12\x1d\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12$\n" +
+	"\vtotal_bytes\x18\x03 \x01(\x03H\x00R\n" +
+	"totalBytes\x88\x01\x01\x12\"\n" +
 	"\n" +
-	"used_bytes\x18\x04 \x01(\x03R\tusedBytes\x12\x1d\n" +
+	"used_bytes\x18\x04 \x01(\x03H\x01R\tusedBytes\x88\x01\x01\x12\"\n" +
 	"\n" +
-	"free_bytes\x18\x05 \x01(\x03R\tfreeBytes\x12#\n" +
-	"\rclaimed_bytes\x18\x06 \x01(\x03R\fclaimedBytes\"\xf3\x01\n" +
+	"free_bytes\x18\x05 \x01(\x03H\x02R\tfreeBytes\x88\x01\x01\x12(\n" +
+	"\rclaimed_bytes\x18\x06 \x01(\x03H\x03R\fclaimedBytes\x88\x01\x01B\x0e\n" +
+	"\f_total_bytesB\r\n" +
+	"\v_used_bytesB\r\n" +
+	"\v_free_bytesB\x10\n" +
+	"\x0e_claimed_bytes\"\xf3\x01\n" +
 	"\x10CurrentVRAMClaim\x12\x1d\n" +
 	"\n" +
 	"owner_kind\x18\x01 \x01(\tR\townerKind\x12\x19\n" +
@@ -3045,6 +3049,7 @@ func file_system_monitor_v1_reports_reports_proto_init() {
 	file_system_monitor_v1_reports_reports_proto_msgTypes[9].OneofWrappers = []any{}
 	file_system_monitor_v1_reports_reports_proto_msgTypes[10].OneofWrappers = []any{}
 	file_system_monitor_v1_reports_reports_proto_msgTypes[11].OneofWrappers = []any{}
+	file_system_monitor_v1_reports_reports_proto_msgTypes[15].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

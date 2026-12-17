@@ -25,6 +25,7 @@
  *      The locales-parity test (`./locales/locales.test.ts`) verifies that
  *      `LOCALE_CODES`, `LOCALE_CONFIG`, and the catalog files all agree.
  */
+import { readPreference, savePreference } from "../lib/preferences";
 import i18n from "i18next";
 import { initReactI18next, useTranslation } from "react-i18next";
 import { LOCALE_CODES, type Locale } from "./locales";
@@ -59,7 +60,7 @@ const isSupported = (lng: string | null | undefined): lng is Locale =>
 
 const detectInitialLocale = (): Locale => {
   if (typeof window === "undefined") return "en";
-  const stored = window.localStorage.getItem(STORAGE_KEY);
+  const stored = readPreference(STORAGE_KEY);
   if (isSupported(stored)) return stored;
   const primary = window.navigator.language.split("-")[0]?.toLowerCase();
   return isSupported(primary) ? primary : "en";
@@ -87,7 +88,7 @@ void i18n.use(initReactI18next).init({
 
 i18n.on("languageChanged", (lng) => {
   if (typeof window !== "undefined" && isSupported(lng)) {
-    window.localStorage.setItem(STORAGE_KEY, lng);
+    savePreference(STORAGE_KEY, lng);
   }
   applyDocumentLocale(lng);
 });

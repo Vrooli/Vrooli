@@ -1,3 +1,4 @@
+import { readPreference, savePreference } from "../lib/preferences";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 export type ThemeChoice = "light" | "dark" | "system";
@@ -16,7 +17,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 const readStoredChoice = (): ThemeChoice => {
   if (typeof window === "undefined") return "system";
-  const stored = window.localStorage.getItem(STORAGE_KEY);
+  const stored = readPreference(STORAGE_KEY);
   if (stored === "light" || stored === "dark" || stored === "system") {
     return stored;
   }
@@ -72,7 +73,7 @@ export function ThemeProvider({ children, initialChoice }: ThemeProviderProps) {
     setChoice(next);
     setResolved(resolveChoice(next));
     if (typeof window !== "undefined") {
-      window.localStorage.setItem(STORAGE_KEY, next);
+      savePreference(STORAGE_KEY, next);
     }
   }, []);
 

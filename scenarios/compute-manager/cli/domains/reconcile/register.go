@@ -48,7 +48,7 @@ func (h *handlers) listCall(ctx cliapp.OperationContext) (*reconcilev1.ListFindi
 func (h *handlers) listReport(_ cliapp.OperationContext, response *reconcilev1.ListFindingsResponse) cliapp.ListReport {
 	results := make([]string, 0, len(response.GetFindings()))
 	for _, finding := range response.GetFindings() {
-		results = append(results, fmt.Sprintf("%s %s %s %s", finding.GetId(), finding.GetKind().String(), finding.GetProvider(), finding.GetProviderInstanceId()))
+		results = append(results, formatFinding(finding))
 	}
 	return cliapp.ListReport{Summary: []string{fmt.Sprintf("%d reconciliation finding(s).", len(results))}, ResultsHeading: "Findings", Results: results}
 }
@@ -71,9 +71,13 @@ func (h *handlers) getCall(ctx cliapp.OperationContext) (*reconcilev1.GetFinding
 
 func (h *handlers) getReport(_ cliapp.OperationContext, response *reconcilev1.GetFindingResponse) cliapp.MutationReport {
 	finding := response.GetFinding()
-	return cliapp.MutationReport{Result: []string{fmt.Sprintf("%s %s %s %s", finding.GetId(), finding.GetKind().String(), finding.GetProvider(), finding.GetProviderInstanceId())}}
+	return cliapp.MutationReport{Result: []string{formatFinding(finding)}}
 }
 
 func (h *handlers) quarantineReport(_ cliapp.OperationContext, response *reconcilev1.QuarantineFindingResponse) cliapp.MutationReport {
-	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Quarantined and destroyed provider orphan %s.", response.GetFinding().GetProviderInstanceId())}}
+	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Marked %s for review. The provider resource is unchanged and billing may continue.", response.GetFinding().GetProviderInstanceId())}}
+}
+
+func formatFinding(f *reconcilev1.Finding) string {
+	return fmt.Sprintf("%s · %s · %s · %s · %s", f.GetId(), f.GetStatus(), f.GetKind().String(), f.GetProvider(), f.GetProviderInstanceId())
 }

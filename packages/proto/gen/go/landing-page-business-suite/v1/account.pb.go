@@ -220,9 +220,11 @@ type GetEntitlementsResponse struct {
 	// Billing-cycle day used by bundled clients for usage-period displays.
 	BillingCycleStart int32 `protobuf:"varint,7,opt,name=billing_cycle_start,json=billingCycleStart,proto3" json:"billing_cycle_start,omitempty"`
 	// Effective app access on the selected account, for display only.
-	AppAccess     []*AccountAppAccess `protobuf:"bytes,8,rep,name=app_access,json=appAccess,proto3" json:"app_access,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AppAccess []*AccountAppAccess `protobuf:"bytes,8,rep,name=app_access,json=appAccess,proto3" json:"app_access,omitempty"`
+	// Distinct billing providers for current plans, for display only.
+	BillingSources []string `protobuf:"bytes,9,rep,name=billing_sources,json=billingSources,proto3" json:"billing_sources,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetEntitlementsResponse) Reset() {
@@ -307,6 +309,13 @@ func (x *GetEntitlementsResponse) GetBillingCycleStart() int32 {
 func (x *GetEntitlementsResponse) GetAppAccess() []*AccountAppAccess {
 	if x != nil {
 		return x.AppAccess
+	}
+	return nil
+}
+
+func (x *GetEntitlementsResponse) GetBillingSources() []string {
+	if x != nil {
+		return x.BillingSources
 	}
 	return nil
 }
@@ -714,7 +723,7 @@ const file_landing_page_business_suite_v1_account_proto_rawDesc = "" +
 	"\abalance\x18\x01 \x01(\v2<.vrooli.landing_page_business_suite.v1.shared.CreditsBalanceR\abalance\x122\n" +
 	"\x15display_credits_label\x18\x02 \x01(\tR\x13displayCreditsLabel\x12<\n" +
 	"\x1adisplay_credits_multiplier\x18\x03 \x01(\x01R\x18displayCreditsMultiplier\"\x18\n" +
-	"\x16GetEntitlementsRequest\"\xc4\x03\n" +
+	"\x16GetEntitlementsRequest\"\xed\x03\n" +
 	"\x17GetEntitlementsResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x1b\n" +
 	"\tplan_tier\x18\x02 \x01(\tR\bplanTier\x12\x19\n" +
@@ -724,7 +733,8 @@ const file_landing_page_business_suite_v1_account_proto_rawDesc = "" +
 	"\fsubscription\x18\x06 \x01(\v2@.vrooli.landing_page_business_suite.v1.shared.SubscriptionStatusR\fsubscription\x12.\n" +
 	"\x13billing_cycle_start\x18\a \x01(\x05R\x11billingCycleStart\x12O\n" +
 	"\n" +
-	"app_access\x18\b \x03(\v20.landing_page_business_suite.v1.AccountAppAccessR\tappAccess\"b\n" +
+	"app_access\x18\b \x03(\v20.landing_page_business_suite.v1.AccountAppAccessR\tappAccess\x12'\n" +
+	"\x0fbilling_sources\x18\t \x03(\tR\x0ebillingSources\"b\n" +
 	"\x10AccountAppAccess\x12\x17\n" +
 	"\aapp_key\x18\x01 \x01(\tR\x06appKey\x12\x1d\n" +
 	"\n" +

@@ -765,6 +765,11 @@ message ProcessTimelineResponse {
 	google.protobuf.Timestamp covered_end = 7;
 	// Rank applied to entries (cpu, cpu_seconds, rss, swap, or gpu).
 	string rank = 8;
+
+  // Exact requested interval [start, end), independent of sample coverage.
+  // Supply both timestamps instead of a relative window.
+  google.protobuf.Timestamp start_utc = 9;
+  google.protobuf.Timestamp end_utc = 10;
 }
 
 // ProcessHealthInfo summarizes process health.
@@ -927,6 +932,11 @@ message GetProcessTimelineRequest {
 
   // Ranking: cpu (default), cpu_seconds, rss, swap, or gpu.
   string rank = 4;
+
+  // Exact requested interval [start, end), independent of sample coverage.
+  // Supply both timestamps instead of a relative window.
+  google.protobuf.Timestamp start_utc = 5;
+  google.protobuf.Timestamp end_utc = 6;
 }
 
 // GetProcessTimelineResponse returns a ranked process-consumer timeline.
@@ -951,6 +961,15 @@ message GetMetricsTimelineRequest {
 
   // Sample interval in seconds.
   optional int32 sample_interval_seconds = 2;
+
+  // Return only cycle identity, timestamps and typed CPU and memory readings.
+  bool fleet_summary = 3;
+
+  // Omit per-interface counters and repeated metric attribution for charts.
+  bool chart_summary = 4;
+
+  // Include interface names and throughput rates in a chart summary.
+  bool include_interface_rates = 5;
 }
 
 // GetMetricsTimelineResponse returns a metrics timeline.
@@ -966,12 +985,53 @@ message GetDiskDetailRequest {
   int32 depth = 2;
   int32 limit = 3;
   bool include_files = 4;
+
+  // Return mounted volumes and pressure without scanning directories or files.
+  bool volumes_only = 5;
 }
 
 // GetDiskDetailResponse returns disk usage details.
 message GetDiskDetailResponse {
   // Disk detail data.
   DiskDetailResponse data = 1;
+}
+
+message DiskReadActivityRow {
+  int32 pid = 1;
+  string name = 2;
+  string owner = 3;
+  double returned_bytes_per_second = 4;
+  double storage_bytes_per_second = 5;
+  double interval_seconds = 6;
+  int32 observed_child_exits = 7;
+}
+
+message DiskReadActivity {
+  string status = 1;
+  string reason = 2;
+  string platform = 3;
+  double window_seconds = 4;
+  google.protobuf.Timestamp first_observed_at = 5;
+  google.protobuf.Timestamp last_observed_at = 6;
+  int32 first_enumerated = 7;
+  int32 last_enumerated = 8;
+  int32 unreadable_observations = 9;
+  int32 permission_denied_observations = 10;
+  int32 disappeared_observations = 11;
+  int32 unmatched = 12;
+  bool truncated = 13;
+  int32 matched = 14;
+  int32 active = 15;
+  bool rows_truncated = 16;
+  repeated DiskReadActivityRow rows = 17;
+  repeated DiskReadActivityRow storage_rows = 18;
+  string semantics = 19;
+}
+
+message GetDiskReadActivityRequest {}
+
+message GetDiskReadActivityResponse {
+  DiskReadActivity activity = 1;
 }
 
 // MetricsService provides the metrics RPC surface.
@@ -1006,5 +1066,9 @@ service MetricsService {
   // GetDiskDetail returns disk usage details.
   rpc GetDiskDetail(GetDiskDetailRequest) returns (GetDiskDetailResponse) {
     option (google.api.http) = {get: "/api/v1/metrics/disk"};
+  }
+  // GetDiskReadActivity runs one bounded on-demand process read sample.
+  rpc GetDiskReadActivity(GetDiskReadActivityRequest) returns (GetDiskReadActivityResponse) {
+    option (google.api.http) = {get: "/api/v1/metrics/disk/read-activity"};
   }
 }

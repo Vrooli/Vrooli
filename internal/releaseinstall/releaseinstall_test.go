@@ -23,6 +23,9 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/vrooli/vrooli/internal/cliinstall"
+	"github.com/vrooli/vrooli/internal/nodebundle"
 )
 
 type fixtureRelease struct {
@@ -86,6 +89,10 @@ func newFixtureRelease(t *testing.T) *fixtureRelease {
 		writeFixtureFile(t, filepath.Join(dir, spec.asset), []byte("#!/bin/sh\necho "+spec.dest+"\n"), 0o755)
 		writeFixtureFile(t, filepath.Join(dir, spec.asset+".fp"), []byte("release-fingerprint\n"), 0o644)
 	}
+	target := nodebundle.Target{OS: targetOS, Arch: targetArch}
+	writeFixtureFile(t, filepath.Join(dir, nodebundle.WatchdogAssetName(target)), []byte("#!/bin/sh\necho watchdog\n"), 0o755)
+	writeFixtureFile(t, filepath.Join(dir, nodebundle.AutohealLoopAssetName(target)), []byte("#!/bin/sh\necho autoheal-loop\n"), 0o755)
+	writeFixtureFile(t, filepath.Join(dir, nodebundle.AutohealLoopManifestAssetName(target)), []byte(`{"version":1}`+"\n"), 0o644)
 	writeFixtureFile(t, filepath.Join(dir, f.vaultAsset), []byte("vault server fixture\n"), 0o644)
 	writeFixtureFile(t, filepath.Join(dir, ResourceIndexAsset), []byte(fmt.Sprintf("vault\t1.17.6\t%s\t%s\t%s\n", targetOS, targetArch, f.vaultAsset)), 0o644)
 
@@ -149,6 +156,23 @@ func (f *fixtureRelease) writeManifestAndSignature(t *testing.T, privateKey *rsa
 	writeFixtureFile(t, f.signaturePath, []byte(base64.StdEncoding.EncodeToString(signature)), 0o644)
 }
 
+func assertInstalledRecordContains(t *testing.T, home string, paths ...string) {
+	t.Helper()
+	record, err := cliinstall.LoadInstallRecord(home)
+	if err != nil {
+		t.Fatalf("LoadInstallRecord: %v", err)
+	}
+	found := make(map[string]bool, len(record.Entries))
+	for _, entry := range record.Entries {
+		found[filepath.Clean(entry.Path)] = true
+	}
+	for _, path := range paths {
+		if !found[filepath.Clean(path)] {
+			t.Fatalf("install record missing %s:\n%+v", path, record.Entries)
+		}
+	}
+}
+
 func TestInstallVerifiesBundleAndRunsSetupFromSource(t *testing.T) {
 	fixture := newFixtureRelease(t)
 	home := t.TempDir()
@@ -197,6 +221,14 @@ func TestInstallVerifiesBundleAndRunsSetupFromSource(t *testing.T) {
 			t.Fatalf("node bundle sidecar %s not installed: %v", name, err)
 		}
 	}
+	supportWatchdog := filepath.Join(installDir, "vrooli-watchdog"+extension)
+	supportLoop := filepath.Join(installDir, "vrooli-autoheal-loop"+extension)
+	supportLoopManifest := supportLoop + ".freshness.json"
+	for _, path := range []string{supportWatchdog, supportLoop, supportLoopManifest} {
+		if info, err := os.Stat(path); err != nil || info.IsDir() || info.Size() == 0 {
+			t.Fatalf("node support artifact %s not installed: %v", path, err)
+		}
+	}
 	expectedSource := filepath.Join(home, ".vrooli", "src", fixture.sourceDigest, "Vrooli")
 	if result.SourceRoot != expectedSource {
 		t.Fatalf("source root = %q, want %q", result.SourceRoot, expectedSource)
@@ -225,6 +257,22 @@ func TestInstallVerifiesBundleAndRunsSetupFromSource(t *testing.T) {
 			t.Fatalf("setup record missing %q:\n%s", want, record)
 		}
 	}
+	nodeBundleCLI := filepath.Join(installDir, "vrooli-bridge"+extension)
+	nodeBundleAgent := filepath.Join(installDir, "vrooli-bridge-agent"+extension)
+	assertInstalledRecordContains(t, home,
+		installedBinary,
+		installedBinary+".fp",
+		nodeBundleCLI,
+		nodeBundleCLI+".fp",
+		nodeBundleAgent,
+		nodeBundleAgent+".fp",
+		supportWatchdog,
+		supportLoop,
+		supportLoopManifest,
+		filepath.Join(home, ".vrooli", "src", fixture.sourceDigest),
+		filepath.Join(home, ".vrooli", "source-root"),
+		artifact,
+	)
 	for _, want := range []string{
 		"Installed authenticated Vrooli CLI to " + installedBinary,
 		"Installed authenticated Vrooli source to " + expectedSource,
@@ -399,6 +447,17 @@ func TestInstallCLIOnlySkipsEverythingExceptCLI(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, ".vrooli", "src")); !os.IsNotExist(err) {
 		t.Fatalf("CLIOnly installed source: %v", err)
 	}
+	cliBinary := filepath.Join(installDir, "vrooli"+extension)
+	assertInstalledRecordContains(t, home, cliBinary, cliBinary+".fp")
+	record, err := cliinstall.LoadInstallRecord(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range record.Entries {
+		if entry.Scope != cliinstall.ScopeRuntime || (entry.Path != cliBinary && entry.Path != cliBinary+".fp") {
+			t.Fatalf("CLIOnly recorded unexpected artifact %+v", entry)
+		}
+	}
 }
 
 func TestInstallRejectsRunSetupWithoutSource(t *testing.T) {
@@ -439,14 +498,6 @@ func TestExtractSourceArchiveRejectsTraversalAndEscapingSymlink(t *testing.T) {
 				{name: "Vrooli/../../escape", body: "bad", mode: 0o644},
 			},
 			wantErr: "escapes the extraction root",
-		},
-		{
-			name: "absolute symlink",
-			entries: []tarFixtureEntry{
-				{name: "Vrooli/go.mod", body: "module github.com/vrooli/vrooli\n", mode: 0o644},
-				{name: "Vrooli/link", linkname: "/etc/passwd", typeflag: tar.TypeSymlink},
-			},
-			wantErr: "absolute target",
 		},
 		{
 			name: "escaping symlink",
@@ -559,5 +610,58 @@ func writeFixtureFile(t *testing.T, path string, contents []byte, mode os.FileMo
 	}
 	if err := os.WriteFile(path, contents, mode); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestExtractSourceArchiveSanitizesAbsoluteSymlinks(t *testing.T) {
+	archive := filepath.Join(t.TempDir(), "source.tar.gz")
+	writeSourceArchive(t, archive, []tarFixtureEntry{
+		{name: "Vrooli/go.mod", body: "module github.com/vrooli/vrooli\n", mode: 0o644},
+		{name: "Vrooli/AGENTS.md", body: "shared instructions\n", mode: 0o644},
+		{name: "Vrooli/CLAUDE.md", linkname: "/home/someone/Vrooli/AGENTS.md", typeflag: tar.TypeSymlink},
+		{name: "Vrooli/external", linkname: "/home/someone/.vrooli/research", typeflag: tar.TypeSymlink},
+	})
+	stage := t.TempDir()
+	root, err := extractSourceArchive(archive, stage)
+	if err != nil {
+		t.Fatalf("extractSourceArchive: %v", err)
+	}
+	linkPath := filepath.Join(root, "CLAUDE.md")
+	linkTarget, err := os.Readlink(linkPath)
+	if err != nil {
+		t.Fatalf("readlink internal remap: %v", err)
+	}
+	if filepath.IsAbs(linkTarget) {
+		t.Fatalf("internal remap remained absolute: %s", linkTarget)
+	}
+	content, err := os.ReadFile(linkPath)
+	if err != nil || string(content) != "shared instructions\n" {
+		t.Fatalf("remapped symlink content = %q, %v", content, err)
+	}
+	if _, err := os.Lstat(filepath.Join(root, "external")); !os.IsNotExist(err) {
+		t.Fatalf("external absolute symlink was created: %v", err)
+	}
+}
+
+func TestSourceSymlinkFallbackCopiesFilesAndDirectories(t *testing.T) {
+	original := createSymlink
+	t.Cleanup(func() { createSymlink = original })
+	createSymlink = func(string, string) error { return errors.New("symlink privilege unavailable") }
+
+	root := t.TempDir()
+	writeFixtureFile(t, filepath.Join(root, "real", "nested", "file.txt"), []byte("copied\n"), 0o644)
+	fileLink := filepath.Join(root, "file-link")
+	if err := createSourceSymlink(fileLink, filepath.Join("real", "nested", "file.txt")); err != nil {
+		t.Fatalf("file fallback: %v", err)
+	}
+	if content, err := os.ReadFile(fileLink); err != nil || string(content) != "copied\n" {
+		t.Fatalf("file fallback content = %q, %v", content, err)
+	}
+	dirLink := filepath.Join(root, "dir-link")
+	if err := createSourceSymlink(dirLink, "real"); err != nil {
+		t.Fatalf("directory fallback: %v", err)
+	}
+	if content, err := os.ReadFile(filepath.Join(dirLink, "nested", "file.txt")); err != nil || string(content) != "copied\n" {
+		t.Fatalf("directory fallback content = %q, %v", content, err)
 	}
 }

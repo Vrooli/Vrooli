@@ -117,9 +117,14 @@ message ReportOutcomeRequest {
   string settlement_id = 4;
   string instrument_id = 5;
   string idempotency_key = 6;
+  // Optional "private-json" requests the untrusted response on this exact signed settlement.
+  string delivery = 7;
 }
 
 message ReportOutcomeResponse {
+  // Absent by default. Delivery failure never changes the payment outcome.
+  string delivery_state = 3;
+  string untrusted_response_json = 4;
   AuthorizationRecord authorization = 1;
   vrooli.treasury.v1.settlement.Charge settlement = 2;
 }

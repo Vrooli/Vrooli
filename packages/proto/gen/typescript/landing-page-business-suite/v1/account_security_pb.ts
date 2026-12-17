@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file landing-page-business-suite/v1/account_security.proto.
  */
 export const file_landing_page_business_suite_v1_account_security: GenFile = /*@__PURE__*/
-  fileDesc("CjVsYW5kaW5nLXBhZ2UtYnVzaW5lc3Mtc3VpdGUvdjEvYWNjb3VudF9zZWN1cml0eS5wcm90bxIebGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxIrQCCg5BY2NvdW50U2Vzc2lvbhIKCgJpZBgBIAEoCRIuCgpjcmVhdGVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxsYXN0X3VzZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmV4cGlyZXNfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjcKE2Fic29sdXRlX2V4cGlyZXNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDGRldmljZV9sYWJlbBgGIAEoCRIPCgdpcF9oaW50GAcgASgJEhMKC2F1dGhfbWV0aG9kGAggASgJEg8KB2N1cnJlbnQYCSABKAgiFQoTTGlzdFNlc3Npb25zUmVxdWVzdCJYChRMaXN0U2Vzc2lvbnNSZXNwb25zZRJACghzZXNzaW9ucxgBIAMoCzIuLmxhbmRpbmdfcGFnZV9idXNpbmVzc19zdWl0ZS52MS5BY2NvdW50U2Vzc2lvbiIqChRSZXZva2VTZXNzaW9uUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJIigKFVJldm9rZVNlc3Npb25SZXNwb25zZRIPCgdyZXZva2VkGAEgASgIIhwKGlJldm9rZU90aGVyU2Vzc2lvbnNSZXF1ZXN0IjQKG1Jldm9rZU90aGVyU2Vzc2lvbnNSZXNwb25zZRIVCg1yZXZva2VkX2NvdW50GAEgASgFIh4KHFN0YXJ0UmVhdXRoZW50aWNhdGlvblJlcXVlc3QiigEKHVN0YXJ0UmVhdXRoZW50aWNhdGlvblJlc3BvbnNlEi4KCmV4cGlyZXNfYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhwKFHBhc3NrZXlfb3B0aW9uc19qc29uGAIgASgJEhsKE3Bhc3NrZXlfY2VyZW1vbnlfaWQYAyABKAkiqAEKFVJlYXV0aGVudGljYXRlUmVxdWVzdBIMCgRjb2RlGAEgASgJEg0KBWVtYWlsGAIgASgJEhkKEXBhc3NrZXlfYXNzZXJ0aW9uGAMgASgMEhAKCHBhc3N3b3JkGAQgASgJEhEKCXRvdHBfY29kZRgFIAEoCRIVCg1yZWNvdmVyeV9jb2RlGAYgASgJEhsKE3Bhc3NrZXlfY2VyZW1vbnlfaWQYByABKAkiZwoWUmVhdXRoZW50aWNhdGVSZXNwb25zZRI0ChBhdXRoZW50aWNhdGVkX2F0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIXCg9yZWF1dGhlbnRpY2F0ZWQYAiABKAgiSAoeR2V0U2lnbkluRGVsaXZlcnlTdGF0dXNSZXF1ZXN0Eg0KBWVtYWlsGAEgASgJEhcKD2Jyb3dzZXJfYmluZGluZxgCIAEoCSJ3Ch9HZXRTaWduSW5EZWxpdmVyeVN0YXR1c1Jlc3BvbnNlEg4KBnN0YXR1cxgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxyZWFzb25fY2xhc3MYAyABKAky1wYKFkFjY291bnRTZWN1cml0eVNlcnZpY2USeQoMTGlzdFNlc3Npb25zEjMubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLkxpc3RTZXNzaW9uc1JlcXVlc3QaNC5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuTGlzdFNlc3Npb25zUmVzcG9uc2USfAoNUmV2b2tlU2Vzc2lvbhI0LmxhbmRpbmdfcGFnZV9idXNpbmVzc19zdWl0ZS52MS5SZXZva2VTZXNzaW9uUmVxdWVzdBo1LmxhbmRpbmdfcGFnZV9idXNpbmVzc19zdWl0ZS52MS5SZXZva2VTZXNzaW9uUmVzcG9uc2USjgEKE1Jldm9rZU90aGVyU2Vzc2lvbnMSOi5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuUmV2b2tlT3RoZXJTZXNzaW9uc1JlcXVlc3QaOy5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuUmV2b2tlT3RoZXJTZXNzaW9uc1Jlc3BvbnNlEpQBChVTdGFydFJlYXV0aGVudGljYXRpb24SPC5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuU3RhcnRSZWF1dGhlbnRpY2F0aW9uUmVxdWVzdBo9LmxhbmRpbmdfcGFnZV9idXNpbmVzc19zdWl0ZS52MS5TdGFydFJlYXV0aGVudGljYXRpb25SZXNwb25zZRJ/Cg5SZWF1dGhlbnRpY2F0ZRI1LmxhbmRpbmdfcGFnZV9idXNpbmVzc19zdWl0ZS52MS5SZWF1dGhlbnRpY2F0ZVJlcXVlc3QaNi5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuUmVhdXRoZW50aWNhdGVSZXNwb25zZRKaAQoXR2V0U2lnbkluRGVsaXZlcnlTdGF0dXMSPi5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuR2V0U2lnbkluRGVsaXZlcnlTdGF0dXNSZXF1ZXN0Gj8ubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLkdldFNpZ25JbkRlbGl2ZXJ5U3RhdHVzUmVzcG9uc2VCblpsZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9sYW5kaW5nLXBhZ2UtYnVzaW5lc3Mtc3VpdGUvdjE7bGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlX3YxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("CjVsYW5kaW5nLXBhZ2UtYnVzaW5lc3Mtc3VpdGUvdjEvYWNjb3VudF9zZWN1cml0eS5wcm90bxIebGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxIrQCCg5BY2NvdW50U2Vzc2lvbhIKCgJpZBgBIAEoCRIuCgpjcmVhdGVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxsYXN0X3VzZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmV4cGlyZXNfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjcKE2Fic29sdXRlX2V4cGlyZXNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDGRldmljZV9sYWJlbBgGIAEoCRIPCgdpcF9oaW50GAcgASgJEhMKC2F1dGhfbWV0aG9kGAggASgJEg8KB2N1cnJlbnQYCSABKAgiFQoTTGlzdFNlc3Npb25zUmVxdWVzdCKhAQoUTGlzdFNlc3Npb25zUmVzcG9uc2USQAoIc2Vzc2lvbnMYASADKAsyLi5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuQWNjb3VudFNlc3Npb24SRwoJcHJvdmlkZXJzGAIgAygLMjQubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLkxpbmtlZFNpZ25JblByb3ZpZGVyImEKFExpbmtlZFNpZ25JblByb3ZpZGVyEgoKAmlkGAEgASgJEg4KBmlzc3VlchgCIAEoCRItCglsaW5rZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIicKGVJlbW92ZVByb3ZpZGVyTGlua1JlcXVlc3QSCgoCaWQYASABKAkiLQoaUmVtb3ZlUHJvdmlkZXJMaW5rUmVzcG9uc2USDwoHcmVtb3ZlZBgBIAEoCCIqChRSZXZva2VTZXNzaW9uUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJIigKFVJldm9rZVNlc3Npb25SZXNwb25zZRIPCgdyZXZva2VkGAEgASgIIhwKGlJldm9rZU90aGVyU2Vzc2lvbnNSZXF1ZXN0IjQKG1Jldm9rZU90aGVyU2Vzc2lvbnNSZXNwb25zZRIVCg1yZXZva2VkX2NvdW50GAEgASgFIh4KHFN0YXJ0UmVhdXRoZW50aWNhdGlvblJlcXVlc3QiigEKHVN0YXJ0UmVhdXRoZW50aWNhdGlvblJlc3BvbnNlEi4KCmV4cGlyZXNfYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhwKFHBhc3NrZXlfb3B0aW9uc19qc29uGAIgASgJEhsKE3Bhc3NrZXlfY2VyZW1vbnlfaWQYAyABKAkiqAEKFVJlYXV0aGVudGljYXRlUmVxdWVzdBIMCgRjb2RlGAEgASgJEg0KBWVtYWlsGAIgASgJEhkKEXBhc3NrZXlfYXNzZXJ0aW9uGAMgASgMEhAKCHBhc3N3b3JkGAQgASgJEhEKCXRvdHBfY29kZRgFIAEoCRIVCg1yZWNvdmVyeV9jb2RlGAYgASgJEhsKE3Bhc3NrZXlfY2VyZW1vbnlfaWQYByABKAkiZwoWUmVhdXRoZW50aWNhdGVSZXNwb25zZRI0ChBhdXRoZW50aWNhdGVkX2F0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIXCg9yZWF1dGhlbnRpY2F0ZWQYAiABKAgiSAoeR2V0U2lnbkluRGVsaXZlcnlTdGF0dXNSZXF1ZXN0Eg0KBWVtYWlsGAEgASgJEhcKD2Jyb3dzZXJfYmluZGluZxgCIAEoCSJ3Ch9HZXRTaWduSW5EZWxpdmVyeVN0YXR1c1Jlc3BvbnNlEg4KBnN0YXR1cxgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxyZWFzb25fY2xhc3MYAyABKAky5QcKFkFjY291bnRTZWN1cml0eVNlcnZpY2USeQoMTGlzdFNlc3Npb25zEjMubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLkxpc3RTZXNzaW9uc1JlcXVlc3QaNC5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuTGlzdFNlc3Npb25zUmVzcG9uc2USiwEKElJlbW92ZVByb3ZpZGVyTGluaxI5LmxhbmRpbmdfcGFnZV9idXNpbmVzc19zdWl0ZS52MS5SZW1vdmVQcm92aWRlckxpbmtSZXF1ZXN0GjoubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLlJlbW92ZVByb3ZpZGVyTGlua1Jlc3BvbnNlEnwKDVJldm9rZVNlc3Npb24SNC5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuUmV2b2tlU2Vzc2lvblJlcXVlc3QaNS5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuUmV2b2tlU2Vzc2lvblJlc3BvbnNlEo4BChNSZXZva2VPdGhlclNlc3Npb25zEjoubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLlJldm9rZU90aGVyU2Vzc2lvbnNSZXF1ZXN0GjsubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLlJldm9rZU90aGVyU2Vzc2lvbnNSZXNwb25zZRKUAQoVU3RhcnRSZWF1dGhlbnRpY2F0aW9uEjwubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLlN0YXJ0UmVhdXRoZW50aWNhdGlvblJlcXVlc3QaPS5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuU3RhcnRSZWF1dGhlbnRpY2F0aW9uUmVzcG9uc2USfwoOUmVhdXRoZW50aWNhdGUSNS5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuUmVhdXRoZW50aWNhdGVSZXF1ZXN0GjYubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLlJlYXV0aGVudGljYXRlUmVzcG9uc2USmgEKF0dldFNpZ25JbkRlbGl2ZXJ5U3RhdHVzEj4ubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLkdldFNpZ25JbkRlbGl2ZXJ5U3RhdHVzUmVxdWVzdBo/LmxhbmRpbmdfcGFnZV9idXNpbmVzc19zdWl0ZS52MS5HZXRTaWduSW5EZWxpdmVyeVN0YXR1c1Jlc3BvbnNlQm5abGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vbGFuZGluZy1wYWdlLWJ1c2luZXNzLXN1aXRlL3YxO2xhbmRpbmdfcGFnZV9idXNpbmVzc19zdWl0ZV92MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message landing_page_business_suite.v1.AccountSession
@@ -92,6 +92,11 @@ export type ListSessionsResponse = Message<"landing_page_business_suite.v1.ListS
    * @generated from field: repeated landing_page_business_suite.v1.AccountSession sessions = 1;
    */
   sessions: AccountSession[];
+
+  /**
+   * @generated from field: repeated landing_page_business_suite.v1.LinkedSignInProvider providers = 2;
+   */
+  providers: LinkedSignInProvider[];
 };
 
 /**
@@ -100,6 +105,67 @@ export type ListSessionsResponse = Message<"landing_page_business_suite.v1.ListS
  */
 export const ListSessionsResponseSchema: GenMessage<ListSessionsResponse> = /*@__PURE__*/
   messageDesc(file_landing_page_business_suite_v1_account_security, 2);
+
+/**
+ * @generated from message landing_page_business_suite.v1.LinkedSignInProvider
+ */
+export type LinkedSignInProvider = Message<"landing_page_business_suite.v1.LinkedSignInProvider"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string issuer = 2;
+   */
+  issuer: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp linked_at = 3;
+   */
+  linkedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message landing_page_business_suite.v1.LinkedSignInProvider.
+ * Use `create(LinkedSignInProviderSchema)` to create a new message.
+ */
+export const LinkedSignInProviderSchema: GenMessage<LinkedSignInProvider> = /*@__PURE__*/
+  messageDesc(file_landing_page_business_suite_v1_account_security, 3);
+
+/**
+ * @generated from message landing_page_business_suite.v1.RemoveProviderLinkRequest
+ */
+export type RemoveProviderLinkRequest = Message<"landing_page_business_suite.v1.RemoveProviderLinkRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message landing_page_business_suite.v1.RemoveProviderLinkRequest.
+ * Use `create(RemoveProviderLinkRequestSchema)` to create a new message.
+ */
+export const RemoveProviderLinkRequestSchema: GenMessage<RemoveProviderLinkRequest> = /*@__PURE__*/
+  messageDesc(file_landing_page_business_suite_v1_account_security, 4);
+
+/**
+ * @generated from message landing_page_business_suite.v1.RemoveProviderLinkResponse
+ */
+export type RemoveProviderLinkResponse = Message<"landing_page_business_suite.v1.RemoveProviderLinkResponse"> & {
+  /**
+   * @generated from field: bool removed = 1;
+   */
+  removed: boolean;
+};
+
+/**
+ * Describes the message landing_page_business_suite.v1.RemoveProviderLinkResponse.
+ * Use `create(RemoveProviderLinkResponseSchema)` to create a new message.
+ */
+export const RemoveProviderLinkResponseSchema: GenMessage<RemoveProviderLinkResponse> = /*@__PURE__*/
+  messageDesc(file_landing_page_business_suite_v1_account_security, 5);
 
 /**
  * @generated from message landing_page_business_suite.v1.RevokeSessionRequest
@@ -116,7 +182,7 @@ export type RevokeSessionRequest = Message<"landing_page_business_suite.v1.Revok
  * Use `create(RevokeSessionRequestSchema)` to create a new message.
  */
 export const RevokeSessionRequestSchema: GenMessage<RevokeSessionRequest> = /*@__PURE__*/
-  messageDesc(file_landing_page_business_suite_v1_account_security, 3);
+  messageDesc(file_landing_page_business_suite_v1_account_security, 6);
 
 /**
  * @generated from message landing_page_business_suite.v1.RevokeSessionResponse
@@ -133,7 +199,7 @@ export type RevokeSessionResponse = Message<"landing_page_business_suite.v1.Revo
  * Use `create(RevokeSessionResponseSchema)` to create a new message.
  */
 export const RevokeSessionResponseSchema: GenMessage<RevokeSessionResponse> = /*@__PURE__*/
-  messageDesc(file_landing_page_business_suite_v1_account_security, 4);
+  messageDesc(file_landing_page_business_suite_v1_account_security, 7);
 
 /**
  * @generated from message landing_page_business_suite.v1.RevokeOtherSessionsRequest
@@ -146,7 +212,7 @@ export type RevokeOtherSessionsRequest = Message<"landing_page_business_suite.v1
  * Use `create(RevokeOtherSessionsRequestSchema)` to create a new message.
  */
 export const RevokeOtherSessionsRequestSchema: GenMessage<RevokeOtherSessionsRequest> = /*@__PURE__*/
-  messageDesc(file_landing_page_business_suite_v1_account_security, 5);
+  messageDesc(file_landing_page_business_suite_v1_account_security, 8);
 
 /**
  * @generated from message landing_page_business_suite.v1.RevokeOtherSessionsResponse
@@ -163,7 +229,7 @@ export type RevokeOtherSessionsResponse = Message<"landing_page_business_suite.v
  * Use `create(RevokeOtherSessionsResponseSchema)` to create a new message.
  */
 export const RevokeOtherSessionsResponseSchema: GenMessage<RevokeOtherSessionsResponse> = /*@__PURE__*/
-  messageDesc(file_landing_page_business_suite_v1_account_security, 6);
+  messageDesc(file_landing_page_business_suite_v1_account_security, 9);
 
 /**
  * @generated from message landing_page_business_suite.v1.StartReauthenticationRequest
@@ -176,7 +242,7 @@ export type StartReauthenticationRequest = Message<"landing_page_business_suite.
  * Use `create(StartReauthenticationRequestSchema)` to create a new message.
  */
 export const StartReauthenticationRequestSchema: GenMessage<StartReauthenticationRequest> = /*@__PURE__*/
-  messageDesc(file_landing_page_business_suite_v1_account_security, 7);
+  messageDesc(file_landing_page_business_suite_v1_account_security, 10);
 
 /**
  * @generated from message landing_page_business_suite.v1.StartReauthenticationResponse
@@ -203,7 +269,7 @@ export type StartReauthenticationResponse = Message<"landing_page_business_suite
  * Use `create(StartReauthenticationResponseSchema)` to create a new message.
  */
 export const StartReauthenticationResponseSchema: GenMessage<StartReauthenticationResponse> = /*@__PURE__*/
-  messageDesc(file_landing_page_business_suite_v1_account_security, 8);
+  messageDesc(file_landing_page_business_suite_v1_account_security, 11);
 
 /**
  * @generated from message landing_page_business_suite.v1.ReauthenticateRequest
@@ -250,7 +316,7 @@ export type ReauthenticateRequest = Message<"landing_page_business_suite.v1.Reau
  * Use `create(ReauthenticateRequestSchema)` to create a new message.
  */
 export const ReauthenticateRequestSchema: GenMessage<ReauthenticateRequest> = /*@__PURE__*/
-  messageDesc(file_landing_page_business_suite_v1_account_security, 9);
+  messageDesc(file_landing_page_business_suite_v1_account_security, 12);
 
 /**
  * @generated from message landing_page_business_suite.v1.ReauthenticateResponse
@@ -272,7 +338,7 @@ export type ReauthenticateResponse = Message<"landing_page_business_suite.v1.Rea
  * Use `create(ReauthenticateResponseSchema)` to create a new message.
  */
 export const ReauthenticateResponseSchema: GenMessage<ReauthenticateResponse> = /*@__PURE__*/
-  messageDesc(file_landing_page_business_suite_v1_account_security, 10);
+  messageDesc(file_landing_page_business_suite_v1_account_security, 13);
 
 /**
  * @generated from message landing_page_business_suite.v1.GetSignInDeliveryStatusRequest
@@ -294,7 +360,7 @@ export type GetSignInDeliveryStatusRequest = Message<"landing_page_business_suit
  * Use `create(GetSignInDeliveryStatusRequestSchema)` to create a new message.
  */
 export const GetSignInDeliveryStatusRequestSchema: GenMessage<GetSignInDeliveryStatusRequest> = /*@__PURE__*/
-  messageDesc(file_landing_page_business_suite_v1_account_security, 11);
+  messageDesc(file_landing_page_business_suite_v1_account_security, 14);
 
 /**
  * @generated from message landing_page_business_suite.v1.GetSignInDeliveryStatusResponse
@@ -321,7 +387,7 @@ export type GetSignInDeliveryStatusResponse = Message<"landing_page_business_sui
  * Use `create(GetSignInDeliveryStatusResponseSchema)` to create a new message.
  */
 export const GetSignInDeliveryStatusResponseSchema: GenMessage<GetSignInDeliveryStatusResponse> = /*@__PURE__*/
-  messageDesc(file_landing_page_business_suite_v1_account_security, 12);
+  messageDesc(file_landing_page_business_suite_v1_account_security, 15);
 
 /**
  * AccountSecurityService exposes customer-owned session and reauthentication
@@ -337,6 +403,14 @@ export const AccountSecurityService: GenService<{
     methodKind: "unary";
     input: typeof ListSessionsRequestSchema;
     output: typeof ListSessionsResponseSchema;
+  },
+  /**
+   * @generated from rpc landing_page_business_suite.v1.AccountSecurityService.RemoveProviderLink
+   */
+  removeProviderLink: {
+    methodKind: "unary";
+    input: typeof RemoveProviderLinkRequestSchema;
+    output: typeof RemoveProviderLinkResponseSchema;
   },
   /**
    * @generated from rpc landing_page_business_suite.v1.AccountSecurityService.RevokeSession

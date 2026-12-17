@@ -33,6 +33,12 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// HeartbeatServicePreviewConversationProcedure is the fully-qualified name of the
+	// HeartbeatService's PreviewConversation RPC.
+	HeartbeatServicePreviewConversationProcedure = "/vrooli.prompt_manager.v1.heartbeat.HeartbeatService/PreviewConversation"
+	// HeartbeatServiceListConversationThreadsProcedure is the fully-qualified name of the
+	// HeartbeatService's ListConversationThreads RPC.
+	HeartbeatServiceListConversationThreadsProcedure = "/vrooli.prompt_manager.v1.heartbeat.HeartbeatService/ListConversationThreads"
 	// HeartbeatServiceListHeartbeatsProcedure is the fully-qualified name of the HeartbeatService's
 	// ListHeartbeats RPC.
 	HeartbeatServiceListHeartbeatsProcedure = "/vrooli.prompt_manager.v1.heartbeat.HeartbeatService/ListHeartbeats"
@@ -139,6 +145,9 @@ const (
 	HeartbeatServiceCreateInvestigationApplyRunProcedure = "/vrooli.prompt_manager.v1.heartbeat.HeartbeatService/CreateInvestigationApplyRun"
 	// HeartbeatServiceGetRunProcedure is the fully-qualified name of the HeartbeatService's GetRun RPC.
 	HeartbeatServiceGetRunProcedure = "/vrooli.prompt_manager.v1.heartbeat.HeartbeatService/GetRun"
+	// HeartbeatServiceGetRunTaskProcedure is the fully-qualified name of the HeartbeatService's
+	// GetRunTask RPC.
+	HeartbeatServiceGetRunTaskProcedure = "/vrooli.prompt_manager.v1.heartbeat.HeartbeatService/GetRunTask"
 	// HeartbeatServiceRetryRunProcedure is the fully-qualified name of the HeartbeatService's RetryRun
 	// RPC.
 	HeartbeatServiceRetryRunProcedure = "/vrooli.prompt_manager.v1.heartbeat.HeartbeatService/RetryRun"
@@ -192,6 +201,9 @@ const (
 // HeartbeatServiceClient is a client for the vrooli.prompt_manager.v1.heartbeat.HeartbeatService
 // service.
 type HeartbeatServiceClient interface {
+	// Read the configured member profile without reserving a thread or dispatching.
+	PreviewConversation(context.Context, *connect.Request[heartbeat.MemberRequest]) (*connect.Response[heartbeat.ConversationPreview], error)
+	ListConversationThreads(context.Context, *connect.Request[heartbeat.ListConversationThreadsRequest]) (*connect.Response[heartbeat.ListConversationThreadsResponse], error)
 	ListHeartbeats(context.Context, *connect.Request[heartbeat.TeamRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	GetHeartbeat(context.Context, *connect.Request[heartbeat.MemberRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	// Refreshes the owner-derived standing-supervision cut without dispatch.
@@ -230,6 +242,8 @@ type HeartbeatServiceClient interface {
 	CreateInvestigationRun(context.Context, *connect.Request[heartbeat.JsonMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	CreateInvestigationApplyRun(context.Context, *connect.Request[heartbeat.JsonMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	GetRun(context.Context, *connect.Request[heartbeat.RunRequest]) (*connect.Response[heartbeat.JsonResponse], error)
+	// Read the execution task bound to this run. Never returns the assembled prompt.
+	GetRunTask(context.Context, *connect.Request[heartbeat.RunRequest]) (*connect.Response[heartbeat.RunTask], error)
 	RetryRun(context.Context, *connect.Request[heartbeat.RunMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	GetRunEvents(context.Context, *connect.Request[heartbeat.RunQueryRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	ContinueRun(context.Context, *connect.Request[heartbeat.RunMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
@@ -260,6 +274,18 @@ func NewHeartbeatServiceClient(httpClient connect.HTTPClient, baseURL string, op
 	baseURL = strings.TrimRight(baseURL, "/")
 	heartbeatServiceMethods := heartbeat.File_prompt_manager_v1_heartbeat_heartbeat_proto.Services().ByName("HeartbeatService").Methods()
 	return &heartbeatServiceClient{
+		previewConversation: connect.NewClient[heartbeat.MemberRequest, heartbeat.ConversationPreview](
+			httpClient,
+			baseURL+HeartbeatServicePreviewConversationProcedure,
+			connect.WithSchema(heartbeatServiceMethods.ByName("PreviewConversation")),
+			connect.WithClientOptions(opts...),
+		),
+		listConversationThreads: connect.NewClient[heartbeat.ListConversationThreadsRequest, heartbeat.ListConversationThreadsResponse](
+			httpClient,
+			baseURL+HeartbeatServiceListConversationThreadsProcedure,
+			connect.WithSchema(heartbeatServiceMethods.ByName("ListConversationThreads")),
+			connect.WithClientOptions(opts...),
+		),
 		listHeartbeats: connect.NewClient[heartbeat.TeamRequest, heartbeat.JsonResponse](
 			httpClient,
 			baseURL+HeartbeatServiceListHeartbeatsProcedure,
@@ -476,6 +502,12 @@ func NewHeartbeatServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(heartbeatServiceMethods.ByName("GetRun")),
 			connect.WithClientOptions(opts...),
 		),
+		getRunTask: connect.NewClient[heartbeat.RunRequest, heartbeat.RunTask](
+			httpClient,
+			baseURL+HeartbeatServiceGetRunTaskProcedure,
+			connect.WithSchema(heartbeatServiceMethods.ByName("GetRunTask")),
+			connect.WithClientOptions(opts...),
+		),
 		retryRun: connect.NewClient[heartbeat.RunMutationRequest, heartbeat.JsonResponse](
 			httpClient,
 			baseURL+HeartbeatServiceRetryRunProcedure,
@@ -577,6 +609,8 @@ func NewHeartbeatServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // heartbeatServiceClient implements HeartbeatServiceClient.
 type heartbeatServiceClient struct {
+	previewConversation              *connect.Client[heartbeat.MemberRequest, heartbeat.ConversationPreview]
+	listConversationThreads          *connect.Client[heartbeat.ListConversationThreadsRequest, heartbeat.ListConversationThreadsResponse]
 	listHeartbeats                   *connect.Client[heartbeat.TeamRequest, heartbeat.JsonResponse]
 	getHeartbeat                     *connect.Client[heartbeat.MemberRequest, heartbeat.JsonResponse]
 	refreshSupervision               *connect.Client[heartbeat.MemberRequest, heartbeat.JsonResponse]
@@ -613,6 +647,7 @@ type heartbeatServiceClient struct {
 	createInvestigationRun           *connect.Client[heartbeat.JsonMutationRequest, heartbeat.JsonResponse]
 	createInvestigationApplyRun      *connect.Client[heartbeat.JsonMutationRequest, heartbeat.JsonResponse]
 	getRun                           *connect.Client[heartbeat.RunRequest, heartbeat.JsonResponse]
+	getRunTask                       *connect.Client[heartbeat.RunRequest, heartbeat.RunTask]
 	retryRun                         *connect.Client[heartbeat.RunMutationRequest, heartbeat.JsonResponse]
 	getRunEvents                     *connect.Client[heartbeat.RunQueryRequest, heartbeat.JsonResponse]
 	continueRun                      *connect.Client[heartbeat.RunMutationRequest, heartbeat.JsonResponse]
@@ -629,6 +664,18 @@ type heartbeatServiceClient struct {
 	previewPrompt                    *connect.Client[heartbeat.JsonMutationRequest, heartbeat.JsonResponse]
 	previewPromptStructured          *connect.Client[heartbeat.JsonMutationRequest, heartbeat.JsonResponse]
 	previewPromptMatrix              *connect.Client[heartbeat.TeamQueryRequest, heartbeat.JsonResponse]
+}
+
+// PreviewConversation calls
+// vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PreviewConversation.
+func (c *heartbeatServiceClient) PreviewConversation(ctx context.Context, req *connect.Request[heartbeat.MemberRequest]) (*connect.Response[heartbeat.ConversationPreview], error) {
+	return c.previewConversation.CallUnary(ctx, req)
+}
+
+// ListConversationThreads calls
+// vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListConversationThreads.
+func (c *heartbeatServiceClient) ListConversationThreads(ctx context.Context, req *connect.Request[heartbeat.ListConversationThreadsRequest]) (*connect.Response[heartbeat.ListConversationThreadsResponse], error) {
+	return c.listConversationThreads.CallUnary(ctx, req)
 }
 
 // ListHeartbeats calls vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListHeartbeats.
@@ -822,6 +869,11 @@ func (c *heartbeatServiceClient) GetRun(ctx context.Context, req *connect.Reques
 	return c.getRun.CallUnary(ctx, req)
 }
 
+// GetRunTask calls vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetRunTask.
+func (c *heartbeatServiceClient) GetRunTask(ctx context.Context, req *connect.Request[heartbeat.RunRequest]) (*connect.Response[heartbeat.RunTask], error) {
+	return c.getRunTask.CallUnary(ctx, req)
+}
+
 // RetryRun calls vrooli.prompt_manager.v1.heartbeat.HeartbeatService.RetryRun.
 func (c *heartbeatServiceClient) RetryRun(ctx context.Context, req *connect.Request[heartbeat.RunMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error) {
 	return c.retryRun.CallUnary(ctx, req)
@@ -915,6 +967,9 @@ func (c *heartbeatServiceClient) PreviewPromptMatrix(ctx context.Context, req *c
 // HeartbeatServiceHandler is an implementation of the
 // vrooli.prompt_manager.v1.heartbeat.HeartbeatService service.
 type HeartbeatServiceHandler interface {
+	// Read the configured member profile without reserving a thread or dispatching.
+	PreviewConversation(context.Context, *connect.Request[heartbeat.MemberRequest]) (*connect.Response[heartbeat.ConversationPreview], error)
+	ListConversationThreads(context.Context, *connect.Request[heartbeat.ListConversationThreadsRequest]) (*connect.Response[heartbeat.ListConversationThreadsResponse], error)
 	ListHeartbeats(context.Context, *connect.Request[heartbeat.TeamRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	GetHeartbeat(context.Context, *connect.Request[heartbeat.MemberRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	// Refreshes the owner-derived standing-supervision cut without dispatch.
@@ -953,6 +1008,8 @@ type HeartbeatServiceHandler interface {
 	CreateInvestigationRun(context.Context, *connect.Request[heartbeat.JsonMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	CreateInvestigationApplyRun(context.Context, *connect.Request[heartbeat.JsonMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	GetRun(context.Context, *connect.Request[heartbeat.RunRequest]) (*connect.Response[heartbeat.JsonResponse], error)
+	// Read the execution task bound to this run. Never returns the assembled prompt.
+	GetRunTask(context.Context, *connect.Request[heartbeat.RunRequest]) (*connect.Response[heartbeat.RunTask], error)
 	RetryRun(context.Context, *connect.Request[heartbeat.RunMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	GetRunEvents(context.Context, *connect.Request[heartbeat.RunQueryRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	ContinueRun(context.Context, *connect.Request[heartbeat.RunMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
@@ -978,6 +1035,18 @@ type HeartbeatServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewHeartbeatServiceHandler(svc HeartbeatServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	heartbeatServiceMethods := heartbeat.File_prompt_manager_v1_heartbeat_heartbeat_proto.Services().ByName("HeartbeatService").Methods()
+	heartbeatServicePreviewConversationHandler := connect.NewUnaryHandler(
+		HeartbeatServicePreviewConversationProcedure,
+		svc.PreviewConversation,
+		connect.WithSchema(heartbeatServiceMethods.ByName("PreviewConversation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	heartbeatServiceListConversationThreadsHandler := connect.NewUnaryHandler(
+		HeartbeatServiceListConversationThreadsProcedure,
+		svc.ListConversationThreads,
+		connect.WithSchema(heartbeatServiceMethods.ByName("ListConversationThreads")),
+		connect.WithHandlerOptions(opts...),
+	)
 	heartbeatServiceListHeartbeatsHandler := connect.NewUnaryHandler(
 		HeartbeatServiceListHeartbeatsProcedure,
 		svc.ListHeartbeats,
@@ -1194,6 +1263,12 @@ func NewHeartbeatServiceHandler(svc HeartbeatServiceHandler, opts ...connect.Han
 		connect.WithSchema(heartbeatServiceMethods.ByName("GetRun")),
 		connect.WithHandlerOptions(opts...),
 	)
+	heartbeatServiceGetRunTaskHandler := connect.NewUnaryHandler(
+		HeartbeatServiceGetRunTaskProcedure,
+		svc.GetRunTask,
+		connect.WithSchema(heartbeatServiceMethods.ByName("GetRunTask")),
+		connect.WithHandlerOptions(opts...),
+	)
 	heartbeatServiceRetryRunHandler := connect.NewUnaryHandler(
 		HeartbeatServiceRetryRunProcedure,
 		svc.RetryRun,
@@ -1292,6 +1367,10 @@ func NewHeartbeatServiceHandler(svc HeartbeatServiceHandler, opts ...connect.Han
 	)
 	return "/vrooli.prompt_manager.v1.heartbeat.HeartbeatService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case HeartbeatServicePreviewConversationProcedure:
+			heartbeatServicePreviewConversationHandler.ServeHTTP(w, r)
+		case HeartbeatServiceListConversationThreadsProcedure:
+			heartbeatServiceListConversationThreadsHandler.ServeHTTP(w, r)
 		case HeartbeatServiceListHeartbeatsProcedure:
 			heartbeatServiceListHeartbeatsHandler.ServeHTTP(w, r)
 		case HeartbeatServiceGetHeartbeatProcedure:
@@ -1364,6 +1443,8 @@ func NewHeartbeatServiceHandler(svc HeartbeatServiceHandler, opts ...connect.Han
 			heartbeatServiceCreateInvestigationApplyRunHandler.ServeHTTP(w, r)
 		case HeartbeatServiceGetRunProcedure:
 			heartbeatServiceGetRunHandler.ServeHTTP(w, r)
+		case HeartbeatServiceGetRunTaskProcedure:
+			heartbeatServiceGetRunTaskHandler.ServeHTTP(w, r)
 		case HeartbeatServiceRetryRunProcedure:
 			heartbeatServiceRetryRunHandler.ServeHTTP(w, r)
 		case HeartbeatServiceGetRunEventsProcedure:
@@ -1404,6 +1485,14 @@ func NewHeartbeatServiceHandler(svc HeartbeatServiceHandler, opts ...connect.Han
 
 // UnimplementedHeartbeatServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedHeartbeatServiceHandler struct{}
+
+func (UnimplementedHeartbeatServiceHandler) PreviewConversation(context.Context, *connect.Request[heartbeat.MemberRequest]) (*connect.Response[heartbeat.ConversationPreview], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PreviewConversation is not implemented"))
+}
+
+func (UnimplementedHeartbeatServiceHandler) ListConversationThreads(context.Context, *connect.Request[heartbeat.ListConversationThreadsRequest]) (*connect.Response[heartbeat.ListConversationThreadsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListConversationThreads is not implemented"))
+}
 
 func (UnimplementedHeartbeatServiceHandler) ListHeartbeats(context.Context, *connect.Request[heartbeat.TeamRequest]) (*connect.Response[heartbeat.JsonResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListHeartbeats is not implemented"))
@@ -1547,6 +1636,10 @@ func (UnimplementedHeartbeatServiceHandler) CreateInvestigationApplyRun(context.
 
 func (UnimplementedHeartbeatServiceHandler) GetRun(context.Context, *connect.Request[heartbeat.RunRequest]) (*connect.Response[heartbeat.JsonResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetRun is not implemented"))
+}
+
+func (UnimplementedHeartbeatServiceHandler) GetRunTask(context.Context, *connect.Request[heartbeat.RunRequest]) (*connect.Response[heartbeat.RunTask], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetRunTask is not implemented"))
 }
 
 func (UnimplementedHeartbeatServiceHandler) RetryRun(context.Context, *connect.Request[heartbeat.RunMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error) {

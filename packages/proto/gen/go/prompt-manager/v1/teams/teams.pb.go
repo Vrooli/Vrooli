@@ -795,6 +795,7 @@ func (x *TeamInput) GetHomePath() string {
 
 type ListTeamsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	IncludeRoster bool                   `protobuf:"varint,1,opt,name=include_roster,json=includeRoster,proto3" json:"include_roster,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -829,16 +830,68 @@ func (*ListTeamsRequest) Descriptor() ([]byte, []int) {
 	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{6}
 }
 
+func (x *ListTeamsRequest) GetIncludeRoster() bool {
+	if x != nil {
+		return x.IncludeRoster
+	}
+	return false
+}
+
+type TeamRoster struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AgentIds      []string               `protobuf:"bytes,1,rep,name=agent_ids,json=agentIds,proto3" json:"agent_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TeamRoster) Reset() {
+	*x = TeamRoster{}
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TeamRoster) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TeamRoster) ProtoMessage() {}
+
+func (x *TeamRoster) ProtoReflect() protoreflect.Message {
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TeamRoster.ProtoReflect.Descriptor instead.
+func (*TeamRoster) Descriptor() ([]byte, []int) {
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *TeamRoster) GetAgentIds() []string {
+	if x != nil {
+		return x.AgentIds
+	}
+	return nil
+}
+
 type ListTeamsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Teams         []*Team                `protobuf:"bytes,1,rep,name=teams,proto3" json:"teams,omitempty"`
+	Rosters       map[string]*TeamRoster `protobuf:"bytes,2,rep,name=rosters,proto3" json:"rosters,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListTeamsResponse) Reset() {
 	*x = ListTeamsResponse{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[7]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -850,7 +903,7 @@ func (x *ListTeamsResponse) String() string {
 func (*ListTeamsResponse) ProtoMessage() {}
 
 func (x *ListTeamsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[7]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -863,12 +916,19 @@ func (x *ListTeamsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTeamsResponse.ProtoReflect.Descriptor instead.
 func (*ListTeamsResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{7}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListTeamsResponse) GetTeams() []*Team {
 	if x != nil {
 		return x.Teams
+	}
+	return nil
+}
+
+func (x *ListTeamsResponse) GetRosters() map[string]*TeamRoster {
+	if x != nil {
+		return x.Rosters
 	}
 	return nil
 }
@@ -882,7 +942,7 @@ type GetTeamRequest struct {
 
 func (x *GetTeamRequest) Reset() {
 	*x = GetTeamRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[8]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -894,7 +954,7 @@ func (x *GetTeamRequest) String() string {
 func (*GetTeamRequest) ProtoMessage() {}
 
 func (x *GetTeamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[8]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -907,7 +967,7 @@ func (x *GetTeamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTeamRequest.ProtoReflect.Descriptor instead.
 func (*GetTeamRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{8}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetTeamRequest) GetId() string {
@@ -926,7 +986,7 @@ type CreateTeamRequest struct {
 
 func (x *CreateTeamRequest) Reset() {
 	*x = CreateTeamRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[9]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -938,7 +998,7 @@ func (x *CreateTeamRequest) String() string {
 func (*CreateTeamRequest) ProtoMessage() {}
 
 func (x *CreateTeamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[9]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -951,7 +1011,7 @@ func (x *CreateTeamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTeamRequest.ProtoReflect.Descriptor instead.
 func (*CreateTeamRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{9}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CreateTeamRequest) GetTeam() *TeamInput {
@@ -972,7 +1032,7 @@ type UpdateTeamRequest struct {
 
 func (x *UpdateTeamRequest) Reset() {
 	*x = UpdateTeamRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[10]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -984,7 +1044,7 @@ func (x *UpdateTeamRequest) String() string {
 func (*UpdateTeamRequest) ProtoMessage() {}
 
 func (x *UpdateTeamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[10]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -997,7 +1057,7 @@ func (x *UpdateTeamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTeamRequest.ProtoReflect.Descriptor instead.
 func (*UpdateTeamRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{10}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateTeamRequest) GetId() string {
@@ -1030,7 +1090,7 @@ type DeleteTeamRequest struct {
 
 func (x *DeleteTeamRequest) Reset() {
 	*x = DeleteTeamRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[11]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1042,7 +1102,7 @@ func (x *DeleteTeamRequest) String() string {
 func (*DeleteTeamRequest) ProtoMessage() {}
 
 func (x *DeleteTeamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[11]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1055,7 +1115,7 @@ func (x *DeleteTeamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTeamRequest.ProtoReflect.Descriptor instead.
 func (*DeleteTeamRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{11}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DeleteTeamRequest) GetId() string {
@@ -1073,7 +1133,7 @@ type DeleteTeamResponse struct {
 
 func (x *DeleteTeamResponse) Reset() {
 	*x = DeleteTeamResponse{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[12]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1085,7 +1145,7 @@ func (x *DeleteTeamResponse) String() string {
 func (*DeleteTeamResponse) ProtoMessage() {}
 
 func (x *DeleteTeamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[12]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1098,7 +1158,7 @@ func (x *DeleteTeamResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTeamResponse.ProtoReflect.Descriptor instead.
 func (*DeleteTeamResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{12}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{13}
 }
 
 type ExclusiveMember struct {
@@ -1111,7 +1171,7 @@ type ExclusiveMember struct {
 
 func (x *ExclusiveMember) Reset() {
 	*x = ExclusiveMember{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[13]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1123,7 +1183,7 @@ func (x *ExclusiveMember) String() string {
 func (*ExclusiveMember) ProtoMessage() {}
 
 func (x *ExclusiveMember) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[13]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1136,7 +1196,7 @@ func (x *ExclusiveMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExclusiveMember.ProtoReflect.Descriptor instead.
 func (*ExclusiveMember) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{13}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ExclusiveMember) GetAgentId() string {
@@ -1162,7 +1222,7 @@ type GetExclusiveMembersRequest struct {
 
 func (x *GetExclusiveMembersRequest) Reset() {
 	*x = GetExclusiveMembersRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[14]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1174,7 +1234,7 @@ func (x *GetExclusiveMembersRequest) String() string {
 func (*GetExclusiveMembersRequest) ProtoMessage() {}
 
 func (x *GetExclusiveMembersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[14]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1187,7 +1247,7 @@ func (x *GetExclusiveMembersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetExclusiveMembersRequest.ProtoReflect.Descriptor instead.
 func (*GetExclusiveMembersRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{14}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetExclusiveMembersRequest) GetTeamId() string {
@@ -1207,7 +1267,7 @@ type ExclusiveMembersResponse struct {
 
 func (x *ExclusiveMembersResponse) Reset() {
 	*x = ExclusiveMembersResponse{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[15]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1219,7 +1279,7 @@ func (x *ExclusiveMembersResponse) String() string {
 func (*ExclusiveMembersResponse) ProtoMessage() {}
 
 func (x *ExclusiveMembersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[15]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1232,7 +1292,7 @@ func (x *ExclusiveMembersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExclusiveMembersResponse.ProtoReflect.Descriptor instead.
 func (*ExclusiveMembersResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{15}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ExclusiveMembersResponse) GetTeamId() string {
@@ -1260,7 +1320,7 @@ type AddMemberRequest struct {
 
 func (x *AddMemberRequest) Reset() {
 	*x = AddMemberRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[16]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1272,7 +1332,7 @@ func (x *AddMemberRequest) String() string {
 func (*AddMemberRequest) ProtoMessage() {}
 
 func (x *AddMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[16]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1285,7 +1345,7 @@ func (x *AddMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddMemberRequest.ProtoReflect.Descriptor instead.
 func (*AddMemberRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{16}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *AddMemberRequest) GetTeamId() string {
@@ -1321,7 +1381,7 @@ type UpdateMemberRequest struct {
 
 func (x *UpdateMemberRequest) Reset() {
 	*x = UpdateMemberRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[17]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1333,7 +1393,7 @@ func (x *UpdateMemberRequest) String() string {
 func (*UpdateMemberRequest) ProtoMessage() {}
 
 func (x *UpdateMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[17]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1346,7 +1406,7 @@ func (x *UpdateMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMemberRequest.ProtoReflect.Descriptor instead.
 func (*UpdateMemberRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{17}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *UpdateMemberRequest) GetTeamId() string {
@@ -1387,7 +1447,7 @@ type RemoveMemberRequest struct {
 
 func (x *RemoveMemberRequest) Reset() {
 	*x = RemoveMemberRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[18]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1399,7 +1459,7 @@ func (x *RemoveMemberRequest) String() string {
 func (*RemoveMemberRequest) ProtoMessage() {}
 
 func (x *RemoveMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[18]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1412,7 +1472,7 @@ func (x *RemoveMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMemberRequest.ProtoReflect.Descriptor instead.
 func (*RemoveMemberRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{18}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RemoveMemberRequest) GetTeamId() string {
@@ -1437,7 +1497,7 @@ type RemoveMemberResponse struct {
 
 func (x *RemoveMemberResponse) Reset() {
 	*x = RemoveMemberResponse{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[19]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1449,7 +1509,7 @@ func (x *RemoveMemberResponse) String() string {
 func (*RemoveMemberResponse) ProtoMessage() {}
 
 func (x *RemoveMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[19]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1462,7 +1522,7 @@ func (x *RemoveMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMemberResponse.ProtoReflect.Descriptor instead.
 func (*RemoveMemberResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{19}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{20}
 }
 
 type GetRolesRequest struct {
@@ -1474,7 +1534,7 @@ type GetRolesRequest struct {
 
 func (x *GetRolesRequest) Reset() {
 	*x = GetRolesRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[20]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1486,7 +1546,7 @@ func (x *GetRolesRequest) String() string {
 func (*GetRolesRequest) ProtoMessage() {}
 
 func (x *GetRolesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[20]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1499,7 +1559,7 @@ func (x *GetRolesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRolesRequest.ProtoReflect.Descriptor instead.
 func (*GetRolesRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{20}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetRolesRequest) GetTeamId() string {
@@ -1518,7 +1578,7 @@ type GetRolesResponse struct {
 
 func (x *GetRolesResponse) Reset() {
 	*x = GetRolesResponse{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[21]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1530,7 +1590,7 @@ func (x *GetRolesResponse) String() string {
 func (*GetRolesResponse) ProtoMessage() {}
 
 func (x *GetRolesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[21]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1543,7 +1603,7 @@ func (x *GetRolesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRolesResponse.ProtoReflect.Descriptor instead.
 func (*GetRolesResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{21}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetRolesResponse) GetRoles() []*Role {
@@ -1563,7 +1623,7 @@ type SetRolesRequest struct {
 
 func (x *SetRolesRequest) Reset() {
 	*x = SetRolesRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[22]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1575,7 +1635,7 @@ func (x *SetRolesRequest) String() string {
 func (*SetRolesRequest) ProtoMessage() {}
 
 func (x *SetRolesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[22]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1588,7 +1648,7 @@ func (x *SetRolesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRolesRequest.ProtoReflect.Descriptor instead.
 func (*SetRolesRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{22}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SetRolesRequest) GetTeamId() string {
@@ -1616,7 +1676,7 @@ type SharedFileEntry struct {
 
 func (x *SharedFileEntry) Reset() {
 	*x = SharedFileEntry{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[23]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1628,7 +1688,7 @@ func (x *SharedFileEntry) String() string {
 func (*SharedFileEntry) ProtoMessage() {}
 
 func (x *SharedFileEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[23]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1641,7 +1701,7 @@ func (x *SharedFileEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SharedFileEntry.ProtoReflect.Descriptor instead.
 func (*SharedFileEntry) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{23}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *SharedFileEntry) GetPath() string {
@@ -1674,7 +1734,7 @@ type ListSharedFilesRequest struct {
 
 func (x *ListSharedFilesRequest) Reset() {
 	*x = ListSharedFilesRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[24]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1686,7 +1746,7 @@ func (x *ListSharedFilesRequest) String() string {
 func (*ListSharedFilesRequest) ProtoMessage() {}
 
 func (x *ListSharedFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[24]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1699,7 +1759,7 @@ func (x *ListSharedFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSharedFilesRequest.ProtoReflect.Descriptor instead.
 func (*ListSharedFilesRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{24}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListSharedFilesRequest) GetTeamId() string {
@@ -1719,7 +1779,7 @@ type ListSharedFilesResponse struct {
 
 func (x *ListSharedFilesResponse) Reset() {
 	*x = ListSharedFilesResponse{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[25]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1731,7 +1791,7 @@ func (x *ListSharedFilesResponse) String() string {
 func (*ListSharedFilesResponse) ProtoMessage() {}
 
 func (x *ListSharedFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[25]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1744,7 +1804,7 @@ func (x *ListSharedFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSharedFilesResponse.ProtoReflect.Descriptor instead.
 func (*ListSharedFilesResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{25}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListSharedFilesResponse) GetTeamId() string {
@@ -1776,7 +1836,7 @@ type SharedFileContent struct {
 
 func (x *SharedFileContent) Reset() {
 	*x = SharedFileContent{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[26]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1788,7 +1848,7 @@ func (x *SharedFileContent) String() string {
 func (*SharedFileContent) ProtoMessage() {}
 
 func (x *SharedFileContent) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[26]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1801,7 +1861,7 @@ func (x *SharedFileContent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SharedFileContent.ProtoReflect.Descriptor instead.
 func (*SharedFileContent) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{26}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SharedFileContent) GetTeamId() string {
@@ -1863,7 +1923,7 @@ type GetSharedFileRequest struct {
 
 func (x *GetSharedFileRequest) Reset() {
 	*x = GetSharedFileRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[27]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1875,7 +1935,7 @@ func (x *GetSharedFileRequest) String() string {
 func (*GetSharedFileRequest) ProtoMessage() {}
 
 func (x *GetSharedFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[27]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1888,7 +1948,7 @@ func (x *GetSharedFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSharedFileRequest.ProtoReflect.Descriptor instead.
 func (*GetSharedFileRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{27}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetSharedFileRequest) GetTeamId() string {
@@ -1916,7 +1976,7 @@ type SetSharedFileRequest struct {
 
 func (x *SetSharedFileRequest) Reset() {
 	*x = SetSharedFileRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[28]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1928,7 +1988,7 @@ func (x *SetSharedFileRequest) String() string {
 func (*SetSharedFileRequest) ProtoMessage() {}
 
 func (x *SetSharedFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[28]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1941,7 +2001,7 @@ func (x *SetSharedFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSharedFileRequest.ProtoReflect.Descriptor instead.
 func (*SetSharedFileRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{28}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SetSharedFileRequest) GetTeamId() string {
@@ -1977,7 +2037,7 @@ type CreateSharedFileRequest struct {
 
 func (x *CreateSharedFileRequest) Reset() {
 	*x = CreateSharedFileRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[29]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1989,7 +2049,7 @@ func (x *CreateSharedFileRequest) String() string {
 func (*CreateSharedFileRequest) ProtoMessage() {}
 
 func (x *CreateSharedFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[29]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2002,7 +2062,7 @@ func (x *CreateSharedFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSharedFileRequest.ProtoReflect.Descriptor instead.
 func (*CreateSharedFileRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{29}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CreateSharedFileRequest) GetTeamId() string {
@@ -2044,7 +2104,7 @@ type RenameSharedFileRequest struct {
 
 func (x *RenameSharedFileRequest) Reset() {
 	*x = RenameSharedFileRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[30]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2056,7 +2116,7 @@ func (x *RenameSharedFileRequest) String() string {
 func (*RenameSharedFileRequest) ProtoMessage() {}
 
 func (x *RenameSharedFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[30]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2069,7 +2129,7 @@ func (x *RenameSharedFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameSharedFileRequest.ProtoReflect.Descriptor instead.
 func (*RenameSharedFileRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{30}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *RenameSharedFileRequest) GetTeamId() string {
@@ -2103,7 +2163,7 @@ type DeleteSharedFileRequest struct {
 
 func (x *DeleteSharedFileRequest) Reset() {
 	*x = DeleteSharedFileRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[31]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2115,7 +2175,7 @@ func (x *DeleteSharedFileRequest) String() string {
 func (*DeleteSharedFileRequest) ProtoMessage() {}
 
 func (x *DeleteSharedFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[31]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2128,7 +2188,7 @@ func (x *DeleteSharedFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSharedFileRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSharedFileRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{31}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *DeleteSharedFileRequest) GetTeamId() string {
@@ -2153,7 +2213,7 @@ type DeleteSharedFileResponse struct {
 
 func (x *DeleteSharedFileResponse) Reset() {
 	*x = DeleteSharedFileResponse{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[32]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2165,7 +2225,7 @@ func (x *DeleteSharedFileResponse) String() string {
 func (*DeleteSharedFileResponse) ProtoMessage() {}
 
 func (x *DeleteSharedFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[32]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2178,7 +2238,7 @@ func (x *DeleteSharedFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSharedFileResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSharedFileResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{32}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{33}
 }
 
 type ListEffortWorkspacesRequest struct {
@@ -2190,7 +2250,7 @@ type ListEffortWorkspacesRequest struct {
 
 func (x *ListEffortWorkspacesRequest) Reset() {
 	*x = ListEffortWorkspacesRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[33]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2202,7 +2262,7 @@ func (x *ListEffortWorkspacesRequest) String() string {
 func (*ListEffortWorkspacesRequest) ProtoMessage() {}
 
 func (x *ListEffortWorkspacesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[33]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2215,7 +2275,7 @@ func (x *ListEffortWorkspacesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEffortWorkspacesRequest.ProtoReflect.Descriptor instead.
 func (*ListEffortWorkspacesRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{33}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ListEffortWorkspacesRequest) GetTeamId() string {
@@ -2236,7 +2296,7 @@ type EffortWorkspaceFile struct {
 
 func (x *EffortWorkspaceFile) Reset() {
 	*x = EffortWorkspaceFile{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[34]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2248,7 +2308,7 @@ func (x *EffortWorkspaceFile) String() string {
 func (*EffortWorkspaceFile) ProtoMessage() {}
 
 func (x *EffortWorkspaceFile) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[34]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2261,7 +2321,7 @@ func (x *EffortWorkspaceFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EffortWorkspaceFile.ProtoReflect.Descriptor instead.
 func (*EffortWorkspaceFile) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{34}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *EffortWorkspaceFile) GetPath() string {
@@ -2297,7 +2357,7 @@ type EffortWorkspace struct {
 
 func (x *EffortWorkspace) Reset() {
 	*x = EffortWorkspace{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[35]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2309,7 +2369,7 @@ func (x *EffortWorkspace) String() string {
 func (*EffortWorkspace) ProtoMessage() {}
 
 func (x *EffortWorkspace) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[35]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2322,7 +2382,7 @@ func (x *EffortWorkspace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EffortWorkspace.ProtoReflect.Descriptor instead.
 func (*EffortWorkspace) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{35}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *EffortWorkspace) GetEffortRef() string {
@@ -2363,7 +2423,7 @@ type EffortWorkspaceUnavailable struct {
 
 func (x *EffortWorkspaceUnavailable) Reset() {
 	*x = EffortWorkspaceUnavailable{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[36]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2375,7 +2435,7 @@ func (x *EffortWorkspaceUnavailable) String() string {
 func (*EffortWorkspaceUnavailable) ProtoMessage() {}
 
 func (x *EffortWorkspaceUnavailable) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[36]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2388,7 +2448,7 @@ func (x *EffortWorkspaceUnavailable) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EffortWorkspaceUnavailable.ProtoReflect.Descriptor instead.
 func (*EffortWorkspaceUnavailable) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{36}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *EffortWorkspaceUnavailable) GetEffortRef() string {
@@ -2416,7 +2476,7 @@ type EffortWorkspaceListResponse struct {
 
 func (x *EffortWorkspaceListResponse) Reset() {
 	*x = EffortWorkspaceListResponse{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[37]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2428,7 +2488,7 @@ func (x *EffortWorkspaceListResponse) String() string {
 func (*EffortWorkspaceListResponse) ProtoMessage() {}
 
 func (x *EffortWorkspaceListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[37]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2441,7 +2501,7 @@ func (x *EffortWorkspaceListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EffortWorkspaceListResponse.ProtoReflect.Descriptor instead.
 func (*EffortWorkspaceListResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{37}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *EffortWorkspaceListResponse) GetTeamId() string {
@@ -2475,7 +2535,7 @@ type GetEffortWorkspaceContentRequest struct {
 
 func (x *GetEffortWorkspaceContentRequest) Reset() {
 	*x = GetEffortWorkspaceContentRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[38]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2487,7 +2547,7 @@ func (x *GetEffortWorkspaceContentRequest) String() string {
 func (*GetEffortWorkspaceContentRequest) ProtoMessage() {}
 
 func (x *GetEffortWorkspaceContentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[38]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2500,7 +2560,7 @@ func (x *GetEffortWorkspaceContentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEffortWorkspaceContentRequest.ProtoReflect.Descriptor instead.
 func (*GetEffortWorkspaceContentRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{38}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GetEffortWorkspaceContentRequest) GetEffortRef() string {
@@ -2532,7 +2592,7 @@ type EffortWorkspaceContent struct {
 
 func (x *EffortWorkspaceContent) Reset() {
 	*x = EffortWorkspaceContent{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[39]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2544,7 +2604,7 @@ func (x *EffortWorkspaceContent) String() string {
 func (*EffortWorkspaceContent) ProtoMessage() {}
 
 func (x *EffortWorkspaceContent) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[39]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2557,7 +2617,7 @@ func (x *EffortWorkspaceContent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EffortWorkspaceContent.ProtoReflect.Descriptor instead.
 func (*EffortWorkspaceContent) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{39}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *EffortWorkspaceContent) GetEffortRef() string {
@@ -2619,7 +2679,7 @@ type OrgEdge struct {
 
 func (x *OrgEdge) Reset() {
 	*x = OrgEdge{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[40]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2631,7 +2691,7 @@ func (x *OrgEdge) String() string {
 func (*OrgEdge) ProtoMessage() {}
 
 func (x *OrgEdge) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[40]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2644,7 +2704,7 @@ func (x *OrgEdge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrgEdge.ProtoReflect.Descriptor instead.
 func (*OrgEdge) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{40}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *OrgEdge) GetManagerAgentId() string {
@@ -2674,7 +2734,7 @@ type ManagedTeamEdge struct {
 
 func (x *ManagedTeamEdge) Reset() {
 	*x = ManagedTeamEdge{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[41]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2686,7 +2746,7 @@ func (x *ManagedTeamEdge) String() string {
 func (*ManagedTeamEdge) ProtoMessage() {}
 
 func (x *ManagedTeamEdge) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[41]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2699,7 +2759,7 @@ func (x *ManagedTeamEdge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManagedTeamEdge.ProtoReflect.Descriptor instead.
 func (*ManagedTeamEdge) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{41}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ManagedTeamEdge) GetManagerTeamId() string {
@@ -2748,7 +2808,7 @@ type OrgChart struct {
 
 func (x *OrgChart) Reset() {
 	*x = OrgChart{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[42]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2760,7 +2820,7 @@ func (x *OrgChart) String() string {
 func (*OrgChart) ProtoMessage() {}
 
 func (x *OrgChart) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[42]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2773,7 +2833,7 @@ func (x *OrgChart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrgChart.ProtoReflect.Descriptor instead.
 func (*OrgChart) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{42}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *OrgChart) GetTeamId() string {
@@ -2806,7 +2866,7 @@ type GetOrgChartRequest struct {
 
 func (x *GetOrgChartRequest) Reset() {
 	*x = GetOrgChartRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[43]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2818,7 +2878,7 @@ func (x *GetOrgChartRequest) String() string {
 func (*GetOrgChartRequest) ProtoMessage() {}
 
 func (x *GetOrgChartRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[43]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2831,7 +2891,7 @@ func (x *GetOrgChartRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOrgChartRequest.ProtoReflect.Descriptor instead.
 func (*GetOrgChartRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{43}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *GetOrgChartRequest) GetTeamId() string {
@@ -2852,7 +2912,7 @@ type SetOrgChartRequest struct {
 
 func (x *SetOrgChartRequest) Reset() {
 	*x = SetOrgChartRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[44]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2864,7 +2924,7 @@ func (x *SetOrgChartRequest) String() string {
 func (*SetOrgChartRequest) ProtoMessage() {}
 
 func (x *SetOrgChartRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[44]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2877,7 +2937,7 @@ func (x *SetOrgChartRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetOrgChartRequest.ProtoReflect.Descriptor instead.
 func (*SetOrgChartRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{44}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *SetOrgChartRequest) GetTeamId() string {
@@ -2912,7 +2972,7 @@ type UpdateOrgChartEdgeRequest struct {
 
 func (x *UpdateOrgChartEdgeRequest) Reset() {
 	*x = UpdateOrgChartEdgeRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[45]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2924,7 +2984,7 @@ func (x *UpdateOrgChartEdgeRequest) String() string {
 func (*UpdateOrgChartEdgeRequest) ProtoMessage() {}
 
 func (x *UpdateOrgChartEdgeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[45]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2937,7 +2997,7 @@ func (x *UpdateOrgChartEdgeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateOrgChartEdgeRequest.ProtoReflect.Descriptor instead.
 func (*UpdateOrgChartEdgeRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{45}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *UpdateOrgChartEdgeRequest) GetTeamId() string {
@@ -2971,7 +3031,7 @@ type DeleteOrgChartEdgeRequest struct {
 
 func (x *DeleteOrgChartEdgeRequest) Reset() {
 	*x = DeleteOrgChartEdgeRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[46]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2983,7 +3043,7 @@ func (x *DeleteOrgChartEdgeRequest) String() string {
 func (*DeleteOrgChartEdgeRequest) ProtoMessage() {}
 
 func (x *DeleteOrgChartEdgeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[46]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2996,7 +3056,7 @@ func (x *DeleteOrgChartEdgeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteOrgChartEdgeRequest.ProtoReflect.Descriptor instead.
 func (*DeleteOrgChartEdgeRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{46}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *DeleteOrgChartEdgeRequest) GetTeamId() string {
@@ -3027,7 +3087,7 @@ type Message struct {
 
 func (x *Message) Reset() {
 	*x = Message{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[47]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3039,7 +3099,7 @@ func (x *Message) String() string {
 func (*Message) ProtoMessage() {}
 
 func (x *Message) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[47]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3052,7 +3112,7 @@ func (x *Message) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Message.ProtoReflect.Descriptor instead.
 func (*Message) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{47}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *Message) GetId() string {
@@ -3108,7 +3168,7 @@ type Inbox struct {
 
 func (x *Inbox) Reset() {
 	*x = Inbox{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[48]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3120,7 +3180,7 @@ func (x *Inbox) String() string {
 func (*Inbox) ProtoMessage() {}
 
 func (x *Inbox) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[48]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3133,7 +3193,7 @@ func (x *Inbox) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Inbox.ProtoReflect.Descriptor instead.
 func (*Inbox) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{48}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *Inbox) GetTeamId() string {
@@ -3167,7 +3227,7 @@ type ListMessagesRequest struct {
 
 func (x *ListMessagesRequest) Reset() {
 	*x = ListMessagesRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[49]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3179,7 +3239,7 @@ func (x *ListMessagesRequest) String() string {
 func (*ListMessagesRequest) ProtoMessage() {}
 
 func (x *ListMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[49]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3192,7 +3252,7 @@ func (x *ListMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMessagesRequest.ProtoReflect.Descriptor instead.
 func (*ListMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{49}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ListMessagesRequest) GetTeamId() string {
@@ -3221,7 +3281,7 @@ type SendMessageRequest struct {
 
 func (x *SendMessageRequest) Reset() {
 	*x = SendMessageRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[50]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3233,7 +3293,7 @@ func (x *SendMessageRequest) String() string {
 func (*SendMessageRequest) ProtoMessage() {}
 
 func (x *SendMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[50]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3246,7 +3306,7 @@ func (x *SendMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMessageRequest.ProtoReflect.Descriptor instead.
 func (*SendMessageRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{50}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *SendMessageRequest) GetTeamId() string {
@@ -3287,7 +3347,7 @@ type ClearMessagesRequest struct {
 
 func (x *ClearMessagesRequest) Reset() {
 	*x = ClearMessagesRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[51]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3299,7 +3359,7 @@ func (x *ClearMessagesRequest) String() string {
 func (*ClearMessagesRequest) ProtoMessage() {}
 
 func (x *ClearMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[51]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3312,7 +3372,7 @@ func (x *ClearMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearMessagesRequest.ProtoReflect.Descriptor instead.
 func (*ClearMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{51}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ClearMessagesRequest) GetTeamId() string {
@@ -3337,7 +3397,7 @@ type ClearMessagesResponse struct {
 
 func (x *ClearMessagesResponse) Reset() {
 	*x = ClearMessagesResponse{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[52]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3349,7 +3409,7 @@ func (x *ClearMessagesResponse) String() string {
 func (*ClearMessagesResponse) ProtoMessage() {}
 
 func (x *ClearMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[52]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3362,7 +3422,7 @@ func (x *ClearMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearMessagesResponse.ProtoReflect.Descriptor instead.
 func (*ClearMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{52}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{53}
 }
 
 type DeleteMessageRequest struct {
@@ -3376,7 +3436,7 @@ type DeleteMessageRequest struct {
 
 func (x *DeleteMessageRequest) Reset() {
 	*x = DeleteMessageRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[53]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3388,7 +3448,7 @@ func (x *DeleteMessageRequest) String() string {
 func (*DeleteMessageRequest) ProtoMessage() {}
 
 func (x *DeleteMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[53]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3401,7 +3461,7 @@ func (x *DeleteMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMessageRequest.ProtoReflect.Descriptor instead.
 func (*DeleteMessageRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{53}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *DeleteMessageRequest) GetTeamId() string {
@@ -3433,7 +3493,7 @@ type DeleteMessageResponse struct {
 
 func (x *DeleteMessageResponse) Reset() {
 	*x = DeleteMessageResponse{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[54]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3445,7 +3505,7 @@ func (x *DeleteMessageResponse) String() string {
 func (*DeleteMessageResponse) ProtoMessage() {}
 
 func (x *DeleteMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[54]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3458,7 +3518,7 @@ func (x *DeleteMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMessageResponse.ProtoReflect.Descriptor instead.
 func (*DeleteMessageResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{54}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{55}
 }
 
 type AvailableClaudeCodeTeam struct {
@@ -3471,7 +3531,7 @@ type AvailableClaudeCodeTeam struct {
 
 func (x *AvailableClaudeCodeTeam) Reset() {
 	*x = AvailableClaudeCodeTeam{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[55]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3483,7 +3543,7 @@ func (x *AvailableClaudeCodeTeam) String() string {
 func (*AvailableClaudeCodeTeam) ProtoMessage() {}
 
 func (x *AvailableClaudeCodeTeam) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[55]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3496,7 +3556,7 @@ func (x *AvailableClaudeCodeTeam) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AvailableClaudeCodeTeam.ProtoReflect.Descriptor instead.
 func (*AvailableClaudeCodeTeam) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{55}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *AvailableClaudeCodeTeam) GetName() string {
@@ -3521,7 +3581,7 @@ type ListAvailableClaudeCodeTeamsRequest struct {
 
 func (x *ListAvailableClaudeCodeTeamsRequest) Reset() {
 	*x = ListAvailableClaudeCodeTeamsRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[56]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3533,7 +3593,7 @@ func (x *ListAvailableClaudeCodeTeamsRequest) String() string {
 func (*ListAvailableClaudeCodeTeamsRequest) ProtoMessage() {}
 
 func (x *ListAvailableClaudeCodeTeamsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[56]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3546,7 +3606,7 @@ func (x *ListAvailableClaudeCodeTeamsRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use ListAvailableClaudeCodeTeamsRequest.ProtoReflect.Descriptor instead.
 func (*ListAvailableClaudeCodeTeamsRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{56}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{57}
 }
 
 type ListAvailableClaudeCodeTeamsResponse struct {
@@ -3558,7 +3618,7 @@ type ListAvailableClaudeCodeTeamsResponse struct {
 
 func (x *ListAvailableClaudeCodeTeamsResponse) Reset() {
 	*x = ListAvailableClaudeCodeTeamsResponse{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[57]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3570,7 +3630,7 @@ func (x *ListAvailableClaudeCodeTeamsResponse) String() string {
 func (*ListAvailableClaudeCodeTeamsResponse) ProtoMessage() {}
 
 func (x *ListAvailableClaudeCodeTeamsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[57]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3583,7 +3643,7 @@ func (x *ListAvailableClaudeCodeTeamsResponse) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use ListAvailableClaudeCodeTeamsResponse.ProtoReflect.Descriptor instead.
 func (*ListAvailableClaudeCodeTeamsResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{57}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ListAvailableClaudeCodeTeamsResponse) GetTeams() []*AvailableClaudeCodeTeam {
@@ -3602,7 +3662,7 @@ type ImportClaudeCodeTeamRequest struct {
 
 func (x *ImportClaudeCodeTeamRequest) Reset() {
 	*x = ImportClaudeCodeTeamRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[58]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3614,7 +3674,7 @@ func (x *ImportClaudeCodeTeamRequest) String() string {
 func (*ImportClaudeCodeTeamRequest) ProtoMessage() {}
 
 func (x *ImportClaudeCodeTeamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[58]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3627,7 +3687,7 @@ func (x *ImportClaudeCodeTeamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportClaudeCodeTeamRequest.ProtoReflect.Descriptor instead.
 func (*ImportClaudeCodeTeamRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{58}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ImportClaudeCodeTeamRequest) GetTeamName() string {
@@ -3646,7 +3706,7 @@ type ExportClaudeCodeTeamRequest struct {
 
 func (x *ExportClaudeCodeTeamRequest) Reset() {
 	*x = ExportClaudeCodeTeamRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[59]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3658,7 +3718,7 @@ func (x *ExportClaudeCodeTeamRequest) String() string {
 func (*ExportClaudeCodeTeamRequest) ProtoMessage() {}
 
 func (x *ExportClaudeCodeTeamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[59]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3671,7 +3731,7 @@ func (x *ExportClaudeCodeTeamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportClaudeCodeTeamRequest.ProtoReflect.Descriptor instead.
 func (*ExportClaudeCodeTeamRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{59}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ExportClaudeCodeTeamRequest) GetTeamId() string {
@@ -3691,7 +3751,7 @@ type ExportClaudeCodeTeamResponse struct {
 
 func (x *ExportClaudeCodeTeamResponse) Reset() {
 	*x = ExportClaudeCodeTeamResponse{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[60]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3703,7 +3763,7 @@ func (x *ExportClaudeCodeTeamResponse) String() string {
 func (*ExportClaudeCodeTeamResponse) ProtoMessage() {}
 
 func (x *ExportClaudeCodeTeamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[60]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3716,7 +3776,7 @@ func (x *ExportClaudeCodeTeamResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportClaudeCodeTeamResponse.ProtoReflect.Descriptor instead.
 func (*ExportClaudeCodeTeamResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{60}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ExportClaudeCodeTeamResponse) GetTeamId() string {
@@ -3753,7 +3813,7 @@ type KnowledgeEntry struct {
 
 func (x *KnowledgeEntry) Reset() {
 	*x = KnowledgeEntry{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[61]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3765,7 +3825,7 @@ func (x *KnowledgeEntry) String() string {
 func (*KnowledgeEntry) ProtoMessage() {}
 
 func (x *KnowledgeEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[61]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3778,7 +3838,7 @@ func (x *KnowledgeEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KnowledgeEntry.ProtoReflect.Descriptor instead.
 func (*KnowledgeEntry) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{61}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *KnowledgeEntry) GetId() string {
@@ -3868,7 +3928,7 @@ type KnowledgeClosure struct {
 
 func (x *KnowledgeClosure) Reset() {
 	*x = KnowledgeClosure{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[62]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3880,7 +3940,7 @@ func (x *KnowledgeClosure) String() string {
 func (*KnowledgeClosure) ProtoMessage() {}
 
 func (x *KnowledgeClosure) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[62]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3893,7 +3953,7 @@ func (x *KnowledgeClosure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KnowledgeClosure.ProtoReflect.Descriptor instead.
 func (*KnowledgeClosure) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{62}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *KnowledgeClosure) GetKnowledgeId() string {
@@ -3952,7 +4012,7 @@ type ListKnowledgeRequest struct {
 
 func (x *ListKnowledgeRequest) Reset() {
 	*x = ListKnowledgeRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[63]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3964,7 +4024,7 @@ func (x *ListKnowledgeRequest) String() string {
 func (*ListKnowledgeRequest) ProtoMessage() {}
 
 func (x *ListKnowledgeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[63]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3977,7 +4037,7 @@ func (x *ListKnowledgeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKnowledgeRequest.ProtoReflect.Descriptor instead.
 func (*ListKnowledgeRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{63}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ListKnowledgeRequest) GetTeamId() string {
@@ -4027,7 +4087,7 @@ type ListKnowledgeResponse struct {
 
 func (x *ListKnowledgeResponse) Reset() {
 	*x = ListKnowledgeResponse{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[64]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4039,7 +4099,7 @@ func (x *ListKnowledgeResponse) String() string {
 func (*ListKnowledgeResponse) ProtoMessage() {}
 
 func (x *ListKnowledgeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[64]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4052,7 +4112,7 @@ func (x *ListKnowledgeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKnowledgeResponse.ProtoReflect.Descriptor instead.
 func (*ListKnowledgeResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{64}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *ListKnowledgeResponse) GetTeamId() string {
@@ -4089,7 +4149,7 @@ type CloseKnowledgeRequest struct {
 
 func (x *CloseKnowledgeRequest) Reset() {
 	*x = CloseKnowledgeRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[65]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4101,7 +4161,7 @@ func (x *CloseKnowledgeRequest) String() string {
 func (*CloseKnowledgeRequest) ProtoMessage() {}
 
 func (x *CloseKnowledgeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[65]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4114,7 +4174,7 @@ func (x *CloseKnowledgeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseKnowledgeRequest.ProtoReflect.Descriptor instead.
 func (*CloseKnowledgeRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{65}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *CloseKnowledgeRequest) GetTeamId() string {
@@ -4166,7 +4226,7 @@ type AddKnowledgeRequest struct {
 
 func (x *AddKnowledgeRequest) Reset() {
 	*x = AddKnowledgeRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[66]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4178,7 +4238,7 @@ func (x *AddKnowledgeRequest) String() string {
 func (*AddKnowledgeRequest) ProtoMessage() {}
 
 func (x *AddKnowledgeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[66]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4191,7 +4251,7 @@ func (x *AddKnowledgeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddKnowledgeRequest.ProtoReflect.Descriptor instead.
 func (*AddKnowledgeRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{66}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *AddKnowledgeRequest) GetTeamId() string {
@@ -4251,7 +4311,7 @@ type UpdateKnowledgeRequest struct {
 
 func (x *UpdateKnowledgeRequest) Reset() {
 	*x = UpdateKnowledgeRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[67]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4263,7 +4323,7 @@ func (x *UpdateKnowledgeRequest) String() string {
 func (*UpdateKnowledgeRequest) ProtoMessage() {}
 
 func (x *UpdateKnowledgeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[67]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4276,7 +4336,7 @@ func (x *UpdateKnowledgeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateKnowledgeRequest.ProtoReflect.Descriptor instead.
 func (*UpdateKnowledgeRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{67}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *UpdateKnowledgeRequest) GetTeamId() string {
@@ -4338,7 +4398,7 @@ type DeleteKnowledgeRequest struct {
 
 func (x *DeleteKnowledgeRequest) Reset() {
 	*x = DeleteKnowledgeRequest{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[68]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4350,7 +4410,7 @@ func (x *DeleteKnowledgeRequest) String() string {
 func (*DeleteKnowledgeRequest) ProtoMessage() {}
 
 func (x *DeleteKnowledgeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[68]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4363,7 +4423,7 @@ func (x *DeleteKnowledgeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteKnowledgeRequest.ProtoReflect.Descriptor instead.
 func (*DeleteKnowledgeRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{68}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *DeleteKnowledgeRequest) GetTeamId() string {
@@ -4388,7 +4448,7 @@ type DeleteKnowledgeResponse struct {
 
 func (x *DeleteKnowledgeResponse) Reset() {
 	*x = DeleteKnowledgeResponse{}
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[69]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4400,7 +4460,7 @@ func (x *DeleteKnowledgeResponse) String() string {
 func (*DeleteKnowledgeResponse) ProtoMessage() {}
 
 func (x *DeleteKnowledgeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[69]
+	mi := &file_prompt_manager_v1_teams_teams_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4413,7 +4473,7 @@ func (x *DeleteKnowledgeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteKnowledgeResponse.ProtoReflect.Descriptor instead.
 func (*DeleteKnowledgeResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{69}
+	return file_prompt_manager_v1_teams_teams_proto_rawDescGZIP(), []int{70}
 }
 
 var File_prompt_manager_v1_teams_teams_proto protoreflect.FileDescriptor
@@ -4505,10 +4565,18 @@ const file_prompt_manager_v1_teams_teams_proto_rawDesc = "" +
 	"\veffort_refs\x18\v \x03(\tR\n" +
 	"effortRefs\x12\x1a\n" +
 	"\barchived\x18\f \x01(\bR\barchived\x12\x1b\n" +
-	"\thome_path\x18\r \x01(\tR\bhomePath\"\x12\n" +
-	"\x10ListTeamsRequest\"O\n" +
+	"\thome_path\x18\r \x01(\tR\bhomePath\"9\n" +
+	"\x10ListTeamsRequest\x12%\n" +
+	"\x0einclude_roster\x18\x01 \x01(\bR\rincludeRoster\")\n" +
+	"\n" +
+	"TeamRoster\x12\x1b\n" +
+	"\tagent_ids\x18\x01 \x03(\tR\bagentIds\"\x91\x02\n" +
 	"\x11ListTeamsResponse\x12:\n" +
-	"\x05teams\x18\x01 \x03(\v2$.vrooli.prompt_manager.v1.teams.TeamR\x05teams\" \n" +
+	"\x05teams\x18\x01 \x03(\v2$.vrooli.prompt_manager.v1.teams.TeamR\x05teams\x12X\n" +
+	"\arosters\x18\x02 \x03(\v2>.vrooli.prompt_manager.v1.teams.ListTeamsResponse.RostersEntryR\arosters\x1af\n" +
+	"\fRostersEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12@\n" +
+	"\x05value\x18\x02 \x01(\v2*.vrooli.prompt_manager.v1.teams.TeamRosterR\x05value:\x028\x01\" \n" +
 	"\x0eGetTeamRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"R\n" +
 	"\x11CreateTeamRequest\x12=\n" +
@@ -4811,7 +4879,7 @@ func file_prompt_manager_v1_teams_teams_proto_rawDescGZIP() []byte {
 	return file_prompt_manager_v1_teams_teams_proto_rawDescData
 }
 
-var file_prompt_manager_v1_teams_teams_proto_msgTypes = make([]protoimpl.MessageInfo, 70)
+var file_prompt_manager_v1_teams_teams_proto_msgTypes = make([]protoimpl.MessageInfo, 72)
 var file_prompt_manager_v1_teams_teams_proto_goTypes = []any{
 	(*ObjectiveDeclaration)(nil),                 // 0: vrooli.prompt_manager.v1.teams.ObjectiveDeclaration
 	(*Team)(nil),                                 // 1: vrooli.prompt_manager.v1.teams.Team
@@ -4820,188 +4888,192 @@ var file_prompt_manager_v1_teams_teams_proto_goTypes = []any{
 	(*TeamDetails)(nil),                          // 4: vrooli.prompt_manager.v1.teams.TeamDetails
 	(*TeamInput)(nil),                            // 5: vrooli.prompt_manager.v1.teams.TeamInput
 	(*ListTeamsRequest)(nil),                     // 6: vrooli.prompt_manager.v1.teams.ListTeamsRequest
-	(*ListTeamsResponse)(nil),                    // 7: vrooli.prompt_manager.v1.teams.ListTeamsResponse
-	(*GetTeamRequest)(nil),                       // 8: vrooli.prompt_manager.v1.teams.GetTeamRequest
-	(*CreateTeamRequest)(nil),                    // 9: vrooli.prompt_manager.v1.teams.CreateTeamRequest
-	(*UpdateTeamRequest)(nil),                    // 10: vrooli.prompt_manager.v1.teams.UpdateTeamRequest
-	(*DeleteTeamRequest)(nil),                    // 11: vrooli.prompt_manager.v1.teams.DeleteTeamRequest
-	(*DeleteTeamResponse)(nil),                   // 12: vrooli.prompt_manager.v1.teams.DeleteTeamResponse
-	(*ExclusiveMember)(nil),                      // 13: vrooli.prompt_manager.v1.teams.ExclusiveMember
-	(*GetExclusiveMembersRequest)(nil),           // 14: vrooli.prompt_manager.v1.teams.GetExclusiveMembersRequest
-	(*ExclusiveMembersResponse)(nil),             // 15: vrooli.prompt_manager.v1.teams.ExclusiveMembersResponse
-	(*AddMemberRequest)(nil),                     // 16: vrooli.prompt_manager.v1.teams.AddMemberRequest
-	(*UpdateMemberRequest)(nil),                  // 17: vrooli.prompt_manager.v1.teams.UpdateMemberRequest
-	(*RemoveMemberRequest)(nil),                  // 18: vrooli.prompt_manager.v1.teams.RemoveMemberRequest
-	(*RemoveMemberResponse)(nil),                 // 19: vrooli.prompt_manager.v1.teams.RemoveMemberResponse
-	(*GetRolesRequest)(nil),                      // 20: vrooli.prompt_manager.v1.teams.GetRolesRequest
-	(*GetRolesResponse)(nil),                     // 21: vrooli.prompt_manager.v1.teams.GetRolesResponse
-	(*SetRolesRequest)(nil),                      // 22: vrooli.prompt_manager.v1.teams.SetRolesRequest
-	(*SharedFileEntry)(nil),                      // 23: vrooli.prompt_manager.v1.teams.SharedFileEntry
-	(*ListSharedFilesRequest)(nil),               // 24: vrooli.prompt_manager.v1.teams.ListSharedFilesRequest
-	(*ListSharedFilesResponse)(nil),              // 25: vrooli.prompt_manager.v1.teams.ListSharedFilesResponse
-	(*SharedFileContent)(nil),                    // 26: vrooli.prompt_manager.v1.teams.SharedFileContent
-	(*GetSharedFileRequest)(nil),                 // 27: vrooli.prompt_manager.v1.teams.GetSharedFileRequest
-	(*SetSharedFileRequest)(nil),                 // 28: vrooli.prompt_manager.v1.teams.SetSharedFileRequest
-	(*CreateSharedFileRequest)(nil),              // 29: vrooli.prompt_manager.v1.teams.CreateSharedFileRequest
-	(*RenameSharedFileRequest)(nil),              // 30: vrooli.prompt_manager.v1.teams.RenameSharedFileRequest
-	(*DeleteSharedFileRequest)(nil),              // 31: vrooli.prompt_manager.v1.teams.DeleteSharedFileRequest
-	(*DeleteSharedFileResponse)(nil),             // 32: vrooli.prompt_manager.v1.teams.DeleteSharedFileResponse
-	(*ListEffortWorkspacesRequest)(nil),          // 33: vrooli.prompt_manager.v1.teams.ListEffortWorkspacesRequest
-	(*EffortWorkspaceFile)(nil),                  // 34: vrooli.prompt_manager.v1.teams.EffortWorkspaceFile
-	(*EffortWorkspace)(nil),                      // 35: vrooli.prompt_manager.v1.teams.EffortWorkspace
-	(*EffortWorkspaceUnavailable)(nil),           // 36: vrooli.prompt_manager.v1.teams.EffortWorkspaceUnavailable
-	(*EffortWorkspaceListResponse)(nil),          // 37: vrooli.prompt_manager.v1.teams.EffortWorkspaceListResponse
-	(*GetEffortWorkspaceContentRequest)(nil),     // 38: vrooli.prompt_manager.v1.teams.GetEffortWorkspaceContentRequest
-	(*EffortWorkspaceContent)(nil),               // 39: vrooli.prompt_manager.v1.teams.EffortWorkspaceContent
-	(*OrgEdge)(nil),                              // 40: vrooli.prompt_manager.v1.teams.OrgEdge
-	(*ManagedTeamEdge)(nil),                      // 41: vrooli.prompt_manager.v1.teams.ManagedTeamEdge
-	(*OrgChart)(nil),                             // 42: vrooli.prompt_manager.v1.teams.OrgChart
-	(*GetOrgChartRequest)(nil),                   // 43: vrooli.prompt_manager.v1.teams.GetOrgChartRequest
-	(*SetOrgChartRequest)(nil),                   // 44: vrooli.prompt_manager.v1.teams.SetOrgChartRequest
-	(*UpdateOrgChartEdgeRequest)(nil),            // 45: vrooli.prompt_manager.v1.teams.UpdateOrgChartEdgeRequest
-	(*DeleteOrgChartEdgeRequest)(nil),            // 46: vrooli.prompt_manager.v1.teams.DeleteOrgChartEdgeRequest
-	(*Message)(nil),                              // 47: vrooli.prompt_manager.v1.teams.Message
-	(*Inbox)(nil),                                // 48: vrooli.prompt_manager.v1.teams.Inbox
-	(*ListMessagesRequest)(nil),                  // 49: vrooli.prompt_manager.v1.teams.ListMessagesRequest
-	(*SendMessageRequest)(nil),                   // 50: vrooli.prompt_manager.v1.teams.SendMessageRequest
-	(*ClearMessagesRequest)(nil),                 // 51: vrooli.prompt_manager.v1.teams.ClearMessagesRequest
-	(*ClearMessagesResponse)(nil),                // 52: vrooli.prompt_manager.v1.teams.ClearMessagesResponse
-	(*DeleteMessageRequest)(nil),                 // 53: vrooli.prompt_manager.v1.teams.DeleteMessageRequest
-	(*DeleteMessageResponse)(nil),                // 54: vrooli.prompt_manager.v1.teams.DeleteMessageResponse
-	(*AvailableClaudeCodeTeam)(nil),              // 55: vrooli.prompt_manager.v1.teams.AvailableClaudeCodeTeam
-	(*ListAvailableClaudeCodeTeamsRequest)(nil),  // 56: vrooli.prompt_manager.v1.teams.ListAvailableClaudeCodeTeamsRequest
-	(*ListAvailableClaudeCodeTeamsResponse)(nil), // 57: vrooli.prompt_manager.v1.teams.ListAvailableClaudeCodeTeamsResponse
-	(*ImportClaudeCodeTeamRequest)(nil),          // 58: vrooli.prompt_manager.v1.teams.ImportClaudeCodeTeamRequest
-	(*ExportClaudeCodeTeamRequest)(nil),          // 59: vrooli.prompt_manager.v1.teams.ExportClaudeCodeTeamRequest
-	(*ExportClaudeCodeTeamResponse)(nil),         // 60: vrooli.prompt_manager.v1.teams.ExportClaudeCodeTeamResponse
-	(*KnowledgeEntry)(nil),                       // 61: vrooli.prompt_manager.v1.teams.KnowledgeEntry
-	(*KnowledgeClosure)(nil),                     // 62: vrooli.prompt_manager.v1.teams.KnowledgeClosure
-	(*ListKnowledgeRequest)(nil),                 // 63: vrooli.prompt_manager.v1.teams.ListKnowledgeRequest
-	(*ListKnowledgeResponse)(nil),                // 64: vrooli.prompt_manager.v1.teams.ListKnowledgeResponse
-	(*CloseKnowledgeRequest)(nil),                // 65: vrooli.prompt_manager.v1.teams.CloseKnowledgeRequest
-	(*AddKnowledgeRequest)(nil),                  // 66: vrooli.prompt_manager.v1.teams.AddKnowledgeRequest
-	(*UpdateKnowledgeRequest)(nil),               // 67: vrooli.prompt_manager.v1.teams.UpdateKnowledgeRequest
-	(*DeleteKnowledgeRequest)(nil),               // 68: vrooli.prompt_manager.v1.teams.DeleteKnowledgeRequest
-	(*DeleteKnowledgeResponse)(nil),              // 69: vrooli.prompt_manager.v1.teams.DeleteKnowledgeResponse
-	(*structpb.Struct)(nil),                      // 70: google.protobuf.Struct
-	(*fieldmaskpb.FieldMask)(nil),                // 71: google.protobuf.FieldMask
+	(*TeamRoster)(nil),                           // 7: vrooli.prompt_manager.v1.teams.TeamRoster
+	(*ListTeamsResponse)(nil),                    // 8: vrooli.prompt_manager.v1.teams.ListTeamsResponse
+	(*GetTeamRequest)(nil),                       // 9: vrooli.prompt_manager.v1.teams.GetTeamRequest
+	(*CreateTeamRequest)(nil),                    // 10: vrooli.prompt_manager.v1.teams.CreateTeamRequest
+	(*UpdateTeamRequest)(nil),                    // 11: vrooli.prompt_manager.v1.teams.UpdateTeamRequest
+	(*DeleteTeamRequest)(nil),                    // 12: vrooli.prompt_manager.v1.teams.DeleteTeamRequest
+	(*DeleteTeamResponse)(nil),                   // 13: vrooli.prompt_manager.v1.teams.DeleteTeamResponse
+	(*ExclusiveMember)(nil),                      // 14: vrooli.prompt_manager.v1.teams.ExclusiveMember
+	(*GetExclusiveMembersRequest)(nil),           // 15: vrooli.prompt_manager.v1.teams.GetExclusiveMembersRequest
+	(*ExclusiveMembersResponse)(nil),             // 16: vrooli.prompt_manager.v1.teams.ExclusiveMembersResponse
+	(*AddMemberRequest)(nil),                     // 17: vrooli.prompt_manager.v1.teams.AddMemberRequest
+	(*UpdateMemberRequest)(nil),                  // 18: vrooli.prompt_manager.v1.teams.UpdateMemberRequest
+	(*RemoveMemberRequest)(nil),                  // 19: vrooli.prompt_manager.v1.teams.RemoveMemberRequest
+	(*RemoveMemberResponse)(nil),                 // 20: vrooli.prompt_manager.v1.teams.RemoveMemberResponse
+	(*GetRolesRequest)(nil),                      // 21: vrooli.prompt_manager.v1.teams.GetRolesRequest
+	(*GetRolesResponse)(nil),                     // 22: vrooli.prompt_manager.v1.teams.GetRolesResponse
+	(*SetRolesRequest)(nil),                      // 23: vrooli.prompt_manager.v1.teams.SetRolesRequest
+	(*SharedFileEntry)(nil),                      // 24: vrooli.prompt_manager.v1.teams.SharedFileEntry
+	(*ListSharedFilesRequest)(nil),               // 25: vrooli.prompt_manager.v1.teams.ListSharedFilesRequest
+	(*ListSharedFilesResponse)(nil),              // 26: vrooli.prompt_manager.v1.teams.ListSharedFilesResponse
+	(*SharedFileContent)(nil),                    // 27: vrooli.prompt_manager.v1.teams.SharedFileContent
+	(*GetSharedFileRequest)(nil),                 // 28: vrooli.prompt_manager.v1.teams.GetSharedFileRequest
+	(*SetSharedFileRequest)(nil),                 // 29: vrooli.prompt_manager.v1.teams.SetSharedFileRequest
+	(*CreateSharedFileRequest)(nil),              // 30: vrooli.prompt_manager.v1.teams.CreateSharedFileRequest
+	(*RenameSharedFileRequest)(nil),              // 31: vrooli.prompt_manager.v1.teams.RenameSharedFileRequest
+	(*DeleteSharedFileRequest)(nil),              // 32: vrooli.prompt_manager.v1.teams.DeleteSharedFileRequest
+	(*DeleteSharedFileResponse)(nil),             // 33: vrooli.prompt_manager.v1.teams.DeleteSharedFileResponse
+	(*ListEffortWorkspacesRequest)(nil),          // 34: vrooli.prompt_manager.v1.teams.ListEffortWorkspacesRequest
+	(*EffortWorkspaceFile)(nil),                  // 35: vrooli.prompt_manager.v1.teams.EffortWorkspaceFile
+	(*EffortWorkspace)(nil),                      // 36: vrooli.prompt_manager.v1.teams.EffortWorkspace
+	(*EffortWorkspaceUnavailable)(nil),           // 37: vrooli.prompt_manager.v1.teams.EffortWorkspaceUnavailable
+	(*EffortWorkspaceListResponse)(nil),          // 38: vrooli.prompt_manager.v1.teams.EffortWorkspaceListResponse
+	(*GetEffortWorkspaceContentRequest)(nil),     // 39: vrooli.prompt_manager.v1.teams.GetEffortWorkspaceContentRequest
+	(*EffortWorkspaceContent)(nil),               // 40: vrooli.prompt_manager.v1.teams.EffortWorkspaceContent
+	(*OrgEdge)(nil),                              // 41: vrooli.prompt_manager.v1.teams.OrgEdge
+	(*ManagedTeamEdge)(nil),                      // 42: vrooli.prompt_manager.v1.teams.ManagedTeamEdge
+	(*OrgChart)(nil),                             // 43: vrooli.prompt_manager.v1.teams.OrgChart
+	(*GetOrgChartRequest)(nil),                   // 44: vrooli.prompt_manager.v1.teams.GetOrgChartRequest
+	(*SetOrgChartRequest)(nil),                   // 45: vrooli.prompt_manager.v1.teams.SetOrgChartRequest
+	(*UpdateOrgChartEdgeRequest)(nil),            // 46: vrooli.prompt_manager.v1.teams.UpdateOrgChartEdgeRequest
+	(*DeleteOrgChartEdgeRequest)(nil),            // 47: vrooli.prompt_manager.v1.teams.DeleteOrgChartEdgeRequest
+	(*Message)(nil),                              // 48: vrooli.prompt_manager.v1.teams.Message
+	(*Inbox)(nil),                                // 49: vrooli.prompt_manager.v1.teams.Inbox
+	(*ListMessagesRequest)(nil),                  // 50: vrooli.prompt_manager.v1.teams.ListMessagesRequest
+	(*SendMessageRequest)(nil),                   // 51: vrooli.prompt_manager.v1.teams.SendMessageRequest
+	(*ClearMessagesRequest)(nil),                 // 52: vrooli.prompt_manager.v1.teams.ClearMessagesRequest
+	(*ClearMessagesResponse)(nil),                // 53: vrooli.prompt_manager.v1.teams.ClearMessagesResponse
+	(*DeleteMessageRequest)(nil),                 // 54: vrooli.prompt_manager.v1.teams.DeleteMessageRequest
+	(*DeleteMessageResponse)(nil),                // 55: vrooli.prompt_manager.v1.teams.DeleteMessageResponse
+	(*AvailableClaudeCodeTeam)(nil),              // 56: vrooli.prompt_manager.v1.teams.AvailableClaudeCodeTeam
+	(*ListAvailableClaudeCodeTeamsRequest)(nil),  // 57: vrooli.prompt_manager.v1.teams.ListAvailableClaudeCodeTeamsRequest
+	(*ListAvailableClaudeCodeTeamsResponse)(nil), // 58: vrooli.prompt_manager.v1.teams.ListAvailableClaudeCodeTeamsResponse
+	(*ImportClaudeCodeTeamRequest)(nil),          // 59: vrooli.prompt_manager.v1.teams.ImportClaudeCodeTeamRequest
+	(*ExportClaudeCodeTeamRequest)(nil),          // 60: vrooli.prompt_manager.v1.teams.ExportClaudeCodeTeamRequest
+	(*ExportClaudeCodeTeamResponse)(nil),         // 61: vrooli.prompt_manager.v1.teams.ExportClaudeCodeTeamResponse
+	(*KnowledgeEntry)(nil),                       // 62: vrooli.prompt_manager.v1.teams.KnowledgeEntry
+	(*KnowledgeClosure)(nil),                     // 63: vrooli.prompt_manager.v1.teams.KnowledgeClosure
+	(*ListKnowledgeRequest)(nil),                 // 64: vrooli.prompt_manager.v1.teams.ListKnowledgeRequest
+	(*ListKnowledgeResponse)(nil),                // 65: vrooli.prompt_manager.v1.teams.ListKnowledgeResponse
+	(*CloseKnowledgeRequest)(nil),                // 66: vrooli.prompt_manager.v1.teams.CloseKnowledgeRequest
+	(*AddKnowledgeRequest)(nil),                  // 67: vrooli.prompt_manager.v1.teams.AddKnowledgeRequest
+	(*UpdateKnowledgeRequest)(nil),               // 68: vrooli.prompt_manager.v1.teams.UpdateKnowledgeRequest
+	(*DeleteKnowledgeRequest)(nil),               // 69: vrooli.prompt_manager.v1.teams.DeleteKnowledgeRequest
+	(*DeleteKnowledgeResponse)(nil),              // 70: vrooli.prompt_manager.v1.teams.DeleteKnowledgeResponse
+	nil,                                          // 71: vrooli.prompt_manager.v1.teams.ListTeamsResponse.RostersEntry
+	(*structpb.Struct)(nil),                      // 72: google.protobuf.Struct
+	(*fieldmaskpb.FieldMask)(nil),                // 73: google.protobuf.FieldMask
 }
 var file_prompt_manager_v1_teams_teams_proto_depIdxs = []int32{
-	70, // 0: vrooli.prompt_manager.v1.teams.Team.runtime:type_name -> google.protobuf.Struct
-	70, // 1: vrooli.prompt_manager.v1.teams.Team.coordination:type_name -> google.protobuf.Struct
-	70, // 2: vrooli.prompt_manager.v1.teams.Team.execution:type_name -> google.protobuf.Struct
-	70, // 3: vrooli.prompt_manager.v1.teams.Team.operating_contract:type_name -> google.protobuf.Struct
-	70, // 4: vrooli.prompt_manager.v1.teams.Team.validation_findings:type_name -> google.protobuf.Struct
+	72, // 0: vrooli.prompt_manager.v1.teams.Team.runtime:type_name -> google.protobuf.Struct
+	72, // 1: vrooli.prompt_manager.v1.teams.Team.coordination:type_name -> google.protobuf.Struct
+	72, // 2: vrooli.prompt_manager.v1.teams.Team.execution:type_name -> google.protobuf.Struct
+	72, // 3: vrooli.prompt_manager.v1.teams.Team.operating_contract:type_name -> google.protobuf.Struct
+	72, // 4: vrooli.prompt_manager.v1.teams.Team.validation_findings:type_name -> google.protobuf.Struct
 	0,  // 5: vrooli.prompt_manager.v1.teams.Team.objectives_served:type_name -> vrooli.prompt_manager.v1.teams.ObjectiveDeclaration
-	70, // 6: vrooli.prompt_manager.v1.teams.TeamDetails.runtime:type_name -> google.protobuf.Struct
-	70, // 7: vrooli.prompt_manager.v1.teams.TeamDetails.coordination:type_name -> google.protobuf.Struct
-	70, // 8: vrooli.prompt_manager.v1.teams.TeamDetails.execution:type_name -> google.protobuf.Struct
-	70, // 9: vrooli.prompt_manager.v1.teams.TeamDetails.operating_contract:type_name -> google.protobuf.Struct
-	70, // 10: vrooli.prompt_manager.v1.teams.TeamDetails.validation_findings:type_name -> google.protobuf.Struct
+	72, // 6: vrooli.prompt_manager.v1.teams.TeamDetails.runtime:type_name -> google.protobuf.Struct
+	72, // 7: vrooli.prompt_manager.v1.teams.TeamDetails.coordination:type_name -> google.protobuf.Struct
+	72, // 8: vrooli.prompt_manager.v1.teams.TeamDetails.execution:type_name -> google.protobuf.Struct
+	72, // 9: vrooli.prompt_manager.v1.teams.TeamDetails.operating_contract:type_name -> google.protobuf.Struct
+	72, // 10: vrooli.prompt_manager.v1.teams.TeamDetails.validation_findings:type_name -> google.protobuf.Struct
 	2,  // 11: vrooli.prompt_manager.v1.teams.TeamDetails.roles:type_name -> vrooli.prompt_manager.v1.teams.Role
 	3,  // 12: vrooli.prompt_manager.v1.teams.TeamDetails.members:type_name -> vrooli.prompt_manager.v1.teams.Member
 	0,  // 13: vrooli.prompt_manager.v1.teams.TeamDetails.objectives_served:type_name -> vrooli.prompt_manager.v1.teams.ObjectiveDeclaration
-	70, // 14: vrooli.prompt_manager.v1.teams.TeamInput.runtime:type_name -> google.protobuf.Struct
-	70, // 15: vrooli.prompt_manager.v1.teams.TeamInput.coordination:type_name -> google.protobuf.Struct
-	70, // 16: vrooli.prompt_manager.v1.teams.TeamInput.execution:type_name -> google.protobuf.Struct
-	70, // 17: vrooli.prompt_manager.v1.teams.TeamInput.operating_contract:type_name -> google.protobuf.Struct
+	72, // 14: vrooli.prompt_manager.v1.teams.TeamInput.runtime:type_name -> google.protobuf.Struct
+	72, // 15: vrooli.prompt_manager.v1.teams.TeamInput.coordination:type_name -> google.protobuf.Struct
+	72, // 16: vrooli.prompt_manager.v1.teams.TeamInput.execution:type_name -> google.protobuf.Struct
+	72, // 17: vrooli.prompt_manager.v1.teams.TeamInput.operating_contract:type_name -> google.protobuf.Struct
 	1,  // 18: vrooli.prompt_manager.v1.teams.ListTeamsResponse.teams:type_name -> vrooli.prompt_manager.v1.teams.Team
-	5,  // 19: vrooli.prompt_manager.v1.teams.CreateTeamRequest.team:type_name -> vrooli.prompt_manager.v1.teams.TeamInput
-	5,  // 20: vrooli.prompt_manager.v1.teams.UpdateTeamRequest.team:type_name -> vrooli.prompt_manager.v1.teams.TeamInput
-	71, // 21: vrooli.prompt_manager.v1.teams.UpdateTeamRequest.update_mask:type_name -> google.protobuf.FieldMask
-	13, // 22: vrooli.prompt_manager.v1.teams.ExclusiveMembersResponse.members:type_name -> vrooli.prompt_manager.v1.teams.ExclusiveMember
-	2,  // 23: vrooli.prompt_manager.v1.teams.GetRolesResponse.roles:type_name -> vrooli.prompt_manager.v1.teams.Role
-	2,  // 24: vrooli.prompt_manager.v1.teams.SetRolesRequest.roles:type_name -> vrooli.prompt_manager.v1.teams.Role
-	23, // 25: vrooli.prompt_manager.v1.teams.ListSharedFilesResponse.files:type_name -> vrooli.prompt_manager.v1.teams.SharedFileEntry
-	34, // 26: vrooli.prompt_manager.v1.teams.EffortWorkspace.files:type_name -> vrooli.prompt_manager.v1.teams.EffortWorkspaceFile
-	35, // 27: vrooli.prompt_manager.v1.teams.EffortWorkspaceListResponse.workspaces:type_name -> vrooli.prompt_manager.v1.teams.EffortWorkspace
-	36, // 28: vrooli.prompt_manager.v1.teams.EffortWorkspaceListResponse.unavailable:type_name -> vrooli.prompt_manager.v1.teams.EffortWorkspaceUnavailable
-	40, // 29: vrooli.prompt_manager.v1.teams.OrgChart.edges:type_name -> vrooli.prompt_manager.v1.teams.OrgEdge
-	41, // 30: vrooli.prompt_manager.v1.teams.OrgChart.managed_team_edges:type_name -> vrooli.prompt_manager.v1.teams.ManagedTeamEdge
-	40, // 31: vrooli.prompt_manager.v1.teams.SetOrgChartRequest.edges:type_name -> vrooli.prompt_manager.v1.teams.OrgEdge
-	41, // 32: vrooli.prompt_manager.v1.teams.SetOrgChartRequest.managed_team_edges:type_name -> vrooli.prompt_manager.v1.teams.ManagedTeamEdge
-	47, // 33: vrooli.prompt_manager.v1.teams.Inbox.messages:type_name -> vrooli.prompt_manager.v1.teams.Message
-	55, // 34: vrooli.prompt_manager.v1.teams.ListAvailableClaudeCodeTeamsResponse.teams:type_name -> vrooli.prompt_manager.v1.teams.AvailableClaudeCodeTeam
-	70, // 35: vrooli.prompt_manager.v1.teams.ExportClaudeCodeTeamResponse.export:type_name -> google.protobuf.Struct
-	70, // 36: vrooli.prompt_manager.v1.teams.KnowledgeEntry.attribution:type_name -> google.protobuf.Struct
-	62, // 37: vrooli.prompt_manager.v1.teams.KnowledgeEntry.closure:type_name -> vrooli.prompt_manager.v1.teams.KnowledgeClosure
-	61, // 38: vrooli.prompt_manager.v1.teams.ListKnowledgeResponse.entries:type_name -> vrooli.prompt_manager.v1.teams.KnowledgeEntry
-	71, // 39: vrooli.prompt_manager.v1.teams.UpdateKnowledgeRequest.update_mask:type_name -> google.protobuf.FieldMask
-	6,  // 40: vrooli.prompt_manager.v1.teams.TeamsService.ListTeams:input_type -> vrooli.prompt_manager.v1.teams.ListTeamsRequest
-	8,  // 41: vrooli.prompt_manager.v1.teams.TeamsService.GetTeam:input_type -> vrooli.prompt_manager.v1.teams.GetTeamRequest
-	9,  // 42: vrooli.prompt_manager.v1.teams.TeamsService.CreateTeam:input_type -> vrooli.prompt_manager.v1.teams.CreateTeamRequest
-	10, // 43: vrooli.prompt_manager.v1.teams.TeamsService.UpdateTeam:input_type -> vrooli.prompt_manager.v1.teams.UpdateTeamRequest
-	11, // 44: vrooli.prompt_manager.v1.teams.TeamsService.DeleteTeam:input_type -> vrooli.prompt_manager.v1.teams.DeleteTeamRequest
-	14, // 45: vrooli.prompt_manager.v1.teams.TeamsService.GetExclusiveMembers:input_type -> vrooli.prompt_manager.v1.teams.GetExclusiveMembersRequest
-	16, // 46: vrooli.prompt_manager.v1.teams.TeamsService.AddMember:input_type -> vrooli.prompt_manager.v1.teams.AddMemberRequest
-	17, // 47: vrooli.prompt_manager.v1.teams.TeamsService.UpdateMember:input_type -> vrooli.prompt_manager.v1.teams.UpdateMemberRequest
-	18, // 48: vrooli.prompt_manager.v1.teams.TeamsService.RemoveMember:input_type -> vrooli.prompt_manager.v1.teams.RemoveMemberRequest
-	20, // 49: vrooli.prompt_manager.v1.teams.TeamsService.GetRoles:input_type -> vrooli.prompt_manager.v1.teams.GetRolesRequest
-	22, // 50: vrooli.prompt_manager.v1.teams.TeamsService.SetRoles:input_type -> vrooli.prompt_manager.v1.teams.SetRolesRequest
-	24, // 51: vrooli.prompt_manager.v1.teams.TeamsService.ListSharedFiles:input_type -> vrooli.prompt_manager.v1.teams.ListSharedFilesRequest
-	27, // 52: vrooli.prompt_manager.v1.teams.TeamsService.GetSharedFile:input_type -> vrooli.prompt_manager.v1.teams.GetSharedFileRequest
-	28, // 53: vrooli.prompt_manager.v1.teams.TeamsService.SetSharedFile:input_type -> vrooli.prompt_manager.v1.teams.SetSharedFileRequest
-	29, // 54: vrooli.prompt_manager.v1.teams.TeamsService.CreateSharedFile:input_type -> vrooli.prompt_manager.v1.teams.CreateSharedFileRequest
-	30, // 55: vrooli.prompt_manager.v1.teams.TeamsService.RenameSharedFile:input_type -> vrooli.prompt_manager.v1.teams.RenameSharedFileRequest
-	31, // 56: vrooli.prompt_manager.v1.teams.TeamsService.DeleteSharedFile:input_type -> vrooli.prompt_manager.v1.teams.DeleteSharedFileRequest
-	33, // 57: vrooli.prompt_manager.v1.teams.TeamsService.ListEffortWorkspaces:input_type -> vrooli.prompt_manager.v1.teams.ListEffortWorkspacesRequest
-	38, // 58: vrooli.prompt_manager.v1.teams.TeamsService.GetEffortWorkspaceContent:input_type -> vrooli.prompt_manager.v1.teams.GetEffortWorkspaceContentRequest
-	43, // 59: vrooli.prompt_manager.v1.teams.TeamsService.GetOrgChart:input_type -> vrooli.prompt_manager.v1.teams.GetOrgChartRequest
-	44, // 60: vrooli.prompt_manager.v1.teams.TeamsService.SetOrgChart:input_type -> vrooli.prompt_manager.v1.teams.SetOrgChartRequest
-	45, // 61: vrooli.prompt_manager.v1.teams.TeamsService.UpdateOrgChartEdge:input_type -> vrooli.prompt_manager.v1.teams.UpdateOrgChartEdgeRequest
-	46, // 62: vrooli.prompt_manager.v1.teams.TeamsService.DeleteOrgChartEdge:input_type -> vrooli.prompt_manager.v1.teams.DeleteOrgChartEdgeRequest
-	49, // 63: vrooli.prompt_manager.v1.teams.TeamsService.ListMessages:input_type -> vrooli.prompt_manager.v1.teams.ListMessagesRequest
-	50, // 64: vrooli.prompt_manager.v1.teams.TeamsService.SendMessage:input_type -> vrooli.prompt_manager.v1.teams.SendMessageRequest
-	51, // 65: vrooli.prompt_manager.v1.teams.TeamsService.ClearMessages:input_type -> vrooli.prompt_manager.v1.teams.ClearMessagesRequest
-	53, // 66: vrooli.prompt_manager.v1.teams.TeamsService.DeleteMessage:input_type -> vrooli.prompt_manager.v1.teams.DeleteMessageRequest
-	56, // 67: vrooli.prompt_manager.v1.teams.TeamsService.ListAvailableClaudeCodeTeams:input_type -> vrooli.prompt_manager.v1.teams.ListAvailableClaudeCodeTeamsRequest
-	58, // 68: vrooli.prompt_manager.v1.teams.TeamsService.ImportClaudeCodeTeam:input_type -> vrooli.prompt_manager.v1.teams.ImportClaudeCodeTeamRequest
-	59, // 69: vrooli.prompt_manager.v1.teams.TeamsService.ExportClaudeCodeTeam:input_type -> vrooli.prompt_manager.v1.teams.ExportClaudeCodeTeamRequest
-	63, // 70: vrooli.prompt_manager.v1.teams.TeamsService.ListKnowledge:input_type -> vrooli.prompt_manager.v1.teams.ListKnowledgeRequest
-	66, // 71: vrooli.prompt_manager.v1.teams.TeamsService.AddKnowledge:input_type -> vrooli.prompt_manager.v1.teams.AddKnowledgeRequest
-	67, // 72: vrooli.prompt_manager.v1.teams.TeamsService.UpdateKnowledge:input_type -> vrooli.prompt_manager.v1.teams.UpdateKnowledgeRequest
-	68, // 73: vrooli.prompt_manager.v1.teams.TeamsService.DeleteKnowledge:input_type -> vrooli.prompt_manager.v1.teams.DeleteKnowledgeRequest
-	65, // 74: vrooli.prompt_manager.v1.teams.TeamsService.CloseKnowledge:input_type -> vrooli.prompt_manager.v1.teams.CloseKnowledgeRequest
-	7,  // 75: vrooli.prompt_manager.v1.teams.TeamsService.ListTeams:output_type -> vrooli.prompt_manager.v1.teams.ListTeamsResponse
-	4,  // 76: vrooli.prompt_manager.v1.teams.TeamsService.GetTeam:output_type -> vrooli.prompt_manager.v1.teams.TeamDetails
-	4,  // 77: vrooli.prompt_manager.v1.teams.TeamsService.CreateTeam:output_type -> vrooli.prompt_manager.v1.teams.TeamDetails
-	4,  // 78: vrooli.prompt_manager.v1.teams.TeamsService.UpdateTeam:output_type -> vrooli.prompt_manager.v1.teams.TeamDetails
-	12, // 79: vrooli.prompt_manager.v1.teams.TeamsService.DeleteTeam:output_type -> vrooli.prompt_manager.v1.teams.DeleteTeamResponse
-	15, // 80: vrooli.prompt_manager.v1.teams.TeamsService.GetExclusiveMembers:output_type -> vrooli.prompt_manager.v1.teams.ExclusiveMembersResponse
-	3,  // 81: vrooli.prompt_manager.v1.teams.TeamsService.AddMember:output_type -> vrooli.prompt_manager.v1.teams.Member
-	3,  // 82: vrooli.prompt_manager.v1.teams.TeamsService.UpdateMember:output_type -> vrooli.prompt_manager.v1.teams.Member
-	19, // 83: vrooli.prompt_manager.v1.teams.TeamsService.RemoveMember:output_type -> vrooli.prompt_manager.v1.teams.RemoveMemberResponse
-	21, // 84: vrooli.prompt_manager.v1.teams.TeamsService.GetRoles:output_type -> vrooli.prompt_manager.v1.teams.GetRolesResponse
-	21, // 85: vrooli.prompt_manager.v1.teams.TeamsService.SetRoles:output_type -> vrooli.prompt_manager.v1.teams.GetRolesResponse
-	25, // 86: vrooli.prompt_manager.v1.teams.TeamsService.ListSharedFiles:output_type -> vrooli.prompt_manager.v1.teams.ListSharedFilesResponse
-	26, // 87: vrooli.prompt_manager.v1.teams.TeamsService.GetSharedFile:output_type -> vrooli.prompt_manager.v1.teams.SharedFileContent
-	26, // 88: vrooli.prompt_manager.v1.teams.TeamsService.SetSharedFile:output_type -> vrooli.prompt_manager.v1.teams.SharedFileContent
-	26, // 89: vrooli.prompt_manager.v1.teams.TeamsService.CreateSharedFile:output_type -> vrooli.prompt_manager.v1.teams.SharedFileContent
-	26, // 90: vrooli.prompt_manager.v1.teams.TeamsService.RenameSharedFile:output_type -> vrooli.prompt_manager.v1.teams.SharedFileContent
-	32, // 91: vrooli.prompt_manager.v1.teams.TeamsService.DeleteSharedFile:output_type -> vrooli.prompt_manager.v1.teams.DeleteSharedFileResponse
-	37, // 92: vrooli.prompt_manager.v1.teams.TeamsService.ListEffortWorkspaces:output_type -> vrooli.prompt_manager.v1.teams.EffortWorkspaceListResponse
-	39, // 93: vrooli.prompt_manager.v1.teams.TeamsService.GetEffortWorkspaceContent:output_type -> vrooli.prompt_manager.v1.teams.EffortWorkspaceContent
-	42, // 94: vrooli.prompt_manager.v1.teams.TeamsService.GetOrgChart:output_type -> vrooli.prompt_manager.v1.teams.OrgChart
-	42, // 95: vrooli.prompt_manager.v1.teams.TeamsService.SetOrgChart:output_type -> vrooli.prompt_manager.v1.teams.OrgChart
-	42, // 96: vrooli.prompt_manager.v1.teams.TeamsService.UpdateOrgChartEdge:output_type -> vrooli.prompt_manager.v1.teams.OrgChart
-	42, // 97: vrooli.prompt_manager.v1.teams.TeamsService.DeleteOrgChartEdge:output_type -> vrooli.prompt_manager.v1.teams.OrgChart
-	48, // 98: vrooli.prompt_manager.v1.teams.TeamsService.ListMessages:output_type -> vrooli.prompt_manager.v1.teams.Inbox
-	47, // 99: vrooli.prompt_manager.v1.teams.TeamsService.SendMessage:output_type -> vrooli.prompt_manager.v1.teams.Message
-	52, // 100: vrooli.prompt_manager.v1.teams.TeamsService.ClearMessages:output_type -> vrooli.prompt_manager.v1.teams.ClearMessagesResponse
-	54, // 101: vrooli.prompt_manager.v1.teams.TeamsService.DeleteMessage:output_type -> vrooli.prompt_manager.v1.teams.DeleteMessageResponse
-	57, // 102: vrooli.prompt_manager.v1.teams.TeamsService.ListAvailableClaudeCodeTeams:output_type -> vrooli.prompt_manager.v1.teams.ListAvailableClaudeCodeTeamsResponse
-	4,  // 103: vrooli.prompt_manager.v1.teams.TeamsService.ImportClaudeCodeTeam:output_type -> vrooli.prompt_manager.v1.teams.TeamDetails
-	60, // 104: vrooli.prompt_manager.v1.teams.TeamsService.ExportClaudeCodeTeam:output_type -> vrooli.prompt_manager.v1.teams.ExportClaudeCodeTeamResponse
-	64, // 105: vrooli.prompt_manager.v1.teams.TeamsService.ListKnowledge:output_type -> vrooli.prompt_manager.v1.teams.ListKnowledgeResponse
-	61, // 106: vrooli.prompt_manager.v1.teams.TeamsService.AddKnowledge:output_type -> vrooli.prompt_manager.v1.teams.KnowledgeEntry
-	61, // 107: vrooli.prompt_manager.v1.teams.TeamsService.UpdateKnowledge:output_type -> vrooli.prompt_manager.v1.teams.KnowledgeEntry
-	69, // 108: vrooli.prompt_manager.v1.teams.TeamsService.DeleteKnowledge:output_type -> vrooli.prompt_manager.v1.teams.DeleteKnowledgeResponse
-	61, // 109: vrooli.prompt_manager.v1.teams.TeamsService.CloseKnowledge:output_type -> vrooli.prompt_manager.v1.teams.KnowledgeEntry
-	75, // [75:110] is the sub-list for method output_type
-	40, // [40:75] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	71, // 19: vrooli.prompt_manager.v1.teams.ListTeamsResponse.rosters:type_name -> vrooli.prompt_manager.v1.teams.ListTeamsResponse.RostersEntry
+	5,  // 20: vrooli.prompt_manager.v1.teams.CreateTeamRequest.team:type_name -> vrooli.prompt_manager.v1.teams.TeamInput
+	5,  // 21: vrooli.prompt_manager.v1.teams.UpdateTeamRequest.team:type_name -> vrooli.prompt_manager.v1.teams.TeamInput
+	73, // 22: vrooli.prompt_manager.v1.teams.UpdateTeamRequest.update_mask:type_name -> google.protobuf.FieldMask
+	14, // 23: vrooli.prompt_manager.v1.teams.ExclusiveMembersResponse.members:type_name -> vrooli.prompt_manager.v1.teams.ExclusiveMember
+	2,  // 24: vrooli.prompt_manager.v1.teams.GetRolesResponse.roles:type_name -> vrooli.prompt_manager.v1.teams.Role
+	2,  // 25: vrooli.prompt_manager.v1.teams.SetRolesRequest.roles:type_name -> vrooli.prompt_manager.v1.teams.Role
+	24, // 26: vrooli.prompt_manager.v1.teams.ListSharedFilesResponse.files:type_name -> vrooli.prompt_manager.v1.teams.SharedFileEntry
+	35, // 27: vrooli.prompt_manager.v1.teams.EffortWorkspace.files:type_name -> vrooli.prompt_manager.v1.teams.EffortWorkspaceFile
+	36, // 28: vrooli.prompt_manager.v1.teams.EffortWorkspaceListResponse.workspaces:type_name -> vrooli.prompt_manager.v1.teams.EffortWorkspace
+	37, // 29: vrooli.prompt_manager.v1.teams.EffortWorkspaceListResponse.unavailable:type_name -> vrooli.prompt_manager.v1.teams.EffortWorkspaceUnavailable
+	41, // 30: vrooli.prompt_manager.v1.teams.OrgChart.edges:type_name -> vrooli.prompt_manager.v1.teams.OrgEdge
+	42, // 31: vrooli.prompt_manager.v1.teams.OrgChart.managed_team_edges:type_name -> vrooli.prompt_manager.v1.teams.ManagedTeamEdge
+	41, // 32: vrooli.prompt_manager.v1.teams.SetOrgChartRequest.edges:type_name -> vrooli.prompt_manager.v1.teams.OrgEdge
+	42, // 33: vrooli.prompt_manager.v1.teams.SetOrgChartRequest.managed_team_edges:type_name -> vrooli.prompt_manager.v1.teams.ManagedTeamEdge
+	48, // 34: vrooli.prompt_manager.v1.teams.Inbox.messages:type_name -> vrooli.prompt_manager.v1.teams.Message
+	56, // 35: vrooli.prompt_manager.v1.teams.ListAvailableClaudeCodeTeamsResponse.teams:type_name -> vrooli.prompt_manager.v1.teams.AvailableClaudeCodeTeam
+	72, // 36: vrooli.prompt_manager.v1.teams.ExportClaudeCodeTeamResponse.export:type_name -> google.protobuf.Struct
+	72, // 37: vrooli.prompt_manager.v1.teams.KnowledgeEntry.attribution:type_name -> google.protobuf.Struct
+	63, // 38: vrooli.prompt_manager.v1.teams.KnowledgeEntry.closure:type_name -> vrooli.prompt_manager.v1.teams.KnowledgeClosure
+	62, // 39: vrooli.prompt_manager.v1.teams.ListKnowledgeResponse.entries:type_name -> vrooli.prompt_manager.v1.teams.KnowledgeEntry
+	73, // 40: vrooli.prompt_manager.v1.teams.UpdateKnowledgeRequest.update_mask:type_name -> google.protobuf.FieldMask
+	7,  // 41: vrooli.prompt_manager.v1.teams.ListTeamsResponse.RostersEntry.value:type_name -> vrooli.prompt_manager.v1.teams.TeamRoster
+	6,  // 42: vrooli.prompt_manager.v1.teams.TeamsService.ListTeams:input_type -> vrooli.prompt_manager.v1.teams.ListTeamsRequest
+	9,  // 43: vrooli.prompt_manager.v1.teams.TeamsService.GetTeam:input_type -> vrooli.prompt_manager.v1.teams.GetTeamRequest
+	10, // 44: vrooli.prompt_manager.v1.teams.TeamsService.CreateTeam:input_type -> vrooli.prompt_manager.v1.teams.CreateTeamRequest
+	11, // 45: vrooli.prompt_manager.v1.teams.TeamsService.UpdateTeam:input_type -> vrooli.prompt_manager.v1.teams.UpdateTeamRequest
+	12, // 46: vrooli.prompt_manager.v1.teams.TeamsService.DeleteTeam:input_type -> vrooli.prompt_manager.v1.teams.DeleteTeamRequest
+	15, // 47: vrooli.prompt_manager.v1.teams.TeamsService.GetExclusiveMembers:input_type -> vrooli.prompt_manager.v1.teams.GetExclusiveMembersRequest
+	17, // 48: vrooli.prompt_manager.v1.teams.TeamsService.AddMember:input_type -> vrooli.prompt_manager.v1.teams.AddMemberRequest
+	18, // 49: vrooli.prompt_manager.v1.teams.TeamsService.UpdateMember:input_type -> vrooli.prompt_manager.v1.teams.UpdateMemberRequest
+	19, // 50: vrooli.prompt_manager.v1.teams.TeamsService.RemoveMember:input_type -> vrooli.prompt_manager.v1.teams.RemoveMemberRequest
+	21, // 51: vrooli.prompt_manager.v1.teams.TeamsService.GetRoles:input_type -> vrooli.prompt_manager.v1.teams.GetRolesRequest
+	23, // 52: vrooli.prompt_manager.v1.teams.TeamsService.SetRoles:input_type -> vrooli.prompt_manager.v1.teams.SetRolesRequest
+	25, // 53: vrooli.prompt_manager.v1.teams.TeamsService.ListSharedFiles:input_type -> vrooli.prompt_manager.v1.teams.ListSharedFilesRequest
+	28, // 54: vrooli.prompt_manager.v1.teams.TeamsService.GetSharedFile:input_type -> vrooli.prompt_manager.v1.teams.GetSharedFileRequest
+	29, // 55: vrooli.prompt_manager.v1.teams.TeamsService.SetSharedFile:input_type -> vrooli.prompt_manager.v1.teams.SetSharedFileRequest
+	30, // 56: vrooli.prompt_manager.v1.teams.TeamsService.CreateSharedFile:input_type -> vrooli.prompt_manager.v1.teams.CreateSharedFileRequest
+	31, // 57: vrooli.prompt_manager.v1.teams.TeamsService.RenameSharedFile:input_type -> vrooli.prompt_manager.v1.teams.RenameSharedFileRequest
+	32, // 58: vrooli.prompt_manager.v1.teams.TeamsService.DeleteSharedFile:input_type -> vrooli.prompt_manager.v1.teams.DeleteSharedFileRequest
+	34, // 59: vrooli.prompt_manager.v1.teams.TeamsService.ListEffortWorkspaces:input_type -> vrooli.prompt_manager.v1.teams.ListEffortWorkspacesRequest
+	39, // 60: vrooli.prompt_manager.v1.teams.TeamsService.GetEffortWorkspaceContent:input_type -> vrooli.prompt_manager.v1.teams.GetEffortWorkspaceContentRequest
+	44, // 61: vrooli.prompt_manager.v1.teams.TeamsService.GetOrgChart:input_type -> vrooli.prompt_manager.v1.teams.GetOrgChartRequest
+	45, // 62: vrooli.prompt_manager.v1.teams.TeamsService.SetOrgChart:input_type -> vrooli.prompt_manager.v1.teams.SetOrgChartRequest
+	46, // 63: vrooli.prompt_manager.v1.teams.TeamsService.UpdateOrgChartEdge:input_type -> vrooli.prompt_manager.v1.teams.UpdateOrgChartEdgeRequest
+	47, // 64: vrooli.prompt_manager.v1.teams.TeamsService.DeleteOrgChartEdge:input_type -> vrooli.prompt_manager.v1.teams.DeleteOrgChartEdgeRequest
+	50, // 65: vrooli.prompt_manager.v1.teams.TeamsService.ListMessages:input_type -> vrooli.prompt_manager.v1.teams.ListMessagesRequest
+	51, // 66: vrooli.prompt_manager.v1.teams.TeamsService.SendMessage:input_type -> vrooli.prompt_manager.v1.teams.SendMessageRequest
+	52, // 67: vrooli.prompt_manager.v1.teams.TeamsService.ClearMessages:input_type -> vrooli.prompt_manager.v1.teams.ClearMessagesRequest
+	54, // 68: vrooli.prompt_manager.v1.teams.TeamsService.DeleteMessage:input_type -> vrooli.prompt_manager.v1.teams.DeleteMessageRequest
+	57, // 69: vrooli.prompt_manager.v1.teams.TeamsService.ListAvailableClaudeCodeTeams:input_type -> vrooli.prompt_manager.v1.teams.ListAvailableClaudeCodeTeamsRequest
+	59, // 70: vrooli.prompt_manager.v1.teams.TeamsService.ImportClaudeCodeTeam:input_type -> vrooli.prompt_manager.v1.teams.ImportClaudeCodeTeamRequest
+	60, // 71: vrooli.prompt_manager.v1.teams.TeamsService.ExportClaudeCodeTeam:input_type -> vrooli.prompt_manager.v1.teams.ExportClaudeCodeTeamRequest
+	64, // 72: vrooli.prompt_manager.v1.teams.TeamsService.ListKnowledge:input_type -> vrooli.prompt_manager.v1.teams.ListKnowledgeRequest
+	67, // 73: vrooli.prompt_manager.v1.teams.TeamsService.AddKnowledge:input_type -> vrooli.prompt_manager.v1.teams.AddKnowledgeRequest
+	68, // 74: vrooli.prompt_manager.v1.teams.TeamsService.UpdateKnowledge:input_type -> vrooli.prompt_manager.v1.teams.UpdateKnowledgeRequest
+	69, // 75: vrooli.prompt_manager.v1.teams.TeamsService.DeleteKnowledge:input_type -> vrooli.prompt_manager.v1.teams.DeleteKnowledgeRequest
+	66, // 76: vrooli.prompt_manager.v1.teams.TeamsService.CloseKnowledge:input_type -> vrooli.prompt_manager.v1.teams.CloseKnowledgeRequest
+	8,  // 77: vrooli.prompt_manager.v1.teams.TeamsService.ListTeams:output_type -> vrooli.prompt_manager.v1.teams.ListTeamsResponse
+	4,  // 78: vrooli.prompt_manager.v1.teams.TeamsService.GetTeam:output_type -> vrooli.prompt_manager.v1.teams.TeamDetails
+	4,  // 79: vrooli.prompt_manager.v1.teams.TeamsService.CreateTeam:output_type -> vrooli.prompt_manager.v1.teams.TeamDetails
+	4,  // 80: vrooli.prompt_manager.v1.teams.TeamsService.UpdateTeam:output_type -> vrooli.prompt_manager.v1.teams.TeamDetails
+	13, // 81: vrooli.prompt_manager.v1.teams.TeamsService.DeleteTeam:output_type -> vrooli.prompt_manager.v1.teams.DeleteTeamResponse
+	16, // 82: vrooli.prompt_manager.v1.teams.TeamsService.GetExclusiveMembers:output_type -> vrooli.prompt_manager.v1.teams.ExclusiveMembersResponse
+	3,  // 83: vrooli.prompt_manager.v1.teams.TeamsService.AddMember:output_type -> vrooli.prompt_manager.v1.teams.Member
+	3,  // 84: vrooli.prompt_manager.v1.teams.TeamsService.UpdateMember:output_type -> vrooli.prompt_manager.v1.teams.Member
+	20, // 85: vrooli.prompt_manager.v1.teams.TeamsService.RemoveMember:output_type -> vrooli.prompt_manager.v1.teams.RemoveMemberResponse
+	22, // 86: vrooli.prompt_manager.v1.teams.TeamsService.GetRoles:output_type -> vrooli.prompt_manager.v1.teams.GetRolesResponse
+	22, // 87: vrooli.prompt_manager.v1.teams.TeamsService.SetRoles:output_type -> vrooli.prompt_manager.v1.teams.GetRolesResponse
+	26, // 88: vrooli.prompt_manager.v1.teams.TeamsService.ListSharedFiles:output_type -> vrooli.prompt_manager.v1.teams.ListSharedFilesResponse
+	27, // 89: vrooli.prompt_manager.v1.teams.TeamsService.GetSharedFile:output_type -> vrooli.prompt_manager.v1.teams.SharedFileContent
+	27, // 90: vrooli.prompt_manager.v1.teams.TeamsService.SetSharedFile:output_type -> vrooli.prompt_manager.v1.teams.SharedFileContent
+	27, // 91: vrooli.prompt_manager.v1.teams.TeamsService.CreateSharedFile:output_type -> vrooli.prompt_manager.v1.teams.SharedFileContent
+	27, // 92: vrooli.prompt_manager.v1.teams.TeamsService.RenameSharedFile:output_type -> vrooli.prompt_manager.v1.teams.SharedFileContent
+	33, // 93: vrooli.prompt_manager.v1.teams.TeamsService.DeleteSharedFile:output_type -> vrooli.prompt_manager.v1.teams.DeleteSharedFileResponse
+	38, // 94: vrooli.prompt_manager.v1.teams.TeamsService.ListEffortWorkspaces:output_type -> vrooli.prompt_manager.v1.teams.EffortWorkspaceListResponse
+	40, // 95: vrooli.prompt_manager.v1.teams.TeamsService.GetEffortWorkspaceContent:output_type -> vrooli.prompt_manager.v1.teams.EffortWorkspaceContent
+	43, // 96: vrooli.prompt_manager.v1.teams.TeamsService.GetOrgChart:output_type -> vrooli.prompt_manager.v1.teams.OrgChart
+	43, // 97: vrooli.prompt_manager.v1.teams.TeamsService.SetOrgChart:output_type -> vrooli.prompt_manager.v1.teams.OrgChart
+	43, // 98: vrooli.prompt_manager.v1.teams.TeamsService.UpdateOrgChartEdge:output_type -> vrooli.prompt_manager.v1.teams.OrgChart
+	43, // 99: vrooli.prompt_manager.v1.teams.TeamsService.DeleteOrgChartEdge:output_type -> vrooli.prompt_manager.v1.teams.OrgChart
+	49, // 100: vrooli.prompt_manager.v1.teams.TeamsService.ListMessages:output_type -> vrooli.prompt_manager.v1.teams.Inbox
+	48, // 101: vrooli.prompt_manager.v1.teams.TeamsService.SendMessage:output_type -> vrooli.prompt_manager.v1.teams.Message
+	53, // 102: vrooli.prompt_manager.v1.teams.TeamsService.ClearMessages:output_type -> vrooli.prompt_manager.v1.teams.ClearMessagesResponse
+	55, // 103: vrooli.prompt_manager.v1.teams.TeamsService.DeleteMessage:output_type -> vrooli.prompt_manager.v1.teams.DeleteMessageResponse
+	58, // 104: vrooli.prompt_manager.v1.teams.TeamsService.ListAvailableClaudeCodeTeams:output_type -> vrooli.prompt_manager.v1.teams.ListAvailableClaudeCodeTeamsResponse
+	4,  // 105: vrooli.prompt_manager.v1.teams.TeamsService.ImportClaudeCodeTeam:output_type -> vrooli.prompt_manager.v1.teams.TeamDetails
+	61, // 106: vrooli.prompt_manager.v1.teams.TeamsService.ExportClaudeCodeTeam:output_type -> vrooli.prompt_manager.v1.teams.ExportClaudeCodeTeamResponse
+	65, // 107: vrooli.prompt_manager.v1.teams.TeamsService.ListKnowledge:output_type -> vrooli.prompt_manager.v1.teams.ListKnowledgeResponse
+	62, // 108: vrooli.prompt_manager.v1.teams.TeamsService.AddKnowledge:output_type -> vrooli.prompt_manager.v1.teams.KnowledgeEntry
+	62, // 109: vrooli.prompt_manager.v1.teams.TeamsService.UpdateKnowledge:output_type -> vrooli.prompt_manager.v1.teams.KnowledgeEntry
+	70, // 110: vrooli.prompt_manager.v1.teams.TeamsService.DeleteKnowledge:output_type -> vrooli.prompt_manager.v1.teams.DeleteKnowledgeResponse
+	62, // 111: vrooli.prompt_manager.v1.teams.TeamsService.CloseKnowledge:output_type -> vrooli.prompt_manager.v1.teams.KnowledgeEntry
+	77, // [77:112] is the sub-list for method output_type
+	42, // [42:77] is the sub-list for method input_type
+	42, // [42:42] is the sub-list for extension type_name
+	42, // [42:42] is the sub-list for extension extendee
+	0,  // [0:42] is the sub-list for field type_name
 }
 
 func init() { file_prompt_manager_v1_teams_teams_proto_init() }
@@ -5009,15 +5081,15 @@ func file_prompt_manager_v1_teams_teams_proto_init() {
 	if File_prompt_manager_v1_teams_teams_proto != nil {
 		return
 	}
-	file_prompt_manager_v1_teams_teams_proto_msgTypes[17].OneofWrappers = []any{}
-	file_prompt_manager_v1_teams_teams_proto_msgTypes[67].OneofWrappers = []any{}
+	file_prompt_manager_v1_teams_teams_proto_msgTypes[18].OneofWrappers = []any{}
+	file_prompt_manager_v1_teams_teams_proto_msgTypes[68].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_prompt_manager_v1_teams_teams_proto_rawDesc), len(file_prompt_manager_v1_teams_teams_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   70,
+			NumMessages:   72,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

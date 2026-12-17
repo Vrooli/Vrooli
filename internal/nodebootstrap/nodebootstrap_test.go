@@ -150,7 +150,7 @@ func TestParseOptionsDefaultsFlagsAndValidation(t *testing.T) {
 	if opts.StateDir != "/x/state/vrooli-bridge-agent" {
 		t.Fatalf("state dir = %q", opts.StateDir)
 	}
-	if opts.SetupProfile != "presence" || opts.PresenceOnly != "false" || !opts.SkipPrereqs || !opts.IncludeOptional {
+	if opts.SetupProfile != "minimal" || opts.PresenceOnly != "false" || !opts.SkipPrereqs || !opts.IncludeOptional {
 		t.Fatalf("unexpected posture: %+v", opts)
 	}
 	if _, err := ParseOptions([]string{"--help"}, env); !errors.Is(err, ErrHelp) {
@@ -252,6 +252,10 @@ func TestNoCodePrebuiltRunConvergesAndSecondRunIsIdempotent(t *testing.T) {
 	writeExecutable(t, vrooliPath, "#!/bin/sh\n")
 	writeExecutable(t, agentPath, "#!/bin/sh\n")
 	writeExecutable(t, bridgePath, "#!/bin/sh\n")
+	writeExecutable(t, filepath.Join(releaseBin, "vrooli-watchdog"), "#!/bin/sh\n")
+	loopPath := filepath.Join(releaseBin, "vrooli-autoheal-loop")
+	writeExecutable(t, loopPath, "#!/bin/sh\n")
+	writeText(t, loopPath+".freshness.json", `{"version":1}`+"\n")
 	for _, path := range []string{vrooliPath, agentPath, bridgePath} {
 		writeText(t, path+".fp", "fingerprint-abcdef123456\n")
 	}
@@ -261,6 +265,7 @@ func TestNoCodePrebuiltRunConvergesAndSecondRunIsIdempotent(t *testing.T) {
 	desiredUnit := "[Unit]\nDescription=bridge-agent\n"
 	fake := &fakeExec{}
 	var serviceInstalled, linger bool
+	setupCalls, serviceInstallCalls := 0, 0
 	serviceInstalled = false
 	fake.fn = func(spec ExecSpec) (ExecResult, error) {
 		joined := strings.Join(spec.Args, " ")
@@ -268,6 +273,7 @@ func TestNoCodePrebuiltRunConvergesAndSecondRunIsIdempotent(t *testing.T) {
 		case spec.Name == "git":
 			return ExecResult{ExitCode: 1}, nil
 		case spec.Name == vrooliPath && strings.HasPrefix(joined, "setup "):
+			setupCalls++
 			return ExecResult{ExitCode: 0, Stdout: "[INFO] setup complete\n"}, nil
 		case (spec.Name == agentPath || spec.Name == stableAgent) && len(spec.Args) > 0:
 			switch spec.Args[0] {
@@ -297,6 +303,7 @@ func TestNoCodePrebuiltRunConvergesAndSecondRunIsIdempotent(t *testing.T) {
 					return ExecResult{ExitCode: 0, Stdout: fmt.Sprintf(`{"kind":"systemd","installed":true,"running":true,"configured":true,"unit_name":"vrooli-bridge-agent.service","unit_path":%q}`, unitPath)}, nil
 				}
 				if verb == "install" {
+					serviceInstallCalls++
 					serviceInstalled = true
 					writeText(t, unitPath, desiredUnit)
 					status := fmt.Sprintf(`{"version":"v1","state":"connected","node_id":"node-requested","control_plane_url":"http://cp:18767","updated_unix":%d}`, 1_700_000_000)
@@ -398,7 +405,7 @@ func TestNoCodePrebuiltRunConvergesAndSecondRunIsIdempotent(t *testing.T) {
 	secondOut := secondStdout.String()
 	for _, want := range []string{
 		"event=step-skip step=pair-redeem detail=\"already paired as node-requested\"",
-		"event=step-skip step=setup detail=\"already set up at working-tree for this profile\"",
+		"event=step-skip step=setup detail=\"already set up at release source abc for this profile\"",
 		"event=step-skip step=service-install detail=\"service already installed, running, and up to date\"",
 		"event=step-skip step=autostart detail=\"linger already enabled for",
 		"event=step-ok step=verify-online detail=\"agent connected (node status)\"",
@@ -407,6 +414,147 @@ func TestNoCodePrebuiltRunConvergesAndSecondRunIsIdempotent(t *testing.T) {
 		if !strings.Contains(secondOut, want) {
 			t.Fatalf("second-run markers missing %q:\n%s", want, secondOut)
 		}
+	}
+	if setupCalls != 1 || serviceInstallCalls != 1 {
+		t.Fatalf("identical re-run executed setup=%d service-install=%d, want skips", setupCalls, serviceInstallCalls)
+	}
+
+	// A new release ships a new digest source root and replaced binaries. The
+	// service unit text stays identical, so only the source identity and binary
+	// fingerprints can distinguish this from an idempotent re-run.
+	upgradedSourceRoot := filepath.Join(home, ".vrooli", "src", "def456", "Vrooli")
+	writeText(t, filepath.Join(upgradedSourceRoot, ".vrooli", "repo-contract.json"), "{}")
+	writeText(t, filepath.Join(home, ".vrooli", "source-root"), upgradedSourceRoot+"\n")
+	writeExecutable(t, vrooliPath, "#!/bin/sh\n# upgraded release\n")
+	writeExecutable(t, agentPath, "#!/bin/sh\n# upgraded release\n")
+	writeExecutable(t, bridgePath, "#!/bin/sh\n# upgraded release\n")
+	for _, path := range []string{vrooliPath, agentPath, bridgePath} {
+		writeText(t, path+".fp", "fingerprint-upgraded-999\n")
+	}
+	upgradeStdout := &strings.Builder{}
+	rt.Stdout = upgradeStdout
+	rt.Stderr = &strings.Builder{}
+	if err := RunOptions(context.Background(), args, rt); err != nil {
+		t.Fatalf("upgrade run: %v\nstdout:\n%s\nstderr:\n%s", err, upgradeStdout.String(), rt.Stderr.(*strings.Builder).String())
+	}
+	upgradeOut := upgradeStdout.String()
+	for _, want := range []string{
+		"event=step-ok step=setup detail=\"setup complete at release source def456",
+		"event=step-skip step=pair-redeem detail=\"already paired as node-requested\"",
+		"event=step-ok step=service-install",
+		"event=step-ok step=verify-online detail=\"agent connected (node status)\"",
+		"event=run-ok",
+	} {
+		if !strings.Contains(upgradeOut, want) {
+			t.Fatalf("upgrade-run markers missing %q:\n%s", want, upgradeOut)
+		}
+	}
+	if setupCalls != 2 || serviceInstallCalls != 2 {
+		t.Fatalf("upgrade executed setup=%d service-install=%d, want 2 each", setupCalls, serviceInstallCalls)
+	}
+	lastSetup := fakeCall{}
+	for _, call := range fake.snapshot() {
+		if call.Name == vrooliPath && len(call.Args) > 0 && call.Args[0] == "setup" {
+			lastSetup = call
+		}
+	}
+	if !strings.Contains(strings.Join(lastSetup.Env, " "), "VROOLI_SOURCE_ROOT="+upgradedSourceRoot) {
+		t.Fatalf("upgrade setup env missing new source root: %v", lastSetup.Env)
+	}
+}
+
+func TestWindowsServiceUpgradeStopsTaskAndClearsStatusBeforeRestart(t *testing.T) {
+	home := t.TempDir()
+	stateDir := filepath.Join(home, "state")
+	agentPath := filepath.Join(home, "tools", "vrooli-bridge-agent.exe")
+	vrooliPath := filepath.Join(home, "tools", "vrooli.exe")
+	writeExecutable(t, agentPath, "#!/bin/sh\n# agent v1\n")
+	writeExecutable(t, vrooliPath, "#!/bin/sh\n# cli v1\n")
+	unitPath := filepath.Join(home, "tasks", "vrooli-bridge-agent.xml")
+	statusPath := filepath.Join(stateDir, "node-status.json")
+	writeText(t, statusPath, `{"state":"connected","updated_unix":1700000000}`)
+	writeText(t, filepath.Join(stateDir, ".bootstrap", "service-artifacts.identity"), "stale\n")
+
+	fake := &fakeExec{}
+	var lifecycle []string
+	statusClearedBeforeInstall := false
+	fake.fn = func(spec ExecSpec) (ExecResult, error) {
+		if spec.Name != agentPath || len(spec.Args) < 2 || spec.Args[0] != "service" {
+			return ExecResult{}, fmt.Errorf("unexpected command: %s %v", spec.Name, spec.Args)
+		}
+		switch spec.Args[1] {
+		case "status":
+			return ExecResult{Stdout: fmt.Sprintf(`{"kind":"windows-task","installed":true,"configured":true,"running":true,"unit_name":"vrooli-bridge-agent","unit_path":%q}`, unitPath)}, nil
+		case "uninstall":
+			lifecycle = append(lifecycle, "uninstall")
+			return ExecResult{Stdout: `{"kind":"windows-task","unit_name":"vrooli-bridge-agent","unit_path":"` + unitPath + `","removed":true}`}, nil
+		case "install":
+			lifecycle = append(lifecycle, "install")
+			if _, err := os.Stat(statusPath); os.IsNotExist(err) {
+				statusClearedBeforeInstall = true
+			}
+			return ExecResult{Stdout: fmt.Sprintf(`{"kind":"windows-task","installed":true,"configured":true,"running":true,"unit_name":"vrooli-bridge-agent","unit_path":%q}`, unitPath)}, nil
+		}
+		return ExecResult{ExitCode: 2}, nil
+	}
+	rt, _, _, _ := newTestRuntime(t, home, fake, "windows", "amd64", 0)
+	engine := New(Options{
+		ControlPlaneURL: "http://cp:18767",
+		StateDir:        stateDir,
+		ServiceUser:     "owner",
+		PresenceOnly:    "true",
+	}, rt)
+	engine.agentBin = agentPath
+	engine.vrooliBin = vrooliPath
+	engine.nodeID = "node-1"
+	result, err := engine.stepServiceInstall(context.Background())
+	if err != nil {
+		t.Fatalf("first install: %v", err)
+	}
+	if result.skipped || !strings.Contains(result.detail, "service installed and running as owner") {
+		t.Fatalf("first install result = %+v", result)
+	}
+	if strings.Join(lifecycle, ",") != "uninstall,install" {
+		t.Fatalf("upgrade lifecycle = %v, want uninstall then install", lifecycle)
+	}
+	if !statusClearedBeforeInstall {
+		t.Fatal("stale node-status was not removed before restarting the service")
+	}
+	if got, want := readTrim(filepath.Join(stateDir, ".bootstrap", "service-artifacts.identity")), engine.serviceArtifactIdentity(); got != want {
+		t.Fatalf("service artifact marker = %q, want %q", got, want)
+	}
+
+	lifecycle = nil
+	result, err = engine.stepServiceInstall(context.Background())
+	if err != nil || !result.skipped {
+		t.Fatalf("converged re-run = %+v, %v", result, err)
+	}
+	if len(lifecycle) != 0 {
+		t.Fatalf("converged re-run changed the Windows task: %v", lifecycle)
+	}
+}
+
+func TestMinimalPrebuiltRequiresWatchdogSupportArtifactsBeforeSetup(t *testing.T) {
+	home := t.TempDir()
+	releaseBin := filepath.Join(home, ".vrooli", "bin")
+	writeExecutable(t, filepath.Join(releaseBin, "vrooli"), "#!/bin/sh\n")
+	writeExecutable(t, filepath.Join(releaseBin, "vrooli-bridge-agent"), "#!/bin/sh\n")
+	writeExecutable(t, filepath.Join(releaseBin, "vrooli-bridge"), "#!/bin/sh\n")
+	for _, name := range []string{"vrooli", "vrooli-bridge-agent", "vrooli-bridge"} {
+		writeText(t, filepath.Join(releaseBin, name+".fp"), "fingerprint-abcdef123456\n")
+	}
+	fake := &fakeExec{}
+	rt, _, _, _ := newTestRuntime(t, home, fake, "linux", "amd64", 0)
+	engine := New(Options{
+		ControlPlaneURL: "http://cp:18767",
+		SetupProfile:    "minimal",
+		StateDir:        filepath.Join(home, ".local", "state", "vrooli-bridge-agent"),
+	}, rt)
+	engine.prepare()
+	_, err := engine.stepPrebuiltArtifacts(context.Background())
+	var failure *stepFailure
+	if !errors.As(err, &failure) || failure.code != 1 || !strings.Contains(failure.detail, "low-resource prebuilt node bundle is missing") || !strings.Contains(failure.detail, "vrooli-watchdog") {
+		t.Fatalf("stepPrebuiltArtifacts error = %v", err)
 	}
 }
 

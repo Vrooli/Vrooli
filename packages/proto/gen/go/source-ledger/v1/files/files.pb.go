@@ -132,7 +132,9 @@ type Hit struct {
 	ModifiedAt string `protobuf:"bytes,11,opt,name=modified_at,json=modifiedAt,proto3" json:"modified_at,omitempty"`
 	// The file is longer than the corpus max_file_kb: only its head (or, for
 	// logs and tables, its tail) is indexed.
-	Truncated     bool `protobuf:"varint,12,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	Truncated bool `protobuf:"varint,12,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	// Opaque version of the indexed file projection, bound to corpus and path.
+	Revision      string `protobuf:"bytes,13,opt,name=revision,proto3" json:"revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -251,6 +253,162 @@ func (x *Hit) GetTruncated() bool {
 	return false
 }
 
+func (x *Hit) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+type FileCitation struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Revision      string                 `protobuf:"bytes,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FileCitation) Reset() {
+	*x = FileCitation{}
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FileCitation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FileCitation) ProtoMessage() {}
+
+func (x *FileCitation) ProtoReflect() protoreflect.Message {
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FileCitation.ProtoReflect.Descriptor instead.
+func (*FileCitation) Descriptor() ([]byte, []int) {
+	return file_source_ledger_v1_files_files_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *FileCitation) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *FileCitation) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+type CheckCitationsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Corpus        string                 `protobuf:"bytes,1,opt,name=corpus,proto3" json:"corpus,omitempty"`
+	Citations     []*FileCitation        `protobuf:"bytes,2,rep,name=citations,proto3" json:"citations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckCitationsRequest) Reset() {
+	*x = CheckCitationsRequest{}
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckCitationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckCitationsRequest) ProtoMessage() {}
+
+func (x *CheckCitationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckCitationsRequest.ProtoReflect.Descriptor instead.
+func (*CheckCitationsRequest) Descriptor() ([]byte, []int) {
+	return file_source_ledger_v1_files_files_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *CheckCitationsRequest) GetCorpus() string {
+	if x != nil {
+		return x.Corpus
+	}
+	return ""
+}
+
+func (x *CheckCitationsRequest) GetCitations() []*FileCitation {
+	if x != nil {
+		return x.Citations
+	}
+	return nil
+}
+
+type CheckCitationsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// False for missing, changed or excluded files without identifying which.
+	Current       bool `protobuf:"varint,1,opt,name=current,proto3" json:"current,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckCitationsResponse) Reset() {
+	*x = CheckCitationsResponse{}
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckCitationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckCitationsResponse) ProtoMessage() {}
+
+func (x *CheckCitationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckCitationsResponse.ProtoReflect.Descriptor instead.
+func (*CheckCitationsResponse) Descriptor() ([]byte, []int) {
+	return file_source_ledger_v1_files_files_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *CheckCitationsResponse) GetCurrent() bool {
+	if x != nil {
+		return x.Current
+	}
+	return false
+}
+
 type SyncReport struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	FilesSeen    int32                  `protobuf:"varint,1,opt,name=files_seen,json=filesSeen,proto3" json:"files_seen,omitempty"`
@@ -282,7 +440,7 @@ type SyncReport struct {
 
 func (x *SyncReport) Reset() {
 	*x = SyncReport{}
-	mi := &file_source_ledger_v1_files_files_proto_msgTypes[2]
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -294,7 +452,7 @@ func (x *SyncReport) String() string {
 func (*SyncReport) ProtoMessage() {}
 
 func (x *SyncReport) ProtoReflect() protoreflect.Message {
-	mi := &file_source_ledger_v1_files_files_proto_msgTypes[2]
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -307,7 +465,7 @@ func (x *SyncReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncReport.ProtoReflect.Descriptor instead.
 func (*SyncReport) Descriptor() ([]byte, []int) {
-	return file_source_ledger_v1_files_files_proto_rawDescGZIP(), []int{2}
+	return file_source_ledger_v1_files_files_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SyncReport) GetFilesSeen() int32 {
@@ -418,7 +576,7 @@ type SearchResponse struct {
 
 func (x *SearchResponse) Reset() {
 	*x = SearchResponse{}
-	mi := &file_source_ledger_v1_files_files_proto_msgTypes[3]
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -430,7 +588,7 @@ func (x *SearchResponse) String() string {
 func (*SearchResponse) ProtoMessage() {}
 
 func (x *SearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_source_ledger_v1_files_files_proto_msgTypes[3]
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -443,7 +601,7 @@ func (x *SearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchResponse.ProtoReflect.Descriptor instead.
 func (*SearchResponse) Descriptor() ([]byte, []int) {
-	return file_source_ledger_v1_files_files_proto_rawDescGZIP(), []int{3}
+	return file_source_ledger_v1_files_files_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SearchResponse) GetHits() []*Hit {
@@ -493,7 +651,7 @@ type ListFeedsRequest struct {
 
 func (x *ListFeedsRequest) Reset() {
 	*x = ListFeedsRequest{}
-	mi := &file_source_ledger_v1_files_files_proto_msgTypes[4]
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -505,7 +663,7 @@ func (x *ListFeedsRequest) String() string {
 func (*ListFeedsRequest) ProtoMessage() {}
 
 func (x *ListFeedsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_source_ledger_v1_files_files_proto_msgTypes[4]
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -518,7 +676,7 @@ func (x *ListFeedsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFeedsRequest.ProtoReflect.Descriptor instead.
 func (*ListFeedsRequest) Descriptor() ([]byte, []int) {
-	return file_source_ledger_v1_files_files_proto_rawDescGZIP(), []int{4}
+	return file_source_ledger_v1_files_files_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListFeedsRequest) GetCorpus() string {
@@ -553,7 +711,7 @@ type FeedItem struct {
 
 func (x *FeedItem) Reset() {
 	*x = FeedItem{}
-	mi := &file_source_ledger_v1_files_files_proto_msgTypes[5]
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -565,7 +723,7 @@ func (x *FeedItem) String() string {
 func (*FeedItem) ProtoMessage() {}
 
 func (x *FeedItem) ProtoReflect() protoreflect.Message {
-	mi := &file_source_ledger_v1_files_files_proto_msgTypes[5]
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -578,7 +736,7 @@ func (x *FeedItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FeedItem.ProtoReflect.Descriptor instead.
 func (*FeedItem) Descriptor() ([]byte, []int) {
-	return file_source_ledger_v1_files_files_proto_rawDescGZIP(), []int{5}
+	return file_source_ledger_v1_files_files_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *FeedItem) GetPath() string {
@@ -619,7 +777,7 @@ type Feed struct {
 
 func (x *Feed) Reset() {
 	*x = Feed{}
-	mi := &file_source_ledger_v1_files_files_proto_msgTypes[6]
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -631,7 +789,7 @@ func (x *Feed) String() string {
 func (*Feed) ProtoMessage() {}
 
 func (x *Feed) ProtoReflect() protoreflect.Message {
-	mi := &file_source_ledger_v1_files_files_proto_msgTypes[6]
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -644,7 +802,7 @@ func (x *Feed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Feed.ProtoReflect.Descriptor instead.
 func (*Feed) Descriptor() ([]byte, []int) {
-	return file_source_ledger_v1_files_files_proto_rawDescGZIP(), []int{6}
+	return file_source_ledger_v1_files_files_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Feed) GetTopic() string {
@@ -714,7 +872,7 @@ type ListFeedsResponse struct {
 
 func (x *ListFeedsResponse) Reset() {
 	*x = ListFeedsResponse{}
-	mi := &file_source_ledger_v1_files_files_proto_msgTypes[7]
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -726,7 +884,7 @@ func (x *ListFeedsResponse) String() string {
 func (*ListFeedsResponse) ProtoMessage() {}
 
 func (x *ListFeedsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_source_ledger_v1_files_files_proto_msgTypes[7]
+	mi := &file_source_ledger_v1_files_files_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -739,7 +897,7 @@ func (x *ListFeedsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFeedsResponse.ProtoReflect.Descriptor instead.
 func (*ListFeedsResponse) Descriptor() ([]byte, []int) {
-	return file_source_ledger_v1_files_files_proto_rawDescGZIP(), []int{7}
+	return file_source_ledger_v1_files_files_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListFeedsResponse) GetFeeds() []*Feed {
@@ -775,7 +933,7 @@ const file_source_ledger_v1_files_files_proto_rawDesc = "" +
 	"\x04feed\x18\x04 \x01(\tR\x04feed\x12\x14\n" +
 	"\x05limit\x18\x05 \x01(\x05R\x05limit\x12\x1f\n" +
 	"\vinclude_raw\x18\x06 \x01(\bR\n" +
-	"includeRaw\"\xbd\x02\n" +
+	"includeRaw\"\xd9\x02\n" +
 	"\x03Hit\x12\x1a\n" +
 	"\bcitation\x18\x01 \x01(\tR\bcitation\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x19\n" +
@@ -791,7 +949,16 @@ const file_source_ledger_v1_files_files_proto_rawDesc = "" +
 	" \x01(\x01R\x05score\x12\x1f\n" +
 	"\vmodified_at\x18\v \x01(\tR\n" +
 	"modifiedAt\x12\x1c\n" +
-	"\ttruncated\x18\f \x01(\bR\ttruncated\"\xc9\x03\n" +
+	"\ttruncated\x18\f \x01(\bR\ttruncated\x12\x1a\n" +
+	"\brevision\x18\r \x01(\tR\brevision\">\n" +
+	"\fFileCitation\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\tR\brevision\"z\n" +
+	"\x15CheckCitationsRequest\x12\x16\n" +
+	"\x06corpus\x18\x01 \x01(\tR\x06corpus\x12I\n" +
+	"\tcitations\x18\x02 \x03(\v2+.vrooli.source_ledger.v1.files.FileCitationR\tcitations\"2\n" +
+	"\x16CheckCitationsResponse\x12\x18\n" +
+	"\acurrent\x18\x01 \x01(\bR\acurrent\"\xc9\x03\n" +
 	"\n" +
 	"SyncReport\x12\x1d\n" +
 	"\n" +
@@ -839,9 +1006,10 @@ const file_source_ledger_v1_files_files_proto_rawDesc = "" +
 	"\x11ListFeedsResponse\x129\n" +
 	"\x05feeds\x18\x01 \x03(\v2#.vrooli.source_ledger.v1.files.FeedR\x05feeds\x12=\n" +
 	"\x04sync\x18\x02 \x01(\v2).vrooli.source_ledger.v1.files.SyncReportR\x04sync\x12O\n" +
-	"\fdegradations\x18\x03 \x03(\v2+.vrooli.source_ledger.v1.shared.DegradationR\fdegradations2\xe5\x01\n" +
+	"\fdegradations\x18\x03 \x03(\v2+.vrooli.source_ledger.v1.shared.DegradationR\fdegradations2\xe4\x02\n" +
 	"\fFilesService\x12e\n" +
-	"\x06Search\x12,.vrooli.source_ledger.v1.files.SearchRequest\x1a-.vrooli.source_ledger.v1.files.SearchResponse\x12n\n" +
+	"\x06Search\x12,.vrooli.source_ledger.v1.files.SearchRequest\x1a-.vrooli.source_ledger.v1.files.SearchResponse\x12}\n" +
+	"\x0eCheckCitations\x124.vrooli.source_ledger.v1.files.CheckCitationsRequest\x1a5.vrooli.source_ledger.v1.files.CheckCitationsResponse\x12n\n" +
 	"\tListFeeds\x12/.vrooli.source_ledger.v1.files.ListFeedsRequest\x1a0.vrooli.source_ledger.v1.files.ListFeedsResponseBOZMgithub.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/files;filesv1b\x06proto3"
 
 var (
@@ -856,35 +1024,41 @@ func file_source_ledger_v1_files_files_proto_rawDescGZIP() []byte {
 	return file_source_ledger_v1_files_files_proto_rawDescData
 }
 
-var file_source_ledger_v1_files_files_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_source_ledger_v1_files_files_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_source_ledger_v1_files_files_proto_goTypes = []any{
-	(*SearchRequest)(nil),      // 0: vrooli.source_ledger.v1.files.SearchRequest
-	(*Hit)(nil),                // 1: vrooli.source_ledger.v1.files.Hit
-	(*SyncReport)(nil),         // 2: vrooli.source_ledger.v1.files.SyncReport
-	(*SearchResponse)(nil),     // 3: vrooli.source_ledger.v1.files.SearchResponse
-	(*ListFeedsRequest)(nil),   // 4: vrooli.source_ledger.v1.files.ListFeedsRequest
-	(*FeedItem)(nil),           // 5: vrooli.source_ledger.v1.files.FeedItem
-	(*Feed)(nil),               // 6: vrooli.source_ledger.v1.files.Feed
-	(*ListFeedsResponse)(nil),  // 7: vrooli.source_ledger.v1.files.ListFeedsResponse
-	(*shared.Degradation)(nil), // 8: vrooli.source_ledger.v1.shared.Degradation
+	(*SearchRequest)(nil),          // 0: vrooli.source_ledger.v1.files.SearchRequest
+	(*Hit)(nil),                    // 1: vrooli.source_ledger.v1.files.Hit
+	(*FileCitation)(nil),           // 2: vrooli.source_ledger.v1.files.FileCitation
+	(*CheckCitationsRequest)(nil),  // 3: vrooli.source_ledger.v1.files.CheckCitationsRequest
+	(*CheckCitationsResponse)(nil), // 4: vrooli.source_ledger.v1.files.CheckCitationsResponse
+	(*SyncReport)(nil),             // 5: vrooli.source_ledger.v1.files.SyncReport
+	(*SearchResponse)(nil),         // 6: vrooli.source_ledger.v1.files.SearchResponse
+	(*ListFeedsRequest)(nil),       // 7: vrooli.source_ledger.v1.files.ListFeedsRequest
+	(*FeedItem)(nil),               // 8: vrooli.source_ledger.v1.files.FeedItem
+	(*Feed)(nil),                   // 9: vrooli.source_ledger.v1.files.Feed
+	(*ListFeedsResponse)(nil),      // 10: vrooli.source_ledger.v1.files.ListFeedsResponse
+	(*shared.Degradation)(nil),     // 11: vrooli.source_ledger.v1.shared.Degradation
 }
 var file_source_ledger_v1_files_files_proto_depIdxs = []int32{
-	1, // 0: vrooli.source_ledger.v1.files.SearchResponse.hits:type_name -> vrooli.source_ledger.v1.files.Hit
-	2, // 1: vrooli.source_ledger.v1.files.SearchResponse.sync:type_name -> vrooli.source_ledger.v1.files.SyncReport
-	8, // 2: vrooli.source_ledger.v1.files.SearchResponse.degradations:type_name -> vrooli.source_ledger.v1.shared.Degradation
-	5, // 3: vrooli.source_ledger.v1.files.Feed.recent:type_name -> vrooli.source_ledger.v1.files.FeedItem
-	6, // 4: vrooli.source_ledger.v1.files.ListFeedsResponse.feeds:type_name -> vrooli.source_ledger.v1.files.Feed
-	2, // 5: vrooli.source_ledger.v1.files.ListFeedsResponse.sync:type_name -> vrooli.source_ledger.v1.files.SyncReport
-	8, // 6: vrooli.source_ledger.v1.files.ListFeedsResponse.degradations:type_name -> vrooli.source_ledger.v1.shared.Degradation
-	0, // 7: vrooli.source_ledger.v1.files.FilesService.Search:input_type -> vrooli.source_ledger.v1.files.SearchRequest
-	4, // 8: vrooli.source_ledger.v1.files.FilesService.ListFeeds:input_type -> vrooli.source_ledger.v1.files.ListFeedsRequest
-	3, // 9: vrooli.source_ledger.v1.files.FilesService.Search:output_type -> vrooli.source_ledger.v1.files.SearchResponse
-	7, // 10: vrooli.source_ledger.v1.files.FilesService.ListFeeds:output_type -> vrooli.source_ledger.v1.files.ListFeedsResponse
-	9, // [9:11] is the sub-list for method output_type
-	7, // [7:9] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	2,  // 0: vrooli.source_ledger.v1.files.CheckCitationsRequest.citations:type_name -> vrooli.source_ledger.v1.files.FileCitation
+	1,  // 1: vrooli.source_ledger.v1.files.SearchResponse.hits:type_name -> vrooli.source_ledger.v1.files.Hit
+	5,  // 2: vrooli.source_ledger.v1.files.SearchResponse.sync:type_name -> vrooli.source_ledger.v1.files.SyncReport
+	11, // 3: vrooli.source_ledger.v1.files.SearchResponse.degradations:type_name -> vrooli.source_ledger.v1.shared.Degradation
+	8,  // 4: vrooli.source_ledger.v1.files.Feed.recent:type_name -> vrooli.source_ledger.v1.files.FeedItem
+	9,  // 5: vrooli.source_ledger.v1.files.ListFeedsResponse.feeds:type_name -> vrooli.source_ledger.v1.files.Feed
+	5,  // 6: vrooli.source_ledger.v1.files.ListFeedsResponse.sync:type_name -> vrooli.source_ledger.v1.files.SyncReport
+	11, // 7: vrooli.source_ledger.v1.files.ListFeedsResponse.degradations:type_name -> vrooli.source_ledger.v1.shared.Degradation
+	0,  // 8: vrooli.source_ledger.v1.files.FilesService.Search:input_type -> vrooli.source_ledger.v1.files.SearchRequest
+	3,  // 9: vrooli.source_ledger.v1.files.FilesService.CheckCitations:input_type -> vrooli.source_ledger.v1.files.CheckCitationsRequest
+	7,  // 10: vrooli.source_ledger.v1.files.FilesService.ListFeeds:input_type -> vrooli.source_ledger.v1.files.ListFeedsRequest
+	6,  // 11: vrooli.source_ledger.v1.files.FilesService.Search:output_type -> vrooli.source_ledger.v1.files.SearchResponse
+	4,  // 12: vrooli.source_ledger.v1.files.FilesService.CheckCitations:output_type -> vrooli.source_ledger.v1.files.CheckCitationsResponse
+	10, // 13: vrooli.source_ledger.v1.files.FilesService.ListFeeds:output_type -> vrooli.source_ledger.v1.files.ListFeedsResponse
+	11, // [11:14] is the sub-list for method output_type
+	8,  // [8:11] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_source_ledger_v1_files_files_proto_init() }
@@ -898,7 +1072,7 @@ func file_source_ledger_v1_files_files_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_source_ledger_v1_files_files_proto_rawDesc), len(file_source_ledger_v1_files_files_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

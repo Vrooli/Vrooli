@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/servicetoken"
 	instancev1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance"
 	instanceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance/instance_v1connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -40,10 +41,15 @@ func TestCloudComputeAdmissionVerifiesStoredA2ReceiptAndRunningTarget(t *testing
 	fixture := a2ComputeAdmissionFixture(now)
 	path, handler := instanceconnect.NewInstanceServiceHandler(fixture)
 	router := http.NewServeMux()
-	router.Handle(path, handler)
+	router.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer fixture-access" {
+			t.Errorf("missing lifecycle token on %s", r.URL.Path)
+		}
+		handler.ServeHTTP(w, r)
+	})
 	service := httptest.NewServer(router)
 	defer service.Close()
-	verifier := &cloudComputeAdmissionVerifier{resolve: func(context.Context) (string, error) { return service.URL, nil }, client: service.Client(), now: func() time.Time { return now }}
+	verifier := &cloudComputeLifecycle{tokens: testComputeTokens(), resolve: func(context.Context) (string, error) { return service.URL, nil }, client: service.Client(), now: func() time.Time { return now }}
 	if err := verifier.VerifyCloudComputeAdmission(context.Background(), "quote-key", "cm-instance"); err != nil {
 		t.Fatalf("A2 receipt should verify: %v", err)
 	}
@@ -61,7 +67,7 @@ func TestCloudComputeAdmissionRefusesOverCapBeforeInstanceAccept(t *testing.T) {
 	router.Handle(path, handler)
 	service := httptest.NewServer(router)
 	defer service.Close()
-	verifier := &cloudComputeAdmissionVerifier{resolve: func(context.Context) (string, error) { return service.URL, nil }, client: service.Client(), now: func() time.Time { return now }}
+	verifier := &cloudComputeLifecycle{tokens: testComputeTokens(), resolve: func(context.Context) (string, error) { return service.URL, nil }, client: service.Client(), now: func() time.Time { return now }}
 	if err := verifier.VerifyCloudComputeAdmission(context.Background(), "quote-key", "cm-instance"); err == nil {
 		t.Fatal("over-cap quote was accepted")
 	}
@@ -90,7 +96,7 @@ func TestCloudComputeAdmissionRefusesStaleQuoteAndNonRunningInstance(t *testing.
 			router.Handle(path, handler)
 			service := httptest.NewServer(router)
 			defer service.Close()
-			verifier := &cloudComputeAdmissionVerifier{resolve: func(context.Context) (string, error) { return service.URL, nil }, client: service.Client(), now: func() time.Time { return now }}
+			verifier := &cloudComputeLifecycle{tokens: testComputeTokens(), resolve: func(context.Context) (string, error) { return service.URL, nil }, client: service.Client(), now: func() time.Time { return now }}
 			if err := verifier.VerifyCloudComputeAdmission(context.Background(), "quote-key", "cm-instance"); err == nil {
 				t.Fatal("invalid upstream facts were accepted")
 			}
@@ -102,5 +108,21 @@ func a2ComputeAdmissionFixture(now time.Time) *computeAdmissionFixture {
 	return &computeAdmissionFixture{
 		quote:    &instancev1.SpendReceipt{IdempotencyKey: "quote-key", Provider: "hetzner", OfferId: "cx23-nbg1", Region: "nbg1", Size: "cx23", Ipv4: true, Term: "monthly", Currency: "USD", ServerMinorPerMonth: 649, Ipv4MinorPerMonth: 60, TotalMinorPerMonth: 709, TaxBasis: "pre-tax", SourceUrl: "https://prices.example/fixture-only", SourceVersion: "fixture-only-v1", ObservedAt: timestamppb.New(now.Add(-time.Minute)), ExpiresAt: timestamppb.New(now.Add(time.Minute)), QuoteState: "approved", CapCurrency: "USD", CapMonthlyMinor: 709, CapTaxBasis: "pre-tax", AdmissionDecision: "approved", InstanceId: "cm-instance"},
 		instance: &instancev1.Instance{Id: "cm-instance", Provider: "hetzner", Region: "nbg1", Size: "cx23", Address: "203.0.113.8", State: instancev1.InstanceState_INSTANCE_STATE_RUNNING, ExpiresAt: timestamppb.New(now.Add(time.Hour))},
+	}
+}
+
+func testComputeTokens() *servicetoken.Tokens {
+	return servicetoken.New(servicetoken.Config{Credential: func(context.Context) (string, error) { return "fixture", nil }}, servicetoken.WithExchanger(func(context.Context, string) (servicetoken.Exchanged, error) {
+		return servicetoken.Exchanged{AccessToken: "fixture-access", ExpiresAt: time.Now().Add(time.Hour)}, nil
+	}))
+}
+
+func TestCloudComputeAdmissionRequiresLifecycleTokenBeforeRead(t *testing.T) {
+	service := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("unauthenticated request reached Compute Manager") }))
+	defer service.Close()
+	verifier := &cloudComputeLifecycle{resolve: func(context.Context) (string, error) { return service.URL, nil }, client: service.Client(), tokens: servicetoken.New(servicetoken.Config{})}
+	err := verifier.VerifyCloudComputeAdmission(context.Background(), "quote-key", "cm-instance")
+	if connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("expected lifecycle identity failure, got %v", err)
 	}
 }

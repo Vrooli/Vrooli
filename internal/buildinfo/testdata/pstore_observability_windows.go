@@ -1,6 +1,9 @@
 package pstoreobservability
 
 import (
+	"context"
+	"fmt"
+
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 )
@@ -31,4 +34,10 @@ func (h unsupportedHandler) Apply(_ hostreqkit.Host, status hostreqkit.ItemStatu
 	status.SupportClass = hostreqkit.SupportUnsupported
 	status.ExecutionState = hostreqkit.ExecutionUnsupported
 	return status, nil
+}
+
+// ApplyForSetupPrivilegeWorker preserves the setup-privilege worker contract on
+// Windows while refusing the Linux-only pstore installation.
+func ApplyForSetupPrivilegeWorker(context.Context, string) error {
+	return fmt.Errorf("pstore observability export is Linux-only")
 }

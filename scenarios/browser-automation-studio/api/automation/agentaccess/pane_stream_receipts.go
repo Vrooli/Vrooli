@@ -48,9 +48,10 @@ type paneReceiptIssueRequest struct {
 }
 
 type paneSessionListRequest struct {
-	RunID        string `json:"run_id"`
-	GrantReceipt string `json:"grant_receipt"`
-	ProfileID    string `json:"profile_id"`
+	IdentityToken string `json:"identity_token,omitempty"`
+	RunID         string `json:"run_id"`
+	GrantReceipt  string `json:"grant_receipt"`
+	ProfileID     string `json:"profile_id"`
 }
 
 const paneReceiptPath = "/browser/internal/pane-stream-receipts"
@@ -126,7 +127,7 @@ func registerPaneReceiptHandlers(route chi.Router, prefix string, authority *Pan
 			}
 			if pair {
 				w.Header().Set("Cache-Control", "no-store")
-				handoff, err := authority.pairSelectedTab(req.Context(), runID, body.GrantReceipt, body.ProfileID)
+				handoff, err := authority.pairSelectedTab(req.Context(), runID, body.GrantReceipt, body.ProfileID, body.IdentityToken)
 				if err != nil {
 					writeErrorStatus(w, http.StatusConflict, err)
 					return
@@ -190,6 +191,7 @@ type browserPaneReceiptRecord struct {
 // before minting; AM's service identity proves that AM already checked its
 // human/run/thread/grant/profile association.
 type PaneStreamReceiptAuthority struct {
+	pairMu  sync.Mutex
 	broker  *Broker
 	mu      sync.Mutex
 	records map[string]browserPaneReceiptRecord
@@ -218,7 +220,7 @@ func (a *PaneStreamReceiptAuthority) IssueBrowserPaneReceiptUntil(_ context.Cont
 		return "", time.Time{}, err
 	}
 	defer e.opMu.Unlock()
-	if (e.session == nil && (!activeTabPreview(e) || role != string(StreamObserve))) || e.closed || e.callerID != "run:"+runID.String() || e.profile.ProfileID != profileID || subtle.ConstantTimeCompare([]byte(e.grantReceipt), []byte(grantReceipt)) != 1 {
+	if (e.session == nil && (!activeTabPreview(e) || !e.profile.View)) || e.closed || e.callerID != "run:"+runID.String() || e.profile.ProfileID != profileID || subtle.ConstantTimeCompare([]byte(e.grantReceipt), []byte(grantReceipt)) != 1 {
 		return "", time.Time{}, errors.New("selected BAS session does not match the AM run grant and profile")
 	}
 	if e.profile.Approval != sessionpermission.ApprovalNone {
@@ -295,7 +297,7 @@ func (a *PaneStreamReceiptAuthority) ListBrowserPaneSessions(runID uuid.UUID, gr
 			}
 		}
 		if active {
-			out = append(out, map[string]any{"session_id": e.sessionID, "mode": e.backend, "can_control": e.session != nil && e.profile.Control && e.profile.Effect != sessionpermission.EffectObserve && !e.handedOff})
+			out = append(out, map[string]any{"session_id": e.sessionID, "mode": e.backend, "can_control": e.profile.Control && e.profile.Effect != sessionpermission.EffectObserve && !e.handedOff})
 		}
 		e.opMu.Unlock()
 	}
@@ -364,13 +366,14 @@ func (a *PaneStreamReceiptAuthority) rotatePendingPairing(runID uuid.UUID, grant
 		return nil, unavailable
 	}
 	newest.pairingCodeHash = bridgeDigest(code)
-	return map[string]any{"pairing_code": code, "bridge_origin": b.bridgeOrigin, "expires_at": newest.pairingExpires}, nil
+	return map[string]any{"session_id": newest.sessionID, "pairing_code": code, "bridge_origin": b.bridgeOrigin, "expires_at": newest.pairingExpires}, nil
 }
 
-// A human can initiate sharing before the agent asks. Only a live managed
-// session can supply the run credentials. Open resolves the selected-tab
-// profile again through AM, and the extension still owns tab consent.
-func (a *PaneStreamReceiptAuthority) pairSelectedTab(ctx context.Context, id uuid.UUID, grant, profile string) (map[string]any, error) {
+// Agent Manager can supply the current identity before a managed browser
+// exists. Keep live managed credentials as a fallback for older senders.
+func (a *PaneStreamReceiptAuthority) pairSelectedTab(ctx context.Context, id uuid.UUID, grant, profile, token string) (map[string]any, error) {
+	a.pairMu.Lock()
+	defer a.pairMu.Unlock()
 	result, unavailable := a.rotatePendingPairing(id, grant, profile)
 	b := a.broker
 	if unavailable == nil || b == nil || b.manager == nil || profile == "" || id == uuid.Nil || grant == "" {
@@ -379,7 +382,11 @@ func (a *PaneStreamReceiptAuthority) pairSelectedTab(ctx context.Context, id uui
 	b.mu.RLock()
 	var source *entry
 	origin := b.bridgeOrigin
-	if b.pairingEnabled && b.bridgeOrigin != "" {
+	if !b.pairingEnabled || origin == "" {
+		b.mu.RUnlock()
+		return nil, unavailable
+	}
+	if token == "" {
 		for _, e := range b.entries {
 			if e != nil && e.backend == "managed" && e.identityToken != "" && browserPaneEntryMatches(e, id, grant, e.permissionRef) && (source == nil || source.openedAt.Before(e.openedAt)) {
 				source = e
@@ -387,20 +394,23 @@ func (a *PaneStreamReceiptAuthority) pairSelectedTab(ctx context.Context, id uui
 		}
 	}
 	b.mu.RUnlock()
-	if source == nil || b.lockStreamEntry(source) != nil {
-		return nil, unavailable
+	if token == "" {
+		if source == nil || b.lockStreamEntry(source) != nil {
+			return nil, unavailable
+		}
+		defer source.opMu.Unlock()
+		if owned, ok := b.manager.Get(source.sessionID); !ok || owned != source.session {
+			return nil, unavailable
+		}
+		if retry, err := a.rotatePendingPairing(id, grant, profile); err == nil {
+			return retry, nil
+		}
+		token = source.identityToken
 	}
-	defer source.opMu.Unlock()
-	if owned, ok := b.manager.Get(source.sessionID); !ok || owned != source.session {
-		return nil, unavailable
-	}
-	if retry, err := a.rotatePendingPairing(id, grant, profile); err == nil {
-		return retry, nil
-	}
-	credentials := WithBrowserAgentCredentials(ctx, source.identityToken, grant)
-	info, err := b.Open(credentials, OpenRequest{Backend: "user_attached", PermissionRef: profile})
+	credentials := WithBrowserAgentCredentials(ctx, token, grant)
+	info, err := b.openForRun(credentials, OpenRequest{Backend: "user_attached", PermissionRef: profile, GrantReceipt: grant}, id)
 	if err != nil || info.PairingCode == "" {
 		return nil, unavailable
 	}
-	return map[string]any{"pairing_code": info.PairingCode, "bridge_origin": origin, "expires_at": info.PairingExpires}, nil
+	return map[string]any{"session_id": info.SessionID, "pairing_code": info.PairingCode, "bridge_origin": origin, "expires_at": info.PairingExpires}, nil
 }

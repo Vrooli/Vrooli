@@ -140,6 +140,14 @@
   "dependencies": {
     "resources": {},
     "scenarios": {
+      "notification-hub": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "description": "Routes private cleanup reminders for an explicitly configured rental owner.",
+        "degraded_behavior": "Vega still shows cleanup deadlines. Rental cleanup runs independently."
+      },
       "landing-page-business-suite": {
         "type": "scenario",
         "enabled": true,
@@ -177,6 +185,14 @@
   },
   "credentials": {
     "descriptors": [
+      {
+        "logical_id": "vrooli/lpbs-account",
+        "field": "refresh-token",
+        "label": "Vrooli subscription session",
+        "description": "Shared device subscription session for compute minute reservations and settlement. Access tokens stay in memory.",
+        "required": false,
+        "provisioning": "operator"
+      },
       {
         "logical_id": "vrooli/compute-manager",
         "field": "hetzner-api-token",

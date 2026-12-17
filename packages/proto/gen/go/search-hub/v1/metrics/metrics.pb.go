@@ -789,8 +789,10 @@ type InsightsResponse struct {
 	// provider degradation so a reranker outage is not charged to every leaf.
 	SubstrateDegradationReasons []*ProviderDegradationReason `protobuf:"bytes,22,rep,name=substrate_degradation_reasons,json=substrateDegradationReasons,proto3" json:"substrate_degradation_reasons,omitempty"`
 	SubstrateDegradedLegs       int64                        `protobuf:"varint,23,opt,name=substrate_degraded_legs,json=substrateDegradedLegs,proto3" json:"substrate_degraded_legs,omitempty"`
-	unknownFields               protoimpl.UnknownFields
-	sizeCache                   protoimpl.SizeCache
+	// Recorded observations only. Older servers omit this breakdown.
+	RoutingBuckets []*RoutingBucket `protobuf:"bytes,24,rep,name=routing_buckets,json=routingBuckets,proto3" json:"routing_buckets,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *InsightsResponse) Reset() {
@@ -984,6 +986,151 @@ func (x *InsightsResponse) GetSubstrateDegradedLegs() int64 {
 	return 0
 }
 
+func (x *InsightsResponse) GetRoutingBuckets() []*RoutingBucket {
+	if x != nil {
+		return x.RoutingBuckets
+	}
+	return nil
+}
+
+// One routing mode and selected-provider count range in the requested window.
+// Stage p95s describe separate distributions and cannot be added together.
+// Zero stage durations include calls that did not use a stage.
+type RoutingBucket struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A bounded routing label. Unclassified and legacy traffic uses "unknown".
+	RoutingMode string `protobuf:"bytes,1,opt,name=routing_mode,json=routingMode,proto3" json:"routing_mode,omitempty"`
+	// Selected providers grouped as 0, 1, 2-6, 7-12, 13-24, 25+ or unknown.
+	FanoutBucket      string `protobuf:"bytes,2,opt,name=fanout_bucket,json=fanoutBucket,proto3" json:"fanout_bucket,omitempty"`
+	Queries           int64  `protobuf:"varint,3,opt,name=queries,proto3" json:"queries,omitempty"`
+	DegradedQueries   int64  `protobuf:"varint,4,opt,name=degraded_queries,json=degradedQueries,proto3" json:"degraded_queries,omitempty"`
+	ZeroResultQueries int64  `protobuf:"varint,5,opt,name=zero_result_queries,json=zeroResultQueries,proto3" json:"zero_result_queries,omitempty"`
+	// Below InsightsResponse.minimum_sample_count the percentile fields are omitted.
+	SampleSufficient bool  `protobuf:"varint,6,opt,name=sample_sufficient,json=sampleSufficient,proto3" json:"sample_sufficient,omitempty"`
+	LatencyP50Ms     int64 `protobuf:"varint,7,opt,name=latency_p50_ms,json=latencyP50Ms,proto3" json:"latency_p50_ms,omitempty"`
+	LatencyP95Ms     int64 `protobuf:"varint,8,opt,name=latency_p95_ms,json=latencyP95Ms,proto3" json:"latency_p95_ms,omitempty"`
+	ClassifierP95Ms  int64 `protobuf:"varint,9,opt,name=classifier_p95_ms,json=classifierP95Ms,proto3" json:"classifier_p95_ms,omitempty"`
+	ResolverP95Ms    int64 `protobuf:"varint,10,opt,name=resolver_p95_ms,json=resolverP95Ms,proto3" json:"resolver_p95_ms,omitempty"`
+	FanoutP95Ms      int64 `protobuf:"varint,11,opt,name=fanout_p95_ms,json=fanoutP95Ms,proto3" json:"fanout_p95_ms,omitempty"`
+	RerankP95Ms      int64 `protobuf:"varint,12,opt,name=rerank_p95_ms,json=rerankP95Ms,proto3" json:"rerank_p95_ms,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *RoutingBucket) Reset() {
+	*x = RoutingBucket{}
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RoutingBucket) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RoutingBucket) ProtoMessage() {}
+
+func (x *RoutingBucket) ProtoReflect() protoreflect.Message {
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RoutingBucket.ProtoReflect.Descriptor instead.
+func (*RoutingBucket) Descriptor() ([]byte, []int) {
+	return file_search_hub_v1_metrics_metrics_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *RoutingBucket) GetRoutingMode() string {
+	if x != nil {
+		return x.RoutingMode
+	}
+	return ""
+}
+
+func (x *RoutingBucket) GetFanoutBucket() string {
+	if x != nil {
+		return x.FanoutBucket
+	}
+	return ""
+}
+
+func (x *RoutingBucket) GetQueries() int64 {
+	if x != nil {
+		return x.Queries
+	}
+	return 0
+}
+
+func (x *RoutingBucket) GetDegradedQueries() int64 {
+	if x != nil {
+		return x.DegradedQueries
+	}
+	return 0
+}
+
+func (x *RoutingBucket) GetZeroResultQueries() int64 {
+	if x != nil {
+		return x.ZeroResultQueries
+	}
+	return 0
+}
+
+func (x *RoutingBucket) GetSampleSufficient() bool {
+	if x != nil {
+		return x.SampleSufficient
+	}
+	return false
+}
+
+func (x *RoutingBucket) GetLatencyP50Ms() int64 {
+	if x != nil {
+		return x.LatencyP50Ms
+	}
+	return 0
+}
+
+func (x *RoutingBucket) GetLatencyP95Ms() int64 {
+	if x != nil {
+		return x.LatencyP95Ms
+	}
+	return 0
+}
+
+func (x *RoutingBucket) GetClassifierP95Ms() int64 {
+	if x != nil {
+		return x.ClassifierP95Ms
+	}
+	return 0
+}
+
+func (x *RoutingBucket) GetResolverP95Ms() int64 {
+	if x != nil {
+		return x.ResolverP95Ms
+	}
+	return 0
+}
+
+func (x *RoutingBucket) GetFanoutP95Ms() int64 {
+	if x != nil {
+		return x.FanoutP95Ms
+	}
+	return 0
+}
+
+func (x *RoutingBucket) GetRerankP95Ms() int64 {
+	if x != nil {
+		return x.RerankP95Ms
+	}
+	return 0
+}
+
 var File_search_hub_v1_metrics_metrics_proto protoreflect.FileDescriptor
 
 const file_search_hub_v1_metrics_metrics_proto_rawDesc = "" +
@@ -1055,7 +1202,8 @@ const file_search_hub_v1_metrics_metrics_proto_rawDesc = "" +
 	"\x0eprovider_group\x18\x01 \x01(\tR\rproviderGroup\x12#\n" +
 	"\ractive_leaves\x18\x02 \x01(\x05R\factiveLeaves\x12\x14\n" +
 	"\x05share\x18\x03 \x01(\x01R\x05share\x12\x16\n" +
-	"\x06reason\x18\x04 \x01(\tR\x06reason\"\xfa\t\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\"\xd0\n" +
+	"\n" +
 	"\x10InsightsResponse\x12#\n" +
 	"\rtotal_queries\x18\x01 \x01(\x03R\ftotalQueries\x12.\n" +
 	"\x13zero_result_queries\x18\x02 \x01(\x03R\x11zeroResultQueries\x12(\n" +
@@ -1081,7 +1229,22 @@ const file_search_hub_v1_metrics_metrics_proto_rawDesc = "" +
 	"\x15recent_latency_p50_ms\x18\x14 \x01(\x03R\x12recentLatencyP50Ms\x121\n" +
 	"\x15recent_latency_p95_ms\x18\x15 \x01(\x03R\x12recentLatencyP95Ms\x12{\n" +
 	"\x1dsubstrate_degradation_reasons\x18\x16 \x03(\v27.vrooli.search_hub.v1.metrics.ProviderDegradationReasonR\x1bsubstrateDegradationReasons\x126\n" +
-	"\x17substrate_degraded_legs\x18\x17 \x01(\x03R\x15substrateDegradedLegs2\x85\x02\n" +
+	"\x17substrate_degraded_legs\x18\x17 \x01(\x03R\x15substrateDegradedLegs\x12T\n" +
+	"\x0frouting_buckets\x18\x18 \x03(\v2+.vrooli.search_hub.v1.metrics.RoutingBucketR\x0eroutingBuckets\"\xe1\x03\n" +
+	"\rRoutingBucket\x12!\n" +
+	"\frouting_mode\x18\x01 \x01(\tR\vroutingMode\x12#\n" +
+	"\rfanout_bucket\x18\x02 \x01(\tR\ffanoutBucket\x12\x18\n" +
+	"\aqueries\x18\x03 \x01(\x03R\aqueries\x12)\n" +
+	"\x10degraded_queries\x18\x04 \x01(\x03R\x0fdegradedQueries\x12.\n" +
+	"\x13zero_result_queries\x18\x05 \x01(\x03R\x11zeroResultQueries\x12+\n" +
+	"\x11sample_sufficient\x18\x06 \x01(\bR\x10sampleSufficient\x12$\n" +
+	"\x0elatency_p50_ms\x18\a \x01(\x03R\flatencyP50Ms\x12$\n" +
+	"\x0elatency_p95_ms\x18\b \x01(\x03R\flatencyP95Ms\x12*\n" +
+	"\x11classifier_p95_ms\x18\t \x01(\x03R\x0fclassifierP95Ms\x12&\n" +
+	"\x0fresolver_p95_ms\x18\n" +
+	" \x01(\x03R\rresolverP95Ms\x12\"\n" +
+	"\rfanout_p95_ms\x18\v \x01(\x03R\vfanoutP95Ms\x12\"\n" +
+	"\rrerank_p95_ms\x18\f \x01(\x03R\vrerankP95Ms2\x85\x02\n" +
 	"\x0eMetricsService\x12i\n" +
 	"\bInsights\x12-.vrooli.search_hub.v1.metrics.InsightsRequest\x1a..vrooli.search_hub.v1.metrics.InsightsResponse\x12\x87\x01\n" +
 	"\x12EmbeddingTelemetry\x127.vrooli.search_hub.v1.metrics.EmbeddingTelemetryRequest\x1a8.vrooli.search_hub.v1.metrics.EmbeddingTelemetryResponseBQZOgithub.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/metrics;metrics_v1b\x06proto3"
@@ -1098,7 +1261,7 @@ func file_search_hub_v1_metrics_metrics_proto_rawDescGZIP() []byte {
 	return file_search_hub_v1_metrics_metrics_proto_rawDescData
 }
 
-var file_search_hub_v1_metrics_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_search_hub_v1_metrics_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_search_hub_v1_metrics_metrics_proto_goTypes = []any{
 	(*EmbeddingTelemetryRequest)(nil),     // 0: vrooli.search_hub.v1.metrics.EmbeddingTelemetryRequest
 	(*EmbeddingTelemetryObservation)(nil), // 1: vrooli.search_hub.v1.metrics.EmbeddingTelemetryObservation
@@ -1110,24 +1273,26 @@ var file_search_hub_v1_metrics_metrics_proto_goTypes = []any{
 	(*ProviderRetirementCandidate)(nil),   // 7: vrooli.search_hub.v1.metrics.ProviderRetirementCandidate
 	(*ProviderGroupAdvisory)(nil),         // 8: vrooli.search_hub.v1.metrics.ProviderGroupAdvisory
 	(*InsightsResponse)(nil),              // 9: vrooli.search_hub.v1.metrics.InsightsResponse
+	(*RoutingBucket)(nil),                 // 10: vrooli.search_hub.v1.metrics.RoutingBucket
 }
 var file_search_hub_v1_metrics_metrics_proto_depIdxs = []int32{
-	1, // 0: vrooli.search_hub.v1.metrics.EmbeddingTelemetryResponse.observations:type_name -> vrooli.search_hub.v1.metrics.EmbeddingTelemetryObservation
-	3, // 1: vrooli.search_hub.v1.metrics.EmbeddingTelemetryResponse.profiles:type_name -> vrooli.search_hub.v1.metrics.EmbeddingTelemetryProfile
-	6, // 2: vrooli.search_hub.v1.metrics.ProviderUtilization.degradation_reasons:type_name -> vrooli.search_hub.v1.metrics.ProviderDegradationReason
-	5, // 3: vrooli.search_hub.v1.metrics.InsightsResponse.providers:type_name -> vrooli.search_hub.v1.metrics.ProviderUtilization
-	7, // 4: vrooli.search_hub.v1.metrics.InsightsResponse.retirement_candidates:type_name -> vrooli.search_hub.v1.metrics.ProviderRetirementCandidate
-	8, // 5: vrooli.search_hub.v1.metrics.InsightsResponse.group_advisories:type_name -> vrooli.search_hub.v1.metrics.ProviderGroupAdvisory
-	6, // 6: vrooli.search_hub.v1.metrics.InsightsResponse.substrate_degradation_reasons:type_name -> vrooli.search_hub.v1.metrics.ProviderDegradationReason
-	4, // 7: vrooli.search_hub.v1.metrics.MetricsService.Insights:input_type -> vrooli.search_hub.v1.metrics.InsightsRequest
-	0, // 8: vrooli.search_hub.v1.metrics.MetricsService.EmbeddingTelemetry:input_type -> vrooli.search_hub.v1.metrics.EmbeddingTelemetryRequest
-	9, // 9: vrooli.search_hub.v1.metrics.MetricsService.Insights:output_type -> vrooli.search_hub.v1.metrics.InsightsResponse
-	2, // 10: vrooli.search_hub.v1.metrics.MetricsService.EmbeddingTelemetry:output_type -> vrooli.search_hub.v1.metrics.EmbeddingTelemetryResponse
-	9, // [9:11] is the sub-list for method output_type
-	7, // [7:9] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	1,  // 0: vrooli.search_hub.v1.metrics.EmbeddingTelemetryResponse.observations:type_name -> vrooli.search_hub.v1.metrics.EmbeddingTelemetryObservation
+	3,  // 1: vrooli.search_hub.v1.metrics.EmbeddingTelemetryResponse.profiles:type_name -> vrooli.search_hub.v1.metrics.EmbeddingTelemetryProfile
+	6,  // 2: vrooli.search_hub.v1.metrics.ProviderUtilization.degradation_reasons:type_name -> vrooli.search_hub.v1.metrics.ProviderDegradationReason
+	5,  // 3: vrooli.search_hub.v1.metrics.InsightsResponse.providers:type_name -> vrooli.search_hub.v1.metrics.ProviderUtilization
+	7,  // 4: vrooli.search_hub.v1.metrics.InsightsResponse.retirement_candidates:type_name -> vrooli.search_hub.v1.metrics.ProviderRetirementCandidate
+	8,  // 5: vrooli.search_hub.v1.metrics.InsightsResponse.group_advisories:type_name -> vrooli.search_hub.v1.metrics.ProviderGroupAdvisory
+	6,  // 6: vrooli.search_hub.v1.metrics.InsightsResponse.substrate_degradation_reasons:type_name -> vrooli.search_hub.v1.metrics.ProviderDegradationReason
+	10, // 7: vrooli.search_hub.v1.metrics.InsightsResponse.routing_buckets:type_name -> vrooli.search_hub.v1.metrics.RoutingBucket
+	4,  // 8: vrooli.search_hub.v1.metrics.MetricsService.Insights:input_type -> vrooli.search_hub.v1.metrics.InsightsRequest
+	0,  // 9: vrooli.search_hub.v1.metrics.MetricsService.EmbeddingTelemetry:input_type -> vrooli.search_hub.v1.metrics.EmbeddingTelemetryRequest
+	9,  // 10: vrooli.search_hub.v1.metrics.MetricsService.Insights:output_type -> vrooli.search_hub.v1.metrics.InsightsResponse
+	2,  // 11: vrooli.search_hub.v1.metrics.MetricsService.EmbeddingTelemetry:output_type -> vrooli.search_hub.v1.metrics.EmbeddingTelemetryResponse
+	10, // [10:12] is the sub-list for method output_type
+	8,  // [8:10] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_search_hub_v1_metrics_metrics_proto_init() }
@@ -1141,7 +1306,7 @@ func file_search_hub_v1_metrics_metrics_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_search_hub_v1_metrics_metrics_proto_rawDesc), len(file_search_hub_v1_metrics_metrics_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

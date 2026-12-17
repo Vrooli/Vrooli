@@ -10,6 +10,7 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page
 // controls. Identity is always taken from the authenticated request context.
 service AccountSecurityService {
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
+  rpc RemoveProviderLink(RemoveProviderLinkRequest) returns (RemoveProviderLinkResponse);
   rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
   rpc RevokeOtherSessions(RevokeOtherSessionsRequest) returns (RevokeOtherSessionsResponse);
   rpc StartReauthentication(StartReauthenticationRequest) returns (StartReauthenticationResponse);
@@ -33,6 +34,21 @@ message ListSessionsRequest {}
 
 message ListSessionsResponse {
   repeated AccountSession sessions = 1;
+  repeated LinkedSignInProvider providers = 2;
+}
+
+message LinkedSignInProvider {
+  string id = 1;
+  string issuer = 2;
+  google.protobuf.Timestamp linked_at = 3;
+}
+
+message RemoveProviderLinkRequest {
+  string id = 1;
+}
+
+message RemoveProviderLinkResponse {
+  bool removed = 1;
 }
 
 message RevokeSessionRequest {

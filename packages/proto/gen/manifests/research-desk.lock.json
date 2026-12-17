@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "research-desk",
-  "input_digest": "sha256:230e94a57722e898e09afaf362c835ea1fac36baf48606fb4162e8c0e01cca9a",
+  "input_digest": "sha256:28e3286128c607f0c7d3d36d4d542a5fb01c50bbf2770eac91754b8cba14484f",
   "input_files": [
     "schemas/agent-manager/v1/api/service.proto",
     "schemas/agent-manager/v1/domain/effort.proto",

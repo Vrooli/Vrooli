@@ -1839,6 +1839,28 @@ func TestRecordingInputRejectsStaleSourceWithReceipt(t *testing.T) {
 	}, receipt)
 }
 
+func TestTabInputFailureReturnsSanitizedRejection(t *testing.T) {
+	hub := newTestHubBase(t)
+	sessionID := uuid.NewString()
+	hub.SetTabInputForwarder(func(string, []byte, func() bool) (*driver.ForwardInputResponse, error) {
+		return nil, errors.New("private tab detail")
+	})
+	name, value, err := hub.IssueTabControlCookie(sessionID, uuid.NewString(), uuid.NewString(), time.Now().Add(time.Minute))
+	require.NoError(t, err)
+	conn := dialTestWebSocketWithCookie(t, startRecordingWebSocketServer(t, hub, sessionID), name, value)
+	defer conn.Close()
+	require.NoError(t, conn.SetReadDeadline(time.Now().Add(time.Second)))
+	var connected map[string]any
+	require.NoError(t, conn.ReadJSON(&connected))
+	require.NoError(t, conn.WriteJSON(map[string]any{
+		"type": "recording_input", "session_id": sessionID,
+		"input": map[string]any{"type": "keyboard", "text": "private text", "input_id": "tab-1"},
+	}))
+	var receipt map[string]any
+	require.NoError(t, conn.ReadJSON(&receipt))
+	require.Equal(t, map[string]any{"type": "recording_input_rejected", "session_id": sessionID, "input_id": "tab-1", "code": "TAB_INPUT_UNAVAILABLE"}, receipt)
+}
+
 // [REQ:BAS-RH-J13] Received button/key transitions must not overtake an admitted input.
 func TestRecordingInputPreservesConnectionOrder(t *testing.T) {
 	hub := newTestHubBase(t)
@@ -2040,5 +2062,53 @@ func TestConcurrentPaneObserversExpireIndependently(t *testing.T) {
 	h.RevokeSessionStreamCookie(session)
 	if h.ValidateSessionStreamCookie(session, second) || h.ValidateSessionStreamCookie(session, control) {
 		t.Fatal("session revocation retained a grant")
+	}
+}
+
+func TestMissedTabPreviewDoesNotCloseLease(t *testing.T) {
+	hub := newTestHub(t)
+	session, execution, lease := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	attach := func() string {
+		_, cookie, err := hub.IssueSessionStreamCookieRole(session, execution, lease, "observe", time.Now().Add(time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cookie
+	}
+	first, other := attach(), attach()
+	hub.ExpireTabPreview(session, first)
+	if hub.ValidateSessionStreamCookie(session, first) || !hub.ValidateSessionStreamCookie(session, other) {
+		t.Fatal("preview failure must affect only its own subscriber")
+	}
+	attach()
+	hub.RevokeSessionStreamCookie(session)
+	if _, _, err := hub.IssueSessionStreamCookieRole(session, execution, lease, "observe", time.Now().Add(time.Minute)); err == nil {
+		t.Fatal("reopened an ended session")
+	}
+}
+
+func TestNavigationRequiresSelectedTabStream(t *testing.T) {
+	input := map[string]any{"type": "navigate", "url": "https://example.test/"}
+	if _, err := validateStreamInput(input, false); err == nil {
+		t.Fatal("navigation sent to generic driver")
+	}
+	if _, err := validateStreamInput(input, true); err != nil {
+		t.Fatal(err)
+	}
+	input["url"] = strings.Repeat("x", 8193)
+	if _, err := validateStreamInput(input, true); err == nil {
+		t.Fatal("accepted oversized URL")
+	}
+}
+
+func TestHistoryRequiresSelectedTabStream(t *testing.T) {
+	for _, op := range []string{"go-back", "go-forward", "reload", "unknown"} {
+		input := map[string]any{"type": "history", "operation": op}
+		if _, err := validateStreamInput(input, false); err == nil {
+			t.Fatal("history sent to generic driver")
+		}
+		if _, err := validateStreamInput(input, true); (err == nil) != (op != "unknown") {
+			t.Fatalf("unexpected result for %s: %v", op, err)
+		}
 	}
 }

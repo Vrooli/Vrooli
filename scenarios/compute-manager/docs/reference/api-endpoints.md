@@ -151,14 +151,41 @@ reconciliation assigns, `orphaned` and `unknown`.
 
 | Planned method | Purpose | Notes |
 |---|---|---|
-| `RequestInstance` | Ask for capacity | Writes the intent, reserves credit, then calls the provider. Carries an idempotency key |
-| `GetInstance` | Read one instance with its elapsed cost and remaining lifetime | Feeds the operator dashboard row |
+| `PreviewInstance` | Review provider-billed capacity | Reads price and setup evidence. Returns monthly terms and a digest when ready. No intent or reservation. |
+| `RequestInstance` | Ask for capacity | Direct cloud purchases require a verified operator and the reviewed digest. Changed terms abort before intent. Spend admission runs before the provider call. |
+| `GetSpendReceipt` | Recover by original request key | Owner-scoped quote and admission evidence, independent of provider settlement. |
+| `ListFleetRentals` | Read linked running rentals for the current owner | Matches Bridge enrollment to approved Hetzner and DigitalOcean terms or an adopted VPS estimate. A cleanup deadline does not confirm that billing stopped. |
+| `GetInstance` | Read the owned instance and latest release receipt, including expiry or reconciliation | A human writer may receive a release_review value bound to this target and lease. Missing review means the UI cannot offer a new release. |
 | `ListInstances` | Read live inventory | Backs `OT-P1-005` |
-| `ExtendInstance` | Move an expiry later | Refused for an instance already destroyed |
-| `DestroyInstance` | Terminate and settle | The only terminator |
+| `ExtendInstance` | Legacy extension | Always refused. Use the quote-bound renewal flow to check eligibility. |
+| `DestroyInstance` | Request release with a stable key and optional release_review from GetInstance | The review checks for changed targets. Authorization is checked independently. An ambiguous receipt means charges may continue. |
+| `GetDestroyReceipt` | Read an authorized release by its original key | Includes the durable machine state after deletion. A missing or changed target fails readback without authorizing a repeat deletion. |
 
-No caller names a provider. A request describes what it needs, and
-provider selection happens behind the adapter interface.
+Direct rental requests name the selected provider, region, size, image
+and lifetime. The reviewed terms remain bound to the request key.
+
+### Recover a rental receipt
+
+Keep the request reference when confirming a rental. After a connection
+loss, reload the original tab to resume receipt lookup. In a new tab, open
+`/request`, choose **Find a previous request**, and enter that reference.
+The equivalent read is `compute-manager instance spend-receipt <key>`. The owner
+check still applies. A missing receipt leaves the outcome unknown. Check
+the original request before creating another one. The stored monthly price
+and admission decision do not establish the final charge or prove release.
+
+### `setup`, implemented `SetupService.ListProviders`
+
+The request screen compares a linked job with the selected catalogue offer.
+Use `vcpu_count` and `memory_gb` for comparison. Zero or omitted values mean
+unknown. The `cpu` and `memory` labels are for display. Nominal GB can differ
+from GiB, so a requirement between the decimal and binary limits needs
+verification. Neither value guarantees usable resources or GPU availability.
+
+Vega can open `/request#job?cpuMillis=2000&memoryMib=8192&minutes=90&vramMib=4096`.
+The last two amounts are optional. This fragment supplies comparison amounts
+only and cannot select an offer, change its lifetime, request a quote or
+authorize spending. Keep machine identifiers and job descriptions out of it.
 
 ### `provider`, planned `ProviderService`
 
@@ -178,25 +205,38 @@ adapter code, because product decisions depend on them.
 Owns `OT-P0-006` and `OT-P1-002`. Reserve, provision, re-reserve on a
 heartbeat, settle on teardown, release on failure.
 
-| Planned method | Purpose | Notes |
+| Method | Purpose | What counts |
 |---|---|---|
-| `GetUsage` | Metered usage for an instance or a tenant | Computed from transitions this scenario caused |
-| `ListReservations` | Open and settled reservations | Identifiers only. The business suite holds the wallet |
-| `GetCeiling` | The tenant ceiling computed from our own meter | A refusal names the ceiling that was reached |
+| `Usage` | Metered usage for an instance or tenant | Recorded usage intervals |
+| `Reservations` | Open and settled reservations | The business suite owns the wallet |
+| `Ceiling` | Check tenant compute minutes | Held reservations plus unexpired admission holds |
 
-Hosted compute is cost-bearing, so enforcement runs server-side before
-the machine boots and the tier is never read from the request. A refused
-reservation short-circuits with no provider call, and out of credit must
-be distinguishable from a server error.
+Run `compute-manager meter ceiling` to check your committed minutes and remaining allowance.
+Usage, reservations and limits follow the authenticated owner. A legacy tenant field
+must match that identity. The ceiling measures concurrent commitments. It cannot
+predict invoice totals or confirm wallet balance.
+
+Compute Manager stores each quote and pricing decision in one transaction.
+Even when the price is approved, the credit reservation or tenant ceiling
+can still refuse the request. Check the intent state before assuming that
+an instance exists. Only a live hold can become a reservation. Successful
+settlement frees room. An uncertain provider response keeps the reservation
+held until reconciliation.
+
+A credit refresh keeps the original intent and expiry. It can replace only
+the current reservation of a running instance with no active release claim.
+If the predecessor cannot be released, both holds remain visible and further
+refreshes pause for reconciliation.
 
 ### `reconcile`, implemented `ReconcileService` (partial surface)
 
 Owns `OT-P0-003` and `OT-P1-003`. Compares provider inventory against
-local records in both directions.
+local records in both directions. All reconciliation RPCs and provider setup beyond the public static catalogue require a verified personal desktop operator.
 
-| Planned method | Purpose | Notes |
+| Method | Purpose | Notes |
 |---|---|---|
-| `RunSweep` | Trigger a bidirectional sweep on demand | Emits findings and mutates no instance |
+| `RunReconciliation` | Compare inventory with durable records | May settle confirmed absence |
+| `QuarantineFinding` | Mark an active provider-only finding | Leaves the resource and provider billing unchanged |
 | `ListFindings` | Read divergences | Present at the provider and absent locally is unaccounted. Present locally and absent at the provider closes the usage window |
 | `GetFinding` | Read one finding with its evidence | Operator acts on it, the sweep does not |
 | `CompareCost` | Compare metered usage against a provider statement | Alarms beyond a threshold. Provider billing lags, so it is a signal and never a control |

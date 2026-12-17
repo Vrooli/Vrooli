@@ -731,7 +731,7 @@ class ProcessTimelineEntry(_message.Message):
     def __init__(self, owner: _Optional[str] = ..., comm: _Optional[str] = ..., pid: _Optional[int] = ..., aggregated: _Optional[bool] = ..., cpu_pct: _Optional[float] = ..., rss_kb: _Optional[int] = ..., sample_count: _Optional[int] = ..., first_seen: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., last_seen: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., cpu_seconds: _Optional[float] = ..., max_cpu_pct: _Optional[float] = ..., swap_kb: _Optional[int] = ..., swap_measured_samples: _Optional[int] = ..., swap_unknown_samples: _Optional[int] = ..., swap_coverage_start: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., swap_coverage_end: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class ProcessTimelineResponse(_message.Message):
-    __slots__ = ("window_seconds", "owner", "top", "count", "entries", "covered_start", "covered_end", "rank")
+    __slots__ = ("window_seconds", "owner", "top", "count", "entries", "covered_start", "covered_end", "rank", "start_utc", "end_utc")
     WINDOW_SECONDS_FIELD_NUMBER: _ClassVar[int]
     OWNER_FIELD_NUMBER: _ClassVar[int]
     TOP_FIELD_NUMBER: _ClassVar[int]
@@ -740,6 +740,8 @@ class ProcessTimelineResponse(_message.Message):
     COVERED_START_FIELD_NUMBER: _ClassVar[int]
     COVERED_END_FIELD_NUMBER: _ClassVar[int]
     RANK_FIELD_NUMBER: _ClassVar[int]
+    START_UTC_FIELD_NUMBER: _ClassVar[int]
+    END_UTC_FIELD_NUMBER: _ClassVar[int]
     window_seconds: int
     owner: str
     top: int
@@ -748,7 +750,9 @@ class ProcessTimelineResponse(_message.Message):
     covered_start: _timestamp_pb2.Timestamp
     covered_end: _timestamp_pb2.Timestamp
     rank: str
-    def __init__(self, window_seconds: _Optional[int] = ..., owner: _Optional[str] = ..., top: _Optional[int] = ..., count: _Optional[int] = ..., entries: _Optional[_Iterable[_Union[ProcessTimelineEntry, _Mapping]]] = ..., covered_start: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., covered_end: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., rank: _Optional[str] = ...) -> None: ...
+    start_utc: _timestamp_pb2.Timestamp
+    end_utc: _timestamp_pb2.Timestamp
+    def __init__(self, window_seconds: _Optional[int] = ..., owner: _Optional[str] = ..., top: _Optional[int] = ..., count: _Optional[int] = ..., entries: _Optional[_Iterable[_Union[ProcessTimelineEntry, _Mapping]]] = ..., covered_start: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., covered_end: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., rank: _Optional[str] = ..., start_utc: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., end_utc: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class ProcessHealthInfo(_message.Message):
     __slots__ = ("total_processes", "zombie_processes", "high_thread_count", "leak_candidates", "zombie_count", "leak_candidate_count", "total_process_count", "high_thread_process_count")
@@ -905,16 +909,20 @@ class GetProcessMonitorResponse(_message.Message):
     def __init__(self, data: _Optional[_Union[ProcessMonitorData, _Mapping]] = ...) -> None: ...
 
 class GetProcessTimelineRequest(_message.Message):
-    __slots__ = ("window_seconds", "owner", "top", "rank")
+    __slots__ = ("window_seconds", "owner", "top", "rank", "start_utc", "end_utc")
     WINDOW_SECONDS_FIELD_NUMBER: _ClassVar[int]
     OWNER_FIELD_NUMBER: _ClassVar[int]
     TOP_FIELD_NUMBER: _ClassVar[int]
     RANK_FIELD_NUMBER: _ClassVar[int]
+    START_UTC_FIELD_NUMBER: _ClassVar[int]
+    END_UTC_FIELD_NUMBER: _ClassVar[int]
     window_seconds: int
     owner: str
     top: int
     rank: str
-    def __init__(self, window_seconds: _Optional[int] = ..., owner: _Optional[str] = ..., top: _Optional[int] = ..., rank: _Optional[str] = ...) -> None: ...
+    start_utc: _timestamp_pb2.Timestamp
+    end_utc: _timestamp_pb2.Timestamp
+    def __init__(self, window_seconds: _Optional[int] = ..., owner: _Optional[str] = ..., top: _Optional[int] = ..., rank: _Optional[str] = ..., start_utc: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., end_utc: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class GetProcessTimelineResponse(_message.Message):
     __slots__ = ("timeline",)
@@ -933,12 +941,18 @@ class GetInfrastructureMonitorResponse(_message.Message):
     def __init__(self, data: _Optional[_Union[InfrastructureMonitorData, _Mapping]] = ...) -> None: ...
 
 class GetMetricsTimelineRequest(_message.Message):
-    __slots__ = ("window_seconds", "sample_interval_seconds")
+    __slots__ = ("window_seconds", "sample_interval_seconds", "fleet_summary", "chart_summary", "include_interface_rates")
     WINDOW_SECONDS_FIELD_NUMBER: _ClassVar[int]
     SAMPLE_INTERVAL_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    FLEET_SUMMARY_FIELD_NUMBER: _ClassVar[int]
+    CHART_SUMMARY_FIELD_NUMBER: _ClassVar[int]
+    INCLUDE_INTERFACE_RATES_FIELD_NUMBER: _ClassVar[int]
     window_seconds: int
     sample_interval_seconds: int
-    def __init__(self, window_seconds: _Optional[int] = ..., sample_interval_seconds: _Optional[int] = ...) -> None: ...
+    fleet_summary: bool
+    chart_summary: bool
+    include_interface_rates: bool
+    def __init__(self, window_seconds: _Optional[int] = ..., sample_interval_seconds: _Optional[int] = ..., fleet_summary: _Optional[bool] = ..., chart_summary: _Optional[bool] = ..., include_interface_rates: _Optional[bool] = ...) -> None: ...
 
 class GetMetricsTimelineResponse(_message.Message):
     __slots__ = ("timeline",)
@@ -947,19 +961,91 @@ class GetMetricsTimelineResponse(_message.Message):
     def __init__(self, timeline: _Optional[_Union[_metrics_snapshot_pb2.MetricsTimelineResponse, _Mapping]] = ...) -> None: ...
 
 class GetDiskDetailRequest(_message.Message):
-    __slots__ = ("mount", "depth", "limit", "include_files")
+    __slots__ = ("mount", "depth", "limit", "include_files", "volumes_only")
     MOUNT_FIELD_NUMBER: _ClassVar[int]
     DEPTH_FIELD_NUMBER: _ClassVar[int]
     LIMIT_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_FILES_FIELD_NUMBER: _ClassVar[int]
+    VOLUMES_ONLY_FIELD_NUMBER: _ClassVar[int]
     mount: str
     depth: int
     limit: int
     include_files: bool
-    def __init__(self, mount: _Optional[str] = ..., depth: _Optional[int] = ..., limit: _Optional[int] = ..., include_files: _Optional[bool] = ...) -> None: ...
+    volumes_only: bool
+    def __init__(self, mount: _Optional[str] = ..., depth: _Optional[int] = ..., limit: _Optional[int] = ..., include_files: _Optional[bool] = ..., volumes_only: _Optional[bool] = ...) -> None: ...
 
 class GetDiskDetailResponse(_message.Message):
     __slots__ = ("data",)
     DATA_FIELD_NUMBER: _ClassVar[int]
     data: DiskDetailResponse
     def __init__(self, data: _Optional[_Union[DiskDetailResponse, _Mapping]] = ...) -> None: ...
+
+class DiskReadActivityRow(_message.Message):
+    __slots__ = ("pid", "name", "owner", "returned_bytes_per_second", "storage_bytes_per_second", "interval_seconds", "observed_child_exits")
+    PID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    OWNER_FIELD_NUMBER: _ClassVar[int]
+    RETURNED_BYTES_PER_SECOND_FIELD_NUMBER: _ClassVar[int]
+    STORAGE_BYTES_PER_SECOND_FIELD_NUMBER: _ClassVar[int]
+    INTERVAL_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_CHILD_EXITS_FIELD_NUMBER: _ClassVar[int]
+    pid: int
+    name: str
+    owner: str
+    returned_bytes_per_second: float
+    storage_bytes_per_second: float
+    interval_seconds: float
+    observed_child_exits: int
+    def __init__(self, pid: _Optional[int] = ..., name: _Optional[str] = ..., owner: _Optional[str] = ..., returned_bytes_per_second: _Optional[float] = ..., storage_bytes_per_second: _Optional[float] = ..., interval_seconds: _Optional[float] = ..., observed_child_exits: _Optional[int] = ...) -> None: ...
+
+class DiskReadActivity(_message.Message):
+    __slots__ = ("status", "reason", "platform", "window_seconds", "first_observed_at", "last_observed_at", "first_enumerated", "last_enumerated", "unreadable_observations", "permission_denied_observations", "disappeared_observations", "unmatched", "truncated", "matched", "active", "rows_truncated", "rows", "storage_rows", "semantics")
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    PLATFORM_FIELD_NUMBER: _ClassVar[int]
+    WINDOW_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    FIRST_OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    LAST_OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    FIRST_ENUMERATED_FIELD_NUMBER: _ClassVar[int]
+    LAST_ENUMERATED_FIELD_NUMBER: _ClassVar[int]
+    UNREADABLE_OBSERVATIONS_FIELD_NUMBER: _ClassVar[int]
+    PERMISSION_DENIED_OBSERVATIONS_FIELD_NUMBER: _ClassVar[int]
+    DISAPPEARED_OBSERVATIONS_FIELD_NUMBER: _ClassVar[int]
+    UNMATCHED_FIELD_NUMBER: _ClassVar[int]
+    TRUNCATED_FIELD_NUMBER: _ClassVar[int]
+    MATCHED_FIELD_NUMBER: _ClassVar[int]
+    ACTIVE_FIELD_NUMBER: _ClassVar[int]
+    ROWS_TRUNCATED_FIELD_NUMBER: _ClassVar[int]
+    ROWS_FIELD_NUMBER: _ClassVar[int]
+    STORAGE_ROWS_FIELD_NUMBER: _ClassVar[int]
+    SEMANTICS_FIELD_NUMBER: _ClassVar[int]
+    status: str
+    reason: str
+    platform: str
+    window_seconds: float
+    first_observed_at: _timestamp_pb2.Timestamp
+    last_observed_at: _timestamp_pb2.Timestamp
+    first_enumerated: int
+    last_enumerated: int
+    unreadable_observations: int
+    permission_denied_observations: int
+    disappeared_observations: int
+    unmatched: int
+    truncated: bool
+    matched: int
+    active: int
+    rows_truncated: bool
+    rows: _containers.RepeatedCompositeFieldContainer[DiskReadActivityRow]
+    storage_rows: _containers.RepeatedCompositeFieldContainer[DiskReadActivityRow]
+    semantics: str
+    def __init__(self, status: _Optional[str] = ..., reason: _Optional[str] = ..., platform: _Optional[str] = ..., window_seconds: _Optional[float] = ..., first_observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., last_observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., first_enumerated: _Optional[int] = ..., last_enumerated: _Optional[int] = ..., unreadable_observations: _Optional[int] = ..., permission_denied_observations: _Optional[int] = ..., disappeared_observations: _Optional[int] = ..., unmatched: _Optional[int] = ..., truncated: _Optional[bool] = ..., matched: _Optional[int] = ..., active: _Optional[int] = ..., rows_truncated: _Optional[bool] = ..., rows: _Optional[_Iterable[_Union[DiskReadActivityRow, _Mapping]]] = ..., storage_rows: _Optional[_Iterable[_Union[DiskReadActivityRow, _Mapping]]] = ..., semantics: _Optional[str] = ...) -> None: ...
+
+class GetDiskReadActivityRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class GetDiskReadActivityResponse(_message.Message):
+    __slots__ = ("activity",)
+    ACTIVITY_FIELD_NUMBER: _ClassVar[int]
+    activity: DiskReadActivity
+    def __init__(self, activity: _Optional[_Union[DiskReadActivity, _Mapping]] = ...) -> None: ...

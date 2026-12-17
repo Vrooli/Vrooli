@@ -94,17 +94,17 @@
         },
         {
           "type": "test",
-          "ref": "api/internal/reconcile/service_test.go",
+          "ref": "api/handlers/reconcile/module_test.go",
           "phase": "integration",
           "status": "implemented",
-          "notes": "The focused reconciliation service test emits both directions and confirms no provider destruction; the SQLite SweepRunner integration persists findings and the guarded quarantine action destroys only provider orphans."
+          "notes": "The focused reconciliation service test emits both directions and confirms no provider destruction; the SQLite SweepRunner integration persists findings and quarantine preserves the provider resource across repeated sweeps until a verified match or absence."
         },
         {
           "type": "manual",
           "ref": "docs/operations/RUNBOOK.md#quarantine-an-unaccounted-instance",
           "phase": "business",
           "status": "implemented",
-          "notes": "The reconcile CLI exposes finding inspection and a confirmation-gated quarantine command; the API quarantines and then destroys only provider-only orphans."
+          "notes": "The reconcile CLI exposes finding inspection and a confirmation-gated quarantine command; the API marks provider-only findings for review without changing the provider resource."
         }
       ]
     },

@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n5landing-page-business-suite/v1/account_security.proto\x12\x1elanding_page_business_suite.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x97\x03\n\x0e\x41\x63\x63ountSession\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x39\n\ncreated_at\x18\x02 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12<\n\x0clast_used_at\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\nlastUsedAt\x12\x39\n\nexpires_at\x18\x04 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\texpiresAt\x12J\n\x13\x61\x62solute_expires_at\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x11\x61\x62soluteExpiresAt\x12!\n\x0c\x64\x65vice_label\x18\x06 \x01(\tR\x0b\x64\x65viceLabel\x12\x17\n\x07ip_hint\x18\x07 \x01(\tR\x06ipHint\x12\x1f\n\x0b\x61uth_method\x18\x08 \x01(\tR\nauthMethod\x12\x18\n\x07\x63urrent\x18\t \x01(\x08R\x07\x63urrent\"\x15\n\x13ListSessionsRequest\"b\n\x14ListSessionsResponse\x12J\n\x08sessions\x18\x01 \x03(\x0b\x32..landing_page_business_suite.v1.AccountSessionR\x08sessions\"5\n\x14RevokeSessionRequest\x12\x1d\n\nsession_id\x18\x01 \x01(\tR\tsessionId\"1\n\x15RevokeSessionResponse\x12\x18\n\x07revoked\x18\x01 \x01(\x08R\x07revoked\"\x1c\n\x1aRevokeOtherSessionsRequest\"B\n\x1bRevokeOtherSessionsResponse\x12#\n\rrevoked_count\x18\x01 \x01(\x05R\x0crevokedCount\"\x1e\n\x1cStartReauthenticationRequest\"\xbc\x01\n\x1dStartReauthenticationResponse\x12\x39\n\nexpires_at\x18\x01 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\texpiresAt\x12\x30\n\x14passkey_options_json\x18\x02 \x01(\tR\x12passkeyOptionsJson\x12.\n\x13passkey_ceremony_id\x18\x03 \x01(\tR\x11passkeyCeremonyId\"\xfc\x01\n\x15ReauthenticateRequest\x12\x12\n\x04\x63ode\x18\x01 \x01(\tR\x04\x63ode\x12\x14\n\x05\x65mail\x18\x02 \x01(\tR\x05\x65mail\x12+\n\x11passkey_assertion\x18\x03 \x01(\x0cR\x10passkeyAssertion\x12\x1a\n\x08password\x18\x04 \x01(\tR\x08password\x12\x1b\n\ttotp_code\x18\x05 \x01(\tR\x08totpCode\x12#\n\rrecovery_code\x18\x06 \x01(\tR\x0crecoveryCode\x12.\n\x13passkey_ceremony_id\x18\x07 \x01(\tR\x11passkeyCeremonyId\"\x89\x01\n\x16ReauthenticateResponse\x12\x45\n\x10\x61uthenticated_at\x18\x01 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x0f\x61uthenticatedAt\x12(\n\x0freauthenticated\x18\x02 \x01(\x08R\x0freauthenticated\"_\n\x1eGetSignInDeliveryStatusRequest\x12\x14\n\x05\x65mail\x18\x01 \x01(\tR\x05\x65mail\x12\'\n\x0f\x62rowser_binding\x18\x02 \x01(\tR\x0e\x62rowserBinding\"\x97\x01\n\x1fGetSignInDeliveryStatusResponse\x12\x16\n\x06status\x18\x01 \x01(\tR\x06status\x12\x39\n\nexpires_at\x18\x02 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\texpiresAt\x12!\n\x0creason_class\x18\x03 \x01(\tR\x0breasonClass2\xd7\x06\n\x16\x41\x63\x63ountSecurityService\x12y\n\x0cListSessions\x12\x33.landing_page_business_suite.v1.ListSessionsRequest\x1a\x34.landing_page_business_suite.v1.ListSessionsResponse\x12|\n\rRevokeSession\x12\x34.landing_page_business_suite.v1.RevokeSessionRequest\x1a\x35.landing_page_business_suite.v1.RevokeSessionResponse\x12\x8e\x01\n\x13RevokeOtherSessions\x12:.landing_page_business_suite.v1.RevokeOtherSessionsRequest\x1a;.landing_page_business_suite.v1.RevokeOtherSessionsResponse\x12\x94\x01\n\x15StartReauthentication\x12<.landing_page_business_suite.v1.StartReauthenticationRequest\x1a=.landing_page_business_suite.v1.StartReauthenticationResponse\x12\x7f\n\x0eReauthenticate\x12\x35.landing_page_business_suite.v1.ReauthenticateRequest\x1a\x36.landing_page_business_suite.v1.ReauthenticateResponse\x12\x9a\x01\n\x17GetSignInDeliveryStatus\x12>.landing_page_business_suite.v1.GetSignInDeliveryStatusRequest\x1a?.landing_page_business_suite.v1.GetSignInDeliveryStatusResponseBnZlgithub.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1;landing_page_business_suite_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n5landing-page-business-suite/v1/account_security.proto\x12\x1elanding_page_business_suite.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x97\x03\n\x0e\x41\x63\x63ountSession\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x39\n\ncreated_at\x18\x02 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12<\n\x0clast_used_at\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\nlastUsedAt\x12\x39\n\nexpires_at\x18\x04 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\texpiresAt\x12J\n\x13\x61\x62solute_expires_at\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x11\x61\x62soluteExpiresAt\x12!\n\x0c\x64\x65vice_label\x18\x06 \x01(\tR\x0b\x64\x65viceLabel\x12\x17\n\x07ip_hint\x18\x07 \x01(\tR\x06ipHint\x12\x1f\n\x0b\x61uth_method\x18\x08 \x01(\tR\nauthMethod\x12\x18\n\x07\x63urrent\x18\t \x01(\x08R\x07\x63urrent\"\x15\n\x13ListSessionsRequest\"\xb6\x01\n\x14ListSessionsResponse\x12J\n\x08sessions\x18\x01 \x03(\x0b\x32..landing_page_business_suite.v1.AccountSessionR\x08sessions\x12R\n\tproviders\x18\x02 \x03(\x0b\x32\x34.landing_page_business_suite.v1.LinkedSignInProviderR\tproviders\"w\n\x14LinkedSignInProvider\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n\x06issuer\x18\x02 \x01(\tR\x06issuer\x12\x37\n\tlinked_at\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x08linkedAt\"+\n\x19RemoveProviderLinkRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\"6\n\x1aRemoveProviderLinkResponse\x12\x18\n\x07removed\x18\x01 \x01(\x08R\x07removed\"5\n\x14RevokeSessionRequest\x12\x1d\n\nsession_id\x18\x01 \x01(\tR\tsessionId\"1\n\x15RevokeSessionResponse\x12\x18\n\x07revoked\x18\x01 \x01(\x08R\x07revoked\"\x1c\n\x1aRevokeOtherSessionsRequest\"B\n\x1bRevokeOtherSessionsResponse\x12#\n\rrevoked_count\x18\x01 \x01(\x05R\x0crevokedCount\"\x1e\n\x1cStartReauthenticationRequest\"\xbc\x01\n\x1dStartReauthenticationResponse\x12\x39\n\nexpires_at\x18\x01 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\texpiresAt\x12\x30\n\x14passkey_options_json\x18\x02 \x01(\tR\x12passkeyOptionsJson\x12.\n\x13passkey_ceremony_id\x18\x03 \x01(\tR\x11passkeyCeremonyId\"\xfc\x01\n\x15ReauthenticateRequest\x12\x12\n\x04\x63ode\x18\x01 \x01(\tR\x04\x63ode\x12\x14\n\x05\x65mail\x18\x02 \x01(\tR\x05\x65mail\x12+\n\x11passkey_assertion\x18\x03 \x01(\x0cR\x10passkeyAssertion\x12\x1a\n\x08password\x18\x04 \x01(\tR\x08password\x12\x1b\n\ttotp_code\x18\x05 \x01(\tR\x08totpCode\x12#\n\rrecovery_code\x18\x06 \x01(\tR\x0crecoveryCode\x12.\n\x13passkey_ceremony_id\x18\x07 \x01(\tR\x11passkeyCeremonyId\"\x89\x01\n\x16ReauthenticateResponse\x12\x45\n\x10\x61uthenticated_at\x18\x01 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x0f\x61uthenticatedAt\x12(\n\x0freauthenticated\x18\x02 \x01(\x08R\x0freauthenticated\"_\n\x1eGetSignInDeliveryStatusRequest\x12\x14\n\x05\x65mail\x18\x01 \x01(\tR\x05\x65mail\x12\'\n\x0f\x62rowser_binding\x18\x02 \x01(\tR\x0e\x62rowserBinding\"\x97\x01\n\x1fGetSignInDeliveryStatusResponse\x12\x16\n\x06status\x18\x01 \x01(\tR\x06status\x12\x39\n\nexpires_at\x18\x02 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\texpiresAt\x12!\n\x0creason_class\x18\x03 \x01(\tR\x0breasonClass2\xe5\x07\n\x16\x41\x63\x63ountSecurityService\x12y\n\x0cListSessions\x12\x33.landing_page_business_suite.v1.ListSessionsRequest\x1a\x34.landing_page_business_suite.v1.ListSessionsResponse\x12\x8b\x01\n\x12RemoveProviderLink\x12\x39.landing_page_business_suite.v1.RemoveProviderLinkRequest\x1a:.landing_page_business_suite.v1.RemoveProviderLinkResponse\x12|\n\rRevokeSession\x12\x34.landing_page_business_suite.v1.RevokeSessionRequest\x1a\x35.landing_page_business_suite.v1.RevokeSessionResponse\x12\x8e\x01\n\x13RevokeOtherSessions\x12:.landing_page_business_suite.v1.RevokeOtherSessionsRequest\x1a;.landing_page_business_suite.v1.RevokeOtherSessionsResponse\x12\x94\x01\n\x15StartReauthentication\x12<.landing_page_business_suite.v1.StartReauthenticationRequest\x1a=.landing_page_business_suite.v1.StartReauthenticationResponse\x12\x7f\n\x0eReauthenticate\x12\x35.landing_page_business_suite.v1.ReauthenticateRequest\x1a\x36.landing_page_business_suite.v1.ReauthenticateResponse\x12\x9a\x01\n\x17GetSignInDeliveryStatus\x12>.landing_page_business_suite.v1.GetSignInDeliveryStatusRequest\x1a?.landing_page_business_suite.v1.GetSignInDeliveryStatusResponseBnZlgithub.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1;landing_page_business_suite_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -37,28 +37,34 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_ACCOUNTSESSION']._serialized_end=530
   _globals['_LISTSESSIONSREQUEST']._serialized_start=532
   _globals['_LISTSESSIONSREQUEST']._serialized_end=553
-  _globals['_LISTSESSIONSRESPONSE']._serialized_start=555
-  _globals['_LISTSESSIONSRESPONSE']._serialized_end=653
-  _globals['_REVOKESESSIONREQUEST']._serialized_start=655
-  _globals['_REVOKESESSIONREQUEST']._serialized_end=708
-  _globals['_REVOKESESSIONRESPONSE']._serialized_start=710
-  _globals['_REVOKESESSIONRESPONSE']._serialized_end=759
-  _globals['_REVOKEOTHERSESSIONSREQUEST']._serialized_start=761
-  _globals['_REVOKEOTHERSESSIONSREQUEST']._serialized_end=789
-  _globals['_REVOKEOTHERSESSIONSRESPONSE']._serialized_start=791
-  _globals['_REVOKEOTHERSESSIONSRESPONSE']._serialized_end=857
-  _globals['_STARTREAUTHENTICATIONREQUEST']._serialized_start=859
-  _globals['_STARTREAUTHENTICATIONREQUEST']._serialized_end=889
-  _globals['_STARTREAUTHENTICATIONRESPONSE']._serialized_start=892
-  _globals['_STARTREAUTHENTICATIONRESPONSE']._serialized_end=1080
-  _globals['_REAUTHENTICATEREQUEST']._serialized_start=1083
-  _globals['_REAUTHENTICATEREQUEST']._serialized_end=1335
-  _globals['_REAUTHENTICATERESPONSE']._serialized_start=1338
-  _globals['_REAUTHENTICATERESPONSE']._serialized_end=1475
-  _globals['_GETSIGNINDELIVERYSTATUSREQUEST']._serialized_start=1477
-  _globals['_GETSIGNINDELIVERYSTATUSREQUEST']._serialized_end=1572
-  _globals['_GETSIGNINDELIVERYSTATUSRESPONSE']._serialized_start=1575
-  _globals['_GETSIGNINDELIVERYSTATUSRESPONSE']._serialized_end=1726
-  _globals['_ACCOUNTSECURITYSERVICE']._serialized_start=1729
-  _globals['_ACCOUNTSECURITYSERVICE']._serialized_end=2584
+  _globals['_LISTSESSIONSRESPONSE']._serialized_start=556
+  _globals['_LISTSESSIONSRESPONSE']._serialized_end=738
+  _globals['_LINKEDSIGNINPROVIDER']._serialized_start=740
+  _globals['_LINKEDSIGNINPROVIDER']._serialized_end=859
+  _globals['_REMOVEPROVIDERLINKREQUEST']._serialized_start=861
+  _globals['_REMOVEPROVIDERLINKREQUEST']._serialized_end=904
+  _globals['_REMOVEPROVIDERLINKRESPONSE']._serialized_start=906
+  _globals['_REMOVEPROVIDERLINKRESPONSE']._serialized_end=960
+  _globals['_REVOKESESSIONREQUEST']._serialized_start=962
+  _globals['_REVOKESESSIONREQUEST']._serialized_end=1015
+  _globals['_REVOKESESSIONRESPONSE']._serialized_start=1017
+  _globals['_REVOKESESSIONRESPONSE']._serialized_end=1066
+  _globals['_REVOKEOTHERSESSIONSREQUEST']._serialized_start=1068
+  _globals['_REVOKEOTHERSESSIONSREQUEST']._serialized_end=1096
+  _globals['_REVOKEOTHERSESSIONSRESPONSE']._serialized_start=1098
+  _globals['_REVOKEOTHERSESSIONSRESPONSE']._serialized_end=1164
+  _globals['_STARTREAUTHENTICATIONREQUEST']._serialized_start=1166
+  _globals['_STARTREAUTHENTICATIONREQUEST']._serialized_end=1196
+  _globals['_STARTREAUTHENTICATIONRESPONSE']._serialized_start=1199
+  _globals['_STARTREAUTHENTICATIONRESPONSE']._serialized_end=1387
+  _globals['_REAUTHENTICATEREQUEST']._serialized_start=1390
+  _globals['_REAUTHENTICATEREQUEST']._serialized_end=1642
+  _globals['_REAUTHENTICATERESPONSE']._serialized_start=1645
+  _globals['_REAUTHENTICATERESPONSE']._serialized_end=1782
+  _globals['_GETSIGNINDELIVERYSTATUSREQUEST']._serialized_start=1784
+  _globals['_GETSIGNINDELIVERYSTATUSREQUEST']._serialized_end=1879
+  _globals['_GETSIGNINDELIVERYSTATUSRESPONSE']._serialized_start=1882
+  _globals['_GETSIGNINDELIVERYSTATUSRESPONSE']._serialized_end=2033
+  _globals['_ACCOUNTSECURITYSERVICE']._serialized_start=2036
+  _globals['_ACCOUNTSECURITYSERVICE']._serialized_end=3033
 # @@protoc_insertion_point(module_scope)

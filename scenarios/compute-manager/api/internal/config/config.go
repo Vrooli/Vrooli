@@ -8,6 +8,7 @@ import (
 )
 
 type Config struct {
+	CleanupReminderOwner string
 	LPBSBaseURL          string
 	BridgeBaseURL        string
 	AkashNetwork         string
@@ -30,6 +31,7 @@ func LoadWith(env envreader.Reader) (Config, error) {
 		env = envreader.System{}
 	}
 	c := Config{
+		CleanupReminderOwner: env.Getenv("COMPUTE_MANAGER_CLEANUP_REMINDER_OWNER"),
 		LPBSBaseURL:          env.Getenv("COMPUTE_MANAGER_LPBS_BASE_URL"),
 		BridgeBaseURL:        env.Getenv("COMPUTE_MANAGER_BRIDGE_BASE_URL"),
 		AkashNetwork:         env.Getenv("COMPUTE_MANAGER_AKASH_NETWORK"),

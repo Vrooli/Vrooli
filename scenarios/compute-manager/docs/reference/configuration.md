@@ -86,14 +86,17 @@ The standard variable names and order come from `cliapp.StandardScenarioEnv`; se
 > CLIs run inside web-console terminals it leaks across scenarios. Use
 > the scenario-prefixed form or the `--api-base` flag.
 
-### Provider credentials (declared), and never an environment variable
+### Subscription account and compute minutes
 
-A provider API token is the highest-value secret this scenario touches.
-Anyone holding it can create billable machines. It is intended to resolve
-through the Vrooli credential authority at call time, and the descriptor
-is declared in `.vrooli/service.json` under `credentials.descriptors`.
-One descriptor is declared today, for the first adapter, Hetzner Cloud.
-No code resolves it, because no provider adapter exists.
+Compute Manager resolves the shared device subscription through Credential Authority using the `vrooli/lpbs-account` identity and `refresh-token` field. The shared resolver rotates the refresh credential and caches the short-lived access token in memory. Sign in through the device account flow. No token belongs in the order, a shell command or a job prompt.
+
+The signed-in subscription user ID must have exactly one matching `consumer_access_token` subject in the API-core owner bindings for the requesting canonical compute owner. The binding must apply to Compute Manager. The machine operator must independently qualify for provider administration. An email address or tenant header cannot establish that link.
+
+A quote may still be visible when purchase is disabled. Check that the linked account is current, the owner binding is unambiguous and the provider is configured. After changing accounts, review the terms again. For a request already submitted, look up its receipt before considering another order. Settlement requires the subscription session that owns the reservation. A failed reconciliation remains unresolved until verified.
+
+### Provider credentials
+
+Provider credentials authorize billable machines. The provider adapters resolve their own fields through Credential Authority at call time. The descriptor list lives in `.vrooli/service.json` under `credentials.descriptors`. The table below covers Hetzner Cloud.
 
 This table mirrors the shipped descriptor field for field:
 
@@ -140,6 +143,7 @@ expected.
 | `COMPUTE_MANAGER_LPBS_BASE_URL` | `""` | Declared | Base URL of `landing-page-business-suite`, which holds the reservation and settlement surface. The empty value means unset: the base URL is resolved from the lifecycle, and a non-empty value overrides that, which is how a test run points at a fake business suite. **This dependency fails closed.** If it cannot be reached, provisioning refuses rather than degrades, because a machine that boots unmetered is cost that grows hourly and cannot be recovered afterwards. Existing instances continue and settle when it returns |
 | `COMPUTE_MANAGER_BRIDGE_BASE_URL` | `""` | Declared | Base URL of `vrooli-bridge`, used for the onboarding public key, the Machine record and onboarding start. The empty value means unset and resolves from the lifecycle, exactly as above. **This dependency degrades.** If it cannot be reached, the instance is still created, metered and expiring; enrollment queues and retries, and the instance is visible and flagged as not enrolled. Blocking capacity on the trust plane would make capacity unavailable for a reason unrelated to capacity |
 | `COMPUTE_MANAGER_RECONCILE_INTERVAL` | `15m` | Declared | Cadence of the bidirectional reconciliation sweep. The loop runs once at boot, then on this interval, comparing provider inventory against local records in both directions. The sweep reports findings and mutates no instance, so a shorter interval costs provider API calls and nothing else |
+| `COMPUTE_MANAGER_CLEANUP_REMINDER_OWNER` | Empty | Optional | Exact rental owner subject for private Notification Hub reminders. Empty disables the reminder worker. |
 | `COMPUTE_MANAGER_EXPIRY_INTERVAL` | `1m` | Declared | Cadence of the expiry sweep, which destroys instances past their lifetime. Short on purpose: this loop is the first of the two expiry enforcement points, and every minute of lateness is billable |
 | `COMPUTE_MANAGER_MINIMUM_BILLABLE_UNIT` | `1h` | Declared | The smallest span this scenario charges for. Most providers round a partial hour up to a full hour, so a five-minute instance costs a full hour of provider spend. Charging below the unit we are billed at loses money on every short workload |
 | `COMPUTE_MANAGER_RECONCILE_SCHEDULER_DISABLED` | not in the manifest | Planned | Set to `1`, `true` or `yes` to stop the background reconciler for controlled maintenance. Manual `compute-manager reconcile run` stays available. Leaving it disabled lets divergence accumulate silently, so it is a maintenance switch and not a setting |
@@ -173,6 +177,26 @@ two different numbers:
 Provider spend alerts are not configuration for this scenario at all.
 They send mail and stop nothing. The real ceiling is the one computed
 from our own meter.
+### Private cleanup reminders
+
+Enable only for an owner who wants reminders. Set `COMPUTE_MANAGER_CLEANUP_REMINDER_OWNER`
+to the verified rental owner's subject. The same subject must be Notification
+Hub's configured recipient. The Hub refuses mismatches. The operator must
+separately authorize the `compute-manager-notification-hub` service principal
+and run Notification Hub. Compute Manager never selects a delivery channel.
+The Hub applies its routing and quiet hours.
+
+While Compute Manager is running, a separate worker checks every minute for
+fulfilled, running Hetzner and DigitalOcean rentals in the final 30 minutes,
+including machines that did not finish Bridge enrollment. It rechecks the
+deadline before submission. The private notice contains the UTC deadline and
+a reminder to save work. Acceptance establishes a Hub receipt only. Delivery
+can still fail or be suppressed. A later extension cannot retract a message
+already delivered. Check the current deadline and provider release in
+Compute Manager. Removing the setting and restarting stops future submissions.
+Cleanup and settlement run independently of reminders.
+
+
 ## Service manifest (`.vrooli/service.json`)
 
 Single source of truth for everything the lifecycle needs to know. The
@@ -190,7 +214,7 @@ live file is [`.vrooli/service.json`](../../.vrooli/service.json).
 | `environment` | static env vars set for every lifecycle step | Populated with five keys: `COMPUTE_MANAGER_LPBS_BASE_URL` and `COMPUTE_MANAGER_BRIDGE_BASE_URL` (both empty, meaning resolve from the lifecycle), `COMPUTE_MANAGER_RECONCILE_INTERVAL` `15m`, `COMPUTE_MANAGER_EXPIRY_INTERVAL` `1m`, `COMPUTE_MANAGER_MINIMUM_BILLABLE_UNIT` `1h`. Set for every lifecycle step and read by nothing yet |
 | `dependencies.resources` | shared local resources such as postgres or redis | **`{}` and expected to stay empty.** This scenario runs no local service. Its state is SQLite and its reach is outbound HTTPS |
 | `dependencies.scenarios` | scenario dependencies and their degradation behaviour | All four declared, each with a `description` and a `degraded_behavior`: `landing-page-business-suite` required, `must_start`, fail-closed; `vrooli-bridge` required, `try_start`, degrading; `treasury` optional, `ignore`, gating the agent purchase path only; `offer-desk` optional, `ignore`, catalog only with no runtime path. `api/internal/capabilities/registry.go` mirrors all four |
-| `credentials.descriptors` | credential identities this scenario needs | One descriptor, `vrooli/compute-manager` field `hetzner-api-token`, shaped as in the table above. A second adapter adds a second `field` under the same `logical_id` |
+| `credentials.descriptors` | credential identities this scenario needs | Shared subscription session and provider-specific fields, resolved through Credential Authority |
 | `storage` | scenario-owned storage entries, their rung, class and budget | Populated with one entry, `data`: rung `owned`, kind `dir`, class `data`, `regenerable: false`, budget ceiling `5GiB`. The rationale is that an instance the database forgets is an instance that keeps billing, so none of it may be treated as regenerable. No table has been created inside it yet |
 | `maturity` | the scenario's declared maturity rung | `greenfield`. Consistent with every implementation-status banner in these docs |
 

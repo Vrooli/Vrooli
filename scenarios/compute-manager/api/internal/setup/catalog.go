@@ -32,11 +32,12 @@ type Probe struct {
 	ReadOnly   bool   `json:"readOnly"`
 }
 type Offer struct {
-	ID      string   `json:"id"`
-	Label   string   `json:"label"`
-	CPU     string   `json:"cpu"`
-	Memory  string   `json:"memory"`
-	Regions []string `json:"regions"`
+	ID        string   `json:"id"`
+	Label     string   `json:"label"`
+	VCPUCount uint32   `json:"vcpu_count"`
+	SharedCPU bool     `json:"shared_cpu"`
+	MemoryGB  uint32   `json:"memory_gb"`
+	Regions   []string `json:"regions"`
 }
 type Provider struct {
 	ID                  string            `json:"id"`
@@ -92,7 +93,7 @@ var catalogue = []Provider{
 			"payment_source":             "https://docs.hetzner.com/general/billing-and-account-management/billing-at-hetzner/payment-overview/",
 			"payment_facts_last_changed": "2026-07-28",
 		},
-		Offers: []Offer{{ID: "cx23", Label: "CX23", CPU: "2 shared vCPU", Memory: "4 GB", Regions: []string{"nbg1", "fsn1"}}},
+		Offers: []Offer{{ID: "cx23", Label: "CX23", VCPUCount: 2, SharedCPU: true, MemoryGB: 4, Regions: []string{"nbg1", "fsn1"}}},
 	},
 	{
 		ID: "digitalocean", Name: "DigitalOcean", ConsoleURL: "https://cloud.digitalocean.com/",
@@ -128,7 +129,7 @@ var catalogue = []Provider{
 			"payment_source":             "https://cloud.digitalocean.com/account/billing",
 			"credential_scope_source":    "https://docs.digitalocean.com/reference/api/scopes/",
 		},
-		Offers: []Offer{{ID: "s-1vcpu-1gb", Label: "Basic Droplet (availability verified at probe time)", CPU: "1 vCPU", Memory: "1 GB"}},
+		Offers: []Offer{{ID: "s-1vcpu-1gb", Label: "Basic Droplet (availability verified at probe time)", VCPUCount: 1, MemoryGB: 1}},
 	},
 	{
 		ID: "akash", Name: "Akash Network", ConsoleURL: "https://console.akash.network/",

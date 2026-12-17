@@ -74,20 +74,29 @@ func (c *BridgeClient) CreateMachine(ctx context.Context, host string) (string, 
 	return resp.Msg.GetMachine().GetId(), nil
 }
 
-// FindMachine reattaches to a machine created before a lost Bridge response.
-// It requires one exact hostname/IP locator match and refuses ambiguity.
-func (c *BridgeClient) FindMachine(ctx context.Context, host string) (string, bool, error) {
+// FleetMachines reads the owner inventory once, including the durable enrollment lineage.
+func (c *BridgeClient) FleetMachines(ctx context.Context) ([]*machinesv1.Machine, error) {
 	_, machines, err := c.clients()
 	if err != nil {
-		return "", false, err
+		return nil, err
 	}
 	req := connect.NewRequest(&machinesv1.ListMachinesRequest{})
 	if err := c.authorize(ctx, req.Header()); err != nil {
-		return "", false, err
+		return nil, err
 	}
 	resp, err := machines.ListMachines(ctx, req)
 	if err != nil {
-		return "", false, fmt.Errorf("read bridge machine inventory failed")
+		return nil, fmt.Errorf("read bridge machine inventory failed")
+	}
+	return resp.Msg.GetMachines(), nil
+}
+
+// FindMachine reattaches to a machine created before a lost Bridge response.
+// It requires one exact hostname/IP locator match and refuses ambiguity.
+func (c *BridgeClient) FindMachine(ctx context.Context, host string) (string, bool, error) {
+	machines, err := c.FleetMachines(ctx)
+	if err != nil {
+		return "", false, err
 	}
 	wantHost := strings.TrimSpace(host)
 	wantKind := "hostname"
@@ -95,8 +104,8 @@ func (c *BridgeClient) FindMachine(ctx context.Context, host string) (string, bo
 		wantKind = "ip"
 	}
 	match := ""
-	for _, machine := range resp.Msg.GetMachines() {
-		if machine.GetLifecycle() == "MACHINE_LIFECYCLE_ARCHIVED" || machine.GetLifecycle() == "MACHINE_LIFECYCLE_REMOVED" {
+	for _, machine := range machines {
+		if machine.GetLifecycle() != "active" {
 			continue
 		}
 		for _, locator := range machine.GetLocators() {
@@ -127,15 +136,27 @@ func (c *BridgeClient) ArchiveMachine(ctx context.Context, machineID string) err
 	if err != nil {
 		return fmt.Errorf("read bridge machine before release: %w", err)
 	}
-	if got.Msg.GetMachine() == nil {
-		return fmt.Errorf("bridge returned no machine for release")
+	machine := got.Msg.GetMachine()
+	if machine == nil || machine.GetId() != getReq.Msg.Id || getReq.Msg.Id == "" {
+		return fmt.Errorf("bridge did not confirm the requested machine identity")
 	}
-	archiveReq := connect.NewRequest(&machinesv1.ArchiveMachineRequest{Id: got.Msg.GetMachine().GetId(), Version: got.Msg.GetMachine().GetVersion()})
+	if machine.Lifecycle == "archived" {
+		return nil
+	}
+	if machine.Lifecycle != "active" || machine.Version <= 0 {
+		return fmt.Errorf("bridge machine has no active version")
+	}
+	archiveReq := connect.NewRequest(&machinesv1.ArchiveMachineRequest{Id: machine.Id, Version: machine.Version})
 	if err := c.authorize(ctx, archiveReq.Header()); err != nil {
 		return err
 	}
-	if _, err := machines.ArchiveMachine(ctx, archiveReq); err != nil {
+	result, err := machines.ArchiveMachine(ctx, archiveReq)
+	if err != nil {
 		return fmt.Errorf("archive bridge machine attachment: %w", err)
+	}
+	archived := result.Msg.GetMachine()
+	if archived.GetId() != machine.Id || archived.GetLifecycle() != "archived" {
+		return fmt.Errorf("bridge did not confirm archive of the requested machine")
 	}
 	return nil
 }

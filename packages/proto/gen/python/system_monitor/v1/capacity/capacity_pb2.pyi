@@ -123,32 +123,36 @@ class PolicyLever(_message.Message):
     def __init__(self, key: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
 
 class PoolNow(_message.Message):
-    __slots__ = ("used", "firm", "held", "free")
+    __slots__ = ("used", "firm", "held", "free", "measured")
     USED_FIELD_NUMBER: _ClassVar[int]
     FIRM_FIELD_NUMBER: _ClassVar[int]
     HELD_FIELD_NUMBER: _ClassVar[int]
     FREE_FIELD_NUMBER: _ClassVar[int]
+    MEASURED_FIELD_NUMBER: _ClassVar[int]
     used: int
     firm: int
     held: int
     free: int
-    def __init__(self, used: _Optional[int] = ..., firm: _Optional[int] = ..., held: _Optional[int] = ..., free: _Optional[int] = ...) -> None: ...
+    measured: int
+    def __init__(self, used: _Optional[int] = ..., firm: _Optional[int] = ..., held: _Optional[int] = ..., free: _Optional[int] = ..., measured: _Optional[int] = ...) -> None: ...
 
 class UsageHour(_message.Message):
-    __slots__ = ("hour", "samples", "used_peak", "used_mean", "firm_peak", "held_peak")
+    __slots__ = ("hour", "samples", "used_peak", "used_mean", "firm_peak", "held_peak", "total")
     HOUR_FIELD_NUMBER: _ClassVar[int]
     SAMPLES_FIELD_NUMBER: _ClassVar[int]
     USED_PEAK_FIELD_NUMBER: _ClassVar[int]
     USED_MEAN_FIELD_NUMBER: _ClassVar[int]
     FIRM_PEAK_FIELD_NUMBER: _ClassVar[int]
     HELD_PEAK_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_FIELD_NUMBER: _ClassVar[int]
     hour: str
     samples: int
     used_peak: int
     used_mean: int
     firm_peak: int
     held_peak: int
-    def __init__(self, hour: _Optional[str] = ..., samples: _Optional[int] = ..., used_peak: _Optional[int] = ..., used_mean: _Optional[int] = ..., firm_peak: _Optional[int] = ..., held_peak: _Optional[int] = ...) -> None: ...
+    total: int
+    def __init__(self, hour: _Optional[str] = ..., samples: _Optional[int] = ..., used_peak: _Optional[int] = ..., used_mean: _Optional[int] = ..., firm_peak: _Optional[int] = ..., held_peak: _Optional[int] = ..., total: _Optional[int] = ...) -> None: ...
 
 class WeekDay(_message.Message):
     __slots__ = ("weekday", "firm_pct")
@@ -171,7 +175,7 @@ class ForecastHour(_message.Message):
     def __init__(self, hour: _Optional[str] = ..., known: _Optional[bool] = ..., firm: _Optional[int] = ..., room: _Optional[int] = ...) -> None: ...
 
 class PoolUsage(_message.Message):
-    __slots__ = ("pool", "resource_kind", "gpu_index", "total", "now", "hours", "last_hour", "week", "ahead", "peak_used_pct", "mean_used_pct")
+    __slots__ = ("pool", "resource_kind", "gpu_index", "total", "now", "hours", "last_hour", "week", "ahead", "peak_used_pct", "mean_used_pct", "recent_hours")
     POOL_FIELD_NUMBER: _ClassVar[int]
     RESOURCE_KIND_FIELD_NUMBER: _ClassVar[int]
     GPU_INDEX_FIELD_NUMBER: _ClassVar[int]
@@ -183,6 +187,7 @@ class PoolUsage(_message.Message):
     AHEAD_FIELD_NUMBER: _ClassVar[int]
     PEAK_USED_PCT_FIELD_NUMBER: _ClassVar[int]
     MEAN_USED_PCT_FIELD_NUMBER: _ClassVar[int]
+    RECENT_HOURS_FIELD_NUMBER: _ClassVar[int]
     pool: str
     resource_kind: str
     gpu_index: int
@@ -194,7 +199,8 @@ class PoolUsage(_message.Message):
     ahead: _containers.RepeatedCompositeFieldContainer[ForecastHour]
     peak_used_pct: int
     mean_used_pct: int
-    def __init__(self, pool: _Optional[str] = ..., resource_kind: _Optional[str] = ..., gpu_index: _Optional[int] = ..., total: _Optional[int] = ..., now: _Optional[_Union[PoolNow, _Mapping]] = ..., hours: _Optional[int] = ..., last_hour: _Optional[_Union[UsageHour, _Mapping]] = ..., week: _Optional[_Iterable[_Union[WeekDay, _Mapping]]] = ..., ahead: _Optional[_Iterable[_Union[ForecastHour, _Mapping]]] = ..., peak_used_pct: _Optional[int] = ..., mean_used_pct: _Optional[int] = ...) -> None: ...
+    recent_hours: _containers.RepeatedCompositeFieldContainer[UsageHour]
+    def __init__(self, pool: _Optional[str] = ..., resource_kind: _Optional[str] = ..., gpu_index: _Optional[int] = ..., total: _Optional[int] = ..., now: _Optional[_Union[PoolNow, _Mapping]] = ..., hours: _Optional[int] = ..., last_hour: _Optional[_Union[UsageHour, _Mapping]] = ..., week: _Optional[_Iterable[_Union[WeekDay, _Mapping]]] = ..., ahead: _Optional[_Iterable[_Union[ForecastHour, _Mapping]]] = ..., peak_used_pct: _Optional[int] = ..., mean_used_pct: _Optional[int] = ..., recent_hours: _Optional[_Iterable[_Union[UsageHour, _Mapping]]] = ...) -> None: ...
 
 class AdmissionUsage(_message.Message):
     __slots__ = ("owner", "pool", "tier", "granted", "queued", "denied", "denied_by", "amount_sum")
@@ -351,13 +357,85 @@ class ReconcileCapacityResponse(_message.Message):
     error: str
     def __init__(self, success: _Optional[bool] = ..., findings: _Optional[_Iterable[_Union[CapacityFinding, _Mapping]]] = ..., error: _Optional[str] = ...) -> None: ...
 
+class CheckJobFitRequest(_message.Message):
+    __slots__ = ("cpu_millis", "memory_mib", "gpu_memory_mib", "gpu_index", "duration_minutes")
+    CPU_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    MEMORY_MIB_FIELD_NUMBER: _ClassVar[int]
+    GPU_MEMORY_MIB_FIELD_NUMBER: _ClassVar[int]
+    GPU_INDEX_FIELD_NUMBER: _ClassVar[int]
+    DURATION_MINUTES_FIELD_NUMBER: _ClassVar[int]
+    cpu_millis: int
+    memory_mib: int
+    gpu_memory_mib: int
+    gpu_index: int
+    duration_minutes: int
+    def __init__(self, cpu_millis: _Optional[int] = ..., memory_mib: _Optional[int] = ..., gpu_memory_mib: _Optional[int] = ..., gpu_index: _Optional[int] = ..., duration_minutes: _Optional[int] = ...) -> None: ...
+
+class CheckRemoteJobFitRequest(_message.Message):
+    __slots__ = ("node_id", "demand", "binding")
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    DEMAND_FIELD_NUMBER: _ClassVar[int]
+    BINDING_FIELD_NUMBER: _ClassVar[int]
+    node_id: str
+    demand: CheckJobFitRequest
+    binding: str
+    def __init__(self, node_id: _Optional[str] = ..., demand: _Optional[_Union[CheckJobFitRequest, _Mapping]] = ..., binding: _Optional[str] = ...) -> None: ...
+
+class JobWindow(_message.Message):
+    __slots__ = ("start", "end", "outlook", "limiting_pools", "missing_pools")
+    START_FIELD_NUMBER: _ClassVar[int]
+    END_FIELD_NUMBER: _ClassVar[int]
+    OUTLOOK_FIELD_NUMBER: _ClassVar[int]
+    LIMITING_POOLS_FIELD_NUMBER: _ClassVar[int]
+    MISSING_POOLS_FIELD_NUMBER: _ClassVar[int]
+    start: str
+    end: str
+    outlook: str
+    limiting_pools: _containers.RepeatedScalarFieldContainer[str]
+    missing_pools: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, start: _Optional[str] = ..., end: _Optional[str] = ..., outlook: _Optional[str] = ..., limiting_pools: _Optional[_Iterable[str]] = ..., missing_pools: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class JobPoolDecision(_message.Message):
+    __slots__ = ("resource_kind", "verdict", "refusal", "reason", "warnings")
+    RESOURCE_KIND_FIELD_NUMBER: _ClassVar[int]
+    VERDICT_FIELD_NUMBER: _ClassVar[int]
+    REFUSAL_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    WARNINGS_FIELD_NUMBER: _ClassVar[int]
+    resource_kind: str
+    verdict: str
+    refusal: str
+    reason: str
+    warnings: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, resource_kind: _Optional[str] = ..., verdict: _Optional[str] = ..., refusal: _Optional[str] = ..., reason: _Optional[str] = ..., warnings: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class CheckJobFitResponse(_message.Message):
+    __slots__ = ("observed_at", "fits", "decisions", "demand", "windows", "forecast_warning", "node_id")
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    FITS_FIELD_NUMBER: _ClassVar[int]
+    DECISIONS_FIELD_NUMBER: _ClassVar[int]
+    DEMAND_FIELD_NUMBER: _ClassVar[int]
+    WINDOWS_FIELD_NUMBER: _ClassVar[int]
+    FORECAST_WARNING_FIELD_NUMBER: _ClassVar[int]
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    observed_at: str
+    fits: bool
+    decisions: _containers.RepeatedCompositeFieldContainer[JobPoolDecision]
+    demand: CheckJobFitRequest
+    windows: _containers.RepeatedCompositeFieldContainer[JobWindow]
+    forecast_warning: str
+    node_id: str
+    def __init__(self, observed_at: _Optional[str] = ..., fits: _Optional[bool] = ..., decisions: _Optional[_Iterable[_Union[JobPoolDecision, _Mapping]]] = ..., demand: _Optional[_Union[CheckJobFitRequest, _Mapping]] = ..., windows: _Optional[_Iterable[_Union[JobWindow, _Mapping]]] = ..., forecast_warning: _Optional[str] = ..., node_id: _Optional[str] = ...) -> None: ...
+
 class GetCapacityUsageRequest(_message.Message):
-    __slots__ = ("pool", "days")
+    __slots__ = ("pool", "days", "include_recent")
     POOL_FIELD_NUMBER: _ClassVar[int]
     DAYS_FIELD_NUMBER: _ClassVar[int]
+    INCLUDE_RECENT_FIELD_NUMBER: _ClassVar[int]
     pool: str
     days: int
-    def __init__(self, pool: _Optional[str] = ..., days: _Optional[int] = ...) -> None: ...
+    include_recent: bool
+    def __init__(self, pool: _Optional[str] = ..., days: _Optional[int] = ..., include_recent: _Optional[bool] = ...) -> None: ...
 
 class GetCapacityUsageResponse(_message.Message):
     __slots__ = ("success", "observed_at", "since", "quiet_hours", "pools", "admissions", "error", "zone", "utc_offset_seconds")
@@ -509,15 +587,17 @@ class CapacityConsumer(_message.Message):
     def __init__(self, scope: _Optional[str] = ..., kind: _Optional[str] = ..., name: _Optional[str] = ..., instance: _Optional[str] = ..., tasks: _Optional[int] = ..., memory_bytes: _Optional[int] = ..., cache_bytes: _Optional[int] = ..., swap_bytes: _Optional[int] = ..., cpu_millis: _Optional[int] = ..., claims: _Optional[int] = ..., claimed: _Optional[_Mapping[str, int]] = ...) -> None: ...
 
 class GetCapacityConsumersRequest(_message.Message):
-    __slots__ = ("sort", "limit")
+    __slots__ = ("sort", "limit", "include_rankings")
     SORT_FIELD_NUMBER: _ClassVar[int]
     LIMIT_FIELD_NUMBER: _ClassVar[int]
+    INCLUDE_RANKINGS_FIELD_NUMBER: _ClassVar[int]
     sort: str
     limit: int
-    def __init__(self, sort: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
+    include_rankings: bool
+    def __init__(self, sort: _Optional[str] = ..., limit: _Optional[int] = ..., include_rankings: _Optional[bool] = ...) -> None: ...
 
 class GetCapacityConsumersResponse(_message.Message):
-    __slots__ = ("success", "observed_at", "window_seconds", "sort", "units", "claiming", "most_cpu", "most_tasks", "total_memory_bytes", "total_cpu_millis", "total_tasks", "consumers", "error")
+    __slots__ = ("success", "observed_at", "window_seconds", "sort", "units", "claiming", "most_cpu", "most_tasks", "total_memory_bytes", "total_cpu_millis", "total_tasks", "consumers", "error", "rankings")
     SUCCESS_FIELD_NUMBER: _ClassVar[int]
     OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
     WINDOW_SECONDS_FIELD_NUMBER: _ClassVar[int]
@@ -531,6 +611,7 @@ class GetCapacityConsumersResponse(_message.Message):
     TOTAL_TASKS_FIELD_NUMBER: _ClassVar[int]
     CONSUMERS_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
+    RANKINGS_FIELD_NUMBER: _ClassVar[int]
     success: bool
     observed_at: str
     window_seconds: float
@@ -544,4 +625,13 @@ class GetCapacityConsumersResponse(_message.Message):
     total_tasks: int
     consumers: _containers.RepeatedCompositeFieldContainer[CapacityConsumer]
     error: str
-    def __init__(self, success: _Optional[bool] = ..., observed_at: _Optional[str] = ..., window_seconds: _Optional[float] = ..., sort: _Optional[str] = ..., units: _Optional[int] = ..., claiming: _Optional[int] = ..., most_cpu: _Optional[_Union[CapacityConsumer, _Mapping]] = ..., most_tasks: _Optional[_Union[CapacityConsumer, _Mapping]] = ..., total_memory_bytes: _Optional[int] = ..., total_cpu_millis: _Optional[int] = ..., total_tasks: _Optional[int] = ..., consumers: _Optional[_Iterable[_Union[CapacityConsumer, _Mapping]]] = ..., error: _Optional[str] = ...) -> None: ...
+    rankings: _containers.RepeatedCompositeFieldContainer[CapacityConsumerRanking]
+    def __init__(self, success: _Optional[bool] = ..., observed_at: _Optional[str] = ..., window_seconds: _Optional[float] = ..., sort: _Optional[str] = ..., units: _Optional[int] = ..., claiming: _Optional[int] = ..., most_cpu: _Optional[_Union[CapacityConsumer, _Mapping]] = ..., most_tasks: _Optional[_Union[CapacityConsumer, _Mapping]] = ..., total_memory_bytes: _Optional[int] = ..., total_cpu_millis: _Optional[int] = ..., total_tasks: _Optional[int] = ..., consumers: _Optional[_Iterable[_Union[CapacityConsumer, _Mapping]]] = ..., error: _Optional[str] = ..., rankings: _Optional[_Iterable[_Union[CapacityConsumerRanking, _Mapping]]] = ...) -> None: ...
+
+class CapacityConsumerRanking(_message.Message):
+    __slots__ = ("sort", "consumers")
+    SORT_FIELD_NUMBER: _ClassVar[int]
+    CONSUMERS_FIELD_NUMBER: _ClassVar[int]
+    sort: str
+    consumers: _containers.RepeatedCompositeFieldContainer[CapacityConsumer]
+    def __init__(self, sort: _Optional[str] = ..., consumers: _Optional[_Iterable[_Union[CapacityConsumer, _Mapping]]] = ...) -> None: ...

@@ -8,15 +8,18 @@ import (
 	"strings"
 
 	platformgo "github.com/vrooli/platform-go"
+	"github.com/vrooli/vrooli/internal/cliinstall"
+	"github.com/vrooli/vrooli/internal/nodebundle"
 )
 
 func (o Options) installNodeBundle(manifest Manifest, extension, targetOS, targetArch string) error {
+	target := nodebundle.Target{OS: targetOS, Arch: targetArch}
 	specs := []struct {
 		asset string
 		dest  string
 	}{
-		{fmt.Sprintf("vrooli-bridge-cli_%s_%s%s", targetOS, targetArch, extension), "vrooli-bridge" + extension},
-		{fmt.Sprintf("vrooli-bridge-agent_%s_%s%s", targetOS, targetArch, extension), "vrooli-bridge-agent" + extension},
+		{nodebundle.BridgeCLIAssetName(target), "vrooli-bridge" + extension},
+		{nodebundle.AgentAssetName(target), "vrooli-bridge-agent" + extension},
 	}
 	for _, spec := range specs {
 		if _, ok := manifest[spec.asset]; !ok {
@@ -44,7 +47,67 @@ func (o Options) installNodeBundle(manifest Manifest, extension, targetOS, targe
 		if installErr != nil {
 			return fmt.Errorf("install %s: %w", spec.dest, installErr)
 		}
-		fmt.Fprintf(o.Stdout, "Installed authenticated %s to %s\n", spec.dest, filepath.Join(o.InstallDir, spec.dest))
+		destination := filepath.Join(o.InstallDir, spec.dest)
+		if err := o.recordInstall(
+			cliinstall.InstallEntry{Scope: cliinstall.ScopeAgent, Kind: cliinstall.EntryBinary, Path: destination, Prefix: o.InstallDir},
+			cliinstall.InstallEntry{Scope: cliinstall.ScopeAgent, Kind: cliinstall.EntryFile, Path: destination + ".fp", Prefix: o.InstallDir},
+		); err != nil {
+			return err
+		}
+		fmt.Fprintf(o.Stdout, "Installed authenticated %s to %s\n", spec.dest, destination)
+	}
+	return o.installSupportArtifacts(manifest, extension, target)
+}
+
+// installSupportArtifacts installs the prebuilt host support binaries that let
+// a node with no Go toolchain satisfy required safeguards (emergency watchdog
+// and autoheal loop). Older release manifests that predate these assets are
+// still accepted; a partial pair (loop without its freshness manifest) fails.
+func (o Options) installSupportArtifacts(manifest Manifest, extension string, target nodebundle.Target) error {
+	loopAsset := nodebundle.AutohealLoopAssetName(target)
+	loopManifestAsset := nodebundle.AutohealLoopManifestAssetName(target)
+	if _, hasLoop := manifest[loopAsset]; hasLoop {
+		if _, hasManifest := manifest[loopManifestAsset]; !hasManifest {
+			return fmt.Errorf("release manifest lists %s without its required freshness manifest %s", loopAsset, loopManifestAsset)
+		}
+	}
+	specs := []struct {
+		asset      string
+		dest       string
+		executable bool
+	}{
+		{nodebundle.WatchdogAssetName(target), "vrooli-watchdog" + extension, true},
+		{loopAsset, "vrooli-autoheal-loop" + extension, true},
+		{loopManifestAsset, "vrooli-autoheal-loop" + extension + ".freshness.json", false},
+	}
+	for _, spec := range specs {
+		if _, ok := manifest[spec.asset]; !ok {
+			continue
+		}
+		downloadPath, cleanup, err := o.downloadVerified(manifest, spec.asset)
+		if err != nil {
+			return err
+		}
+		destination := filepath.Join(o.InstallDir, spec.dest)
+		mode := os.FileMode(0o644)
+		if spec.executable {
+			mode = 0o755
+		}
+		installErr := installFile(downloadPath, destination, mode)
+		cleanup()
+		if installErr != nil {
+			return fmt.Errorf("install %s: %w", spec.dest, installErr)
+		}
+		kind := cliinstall.EntryFile
+		if spec.executable {
+			kind = cliinstall.EntryBinary
+		}
+		if err := o.recordInstall(cliinstall.InstallEntry{
+			Scope: cliinstall.ScopeRuntime, Kind: kind, Path: destination, Prefix: o.InstallDir,
+		}); err != nil {
+			return err
+		}
+		fmt.Fprintf(o.Stdout, "Installed authenticated %s to %s\n", spec.dest, destination)
 	}
 	return nil
 }
@@ -99,6 +162,11 @@ func (o Options) installResourceArtifacts(manifest Manifest, targetOS, targetArc
 		downloadCleanup()
 		if installErr != nil {
 			return fmt.Errorf("install resource artifact %s: %w", resourceAsset, installErr)
+		}
+		if err := o.recordInstall(cliinstall.InstallEntry{
+			Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryBinary, Path: destination, Prefix: filepath.Dir(destination),
+		}); err != nil {
+			return err
 		}
 		fmt.Fprintf(o.Stdout, "Installed authenticated %s service artifact to %s\n", resourceName, destination)
 	}

@@ -3,57 +3,21 @@ package server
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
 	"deployment-manager/releases"
-	"github.com/vrooli/api-core/discovery"
 	instancev1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance"
-	instanceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance/instance_v1connect"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
-// cloudComputeAcquirer consumes Compute Manager's staged contract. It only
-// returns after owner readback confirms the admitted instance; DM persists
-// that exact target before calling EnrollCloudCompute.
-type cloudComputeAcquirer struct {
-	resolve func(context.Context) (string, error)
-	client  *http.Client
-	now     func() time.Time
-}
-
-func newCloudComputeAcquirer() *cloudComputeAcquirer {
-	return &cloudComputeAcquirer{
-		resolve: func(ctx context.Context) (string, error) {
-			return discovery.ResolveScenarioURLDefault(ctx, "compute-manager")
-		},
-		client: &http.Client{Timeout: 20 * time.Second}, now: func() time.Time { return time.Now().UTC() },
-	}
-}
-
-func (a *cloudComputeAcquirer) cmClient(ctx context.Context) (instanceconnect.InstanceServiceClient, *http.Client, error) {
-	if a == nil || a.resolve == nil {
-		return nil, nil, fmt.Errorf("Compute Manager acquire route is unavailable")
-	}
-	base, err := a.resolve(ctx)
-	if err != nil || strings.TrimSpace(base) == "" {
-		return nil, nil, fmt.Errorf("Compute Manager is unavailable; no provider request was sent")
-	}
-	client := a.client
-	if client == nil {
-		client = http.DefaultClient
-	}
-	return instanceconnect.NewInstanceServiceClient(client, strings.TrimRight(base, "/")), client, nil
-}
-
-func (a *cloudComputeAcquirer) AcquireCloudCompute(ctx context.Context, request releases.CloudAcquireRequest) (*releases.CloudAcquireResult, error) {
+func (a *cloudComputeLifecycle) AcquireCloudCompute(ctx context.Context, request releases.CloudAcquireRequest) (*releases.CloudAcquireResult, error) {
 	plan, err := releases.A2CloudAcquirePlan(request.Region, request.IdempotencyKey)
 	if err != nil || request.Provider != plan.Provider || request.Region != plan.Region || request.Size != plan.Size || request.CapCurrency != plan.CapCurrency || request.CapMonthlyMinor != plan.CapMonthlyMinor || request.CapTaxBasis != plan.CapTaxBasis {
 		return nil, fmt.Errorf("acquire request does not match the approved A2 provider, offer, region, key, and cap")
 	}
-	service, client, err := a.cmClient(ctx)
+	service, err := a.cmClient(ctx, 20*time.Second)
 	if err != nil {
 		return nil, err
 	}
@@ -118,8 +82,7 @@ func (a *cloudComputeAcquirer) AcquireCloudCompute(ctx context.Context, request 
 	if instanceID == "" || receipt.GetIdempotencyKey() != request.IdempotencyKey || receipt.GetInstanceId() != instanceID || receipt.GetAdmissionDecision() != "approved" || receipt.GetQuoteState() != "approved" {
 		return nil, fmt.Errorf("Compute Manager blocked or mismatched the persisted acquisition receipt: %s", receipt.GetAdmissionReason())
 	}
-	verifier := &cloudComputeAdmissionVerifier{resolve: a.resolve, client: client, now: a.now}
-	if err := verifier.VerifyCloudComputeAdmission(ctx, request.IdempotencyKey, instanceID); err != nil {
+	if err := a.verifyAdmission(ctx, service, request.IdempotencyKey, instanceID); err != nil {
 		return nil, fmt.Errorf("%w: persisted receipt or exact instance readback failed: %v", releases.ErrCloudAcquireAmbiguous, err)
 	}
 	receiptJSON, err := protojson.Marshal(persistedReceipt)
@@ -129,11 +92,11 @@ func (a *cloudComputeAcquirer) AcquireCloudCompute(ctx context.Context, request 
 	return &releases.CloudAcquireResult{QuoteIdempotencyKey: request.IdempotencyKey, InstanceID: instanceID, Receipt: receiptJSON}, nil
 }
 
-func (a *cloudComputeAcquirer) EnrollCloudCompute(ctx context.Context, request releases.CloudEnrollmentRequest) (*releases.CloudEnrollmentResult, error) {
+func (a *cloudComputeLifecycle) EnrollCloudCompute(ctx context.Context, request releases.CloudEnrollmentRequest) (*releases.CloudEnrollmentResult, error) {
 	if strings.TrimSpace(request.IdempotencyKey) == "" || strings.TrimSpace(request.AcquisitionIdempotencyKey) == "" || strings.TrimSpace(request.InstanceID) == "" {
 		return nil, fmt.Errorf("exact persisted acquisition and enrollment keys are required")
 	}
-	service, _, err := a.cmClient(ctx)
+	service, err := a.cmClient(ctx, 20*time.Second)
 	if err != nil {
 		return nil, err
 	}

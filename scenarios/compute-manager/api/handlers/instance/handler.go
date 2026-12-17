@@ -19,6 +19,7 @@ import (
 	"compute-manager/internal/integration"
 	internalintent "compute-manager/internal/intent"
 	"compute-manager/internal/module"
+	"compute-manager/internal/ownership"
 	"compute-manager/internal/provider"
 	"compute-manager/internal/provider/adoptedvps"
 	akashprovider "compute-manager/internal/provider/akash"
@@ -131,6 +132,20 @@ func NewModuleWithRuntimeProvidersAndLifecycleAuth(registry *provider.Registry, 
 				r.Path(protectedPath).Handler(authn.Middleware(authn.Config{Providers: []authn.Provider{deploymentLifecycleAuth}})(handler))
 			}
 		}
+		// Lifecycle JWTs have a dedicated audience. Human requests retain the
+		// principal verified by the outer server middleware.
+		if deploymentLifecycleAuth != nil {
+			lifecycle := authn.Middleware(authn.Config{Providers: []authn.Provider{deploymentLifecycleAuth}})(handler)
+			for _, route := range []string{instanceconnect.InstanceServiceGetInstanceProcedure, instanceconnect.InstanceServiceGetSpendReceiptProcedure, instanceconnect.InstanceServiceDestroyInstanceProcedure, instanceconnect.InstanceServiceGetDestroyReceiptProcedure} {
+				r.Path(route).HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if _, err := authn.RequireHuman(r.Context()); err != nil && r.Header.Get("Authorization") != "" && r.Header.Get("X-Vrooli-Local-Session") == "" && r.Header.Get("Cf-Access-Jwt-Assertion") == "" {
+						lifecycle.ServeHTTP(w, r)
+						return
+					}
+					handler.ServeHTTP(w, r)
+				})
+			}
+		}
 		r.PathPrefix(path).Handler(handler)
 	}, Endpoints: Endpoints}, nil
 }
@@ -143,10 +158,38 @@ func (s *service) providerFor(name string) (provider.Provider, error) {
 }
 
 func (s *service) RequestInstance(ctx context.Context, req *connect.Request[instancev1.RequestInstanceRequest]) (*connect.Response[instancev1.RequestInstanceResponse], error) {
-	return s.requestInstance(ctx, req, true)
+	owner, err := ownership.HumanWriter(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// A legacy requester label may assert the authenticated owner, never select it.
+	if claimed := req.Msg.GetRequestedBy(); claimed != "" && claimed != owner {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("requested_by must match the verified owner"))
+	}
+	selected, err := s.providerFor(req.Msg.GetProvider())
+	if err != nil || selected == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("provider is unavailable"))
+	}
+	var confirmation *provision.Confirmation
+	if provision.DirectCloud(selected.Name()) {
+		review, err := s.reviewCloud(ctx, req.Header(), req.Msg, owner)
+		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
+			return nil, s.changedReviewError(ctx, owner, req.Msg.GetIdempotencyKey())
+		}
+		if err != nil {
+			return nil, err
+		}
+		if review.Digest == "" || review.Digest != req.Msg.ReviewDigest {
+			return nil, s.changedReviewError(ctx, owner, req.Msg.GetIdempotencyKey())
+		}
+		confirmation = &provision.Confirmation{Seconds: req.Msg.LifetimeSeconds, Digest: review.Digest}
+	} else if req.Msg.ReviewDigest != "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("review digest requires the reviewed cloud provider"))
+	}
+	return s.requestInstance(ctx, req, owner, true, confirmation)
 }
 
-func (s *service) requestInstance(ctx context.Context, req *connect.Request[instancev1.RequestInstanceRequest], enroll bool) (*connect.Response[instancev1.RequestInstanceResponse], error) {
+func (s *service) requestInstance(ctx context.Context, req *connect.Request[instancev1.RequestInstanceRequest], owner string, enroll bool, confirmation *provision.Confirmation) (*connect.Response[instancev1.RequestInstanceResponse], error) {
 	if req.Msg.GetSize() == "" || req.Msg.GetRegion() == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("region and size are required"))
 	}
@@ -158,7 +201,7 @@ func (s *service) requestInstance(ctx context.Context, req *connect.Request[inst
 	expiresAt := s.now().UTC().Add(requestedLifetime)
 	spec.Tags = map[string]string{
 		"vrooli-managed": "compute-manager",
-		"vrooli-tenant":  req.Msg.GetRequestedBy(),
+		"vrooli-tenant":  owner,
 		"vrooli-expiry":  expiresAt.Format(time.RFC3339Nano),
 		"vrooli-request": req.Msg.GetIdempotencyKey(),
 	}
@@ -202,11 +245,19 @@ func (s *service) requestInstance(ctx context.Context, req *connect.Request[inst
 	var created provider.Instance
 	reservationID := ""
 	if s.provisioner != nil {
-		amount := float64(req.Msg.GetLifetimeSeconds()) / 60
-		if amount < 1 {
-			amount = 60
+		amount := requestedLifetime.Minutes()
+		purchase := internalintent.Request{IdempotencyKey: req.Msg.GetIdempotencyKey(), RequestedBy: owner, Provider: selected.Name(), Spec: spec}
+		var record internalintent.Record
+		var instance provider.Instance
+		var provisionErr error
+		if confirmation != nil {
+			record, instance, provisionErr = s.provisioner.CreateReviewed(ctx, purchase, *confirmation, selected)
+		} else {
+			record, instance, provisionErr = s.provisioner.CreateWithProvider(ctx, purchase, amount, selected)
 		}
-		record, instance, provisionErr := s.provisioner.CreateWithProvider(ctx, internalintent.Request{IdempotencyKey: req.Msg.GetIdempotencyKey(), RequestedBy: req.Msg.GetRequestedBy(), Provider: selected.Name(), Spec: spec}, amount, selected)
+		if errors.Is(provisionErr, provision.ErrReviewChanged) {
+			return nil, s.changedReviewError(ctx, owner, req.Msg.GetIdempotencyKey())
+		}
 		if provisionErr != nil {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, provisionErr)
 		}
@@ -226,9 +277,7 @@ func (s *service) requestInstance(ctx context.Context, req *connect.Request[inst
 	}
 	now := s.now().UTC()
 	item := &instancev1.Instance{Id: created.ID, Provider: selected.Name(), ProviderInstanceId: created.ID, State: instancev1.InstanceState_INSTANCE_STATE_RUNNING, Region: created.Region, Size: created.Size, Image: created.Image, Address: created.Address, SshUser: created.SSHUser, SshPort: int32(created.SSHPort), SpendIdempotencyKey: strings.TrimSpace(req.Msg.GetIdempotencyKey()), CreatedAt: timestamppb.New(created.CreatedAt), RunningAt: timestamppb.New(now)}
-	if s.provisioner != nil {
-		item.Tenant = req.Msg.GetRequestedBy()
-	}
+	item.Tenant = owner
 	item.ExpiresAt = timestamppb.New(expiresAt)
 	if reservationID != "" {
 		s.mu.Lock()
@@ -242,28 +291,30 @@ func (s *service) requestInstance(ctx context.Context, req *connect.Request[inst
 	s.items[item.Id] = item
 	s.mu.Unlock()
 	if s.repo != nil {
-		if err := s.repo.Save(ctx, s.toRecord(item)); err != nil {
+		persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if err := s.repo.Save(persist, s.toRecord(item)); err != nil {
 			return nil, connect.NewError(connect.CodeInternal, errors.New("provider instance exists but its Compute Manager record could not be persisted"))
 		}
 	}
-	if enroll && s.enroller != nil && item.Address != "" && selected.Name() != "local-qemu" {
-		if machineID, enrollErr := s.enroller.CreateMachine(ctx, item.Address); enrollErr == nil {
-			item.BridgeMachineId = machineID
-			if _, startErr := s.enroller.StartOnboarding(ctx, item.Address, "root", machineID); startErr != nil && s.repo != nil {
-				s.queueEnrollment(ctx, item.Id, item.Address, startErr.Error())
+	if enroll && item.Address != "" && selected.Name() != "local-qemu" {
+		if s.repo != nil {
+			record := s.toRecord(item)
+			if err := s.enqueueEnrollment(ctx, record, bootstrapError); err != nil {
+				return nil, connect.NewError(connect.CodeInternal, errors.New("instance exists but enrollment was interrupted. Check the original instance before retrying"))
 			}
-		} else if s.repo != nil {
-			s.queueEnrollment(ctx, item.Id, item.Address, enrollErr.Error())
-		}
-	} else if enroll && s.repo != nil {
-		s.queueEnrollment(ctx, item.Id, item.Address, "bridge enrollment unavailable")
-	}
-	if bootstrapError != "" && s.repo != nil && enroll {
-		s.queueEnrollment(ctx, item.Id, item.Address, bootstrapError)
-	}
-	if s.repo != nil && enroll {
-		if err := s.repo.Save(ctx, s.toRecord(item)); err != nil {
-			return nil, connect.NewError(connect.CodeInternal, errors.New("Bridge enrollment evidence could not be persisted"))
+			current, err := s.repo.Get(ctx, item.Id)
+			if err != nil || current.Tenant != owner || current.ProviderInstanceID != item.ProviderInstanceId || current.Provider != item.Provider {
+				return nil, connect.NewError(connect.CodeAborted, errors.New("instance changed during enrollment"))
+			}
+			item = fromRecord(current)
+		} else if s.enroller != nil {
+			if id, err := s.enroller.CreateMachine(ctx, item.Address); err == nil && id != "" {
+				s.mu.Lock()
+				item.BridgeMachineId = id
+				s.mu.Unlock()
+				_, _ = s.enroller.StartOnboarding(ctx, item.Address, "root", id)
+			}
 		}
 	}
 	return connect.NewResponse(&instancev1.RequestInstanceResponse{Instance: item}), nil
@@ -307,7 +358,7 @@ func (s *service) replayAkashRequest(ctx context.Context, record internalintent.
 		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("Akash idempotency key is bound to different owner, bid tuple, rate, or request facts"))
 	}
 	facts, _ := record.Spec["akash_lease"].(map[string]any)
-	if record.Provider != akashprovider.Name || record.RequestedBy != req.GetRequestedBy() || record.Spec["region"] != spec.Region || record.Spec["size"] != spec.Size || record.Spec["image"] != spec.Image || facts == nil {
+	if record.IdempotencyKey != req.GetIdempotencyKey() || record.Provider != akashprovider.Name || record.RequestedBy != spec.Tags["vrooli-tenant"] || record.Spec["region"] != spec.Region || record.Spec["size"] != spec.Size || record.Spec["image"] != spec.Image || facts == nil {
 		return refuseRebind()
 	}
 	for key, value := range map[string]string{
@@ -403,23 +454,14 @@ func (s *service) requireDeploymentLifecycle(ctx context.Context) error {
 	return nil
 }
 
-// Release is available to the exact Deployment Manager service actor and to
-// the verified human owner through the regular authenticated product route.
-func (s *service) requireReleaseAuthority(ctx context.Context, owner string) error {
-	if principal, err := authn.RequireService(ctx); err == nil {
-		if !principal.Verified || principal.Subject != deploymentLifecycleSubject || principal.Audience != deploymentLifecycleAudience || len(principal.Scopes) != 1 || principal.Scopes[0] != deploymentLifecycleScope || s.deploymentLifecycleAuth == nil {
-			return connect.NewError(connect.CodePermissionDenied, errors.New("exact Deployment Manager lifecycle authority is required"))
+func (s *service) instanceOwner(ctx context.Context, human func(context.Context) (string, error)) (string, error) {
+	if _, err := authn.RequireService(ctx); err == nil {
+		if err := s.requireDeploymentLifecycle(ctx); err != nil {
+			return "", err
 		}
-		if _, err := authn.RequireCapability(ctx, deploymentLifecycleScope); err != nil {
-			return connect.NewError(connect.CodePermissionDenied, errors.New("Deployment Manager lifecycle capability is required"))
-		}
-		return nil
+		return ownership.DeploymentManager, nil
 	}
-	human, err := authn.RequireHuman(ctx)
-	if err != nil || !human.Verified || human.Subject != owner {
-		return connect.NewError(connect.CodePermissionDenied, errors.New("verified instance owner or exact Deployment Manager lifecycle authority is required"))
-	}
-	return nil
+	return human(ctx)
 }
 
 type acquisitionFingerprint struct {
@@ -483,9 +525,12 @@ func (s *service) AcquireInstance(ctx context.Context, req *connect.Request[inst
 	if _, err := s.repo.DB.ExecContext(ctx, `INSERT INTO managed_acquisitions(idempotency_key,request_digest,state,created_at,updated_at) VALUES(?,?,'acquiring',?,?)`, key, digest, now, now); err != nil {
 		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("acquisition key is already in use"))
 	}
-	request := connect.NewRequest(&instancev1.RequestInstanceRequest{IdempotencyKey: key, Provider: "hetzner", Region: region, Size: "cx23", Image: "ubuntu-24.04", LifetimeSeconds: lifetime, RequestedBy: "deployment-manager", SshUser: "root"})
-	created, err := s.requestInstance(ctx, request, false)
+	request := connect.NewRequest(&instancev1.RequestInstanceRequest{IdempotencyKey: key, Provider: "hetzner", Region: region, Size: "cx23", Image: "ubuntu-24.04", LifetimeSeconds: lifetime, SshUser: "root"})
+	created, err := s.requestInstance(ctx, request, "deployment-manager", false, nil)
 	if err != nil {
+		if !s.hasManagedIntent(ctx, key) {
+			return nil, err
+		}
 		if receipt, receiptErr := s.provisioner.GetSpendReceipt(ctx, key); receiptErr == nil && (receipt.Decision != "approved" || receipt.RequestState == "refused") {
 			reason := strings.TrimSpace(receipt.AdmissionReason)
 			if reason == "" {
@@ -514,7 +559,18 @@ func (s *service) acquireReceipt(ctx context.Context, key, instanceID string) (*
 	return connect.NewResponse(&instancev1.AcquireInstanceResponse{Instance: instanceResp.Msg.GetInstance(), SpendReceipt: receiptResp.Msg.GetReceipt()}), nil
 }
 
+func (s *service) hasManagedIntent(ctx context.Context, key string) bool {
+	if s.provisioner == nil || s.provisioner.Intents.Store == nil {
+		return false
+	}
+	binding, err := s.provisioner.Intents.Store.GetByIDOrKey(ctx, key)
+	return err == nil && binding.IdempotencyKey == key && binding.RequestedBy == "deployment-manager" && binding.Provider == "hetzner"
+}
+
 func (s *service) recoverAcquisition(ctx context.Context, key, region string) (string, error) {
+	if !s.hasManagedIntent(ctx, key) {
+		return "", errors.New("matching managed intent not found")
+	}
 	// Provider List is a read-only reconciliation of the already-durable
 	// intent tag. It may complete an interrupted create, but never repeats it.
 	if _, err := s.provisioner.Intents.RecoverOpen(ctx); err != nil {
@@ -754,6 +810,14 @@ func (s *service) GetEnrollmentReceipt(ctx context.Context, req *connect.Request
 }
 
 func (s *service) GetSpendReceipt(ctx context.Context, req *connect.Request[instancev1.GetSpendReceiptRequest]) (*connect.Response[instancev1.GetSpendReceiptResponse], error) {
+	owner, err := s.instanceOwner(ctx, ownership.Human)
+	if err != nil {
+		return nil, err
+	}
+	return s.ownedSpendReceipt(ctx, req, owner)
+}
+
+func (s *service) ownedSpendReceipt(ctx context.Context, req *connect.Request[instancev1.GetSpendReceiptRequest], owner string) (*connect.Response[instancev1.GetSpendReceiptResponse], error) {
 	if s.provisioner == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("spend receipt lookup is unavailable"))
 	}
@@ -768,6 +832,9 @@ func (s *service) GetSpendReceipt(ctx context.Context, req *connect.Request[inst
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("could not read persisted spend receipt"))
 	}
+	if receipt.Owner != owner {
+		return nil, connect.NewError(connect.CodeNotFound, provision.ErrSpendReceiptNotFound)
+	}
 	var observedAt, expiresAt, createdAt *timestamppb.Timestamp
 	if !receipt.ObservedAt.IsZero() {
 		observedAt = timestamppb.New(receipt.ObservedAt)
@@ -779,21 +846,17 @@ func (s *service) GetSpendReceipt(ctx context.Context, req *connect.Request[inst
 		createdAt = timestamppb.New(receipt.CreatedAt)
 	}
 	return connect.NewResponse(&instancev1.GetSpendReceiptResponse{Receipt: &instancev1.SpendReceipt{
-		IdempotencyKey: receipt.IdempotencyKey, Provider: receipt.Provider, OfferId: receipt.OfferID, Region: receipt.Region, Size: receipt.Size, Ipv4: receipt.IPv4, Term: receipt.Term, Currency: receipt.Currency, ServerMinorPerMonth: receipt.ServerMinor, Ipv4MinorPerMonth: receipt.IPv4Minor, TotalMinorPerMonth: receipt.MonthlyMinor, TaxBasis: receipt.TaxBasis, SourceUrl: receipt.SourceURL, SourceVersion: receipt.SourceVersion, ObservedAt: observedAt, ExpiresAt: expiresAt, QuoteState: receipt.QuoteState, QuoteReason: receipt.QuoteReason, CapCurrency: receipt.CapCurrency, CapMonthlyMinor: receipt.CapMonthly, CapTaxBasis: receipt.CapTaxBasis, AdmissionDecision: receipt.Decision, AdmissionReason: receipt.AdmissionReason, CreatedAt: createdAt, RequestState: receipt.RequestState, InstanceId: receipt.InstanceID, PriceProvenanceJson: receipt.PriceProvenanceJSON, PriceProvenanceFingerprint: receipt.PriceProvenanceFingerprint,
+		IdempotencyKey: receipt.IdempotencyKey, Provider: receipt.Provider, OfferId: receipt.OfferID, Region: receipt.Region, Size: receipt.Size, Ipv4: receipt.IPv4, Term: receipt.Term, Currency: receipt.Currency, ServerMinorPerMonth: receipt.ServerMinor, Ipv4MinorPerMonth: receipt.IPv4Minor, TotalMinorPerMonth: receipt.MonthlyMinor, TaxBasis: receipt.TaxBasis, SourceUrl: receipt.SourceURL, SourceVersion: receipt.SourceVersion, ObservedAt: observedAt, ExpiresAt: expiresAt, QuoteState: receipt.QuoteState, QuoteReason: receipt.QuoteReason, CapCurrency: receipt.CapCurrency, CapMonthlyMinor: receipt.CapMonthly, CapTaxBasis: receipt.CapTaxBasis, AdmissionDecision: receipt.Decision, AdmissionReason: receipt.AdmissionReason, CreatedAt: createdAt, RequestState: receipt.RequestState, InstanceId: receipt.InstanceID, PriceProvenanceJson: receipt.PriceProvenanceJSON, PriceProvenanceFingerprint: receipt.PriceProvenanceFingerprint, PayerReference: receipt.PayerReference,
 	}}), nil
 }
 
-func (s *service) queueEnrollment(ctx context.Context, instanceID, host, reason string) {
-	if s.repo == nil {
-		return
-	}
-	now := s.now().UTC().Format(time.RFC3339Nano)
-	_, _ = s.repo.DB.ExecContext(ctx, `INSERT INTO enrollment_queue (id,instance_id,host,user_name,machine_id,state,last_error,attempts,created_at,updated_at) VALUES (lower(hex(randomblob(16))),?,?,?,?,?,?,?,?,?)`, instanceID, host, "root", "", "pending", reason, 0, now, now)
-}
-
 func (s *service) ListInstances(ctx context.Context, _ *connect.Request[instancev1.ListInstancesRequest]) (*connect.Response[instancev1.ListInstancesResponse], error) {
+	owner, err := ownership.Human(ctx)
+	if err != nil {
+		return nil, err
+	}
 	if s.repo != nil {
-		records, err := s.repo.List(ctx)
+		records, err := s.repo.ListOwned(ctx, owner)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
@@ -807,41 +870,68 @@ func (s *service) ListInstances(ctx context.Context, _ *connect.Request[instance
 	defer s.mu.Unlock()
 	items := make([]*instancev1.Instance, 0, len(s.items))
 	for _, item := range s.items {
+		if item.GetTenant() != owner {
+			continue
+		}
 		items = append(items, item)
 	}
 	return connect.NewResponse(&instancev1.ListInstancesResponse{Instances: items}), nil
 }
 
 func (s *service) GetInstance(ctx context.Context, req *connect.Request[instancev1.GetInstanceRequest]) (*connect.Response[instancev1.GetInstanceResponse], error) {
-	if s.repo != nil {
-		record, err := s.repo.Get(ctx, req.Msg.GetId())
-		if err != nil {
-			return nil, connect.NewError(connect.CodeNotFound, err)
+	owner, err := s.instanceOwner(ctx, ownership.Human)
+	if err != nil {
+		return nil, err
+	}
+	item, record, err := s.ownedInstance(ctx, req.Msg.GetId(), owner)
+	if err != nil {
+		return nil, err
+	}
+	out := connect.NewResponse(&instancev1.GetInstanceResponse{Instance: item})
+	out.Header().Set("Cache-Control", "private, no-store")
+	if record == nil || owner == ownership.DeploymentManager {
+		return out, nil
+	}
+	receipt, err := s.repo.TargetRelease(ctx, *record)
+	if err == nil {
+		out.Msg.ReleaseReceipt = releaseProto(receipt)
+		if receipt.State != "refused" {
+			return out, nil
 		}
-		return connect.NewResponse(&instancev1.GetInstanceResponse{Instance: fromRecord(record)}), nil
+	} else if !errors.Is(err, internalinstance.ErrReleaseNotFound) {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("release status unavailable"))
+	}
+	if writer, err := ownership.HumanWriter(ctx); err == nil && writer == owner {
+		out.Msg.ReleaseReview = releaseReview(*record)
+	}
+	return out, nil
+}
+
+func (s *service) ownedInstance(ctx context.Context, id, owner string) (*instancev1.Instance, *internalinstance.Record, error) {
+	if s.repo != nil {
+		record, err := s.repo.Get(ctx, id)
+		if err != nil || record.Tenant != owner {
+			return nil, nil, connect.NewError(connect.CodeNotFound, errors.New("instance not found"))
+		}
+		return fromRecord(record), &record, nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	item, ok := s.items[req.Msg.GetId()]
-	if !ok {
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("instance %q not found", req.Msg.GetId()))
+	item, ok := s.items[id]
+	if !ok || item.GetTenant() != owner {
+		return nil, nil, connect.NewError(connect.CodeNotFound, errors.New("instance not found"))
 	}
-	return connect.NewResponse(&instancev1.GetInstanceResponse{Instance: item}), nil
+	return item, nil, nil
 }
 
 func (s *service) ExtendInstance(ctx context.Context, req *connect.Request[instancev1.ExtendInstanceRequest]) (*connect.Response[instancev1.ExtendInstanceResponse], error) {
-	s.mu.Lock()
-	item, ok := s.items[req.Msg.GetId()]
-	s.mu.Unlock()
-	if !ok && s.repo != nil {
-		record, err := s.repo.Get(ctx, req.Msg.GetId())
-		if err == nil {
-			item = fromRecord(record)
-			ok = true
-		}
+	owner, err := ownership.HumanWriter(ctx)
+	if err != nil {
+		return nil, err
 	}
-	if !ok {
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("instance %q not found", req.Msg.GetId()))
+	item, _, err := s.ownedInstance(ctx, req.Msg.GetId(), owner)
+	if err != nil {
+		return nil, err
 	}
 	if req.Msg.GetUntil() == nil || !req.Msg.GetUntil().IsValid() {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("until is required"))
@@ -857,6 +947,24 @@ func (s *service) ExtendInstance(ctx context.Context, req *connect.Request[insta
 	return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("legacy expiry extension is unsupported: use RequestRenewal for a durable quote-bound receipt; provider renewal remains refused until incremental spend is authorized"))
 }
 
+// Bind an explicit review to the exact deployment, lease and Bridge link.
+// The owner must still have write authority when the request arrives.
+func releaseReview(r internalinstance.Record) string {
+	if r.Provider == "" || r.ProviderInstanceID == "" {
+		return ""
+	}
+	switch fromRecord(r).State {
+	case instancev1.InstanceState_INSTANCE_STATE_RUNNING, instancev1.InstanceState_INSTANCE_STATE_ORPHANED, instancev1.InstanceState_INSTANCE_STATE_UNKNOWN:
+	case instancev1.InstanceState_INSTANCE_STATE_REQUESTED:
+		if r.Provider != adoptedvps.Name {
+			return ""
+		}
+	default:
+		return ""
+	}
+	return requestDigest([]string{r.Tenant, r.ID, r.Provider, r.ProviderInstanceID, r.BridgeMachineID, r.ReservationID, r.State, r.CreatedAt.UTC().Format(time.RFC3339Nano), r.ExpiresAt.UTC().Format(time.RFC3339Nano)})
+}
+
 func (s *service) DestroyInstance(ctx context.Context, req *connect.Request[instancev1.DestroyInstanceRequest]) (*connect.Response[instancev1.DestroyInstanceResponse], error) {
 	if req == nil || req.Msg == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("release request is required"))
@@ -865,144 +973,124 @@ func (s *service) DestroyInstance(ctx context.Context, req *connect.Request[inst
 	if len(key) < 16 || len(key) > 128 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("release idempotency_key must contain 16-128 characters"))
 	}
-	s.mu.Lock()
-	item, ok := s.items[req.Msg.GetId()]
-	s.mu.Unlock()
-	if !ok && s.repo != nil {
-		record, err := s.repo.Get(ctx, req.Msg.GetId())
-		if err == nil {
-			item = fromRecord(record)
-			ok = true
-		}
-	}
-	if !ok {
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("instance %q not found", req.Msg.GetId()))
-	}
-	if err := s.requireReleaseAuthority(ctx, item.GetTenant()); err != nil {
+	actor, err := s.instanceOwner(ctx, ownership.HumanWriter)
+	if err != nil {
 		return nil, err
 	}
 	if s.repo == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("durable release receipt storage is required"))
 	}
+	record, err := s.repo.Get(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeNotFound, err)
+	}
+	item := fromRecord(record)
+	if actor != item.GetTenant() {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("release requires the instance owner"))
+	}
+	if review := req.Msg.GetReleaseReview(); review != "" && review != releaseReview(record) {
+		// A completed operation can change the instance itself. An exact retry
+		// may read that receipt but must never claim a new target.
+		existing, err := s.repo.GetRelease(ctx, key)
+		if err != nil || existing.Owner != actor || existing.InstanceID != record.ID || existing.Provider != record.Provider || existing.ProviderInstanceID != record.ProviderInstanceID || existing.Action != "release" {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("release target changed, review the current instance"))
+		}
+		return connect.NewResponse(&instancev1.DestroyInstanceResponse{Instance: item, Receipt: releaseProto(existing)}), nil
+	}
 	want := internalinstance.Release{Key: key, Owner: item.GetTenant(), InstanceID: item.GetId(), Provider: item.GetProvider(), ProviderInstanceID: item.GetProviderInstanceId(), Action: "release", State: "pending", CreatedAt: s.now().UTC()}
-	release, first, err := s.repo.BeginRelease(ctx, want)
+	var release internalinstance.Release
+	var first bool
+	if req.Msg.GetReleaseReview() != "" {
+		release, first, err = s.repo.BeginReviewedRelease(ctx, want, record)
+	} else {
+		release, first, err = s.repo.BeginRelease(ctx, want, record.ReservationID)
+	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeAlreadyExists, err)
 	}
-	if release.State == "ambiguous" && item.Provider == adoptedvps.Name && item.BridgeMachineId != "" {
-		if reader, ok := s.enroller.(interface {
-			MachineLifecycle(context.Context, string) (string, error)
-		}); ok {
-			if life, readErr := reader.MachineLifecycle(ctx, item.BridgeMachineId); readErr == nil && life == "MACHINE_LIFECYCLE_ARCHIVED" {
-				release, _ = s.repo.SetReleaseState(ctx, key, "released", "exact Bridge machine readback is archived", s.now().UTC())
-				s.markReleased(ctx, item)
-			}
-		}
-	}
-	if release.State == "released" || release.State == "refused" || release.State == "failed" || release.State == "ambiguous" {
-		item, _ = s.findInstance(ctx, release.InstanceID)
-		return connect.NewResponse(&instancev1.DestroyInstanceResponse{Instance: item, Receipt: releaseProto(release)}), nil
-	}
-	if !first {
-		// A pending receipt proves an earlier request may have crossed the
-		// effect boundary. Read the exact target once; never replay an effect.
-		state, reason := "ambiguous", "release was pending after a prior attempt; no effect was replayed"
-		if item.Provider == adoptedvps.Name {
-			if item.BridgeMachineId == "" {
-				state, reason = "released", "adopted record had no Bridge attachment"
-			} else if reader, ok := s.enroller.(interface {
-				MachineLifecycle(context.Context, string) (string, error)
-			}); ok {
-				life, readErr := reader.MachineLifecycle(ctx, item.BridgeMachineId)
-				if readErr == nil && life == "MACHINE_LIFECYCLE_ARCHIVED" {
-					state, reason = "released", "exact Bridge machine readback is archived"
-				}
-			}
-		} else if item.Provider != "operator-owned" {
-			if selected, e := s.providerFor(item.Provider); e == nil {
-				if got, readErr := selected.Describe(ctx, item.ProviderInstanceId); readErr == nil && got.ID == item.ProviderInstanceId {
-					reason = "exact provider identity remains visible; outcome is ambiguous"
-				}
-			}
-		}
-		release, _ = s.repo.SetReleaseState(ctx, key, state, reason, s.now().UTC())
-		if state == "released" {
-			s.markReleased(ctx, item)
-		}
-		return connect.NewResponse(&instancev1.DestroyInstanceResponse{Instance: item, Receipt: releaseProto(release)}), nil
-	}
-	if item.Provider == adoptedvps.Name {
-		// An adopted VPS is never a Compute Manager-owned resource. Release only
-		// the durable Bridge attachment, preserving Bridge history and leaving
-		// the external host and its SSH configuration untouched.
-		if item.BridgeMachineId != "" {
-			archiver, ok := s.enroller.(bridgeMachineArchiver)
-			if !ok {
-				return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("Bridge machine release is unavailable; adopted host remains unchanged"))
-			}
-			if err := archiver.ArchiveMachine(ctx, item.BridgeMachineId); err != nil {
-				release, _ = s.repo.SetReleaseState(ctx, key, "ambiguous", "Bridge archive may have succeeded; no duplicate archive will be attempted", s.now().UTC())
-				return connect.NewResponse(&instancev1.DestroyInstanceResponse{Instance: item, Receipt: releaseProto(release)}), nil
-			}
-		}
-	} else if item.Provider != "operator-owned" {
-		selected, err := s.providerFor(item.Provider)
+	if first || release.State == "pending" || (release.State == "ambiguous" && record.Provider == adoptedvps.Name) {
+		release, err = s.releaseTarget(ctx, record, release, first)
 		if err != nil {
-			return nil, connect.NewError(connect.CodeUnavailable, err)
-		}
-		if err := selected.Destroy(ctx, item.ProviderInstanceId); err != nil {
-			release, _ = s.repo.SetReleaseState(ctx, key, "ambiguous", "provider destroy reply was unsuccessful or lost; no retry will repeat it", s.now().UTC())
-			return connect.NewResponse(&instancev1.DestroyInstanceResponse{Instance: item, Receipt: releaseProto(release)}), nil
+			return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("release result unavailable, check the original receipt: %w", err))
 		}
 		s.mu.Lock()
-		reservationID := s.reservationIDs[item.Id]
+		delete(s.items, record.ID)
 		s.mu.Unlock()
-		if reservationID == "" && s.repo != nil {
-			if record, err := s.repo.Get(ctx, item.Id); err == nil {
-				reservationID = record.ReservationID
-				s.mu.Lock()
-				s.reservationIDs[item.Id] = reservationID
-				s.mu.Unlock()
-			}
+		record, err = s.repo.Get(ctx, record.ID)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
 		}
-		if s.provisioner != nil && reservationID != "" {
-			amount := s.now().UTC().Sub(item.CreatedAt.AsTime()).Minutes()
-			if amount < 1 {
-				amount = 1
-			}
-			if err := s.provisioner.FinalizeReservation(ctx, reservationID, amount); err != nil {
-				release, _ = s.repo.SetReleaseState(ctx, key, "failed", "target release succeeded but reservation settlement failed", s.now().UTC())
-				return connect.NewResponse(&instancev1.DestroyInstanceResponse{Instance: item, Receipt: releaseProto(release)}), nil
-			}
-		}
+		item = fromRecord(record)
 	}
-	s.mu.Lock()
-	item.State = instancev1.InstanceState_INSTANCE_STATE_DESTROYED
-	item.DestroyedAt = timestamppb.New(s.now().UTC())
-	if item.Provider == adoptedvps.Name {
-		item.AdoptionState = "released"
-		item.CredentialStepRef = ""
-		item.AdoptionEvidenceVerified = false
-	}
-	s.mu.Unlock()
-	if err := s.repo.Save(ctx, s.toRecord(item)); err != nil {
-		release, _ = s.repo.SetReleaseState(ctx, key, "ambiguous", "effect completed but instance readback persistence failed", s.now().UTC())
-		return connect.NewResponse(&instancev1.DestroyInstanceResponse{Instance: item, Receipt: releaseProto(release)}), nil
-	}
-	release, _ = s.repo.SetReleaseState(ctx, key, "released", "release effect completed and instance record persisted", s.now().UTC())
 	return connect.NewResponse(&instancev1.DestroyInstanceResponse{Instance: item, Receipt: releaseProto(release)}), nil
 }
 
-func (s *service) markReleased(ctx context.Context, item *instancev1.Instance) {
-	item.State = instancev1.InstanceState_INSTANCE_STATE_DESTROYED
-	item.DestroyedAt = timestamppb.New(s.now().UTC())
-	if item.Provider == adoptedvps.Name {
-		item.AdoptionState = "released"
-		item.CredentialStepRef = ""
-		item.AdoptionEvidenceVerified = false
+func (s *service) releaseTarget(ctx context.Context, record internalinstance.Record, claim internalinstance.Release, first bool) (internalinstance.Release, error) {
+	// Persist after a disconnected client without extending the provider request.
+	finish := func(state, reason string) (internalinstance.Release, error) {
+		persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if state == "released" {
+			return s.repo.FinishLocalRelease(persist, record, claim, s.now().UTC())
+		}
+		return s.repo.SetReleaseState(persist, claim.Key, state, reason, s.now().UTC())
 	}
-	_ = s.repo.Save(ctx, s.toRecord(item))
+	switch record.Provider {
+	case adoptedvps.Name:
+		// The external VPS stays with its owner. Retrying may inspect the exact
+		// attachment, but must never repeat an uncertain archive operation.
+		if record.BridgeMachineID == "" {
+			return finish("released", "")
+		}
+		if !first {
+			if reader, ok := s.enroller.(interface {
+				MachineLifecycle(context.Context, string) (string, error)
+			}); ok {
+				if life, err := reader.MachineLifecycle(ctx, record.BridgeMachineID); err == nil && life == "archived" {
+					return finish("released", "")
+				}
+			}
+			return finish("ambiguous", "Bridge archive unconfirmed, no archive replayed")
+		}
+		archiver, ok := s.enroller.(bridgeMachineArchiver)
+		if !ok {
+			return finish("refused", "Bridge archive unavailable, attachment unchanged")
+		}
+		if err := archiver.ArchiveMachine(ctx, record.BridgeMachineID); err != nil {
+			return finish("ambiguous", "Bridge archive may have succeeded, check attachment status")
+		}
+		return finish("released", "")
+	case "operator-owned":
+		return finish("released", "")
+	}
+	if !first {
+		return s.repo.UnconfirmedRelease(ctx, claim, record, s.now().UTC())
+	}
+	selected, err := s.providerFor(record.Provider)
+	if err != nil || selected.Name() != record.Provider {
+		return finish("refused", "no matching provider available")
+	}
+	if verifier, ok := selected.(provider.AbsenceVerifier); ok {
+		var finalize func(context.Context, string, float64) error
+		if s.provisioner != nil {
+			finalize = s.provisioner.FinalizeReservation
+		}
+		return s.repo.ReleaseRental(ctx, claim, verifier, record.ReservationID, record.CreatedAt, s.now, finalize)
+	}
+	if err := selected.Destroy(ctx, record.ProviderInstanceID); err != nil {
+		return s.repo.UnconfirmedRelease(ctx, claim, record, s.now().UTC())
+	}
+	if record.Provider != "local-qemu" {
+		return s.repo.UnconfirmedRelease(ctx, claim, record, s.now().UTC())
+	}
+	if record.ReservationID != "" {
+		if s.provisioner == nil || record.CreatedAt.IsZero() || s.provisioner.FinalizeReservation(ctx, record.ReservationID, max(1, s.now().UTC().Sub(record.CreatedAt).Minutes())) != nil {
+			return finish("failed", "local guest removed but reservation settlement unresolved")
+		}
+	}
+	return finish("released", "")
 }
+
 func releaseProto(r internalinstance.Release) *instancev1.ReleaseReceipt {
 	states := map[string]instancev1.ReleaseState{"pending": instancev1.ReleaseState_RELEASE_STATE_PENDING, "released": instancev1.ReleaseState_RELEASE_STATE_RELEASED, "refused": instancev1.ReleaseState_RELEASE_STATE_REFUSED, "failed": instancev1.ReleaseState_RELEASE_STATE_FAILED, "ambiguous": instancev1.ReleaseState_RELEASE_STATE_AMBIGUOUS}
 	return &instancev1.ReleaseReceipt{IdempotencyKey: r.Key, Owner: r.Owner, InstanceId: r.InstanceID, Provider: r.Provider, ProviderInstanceId: r.ProviderInstanceID, Action: r.Action, State: states[r.State], Reason: r.Reason, CreatedAt: timestamppb.New(r.CreatedAt), UpdatedAt: timestamppb.New(r.UpdatedAt)}
@@ -1015,18 +1103,33 @@ func (s *service) GetDestroyReceipt(ctx context.Context, req *connect.Request[in
 	if key == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("idempotency_key is required"))
 	}
-	r, err := s.repo.GetRelease(ctx, key)
+	actor, err := s.instanceOwner(ctx, ownership.Human)
 	if err != nil {
+		return nil, err
+	}
+	if s.repo == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("release storage unavailable"))
+	}
+	r, err := s.repo.GetRelease(ctx, key)
+	if errors.Is(err, internalinstance.ErrReleaseNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
-	if err := s.requireReleaseAuthority(ctx, r.Owner); err != nil {
-		return nil, err
-	}
-	item, err := s.findInstance(ctx, r.InstanceID)
 	if err != nil {
-		return nil, err
+		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&instancev1.GetDestroyReceiptResponse{Receipt: releaseProto(r), Instance: item}), nil
+	if actor != r.Owner {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("release requires the instance owner"))
+	}
+	// A receipt proves a prior effect. Only a missing key permits an initial
+	// dispatch, so a missing or rebound instance must never return NotFound.
+	record, err := s.repo.Get(ctx, r.InstanceID)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("release target unavailable"))
+	}
+	if record.Provider != r.Provider || record.ProviderInstanceID != r.ProviderInstanceID || record.Tenant != r.Owner {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("release target identity changed"))
+	}
+	return connect.NewResponse(&instancev1.GetDestroyReceiptResponse{Receipt: releaseProto(r), Instance: fromRecord(record)}), nil
 }
 
 func (s *service) SnapshotInstance(ctx context.Context, req *connect.Request[instancev1.SnapshotInstanceRequest]) (*connect.Response[instancev1.SnapshotInstanceResponse], error) {
@@ -1071,17 +1174,13 @@ func (s *service) findInstance(ctx context.Context, id string) (*instancev1.Inst
 	if strings.TrimSpace(id) == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("instance id is required"))
 	}
-	s.mu.Lock()
-	item, ok := s.items[id]
-	s.mu.Unlock()
-	if !ok && s.repo != nil {
-		record, err := s.repo.Get(ctx, id)
-		if err == nil {
-			item, ok = fromRecord(record), true
-		}
+	owner, err := ownership.HumanWriter(ctx)
+	if err != nil {
+		return nil, err
 	}
-	if !ok {
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("instance %q not found", id))
+	item, _, err := s.ownedInstance(ctx, id, owner)
+	if err != nil {
+		return nil, err
 	}
 	if item.State == instancev1.InstanceState_INSTANCE_STATE_DESTROYED {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("destroyed instances cannot be changed"))
@@ -1098,11 +1197,10 @@ func (s *service) AdoptInstance(ctx context.Context, req *connect.Request[instan
 	host := strings.TrimSpace(req.Msg.GetHost())
 	user := strings.TrimSpace(req.Msg.GetUser())
 	key := strings.TrimSpace(req.Msg.GetIdempotencyKey())
-	principal, authErr := authn.RequireHuman(ctx)
-	if authErr != nil || strings.TrimSpace(principal.Subject) == "" {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("verified human identity is required to adopt a VPS"))
+	requestedBy, authErr := ownership.HumanWriter(ctx)
+	if authErr != nil {
+		return nil, authErr
 	}
-	requestedBy := strings.TrimSpace(principal.Subject)
 	if host == "" || user == "" || key == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("host, user, and idempotency_key are required"))
 	}
@@ -1169,7 +1267,7 @@ func (s *service) AdoptInstance(ctx context.Context, req *connect.Request[instan
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
 	}
-	receipt, err := s.GetSpendReceipt(ctx, connect.NewRequest(&instancev1.GetSpendReceiptRequest{IdempotencyKey: key}))
+	receipt, err := s.ownedSpendReceipt(ctx, connect.NewRequest(&instancev1.GetSpendReceiptRequest{IdempotencyKey: key}), requestedBy)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("adopted target was recorded but its spend receipt could not be read"))
 	}
@@ -1190,7 +1288,7 @@ func (s *service) replayAdoption(ctx context.Context, intentRecord internalinten
 	if s.repo == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("durable adopted target readback is unavailable"))
 	}
-	receiptResponse, err := s.GetSpendReceipt(ctx, connect.NewRequest(&instancev1.GetSpendReceiptRequest{IdempotencyKey: intentRecord.IdempotencyKey}))
+	receiptResponse, err := s.ownedSpendReceipt(ctx, connect.NewRequest(&instancev1.GetSpendReceiptRequest{IdempotencyKey: intentRecord.IdempotencyKey}), owner)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("persisted adoption spend receipt is unavailable"))
 	}
@@ -1376,7 +1474,7 @@ func (s *service) saveAdoption(ctx context.Context, item *instancev1.Instance) e
 }
 
 func toRecord(item *instancev1.Instance) internalinstance.Record {
-	return internalinstance.Record{ID: item.Id, Provider: item.Provider, ProviderInstanceID: item.ProviderInstanceId, State: item.State.String(), Region: item.Region, Size: item.Size, Image: item.Image, Address: item.Address, SSHUser: item.SshUser, SSHPort: int(item.SshPort), BridgeMachineID: item.BridgeMachineId, Tenant: item.Tenant, DisplayName: item.DisplayName, AdoptionState: item.AdoptionState, CredentialStepRef: item.CredentialStepRef, AdoptionEvidenceVerified: item.AdoptionEvidenceVerified, SpendIdempotencyKey: item.SpendIdempotencyKey, AdoptionAttemptKey: item.AdoptionAttemptKey, BridgeOnboardingOpID: item.BridgeOnboardingOpId, AdoptionEvidenceStatus: item.AdoptionEvidenceStatus, AdoptionEvidenceObservedAt: timestampTime(item.AdoptionEvidenceObservedAt), ExpiresAt: item.ExpiresAt.AsTime(), CreatedAt: item.CreatedAt.AsTime(), RunningAt: item.RunningAt.AsTime(), DestroyedAt: item.DestroyedAt.AsTime()}
+	return internalinstance.Record{ID: item.Id, Provider: item.Provider, ProviderInstanceID: item.ProviderInstanceId, State: item.State.String(), Region: item.Region, Size: item.Size, Image: item.Image, Address: item.Address, SSHUser: item.SshUser, SSHPort: int(item.SshPort), BridgeMachineID: item.BridgeMachineId, Tenant: item.Tenant, DisplayName: item.DisplayName, AdoptionState: item.AdoptionState, CredentialStepRef: item.CredentialStepRef, AdoptionEvidenceVerified: item.AdoptionEvidenceVerified, SpendIdempotencyKey: item.SpendIdempotencyKey, AdoptionAttemptKey: item.AdoptionAttemptKey, BridgeOnboardingOpID: item.BridgeOnboardingOpId, AdoptionEvidenceStatus: item.AdoptionEvidenceStatus, AdoptionEvidenceObservedAt: timestampTime(item.AdoptionEvidenceObservedAt), ExpiresAt: item.ExpiresAt.AsTime(), CreatedAt: item.CreatedAt.AsTime(), RunningAt: timestampTime(item.RunningAt), DestroyedAt: timestampTime(item.DestroyedAt)}
 }
 
 func (s *service) toRecord(item *instancev1.Instance) internalinstance.Record {
@@ -1388,11 +1486,18 @@ func (s *service) toRecord(item *instancev1.Instance) internalinstance.Record {
 }
 
 func fromRecord(item internalinstance.Record) *instancev1.Instance {
-	result := &instancev1.Instance{Id: item.ID, Provider: item.Provider, ProviderInstanceId: item.ProviderInstanceID, Region: item.Region, Size: item.Size, Image: item.Image, Address: item.Address, SshUser: item.SSHUser, SshPort: int32(item.SSHPort), BridgeMachineId: item.BridgeMachineID, Tenant: item.Tenant, DisplayName: item.DisplayName, AdoptionState: item.AdoptionState, CredentialStepRef: item.CredentialStepRef, AdoptionEvidenceVerified: item.AdoptionEvidenceVerified, SpendIdempotencyKey: item.SpendIdempotencyKey, AdoptionAttemptKey: item.AdoptionAttemptKey, BridgeOnboardingOpId: item.BridgeOnboardingOpID, AdoptionEvidenceStatus: item.AdoptionEvidenceStatus, CreatedAt: timestamppb.New(item.CreatedAt), RunningAt: timestamppb.New(item.RunningAt), DestroyedAt: timestamppb.New(item.DestroyedAt), ExpiresAt: timestamppb.New(item.ExpiresAt)}
+	result := &instancev1.Instance{Id: item.ID, Provider: item.Provider, ProviderInstanceId: item.ProviderInstanceID, Region: item.Region, Size: item.Size, Image: item.Image, Address: item.Address, SshUser: item.SSHUser, SshPort: int32(item.SSHPort), BridgeMachineId: item.BridgeMachineID, Tenant: item.Tenant, DisplayName: item.DisplayName, AdoptionState: item.AdoptionState, CredentialStepRef: item.CredentialStepRef, AdoptionEvidenceVerified: item.AdoptionEvidenceVerified, SpendIdempotencyKey: item.SpendIdempotencyKey, AdoptionAttemptKey: item.AdoptionAttemptKey, BridgeOnboardingOpId: item.BridgeOnboardingOpID, AdoptionEvidenceStatus: item.AdoptionEvidenceStatus, CreatedAt: timestamppb.New(item.CreatedAt), ExpiresAt: timestamppb.New(item.ExpiresAt)}
+	if !item.RunningAt.IsZero() && item.RunningAt.Unix() != 0 {
+		result.RunningAt = timestamppb.New(item.RunningAt)
+	}
+	if !item.DestroyedAt.IsZero() && item.DestroyedAt.Unix() != 0 {
+		result.DestroyedAt = timestamppb.New(item.DestroyedAt)
+	}
 	if !item.AdoptionEvidenceObservedAt.IsZero() {
 		result.AdoptionEvidenceObservedAt = timestamppb.New(item.AdoptionEvidenceObservedAt)
 	}
-	result.State = instancev1.InstanceState(instancev1.InstanceState_value[item.State])
+	name := "INSTANCE_STATE_" + strings.ToUpper(strings.TrimPrefix(item.State, "INSTANCE_STATE_"))
+	result.State = instancev1.InstanceState(instancev1.InstanceState_value[name])
 	return result
 }
 

@@ -24,3 +24,13 @@ func TestLoadRejectsInvalidDuration(t *testing.T) {
 		t.Fatal("expected invalid duration error")
 	}
 }
+
+func TestCleanupReminderRequiresExplicitOwner(t *testing.T) {
+	for _, owner := range []string{"", "alice"} {
+		t.Setenv("COMPUTE_MANAGER_CLEANUP_REMINDER_OWNER", owner)
+		cfg, err := Load()
+		if err != nil || cfg.CleanupReminderOwner != owner {
+			t.Fatalf("owner = %q, error = %v", cfg.CleanupReminderOwner, err)
+		}
+	}
+}

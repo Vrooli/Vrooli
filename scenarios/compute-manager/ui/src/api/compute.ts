@@ -1,4 +1,5 @@
 import { createClient } from "@connectrpc/connect";
+import { MeterService } from "@vrooli/proto-types/compute-manager/v1/meter/meter_pb";
 import { InstanceService } from "@vrooli/proto-types/compute-manager/v1/instance/instance_pb";
 import { ReconcileService } from "@vrooli/proto-types/compute-manager/v1/reconcile/reconcile_pb";
 
@@ -19,6 +20,12 @@ const dataTableCatalogKeys = [
 ];
 void dataTableCatalogKeys;
 
+const meter = createClient(MeterService, transport);
+
+export function fetchUsage(instanceId: string) {
+  return meter.usage({ instanceId });
+}
+
 const instances = createClient(InstanceService, transport);
 const reconcile = createClient(ReconcileService, transport);
 
@@ -30,17 +37,28 @@ export function fetchOpenFindings() {
   return reconcile.listFindings({ status: "open" });
 }
 
+export function releaseInstance(id: string, idempotencyKey: string, releaseReview: string) {
+  return instances.destroyInstance({ id, idempotencyKey, releaseReview }, { timeoutMs: 30000 });
+}
+
 export function fetchInstance(id: string) {
   return instances.getInstance({ id });
 }
 
-export function requestInstance(input: {
+export type CapacitySelection = {
+  image: string;
   idempotencyKey: string;
   provider: string;
   region: string;
   size: string;
   lifetimeSeconds: bigint;
-}) {
+};
+
+export function previewInstance(selection: CapacitySelection) {
+  return instances.previewInstance({ selection });
+}
+
+export function requestInstance(input: CapacitySelection & { reviewDigest: string }) {
   return instances.requestInstance(input);
 }
 

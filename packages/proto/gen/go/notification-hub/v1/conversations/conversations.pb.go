@@ -4556,9 +4556,12 @@ type ListAsksRequest struct {
 	Urgencies []string `protobuf:"bytes,7,rep,name=urgencies,proto3" json:"urgencies,omitempty"`
 	// Only asks from these senders (the Ask.sender text, matched exactly); empty
 	// is every sender.
-	Senders       []string `protobuf:"bytes,8,rep,name=senders,proto3" json:"senders,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Senders []string `protobuf:"bytes,8,rep,name=senders,proto3" json:"senders,omitempty"`
+	// Human-only filter for Agent Manager sandbox review decisions. Matches the
+	// exact canonical run UUID in the issuing event correlation, across revisions.
+	AgentManagerRunId string `protobuf:"bytes,9,opt,name=agent_manager_run_id,json=agentManagerRunId,proto3" json:"agent_manager_run_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ListAsksRequest) Reset() {
@@ -4645,6 +4648,13 @@ func (x *ListAsksRequest) GetSenders() []string {
 		return x.Senders
 	}
 	return nil
+}
+
+func (x *ListAsksRequest) GetAgentManagerRunId() string {
+	if x != nil {
+		return x.AgentManagerRunId
+	}
+	return ""
 }
 
 type ListAsksResponse struct {
@@ -5842,7 +5852,7 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\vsubject_key\x18\x02 \x01(\tR\n" +
 	"subjectKey\"Q\n" +
 	"\x0eGetAskResponse\x12?\n" +
-	"\x03ask\x18\x01 \x01(\v2-.vrooli.notification_hub.v1.conversations.AskR\x03ask\"\x8c\x03\n" +
+	"\x03ask\x18\x01 \x01(\v2-.vrooli.notification_hub.v1.conversations.AskR\x03ask\"\xbd\x03\n" +
 	"\x0fListAsksRequest\x12\x1b\n" +
 	"\topen_only\x18\x01 \x01(\bR\bopenOnly\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x16\n" +
@@ -5851,7 +5861,8 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\fstate_filter\x18\x05 \x01(\tR\vstateFilter\x12U\n" +
 	"\x05order\x18\x06 \x01(\x0e2?.vrooli.notification_hub.v1.conversations.ListAsksRequest.OrderR\x05order\x12\x1c\n" +
 	"\turgencies\x18\a \x03(\tR\turgencies\x12\x18\n" +
-	"\asenders\x18\b \x03(\tR\asenders\"f\n" +
+	"\asenders\x18\b \x03(\tR\asenders\x12/\n" +
+	"\x14agent_manager_run_id\x18\t \x01(\tR\x11agentManagerRunId\"f\n" +
 	"\x05Order\x12\x15\n" +
 	"\x11ORDER_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fORDER_NEWEST\x10\x01\x12\x13\n" +

@@ -78,7 +78,7 @@ func TestSubmitAdoptionCredentialPersistsOnlyExactBridgeReadback(t *testing.T) {
 	bridge := &firstTouchBridgeFake{}
 	verifier := authn.NewScenarioAuthenticatorProvider(authn.JWTConfig{Audience: firstTouchAudience, ExclusiveAudience: true, Kind: identity.ActorService})
 	s := &service{provider: selected, providers: provider.NewRegistry(selected), now: func() time.Time { return now }, items: map[string]*instancev1.Instance{}, reservationIDs: map[string]string{}, repo: &instance.Repository{DB: db}, provisioner: provisioner, enroller: bridge, firstTouchAuth: verifier}
-	humanCtx := identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorHuman, Subject: "operator-1", Verified: true})
+	humanCtx := identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorHuman, Source: identity.SourcePersonalLocal, Subject: "operator-1", Verified: true})
 	adopted, err := s.AdoptInstance(humanCtx, connect.NewRequest(&instancev1.AdoptInstanceRequest{IdempotencyKey: "adopt-first-touch-1", Host: "198.51.100.7", User: "root", MonthlyCostMinor: 599, Currency: "USD", TaxBasis: "pre-tax"}))
 	if err != nil {
 		t.Fatal(err)
@@ -122,6 +122,7 @@ func TestSubmitAdoptionCredentialPersistsOnlyExactBridgeReadback(t *testing.T) {
 	if replayed.Msg.GetInstance().GetId() != got.GetId() || replayed.Msg.GetInstance().GetTenant() != "operator-1" || replayed.Msg.GetInstance().GetAdoptionState() != "ready" || replayed.Msg.GetInstance().GetBridgeMachineId() != "bridge-machine-1" || replayed.Msg.GetInstance().GetBridgeOnboardingOpId() != "bridge-op-1" || replayed.Msg.GetInstance().GetAdoptionEvidenceStatus() != "bridge_onboarding_succeeded" || !replayed.Msg.GetInstance().GetAdoptionEvidenceVerified() || replayed.Msg.GetSpendReceipt().GetInstanceId() != got.GetId() {
 		t.Fatalf("restart replay lost exact Bridge/owner/receipt binding: instance=%+v receipt=%+v", replayed.Msg.GetInstance(), replayed.Msg.GetSpendReceipt())
 	}
+	assertFleetRental(t, s, humanCtx)
 	if bridge.starts != 1 {
 		t.Fatalf("adoption readback replay repeated Bridge first touch: starts=%d", bridge.starts)
 	}

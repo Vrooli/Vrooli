@@ -275,36 +275,83 @@ func (e *Engine) helperServiceArgsWithUser(ctx context.Context, helperUser strin
 	return args
 }
 
+func (e *Engine) serviceArtifactMarkerPath() string {
+	return filepath.Join(e.stateDir, ".bootstrap", "service-artifacts.identity")
+}
+
+// serviceArtifactIdentity fingerprints the exact binaries the installed service
+// will execute. A release upgrade replaces those files in place at the same
+// path; without this identity the unit text can still match byte-for-byte while
+// the running agent keeps executing the replaced image from memory.
+func (e *Engine) serviceArtifactIdentity() string {
+	agent := filepath.Clean(strings.TrimSpace(e.agentBin))
+	cli := filepath.Clean(strings.TrimSpace(e.effectiveVrooliBin()))
+	agentDigest := fileDigest(agent)
+	if agentDigest == "" {
+		return ""
+	}
+	return fmt.Sprintf("agent=%s:%s|cli=%s:%s", agent, agentDigest, cli, fileDigest(cli))
+}
+
 func (e *Engine) stepServiceInstall(ctx context.Context) (stepResult, error) {
 	args := e.agentServiceArgs(ctx)
+	identity := e.serviceArtifactIdentity()
+	markerPath := e.serviceArtifactMarkerPath()
+	markerFresh := identity != "" && readTrim(markerPath) == identity
 	statusResult, _ := e.runCapture(ctx, e.agentBin, append([]string{"service", "status"}, append(args, "--json")...))
-	if parsed, parsedOK := parseAgentServiceResult(statusResult.Stdout); parsedOK {
-		installed := jsonFieldBool(parsed, "installed")
-		running := jsonFieldBool(parsed, "running")
-		configured := jsonFieldBool(parsed, "configured")
-		unitPath := jsonFieldString(parsed, "unit_path", "unitPath")
-		unitName := jsonFieldString(parsed, "unit_name", "unitName")
+	existing, existingOK := parseAgentServiceResult(statusResult.Stdout)
+	existingInstalled := existingOK && jsonFieldBool(existing, "installed")
+	if existingOK {
+		installed := existingInstalled
+		running := jsonFieldBool(existing, "running")
+		configured := jsonFieldBool(existing, "configured")
+		unitPath := jsonFieldString(existing, "unit_path", "unitPath")
+		unitName := jsonFieldString(existing, "unit_name", "unitName")
 		if e.goos != "windows" {
-			if installed && running && unitPath != "" {
+			if installed && running && unitPath != "" && markerFresh {
 				if info, err := os.Stat(unitPath); err == nil && !info.IsDir() {
 					desired, desiredErr := e.runCapture(ctx, e.agentBin, append([]string{"--print-service-unit"}, args...))
 					current := readFileString(unitPath)
 					if desiredErr == nil && desired.ExitCode == 0 && strings.TrimSpace(desired.Stdout) == strings.TrimSpace(current) {
 						e.agentUnitPath = unitPath
-						if err := e.recordService(map[string]any{"unit_path": unitPath, "unit_name": unitName, "kind": jsonFieldString(parsed, "kind")}, e.defaultServiceManager()); err != nil {
+						if err := e.recordService(map[string]any{"unit_path": unitPath, "unit_name": unitName, "kind": jsonFieldString(existing, "kind")}, e.defaultServiceManager()); err != nil {
 							return stepResult{}, failf(1, "could not record existing node-agent service install: %v", err)
 						}
 						return skip("service already installed, running, and up to date"), nil
 					}
 				}
 			}
-		} else if installed && configured && running {
+		} else if installed && configured && running && markerFresh {
 			e.agentUnitPath = unitPath
-			if err := e.recordService(parsed, "windows-task"); err != nil {
+			if err := e.recordService(existing, "windows-task"); err != nil {
 				return stepResult{}, failf(1, "could not record existing node-agent service install: %v", err)
 			}
 			return skip("service already installed, configured, and running"), nil
 		}
+	}
+
+	// A changed binary, unit definition, or profile requires a converged restart.
+	// Windows Task Scheduler cannot reliably restart an already-running task by
+	// re-registering it, so remove the prior task before installing the new one.
+	if e.goos == "windows" && existingInstalled {
+		uninstallArgs := append([]string{"service", "uninstall"}, args...)
+		uninstallArgs = append(uninstallArgs, "--json")
+		uninstallResult, uninstallErr := e.runCapture(ctx, e.agentBin, uninstallArgs)
+		if uninstallErr != nil || uninstallResult.ExitCode != 0 {
+			e.writeLog(uninstallResult)
+			code := uninstallResult.ExitCode
+			if code == 0 {
+				code = 1
+			}
+			return stepResult{}, failf(1, "existing Windows service could not be stopped before reinstall (exit %d)", code)
+		}
+	}
+
+	// Never let a pre-restart status record satisfy verify-online after a
+	// service change. The restarted agent must publish a fresh connected record.
+	statusPath := filepath.Join(e.stateDir, "node-status.json")
+	if removeErr := os.Remove(statusPath); removeErr != nil && !os.IsNotExist(removeErr) {
+		return stepResult{}, failf(1, "could not clear stale node status before service restart: %v", removeErr)
 	}
 
 	installArgs := append([]string{"service", "install"}, args...)
@@ -333,6 +380,12 @@ func (e *Engine) stepServiceInstall(ctx context.Context) (stepResult, error) {
 	} else if !running {
 		return stepResult{}, failf(1, "service installed but not running — inspect: journalctl --user -u vrooli-bridge-agent.service")
 	}
+	if identity == "" {
+		return stepResult{}, failf(1, "node-agent binaries could not be fingerprinted for service convergence")
+	}
+	if err := writeFile(markerPath, identity+"\n", 0o600); err != nil {
+		return stepResult{}, failf(1, "record node-agent service artifact identity: %v", err)
+	}
 	e.agentUnitPath = jsonFieldString(parsed, "unit_path", "unitPath")
 	if err := e.recordService(parsed, e.defaultServiceManager()); err != nil {
 		return stepResult{}, failf(1, "could not record node-agent service install: %v", err)
@@ -342,7 +395,6 @@ func (e *Engine) stepServiceInstall(ctx context.Context) (stepResult, error) {
 	}
 	return ok(fmt.Sprintf("service installed and running (presence-only=%s)", e.opts.PresenceOnly)), nil
 }
-
 func (e *Engine) defaultServiceManager() string {
 	switch e.goos {
 	case "darwin":
@@ -394,6 +446,20 @@ func (e *Engine) stepRecordInstall(_ context.Context) (stepResult, error) {
 	if e.companionBin != "" {
 		entries = append(entries, cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryBinary, Path: e.companionBin, Prefix: filepath.Dir(e.companionBin)})
 	}
+	supportDir := filepath.Join(e.home, ".vrooli", "bin")
+	watchdog, loop, loopManifest := e.prebuiltSupportPaths(supportDir)
+	for _, item := range []struct {
+		path string
+		kind cliinstall.InstallEntryKind
+	}{
+		{watchdog, cliinstall.EntryBinary},
+		{loop, cliinstall.EntryBinary},
+		{loopManifest, cliinstall.EntryFile},
+	} {
+		if info, err := os.Stat(item.path); err == nil && !info.IsDir() {
+			entries = append(entries, cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: item.kind, Path: item.path, Prefix: supportDir})
+		}
+	}
 	entries = append(entries, cliinstall.InstallEntry{
 		Scope: cliinstall.ScopeAgent, Kind: cliinstall.EntryDirectory,
 		Path: e.stateDir, Prefix: e.stateDir, Volatile: true,
@@ -427,15 +493,22 @@ func (e *Engine) stepVerifyOnline(_ context.Context) (stepResult, error) {
 		timeout = 120
 	}
 	deadline := e.rt.Now().Add(time.Duration(timeout) * time.Second)
+	lastObservation := "no node-status record"
 	for {
-		if status, err := ReadNodeStatus(e.stateDir, e.rt.Now()); err == nil && status.Fresh {
+		status, statusErr := ReadNodeStatus(e.stateDir, e.rt.Now())
+		switch {
+		case statusErr != nil:
+			lastObservation = statusErr.Error()
+		case status.Fresh && (e.nodeID == "" || status.NodeID == "" || status.NodeID == e.nodeID):
 			return ok("agent connected (node status)"), nil
+		case status.State != "":
+			lastObservation = fmt.Sprintf("state=%s fresh=%t node_id=%s", status.State, status.Fresh, status.NodeID)
 		}
 		if !e.rt.Now().Before(deadline) {
 			if e.goos == "windows" {
-				return stepResult{}, failf(1, "agent did not confirm a live dial-out channel within %ds", timeout)
+				return stepResult{}, failf(1, "agent did not confirm a live dial-out channel within %ds (%s)", timeout, lastObservation)
 			}
-			return stepResult{}, failf(1, "agent did not report a live dial-out channel within %ds — inspect: journalctl --user -u vrooli-bridge-agent.service or %s", timeout, filepath.Join(e.stateDir, "node-status.json"))
+			return stepResult{}, failf(1, "agent did not report a live dial-out channel within %ds (%s) — inspect: journalctl --user -u vrooli-bridge-agent.service or %s", timeout, lastObservation, filepath.Join(e.stateDir, "node-status.json"))
 		}
 		e.rt.Sleep(2 * time.Second)
 	}

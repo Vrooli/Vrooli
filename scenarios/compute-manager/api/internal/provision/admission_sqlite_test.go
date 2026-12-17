@@ -3,6 +3,7 @@ package provision
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -255,5 +256,129 @@ func TestSQLiteAdmissionLostCreateResponseRetryRequiresReconciliationWithoutReor
 	}
 	if quoteCount != 1 || admissionCount != 1 || reservationCount != 1 {
 		t.Fatalf("persisted quote/admission/reservation counts = %d/%d/%d; retry must not reorder spend or reserve again", quoteCount, admissionCount, reservationCount)
+	}
+}
+
+func TestSQLiteCeilingCoversHeldMinutesUntilSettlement(t *testing.T) {
+	ctx := context.Background()
+	db, svc, p, now := newSQLiteAdmissionService(t)
+	svc.Meter.DB = db
+	svc.Meter.Now = func() time.Time { return now }
+	svc.Meter.TenantCeilingMinutes = 60
+	create := func(key string, amount float64) (intent.Record, error) {
+		record, _, err := svc.Create(ctx, intent.Request{IdempotencyKey: key, RequestedBy: "owner", Provider: "hetzner", Spec: provider.Spec{Region: "nbg1", Size: "cx23", Image: "ubuntu-24.04"}}, amount)
+		return record, err
+	}
+	first, err := create("first", 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused, err := create("over", 11)
+	var limit *meter.CeilingError
+	if !errors.As(err, &limit) || limit.Used != 50 || refused.State != intent.StateRefused || p.createCalls != 1 || svc.Meter.Credits.(*sqliteAdmissionCredits).calls != 1 {
+		t.Fatalf("existing reservation bypassed: state=%s provider calls=%d err=%v", refused.State, p.createCalls, err)
+	}
+	if err := svc.FinalizeReservation(ctx, first.ReservationID, 30); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := create("after-settlement", 60); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSQLiteQuoteAndAdmissionCommitTogether(t *testing.T) {
+	db, svc, p, _ := newSQLiteAdmissionService(t)
+	if _, err := db.Exec(`CREATE TRIGGER refuse_admission BEFORE INSERT ON spend_admissions BEGIN SELECT RAISE(ABORT,'fixture admission failure'); END;`); err != nil {
+		t.Fatal(err)
+	}
+	for _, size := range []string{"cx23", "cx33", "missing"} {
+		_, _, err := svc.Create(context.Background(), intent.Request{IdempotencyKey: "atomic-" + size, RequestedBy: "owner", Provider: "hetzner", Spec: provider.Spec{Region: "nbg1", Size: size, Image: "ubuntu-24.04"}}, 60)
+		if err == nil || !strings.Contains(err.Error(), "fixture admission failure") {
+			t.Fatalf("size %s: %v", size, err)
+		}
+	}
+	var rows int
+	if err := db.QueryRow(`SELECT (SELECT COUNT(*) FROM spend_quotes)+(SELECT COUNT(*) FROM spend_admissions)+(SELECT COUNT(*) FROM reservations)`).Scan(&rows); err != nil || rows != 0 || p.createCalls != 0 {
+		t.Fatalf("partial spend evidence: rows=%d calls=%d error=%v", rows, p.createCalls, err)
+	}
+}
+
+type delayedReservation struct {
+	offline bool
+	sqliteAdmissionCredits
+	advance  func()
+	releases int
+}
+
+func (c *delayedReservation) ReserveCredits(ctx context.Context, user, key string, amount float64, window time.Duration) (meter.Reservation, error) {
+	c.advance()
+	return c.sqliteAdmissionCredits.ReserveCredits(ctx, user, key, amount, window)
+}
+
+func (c *delayedReservation) ReleaseReservation(context.Context, string) error {
+	c.releases++
+	if c.offline {
+		return errors.New("offline")
+	}
+	return nil
+}
+
+func TestReviewedQuoteExpiresDuringReservation(t *testing.T) {
+	for _, scenario := range []string{"quote", "offline", "cleanup"} {
+		t.Run(scenario, func(t *testing.T) {
+			offline := scenario == "offline"
+			db, svc, cloud, now := newSQLiteAdmissionService(t)
+			facts := svc.Prices.(sqliteFixtureCatalogue).facts
+			price := facts["cx23"]
+			cutoff := now.Add(2 * time.Second)
+			if scenario != "cleanup" {
+				price.ExpiresAt = cutoff
+			}
+			facts["cx23"] = price
+			svc.Now = func() time.Time { return now }
+			svc.Meter.Now = svc.Now
+			svc.Meter.TenantCeilingMinutes = 60
+			credits := &delayedReservation{offline: offline, advance: func() { now = cutoff }}
+			svc.Meter.Credits = credits
+			svc.PurchaseCheck = func(context.Context, string, string, string) (bool, error) { return true, nil }
+			ctx := context.Background()
+			req := intent.Request{RequestedBy: "alice", IdempotencyKey: "slow-hold", Provider: cloud.Name(), Spec: provider.Spec{Region: "nbg1", Size: "cx23", Image: "ubuntu-24.04"}}
+			if scenario == "cleanup" {
+				req.Spec.Tags = map[string]string{"vrooli-expiry": cutoff.Format(time.RFC3339Nano)}
+			}
+			review, err := svc.Review(ctx, req, 3600)
+			if err != nil || review.Digest == "" {
+				t.Fatalf("review unavailable %v", err)
+			}
+			record, _, err := svc.CreateReviewed(ctx, req, Confirmation{Seconds: 3600, Digest: review.Digest}, cloud)
+			if !errors.Is(err, ErrReviewChanged) || cloud.createCalls != 0 || credits.calls != 1 || credits.releases != 1 {
+				t.Fatalf("err %v, creates %d, holds %d, releases %d", err, cloud.createCalls, credits.calls, credits.releases)
+			}
+			if offline {
+				if used, err := meter.CeilingUsage(ctx, db, "alice", now); err != nil || used != 60 {
+					t.Fatal("unconfirmed release dropped quota hold")
+				}
+				credits.offline = false
+				if err := svc.RecoverRefusedHolds(ctx); err != nil || credits.releases != 1 {
+					t.Fatal("immediate sweep raced release")
+				}
+				now = now.Add(2 * time.Minute)
+				for range 2 {
+					if err := svc.RecoverRefusedHolds(ctx); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if credits.releases != 2 {
+					t.Fatalf("release attempts %d", credits.releases)
+				}
+			}
+			var state, hold string
+			if err := db.QueryRow("SELECT i.state,r.state FROM instance_intents i JOIN reservations r ON r.intent_id=i.id WHERE i.id=?", record.ID).Scan(&state, &hold); err != nil || state != "refused" || hold != "released" {
+				t.Fatalf("stored states %s %s %v", state, hold, err)
+			}
+			if used, err := meter.CeilingUsage(ctx, db, "alice", now); err != nil || used != 0 {
+				t.Fatalf("remaining hold %d %v", used, err)
+			}
+		})
 	}
 }

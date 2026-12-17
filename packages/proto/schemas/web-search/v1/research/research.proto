@@ -122,6 +122,7 @@ message RunL2Response {
   repeated FetchFailure fetch_failures = 9;
   repeated ClaimAssessment assessments = 10;
   repeated QuestionCoverage coverage = 11;
+  repeated SourceRecovery recovery = 12;
 }
 
 message FetchFailure {
@@ -275,6 +276,18 @@ message PinSourcePassagesResponse {
   // because of the excerpt limit. The full extracted text stays on the receipt.
   bool passage_truncated = 7;
   int32 http_status = 8;
+  SourceRecovery recovery = 9;
+}
+
+// Guidance only. A recovery step never grants access or supplies evidence.
+message SourceRecovery {
+  string url = 1;
+  string reason = 2;
+  string action = 3;
+  string instruction = 4;
+  string skill = 5;
+  string receipt_id = 6;
+  int32 http_status = 7;
 }
 
 message GetEvidenceAssessmentRequest {
@@ -363,6 +376,7 @@ message AnswerResponse {
   repeated string captured_finding_ids = 12;
   repeated ClaimAssessment assessments = 13;
   repeated QuestionCoverage coverage = 14;
+  repeated SourceRecovery recovery = 15;
 }
 message WaitResearchRequest {
   string run_id = 1;

@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	platformgo "github.com/vrooli/platform-go"
+	projectsetup "github.com/vrooli/vrooli/internal/setup"
 )
 
 // Bootstrap exit codes form the durable transport contract consumed by Bridge
@@ -295,7 +296,7 @@ func ParseOptions(args []string, env ParseEnv) (Options, error) {
 	if opts.ProvisionHelper == "" {
 		opts.ProvisionHelper = "auto"
 	}
-	if validateErr := validateSetupSelectors(opts); validateErr != nil {
+	if validateErr := validateSetupSelectors(&opts); validateErr != nil {
 		return Options{}, validateErr
 	}
 	return opts, nil
@@ -329,7 +330,7 @@ func expandHome(value, home string) string {
 	}
 }
 
-func validateSetupSelectors(opts Options) error {
+func validateSetupSelectors(opts *Options) error {
 	values := []struct {
 		name  string
 		value string
@@ -344,10 +345,12 @@ func validateSetupSelectors(opts Options) error {
 			return err
 		}
 	}
-	switch opts.SetupProfile {
-	case "", "development", "production", "minimal", "presence", "bridge-node", "managed-connection":
-	default:
-		return fmt.Errorf("--setup-profile must be development, production, minimal, presence, bridge-node, or managed-connection")
+	if opts.SetupProfile != "" {
+		profile, err := projectsetup.ResolveProfile(opts.SetupProfile)
+		if err != nil {
+			return fmt.Errorf("--setup-profile: %w", err)
+		}
+		opts.SetupProfile = profile.Name
 	}
 	switch opts.SetupEnvironment {
 	case "", "development", "production", "minimal":

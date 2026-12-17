@@ -357,10 +357,10 @@ message CurrentVRAMSnapshot {
 message CurrentVRAMDevice {
   int32 index = 1;
   string name = 2;
-  int64 total_bytes = 3;
-  int64 used_bytes = 4;
-  int64 free_bytes = 5;
-  int64 claimed_bytes = 6;
+  optional int64 total_bytes = 3;
+  optional int64 used_bytes = 4;
+  optional int64 free_bytes = 5;
+  optional int64 claimed_bytes = 6;
 }
 
 message CurrentVRAMClaim {

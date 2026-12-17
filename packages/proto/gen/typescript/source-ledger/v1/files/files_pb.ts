@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file source-ledger/v1/files/files.proto.
  */
 export const file_source_ledger_v1_files_files: GenFile = /*@__PURE__*/
-  fileDesc("CiJzb3VyY2UtbGVkZ2VyL3YxL2ZpbGVzL2ZpbGVzLnByb3RvEh12cm9vbGkuc291cmNlX2xlZGdlci52MS5maWxlcyJvCg1TZWFyY2hSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEg4KBmNvcnB1cxgCIAEoCRINCgV0b3BpYxgDIAEoCRIMCgRmZWVkGAQgASgJEg0KBWxpbWl0GAUgASgFEhMKC2luY2x1ZGVfcmF3GAYgASgIItMBCgNIaXQSEAoIY2l0YXRpb24YASABKAkSDAoEcGF0aBgCIAEoCRIQCghhYnNfcGF0aBgDIAEoCRINCgV0b3BpYxgEIAEoCRIMCgRmZWVkGAUgASgJEhIKCmxpbmVfc3RhcnQYBiABKAUSEAoIbGluZV9lbmQYByABKAUSDwoHaGVhZGluZxgIIAEoCRIPCgdzbmlwcGV0GAkgASgJEg0KBXNjb3JlGAogASgBEhMKC21vZGlmaWVkX2F0GAsgASgJEhEKCXRydW5jYXRlZBgMIAEoCCKjAgoKU3luY1JlcG9ydBISCgpmaWxlc19zZWVuGAEgASgFEhUKDWZpbGVzX2NoYW5nZWQYAiABKAUSFQoNZmlsZXNfcmVtb3ZlZBgDIAEoBRITCgtkdXJhdGlvbl9tcxgEIAEoBRIRCglzeW5jZWRfYXQYBSABKAkSDwoHcGFydGlhbBgGIAEoCBIPCgdwZW5kaW5nGAcgASgFEhcKD3NraXBwZWRfcHJpdmF0ZRgIIAEoBRIYChBza2lwcGVkX2V4Y2x1ZGVkGAkgASgFEhIKCnN1bW1hcmlzZWQYCiABKAUSHQoVc2tpcHBlZF9vdmVyc2l6ZV9qc29uGAsgASgFEhEKCXRydW5jYXRlZBgMIAEoBRIQCghwcm9ibGVtcxgNIAMoCSLcAQoOU2VhcmNoUmVzcG9uc2USMAoEaGl0cxgBIAMoCzIiLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmZpbGVzLkhpdBI3CgRzeW5jGAIgASgLMikudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuZmlsZXMuU3luY1JlcG9ydBIMCgRtb2RlGAMgASgJEkEKDGRlZ3JhZGF0aW9ucxgEIAMoCzIrLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNoYXJlZC5EZWdyYWRhdGlvbhIOCgZzb3VyY2UYBSABKAkiQQoQTGlzdEZlZWRzUmVxdWVzdBIOCgZjb3JwdXMYASABKAkSDQoFdG9waWMYAiABKAkSDgoGcmVjZW50GAMgASgFIj4KCEZlZWRJdGVtEgwKBHBhdGgYASABKAkSDwoHaGVhZGluZxgCIAEoCRITCgttb2RpZmllZF9hdBgDIAEoCSKzAQoERmVlZBINCgV0b3BpYxgBIAEoCRIMCgRmZWVkGAIgASgJEg0KBWZpbGVzGAMgASgFEg0KBWJ5dGVzGAQgASgDEhUKDWxhc3RfbW9kaWZpZWQYBSABKAkSNwoGcmVjZW50GAYgAygLMicudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuZmlsZXMuRmVlZEl0ZW0SDgoGY2h1bmtzGAcgASgFEhAKCGVtYmVkZGVkGAggASgFIsMBChFMaXN0RmVlZHNSZXNwb25zZRIyCgVmZWVkcxgBIAMoCzIjLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmZpbGVzLkZlZWQSNwoEc3luYxgCIAEoCzIpLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmZpbGVzLlN5bmNSZXBvcnQSQQoMZGVncmFkYXRpb25zGAMgAygLMisudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2hhcmVkLkRlZ3JhZGF0aW9uMuUBCgxGaWxlc1NlcnZpY2USZQoGU2VhcmNoEiwudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuZmlsZXMuU2VhcmNoUmVxdWVzdBotLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmZpbGVzLlNlYXJjaFJlc3BvbnNlEm4KCUxpc3RGZWVkcxIvLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmZpbGVzLkxpc3RGZWVkc1JlcXVlc3QaMC52cm9vbGkuc291cmNlX2xlZGdlci52MS5maWxlcy5MaXN0RmVlZHNSZXNwb25zZUJPWk1naXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3NvdXJjZS1sZWRnZXIvdjEvZmlsZXM7ZmlsZXN2MWIGcHJvdG8z", [file_source_ledger_v1_shared_degradation]);
+  fileDesc("CiJzb3VyY2UtbGVkZ2VyL3YxL2ZpbGVzL2ZpbGVzLnByb3RvEh12cm9vbGkuc291cmNlX2xlZGdlci52MS5maWxlcyJvCg1TZWFyY2hSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEg4KBmNvcnB1cxgCIAEoCRINCgV0b3BpYxgDIAEoCRIMCgRmZWVkGAQgASgJEg0KBWxpbWl0GAUgASgFEhMKC2luY2x1ZGVfcmF3GAYgASgIIuUBCgNIaXQSEAoIY2l0YXRpb24YASABKAkSDAoEcGF0aBgCIAEoCRIQCghhYnNfcGF0aBgDIAEoCRINCgV0b3BpYxgEIAEoCRIMCgRmZWVkGAUgASgJEhIKCmxpbmVfc3RhcnQYBiABKAUSEAoIbGluZV9lbmQYByABKAUSDwoHaGVhZGluZxgIIAEoCRIPCgdzbmlwcGV0GAkgASgJEg0KBXNjb3JlGAogASgBEhMKC21vZGlmaWVkX2F0GAsgASgJEhEKCXRydW5jYXRlZBgMIAEoCBIQCghyZXZpc2lvbhgNIAEoCSIuCgxGaWxlQ2l0YXRpb24SDAoEcGF0aBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoCSJnChVDaGVja0NpdGF0aW9uc1JlcXVlc3QSDgoGY29ycHVzGAEgASgJEj4KCWNpdGF0aW9ucxgCIAMoCzIrLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmZpbGVzLkZpbGVDaXRhdGlvbiIpChZDaGVja0NpdGF0aW9uc1Jlc3BvbnNlEg8KB2N1cnJlbnQYASABKAgiowIKClN5bmNSZXBvcnQSEgoKZmlsZXNfc2VlbhgBIAEoBRIVCg1maWxlc19jaGFuZ2VkGAIgASgFEhUKDWZpbGVzX3JlbW92ZWQYAyABKAUSEwoLZHVyYXRpb25fbXMYBCABKAUSEQoJc3luY2VkX2F0GAUgASgJEg8KB3BhcnRpYWwYBiABKAgSDwoHcGVuZGluZxgHIAEoBRIXCg9za2lwcGVkX3ByaXZhdGUYCCABKAUSGAoQc2tpcHBlZF9leGNsdWRlZBgJIAEoBRISCgpzdW1tYXJpc2VkGAogASgFEh0KFXNraXBwZWRfb3ZlcnNpemVfanNvbhgLIAEoBRIRCgl0cnVuY2F0ZWQYDCABKAUSEAoIcHJvYmxlbXMYDSADKAki3AEKDlNlYXJjaFJlc3BvbnNlEjAKBGhpdHMYASADKAsyIi52cm9vbGkuc291cmNlX2xlZGdlci52MS5maWxlcy5IaXQSNwoEc3luYxgCIAEoCzIpLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmZpbGVzLlN5bmNSZXBvcnQSDAoEbW9kZRgDIAEoCRJBCgxkZWdyYWRhdGlvbnMYBCADKAsyKy52cm9vbGkuc291cmNlX2xlZGdlci52MS5zaGFyZWQuRGVncmFkYXRpb24SDgoGc291cmNlGAUgASgJIkEKEExpc3RGZWVkc1JlcXVlc3QSDgoGY29ycHVzGAEgASgJEg0KBXRvcGljGAIgASgJEg4KBnJlY2VudBgDIAEoBSI+CghGZWVkSXRlbRIMCgRwYXRoGAEgASgJEg8KB2hlYWRpbmcYAiABKAkSEwoLbW9kaWZpZWRfYXQYAyABKAkiswEKBEZlZWQSDQoFdG9waWMYASABKAkSDAoEZmVlZBgCIAEoCRINCgVmaWxlcxgDIAEoBRINCgVieXRlcxgEIAEoAxIVCg1sYXN0X21vZGlmaWVkGAUgASgJEjcKBnJlY2VudBgGIAMoCzInLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmZpbGVzLkZlZWRJdGVtEg4KBmNodW5rcxgHIAEoBRIQCghlbWJlZGRlZBgIIAEoBSLDAQoRTGlzdEZlZWRzUmVzcG9uc2USMgoFZmVlZHMYASADKAsyIy52cm9vbGkuc291cmNlX2xlZGdlci52MS5maWxlcy5GZWVkEjcKBHN5bmMYAiABKAsyKS52cm9vbGkuc291cmNlX2xlZGdlci52MS5maWxlcy5TeW5jUmVwb3J0EkEKDGRlZ3JhZGF0aW9ucxgDIAMoCzIrLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNoYXJlZC5EZWdyYWRhdGlvbjLkAgoMRmlsZXNTZXJ2aWNlEmUKBlNlYXJjaBIsLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmZpbGVzLlNlYXJjaFJlcXVlc3QaLS52cm9vbGkuc291cmNlX2xlZGdlci52MS5maWxlcy5TZWFyY2hSZXNwb25zZRJ9Cg5DaGVja0NpdGF0aW9ucxI0LnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmZpbGVzLkNoZWNrQ2l0YXRpb25zUmVxdWVzdBo1LnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmZpbGVzLkNoZWNrQ2l0YXRpb25zUmVzcG9uc2USbgoJTGlzdEZlZWRzEi8udnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuZmlsZXMuTGlzdEZlZWRzUmVxdWVzdBowLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmZpbGVzLkxpc3RGZWVkc1Jlc3BvbnNlQk9aTWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vc291cmNlLWxlZGdlci92MS9maWxlcztmaWxlc3YxYgZwcm90bzM", [file_source_ledger_v1_shared_degradation]);
 
 /**
  * @generated from message vrooli.source_ledger.v1.files.SearchRequest
@@ -142,6 +142,13 @@ export type Hit = Message<"vrooli.source_ledger.v1.files.Hit"> & {
    * @generated from field: bool truncated = 12;
    */
   truncated: boolean;
+
+  /**
+   * Opaque version of the indexed file projection, bound to corpus and path.
+   *
+   * @generated from field: string revision = 13;
+   */
+  revision: string;
 };
 
 /**
@@ -150,6 +157,69 @@ export type Hit = Message<"vrooli.source_ledger.v1.files.Hit"> & {
  */
 export const HitSchema: GenMessage<Hit> = /*@__PURE__*/
   messageDesc(file_source_ledger_v1_files_files, 1);
+
+/**
+ * @generated from message vrooli.source_ledger.v1.files.FileCitation
+ */
+export type FileCitation = Message<"vrooli.source_ledger.v1.files.FileCitation"> & {
+  /**
+   * @generated from field: string path = 1;
+   */
+  path: string;
+
+  /**
+   * @generated from field: string revision = 2;
+   */
+  revision: string;
+};
+
+/**
+ * Describes the message vrooli.source_ledger.v1.files.FileCitation.
+ * Use `create(FileCitationSchema)` to create a new message.
+ */
+export const FileCitationSchema: GenMessage<FileCitation> = /*@__PURE__*/
+  messageDesc(file_source_ledger_v1_files_files, 2);
+
+/**
+ * @generated from message vrooli.source_ledger.v1.files.CheckCitationsRequest
+ */
+export type CheckCitationsRequest = Message<"vrooli.source_ledger.v1.files.CheckCitationsRequest"> & {
+  /**
+   * @generated from field: string corpus = 1;
+   */
+  corpus: string;
+
+  /**
+   * @generated from field: repeated vrooli.source_ledger.v1.files.FileCitation citations = 2;
+   */
+  citations: FileCitation[];
+};
+
+/**
+ * Describes the message vrooli.source_ledger.v1.files.CheckCitationsRequest.
+ * Use `create(CheckCitationsRequestSchema)` to create a new message.
+ */
+export const CheckCitationsRequestSchema: GenMessage<CheckCitationsRequest> = /*@__PURE__*/
+  messageDesc(file_source_ledger_v1_files_files, 3);
+
+/**
+ * @generated from message vrooli.source_ledger.v1.files.CheckCitationsResponse
+ */
+export type CheckCitationsResponse = Message<"vrooli.source_ledger.v1.files.CheckCitationsResponse"> & {
+  /**
+   * False for missing, changed or excluded files without identifying which.
+   *
+   * @generated from field: bool current = 1;
+   */
+  current: boolean;
+};
+
+/**
+ * Describes the message vrooli.source_ledger.v1.files.CheckCitationsResponse.
+ * Use `create(CheckCitationsResponseSchema)` to create a new message.
+ */
+export const CheckCitationsResponseSchema: GenMessage<CheckCitationsResponse> = /*@__PURE__*/
+  messageDesc(file_source_ledger_v1_files_files, 4);
 
 /**
  * @generated from message vrooli.source_ledger.v1.files.SyncReport
@@ -243,7 +313,7 @@ export type SyncReport = Message<"vrooli.source_ledger.v1.files.SyncReport"> & {
  * Use `create(SyncReportSchema)` to create a new message.
  */
 export const SyncReportSchema: GenMessage<SyncReport> = /*@__PURE__*/
-  messageDesc(file_source_ledger_v1_files_files, 2);
+  messageDesc(file_source_ledger_v1_files_files, 5);
 
 /**
  * @generated from message vrooli.source_ledger.v1.files.SearchResponse
@@ -287,7 +357,7 @@ export type SearchResponse = Message<"vrooli.source_ledger.v1.files.SearchRespon
  * Use `create(SearchResponseSchema)` to create a new message.
  */
 export const SearchResponseSchema: GenMessage<SearchResponse> = /*@__PURE__*/
-  messageDesc(file_source_ledger_v1_files_files, 3);
+  messageDesc(file_source_ledger_v1_files_files, 6);
 
 /**
  * @generated from message vrooli.source_ledger.v1.files.ListFeedsRequest
@@ -316,7 +386,7 @@ export type ListFeedsRequest = Message<"vrooli.source_ledger.v1.files.ListFeedsR
  * Use `create(ListFeedsRequestSchema)` to create a new message.
  */
 export const ListFeedsRequestSchema: GenMessage<ListFeedsRequest> = /*@__PURE__*/
-  messageDesc(file_source_ledger_v1_files_files, 4);
+  messageDesc(file_source_ledger_v1_files_files, 7);
 
 /**
  * @generated from message vrooli.source_ledger.v1.files.FeedItem
@@ -343,7 +413,7 @@ export type FeedItem = Message<"vrooli.source_ledger.v1.files.FeedItem"> & {
  * Use `create(FeedItemSchema)` to create a new message.
  */
 export const FeedItemSchema: GenMessage<FeedItem> = /*@__PURE__*/
-  messageDesc(file_source_ledger_v1_files_files, 5);
+  messageDesc(file_source_ledger_v1_files_files, 8);
 
 /**
  * @generated from message vrooli.source_ledger.v1.files.Feed
@@ -397,7 +467,7 @@ export type Feed = Message<"vrooli.source_ledger.v1.files.Feed"> & {
  * Use `create(FeedSchema)` to create a new message.
  */
 export const FeedSchema: GenMessage<Feed> = /*@__PURE__*/
-  messageDesc(file_source_ledger_v1_files_files, 6);
+  messageDesc(file_source_ledger_v1_files_files, 9);
 
 /**
  * @generated from message vrooli.source_ledger.v1.files.ListFeedsResponse
@@ -424,7 +494,7 @@ export type ListFeedsResponse = Message<"vrooli.source_ledger.v1.files.ListFeeds
  * Use `create(ListFeedsResponseSchema)` to create a new message.
  */
 export const ListFeedsResponseSchema: GenMessage<ListFeedsResponse> = /*@__PURE__*/
-  messageDesc(file_source_ledger_v1_files_files, 7);
+  messageDesc(file_source_ledger_v1_files_files, 10);
 
 /**
  * FilesService searches a file-authoritative corpus (today: the research
@@ -441,6 +511,16 @@ export const FilesService: GenService<{
     methodKind: "unary";
     input: typeof SearchRequestSchema;
     output: typeof SearchResponseSchema;
+  },
+  /**
+   * Confirm all cited versions are still visible before releasing a delayed answer.
+   *
+   * @generated from rpc vrooli.source_ledger.v1.files.FilesService.CheckCitations
+   */
+  checkCitations: {
+    methodKind: "unary";
+    input: typeof CheckCitationsRequestSchema;
+    output: typeof CheckCitationsResponseSchema;
   },
   /**
    * @generated from rpc vrooli.source_ledger.v1.files.FilesService.ListFeeds

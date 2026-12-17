@@ -216,6 +216,7 @@ func TestPanePairingRotatesOnlyNewestPendingCode(t *testing.T) {
 		return &entry{backend: "user_attached", runID: id.String(), callerID: "run:" + id.String(), grantReceipt: "grant", permissionRef: "tab", profile: sessionpermission.Profile{ProfileID: "tab", View: true}, openedAt: now.Add(offset), pairingExpires: now.Add(time.Minute), pairingCodeHash: "old"}
 	}
 	older, current, paired, expired := pending(-time.Minute), pending(0), pending(time.Second), pending(time.Second)
+	current.sessionID = "pending-session"
 	paired.pairingConsumed = true
 	expired.pairingExpires = now
 	b := &Broker{pairingEnabled: true, bridgeOrigin: "http://127.0.0.1:5000", entries: map[string]*entry{"a": older, "b": current, "c": paired, "d": expired}}
@@ -231,7 +232,7 @@ func TestPanePairingRotatesOnlyNewestPendingCode(t *testing.T) {
 	previous := "old"
 	for i := 0; i < 2; i++ {
 		res, err := a.rotatePendingPairing(id, "grant", "tab")
-		if err != nil || res["expires_at"] != now.Add(time.Minute) || current.pairingCodeHash == previous || current.pairingCodeHash != bridgeDigest(res["pairing_code"].(string)) {
+		if err != nil || res["session_id"] != current.sessionID || res["expires_at"] != now.Add(time.Minute) || current.pairingCodeHash == previous || current.pairingCodeHash != bridgeDigest(res["pairing_code"].(string)) {
 			t.Fatal("rotation failed")
 		}
 		previous = current.pairingCodeHash
@@ -259,7 +260,7 @@ func (r paneOpenResolver) ResolveBrowserOpen(ctx context.Context) (TrustedBrowse
 	return TrustedBrowserOpenContext{RunID: strings.TrimPrefix(r.caller, "run:"), CallerID: r.caller, GrantReceipt: c.grantReceipt, IdentityToken: c.identityToken, PermissionRef: "tab"}, nil
 }
 
-func TestPanePairingOpensWithLiveManagedCredentials(t *testing.T) {
+func TestPanePairingOpensWithManagedOrDelegatedRunCredentials(t *testing.T) {
 	b, _, _, _, callers := newCrossRunHarness(t, "managed")
 	b.bridgeOrigin = "http://127.0.0.1:5000"
 	b.pairingEnabled = true
@@ -274,13 +275,24 @@ func TestPanePairingOpensWithLiveManagedCredentials(t *testing.T) {
 	profiles.rows["tab"], profiles.policies["tab"] = profile, policy
 	a := NewPaneStreamReceiptAuthority(b)
 	id := uuid.MustParse(strings.TrimPrefix(callers["A"], "run:"))
-	if _, err := a.pairSelectedTab(context.Background(), id, "grant:"+callers["B"], "tab"); err == nil {
+	if _, err := a.pairSelectedTab(context.Background(), id, "grant:"+callers["B"], "tab", ""); err == nil {
 		t.Fatal("accepted foreign grant")
 	}
-	for i := 0; i < 2; i++ {
-		result, err := a.pairSelectedTab(context.Background(), id, "grant:"+callers["A"], "tab")
-		if err != nil || result["pairing_code"] == "" || len(b.entries) != 3 {
-			t.Fatal("expected one pending request", err)
+	for _, cold := range []bool{false, true} {
+		token := ""
+		if cold {
+			b.entries = make(map[string]*entry)
+			token = "signed:" + callers["A"]
+			if _, err := a.pairSelectedTab(context.Background(), uuid.New(), "grant:"+callers["A"], "tab", token); err == nil || len(b.entries) != 0 {
+				t.Fatal("accepted wrong run")
+			}
+		}
+		initial := len(b.entries)
+		for i := 0; i < 2; i++ {
+			result, err := a.pairSelectedTab(context.Background(), id, "grant:"+callers["A"], "tab", token)
+			if err != nil || result["pairing_code"] == "" || len(b.entries) != initial+1 {
+				t.Fatal("expected one pending request", err)
+			}
 		}
 	}
 }

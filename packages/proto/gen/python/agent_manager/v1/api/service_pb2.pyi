@@ -770,7 +770,7 @@ class ProfileRef(_message.Message):
     def __init__(self, profile_key: _Optional[str] = ..., defaults: _Optional[_Union[_profile_pb2.AgentProfile, _Mapping]] = ..., update_existing: _Optional[bool] = ...) -> None: ...
 
 class CreateRunRequest(_message.Message):
-    __slots__ = ("task_id", "agent_profile_id", "tag", "run_mode", "inline_config", "force", "idempotency_key", "profile_ref", "prompt", "existing_sandbox_id", "environment", "conversation_id", "parent_run_id", "execution_mode", "work_references", "requested_scopes", "execution_preferences", "target_instances", "charter_path", "admission_contracts", "parent_contract_id")
+    __slots__ = ("task_id", "agent_profile_id", "tag", "run_mode", "inline_config", "force", "idempotency_key", "profile_ref", "prompt", "existing_sandbox_id", "environment", "conversation_id", "parent_run_id", "execution_mode", "work_references", "requested_scopes", "execution_preferences", "target_instances", "charter_path", "admission_contracts", "expected_profile_revision", "parent_contract_id")
     class EnvironmentEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -798,6 +798,7 @@ class CreateRunRequest(_message.Message):
     TARGET_INSTANCES_FIELD_NUMBER: _ClassVar[int]
     CHARTER_PATH_FIELD_NUMBER: _ClassVar[int]
     ADMISSION_CONTRACTS_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_PROFILE_REVISION_FIELD_NUMBER: _ClassVar[int]
     PARENT_CONTRACT_ID_FIELD_NUMBER: _ClassVar[int]
     task_id: str
     agent_profile_id: str
@@ -819,8 +820,9 @@ class CreateRunRequest(_message.Message):
     target_instances: _containers.RepeatedScalarFieldContainer[str]
     charter_path: str
     admission_contracts: _containers.RepeatedCompositeFieldContainer[_run_pb2.AdmissionContractSnapshot]
+    expected_profile_revision: str
     parent_contract_id: str
-    def __init__(self, task_id: _Optional[str] = ..., agent_profile_id: _Optional[str] = ..., tag: _Optional[str] = ..., run_mode: _Optional[_Union[_types_pb2.RunMode, str]] = ..., inline_config: _Optional[_Union[_profile_pb2.RunConfigOverrides, _Mapping]] = ..., force: _Optional[bool] = ..., idempotency_key: _Optional[str] = ..., profile_ref: _Optional[_Union[ProfileRef, _Mapping]] = ..., prompt: _Optional[str] = ..., existing_sandbox_id: _Optional[str] = ..., environment: _Optional[_Mapping[str, str]] = ..., conversation_id: _Optional[str] = ..., parent_run_id: _Optional[str] = ..., execution_mode: _Optional[_Union[_types_pb2.ExecutionMode, str]] = ..., work_references: _Optional[_Iterable[_Union[_envelope_pb2.WorkReference, _Mapping]]] = ..., requested_scopes: _Optional[_Union[RunIdentityScopeRequest, _Mapping]] = ..., execution_preferences: _Optional[_Union[_profile_pb2.ExecutionPreferences, _Mapping]] = ..., target_instances: _Optional[_Iterable[str]] = ..., charter_path: _Optional[str] = ..., admission_contracts: _Optional[_Iterable[_Union[_run_pb2.AdmissionContractSnapshot, _Mapping]]] = ..., parent_contract_id: _Optional[str] = ...) -> None: ...
+    def __init__(self, task_id: _Optional[str] = ..., agent_profile_id: _Optional[str] = ..., tag: _Optional[str] = ..., run_mode: _Optional[_Union[_types_pb2.RunMode, str]] = ..., inline_config: _Optional[_Union[_profile_pb2.RunConfigOverrides, _Mapping]] = ..., force: _Optional[bool] = ..., idempotency_key: _Optional[str] = ..., profile_ref: _Optional[_Union[ProfileRef, _Mapping]] = ..., prompt: _Optional[str] = ..., existing_sandbox_id: _Optional[str] = ..., environment: _Optional[_Mapping[str, str]] = ..., conversation_id: _Optional[str] = ..., parent_run_id: _Optional[str] = ..., execution_mode: _Optional[_Union[_types_pb2.ExecutionMode, str]] = ..., work_references: _Optional[_Iterable[_Union[_envelope_pb2.WorkReference, _Mapping]]] = ..., requested_scopes: _Optional[_Union[RunIdentityScopeRequest, _Mapping]] = ..., execution_preferences: _Optional[_Union[_profile_pb2.ExecutionPreferences, _Mapping]] = ..., target_instances: _Optional[_Iterable[str]] = ..., charter_path: _Optional[str] = ..., admission_contracts: _Optional[_Iterable[_Union[_run_pb2.AdmissionContractSnapshot, _Mapping]]] = ..., expected_profile_revision: _Optional[str] = ..., parent_contract_id: _Optional[str] = ...) -> None: ...
 
 class RunIdentityScopeRequest(_message.Message):
     __slots__ = ("scopes", "expected_owner_subject")

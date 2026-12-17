@@ -5,6 +5,8 @@ package hetzner
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -84,8 +86,16 @@ func (p *Provider) Create(ctx context.Context, spec provider.Spec) (provider.Ins
 }
 
 func (p *Provider) Describe(ctx context.Context, id string) (provider.Instance, error) {
+	if n, err := strconv.ParseUint(id, 10, 64); err != nil || n == 0 || strconv.FormatUint(n, 10) != id {
+		return provider.Instance{}, errors.New("invalid Hetzner server ID")
+	}
 	var out serverResponse
 	if err := p.do(ctx, http.MethodGet, "/servers/"+id, nil, &out); err != nil {
+		var missing *provider.HTTPNotFound
+		var response struct{ Error struct{ Code string } }
+		if errors.As(err, &missing) && json.Unmarshal(missing.Body, &response) == nil && response.Error.Code == "not_found" {
+			return provider.Instance{}, provider.ErrInstanceNotFound
+		}
 		return provider.Instance{}, err
 	}
 	return p.mapServer(out.Server), nil
@@ -104,6 +114,9 @@ func (p *Provider) List(ctx context.Context) ([]provider.Instance, error) {
 }
 
 func (p *Provider) Destroy(ctx context.Context, id string) error {
+	if n, err := strconv.ParseUint(id, 10, 64); err != nil || n == 0 || strconv.FormatUint(n, 10) != id {
+		return errors.New("invalid Hetzner server ID")
+	}
 	return p.do(ctx, http.MethodDelete, "/servers/"+id, nil, nil)
 }
 
@@ -114,3 +127,4 @@ func (p *Provider) mapServer(s server) provider.Instance {
 func (p *Provider) do(ctx context.Context, method, path string, payload, out any) error {
 	return provider.DoJSONRequest(ctx, p.Token, p.HTTPClient, p.BaseURL, "https://api.hetzner.cloud/v1", "Hetzner", method, path, payload, out)
 }
+func (*Provider) SupportsExactAbsence() {}

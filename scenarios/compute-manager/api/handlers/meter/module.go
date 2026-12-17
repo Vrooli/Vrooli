@@ -6,7 +6,9 @@ import (
 	"errors"
 	"time"
 
+	accounting "compute-manager/internal/meter"
 	"compute-manager/internal/module"
+	"compute-manager/internal/ownership"
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	meterv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/meter"
@@ -38,7 +40,14 @@ func NewModuleWithCeiling(database db, limit int64) (module.Module, error) {
 }
 
 func (s *service) Usage(ctx context.Context, req *connect.Request[meterv1.UsageRequest]) (*connect.Response[meterv1.UsageResponse], error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT instance_id,tenant,quantity,started_at,ended_at FROM usage_records WHERE (?='' OR instance_id=?) AND (?='' OR tenant=?) ORDER BY started_at`, req.Msg.GetInstanceId(), req.Msg.GetInstanceId(), req.Msg.GetTenant(), req.Msg.GetTenant())
+	owner, err := ownership.Human(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if claimed := req.Msg.GetTenant(); claimed != "" && claimed != owner {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("tenant must match the verified owner"))
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT instance_id,tenant,quantity,started_at,ended_at FROM usage_records WHERE (?='' OR instance_id=?) AND tenant=? ORDER BY started_at`, req.Msg.GetInstanceId(), req.Msg.GetInstanceId(), owner)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -56,7 +65,11 @@ func (s *service) Usage(ctx context.Context, req *connect.Request[meterv1.UsageR
 }
 
 func (s *service) Reservations(ctx context.Context, req *connect.Request[meterv1.ReservationsRequest]) (*connect.Response[meterv1.ReservationsResponse], error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id,intent_id,instance_id,supersedes,meter_key,state,held_at,settled_at,quantity FROM reservations WHERE (?='' OR instance_id=?) AND (?='' OR state=?) ORDER BY held_at DESC`, req.Msg.GetInstanceId(), req.Msg.GetInstanceId(), req.Msg.GetState(), req.Msg.GetState())
+	owner, err := ownership.Human(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id,intent_id,instance_id,supersedes,meter_key,state,held_at,settled_at,quantity FROM (`+accounting.OwnedReservations+`) WHERE owner=? AND (?='' OR instance_id=?) AND (?='' OR state=?) ORDER BY held_at DESC`, owner, req.Msg.GetInstanceId(), req.Msg.GetInstanceId(), req.Msg.GetState(), req.Msg.GetState())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -76,8 +89,15 @@ func (s *service) Reservations(ctx context.Context, req *connect.Request[meterv1
 }
 
 func (s *service) Ceiling(ctx context.Context, req *connect.Request[meterv1.CeilingRequest]) (*connect.Response[meterv1.CeilingResponse], error) {
-	var used int64
-	if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(r.quantity),0) FROM reservations r LEFT JOIN instance_intents i ON i.id=r.intent_id LEFT JOIN instances inst ON inst.id=r.instance_id WHERE r.state='held' AND (?='' OR COALESCE(i.requested_by,inst.tenant)=?)`, req.Msg.GetTenant(), req.Msg.GetTenant()).Scan(&used); err != nil {
+	owner, err := ownership.Human(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if claimed := req.Msg.GetTenant(); claimed != "" && claimed != owner {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("tenant must match the verified owner"))
+	}
+	used, err := accounting.CeilingUsage(ctx, s.db, owner, time.Now())
+	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&meterv1.CeilingResponse{Used: used, Limit: s.limit}), nil

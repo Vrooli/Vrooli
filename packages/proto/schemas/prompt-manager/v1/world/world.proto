@@ -92,6 +92,8 @@ enum WorldEventKind {
   WORLD_EVENT_KIND_HEARTBEAT_UPCOMING = 5;
   WORLD_EVENT_KIND_HEARTBEAT_CANCELLED = 6;
   WORLD_EVENT_KIND_AGENT_MESSAGE = 7;
+  // A retained owner changed state or a waiter reattached. This is not a new launch.
+  WORLD_EVENT_KIND_RUN_CHANGED = 8;
 }
 
 message ActiveRunSummary {
@@ -99,6 +101,9 @@ message ActiveRunSummary {
   string agent_id = 2;
   string run_id = 3;
   string started_at = 4;
+  // Empty for an executing heartbeat. Nonempty states retain ownership but
+  // do not prove execution (paused, needs_review, owner_unreachable, etc.).
+  string state = 5;
 }
 
 message UpcomingHeartbeat {
@@ -123,6 +128,8 @@ message WorldEvent {
   // Populated on SNAPSHOT only.
   repeated ActiveRunSummary active_runs = 9;
   repeated UpcomingHeartbeat upcoming = 10;
+  // The complete current registry row on RUN_CHANGED and RUN_STARTED.
+  ActiveRunSummary run_update = 11;
 }
 
 message StreamWorldFeedRequest {

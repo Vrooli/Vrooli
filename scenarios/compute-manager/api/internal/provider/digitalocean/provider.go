@@ -4,6 +4,8 @@ package digitalocean
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -120,10 +122,36 @@ func (p *Provider) Create(ctx context.Context, spec provider.Spec) (provider.Ins
 	return mapDroplet(out.Droplet), nil
 }
 
+// A Droplet ID is a canonical positive number. Reject malformed paths
+// before issuing a delete or interpreting an exact resource lookup.
+func dropletPath(id string) (string, error) {
+	n, err := strconv.ParseUint(id, 10, 63)
+	if err != nil || n == 0 || strconv.FormatUint(n, 10) != id {
+		return "", errors.New("invalid DigitalOcean Droplet ID")
+	}
+	return "/droplets/" + id, nil
+}
+
+func (*Provider) SupportsExactAbsence() {}
+
 func (p *Provider) Describe(ctx context.Context, id string) (provider.Instance, error) {
-	var out dropletEnvelope
-	if err := p.do(ctx, http.MethodGet, "/droplets/"+url.PathEscape(id), nil, &out); err != nil {
+	path, err := dropletPath(id)
+	if err != nil {
 		return provider.Instance{}, err
+	}
+	var out dropletEnvelope
+	if err := p.do(ctx, http.MethodGet, path, nil, &out); err != nil {
+		var missing *provider.HTTPNotFound
+		var response struct {
+			ID string `json:"id"`
+		}
+		if errors.As(err, &missing) && json.Unmarshal(missing.Body, &response) == nil && response.ID == "not_found" {
+			return provider.Instance{}, provider.ErrInstanceNotFound
+		}
+		return provider.Instance{}, err
+	}
+	if strconv.Itoa(out.Droplet.ID) != id {
+		return provider.Instance{}, errors.New("DigitalOcean returned a different Droplet identity")
 	}
 	return mapDroplet(out.Droplet), nil
 }
@@ -141,7 +169,34 @@ func (p *Provider) List(ctx context.Context) ([]provider.Instance, error) {
 }
 
 func (p *Provider) Destroy(ctx context.Context, id string) error {
-	return p.do(ctx, http.MethodDelete, "/droplets/"+url.PathEscape(id), nil, nil)
+	path, err := dropletPath(id)
+	if err != nil {
+		return err
+	}
+	return p.do(ctx, http.MethodDelete, path, nil, nil)
+}
+
+const invoicePageSize = 200
+
+// Providers may cap the requested page size or omit the total. Count rows
+// before filtering so an unrelated product cannot hide the next page.
+type invoiceCursor struct{ seen, total int }
+
+func (c *invoiceCursor) done(rows, total int) (bool, error) {
+	if total > 0 {
+		if c.total != 0 && total != c.total {
+			return false, fmt.Errorf("invoice total changed during pagination")
+		}
+		c.total = total
+	}
+	c.seen += rows
+	if c.total == 0 {
+		return rows < invoicePageSize, nil
+	}
+	if c.seen > c.total || (rows == 0 && c.seen < c.total) {
+		return false, fmt.Errorf("inconsistent invoice page: received %d of %d rows", c.seen, c.total)
+	}
+	return c.seen == c.total, nil
 }
 
 // BillingStatements reads invoice items for the requested period and maps
@@ -152,23 +207,32 @@ func (p *Provider) BillingStatements(ctx context.Context, from, to time.Time) ([
 	if !from.Before(to) {
 		return nil, fmt.Errorf("billing statement range must have an end after its start")
 	}
-	const pageSize = 200
+	var listCursor invoiceCursor
+	seenInvoices := make(map[string]bool)
 	var statements []provider.BillingStatement
 	for page := 1; ; page++ {
 		var invoices invoiceListEnvelope
-		path := fmt.Sprintf("/customers/my/invoices?per_page=%d&page=%d", pageSize, page)
+		path := fmt.Sprintf("/customers/my/invoices?per_page=%d&page=%d", invoicePageSize, page)
 		if err := p.do(ctx, http.MethodGet, path, nil, &invoices); err != nil {
 			return nil, err
 		}
+		if invoices.Invoices == nil {
+			return nil, fmt.Errorf("missing invoice list on page %d", page)
+		}
 		for _, summary := range invoices.Invoices {
-			if summary.UUID == "" {
-				continue
+			if strings.TrimSpace(summary.UUID) == "" || seenInvoices[summary.UUID] {
+				return nil, fmt.Errorf("missing or repeated invoice identity on page %d", page)
 			}
+			seenInvoices[summary.UUID] = true
+			var itemCursor invoiceCursor
 			for itemPage := 1; ; itemPage++ {
 				var invoice invoiceEnvelope
-				itemPath := fmt.Sprintf("/customers/my/invoices/%s?per_page=%d&page=%d", url.PathEscape(summary.UUID), pageSize, itemPage)
+				itemPath := fmt.Sprintf("/customers/my/invoices/%s?per_page=%d&page=%d", url.PathEscape(summary.UUID), invoicePageSize, itemPage)
 				if err := p.do(ctx, http.MethodGet, itemPath, nil, &invoice); err != nil {
 					return nil, err
+				}
+				if invoice.Items == nil {
+					return nil, fmt.Errorf("missing invoice items on page %d", itemPage)
 				}
 				for _, item := range invoice.Items {
 					statement, ok := mapInvoiceItem(item, from, to)
@@ -176,12 +240,20 @@ func (p *Provider) BillingStatements(ctx context.Context, from, to time.Time) ([
 						statements = append(statements, statement)
 					}
 				}
-				if len(invoice.Items) < pageSize || itemPage*pageSize >= invoice.Meta.Total {
+				done, err := itemCursor.done(len(invoice.Items), invoice.Meta.Total)
+				if err != nil {
+					return nil, err
+				}
+				if done {
 					break
 				}
 			}
 		}
-		if len(invoices.Invoices) < pageSize || page*pageSize >= invoices.Meta.Total {
+		done, err := listCursor.done(len(invoices.Invoices), invoices.Meta.Total)
+		if err != nil {
+			return nil, err
+		}
+		if done {
 			break
 		}
 	}
@@ -200,11 +272,8 @@ func mapInvoiceItem(item invoiceItem, from, to time.Time) (provider.BillingState
 	if err != nil {
 		return provider.BillingStatement{}, false
 	}
-	if start.IsZero() {
-		start = from
-	}
-	if end.IsZero() {
-		end = to
+	if start.IsZero() || !end.After(start) {
+		return provider.BillingStatement{}, false
 	}
 	if !end.After(from) || !start.Before(to) {
 		return provider.BillingStatement{}, false
@@ -221,6 +290,12 @@ func mapInvoiceItem(item invoiceItem, from, to time.Time) (provider.BillingState
 		minutes *= 24 * 60
 	case "second", "seconds":
 		minutes /= 60
+	case "minute", "minutes":
+	default:
+		return provider.BillingStatement{}, false
+	}
+	if math.IsNaN(minutes) || minutes >= math.MaxInt64 {
+		return provider.BillingStatement{}, false
 	}
 	return provider.BillingStatement{Provider: "digitalocean", ProviderInstanceID: item.ResourceID, Minutes: int64(math.Ceil(minutes)), From: start, To: end}, true
 }

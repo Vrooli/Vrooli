@@ -1,16 +1,16 @@
 {
   "manifest_version": 3,
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxxjIaU/x520942KSQARlGDNi6T6zWO2SqsujBLLD54nJFcJml4mO4ouazmEiPu3+PkbuT/Q4k+Ytv/9ALLnFo1MYlqWG9EH8TamUfDiLFd7fp9K+LPJGubsN0Zswl/QAoCoBf6JmhwOd6e0J85J5BhVd6OCRpi8TmgcARmqT3vDHOLalFGIx3RaT+jEgwcJtQ06WWM3371c4i1JaGDGvRE+5lwunkj85wd+jYh9x+zHMEkH7UYKUs0xgIENB+Bf6gLtSVYIT7N+T52PHkvVZl6mMvNqqRptfiBj6Gsq4lLG8f+fdOqufqoAmqO+vhLyNG14Ah407N3scR9rSToM69QIDAQAB",
-  "name": "Vrooli Selected Tab Bridge (Prototype)",
-  "version": "0.2.0",
-  "description": "Share one browser tab with an explicitly approved Vrooli session.",
+  "name": "Vrooli Selected Tab Bridge",
+  "version": "0.6.2",
+  "description": "Share a tab or let your Web Console open a dedicated Chrome tab.",
   "minimum_chrome_version": "116",
-  "permissions": ["activeTab", "tabCapture", "offscreen", "scripting", "storage", "alarms"],
-  "optional_permissions": ["management"],
+  "permissions": ["activeTab", "tabCapture", "offscreen", "scripting", "storage", "alarms", "debugger"],
+  "optional_permissions": ["management", "tabGroups"],
   "externally_connectable": { "matches": ["http://localhost/*", "http://127.0.0.1/*"] },
   "optional_host_permissions": [
-    "http://localhost/*",
-    "http://127.0.0.1/*"
+    "http://*/*",
+    "https://*/*"
   ],
   "background": { "service_worker": "service-worker.js" },
   "action": {

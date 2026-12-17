@@ -9,7 +9,10 @@ import (
 	"time"
 
 	"compute-manager/internal/clock"
+	"compute-manager/internal/instance"
 	"compute-manager/internal/module"
+	"compute-manager/internal/ownership"
+	"compute-manager/internal/provider"
 	internalreconcile "compute-manager/internal/reconcile"
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
@@ -25,56 +28,85 @@ type db interface {
 }
 type service struct {
 	reconcileconnect.UnimplementedReconcileServiceHandler
-	db      db
-	run     func(context.Context) ([]*reconcilev1.Finding, error)
-	destroy func(context.Context, string, string) error
+	db  db
+	run func(context.Context) ([]*reconcilev1.Finding, error)
 }
 
 func NewModule(database db) (module.Module, error) {
-	return newModule(database, nil)
+	return NewModuleWithRunner(database, nil)
 }
 
 func NewModuleWithRunner(database db, runner func(context.Context) ([]*reconcilev1.Finding, error)) (module.Module, error) {
-	return newModule(database, runner)
-}
-
-func NewModuleWithRunnerAndDestroy(database db, runner func(context.Context) ([]*reconcilev1.Finding, error), destroy func(context.Context, string, string) error) (module.Module, error) {
-	return newModuleWithDestroy(database, runner, destroy)
-}
-
-func newModule(database db, runner func(context.Context) ([]*reconcilev1.Finding, error)) (module.Module, error) {
-	return newModuleWithDestroy(database, runner, nil)
-}
-
-func newModuleWithDestroy(database db, runner func(context.Context) ([]*reconcilev1.Finding, error), destroy func(context.Context, string, string) error) (module.Module, error) {
 	if database == nil {
 		return module.Module{}, errors.New("reconcile database is required")
 	}
-	s := &service{db: database, run: runner, destroy: destroy}
-	path, h := reconcileconnect.NewReconcileServiceHandler(s)
+	s := &service{db: database, run: runner}
+	path, h := reconcileconnect.NewReconcileServiceHandler(s, ownership.ProviderOperator())
 	return module.Module{Name: "reconcile", Mount: func(r *mux.Router) { r.PathPrefix(path).Handler(h) }, Endpoints: Endpoints}, nil
 }
 
 func (s *service) RunReconciliation(ctx context.Context, _ *connect.Request[reconcilev1.RunReconciliationRequest]) (*connect.Response[reconcilev1.RunReconciliationResponse], error) {
-	if s.run != nil {
-		findings, err := s.run(ctx)
-		if err != nil {
-			return nil, connect.NewError(connect.CodeUnavailable, err)
-		}
-		return connect.NewResponse(&reconcilev1.RunReconciliationResponse{Findings: findings}), nil
+	if s.run == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("provider reconciliation is unavailable"))
 	}
-	result, err := s.list(ctx, "")
+	findings, err := s.run(ctx)
 	if err != nil {
-		return nil, err
+		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
-	return connect.NewResponse(&reconcilev1.RunReconciliationResponse{Findings: result}), nil
+	return connect.NewResponse(&reconcilev1.RunReconciliationResponse{Findings: findings}), nil
+}
+
+// RentalSweepRunner isolates inventories by provider. A failed source must
+// neither prevent another source's reconciliation nor report a clean sweep.
+func RentalSweepRunner(database db, rentals []provider.AbsenceVerifier, configured func(context.Context, string) (bool, error), settle func(context.Context, string, float64) error) func(context.Context) ([]*reconcilev1.Finding, error) {
+	return func(ctx context.Context) ([]*reconcilev1.Finding, error) {
+		var findings []*reconcilev1.Finding
+		var failures []error
+		ran := false
+		for _, rental := range rentals {
+			name := rental.Name()
+			enabled, err := configured(ctx, name)
+			if err != nil {
+				failures = append(failures, fmt.Errorf("%s credential status unavailable", name))
+				continue
+			}
+			if !enabled {
+				var active bool
+				err := database.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM instances WHERE provider=? AND state NOT IN ('destroyed','INSTANCE_STATE_DESTROYED'))`, name).Scan(&active)
+				if err != nil {
+					failures = append(failures, err)
+				} else if active {
+					failures = append(failures, fmt.Errorf("%s has unreconciled rentals but no credential", name))
+				}
+				continue
+			}
+			ran = true
+			rows, err := SweepRunner(database, internalreconcile.Service{Provider: rental}, settle)(ctx)
+			if err != nil {
+				failures = append(failures, fmt.Errorf("%s inventory: %w", name, err))
+				continue
+			}
+			findings = append(findings, rows...)
+		}
+		if len(failures) > 0 {
+			return nil, errors.Join(failures...)
+		}
+		if !ran {
+			return nil, errors.New("no configured rental provider")
+		}
+		return findings, nil
+	}
 }
 
 // SweepRunner builds the provider/local comparison and records each finding
 // durably. It never destroys a provider resource.
 func SweepRunner(database db, provider internalreconcile.Service, settle func(context.Context, string, float64) error) func(context.Context) ([]*reconcilev1.Finding, error) {
 	return func(ctx context.Context) ([]*reconcilev1.Finding, error) {
-		rows, err := database.QueryContext(ctx, `SELECT id,provider_instance_id,state,reservation_id,created_at FROM instances WHERE state <> 'destroyed'`)
+		if provider.Provider == nil || provider.Provider.Name() == "" {
+			return nil, fmt.Errorf("reconciliation provider unavailable")
+		}
+		service := provider
+		rows, err := database.QueryContext(ctx, `SELECT id,provider_instance_id,state,reservation_id,created_at,tenant FROM instances WHERE state NOT IN ('destroyed','INSTANCE_STATE_DESTROYED') AND provider=? AND provider_instance_id<>''`, service.Provider.Name())
 		if err != nil {
 			return nil, err
 		}
@@ -82,10 +114,11 @@ func SweepRunner(database db, provider internalreconcile.Service, settle func(co
 		for rows.Next() {
 			var item internalreconcile.Local
 			var created string
-			if err := rows.Scan(&item.InstanceID, &item.ProviderID, &item.State, &item.ReservationID, &created); err != nil {
+			if err := rows.Scan(&item.InstanceID, &item.ProviderID, &item.State, &item.ReservationID, &created, &item.Owner); err != nil {
 				_ = rows.Close()
 				return nil, err
 			}
+			item.State = strings.ToLower(strings.TrimPrefix(item.State, "INSTANCE_STATE_"))
 			item.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
 			local = append(local, item)
 		}
@@ -96,26 +129,11 @@ func SweepRunner(database db, provider internalreconcile.Service, settle func(co
 		if err := rows.Close(); err != nil {
 			return nil, err
 		}
-		provider.Settle = func(ctx context.Context, item internalreconcile.Local) error {
-			if item.ReservationID != "" {
-				amount := clock.System{}.Now().Sub(item.CreatedAt).Minutes()
-				if amount < 1 {
-					amount = 1
-				}
-				if settle == nil {
-					return fmt.Errorf("settlement is unavailable")
-				}
-				if err := settle(ctx, item.ReservationID, amount); err != nil {
-					return err
-				}
-			}
-			if item.InstanceID != "" {
-				_, err := database.ExecContext(ctx, `UPDATE instances SET state='destroyed',destroyed_at=? WHERE id=?`, clock.System{}.Now().UTC().Format(time.RFC3339Nano), item.InstanceID)
-				return err
-			}
-			return nil
+		service.Settle = func(ctx context.Context, item internalreconcile.Local) error {
+			target := instance.Record{ID: item.InstanceID, Provider: service.Provider.Name(), ProviderInstanceID: item.ProviderID, Tenant: item.Owner, ReservationID: item.ReservationID, CreatedAt: item.CreatedAt}
+			return (instance.Repository{DB: database}).ReconcileAbsent(ctx, target, clock.System{}.Now().UTC(), settle)
 		}
-		observed, err := provider.Sweep(ctx, local)
+		observed, err := service.Sweep(ctx, local)
 		if err != nil {
 			return nil, err
 		}
@@ -129,11 +147,18 @@ func SweepRunner(database db, provider internalreconcile.Service, settle func(co
 				kind = reconcilev1.FindingKind_FINDING_KIND_DESTROYED_OUT_OF_BAND
 			}
 			now := clock.System{}.Now()
-			item := &reconcilev1.Finding{Id: fmt.Sprintf("%d", now.UnixNano()), Kind: kind, Provider: provider.Provider.Name(), ProviderInstanceId: finding.ProviderID, Status: "open", Detail: finding.Detail, ObservedAt: timestamppb.New(now)}
-			if _, err := database.ExecContext(ctx, `INSERT INTO reconcile_findings (id,observed_at,kind,provider,provider_instance_id,instance_id,status,detail_json) VALUES (?,?,?,?,?,?,?,?)`, item.Id, item.ObservedAt.AsTime().Format(time.RFC3339Nano), strings.ToLower(strings.TrimPrefix(kind.String(), "FINDING_KIND_")), item.Provider, item.ProviderInstanceId, item.InstanceId, item.Status, fmt.Sprintf(`{"detail":%q}`, finding.Detail)); err != nil {
+			item := &reconcilev1.Finding{Id: fmt.Sprintf("%d", now.UnixNano()), Kind: kind, Provider: provider.Provider.Name(), ProviderInstanceId: finding.ProviderID, InstanceId: finding.InstanceID, Status: "open", Detail: finding.Detail, ObservedAt: timestamppb.New(now)}
+			if kind == reconcilev1.FindingKind_FINDING_KIND_UNACCOUNTED_AT_PROVIDER {
+				if err := recordUnaccounted(ctx, database, item); err != nil {
+					return nil, err
+				}
+			} else if _, err := database.ExecContext(ctx, insertFinding, item.Id, item.ObservedAt.AsTime().Format(time.RFC3339Nano), strings.ToLower(strings.TrimPrefix(kind.String(), "FINDING_KIND_")), item.Provider, item.ProviderInstanceId, item.InstanceId, item.Status, fmt.Sprintf(`{"detail":%q}`, finding.Detail)); err != nil {
 				return nil, err
 			}
 			out = append(out, item)
+		}
+		if err := checkUnaccounted(ctx, database, service.Provider, local, observed); err != nil {
+			return nil, err
 		}
 		return out, nil
 	}
@@ -187,25 +212,28 @@ func (s *service) GetFinding(ctx context.Context, req *connect.Request[reconcile
 }
 
 func (s *service) QuarantineFinding(ctx context.Context, req *connect.Request[reconcilev1.QuarantineFindingRequest]) (*connect.Response[reconcilev1.QuarantineFindingResponse], error) {
+	// A finding is evidence, never authority to delete the resource.
+	result, err := s.db.ExecContext(ctx, `UPDATE reconcile_findings SET status='quarantined'
+ WHERE id=? AND kind='unaccounted_at_provider' AND provider<>'' AND provider_instance_id<>'' AND instance_id=''
+ AND status IN ('open','quarantined')
+ AND NOT EXISTS (SELECT 1 FROM instances i WHERE i.provider=reconcile_findings.provider
+ AND i.provider_instance_id=reconcile_findings.provider_instance_id
+ AND i.state NOT IN ('destroyed','INSTANCE_STATE_DESTROYED'))`, req.Msg.GetId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
 	response, err := s.GetFinding(ctx, connect.NewRequest(&reconcilev1.GetFindingRequest{Id: req.Msg.GetId()}))
 	if err != nil {
 		return nil, err
 	}
-	finding := response.Msg.GetFinding()
-	if finding.GetKind() != reconcilev1.FindingKind_FINDING_KIND_UNACCOUNTED_AT_PROVIDER || finding.GetProviderInstanceId() == "" {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("only provider-only findings can be quarantined for destruction"))
+	if count != 1 || response.Msg.Finding.Status != "quarantined" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("only an active provider-only finding can be quarantined"))
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE reconcile_findings SET status='quarantined' WHERE id=?`, req.Msg.GetId()); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-	if s.destroy == nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("provider destruction is unavailable"))
-	}
-	if err := s.destroy(ctx, finding.GetProvider(), finding.GetProviderInstanceId()); err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("destroy quarantined provider instance: %w", err))
-	}
-	response.Msg.GetFinding().Status = "quarantined"
-	return connect.NewResponse(&reconcilev1.QuarantineFindingResponse{Finding: response.Msg.GetFinding()}), nil
+	return connect.NewResponse(&reconcilev1.QuarantineFindingResponse{Finding: response.Msg.Finding}), nil
 }
 
 func stamp(value string) *timestamppb.Timestamp {

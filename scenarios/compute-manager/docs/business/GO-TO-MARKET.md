@@ -3,9 +3,9 @@
 This document records launch strategy, positioning, channels, and
 validation experiments for the scenario.
 
-**Nothing is implemented.** The scenario was generated from the
-`react-vite` template and contains template code only. There is no
-launch, no channel and no offer today. Everything below is a plan.
+Compute Manager supports [provider billing and request recovery](../reference/api-endpoints.md).
+This plan concerns a possible managed offering. The direct provider path
+does not establish an approved launch, price or channel for that offering.
 
 **Read this section first if you read nothing else.** Compute Manager is
 **operator infrastructure first and a sellable product second**. The
@@ -117,85 +117,25 @@ company's operational posture, from software shop to infrastructure
 operator" is the clearest statement anywhere of what promoting this offer
 would actually commit to.
 
-### What the provider terms permit
+### Supplier and channel eligibility
 
-The choice of first adapter was made on contract terms before technical
-merit, and the terms are the binding constraint on the entire paid path.
-Seven providers were surveyed. Full clause text, document versions and
-retrieval dates are in
-[`../reference/provider-survey.md`](../reference/provider-survey.md);
-the decision that follows from them is in
-[`../internal/DECISIONS.md`](../internal/DECISIONS.md).
+Both Hetzner and DigitalOcean have [registered adapters](../../api/main.go).
+An operator can configure a provider for direct billing. A successful
+technical probe establishes connectivity only. Keep managed offers unavailable
+until the commercial owner records eligibility for the actual service, region,
+channel and billing account.
 
-| Provider | May we let a customer use capacity we bought? | Governing clause | Programme? | Per-end-customer acceptance? | Revocable? |
-|---|---|---|---|---|---|
-| **Hetzner** | **Yes, under the standard terms** | T&C §7.1 | No | No | Only by terminating the contract |
-| DigitalOcean | Only inside the Partner Program | Partner Terms §1.1, §1.3 | Yes | **Yes, each End Customer individually** | Yes, on programme termination |
-| Linode / Akamai | Prohibited by default; granted on consent to the Reseller Policy | MSA §4.4; Reseller Policy §2, §5 | Yes | Written contract required with every end user | **Yes, "revocable by Linode at any time"** |
-| Scaleway | **No, for Instances.** Other product lines are silent | Instance Specific Conditions | n/a | n/a | n/a |
-| AWS (Lightsail surveyed) | No | Customer Agreement §6.4(c) | Solution Provider or Distribution, neither self-serve | n/a | n/a |
-| Fly.io | No | ToS §1.4(d) | No programme exists | n/a | n/a |
-| Vultr | Not without written permission | AUP; ToS §5(b)(ii) | Signed Partner Agreement; programme acceptance alone is not sufficient | n/a | n/a |
+| Customer path | Evidence required before offering it |
+| --- | --- |
+| Link an existing machine | Verified target and permission. No purchase or subscription required. |
+| Use a provider account | Configured credential reference, verified payer, current quote, explicit confirmation and recoverable receipt. The provider bills the customer. |
+| Rent through Vrooli | Named supplier and service, current agreement review, required partner and customer approvals, channel approval, price and limit decision, verified settlement and retirement, and human promotion. |
 
-**Hetzner is the only one of the seven whose standard terms permit
-granting third parties use rights**, with no partner programme to join, no
-per-customer acceptance step, and no separate revocable policy. §7.1 reads:
-"The Customer is entitled to grant third parties a contractual term of use
-to any services the Customer orders from Hetzner." Three of the seven
-permit resale in some form; four forbid it or gate it behind written
-permission.
-
-Two rows deserve more than a table cell.
-
-**The DigitalOcean conflict, stated plainly.** DigitalOcean is named in
-[`../../PRD.md`](../../PRD.md) as the intended second adapter, chosen for
-per-second billing and geographic diversification. But DigitalOcean's
-Partner Terms §1.3 makes the partner "responsible for ensuring that each
-End Customer agrees to the End Customer Terms in a manner that is legally
-binding upon the End Customer", and reserves DigitalOcean's right to refuse
-service to an End Customer until that acceptance is confirmed. **That is
-mutually exclusive with the stated paid audience**, which is "a subscriber
-who wants managed capacity without holding a cloud account at all". A
-subscriber who must individually accept DigitalOcean's terms has a
-relationship with DigitalOcean, which is the exact thing they were paying
-not to have.
-
-The conflict has three possible resolutions and someone has to pick one
-before the second adapter is written:
-
-1. **DigitalOcean is a second adapter for the free path only.** An operator
-   using their own DigitalOcean credential is unaffected by the Partner
-   Terms, because they are not reselling. This is the cheapest resolution
-   and it keeps `OT-P1-004` intact, because a second provider behind the
-   same interface is still delivered. The router simply must not select
-   DigitalOcean for a Vrooli-owned account.
-2. **The paid path accepts a click-through.** The customer accepts
-   DigitalOcean's End Customer Terms during purchase. This is a smaller
-   change than it sounds, and it is a large change to the product claim.
-3. **A different second provider.** The survey offers Scaleway Elastic
-   Metal, where the Instance-only resale prohibition does not reach. That
-   is a different product shape and a different price point.
-
-Resolution 1 is the recommendation, because it separates the technical goal
-of `OT-P1-004` (a second provider changes no caller) from the commercial
-question (which providers may serve a paid request), and those two are not
-the same question. The routing pool for Vrooli-owned accounts is a
-narrower set than the adapter set, and that distinction should be encoded
-rather than assumed.
-
-**Linode permits resale, but the polarity is easy to get backwards.**
-Akamai's MSA §4.4 is headed *Resale Prohibited* and prohibits it by
-default. Permission comes from a separate Reseller Policy that grants "a
-non-exclusive, revocable right to resell", "revocable by Linode at any
-time". That policy also carries a channel prohibition, §5, verbatim:
-"Reseller is strictly prohibited from marketing, soliciting, or selling any
-Eligible Service to any current customer of Linode, provided that Reseller
-is not prohibited from responding to any inbound inquiry." Inbound is
-fine; outbound to anyone who is already a Linode customer is not. **That is
-a constraint on marketing, not on engineering**, and it is the kind of
-constraint that gets breached by a well-meaning campaign rather than by a
-deliberate decision. Both Linode documents also predate the Akamai rebrand
-and have not been revised since 2023 and 2019 respectively.
+The [dated survey](../reference/provider-survey.md#resale-and-third-party-use)
+holds the original seven-provider comparison. Record changed terms there.
+For each managed offer, attach the decision owner, effective dates, scope,
+exclusions and evidence to the offer review. If a required approval expires,
+stop new sales and preserve access to existing receipts and retirement.
 
 ### The single-supplier risk
 
@@ -315,6 +255,12 @@ commercial work would be exactly backwards.
 
 ### Launch-gating checklist
 
+The [meter declaration](../../.vrooli/monetization.json) and
+[tier seed](../../../landing-page-business-suite/api/startup_seed.go) are
+implementation evidence. Verify the deployed limits separately, including
+the policy for any unlimited tier. A compute-minute allocation cannot by
+itself cap provider spending.
+
 Every line is a hard gate on the paid launch. None is a gate on steps 1
 through 6, which are the free path and ship on their own merits.
 
@@ -325,7 +271,7 @@ through 6, which are the free path and ship on their own merits.
 | 3 | **Tier limits seeded** | Rows exist in `subscription_tier_limits` for `compute_minutes` across all five `plan_tier` values, and an integration test shows a reservation over the limit returning the insufficient-credits sentinel. Without rows, every reservation succeeds and the meter is decorative. |
 | 4 | **Meter declared** | `.vrooli/monetization.json` exists with `compute_minutes` as class `A`, and `enforcement_paths` pointing at real reservation code rather than `api/main.go`. |
 | 5 | **Inventory regenerated** | `go run ./cmd/meter-inventory` has been run in `packages/monetization-go` and the drift test passes. |
-| 6 | **Offer desk node and edge created** | A `compute-manager` deliverable node exists and the `unlocks` edge into `compute_minutes` originates from it. Operator work; today the catalog has no node for this scenario at all. |
+| 6 | **Offer desk node and edge created** | A `compute-manager` deliverable node exists and the `unlocks` edge into `compute_minutes` originates from it. Verify against the current operator-owned catalog. |
 | 7 | **Offer promoted by a human** | A catalog record moved to `active` by an operator. Agents never self-promote. |
 | 8 | **Abuse runbook exists** | A written procedure covering intake, who may destroy an instance without consensus, what the customer is told, and what is preserved for the provider. |
 | 9 | **Single-supplier risk accepted** | A recorded operator decision accepting that one supplier permits the model, that its prices moved by up to 209 percent with nineteen days of notice, and that a shared-account lock stops every customer at once. |

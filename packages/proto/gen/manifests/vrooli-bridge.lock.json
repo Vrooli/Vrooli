@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "vrooli-bridge",
-  "input_digest": "sha256:5b6a59318ff0871bd1cb3ddb72f81df4c173ecdf4d6196a5c53feca99081bbcb",
+  "input_digest": "sha256:a2ac84fa38334011a91a0845aa4ae94767c01b6e8309cea520c07b0cd04a81b0",
   "input_files": [
     "schemas/common/v1/surface.proto",
     "schemas/device-control/v1/desktop/desktop.proto",

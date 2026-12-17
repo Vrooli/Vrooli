@@ -192,3 +192,19 @@ lockfiles yourself before committing. Scripts use `pnpm` directly (no
 Read `docs/guides/choosing-ui.md` before opening `ui/`. Then open
 `scenarios/browser-automation-studio/` to see the same template shape taken to
 completion on the API and CLI side; its UI predates the library shell.
+
+## Review a rental
+
+Use Request in Compute Manager or `compute-manager instance preview` to check monthly provider terms before any paid action. Save the original key for `instance spend-receipt`. See [provider review and recovery](docs/operations/RUNBOOK.md#review-a-provider-purchase).
+
+## Read linked rental terms
+
+Run `compute-manager instance fleet-rentals` with a verified human session to see approved monthly estimates for running machines linked through Bridge. The RPC is `InstanceService.ListFleetRentals`. It returns the current node ID and enrollment generation with each estimate. Match both before displaying it on a machine. The response excludes addresses, credentials, tenant IDs and spend keys.
+
+An adopted VPS uses the owner’s declared monthly amount. A Hetzner server uses its original approved estimate and current scheduled cleanup deadline. Billing can continue after that deadline until provider release. An empty result does not establish that there are no charges. Check the instance inventory and release receipts for unlinked or unresolved resources.
+
+Direct instance requests derive the spending owner from the authenticated human session. The CLI no longer accepts a requester label. Instance lists, intent searches, spend receipts and release operations use that same owner. An ID or idempotency key alone grants no access. Deployment Manager uses its dedicated lifecycle authority for records owned by `deployment-manager`. Legacy rows without an owner are excluded from personal results.
+
+Use [the release procedure](docs/operations/RUNBOOK.md#release-an-owned-instance) for an owned instance. Quarantine only records a provider discrepancy for review. The resource remains in place and charges may continue. Provider-wide setup and reconciliation require a verified personal desktop operator. The static provider catalogue remains public.
+
+The CLI uses its configured bearer credential (`COMPUTE_MANAGER_API_TOKEN`). For a personal desktop, use the local session only with the trusted loopback Compute Manager endpoint. A session rotation changes the personal-local subject. Never use the local proof with a remote API base.

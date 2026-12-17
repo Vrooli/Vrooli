@@ -11,6 +11,8 @@ import "source-ledger/v1/shared/degradation.proto";
 // synced against the files on every read, so a hit never cites stale text.
 service FilesService {
   rpc Search(SearchRequest) returns (SearchResponse);
+  // Confirm all cited versions are still visible before releasing a delayed answer.
+  rpc CheckCitations(CheckCitationsRequest) returns (CheckCitationsResponse);
   rpc ListFeeds(ListFeedsRequest) returns (ListFeedsResponse);
 }
 
@@ -49,6 +51,23 @@ message Hit {
   // The file is longer than the corpus max_file_kb: only its head (or, for
   // logs and tables, its tail) is indexed.
   bool truncated = 12;
+  // Opaque version of the indexed file projection, bound to corpus and path.
+  string revision = 13;
+}
+
+message FileCitation {
+  string path = 1;
+  string revision = 2;
+}
+
+message CheckCitationsRequest {
+  string corpus = 1;
+  repeated FileCitation citations = 2;
+}
+
+message CheckCitationsResponse {
+  // False for missing, changed or excluded files without identifying which.
+  bool current = 1;
 }
 
 message SyncReport {

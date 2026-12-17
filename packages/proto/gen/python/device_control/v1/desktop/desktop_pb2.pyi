@@ -292,7 +292,7 @@ class InvokeAction(_message.Message):
     def __init__(self, element_id: _Optional[str] = ..., observation_revision: _Optional[str] = ..., action_name: _Optional[str] = ...) -> None: ...
 
 class SemanticElement(_message.Message):
-    __slots__ = ("element_id", "name", "editable", "parent_id", "window_id", "role", "label", "states", "x", "y", "width", "height", "supported_actions", "bounds_known", "state_known", "fingerprint")
+    __slots__ = ("element_id", "name", "editable", "parent_id", "window_id", "role", "label", "states", "x", "y", "width", "height", "supported_actions", "bounds_known", "state_known", "fingerprint", "end_offset")
     ELEMENT_ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     EDITABLE_FIELD_NUMBER: _ClassVar[int]
@@ -309,6 +309,7 @@ class SemanticElement(_message.Message):
     BOUNDS_KNOWN_FIELD_NUMBER: _ClassVar[int]
     STATE_KNOWN_FIELD_NUMBER: _ClassVar[int]
     FINGERPRINT_FIELD_NUMBER: _ClassVar[int]
+    END_OFFSET_FIELD_NUMBER: _ClassVar[int]
     element_id: str
     name: str
     editable: bool
@@ -325,7 +326,8 @@ class SemanticElement(_message.Message):
     bounds_known: bool
     state_known: bool
     fingerprint: str
-    def __init__(self, element_id: _Optional[str] = ..., name: _Optional[str] = ..., editable: _Optional[bool] = ..., parent_id: _Optional[str] = ..., window_id: _Optional[str] = ..., role: _Optional[int] = ..., label: _Optional[str] = ..., states: _Optional[_Iterable[str]] = ..., x: _Optional[int] = ..., y: _Optional[int] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., supported_actions: _Optional[_Iterable[str]] = ..., bounds_known: _Optional[bool] = ..., state_known: _Optional[bool] = ..., fingerprint: _Optional[str] = ...) -> None: ...
+    end_offset: int
+    def __init__(self, element_id: _Optional[str] = ..., name: _Optional[str] = ..., editable: _Optional[bool] = ..., parent_id: _Optional[str] = ..., window_id: _Optional[str] = ..., role: _Optional[int] = ..., label: _Optional[str] = ..., states: _Optional[_Iterable[str]] = ..., x: _Optional[int] = ..., y: _Optional[int] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., supported_actions: _Optional[_Iterable[str]] = ..., bounds_known: _Optional[bool] = ..., state_known: _Optional[bool] = ..., fingerprint: _Optional[str] = ..., end_offset: _Optional[int] = ...) -> None: ...
 
 class SemanticObservation(_message.Message):
     __slots__ = ("revision", "expires_at", "process_id", "elements", "refresh_epoch")

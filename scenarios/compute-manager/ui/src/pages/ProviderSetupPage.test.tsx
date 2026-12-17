@@ -1,6 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fetchProviderCatalogue } from "../api/provider-catalogue";
 import { ProviderSetupPage } from "./ProviderSetupPage";
 import { strings } from "../consts/strings";
 
@@ -43,6 +44,21 @@ const akashDescriptor = {
 describe("ProviderSetupPage Akash status", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it("keeps offers visible without inferring readiness or offering actions on denial", async () => {
+    setupMock.listProviders.mockResolvedValue({ providers: [{ ...akashDescriptor,
+      offers: [{ id: "a", label: "Static offer", regions: [] }],
+    }] });
+    setupMock.getReadiness.mockRejectedValue(new Error("permission denied"));
+    const catalogue = await fetchProviderCatalogue();
+    expect(catalogue.providers[0]?.id).toBe("akash");
+    expect(catalogue.readiness.akash).toBeUndefined();
+    render(<ProviderSetupPage />);
+    expect(await screen.findByText(strings.providerSetup.unavailable)).toBeInTheDocument();
+    expect(screen.getByText(/Static offer/)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("akash-readiness")).not.toBeInTheDocument();
+  });
+
   it("states the Akash descriptor is absent instead of inventing readiness", async () => {
     setupMock.listProviders.mockResolvedValue({ providers: [] });
     render(<ProviderSetupPage />);
@@ -74,11 +90,44 @@ describe("ProviderSetupPage Akash status", () => {
     expect(screen.getByTestId("akash-wallet-entry")).toHaveTextContent(strings.providerSetup.akash.marketApiKeyCaveat);
     expect(screen.getByTestId("akash-wallet-entry")).toHaveTextContent(strings.providerSetup.akash.marketApiKeyNextStep);
     expect(screen.getAllByRole("link", { name: strings.providerSetup.akash.secureEntryAction }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("button", { name: /ask me on my phone/i })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: strings.providerSetup.ask })).toHaveLength(2);
     expect(screen.queryByRole("button", { name: /verify/i })).not.toBeInTheDocument();
     expect(setupMock.verifyProvider).not.toHaveBeenCalled();
-    await userEvent.click(screen.getAllByRole("button", { name: /ask me on my phone/i })[0]!);
+    await userEvent.click(screen.getAllByRole("button", { name: strings.providerSetup.ask })[0]!);
     expect(setupMock.beginSetupStep).toHaveBeenCalledWith(expect.objectContaining({ providerId: "akash", stepId: "console-api-key" }));
+  });
+
+  it("rejects readiness from another provider and exposes no actions", async () => {
+    setupMock.listProviders.mockResolvedValue({ providers: [akashDescriptor] });
+    setupMock.getReadiness.mockResolvedValue({ readiness: {
+      providerId: "hetzner", current: "purchase_enabled", credentialStatus: "configured",
+      purchaseEnabled: true, evidence: [], prices: [],
+    } });
+    render(<ProviderSetupPage />);
+    expect(await screen.findByText(strings.providerSetup.unavailable)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByText(strings.providerSetup.eligible)).not.toBeInTheDocument();
+  });
+
+  it("rejects unsupported probes and incomplete price observations despite a purchase flag", async () => {
+    setupMock.listProviders.mockResolvedValue({ providers: [{
+      ...akashDescriptor, id: "hetzner", name: "Hetzner", consoleSteps: [],
+      offers: [{ id: "cx23", regions: ["nbg1"] }],
+    }] });
+    setupMock.getReadiness.mockResolvedValue({ readiness: {
+      providerId: "hetzner", current: "purchase_enabled", credentialStatus: "configured",
+      purchaseEnabled: true, evidence: [], prices: [{
+        provider: "hetzner", region: "nbg1", offerId: "cx23", size: "cx23", currency: "USD",
+        taxBasis: "pre-tax", serverMinorPerMonth: 500n, ipv4MinorPerMonth: 0n,
+        sourceUrl: "https://prices.example.invalid/", sourceVersion: "fixture",
+        observedAt: { seconds: BigInt(Math.floor(Date.now() / 1000)), nanos: 0 },
+      }],
+    } });
+    render(<ProviderSetupPage />);
+    expect(await screen.findByText(strings.providerSetup.invalid)).toBeInTheDocument();
+    expect(screen.getByText(strings.providerSetup.blocked)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByText(strings.providerSetup.eligible)).not.toBeInTheDocument();
   });
 
   it("refreshes readiness while a phone decision is pending", async () => {

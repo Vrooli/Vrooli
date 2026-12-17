@@ -409,6 +409,9 @@ func inputEvidenceCategory(raw []byte) string {
 }
 
 type entry struct {
+	tabInputSource, tabInputURL, tabPreviewSource                      string // guarded by opMu
+	tabInputSequence                                                   uint64
+	tabViewportWidth, tabViewportHeight                                int
 	challengeDocument                                                  string
 	continuityVerified                                                 bool
 	session                                                            *session.Session
@@ -971,6 +974,9 @@ func ensureManagedExtensionSession(e *entry) error {
 // Open creates through the existing BAS session.Manager and only then makes
 // the returned lease available through this access surface.
 func (b *Broker) Open(ctx context.Context, req OpenRequest) (SessionInfo, error) {
+	return b.openForRun(ctx, req, uuid.Nil)
+}
+func (b *Broker) openForRun(ctx context.Context, req OpenRequest, expected uuid.UUID) (SessionInfo, error) {
 	b.mu.RLock()
 	openContext := b.openContext
 	b.mu.RUnlock()
@@ -989,6 +995,9 @@ func (b *Broker) Open(ctx context.Context, req OpenRequest) (SessionInfo, error)
 	}
 	if strings.TrimSpace(trusted.PermissionRef) == "" {
 		return SessionInfo{}, errors.New("trusted Agent Manager browser profile reference is required")
+	}
+	if expected != uuid.Nil && (trusted.RunID != expected.String() || trusted.CallerID != "run:"+expected.String() || trusted.GrantReceipt != req.GrantReceipt) {
+		return SessionInfo{}, errors.New("browser pane identity mismatch")
 	}
 	if info, ok := b.preferredTab(ctx, trusted, req); ok {
 		return info, nil

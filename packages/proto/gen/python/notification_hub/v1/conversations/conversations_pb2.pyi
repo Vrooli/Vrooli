@@ -832,7 +832,7 @@ class GetAskResponse(_message.Message):
     def __init__(self, ask: _Optional[_Union[Ask, _Mapping]] = ...) -> None: ...
 
 class ListAsksRequest(_message.Message):
-    __slots__ = ("open_only", "limit", "cursor", "query", "state_filter", "order", "urgencies", "senders")
+    __slots__ = ("open_only", "limit", "cursor", "query", "state_filter", "order", "urgencies", "senders", "agent_manager_run_id")
     class Order(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
         __slots__ = ()
         ORDER_UNSPECIFIED: _ClassVar[ListAsksRequest.Order]
@@ -853,6 +853,7 @@ class ListAsksRequest(_message.Message):
     ORDER_FIELD_NUMBER: _ClassVar[int]
     URGENCIES_FIELD_NUMBER: _ClassVar[int]
     SENDERS_FIELD_NUMBER: _ClassVar[int]
+    AGENT_MANAGER_RUN_ID_FIELD_NUMBER: _ClassVar[int]
     open_only: bool
     limit: int
     cursor: str
@@ -861,7 +862,8 @@ class ListAsksRequest(_message.Message):
     order: ListAsksRequest.Order
     urgencies: _containers.RepeatedScalarFieldContainer[str]
     senders: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, open_only: _Optional[bool] = ..., limit: _Optional[int] = ..., cursor: _Optional[str] = ..., query: _Optional[str] = ..., state_filter: _Optional[str] = ..., order: _Optional[_Union[ListAsksRequest.Order, str]] = ..., urgencies: _Optional[_Iterable[str]] = ..., senders: _Optional[_Iterable[str]] = ...) -> None: ...
+    agent_manager_run_id: str
+    def __init__(self, open_only: _Optional[bool] = ..., limit: _Optional[int] = ..., cursor: _Optional[str] = ..., query: _Optional[str] = ..., state_filter: _Optional[str] = ..., order: _Optional[_Union[ListAsksRequest.Order, str]] = ..., urgencies: _Optional[_Iterable[str]] = ..., senders: _Optional[_Iterable[str]] = ..., agent_manager_run_id: _Optional[str] = ...) -> None: ...
 
 class ListAsksResponse(_message.Message):
     __slots__ = ("asks", "next_cursor", "total_awaiting", "facets", "closing_window_seconds")

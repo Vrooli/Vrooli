@@ -70,61 +70,67 @@ Every command shown below is a verb declared in
 procedure here needs a verb that document does not declare, the fix is to
 settle the verb there first, not to invent it here.
 
+### Review a provider purchase
+
+The direct rental flow uses the configured provider account. A verified local human operator reviews the price. A coding agent can prepare the requirements and compare local capacity in Vega. A managed deployment uses its own authorization and lifecycle.
+
+1. Open Compute Manager → Providers. Complete the console checks and verify the exact offer. Keep the credential in its authority. Use the Request screen or run a read-only preview with a fresh key.
+
+   ```sh
+   key="review-$(uuidgen)"
+   compute-manager instance preview --idempotency-key "$key" --provider hetzner \
+     --region fsn1 --size cx23 --image ubuntu-24.04 --lifetime-seconds 3600
+   ```
+
+2. Check the selected account, image, region, requested lifetime, monthly server and IPv4 amounts, tax basis, cap and observation expiry. Provider rates apply until release. The monthly reference does not predict the final charge for this duration. Nothing is provisioned by the preview. A missing review digest means the selection cannot be purchased.
+3. Only after explicit approval, choose **Confirm paid request** in the UI or use `instance request` with the exact same flags and `--review-digest` from the preview. An aborted review requires a new preview. Admission can still refuse a reviewed request.
+4. If the outcome is uncertain, keep the original key and run `compute-manager instance spend-receipt "$key"`. Check inventory before considering another order. A missing receipt alone cannot prove that a provider did nothing. The receipt records spend admission. Enrollment, workload fit and provider settlement require separate evidence.
+5. Review the cleanup deadline in inventory. The in-process expiry worker covers Hetzner and DigitalOcean rentals. A delete acknowledgment alone leaves billing uncertain. After an ambiguous release, reconcile the original target and inspect its release receipt.
+
+### Release an owned instance
+
+From Vega open Fleet → Manage rentals, then choose the instance in Compute Manager. This path works independently of Bridge inventory. The owner must be authenticated in Compute Manager. Check the instance ID, provider target and deadline. Use Check status after a lost reply or page reload. The latest receipt also includes automatic expiry and reconciliation. Only a verified writer can review a new release. Confirming the exact ID can permanently delete a rented machine. Disconnecting an adopted server leaves its provider billing in place.
+
+For CLI use, inspect `compute-manager instance get <id>` first. Confirm its provider, instance ID and any data that needs exporting. A provider release can permanently remove the machine. Disconnecting an adopted VPS leaves the external host and its bill with the owner.
+
+Choose a unique release key of 16–128 characters. Save it with the instance ID before dispatch. With explicit owner approval, run `compute-manager instance destroy <id> --confirm-id <id> --idempotency-key <release-key>`. For a lost reply, use `compute-manager instance release-receipt <release-key>`.
+
+A pending or ambiguous receipt requires verification. Do not invent a second key. Check the original provider identity and reservation. Billing can continue. A failed settlement can remain outstanding after the resource is gone. For an adopted machine with a confirmed Bridge archive and incomplete local write, the same release request and key can recover the receipt without repeating the archive.
+
 ### Quarantine An Unaccounted Instance
 
 **Owns:** `COMPUTEM-P0-003` (bidirectional reconciliation).
-**Status: not implemented, never exercised.**
+A provider-only observation may indicate a lost local record or someone
+else’s machine. The provider can continue billing throughout this review.
+Use a verified local operator session with the trusted Compute Manager endpoint.
 
-An unaccounted instance is one the reconciler found at the provider with
-no matching local record. It is billing now. It is also the exact shape a
-reconciler bug produces, so the procedure inspects before anything is
-destroyed, and nothing in the reconciler destroys at all.
-
-Perform these steps:
-
-1. Run `compute-manager reconcile findings --json`.
-2. Find the finding with direction `provider-only`.
-3. Record the provider, the region and the provider-side identifier.
-4. Run `compute-manager reconcile quarantine <finding-id>`.
-5. Confirm the finding state is `quarantined`.
-6. Run `compute-manager intent list --provider-id <provider-side-id>`.
-7. Read the result.
-   - If an intent exists, the instance is ours and the local record was
-     lost. Go to step 8.
-   - If no intent exists, the instance was not created by this scenario.
-     Go to step 11.
-8. Run `compute-manager instance reclaim <finding-id> --intent <intent-id>`.
-9. Confirm the instance now appears in `compute-manager instance list`
-   with an elapsed cost and a remaining lifetime.
-10. Stop. The instance is metered and expiring. If it should not exist,
-    destroy it the ordinary way, with
-    `compute-manager instance destroy <instance-id>`, which confirms
-    against the instance's own name. This procedure ends here.
-11. Confirm with the operator that the instance is not owned by another
-    system that shares the provider account.
-12. Destroy it wherever it was created. This scenario has no verb that
-    destroys a machine it holds no record of, so the provider console,
-    the provider CLI, or the owning system is the only path.
-13. Run `compute-manager reconcile run` and confirm the finding closes
-    because the instance is no longer present at the provider.
-
-Notes on the rationale. Step 4 marks and does not sweep. Quarantine
-changes no provider state; it only stops the finding from being reported
-again on every sweep, so the queue stays readable. There is deliberately
-no `reconcile destroy`: the reconciler reports and never resolves, so a
-reconciler defect cannot delete a running node, including a paying
-customer's. Destruction runs through the instance surface in step 10 or
-outside this scenario in step 12, and the split at step 7 is what decides
-which. Reclaim in step 8 is the ownership branch and it starts the meter,
-which is why it is a different verb from `enroll adopt`; see the note
-under [First Unattended Enrollment](#first-unattended-enrollment).
-Provider billing data is not part of this procedure at any step: it lags
-by hours to more than a day, which makes it a reconciliation signal and
-never a control.
+1. Run `compute-manager reconcile run` and confirm the sweep. A provider error leaves the result uncertain.
+2. Run `compute-manager reconcile list --status open --json`. Find the unaccounted provider resource and record the finding ID, provider and provider instance ID.
+3. Inspect `compute-manager reconcile get <finding-id> --json`. Verify the provider identity and look for a matching acquisition receipt or another system that owns the machine.
+4. Run `compute-manager reconcile quarantine <finding-id>` and confirm the mark. Check `compute-manager reconcile list --status quarantined`. The mark preserves the resource. It conveys no ownership or release authority.
+5. If a local record is missing, investigate the durable intent and recover the original record before using any owner release operation. A tenant’s empty inventory cannot establish that no one owns a machine.
+6. For a machine owned elsewhere, route the decision to its verified owner. Only that owner should decide whether to keep or retire it.
+7. Repeat the sweep. A recorded match changes the finding to `matched`. An exact provider absence changes it to `absent`. A missing list entry alone leaves it active. Check the provider statement separately for final charges.
 
 ### Verify The Instance-Side Drain
 
 **Owns:** `COMPUTEM-P0-004` (expiry enforced twice).
+
+The automated expiry worker currently covers Hetzner only. A passed deadline,
+power-off, accepted DELETE or missing inventory row cannot establish that
+charges have ended. Check the exact provider account and server ID.
+
+* An `unknown` machine with an `ambiguous` release can still incur charges.
+  Preserve its receipt and check provider inventory and billing. Do not
+  submit a second deletion under another key.
+* A `destroyed` machine with a `failed` settlement receipt has verified
+  provider absence but unresolved usage. Reconcile the reservation against
+  the recorded destruction time and provider statement before adjusting it.
+* A `released` receipt records provider absence and local usage closure.
+  Provider invoice rounding and other billable resources still need review.
+
+The tests in `api/internal/expiry` exercise these outcomes without credentials.
+
 **Status: not implemented, never exercised.**
 
 Expiry is enforced in two independent places: a sweeper in this scenario,
@@ -135,8 +141,7 @@ This procedure proves the second one works by removing the first.
 
 Perform these steps:
 
-1. Create an instance with a short lifetime:
-   `compute-manager instance request --lifetime 20m --purpose drain-drill`.
+1. Follow [Review a provider purchase](#review-a-provider-purchase) with a 1,200-second lifetime and an approved drill account.
 2. Wait for the instance state to become `running`.
 3. Record the instance identifier and the expiry timestamp.
 4. Run `make stop` in this scenario directory.
@@ -147,7 +152,7 @@ Perform these steps:
 9. Run `make start`.
 10. Run `compute-manager reconcile run`.
 11. Confirm a finding reports the instance as stopped at the provider.
-12. Run `compute-manager instance destroy <instance-id>` to release the
+12. Run `compute-manager instance destroy <instance-id> --confirm-id <instance-id> --idempotency-key <release-key>` to release the
     resource and settle its usage.
 
 Notes on the rationale. Step 8 checks for powered off, not destroyed. The
@@ -180,7 +185,7 @@ Perform these steps:
 1. Run `compute-manager status --json`.
 2. Confirm the bridge dependency reports healthy and retrieve its onboarding
    public key through the bridge onboarding-key procedure.
-3. Run `compute-manager instance request --lifetime 2h --enroll true`.
+3. Follow [Review a provider purchase](#review-a-provider-purchase) with a 7,200-second lifetime. Inspect the resulting enrollment record.
 4. Do not open a terminal to the instance. Do not type a password.
 5. Wait for the instance state to become `running`.
 6. Run `compute-manager enroll status <instance-id>`.
@@ -191,7 +196,7 @@ Perform these steps:
 10. Search the scenario logs for the instance identifier:
     `make logs | grep <instance-id>`.
 11. Confirm no key material, password or token value appears in any line.
-12. Run `compute-manager instance destroy <instance-id>`.
+12. Run `compute-manager instance destroy <instance-id> --confirm-id <instance-id> --idempotency-key <release-key>`.
 
 Notes on the rationale. Step 4 is the whole test. If any operator action
 is needed between request and online, the requirement has failed even
@@ -225,50 +230,33 @@ Adopt never does.
 `Expiry sweeper last-success age` signal that should fire before it.
 **Status: not implemented, never exercised.**
 
-This is not the drain drill above. The drill removes the sweeper on
-purpose to prove the instance-side timer. This procedure is what to do
-when the sweeper stopped without anyone asking it to, which is the case
-where nobody knows how long instances have been running past expiry.
+A passed deadline, a powered-off host and a healthy API can all coexist
+with ongoing provider charges. Capture evidence before restarting the service.
 
-The failure is quiet by construction. A sweeper that raises no error and
-does no work reports the same green health as a sweeper with nothing to
-do, so the age of its last success is the only signal that separates the
-two.
-
-Perform these steps:
-
-1. Run `compute-manager expiry list --json` and record every instance
-   whose expiry is already in the past.
-2. Read the sweeper's last-success age from the same output. Treat an
-   age longer than one sweep interval as a stopped sweeper, not a slow
-   one.
-3. Do not restart the scenario yet. A restart resets the evidence and the
-   next sweep will destroy the backlog before anyone has read it.
-4. Run `make logs` and search for the sweep. Establish which of the three
-   it is: the loop is not running, the loop is running and every pass
-   fails, or the loop is running and the query returns nothing it should
-   have returned.
-5. Run `compute-manager expiry run` to sweep once on demand, and read
-   the result against the list recorded in step 1.
-6. Confirm each recorded instance reaches a destroyed state.
-7. For every instance in step 1 that the sweep did not settle, follow
-   `compute-manager instance destroy <instance-id>` individually. A
-   sweeper that skipped an instance once will skip it again.
-8. Run `compute-manager reconcile run` and confirm no `local-only`
-   finding remains for the instances just destroyed.
-9. Record the elapsed overrun per instance in
-   [`../internal/PROBLEMS.md`](../internal/PROBLEMS.md). Overrun is the
-   cost of the outage and it is the only number that says whether this
-   was expensive.
-
-Notes on the rationale. Step 3 is the step people skip. The backlog is
-the diagnostic: its size says how long the sweeper has been dead, and its
-contents say whether the sweeper failed on a class of instance rather
-than on all of them. Step 5 uses the on-demand verb rather than a
-restart, so the loop's own state stays observable. If the instance-side
-first-boot timer has already powered instances off, that is the backstop
-working and not a reason to relax; a powered-off instance still bills on
-most providers, so step 7 is what actually stops the meter.
+1. In the original buyer’s verified session, run `compute-manager instance list --json`.
+   Compare each rental deadline with UTC now. Save the provider, exact target ID,
+   deadline and any previous release key privately.
+2. Read `compute-manager instance get <instance-id> --json` and, when available,
+   `compute-manager instance release-receipt <key> --json`. Check the matching
+   provider account and resource. A missing permission or a timeout leaves
+   billing unresolved.
+3. Inspect `vrooli scenario logs compute-manager --tail 100` for expiry sweep
+   errors. The CLI exposes neither an on-demand expiry sweep nor a last-success
+   clock. Silence alone cannot establish that the worker ran.
+4. If a release was dispatched, keep its original receipt. Never submit a new
+   delete to resolve an uncertain reply. With provider access enabled, the
+   server rechecks up to eight eligible operations per provider each sweep,
+   oldest first, after at least one minute. It verifies the owner, fulfilled
+   purchase and current held reservation. Only an exact absence response can
+   close the rental. If the resource remains visible or access fails, escalate
+   with the original receipt and provider evidence.
+5. For a rental with no release claim, review the exact target and data-loss
+   risk with the owner using [Release an owned instance](#release-an-owned-instance).
+   If deletion is confirmed but settlement is still open, follow
+   [settlement recovery](#provider-deletion-confirmed-with-usage-still-open).
+6. Record the time between the deadline and verified absence. Compare the
+   final provider invoice separately. Elapsed overrun alone cannot establish
+   the billed amount.
 
 ### Respond To A Reservation Settle Failure
 
@@ -299,12 +287,12 @@ Perform these steps:
 3. Decide whether the instance should keep running. Uncovered capacity
    is a business decision, not an operational one, so an operator makes
    it and the runbook does not.
-   - To keep it, add credit for the tenant in
-     `landing-page-business-suite`, then run
-     `compute-manager meter usage --instance <instance-id>` and confirm
-     a reservation reopens on the next heartbeat.
-   - To stop it, run `compute-manager instance destroy <instance-id>`.
-     Destroy is the only stop; there is no pause that reduces the bill.
+   - To keep it, verify funding and the ceiling with the owner. Check
+     `compute-manager meter reservations --instance-id <instance-id> --json`
+     for a current held reservation. Escalate missing coverage. Adding
+     credit alone cannot establish that the rental is covered.
+   - To stop it, follow [Release an owned instance](#release-an-owned-instance).
+     Check existing receipts before approving a release.
 4. Confirm the tenant's ceiling in `compute-manager meter ceiling`
    before adding credit. A refusal that was correct is not an incident,
    and reopening a reservation past a ceiling converts a working control
@@ -356,7 +344,7 @@ Perform these steps:
    intent still in `creating` past its expected transition is a possible
    lost response.
 4. Run `compute-manager reconcile run`.
-5. Read `compute-manager reconcile findings --json` and match each
+5. Read `compute-manager reconcile list --json` and match each
    `provider-only` finding to an intent from step 3 by its idempotency
    key. A match means the provider created the machine and this scenario
    never heard about it.
@@ -459,33 +447,87 @@ behaviour that would produce the symptom does not exist yet.
 | Provisioning refuses with an out-of-credit result | Business suite reachability, tenant credit balance | Add credit, then retry the request | This is a correct refusal, not an incident. Escalate only if credit is present. |
 | Provisioning refuses and the business suite is unreachable | Business suite `/health`, network reachability | Restore the business suite, then retry | Fail closed is deliberate. Do not add a bypass. A machine that boots unmetered is cost that grows hourly and cannot be recovered afterwards. |
 | Instances are created but stay un-enrolled | `compute-manager enroll status`, bridge `/health` | Restore the bridge; the enrollment queue drains on its own | Expected during a bridge outage; sustained failure after key retrieval is a defect. |
-| Reconciler reports a `provider-only` finding | `compute-manager reconcile findings` | Follow [Quarantine An Unaccounted Instance](#quarantine-an-unaccounted-instance) | Escalate if findings recur for the same provider identifier after resolution. |
-| Reconciler reports a `local-only` finding | `compute-manager reconcile findings`, provider console | Close the usage window on the local record rather than continuing to meter | Escalate if metered usage continued past the provider's last-seen timestamp. |
+| Reconciler reports a `provider-only` finding | `compute-manager reconcile list` | Follow [Quarantine An Unaccounted Instance](#quarantine-an-unaccounted-instance) | Escalate if findings recur for the same provider identifier after resolution. |
+| Reconciler reports a `local-only` finding | `compute-manager reconcile list`, provider console | Close the usage window on the local record rather than continuing to meter | Escalate if metered usage continued past the provider's last-seen timestamp. |
 | A provider call succeeded but the response was lost | `compute-manager intent list --state creating` | Run `compute-manager reconcile run` and let the sweep match the intent to the created instance | This is the failure mode intent-before-action exists for. Escalate only if the sweep cannot match. |
 | Metered cost diverges from the provider bill | `compute-manager reconcile cost --day <date>` | Investigate the divergence; do not adjust the meter to match the bill | Provider billing lags by hours to more than a day. Only a sustained divergence is real. |
 | A provider is unreachable, rate limiting, or timing out | `compute-manager provider list`, `compute-manager intent list --state creating` | Follow [Respond To A Provider Outage, Rate Limit Or Timeout](#respond-to-a-provider-outage-rate-limit-or-timeout) | Existing instances are unaffected. Escalate only if a lost response cannot be matched to a finding. |
-| Instances are running past their expiry | `compute-manager expiry list`, sweeper last-success age | Follow [Respond To An Expiry Sweep Failure](#respond-to-an-expiry-sweep-failure) | Both enforcement paths have failed if the instance is also still powered on. |
+| Instances are running past their expiry | `compute-manager instance list --json`, release receipt and sweep errors | Follow [Respond To An Expiry Sweep Failure](#respond-to-an-expiry-sweep-failure) | Check the provider identity and preserve the original release key. |
 | A running instance is not covered by a reservation | `compute-manager meter reservations`, `compute-manager meter ceiling` | Follow [Respond To A Reservation Settle Failure](#respond-to-a-reservation-settle-failure) | Uncovered capacity is a business decision. An operator decides whether to fund it or destroy it. |
 | A provider credential is suspected compromised | `compute-manager provider list`, provider console audit log | Follow [Rotate A Provider Credential](#rotate-a-provider-credential), revoke-first ordering | The worst outcome available in this scenario. Treat as P0 and read [`../internal/SECURITY.md`](../internal/SECURITY.md). |
 
 ## Backup / Restore
 
-Compute Manager holds the only durable record of what has been bought and
-what it cost. Losing that database does not stop the provider from
-charging, so a backup gap here is a financial exposure and not only a data
-loss. Restoring a stale copy is worse than restoring nothing, because a
-stale copy makes live instances look unaccounted and makes destroyed ones
-look live.
+The local ledger connects provider targets, owner approvals, reservation
+IDs, recovery jobs and release receipts. Provider billing continues during
+an outage. The subscription service owns its settlement ledger and the
+credential authority owns credentials. A database backup cannot restore
+either service.
 
-| Data | Backup Procedure | Restore Procedure | Status |
-|---|---|---|---|
-| SQLite database (intents, instances, receipts, findings) | deferred | deferred | Define before the first real provider credential is configured, not before deployment. |
-| Provider API credentials | not applicable | not applicable | Held by the credential authority, never in this scenario's storage. Nothing to back up here. |
-| Reservation and settlement records | not applicable | not applicable | Owned by `landing-page-business-suite`. This scenario holds references only. |
+### Capture a consistent checkpoint
 
-After any restore, run the reconciler before trusting the inventory. The
-bidirectional sweep is what turns a possibly stale local record set back
-into a picture of what actually exists.
+Use the actual SQLite path resolved for this scenario instance under
+`SCENARIO_DATA_DIR`. Use absolute paths. Set `SOURCE_DB` to that file and `BACKUP_ROOT` to
+an existing private, encrypted backup directory. Run the following in Bash
+with the SQLite CLI installed. The online backup includes committed WAL
+data while the lifecycle worker continues enforcing deadlines. Keep the
+files private and retain the digest independently.
+
+```bash
+(
+  set -eu
+  umask 077
+  test -f "$SOURCE_DB"
+  test -d "$BACKUP_ROOT"
+  checkpoint=$(mktemp -d "$BACKUP_ROOT/compute-XXXXXXXX")
+  cd "$checkpoint"
+  sqlite3 -bail -readonly "$SOURCE_DB" ".timeout 5000" ".backup ledger.db"
+  test "$(sqlite3 -readonly ledger.db 'PRAGMA integrity_check')" = ok
+  sqlite3 -bail -readonly ledger.db 'SELECT count(*) FROM instances;
+    SELECT count(*) FROM instance_intents;
+    SELECT count(*) FROM reservations;
+    SELECT count(*) FROM release_operations;' > counts
+  sha256sum ledger.db > SHA256SUMS
+  pwd
+)
+```
+
+### Rehearse recovery before cutover
+
+Set `CHECKPOINT` to the verified directory and `RECOVERY_ROOT` to an
+existing private staging directory. Compare the checksum with the separately
+retained digest first. Always prepare a new copy in an empty directory.
+
+```bash
+(
+  set -eu
+  umask 077
+  test -d "$RECOVERY_ROOT"
+  recovered=$(mktemp -d "$RECOVERY_ROOT/recovered-XXXXXXXX")
+  cd "$CHECKPOINT"
+  sha256sum -c SHA256SUMS
+  cp ledger.db "$recovered/compute-manager.db"
+  test "$(sqlite3 -readonly "$recovered/compute-manager.db" 'PRAGMA integrity_check')" = ok
+  printf '%s\n' "$recovered"
+)
+```
+
+Keep the recovered copy isolated from live credentials, Bridge and
+provider effects. Check the schema and restart behavior from the scenario
+API directory with
+`go test ./handlers/instance -run TestBuyerDisconnectAfterCreateKeepsRentalRecoverable`.
+That drill uses a synthetic rental and a fresh service. It does not attest
+to the contents of an operator checkpoint.
+
+Before any live cutover, compare the checkpoint's open intents, resource
+IDs, owners, expiry times, queued enrollment and release receipts against
+current provider inventory and subscription holds. Preserve the original
+database and sidecars as a unit. Avoid replacing a running database or
+mixing WAL files across copies. Resolve differences before enabling a
+writer. A stale claim can repeat an external operation. Escalate ambiguous
+purchases to the owner with the original request reference. Never create a
+replacement to test recovery. Verify the restored instance in the original
+buyer session and reconcile the final invoice independently.
 
 ## Maintenance Tasks
 
@@ -495,7 +537,7 @@ into a picture of what actually exists.
 | Inspect logs | as needed | `make logs` |
 | Regenerate endpoints | after API endpoint changes | `make endpoints` |
 | Regenerate UI strings | after i18n changes | `cd ui && pnpm strings:gen` |
-| Review reconciliation findings | daily, once the reconciler exists | `compute-manager reconcile findings` |
+| Review reconciliation findings | daily, once the reconciler exists | `compute-manager reconcile list` |
 | Compare metered cost against the provider bill | daily, once cost reconciliation exists (`COMPUTEM-P1-003`) | `compute-manager reconcile cost --day <date>` |
 | Rotate the provider API credential | on the provider's rotation policy, and immediately on suspicion | [Rotate A Provider Credential](#rotate-a-provider-credential) |
 | Re-read the provider's reselling terms per service | on provider terms change | A general agreement can be overridden by a per-service annex. Check the annex, not only the general terms. |
@@ -525,3 +567,40 @@ problem:
 - [`../guides/troubleshooting.md`](../guides/troubleshooting.md) - common fixes
 - [`../reference/configuration.md`](../reference/configuration.md) - runtime configuration
 - [`../../PRD.md`](../../PRD.md) - operational targets these procedures validate
+
+### Provider deletion confirmed with usage still open
+
+When the provider has confirmed deletion and the subscription session is unavailable, restore the original account session and check the release receipt again after the next expiry sweep. The worker revisits eligible records older than a minute in batches of 16 per provider. It uses the stored destruction time and checks the reservation, tenant and fulfilled intent. It never issues a second deletion for settlement. If a reservation has expired or the ownership records disagree, preserve the receipt for reconciliation. A provider invoice remains separate evidence.
+
+### Verify settled minutes
+
+Use `compute-manager meter usage --instance-id <instance-id> --json` with
+the original buyer session. Match the owner, resource and exact interval.
+New settlements record whole compute minutes after subscription confirmation.
+A later sign-in preserves the verified destruction time. An empty result can
+mean missing historical evidence or unresolved settlement. Check the reservation
+and receipt before drawing conclusions about cost. Use the provider invoice
+for currency charges.
+
+### Compare the subscription account before ordering
+
+On a new direct cloud review, compare the subscription account reference
+with the one on a known purchase for the same owner. The reference is
+specific to that owner and subscription account. It is distinct from the
+provider account and the order key. Stop if the reference changes
+unexpectedly. Verify the linked subscription and request a fresh review.
+The reference grants no authority and cannot be used to sign in.
+
+Use `compute-manager instance spend-receipt <original-key>` to read the
+reference stored at review time, including after an account switch. Older
+receipts can omit it. A review identifies the intended subscription account.
+Only a confirmed settlement establishes usage.
+
+Automatic subscription refresh checks the full original account binding,
+the fulfilled purchase, the provider target and the active hold. Switching
+the linked account cannot transfer an existing rental. Restore the original
+binding and session, then verify the successor in
+`compute-manager meter reservations --instance-id <instance-id> --json`.
+A missing historical binding requires reconciliation. A failed refresh
+leaves the original hold and rental deadline unchanged. The provider
+may continue billing while the issue is unresolved.

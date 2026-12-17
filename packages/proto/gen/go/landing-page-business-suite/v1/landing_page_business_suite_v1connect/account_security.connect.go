@@ -36,6 +36,9 @@ const (
 	// AccountSecurityServiceListSessionsProcedure is the fully-qualified name of the
 	// AccountSecurityService's ListSessions RPC.
 	AccountSecurityServiceListSessionsProcedure = "/landing_page_business_suite.v1.AccountSecurityService/ListSessions"
+	// AccountSecurityServiceRemoveProviderLinkProcedure is the fully-qualified name of the
+	// AccountSecurityService's RemoveProviderLink RPC.
+	AccountSecurityServiceRemoveProviderLinkProcedure = "/landing_page_business_suite.v1.AccountSecurityService/RemoveProviderLink"
 	// AccountSecurityServiceRevokeSessionProcedure is the fully-qualified name of the
 	// AccountSecurityService's RevokeSession RPC.
 	AccountSecurityServiceRevokeSessionProcedure = "/landing_page_business_suite.v1.AccountSecurityService/RevokeSession"
@@ -57,6 +60,7 @@ const (
 // landing_page_business_suite.v1.AccountSecurityService service.
 type AccountSecurityServiceClient interface {
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
+	RemoveProviderLink(context.Context, *connect.Request[v1.RemoveProviderLinkRequest]) (*connect.Response[v1.RemoveProviderLinkResponse], error)
 	RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
 	RevokeOtherSessions(context.Context, *connect.Request[v1.RevokeOtherSessionsRequest]) (*connect.Response[v1.RevokeOtherSessionsResponse], error)
 	StartReauthentication(context.Context, *connect.Request[v1.StartReauthenticationRequest]) (*connect.Response[v1.StartReauthenticationResponse], error)
@@ -80,6 +84,12 @@ func NewAccountSecurityServiceClient(httpClient connect.HTTPClient, baseURL stri
 			httpClient,
 			baseURL+AccountSecurityServiceListSessionsProcedure,
 			connect.WithSchema(accountSecurityServiceMethods.ByName("ListSessions")),
+			connect.WithClientOptions(opts...),
+		),
+		removeProviderLink: connect.NewClient[v1.RemoveProviderLinkRequest, v1.RemoveProviderLinkResponse](
+			httpClient,
+			baseURL+AccountSecurityServiceRemoveProviderLinkProcedure,
+			connect.WithSchema(accountSecurityServiceMethods.ByName("RemoveProviderLink")),
 			connect.WithClientOptions(opts...),
 		),
 		revokeSession: connect.NewClient[v1.RevokeSessionRequest, v1.RevokeSessionResponse](
@@ -118,6 +128,7 @@ func NewAccountSecurityServiceClient(httpClient connect.HTTPClient, baseURL stri
 // accountSecurityServiceClient implements AccountSecurityServiceClient.
 type accountSecurityServiceClient struct {
 	listSessions            *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	removeProviderLink      *connect.Client[v1.RemoveProviderLinkRequest, v1.RemoveProviderLinkResponse]
 	revokeSession           *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
 	revokeOtherSessions     *connect.Client[v1.RevokeOtherSessionsRequest, v1.RevokeOtherSessionsResponse]
 	startReauthentication   *connect.Client[v1.StartReauthenticationRequest, v1.StartReauthenticationResponse]
@@ -128,6 +139,12 @@ type accountSecurityServiceClient struct {
 // ListSessions calls landing_page_business_suite.v1.AccountSecurityService.ListSessions.
 func (c *accountSecurityServiceClient) ListSessions(ctx context.Context, req *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
 	return c.listSessions.CallUnary(ctx, req)
+}
+
+// RemoveProviderLink calls
+// landing_page_business_suite.v1.AccountSecurityService.RemoveProviderLink.
+func (c *accountSecurityServiceClient) RemoveProviderLink(ctx context.Context, req *connect.Request[v1.RemoveProviderLinkRequest]) (*connect.Response[v1.RemoveProviderLinkResponse], error) {
+	return c.removeProviderLink.CallUnary(ctx, req)
 }
 
 // RevokeSession calls landing_page_business_suite.v1.AccountSecurityService.RevokeSession.
@@ -162,6 +179,7 @@ func (c *accountSecurityServiceClient) GetSignInDeliveryStatus(ctx context.Conte
 // landing_page_business_suite.v1.AccountSecurityService service.
 type AccountSecurityServiceHandler interface {
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
+	RemoveProviderLink(context.Context, *connect.Request[v1.RemoveProviderLinkRequest]) (*connect.Response[v1.RemoveProviderLinkResponse], error)
 	RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
 	RevokeOtherSessions(context.Context, *connect.Request[v1.RevokeOtherSessionsRequest]) (*connect.Response[v1.RevokeOtherSessionsResponse], error)
 	StartReauthentication(context.Context, *connect.Request[v1.StartReauthenticationRequest]) (*connect.Response[v1.StartReauthenticationResponse], error)
@@ -180,6 +198,12 @@ func NewAccountSecurityServiceHandler(svc AccountSecurityServiceHandler, opts ..
 		AccountSecurityServiceListSessionsProcedure,
 		svc.ListSessions,
 		connect.WithSchema(accountSecurityServiceMethods.ByName("ListSessions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accountSecurityServiceRemoveProviderLinkHandler := connect.NewUnaryHandler(
+		AccountSecurityServiceRemoveProviderLinkProcedure,
+		svc.RemoveProviderLink,
+		connect.WithSchema(accountSecurityServiceMethods.ByName("RemoveProviderLink")),
 		connect.WithHandlerOptions(opts...),
 	)
 	accountSecurityServiceRevokeSessionHandler := connect.NewUnaryHandler(
@@ -216,6 +240,8 @@ func NewAccountSecurityServiceHandler(svc AccountSecurityServiceHandler, opts ..
 		switch r.URL.Path {
 		case AccountSecurityServiceListSessionsProcedure:
 			accountSecurityServiceListSessionsHandler.ServeHTTP(w, r)
+		case AccountSecurityServiceRemoveProviderLinkProcedure:
+			accountSecurityServiceRemoveProviderLinkHandler.ServeHTTP(w, r)
 		case AccountSecurityServiceRevokeSessionProcedure:
 			accountSecurityServiceRevokeSessionHandler.ServeHTTP(w, r)
 		case AccountSecurityServiceRevokeOtherSessionsProcedure:
@@ -237,6 +263,10 @@ type UnimplementedAccountSecurityServiceHandler struct{}
 
 func (UnimplementedAccountSecurityServiceHandler) ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("landing_page_business_suite.v1.AccountSecurityService.ListSessions is not implemented"))
+}
+
+func (UnimplementedAccountSecurityServiceHandler) RemoveProviderLink(context.Context, *connect.Request[v1.RemoveProviderLinkRequest]) (*connect.Response[v1.RemoveProviderLinkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("landing_page_business_suite.v1.AccountSecurityService.RemoveProviderLink is not implemented"))
 }
 
 func (UnimplementedAccountSecurityServiceHandler) RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error) {

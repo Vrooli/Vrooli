@@ -11,6 +11,7 @@ import (
 	"time"
 
 	internalinstance "compute-manager/internal/instance"
+	"compute-manager/internal/ownership"
 	"connectrpc.com/connect"
 	instancev1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -62,7 +63,10 @@ func (s *service) RequestRenewal(ctx context.Context, req *connect.Request[insta
 		}
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
-	if record.State != instancev1.InstanceState_INSTANCE_STATE_RUNNING.String() || record.Tenant == "" || record.ExpiresAt.IsZero() {
+	if record.Tenant != ownership.DeploymentManager {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("instance not found"))
+	}
+	if record.State != instancev1.InstanceState_INSTANCE_STATE_RUNNING.String() || record.ExpiresAt.IsZero() {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("renewal requires a running owned instance with a persisted expiry"))
 	}
 	requested := req.Msg.GetRequestedUntil().AsTime().UTC()
@@ -73,7 +77,7 @@ func (s *service) RequestRenewal(ctx context.Context, req *connect.Request[insta
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("persisted acquisition quote/admission receipt is unavailable"))
 	}
-	if spend.Provider != record.Provider || spend.Decision != "approved" || spend.QuoteState != "approved" {
+	if spend.Owner != record.Tenant || spend.InstanceID != record.ID || spend.Provider != record.Provider || spend.Decision != "approved" || spend.QuoteState != "approved" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("persisted quote/admission does not authorize this instance provider"))
 	}
 	quote, _ := json.Marshal(renewalQuoteBinding{SpendKey: spend.IdempotencyKey, Provider: spend.Provider, OfferID: spend.OfferID, Region: spend.Region, Size: spend.Size, Term: spend.Term, Currency: spend.Currency, ServerMinor: spend.ServerMinor, IPv4Minor: spend.IPv4Minor, TotalMinor: spend.MonthlyMinor, TaxBasis: spend.TaxBasis, SourceURL: spend.SourceURL, SourceVersion: spend.SourceVersion, ObservedAt: spend.ObservedAt.UTC().Format(time.RFC3339Nano), QuoteExpiresAt: spend.ExpiresAt.UTC().Format(time.RFC3339Nano), QuoteState: spend.QuoteState, QuoteReason: spend.QuoteReason, CapCurrency: spend.CapCurrency, CapMonthlyMinor: spend.CapMonthly, CapTaxBasis: spend.CapTaxBasis, Decision: spend.Decision, AdmissionReason: spend.AdmissionReason, ProvenanceFingerprint: spend.PriceProvenanceFingerprint})
@@ -106,6 +110,9 @@ func (s *service) GetRenewalReceipt(ctx context.Context, req *connect.Request[in
 	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
+	if r.Owner != ownership.DeploymentManager {
+		return nil, connect.NewError(connect.CodeNotFound, internalinstance.ErrRenewalNotFound)
 	}
 	return connect.NewResponse(&instancev1.GetRenewalReceiptResponse{Receipt: renewalProto(r)}), nil
 }

@@ -1,6 +1,6 @@
 ---
 name: "compute-manager"
-description: "Rent, track and retire remote compute: request a remote server or GPU instance, see what it costs and how much of the compute ceiling is used, extend or destroy an instance, and reconcile instances against the provider so nothing leaks."
+description: "Rent, track and retire remote compute: request a remote server or GPU instance, see what it costs and how much of the compute ceiling is used, check release receipts, and reconcile instances against the provider so nothing leaks."
 license: "CC-BY-4.0"
 metadata:
   kind: "skill"
@@ -24,10 +24,12 @@ Instances are provisioned through intents and metered; the provider's list is re
 | Request an instance | `compute-manager instance request` |
 | What is running | `compute-manager instance list`, `compute-manager instance get` |
 | What it costs | `compute-manager meter usage`, `compute-manager meter reservations`, `compute-manager meter ceiling` |
-| Keep or retire it | `compute-manager instance extend`, `compute-manager instance destroy` |
+| Check a release | `compute-manager instance get <id>` returns the latest receipt, including expiry. Use `compute-manager instance release-receipt <key>` for an exact operation. |
 | Adopt a host you already own | `compute-manager instance adopt` |
 | Find orphaned or leaked instances | `compute-manager reconcile run`, `compute-manager reconcile list` |
 
 Run `compute-manager <group> <command> --help` for flags.
 
-`instance destroy` and `reconcile quarantine` are destructive; confirm the target first.
+Provider setup, reconciliation and quarantine require a verified local operator. Ask that operator to review a provider-only finding. Quarantine records the review state. The resource stays in place and charges may continue.
+
+For a confirmed owner release, preserve the original request key and check its receipt. An ambiguous result requires investigation. Never issue another deletion with a fresh key. Releasing an adopted VPS only disconnects its Bridge attachment. The external provider keeps billing.

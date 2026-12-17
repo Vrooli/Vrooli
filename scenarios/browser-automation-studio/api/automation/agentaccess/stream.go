@@ -69,7 +69,7 @@ func (b *Broker) IssueStreamCookie(ctx context.Context, sessionID, receipt strin
 		return StreamCookie{}, err
 	}
 	defer e.opMu.Unlock()
-	if e.session == nil && (role != StreamObserve || !activeTabPreview(e)) {
+	if e.session == nil && (!e.profile.View || !activeTabPreview(e)) {
 		return StreamCookie{}, sessionpermission.ErrDenied
 	}
 	b.mu.RLock()
@@ -102,7 +102,18 @@ func (b *Broker) IssueStreamCookie(ctx context.Context, sessionID, receipt strin
 	if e.session == nil && (!ok || claims.ExpiresAt.After(e.socketTicketExpiry)) {
 		return StreamCookie{}, sessionpermission.ErrDenied
 	}
-	name, value, err := cookies.IssueSessionStreamCookieRole(sessionID, executionID, leaseID, string(role), claims.ExpiresAt)
+	var name, value string
+	if e.session == nil && role == StreamControl {
+		issuer, ok := cookies.(interface {
+			IssueTabControlCookie(string, string, string, time.Time) (string, string, error)
+		})
+		if !ok {
+			return StreamCookie{}, sessionpermission.ErrDenied
+		}
+		name, value, err = issuer.IssueTabControlCookie(sessionID, executionID, leaseID, claims.ExpiresAt)
+	} else {
+		name, value, err = cookies.IssueSessionStreamCookieRole(sessionID, executionID, leaseID, string(role), claims.ExpiresAt)
+	}
 	if err != nil {
 		return StreamCookie{}, err
 	}

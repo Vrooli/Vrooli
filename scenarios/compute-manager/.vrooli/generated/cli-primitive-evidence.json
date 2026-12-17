@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "compute-manager",
   "generator": "v1.0.0",
-  "manifest_hash": "af3c692cdf126380ca2efb158c7ea0d3db77b1d6742bc21d00f73248b336cce1",
+  "manifest_hash": "cedc19b0f577b82fa6e777b67af94f351042db3ba1a8d2485a5a67b1fda9c3d6",
   "commands": [
     {
       "path": "instance adopt",
@@ -15,20 +15,28 @@
       "observed_primitive": "proto_mutation"
     },
     {
-      "path": "instance extend",
+      "path": "instance destroy",
       "group": "instance",
-      "command": "extend",
-      "binding": "InstanceService.ExtendInstance",
+      "command": "destroy",
+      "binding": "InstanceService.DestroyInstance",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "instance fleet-rentals",
+      "group": "instance",
+      "command": "fleet-rentals",
+      "binding": "InstanceService.ListFleetRentals",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
     },
     {
       "path": "instance get",
       "group": "instance",
       "command": "get",
       "binding": "InstanceService.GetInstance",
-      "declared_primitive": "proto_mutation",
-      "observed_primitive": "proto_mutation"
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
     },
     {
       "path": "instance list",
@@ -39,12 +47,36 @@
       "observed_primitive": "proto_list"
     },
     {
+      "path": "instance preview",
+      "group": "instance",
+      "command": "preview",
+      "binding": "InstanceService.PreviewInstance",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "instance release-receipt",
+      "group": "instance",
+      "command": "release-receipt",
+      "binding": "InstanceService.GetDestroyReceipt",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
       "path": "instance request",
       "group": "instance",
       "command": "request",
       "binding": "InstanceService.RequestInstance",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "instance spend-receipt",
+      "group": "instance",
+      "command": "spend-receipt",
+      "binding": "InstanceService.GetSpendReceipt",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
     },
     {
       "path": "intent get",
@@ -67,8 +99,8 @@
       "group": "meter",
       "command": "ceiling",
       "binding": "MeterService.Ceiling",
-      "declared_primitive": "proto_mutation",
-      "observed_primitive": "proto_mutation"
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
     },
     {
       "path": "meter reservations",

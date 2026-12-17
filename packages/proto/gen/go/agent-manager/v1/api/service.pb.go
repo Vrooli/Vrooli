@@ -4420,9 +4420,11 @@ type CreateRunRequest struct {
 	// only on the private authorized managed-parent path.
 	AdmissionContracts []*domain.AdmissionContractSnapshot `protobuf:"bytes,20,rep,name=admission_contracts,json=admissionContracts,proto3" json:"admission_contracts,omitempty"`
 	// Bind this child to exactly one declaration made by parent_run_id.
-	ParentContractId *string `protobuf:"bytes,21,opt,name=parent_contract_id,json=parentContractId,proto3,oneof" json:"parent_contract_id,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Require this exact profile revision at atomic run admission.
+	ExpectedProfileRevision *string `protobuf:"bytes,22,opt,name=expected_profile_revision,json=expectedProfileRevision,proto3,oneof" json:"expected_profile_revision,omitempty"`
+	ParentContractId        *string `protobuf:"bytes,21,opt,name=parent_contract_id,json=parentContractId,proto3,oneof" json:"parent_contract_id,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *CreateRunRequest) Reset() {
@@ -4593,6 +4595,13 @@ func (x *CreateRunRequest) GetAdmissionContracts() []*domain.AdmissionContractSn
 		return x.AdmissionContracts
 	}
 	return nil
+}
+
+func (x *CreateRunRequest) GetExpectedProfileRevision() string {
+	if x != nil && x.ExpectedProfileRevision != nil {
+		return *x.ExpectedProfileRevision
+	}
+	return ""
 }
 
 func (x *CreateRunRequest) GetParentContractId() string {
@@ -14096,7 +14105,7 @@ const file_agent_manager_v1_api_service_proto_rawDesc = "" +
 	"\vprofile_key\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dR\n" +
 	"profileKey\x12:\n" +
 	"\bdefaults\x18\x02 \x01(\v2\x1e.agent_manager.v1.AgentProfileR\bdefaults\x12'\n" +
-	"\x0fupdate_existing\x18\x03 \x01(\bR\x0eupdateExisting\"\xc5\f\n" +
+	"\x0fupdate_existing\x18\x03 \x01(\bR\x0eupdateExisting\"\xa4\r\n" +
 	"\x10CreateRunRequest\x12!\n" +
 	"\atask_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x06taskId\x12-\n" +
 	"\x10agent_profile_id\x18\x02 \x01(\tH\x00R\x0eagentProfileId\x88\x01\x01\x12\x15\n" +
@@ -14123,9 +14132,10 @@ const file_agent_manager_v1_api_service_proto_rawDesc = "" +
 	"\x10target_instances\x18\x12 \x03(\tB\x11\xbaH\x0e\x92\x01\v\x10\x10\"\ar\x05\x10\x03\x18\x80\x02R\x0ftargetInstances\x122\n" +
 	"\fcharter_path\x18\x13 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x02\x18\x80 H\vR\vcharterPath\x88\x01\x01\x12f\n" +
-	"\x13admission_contracts\x18\x14 \x03(\v2+.agent_manager.v1.AdmissionContractSnapshotB\b\xbaH\x05\x92\x01\x02\x10\bR\x12admissionContracts\x12=\n" +
+	"\x13admission_contracts\x18\x14 \x03(\v2+.agent_manager.v1.AdmissionContractSnapshotB\b\xbaH\x05\x92\x01\x02\x10\bR\x12admissionContracts\x12?\n" +
+	"\x19expected_profile_revision\x18\x16 \x01(\tH\fR\x17expectedProfileRevision\x88\x01\x01\x12=\n" +
 	"\x12parent_contract_id\x18\x15 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x80\x01H\fR\x10parentContractId\x88\x01\x01\x1a>\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x01H\rR\x10parentContractId\x88\x01\x01\x1a>\n" +
 	"\x10EnvironmentEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x13\n" +
@@ -14140,7 +14150,8 @@ const file_agent_manager_v1_api_service_proto_rawDesc = "" +
 	"\x10_conversation_idB\x10\n" +
 	"\x0e_parent_run_idB\x11\n" +
 	"\x0f_execution_modeB\x0f\n" +
-	"\r_charter_pathB\x15\n" +
+	"\r_charter_pathB\x1c\n" +
+	"\x1a_expected_profile_revisionB\x15\n" +
 	"\x13_parent_contract_id\"\x84\x01\n" +
 	"\x17RunIdentityScopeRequest\x12)\n" +
 	"\x06scopes\x18\x01 \x03(\tB\x11\xbaH\x0e\x92\x01\v\x10d\"\ar\x05\x10\x01\x18\x80\x02R\x06scopes\x12>\n" +

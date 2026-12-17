@@ -293,6 +293,9 @@ message EmbedResponse {
   // response: "l2" means unit Euclidean length, so a dot product equals cosine
   // similarity. Read it instead of assuming the scale.
   string normalization = 7;
+  // SHA-256 of the verified model artifact used for all vectors, in lowercase hex.
+  // Empty when the provider cannot verify the artifact.
+  string artifact_sha256 = 8;
 }
 
 message EmbeddingVector {

@@ -167,8 +167,9 @@ func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
 }
 
 type ListSessionsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Sessions      []*AccountSession      `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Sessions      []*AccountSession       `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
+	Providers     []*LinkedSignInProvider `protobuf:"bytes,2,rep,name=providers,proto3" json:"providers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -210,6 +211,161 @@ func (x *ListSessionsResponse) GetSessions() []*AccountSession {
 	return nil
 }
 
+func (x *ListSessionsResponse) GetProviders() []*LinkedSignInProvider {
+	if x != nil {
+		return x.Providers
+	}
+	return nil
+}
+
+type LinkedSignInProvider struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Issuer        string                 `protobuf:"bytes,2,opt,name=issuer,proto3" json:"issuer,omitempty"`
+	LinkedAt      *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=linked_at,json=linkedAt,proto3" json:"linked_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LinkedSignInProvider) Reset() {
+	*x = LinkedSignInProvider{}
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LinkedSignInProvider) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LinkedSignInProvider) ProtoMessage() {}
+
+func (x *LinkedSignInProvider) ProtoReflect() protoreflect.Message {
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LinkedSignInProvider.ProtoReflect.Descriptor instead.
+func (*LinkedSignInProvider) Descriptor() ([]byte, []int) {
+	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *LinkedSignInProvider) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *LinkedSignInProvider) GetIssuer() string {
+	if x != nil {
+		return x.Issuer
+	}
+	return ""
+}
+
+func (x *LinkedSignInProvider) GetLinkedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LinkedAt
+	}
+	return nil
+}
+
+type RemoveProviderLinkRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveProviderLinkRequest) Reset() {
+	*x = RemoveProviderLinkRequest{}
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveProviderLinkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveProviderLinkRequest) ProtoMessage() {}
+
+func (x *RemoveProviderLinkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveProviderLinkRequest.ProtoReflect.Descriptor instead.
+func (*RemoveProviderLinkRequest) Descriptor() ([]byte, []int) {
+	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *RemoveProviderLinkRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type RemoveProviderLinkResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Removed       bool                   `protobuf:"varint,1,opt,name=removed,proto3" json:"removed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveProviderLinkResponse) Reset() {
+	*x = RemoveProviderLinkResponse{}
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveProviderLinkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveProviderLinkResponse) ProtoMessage() {}
+
+func (x *RemoveProviderLinkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveProviderLinkResponse.ProtoReflect.Descriptor instead.
+func (*RemoveProviderLinkResponse) Descriptor() ([]byte, []int) {
+	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *RemoveProviderLinkResponse) GetRemoved() bool {
+	if x != nil {
+		return x.Removed
+	}
+	return false
+}
+
 type RevokeSessionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
@@ -219,7 +375,7 @@ type RevokeSessionRequest struct {
 
 func (x *RevokeSessionRequest) Reset() {
 	*x = RevokeSessionRequest{}
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[3]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -231,7 +387,7 @@ func (x *RevokeSessionRequest) String() string {
 func (*RevokeSessionRequest) ProtoMessage() {}
 
 func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[3]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -244,7 +400,7 @@ func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionRequest.ProtoReflect.Descriptor instead.
 func (*RevokeSessionRequest) Descriptor() ([]byte, []int) {
-	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{3}
+	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *RevokeSessionRequest) GetSessionId() string {
@@ -263,7 +419,7 @@ type RevokeSessionResponse struct {
 
 func (x *RevokeSessionResponse) Reset() {
 	*x = RevokeSessionResponse{}
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[4]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -275,7 +431,7 @@ func (x *RevokeSessionResponse) String() string {
 func (*RevokeSessionResponse) ProtoMessage() {}
 
 func (x *RevokeSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[4]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -288,7 +444,7 @@ func (x *RevokeSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionResponse.ProtoReflect.Descriptor instead.
 func (*RevokeSessionResponse) Descriptor() ([]byte, []int) {
-	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{4}
+	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *RevokeSessionResponse) GetRevoked() bool {
@@ -306,7 +462,7 @@ type RevokeOtherSessionsRequest struct {
 
 func (x *RevokeOtherSessionsRequest) Reset() {
 	*x = RevokeOtherSessionsRequest{}
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[5]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -318,7 +474,7 @@ func (x *RevokeOtherSessionsRequest) String() string {
 func (*RevokeOtherSessionsRequest) ProtoMessage() {}
 
 func (x *RevokeOtherSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[5]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -331,7 +487,7 @@ func (x *RevokeOtherSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeOtherSessionsRequest.ProtoReflect.Descriptor instead.
 func (*RevokeOtherSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{5}
+	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{8}
 }
 
 type RevokeOtherSessionsResponse struct {
@@ -343,7 +499,7 @@ type RevokeOtherSessionsResponse struct {
 
 func (x *RevokeOtherSessionsResponse) Reset() {
 	*x = RevokeOtherSessionsResponse{}
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[6]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -355,7 +511,7 @@ func (x *RevokeOtherSessionsResponse) String() string {
 func (*RevokeOtherSessionsResponse) ProtoMessage() {}
 
 func (x *RevokeOtherSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[6]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -368,7 +524,7 @@ func (x *RevokeOtherSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeOtherSessionsResponse.ProtoReflect.Descriptor instead.
 func (*RevokeOtherSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{6}
+	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RevokeOtherSessionsResponse) GetRevokedCount() int32 {
@@ -386,7 +542,7 @@ type StartReauthenticationRequest struct {
 
 func (x *StartReauthenticationRequest) Reset() {
 	*x = StartReauthenticationRequest{}
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[7]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -398,7 +554,7 @@ func (x *StartReauthenticationRequest) String() string {
 func (*StartReauthenticationRequest) ProtoMessage() {}
 
 func (x *StartReauthenticationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[7]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -411,7 +567,7 @@ func (x *StartReauthenticationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartReauthenticationRequest.ProtoReflect.Descriptor instead.
 func (*StartReauthenticationRequest) Descriptor() ([]byte, []int) {
-	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{7}
+	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{10}
 }
 
 type StartReauthenticationResponse struct {
@@ -425,7 +581,7 @@ type StartReauthenticationResponse struct {
 
 func (x *StartReauthenticationResponse) Reset() {
 	*x = StartReauthenticationResponse{}
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[8]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -437,7 +593,7 @@ func (x *StartReauthenticationResponse) String() string {
 func (*StartReauthenticationResponse) ProtoMessage() {}
 
 func (x *StartReauthenticationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[8]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -450,7 +606,7 @@ func (x *StartReauthenticationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartReauthenticationResponse.ProtoReflect.Descriptor instead.
 func (*StartReauthenticationResponse) Descriptor() ([]byte, []int) {
-	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{8}
+	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *StartReauthenticationResponse) GetExpiresAt() *timestamppb.Timestamp {
@@ -489,7 +645,7 @@ type ReauthenticateRequest struct {
 
 func (x *ReauthenticateRequest) Reset() {
 	*x = ReauthenticateRequest{}
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[9]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -501,7 +657,7 @@ func (x *ReauthenticateRequest) String() string {
 func (*ReauthenticateRequest) ProtoMessage() {}
 
 func (x *ReauthenticateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[9]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -514,7 +670,7 @@ func (x *ReauthenticateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReauthenticateRequest.ProtoReflect.Descriptor instead.
 func (*ReauthenticateRequest) Descriptor() ([]byte, []int) {
-	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{9}
+	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ReauthenticateRequest) GetCode() string {
@@ -576,7 +732,7 @@ type ReauthenticateResponse struct {
 
 func (x *ReauthenticateResponse) Reset() {
 	*x = ReauthenticateResponse{}
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[10]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -588,7 +744,7 @@ func (x *ReauthenticateResponse) String() string {
 func (*ReauthenticateResponse) ProtoMessage() {}
 
 func (x *ReauthenticateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[10]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -601,7 +757,7 @@ func (x *ReauthenticateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReauthenticateResponse.ProtoReflect.Descriptor instead.
 func (*ReauthenticateResponse) Descriptor() ([]byte, []int) {
-	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{10}
+	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ReauthenticateResponse) GetAuthenticatedAt() *timestamppb.Timestamp {
@@ -628,7 +784,7 @@ type GetSignInDeliveryStatusRequest struct {
 
 func (x *GetSignInDeliveryStatusRequest) Reset() {
 	*x = GetSignInDeliveryStatusRequest{}
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[11]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -640,7 +796,7 @@ func (x *GetSignInDeliveryStatusRequest) String() string {
 func (*GetSignInDeliveryStatusRequest) ProtoMessage() {}
 
 func (x *GetSignInDeliveryStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[11]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -653,7 +809,7 @@ func (x *GetSignInDeliveryStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSignInDeliveryStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetSignInDeliveryStatusRequest) Descriptor() ([]byte, []int) {
-	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{11}
+	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetSignInDeliveryStatusRequest) GetEmail() string {
@@ -681,7 +837,7 @@ type GetSignInDeliveryStatusResponse struct {
 
 func (x *GetSignInDeliveryStatusResponse) Reset() {
 	*x = GetSignInDeliveryStatusResponse{}
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[12]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -693,7 +849,7 @@ func (x *GetSignInDeliveryStatusResponse) String() string {
 func (*GetSignInDeliveryStatusResponse) ProtoMessage() {}
 
 func (x *GetSignInDeliveryStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[12]
+	mi := &file_landing_page_business_suite_v1_account_security_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -706,7 +862,7 @@ func (x *GetSignInDeliveryStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSignInDeliveryStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetSignInDeliveryStatusResponse) Descriptor() ([]byte, []int) {
-	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{12}
+	return file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetSignInDeliveryStatusResponse) GetStatus() string {
@@ -749,9 +905,18 @@ const file_landing_page_business_suite_v1_account_security_proto_rawDesc = "" +
 	"\vauth_method\x18\b \x01(\tR\n" +
 	"authMethod\x12\x18\n" +
 	"\acurrent\x18\t \x01(\bR\acurrent\"\x15\n" +
-	"\x13ListSessionsRequest\"b\n" +
+	"\x13ListSessionsRequest\"\xb6\x01\n" +
 	"\x14ListSessionsResponse\x12J\n" +
-	"\bsessions\x18\x01 \x03(\v2..landing_page_business_suite.v1.AccountSessionR\bsessions\"5\n" +
+	"\bsessions\x18\x01 \x03(\v2..landing_page_business_suite.v1.AccountSessionR\bsessions\x12R\n" +
+	"\tproviders\x18\x02 \x03(\v24.landing_page_business_suite.v1.LinkedSignInProviderR\tproviders\"w\n" +
+	"\x14LinkedSignInProvider\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06issuer\x18\x02 \x01(\tR\x06issuer\x127\n" +
+	"\tlinked_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\blinkedAt\"+\n" +
+	"\x19RemoveProviderLinkRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"6\n" +
+	"\x1aRemoveProviderLinkResponse\x12\x18\n" +
+	"\aremoved\x18\x01 \x01(\bR\aremoved\"5\n" +
 	"\x14RevokeSessionRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\"1\n" +
@@ -784,9 +949,10 @@ const file_landing_page_business_suite_v1_account_security_proto_rawDesc = "" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x129\n" +
 	"\n" +
 	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12!\n" +
-	"\freason_class\x18\x03 \x01(\tR\vreasonClass2\xd7\x06\n" +
+	"\freason_class\x18\x03 \x01(\tR\vreasonClass2\xe5\a\n" +
 	"\x16AccountSecurityService\x12y\n" +
-	"\fListSessions\x123.landing_page_business_suite.v1.ListSessionsRequest\x1a4.landing_page_business_suite.v1.ListSessionsResponse\x12|\n" +
+	"\fListSessions\x123.landing_page_business_suite.v1.ListSessionsRequest\x1a4.landing_page_business_suite.v1.ListSessionsResponse\x12\x8b\x01\n" +
+	"\x12RemoveProviderLink\x129.landing_page_business_suite.v1.RemoveProviderLinkRequest\x1a:.landing_page_business_suite.v1.RemoveProviderLinkResponse\x12|\n" +
 	"\rRevokeSession\x124.landing_page_business_suite.v1.RevokeSessionRequest\x1a5.landing_page_business_suite.v1.RevokeSessionResponse\x12\x8e\x01\n" +
 	"\x13RevokeOtherSessions\x12:.landing_page_business_suite.v1.RevokeOtherSessionsRequest\x1a;.landing_page_business_suite.v1.RevokeOtherSessionsResponse\x12\x94\x01\n" +
 	"\x15StartReauthentication\x12<.landing_page_business_suite.v1.StartReauthenticationRequest\x1a=.landing_page_business_suite.v1.StartReauthenticationResponse\x12\x7f\n" +
@@ -805,49 +971,56 @@ func file_landing_page_business_suite_v1_account_security_proto_rawDescGZIP() []
 	return file_landing_page_business_suite_v1_account_security_proto_rawDescData
 }
 
-var file_landing_page_business_suite_v1_account_security_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_landing_page_business_suite_v1_account_security_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_landing_page_business_suite_v1_account_security_proto_goTypes = []any{
 	(*AccountSession)(nil),                  // 0: landing_page_business_suite.v1.AccountSession
 	(*ListSessionsRequest)(nil),             // 1: landing_page_business_suite.v1.ListSessionsRequest
 	(*ListSessionsResponse)(nil),            // 2: landing_page_business_suite.v1.ListSessionsResponse
-	(*RevokeSessionRequest)(nil),            // 3: landing_page_business_suite.v1.RevokeSessionRequest
-	(*RevokeSessionResponse)(nil),           // 4: landing_page_business_suite.v1.RevokeSessionResponse
-	(*RevokeOtherSessionsRequest)(nil),      // 5: landing_page_business_suite.v1.RevokeOtherSessionsRequest
-	(*RevokeOtherSessionsResponse)(nil),     // 6: landing_page_business_suite.v1.RevokeOtherSessionsResponse
-	(*StartReauthenticationRequest)(nil),    // 7: landing_page_business_suite.v1.StartReauthenticationRequest
-	(*StartReauthenticationResponse)(nil),   // 8: landing_page_business_suite.v1.StartReauthenticationResponse
-	(*ReauthenticateRequest)(nil),           // 9: landing_page_business_suite.v1.ReauthenticateRequest
-	(*ReauthenticateResponse)(nil),          // 10: landing_page_business_suite.v1.ReauthenticateResponse
-	(*GetSignInDeliveryStatusRequest)(nil),  // 11: landing_page_business_suite.v1.GetSignInDeliveryStatusRequest
-	(*GetSignInDeliveryStatusResponse)(nil), // 12: landing_page_business_suite.v1.GetSignInDeliveryStatusResponse
-	(*timestamppb.Timestamp)(nil),           // 13: google.protobuf.Timestamp
+	(*LinkedSignInProvider)(nil),            // 3: landing_page_business_suite.v1.LinkedSignInProvider
+	(*RemoveProviderLinkRequest)(nil),       // 4: landing_page_business_suite.v1.RemoveProviderLinkRequest
+	(*RemoveProviderLinkResponse)(nil),      // 5: landing_page_business_suite.v1.RemoveProviderLinkResponse
+	(*RevokeSessionRequest)(nil),            // 6: landing_page_business_suite.v1.RevokeSessionRequest
+	(*RevokeSessionResponse)(nil),           // 7: landing_page_business_suite.v1.RevokeSessionResponse
+	(*RevokeOtherSessionsRequest)(nil),      // 8: landing_page_business_suite.v1.RevokeOtherSessionsRequest
+	(*RevokeOtherSessionsResponse)(nil),     // 9: landing_page_business_suite.v1.RevokeOtherSessionsResponse
+	(*StartReauthenticationRequest)(nil),    // 10: landing_page_business_suite.v1.StartReauthenticationRequest
+	(*StartReauthenticationResponse)(nil),   // 11: landing_page_business_suite.v1.StartReauthenticationResponse
+	(*ReauthenticateRequest)(nil),           // 12: landing_page_business_suite.v1.ReauthenticateRequest
+	(*ReauthenticateResponse)(nil),          // 13: landing_page_business_suite.v1.ReauthenticateResponse
+	(*GetSignInDeliveryStatusRequest)(nil),  // 14: landing_page_business_suite.v1.GetSignInDeliveryStatusRequest
+	(*GetSignInDeliveryStatusResponse)(nil), // 15: landing_page_business_suite.v1.GetSignInDeliveryStatusResponse
+	(*timestamppb.Timestamp)(nil),           // 16: google.protobuf.Timestamp
 }
 var file_landing_page_business_suite_v1_account_security_proto_depIdxs = []int32{
-	13, // 0: landing_page_business_suite.v1.AccountSession.created_at:type_name -> google.protobuf.Timestamp
-	13, // 1: landing_page_business_suite.v1.AccountSession.last_used_at:type_name -> google.protobuf.Timestamp
-	13, // 2: landing_page_business_suite.v1.AccountSession.expires_at:type_name -> google.protobuf.Timestamp
-	13, // 3: landing_page_business_suite.v1.AccountSession.absolute_expires_at:type_name -> google.protobuf.Timestamp
+	16, // 0: landing_page_business_suite.v1.AccountSession.created_at:type_name -> google.protobuf.Timestamp
+	16, // 1: landing_page_business_suite.v1.AccountSession.last_used_at:type_name -> google.protobuf.Timestamp
+	16, // 2: landing_page_business_suite.v1.AccountSession.expires_at:type_name -> google.protobuf.Timestamp
+	16, // 3: landing_page_business_suite.v1.AccountSession.absolute_expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 4: landing_page_business_suite.v1.ListSessionsResponse.sessions:type_name -> landing_page_business_suite.v1.AccountSession
-	13, // 5: landing_page_business_suite.v1.StartReauthenticationResponse.expires_at:type_name -> google.protobuf.Timestamp
-	13, // 6: landing_page_business_suite.v1.ReauthenticateResponse.authenticated_at:type_name -> google.protobuf.Timestamp
-	13, // 7: landing_page_business_suite.v1.GetSignInDeliveryStatusResponse.expires_at:type_name -> google.protobuf.Timestamp
-	1,  // 8: landing_page_business_suite.v1.AccountSecurityService.ListSessions:input_type -> landing_page_business_suite.v1.ListSessionsRequest
-	3,  // 9: landing_page_business_suite.v1.AccountSecurityService.RevokeSession:input_type -> landing_page_business_suite.v1.RevokeSessionRequest
-	5,  // 10: landing_page_business_suite.v1.AccountSecurityService.RevokeOtherSessions:input_type -> landing_page_business_suite.v1.RevokeOtherSessionsRequest
-	7,  // 11: landing_page_business_suite.v1.AccountSecurityService.StartReauthentication:input_type -> landing_page_business_suite.v1.StartReauthenticationRequest
-	9,  // 12: landing_page_business_suite.v1.AccountSecurityService.Reauthenticate:input_type -> landing_page_business_suite.v1.ReauthenticateRequest
-	11, // 13: landing_page_business_suite.v1.AccountSecurityService.GetSignInDeliveryStatus:input_type -> landing_page_business_suite.v1.GetSignInDeliveryStatusRequest
-	2,  // 14: landing_page_business_suite.v1.AccountSecurityService.ListSessions:output_type -> landing_page_business_suite.v1.ListSessionsResponse
-	4,  // 15: landing_page_business_suite.v1.AccountSecurityService.RevokeSession:output_type -> landing_page_business_suite.v1.RevokeSessionResponse
-	6,  // 16: landing_page_business_suite.v1.AccountSecurityService.RevokeOtherSessions:output_type -> landing_page_business_suite.v1.RevokeOtherSessionsResponse
-	8,  // 17: landing_page_business_suite.v1.AccountSecurityService.StartReauthentication:output_type -> landing_page_business_suite.v1.StartReauthenticationResponse
-	10, // 18: landing_page_business_suite.v1.AccountSecurityService.Reauthenticate:output_type -> landing_page_business_suite.v1.ReauthenticateResponse
-	12, // 19: landing_page_business_suite.v1.AccountSecurityService.GetSignInDeliveryStatus:output_type -> landing_page_business_suite.v1.GetSignInDeliveryStatusResponse
-	14, // [14:20] is the sub-list for method output_type
-	8,  // [8:14] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	3,  // 5: landing_page_business_suite.v1.ListSessionsResponse.providers:type_name -> landing_page_business_suite.v1.LinkedSignInProvider
+	16, // 6: landing_page_business_suite.v1.LinkedSignInProvider.linked_at:type_name -> google.protobuf.Timestamp
+	16, // 7: landing_page_business_suite.v1.StartReauthenticationResponse.expires_at:type_name -> google.protobuf.Timestamp
+	16, // 8: landing_page_business_suite.v1.ReauthenticateResponse.authenticated_at:type_name -> google.protobuf.Timestamp
+	16, // 9: landing_page_business_suite.v1.GetSignInDeliveryStatusResponse.expires_at:type_name -> google.protobuf.Timestamp
+	1,  // 10: landing_page_business_suite.v1.AccountSecurityService.ListSessions:input_type -> landing_page_business_suite.v1.ListSessionsRequest
+	4,  // 11: landing_page_business_suite.v1.AccountSecurityService.RemoveProviderLink:input_type -> landing_page_business_suite.v1.RemoveProviderLinkRequest
+	6,  // 12: landing_page_business_suite.v1.AccountSecurityService.RevokeSession:input_type -> landing_page_business_suite.v1.RevokeSessionRequest
+	8,  // 13: landing_page_business_suite.v1.AccountSecurityService.RevokeOtherSessions:input_type -> landing_page_business_suite.v1.RevokeOtherSessionsRequest
+	10, // 14: landing_page_business_suite.v1.AccountSecurityService.StartReauthentication:input_type -> landing_page_business_suite.v1.StartReauthenticationRequest
+	12, // 15: landing_page_business_suite.v1.AccountSecurityService.Reauthenticate:input_type -> landing_page_business_suite.v1.ReauthenticateRequest
+	14, // 16: landing_page_business_suite.v1.AccountSecurityService.GetSignInDeliveryStatus:input_type -> landing_page_business_suite.v1.GetSignInDeliveryStatusRequest
+	2,  // 17: landing_page_business_suite.v1.AccountSecurityService.ListSessions:output_type -> landing_page_business_suite.v1.ListSessionsResponse
+	5,  // 18: landing_page_business_suite.v1.AccountSecurityService.RemoveProviderLink:output_type -> landing_page_business_suite.v1.RemoveProviderLinkResponse
+	7,  // 19: landing_page_business_suite.v1.AccountSecurityService.RevokeSession:output_type -> landing_page_business_suite.v1.RevokeSessionResponse
+	9,  // 20: landing_page_business_suite.v1.AccountSecurityService.RevokeOtherSessions:output_type -> landing_page_business_suite.v1.RevokeOtherSessionsResponse
+	11, // 21: landing_page_business_suite.v1.AccountSecurityService.StartReauthentication:output_type -> landing_page_business_suite.v1.StartReauthenticationResponse
+	13, // 22: landing_page_business_suite.v1.AccountSecurityService.Reauthenticate:output_type -> landing_page_business_suite.v1.ReauthenticateResponse
+	15, // 23: landing_page_business_suite.v1.AccountSecurityService.GetSignInDeliveryStatus:output_type -> landing_page_business_suite.v1.GetSignInDeliveryStatusResponse
+	17, // [17:24] is the sub-list for method output_type
+	10, // [10:17] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_landing_page_business_suite_v1_account_security_proto_init() }
@@ -861,7 +1034,7 @@ func file_landing_page_business_suite_v1_account_security_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_landing_page_business_suite_v1_account_security_proto_rawDesc), len(file_landing_page_business_suite_v1_account_security_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -33,6 +33,7 @@ type MoneyCap struct {
 }
 
 type StoredQuote struct {
+	PayerBinding               string    `json:"payer_binding,omitempty"`
 	ID                         string    `json:"id"`
 	IdempotencyKey             string    `json:"idempotency_key"`
 	Provider                   string    `json:"provider"`
@@ -93,15 +94,18 @@ func priceSelection(ctx context.Context, catalog PriceCatalog, provider, region,
 	return StoredQuote{IdempotencyKey: key, Provider: provider, OfferID: fact.OfferID, Region: region, Size: size, IPv4: ipv4, Term: "monthly", Currency: fact.Currency, ServerMinor: fact.ServerMinor, IPv4Minor: fact.IPv4Minor, MonthlyMinor: total, TaxBasis: fact.TaxBasis, SourceURL: fact.SourceURL, SourceVersion: fact.SourceVersion, ObservedAt: fact.ObservedAt.UTC(), ExpiresAt: fact.ExpiresAt.UTC(), PriceProvenanceJSON: fact.ProvenanceJSON, PriceProvenanceFingerprint: fact.ProvenanceFingerprint, State: state, Reason: reason, CreatedAt: now.UTC()}, nil
 }
 
-func persistQuote(ctx context.Context, db interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-}, quote *StoredQuote, cap MoneyCap) (bool, error) {
+func persistQuote(ctx context.Context, db *sql.DB, quote *StoredQuote, cap MoneyCap) (bool, error) {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
 	quote.ID = uuid.NewString()
 	encoded, err := json.Marshal(quote)
 	if err != nil {
 		return false, err
 	}
-	result, err := db.ExecContext(ctx, `INSERT INTO spend_quotes (id,idempotency_key,provider,offer_id,region,size,ipv4,term,currency,server_minor,ipv4_minor,monthly_minor,tax_basis,source_url,source_version,observed_at,expires_at,state,reason,quote_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(idempotency_key) DO NOTHING`, quote.ID, quote.IdempotencyKey, quote.Provider, quote.OfferID, quote.Region, quote.Size, quote.IPv4, quote.Term, quote.Currency, quote.ServerMinor, quote.IPv4Minor, quote.MonthlyMinor, quote.TaxBasis, quote.SourceURL, quote.SourceVersion, quote.ObservedAt.Format(time.RFC3339Nano), quote.ExpiresAt.Format(time.RFC3339Nano), quote.State, quote.Reason, string(encoded), quote.CreatedAt.Format(time.RFC3339Nano))
+	result, err := tx.ExecContext(ctx, `INSERT INTO spend_quotes (id,idempotency_key,provider,offer_id,region,size,ipv4,term,currency,server_minor,ipv4_minor,monthly_minor,tax_basis,source_url,source_version,observed_at,expires_at,state,reason,quote_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(idempotency_key) DO NOTHING`, quote.ID, quote.IdempotencyKey, quote.Provider, quote.OfferID, quote.Region, quote.Size, quote.IPv4, quote.Term, quote.Currency, quote.ServerMinor, quote.IPv4Minor, quote.MonthlyMinor, quote.TaxBasis, quote.SourceURL, quote.SourceVersion, quote.ObservedAt.Format(time.RFC3339Nano), quote.ExpiresAt.Format(time.RFC3339Nano), quote.State, quote.Reason, string(encoded), quote.CreatedAt.Format(time.RFC3339Nano))
 	if err != nil {
 		return false, fmt.Errorf("store spend quote: %w", err)
 	}
@@ -112,35 +116,19 @@ func persistQuote(ctx context.Context, db interface {
 	if rows == 0 {
 		return false, nil
 	}
-	_, err = db.ExecContext(ctx, `INSERT INTO spend_admissions (idempotency_key,quote_id,cap_currency,cap_monthly_minor,cap_tax_basis,decision,reason,created_at) SELECT ?,id,?,?,?,?,?,? FROM spend_quotes WHERE idempotency_key=? ON CONFLICT(idempotency_key) DO NOTHING`, quote.IdempotencyKey, cap.Currency, cap.MonthlyMinor, cap.TaxBasis, quote.State, quote.Reason, quote.CreatedAt.Format(time.RFC3339Nano), quote.IdempotencyKey)
+	result, err = tx.ExecContext(ctx, `INSERT INTO spend_admissions (idempotency_key,quote_id,cap_currency,cap_monthly_minor,cap_tax_basis,decision,reason,created_at) SELECT ?,id,?,?,?,?,?,? FROM spend_quotes WHERE idempotency_key=? ON CONFLICT(idempotency_key) DO NOTHING`, quote.IdempotencyKey, cap.Currency, cap.MonthlyMinor, cap.TaxBasis, quote.State, quote.Reason, quote.CreatedAt.Format(time.RFC3339Nano), quote.IdempotencyKey)
 	if err != nil {
 		return false, fmt.Errorf("store spend admission: %w", err)
 	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	if count != 1 {
+		return false, errors.New("missing spend admission for new quote")
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
 	return true, nil
-}
-
-func persistQuoteUnavailable(ctx context.Context, db interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-}, quote *StoredQuote, cap MoneyCap) error {
-	quote.ID = uuid.NewString()
-	encoded, err := json.Marshal(quote)
-	if err != nil {
-		return err
-	}
-	result, err := db.ExecContext(ctx, `INSERT INTO spend_quotes (id,idempotency_key,provider,offer_id,region,size,ipv4,term,currency,server_minor,ipv4_minor,monthly_minor,tax_basis,source_url,source_version,observed_at,expires_at,state,reason,quote_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(idempotency_key) DO NOTHING`, quote.ID, quote.IdempotencyKey, quote.Provider, quote.OfferID, quote.Region, quote.Size, quote.IPv4, quote.Term, quote.Currency, quote.ServerMinor, quote.IPv4Minor, quote.MonthlyMinor, quote.TaxBasis, quote.SourceURL, quote.SourceVersion, quote.ObservedAt.Format(time.RFC3339Nano), quote.ExpiresAt.Format(time.RFC3339Nano), quote.State, quote.Reason, string(encoded), quote.CreatedAt.Format(time.RFC3339Nano))
-	if err != nil {
-		return fmt.Errorf("store unavailable spend quote: %w", err)
-	}
-	rows, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("check unavailable spend quote insert: %w", err)
-	}
-	if rows == 0 {
-		return nil
-	}
-	_, err = db.ExecContext(ctx, `INSERT INTO spend_admissions (idempotency_key,quote_id,cap_currency,cap_monthly_minor,cap_tax_basis,decision,reason,created_at) SELECT ?,id,?,?,?,?,?,? FROM spend_quotes WHERE idempotency_key=? ON CONFLICT(idempotency_key) DO NOTHING`, quote.IdempotencyKey, cap.Currency, cap.MonthlyMinor, cap.TaxBasis, quote.State, quote.Reason, quote.CreatedAt.Format(time.RFC3339Nano), quote.IdempotencyKey)
-	if err != nil {
-		return fmt.Errorf("store unavailable spend admission: %w", err)
-	}
-	return nil
 }

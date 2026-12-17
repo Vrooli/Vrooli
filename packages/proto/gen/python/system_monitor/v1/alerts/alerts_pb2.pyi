@@ -48,20 +48,22 @@ class Alert(_message.Message):
     def __init__(self, id: _Optional[str] = ..., type: _Optional[str] = ..., severity: _Optional[str] = ..., message: _Optional[str] = ..., rule_id: _Optional[str] = ..., key: _Optional[str] = ..., metric_name: _Optional[str] = ..., metric_value: _Optional[float] = ..., threshold: _Optional[float] = ..., opened_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., resolved_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., acked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., acked_by: _Optional[str] = ..., escalated: _Optional[bool] = ..., anomaly_id: _Optional[str] = ..., details: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ...) -> None: ...
 
 class RuleState(_message.Message):
-    __slots__ = ("rule_id", "status", "reason", "condition_active", "pending_since", "evaluated_at")
+    __slots__ = ("rule_id", "status", "reason", "condition_active", "pending_since", "evaluated_at", "warning_percent")
     RULE_ID_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
     CONDITION_ACTIVE_FIELD_NUMBER: _ClassVar[int]
     PENDING_SINCE_FIELD_NUMBER: _ClassVar[int]
     EVALUATED_AT_FIELD_NUMBER: _ClassVar[int]
+    WARNING_PERCENT_FIELD_NUMBER: _ClassVar[int]
     rule_id: str
     status: str
     reason: str
     condition_active: bool
     pending_since: _timestamp_pb2.Timestamp
     evaluated_at: _timestamp_pb2.Timestamp
-    def __init__(self, rule_id: _Optional[str] = ..., status: _Optional[str] = ..., reason: _Optional[str] = ..., condition_active: _Optional[bool] = ..., pending_since: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., evaluated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    warning_percent: float
+    def __init__(self, rule_id: _Optional[str] = ..., status: _Optional[str] = ..., reason: _Optional[str] = ..., condition_active: _Optional[bool] = ..., pending_since: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., evaluated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., warning_percent: _Optional[float] = ...) -> None: ...
 
 class ListAlertsRequest(_message.Message):
     __slots__ = ("status", "include_events", "limit")

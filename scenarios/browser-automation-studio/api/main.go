@@ -812,6 +812,7 @@ func main() {
 		} else if agentAccessHarnesses == nil {
 			log.Warn("Agent browser REST routes disabled: harness registry unavailable; typed Connect service remains mounted")
 		} else {
+			hub.SetTabInputForwarder(accessBroker.ForwardTabControlInput)
 			fallbackInputForwarder := handler.CreateInputForwarder()
 			hub.SetInputForwarder(func(sessionID string, input map[string]any) (*driver.ForwardInputResponse, error) {
 				body, marshalErr := json.Marshal(input)

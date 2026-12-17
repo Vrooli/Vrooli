@@ -374,3 +374,30 @@ func completeConsoleSteps(t *testing.T, repo Repository, item Provider, now time
 		}
 	}
 }
+
+func TestProviderOfferCapacity(t *testing.T) {
+	for _, tc := range []struct {
+		provider, id, cpu, ram string
+		cores, gb              uint32
+	}{
+		{"hetzner", "cx23", "2 shared vCPU", "4 GB", 2, 4},
+		{"digitalocean", "s-1vcpu-1gb", "1 vCPU", "1 GB", 1, 1},
+	} {
+		t.Run(tc.provider, func(t *testing.T) {
+			entry := findProvider(tc.provider)
+			if entry == nil {
+				t.Fatal("missing provider")
+			}
+			for _, offer := range providerProto(*entry).Offers {
+				if offer.Id != tc.id {
+					continue
+				}
+				if offer.VcpuCount != tc.cores || offer.MemoryGb != tc.gb || offer.Cpu != tc.cpu || offer.Memory != tc.ram {
+					t.Fatalf("inconsistent sizing: %v", offer)
+				}
+				return
+			}
+			t.Fatalf("missing offer %s", tc.id)
+		})
+	}
+}

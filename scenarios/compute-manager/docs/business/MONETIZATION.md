@@ -4,11 +4,11 @@ This document records how the scenario could create revenue or support a
 monetizable Vrooli capability. Keep it honest: `not-applicable` is better
 than inventing a commercial story.
 
-**Nothing in this scenario is implemented.** It was generated from the
-`react-vite` template and contains template code only. Everything below
-describes an intended contract and a hypothesis, not behaviour that
-exists. No instance has ever been created, no credit has ever been
-reserved, and no offer has ever been sold.
+**Current implementation.** Compute Manager has a direct provider billing
+path with a price preview, explicit confirmation and owner-scoped receipt
+lookup. See the [instance contract](../reference/api-endpoints.md) and
+[CLI commands](../reference/cli-commands.md). A provider charge is not
+Vrooli revenue. Managed credits and packaging remain proposals below.
 
 **Pricing, bundle membership and whether to monetize at all are
 operator-curated canon.** This document states a hypothesis and the
@@ -962,8 +962,7 @@ knows what a compute minute actually costs to deliver here.
 
 ## Current Status
 
-`hypothesis`, and nothing is implemented. As of 2026-09-03 the scenario
-contains generated template code only. The free/metered/gated split, the
+The managed offering remains a `hypothesis`. The free/metered/gated split, the
 Class A placement, the manifest shape, the seed spec and the prerequisite
 list above are argued from `path:../../docs/concepts/PAID_FEATURES.md`, the
 schema, the upstream source cited inline, the PRD and the design brief.

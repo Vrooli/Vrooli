@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS instance_intents (
   created_at TEXT NOT NULL,
   resolved_at TEXT NOT NULL DEFAULT ''
 );
+CREATE INDEX IF NOT EXISTS idx_instance_intents_owner_created ON instance_intents(requested_by, created_at);
 CREATE INDEX IF NOT EXISTS idx_instance_intents_state_created ON instance_intents(state, created_at);
 
 CREATE TABLE IF NOT EXISTS instances (
@@ -33,7 +34,9 @@ CREATE TABLE IF NOT EXISTS instances (
   running_at TEXT NOT NULL DEFAULT '',
   destroyed_at TEXT NOT NULL DEFAULT ''
 );
+CREATE INDEX IF NOT EXISTS idx_instances_owner_created ON instances(tenant, created_at);
 CREATE INDEX IF NOT EXISTS idx_instances_state_expires ON instances(state, expires_at);
+CREATE INDEX IF NOT EXISTS idx_instances_bridge_identity ON instances(bridge_machine_id,state);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_instances_provider_identity ON instances(provider, provider_instance_id);
 
 -- Deployment Manager staged lifecycle. The acquire row binds the stable
@@ -73,6 +76,8 @@ CREATE TABLE IF NOT EXISTS release_operations (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_release_target ON release_operations(instance_id,provider,provider_instance_id,owner);
 
 -- Durable renewal intent/readback. This records blocked capability honestly;
 -- provider effects require an adapter with exact renewal reconciliation.
@@ -199,6 +204,7 @@ CREATE TABLE IF NOT EXISTS reconcile_findings (
   status TEXT NOT NULL DEFAULT 'open',
   detail_json TEXT NOT NULL DEFAULT '{}'
 );
+CREATE INDEX IF NOT EXISTS idx_reconcile_findings_target ON reconcile_findings(provider,kind,status,provider_instance_id);
 CREATE INDEX IF NOT EXISTS idx_reconcile_findings_status_observed ON reconcile_findings(status, observed_at);
 
 -- Provider invoice lines are immutable source facts. The stable external ID is

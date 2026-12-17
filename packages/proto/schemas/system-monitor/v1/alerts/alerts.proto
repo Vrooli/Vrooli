@@ -101,6 +101,10 @@ message RuleState {
 
   // Most recent evaluation time.
   google.protobuf.Timestamp evaluated_at = 6;
+
+  // Warning boundary actually applied in this pass, including clear readings.
+  // Absent for other rule kinds or when the reading could not be evaluated.
+  optional double warning_percent = 7;
 }
 
 // ListAlertsRequest selects alerts.

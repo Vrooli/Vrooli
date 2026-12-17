@@ -414,6 +414,7 @@ type RunL2Response struct {
 	FetchFailures      []*FetchFailure     `protobuf:"bytes,9,rep,name=fetch_failures,json=fetchFailures,proto3" json:"fetch_failures,omitempty"`
 	Assessments        []*ClaimAssessment  `protobuf:"bytes,10,rep,name=assessments,proto3" json:"assessments,omitempty"`
 	Coverage           []*QuestionCoverage `protobuf:"bytes,11,rep,name=coverage,proto3" json:"coverage,omitempty"`
+	Recovery           []*SourceRecovery   `protobuf:"bytes,12,rep,name=recovery,proto3" json:"recovery,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -521,6 +522,13 @@ func (x *RunL2Response) GetAssessments() []*ClaimAssessment {
 func (x *RunL2Response) GetCoverage() []*QuestionCoverage {
 	if x != nil {
 		return x.Coverage
+	}
+	return nil
+}
+
+func (x *RunL2Response) GetRecovery() []*SourceRecovery {
+	if x != nil {
+		return x.Recovery
 	}
 	return nil
 }
@@ -1611,8 +1619,9 @@ type PinSourcePassagesResponse struct {
 	Passages []*GetEvidencePassageResponse `protobuf:"bytes,6,rep,name=passages,proto3" json:"passages,omitempty"`
 	// True when the passage is shorter than the selected element or opening text
 	// because of the excerpt limit. The full extracted text stays on the receipt.
-	PassageTruncated bool  `protobuf:"varint,7,opt,name=passage_truncated,json=passageTruncated,proto3" json:"passage_truncated,omitempty"`
-	HttpStatus       int32 `protobuf:"varint,8,opt,name=http_status,json=httpStatus,proto3" json:"http_status,omitempty"`
+	PassageTruncated bool            `protobuf:"varint,7,opt,name=passage_truncated,json=passageTruncated,proto3" json:"passage_truncated,omitempty"`
+	HttpStatus       int32           `protobuf:"varint,8,opt,name=http_status,json=httpStatus,proto3" json:"http_status,omitempty"`
+	Recovery         *SourceRecovery `protobuf:"bytes,9,opt,name=recovery,proto3" json:"recovery,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -1703,6 +1712,106 @@ func (x *PinSourcePassagesResponse) GetHttpStatus() int32 {
 	return 0
 }
 
+func (x *PinSourcePassagesResponse) GetRecovery() *SourceRecovery {
+	if x != nil {
+		return x.Recovery
+	}
+	return nil
+}
+
+// Guidance only. A recovery step never grants access or supplies evidence.
+type SourceRecovery struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	Action        string                 `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
+	Instruction   string                 `protobuf:"bytes,4,opt,name=instruction,proto3" json:"instruction,omitempty"`
+	Skill         string                 `protobuf:"bytes,5,opt,name=skill,proto3" json:"skill,omitempty"`
+	ReceiptId     string                 `protobuf:"bytes,6,opt,name=receipt_id,json=receiptId,proto3" json:"receipt_id,omitempty"`
+	HttpStatus    int32                  `protobuf:"varint,7,opt,name=http_status,json=httpStatus,proto3" json:"http_status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SourceRecovery) Reset() {
+	*x = SourceRecovery{}
+	mi := &file_web_search_v1_research_research_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SourceRecovery) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SourceRecovery) ProtoMessage() {}
+
+func (x *SourceRecovery) ProtoReflect() protoreflect.Message {
+	mi := &file_web_search_v1_research_research_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SourceRecovery.ProtoReflect.Descriptor instead.
+func (*SourceRecovery) Descriptor() ([]byte, []int) {
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *SourceRecovery) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *SourceRecovery) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *SourceRecovery) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *SourceRecovery) GetInstruction() string {
+	if x != nil {
+		return x.Instruction
+	}
+	return ""
+}
+
+func (x *SourceRecovery) GetSkill() string {
+	if x != nil {
+		return x.Skill
+	}
+	return ""
+}
+
+func (x *SourceRecovery) GetReceiptId() string {
+	if x != nil {
+		return x.ReceiptId
+	}
+	return ""
+}
+
+func (x *SourceRecovery) GetHttpStatus() int32 {
+	if x != nil {
+		return x.HttpStatus
+	}
+	return 0
+}
+
 type GetEvidenceAssessmentRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AssessmentId  string                 `protobuf:"bytes,1,opt,name=assessment_id,json=assessmentId,proto3" json:"assessment_id,omitempty"`
@@ -1712,7 +1821,7 @@ type GetEvidenceAssessmentRequest struct {
 
 func (x *GetEvidenceAssessmentRequest) Reset() {
 	*x = GetEvidenceAssessmentRequest{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[21]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1724,7 +1833,7 @@ func (x *GetEvidenceAssessmentRequest) String() string {
 func (*GetEvidenceAssessmentRequest) ProtoMessage() {}
 
 func (x *GetEvidenceAssessmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[21]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1737,7 +1846,7 @@ func (x *GetEvidenceAssessmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEvidenceAssessmentRequest.ProtoReflect.Descriptor instead.
 func (*GetEvidenceAssessmentRequest) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{21}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetEvidenceAssessmentRequest) GetAssessmentId() string {
@@ -1761,7 +1870,7 @@ type GetEvidenceAssessmentResponse struct {
 
 func (x *GetEvidenceAssessmentResponse) Reset() {
 	*x = GetEvidenceAssessmentResponse{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[22]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1773,7 +1882,7 @@ func (x *GetEvidenceAssessmentResponse) String() string {
 func (*GetEvidenceAssessmentResponse) ProtoMessage() {}
 
 func (x *GetEvidenceAssessmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[22]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1786,7 +1895,7 @@ func (x *GetEvidenceAssessmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEvidenceAssessmentResponse.ProtoReflect.Descriptor instead.
 func (*GetEvidenceAssessmentResponse) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{22}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetEvidenceAssessmentResponse) GetAssessmentId() string {
@@ -1842,7 +1951,7 @@ type MethodRevision struct {
 
 func (x *MethodRevision) Reset() {
 	*x = MethodRevision{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[23]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1854,7 +1963,7 @@ func (x *MethodRevision) String() string {
 func (*MethodRevision) ProtoMessage() {}
 
 func (x *MethodRevision) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[23]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1867,7 +1976,7 @@ func (x *MethodRevision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MethodRevision.ProtoReflect.Descriptor instead.
 func (*MethodRevision) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{23}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *MethodRevision) GetId() string {
@@ -1903,7 +2012,7 @@ type EvaluationReceipt struct {
 
 func (x *EvaluationReceipt) Reset() {
 	*x = EvaluationReceipt{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[24]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1915,7 +2024,7 @@ func (x *EvaluationReceipt) String() string {
 func (*EvaluationReceipt) ProtoMessage() {}
 
 func (x *EvaluationReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[24]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1928,7 +2037,7 @@ func (x *EvaluationReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EvaluationReceipt.ProtoReflect.Descriptor instead.
 func (*EvaluationReceipt) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{24}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *EvaluationReceipt) GetId() string {
@@ -1974,7 +2083,7 @@ type EvaluationReport struct {
 
 func (x *EvaluationReport) Reset() {
 	*x = EvaluationReport{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[25]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1986,7 +2095,7 @@ func (x *EvaluationReport) String() string {
 func (*EvaluationReport) ProtoMessage() {}
 
 func (x *EvaluationReport) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[25]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1999,7 +2108,7 @@ func (x *EvaluationReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EvaluationReport.ProtoReflect.Descriptor instead.
 func (*EvaluationReport) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{25}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *EvaluationReport) GetAccepted() bool {
@@ -2064,7 +2173,7 @@ type MethodRelease struct {
 
 func (x *MethodRelease) Reset() {
 	*x = MethodRelease{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[26]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2076,7 +2185,7 @@ func (x *MethodRelease) String() string {
 func (*MethodRelease) ProtoMessage() {}
 
 func (x *MethodRelease) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[26]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2089,7 +2198,7 @@ func (x *MethodRelease) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MethodRelease.ProtoReflect.Descriptor instead.
 func (*MethodRelease) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{26}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *MethodRelease) GetRevision() *MethodRevision {
@@ -2135,7 +2244,7 @@ type GetMethodReleaseRequest struct {
 
 func (x *GetMethodReleaseRequest) Reset() {
 	*x = GetMethodReleaseRequest{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[27]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2147,7 +2256,7 @@ func (x *GetMethodReleaseRequest) String() string {
 func (*GetMethodReleaseRequest) ProtoMessage() {}
 
 func (x *GetMethodReleaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[27]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2160,7 +2269,7 @@ func (x *GetMethodReleaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMethodReleaseRequest.ProtoReflect.Descriptor instead.
 func (*GetMethodReleaseRequest) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{27}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{28}
 }
 
 type GetMethodReleaseResponse struct {
@@ -2173,7 +2282,7 @@ type GetMethodReleaseResponse struct {
 
 func (x *GetMethodReleaseResponse) Reset() {
 	*x = GetMethodReleaseResponse{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[28]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2185,7 +2294,7 @@ func (x *GetMethodReleaseResponse) String() string {
 func (*GetMethodReleaseResponse) ProtoMessage() {}
 
 func (x *GetMethodReleaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[28]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2198,7 +2307,7 @@ func (x *GetMethodReleaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMethodReleaseResponse.ProtoReflect.Descriptor instead.
 func (*GetMethodReleaseResponse) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{28}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GetMethodReleaseResponse) GetRelease() *MethodRelease {
@@ -2228,7 +2337,7 @@ type PromoteMethodRequest struct {
 
 func (x *PromoteMethodRequest) Reset() {
 	*x = PromoteMethodRequest{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[29]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2240,7 +2349,7 @@ func (x *PromoteMethodRequest) String() string {
 func (*PromoteMethodRequest) ProtoMessage() {}
 
 func (x *PromoteMethodRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[29]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2253,7 +2362,7 @@ func (x *PromoteMethodRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PromoteMethodRequest.ProtoReflect.Descriptor instead.
 func (*PromoteMethodRequest) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{29}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *PromoteMethodRequest) GetExpectedCurrentHash() string {
@@ -2300,7 +2409,7 @@ type PromoteMethodResponse struct {
 
 func (x *PromoteMethodResponse) Reset() {
 	*x = PromoteMethodResponse{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[30]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2312,7 +2421,7 @@ func (x *PromoteMethodResponse) String() string {
 func (*PromoteMethodResponse) ProtoMessage() {}
 
 func (x *PromoteMethodResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[30]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2325,7 +2434,7 @@ func (x *PromoteMethodResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PromoteMethodResponse.ProtoReflect.Descriptor instead.
 func (*PromoteMethodResponse) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{30}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *PromoteMethodResponse) GetRelease() *MethodRelease {
@@ -2345,7 +2454,7 @@ type RollbackMethodRequest struct {
 
 func (x *RollbackMethodRequest) Reset() {
 	*x = RollbackMethodRequest{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[31]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2357,7 +2466,7 @@ func (x *RollbackMethodRequest) String() string {
 func (*RollbackMethodRequest) ProtoMessage() {}
 
 func (x *RollbackMethodRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[31]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2370,7 +2479,7 @@ func (x *RollbackMethodRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollbackMethodRequest.ProtoReflect.Descriptor instead.
 func (*RollbackMethodRequest) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{31}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *RollbackMethodRequest) GetExpectedCurrentHash() string {
@@ -2396,7 +2505,7 @@ type RollbackMethodResponse struct {
 
 func (x *RollbackMethodResponse) Reset() {
 	*x = RollbackMethodResponse{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[32]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2408,7 +2517,7 @@ func (x *RollbackMethodResponse) String() string {
 func (*RollbackMethodResponse) ProtoMessage() {}
 
 func (x *RollbackMethodResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[32]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2421,7 +2530,7 @@ func (x *RollbackMethodResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollbackMethodResponse.ProtoReflect.Descriptor instead.
 func (*RollbackMethodResponse) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{32}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *RollbackMethodResponse) GetRelease() *MethodRelease {
@@ -2441,7 +2550,7 @@ type SuspendMethodRequest struct {
 
 func (x *SuspendMethodRequest) Reset() {
 	*x = SuspendMethodRequest{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[33]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2453,7 +2562,7 @@ func (x *SuspendMethodRequest) String() string {
 func (*SuspendMethodRequest) ProtoMessage() {}
 
 func (x *SuspendMethodRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[33]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2466,7 +2575,7 @@ func (x *SuspendMethodRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuspendMethodRequest.ProtoReflect.Descriptor instead.
 func (*SuspendMethodRequest) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{33}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SuspendMethodRequest) GetRevisionHash() string {
@@ -2492,7 +2601,7 @@ type SuspendMethodResponse struct {
 
 func (x *SuspendMethodResponse) Reset() {
 	*x = SuspendMethodResponse{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[34]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2504,7 +2613,7 @@ func (x *SuspendMethodResponse) String() string {
 func (*SuspendMethodResponse) ProtoMessage() {}
 
 func (x *SuspendMethodResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[34]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2517,7 +2626,7 @@ func (x *SuspendMethodResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuspendMethodResponse.ProtoReflect.Descriptor instead.
 func (*SuspendMethodResponse) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{34}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SuspendMethodResponse) GetRevisionHash() string {
@@ -2549,7 +2658,7 @@ type AnswerRequest struct {
 
 func (x *AnswerRequest) Reset() {
 	*x = AnswerRequest{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[35]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2561,7 +2670,7 @@ func (x *AnswerRequest) String() string {
 func (*AnswerRequest) ProtoMessage() {}
 
 func (x *AnswerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[35]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2574,7 +2683,7 @@ func (x *AnswerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerRequest.ProtoReflect.Descriptor instead.
 func (*AnswerRequest) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{35}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *AnswerRequest) GetQuery() string {
@@ -2670,13 +2779,14 @@ type AnswerResponse struct {
 	CapturedFindingIds []string               `protobuf:"bytes,12,rep,name=captured_finding_ids,json=capturedFindingIds,proto3" json:"captured_finding_ids,omitempty"`
 	Assessments        []*ClaimAssessment     `protobuf:"bytes,13,rep,name=assessments,proto3" json:"assessments,omitempty"`
 	Coverage           []*QuestionCoverage    `protobuf:"bytes,14,rep,name=coverage,proto3" json:"coverage,omitempty"`
+	Recovery           []*SourceRecovery      `protobuf:"bytes,15,rep,name=recovery,proto3" json:"recovery,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *AnswerResponse) Reset() {
 	*x = AnswerResponse{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[36]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2688,7 +2798,7 @@ func (x *AnswerResponse) String() string {
 func (*AnswerResponse) ProtoMessage() {}
 
 func (x *AnswerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[36]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2701,7 +2811,7 @@ func (x *AnswerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerResponse.ProtoReflect.Descriptor instead.
 func (*AnswerResponse) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{36}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *AnswerResponse) GetStatus() string {
@@ -2802,6 +2912,13 @@ func (x *AnswerResponse) GetCoverage() []*QuestionCoverage {
 	return nil
 }
 
+func (x *AnswerResponse) GetRecovery() []*SourceRecovery {
+	if x != nil {
+		return x.Recovery
+	}
+	return nil
+}
+
 type WaitResearchRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	RunId          string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
@@ -2812,7 +2929,7 @@ type WaitResearchRequest struct {
 
 func (x *WaitResearchRequest) Reset() {
 	*x = WaitResearchRequest{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[37]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2824,7 +2941,7 @@ func (x *WaitResearchRequest) String() string {
 func (*WaitResearchRequest) ProtoMessage() {}
 
 func (x *WaitResearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[37]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2837,7 +2954,7 @@ func (x *WaitResearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitResearchRequest.ProtoReflect.Descriptor instead.
 func (*WaitResearchRequest) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{37}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *WaitResearchRequest) GetRunId() string {
@@ -2865,7 +2982,7 @@ type CancelResearchRequest struct {
 
 func (x *CancelResearchRequest) Reset() {
 	*x = CancelResearchRequest{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[38]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2877,7 +2994,7 @@ func (x *CancelResearchRequest) String() string {
 func (*CancelResearchRequest) ProtoMessage() {}
 
 func (x *CancelResearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[38]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2890,7 +3007,7 @@ func (x *CancelResearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelResearchRequest.ProtoReflect.Descriptor instead.
 func (*CancelResearchRequest) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{38}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *CancelResearchRequest) GetRunId() string {
@@ -2931,7 +3048,7 @@ type EvidencePolicy struct {
 
 func (x *EvidencePolicy) Reset() {
 	*x = EvidencePolicy{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[39]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2943,7 +3060,7 @@ func (x *EvidencePolicy) String() string {
 func (*EvidencePolicy) ProtoMessage() {}
 
 func (x *EvidencePolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[39]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2956,7 +3073,7 @@ func (x *EvidencePolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EvidencePolicy.ProtoReflect.Descriptor instead.
 func (*EvidencePolicy) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{39}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *EvidencePolicy) GetMaxAgeSeconds() int64 {
@@ -3022,7 +3139,7 @@ type ResearchQuestion struct {
 
 func (x *ResearchQuestion) Reset() {
 	*x = ResearchQuestion{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[40]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3034,7 +3151,7 @@ func (x *ResearchQuestion) String() string {
 func (*ResearchQuestion) ProtoMessage() {}
 
 func (x *ResearchQuestion) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[40]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3047,7 +3164,7 @@ func (x *ResearchQuestion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResearchQuestion.ProtoReflect.Descriptor instead.
 func (*ResearchQuestion) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{40}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ResearchQuestion) GetId() string {
@@ -3083,7 +3200,7 @@ type EvidencePassageRef struct {
 
 func (x *EvidencePassageRef) Reset() {
 	*x = EvidencePassageRef{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[41]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3095,7 +3212,7 @@ func (x *EvidencePassageRef) String() string {
 func (*EvidencePassageRef) ProtoMessage() {}
 
 func (x *EvidencePassageRef) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[41]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3108,7 +3225,7 @@ func (x *EvidencePassageRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EvidencePassageRef.ProtoReflect.Descriptor instead.
 func (*EvidencePassageRef) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{41}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *EvidencePassageRef) GetReceiptId() string {
@@ -3153,7 +3270,7 @@ type ClaimAssessment struct {
 
 func (x *ClaimAssessment) Reset() {
 	*x = ClaimAssessment{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[42]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3165,7 +3282,7 @@ func (x *ClaimAssessment) String() string {
 func (*ClaimAssessment) ProtoMessage() {}
 
 func (x *ClaimAssessment) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[42]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3178,7 +3295,7 @@ func (x *ClaimAssessment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimAssessment.ProtoReflect.Descriptor instead.
 func (*ClaimAssessment) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{42}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ClaimAssessment) GetClaimId() string {
@@ -3235,7 +3352,7 @@ type QuestionCoverage struct {
 
 func (x *QuestionCoverage) Reset() {
 	*x = QuestionCoverage{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[43]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3247,7 +3364,7 @@ func (x *QuestionCoverage) String() string {
 func (*QuestionCoverage) ProtoMessage() {}
 
 func (x *QuestionCoverage) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[43]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3260,7 +3377,7 @@ func (x *QuestionCoverage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuestionCoverage.ProtoReflect.Descriptor instead.
 func (*QuestionCoverage) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{43}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *QuestionCoverage) GetQuestionId() string {
@@ -3309,7 +3426,7 @@ type EvidenceReceipt struct {
 
 func (x *EvidenceReceipt) Reset() {
 	*x = EvidenceReceipt{}
-	mi := &file_web_search_v1_research_research_proto_msgTypes[44]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3321,7 +3438,7 @@ func (x *EvidenceReceipt) String() string {
 func (*EvidenceReceipt) ProtoMessage() {}
 
 func (x *EvidenceReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_research_research_proto_msgTypes[44]
+	mi := &file_web_search_v1_research_research_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3334,7 +3451,7 @@ func (x *EvidenceReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EvidenceReceipt.ProtoReflect.Descriptor instead.
 func (*EvidenceReceipt) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{44}
+	return file_web_search_v1_research_research_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *EvidenceReceipt) GetReceiptId() string {
@@ -3428,7 +3545,7 @@ const file_web_search_v1_research_research_proto_rawDesc = "" +
 	"\acapture\x18\x03 \x01(\bR\acapture\x12E\n" +
 	"\x06policy\x18\x04 \x01(\v2-.vrooli.web_search.v1.research.EvidencePolicyR\x06policy\x12M\n" +
 	"\tquestions\x18\x05 \x03(\v2/.vrooli.web_search.v1.research.ResearchQuestionR\tquestions\x12\"\n" +
-	"\rparent_run_id\x18\x06 \x01(\tR\vparentRunId\"\xa6\x05\n" +
+	"\rparent_run_id\x18\x06 \x01(\tR\vparentRunId\"\xf1\x05\n" +
 	"\rRunL2Response\x12:\n" +
 	"\x05brief\x18\x01 \x01(\v2$.vrooli.web_search.v1.research.BriefR\x05brief\x12\x1c\n" +
 	"\tsynthesis\x18\x02 \x01(\tR\tsynthesis\x12\x1c\n" +
@@ -3441,7 +3558,8 @@ const file_web_search_v1_research_research_proto_rawDesc = "" +
 	"\x0efetch_failures\x18\t \x03(\v2+.vrooli.web_search.v1.research.FetchFailureR\rfetchFailures\x12P\n" +
 	"\vassessments\x18\n" +
 	" \x03(\v2..vrooli.web_search.v1.research.ClaimAssessmentR\vassessments\x12K\n" +
-	"\bcoverage\x18\v \x03(\v2/.vrooli.web_search.v1.research.QuestionCoverageR\bcoverage\"\x8b\x01\n" +
+	"\bcoverage\x18\v \x03(\v2/.vrooli.web_search.v1.research.QuestionCoverageR\bcoverage\x12I\n" +
+	"\brecovery\x18\f \x03(\v2-.vrooli.web_search.v1.research.SourceRecoveryR\brecovery\"\x8b\x01\n" +
 	"\fFetchFailure\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x18\n" +
@@ -3531,7 +3649,7 @@ const file_web_search_v1_research_research_proto_rawDesc = "" +
 	"\x0econtent_sha256\x18\x06 \x01(\tR\rcontentSha256\"X\n" +
 	"\x18PinSourcePassagesRequest\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12*\n" +
-	"\x11max_passage_bytes\x18\x02 \x01(\x05R\x0fmaxPassageBytes\"\xcd\x03\n" +
+	"\x11max_passage_bytes\x18\x02 \x01(\x05R\x0fmaxPassageBytes\"\x98\x04\n" +
 	"\x19PinSourcePassagesResponse\x12V\n" +
 	"\raccess_status\x18\x01 \x01(\x0e21.vrooli.web_search.v1.research.SourceAccessStatusR\faccessStatus\x12#\n" +
 	"\rrequested_url\x18\x02 \x01(\tR\frequestedUrl\x12\x1f\n" +
@@ -3542,6 +3660,17 @@ const file_web_search_v1_research_research_proto_rawDesc = "" +
 	"\bpassages\x18\x06 \x03(\v29.vrooli.web_search.v1.research.GetEvidencePassageResponseR\bpassages\x12+\n" +
 	"\x11passage_truncated\x18\a \x01(\bR\x10passageTruncated\x12\x1f\n" +
 	"\vhttp_status\x18\b \x01(\x05R\n" +
+	"httpStatus\x12I\n" +
+	"\brecovery\x18\t \x01(\v2-.vrooli.web_search.v1.research.SourceRecoveryR\brecovery\"\xca\x01\n" +
+	"\x0eSourceRecovery\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x16\n" +
+	"\x06action\x18\x03 \x01(\tR\x06action\x12 \n" +
+	"\vinstruction\x18\x04 \x01(\tR\vinstruction\x12\x14\n" +
+	"\x05skill\x18\x05 \x01(\tR\x05skill\x12\x1d\n" +
+	"\n" +
+	"receipt_id\x18\x06 \x01(\tR\treceiptId\x12\x1f\n" +
+	"\vhttp_status\x18\a \x01(\x05R\n" +
 	"httpStatus\"C\n" +
 	"\x1cGetEvidenceAssessmentRequest\x12#\n" +
 	"\rassessment_id\x18\x01 \x01(\tR\fassessmentId\"\xe7\x01\n" +
@@ -3616,7 +3745,7 @@ const file_web_search_v1_research_research_proto_rawDesc = "" +
 	"\x06policy\x18\t \x01(\v2-.vrooli.web_search.v1.research.EvidencePolicyR\x06policy\x12M\n" +
 	"\tquestions\x18\n" +
 	" \x03(\v2/.vrooli.web_search.v1.research.ResearchQuestionR\tquestions\x12\"\n" +
-	"\rparent_run_id\x18\v \x01(\tR\vparentRunId\"\xf8\x04\n" +
+	"\rparent_run_id\x18\v \x01(\tR\vparentRunId\"\xc3\x05\n" +
 	"\x0eAnswerResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x1f\n" +
 	"\vanswer_kind\x18\x02 \x01(\tR\n" +
@@ -3636,7 +3765,8 @@ const file_web_search_v1_research_research_proto_rawDesc = "" +
 	"\x04gaps\x18\v \x03(\tR\x04gaps\x120\n" +
 	"\x14captured_finding_ids\x18\f \x03(\tR\x12capturedFindingIds\x12P\n" +
 	"\vassessments\x18\r \x03(\v2..vrooli.web_search.v1.research.ClaimAssessmentR\vassessments\x12K\n" +
-	"\bcoverage\x18\x0e \x03(\v2/.vrooli.web_search.v1.research.QuestionCoverageR\bcoverage\"U\n" +
+	"\bcoverage\x18\x0e \x03(\v2/.vrooli.web_search.v1.research.QuestionCoverageR\bcoverage\x12I\n" +
+	"\brecovery\x18\x0f \x03(\v2-.vrooli.web_search.v1.research.SourceRecoveryR\brecovery\"U\n" +
 	"\x13WaitResearchRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12'\n" +
 	"\x0ftimeout_seconds\x18\x02 \x01(\x05R\x0etimeoutSeconds\"o\n" +
@@ -3737,7 +3867,7 @@ func file_web_search_v1_research_research_proto_rawDescGZIP() []byte {
 }
 
 var file_web_search_v1_research_research_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_web_search_v1_research_research_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
+var file_web_search_v1_research_research_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
 var file_web_search_v1_research_research_proto_goTypes = []any{
 	(SourceAccessStatus)(0),               // 0: vrooli.web_search.v1.research.SourceAccessStatus
 	(AssessmentDisposition)(0),            // 1: vrooli.web_search.v1.research.AssessmentDisposition
@@ -3762,107 +3892,111 @@ var file_web_search_v1_research_research_proto_goTypes = []any{
 	(*GetEvidencePassageResponse)(nil),    // 20: vrooli.web_search.v1.research.GetEvidencePassageResponse
 	(*PinSourcePassagesRequest)(nil),      // 21: vrooli.web_search.v1.research.PinSourcePassagesRequest
 	(*PinSourcePassagesResponse)(nil),     // 22: vrooli.web_search.v1.research.PinSourcePassagesResponse
-	(*GetEvidenceAssessmentRequest)(nil),  // 23: vrooli.web_search.v1.research.GetEvidenceAssessmentRequest
-	(*GetEvidenceAssessmentResponse)(nil), // 24: vrooli.web_search.v1.research.GetEvidenceAssessmentResponse
-	(*MethodRevision)(nil),                // 25: vrooli.web_search.v1.research.MethodRevision
-	(*EvaluationReceipt)(nil),             // 26: vrooli.web_search.v1.research.EvaluationReceipt
-	(*EvaluationReport)(nil),              // 27: vrooli.web_search.v1.research.EvaluationReport
-	(*MethodRelease)(nil),                 // 28: vrooli.web_search.v1.research.MethodRelease
-	(*GetMethodReleaseRequest)(nil),       // 29: vrooli.web_search.v1.research.GetMethodReleaseRequest
-	(*GetMethodReleaseResponse)(nil),      // 30: vrooli.web_search.v1.research.GetMethodReleaseResponse
-	(*PromoteMethodRequest)(nil),          // 31: vrooli.web_search.v1.research.PromoteMethodRequest
-	(*PromoteMethodResponse)(nil),         // 32: vrooli.web_search.v1.research.PromoteMethodResponse
-	(*RollbackMethodRequest)(nil),         // 33: vrooli.web_search.v1.research.RollbackMethodRequest
-	(*RollbackMethodResponse)(nil),        // 34: vrooli.web_search.v1.research.RollbackMethodResponse
-	(*SuspendMethodRequest)(nil),          // 35: vrooli.web_search.v1.research.SuspendMethodRequest
-	(*SuspendMethodResponse)(nil),         // 36: vrooli.web_search.v1.research.SuspendMethodResponse
-	(*AnswerRequest)(nil),                 // 37: vrooli.web_search.v1.research.AnswerRequest
-	(*AnswerResponse)(nil),                // 38: vrooli.web_search.v1.research.AnswerResponse
-	(*WaitResearchRequest)(nil),           // 39: vrooli.web_search.v1.research.WaitResearchRequest
-	(*CancelResearchRequest)(nil),         // 40: vrooli.web_search.v1.research.CancelResearchRequest
-	(*EvidencePolicy)(nil),                // 41: vrooli.web_search.v1.research.EvidencePolicy
-	(*ResearchQuestion)(nil),              // 42: vrooli.web_search.v1.research.ResearchQuestion
-	(*EvidencePassageRef)(nil),            // 43: vrooli.web_search.v1.research.EvidencePassageRef
-	(*ClaimAssessment)(nil),               // 44: vrooli.web_search.v1.research.ClaimAssessment
-	(*QuestionCoverage)(nil),              // 45: vrooli.web_search.v1.research.QuestionCoverage
-	(*EvidenceReceipt)(nil),               // 46: vrooli.web_search.v1.research.EvidenceReceipt
-	(*shared.EngineIssue)(nil),            // 47: vrooli.web_search.v1.shared.EngineIssue
-	(*timestamppb.Timestamp)(nil),         // 48: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),               // 49: google.protobuf.Struct
-	(*shared.SearchResult)(nil),           // 50: vrooli.web_search.v1.shared.SearchResult
+	(*SourceRecovery)(nil),                // 23: vrooli.web_search.v1.research.SourceRecovery
+	(*GetEvidenceAssessmentRequest)(nil),  // 24: vrooli.web_search.v1.research.GetEvidenceAssessmentRequest
+	(*GetEvidenceAssessmentResponse)(nil), // 25: vrooli.web_search.v1.research.GetEvidenceAssessmentResponse
+	(*MethodRevision)(nil),                // 26: vrooli.web_search.v1.research.MethodRevision
+	(*EvaluationReceipt)(nil),             // 27: vrooli.web_search.v1.research.EvaluationReceipt
+	(*EvaluationReport)(nil),              // 28: vrooli.web_search.v1.research.EvaluationReport
+	(*MethodRelease)(nil),                 // 29: vrooli.web_search.v1.research.MethodRelease
+	(*GetMethodReleaseRequest)(nil),       // 30: vrooli.web_search.v1.research.GetMethodReleaseRequest
+	(*GetMethodReleaseResponse)(nil),      // 31: vrooli.web_search.v1.research.GetMethodReleaseResponse
+	(*PromoteMethodRequest)(nil),          // 32: vrooli.web_search.v1.research.PromoteMethodRequest
+	(*PromoteMethodResponse)(nil),         // 33: vrooli.web_search.v1.research.PromoteMethodResponse
+	(*RollbackMethodRequest)(nil),         // 34: vrooli.web_search.v1.research.RollbackMethodRequest
+	(*RollbackMethodResponse)(nil),        // 35: vrooli.web_search.v1.research.RollbackMethodResponse
+	(*SuspendMethodRequest)(nil),          // 36: vrooli.web_search.v1.research.SuspendMethodRequest
+	(*SuspendMethodResponse)(nil),         // 37: vrooli.web_search.v1.research.SuspendMethodResponse
+	(*AnswerRequest)(nil),                 // 38: vrooli.web_search.v1.research.AnswerRequest
+	(*AnswerResponse)(nil),                // 39: vrooli.web_search.v1.research.AnswerResponse
+	(*WaitResearchRequest)(nil),           // 40: vrooli.web_search.v1.research.WaitResearchRequest
+	(*CancelResearchRequest)(nil),         // 41: vrooli.web_search.v1.research.CancelResearchRequest
+	(*EvidencePolicy)(nil),                // 42: vrooli.web_search.v1.research.EvidencePolicy
+	(*ResearchQuestion)(nil),              // 43: vrooli.web_search.v1.research.ResearchQuestion
+	(*EvidencePassageRef)(nil),            // 44: vrooli.web_search.v1.research.EvidencePassageRef
+	(*ClaimAssessment)(nil),               // 45: vrooli.web_search.v1.research.ClaimAssessment
+	(*QuestionCoverage)(nil),              // 46: vrooli.web_search.v1.research.QuestionCoverage
+	(*EvidenceReceipt)(nil),               // 47: vrooli.web_search.v1.research.EvidenceReceipt
+	(*shared.EngineIssue)(nil),            // 48: vrooli.web_search.v1.shared.EngineIssue
+	(*timestamppb.Timestamp)(nil),         // 49: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),               // 50: google.protobuf.Struct
+	(*shared.SearchResult)(nil),           // 51: vrooli.web_search.v1.shared.SearchResult
 }
 var file_web_search_v1_research_research_proto_depIdxs = []int32{
 	2,  // 0: vrooli.web_search.v1.research.Brief.citations:type_name -> vrooli.web_search.v1.research.Citation
-	41, // 1: vrooli.web_search.v1.research.RunL2Request.policy:type_name -> vrooli.web_search.v1.research.EvidencePolicy
-	42, // 2: vrooli.web_search.v1.research.RunL2Request.questions:type_name -> vrooli.web_search.v1.research.ResearchQuestion
+	42, // 1: vrooli.web_search.v1.research.RunL2Request.policy:type_name -> vrooli.web_search.v1.research.EvidencePolicy
+	43, // 2: vrooli.web_search.v1.research.RunL2Request.questions:type_name -> vrooli.web_search.v1.research.ResearchQuestion
 	3,  // 3: vrooli.web_search.v1.research.RunL2Response.brief:type_name -> vrooli.web_search.v1.research.Brief
-	47, // 4: vrooli.web_search.v1.research.RunL2Response.degraded_engines:type_name -> vrooli.web_search.v1.shared.EngineIssue
+	48, // 4: vrooli.web_search.v1.research.RunL2Response.degraded_engines:type_name -> vrooli.web_search.v1.shared.EngineIssue
 	7,  // 5: vrooli.web_search.v1.research.RunL2Response.excerpts:type_name -> vrooli.web_search.v1.research.DocumentExcerpt
 	6,  // 6: vrooli.web_search.v1.research.RunL2Response.fetch_failures:type_name -> vrooli.web_search.v1.research.FetchFailure
-	44, // 7: vrooli.web_search.v1.research.RunL2Response.assessments:type_name -> vrooli.web_search.v1.research.ClaimAssessment
-	45, // 8: vrooli.web_search.v1.research.RunL2Response.coverage:type_name -> vrooli.web_search.v1.research.QuestionCoverage
-	41, // 9: vrooli.web_search.v1.research.RunL3Request.policy:type_name -> vrooli.web_search.v1.research.EvidencePolicy
-	42, // 10: vrooli.web_search.v1.research.RunL3Request.questions:type_name -> vrooli.web_search.v1.research.ResearchQuestion
-	48, // 11: vrooli.web_search.v1.research.GetResearchStatusResponse.started_at:type_name -> google.protobuf.Timestamp
-	48, // 12: vrooli.web_search.v1.research.GetResearchStatusResponse.finished_at:type_name -> google.protobuf.Timestamp
-	49, // 13: vrooli.web_search.v1.research.GetResearchStatusResponse.result:type_name -> google.protobuf.Struct
-	13, // 14: vrooli.web_search.v1.research.GatherRelatedFindingsResponse.findings:type_name -> vrooli.web_search.v1.research.GatheredFinding
-	0,  // 15: vrooli.web_search.v1.research.PinSourcePassagesResponse.access_status:type_name -> vrooli.web_search.v1.research.SourceAccessStatus
-	18, // 16: vrooli.web_search.v1.research.PinSourcePassagesResponse.receipt:type_name -> vrooli.web_search.v1.research.GetEvidenceReceiptResponse
-	20, // 17: vrooli.web_search.v1.research.PinSourcePassagesResponse.passages:type_name -> vrooli.web_search.v1.research.GetEvidencePassageResponse
-	25, // 18: vrooli.web_search.v1.research.MethodRelease.revision:type_name -> vrooli.web_search.v1.research.MethodRevision
-	28, // 19: vrooli.web_search.v1.research.GetMethodReleaseResponse.release:type_name -> vrooli.web_search.v1.research.MethodRelease
-	25, // 20: vrooli.web_search.v1.research.PromoteMethodRequest.revision:type_name -> vrooli.web_search.v1.research.MethodRevision
-	26, // 21: vrooli.web_search.v1.research.PromoteMethodRequest.receipt:type_name -> vrooli.web_search.v1.research.EvaluationReceipt
-	27, // 22: vrooli.web_search.v1.research.PromoteMethodRequest.report:type_name -> vrooli.web_search.v1.research.EvaluationReport
-	28, // 23: vrooli.web_search.v1.research.PromoteMethodResponse.release:type_name -> vrooli.web_search.v1.research.MethodRelease
-	28, // 24: vrooli.web_search.v1.research.RollbackMethodResponse.release:type_name -> vrooli.web_search.v1.research.MethodRelease
-	41, // 25: vrooli.web_search.v1.research.AnswerRequest.policy:type_name -> vrooli.web_search.v1.research.EvidencePolicy
-	42, // 26: vrooli.web_search.v1.research.AnswerRequest.questions:type_name -> vrooli.web_search.v1.research.ResearchQuestion
-	3,  // 27: vrooli.web_search.v1.research.AnswerResponse.brief:type_name -> vrooli.web_search.v1.research.Brief
-	50, // 28: vrooli.web_search.v1.research.AnswerResponse.results:type_name -> vrooli.web_search.v1.shared.SearchResult
-	48, // 29: vrooli.web_search.v1.research.AnswerResponse.checked_at:type_name -> google.protobuf.Timestamp
-	44, // 30: vrooli.web_search.v1.research.AnswerResponse.assessments:type_name -> vrooli.web_search.v1.research.ClaimAssessment
-	45, // 31: vrooli.web_search.v1.research.AnswerResponse.coverage:type_name -> vrooli.web_search.v1.research.QuestionCoverage
-	1,  // 32: vrooli.web_search.v1.research.ClaimAssessment.disposition:type_name -> vrooli.web_search.v1.research.AssessmentDisposition
-	43, // 33: vrooli.web_search.v1.research.ClaimAssessment.evidence:type_name -> vrooli.web_search.v1.research.EvidencePassageRef
-	37, // 34: vrooli.web_search.v1.research.ResearchService.Answer:input_type -> vrooli.web_search.v1.research.AnswerRequest
-	39, // 35: vrooli.web_search.v1.research.ResearchService.WaitResearch:input_type -> vrooli.web_search.v1.research.WaitResearchRequest
-	40, // 36: vrooli.web_search.v1.research.ResearchService.CancelResearch:input_type -> vrooli.web_search.v1.research.CancelResearchRequest
-	4,  // 37: vrooli.web_search.v1.research.ResearchService.RunL2:input_type -> vrooli.web_search.v1.research.RunL2Request
-	8,  // 38: vrooli.web_search.v1.research.ResearchService.RunL3:input_type -> vrooli.web_search.v1.research.RunL3Request
-	10, // 39: vrooli.web_search.v1.research.ResearchService.GetResearchStatus:input_type -> vrooli.web_search.v1.research.GetResearchStatusRequest
-	12, // 40: vrooli.web_search.v1.research.ResearchService.GatherRelatedFindings:input_type -> vrooli.web_search.v1.research.GatherRelatedFindingsRequest
-	15, // 41: vrooli.web_search.v1.research.ResearchService.GetCaptureStatus:input_type -> vrooli.web_search.v1.research.GetCaptureStatusRequest
-	17, // 42: vrooli.web_search.v1.research.ResearchService.GetEvidenceReceipt:input_type -> vrooli.web_search.v1.research.GetEvidenceReceiptRequest
-	19, // 43: vrooli.web_search.v1.research.ResearchService.GetEvidencePassage:input_type -> vrooli.web_search.v1.research.GetEvidencePassageRequest
-	21, // 44: vrooli.web_search.v1.research.ResearchService.PinSourcePassages:input_type -> vrooli.web_search.v1.research.PinSourcePassagesRequest
-	23, // 45: vrooli.web_search.v1.research.ResearchService.GetEvidenceAssessment:input_type -> vrooli.web_search.v1.research.GetEvidenceAssessmentRequest
-	29, // 46: vrooli.web_search.v1.research.ResearchService.GetMethodRelease:input_type -> vrooli.web_search.v1.research.GetMethodReleaseRequest
-	31, // 47: vrooli.web_search.v1.research.ResearchService.PromoteMethod:input_type -> vrooli.web_search.v1.research.PromoteMethodRequest
-	33, // 48: vrooli.web_search.v1.research.ResearchService.RollbackMethod:input_type -> vrooli.web_search.v1.research.RollbackMethodRequest
-	35, // 49: vrooli.web_search.v1.research.ResearchService.SuspendMethod:input_type -> vrooli.web_search.v1.research.SuspendMethodRequest
-	38, // 50: vrooli.web_search.v1.research.ResearchService.Answer:output_type -> vrooli.web_search.v1.research.AnswerResponse
-	11, // 51: vrooli.web_search.v1.research.ResearchService.WaitResearch:output_type -> vrooli.web_search.v1.research.GetResearchStatusResponse
-	11, // 52: vrooli.web_search.v1.research.ResearchService.CancelResearch:output_type -> vrooli.web_search.v1.research.GetResearchStatusResponse
-	5,  // 53: vrooli.web_search.v1.research.ResearchService.RunL2:output_type -> vrooli.web_search.v1.research.RunL2Response
-	9,  // 54: vrooli.web_search.v1.research.ResearchService.RunL3:output_type -> vrooli.web_search.v1.research.RunL3Response
-	11, // 55: vrooli.web_search.v1.research.ResearchService.GetResearchStatus:output_type -> vrooli.web_search.v1.research.GetResearchStatusResponse
-	14, // 56: vrooli.web_search.v1.research.ResearchService.GatherRelatedFindings:output_type -> vrooli.web_search.v1.research.GatherRelatedFindingsResponse
-	16, // 57: vrooli.web_search.v1.research.ResearchService.GetCaptureStatus:output_type -> vrooli.web_search.v1.research.GetCaptureStatusResponse
-	18, // 58: vrooli.web_search.v1.research.ResearchService.GetEvidenceReceipt:output_type -> vrooli.web_search.v1.research.GetEvidenceReceiptResponse
-	20, // 59: vrooli.web_search.v1.research.ResearchService.GetEvidencePassage:output_type -> vrooli.web_search.v1.research.GetEvidencePassageResponse
-	22, // 60: vrooli.web_search.v1.research.ResearchService.PinSourcePassages:output_type -> vrooli.web_search.v1.research.PinSourcePassagesResponse
-	24, // 61: vrooli.web_search.v1.research.ResearchService.GetEvidenceAssessment:output_type -> vrooli.web_search.v1.research.GetEvidenceAssessmentResponse
-	30, // 62: vrooli.web_search.v1.research.ResearchService.GetMethodRelease:output_type -> vrooli.web_search.v1.research.GetMethodReleaseResponse
-	32, // 63: vrooli.web_search.v1.research.ResearchService.PromoteMethod:output_type -> vrooli.web_search.v1.research.PromoteMethodResponse
-	34, // 64: vrooli.web_search.v1.research.ResearchService.RollbackMethod:output_type -> vrooli.web_search.v1.research.RollbackMethodResponse
-	36, // 65: vrooli.web_search.v1.research.ResearchService.SuspendMethod:output_type -> vrooli.web_search.v1.research.SuspendMethodResponse
-	50, // [50:66] is the sub-list for method output_type
-	34, // [34:50] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	45, // 7: vrooli.web_search.v1.research.RunL2Response.assessments:type_name -> vrooli.web_search.v1.research.ClaimAssessment
+	46, // 8: vrooli.web_search.v1.research.RunL2Response.coverage:type_name -> vrooli.web_search.v1.research.QuestionCoverage
+	23, // 9: vrooli.web_search.v1.research.RunL2Response.recovery:type_name -> vrooli.web_search.v1.research.SourceRecovery
+	42, // 10: vrooli.web_search.v1.research.RunL3Request.policy:type_name -> vrooli.web_search.v1.research.EvidencePolicy
+	43, // 11: vrooli.web_search.v1.research.RunL3Request.questions:type_name -> vrooli.web_search.v1.research.ResearchQuestion
+	49, // 12: vrooli.web_search.v1.research.GetResearchStatusResponse.started_at:type_name -> google.protobuf.Timestamp
+	49, // 13: vrooli.web_search.v1.research.GetResearchStatusResponse.finished_at:type_name -> google.protobuf.Timestamp
+	50, // 14: vrooli.web_search.v1.research.GetResearchStatusResponse.result:type_name -> google.protobuf.Struct
+	13, // 15: vrooli.web_search.v1.research.GatherRelatedFindingsResponse.findings:type_name -> vrooli.web_search.v1.research.GatheredFinding
+	0,  // 16: vrooli.web_search.v1.research.PinSourcePassagesResponse.access_status:type_name -> vrooli.web_search.v1.research.SourceAccessStatus
+	18, // 17: vrooli.web_search.v1.research.PinSourcePassagesResponse.receipt:type_name -> vrooli.web_search.v1.research.GetEvidenceReceiptResponse
+	20, // 18: vrooli.web_search.v1.research.PinSourcePassagesResponse.passages:type_name -> vrooli.web_search.v1.research.GetEvidencePassageResponse
+	23, // 19: vrooli.web_search.v1.research.PinSourcePassagesResponse.recovery:type_name -> vrooli.web_search.v1.research.SourceRecovery
+	26, // 20: vrooli.web_search.v1.research.MethodRelease.revision:type_name -> vrooli.web_search.v1.research.MethodRevision
+	29, // 21: vrooli.web_search.v1.research.GetMethodReleaseResponse.release:type_name -> vrooli.web_search.v1.research.MethodRelease
+	26, // 22: vrooli.web_search.v1.research.PromoteMethodRequest.revision:type_name -> vrooli.web_search.v1.research.MethodRevision
+	27, // 23: vrooli.web_search.v1.research.PromoteMethodRequest.receipt:type_name -> vrooli.web_search.v1.research.EvaluationReceipt
+	28, // 24: vrooli.web_search.v1.research.PromoteMethodRequest.report:type_name -> vrooli.web_search.v1.research.EvaluationReport
+	29, // 25: vrooli.web_search.v1.research.PromoteMethodResponse.release:type_name -> vrooli.web_search.v1.research.MethodRelease
+	29, // 26: vrooli.web_search.v1.research.RollbackMethodResponse.release:type_name -> vrooli.web_search.v1.research.MethodRelease
+	42, // 27: vrooli.web_search.v1.research.AnswerRequest.policy:type_name -> vrooli.web_search.v1.research.EvidencePolicy
+	43, // 28: vrooli.web_search.v1.research.AnswerRequest.questions:type_name -> vrooli.web_search.v1.research.ResearchQuestion
+	3,  // 29: vrooli.web_search.v1.research.AnswerResponse.brief:type_name -> vrooli.web_search.v1.research.Brief
+	51, // 30: vrooli.web_search.v1.research.AnswerResponse.results:type_name -> vrooli.web_search.v1.shared.SearchResult
+	49, // 31: vrooli.web_search.v1.research.AnswerResponse.checked_at:type_name -> google.protobuf.Timestamp
+	45, // 32: vrooli.web_search.v1.research.AnswerResponse.assessments:type_name -> vrooli.web_search.v1.research.ClaimAssessment
+	46, // 33: vrooli.web_search.v1.research.AnswerResponse.coverage:type_name -> vrooli.web_search.v1.research.QuestionCoverage
+	23, // 34: vrooli.web_search.v1.research.AnswerResponse.recovery:type_name -> vrooli.web_search.v1.research.SourceRecovery
+	1,  // 35: vrooli.web_search.v1.research.ClaimAssessment.disposition:type_name -> vrooli.web_search.v1.research.AssessmentDisposition
+	44, // 36: vrooli.web_search.v1.research.ClaimAssessment.evidence:type_name -> vrooli.web_search.v1.research.EvidencePassageRef
+	38, // 37: vrooli.web_search.v1.research.ResearchService.Answer:input_type -> vrooli.web_search.v1.research.AnswerRequest
+	40, // 38: vrooli.web_search.v1.research.ResearchService.WaitResearch:input_type -> vrooli.web_search.v1.research.WaitResearchRequest
+	41, // 39: vrooli.web_search.v1.research.ResearchService.CancelResearch:input_type -> vrooli.web_search.v1.research.CancelResearchRequest
+	4,  // 40: vrooli.web_search.v1.research.ResearchService.RunL2:input_type -> vrooli.web_search.v1.research.RunL2Request
+	8,  // 41: vrooli.web_search.v1.research.ResearchService.RunL3:input_type -> vrooli.web_search.v1.research.RunL3Request
+	10, // 42: vrooli.web_search.v1.research.ResearchService.GetResearchStatus:input_type -> vrooli.web_search.v1.research.GetResearchStatusRequest
+	12, // 43: vrooli.web_search.v1.research.ResearchService.GatherRelatedFindings:input_type -> vrooli.web_search.v1.research.GatherRelatedFindingsRequest
+	15, // 44: vrooli.web_search.v1.research.ResearchService.GetCaptureStatus:input_type -> vrooli.web_search.v1.research.GetCaptureStatusRequest
+	17, // 45: vrooli.web_search.v1.research.ResearchService.GetEvidenceReceipt:input_type -> vrooli.web_search.v1.research.GetEvidenceReceiptRequest
+	19, // 46: vrooli.web_search.v1.research.ResearchService.GetEvidencePassage:input_type -> vrooli.web_search.v1.research.GetEvidencePassageRequest
+	21, // 47: vrooli.web_search.v1.research.ResearchService.PinSourcePassages:input_type -> vrooli.web_search.v1.research.PinSourcePassagesRequest
+	24, // 48: vrooli.web_search.v1.research.ResearchService.GetEvidenceAssessment:input_type -> vrooli.web_search.v1.research.GetEvidenceAssessmentRequest
+	30, // 49: vrooli.web_search.v1.research.ResearchService.GetMethodRelease:input_type -> vrooli.web_search.v1.research.GetMethodReleaseRequest
+	32, // 50: vrooli.web_search.v1.research.ResearchService.PromoteMethod:input_type -> vrooli.web_search.v1.research.PromoteMethodRequest
+	34, // 51: vrooli.web_search.v1.research.ResearchService.RollbackMethod:input_type -> vrooli.web_search.v1.research.RollbackMethodRequest
+	36, // 52: vrooli.web_search.v1.research.ResearchService.SuspendMethod:input_type -> vrooli.web_search.v1.research.SuspendMethodRequest
+	39, // 53: vrooli.web_search.v1.research.ResearchService.Answer:output_type -> vrooli.web_search.v1.research.AnswerResponse
+	11, // 54: vrooli.web_search.v1.research.ResearchService.WaitResearch:output_type -> vrooli.web_search.v1.research.GetResearchStatusResponse
+	11, // 55: vrooli.web_search.v1.research.ResearchService.CancelResearch:output_type -> vrooli.web_search.v1.research.GetResearchStatusResponse
+	5,  // 56: vrooli.web_search.v1.research.ResearchService.RunL2:output_type -> vrooli.web_search.v1.research.RunL2Response
+	9,  // 57: vrooli.web_search.v1.research.ResearchService.RunL3:output_type -> vrooli.web_search.v1.research.RunL3Response
+	11, // 58: vrooli.web_search.v1.research.ResearchService.GetResearchStatus:output_type -> vrooli.web_search.v1.research.GetResearchStatusResponse
+	14, // 59: vrooli.web_search.v1.research.ResearchService.GatherRelatedFindings:output_type -> vrooli.web_search.v1.research.GatherRelatedFindingsResponse
+	16, // 60: vrooli.web_search.v1.research.ResearchService.GetCaptureStatus:output_type -> vrooli.web_search.v1.research.GetCaptureStatusResponse
+	18, // 61: vrooli.web_search.v1.research.ResearchService.GetEvidenceReceipt:output_type -> vrooli.web_search.v1.research.GetEvidenceReceiptResponse
+	20, // 62: vrooli.web_search.v1.research.ResearchService.GetEvidencePassage:output_type -> vrooli.web_search.v1.research.GetEvidencePassageResponse
+	22, // 63: vrooli.web_search.v1.research.ResearchService.PinSourcePassages:output_type -> vrooli.web_search.v1.research.PinSourcePassagesResponse
+	25, // 64: vrooli.web_search.v1.research.ResearchService.GetEvidenceAssessment:output_type -> vrooli.web_search.v1.research.GetEvidenceAssessmentResponse
+	31, // 65: vrooli.web_search.v1.research.ResearchService.GetMethodRelease:output_type -> vrooli.web_search.v1.research.GetMethodReleaseResponse
+	33, // 66: vrooli.web_search.v1.research.ResearchService.PromoteMethod:output_type -> vrooli.web_search.v1.research.PromoteMethodResponse
+	35, // 67: vrooli.web_search.v1.research.ResearchService.RollbackMethod:output_type -> vrooli.web_search.v1.research.RollbackMethodResponse
+	37, // 68: vrooli.web_search.v1.research.ResearchService.SuspendMethod:output_type -> vrooli.web_search.v1.research.SuspendMethodResponse
+	53, // [53:69] is the sub-list for method output_type
+	37, // [37:53] is the sub-list for method input_type
+	37, // [37:37] is the sub-list for extension type_name
+	37, // [37:37] is the sub-list for extension extendee
+	0,  // [0:37] is the sub-list for field type_name
 }
 
 func init() { file_web_search_v1_research_research_proto_init() }
@@ -3876,7 +4010,7 @@ func file_web_search_v1_research_research_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_web_search_v1_research_research_proto_rawDesc), len(file_web_search_v1_research_research_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   45,
+			NumMessages:   46,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

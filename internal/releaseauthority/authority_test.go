@@ -32,9 +32,8 @@ func newTestAuthority(t *testing.T) (*Authority, string) {
 	}
 	root := t.TempDir()
 	for path, contents := range map[string]string{
-		"install/install.sh":                     "-----BEGIN PUBLIC KEY-----\nold\n-----END PUBLIC KEY-----\n",
-		"install/install.ps1":                    "$releasePublicModulus = 'old'\n",
-		"packages/cli-core/install/Platform.ps1": "$modulus = 'old'\n",
+		"install/install.sh":  "-----BEGIN PUBLIC KEY-----\nold\n-----END PUBLIC KEY-----\n",
+		"install/install.ps1": "$releasePublicModulus = 'old'\n",
 	} {
 		full := filepath.Join(root, path)
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
@@ -57,7 +56,7 @@ func TestInitializeRetainsPrivateKeyAndProtectsExistingAnchor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"install/install.sh", "install/install.ps1", "packages/cli-core/install/Platform.ps1"} {
+	for _, path := range []string{"install/install.sh", "install/install.ps1"} {
 		contents, readErr := os.ReadFile(filepath.Join(root, path))
 		if readErr != nil {
 			t.Fatal(readErr)

@@ -79,6 +79,28 @@
       }
     },
     {
+      "id": "instance_preview",
+      "path": "/vrooli.compute_manager.v1.instance.InstanceService/PreviewInstance",
+      "method": "POST",
+      "summary": "Review provider account prices without reserving capacity",
+      "description": "",
+      "category": "instance",
+      "request": {
+        "type": "object",
+        "properties": {
+          "selection": "Provider, size, region, image, lifetime_seconds and idempotency_key"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "purchase_ready": "Whether a reviewed request can proceed to spend admission",
+          "review_digest": "Bound to the owner, price, cap and exact request when ready",
+          "total_minor_per_month": "Server plus IPv4 monthly reference in currency minor units"
+        }
+      }
+    },
+    {
       "id": "instance_request",
       "path": "/vrooli.compute_manager.v1.instance.InstanceService/RequestInstance",
       "method": "POST",
@@ -154,6 +176,14 @@
       "path": "/vrooli.compute_manager.v1.instance.InstanceService/GetSpendReceipt",
       "method": "POST",
       "summary": "Read persisted spend quote and admission receipt",
+      "description": "",
+      "category": "instance"
+    },
+    {
+      "id": "instance_fleet_rentals",
+      "path": "/vrooli.compute_manager.v1.instance.InstanceService/ListFleetRentals",
+      "method": "POST",
+      "summary": "List approved monthly terms for the verified owner’s current machine enrollments",
       "description": "",
       "category": "instance"
     },

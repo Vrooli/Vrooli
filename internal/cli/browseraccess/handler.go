@@ -20,13 +20,14 @@ import (
 )
 
 type Config struct {
-	Stdout       io.Writer
-	Stderr       io.Writer
-	Stdin        io.Reader
-	LookupEnv    func(string) (string, bool)
-	ResolveGrant func(context.Context, string) (string, error)
-	ResolveBase  func(context.Context) (string, error)
-	Client       *http.Client
+	Stdout         io.Writer
+	Stderr         io.Writer
+	Stdin          io.Reader
+	LookupEnv      func(string) (string, bool)
+	ResolveGrant   func(context.Context, string) (string, error)
+	ResolveConsole func(context.Context) (string, error)
+	ResolveBase    func(context.Context) (string, error)
+	Client         *http.Client
 }
 
 // A missing managed session is different from a publisher refusing access.
@@ -53,6 +54,11 @@ func Handler(cfg Config) func(context.Context, []string) error {
 				}
 				return base + "/api/v1", nil
 			}
+		}
+	}
+	if cfg.ResolveConsole == nil {
+		cfg.ResolveConsole = func(ctx context.Context) (string, error) {
+			return cliutil.ResolveScenarioAPIBaseURL(ctx, cliutil.ScenarioAPIBaseOptions{Target: "web-console"})
 		}
 	}
 	if cfg.Stdout == nil {
@@ -135,6 +141,8 @@ func Handler(cfg Config) func(context.Context, []string) error {
 		}
 		var path, method string
 		var body any
+		var chrome *chromeSession
+		client := cfg.Client
 		pos := fs.Args()
 		switch args[0] {
 		case "capabilities":
@@ -142,6 +150,22 @@ func Handler(cfg Config) func(context.Context, []string) error {
 		case "open":
 			if startURL == "" {
 				return errors.New("open requires --start-url")
+			}
+			if backend == "chrome" {
+				if len(pos) != 0 || mode != "fresh" {
+					return errors.New("chrome manages session reuse automatically and accepts only --start-url")
+				}
+				isolated := *cfg.Client
+				client = &isolated
+				client.Jar = nil
+				client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+				chrome, err = connectChrome(ctx, client, cfg.ResolveConsole, token, startURL)
+				if err != nil {
+					return err
+				}
+				path, method = "/browser/sessions/"+chrome.SessionID+"/task", http.MethodPost
+				body = map[string]string{"operation": "navigate", "url": startURL}
+				break
 			}
 			// BAS derives the permission profile from trusted Agent Manager run
 			// context. A caller may select a destination URL/backend, never the
@@ -255,7 +279,7 @@ func Handler(cfg Config) func(context.Context, []string) error {
 		if body != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
-		resp, err := cfg.Client.Do(req)
+		resp, err := client.Do(req)
 		if err != nil {
 			return fmt.Errorf("BAS browser broker request: %w", err)
 		}
@@ -268,6 +292,18 @@ func Handler(cfg Config) func(context.Context, []string) error {
 			// Error bodies are untrusted target/server content and can echo run
 			// credentials or project/session authority. Keep the CLI error opaque.
 			return fmt.Errorf("BAS browser broker returned HTTP %d", resp.StatusCode)
+		}
+		if chrome != nil {
+			var action struct {
+				SessionID string `json:"session_id"`
+				Outcome   struct {
+					Success bool `json:"success"`
+				} `json:"outcome"`
+			}
+			if json.Unmarshal(data, &action) != nil || action.SessionID != chrome.SessionID || !action.Outcome.Success {
+				return errors.New("Chrome navigation was not confirmed by BAS")
+			}
+			return json.NewEncoder(cfg.Stdout).Encode(chrome)
 		}
 		if len(data) == 0 {
 			return nil
@@ -320,6 +356,7 @@ Operations:
   mcp                                  Serve persistent stdio MCP tools
   capabilities [--required observe,control]  Preview the current grant and all backend limits before opening
   open --start-url URL [--backend managed|installed|user_attached] [--reuse-mode fresh|clean|reuse]
+  open --backend chrome --start-url URL   Use the opted-in Chrome host through Web Console
   observe SESSION_ID
   task SESSION_ID [--request-file FILE]   Read BAS task JSON from stdin or a file (1 MiB max)
       Example: echo '{"operation":"click","selector":"button#go"}' | vrooli browser task SESSION_ID

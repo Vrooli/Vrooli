@@ -198,28 +198,34 @@ class AgentListMandatesResponse(_message.Message):
     def __init__(self, mandates: _Optional[_Iterable[_Union[AgentMandate, _Mapping]]] = ...) -> None: ...
 
 class ReportOutcomeRequest(_message.Message):
-    __slots__ = ("authorization_id", "outcome", "rail_reference", "settlement_id", "instrument_id", "idempotency_key")
+    __slots__ = ("authorization_id", "outcome", "rail_reference", "settlement_id", "instrument_id", "idempotency_key", "delivery")
     AUTHORIZATION_ID_FIELD_NUMBER: _ClassVar[int]
     OUTCOME_FIELD_NUMBER: _ClassVar[int]
     RAIL_REFERENCE_FIELD_NUMBER: _ClassVar[int]
     SETTLEMENT_ID_FIELD_NUMBER: _ClassVar[int]
     INSTRUMENT_ID_FIELD_NUMBER: _ClassVar[int]
     IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    DELIVERY_FIELD_NUMBER: _ClassVar[int]
     authorization_id: str
     outcome: str
     rail_reference: str
     settlement_id: str
     instrument_id: str
     idempotency_key: str
-    def __init__(self, authorization_id: _Optional[str] = ..., outcome: _Optional[str] = ..., rail_reference: _Optional[str] = ..., settlement_id: _Optional[str] = ..., instrument_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
+    delivery: str
+    def __init__(self, authorization_id: _Optional[str] = ..., outcome: _Optional[str] = ..., rail_reference: _Optional[str] = ..., settlement_id: _Optional[str] = ..., instrument_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., delivery: _Optional[str] = ...) -> None: ...
 
 class ReportOutcomeResponse(_message.Message):
-    __slots__ = ("authorization", "settlement")
+    __slots__ = ("delivery_state", "untrusted_response_json", "authorization", "settlement")
+    DELIVERY_STATE_FIELD_NUMBER: _ClassVar[int]
+    UNTRUSTED_RESPONSE_JSON_FIELD_NUMBER: _ClassVar[int]
     AUTHORIZATION_FIELD_NUMBER: _ClassVar[int]
     SETTLEMENT_FIELD_NUMBER: _ClassVar[int]
+    delivery_state: str
+    untrusted_response_json: str
     authorization: AuthorizationRecord
     settlement: _settlement_pb2.Charge
-    def __init__(self, authorization: _Optional[_Union[AuthorizationRecord, _Mapping]] = ..., settlement: _Optional[_Union[_settlement_pb2.Charge, _Mapping]] = ...) -> None: ...
+    def __init__(self, delivery_state: _Optional[str] = ..., untrusted_response_json: _Optional[str] = ..., authorization: _Optional[_Union[AuthorizationRecord, _Mapping]] = ..., settlement: _Optional[_Union[_settlement_pb2.Charge, _Mapping]] = ...) -> None: ...
 
 class ReportManualOutcomeRequest(_message.Message):
     __slots__ = ("authorization_id", "settlement_id", "instrument_id", "idempotency_key", "attestation")

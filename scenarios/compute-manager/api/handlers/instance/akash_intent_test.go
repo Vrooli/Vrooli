@@ -65,7 +65,7 @@ func TestAkashSelectedBidIntentIsDurableAndRefusesUnpricedReplay(t *testing.T) {
 	provisioner := &provision.Service{Intents: intents, Meter: meter.Service{Credits: &lifecycleCredits{}}, Prices: setup.Catalog{Repo: setup.NewRepository(db), Now: func() time.Time { return now }}, MoneyCap: provision.MoneyCap{Currency: "USD", MonthlyMinor: 709, TaxBasis: "pre-tax"}, Effects: gate, Provider: selected, Providers: registry, Window: time.Hour, DB: db, Now: func() time.Time { return now }}
 	s := &service{provider: selected, providers: registry, now: func() time.Time { return now }, items: map[string]*instancev1.Instance{}, reservationIDs: map[string]string{}, repo: &internalinstance.Repository{DB: db}, provisioner: provisioner}
 	request := &instancev1.RequestInstanceRequest{IdempotencyKey: "akash-selected-bid-001", Provider: akash.Name, Region: akashclient.NetworkSandbox2, Size: "lease", Image: "fixture-deployment-sdl", LifetimeSeconds: 3600, RequestedBy: "operator-1", AkashDseq: "42", AkashGseq: 2, AkashOseq: 1, AkashBidProvider: "akash1bidprovider", AkashRateAmount: "0.025", AkashRateDenom: "uakt"}
-	_, firstErr := s.RequestInstance(context.Background(), connect.NewRequest(request))
+	_, firstErr := s.RequestInstance(directOwnerContext("operator-1"), connect.NewRequest(request))
 	if connect.CodeOf(firstErr) != connect.CodeFailedPrecondition || !strings.Contains(firstErr.Error(), "price fact unavailable") {
 		t.Fatalf("unpriced Akash request error=%v, want durable pricing refusal", firstErr)
 	}
@@ -80,17 +80,17 @@ func TestAkashSelectedBidIntentIsDurableAndRefusesUnpricedReplay(t *testing.T) {
 	if client.creates != 0 || client.gets != 0 || client.lists != 0 || client.releases != 0 {
 		t.Fatalf("stub or missing-price path reached Akash client: %+v", client)
 	}
-	if _, replayErr := s.RequestInstance(context.Background(), connect.NewRequest(request)); connect.CodeOf(replayErr) != connect.CodeFailedPrecondition || !strings.Contains(replayErr.Error(), "durably refused") {
+	if _, replayErr := s.RequestInstance(directOwnerContext("operator-1"), connect.NewRequest(request)); connect.CodeOf(replayErr) != connect.CodeFailedPrecondition || !strings.Contains(replayErr.Error(), "durably refused") {
 		t.Fatalf("exact refused replay error=%v, want the same durable refusal", replayErr)
 	}
 	changed := *request
 	changed.AkashDseq = "43"
-	if _, reboundErr := s.RequestInstance(context.Background(), connect.NewRequest(&changed)); connect.CodeOf(reboundErr) != connect.CodeAlreadyExists {
+	if _, reboundErr := s.RequestInstance(directOwnerContext("operator-1"), connect.NewRequest(&changed)); connect.CodeOf(reboundErr) != connect.CodeAlreadyExists {
 		t.Fatalf("changed selected bid under same key error=%v, want AlreadyExists", reboundErr)
 	}
 	changedRate := *request
 	changedRate.AkashRateAmount = "0.026"
-	if _, reboundErr := s.RequestInstance(context.Background(), connect.NewRequest(&changedRate)); connect.CodeOf(reboundErr) != connect.CodeAlreadyExists {
+	if _, reboundErr := s.RequestInstance(directOwnerContext("operator-1"), connect.NewRequest(&changedRate)); connect.CodeOf(reboundErr) != connect.CodeAlreadyExists {
 		t.Fatalf("changed selected rate under same key error=%v, want AlreadyExists", reboundErr)
 	}
 	var quoteCount, intentCount int
@@ -109,7 +109,7 @@ func TestAkashSelectedBidRequiresCompleteFactsBeforeIntent(t *testing.T) {
 	selected := &akash.Adapter{}
 	registry := provider.NewRegistry(selected)
 	s := &service{provider: selected, providers: registry, now: time.Now, items: map[string]*instancev1.Instance{}}
-	_, err := s.RequestInstance(context.Background(), connect.NewRequest(&instancev1.RequestInstanceRequest{IdempotencyKey: "akash-incomplete-bid", Provider: akash.Name, Region: akashclient.NetworkSandbox2, Size: "lease", RequestedBy: "operator-1"}))
+	_, err := s.RequestInstance(directOwnerContext("operator-1"), connect.NewRequest(&instancev1.RequestInstanceRequest{IdempotencyKey: "akash-incomplete-bid", Provider: akash.Name, Region: akashclient.NetworkSandbox2, Size: "lease", RequestedBy: "operator-1"}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "complete selected bid tuple") {
 		t.Fatalf("incomplete selected bid error=%v", err)
 	}

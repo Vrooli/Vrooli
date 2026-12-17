@@ -24,7 +24,7 @@ class SearchRequest(_message.Message):
     def __init__(self, query: _Optional[str] = ..., corpus: _Optional[str] = ..., topic: _Optional[str] = ..., feed: _Optional[str] = ..., limit: _Optional[int] = ..., include_raw: _Optional[bool] = ...) -> None: ...
 
 class Hit(_message.Message):
-    __slots__ = ("citation", "path", "abs_path", "topic", "feed", "line_start", "line_end", "heading", "snippet", "score", "modified_at", "truncated")
+    __slots__ = ("citation", "path", "abs_path", "topic", "feed", "line_start", "line_end", "heading", "snippet", "score", "modified_at", "truncated", "revision")
     CITATION_FIELD_NUMBER: _ClassVar[int]
     PATH_FIELD_NUMBER: _ClassVar[int]
     ABS_PATH_FIELD_NUMBER: _ClassVar[int]
@@ -37,6 +37,7 @@ class Hit(_message.Message):
     SCORE_FIELD_NUMBER: _ClassVar[int]
     MODIFIED_AT_FIELD_NUMBER: _ClassVar[int]
     TRUNCATED_FIELD_NUMBER: _ClassVar[int]
+    REVISION_FIELD_NUMBER: _ClassVar[int]
     citation: str
     path: str
     abs_path: str
@@ -49,7 +50,30 @@ class Hit(_message.Message):
     score: float
     modified_at: str
     truncated: bool
-    def __init__(self, citation: _Optional[str] = ..., path: _Optional[str] = ..., abs_path: _Optional[str] = ..., topic: _Optional[str] = ..., feed: _Optional[str] = ..., line_start: _Optional[int] = ..., line_end: _Optional[int] = ..., heading: _Optional[str] = ..., snippet: _Optional[str] = ..., score: _Optional[float] = ..., modified_at: _Optional[str] = ..., truncated: _Optional[bool] = ...) -> None: ...
+    revision: str
+    def __init__(self, citation: _Optional[str] = ..., path: _Optional[str] = ..., abs_path: _Optional[str] = ..., topic: _Optional[str] = ..., feed: _Optional[str] = ..., line_start: _Optional[int] = ..., line_end: _Optional[int] = ..., heading: _Optional[str] = ..., snippet: _Optional[str] = ..., score: _Optional[float] = ..., modified_at: _Optional[str] = ..., truncated: _Optional[bool] = ..., revision: _Optional[str] = ...) -> None: ...
+
+class FileCitation(_message.Message):
+    __slots__ = ("path", "revision")
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    REVISION_FIELD_NUMBER: _ClassVar[int]
+    path: str
+    revision: str
+    def __init__(self, path: _Optional[str] = ..., revision: _Optional[str] = ...) -> None: ...
+
+class CheckCitationsRequest(_message.Message):
+    __slots__ = ("corpus", "citations")
+    CORPUS_FIELD_NUMBER: _ClassVar[int]
+    CITATIONS_FIELD_NUMBER: _ClassVar[int]
+    corpus: str
+    citations: _containers.RepeatedCompositeFieldContainer[FileCitation]
+    def __init__(self, corpus: _Optional[str] = ..., citations: _Optional[_Iterable[_Union[FileCitation, _Mapping]]] = ...) -> None: ...
+
+class CheckCitationsResponse(_message.Message):
+    __slots__ = ("current",)
+    CURRENT_FIELD_NUMBER: _ClassVar[int]
+    current: bool
+    def __init__(self, current: _Optional[bool] = ...) -> None: ...
 
 class SyncReport(_message.Message):
     __slots__ = ("files_seen", "files_changed", "files_removed", "duration_ms", "synced_at", "partial", "pending", "skipped_private", "skipped_excluded", "summarised", "skipped_oversize_json", "truncated", "problems")

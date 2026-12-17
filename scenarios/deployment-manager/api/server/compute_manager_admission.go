@@ -3,13 +3,11 @@ package server
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
 	"deployment-manager/releases"
-	"github.com/vrooli/api-core/discovery"
 	instancev1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance"
 	instanceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance/instance_v1connect"
 )
@@ -18,39 +16,18 @@ const (
 	webConsoleStagingProfile = releases.CloudA2ProfileID
 )
 
-type cloudComputeAdmissionVerifier struct {
-	resolve func(context.Context) (string, error)
-	client  *http.Client
-	now     func() time.Time
+func (v *cloudComputeLifecycle) VerifyCloudComputeAdmission(ctx context.Context, quoteKey, instanceID string) error {
+	service, err := v.cmClient(ctx, 10*time.Second)
+	if err != nil {
+		return err
+	}
+	return v.verifyAdmission(ctx, service, strings.TrimSpace(quoteKey), strings.TrimSpace(instanceID))
 }
 
-func newCloudComputeAdmissionVerifier() *cloudComputeAdmissionVerifier {
-	return &cloudComputeAdmissionVerifier{
-		resolve: func(ctx context.Context) (string, error) {
-			return discovery.ResolveScenarioURLDefault(ctx, "compute-manager")
-		},
-		client: &http.Client{Timeout: 10 * time.Second},
-		now:    func() time.Time { return time.Now().UTC() },
-	}
-}
-
-func (v *cloudComputeAdmissionVerifier) VerifyCloudComputeAdmission(ctx context.Context, quoteKey, instanceID string) error {
-	if v == nil || v.resolve == nil {
-		return fmt.Errorf("Compute Manager resolver is not configured")
-	}
-	quoteKey, instanceID = strings.TrimSpace(quoteKey), strings.TrimSpace(instanceID)
+func (v *cloudComputeLifecycle) verifyAdmission(ctx context.Context, service instanceconnect.InstanceServiceClient, quoteKey, instanceID string) error {
 	if quoteKey == "" || instanceID == "" {
 		return fmt.Errorf("quote key and Compute Manager instance ID are required")
 	}
-	base, err := v.resolve(ctx)
-	if err != nil || strings.TrimSpace(base) == "" {
-		return fmt.Errorf("Compute Manager is unavailable for read-only quote and instance verification")
-	}
-	client := v.client
-	if client == nil {
-		client = http.DefaultClient
-	}
-	service := instanceconnect.NewInstanceServiceClient(client, strings.TrimRight(base, "/"))
 	quoteResponse, err := service.GetSpendReceipt(ctx, connect.NewRequest(&instancev1.GetSpendReceiptRequest{IdempotencyKey: quoteKey}))
 	if err != nil {
 		if connect.CodeOf(err) == connect.CodeNotFound {

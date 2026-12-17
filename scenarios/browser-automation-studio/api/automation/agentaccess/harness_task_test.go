@@ -124,3 +124,18 @@ func TestEphemeralAccessibilityRefsCannotBecomeDeterministicFlowSelectors(t *tes
 		t.Fatal("ordinary typed selector incorrectly marked as ephemeral")
 	}
 }
+
+func TestSelectedTabScroll(t *testing.T) {
+	i, _, err := harnessTaskInstruction(HarnessTaskRequest{Operation: "scroll", X: 14, Y: 30, DeltaX: -10, DeltaY: 10000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, url, err := bridgeAction(i)
+	if err != nil || url != "" || got != (TabAction{Type: "scroll", X: 14, Y: 30, DeltaX: -10, DeltaY: 10000}) {
+		t.Fatalf("scroll = %+v %q %v", got, url, err)
+	}
+	*i.Action.GetScroll().DeltaY = 10001
+	if _, _, err := bridgeAction(i); err == nil {
+		t.Fatal("accepted out of bounds typed scroll")
+	}
+}

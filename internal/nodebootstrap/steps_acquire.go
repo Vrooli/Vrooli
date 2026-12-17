@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	projectsetup "github.com/vrooli/vrooli/internal/setup"
 )
 
 func (e *Engine) stepDetectOS(_ context.Context) (stepResult, error) {
@@ -59,11 +61,73 @@ func (e *Engine) stepPrebuiltArtifacts(_ context.Context) (stepResult, error) {
 			return stepResult{}, failf(1, "received prebuilt binaries do not share one source fingerprint")
 		}
 	}
+	validatePrebuiltSupport(e)
+	if err := e.missingPrebuiltSupport(); err != nil {
+		return stepResult{}, err
+	}
+	e.prebuiltFingerprint = fingerprint
 	display := fingerprint
 	if len(display) > 12 {
 		display = display[:12]
 	}
 	return ok(fmt.Sprintf("received prebuilt binaries for %s/%s (fingerprint %s)", e.goos, e.goarch, display)), nil
+}
+
+func (e *Engine) prebuiltSupportPaths(dir string) (string, string, string) {
+	watchdog := filepath.Join(dir, executableName("vrooli-watchdog", e.goos))
+	loop := filepath.Join(dir, executableName("vrooli-autoheal-loop", e.goos))
+	return watchdog, loop, loop + ".freshness.json"
+}
+
+// validatePrebuiltSupport keeps the low-resource promise honest: a
+// prebuilt minimal node must carry the watchdog and autoheal loop binaries so
+// required host safeguards never invoke Go on the node. Development and
+// production prebuilds may omit them and fall back to source builds.
+func validatePrebuiltSupport(e *Engine) {
+	if !e.prebuilt || e.opts.SetupProfile != projectsetup.ProfileMinimal {
+		return
+	}
+	watchdog, loop, loopManifest := e.prebuiltSupportPaths(filepath.Dir(e.opts.VrooliBin))
+	for _, path := range []string{watchdog, loop, loopManifest} {
+		if fileNonEmpty(path) {
+			continue
+		}
+		e.prebuiltSupportError = fmt.Sprintf(
+			"low-resource prebuilt node bundle is missing %s; the minimal profile cannot build host safeguards without Go — use a release/onboarding bundle built by the current node-bundle contract or select development/production for a source build",
+			path)
+		return
+	}
+}
+
+func (e *Engine) missingPrebuiltSupport() error {
+	if e.prebuiltSupportError == "" {
+		return nil
+	}
+	return failf(1, "%s", e.prebuiltSupportError)
+}
+
+func (e *Engine) installPrebuiltSupportBinaries(installDir string) {
+	sourceDir := filepath.Dir(e.opts.VrooliBin)
+	if sourceDir == "" || filepath.Clean(sourceDir) == filepath.Clean(installDir) {
+		return
+	}
+	watchdog, loop, loopManifest := e.prebuiltSupportPaths(sourceDir)
+	for _, item := range []struct {
+		path string
+		mode os.FileMode
+	}{
+		{watchdog, 0o700},
+		{loop, 0o700},
+		{loopManifest, 0o644},
+	} {
+		if !fileNonEmpty(item.path) {
+			continue
+		}
+		destination := filepath.Join(installDir, filepath.Base(item.path))
+		if err := copyFile(item.path, destination, item.mode); err != nil {
+			continue
+		}
+	}
 }
 
 func readFileString(path string) string {

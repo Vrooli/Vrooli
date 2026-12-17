@@ -252,12 +252,15 @@ func cloneTags(tags map[string]string) map[string]string {
 	return copyOf
 }
 
+// ErrInstanceNotFound is authoritative absence on an exact Describe only.
+var ErrInstanceNotFound = errors.New("provider instance not found")
+
 func (f *Fake) Describe(_ context.Context, id string) (Instance, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	instance, ok := f.Instances[id]
 	if !ok {
-		return Instance{}, errors.New("provider instance not found")
+		return Instance{}, ErrInstanceNotFound
 	}
 	return instance, nil
 }
@@ -295,3 +298,26 @@ func formatID(n int) string {
 	}
 	return string(out)
 }
+
+// DestroyAndVerify issues one deletion. An acknowledgement alone cannot
+// close usage. A lost response can still be resolved by an exact read.
+func DestroyAndVerify(ctx context.Context, p AbsenceVerifier, id string) error {
+	if id == "" {
+		return errors.New("missing provider instance ID")
+	}
+	destroyErr := p.Destroy(ctx, id)
+	_, readErr := p.Describe(ctx, id)
+	if errors.Is(readErr, ErrInstanceNotFound) {
+		return nil
+	}
+	return errors.Join(errors.New("provider absence unconfirmed"), destroyErr, readErr)
+}
+
+// AbsenceVerifier identifies adapters whose exact Describe can distinguish
+// resource absence from permission, routing and availability errors.
+type AbsenceVerifier interface {
+	Provider
+	SupportsExactAbsence()
+}
+
+func (*Fake) SupportsExactAbsence() {}

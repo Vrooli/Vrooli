@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -22,9 +23,12 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-type managedProvider struct{ inner *provider.Fake }
+type managedProvider struct {
+	inner *provider.Fake
+	name  string
+}
 
-func (*managedProvider) Name() string { return "hetzner" }
+func (p *managedProvider) Name() string { return p.name }
 func (*managedProvider) Facts() provider.BillingFacts {
 	return provider.BillingFacts{RoundingUnit: time.Hour, MinimumBillable: time.Hour}
 }
@@ -101,6 +105,11 @@ func managedContext() context.Context {
 
 func managedFixture(t *testing.T, loseResponse bool) (*service, *provider.Fake, *sql.DB, *managedBridgeFake) {
 	t.Helper()
+	return cloudFixture(t, loseResponse, "hetzner")
+}
+
+func cloudFixture(t *testing.T, loseResponse bool, name string) (*service, *provider.Fake, *sql.DB, *managedBridgeFake) {
+	t.Helper()
 	db, err := sql.Open("sqlite", "file:managed-lifecycle-"+t.Name()+"?mode=memory&cache=shared")
 	if err != nil {
 		t.Fatal(err)
@@ -110,13 +119,18 @@ func managedFixture(t *testing.T, loseResponse bool) (*service, *provider.Fake, 
 		t.Fatal(err)
 	}
 	fake := &provider.Fake{LoseCreateResponse: loseResponse, Now: time.Now}
-	named := &managedProvider{inner: fake}
-	credits := &lifecycleCredits{}
+	bridge := &managedBridgeFake{t: t}
+	return newCloudService(t, db, fake, name, bridge, &lifecycleCredits{}), fake, db, bridge
+}
+
+func newCloudService(t *testing.T, db *sql.DB, fake *provider.Fake, name string, bridge *managedBridgeFake, credits *lifecycleCredits) *service {
+	t.Helper()
+	named := &managedProvider{inner: fake, name: name}
 	provisioner := &provision.Service{Intents: intent.Service{Store: intent.SQLStore{DB: db}, Provider: named, Now: time.Now}, Meter: meter.Service{Credits: credits}, Prices: lifecyclePrices{}, MoneyCap: provision.MoneyCap{Currency: "USD", MonthlyMinor: 709, TaxBasis: "pre-tax"}, Effects: fixtureInstanceLiveEffects(t), Provider: named, Providers: provider.NewRegistry(named), Window: time.Hour, DB: db, Now: time.Now}
 	repo := &instance.Repository{DB: db}
-	bridge := &managedBridgeFake{t: t, repo: repo}
+	bridge.repo = repo
 	s := &service{provider: named, providers: provider.NewRegistry(named), items: map[string]*instancev1.Instance{}, reservationIDs: map[string]string{}, now: time.Now, repo: repo, provisioner: provisioner, enroller: bridge, deploymentLifecycleAuth: lifecycleTestAuth{}}
-	return s, fake, db, bridge
+	return s
 }
 
 func TestManagedAcquirePersistsTargetAndReceiptBeforeEnrollmentAndSurvivesRestart(t *testing.T) {
@@ -133,8 +147,8 @@ func TestManagedAcquirePersistsTargetAndReceiptBeforeEnrollmentAndSurvivesRestar
 	if bridge.creates != 0 || bridge.starts != 0 {
 		t.Fatalf("acquire crossed Bridge boundary: creates=%d starts=%d", bridge.creates, bridge.starts)
 	}
-	// Simulate a process restart by constructing a fresh service over the same DB.
-	restarted, _, _, _ := managedFixtureReuse(t, s, db, fake, bridge)
+	// Exercise recovery after approval and before trust enrollment.
+	restarted := restoreManagedFixture(t, s, db, fake, bridge)
 	replayed, err := restarted.AcquireInstance(ctx, connect.NewRequest(&instancev1.AcquireInstanceRequest{IdempotencyKey: "dm-acquire:release-op-1", ProfileId: "web-console/staging", Region: "nbg1", LifetimeSeconds: 3600}))
 	if err != nil || replayed.Msg.GetInstance().GetId() != item.GetId() || fake.CreateCalls != 1 {
 		t.Fatalf("restart replay=%#v err=%v creates=%d", replayed, err, fake.CreateCalls)
@@ -152,9 +166,36 @@ func TestManagedAcquirePersistsTargetAndReceiptBeforeEnrollmentAndSurvivesRestar
 	}
 }
 
-func managedFixtureReuse(t *testing.T, original *service, db *sql.DB, fake *provider.Fake, bridge *managedBridgeFake) (*service, *provider.Fake, *sql.DB, *managedBridgeFake) {
+// Restore into a separate file and sever every connection to the original.
+// Only external systems (provider, credits and Bridge) survive the interruption.
+func restoreManagedFixture(t *testing.T, original *service, db *sql.DB, fake *provider.Fake, bridge *managedBridgeFake) *service {
 	t.Helper()
-	return &service{provider: original.provider, providers: original.providers, items: map[string]*instancev1.Instance{}, reservationIDs: map[string]string{}, now: original.now, repo: original.repo, provisioner: original.provisioner, enroller: bridge, deploymentLifecycleAuth: lifecycleTestAuth{}}, fake, db, bridge
+	restored := restoreCheckpoint(t, db)
+	return newCloudService(t, restored, fake, "hetzner", bridge, original.provisioner.Meter.Credits.(*lifecycleCredits))
+}
+
+func restoreCheckpoint(t *testing.T, db *sql.DB) *sql.DB {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "checkpoint.db")
+	if _, err := db.Exec("VACUUM INTO ?", path); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = restored.Close() })
+	var result string
+	if err := restored.QueryRow("PRAGMA integrity_check").Scan(&result); err != nil || result != "ok" {
+		t.Fatalf("checkpoint integrity %q: %v", result, err)
+	}
+	if _, err = restored.Exec(store.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	return restored
 }
 
 func TestManagedAcquireRefusesWrongAuthAndProfileBeforeProvider(t *testing.T) {
@@ -204,13 +245,14 @@ func TestManagedAcquisitionDigestConflictDoesNotCreateAgain(t *testing.T) {
 }
 
 func TestManagedAcquireLostProviderResponseIsReadbackOnly(t *testing.T) {
-	s, fake, _, bridge := managedFixture(t, true)
+	s, fake, db, bridge := managedFixture(t, true)
 	ctx := managedContext()
 	request := connect.NewRequest(&instancev1.AcquireInstanceRequest{IdempotencyKey: "dm-acquire:release-op-3", ProfileId: "web-console/staging", Region: "nbg1", LifetimeSeconds: 3600})
 	if _, err := s.AcquireInstance(ctx, request); err == nil {
 		t.Fatal("first call should expose lost provider response")
 	}
-	if _, err := s.AcquireInstance(ctx, request); err != nil {
+	restarted := restoreManagedFixture(t, s, db, fake, bridge)
+	if _, err := restarted.AcquireInstance(ctx, request); err != nil {
 		t.Fatalf("same-key readback should recover: %v", err)
 	}
 	if fake.CreateCalls != 1 || bridge.creates != 0 || bridge.starts != 0 {
@@ -231,7 +273,7 @@ func TestManagedEnrollmentLostBridgeStartResponseReattachesAfterRestart(t *testi
 		t.Fatalf("lost reply receipt=%#v err=%v", first, err)
 	}
 	bridge.loseStartResponse = false
-	restarted, _, _, _ := managedFixtureReuse(t, s, db, fake, bridge)
+	restarted := restoreManagedFixture(t, s, db, fake, bridge)
 	second, err := restarted.EnrollInstance(ctx, connect.NewRequest(&instancev1.EnrollInstanceRequest{IdempotencyKey: "dm-enroll:release-op-4", AcquisitionIdempotencyKey: "dm-acquire:release-op-4", InstanceId: acquired.Msg.GetInstance().GetId()}))
 	if err != nil || second.Msg.GetReceipt().GetState() != instancev1.EnrollmentState_ENROLLMENT_STATE_READY || second.Msg.GetReceipt().GetBridgeOperationId() != "onboard-1" {
 		t.Fatalf("reattached receipt=%#v err=%v", second, err)

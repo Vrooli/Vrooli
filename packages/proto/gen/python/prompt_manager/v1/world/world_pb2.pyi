@@ -17,6 +17,7 @@ class WorldEventKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     WORLD_EVENT_KIND_HEARTBEAT_UPCOMING: _ClassVar[WorldEventKind]
     WORLD_EVENT_KIND_HEARTBEAT_CANCELLED: _ClassVar[WorldEventKind]
     WORLD_EVENT_KIND_AGENT_MESSAGE: _ClassVar[WorldEventKind]
+    WORLD_EVENT_KIND_RUN_CHANGED: _ClassVar[WorldEventKind]
 WORLD_EVENT_KIND_UNSPECIFIED: WorldEventKind
 WORLD_EVENT_KIND_SNAPSHOT: WorldEventKind
 WORLD_EVENT_KIND_RUN_STARTED: WorldEventKind
@@ -25,6 +26,7 @@ WORLD_EVENT_KIND_RUN_FAILED: WorldEventKind
 WORLD_EVENT_KIND_HEARTBEAT_UPCOMING: WorldEventKind
 WORLD_EVENT_KIND_HEARTBEAT_CANCELLED: WorldEventKind
 WORLD_EVENT_KIND_AGENT_MESSAGE: WorldEventKind
+WORLD_EVENT_KIND_RUN_CHANGED: WorldEventKind
 
 class WorldConfig(_message.Message):
     __slots__ = ("scene", "quality_profile", "quality_auto", "period_mode", "two_d_mode", "show_diagnostics", "scale", "updated_at", "zoom_target", "ambient_life")
@@ -119,16 +121,18 @@ class SetLayoutRequest(_message.Message):
     def __init__(self, layout: _Optional[_Union[WorldLayout, _Mapping]] = ...) -> None: ...
 
 class ActiveRunSummary(_message.Message):
-    __slots__ = ("team_id", "agent_id", "run_id", "started_at")
+    __slots__ = ("team_id", "agent_id", "run_id", "started_at", "state")
     TEAM_ID_FIELD_NUMBER: _ClassVar[int]
     AGENT_ID_FIELD_NUMBER: _ClassVar[int]
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
     STARTED_AT_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
     team_id: str
     agent_id: str
     run_id: str
     started_at: str
-    def __init__(self, team_id: _Optional[str] = ..., agent_id: _Optional[str] = ..., run_id: _Optional[str] = ..., started_at: _Optional[str] = ...) -> None: ...
+    state: str
+    def __init__(self, team_id: _Optional[str] = ..., agent_id: _Optional[str] = ..., run_id: _Optional[str] = ..., started_at: _Optional[str] = ..., state: _Optional[str] = ...) -> None: ...
 
 class UpcomingHeartbeat(_message.Message):
     __slots__ = ("team_id", "agent_id", "scheduled_at")
@@ -141,7 +145,7 @@ class UpcomingHeartbeat(_message.Message):
     def __init__(self, team_id: _Optional[str] = ..., agent_id: _Optional[str] = ..., scheduled_at: _Optional[str] = ...) -> None: ...
 
 class WorldEvent(_message.Message):
-    __slots__ = ("kind", "seq", "at", "agent_id", "team_id", "run_id", "message", "scheduled_at", "active_runs", "upcoming")
+    __slots__ = ("kind", "seq", "at", "agent_id", "team_id", "run_id", "message", "scheduled_at", "active_runs", "upcoming", "run_update")
     KIND_FIELD_NUMBER: _ClassVar[int]
     SEQ_FIELD_NUMBER: _ClassVar[int]
     AT_FIELD_NUMBER: _ClassVar[int]
@@ -152,6 +156,7 @@ class WorldEvent(_message.Message):
     SCHEDULED_AT_FIELD_NUMBER: _ClassVar[int]
     ACTIVE_RUNS_FIELD_NUMBER: _ClassVar[int]
     UPCOMING_FIELD_NUMBER: _ClassVar[int]
+    RUN_UPDATE_FIELD_NUMBER: _ClassVar[int]
     kind: WorldEventKind
     seq: int
     at: str
@@ -162,7 +167,8 @@ class WorldEvent(_message.Message):
     scheduled_at: str
     active_runs: _containers.RepeatedCompositeFieldContainer[ActiveRunSummary]
     upcoming: _containers.RepeatedCompositeFieldContainer[UpcomingHeartbeat]
-    def __init__(self, kind: _Optional[_Union[WorldEventKind, str]] = ..., seq: _Optional[int] = ..., at: _Optional[str] = ..., agent_id: _Optional[str] = ..., team_id: _Optional[str] = ..., run_id: _Optional[str] = ..., message: _Optional[str] = ..., scheduled_at: _Optional[str] = ..., active_runs: _Optional[_Iterable[_Union[ActiveRunSummary, _Mapping]]] = ..., upcoming: _Optional[_Iterable[_Union[UpcomingHeartbeat, _Mapping]]] = ...) -> None: ...
+    run_update: ActiveRunSummary
+    def __init__(self, kind: _Optional[_Union[WorldEventKind, str]] = ..., seq: _Optional[int] = ..., at: _Optional[str] = ..., agent_id: _Optional[str] = ..., team_id: _Optional[str] = ..., run_id: _Optional[str] = ..., message: _Optional[str] = ..., scheduled_at: _Optional[str] = ..., active_runs: _Optional[_Iterable[_Union[ActiveRunSummary, _Mapping]]] = ..., upcoming: _Optional[_Iterable[_Union[UpcomingHeartbeat, _Mapping]]] = ..., run_update: _Optional[_Union[ActiveRunSummary, _Mapping]] = ...) -> None: ...
 
 class StreamWorldFeedRequest(_message.Message):
     __slots__ = ("since_seq",)

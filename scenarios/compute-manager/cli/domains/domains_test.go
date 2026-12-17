@@ -70,3 +70,17 @@ func readManifestForTest(t *testing.T) []byte {
 	require.NoError(t, err, "read cli/manifest.json")
 	return bytes
 }
+
+func TestBoundOperationsAreNotOmitted(t *testing.T) {
+	type rpc struct{ Service, Method string }
+	var manifest struct {
+		Omitted []rpc
+		Groups  []struct{ Commands []struct{ Binding rpc } }
+	}
+	require.NoError(t, json.Unmarshal(readManifestForTest(t), &manifest))
+	for _, group := range manifest.Groups {
+		for _, command := range group.Commands {
+			require.NotContains(t, manifest.Omitted, command.Binding, "bound RPC is also documented as unavailable")
+		}
+	}
+}

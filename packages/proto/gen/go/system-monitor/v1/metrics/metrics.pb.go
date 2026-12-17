@@ -3646,7 +3646,11 @@ type ProcessTimelineResponse struct {
 	CoveredStart *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=covered_start,json=coveredStart,proto3" json:"covered_start,omitempty"`
 	CoveredEnd   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=covered_end,json=coveredEnd,proto3" json:"covered_end,omitempty"`
 	// Rank applied to entries (cpu, cpu_seconds, rss, swap, or gpu).
-	Rank          string `protobuf:"bytes,8,opt,name=rank,proto3" json:"rank,omitempty"`
+	Rank string `protobuf:"bytes,8,opt,name=rank,proto3" json:"rank,omitempty"`
+	// Exact requested interval [start, end), independent of sample coverage.
+	// Supply both timestamps instead of a relative window.
+	StartUtc      *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=start_utc,json=startUtc,proto3" json:"start_utc,omitempty"`
+	EndUtc        *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=end_utc,json=endUtc,proto3" json:"end_utc,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3735,6 +3739,20 @@ func (x *ProcessTimelineResponse) GetRank() string {
 		return x.Rank
 	}
 	return ""
+}
+
+func (x *ProcessTimelineResponse) GetStartUtc() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartUtc
+	}
+	return nil
+}
+
+func (x *ProcessTimelineResponse) GetEndUtc() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndUtc
+	}
+	return nil
 }
 
 // ProcessHealthInfo summarizes process health.
@@ -4698,7 +4716,11 @@ type GetProcessTimelineRequest struct {
 	// Maximum ranked rows to return.
 	Top *int32 `protobuf:"varint,3,opt,name=top,proto3,oneof" json:"top,omitempty"`
 	// Ranking: cpu (default), cpu_seconds, rss, swap, or gpu.
-	Rank          string `protobuf:"bytes,4,opt,name=rank,proto3" json:"rank,omitempty"`
+	Rank string `protobuf:"bytes,4,opt,name=rank,proto3" json:"rank,omitempty"`
+	// Exact requested interval [start, end), independent of sample coverage.
+	// Supply both timestamps instead of a relative window.
+	StartUtc      *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=start_utc,json=startUtc,proto3" json:"start_utc,omitempty"`
+	EndUtc        *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=end_utc,json=endUtc,proto3" json:"end_utc,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4759,6 +4781,20 @@ func (x *GetProcessTimelineRequest) GetRank() string {
 		return x.Rank
 	}
 	return ""
+}
+
+func (x *GetProcessTimelineRequest) GetStartUtc() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartUtc
+	}
+	return nil
+}
+
+func (x *GetProcessTimelineRequest) GetEndUtc() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndUtc
+	}
+	return nil
 }
 
 // GetProcessTimelineResponse returns a ranked process-consumer timeline.
@@ -4897,6 +4933,12 @@ type GetMetricsTimelineRequest struct {
 	WindowSeconds *int32 `protobuf:"varint,1,opt,name=window_seconds,json=windowSeconds,proto3,oneof" json:"window_seconds,omitempty"`
 	// Sample interval in seconds.
 	SampleIntervalSeconds *int32 `protobuf:"varint,2,opt,name=sample_interval_seconds,json=sampleIntervalSeconds,proto3,oneof" json:"sample_interval_seconds,omitempty"`
+	// Return only cycle identity, timestamps and typed CPU and memory readings.
+	FleetSummary bool `protobuf:"varint,3,opt,name=fleet_summary,json=fleetSummary,proto3" json:"fleet_summary,omitempty"`
+	// Omit per-interface counters and repeated metric attribution for charts.
+	ChartSummary bool `protobuf:"varint,4,opt,name=chart_summary,json=chartSummary,proto3" json:"chart_summary,omitempty"`
+	// Include interface names and throughput rates in a chart summary.
+	IncludeInterfaceRates bool `protobuf:"varint,5,opt,name=include_interface_rates,json=includeInterfaceRates,proto3" json:"include_interface_rates,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -4943,6 +4985,27 @@ func (x *GetMetricsTimelineRequest) GetSampleIntervalSeconds() int32 {
 		return *x.SampleIntervalSeconds
 	}
 	return 0
+}
+
+func (x *GetMetricsTimelineRequest) GetFleetSummary() bool {
+	if x != nil {
+		return x.FleetSummary
+	}
+	return false
+}
+
+func (x *GetMetricsTimelineRequest) GetChartSummary() bool {
+	if x != nil {
+		return x.ChartSummary
+	}
+	return false
+}
+
+func (x *GetMetricsTimelineRequest) GetIncludeInterfaceRates() bool {
+	if x != nil {
+		return x.IncludeInterfaceRates
+	}
+	return false
 }
 
 // GetMetricsTimelineResponse returns a metrics timeline.
@@ -4994,11 +5057,13 @@ func (x *GetMetricsTimelineResponse) GetTimeline() *MetricsTimelineResponse {
 // GetDiskDetailRequest scopes a bounded, read-only disk inspection to a
 // currently mounted path.
 type GetDiskDetailRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Mount         string                 `protobuf:"bytes,1,opt,name=mount,proto3" json:"mount,omitempty"`
-	Depth         int32                  `protobuf:"varint,2,opt,name=depth,proto3" json:"depth,omitempty"`
-	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
-	IncludeFiles  bool                   `protobuf:"varint,4,opt,name=include_files,json=includeFiles,proto3" json:"include_files,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Mount        string                 `protobuf:"bytes,1,opt,name=mount,proto3" json:"mount,omitempty"`
+	Depth        int32                  `protobuf:"varint,2,opt,name=depth,proto3" json:"depth,omitempty"`
+	Limit        int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	IncludeFiles bool                   `protobuf:"varint,4,opt,name=include_files,json=includeFiles,proto3" json:"include_files,omitempty"`
+	// Return mounted volumes and pressure without scanning directories or files.
+	VolumesOnly   bool `protobuf:"varint,5,opt,name=volumes_only,json=volumesOnly,proto3" json:"volumes_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5061,6 +5126,13 @@ func (x *GetDiskDetailRequest) GetIncludeFiles() bool {
 	return false
 }
 
+func (x *GetDiskDetailRequest) GetVolumesOnly() bool {
+	if x != nil {
+		return x.VolumesOnly
+	}
+	return false
+}
+
 // GetDiskDetailResponse returns disk usage details.
 type GetDiskDetailResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -5103,6 +5175,366 @@ func (*GetDiskDetailResponse) Descriptor() ([]byte, []int) {
 func (x *GetDiskDetailResponse) GetData() *DiskDetailResponse {
 	if x != nil {
 		return x.Data
+	}
+	return nil
+}
+
+type DiskReadActivityRow struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	Pid                    int32                  `protobuf:"varint,1,opt,name=pid,proto3" json:"pid,omitempty"`
+	Name                   string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Owner                  string                 `protobuf:"bytes,3,opt,name=owner,proto3" json:"owner,omitempty"`
+	ReturnedBytesPerSecond float64                `protobuf:"fixed64,4,opt,name=returned_bytes_per_second,json=returnedBytesPerSecond,proto3" json:"returned_bytes_per_second,omitempty"`
+	StorageBytesPerSecond  float64                `protobuf:"fixed64,5,opt,name=storage_bytes_per_second,json=storageBytesPerSecond,proto3" json:"storage_bytes_per_second,omitempty"`
+	IntervalSeconds        float64                `protobuf:"fixed64,6,opt,name=interval_seconds,json=intervalSeconds,proto3" json:"interval_seconds,omitempty"`
+	ObservedChildExits     int32                  `protobuf:"varint,7,opt,name=observed_child_exits,json=observedChildExits,proto3" json:"observed_child_exits,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *DiskReadActivityRow) Reset() {
+	*x = DiskReadActivityRow{}
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiskReadActivityRow) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiskReadActivityRow) ProtoMessage() {}
+
+func (x *DiskReadActivityRow) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiskReadActivityRow.ProtoReflect.Descriptor instead.
+func (*DiskReadActivityRow) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *DiskReadActivityRow) GetPid() int32 {
+	if x != nil {
+		return x.Pid
+	}
+	return 0
+}
+
+func (x *DiskReadActivityRow) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DiskReadActivityRow) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+func (x *DiskReadActivityRow) GetReturnedBytesPerSecond() float64 {
+	if x != nil {
+		return x.ReturnedBytesPerSecond
+	}
+	return 0
+}
+
+func (x *DiskReadActivityRow) GetStorageBytesPerSecond() float64 {
+	if x != nil {
+		return x.StorageBytesPerSecond
+	}
+	return 0
+}
+
+func (x *DiskReadActivityRow) GetIntervalSeconds() float64 {
+	if x != nil {
+		return x.IntervalSeconds
+	}
+	return 0
+}
+
+func (x *DiskReadActivityRow) GetObservedChildExits() int32 {
+	if x != nil {
+		return x.ObservedChildExits
+	}
+	return 0
+}
+
+type DiskReadActivity struct {
+	state                        protoimpl.MessageState `protogen:"open.v1"`
+	Status                       string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Reason                       string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	Platform                     string                 `protobuf:"bytes,3,opt,name=platform,proto3" json:"platform,omitempty"`
+	WindowSeconds                float64                `protobuf:"fixed64,4,opt,name=window_seconds,json=windowSeconds,proto3" json:"window_seconds,omitempty"`
+	FirstObservedAt              *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=first_observed_at,json=firstObservedAt,proto3" json:"first_observed_at,omitempty"`
+	LastObservedAt               *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=last_observed_at,json=lastObservedAt,proto3" json:"last_observed_at,omitempty"`
+	FirstEnumerated              int32                  `protobuf:"varint,7,opt,name=first_enumerated,json=firstEnumerated,proto3" json:"first_enumerated,omitempty"`
+	LastEnumerated               int32                  `protobuf:"varint,8,opt,name=last_enumerated,json=lastEnumerated,proto3" json:"last_enumerated,omitempty"`
+	UnreadableObservations       int32                  `protobuf:"varint,9,opt,name=unreadable_observations,json=unreadableObservations,proto3" json:"unreadable_observations,omitempty"`
+	PermissionDeniedObservations int32                  `protobuf:"varint,10,opt,name=permission_denied_observations,json=permissionDeniedObservations,proto3" json:"permission_denied_observations,omitempty"`
+	DisappearedObservations      int32                  `protobuf:"varint,11,opt,name=disappeared_observations,json=disappearedObservations,proto3" json:"disappeared_observations,omitempty"`
+	Unmatched                    int32                  `protobuf:"varint,12,opt,name=unmatched,proto3" json:"unmatched,omitempty"`
+	Truncated                    bool                   `protobuf:"varint,13,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	Matched                      int32                  `protobuf:"varint,14,opt,name=matched,proto3" json:"matched,omitempty"`
+	Active                       int32                  `protobuf:"varint,15,opt,name=active,proto3" json:"active,omitempty"`
+	RowsTruncated                bool                   `protobuf:"varint,16,opt,name=rows_truncated,json=rowsTruncated,proto3" json:"rows_truncated,omitempty"`
+	Rows                         []*DiskReadActivityRow `protobuf:"bytes,17,rep,name=rows,proto3" json:"rows,omitempty"`
+	StorageRows                  []*DiskReadActivityRow `protobuf:"bytes,18,rep,name=storage_rows,json=storageRows,proto3" json:"storage_rows,omitempty"`
+	Semantics                    string                 `protobuf:"bytes,19,opt,name=semantics,proto3" json:"semantics,omitempty"`
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
+}
+
+func (x *DiskReadActivity) Reset() {
+	*x = DiskReadActivity{}
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiskReadActivity) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiskReadActivity) ProtoMessage() {}
+
+func (x *DiskReadActivity) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiskReadActivity.ProtoReflect.Descriptor instead.
+func (*DiskReadActivity) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *DiskReadActivity) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *DiskReadActivity) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *DiskReadActivity) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *DiskReadActivity) GetWindowSeconds() float64 {
+	if x != nil {
+		return x.WindowSeconds
+	}
+	return 0
+}
+
+func (x *DiskReadActivity) GetFirstObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FirstObservedAt
+	}
+	return nil
+}
+
+func (x *DiskReadActivity) GetLastObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastObservedAt
+	}
+	return nil
+}
+
+func (x *DiskReadActivity) GetFirstEnumerated() int32 {
+	if x != nil {
+		return x.FirstEnumerated
+	}
+	return 0
+}
+
+func (x *DiskReadActivity) GetLastEnumerated() int32 {
+	if x != nil {
+		return x.LastEnumerated
+	}
+	return 0
+}
+
+func (x *DiskReadActivity) GetUnreadableObservations() int32 {
+	if x != nil {
+		return x.UnreadableObservations
+	}
+	return 0
+}
+
+func (x *DiskReadActivity) GetPermissionDeniedObservations() int32 {
+	if x != nil {
+		return x.PermissionDeniedObservations
+	}
+	return 0
+}
+
+func (x *DiskReadActivity) GetDisappearedObservations() int32 {
+	if x != nil {
+		return x.DisappearedObservations
+	}
+	return 0
+}
+
+func (x *DiskReadActivity) GetUnmatched() int32 {
+	if x != nil {
+		return x.Unmatched
+	}
+	return 0
+}
+
+func (x *DiskReadActivity) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+func (x *DiskReadActivity) GetMatched() int32 {
+	if x != nil {
+		return x.Matched
+	}
+	return 0
+}
+
+func (x *DiskReadActivity) GetActive() int32 {
+	if x != nil {
+		return x.Active
+	}
+	return 0
+}
+
+func (x *DiskReadActivity) GetRowsTruncated() bool {
+	if x != nil {
+		return x.RowsTruncated
+	}
+	return false
+}
+
+func (x *DiskReadActivity) GetRows() []*DiskReadActivityRow {
+	if x != nil {
+		return x.Rows
+	}
+	return nil
+}
+
+func (x *DiskReadActivity) GetStorageRows() []*DiskReadActivityRow {
+	if x != nil {
+		return x.StorageRows
+	}
+	return nil
+}
+
+func (x *DiskReadActivity) GetSemantics() string {
+	if x != nil {
+		return x.Semantics
+	}
+	return ""
+}
+
+type GetDiskReadActivityRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDiskReadActivityRequest) Reset() {
+	*x = GetDiskReadActivityRequest{}
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDiskReadActivityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDiskReadActivityRequest) ProtoMessage() {}
+
+func (x *GetDiskReadActivityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDiskReadActivityRequest.ProtoReflect.Descriptor instead.
+func (*GetDiskReadActivityRequest) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{60}
+}
+
+type GetDiskReadActivityResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Activity      *DiskReadActivity      `protobuf:"bytes,1,opt,name=activity,proto3" json:"activity,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDiskReadActivityResponse) Reset() {
+	*x = GetDiskReadActivityResponse{}
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDiskReadActivityResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDiskReadActivityResponse) ProtoMessage() {}
+
+func (x *GetDiskReadActivityResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDiskReadActivityResponse.ProtoReflect.Descriptor instead.
+func (*GetDiskReadActivityResponse) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *GetDiskReadActivityResponse) GetActivity() *DiskReadActivity {
+	if x != nil {
+		return x.Activity
 	}
 	return nil
 }
@@ -5514,7 +5946,7 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\x15swap_measured_samples\x18\r \x01(\x03R\x13swapMeasuredSamples\x120\n" +
 	"\x14swap_unknown_samples\x18\x0e \x01(\x03R\x12swapUnknownSamples\x12J\n" +
 	"\x13swap_coverage_start\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\x11swapCoverageStart\x12F\n" +
-	"\x11swap_coverage_end\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x0fswapCoverageEnd\"\xe2\x02\n" +
+	"\x11swap_coverage_end\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x0fswapCoverageEnd\"\xd0\x03\n" +
 	"\x17ProcessTimelineResponse\x12%\n" +
 	"\x0ewindow_seconds\x18\x01 \x01(\x05R\rwindowSeconds\x12\x14\n" +
 	"\x05owner\x18\x02 \x01(\tR\x05owner\x12\x10\n" +
@@ -5524,7 +5956,10 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\rcovered_start\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\fcoveredStart\x12;\n" +
 	"\vcovered_end\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"coveredEnd\x12\x12\n" +
-	"\x04rank\x18\b \x01(\tR\x04rank\"\xc5\x05\n" +
+	"\x04rank\x18\b \x01(\tR\x04rank\x127\n" +
+	"\tstart_utc\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\bstartUtc\x123\n" +
+	"\aend_utc\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\x06endUtc\"\xc5\x05\n" +
 	"\x11ProcessHealthInfo\x12'\n" +
 	"\x0ftotal_processes\x18\x01 \x01(\x05R\x0etotalProcesses\x12X\n" +
 	"\x10zombie_processes\x18\x02 \x03(\v2-.vrooli.system_monitor.v1.metrics.ProcessInfoR\x0fzombieProcesses\x12Y\n" +
@@ -5589,33 +6024,71 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\x0efailure_reason\x18\x06 \x01(\tR\rfailureReason\"\x1a\n" +
 	"\x18GetProcessMonitorRequest\"e\n" +
 	"\x19GetProcessMonitorResponse\x12H\n" +
-	"\x04data\x18\x01 \x01(\v24.vrooli.system_monitor.v1.metrics.ProcessMonitorDataR\x04data\"\xa3\x01\n" +
+	"\x04data\x18\x01 \x01(\v24.vrooli.system_monitor.v1.metrics.ProcessMonitorDataR\x04data\"\x91\x02\n" +
 	"\x19GetProcessTimelineRequest\x12*\n" +
 	"\x0ewindow_seconds\x18\x01 \x01(\x05H\x00R\rwindowSeconds\x88\x01\x01\x12\x14\n" +
 	"\x05owner\x18\x02 \x01(\tR\x05owner\x12\x15\n" +
 	"\x03top\x18\x03 \x01(\x05H\x01R\x03top\x88\x01\x01\x12\x12\n" +
-	"\x04rank\x18\x04 \x01(\tR\x04rankB\x11\n" +
+	"\x04rank\x18\x04 \x01(\tR\x04rank\x127\n" +
+	"\tstart_utc\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bstartUtc\x123\n" +
+	"\aend_utc\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x06endUtcB\x11\n" +
 	"\x0f_window_secondsB\x06\n" +
 	"\x04_top\"s\n" +
 	"\x1aGetProcessTimelineResponse\x12U\n" +
 	"\btimeline\x18\x01 \x01(\v29.vrooli.system_monitor.v1.metrics.ProcessTimelineResponseR\btimeline\"!\n" +
 	"\x1fGetInfrastructureMonitorRequest\"s\n" +
 	" GetInfrastructureMonitorResponse\x12O\n" +
-	"\x04data\x18\x01 \x01(\v2;.vrooli.system_monitor.v1.metrics.InfrastructureMonitorDataR\x04data\"\xb3\x01\n" +
+	"\x04data\x18\x01 \x01(\v2;.vrooli.system_monitor.v1.metrics.InfrastructureMonitorDataR\x04data\"\xb5\x02\n" +
 	"\x19GetMetricsTimelineRequest\x12*\n" +
 	"\x0ewindow_seconds\x18\x01 \x01(\x05H\x00R\rwindowSeconds\x88\x01\x01\x12;\n" +
-	"\x17sample_interval_seconds\x18\x02 \x01(\x05H\x01R\x15sampleIntervalSeconds\x88\x01\x01B\x11\n" +
+	"\x17sample_interval_seconds\x18\x02 \x01(\x05H\x01R\x15sampleIntervalSeconds\x88\x01\x01\x12#\n" +
+	"\rfleet_summary\x18\x03 \x01(\bR\ffleetSummary\x12#\n" +
+	"\rchart_summary\x18\x04 \x01(\bR\fchartSummary\x126\n" +
+	"\x17include_interface_rates\x18\x05 \x01(\bR\x15includeInterfaceRatesB\x11\n" +
 	"\x0f_window_secondsB\x1a\n" +
 	"\x18_sample_interval_seconds\"s\n" +
 	"\x1aGetMetricsTimelineResponse\x12U\n" +
-	"\btimeline\x18\x01 \x01(\v29.vrooli.system_monitor.v1.metrics.MetricsTimelineResponseR\btimeline\"}\n" +
+	"\btimeline\x18\x01 \x01(\v29.vrooli.system_monitor.v1.metrics.MetricsTimelineResponseR\btimeline\"\xa0\x01\n" +
 	"\x14GetDiskDetailRequest\x12\x14\n" +
 	"\x05mount\x18\x01 \x01(\tR\x05mount\x12\x14\n" +
 	"\x05depth\x18\x02 \x01(\x05R\x05depth\x12\x14\n" +
 	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12#\n" +
-	"\rinclude_files\x18\x04 \x01(\bR\fincludeFiles\"a\n" +
+	"\rinclude_files\x18\x04 \x01(\bR\fincludeFiles\x12!\n" +
+	"\fvolumes_only\x18\x05 \x01(\bR\vvolumesOnly\"a\n" +
 	"\x15GetDiskDetailResponse\x12H\n" +
-	"\x04data\x18\x01 \x01(\v24.vrooli.system_monitor.v1.metrics.DiskDetailResponseR\x04data2\xc9\v\n" +
+	"\x04data\x18\x01 \x01(\v24.vrooli.system_monitor.v1.metrics.DiskDetailResponseR\x04data\"\xa2\x02\n" +
+	"\x13DiskReadActivityRow\x12\x10\n" +
+	"\x03pid\x18\x01 \x01(\x05R\x03pid\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
+	"\x05owner\x18\x03 \x01(\tR\x05owner\x129\n" +
+	"\x19returned_bytes_per_second\x18\x04 \x01(\x01R\x16returnedBytesPerSecond\x127\n" +
+	"\x18storage_bytes_per_second\x18\x05 \x01(\x01R\x15storageBytesPerSecond\x12)\n" +
+	"\x10interval_seconds\x18\x06 \x01(\x01R\x0fintervalSeconds\x120\n" +
+	"\x14observed_child_exits\x18\a \x01(\x05R\x12observedChildExits\"\xf9\x06\n" +
+	"\x10DiskReadActivity\x12\x16\n" +
+	"\x06status\x18\x01 \x01(\tR\x06status\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x1a\n" +
+	"\bplatform\x18\x03 \x01(\tR\bplatform\x12%\n" +
+	"\x0ewindow_seconds\x18\x04 \x01(\x01R\rwindowSeconds\x12F\n" +
+	"\x11first_observed_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x0ffirstObservedAt\x12D\n" +
+	"\x10last_observed_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x0elastObservedAt\x12)\n" +
+	"\x10first_enumerated\x18\a \x01(\x05R\x0ffirstEnumerated\x12'\n" +
+	"\x0flast_enumerated\x18\b \x01(\x05R\x0elastEnumerated\x127\n" +
+	"\x17unreadable_observations\x18\t \x01(\x05R\x16unreadableObservations\x12D\n" +
+	"\x1epermission_denied_observations\x18\n" +
+	" \x01(\x05R\x1cpermissionDeniedObservations\x129\n" +
+	"\x18disappeared_observations\x18\v \x01(\x05R\x17disappearedObservations\x12\x1c\n" +
+	"\tunmatched\x18\f \x01(\x05R\tunmatched\x12\x1c\n" +
+	"\ttruncated\x18\r \x01(\bR\ttruncated\x12\x18\n" +
+	"\amatched\x18\x0e \x01(\x05R\amatched\x12\x16\n" +
+	"\x06active\x18\x0f \x01(\x05R\x06active\x12%\n" +
+	"\x0erows_truncated\x18\x10 \x01(\bR\rrowsTruncated\x12I\n" +
+	"\x04rows\x18\x11 \x03(\v25.vrooli.system_monitor.v1.metrics.DiskReadActivityRowR\x04rows\x12X\n" +
+	"\fstorage_rows\x18\x12 \x03(\v25.vrooli.system_monitor.v1.metrics.DiskReadActivityRowR\vstorageRows\x12\x1c\n" +
+	"\tsemantics\x18\x13 \x01(\tR\tsemantics\"\x1c\n" +
+	"\x1aGetDiskReadActivityRequest\"m\n" +
+	"\x1bGetDiskReadActivityResponse\x12N\n" +
+	"\bactivity\x18\x01 \x01(\v22.vrooli.system_monitor.v1.metrics.DiskReadActivityR\bactivity2\x8a\r\n" +
 	"\x0eMetricsService\x12\xad\x01\n" +
 	"\x11GetCurrentMetrics\x12:.vrooli.system_monitor.v1.metrics.GetCurrentMetricsRequest\x1a;.vrooli.system_monitor.v1.metrics.GetCurrentMetricsResponse\"\x1f\x82\xd3\xe4\x93\x02\x19\x12\x17/api/v1/metrics/current\x12\xb1\x01\n" +
 	"\x12GetDetailedMetrics\x12;.vrooli.system_monitor.v1.metrics.GetDetailedMetricsRequest\x1a<.vrooli.system_monitor.v1.metrics.GetDetailedMetricsResponse\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/api/v1/metrics/detailed\x12\xc1\x01\n" +
@@ -5624,7 +6097,8 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\x12GetProcessTimeline\x12;.vrooli.system_monitor.v1.metrics.GetProcessTimelineRequest\x1a<.vrooli.system_monitor.v1.metrics.GetProcessTimelineResponse\"*\x82\xd3\xe4\x93\x02$\x12\"/api/v1/metrics/processes/timeline\x12\xc9\x01\n" +
 	"\x18GetInfrastructureMonitor\x12A.vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorRequest\x1aB.vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorResponse\"&\x82\xd3\xe4\x93\x02 \x12\x1e/api/v1/metrics/infrastructure\x12\xb1\x01\n" +
 	"\x12GetMetricsTimeline\x12;.vrooli.system_monitor.v1.metrics.GetMetricsTimelineRequest\x1a<.vrooli.system_monitor.v1.metrics.GetMetricsTimelineResponse\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/api/v1/metrics/timeline\x12\x9e\x01\n" +
-	"\rGetDiskDetail\x126.vrooli.system_monitor.v1.metrics.GetDiskDetailRequest\x1a7.vrooli.system_monitor.v1.metrics.GetDiskDetailResponse\"\x1c\x82\xd3\xe4\x93\x02\x16\x12\x14/api/v1/metrics/diskBRZPgithub.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/metrics;metricsb\x06proto3"
+	"\rGetDiskDetail\x126.vrooli.system_monitor.v1.metrics.GetDiskDetailRequest\x1a7.vrooli.system_monitor.v1.metrics.GetDiskDetailResponse\"\x1c\x82\xd3\xe4\x93\x02\x16\x12\x14/api/v1/metrics/disk\x12\xbe\x01\n" +
+	"\x13GetDiskReadActivity\x12<.vrooli.system_monitor.v1.metrics.GetDiskReadActivityRequest\x1a=.vrooli.system_monitor.v1.metrics.GetDiskReadActivityResponse\"*\x82\xd3\xe4\x93\x02$\x12\"/api/v1/metrics/disk/read-activityBRZPgithub.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/metrics;metricsb\x06proto3"
 
 var (
 	file_system_monitor_v1_metrics_metrics_proto_rawDescOnce sync.Once
@@ -5638,7 +6112,7 @@ func file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP() []byte {
 	return file_system_monitor_v1_metrics_metrics_proto_rawDescData
 }
 
-var file_system_monitor_v1_metrics_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 63)
+var file_system_monitor_v1_metrics_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 67)
 var file_system_monitor_v1_metrics_metrics_proto_goTypes = []any{
 	(*DetailedMetrics)(nil),                  // 0: vrooli.system_monitor.v1.metrics.DetailedMetrics
 	(*CPUMetrics)(nil),                       // 1: vrooli.system_monitor.v1.metrics.CPUMetrics
@@ -5698,17 +6172,21 @@ var file_system_monitor_v1_metrics_metrics_proto_goTypes = []any{
 	(*GetMetricsTimelineResponse)(nil),       // 55: vrooli.system_monitor.v1.metrics.GetMetricsTimelineResponse
 	(*GetDiskDetailRequest)(nil),             // 56: vrooli.system_monitor.v1.metrics.GetDiskDetailRequest
 	(*GetDiskDetailResponse)(nil),            // 57: vrooli.system_monitor.v1.metrics.GetDiskDetailResponse
-	nil,                                      // 58: vrooli.system_monitor.v1.metrics.CPUMetrics.ModeBreakdownEntry
-	nil,                                      // 59: vrooli.system_monitor.v1.metrics.CPUMetrics.PerCoreUtilizationEntry
-	nil,                                      // 60: vrooli.system_monitor.v1.metrics.MemoryPressureReading.SignalsEntry
-	nil,                                      // 61: vrooli.system_monitor.v1.metrics.FragmentationMetrics.CompactionRatesEntry
-	nil,                                      // 62: vrooli.system_monitor.v1.metrics.FragmentationMetrics.BuddyinfoEntry
-	(*timestamppb.Timestamp)(nil),            // 63: google.protobuf.Timestamp
-	(*MetricValue)(nil),                      // 64: vrooli.system_monitor.v1.metrics.MetricValue
-	(*KernelMemoryMetrics)(nil),              // 65: vrooli.system_monitor.v1.metrics.KernelMemoryMetrics
-	(*NetworkInterface)(nil),                 // 66: vrooli.system_monitor.v1.metrics.NetworkInterface
-	(*MetricsResponse)(nil),                  // 67: vrooli.system_monitor.v1.metrics.MetricsResponse
-	(*MetricsTimelineResponse)(nil),          // 68: vrooli.system_monitor.v1.metrics.MetricsTimelineResponse
+	(*DiskReadActivityRow)(nil),              // 58: vrooli.system_monitor.v1.metrics.DiskReadActivityRow
+	(*DiskReadActivity)(nil),                 // 59: vrooli.system_monitor.v1.metrics.DiskReadActivity
+	(*GetDiskReadActivityRequest)(nil),       // 60: vrooli.system_monitor.v1.metrics.GetDiskReadActivityRequest
+	(*GetDiskReadActivityResponse)(nil),      // 61: vrooli.system_monitor.v1.metrics.GetDiskReadActivityResponse
+	nil,                                      // 62: vrooli.system_monitor.v1.metrics.CPUMetrics.ModeBreakdownEntry
+	nil,                                      // 63: vrooli.system_monitor.v1.metrics.CPUMetrics.PerCoreUtilizationEntry
+	nil,                                      // 64: vrooli.system_monitor.v1.metrics.MemoryPressureReading.SignalsEntry
+	nil,                                      // 65: vrooli.system_monitor.v1.metrics.FragmentationMetrics.CompactionRatesEntry
+	nil,                                      // 66: vrooli.system_monitor.v1.metrics.FragmentationMetrics.BuddyinfoEntry
+	(*timestamppb.Timestamp)(nil),            // 67: google.protobuf.Timestamp
+	(*MetricValue)(nil),                      // 68: vrooli.system_monitor.v1.metrics.MetricValue
+	(*KernelMemoryMetrics)(nil),              // 69: vrooli.system_monitor.v1.metrics.KernelMemoryMetrics
+	(*NetworkInterface)(nil),                 // 70: vrooli.system_monitor.v1.metrics.NetworkInterface
+	(*MetricsResponse)(nil),                  // 71: vrooli.system_monitor.v1.metrics.MetricsResponse
+	(*MetricsTimelineResponse)(nil),          // 72: vrooli.system_monitor.v1.metrics.MetricsTimelineResponse
 }
 var file_system_monitor_v1_metrics_metrics_proto_depIdxs = []int32{
 	1,   // 0: vrooli.system_monitor.v1.metrics.DetailedMetrics.cpu_details:type_name -> vrooli.system_monitor.v1.metrics.CPUMetrics
@@ -5716,28 +6194,28 @@ var file_system_monitor_v1_metrics_metrics_proto_depIdxs = []int32{
 	5,   // 2: vrooli.system_monitor.v1.metrics.DetailedMetrics.network_details:type_name -> vrooli.system_monitor.v1.metrics.NetworkMetrics
 	12,  // 3: vrooli.system_monitor.v1.metrics.DetailedMetrics.gpu_details:type_name -> vrooli.system_monitor.v1.metrics.GPUMetrics
 	11,  // 4: vrooli.system_monitor.v1.metrics.DetailedMetrics.system_details:type_name -> vrooli.system_monitor.v1.metrics.SystemHealth
-	63,  // 5: vrooli.system_monitor.v1.metrics.DetailedMetrics.timestamp:type_name -> google.protobuf.Timestamp
+	67,  // 5: vrooli.system_monitor.v1.metrics.DetailedMetrics.timestamp:type_name -> google.protobuf.Timestamp
 	16,  // 6: vrooli.system_monitor.v1.metrics.CPUMetrics.top_processes:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
-	64,  // 7: vrooli.system_monitor.v1.metrics.CPUMetrics.usage_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 8: vrooli.system_monitor.v1.metrics.CPUMetrics.context_switches_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 9: vrooli.system_monitor.v1.metrics.CPUMetrics.interrupts_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 10: vrooli.system_monitor.v1.metrics.CPUMetrics.load_average_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 11: vrooli.system_monitor.v1.metrics.CPUMetrics.normalized_load_1:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 12: vrooli.system_monitor.v1.metrics.CPUMetrics.normalized_load_5:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 13: vrooli.system_monitor.v1.metrics.CPUMetrics.run_queue_depth:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 14: vrooli.system_monitor.v1.metrics.CPUMetrics.cpu_psi_some_avg10:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 15: vrooli.system_monitor.v1.metrics.CPUMetrics.cpu_psi_full_avg10:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	58,  // 16: vrooli.system_monitor.v1.metrics.CPUMetrics.mode_breakdown:type_name -> vrooli.system_monitor.v1.metrics.CPUMetrics.ModeBreakdownEntry
-	59,  // 17: vrooli.system_monitor.v1.metrics.CPUMetrics.per_core_utilization:type_name -> vrooli.system_monitor.v1.metrics.CPUMetrics.PerCoreUtilizationEntry
-	64,  // 18: vrooli.system_monitor.v1.metrics.CPUMetrics.core_imbalance_index:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 19: vrooli.system_monitor.v1.metrics.CPUMetrics.quota_throttling:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 20: vrooli.system_monitor.v1.metrics.CPUMetrics.frequency_derate_ratio:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 21: vrooli.system_monitor.v1.metrics.CPUMetrics.thermal_throttle_evidence:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 22: vrooli.system_monitor.v1.metrics.CPUMetrics.fork_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 23: vrooli.system_monitor.v1.metrics.CPUMetrics.thermal_trip_point_celsius:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 7: vrooli.system_monitor.v1.metrics.CPUMetrics.usage_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 8: vrooli.system_monitor.v1.metrics.CPUMetrics.context_switches_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 9: vrooli.system_monitor.v1.metrics.CPUMetrics.interrupts_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 10: vrooli.system_monitor.v1.metrics.CPUMetrics.load_average_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 11: vrooli.system_monitor.v1.metrics.CPUMetrics.normalized_load_1:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 12: vrooli.system_monitor.v1.metrics.CPUMetrics.normalized_load_5:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 13: vrooli.system_monitor.v1.metrics.CPUMetrics.run_queue_depth:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 14: vrooli.system_monitor.v1.metrics.CPUMetrics.cpu_psi_some_avg10:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 15: vrooli.system_monitor.v1.metrics.CPUMetrics.cpu_psi_full_avg10:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	62,  // 16: vrooli.system_monitor.v1.metrics.CPUMetrics.mode_breakdown:type_name -> vrooli.system_monitor.v1.metrics.CPUMetrics.ModeBreakdownEntry
+	63,  // 17: vrooli.system_monitor.v1.metrics.CPUMetrics.per_core_utilization:type_name -> vrooli.system_monitor.v1.metrics.CPUMetrics.PerCoreUtilizationEntry
+	68,  // 18: vrooli.system_monitor.v1.metrics.CPUMetrics.core_imbalance_index:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 19: vrooli.system_monitor.v1.metrics.CPUMetrics.quota_throttling:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 20: vrooli.system_monitor.v1.metrics.CPUMetrics.frequency_derate_ratio:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 21: vrooli.system_monitor.v1.metrics.CPUMetrics.thermal_throttle_evidence:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 22: vrooli.system_monitor.v1.metrics.CPUMetrics.fork_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 23: vrooli.system_monitor.v1.metrics.CPUMetrics.thermal_trip_point_celsius:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
 	16,  // 24: vrooli.system_monitor.v1.metrics.CPUMetrics.top_cpu_seconds_processes:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
 	34,  // 25: vrooli.system_monitor.v1.metrics.CPUMetrics.historical_cpu_attribution:type_name -> vrooli.system_monitor.v1.metrics.ProcessTimelineResponse
-	64,  // 26: vrooli.system_monitor.v1.metrics.CPUMetrics.thermal_temperature_celsius:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 26: vrooli.system_monitor.v1.metrics.CPUMetrics.thermal_temperature_celsius:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
 	16,  // 27: vrooli.system_monitor.v1.metrics.MemoryMetrics.top_processes:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
 	24,  // 28: vrooli.system_monitor.v1.metrics.MemoryMetrics.swap_usage:type_name -> vrooli.system_monitor.v1.metrics.SwapInfo
 	25,  // 29: vrooli.system_monitor.v1.metrics.MemoryMetrics.disk_usage:type_name -> vrooli.system_monitor.v1.metrics.DiskInfo
@@ -5745,135 +6223,146 @@ var file_system_monitor_v1_metrics_metrics_proto_depIdxs = []int32{
 	18,  // 31: vrooli.system_monitor.v1.metrics.MemoryMetrics.fragmentation:type_name -> vrooli.system_monitor.v1.metrics.FragmentationMetrics
 	16,  // 32: vrooli.system_monitor.v1.metrics.MemoryMetrics.top_paging_processes:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
 	3,   // 33: vrooli.system_monitor.v1.metrics.MemoryMetrics.memory_pressure:type_name -> vrooli.system_monitor.v1.metrics.MemoryPressureReading
-	65,  // 34: vrooli.system_monitor.v1.metrics.MemoryMetrics.kernel_memory:type_name -> vrooli.system_monitor.v1.metrics.KernelMemoryMetrics
-	64,  // 35: vrooli.system_monitor.v1.metrics.MemoryMetrics.usage_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	60,  // 36: vrooli.system_monitor.v1.metrics.MemoryPressureReading.signals:type_name -> vrooli.system_monitor.v1.metrics.MemoryPressureReading.SignalsEntry
+	69,  // 34: vrooli.system_monitor.v1.metrics.MemoryMetrics.kernel_memory:type_name -> vrooli.system_monitor.v1.metrics.KernelMemoryMetrics
+	68,  // 35: vrooli.system_monitor.v1.metrics.MemoryMetrics.usage_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 36: vrooli.system_monitor.v1.metrics.MemoryPressureReading.signals:type_name -> vrooli.system_monitor.v1.metrics.MemoryPressureReading.SignalsEntry
 	4,   // 37: vrooli.system_monitor.v1.metrics.MemoryPressureReading.contributors:type_name -> vrooli.system_monitor.v1.metrics.MemoryPressureContributor
-	63,  // 38: vrooli.system_monitor.v1.metrics.MemoryPressureReading.observed_at:type_name -> google.protobuf.Timestamp
+	67,  // 38: vrooli.system_monitor.v1.metrics.MemoryPressureReading.observed_at:type_name -> google.protobuf.Timestamp
 	19,  // 39: vrooli.system_monitor.v1.metrics.NetworkMetrics.tcp_states:type_name -> vrooli.system_monitor.v1.metrics.TCPConnectionStates
 	29,  // 40: vrooli.system_monitor.v1.metrics.NetworkMetrics.port_usage:type_name -> vrooli.system_monitor.v1.metrics.PortUsageInfo
 	21,  // 41: vrooli.system_monitor.v1.metrics.NetworkMetrics.network_stats:type_name -> vrooli.system_monitor.v1.metrics.NetworkStatistics
-	64,  // 42: vrooli.system_monitor.v1.metrics.NetworkMetrics.bandwidth_in:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 43: vrooli.system_monitor.v1.metrics.NetworkMetrics.bandwidth_out:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 42: vrooli.system_monitor.v1.metrics.NetworkMetrics.bandwidth_in:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 43: vrooli.system_monitor.v1.metrics.NetworkMetrics.bandwidth_out:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
 	20,  // 44: vrooli.system_monitor.v1.metrics.NetworkMetrics.connection_pools:type_name -> vrooli.system_monitor.v1.metrics.ConnectionPool
-	64,  // 45: vrooli.system_monitor.v1.metrics.NetworkMetrics.established_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 46: vrooli.system_monitor.v1.metrics.NetworkMetrics.time_wait_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 47: vrooli.system_monitor.v1.metrics.NetworkMetrics.close_wait_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 48: vrooli.system_monitor.v1.metrics.NetworkMetrics.connections_opened_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 49: vrooli.system_monitor.v1.metrics.NetworkMetrics.connections_closed_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	66,  // 50: vrooli.system_monitor.v1.metrics.NetworkMetrics.interfaces:type_name -> vrooli.system_monitor.v1.metrics.NetworkInterface
+	68,  // 45: vrooli.system_monitor.v1.metrics.NetworkMetrics.established_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 46: vrooli.system_monitor.v1.metrics.NetworkMetrics.time_wait_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 47: vrooli.system_monitor.v1.metrics.NetworkMetrics.close_wait_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 48: vrooli.system_monitor.v1.metrics.NetworkMetrics.connections_opened_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 49: vrooli.system_monitor.v1.metrics.NetworkMetrics.connections_closed_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	70,  // 50: vrooli.system_monitor.v1.metrics.NetworkMetrics.interfaces:type_name -> vrooli.system_monitor.v1.metrics.NetworkInterface
 	6,   // 51: vrooli.system_monitor.v1.metrics.NetworkMetrics.ownership:type_name -> vrooli.system_monitor.v1.metrics.NetworkOwnership
 	8,   // 52: vrooli.system_monitor.v1.metrics.NetworkMetrics.endpoints:type_name -> vrooli.system_monitor.v1.metrics.NetworkEndpoint
 	9,   // 53: vrooli.system_monitor.v1.metrics.NetworkMetrics.capabilities:type_name -> vrooli.system_monitor.v1.metrics.NetworkCapabilities
 	10,  // 54: vrooli.system_monitor.v1.metrics.NetworkMetrics.verdict:type_name -> vrooli.system_monitor.v1.metrics.NetworkVerdict
 	7,   // 55: vrooli.system_monitor.v1.metrics.NetworkOwnership.owners:type_name -> vrooli.system_monitor.v1.metrics.NetworkOwner
-	64,  // 56: vrooli.system_monitor.v1.metrics.NetworkEndpoint.age_seconds:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 57: vrooli.system_monitor.v1.metrics.NetworkCapabilities.tcp_states:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 58: vrooli.system_monitor.v1.metrics.NetworkCapabilities.interface_counters:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 59: vrooli.system_monitor.v1.metrics.NetworkCapabilities.transport_counters:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 60: vrooli.system_monitor.v1.metrics.NetworkCapabilities.ownership:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 61: vrooli.system_monitor.v1.metrics.NetworkCapabilities.endpoints:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 56: vrooli.system_monitor.v1.metrics.NetworkEndpoint.age_seconds:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 57: vrooli.system_monitor.v1.metrics.NetworkCapabilities.tcp_states:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 58: vrooli.system_monitor.v1.metrics.NetworkCapabilities.interface_counters:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 59: vrooli.system_monitor.v1.metrics.NetworkCapabilities.transport_counters:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 60: vrooli.system_monitor.v1.metrics.NetworkCapabilities.ownership:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 61: vrooli.system_monitor.v1.metrics.NetworkCapabilities.endpoints:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
 	30,  // 62: vrooli.system_monitor.v1.metrics.SystemHealth.file_descriptors:type_name -> vrooli.system_monitor.v1.metrics.FileDescriptorInfo
 	22,  // 63: vrooli.system_monitor.v1.metrics.SystemHealth.service_dependencies:type_name -> vrooli.system_monitor.v1.metrics.ServiceHealth
 	23,  // 64: vrooli.system_monitor.v1.metrics.SystemHealth.certificates:type_name -> vrooli.system_monitor.v1.metrics.CertificateInfo
 	31,  // 65: vrooli.system_monitor.v1.metrics.SystemHealth.inotify_watchers:type_name -> vrooli.system_monitor.v1.metrics.InotifyWatcherInfo
 	13,  // 66: vrooli.system_monitor.v1.metrics.GPUMetrics.summary:type_name -> vrooli.system_monitor.v1.metrics.GPUSummary
 	14,  // 67: vrooli.system_monitor.v1.metrics.GPUMetrics.devices:type_name -> vrooli.system_monitor.v1.metrics.GPUDeviceMetrics
-	64,  // 68: vrooli.system_monitor.v1.metrics.GPUMetrics.utilization_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 69: vrooli.system_monitor.v1.metrics.GPUMetrics.temperature_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 70: vrooli.system_monitor.v1.metrics.GPUMetrics.memory_used_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 71: vrooli.system_monitor.v1.metrics.GPUMetrics.memory_total_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 68: vrooli.system_monitor.v1.metrics.GPUMetrics.utilization_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 69: vrooli.system_monitor.v1.metrics.GPUMetrics.temperature_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 70: vrooli.system_monitor.v1.metrics.GPUMetrics.memory_used_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 71: vrooli.system_monitor.v1.metrics.GPUMetrics.memory_total_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
 	15,  // 72: vrooli.system_monitor.v1.metrics.GPUDeviceMetrics.processes:type_name -> vrooli.system_monitor.v1.metrics.GPUProcessInfo
-	64,  // 73: vrooli.system_monitor.v1.metrics.ProcessInfo.cpu_seconds_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 74: vrooli.system_monitor.v1.metrics.PagingMetrics.swap_in_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 75: vrooli.system_monitor.v1.metrics.PagingMetrics.swap_out_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 76: vrooli.system_monitor.v1.metrics.PagingMetrics.swap_traffic_pages_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 77: vrooli.system_monitor.v1.metrics.PagingMetrics.major_faults_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 78: vrooli.system_monitor.v1.metrics.PagingMetrics.page_faults_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 79: vrooli.system_monitor.v1.metrics.FragmentationMetrics.max_free_order:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 80: vrooli.system_monitor.v1.metrics.FragmentationMetrics.low_order_share:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 81: vrooli.system_monitor.v1.metrics.FragmentationMetrics.compaction_failure_ratio:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	61,  // 82: vrooli.system_monitor.v1.metrics.FragmentationMetrics.compaction_rates:type_name -> vrooli.system_monitor.v1.metrics.FragmentationMetrics.CompactionRatesEntry
-	62,  // 83: vrooli.system_monitor.v1.metrics.FragmentationMetrics.buddyinfo:type_name -> vrooli.system_monitor.v1.metrics.FragmentationMetrics.BuddyinfoEntry
-	63,  // 84: vrooli.system_monitor.v1.metrics.ServiceHealth.last_check:type_name -> google.protobuf.Timestamp
-	64,  // 85: vrooli.system_monitor.v1.metrics.SwapInfo.state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	63,  // 86: vrooli.system_monitor.v1.metrics.DiskInfo.observed_at:type_name -> google.protobuf.Timestamp
-	63,  // 87: vrooli.system_monitor.v1.metrics.DiskPartitionInfo.observed_at:type_name -> google.protobuf.Timestamp
+	68,  // 73: vrooli.system_monitor.v1.metrics.ProcessInfo.cpu_seconds_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 74: vrooli.system_monitor.v1.metrics.PagingMetrics.swap_in_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 75: vrooli.system_monitor.v1.metrics.PagingMetrics.swap_out_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 76: vrooli.system_monitor.v1.metrics.PagingMetrics.swap_traffic_pages_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 77: vrooli.system_monitor.v1.metrics.PagingMetrics.major_faults_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 78: vrooli.system_monitor.v1.metrics.PagingMetrics.page_faults_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 79: vrooli.system_monitor.v1.metrics.FragmentationMetrics.max_free_order:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 80: vrooli.system_monitor.v1.metrics.FragmentationMetrics.low_order_share:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 81: vrooli.system_monitor.v1.metrics.FragmentationMetrics.compaction_failure_ratio:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	65,  // 82: vrooli.system_monitor.v1.metrics.FragmentationMetrics.compaction_rates:type_name -> vrooli.system_monitor.v1.metrics.FragmentationMetrics.CompactionRatesEntry
+	66,  // 83: vrooli.system_monitor.v1.metrics.FragmentationMetrics.buddyinfo:type_name -> vrooli.system_monitor.v1.metrics.FragmentationMetrics.BuddyinfoEntry
+	67,  // 84: vrooli.system_monitor.v1.metrics.ServiceHealth.last_check:type_name -> google.protobuf.Timestamp
+	68,  // 85: vrooli.system_monitor.v1.metrics.SwapInfo.state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	67,  // 86: vrooli.system_monitor.v1.metrics.DiskInfo.observed_at:type_name -> google.protobuf.Timestamp
+	67,  // 87: vrooli.system_monitor.v1.metrics.DiskPartitionInfo.observed_at:type_name -> google.protobuf.Timestamp
 	26,  // 88: vrooli.system_monitor.v1.metrics.DiskDetailResponse.partitions:type_name -> vrooli.system_monitor.v1.metrics.DiskPartitionInfo
 	27,  // 89: vrooli.system_monitor.v1.metrics.DiskDetailResponse.top_directories:type_name -> vrooli.system_monitor.v1.metrics.DiskUsageEntry
 	27,  // 90: vrooli.system_monitor.v1.metrics.DiskDetailResponse.largest_files:type_name -> vrooli.system_monitor.v1.metrics.DiskUsageEntry
-	63,  // 91: vrooli.system_monitor.v1.metrics.DiskDetailResponse.timestamp:type_name -> google.protobuf.Timestamp
-	63,  // 92: vrooli.system_monitor.v1.metrics.PortUsageInfo.observed_at:type_name -> google.protobuf.Timestamp
-	63,  // 93: vrooli.system_monitor.v1.metrics.FileDescriptorInfo.observed_at:type_name -> google.protobuf.Timestamp
-	63,  // 94: vrooli.system_monitor.v1.metrics.InotifyWatcherInfo.observed_at:type_name -> google.protobuf.Timestamp
+	67,  // 91: vrooli.system_monitor.v1.metrics.DiskDetailResponse.timestamp:type_name -> google.protobuf.Timestamp
+	67,  // 92: vrooli.system_monitor.v1.metrics.PortUsageInfo.observed_at:type_name -> google.protobuf.Timestamp
+	67,  // 93: vrooli.system_monitor.v1.metrics.FileDescriptorInfo.observed_at:type_name -> google.protobuf.Timestamp
+	67,  // 94: vrooli.system_monitor.v1.metrics.InotifyWatcherInfo.observed_at:type_name -> google.protobuf.Timestamp
 	35,  // 95: vrooli.system_monitor.v1.metrics.ProcessMonitorData.process_health:type_name -> vrooli.system_monitor.v1.metrics.ProcessHealthInfo
 	16,  // 96: vrooli.system_monitor.v1.metrics.ProcessMonitorData.resource_matrix:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
-	63,  // 97: vrooli.system_monitor.v1.metrics.ProcessMonitorData.timestamp:type_name -> google.protobuf.Timestamp
-	63,  // 98: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry.first_seen:type_name -> google.protobuf.Timestamp
-	63,  // 99: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry.last_seen:type_name -> google.protobuf.Timestamp
-	63,  // 100: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry.swap_coverage_start:type_name -> google.protobuf.Timestamp
-	63,  // 101: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry.swap_coverage_end:type_name -> google.protobuf.Timestamp
+	67,  // 97: vrooli.system_monitor.v1.metrics.ProcessMonitorData.timestamp:type_name -> google.protobuf.Timestamp
+	67,  // 98: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry.first_seen:type_name -> google.protobuf.Timestamp
+	67,  // 99: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry.last_seen:type_name -> google.protobuf.Timestamp
+	67,  // 100: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry.swap_coverage_start:type_name -> google.protobuf.Timestamp
+	67,  // 101: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry.swap_coverage_end:type_name -> google.protobuf.Timestamp
 	33,  // 102: vrooli.system_monitor.v1.metrics.ProcessTimelineResponse.entries:type_name -> vrooli.system_monitor.v1.metrics.ProcessTimelineEntry
-	63,  // 103: vrooli.system_monitor.v1.metrics.ProcessTimelineResponse.covered_start:type_name -> google.protobuf.Timestamp
-	63,  // 104: vrooli.system_monitor.v1.metrics.ProcessTimelineResponse.covered_end:type_name -> google.protobuf.Timestamp
-	16,  // 105: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.zombie_processes:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
-	16,  // 106: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.high_thread_count:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
-	16,  // 107: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.leak_candidates:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
-	64,  // 108: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.zombie_count:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 109: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.leak_candidate_count:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 110: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.total_process_count:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 111: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.high_thread_process_count:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	20,  // 112: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.database_pools:type_name -> vrooli.system_monitor.v1.metrics.ConnectionPool
-	20,  // 113: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.http_client_pools:type_name -> vrooli.system_monitor.v1.metrics.ConnectionPool
-	37,  // 114: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.message_queues:type_name -> vrooli.system_monitor.v1.metrics.MessageQueueInfo
-	40,  // 115: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.storage_io:type_name -> vrooli.system_monitor.v1.metrics.StorageIOInfo
-	63,  // 116: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.timestamp:type_name -> google.protobuf.Timestamp
-	38,  // 117: vrooli.system_monitor.v1.metrics.MessageQueueInfo.redis_pubsub:type_name -> vrooli.system_monitor.v1.metrics.RedisPubSubInfo
-	39,  // 118: vrooli.system_monitor.v1.metrics.MessageQueueInfo.background_jobs:type_name -> vrooli.system_monitor.v1.metrics.BackgroundJobsInfo
-	64,  // 119: vrooli.system_monitor.v1.metrics.RedisPubSubInfo.subscribers_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 120: vrooli.system_monitor.v1.metrics.RedisPubSubInfo.channels_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 121: vrooli.system_monitor.v1.metrics.BackgroundJobsInfo.pending_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 122: vrooli.system_monitor.v1.metrics.BackgroundJobsInfo.active_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 123: vrooli.system_monitor.v1.metrics.BackgroundJobsInfo.failed_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 124: vrooli.system_monitor.v1.metrics.StorageIOInfo.read_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 125: vrooli.system_monitor.v1.metrics.StorageIOInfo.write_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 126: vrooli.system_monitor.v1.metrics.StorageIOInfo.disk_queue_depth_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 127: vrooli.system_monitor.v1.metrics.StorageIOInfo.io_wait_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	67,  // 128: vrooli.system_monitor.v1.metrics.GetCurrentMetricsResponse.metrics:type_name -> vrooli.system_monitor.v1.metrics.MetricsResponse
-	0,   // 129: vrooli.system_monitor.v1.metrics.GetDetailedMetricsResponse.metrics:type_name -> vrooli.system_monitor.v1.metrics.DetailedMetrics
-	47,  // 130: vrooli.system_monitor.v1.metrics.GetNetworkDiagnosticResponse.snapshot:type_name -> vrooli.system_monitor.v1.metrics.NetworkDiagnosticSnapshot
-	6,   // 131: vrooli.system_monitor.v1.metrics.NetworkDiagnosticSnapshot.ownership:type_name -> vrooli.system_monitor.v1.metrics.NetworkOwnership
-	8,   // 132: vrooli.system_monitor.v1.metrics.NetworkDiagnosticSnapshot.endpoints:type_name -> vrooli.system_monitor.v1.metrics.NetworkEndpoint
-	32,  // 133: vrooli.system_monitor.v1.metrics.GetProcessMonitorResponse.data:type_name -> vrooli.system_monitor.v1.metrics.ProcessMonitorData
-	34,  // 134: vrooli.system_monitor.v1.metrics.GetProcessTimelineResponse.timeline:type_name -> vrooli.system_monitor.v1.metrics.ProcessTimelineResponse
-	36,  // 135: vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorResponse.data:type_name -> vrooli.system_monitor.v1.metrics.InfrastructureMonitorData
-	68,  // 136: vrooli.system_monitor.v1.metrics.GetMetricsTimelineResponse.timeline:type_name -> vrooli.system_monitor.v1.metrics.MetricsTimelineResponse
-	28,  // 137: vrooli.system_monitor.v1.metrics.GetDiskDetailResponse.data:type_name -> vrooli.system_monitor.v1.metrics.DiskDetailResponse
-	64,  // 138: vrooli.system_monitor.v1.metrics.CPUMetrics.ModeBreakdownEntry.value:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 139: vrooli.system_monitor.v1.metrics.CPUMetrics.PerCoreUtilizationEntry.value:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 140: vrooli.system_monitor.v1.metrics.MemoryPressureReading.SignalsEntry.value:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 141: vrooli.system_monitor.v1.metrics.FragmentationMetrics.CompactionRatesEntry.value:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	41,  // 142: vrooli.system_monitor.v1.metrics.MetricsService.GetCurrentMetrics:input_type -> vrooli.system_monitor.v1.metrics.GetCurrentMetricsRequest
-	43,  // 143: vrooli.system_monitor.v1.metrics.MetricsService.GetDetailedMetrics:input_type -> vrooli.system_monitor.v1.metrics.GetDetailedMetricsRequest
-	45,  // 144: vrooli.system_monitor.v1.metrics.MetricsService.GetNetworkDiagnostic:input_type -> vrooli.system_monitor.v1.metrics.GetNetworkDiagnosticRequest
-	48,  // 145: vrooli.system_monitor.v1.metrics.MetricsService.GetProcessMonitor:input_type -> vrooli.system_monitor.v1.metrics.GetProcessMonitorRequest
-	50,  // 146: vrooli.system_monitor.v1.metrics.MetricsService.GetProcessTimeline:input_type -> vrooli.system_monitor.v1.metrics.GetProcessTimelineRequest
-	52,  // 147: vrooli.system_monitor.v1.metrics.MetricsService.GetInfrastructureMonitor:input_type -> vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorRequest
-	54,  // 148: vrooli.system_monitor.v1.metrics.MetricsService.GetMetricsTimeline:input_type -> vrooli.system_monitor.v1.metrics.GetMetricsTimelineRequest
-	56,  // 149: vrooli.system_monitor.v1.metrics.MetricsService.GetDiskDetail:input_type -> vrooli.system_monitor.v1.metrics.GetDiskDetailRequest
-	42,  // 150: vrooli.system_monitor.v1.metrics.MetricsService.GetCurrentMetrics:output_type -> vrooli.system_monitor.v1.metrics.GetCurrentMetricsResponse
-	44,  // 151: vrooli.system_monitor.v1.metrics.MetricsService.GetDetailedMetrics:output_type -> vrooli.system_monitor.v1.metrics.GetDetailedMetricsResponse
-	46,  // 152: vrooli.system_monitor.v1.metrics.MetricsService.GetNetworkDiagnostic:output_type -> vrooli.system_monitor.v1.metrics.GetNetworkDiagnosticResponse
-	49,  // 153: vrooli.system_monitor.v1.metrics.MetricsService.GetProcessMonitor:output_type -> vrooli.system_monitor.v1.metrics.GetProcessMonitorResponse
-	51,  // 154: vrooli.system_monitor.v1.metrics.MetricsService.GetProcessTimeline:output_type -> vrooli.system_monitor.v1.metrics.GetProcessTimelineResponse
-	53,  // 155: vrooli.system_monitor.v1.metrics.MetricsService.GetInfrastructureMonitor:output_type -> vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorResponse
-	55,  // 156: vrooli.system_monitor.v1.metrics.MetricsService.GetMetricsTimeline:output_type -> vrooli.system_monitor.v1.metrics.GetMetricsTimelineResponse
-	57,  // 157: vrooli.system_monitor.v1.metrics.MetricsService.GetDiskDetail:output_type -> vrooli.system_monitor.v1.metrics.GetDiskDetailResponse
-	150, // [150:158] is the sub-list for method output_type
-	142, // [142:150] is the sub-list for method input_type
-	142, // [142:142] is the sub-list for extension type_name
-	142, // [142:142] is the sub-list for extension extendee
-	0,   // [0:142] is the sub-list for field type_name
+	67,  // 103: vrooli.system_monitor.v1.metrics.ProcessTimelineResponse.covered_start:type_name -> google.protobuf.Timestamp
+	67,  // 104: vrooli.system_monitor.v1.metrics.ProcessTimelineResponse.covered_end:type_name -> google.protobuf.Timestamp
+	67,  // 105: vrooli.system_monitor.v1.metrics.ProcessTimelineResponse.start_utc:type_name -> google.protobuf.Timestamp
+	67,  // 106: vrooli.system_monitor.v1.metrics.ProcessTimelineResponse.end_utc:type_name -> google.protobuf.Timestamp
+	16,  // 107: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.zombie_processes:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
+	16,  // 108: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.high_thread_count:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
+	16,  // 109: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.leak_candidates:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
+	68,  // 110: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.zombie_count:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 111: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.leak_candidate_count:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 112: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.total_process_count:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 113: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.high_thread_process_count:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	20,  // 114: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.database_pools:type_name -> vrooli.system_monitor.v1.metrics.ConnectionPool
+	20,  // 115: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.http_client_pools:type_name -> vrooli.system_monitor.v1.metrics.ConnectionPool
+	37,  // 116: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.message_queues:type_name -> vrooli.system_monitor.v1.metrics.MessageQueueInfo
+	40,  // 117: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.storage_io:type_name -> vrooli.system_monitor.v1.metrics.StorageIOInfo
+	67,  // 118: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.timestamp:type_name -> google.protobuf.Timestamp
+	38,  // 119: vrooli.system_monitor.v1.metrics.MessageQueueInfo.redis_pubsub:type_name -> vrooli.system_monitor.v1.metrics.RedisPubSubInfo
+	39,  // 120: vrooli.system_monitor.v1.metrics.MessageQueueInfo.background_jobs:type_name -> vrooli.system_monitor.v1.metrics.BackgroundJobsInfo
+	68,  // 121: vrooli.system_monitor.v1.metrics.RedisPubSubInfo.subscribers_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 122: vrooli.system_monitor.v1.metrics.RedisPubSubInfo.channels_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 123: vrooli.system_monitor.v1.metrics.BackgroundJobsInfo.pending_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 124: vrooli.system_monitor.v1.metrics.BackgroundJobsInfo.active_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 125: vrooli.system_monitor.v1.metrics.BackgroundJobsInfo.failed_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 126: vrooli.system_monitor.v1.metrics.StorageIOInfo.read_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 127: vrooli.system_monitor.v1.metrics.StorageIOInfo.write_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 128: vrooli.system_monitor.v1.metrics.StorageIOInfo.disk_queue_depth_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 129: vrooli.system_monitor.v1.metrics.StorageIOInfo.io_wait_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	71,  // 130: vrooli.system_monitor.v1.metrics.GetCurrentMetricsResponse.metrics:type_name -> vrooli.system_monitor.v1.metrics.MetricsResponse
+	0,   // 131: vrooli.system_monitor.v1.metrics.GetDetailedMetricsResponse.metrics:type_name -> vrooli.system_monitor.v1.metrics.DetailedMetrics
+	47,  // 132: vrooli.system_monitor.v1.metrics.GetNetworkDiagnosticResponse.snapshot:type_name -> vrooli.system_monitor.v1.metrics.NetworkDiagnosticSnapshot
+	6,   // 133: vrooli.system_monitor.v1.metrics.NetworkDiagnosticSnapshot.ownership:type_name -> vrooli.system_monitor.v1.metrics.NetworkOwnership
+	8,   // 134: vrooli.system_monitor.v1.metrics.NetworkDiagnosticSnapshot.endpoints:type_name -> vrooli.system_monitor.v1.metrics.NetworkEndpoint
+	32,  // 135: vrooli.system_monitor.v1.metrics.GetProcessMonitorResponse.data:type_name -> vrooli.system_monitor.v1.metrics.ProcessMonitorData
+	67,  // 136: vrooli.system_monitor.v1.metrics.GetProcessTimelineRequest.start_utc:type_name -> google.protobuf.Timestamp
+	67,  // 137: vrooli.system_monitor.v1.metrics.GetProcessTimelineRequest.end_utc:type_name -> google.protobuf.Timestamp
+	34,  // 138: vrooli.system_monitor.v1.metrics.GetProcessTimelineResponse.timeline:type_name -> vrooli.system_monitor.v1.metrics.ProcessTimelineResponse
+	36,  // 139: vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorResponse.data:type_name -> vrooli.system_monitor.v1.metrics.InfrastructureMonitorData
+	72,  // 140: vrooli.system_monitor.v1.metrics.GetMetricsTimelineResponse.timeline:type_name -> vrooli.system_monitor.v1.metrics.MetricsTimelineResponse
+	28,  // 141: vrooli.system_monitor.v1.metrics.GetDiskDetailResponse.data:type_name -> vrooli.system_monitor.v1.metrics.DiskDetailResponse
+	67,  // 142: vrooli.system_monitor.v1.metrics.DiskReadActivity.first_observed_at:type_name -> google.protobuf.Timestamp
+	67,  // 143: vrooli.system_monitor.v1.metrics.DiskReadActivity.last_observed_at:type_name -> google.protobuf.Timestamp
+	58,  // 144: vrooli.system_monitor.v1.metrics.DiskReadActivity.rows:type_name -> vrooli.system_monitor.v1.metrics.DiskReadActivityRow
+	58,  // 145: vrooli.system_monitor.v1.metrics.DiskReadActivity.storage_rows:type_name -> vrooli.system_monitor.v1.metrics.DiskReadActivityRow
+	59,  // 146: vrooli.system_monitor.v1.metrics.GetDiskReadActivityResponse.activity:type_name -> vrooli.system_monitor.v1.metrics.DiskReadActivity
+	68,  // 147: vrooli.system_monitor.v1.metrics.CPUMetrics.ModeBreakdownEntry.value:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 148: vrooli.system_monitor.v1.metrics.CPUMetrics.PerCoreUtilizationEntry.value:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 149: vrooli.system_monitor.v1.metrics.MemoryPressureReading.SignalsEntry.value:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	68,  // 150: vrooli.system_monitor.v1.metrics.FragmentationMetrics.CompactionRatesEntry.value:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	41,  // 151: vrooli.system_monitor.v1.metrics.MetricsService.GetCurrentMetrics:input_type -> vrooli.system_monitor.v1.metrics.GetCurrentMetricsRequest
+	43,  // 152: vrooli.system_monitor.v1.metrics.MetricsService.GetDetailedMetrics:input_type -> vrooli.system_monitor.v1.metrics.GetDetailedMetricsRequest
+	45,  // 153: vrooli.system_monitor.v1.metrics.MetricsService.GetNetworkDiagnostic:input_type -> vrooli.system_monitor.v1.metrics.GetNetworkDiagnosticRequest
+	48,  // 154: vrooli.system_monitor.v1.metrics.MetricsService.GetProcessMonitor:input_type -> vrooli.system_monitor.v1.metrics.GetProcessMonitorRequest
+	50,  // 155: vrooli.system_monitor.v1.metrics.MetricsService.GetProcessTimeline:input_type -> vrooli.system_monitor.v1.metrics.GetProcessTimelineRequest
+	52,  // 156: vrooli.system_monitor.v1.metrics.MetricsService.GetInfrastructureMonitor:input_type -> vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorRequest
+	54,  // 157: vrooli.system_monitor.v1.metrics.MetricsService.GetMetricsTimeline:input_type -> vrooli.system_monitor.v1.metrics.GetMetricsTimelineRequest
+	56,  // 158: vrooli.system_monitor.v1.metrics.MetricsService.GetDiskDetail:input_type -> vrooli.system_monitor.v1.metrics.GetDiskDetailRequest
+	60,  // 159: vrooli.system_monitor.v1.metrics.MetricsService.GetDiskReadActivity:input_type -> vrooli.system_monitor.v1.metrics.GetDiskReadActivityRequest
+	42,  // 160: vrooli.system_monitor.v1.metrics.MetricsService.GetCurrentMetrics:output_type -> vrooli.system_monitor.v1.metrics.GetCurrentMetricsResponse
+	44,  // 161: vrooli.system_monitor.v1.metrics.MetricsService.GetDetailedMetrics:output_type -> vrooli.system_monitor.v1.metrics.GetDetailedMetricsResponse
+	46,  // 162: vrooli.system_monitor.v1.metrics.MetricsService.GetNetworkDiagnostic:output_type -> vrooli.system_monitor.v1.metrics.GetNetworkDiagnosticResponse
+	49,  // 163: vrooli.system_monitor.v1.metrics.MetricsService.GetProcessMonitor:output_type -> vrooli.system_monitor.v1.metrics.GetProcessMonitorResponse
+	51,  // 164: vrooli.system_monitor.v1.metrics.MetricsService.GetProcessTimeline:output_type -> vrooli.system_monitor.v1.metrics.GetProcessTimelineResponse
+	53,  // 165: vrooli.system_monitor.v1.metrics.MetricsService.GetInfrastructureMonitor:output_type -> vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorResponse
+	55,  // 166: vrooli.system_monitor.v1.metrics.MetricsService.GetMetricsTimeline:output_type -> vrooli.system_monitor.v1.metrics.GetMetricsTimelineResponse
+	57,  // 167: vrooli.system_monitor.v1.metrics.MetricsService.GetDiskDetail:output_type -> vrooli.system_monitor.v1.metrics.GetDiskDetailResponse
+	61,  // 168: vrooli.system_monitor.v1.metrics.MetricsService.GetDiskReadActivity:output_type -> vrooli.system_monitor.v1.metrics.GetDiskReadActivityResponse
+	160, // [160:169] is the sub-list for method output_type
+	151, // [151:160] is the sub-list for method input_type
+	151, // [151:151] is the sub-list for extension type_name
+	151, // [151:151] is the sub-list for extension extendee
+	0,   // [0:151] is the sub-list for field type_name
 }
 
 func init() { file_system_monitor_v1_metrics_metrics_proto_init() }
@@ -5895,7 +6384,7 @@ func file_system_monitor_v1_metrics_metrics_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_system_monitor_v1_metrics_metrics_proto_rawDesc), len(file_system_monitor_v1_metrics_metrics_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   63,
+			NumMessages:   67,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

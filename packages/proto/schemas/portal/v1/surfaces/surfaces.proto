@@ -92,7 +92,12 @@ service DesktopSessionService {
 // @stability stable
 // Same-origin account transport. Identity and credential ownership stay with
 // scenario-authenticator; Portal neither stores passwords nor mints tokens.
+message EnableDeviceControlRequest {
+ string access_token = 1;
+}
 service OperatorSessionService {
+ // Explicit operator action. Only the authenticated account is eligible.
+ rpc EnableDeviceControl(EnableDeviceControlRequest) returns (vrooli.scenario_authenticator.v1.accounts.ScopeResponse);
  rpc Login(vrooli.scenario_authenticator.v1.accounts.LoginRequest) returns (vrooli.scenario_authenticator.v1.accounts.LoginResponse);
  rpc Register(vrooli.scenario_authenticator.v1.accounts.RegisterRequest) returns (vrooli.scenario_authenticator.v1.accounts.RegisterResponse);
  rpc Refresh(vrooli.scenario_authenticator.v1.accounts.RefreshRequest) returns (vrooli.scenario_authenticator.v1.accounts.RefreshResponse);

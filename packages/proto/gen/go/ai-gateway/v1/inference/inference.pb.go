@@ -1798,8 +1798,11 @@ type EmbedResponse struct {
 	// response: "l2" means unit Euclidean length, so a dot product equals cosine
 	// similarity. Read it instead of assuming the scale.
 	Normalization string `protobuf:"bytes,7,opt,name=normalization,proto3" json:"normalization,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// SHA-256 of the verified model artifact used for all vectors, in lowercase hex.
+	// Empty when the provider cannot verify the artifact.
+	ArtifactSha256 string `protobuf:"bytes,8,opt,name=artifact_sha256,json=artifactSha256,proto3" json:"artifact_sha256,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *EmbedResponse) Reset() {
@@ -1877,6 +1880,13 @@ func (x *EmbedResponse) GetError() *InferenceError {
 func (x *EmbedResponse) GetNormalization() string {
 	if x != nil {
 		return x.Normalization
+	}
+	return ""
+}
+
+func (x *EmbedResponse) GetArtifactSha256() string {
+	if x != nil {
+		return x.ArtifactSha256
 	}
 	return ""
 }
@@ -3352,7 +3362,7 @@ const file_ai_gateway_v1_inference_inference_proto_rawDesc = "" +
 	"\bsampling\x18\x03 \x01(\v2-.vrooli.ai_gateway.v1.shared.SamplingControlsR\bsampling\x12>\n" +
 	"\aprofile\x18\x04 \x01(\x0e2$.vrooli.ai_gateway.v1.shared.ProfileR\aprofile\x12N\n" +
 	"\rprivacy_class\x18\x05 \x01(\x0e2).vrooli.ai_gateway.v1.shared.PrivacyClassR\fprivacyClass\x12-\n" +
-	"\x12privacy_provenance\x18\x06 \x01(\tR\x11privacyProvenance\"\xd3\x02\n" +
+	"\x12privacy_provenance\x18\x06 \x01(\tR\x11privacyProvenance\"\xfc\x02\n" +
 	"\rEmbedResponse\x12I\n" +
 	"\avectors\x18\x01 \x03(\v2/.vrooli.ai_gateway.v1.inference.EmbeddingVectorR\avectors\x12\x1a\n" +
 	"\bprovider\x18\x02 \x01(\tR\bprovider\x12\x14\n" +
@@ -3360,7 +3370,8 @@ const file_ai_gateway_v1_inference_inference_proto_rawDesc = "" +
 	"\tdimension\x18\x04 \x01(\x05R\tdimension\x12;\n" +
 	"\x05usage\x18\x05 \x01(\v2%.vrooli.ai_gateway.v1.inference.UsageR\x05usage\x12D\n" +
 	"\x05error\x18\x06 \x01(\v2..vrooli.ai_gateway.v1.inference.InferenceErrorR\x05error\x12$\n" +
-	"\rnormalization\x18\a \x01(\tR\rnormalization\")\n" +
+	"\rnormalization\x18\a \x01(\tR\rnormalization\x12'\n" +
+	"\x0fartifact_sha256\x18\b \x01(\tR\x0eartifactSha256\")\n" +
 	"\x0fEmbeddingVector\x12\x16\n" +
 	"\x06values\x18\x01 \x03(\x01R\x06values\"H\n" +
 	"\x0eDecisionOption\x12\x14\n" +

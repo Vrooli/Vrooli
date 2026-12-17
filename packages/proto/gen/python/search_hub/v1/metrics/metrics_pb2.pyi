@@ -140,7 +140,7 @@ class ProviderGroupAdvisory(_message.Message):
     def __init__(self, provider_group: _Optional[str] = ..., active_leaves: _Optional[int] = ..., share: _Optional[float] = ..., reason: _Optional[str] = ...) -> None: ...
 
 class InsightsResponse(_message.Message):
-    __slots__ = ("total_queries", "zero_result_queries", "zero_result_rate", "degraded_queries", "reranked_queries", "latency_p50_ms", "latency_p95_ms", "providers", "retirement_candidates", "group_advisories", "resolver_cache_hits", "resolver_cache_misses", "resolver_cache_hit_rate", "window_from", "window_to", "sample_count", "minimum_sample_count", "sample_sufficient", "recent_sample_count", "recent_latency_p50_ms", "recent_latency_p95_ms", "substrate_degradation_reasons", "substrate_degraded_legs")
+    __slots__ = ("total_queries", "zero_result_queries", "zero_result_rate", "degraded_queries", "reranked_queries", "latency_p50_ms", "latency_p95_ms", "providers", "retirement_candidates", "group_advisories", "resolver_cache_hits", "resolver_cache_misses", "resolver_cache_hit_rate", "window_from", "window_to", "sample_count", "minimum_sample_count", "sample_sufficient", "recent_sample_count", "recent_latency_p50_ms", "recent_latency_p95_ms", "substrate_degradation_reasons", "substrate_degraded_legs", "routing_buckets")
     TOTAL_QUERIES_FIELD_NUMBER: _ClassVar[int]
     ZERO_RESULT_QUERIES_FIELD_NUMBER: _ClassVar[int]
     ZERO_RESULT_RATE_FIELD_NUMBER: _ClassVar[int]
@@ -164,6 +164,7 @@ class InsightsResponse(_message.Message):
     RECENT_LATENCY_P95_MS_FIELD_NUMBER: _ClassVar[int]
     SUBSTRATE_DEGRADATION_REASONS_FIELD_NUMBER: _ClassVar[int]
     SUBSTRATE_DEGRADED_LEGS_FIELD_NUMBER: _ClassVar[int]
+    ROUTING_BUCKETS_FIELD_NUMBER: _ClassVar[int]
     total_queries: int
     zero_result_queries: int
     zero_result_rate: float
@@ -187,4 +188,33 @@ class InsightsResponse(_message.Message):
     recent_latency_p95_ms: int
     substrate_degradation_reasons: _containers.RepeatedCompositeFieldContainer[ProviderDegradationReason]
     substrate_degraded_legs: int
-    def __init__(self, total_queries: _Optional[int] = ..., zero_result_queries: _Optional[int] = ..., zero_result_rate: _Optional[float] = ..., degraded_queries: _Optional[int] = ..., reranked_queries: _Optional[int] = ..., latency_p50_ms: _Optional[int] = ..., latency_p95_ms: _Optional[int] = ..., providers: _Optional[_Iterable[_Union[ProviderUtilization, _Mapping]]] = ..., retirement_candidates: _Optional[_Iterable[_Union[ProviderRetirementCandidate, _Mapping]]] = ..., group_advisories: _Optional[_Iterable[_Union[ProviderGroupAdvisory, _Mapping]]] = ..., resolver_cache_hits: _Optional[int] = ..., resolver_cache_misses: _Optional[int] = ..., resolver_cache_hit_rate: _Optional[float] = ..., window_from: _Optional[str] = ..., window_to: _Optional[str] = ..., sample_count: _Optional[int] = ..., minimum_sample_count: _Optional[int] = ..., sample_sufficient: _Optional[bool] = ..., recent_sample_count: _Optional[int] = ..., recent_latency_p50_ms: _Optional[int] = ..., recent_latency_p95_ms: _Optional[int] = ..., substrate_degradation_reasons: _Optional[_Iterable[_Union[ProviderDegradationReason, _Mapping]]] = ..., substrate_degraded_legs: _Optional[int] = ...) -> None: ...
+    routing_buckets: _containers.RepeatedCompositeFieldContainer[RoutingBucket]
+    def __init__(self, total_queries: _Optional[int] = ..., zero_result_queries: _Optional[int] = ..., zero_result_rate: _Optional[float] = ..., degraded_queries: _Optional[int] = ..., reranked_queries: _Optional[int] = ..., latency_p50_ms: _Optional[int] = ..., latency_p95_ms: _Optional[int] = ..., providers: _Optional[_Iterable[_Union[ProviderUtilization, _Mapping]]] = ..., retirement_candidates: _Optional[_Iterable[_Union[ProviderRetirementCandidate, _Mapping]]] = ..., group_advisories: _Optional[_Iterable[_Union[ProviderGroupAdvisory, _Mapping]]] = ..., resolver_cache_hits: _Optional[int] = ..., resolver_cache_misses: _Optional[int] = ..., resolver_cache_hit_rate: _Optional[float] = ..., window_from: _Optional[str] = ..., window_to: _Optional[str] = ..., sample_count: _Optional[int] = ..., minimum_sample_count: _Optional[int] = ..., sample_sufficient: _Optional[bool] = ..., recent_sample_count: _Optional[int] = ..., recent_latency_p50_ms: _Optional[int] = ..., recent_latency_p95_ms: _Optional[int] = ..., substrate_degradation_reasons: _Optional[_Iterable[_Union[ProviderDegradationReason, _Mapping]]] = ..., substrate_degraded_legs: _Optional[int] = ..., routing_buckets: _Optional[_Iterable[_Union[RoutingBucket, _Mapping]]] = ...) -> None: ...
+
+class RoutingBucket(_message.Message):
+    __slots__ = ("routing_mode", "fanout_bucket", "queries", "degraded_queries", "zero_result_queries", "sample_sufficient", "latency_p50_ms", "latency_p95_ms", "classifier_p95_ms", "resolver_p95_ms", "fanout_p95_ms", "rerank_p95_ms")
+    ROUTING_MODE_FIELD_NUMBER: _ClassVar[int]
+    FANOUT_BUCKET_FIELD_NUMBER: _ClassVar[int]
+    QUERIES_FIELD_NUMBER: _ClassVar[int]
+    DEGRADED_QUERIES_FIELD_NUMBER: _ClassVar[int]
+    ZERO_RESULT_QUERIES_FIELD_NUMBER: _ClassVar[int]
+    SAMPLE_SUFFICIENT_FIELD_NUMBER: _ClassVar[int]
+    LATENCY_P50_MS_FIELD_NUMBER: _ClassVar[int]
+    LATENCY_P95_MS_FIELD_NUMBER: _ClassVar[int]
+    CLASSIFIER_P95_MS_FIELD_NUMBER: _ClassVar[int]
+    RESOLVER_P95_MS_FIELD_NUMBER: _ClassVar[int]
+    FANOUT_P95_MS_FIELD_NUMBER: _ClassVar[int]
+    RERANK_P95_MS_FIELD_NUMBER: _ClassVar[int]
+    routing_mode: str
+    fanout_bucket: str
+    queries: int
+    degraded_queries: int
+    zero_result_queries: int
+    sample_sufficient: bool
+    latency_p50_ms: int
+    latency_p95_ms: int
+    classifier_p95_ms: int
+    resolver_p95_ms: int
+    fanout_p95_ms: int
+    rerank_p95_ms: int
+    def __init__(self, routing_mode: _Optional[str] = ..., fanout_bucket: _Optional[str] = ..., queries: _Optional[int] = ..., degraded_queries: _Optional[int] = ..., zero_result_queries: _Optional[int] = ..., sample_sufficient: _Optional[bool] = ..., latency_p50_ms: _Optional[int] = ..., latency_p95_ms: _Optional[int] = ..., classifier_p95_ms: _Optional[int] = ..., resolver_p95_ms: _Optional[int] = ..., fanout_p95_ms: _Optional[int] = ..., rerank_p95_ms: _Optional[int] = ...) -> None: ...

@@ -61,6 +61,8 @@ message GetEntitlementsResponse {
   int32 billing_cycle_start = 7;
   // Effective app access on the selected account, for display only.
   repeated AccountAppAccess app_access = 8;
+  // Distinct billing providers for current plans, for display only.
+  repeated string billing_sources = 9;
 }
 
 message AccountAppAccess {

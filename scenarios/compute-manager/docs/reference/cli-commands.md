@@ -189,7 +189,10 @@ commands currently declared in the manifest.
 
 | Planned verb | Contract | Effect | Notes |
 |---|---|---|---|
-| `request` | mutation | write | Writes intent, reserves credit, then calls the provider. Carries an idempotency key so a retry is safe |
+| `preview` | operational | read | Review the exact provider selection, lifetime, monthly prices and cap. A ready review includes the digest for confirmation. |
+| `request` | mutation | write | Repeat the reviewed selection and key with `--review-digest` for a direct Hetzner or DigitalOcean purchase. See [provider review](../operations/RUNBOOK.md#review-a-provider-purchase). |
+| `spend-receipt <key>` | operational | read | Look up the original request and persisted quote without submitting another purchase. |
+| `fleet-rentals` | operational | read | Show linked running rentals for the current owner, approved estimates and applicable cleanup deadlines. Missing entries do not confirm release. |
 | `list` | data retrieval | read | Live inventory with elapsed cost and remaining lifetime |
 | `get <id>` | data retrieval | read | One instance and its full state history |
 | `extend <id> --until <time>` | mutation | write | Moves an expiry later. Refused for an instance already destroyed |

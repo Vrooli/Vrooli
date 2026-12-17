@@ -168,7 +168,12 @@ func (s Service) CreateIntent(ctx context.Context, req Request) (Record, error) 
 		return Record{}, fmt.Errorf("idempotency key is required")
 	}
 	if existing, err := s.Store.GetByIDOrKey(ctx, req.IdempotencyKey); err == nil {
-		return existing, nil
+		// Even an open intent may already have reached the provider. Only a
+		// successful new insert grants the caller permission to provision.
+		if existing.RequestedBy != req.RequestedBy || existing.IdempotencyKey != req.IdempotencyKey {
+			return Record{}, fmt.Errorf("idempotency key unavailable")
+		}
+		return existing, fmt.Errorf("existing intent %q in state %q requires reconciliation; provider create was not repeated", req.IdempotencyKey, existing.State)
 	} else if !errors.Is(err, ErrNotFound) {
 		return Record{}, err
 	}

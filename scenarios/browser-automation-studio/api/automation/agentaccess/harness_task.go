@@ -86,7 +86,7 @@ func (h *HTTPHandler) runHarnessTask(w http.ResponseWriter, r *http.Request) {
 		}
 		result, err := h.Broker.AccessibilityTree(r.Context(), sessionID)
 		writeResponse(w, result, err)
-	case "navigate", "click", "fill", "type":
+	case "navigate", "click", "fill", "type", "scroll":
 		if request.TestID != "" || request.WaitUntil != "" || request.SettleMs != 0 {
 			writeErrorStatus(w, http.StatusBadRequest, errors.New("action does not accept screenshot fields"))
 			return
@@ -138,9 +138,7 @@ func harnessTaskInstruction(request HarnessTaskRequest) (contracts.CompiledInstr
 		action = &basactions.ActionDefinition{Type: basactions.ActionType_ACTION_TYPE_INPUT, Params: &basactions.ActionDefinition_Input{Input: &basactions.InputParams{Selector: selector, Value: request.Value, ClearFirst: &clearFirst}}}
 	case "scroll":
 		if selector != "" || ref != "" || request.URL != "" || request.Value != "" || request.Key != "" || len(request.Modifiers) != 0 ||
-			request.X < 0 || request.X > 10_000 || request.Y < 0 || request.Y > 10_000 ||
-			request.DeltaX < -10_000 || request.DeltaX > 10_000 || request.DeltaY < -10_000 || request.DeltaY > 10_000 ||
-			(request.DeltaX == 0 && request.DeltaY == 0) {
+			!validScroll(request.X, request.Y, request.DeltaX, request.DeltaY) {
 			return contracts.CompiledInstruction{}, "", errors.New("scroll requires bounded coordinates and a nonzero bounded delta")
 		}
 		behavior := basactions.ScrollBehavior_SCROLL_BEHAVIOR_AUTO
@@ -171,4 +169,8 @@ func harnessTaskInstruction(request HarnessTaskRequest) (contracts.CompiledInstr
 		return contracts.CompiledInstruction{}, "", errors.New("operation is not an action")
 	}
 	return contracts.CompiledInstruction{NodeID: uuid.NewString(), Action: action}, "", nil
+}
+
+func validScroll(x, y, dx, dy int32) bool {
+	return x >= 0 && x <= 10000 && y >= 0 && y <= 10000 && dx >= -10000 && dx <= 10000 && dy >= -10000 && dy <= 10000 && (dx != 0 || dy != 0)
 }

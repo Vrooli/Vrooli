@@ -486,10 +486,7 @@ func writeTrustAnchors(root string, public []byte, replace bool) error {
 		return fmt.Errorf("update shell installer trust anchor: %w", err)
 	}
 	modulus := base64.StdEncoding.EncodeToString(publicKeyFromPEM(public).N.Bytes())
-	powershellPaths := []string{
-		filepath.Join(root, "install", "install.ps1"),
-		filepath.Join(root, "packages", "cli-core", "install", "Platform.ps1"),
-	}
+	powershellPaths := []string{filepath.Join(root, "install", "install.ps1")}
 	updates := map[string][]byte{path: public, shellPath: []byte(updatedShell)}
 	for _, powershellPath := range powershellPaths {
 		contents, readErr := os.ReadFile(powershellPath)
@@ -540,15 +537,9 @@ func replacePowerShellModulus(contents, modulus string) (string, error) {
 	const prefix = "$releasePublicModulus = '"
 	start := strings.Index(contents, prefix)
 	if start < 0 {
-		const fallback = "$modulus = '"
-		start = strings.Index(contents, fallback)
-		if start < 0 {
-			return "", errors.New("missing RSA public modulus assignment")
-		}
-		start += len(fallback)
-	} else {
-		start += len(prefix)
+		return "", errors.New("missing RSA public modulus assignment")
 	}
+	start += len(prefix)
 	end := strings.Index(contents[start:], "'")
 	if end < 0 {
 		return "", errors.New("unterminated RSA public modulus assignment")

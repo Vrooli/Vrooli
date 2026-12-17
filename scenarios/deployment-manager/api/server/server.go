@@ -434,6 +434,7 @@ func New() (*Server, error) {
 		},
 		Goals: goalClient, Predecessor: readinessPredecessorResolver{releases: releasesRepo, reviews: readinessRepo},
 	}
+	compute := newCloudComputeLifecycle()
 	srv.ReleasesHandler = releases.NewHandler(
 		releasesRepo, lpbsConfigRepo, releasesVerifierAdapter{inner: lpbsClient}, srv.Orchestrator, logFn,
 	).WithAuthorization(func(ctx context.Context) error {
@@ -448,7 +449,7 @@ func New() (*Server, error) {
 			return "", err
 		}
 		return principal.Subject, nil
-	}).WithCloudComputeAdmissionVerifier(newCloudComputeAdmissionVerifier()).WithCloudComputeAcquirer(newCloudComputeAcquirer()).WithCloudComputeEnroller(newCloudComputeAcquirer()).WithCloudComputeReleaser(newCloudComputeReleaseAdapter()).WithCloudLeaseRenewer(newCloudComputeReleaseAdapter()).WithReadAuthorization(func(ctx context.Context) error {
+	}).WithCloudComputeAdmissionVerifier(compute).WithCloudComputeAcquirer(compute).WithCloudComputeEnroller(compute).WithCloudComputeReleaser(compute).WithCloudLeaseRenewer(compute).WithReadAuthorization(func(ctx context.Context) error {
 		return authz.RequireRead(ctx)
 	}).WithAlertPublisher(eventbus.NewDiscoveredClient(context.Background())).WithSigningExpiryLookup(signingExpiryLookup{repo: signingRepo}).WithDurableOperations(true).WithRecoveryExecutor(srv.Orchestrator).WithReadinessLookup(func(ctx context.Context, key string) (*releases.ReadinessApproval, error) {
 		review, err := readinessRepo.Get(ctx, key)

@@ -32,6 +32,8 @@ const (
 	WorldEventKind_WORLD_EVENT_KIND_HEARTBEAT_UPCOMING  WorldEventKind = 5
 	WorldEventKind_WORLD_EVENT_KIND_HEARTBEAT_CANCELLED WorldEventKind = 6
 	WorldEventKind_WORLD_EVENT_KIND_AGENT_MESSAGE       WorldEventKind = 7
+	// A retained owner changed state or a waiter reattached. This is not a new launch.
+	WorldEventKind_WORLD_EVENT_KIND_RUN_CHANGED WorldEventKind = 8
 )
 
 // Enum value maps for WorldEventKind.
@@ -45,6 +47,7 @@ var (
 		5: "WORLD_EVENT_KIND_HEARTBEAT_UPCOMING",
 		6: "WORLD_EVENT_KIND_HEARTBEAT_CANCELLED",
 		7: "WORLD_EVENT_KIND_AGENT_MESSAGE",
+		8: "WORLD_EVENT_KIND_RUN_CHANGED",
 	}
 	WorldEventKind_value = map[string]int32{
 		"WORLD_EVENT_KIND_UNSPECIFIED":         0,
@@ -55,6 +58,7 @@ var (
 		"WORLD_EVENT_KIND_HEARTBEAT_UPCOMING":  5,
 		"WORLD_EVENT_KIND_HEARTBEAT_CANCELLED": 6,
 		"WORLD_EVENT_KIND_AGENT_MESSAGE":       7,
+		"WORLD_EVENT_KIND_RUN_CHANGED":         8,
 	}
 )
 
@@ -645,11 +649,14 @@ func (x *SetLayoutRequest) GetLayout() *WorldLayout {
 }
 
 type ActiveRunSummary struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TeamId        string                 `protobuf:"bytes,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	AgentId       string                 `protobuf:"bytes,2,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
-	RunId         string                 `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	StartedAt     string                 `protobuf:"bytes,4,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	TeamId    string                 `protobuf:"bytes,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	AgentId   string                 `protobuf:"bytes,2,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	RunId     string                 `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	StartedAt string                 `protobuf:"bytes,4,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	// Empty for an executing heartbeat. Nonempty states retain ownership but
+	// do not prove execution (paused, needs_review, owner_unreachable, etc.).
+	State         string `protobuf:"bytes,5,opt,name=state,proto3" json:"state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -708,6 +715,13 @@ func (x *ActiveRunSummary) GetRunId() string {
 func (x *ActiveRunSummary) GetStartedAt() string {
 	if x != nil {
 		return x.StartedAt
+	}
+	return ""
+}
+
+func (x *ActiveRunSummary) GetState() string {
+	if x != nil {
+		return x.State
 	}
 	return ""
 }
@@ -787,8 +801,10 @@ type WorldEvent struct {
 	// RFC 3339 scheduled time for HEARTBEAT_UPCOMING.
 	ScheduledAt string `protobuf:"bytes,8,opt,name=scheduled_at,json=scheduledAt,proto3" json:"scheduled_at,omitempty"`
 	// Populated on SNAPSHOT only.
-	ActiveRuns    []*ActiveRunSummary  `protobuf:"bytes,9,rep,name=active_runs,json=activeRuns,proto3" json:"active_runs,omitempty"`
-	Upcoming      []*UpcomingHeartbeat `protobuf:"bytes,10,rep,name=upcoming,proto3" json:"upcoming,omitempty"`
+	ActiveRuns []*ActiveRunSummary  `protobuf:"bytes,9,rep,name=active_runs,json=activeRuns,proto3" json:"active_runs,omitempty"`
+	Upcoming   []*UpcomingHeartbeat `protobuf:"bytes,10,rep,name=upcoming,proto3" json:"upcoming,omitempty"`
+	// The complete current registry row on RUN_CHANGED and RUN_STARTED.
+	RunUpdate     *ActiveRunSummary `protobuf:"bytes,11,opt,name=run_update,json=runUpdate,proto3" json:"run_update,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -893,6 +909,13 @@ func (x *WorldEvent) GetUpcoming() []*UpcomingHeartbeat {
 	return nil
 }
 
+func (x *WorldEvent) GetRunUpdate() *ActiveRunSummary {
+	if x != nil {
+		return x.RunUpdate
+	}
+	return nil
+}
+
 type StreamWorldFeedRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SinceSeq      uint64                 `protobuf:"varint,1,opt,name=since_seq,json=sinceSeq,proto3" json:"since_seq,omitempty"`
@@ -987,17 +1010,18 @@ const file_prompt_manager_v1_world_world_proto_rawDesc = "" +
 	"\x10GetLayoutRequest\x12\x14\n" +
 	"\x05scene\x18\x01 \x01(\tR\x05scene\"W\n" +
 	"\x10SetLayoutRequest\x12C\n" +
-	"\x06layout\x18\x01 \x01(\v2+.vrooli.prompt_manager.v1.world.WorldLayoutR\x06layout\"|\n" +
+	"\x06layout\x18\x01 \x01(\v2+.vrooli.prompt_manager.v1.world.WorldLayoutR\x06layout\"\x92\x01\n" +
 	"\x10ActiveRunSummary\x12\x17\n" +
 	"\ateam_id\x18\x01 \x01(\tR\x06teamId\x12\x19\n" +
 	"\bagent_id\x18\x02 \x01(\tR\aagentId\x12\x15\n" +
 	"\x06run_id\x18\x03 \x01(\tR\x05runId\x12\x1d\n" +
 	"\n" +
-	"started_at\x18\x04 \x01(\tR\tstartedAt\"j\n" +
+	"started_at\x18\x04 \x01(\tR\tstartedAt\x12\x14\n" +
+	"\x05state\x18\x05 \x01(\tR\x05state\"j\n" +
 	"\x11UpcomingHeartbeat\x12\x17\n" +
 	"\ateam_id\x18\x01 \x01(\tR\x06teamId\x12\x19\n" +
 	"\bagent_id\x18\x02 \x01(\tR\aagentId\x12!\n" +
-	"\fscheduled_at\x18\x03 \x01(\tR\vscheduledAt\"\x9c\x03\n" +
+	"\fscheduled_at\x18\x03 \x01(\tR\vscheduledAt\"\xed\x03\n" +
 	"\n" +
 	"WorldEvent\x12B\n" +
 	"\x04kind\x18\x01 \x01(\x0e2..vrooli.prompt_manager.v1.world.WorldEventKindR\x04kind\x12\x10\n" +
@@ -1011,9 +1035,11 @@ const file_prompt_manager_v1_world_world_proto_rawDesc = "" +
 	"\vactive_runs\x18\t \x03(\v20.vrooli.prompt_manager.v1.world.ActiveRunSummaryR\n" +
 	"activeRuns\x12M\n" +
 	"\bupcoming\x18\n" +
-	" \x03(\v21.vrooli.prompt_manager.v1.world.UpcomingHeartbeatR\bupcoming\"5\n" +
+	" \x03(\v21.vrooli.prompt_manager.v1.world.UpcomingHeartbeatR\bupcoming\x12O\n" +
+	"\n" +
+	"run_update\x18\v \x01(\v20.vrooli.prompt_manager.v1.world.ActiveRunSummaryR\trunUpdate\"5\n" +
 	"\x16StreamWorldFeedRequest\x12\x1b\n" +
-	"\tsince_seq\x18\x01 \x01(\x04R\bsinceSeq*\xae\x02\n" +
+	"\tsince_seq\x18\x01 \x01(\x04R\bsinceSeq*\xd0\x02\n" +
 	"\x0eWorldEventKind\x12 \n" +
 	"\x1cWORLD_EVENT_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19WORLD_EVENT_KIND_SNAPSHOT\x10\x01\x12 \n" +
@@ -1022,7 +1048,8 @@ const file_prompt_manager_v1_world_world_proto_rawDesc = "" +
 	"\x1bWORLD_EVENT_KIND_RUN_FAILED\x10\x04\x12'\n" +
 	"#WORLD_EVENT_KIND_HEARTBEAT_UPCOMING\x10\x05\x12(\n" +
 	"$WORLD_EVENT_KIND_HEARTBEAT_CANCELLED\x10\x06\x12\"\n" +
-	"\x1eWORLD_EVENT_KIND_AGENT_MESSAGE\x10\a2\xcb\x04\n" +
+	"\x1eWORLD_EVENT_KIND_AGENT_MESSAGE\x10\a\x12 \n" +
+	"\x1cWORLD_EVENT_KIND_RUN_CHANGED\x10\b2\xcb\x04\n" +
 	"\fWorldService\x12t\n" +
 	"\x0eGetWorldConfig\x125.vrooli.prompt_manager.v1.world.GetWorldConfigRequest\x1a+.vrooli.prompt_manager.v1.world.WorldConfig\x12t\n" +
 	"\x0eSetWorldConfig\x125.vrooli.prompt_manager.v1.world.SetWorldConfigRequest\x1a+.vrooli.prompt_manager.v1.world.WorldConfig\x12j\n" +
@@ -1070,21 +1097,22 @@ var file_prompt_manager_v1_world_world_proto_depIdxs = []int32{
 	0,  // 6: vrooli.prompt_manager.v1.world.WorldEvent.kind:type_name -> vrooli.prompt_manager.v1.world.WorldEventKind
 	10, // 7: vrooli.prompt_manager.v1.world.WorldEvent.active_runs:type_name -> vrooli.prompt_manager.v1.world.ActiveRunSummary
 	11, // 8: vrooli.prompt_manager.v1.world.WorldEvent.upcoming:type_name -> vrooli.prompt_manager.v1.world.UpcomingHeartbeat
-	2,  // 9: vrooli.prompt_manager.v1.world.WorldService.GetWorldConfig:input_type -> vrooli.prompt_manager.v1.world.GetWorldConfigRequest
-	3,  // 10: vrooli.prompt_manager.v1.world.WorldService.SetWorldConfig:input_type -> vrooli.prompt_manager.v1.world.SetWorldConfigRequest
-	8,  // 11: vrooli.prompt_manager.v1.world.WorldService.GetLayout:input_type -> vrooli.prompt_manager.v1.world.GetLayoutRequest
-	9,  // 12: vrooli.prompt_manager.v1.world.WorldService.SetLayout:input_type -> vrooli.prompt_manager.v1.world.SetLayoutRequest
-	13, // 13: vrooli.prompt_manager.v1.world.WorldService.StreamWorldFeed:input_type -> vrooli.prompt_manager.v1.world.StreamWorldFeedRequest
-	1,  // 14: vrooli.prompt_manager.v1.world.WorldService.GetWorldConfig:output_type -> vrooli.prompt_manager.v1.world.WorldConfig
-	1,  // 15: vrooli.prompt_manager.v1.world.WorldService.SetWorldConfig:output_type -> vrooli.prompt_manager.v1.world.WorldConfig
-	7,  // 16: vrooli.prompt_manager.v1.world.WorldService.GetLayout:output_type -> vrooli.prompt_manager.v1.world.WorldLayout
-	7,  // 17: vrooli.prompt_manager.v1.world.WorldService.SetLayout:output_type -> vrooli.prompt_manager.v1.world.WorldLayout
-	12, // 18: vrooli.prompt_manager.v1.world.WorldService.StreamWorldFeed:output_type -> vrooli.prompt_manager.v1.world.WorldEvent
-	14, // [14:19] is the sub-list for method output_type
-	9,  // [9:14] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	10, // 9: vrooli.prompt_manager.v1.world.WorldEvent.run_update:type_name -> vrooli.prompt_manager.v1.world.ActiveRunSummary
+	2,  // 10: vrooli.prompt_manager.v1.world.WorldService.GetWorldConfig:input_type -> vrooli.prompt_manager.v1.world.GetWorldConfigRequest
+	3,  // 11: vrooli.prompt_manager.v1.world.WorldService.SetWorldConfig:input_type -> vrooli.prompt_manager.v1.world.SetWorldConfigRequest
+	8,  // 12: vrooli.prompt_manager.v1.world.WorldService.GetLayout:input_type -> vrooli.prompt_manager.v1.world.GetLayoutRequest
+	9,  // 13: vrooli.prompt_manager.v1.world.WorldService.SetLayout:input_type -> vrooli.prompt_manager.v1.world.SetLayoutRequest
+	13, // 14: vrooli.prompt_manager.v1.world.WorldService.StreamWorldFeed:input_type -> vrooli.prompt_manager.v1.world.StreamWorldFeedRequest
+	1,  // 15: vrooli.prompt_manager.v1.world.WorldService.GetWorldConfig:output_type -> vrooli.prompt_manager.v1.world.WorldConfig
+	1,  // 16: vrooli.prompt_manager.v1.world.WorldService.SetWorldConfig:output_type -> vrooli.prompt_manager.v1.world.WorldConfig
+	7,  // 17: vrooli.prompt_manager.v1.world.WorldService.GetLayout:output_type -> vrooli.prompt_manager.v1.world.WorldLayout
+	7,  // 18: vrooli.prompt_manager.v1.world.WorldService.SetLayout:output_type -> vrooli.prompt_manager.v1.world.WorldLayout
+	12, // 19: vrooli.prompt_manager.v1.world.WorldService.StreamWorldFeed:output_type -> vrooli.prompt_manager.v1.world.WorldEvent
+	15, // [15:20] is the sub-list for method output_type
+	10, // [10:15] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_prompt_manager_v1_world_world_proto_init() }

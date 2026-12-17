@@ -1,10 +1,11 @@
 import {
-  createBrowserRouter,
-  createMemoryRouter,
-  RouterProvider,
+  BrowserRouter,
+  MemoryRouter,
+  useRoutes,
   type RouteObject,
 } from "react-router-dom";
 
+import { getProxyInfo } from "@vrooli/api-base/client/detect";
 import { AppShell } from "../layout/AppShell";
 import { DashboardPage } from "../pages/DashboardPage";
 import { FindingsPage } from "../pages/FindingsPage";
@@ -37,35 +38,23 @@ export const routes: RouteObject[] = [
   },
 ];
 
-// Opt in before React Router v7 makes these behaviors the defaults. Data
-// routers own both flags; RouterProvider owns transition scheduling only.
-const dataRouterFuture = {
-  v7_relativeSplatPath: true,
-  v7_startTransition: true,
-};
-const routerProviderFuture = { v7_startTransition: true };
+// Queries own loading and cancellation. Both histories share this route tree.
+const future = { v7_relativeSplatPath: true, v7_startTransition: true };
 
-/**
- * Production router (uses real browser history). Built lazily so module load
- * doesn't fail in test environments where `window.location` semantics differ
- * from production.
- */
-export function AppRouter() {
-  // Re-create per mount so HMR / re-mounts pick up updated routes during dev
-  // and so tests that manipulate `window.history` see fresh routing each time.
-  const router = createBrowserRouter(routes, { future: dataRouterFuture });
-  return <RouterProvider router={router} future={routerProviderFuture} />;
+function RouteTree() {
+  return useRoutes(routes);
 }
 
-/**
- * Test helper: render the same routes against an in-memory router with a
- * specific starting URL. Only used by `routes.test.tsx`.
- */
+export function AppRouter() {
+  const proxy = getProxyInfo();
+  const basename = (proxy?.primary.path ?? proxy?.basePath ?? "/").replace(/\/+$/, "") || "/";
+  return <BrowserRouter basename={basename} future={future}><RouteTree /></BrowserRouter>;
+}
+
 export function TestAppRouter({ initialEntries }: { initialEntries: string[] }) {
-  const router = createMemoryRouter(routes, { initialEntries, future: dataRouterFuture });
   return (
     <ThemeProvider>
-      <RouterProvider router={router} future={routerProviderFuture} />
+      <MemoryRouter initialEntries={initialEntries} future={future}><RouteTree /></MemoryRouter>
     </ThemeProvider>
   );
 }

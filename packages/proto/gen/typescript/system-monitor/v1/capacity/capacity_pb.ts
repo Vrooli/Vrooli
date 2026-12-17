@@ -11,7 +11,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file system-monitor/v1/capacity/capacity.proto.
  */
 export const file_system_monitor_v1_capacity_capacity: GenFile = /*@__PURE__*/
-  fileDesc("CilzeXN0ZW0tbW9uaXRvci92MS9jYXBhY2l0eS9jYXBhY2l0eS5wcm90bxIhdnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5IqIFCg1DYXBhY2l0eUNsYWltEhAKCGNsYWltX2lkGAEgASgJEhIKCm93bmVyX2tpbmQYAiABKAkSEAoIb3duZXJfaWQYAyABKAkSEwoLaW5zdGFuY2VfaWQYBCABKAkSFQoNcmVzb3VyY2Vfa2luZBgFIAEoCRIWCglncHVfaW5kZXgYBiABKAVIAIgBARIUCgxhbW91bnRfYnl0ZXMYByABKAMSFwoPcHJlZmVycmVkX2J5dGVzGAggASgDEhMKC2Zsb29yX2J5dGVzGAkgASgDEhAKCHByaW9yaXR5GAogASgFEhUKDXByaW9yaXR5X3RpZXIYCyABKAkSEQoJcHJvdGVjdGVkGAwgASgIEg4KBnN0YXR1cxgNIAEoCRIWCg5hY3Rpdml0eV9zdGF0ZRgOIAEoCRISCgpnZW5lcmF0aW9uGA8gASgDEhYKDmxhc3RfYWN0aXZlX2F0GBAgASgJEhIKCmNyZWF0ZWRfYXQYESABKAkSEgoKdXBkYXRlZF9hdBgSIAEoCRIWCg5vYnNlcnZlZF9ieXRlcxgTIAEoAxIbChNvYnNlcnZlZF9wZWFrX2J5dGVzGBQgASgDEhcKD3lpZWxkX3doZW5faWRsZRgVIAEoCBIaChJpZGxlX3JlY2xhaW1fc3RhdGUYFiABKAkSDAoEcnVuZxgXIAEoCRINCgViYXNpcxgYIAEoCRIbCg5kZWNsYXJlZF9ieXRlcxgZIAEoA0gBiAEBEhgKC3NpemVkX2J5dGVzGBogASgDSAKIAQESEwoLc2l6aW5nX25vdGUYGyABKAkSFQoNYmFzaXNfcGFydGlhbBgcIAEoCEIMCgpfZ3B1X2luZGV4QhEKD19kZWNsYXJlZF9ieXRlc0IOCgxfc2l6ZWRfYnl0ZXMiogEKC0dwdUNhcGFjaXR5Eg0KBWluZGV4GAEgASgFEgwKBG5hbWUYAiABKAkSEwoLdG90YWxfYnl0ZXMYAyABKAMSEgoKdXNlZF9ieXRlcxgEIAEoAxISCgpmcmVlX2J5dGVzGAUgASgDEhUKDWNsYWltZWRfYnl0ZXMYBiABKAMSIgoabWVtb3J5X3V0aWxpemF0aW9uX3BlcmNlbnQYByABKAEimAIKD0NhcGFjaXR5RmluZGluZxINCgVjbGFzcxgBIAEoCRIQCghvd25lcl9pZBgCIAEoCRISCgpvd25lcl9raW5kGAMgASgJEhUKDXJlc291cmNlX2tpbmQYBCABKAkSFgoJZ3B1X2luZGV4GAUgASgFSACIAQESCwoDcGlkGAYgASgFEhQKDHByb2Nlc3NfbmFtZRgHIAEoCRIWCg5vYnNlcnZlZF9ieXRlcxgIIAEoAxIVCg1jbGFpbWVkX2J5dGVzGAkgASgDEhAKCGNsYWltX2lkGAogASgJEhAKCHNldmVyaXR5GAsgASgJEg8KB21lc3NhZ2UYDCABKAkSDAoEcGlkcxgNIAMoBUIMCgpfZ3B1X2luZGV4IikKC1BvbGljeUxldmVyEgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCSJBCgdQb29sTm93EgwKBHVzZWQYASABKAMSDAoEZmlybRgCIAEoAxIMCgRoZWxkGAMgASgDEgwKBGZyZWUYBCABKAMidgoJVXNhZ2VIb3VyEgwKBGhvdXIYASABKAkSDwoHc2FtcGxlcxgCIAEoAxIRCgl1c2VkX3BlYWsYAyABKAMSEQoJdXNlZF9tZWFuGAQgASgDEhEKCWZpcm1fcGVhaxgFIAEoAxIRCgloZWxkX3BlYWsYBiABKAMiLAoHV2Vla0RheRIPCgd3ZWVrZGF5GAEgASgFEhAKCGZpcm1fcGN0GAIgAygFIkcKDEZvcmVjYXN0SG91chIMCgRob3VyGAEgASgJEg0KBWtub3duGAIgASgIEgwKBGZpcm0YAyABKAMSDAoEcm9vbRgEIAEoAyKWAwoJUG9vbFVzYWdlEgwKBHBvb2wYASABKAkSFQoNcmVzb3VyY2Vfa2luZBgCIAEoCRIWCglncHVfaW5kZXgYAyABKAVIAIgBARINCgV0b3RhbBgEIAEoAxI3CgNub3cYBSABKAsyKi52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuUG9vbE5vdxINCgVob3VycxgGIAEoBRI/CglsYXN0X2hvdXIYByABKAsyLC52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuVXNhZ2VIb3VyEjgKBHdlZWsYCCADKAsyKi52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuV2Vla0RheRI+CgVhaGVhZBgJIAMoCzIvLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5Gb3JlY2FzdEhvdXISFQoNcGVha191c2VkX3BjdBgKIAEoBRIVCg1tZWFuX3VzZWRfcGN0GAsgASgFQgwKCl9ncHVfaW5kZXgihQIKDkFkbWlzc2lvblVzYWdlEg0KBW93bmVyGAEgASgJEgwKBHBvb2wYAiABKAkSDAoEdGllchgDIAEoCRIPCgdncmFudGVkGAQgASgDEg4KBnF1ZXVlZBgFIAEoAxIOCgZkZW5pZWQYBiABKAMSUgoJZGVuaWVkX2J5GAcgAygLMj8udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkFkbWlzc2lvblVzYWdlLkRlbmllZEJ5RW50cnkSEgoKYW1vdW50X3N1bRgIIAEoAxovCg1EZW5pZWRCeUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoAzoCOAEiXAoORGVmZXJyZWREZW1hbmQSEQoJcmFtX2J5dGVzGAEgASgDEhEKCWNwdV9taWxsaRgCIAEoAxISCgp2cmFtX2J5dGVzGAMgASgDEhAKCGdwdV91dWlkGAQgASgJIuwCCgtEZWZlcnJlZEpvYhIKCgJpZBgBIAEoCRINCgVvd25lchgCIAEoCRIOCgZzZXJpZXMYAyABKAkSDAoEa2luZBgEIAEoCRIMCgR0aWVyGAUgASgJEg0KBXN0YXRlGAYgASgJEgwKBGhvbGQYByABKAkSDgoGcmVhc29uGAggASgJEgsKA2R1ZRgJIAEoCRIQCghkZWFkbGluZRgKIAEoCRIQCghhdHRlbXB0cxgLIAEoBRIUCgxtYXhfYXR0ZW1wdHMYDCABKAUSQQoGZGVtYW5kGA0gASgLMjEudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkRlZmVycmVkRGVtYW5kEhMKC3NlbGZfYWRtaXRzGA4gASgIEhMKC3J1bl9zZWNvbmRzGA8gASgBEhAKCG1lYXN1cmVkGBAgASgIEg8KB2NvbW1hbmQYESADKAkSEgoKc3RhcnRlZF9hdBgSIAEoCSK/AQoLRmluaXNoZWRKb2ISCgoCaWQYASABKAkSDQoFb3duZXIYAiABKAkSDgoGc2VyaWVzGAMgASgJEg0KBXN0YXRlGAQgASgJEg4KBnJlYXNvbhgFIAEoCRIUCgxjb21wbGV0ZWRfYXQYBiABKAkSEAoIYXR0ZW1wdHMYByABKAUSCwoDcmFuGAggASgIEhkKEWVzdGltYXRlZF9zZWNvbmRzGAkgASgBEhYKDmFjdHVhbF9zZWNvbmRzGAogASgBIhwKGkdldENhcGFjaXR5T3ZlcnZpZXdSZXF1ZXN0IuoBChtHZXRDYXBhY2l0eU92ZXJ2aWV3UmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBI8CgRncHVzGAIgAygLMi4udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdwdUNhcGFjaXR5EkAKBmNsYWltcxgDIAMoCzIwLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5DYXBhY2l0eUNsYWltEhkKEXNlbnNpbmdfYXZhaWxhYmxlGAQgASgIEhAKCHdhcm5pbmdzGAUgAygJEg0KBWVycm9yGAYgASgJIkIKGUxpc3RDYXBhY2l0eUNsYWltc1JlcXVlc3QSEAoIb3duZXJfaWQYASABKAkSEwoLYWN0aXZlX29ubHkYAiABKAgifgoaTGlzdENhcGFjaXR5Q2xhaW1zUmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBJACgZjbGFpbXMYAiADKAsyMC52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuQ2FwYWNpdHlDbGFpbRINCgVlcnJvchgDIAEoCSIaChhSZWNvbmNpbGVDYXBhY2l0eVJlcXVlc3QigQEKGVJlY29uY2lsZUNhcGFjaXR5UmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBJECghmaW5kaW5ncxgCIAMoCzIyLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5DYXBhY2l0eUZpbmRpbmcSDQoFZXJyb3IYAyABKAkiNQoXR2V0Q2FwYWNpdHlVc2FnZVJlcXVlc3QSDAoEcG9vbBgBIAEoCRIMCgRkYXlzGAIgASgFIqECChhHZXRDYXBhY2l0eVVzYWdlUmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBITCgtvYnNlcnZlZF9hdBgCIAEoCRINCgVzaW5jZRgDIAEoCRITCgtxdWlldF9ob3VycxgEIAEoCRI7CgVwb29scxgFIAMoCzIsLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5Qb29sVXNhZ2USRQoKYWRtaXNzaW9ucxgGIAMoCzIxLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5BZG1pc3Npb25Vc2FnZRINCgVlcnJvchgHIAEoCRIMCgR6b25lGAggASgJEhoKEnV0Y19vZmZzZXRfc2Vjb25kcxgJIAEoBSIZChdHZXRDYXBhY2l0eVF1ZXVlUmVxdWVzdCKTAgoYR2V0Q2FwYWNpdHlRdWV1ZVJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSEwoLb2JzZXJ2ZWRfYXQYAiABKAkSPwoHd2FpdGluZxgDIAMoCzIuLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5EZWZlcnJlZEpvYhI/CgdydW5uaW5nGAQgAygLMi4udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkRlZmVycmVkSm9iEkAKCGZpbmlzaGVkGAUgAygLMi4udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkZpbmlzaGVkSm9iEg0KBWVycm9yGAYgASgJIhoKGEdldENhcGFjaXR5UG9saWN5UmVxdWVzdCJ7ChlHZXRDYXBhY2l0eVBvbGljeVJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSPgoGbGV2ZXJzGAIgAygLMi4udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LlBvbGljeUxldmVyEg0KBWVycm9yGAMgASgJIjYKGFNldENhcGFjaXR5UG9saWN5UmVxdWVzdBILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAkiewoZU2V0Q2FwYWNpdHlQb2xpY3lSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEj4KBmxldmVycxgCIAMoCzIuLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5Qb2xpY3lMZXZlchINCgVlcnJvchgDIAEoCSLjAQoRQ2FwYWNpdHlGb290cHJpbnQSEAoIcmVzb3VyY2UYASABKAkSDAoEcnVuZxgCIAEoCRIUCgx0dW5hYmxlc19rZXkYAyABKAkSEQoJZ3B1X2luZGV4GAQgASgFEhIKCnBlYWtfYnl0ZXMYBSABKAMSDwoHc2FtcGxlcxgGIAEoAxIVCg1maXJzdF9zZWVuX2F0GAcgASgJEhQKDGxhc3Rfc2Vlbl9hdBgIIAEoCRIOCgZzb3VyY2UYCSABKAkSEgoKc2VlZF9lcXVhbBgKIAEoCBIPCgdwYXJ0aWFsGAsgASgIIjAKHEdldENhcGFjaXR5Rm9vdHByaW50c1JlcXVlc3QSEAoIcmVzb3VyY2UYASABKAkiiQEKHUdldENhcGFjaXR5Rm9vdHByaW50c1Jlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSSAoKZm9vdHByaW50cxgCIAMoCzI0LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5DYXBhY2l0eUZvb3RwcmludBINCgVlcnJvchgDIAEoCSLEAgoQQ2FwYWNpdHlDb25zdW1lchINCgVzY29wZRgBIAEoCRIMCgRraW5kGAIgASgJEgwKBG5hbWUYAyABKAkSEAoIaW5zdGFuY2UYBCABKAkSDQoFdGFza3MYBSABKAMSFAoMbWVtb3J5X2J5dGVzGAYgASgDEhMKC2NhY2hlX2J5dGVzGAcgASgDEhIKCnN3YXBfYnl0ZXMYCCABKAMSEgoKY3B1X21pbGxpcxgJIAEoAxIOCgZjbGFpbXMYCiABKAUSUQoHY2xhaW1lZBgLIAMoCzJALnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5DYXBhY2l0eUNvbnN1bWVyLkNsYWltZWRFbnRyeRouCgxDbGFpbWVkRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgDOgI4ASI6ChtHZXRDYXBhY2l0eUNvbnN1bWVyc1JlcXVlc3QSDAoEc29ydBgBIAEoCRINCgVsaW1pdBgCIAEoBSK9AwocR2V0Q2FwYWNpdHlDb25zdW1lcnNSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEhMKC29ic2VydmVkX2F0GAIgASgJEhYKDndpbmRvd19zZWNvbmRzGAMgASgBEgwKBHNvcnQYBCABKAkSDQoFdW5pdHMYBSABKAUSEAoIY2xhaW1pbmcYBiABKAUSRQoIbW9zdF9jcHUYByABKAsyMy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuQ2FwYWNpdHlDb25zdW1lchJHCgptb3N0X3Rhc2tzGAggASgLMjMudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkNhcGFjaXR5Q29uc3VtZXISGgoSdG90YWxfbWVtb3J5X2J5dGVzGAkgASgDEhgKEHRvdGFsX2NwdV9taWxsaXMYCiABKAMSEwoLdG90YWxfdGFza3MYCyABKAMSRgoJY29uc3VtZXJzGAwgAygLMjMudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkNhcGFjaXR5Q29uc3VtZXISDQoFZXJyb3IYDSABKAky+AwKD0NhcGFjaXR5U2VydmljZRK3AQoTR2V0Q2FwYWNpdHlPdmVydmlldxI9LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5HZXRDYXBhY2l0eU92ZXJ2aWV3UmVxdWVzdBo+LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5HZXRDYXBhY2l0eU92ZXJ2aWV3UmVzcG9uc2UiIYLT5JMCGxIZL2FwaS92MS9jYXBhY2l0eS9vdmVydmlldxKyAQoSTGlzdENhcGFjaXR5Q2xhaW1zEjwudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5Lkxpc3RDYXBhY2l0eUNsYWltc1JlcXVlc3QaPS52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuTGlzdENhcGFjaXR5Q2xhaW1zUmVzcG9uc2UiH4LT5JMCGRIXL2FwaS92MS9jYXBhY2l0eS9jbGFpbXMSsgEKEVJlY29uY2lsZUNhcGFjaXR5EjsudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LlJlY29uY2lsZUNhcGFjaXR5UmVxdWVzdBo8LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5SZWNvbmNpbGVDYXBhY2l0eVJlc3BvbnNlIiKC0+STAhwSGi9hcGkvdjEvY2FwYWNpdHkvcmVjb25jaWxlEqsBChBHZXRDYXBhY2l0eVVzYWdlEjoudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdldENhcGFjaXR5VXNhZ2VSZXF1ZXN0GjsudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdldENhcGFjaXR5VXNhZ2VSZXNwb25zZSIegtPkkwIYEhYvYXBpL3YxL2NhcGFjaXR5L3VzYWdlEqsBChBHZXRDYXBhY2l0eVF1ZXVlEjoudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdldENhcGFjaXR5UXVldWVSZXF1ZXN0GjsudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdldENhcGFjaXR5UXVldWVSZXNwb25zZSIegtPkkwIYEhYvYXBpL3YxL2NhcGFjaXR5L3F1ZXVlEr8BChVHZXRDYXBhY2l0eUZvb3RwcmludHMSPy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuR2V0Q2FwYWNpdHlGb290cHJpbnRzUmVxdWVzdBpALnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5HZXRDYXBhY2l0eUZvb3RwcmludHNSZXNwb25zZSIjgtPkkwIdEhsvYXBpL3YxL2NhcGFjaXR5L2Zvb3RwcmludHMSuwEKFEdldENhcGFjaXR5Q29uc3VtZXJzEj4udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdldENhcGFjaXR5Q29uc3VtZXJzUmVxdWVzdBo/LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5HZXRDYXBhY2l0eUNvbnN1bWVyc1Jlc3BvbnNlIiKC0+STAhwSGi9hcGkvdjEvY2FwYWNpdHkvY29uc3VtZXJzEq8BChFHZXRDYXBhY2l0eVBvbGljeRI7LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5HZXRDYXBhY2l0eVBvbGljeVJlcXVlc3QaPC52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuR2V0Q2FwYWNpdHlQb2xpY3lSZXNwb25zZSIfgtPkkwIZEhcvYXBpL3YxL2NhcGFjaXR5L3BvbGljeRKyAQoRU2V0Q2FwYWNpdHlQb2xpY3kSOy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuU2V0Q2FwYWNpdHlQb2xpY3lSZXF1ZXN0GjwudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LlNldENhcGFjaXR5UG9saWN5UmVzcG9uc2UiIoLT5JMCHDoBKiIXL2FwaS92MS9jYXBhY2l0eS9wb2xpY3lCVFpSZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9zeXN0ZW0tbW9uaXRvci92MS9jYXBhY2l0eTtjYXBhY2l0eWIGcHJvdG8z", [file_google_api_annotations]);
+  fileDesc("CilzeXN0ZW0tbW9uaXRvci92MS9jYXBhY2l0eS9jYXBhY2l0eS5wcm90bxIhdnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5IqIFCg1DYXBhY2l0eUNsYWltEhAKCGNsYWltX2lkGAEgASgJEhIKCm93bmVyX2tpbmQYAiABKAkSEAoIb3duZXJfaWQYAyABKAkSEwoLaW5zdGFuY2VfaWQYBCABKAkSFQoNcmVzb3VyY2Vfa2luZBgFIAEoCRIWCglncHVfaW5kZXgYBiABKAVIAIgBARIUCgxhbW91bnRfYnl0ZXMYByABKAMSFwoPcHJlZmVycmVkX2J5dGVzGAggASgDEhMKC2Zsb29yX2J5dGVzGAkgASgDEhAKCHByaW9yaXR5GAogASgFEhUKDXByaW9yaXR5X3RpZXIYCyABKAkSEQoJcHJvdGVjdGVkGAwgASgIEg4KBnN0YXR1cxgNIAEoCRIWCg5hY3Rpdml0eV9zdGF0ZRgOIAEoCRISCgpnZW5lcmF0aW9uGA8gASgDEhYKDmxhc3RfYWN0aXZlX2F0GBAgASgJEhIKCmNyZWF0ZWRfYXQYESABKAkSEgoKdXBkYXRlZF9hdBgSIAEoCRIWCg5vYnNlcnZlZF9ieXRlcxgTIAEoAxIbChNvYnNlcnZlZF9wZWFrX2J5dGVzGBQgASgDEhcKD3lpZWxkX3doZW5faWRsZRgVIAEoCBIaChJpZGxlX3JlY2xhaW1fc3RhdGUYFiABKAkSDAoEcnVuZxgXIAEoCRINCgViYXNpcxgYIAEoCRIbCg5kZWNsYXJlZF9ieXRlcxgZIAEoA0gBiAEBEhgKC3NpemVkX2J5dGVzGBogASgDSAKIAQESEwoLc2l6aW5nX25vdGUYGyABKAkSFQoNYmFzaXNfcGFydGlhbBgcIAEoCEIMCgpfZ3B1X2luZGV4QhEKD19kZWNsYXJlZF9ieXRlc0IOCgxfc2l6ZWRfYnl0ZXMimgIKC0dwdUNhcGFjaXR5Eg0KBWluZGV4GAEgASgFEgwKBG5hbWUYAiABKAkSGAoLdG90YWxfYnl0ZXMYAyABKANIAIgBARIXCgp1c2VkX2J5dGVzGAQgASgDSAGIAQESFwoKZnJlZV9ieXRlcxgFIAEoA0gCiAEBEhoKDWNsYWltZWRfYnl0ZXMYBiABKANIA4gBARInChptZW1vcnlfdXRpbGl6YXRpb25fcGVyY2VudBgHIAEoAUgEiAEBQg4KDF90b3RhbF9ieXRlc0INCgtfdXNlZF9ieXRlc0INCgtfZnJlZV9ieXRlc0IQCg5fY2xhaW1lZF9ieXRlc0IdChtfbWVtb3J5X3V0aWxpemF0aW9uX3BlcmNlbnQimAIKD0NhcGFjaXR5RmluZGluZxINCgVjbGFzcxgBIAEoCRIQCghvd25lcl9pZBgCIAEoCRISCgpvd25lcl9raW5kGAMgASgJEhUKDXJlc291cmNlX2tpbmQYBCABKAkSFgoJZ3B1X2luZGV4GAUgASgFSACIAQESCwoDcGlkGAYgASgFEhQKDHByb2Nlc3NfbmFtZRgHIAEoCRIWCg5vYnNlcnZlZF9ieXRlcxgIIAEoAxIVCg1jbGFpbWVkX2J5dGVzGAkgASgDEhAKCGNsYWltX2lkGAogASgJEhAKCHNldmVyaXR5GAsgASgJEg8KB21lc3NhZ2UYDCABKAkSDAoEcGlkcxgNIAMoBUIMCgpfZ3B1X2luZGV4IikKC1BvbGljeUxldmVyEgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCSJlCgdQb29sTm93EgwKBHVzZWQYASABKAMSDAoEZmlybRgCIAEoAxIMCgRoZWxkGAMgASgDEgwKBGZyZWUYBCABKAMSFQoIbWVhc3VyZWQYBSABKANIAIgBAUILCglfbWVhc3VyZWQihQEKCVVzYWdlSG91chIMCgRob3VyGAEgASgJEg8KB3NhbXBsZXMYAiABKAMSEQoJdXNlZF9wZWFrGAMgASgDEhEKCXVzZWRfbWVhbhgEIAEoAxIRCglmaXJtX3BlYWsYBSABKAMSEQoJaGVsZF9wZWFrGAYgASgDEg0KBXRvdGFsGAcgASgDIiwKB1dlZWtEYXkSDwoHd2Vla2RheRgBIAEoBRIQCghmaXJtX3BjdBgCIAMoBSJHCgxGb3JlY2FzdEhvdXISDAoEaG91chgBIAEoCRINCgVrbm93bhgCIAEoCBIMCgRmaXJtGAMgASgDEgwKBHJvb20YBCABKAMi2gMKCVBvb2xVc2FnZRIMCgRwb29sGAEgASgJEhUKDXJlc291cmNlX2tpbmQYAiABKAkSFgoJZ3B1X2luZGV4GAMgASgFSACIAQESDQoFdG90YWwYBCABKAMSNwoDbm93GAUgASgLMioudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LlBvb2xOb3cSDQoFaG91cnMYBiABKAUSPwoJbGFzdF9ob3VyGAcgASgLMiwudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LlVzYWdlSG91chI4CgR3ZWVrGAggAygLMioudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LldlZWtEYXkSPgoFYWhlYWQYCSADKAsyLy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuRm9yZWNhc3RIb3VyEhUKDXBlYWtfdXNlZF9wY3QYCiABKAUSFQoNbWVhbl91c2VkX3BjdBgLIAEoBRJCCgxyZWNlbnRfaG91cnMYDCADKAsyLC52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuVXNhZ2VIb3VyQgwKCl9ncHVfaW5kZXgihQIKDkFkbWlzc2lvblVzYWdlEg0KBW93bmVyGAEgASgJEgwKBHBvb2wYAiABKAkSDAoEdGllchgDIAEoCRIPCgdncmFudGVkGAQgASgDEg4KBnF1ZXVlZBgFIAEoAxIOCgZkZW5pZWQYBiABKAMSUgoJZGVuaWVkX2J5GAcgAygLMj8udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkFkbWlzc2lvblVzYWdlLkRlbmllZEJ5RW50cnkSEgoKYW1vdW50X3N1bRgIIAEoAxovCg1EZW5pZWRCeUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoAzoCOAEiXAoORGVmZXJyZWREZW1hbmQSEQoJcmFtX2J5dGVzGAEgASgDEhEKCWNwdV9taWxsaRgCIAEoAxISCgp2cmFtX2J5dGVzGAMgASgDEhAKCGdwdV91dWlkGAQgASgJIuwCCgtEZWZlcnJlZEpvYhIKCgJpZBgBIAEoCRINCgVvd25lchgCIAEoCRIOCgZzZXJpZXMYAyABKAkSDAoEa2luZBgEIAEoCRIMCgR0aWVyGAUgASgJEg0KBXN0YXRlGAYgASgJEgwKBGhvbGQYByABKAkSDgoGcmVhc29uGAggASgJEgsKA2R1ZRgJIAEoCRIQCghkZWFkbGluZRgKIAEoCRIQCghhdHRlbXB0cxgLIAEoBRIUCgxtYXhfYXR0ZW1wdHMYDCABKAUSQQoGZGVtYW5kGA0gASgLMjEudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkRlZmVycmVkRGVtYW5kEhMKC3NlbGZfYWRtaXRzGA4gASgIEhMKC3J1bl9zZWNvbmRzGA8gASgBEhAKCG1lYXN1cmVkGBAgASgIEg8KB2NvbW1hbmQYESADKAkSEgoKc3RhcnRlZF9hdBgSIAEoCSK/AQoLRmluaXNoZWRKb2ISCgoCaWQYASABKAkSDQoFb3duZXIYAiABKAkSDgoGc2VyaWVzGAMgASgJEg0KBXN0YXRlGAQgASgJEg4KBnJlYXNvbhgFIAEoCRIUCgxjb21wbGV0ZWRfYXQYBiABKAkSEAoIYXR0ZW1wdHMYByABKAUSCwoDcmFuGAggASgIEhkKEWVzdGltYXRlZF9zZWNvbmRzGAkgASgBEhYKDmFjdHVhbF9zZWNvbmRzGAogASgBIhwKGkdldENhcGFjaXR5T3ZlcnZpZXdSZXF1ZXN0IuoBChtHZXRDYXBhY2l0eU92ZXJ2aWV3UmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBI8CgRncHVzGAIgAygLMi4udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdwdUNhcGFjaXR5EkAKBmNsYWltcxgDIAMoCzIwLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5DYXBhY2l0eUNsYWltEhkKEXNlbnNpbmdfYXZhaWxhYmxlGAQgASgIEhAKCHdhcm5pbmdzGAUgAygJEg0KBWVycm9yGAYgASgJIkIKGUxpc3RDYXBhY2l0eUNsYWltc1JlcXVlc3QSEAoIb3duZXJfaWQYASABKAkSEwoLYWN0aXZlX29ubHkYAiABKAgifgoaTGlzdENhcGFjaXR5Q2xhaW1zUmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBJACgZjbGFpbXMYAiADKAsyMC52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuQ2FwYWNpdHlDbGFpbRINCgVlcnJvchgDIAEoCSIaChhSZWNvbmNpbGVDYXBhY2l0eVJlcXVlc3QigQEKGVJlY29uY2lsZUNhcGFjaXR5UmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBJECghmaW5kaW5ncxgCIAMoCzIyLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5DYXBhY2l0eUZpbmRpbmcSDQoFZXJyb3IYAyABKAkilAEKEkNoZWNrSm9iRml0UmVxdWVzdBISCgpjcHVfbWlsbGlzGAEgASgFEhIKCm1lbW9yeV9taWIYAiABKAUSFgoOZ3B1X21lbW9yeV9taWIYAyABKAUSFgoJZ3B1X2luZGV4GAQgASgFSACIAQESGAoQZHVyYXRpb25fbWludXRlcxgFIAEoBUIMCgpfZ3B1X2luZGV4IoMBChhDaGVja1JlbW90ZUpvYkZpdFJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRJFCgZkZW1hbmQYAiABKAsyNS52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuQ2hlY2tKb2JGaXRSZXF1ZXN0Eg8KB2JpbmRpbmcYAyABKAkiZwoJSm9iV2luZG93Eg0KBXN0YXJ0GAEgASgJEgsKA2VuZBgCIAEoCRIPCgdvdXRsb29rGAMgASgJEhYKDmxpbWl0aW5nX3Bvb2xzGAQgAygJEhUKDW1pc3NpbmdfcG9vbHMYBSADKAkibAoPSm9iUG9vbERlY2lzaW9uEhUKDXJlc291cmNlX2tpbmQYASABKAkSDwoHdmVyZGljdBgCIAEoCRIPCgdyZWZ1c2FsGAMgASgJEg4KBnJlYXNvbhgEIAEoCRIQCgh3YXJuaW5ncxgFIAMoCSKwAgoTQ2hlY2tKb2JGaXRSZXNwb25zZRITCgtvYnNlcnZlZF9hdBgBIAEoCRIMCgRmaXRzGAIgASgIEkUKCWRlY2lzaW9ucxgDIAMoCzIyLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5Kb2JQb29sRGVjaXNpb24SRQoGZGVtYW5kGAQgASgLMjUudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkNoZWNrSm9iRml0UmVxdWVzdBI9Cgd3aW5kb3dzGAUgAygLMiwudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkpvYldpbmRvdxIYChBmb3JlY2FzdF93YXJuaW5nGAYgASgJEg8KB25vZGVfaWQYByABKAkiTQoXR2V0Q2FwYWNpdHlVc2FnZVJlcXVlc3QSDAoEcG9vbBgBIAEoCRIMCgRkYXlzGAIgASgFEhYKDmluY2x1ZGVfcmVjZW50GAMgASgIIqECChhHZXRDYXBhY2l0eVVzYWdlUmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBITCgtvYnNlcnZlZF9hdBgCIAEoCRINCgVzaW5jZRgDIAEoCRITCgtxdWlldF9ob3VycxgEIAEoCRI7CgVwb29scxgFIAMoCzIsLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5Qb29sVXNhZ2USRQoKYWRtaXNzaW9ucxgGIAMoCzIxLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5BZG1pc3Npb25Vc2FnZRINCgVlcnJvchgHIAEoCRIMCgR6b25lGAggASgJEhoKEnV0Y19vZmZzZXRfc2Vjb25kcxgJIAEoBSIZChdHZXRDYXBhY2l0eVF1ZXVlUmVxdWVzdCKTAgoYR2V0Q2FwYWNpdHlRdWV1ZVJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSEwoLb2JzZXJ2ZWRfYXQYAiABKAkSPwoHd2FpdGluZxgDIAMoCzIuLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5EZWZlcnJlZEpvYhI/CgdydW5uaW5nGAQgAygLMi4udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkRlZmVycmVkSm9iEkAKCGZpbmlzaGVkGAUgAygLMi4udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkZpbmlzaGVkSm9iEg0KBWVycm9yGAYgASgJIhoKGEdldENhcGFjaXR5UG9saWN5UmVxdWVzdCJ7ChlHZXRDYXBhY2l0eVBvbGljeVJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSPgoGbGV2ZXJzGAIgAygLMi4udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LlBvbGljeUxldmVyEg0KBWVycm9yGAMgASgJIjYKGFNldENhcGFjaXR5UG9saWN5UmVxdWVzdBILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAkiewoZU2V0Q2FwYWNpdHlQb2xpY3lSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEj4KBmxldmVycxgCIAMoCzIuLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5Qb2xpY3lMZXZlchINCgVlcnJvchgDIAEoCSLjAQoRQ2FwYWNpdHlGb290cHJpbnQSEAoIcmVzb3VyY2UYASABKAkSDAoEcnVuZxgCIAEoCRIUCgx0dW5hYmxlc19rZXkYAyABKAkSEQoJZ3B1X2luZGV4GAQgASgFEhIKCnBlYWtfYnl0ZXMYBSABKAMSDwoHc2FtcGxlcxgGIAEoAxIVCg1maXJzdF9zZWVuX2F0GAcgASgJEhQKDGxhc3Rfc2Vlbl9hdBgIIAEoCRIOCgZzb3VyY2UYCSABKAkSEgoKc2VlZF9lcXVhbBgKIAEoCBIPCgdwYXJ0aWFsGAsgASgIIjAKHEdldENhcGFjaXR5Rm9vdHByaW50c1JlcXVlc3QSEAoIcmVzb3VyY2UYASABKAkiiQEKHUdldENhcGFjaXR5Rm9vdHByaW50c1Jlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSSAoKZm9vdHByaW50cxgCIAMoCzI0LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5DYXBhY2l0eUZvb3RwcmludBINCgVlcnJvchgDIAEoCSLEAgoQQ2FwYWNpdHlDb25zdW1lchINCgVzY29wZRgBIAEoCRIMCgRraW5kGAIgASgJEgwKBG5hbWUYAyABKAkSEAoIaW5zdGFuY2UYBCABKAkSDQoFdGFza3MYBSABKAMSFAoMbWVtb3J5X2J5dGVzGAYgASgDEhMKC2NhY2hlX2J5dGVzGAcgASgDEhIKCnN3YXBfYnl0ZXMYCCABKAMSEgoKY3B1X21pbGxpcxgJIAEoAxIOCgZjbGFpbXMYCiABKAUSUQoHY2xhaW1lZBgLIAMoCzJALnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5DYXBhY2l0eUNvbnN1bWVyLkNsYWltZWRFbnRyeRouCgxDbGFpbWVkRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgDOgI4ASJUChtHZXRDYXBhY2l0eUNvbnN1bWVyc1JlcXVlc3QSDAoEc29ydBgBIAEoCRINCgVsaW1pdBgCIAEoBRIYChBpbmNsdWRlX3JhbmtpbmdzGAMgASgIIosEChxHZXRDYXBhY2l0eUNvbnN1bWVyc1Jlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSEwoLb2JzZXJ2ZWRfYXQYAiABKAkSFgoOd2luZG93X3NlY29uZHMYAyABKAESDAoEc29ydBgEIAEoCRINCgV1bml0cxgFIAEoBRIQCghjbGFpbWluZxgGIAEoBRJFCghtb3N0X2NwdRgHIAEoCzIzLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5DYXBhY2l0eUNvbnN1bWVyEkcKCm1vc3RfdGFza3MYCCABKAsyMy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuQ2FwYWNpdHlDb25zdW1lchIaChJ0b3RhbF9tZW1vcnlfYnl0ZXMYCSABKAMSGAoQdG90YWxfY3B1X21pbGxpcxgKIAEoAxITCgt0b3RhbF90YXNrcxgLIAEoAxJGCgljb25zdW1lcnMYDCADKAsyMy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuQ2FwYWNpdHlDb25zdW1lchINCgVlcnJvchgNIAEoCRJMCghyYW5raW5ncxgOIAMoCzI6LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5DYXBhY2l0eUNvbnN1bWVyUmFua2luZyJvChdDYXBhY2l0eUNvbnN1bWVyUmFua2luZxIMCgRzb3J0GAEgASgJEkYKCWNvbnN1bWVycxgCIAMoCzIzLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5DYXBhY2l0eUNvbnN1bWVyMt8PCg9DYXBhY2l0eVNlcnZpY2UStwEKE0dldENhcGFjaXR5T3ZlcnZpZXcSPS52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuR2V0Q2FwYWNpdHlPdmVydmlld1JlcXVlc3QaPi52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuR2V0Q2FwYWNpdHlPdmVydmlld1Jlc3BvbnNlIiGC0+STAhsSGS9hcGkvdjEvY2FwYWNpdHkvb3ZlcnZpZXcSsgEKEkxpc3RDYXBhY2l0eUNsYWltcxI8LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5MaXN0Q2FwYWNpdHlDbGFpbXNSZXF1ZXN0Gj0udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5Lkxpc3RDYXBhY2l0eUNsYWltc1Jlc3BvbnNlIh+C0+STAhkSFy9hcGkvdjEvY2FwYWNpdHkvY2xhaW1zErIBChFSZWNvbmNpbGVDYXBhY2l0eRI7LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5SZWNvbmNpbGVDYXBhY2l0eVJlcXVlc3QaPC52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuUmVjb25jaWxlQ2FwYWNpdHlSZXNwb25zZSIigtPkkwIcEhovYXBpL3YxL2NhcGFjaXR5L3JlY29uY2lsZRK6AQoRQ2hlY2tSZW1vdGVKb2JGaXQSOy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuQ2hlY2tSZW1vdGVKb2JGaXRSZXF1ZXN0GjYudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkNoZWNrSm9iRml0UmVzcG9uc2UiMILT5JMCKjoBKiIlL2FwaS92MS9jYXBhY2l0eS9jaGVjay1yZW1vdGUtam9iLWZpdBKnAQoLQ2hlY2tKb2JGaXQSNS52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuQ2hlY2tKb2JGaXRSZXF1ZXN0GjYudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkNoZWNrSm9iRml0UmVzcG9uc2UiKYLT5JMCIzoBKiIeL2FwaS92MS9jYXBhY2l0eS9jaGVjay1qb2ItZml0EqsBChBHZXRDYXBhY2l0eVVzYWdlEjoudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdldENhcGFjaXR5VXNhZ2VSZXF1ZXN0GjsudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdldENhcGFjaXR5VXNhZ2VSZXNwb25zZSIegtPkkwIYEhYvYXBpL3YxL2NhcGFjaXR5L3VzYWdlEqsBChBHZXRDYXBhY2l0eVF1ZXVlEjoudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdldENhcGFjaXR5UXVldWVSZXF1ZXN0GjsudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdldENhcGFjaXR5UXVldWVSZXNwb25zZSIegtPkkwIYEhYvYXBpL3YxL2NhcGFjaXR5L3F1ZXVlEr8BChVHZXRDYXBhY2l0eUZvb3RwcmludHMSPy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuR2V0Q2FwYWNpdHlGb290cHJpbnRzUmVxdWVzdBpALnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5HZXRDYXBhY2l0eUZvb3RwcmludHNSZXNwb25zZSIjgtPkkwIdEhsvYXBpL3YxL2NhcGFjaXR5L2Zvb3RwcmludHMSuwEKFEdldENhcGFjaXR5Q29uc3VtZXJzEj4udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdldENhcGFjaXR5Q29uc3VtZXJzUmVxdWVzdBo/LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5HZXRDYXBhY2l0eUNvbnN1bWVyc1Jlc3BvbnNlIiKC0+STAhwSGi9hcGkvdjEvY2FwYWNpdHkvY29uc3VtZXJzEq8BChFHZXRDYXBhY2l0eVBvbGljeRI7LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5HZXRDYXBhY2l0eVBvbGljeVJlcXVlc3QaPC52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuR2V0Q2FwYWNpdHlQb2xpY3lSZXNwb25zZSIfgtPkkwIZEhcvYXBpL3YxL2NhcGFjaXR5L3BvbGljeRKyAQoRU2V0Q2FwYWNpdHlQb2xpY3kSOy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuU2V0Q2FwYWNpdHlQb2xpY3lSZXF1ZXN0GjwudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LlNldENhcGFjaXR5UG9saWN5UmVzcG9uc2UiIoLT5JMCHDoBKiIXL2FwaS92MS9jYXBhY2l0eS9wb2xpY3lCVFpSZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9zeXN0ZW0tbW9uaXRvci92MS9jYXBhY2l0eTtjYXBhY2l0eWIGcHJvdG8z", [file_google_api_annotations]);
 
 /**
  * CapacityClaim is one row of the claim ledger (mirrors the engine's ClaimView).
@@ -259,37 +259,37 @@ export type GpuCapacity = Message<"vrooli.system_monitor.v1.capacity.GpuCapacity
   /**
    * Total VRAM in bytes.
    *
-   * @generated from field: int64 total_bytes = 3;
+   * @generated from field: optional int64 total_bytes = 3;
    */
-  totalBytes: bigint;
+  totalBytes?: bigint | undefined;
 
   /**
    * Observed VRAM in use in bytes (live, from the inventory).
    *
-   * @generated from field: int64 used_bytes = 4;
+   * @generated from field: optional int64 used_bytes = 4;
    */
-  usedBytes: bigint;
+  usedBytes?: bigint | undefined;
 
   /**
-   * Free VRAM in bytes (total - used).
+   * Broker headroom after accounting for unobserved reservations.
    *
-   * @generated from field: int64 free_bytes = 5;
+   * @generated from field: optional int64 free_bytes = 5;
    */
-  freeBytes: bigint;
+  freeBytes?: bigint | undefined;
 
   /**
    * Sum of active claim amounts attributed to this GPU in bytes.
    *
-   * @generated from field: int64 claimed_bytes = 6;
+   * @generated from field: optional int64 claimed_bytes = 6;
    */
-  claimedBytes: bigint;
+  claimedBytes?: bigint | undefined;
 
   /**
    * GPU memory utilization percent (observed).
    *
-   * @generated from field: double memory_utilization_percent = 7;
+   * @generated from field: optional double memory_utilization_percent = 7;
    */
-  memoryUtilizationPercent: number;
+  memoryUtilizationPercent?: number | undefined;
 };
 
 /**
@@ -468,6 +468,13 @@ export type PoolNow = Message<"vrooli.system_monitor.v1.capacity.PoolNow"> & {
    * @generated from field: int64 free = 4;
    */
   free: bigint;
+
+  /**
+   * Direct observation before grants. Absent when admission uses a fallback.
+   *
+   * @generated from field: optional int64 measured = 5;
+   */
+  measured?: bigint | undefined;
 };
 
 /**
@@ -524,6 +531,13 @@ export type UsageHour = Message<"vrooli.system_monitor.v1.capacity.UsageHour"> &
    * @generated from field: int64 held_peak = 6;
    */
   heldPeak: bigint;
+
+  /**
+   * Recorded capacity for this bucket, in the same unit as used_peak.
+   *
+   * @generated from field: int64 total = 7;
+   */
+  total: bigint;
 };
 
 /**
@@ -687,6 +701,14 @@ export type PoolUsage = Message<"vrooli.system_monitor.v1.capacity.PoolUsage"> &
    * @generated from field: int32 mean_used_pct = 11;
    */
   meanUsedPct: number;
+
+  /**
+   * Sampled UTC hours in the 24 slots ending at observation time, oldest first.
+   * Missing slots have no reading and must not be interpreted as zero use.
+   *
+   * @generated from field: repeated vrooli.system_monitor.v1.capacity.UsageHour recent_hours = 12;
+   */
+  recentHours: UsageHour[];
 };
 
 /**
@@ -1214,6 +1236,214 @@ export const ReconcileCapacityResponseSchema: GenMessage<ReconcileCapacityRespon
   messageDesc(file_system_monitor_v1_capacity_capacity, 18);
 
 /**
+ * CheckJobFitRequest describes a new batch job. GPU memory and device index
+ * must be supplied together. All demands are incremental, never replacement.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.CheckJobFitRequest
+ */
+export type CheckJobFitRequest = Message<"vrooli.system_monitor.v1.capacity.CheckJobFitRequest"> & {
+  /**
+   * @generated from field: int32 cpu_millis = 1;
+   */
+  cpuMillis: number;
+
+  /**
+   * @generated from field: int32 memory_mib = 2;
+   */
+  memoryMib: number;
+
+  /**
+   * @generated from field: int32 gpu_memory_mib = 3;
+   */
+  gpuMemoryMib: number;
+
+  /**
+   * @generated from field: optional int32 gpu_index = 4;
+   */
+  gpuIndex?: number | undefined;
+
+  /**
+   * Zero requests only a current check. Otherwise 1..1440 minutes.
+   *
+   * @generated from field: int32 duration_minutes = 5;
+   */
+  durationMinutes: number;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.CheckJobFitRequest.
+ * Use `create(CheckJobFitRequestSchema)` to create a new message.
+ */
+export const CheckJobFitRequestSchema: GenMessage<CheckJobFitRequest> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 19);
+
+/**
+ * CheckRemoteJobFitRequest selects one registered Bridge target explicitly.
+ * Only the nested demand travels to the target's local CheckJobFit method.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.CheckRemoteJobFitRequest
+ */
+export type CheckRemoteJobFitRequest = Message<"vrooli.system_monitor.v1.capacity.CheckRemoteJobFitRequest"> & {
+  /**
+   * @generated from field: string node_id = 1;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: vrooli.system_monitor.v1.capacity.CheckJobFitRequest demand = 2;
+   */
+  demand?: CheckJobFitRequest | undefined;
+
+  /**
+   * Registry enrollment and owner revision from machine discovery.
+   *
+   * @generated from field: string binding = 3;
+   */
+  binding: string;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.CheckRemoteJobFitRequest.
+ * Use `create(CheckRemoteJobFitRequestSchema)` to create a new message.
+ */
+export const CheckRemoteJobFitRequestSchema: GenMessage<CheckRemoteJobFitRequest> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 20);
+
+/**
+ * JobWindow is an hourly candidate over the next 24 complete hours.
+ * Its estimate never authorizes admission.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.JobWindow
+ */
+export type JobWindow = Message<"vrooli.system_monitor.v1.capacity.JobWindow"> & {
+  /**
+   * @generated from field: string start = 1;
+   */
+  start: string;
+
+  /**
+   * @generated from field: string end = 2;
+   */
+  end: string;
+
+  /**
+   * One of room, tight or unknown. Gaps never count as available.
+   *
+   * @generated from field: string outlook = 3;
+   */
+  outlook: string;
+
+  /**
+   * @generated from field: repeated string limiting_pools = 4;
+   */
+  limitingPools: string[];
+
+  /**
+   * @generated from field: repeated string missing_pools = 5;
+   */
+  missingPools: string[];
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.JobWindow.
+ * Use `create(JobWindowSchema)` to create a new message.
+ */
+export const JobWindowSchema: GenMessage<JobWindow> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 21);
+
+/**
+ * JobPoolDecision is the broker decision for one exact demand.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.JobPoolDecision
+ */
+export type JobPoolDecision = Message<"vrooli.system_monitor.v1.capacity.JobPoolDecision"> & {
+  /**
+   * @generated from field: string resource_kind = 1;
+   */
+  resourceKind: string;
+
+  /**
+   * @generated from field: string verdict = 2;
+   */
+  verdict: string;
+
+  /**
+   * @generated from field: string refusal = 3;
+   */
+  refusal: string;
+
+  /**
+   * @generated from field: string reason = 4;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: repeated string warnings = 5;
+   */
+  warnings: string[];
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.JobPoolDecision.
+ * Use `create(JobPoolDecisionSchema)` to create a new message.
+ */
+export const JobPoolDecisionSchema: GenMessage<JobPoolDecision> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 22);
+
+/**
+ * CheckJobFitResponse is a point-in-time assessment. It grants no lease.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.CheckJobFitResponse
+ */
+export type CheckJobFitResponse = Message<"vrooli.system_monitor.v1.capacity.CheckJobFitResponse"> & {
+  /**
+   * @generated from field: string observed_at = 1;
+   */
+  observedAt: string;
+
+  /**
+   * @generated from field: bool fits = 2;
+   */
+  fits: boolean;
+
+  /**
+   * @generated from field: repeated vrooli.system_monitor.v1.capacity.JobPoolDecision decisions = 3;
+   */
+  decisions: JobPoolDecision[];
+
+  /**
+   * @generated from field: vrooli.system_monitor.v1.capacity.CheckJobFitRequest demand = 4;
+   */
+  demand?: CheckJobFitRequest | undefined;
+
+  /**
+   * Ordered by start time. Fits above describes current admission only.
+   *
+   * @generated from field: repeated vrooli.system_monitor.v1.capacity.JobWindow windows = 5;
+   */
+  windows: JobWindow[];
+
+  /**
+   * @generated from field: string forecast_warning = 6;
+   */
+  forecastWarning: string;
+
+  /**
+   * Set by the comparing host after revalidating the target.
+   *
+   * @generated from field: string node_id = 7;
+   */
+  nodeId: string;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.CheckJobFitResponse.
+ * Use `create(CheckJobFitResponseSchema)` to create a new message.
+ */
+export const CheckJobFitResponseSchema: GenMessage<CheckJobFitResponse> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 23);
+
+/**
  * GetCapacityUsageRequest selects the usage record to read.
  *
  * @generated from message vrooli.system_monitor.v1.capacity.GetCapacityUsageRequest
@@ -1233,6 +1463,13 @@ export type GetCapacityUsageRequest = Message<"vrooli.system_monitor.v1.capacity
    * @generated from field: int32 days = 2;
    */
   days: number;
+
+  /**
+   * Include recent_hours for the hourly history view.
+   *
+   * @generated from field: bool include_recent = 3;
+   */
+  includeRecent: boolean;
 };
 
 /**
@@ -1240,7 +1477,7 @@ export type GetCapacityUsageRequest = Message<"vrooli.system_monitor.v1.capacity
  * Use `create(GetCapacityUsageRequestSchema)` to create a new message.
  */
 export const GetCapacityUsageRequestSchema: GenMessage<GetCapacityUsageRequest> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 19);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 24);
 
 /**
  * GetCapacityUsageResponse is the host's account of how full it has been,
@@ -1321,7 +1558,7 @@ export type GetCapacityUsageResponse = Message<"vrooli.system_monitor.v1.capacit
  * Use `create(GetCapacityUsageResponseSchema)` to create a new message.
  */
 export const GetCapacityUsageResponseSchema: GenMessage<GetCapacityUsageResponse> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 20);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 25);
 
 /**
  * GetCapacityQueueRequest is empty - no parameters needed.
@@ -1336,7 +1573,7 @@ export type GetCapacityQueueRequest = Message<"vrooli.system_monitor.v1.capacity
  * Use `create(GetCapacityQueueRequestSchema)` to create a new message.
  */
 export const GetCapacityQueueRequestSchema: GenMessage<GetCapacityQueueRequest> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 21);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 26);
 
 /**
  * GetCapacityQueueResponse is the host queue for deferred work.
@@ -1392,7 +1629,7 @@ export type GetCapacityQueueResponse = Message<"vrooli.system_monitor.v1.capacit
  * Use `create(GetCapacityQueueResponseSchema)` to create a new message.
  */
 export const GetCapacityQueueResponseSchema: GenMessage<GetCapacityQueueResponse> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 22);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 27);
 
 /**
  * GetCapacityPolicyRequest is empty - no parameters needed.
@@ -1407,7 +1644,7 @@ export type GetCapacityPolicyRequest = Message<"vrooli.system_monitor.v1.capacit
  * Use `create(GetCapacityPolicyRequestSchema)` to create a new message.
  */
 export const GetCapacityPolicyRequestSchema: GenMessage<GetCapacityPolicyRequest> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 23);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 28);
 
 /**
  * GetCapacityPolicyResponse returns all tunable policy levers.
@@ -1436,7 +1673,7 @@ export type GetCapacityPolicyResponse = Message<"vrooli.system_monitor.v1.capaci
  * Use `create(GetCapacityPolicyResponseSchema)` to create a new message.
  */
 export const GetCapacityPolicyResponseSchema: GenMessage<GetCapacityPolicyResponse> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 24);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 29);
 
 /**
  * SetCapacityPolicyRequest sets a single policy lever.
@@ -1464,7 +1701,7 @@ export type SetCapacityPolicyRequest = Message<"vrooli.system_monitor.v1.capacit
  * Use `create(SetCapacityPolicyRequestSchema)` to create a new message.
  */
 export const SetCapacityPolicyRequestSchema: GenMessage<SetCapacityPolicyRequest> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 25);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 30);
 
 /**
  * SetCapacityPolicyResponse returns the full policy after the update.
@@ -1493,7 +1730,7 @@ export type SetCapacityPolicyResponse = Message<"vrooli.system_monitor.v1.capaci
  * Use `create(SetCapacityPolicyResponseSchema)` to create a new message.
  */
 export const SetCapacityPolicyResponseSchema: GenMessage<SetCapacityPolicyResponse> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 26);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 31);
 
 /**
  * CapacityFootprint is one measured configuration of a resource: the highest
@@ -1586,7 +1823,7 @@ export type CapacityFootprint = Message<"vrooli.system_monitor.v1.capacity.Capac
  * Use `create(CapacityFootprintSchema)` to create a new message.
  */
 export const CapacityFootprintSchema: GenMessage<CapacityFootprint> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 27);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 32);
 
 /**
  * GetCapacityFootprintsRequest optionally narrows the evidence to one resource.
@@ -1607,7 +1844,7 @@ export type GetCapacityFootprintsRequest = Message<"vrooli.system_monitor.v1.cap
  * Use `create(GetCapacityFootprintsRequestSchema)` to create a new message.
  */
 export const GetCapacityFootprintsRequestSchema: GenMessage<GetCapacityFootprintsRequest> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 28);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 33);
 
 /**
  * GetCapacityFootprintsResponse is the recorded sizing evidence.
@@ -1642,7 +1879,7 @@ export type GetCapacityFootprintsResponse = Message<"vrooli.system_monitor.v1.ca
  * Use `create(GetCapacityFootprintsResponseSchema)` to create a new message.
  */
 export const GetCapacityFootprintsResponseSchema: GenMessage<GetCapacityFootprintsResponse> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 29);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 34);
 
 /**
  * CapacityConsumer is one unit of the host's process tree: a service, a
@@ -1738,7 +1975,7 @@ export type CapacityConsumer = Message<"vrooli.system_monitor.v1.capacity.Capaci
  * Use `create(CapacityConsumerSchema)` to create a new message.
  */
 export const CapacityConsumerSchema: GenMessage<CapacityConsumer> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 30);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 35);
 
 /**
  * GetCapacityConsumersRequest asks who is using the machine.
@@ -1759,6 +1996,13 @@ export type GetCapacityConsumersRequest = Message<"vrooli.system_monitor.v1.capa
    * @generated from field: int32 limit = 2;
    */
   limit: number;
+
+  /**
+   * Include the other two rankings from this same observation. Requires a positive limit.
+   *
+   * @generated from field: bool include_rankings = 3;
+   */
+  includeRankings: boolean;
 };
 
 /**
@@ -1766,7 +2010,7 @@ export type GetCapacityConsumersRequest = Message<"vrooli.system_monitor.v1.capa
  * Use `create(GetCapacityConsumersRequestSchema)` to create a new message.
  */
 export const GetCapacityConsumersRequestSchema: GenMessage<GetCapacityConsumersRequest> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 31);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 36);
 
 /**
  * GetCapacityConsumersResponse is every unit of the host with what it uses and
@@ -1860,6 +2104,13 @@ export type GetCapacityConsumersResponse = Message<"vrooli.system_monitor.v1.cap
    * @generated from field: string error = 13;
    */
   error: string;
+
+  /**
+   * Additional orders, each bounded by the same limit as consumers.
+   *
+   * @generated from field: repeated vrooli.system_monitor.v1.capacity.CapacityConsumerRanking rankings = 14;
+   */
+  rankings: CapacityConsumerRanking[];
 };
 
 /**
@@ -1867,7 +2118,29 @@ export type GetCapacityConsumersResponse = Message<"vrooli.system_monitor.v1.cap
  * Use `create(GetCapacityConsumersResponseSchema)` to create a new message.
  */
 export const GetCapacityConsumersResponseSchema: GenMessage<GetCapacityConsumersResponse> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 32);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 37);
+
+/**
+ * @generated from message vrooli.system_monitor.v1.capacity.CapacityConsumerRanking
+ */
+export type CapacityConsumerRanking = Message<"vrooli.system_monitor.v1.capacity.CapacityConsumerRanking"> & {
+  /**
+   * @generated from field: string sort = 1;
+   */
+  sort: string;
+
+  /**
+   * @generated from field: repeated vrooli.system_monitor.v1.capacity.CapacityConsumer consumers = 2;
+   */
+  consumers: CapacityConsumer[];
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.CapacityConsumerRanking.
+ * Use `create(CapacityConsumerRankingSchema)` to create a new message.
+ */
+export const CapacityConsumerRankingSchema: GenMessage<CapacityConsumerRanking> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 38);
 
 /**
  * CapacityService provides the capacity governance RPC surface.
@@ -1904,6 +2177,26 @@ export const CapacityService: GenService<{
     methodKind: "unary";
     input: typeof ReconcileCapacityRequestSchema;
     output: typeof ReconcileCapacityResponseSchema;
+  },
+  /**
+   * CheckRemoteJobFit is a local comparison operation, never a relay destination.
+   *
+   * @generated from rpc vrooli.system_monitor.v1.capacity.CapacityService.CheckRemoteJobFit
+   */
+  checkRemoteJobFit: {
+    methodKind: "unary";
+    input: typeof CheckRemoteJobFitRequestSchema;
+    output: typeof CheckJobFitResponseSchema;
+  },
+  /**
+   * CheckJobFit evaluates a single host snapshot without a sweep, reclaim or claim.
+   *
+   * @generated from rpc vrooli.system_monitor.v1.capacity.CapacityService.CheckJobFit
+   */
+  checkJobFit: {
+    methodKind: "unary";
+    input: typeof CheckJobFitRequestSchema;
+    output: typeof CheckJobFitResponseSchema;
   },
   /**
    * GetCapacityUsage returns the usage record: each pool now, by hour of the

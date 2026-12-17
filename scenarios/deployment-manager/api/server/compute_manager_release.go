@@ -21,22 +21,23 @@ import (
 
 const deploymentManagerComputeLifecyclePrincipal = "deployment-manager-compute-lifecycle"
 
-type cloudComputeReleaseAdapter struct {
+type cloudComputeLifecycle struct {
 	resolve func(context.Context) (string, error)
 	client  *http.Client
 	tokens  *servicetoken.Tokens
+	now     func() time.Time
 }
 
-func newCloudComputeReleaseAdapter() *cloudComputeReleaseAdapter {
-	a := &cloudComputeReleaseAdapter{
+func newCloudComputeLifecycle() *cloudComputeLifecycle {
+	a := &cloudComputeLifecycle{
 		resolve: func(ctx context.Context) (string, error) {
 			return discovery.ResolveScenarioURLDefault(ctx, "compute-manager")
 		},
-		client: &http.Client{Timeout: 30 * time.Second},
+		client: &http.Client{}, now: time.Now,
 	}
 	a.tokens = servicetoken.New(servicetoken.Config{
 		Name:   "deployment-manager Compute Manager lifecycle",
-		Expect: servicetoken.ExpectIdentity("deployment-manager-compute-lifecycle", "scenario-authenticator:compute-manager-deployment-lifecycle", "compute-manager:deployment-lifecycle"),
+		Expect: servicetoken.ExpectIdentity(deploymentManagerComputeLifecyclePrincipal, "scenario-authenticator:compute-manager-deployment-lifecycle", "compute-manager:deployment-lifecycle"),
 		Credential: func(context.Context) (string, error) {
 			authority, err := credentialauthority.Default()
 			if err != nil {
@@ -49,7 +50,7 @@ func newCloudComputeReleaseAdapter() *cloudComputeReleaseAdapter {
 			return authority.Require(id, "credential")
 		},
 	}, servicetoken.WithExchanger(servicetoken.AuthenticatorExchanger(&http.Client{Timeout: 5 * time.Second}, func(ctx context.Context) (string, error) {
-		if base := strings.TrimSpace(httpEnv("SCENARIO_AUTHENTICATOR_API_URL")); base != "" {
+		if base := strings.TrimSpace(os.Getenv("SCENARIO_AUTHENTICATOR_API_URL")); base != "" {
 			return strings.TrimRight(base, "/"), nil
 		}
 		return discovery.ResolveScenarioURLDefault(ctx, "scenario-authenticator")
@@ -57,9 +58,7 @@ func newCloudComputeReleaseAdapter() *cloudComputeReleaseAdapter {
 	return a
 }
 
-func httpEnv(key string) string { return strings.TrimSpace(os.Getenv(key)) }
-
-func (a *cloudComputeReleaseAdapter) cmClient(ctx context.Context) (instanceconnect.InstanceServiceClient, error) {
+func (a *cloudComputeLifecycle) cmClient(ctx context.Context, timeout time.Duration) (instanceconnect.InstanceServiceClient, error) {
 	if a == nil || a.resolve == nil || a.tokens == nil {
 		return nil, fmt.Errorf("Compute Manager lifecycle identity is unavailable")
 	}
@@ -71,40 +70,16 @@ func (a *cloudComputeReleaseAdapter) cmClient(ctx context.Context) (instanceconn
 	if client == nil {
 		client = http.DefaultClient
 	}
-	transport := authTransport{next: client.Transport, tokens: a.tokens}
 	clientCopy := *client
-	clientCopy.Transport = transport
-	return instanceconnect.NewInstanceServiceClient(&clientCopy, strings.TrimRight(base, "/")), nil
+	clientCopy.Timeout = timeout
+	return instanceconnect.NewInstanceServiceClient(&clientCopy, strings.TrimRight(base, "/"), connect.WithInterceptors(a.tokens.Interceptor())), nil
 }
 
-type authTransport struct {
-	next   http.RoundTripper
-	tokens *servicetoken.Tokens
-}
-
-func (t authTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if req.Header.Get("Authorization") == "" {
-		auth, err := t.tokens.Authorization(req.Context())
-		if err != nil {
-			return nil, fmt.Errorf("Compute Manager lifecycle identity: %w", err)
-		}
-		clone := req.Clone(req.Context())
-		clone.Header = req.Header.Clone()
-		clone.Header.Set("Authorization", auth)
-		req = clone
-	}
-	next := t.next
-	if next == nil {
-		next = http.DefaultTransport
-	}
-	return next.RoundTrip(req)
-}
-
-func (a *cloudComputeReleaseAdapter) ReleaseCloudCompute(ctx context.Context, request releases.CloudReleaseRequest) (*releases.CloudReleaseResult, error) {
+func (a *cloudComputeLifecycle) ReleaseCloudCompute(ctx context.Context, request releases.CloudReleaseRequest) (*releases.CloudReleaseResult, error) {
 	if strings.TrimSpace(request.IdempotencyKey) == "" || strings.TrimSpace(request.InstanceID) == "" || len(request.IdempotencyKey) < 16 || len(request.IdempotencyKey) > 128 {
 		return nil, fmt.Errorf("exact CM release key and instance are required")
 	}
-	service, err := a.cmClient(ctx)
+	service, err := a.cmClient(ctx, 30*time.Second)
 	if err != nil {
 		return nil, err
 	}
@@ -142,11 +117,11 @@ func (a *cloudComputeReleaseAdapter) ReleaseCloudCompute(ctx context.Context, re
 	return &releases.CloudReleaseResult{Receipt: encoded}, nil
 }
 
-func (a *cloudComputeReleaseAdapter) RenewCloudLease(ctx context.Context, request releases.CloudLeaseRenewalRequest) (*releases.CloudLeaseRenewalResult, error) {
+func (a *cloudComputeLifecycle) RenewCloudLease(ctx context.Context, request releases.CloudLeaseRenewalRequest) (*releases.CloudLeaseRenewalResult, error) {
 	if strings.TrimSpace(request.IdempotencyKey) == "" || strings.TrimSpace(request.InstanceID) == "" || request.RequestedUntil.IsZero() {
 		return nil, fmt.Errorf("exact CM renewal key, instance and requested expiry are required")
 	}
-	service, err := a.cmClient(ctx)
+	service, err := a.cmClient(ctx, 30*time.Second)
 	if err != nil {
 		return nil, err
 	}

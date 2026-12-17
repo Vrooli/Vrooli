@@ -35,6 +35,9 @@ const (
 const (
 	// FilesServiceSearchProcedure is the fully-qualified name of the FilesService's Search RPC.
 	FilesServiceSearchProcedure = "/vrooli.source_ledger.v1.files.FilesService/Search"
+	// FilesServiceCheckCitationsProcedure is the fully-qualified name of the FilesService's
+	// CheckCitations RPC.
+	FilesServiceCheckCitationsProcedure = "/vrooli.source_ledger.v1.files.FilesService/CheckCitations"
 	// FilesServiceListFeedsProcedure is the fully-qualified name of the FilesService's ListFeeds RPC.
 	FilesServiceListFeedsProcedure = "/vrooli.source_ledger.v1.files.FilesService/ListFeeds"
 )
@@ -42,6 +45,8 @@ const (
 // FilesServiceClient is a client for the vrooli.source_ledger.v1.files.FilesService service.
 type FilesServiceClient interface {
 	Search(context.Context, *connect.Request[files.SearchRequest]) (*connect.Response[files.SearchResponse], error)
+	// Confirm all cited versions are still visible before releasing a delayed answer.
+	CheckCitations(context.Context, *connect.Request[files.CheckCitationsRequest]) (*connect.Response[files.CheckCitationsResponse], error)
 	ListFeeds(context.Context, *connect.Request[files.ListFeedsRequest]) (*connect.Response[files.ListFeedsResponse], error)
 }
 
@@ -62,6 +67,12 @@ func NewFilesServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(filesServiceMethods.ByName("Search")),
 			connect.WithClientOptions(opts...),
 		),
+		checkCitations: connect.NewClient[files.CheckCitationsRequest, files.CheckCitationsResponse](
+			httpClient,
+			baseURL+FilesServiceCheckCitationsProcedure,
+			connect.WithSchema(filesServiceMethods.ByName("CheckCitations")),
+			connect.WithClientOptions(opts...),
+		),
 		listFeeds: connect.NewClient[files.ListFeedsRequest, files.ListFeedsResponse](
 			httpClient,
 			baseURL+FilesServiceListFeedsProcedure,
@@ -73,13 +84,19 @@ func NewFilesServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // filesServiceClient implements FilesServiceClient.
 type filesServiceClient struct {
-	search    *connect.Client[files.SearchRequest, files.SearchResponse]
-	listFeeds *connect.Client[files.ListFeedsRequest, files.ListFeedsResponse]
+	search         *connect.Client[files.SearchRequest, files.SearchResponse]
+	checkCitations *connect.Client[files.CheckCitationsRequest, files.CheckCitationsResponse]
+	listFeeds      *connect.Client[files.ListFeedsRequest, files.ListFeedsResponse]
 }
 
 // Search calls vrooli.source_ledger.v1.files.FilesService.Search.
 func (c *filesServiceClient) Search(ctx context.Context, req *connect.Request[files.SearchRequest]) (*connect.Response[files.SearchResponse], error) {
 	return c.search.CallUnary(ctx, req)
+}
+
+// CheckCitations calls vrooli.source_ledger.v1.files.FilesService.CheckCitations.
+func (c *filesServiceClient) CheckCitations(ctx context.Context, req *connect.Request[files.CheckCitationsRequest]) (*connect.Response[files.CheckCitationsResponse], error) {
+	return c.checkCitations.CallUnary(ctx, req)
 }
 
 // ListFeeds calls vrooli.source_ledger.v1.files.FilesService.ListFeeds.
@@ -91,6 +108,8 @@ func (c *filesServiceClient) ListFeeds(ctx context.Context, req *connect.Request
 // service.
 type FilesServiceHandler interface {
 	Search(context.Context, *connect.Request[files.SearchRequest]) (*connect.Response[files.SearchResponse], error)
+	// Confirm all cited versions are still visible before releasing a delayed answer.
+	CheckCitations(context.Context, *connect.Request[files.CheckCitationsRequest]) (*connect.Response[files.CheckCitationsResponse], error)
 	ListFeeds(context.Context, *connect.Request[files.ListFeedsRequest]) (*connect.Response[files.ListFeedsResponse], error)
 }
 
@@ -107,6 +126,12 @@ func NewFilesServiceHandler(svc FilesServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(filesServiceMethods.ByName("Search")),
 		connect.WithHandlerOptions(opts...),
 	)
+	filesServiceCheckCitationsHandler := connect.NewUnaryHandler(
+		FilesServiceCheckCitationsProcedure,
+		svc.CheckCitations,
+		connect.WithSchema(filesServiceMethods.ByName("CheckCitations")),
+		connect.WithHandlerOptions(opts...),
+	)
 	filesServiceListFeedsHandler := connect.NewUnaryHandler(
 		FilesServiceListFeedsProcedure,
 		svc.ListFeeds,
@@ -117,6 +142,8 @@ func NewFilesServiceHandler(svc FilesServiceHandler, opts ...connect.HandlerOpti
 		switch r.URL.Path {
 		case FilesServiceSearchProcedure:
 			filesServiceSearchHandler.ServeHTTP(w, r)
+		case FilesServiceCheckCitationsProcedure:
+			filesServiceCheckCitationsHandler.ServeHTTP(w, r)
 		case FilesServiceListFeedsProcedure:
 			filesServiceListFeedsHandler.ServeHTTP(w, r)
 		default:
@@ -130,6 +157,10 @@ type UnimplementedFilesServiceHandler struct{}
 
 func (UnimplementedFilesServiceHandler) Search(context.Context, *connect.Request[files.SearchRequest]) (*connect.Response[files.SearchResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.source_ledger.v1.files.FilesService.Search is not implemented"))
+}
+
+func (UnimplementedFilesServiceHandler) CheckCitations(context.Context, *connect.Request[files.CheckCitationsRequest]) (*connect.Response[files.CheckCitationsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.source_ledger.v1.files.FilesService.CheckCitations is not implemented"))
 }
 
 func (UnimplementedFilesServiceHandler) ListFeeds(context.Context, *connect.Request[files.ListFeedsRequest]) (*connect.Response[files.ListFeedsResponse], error) {

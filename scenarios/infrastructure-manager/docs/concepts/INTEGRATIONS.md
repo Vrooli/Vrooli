@@ -4,6 +4,10 @@ This document is the canonical dependency contract for resources,
 other scenarios, and third-party services used by the scenario.
 
 
+## Purpose Of This Document
+
+This page records the dependency and integration contract for Infrastructure Manager.
+
 Use this document to answer:
 
 - What does the scenario depend on?
@@ -23,7 +27,7 @@ that breaks it is an architectural defect rather than a feature.
 
 ### Transport: typed Connect through `api-core/discovery`
 
-Every source is read as a **typed Connect-RPC call**, resolved through
+Most sources are read as **typed Connect-RPC calls**, resolved through
 `api-core/discovery` and bounded by a 10s per-source deadline, concurrently.
 This mirrors `meta-optimization-manager`'s numerator join — including the
 lesson its `numeratorclient.go` records verbatim: the previous CLI substrate
@@ -31,6 +35,7 @@ spawned each owner's binary with a 30s timeout, so one slow or hung owner
 stalled the whole board. That failure matters more here than there, because
 this scenario's sources are the layers that are *already unhealthy* during the
 incidents the board exists to surface. A hanging read is the expected case.
+The `storage-manager` headroom reader is the exception: it performs bounded read-only HTTP GETs against that Vrooli scenario’s `/api/v1/infra-health/storage` and `/api/v1/storage/writers` routes. Both scenario-to-scenario paths use discovery-resolved local service URLs and degrade affected readings to unavailable on failure.
 
 **One CLI read survives, and it is fenced.** `vrooli capacity` is control-plane
 `internal/capacity`, so a separate Go module cannot import it and `discovery`
@@ -52,7 +57,7 @@ and should be challenged.
 | Setpoint file | checked-in data | yes | `coverage` | `setpoint/reliability-setpoint.json` in this scenario | Unparseable setpoint is a hard, loud failure — the board has nothing to measure against and must say so rather than report an empty map as zero targets. |
 | `vrooli-autoheal` | scenario (read-only) | no | `coverage`, `condition` | Typed Connect over checks, actions, incidents, healing, and readiness/episode evidence; `space --projection supervision\|availability\|recovery --json`. | Per-source `UNAVAILABLE` with stated reason. Readiness and episode readings disappear independently when the source is unavailable. |
 | `vrooli capacity` | control plane (read-only) | no | `coverage`, `condition` | Bounded CLI subprocess: `capacity reconcile --json`, `capacity list --json`. The one legitimate CLI read. | Per-source `UNAVAILABLE`. The capacity projection loses its readings. |
-| `storage-manager` | scenario (read-only) | no | `coverage`, `condition` | Typed Connect; `space --projection headroom --json` | Per-source `UNAVAILABLE`. The headroom projection loses its readings. |
+| `storage-manager` | scenario (read-only) | no | `coverage`, `condition` | `space --projection headroom --json`; the live headroom numerator uses discovery-resolved HTTP GETs for storage health and writers | Per-source `UNAVAILABLE`. The headroom projection loses its readings. |
 | `test-genie` | scenario (read-only) | no | `coverage`, `condition` | Typed Connect over `RunsService`; `space --projection validation-cost --json` | Per-source `UNAVAILABLE`. The validation-cost projection loses its readings. |
 | `system-monitor` | scenario (read-only) | no | `coverage`, `condition` | Typed Connect over `metrics` and `investigations`; `space --projection attribution --json` | Per-source `UNAVAILABLE`. The attribution projection loses its readings. |
 | `data-backup-manager` | scenario (read-only) | no | `coverage`, `condition` | Typed Connect over `plans`, `coverage`, `drills`, `audits`; `space --projection durability --json` | Per-source `UNAVAILABLE`. The durability projection loses its readings. |
@@ -91,7 +96,7 @@ reading is silently dropped.
 
 | Service | Status | Reason | Contract |
 |---|---|---|---|
-| None. | not-applicable | Every input is local. The scenario makes no outbound network call and needs no credential. | Would require a PRD change; there is no foreseen need. |
+| External third-party APIs | not-applicable | The scenario makes no direct calls to vendor APIs and requires no vendor credentials. Calls to Vrooli-owned scenarios over local Connect or HTTP are covered in the dependency inventory above. | Any future vendor API dependency must be declared here with its owner, credential source, timeout, and failure behavior. |
 
 ## Failure Modes
 

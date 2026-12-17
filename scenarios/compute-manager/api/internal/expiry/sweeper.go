@@ -2,73 +2,101 @@ package expiry
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
+	"compute-manager/internal/instance"
 	"compute-manager/internal/provider"
 )
 
-type DB interface {
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-}
-
 type Sweeper struct {
-	DB       DB
-	Provider provider.Provider
+	DB       *sql.DB
+	Provider provider.AbsenceVerifier
 	Finalize func(context.Context, string, float64) error
 	Now      func() time.Time
 }
 
-// Run destroys only expired, locally-running instances and settles their
-// reservations through the same billing boundary used by the request path.
+type candidate struct{ id, remote, tenant, reservation, created, expiry string }
+
+// Run is scoped to one configured rental provider. Other providers and
+// external hosts never inherit its authority, even for identical remote IDs.
 func (s Sweeper) Run(ctx context.Context) error {
-	if s.DB == nil || s.Provider == nil {
-		return fmt.Errorf("expiry dependencies are unavailable")
+	if s.DB == nil || s.Provider == nil || s.Provider.Name() == "" {
+		return errors.New("expiry dependencies unavailable")
 	}
-	now := time.Now
-	if s.Now != nil {
-		now = s.Now
+	if s.Now == nil {
+		s.Now = time.Now
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT id,provider_instance_id,reservation_id,created_at FROM instances WHERE state='running' AND expires_at<>'' AND expires_at<=?`, now().UTC().Format(time.RFC3339Nano))
+	now := s.Now().UTC()
+	rows, err := s.DB.QueryContext(ctx, `SELECT id,provider_instance_id,tenant,reservation_id,created_at,expires_at FROM instances WHERE provider=? AND state IN ('running','INSTANCE_STATE_RUNNING') AND expires_at<>'' ORDER BY id`, s.Provider.Name())
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
-	type candidate struct{ id, providerID, reservationID, created string }
-	var candidates []candidate
+	var items []candidate
+	var failures []error
 	for rows.Next() {
-		var item candidate
-		if err := rows.Scan(&item.id, &item.providerID, &item.reservationID, &item.created); err != nil {
-			_ = rows.Close()
+		var c candidate
+		if err := rows.Scan(&c.id, &c.remote, &c.tenant, &c.reservation, &c.created, &c.expiry); err != nil {
 			return err
 		}
-		candidates = append(candidates, item)
+		expiry, err := time.Parse(time.RFC3339Nano, c.expiry)
+		if err != nil {
+			failures = append(failures, fmt.Errorf("invalid expiry for %s", c.id))
+			continue
+		}
+		if !expiry.IsZero() && !expiry.After(now) {
+			items = append(items, c)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
 	}
 	if err := rows.Close(); err != nil {
 		return err
 	}
-	for _, item := range candidates {
-		if err := s.Provider.Destroy(ctx, item.providerID); err != nil {
-			return fmt.Errorf("destroy expired instance %s: %w", item.id, err)
+	for _, c := range items {
+		if err := ctx.Err(); err != nil {
+			return errors.Join(err, errors.Join(failures...))
 		}
-		if s.Finalize != nil && item.reservationID != "" {
-			created, parseErr := time.Parse(time.RFC3339Nano, item.created)
-			if parseErr != nil {
-				return fmt.Errorf("parse creation time for %s: %w", item.id, parseErr)
-			}
-			amount := now().UTC().Sub(created).Minutes()
-			if amount < 1 {
-				amount = 1
-			}
-			if err := s.Finalize(ctx, item.reservationID, amount); err != nil {
-				return fmt.Errorf("settle expired instance %s: %w", item.id, err)
-			}
+		if err := s.release(ctx, c); err != nil {
+			failures = append(failures, fmt.Errorf("expire %s: %w", c.id, err))
 		}
-		if _, err := s.DB.ExecContext(ctx, `UPDATE instances SET state='destroyed',destroyed_at=? WHERE id=?`, now().UTC().Format(time.RFC3339Nano), item.id); err != nil {
-			return err
-		}
+	}
+	repo := instance.Repository{DB: s.DB}
+	if err := repo.RetrySettlements(ctx, s.Provider.Name(), now, s.Finalize); err != nil {
+		failures = append(failures, err)
+	}
+	if err := repo.RecheckReleases(ctx, s.Provider, s.Now, s.Finalize); err != nil {
+		failures = append(failures, err)
+	}
+	return errors.Join(failures...)
+}
+
+func (s Sweeper) release(ctx context.Context, c candidate) error {
+	created, err := time.Parse(time.RFC3339Nano, c.created)
+	now := s.Now().UTC()
+	if err != nil || created.IsZero() || created.After(now) || c.remote == "" {
+		return errors.New("invalid rental identity or creation time")
+	}
+	repo := instance.Repository{DB: s.DB}
+	key := fmt.Sprintf("expiry-%x", sha256.Sum256([]byte(c.id)))
+	claim, first, err := repo.BeginExpiry(ctx, instance.Release{Key: key, Owner: c.tenant, InstanceID: c.id, Provider: s.Provider.Name(), ProviderInstanceID: c.remote, Action: "expire", CreatedAt: now}, c.expiry, c.reservation)
+	if err != nil {
+		return err
+	}
+	if !first {
+		return errors.New("existing expiry receipt requires reconciliation")
+	}
+	receipt, err := repo.ReleaseRental(ctx, claim, s.Provider, c.reservation, created, s.Now, s.Finalize)
+	if err != nil {
+		return err
+	}
+	if receipt.State != "released" {
+		return errors.New(receipt.Reason)
 	}
 	return nil
 }

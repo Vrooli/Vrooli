@@ -226,9 +226,12 @@ type RuleState struct {
 	// becomes an alert once it has held for sustain_seconds.
 	PendingSince *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=pending_since,json=pendingSince,proto3" json:"pending_since,omitempty"`
 	// Most recent evaluation time.
-	EvaluatedAt   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=evaluated_at,json=evaluatedAt,proto3" json:"evaluated_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	EvaluatedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=evaluated_at,json=evaluatedAt,proto3" json:"evaluated_at,omitempty"`
+	// Warning boundary actually applied in this pass, including clear readings.
+	// Absent for other rule kinds or when the reading could not be evaluated.
+	WarningPercent *float64 `protobuf:"fixed64,7,opt,name=warning_percent,json=warningPercent,proto3,oneof" json:"warning_percent,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *RuleState) Reset() {
@@ -301,6 +304,13 @@ func (x *RuleState) GetEvaluatedAt() *timestamppb.Timestamp {
 		return x.EvaluatedAt
 	}
 	return nil
+}
+
+func (x *RuleState) GetWarningPercent() float64 {
+	if x != nil && x.WarningPercent != nil {
+		return *x.WarningPercent
+	}
+	return 0
 }
 
 // ListAlertsRequest selects alerts.
@@ -584,14 +594,16 @@ const file_system_monitor_v1_alerts_alerts_proto_rawDesc = "" +
 	"\tescalated\x18\x0e \x01(\bR\tescalated\x12\x1d\n" +
 	"\n" +
 	"anomaly_id\x18\x0f \x01(\tR\tanomalyId\x121\n" +
-	"\adetails\x18\x10 \x01(\v2\x17.google.protobuf.StructR\adetails\"\xff\x01\n" +
+	"\adetails\x18\x10 \x01(\v2\x17.google.protobuf.StructR\adetails\"\xc1\x02\n" +
 	"\tRuleState\x12\x17\n" +
 	"\arule_id\x18\x01 \x01(\tR\x06ruleId\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x12)\n" +
 	"\x10condition_active\x18\x04 \x01(\bR\x0fconditionActive\x12?\n" +
 	"\rpending_since\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\fpendingSince\x12=\n" +
-	"\fevaluated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vevaluatedAt\"h\n" +
+	"\fevaluated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vevaluatedAt\x12,\n" +
+	"\x0fwarning_percent\x18\a \x01(\x01H\x00R\x0ewarningPercent\x88\x01\x01B\x12\n" +
+	"\x10_warning_percent\"h\n" +
 	"\x11ListAlertsRequest\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12%\n" +
 	"\x0einclude_events\x18\x02 \x01(\bR\rincludeEvents\x12\x14\n" +
@@ -663,6 +675,7 @@ func file_system_monitor_v1_alerts_alerts_proto_init() {
 	if File_system_monitor_v1_alerts_alerts_proto != nil {
 		return
 	}
+	file_system_monitor_v1_alerts_alerts_proto_msgTypes[1].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

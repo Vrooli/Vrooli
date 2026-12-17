@@ -225,8 +225,10 @@ type AgentProfile struct {
 	// model tier weight (sol=10, luna=1). 0 means no profile cap; the
 	// AGENT_MANAGER_TOKEN_CAPS environment map stays the fallback.
 	MaxWeightedTokens int64 `protobuf:"varint,39,opt,name=max_weighted_tokens,json=maxWeightedTokens,proto3" json:"max_weighted_tokens,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Opaque revision of the persisted profile, for conditional run admission.
+	Revision      string `protobuf:"bytes,40,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AgentProfile) Reset() {
@@ -474,6 +476,13 @@ func (x *AgentProfile) GetMaxWeightedTokens() int64 {
 		return x.MaxWeightedTokens
 	}
 	return 0
+}
+
+func (x *AgentProfile) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
 }
 
 // ResultSpec is normalized before persistence. schema contains canonical JSON
@@ -2378,7 +2387,7 @@ var File_agent_manager_v1_domain_profile_proto protoreflect.FileDescriptor
 
 const file_agent_manager_v1_domain_profile_proto_rawDesc = "" +
 	"\n" +
-	"%agent-manager/v1/domain/profile.proto\x12\x10agent_manager.v1\x1a#agent-manager/v1/domain/types.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x83\r\n" +
+	"%agent-manager/v1/domain/profile.proto\x12\x10agent_manager.v1\x1a#agent-manager/v1/domain/types.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9f\r\n" +
 	"\fAgentProfile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1e\n" +
 	"\x04name\x18\x02 \x01(\tB\n" +
@@ -2423,7 +2432,8 @@ const file_agent_manager_v1_domain_profile_proto_rawDesc = "" +
 	"\n" +
 	"skill_pack\x18$ \x03(\tR\tskillPack\x12.\n" +
 	"\x13skill_experiment_id\x18% \x01(\tR\x11skillExperimentId\x127\n" +
-	"\x13max_weighted_tokens\x18' \x01(\x03B\a\xbaH\x04\"\x02(\x00R\x11maxWeightedTokens\x1a^\n" +
+	"\x13max_weighted_tokens\x18' \x01(\x03B\a\xbaH\x04\"\x02(\x00R\x11maxWeightedTokens\x12\x1a\n" +
+	"\brevision\x18( \x01(\tR\brevision\x1a^\n" +
 	"\x0fExtraFlagsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x125\n" +
 	"\x05value\x18\x02 \x01(\v2\x1f.agent_manager.v1.ExtraFlagListR\x05value:\x028\x01J\x04\b\x04\x10\x05J\x04\b\x05\x10\x06J\x04\b\v\x10\fJ\x04\b\f\x10\rJ\x04\b\x13\x10\x14J\x04\b\x16\x10\x17J\x04\b \x10!R\vrunner_typeR\x05modelR\n" +

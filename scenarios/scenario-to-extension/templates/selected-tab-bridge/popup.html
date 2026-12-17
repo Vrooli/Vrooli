@@ -1,40 +1,108 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Vrooli browser bridge</title>
-  <style>
-    body { font: 14px system-ui, sans-serif; width: 340px; margin: 0; padding: 16px; color: #17212b; }
-    h1 { font-size: 17px; margin: 0 0 12px; }
-    label { display: block; font-weight: 600; margin: 12px 0 5px; }
-    input { box-sizing: border-box; width: 100%; padding: 8px; }
-    button { width: 100%; margin-top: 12px; padding: 9px; }
-    #status { margin-top: 12px; white-space: pre-wrap; }
-    #inventory { max-height: 160px; overflow: auto; font-size: 12px; }
-    .muted { color: #52616f; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vrooli · Share a tab</title>
+<style>
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+:root {color-scheme:dark; --accent:#d5ff42; --muted:#a9bbd1; --line:#30425b}
+body {font:13px/1.45 system-ui,sans-serif;width:344px;margin:0;padding:16px 20px 19px;color:#f2f6fd;background:#101e32}
+header,summary,label {display:flex;align-items:center;gap:8px}
+header {font-size:16px;font-weight:650;letter-spacing:-.4px}
+header svg {color:var(--accent)}
+button,summary,select,input {font:inherit;cursor:pointer}
+button,input:not([type=checkbox]),select {padding:10px 12px;border:1px solid var(--line);border-radius:11px;color:inherit;background:#192c46;width:100%}
+button {font-weight:600}
+button:hover,summary:hover {filter:brightness(1.15)}
+button:disabled {opacity:.55;cursor:wait}
+:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+#settings {margin-left:auto;padding:5px;border:0;background:transparent;width:auto;display:flex;color:var(--muted)}
+#settings[aria-expanded=true] {color:var(--accent);background:#233650}
+main {text-align:center}
+#art {display:block;margin:8px auto 10px;width:218px}
+#flow {stroke-dasharray:3 6;animation:pass 1.6s linear infinite}
+#pointer {animation:move 3s ease-in-out infinite}
+[data-state=live] #receiver {stroke:var(--accent)}
+[data-state=live] #flow {stroke-dasharray:none}
+[data-state=busy] #flow {animation-duration:.5s}
+@keyframes pass {to {stroke-dashoffset:-27}}
+@keyframes move {50% {transform:translate(-6px,-4px)}}
+@media(prefers-reduced-motion:reduce){#art *{animation:none}}
+#title {font-size:19px;letter-spacing:-.5px;font-weight:650;margin:0;overflow-wrap:anywhere}
+#request,#waiting,#status,#scope {color:var(--muted);margin:5px 0 0;overflow-wrap:anywhere}
+#agent-status:empty,#status:empty {display:none}
+#scope {font-size:12px}
+#share,#revoke,#open-console,#register {font-size:14px;min-height:43px;background:var(--accent);color:#102034;border:0;margin:16px 0 4px}
+#revoke {background:#ffd6db;color:#40131e}
+#destinations {margin-top:10px}
+#options {margin-top:14px;padding-top:4px;border-top:1px solid var(--line)}
+label,summary {margin:10px 0}
+input {accent-color:var(--accent)}
+input:not([type=checkbox]) {cursor:text}
+small,.muted {font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+summary::after {content:'+';margin-left:auto}
+details[open]>summary::after {content:'−'}
+#inventory {max-height:120px;overflow:auto}
+#version {display:block;margin-top:12px}
+</style>
 </head>
 <body>
-  <h1>Share one selected tab</h1>
-  <p class="muted">Sharing allows Vrooli to show snapshots of this tab in the run pane, including sensitive information visible on screen. The agent can act within its approved scope. Switching tabs stops sharing unless you choose to keep this tab shared.</p>
-  <div id="pair">
-  <p hidden id="request" style="white-space:pre-line"></p>
-  <div id="manual">
-  <label for="origin">Vrooli browser bridge origin</label>
-  <input id="origin" type="url" placeholder="http://127.0.0.1:8080" autocomplete="url">
-  <label for="pairing-code">One-time pairing code</label>
-  <input id="pairing-code" type="password" autocomplete="one-time-code">
-  </div>
-  <label><input type="checkbox" style="width:auto" id="background"> Keep sharing this tab when I switch to Web Console or another tab</label>
-  <button id="share">Share this tab</button>
-  </div>
-  <button hidden id="revoke">Revoke current tab share</button>
-  <p id="status" role="status" aria-live="polite"></p>
-  <details><summary>Installed extension permissions</summary>
-  <button id="inspect">Review installed extensions</button>
-  <div id="inventory" class="muted">Inventory is read only and requires the extension management permission.</div>
-  </details>
-  <script src="popup.js"></script>
+<header>
+<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 4h6l5 10L17 4h6L13 22h-2z"/></svg>Vrooli
+<button id="settings" aria-expanded="false" aria-controls="options" aria-label="Sharing settings" title="Sharing settings">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>
+</button>
+</header>
+<main id="main">
+<svg id="art" viewBox="0 0 248 92" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path id="flow" d="M90 47h67" stroke="#d5ff42"/>
+<g stroke="#89a3c3" fill="#192c46"><rect x="6" y="15" width="86" height="62" rx="8"/><path d="M6 31h86"/><path d="M16 23h1m6 0h1m6 0h1" stroke-width="3"/></g>
+<g stroke="#d5ff42"><circle cx="49" cy="54" r="15"/><ellipse cx="49" cy="54" rx="7" ry="15"/><path d="M34 54h30"/></g>
+<g id="receiver" stroke="#89a3c3" fill="#192c46"><rect x="156" y="15" width="86" height="62" rx="8"/><path d="M175 16v60M163 25h5m-5 7h5m-5 7h5"/></g>
+<path d="M186 31h31m-31 9h43m-43 9h23" stroke="#9db6d6" stroke-width="3"/>
+<path id="pointer" d="M210 47l7 25 4-9 10-2z" fill="#d5ff42" stroke="#101e32"/>
+</svg>
+<h1 id="title">Share this tab</h1>
+<div id="pair" hidden>
+<section id="guide"><p id="waiting">Open a conversation in Web Console.</p></section>
+<p id="request" hidden></p>
+<select hidden id="destinations" aria-label="Web Console conversation"></select>
+<div id="approval" hidden><button id="share" disabled>Share this tab</button></div>
+<button hidden id="open-console">Open Web Console</button>
+<button hidden id="register">Remember this browser</button>
+</div>
+<button hidden id="revoke">Stop sharing</button>
+<p id="scope" hidden></p>
+<p id="status" role="status" aria-live="polite"></p>
+</main>
+<section id="options" hidden>
+<div hidden id="agent-options">
+<label><input type="checkbox" id="agent-tabs" aria-describedby="agent-info"> Allow agents to open their own tabs</label>
+<div id="agent-status" role="status" aria-live="polite"></div>
+<p class="muted" id="agent-info">Agents from <span id="agent-source"></span> can use signed-in sites until you turn this off. Existing tabs stay private.</p>
+</div>
+
+<label><input type="checkbox" checked id="background"> Keep sharing when switching tabs</label>
+<label><input type="checkbox" id="follow"> Keep sharing across sites</label>
+<div class="muted" id="follow-info">Requires Chrome access to all sites. Only this tab is shared.</div>
+<button hidden id="site-settings">Open Chrome site settings</button>
+<section hidden id="registration">
+<p id="host" class="muted"></p>
+<button hidden id="remember">Remember this browser</button>
+<button hidden id="forget">Forget this browser</button>
+</section>
+<details id="manual"><summary>Pair with a code</summary>
+<label for="origin">Bridge address</label><input id="origin" type="url" placeholder="https://" autocomplete="url">
+<label for="pairing-code">One-time code</label><input id="pairing-code" type="password" autocomplete="one-time-code">
+</details>
+<details><summary>Extension permissions</summary>
+<button id="inspect">Review installed extensions</button>
+<div id="inventory" class="muted"></div>
+</details>
+<small id="version"></small>
+</section>
+<script src="popup.js"></script>
 </body>
 </html>

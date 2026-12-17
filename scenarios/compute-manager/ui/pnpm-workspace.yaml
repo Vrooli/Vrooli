@@ -23,3 +23,6 @@ packages:
 # Bypassing a specific package needs a governed exception in
 # .vrooli/dependencies/approved-dependencies.json, not a lower value here.
 minimumReleaseAge: 10080
+
+# Keep React overrides in package.json so lifecycle installs with
+# --ignore-workspace and local installs resolve the same renderer.

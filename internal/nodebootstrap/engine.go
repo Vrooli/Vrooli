@@ -56,16 +56,20 @@ type Engine struct {
 	goarch string
 	home   string
 
-	revisionSHA   string
-	setupDigest   string
-	setupSentinel string
-	gitBaseNote   string
-	prebuilt      bool
-	vrooliBin     string
-	agentBin      string
-	bridgeCLI     string
-	runtimeCLI    string
-	companionBin  string
+	revisionSHA          string
+	setupDigest          string
+	setupIdentity        string
+	setupLabel           string
+	setupSentinel        string
+	gitBaseNote          string
+	prebuilt             bool
+	prebuiltFingerprint  string
+	prebuiltSupportError string
+	vrooliBin            string
+	agentBin             string
+	bridgeCLI            string
+	runtimeCLI           string
+	companionBin         string
 
 	nodeID        string
 	nodePublicKey string

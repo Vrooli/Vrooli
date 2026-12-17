@@ -47,3 +47,34 @@ func TestUnavailableCredentialIsTyped(t *testing.T) {
 		t.Fatalf("err=%v", err)
 	}
 }
+
+func TestDeleteRequiresExactAbsence(t *testing.T) {
+	for _, tc := range []struct {
+		code int
+		body string
+		gone bool
+	}{
+		{404, `{"error":{"code":"not_found"}}`, true},
+		{404, "proxy route missing", false},
+		{403, `{"error":{"code":"not_found"}}`, false},
+		{200, `{"server":{"id":7}}`, false},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/servers/7" {
+				t.Errorf("wrong target %s", r.URL.Path)
+			}
+			if r.Method == http.MethodDelete {
+				w.WriteHeader(202)
+				return
+			}
+			w.WriteHeader(tc.code)
+			_, _ = w.Write([]byte(tc.body))
+		}))
+		p := &Provider{BaseURL: server.URL, Token: func(context.Context) (string, error) { return "fixture", nil }}
+		err := provider.DestroyAndVerify(context.Background(), p, "7")
+		server.Close()
+		if (err == nil) != tc.gone {
+			t.Fatalf("%d %s err=%v", tc.code, tc.body, err)
+		}
+	}
+}

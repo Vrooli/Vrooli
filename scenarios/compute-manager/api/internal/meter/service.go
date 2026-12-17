@@ -7,6 +7,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -29,49 +31,117 @@ type Credits interface {
 }
 
 type Service struct {
-	Credits Credits
-	DB      interface {
-		ExecContext(context.Context, string, ...any) (sql.Result, error)
-		QueryRowContext(context.Context, string, ...any) *sql.Row
-	}
+	Credits              Credits
+	DB                   *sql.DB
 	TenantCeilingMinutes int64
 	Now                  func() time.Time
 }
 
-// AcquireCeilingHold atomically claims room under the tenant ceiling before
-// an external credit reservation is attempted. The conditional INSERT is a
-// single database write, so separate API processes cannot both pass a
-// read-then-write check. Expired holds stop counting automatically.
+// OwnedReservations uses the admission owner before a provider instance exists.
+// Only legacy rows without a named intent fall back to the recorded instance.
+const OwnedReservations = `SELECT r.*, COALESCE(NULLIF(i.requested_by,''),inst.tenant) AS owner
+ FROM reservations r LEFT JOIN instance_intents i ON i.id=r.intent_id
+ LEFT JOIN instances inst ON inst.id=r.instance_id`
+
+// CeilingUsage is the shared counter for admission and reporting. A temporary
+// hold covers the external credit call until a durable reservation replaces it.
+func CeilingUsage(ctx context.Context, db interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, tenant string, now time.Time) (int64, error) {
+	var used int64
+	err := db.QueryRowContext(ctx, `SELECT COALESCE(SUM(quantity),0) FROM (
+ SELECT quantity, owner FROM (`+OwnedReservations+`) WHERE state='held'
+ UNION ALL
+ SELECT quantity, tenant FROM tenant_ceiling_holds WHERE julianday(expires_at)>julianday(?)
+ ) WHERE ?='' OR owner=?`, now.UTC().Format(time.RFC3339Nano), tenant, tenant).Scan(&used)
+	if err != nil {
+		return 0, fmt.Errorf("read tenant compute usage: %w", err)
+	}
+	return used, nil
+}
+
+func (s Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+// Minutes rounds a reservation up to the next whole credit unit. Fractional
+// requests must not evade the ceiling by truncating to zero.
+func Minutes(amount float64) (int64, error) {
+	if math.IsNaN(amount) || amount <= 0 || amount >= float64(math.MaxInt64) {
+		return 0, errors.New("invalid compute minute quantity")
+	}
+	return int64(math.Ceil(amount)), nil
+}
+
+// AcquireCeilingHold takes the SQLite writer lock before reading the counter.
+// Another process can only see a committed hold or its replacement.
 func (s Service) AcquireCeilingHold(ctx context.Context, tenant string, amount float64, window time.Duration) (string, error) {
-	if s.DB == nil || s.TenantCeilingMinutes <= 0 || tenant == "" {
+	if s.TenantCeilingMinutes <= 0 {
 		return "", nil
 	}
-	requested := int64(amount)
-	if requested < 1 {
-		requested = 1
+	if s.DB == nil || strings.TrimSpace(tenant) == "" || window < time.Second {
+		return "", errors.New("tenant, ledger and positive hold window required for compute ceiling")
 	}
-	holdID := uuid.NewString()
-	now := time.Now
-	if s.Now != nil {
-		now = s.Now
-	}
-	current := now().UTC()
-	expires := current.Add(window).Format(time.RFC3339Nano)
-	result, err := s.DB.ExecContext(ctx, `INSERT INTO tenant_ceiling_holds (id,tenant,quantity,expires_at) SELECT ?,?,?,? WHERE (? + COALESCE((SELECT SUM(quantity) FROM tenant_ceiling_holds WHERE tenant=? AND expires_at>?),0)) <= ?`, holdID, tenant, requested, expires, requested, tenant, current.Format(time.RFC3339Nano), s.TenantCeilingMinutes)
+	requested, err := Minutes(amount)
 	if err != nil {
+		return "", err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	now := s.now()
+	id := uuid.NewString()
+	if _, err = tx.ExecContext(ctx, `INSERT INTO tenant_ceiling_holds (id,tenant,quantity,expires_at) VALUES (?,?,?,?)`, id, tenant, requested, now.Add(window).Format(time.RFC3339Nano)); err != nil {
 		return "", fmt.Errorf("acquire tenant ceiling hold: %w", err)
 	}
-	if result == nil {
-		return "", fmt.Errorf("acquire tenant ceiling hold: database returned no result")
-	}
-	rows, err := result.RowsAffected()
+	used, err := CeilingUsage(ctx, tx, tenant, now)
 	if err != nil {
-		return "", fmt.Errorf("check tenant ceiling hold: %w", err)
+		return "", err
 	}
-	if rows == 0 {
-		return "", &CeilingError{Used: 0, Requested: requested, Limit: s.TenantCeilingMinutes}
+	if used > s.TenantCeilingMinutes {
+		return "", &CeilingError{Used: used - requested, Requested: requested, Limit: s.TenantCeilingMinutes}
 	}
-	return holdID, nil
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	return id, nil
+}
+
+// RecordReservation consumes a live hold for this exact tenant, intent and
+// quantity. A slow credit call cannot resurrect an expired admission.
+func (s Service) RecordReservation(ctx context.Context, hold, intent, reservation string, quantity int64, at time.Time) error {
+	if s.DB == nil || reservation == "" || quantity <= 0 {
+		return errors.New("invalid reservation or missing ledger")
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if s.TenantCeilingMinutes > 0 {
+		result, err := tx.ExecContext(ctx, `DELETE FROM tenant_ceiling_holds WHERE id=? AND quantity=?
+ AND tenant=(SELECT requested_by FROM instance_intents WHERE id=? AND state='open')
+ AND julianday(expires_at)>julianday(?)`, hold, quantity, intent, s.now().Format(time.RFC3339Nano))
+		if err != nil {
+			return err
+		}
+		count, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if count != 1 {
+			return errors.New("compute ceiling hold expired or changed")
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO reservations (id,intent_id,meter_key,state,held_at,quantity) VALUES (?,?,'compute_minutes','held',?,?)`, reservation, intent, at.UTC().Format(time.RFC3339Nano), quantity); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s Service) ReleaseCeilingHold(ctx context.Context, id string) error {
@@ -93,18 +163,21 @@ func (e *CeilingError) Error() string {
 func (e *CeilingError) Unwrap() error { return ErrCeilingExceeded }
 
 func (s Service) CheckCeiling(ctx context.Context, user string, amount float64) error {
-	if s.DB == nil || s.TenantCeilingMinutes <= 0 || user == "" {
+	if s.TenantCeilingMinutes <= 0 {
 		return nil
 	}
-	var used int64
-	if err := s.DB.QueryRowContext(ctx, `SELECT COALESCE(SUM(r.quantity),0) FROM reservations r JOIN instance_intents i ON i.id=r.intent_id WHERE i.requested_by=? AND r.state='held'`, user).Scan(&used); err != nil {
-		return fmt.Errorf("read tenant compute usage: %w", err)
+	if s.DB == nil || strings.TrimSpace(user) == "" {
+		return errors.New("tenant and ledger required for compute ceiling")
 	}
-	requested := int64(amount)
-	if requested < 1 {
-		requested = 1
+	used, err := CeilingUsage(ctx, s.DB, user, s.now())
+	if err != nil {
+		return err
 	}
-	if used+requested > s.TenantCeilingMinutes {
+	requested, err := Minutes(amount)
+	if err != nil {
+		return err
+	}
+	if requested > s.TenantCeilingMinutes-used {
 		return &CeilingError{Used: used, Requested: requested, Limit: s.TenantCeilingMinutes}
 	}
 	return nil

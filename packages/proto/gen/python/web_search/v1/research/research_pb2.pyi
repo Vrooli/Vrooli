@@ -89,7 +89,7 @@ class RunL2Request(_message.Message):
     def __init__(self, query: _Optional[str] = ..., top_n: _Optional[int] = ..., capture: _Optional[bool] = ..., policy: _Optional[_Union[EvidencePolicy, _Mapping]] = ..., questions: _Optional[_Iterable[_Union[ResearchQuestion, _Mapping]]] = ..., parent_run_id: _Optional[str] = ...) -> None: ...
 
 class RunL2Response(_message.Message):
-    __slots__ = ("brief", "synthesis", "abstained", "captured_finding_ids", "degraded_engines", "abstain_reason", "excerpts", "evidence_receipt_ids", "fetch_failures", "assessments", "coverage")
+    __slots__ = ("brief", "synthesis", "abstained", "captured_finding_ids", "degraded_engines", "abstain_reason", "excerpts", "evidence_receipt_ids", "fetch_failures", "assessments", "coverage", "recovery")
     BRIEF_FIELD_NUMBER: _ClassVar[int]
     SYNTHESIS_FIELD_NUMBER: _ClassVar[int]
     ABSTAINED_FIELD_NUMBER: _ClassVar[int]
@@ -101,6 +101,7 @@ class RunL2Response(_message.Message):
     FETCH_FAILURES_FIELD_NUMBER: _ClassVar[int]
     ASSESSMENTS_FIELD_NUMBER: _ClassVar[int]
     COVERAGE_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_FIELD_NUMBER: _ClassVar[int]
     brief: Brief
     synthesis: str
     abstained: bool
@@ -112,7 +113,8 @@ class RunL2Response(_message.Message):
     fetch_failures: _containers.RepeatedCompositeFieldContainer[FetchFailure]
     assessments: _containers.RepeatedCompositeFieldContainer[ClaimAssessment]
     coverage: _containers.RepeatedCompositeFieldContainer[QuestionCoverage]
-    def __init__(self, brief: _Optional[_Union[Brief, _Mapping]] = ..., synthesis: _Optional[str] = ..., abstained: _Optional[bool] = ..., captured_finding_ids: _Optional[_Iterable[str]] = ..., degraded_engines: _Optional[_Iterable[_Union[_search_pb2.EngineIssue, _Mapping]]] = ..., abstain_reason: _Optional[str] = ..., excerpts: _Optional[_Iterable[_Union[DocumentExcerpt, _Mapping]]] = ..., evidence_receipt_ids: _Optional[_Iterable[str]] = ..., fetch_failures: _Optional[_Iterable[_Union[FetchFailure, _Mapping]]] = ..., assessments: _Optional[_Iterable[_Union[ClaimAssessment, _Mapping]]] = ..., coverage: _Optional[_Iterable[_Union[QuestionCoverage, _Mapping]]] = ...) -> None: ...
+    recovery: _containers.RepeatedCompositeFieldContainer[SourceRecovery]
+    def __init__(self, brief: _Optional[_Union[Brief, _Mapping]] = ..., synthesis: _Optional[str] = ..., abstained: _Optional[bool] = ..., captured_finding_ids: _Optional[_Iterable[str]] = ..., degraded_engines: _Optional[_Iterable[_Union[_search_pb2.EngineIssue, _Mapping]]] = ..., abstain_reason: _Optional[str] = ..., excerpts: _Optional[_Iterable[_Union[DocumentExcerpt, _Mapping]]] = ..., evidence_receipt_ids: _Optional[_Iterable[str]] = ..., fetch_failures: _Optional[_Iterable[_Union[FetchFailure, _Mapping]]] = ..., assessments: _Optional[_Iterable[_Union[ClaimAssessment, _Mapping]]] = ..., coverage: _Optional[_Iterable[_Union[QuestionCoverage, _Mapping]]] = ..., recovery: _Optional[_Iterable[_Union[SourceRecovery, _Mapping]]] = ...) -> None: ...
 
 class FetchFailure(_message.Message):
     __slots__ = ("url", "code", "message", "retryable", "receipt_id")
@@ -297,7 +299,7 @@ class PinSourcePassagesRequest(_message.Message):
     def __init__(self, url: _Optional[str] = ..., max_passage_bytes: _Optional[int] = ...) -> None: ...
 
 class PinSourcePassagesResponse(_message.Message):
-    __slots__ = ("access_status", "requested_url", "fetched_url", "locator", "receipt", "passages", "passage_truncated", "http_status")
+    __slots__ = ("access_status", "requested_url", "fetched_url", "locator", "receipt", "passages", "passage_truncated", "http_status", "recovery")
     ACCESS_STATUS_FIELD_NUMBER: _ClassVar[int]
     REQUESTED_URL_FIELD_NUMBER: _ClassVar[int]
     FETCHED_URL_FIELD_NUMBER: _ClassVar[int]
@@ -306,6 +308,7 @@ class PinSourcePassagesResponse(_message.Message):
     PASSAGES_FIELD_NUMBER: _ClassVar[int]
     PASSAGE_TRUNCATED_FIELD_NUMBER: _ClassVar[int]
     HTTP_STATUS_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_FIELD_NUMBER: _ClassVar[int]
     access_status: SourceAccessStatus
     requested_url: str
     fetched_url: str
@@ -314,7 +317,26 @@ class PinSourcePassagesResponse(_message.Message):
     passages: _containers.RepeatedCompositeFieldContainer[GetEvidencePassageResponse]
     passage_truncated: bool
     http_status: int
-    def __init__(self, access_status: _Optional[_Union[SourceAccessStatus, str]] = ..., requested_url: _Optional[str] = ..., fetched_url: _Optional[str] = ..., locator: _Optional[str] = ..., receipt: _Optional[_Union[GetEvidenceReceiptResponse, _Mapping]] = ..., passages: _Optional[_Iterable[_Union[GetEvidencePassageResponse, _Mapping]]] = ..., passage_truncated: _Optional[bool] = ..., http_status: _Optional[int] = ...) -> None: ...
+    recovery: SourceRecovery
+    def __init__(self, access_status: _Optional[_Union[SourceAccessStatus, str]] = ..., requested_url: _Optional[str] = ..., fetched_url: _Optional[str] = ..., locator: _Optional[str] = ..., receipt: _Optional[_Union[GetEvidenceReceiptResponse, _Mapping]] = ..., passages: _Optional[_Iterable[_Union[GetEvidencePassageResponse, _Mapping]]] = ..., passage_truncated: _Optional[bool] = ..., http_status: _Optional[int] = ..., recovery: _Optional[_Union[SourceRecovery, _Mapping]] = ...) -> None: ...
+
+class SourceRecovery(_message.Message):
+    __slots__ = ("url", "reason", "action", "instruction", "skill", "receipt_id", "http_status")
+    URL_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    ACTION_FIELD_NUMBER: _ClassVar[int]
+    INSTRUCTION_FIELD_NUMBER: _ClassVar[int]
+    SKILL_FIELD_NUMBER: _ClassVar[int]
+    RECEIPT_ID_FIELD_NUMBER: _ClassVar[int]
+    HTTP_STATUS_FIELD_NUMBER: _ClassVar[int]
+    url: str
+    reason: str
+    action: str
+    instruction: str
+    skill: str
+    receipt_id: str
+    http_status: int
+    def __init__(self, url: _Optional[str] = ..., reason: _Optional[str] = ..., action: _Optional[str] = ..., instruction: _Optional[str] = ..., skill: _Optional[str] = ..., receipt_id: _Optional[str] = ..., http_status: _Optional[int] = ...) -> None: ...
 
 class GetEvidenceAssessmentRequest(_message.Message):
     __slots__ = ("assessment_id",)
@@ -479,7 +501,7 @@ class AnswerRequest(_message.Message):
     def __init__(self, query: _Optional[str] = ..., effort: _Optional[str] = ..., max_age_seconds: _Optional[int] = ..., source_domains: _Optional[_Iterable[str]] = ..., minimum_sources: _Optional[int] = ..., top_n: _Optional[int] = ..., capture: _Optional[bool] = ..., finding_id: _Optional[str] = ..., policy: _Optional[_Union[EvidencePolicy, _Mapping]] = ..., questions: _Optional[_Iterable[_Union[ResearchQuestion, _Mapping]]] = ..., parent_run_id: _Optional[str] = ...) -> None: ...
 
 class AnswerResponse(_message.Message):
-    __slots__ = ("status", "answer_kind", "brief", "results", "finding_ids", "abstained", "reason", "checked_at", "live_calls", "cached", "gaps", "captured_finding_ids", "assessments", "coverage")
+    __slots__ = ("status", "answer_kind", "brief", "results", "finding_ids", "abstained", "reason", "checked_at", "live_calls", "cached", "gaps", "captured_finding_ids", "assessments", "coverage", "recovery")
     STATUS_FIELD_NUMBER: _ClassVar[int]
     ANSWER_KIND_FIELD_NUMBER: _ClassVar[int]
     BRIEF_FIELD_NUMBER: _ClassVar[int]
@@ -494,6 +516,7 @@ class AnswerResponse(_message.Message):
     CAPTURED_FINDING_IDS_FIELD_NUMBER: _ClassVar[int]
     ASSESSMENTS_FIELD_NUMBER: _ClassVar[int]
     COVERAGE_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_FIELD_NUMBER: _ClassVar[int]
     status: str
     answer_kind: str
     brief: Brief
@@ -508,7 +531,8 @@ class AnswerResponse(_message.Message):
     captured_finding_ids: _containers.RepeatedScalarFieldContainer[str]
     assessments: _containers.RepeatedCompositeFieldContainer[ClaimAssessment]
     coverage: _containers.RepeatedCompositeFieldContainer[QuestionCoverage]
-    def __init__(self, status: _Optional[str] = ..., answer_kind: _Optional[str] = ..., brief: _Optional[_Union[Brief, _Mapping]] = ..., results: _Optional[_Iterable[_Union[_search_pb2.SearchResult, _Mapping]]] = ..., finding_ids: _Optional[_Iterable[str]] = ..., abstained: _Optional[bool] = ..., reason: _Optional[str] = ..., checked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., live_calls: _Optional[int] = ..., cached: _Optional[bool] = ..., gaps: _Optional[_Iterable[str]] = ..., captured_finding_ids: _Optional[_Iterable[str]] = ..., assessments: _Optional[_Iterable[_Union[ClaimAssessment, _Mapping]]] = ..., coverage: _Optional[_Iterable[_Union[QuestionCoverage, _Mapping]]] = ...) -> None: ...
+    recovery: _containers.RepeatedCompositeFieldContainer[SourceRecovery]
+    def __init__(self, status: _Optional[str] = ..., answer_kind: _Optional[str] = ..., brief: _Optional[_Union[Brief, _Mapping]] = ..., results: _Optional[_Iterable[_Union[_search_pb2.SearchResult, _Mapping]]] = ..., finding_ids: _Optional[_Iterable[str]] = ..., abstained: _Optional[bool] = ..., reason: _Optional[str] = ..., checked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., live_calls: _Optional[int] = ..., cached: _Optional[bool] = ..., gaps: _Optional[_Iterable[str]] = ..., captured_finding_ids: _Optional[_Iterable[str]] = ..., assessments: _Optional[_Iterable[_Union[ClaimAssessment, _Mapping]]] = ..., coverage: _Optional[_Iterable[_Union[QuestionCoverage, _Mapping]]] = ..., recovery: _Optional[_Iterable[_Union[SourceRecovery, _Mapping]]] = ...) -> None: ...
 
 class WaitResearchRequest(_message.Message):
     __slots__ = ("run_id", "timeout_seconds")

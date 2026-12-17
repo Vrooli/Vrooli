@@ -782,6 +782,9 @@ message ListAsksRequest {
   // Only asks from these senders (the Ask.sender text, matched exactly); empty
   // is every sender.
   repeated string senders = 8;
+  // Human-only filter for Agent Manager sandbox review decisions. Matches the
+  // exact canonical run UUID in the issuing event correlation, across revisions.
+  string agent_manager_run_id = 9;
 }
 message ListAsksResponse {
   repeated Ask asks = 1;

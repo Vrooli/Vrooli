@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "device-studio",
-  "input_digest": "sha256:beb6ca5374c6b1a4bddfbcaa9fdcf5886dfb598965e2d1df03ba485141076db8",
+  "input_digest": "sha256:7c9006eb064c9a6384f1c7a8a703da801fb6863b8b2c6a356ca64eabf8352fdd",
   "input_files": [
     "schemas/ai-gateway/v1/inference/inference.proto",
     "schemas/ai-gateway/v1/shared/gateway.proto",

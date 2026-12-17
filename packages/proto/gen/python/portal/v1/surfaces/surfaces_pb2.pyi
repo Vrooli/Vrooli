@@ -124,6 +124,12 @@ class ApplicationLifecycleResponse(_message.Message):
     observed_at: _timestamp_pb2.Timestamp
     def __init__(self, application: _Optional[_Union[Application, _Mapping]] = ..., outcome: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
+class EnableDeviceControlRequest(_message.Message):
+    __slots__ = ("access_token",)
+    ACCESS_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    access_token: str
+    def __init__(self, access_token: _Optional[str] = ...) -> None: ...
+
 class SourceStatus(_message.Message):
     __slots__ = ("owner_scenario", "state", "reason_code")
     OWNER_SCENARIO_FIELD_NUMBER: _ClassVar[int]

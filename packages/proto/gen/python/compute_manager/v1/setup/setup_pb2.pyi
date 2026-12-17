@@ -40,18 +40,22 @@ class Probe(_message.Message):
     def __init__(self, id: _Optional[str] = ..., method: _Optional[str] = ..., path: _Optional[str] = ..., permission: _Optional[str] = ..., read_only: _Optional[bool] = ...) -> None: ...
 
 class Offer(_message.Message):
-    __slots__ = ("id", "label", "cpu", "memory", "regions")
+    __slots__ = ("id", "label", "cpu", "memory", "regions", "vcpu_count", "memory_gb")
     ID_FIELD_NUMBER: _ClassVar[int]
     LABEL_FIELD_NUMBER: _ClassVar[int]
     CPU_FIELD_NUMBER: _ClassVar[int]
     MEMORY_FIELD_NUMBER: _ClassVar[int]
     REGIONS_FIELD_NUMBER: _ClassVar[int]
+    VCPU_COUNT_FIELD_NUMBER: _ClassVar[int]
+    MEMORY_GB_FIELD_NUMBER: _ClassVar[int]
     id: str
     label: str
     cpu: str
     memory: str
     regions: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, id: _Optional[str] = ..., label: _Optional[str] = ..., cpu: _Optional[str] = ..., memory: _Optional[str] = ..., regions: _Optional[_Iterable[str]] = ...) -> None: ...
+    vcpu_count: int
+    memory_gb: int
+    def __init__(self, id: _Optional[str] = ..., label: _Optional[str] = ..., cpu: _Optional[str] = ..., memory: _Optional[str] = ..., regions: _Optional[_Iterable[str]] = ..., vcpu_count: _Optional[int] = ..., memory_gb: _Optional[int] = ...) -> None: ...
 
 class Provider(_message.Message):
     __slots__ = ("id", "name", "console_url", "credential_logical_id", "credential_field", "credential_label", "credential_scopes", "console_steps", "probes", "offers", "billing_facts")

@@ -57,6 +57,9 @@ const (
 	// MetricsServiceGetDiskDetailProcedure is the fully-qualified name of the MetricsService's
 	// GetDiskDetail RPC.
 	MetricsServiceGetDiskDetailProcedure = "/vrooli.system_monitor.v1.metrics.MetricsService/GetDiskDetail"
+	// MetricsServiceGetDiskReadActivityProcedure is the fully-qualified name of the MetricsService's
+	// GetDiskReadActivity RPC.
+	MetricsServiceGetDiskReadActivityProcedure = "/vrooli.system_monitor.v1.metrics.MetricsService/GetDiskReadActivity"
 )
 
 // MetricsServiceClient is a client for the vrooli.system_monitor.v1.metrics.MetricsService service.
@@ -76,6 +79,8 @@ type MetricsServiceClient interface {
 	GetMetricsTimeline(context.Context, *connect.Request[metrics.GetMetricsTimelineRequest]) (*connect.Response[metrics.GetMetricsTimelineResponse], error)
 	// GetDiskDetail returns disk usage details.
 	GetDiskDetail(context.Context, *connect.Request[metrics.GetDiskDetailRequest]) (*connect.Response[metrics.GetDiskDetailResponse], error)
+	// GetDiskReadActivity runs one bounded on-demand process read sample.
+	GetDiskReadActivity(context.Context, *connect.Request[metrics.GetDiskReadActivityRequest]) (*connect.Response[metrics.GetDiskReadActivityResponse], error)
 }
 
 // NewMetricsServiceClient constructs a client for the
@@ -138,6 +143,12 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(metricsServiceMethods.ByName("GetDiskDetail")),
 			connect.WithClientOptions(opts...),
 		),
+		getDiskReadActivity: connect.NewClient[metrics.GetDiskReadActivityRequest, metrics.GetDiskReadActivityResponse](
+			httpClient,
+			baseURL+MetricsServiceGetDiskReadActivityProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("GetDiskReadActivity")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -151,6 +162,7 @@ type metricsServiceClient struct {
 	getInfrastructureMonitor *connect.Client[metrics.GetInfrastructureMonitorRequest, metrics.GetInfrastructureMonitorResponse]
 	getMetricsTimeline       *connect.Client[metrics.GetMetricsTimelineRequest, metrics.GetMetricsTimelineResponse]
 	getDiskDetail            *connect.Client[metrics.GetDiskDetailRequest, metrics.GetDiskDetailResponse]
+	getDiskReadActivity      *connect.Client[metrics.GetDiskReadActivityRequest, metrics.GetDiskReadActivityResponse]
 }
 
 // GetCurrentMetrics calls vrooli.system_monitor.v1.metrics.MetricsService.GetCurrentMetrics.
@@ -194,6 +206,11 @@ func (c *metricsServiceClient) GetDiskDetail(ctx context.Context, req *connect.R
 	return c.getDiskDetail.CallUnary(ctx, req)
 }
 
+// GetDiskReadActivity calls vrooli.system_monitor.v1.metrics.MetricsService.GetDiskReadActivity.
+func (c *metricsServiceClient) GetDiskReadActivity(ctx context.Context, req *connect.Request[metrics.GetDiskReadActivityRequest]) (*connect.Response[metrics.GetDiskReadActivityResponse], error) {
+	return c.getDiskReadActivity.CallUnary(ctx, req)
+}
+
 // MetricsServiceHandler is an implementation of the vrooli.system_monitor.v1.metrics.MetricsService
 // service.
 type MetricsServiceHandler interface {
@@ -212,6 +229,8 @@ type MetricsServiceHandler interface {
 	GetMetricsTimeline(context.Context, *connect.Request[metrics.GetMetricsTimelineRequest]) (*connect.Response[metrics.GetMetricsTimelineResponse], error)
 	// GetDiskDetail returns disk usage details.
 	GetDiskDetail(context.Context, *connect.Request[metrics.GetDiskDetailRequest]) (*connect.Response[metrics.GetDiskDetailResponse], error)
+	// GetDiskReadActivity runs one bounded on-demand process read sample.
+	GetDiskReadActivity(context.Context, *connect.Request[metrics.GetDiskReadActivityRequest]) (*connect.Response[metrics.GetDiskReadActivityResponse], error)
 }
 
 // NewMetricsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -269,6 +288,12 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 		connect.WithSchema(metricsServiceMethods.ByName("GetDiskDetail")),
 		connect.WithHandlerOptions(opts...),
 	)
+	metricsServiceGetDiskReadActivityHandler := connect.NewUnaryHandler(
+		MetricsServiceGetDiskReadActivityProcedure,
+		svc.GetDiskReadActivity,
+		connect.WithSchema(metricsServiceMethods.ByName("GetDiskReadActivity")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.system_monitor.v1.metrics.MetricsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MetricsServiceGetCurrentMetricsProcedure:
@@ -287,6 +312,8 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 			metricsServiceGetMetricsTimelineHandler.ServeHTTP(w, r)
 		case MetricsServiceGetDiskDetailProcedure:
 			metricsServiceGetDiskDetailHandler.ServeHTTP(w, r)
+		case MetricsServiceGetDiskReadActivityProcedure:
+			metricsServiceGetDiskReadActivityHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -326,4 +353,8 @@ func (UnimplementedMetricsServiceHandler) GetMetricsTimeline(context.Context, *c
 
 func (UnimplementedMetricsServiceHandler) GetDiskDetail(context.Context, *connect.Request[metrics.GetDiskDetailRequest]) (*connect.Response[metrics.GetDiskDetailResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.system_monitor.v1.metrics.MetricsService.GetDiskDetail is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) GetDiskReadActivity(context.Context, *connect.Request[metrics.GetDiskReadActivityRequest]) (*connect.Response[metrics.GetDiskReadActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.system_monitor.v1.metrics.MetricsService.GetDiskReadActivity is not implemented"))
 }

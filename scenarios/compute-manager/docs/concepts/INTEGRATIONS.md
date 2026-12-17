@@ -118,47 +118,31 @@ catalog rather than a file in this repository.
 Nothing at runtime reads offer-desk. Its absence affects publishing an offer,
 never provisioning a machine.
 
-## Third-Party Services
+## Provider Integrations
 
-One cloud provider HTTP API per adapter. The adapter surface is four methods, so
-the coupling is small by design and a second provider changes no caller.
+The runtime registry exposes multiple provider types through the same four
+lifecycle operations: create, describe, list, and destroy. Their authority and
+readiness differ; registration alone does not mean a provider is ready for use.
 
-**Hetzner Cloud is the first adapter**, chosen for reasons that are contractual
-before they are technical:
+| Provider | Boundary | Current state |
+|---|---|---|
+| `hetzner` | Hetzner Cloud API; token resolved through Credential Authority at call time | Default remote provider. Setup verification is read-only; provisioning goes through the admission and reservation path. |
+| `digitalocean` | DigitalOcean API; scoped token resolved through Credential Authority at call time | Registered remote provider. Setup verification is read-only; provisioning goes through the admission and reservation path. |
+| `adopted-vps` | An existing operator-owned machine | Records an explicitly supplied target and declared cost. It does not create, inventory, or destroy the external machine; destroy is refused. |
+| `local-qemu` | Local QEMU process and host capacity broker | Registered for `headless-linux` and `desktop-linux`; requires capacity admission and stays unavailable if capacity recovery or admission is unavailable. |
+| `akash` | Akash `sandbox-2` adapter | Registered but stub-gated. Setup actions and read-only probes are disabled, and no valid price fact exists, so provisioning is blocked. This is not a live Akash integration. |
 
-1. Its standard terms permit granting third parties use rights, with the account
-   holder remaining the sole contracting party. Only three of seven providers
-   surveyed permit reselling at all. Amazon, Scaleway for virtual machines, Fly
-   and Vultr without written permission all forbid it.
-2. It bills outbound traffic only. Amazon's small-instance product counts inbound
-   traffic against the same allowance, which for a publicly reachable machine
-   turns a fixed cost into one an attacker controls.
-3. Inbound UDP on arbitrary ports is unencumbered.
-4. Its included traffic allowance is roughly twenty times DigitalOcean's.
+Provider terms, resale suitability, prices, and payment requirements are not
+established by this runtime contract. Review current provider and service
+terms, and record the decision before enabling a customer-facing resale path.
+Never infer commercial approval from an adapter being registered.
 
-Costs to price in: it raised prices in June 2026, shared instances by about a
-third and dedicated instances by roughly 120 to 175 percent, so it is inexpensive but not
-price-stable. It rounds a partial hour up to a full hour, which makes short-lived
-instances a margin problem. Its terms also prohibit cryptocurrency mining, which
-is a real abuse exposure for anyone reselling general-purpose compute.
-
-DigitalOcean is the intended second adapter, for per-second billing and
-geographic diversification. One constraint travels with that choice and should
-be recorded before it surprises anyone: DigitalOcean requires every end customer
-to individually accept DigitalOcean's own terms, so it can carry Vrooli's own
-capacity and capacity for a customer who holds their own account, but it cannot
-carry a white-labelled sale to a subscriber who holds no cloud account at all.
-That audience is servable on Hetzner only.
-
-A method note worth carrying forward: **a provider's general terms are not the
-whole contract.** Scaleway's reselling prohibition exists only in a per-service
-annex that explicitly overrides the general terms on conflict. Check the
-service-specific conditions, not just the headline agreement.
-
-Credentials for every provider resolve through the credential authority at call
-time. No provider token is written to this scenario's database, its process
-environment, or a command line. See
-[../reference/configuration.md](../reference/configuration.md).
+Cloud credentials resolve through Credential Authority at call time; provider
+tokens are not stored in this scenario's database, process environment, or a
+command line. See
+[../reference/configuration.md](../reference/configuration.md). Akash remains
+stub-gated, while adopted-VPS and local-QEMU do not use cloud-provider API
+tokens.
 
 ## Future Consumers
 

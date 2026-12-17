@@ -122,8 +122,9 @@ message TeamInput {
   bool archived = 12;
   string home_path = 13;
 }
-message ListTeamsRequest {}
-message ListTeamsResponse { repeated Team teams = 1; }
+message ListTeamsRequest { bool include_roster = 1; }
+message TeamRoster { repeated string agent_ids = 1; }
+message ListTeamsResponse { repeated Team teams = 1; map<string, TeamRoster> rosters = 2; }
 message GetTeamRequest { string id = 1; }
 message CreateTeamRequest { TeamInput team = 1; }
 message UpdateTeamRequest { string id = 1; TeamInput team = 2; google.protobuf.FieldMask update_mask = 3; }

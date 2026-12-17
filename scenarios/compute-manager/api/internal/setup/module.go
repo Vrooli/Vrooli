@@ -7,10 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	"compute-manager/internal/module"
+	"compute-manager/internal/ownership"
 	"compute-manager/internal/provider"
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
@@ -41,8 +43,38 @@ func NewModule(database db, resolve TokenResolver, publisher operatordecision.Pu
 
 func NewModuleWithCredentialStatus(database db, resolve TokenResolver, configured CredentialConfiguredResolver, publisher operatordecision.Publisher) module.Module {
 	s := &service{repo: Repository{DB: database}, resolve: resolve, configured: configured, publisher: publisher, client: &http.Client{Timeout: 20 * time.Second}, now: time.Now}
-	path, handler := setupconnect.NewSetupServiceHandler(s)
+	path, handler := setupconnect.NewSetupServiceHandler(s, ownership.ProviderOperator(setupconnect.SetupServiceListProvidersProcedure))
 	return module.Module{Name: "setup", Mount: func(r *mux.Router) { r.PathPrefix(path).Handler(handler) }, Endpoints: Endpoints}
+}
+
+// ProviderConfigured keeps credential field names at the setup boundary.
+func ProviderConfigured(configured CredentialConfiguredResolver) func(context.Context, string) (bool, error) {
+	return func(ctx context.Context, name string) (bool, error) {
+		item := findProvider(name)
+		if item == nil || item.CredentialField == "" || configured == nil {
+			return false, errors.New("provider credential descriptor unavailable")
+		}
+		return configured(ctx, item.CredentialField)
+	}
+}
+
+// PurchaseCheck shares the setup evaluator with provision. It reads saved
+// evidence and credential status only, never the credential or provider API.
+func PurchaseCheck(database db, configured CredentialConfiguredResolver) func(context.Context, string, string, string) (bool, error) {
+	s := service{repo: Repository{DB: database}, configured: configured, now: time.Now}
+	return func(ctx context.Context, providerID, region, size string) (bool, error) {
+		item := findProvider(providerID)
+		if item == nil {
+			return false, nil
+		}
+		for _, offer := range item.Offers {
+			if offer.ID == size && slices.Contains(offer.Regions, region) {
+				r, err := s.readiness(ctx, *item)
+				return err == nil && r.PurchaseEnabled && r.CredentialStatus == "configured", err
+			}
+		}
+		return false, nil
+	}
 }
 
 func (s *service) ListProviders(context.Context, *connect.Request[setupv1.ListProvidersRequest]) (*connect.Response[setupv1.ListProvidersResponse], error) {
@@ -372,7 +404,21 @@ func providerProto(item Provider) *setupv1.Provider {
 		out.Probes = append(out.Probes, &setupv1.Probe{Id: p.ID, Method: p.Method, Path: p.Path, Permission: p.Permission, ReadOnly: p.ReadOnly})
 	}
 	for _, offer := range item.Offers {
-		out.Offers = append(out.Offers, &setupv1.Offer{Id: offer.ID, Label: offer.Label, Cpu: offer.CPU, Memory: offer.Memory, Regions: offer.Regions})
+		entry := &setupv1.Offer{
+			Id: offer.ID, Label: offer.Label, Regions: offer.Regions,
+			VcpuCount: offer.VCPUCount, MemoryGb: offer.MemoryGB,
+		}
+		if offer.VCPUCount > 0 {
+			unit := "vCPU"
+			if offer.SharedCPU {
+				unit = "shared vCPU"
+			}
+			entry.Cpu = fmt.Sprintf("%d %s", offer.VCPUCount, unit)
+		}
+		if offer.MemoryGB > 0 {
+			entry.Memory = fmt.Sprintf("%d GB", offer.MemoryGB)
+		}
+		out.Offers = append(out.Offers, entry)
 	}
 	return out
 }

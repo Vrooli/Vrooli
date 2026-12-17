@@ -1,6 +1,12 @@
 {
   "principals": [
     {
+      "name": "compute-manager-notification-hub",
+      "resource": "notification-hub",
+      "audience": "scenario-authenticator:notification-hub",
+      "scopes": ["notification-hub:send"]
+    },
+    {
       "name": "compute-manager-event-publisher",
       "resource": "vrooli-events",
       "audience": "scenario-authenticator:vrooli-events",

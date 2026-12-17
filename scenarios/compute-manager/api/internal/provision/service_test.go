@@ -12,23 +12,33 @@ import (
 	"compute-manager/internal/intent"
 	"compute-manager/internal/meter"
 	"compute-manager/internal/provider"
+	internalstore "compute-manager/internal/store"
 	"github.com/vrooli/vrooli/packages/provider-effect-gate"
 	_ "modernc.org/sqlite"
 )
 
-type ledgerDB struct{ queries []string }
-
-type affectedRows int64
-
-func (r affectedRows) LastInsertId() (int64, error) { return 1, nil }
-func (r affectedRows) RowsAffected() (int64, error) { return int64(r), nil }
-
-func (d *ledgerDB) ExecContext(_ context.Context, query string, _ ...any) (sql.Result, error) {
-	d.queries = append(d.queries, query)
-	return affectedRows(1), nil
+func fixtureLedger(t *testing.T) *sql.DB {
+	t.Helper()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(1)
+	t.Cleanup(func() { db.Close() })
+	if _, err = db.Exec(internalstore.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	return db
 }
 
-func (*ledgerDB) QueryContext(context.Context, string, ...any) (*sql.Rows, error) { return nil, nil }
+func assertRefusal(t *testing.T, db *sql.DB, decision string) {
+	t.Helper()
+	var stored string
+	var holds int
+	if err := db.QueryRow(`SELECT a.decision,(SELECT count(*) FROM reservations) FROM spend_admissions a JOIN spend_quotes q ON q.id=a.quote_id AND q.state=a.decision`).Scan(&stored, &holds); err != nil || stored != decision || holds != 0 {
+		t.Fatalf("decision=%s reservations=%d err=%v", stored, holds, err)
+	}
+}
 
 type fixturePrices struct {
 	prices  map[string]PriceFact
@@ -54,10 +64,7 @@ func (f fixturePrices) LookupPrice(_ context.Context, providerName, region, size
 	return item, nil
 }
 
-func fixtureService(st intent.Store, cr meter.Credits, p provider.Provider, db interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-}) Service {
+func fixtureService(st intent.Store, cr meter.Credits, p provider.Provider, db *sql.DB) Service {
 	now := time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
 	return Service{Intents: intent.Service{Store: st, Provider: p, Now: func() time.Time { return now }}, Meter: meter.Service{Credits: cr}, Provider: p, Effects: fixtureLiveEffects(), Window: time.Hour, DB: db, Now: func() time.Time { return now }, Prices: fixturePrices{prices: map[string]PriceFact{
 		// Fixture-only split costs; these are not live Hetzner price evidence.
@@ -145,7 +152,7 @@ func TestCreateOrdersIntentReservationProvider(t *testing.T) {
 	st := &store{records: map[string]intent.Record{}, order: &order}
 	cr := &credits{order: &order}
 	p := &orderedProvider{order: &order}
-	svc := fixtureService(st, cr, p, &ledgerDB{})
+	svc := fixtureService(st, cr, p, fixtureLedger(t))
 	_, _, err := svc.Create(context.Background(), intent.Request{IdempotencyKey: "one", RequestedBy: "owner", Spec: provider.Spec{Region: "r", Size: "s"}}, 60)
 	if err != nil {
 		t.Fatal(err)
@@ -160,7 +167,7 @@ func TestUnknownProviderDefaultsClosedAfterPersistingIntentAndAdmission(t *testi
 	st := &store{records: map[string]intent.Record{}, order: &order}
 	credits := &credits{order: &order}
 	selected := &orderedProvider{order: &order, name: "akash"}
-	db := &ledgerDB{}
+	db := fixtureLedger(t)
 	svc := fixtureService(st, credits, selected, db)
 	closed, err := effectgate.New(effectgate.Config{})
 	if err != nil {
@@ -179,10 +186,7 @@ func TestUnknownProviderDefaultsClosedAfterPersistingIntentAndAdmission(t *testi
 	if len(order) != 1 || order[0] != "intent" || selected.CreateCalls != 0 {
 		t.Fatalf("intent/reservation/provider order=%v provider calls=%d", order, selected.CreateCalls)
 	}
-	joined := strings.Join(db.queries, "\n")
-	if !strings.Contains(joined, "INSERT INTO spend_quotes") || !strings.Contains(joined, "INSERT INTO spend_admissions") || strings.Contains(joined, "INSERT INTO reservations") {
-		t.Fatalf("closed Akash request did not persist its quote/admission before refusing: %s", joined)
-	}
+	assertRefusal(t, db, "refused_effect_gate")
 	_, _, retryErr := svc.Create(context.Background(), request, 60)
 	if retryErr == nil || !strings.Contains(retryErr.Error(), "requires reconciliation") || selected.CreateCalls != 0 || len(order) != 1 {
 		t.Fatalf("retry error=%v provider calls=%d order=%v", retryErr, selected.CreateCalls, order)
@@ -194,7 +198,7 @@ func TestCreateReleasesHoldWhenProviderFails(t *testing.T) {
 	st := &store{records: map[string]intent.Record{}, order: &order}
 	cr := &credits{order: &order}
 	p := &orderedProvider{order: &order, fail: true}
-	svc := fixtureService(st, cr, p, &ledgerDB{})
+	svc := fixtureService(st, cr, p, fixtureLedger(t))
 	_, _, err := svc.Create(context.Background(), intent.Request{IdempotencyKey: "two", RequestedBy: "owner", Spec: provider.Spec{Region: "r", Size: "s"}}, 60)
 	if err == nil || !cr.released {
 		t.Fatalf("err=%v released=%t", err, cr.released)
@@ -207,7 +211,7 @@ func TestCreateReportsFailureToPersistRefusedIntent(t *testing.T) {
 	st := &store{records: map[string]intent.Record{}, order: &order, transitionErr: writeErr}
 	cr := &credits{order: &order}
 	p := &orderedProvider{order: &order, fail: true}
-	svc := fixtureService(st, cr, p, &ledgerDB{})
+	svc := fixtureService(st, cr, p, fixtureLedger(t))
 	_, _, err := svc.Create(context.Background(), intent.Request{IdempotencyKey: "write-fail", RequestedBy: "owner", Spec: provider.Spec{Region: "r", Size: "s"}}, 60)
 	if !errors.Is(err, writeErr) || !cr.released {
 		t.Fatalf("error = %v, write error present = %t, reservation released = %t", err, errors.Is(err, writeErr), cr.released)
@@ -216,7 +220,7 @@ func TestCreateReportsFailureToPersistRefusedIntent(t *testing.T) {
 
 func TestCreatePersistsHeldReservationAndLinksInstance(t *testing.T) { // [REQ:COMPUTEM-P0-006]
 	order := []string{}
-	db := &ledgerDB{}
+	db := fixtureLedger(t)
 	st := &store{records: map[string]intent.Record{}, order: &order}
 	cr := &credits{order: &order}
 	p := &orderedProvider{order: &order}
@@ -225,14 +229,9 @@ func TestCreatePersistsHeldReservationAndLinksInstance(t *testing.T) { // [REQ:C
 	if err != nil {
 		t.Fatal(err)
 	}
-	reservationQueries := 0
-	for _, query := range db.queries {
-		if strings.Contains(query, "reservations") {
-			reservationQueries++
-		}
-	}
-	if created.ID == "" || reservationQueries != 2 {
-		t.Fatalf("created=%+v queries=%v", created, db.queries)
+	var linked string
+	if err := db.QueryRow(`SELECT instance_id FROM reservations WHERE state='held' AND quantity=60`).Scan(&linked); err != nil || linked != created.ID || linked == "" {
+		t.Fatalf("created=%+v linked=%s error=%v", created, linked, err)
 	}
 }
 
@@ -241,7 +240,7 @@ func TestCX23QuoteIsAdmittedAndProviderCalledOnce(t *testing.T) {
 	st := &store{records: map[string]intent.Record{}, order: &order}
 	cr := &credits{order: &order}
 	p := &orderedProvider{order: &order}
-	svc := fixtureService(st, cr, p, &ledgerDB{})
+	svc := fixtureService(st, cr, p, fixtureLedger(t))
 	_, created, err := svc.Create(context.Background(), intent.Request{IdempotencyKey: "cx23", RequestedBy: "owner", Provider: "hetzner", Spec: provider.Spec{Region: "nbg1", Size: "cx23"}}, 60)
 	if err != nil || created.ID == "" || p.CreateCalls != 1 {
 		t.Fatalf("created=%+v calls=%d err=%v", created, p.CreateCalls, err)
@@ -253,7 +252,7 @@ func TestCX33QuoteIsStoredAndRefusedBeforeProviderCall(t *testing.T) {
 	st := &store{records: map[string]intent.Record{}, order: &order}
 	cr := &credits{order: &order}
 	p := &orderedProvider{order: &order}
-	svc := fixtureService(st, cr, p, &ledgerDB{})
+	svc := fixtureService(st, cr, p, fixtureLedger(t))
 	record, _, err := svc.Create(context.Background(), intent.Request{IdempotencyKey: "cx33", RequestedBy: "owner", Provider: "hetzner", Spec: provider.Spec{Region: "nbg1", Size: "cx33"}}, 60)
 	if err == nil || !strings.Contains(err.Error(), "exceeds cap") || record.State != intent.StateRefused || p.CreateCalls != 0 || len(order) != 1 {
 		t.Fatalf("record=%+v calls=%d order=%v err=%v", record, p.CreateCalls, order, err)
@@ -265,13 +264,14 @@ func TestMissingBillingFactsAreStoredAsRefusal(t *testing.T) {
 	st := &store{records: map[string]intent.Record{}, order: &order}
 	cr := &credits{order: &order}
 	p := &orderedProvider{order: &order}
-	db := &ledgerDB{}
+	db := fixtureLedger(t)
 	svc := fixtureService(st, cr, p, db)
 	svc.Prices = fixturePrices{missing: true}
 	record, _, err := svc.Create(context.Background(), intent.Request{IdempotencyKey: "missing", RequestedBy: "owner", Provider: "hetzner", Spec: provider.Spec{Region: "nbg1", Size: "unknown"}}, 60)
-	if err == nil || record.State != intent.StateRefused || p.CreateCalls != 0 || len(db.queries) != 2 {
-		t.Fatalf("state=%s calls=%d writes=%v err=%v", record.State, p.CreateCalls, db.queries, err)
+	if err == nil || record.State != intent.StateRefused || p.CreateCalls != 0 {
+		t.Fatalf("state=%s calls=%d err=%v", record.State, p.CreateCalls, err)
 	}
+	assertRefusal(t, db, "refused_billing_facts")
 }
 
 func TestStaleBillingFactsAreRefusedBeforeProviderCall(t *testing.T) {
@@ -279,7 +279,7 @@ func TestStaleBillingFactsAreRefusedBeforeProviderCall(t *testing.T) {
 	st := &store{records: map[string]intent.Record{}, order: &order}
 	cr := &credits{order: &order}
 	p := &orderedProvider{order: &order}
-	db := &ledgerDB{}
+	db := fixtureLedger(t)
 	svc := fixtureService(st, cr, p, db)
 	prices := svc.Prices.(fixturePrices)
 	fact := prices.prices["cx23"]
@@ -287,9 +287,10 @@ func TestStaleBillingFactsAreRefusedBeforeProviderCall(t *testing.T) {
 	prices.prices["cx23"] = fact
 	svc.Prices = prices
 	record, _, err := svc.Create(context.Background(), intent.Request{IdempotencyKey: "stale", RequestedBy: "owner", Provider: "hetzner", Spec: provider.Spec{Region: "nbg1", Size: "cx23"}}, 60)
-	if err == nil || record.State != intent.StateRefused || p.CreateCalls != 0 || len(db.queries) != 2 {
-		t.Fatalf("state=%s calls=%d writes=%v err=%v", record.State, p.CreateCalls, db.queries, err)
+	if err == nil || record.State != intent.StateRefused || p.CreateCalls != 0 {
+		t.Fatalf("state=%s calls=%d err=%v", record.State, p.CreateCalls, err)
 	}
+	assertRefusal(t, db, "refused_billing_facts")
 }
 
 func TestCatalogueCurrencyAndTaxBasisMustMatchTheCap(t *testing.T) {
@@ -302,7 +303,7 @@ func TestCatalogueCurrencyAndTaxBasisMustMatchTheCap(t *testing.T) {
 			st := &store{records: map[string]intent.Record{}, order: &order}
 			cr := &credits{order: &order}
 			p := &orderedProvider{order: &order}
-			db := &ledgerDB{}
+			db := fixtureLedger(t)
 			svc := fixtureService(st, cr, p, db)
 			prices := svc.Prices.(fixturePrices)
 			fact := prices.prices["cx23"]
@@ -324,7 +325,7 @@ func TestCataloguePricingIsProviderNeutralAndGatedSourcesFailClosed(t *testing.T
 		st := &store{records: map[string]intent.Record{}, order: &order}
 		cr := &credits{order: &order}
 		p := &orderedProvider{order: &order, name: "digitalocean"}
-		svc := fixtureService(st, cr, p, &ledgerDB{})
+		svc := fixtureService(st, cr, p, fixtureLedger(t))
 		record, instance, err := svc.Create(context.Background(), intent.Request{IdempotencyKey: "do-quote", RequestedBy: "owner", Provider: "digitalocean", Spec: provider.Spec{Region: "nyc1", Size: "cx23"}}, 60)
 		if err != nil || record.State != intent.StateFulfilled || instance.ID == "" || p.CreateCalls != 1 {
 			t.Fatalf("record=%+v instance=%+v creates=%d err=%v", record, instance, p.CreateCalls, err)
@@ -335,7 +336,7 @@ func TestCataloguePricingIsProviderNeutralAndGatedSourcesFailClosed(t *testing.T
 		st := &store{records: map[string]intent.Record{}, order: &order}
 		cr := &credits{order: &order}
 		p := &orderedProvider{order: &order, name: "crypto"}
-		db := &ledgerDB{}
+		db := fixtureLedger(t)
 		svc := fixtureService(st, cr, p, db)
 		svc.Prices = fixturePrices{missing: true}
 		record, _, err := svc.Create(context.Background(), intent.Request{IdempotencyKey: "crypto-gate", RequestedBy: "owner", Provider: "crypto", Spec: provider.Spec{Region: "testnet", Size: "small"}}, 60)
@@ -348,7 +349,7 @@ func TestCataloguePricingIsProviderNeutralAndGatedSourcesFailClosed(t *testing.T
 		st := &store{records: map[string]intent.Record{}, order: &order}
 		cr := &credits{order: &order}
 		p := &orderedProvider{order: &order, name: "crypto"}
-		db := &ledgerDB{}
+		db := fixtureLedger(t)
 		svc := fixtureService(st, cr, p, db)
 		gate, err := effectgate.New(effectgate.Config{Default: effectgate.Stub, Modes: map[string]effectgate.Mode{"crypto": effectgate.Stub}})
 		if err != nil {
@@ -368,7 +369,7 @@ func TestCataloguePricingIsProviderNeutralAndGatedSourcesFailClosed(t *testing.T
 		st := &store{records: map[string]intent.Record{}, order: &order}
 		cr := &credits{order: &order}
 		p := &orderedProvider{order: &order, name: "adopted-vps"}
-		svc := fixtureService(st, cr, p, &ledgerDB{})
+		svc := fixtureService(st, cr, p, fixtureLedger(t))
 		prices := svc.Prices.(fixturePrices)
 		fact := prices.prices["cx23"]
 		fact.ServerMinor = 0
@@ -385,7 +386,7 @@ func TestCataloguePricingIsProviderNeutralAndGatedSourcesFailClosed(t *testing.T
 		st := &store{records: map[string]intent.Record{}, order: &order}
 		cr := &credits{order: &order}
 		p := &orderedProvider{order: &order, name: "adopted-vps"}
-		svc := fixtureService(st, cr, p, &ledgerDB{})
+		svc := fixtureService(st, cr, p, fixtureLedger(t))
 		svc.Prices = fixturePrices{missing: true}
 		record, _, err := svc.Create(context.Background(), intent.Request{IdempotencyKey: "adopt-missing-cost", RequestedBy: "owner", Provider: "adopted-vps", Spec: provider.Spec{Region: "manual", Size: "declared-cost"}}, 60)
 		if err == nil || record.State != intent.StateRefused || p.CreateCalls != 0 {
@@ -397,7 +398,7 @@ func TestCataloguePricingIsProviderNeutralAndGatedSourcesFailClosed(t *testing.T
 		st := &store{records: map[string]intent.Record{}, order: &order}
 		cr := &credits{order: &order}
 		p := &orderedProvider{order: &order, name: "adopted-vps"}
-		svc := fixtureService(st, cr, p, &ledgerDB{})
+		svc := fixtureService(st, cr, p, fixtureLedger(t))
 		prices := svc.Prices.(fixturePrices)
 		fact := prices.prices["cx23"]
 		fact.ServerMinor, fact.IPv4Minor = 500, 0
@@ -428,17 +429,9 @@ func (c *renewingCredits) ReleaseReservation(_ context.Context, id string) error
 func (*renewingCredits) FinalizeReservation(context.Context, string, float64) error { return nil }
 
 func TestRenewReservationsHoldsSuccessorBeforeReleasingPredecessor(t *testing.T) { // [REQ:COMPUTEM-P0-006]
-	db, err := sql.Open("sqlite", "file:renew-reservations?mode=memory&cache=shared")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	_, err = db.Exec(`CREATE TABLE instances (id TEXT PRIMARY KEY,tenant TEXT,reservation_id TEXT,state TEXT); CREATE TABLE reservations (id TEXT PRIMARY KEY,instance_id TEXT,supersedes TEXT,meter_key TEXT,state TEXT,held_at TEXT,settled_at TEXT,quantity INTEGER); INSERT INTO instances VALUES ('i1','owner','old','running'); INSERT INTO reservations VALUES ('old','i1','','compute_minutes','held','2026-09-04T00:00:00Z','',60);`)
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := renewalLedger(t, "running")
 	credits := &renewingCredits{}
-	if err := (Service{DB: db, Meter: meter.Service{Credits: credits}, Window: time.Hour}).RenewReservations(context.Background()); err != nil {
+	if err := (Service{DB: db, Meter: meter.Service{Credits: credits}, Window: time.Hour, Now: renewalTime}).RenewReservations(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := strings.Join(credits.order, ","), "reserve:next-1,release:old"; got != want {
@@ -455,4 +448,18 @@ func TestRenewReservationsHoldsSuccessorBeforeReleasingPredecessor(t *testing.T)
 	if err := db.QueryRow(`SELECT reservation_id FROM instances WHERE id='i1'`).Scan(&current); err != nil || current != "next-1" {
 		t.Fatalf("instance reservation = %q, %v", current, err)
 	}
+}
+
+func renewalTime() time.Time { return time.Date(2026, 9, 4, 1, 0, 0, 0, time.UTC) }
+func renewalLedger(t *testing.T, state string) *sql.DB {
+	db := fixtureLedger(t)
+	_, err := db.Exec(`INSERT INTO instances(id,provider,provider_instance_id,tenant,reservation_id,state,created_at,expires_at)
+ VALUES ('i1','fake','remote','owner','old',?,'2026-09-04T00:00:00Z','2026-09-05T00:00:00Z')`, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(`INSERT INTO reservations(id,intent_id,instance_id,meter_key,state,held_at,quantity) VALUES ('old','original','i1','compute_minutes','held','2026-09-04T00:00:00Z',60)`); err != nil {
+		t.Fatal(err)
+	}
+	return db
 }

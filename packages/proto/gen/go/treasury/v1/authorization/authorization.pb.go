@@ -995,8 +995,10 @@ type ReportOutcomeRequest struct {
 	SettlementId   string `protobuf:"bytes,4,opt,name=settlement_id,json=settlementId,proto3" json:"settlement_id,omitempty"`
 	InstrumentId   string `protobuf:"bytes,5,opt,name=instrument_id,json=instrumentId,proto3" json:"instrument_id,omitempty"`
 	IdempotencyKey string `protobuf:"bytes,6,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Optional "private-json" requests the untrusted response on this exact signed settlement.
+	Delivery      string `protobuf:"bytes,7,opt,name=delivery,proto3" json:"delivery,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ReportOutcomeRequest) Reset() {
@@ -1073,12 +1075,22 @@ func (x *ReportOutcomeRequest) GetIdempotencyKey() string {
 	return ""
 }
 
+func (x *ReportOutcomeRequest) GetDelivery() string {
+	if x != nil {
+		return x.Delivery
+	}
+	return ""
+}
+
 type ReportOutcomeResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Authorization *AuthorizationRecord   `protobuf:"bytes,1,opt,name=authorization,proto3" json:"authorization,omitempty"`
-	Settlement    *settlement.Charge     `protobuf:"bytes,2,opt,name=settlement,proto3" json:"settlement,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Absent by default. Delivery failure never changes the payment outcome.
+	DeliveryState         string               `protobuf:"bytes,3,opt,name=delivery_state,json=deliveryState,proto3" json:"delivery_state,omitempty"`
+	UntrustedResponseJson string               `protobuf:"bytes,4,opt,name=untrusted_response_json,json=untrustedResponseJson,proto3" json:"untrusted_response_json,omitempty"`
+	Authorization         *AuthorizationRecord `protobuf:"bytes,1,opt,name=authorization,proto3" json:"authorization,omitempty"`
+	Settlement            *settlement.Charge   `protobuf:"bytes,2,opt,name=settlement,proto3" json:"settlement,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *ReportOutcomeResponse) Reset() {
@@ -1109,6 +1121,20 @@ func (x *ReportOutcomeResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ReportOutcomeResponse.ProtoReflect.Descriptor instead.
 func (*ReportOutcomeResponse) Descriptor() ([]byte, []int) {
 	return file_treasury_v1_authorization_authorization_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ReportOutcomeResponse) GetDeliveryState() string {
+	if x != nil {
+		return x.DeliveryState
+	}
+	return ""
+}
+
+func (x *ReportOutcomeResponse) GetUntrustedResponseJson() string {
+	if x != nil {
+		return x.UntrustedResponseJson
+	}
+	return ""
 }
 
 func (x *ReportOutcomeResponse) GetAuthorization() *AuthorizationRecord {
@@ -1637,15 +1663,18 @@ const file_treasury_v1_authorization_authorization_proto_rawDesc = "" +
 	"\x12recurrence_seconds\x18\v \x01(\x03R\x11recurrenceSeconds\x12@\n" +
 	"\x0enext_charge_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\fnextChargeAt\"g\n" +
 	"\x19AgentListMandatesResponse\x12J\n" +
-	"\bmandates\x18\x01 \x03(\v2..vrooli.treasury.v1.authorization.AgentMandateR\bmandates\"\xfd\x01\n" +
+	"\bmandates\x18\x01 \x03(\v2..vrooli.treasury.v1.authorization.AgentMandateR\bmandates\"\x99\x02\n" +
 	"\x14ReportOutcomeRequest\x12)\n" +
 	"\x10authorization_id\x18\x01 \x01(\tR\x0fauthorizationId\x12\x1c\n" +
 	"\aoutcome\x18\x02 \x01(\tB\x02\x18\x01R\aoutcome\x12)\n" +
 	"\x0erail_reference\x18\x03 \x01(\tB\x02\x18\x01R\rrailReference\x12#\n" +
 	"\rsettlement_id\x18\x04 \x01(\tR\fsettlementId\x12#\n" +
 	"\rinstrument_id\x18\x05 \x01(\tR\finstrumentId\x12'\n" +
-	"\x0fidempotency_key\x18\x06 \x01(\tR\x0eidempotencyKey\"\xbb\x01\n" +
-	"\x15ReportOutcomeResponse\x12[\n" +
+	"\x0fidempotency_key\x18\x06 \x01(\tR\x0eidempotencyKey\x12\x1a\n" +
+	"\bdelivery\x18\a \x01(\tR\bdelivery\"\x9a\x02\n" +
+	"\x15ReportOutcomeResponse\x12%\n" +
+	"\x0edelivery_state\x18\x03 \x01(\tR\rdeliveryState\x126\n" +
+	"\x17untrusted_response_json\x18\x04 \x01(\tR\x15untrustedResponseJson\x12[\n" +
 	"\rauthorization\x18\x01 \x01(\v25.vrooli.treasury.v1.authorization.AuthorizationRecordR\rauthorization\x12E\n" +
 	"\n" +
 	"settlement\x18\x02 \x01(\v2%.vrooli.treasury.v1.settlement.ChargeR\n" +

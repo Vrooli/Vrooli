@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"sync"
 	"time"
 
 	"compute-manager/internal/capabilities"
@@ -26,6 +25,7 @@ import (
 	"github.com/vrooli/api-core/eventbus"
 	"github.com/vrooli/api-core/eventpublisher"
 	"github.com/vrooli/api-core/filerouting"
+	"github.com/vrooli/api-core/hubsender"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
@@ -157,6 +157,7 @@ func main() {
 	digitalOceanProvider := &digitalocean.Provider{Now: time.Now, Token: func(ctx context.Context) (string, error) {
 		return credentials.Resolve(ctx, "vrooli/compute-manager", "digitalocean-api-token")
 	}}
+	rentals := []provider.AbsenceVerifier{cloudProvider, digitalOceanProvider}
 	if err := providers.Register(digitalOceanProvider); err != nil {
 		log.Fatalf("provider registry configuration failed: %v", err)
 	}
@@ -227,10 +228,21 @@ func main() {
 	if bridgeBaseURL == "" {
 		bridgeBaseURL, _ = discovery.ResolveScenarioURLDefault(context.Background(), "vrooli-bridge")
 	}
-	credits := &integration.LPBSCredits{BaseURL: lpbsBaseURL, Token: func(context.Context) (string, error) { return os.Getenv("COMPUTE_MANAGER_API_TOKEN"), nil }}
-	provisioner := &provision.Service{Intents: intents, Meter: meter.Service{Credits: credits, DB: db.Primary(), TenantCeilingMinutes: cfg.TenantCeilingMinutes, Now: time.Now}, MoneyCap: provision.MoneyCap{Currency: "USD", MonthlyMinor: 709, TaxBasis: "pre-tax"}, Provider: cloudProvider, Providers: providers, Prices: setupCatalog, Effects: effects, Window: 24 * time.Hour, DB: db.Primary(), Mu: &sync.Mutex{}}
+	authConfig, err := authn.WithDesktopSessionFromEnvironment(os.Getenv)
+	if err != nil {
+		log.Fatalf("authentication configuration invalid: %v", err)
+	}
+	credits := integration.NewLPBSCredits(lpbsBaseURL, authConfig.OwnerBindings, credentials)
+	provisioner := &provision.Service{Billing: credits, PurchaseCheck: setup.PurchaseCheck(db.Primary(), setupCredentialConfigured), Intents: intents, Meter: meter.Service{Credits: credits, DB: db.Primary(), TenantCeilingMinutes: cfg.TenantCeilingMinutes, Now: time.Now}, MoneyCap: provision.MoneyCap{Currency: "USD", MonthlyMinor: 709, TaxBasis: "pre-tax"}, Provider: cloudProvider, Providers: providers, Prices: setupCatalog, Effects: effects, Window: 24 * time.Hour, DB: db.Primary()}
 	bridge := &integration.BridgeClient{BaseURL: bridgeBaseURL, Token: func(context.Context) (string, error) { return os.Getenv("COMPUTE_MANAGER_API_TOKEN"), nil }}
 	workerCtx, stopWorkers := context.WithCancel(context.Background())
+	if cfg.CleanupReminderOwner != "" {
+		tokens := hubsender.NewTokens("compute-manager", func(ctx context.Context) (string, error) {
+			return credentials.Resolve(ctx, hubsender.CredentialIdentity("compute-manager"), hubsender.CredentialField)
+		})
+		reminders := expiry.NewReminders(db.Primary(), cfg.CleanupReminderOwner, tokens.Authorization)
+		go reminders.Run(workerCtx)
+	}
 	firstTouchVerifier := authn.NewScenarioAuthenticatorProvider(authn.JWTConfig{Audience: "scenario-authenticator:compute-manager-adoption-first-touch", ExclusiveAudience: true, Kind: identity.ActorService})
 	deploymentLifecycleVerifier := authn.NewScenarioAuthenticatorProvider(authn.JWTConfig{Audience: "scenario-authenticator:compute-manager-deployment-lifecycle", ExclusiveAudience: true, Kind: identity.ActorService})
 	instanceModule, err := instanceH.NewModuleWithRuntimeProvidersAndLifecycleAuth(providers, time.Now, &internalinstance.Repository{DB: db.Primary()}, provisioner, func(ctx context.Context, expiry time.Time) (string, error) {
@@ -256,6 +268,9 @@ func main() {
 				if _, err := intents.RecoverOpen(workerCtx); err != nil {
 					slog.Error("open intent recovery sweep failed", "error", err)
 				}
+				if err := provisioner.RecoverRefusedHolds(workerCtx); err != nil {
+					slog.Error("refused reservation release failed", "error", err)
+				}
 				if err := instanceH.RetryPendingEnrollments(workerCtx, db.Primary(), bridge, time.Now); err != nil {
 					slog.Error("enrollment retry sweep failed", "error", err)
 				}
@@ -270,9 +285,14 @@ func main() {
 			case <-workerCtx.Done():
 				return
 			case <-ticker.C:
-				sweeper := expiry.Sweeper{DB: db.Primary(), Provider: cloudProvider, Now: time.Now, Finalize: provisioner.FinalizeReservation}
-				if err := sweeper.Run(workerCtx); err != nil {
-					slog.Error("expiry sweep failed", "error", err)
+				for _, rental := range rentals {
+					if !effects.AllowsMutation(rental.Name()) {
+						continue
+					}
+					sweeper := expiry.Sweeper{DB: db.Primary(), Provider: rental, Now: time.Now, Finalize: provisioner.FinalizeReservation}
+					if err := sweeper.Run(workerCtx); err != nil {
+						slog.Error("expiry sweep failed", "provider", rental.Name(), "error", err)
+					}
 				}
 			}
 		}
@@ -318,7 +338,7 @@ func main() {
 				return
 			case <-ticker.C:
 				day := time.Now().UTC().Add(-24 * time.Hour)
-				if err := runner.Run(workerCtx, day); err != nil {
+				if err := runner.RunThrough(workerCtx, day); err != nil {
 					slog.Warn("daily provider billing reconciliation unavailable", "provider", digitalOceanProvider.Name(), "error", err)
 				}
 			}
@@ -332,19 +352,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("meter module configuration failed: %v", err)
 	}
-	reconcileModule, err := reconcileH.NewModuleWithRunnerAndDestroy(db.Primary(), reconcileH.SweepRunner(db.Primary(), internalreconcile.Service{Provider: cloudProvider}, provisioner.FinalizeReservation), func(ctx context.Context, providerName, instanceID string) error {
-		selected, err := providers.Get(providerName)
-		if err != nil {
-			return err
-		}
-		return selected.Destroy(ctx, instanceID)
-	})
+	reconcileModule, err := reconcileH.NewModuleWithRunner(db.Primary(), reconcileH.RentalSweepRunner(db.Primary(), rentals, setup.ProviderConfigured(setupCredentialConfigured), provisioner.FinalizeReservation))
 	if err != nil {
 		log.Fatalf("reconcile module configuration failed: %v", err)
-	}
-	authConfig, err := authn.FromEnvironment(os.Getenv)
-	if err != nil {
-		log.Fatalf("authentication configuration invalid: %v", err)
 	}
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: log.Default(), Auth: authConfig},

@@ -16,6 +16,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/vrooli/vrooli/internal/cliinstall"
+	"github.com/vrooli/vrooli/internal/nodebundle"
 )
 
 // Options describes one authenticated release installation.
@@ -87,7 +90,7 @@ func Install(ctx context.Context, opts Options) (Result, error) {
 	if targetOS == "windows" {
 		extension = ".exe"
 	}
-	asset := fmt.Sprintf("vrooli_%s_%s%s", targetOS, targetArch, extension)
+	asset := nodebundle.CLIAssetName(nodebundle.Target{OS: targetOS, Arch: targetArch})
 	if err := manifest.VerifyFile(asset, opts.BinaryPath); err != nil {
 		return Result{}, err
 	}
@@ -117,6 +120,12 @@ func Install(ctx context.Context, opts Options) (Result, error) {
 		return Result{}, fmt.Errorf("install Vrooli CLI freshness sidecar: %w", err)
 	}
 	result := Result{InstallDir: opts.InstallDir, BinaryPath: installedBinary}
+	if err := opts.recordInstall(
+		cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryBinary, Path: installedBinary, Prefix: opts.InstallDir},
+		cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryFile, Path: installedBinary + ".fp", Prefix: opts.InstallDir},
+	); err != nil {
+		return result, err
+	}
 	fmt.Fprintf(opts.Stdout, "Installed authenticated Vrooli CLI to %s\n", installedBinary)
 	if opts.CLIOnly {
 		return result, nil
@@ -133,6 +142,18 @@ func Install(ctx context.Context, opts Options) (Result, error) {
 			return result, err
 		}
 		result.SourceRoot = root
+		sourceRecordPath := root
+		sourceRecordPrefix := filepath.Dir(root)
+		if strings.TrimSpace(opts.SourceDir) == "" {
+			sourceRecordPath = filepath.Dir(root)
+			sourceRecordPrefix = filepath.Join(opts.Home, ".vrooli", "src")
+		}
+		if err := opts.recordInstall(
+			cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryDirectory, Path: sourceRecordPath, Prefix: sourceRecordPrefix},
+			cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryFile, Path: filepath.Join(opts.Home, ".vrooli", "source-root"), Prefix: filepath.Join(opts.Home, ".vrooli")},
+		); err != nil {
+			return result, err
+		}
 		fmt.Fprintf(opts.Stdout, "Installed authenticated Vrooli source to %s\n", root)
 		fmt.Fprintf(opts.Stdout, "Recorded source root in %s\n", filepath.Join(opts.Home, ".vrooli", "source-root"))
 	}

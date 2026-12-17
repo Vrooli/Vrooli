@@ -8,9 +8,9 @@ metadata:
   modes: ["tools"]
   tags: ["browser", "agents", "permissions", "sessions", "trace"]
   status: "active"
-  revision: 8
+  revision: 9
   createdAt: "2026-11-19T00:00:00Z"
-  updatedAt: "2026-12-15T00:00:00Z"
+  updatedAt: "2026-12-16T00:00:00Z"
   requires:
     scenarios: ["browser-automation-studio", "agent-manager", "search-hub", "prompt-manager", "program-runtime"]
     commands: ["search-hub query query", "prompt-manager skill read", "browser-automation-studio browser", "vrooli browser"]
@@ -54,7 +54,9 @@ Before offering a handoff, verify what the user can see. A successful managed ac
 
 If Web Console cannot find a working managed browser, check pane discovery and streaming separately. For personal local viewing check the active conversation, run ownership and private API connections from Web Console to Agent Manager to Browser Automation Studio. On desktop check that the same bundle includes both providers and the offline browser payload. Service principal sync cannot repair these local links. For issuer-backed deployments check the service exchange and preview policy with `scenario-authenticator service-principals sync --only web-console-browser-pane-delegator --only agent-manager-browser-pane-issuer`. Only the operator can apply a reviewed change.
 
-For a personal tab, ask the user to share that specific browser with the conversation in Web Console. Use only the shared target and stop when sharing ends. Hand control back for sign-in, passwords, client secrets, security challenges and OAuth consent. Never request those values in chat or capture them in traces.
+When the user wants their own Chrome profile, use `vrooli browser open --backend chrome --start-url https://example.com` with the intended URL. This command checks standing permission through Web Console and opens or reuses the run's dedicated tab. A capability preview alone cannot establish whether a Chrome host is available. Do not silently switch to a managed browser. Keep the returned session ID for subsequent tasks.
+
+For `chrome_opt_in_required`, have the owner open the local Web Console conversation in Chrome, open Vrooli Selected Tab Bridge, and turn on **Allow agents to open their own tabs** once. For `chrome_offline`, check whether the registered Chrome profile is running. For `chrome_busy`, respect human control or an existing share. If the user wants a specific existing personal tab, have them share that tab explicitly. Stop when access ends. Hand control back for sign-in, passwords, client secrets, security challenges and OAuth consent. Never request those values in chat or capture them in traces.
 
 ## Continue research when an API or page reader fails
 
@@ -81,7 +83,7 @@ Return a source observation with the final URL, page title, relevant section or 
 4. Reuse the returned session ID for observation, action, trace and close. A session ID addresses a BAS-owned session; it does not grant authority.
 5. Use MCP `browser_draft_trace` or BAS/Program Runtime `draft-trace`/`draft_trace` to review a deterministic V2 draft. A draft is unsaved and takes no project ID.
 
-Attached-tab use requires the existing consent owner and a user action. Never start a private browser, create a second session to finish an action, or pass CDP endpoints, lease IDs, caller/run IDs, credentials, approvals or consent receipts as task data. Upstream Playwright MCP/Browser Use adapters remain unqualified for live tasks; the Vrooli stdio MCP adapter is the supported MCP entry point.
+Dedicated agent tabs require standing extension opt-in. Existing personal tabs require a separate user share. Never start a private browser, create a second session to finish an action, or pass CDP endpoints, lease IDs, caller/run IDs, credentials, approvals or consent receipts as task data. Upstream Playwright MCP/Browser Use adapters remain unqualified for live tasks; the Vrooli stdio MCP adapter is the supported MCP entry point.
 
 ## Trace and project-scope gate
 

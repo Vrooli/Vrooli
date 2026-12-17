@@ -1641,8 +1641,10 @@ type SemanticElement struct {
 	BoundsKnown      bool                   `protobuf:"varint,14,opt,name=bounds_known,json=boundsKnown,proto3" json:"bounds_known,omitempty"`
 	StateKnown       bool                   `protobuf:"varint,15,opt,name=state_known,json=stateKnown,proto3" json:"state_known,omitempty"`
 	Fingerprint      string                 `protobuf:"bytes,16,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Unicode insertion offset at the end of a readable editable field. Absence means unknown.
+	EndOffset     *uint32 `protobuf:"varint,17,opt,name=end_offset,json=endOffset,proto3,oneof" json:"end_offset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SemanticElement) Reset() {
@@ -1785,6 +1787,13 @@ func (x *SemanticElement) GetFingerprint() string {
 		return x.Fingerprint
 	}
 	return ""
+}
+
+func (x *SemanticElement) GetEndOffset() uint32 {
+	if x != nil && x.EndOffset != nil {
+		return *x.EndOffset
+	}
+	return 0
 }
 
 type SemanticObservation struct {
@@ -6403,7 +6412,7 @@ const file_device_control_v1_desktop_desktop_proto_rawDesc = "" +
 	"element_id\x18\x01 \x01(\tR\telementId\x121\n" +
 	"\x14observation_revision\x18\x02 \x01(\tR\x13observationRevision\x12\x1f\n" +
 	"\vaction_name\x18\x03 \x01(\tR\n" +
-	"actionName\"\xb9\x03\n" +
+	"actionName\"\xec\x03\n" +
 	"\x0fSemanticElement\x12\x1d\n" +
 	"\n" +
 	"element_id\x18\x01 \x01(\tR\telementId\x12\x12\n" +
@@ -6423,7 +6432,10 @@ const file_device_control_v1_desktop_desktop_proto_rawDesc = "" +
 	"\fbounds_known\x18\x0e \x01(\bR\vboundsKnown\x12\x1f\n" +
 	"\vstate_known\x18\x0f \x01(\bR\n" +
 	"stateKnown\x12 \n" +
-	"\vfingerprint\x18\x10 \x01(\tR\vfingerprint\"\xff\x01\n" +
+	"\vfingerprint\x18\x10 \x01(\tR\vfingerprint\x12\"\n" +
+	"\n" +
+	"end_offset\x18\x11 \x01(\rH\x00R\tendOffset\x88\x01\x01B\r\n" +
+	"\v_end_offset\"\xff\x01\n" +
 	"\x13SemanticObservation\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\tR\brevision\x129\n" +
 	"\n" +
@@ -7302,6 +7314,7 @@ func file_device_control_v1_desktop_desktop_proto_init() {
 	if File_device_control_v1_desktop_desktop_proto != nil {
 		return
 	}
+	file_device_control_v1_desktop_desktop_proto_msgTypes[19].OneofWrappers = []any{}
 	file_device_control_v1_desktop_desktop_proto_msgTypes[22].OneofWrappers = []any{
 		(*Action_Pointer)(nil),
 		(*Action_Key)(nil),
