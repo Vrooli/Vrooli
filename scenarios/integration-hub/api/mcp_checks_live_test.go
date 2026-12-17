@@ -37,7 +37,16 @@ func TestPublicMCPDiscoveryLive(t *testing.T) {
 		w := httptest.NewRecorder()
 		checks.ServeHTTP(w, r)
 		var rows []mcpcatalog.PublicHealth
-		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &rows) != nil || len(rows) == 0 {
+		if method == "GET" {
+			var snapshot mcpcatalog.PublicHealthSnapshot
+			if json.Unmarshal(w.Body.Bytes(), &snapshot) != nil || snapshot.SchemaVersion != 1 || snapshot.Total != len(snapshot.Rows) {
+				t.Fatal("invalid health snapshot")
+			}
+			rows = snapshot.Rows
+		} else if json.Unmarshal(w.Body.Bytes(), &rows) != nil {
+			t.Fatal("invalid check result")
+		}
+		if w.Code != 200 || len(rows) == 0 {
 			t.Fatalf("check returned %d", w.Code)
 		}
 		return rows

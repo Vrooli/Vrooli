@@ -1156,3 +1156,17 @@ func TestSelectedTabRequiresRoleGrant(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveBrowserContextSessionForAttachedProfileOnly(t *testing.T) {
+	h := browserHandlerForTest(uuid.New())
+	h.svc.RunService.(browserRunFake).run.WebConsoleSessionID = "bound"
+	for _, query := range []string{"", "?profile_mode=user_attached"} {
+		req := httptest.NewRequest(http.MethodPost, "/"+query, nil)
+		req.Header.Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
+		w := httptest.NewRecorder()
+		h.ResolveBrowserContext(w, req)
+		if w.Code != 200 || strings.Contains(w.Body.String(), `"web_console_session_id":"bound"`) != (query != "") {
+			t.Fatalf("%s: %d %s", query, w.Code, w.Body.String())
+		}
+	}
+}

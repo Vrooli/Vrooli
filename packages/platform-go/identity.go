@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"os/exec"
+	"strings"
 )
 
 const maxIdentityCommandOutputBytes = 1 << 20
@@ -27,11 +29,16 @@ type IdentityCommandOptions struct {
 	Stdin  io.Reader
 	Stdout io.Writer
 	Stderr io.Writer
+	// Env carries explicit KEY=VALUE overrides for the invoked command. They
+	// ride the command environment (or the invoking-user env prefix under sudo),
+	// never argv secrets; callers use this instead of shelling out to `env`.
+	Env []string
 }
 
 // RunAsInvokingUserInSession runs name and args as the operator who invoked
 // the elevated process, inside that operator's native login/session context.
-// It is the single seam for credential-store and keyring operations.
+// On Windows, UAC elevation preserves the invoking user, so the command runs
+// directly. It is the single seam for credential-store and keyring operations.
 func RunAsInvokingUserInSession(ctx context.Context, name string, args []string, options IdentityCommandOptions) error {
 	return runAsInvokingUserInSession(ctx, name, args, options)
 }
@@ -85,6 +92,9 @@ func (o *identityCommandOutput) Bytes() []byte {
 func executeIdentityCommand(ctx context.Context, name string, args []string, input []byte, options IdentityCommandOptions) error {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = options.Dir
+	if len(options.Env) > 0 {
+		cmd.Env = mergeIdentityEnv(os.Environ(), options.Env)
+	}
 	if input != nil {
 		cmd.Stdin = bytes.NewReader(input)
 	} else {
@@ -93,4 +103,23 @@ func executeIdentityCommand(ctx context.Context, name string, args []string, inp
 	cmd.Stdout = options.Stdout
 	cmd.Stderr = options.Stderr
 	return cmd.Run()
+}
+
+func mergeIdentityEnv(base, overrides []string) []string {
+	out := append([]string(nil), base...)
+	for _, entry := range overrides {
+		key, _, ok := strings.Cut(entry, "=")
+		if !ok || key == "" {
+			continue
+		}
+		prefix := key + "="
+		filtered := out[:0]
+		for _, existing := range out {
+			if !strings.HasPrefix(existing, prefix) {
+				filtered = append(filtered, existing)
+			}
+		}
+		out = append(filtered, entry)
+	}
+	return out
 }

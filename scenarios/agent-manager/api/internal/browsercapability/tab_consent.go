@@ -16,6 +16,7 @@ var ErrTabConsentDenied = errors.New("selected-tab consent is not valid for this
 
 const (
 	maxTabConsentLifetime = 5 * time.Minute
+	DedicatedTabLifetime  = 8 * time.Hour
 	maxTabConsentRecords  = 4096
 )
 
@@ -23,17 +24,18 @@ const (
 // bridge. Run and grant identity are supplied by Agent Manager's verified
 // request context, never by request JSON.
 type TabConsentIssue struct {
-	RunID        string
-	GrantReceipt string
-	Profile      PermissionProfileSpec
-	SessionID    string
-	LeaseID      string
-	OwnerID      string
-	ProfileID    string
-	TabID        string
-	URL          string
-	PairingNonce string
-	ExpiresAt    time.Time
+	RunID             string
+	GrantReceipt      string
+	Profile           PermissionProfileSpec
+	SessionID         string
+	LeaseID           string
+	OwnerID           string
+	ProfileID         string
+	TabID             string
+	URL               string
+	PairingNonce      string
+	DedicatedAgentTab bool
+	ExpiresAt         time.Time
 }
 
 // TabConsentBinding is checked on every attached-tab action. The browser
@@ -96,7 +98,11 @@ func (a *TabConsentAuthority) Issue(issue TabConsentIssue) (string, error) {
 	}
 	now := a.now().UTC()
 	issue.ExpiresAt = issue.ExpiresAt.UTC()
-	if issue.ExpiresAt.IsZero() || !issue.ExpiresAt.After(now) || issue.ExpiresAt.After(now.Add(maxTabConsentLifetime)) {
+	lifetime := maxTabConsentLifetime
+	if issue.DedicatedAgentTab {
+		lifetime = DedicatedTabLifetime
+	}
+	if issue.ExpiresAt.IsZero() || !issue.ExpiresAt.After(now) || issue.ExpiresAt.After(now.Add(lifetime)) {
 		return "", fmt.Errorf("%w: selected-tab receipt lifetime is invalid", ErrTabConsentDenied)
 	}
 	issue.Profile = clonePermissionProfile(issue.Profile)

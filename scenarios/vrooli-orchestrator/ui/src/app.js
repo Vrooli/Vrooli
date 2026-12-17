@@ -274,7 +274,7 @@ class OrchestratorDashboard {
     }
 
     async activateProfile(profileName) {
-        if (!confirm(`Activate profile "${profileName}"? This will start associated resources and scenarios.`)) {
+        if (!await this.confirmAction(`Activate profile "${profileName}"?`, 'This will start associated resources and scenarios.', 'Activate profile')) {
             return;
         }
 
@@ -308,7 +308,7 @@ class OrchestratorDashboard {
             return;
         }
 
-        if (!confirm('Deactivate the current profile? This will stop running resources and scenarios.')) {
+        if (!await this.confirmAction('Deactivate the current profile?', 'This will stop running resources and scenarios.', 'Deactivate profile')) {
             return;
         }
 
@@ -363,7 +363,7 @@ class OrchestratorDashboard {
     }
 
     async deleteProfile(profileName) {
-        if (!confirm(`Delete profile "${profileName}"? This action cannot be undone.`)) {
+        if (!await this.confirmAction(`Delete profile "${profileName}"?`, 'This action cannot be undone.', 'Delete profile')) {
             return;
         }
 
@@ -466,6 +466,17 @@ class OrchestratorDashboard {
                 }
             }, 5000);
         }
+    }
+
+    confirmAction(title, description, confirmLabel) {
+        const dialog = document.getElementById('confirmationDialog');
+        document.getElementById('confirmationTitle').textContent = title;
+        document.getElementById('confirmationDescription').textContent = description;
+        document.getElementById('confirmationSubmit').textContent = confirmLabel;
+        return new Promise(resolve => {
+            dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), { once: true });
+            dialog.showModal();
+        });
     }
 }
 

@@ -8,8 +8,9 @@ import (
 )
 
 var (
-	ErrCallback        = errors.New("Google callback could not be completed")
-	ErrVerifierCleanup = errors.New("Google callback verifier cleanup requires attention")
+	ErrReauthorizationRequired = errors.New("Google offline consent required")
+	ErrCallback                = errors.New("Google callback could not be completed")
+	ErrVerifierCleanup         = errors.New("Google callback verifier cleanup requires attention")
 )
 
 type CallbackSecrets interface {
@@ -69,6 +70,9 @@ func (h CallbackHandler) Complete(ctx context.Context, owner, state, code string
 		}
 	}()
 	candidate, e := h.completeClaimed(ctx, owner, code, attempt)
+	if errors.Is(e, ErrReauthorizationRequired) {
+		return CallbackResult{}, ErrReauthorizationRequired
+	}
 	if e != nil || strings.TrimSpace(candidate) == "" {
 		return CallbackResult{}, ErrCallback
 	}
@@ -94,6 +98,9 @@ func (h CallbackHandler) completeClaimed(ctx context.Context, owner, code string
 	scopes, ok := grantedScopes(account.granted, attempt)
 	if !ok {
 		return "", ErrCallback
+	}
+	if strings.TrimSpace(account.refresh) == "" {
+		return "", ErrReauthorizationRequired
 	}
 	return h.Candidates.StageVerified(ctx, owner, attempt.ID, attempt.ProfileID, account.identity, account.refresh, scopes)
 }

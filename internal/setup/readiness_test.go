@@ -9,8 +9,10 @@ import (
 	"testing"
 
 	"github.com/vrooli/vrooli/internal/credentialinventory"
+	"github.com/vrooli/vrooli/internal/credentialspec"
 	"github.com/vrooli/vrooli/internal/projectstate"
 	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
+	testscenario "github.com/vrooli/vrooli/internal/scenario/scenariotest"
 	"github.com/vrooli/vrooli/internal/testenv"
 )
 
@@ -131,6 +133,43 @@ func TestVerifySetupReadinessReadsTheProjectManifest(t *testing.T) {
 	base := verifySetupReadiness(withoutCredential, vrooliruntime.Report{}, nil)
 	verdict := verifySetupReadiness(withCredential, vrooliruntime.Report{}, nil)
 	requireBlockerDelta(t, base.Blockers, verdict.Blockers, "vrooli/readiness-fixture:token")
+}
+
+func TestVerifySetupReadinessScopesWorkloadCredentialsToSelection(t *testing.T) {
+	home := t.TempDir()
+	testenv.SetIdentityEnv(t, map[string]string{"HOME": home})
+	root := readinessFixtureRootIn(t, home, false)
+	manifest := testscenario.ScenarioServiceManifest("alpha")
+	manifest.Credentials = credentialspec.Declaration{Descriptors: []credentialspec.Descriptor{{
+		LogicalID: "vrooli/alpha", Field: "token", Required: true, Provisioning: credentialspec.ProvisioningOperator,
+	}}}
+	testscenario.WriteScenarioService(t, root, "alpha", manifest)
+
+	unscoped := verifySetupReadiness(root, vrooliruntime.Report{}, nil)
+	if !containsBlocker(unscoped.Blockers, "vrooli/alpha:token") {
+		t.Fatalf("unscoped readiness = %+v, want scenario credential blocker", unscoped)
+	}
+	minimal := verifySetupReadinessForOptions(root, home, vrooliruntime.Report{}, nil, Options{
+		Resources: "none", Scenarios: "none",
+	})
+	if minimal.Status != ReadinessStatusReady || containsBlocker(minimal.Blockers, "vrooli/alpha:token") {
+		t.Fatalf("minimal readiness = %+v, want ready without unselected scenario credential blocker", minimal)
+	}
+	selected := verifySetupReadinessForOptions(root, home, vrooliruntime.Report{}, nil, Options{
+		Resources: "none", Scenarios: "alpha",
+	})
+	if !containsBlocker(selected.Blockers, "vrooli/alpha:token") {
+		t.Fatalf("selected scenario readiness = %+v, want scenario credential blocker", selected)
+	}
+}
+
+func containsBlocker(blockers []string, want string) bool {
+	for _, blocker := range blockers {
+		if blocker == want {
+			return true
+		}
+	}
+	return false
 }
 
 // requireBlockerDelta asserts that exactly one named blocker was added.

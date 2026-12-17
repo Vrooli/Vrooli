@@ -338,6 +338,29 @@ func TestApplyFetch_SuccessViaStubFetcher(t *testing.T) {
 	}
 }
 
+func TestApplyPackageWindowsElevationRequiredBecomesActionableManualBlock(t *testing.T) {
+	withoutCommandOnPath(t)
+	previousFacts := hostreqkit.ElevationFactsFn
+	hostreqkit.ElevationFactsFn = func() hostreqkit.ElevationFacts {
+		return hostreqkit.ElevationFacts{Platform: "windows", Mechanism: "windows-uac"}
+	}
+	t.Cleanup(func() { hostreqkit.ElevationFactsFn = previousFacts })
+
+	h := toolHandler{manifest: hybridReleaseManifest("git")}
+	host := hostreqkit.Host{OS: "windows", PackageManager: "winget"}
+	status := h.Inspect(host, hostreqspec.ResolvedRequirement{Name: "git", Kind: hostreqspec.KindTool, Required: true})
+	applied, err := h.Apply(host, status, hostreqkit.EnsureOptions{})
+	if err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	if applied.ExecutionState != hostreqkit.ExecutionManualActionRequired || applied.BlockingReason != hostreqkit.BlockingManual {
+		t.Fatalf("status = %+v, want manual elevation action", applied)
+	}
+	if !notesContain(applied.Notes, "elevated Windows prompt") || !notesContain(applied.Notes, "winget install --id winget-git") {
+		t.Fatalf("notes = %v, want exact elevated command", applied.Notes)
+	}
+}
+
 func TestFetchedAssetNameAddsWindowsExecutableSuffixOnlyForRawFiles(t *testing.T) {
 	if got := fetchedAssetName("pnpm", false, true); got != "pnpm.exe" {
 		t.Fatalf("raw Windows asset name = %q, want pnpm.exe", got)

@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"log"
 	"time"
 
@@ -25,6 +26,13 @@ type tabPreviewSource interface {
 
 func (t *webSocketTab) Preview(ctx context.Context) (TabObservation, error) {
 	msg, err := t.request(ctx, map[string]any{"type": "preview"}, "previewed")
+	if err != nil {
+		// Never log arbitrary messages from the extension or the page.
+		switch msg.Error {
+		case "page_changed", "preview_timeout", "preview_unavailable":
+			return TabObservation{}, previewFailure(msg.Error)
+		}
+	}
 	return msg.SelectedTab, err
 }
 
@@ -33,10 +41,33 @@ func activeTabPreview(e *entry) bool {
 	return ok && e.backend == string(sessionpermission.BackendUserAttached) && e.tabID != "" && e.consentReceipt != "" && e.socketTicketExpiry.After(time.Now()) && ensureAttachedTabActive(e) == nil
 }
 
+type previewFailure string
+
+func (f previewFailure) Error() string { return string(f) }
+
+// A stalled renderer must not repeatedly rotate the controller cookie.
+// Slow down after a burst, stay inside the viewer deadline and continue to
+// verify consent on every attempt. Never deliver input against stale pixels.
+func previewRecovery(misses int, elapsed time.Duration, captureOnly bool) (time.Duration, bool) {
+	const normal = 500 * time.Millisecond
+	if !captureOnly {
+		return normal, misses >= 4 || elapsed >= 10*time.Second
+	}
+	if elapsed >= 10*time.Second {
+		return 2 * time.Second, elapsed >= 30*time.Second
+	}
+	if misses >= 4 {
+		return time.Second, false
+	}
+	return normal, false
+}
+
 func (b *Broker) previewSelectedTab(e *entry, hub tabPreviewHub, cookie string, expires time.Time) {
 	ctx, cancel := context.WithDeadline(context.Background(), expires)
 	defer cancel()
 	misses := 0
+	var firstMiss time.Time
+	captureOnly := true
 	ticker := time.NewTicker(500 * time.Millisecond)
 	defer ticker.Stop()
 	for {
@@ -59,19 +90,34 @@ func (b *Broker) previewSelectedTab(e *entry, hub tabPreviewHub, cookie string, 
 			return
 		}
 		capture, stop := context.WithTimeout(WithBrowserAgentCredentials(ctx, e.identityToken, e.grantReceipt), 4*time.Second)
+		started := time.Now()
 		frame, stage := b.captureTabFrame(capture, e)
+		exhausted := false
 		if frame != nil && capture.Err() == nil && activeTabPreview(e) {
 			if misses > 0 {
 				log.Printf("selected_tab_preview recovered missed_frames=%d", misses)
 			}
+			if misses > 0 {
+				ticker.Reset(500 * time.Millisecond)
+			}
 			misses = 0
+			captureOnly = true
 			b.addEvidenceBytes(e, len(frame))
 			hub.BroadcastTabPreview(e.sessionID, cookie, frame)
 		} else {
 			misses++
 			if misses == 1 {
-				log.Printf("selected_tab_preview missed stage=%s", stage)
+				firstMiss = started
+				log.Printf("selected_tab_preview missed stage=%s duration_ms=%d", stage, time.Since(started).Milliseconds())
 			}
+			switch stage {
+			case "capture", "capture_timeout", "page_changed", "preview_timeout", "preview_unavailable":
+			default:
+				captureOnly = false
+			}
+			var delay time.Duration
+			delay, exhausted = previewRecovery(misses, time.Since(firstMiss), captureOnly)
+			ticker.Reset(delay)
 			e.tabInputSource = ""
 		}
 		stop()
@@ -79,7 +125,7 @@ func (b *Broker) previewSelectedTab(e *entry, hub tabPreviewHub, cookie string, 
 		e.opMu.Unlock()
 		// A slow or dropped snapshot is not a session close. Recheck
 		// authorization on every attempt and retire only this viewer.
-		if !live || misses >= 4 {
+		if !live || exhausted {
 			log.Printf("selected_tab_preview stopped live=%t missed_frames=%d", live, misses)
 			hub.ExpireTabPreview(e.sessionID, cookie)
 			return
@@ -108,6 +154,13 @@ func (b *Broker) captureTabFrame(ctx context.Context, e *entry) ([]byte, string)
 	}
 	tab, err := e.attachedTab.(tabPreviewSource).Preview(ctx)
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, "capture_timeout"
+		}
+		var failure previewFailure
+		if errors.As(err, &failure) {
+			return nil, string(failure)
+		}
 		return nil, "capture"
 	}
 	shot := tab.Screenshot

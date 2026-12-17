@@ -355,6 +355,11 @@ func (o *Orchestrator) executeInteractiveRun(ctx context.Context, run *domain.Ru
 			mintRun.IdentityTokenHash = mintedRun.IdentityTokenHash
 			mintRun.IdentityTokenRevokedAt = mintedRun.IdentityTokenRevokedAt
 			mintRun.IdentityTokenIssuedAt = mintedRun.IdentityTokenIssuedAt
+			o.interactiveDrivers.mu.Lock()
+			if d := o.interactiveDrivers.m[mintRun.ID]; d != nil {
+				d.paneIdentity = token
+			}
+			o.interactiveDrivers.mu.Unlock()
 			return token, nil
 		},
 		Broadcaster: o.broadcaster,

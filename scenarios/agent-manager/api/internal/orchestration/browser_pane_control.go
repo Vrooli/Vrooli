@@ -37,6 +37,7 @@ type BrowserPaneControlBinding struct {
 }
 
 type BrowserPaneControlYield struct {
+	Reused    bool
 	Receipt   string
 	ExpiresAt time.Time
 }
@@ -47,6 +48,7 @@ type browserPaneControlLease struct {
 	token                  string
 	awaitKey               string
 	expires                time.Time
+	attachedConfirmed      bool
 	closedAt               time.Time
 	parkedLifecycleVersion int64
 }
@@ -147,16 +149,34 @@ func (o *Orchestrator) verifyAttachedBrowser(ctx context.Context, b BrowserPaneC
 	return nil
 }
 
+// ConfirmAttachedBrowserControl pins the yield to the first BAS stream deadline.
+// A concurrent retry must never deliver a stream that outlives that deadline.
+func (o *Orchestrator) ConfirmAttachedBrowserControl(b BrowserPaneControlBinding, receipt string, expires time.Time) error {
+	o.browserPaneControlMu.Lock()
+	defer o.browserPaneControlMu.Unlock()
+	lease := o.browserPaneControls[b.RunID]
+	if b.AttachedLeaseID == "" || lease == nil || !lease.closedAt.IsZero() ||
+		!sameBrowserPaneControlBinding(lease.binding, b) || !validBrowserPaneControlReceipt(lease, receipt) ||
+		!expires.After(o.now()) || expires.After(lease.expires) {
+		return errors.New("attached browser control receipt no longer matches yield")
+	}
+	if !lease.attachedConfirmed {
+		lease.expires = expires
+		lease.attachedConfirmed = true
+	}
+	return nil
+}
+
 func (o *Orchestrator) yieldAttachedBrowserLocked(ctx context.Context, b BrowserPaneControlBinding) (BrowserPaneControlYield, error) {
 	if err := o.verifyAttachedBrowser(ctx, b); err != nil {
 		return BrowserPaneControlYield{}, err
 	}
 	if current := o.browserPaneControls[b.RunID]; current != nil {
 		if current.closedAt.IsZero() {
-			if !sameBrowserPaneControlBinding(current.binding, b) || !current.expires.After(o.now()) {
+			if !current.attachedConfirmed || !sameBrowserPaneControlBinding(current.binding, b) || !current.expires.After(o.now()) {
 				return BrowserPaneControlYield{}, errors.New("another browser pane controls this run")
 			}
-			return BrowserPaneControlYield{Receipt: current.token, ExpiresAt: current.expires}, nil
+			return BrowserPaneControlYield{Reused: true, Receipt: current.token, ExpiresAt: current.expires}, nil
 		}
 	} else if len(o.browserPaneControls) >= maxBrowserPaneControlLeases {
 		return BrowserPaneControlYield{}, errors.New("browser control lease capacity reached")

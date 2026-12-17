@@ -50,3 +50,16 @@ func TestIdentityCommandForSudoInvokedRootResolvesMissingUID(t *testing.T) {
 		t.Fatalf("command = %q %q, want resolved operator UID", command, args)
 	}
 }
+
+func TestIdentityCommandForSudoInvokedRootCarriesExplicitEnvBeforeCommand(t *testing.T) {
+	env := map[string]string{"SUDO_USER": "operator", "SUDO_UID": "1007"}
+	command, args, err := identityCommandForUserWithEnv(0, func(key string) string { return env[key] }, nil,
+		"/opt/vrooli", []string{"credentials", "doctor"}, []string{"VROOLI_CREDENTIAL_BACKEND=native"})
+	if err != nil {
+		t.Fatalf("identityCommandForUserWithEnv: %v", err)
+	}
+	want := []string{"-u", "operator", "-H", "--", "env", "XDG_RUNTIME_DIR=/run/user/1007", "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1007/bus", "VROOLI_CREDENTIAL_BACKEND=native", "/opt/vrooli", "credentials", "doctor"}
+	if command != "sudo" || !reflect.DeepEqual(args, want) {
+		t.Fatalf("command = %q %q, want %q", command, args, want)
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"sort"
@@ -50,6 +51,7 @@ type TabConsentRevoker interface {
 }
 
 type TabConsentRequest struct {
+	DedicatedAgentTab                                                  bool
 	CallerID, GrantReceipt, SessionID, LeaseID, OwnerID, PermissionRef string
 	TabID, URL, PairingNonce                                           string
 	ExpiresAt                                                          time.Time
@@ -103,9 +105,6 @@ func (WebSocketSelectedTabBridge) Attach(_ context.Context, req PairRequest, con
 		}
 	}
 	_ = conn.SetReadDeadline(time.Time{})
-	if err := conn.WriteJSON(map[string]string{"type": "lease_accepted"}); err != nil {
-		return nil, err
-	}
 	tab := &webSocketTab{conn: conn, pending: make(map[string]chan bridgeMessage), done: make(chan struct{})}
 	go tab.readLoop()
 	return tab, nil
@@ -142,6 +141,15 @@ type webSocketTab struct {
 	done    chan struct{}
 	once    sync.Once
 	revoked atomic.Bool
+}
+
+// The broker accepts the lease only after publishing the verified attachment.
+func (t *webSocketTab) acceptLease() error {
+	t.writeMu.Lock()
+	defer t.writeMu.Unlock()
+	_ = t.conn.SetWriteDeadline(time.Now().Add(3 * time.Second))
+	defer t.conn.SetWriteDeadline(time.Time{})
+	return t.conn.WriteJSON(map[string]string{"type": "lease_accepted"})
 }
 
 func (t *webSocketTab) readLoop() {
@@ -362,8 +370,21 @@ func (b *Broker) SetTabConsentIssuer(issuer TabConsentIssuer) {
 	b.tabConsentIssuer = issuer
 }
 
-// PairSelectedTab consumes a one-time code, binds the actual selected tab to
-// the trusted run and current caller, and issues a short-lived socket receipt.
+func tabShareExpiry(e *entry, now time.Time) time.Time {
+	lifetime := 5 * time.Minute
+	if e.dedicatedAgentTab {
+		lifetime = 8 * time.Hour
+	}
+	expiry := now.Add(lifetime)
+	if e.profile.MaxDuration > 0 {
+		if deadline := e.openedAt.Add(e.profile.MaxDuration); deadline.Before(expiry) {
+			return deadline
+		}
+	}
+	return expiry
+}
+
+// PairSelectedTab consumes a one-time code and binds the verified tab to the run.
 func (b *Broker) PairSelectedTab(ctx context.Context, req PairTabRequest, socketURL string) (PairGrant, error) {
 	if req.PairingCode == "" || req.Tab.ID <= 0 || req.Tab.URL == "" {
 		return PairGrant{}, errors.New("pairing code and selected tab URL are required")
@@ -424,17 +445,11 @@ func (b *Broker) PairSelectedTab(ctx context.Context, req PairTabRequest, socket
 	if !e.profile.AllowsURL(req.Tab.URL) {
 		return PairGrant{}, sessionpermission.ErrDenied
 	}
-	expiry := time.Now().Add(5 * time.Minute)
-	if e.profile.MaxDuration > 0 {
-		deadline := e.openedAt.Add(e.profile.MaxDuration)
-		if deadline.Before(expiry) {
-			expiry = deadline
-		}
-	}
+	expiry := tabShareExpiry(e, time.Now())
 	if !expiry.After(time.Now()) {
 		return PairGrant{}, sessionpermission.ErrDenied
 	}
-	consentReceipt, err := consentIssuer.IssueBrowserTabConsent(ctx, TabConsentRequest{CallerID: callerID, GrantReceipt: e.grantReceipt, SessionID: e.sessionID, LeaseID: e.leaseID, OwnerID: e.ownerID, PermissionRef: e.permissionRef, TabID: fmt.Sprint(req.Tab.ID), URL: req.Tab.URL, PairingNonce: e.pairingNonce, ExpiresAt: expiry})
+	consentReceipt, err := consentIssuer.IssueBrowserTabConsent(ctx, TabConsentRequest{DedicatedAgentTab: e.dedicatedAgentTab, CallerID: callerID, GrantReceipt: e.grantReceipt, SessionID: e.sessionID, LeaseID: e.leaseID, OwnerID: e.ownerID, PermissionRef: e.permissionRef, TabID: fmt.Sprint(req.Tab.ID), URL: req.Tab.URL, PairingNonce: e.pairingNonce, ExpiresAt: expiry})
 	if err != nil || consentReceipt == "" {
 		if err == nil {
 			err = errors.New("consent owner returned an empty receipt")
@@ -482,6 +497,7 @@ func (b *Broker) PairSelectedTab(ctx context.Context, req PairTabRequest, socket
 	e.leaseReceipt, e.leaseCaller = randomLeaseReceipt(), callerID
 	b.mu.Unlock()
 	b.scheduleSocketExpiry(e, expiry)
+	log.Printf("selected_tab_paired dedicated=%t lifetime_seconds=%d", e.dedicatedAgentTab, time.Until(expiry).Round(time.Second)/time.Second)
 	wsURL, err := makeWebSocketURL(socketURL, ticket)
 	if err != nil {
 		return PairGrant{}, err
@@ -636,6 +652,13 @@ func (b *Broker) ConnectSelectedTab(w http.ResponseWriter, r *http.Request, exte
 		e.socketTicketHash = ""
 	}
 	b.mu.Unlock()
+	// Serialize the acknowledgement with the first scope check or action.
+	// A client can act immediately after receiving lease_accepted.
+	if tab, ok := attached.(*webSocketTab); ok && attachAllowed {
+		if err := tab.acceptLease(); err != nil {
+			_ = conn.Close()
+		}
+	}
 	e.opMu.Unlock()
 	if !attachAllowed {
 		_ = attached.Close()

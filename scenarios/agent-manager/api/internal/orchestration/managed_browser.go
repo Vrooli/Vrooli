@@ -99,6 +99,7 @@ func (o *Orchestrator) GetBrowserRun(ctx context.Context, id uuid.UUID) (*domain
 		return run, nil
 	}
 	capability := managedBrowser(runner)
+	capability.DefaultAttachedBudget = true
 	capability.SelectedTabBrowser = role.SelectedTabBrowser
 	mac := hmac.New(sha256.New, o.identitySecret)
 	fmt.Fprintf(mac, "managed-browser/%s/%s", run.ID, revision.Digest())

@@ -69,6 +69,7 @@ type Engine struct {
 	agentBin             string
 	bridgeCLI            string
 	runtimeCLI           string
+	installedCLI         string
 	companionBin         string
 
 	nodeID        string

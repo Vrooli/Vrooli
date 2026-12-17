@@ -125,29 +125,8 @@ func (o *Orchestrator) AttachRun(ctx context.Context, req AttachRunRequest) (*At
 		}
 	}
 
-	expiresAt := now.Add(identity.DefaultTTL)
-	if run.OwnerExpiresAt != nil && expiresAt.After(*run.OwnerExpiresAt) {
-		expiresAt = *run.OwnerExpiresAt
-	}
-	identityScopes := append([]string{}, run.OwnerScopes...)
-	if run.OwnerSubject == "" {
-		identityScopes = []string{}
-	}
-	token, err := identity.GenerateToken(&identity.Claims{
-		RunID:          run.ID,
-		ConversationID: run.ConversationID,
-		Subject:        run.OwnerSubject,
-		TaskID:         run.TaskID,
-		ProfileKey:     kind,
-		IssuedAt:       now.Unix(),
-		ExpiresAt:      expiresAt.Unix(),
-		Scopes:         identityScopes,
-		Meta: map[string]string{
-			"execution_mode":  string(domain.ExecutionModeAttached),
-			"harness_kind":    kind,
-			"harness_session": session,
-		},
-	}, o.identitySecret)
+	expiresAt := attachedExpiry(run, now)
+	token, err := o.attachedIdentityToken(run, now)
 	if err != nil {
 		return nil, fmt.Errorf("mint attached identity token: %w", err)
 	}
@@ -295,4 +274,68 @@ func (o *Orchestrator) appendAttachedLifecycleEvent(ctx context.Context, id uuid
 		return
 	}
 	_ = o.events.Append(ctx, id, domain.NewLogEvent(id, "attached_run_"+state, detail))
+}
+
+func (o *Orchestrator) attachedIdentityToken(run *domain.Run, now time.Time) (string, error) {
+	expiresAt := attachedExpiry(run, now)
+	identityScopes := append([]string{}, run.OwnerScopes...)
+	if run.OwnerSubject == "" {
+		identityScopes = []string{}
+	}
+	return identity.GenerateToken(&identity.Claims{
+		RunID:          run.ID,
+		ConversationID: run.ConversationID,
+		Subject:        run.OwnerSubject,
+		TaskID:         run.TaskID,
+		ProfileKey:     run.HarnessKind,
+		IssuedAt:       now.Unix(),
+		ExpiresAt:      expiresAt.Unix(),
+		Scopes:         identityScopes,
+		Meta: map[string]string{
+			"execution_mode":  string(domain.ExecutionModeAttached),
+			"harness_kind":    run.HarnessKind,
+			"harness_session": run.HarnessSessionID,
+		},
+	}, o.identitySecret)
+}
+
+// BrowserPaneIdentity returns only the current credential for a verified pane
+// selection. Never rotate the agent's identity to initiate sharing.
+func (o *Orchestrator) BrowserPaneIdentity(run *domain.Run) string {
+	if run == nil || run.Status != domain.RunStatusRunning || run.IdentityTokenRevokedAt != nil || run.IdentityTokenHash == "" || len(o.identitySecret) == 0 {
+		return ""
+	}
+	var token string
+	switch run.ExecutionMode.Normalized() {
+	case domain.ExecutionModeAttached:
+		if run.IdentityTokenIssuedAt == nil {
+			return ""
+		}
+		token, _ = o.attachedIdentityToken(run, *run.IdentityTokenIssuedAt)
+	case domain.ExecutionModeInteractive:
+		r := o.interactiveDrivers
+		if r == nil {
+			return ""
+		}
+		r.mu.Lock()
+		if d := r.m[run.ID]; d != nil {
+			token = d.paneIdentity
+		}
+		r.mu.Unlock()
+	}
+	if token == "" || identity.HashToken(token) != run.IdentityTokenHash {
+		return ""
+	}
+	if _, err := identity.VerifyToken(token, o.identitySecret); err != nil {
+		return ""
+	}
+	return token
+}
+
+func attachedExpiry(run *domain.Run, now time.Time) time.Time {
+	expiresAt := now.Add(identity.DefaultTTL)
+	if run.OwnerExpiresAt != nil && expiresAt.After(*run.OwnerExpiresAt) {
+		expiresAt = *run.OwnerExpiresAt
+	}
+	return expiresAt
 }

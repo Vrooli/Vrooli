@@ -6,11 +6,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
-	"net/url"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/vrooli/cli-core/urlpolicy"
 )
 
 const scrapeHelp = `integration-hub scrape --id CONNECTION_ID --url https://example.org/page
@@ -41,21 +41,5 @@ func scrapeCommand(ctx context.Context, client *http.Client, base, assertion str
 }
 
 func validScrapeTarget(raw string) bool {
-	if raw == "" || len(raw) > 2048 || !utf8.ValidString(raw) || strings.ContainsAny(raw, "\r\n\x00#") {
-		return false
-	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.User != nil || u.Hostname() == "" {
-		return false
-	}
-	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	if net.ParseIP(host) != nil || !strings.Contains(host, ".") {
-		return false
-	}
-	for _, suffix := range []string{".localhost", ".local", ".internal", ".test"} {
-		if host == strings.TrimPrefix(suffix, ".") || strings.HasSuffix(host, suffix) {
-			return false
-		}
-	}
-	return true
+	return utf8.ValidString(raw) && urlpolicy.IsPublicHTTPSPage(raw, 2048)
 }

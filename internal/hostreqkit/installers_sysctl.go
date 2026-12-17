@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
+	platformgo "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/tuning"
 )
@@ -137,6 +139,35 @@ func (a SysctlApplier) ConfigContent() string {
 // InstallUserFile writes a user-owned managed file through the invoking-user
 // command seam. It is shared by native watchdog schedulers.
 func InstallUserFile(path, content string, opts EnsureOptions) error {
+	if runtime.GOOS == "windows" {
+		// UAC keeps the invoking user's identity, and the POSIX mkdir/install
+		// helpers do not exist on Windows. Write atomically beside the target.
+		dir := filepath.Dir(path)
+		if err := os.MkdirAll(dir, tuning.PermDir); err != nil {
+			return fmt.Errorf("create directory: %w", err)
+		}
+		tmp, err := os.CreateTemp(dir, ".vrooli-managed-*")
+		if err != nil {
+			return fmt.Errorf("prepare file: %w", err)
+		}
+		tmpPath := tmp.Name()
+		defer os.Remove(tmpPath)
+		if _, err := tmp.WriteString(content); err != nil {
+			_ = tmp.Close()
+			return fmt.Errorf("write file: %w", err)
+		}
+		if err := tmp.Chmod(tuning.PermFile); err != nil {
+			_ = tmp.Close()
+			return fmt.Errorf("make file readable: %w", err)
+		}
+		if err := tmp.Close(); err != nil {
+			return fmt.Errorf("close file: %w", err)
+		}
+		if err := platformgo.AtomicReplace(tmpPath, path); err != nil {
+			return fmt.Errorf("install file: %w", err)
+		}
+		return nil
+	}
 	if err := RunAsInvokingUser("mkdir", []string{"-p", filepath.Dir(path)}, opts); err != nil {
 		return fmt.Errorf("create directory: %w", err)
 	}

@@ -13,6 +13,7 @@ The generated `common.v1.integrations.ConnectionService` endpoint is registered 
 | GET, POST | `/api/v1/integrations/mcp-checks` | Read saved checks / explicitly check public MCP endpoint | Verified owner |
 | POST | `/api/v1/integrations/bound-search` | One bounded search through saved binding | Verified owner and scope |
 | GET, PUT | `/api/v1/integrations/google/client-profile` | Read/update non-secret OAuth profile metadata | Verified owner |
+| POST, PUT | `/api/v1/integrations/google/client-secret` | Store a web client secret write-only in Credential Authority | Verified owner |
 | POST | `/api/v1/integrations/google/oauth/start` | Begin owner-bound OAuth attempt | Verified owner |
 | GET, POST | `/api/v1/integrations/google/oauth/candidate` | Inspect/select staged candidate | Verified owner |
 | GET | `/api/v1/integrations/google/oauth/candidates` | List staged candidates | Verified owner |

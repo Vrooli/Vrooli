@@ -73,13 +73,16 @@ func TestFailedProbeOffersRecoveryInsteadOfRepeatingTheSameProbe(t *testing.T) {
 	if strings.Contains(got, "vrooli mcp probe") || !strings.Contains(got, "Review server configuration and connectivity") {
 		t.Fatalf("failed probe should point to recovery, got %q", got)
 	}
-	hostAuth := mcpNextAction(server, entry, failed, "")
-	if hostAuth != server.Auth.NextStep || !strings.Contains(hostAuth, "Authenticate GitHub in the selected MCP host") {
+	if mcpNextAction(server, entry, failed, "") != got {
+		t.Fatal("transport failure should not prompt login")
+	}
+	hostAuth := mcpNextAction(server, entry, mcpcatalog.ProbeStatus{State: "access_denied"}, "")
+	if !strings.Contains(hostAuth, server.Auth.NextStep) || !strings.Contains(hostAuth, "Authenticate GitHub in the selected MCP host") {
 		t.Fatalf("host-managed OAuth failure should use its declared recovery step, got %q", hostAuth)
 	}
 	notProbed := mcpNextAction(server, entry, mcpcatalog.ProbeStatus{State: "not_probed"}, "")
-	if notProbed != "Run vrooli mcp probe github" {
-		t.Fatalf("unprobed server should retain its probe action, got %q", notProbed)
+	if notProbed != server.Auth.NextStep {
+		t.Fatalf("unprobed host OAuth should point to sign-in, got %q", notProbed)
 	}
 }
 
@@ -146,7 +149,7 @@ func TestStatusCommand(t *testing.T) {
 		var buf bytes.Buffer
 		err := statusCommand(t.Context(), append([]string{"--json", "--check"}, args...), &buf, "fixture-assertion", clock)
 		var report healthReport
-		if (err != nil) != fail || json.Unmarshal(buf.Bytes(), &report) != nil || report.Schema != 1 || strings.Contains(buf.String(), "fixture-") || strings.Contains(buf.String(), "https://") {
+		if (err != nil) != fail || json.Unmarshal(buf.Bytes(), &report) != nil || report.Schema != 2 || strings.Contains(buf.String(), "fixture-") || strings.Contains(buf.String(), "https://") {
 			t.Fatalf("invalid status result %v %s", err, buf.String())
 		}
 		return report
@@ -228,20 +231,25 @@ func TestOAuthConnectionDoesNotUseAPIKeyStorageFreshness(t *testing.T) {
 
 func TestManagedConnectorInventoryIsHonestAndComplete(t *testing.T) {
 	unknown := managedConnectorInventory("unavailable", nil, "firecrawl")
-	if len(unknown) != 1 || unknown[0].ID != "firecrawl" || unknown[0].State != "unknown" || !unknown[0].ProviderCheck || unknown[0].Connections != 0 {
+	if len(unknown) != 1 || unknown[0].ID != "firecrawl" || unknown[0].State != "unknown" || !unknown[0].ProviderCheck || unknown[0].Connections != nil {
 		t.Fatalf("unexpected unavailable inventory: %#v", unknown)
 	}
 	all := managedConnectorInventory("available", nil, "")
 	ids := map[string]bool{}
 	for _, row := range all {
 		ids[row.ID] = true
-		if row.State != "unconfigured" || row.Next == "" {
+		if row.State != "unconfigured" || row.Next == "" || row.Connections == nil || *row.Connections != 0 {
 			t.Fatalf("unconfigured connector has misleading state: %#v", row)
 		}
 	}
 	expected := append(keycatalog.All(), keycatalog.Connector{ID: "gmail", Name: "Gmail"})
 	if len(all) != len(expected) || !ids["gmail"] || !ids["firecrawl"] {
 		t.Fatalf("inventory omitted managed connectors: count=%d want=%d gmail=%v firecrawl=%v", len(all), len(expected), ids["gmail"], ids["firecrawl"])
+	}
+	for _, row := range all {
+		if row.ID == "gmail" && (row.ProviderCheck || !strings.Contains(row.ProviderCheckNote, "authorized bound operation")) {
+			t.Fatalf("Gmail health limitation is missing or misleading: %#v", row)
+		}
 	}
 	for _, connector := range expected {
 		if !ids[connector.ID] {
@@ -256,7 +264,7 @@ func TestManagedConnectorInventoryIsHonestAndComplete(t *testing.T) {
 		}
 	}
 	configured := managedConnectorInventory("available", []*commonv1.Connection{{ConnectorId: "firecrawl", Status: commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED, Freshness: "fresh", ReasonCode: "provider_accepted"}}, "firecrawl")
-	if len(configured) != 1 || configured[0].State != "configured" || configured[0].Connections != 1 || configured[0].Next != "" {
+	if len(configured) != 1 || configured[0].State != "configured" || configured[0].Connections == nil || *configured[0].Connections != 1 || configured[0].Next != "" {
 		t.Fatalf("connected account not reflected: %#v", configured)
 	}
 	stale := managedConnectorInventory("available", []*commonv1.Connection{{ConnectorId: "firecrawl", Status: commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED, Freshness: "stale", ReasonCode: "provider_stale", NextAction: "Probe stored key"}}, "firecrawl")
@@ -267,7 +275,7 @@ func TestManagedConnectorInventoryIsHonestAndComplete(t *testing.T) {
 		{ConnectorId: "firecrawl", Status: commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED, Freshness: "fresh", ReasonCode: "provider_accepted"},
 		{ConnectorId: "firecrawl", Status: commonv1.ConnectionStatus_CONNECTION_STATUS_REVOKED, NextAction: "Rotate or remove"},
 	}, "firecrawl")
-	if len(mixed) != 1 || mixed[0].State != "needs_attention" || mixed[0].Connections != 2 {
+	if len(mixed) != 1 || mixed[0].State != "needs_attention" || mixed[0].Connections == nil || *mixed[0].Connections != 2 {
 		t.Fatalf("one healthy account hid another broken account: %#v", mixed)
 	}
 }
@@ -298,5 +306,121 @@ func TestStatusSurfacesUnreadableToolReceiptWhenToolFilterDoesNotMatch(t *testin
 	err = report.inspectMCP(path, "firecrawl", "firecrawl_search", at, catalog, false)
 	if err == nil || report.MCPSource != "partial" || report.Matched != 1 || len(report.Servers) != 1 || report.Servers[0].Next != "Review unreadable MCP health receipts" {
 		t.Fatalf("unreadable receipt was hidden: err=%v report=%+v", err, report)
+	}
+}
+
+func TestPublicRecoveryUsesInstalledHubCommands(t *testing.T) {
+	catalog, err := mcpcatalog.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, ok := catalog.PublicToolServer("firecrawl")
+	if !ok {
+		t.Fatal("Firecrawl unavailable")
+	}
+	got := mcpNextAction(server, mcpcatalog.EntryStatus{}, mcpcatalog.ProbeStatus{State: "stale"}, "")
+	if got != "Run integration-hub mcp tools firecrawl" {
+		t.Fatal(got)
+	}
+}
+
+func TestProviderRoutes(t *testing.T) {
+	catalog, err := mcpcatalog.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for provider, ids := range providerServers {
+		if routesFor(provider) == nil {
+			t.Fatal(provider)
+		}
+		for _, id := range ids {
+			if _, ok := catalog.Lookup(id); !ok {
+				t.Fatal(id)
+			}
+		}
+	}
+	for _, args := range [][]string{{"--provider", "other"}, {"--provider", "exa", "--connector", "exa"}, {"--provider", "exa", "--refresh-public"}, {"--provider", "firecrawl", "--tool", "firecrawl_search"}} {
+		if _, err := parseStatusOptions(args); err == nil {
+			t.Fatal(args)
+		}
+	}
+	for _, tc := range []struct {
+		filter, id string
+		want       int
+	}{{"--provider", "firecrawl", 3}, {"--connector", "firecrawl", 1}, {"--provider", "openrouter", 0}} {
+		var buf bytes.Buffer
+		err := statusCommand(context.Background(), []string{tc.filter, tc.id, "--mcp-only", "--json"}, &buf, "", time.Now)
+		var report healthReport
+		if err != nil || json.Unmarshal(buf.Bytes(), &report) != nil || len(report.Servers) != tc.want || report.ConnectionSource != "skipped" {
+			t.Fatal(tc, err, buf.String())
+		}
+		if tc.filter == "--connector" {
+			if report.Routes != nil {
+				t.Fatal(tc)
+			}
+			continue
+		}
+		if report.Routes == nil || report.Routes.Reconcile != "treasury rail tempo-reconcile" || report.Routes.Quote != "treasury rail tempo-setup "+tc.id+" --preview" || report.Routes.Connect != "integration-hub connect "+tc.id {
+			t.Fatal(report.Routes)
+		}
+		if tc.want == 3 && (report.Servers[1].AccountTools == 0 || report.Servers[1].Login != "integration-hub mcp login firecrawl-oauth" || report.Servers[0].Login != "") {
+			t.Fatal(report.Servers)
+		}
+	}
+}
+
+func TestEveryBuiltinHasOneSetupRoute(t *testing.T) {
+	catalog, err := mcpcatalog.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]string{}
+	for provider := range providerServers {
+		for _, route := range routesFor(provider).MCP {
+			if old := seen[route.Server]; old != "" {
+				t.Fatalf("duplicate assignment %s and %s", old, provider)
+			}
+			seen[route.Server] = provider
+			if route.Action == "" {
+				t.Fatal(route.Server)
+			}
+		}
+	}
+	for _, server := range catalog.Servers {
+		if seen[server.ID] == "" {
+			t.Errorf("missing route for %s", server.ID)
+		}
+	}
+}
+
+func TestRefreshHostScope(t *testing.T) {
+	c, err := mcpcatalog.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "servers.json")
+	calls := make(chan string, 32)
+	probe := func(ctx context.Context, s mcpcatalog.Server) (mcpcatalog.ProbeResult, error) {
+		calls <- s.ID
+		return mcpcatalog.ProbeResult{}, errors.New("private provider details")
+	}
+	err = refreshHost(context.Background(), path, "github", c, time.Now, probe)
+	if err == nil || strings.Contains(err.Error(), "private") || len(calls) != 1 || <-calls != "github" {
+		t.Fatal(err)
+	}
+	for i := range c.Servers {
+		if c.Servers[i].ID == "github" {
+			c.Servers[i].Headers = map[string]string{"Authorization": "custom"}
+		}
+	}
+	for _, id := range []string{"github", "firecrawl-oauth", "gsc", "deepwiki"} {
+		if refreshHost(context.Background(), path, id, c, time.Now, probe) == nil || len(calls) != 0 {
+			t.Fatalf("unexpected probe for %s", id)
+		}
+	}
+	for _, arg := range []string{"--refresh-public", "--provider=firecrawl", "--tool=test"} {
+		if _, err := parseStatusOptions([]string{"--refresh-host", arg}); err == nil {
+			t.Fatal(arg)
+		}
 	}
 }

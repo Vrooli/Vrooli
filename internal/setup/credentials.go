@@ -130,9 +130,12 @@ func configureCredentialBackend(ctx context.Context, stdout, stderr io.Writer, p
 }
 
 func runCredentialDoctorAsOperator(ctx context.Context, executable string) ([]byte, error) {
-	return platform.RunAsInvokingUserInSessionOutput(ctx, "env", []string{
-		"VROOLI_CREDENTIAL_BACKEND=native", executable, "credentials", "doctor", "--check-writes", "--format", "json",
-	}, platform.IdentityCommandOptions{Stderr: io.Discard})
+	return platform.RunAsInvokingUserInSessionOutput(ctx, executable, []string{
+		"credentials", "doctor", "--check-writes", "--format", "json",
+	}, platform.IdentityCommandOptions{
+		Env:    []string{"VROOLI_CREDENTIAL_BACKEND=native"},
+		Stderr: io.Discard,
+	})
 }
 
 func nativeCredentialDiagnosis(ctx context.Context, executable string) securestore.Diagnosis {

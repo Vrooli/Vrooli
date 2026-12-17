@@ -10,7 +10,7 @@ func TestTabConsentAuthorityBindsOneSelectedTabToRunAndLease(t *testing.T) {
 	now := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
 	authority := NewTabConsentAuthority()
 	authority.now = func() time.Time { return now }
-	profile := PermissionProfileSpec{ProfileID: "attached-profile", ProfileMode: SessionProfileUserAttached, Level: ProfileAct, AllowedOrigins: []string{"https://example.test"}, Control: true}
+	profile := PermissionProfileSpec{ProfileID: "attached-profile", ProfileMode: SessionProfileUserAttached, Level: ProfileAct, AllowedOrigins: []string{"https://example.test", "https://second.test"}, Control: true}
 	issue := TabConsentIssue{RunID: "run-1", GrantReceipt: "grant-1", Profile: profile, SessionID: "session-1", LeaseID: "lease-1", OwnerID: "run:run-1", ProfileID: profile.ProfileID, TabID: "tab-5", URL: "https://example.test/form", PairingNonce: "pair-1", ExpiresAt: now.Add(5 * time.Minute)}
 	receipt, err := authority.Issue(issue)
 	if err != nil {
@@ -22,6 +22,10 @@ func TestTabConsentAuthorityBindsOneSelectedTabToRunAndLease(t *testing.T) {
 	binding := TabConsentBinding{RunID: issue.RunID, GrantReceipt: issue.GrantReceipt, Profile: profile, SessionID: issue.SessionID, LeaseID: issue.LeaseID, OwnerID: issue.OwnerID, ProfileID: issue.ProfileID, TabID: issue.TabID, CurrentURL: issue.URL}
 	if err := authority.Verify(receipt, binding); err != nil {
 		t.Fatalf("verify selected-tab consent: %v", err)
+	}
+	binding.CurrentURL = "https://second.test/next"
+	if err := authority.Verify(receipt, binding); err != nil {
+		t.Fatalf("consent lost after navigation to another permitted origin: %v", err)
 	}
 	for name, mutate := range map[string]func(*TabConsentBinding){
 		"wrong run":     func(b *TabConsentBinding) { b.RunID = "run-2" },
@@ -52,13 +56,22 @@ func TestTabConsentAuthorityBindsOneSelectedTabToRunAndLease(t *testing.T) {
 func TestTabConsentAuthorityRejectsUnsupportedProfilesAndExpiry(t *testing.T) {
 	now := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
 	base := TabConsentIssue{RunID: "run-1", GrantReceipt: "grant-1", Profile: PermissionProfileSpec{ProfileID: "attached-profile", ProfileMode: SessionProfileUserAttached, Level: ProfileAct, AllowedOrigins: []string{"https://example.test"}, Control: true}, SessionID: "session-1", LeaseID: "lease-1", OwnerID: "run:run-1", ProfileID: "attached-profile", TabID: "tab-5", URL: "https://example.test/form", PairingNonce: "pair-1", ExpiresAt: now.Add(time.Minute)}
+	dedicated := base
+	dedicated.DedicatedAgentTab = true
+	dedicated.ExpiresAt = now.Add(8 * time.Hour)
+	authority := NewTabConsentAuthority()
+	authority.now = func() time.Time { return now }
+	if _, err := authority.Issue(dedicated); err != nil {
+		t.Fatal(err)
+	}
 	for name, mutate := range map[string]func(*TabConsentIssue){
-		"fresh mode":      func(i *TabConsentIssue) { i.Profile.ProfileMode = SessionProfileFresh },
-		"unrestricted":    func(i *TabConsentIssue) { i.Profile.Level = ProfileUnrestricted },
-		"no tab access":   func(i *TabConsentIssue) { i.Profile.Control, i.Profile.View = false, false },
-		"origin denied":   func(i *TabConsentIssue) { i.URL = "https://other.test/" },
-		"too long":        func(i *TabConsentIssue) { i.ExpiresAt = now.Add(maxTabConsentLifetime + time.Second) },
-		"already expired": func(i *TabConsentIssue) { i.ExpiresAt = now },
+		"fresh mode":         func(i *TabConsentIssue) { i.Profile.ProfileMode = SessionProfileFresh },
+		"unrestricted":       func(i *TabConsentIssue) { i.Profile.Level = ProfileUnrestricted },
+		"no tab access":      func(i *TabConsentIssue) { i.Profile.Control, i.Profile.View = false, false },
+		"origin denied":      func(i *TabConsentIssue) { i.URL = "https://other.test/" },
+		"too long":           func(i *TabConsentIssue) { i.ExpiresAt = now.Add(maxTabConsentLifetime + time.Second) },
+		"dedicated too long": func(i *TabConsentIssue) { i.DedicatedAgentTab = true; i.ExpiresAt = now.Add(8*time.Hour + time.Second) },
+		"already expired":    func(i *TabConsentIssue) { i.ExpiresAt = now },
 	} {
 		t.Run(name, func(t *testing.T) {
 			authority := NewTabConsentAuthority()
@@ -70,7 +83,7 @@ func TestTabConsentAuthorityRejectsUnsupportedProfilesAndExpiry(t *testing.T) {
 			}
 		})
 	}
-	authority := NewTabConsentAuthority()
+	authority = NewTabConsentAuthority()
 	authority.now = func() time.Time { return now }
 	receipt, err := authority.Issue(base)
 	if err != nil {

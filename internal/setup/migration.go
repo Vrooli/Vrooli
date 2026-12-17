@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"runtime"
 	"slices"
 	"time"
 
@@ -56,6 +57,22 @@ func runOwnershipMigration(ctx context.Context, locator projectstate.Locator, st
 	}
 	uid, gid := config.RepairIdentity()
 	scope := projectstate.MigrationScope{Kind: "runtime_home", Classes: append([]string(nil), ownershipMigrationClasses...)}
+	if runtime.GOOS == "windows" {
+		record = projectstate.MigrationRecord{
+			AppliedThrough: ownershipMigrationVersion,
+			Scope:          scope,
+			Expected:       projectstate.MigrationExpectedIdentity{UID: uid, GID: gid},
+			Status:         projectstate.MigrationComplete,
+			StartedAt:      time.Now().UTC().Format(time.RFC3339),
+			CompletedAt:    time.Now().UTC().Format(time.RFC3339),
+		}
+		ledger.Migrations[config.RuntimeHomeOwnershipMigration] = record
+		if err := projectstate.SaveMigrationLedger(locator, ledger); err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintln(stdout, "Filesystem ownership migration: Windows uses file ACLs; POSIX ownership migration not applicable.")
+		return nil
+	}
 	if !exists || record.AppliedThrough != ownershipMigrationVersion || !sameMigrationScope(record.Scope, scope) {
 		record = projectstate.MigrationRecord{
 			AppliedThrough: ownershipMigrationVersion,

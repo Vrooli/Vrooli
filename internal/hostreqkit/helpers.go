@@ -408,17 +408,23 @@ func writerOrDiscard(w io.Writer) io.Writer {
 }
 
 func RunInstallCommand(command string, args []string, opts EnsureOptions) error {
+	request, isPackageInstall := inferredPackageInstall(command, args)
 	if opts.SetupPrivilegeSession != nil && command == helpersSudo {
-		request, ok := inferredPackageInstall(command, args)
-		if !ok {
+		if !isPackageInstall {
 			return fmt.Errorf("setup privilege session cannot route an unrecognized package install")
 		}
 		return RunInstallCommandWithProvenance(command, args, opts, request)
 	}
-	if request, ok := inferredPackageInstall(command, args); ok && RecordPackageInstallFn != nil {
+	if isPackageInstall && RecordPackageInstallFn != nil {
 		return RunInstallCommandWithProvenance(command, args, opts, request)
 	}
-	return RunCommandFn(command, args, opts)
+	if err := RunCommandFn(command, args, opts); err != nil {
+		return err
+	}
+	if isPackageInstall {
+		RefreshProcessPath()
+	}
+	return nil
 }
 
 func inferredPackageInstall(command string, args []string) (InstallProvenanceRequest, bool) {

@@ -23,6 +23,7 @@ import (
 // Allowlist operational metadata. Catalog definitions, paths, owner claims,
 // raw errors and credentials never enter the report.
 type healthReport struct {
+	Routes           *providerRoutes          `json:"provider,omitempty"`
 	Schema           int                      `json:"schema_version"`
 	MCPSource        string                   `json:"mcp_source"`
 	ConnectionSource string                   `json:"connection_source"`
@@ -41,10 +42,13 @@ type managedConnectorHealth struct {
 	State             string `json:"state"`
 	ProviderCheck     bool   `json:"provider_check_supported"`
 	ProviderCheckNote string `json:"provider_check_note,omitempty"`
-	Connections       int    `json:"connections"`
+	Connections       *int   `json:"connections"`
 	Next              string `json:"next_action,omitempty"`
 }
 type serverHealth struct {
+	PublicTools  int                     `json:"public_tools,omitempty"`
+	Login        string                  `json:"login_command,omitempty"`
+	AccountTools int                     `json:"account_tools,omitempty"`
 	ID           string                  `json:"id"`
 	Enabled      bool                    `json:"enabled"`
 	Availability string                  `json:"availability"`
@@ -101,10 +105,20 @@ func (report *healthReport) inspectMCP(path, filter, tool string, now time.Time,
 func inspectMCPServer(path string, catalog mcpcatalog.Catalog, server mcpcatalog.Server, entry mcpcatalog.EntryStatus, tool string, now time.Time) (serverHealth, bool, bool) {
 	status, statusErr := mcpcatalog.LoadProbeStatus(path, server, now)
 	row := serverHealth{ID: server.ID, Enabled: server.Enabled, Availability: entry.Availability, Auth: entry.AuthState, State: status.State}
+	if server.ReviewedPublic() {
+		row.PublicTools = len(server.ExpectedTools)
+	}
+	if server.ReviewedAccount() {
+		row.Login = "integration-hub mcp login " + server.ID
+		row.AccountTools = len(server.AgentTools)
+	}
 	if !status.ObservedAt.IsZero() {
 		row.CheckedAt = status.ObservedAt.UTC().Format(time.RFC3339)
 	}
 	if status.State == "protocol_ok" {
+		if server.ReviewedAccount() && mcpcatalog.ProbeIsCurrent(status.ObservedAt, now) {
+			row.Auth = "account_discovered"
+		}
 		row.ToolCount = &status.ToolCount
 		row.ToolSurface = status.ToolSurface
 	}
@@ -126,6 +140,14 @@ func inspectMCPServer(path string, catalog mcpcatalog.Catalog, server mcpcatalog
 	}
 	if partial {
 		row.Next = "Review unreadable MCP health receipts"
+	}
+	if row.Auth == "account_discovered" {
+		for _, call := range calls {
+			if call.State == "succeeded" {
+				row.Auth = "account_call_verified"
+				break
+			}
+		}
 	}
 	row.Calls = calls
 	row.Next = reviewToolHealth(calls, tool, row.Next)
@@ -175,13 +197,23 @@ func mcpAvailabilityNextAction(entry mcpcatalog.EntryStatus) (string, bool) {
 func mcpAuthenticationNextAction(server mcpcatalog.Server, entry mcpcatalog.EntryStatus, status mcpcatalog.ProbeStatus) (string, bool) {
 	switch entry.AuthState {
 	case "credential_missing":
+		if provider, mode := server.ProviderRoute(); provider != "" && (mode == "oauth" || server.ID == "gsc") {
+			return "integration-hub connect " + provider + " --mcp " + server.ID, true
+		}
 		return "Connect credentials", true
 	case "credential_permissions_insecure":
 		return "Restrict credential file permissions", true
 	case "not_probed", "credential_present_unverified":
 		return "Verify access with the provider", true
 	case "host_managed_unverified":
-		if status.State == "probe_failed" && strings.TrimSpace(server.Auth.NextStep) != "" {
+		if status.State == "access_denied" {
+			return "Anonymous check denied (401/403). Verify access in your MCP host. " + server.Auth.NextStep, true
+		}
+		if status.State == "probe_failed" {
+			return mcpProtocolNextAction(server, status, ""), true
+		}
+		// An anonymous catalog probe cannot see the OAuth session in the host.
+		if status.State != "protocol_ok" && strings.TrimSpace(server.Auth.NextStep) != "" {
 			return server.Auth.NextStep, true
 		}
 	}
@@ -190,10 +222,15 @@ func mcpAuthenticationNextAction(server mcpcatalog.Server, entry mcpcatalog.Entr
 
 func mcpProtocolNextAction(server mcpcatalog.Server, status mcpcatalog.ProbeStatus, current string) string {
 	switch {
+	case status.State == "access_denied":
+		return "Check credentials and provider permissions"
 	case status.State == "probe_failed":
 		return "Review server configuration and connectivity before retrying the protocol probe"
 	case status.State != "protocol_ok":
-		return "Run vrooli mcp probe " + server.ID
+		if server.AllowPublicCalls && !server.Auth.Required {
+			return "Run integration-hub mcp tools " + server.ID
+		}
+		return "Check the configured server in the selected MCP host"
 	case status.ToolSurface == "differs_from_expected":
 		return "Review changed tools"
 	case len(server.ExpectedTools) > 0 && status.ToolSurface == "":
@@ -223,7 +260,10 @@ func (report *healthReport) addConnections(connections []*commonv1.Connection, o
 
 func managedConnectorInventory(source string, connections []*commonv1.Connection, filter string) []managedConnectorHealth {
 	rows := make([]managedConnectorHealth, 0)
-	connectors := append(keycatalog.All(), keycatalog.Connector{ID: "gmail", Name: "Gmail", Scope: "mailbox", Purpose: "Google OAuth mailbox access"})
+	connectors := append(keycatalog.All(), keycatalog.Connector{
+		ID: "gmail", Name: "Gmail", Scope: "mailbox", Purpose: "Google OAuth mailbox access",
+		ProviderCheckNote: keycatalog.GmailHealthEvidenceNote,
+	})
 	for _, connector := range connectors {
 		if filter != "" && connector.ID != filter {
 			continue
@@ -241,12 +281,17 @@ func populateManagedConnectorState(row managedConnectorHealth, source string, co
 		return row
 	}
 	row.State = "unconfigured"
+	count := 0
+	row.Connections = &count
 	row.Next = "Create connection when needed"
+	if c, ok := keycatalog.Lookup(row.ID); ok && c.KeyPage != "" {
+		row.Next = "integration-hub connect " + c.ID
+	}
 	for _, connection := range connections {
 		if connection.GetConnectorId() != row.ID {
 			continue
 		}
-		row.Connections++
+		*row.Connections++
 		row = mergeManagedConnection(row, connection)
 	}
 	return row
@@ -304,6 +349,9 @@ func (report healthReport) render(out io.Writer, asJSON bool) error {
 		return json.NewEncoder(out).Encode(report)
 	}
 	fmt.Fprintf(out, "%d integrations matched · %d need attention · %d managed connector types · MCP %s · connections %s\n", report.Matched, report.Attention, len(report.Managed), report.MCPSource, report.ConnectionSource)
+	if report.Routes != nil {
+		report.Routes.render(out)
+	}
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	if len(report.Servers) > 0 {
 		renderMCPServers(w, report.Servers)
@@ -324,8 +372,15 @@ func renderManagedConnectors(w io.Writer, connectors []managedConnectorHealth) {
 		if connector.ProviderCheck {
 			check = "supported"
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\t%d\t%s\t%s\t%s\n", connector.Name, connector.Scope, connector.State, connector.Connections, check, connector.ProviderCheckNote, connector.Next)
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", connector.Name, connector.Scope, connector.State, managedConnectionCount(connector.Connections), check, connector.ProviderCheckNote, connector.Next)
 	}
+}
+
+func managedConnectionCount(count *int) string {
+	if count == nil {
+		return "—"
+	}
+	return fmt.Sprint(*count)
 }
 
 func renderMCPServers(w io.Writer, servers []serverHealth) {
@@ -333,8 +388,13 @@ func renderMCPServers(w io.Writer, servers []serverHealth) {
 	for _, row := range servers {
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", row.ID, serverSelection(row.Enabled), row.State, serverToolCount(row), serverCallSummary(row.Calls), row.CheckedAt, row.Auth, row.Next)
 	}
+	for _, row := range servers {
+		if row.Login != "" {
+			fmt.Fprintf(w, "%s · %d tools approved for agent use · %s\n", row.ID, row.AccountTools, row.Login)
+		}
+	}
 	renderToolCallDetails(w, servers)
-	fmt.Fprintln(w, "Recent calls show the last direct CLI attempt per tool within 24 hours. Filter with --connector SERVER for details.")
+	fmt.Fprintln(w, "Recent calls show the last CLI or shared account bridge attempt per tool within 24 hours. Filter with --connector SERVER for details.")
 	fmt.Fprintln(w, "Refresh eligible public servers with integration-hub status --mcp-only --refresh-public. Protocol checks do not invoke tools.")
 }
 
@@ -350,6 +410,9 @@ func serverToolCount(row serverHealth) string {
 		return "—"
 	}
 	count := fmt.Sprint(*row.ToolCount)
+	if row.PublicTools > 0 && row.PublicTools != *row.ToolCount && row.ToolSurface == "matches_expected" {
+		count = fmt.Sprintf("%d of %d public", row.PublicTools, *row.ToolCount)
+	}
 	if row.ToolSurface == "differs_from_expected" {
 		count += " (changed)"
 	}
@@ -369,7 +432,10 @@ func serverCallSummary(calls []mcpcatalog.ToolHealth) string {
 			failures++
 		}
 	}
-	summary := fmt.Sprintf("%d/%d succeeded", successes, len(calls))
+	if successes+failures == 0 {
+		return "no recent calls"
+	}
+	summary := fmt.Sprintf("%d succeeded", successes)
 	if failures > 0 {
 		summary += fmt.Sprintf(", %d failed", failures)
 	}
@@ -401,18 +467,22 @@ func renderConnections(w io.Writer, connections []connectionHealth) {
 }
 
 type statusOptions struct {
-	filter, tool                  string
-	local, remote, refresh        bool
+	login                         bool
+	filter, tool, provider        string
+	local, remote, refresh, host  bool
 	onlyAttention, strict, asJSON bool
 }
 
 func parseStatusOptions(args []string) (statusOptions, error) {
 	var options statusOptions
 	fs := flag.NewFlagSet("status", flag.ContinueOnError)
+	fs.StringVar(&options.provider, "provider", "", "group a managed provider with related MCP servers and setup routes")
 	fs.StringVar(&options.filter, "connector", "", "exact connector or server id")
 	fs.StringVar(&options.tool, "tool", "", "require recent direct call success for an exact public tool (requires --connector, implies --mcp-only)")
 	fs.BoolVar(&options.local, "mcp-only", false, "only inspect local MCP protocol receipts")
+	fs.BoolVar(&options.login, "login", false, "sign in through Web Console on swarminator to include saved connections")
 	fs.BoolVar(&options.remote, "connections-only", false, "only inspect saved owner connections")
+	fs.BoolVar(&options.host, "refresh-host", false, "check unchanged host-managed HTTP built-ins anonymously")
 	fs.BoolVar(&options.refresh, "refresh-public", false, "contact enabled, unchanged public built-ins for MCP protocol checks")
 	fs.BoolVar(&options.onlyAttention, "attention", false, "only show entries that need attention")
 	fs.BoolVar(&options.strict, "check", false, "exit nonzero for attention items or no matches")
@@ -420,11 +490,26 @@ func parseStatusOptions(args []string) (statusOptions, error) {
 	if err := fs.Parse(args); err != nil {
 		return statusOptions{}, err
 	}
+	if options.host {
+		if options.provider != "" || options.tool != "" || options.remote || options.refresh {
+			return statusOptions{}, errors.New("--refresh-host supports MCP status with optional --connector only")
+		}
+		options.local = true
+	}
+	if options.provider != "" {
+		if options.filter != "" || options.tool != "" || options.refresh || routesFor(options.provider) == nil {
+			return statusOptions{}, errors.New("use --provider with a known provider ID and without --connector, --tool or --refresh-public")
+		}
+		options.filter = options.provider
+	}
 	if options.tool != "" {
 		if options.filter == "" {
 			return statusOptions{}, errors.New("--tool requires --connector SERVER")
 		}
 		options.local = true
+	}
+	if options.login && (options.local || options.refresh) {
+		return statusOptions{}, errors.New("--login requires owner connection status without MCP refresh")
 	}
 	if fs.NArg() != 0 || (options.remote && (options.local || options.refresh)) {
 		return statusOptions{}, errors.New("invalid status options, see integration-hub status --help")
@@ -437,7 +522,10 @@ func statusCommand(ctx context.Context, args []string, out io.Writer, assertion 
 	if err != nil {
 		return err
 	}
-	report := healthReport{Schema: 1, MCPSource: "skipped", ConnectionSource: "skipped", Managed: []managedConnectorHealth{}, Servers: []serverHealth{}, Connections: []connectionHealth{}}
+	report := healthReport{Schema: 2, MCPSource: "skipped", ConnectionSource: "skipped", Managed: []managedConnectorHealth{}, Servers: []serverHealth{}, Connections: []connectionHealth{}}
+	if options.provider != "" {
+		report.Routes = routesFor(options.provider)
+	}
 	var issues []error
 	if !options.remote {
 		issues = append(issues, inspectStatusMCP(ctx, &report, options, now))
@@ -460,6 +548,26 @@ func inspectStatusMCP(ctx context.Context, report *healthReport, options statusO
 		report.MCPSource = "unavailable"
 		return errors.New("MCP catalog unavailable")
 	}
+	if options.provider != "" {
+		var issues []error
+		report.MCPSource = "available"
+		for _, id := range providerServers[options.provider] {
+			if _, ok := catalog.Lookup(id); !ok {
+				issues = append(issues, fmt.Errorf("expected MCP server %s missing", id))
+				continue
+			}
+			issues = append(issues, report.inspectMCP(path, id, "", now(), catalog, options.onlyAttention))
+		}
+		if err := errors.Join(issues...); err != nil {
+			report.MCPSource = "partial"
+			return err
+		}
+		return nil
+	}
+	if options.host {
+		err := refreshHost(ctx, path, options.filter, catalog, now, mcpcatalog.ProbeHTTP)
+		return errors.Join(err, report.inspectMCP(path, options.filter, options.tool, now(), catalog, options.onlyAttention))
+	}
 	if shouldRefreshStatusMCP(catalog, options) {
 		if err := refreshPublic(ctx, path, options.filter, catalog, now, catalog.OpenPublicTools); err != nil {
 			return errors.Join(err, report.inspectMCP(path, options.filter, options.tool, now(), catalog, options.onlyAttention))
@@ -480,13 +588,26 @@ func shouldRefreshStatusMCP(catalog mcpcatalog.Catalog, options statusOptions) b
 }
 
 func inspectStatusConnections(ctx context.Context, report *healthReport, options statusOptions, assertion string) error {
+	if options.login {
+		var err error
+		assertion, err = statusLogin(ctx)
+		if err != nil {
+			report.ConnectionSource = "unavailable"
+			report.Managed = managedConnectorInventory("unavailable", nil, options.filter)
+			report.ConnectionError = "login_failed"
+			report.ConnectionNext = err.Error()
+			return err
+		}
+	}
 	rows, err := ownerConnections(ctx, options.filter, assertion)
 	if err != nil {
 		report.ConnectionSource = "unavailable"
 		report.Managed = managedConnectorInventory("unavailable", nil, options.filter)
 		code := connect.CodeOf(err)
 		next := "check Hub and owner access"
-		if code == connect.CodePermissionDenied || code == connect.CodeUnauthenticated {
+		if code == connect.CodeUnauthenticated && !options.login {
+			next = statusLoginHint
+		} else if code == connect.CodePermissionDenied || code == connect.CodeUnauthenticated {
 			next = "use a verified owner session to inspect saved connections"
 		}
 		report.ConnectionError = fmt.Sprint(code)

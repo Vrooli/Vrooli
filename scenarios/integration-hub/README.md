@@ -5,6 +5,15 @@ references, connection lifecycle, and scenario bindings. It deliberately does
 not store or return credential values. See the [key lifecycle guide](docs/START-HERE.md)
 for supported connectors, permissions, status and recovery.
 
+## Connect by name
+
+Use `integration-hub connect firecrawl --routes` to see the reviewed options offline.
+A provider name with a key page keeps its API-key setup. Use an exact MCP
+server name such as `integration-hub connect firecrawl-docs` for public discovery
+or `integration-hub connect firecrawl-oauth` for shared OAuth. When the API
+and MCP names coincide, use `integration-hub connect firecrawl --mcp firecrawl`
+for public discovery. Host-managed servers return their host setup instructions.
+
 ## Quick checks
 
 In **Web Console → Integrations → Public MCP servers**, sign in as the owner
@@ -14,7 +23,11 @@ to compare its current tool list. **Check all servers** checks the full list.
 
 ```bash
 integration-hub mcp find markdown
+# Sends the public URL and objective to Firecrawl. No account key required.
+echo '{"url":"https://example.com","objective":"Return the page title"}' | integration-hub mcp call firecrawl firecrawl_scrape
 integration-hub status --mcp-only
+# From your own terminal on swarminator, include saved connections via Web Console
+integration-hub status --login
 integration-hub status --mcp-only --refresh-public
 integration-hub status --connector firecrawl --tool firecrawl_search --check --json
 integration-hub connectors
@@ -37,6 +50,10 @@ other destinations and the meaning of each state.
 For direct [public MCP calls](docs/START-HERE.md#use-public-mcp-tools),
 start with `integration-hub mcp list` and `integration-hub mcp tools firecrawl`.
 The first is offline. The second requests the current schemas from Firecrawl.
+
+For [shared Firecrawl OAuth](docs/START-HERE.md#connect-a-shared-mcp-account),
+run `integration-hub mcp login firecrawl-oauth` on swarminator. Check the
+callable subset with `integration-hub mcp tools firecrawl-oauth`.
 
 ## Authority and connections
 
@@ -64,9 +81,13 @@ Durable state is `data/connections.json` under the scenario-owned data root.
 Google client profile metadata is available to a verified human owner through
 `GET /api/v1/integrations/google/client-profile?id=<id>` and `PUT /api/v1/integrations/google/client-profile`. The PUT
 body accepts `id`, `kind` (`web` or `desktop`), `client_id`, and `redirect_uri`;
-it rejects secret fields. A web profile response identifies the owner-scoped
-credential-authority address and field where the client secret must be
-provisioned separately. `POST /api/v1/integrations/google/oauth/start` starts an owner-verified
+it rejects secret fields. For a web profile, `POST /api/v1/integrations/google/client-secret`
+accepts `{id, client_secret}` from the same verified owner, writes the secret to
+Credential Authority, and returns only `secret_configured`. The profile response
+also reports `secret_configured` so a browser setup flow knows whether the
+write-only secret is already stored. Web Console's Google setup UI uses these
+endpoints directly, so the owner does not need a terminal command to provision
+the client secret. `POST /api/v1/integrations/google/oauth/start` starts an owner-verified
 attempt with read-only Gmail access by default. A verified human may explicitly
 set `request_send_access: true` in the start request to ask Google for the
 separate Gmail send scope. The owner must still select the candidate, bind the
@@ -93,14 +114,16 @@ integration-hub bind --id CONNECTION_ID --scenario vrooli-mail --context mailbox
 ```
 
 For a web client, provision its secret separately at the credential-authority
-reference returned by `profile-put`. Open the authorization URL returned by
+reference returned by `profile-put` (`POST /client-secret` from an owner client,
+or the credential authority CLI). Open the authorization URL returned by
 `start` in the verified owner's browser; the callback returns the candidate ID
-for inspection and explicit selection. Add `--request-send-access` to `start`
+for inspection and explicit selection. Web Console proxies the callback at its
+own same-origin callback path so browser sign-in returns to the Integrations
+settings tab instead of exposing the Hub API directly. Add `--request-send-access` to `start`
 only when the owner chooses to request the additional Google send scope. Keep
 the binding request ID and reuse it only for the same binding operation and
 terms if its response is lost. Selection and binding do not grant Mail send
-access or send an email. Register the binding in Mail with
-`vrooli-mail accounts register`, then separately grant any needed access.
+access or send an email. Register the binding in Mail from an independent owner terminal with `vrooli-mail accounts register --local-owner --connection CONNECTION_ID --expires-at TIMESTAMP` (grant `vrooli-mail:write` to the local owner account first), then separately grant any needed access.
 If the callback response is lost, `candidate-list` shows the verified owner's
 staged candidates and a `next_after` cursor when more pages are available; use
 `candidate-list --after ID` for the next page. A provisioning status needs

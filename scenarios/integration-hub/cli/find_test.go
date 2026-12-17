@@ -26,7 +26,7 @@ func TestUnifiedFind(t *testing.T) {
 		return report
 	}
 	full := search("", false)
-	if len(full.Managed) != len(keycatalog.All())+1 || len(full.Tools) != 45 || full.MCPSource != "available" {
+	if len(full.Managed) != len(keycatalog.All())+1 || len(full.Tools) != 99 || full.MCPSource != "available" {
 		t.Fatal("missing built-ins")
 	}
 	for _, id := range []string{"stripe", "huggingface"} {
@@ -46,10 +46,10 @@ func TestUnifiedFind(t *testing.T) {
 	if len(f.Managed) != 1 || f.Managed[0].ID != "firecrawl" || len(f.Tools) == 0 || f.Tools[0].Protocol != "not_probed" {
 		t.Fatal(f)
 	}
-	if got := search("markdown", false); len(got.Tools) != 1 || got.Tools[0].Name != "firecrawl_scrape" {
+	if got := search("markdown", false); len(got.Tools) != 3 || got.Tools[0].Name != "firecrawl_scrape" {
 		t.Fatal(got)
 	}
-	if got := search("Google mailbox", false); len(got.Managed) != 1 || got.Managed[0].Kind != "oauth" {
+	if got := search("Google mailbox", false); len(got.Managed) != 1 || got.Managed[0].Kind != "oauth" || !strings.Contains(got.Managed[0].ProviderCheckNote, "authorized bound operation") {
 		t.Fatal(got)
 	}
 	if got := search("scrape pdf", false); len(got.Tools)+len(got.Managed) != 0 {
@@ -77,12 +77,42 @@ func TestFindShowsSupportedNextSteps(t *testing.T) {
 	if err := run(t.Context(), []string{"find"}, "", strings.NewReader(""), &out); err != nil {
 		t.Fatal(err)
 	}
-	for _, hint := range []string{"account status unchecked", "integration-hub status --connections-only --connector firecrawl", "integration-hub verify --connector firecrawl --id ID", "Provider check unavailable · The public model-list endpoint does not verify credentials.", "integration-hub status --mcp-only --connector gsc", "integration-hub mcp tools firecrawl", "api-library catalog integrations"} {
+	for _, hint := range []string{"account status unchecked", "integration-hub status --connections-only --connector firecrawl", "integration-hub verify --connector firecrawl --id ID", "Provider check unavailable · The public model-list endpoint does not verify credentials.", "integration-hub status --mcp-only --connector gsc", "integration-hub mcp tools firecrawl\n", "api-library catalog integrations"} {
 		if strings.Count(out.String(), hint) != 1 {
 			t.Fatal("missing or repeated hint", hint)
 		}
 	}
 	if strings.Contains(out.String(), "integration-hub mcp tools gsc") {
 		t.Fatal("private server suggested for public CLI")
+	}
+}
+
+func TestFindCallReadiness(t *testing.T) {
+	base := toolMatch{Enabled: true, PublicCLI: true, Server: "firecrawl", Protocol: "protocol_ok", Surface: "matches_expected", CurrentSchema: true, LastCall: "succeeded"}
+	base.Name = "firecrawl_search"
+	for _, tc := range []struct {
+		change          func(*toolMatch)
+		ready, verified bool
+	}{
+		{func(*toolMatch) {}, true, true},
+		{func(m *toolMatch) { m.LastCall = "not_called" }, true, false},
+		{func(m *toolMatch) { m.LastCall = "schema_changed" }, false, false},
+		{func(m *toolMatch) { m.LastCall = "failed" }, false, false},
+		{func(m *toolMatch) { m.CurrentSchema = false }, false, false},
+		{func(m *toolMatch) { m.Surface = "differs_from_expected" }, false, false},
+		{func(m *toolMatch) { m.Protocol = "stale" }, false, false},
+		{func(m *toolMatch) { m.PublicCLI = false; m.AccountCLI = true }, false, false},
+		{func(m *toolMatch) { m.PublicCLI = false; m.AccountCLI = true; m.Auth = "account_call_verified" }, true, true},
+		{func(m *toolMatch) { m.Enabled = false }, false, false},
+	} {
+		m := base
+		tc.change(&m)
+		m.classify()
+		if m.Ready != tc.ready || m.Verified != tc.verified {
+			t.Fatal(m)
+		}
+		if (toolFilter{verified: true, public: true}).matches(m) != (tc.verified && m.PublicCLI) {
+			t.Fatal(m)
+		}
 	}
 }

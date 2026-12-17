@@ -224,5 +224,6 @@ func bootstrapToolSatisfied(status hostreqkit.ItemStatus) bool {
 }
 
 func recoverHostToolPATH(home string) {
-	_ = os.Setenv("PATH", hostreqkit.AugmentUserToolPath(home, os.Getenv("PATH"), os.Getenv("LOCALAPPDATA")))
+	current := hostreqkit.RefreshProcessPath()
+	_ = os.Setenv("PATH", hostreqkit.AugmentUserToolPath(home, current, os.Getenv("LOCALAPPDATA")))
 }

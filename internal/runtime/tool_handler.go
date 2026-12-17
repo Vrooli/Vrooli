@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -368,7 +369,16 @@ func (h toolHandler) applyPackage(host hostreqkit.Host, status hostreqkit.ItemSt
 	}
 	if err != nil {
 		status.Notes = append(status.Notes, err.Error())
-		if hostreqkit.IsSudoSkipped(err) {
+		switch {
+		case hostreqkit.IsSudoSkipped(err):
+			status.ExecutionState = hostreqkit.ExecutionFailed
+			status.BlockingReason = hostreqkit.BlockingNeedsSudo
+			return status, nil
+		case errors.Is(err, hostreqkit.ErrElevationRequired):
+			status.ExecutionState = hostreqkit.ExecutionManualActionRequired
+			status.BlockingReason = hostreqkit.BlockingManual
+			return status, nil
+		case errors.Is(err, hostreqkit.ErrElevationUnavailable):
 			status.ExecutionState = hostreqkit.ExecutionFailed
 			status.BlockingReason = hostreqkit.BlockingNeedsSudo
 			return status, nil

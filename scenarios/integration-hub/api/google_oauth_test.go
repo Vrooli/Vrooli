@@ -101,6 +101,11 @@ func TestOAuthRoutesRequireOwnerAndRejectAmbiguousCallbacks(t *testing.T) {
 	if w.Code != 202 || !strings.Contains(w.Body.String(), `"cleanup_pending":true`) {
 		t.Fatalf("cleanup status %d %s", w.Code, w.Body.String())
 	}
+	fixture.err = googleauth.ErrReauthorizationRequired
+	w = send(callback, http.MethodGet, "/api/v1/integrations/google/oauth/callback?state=state-value&code=code-value", "")
+	if w.Code != http.StatusPreconditionRequired {
+		t.Fatalf("missing consent status %d", w.Code)
+	}
 	fixture.err = errors.New("provider detail secret")
 	w = send(callback, http.MethodGet, "/api/v1/integrations/google/oauth/callback?state=state-value&code=code-value", "")
 	if w.Code != 400 || strings.Contains(w.Body.String(), "secret") {

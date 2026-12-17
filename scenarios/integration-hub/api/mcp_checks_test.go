@@ -57,11 +57,11 @@ func TestPublicMCPChecks(t *testing.T) {
 		var rows []mcpcatalog.PublicHealth
 		if method == "GET" {
 			var snapshot mcpcatalog.PublicHealthSnapshot
-			if json.Unmarshal(w.Body.Bytes(), &snapshot) != nil || len(snapshot.Rows) != 7 || snapshot.Total != 7 || snapshot.SchemaVersion != 1 {
+			if json.Unmarshal(w.Body.Bytes(), &snapshot) != nil || len(snapshot.Rows) != publicServerCount(t) || snapshot.Total != len(snapshot.Rows) || snapshot.SchemaVersion != 1 {
 				t.Fatal("missing complete built-in snapshot")
 			}
 			rows = snapshot.Rows
-		} else if json.Unmarshal(w.Body.Bytes(), &rows) != nil || len(rows) != 7 {
+		} else if json.Unmarshal(w.Body.Bytes(), &rows) != nil || len(rows) != publicServerCount(t) {
 			t.Fatal("missing built-in check results")
 		}
 		for _, row := range rows {
@@ -253,4 +253,22 @@ func TestCanceledMCPCheckPreservesPreviousReceipt(t *testing.T) {
 		}
 	}
 	t.Fatal("Firecrawl health row is missing")
+}
+
+func publicServerCount(t *testing.T) int {
+	t.Helper()
+	catalog, err := mcpcatalog.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, server := range catalog.Servers {
+		if server.AllowPublicCalls {
+			n++
+		}
+	}
+	if n == 0 {
+		t.Fatal("no public MCP servers")
+	}
+	return n
 }

@@ -81,6 +81,17 @@ func TestInvokingUserFallsBackToUserWhenNotRoot(t *testing.T) {
 	}
 }
 
+func TestInvokingUserFallsBackToWindowsUsernameWhenUserIsUnset(t *testing.T) {
+	origRoot := RunningAsRootFn
+	defer func() { RunningAsRootFn = origRoot }()
+	RunningAsRootFn = func() bool { return false }
+	testenv.SetIdentityEnv(t, map[string]string{"SUDO_USER": "", "USER": "", "USERNAME": "winuser"})
+
+	if got := InvokingUser(); got != "winuser" {
+		t.Fatalf("InvokingUser() = %q, want winuser", got)
+	}
+}
+
 func TestInvokingUserHomeDirReadsPasswd(t *testing.T) {
 	origRoot := RunningAsRootFn
 	origLookup := lookupHomeFromPasswdFn

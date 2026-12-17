@@ -9,6 +9,14 @@
   },
   "capabilities": ["model_inference"],
   "obtain_url": "https://openrouter.ai/keys",
+  "account_setup": {
+    "billing": {
+      "url": "https://openrouter.ai/settings/management-keys",
+      "permission": "billing:write",
+      "credential_identity": "vrooli/treasury/openrouter-billing",
+      "credential_field": "value"
+    }
+  },
   "handler": "openrouter_api_key",
   "metadata_only": true
 }

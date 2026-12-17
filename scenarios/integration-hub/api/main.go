@@ -73,6 +73,7 @@ func main() {
 	mux.Handle("/api/v1/integrations/bound-search", http.HandlerFunc(providers.boundSearch))
 	mux.Handle("/api/v1/integrations/bound-scrape", http.HandlerFunc(providers.boundScrape))
 	mux.Handle("/api/v1/integrations/google/client-profile", googleProfileHandler(googleProfiles{store: store, credentials: credentials}))
+	mux.Handle("/api/v1/integrations/google/client-secret", googleClientSecretHandler(googleProfiles{store: store, credentials: credentials}))
 	mux.Handle("/api/v1/integrations/google/oauth/start", googleStartHandler(oauth))
 	mux.Handle("/api/v1/integrations/google/oauth/candidate", googleCandidateHandler(googleCandidateStager{store: store, credentials: credentials}))
 	mux.Handle("/api/v1/integrations/google/oauth/candidates", googleCandidateListHandler(googleCandidateStager{store: store, credentials: credentials}))

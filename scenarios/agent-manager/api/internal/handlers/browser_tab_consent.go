@@ -20,14 +20,15 @@ const (
 )
 
 type issueBrowserTabConsentRequest struct {
-	SessionID    string    `json:"session_id"`
-	LeaseID      string    `json:"lease_id"`
-	OwnerID      string    `json:"owner_id"`
-	ProfileID    string    `json:"profile_id"`
-	TabID        string    `json:"tab_id"`
-	URL          string    `json:"url"`
-	PairingNonce string    `json:"pairing_nonce"`
-	ExpiresAt    time.Time `json:"expires_at"`
+	SessionID         string    `json:"session_id"`
+	LeaseID           string    `json:"lease_id"`
+	OwnerID           string    `json:"owner_id"`
+	ProfileID         string    `json:"profile_id"`
+	TabID             string    `json:"tab_id"`
+	URL               string    `json:"url"`
+	PairingNonce      string    `json:"pairing_nonce"`
+	DedicatedAgentTab bool      `json:"dedicated_agent_tab,omitempty"`
+	ExpiresAt         time.Time `json:"expires_at"`
 }
 
 type verifyBrowserTabConsentRequest struct {
@@ -112,6 +113,7 @@ func (h *Handler) IssueBrowserTabConsent(w http.ResponseWriter, r *http.Request)
 		SessionID: req.SessionID, LeaseID: req.LeaseID, OwnerID: req.OwnerID,
 		ProfileID: req.ProfileID, TabID: req.TabID, URL: req.URL,
 		PairingNonce: req.PairingNonce, ExpiresAt: req.ExpiresAt,
+		DedicatedAgentTab: req.DedicatedAgentTab,
 	})
 	if err != nil {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "selected_tab_consent_denied"})

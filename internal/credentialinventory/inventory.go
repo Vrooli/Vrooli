@@ -73,6 +73,11 @@ type CollectionOptions struct {
 	LiveVaultUnsealKeyEntries  func() []resources.VaultUnsealKeyEntry
 	LiveKopiaRepositoryEntries func() []resources.KopiaRepositoryEntry
 	ManagedSystemEntries       func(string) []SystemEntry
+	// OwnerScope optionally limits which owners contribute required-absent
+	// blockers. Nil includes every owner (the recovery-inventory default).
+	// Entries, Declared, and Rows remain complete; setup uses this to avoid
+	// blocking a selected profile on credentials owned by unselected workloads.
+	OwnerScope func(owner string) bool
 }
 
 func providerGapReason(state credentialauthority.ProviderState) resourceenv.CredentialGapReason {
@@ -128,6 +133,13 @@ func managedSystemEntriesFromRefs(root string, refs []securestore.EntryRef) []Sy
 		LogicalID: "vrooli/release-authority", Field: "rsa-pkcs8-v1", Kind: credentialspec.KindDelegated,
 		Consumer: "release metadata signer", SourceRef: filepath.Join(root, "internal", "releaseauthority", "authority.go"), Required: true,
 	})
+	const releaseAuthorityKey = "vrooli/release-authority:rsa-pkcs8-v1"
+	releaseAuthority := seen[releaseAuthorityKey]
+	// The release authority key is minted by `vrooli release-authority init`,
+	// not typed in by an operator; its absence belongs in inventory diagnostics
+	// but must not block host setup/readiness as an operator-supplied gap.
+	releaseAuthority.Provisioning = credentialspec.ProvisioningGenerated
+	seen[releaseAuthorityKey] = releaseAuthority
 	for _, ref := range refs {
 		if ref.Service != "vrooli.credentials.v1" {
 			continue
@@ -311,7 +323,7 @@ func CollectWithOptions(root string, options CollectionOptions) (Result, error) 
 				// generated value is written by its declaring component, so an
 				// operator cannot clear it and blocking on it would name a
 				// problem with no available action.
-				if descriptor.Required && descriptor.OperatorSupplied() {
+				if descriptor.Required && descriptor.OperatorSupplied() && (options.OwnerScope == nil || options.OwnerScope(owner)) {
 					absent[key] = struct{}{}
 				}
 				row.Configured = false

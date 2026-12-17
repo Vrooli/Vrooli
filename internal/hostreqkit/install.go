@@ -89,10 +89,21 @@ func InstallCommand(host Host, packageName, sudoMode string) (string, []string, 
 	if err != nil {
 		return "", nil, err
 	}
-	if hostreqspec.PlatformFromGOOS(host.OS) == hostreqspec.PlatformLinux && command != helpersBrew {
+	switch hostreqspec.PlatformFromGOOS(host.OS) {
+	case hostreqspec.PlatformLinux:
+		if command == helpersBrew {
+			return command, args, nil
+		}
 		return WithSudo(sudoMode, command, args)
+	case hostreqspec.PlatformWindows:
+		// Windows host setup runs from an elevated process (UAC preserves the
+		// user SID). A non-elevated process must fail closed with the exact
+		// command instead of letting a package manager launch an interactive
+		// installer prompt that a noninteractive bootstrap cannot answer.
+		return WithSudo(sudoMode, command, args)
+	default:
+		return command, args, nil
 	}
-	return command, args, nil
 }
 
 // InstallCommandPreview returns the command shape without evaluating

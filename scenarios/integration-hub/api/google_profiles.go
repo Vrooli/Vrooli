@@ -155,12 +155,21 @@ type googleProfileRequest struct {
 	RedirectURI string                `json:"redirect_uri"`
 }
 type googleProfileResponse struct {
-	ID              string                `json:"id"`
-	Kind            googleauth.ClientKind `json:"kind"`
-	ClientID        string                `json:"client_id"`
-	RedirectURI     string                `json:"redirect_uri"`
-	CredentialRef   string                `json:"credential_ref,omitempty"`
-	CredentialField string                `json:"credential_field,omitempty"`
+	ID               string                `json:"id"`
+	Kind             googleauth.ClientKind `json:"kind"`
+	ClientID         string                `json:"client_id"`
+	RedirectURI      string                `json:"redirect_uri"`
+	CredentialRef    string                `json:"credential_ref,omitempty"`
+	CredentialField  string                `json:"credential_field,omitempty"`
+	SecretConfigured bool                  `json:"secret_configured"`
+}
+
+func (p googleProfiles) secretConfigured(ctx context.Context, owner, id string) bool {
+	if p.credentials == nil {
+		return false
+	}
+	status, err := p.credentials.Status(ctx, googleProfileSecret(owner, id), googleClientSecretField)
+	return err == nil && status.Configured && status.ProviderState == "available"
 }
 
 func googleProfileHandler(profiles googleProfiles) http.Handler {
@@ -195,6 +204,7 @@ func googleProfileHandler(profiles googleProfiles) http.Handler {
 		if record.Kind == googleauth.WebClient {
 			response.CredentialRef = googleProfileSecret(owner, id)
 			response.CredentialField = googleClientSecretField
+			response.SecretConfigured = profiles.secretConfigured(r.Context(), owner, id)
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")

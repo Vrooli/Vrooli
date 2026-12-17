@@ -239,3 +239,24 @@ func TestCallbackModifyConsentIsIndependent(t *testing.T) {
 		})
 	}
 }
+
+func TestMissingRefreshRequiresFreshConsentWithoutStaging(t *testing.T) {
+	vault := &memoryVault{values: map[string]string{}}
+	manager := AttemptManager{Attempts: &memoryAttempts{items: map[[32]byte]Attempt{}}, Vault: vault, Profiles: &fixtureProfiles{profile: Profile{Kind: DesktopClient, ClientID: "client", RedirectURI: "http://127.0.0.1:4444/callback"}}, Now: time.Now}
+	started, err := manager.StartWithPermissions(t.Context(), "owner", "profile", false, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse(started.AuthorizationURL)
+	candidates := &candidateFixture{}
+	exchange := callbackExchange(func(context.Context, Profile, string, string, string) (ExchangeResult, error) {
+		return ExchangeResult{IDToken: "synthetic", GrantedScopes: []string{"openid", gmailReadScope}}, nil
+	})
+	h := CallbackHandler{Attempts: manager, Secrets: callbackSecrets{vault}, Exchange: exchange, Verifiers: consentFactory{}, Candidates: candidates}
+	for _, want := range []error{ErrReauthorizationRequired, ErrCallback} {
+		_, err = h.Complete(t.Context(), "owner", u.Query().Get("state"), "code")
+		if !errors.Is(err, want) || candidates.calls != 0 || len(vault.values) != 0 {
+			t.Fatalf("got %v want %v, staged %d, retained %d", err, want, candidates.calls, len(vault.values))
+		}
+	}
+}

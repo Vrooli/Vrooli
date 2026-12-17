@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPublicCommandOffline(t *testing.T) {
@@ -18,7 +19,7 @@ func TestPublicCommandOffline(t *testing.T) {
 		Server string
 		Tools  []string `json:"expected_tools"`
 	}
-	if json.Unmarshal(buf.Bytes(), &rows) != nil || len(rows) != 7 || strings.Contains(buf.String(), "private-assertion") {
+	if json.Unmarshal(buf.Bytes(), &rows) != nil || len(rows) != 14 || strings.Contains(buf.String(), "private-assertion") {
 		t.Fatal("unexpected list")
 	}
 	for _, row := range rows {
@@ -47,13 +48,23 @@ func TestFindToolsOffline(t *testing.T) {
 		}
 		return rows
 	}
-	if rows := find("markdown"); len(rows) != 1 || rows[0].Name != "firecrawl_scrape" || rows[0].LastCall != "not_called" || rows[0].Protocol != "not_probed" {
+	if rows := find("markdown"); len(rows) != 3 || rows[0].Name != "firecrawl_scrape" || rows[0].LastCall != "not_called" || rows[0].Protocol != "not_probed" {
 		t.Fatal(rows)
 	}
 	if rows := find("sitemaps"); len(rows) != 1 || rows[0].Server != "gsc" || rows[0].LastCall != "" {
 		t.Fatal(rows)
 	}
-	if len(find("scrape pdf")) != 0 || len(find("")) != 45 {
+	if len(find("scrape pdf")) != 0 || len(find("")) != 99 {
 		t.Fatal("incorrect coverage")
+	}
+}
+
+func TestPrepareRejectsBeforeNetwork(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	for _, args := range [][]string{{"prepare", "firecrawl"}, {"prepare", "firecrawl", "unknown"}, {"prepare", "firecrawl-oauth", "firecrawl_search_feedback"}, {"prepare", "github", "search"}} {
+		var b bytes.Buffer
+		if err := publicCommand(t.Context(), args, nil, &b, time.Now); err == nil || b.Len() != 0 {
+			t.Fatal(args)
+		}
 	}
 }

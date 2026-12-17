@@ -134,7 +134,7 @@ func (e *Engine) stepSetup(ctx context.Context) (stepResult, error) {
 	args = append(args, flags...)
 	args = append(args, "--result-file", resultFile)
 
-	name := e.vrooliBin
+	name := e.effectiveVrooliBin()
 	if name == "" {
 		return stepResult{}, failf(1, "no Vrooli CLI is available for setup")
 	}
@@ -143,7 +143,7 @@ func (e *Engine) stepSetup(ctx context.Context) (stepResult, error) {
 		elevated = true
 		if e.rt.Uid != 0 {
 			name = "sudo"
-			args = append([]string{"-n", e.vrooliBin}, args...)
+			args = append([]string{"-n", e.effectiveVrooliBin()}, args...)
 		}
 	}
 	env := []string{"VROOLI_SOURCE_ROOT=" + e.opts.CheckoutDir}
@@ -350,7 +350,9 @@ func (e *Engine) stepBuildNativeVrooli(ctx context.Context) (stepResult, error) 
 	if err := writeFile(e.runtimeCLI+".fp", sourceKey+"\n", 0o600); err != nil {
 		return stepResult{}, failf(1, "record native CLI freshness: %v", err)
 	}
-	e.installPrebuiltSupportBinaries(installDir)
+	if err := e.installPrebuiltSupportBinaries(installDir); err != nil {
+		return stepResult{}, failf(1, "%v", err)
+	}
 	return ok("native CGO-enabled Vrooli CLI installed at " + e.runtimeCLI), nil
 }
 

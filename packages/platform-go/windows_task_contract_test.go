@@ -168,3 +168,36 @@ func TestWindowsTaskStopRequiresNativeSOK(t *testing.T) {
 		}
 	}
 }
+
+func TestWindowsTaskDefinitionsMatchAllowsSchedulerPrincipalRewrite(t *testing.T) {
+	raw, err := os.ReadFile("testdata/servicedef/windows.vrooli-autoheal.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected, err := parseWindowsTaskDefinition(string(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parse := func() windowsTaskDefinition {
+		d, parseErr := parseWindowsTaskDefinition(string(raw))
+		if parseErr != nil {
+			t.Fatal(parseErr)
+		}
+		return d
+	}
+	observed := parse()
+	observed.Principals[0].UserID = "S-1-5-21-100-200-300-1001"
+	if !windowsTaskDefinitionsMatch(observed, expected) {
+		t.Fatal("scheduler-rendered user SID must still match the rendered definition")
+	}
+	observed = parse()
+	observed.Actions[0].Command = `C:\evil.exe`
+	if windowsTaskDefinitionsMatch(observed, expected) {
+		t.Fatal("a changed action command must not match")
+	}
+	observed = parse()
+	observed.Settings.Multiple = "Parallel"
+	if windowsTaskDefinitionsMatch(observed, expected) {
+		t.Fatal("a widened multiple-instances policy must not match")
+	}
+}

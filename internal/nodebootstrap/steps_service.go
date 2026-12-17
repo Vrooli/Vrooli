@@ -15,6 +15,9 @@ func (e *Engine) effectiveVrooliBin() string {
 	if e.runtimeCLI != "" {
 		return e.runtimeCLI
 	}
+	if e.installedCLI != "" {
+		return e.installedCLI
+	}
 	return e.vrooliBin
 }
 
@@ -442,6 +445,12 @@ func (e *Engine) stepRecordInstall(_ context.Context) (stepResult, error) {
 	}
 	if e.runtimeCLI != "" {
 		entries = append(entries, cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryBinary, Path: e.runtimeCLI, Prefix: filepath.Dir(e.runtimeCLI)})
+	}
+	if e.installedCLI != "" {
+		entries = append(entries,
+			cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryBinary, Path: e.installedCLI, Prefix: filepath.Dir(e.installedCLI)},
+			cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryFile, Path: e.installedCLI + ".fp", Prefix: filepath.Dir(e.installedCLI)},
+		)
 	}
 	if e.companionBin != "" {
 		entries = append(entries, cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryBinary, Path: e.companionBin, Prefix: filepath.Dir(e.companionBin)})

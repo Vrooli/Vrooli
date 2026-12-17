@@ -165,6 +165,17 @@
           "completion": "required"
         },
         {
+          "path": "guides/google-production.md",
+          "docType": "guide",
+          "title": "Google OAuth production setup",
+          "description": "Choose Google clients, test grants and prepare for verification.",
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
           "path": "guides/troubleshooting.md",
           "docType": "troubleshooting",
           "title": "Troubleshooting",

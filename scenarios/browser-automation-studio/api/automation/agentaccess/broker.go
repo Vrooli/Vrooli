@@ -425,6 +425,7 @@ type entry struct {
 	sessionID, leaseID, ownerID, callerID, grantReceipt, identityToken string
 	runID                                                              string
 	pairingCodeHash, pairingNonce                                      string
+	dedicatedAgentTab                                                  bool // Set only by the authenticated pane issuer, never by the tab or public OpenRequest.
 	pairingExpires                                                     time.Time
 	openedAt                                                           time.Time
 	pairingConsumed, closed                                            bool
@@ -974,9 +975,9 @@ func ensureManagedExtensionSession(e *entry) error {
 // Open creates through the existing BAS session.Manager and only then makes
 // the returned lease available through this access surface.
 func (b *Broker) Open(ctx context.Context, req OpenRequest) (SessionInfo, error) {
-	return b.openForRun(ctx, req, uuid.Nil)
+	return b.openForRun(ctx, req, uuid.Nil, false)
 }
-func (b *Broker) openForRun(ctx context.Context, req OpenRequest, expected uuid.UUID) (SessionInfo, error) {
+func (b *Broker) openForRun(ctx context.Context, req OpenRequest, expected uuid.UUID, dedicated bool) (SessionInfo, error) {
 	b.mu.RLock()
 	openContext := b.openContext
 	b.mu.RUnlock()
@@ -1128,7 +1129,7 @@ func (b *Broker) openForRun(ctx context.Context, req OpenRequest, expected uuid.
 			trace:     Trace{ID: uuid.NewString(), SessionID: sessionID, PermissionRef: req.PermissionRef},
 			sessionID: sessionID, leaseID: uuid.NewString(), ownerID: ownerID, runID: trusted.RunID,
 			callerID: trusted.CallerID, grantReceipt: trusted.GrantReceipt, identityToken: trusted.IdentityToken, openedAt: time.Now(),
-			pairingCodeHash: bridgeDigest(code), pairingNonce: nonce, pairingExpires: expires,
+			pairingCodeHash: bridgeDigest(code), pairingNonce: nonce, pairingExpires: expires, dedicatedAgentTab: dedicated,
 		}
 		b.mu.Lock()
 		b.entries[sessionID] = e

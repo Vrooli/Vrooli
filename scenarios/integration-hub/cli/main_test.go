@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 
@@ -12,6 +13,14 @@ import (
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	"github.com/vrooli/vrooli/scenarios/integration-hub/cli/internal/testutil"
 )
+
+// Local HTTP fixtures must never receive a live session identity or wait on
+// the host broker. Tests of agent behavior can set their own fixture identity.
+func TestMain(m *testing.M) {
+	os.Unsetenv("VROOLI_AGENT_SESSION")
+	os.Unsetenv("VROOLI_AGENT_IDENTITY_TOKEN")
+	os.Exit(m.Run())
+}
 
 func TestCommandsSendOnlySelectedInputs(t *testing.T) {
 	for _, op := range []string{"create", "rotate", "revoke", "delete", "probe", "refresh", "bind", "unbind", "verify", "list", "get"} {

@@ -122,7 +122,7 @@ func StampSQLiteUserVersion(t testing.TB, dbPath string, version int) {
 }
 
 var identityVariables = map[string]struct{}{
-	"HOME": {}, "USER": {}, "SUDO_UID": {}, "SUDO_GID": {}, "SUDO_USER": {},
+	"HOME": {}, "USER": {}, "USERNAME": {}, "SUDO_UID": {}, "SUDO_GID": {}, "SUDO_USER": {},
 	"XDG_CACHE_HOME": {}, "XDG_DATA_HOME": {}, "XDG_RUNTIME_DIR": {},
 }
 

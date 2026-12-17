@@ -38,6 +38,7 @@ type BrowserPaneReceiptIssuer interface {
 }
 
 type BrowserPaneControlOwner interface {
+	ConfirmAttachedBrowserControl(orchestration.BrowserPaneControlBinding, string, time.Time) error
 	YieldBrowserPaneControl(context.Context, orchestration.BrowserPaneControlBinding) (orchestration.BrowserPaneControlYield, error)
 	ReturnBrowserPaneControl(context.Context, orchestration.BrowserPaneControlBinding, string) error
 }
@@ -108,9 +109,10 @@ type browserPaneResolveRequest struct {
 }
 
 type browserPaneListRequest struct {
-	WebConsoleSessionID string `json:"web_console_session_id"`
-	ThreadID            string `json:"thread_id"`
-	OwnerSubject        string `json:"owner_subject,omitempty"`
+	ExpectedRunID       *string `json:"expected_run_id,omitempty"`
+	WebConsoleSessionID string  `json:"web_console_session_id"`
+	ThreadID            string  `json:"thread_id"`
+	OwnerSubject        string  `json:"owner_subject,omitempty"`
 }
 
 // The Web Console requires one unambiguous target. Prefer active shared
@@ -125,7 +127,7 @@ func (h *Handler) sharedPaneSessions(ctx context.Context, runID uuid.UUID, c *br
 	}
 	sessions, err := h.browserPaneReceipts.ListBrowserPaneSessions(ctx, runID, tab.GrantReceipt, tab.Permissions.ProfileID)
 	for i := range sessions {
-		sessions[i].CanControl = false
+		sessions[i].CanControl = sessions[i].CanControl && sessions[i].ExclusiveControl && sessions[i].Mode == string(browsercapability.SessionProfileUserAttached)
 	}
 	return sessions, err
 }
@@ -212,6 +214,10 @@ func (h *Handler) browserPaneDiscovery(w http.ResponseWriter, r *http.Request, p
 		writeJSON(w, http.StatusGone, map[string]string{"error": "browser_run_not_active"})
 		return
 	}
+	if body.ExpectedRunID != nil && *body.ExpectedRunID != selected.ID.String() {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "browser_pane_run_mismatch"})
+		return
+	}
 	capability := selected.ResolvedConfig.Features.BrowserCapability
 	if !capability.Enabled || strings.TrimSpace(capability.GrantReceipt) == "" || strings.TrimSpace(capability.Permissions.ProfileID) == "" || !capability.Permissions.View {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "browser_pane_permission_refused"})
@@ -224,13 +230,19 @@ func (h *Handler) browserPaneDiscovery(w http.ResponseWriter, r *http.Request, p
 			return
 		}
 		issuer, ok := h.browserPaneReceipts.(interface {
-			PairBrowserPane(context.Context, uuid.UUID, string, string) (panePairing, error)
+			PairBrowserPane(context.Context, uuid.UUID, string, string, string, bool) (panePairing, error)
 		})
 		if !ok {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "browser_pairing_unavailable"})
 			return
 		}
-		result, err := issuer.PairBrowserPane(r.Context(), selected.ID, tab.GrantReceipt, tab.Permissions.ProfileID)
+		var token string
+		if provider, ok := lookup.(interface{ BrowserPaneIdentity(*domain.Run) string }); ok {
+			token = provider.BrowserPaneIdentity(selected)
+		}
+		// Only the verified Web Console agent-tab route binds pairing to a specific run.
+		dedicated := principal.Kind == identity.ActorService && body.ExpectedRunID != nil
+		result, err := issuer.PairBrowserPane(r.Context(), selected.ID, tab.GrantReceipt, tab.Permissions.ProfileID, token, dedicated)
 		if err == errNoPendingPairing {
 			writeJSON(w, http.StatusConflict, map[string]string{"error": "no_pending_browser_pairing"})
 			return
@@ -424,8 +436,20 @@ func (h *Handler) YieldBrowserPaneControl(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "browser_pane_permission_refused"})
 		return
 	}
-	if leaseID != "" {
-		sessions, err := h.browserPaneReceipts.ListBrowserPaneSessions(r.Context(), runID, capability.GrantReceipt, capability.Permissions.ProfileID)
+	// AM binds yield and return to the persisted run profile. Only the BAS
+	// receipt uses the selected tab projection, verified live before parking.
+	profileID := capability.Permissions.ProfileID
+	sessions, err := h.sharedPaneSessions(r.Context(), runID, capability)
+	if err != nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "browser_pane_session_lookup_unavailable"})
+		return
+	}
+	if len(sessions) > 0 {
+		profileID = browsercapability.SelectedTabProfileID
+	} else if leaseID != "" || capability.Mode == browsercapability.ModeAttached {
+		sessions, err = h.browserPaneReceipts.ListBrowserPaneSessions(r.Context(), runID, capability.GrantReceipt, profileID)
+	}
+	if len(sessions) > 0 || leaseID != "" || capability.Mode == browsercapability.ModeAttached {
 		supported := false
 		for _, session := range sessions {
 			if session.SessionID == request.SessionID && session.CanControl && session.ExclusiveControl {
@@ -448,12 +472,18 @@ func (h *Handler) YieldBrowserPaneControl(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "browser_control_yield_refused"})
 		return
 	}
-	issued, err := h.browserPaneReceipts.IssueBrowserPaneReceiptUntil(r.Context(), runID, capability.GrantReceipt, capability.Permissions.ProfileID, request.SessionID, "control", yield.ExpiresAt)
+	issued, err := h.browserPaneReceipts.IssueBrowserPaneReceiptUntil(r.Context(), runID, capability.GrantReceipt, profileID, request.SessionID, "control", yield.ExpiresAt)
 	if err != nil || issued.SessionID != request.SessionID || issued.Role != "control" || strings.TrimSpace(issued.Receipt) == "" || issued.ExpiresAt.IsZero() || issued.ExpiresAt.After(yield.ExpiresAt) {
 		// A receipt cannot be delivered without matching BAS lease proof. Return
 		// the exact AM run immediately; its bounded timeout remains the backstop.
-		_ = controlOwner.ReturnBrowserPaneControl(context.Background(), binding, yield.Receipt)
+		if !yield.Reused {
+			_ = controlOwner.ReturnBrowserPaneControl(context.Background(), binding, yield.Receipt)
+		}
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "browser_control_receipt_unavailable"})
+		return
+	}
+	if leaseID != "" && controlOwner.ConfirmAttachedBrowserControl(binding, yield.Receipt, issued.ExpiresAt) != nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "browser_control_yield_refused"})
 		return
 	}
 	issued.YieldReceipt = yield.Receipt

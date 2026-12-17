@@ -87,6 +87,9 @@ func newTestRuntime(t *testing.T, home string, execer Execer, goos, goarch strin
 		Now:      func() time.Time { return clock.now },
 		Sleep:    func(d time.Duration) { clock.now = clock.now.Add(d) },
 		ExePath:  filepath.Join(home, ".vrooli", "bin", executableName("vrooli", goos)),
+		ProcessElevated: func() (bool, error) {
+			return true, nil
+		},
 	}
 	return rt, stdout, stderr, clock
 }
@@ -168,6 +171,26 @@ func TestParseOptionsDefaultsFlagsAndValidation(t *testing.T) {
 		if _, err := ParseOptions(bad, ParseEnv{Getenv: func(string) string { return "" }, Home: "/h", GOOS: "linux"}); err == nil {
 			t.Fatalf("ParseOptions(%v) accepted invalid input", bad)
 		}
+	}
+}
+
+func TestWindowsNodeJoinRequiresElevatedTokenBeforeMutation(t *testing.T) {
+	home := t.TempDir()
+	fake := &fakeExec{}
+	rt, stdout, _, _ := newTestRuntime(t, home, fake, "windows", "amd64", 0)
+	rt.ProcessElevated = func() (bool, error) { return false, nil }
+	engine := New(Options{ControlPlaneURL: "http://cp:18767"}, rt)
+	engine.prepare()
+	err := engine.Run(context.Background())
+	var exitErr *ExitError
+	if !errors.As(err, &exitErr) || exitErr.Code != 1 {
+		t.Fatalf("Run error = %v, want ExitError code 1", err)
+	}
+	if len(fake.snapshot()) != 0 {
+		t.Fatalf("non-elevated Windows bootstrap ran commands: %+v", fake.snapshot())
+	}
+	if !strings.Contains(stdout.String(), "requires an elevated Administrator PowerShell") {
+		t.Fatalf("failure detail did not name elevation remediation: %s", stdout.String())
 	}
 }
 
@@ -946,5 +969,54 @@ func TestPreparePinnedRevisionDoesNotUseReleaseNodeBundle(t *testing.T) {
 	}
 	if engine.vrooliBin == "" {
 		t.Fatal("pinned revision lost the release CLI needed to run setup")
+	}
+}
+
+func TestBridgePrebuiltArtifactsMaterializeCanonicalCLIAndSupportBinaries(t *testing.T) {
+	for _, goos := range []string{"linux", "windows"} {
+		t.Run(goos, func(t *testing.T) {
+			home := t.TempDir()
+			artifacts := filepath.Join(home, "bootstrap", "artifacts-abc")
+			vrooliName := executableName("vrooli", goos)
+			agentName := executableName("vrooli-bridge-agent", goos)
+			bridgeName := executableName("vrooli-bridge", goos)
+			vrooli := filepath.Join(artifacts, vrooliName)
+			agent := filepath.Join(artifacts, agentName)
+			bridge := filepath.Join(artifacts, bridgeName)
+			for _, path := range []string{vrooli, agent, bridge} {
+				writeExecutable(t, path, "binary:"+filepath.Base(path))
+				writeText(t, path+".fp", "fingerprint-abc123456789\n")
+			}
+			writeExecutable(t, filepath.Join(artifacts, executableName("vrooli-watchdog", goos)), "watchdog")
+			loop := filepath.Join(artifacts, executableName("vrooli-autoheal-loop", goos))
+			writeExecutable(t, loop, "loop")
+			writeText(t, loop+".freshness.json", `{"version":1}`+"\n")
+			rt, _, _, _ := newTestRuntime(t, home, &fakeExec{}, goos, "amd64", 0)
+			engine := New(Options{
+				ControlPlaneURL: "http://cp:18767", VrooliBin: vrooli, AgentBin: agent, BridgeCLI: bridge,
+				StateDir: filepath.Join(home, "state"),
+			}, rt)
+			engine.prepare()
+			if err := engine.installPrebuiltRuntimeCLI(); err != nil {
+				t.Fatalf("installPrebuiltRuntimeCLI: %v", err)
+			}
+			canonical := filepath.Join(home, ".vrooli", "bin", vrooliName)
+			if engine.installedCLI != canonical || engine.effectiveVrooliBin() != canonical {
+				t.Fatalf("installedCLI=%q effective=%q, want %q", engine.installedCLI, engine.effectiveVrooliBin(), canonical)
+			}
+			for _, path := range []string{
+				canonical, canonical + ".fp",
+				filepath.Join(home, ".vrooli", "bin", executableName("vrooli-watchdog", goos)),
+				filepath.Join(home, ".vrooli", "bin", executableName("vrooli-autoheal-loop", goos)),
+				filepath.Join(home, ".vrooli", "bin", executableName("vrooli-autoheal-loop", goos)+".freshness.json"),
+			} {
+				if _, err := os.Stat(path); err != nil {
+					t.Fatalf("canonical artifact %s missing: %v", path, err)
+				}
+			}
+			if content := readFileString(canonical); content != "binary:"+vrooliName {
+				t.Fatalf("canonical CLI content = %q", content)
+			}
+		})
 	}
 }

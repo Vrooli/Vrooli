@@ -1,6 +1,7 @@
 package orchestration
 
 import (
+	"agent-manager/internal/browsercapability"
 	"context"
 	"os"
 	"os/exec"
@@ -230,15 +231,46 @@ func TestAttachedIdentityProjectsOnlyItsPersistedSession(t *testing.T) {
 	if err != nil || len(panes) != 1 || panes[0].ResolvedConfig.Features.BrowserCapability.GrantReceipt != browser.ResolvedConfig.Features.BrowserCapability.GrantReceipt {
 		t.Fatalf("missing projected pane: %v", err)
 	}
+	if o.BrowserPaneIdentity(panes[0]) != attached.Token {
+		t.Fatal("missing active pane identity")
+	}
+	stale := *panes[0]
+	stale.IdentityTokenHash = "replaced"
+	if o.BrowserPaneIdentity(&stale) != "" {
+		t.Fatal("reused stale identity")
+	}
 	again, err := o.GetBrowserRun(ctx, attached.Run.ID)
 	if err != nil || again.ResolvedConfig.Features.BrowserCapability.GrantReceipt != browser.ResolvedConfig.Features.BrowserCapability.GrantReceipt {
 		t.Fatal("unstable attachment receipt")
 	}
 	cap := browser.ResolvedConfig.Features.BrowserCapability
+	if cap.Budget.SessionMinutes != 60 || browsercapability.ForMode(cap, browsercapability.ModeAttached).Budget.SessionMinutes != 480 {
+		t.Fatal("incorrect managed or selected-tab session budget")
+	}
 	pane := BrowserPaneControlBinding{RunID: browser.ID, AttachedLeaseID: browser.HarnessSessionID, OwnerSubject: "human", WebConsoleSessionID: session, ThreadID: "native-transcript-uuid", BASSessionID: "bas", GrantReceipt: cap.GrantReceipt, ProfileID: cap.Permissions.ProfileID}
 	y, err := o.YieldBrowserPaneControl(ctx, pane)
 	if err != nil || y.Receipt == "" {
 		t.Fatalf("attached yield: %v", err)
+	}
+	expiry := o.now().Add(time.Minute)
+	if err := o.ConfirmAttachedBrowserControl(pane, y.Receipt, expiry); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.ConfirmAttachedBrowserControl(pane, y.Receipt, y.ExpiresAt); err == nil {
+		t.Fatal("retry extended BAS deadline")
+	}
+	nextPane := pane
+	nextPane.BASSessionID = "second-tab"
+	if _, err := o.YieldBrowserPaneControl(ctx, nextPane); err == nil {
+		t.Fatal("live tab lost exclusive control")
+	}
+	oldClock := o.clock
+	o.clock = func() time.Time { return expiry }
+	pane = nextPane
+	y, err = o.YieldBrowserPaneControl(ctx, pane)
+	o.clock = oldClock
+	if err != nil {
+		t.Fatalf("expired tab blocked next tab: %v", err)
 	}
 	wrong := pane
 	wrong.ThreadID = "different"

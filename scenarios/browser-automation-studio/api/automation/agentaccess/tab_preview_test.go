@@ -158,7 +158,7 @@ type retryPreviewTab struct {
 
 func (t *retryPreviewTab) Preview(ctx context.Context) (TabObservation, error) {
 	t.attempts++
-	if t.attempts == 1 {
+	if t.attempts <= 5 {
 		return TabObservation{}, context.DeadlineExceeded
 	}
 	return t.previewTestTab.Preview(ctx)
@@ -175,7 +175,7 @@ func (v *retryPreviewViewer) BroadcastTabPreview(_, _ string, frame []byte) {
 	v.delivered = len(frame) > 0
 }
 
-func TestPreviewRecoversAfterMissingFirstSnapshot(t *testing.T) {
+func TestPreviewRecoversAfterFiveFastCaptureMisses(t *testing.T) {
 	profile := sessionpermission.Profile{ID: "shared", ProfileID: "shared", Effect: sessionpermission.EffectAct, Approval: sessionpermission.ApprovalNone, ProfileMode: "user_attached", URLAllow: []string{"https://example.test/*"}, View: true, Control: true}
 	consent := &exactOriginConsent{origin: "https://example.test"}
 	policy, err := sessionpermission.NewWithVerifiers(profile, nil, consent)
@@ -187,8 +187,30 @@ func TestPreviewRecoversAfterMissingFirstSnapshot(t *testing.T) {
 	e := &entry{sessionID: uuid.NewString(), permissionRef: profile.ID, profile: profile, policy: policy, backend: "user_attached", leaseID: "lease", ownerID: "owner", callerID: "run:" + uuid.NewString(), grantReceipt: "grant", tabID: "9", consentReceipt: "consent", socketTicketExpiry: time.Now().Add(time.Minute), attachedTab: tab}
 	b := &Broker{profiles: bridgeProfileResolver{profile: profile, authorizer: policy}, caller: bridgeCaller(e.callerID), entries: map[string]*entry{e.sessionID: e}}
 	viewer := &retryPreviewViewer{}
-	b.previewSelectedTab(e, viewer, "viewer", time.Now().Add(5*time.Second))
-	if !viewer.delivered || viewer.expired || tab.attempts != 2 || !activeTabPreview(e) {
-		t.Fatalf("failed to recover after first miss: viewer=%+v attempts=%d", viewer, tab.attempts)
+	b.previewSelectedTab(e, viewer, "viewer", time.Now().Add(8*time.Second))
+	if !viewer.delivered || viewer.expired || tab.attempts != 6 || !activeTabPreview(e) {
+		t.Fatalf("failed to recover after capture burst: viewer=%+v attempts=%d", viewer, tab.attempts)
+	}
+}
+
+func TestPreviewRecoveryBound(t *testing.T) {
+	for _, tc := range []struct {
+		misses      int
+		elapsed     time.Duration
+		captureOnly bool
+		delay       time.Duration
+		stop        bool
+	}{
+		{1, time.Second, true, 500 * time.Millisecond, false},
+		{5, 2 * time.Second, true, time.Second, false},
+		{22, 17 * time.Second, true, 2 * time.Second, false},
+		{24, 30 * time.Second, true, 2 * time.Second, true},
+		{4, 2 * time.Second, false, 500 * time.Millisecond, true},
+		{3, 11 * time.Second, false, 500 * time.Millisecond, true},
+	} {
+		delay, stop := previewRecovery(tc.misses, tc.elapsed, tc.captureOnly)
+		if delay != tc.delay || stop != tc.stop {
+			t.Errorf("%+v: delay=%v stop=%t", tc, delay, stop)
+		}
 	}
 }

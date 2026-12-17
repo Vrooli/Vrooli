@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"strings"
 )
 
@@ -124,6 +125,26 @@ func parseWindowsTaskDefinition(content string) (windowsTaskDefinition, error) {
 		d.Settings.Volatile = "false"
 	}
 	return d, nil
+}
+
+// WindowsTaskObservation reports one named Task Scheduler task's native state.
+// A missing task is reported with Registered=false and no error.
+type WindowsTaskObservation struct {
+	Registered        bool
+	Enabled           bool
+	Running           bool
+	DefinitionMatches bool
+}
+
+// windowsTaskDefinitionsMatch compares the fields that make up our owned task
+// contract while allowing the scheduler to render the principal as a SID.
+func windowsTaskDefinitionsMatch(observed, expected windowsTaskDefinition) bool {
+	if len(observed.Principals) != 1 || len(expected.Principals) != 1 {
+		return false
+	}
+	observed.Principals[0].UserID = ""
+	expected.Principals[0].UserID = ""
+	return reflect.DeepEqual(observed, expected)
 }
 
 // Reject action kinds and schema extensions we do not own before registration.

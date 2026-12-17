@@ -49,7 +49,7 @@ func (f setupFlow) completeSetup(resolved resolvedSetup) (setupCompletion, error
 		return completion, err
 	}
 	completion.onboardingResult = onboarding
-	verdict := verifySetupReadiness(f.root, resolved.report, nil)
+	verdict := verifySetupReadinessForOptions(f.root, f.home, resolved.report, nil, f.opts)
 	completion.readinessVerdict = &verdict
 	f.progress.CompletePhase()
 	f.progress.StartPhase(PhaseCompletion)

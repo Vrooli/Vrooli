@@ -11,18 +11,20 @@ import (
 	"github.com/vrooli/repo-contract-go/repocontracttest"
 )
 
-func TestIdentityUnsupportedIsTypedOnWindows(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		if err := RunAsInvokingUserInSession(context.Background(), "whoami", nil, IdentityCommandOptions{}); !errors.Is(err, ErrSessionExecutionUnsupported) {
-			t.Fatalf("error = %v, want ErrSessionExecutionUnsupported", err)
-		}
+func TestIdentityWindowsRunsInTheElevatedOperatorSession(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		return
+	}
+	output, err := RunAsInvokingUserInSessionOutput(context.Background(), "cmd.exe", []string{"/c", "echo", "identity-output"}, IdentityCommandOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.TrimSpace(string(output)); got != "identity-output" {
+		t.Fatalf("output = %q, want identity-output", got)
 	}
 }
 
 func TestIdentityCommandRejectsEmptyName(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		repocontracttest.SkipPlatform(t, "windows has a typed unsupported result before command validation")
-	}
 	if err := RunAsInvokingUserInSession(context.Background(), "", nil, IdentityCommandOptions{}); err == nil {
 		t.Fatal("empty command unexpectedly succeeded")
 	}
@@ -55,6 +57,21 @@ func TestIdentityOutputRejectsCaptureAboveLimit(t *testing.T) {
 	}
 	if output != nil {
 		t.Fatalf("oversized output returned partial bytes: %d", len(output))
+	}
+}
+
+func TestIdentityEnvOverridesAreVisibleToCommand(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		repocontracttest.SkipPlatform(t, "portable shell fixture is Unix-specific")
+	}
+	output, err := RunAsInvokingUserInSessionOutput(context.Background(), "sh", []string{"-c", `printf "%s" "$VROOLI_IDENTITY_TEST"`}, IdentityCommandOptions{
+		Env: []string{"VROOLI_IDENTITY_TEST=env-ok", "VROOLI_IDENTITY_TEST=last-wins"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(output) != "last-wins" {
+		t.Fatalf("env output = %q, want last-wins", output)
 	}
 }
 

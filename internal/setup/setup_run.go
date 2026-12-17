@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/vrooli/internal/hostreq"
+	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/projectstate"
 	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
@@ -24,6 +25,9 @@ func (s *setupService) RunSetupWithOptions(root, home string, opts Options, stdo
 	if opts.Context == nil {
 		opts.Context = context.Background()
 	}
+	// Merge persisted Windows PATH updates so status/inspection and install
+	// decisions see tools installed outside this shell. No-op on POSIX.
+	hostreqkit.RefreshProcessPath()
 	if err := applyProfile(&opts); err != nil {
 		return err
 	}
@@ -88,7 +92,7 @@ func (s *setupService) RunSetupWithOptions(root, home string, opts Options, stdo
 		// early return. Computing it only on the happy path would leave the
 		// most common inspection without the one fact it exists to report.
 		if readinessVerdict == nil && err == nil {
-			verdict := verifySetupReadiness(root, terminalReport, terminalReportErr)
+			verdict := verifySetupReadinessForOptions(root, home, terminalReport, terminalReportErr, opts)
 			readinessVerdict = &verdict
 		}
 		result := finalizeSetupResultConfiguration(setupTerminalResult(progress.CurrentPhase(), terminalReport, err, degradedResources), home, root, err, readinessVerdict)

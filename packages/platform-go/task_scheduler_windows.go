@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"golang.org/x/sys/windows"
 	"runtime"
-	"slices"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -439,7 +438,7 @@ func registerWindowsTask(name, content string) error {
 		if e != nil {
 			return e
 		}
-		if !windows.EqualSid(actualSID, sid) || parsed.Principals[0].LogonType != d.Principals[0].LogonType || parsed.Principals[0].RunLevel != d.Principals[0].RunLevel || parsed.Actions[0] != d.Actions[0] || parsed.Settings != d.Settings || !slices.Equal(parsed.Boot, d.Boot) || !slices.Equal(parsed.Time, d.Time) {
+		if !windows.EqualSid(actualSID, sid) || !windowsTaskDefinitionsMatch(parsed, d) {
 			return ErrOperationIdentity
 		}
 		if e = verifyWindowsTaskDescriptor(observed.SecurityDescriptor, sid); e != nil {

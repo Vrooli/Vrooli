@@ -31,44 +31,68 @@ func main() {
 	os.Exit(1)
 }
 
-var errUsage = errors.New("integration-hub find|connectors|google|mcp|scrape|status|list|get|verify|create|probe|refresh|rotate|bind|unbind|revoke|delete")
+var errUsage = errors.New("integration-hub find|setup|connect|connectors|google|mcp|scrape|status|list|get|verify|create|probe|refresh|rotate|bind|unbind|revoke|delete")
+
+var hubOperations = map[string]struct{}{
+	"google": {}, "list": {}, "get": {}, "verify": {}, "create": {}, "probe": {},
+	"refresh": {}, "rotate": {}, "bind": {}, "unbind": {}, "revoke": {}, "delete": {},
+}
 
 func run(ctx context.Context, args []string, assertion string, in io.Reader, out io.Writer) error {
 	if len(args) == 0 {
 		return errUsage
 	}
 	op := args[0]
-	switch op {
-	case "--help", "-h", "help":
-		return printHelp(out)
-	case "find":
-		return findCommand(args[1:], out, time.Now)
-	case "connectors":
-		if len(args) != 1 {
-			return errUsage
-		}
-		return json.NewEncoder(out).Encode(keycatalog.All())
-	case "mcp":
-		return publicCommand(ctx, args[1:], in, out, time.Now)
-	case "scrape":
-		if len(args) == 1 {
-			return errUsage
-		}
-		if len(args) == 2 && (args[1] == "--help" || args[1] == "-h" || args[1] == "help") {
-			return printScrapeHelp(out)
-		}
-		return runHubOperation(ctx, op, args, assertion, in, out)
-	case "status":
-		return statusCommand(ctx, args[1:], out, assertion, time.Now)
-	case "google", "list", "get", "verify", "create", "probe", "refresh", "rotate", "bind", "unbind", "revoke", "delete":
-	default:
+	if handled, err := runLocalCommand(ctx, op, args[1:], assertion, in, out); handled {
+		return err
+	}
+	if _, ok := hubOperations[op]; !ok {
 		return errUsage
 	}
 	return runHubOperation(ctx, op, args, assertion, in, out)
 }
 
+func runLocalCommand(ctx context.Context, op string, args []string, assertion string, in io.Reader, out io.Writer) (bool, error) {
+	switch op {
+	case "--help", "-h", "help":
+		return true, printHelp(out)
+	case "connect":
+		return true, connectProvider(ctx, args, assertion, in, out)
+	case "setup":
+		return true, setupProvider(ctx, args, out)
+	case "find":
+		return true, findCommand(args, out, time.Now)
+	case "connectors":
+		return true, runConnectorsCommand(args, out)
+	case "mcp":
+		return true, publicCommand(ctx, args, in, out, time.Now)
+	case "scrape":
+		return true, runScrapeCommand(ctx, args, assertion, in, out)
+	case "status":
+		return true, statusCommand(ctx, args, out, assertion, time.Now)
+	}
+	return false, nil
+}
+
+func runConnectorsCommand(args []string, out io.Writer) error {
+	if len(args) != 0 {
+		return errUsage
+	}
+	return json.NewEncoder(out).Encode(keycatalog.All())
+}
+
+func runScrapeCommand(ctx context.Context, args []string, assertion string, in io.Reader, out io.Writer) error {
+	if len(args) == 0 {
+		return errUsage
+	}
+	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h" || args[0] == "help") {
+		return printScrapeHelp(out)
+	}
+	return runHubOperation(ctx, "scrape", append([]string{"scrape"}, args...), assertion, in, out)
+}
+
 func printHelp(out io.Writer) error {
-	_, err := fmt.Fprintln(out, errUsage.Error()+"\n"+findHelp)
+	_, err := fmt.Fprintln(out, errUsage.Error()+"\n"+findHelp+"\n"+connectHelp)
 	return err
 }
 

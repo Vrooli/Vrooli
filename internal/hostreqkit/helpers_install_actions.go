@@ -91,6 +91,7 @@ func RunInstallCommandWithProvenance(command string, args []string, opts EnsureO
 	if err := runPackageInstallCommand(command, args, opts, request); err != nil {
 		return err
 	}
+	RefreshProcessPath()
 	versionAfter := ""
 	if strings.TrimSpace(request.VersionCommand) != "" {
 		versionAfter, _ = ReadVersionErr(request.VersionCommand, request.VersionArgs)

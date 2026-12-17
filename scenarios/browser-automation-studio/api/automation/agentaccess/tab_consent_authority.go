@@ -57,6 +57,9 @@ func (a *AgentManagerTabConsentAuthority) IssueBrowserTabConsent(ctx context.Con
 		"profile_id": consent.PermissionRef, "tab_id": consent.TabID, "url": consent.URL,
 		"pairing_nonce": consent.PairingNonce, "expires_at": consent.ExpiresAt.UTC(),
 	}
+	if consent.DedicatedAgentTab {
+		payload["dedicated_agent_tab"] = true
+	}
 	data, err := a.call(ctx, credentials, "/api/v1/browser/tab-consent/issue", payload, http.StatusOK)
 	if err != nil {
 		return "", err

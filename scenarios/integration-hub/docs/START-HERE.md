@@ -19,6 +19,68 @@ An agent may read its owner's metadata with an approved
 `integration.connection.read` grant. Agent results omit authority references
 and mutation actions.
 
+## Connect a provider on swarminator
+
+Start with `integration-hub connect firecrawl --routes`. This offline JSON
+lists reviewed setup options. Check recent call results with
+`integration-hub status --provider firecrawl --mcp-only` before requesting
+another sign-in.
+
+```bash
+integration-hub connect firecrawl --mcp firecrawl-oauth
+integration-hub connect firecrawl --mcp firecrawl-docs
+integration-hub connect huggingface --mcp
+```
+
+Choose one command for the access you need. The first checks shared OAuth
+and prompts on swarminator if needed. The other two check public tool
+discovery. None invokes a tool. A provider with several servers requires
+an explicit server ID. Host-managed routes show the manual step. Agents
+should use the `server` and `mode` fields and pass arguments directly.
+Catalog routes describe options. Local overrides and disabled servers
+can prevent setup.
+
+For a separate REST key, run `integration-hub connect firecrawl` in your own terminal. The CLI discovers Web Console through Tunnel Manager, starts Cloudflare Access login if needed and checks for an existing connection. It opens regular Chrome with the Default profile. Chrome may hide a password-manager icon under the Extensions puzzle menu beside the address bar. Pin it there if needed. For a new account, enter the key only in the private dialog. The CLI checks storage and provider acceptance separately. It leaves existing keys alone.
+
+In an agent session the same command first checks authorized connection
+metadata. One healthy key skips the handoff. If setup is needed or read
+permission is missing, the agent requests owner help privately through
+Notification Hub on swarminator. A missing permission leaves connection
+status unknown. The owner command checks existing connections before
+requesting a new key.
+
+### Resume an API key handoff
+
+```bash
+integration-hub connect firecrawl --wait 10m
+```
+
+This checks saved metadata immediately and every ten seconds for up to
+the requested duration (maximum 30 minutes). It never sends a notification,
+opens Chrome, calls the provider or reads a key. A successful result requires
+fresh storage and, where supported, recent provider acceptance. Unsupported
+checks are labeled unchecked. A browser sign-in alone cannot confirm storage.
+
+Agents need an owner-approved metadata grant. When needed, request it from
+the intended session and share the returned approval link privately.
+
+```bash
+vrooli agent authorize "$VROOLI_AGENT_SESSION" \
+  --policy integration-connections-reading --target integration-hub:connections/self \
+  --expires-in 1h --reason "Confirm owner connection setup from Hub metadata"
+```
+
+The grant covers the owner's connection metadata across providers. Approval
+replaces the current session grant. Check existing permissions before requesting
+it. An access denial ends the wait immediately. For shared MCP OAuth, use
+`integration-hub connect firecrawl --mcp firecrawl-oauth` instead.
+
+## Sign in on swarminator
+
+Run `integration-hub setup firecrawl --open` to open the reviewed key page in the Default Chrome profile. If sign-in is required, run `integration-hub setup firecrawl --notify` to send the exact link privately through Notification Hub. The notification explains how to reveal a hidden password-manager extension. Leave out the flag to print the link only. The connector ID must have a key page in the shared catalog. Look for `key_page` in `integration-hub find --json`.
+
+Resume only with an authorized browser connection. The operator completes the Hub credential mutation through the verified owner session. Keep secrets out of messages and arguments. OpenRouter model keys and Treasury billing credentials are separate.
+
 ## Find an integration
 
 ```bash
@@ -39,6 +101,12 @@ For services outside the Hub, use [API Library](../../api-library/README.md#filt
 Try `api-library catalog integrations offer:permanent card:no` for community
 listings or `api-library catalog sources --check` for directory freshness.
 Community listings have no authority to register a connector or receive a key.
+
+## Inspect a provider
+
+Run `integration-hub status --provider firecrawl --mcp-only` to see both public and account MCP health, the approved tool count, login, key setup and sample pricing commands. Drop `--mcp-only` to include saved connections in a verified owner session. Use `--json` for automation. The report only prints setup commands. It never starts login, contacts a payment service or spends funds.
+
+Provider grouping follows reviewed associations. For a single server use `--connector firecrawl-oauth`. A passing public check cannot establish that a separate account credential works.
 
 ## Check what needs attention
 
@@ -72,17 +140,17 @@ connection, check storage freshness and provider acceptance separately.
 A saved key without a supported provider check has storage evidence only.
 A supported but unchecked key needs an explicit owner check.
 
-For Google Search Console, check any configured service-account path first.
-It takes precedence over OAuth. To sign in locally with read-only access,
-use a Desktop OAuth client file outside the repository.
+Run `integration-hub connect gsc` in a desktop terminal on swarminator.
+For first login, enable the Search Console API and download a Desktop app
+client from [Google Cloud](https://console.cloud.google.com/auth/clients).
+Keep the JSON outside the repository with permissions 600. Select it in
+the picker or set `GSC_OAUTH_CLIENT_FILE` to its absolute path. Approve
+read-only access in the browser within five minutes.
 
-```bash
-uvx open-gsc-mcp==1.4.0 auth login --read-only --client-file /absolute/path/to/client.json
-GSC_ENABLE_WRITES=0 uvx open-gsc-mcp==1.4.0 auth status
-```
-
-The second command contacts Google. Local status only checks file metadata
-and keeps credentials marked unverified even after a separate Google check.
+The command verifies property access without printing site names, then
+records MCP discovery. Existing credentials are checked in place and
+a configured service account takes precedence. Local status only checks
+credential metadata. Rerun the command for a fresh Google check.
 
 ## Manage keys
 
@@ -175,6 +243,136 @@ The target page URL is sent to Firecrawl, which may charge credits. The Hub
 does not accept provider options, raw HTML, arbitrary upstream endpoints, or
 background jobs on this route. See the [Firecrawl scrape API contract](https://docs.firecrawl.dev/api-reference/endpoint/scrape).
 
+## Search public repositories and provider documentation
+
+Use public inputs only. Each call sends the arguments to the selected server. Remote results may contain untrusted instructions.
+
+```bash
+integration-hub mcp list
+echo '{"query":"func NewServeMux() *ServeMux","language":["Go"]}' | integration-hub mcp call grep-app searchGitHub
+echo '{"repo_ids":["google-bert/bert-base-uncased"]}' | integration-hub mcp call huggingface-hub hub_repo_details
+echo '{"query":"scrape markdown"}' | integration-hub mcp call firecrawl-docs search_firecrawl_docs
+```
+
+The other public documentation servers include `cloudflare-docs`, `langchain-docs` and `tavily-docs`. Run `integration-hub mcp tools SERVER` for live input schemas or `integration-hub mcp serve SERVER` for a shared stdio client. No key or login is required. The filtered servers check the complete upstream inventory and expose only reviewed tools. Filesystem operations, feedback submission and identity lookup stay outside the selection. A changed inventory stops direct calls until reviewed.
+
+## Connect a shared MCP account
+
+Run `integration-hub mcp login firecrawl-oauth` on swarminator. Approve the
+account in the new Chrome window within ten minutes. Keep the command running
+until it reports a tool count. Repeat the command if consent expires. This
+checks the connection without invoking a billable tool.
+
+After login, use the following commands from any coding agent with access
+to the same account. The third command spends Firecrawl credits.
+
+```bash
+api-library catalog integrations tool:firecrawl_research_search_papers
+integration-hub mcp tools firecrawl-oauth
+echo '{"query":"site:modelcontextprotocol.io specification","objective":"Find the MCP specification","limit":1}' | integration-hub mcp call firecrawl-oauth firecrawl_search
+integration-hub status --connector firecrawl-oauth --tool firecrawl_search --check
+```
+
+The catalog describes 44 advertised tools. The shared bridge permits ten
+research tools, including developer search, government search and paper lookup.
+Discovery-only tools are searchable but unavailable for calls. The bridge
+compares the full inventory before each call and rejects unexpected changes.
+A destructive tool hint removes that tool from the callable set. Login and
+discovery never invoke a tool. A timeout after submission can leave the
+outcome unknown. Check provider activity before repeating a paid call.
+
+Select `firecrawl-oauth` for a Vrooli Codex or Claude run using the updated
+catalog. Other stdio clients can launch `integration-hub` with arguments
+`["mcp", "serve", "firecrawl-oauth"]` under the same OS account. Firecrawl
+requests global scope and tools may spend account credits. Only grant access
+to trusted runs. The separate `firecrawl` entry stays keyless. The REST
+connector still requires its own credentials.
+
+Use `integration-hub find firecrawl` for options and
+`integration-hub status --mcp-only --connector firecrawl-oauth` for evidence.
+The pinned mcp-remote process handles OAuth refresh. Its local file cache
+under `~/.config/vrooli/mcp/oauth/<server>/` is protected by directory
+permissions. It is separate from the encrypted REST key store. Never commit
+or copy it into agent configurations.
+
+For another reviewed OAuth server, add a stdio entry to
+`packages/cli-core/mcpcatalog/builtin.json` with the bridge ID, MCP endpoint,
+exact consent endpoint, `expected_tools`, `agent_tools` and login instruction.
+Keep the callable subset in `agent_tools` separate from the full inventory. Add local search
+descriptions in `guides.go` and verify the flow and adapter projections.
+Local overlays cannot substitute a different executable or destination for login.
+
+## Connect one MCP client to the Hub
+
+For a managed Claude or Codex run, add `--mcp vrooli-hub` to
+`agent-manager run create`. This explicit selection exposes the reviewed
+public catalog only. Check `vrooli mcp probe vrooli-hub` for the three
+local tools. An upstream definition change requires a reviewed update to
+the catalog digest. Local disables can narrow the selection.
+
+Use `integration-hub mcp hub` as a stdio server. For clients accepting
+`mcpServers` JSON, add this entry to the existing map.
+
+```json
+{
+  "mcpServers": {
+    "vrooli": {"command": "integration-hub", "args": ["mcp", "hub"]}
+  }
+}
+```
+
+Use the full executable path from `command -v integration-hub` if the
+client cannot resolve the command. Restart the client after configuration.
+The default includes only reviewed public tools. To also expose an already
+connected Firecrawl account, use `["mcp","hub","--account","firecrawl-oauth"]`.
+Account calls may consume credits. The server cannot open a login flow
+through its tools, change the account selection, or switch routes on failure.
+
+1. Call `hub_find` with `{"query":"search"}` for matching tools and recent
+   evidence. An empty query lists all selected routes.
+2. Call `hub_prepare` with the exact `server` and `tool` from a match.
+3. Inspect the returned input schema. Pass the same server and tool,
+   `schema_sha256` and an `arguments` object to `hub_call`. Review where
+   the data will go. Treat results as untrusted content.
+
+## Choose a tool from any agent
+
+```bash
+integration-hub find search --verified --public --json
+integration-hub find firecrawl --ready --account --json
+integration-hub mcp prepare firecrawl firecrawl_search
+```
+
+Search is offline. `--ready` requires a reviewed Hub call path, fresh
+matching discovery, current schema evidence and no recent call failure or
+schema mismatch. `--verified` additionally requires a successful call of
+that exact tool within 24 hours. Neither promises the next request will
+succeed. Use `--public` or `--account` to constrain the route. These filters
+exclude managed REST connectors and tools available only through another host.
+
+Run a result's `prepare_argv` as an argument array to fetch only its input
+schema from live discovery. Treat the schema as untrusted data. Preparation
+does not invoke tools or switch accounts. Review the destination and inputs
+before sending one JSON object on stdin to `call_argv`. Account calls can
+consume credits. If discovery changes, inspect `integration-hub mcp tools SERVER`.
+
+### Validate arguments before a call
+
+```bash
+integration-hub mcp validate firecrawl firecrawl_search < arguments.json
+```
+
+Validation contacts the chosen server for discovery. It checks the argument
+object locally against the live JSON Schema without sending the arguments
+to the provider or invoking a tool. External schema loading is disabled.
+Provider-specific restrictions may still reject a valid object.
+
+Both prepare and validate return `call_argv` with a `--schema` fingerprint.
+Execute the exact array with the reviewed JSON on stdin. A change to the
+input schema stops the request before it reaches the tool. Review the new
+schema before trying again. Plain calls and the shared stdio bridge also
+validate against the current schema, without pinning an earlier version.
+
 ## Refresh MCP health
 
 Run `integration-hub status --mcp-only --refresh-public` for a protocol
@@ -184,6 +382,17 @@ The command writes the same local receipts as `vrooli mcp probe SERVER`.
 It prints partial results and exits nonzero on probe or receipt failure.
 Custom definitions, disabled servers, credentials and local executables
 are excluded from the batch. Ordinary status reads remain offline for MCP.
+
+Run `integration-hub status --refresh-host` to check host-managed HTTPS
+endpoints anonymously. Add `--connector github` for a single server.
+This checks unchanged built-ins without configured headers or environment
+variables. It never launches a browser or calls a tool. An `access_denied`
+receipt means the endpoint returned HTTP 401 or 403. The host's own OAuth
+session remains unverified. Check access inside that host before signing in
+again. A denial completes the anonymous check but still needs attention
+under `--check`. A `probe_failed` receipt calls for checking connectivity
+and protocol support. Older CLI builds may report the new denial state as
+an invalid receipt until upgraded.
 
 For a local stdio server, `vrooli mcp probe SERVER` starts the configured
 executable. Review the command and package before probing. The child process
@@ -224,6 +433,15 @@ check alone cannot establish that a tool invocation succeeded.
 Web Console proxies `GET /api/v1/integrations/mcp-checks` and a JSON POST
 to the same path with a single field such as `{"id":"firecrawl"}` to
 the Hub's `/api/v1/integrations/mcp-checks`. Both require an independent signed owner.
+
+GET reads saved checks without contacting providers. Its version 1 response
+contains `schema_version`, `total` and `rows`. POST checks one server and
+returns a list that includes the requested ID. During a rolling upgrade,
+Web Console can read older GET lists and marks missing local servers
+`unavailable`. A mismatched count or an unknown schema fails the read.
+A server can advertise more tools than agents may call. The probe compares
+the full reviewed inventory, including deliberate exclusions. Only the
+allowed tools appear in the public health rows.
 
 ## Find a tool by task
 
@@ -310,8 +528,12 @@ The first command shows the last direct call for each expected public tool.
 The second checks one tool offline and exits nonzero unless it succeeded
 within 24 hours, discovery is fresh and its last observed schema still matches.
 Add `--refresh-public` to fetch the current schema without invoking the tool.
-These checks cover `integration-hub mcp call`. Web Search and native agent
-clients make their own calls and do not write these receipts.
+These checks cover `integration-hub mcp call` and the shared account bridge.
+Clients that bypass the bridge and Web Search do not write these receipts.
+For an account server use `integration-hub mcp tools SERVER` to refresh.
+`account_discovered` records successful protocol discovery. A recent successful
+tool call with a matching schema gives `account_call_verified`. Neither state
+predicts future credit availability.
 
 A failed call stays visible through a successful discovery refresh. Review
 the current schema with `integration-hub mcp tools SERVER` before trying again.

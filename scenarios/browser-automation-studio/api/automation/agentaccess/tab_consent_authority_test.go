@@ -35,7 +35,7 @@ func testConsentTransport(t *testing.T, private bool) {
 				t.Errorf("issue request omitted run credentials: headers=%v", r.Header)
 			}
 			issueSeen = true
-			if body["tab_id"] != "tab-5" || body["pairing_nonce"] != "nonce-1" || body["profile_id"] != "profile-1" {
+			if (body["dedicated_agent_tab"] == true) != private || body["tab_id"] != "tab-5" || body["pairing_nonce"] != "nonce-1" || body["profile_id"] != "profile-1" {
 				t.Errorf("issue request not bound to selected tab: %#v", body)
 			}
 			w.Header().Set("Content-Type", "application/json")
@@ -66,7 +66,7 @@ func testConsentTransport(t *testing.T, private bool) {
 		authority.private = &http.Client{Transport: consentTestTransport{server.Config.Handler}}
 	}
 	ctx := WithBrowserAgentCredentials(context.Background(), "signed-run-token", "grant-1")
-	receipt, err := authority.IssueBrowserTabConsent(ctx, TabConsentRequest{
+	receipt, err := authority.IssueBrowserTabConsent(ctx, TabConsentRequest{DedicatedAgentTab: private,
 		CallerID: "run:run-1", GrantReceipt: "grant-1", SessionID: "session-1", LeaseID: "lease-1",
 		OwnerID: "run:run-1", PermissionRef: "profile-1", TabID: "tab-5", URL: "https://example.test/form",
 		PairingNonce: "nonce-1", ExpiresAt: time.Now().UTC().Add(time.Minute),

@@ -60,7 +60,7 @@ func (s *setupService) runSetupStatus(root, home string, opts Options, stdout io
 		return err
 	}
 	report = vrooliruntime.AnnotateInspectOnly(report, opts.IncludeOptional)
-	verdict := verifySetupReadiness(root, report, nil)
+	verdict := verifySetupReadinessForOptions(root, home, report, nil, opts)
 	broker := s.deps.inspectPrivilegeBroker()
 	if opts.JSON {
 		return renderSetupStatus(stdout, phase, report, verdict, &broker, opts.Profile)

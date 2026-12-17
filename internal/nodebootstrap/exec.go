@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	platformgo "github.com/vrooli/platform-go"
 )
 
 // ExecSpec is one argv-only subprocess invocation. No step ever invokes a shell
@@ -158,6 +160,9 @@ type Runtime struct {
 	Now      func() time.Time
 	Sleep    func(time.Duration)
 	ExePath  string // path of the running vrooli binary, if known
+	// ProcessElevated reports whether the current process has native elevated
+	// privileges (Windows UAC administrator token).
+	ProcessElevated func() (bool, error)
 }
 
 // DefaultRuntime builds the production runtime. Any missing field is filled.
@@ -166,19 +171,20 @@ func DefaultRuntime() Runtime {
 	hostname, _ := os.Hostname()
 	exe, _ := os.Executable()
 	rt := Runtime{
-		Stdout:   os.Stdout,
-		Stderr:   os.Stderr,
-		Stdin:    os.Stdin,
-		Exec:     OSExecer{},
-		Environ:  os.Environ(),
-		GOOS:     runtime.GOOS,
-		GOARCH:   runtime.GOARCH,
-		Home:     home,
-		Hostname: hostname,
-		Uid:      -1,
-		Now:      time.Now,
-		Sleep:    time.Sleep,
-		ExePath:  exe,
+		Stdout:          os.Stdout,
+		Stderr:          os.Stderr,
+		Stdin:           os.Stdin,
+		Exec:            OSExecer{},
+		Environ:         os.Environ(),
+		GOOS:            runtime.GOOS,
+		GOARCH:          runtime.GOARCH,
+		Home:            home,
+		Hostname:        hostname,
+		Uid:             -1,
+		Now:             time.Now,
+		Sleep:           time.Sleep,
+		ExePath:         exe,
+		ProcessElevated: platformgo.CurrentProcessElevated,
 	}
 	if runtime.GOOS != "windows" {
 		rt.Uid = os.Getuid()
@@ -229,6 +235,9 @@ func (r Runtime) withDefaults() Runtime {
 	}
 	if r.ExePath == "" {
 		r.ExePath, _ = os.Executable()
+	}
+	if r.ProcessElevated == nil {
+		r.ProcessElevated = platformgo.CurrentProcessElevated
 	}
 	if r.Uid == 0 && r.GOOS == "windows" {
 		r.Uid = -1
@@ -318,10 +327,11 @@ func executableName(base, goos string) string {
 }
 
 func copyFile(source, destination string, mode os.FileMode) error {
-	data, err := os.ReadFile(source)
+	input, err := os.Open(source)
 	if err != nil {
 		return err
 	}
+	defer input.Close()
 	if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
 		return err
 	}
@@ -331,7 +341,7 @@ func copyFile(source, destination string, mode os.FileMode) error {
 	}
 	tempPath := temp.Name()
 	defer os.Remove(tempPath)
-	if _, err := temp.Write(data); err != nil {
+	if _, err := io.Copy(temp, input); err != nil {
 		_ = temp.Close()
 		return err
 	}

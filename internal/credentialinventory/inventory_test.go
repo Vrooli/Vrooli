@@ -393,3 +393,67 @@ func containsRecoveryAddress(values []credentialauthority.RecoveryEntry, want st
 	}
 	return false
 }
+
+func TestOwnerScopeExcludesUnselectedWorkloadRequiredAbsent(t *testing.T) {
+	authority, err := credentialauthority.NewAuthority(securestore.Absent("isolated inventory fixture"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := credentialauthority.DefaultAuthority
+	credentialauthority.DefaultAuthority = func() (*credentialauthority.Authority, error) { return authority, nil }
+	t.Cleanup(func() { credentialauthority.DefaultAuthority = previous })
+
+	root := t.TempDir()
+	writeFixtureFile(t, filepath.Join(root, ".vrooli", "service.json"), map[string]any{"service": map[string]any{"name": "vrooli"}})
+	writeFixtureFile(t, filepath.Join(root, "scenarios", "alpha", ".vrooli", "service.json"), map[string]any{
+		"service": map[string]any{"name": "alpha"},
+		"credentials": map[string]any{"descriptors": []map[string]any{
+			{"logical_id": "vrooli/alpha", "field": "token", "required": true},
+		}},
+	})
+	writeFixtureFile(t, filepath.Join(root, "scenarios", "beta", ".vrooli", "service.json"), map[string]any{
+		"service": map[string]any{"name": "beta"},
+		"credentials": map[string]any{"descriptors": []map[string]any{
+			{"logical_id": "vrooli/beta", "field": "token", "required": true},
+		}},
+	})
+
+	full, err := Collect(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, address := range []string{"vrooli/alpha:token", "vrooli/beta:token"} {
+		if !contains(full.RequiredAbsent, address) {
+			t.Fatalf("unscoped inventory missing %s: %v", address, full.RequiredAbsent)
+		}
+	}
+
+	scoped, err := CollectWithOptions(root, CollectionOptions{
+		OwnerScope: func(owner string) bool { return owner == "alpha" },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !contains(scoped.RequiredAbsent, "vrooli/alpha:token") || contains(scoped.RequiredAbsent, "vrooli/beta:token") {
+		t.Fatalf("owner-scoped required absent = %v, want only alpha", scoped.RequiredAbsent)
+	}
+	if len(scoped.Declared) != len(full.Declared) || len(scoped.Rows) != len(full.Rows) {
+		t.Fatalf("owner scope changed inventory shape: declared %d/%d rows %d/%d", len(scoped.Declared), len(full.Declared), len(scoped.Rows), len(full.Rows))
+	}
+}
+
+func TestReleaseAuthorityIsGeneratedNotAnOperatorSetupBlocker(t *testing.T) {
+	entries := managedSystemEntriesFromRefs(t.TempDir(), nil)
+	found := false
+	for _, entry := range entries {
+		if entry.LogicalID == "vrooli/release-authority" && entry.Field == "rsa-pkcs8-v1" {
+			found = true
+			if entry.Provisioning != credentialspec.ProvisioningGenerated {
+				t.Fatalf("release authority provisioning = %q, want generated", entry.Provisioning)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("release-authority entry missing from managed system inventory")
+	}
+}

@@ -26,8 +26,9 @@ import (
 // goroutine has fully exited (so a waiting Stop knows no further tail/heartbeat
 // Update can land).
 type interactiveDriver struct {
-	cancel context.CancelFunc
-	done   chan struct{}
+	paneIdentity string
+	cancel       context.CancelFunc
+	done         chan struct{}
 }
 
 // interactiveDriverRegistry tracks live interactive drivers by run id. It is the

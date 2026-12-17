@@ -188,6 +188,10 @@ func googleCallbackHandler(oauth googleOAuthOperations) http.Handler {
 		}
 		result, err := oauth.Complete(r.Context(), owner, q.Get("state"), q.Get("code"))
 		if err != nil {
+			if errors.Is(err, googleauth.ErrReauthorizationRequired) {
+				http.Error(w, "Google offline consent required", http.StatusPreconditionRequired)
+				return
+			}
 			if errors.Is(err, googleauth.ErrVerifierCleanup) && result.CandidateID != "" {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusAccepted)

@@ -164,10 +164,14 @@ func (h *Handler) ResolveBrowserContext(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "browser_grant_not_available"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	result := map[string]any{
 		"caller_id": "run:" + runID.String(), "run_id": runID.String(), "grant_receipt": capability.GrantReceipt,
 		"harness": string(run.ResolvedConfig.RunnerType), "capability": capability,
-	})
+	}
+	if r.URL.Query().Get("profile_mode") == string(browsercapability.SessionProfileUserAttached) && run.Status == domain.RunStatusRunning && run.WebConsoleSessionID != "" {
+		result["web_console_session_id"] = run.WebConsoleSessionID
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 type browserEvidenceRequest struct {
@@ -283,6 +287,9 @@ func (h *Handler) AttestBrowserSettlement(w http.ResponseWriter, r *http.Request
 		return
 	}
 	observation, err := h.browserEvidenceProof.VerifyBrowserEvidenceProof(r.Context(), runID, browserGrantReceipt(capability), request.ProofReference)
+	if err == nil && observation.Mode == browsercapability.ModeAttached {
+		capability = browsercapability.ForMode(capability, observation.Mode)
+	}
 	if err != nil || observation.Kind != "session" || observation.State != "closed" || strings.TrimSpace(observation.SessionID) == "" || observation.SessionMinutes < 0 || observation.Actions < 0 || observation.Bytes < 0 || observation.SessionMinutes > capability.Budget.SessionMinutes || observation.Actions > capability.Budget.Actions || observation.Bytes > capability.Budget.Bytes {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "closed_broker_session_summary_required"})
 		return

@@ -34,6 +34,10 @@ func TestWebSocketSelectedTabBridgeBindsLeaseAndTypedOperations(t *testing.T) {
 			attachErr <- err
 			return
 		}
+		if err := attached.(*webSocketTab).acceptLease(); err != nil {
+			attachErr <- err
+			return
+		}
 		attachedCh <- attached
 		<-attached.Done()
 	}))
@@ -163,6 +167,10 @@ func TestWebSocketSelectedTabInventoryReturnsOwnerBoundPermissionEvidence(t *tes
 		}
 		attached, err := (WebSocketSelectedTabBridge{}).Attach(context.Background(), PairRequest{LeaseReceipt: "receipt-effective-permissions"}, conn)
 		if err != nil {
+			attachErr <- err
+			return
+		}
+		if err := attached.(*webSocketTab).acceptLease(); err != nil {
 			attachErr <- err
 			return
 		}
@@ -614,9 +622,13 @@ func TestPairSelectedTabBindsTrustedRunAndOmitsSensitiveProfileFields(t *testing
 	if e.pairingConsumed {
 		t.Fatal("wrong-run attempt consumed the owner's pairing code")
 	}
+	e.dedicatedAgentTab = true
 	grant, err := b.PairSelectedTab(context.Background(), request, "http://localhost:8080/api/v1")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !consent.request.DedicatedAgentTab || time.Until(consent.request.ExpiresAt) < 7*time.Hour {
+		t.Fatal("dedicated pairing must request long-lived consent with the dedicated marker")
 	}
 	if grant.SessionID != e.sessionID || grant.LeaseReceipt == "" || grant.PermissionProfile.Control != true {
 		t.Fatalf("incomplete pair grant: %#v", grant)
@@ -1500,5 +1512,21 @@ func TestNavigationHistoryFailsClosedForSelectedTab(t *testing.T) {
 	broker := &Broker{entries: map[string]*entry{e.sessionID: e}}
 	if _, err := broker.NavigationHistory(context.Background(), e.sessionID); err == nil || !strings.Contains(err.Error(), "unsupported for user-attached") {
 		t.Fatalf("selected-tab navigation history error = %v, want explicit unsupported denial", err)
+	}
+}
+
+func TestTabShareLifetime(t *testing.T) {
+	now := time.Now()
+	e := &entry{openedAt: now.Add(-time.Minute)}
+	if got := tabShareExpiry(e, now); got != now.Add(5*time.Minute) {
+		t.Fatalf("manual expiry: %s", got)
+	}
+	e.dedicatedAgentTab = true
+	if got := tabShareExpiry(e, now); got != now.Add(8*time.Hour) {
+		t.Fatalf("dedicated expiry: %s", got)
+	}
+	e.profile.MaxDuration = 20 * time.Minute
+	if got := tabShareExpiry(e, now); got != now.Add(19*time.Minute) {
+		t.Fatalf("profile expiry: %s", got)
 	}
 }

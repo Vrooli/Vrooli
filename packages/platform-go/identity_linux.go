@@ -23,7 +23,7 @@ func runIdentityCommand(ctx context.Context, name string, args []string, input [
 	if strings.TrimSpace(name) == "" {
 		return fmt.Errorf("platform: identity command is empty")
 	}
-	command, argv, err := identityCommandForUser(os.Geteuid(), os.Getenv, user.Lookup, name, args)
+	command, argv, err := identityCommandForUserWithEnv(os.Geteuid(), os.Getenv, user.Lookup, name, args, options.Env)
 	if err != nil {
 		return err
 	}
@@ -34,6 +34,10 @@ func runIdentityCommand(ctx context.Context, name string, args []string, input [
 // it. Keeping identity selection pure lets fixtures verify root and sudo-via-
 // root routing without changing credentials or invoking sudo.
 func identityCommandForUser(euid int, getenv func(string) string, lookup func(string) (*user.User, error), name string, args []string) (string, []string, error) {
+	return identityCommandForUserWithEnv(euid, getenv, lookup, name, args, nil)
+}
+
+func identityCommandForUserWithEnv(euid int, getenv func(string) string, lookup func(string) (*user.User, error), name string, args, extraEnv []string) (string, []string, error) {
 	argv := append([]string(nil), args...)
 	if euid != 0 {
 		return name, argv, nil
@@ -57,6 +61,9 @@ func identityCommandForUser(euid int, getenv func(string) string, lookup func(st
 		return "", nil, fmt.Errorf("platform: resolve invoking-user uid: %w", err)
 	}
 	runtimeDir := "/run/user/" + uid
-	argv = append([]string{"-u", operator, "-H", "--", "env", "XDG_RUNTIME_DIR=" + runtimeDir, "DBUS_SESSION_BUS_ADDRESS=unix:path=" + runtimeDir + "/bus", name}, argv...)
+	prefix := []string{"-u", operator, "-H", "--", "env", "XDG_RUNTIME_DIR=" + runtimeDir, "DBUS_SESSION_BUS_ADDRESS=unix:path=" + runtimeDir + "/bus"}
+	prefix = append(prefix, extraEnv...)
+	prefix = append(prefix, name)
+	argv = append(prefix, argv...)
 	return "sudo", argv, nil
 }

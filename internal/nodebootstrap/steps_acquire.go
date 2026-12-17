@@ -19,6 +19,15 @@ func (e *Engine) stepDetectOS(_ context.Context) (stepResult, error) {
 	if e.goos == "windows" && e.goarch != "amd64" && e.goarch != "arm64" {
 		return stepResult{}, failf(ExitUnsupported, "unsupported Windows architecture %s", e.goarch)
 	}
+	if e.goos == "windows" {
+		elevated, err := e.rt.ProcessElevated()
+		if err != nil {
+			return stepResult{}, failf(1, "could not determine Windows elevation state: %v", err)
+		}
+		if !elevated {
+			return stepResult{}, failf(1, "vrooli node join on Windows requires an elevated Administrator PowerShell token: run install\\bridge-node.ps1 (it self-elevates through UAC), or open PowerShell as Administrator and re-run this command. Non-elevated setup cannot install required host tools or register the protected S4U auto-start task")
+		}
+	}
 	if e.goos == "darwin" {
 		e.logf("    note: macOS nodes need Remote Login enabled (and auto-login if headless); Docker is only for container workloads later, not to onboard (see README).")
 	}
@@ -65,6 +74,9 @@ func (e *Engine) stepPrebuiltArtifacts(_ context.Context) (stepResult, error) {
 	if err := e.missingPrebuiltSupport(); err != nil {
 		return stepResult{}, err
 	}
+	if err := e.installPrebuiltRuntimeCLI(); err != nil {
+		return stepResult{}, failf(1, "%v", err)
+	}
 	e.prebuiltFingerprint = fingerprint
 	display := fingerprint
 	if len(display) > 12 {
@@ -106,10 +118,10 @@ func (e *Engine) missingPrebuiltSupport() error {
 	return failf(1, "%s", e.prebuiltSupportError)
 }
 
-func (e *Engine) installPrebuiltSupportBinaries(installDir string) {
+func (e *Engine) installPrebuiltSupportBinaries(installDir string) error {
 	sourceDir := filepath.Dir(e.opts.VrooliBin)
 	if sourceDir == "" || filepath.Clean(sourceDir) == filepath.Clean(installDir) {
-		return
+		return nil
 	}
 	watchdog, loop, loopManifest := e.prebuiltSupportPaths(sourceDir)
 	for _, item := range []struct {
@@ -125,9 +137,43 @@ func (e *Engine) installPrebuiltSupportBinaries(installDir string) {
 		}
 		destination := filepath.Join(installDir, filepath.Base(item.path))
 		if err := copyFile(item.path, destination, item.mode); err != nil {
-			continue
+			return fmt.Errorf("install prebuilt %s: %w", filepath.Base(item.path), err)
 		}
 	}
+	return nil
+}
+
+// installPrebuiltRuntimeCLI materializes the transferred prebuilt CLI (and its
+// host support binaries) at the canonical ~/.vrooli/bin path for Linux and
+// Windows Bridge-onboarded nodes. Darwin rebuilds a native CGO CLI later, so its
+// transferred bootstrap image is never installed as the final host CLI.
+func (e *Engine) installPrebuiltRuntimeCLI() error {
+	if !e.prebuilt || e.goos == "darwin" {
+		return nil
+	}
+	source := strings.TrimSpace(e.opts.VrooliBin)
+	if source == "" {
+		return nil
+	}
+	installDir := filepath.Join(e.home, ".vrooli", "bin")
+	if err := os.MkdirAll(installDir, 0o755); err != nil {
+		return fmt.Errorf("create CLI install directory: %w", err)
+	}
+	destination := filepath.Join(installDir, executableName("vrooli", e.goos))
+	samePath := filepath.Clean(source) == filepath.Clean(destination)
+	if e.goos == "windows" {
+		samePath = strings.EqualFold(filepath.Clean(source), filepath.Clean(destination))
+	}
+	if !samePath {
+		if err := copyFile(source, destination, 0o755); err != nil {
+			return fmt.Errorf("install prebuilt Vrooli CLI at %s: %w", destination, err)
+		}
+		if err := copyFile(source+".fp", destination+".fp", 0o600); err != nil {
+			return fmt.Errorf("install prebuilt Vrooli CLI freshness sidecar at %s: %w", destination+".fp", err)
+		}
+		e.installedCLI = destination
+	}
+	return e.installPrebuiltSupportBinaries(installDir)
 }
 
 func readFileString(path string) string {

@@ -12,6 +12,13 @@ import (
 
 const hostreqkitInstallTestSudoPath = "/usr/bin/sudo"
 
+func stubElevation(t *testing.T, facts ElevationFacts) {
+	t.Helper()
+	previous := ElevationFactsFn
+	ElevationFactsFn = func() ElevationFacts { return facts }
+	t.Cleanup(func() { ElevationFactsFn = previous })
+}
+
 func TestInstallCommandLinuxManagers(t *testing.T) {
 	stubLookups(t)
 
@@ -83,6 +90,7 @@ func TestInstallCommandDarwinNoBrew(t *testing.T) {
 
 func TestInstallCommandWindowsWinget(t *testing.T) {
 	stubLookups(t)
+	stubElevation(t, ElevationFacts{Platform: "windows", Elevated: true, CanElevate: true, Mechanism: "windows-token"})
 
 	LookPathFn = func(name string) (string, error) {
 		if name == "winget" {
@@ -116,6 +124,7 @@ func TestInstallCommandWindowsNoWinget(t *testing.T) {
 }
 
 func TestInstallCommandWindowsManagers(t *testing.T) {
+	stubElevation(t, ElevationFacts{Platform: "windows", Elevated: true, CanElevate: true, Mechanism: "windows-token"})
 	tests := []struct {
 		manager string
 		command string
@@ -138,6 +147,17 @@ func TestInstallCommandWindowsManagers(t *testing.T) {
 	}
 }
 
+func TestInstallCommandWindowsRequiresElevationWhenStandardToken(t *testing.T) {
+	stubElevation(t, ElevationFacts{Platform: "windows", Mechanism: "windows-uac"})
+	_, _, err := InstallCommand(Host{OS: "windows", PackageManager: "winget"}, "Git.Git", "ask")
+	if !errors.Is(err, ErrElevationRequired) {
+		t.Fatalf("error = %v, want ErrElevationRequired", err)
+	}
+	if !strings.Contains(err.Error(), "winget install --id Git.Git") {
+		t.Fatalf("error = %q, want exact elevated prompt command", err)
+	}
+}
+
 func TestInstallCommandUnknownOS(t *testing.T) {
 	_, _, err := InstallCommand(Host{OS: "freebsd"}, "pkg", "ask")
 	if err == nil || !strings.Contains(err.Error(), "freebsd") {
@@ -154,9 +174,6 @@ func TestInstallCommandEmptyOS(t *testing.T) {
 
 func TestInstallCommandPreviewMatchesExecution(t *testing.T) {
 	previous := ElevationFactsFn
-	ElevationFactsFn = func() ElevationFacts {
-		return ElevationFacts{Platform: "linux", Elevated: true, CanElevate: true}
-	}
 	t.Cleanup(func() { ElevationFactsFn = previous })
 
 	for _, host := range []Host{
@@ -167,6 +184,13 @@ func TestInstallCommandPreviewMatchesExecution(t *testing.T) {
 		{OS: "windows", PackageManager: "choco"},
 		{OS: "windows", PackageManager: "scoop"},
 	} {
+		platform := host.OS
+		if platform == "darwin" {
+			platform = "macos"
+		}
+		ElevationFactsFn = func() ElevationFacts {
+			return ElevationFacts{Platform: platform, Elevated: true, CanElevate: true}
+		}
 		previewCommand, previewArgs, previewErr := InstallCommandPreview(host, "testpkg")
 		command, args, err := InstallCommand(host, "testpkg", "ask")
 		if err != nil || previewErr != nil || command != previewCommand || strings.Join(args, " ") != strings.Join(previewArgs, " ") {

@@ -170,8 +170,10 @@ type IdentityProfile struct {
 
 // Capability is the immutable run request resolved against policy candidates.
 type Capability struct {
-	SelectedTabBrowser bool `json:"selectedTabBrowser,omitempty"`
-	Enabled            bool `json:"enabled"`
+	// Set only by the live profileless Web Console projection, never by a caller.
+	DefaultAttachedBudget bool `json:"-"`
+	SelectedTabBrowser    bool `json:"selectedTabBrowser,omitempty"`
+	Enabled               bool `json:"enabled"`
 	// GrantReceipt is minted by Agent Manager for the persisted run and is
 	// copied to the executor environment as an opaque run-scoped reference.
 	GrantReceipt string                `json:"grantReceipt,omitempty"`
@@ -191,6 +193,9 @@ func ForMode(c *Capability, mode Mode) *Capability {
 	projected.SelectedTabBrowser = false
 	if mode == ModeAttached && c.SelectedTabBrowser && c.Mode == ModeManaged && c.Permissions.ProfileMode == SessionProfileFresh {
 		projected.Mode = ModeAttached
+		if c.DefaultAttachedBudget {
+			projected.Budget.SessionMinutes = int64(DedicatedTabLifetime / time.Minute)
+		}
 		projected.Permissions = PermissionProfileSpec{
 			ProfileID: SelectedTabProfileID, ProfileMode: SessionProfileUserAttached,
 			Level: c.Permissions.Level, View: c.Permissions.View, Control: c.Permissions.Control,

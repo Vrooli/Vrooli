@@ -6,11 +6,11 @@ import (
 	"encoding/json"
 	"io"
 	"mime"
-	"net"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
+
+	"github.com/vrooli/cli-core/urlpolicy"
 )
 
 const (
@@ -28,6 +28,17 @@ type boundScrapeResponse struct {
 	URL      string `json:"url"`
 	Title    string `json:"title,omitempty"`
 	Markdown string `json:"markdown"`
+}
+
+type firecrawlScrapeEnvelope struct {
+	Success bool `json:"success"`
+	Data    struct {
+		Markdown string `json:"markdown"`
+		Metadata struct {
+			Title     string `json:"title"`
+			SourceURL string `json:"sourceURL"`
+		} `json:"metadata"`
+	} `json:"data"`
 }
 
 // boundScrape makes one explicitly bound Firecrawl request with a fixed
@@ -75,23 +86,7 @@ func decodeBoundScrapeRequest(w http.ResponseWriter, r *http.Request) (boundScra
 }
 
 func validScrapeURL(raw string) bool {
-	if raw == "" || len(raw) > maxScrapeURLBytes || strings.ContainsAny(raw, "\r\n\x00#") {
-		return false
-	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.User != nil || u.Hostname() == "" {
-		return false
-	}
-	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	if net.ParseIP(host) != nil || !strings.Contains(host, ".") {
-		return false
-	}
-	for _, suffix := range []string{".localhost", ".local", ".internal", ".test"} {
-		if host == strings.TrimPrefix(suffix, ".") || strings.HasSuffix(host, suffix) {
-			return false
-		}
-	}
-	return true
+	return urlpolicy.IsPublicHTTPSPage(raw, maxScrapeURLBytes)
 }
 
 func firecrawlPageFetchBound(record ConnectionRecord) bool {
@@ -159,35 +154,50 @@ func (v providerVerifier) executeBoundScrape(w http.ResponseWriter, r *http.Requ
 }
 
 func decodeFirecrawlScrape(raw []byte, requestedURL, key string) (boundScrapeResponse, bool) {
-	var envelope struct {
-		Success bool `json:"success"`
-		Data    struct {
-			Markdown string `json:"markdown"`
-			Metadata struct {
-				Title     string `json:"title"`
-				SourceURL string `json:"sourceURL"`
-			} `json:"metadata"`
-		} `json:"data"`
-	}
-	if json.Unmarshal(raw, &envelope) != nil || !envelope.Success || envelope.Data.Markdown == "" {
+	var envelope firecrawlScrapeEnvelope
+	if !decodeValidFirecrawlEnvelope(raw, &envelope) {
 		return boundScrapeResponse{}, false
 	}
-	result := boundScrapeResponse{URL: requestedURL, Title: envelope.Data.Metadata.Title, Markdown: envelope.Data.Markdown}
-	if source := strings.TrimSpace(envelope.Data.Metadata.SourceURL); source != "" {
-		if !validScrapeURL(source) {
-			return boundScrapeResponse{}, false
-		}
-		result.URL = source
-	}
-	if strings.Contains(result.URL, key) || strings.Contains(result.Title, key) || strings.Contains(result.Markdown, key) {
+	resultURL, ok := validatedScrapeResultURL(requestedURL, envelope.Data.Metadata.SourceURL)
+	if !ok {
 		return boundScrapeResponse{}, false
 	}
-	if len(result.Markdown) > maxScrapeOutput {
+	result := boundScrapeResponse{URL: resultURL, Title: envelope.Data.Metadata.Title, Markdown: envelope.Data.Markdown}
+	if scrapeResultContainsCredential(result, key) {
 		return boundScrapeResponse{}, false
 	}
-	encoded, err := json.Marshal(result)
-	if err != nil || len(encoded) > maxScrapeOutput {
+	if !validScrapeResponseSize(result) {
 		return boundScrapeResponse{}, false
 	}
 	return result, true
+}
+
+func decodeValidFirecrawlEnvelope(raw []byte, envelope *firecrawlScrapeEnvelope) bool {
+	if err := json.Unmarshal(raw, envelope); err != nil {
+		return false
+	}
+	return envelope.Success && envelope.Data.Markdown != ""
+}
+
+func validatedScrapeResultURL(requestedURL, source string) (string, bool) {
+	source = strings.TrimSpace(source)
+	if source == "" {
+		return requestedURL, true
+	}
+	if !validScrapeURL(source) {
+		return "", false
+	}
+	return source, true
+}
+
+func scrapeResultContainsCredential(result boundScrapeResponse, key string) bool {
+	return strings.Contains(result.URL, key) || strings.Contains(result.Title, key) || strings.Contains(result.Markdown, key)
+}
+
+func validScrapeResponseSize(result boundScrapeResponse) bool {
+	if len(result.Markdown) > maxScrapeOutput {
+		return false
+	}
+	encoded, err := json.Marshal(result)
+	return err == nil && len(encoded) <= maxScrapeOutput
 }

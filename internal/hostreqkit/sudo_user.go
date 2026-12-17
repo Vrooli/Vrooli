@@ -48,6 +48,7 @@ import (
 	"errors"
 	"os"
 	osuser "os/user"
+	"runtime"
 	"strconv"
 	"strings"
 )
@@ -73,7 +74,17 @@ func InvokingUser() string {
 			return u
 		}
 	}
-	return strings.TrimSpace(os.Getenv("USER"))
+	// Windows exposes the signed-in account as USERNAME; PowerShell and
+	// native OpenSSH sessions do not consistently set POSIX USER.
+	for _, key := range []string{"USER", "USERNAME"} {
+		if u := strings.TrimSpace(os.Getenv(key)); u != "" {
+			return u
+		}
+	}
+	if current, err := osuser.Current(); err == nil {
+		return strings.TrimSpace(current.Username)
+	}
+	return ""
 }
 
 // InvokingUserIDs returns the numeric uid/gid of the operator who escalated via
@@ -114,6 +125,13 @@ func InvokingUserIDs() (uid int, gid int, ok bool) {
 // SUDO_UID through the native account directory; root's HOME is never a
 // cross-user fallback. Non-escalated and other platform behavior is unchanged.
 func InvokingUserHomeDir() (string, error) {
+	if runtime.GOOS == "windows" {
+		// Windows has no sudo identity split, no /etc/passwd, and the ambient
+		// profile path is the authoritative user home.
+		if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
+			return home, nil
+		}
+	}
 	user := InvokingUser()
 	if user == "" {
 		return os.UserHomeDir()
@@ -126,6 +144,9 @@ func InvokingUserHomeDir() (string, error) {
 	}
 	if h := strings.TrimSpace(os.Getenv("HOME")); h != "" {
 		return h, nil
+	}
+	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
+		return home, nil
 	}
 	return "", errors.New("hostreqkit: could not resolve invoking user's home directory")
 }
