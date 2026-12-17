@@ -106,6 +106,9 @@ func TestNativeDevicesDarwinPreservesTopologyAndBinding(t *testing.T) {
 		first.BindingState != DeviceBindingUnbound || second.BoundDriver != "GraphicsDriver" || second.BindingState != DeviceBindingBound {
 		t.Fatalf("same-model graphics functions need distinct topology and binding: %+v %+v", first, second)
 	}
+	if first.DeviceName != "Test Graphics Model" || second.DeviceName != "PCI eded:1e1e" || first.VendorName != "eded" {
+		t.Fatalf("PCI model and fallback names were not resolved: first=%+v second=%+v", first, second)
+	}
 	usb := nativeDeviceByID(t, o, "ioreg:IOService:/Combo@00100000")
 	if usb.BindingState != DeviceBindingPartial || usb.BoundDriver != "" || len(usb.Functions) != 2 ||
 		usb.Functions[0].Class != "bluetooth controller" || usb.Functions[0].BindingState != DeviceBindingUnbound {

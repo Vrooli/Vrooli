@@ -49,6 +49,17 @@ func runtimeHomeBypassLines(source string) []int {
 		return nil
 	}
 	lines := strings.Split(source, "\n")
+	relUse := runtimeHomeRelativeUse(lines)
+	var hits []int
+	for index, line := range lines {
+		if isRuntimeHomeBypassLine(line, relUse) {
+			hits = append(hits, index+1)
+		}
+	}
+	return hits
+}
+
+func runtimeHomeRelativeUse(lines []string) *regexp.Regexp {
 	var relNames []string
 	for _, line := range lines {
 		if !strings.Contains(line, ".vrooli/") {
@@ -58,21 +69,18 @@ func runtimeHomeBypassLines(source string) []int {
 			relNames = append(relNames, regexp.QuoteMeta(match[1]))
 		}
 	}
-	var relUse *regexp.Regexp
 	if len(relNames) > 0 {
-		relUse = regexp.MustCompile("\\b(" + strings.Join(relNames, "|") + ")\\b")
+		return regexp.MustCompile("\\b(" + strings.Join(relNames, "|") + ")\\b")
 	}
-	var hits []int
-	for index, line := range lines {
-		inline := strings.Contains(line, ".vrooli") && handBuiltRuntimeHomeJoin.MatchString(line)
-		if inline && strings.Contains(line, "strings.ReplaceAll(") {
-			inline = handBuiltRuntimeHomeJoin.MatchString(runtimeHomeSearchText.ReplaceAllString(line, ""))
-		}
-		if inline || (relUse != nil && relUse.MatchString(line) && homeJoin.MatchString(line)) {
-			hits = append(hits, index+1)
-		}
+	return nil
+}
+
+func isRuntimeHomeBypassLine(line string, relUse *regexp.Regexp) bool {
+	inline := strings.Contains(line, ".vrooli") && handBuiltRuntimeHomeJoin.MatchString(line)
+	if inline && strings.Contains(line, "strings.ReplaceAll(") {
+		inline = handBuiltRuntimeHomeJoin.MatchString(runtimeHomeSearchText.ReplaceAllString(line, ""))
 	}
-	return hits
+	return inline || relUse != nil && relUse.MatchString(line) && homeJoin.MatchString(line)
 }
 
 func (p pathAuthorityProvider) ID() string { return pathAuthorityProviderID }
@@ -89,43 +97,7 @@ func (p pathAuthorityProvider) Run(ctx context.Context, _ Request, report *Repor
 	if err != nil {
 		return fmt.Errorf("load repo contract: %w", err)
 	}
-	hits := map[string][]int{}
-	// WalkSource invokes callbacks serially. Reuse the file buffer so a full
-	// scan does not allocate the size of the entire Go source tree.
-	var data bytes.Buffer
-	err = contract.WalkSource(root, func(path string, entry os.DirEntry, walkErr error) error {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if walkErr != nil {
-			return skipUnreadable(walkErr, entry)
-		}
-		if entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
-			return nil
-		}
-		file, err := os.Open(path)
-		if err == nil {
-			data.Reset()
-			_, err = data.ReadFrom(file)
-			file.Close()
-		}
-		if err != nil {
-			if isUnreadable(err) {
-				return nil
-			}
-			return err
-		}
-		// Most source files do not mention the runtime home at all. Search the
-		// bytes first so clean files avoid allocating a string before returning.
-		if !bytes.Contains(data.Bytes(), runtimeHomeMarker) {
-			return nil
-		}
-		if lines := runtimeHomeBypassLines(data.String()); len(lines) > 0 {
-			location, _ := filepath.Rel(root, path)
-			hits[filepath.ToSlash(location)] = lines
-		}
-		return nil
-	})
+	hits, err := scanRuntimePathBypasses(ctx, contract, root)
 	if err != nil {
 		return err
 	}
@@ -133,7 +105,82 @@ func (p pathAuthorityProvider) Run(ctx context.Context, _ Request, report *Repor
 	if debt == nil {
 		debt = pathAuthorityDebt
 	}
-	var violations, ledgered, stale []string
+	violations, ledgered, stale := classifyRuntimePathDebt(hits, debt)
+	addRuntimePathDebtFindings(report, ledgered, stale)
+	if len(violations) == 0 {
+		report.addCheck(pathAuthorityProviderID, true, SeverityInfo, "runtime paths use the storage/contract authority")
+		return nil
+	}
+	report.addCheck(pathAuthorityProviderID, false, SeverityError, "runtime path joins bypass the storage authority")
+	report.addFinding(Finding{
+		Severity:   SeverityError,
+		Code:       "runtime_path_authority_bypass",
+		Locations:  violations,
+		Message:    "runtime paths must be resolved through api-core/storage (scenario storage classes) or the repo contract's runtime_home entries; hand-built home/.vrooli paths are not portable",
+		Why:        "A custom VROOLI_STORAGE_ROOT must move scenario runtime state without source changes, and runtime-home entries must follow the contract that declares them.",
+		Fixability: FixabilityManual,
+	})
+	return nil
+}
+
+func scanRuntimePathBypasses(ctx context.Context, contract *repocontract.Contract, root string) (map[string][]int, error) {
+	hits := map[string][]int{}
+	// WalkSource invokes callbacks serially. Reuse the file buffer so a full
+	// scan does not allocate the size of the entire Go source tree.
+	var data bytes.Buffer
+	err := contract.WalkSource(root, func(path string, entry os.DirEntry, walkErr error) error {
+		return scanRuntimePathSource(ctx, root, path, entry, walkErr, &data, hits)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return hits, nil
+}
+
+func scanRuntimePathSource(ctx context.Context, root, path string, entry os.DirEntry, walkErr error, data *bytes.Buffer, hits map[string][]int) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if walkErr != nil {
+		return skipUnreadable(walkErr, entry)
+	}
+	if entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
+		return nil
+	}
+	read, err := readRuntimePathSource(path, data)
+	if err != nil {
+		return err
+	}
+	if !read {
+		return nil
+	}
+	if !bytes.Contains(data.Bytes(), runtimeHomeMarker) {
+		return nil
+	}
+	if lines := runtimeHomeBypassLines(data.String()); len(lines) > 0 {
+		location, _ := filepath.Rel(root, path)
+		hits[filepath.ToSlash(location)] = lines
+	}
+	return nil
+}
+
+func readRuntimePathSource(path string, data *bytes.Buffer) (bool, error) {
+	data.Reset()
+	file, err := os.Open(path)
+	if err == nil {
+		_, err = data.ReadFrom(file)
+		_ = file.Close()
+	}
+	if err != nil && isUnreadable(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func classifyRuntimePathDebt(hits map[string][]int, debt map[string]int) (violations, ledgered, stale []string) {
 	for _, file := range sortedKeys(hits) {
 		target := &violations
 		if len(hits[file]) <= debt[file] {
@@ -148,6 +195,10 @@ func (p pathAuthorityProvider) Run(ctx context.Context, _ Request, report *Repor
 			stale = append(stale, fmt.Sprintf("%s (ledger %d, found %d)", file, debt[file], found))
 		}
 	}
+	return violations, ledgered, stale
+}
+
+func addRuntimePathDebtFindings(report *Report, ledgered, stale []string) {
 	if len(ledgered) > 0 {
 		report.addFinding(Finding{
 			Severity:   SeverityWarning,
@@ -168,20 +219,6 @@ func (p pathAuthorityProvider) Run(ctx context.Context, _ Request, report *Repor
 			Fixability: FixabilityManual,
 		})
 	}
-	if len(violations) == 0 {
-		report.addCheck(pathAuthorityProviderID, true, SeverityInfo, "runtime paths use the storage/contract authority")
-		return nil
-	}
-	report.addCheck(pathAuthorityProviderID, false, SeverityError, "runtime path joins bypass the storage authority")
-	report.addFinding(Finding{
-		Severity:   SeverityError,
-		Code:       "runtime_path_authority_bypass",
-		Locations:  violations,
-		Message:    "runtime paths must be resolved through api-core/storage (scenario storage classes) or the repo contract's runtime_home entries; hand-built home/.vrooli paths are not portable",
-		Why:        "A custom VROOLI_STORAGE_ROOT must move scenario runtime state without source changes, and runtime-home entries must follow the contract that declares them.",
-		Fixability: FixabilityManual,
-	})
-	return nil
 }
 
 func sortedKeys[V any](m map[string]V) []string {

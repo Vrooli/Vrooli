@@ -36,7 +36,7 @@ func refuseAgentSession(verb string, stderr io.Writer) bool {
 	remedy := "`vrooli runtime update " + verb + "`"
 	if verb == "rebaseline" {
 		remedy = "`make rebaseline`"
-		_, _ = fmt.Fprintf(stderr, "%s is an operator decision and cannot run in terminal mode from a coding-agent session (%s). Ask the operator to run %s, approve a `root-state-transition` grant for `--force`, or use `make rebaseline-hub` for a decision in Notification Hub.\n", what, evidence, remedy)
+		_, _ = fmt.Fprintf(stderr, "%s is an operator decision and cannot run in terminal mode from a coding-agent session (%s). Ask the operator to run %s from their own terminal or approve a `root-state-transition` grant for `--force`.\n", what, evidence, remedy)
 		return true
 	}
 	_, _ = fmt.Fprintf(stderr, "%s is an operator decision and cannot run from a coding-agent session (%s). Ask the operator to run %s from their own terminal.\n", what, evidence, remedy)

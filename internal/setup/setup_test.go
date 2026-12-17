@@ -76,7 +76,7 @@ func TestRunSetupUsesNativeRuntimeAndMarksComplete(t *testing.T) {
 		sequence = append(sequence, "broker")
 		return opts.setupPrivilegeSession.InstallPrivilegeBroker(ctx, executable)
 	}
-	svc.deps.ensureBootstrapTools = func(gotHome string, opts vrooliruntime.EnsureOptions) error {
+	svc.deps.ensureBootstrapTools = func(gotHome string, opts vrooliruntime.EnsureOptions, _ []string) error {
 		sequence = append(sequence, "bootstrap")
 		if gotHome != home {
 			t.Fatalf("bootstrap home = %q, want %q", gotHome, home)

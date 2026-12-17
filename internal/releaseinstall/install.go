@@ -1,0 +1,260 @@
+// Package releaseinstall installs a signed Vrooli release bundle. The tiny
+// POSIX/PowerShell installer shims authenticate the release manifest and the
+// downloaded CLI binary, then hand the verified manifest and binary to
+// `vrooli node install-release`. Everything after that checkpoint — source,
+// managed-service artifacts, node bundle, optional setup handoff — is shared Go
+// code across every host OS instead of duplicated shell and PowerShell logic.
+package releaseinstall
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+)
+
+// Options describes one authenticated release installation.
+type Options struct {
+	ReleaseBaseURL string
+	ManifestPath   string
+	SignaturePath  string
+	PublicKeyPath  string
+	BinaryPath     string
+	SidecarPath    string
+
+	InstallDir          string
+	Home                string
+	SourceDir           string
+	InstallSource       bool
+	CLIOnly             bool
+	RunSetup            bool
+	Profile             string
+	ResourceArtifactDir string
+	NoPathUpdate        bool
+
+	Stdout io.Writer
+	Stderr io.Writer
+	Stdin  io.Reader
+
+	// TEST SEAMS — production leaves these empty.
+	GOOS            string
+	GOARCH          string
+	Download        DownloadFunc
+	RunSetupCommand func(ctx context.Context, path string, args, env []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
+}
+
+// Result reports the installed paths after a successful release install.
+type Result struct {
+	InstallDir string
+	BinaryPath string
+	SourceRoot string
+}
+
+// SetupExitError preserves the setup process exit code without reprinting its
+// diagnostics.
+type SetupExitError struct {
+	Code int
+}
+
+func (e *SetupExitError) Error() string {
+	return fmt.Sprintf("vrooli setup exited %d", e.Code)
+}
+
+// Install verifies the signed manifest and installs the release artifacts.
+// InstallSource/CLIOnly and RunSetup incompatibilities are rejected before any
+// file is written.
+func Install(ctx context.Context, opts Options) (Result, error) {
+	if err := opts.applyDefaults(); err != nil {
+		return Result{}, err
+	}
+	if opts.RunSetup && (opts.CLIOnly || !opts.InstallSource) {
+		return Result{}, errors.New("--run-setup requires source installation (do not combine it with --no-source or --cli-only)")
+	}
+	if err := VerifyManifestSignature(opts.ManifestPath, opts.SignaturePath, opts.PublicKeyPath); err != nil {
+		return Result{}, err
+	}
+	manifest, err := LoadManifest(opts.ManifestPath)
+	if err != nil {
+		return Result{}, err
+	}
+	targetOS, targetArch := opts.GOOS, opts.GOARCH
+	extension := ""
+	if targetOS == "windows" {
+		extension = ".exe"
+	}
+	asset := fmt.Sprintf("vrooli_%s_%s%s", targetOS, targetArch, extension)
+	if err := manifest.VerifyFile(asset, opts.BinaryPath); err != nil {
+		return Result{}, err
+	}
+	sidecar := opts.SidecarPath
+	if sidecar == "" {
+		sidecar = opts.BinaryPath + ".fp"
+	}
+	if err := manifest.VerifyFile(asset+".fp", sidecar); err != nil {
+		return Result{}, err
+	}
+	if info, err := os.Stat(sidecar); err != nil || info.IsDir() || info.Size() == 0 {
+		return Result{}, fmt.Errorf("release freshness sidecar %s is missing or empty", sidecar)
+	}
+	if !opts.CLIOnly && opts.InstallSource {
+		if _, ok := manifest[SourceAsset]; !ok {
+			return Result{}, errors.New("Vrooli release manifest has no valid source archive digest")
+		}
+	}
+	if err := os.MkdirAll(opts.InstallDir, 0o755); err != nil {
+		return Result{}, fmt.Errorf("create install directory: %w", err)
+	}
+	installedBinary := filepath.Join(opts.InstallDir, "vrooli"+extension)
+	if err := installFile(opts.BinaryPath, installedBinary, 0o755); err != nil {
+		return Result{}, fmt.Errorf("install Vrooli CLI: %w", err)
+	}
+	if err := installFile(sidecar, installedBinary+".fp", 0o644); err != nil {
+		return Result{}, fmt.Errorf("install Vrooli CLI freshness sidecar: %w", err)
+	}
+	result := Result{InstallDir: opts.InstallDir, BinaryPath: installedBinary}
+	fmt.Fprintf(opts.Stdout, "Installed authenticated Vrooli CLI to %s\n", installedBinary)
+	if opts.CLIOnly {
+		return result, nil
+	}
+	if err := opts.installNodeBundle(manifest, extension, targetOS, targetArch); err != nil {
+		return result, err
+	}
+	if err := opts.installResourceArtifacts(manifest, targetOS, targetArch); err != nil {
+		return result, err
+	}
+	if opts.InstallSource {
+		root, err := opts.installSource(manifest)
+		if err != nil {
+			return result, err
+		}
+		result.SourceRoot = root
+		fmt.Fprintf(opts.Stdout, "Installed authenticated Vrooli source to %s\n", root)
+		fmt.Fprintf(opts.Stdout, "Recorded source root in %s\n", filepath.Join(opts.Home, ".vrooli", "source-root"))
+	}
+	if opts.targetOS() != "windows" && !opts.NoPathUpdate && !pathContainsDir(os.Getenv("PATH"), opts.InstallDir) {
+		fmt.Fprintf(opts.Stdout, "Add %s to PATH, then run: vrooli setup\n", opts.InstallDir)
+	}
+	if opts.RunSetup {
+		code, err := opts.runSetup(ctx, installedBinary, result.SourceRoot)
+		if err != nil {
+			return result, err
+		}
+		if code != 0 {
+			return result, &SetupExitError{Code: code}
+		}
+	}
+	return result, nil
+}
+
+func (o *Options) applyDefaults() error {
+	if strings.TrimSpace(o.ReleaseBaseURL) == "" {
+		return errors.New("release base URL is required")
+	}
+	if strings.TrimSpace(o.ManifestPath) == "" || strings.TrimSpace(o.SignaturePath) == "" || strings.TrimSpace(o.PublicKeyPath) == "" {
+		return errors.New("manifest, signature, and public key paths are required")
+	}
+	if strings.TrimSpace(o.BinaryPath) == "" {
+		return errors.New("verified binary path is required")
+	}
+	if o.Home == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return fmt.Errorf("resolve home directory: %w", err)
+		}
+		o.Home = home
+	}
+	if o.InstallDir == "" {
+		o.InstallDir = filepath.Join(o.Home, ".vrooli", "bin")
+	}
+	if o.GOOS == "" {
+		o.GOOS = runtime.GOOS
+	}
+	if o.GOARCH == "" {
+		o.GOARCH = runtime.GOARCH
+	}
+	if o.Download == nil {
+		o.Download = defaultDownload
+	}
+	if o.Stdout == nil {
+		o.Stdout = io.Discard
+	}
+	if o.Stderr == nil {
+		o.Stderr = io.Discard
+	}
+	return nil
+}
+
+func (o Options) targetOS() string { return o.GOOS }
+
+func (o Options) runSetup(ctx context.Context, binary, sourceRoot string) (int, error) {
+	if sourceRoot == "" {
+		return 0, errors.New("--run-setup requires an installed source tree")
+	}
+	args := []string{"setup"}
+	if strings.TrimSpace(o.Profile) != "" {
+		args = append(args, "--profile", strings.TrimSpace(o.Profile))
+	}
+	env := withEnv(os.Environ(), "VROOLI_SOURCE_ROOT", sourceRoot)
+	runner := o.RunSetupCommand
+	if runner == nil {
+		runner = runSetupProcess
+	}
+	return runner(ctx, binary, args, env, o.Stdin, o.Stdout, o.Stderr)
+}
+
+func runSetupProcess(ctx context.Context, binary string, args, env []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
+	// #nosec G204 -- binary is the verified CLI installed by this process and
+	// args are fixed setup flags.
+	cmd := exec.CommandContext(ctx, binary, args...)
+	cmd.Env = env
+	cmd.Stdin = stdin
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
+	if sourceRoot := envValue(env, "VROOLI_SOURCE_ROOT"); sourceRoot != "" {
+		cmd.Dir = sourceRoot
+	}
+	if err := cmd.Run(); err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			return exitErr.ExitCode(), nil
+		}
+		return 0, fmt.Errorf("run vrooli setup: %w", err)
+	}
+	return 0, nil
+}
+
+func withEnv(env []string, key, value string) []string {
+	prefix := key + "="
+	out := make([]string, 0, len(env)+1)
+	for _, entry := range env {
+		if !strings.HasPrefix(entry, prefix) {
+			out = append(out, entry)
+		}
+	}
+	return append(out, prefix+value)
+}
+
+func envValue(env []string, key string) string {
+	prefix := key + "="
+	for i := len(env) - 1; i >= 0; i-- {
+		if strings.HasPrefix(env[i], prefix) {
+			return strings.TrimPrefix(env[i], prefix)
+		}
+	}
+	return ""
+}
+
+func pathContainsDir(pathValue, dir string) bool {
+	cleanDir := filepath.Clean(dir)
+	for _, entry := range filepath.SplitList(pathValue) {
+		if entry != "" && filepath.Clean(entry) == cleanDir {
+			return true
+		}
+	}
+	return false
+}

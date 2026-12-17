@@ -7,6 +7,14 @@ import (
 	"strings"
 )
 
+type docManifest struct {
+	Version         string
+	Title           string
+	SupportingFiles []string
+	Sections        []struct{ Documents []struct{ Path string } }
+	Documents       []struct{ Path string }
+}
+
 // declaredDoc recognizes exact manifest entries, including supporting data
 // that should be versioned without appearing in the documentation sidebar.
 // Missing or malformed manifests grant no exemptions.
@@ -19,33 +27,43 @@ func declaredDoc(root, rel string, cache map[string]map[string]bool) bool {
 		dir := strings.Join(parts[:i+1], "/")
 		entries, ok := cache[dir]
 		if !ok {
-			entries = make(map[string]bool)
+			entries = loadDeclaredDocEntries(root, dir)
 			cache[dir] = entries
-			var manifest struct {
-				Version         string
-				Title           string
-				SupportingFiles []string
-				Sections        []struct{ Documents []struct{ Path string } }
-				Documents       []struct{ Path string }
-			}
-			data, err := os.ReadFile(filepath.Join(root, dir, "manifest.json"))
-			if err != nil || json.Unmarshal(data, &manifest) != nil || manifest.Version == "" || manifest.Title == "" {
-				continue
-			}
-			entries["manifest.json"] = true
-			for _, path := range manifest.SupportingFiles {
-				entries[path] = true
-			}
-			for _, section := range manifest.Sections {
-				manifest.Documents = append(manifest.Documents, section.Documents...)
-			}
-			for _, doc := range manifest.Documents {
-				entries[doc.Path] = true
-			}
 		}
 		if entries[strings.Join(parts[i+1:], "/")] {
 			return true
 		}
 	}
 	return false
+}
+
+func loadDeclaredDocEntries(root, dir string) map[string]bool {
+	entries := make(map[string]bool)
+	data, err := os.ReadFile(filepath.Join(root, dir, "manifest.json"))
+	if err != nil {
+		return entries
+	}
+	var manifest docManifest
+	if json.Unmarshal(data, &manifest) != nil || manifest.Version == "" || manifest.Title == "" {
+		return entries
+	}
+	entries["manifest.json"] = true
+	addDeclaredDocPaths(entries, manifest.SupportingFiles)
+	addManifestDocumentPaths(entries, manifest.Documents)
+	for _, section := range manifest.Sections {
+		addManifestDocumentPaths(entries, section.Documents)
+	}
+	return entries
+}
+
+func addDeclaredDocPaths(entries map[string]bool, paths []string) {
+	for _, path := range paths {
+		entries[path] = true
+	}
+}
+
+func addManifestDocumentPaths(entries map[string]bool, documents []struct{ Path string }) {
+	for _, doc := range documents {
+		entries[doc.Path] = true
+	}
 }

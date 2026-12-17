@@ -419,7 +419,22 @@ func TestRunnerStartStartsRequiredDependencies(t *testing.T) {
 	root := t.TempDir()
 	home := t.TempDir()
 
-	writeLifecycleFixture(t, root, "beta")
+	// Mutually exclusive variants can bind the same identity probe. A
+	// recursive start must select the live profile before checking bindings.
+	beta := lifecycleFixtureManifest("beta")
+	beta.Profiles = map[string]scenario.ComponentProfile{
+		"default": {Components: []string{"api"}, Ports: []string{"api"}},
+	}
+	for _, variant := range []string{"lab", "preview"} {
+		name := variant + "-api"
+		component := beta.Components["api"]
+		component.Build.Output = "api/" + name
+		component.Build.SourceIdentitySymbol = "main.Build"
+		component.Run.Argv = []string{"{{bin." + name + "}}"}
+		beta.Components[name] = component
+		beta.Profiles[variant] = scenario.ComponentProfile{Components: []string{name}, Ports: []string{"api"}}
+	}
+	writeLifecycleFixtureManifest(t, root, beta)
 	alpha := lifecycleFixtureManifest("alpha")
 	alpha.Dependencies.Scenarios = map[string]scenario.Dependency{
 		"beta": {Required: true},

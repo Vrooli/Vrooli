@@ -28,90 +28,170 @@ import (
 )
 
 const (
-	installationGoModule       = "go_module"
+	installationGoModule = "go_module"
+	// Apply the root refresh wait budget to each lock, never to compilation.
+	cliLockWaitLimit           = 3 * time.Minute
 	cliBuildGroupProbe         = 25 * time.Millisecond
 	cliCompilerDiagnosticLimit = 12 << 10
 )
 
-// install builds and installs one CLI, at most once at a time per CLI.
-//
-// Every stale invocation of a CLI asks for its rebuild, and a burst of them
-// (an autoheal poll, a lifecycle fan-out, three agents running the same
-// resource CLI) used to start the same compile once per caller, each holding
-// a RAM claim. The first caller builds; later callers queue on the lock held
-// for the CLI, and when the installed binary changed while they waited they
-// accept it instead of compiling it again.
-func (m *Manager) install(ctx context.Context, item InstallableCLI) error {
-	before := installedBinaryStamp(m.InstalledBinaryPath(item))
-	unlock, err := m.lockInstall(ctx, item)
+type installIntent uint8
+
+const (
+	ensureCurrent installIntent = iota
+	refreshRunning
+	reinstall
+)
+
+// Decide under the cross-process lock, before requesting build capacity.
+// A refresh request may already be obsolete by the time it reaches us,
+// including when another publisher finished before this process started.
+func (m *Manager) install(ctx context.Context, item InstallableCLI, intent installIntent) (string, error) {
+	started := time.Now()
+	wait, cancel := context.WithTimeout(ctx, cliLockWaitLimit)
+	unlock, err := m.lockInstall(wait, item)
+	cancel()
 	if err != nil {
-		return fmt.Errorf("wait for concurrent %s CLI %q install: %w", item.Kind, item.Name, err)
+		return "", installLockError("target", item, started, err)
 	}
 	defer unlock()
-	if installedBinaryStamp(m.InstalledBinaryPath(item)) != before {
-		if current, currentErr := m.installedBinaryCurrent(item); currentErr == nil && current {
-			return m.recordInstalledCLI(item)
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	path := m.InstalledBinaryPath(item)
+	var digest string
+	if intent != reinstall {
+		digest, err = m.currentReceipt(item, intent)
+		if err != nil {
+			return "", err
 		}
 	}
+	replaced := digest == ""
+	if replaced {
+		digest, err = m.buildAndRecordMetadata(ctx, item)
+		if err != nil {
+			return "", err
+		}
+	}
+	started = time.Now()
+	inventory, cancelInventory := context.WithTimeout(ctx, cliLockWaitLimit)
+	defer cancelInventory()
+	if err := m.recordInstalledCLI(inventory, item); err != nil {
+		return "", installLockError("inventory", item, started, err)
+	}
+	m.noteOwnership(item, path, replaced)
+	return digest, nil
+}
+
+func (m *Manager) currentReceipt(item InstallableCLI, intent installIntent) (string, error) {
+	path := m.InstalledBinaryPath(item)
+	runnable, err := installedBinaryLooksRunnable(path, item)
+	if err != nil || !runnable {
+		return "", err
+	}
+	meta, ok, err := m.readInstallMetadata(item)
+	if err != nil {
+		var syntax *json.SyntaxError
+		var mismatch *json.UnmarshalTypeError
+		if errors.As(err, &syntax) || errors.As(err, &mismatch) {
+			return "", nil
+		}
+		return "", err
+	}
+	if !ok || meta.Fingerprint == "" {
+		return "", nil
+	}
+	current, err := m.installedBinaryCurrent(item, meta, intent)
+	if err != nil || !current {
+		return "", err
+	}
+	return meta.Fingerprint, nil
+}
+
+func (m *Manager) buildAndRecordMetadata(ctx context.Context, item InstallableCLI) (string, error) {
 	installer := m.Installer
 	if installer == nil {
 		installer = GoInstaller{}
 	}
+	var manifest cliutil.FreshnessManifest
+	var err error
+	canonical := false
+	switch installer.(type) {
+	case GoInstaller, *GoInstaller:
+		canonical = true
+	default:
+		// Custom installers supply no source receipt. Capture the inputs
+		// before the build so an intervening edit cannot relabel its output.
+		manifest, err = m.computeInstallManifest(item)
+		if err != nil {
+			return "", err
+		}
+	}
 	if err := installer.Install(ctx, item, m.InstallDir()); err != nil {
-		return err
+		return "", err
 	}
-	// The canonical installer writes the digest and freshness manifest.  Reuse
-	// that digest instead of immediately hashing the same source tree again.
-	// Test/custom installers from older callers may not write metadata, so keep
-	// the full-hash fallback for compatibility.
-	installedMeta, metaOK, metaErr := m.readInstallMetadata(item)
-	if metaErr != nil {
-		return metaErr
-	}
-	manifestPath := cliutil.FreshnessManifestPath(m.InstalledBinaryPath(item))
-	freshnessManifest, manifestOK, manifestErr := cliutil.ReadFreshnessManifest(manifestPath)
-	if manifestErr != nil {
-		manifestOK = false
-	}
-	if !manifestOK || freshnessManifest.Digest == "" {
-		// Older/custom installers do not emit the manifest.  Bootstrap it once;
-		// future checks use the stat-cache path and avoid repeated full hashing.
-		freshnessManifest, manifestErr = m.computeInstallManifest(item)
-		if manifestErr != nil {
-			return manifestErr
+	path := m.InstalledBinaryPath(item)
+	manifestPath := cliutil.FreshnessManifestPath(path)
+	meta := InstallMetadata{Kind: item.Kind, Name: item.Name, BinaryName: item.BinaryName, ModulePath: m.installMetadataSource(item)}
+	if canonical {
+		// Only the canonical installer guarantees a manifest from its build
+		// snapshot. Never relabel this image from a later source scan.
+		var ok bool
+		manifest, ok, err = cliutil.ReadFreshnessManifest(manifestPath)
+		if err != nil {
+			return "", err
 		}
-		manifestOK = false
-	}
-	// Prefer the manifest digest because it was computed from the same source
-	// snapshot as the newly installed binary.  The metadata fallback keeps
-	// compatibility with a legacy installer that emitted only .build.meta.
-	fingerprint := freshnessManifest.Digest
-	if fingerprint == "" && metaOK {
-		fingerprint = strings.TrimSpace(installedMeta.Fingerprint)
-	}
-	if fingerprint == "" {
-		computed, fingerprintErr := m.computeInstallFingerprint(item)
-		if fingerprintErr != nil {
-			return fingerprintErr
+		if !ok || manifest.Digest == "" || manifest.ImageSHA256 == "" {
+			return "", fmt.Errorf("missing build receipt for %s CLI %q", item.Kind, item.Name)
 		}
-		fingerprint = computed
+		installed, ok, err := m.readInstallMetadata(item)
+		if err != nil {
+			return "", err
+		}
+		if !ok || installed.BinaryName != item.BinaryName || installed.Fingerprint != manifest.Digest {
+			return "", fmt.Errorf("installer metadata and build manifest disagree for %s CLI %q", item.Kind, item.Name)
+		}
+		meta.InstalledAt = installed.InstalledAt
 	}
-	meta := InstallMetadata{
-		Kind:        item.Kind,
-		Name:        item.Name,
-		BinaryName:  item.BinaryName,
-		ModulePath:  m.installMetadataSource(item),
-		Fingerprint: fingerprint,
+	if err := ctx.Err(); err != nil {
+		return "", err
 	}
+	runnable, err := installedBinaryLooksRunnable(path, item)
+	if err != nil {
+		return "", err
+	}
+	if !runnable {
+		return "", fmt.Errorf("installed %s CLI %q is not executable", item.Kind, item.Name)
+	}
+	sha, err := cliutil.ImageSHA256(path)
+	if err != nil {
+		return "", fmt.Errorf("verify installed %s CLI %q: %w", item.Kind, item.Name, err)
+	}
+	if canonical && sha != manifest.ImageSHA256 {
+		return "", fmt.Errorf("installed %s CLI %q differs from its build receipt", item.Kind, item.Name)
+	}
+	spec, err := item.FreshnessSpec()
+	if err != nil {
+		return "", err
+	}
+	verdict, err := cliutil.EvaluateFreshness(spec, manifest, nil)
+	if err != nil {
+		return "", err
+	}
+	if verdict.Stale {
+		return "", fmt.Errorf("%s CLI %q source changed during installation; retry", item.Kind, item.Name)
+	}
+	if !canonical {
+		manifest.ImageSHA256 = sha
+		if err := cliutil.WriteFreshnessManifest(manifestPath, manifest); err != nil {
+			return "", err
+		}
+	}
+	meta.Fingerprint = manifest.Digest
 	if err := m.writeInstallMetadata(item, meta); err != nil {
-		return err
+		return "", err
 	}
-	if !manifestOK {
-		if err := cliutil.WriteFreshnessManifest(manifestPath, freshnessManifest); err != nil {
-			return err
-		}
-	}
-	return m.recordInstalledCLI(item)
+	return manifest.Digest, nil
 }
 
 // lockInstall serializes installs of one CLI across processes. The lock is a
@@ -126,19 +206,22 @@ func (m *Manager) lockInstall(ctx context.Context, item InstallableCLI) (func(),
 	return artifactlock.AcquireWithPathContext(ctx, "cli-install:"+path, func(string) (string, error) { return path, nil })
 }
 
-// installedBinaryStamp identifies the bytes installed at path without reading
-// them. An absent binary has the zero stamp.
-func installedBinaryStamp(path string) string {
-	info, err := os.Stat(path)
-	if err != nil {
-		return ""
+func installLockError(stage string, item InstallableCLI, started time.Time, err error) error {
+	reason := "failed"
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		reason = "timed out"
+	case errors.Is(err, context.Canceled):
+		reason = "canceled"
+	case errors.Is(err, fs.ErrPermission):
+		reason = "permission denied"
 	}
-	return fmt.Sprintf("%d:%d", info.ModTime().UnixNano(), info.Size())
+	return fmt.Errorf("%s CLI %q install %s %s after %s: %w", item.Kind, item.Name, stage, reason, time.Since(started).Round(time.Millisecond), err)
 }
 
-func (m *Manager) recordInstalledCLI(item InstallableCLI) error {
+func (m *Manager) recordInstalledCLI(ctx context.Context, item InstallableCLI) error {
 	path := m.InstalledBinaryPath(item)
-	if err := RecordInstallEntries(m.Home, InstallEntry{
+	if err := recordInstallEntries(ctx, m.Home, InstallEntry{
 		Scope: ScopeRuntime, Kind: EntryBinary, Path: path, Prefix: m.InstallDir(),
 	}, InstallEntry{
 		Scope: ScopeRuntime, Kind: EntryFile, Path: m.InstallMetadataPath(item), Prefix: m.InstallDir(),
@@ -203,14 +286,6 @@ func (m *Manager) writeInstallMetadata(item InstallableCLI, meta InstallMetadata
 	}
 	data = append(data, '\n')
 	return config.WriteOwnedFile(m.InstallMetadataPath(item), data, tuning.PermFile)
-}
-
-func (m *Manager) computeInstallFingerprint(item InstallableCLI) (string, error) {
-	spec, err := item.FreshnessSpec()
-	if err != nil {
-		return "", err
-	}
-	return cliutil.ComputeFreshnessFingerprint(spec)
 }
 
 func (m *Manager) computeInstallManifest(item InstallableCLI) (cliutil.FreshnessManifest, error) {

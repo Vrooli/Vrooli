@@ -97,7 +97,7 @@ func (i *coalescingInstaller) Install(_ context.Context, item InstallableCLI, in
 		close(i.started)
 	}
 	<-i.release
-	binary := filepath.Join(installDir, item.BinaryName)
+	binary := filepath.Join(installDir, item.installedFilename())
 	if err := os.MkdirAll(installDir, 0o755); err != nil {
 		return err
 	}

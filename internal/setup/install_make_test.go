@@ -45,8 +45,16 @@ func TestMakeInstallRunsBuildAndQualificationBeforePublishingSourceRoot(t *testi
 	if err != nil || strings.TrimSpace(string(pointer)) != f.root {
 		t.Fatalf("source-root pointer = %q, %v; want %q", pointer, err, f.root)
 	}
-	if !containsEvent(events, "install-bundle:.vrooli/build:"+f.installDir+":"+f.sourcePointer+":"+f.root) {
+	if !strings.HasPrefix(events[installStart], "install-bundle:"+filepath.Join(f.root, ".vrooli", "build", ".install.")) || !strings.HasSuffix(events[installStart], ":"+f.installDir+":"+f.sourcePointer+":"+f.root) {
 		t.Fatalf("bundle source/destinations are not bound to this checkout and runtime home: %v", events)
+	}
+}
+
+func TestMakeInstallSurvivesSharedRootReplacement(t *testing.T) {
+	f := newInstallMakeFixture(t)
+	events, output, err := f.run("install", "replace-shared")
+	if err != nil || countEvents(events, "install-bundle:") != 1 {
+		t.Fatalf("install lost its root image during checkout refresh: %v %v\n%s", events, err, output)
 	}
 }
 
@@ -69,7 +77,7 @@ func TestMakeRebaselinePreparesACompleteBundleBeforeOperatorCommand(t *testing.T
 }
 
 func TestMakeInstallQualificationFailureDoesNotInstallOrPublishSourceRoot(t *testing.T) {
-	for _, failure := range []string{"root-build", "root-vet", "module-build", "module-vet"} {
+	for _, failure := range []string{"root-build", "root-vet", "module-build", "module-vet", "project-build"} {
 		t.Run(failure, func(t *testing.T) {
 			f := newInstallMakeFixture(t)
 			events, output, err := f.run("install", failure)
@@ -114,6 +122,14 @@ func newInstallMakeFixture(t *testing.T) installMakeFixture {
 		t.Fatal("make is required to verify installation behavior")
 	}
 	f := installMakeFixture{root: t.TempDir()}
+	t.Cleanup(func() {
+		for _, prefix := range []string{".install.", ".rebaseline."} {
+			matches, _ := filepath.Glob(filepath.Join(f.root, ".vrooli", "build", prefix+"*"))
+			if len(matches) > 0 {
+				t.Errorf("leaked build directories: %v", matches)
+			}
+		}
+	})
 	f.bin = filepath.Join(f.root, "test-bin")
 	f.home = filepath.Join(f.root, "home")
 	f.installDir = filepath.Join(f.home, ".vrooli", "bin")
@@ -150,23 +166,35 @@ func newInstallMakeFixture(t *testing.T) installMakeFixture {
 set -eu
 [ "$1" = build ] || { echo "unexpected CLI invocation: $*" >&2; exit 90; }
 printf 'build\n' >> "$TEST_EVENTS"
-mkdir -p .vrooli/build
-cat > .vrooli/build/vrooli <<'SCRIPT'
+stage="$VROOLI_BUILD_DIR"
+case "$stage" in /*) ;; *) echo "build needs an absolute output for compiler snapshots" >&2; exit 95;; esac
+mkdir -p "$stage"
+cat > "$stage"/vrooli <<'SCRIPT'
 #!/bin/sh
 set -eu
 printf 'rebaseline:%s\n' "$4" >> "$TEST_EVENTS"
 SCRIPT
-chmod +x .vrooli/build/vrooli
-cat > .vrooli/build/vrooli-atomic-install <<'SCRIPT'
+chmod +x "$stage"/vrooli
+[ "$TEST_FAILURE" != project-build ] || exit 96
+cat > "$stage"/vrooli-atomic-install <<'SCRIPT'
 #!/bin/sh
 set -eu
 case "$1" in
+  --install-project-bundle)
+    if [ "$TEST_FAILURE" = replace-shared ]; then rm -f .vrooli/build/vrooli; fi
+    [ -x "$2/vrooli" ] || { echo "missing built root: $2/vrooli" >&2; exit 94; }
+    printf 'install-bundle:%s:%s:%s:%s\n' "$2" "$3" "$4" "$5" >> "$TEST_EVENTS"
+    [ "$TEST_FAILURE" != install ] || exit 93
+    mkdir -p "$(dirname "$4")"
+    printf '%s\n' "$5" > "$4"
+    ;;
   --rebaseline-status)
     printf 'resume-status\n' >> "$TEST_EVENTS"
     printf 'none\n'
     ;;
   --snapshot-root) printf '%s\n' "$TEST_SNAPSHOT_ROOT" ;;
   --prepare-bundle)
+    [ -x "$2/vrooli" ] || exit 94
     printf 'prepare-bundle:%s\n' "$3" >> "$TEST_EVENTS"
     mkdir -p "$3"
     : > "$3/SHA256SUMS"
@@ -175,7 +203,7 @@ case "$1" in
   *) echo "unexpected atomic-install invocation: $*" >&2; exit 91 ;;
 esac
 SCRIPT
-chmod +x .vrooli/build/vrooli-atomic-install
+chmod +x "$stage"/vrooli-atomic-install
 `, 0o700)
 	write(filepath.Join(f.bin, "go"), `#!/bin/sh
 set -eu
@@ -187,12 +215,7 @@ build|vet)
   [ "$TEST_FAILURE" != "$location-$1" ]
   ;;
 run)
-  if [ "$2" = ./cmd/vrooli-atomic-install ] && [ "$3" = --install-project-bundle ]; then
-    printf 'install-bundle:%s:%s:%s:%s\n' "$4" "$5" "$6" "$7" >> "$TEST_EVENTS"
-    [ "$TEST_FAILURE" != install ] || exit 93
-    mkdir -p "$(dirname "$6")"
-    printf '%s\n' "$7" > "$6"
-  elif [ "$2" = ./cmd/vrooli-atomic-install ] && [ "$3" = --rebaseline-status ]; then
+  if [ "$2" = ./cmd/vrooli-atomic-install ] && [ "$3" = --rebaseline-status ]; then
     printf 'resume-status\n' >> "$TEST_EVENTS"
     printf 'none\n'
   elif [ "$2" = ./cmd/vrooli ] && [ "$3" = runtime ] && [ "$4" = update ] && [ "$5" = resume ] && [ "$6" = --status ]; then

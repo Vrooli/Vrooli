@@ -100,7 +100,7 @@ func LoadInstallRecord(home string) (InstallRecord, error) {
 }
 
 func WriteInstallRecord(home string, record InstallRecord) error {
-	release, err := lockInstallRecord(home)
+	release, err := lockInstallRecord(context.Background(), home)
 	if err != nil {
 		return err
 	}
@@ -110,16 +110,16 @@ func WriteInstallRecord(home string, record InstallRecord) error {
 
 // lockInstallRecord covers the whole read/merge/write transaction. Binary and
 // unit locks protect their own subjects, not this shared ownership inventory.
-func lockInstallRecord(home string) (func(), error) {
+func lockInstallRecord(ctx context.Context, home string) (func(), error) {
 	path, err := InstallRecordPath(home)
 	if err != nil {
 		return nil, err
 	}
-	return artifactlock.AcquireWithPathContext(context.Background(), "install-record:"+path, func(string) (string, error) { return path + ".lock", nil })
+	return artifactlock.AcquireWithPathContext(ctx, "install-record:"+path, func(string) (string, error) { return path + ".lock", nil })
 }
 
-func updateInstallRecord(home string, edit func(*InstallRecord) (bool, error)) error {
-	release, err := lockInstallRecord(home)
+func updateInstallRecord(ctx context.Context, home string, edit func(*InstallRecord) (bool, error)) error {
+	release, err := lockInstallRecord(ctx, home)
 	if err != nil {
 		return err
 	}
@@ -159,7 +159,11 @@ func writeInstallRecordLocked(home string, record InstallRecord) error {
 // created. That property is what makes an unrecorded install produce an empty
 // uninstall plan instead of an unsafe guess.
 func RecordInstallEntries(home string, entries ...InstallEntry) error {
-	return updateInstallRecord(home, func(record *InstallRecord) (bool, error) {
+	return recordInstallEntries(context.Background(), home, entries...)
+}
+
+func recordInstallEntries(ctx context.Context, home string, entries ...InstallEntry) error {
+	return updateInstallRecord(ctx, home, func(record *InstallRecord) (bool, error) {
 		// The snapshot is already normalized and validated under the inventory
 		// lock. An exact subset needs no durable rewrite. Any discrepancy still
 		// goes through the normal merge and validation path.
@@ -210,7 +214,7 @@ func RecordContainerRuntime(home, provider, endpoint, node string, before Observ
 		ObservedBefore: before, Action: action, OwningNode: strings.TrimSpace(node),
 		RecordedAt: time.Now().UTC().Format(time.RFC3339), Attributable: before != ObservedUnknown,
 	}
-	return updateInstallRecord(home, func(record *InstallRecord) (bool, error) {
+	return updateInstallRecord(context.Background(), home, func(record *InstallRecord) (bool, error) {
 		for _, existing := range record.RuntimeProviders {
 			if existing.Capability == entry.Capability && existing.Provider == entry.Provider && existing.Endpoint == entry.Endpoint {
 				return false, nil

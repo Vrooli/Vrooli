@@ -171,7 +171,7 @@ func RequestRootUpdateDetailed(ctx context.Context, candidate, source string) (R
 	if runErr != nil || receipt.Phase != coreactivation.Verified {
 		return RootUpdateResult{}, fmt.Errorf("root update %s did not verify (phase=%s, failure=%s); inspect `vrooli runtime update status --json`%s", receipt.ID, receipt.Phase, receipt.FailureClass, diagnostics.suffix())
 	}
-	if !isSHA256(receipt.CandidateSHA) {
+	if receipt.CandidateSHA != "" && !isSHA256(receipt.CandidateSHA) {
 		return RootUpdateResult{}, fmt.Errorf("root update %s verified but did not return its candidate image identity; inspect `vrooli runtime update status --json`%s", receipt.ID, diagnostics.suffix())
 	}
 	// Verified is recorded by the worker before its native unit and cgroup
@@ -210,7 +210,31 @@ func RequestRootUpdateDetailed(ctx context.Context, candidate, source string) (R
 	}); err != nil {
 		return RootUpdateResult{}, err
 	}
-	return RootUpdateResult{ID: receipt.ID, CandidateSHA: receipt.CandidateSHA}, nil
+	// The installed watchdog's v1 submission receipt carries only the
+	// operation ID, phase and failure class. Resolve the image from the
+	// verified operation, never from the currently installed path alone.
+	current, exists, err := store.Current()
+	if err != nil {
+		return RootUpdateResult{}, err
+	}
+	return verifiedRootUpdateResult(candidate, receipt, current, exists)
+}
+
+func verifiedRootUpdateResult(candidate string, receipt rootUpdateReceipt, current coreactivation.Record, exists bool) (RootUpdateResult, error) {
+	if !exists || receipt.ID == "" || current.ID != receipt.ID || current.Phase != coreactivation.Verified || receipt.Phase != coreactivation.Verified || !isSHA256(current.CandidateSHA) {
+		return RootUpdateResult{}, fmt.Errorf("root update %s identity or verified state changed", receipt.ID)
+	}
+	if receipt.CandidateSHA != "" && receipt.CandidateSHA != current.CandidateSHA {
+		return RootUpdateResult{}, fmt.Errorf("root update %s receipt conflicts with the verified image", receipt.ID)
+	}
+	digest, err := fileSHA256(candidate)
+	if err != nil {
+		return RootUpdateResult{}, fmt.Errorf("verify root update %s candidate: %w", receipt.ID, err)
+	}
+	if digest != current.CandidateSHA {
+		return RootUpdateResult{}, fmt.Errorf("root update %s verified a different candidate image", receipt.ID)
+	}
+	return RootUpdateResult{ID: current.ID, CandidateSHA: current.CandidateSHA}, nil
 }
 
 // RequestVerifiedRootRollback asks the installed coordinator to restore the
@@ -321,7 +345,6 @@ var diagnoseRootRefusalFn = diagnoseRootRefusal
 func rootRebaselineRemedy(source string) string {
 	return "The serving CLI cannot be relied on to read state this candidate writes, so it cannot activate with automatic rollback.\n" +
 		"Operator decision required: review the changes above, then run `make rebaseline` in " + source + " from your own terminal. " +
-		"Alternatively, run `make rebaseline-hub` there and review the request in Notification Hub as a verified human. " +
 		"Agents must not run the terminal confirmation; report this refusal to the operator."
 }
 

@@ -40,12 +40,27 @@ func (p tidinessProvider) Run(ctx context.Context, req Request, report *Report) 
 		p.reportUnavailable(report, req.RequireTidinessProvider, err.Error())
 		return nil
 	}
+	p.applyResult(req, result, report)
+	return nil
+}
+
+func (p tidinessProvider) applyResult(req Request, result tidinessprovider.Result, report *Report) {
+	passed, statusSeverity := reportTidinessStatus(req, result, report)
+	ensureTidinessFailureVisible(passed, statusSeverity, result, report)
+	appendTidinessFindings(result, report)
+}
+
+func reportTidinessStatus(req Request, result tidinessprovider.Result, report *Report) (bool, Severity) {
 	passed := strings.EqualFold(result.Status, "VALIDATION_STATUS_PASSED")
 	statusSeverity := severityForTidinessStatus(result.Status)
 	if !passed && req.RequireTidinessProvider {
 		statusSeverity = SeverityError
 	}
 	report.addCheck(tidinessProviderID, passed, statusSeverity, result.Status)
+	return passed, statusSeverity
+}
+
+func ensureTidinessFailureVisible(passed bool, statusSeverity Severity, result tidinessprovider.Result, report *Report) {
 	hasBlockingFinding := false
 	for _, finding := range result.Findings {
 		if severityForTidinessFinding(finding) == SeverityError {
@@ -53,23 +68,35 @@ func (p tidinessProvider) Run(ctx context.Context, req Request, report *Report) 
 			break
 		}
 	}
-	if !passed && statusSeverity == SeverityError && !hasBlockingFinding {
-		report.addFinding(Finding{
-			Severity:   SeverityError,
-			Code:       "tidiness_validation_failed",
-			Message:    fmt.Sprintf("tidiness provider returned status %s without blocking findings", result.Status),
-			Why:        "A failed provider response must remain visible to the control-plane gate.",
-			Fixability: FixabilityGuided,
-		})
-	} else if !passed && statusSeverity == SeverityWarning && len(result.Findings) == 0 {
-		report.addFinding(Finding{
-			Severity:   SeverityWarning,
-			Code:       "tidiness_validation_incomplete",
-			Message:    fmt.Sprintf("tidiness provider returned non-passed status %s without findings", result.Status),
-			Why:        "A non-passed provider status must remain visible even when the owner returned no findings.",
-			Fixability: FixabilityGuided,
-		})
+	if passed {
+		return
 	}
+	if statusSeverity == SeverityError && !hasBlockingFinding {
+		reportTidinessStatusWithoutBlockingFindings(result.Status, report)
+		return
+	}
+	if statusSeverity == SeverityWarning && len(result.Findings) == 0 {
+		reportTidinessStatusWithoutFindings(result.Status, report)
+	}
+}
+
+func reportTidinessStatusWithoutBlockingFindings(status string, report *Report) {
+	report.addFinding(Finding{
+		Severity: SeverityError, Code: "tidiness_validation_failed",
+		Message: fmt.Sprintf("tidiness provider returned status %s without blocking findings", status),
+		Why:     "A failed provider response must remain visible to the control-plane gate.", Fixability: FixabilityGuided,
+	})
+}
+
+func reportTidinessStatusWithoutFindings(status string, report *Report) {
+	report.addFinding(Finding{
+		Severity: SeverityWarning, Code: "tidiness_validation_incomplete",
+		Message: fmt.Sprintf("tidiness provider returned non-passed status %s without findings", status),
+		Why:     "A non-passed provider status must remain visible even when the owner returned no findings.", Fixability: FixabilityGuided,
+	})
+}
+
+func appendTidinessFindings(result tidinessprovider.Result, report *Report) {
 	for _, finding := range result.Findings {
 		report.addFinding(Finding{
 			Severity:   severityForTidinessFinding(finding),
@@ -80,7 +107,6 @@ func (p tidinessProvider) Run(ctx context.Context, req Request, report *Report) 
 			Fixability: FixabilityGuided,
 		})
 	}
-	return nil
 }
 
 func severityForTidinessFinding(finding tidinessprovider.Finding) Severity {

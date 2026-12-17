@@ -3,13 +3,42 @@ package vroolicli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vrooli/cli-core/mcpcatalog"
 )
+
+func TestMCPAddRejectsOversizedDefinitionBeforeDecoding(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "oversized.json")
+	if err := os.WriteFile(path, bytes.Repeat([]byte("x"), maxMCPDefinitionBytes+1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := parseMCPAddRequest(&bytes.Buffer{}, []string{"--file", path})
+	if err == nil || err.Error() != fmt.Sprintf("server definition exceeds %d-byte limit", maxMCPDefinitionBytes) {
+		t.Fatalf("oversized MCP definition error = %v", err)
+	}
+}
+
+func TestFailedMCPProbeJSONOmitsPartialEvidence(t *testing.T) {
+	server := mcpcatalog.Server{ID: "fixture", ExpectedTools: []string{"expected"}}
+	response := mcpProbeResponse(server, mcpcatalog.ProbeResult{
+		ProtocolVersion: "partial-protocol", ToolCount: 1, ToolNames: []string{"partial-tool"},
+	}, errors.New("probe failed"), time.Now().UTC())
+	for _, key := range []string{"protocol", "tool_count", "tool_names", "tool_surface", "unexpected_tools", "missing_tools"} {
+		if _, exists := response[key]; exists {
+			t.Fatalf("failed probe response included partial %q evidence: %#v", key, response)
+		}
+	}
+	if response["state"] != "probe_failed" || response["tools_called"] != false {
+		t.Fatalf("failed probe response lost outcome: %#v", response)
+	}
+}
 
 func TestMCPStatusReportsUnknownHealthAndRedactsNativeConfiguration(t *testing.T) {
 	catalog := mcpcatalog.Catalog{SchemaVersion: mcpcatalog.SchemaVersion, Servers: []mcpcatalog.Server{{
@@ -178,7 +207,7 @@ func TestLocalCodingHarnessStatusUsesSharedHarnessCapabilities(t *testing.T) {
 	if status := byID["claude"]; !status.BinaryAvailable || !status.MCPSupported || status.RunSelection != "strict" {
 		t.Fatalf("Claude capability = %+v", status)
 	}
-	if status := byID["codex"]; !status.BinaryAvailable || !status.MCPSupported || status.RunSelection != "unsupported" {
+	if status := byID["codex"]; !status.BinaryAvailable || !status.MCPSupported || status.RunSelection != "managed" {
 		t.Fatalf("Codex capability = %+v", status)
 	}
 	if status := byID["grok"]; status.BinaryAvailable || !status.MCPSupported || status.RunSelection != "unsupported" {
@@ -298,5 +327,24 @@ func TestMCPShowRedactsConfiguredValues(t *testing.T) {
 	}
 	if strings.Contains(output.String(), "raw-secret") || !strings.Contains(output.String(), "redacted") {
 		t.Fatalf("MCP show did not redact configured values: %s", output.String())
+	}
+}
+
+func TestMCPProbeAccountsForExcludedTools(t *testing.T) {
+	c, err := mcpcatalog.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, ok := c.PublicToolServer("huggingface-hub")
+	if !ok {
+		t.Fatal("missing public server")
+	}
+	result := mcpcatalog.ProbeResult{ProtocolVersion: "2025-03-26", ToolNames: []string{"hf_whoami", "hf_fs", "hub_repo_details"}}
+	if probeToolSurface(s, result) != "matches_expected" {
+		t.Fatal("excluded tools reported as drift")
+	}
+	result.ToolNames = append(result.ToolNames, "new_action")
+	if probeToolSurface(s, result) != "differs_from_expected" {
+		t.Fatal("new tool went undetected")
 	}
 }

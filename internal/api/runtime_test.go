@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +13,7 @@ import (
 	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/control"
+	"github.com/vrooli/vrooli/internal/vroolierr"
 )
 
 func TestResolveRepoRootCanonicalizesContractDescendantOverride(t *testing.T) {
@@ -104,6 +107,50 @@ func TestPerformHealthCheckPostgresSupported(t *testing.T) {
 
 	if err := app.PerformHealthCheck(check, "business-health", map[string]int{}); err != nil {
 		t.Fatalf("PerformHealthCheck() error = %v", err)
+	}
+}
+
+func TestPerformHealthCheckPostgresReportsResourceState(t *testing.T) {
+	tests := []struct {
+		name, response, wantCode string
+	}{
+		{name: "not installed", response: `{"installed":false,"running":false}`, wantCode: "postgres_not_installed"},
+		{name: "not running", response: `{"installed":true,"running":false}`, wantCode: "postgres_not_running"},
+		{name: "unhealthy", response: `{"installed":true,"running":true,"healthy":false}`, wantCode: "postgres_unhealthy"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			app := BuildRuntimeApp(RuntimeConfig{
+				Root: t.TempDir(), Home: t.TempDir(),
+				LookPathFn: func(string) (string, error) { return "/usr/bin/vrooli", nil },
+				CommandFn:  func(context.Context, string, ...string) ([]byte, error) { return []byte(test.response), nil },
+			})
+			err := app.PerformHealthCheck(HealthCheckConfig{Type: "postgres", Timeout: 1000}, "", nil)
+			var typed *vroolierr.Error
+			if !errors.As(err, &typed) || typed.Code != test.wantCode {
+				t.Fatalf("PerformHealthCheck() error = %v, want code %q", err, test.wantCode)
+			}
+		})
+	}
+}
+
+func TestPerformHealthCheckPostgresFallsBackWhenResourceCommandFails(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+
+	app := BuildRuntimeApp(RuntimeConfig{
+		Root: t.TempDir(), Home: t.TempDir(),
+		LookPathFn: func(string) (string, error) { return "/usr/bin/vrooli", nil },
+		CommandFn: func(context.Context, string, ...string) ([]byte, error) {
+			return nil, errors.New("resource command unavailable")
+		},
+	})
+	check := HealthCheckConfig{Type: "postgres", Target: listener.Addr().String(), Timeout: 1000}
+	if err := app.PerformHealthCheck(check, "", nil); err != nil {
+		t.Fatalf("PerformHealthCheck() error = %v, want TCP fallback success", err)
 	}
 }
 

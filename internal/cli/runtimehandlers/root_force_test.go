@@ -163,26 +163,30 @@ func TestForceRebaselineKeepsSnapshotOnSuccess(t *testing.T) {
 	}
 }
 
-func TestForceRebaselineRejectsAMissingReason(t *testing.T) {
-	candidate, source := withForceSeams(t)
-	withCaller(t, cliutil.CallerKindExternalAgent, "")
-	// --force without --reason is still accepted syntactically; the reason is
-	// recorded as empty so the receipt shows an unexplained transition.
-	var captured runtimeapp.ForceRequest
-	verifyRootTransitionAuthorityFn = func(context.Context, string) (rootauthority.Decision, error) {
-		return forceTestDecision(), nil
-	}
-	prepareForceControlsFn = func(_ context.Context, _ string, request runtimeapp.ForceRequest) (runtimeapp.ForceControls, error) {
-		captured = request
-		return runtimeapp.ForceControls{}, nil
-	}
-	rebaselineRootFn = func(context.Context, string, runtimeapp.RebaselineRequest) (runtimeapp.RebaselineResult, error) {
-		return runtimeapp.RebaselineResult{Build: "b", Contract: "c"}, nil
-	}
-	var stdout, stderr bytes.Buffer
-	code := runRootRebaseline(context.Background(), []string{"runtime", "update", "rebaseline", candidate, "--force"}, os.Stdin, &stdout, &stderr, source)
-	if code != 0 || captured.Reason != "" {
-		t.Fatalf("unexpected result: code=%d reason=%q stderr=%q", code, captured.Reason, stderr.String())
+func TestForceRebaselineRejectsMissingOrBlankReasonBeforeEffects(t *testing.T) {
+	for _, extra := range [][]string{{"--force"}, {"--force", "--reason="}, {"--force", "--reason=   "}} {
+		t.Run(strings.Join(extra, "_"), func(t *testing.T) {
+			candidate, source := withForceSeams(t)
+			withCaller(t, cliutil.CallerKindExternalAgent, "")
+			controlsPrepared, transitionRan, sourceResolved := false, false, false
+			prepareForceControlsFn = func(context.Context, string, runtimeapp.ForceRequest) (runtimeapp.ForceControls, error) {
+				controlsPrepared = true
+				return runtimeapp.ForceControls{}, nil
+			}
+			rebaselineRootFn = func(context.Context, string, runtimeapp.RebaselineRequest) (runtimeapp.RebaselineResult, error) {
+				transitionRan = true
+				return runtimeapp.RebaselineResult{Build: "b", Contract: "c"}, nil
+			}
+			args := append([]string{"runtime", "update", "rebaseline", candidate}, extra...)
+			var stdout, stderr bytes.Buffer
+			code := runRootRebaseline(context.Background(), args, os.Stdin, &stdout, &stderr, func() (string, error) {
+				sourceResolved = true
+				return source()
+			})
+			if code != 2 || sourceResolved || controlsPrepared || transitionRan || stdout.Len() != 0 || !strings.Contains(stderr.String(), "non-empty --reason=TEXT") {
+				t.Fatalf("missing/blank force reason reached effects: code=%d sourceResolved=%t controls=%t transition=%t stdout=%q stderr=%q", code, sourceResolved, controlsPrepared, transitionRan, stdout.String(), stderr.String())
+			}
+		})
 	}
 }
 

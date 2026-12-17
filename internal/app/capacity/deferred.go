@@ -359,6 +359,16 @@ func (s Service) QueueShow(ctx context.Context, home, id string) (QueueJobDetail
 	return detail, nil
 }
 
+// QueueReschedule keeps the original job identity, demand and run history.
+func (s Service) QueueReschedule(ctx context.Context, home, id string, after time.Time) (schedule.Job, error) {
+	store, err := openDeferredStore(ctx, home)
+	if err != nil {
+		return schedule.Job{}, err
+	}
+	defer store.Close()
+	return store.Reschedule(ctx, id, after)
+}
+
 // QueueCancel withdraws a job. A running command is stopped by its runner when
 // the job's lease next renews.
 func (s Service) QueueCancel(ctx context.Context, home, id string) (schedule.Job, error) {

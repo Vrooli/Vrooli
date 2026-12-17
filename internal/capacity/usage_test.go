@@ -241,3 +241,21 @@ func TestSampleUsageTakesDeferredWorkOutOfFirmRAM(t *testing.T) {
 		t.Fatalf("ram sample = %+v, want 41 GiB occupied and 9 GiB firm", ram)
 	}
 }
+
+func TestUsageMeasurementExcludesInvisibleGrantsAndCPUProxies(t *testing.T) {
+	now := time.Now()
+	visible := seenLoaded(CapacityClaim{ClaimID: "visible", ResourceKind: ResourceKindVRAM, GPUIndex: gpu(0), AmountBytes: 6 * gib, Status: StatusGranted}, now)
+	pending := CapacityClaim{ClaimID: "pending", ResourceKind: ResourceKindVRAM, GPUIndex: gpu(0), AmountBytes: 4 * gib, Status: StatusGranted}
+	host := workHost(12)
+	host.CPU.Cores = 8
+	host.CPU.Utilization = nil
+	host.Load.NormalizedLoad1 = 0.5
+	samples := usageByPool(SampleUsage(host, []CapacityClaim{visible, pending}, DefaultPolicy(), now))
+	v := samples[poolOf(ResourceKindVRAM, gpu(0))]
+	if v.Measured == nil || *v.Measured != 12*gib || v.Used != 16*gib || v.Held != 10*gib {
+		t.Fatalf("want measured 12, accounted 16, reserved 10 GiB, got %+v", v)
+	}
+	if cpu := samples[kernel.CPU]; cpu.Measured != nil || cpu.Used != 4000 {
+		t.Fatalf("CPU proxy must only affect admission: %+v", cpu)
+	}
+}

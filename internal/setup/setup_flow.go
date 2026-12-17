@@ -62,7 +62,7 @@ func (f setupFlow) prepareProject() error {
 	}
 	f.progress.CompletePhase()
 	if f.opts.DryRun {
-		return nil
+		return f.provisionWaylandCompanion(resolvedSetup{})
 	}
 	f.progress.StartPhase(PhaseFilesystem)
 	if err := ensureProjectFilesystemWithRecovery(f.opts.Context, f.root, f.home); err != nil {
@@ -92,7 +92,7 @@ func (f setupFlow) resolveRequirements() (resolvedSetup, error) {
 		return resolvedSetup{}, err
 	}
 	f.progress.CompletePhase()
-	requirements = bootstrapAwareRequirements(requirements)
+	requirements = bootstrapAwareRequirements(requirements, f.opts.bootstrapTools())
 	if f.opts.BootstrapOnly {
 		requirements = bootstrapOnlyRequirements(requirements)
 	}
@@ -211,9 +211,11 @@ func shouldCreateSetupPrivilegeSession(sudoMode string, elevation hostreqkit.Ele
 func (f setupFlow) applyRequirements(resolved *resolvedSetup) (vrooliruntime.Report, bool, error) {
 	if !f.opts.DryRun {
 		f.progress.StartPhase(PhaseBootstrap)
-		f.progress.Operation("Checking bootstrap tools (git, go)")
-		_, _ = fmt.Fprintln(f.stdout, "[INFO]    Checking bootstrap tools (git, go)...")
-		if err := f.service.deps.ensureBootstrapTools(f.home, resolved.ensure); err != nil {
+		bootstrapTools := f.opts.bootstrapTools()
+		toolList := strings.Join(bootstrapTools, ", ")
+		f.progress.Operation("Checking bootstrap tools (" + toolList + ")")
+		_, _ = fmt.Fprintf(f.stdout, "[INFO]    Checking bootstrap tools (%s)...\n", toolList)
+		if err := f.service.deps.ensureBootstrapTools(f.home, resolved.ensure, bootstrapTools); err != nil {
 			return vrooliruntime.Report{}, false, err
 		}
 		if err := f.opts.Context.Err(); err != nil {

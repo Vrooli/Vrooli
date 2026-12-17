@@ -137,7 +137,7 @@ func TestCLIInstallAdmissionWaitsForOwnedProcessGroupBeforeRelease(t *testing.T)
 		var cmd *exec.Cmd
 		done <- withCLIInstallAdmission(ctx, "scenario-process-group", func(workCtx context.Context) error {
 			cmd = exec.CommandContext(workCtx, shellPath, "-c", "echo $$ > \"$1\"; sleep 30 & wait", "cli-build-fixture", marker)
-			return runOwnedCLICommand(workCtx, cmd)
+			return RunOwnedCLICommand(workCtx, cmd)
 		})
 	}()
 
@@ -195,7 +195,7 @@ func TestCLIInstallAdmissionStopsDescendantsAfterSuccessfulRootExit(t *testing.T
 
 	err = withCLIInstallAdmission(context.Background(), "scenario-root-exits-first", func(workCtx context.Context) error {
 		cmd := exec.CommandContext(workCtx, shellPath, "-c", "sleep 30 & echo $$ $! > \"$1\"; exit 0", "cli-build-fixture", marker)
-		return runOwnedCLICommand(workCtx, cmd)
+		return RunOwnedCLICommand(workCtx, cmd)
 	})
 	if err == nil || !strings.Contains(err.Error(), "descendants remained") {
 		t.Fatalf("successful root with a live descendant error = %v, want a failed install after stopping the group", err)

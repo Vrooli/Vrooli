@@ -425,6 +425,10 @@ func observeCUDAProcess(snapshot hostinventory.Snapshot, process HostProcess) (B
 	if processState != "ok" {
 		return "", AccessUnknown, fmt.Sprintf("%s process observation is unavailable; placement of pid %d is unknown", hostinventory.ToolNvidiaSMI, process.PID), nil
 	}
+	return classifyMissingCUDAProcess(snapshot, process)
+}
+
+func classifyMissingCUDAProcess(snapshot hostinventory.Snapshot, process HostProcess) (Backend, AccessState, string, error) {
 	if len(snapshot.GPUs) == 0 {
 		return BackendCPU, AccessUnknown, "the host reports no CUDA device", nil
 	}

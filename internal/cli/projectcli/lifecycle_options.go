@@ -34,6 +34,13 @@ func parseLifecycleOptions(command string, args []string, helpText string) (proj
 			return projectsetup.Options{}, fmt.Errorf("invalid value for --sudo-mode: %s", value)
 		}
 	}
+	if value := strings.TrimSpace(parsed.FlagValue("--profile")); value != "" {
+		profile, profileErr := projectsetup.ResolveProfile(value)
+		if profileErr != nil {
+			return projectsetup.Options{}, profileErr
+		}
+		opts.Profile = profile.Name
+	}
 	if value := strings.ToLower(strings.TrimSpace(parsed.FlagValue("--environment"))); value != "" {
 		switch value {
 		case "development", "production", "minimal":
@@ -112,6 +119,7 @@ func lifecycleOptionsSchema() commandtree.ArgSchema {
 			{Name: "--credential-passphrase-stdin", Description: "Read the credential-store passphrase from standard input; internal automation use"},
 			{Name: "--sudo-mode", ValueName: "mode", Description: "Sudo policy (ask|skip|error)"},
 			{Name: "--maintenance-window", Description: "Acknowledge graphical/remote-session interruption risk"},
+			{Name: "--profile", ValueName: "name", Description: "Canonical setup profile (development|production|minimal; aliases: presence, bridge-node, managed-connection)"},
 			{Name: "--environment", Aliases: []string{"--env"}, ValueName: "name", Description: "Environment profile (development|production|minimal)"},
 			{Name: "--resources", ValueName: "value", Description: "Resource selection (enabled|none|comma,list)"},
 			{Name: "--scenarios", ValueName: "value", Description: "Scenario selection (none|all|comma,list)"},
@@ -177,6 +185,7 @@ func SetupHelpText() string {
 		Notes: []string{
 			"Subcommands:",
 			"  vrooli setup status            Inspect host requirements without applying changes",
+			"  vrooli setup profiles          List canonical setup profiles (--json for machine output)",
 			"  vrooli setup explain <name>    Show full reasons / notes / declarer for one requirement",
 			"  vrooli setup broker            Install/upgrade only the broker and its saved policy",
 			"  vrooli setup scenario <name>   Apply only one scenario's declared host requirements",
@@ -196,6 +205,12 @@ func SetupHelpText() string {
 			"  --onboarding=auto|browser|cli|url|none selects the configuration handoff.",
 			"    `auto` opens a browser only when the invoking session can show one;",
 			"    otherwise it prints the URL and an exact resume command.",
+			"",
+			"Profiles:",
+			"  --profile development       full development posture (default bootstrap tools: git, go)",
+			"  --profile production        production posture",
+			"  --profile minimal           low-resource connected node: no resources/scenarios, no generated-package or scenario-CLI builds, no onboarding UI, no Go requirement",
+			"                              aliases: presence, bridge-node, managed-connection",
 			"",
 			"Pass --verbose (global) to switch the apply / status output to the legacy per-item block format.",
 		},

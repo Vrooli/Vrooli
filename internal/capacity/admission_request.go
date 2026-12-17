@@ -9,16 +9,25 @@ import (
 )
 
 func claimMatchesResourceRequest(claim CapacityClaim, req CapacityRequest) bool {
-	return claim.ResourceKind == req.ResourceKind &&
-		(req.ResourceKind != ResourceKindVRAM || sameGPU(claim.GPUIndex, req.GPUIndex)) &&
-		claim.PreferredBytes == req.PreferredBytes &&
-		claim.FloorBytes == req.FloorBytes &&
-		claim.Priority == req.Priority &&
-		claim.Protected == req.Protected &&
-		claim.YieldWhenIdle == req.YieldWhenIdle &&
-		claim.IdleUnloadTTL == req.IdleUnloadTTL &&
-		claim.IdleGrace == req.IdleGrace &&
+	return claimMatchesResourceTarget(claim, req) &&
+		claimMatchesResourceSizing(claim, req) &&
+		claimMatchesResourcePolicy(claim, req) &&
 		reflect.DeepEqual(claim.DegradeProfile, req.Profile)
+}
+
+func claimMatchesResourceTarget(claim CapacityClaim, req CapacityRequest) bool {
+	return claim.ResourceKind == req.ResourceKind &&
+		(req.ResourceKind != ResourceKindVRAM || sameGPU(claim.GPUIndex, req.GPUIndex))
+}
+
+func claimMatchesResourceSizing(claim CapacityClaim, req CapacityRequest) bool {
+	return claim.PreferredBytes == req.PreferredBytes && claim.FloorBytes == req.FloorBytes
+}
+
+func claimMatchesResourcePolicy(claim CapacityClaim, req CapacityRequest) bool {
+	return claim.Priority == req.Priority && claim.Protected == req.Protected &&
+		claim.YieldWhenIdle == req.YieldWhenIdle && claim.IdleUnloadTTL == req.IdleUnloadTTL &&
+		claim.IdleGrace == req.IdleGrace
 }
 
 // keepsHolding reports a claim that holds more than the sized preferred amount

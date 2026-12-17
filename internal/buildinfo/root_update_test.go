@@ -143,7 +143,7 @@ func TestRootRefusalWithoutAReasonIsDiagnosedLocally(t *testing.T) {
 		}
 	}
 	err = diagnoseRootRefusal(home, candidate, "/source", "", "")
-	for _, want := range []string{"candidate changes the persistent-state contract", "serving cccccccccccc, candidate dddddddddddd", "neither explains the difference", "Operator decision required", "make rebaseline", "make rebaseline-hub", "verified human", "/source", "Agents must not run the terminal confirmation"} {
+	for _, want := range []string{"candidate changes the persistent-state contract", "serving cccccccccccc, candidate dddddddddddd", "neither explains the difference", "Operator decision required", "make rebaseline", "/source", "Agents must not run the terminal confirmation"} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("state-contract refusal does not say %q: %v", want, err)
 		}
@@ -158,5 +158,50 @@ func TestRootRefusalWithoutAReasonIsDiagnosedLocally(t *testing.T) {
 	err = diagnoseRootRefusal(home, candidate, "/source", "", "\ncoordinator: deadline")
 	if err == nil || !strings.Contains(err.Error(), "outcome is unresolved") || strings.Contains(err.Error(), "refused") {
 		t.Fatalf("a receipt-less compatible request was reported as refused: %v", err)
+	}
+}
+
+func TestVerifiedRootUpdateBindsWatchdogReceiptToPreparedImage(t *testing.T) {
+	candidate := filepath.Join(t.TempDir(), "candidate")
+	if err := os.WriteFile(candidate, []byte("frozen root"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	digest, err := fileSHA256(candidate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := strings.Repeat("a", 32)
+	record := coreactivation.Record{ID: id, Phase: coreactivation.Verified, CandidateSHA: digest}
+	receipt := rootUpdateReceipt{ID: id, Phase: coreactivation.Verified}
+	for _, sha := range []string{"", digest} {
+		receipt.CandidateSHA = sha
+		got, err := verifiedRootUpdateResult(candidate, receipt, record, true)
+		if err != nil || got.ID != id || got.CandidateSHA != digest {
+			t.Fatalf("sha %q: %+v, %v", sha, got, err)
+		}
+	}
+	receipt.CandidateSHA = strings.Repeat("b", 64)
+	if _, err := verifiedRootUpdateResult(candidate, receipt, record, true); err == nil {
+		t.Fatal("accepted conflicting receipt")
+	}
+	receipt.CandidateSHA = ""
+	if _, err := verifiedRootUpdateResult(candidate, receipt, record, false); err == nil {
+		t.Fatal("accepted missing record")
+	}
+	other := record
+	other.ID = strings.Repeat("b", 32)
+	if _, err := verifiedRootUpdateResult(candidate, receipt, other, true); err == nil {
+		t.Fatal("accepted different operation")
+	}
+	other = record
+	other.Phase = coreactivation.FailedRestored
+	if _, err := verifiedRootUpdateResult(candidate, receipt, other, true); err == nil {
+		t.Fatal("accepted failed operation")
+	}
+	if err := os.WriteFile(candidate, []byte("replacement"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := verifiedRootUpdateResult(candidate, receipt, record, true); err == nil {
+		t.Fatal("accepted replacement")
 	}
 }

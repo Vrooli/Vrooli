@@ -17,6 +17,7 @@ import (
 	"github.com/vrooli/vrooli/internal/cli/commandtree"
 	configpkg "github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/recovery"
+	opencodeversion "github.com/vrooli/vrooli/packages/opencode-version"
 )
 
 const (
@@ -109,6 +110,7 @@ func (app *App) runAgentCommand(ctx *AppContext, args []string) error {
 	prompt := fs.String("prompt", "", "optional non-interactive prompt")
 	requireIdentity := fs.Bool("require-native-identity", false, "refuse protected startup without native identity; broker refusal is terminal")
 	timeout := fs.Duration("timeout", 0, "bound a waiting agent invocation; zero uses the caller's deadline")
+	stepLimit := fs.Int("step-limit", 0, "OpenCode per-launch agent step limit")
 	cwd := fs.String("cwd", "", "optional working directory")
 	var extra agentArgs
 	fs.Var(&extra, "arg", "additional argv token passed to the runner (repeatable)")
@@ -128,6 +130,9 @@ func (app *App) runAgentCommand(ctx *AppContext, args []string) error {
 	if *timeout < 0 {
 		return clipolicy.UsageErrorf("agent launch", "--timeout must be non-negative")
 	}
+	if *stepLimit < 0 || int64(*stepLimit) > 2147483647 || (*stepLimit > 0 && *runner != agentOpencode) {
+		return clipolicy.UsageErrorf("agent launch", "--step-limit requires OpenCode and a positive 32-bit integer")
+	}
 	launchCtx := ctx.OperationContext()
 	if *timeout > 0 {
 		var cancel context.CancelFunc
@@ -141,9 +146,19 @@ func (app *App) runAgentCommand(ctx *AppContext, args []string) error {
 	}
 	childArgs := agentInvocationArgs(binary, extra, *prompt)
 	launch, err := cliutil.LaunchCodingAgentResult(launchCtx, cliutil.AgentLaunchRequest{
-		Agent:                 *runner,
-		MCPServers:            append([]string(nil), mcpServers...),
-		MCPSelectionSet:       true,
+		Agent: *runner,
+		FinalizeLaunch: func(agent, path, dir string, args, env []string) ([]string, []string, error) {
+			args, env = opencodeversion.AdaptInteractive(agent, path, dir, args, env)
+			if *stepLimit == 0 {
+				return args, env, nil
+			}
+			return opencodeversion.ApplyStepLimit(path, dir, args, env, *stepLimit)
+		},
+		MCPServers: append([]string(nil), mcpServers...),
+		// Codex selection is owned by Agent Manager's run-scoped CODEX_HOME.
+		// A direct launch without --mcp keeps Codex's native configuration;
+		// an explicit selection remains fail-closed in the shared launcher.
+		MCPSelectionSet:       binary != agentCodex || len(mcpServers) > 0,
 		RequireNativeIdentity: *requireIdentity,
 		Args:                  childArgs,
 		WorkingDir:            strings.TrimSpace(*cwd),
@@ -316,7 +331,10 @@ func agentInvocationArgs(binary string, extra []string, prompt string) []string 
 	}
 	headless := recovery.CodingAgentArguments(binary, prompt)
 	if binary == agentOpencode || binary == agentCodex {
-		args = append(headless[:1:1], args...)
+		// Keep every runner-owned prefix token. OpenCode needs both
+		// --standalone and run; Codex's prefix is just exec.
+		prefix := headless[: len(headless)-1 : len(headless)-1]
+		args = append(prefix, args...)
 		return append(args, prompt)
 	}
 	return append(args, headless...)

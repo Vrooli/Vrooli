@@ -18,15 +18,7 @@ var RuntimeHomeSnapshotBase64 string
 // native artifact. It reads only the build's explicit source root, never an
 // ambient pinned runtime-home authority from the build process.
 func RuntimeHomeBuildFlag(root string) (string, error) {
-	c, err := repocontract.LoadDefault(root)
-	if err != nil {
-		return "", err
-	}
-	data, err := c.RuntimeHomeSnapshot()
-	if err != nil {
-		return "", err
-	}
-	return "-X github.com/vrooli/vrooli/internal/buildinfo.RuntimeHomeSnapshotBase64=" + base64.StdEncoding.EncodeToString(data), nil
+	return repocontract.RuntimeHomeBuildFlag(root)
 }
 
 func compiledRuntimeHomeSnapshot() ([]byte, error) {

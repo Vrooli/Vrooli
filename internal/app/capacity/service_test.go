@@ -776,3 +776,91 @@ func TestServiceClaimRecordsAHolderOnlyWhenAsked(t *testing.T) {
 		t.Fatalf("Claim() with an unreadable holder pid = %v, want a --holder-pid error", err)
 	}
 }
+
+func TestCheckJobFitRequiresEveryPoolAndNeverClaims(t *testing.T) {
+	ctx := context.Background()
+	snap := gpuSnapshot(16, 4)
+	snap.CPU.Cores = 8
+	snap.CPU.Utilization = &hostinventory.CPUUtilization{Busy: 0.25}
+	snap.Memory.TotalBytes = 32 << 30
+	snap.Memory.AvailableBytes = 16 << 30
+	svc := testService(t, snap, nil)
+	index := int32(0)
+	job := JobDemand{CPUMillis: 4000, MemoryMiB: 8192, GPUMemoryMiB: 12288, GPUIndex: &index}
+	check := func(want bool) JobFit {
+		t.Helper()
+		fit, err := svc.CheckJobFit(ctx, job)
+		if err != nil || fit.Fits != want || len(fit.Decisions) != 3 {
+			t.Fatalf("fit=%+v error=%v want %t", fit, err, want)
+		}
+		return fit
+	}
+	check(true)
+	job.GPUMemoryMiB++
+	if got := check(false); got.Decisions[2].Verdict.Refusal != "insufficient" {
+		t.Fatal(got)
+	}
+	index = 3
+	if got := check(false); got.Decisions[2].Verdict.Refusal != "unsensed" {
+		t.Fatal(got)
+	}
+	index = 0
+	job.GPUMemoryMiB = 4096
+	snap.GPUs[0].VRAMUsedStatus = "unsupported"
+	svc.Source = engine.StaticSource{Inventory: snap}
+	if got := check(false); got.Decisions[2].Verdict.Refusal != "unsensed" {
+		t.Fatal(got)
+	}
+	snap.GPUs[0].VRAMUsedStatus = "measured"
+	snap.CPU.Utilization = nil
+	svc.Source = engine.StaticSource{Inventory: snap}
+	if got := check(false); len(got.Decisions[0].Verdict.Warnings) == 0 {
+		t.Fatal(got)
+	}
+	job.GPUIndex = nil
+	if _, err := svc.CheckJobFit(ctx, job); err == nil {
+		t.Fatal("accepted unspecified GPU")
+	}
+	list, err := svc.List(ctx, ListRequest{AllHistory: true})
+	if err != nil || len(list.Claims) != 0 {
+		t.Fatalf("preview changed claims: %+v %v", list, err)
+	}
+}
+
+func TestJobFitLaterWindowDoesNotOverrideLiveDenial(t *testing.T) {
+	ctx := context.Background()
+	snap := gpuSnapshot(16, 4)
+	snap.CPU.Cores = 4
+	snap.CPU.Utilization = &hostinventory.CPUUtilization{Busy: 0.25}
+	snap.Memory.TotalBytes = 16 << 30
+	snap.Memory.AvailableBytes = 1 << 30
+	svc := testService(t, snap, nil)
+	store, err := svc.OpenStore(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	usage := store.(engine.UsageRepository)
+	for i := 1; i <= 3; i++ {
+		at := svc.Clock().Add(time.Duration(i-168) * time.Hour)
+		ram := int64(8 << 30)
+		if i == 1 {
+			ram++
+		}
+		if err := usage.RecordUsage(ctx, []engine.UsageSample{
+			{Pool: "cpu", At: at, Total: 4000, Used: 2000, Firm: 2000},
+			{Pool: "ram", At: at, Total: 16 << 30, Used: ram, Firm: ram},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store.Close()
+	job := JobDemand{CPUMillis: 2000, MemoryMiB: 8192, DurationMinutes: 120}
+	fit, err := svc.CheckJobFit(ctx, job)
+	if err != nil || fit.Fits || len(fit.Windows) != 23 || fit.Windows[0].Outlook != "tight" || fit.Windows[1].Outlook != "room" || fit.Windows[2].Outlook != "unknown" {
+		t.Fatalf("live and later answers: %+v %v", fit, err)
+	}
+	job.DurationMinutes = 1441
+	if _, err := svc.CheckJobFit(ctx, job); err == nil {
+		t.Fatal("accepted duration past horizon")
+	}
+}

@@ -45,7 +45,7 @@ func TestSetupDeclineAndCancellationNeverComplete(t *testing.T) {
 			svc.deps.resolveHostRequirements = func(string, string, hostreq.ResolveOptions) (hostreq.Resolution, error) {
 				return hostreq.Resolution{}, nil
 			}
-			svc.deps.ensureBootstrapTools = func(_ string, opts vrooliruntime.EnsureOptions) error {
+			svc.deps.ensureBootstrapTools = func(_ string, opts vrooliruntime.EnsureOptions, _ []string) error {
 				if opts.Context != ctx {
 					t.Fatal("bootstrap tools did not receive setup context")
 				}

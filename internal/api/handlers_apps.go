@@ -237,42 +237,63 @@ func (a *App) GetAppLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view, exists, err := a.Scenarios.Status(name)
-	if err != nil || !exists {
-		status := http.StatusInternalServerError
-		code := "scenario_logs_unavailable"
-		if !exists {
-			status = http.StatusNotFound
-			code = handlersAppsScenarioNotFound
-		}
-		a.logError("Scenario logs request failed", err, logx.AttrScenario, name, logx.AttrOperation, "scenario_logs")
-		respondError(w, newAPIError(status, code, fmt.Sprintf("failed to get logs for %s", name), err))
+	if respondAppLogStatusError(a, w, name, exists, err) {
 		return
 	}
 	paths, err := process.LifecycleLogPaths(a.Home, name)
-	if errors.Is(err, os.ErrNotExist) {
-		respondError(w, newAPIError(http.StatusNotFound, "scenario_logs_unavailable", "no lifecycle log is available", err))
-		return
-	}
-	if err != nil {
-		respondError(w, newAPIError(http.StatusInternalServerError, "scenario_logs_read_failed", "failed to select logs", err))
+	if respondAppLogPathError(w, err) {
 		return
 	}
 	output, err := a.readLogSnapshots(paths, lineCount)
-	if err != nil {
-		if errors.Is(err, errLogSnapshotTooLarge) {
-			respondError(w, newAPIError(http.StatusRequestEntityTooLarge, "log_snapshot_too_large", err.Error(), err))
-			return
-		}
-		if errors.Is(err, os.ErrNotExist) {
-			respondError(w, newAPIError(http.StatusNotFound, "scenario_logs_unavailable", "no lifecycle log is available", err))
-			return
-		}
-		a.logError("Scenario log file read failed", err, logx.AttrScenario, name)
-		respondError(w, newAPIError(http.StatusInternalServerError, "scenario_logs_read_failed", "failed to get logs", err))
+	if respondAppLogReadError(a, w, name, err) {
 		return
 	}
 	a.logInfo("Scenario logs request completed", logx.AttrScenario, name, "lines", lines)
 	respondSuccess(w, http.StatusOK, appLogsData{Logs: output, Scenario: view.Name})
+}
+
+func respondAppLogStatusError(a *App, w http.ResponseWriter, name string, exists bool, err error) bool {
+	if err == nil && exists {
+		return false
+	}
+	status := http.StatusInternalServerError
+	code := "scenario_logs_unavailable"
+	if !exists {
+		status = http.StatusNotFound
+		code = handlersAppsScenarioNotFound
+	}
+	a.logError("Scenario logs request failed", err, logx.AttrScenario, name, logx.AttrOperation, "scenario_logs")
+	respondError(w, newAPIError(status, code, fmt.Sprintf("failed to get logs for %s", name), err))
+	return true
+}
+
+func respondAppLogPathError(w http.ResponseWriter, err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		respondError(w, newAPIError(http.StatusNotFound, "scenario_logs_unavailable", "no lifecycle log is available", err))
+		return true
+	}
+	respondError(w, newAPIError(http.StatusInternalServerError, "scenario_logs_read_failed", "failed to select logs", err))
+	return true
+}
+
+func respondAppLogReadError(a *App, w http.ResponseWriter, name string, err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, errLogSnapshotTooLarge) {
+		respondError(w, newAPIError(http.StatusRequestEntityTooLarge, "log_snapshot_too_large", err.Error(), err))
+		return true
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		respondError(w, newAPIError(http.StatusNotFound, "scenario_logs_unavailable", "no lifecycle log is available", err))
+		return true
+	}
+	a.logError("Scenario log file read failed", err, logx.AttrScenario, name)
+	respondError(w, newAPIError(http.StatusInternalServerError, "scenario_logs_read_failed", "failed to get logs", err))
+	return true
 }
 
 func (a *App) GetRunningApps(w http.ResponseWriter, r *http.Request) {

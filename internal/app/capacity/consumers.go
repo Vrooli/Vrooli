@@ -24,19 +24,21 @@ const (
 // is measured over; Sort is one of the Consumers orderings (memory when
 // empty); Limit keeps the first that many units (all when zero).
 type ConsumersRequest struct {
-	Window time.Duration
-	Sort   string
-	Limit  int
+	Window          time.Duration
+	Sort            string
+	Limit           int
+	IncludeRankings bool
 }
 
 // ConsumersOutput is every unit of the host's process tree with what it uses
 // and what its claims reserve. Totals cover every unit, shown or not.
 type ConsumersOutput struct {
-	ObservedAt    string  `json:"observed_at"`
-	WindowSeconds float64 `json:"window_seconds"`
-	Sort          string  `json:"sort"`
-	Units         int     `json:"units"`
-	Claiming      int     `json:"claiming"`
+	Rankings      []ConsumerRanking `json:"rankings,omitempty"`
+	ObservedAt    string            `json:"observed_at"`
+	WindowSeconds float64           `json:"window_seconds"`
+	Sort          string            `json:"sort"`
+	Units         int               `json:"units"`
+	Claiming      int               `json:"claiming"`
 	// MostCPU and MostTasks name the leading unit on the two orderings a
 	// memory-sorted list hides: a runaway shows there first.
 	MostCPU     *engine.Consumer  `json:"most_cpu,omitempty"`
@@ -45,6 +47,11 @@ type ConsumersOutput struct {
 	TotalCPU    int64             `json:"total_cpu_millis"`
 	TotalTasks  int64             `json:"total_tasks"`
 	Consumers   []engine.Consumer `json:"consumers"`
+}
+
+type ConsumerRanking struct {
+	Sort      string            `json:"sort"`
+	Consumers []engine.Consumer `json:"consumers"`
 }
 
 func (s Service) scopes() engine.ScopeSource {
@@ -66,12 +73,15 @@ func (s Service) Consumers(ctx context.Context, req ConsumersRequest) (Consumers
 	if order == "" {
 		order = ConsumersByMemory
 	}
-	rank, known := map[string]func(engine.Consumer) int64{
+	ranks := map[string]func(engine.Consumer) int64{
 		ConsumersByMemory: func(c engine.Consumer) int64 { return c.MemoryBytes },
 		ConsumersByCPU:    func(c engine.Consumer) int64 { return c.CPUMillis },
 		ConsumersByTasks:  func(c engine.Consumer) int64 { return c.Tasks },
-	}[order]
-	if !known {
+	}
+	if req.IncludeRankings && req.Limit <= 0 {
+		return ConsumersOutput{}, fmt.Errorf("additional rankings require a positive limit")
+	}
+	if _, known := ranks[order]; !known {
 		return ConsumersOutput{}, fmt.Errorf("sort must be %s, %s or %s", ConsumersByMemory, ConsumersByCPU, ConsumersByTasks)
 	}
 	store, err := s.openStore(ctx)
@@ -100,10 +110,26 @@ func (s Service) Consumers(ctx context.Context, req ConsumersRequest) (Consumers
 	}
 	measured := time.Since(started)
 	consumers := engine.Consumers(before, after, measured, ledger, source.ScopeOf)
-	sort.SliceStable(consumers, func(i, j int) bool { return rank(consumers[i]) > rank(consumers[j]) })
+	ranked := func(rows []engine.Consumer, key string) []engine.Consumer {
+		rank := ranks[key]
+		sort.SliceStable(rows, func(i, j int) bool { return rank(rows[i]) > rank(rows[j]) })
+		if req.Limit > 0 && len(rows) > req.Limit {
+			return rows[:req.Limit]
+		}
+		return rows
+	}
 	out := ConsumersOutput{
 		ObservedAt: s.now().Format(time.RFC3339), WindowSeconds: measured.Seconds(), Sort: order, Units: len(consumers),
 	}
+	if req.IncludeRankings {
+		for _, key := range []string{ConsumersByMemory, ConsumersByCPU, ConsumersByTasks} {
+			if key != order {
+				rows := ranked(append([]engine.Consumer(nil), consumers...), key)
+				out.Rankings = append(out.Rankings, ConsumerRanking{Sort: key, Consumers: rows})
+			}
+		}
+	}
+	out.Consumers = ranked(consumers, order)
 	for i := range consumers {
 		consumer := consumers[i]
 		out.TotalMemory += max(consumer.MemoryBytes, 0)
@@ -119,9 +145,5 @@ func (s Service) Consumers(ctx context.Context, req ConsumersRequest) (Consumers
 			out.MostTasks = &consumers[i]
 		}
 	}
-	if req.Limit > 0 && len(consumers) > req.Limit {
-		consumers = consumers[:req.Limit]
-	}
-	out.Consumers = consumers
 	return out, nil
 }

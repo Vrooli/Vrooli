@@ -42,66 +42,58 @@ func discoverClaudeMCP(home, cwd string, catalog mcpcatalog.Catalog) harnessMCPD
 	byID := map[string]harnessMCPDiscoveryEntry{}
 	userPath := filepath.Join(home, ".claude.json")
 	userRoot, err := readMCPConfigObject(userPath, false)
-	if err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
-			report.Warnings = append(report.Warnings, "Claude Code user MCP config unavailable or invalid")
-		}
-	} else if servers, ok := userRoot["mcpServers"]; ok {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		report.Warnings = append(report.Warnings, "Claude Code user MCP config unavailable or invalid")
+	}
+	if servers, ok := userRoot["mcpServers"]; err == nil && ok {
 		// User scope is the lowest-precedence Claude Code config source.
 		addClaudeServers(byID, servers, catalog, nil)
 	}
 
 	projectPath := filepath.Join(cwd, ".mcp.json")
 	projectRoot, err := readMCPConfigObject(projectPath, false)
-	if err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
-			report.Warnings = append(report.Warnings, "Claude Code project MCP config unavailable or invalid")
-		}
-	} else if servers, ok := projectRoot["mcpServers"]; ok {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		report.Warnings = append(report.Warnings, "Claude Code project MCP config unavailable or invalid")
+	}
+	project := claudeProject(userRoot, cwd)
+	if servers, ok := projectRoot["mcpServers"]; err == nil && ok {
 		// Project-scope server approval/disable lists live in the user's
 		// project record. Unlisted servers remain unknown (often pending trust).
-		projects, _ := userRoot["projects"].(map[string]any)
-		project, _ := projects[cwd].(map[string]any)
-		disabled := stringSet(project["disabledMcpjsonServers"])
-		enabled := stringSet(project["enabledMcpjsonServers"])
-		addClaudeServers(byID, servers, catalog, func(id string) *bool {
-			if disabled[id] && enabled[id] {
-				return nil
-			}
-			if disabled[id] {
-				return boolPointer(false)
-			}
-			if enabled[id] {
-				return boolPointer(true)
-			}
-			return nil
-		})
+		addClaudeServers(byID, servers, catalog, claudeEnabledLookup(project, "disabledMcpjsonServers", "enabledMcpjsonServers"))
 	}
 
 	// Local scope is project-specific user state and has the highest precedence.
+	if servers, ok := project["mcpServers"]; ok {
+		addClaudeServers(byID, servers, catalog, claudeEnabledLookup(project, "disabledMcpServers", "enabledMcpServers"))
+	}
+	report.Entries = sortedClaudeEntries(byID)
+	return report
+}
+
+func claudeProject(userRoot map[string]any, cwd string) map[string]any {
 	projects, _ := userRoot["projects"].(map[string]any)
 	project, _ := projects[cwd].(map[string]any)
-	if servers, ok := project["mcpServers"]; ok {
-		disabled := stringSet(project["disabledMcpServers"])
-		enabled := stringSet(project["enabledMcpServers"])
-		addClaudeServers(byID, servers, catalog, func(id string) *bool {
-			if disabled[id] && enabled[id] {
-				return nil
-			}
-			if disabled[id] {
-				return boolPointer(false)
-			}
-			if enabled[id] {
-				return boolPointer(true)
-			}
+	return project
+}
+
+func claudeEnabledLookup(project map[string]any, disabledKey, enabledKey string) func(string) *bool {
+	disabled := stringSet(project[disabledKey])
+	enabled := stringSet(project[enabledKey])
+	return func(id string) *bool {
+		if disabled[id] == enabled[id] { // both selected or neither selected
 			return nil
-		})
+		}
+		return boolPointer(enabled[id])
 	}
+}
+
+func sortedClaudeEntries(byID map[string]harnessMCPDiscoveryEntry) []harnessMCPDiscoveryEntry {
+	entries := make([]harnessMCPDiscoveryEntry, 0, len(byID))
 	for _, entry := range byID {
-		report.Entries = append(report.Entries, entry)
+		entries = append(entries, entry)
 	}
-	slices.SortFunc(report.Entries, compareHarnessMCPEntries)
-	return report
+	slices.SortFunc(entries, compareHarnessMCPEntries)
+	return entries
 }
 
 // discoverOpenCodeMCP reads the documented JSON/JSONC config layers for the
@@ -109,90 +101,117 @@ func discoverClaudeMCP(home, cwd string, catalog mcpcatalog.Catalog) harnessMCPD
 // are intentionally not guessed or evaluated.
 func discoverOpenCodeMCP(home, xdgConfigHome, cwd string, catalog mcpcatalog.Catalog) harnessMCPDiscovery {
 	var report harnessMCPDiscovery
-	paths := []string{}
-	ambiguousPaths := map[string]bool{}
+	paths, ambiguousPaths := openCodeConfigPaths(home, xdgConfigHome, cwd)
+	byID, uncertain, warnings := readOpenCodeServers(paths, ambiguousPaths)
+	report.Warnings = append(report.Warnings, warnings...)
+	report.Entries = buildOpenCodeEntries(byID, uncertain, catalog)
+	slices.SortFunc(report.Entries, compareHarnessMCPEntries)
+	return report
+}
+
+func openCodeConfigPaths(home, xdgConfigHome, cwd string) ([]string, map[string]bool) {
 	if xdgConfigHome == "" {
 		xdgConfigHome = filepath.Join(home, ".config")
 	}
-	paths = appendOpenCodeConfigPair(paths, ambiguousPaths, filepath.Join(xdgConfigHome, "opencode"))
+	paths, ambiguous := []string{}, map[string]bool{}
+	paths = appendOpenCodeConfigPair(paths, ambiguous, filepath.Join(xdgConfigHome, "opencode"))
+	ancestors := directoryAncestors(cwd)
+	// OpenCode merges direct configs, then .opencode configs, farthest first.
+	for i := len(ancestors) - 1; i >= 0; i-- {
+		paths = appendOpenCodeConfigPair(paths, ambiguous, ancestors[i])
+	}
+	for i := len(ancestors) - 1; i >= 0; i-- {
+		paths = appendOpenCodeConfigPair(paths, ambiguous, filepath.Join(ancestors[i], ".opencode"))
+	}
+	if systemDir := openCodeSystemConfigDir(); systemDir != "" {
+		paths = appendOpenCodeConfigPair(paths, ambiguous, systemDir)
+	}
+	return paths, ambiguous
+}
+
+func directoryAncestors(dir string) []string {
 	var ancestors []string
-	for dir := cwd; ; dir = filepath.Dir(dir) {
+	for {
 		ancestors = append(ancestors, dir)
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			break
+			return ancestors
 		}
+		dir = parent
 	}
-	// OpenCode merges every direct config from farthest to nearest, then the
-	// .opencode configs in that same order.
-	for i := len(ancestors) - 1; i >= 0; i-- {
-		paths = appendOpenCodeConfigPair(paths, ambiguousPaths, ancestors[i])
-	}
-	for i := len(ancestors) - 1; i >= 0; i-- {
-		paths = appendOpenCodeConfigPair(paths, ambiguousPaths, filepath.Join(ancestors[i], ".opencode"))
-	}
-	if systemDir := openCodeSystemConfigDir(); systemDir != "" {
-		paths = appendOpenCodeConfigPair(paths, ambiguousPaths, systemDir)
-	}
+}
 
+func readOpenCodeServers(paths []string, ambiguous map[string]bool) (map[string]opencodeRawServer, bool, []string) {
 	byID := map[string]opencodeRawServer{}
-	configUncertain := false
+	uncertain := false
+	warnings := []string{}
 	for _, path := range paths {
 		root, err := readMCPConfigObject(path, true)
 		if err != nil {
 			if !errors.Is(err, os.ErrNotExist) {
-				report.Warnings = append(report.Warnings, "OpenCode MCP config unavailable or invalid")
-				configUncertain = true
+				warnings = append(warnings, "OpenCode MCP config unavailable or invalid")
+				uncertain = true
 			}
 			continue
 		}
-		mcp, ok := root["mcp"].(map[string]any)
-		if !ok {
-			continue
-		}
-		servers, ok := mcp["servers"].(map[string]any)
-		if !ok {
-			// V1 placed named server entries directly under mcp. The current
-			// documented V2 schema uses mcp.servers; don't infer old formats.
-			if len(mcp) > 0 {
-				report.Warnings = append(report.Warnings, "OpenCode MCP config uses an unsupported legacy shape")
-				configUncertain = true
+		servers, recognized := openCodeServers(root)
+		if !recognized {
+			if mcp, ok := root["mcp"].(map[string]any); ok && len(mcp) > 0 {
+				warnings = append(warnings, "OpenCode MCP config uses an unsupported legacy shape")
+				uncertain = true
 			}
 			continue
 		}
 		for id, value := range servers {
 			server, ok := value.(map[string]any)
 			if !ok {
-				byID[id] = opencodeRawServer{raw: map[string]any{}, unknown: ambiguousPaths[path]}
-				continue
+				server = map[string]any{}
 			}
-			byID[id] = opencodeRawServer{raw: server, unknown: ambiguousPaths[path]}
+			byID[id] = opencodeRawServer{raw: server, unknown: ambiguous[path]}
 		}
 	}
+	return byID, uncertain, warnings
+}
 
+func openCodeServers(root map[string]any) (map[string]any, bool) {
+	mcp, ok := root["mcp"].(map[string]any)
+	if !ok {
+		return nil, false
+	}
+	servers, ok := mcp["servers"].(map[string]any)
+	return servers, ok
+}
+
+func buildOpenCodeEntries(byID map[string]opencodeRawServer, uncertain bool, catalog mcpcatalog.Catalog) []harnessMCPDiscoveryEntry {
+	entries := make([]harnessMCPDiscoveryEntry, 0, len(byID))
 	for id, raw := range byID {
 		entry := harnessMCPDiscoveryEntry{Harness: "opencode", ID: id}
-		if !configUncertain {
-			if disabled, ok := raw.raw["disabled"].(bool); ok {
-				entry.Enabled = boolPointer(!disabled)
-			} else if _, exists := raw.raw["disabled"]; !exists && len(raw.raw) > 0 {
-				entry.Enabled = boolPointer(true) // OpenCode documents false as the default for disabled.
-			}
+		if !uncertain {
+			entry.Enabled = openCodeEnabled(raw.raw)
 		}
 		server, managed := catalog.Lookup(id)
 		entry.CatalogMatch = boolPointer(managed)
 		if managed {
 			entry.CatalogEligible = boolPointer(server.Enabled)
-			if !configUncertain {
-				if drift, known := compareOpenCodeServer(raw.raw, server); known && !raw.unknown {
+			if !uncertain && !raw.unknown {
+				if drift, known := compareOpenCodeServer(raw.raw, server); known {
 					entry.Drift = boolPointer(drift)
 				}
 			}
 		}
-		report.Entries = append(report.Entries, entry)
+		entries = append(entries, entry)
 	}
-	slices.SortFunc(report.Entries, compareHarnessMCPEntries)
-	return report
+	return entries
+}
+
+func openCodeEnabled(fields map[string]any) *bool {
+	if disabled, ok := fields["disabled"].(bool); ok {
+		return boolPointer(!disabled)
+	}
+	if _, exists := fields["disabled"]; !exists && len(fields) > 0 {
+		return boolPointer(true)
+	}
+	return nil
 }
 
 type opencodeRawServer struct {
@@ -239,74 +258,103 @@ func addClaudeServers(dst map[string]harnessMCPDiscoveryEntry, value any, catalo
 }
 
 func compareClaudeServer(fields map[string]any, server mcpcatalog.Server) (bool, bool) {
-	for key := range fields {
-		switch key {
-		case "type", "command", "args", "env", "url", "headers":
-		default:
-			return false, false
-		}
-	}
-	if configuredType, exists := fields["type"]; exists {
-		if _, ok := configuredType.(string); !ok {
-			return false, false
-		}
+	if !onlyKnownFields(fields, "type", "command", "args", "env", "url", "headers") || !optionalStringField(fields, "type") {
+		return false, false
 	}
 	if server.Transport == "stdio" {
-		typ, _ := fields["type"].(string)
-		if typ != "" && typ != "stdio" {
-			return true, true
-		}
-		command, commandOK := fields["command"].(string)
-		args, argsOK := stringSlice(fields["args"])
-		env, envOK := stringMap(fields["env"])
-		if !commandOK || !argsOK || !envOK {
-			return false, false
-		}
-		return command != server.Command || !slices.Equal(args, server.Args) || !equalStringMaps(env, server.Env), true
+		return compareClaudeStdio(fields, server)
 	}
 	if server.Transport == "http" {
-		typ, _ := fields["type"].(string)
-		url, urlOK := fields["url"].(string)
-		headers, headersOK := stringMap(fields["headers"])
-		if (typ != "http" && typ != "streamable-http" && typ != "") || !urlOK || !headersOK {
-			return false, false
-		}
-		return url != server.URL || !equalStringMaps(headers, server.Headers), true
+		return compareClaudeHTTP(fields, server)
 	}
 	return false, false
 }
 
-func compareOpenCodeServer(fields map[string]any, server mcpcatalog.Server) (bool, bool) {
-	for key := range fields {
-		switch key {
-		case "type", "command", "environment", "url", "headers", "disabled":
-		default:
-			return false, false
-		}
+func compareClaudeStdio(fields map[string]any, server mcpcatalog.Server) (bool, bool) {
+	typ, _ := fields["type"].(string)
+	if typ != "" && typ != "stdio" {
+		return true, true
 	}
-	if disabled, exists := fields["disabled"]; exists {
-		if _, ok := disabled.(bool); !ok {
-			return false, false
-		}
+	command, commandOK := fields["command"].(string)
+	args, argsOK := stringSlice(fields["args"])
+	env, envOK := stringMap(fields["env"])
+	if !commandOK || !argsOK || !envOK {
+		return false, false
+	}
+	return command != server.Command || !slices.Equal(args, server.Args) || !equalStringMaps(env, server.Env), true
+}
+
+func compareClaudeHTTP(fields map[string]any, server mcpcatalog.Server) (bool, bool) {
+	typ, _ := fields["type"].(string)
+	url, urlOK := fields["url"].(string)
+	headers, headersOK := stringMap(fields["headers"])
+	if (typ != "http" && typ != "streamable-http" && typ != "") || !urlOK || !headersOK {
+		return false, false
+	}
+	return url != server.URL || !equalStringMaps(headers, server.Headers), true
+}
+
+func compareOpenCodeServer(fields map[string]any, server mcpcatalog.Server) (bool, bool) {
+	if !onlyKnownFields(fields, "type", "command", "environment", "url", "headers", "disabled") || !optionalBoolField(fields, "disabled") {
+		return false, false
 	}
 	typ, _ := fields["type"].(string)
 	if server.Transport == "stdio" {
-		command, ok := stringSlice(fields["command"])
-		env, envOK := stringMap(fields["environment"])
-		if typ != "local" || !ok || !envOK || len(command) == 0 {
-			return false, false
-		}
-		return command[0] != server.Command || !slices.Equal(command[1:], server.Args) || !equalStringMaps(env, server.Env), true
+		return compareOpenCodeStdio(fields, typ, server)
 	}
 	if server.Transport == "http" {
-		url, ok := fields["url"].(string)
-		headers, headersOK := stringMap(fields["headers"])
-		if typ != "remote" || !ok || !headersOK {
-			return false, false
-		}
-		return url != server.URL || !equalStringMaps(headers, server.Headers), true
+		return compareOpenCodeHTTP(fields, typ, server)
 	}
 	return false, false
+}
+
+func compareOpenCodeStdio(fields map[string]any, typ string, server mcpcatalog.Server) (bool, bool) {
+	command, ok := stringSlice(fields["command"])
+	env, envOK := stringMap(fields["environment"])
+	if typ != "local" || !ok || !envOK || len(command) == 0 {
+		return false, false
+	}
+	return command[0] != server.Command || !slices.Equal(command[1:], server.Args) || !equalStringMaps(env, server.Env), true
+}
+
+func compareOpenCodeHTTP(fields map[string]any, typ string, server mcpcatalog.Server) (bool, bool) {
+	url, ok := fields["url"].(string)
+	headers, headersOK := stringMap(fields["headers"])
+	if typ != "remote" || !ok || !headersOK {
+		return false, false
+	}
+	return url != server.URL || !equalStringMaps(headers, server.Headers), true
+}
+
+func onlyKnownFields(fields map[string]any, allowed ...string) bool {
+	known := make(map[string]struct{}, len(allowed))
+	for _, key := range allowed {
+		known[key] = struct{}{}
+	}
+	for key := range fields {
+		if _, ok := known[key]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func optionalStringField(fields map[string]any, key string) bool {
+	value, exists := fields[key]
+	if !exists {
+		return true
+	}
+	_, ok := value.(string)
+	return ok
+}
+
+func optionalBoolField(fields map[string]any, key string) bool {
+	value, exists := fields[key]
+	if !exists {
+		return true
+	}
+	_, ok := value.(bool)
+	return ok
 }
 
 func readMCPConfigObject(path string, jsonc bool) (map[string]any, error) {
@@ -347,102 +395,104 @@ func readMCPConfigObject(path string, jsonc bool) (map[string]any, error) {
 func normalizeJSONC(input []byte) ([]byte, error) {
 	var out bytes.Buffer
 	out.Grow(len(input))
-	inString, escaped := false, false
-	for i := 0; i < len(input); i++ {
-		c := input[i]
-		if inString {
-			out.WriteByte(c)
-			if escaped {
-				escaped = false
-			} else if c == '\\' {
-				escaped = true
-			} else if c == '"' {
-				inString = false
-			}
-			continue
+	state := jsoncScanState{}
+	for index := 0; index < len(input); index++ {
+		c := input[index]
+		next, err := scanJSONCByte(input, index, c, &state, &out)
+		if err != nil {
+			return nil, err
 		}
-		if c == '"' {
-			inString = true
-			out.WriteByte(c)
-			continue
-		}
-		if c == '/' && i+1 < len(input) {
-			switch input[i+1] {
-			case '/':
-				i += 2
-				for i < len(input) && input[i] != '\n' && input[i] != '\r' {
-					i++
-				}
-				i--
-				continue
-			case '*':
-				i += 2
-				closed := false
-				for i+1 < len(input) {
-					if input[i] == '*' && input[i+1] == '/' {
-						i++
-						closed = true
-						break
-					}
-					i++
-				}
-				if !closed {
-					return nil, errors.New("unterminated JSONC comment")
-				}
-				continue
-			}
-		}
-		if c == ',' {
-			j := i + 1
-			for j < len(input) && (input[j] == ' ' || input[j] == '\n' || input[j] == '\r' || input[j] == '\t') {
-				j++
-			}
-			if j < len(input) && (input[j] == '}' || input[j] == ']') {
-				continue
-			}
-		}
-		out.WriteByte(c)
+		index = next
 	}
-	if inString {
+	if state.inString {
 		return nil, errors.New("unterminated JSONC string")
 	}
-	return removeJSONCTrailingCommas(out.Bytes()), nil
+	return out.Bytes(), nil
 }
 
-func removeJSONCTrailingCommas(input []byte) []byte {
-	var out bytes.Buffer
-	out.Grow(len(input))
-	inString, escaped := false, false
-	for i := 0; i < len(input); i++ {
-		c := input[i]
-		if inString {
-			out.WriteByte(c)
-			if escaped {
-				escaped = false
-			} else if c == '\\' {
-				escaped = true
-			} else if c == '"' {
-				inString = false
+func scanJSONCByte(input []byte, index int, c byte, state *jsoncScanState, out *bytes.Buffer) (int, error) {
+	if state.inString {
+		out.WriteByte(c)
+		state.consumeStringByte(c)
+		return index, nil
+	}
+	if c == '"' {
+		state.inString = true
+		out.WriteByte(c)
+		return index, nil
+	}
+	if c == '/' && index+1 < len(input) {
+		next, consumed, err := consumeJSONCComment(input, index+1)
+		if err != nil {
+			return index, err
+		}
+		if consumed {
+			return next, nil
+		}
+	}
+	if c == ',' && isJSONCTrailingComma(input, index) {
+		return index, nil
+	}
+	out.WriteByte(c)
+	return index, nil
+}
+
+type jsoncScanState struct {
+	inString bool
+	escaped  bool
+}
+
+func (state *jsoncScanState) consumeStringByte(c byte) {
+	if state.escaped {
+		state.escaped = false
+	} else if c == '\\' {
+		state.escaped = true
+	} else if c == '"' {
+		state.inString = false
+	}
+}
+
+func consumeJSONCComment(input []byte, markerIndex int) (int, bool, error) {
+	switch input[markerIndex] {
+	case '/':
+		index := markerIndex + 1
+		for index < len(input) && input[index] != '\n' && input[index] != '\r' {
+			index++
+		}
+		return index - 1, true, nil
+	case '*':
+		for index := markerIndex + 1; index+1 < len(input); index++ {
+			if input[index] == '*' && input[index+1] == '/' {
+				return index + 1, true, nil
 			}
+		}
+		return 0, false, errors.New("unterminated JSONC comment")
+	default:
+		return 0, false, nil
+	}
+}
+
+func isJSONCTrailingComma(input []byte, commaIndex int) bool {
+	index := commaIndex + 1
+	for index < len(input) {
+		if isJSONCWhitespace(input[index]) {
+			index++
 			continue
 		}
-		if c == '"' {
-			inString = true
-			out.WriteByte(c)
-			continue
-		}
-		if c == ',' {
-			j := i + 1
-			for j < len(input) && (input[j] == ' ' || input[j] == '\n' || input[j] == '\r' || input[j] == '\t') {
-				j++
-			}
-			if j < len(input) && (input[j] == '}' || input[j] == ']') {
+		if input[index] == '/' && index+1 < len(input) {
+			next, consumed, err := consumeJSONCComment(input, index+1)
+			if err == nil && consumed {
+				index = next + 1
 				continue
 			}
 		}
-		out.WriteByte(c)
+		break
 	}
-	return out.Bytes()
+	return index < len(input) && (input[index] == '}' || input[index] == ']')
+}
+
+func isJSONCWhitespace(c byte) bool {
+	return c == ' ' || c == '\n' || c == '\r' || c == '\t'
 }
 
 func stringSet(value any) map[string]bool {

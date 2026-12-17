@@ -222,7 +222,10 @@ func writeDisabledResourceCLIManifest(t *testing.T, root, name string) {
 
 func (s *stubInstaller) Install(_ context.Context, item InstallableCLI, installDir string) error {
 	s.calls = append(s.calls, installCall{item: item, installDir: installDir})
-	return nil
+	if err := os.MkdirAll(installDir, 0755); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(installDir, item.installedFilename()), validNativeExecutableHeader(), 0755)
 }
 
 func TestDiscoverScenarioCLIs(t *testing.T) {
@@ -443,7 +446,7 @@ func TestInspectScenarioCLIInstallLocationReportsPathMismatch(t *testing.T) {
 	testscenario.WriteScenarioCLIGoMod(t, fixture.Root, "alpha", "alpha/cli")
 
 	manager := mustManager(t, fixture.Root, fixture.Home)
-	canonical := filepath.Join(fixture.Home, ".vrooli", "bin", "alpha")
+	canonical := filepath.Join(fixture.Home, ".vrooli", "bin", cliutil.InstalledExecutableName("alpha"))
 	if err := os.MkdirAll(filepath.Dir(canonical), 0o755); err != nil {
 		t.Fatalf("mkdir install dir: %v", err)
 	}
@@ -501,7 +504,7 @@ func TestEnsureResourceCLISkipsWhenInstalled(t *testing.T) {
 	manager := mustManager(t, fixture.Root, fixture.Home)
 	manager.Installer = installer
 
-	binaryPath := filepath.Join(fixture.Home, ".vrooli", "bin", "resource-postgres")
+	binaryPath := filepath.Join(fixture.Home, ".vrooli", "bin", cliutil.InstalledExecutableName("resource-postgres"))
 	if err := os.MkdirAll(filepath.Dir(binaryPath), 0o755); err != nil {
 		t.Fatalf("mkdir install dir: %v", err)
 	}
@@ -565,7 +568,7 @@ func TestEnsureResourceCLIUsesFreshnessManifestAndDetectsChangedInput(t *testing
 	manager := mustManager(t, fixture.Root, fixture.Home)
 	manager.Installer = installer
 
-	binaryPath := filepath.Join(fixture.Home, ".vrooli", "bin", "resource-postgres")
+	binaryPath := filepath.Join(fixture.Home, ".vrooli", "bin", cliutil.InstalledExecutableName("resource-postgres"))
 	if err := os.MkdirAll(filepath.Dir(binaryPath), 0o755); err != nil {
 		t.Fatalf("mkdir install dir: %v", err)
 	}
@@ -618,7 +621,7 @@ func TestEnsureResourceCLIReinstallsCorruptCurrentBinary(t *testing.T) {
 	manager := mustManager(t, fixture.Root, fixture.Home)
 	manager.Installer = installer
 
-	binaryPath := filepath.Join(fixture.Home, ".vrooli", "bin", "resource-postgres")
+	binaryPath := filepath.Join(fixture.Home, ".vrooli", "bin", cliutil.InstalledExecutableName("resource-postgres"))
 	if err := os.MkdirAll(filepath.Dir(binaryPath), 0o755); err != nil {
 		t.Fatalf("mkdir install dir: %v", err)
 	}
@@ -655,7 +658,7 @@ func TestEnsureResourceCLIInstallsWhenMetadataMissing(t *testing.T) {
 	manager := mustManager(t, fixture.Root, fixture.Home)
 	manager.Installer = installer
 
-	binaryPath := filepath.Join(fixture.Home, ".vrooli", "bin", "resource-postgres")
+	binaryPath := filepath.Join(fixture.Home, ".vrooli", "bin", cliutil.InstalledExecutableName("resource-postgres"))
 	if err := os.MkdirAll(filepath.Dir(binaryPath), 0o755); err != nil {
 		t.Fatalf("mkdir install dir: %v", err)
 	}
@@ -681,7 +684,7 @@ func TestEnsureResourceCLIReinstallsWhenFingerprintStale(t *testing.T) {
 	manager := mustManager(t, fixture.Root, fixture.Home)
 	manager.Installer = installer
 
-	binaryPath := filepath.Join(fixture.Home, ".vrooli", "bin", "resource-postgres")
+	binaryPath := filepath.Join(fixture.Home, ".vrooli", "bin", cliutil.InstalledExecutableName("resource-postgres"))
 	if err := os.MkdirAll(filepath.Dir(binaryPath), 0o755); err != nil {
 		t.Fatalf("mkdir install dir: %v", err)
 	}
@@ -1100,7 +1103,7 @@ func TestRecordInstalledCLIClaimsOwnership(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := manager.recordInstalledCLI(item); err != nil {
+	if err := manager.recordInstalledCLI(t.Context(), item); err != nil {
 		t.Fatalf("recordInstalledCLI: %v", err)
 	}
 	manager.noteOwnership(item, binary, true)

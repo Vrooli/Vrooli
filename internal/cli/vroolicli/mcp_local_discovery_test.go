@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -131,16 +132,43 @@ func TestDiscoverClaudeMCPReportsOnlyIDsAndUnknownActiveState(t *testing.T) {
 }
 
 func TestNormalizeJSONCDoesNotStripCommentMarkersInsideStrings(t *testing.T) {
-	input := []byte(`{"url":"https://example.invalid/a//b", "text":"comma,}", /* trailing comment */}`)
-	got, err := normalizeJSONC(input)
-	if err != nil {
-		t.Fatal(err)
+	tests := []struct {
+		name  string
+		input string
+		want  map[string]any
+	}{
+		{
+			name:  "comment markers and commas in strings",
+			input: `{"url":"https://example.invalid/a//b", "text":"comma,}"}`,
+			want:  map[string]any{"url": "https://example.invalid/a//b", "text": "comma,}"},
+		},
+		{
+			name:  "comments and trailing commas",
+			input: "{\"items\":[1, /* block */ 2, // line\n],}",
+			want:  map[string]any{"items": []any{float64(1), float64(2)}},
+		},
 	}
-	var decoded map[string]string
-	if err := json.Unmarshal(got, &decoded); err != nil {
-		t.Fatalf("normalized JSONC %q did not parse: %v", got, err)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := normalizeJSONC([]byte(test.input))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var decoded map[string]any
+			if err := json.Unmarshal(got, &decoded); err != nil {
+				t.Fatalf("normalized JSONC %q did not parse: %v", got, err)
+			}
+			if !reflect.DeepEqual(decoded, test.want) {
+				t.Fatalf("decoded = %#v, want %#v", decoded, test.want)
+			}
+		})
 	}
-	if decoded["url"] != "https://example.invalid/a//b" || decoded["text"] != "comma,}" {
-		t.Fatalf("decoded = %#v", decoded)
+}
+
+func TestNormalizeJSONCRejectsUnterminatedStringAndComment(t *testing.T) {
+	for _, input := range []string{`{"key":"value}`, `{"key": 1 /* comment`} {
+		if _, err := normalizeJSONC([]byte(input)); err == nil {
+			t.Errorf("normalizeJSONC(%q) succeeded, want error", input)
+		}
 	}
 }

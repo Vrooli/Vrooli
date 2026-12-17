@@ -83,7 +83,7 @@ func TestUsageProjectsTheRecord(t *testing.T) {
 	}
 	// Now: 6 GiB shows on the device and the 2 GiB claim was never attributed,
 	// so admission counts 8 occupied and 8 free, with 2 held.
-	if pool.Now == nil || pool.Now.Used != gib(8) || pool.Now.Free != gib(8) || pool.Now.Held != gib(2) {
+	if pool.Now == nil || pool.Now.Measured == nil || *pool.Now.Measured != gib(6) || pool.Now.Used != gib(8) || pool.Now.Free != gib(8) || pool.Now.Held != gib(2) {
 		t.Fatalf("present reading = %+v, want 8 occupied, 8 free, 2 held", pool.Now)
 	}
 
@@ -121,5 +121,32 @@ func TestUsageAdmissionsGroupAnswersByOwnerFamily(t *testing.T) {
 	}
 	if only := admissionUsage([]engine.AdmissionCount{{Pool: ram, Owner: "a", Count: 1}, {Pool: gpu, Owner: "b", Count: 1}}, "vram"); len(only) != 1 || only[0].Owner != "b" {
 		t.Errorf("pool filter = %+v, want only the vram row", only)
+	}
+}
+
+func TestRecentUsageKeepsElapsedHoursAndCapacityAcrossFallBack(t *testing.T) {
+	now := time.Date(2026, 11, 1, 6, 45, 0, 0, time.UTC)
+	var rows []engine.UsageHour
+	for _, offset := range []int{-24, -23, -1, 0} {
+		rows = append(rows, engine.UsageHour{Pool: "ram", Hour: now.Truncate(time.Hour).Add(time.Duration(offset) * time.Hour), Samples: 3, Total: int64(32 + offset), UsedMean: 4, UsedPeak: 7})
+	}
+	pool := poolUsage(rows, "", now)[0]
+	h := pool.RecentHours
+	if len(h) != 3 || pool.Hours != 4 || h[1].Hour != "2026-11-01T05:00:00Z" || h[2].Hour != "2026-11-01T06:00:00Z" || h[1].Total != 31 || h[2].Total != 32 {
+		t.Fatalf("hours: %+v", h)
+	}
+}
+
+func TestUsageNormalizesEachRecordedHour(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Hour)
+	const gib = 1 << 30
+	hours := []engine.UsageHour{
+		{Pool: "ram", Hour: now.Add(-2 * time.Hour), Samples: 4, Total: 8 * gib, UsedPeak: 7 * gib, UsedMean: 6 * gib},
+		{Pool: "ram", Hour: now.Add(-time.Hour), Samples: 1},
+		{Pool: "ram", Hour: now, Samples: 1, Total: 16 * gib, UsedPeak: 8 * gib, UsedMean: 4 * gib},
+	}
+	got := poolUsage(hours, "", now)[0]
+	if got.PeakUsedPct != 87 || got.MeanUsedPct != 50 {
+		t.Fatalf("peak %d%%, mean %d%%, want 87%% and 50%% across hours with known capacity", got.PeakUsedPct, got.MeanUsedPct)
 	}
 }

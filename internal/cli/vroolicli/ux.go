@@ -59,6 +59,10 @@ func (app *App) runUXCheck(ctx *AppContext, args []string) error {
 		_, err := fmt.Fprintln(commandStdout(ctx), topcli.UXCheckHelpText())
 		return err
 	}
+	if args[0] == "regions" && (len(args) == 1 || isUXHelp(args[1])) {
+		_, err := fmt.Fprint(commandStdout(ctx), topcli.UXRegionsHelp)
+		return err
+	}
 	routes := topcli.UXCheckRoutes()
 	for _, route := range routes {
 		if args[0] == route.Verb {
@@ -78,6 +82,15 @@ func (app *App) runUXOwner(ctx *AppContext, route topcli.UXOwnerRoute, args []st
 		return rootcli.ExitCodeError{Code: 127, Message: fmt.Sprintf("UX %s requires %s: %v", route.Verb, route.Command, err)}
 	}
 	owner := route.Owner
+	if route.Command == "node" {
+		// Resolve the script against the repository, preserving the caller's
+		// working directory for both the source and preview paths.
+		root, err := app.uxRoot(ctx)
+		if err != nil {
+			return err
+		}
+		owner = []string{filepath.Join(root, filepath.FromSlash(owner[0]))}
+	}
 	if route.Verb == "corrections" && len(args) > 0 {
 		switch args[0] {
 		case "list", "read", "ack":
@@ -92,14 +105,17 @@ func (app *App) runUXOwner(ctx *AppContext, route topcli.UXOwnerRoute, args []st
 	return app.runUXSubprocess(ctx, executable, ownerArgs, "")
 }
 
+func (app *App) uxRoot(ctx *AppContext) (string, error) {
+	if root := strings.TrimSpace(ctx.Root); root != "" {
+		return root, nil
+	}
+	return app.resolveRoot()
+}
+
 func (app *App) runUXEvidence(ctx *AppContext, operation string, args []string) error {
-	root := strings.TrimSpace(ctx.Root)
-	if root == "" {
-		resolved, err := app.resolveRoot()
-		if err != nil {
-			return fmt.Errorf("resolve Vrooli root for UX evidence: %w", err)
-		}
-		root = resolved
+	root, err := app.uxRoot(ctx)
+	if err != nil {
+		return fmt.Errorf("resolve Vrooli root for UX evidence: %w", err)
 	}
 	owner := filepath.Join(root, filepath.FromSlash(uxReportOwner))
 	info, err := os.Stat(owner)

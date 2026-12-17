@@ -19,14 +19,15 @@ import (
 	"github.com/vrooli/cli-core/mcpcatalog"
 	"github.com/vrooli/vrooli/internal/cli/clipolicy"
 	"github.com/vrooli/vrooli/internal/cli/commandtree"
+	"github.com/vrooli/vrooli/internal/cliout"
 )
 
 const mcpInventorySchemaVersion = 2
+const maxMCPDefinitionBytes = 1 << 20
 
 func (app *App) runMCPCommand(ctx *AppContext, args []string) error {
-	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
-		_, err := fmt.Fprintln(ctx.Stdout, "MCP management\n\nUsage:\n  vrooli [--json] mcp inventory [--check-updates]\n  vrooli [--json] mcp status [--check-updates]  (alias)\n  vrooli [--json] mcp update-check [id]\n  vrooli [--json] mcp probe <id>\n  vrooli [--json] mcp show <id>\n  vrooli mcp enable <id>\n  vrooli mcp disable <id>\n  vrooli mcp add --file <server.json>\n  vrooli mcp remove <id>\n\nThe same commands are available below `vrooli resource mcp`. Enable/disable controls eligibility for explicit Vrooli per-run selection; it does not rewrite native client configuration. Inventory calls local config readers only. --check-updates reads package metadata, never provider data. `probe` explicitly starts a stdio server or contacts a configured Streamable HTTP endpoint for initialize/discovery and tools/list only; it never calls an MCP tool or signs in. Starting a stdio server may execute configured code or download its package. HTTP redirects are refused to protect configured credentials. Removing a custom entry does not rewrite native client configuration; built-in entries can be disabled but not removed. The catalog is stored in the user config directory.")
-		return err
+	if isMCPHelp(args) {
+		return printMCPHelp(ctx.Stdout)
 	}
 	path, err := mcpcatalog.DefaultConfigPath()
 	if err != nil {
@@ -36,158 +37,222 @@ func (app *App) runMCPCommand(ctx *AppContext, args []string) error {
 	if err != nil {
 		return err
 	}
-	switch args[0] {
-	case "status", "list", "inventory":
-		checkUpdates := len(args) == 2 && args[1] == "--check-updates"
-		if len(args) > 1 && !checkUpdates {
-			return clipolicy.UsageErrorf("mcp status", "usage: vrooli mcp status [--check-updates]")
-		}
-		updates := map[string]mcpcatalog.UpdateResult{}
-		if checkUpdates {
-			updates, err = checkAndRecordMCPUpdates(ctx.OperationContext(), path, catalog.Servers)
-			if err != nil {
-				return err
-			}
-		} else {
-			updates = loadMCPUpdateStatuses(path, catalog, time.Now().UTC())
-		}
-		probes := mcpProbeStatuses(path, catalog, time.Now().UTC())
-		native, discoveryErr := codexMCPInventory(ctx.OperationContext(), catalog)
-		var attention []string
-		if discoveryErr != nil {
-			attention = append(attention, discoveryErr.Error())
-		}
-		for _, discover := range []func(context.Context, mcpcatalog.Catalog) ([]nativeMCPEntry, error){grokMCPInventory, antigravityMCPInventory} {
-			entries, discoveryErr := discover(ctx.OperationContext(), catalog)
-			if discoveryErr != nil {
-				attention = append(attention, discoveryErr.Error())
-				continue
-			}
-			native = append(native, entries...)
-		}
-		home, homeErr := os.UserHomeDir()
-		cwd, cwdErr := os.Getwd()
-		if homeErr != nil || cwdErr != nil {
-			attention = append(attention, "Claude Code and OpenCode inventory unavailable: home or working directory could not be resolved")
-		} else {
-			for _, report := range []harnessMCPDiscovery{
-				discoverClaudeMCP(home, cwd, catalog),
-				discoverOpenCodeMCP(home, os.Getenv("XDG_CONFIG_HOME"), cwd, catalog),
-			} {
-				native = append(native, report.Entries...)
-				attention = append(attention, report.Warnings...)
-			}
-		}
-		slices.SortFunc(native, compareHarnessMCPEntries)
-		return app.printMCPStatus(ctx.Stdout, catalog, localCodingHarnessStatus(exec.LookPath), native, attention, updates, probes, ctx.Globals.JSON)
-	case "update-check":
-		if len(args) > 2 {
-			return clipolicy.UsageErrorf("mcp update-check", "usage: vrooli mcp update-check [id]")
-		}
-		servers := catalog.Servers
-		if len(args) == 2 {
-			server, ok := catalog.Lookup(args[1])
-			if !ok {
-				return fmt.Errorf("MCP server %q is not in the shared catalog", args[1])
-			}
-			servers = []mcpcatalog.Server{server}
-		}
-		updates, err := checkAndRecordMCPUpdates(ctx.OperationContext(), path, servers)
+	command, rest := args[0], args[1:]
+	handlers := map[string]func() error{
+		"status":       func() error { return app.runMCPInventory(ctx, path, catalog, rest) },
+		"list":         func() error { return app.runMCPInventory(ctx, path, catalog, rest) },
+		"inventory":    func() error { return app.runMCPInventory(ctx, path, catalog, rest) },
+		"update-check": func() error { return app.runMCPUpdateCheck(ctx, path, catalog, rest) },
+		"probe":        func() error { return app.runMCPProbe(ctx, path, catalog, rest) },
+		"show":         func() error { return app.showMCP(ctx.Stdout, catalog, rest, ctx.Globals.JSON) },
+		"enable":       func() error { return updateMCPSelection(ctx.Stdout, path, catalog, command, rest) },
+		"disable":      func() error { return updateMCPSelection(ctx.Stdout, path, catalog, command, rest) },
+		"remove":       func() error { return removeMCPEntry(ctx.Stdout, path, catalog, rest) },
+		"add":          func() error { return app.addMCP(ctx, path, catalog, rest) },
+	}
+	handler, ok := handlers[command]
+	if !ok {
+		return clipolicy.UsageErrorf("mcp", "unsupported MCP command %q (supported: inventory, status, update-check, probe, show, enable, disable, add, remove)", command)
+	}
+	return handler()
+}
+
+func isMCPHelp(args []string) bool {
+	return len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help"
+}
+
+func printMCPHelp(out io.Writer) error {
+	_, err := fmt.Fprintln(out, "MCP management\n\nUsage:\n  vrooli [--json] mcp inventory [--check-updates]\n  vrooli [--json] mcp status [--check-updates]  (alias)\n  vrooli [--json] mcp update-check [id]\n  vrooli [--json] mcp probe <id>\n  vrooli [--json] mcp show <id>\n  vrooli mcp enable <id>\n  vrooli mcp disable <id>\n  vrooli mcp add --file <server.json>\n  vrooli mcp remove <id>\n\nThe same commands are available below `vrooli resource mcp`. Enable/disable controls eligibility for explicit Vrooli per-run selection; it does not rewrite native client configuration. Inventory calls local config readers only. --check-updates reads package metadata, never provider data. `probe` explicitly starts a stdio server or contacts a configured Streamable HTTP endpoint for initialize/discovery and tools/list only; it never calls an MCP tool or signs in. Starting a stdio server may execute configured code or download its package. HTTP redirects are refused to protect configured credentials. Removing a custom entry does not rewrite native client configuration; built-in entries can be disabled but not removed. The catalog is stored in the user config directory.")
+	return err
+}
+
+func (app *App) runMCPInventory(ctx *AppContext, path string, catalog mcpcatalog.Catalog, args []string) error {
+	checkUpdates := len(args) == 1 && args[0] == "--check-updates"
+	if len(args) > 0 && !checkUpdates {
+		return clipolicy.UsageErrorf("mcp status", "usage: vrooli mcp status [--check-updates]")
+	}
+	updates := loadMCPUpdateStatuses(path, catalog, time.Now().UTC())
+	if checkUpdates {
+		var err error
+		updates, err = checkAndRecordMCPUpdates(ctx.OperationContext(), path, catalog.Servers)
 		if err != nil {
 			return err
 		}
-		if ctx.Globals.JSON {
-			return json.NewEncoder(ctx.Stdout).Encode(updates)
+	}
+	probes := mcpProbeStatuses(path, catalog, time.Now().UTC())
+	native, attention := discoverMCPNativeEntries(ctx, catalog)
+	return app.printMCPStatus(ctx.Stdout, catalog, localCodingHarnessStatus(exec.LookPath), native, attention, updates, probes, ctx.Globals.JSON)
+}
+
+func discoverMCPNativeEntries(ctx *AppContext, catalog mcpcatalog.Catalog) ([]nativeMCPEntry, []string) {
+	native, err := codexMCPInventory(ctx.OperationContext(), catalog)
+	var attention []string
+	if err != nil {
+		attention = append(attention, err.Error())
+	}
+	for _, discover := range []func(context.Context, mcpcatalog.Catalog) ([]nativeMCPEntry, error){grokMCPInventory, antigravityMCPInventory} {
+		entries, discoverErr := discover(ctx.OperationContext(), catalog)
+		if discoverErr != nil {
+			attention = append(attention, discoverErr.Error())
+			continue
 		}
-		for _, server := range servers {
-			result := updates[server.ID]
-			fmt.Fprintf(ctx.Stdout, "%-12s pinned=%-12s latest=%-12s state=%s\n", result.ID, result.Pinned, result.Latest, result.State)
-			if result.Message != "" {
-				fmt.Fprintf(ctx.Stdout, "  %s\n", result.Message)
-			}
+		native = append(native, entries...)
+	}
+	additional, warnings := discoverLocalMCPEntries(catalog)
+	native = append(native, additional...)
+	attention = append(attention, warnings...)
+	slices.SortFunc(native, compareHarnessMCPEntries)
+	return native, attention
+}
+
+func discoverLocalMCPEntries(catalog mcpcatalog.Catalog) ([]nativeMCPEntry, []string) {
+	home, homeErr := os.UserHomeDir()
+	cwd, cwdErr := os.Getwd()
+	if homeErr != nil || cwdErr != nil {
+		return nil, []string{"Claude Code and OpenCode inventory unavailable: home or working directory could not be resolved"}
+	}
+	var entries []nativeMCPEntry
+	var warnings []string
+	for _, report := range []harnessMCPDiscovery{discoverClaudeMCP(home, cwd, catalog), discoverOpenCodeMCP(home, os.Getenv("XDG_CONFIG_HOME"), cwd, catalog)} {
+		entries = append(entries, report.Entries...)
+		warnings = append(warnings, report.Warnings...)
+	}
+	return entries, warnings
+}
+
+func (app *App) runMCPUpdateCheck(ctx *AppContext, path string, catalog mcpcatalog.Catalog, args []string) error {
+	if len(args) > 1 {
+		return clipolicy.UsageErrorf("mcp update-check", "usage: vrooli mcp update-check [id]")
+	}
+	servers, err := selectedMCPServers(catalog, args)
+	if err != nil {
+		return err
+	}
+	updates, err := checkAndRecordMCPUpdates(ctx.OperationContext(), path, servers)
+	if err != nil {
+		return err
+	}
+	if ctx.Globals.JSON {
+		return cliout.WriteJSON(ctx.Stdout, updates)
+	}
+	return printMCPUpdateResults(ctx.Stdout, servers, updates)
+}
+
+func selectedMCPServers(catalog mcpcatalog.Catalog, args []string) ([]mcpcatalog.Server, error) {
+	if len(args) == 0 {
+		return catalog.Servers, nil
+	}
+	server, ok := catalog.Lookup(args[0])
+	if !ok {
+		return nil, fmt.Errorf("MCP server %q is not in the shared catalog", args[0])
+	}
+	return []mcpcatalog.Server{server}, nil
+}
+
+func printMCPUpdateResults(out io.Writer, servers []mcpcatalog.Server, updates map[string]mcpcatalog.UpdateResult) error {
+	for _, server := range servers {
+		result := updates[server.ID]
+		if _, err := fmt.Fprintf(out, "%-12s pinned=%-12s latest=%-12s state=%s\n", result.ID, result.Pinned, result.Latest, result.State); err != nil {
+			return err
 		}
-		return nil
-	case "probe":
-		if len(args) != 2 {
-			return clipolicy.UsageErrorf("mcp probe", "usage: vrooli [--json] mcp probe <id>")
-		}
-		server, ok := catalog.Lookup(args[1])
-		if !ok {
-			return fmt.Errorf("MCP server %q is not in the shared catalog", args[1])
-		}
-		probeCtx, cancel := context.WithTimeout(ctx.OperationContext(), 20*time.Second)
-		defer cancel()
-		result, probeErr := mcpcatalog.Probe(probeCtx, server)
-		observedAt := time.Now().UTC()
-		if err := mcpcatalog.SaveProbeReceipt(path, server, result, probeErr == nil, observedAt); err != nil {
-			return fmt.Errorf("save MCP probe receipt: %w", err)
-		}
-		if ctx.Globals.JSON {
-			state := "protocol_ok"
-			if probeErr != nil {
-				state = "probe_failed"
-			}
-			response := map[string]any{"server_id": server.ID, "state": state, "observed_at": observedAt, "protocol": result.ProtocolVersion, "tool_count": result.ToolCount, "tool_names": result.ToolNames, "tool_surface": probeToolSurface(server, result), "tools_called": false}
-			if probeErr == nil && len(server.ExpectedTools) > 0 {
-				unexpected, missing := mcpcatalog.CompareToolNames(server.ExpectedTools, result.ToolNames)
-				response["unexpected_tools"] = unexpected
-				response["missing_tools"] = missing
-			}
-			if probeErr != nil {
-				response["error"] = probeErr.Error()
-			}
-			if err := json.NewEncoder(ctx.Stdout).Encode(response); err != nil {
+		if result.Message != "" {
+			if _, err := fmt.Fprintf(out, "  %s\n", result.Message); err != nil {
 				return err
 			}
-		} else if probeErr == nil {
-			fmt.Fprintf(ctx.Stdout, "%s protocol probe succeeded: protocol=%s tools=%d; no tools were called\n", server.ID, result.ProtocolVersion, result.ToolCount)
-		} else {
-			fmt.Fprintf(ctx.Stdout, "%s protocol probe failed; failure receipt saved\n", server.ID)
 		}
-		return probeErr
-	case "show":
-		return app.showMCP(ctx.Stdout, catalog, args[1:], ctx.Globals.JSON)
-	case "enable", "disable":
-		if len(args) != 2 {
-			return clipolicy.UsageErrorf("mcp "+args[0], "usage: vrooli mcp %s <id>", args[0])
-		}
-		changed := false
-		for i := range catalog.Servers {
-			if catalog.Servers[i].ID == args[1] {
-				catalog.Servers[i].Enabled = args[0] == "enable"
-				changed = true
-				break
-			}
-		}
-		if !changed {
-			return fmt.Errorf("MCP server %q is not in the shared catalog", args[1])
-		}
-		if err := mcpcatalog.SaveOverlay(path, catalog); err != nil {
-			return err
-		}
-		verb := "Disabled"
-		if args[0] == "enable" {
-			verb = "Enabled"
-		}
-		_, err := fmt.Fprintf(ctx.Stdout, "%s MCP server %s for Vrooli per-run selection in %s\n", verb, args[1], path)
-		return err
-	case "remove":
-		if len(args) != 2 {
-			return clipolicy.UsageErrorf("mcp remove", "usage: vrooli mcp remove <id>")
-		}
-		if _, ok := catalog.Lookup(args[1]); !ok {
-			return fmt.Errorf("MCP server %q is not in the shared catalog", args[1])
-		}
-		if err := mcpcatalog.RemoveCustomOverlay(path, args[1]); err != nil {
-			return err
-		}
-		_, err := fmt.Fprintf(ctx.Stdout, "Removed custom MCP server %s from the shared catalog; native client configuration was not changed\n", args[1])
-		return err
-	case "add":
-		return app.addMCP(ctx, path, catalog, args[1:])
-	default:
-		return clipolicy.UsageErrorf("mcp", "unsupported MCP command %q (supported: inventory, status, update-check, probe, show, enable, disable, add, remove)", args[0])
 	}
+	return nil
+}
+
+func (app *App) runMCPProbe(ctx *AppContext, path string, catalog mcpcatalog.Catalog, args []string) error {
+	if len(args) != 1 {
+		return clipolicy.UsageErrorf("mcp probe", "usage: vrooli [--json] mcp probe <id>")
+	}
+	server, ok := catalog.Lookup(args[0])
+	if !ok {
+		return fmt.Errorf("MCP server %q is not in the shared catalog", args[0])
+	}
+	probeCtx, cancel := context.WithTimeout(ctx.OperationContext(), 20*time.Second)
+	defer cancel()
+	result, probeErr := mcpcatalog.Probe(probeCtx, server)
+	observedAt := time.Now().UTC()
+	if err := mcpcatalog.SaveProbeOutcome(path, server, result, probeErr, observedAt); err != nil {
+		return fmt.Errorf("save MCP probe receipt: %w", err)
+	}
+	if err := renderMCPProbeResult(ctx.Stdout, ctx.Globals.JSON, server, result, probeErr, observedAt); err != nil {
+		return err
+	}
+	return probeErr
+}
+
+func renderMCPProbeResult(out io.Writer, asJSON bool, server mcpcatalog.Server, result mcpcatalog.ProbeResult, probeErr error, observedAt time.Time) error {
+	if asJSON {
+		return cliout.WriteJSON(out, mcpProbeResponse(server, result, probeErr, observedAt))
+	}
+	if probeErr == nil {
+		_, err := fmt.Fprintf(out, "%s protocol probe succeeded: protocol=%s tools=%d; no tools were called\n", server.ID, result.ProtocolVersion, result.ToolCount)
+		return err
+	}
+	_, err := fmt.Fprintf(out, "%s protocol probe failed; failure receipt saved\n", server.ID)
+	return err
+}
+
+func updateMCPSelection(out io.Writer, path string, catalog mcpcatalog.Catalog, action string, args []string) error {
+	if len(args) != 1 {
+		return clipolicy.UsageErrorf("mcp "+action, "usage: vrooli mcp %s <id>", action)
+	}
+	server, ok := catalog.Lookup(args[0])
+	if !ok {
+		return fmt.Errorf("MCP server %q is not in the shared catalog", args[0])
+	}
+	for i := range catalog.Servers {
+		if catalog.Servers[i].ID == server.ID {
+			catalog.Servers[i].Enabled = action == "enable"
+			break
+		}
+	}
+	if err := mcpcatalog.SaveOverlay(path, catalog); err != nil {
+		return err
+	}
+	verb := "Disabled"
+	if action == "enable" {
+		verb = "Enabled"
+	}
+	_, err := fmt.Fprintf(out, "%s MCP server %s for Vrooli per-run selection in %s\n", verb, server.ID, path)
+	return err
+}
+
+func removeMCPEntry(out io.Writer, path string, catalog mcpcatalog.Catalog, args []string) error {
+	if len(args) != 1 {
+		return clipolicy.UsageErrorf("mcp remove", "usage: vrooli mcp remove <id>")
+	}
+	if _, ok := catalog.Lookup(args[0]); !ok {
+		return fmt.Errorf("MCP server %q is not in the shared catalog", args[0])
+	}
+	if err := mcpcatalog.RemoveCustomOverlay(path, args[0]); err != nil {
+		return err
+	}
+	_, err := fmt.Fprintf(out, "Removed custom MCP server %s from the shared catalog; native client configuration was not changed\n", args[0])
+	return err
+}
+
+func mcpProbeResponse(server mcpcatalog.Server, result mcpcatalog.ProbeResult, probeErr error, observedAt time.Time) map[string]any {
+	state := mcpcatalog.ProbeState(probeErr)
+	response := map[string]any{"server_id": server.ID, "state": state, "observed_at": observedAt, "tools_called": false}
+	if probeErr != nil {
+		response["error"] = probeErr.Error()
+		return response
+	}
+	response["protocol"] = result.ProtocolVersion
+	response["tool_count"] = result.ToolCount
+	response["tool_names"] = result.ToolNames
+	response["tool_surface"] = probeToolSurface(server, result)
+	if len(server.ExpectedTools) > 0 {
+		unexpected, missing := server.CompareInventory(result.ToolNames)
+		response["unexpected_tools"] = unexpected
+		response["missing_tools"] = missing
+	}
+	return response
 }
 
 type nativeMCPEntry = harnessMCPDiscoveryEntry
@@ -255,6 +320,18 @@ func codexMCPInventory(parent context.Context, catalog mcpcatalog.Catalog) ([]na
 	if err != nil {
 		return nil, fmt.Errorf("Codex inventory unavailable: executable not found")
 	}
+	output, err := readCodexMCPInventory(parent, path)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := decodeCodexMCPInventory(output)
+	if err != nil {
+		return nil, err
+	}
+	return mapCodexMCPEntries(rows, catalog), nil
+}
+
+func readCodexMCPInventory(parent context.Context, path string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(parent, 4*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, "mcp", "list", "--json")
@@ -264,32 +341,38 @@ func codexMCPInventory(parent context.Context, catalog mcpcatalog.Catalog) ([]na
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("Codex inventory unavailable: local `codex mcp list --json` failed")
 	}
-	var rows []struct {
-		Name      string `json:"name"`
-		Enabled   bool   `json:"enabled"`
-		Transport struct {
-			Type    string            `json:"type"`
-			Command string            `json:"command"`
-			Args    []string          `json:"args"`
-			Env     map[string]string `json:"env"`
-			URL     string            `json:"url"`
-		} `json:"transport"`
-	}
-	if err := json.Unmarshal(output.Bytes(), &rows); err != nil {
+	return output.Bytes(), nil
+}
+
+type codexMCPRow struct {
+	Name      string               `json:"name"`
+	Enabled   bool                 `json:"enabled"`
+	Transport codexMCPRowTransport `json:"transport"`
+}
+
+type codexMCPRowTransport struct {
+	Type    string            `json:"type"`
+	Command string            `json:"command"`
+	Args    []string          `json:"args"`
+	Env     map[string]string `json:"env"`
+	URL     string            `json:"url"`
+}
+
+func decodeCodexMCPInventory(data []byte) ([]codexMCPRow, error) {
+	var rows []codexMCPRow
+	if err := json.Unmarshal(data, &rows); err != nil {
 		return nil, fmt.Errorf("Codex inventory unavailable: local MCP list output was invalid")
 	}
+	return rows, nil
+}
+
+func mapCodexMCPEntries(rows []codexMCPRow, catalog mcpcatalog.Catalog) []nativeMCPEntry {
 	entries := make([]nativeMCPEntry, 0, len(rows))
 	for _, row := range rows {
 		server, managed := catalog.Lookup(row.Name)
 		var drift *bool
 		if managed {
-			driftValue := false
-			switch server.Transport {
-			case "stdio":
-				driftValue = row.Transport.Type != "stdio" || row.Transport.Command != server.Command || !slices.Equal(row.Transport.Args, server.Args) || !maps.Equal(row.Transport.Env, server.Env)
-			case "http":
-				driftValue = row.Transport.Type != "http" || row.Transport.URL != server.URL
-			}
+			driftValue := codexMCPTransportDrift(row.Transport, server)
 			drift = boolPointer(driftValue)
 		}
 		entry := nativeMCPEntry{Harness: "codex", ID: row.Name, Enabled: boolPointer(row.Enabled), CatalogMatch: boolPointer(managed), Drift: drift}
@@ -298,7 +381,18 @@ func codexMCPInventory(parent context.Context, catalog mcpcatalog.Catalog) ([]na
 		}
 		entries = append(entries, entry)
 	}
-	return entries, nil
+	return entries
+}
+
+func codexMCPTransportDrift(observed codexMCPRowTransport, expected mcpcatalog.Server) bool {
+	switch expected.Transport {
+	case "stdio":
+		return observed.Type != "stdio" || observed.Command != expected.Command || !slices.Equal(observed.Args, expected.Args) || !maps.Equal(observed.Env, expected.Env)
+	case "http":
+		return observed.Type != "http" || observed.URL != expected.URL
+	default:
+		return false
+	}
 }
 
 type boundedMCPOutput struct{ bytes.Buffer }
@@ -330,173 +424,246 @@ func mcpProbeStatuses(catalogPath string, catalog mcpcatalog.Catalog, now time.T
 func (app *App) printMCPStatus(out io.Writer, catalog mcpcatalog.Catalog, harnesses []codingHarnessMCPStatus, native []nativeMCPEntry, discoveryAttention []string, updates map[string]mcpcatalog.UpdateResult, probes map[string]mcpcatalog.ProbeStatus, asJSON bool) error {
 	statuses := catalog.Status(exec.LookPath)
 	for i := range statuses {
-		probe := probes[statuses[i].Server.ID]
-		if probe.State == "" {
-			probe.State = "not_probed"
-		}
-		statuses[i].ProbeState = probe.State
-		if !probe.ObservedAt.IsZero() {
-			observedAt := probe.ObservedAt
-			statuses[i].LastProbeAt = &observedAt
-		}
-		statuses[i].ProbeProtocol = probe.Protocol
-		if probe.State == "protocol_ok" {
-			toolCount := probe.ToolCount
-			statuses[i].ProbeToolCount = &toolCount
-			statuses[i].ProbeToolSurface = probe.ToolSurface
-			statuses[i].UnexpectedTools = probe.UnexpectedTools
-			statuses[i].MissingTools = probe.MissingTools
-			if len(statuses[i].Server.ExpectedTools) > 0 && probe.ToolSurface == "" {
-				statuses[i].ProbeToolSurface = "not_recorded"
-				statuses[i].Attention = append(statuses[i].Attention, "Declared tool surface has no comparison receipt; run `vrooli mcp probe`")
-			}
-			if probe.ToolSurface == "differs_from_expected" {
-				statuses[i].Attention = append(statuses[i].Attention, "Discovered tool surface differs from the catalog expectation; review before selection")
-			}
-		}
-		switch probe.State {
-		case "probe_failed":
-			statuses[i].Attention = append(statuses[i].Attention, "MCP protocol probe failed; rerun `vrooli mcp probe "+statuses[i].Server.ID+"` to inspect the result")
-		case "invalid_receipt", "stale", "stale_config":
-			statuses[i].Attention = append(statuses[i].Attention, "MCP protocol evidence needs refresh; run `vrooli mcp probe "+statuses[i].Server.ID+"`")
-		case "receipt_unavailable":
-			statuses[i].Attention = append(statuses[i].Attention, "MCP protocol receipt could not be read; check catalog config-directory access")
-		}
-		if update, ok := updates[statuses[i].Server.ID]; ok {
-			statuses[i].UpdateState = update.State
-			statuses[i].LatestVersion = update.Latest
-			if !update.ObservedAt.IsZero() {
-				observedAt := update.ObservedAt
-				statuses[i].LastUpdateCheckAt = &observedAt
-			}
-			switch update.State {
-			case "current", "version_differs", "unknown":
-				statuses[i].Attention = withoutAttention(statuses[i].Attention, "Check whether a newer package version is available")
-			}
-			if update.State == "version_differs" && update.Message == "" {
-				update.Message = "review package release notes and terms before changing the pin"
-			}
-			if (update.State == "version_differs" || update.State == "unknown") && update.Message != "" {
-				statuses[i].Attention = append(statuses[i].Attention, update.Message)
-			}
-			if update.State == "receipt_unavailable" || update.State == "invalid_receipt" {
-				statuses[i].Attention = append(statuses[i].Attention, "Package update check receipt needs attention; run `vrooli mcp update-check`")
-			}
-		}
+		applyMCPProbeStatus(&statuses[i], probes[statuses[i].Server.ID])
+		applyMCPUpdateStatus(&statuses[i], updates[statuses[i].Server.ID], hasMCPUpdate(updates, statuses[i].Server.ID))
 	}
 	if asJSON {
-		response := map[string]any{"schema_version": mcpInventorySchemaVersion, "servers": statuses, "harnesses": harnesses, "native_config": native}
-		if len(discoveryAttention) > 0 {
-			response["discovery_attention"] = discoveryAttention
-		}
-		return json.NewEncoder(out).Encode(response)
+		return cliout.WriteJSON(out, newMCPStatusResponse(statuses, harnesses, native, discoveryAttention))
 	}
 	if len(statuses) == 0 {
 		_, err := fmt.Fprintln(out, "No MCP servers are declared.")
 		return err
 	}
 	for _, status := range statuses {
-		selection := "disabled"
-		if status.Server.Enabled {
-			selection = "eligible"
+		printMCPServerStatus(out, status)
+	}
+	return printMCPStatusFooter(out, harnesses, native, discoveryAttention)
+}
+
+func hasMCPUpdate(updates map[string]mcpcatalog.UpdateResult, id string) bool {
+	_, ok := updates[id]
+	return ok
+}
+
+type mcpStatusResponse struct {
+	SchemaVersion      int                      `json:"schema_version"`
+	Servers            []mcpcatalog.EntryStatus `json:"servers"`
+	Harnesses          []codingHarnessMCPStatus `json:"harnesses"`
+	NativeConfig       []nativeMCPEntry         `json:"native_config"`
+	DiscoveryAttention []string                 `json:"discovery_attention,omitempty"`
+}
+
+func newMCPStatusResponse(statuses []mcpcatalog.EntryStatus, harnesses []codingHarnessMCPStatus, native []nativeMCPEntry, attention []string) mcpStatusResponse {
+	return mcpStatusResponse{SchemaVersion: mcpInventorySchemaVersion, Servers: statuses, Harnesses: harnesses, NativeConfig: native, DiscoveryAttention: attention}
+}
+
+func applyMCPProbeStatus(status *mcpcatalog.EntryStatus, probe mcpcatalog.ProbeStatus) {
+	if probe.State == "" {
+		probe.State = "not_probed"
+	}
+	status.ProbeState = probe.State
+	if !probe.ObservedAt.IsZero() {
+		observed := probe.ObservedAt
+		status.LastProbeAt = &observed
+	}
+	status.ProbeProtocol = probe.Protocol
+	if probe.State == "protocol_ok" {
+		count := probe.ToolCount
+		status.ProbeToolCount, status.ProbeToolSurface = &count, probe.ToolSurface
+		status.UnexpectedTools, status.MissingTools = probe.UnexpectedTools, probe.MissingTools
+		if len(status.Server.ExpectedTools) > 0 && probe.ToolSurface == "" {
+			status.ProbeToolSurface = "not_recorded"
+			status.Attention = append(status.Attention, "Declared tool surface has no comparison receipt; run `vrooli mcp probe`")
 		}
-		auth := status.AuthState
-		if auth == "" {
-			auth = "not_required"
-		}
-		fmt.Fprintf(out, "%-12s selection=%-8s availability=%-20s %-8s health=%-12s auth=%s %s\n", status.Server.ID, selection, status.Availability, status.Server.Transport, status.Health, auth, status.Server.Description)
-		if status.Server.Version != "" {
-			fmt.Fprintf(out, "  pinned: %s", status.Server.Version)
-			if status.Server.Package != "" {
-				fmt.Fprintf(out, " (%s)", status.Server.Package)
-			}
-			fmt.Fprintln(out)
-			if status.LatestVersion != "" {
-				fmt.Fprintf(out, "  latest: %s (%s)", status.LatestVersion, status.UpdateState)
-				if status.LastUpdateCheckAt != nil {
-					fmt.Fprintf(out, " checked=%s", status.LastUpdateCheckAt.UTC().Format(time.RFC3339))
-				}
-				fmt.Fprintln(out)
-			}
-		}
-		probe := status.ProbeState
-		if probe == "" {
-			probe = "not_probed"
-		}
-		if status.ProbeProtocol != "" {
-			fmt.Fprintf(out, "  protocol probe: %s protocol=%s tools=%d", probe, status.ProbeProtocol, valueOrZero(status.ProbeToolCount))
-			if status.ProbeToolSurface != "" {
-				fmt.Fprintf(out, " tool-surface=%s", status.ProbeToolSurface)
-			}
-			if status.LastProbeAt != nil {
-				fmt.Fprintf(out, " at=%s", status.LastProbeAt.UTC().Format(time.RFC3339))
-			}
-			fmt.Fprintln(out)
-			if len(status.UnexpectedTools) > 0 {
-				fmt.Fprintf(out, "  unexpected tools: %s\n", strings.Join(status.UnexpectedTools, ", "))
-			}
-			if len(status.MissingTools) > 0 {
-				fmt.Fprintf(out, "  missing expected tools: %s\n", strings.Join(status.MissingTools, ", "))
-			}
-		} else {
-			fmt.Fprintf(out, "  protocol probe: %s\n", probe)
-		}
-		for _, item := range status.Attention {
-			fmt.Fprintf(out, "  attention: %s\n", item)
+		if probe.ToolSurface == "differs_from_expected" {
+			status.Attention = append(status.Attention, "Discovered tool surface differs from the catalog expectation; review before selection")
 		}
 	}
+	switch probe.State {
+	case "access_denied":
+		status.Attention = append(status.Attention, "Endpoint denied probe access (HTTP 401/403). Check access in the selected MCP host separately.")
+	case "probe_failed":
+		status.Attention = append(status.Attention, "MCP protocol probe failed; rerun `vrooli mcp probe "+status.Server.ID+"` to inspect the result")
+	case "invalid_receipt", "stale", "stale_config":
+		status.Attention = append(status.Attention, "MCP protocol evidence needs refresh; run `vrooli mcp probe "+status.Server.ID+"`")
+	case "receipt_unavailable":
+		status.Attention = append(status.Attention, "MCP protocol receipt could not be read; check catalog config-directory access")
+	}
+}
+
+func applyMCPUpdateStatus(status *mcpcatalog.EntryStatus, update mcpcatalog.UpdateResult, exists bool) {
+	if !exists {
+		return
+	}
+	status.UpdateState, status.LatestVersion = update.State, update.Latest
+	if !update.ObservedAt.IsZero() {
+		observed := update.ObservedAt
+		status.LastUpdateCheckAt = &observed
+	}
+	applyMCPUpdateAttention(status, update)
+}
+
+func applyMCPUpdateAttention(status *mcpcatalog.EntryStatus, update mcpcatalog.UpdateResult) {
+	switch update.State {
+	case "current", "version_differs", "unknown":
+		status.Attention = withoutAttention(status.Attention, "Check whether a newer package version is available")
+	}
+	if update.State == "version_differs" && update.Message == "" {
+		update.Message = "review package release notes and terms before changing the pin"
+	}
+	if (update.State == "version_differs" || update.State == "unknown") && update.Message != "" {
+		status.Attention = append(status.Attention, update.Message)
+	}
+	if update.State == "receipt_unavailable" || update.State == "invalid_receipt" {
+		status.Attention = append(status.Attention, "Package update check receipt needs attention; run `vrooli mcp update-check`")
+	}
+}
+
+func printMCPServerStatus(out io.Writer, status mcpcatalog.EntryStatus) {
+	selection, auth := "disabled", status.AuthState
+	if status.Server.Enabled {
+		selection = "eligible"
+	}
+	if auth == "" {
+		auth = "not_required"
+	}
+	fmt.Fprintf(out, "%-12s selection=%-8s availability=%-20s %-8s health=%-12s auth=%s %s\n", status.Server.ID, selection, status.Availability, status.Server.Transport, status.Health, auth, status.Server.Description)
+	printMCPVersionStatus(out, status)
+	printMCPProbeStatus(out, status)
+	for _, item := range status.Attention {
+		fmt.Fprintf(out, "  attention: %s\n", item)
+	}
+}
+
+func printMCPVersionStatus(out io.Writer, status mcpcatalog.EntryStatus) {
+	if status.Server.Version == "" {
+		return
+	}
+	fmt.Fprintf(out, "  pinned: %s", status.Server.Version)
+	if status.Server.Package != "" {
+		fmt.Fprintf(out, " (%s)", status.Server.Package)
+	}
+	fmt.Fprintln(out)
+	if status.LatestVersion == "" {
+		return
+	}
+	fmt.Fprintf(out, "  latest: %s (%s)", status.LatestVersion, status.UpdateState)
+	if status.LastUpdateCheckAt != nil {
+		fmt.Fprintf(out, " checked=%s", status.LastUpdateCheckAt.UTC().Format(time.RFC3339))
+	}
+	fmt.Fprintln(out)
+}
+
+func printMCPProbeStatus(out io.Writer, status mcpcatalog.EntryStatus) {
+	probe := status.ProbeState
+	if probe == "" {
+		probe = "not_probed"
+	}
+	if status.ProbeProtocol == "" {
+		fmt.Fprintf(out, "  protocol probe: %s\n", probe)
+		return
+	}
+	fmt.Fprintf(out, "  protocol probe: %s protocol=%s tools=%d", probe, status.ProbeProtocol, valueOrZero(status.ProbeToolCount))
+	if status.ProbeToolSurface != "" {
+		fmt.Fprintf(out, " tool-surface=%s", status.ProbeToolSurface)
+	}
+	if status.LastProbeAt != nil {
+		fmt.Fprintf(out, " at=%s", status.LastProbeAt.UTC().Format(time.RFC3339))
+	}
+	fmt.Fprintln(out)
+	if len(status.UnexpectedTools) > 0 {
+		fmt.Fprintf(out, "  unexpected tools: %s\n", strings.Join(status.UnexpectedTools, ", "))
+	}
+	if len(status.MissingTools) > 0 {
+		fmt.Fprintf(out, "  missing expected tools: %s\n", strings.Join(status.MissingTools, ", "))
+	}
+}
+
+func printMCPStatusFooter(out io.Writer, harnesses []codingHarnessMCPStatus, native []nativeMCPEntry, attention []string) error {
 	for _, status := range harnesses {
-		binary := "missing"
-		if status.BinaryAvailable {
-			binary = "available"
-		}
-		mcp := "unsupported"
-		if status.MCPSupported {
-			mcp = "supported"
-		}
-		fmt.Fprintf(out, "harness %-12s binary=%-9s mcp=%-11s per-run=%s\n", status.ID, binary, mcp, status.RunSelection)
+		printMCPHarnessStatus(out, status)
 	}
 	for _, entry := range native {
-		state := "unknown"
-		if entry.Enabled != nil {
-			state = "disabled"
-			if *entry.Enabled {
-				state = "enabled"
-			}
-		}
-		ownership := "comparison unknown"
-		if entry.CatalogMatch != nil && !*entry.CatalogMatch {
-			ownership = "not in shared catalog"
-		} else if entry.CatalogMatch != nil && *entry.CatalogMatch {
-			ownership = "catalog match; drift unknown"
-		}
-		if entry.Drift != nil && *entry.Drift {
-			ownership = "drift from catalog"
-		} else if entry.Drift != nil && !*entry.Drift && entry.CatalogMatch != nil && *entry.CatalogMatch {
-			ownership = "catalog match"
-		}
-		fmt.Fprintf(out, "%-12s %-11s %-8s native config (%s)\n", entry.ID, state, entry.Harness, ownership)
-		if entry.Drift != nil && *entry.Drift {
-			fmt.Fprintf(out, "  attention: reconcile native config from the shared catalog\n")
-		} else if entry.CatalogMatch != nil && !*entry.CatalogMatch && entry.Enabled != nil && *entry.Enabled {
-			fmt.Fprintf(out, "  note: this native server is unmanaged by the shared catalog\n")
-		} else if entry.CatalogMatch != nil && *entry.CatalogMatch && entry.Drift == nil {
-			fmt.Fprintf(out, "  attention: comparison is inconclusive; inspect client config in its secure local file\n")
-		} else if entry.CatalogMatch == nil {
-			fmt.Fprintf(out, "  attention: catalog ownership is unknown; inspect client config in its secure local file\n")
-		}
-		if entry.Enabled != nil && *entry.Enabled && entry.CatalogMatch != nil && *entry.CatalogMatch {
-			fmt.Fprintf(out, "  attention: this catalog-listed ID is enabled in native client config independently of Vrooli per-run selection\n")
-		}
-		if entry.Enabled != nil && *entry.Enabled && entry.CatalogEligible != nil && !*entry.CatalogEligible {
-			fmt.Fprintf(out, "  attention: catalog selection is disabled; this does not disable the native client entry\n")
-		}
+		printNativeMCPStatus(out, entry)
 	}
-	for _, warning := range discoveryAttention {
+	for _, warning := range attention {
 		fmt.Fprintf(out, "attention: %s\n", warning)
 	}
 	_, err := fmt.Fprintln(out, "\nVrooli-managed Claude runs use the shared selection, empty by default; native client entries remain independently configured outside those run paths. Other harnesses without a verified selector retain native behavior. Credential file presence is checked locally without reading contents; provider connections, credential validity/scopes, and property access are not probed. Client inventory shows IDs and status only, never configuration values. Use `vrooli mcp help` for catalog management.")
 	return err
+}
+
+func printMCPHarnessStatus(out io.Writer, status codingHarnessMCPStatus) {
+	binary, support := "missing", "unsupported"
+	if status.BinaryAvailable {
+		binary = "available"
+	}
+	if status.MCPSupported {
+		support = "supported"
+	}
+	fmt.Fprintf(out, "harness %-12s binary=%-9s mcp=%-11s per-run=%s\n", status.ID, binary, support, status.RunSelection)
+}
+
+func printNativeMCPStatus(out io.Writer, entry nativeMCPEntry) {
+	state := "unknown"
+	if entry.Enabled != nil {
+		state = "disabled"
+		if *entry.Enabled {
+			state = "enabled"
+		}
+	}
+	ownership := nativeMCPOwnership(entry)
+	fmt.Fprintf(out, "%-12s %-11s %-8s native config (%s)\n", entry.ID, state, entry.Harness, ownership)
+	printNativeMCPOwnershipAttention(out, entry)
+	printNativeMCPSelectionAttention(out, entry)
+}
+
+func printNativeMCPSelectionAttention(out io.Writer, entry nativeMCPEntry) {
+	if entry.Enabled == nil || !*entry.Enabled {
+		return
+	}
+	if entry.CatalogMatch != nil && *entry.CatalogMatch {
+		fmt.Fprintln(out, "  attention: this catalog-listed ID is enabled in native client config independently of Vrooli per-run selection")
+	}
+	if entry.CatalogEligible != nil && !*entry.CatalogEligible {
+		fmt.Fprintln(out, "  attention: catalog selection is disabled; this does not disable the native client entry")
+	}
+}
+
+func nativeMCPOwnership(entry nativeMCPEntry) string {
+	if entry.Drift != nil {
+		if *entry.Drift {
+			return "drift from catalog"
+		}
+		if entry.CatalogMatch != nil && *entry.CatalogMatch {
+			return "catalog match"
+		}
+	}
+	if entry.CatalogMatch != nil {
+		if *entry.CatalogMatch {
+			return "catalog match; drift unknown"
+		}
+		return "not in shared catalog"
+	}
+	return "comparison unknown"
+}
+
+func printNativeMCPOwnershipAttention(out io.Writer, entry nativeMCPEntry) {
+	if entry.Drift != nil && *entry.Drift {
+		fmt.Fprintln(out, "  attention: reconcile native config from the shared catalog")
+		return
+	}
+	printNativeMCPUnmanagedAttention(out, entry)
+}
+
+func printNativeMCPUnmanagedAttention(out io.Writer, entry nativeMCPEntry) {
+	if entry.CatalogMatch != nil && !*entry.CatalogMatch && entry.Enabled != nil && *entry.Enabled {
+		fmt.Fprintln(out, "  note: this native server is unmanaged by the shared catalog")
+	} else if entry.CatalogMatch != nil && *entry.CatalogMatch && entry.Drift == nil {
+		fmt.Fprintln(out, "  attention: comparison is inconclusive; inspect client config in its secure local file")
+	} else if entry.CatalogMatch == nil {
+		fmt.Fprintln(out, "  attention: catalog ownership is unknown; inspect client config in its secure local file")
+	}
 }
 
 func valueOrZero(value *int) int {
@@ -537,41 +704,60 @@ func (app *App) showMCP(out io.Writer, catalog mcpcatalog.Catalog, args []string
 }
 
 func (app *App) addMCP(ctx *AppContext, path string, catalog mcpcatalog.Catalog, args []string) error {
-	fs := commandtree.NewFlagSet("vrooli mcp add")
-	fs.SetOutput(ctx.Stderr)
-	filePath := fs.String("file", "", "JSON file containing one MCP server definition")
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return nil
-		}
-		return err
+	server, err := parseMCPAddRequest(ctx.Stderr, args)
+	if errors.Is(err, flag.ErrHelp) {
+		return nil
 	}
-	if fs.NArg() != 0 || strings.TrimSpace(*filePath) == "" {
-		return clipolicy.UsageErrorf("mcp add", "usage: vrooli mcp add --file <server.json>")
-	}
-	data, err := os.ReadFile(*filePath)
-	if err != nil {
-		return fmt.Errorf("read server definition: %w", err)
-	}
-	server, err := mcpcatalog.DecodeServer(data)
 	if err != nil {
 		return err
 	}
 	for i := range catalog.Servers {
 		if catalog.Servers[i].ID == server.ID {
 			catalog.Servers[i] = server
-			if err := mcpcatalog.SaveOverlay(path, catalog); err != nil {
-				return err
-			}
-			_, err := fmt.Fprintf(ctx.Stdout, "Updated MCP server %s\n", server.ID)
-			return err
+			return persistMCPAddResult(ctx.Stdout, path, catalog, server, true)
 		}
 	}
 	catalog.Servers = append(catalog.Servers, server)
+	return persistMCPAddResult(ctx.Stdout, path, catalog, server, false)
+}
+
+func parseMCPAddRequest(stderr io.Writer, args []string) (mcpcatalog.Server, error) {
+	fs := commandtree.NewFlagSet("vrooli mcp add")
+	fs.SetOutput(stderr)
+	filePath := fs.String("file", "", "JSON file containing one MCP server definition")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return mcpcatalog.Server{}, flag.ErrHelp
+		}
+		return mcpcatalog.Server{}, err
+	}
+	if fs.NArg() != 0 || strings.TrimSpace(*filePath) == "" {
+		return mcpcatalog.Server{}, clipolicy.UsageErrorf("mcp add", "usage: vrooli mcp add --file <server.json>")
+	}
+	file, err := os.Open(*filePath)
+	if err != nil {
+		return mcpcatalog.Server{}, fmt.Errorf("read server definition: %w", err)
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, maxMCPDefinitionBytes+1))
+	if err != nil {
+		return mcpcatalog.Server{}, fmt.Errorf("read server definition: %w", err)
+	}
+	if len(data) > maxMCPDefinitionBytes {
+		return mcpcatalog.Server{}, fmt.Errorf("server definition exceeds %d-byte limit", maxMCPDefinitionBytes)
+	}
+	return mcpcatalog.DecodeServer(data)
+}
+
+func persistMCPAddResult(out io.Writer, path string, catalog mcpcatalog.Catalog, server mcpcatalog.Server, updated bool) error {
 	if err := mcpcatalog.SaveOverlay(path, catalog); err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(ctx.Stdout, "Added MCP server %s\n", server.ID)
+	verb := "Added"
+	if updated {
+		verb = "Updated"
+	}
+	_, err := fmt.Fprintf(out, "%s MCP server %s\n", verb, server.ID)
 	return err
 }
 
@@ -582,7 +768,7 @@ func probeToolSurface(server mcpcatalog.Server, result mcpcatalog.ProbeResult) s
 	if result.ProtocolVersion == "" {
 		return "not_recorded"
 	}
-	unexpected, missing := mcpcatalog.CompareToolNames(server.ExpectedTools, result.ToolNames)
+	unexpected, missing := server.CompareInventory(result.ToolNames)
 	if len(unexpected) > 0 || len(missing) > 0 {
 		return "differs_from_expected"
 	}

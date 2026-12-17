@@ -301,6 +301,25 @@ func darwinDeviceInfo(entry ioregEntry, plane, path, bus, class string) DeviceIn
 	case "pci":
 		device.VendorID = ioregHexID(entry, "vendor-id")
 		device.DeviceID = ioregHexID(entry, "device-id")
+		vendor := darwinPCIVendorName(device.VendorID)
+		if vendor != "" {
+			device.VendorName = vendor
+		} else if device.VendorID != "" {
+			device.VendorName = device.VendorID
+		}
+		if model := entry.properties["model"].text(); model != "" {
+			device.DeviceName = model
+		} else if device.VendorID != "" {
+			label := device.VendorID
+			if device.DeviceID != "" {
+				label += ":" + device.DeviceID
+			}
+			if vendor != "" {
+				device.DeviceName = vendor + " (" + label + ")"
+			} else {
+				device.DeviceName = "PCI " + label
+			}
+		}
 	case "usb":
 		device.VendorID = ioregHexID(entry, "idVendor")
 		device.DeviceID = ioregHexID(entry, "idProduct")
@@ -310,6 +329,46 @@ func darwinDeviceInfo(entry ioregEntry, plane, path, bus, class string) DeviceIn
 		device.VendorName = entry.properties["USB Vendor Name"].text()
 	}
 	return device
+}
+
+// darwinPCIVendorName maps common PCI vendor IDs to readable names because
+// macOS ships no pci.ids database. Unknown vendors keep their numeric ID so a
+// sparse IORegistry node name such as HDEF is never mistaken for a model.
+func darwinPCIVendorName(vendorID string) string {
+	switch strings.ToLower(strings.TrimSpace(vendorID)) {
+	case "8086":
+		return "Intel"
+	case "1002":
+		return "AMD"
+	case "10de":
+		return "NVIDIA"
+	case "106b":
+		return "Apple"
+	case "14e4":
+		return "Broadcom"
+	case "168c":
+		return "Qualcomm Atheros"
+	case "10ec":
+		return "Realtek"
+	case "104c":
+		return "Texas Instruments"
+	case "1137":
+		return "Cisco"
+	case "1b21":
+		return "ASMedia"
+	case "15ad":
+		return "VMware"
+	case "80ee":
+		return "VirtualBox"
+	case "1234":
+		return "QEMU"
+	case "1af4", "1b36":
+		return "Red Hat"
+	case "1d0f":
+		return "Amazon"
+	default:
+		return ""
+	}
 }
 
 func ioregHexID(entry ioregEntry, key string) string {

@@ -10,8 +10,8 @@ import (
 	repocontract "github.com/vrooli/repo-contract-go"
 )
 
-// bootstrapFixture pins the argv scenarios/vrooli-bridge/bootstrap/bootstrap.sh
-// builds; bootstrap_test.sh asserts the script really produces its first line.
+// bootstrapFixture pins the setup argv shapes the node bootstrap engine builds;
+// internal/nodebootstrap tests assert the engine reproduces these lines.
 const bootstrapFixture = "scenarios/vrooli-bridge/bootstrap/argv-fixture.txt"
 
 // resultFilePlaceholder is the token the fixture uses for the mktemp path.

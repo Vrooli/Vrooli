@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 
+	platformgo "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/repocontractmeta"
 	"github.com/vrooli/vrooli/internal/shell"
@@ -50,6 +51,10 @@ func mustInstallRecordPath(home string) string {
 	return path
 }
 
+// uninstallNativeService is a seam for tests of the Windows Task Scheduler
+// service-removal path; production uses the shared platform-go lifecycle.
+var uninstallNativeService = platformgo.UninstallNativeService
+
 func stopRecordedService(entry InstallEntry) error {
 	manager := strings.ToLower(strings.TrimSpace(entry.ServiceManager))
 	name := strings.TrimSpace(entry.ServiceName)
@@ -72,6 +77,14 @@ func stopRecordedService(entry InstallEntry) error {
 			domain = launchdDomainForPath(entry.Path)
 		}
 		return runNativeServiceCommand("launchctl", "bootout", domain+"/"+name)
+	case manager == "windows-service" || manager == "windows-task":
+		if name == "" {
+			name = strings.TrimSuffix(filepath.Base(entry.Path), filepath.Ext(entry.Path))
+		}
+		if _, err := uninstallNativeService(platformgo.NativeServiceOptions{Name: name, Path: entry.Path}); err != nil {
+			return fmt.Errorf("uninstall Windows service %s: %w", name, err)
+		}
+		return nil
 	default:
 		return nil
 	}

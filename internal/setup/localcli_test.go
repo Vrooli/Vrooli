@@ -75,7 +75,7 @@ func TestBuildProjectBinaryWithReceiptRejectsWrongTargetBeforeBuild(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = buildProjectBinaryWithReceipt(t.TempDir(), filepath.Join(t.TempDir(), "vrooli"), "./cmd/vrooli-api", receipt, "commit", "time", nil, "missing-go-command", nil, nil, nil)
+	err = buildProjectBinaryWithReceipt(t.Context(), t.TempDir(), filepath.Join(t.TempDir(), "vrooli"), "./cmd/vrooli-api", receipt, "commit", "time", nil, "missing-go-command", nil, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "root CLI build requires") {
 		t.Fatalf("wrong target error = %v, want root CLI receipt rejection", err)
 	}
@@ -250,7 +250,7 @@ func TestBuildLocalCLIPublishesCapturedModuleCacheDespitePostSnapshotMutation(t 
 	originalBuild := buildLocalCLIProjectBinary
 	t.Cleanup(func() { buildLocalCLIProjectBinary = originalBuild })
 	var observedCache string
-	buildLocalCLIProjectBinary = func(root, outputPath, target string, receipt buildinfo.ExecutableBuildReceipt, commit, builtAt string, env []string, goCommand string, flags []string, stdout, stderr io.Writer) error {
+	buildLocalCLIProjectBinary = func(_ context.Context, root, outputPath, target string, receipt buildinfo.ExecutableBuildReceipt, commit, builtAt string, env []string, goCommand string, flags []string, stdout, stderr io.Writer) error {
 		observedCache = envValue(env, "GOMODCACHE")
 		capturedPath := filepath.Join(observedCache, "example.com", "dep@v1.0.0", "value.go")
 		captured, err := os.ReadFile(capturedPath)
@@ -312,7 +312,7 @@ func TestBuildLocalCLIRejectsPersistentGOENVMutationDuringCompilerExecution(t *t
 	}
 	originalBuild := buildLocalCLIProjectBinary
 	t.Cleanup(func() { buildLocalCLIProjectBinary = originalBuild })
-	buildLocalCLIProjectBinary = func(_ string, outputPath, _ string, _ buildinfo.ExecutableBuildReceipt, _, _ string, _ []string, _ string, _ []string, _, _ io.Writer) error {
+	buildLocalCLIProjectBinary = func(_ context.Context, _ string, outputPath, _ string, _ buildinfo.ExecutableBuildReceipt, _, _ string, _ []string, _ string, _ []string, _, _ io.Writer) error {
 		if err := os.WriteFile(config, []byte("GOEXPERIMENT=noloopvar\n"), 0o600); err != nil {
 			return err
 		}
@@ -421,7 +421,7 @@ func TestBuildLocalCLISidecarFailurePreservesPriorBundle(t *testing.T) {
 	priorBuild, _ := os.ReadFile(buildinfo.VersionedBuildReceiptPath(output))
 	originalBuild, originalWrite := buildLocalCLIProjectBinary, writeLocalCLIReceipt
 	t.Cleanup(func() { buildLocalCLIProjectBinary, writeLocalCLIReceipt = originalBuild, originalWrite })
-	buildLocalCLIProjectBinary = func(_ string, outputPath, _ string, _ buildinfo.ExecutableBuildReceipt, _, _ string, _ []string, _ string, _ []string, _, _ io.Writer) error {
+	buildLocalCLIProjectBinary = func(_ context.Context, _ string, outputPath, _ string, _ buildinfo.ExecutableBuildReceipt, _, _ string, _ []string, _ string, _ []string, _, _ io.Writer) error {
 		return os.WriteFile(outputPath, []byte("unpublished-next-binary"), 0o755)
 	}
 	writeLocalCLIReceipt = func(executable string, _ buildinfo.ExecutableBuildReceipt) error {
@@ -637,4 +637,29 @@ func changedFingerprintInputs(before, after map[string]string) []string {
 	}
 	sort.Strings(changed)
 	return changed
+}
+
+func TestCanceledLocalCLICompilerDoesNotPublish(t *testing.T) {
+	root := newLocalCLIFixture(t, false)
+	output := filepath.Join(t.TempDir(), "vrooli")
+	if err := os.WriteFile(output, []byte("previous"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	original := buildLocalCLIProjectBinary
+	t.Cleanup(func() { buildLocalCLIProjectBinary = original })
+	buildLocalCLIProjectBinary = func(buildCtx context.Context, _ string, outputPath string, _ string, _ buildinfo.ExecutableBuildReceipt, _, _ string, _ []string, _ string, _ []string, _, _ io.Writer) error {
+		cancel()
+		if buildCtx.Err() == nil {
+			t.Fatal("compiler ignored cancellation")
+		}
+		return os.WriteFile(outputPath, []byte("obsolete"), 0755)
+	}
+	if err := BuildLocalCLI(ctx, root, output); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled build returned %v", err)
+	}
+	if got, err := os.ReadFile(output); err != nil || string(got) != "previous" {
+		t.Fatalf("previous image lost: %q, %v", got, err)
+	}
 }

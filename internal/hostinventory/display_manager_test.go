@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/vrooli/api-core/retention"
 )
 
 // TestSingleDisplayManagerVocabulary prevents the scenario compatibility
@@ -23,6 +25,13 @@ func TestSingleDisplayManagerVocabulary(t *testing.T) {
 			return err
 		}
 		if entry.IsDir() {
+			// Builds can stage a complete copy beside the scenario while this
+			// test runs. Only skip a directory marked by the snapshot owner.
+			if retention.IsBuildSnapshotTemporaryName(path) {
+				if _, err := os.Stat(filepath.Join(path, retention.BuildSnapshotTemporaryMarker)); err == nil {
+					return filepath.SkipDir
+				}
+			}
 			// .vrooli holds retained work snapshots of this repository; scanning
 			// them reports their copies of this vocabulary as if they were second
 			// declarations and walks gigabytes of generated evidence.

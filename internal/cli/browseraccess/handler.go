@@ -15,19 +15,45 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/vrooli/cli-core/cliutil"
 )
 
 type Config struct {
-	Stdout    io.Writer
-	Stderr    io.Writer
-	Stdin     io.Reader
-	LookupEnv func(string) (string, bool)
-	Client    *http.Client
+	Stdout       io.Writer
+	Stderr       io.Writer
+	Stdin        io.Reader
+	LookupEnv    func(string) (string, bool)
+	ResolveGrant func(context.Context, string) (string, error)
+	ResolveBase  func(context.Context) (string, error)
+	Client       *http.Client
+}
+
+// A missing managed session is different from a publisher refusing access.
+// Do not suggest fabricating credentials or changing the configured backend.
+func missingBrowserContext(variable string) error {
+	hint := "Use a signed Agent Manager session with managed browsing enabled. Custom access uses browser.agent. Personal tabs require separate sharing."
+	if variable == "BAS_BROWSER_API_URL" {
+		hint = "Check Agent Manager discovery of browser-automation-studio for this granted run."
+	}
+	return fmt.Errorf("%s %s must be injected by Agent Manager for authenticated browser access. Do not set it manually. For research, check the current harness for an already authorized browser tool or continue with another permitted source. Respect site restrictions and explicit denials. If this page is essential, ask for a shareable excerpt or an explicitly shared tab. Run prompt-manager skill read browser-agent-access", hint, variable)
 }
 
 func Handler(cfg Config) func(context.Context, []string) error {
 	if cfg.LookupEnv == nil {
 		cfg.LookupEnv = os.LookupEnv
+		if cfg.ResolveGrant == nil {
+			cfg.ResolveGrant = cliutil.ResolveBrowserGrant
+		}
+		if cfg.ResolveBase == nil {
+			cfg.ResolveBase = func(ctx context.Context) (string, error) {
+				base, err := cliutil.ResolveScenarioAPIBaseURL(ctx, cliutil.ScenarioAPIBaseOptions{Target: "browser-automation-studio"})
+				if err != nil {
+					return "", fmt.Errorf("locate Browser Automation Studio: %w", err)
+				}
+				return base + "/api/v1", nil
+			}
+		}
 	}
 	if cfg.Stdout == nil {
 		cfg.Stdout = io.Discard
@@ -39,7 +65,7 @@ func Handler(cfg Config) func(context.Context, []string) error {
 		cfg.Stderr = io.Discard
 	}
 	if cfg.Client == nil {
-		cfg.Client = &http.Client{Timeout: 45 * time.Second}
+		cfg.Client = &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
 	return func(ctx context.Context, args []string) error {
 		if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
@@ -49,11 +75,28 @@ func Handler(cfg Config) func(context.Context, []string) error {
 		base, _ := cfg.LookupEnv("BAS_BROWSER_API_URL")
 		token, _ := cfg.LookupEnv("VROOLI_AGENT_IDENTITY_TOKEN")
 		grant, _ := cfg.LookupEnv("VROOLI_BROWSER_GRANT_RECEIPT")
+		if strings.TrimSpace(token) != "" {
+			var err error
+			if strings.TrimSpace(grant) == "" && cfg.ResolveGrant != nil {
+				grant, err = cfg.ResolveGrant(ctx, token)
+				if err != nil {
+					return err
+				}
+			}
+			if strings.TrimSpace(base) == "" && strings.TrimSpace(grant) != "" && cfg.ResolveBase != nil {
+				base, err = cfg.ResolveBase(ctx)
+				if err != nil {
+					return err
+				}
+			}
+		}
 		if args[0] == "mcp" {
 			return ServeMCP(ctx, cfg.Stdin, cfg.Stdout, base, token, grant, cfg.Client)
 		}
 		fs := flag.NewFlagSet("vrooli browser", flag.ContinueOnError)
 		fs.SetOutput(cfg.Stderr)
+		var requestFile string
+		fs.StringVar(&requestFile, "request-file", "-", "browser task JSON file or - for stdin")
 		var startURL, backend, mode, instruction, flowName, description, projectID, assertion, required string
 		fs.StringVar(&startURL, "start-url", "", "initial URL checked by the permission owner")
 		fs.StringVar(&backend, "backend", "", "requested BAS backend; the permission owner must authorize and qualify it")
@@ -67,7 +110,7 @@ func Handler(cfg Config) func(context.Context, []string) error {
 		commandArgs := args[1:]
 		sessionID := ""
 		switch args[0] {
-		case "observe", "trace", "close", "act", "draft", "promote":
+		case "observe", "trace", "close", "act", "task", "draft", "promote":
 			if len(commandArgs) == 0 || strings.HasPrefix(commandArgs[0], "-") {
 				return fmt.Errorf("%s requires one session ID", args[0])
 			}
@@ -76,15 +119,16 @@ func Handler(cfg Config) func(context.Context, []string) error {
 		if err := fs.Parse(commandArgs); err != nil {
 			return err
 		}
-		if strings.TrimSpace(base) == "" {
-			return errors.New("BAS_BROWSER_API_URL must be injected by Agent Manager for authenticated browser access")
-		}
 		if strings.TrimSpace(token) == "" {
-			return errors.New("this operation requires the Agent Manager-injected VROOLI_AGENT_IDENTITY_TOKEN; caller identity is never accepted as a command argument")
+			return missingBrowserContext("VROOLI_AGENT_IDENTITY_TOKEN")
 		}
 		if strings.TrimSpace(grant) == "" {
-			return errors.New("this operation requires Agent Manager-injected VROOLI_BROWSER_GRANT_RECEIPT")
+			return missingBrowserContext("VROOLI_BROWSER_GRANT_RECEIPT")
 		}
+		if strings.TrimSpace(base) == "" {
+			return missingBrowserContext("BAS_BROWSER_API_URL")
+		}
+
 		u, err := url.Parse(strings.TrimRight(base, "/"))
 		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 			return errors.New("api base must be an absolute http(s) URL")
@@ -107,7 +151,7 @@ func Handler(cfg Config) func(context.Context, []string) error {
 				openBody["backend"] = backend
 			}
 			path, method, body = "/browser/sessions", http.MethodPost, openBody
-		case "observe", "trace", "close", "act", "draft", "promote":
+		case "observe", "trace", "close", "act", "task", "draft", "promote":
 			if len(pos) != 0 {
 				return fmt.Errorf("unexpected positional arguments for %s", args[0])
 			}
@@ -125,6 +169,22 @@ func Handler(cfg Config) func(context.Context, []string) error {
 				path += "/close"
 				method = http.MethodPost
 				body = map[string]any{}
+			case "task":
+				input := cfg.Stdin
+				if requestFile != "-" {
+					file, err := os.Open(requestFile)
+					if err != nil {
+						return err
+					}
+					defer file.Close()
+					input = file
+				}
+				task, err := readBrowserTask(input)
+				if err != nil {
+					return err
+				}
+				path += "/task"
+				method, body = http.MethodPost, task
 			case "act":
 				if instruction == "" {
 					return errors.New("act requires --instruction <json-file>")
@@ -230,6 +290,30 @@ func Handler(cfg Config) func(context.Context, []string) error {
 	}
 }
 
+// BAS owns the operation vocabulary and validates each operation against the live lease.
+func readBrowserTask(input io.Reader) (map[string]any, error) {
+	const limit = 1 << 20
+	data, err := io.ReadAll(io.LimitReader(input, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > limit {
+		return nil, errors.New("browser task exceeds 1 MiB")
+	}
+	var task map[string]any
+	if err := json.Unmarshal(data, &task); err != nil {
+		return nil, fmt.Errorf("browser task JSON: %w", err)
+	}
+	op, _ := task["operation"].(string)
+	if strings.TrimSpace(op) == "" {
+		return nil, errors.New("browser task requires operation")
+	}
+	if err := rejectAuthorityArguments(task); err != nil {
+		return nil, err
+	}
+	return task, nil
+}
+
 const helpText = `vrooli browser — use the BAS-owned browser session broker
 
 Operations:
@@ -237,12 +321,14 @@ Operations:
   capabilities [--required observe,control]  Preview the current grant and all backend limits before opening
   open --start-url URL [--backend managed|installed|user_attached] [--reuse-mode fresh|clean|reuse]
   observe SESSION_ID
+  task SESSION_ID [--request-file FILE]   Read BAS task JSON from stdin or a file (1 MiB max)
+      Example: echo '{"operation":"click","selector":"button#go"}' | vrooli browser task SESSION_ID
   act SESSION_ID --instruction FILE
   trace SESSION_ID
   draft SESSION_ID --name FLOW --assertion FILE [--description TEXT]
   promote SESSION_ID --project-id PROJECT_ID --name FLOW --assertion FILE
   close SESSION_ID
 
-Set BAS_BROWSER_API_URL and run under Agent Manager with VROOLI_AGENT_IDENTITY_TOKEN and VROOLI_BROWSER_GRANT_RECEIPT. Both values stay in the environment.
+Eligible agents get an isolated browser on demand. Personal tabs require explicit sharing.
 Caller identity is derived by the authenticated owner; it is not a CLI argument.
 `

@@ -69,30 +69,40 @@ func (e *Error) Error() string {
 	if e == nil {
 		return ""
 	}
-	if e.Message != "" {
-		if e.Err != nil {
-			return e.Message + ": " + e.Err.Error()
-		}
-		return e.Message
+	if message := e.messageText(); message != "" {
+		return message
 	}
 	if e.Err != nil && strings.TrimSpace(e.Resource) == "" && strings.TrimSpace(e.Operation) == "" {
 		return e.Err.Error()
 	}
+	return formatTargetError(e.Resource, e.Operation, e.Err)
+}
 
-	target := strings.TrimSpace(e.Resource)
+func (e *Error) messageText() string {
+	if e.Message == "" {
+		return ""
+	}
+	if e.Err == nil {
+		return e.Message
+	}
+	return e.Message + ": " + e.Err.Error()
+}
+
+func formatTargetError(resource, operation string, cause error) string {
+	target := strings.TrimSpace(resource)
 	if target == "" {
 		target = "resource"
 	}
-	action := strings.TrimSpace(e.Operation)
+	action := strings.TrimSpace(operation)
 	switch {
-	case e.Err == nil && action == "":
+	case cause == nil && action == "":
 		return target
-	case e.Err == nil:
+	case cause == nil:
 		return fmt.Sprintf("%s %s", action, target)
 	case action == "":
-		return fmt.Sprintf("%s: %v", target, e.Err)
+		return fmt.Sprintf("%s: %v", target, cause)
 	default:
-		return fmt.Sprintf("%s %s: %v", action, target, e.Err)
+		return fmt.Sprintf("%s %s: %v", action, target, cause)
 	}
 }
 

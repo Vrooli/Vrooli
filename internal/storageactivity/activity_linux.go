@@ -18,6 +18,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 type Snapshot struct {
@@ -40,7 +42,11 @@ func Observe(ctx context.Context, uid uint32) (Snapshot, error) {
 	if !filepath.IsAbs(account.HomeDir) {
 		return Snapshot{}, fmt.Errorf("target user has no absolute home")
 	}
-	return observe(ctx, "/proc", uid, []string{"/tmp", filepath.Join(account.HomeDir, ".vrooli", "tmp", "go-work")})
+	goWork, err := repocontract.RuntimeHomeEntryPath(account.HomeDir, repocontract.HomeKeyGoWork)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	return observe(ctx, "/proc", uid, []string{"/tmp", goWork})
 }
 
 func observe(ctx context.Context, procRoot string, uid uint32, roots []string) (Snapshot, error) {

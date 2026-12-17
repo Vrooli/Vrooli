@@ -217,12 +217,7 @@ func (Service) InventoryField(snapshot hostinventory.Snapshot, field string) (st
 	case "gpu_count":
 		return fmt.Sprintf("%d", len(snapshot.GPUs)), nil
 	case "first_gpu_summary":
-		for _, gpu := range snapshot.GPUs {
-			if gpu.Name != "" {
-				return fmt.Sprintf("%s,%d,%d", gpu.Name, gpu.DedicatedVRAMUsedBytes()/hostBytesPerMegabyte, gpu.DedicatedVRAMBytes()/hostBytesPerMegabyte), nil
-			}
-		}
-		return "", nil
+		return firstGPUInventorySummary(snapshot.GPUs), nil
 	case "cpu_cores":
 		return fmt.Sprintf("%d", snapshot.CPU.Cores), nil
 	case "memory_total_mb":
@@ -232,4 +227,14 @@ func (Service) InventoryField(snapshot hostinventory.Snapshot, field string) (st
 	default:
 		return "", fmt.Errorf("unknown host inventory field %q", field)
 	}
+}
+
+func firstGPUInventorySummary(gpus []hostinventory.GPU) string {
+	for _, gpu := range gpus {
+		if gpu.Name == "" {
+			continue
+		}
+		return fmt.Sprintf("%s,%d,%d", gpu.Name, gpu.DedicatedVRAMUsedBytes()/hostBytesPerMegabyte, gpu.DedicatedVRAMBytes()/hostBytesPerMegabyte)
+	}
+	return ""
 }

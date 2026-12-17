@@ -20,9 +20,33 @@ func UXOwnerRoutes() []UXOwnerRoute {
 	}
 }
 
+const UXRegionsHelp = `Find reusable components before redesigning a TSX view.
+
+  vrooli ux check regions <consumer.tsx> [--all] [--json]
+  vrooli ux check regions <consumer.tsx> <Component> <preview.tsx> [--line=N] [requiredProp ...] [--json | --fixture=path]
+
+Paths are relative to your working directory. The preview path sets the import
+base. The command prints source without executing it or writing the preview.
+The inventory lists relative imports. Add --all for package imports.
+For repeated components, select a unique opening line with --line=N. Review
+local and dynamic components separately. A bare prop checks presence. Use
+readOnly=true to require a literal true value. Use prop=identifier to preserve
+a named binding, including children=brief for a text fallback. This checks the
+invocation only. Verify the callback and fallback in use. With --fixture=path, export
+the listed inputs from that module. Save the printed TSX at the preview path,
+mount it with the original providers and styles, then replay the journey.
+
+Example from the repository root
+  vrooli ux check regions scenarios/web-console/ui/src/components/ArchiveDrawer.tsx
+  vrooli ux check regions scenarios/web-console/ui/src/components/ArchiveDrawer.tsx MessagesPane preview.tsx readOnly=true sessionId focusEventId focusSequence onSendToComposer --fixture=scenarios/web-console/ui/tests/e2e/archive-reader.sample.js
+
+Requires Node.js and the installed dependencies in packages/ux-feature-audit-tools.
+`
+
 func UXCheckRoutes() []UXOwnerRoute {
 	return []UXOwnerRoute{
 		{"packet", "notification-hub", []string{"pages", "check"}, "Check a decision page and optional cover without sending or storing it"},
+		{"regions", "node", []string{"packages/ux-feature-audit-tools/component-region.mjs"}, "Find imported TSX components and extract an existing invocation for a preview"},
 		{"workspace", "react-component-library", []string{"workspaces", "get"}, "Read the exact saved workspace aggregate and revision"},
 		{"asset", "react-component-library", []string{"asset", "check"}, "Inspect a shared asset's gates and retained evidence without refreshing them"},
 		{"adoption", "react-component-library", []string{"adoptions", "preflight"}, "Inspect the tokens, styles, and dependencies a shared asset requires in a scenario"},
@@ -61,6 +85,7 @@ func uxDescription() string {
 		lines = append(lines, "vrooli ux "+route.Verb+"   "+route.Purpose+" ("+route.Command+" "+strings.Join(route.Owner, " ")+").")
 	}
 	lines = append(lines,
+		"vrooli ux check regions <consumer.tsx>   Find reusable components and preview inputs offline before a redesign.",
 		"vrooli ux check   Inspect a shared asset, preflight an adoption, or check a workspace, experience contract, or decision packet.",
 		"",
 		"Run a verb with --help for its arguments. A rendered alternative still needs a served-task comparison before acceptance.",

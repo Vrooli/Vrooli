@@ -94,7 +94,7 @@ func Decide(req CapacityRequest, snapshot hostinventory.Snapshot, ledger []Capac
 				"current memory PSI is unavailable; admission conservatively refuses more RAM", policy.SwapPressureThresholdPct)}
 		case kernel.Insufficient:
 			if req.NoReclaim {
-				return Verdict{Kind: VerdictDeny, Refusal: refusal, Reason: fmt.Sprintf("insufficient %s: needs %s and %s is free (no-reclaim request: other owners' claims were not counted)", req.ResourceKind, say(floor.amount), say(free))}
+				return Verdict{Kind: VerdictDeny, Refusal: refusal, Reason: fmt.Sprintf("insufficient %s: needs %s and %s is free (no-reclaim request: other owners' claims were not reclaimed)", req.ResourceKind, say(floor.amount), say(free))}
 			}
 			return Verdict{Kind: VerdictDeny, Refusal: refusal, Reason: fmt.Sprintf("insufficient %s: needs %s and %s is available now (%s free + %s held by claims already reclaimable at this priority); if every claim reclaimable at this priority went idle %s would be available",
 				req.ResourceKind, say(floor.amount), say(availableNow), say(free), say(availableNow-free), say(free+kernel.Returned(yielding, pool)))}

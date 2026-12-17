@@ -266,8 +266,8 @@ func TestDecideDenialStatesWhatWasCounted(t *testing.T) {
 	noReclaim := vramReq(6, 6, PriorityInteractive)
 	noReclaim.NoReclaim = true
 	v = Decide(noReclaim, snapshotWith(16, 15), ledger, DefaultPolicy(), now)
-	if !strings.Contains(v.Reason, "no-reclaim request") || !strings.Contains(v.Reason, "were not counted") {
-		t.Errorf("no-reclaim reason %q must say other owners' claims were not counted", v.Reason)
+	if !strings.Contains(v.Reason, "no-reclaim request") || !strings.Contains(v.Reason, "were not reclaimed") {
+		t.Errorf("no-reclaim reason %q must say other owners' claims were not reclaimed", v.Reason)
 	}
 }
 
@@ -394,6 +394,35 @@ func TestDecideChargesOperationBudgetsAboveObservedUsage(t *testing.T) {
 			v := Decide(tc.req, host, tc.ledger, DefaultPolicy(), now)
 			if v.Kind != tc.want {
 				t.Fatalf("kind = %q, want %q (%s)", v.Kind, tc.want, v.Reason)
+			}
+		})
+	}
+}
+
+func TestMissingGPUUsageCannotFundWork(t *testing.T) {
+	now := time.Date(2026, 12, 14, 11, 0, 0, 0, time.UTC)
+	req := vramReq(4, 4, PriorityBatch)
+	policy := DefaultPolicy()
+	for _, status := range []string{"", "unsupported", "error", "measured"} {
+		t.Run("usage-"+status, func(t *testing.T) {
+			snap := snapshotWith(16, 0)
+			snap.GPUs[0].VRAMUsedStatus = status
+			decision := Decide(req, snap, nil, policy, now)
+			free, known := FreeCapacity(ResourceKindVRAM, gpu(0), snap, nil, policy, now)
+			samples := SampleUsage(snap, nil, policy, now)
+			if status == "measured" {
+				if decision.Kind != VerdictGrant || !known || free != 16*gib || len(samples) != 1 || samples[0].Measured == nil || *samples[0].Measured != 0 {
+					t.Fatalf("lost measured zero: %+v free=%d samples=%+v", decision, free, samples)
+				}
+				return
+			}
+			if decision.Kind != VerdictDeny || decision.GrantedBytes != 0 || known || free != 0 || len(samples) != 0 {
+				t.Fatalf("unknown usage treated as free: %+v free=%d known=%t samples=%+v", decision, free, known, samples)
+			}
+			hours := []UsageHour{{Pool: poolOf(req.ResourceKind, req.GPUIndex), Hour: now.Add(time.Hour), Samples: 60, Total: 16 * gib}}
+			windows := JobWindows(snap, []CapacityRequest{req}, hours, now, time.Hour)
+			if len(windows) == 0 || windows[0].Outlook != "unknown" || len(windows[0].MissingPools) != 1 {
+				t.Fatalf("history substituted for missing GPU: %+v", windows)
 			}
 		})
 	}

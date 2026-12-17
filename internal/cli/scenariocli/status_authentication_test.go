@@ -76,6 +76,25 @@ func TestStatusOmitsAuthenticationForScenarioWithoutProfile(t *testing.T) {
 	}
 }
 
+func TestStatusClarifiesProviderWhenLifecycleModeIsUndeclared(t *testing.T) {
+	auth := &lifecycle.AuthenticationStatus{
+		Profile:    "scenario_authenticator",
+		Configured: lifecycle.AuthModeResolution{Source: lifecycle.AuthModeSourceManifest},
+		Processes:  []lifecycle.ProcessAuthentication{{Step: "start-api", PID: 4321, Providers: "scenario_authenticator"}},
+	}
+	var human bytes.Buffer
+	WriteAuthenticationHuman(&human, auth)
+	for _, want := range []string{
+		"Authentication: profile=scenario_authenticator mode=(none) source=manifest-default",
+		"No lifecycle mode is declared; provider status below reflects the process environment.",
+		"start-api pid=4321 mode=(none) source=unrecorded providers=scenario_authenticator",
+	} {
+		if !strings.Contains(human.String(), want) {
+			t.Fatalf("missing %q in:\n%s", want, human.String())
+		}
+	}
+}
+
 func TestStatusNamesPersonalLocalRiskAndRefusal(t *testing.T) {
 	cases := []struct {
 		name  string

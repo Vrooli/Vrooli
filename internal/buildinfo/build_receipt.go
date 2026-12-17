@@ -34,8 +34,12 @@ func NewExecutableBuildReceipt(source ExecutableFingerprintReceipt, context GoBu
 
 func (r ExecutableBuildReceipt) Fingerprint() string { return r.SourceFingerprint }
 
+func receiptExecutableName(name string) string {
+	return strings.TrimSuffix(filepath.Base(strings.TrimSpace(name)), ".exe")
+}
+
 func (r ExecutableBuildReceipt) MatchesExecutable(name string) bool {
-	name = strings.TrimSuffix(filepath.Base(strings.TrimSpace(name)), ".exe")
+	name = receiptExecutableName(name)
 	if r.Version != BuildReceiptVersion || r.Executable != name || !isSHA256(r.SourceFingerprint) ||
 		r.Context.CompilerInputFileCount <= 0 || (name == "vrooli" && !isSHA256(r.Context.RuntimeHomeSnapshotDigest)) {
 		return false
@@ -68,6 +72,10 @@ func WriteExecutableBuildReceipt(executable string, receipt ExecutableBuildRecei
 		return err
 	}
 	path := VersionedBuildReceiptPath(executable)
+	return writeVersionedBuildReceipt(path, executable, encoded)
+}
+
+func writeVersionedBuildReceipt(path, executable string, encoded []byte) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".build-receipt-*")
 	if err != nil {
 		return err
@@ -134,18 +142,31 @@ func SidecarMatchesExecutableBuildContext(executable, executableName string, exp
 	if err != nil {
 		return false
 	}
+	actual, err := ReadPublishedBuildReceipt(executable, executableName)
+	return err == nil && actual.ContextFingerprint == expectedFingerprint
+}
+
+// ReadPublishedBuildReceipt validates the executable name, receipt contents
+// and publication order in one read. Callers launching the image must hold
+// the publication lock through process creation.
+func ReadPublishedBuildReceipt(executable, executableName string) (ExecutableBuildReceipt, error) {
 	info, err := os.Stat(executable)
 	if err != nil {
-		return false
+		return ExecutableBuildReceipt{}, err
 	}
 	receiptInfo, err := os.Stat(VersionedBuildReceiptPath(executable))
-	if err != nil || receiptInfo.ModTime().Before(info.ModTime()) {
-		return false
+	if err != nil {
+		return ExecutableBuildReceipt{}, err
+	}
+	if receiptInfo.ModTime().Before(info.ModTime()) {
+		return ExecutableBuildReceipt{}, errors.New("build receipt predates executable")
 	}
 	actual, err := ReadExecutableBuildReceipt(executable)
 	if err != nil {
-		return false
+		return ExecutableBuildReceipt{}, err
 	}
-	return actual.MatchesExecutable(executableName) &&
-		actual.ContextFingerprint == expectedFingerprint
+	if actual.Executable != receiptExecutableName(executableName) {
+		return ExecutableBuildReceipt{}, fmt.Errorf("unexpected executable in build receipt: %q", actual.Executable)
+	}
+	return actual, nil
 }

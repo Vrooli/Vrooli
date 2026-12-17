@@ -55,10 +55,11 @@ func deferSpec() commandtree.Spec[CommandID] {
 
 func queueSpec() commandtree.Spec[CommandID] {
 	return commandtree.Spec[CommandID]{
-		Name: string(CommandQueue), Summary: "Show deferred work (waiting and why, running, finished), or: queue show|cancel <id>, queue run [--once]", Group: groupRun,
+		Name: string(CommandQueue), Summary: "Show deferred work (waiting and why, running, finished), or: queue show|cancel <id>, queue reschedule <id> --after <time>, queue run [--once]", Group: groupRun,
 		Args: commandtree.ArgSchema{
-			Positionals: []commandtree.PositionalArg{{Name: "action", Description: "show|cancel|run (default: list)"}, {Name: "id", Description: "Job id for show and cancel"}},
+			Positionals: []commandtree.PositionalArg{{Name: "action", Description: "show|cancel|reschedule|run (default: list)"}, {Name: "id", Description: "Job id for show, cancel and reschedule"}},
 			Options: []commandtree.OptionArg{
+				{Name: "--after", ValueName: "time", Description: "With reschedule: new earliest start (RFC3339 or delay such as 2h)"},
 				{Name: "--once", Description: "With run: one pass, then exit"},
 				commandtree.JSONOption(),
 			},
@@ -198,9 +199,10 @@ type QueueArgs struct {
 	Action string
 	ID     string
 	Once   bool
+	After  time.Time
 }
 
-// ParseQueueRequest parses `vrooli capacity queue [show|cancel <id> | run [--once]]`.
+// ParseQueueRequest parses `vrooli capacity queue [show|cancel <id> | reschedule <id> --after <time> | run [--once]]`.
 func ParseQueueRequest(args []string) (QueueArgs, error) {
 	const command = "capacity queue"
 	parsed, err := parse(CommandQueue, command, args)
@@ -219,12 +221,23 @@ func ParseQueueRequest(args []string) (QueueArgs, error) {
 		if out.ID != "" {
 			return QueueArgs{}, clipolicy.UsageErrorf(command, "queue %s takes no id", out.Action)
 		}
-	case "show", "cancel":
+	case "show", "cancel", "reschedule":
 		if out.ID == "" {
 			return QueueArgs{}, clipolicy.UsageErrorf(command, "queue %s needs a job id", out.Action)
 		}
 	default:
-		return QueueArgs{}, clipolicy.UsageErrorf(command, "unknown queue action %q (want show, cancel or run)", out.Action)
+		return QueueArgs{}, clipolicy.UsageErrorf(command, "unknown queue action %q (want show, cancel, reschedule or run)", out.Action)
+	}
+	if out.Action == "reschedule" {
+		out.After, err = parseWhen(command, "--after", parsed.FlagValue("--after"), time.Now())
+		if err != nil {
+			return QueueArgs{}, err
+		}
+		if out.After.IsZero() {
+			return QueueArgs{}, clipolicy.UsageErrorf(command, "queue reschedule needs --after")
+		}
+	} else if parsed.HasFlag("--after") {
+		return QueueArgs{}, clipolicy.UsageErrorf(command, "--after goes with queue reschedule")
 	}
 	if out.Once && out.Action != "run" {
 		return QueueArgs{}, clipolicy.UsageErrorf(command, "--once goes with queue run")
@@ -257,8 +270,19 @@ func ParseRunRequest(args []string) (capacityapp.RunRequest, error) {
 	return capacityapp.RunRequest{Owner: parsed.FlagValue("--owner"), Tier: tier, Demand: demand, NoReclaim: parsed.HasFlag("--no-reclaim"), Argv: argv}, nil
 }
 
+// Environment overrides belong to the runner, never to CLI receipts.
+func receiptJob(job schedule.Job) schedule.Job {
+	if job.Command != nil {
+		cmd := *job.Command
+		cmd.Env = nil
+		job.Command = &cmd
+	}
+	return job
+}
+
 // RenderDefer prints the job id and what it waits for.
 func RenderDefer(w io.Writer, format cliout.Format, out capacityapp.DeferOutput) error {
+	out.Job = receiptJob(out.Job)
 	return cliout.RenderJSONOr(w, format, func(w io.Writer) error { return cliout.WriteJSON(w, out) }, func(w io.Writer) error {
 		fmt.Fprintf(w, "queued %s (%s)\n", out.Job.ID, strings.Join(out.Job.Command.Argv, " "))
 		fmt.Fprintln(w, "it starts by itself when all of these hold:")
@@ -337,6 +361,7 @@ func needsLabel(job capacityapp.QueueJob) string {
 
 // RenderQueueJob renders one job.
 func RenderQueueJob(w io.Writer, format cliout.Format, out capacityapp.QueueJobDetail) error {
+	out.Job = receiptJob(out.Job)
 	return cliout.RenderJSONOr(w, format, func(w io.Writer) error { return cliout.WriteJSON(w, out) }, func(w io.Writer) error {
 		job := out.Job
 		series := ""

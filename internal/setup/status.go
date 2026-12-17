@@ -50,7 +50,7 @@ func (s *setupService) runSetupStatus(root, home string, opts Options, stdout io
 		return err
 	}
 	if phase == "setup" {
-		requirements = bootstrapAwareRequirements(requirements)
+		requirements = bootstrapAwareRequirements(requirements, opts.bootstrapTools())
 		if executable, executableErr := s.deps.osExecutable(); executableErr == nil {
 			requirements = addOnboardingApplyPrivilegeRequirement(requirements, executable)
 		}
@@ -63,7 +63,7 @@ func (s *setupService) runSetupStatus(root, home string, opts Options, stdout io
 	verdict := verifySetupReadiness(root, report, nil)
 	broker := s.deps.inspectPrivilegeBroker()
 	if opts.JSON {
-		return renderSetupStatus(stdout, phase, report, verdict, broker)
+		return renderSetupStatus(stdout, phase, report, verdict, &broker, opts.Profile)
 	}
 	if verdict.Source == ReadinessSourceUnavailable {
 		_, _ = fmt.Fprintf(stdout, "[INFO]    Readiness: unverified (%s)\n", verdict.Reason)
@@ -95,6 +95,7 @@ func (s *setupService) runSetupStatus(root, home string, opts Options, stdout io
 type SetupStatusReport struct {
 	Version         string                       `json:"version"`
 	Phase           string                       `json:"phase"`
+	Profile         string                       `json:"profile,omitempty"`
 	Environment     string                       `json:"environment"`
 	Readiness       SetupReadiness               `json:"readiness"`
 	Tools           []hostreqkit.ToolStatus      `json:"tools"`
@@ -114,10 +115,11 @@ type SetupStatusMissing struct {
 // branch on it and ignore unknown fields.
 const SetupStatusReportVersion = "1"
 
-func renderSetupStatus(stdout io.Writer, phase string, report hostreqkit.Report, verdict SetupReadiness, broker ...privilegebroker.SetupStatus) error {
+func renderSetupStatus(stdout io.Writer, phase string, report hostreqkit.Report, verdict SetupReadiness, broker *privilegebroker.SetupStatus, profile string) error {
 	payload := SetupStatusReport{
 		Version:     SetupStatusReportVersion,
 		Phase:       phase,
+		Profile:     profile,
 		Environment: report.Environment,
 		Readiness:   verdict,
 		Tools:       append([]hostreqkit.ToolStatus{}, report.Tools...),
@@ -125,8 +127,8 @@ func renderSetupStatus(stdout io.Writer, phase string, report hostreqkit.Report,
 		Missing:     SetupStatusMissing{Required: append([]string{}, report.MissingRequired...), Optional: append([]string{}, report.MissingOptional...)},
 		Host:        report.Host,
 	}
-	if len(broker) > 0 {
-		payload.PrivilegeBroker = &broker[0]
+	if broker != nil {
+		payload.PrivilegeBroker = broker
 	}
 	return cliout.WriteJSON(stdout, payload)
 }
@@ -174,7 +176,7 @@ func (s *setupService) runSetupExplain(root, home string, opts Options, stdout i
 	if err != nil {
 		return err
 	}
-	requirements = bootstrapAwareRequirements(requirements)
+	requirements = bootstrapAwareRequirements(requirements, opts.bootstrapTools())
 	if executable, executableErr := s.deps.osExecutable(); executableErr == nil {
 		requirements = addOnboardingApplyPrivilegeRequirement(requirements, executable)
 	}

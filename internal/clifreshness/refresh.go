@@ -8,10 +8,12 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	platform "github.com/vrooli/platform-go"
@@ -39,6 +41,10 @@ const (
 )
 
 const defaultBuildLockTimeout = 3 * time.Minute
+
+// Keep a stalled compiler from holding the checkout lock indefinitely.
+// Cold builds get a separate budget from waiting for another publisher.
+const localBuildTimeout = 10 * time.Minute
 const refreshTraceThreshold = 100 * time.Millisecond
 
 // RefreshDisposition describes whether command dispatch may continue after
@@ -85,9 +91,7 @@ func LocalCLIPath(root string) string {
 // Seams keep the decision testable without compiling a CLI or replacing a
 // process during a test.
 var (
-	buildContextFn = func(root string) (buildinfo.GoBuildContext, error) {
-		return setup.ComputeLocalCLIContext(root)
-	}
+	buildContextFn               = setup.ResolveLocalCLIContext
 	embeddedContextFingerprintFn = func() string { return strings.TrimSpace(buildinfo.BuildContextFingerprint) }
 	buildLocalCLI                = setup.BuildLocalCLI
 	activationActive             = activationInProgress
@@ -150,7 +154,7 @@ func MaybeReexec(ctx context.Context, root string, args []string, stderr io.Writ
 		currentProcessVerified.Store(true)
 		return RefreshResult{Disposition: RefreshContinue}
 	}
-	buildContext, err := buildContextFn(root)
+	buildContext, err := buildContextFn(ctx, root)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "vrooli: source receipt unavailable (%v).\n", firstLine(err))
 		return freshnessFailure(args, stderr, FailureSourceReceiptUnavailable)
@@ -162,7 +166,7 @@ func MaybeReexec(ctx context.Context, root string, args []string, stderr io.Writ
 	}
 	local := LocalCLIPath(root)
 	running, _ := executablePath()
-	runningLocal := filepath.Clean(running) == filepath.Clean(local)
+	runningLocal := isCheckoutImage(local, running)
 	if token := strings.TrimSpace(os.Getenv(EnvDepth)); token != "" {
 		if token == wanted && embeddedContextFingerprintFn() == wanted {
 			_ = os.Unsetenv(EnvDepth)
@@ -182,28 +186,15 @@ func MaybeReexec(ctx context.Context, root string, args []string, stderr io.Writ
 			return freshnessFailure(args, stderr, reason)
 		}
 	}
-	if publishedReceipt(local, buildContext) {
-		// A build for exactly these compiler inputs is already published. The
-		// only question left is whether this process is that build.
-		if running == local && embeddedContextFingerprintFn() == wanted {
-			currentProcessVerified.Store(true)
-			return RefreshResult{Disposition: RefreshContinue}
-		}
-		release, wait, lockErr := acquireBuildLock(ctx, local)
-		if lockErr != nil {
-			traceRefresh(stderr, "published-lock", traceOutcome(lockErr, "acquired"), wait, 0)
-			_, _ = fmt.Fprintf(stderr, "vrooli: cannot verify the published CLI while another refresh is active (%v).\n", firstLine(lockErr))
-			return freshnessFailure(args, stderr, refreshFailureFor(lockErr))
-		}
-		if publishedReceipt(local, buildContext) {
-			traceRefresh(stderr, "published-lock", "reused", wait, 0)
-			return runVerifiedRefreshedCLI(ctx, root, local, args, stderr, wanted, release)
-		}
-		release()
+	// A current installed image needs no checkout publication. A mapped
+	// checkout image also requires its own publication to be intact.
+	current := embeddedContextFingerprintFn() == wanted
+	if current && !runningLocal {
+		currentProcessVerified.Store(true)
+		return RefreshResult{Disposition: RefreshContinue}
 	}
-	if running != local && embeddedContextFingerprintFn() == wanted {
-		// This executable already contains the checkout's compiler inputs and
-		// no local build is needed.
+	local, observed := selectPublication(local, buildContext.GoEnvironmentDigest)
+	if current && observed == wanted {
 		currentProcessVerified.Store(true)
 		return RefreshResult{Disposition: RefreshContinue}
 	}
@@ -211,7 +202,7 @@ func MaybeReexec(ctx context.Context, root string, args []string, stderr io.Writ
 		_, _ = fmt.Fprintf(stderr, "vrooli: cannot prepare the local CLI refresh directory (%v).\n", firstLine(err))
 		return freshnessFailure(args, stderr, FailureBuildFailed)
 	}
-	refreshedFingerprint, releaseBuildLock, err := buildUnderLock(ctx, root, local, stderr)
+	refreshedFingerprint, releaseBuildLock, err := buildUnderLock(ctx, root, local, observed, wanted, stderr)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "vrooli: local refresh failed (%v).\n", firstLine(err))
 		return freshnessFailure(args, stderr, refreshFailureFor(err))
@@ -236,29 +227,13 @@ func refreshFailureFor(err error) RefreshFailureReason {
 }
 
 func runVerifiedRefreshedCLI(ctx context.Context, root, local string, args []string, stderr io.Writer, expectedFingerprint string, releaseBuildLock func()) RefreshResult {
-	var releaseOnce sync.Once
-	release := func() {
-		if releaseBuildLock != nil {
-			releaseOnce.Do(releaseBuildLock)
-		}
-	}
-	if releaseBuildLock != nil {
-		defer release()
-	}
+	// buildUnderLock transferred the verified publication and its lock.
+	defer releaseBuildLock()
 	if err := ctx.Err(); err != nil {
 		_, _ = fmt.Fprintf(stderr, "vrooli: local refresh canceled before launch (%v).\n", firstLine(err))
 		return freshnessFailure(args, stderr, FailureBuildFailed)
 	}
-	receipt, err := buildinfo.ReadExecutableBuildReceipt(local)
-	if err != nil || receipt.ContextFingerprint != expectedFingerprint || !buildinfo.SidecarMatchesExecutableBuildContext(local, "vrooli", receipt.Context) {
-		_, _ = fmt.Fprintf(stderr, "vrooli: refreshed CLI output receipt could not be verified before launch.\n")
-		return freshnessFailure(args, stderr, FailureOutputReceiptMismatch)
-	}
-	if err := ctx.Err(); err != nil {
-		_, _ = fmt.Fprintf(stderr, "vrooli: local refresh canceled before launch (%v).\n", firstLine(err))
-		return freshnessFailure(args, stderr, FailureBuildFailed)
-	}
-	code, started, launchErr := runRefreshedCLI(local, args, stderr, expectedFingerprint, release)
+	code, started, launchErr := runRefreshedCLI(local, args, stderr, expectedFingerprint, releaseBuildLock)
 	if started {
 		return RefreshResult{Disposition: RefreshReexecuted, ExitCode: code}
 	}
@@ -268,10 +243,9 @@ func runVerifiedRefreshedCLI(ctx context.Context, root, local string, args []str
 	// dispatch. Other launch failures remain visible and fail closed.
 	repairBuildFailed := false
 	if errors.Is(launchErr, os.ErrNotExist) {
-		if err := buildLocalCLI(ctx, root, local); err == nil {
-			receipt, receiptErr := buildinfo.ReadExecutableBuildReceipt(local)
-			if receiptErr == nil && receipt.ContextFingerprint == expectedFingerprint && buildinfo.SidecarMatchesExecutableBuildContext(local, "vrooli", receipt.Context) {
-				code, started, launchErr = runRefreshedCLI(local, args, stderr, expectedFingerprint, release)
+		if err := buildWithDeadline(ctx, root, local); err == nil {
+			if publishedFingerprint(local) == expectedFingerprint {
+				code, started, launchErr = runRefreshedCLI(local, args, stderr, expectedFingerprint, releaseBuildLock)
 				if started {
 					return RefreshResult{Disposition: RefreshReexecuted, ExitCode: code}
 				}
@@ -346,6 +320,10 @@ func isReadOnlyCommand(args []string) bool {
 		case "blueprint":
 			return len(words) >= 3 && (words[2] == "list" || words[2] == "info")
 		}
+	case "ux":
+		// Region discovery parses TSX and prints source. The preview argument
+		// only sets the import base. Other UX checks can start live captures.
+		return len(words) == 3 && words[1] == "check" && words[2] == "regions"
 	case "runtime":
 		// Agent Manager uses this owner command for a bounded, read-only
 		// executor inventory. Refreshing the CLI here can re-exec a child
@@ -413,14 +391,90 @@ func commandWords(args []string, limit int) []string {
 	return words
 }
 
-func publishedReceipt(local string, context buildinfo.GoBuildContext) bool {
-	return buildinfo.SidecarMatchesExecutableBuildContext(local, "vrooli", context)
+// Keep the project build path stable for setup and older callers. A different
+// Go environment may need different bytes for the same checkout. Bound storage
+// independently of source edits and environment churn. Slot collisions only
+// affect reuse: buildUnderLock always verifies the full compiler fingerprint.
+const alternateSlots = 3
+
+func alternateCLIPath(primary string, slot int) string {
+	return filepath.Join(filepath.Dir(primary), fmt.Sprintf(".cli-env-%d", slot), "vrooli")
+}
+
+func isCheckoutImage(primary, running string) bool {
+	running = filepath.Clean(running)
+	if running == primary {
+		return true
+	}
+	for i := range alternateSlots {
+		if running == alternateCLIPath(primary, i) {
+			return true
+		}
+	}
+	return false
+}
+
+func selectPublication(primary, environment string) (string, string) {
+	receipt, err := buildinfo.ReadPublishedBuildReceipt(primary, "vrooli")
+	if err != nil || receipt.Context.Target != "./cmd/vrooli" {
+		return primary, ""
+	}
+	if receipt.Context.GoEnvironmentDigest == environment {
+		return primary, receipt.ContextFingerprint
+	}
+
+	// Prefer an existing match even if an earlier slot was removed. These reads
+	// are hints only. Each destination owns its own publication lock.
+	empty := ""
+	for i := range alternateSlots {
+		path := alternateCLIPath(primary, i)
+		r, err := buildinfo.ReadPublishedBuildReceipt(path, "vrooli")
+		if err != nil || r.Context.Target != "./cmd/vrooli" {
+			if empty == "" {
+				empty = path
+			}
+		} else if r.Context.GoEnvironmentDigest == environment {
+			return path, r.ContextFingerprint
+		}
+	}
+	if empty != "" {
+		return empty, ""
+	}
+	// The environment is a SHA-256 hex digest from a validated context.
+	path := alternateCLIPath(primary, int(environment[0])%alternateSlots)
+	return path, publishedFingerprint(path)
+}
+
+// publishedFingerprint returns an empty string for any unusable publication.
+func publishedFingerprint(local string) string {
+	receipt, err := buildinfo.ReadPublishedBuildReceipt(local, "vrooli")
+	if err != nil || receipt.Context.Target != "./cmd/vrooli" {
+		return ""
+	}
+	return receipt.ContextFingerprint
+}
+
+func buildWithDeadline(ctx context.Context, root, local string) error {
+	// The compiler runs in its own process group. Forward termination through
+	// its context only while building, leaving command signal handling intact.
+	signals, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+	buildCtx, cancel := context.WithTimeout(signals, localBuildTimeout)
+	defer cancel()
+	err := buildLocalCLI(buildCtx, root, local)
+	if errors.Is(buildCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
+		return fmt.Errorf("local CLI compilation exceeded %s: %w", localBuildTimeout, context.DeadlineExceeded)
+	}
+	if err == nil {
+		return buildCtx.Err()
+	}
+	return err
 }
 
 // buildUnderLock serializes refreshes across concurrent agents. A sibling that
 // already published a fresh build makes this cheap: the surface is rechecked
 // inside the lock.
-func buildUnderLock(ctx context.Context, root, local string, stderr io.Writer) (string, func(), error) {
+func buildUnderLock(ctx context.Context, root, local, observed, wanted string, stderr io.Writer) (string, func(), error) {
 	release, wait, err := acquireBuildLock(ctx, local)
 	if err != nil {
 		traceRefresh(stderr, "build-lock", traceOutcome(err, "acquired"), wait, 0)
@@ -434,33 +488,36 @@ func buildUnderLock(ctx context.Context, root, local string, stderr io.Writer) (
 		releaseLock()
 		return "", nil, err
 	}
-	// Choose the build surface after lock acquisition. A waiter can now reuse
-	// the winner or capture a newer workspace state without overwriting it with
-	// a snapshot taken before the lock wait.
-	buildContext, err := buildContextFn(root)
-	if err != nil {
-		traceRefresh(stderr, "build-lock", "context-failed", wait, time.Since(workStarted))
-		releaseLock()
-		return "", nil, fmt.Errorf("resolve source context under refresh lock: %w", err)
+	// An exact match already proves the caller’s snapshot. Re-resolve the
+	// checkout only for a different winner before deciding to reuse it. Otherwise
+	// the builder itself selects the authoritative snapshot under this lock,
+	// so a second full compiler scan would be discarded.
+	published := publishedFingerprint(local)
+	if published != "" && published != observed && published != wanted {
+		buildContext, err := buildContextFn(ctx, root)
+		if err != nil {
+			traceRefresh(stderr, "build-lock", "context-failed", wait, time.Since(workStarted))
+			releaseLock()
+			return "", nil, fmt.Errorf("resolve source context under refresh lock: %w", err)
+		}
+		wanted, err = buildContext.Fingerprint()
+		if err != nil {
+			traceRefresh(stderr, "build-lock", "fingerprint-failed", wait, time.Since(workStarted))
+			releaseLock()
+			return "", nil, fmt.Errorf("fingerprint source context under refresh lock: %w", err)
+		}
 	}
-	fingerprint, err := buildContext.Fingerprint()
-	if err != nil {
-		traceRefresh(stderr, "build-lock", "fingerprint-failed", wait, time.Since(workStarted))
-		releaseLock()
-		return "", nil, fmt.Errorf("fingerprint source context under refresh lock: %w", err)
-	}
-	// A sibling may have published this exact surface while we waited.
-	if publishedReceipt(local, buildContext) {
+	if published == wanted {
 		traceRefresh(stderr, "build-lock", "reused", wait, time.Since(workStarted))
-		return fingerprint, releaseLock, nil
+		return wanted, releaseLock, nil
 	}
-	if err := buildLocalCLI(ctx, root, local); err != nil {
+	if err := buildWithDeadline(ctx, root, local); err != nil {
 		traceRefresh(stderr, "build-lock", "build-failed", wait, time.Since(workStarted))
 		releaseLock()
 		return "", nil, err
 	}
-	receipt, err := buildinfo.ReadExecutableBuildReceipt(local)
-	if err != nil || !buildinfo.SidecarMatchesExecutableBuildContext(local, "vrooli", receipt.Context) {
+	built := publishedFingerprint(local)
+	if built == "" {
 		traceRefresh(stderr, "build-lock", "receipt-failed", wait, time.Since(workStarted))
 		releaseLock()
 		return "", nil, fmt.Errorf("%w: local CLI build completed without a valid published compiler context", ErrOutputReceiptMismatch)
@@ -471,7 +528,7 @@ func buildUnderLock(ctx context.Context, root, local string, stderr io.Writer) (
 		return "", nil, err
 	}
 	traceRefresh(stderr, "build-lock", "built", wait, time.Since(workStarted))
-	return receipt.ContextFingerprint, releaseLock, nil
+	return built, releaseLock, nil
 }
 
 func acquireBuildLock(ctx context.Context, local string) (func(), time.Duration, error) {

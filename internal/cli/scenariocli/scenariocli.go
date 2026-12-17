@@ -446,6 +446,9 @@ func WriteAuthenticationHuman(w io.Writer, auth *lifecycle.AuthenticationStatus)
 	}
 	_, _ = fmt.Fprintln(w)
 	_, _ = fmt.Fprintf(w, "Authentication: profile=%s mode=%s source=%s\n", auth.Profile, displayAuthValue(auth.Configured.Mode), auth.Configured.Source)
+	if strings.TrimSpace(auth.Configured.Mode) == "" {
+		_, _ = fmt.Fprintln(w, "  No lifecycle mode is declared; provider status below reflects the process environment.")
+	}
 	for _, proc := range auth.Processes {
 		if proc.Error != "" {
 			_, _ = fmt.Fprintf(w, "  %s pid=%d mode=unobservable (%s)\n", proc.Step, proc.PID, proc.Error)

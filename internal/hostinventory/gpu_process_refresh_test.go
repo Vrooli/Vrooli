@@ -147,3 +147,24 @@ func TestRefreshReplacesCachedGPUMemoryUsedWithACurrentReading(t *testing.T) {
 		}
 	})
 }
+
+func TestLiveTelemetryRefreshesCountersAndOccupancyInTwoCommands(t *testing.T) {
+	const counters = "nvidia-smi --query-gpu=index,name,uuid,driver_version,utilization.gpu,utilization.memory,memory.total,memory.used,temperature.gpu,fan.speed,power.draw,power.limit,clocks.sm,clocks.mem --format=csv,noheader,nounits"
+	const processes = "nvidia-smi pmon -s m -c 1"
+	cmd := &shelltest.Fake{Outputs: map[string][]byte{
+		counters:  []byte("0, RTX, GPU-1, 555, 30, 15, 24564, 1024, 60, N/A, 170, 450, 2100, 10000\n"),
+		processes: []byte("# gpu pid type fb ccpm command\n0 42 C 214 - python\n"),
+	}}
+	c := Collector{Commands: cmd, GOOS: "linux"}
+	s, err := c.CollectNvidiaTelemetry(context.Background())
+	if err != nil || len(s.GPUs) != 1 || s.GPUs[0].UtilizationPercent != 30 || len(s.GPUProcesses) != 1 || s.GPUProcesses[0].GPUUUID != "GPU-1" || s.FieldProvenance["gpus"].ObservedAt.IsZero() {
+		t.Fatalf("missing live counters or attribution: %+v %v", s, err)
+	}
+	if !reflect.DeepEqual(cmd.Calls(), []string{counters, processes}) {
+		t.Fatalf("unexpected probes %v", cmd.Calls())
+	}
+	cmd.Errors = map[string]error{counters: errors.New("device unavailable")}
+	if s, err = c.CollectNvidiaTelemetry(context.Background()); err == nil || len(s.GPUs) > 0 {
+		t.Fatal("failed read reused prior counters")
+	}
+}

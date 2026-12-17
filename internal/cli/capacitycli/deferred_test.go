@@ -1,6 +1,10 @@
 package capacitycli
 
 import (
+	"bytes"
+	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
+	"github.com/vrooli/vrooli/internal/cliout"
+	"github.com/vrooli/vrooli/packages/capacity/schedule"
 	"strings"
 	"testing"
 	"time"
@@ -94,5 +98,31 @@ func TestParseDeferRequestModelForgeContract(t *testing.T) {
 	}
 	if strings.Join(req.Argv, " ") != "resource-model-forge jobs run --id j1 --admit --allow-reclaim --deferred --timeout 2h" {
 		t.Fatalf("argv = %v", req.Argv)
+	}
+}
+
+func TestParseQueueReschedule(t *testing.T) {
+	req, err := ParseQueueRequest([]string{"reschedule", "build", "--after", "2030-01-01T12:00:00Z"})
+	if err != nil || req.ID != "build" || req.After.UTC().Hour() != 12 {
+		t.Fatalf("%+v %v", req, err)
+	}
+	for _, args := range [][]string{{"reschedule", "id"}, {"reschedule", "--after", "2h"}, {"show", "id", "--after", "2h"}, {"reschedule", "id", "--once", "--after", "2h"}} {
+		if _, err := ParseQueueRequest(args); err == nil {
+			t.Errorf("accepted %v", args)
+		}
+	}
+}
+
+func TestQueueReceiptsExcludeEnvironmentWithoutChangingRunner(t *testing.T) {
+	job := schedule.Job{ID: "task", Command: &schedule.Command{Argv: []string{"build"}, Env: map[string]string{"KEY": "private-value"}}}
+	var out bytes.Buffer
+	if err := RenderDefer(&out, cliout.FormatJSON, capacityapp.DeferOutput{Job: job}); err != nil {
+		t.Fatal(err)
+	}
+	if err := RenderQueueJob(&out, cliout.FormatJSON, capacityapp.QueueJobDetail{Job: job}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "private-value") || strings.Contains(out.String(), `"env"`) || job.Command.Env["KEY"] != "private-value" {
+		t.Fatal("environment leaked into receipts or was removed from the job")
 	}
 }

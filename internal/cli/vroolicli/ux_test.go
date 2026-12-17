@@ -247,3 +247,41 @@ func TestUXRoutesToExactOwnerOperation(t *testing.T) {
 		})
 	}
 }
+
+func TestUXRegionsOfflineDiscoveryAndRelativeInputs(t *testing.T) {
+	root := t.TempDir()
+	app := newRuntimeTestApp(t, root)
+	app.LookPathFn = func(name string) (string, error) {
+		t.Fatalf("offline region help looked up %q", name)
+		return "", nil
+	}
+	var stdout, stderr bytes.Buffer
+	for _, args := range [][]string{{"ux", "--help"}, {"ux", "check", "--help"}, {"ux", "check", "regions", "--help"}} {
+		stdout.Reset()
+		if exit := app.Runner().Run(args, &stdout, &stderr); exit != 0 || !strings.Contains(stdout.String(), "ux check regions") {
+			t.Fatalf("args=%v exit=%d stdout=%q stderr=%q", args, exit, stdout.String(), stderr.String())
+		}
+	}
+	for _, term := range []string{"MessagesPane", "readOnly=true", "children=brief", "--fixture=scenarios/web-console/ui/tests/e2e/archive-reader.sample.js"} {
+		if !strings.Contains(stdout.String(), term) {
+			t.Fatalf("offline extraction example missing %q", term)
+		}
+	}
+	app.LookPathFn = func(name string) (string, error) {
+		if name != "node" {
+			t.Fatalf("unexpected owner %s", name)
+		}
+		return "node", nil
+	}
+	var invocation shell.Spec
+	app.RunScenarioSubprocess = func(spec shell.Spec) error { invocation = spec; return nil }
+	args := []string{"ux", "check", "regions", "views/Session reader.tsx", "--all", "--json"}
+	if exit := app.Runner().Run(args, &stdout, &stderr); exit != 0 {
+		t.Fatalf("exit=%d stderr=%q", exit, stderr.String())
+	}
+	want := filepath.Join(root, "packages", "ux-feature-audit-tools", "component-region.mjs")
+	if invocation.Dir != "" || len(invocation.Args) != 4 || invocation.Args[0] != want ||
+		invocation.Args[1] != args[3] || invocation.Args[2] != "--all" || invocation.Args[3] != "--json" {
+		t.Fatalf("dir=%q args=%q want script %q and intact caller arguments", invocation.Dir, invocation.Args, want)
+	}
+}

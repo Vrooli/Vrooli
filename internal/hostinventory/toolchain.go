@@ -2,6 +2,7 @@ package hostinventory
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"regexp"
@@ -54,7 +55,7 @@ var xcodeVersionPattern = regexp.MustCompile(`Xcode\s+([0-9]+(?:\.[0-9]+)*)`)
 
 // simulatorRuntimePattern matches the runtime identifiers simctl reports, e.g.
 // "com.apple.CoreSimulator.SimRuntime.iOS-26-1".
-var simulatorRuntimePattern = regexp.MustCompile(`SimRuntime\.(iOS|watchOS|tvOS|xrOS)-([0-9]+(?:-[0-9]+)*)`)
+var simulatorRuntimePattern = regexp.MustCompile(`^com\.apple\.CoreSimulator\.SimRuntime\.(iOS|watchOS|tvOS|xrOS)-([0-9]+(?:-[0-9]+)*)$`)
 
 // collectAppleToolchain records the Apple build toolchain on darwin hosts.
 //
@@ -107,20 +108,25 @@ func (c Collector) collectSimulatorRuntimes(ctx context.Context, snap *Snapshot,
 		snap.RuntimeTools[ToolSimctl] = Tool{Present: false}
 		return
 	}
-	out, err := c.Commands.Run(ctx, ToolXcrun, "simctl", "list", "runtimes")
+	out, err := c.Commands.Run(ctx, ToolXcrun, "simctl", "list", "runtimes", "--json")
 	if err != nil {
 		snap.RuntimeTools[ToolSimctl] = Tool{Present: false}
-		snap.Warnings = append(snap.Warnings, fmt.Sprintf("xcrun simctl list runtimes: %v", err))
+		snap.Warnings = append(snap.Warnings, fmt.Sprintf("xcrun simctl list runtimes --json: %v", err))
 		return
 	}
-	runtimes := ParseSimulatorRuntimes(string(out))
+	runtimes, err := ParseSimulatorRuntimes(string(out))
+	if err != nil {
+		snap.RuntimeTools[ToolSimctl] = Tool{Present: false}
+		snap.Warnings = append(snap.Warnings, fmt.Sprintf("invalid simctl runtime inventory: %v", err))
+		return
+	}
 	snap.RuntimeTools[ToolSimctl] = Tool{Present: true, Version: strings.Join(runtimes, ",")}
 	snap.FieldProvenance["runtime_tools.simctl"] = Provenance{
 		SourceKind: SourceKindCommand,
 		Source:     ToolXcrun,
 		ObservedAt: observedAt,
 		Confidence: "high",
-		Command:    "xcrun simctl list runtimes",
+		Command:    "xcrun simctl list runtimes --json",
 	}
 }
 
@@ -226,14 +232,27 @@ func ParseXcodeVersion(output string) string {
 	return match[1]
 }
 
-// ParseSimulatorRuntimes extracts installed simulator runtime identifiers from
-// `xcrun simctl list runtimes`, normalising "iOS-26-1" to "iOS 26.1". Results
-// are sorted and de-duplicated so the fact is stable across probes.
-func ParseSimulatorRuntimes(output string) []string {
-	matches := simulatorRuntimePattern.FindAllStringSubmatch(output, -1)
-	seen := make(map[string]struct{}, len(matches))
-	runtimes := make([]string, 0, len(matches))
-	for _, match := range matches {
+// ParseSimulatorRuntimes normalizes available simctl runtimes for the host facts wire format.
+func ParseSimulatorRuntimes(output string) ([]string, error) {
+	var list struct {
+		Runtimes []struct {
+			Identifier  string
+			IsAvailable bool
+		}
+	}
+	if err := json.Unmarshal([]byte(output), &list); err != nil {
+		return nil, err
+	}
+	if list.Runtimes == nil {
+		return nil, fmt.Errorf("missing runtimes array")
+	}
+	seen := make(map[string]struct{})
+	var runtimes []string
+	for _, r := range list.Runtimes {
+		if !r.IsAvailable {
+			continue
+		}
+		match := simulatorRuntimePattern.FindStringSubmatch(r.Identifier)
 		if len(match) < toolchainParameterB {
 			continue
 		}
@@ -245,5 +264,5 @@ func ParseSimulatorRuntimes(output string) []string {
 		runtimes = append(runtimes, runtime)
 	}
 	slices.Sort(runtimes)
-	return runtimes
+	return runtimes, nil
 }

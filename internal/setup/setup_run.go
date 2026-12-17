@@ -24,6 +24,12 @@ func (s *setupService) RunSetupWithOptions(root, home string, opts Options, stdo
 	if opts.Context == nil {
 		opts.Context = context.Background()
 	}
+	if err := applyProfile(&opts); err != nil {
+		return err
+	}
+	if opts.Subcommand == "profiles" {
+		return renderSetupProfiles(opts, stdout)
+	}
 	if opts.Subcommand == "broker" {
 		return s.runSetupBroker(root, opts, stdout, stderr)
 	}

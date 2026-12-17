@@ -57,12 +57,14 @@ func (c Collector) collectNvidiaGPUProcesses(ctx context.Context, snap *Snapshot
 		return
 	}
 	if c.GOOS == "linux" {
-		knownGPU := map[int]bool{}
+		knownGPU := map[int]string{}
 		for _, gpu := range snap.GPUs {
-			knownGPU[gpu.Index] = true
+			knownGPU[gpu.Index] = gpu.UUID
 		}
-		for _, process := range processes {
-			if !knownGPU[process.GPUIndex] {
+		for i, process := range processes {
+			if uuid, ok := knownGPU[process.GPUIndex]; ok {
+				processes[i].GPUUUID = uuid
+			} else {
 				warnings = append(warnings, fmt.Sprintf("pmon process pid %d references unknown gpu index %d", process.PID, process.GPUIndex))
 			}
 		}

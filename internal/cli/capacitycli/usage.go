@@ -82,7 +82,11 @@ func RenderUsage(w io.Writer, format cliout.Format, resp capacityapp.UsageOutput
 			fmt.Fprintf(w, "%s  total %s  recorded %d h  occupied: mean %d%%, peak %d%%\n",
 				pool.Pool, poolAmount(pool.Pool, pool.Total), pool.Hours, pool.MeanUsedPct, pool.PeakUsedPct)
 			if pool.Now != nil {
-				fmt.Fprintf(w, "  now: occupied %s (firm %s, held by claims %s), free %s\n",
+				measured := "unavailable"
+				if pool.Now.Measured != nil {
+					measured = poolAmount(pool.Pool, *pool.Now.Measured)
+				}
+				fmt.Fprintf(w, "  now: measured %s, accounted for %s (cannot yield %s), reserved %s, free %s\n", measured,
 					poolAmount(pool.Pool, pool.Now.Used), poolAmount(pool.Pool, pool.Now.Firm), poolAmount(pool.Pool, pool.Now.Held), poolAmount(pool.Pool, pool.Now.Free))
 			}
 			if pool.Hours == 0 {

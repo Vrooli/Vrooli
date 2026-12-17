@@ -49,6 +49,8 @@ type PoolUsage struct {
 	Hours int `json:"hours"`
 	// LastHour is the most recent recorded hour.
 	LastHour *HourUsage `json:"last_hour,omitempty"`
+	// RecentHours omits unsampled slots in the current and previous 23 UTC hours.
+	RecentHours []HourUsage `json:"recent_hours,omitempty"`
 	// Week is the highest firm use seen in each local hour of the week, as a
 	// percentage of the pool: Week[weekday][hour], Sunday first. -1 marks an
 	// hour with no history.
@@ -63,6 +65,7 @@ type PoolUsage struct {
 
 // PoolNow is one pool at this moment, in admission's terms.
 type PoolNow struct {
+	Measured *int64 `json:"measured,omitempty"`
 	// Used is occupied capacity: what sensing shows plus what live claims hold
 	// that it does not show.
 	Used int64 `json:"used"`
@@ -75,6 +78,7 @@ type PoolNow struct {
 
 // HourUsage is one recorded hour.
 type HourUsage struct {
+	Total    int64  `json:"total"`
 	Hour     string `json:"hour"`
 	Samples  int64  `json:"samples"`
 	UsedPeak int64  `json:"used_peak"`
@@ -181,25 +185,38 @@ func poolUsage(hours []engine.UsageHour, prefix string, now time.Time) []PoolUsa
 		recorded := byPool[pool]
 		last := recorded[len(recorded)-1]
 		kind, gpuIndex := engine.PoolIdentity(pool)
-		usage := PoolUsage{Pool: string(pool), ResourceKind: kind, GPUIndex: gpuIndex, Total: last.Total, Hours: len(recorded), LastHour: &HourUsage{
-			Hour: last.Hour.Format(time.RFC3339), Samples: last.Samples, UsedPeak: last.UsedPeak, UsedMean: last.UsedMean,
-			FirmPeak: last.FirmPeak, HeldPeak: last.HeldPeak,
-		}}
+		project := func(h engine.UsageHour) HourUsage {
+			return HourUsage{Hour: h.Hour.UTC().Format(time.RFC3339), Total: h.Total, Samples: h.Samples, UsedPeak: h.UsedPeak, UsedMean: h.UsedMean, FirmPeak: h.FirmPeak, HeldPeak: h.HeldPeak}
+		}
+		latest := project(last)
+		usage := PoolUsage{Pool: string(pool), ResourceKind: kind, GPUIndex: gpuIndex, Total: last.Total, Hours: len(recorded), LastHour: &latest}
+		end := now.UTC().Truncate(time.Hour)
+		start := end.Add(-23 * time.Hour)
 		for day := range usage.Week {
 			for hour := range usage.Week[day] {
 				usage.Week[day][hour] = -1
 			}
 		}
-		var peak, meanSum int64
+		var meanSum float64
+		var knownHours int
 		for _, hour := range recorded {
+			if hour.Samples > 0 && !hour.Hour.Before(start) && !hour.Hour.After(end) {
+				usage.RecentHours = append(usage.RecentHours, project(hour))
+			}
+			if hour.Total <= 0 || hour.Samples <= 0 {
+				continue
+			}
 			local := hour.Hour.Local()
 			cell := &usage.Week[int(local.Weekday())][local.Hour()]
 			*cell = max(*cell, percent(hour.Firm(), hour.Total))
-			peak = max(peak, hour.UsedPeak)
-			meanSum += hour.UsedMean
+			usage.PeakUsedPct = max(usage.PeakUsedPct, percent(hour.UsedPeak, hour.Total))
+			// Weight each hour equally, keeping fractional percentages until the final conversion.
+			meanSum += 100 * float64(min(hour.UsedMean, hour.Total)) / float64(hour.Total)
+			knownHours++
 		}
-		usage.PeakUsedPct = percent(peak, last.Total)
-		usage.MeanUsedPct = percent(meanSum/int64(len(recorded)), last.Total)
+		if knownHours > 0 {
+			usage.MeanUsedPct = int(meanSum / float64(knownHours))
+		}
 		profile := profiles[pool]
 		for i := 0; i < 24; i++ {
 			at := now.Truncate(time.Hour).Add(time.Duration(i) * time.Hour)
@@ -222,7 +239,7 @@ func withPresent(pools []PoolUsage, samples []engine.UsageSample, prefix string)
 		if !poolMatches(sample.Pool, prefix) {
 			continue
 		}
-		present := &PoolNow{Used: sample.Used, Firm: sample.Firm, Held: sample.Held, Free: max(sample.Total-sample.Used, 0)}
+		present := &PoolNow{Measured: sample.Measured, Used: sample.Used, Firm: sample.Firm, Held: sample.Held, Free: max(sample.Total-sample.Used, 0)}
 		found := false
 		for i := range pools {
 			if pools[i].Pool == string(sample.Pool) {

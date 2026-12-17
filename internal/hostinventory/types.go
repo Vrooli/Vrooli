@@ -274,6 +274,21 @@ func (g GPU) DedicatedVRAMBytes() uint64 {
 	return g.VRAMBytes
 }
 
+// MeasuredVRAM preserves the distinction between a missing counter and
+// a device reporting zero use. A known total remains useful on its own.
+func (g GPU) MeasuredVRAM() (total, used *int64) {
+	capacity := int64(g.DedicatedVRAMBytes())
+	if g.VRAMTotalStatus != "measured" || capacity <= 0 {
+		return nil, nil
+	}
+	occupied := g.DedicatedVRAMUsedBytes()
+	if g.VRAMUsedStatus != "measured" || occupied > uint64(capacity) {
+		return &capacity, nil
+	}
+	value := int64(occupied)
+	return &capacity, &value
+}
+
 func (g GPU) DedicatedVRAMUsedBytes() uint64 {
 	if g.Source == SourceDarwinUnifiedMemory {
 		return 0

@@ -24,12 +24,20 @@ func TestResourceMCPUsesCanonicalMCPHelp(t *testing.T) {
 	}
 }
 
+func TestResourceMCPUsesCanonicalCommandValidation(t *testing.T) {
+	ctx := &AppContext{Stdout: &bytes.Buffer{}, app: New(Config{})}
+	err := ctx.HandleResourceMCP([]string{"unknown"})
+	if err == nil || !strings.Contains(err.Error(), "unsupported MCP command") {
+		t.Fatalf("error = %v, want canonical MCP command validation", err)
+	}
+}
+
 func TestMCPProbeIsRegisteredOnBothManagementPaths(t *testing.T) {
 	paths, err := RegisteredLeafPaths()
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]bool{"mcp probe": false, "resource mcp probe": false, "mcp remove": false, "resource mcp remove": false}
+	want := map[string]bool{"mcp probe": false, "resource mcp probe": false, "mcp remove": false, "resource mcp remove": false, "release-authority sign-component": false}
 	for _, path := range paths {
 		if _, ok := want[path]; ok {
 			want[path] = true

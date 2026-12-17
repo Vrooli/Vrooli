@@ -100,6 +100,11 @@ type Options struct {
 	SelectionB64 string
 	// Selection is the validated structured handoff retained by the setup flow.
 	Selection *setupv1.Selection
+	// Profile names a canonical setup posture (development|production|minimal).
+	// It fills unset selectors and carries phase policy such as whether
+	// generated packages or scenario CLIs are built.
+	Profile string
+	profile *Profile
 }
 
 type apiLaunchSpec struct {
@@ -137,7 +142,7 @@ type setupDeps struct {
 	inspectSetupAssetPlan       func(context.Context, string, setupassets.Plan, string) (setupassets.Inspection, error)
 	applySetupAssetPlan         func(context.Context, string, string, string, setupassets.Inspection, io.Writer, io.Writer, setupprivilege.A2AssetCommitSession) error
 	newSetupPrivilegeSession    func(context.Context, string, io.Writer, io.Writer) setupPrivilegeSession
-	ensureBootstrapTools        func(home string, opts vrooliruntime.EnsureOptions) error
+	ensureBootstrapTools        func(home string, opts vrooliruntime.EnsureOptions, tools []string) error
 	elevationFacts              func() hostreqkit.ElevationFacts
 	newPortsManager             func(root, home string) (*ports.Manager, error)
 	startProjectAPI             func(root string, spec apiLaunchSpec, stdout, stderr io.Writer) error

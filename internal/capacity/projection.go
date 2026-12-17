@@ -65,7 +65,16 @@ func sensePool(resourceKind string, gpuIndex *int, snapshot hostinventory.Snapsh
 		if !found {
 			return pool, state, "", "no matching GPU available for vram request"
 		}
-		return pool, kernel.PoolState{Total: int64(gpu.DedicatedVRAMBytes()), Observed: int64(gpu.DedicatedVRAMUsedBytes()), Sensed: true}, "", ""
+		// The inventory's byte accessors return zero for unavailable counters.
+		// Only an explicit measurement can establish that a device is empty.
+		total, used := gpu.MeasuredVRAM()
+		if total == nil {
+			return pool, state, "", fmt.Sprintf("GPU %d dedicated memory capacity is unknown", gpu.Index)
+		}
+		if used == nil {
+			return pool, state, "", fmt.Sprintf("GPU %d memory usage is unavailable", gpu.Index)
+		}
+		return pool, kernel.PoolState{Total: *total, Observed: *used, Sensed: true}, "", ""
 	case ResourceKindRAM:
 		total := int64(snapshot.Memory.TotalBytes)
 		if total <= 0 {

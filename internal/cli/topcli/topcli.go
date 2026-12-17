@@ -18,6 +18,7 @@ const (
 	CommandBackup                 CommandID = "backup"
 	CommandRestore                CommandID = "restore"
 	CommandAgent                  CommandID = "agent"
+	CommandNode                   CommandID = "node"
 	CommandMCP                    CommandID = "mcp"
 	CommandBrowser                CommandID = "browser"
 	CommandScenario               CommandID = "scenario"
@@ -69,6 +70,7 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 		{Name: string(CommandBackup), Group: "Lifecycle Commands", Summary: "Run the project backup lifecycle when defined", Handler: CommandBackup, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: true, CanRunWithoutRoot: HelpOnlyWithoutRoot}},
 		{Name: string(CommandRestore), Group: "Lifecycle Commands", Summary: "Run the project restore lifecycle when defined", Handler: CommandRestore, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: true, CanRunWithoutRoot: HelpOnlyWithoutRoot}},
 		{Name: string(CommandAgent), Group: "Interactive Commands", Summary: "Launch an allowlisted coding-agent CLI", Handler: CommandAgent, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: false, CanRunWithoutRoot: nil}},
+		{Name: string(CommandNode), Group: "Fleet Commands", Summary: "Join this machine to a Vrooli Bridge control plane as a low-resource node", Handler: CommandNode, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: false}},
 		{Name: string(CommandMCP), Group: "Agent Tools", Summary: "Inventory and manage the shared MCP catalog", Handler: CommandMCP, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: false, CanRunWithoutRoot: func([]string) bool { return true }}},
 		{Name: string(CommandBrowser), Group: "Agent Tools", Summary: "Open and control a permissioned BAS browser session", Handler: CommandBrowser, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: false, CanRunWithoutRoot: func([]string) bool { return true }}, Help: commandtree.Help{Description: "Use the BAS-owned session broker. Identity is resolved by the authenticated service; this CLI never launches a private browser."}},
 		{Name: string(CommandScenario), Group: "Scenario Management", Summary: "Manage scenarios from their source locations", Handler: CommandScenario, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: true, CanRunWithoutRoot: ScenarioCanRunWithoutRoot}},
@@ -98,7 +100,7 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 		{Name: string(CommandCloudTarget), Group: "Configuration Commands", Summary: "Target-local owner of cloud deployment releases, receipts, data inventory and host repair", Handler: CommandCloudTarget, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: false, CanRunWithoutRoot: func([]string) bool { return true }}},
 		{Name: string(CommandSupervisionSet), Group: "Configuration Commands", Summary: "Show the manifest-derived supervision set and attribution", Handler: CommandSupervisionSet, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: true, CanRunWithoutRoot: HelpOnlyWithoutRoot}, Args: commandtree.ArgSchema{Options: []commandtree.OptionArg{{Name: "--kind", ValueName: "scenario|resource", Description: "Filter members by kind"}, commandtree.JSONOption()}}},
 		{Name: string(CommandLifecycle), Group: "Maintenance Commands", Summary: "Internal lifecycle command plumbing", Handler: CommandLifecycle, Hidden: true, Suggestable: false, RootPolicy: commandtree.RootPolicy{RequiresRoot: true, CanRunWithoutRoot: HelpOnlyWithoutRoot}},
-		{Name: string(CommandCLIRefresh), Group: "Internal Commands", Summary: "Refresh one manager-declared CLI", Handler: CommandCLIRefresh, Hidden: true, Suggestable: false, RootPolicy: commandtree.RootPolicy{RequiresRoot: false}, Args: commandtree.ArgSchema{Positionals: []commandtree.PositionalArg{{Name: "kind", Required: true}, {Name: "name", Required: true}, {Name: "running executable", Required: true}}}},
+		{Name: string(CommandCLIRefresh), Group: "Internal Commands", Summary: "Refresh one manager-declared CLI", Handler: CommandCLIRefresh, Hidden: true, Suggestable: false, RootPolicy: commandtree.RootPolicy{RequiresRoot: false}, Args: commandtree.ArgSchema{Positionals: []commandtree.PositionalArg{{Name: "kind", Required: true}, {Name: "name", Required: true}, {Name: "running executable", Required: true}, {Name: "receipt"}}}},
 	}
 }
 

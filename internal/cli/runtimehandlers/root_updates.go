@@ -27,7 +27,7 @@ import (
 	"github.com/vrooli/vrooli/internal/rootmetrics"
 )
 
-const rootUpdateUsage = "Usage: vrooli runtime update <status|observations|apply CANDIDATE|retry CANDIDATE|enroll|disable|reconcile|resume|rebaseline CANDIDATE [--force [--reason=TEXT]]> [--json]\nUpdates retain and qualify the serving image, activate under bounded native ownership, and restore independently on failure. Enrollment controls automatic installer/self-rebuild handoff; apply/retry are explicit one-shot requests.\nrebaseline crosses a persistent-state contract change without automatic rollback. Use `make rebaseline` in an operator terminal; --force is the same transition with explicit compensating controls and may be run by an agent. A forced run refuses unless it can snapshot state, retain the prior image and write a receipt; a `root-state-transition` grant, when present, records a named human approver."
+const rootUpdateUsage = "Usage: vrooli runtime update <status|observations|apply CANDIDATE|retry CANDIDATE|enroll|disable|reconcile|resume|rebaseline CANDIDATE [--force --reason=TEXT]> [--json]\nUpdates retain and qualify the serving image, activate under bounded native ownership, and restore independently on failure. Enrollment controls automatic installer/self-rebuild handoff; apply/retry are explicit one-shot requests.\nrebaseline crosses a persistent-state contract change without automatic rollback. Use `make rebaseline` in an operator terminal; --force is the same transition with explicit compensating controls and may be run by an agent. A forced run requires a non-empty reason and refuses unless it can snapshot state, retain the prior image and write a receipt; a `root-state-transition` grant, when present, records a named human approver."
 
 func rootUpdateCommand(args []string) bool {
 	return len(args) >= 2 && args[0] == "runtime" && args[1] == "update"
@@ -209,6 +209,10 @@ func runRootRebaseline(parent context.Context, args []string, stdin *os.File, st
 		_, _ = fmt.Fprintln(stderr, rootUpdateUsage)
 		return 2
 	}
+	if forced && strings.TrimSpace(forceReason) == "" {
+		_, _ = fmt.Fprintln(stderr, "root rebaseline --force requires a non-empty --reason=TEXT")
+		return 2
+	}
 	home, err := config.HomeDir()
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
@@ -258,7 +262,7 @@ func runRootRebaseline(parent context.Context, args []string, stdin *os.File, st
 			return fmt.Errorf("root transition requires an operator")
 		}
 		if !interactiveTerminal(stdin) {
-			return fmt.Errorf("root rebaseline needs an interactive terminal, a `--force` standing grant, or `make rebaseline-hub` and review the decision in Notification Hub")
+			return fmt.Errorf("root rebaseline needs an interactive terminal owned by the operator or a verified `root-state-transition` grant for `--force`")
 		}
 		return nil
 	}

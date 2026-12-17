@@ -55,13 +55,9 @@ func NewDefaultPlanReconciler(_ context.Context, demandClient demand.LeaseClient
 }
 
 func (r planManagerReconciler) ReconcilePlans(ctx context.Context, req PlanReconcileRequest) (PlanReconcileReport, error) {
-	baseURL := r.baseURL
-	if r.resolveURL != nil {
-		resolved, err := r.resolveURL(ctx)
-		if err != nil {
-			return PlanReconcileReport{}, fmt.Errorf("%w: resolve %s: %w", plansapp.ErrPlanManagerUnavailable, planManagerScenario, err)
-		}
-		baseURL = strings.TrimRight(resolved, "/")
+	baseURL, err := r.reconcileBaseURL(ctx)
+	if err != nil {
+		return PlanReconcileReport{}, err
 	}
 	release, err := r.acquireDemand(ctx, "reconcile-plans")
 	if err != nil {
@@ -70,7 +66,28 @@ func (r planManagerReconciler) ReconcilePlans(ctx context.Context, req PlanRecon
 	if release != nil {
 		defer release()
 	}
-	request := connect.NewRequest(&plansv1.ReconcilePlansRequest{
+	request := planManagerReconcileRequest(req)
+	service := r.reconcileServiceClient(baseURL)
+	resp, err := service.ReconcilePlans(ctx, request)
+	if err != nil {
+		return PlanReconcileReport{}, plansapp.ClassifyPlanManagerConnectError(err)
+	}
+	return projectPlanReconcileResponse(resp)
+}
+
+func (r planManagerReconciler) reconcileBaseURL(ctx context.Context) (string, error) {
+	if r.resolveURL == nil {
+		return r.baseURL, nil
+	}
+	resolved, err := r.resolveURL(ctx)
+	if err != nil {
+		return "", fmt.Errorf("%w: resolve %s: %w", plansapp.ErrPlanManagerUnavailable, planManagerScenario, err)
+	}
+	return strings.TrimRight(resolved, "/"), nil
+}
+
+func planManagerReconcileRequest(req PlanReconcileRequest) *connect.Request[plansv1.ReconcilePlansRequest] {
+	return connect.NewRequest(&plansv1.ReconcilePlansRequest{
 		DryRun:                 req.DryRun,
 		RepairMirrors:          req.RepairMirrors,
 		SourceIntake:           req.SourceIntake,
@@ -82,24 +99,22 @@ func (r planManagerReconciler) ReconcilePlans(ctx context.Context, req PlanRecon
 		SourceRepoPlans:        true,
 		Workspace:              planWorkspaceScope(req.WorkspaceRoot),
 	})
-	service := r.service
-	if r.resolveURL != nil {
-		client := r.client
-		if client == nil {
-			client = http.DefaultClient
-		}
-		service = plansconnect.NewPlansServiceClient(client, baseURL)
+}
+
+func (r planManagerReconciler) reconcileServiceClient(baseURL string) plansconnect.PlansServiceClient {
+	if r.service != nil && r.resolveURL == nil {
+		return r.service
 	}
-	if service == nil {
-		client := r.client
-		if client == nil {
-			client = http.DefaultClient
-		}
-		service = plansconnect.NewPlansServiceClient(client, baseURL)
+	client := r.client
+	if client == nil {
+		client = http.DefaultClient
 	}
-	resp, err := service.ReconcilePlans(ctx, request)
-	if err != nil {
-		return PlanReconcileReport{}, plansapp.ClassifyPlanManagerConnectError(err)
+	return plansconnect.NewPlansServiceClient(client, baseURL)
+}
+
+func projectPlanReconcileResponse(resp *connect.Response[plansv1.ReconcilePlansResponse]) (PlanReconcileReport, error) {
+	if resp == nil || resp.Msg == nil {
+		return PlanReconcileReport{}, fmt.Errorf("%w: plan-manager returned an empty reconcile response", plansapp.ErrPlanManagerUnavailable)
 	}
 	out := PlanReconcileReport{DryRun: resp.Msg.GetDryRun()}
 	for _, item := range resp.Msg.GetItems() {
@@ -108,22 +123,26 @@ func (r planManagerReconciler) ReconcilePlans(ctx context.Context, req PlanRecon
 		if item == nil || item.GetAction() == plansv1.ReconcileAction_RECONCILE_ACTION_UNSPECIFIED {
 			continue
 		}
-		mirror := item.GetMirror()
-		out.Items = append(out.Items, PlanReconcileItem{
-			Action:                  reconcileActionString(item.GetAction()),
-			PlanID:                  item.GetPlanId(),
-			Slug:                    item.GetSlug(),
-			Title:                   item.GetTitle(),
-			SourcePath:              item.GetSourcePath(),
-			MirrorPath:              mirror.GetPath(),
-			MirrorStatus:            mirrorStatusString(mirror.GetStatus()),
-			SourceUntouched:         item.GetSourceUntouched(),
-			SourceRetirementPlanned: item.GetSourceRetirementPlanned(),
-			SourceRemoved:           item.GetSourceRemoved(),
-			Error:                   item.GetError(),
-		})
+		out.Items = append(out.Items, projectPlanReconcileItem(item))
 	}
 	return out, nil
+}
+
+func projectPlanReconcileItem(item *plansv1.ReconcilePlanItem) PlanReconcileItem {
+	mirror := item.GetMirror()
+	return PlanReconcileItem{
+		Action:                  reconcileActionString(item.GetAction()),
+		PlanID:                  item.GetPlanId(),
+		Slug:                    item.GetSlug(),
+		Title:                   item.GetTitle(),
+		SourcePath:              item.GetSourcePath(),
+		MirrorPath:              mirror.GetPath(),
+		MirrorStatus:            mirrorStatusString(mirror.GetStatus()),
+		SourceUntouched:         item.GetSourceUntouched(),
+		SourceRetirementPlanned: item.GetSourceRetirementPlanned(),
+		SourceRemoved:           item.GetSourceRemoved(),
+		Error:                   item.GetError(),
+	}
 }
 
 func (r planManagerReconciler) acquireDemand(ctx context.Context, requestID string) (func(), error) {

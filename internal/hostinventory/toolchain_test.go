@@ -43,11 +43,18 @@ func TestAppleToolchainReportsVersionAndSimulatorRuntimes(t *testing.T) {
 		Paths: map[string]string{ToolXcodebuild: "/usr/bin/xcodebuild", ToolXcrun: "/usr/bin/xcrun"},
 		OutputStrings: map[string]string{
 			"xcodebuild -version": "Xcode 26.1\nBuild version 17B55\n",
-			"xcrun simctl list runtimes": strings.Join([]string{
-				"== Runtimes ==",
-				"iOS 26.1 (26.1 - 23B74) - com.apple.CoreSimulator.SimRuntime.iOS-26-1",
-				"watchOS 26.0 (26.0 - 23R5) - com.apple.CoreSimulator.SimRuntime.watchOS-26-0",
-			}, "\n"),
+			"xcrun simctl list runtimes --json": `{
+  "runtimes": [
+    {
+      "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-1",
+      "isAvailable": true
+    },
+    {
+      "identifier": "com.apple.CoreSimulator.SimRuntime.watchOS-26-0",
+      "isAvailable": true
+    }
+  ]
+}`,
 		},
 	}
 	snap := newToolchainSnapshot("darwin")
@@ -93,8 +100,10 @@ func TestAppleToolchainReportsMissingSimulatorRuntimesWithoutFailing(t *testing.
 	commands := &shelltest.Fake{
 		Paths: map[string]string{ToolXcodebuild: "/usr/bin/xcodebuild", ToolXcrun: "/usr/bin/xcrun"},
 		OutputStrings: map[string]string{
-			"xcodebuild -version":        "Xcode 26.1\n",
-			"xcrun simctl list runtimes": "== Runtimes ==\n",
+			"xcodebuild -version": "Xcode 26.1\n",
+			"xcrun simctl list runtimes --json": `{
+  "runtimes": []
+}`,
 		},
 	}
 	snap := newToolchainSnapshot("darwin")
@@ -173,14 +182,39 @@ func TestParseXcodeVersion(t *testing.T) {
 }
 
 func TestParseSimulatorRuntimesIsSortedAndDeduplicated(t *testing.T) {
-	input := strings.Join([]string{
-		"iOS 26.1 (26.1 - 23B74) - com.apple.CoreSimulator.SimRuntime.iOS-26-1",
-		"iOS 18.0 (18.0 - 22A1) - com.apple.CoreSimulator.SimRuntime.iOS-18-0",
-		"iOS 26.1 duplicate - com.apple.CoreSimulator.SimRuntime.iOS-26-1",
-		"tvOS 26.0 (26.0 - 23J1) - com.apple.CoreSimulator.SimRuntime.tvOS-26-0",
-	}, "\n")
+	input := `{
+  "runtimes": [
+    {
+      "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-1",
+      "isAvailable": true
+    },
+    {
+      "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-18-0",
+      "isAvailable": true
+    },
+    {
+      "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-1",
+      "isAvailable": true
+    },
+    {
+      "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-15-0",
+      "isAvailable": false
+    },
+    {
+      "identifier": "com.apple.CoreSimulator.SimRuntime.tvOS-26-0",
+      "isAvailable": true
+    },
+    {
+      "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-18foo",
+      "isAvailable": true
+    }
+  ]
+}`
 
-	got := ParseSimulatorRuntimes(input)
+	got, err := ParseSimulatorRuntimes(input)
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := []string{"iOS 18.0", "iOS 26.1", "tvOS 26.0"}
 	if len(got) != len(want) {
 		t.Fatalf("expected %v, got %v", want, got)
@@ -193,7 +227,15 @@ func TestParseSimulatorRuntimesIsSortedAndDeduplicated(t *testing.T) {
 }
 
 func TestParseSimulatorRuntimesReturnsEmptyForNoRuntimes(t *testing.T) {
-	if got := ParseSimulatorRuntimes("== Runtimes ==\n"); len(got) != 0 {
+	if got, err := ParseSimulatorRuntimes(`{
+  "runtimes": []
+}`); err != nil || len(got) != 0 {
 		t.Fatalf("expected no runtimes, got %v", got)
+	}
+}
+
+func TestSimulatorRuntimeInventoryMissingArray(t *testing.T) {
+	if _, err := ParseSimulatorRuntimes("{}"); err == nil {
+		t.Fatal("missing inventory must fail")
 	}
 }

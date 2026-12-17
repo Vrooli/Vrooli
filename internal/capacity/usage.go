@@ -20,8 +20,10 @@ import (
 
 // UsageSample is one reading of one pool as admission counts it.
 type UsageSample struct {
-	Pool kernel.Pool
-	At   time.Time
+	// Measured excludes claims and admission proxies such as load average.
+	Measured *int64
+	Pool     kernel.Pool
+	At       time.Time
 	// Total is the pool's capacity.
 	Total int64
 	// Used is occupied capacity: what sensing shows plus what live claims hold
@@ -84,7 +86,7 @@ func SampleUsage(snapshot hostinventory.Snapshot, ledger []CapacityClaim, policy
 	}
 	samples := make([]UsageSample, 0, len(targets))
 	for _, t := range targets {
-		pool, state, _, problem := sensePool(t.kind, t.gpu, snapshot)
+		pool, state, warning, problem := sensePool(t.kind, t.gpu, snapshot)
 		if problem != "" || state.Total <= 0 {
 			continue
 		}
@@ -114,8 +116,12 @@ func SampleUsage(snapshot hostinventory.Snapshot, ledger []CapacityClaim, policy
 		}
 		batch := kernel.Request{Tier: kernel.Batch, Rungs: []kernel.Demand{{pool: 1}}}
 		yielded := kernel.Returned(kernel.Reclaimable(modelPolicy(policy), firm, now, batch), pool)
+		var measured *int64
+		if warning == "" {
+			measured = &state.Observed
+		}
 		samples = append(samples, UsageSample{
-			Pool: pool, At: now, Total: state.Total,
+			Pool: pool, At: now, Total: state.Total, Measured: measured,
 			Used: kernel.Occupied(state.Observed, all, now, pool),
 			Firm: max(kernel.Occupied(max(state.Observed-deferredSeen, 0), firm, now, pool)-yielded, 0),
 			Held: kernel.HeldBy(all, now, pool),

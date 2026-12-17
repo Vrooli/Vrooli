@@ -161,23 +161,11 @@ func projectDeployReport(report lifecycle.DeployReport) *cliv1.ScenarioDeployRep
 	default:
 		out.SourceRole = "unknown"
 	}
-	seen := map[*[]string]map[string]struct{}{}
-	appendUnique := func(dst *[]string, value string, cap int) {
-		if value == "" {
-			return
-		}
-		if seen[dst] == nil {
-			seen[dst] = map[string]struct{}{}
-		}
-		if _, ok := seen[dst][value]; ok {
-			return
-		}
-		seen[dst][value] = struct{}{}
-		if len(*dst) < cap {
-			*dst = append(*dst, value)
-		} else {
-			out.Truncated = true
-		}
+	projection := deployReportProjection{
+		response: out,
+		changed:  map[string]struct{}{},
+		keys:     map[string]struct{}{},
+		switches: map[string]struct{}{},
 	}
 	if len(report.Artifacts) > maxDeployArtifacts {
 		out.Truncated = true
@@ -190,24 +178,49 @@ func projectDeployReport(report lifecycle.DeployReport) *cliv1.ScenarioDeployRep
 			Component: boundedDeployLabel(artifact.Component, 128), CheckType: boundedDeployLabel(artifact.CheckType, 64),
 			Baseline: boundedDeployLabel(artifact.Baseline, 64), Running: boundedDeployLabel(artifact.Running, 64),
 		})
-		for _, file := range artifact.Files {
-			path, ok := safeDeployRelativePath(file.Path)
-			if !ok {
-				continue
-			}
-			appendUnique(&out.ChangedPaths, path, maxDeployItems)
-		}
-		for _, key := range artifact.KeyChanges {
-			appendUnique(&out.BuildKeyNames, boundedDeployLabel(key.Name, 128), maxDeployItems)
-		}
-		for _, sw := range artifact.NewSwitches {
-			appendUnique(&out.EnvironmentSwitchNames, boundedDeployLabel(sw.Name, 128), maxDeployItems)
-		}
-		for _, sw := range artifact.SwitchesInChangedFiles {
-			appendUnique(&out.EnvironmentSwitchNames, boundedDeployLabel(sw.Name, 128), maxDeployItems)
-		}
+		projection.addArtifact(artifact)
 	}
 	return out
+}
+
+type deployReportProjection struct {
+	response *cliv1.ScenarioDeployReportResponse
+	changed  map[string]struct{}
+	keys     map[string]struct{}
+	switches map[string]struct{}
+}
+
+func (p *deployReportProjection) addArtifact(artifact lifecycle.DeployReportArtifact) {
+	for _, file := range artifact.Files {
+		path, ok := safeDeployRelativePath(file.Path)
+		if ok {
+			p.appendUnique(&p.response.ChangedPaths, p.changed, path)
+		}
+	}
+	for _, key := range artifact.KeyChanges {
+		p.appendUnique(&p.response.BuildKeyNames, p.keys, boundedDeployLabel(key.Name, 128))
+	}
+	for _, sw := range artifact.NewSwitches {
+		p.appendUnique(&p.response.EnvironmentSwitchNames, p.switches, boundedDeployLabel(sw.Name, 128))
+	}
+	for _, sw := range artifact.SwitchesInChangedFiles {
+		p.appendUnique(&p.response.EnvironmentSwitchNames, p.switches, boundedDeployLabel(sw.Name, 128))
+	}
+}
+
+func (p *deployReportProjection) appendUnique(dst *[]string, seen map[string]struct{}, value string) {
+	if value == "" {
+		return
+	}
+	if _, exists := seen[value]; exists {
+		return
+	}
+	seen[value] = struct{}{}
+	if len(*dst) < maxDeployItems {
+		*dst = append(*dst, value)
+	} else {
+		p.response.Truncated = true
+	}
 }
 
 func safeDeployRelativePath(raw string) (string, bool) {
@@ -299,43 +312,68 @@ func (h *scenarioControlPlaneHandler) GetScenarioLogs(_ context.Context, req *co
 	if err := requireScenarioName(req.Msg.GetName()); err != nil {
 		return nil, err
 	}
-	tailLines := req.Msg.GetTailLines()
-	if tailLines == 0 {
-		tailLines = 50
+	tailLines, err := scenarioLogTailLines(req.Msg.GetTailLines())
+	if err != nil {
+		return nil, err
 	}
-	if _, err := logSnapshotLines(strconv.FormatInt(int64(tailLines), 10)); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
-	}
-	if _, exists, err := h.app.Scenarios.Status(req.Msg.GetName()); err != nil || !exists {
-		if err != nil {
-			return nil, controlPlaneInternalError("get scenario logs", err)
-		}
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("scenario %q not found", req.Msg.GetName()))
+	name := req.Msg.GetName()
+	if err := requireScenarioForLogs(h, name); err != nil {
+		return nil, err
 	}
 	paths, err := process.ScenarioLogPaths(h.app.Home, req.Msg.GetName(), req.Msg.GetStep(), req.Msg.GetPrevious(), req.Msg.GetRuntime())
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, connect.NewError(connect.CodeNotFound, err)
-		}
-		if errors.Is(err, process.ErrLogSelectionLimit) {
-			return nil, connect.NewError(connect.CodeResourceExhausted, err)
-		}
-		if errors.Is(err, process.ErrInvalidLogSelector) {
-			return nil, connect.NewError(connect.CodeInvalidArgument, err)
-		}
-		return nil, controlPlaneInternalError("select scenario logs", err)
+		return nil, scenarioLogSelectionError(err)
 	}
 	logs, err := h.app.readLogSnapshots(paths, int(tailLines))
 	if err != nil {
-		if errors.Is(err, errLogSnapshotTooLarge) {
-			return nil, connect.NewError(connect.CodeResourceExhausted, err)
-		}
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, connect.NewError(connect.CodeNotFound, err)
-		}
-		return nil, controlPlaneInternalError("read scenario logs", err)
+		return nil, scenarioLogReadError(err)
 	}
-	return connect.NewResponse(&cliv1.ScenarioLogsResponse{Success: true, Scenario: req.Msg.GetName(), Logs: logs, TailLines: tailLines}), nil
+	return connect.NewResponse(&cliv1.ScenarioLogsResponse{Success: true, Scenario: name, Logs: logs, TailLines: tailLines}), nil
+}
+
+func scenarioLogTailLines(requested int32) (int32, error) {
+	lines := requested
+	if lines == 0 {
+		lines = 50
+	}
+	if _, err := logSnapshotLines(strconv.FormatInt(int64(lines), 10)); err != nil {
+		return 0, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	return lines, nil
+}
+
+func requireScenarioForLogs(h *scenarioControlPlaneHandler, name string) error {
+	_, exists, err := h.app.Scenarios.Status(name)
+	if err != nil {
+		return controlPlaneInternalError("get scenario logs", err)
+	}
+	if !exists {
+		return connect.NewError(connect.CodeNotFound, fmt.Errorf("scenario %q not found", name))
+	}
+	return nil
+}
+
+func scenarioLogSelectionError(err error) error {
+	if errors.Is(err, os.ErrNotExist) {
+		return connect.NewError(connect.CodeNotFound, err)
+	}
+	if errors.Is(err, process.ErrLogSelectionLimit) {
+		return connect.NewError(connect.CodeResourceExhausted, err)
+	}
+	if errors.Is(err, process.ErrInvalidLogSelector) {
+		return connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	return controlPlaneInternalError("select scenario logs", err)
+}
+
+func scenarioLogReadError(err error) error {
+	if errors.Is(err, errLogSnapshotTooLarge) {
+		return connect.NewError(connect.CodeResourceExhausted, err)
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		return connect.NewError(connect.CodeNotFound, err)
+	}
+	return controlPlaneInternalError("read scenario logs", err)
 }
 
 // Aggregate snapshots share one output bound, including file labels.

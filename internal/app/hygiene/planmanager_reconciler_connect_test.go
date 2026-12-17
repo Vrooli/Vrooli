@@ -2,6 +2,7 @@ package hygiene
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -10,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/demand"
+	plansapp "github.com/vrooli/vrooli/internal/app/plans"
 	plansv1 "github.com/vrooli/vrooli/packages/proto/gen/go/plan-manager/v1/plans"
 	plansconnect "github.com/vrooli/vrooli/packages/proto/gen/go/plan-manager/v1/plans/plans_v1connect"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/plan-manager/v1/shared"
@@ -124,24 +126,89 @@ func TestPlanManagerReconcilerUsesGeneratedConnectRequestAndProjection(t *testin
 	if err != nil {
 		t.Fatalf("ReconcilePlans: %v", err)
 	}
-	request := owner.request
-	if request == nil || !request.GetDryRun() || !request.GetRepairMirrors() || !request.GetSourceIntake() || !request.GetRetireSources() || !request.GetIncludeArchived() {
+	assertPlanReconcileRequest(t, owner.request)
+	assertPlanReconcileReport(t, report)
+	assertPlanReconcileDemandLifecycle(t, demandStub)
+}
+
+func assertPlanReconcileRequest(t *testing.T, request *plansv1.ReconcilePlansRequest) {
+	t.Helper()
+	if request == nil {
+		t.Fatal("reconcile request is nil")
+	}
+	assertPlanReconcileFlags(t, request)
+	assertPlanReconcileSources(t, request)
+	assertPlanWorkspace(t, request)
+}
+
+func assertPlanReconcileFlags(t *testing.T, request *plansv1.ReconcilePlansRequest) {
+	t.Helper()
+	if !request.GetDryRun() || !request.GetRepairMirrors() || !request.GetSourceIntake() || !request.GetRetireSources() || !request.GetIncludeArchived() {
 		t.Fatalf("reconcile request flags = %#v", request)
 	}
-	if request.GetConflictPolicy() != plansv1.ReconcileConflictPolicy_RECONCILE_CONFLICT_POLICY_SKIP_EXISTING || !request.GetSourceRuntimeHomePlans() || !request.GetSourceDocsPlans() || !request.GetSourceRepoPlans() || request.GetWorkspace().GetRoot() != "/repo" {
-		t.Fatalf("reconcile request policy/sources/scope = %#v", request)
+}
+
+func assertPlanReconcileSources(t *testing.T, request *plansv1.ReconcilePlansRequest) {
+	t.Helper()
+	if request.GetConflictPolicy() != plansv1.ReconcileConflictPolicy_RECONCILE_CONFLICT_POLICY_SKIP_EXISTING || !request.GetSourceRuntimeHomePlans() || !request.GetSourceDocsPlans() || !request.GetSourceRepoPlans() {
+		t.Fatalf("reconcile request policy/sources = %#v", request)
 	}
+}
+
+func assertPlanWorkspace(t *testing.T, request *plansv1.ReconcilePlansRequest) {
+	t.Helper()
+	if request.GetWorkspace().GetRoot() != "/repo" {
+		t.Fatalf("reconcile workspace = %#v, want /repo", request.GetWorkspace())
+	}
+}
+
+func assertPlanReconcileReport(t *testing.T, report PlanReconcileReport) {
+	t.Helper()
 	if !report.DryRun || len(report.Items) != 1 {
 		t.Fatalf("report = %#v", report)
 	}
 	item := report.Items[0]
-	if item.Action != planmanagerReconcilerMirrorRepaired || item.PlanID != "plan-1" || item.MirrorPath != "/home/plans/one.md" || item.MirrorStatus != "fresh" || !item.SourceUntouched || !item.SourceRetirementPlanned || item.SourceRemoved || item.Error != "diagnostic" {
-		t.Fatalf("item projection = %#v", item)
+	assertPlanReconcileItemIdentity(t, item)
+	assertPlanReconcileItemState(t, item)
+}
+
+func assertPlanReconcileItemIdentity(t *testing.T, item PlanReconcileItem) {
+	t.Helper()
+	if item.Action != planmanagerReconcilerMirrorRepaired || item.PlanID != "plan-1" || item.MirrorPath != "/home/plans/one.md" || item.MirrorStatus != "fresh" {
+		t.Fatalf("item identity = %#v", item)
 	}
+}
+
+func assertPlanReconcileItemState(t *testing.T, item PlanReconcileItem) {
+	t.Helper()
+	if !item.SourceUntouched || !item.SourceRetirementPlanned || item.SourceRemoved || item.Error != "diagnostic" {
+		t.Fatalf("item state = %#v", item)
+	}
+}
+
+func assertPlanReconcileDemandLifecycle(t *testing.T, demandStub *reconcileDemandStub) {
+	t.Helper()
 	demandStub.mu.Lock()
 	defer demandStub.mu.Unlock()
 	if len(demandStub.acquired) != 1 || len(demandStub.released) != 1 || demandStub.acquired[0].ConsumerID != "test:plan-reconciler" || demandStub.released[0] != demandStub.acquired[0].LeaseID {
 		t.Fatalf("demand lease lifecycle = acquired %#v released %#v", demandStub.acquired, demandStub.released)
+	}
+}
+
+func TestPlanManagerReconcileProjectionRejectsEmptyResponses(t *testing.T) {
+	tests := []struct {
+		name string
+		resp *connect.Response[plansv1.ReconcilePlansResponse]
+	}{
+		{name: "nil response"},
+		{name: "nil message", resp: &connect.Response[plansv1.ReconcilePlansResponse]{}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := projectPlanReconcileResponse(test.resp); !errors.Is(err, plansapp.ErrPlanManagerUnavailable) {
+				t.Fatalf("projectPlanReconcileResponse() error = %v, want Plan Manager unavailable", err)
+			}
+		})
 	}
 }
 

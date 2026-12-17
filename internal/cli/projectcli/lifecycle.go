@@ -258,6 +258,12 @@ func ParseSetupOptions(args []string) (projectsetup.Options, error) {
 				ExplainName: strings.TrimSpace(parsed.Positionals[0]),
 				Verbose:     parsed.HasFlag("--verbose"),
 			}, nil
+		case "profiles":
+			parsed, err := commandtree.ParseArgs("setup profiles", SetupProfilesHelpText(), setupProfilesArgSchema(), rest)
+			if err != nil {
+				return projectsetup.Options{}, err
+			}
+			return projectsetup.Options{Subcommand: "profiles", JSON: parsed.HasFlag("--json")}, nil
 		case "broker":
 			parsed, err := commandtree.ParseArgs("setup broker", SetupBrokerHelpText(), setupBrokerArgSchema(), rest)
 			if err != nil {
@@ -294,7 +300,7 @@ func extractSetupSubcommand(args []string) (string, []string, bool) {
 			return "", nil, false
 		}
 		switch arg {
-		case lifecycleStatus, "explain", "broker", "scenario":
+		case lifecycleStatus, "explain", "broker", "scenario", "profiles":
 			rest := append([]string(nil), args[:i]...)
 			rest = append(rest, args[i+1:]...)
 			return arg, rest, true
@@ -319,6 +325,17 @@ func SetupScenarioHelpText() string {
 		Usage: "vrooli setup scenario <name> [--dry-run] [--include-optional] [--sudo-mode ask|skip|error]",
 		Notes: []string{"This focused mode excludes project-wide requirements, resources, onboarding, and setup completion side effects. Scenario asset plans are stored in `.vrooli/setup-assets.json` and use the shared bounded setup asset owner."},
 	}, setupScenarioArgSchema())
+}
+
+func setupProfilesArgSchema() commandtree.ArgSchema {
+	return commandtree.ArgSchema{Options: []commandtree.OptionArg{commandtree.JSONOption()}}
+}
+
+func SetupProfilesHelpText() string {
+	return commandtree.HelpText("", "vrooli setup profiles", "List canonical setup profiles and the host posture each owns.", commandtree.Help{
+		Usage: "vrooli setup profiles [--json]",
+		Notes: []string{"Installers and Bridge onboarding name one profile instead of coordinating environment, resource, scenario, and phase-skipping flags by hand."},
+	}, setupProfilesArgSchema())
 }
 
 func setupExplainArgSchema() commandtree.ArgSchema {

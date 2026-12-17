@@ -25,10 +25,15 @@ func (f setupFlow) completeSetup(resolved resolvedSetup) (setupCompletion, error
 		return completion, err
 	}
 	f.progress.StartPhase(PhaseGeneratedPackages)
-	f.progress.Operation("Generating repository packages")
-	_, _ = fmt.Fprintln(f.stdout, "[INFO]    Generating repository packages needed by the control plane...")
-	if err := lifecycle.ProvisionGeneratedPackages(f.root, f.home, f.stdout, f.stdout); err != nil {
-		return completion, fmt.Errorf("provision generated packages: %w", err)
+	if f.opts.skipGeneratedPackages() {
+		f.progress.Operation("Skipping repository generated packages for this profile")
+		_, _ = fmt.Fprintln(f.stdout, "[INFO]    Skipping repository package generation (profile="+f.opts.Profile+")")
+	} else {
+		f.progress.Operation("Generating repository packages")
+		_, _ = fmt.Fprintln(f.stdout, "[INFO]    Generating repository packages needed by the control plane...")
+		if err := lifecycle.ProvisionGeneratedPackages(f.root, f.home, f.stdout, f.stdout); err != nil {
+			return completion, fmt.Errorf("provision generated packages: %w", err)
+		}
 	}
 	f.progress.CompletePhase()
 	if err := f.configureCredentialsAndReportBroker(resolved.brokerStatus); err != nil {
@@ -39,7 +44,7 @@ func (f setupFlow) completeSetup(resolved resolvedSetup) (setupCompletion, error
 		return completion, err
 	}
 	completion.degradedResources = degraded
-	onboarding, err := f.finalizeInstall()
+	onboarding, err := f.finalizeInstall(resolved)
 	if err != nil {
 		return completion, err
 	}
@@ -87,18 +92,23 @@ func (f setupFlow) configureCredentialsAndReportBroker(brokerStatus *privilegebr
 	}
 	f.progress.CompletePhase()
 	f.progress.StartPhase(PhaseCredentialCapabilities)
-	f.progress.Operation("Preparing the Scenario Authenticator setup owner")
-	_, _ = fmt.Fprintln(f.stdout, "[INFO]    Preparing the Scenario Authenticator setup owner...")
-	manager, err := f.service.deps.newCLIInstallManager(f.root, f.home)
-	if err != nil {
-		return err
-	}
-	if err := manager.EnsureScenarioCLI("scenario-authenticator"); err != nil {
-		return fmt.Errorf("prepare Scenario Authenticator CLI for operator-consented principal setup: %w", err)
-	}
-	f.progress.Operation("Discovering operator capabilities")
-	if err := discoverAndQueueCapabilities(f.opts.Context, f.service.deps.discoverCapabilities, f.root, f.home, f.stdout); err != nil {
-		return err
+	if f.opts.skipScenarioCLIs() {
+		f.progress.Operation("Skipping scenario CLI and operator-capability setup for this profile")
+		_, _ = fmt.Fprintln(f.stdout, "[INFO]    Skipping scenario CLI preparation for this profile")
+	} else {
+		f.progress.Operation("Preparing the Scenario Authenticator setup owner")
+		_, _ = fmt.Fprintln(f.stdout, "[INFO]    Preparing the Scenario Authenticator setup owner...")
+		manager, err := f.service.deps.newCLIInstallManager(f.root, f.home)
+		if err != nil {
+			return err
+		}
+		if err := manager.EnsureScenarioCLI("scenario-authenticator"); err != nil {
+			return fmt.Errorf("prepare Scenario Authenticator CLI for operator-consented principal setup: %w", err)
+		}
+		f.progress.Operation("Discovering operator capabilities")
+		if err := discoverAndQueueCapabilities(f.opts.Context, f.service.deps.discoverCapabilities, f.root, f.home, f.stdout); err != nil {
+			return err
+		}
 	}
 	f.progress.CompletePhase()
 	f.progress.StartPhase(PhasePrivilegeBroker)
@@ -142,19 +152,27 @@ func (f setupFlow) reconcileResourcesAndCLI() ([]string, error) {
 	return degraded, nil
 }
 
-func (f setupFlow) finalizeInstall() (*OnboardingResult, error) {
+func (f setupFlow) finalizeInstall(resolved resolvedSetup) (*OnboardingResult, error) {
 	f.progress.StartPhase(PhaseFinalize)
-	f.progress.Operation("Refreshing selected scenario and resource CLIs")
-	_, _ = fmt.Fprintln(f.stdout, "[INFO]    Refreshing the bootstrap and selected scenario CLIs...")
-	manager, err := f.service.deps.newCLIInstallManager(f.root, f.home)
-	if err != nil {
-		return nil, err
-	}
-	if err := manager.EnsureScenarioCLI("secrets-manager"); err != nil {
-		return nil, fmt.Errorf("refresh secrets-manager bootstrap CLI: %w", err)
-	}
-	if err := installSelectedCLIs(manager, f.opts.Resources, f.opts.Scenarios, f.progress.Operation); err != nil {
-		return nil, err
+	if f.opts.skipScenarioCLIs() {
+		f.progress.Operation("Skipping scenario and resource CLI refresh for this profile")
+		_, _ = fmt.Fprintln(f.stdout, "[INFO]    Skipping scenario and resource CLI refresh (profile="+f.opts.Profile+")")
+	} else {
+		f.progress.Operation("Refreshing selected scenario and resource CLIs")
+		_, _ = fmt.Fprintln(f.stdout, "[INFO]    Refreshing the bootstrap and selected scenario CLIs...")
+		manager, err := f.service.deps.newCLIInstallManager(f.root, f.home)
+		if err != nil {
+			return nil, err
+		}
+		if err := manager.EnsureScenarioCLI("secrets-manager"); err != nil {
+			return nil, fmt.Errorf("refresh secrets-manager bootstrap CLI: %w", err)
+		}
+		if err := installSelectedCLIs(manager, f.opts.Resources, f.opts.Scenarios, f.progress.Operation); err != nil {
+			return nil, err
+		}
+		if err := f.provisionWaylandCompanion(resolved); err != nil {
+			return nil, err
+		}
 	}
 	if err := f.service.deps.recordProjectInstall(f.root, f.home); err != nil {
 		return nil, fmt.Errorf("record project install inventory: %w", err)

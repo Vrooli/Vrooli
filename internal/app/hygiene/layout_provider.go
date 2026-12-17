@@ -36,8 +36,15 @@ func (p layoutProvider) Run(ctx context.Context, req Request, report *Report) er
 		return nil
 	}
 
-	layout := contract.Layout()
-	undocumented, err := findUndocumentedInternalPackagesContext(ctx, p.root)
+	if err := reportInternalPackageDocs(ctx, p.root, report); err != nil {
+		return err
+	}
+	reportRepositoryArtifactResidue(ctx, p.root, p.statusSnapshot, report)
+	return reportEmptyDirectories(ctx, p.root, contract.Layout(), req.FixSafe, report)
+}
+
+func reportInternalPackageDocs(ctx context.Context, root string, report *Report) error {
+	undocumented, err := findUndocumentedInternalPackagesContext(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -57,22 +64,25 @@ func (p layoutProvider) Run(ctx context.Context, req Request, report *Report) er
 		})
 	}
 	report.addCheck("repo_layout_internal_package_docs", len(undocumented) == 0, SeverityError, fmt.Sprintf("%d internal packages lack package documentation", len(undocumented)))
+	return nil
+}
 
-	var (
-		statuses  map[string]string
-		statusErr error
-	)
-	if p.statusSnapshot != nil {
-		statuses, statusErr = p.statusSnapshot.entries(ctx)
+func reportRepositoryArtifactResidue(ctx context.Context, root string, snapshot *gitStatusSnapshot, report *Report) {
+	var statuses map[string]string
+	var statusErr error
+	if snapshot != nil {
+		statuses, statusErr = snapshot.entries(ctx)
 	} else {
-		statuses, statusErr = gitStatuses(p.root)
+		statuses, statusErr = gitStatuses(root)
 	}
 	if statusErr != nil {
 		reportArtifactResidueUnavailable(report, statusErr)
 	} else {
-		reportArtifactResidue(detectArtifactResidue(p.root, statuses), report)
+		reportArtifactResidue(detectArtifactResidue(root, statuses), report)
 	}
+}
 
+func reportEmptyDirectories(ctx context.Context, root string, layout repocontract.Layout, fixSafe bool, report *Report) error {
 	// The general contract roots cover internal/ and packages/. Test Genie is
 	// also governed explicitly: its empty package directories are scenario
 	// residue and must fail hygiene even though scenarios are not part of the
@@ -93,56 +103,74 @@ func (p layoutProvider) Run(ctx context.Context, req Request, report *Report) er
 		".plan-authoring",
 		".codex-plan-authoring",
 	}
-	empty, err := findEmptyDirectoriesContext(ctx, p.root, roots)
+	empty, err := findEmptyDirectoriesContext(ctx, root, roots)
 	if err != nil {
 		return err
 	}
-
-	if req.FixSafe {
-		removed := 0
-		candidates := empty
-		for len(candidates) > 0 {
-			progress := false
-			for _, path := range candidates {
-				rel, relErr := filepath.Rel(p.root, path)
-				if relErr != nil {
-					return relErr
-				}
-				rel = filepath.ToSlash(rel)
-				if removeErr := os.Remove(path); removeErr != nil {
-					report.addFinding(emptyDirectoryFinding(rel, removeErr))
-					continue
-				}
-				report.ConfigFixes = append(report.ConfigFixes, "removed empty directory: "+rel)
-				removed++
-				progress = true
-			}
-			if !progress {
-				break
-			}
-			candidates, err = findEmptyDirectoriesContext(ctx, p.root, roots)
-			if err != nil {
-				return err
-			}
-		}
-		if len(candidates) == 0 {
-			report.addCheck("repo_layout_empty_directories", true, SeverityInfo, fmt.Sprintf("removed %d empty directories without .gitkeep", removed))
-		} else {
-			report.addCheck("repo_layout_empty_directories", false, SeverityError, fmt.Sprintf("%d empty directories remain after safe fix", len(candidates)))
-		}
-		return nil
+	if fixSafe {
+		return fixEmptyDirectories(ctx, root, roots, empty, report)
 	}
+	if err := reportEmptyDirectoryFindings(root, empty, report); err != nil {
+		return err
+	}
+	report.addCheck("repo_layout_empty_directories", len(empty) == 0, SeverityError, fmt.Sprintf("found %d empty directories without .gitkeep", len(empty)))
+	return nil
+}
 
-	for _, path := range empty {
-		rel, relErr := filepath.Rel(p.root, path)
-		if relErr != nil {
-			return relErr
+func reportEmptyDirectoryFindings(root string, paths []string, report *Report) error {
+	for _, path := range paths {
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
 		}
 		report.addFinding(emptyDirectoryFinding(filepath.ToSlash(rel), nil))
 	}
-
-	report.addCheck("repo_layout_empty_directories", len(empty) == 0, SeverityError, fmt.Sprintf("found %d empty directories without .gitkeep", len(empty)))
 	return nil
+}
+
+func fixEmptyDirectories(ctx context.Context, root string, roots, candidates []string, report *Report) error {
+	removed := 0
+	for len(candidates) > 0 {
+		progress := false
+		for _, path := range candidates {
+			didRemove, err := removeEmptyDirectory(root, path, report)
+			if err != nil {
+				return err
+			}
+			if didRemove {
+				removed++
+				progress = true
+			}
+		}
+		if !progress {
+			break
+		}
+		var err error
+		candidates, err = findEmptyDirectoriesContext(ctx, root, roots)
+		if err != nil {
+			return err
+		}
+	}
+	if len(candidates) == 0 {
+		report.addCheck("repo_layout_empty_directories", true, SeverityInfo, fmt.Sprintf("removed %d empty directories without .gitkeep", removed))
+	} else {
+		report.addCheck("repo_layout_empty_directories", false, SeverityError, fmt.Sprintf("%d empty directories remain after safe fix", len(candidates)))
+	}
+	return nil
+}
+
+func removeEmptyDirectory(root, path string, report *Report) (bool, error) {
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return false, err
+	}
+	rel = filepath.ToSlash(rel)
+	if err := os.Remove(path); err != nil {
+		report.addFinding(emptyDirectoryFinding(rel, err))
+		return false, nil
+	}
+	report.ConfigFixes = append(report.ConfigFixes, "removed empty directory: "+rel)
+	return true, nil
 }
 
 func findUndocumentedInternalPackages(root string) ([]string, error) {
@@ -155,31 +183,7 @@ func findUndocumentedInternalPackagesContext(ctx context.Context, root string) (
 	hasGo := make(map[string]bool)
 	fset := token.NewFileSet()
 	err := filepath.WalkDir(internalRoot, func(path string, entry os.DirEntry, walkErr error) error {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if walkErr != nil {
-			return skipUnreadable(walkErr, entry)
-		}
-		if entry.IsDir() {
-			if path != internalRoot && (entry.Name() == "vendor" || entry.Name() == "testdata" || strings.HasPrefix(entry.Name(), ".")) {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !strings.HasSuffix(entry.Name(), ".go") || strings.HasSuffix(entry.Name(), "_test.go") {
-			return nil
-		}
-		file, parseErr := parser.ParseFile(fset, path, nil, parser.PackageClauseOnly|parser.ParseComments)
-		if parseErr != nil {
-			return parseErr
-		}
-		dir := filepath.Dir(path)
-		hasGo[dir] = true
-		if packageComment(file) {
-			documented[dir] = true
-		}
-		return nil
+		return scanInternalPackageDocFile(ctx, internalRoot, path, entry, walkErr, fset, hasGo, documented)
 	})
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -200,6 +204,42 @@ func findUndocumentedInternalPackagesContext(ctx context.Context, root string) (
 	}
 	slices.Sort(missing)
 	return missing, nil
+}
+
+func scanInternalPackageDocFile(ctx context.Context, root, path string, entry os.DirEntry, walkErr error, fset *token.FileSet, hasGo, documented map[string]bool) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if walkErr != nil {
+		return skipUnreadable(walkErr, entry)
+	}
+	if entry.IsDir() {
+		return skipUndocumentedPackageDirectory(root, path, entry.Name())
+	}
+	if !isProductionGoFile(entry.Name()) {
+		return nil
+	}
+	file, err := parser.ParseFile(fset, path, nil, parser.PackageClauseOnly|parser.ParseComments)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(path)
+	hasGo[dir] = true
+	if packageComment(file) {
+		documented[dir] = true
+	}
+	return nil
+}
+
+func skipUndocumentedPackageDirectory(root, path, name string) error {
+	if path != root && (name == "vendor" || name == "testdata" || strings.HasPrefix(name, ".")) {
+		return filepath.SkipDir
+	}
+	return nil
+}
+
+func isProductionGoFile(name string) bool {
+	return strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go")
 }
 
 func packageComment(file *ast.File) bool {
@@ -295,72 +335,91 @@ func findEmptyDirectoriesContext(ctx context.Context, root string, relativeRoots
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		relativeRoot = filepath.Clean(strings.TrimSpace(relativeRoot))
-		if relativeRoot == "" || relativeRoot == "." || filepath.IsAbs(relativeRoot) || relativeRoot == ".." || strings.HasPrefix(relativeRoot, ".."+string(filepath.Separator)) {
-			return nil, fmt.Errorf("invalid layout root %q", relativeRoot)
-		}
-		absoluteRoot := filepath.Join(root, relativeRoot)
-		rootInfo, err := os.Lstat(absoluteRoot)
-		if err != nil {
-			if os.IsNotExist(err) || isUnreadable(err) {
-				continue
-			}
-			return nil, err
-		}
-		// WalkDir does not follow a root symlink and ignores non-directory roots.
-		if !rootInfo.IsDir() {
-			continue
-		}
-		var walk func(string, bool) error
-		walk = func(path string, isRoot bool) error {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			children, readErr := os.ReadDir(path)
-			if readErr != nil {
-				// Match WalkDir's unreadable-subtree behavior without retrying a
-				// directory listing after it has already been enumerated.
-				if isUnreadable(readErr) {
-					return nil
-				}
-				return readErr
-			}
-			if !isRoot && len(children) == 0 {
-				empty = append(empty, path)
-			}
-			for _, child := range children {
-				if err := ctx.Err(); err != nil {
-					return err
-				}
-				if !child.IsDir() {
-					continue
-				}
-				// Generated dependency and cache trees are not source layout. Their
-				// empty directories are recreated by installers and builds, so
-				// reporting them buries the abandoned scaffolds this check owns.
-				switch child.Name() {
-				case "node_modules", "vendor", ".git", ".vrooli", "dist", "coverage":
-					continue
-				}
-				if strings.HasPrefix(child.Name(), ".") {
-					continue
-				}
-				if err := walk(filepath.Join(path, child.Name()), false); err != nil {
-					return err
-				}
-			}
-			return nil
-		}
-		err = walk(absoluteRoot, true)
+		absoluteRoot, err := layoutRootPath(root, relativeRoot)
 		if err != nil {
 			return nil, err
 		}
+		found, err := findEmptyDirectoriesUnderRoot(ctx, absoluteRoot)
+		if err != nil {
+			return nil, err
+		}
+		empty = append(empty, found...)
 	}
 	// Removing deepest paths first also makes the fixer converge when an
 	// entire abandoned scaffold is empty at several nesting levels.
-	sort.Slice(empty, func(i, j int) bool {
-		depth := func(path string) int { return strings.Count(filepath.Clean(path), string(filepath.Separator)) }
-		return depth(empty[i]) > depth(empty[j])
-	})
+	sort.Slice(empty, func(i, j int) bool { return directoryDepth(empty[i]) > directoryDepth(empty[j]) })
 	return empty, nil
+}
+
+func layoutRootPath(root, relativeRoot string) (string, error) {
+	relativeRoot = filepath.Clean(strings.TrimSpace(relativeRoot))
+	if relativeRoot == "" || relativeRoot == "." || filepath.IsAbs(relativeRoot) || relativeRoot == ".." || strings.HasPrefix(relativeRoot, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("invalid layout root %q", relativeRoot)
+	}
+	return filepath.Join(root, relativeRoot), nil
+}
+
+func findEmptyDirectoriesUnderRoot(ctx context.Context, root string) ([]string, error) {
+	rootInfo, err := os.Lstat(root)
+	if err != nil {
+		if os.IsNotExist(err) || isUnreadable(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	// Lstat avoids following a root symlink; non-directory roots are ignored.
+	if !rootInfo.IsDir() {
+		return nil, nil
+	}
+	var empty []string
+	if err := walkEmptyDirectories(ctx, root, true, &empty); err != nil {
+		return nil, err
+	}
+	return empty, nil
+}
+
+func walkEmptyDirectories(ctx context.Context, path string, isRoot bool, empty *[]string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	children, err := os.ReadDir(path)
+	if err != nil {
+		// Match WalkDir's unreadable-subtree behavior without retrying a
+		// directory listing after it has already been enumerated.
+		if isUnreadable(err) {
+			return nil
+		}
+		return err
+	}
+	if !isRoot && len(children) == 0 {
+		*empty = append(*empty, path)
+	}
+	for _, child := range children {
+		if err := walkEmptyDirectoryChild(ctx, path, child, empty); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func walkEmptyDirectoryChild(ctx context.Context, parent string, child os.DirEntry, empty *[]string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if !child.IsDir() || ignoredEmptyDirectoryTree(child.Name()) {
+		return nil
+	}
+	return walkEmptyDirectories(ctx, filepath.Join(parent, child.Name()), false, empty)
+}
+
+func ignoredEmptyDirectoryTree(name string) bool {
+	switch name {
+	case "node_modules", "vendor", ".git", ".vrooli", "dist", "coverage":
+		return true
+	}
+	return strings.HasPrefix(name, ".")
+}
+
+func directoryDepth(path string) int {
+	return strings.Count(filepath.Clean(path), string(filepath.Separator))
 }

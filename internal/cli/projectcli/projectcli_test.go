@@ -40,6 +40,19 @@ func TestParseSetupOptionsAcceptsFlags(t *testing.T) {
 	}
 }
 
+func TestParseSetupOptionsProfileCanonicalizesAndValidates(t *testing.T) {
+	opts, err := ParseSetupOptions([]string{"--profile", "presence"})
+	if err != nil {
+		t.Fatalf("ParseSetupOptions(profile): %v", err)
+	}
+	if opts.Profile != projectsetup.ProfileMinimal {
+		t.Fatalf("Profile = %q, want %q", opts.Profile, projectsetup.ProfileMinimal)
+	}
+	if _, err := ParseSetupOptions([]string{"--profile", "staging"}); err == nil {
+		t.Fatal("unknown setup profile was accepted")
+	}
+}
+
 func TestSetupHelpDescribesCurrentPrivilegeBoundaries(t *testing.T) {
 	help := SetupHelpText()
 	for _, want := range []string{
@@ -49,6 +62,7 @@ func TestSetupHelpDescribesCurrentPrivilegeBoundaries(t *testing.T) {
 		"one password prompt is not assured",
 		"macOS retains per-operation sudo",
 		"Windows requires Administrator",
+		"--profile minimal",
 	} {
 		if !strings.Contains(help, want) {
 			t.Errorf("setup help missing %q", want)
@@ -81,6 +95,19 @@ func TestParseSetupOptionsMaintenanceWindowDefaultsFalse(t *testing.T) {
 	}
 	if opts.MaintenanceWindow {
 		t.Fatal("MaintenanceWindow = true without --maintenance-window")
+	}
+}
+
+func TestParseSetupProfilesSubcommand(t *testing.T) {
+	opts, err := ParseSetupOptions([]string{"profiles", "--json"})
+	if err != nil {
+		t.Fatalf("ParseSetupOptions(profiles): %v", err)
+	}
+	if opts.Subcommand != "profiles" || !opts.JSON {
+		t.Fatalf("opts = %+v, want profiles with JSON", opts)
+	}
+	if _, err := ParseSetupOptions([]string{"profiles", "--unexpected"}); err == nil {
+		t.Fatal("profiles accepted an unexpected option")
 	}
 }
 

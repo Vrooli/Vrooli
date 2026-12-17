@@ -26,7 +26,7 @@ func (c *setupScenarioClient) SetupScenario(_ context.Context, request *connect.
 	}), nil
 }
 
-func TestSetupPrimitiveForwardsVariantToControlPlane(t *testing.T) {
+func TestSetupPrimitiveReportsControlPlaneDispatch(t *testing.T) {
 	client := &setupScenarioClient{}
 	group, err := BuildScenarioPrimitiveGroup(manifest.Bytes(), client)
 	if err != nil {
@@ -42,14 +42,15 @@ func TestSetupPrimitiveForwardsVariantToControlPlane(t *testing.T) {
 	if setup == nil {
 		t.Fatal("setup command missing")
 	}
-	ctx, err := cliapp.NewTestRunContextFromArgs(setup.Args, []string{"fixture", "--path", "/tmp/fixture", "--variant", "lab"}, nil, io.Discard, io.Discard)
+	ctx, err := cliapp.NewTestRunContextFromArgs(setup.Args, []string{"fixture", "--path", "/tmp/fixture"}, nil, io.Discard, io.Discard)
 	if err != nil {
 		t.Fatalf("parse setup arguments: %v", err)
 	}
-	if err := setup.RunCtx(ctx); err != nil {
-		t.Fatalf("run setup command: %v", err)
+	err = setup.RunCtx(ctx)
+	if err == nil || err.Error() != `scenario primitive "setup" is dispatched by the control-plane handler` {
+		t.Fatalf("run setup command error = %v, want control-plane dispatch message", err)
 	}
-	if client.request == nil || client.request.GetName() != "fixture" || client.request.GetPath() != "/tmp/fixture" || client.request.GetVariant() != "lab" {
-		t.Fatalf("setup RPC request = %+v, want name/path/lab variant", client.request)
+	if client.request != nil {
+		t.Fatalf("setup RPC request = %+v, want no local RPC dispatch", client.request)
 	}
 }

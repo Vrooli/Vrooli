@@ -16,19 +16,20 @@ import (
 // session broker. It is a client transport only; it never owns a browser.
 func ServeMCP(ctx context.Context, input io.Reader, output io.Writer, baseURL, identityToken, grantReceipt string, client *http.Client) error {
 	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if strings.TrimSpace(identityToken) == "" {
+		return missingBrowserContext("VROOLI_AGENT_IDENTITY_TOKEN")
+	}
+	if strings.TrimSpace(grantReceipt) == "" {
+		return missingBrowserContext("VROOLI_BROWSER_GRANT_RECEIPT")
+	}
 	if baseURL == "" {
-		return errors.New("BAS_BROWSER_API_URL is required")
+		return missingBrowserContext("BAS_BROWSER_API_URL")
 	}
 	parsed, err := url.Parse(baseURL)
 	if err != nil || parsed == nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
 		return errors.New("BAS_BROWSER_API_URL must be absolute http(s)")
 	}
-	if identityToken == "" {
-		return errors.New("VROOLI_AGENT_IDENTITY_TOKEN is required")
-	}
-	if grantReceipt == "" {
-		return errors.New("VROOLI_BROWSER_GRANT_RECEIPT is required")
-	}
+
 	if client == nil {
 		client = &http.Client{}
 	}
@@ -121,8 +122,8 @@ func schema(properties map[string]any, required []string) map[string]any {
 }
 
 func (b *mcpBrowser) call(ctx context.Context, name string, args map[string]any) (any, error) {
-	if err := rejectMCPAuthorityArguments(args); err != nil {
-		return nil, err
+	if err := rejectAuthorityArguments(args); err != nil {
+		return nil, fmt.Errorf("MCP %w", err)
 	}
 	path, method := "", http.MethodPost
 	var body any
@@ -351,7 +352,7 @@ func mcpTaskFromInstruction(instruction map[string]any, targetURL any) (map[stri
 	return task, nil
 }
 
-func rejectMCPAuthorityArguments(value any) error {
+func rejectAuthorityArguments(value any) error {
 	blocked := map[string]struct{}{
 		"permissionref": {}, "permissionprofile": {}, "profile": {}, "profileref": {}, "profileid": {},
 		"identityprofile": {}, "identitytoken": {}, "grantreceipt": {}, "browsergrantreceipt": {},
@@ -363,15 +364,15 @@ func rejectMCPAuthorityArguments(value any) error {
 		for key, nested := range current {
 			normalized := strings.ToLower(strings.NewReplacer("_", "", "-", "").Replace(key))
 			if _, denied := blocked[normalized]; denied {
-				return fmt.Errorf("MCP arguments cannot supply browser authority or execution field %q", key)
+				return fmt.Errorf("arguments cannot supply browser authority or execution field %q", key)
 			}
-			if err := rejectMCPAuthorityArguments(nested); err != nil {
+			if err := rejectAuthorityArguments(nested); err != nil {
 				return err
 			}
 		}
 	case []any:
 		for _, nested := range current {
-			if err := rejectMCPAuthorityArguments(nested); err != nil {
+			if err := rejectAuthorityArguments(nested); err != nil {
 				return err
 			}
 		}

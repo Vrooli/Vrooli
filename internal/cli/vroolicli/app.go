@@ -210,7 +210,7 @@ func RegisteredLeafPaths() ([]string, error) {
 			paths = append(paths, strings.TrimSpace(prefix+" "+name))
 		}
 	}
-	paths = append(paths, "agent launch", "agent list", "agent reap", "agent authorize", "agent authorization", "agent identity-binding", "agent revoke-authorization", "hygiene", "lifecycle protect")
+	paths = append(paths, "agent launch", "agent list", "agent reap", "agent authorize", "agent authorization", "agent identity-binding", "agent revoke-authorization", "node join", "node status", "hygiene", "lifecycle protect")
 	paths = append(paths, "agent recover", "agent recover list", "agent recover reconcile", "agent recover investigate")
 	paths = append(paths, "mcp inventory", "mcp status", "mcp list", "mcp update-check", "mcp probe", "mcp show", "mcp enable", "mcp disable", "mcp add", "mcp remove")
 	paths = append(paths, "resource mcp inventory", "resource mcp status", "resource mcp list", "resource mcp update-check", "resource mcp probe", "resource mcp show", "resource mcp enable", "resource mcp disable", "resource mcp add", "resource mcp remove")
@@ -218,7 +218,7 @@ func RegisteredLeafPaths() ([]string, error) {
 		"cleanup orphans", "cleanup locks", "cleanup template-validation",
 		"orphans list", "orphans kill", "locks list", "locks clean",
 		"release-authority init", "release-authority status", "release-authority add-evidence",
-		"release-authority sign", "release-authority regenerate",
+		"release-authority sign", "release-authority sign-component", "release-authority regenerate",
 	)
 	for _, spec := range topcli.CommandSpecs() {
 		if spec.Group == "Lifecycle Commands" {
@@ -881,9 +881,10 @@ func topLevelHandlerDefinitions() map[topcli.CommandID]rootcli.Handler[*AppConte
 		},
 		topcli.CommandWorkload: hosthandlers.WorkloadHandler(rootcli.HandlerDeps[*AppContext]{Root: func(ctx *AppContext) string { return ctx.Root }, Globals: func(ctx *AppContext) rootcli.GlobalOptions { return ctx.Globals }, OperationContext: func(ctx *AppContext) context.Context { return ctx.OperationContext() }, Stdout: commandStdout, Stderr: func(ctx *AppContext) io.Writer { return ctx.Stderr }}),
 		topcli.CommandAgent:    func(ctx *AppContext, args []string) error { return ctx.app.runAgentCommand(ctx, args) },
+		topcli.CommandNode:     func(ctx *AppContext, args []string) error { return ctx.app.runNodeCommand(ctx, args) },
 		topcli.CommandMCP:      func(ctx *AppContext, args []string) error { return ctx.app.runMCPCommand(ctx, args) },
 		topcli.CommandBrowser: func(ctx *AppContext, args []string) error {
-			return browseraccess.Handler(browseraccess.Config{Stdout: ctx.Stdout, Stderr: ctx.Stderr})(ctx.OperationContext(), args)
+			return browseraccess.Handler(browseraccess.Config{Stdin: ctx.Stdin, Stdout: ctx.Stdout, Stderr: ctx.Stderr})(ctx.OperationContext(), args)
 		},
 		topcli.CommandCapacity: capacityhandlers.RootHandler(rootcli.HandlerDeps[*AppContext]{
 			Stdout:           commandStdout,
@@ -996,14 +997,15 @@ func topLevelHandlerDefinitions() map[topcli.CommandID]rootcli.Handler[*AppConte
 			return cliout.WriteJSON(commandStdout(ctx), result)
 		},
 		topcli.CommandCLIRefresh: func(ctx *AppContext, args []string) error {
-			if len(args) != 3 {
-				return fmt.Errorf("cli-refresh requires kind, name, and running executable")
+			receipt := len(args) == 4 && args[3] == "receipt-v1"
+			if len(args) != 3 && !receipt {
+				return fmt.Errorf("cli-refresh requires kind, name, running executable and optionally receipt-v1")
 			}
 			if lifecycle.InSandbox() {
 				response, err := lifecycle.RunCLIRefresh(ctx.OperationContext(), lifecycle.CLIRefreshRequest{
 					Kind:              args[0],
 					Name:              args[1],
-					RunningExecutable: args[2],
+					RunningExecutable: args[2], Receipt: receipt,
 				})
 				if err != nil {
 					return err
@@ -1024,7 +1026,11 @@ func topLevelHandlerDefinitions() map[topcli.CommandID]rootcli.Handler[*AppConte
 			if err != nil {
 				return err
 			}
-			return manager.RefreshCLI(ctx.OperationContext(), cliinstall.Kind(args[0]), args[1], args[2])
+			digest, err := manager.RefreshCLIReceipt(ctx.OperationContext(), cliinstall.Kind(args[0]), args[1], args[2])
+			if err == nil && receipt {
+				_, err = fmt.Fprintln(commandStdout(ctx), digest)
+			}
+			return err
 		},
 	}
 }

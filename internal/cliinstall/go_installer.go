@@ -81,7 +81,7 @@ func runGoModuleInstaller(ctx context.Context, item InstallableCLI, installDir s
 	cmd.Stdout = diagnostics
 	cmd.Stderr = diagnostics
 	cmd.Stdin = os.Stdin
-	if err := runOwnedCLICommand(ctx, cmd); err != nil {
+	if err := RunOwnedCLICommand(ctx, cmd); err != nil {
 		detail := strings.Join(strings.Fields(diagnostics.String()), " ")
 		if detail == "" {
 			detail = "compiler produced no diagnostic output"
@@ -91,7 +91,9 @@ func runGoModuleInstaller(ctx context.Context, item InstallableCLI, installDir s
 	return nil
 }
 
-func runOwnedCLICommand(ctx context.Context, cmd *exec.Cmd) error {
+// RunOwnedCLICommand runs a CLI compiler and verifies its process group has
+// drained before the caller releases its build lock. Construct cmd with ctx.
+func RunOwnedCLICommand(ctx context.Context, cmd *exec.Cmd) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}

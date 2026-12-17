@@ -93,3 +93,23 @@ func TestCLIRefreshDoesNotFallBackLocallyAfterHostFailure(t *testing.T) {
 		t.Fatalf("sandboxed cli-refresh code=%d stderr=%q; want host denial", code, stderr.String())
 	}
 }
+
+func TestSandboxCLIRefreshRequestsOwnerReceipt(t *testing.T) {
+	app := newRuntimeTestApp(t, t.TempDir())
+	digest := strings.Repeat("a", 64)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req lifecycle.CLIRefreshRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || !req.Receipt {
+			t.Errorf("missing receipt request: %+v %v", req, err)
+		}
+		_ = json.NewEncoder(w).Encode(lifecycle.CLIRefreshResponse{Success: true, Stdout: digest + "\n"})
+	}))
+	defer server.Close()
+	t.Setenv(lifecycle.HostLifecycleBaseEnv, server.URL)
+	t.Setenv("VROOLI_SANDBOX_MERGED", "/repo")
+	var out, diag bytes.Buffer
+	code := app.Run([]string{"cli-refresh", "scenario", "demo", filepath.Join(t.TempDir(), "demo"), "receipt-v1"}, &out, &diag)
+	if code != 0 || out.String() != digest+"\n" {
+		t.Fatalf("receipt code %d, got %q, %s", code, out.String(), diag.String())
+	}
+}

@@ -201,9 +201,14 @@ func (c Collector) CollectGPUFacts(ctx context.Context) (Snapshot, error) {
 	return snap, nil
 }
 
-func (c Collector) Collect(ctx context.Context) (Snapshot, error) {
+// CollectLoadAndMemory samples volatile readings without the cross-process
+// inventory cache or device and runtime discovery.
+func (c Collector) CollectLoadAndMemory() Snapshot {
 	c = c.withDefaults()
-	now := c.Clock.Now()
+	return c.loadAndMemory(c.Clock.Now())
+}
+
+func (c Collector) loadAndMemory(now time.Time) Snapshot {
 	snap := Snapshot{
 		OS:              c.GOOS,
 		Arch:            c.GOARCH,
@@ -221,9 +226,16 @@ func (c Collector) Collect(ctx context.Context) (Snapshot, error) {
 		}
 	}
 
-	c.collectPlatformFacts(ctx, &snap, now)
 	c.collectMemory(&snap, now)
 	c.collectLoad(&snap, now)
+	return snap
+}
+
+func (c Collector) Collect(ctx context.Context) (Snapshot, error) {
+	c = c.withDefaults()
+	now := c.Clock.Now()
+	snap := c.loadAndMemory(now)
+	c.collectPlatformFacts(ctx, &snap, now)
 	c.collectDevices(ctx, &snap, now)
 	c.collectNvidiaGPUs(ctx, &snap, now)
 	c.linkNvidiaDevices(ctx, &snap, now)
@@ -381,7 +393,40 @@ func (c Collector) collectNvidiaGPUs(ctx context.Context, snap *Snapshot, observ
 		snap.ProbeStatuses["nvidia_gpu"] = "not_present"
 		return
 	}
-	query := "--query-gpu=index,name,uuid,driver_version,utilization.gpu,utilization.memory,memory.total,memory.used,temperature.gpu,fan.speed,power.draw,power.limit,clocks.sm,clocks.mem"
+	c.readNvidiaTelemetry(ctx, snap, observedAt)
+	if snap.ProbeStatuses["nvidia_gpu"] != "ok" {
+		return
+	}
+	c.collectNvidiaComputeCapabilities(ctx, snap, observedAt)
+	if hostreqspec.PlatformFromGOOS(snap.OS) == hostreqspec.PlatformLinux {
+		snap.NvidiaDeviceNodes = linuxNvidiaDeviceNodes()
+	}
+	c.collectNvidiaGPUProcesses(ctx, snap, observedAt)
+}
+
+// CollectNvidiaTelemetry reads device counters and process occupancy together.
+// It bypasses cached hardware facts and omits discovery and capability probes.
+func (c Collector) CollectNvidiaTelemetry(ctx context.Context) (Snapshot, error) {
+	if err := ctx.Err(); err != nil {
+		return Snapshot{}, err
+	}
+	c = c.withDefaults()
+	snap := Snapshot{OS: c.GOOS, Arch: c.GOARCH, ProbeStatuses: map[string]string{}, FieldProvenance: map[string]Provenance{}}
+	ctx, cancel := context.WithTimeout(ctx, tuning.ServiceHealthTimeout())
+	defer cancel()
+	c.readNvidiaTelemetry(ctx, &snap, c.Clock.Now())
+	if err := ctx.Err(); err != nil {
+		return Snapshot{}, err
+	}
+	if snap.ProbeStatuses["nvidia_gpu"] != "ok" {
+		return Snapshot{}, fmt.Errorf("GPU telemetry %s: %v", snap.ProbeStatuses["nvidia_gpu"], snap.Warnings)
+	}
+	c.collectNvidiaGPUProcesses(ctx, &snap, c.Clock.Now())
+	return snap, ctx.Err()
+}
+
+func (c Collector) readNvidiaTelemetry(ctx context.Context, snap *Snapshot, observedAt time.Time) {
+	const query = "--query-gpu=index,name,uuid,driver_version,utilization.gpu,utilization.memory,memory.total,memory.used,temperature.gpu,fan.speed,power.draw,power.limit,clocks.sm,clocks.mem"
 	out, err := c.Commands.Run(ctx, "nvidia-smi", query, "--format=csv,noheader,nounits")
 	if err != nil {
 		if strings.Contains(string(out), "No devices were found") {
@@ -399,10 +444,6 @@ func (c Collector) collectNvidiaGPUs(ctx context.Context, snap *Snapshot, observ
 		return
 	}
 	snap.GPUs = append(snap.GPUs, gpus...)
-	c.collectNvidiaComputeCapabilities(ctx, snap, observedAt)
-	if hostreqspec.PlatformFromGOOS(snap.OS) == hostreqspec.PlatformLinux {
-		snap.NvidiaDeviceNodes = linuxNvidiaDeviceNodes()
-	}
 	snap.Warnings = append(snap.Warnings, warnings...)
 	snap.ProbeStatuses["nvidia_gpu"] = "ok"
 	snap.FieldProvenance["gpus"] = Provenance{
@@ -412,7 +453,6 @@ func (c Collector) collectNvidiaGPUs(ctx context.Context, snap *Snapshot, observ
 		Confidence: "high",
 		Command:    "nvidia-smi " + query + " --format=csv,noheader,nounits",
 	}
-	c.collectNvidiaGPUProcesses(ctx, snap, observedAt)
 }
 
 func (c Collector) collectNvidiaComputeCapabilities(ctx context.Context, snap *Snapshot, observedAt time.Time) {

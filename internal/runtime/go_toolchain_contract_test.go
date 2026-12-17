@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/mod/modfile"
 
+	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/tools"
 )
@@ -35,9 +36,11 @@ func TestGoToolchainContract(t *testing.T) {
 	if manifest.SourceType() != "url" || manifest.Acquisition == nil {
 		t.Fatalf("Go tool acquisition = %#v; want checksum-verified URL targets", manifest.Acquisition)
 	}
-	for _, targetName := range []string{"linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64", "windows/amd64"} {
-		parts := strings.SplitN(targetName, "/", 2)
-		target, ok := hostreqkit.TargetFor(manifest.Acquisition, parts[0], parts[1])
+	// Every release target must have a pinned Go acquisition target; otherwise
+	// source-build fallback on that host has no managed toolchain to install.
+	for _, distributionTarget := range buildinfo.DistributionTargets() {
+		targetName := distributionTarget.OS + "/" + distributionTarget.Arch
+		target, ok := hostreqkit.TargetFor(manifest.Acquisition, distributionTarget.OS, distributionTarget.Arch)
 		if !ok || target.Layout != "dir" || target.Archive == "" || target.BinPath == "" || len(target.SHA256) != 64 || target.RuntimeEnv["GOROOT"] != "go" {
 			t.Errorf("Go target %s = %#v; want a complete verified directory release", targetName, target)
 		}

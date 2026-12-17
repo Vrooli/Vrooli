@@ -11,11 +11,9 @@ package hygiene
 // Grouped by owner, with why each site is not a mechanical fix.
 var pathAuthorityDebt = map[string]int{
 	// Control plane. The proto generation lock (~/.vrooli/locks) has no
-	// runtime_home entry and is shared with packages/proto. The go-work
-	// temp root has no entry either. storageactivity runs for another uid,
-	// possibly before any contract is reachable.
-	"internal/lifecycle/shared_package_lock.go":  1,
-	"internal/storageactivity/activity_linux.go": 1,
+	// runtime_home entry and is shared with packages/proto. storageactivity
+	// runs for another uid, possibly before any contract is reachable.
+	"internal/lifecycle/shared_package_lock.go": 1,
 
 	// Shared packages: bootstrap or dependency-light code. repo-contract-go's
 	// source-root pointer is how a checkout is found before the contract can

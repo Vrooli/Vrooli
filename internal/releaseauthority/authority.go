@@ -24,12 +24,14 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/vrooli/vrooli/internal/tuning"
 
 	"github.com/vrooli/binaryfetch"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/credentialauthority"
+	component "github.com/vrooli/vrooli/packages/desktop-component"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
 
@@ -213,6 +215,133 @@ func (a *Authority) SignStage(root, stage string, overwrite bool) (resourcedeplo
 		return resourcedeployment.ReleaseSignature{}, fmt.Errorf("close release signature: %w", err)
 	}
 	return envelope, nil
+}
+
+// SignComponent validates the exact packaged component before signing its
+// canonical metadata. The stage contract is entry.json plus component.tar.gz;
+// the detached signed projection is written as entry.signed.json.
+func (a *Authority) SignComponent(root, stage string, overwrite bool) (component.SignedEntry, error) {
+	key, configured, err := a.privateKey()
+	if err != nil {
+		return component.SignedEntry{}, err
+	}
+	if !configured {
+		return component.SignedEntry{}, errors.New("release authority is not initialized")
+	}
+	if !a.statusWithKey(root, key).TrustAnchorMatch {
+		return component.SignedEntry{}, errors.New("managed release authority does not match install/vrooli-release.pub; initialize with an explicit trust-anchor replacement before signing")
+	}
+	entryPath := filepath.Join(stage, "entry.json")
+	entryInfo, err := os.Lstat(entryPath)
+	if err != nil || !entryInfo.Mode().IsRegular() || entryInfo.Size() > 1<<20 {
+		return component.SignedEntry{}, errors.New("component stage requires a regular entry.json no larger than 1 MiB")
+	}
+	entryBytes, err := os.ReadFile(entryPath)
+	if err != nil {
+		return component.SignedEntry{}, fmt.Errorf("read component entry: %w", err)
+	}
+	var entry component.Entry
+	decoder := json.NewDecoder(strings.NewReader(string(entryBytes)))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&entry); err != nil {
+		return component.SignedEntry{}, fmt.Errorf("decode component entry: %w", err)
+	}
+	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
+		return component.SignedEntry{}, errors.New("component entry must contain exactly one JSON object")
+	}
+	archivePath := filepath.Join(stage, "component.tar.gz")
+	archiveInfo, err := os.Lstat(archivePath)
+	if err != nil || !archiveInfo.Mode().IsRegular() {
+		return component.SignedEntry{}, errors.New("component stage requires a regular component.tar.gz archive")
+	}
+	if entry.Size <= 0 || entry.Size > 2<<30 || archiveInfo.Size() != entry.Size {
+		return component.SignedEntry{}, errors.New("component archive size mismatch")
+	}
+	archiveDigest, err := fileDigest(archivePath)
+	if err != nil {
+		return component.SignedEntry{}, fmt.Errorf("hash component archive: %w", err)
+	}
+	if archiveDigest != entry.SHA256 {
+		return component.SignedEntry{}, errors.New("component archive SHA-256 mismatch")
+	}
+	limits := binaryfetch.ExtractOptions{MaxEntries: 50000, MaxExpandedBytes: 2 << 30, MaxEntryBytes: 512 << 20, Deadline: time.Now().Add(2 * time.Minute), RejectLinks: true}
+	if _, err := binaryfetch.InspectArchiveBounded(archivePath, "tar.gz", limits); err != nil {
+		return component.SignedEntry{}, fmt.Errorf("inspect component archive: %w", err)
+	}
+	treeDir, err := os.MkdirTemp(stage, ".component-verify-")
+	if err != nil {
+		return component.SignedEntry{}, fmt.Errorf("create component verification directory: %w", err)
+	}
+	defer os.RemoveAll(treeDir)
+	if _, err := binaryfetch.ExtractArchiveBounded(archivePath, "tar.gz", treeDir, limits); err != nil {
+		return component.SignedEntry{}, fmt.Errorf("extract component archive for verification: %w", err)
+	}
+	treeDigest, err := binaryfetch.TreeDigest(treeDir)
+	if err != nil {
+		return component.SignedEntry{}, fmt.Errorf("hash component tree: %w", err)
+	}
+	if treeDigest != entry.TreeSHA256 {
+		return component.SignedEntry{}, errors.New("component tree SHA-256 mismatch")
+	}
+	canonical, err := entry.CanonicalBytes()
+	if err != nil {
+		return component.SignedEntry{}, fmt.Errorf("validate component entry: %w", err)
+	}
+	digest := sha256.Sum256(canonical)
+	signature, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, digest[:])
+	if err != nil {
+		return component.SignedEntry{}, fmt.Errorf("sign component entry: %w", err)
+	}
+	signed := component.SignedEntry{Entry: entry, Signature: resourcedeployment.ReleaseSignature{SchemaVersion: "v1", KeyID: keyID(key), Algorithm: "rsa-pkcs1v15-sha256", Signature: base64.StdEncoding.EncodeToString(signature)}}
+	encoded, err := json.Marshal(signed)
+	if err != nil {
+		return component.SignedEntry{}, err
+	}
+	path := filepath.Join(stage, "entry.signed.json")
+	temporary, err := os.CreateTemp(stage, ".entry.signed-*")
+	if err != nil {
+		return component.SignedEntry{}, fmt.Errorf("stage signed component entry: %w", err)
+	}
+	temporaryPath := temporary.Name()
+	defer os.Remove(temporaryPath)
+	if err = temporary.Chmod(0o600); err == nil {
+		_, err = temporary.Write(append(encoded, '\n'))
+	}
+	if err == nil {
+		err = temporary.Sync()
+	}
+	if closeErr := temporary.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return component.SignedEntry{}, fmt.Errorf("write signed component entry: %w", err)
+	}
+	if overwrite {
+		if existing, statErr := os.Lstat(path); statErr == nil && !existing.Mode().IsRegular() {
+			return component.SignedEntry{}, errors.New("existing signed component entry is not a regular file")
+		} else if statErr != nil && !os.IsNotExist(statErr) {
+			return component.SignedEntry{}, fmt.Errorf("inspect signed component entry: %w", statErr)
+		}
+		if err := os.Rename(temporaryPath, path); err != nil {
+			return component.SignedEntry{}, fmt.Errorf("replace signed component entry: %w", err)
+		}
+	} else if err := os.Link(temporaryPath, path); err != nil {
+		return component.SignedEntry{}, fmt.Errorf("create signed component entry: %w", err)
+	}
+	return signed, nil
+}
+
+func fileDigest(path string) (string, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
 func stagedArtifactDigest(path string) (string, error) {

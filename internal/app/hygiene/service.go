@@ -45,18 +45,33 @@ func (s Service) RunContext(ctx context.Context, req Request) (Report, error) {
 	if root == "" || root == "." {
 		return Report{}, fmt.Errorf("repo root is required")
 	}
+	req = normalizeHygieneRequest(req)
+	report := Report{Root: root, Success: true}
+	providers := s.providersForRequest(root, req)
+	registry := NewRegistry(providers...)
+	if err := runHygieneProviders(ctx, req, registry, &report); err != nil {
+		return Report{}, err
+	}
+	report.finish(req.FailOn)
+	return report, nil
+}
+
+func normalizeHygieneRequest(req Request) Request {
 	if req.FailOn == "" {
 		req.FailOn = SeverityError
 	}
-	if !req.IncludeContract && !req.IncludePlans && !req.IncludeDrift && !req.IncludeFreshness && !req.IncludeTidiness {
-		req.IncludeContract = true
-		req.IncludePlans = true
-		req.IncludeDrift = true
-		req.IncludeFreshness = true
-		req.IncludeTidiness = true
+	if req.IncludeContract || req.IncludePlans || req.IncludeDrift || req.IncludeFreshness || req.IncludeTidiness {
+		return req
 	}
-	report := Report{Root: root, Success: true}
+	req.IncludeContract = true
+	req.IncludePlans = true
+	req.IncludeDrift = true
+	req.IncludeFreshness = true
+	req.IncludeTidiness = true
+	return req
+}
 
+func (s Service) providersForRequest(root string, req Request) []Provider {
 	providers := make([]Provider, 0, 7)
 	statusSnapshot := &gitStatusSnapshot{root: root}
 	if req.IncludeContract {
@@ -74,21 +89,16 @@ func (s Service) RunContext(ctx context.Context, req Request) (Report, error) {
 	if req.IncludeFreshness {
 		providers = append(providers, testFreshnessProvider{root: root})
 	}
-	registry := NewRegistry(providers...)
-	var runErr error
+	return providers
+}
+
+func runHygieneProviders(ctx context.Context, req Request, registry Registry, report *Report) error {
 	if req.FixSafe {
 		// Safe fixes may change files other providers inspect, so retain the
 		// ordered execution path while repairs are enabled.
-		runErr = registry.Run(ctx, req, &report)
-	} else {
-		runErr = registry.RunConcurrent(ctx, req, &report)
+		return registry.Run(ctx, req, report)
 	}
-	if runErr != nil {
-		return Report{}, runErr
-	}
-
-	report.finish(req.FailOn)
-	return report, nil
+	return registry.RunConcurrent(ctx, req, report)
 }
 
 func (s Service) pathAuthorityProvider(root string) Provider {

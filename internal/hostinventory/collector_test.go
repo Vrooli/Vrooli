@@ -646,3 +646,17 @@ func TestDarwinCollectionNeverInventsGPUFromSystemMemory(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadAndMemoryReadsCurrentProcfs(t *testing.T) {
+	files := fakeFileReader{"/proc/loadavg": []byte("1.00 2.00 3.00 1/20 101\n")}
+	c := Collector{GOOS: "linux", Files: files, CPUCount: func() int { return 4 }}
+	for i, available := range []string{"8192", "4096"} {
+		now := time.Unix(100+int64(i)*10, 0)
+		c.Clock = testenv.NewClock(now)
+		files["/proc/meminfo"] = []byte("MemTotal: 16384 kB\nMemAvailable: " + available + " kB\nSwapTotal: 1024 kB\nSwapFree: 512 kB\n")
+		s := c.CollectLoadAndMemory()
+		if s.Memory.AvailableBytes != 8388608>>i || s.CPU.Cores != 4 || !s.FieldProvenance["memory.total_bytes"].ObservedAt.Equal(now) || !s.FieldProvenance["load"].ObservedAt.Equal(now) || len(s.ProbeStatuses) != 2 {
+			t.Fatalf("sample %d: %+v", i, s)
+		}
+	}
+}

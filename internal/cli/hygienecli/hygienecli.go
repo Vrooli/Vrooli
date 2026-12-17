@@ -120,17 +120,8 @@ func ParseRequest(args []string) (Request, error) {
 	tidinessOnly := parsed.HasFlag("--tidiness-only")
 	driftOnly := parsed.HasFlag("--drift-only")
 	noDrift := parsed.HasFlag("--no-drift")
-	onlyCount := 0
-	for _, set := range []bool{plansOnly, contractOnly, driftOnly, tidinessOnly} {
-		if set {
-			onlyCount++
-		}
-	}
-	if onlyCount > 1 {
-		return Request{}, fmt.Errorf("--plans-only, --contract-only, --drift-only, and --tidiness-only are mutually exclusive")
-	}
-	if driftOnly && noDrift {
-		return Request{}, fmt.Errorf("--drift-only and --no-drift are mutually exclusive")
+	if err := validateHygieneOnlyModes(plansOnly, contractOnly, driftOnly, tidinessOnly, noDrift); err != nil {
+		return Request{}, err
 	}
 	return Request{
 		FixSafe:      parsed.HasFlag("--fix-safe"),
@@ -144,6 +135,22 @@ func ParseRequest(args []string) (Request, error) {
 		NoDrift:      noDrift,
 		NoFreshness:  parsed.HasFlag("--no-freshness"),
 	}, nil
+}
+
+func validateHygieneOnlyModes(plansOnly, contractOnly, driftOnly, tidinessOnly, noDrift bool) error {
+	selected := 0
+	for _, enabled := range []bool{plansOnly, contractOnly, driftOnly, tidinessOnly} {
+		if enabled {
+			selected++
+		}
+	}
+	if selected > 1 {
+		return fmt.Errorf("--plans-only, --contract-only, --drift-only, and --tidiness-only are mutually exclusive")
+	}
+	if driftOnly && noDrift {
+		return fmt.Errorf("--drift-only and --no-drift are mutually exclusive")
+	}
+	return nil
 }
 
 //nolint:gocyclo // hygiene output has distinct human, JSON, and mode-specific rendering contracts.

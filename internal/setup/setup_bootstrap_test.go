@@ -112,14 +112,14 @@ func TestRepoMaintainsCanonicalInstallContract(t *testing.T) {
 		t.Fatalf("read Makefile: %v", err)
 	}
 	makefileContents := string(makefileData)
-	if !strings.Contains(makefileContents, "install: build verify-supervisory-build ##") {
+	if !strings.Contains(makefileContents, "install: require-no-root-wildcard verify-supervisory-build ##") {
 		t.Fatalf("Makefile missing build and supervisory qualification install contract")
 	}
-	if !strings.Contains(makefileContents, `--install-project-bundle "$(BUILD_DIR)" "$(INSTALL_DIR)" "$(SOURCE_ROOT_POINTER)" "$(CURDIR)"`) {
+	if !strings.Contains(makefileContents, `--install-project-bundle "$$stage" "$(INSTALL_DIR)" "$(SOURCE_ROOT_POINTER)" "$(CURDIR)"`) {
 		t.Fatal("Makefile must route installation through the project bundle transaction")
 	}
 	if !strings.Contains(makefileContents, `rebaseline: require-no-root-wildcard ##`) ||
-		!strings.Contains(makefileContents, `--prepare-bundle "$(BUILD_DIR)" "$$bundle"`) ||
+		!strings.Contains(makefileContents, `--prepare-bundle "$$stage" "$$bundle"`) ||
 		!strings.Contains(makefileContents, `runtime update rebaseline "$$bundle/vrooli"`) {
 		t.Fatal("Makefile must resume retained work and rebaseline from the prepared project bundle")
 	}
@@ -156,7 +156,7 @@ func TestBootstrapAwareRequirementsRequiresGitAndGoButNotDocker(t *testing.T) {
 		{Name: "docker", Kind: hostreqspec.KindTool, Required: true},
 		{Name: "tmux", Kind: hostreqspec.KindTool, Required: true},
 		{Name: "go", Kind: hostreqspec.KindTool, Required: false, Environments: []string{"development"}},
-	}})
+	}}, []string{"git", "go"})
 	if got := len(resolution.Tools); got != 3 {
 		t.Fatalf("tool count = %d, want git/go/tmux", got)
 	}
@@ -203,7 +203,7 @@ func TestBootstrapAwareRequirementsOrdersRasdaemonBeforeMcelog(t *testing.T) {
 	resolution := bootstrapAwareRequirements(hostreq.Resolution{Tools: []hostreqspec.ResolvedRequirement{
 		{Name: "mcelog", Kind: hostreqspec.KindTool, Required: true},
 		{Name: "rasdaemon", Kind: hostreqspec.KindTool, Required: true},
-	}})
+	}}, []string{"git", "go"})
 
 	rasdaemonIndex := -1
 	mcelogIndex := -1

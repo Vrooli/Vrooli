@@ -47,6 +47,7 @@ const (
 	SourceSystemProfiler      = ToolSystemProfiler
 	SourceWMIC                = ToolWMIC
 	SourceDarwinUnifiedMemory = "darwin-unified-memory"
+	SourceDarwinIOAccelerator = "darwin-ioaccelerator"
 )
 
 // HasVendorTool reports whether a vendor tool was found on this host.

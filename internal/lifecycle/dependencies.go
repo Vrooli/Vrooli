@@ -250,7 +250,7 @@ func (r *Runner) ensureDependency(ctx context.Context, item scenario.Scenario, o
 		return "", fmt.Errorf("circular scenario dependency detected involving %s", dependencyName)
 	}
 
-	dependencyItem, err := r.loadScenario(dependencyName, "")
+	dependencyItem, err := r.loadScenarioVariant(dependencyName, "", "")
 	if err != nil {
 		if decision.continueOnFailure {
 			r.logWarn("Dependency could not be loaded; continuing in best-effort mode",

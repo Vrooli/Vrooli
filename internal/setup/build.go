@@ -17,6 +17,7 @@ import (
 	"github.com/vrooli/vrooli/internal/buildflags"
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/buildsnapshot"
+	"github.com/vrooli/vrooli/internal/cliinstall"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/lifecycle"
 	"github.com/vrooli/vrooli/internal/shell"
@@ -188,18 +189,18 @@ func buildProjectBinary(root, outputPath, target string, fingerprintPaths []stri
 // buildProjectBinaryWithReceipt is the root CLI's typed stamping path. It
 // accepts the receipt already computed from the immutable build snapshot, so
 // the linker identity and sidecar cannot diverge through separate scans.
-func buildProjectBinaryWithReceipt(root, outputPath, target string, receipt buildinfo.ExecutableBuildReceipt, gitCommit, buildTime string, env []string, goCommand string, goFlags []string, stdout, stderr io.Writer) error {
+func buildProjectBinaryWithReceipt(ctx context.Context, root, outputPath, target string, receipt buildinfo.ExecutableBuildReceipt, gitCommit, buildTime string, env []string, goCommand string, goFlags []string, stdout, stderr io.Writer) error {
 	if !receipt.MatchesExecutable("vrooli") || target != "./cmd/vrooli" {
 		return fmt.Errorf("root CLI build requires a vrooli fingerprint receipt and ./cmd/vrooli target")
 	}
-	return buildProjectBinaryWithFingerprints(root, outputPath, target, receipt.SourceFingerprint, receipt.ContextFingerprint, gitCommit, buildTime, env, goCommand, goFlags, stdout, stderr)
+	return buildProjectBinaryWithFingerprints(ctx, root, outputPath, target, receipt.SourceFingerprint, receipt.ContextFingerprint, gitCommit, buildTime, env, goCommand, goFlags, stdout, stderr)
 }
 
 func buildProjectBinaryWithFingerprint(root, outputPath, target, fingerprint, gitCommit, buildTime string, env []string, goCommand string, goFlags []string, stdout, stderr io.Writer) error {
-	return buildProjectBinaryWithFingerprints(root, outputPath, target, fingerprint, "", gitCommit, buildTime, env, goCommand, goFlags, stdout, stderr)
+	return buildProjectBinaryWithFingerprints(context.Background(), root, outputPath, target, fingerprint, "", gitCommit, buildTime, env, goCommand, goFlags, stdout, stderr)
 }
 
-func buildProjectBinaryWithFingerprints(root, outputPath, target, fingerprint, contextFingerprint, gitCommit, buildTime string, env []string, goCommand string, goFlags []string, stdout, stderr io.Writer) error {
+func buildProjectBinaryWithFingerprints(ctx context.Context, root, outputPath, target, fingerprint, contextFingerprint, gitCommit, buildTime string, env []string, goCommand string, goFlags []string, stdout, stderr io.Writer) error {
 	ldflags := fmt.Sprintf(
 		"-s -w -X %s.GitCommit=%s -X %s.BuildTime=%s -X %s.Fingerprint=%s",
 		"github.com/vrooli/vrooli/internal/buildinfo",
@@ -221,15 +222,20 @@ func buildProjectBinaryWithFingerprints(root, outputPath, target, fingerprint, c
 		ldflags += " -X main.buildVersion=" + buildinfo.ManagedWatchdogVersion(fingerprint)
 	}
 
-	return shell.Run(shell.Spec{
-		Name:   goCommand,
-		Args:   append(append([]string{"build"}, goFlags...), "-ldflags", ldflags, "-o", outputPath, target),
-		Dir:    root,
-		Env:    env,
-		Stdout: stdout,
-		Stderr: stderr,
-		Stdin:  os.Stdin,
-	})
+	spec := shell.Spec{
+		Context: ctx,
+		Name:    goCommand,
+		Args:    append(append([]string{"build"}, goFlags...), "-ldflags", ldflags, "-o", outputPath, target),
+		Dir:     root,
+		Env:     env,
+		Stdout:  stdout,
+		Stderr:  stderr,
+		Stdin:   os.Stdin,
+	}
+	if contextFingerprint != "" && ctx.Done() != nil {
+		return cliinstall.RunOwnedCLICommand(ctx, shell.CommandWithDefaults(spec))
+	}
+	return shell.Run(spec)
 }
 
 // buildNestedModuleBinary builds a binary whose source lives in its own Go

@@ -124,83 +124,9 @@ func (a *App) loadScenarioRuntime(name string) (scenario.Scenario, process.Scena
 func (a *App) PerformHealthCheck(check HealthCheckConfig, scenarioName string, ports map[string]int) error {
 	switch check.Type {
 	case "http":
-		target := check.Target
-		for varName, port := range ports {
-			target = strings.ReplaceAll(target, "${"+varName+"}", strconv.Itoa(port))
-			target = strings.ReplaceAll(target, "$"+varName, strconv.Itoa(port))
-		}
-		if _, err := url.Parse(target); err != nil {
-			return &vroolierr.Error{
-				Code:       "invalid_healthcheck_url",
-				Category:   "Usage",
-				HTTPStatus: http.StatusBadRequest,
-				Message:    fmt.Sprintf("invalid URL: %s", target),
-				Err:        err,
-			}
-		}
-		timeout := time.Duration(check.Timeout) * time.Millisecond
-		if timeout == 0 {
-			timeout = tuning.ServiceHealthTimeout()
-		}
-		client := &http.Client{Timeout: timeout}
-		resp, err := client.Get(target)
-		if err != nil {
-			return err
-		}
-		defer resp.Body.Close()
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			return &vroolierr.Error{
-				Code:       "http_healthcheck_failed",
-				Category:   "Runtime",
-				HTTPStatus: http.StatusBadGateway,
-				Message:    fmt.Sprintf("HTTP %d", resp.StatusCode),
-			}
-		}
-		return nil
+		return a.performHTTPHealthCheck(check, ports)
 	case "postgres":
-		timeout := time.Duration(check.Timeout) * time.Millisecond
-		if timeout == 0 {
-			timeout = tuning.HealthCheckTimeout()
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), tuning.ProcessHealthCheckTimeout(timeout))
-		defer cancel()
-		if _, err := a.LookPathFn("vrooli"); err == nil {
-			if output, cmdErr := a.CommandFn(ctx, "vrooli", "resource", "status", "postgres", "--json"); cmdErr == nil {
-				var status struct {
-					Running   bool  `json:"running"`
-					Healthy   *bool `json:"healthy"`
-					Installed bool  `json:"installed"`
-				}
-				if err := json.Unmarshal(output, &status); err == nil {
-					if !status.Installed {
-						return &vroolierr.Error{Code: "postgres_not_installed", Category: "Runtime", HTTPStatus: http.StatusServiceUnavailable, Message: "postgres resource not installed"}
-					}
-					if !status.Running {
-						return &vroolierr.Error{Code: "postgres_not_running", Category: "Runtime", HTTPStatus: http.StatusServiceUnavailable, Message: "postgres resource not running"}
-					}
-					if status.Healthy != nil && !*status.Healthy {
-						return &vroolierr.Error{Code: "postgres_unhealthy", Category: "Runtime", HTTPStatus: http.StatusServiceUnavailable, Message: "postgres resource unhealthy"}
-					}
-					return nil
-				}
-			}
-		}
-		address := "127.0.0.1:5432"
-		if parsed, err := parsePostgresAddress(check.Target); err == nil && parsed != "" {
-			address = parsed
-		}
-		conn, err := net.DialTimeout("tcp", address, timeout)
-		if err != nil {
-			return &vroolierr.Error{
-				Code:       "postgres_healthcheck_failed",
-				Category:   "Runtime",
-				HTTPStatus: http.StatusServiceUnavailable,
-				Message:    fmt.Sprintf("postgres health check failed for %q", address),
-				Err:        err,
-			}
-		}
-		_ = conn.Close()
-		return nil
+		return a.performPostgresHealthCheck(check)
 	default:
 		return &vroolierr.Error{
 			Code:       "unsupported_healthcheck_type",
@@ -209,6 +135,86 @@ func (a *App) PerformHealthCheck(check HealthCheckConfig, scenarioName string, p
 			Message:    fmt.Sprintf("unsupported health check type: %s", check.Type),
 		}
 	}
+}
+
+func (a *App) performHTTPHealthCheck(check HealthCheckConfig, ports map[string]int) error {
+	target := check.Target
+	for varName, port := range ports {
+		replacement := strconv.Itoa(port)
+		target = strings.ReplaceAll(target, "${"+varName+"}", replacement)
+		target = strings.ReplaceAll(target, "$"+varName, replacement)
+	}
+	if _, err := url.Parse(target); err != nil {
+		return &vroolierr.Error{Code: "invalid_healthcheck_url", Category: "Usage", HTTPStatus: http.StatusBadRequest, Message: fmt.Sprintf("invalid URL: %s", target), Err: err}
+	}
+	timeout := time.Duration(check.Timeout) * time.Millisecond
+	if timeout == 0 {
+		timeout = tuning.ServiceHealthTimeout()
+	}
+	resp, err := (&http.Client{Timeout: timeout}).Get(target)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return &vroolierr.Error{Code: "http_healthcheck_failed", Category: "Runtime", HTTPStatus: http.StatusBadGateway, Message: fmt.Sprintf("HTTP %d", resp.StatusCode)}
+	}
+	return nil
+}
+
+func (a *App) performPostgresHealthCheck(check HealthCheckConfig) error {
+	timeout := time.Duration(check.Timeout) * time.Millisecond
+	if timeout == 0 {
+		timeout = tuning.HealthCheckTimeout()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), tuning.ProcessHealthCheckTimeout(timeout))
+	defer cancel()
+	// A valid resource response is authoritative, including a healthy result.
+	if checked, err := a.postgresResourceStatus(ctx); checked {
+		return err
+	}
+	address := "127.0.0.1:5432"
+	if parsed, err := parsePostgresAddress(check.Target); err == nil && parsed != "" {
+		address = parsed
+	}
+	conn, err := net.DialTimeout("tcp", address, timeout)
+	if err != nil {
+		return &vroolierr.Error{Code: "postgres_healthcheck_failed", Category: "Runtime", HTTPStatus: http.StatusServiceUnavailable, Message: fmt.Sprintf("postgres health check failed for %q", address), Err: err}
+	}
+	_ = conn.Close()
+	return nil
+}
+
+func (a *App) postgresResourceStatus(ctx context.Context) (bool, error) {
+	if _, err := a.LookPathFn("vrooli"); err != nil {
+		return false, nil
+	}
+	output, err := a.CommandFn(ctx, "vrooli", "resource", "status", "postgres", "--json")
+	if err != nil {
+		return false, nil
+	}
+	var status struct {
+		Running   bool  `json:"running"`
+		Healthy   *bool `json:"healthy"`
+		Installed bool  `json:"installed"`
+	}
+	if err := json.Unmarshal(output, &status); err != nil {
+		return false, nil
+	}
+	if !status.Installed {
+		return true, postgresStatusError("postgres_not_installed", "postgres resource not installed")
+	}
+	if !status.Running {
+		return true, postgresStatusError("postgres_not_running", "postgres resource not running")
+	}
+	if status.Healthy != nil && !*status.Healthy {
+		return true, postgresStatusError("postgres_unhealthy", "postgres resource unhealthy")
+	}
+	return true, nil
+}
+
+func postgresStatusError(code, message string) error {
+	return &vroolierr.Error{Code: code, Category: "Runtime", HTTPStatus: http.StatusServiceUnavailable, Message: message}
 }
 
 func parsePostgresAddress(target string) (string, error) {

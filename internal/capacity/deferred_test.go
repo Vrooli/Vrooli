@@ -171,3 +171,57 @@ func TestDeferredWorkIsForecastAndAdmittedAtItsSizedAmount(t *testing.T) {
 		t.Fatalf("urgent sized job = %+v, %v; want one claim at the raised %d declaring %d", got, err, raised, literal)
 	}
 }
+
+func TestDeferredCompetingPreviewsRecheckLastSlot(t *testing.T) {
+	f := newStartFixture(t)
+	ctx := context.Background()
+	f.history(t, 2*time.Hour, 1, 2)
+	preview := f.opts
+	preview.Admit = false
+	jobs := [2]DeferredWork{trainingJob(), trainingJob()}
+	jobs[1].OwnerID = "forge:other"
+	for _, job := range jobs {
+		if got, err := StartDeferred(ctx, f.store, job, preview); err != nil || !got.Run || len(got.Claims) > 0 {
+			t.Fatalf("preview %+v %v", got, err)
+		}
+	}
+	changed := trainingJob()
+	changed.Parts[0].Amount = 20 * gib
+	if got, err := StartDeferred(ctx, f.store, changed, f.opts); err != nil || got.Run || got.Reason == "" || len(activeClaims(t, f.store, changed.OwnerID)) != 0 {
+		t.Fatalf("changed demand %+v %v", got, err)
+	}
+	type answer struct {
+		job    DeferredWork
+		result StartResult
+		err    error
+	}
+	results := make(chan answer, 2)
+	start := make(chan struct{})
+	for _, job := range jobs {
+		go func() {
+			<-start
+			got, err := StartDeferred(ctx, f.store, job, f.opts)
+			results <- answer{job, got, err}
+		}()
+	}
+	close(start)
+	winner, waiting := <-results, <-results
+	if !winner.result.Run {
+		winner, waiting = waiting, winner
+	}
+	if winner.err != nil || waiting.err != nil || !winner.result.Run || waiting.result.Run || waiting.result.Hold != kernel.NoRoom || waiting.result.Reason == "" {
+		t.Fatalf("winner %+v %v waiting %+v %v", winner.result, winner.err, waiting.result, waiting.err)
+	}
+	if len(activeClaims(t, f.store, winner.job.OwnerID)) != 2 || len(activeClaims(t, f.store, waiting.job.OwnerID)) != 0 {
+		t.Fatal("partial or duplicate admission")
+	}
+	t.Logf("waiting for local room: %s", waiting.result.Reason)
+	for _, claim := range winner.result.Claims {
+		if _, err := f.store.ReleaseClaim(ctx, claim.ClaimID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := StartDeferred(ctx, f.store, waiting.job, f.opts); err != nil || !got.Run || len(got.Claims) != 2 {
+		t.Fatalf("retry %+v %v", got, err)
+	}
+}

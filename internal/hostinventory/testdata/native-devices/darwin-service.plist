@@ -12,6 +12,7 @@
       <key>IOObjectClass</key><string>IOPCIDevice</string>
       <key>IOServiceState</key><integer>2</integer>
       <key>class-code</key><data>AAADAA==</data>
+      <key>model</key><string>Test Graphics Model</string>
       <key>vendor-id</key><data>7e0AAA==</data>
       <key>device-id</key><data>Hh4AAA==</data>
     </dict>

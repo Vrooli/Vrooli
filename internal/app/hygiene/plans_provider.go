@@ -119,114 +119,115 @@ func (p plansProvider) reportCanonicalFailure(report *Report, err error) {
 }
 
 func (p plansProvider) applyReconcile(report *Report, _ Request, reconcile PlanReconcileReport) {
-	var automatic []PlanReconcileItem
-	var invalidSources []PlanReconcileItem
-	var fixes []PlanFix
-	for _, item := range reconcile.Items {
+	groups := p.classifyReconcileItems(report, reconcile.Items)
+	reportPlanReconcileFixes(report, groups.fixes)
+	reportAutomaticPlanReconcile(report, groups.automatic)
+	reportInvalidPlanSources(report, groups.invalidSources, p.root)
+	p.addEmptyReconcileResult(report, groups.automatic, groups.invalidSources)
+}
+
+type planReconcileGroups struct {
+	automatic      []PlanReconcileItem
+	invalidSources []PlanReconcileItem
+	fixes          []PlanFix
+}
+
+func (p plansProvider) classifyReconcileItems(report *Report, items []PlanReconcileItem) planReconcileGroups {
+	var groups planReconcileGroups
+	for _, item := range items {
 		report.PlanReconcileOutcomes = append(report.PlanReconcileOutcomes, planOutcomeFromReconcile(item))
-		if item.SourceRetirementPlanned {
-			automatic = append(automatic, item)
-			if item.SourcePath != "" {
-				report.PlanCandidates = append(report.PlanCandidates, PlanCandidate{
-					Path:   relPath(p.root, item.SourcePath),
-					Status: "source_retirement_planned",
-					Reason: "plan-manager reconcile reports the source is proven canonical/imported/duplicate and can be retired",
-				})
-			}
-		} else {
-			switch item.Action {
-			case "import_planned", "mirror_repair_needed":
-				automatic = append(automatic, item)
-				if item.SourcePath != "" {
-					report.PlanCandidates = append(report.PlanCandidates, PlanCandidate{
-						Path:   relPath(p.root, item.SourcePath),
-						Status: item.Action,
-						Reason: "plan-manager reconcile reports source intake or mirror repair is needed",
-					})
-				}
-			case "parse_failed", "conflict":
-				invalidSources = append(invalidSources, item)
-				if item.SourcePath != "" {
-					report.PlanCandidates = append(report.PlanCandidates, PlanCandidate{
-						Path:   relPath(p.root, item.SourcePath),
-						Status: item.Action,
-						Reason: invalidSourceReason(item),
-					})
-				}
-			case planmanagerReconcilerImported, planmanagerReconcilerMirrorRepaired, "already_canonical", planmanagerReconcilerSkippedDuplicate:
-				if item.Error != "" {
-					invalidSources = append(invalidSources, item)
-				}
-			}
-		}
-		switch item.Action {
-		case "imported", "mirror_repaired":
-			fixes = append(fixes, planFixFromReconcile(item))
-		}
-		if item.SourceRemoved {
-			fixes = append(fixes, planFixFromReconcile(item))
+		groups.add(p.root, report, item)
+	}
+	return groups
+}
+
+func (groups *planReconcileGroups) add(root string, report *Report, item PlanReconcileItem) {
+	if item.SourceRetirementPlanned {
+		groups.automatic = append(groups.automatic, item)
+		groups.addCandidate(root, report, item, "source_retirement_planned", "plan-manager reconcile reports the source is proven canonical/imported/duplicate and can be retired")
+	} else {
+		groups.addActionCandidate(root, report, item)
+	}
+	if item.Action == "imported" || item.Action == "mirror_repaired" {
+		groups.fixes = append(groups.fixes, planFixFromReconcile(item))
+	}
+	if item.SourceRemoved {
+		groups.fixes = append(groups.fixes, planFixFromReconcile(item))
+	}
+}
+
+func (groups *planReconcileGroups) addActionCandidate(root string, report *Report, item PlanReconcileItem) {
+	switch item.Action {
+	case "import_planned", "mirror_repair_needed":
+		groups.automatic = append(groups.automatic, item)
+		groups.addCandidate(root, report, item, item.Action, "plan-manager reconcile reports source intake or mirror repair is needed")
+	case "parse_failed", "conflict":
+		groups.invalidSources = append(groups.invalidSources, item)
+		groups.addCandidate(root, report, item, item.Action, invalidSourceReason(item))
+	case planmanagerReconcilerImported, planmanagerReconcilerMirrorRepaired, "already_canonical", planmanagerReconcilerSkippedDuplicate:
+		if item.Error != "" {
+			groups.invalidSources = append(groups.invalidSources, item)
 		}
 	}
-	if len(fixes) > 0 {
-		report.FixesApplied = append(report.FixesApplied, fixes...)
-		report.addCheck("plan_manager_reconcile", true, SeverityInfo, fmt.Sprintf("reconciled %d plan item(s)", len(fixes)))
-	}
-	if len(automatic) == 0 && len(invalidSources) == 0 {
-		report.addCheck("plan_manager_reconcile", true, SeverityInfo, "plan-manager reports no misplaced or stale plans")
+}
+
+func (groups *planReconcileGroups) addCandidate(root string, report *Report, item PlanReconcileItem, status, reason string) {
+	if item.SourcePath == "" {
 		return
 	}
-	if len(automatic) > 0 {
-		message := fmt.Sprintf("%d plan hygiene item(s) can be reconciled automatically", len(automatic))
-		action := Action{
-			Code:       "reconcile_plan_manager_plans",
-			Message:    "Ask Plan Manager to repair rendered mirrors, canonicalize parseable plan source files, and retire proven sources.",
-			Command:    "vrooli hygiene --fix-safe --plans",
-			Fixability: FixabilityAutomatic,
-		}
-		report.addFinding(Finding{
-			Severity:    SeverityWarning,
-			Code:        "plan_manager_reconcile",
-			Message:     message,
-			Why:         "Plan Manager is the canonical plan authority; parseable markdown sources should be canonicalized into structured records, stale mirrors should be repaired from SQLite, and proven sources can be retired.",
-			Locations:   reconcileLocations(automatic),
-			Fixability:  FixabilityAutomatic,
-			NextActions: []Action{action},
-		})
-		report.Actions = append(report.Actions, action)
-		report.addCheck("plan_manager_reconcile", true, SeverityWarning, message)
+	report.PlanCandidates = append(report.PlanCandidates, PlanCandidate{Path: relPath(root, item.SourcePath), Status: status, Reason: reason})
+}
+
+func reportPlanReconcileFixes(report *Report, fixes []PlanFix) {
+	if len(fixes) == 0 {
+		return
 	}
-	if len(invalidSources) > 0 {
-		message := fmt.Sprintf("%d invalid plan source(s) need guided remediation", len(invalidSources))
-		actions := []Action{
-			{
-				Code:       "inspect_invalid_plan_sources",
-				Message:    "List invalid plan source files and the Plan Manager parser or conflict reason.",
-				Command:    "vrooli hygiene --plans-only --details",
-				Fixability: FixabilityGuided,
-			},
-			{
-				Code:       "preview_plan_manager_reconcile",
-				Message:    "Preview Plan Manager's authoritative reconcile report before and after repairing plan source markdown.",
-				Command:    reconcileDryRunCommand(p.root),
-				Fixability: FixabilityGuided,
-			},
-			{
-				Code:       "repair_invalid_plan_sources",
-				Message:    "Repair each parse_failed file into importable plan markdown or move non-plan notes out of plan source locations, then rerun hygiene; safe-fix will only retire sources after Plan Manager can import or prove them canonical.",
-				Fixability: FixabilityGuided,
-			},
-		}
-		report.addFinding(Finding{
-			Severity:    SeverityWarning,
-			Code:        "invalid_plan_sources",
-			Message:     message,
-			Why:         "Plan Manager leaves parse failures and conflicts untouched so automatic cleanup cannot delete unimportable or ambiguous plan source files.",
-			Locations:   reconcileLocations(invalidSources),
-			Fixability:  FixabilityGuided,
-			NextActions: actions,
-		})
-		report.Actions = append(report.Actions, actions...)
-		report.addCheck("plan_manager_invalid_sources", true, SeverityWarning, message)
+	report.FixesApplied = append(report.FixesApplied, fixes...)
+	report.addCheck("plan_manager_reconcile", true, SeverityInfo, fmt.Sprintf("reconciled %d plan item(s)", len(fixes)))
+}
+
+func reportAutomaticPlanReconcile(report *Report, items []PlanReconcileItem) {
+	if len(items) == 0 {
+		return
+	}
+	message := fmt.Sprintf("%d plan hygiene item(s) can be reconciled automatically", len(items))
+	action := Action{
+		Code:       "reconcile_plan_manager_plans",
+		Message:    "Ask Plan Manager to repair rendered mirrors, canonicalize parseable plan source files, and retire proven sources.",
+		Command:    "vrooli hygiene --fix-safe --plans",
+		Fixability: FixabilityAutomatic,
+	}
+	report.addFinding(Finding{
+		Severity: SeverityWarning, Code: "plan_manager_reconcile", Message: message,
+		Why:       "Plan Manager is the canonical plan authority; parseable markdown sources should be canonicalized into structured records, stale mirrors should be repaired from SQLite, and proven sources can be retired.",
+		Locations: reconcileLocations(items), Fixability: FixabilityAutomatic, NextActions: []Action{action},
+	})
+	report.Actions = append(report.Actions, action)
+	report.addCheck("plan_manager_reconcile", true, SeverityWarning, message)
+}
+
+func reportInvalidPlanSources(report *Report, items []PlanReconcileItem, root string) {
+	if len(items) == 0 {
+		return
+	}
+	message := fmt.Sprintf("%d invalid plan source(s) need guided remediation", len(items))
+	actions := []Action{
+		{Code: "inspect_invalid_plan_sources", Message: "List invalid plan source files and the Plan Manager parser or conflict reason.", Command: "vrooli hygiene --plans-only --details", Fixability: FixabilityGuided},
+		{Code: "preview_plan_manager_reconcile", Message: "Preview Plan Manager's authoritative reconcile report before and after repairing plan source markdown.", Command: reconcileDryRunCommand(root), Fixability: FixabilityGuided},
+		{Code: "repair_invalid_plan_sources", Message: "Repair each parse_failed file into importable plan markdown or move non-plan notes out of plan source locations, then rerun hygiene; safe-fix will only retire sources after Plan Manager can import or prove them canonical.", Fixability: FixabilityGuided},
+	}
+	report.addFinding(Finding{
+		Severity: SeverityWarning, Code: "invalid_plan_sources", Message: message,
+		Why:       "Plan Manager leaves parse failures and conflicts untouched so automatic cleanup cannot delete unimportable or ambiguous plan source files.",
+		Locations: reconcileLocations(items), Fixability: FixabilityGuided, NextActions: actions,
+	})
+	report.Actions = append(report.Actions, actions...)
+	report.addCheck("plan_manager_invalid_sources", true, SeverityWarning, message)
+}
+
+func (p plansProvider) addEmptyReconcileResult(report *Report, automatic, invalidSources []PlanReconcileItem) {
+	if len(automatic) == 0 && len(invalidSources) == 0 {
+		report.addCheck("plan_manager_reconcile", true, SeverityInfo, "plan-manager reports no misplaced or stale plans")
 	}
 }
 

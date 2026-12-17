@@ -52,6 +52,7 @@ type CLIRefreshRequest struct {
 	Kind              string `json:"kind"`
 	Name              string `json:"name"`
 	RunningExecutable string `json:"running_executable"`
+	Receipt           bool   `json:"receipt,omitempty"`
 }
 
 // CLIRefreshResponse is the bounded result of a host-owned CLI refresh.

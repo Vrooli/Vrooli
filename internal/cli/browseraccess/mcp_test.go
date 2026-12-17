@@ -425,3 +425,96 @@ func TestMCPDraftTraceUsesExistingSessionAndDoesNotAcceptProjectAuthority(t *tes
 		t.Fatalf("forged project id reached BAS: requests=%d", calls)
 	}
 }
+
+func TestMissingBrowserContextProvidesResearchHandoff(t *testing.T) {
+	for _, command := range []string{"capabilities", "mcp"} {
+		for _, missing := range []string{"BAS_BROWSER_API_URL", "VROOLI_AGENT_IDENTITY_TOKEN", "VROOLI_BROWSER_GRANT_RECEIPT"} {
+			t.Run(command+"/"+missing, func(t *testing.T) {
+				env := map[string]string{"BAS_BROWSER_API_URL": "https://bas.invalid", "VROOLI_AGENT_IDENTITY_TOKEN": "private-identity", "VROOLI_BROWSER_GRANT_RECEIPT": "private-grant"}
+				env[missing] = " "
+				handler := Handler(Config{LookupEnv: func(k string) (string, bool) { v, ok := env[k]; return v, ok }})
+				err := handler(context.Background(), []string{command})
+				if err == nil {
+					t.Fatal("accepted incomplete browser context")
+				}
+				for _, hint := range []string{missing, "Do not set it manually", "authorized browser", "explicit denials", "shareable excerpt", "browser-agent-access"} {
+					if !strings.Contains(err.Error(), hint) {
+						t.Errorf("missing %q in %v", hint, err)
+					}
+				}
+				if strings.Contains(err.Error(), "private-") {
+					t.Fatal("credential leaked")
+				}
+			})
+		}
+	}
+}
+
+func TestUngrantedRunReportsPermissionBeforeDiscovery(t *testing.T) {
+	for _, command := range []string{"capabilities", "mcp"} {
+		handler := Handler(Config{LookupEnv: func(key string) (string, bool) {
+			if key == "VROOLI_AGENT_IDENTITY_TOKEN" {
+				return "test", true
+			}
+			return "", false
+		}})
+		err := handler(context.Background(), []string{command})
+		if err == nil || !strings.Contains(err.Error(), "VROOLI_BROWSER_GRANT_RECEIPT") || !strings.Contains(err.Error(), "browser.agent") {
+			t.Errorf("%s: %v", command, err)
+		}
+	}
+}
+
+func TestBrowserDiscoversContextForSignedRun(t *testing.T) {
+	for _, command := range []string{"capabilities", "mcp"} {
+		t.Run(command, func(t *testing.T) {
+			var calls []string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("X-Vrooli-Browser-Grant-Receipt") != "opaque" || r.Header.Get("X-Agent-Identity-Token") != "signed" {
+					t.Error("missing browser context")
+				}
+				w.Write([]byte("{}"))
+			}))
+			defer srv.Close()
+			h := Handler(Config{Stdin: strings.NewReader(""), LookupEnv: func(key string) (string, bool) {
+				if key == "VROOLI_AGENT_IDENTITY_TOKEN" {
+					return "signed", true
+				}
+				return "", false
+			},
+				ResolveGrant: func(_ context.Context, token string) (string, error) {
+					calls = append(calls, token)
+					return "opaque", nil
+				},
+				ResolveBase: func(context.Context) (string, error) { calls = append(calls, "bas"); return srv.URL + "/api/v1", nil }})
+			if err := h(context.Background(), []string{command}); err != nil || strings.Join(calls, ",") != "signed,bas" {
+				t.Fatalf("discovery: %v", err)
+			}
+		})
+	}
+}
+
+func TestCompactBrowserTask(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" || r.URL.Path != "/browser/sessions/s1/task" || r.Header.Get("X-Vrooli-Browser-Grant-Receipt") != "grant" {
+			t.Errorf("unexpected broker request %s", r.URL)
+		}
+		var task map[string]string
+		if json.NewDecoder(r.Body).Decode(&task) != nil || task["operation"] != "click" || task["selector"] != "#go" {
+			t.Error("task changed")
+		}
+		w.Write([]byte(`{"ok":true,"grant_receipt":"hidden"}`))
+	}))
+	defer server.Close()
+	env := map[string]string{"BAS_BROWSER_API_URL": server.URL, "VROOLI_AGENT_IDENTITY_TOKEN": "token", "VROOLI_BROWSER_GRANT_RECEIPT": "grant"}
+	var out strings.Builder
+	h := Handler(Config{Stdin: strings.NewReader(`{"operation":"click","selector":"#go"}`), Stdout: &out, LookupEnv: func(k string) (string, bool) { v, ok := env[k]; return v, ok }})
+	if err := h(context.Background(), []string{"task", "s1"}); err != nil || strings.Contains(out.String(), "hidden") || !strings.Contains(out.String(), "true") {
+		t.Fatalf("task failed %v %s", err, out.String())
+	}
+	for _, bad := range []string{`{}`, `{"operation":"click"}{}`, `{"operation":"click","profile_id":"other"}`, strings.Repeat(" ", 1<<20) + `{"operation":"click"}`} {
+		if _, err := readBrowserTask(strings.NewReader(bad)); err == nil {
+			t.Fatal("invalid task accepted")
+		}
+	}
+}

@@ -34,7 +34,7 @@ func deferHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C] {
 	}
 }
 
-// queueHandler is `vrooli capacity queue [show|cancel <id> | run [--once]]`.
+// queueHandler is `vrooli capacity queue [show|cancel <id> | reschedule <id> --after <time> | run [--once]]`.
 func queueHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C] {
 	return func(ctx C, args []string) error {
 		format, err := deps.OutputFormat(ctx)
@@ -59,6 +59,13 @@ func queueHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C] {
 				return err
 			}
 			return capacitycli.RenderQueueJob(stdout, format, out)
+		case "reschedule":
+			job, err := svc.QueueReschedule(operation, home, req.ID, req.After)
+			if err != nil {
+				return err
+			}
+			job.Command = nil
+			return capacitycli.RenderQueueJob(stdout, format, capacityapp.QueueJobDetail{Job: job})
 		case "cancel":
 			job, err := svc.QueueCancel(operation, home, req.ID)
 			if err != nil {

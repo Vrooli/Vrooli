@@ -16,6 +16,7 @@ import (
 
 	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/buildinfo"
+	"github.com/vrooli/vrooli/internal/setup"
 )
 
 type refreshCalls struct {
@@ -27,7 +28,7 @@ type refreshCalls struct {
 
 // stubRefresh replaces the refresh seams for one test. checkout is the digest
 // the checkout declares; embedded is the digest this build carries.
-func stubRefresh(t *testing.T, checkout, embedded string, buildErr error) *refreshCalls {
+func stubRefresh(t testing.TB, checkout, embedded string, buildErr error) *refreshCalls {
 	t.Helper()
 	calls := &refreshCalls{}
 	previousContextFn, previousContext := buildContextFn, embeddedContextFingerprintFn
@@ -47,7 +48,7 @@ func stubRefresh(t *testing.T, checkout, embedded string, buildErr error) *refre
 		t.Fatal(err)
 	}
 	checkoutContext := checkoutReceipt.Context
-	buildContextFn = func(string) (buildinfo.GoBuildContext, error) { return checkoutContext, nil }
+	buildContextFn = func(context.Context, string) (buildinfo.GoBuildContext, error) { return checkoutContext, nil }
 	embeddedContextFingerprintFn = func() string {
 		source, err := buildinfo.NewExecutableFingerprintReceipt("vrooli", testFingerprint(embedded))
 		if err != nil {
@@ -156,7 +157,7 @@ func testGoBuildContext(inputFingerprint string) buildinfo.GoBuildContext {
 	}
 }
 
-func testExecutableBuildReceipt(t *testing.T, label string) buildinfo.ExecutableBuildReceipt {
+func testExecutableBuildReceipt(t testing.TB, label string) buildinfo.ExecutableBuildReceipt {
 	t.Helper()
 	source, err := buildinfo.NewExecutableFingerprintReceipt("vrooli", testFingerprint(label))
 	if err != nil {
@@ -392,7 +393,7 @@ func TestRefreshLockHelperProcess(t *testing.T) {
 	}
 	local := LocalCLIPath(root)
 	requested := testExecutableBuildReceipt(t, "checkout")
-	buildContextFn = func(string) (buildinfo.GoBuildContext, error) { return requested.Context, nil }
+	buildContextFn = func(context.Context, string) (buildinfo.GoBuildContext, error) { return requested.Context, nil }
 	embeddedContextFingerprintFn = func() string { return testExecutableBuildReceipt(t, "old image").ContextFingerprint }
 	activationActive = func() bool { return false }
 	recoverRootBundleAtStartup = func(context.Context) (bool, error) { return false, nil }
@@ -436,7 +437,7 @@ func TestMaybeReexecLaunchesCapturedBuildWhenCheckoutChangesAfterSnapshot(t *tes
 	wantedReceipt := testExecutableBuildReceipt(t, "checkout")
 	changedContext := testExecutableBuildReceipt(t, "changed").Context
 	changed := false
-	buildContextFn = func(string) (buildinfo.GoBuildContext, error) {
+	buildContextFn = func(context.Context, string) (buildinfo.GoBuildContext, error) {
 		if changed {
 			return changedContext, nil
 		}
@@ -466,12 +467,12 @@ func TestMaybeReexecLaunchesCapturedBuildWhenCheckoutChangesAfterSnapshot(t *tes
 	}
 }
 
-func TestMaybeReexecChecksStableContextBeforeRefreshAndAfterLock(t *testing.T) {
+func TestMaybeReexecLeavesUnpublishedSnapshotSelectionToBuilder(t *testing.T) {
 	calls := stubRefresh(t, "checkout", "embedded", nil)
 	installedProcess(calls)
 	wanted := testExecutableBuildReceipt(t, "checkout").Context
 	contextResolutions := 0
-	buildContextFn = func(string) (buildinfo.GoBuildContext, error) {
+	buildContextFn = func(context.Context, string) (buildinfo.GoBuildContext, error) {
 		contextResolutions++
 		return wanted, nil
 	}
@@ -482,8 +483,8 @@ func TestMaybeReexecChecksStableContextBeforeRefreshAndAfterLock(t *testing.T) {
 	if result.Disposition != RefreshReexecuted || calls.built != 1 || calls.execd != 1 {
 		t.Fatalf("stable-context refresh = %+v calls=%+v", result, calls)
 	}
-	if contextResolutions != 2 {
-		t.Fatalf("compiler context resolutions = %d, want invocation check and lock-scoped snapshot selection", contextResolutions)
+	if contextResolutions != 1 {
+		t.Fatalf("compiler context resolutions = %d, want only the initial check before the builder captures its own snapshot", contextResolutions)
 	}
 	t.Logf("fake-build refresh elapsed=%s compiler-context-resolutions=%d", elapsed, contextResolutions)
 }
@@ -506,6 +507,8 @@ func TestFreshnessFailureAllowsOnlyExplicitReadOnlyQueries(t *testing.T) {
 		})
 	}
 	blocked := [][]string{
+		{"ux", "capture"}, {"ux", "check", "live-contract"}, {"ux", "corrections", "ack"},
+		{"ux", "check", "regions-write"}, {"ux", "check", "packet", "regions"},
 		{"guard-mode", "enable"}, {"guard-mode", "disable"}, {"guard-mode", "apply-answer"},
 		{"resource", "install", "postgres"}, {"resource", "unknown-future-command"}, {"future", "read-only"},
 		{"mcp", "update-check", "gsc"}, {"mcp", "status", "--check-updates"},
@@ -582,31 +585,25 @@ func TestMaybeReexecRefreshesSilently(t *testing.T) {
 	}
 }
 
-func TestMaybeReexecSkipsCompilerRefreshForScenarioPortLookup(t *testing.T) {
-	calls := stubRefresh(t, "checkout", "embedded", nil)
-	installedProcess(calls)
-	contextResolutions := 0
-	buildContextFn = func(string) (buildinfo.GoBuildContext, error) {
-		contextResolutions++
-		return buildinfo.GoBuildContext{}, errors.New("read-only port lookup must not scan compiler inputs")
-	}
-	result := MaybeReexec(context.Background(), t.TempDir(), []string{"scenario", "port", "research-desk", "API_PORT"}, io.Discard)
-	if result.Disposition != RefreshContinue || calls.built != 0 || calls.execd != 0 || contextResolutions != 0 {
-		t.Fatalf("scenario port lookup entered the compiler refresh path: result=%+v calls=%+v context-resolutions=%d", result, calls, contextResolutions)
-	}
-}
-
-func TestMaybeReexecSkipsCompilerRefreshForExecutorScopeObservation(t *testing.T) {
-	calls := stubRefresh(t, "checkout", "embedded", nil)
-	installedProcess(calls)
-	contextResolutions := 0
-	buildContextFn = func(string) (buildinfo.GoBuildContext, error) {
-		contextResolutions++
-		return buildinfo.GoBuildContext{}, errors.New("read-only executor observation must not scan compiler inputs")
-	}
-	result := MaybeReexec(context.Background(), t.TempDir(), []string{"runtime", "executor-scope", "--json"}, io.Discard)
-	if result.Disposition != RefreshContinue || calls.built != 0 || calls.execd != 0 || contextResolutions != 0 {
-		t.Fatalf("executor-scope observation entered the compiler refresh path: result=%+v calls=%+v context-resolutions=%d", result, calls, contextResolutions)
+func TestMaybeReexecSkipsCompilerRefreshForReadOnlyQueries(t *testing.T) {
+	for _, args := range [][]string{
+		{"scenario", "port", "research-desk", "API_PORT"},
+		{"runtime", "executor-scope", "--json"},
+		{"ux", "check", "regions", "View.tsx", "--all", "--json"},
+		{"ux", "check", "regions", "View.tsx", "Reader", "preview.tsx", "readOnly"},
+	} {
+		t.Run(strings.Join(args, "_"), func(t *testing.T) {
+			calls := stubRefresh(t, "checkout", "embedded", nil)
+			installedProcess(calls)
+			buildContextFn = func(context.Context, string) (buildinfo.GoBuildContext, error) {
+				t.Fatal("read-only query scanned compiler inputs")
+				return buildinfo.GoBuildContext{}, nil
+			}
+			result := MaybeReexec(context.Background(), t.TempDir(), args, io.Discard)
+			if result.Disposition != RefreshContinue || calls.built != 0 || calls.execd != 0 {
+				t.Fatalf("unexpected compiler refresh: result=%+v calls=%+v", result, calls)
+			}
+		})
 	}
 }
 
@@ -701,10 +698,10 @@ func TestPublishedReceiptMustMatchExecutableFreshness(t *testing.T) {
 	if err := buildinfo.WriteExecutableBuildReceipt(local, wanted); err != nil {
 		t.Fatal(err)
 	}
-	if !publishedReceipt(local, wanted.Context) {
+	if publishedFingerprint(local) != wanted.ContextFingerprint {
 		t.Fatal("matching source receipt was not accepted")
 	}
-	if publishedReceipt(local, older.Context) {
+	if publishedFingerprint(local) == older.ContextFingerprint {
 		t.Fatal("a stale source receipt was accepted")
 	}
 }
@@ -943,5 +940,219 @@ func TestServiceContextIsNeverRefreshed(t *testing.T) {
 				t.Fatalf("%s: a service process built a new CLI", key)
 			}
 		})
+	}
+}
+
+// BenchmarkPublishedRefresh isolates real filesystem, receipt and lock costs
+// from compiler input discovery and child process startup.
+func BenchmarkPublishedRefresh(b *testing.B) {
+	for _, embedded := range []string{"current", "old"} {
+		b.Run(embedded, func(b *testing.B) {
+			calls := stubRefresh(b, "current", embedded, nil)
+			root := b.TempDir()
+			local := LocalCLIPath(root)
+			if err := os.MkdirAll(filepath.Dir(local), 0755); err != nil {
+				b.Fatal(err)
+			}
+			if err := buildLocalCLI(b.Context(), root, local); err != nil {
+				b.Fatal(err)
+			}
+			calls.execPath = local
+			fingerprint := embeddedContextFingerprintFn()
+			embeddedContextFingerprintFn = func() string { return fingerprint }
+			expected := RefreshContinue
+			if embedded == "old" {
+				expected = RefreshReexecuted
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				if result := MaybeReexec(b.Context(), root, []string{"scenario", "restart", "demo"}, io.Discard); result.Disposition != expected {
+					b.Fatal(result)
+				}
+			}
+			if calls.built != 1 {
+				b.Fatal("unexpected rebuild")
+			}
+		})
+	}
+}
+
+func TestChangedPublicationRechecksCheckoutBeforeReuse(t *testing.T) {
+	calls := stubRefresh(t, "winner", "old", nil)
+	root := t.TempDir()
+	local := LocalCLIPath(root)
+	if err := os.MkdirAll(filepath.Dir(local), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := buildLocalCLI(t.Context(), root, local); err != nil {
+		t.Fatal(err)
+	}
+	initial := testExecutableBuildReceipt(t, "initial").ContextFingerprint
+	winner := testExecutableBuildReceipt(t, "winner").ContextFingerprint
+	got, release, err := buildUnderLock(t.Context(), root, local, "", initial, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	if got != winner || calls.built != 1 {
+		t.Fatalf("wanted winner reuse, got %q, builds %d", got, calls.built)
+	}
+}
+
+func TestCurrentInstalledImageNeedsNoReexecWithMatchingPublication(t *testing.T) {
+	calls := stubRefresh(t, "current", "current", nil)
+	installedProcess(calls)
+	root := t.TempDir()
+	local := LocalCLIPath(root)
+	if err := os.MkdirAll(filepath.Dir(local), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := buildLocalCLI(t.Context(), root, local); err != nil {
+		t.Fatal(err)
+	}
+	result := MaybeReexec(t.Context(), root, []string{"scenario", "restart", "demo"}, io.Discard)
+	if result.Disposition != RefreshContinue || !CurrentProcessVerified() || calls.execd != 0 || calls.built != 1 {
+		t.Fatalf("current installed image did unnecessary work: %+v calls=%+v", result, calls)
+	}
+}
+
+func TestWrongTargetPublicationCannotLaunch(t *testing.T) {
+	calls := stubRefresh(t, "current", "old", nil)
+	installedProcess(calls)
+	receipt := testExecutableBuildReceipt(t, "current")
+	receipt.Context.Target = "./cmd/other"
+	var err error
+	receipt.ContextFingerprint, err = receipt.Context.Fingerprint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	buildLocalCLI = func(_ context.Context, _, local string) error {
+		if err := os.WriteFile(local, []byte("fixture"), 0755); err != nil {
+			return err
+		}
+		return buildinfo.WriteExecutableBuildReceipt(local, receipt)
+	}
+	result := MaybeReexec(t.Context(), t.TempDir(), []string{"scenario", "restart", "demo"}, io.Discard)
+	if result.Failure != FailureOutputReceiptMismatch || calls.execd != 0 {
+		t.Fatalf("wrong-target receipt escaped verification: %+v calls=%+v", result, calls)
+	}
+}
+
+// BenchmarkUnpublishedRefresh measures checkout discovery before compilation.
+// Resolve real inputs but isolate the fake builder and its output in a temp dir.
+
+func BenchmarkUnpublishedRefresh(b *testing.B) {
+	calls := stubRefresh(b, "current", "old", nil)
+	installedProcess(calls)
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		b.Fatal(err)
+	}
+	buildContextFn = func(context.Context, string) (buildinfo.GoBuildContext, error) {
+		return setup.ComputeLocalCLIContext(root)
+	}
+	fakeRoot := b.TempDir()
+	for b.Loop() {
+		result := MaybeReexec(b.Context(), fakeRoot, []string{"scenario", "restart", "demo"}, os.Stderr)
+		if result.Disposition != RefreshReexecuted {
+			b.Fatal(result)
+		}
+		if err := os.Remove(LocalCLIPath(fakeRoot)); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func TestWaitingCallersReuseExactPublicationWithoutSerialSourceScans(t *testing.T) {
+	calls := stubRefresh(t, "checkout", "old", nil)
+	root := t.TempDir()
+	local := LocalCLIPath(root)
+	if err := os.MkdirAll(filepath.Dir(local), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := buildLocalCLI(t.Context(), root, local); err != nil {
+		t.Fatal(err)
+	}
+	wanted := testExecutableBuildReceipt(t, "checkout").ContextFingerprint
+	buildContextFn = func(context.Context, string) (buildinfo.GoBuildContext, error) {
+		t.Fatal("matching verified winner caused another source scan inside the lock")
+		return buildinfo.GoBuildContext{}, nil
+	}
+	for range 8 {
+		got, release, err := buildUnderLock(t.Context(), root, local, "", wanted, io.Discard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		release()
+		if got != wanted || calls.built != 1 {
+			t.Fatalf("winner %q, builds %d", got, calls.built)
+		}
+	}
+}
+
+func TestCanceledCompilerReleasesBuildLockWithoutDispatch(t *testing.T) {
+	calls := stubRefresh(t, "current", "old", nil)
+	root := t.TempDir()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	buildLocalCLI = func(buildCtx context.Context, _, _ string) error {
+		if _, ok := buildCtx.Deadline(); !ok {
+			t.Fatal("missing compiler deadline")
+		}
+		cancel()
+		<-buildCtx.Done()
+		return nil
+	}
+	result := MaybeReexec(ctx, root, []string{"scenario", "restart", "demo"}, io.Discard)
+	if result.Disposition != RefreshBlocked || calls.execd != 0 {
+		t.Fatalf("dispatch after cancellation: %+v", result)
+	}
+	release, _, err := acquireBuildLockWithTimeout(t.Context(), LocalCLIPath(root), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release()
+}
+
+func TestAlternatingCompilerEnvironmentsRetainVerifiedWinners(t *testing.T) {
+	calls := stubRefresh(t, "checkout", "old", nil)
+	installedProcess(calls)
+	root := t.TempDir()
+	receipt := testExecutableBuildReceipt(t, "checkout")
+	buildContextFn = func(context.Context, string) (buildinfo.GoBuildContext, error) { return receipt.Context, nil }
+	buildLocalCLI = func(_ context.Context, _, path string) error {
+		calls.built++
+		if err := os.WriteFile(path, []byte("fixture"), 0755); err != nil {
+			return err
+		}
+		return buildinfo.WriteExecutableBuildReceipt(path, receipt)
+	}
+	runRefreshedCLI = func(path string, _ []string, _ io.Writer, expected string, _ func()) (int, bool, error) {
+		if !isCheckoutImage(LocalCLIPath(root), path) || expected != receipt.ContextFingerprint || publishedFingerprint(path) != expected {
+			t.Fatalf("wrong environment at launch: %s", path)
+		}
+		return 0, true, nil
+	}
+	for i, env := range []string{"a", "b", "c", "d", "b", "a", "d", "c", "e", "e"} {
+		receipt.Context.GoEnvironmentDigest = testFingerprint(env)
+		var err error
+		receipt.ContextFingerprint, err = receipt.Context.Fingerprint()
+		if err != nil {
+			t.Fatal(err)
+		}
+		result := MaybeReexec(t.Context(), root, []string{"scenario", "restart", "demo"}, io.Discard)
+		if result.Disposition != RefreshReexecuted {
+			t.Fatal(result)
+		}
+		if i == 7 && calls.built != 4 {
+			t.Fatalf("repeated environments needed %d builds", calls.built)
+		}
+	}
+	if calls.built != 5 {
+		t.Fatalf("got %d builds for five environments", calls.built)
+	}
+	matches, err := filepath.Glob(filepath.Join(root, ".vrooli", "build", ".cli-env-*"))
+	if err != nil || len(matches) != alternateSlots {
+		t.Fatalf("unbounded slots %v: %v", matches, err)
 	}
 }

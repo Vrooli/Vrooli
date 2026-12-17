@@ -41,9 +41,12 @@ func TestConsumersOrdersLimitsAndNamesTheLeaders(t *testing.T) {
 		{unit("big-start-api", 10, gib(4), 0), unit("busy-start-api", 20, gib(1), 0), unit("forky-start-api", 3000, gib(2), 0)},
 		{unit("big-start-api", 10, gib(4), 1000), unit("busy-start-api", 20, gib(1), 900_000_000), unit("forky-start-api", 3000, gib(2), 2000)},
 	}}
-	out, err := svc.Consumers(ctx, ConsumersRequest{Window: time.Millisecond, Limit: 1})
+	out, err := svc.Consumers(ctx, ConsumersRequest{Window: time.Millisecond, Limit: 1, IncludeRankings: true})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if svc.Scopes.(*steppingScopes).calls != 2 || len(out.Rankings) != 2 || out.Rankings[0].Sort != "cpu" || len(out.Rankings[0].Consumers) != 1 || out.Rankings[0].Consumers[0].Name != "busy-start-api" || out.Rankings[1].Sort != "tasks" || len(out.Rankings[1].Consumers) != 1 || out.Rankings[1].Consumers[0].Name != "forky-start-api" {
+		t.Fatalf("expected independent rankings from two reads: %+v", out.Rankings)
 	}
 	if out.Units != 3 || len(out.Consumers) != 1 || out.Consumers[0].Name != "big-start-api" {
 		t.Fatalf("default order and limit = %d units, shown %+v; want 3 units with the largest memory shown", out.Units, out.Consumers)

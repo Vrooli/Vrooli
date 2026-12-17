@@ -1,0 +1,563 @@
+package releaseinstall
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+	"testing"
+)
+
+type fixtureRelease struct {
+	dir            string
+	server         *httptest.Server
+	targetOS       string
+	targetArch     string
+	asset          string
+	sidecarAsset   string
+	binaryPath     string
+	sidecarPath    string
+	manifestPath   string
+	signaturePath  string
+	publicKeyPath  string
+	sourceDigest   string
+	vaultAsset     string
+	sourceRootName string
+}
+
+func newFixtureRelease(t *testing.T) *fixtureRelease {
+	t.Helper()
+	dir := t.TempDir()
+	targetOS, targetArch := runtime.GOOS, runtime.GOARCH
+	extension := ""
+	if targetOS == "windows" {
+		extension = ".exe"
+	}
+	f := &fixtureRelease{
+		dir:          dir,
+		targetOS:     targetOS,
+		targetArch:   targetArch,
+		asset:        fmt.Sprintf("vrooli_%s_%s%s", targetOS, targetArch, extension),
+		sidecarAsset: fmt.Sprintf("vrooli_%s_%s%s.fp", targetOS, targetArch, extension),
+		vaultAsset:   fmt.Sprintf("vault_%s_%s%s", targetOS, targetArch, extension),
+	}
+	f.binaryPath = filepath.Join(dir, f.asset)
+	f.sidecarPath = filepath.Join(dir, f.sidecarAsset)
+	f.manifestPath = filepath.Join(dir, ManifestAsset)
+	f.signaturePath = filepath.Join(dir, SignatureAsset)
+	f.publicKeyPath = filepath.Join(dir, PublicKeyAsset)
+
+	writeFixtureFile(t, f.binaryPath, []byte("#!/bin/sh\n"+
+		"if [ \"$1\" = setup ]; then\n"+
+		"  if [ -n \"$VROOLI_SETUP_RECORD\" ]; then\n"+
+		"    printf 'argv=%s\\n' \"$*\" > \"$VROOLI_SETUP_RECORD\"\n"+
+		"    printf 'source=%s\\n' \"$VROOLI_SOURCE_ROOT\" >> \"$VROOLI_SETUP_RECORD\"\n"+
+		"    printf 'pwd=%s\\n' \"$PWD\" >> \"$VROOLI_SETUP_RECORD\"\n"+
+		"  fi\n"+
+		"  exit \"${VROOLI_SETUP_EXIT:-0}\"\n"+
+		"fi\n"+
+		"printf 'vrooli fixture\\n'\n"), 0o755)
+	writeFixtureFile(t, f.sidecarPath, []byte("release-fingerprint\n"), 0o644)
+
+	for _, spec := range []struct {
+		asset string
+		dest  string
+	}{
+		{fmt.Sprintf("vrooli-bridge-cli_%s_%s%s", targetOS, targetArch, extension), "bridge-cli"},
+		{fmt.Sprintf("vrooli-bridge-agent_%s_%s%s", targetOS, targetArch, extension), "bridge-agent"},
+	} {
+		writeFixtureFile(t, filepath.Join(dir, spec.asset), []byte("#!/bin/sh\necho "+spec.dest+"\n"), 0o755)
+		writeFixtureFile(t, filepath.Join(dir, spec.asset+".fp"), []byte("release-fingerprint\n"), 0o644)
+	}
+	writeFixtureFile(t, filepath.Join(dir, f.vaultAsset), []byte("vault server fixture\n"), 0o644)
+	writeFixtureFile(t, filepath.Join(dir, ResourceIndexAsset), []byte(fmt.Sprintf("vault\t1.17.6\t%s\t%s\t%s\n", targetOS, targetArch, f.vaultAsset)), 0o644)
+
+	sourceArchive := filepath.Join(dir, SourceAsset)
+	writeSourceArchive(t, sourceArchive, []tarFixtureEntry{
+		{name: "Vrooli/go.mod", body: "module github.com/vrooli/vrooli\n", mode: 0o644},
+		{name: "Vrooli/source-marker", body: "source revision one\n", mode: 0o644},
+	})
+	sourceDigest, err := fileSHA256(sourceArchive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.sourceDigest = sourceDigest
+	f.sourceRootName = "Vrooli"
+
+	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalPKIXPublicKey(&privateKey.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFixtureFile(t, f.publicKeyPath, pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}), 0o644)
+
+	f.writeManifestAndSignature(t, privateKey)
+	f.server = httptest.NewServer(http.FileServer(http.Dir(dir)))
+	t.Cleanup(f.server.Close)
+	return f
+}
+
+func (f *fixtureRelease) writeManifestAndSignature(t *testing.T, privateKey *rsa.PrivateKey) {
+	t.Helper()
+	entries, err := os.ReadDir(f.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, entry := range entries {
+		if entry.IsDir() || entry.Name() == ManifestAsset || entry.Name() == SignatureAsset {
+			continue
+		}
+		names = append(names, entry.Name())
+	}
+	sort.Strings(names)
+	var manifest strings.Builder
+	for _, name := range names {
+		digest, digestErr := fileSHA256(filepath.Join(f.dir, name))
+		if digestErr != nil {
+			t.Fatal(digestErr)
+		}
+		fmt.Fprintf(&manifest, "%s  %s\n", digest, name)
+	}
+	manifestBytes := []byte(manifest.String())
+	writeFixtureFile(t, f.manifestPath, manifestBytes, 0o644)
+	digest := sha256.Sum256(manifestBytes)
+	signature, err := rsa.SignPKCS1v15(rand.Reader, privateKey, crypto.SHA256, digest[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFixtureFile(t, f.signaturePath, []byte(base64.StdEncoding.EncodeToString(signature)), 0o644)
+}
+
+func TestInstallVerifiesBundleAndRunsSetupFromSource(t *testing.T) {
+	fixture := newFixtureRelease(t)
+	home := t.TempDir()
+	installDir := filepath.Join(home, "install-bin")
+	recordPath := filepath.Join(t.TempDir(), "setup.record")
+	t.Setenv("VROOLI_SETUP_RECORD", recordPath)
+	var stdout, stderr bytes.Buffer
+	result, err := Install(context.Background(), Options{
+		ReleaseBaseURL: fixture.server.URL,
+		ManifestPath:   fixture.manifestPath,
+		SignaturePath:  fixture.signaturePath,
+		PublicKeyPath:  fixture.publicKeyPath,
+		BinaryPath:     fixture.binaryPath,
+		SidecarPath:    fixture.sidecarPath,
+		InstallDir:     installDir,
+		Home:           home,
+		InstallSource:  true,
+		RunSetup:       true,
+		Profile:        "minimal",
+		Stdout:         &stdout,
+		Stderr:         &stderr,
+		Stdin:          strings.NewReader(""),
+	})
+	if err != nil {
+		t.Fatalf("Install: %v\nstdout=%s\nstderr=%s", err, stdout.String(), stderr.String())
+	}
+	extension := ""
+	if runtime.GOOS == "windows" {
+		extension = ".exe"
+	}
+	installedBinary := filepath.Join(installDir, "vrooli"+extension)
+	if result.BinaryPath != installedBinary {
+		t.Fatalf("result binary = %q, want %q", result.BinaryPath, installedBinary)
+	}
+	if info, err := os.Stat(installedBinary); err != nil || info.IsDir() || info.Mode()&0o111 == 0 {
+		t.Fatalf("installed CLI = %+v, %v", info, err)
+	}
+	if sidecar, err := os.ReadFile(installedBinary + ".fp"); err != nil || string(sidecar) != "release-fingerprint\n" {
+		t.Fatalf("installed sidecar = %q, %v", sidecar, err)
+	}
+	for _, name := range []string{"vrooli-bridge" + extension, "vrooli-bridge-agent" + extension} {
+		if _, err := os.Stat(filepath.Join(installDir, name)); err != nil {
+			t.Fatalf("node bundle %s not installed: %v", name, err)
+		}
+		if _, err := os.Stat(filepath.Join(installDir, name+".fp")); err != nil {
+			t.Fatalf("node bundle sidecar %s not installed: %v", name, err)
+		}
+	}
+	expectedSource := filepath.Join(home, ".vrooli", "src", fixture.sourceDigest, "Vrooli")
+	if result.SourceRoot != expectedSource {
+		t.Fatalf("source root = %q, want %q", result.SourceRoot, expectedSource)
+	}
+	if marker, err := os.ReadFile(filepath.Join(expectedSource, "source-marker")); err != nil || string(marker) != "source revision one\n" {
+		t.Fatalf("source marker = %q, %v", marker, err)
+	}
+	pointer, err := os.ReadFile(filepath.Join(home, ".vrooli", "source-root"))
+	if err != nil || strings.TrimSpace(string(pointer)) != expectedSource {
+		t.Fatalf("source-root pointer = %q, %v", pointer, err)
+	}
+	artifact := filepath.Join(home, ".vrooli", "artifacts", "vault", "1.17.6", fixture.vaultAsset)
+	if content, err := os.ReadFile(artifact); err != nil || string(content) != "vault server fixture\n" {
+		t.Fatalf("resource artifact = %q, %v", content, err)
+	}
+	record, err := os.ReadFile(recordPath)
+	if err != nil {
+		t.Fatalf("setup record: %v", err)
+	}
+	for _, want := range []string{
+		"argv=setup --profile minimal",
+		"source=" + expectedSource,
+		"pwd=" + expectedSource,
+	} {
+		if !strings.Contains(string(record), want) {
+			t.Fatalf("setup record missing %q:\n%s", want, record)
+		}
+	}
+	for _, want := range []string{
+		"Installed authenticated Vrooli CLI to " + installedBinary,
+		"Installed authenticated Vrooli source to " + expectedSource,
+	} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Fatalf("output missing %q:\n%s", want, stdout.String())
+		}
+	}
+}
+
+func TestInstallPreservesSetupExitCode(t *testing.T) {
+	fixture := newFixtureRelease(t)
+	home := t.TempDir()
+	t.Setenv("VROOLI_SETUP_RECORD", filepath.Join(t.TempDir(), "setup.record"))
+	t.Setenv("VROOLI_SETUP_EXIT", "7")
+	_, err := Install(context.Background(), Options{
+		ReleaseBaseURL: fixture.server.URL,
+		ManifestPath:   fixture.manifestPath,
+		SignaturePath:  fixture.signaturePath,
+		PublicKeyPath:  fixture.publicKeyPath,
+		BinaryPath:     fixture.binaryPath,
+		SidecarPath:    fixture.sidecarPath,
+		InstallDir:     filepath.Join(home, "bin"),
+		Home:           home,
+		InstallSource:  true,
+		RunSetup:       true,
+		Profile:        "minimal",
+		Stdout:         io.Discard,
+		Stderr:         io.Discard,
+	})
+	var setupExit *SetupExitError
+	if !errors.As(err, &setupExit) || setupExit.Code != 7 {
+		t.Fatalf("Install error = %v, want SetupExitError code 7", err)
+	}
+}
+
+func TestInstallRejectsTamperedAssetBeforeWritingFiles(t *testing.T) {
+	fixture := newFixtureRelease(t)
+	home := t.TempDir()
+	installDir := filepath.Join(home, "bin")
+	withTamper, err := os.OpenFile(fixture.binaryPath, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = withTamper.WriteString("tampered\n")
+	withTamper.Close()
+	_, err = Install(context.Background(), Options{
+		ReleaseBaseURL: fixture.server.URL,
+		ManifestPath:   fixture.manifestPath,
+		SignaturePath:  fixture.signaturePath,
+		PublicKeyPath:  fixture.publicKeyPath,
+		BinaryPath:     fixture.binaryPath,
+		SidecarPath:    fixture.sidecarPath,
+		InstallDir:     installDir,
+		Home:           home,
+		InstallSource:  true,
+		Stdout:         io.Discard,
+		Stderr:         io.Discard,
+	})
+	if err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
+		t.Fatalf("Install error = %v, want checksum mismatch", err)
+	}
+	if _, statErr := os.Stat(installDir); !os.IsNotExist(statErr) {
+		t.Fatalf("install dir was created after rejected asset: %v", statErr)
+	}
+}
+
+func TestInstallRejectsBadSignature(t *testing.T) {
+	fixture := newFixtureRelease(t)
+	home := t.TempDir()
+	writeFixtureFile(t, fixture.signaturePath, []byte(base64.StdEncoding.EncodeToString([]byte("not-a-signature"))), 0o644)
+	_, err := Install(context.Background(), Options{
+		ReleaseBaseURL: fixture.server.URL,
+		ManifestPath:   fixture.manifestPath,
+		SignaturePath:  fixture.signaturePath,
+		PublicKeyPath:  fixture.publicKeyPath,
+		BinaryPath:     fixture.binaryPath,
+		SidecarPath:    fixture.sidecarPath,
+		InstallDir:     filepath.Join(home, "bin"),
+		Home:           home,
+		InstallSource:  true,
+		Stdout:         io.Discard,
+		Stderr:         io.Discard,
+	})
+	if err == nil || !strings.Contains(err.Error(), "signature verification failed") {
+		t.Fatalf("Install error = %v, want signature failure", err)
+	}
+}
+
+func TestInstallSkipsSourceDownloadWhenDigestCacheIsValid(t *testing.T) {
+	fixture := newFixtureRelease(t)
+	home := t.TempDir()
+	cachedRoot := filepath.Join(home, ".vrooli", "src", fixture.sourceDigest, "Vrooli")
+	writeFixtureFile(t, filepath.Join(cachedRoot, "go.mod"), []byte("module github.com/vrooli/vrooli\n"), 0o644)
+	var downloads []string
+	result, err := Install(context.Background(), Options{
+		ReleaseBaseURL: fixture.server.URL,
+		ManifestPath:   fixture.manifestPath,
+		SignaturePath:  fixture.signaturePath,
+		PublicKeyPath:  fixture.publicKeyPath,
+		BinaryPath:     fixture.binaryPath,
+		SidecarPath:    fixture.sidecarPath,
+		InstallDir:     filepath.Join(home, "bin"),
+		Home:           home,
+		InstallSource:  true,
+		Stdout:         io.Discard,
+		Stderr:         io.Discard,
+		Download: func(assetURL, destination string) error {
+			downloads = append(downloads, assetURL)
+			if strings.HasSuffix(assetURL, "/"+SourceAsset) {
+				t.Fatalf("source archive was downloaded despite a valid digest cache: %s", assetURL)
+			}
+			return defaultDownload(assetURL, destination)
+		},
+	})
+	if err != nil {
+		t.Fatalf("Install: %v", err)
+	}
+	if result.SourceRoot != cachedRoot {
+		t.Fatalf("source root = %q, want %q", result.SourceRoot, cachedRoot)
+	}
+	pointer, err := os.ReadFile(filepath.Join(home, ".vrooli", "source-root"))
+	if err != nil || strings.TrimSpace(string(pointer)) != cachedRoot {
+		t.Fatalf("pointer = %q, %v", pointer, err)
+	}
+	if len(downloads) == 0 {
+		t.Fatal("expected artifact downloads")
+	}
+}
+
+func TestInstallCLIOnlySkipsEverythingExceptCLI(t *testing.T) {
+	fixture := newFixtureRelease(t)
+	home := t.TempDir()
+	installDir := filepath.Join(home, "bin")
+	result, err := Install(context.Background(), Options{
+		ReleaseBaseURL: fixture.server.URL,
+		ManifestPath:   fixture.manifestPath,
+		SignaturePath:  fixture.signaturePath,
+		PublicKeyPath:  fixture.publicKeyPath,
+		BinaryPath:     fixture.binaryPath,
+		SidecarPath:    fixture.sidecarPath,
+		InstallDir:     installDir,
+		Home:           home,
+		InstallSource:  true,
+		CLIOnly:        true,
+		Stdout:         io.Discard,
+		Stderr:         io.Discard,
+	})
+	if err != nil {
+		t.Fatalf("Install CLIOnly: %v", err)
+	}
+	if result.SourceRoot != "" {
+		t.Fatalf("CLIOnly source root = %q", result.SourceRoot)
+	}
+	extension := ""
+	if runtime.GOOS == "windows" {
+		extension = ".exe"
+	}
+	entries, err := os.ReadDir(installDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	sort.Strings(names)
+	want := []string{"vrooli" + extension, "vrooli" + extension + ".fp"}
+	if strings.Join(names, ",") != strings.Join(want, ",") {
+		t.Fatalf("CLIOnly installed %v, want %v", names, want)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".vrooli", "src")); !os.IsNotExist(err) {
+		t.Fatalf("CLIOnly installed source: %v", err)
+	}
+}
+
+func TestInstallRejectsRunSetupWithoutSource(t *testing.T) {
+	fixture := newFixtureRelease(t)
+	home := t.TempDir()
+	installDir := filepath.Join(home, "bin")
+	_, err := Install(context.Background(), Options{
+		ReleaseBaseURL: fixture.server.URL,
+		ManifestPath:   fixture.manifestPath,
+		SignaturePath:  fixture.signaturePath,
+		PublicKeyPath:  fixture.publicKeyPath,
+		BinaryPath:     fixture.binaryPath,
+		SidecarPath:    fixture.sidecarPath,
+		InstallDir:     installDir,
+		Home:           home,
+		InstallSource:  false,
+		RunSetup:       true,
+		Stdout:         io.Discard,
+		Stderr:         io.Discard,
+	})
+	if err == nil || !strings.Contains(err.Error(), "requires source installation") {
+		t.Fatalf("Install error = %v", err)
+	}
+	if _, statErr := os.Stat(installDir); !os.IsNotExist(statErr) {
+		t.Fatalf("install dir was created before early validation failed: %v", statErr)
+	}
+}
+
+func TestExtractSourceArchiveRejectsTraversalAndEscapingSymlink(t *testing.T) {
+	cases := []struct {
+		name    string
+		entries []tarFixtureEntry
+		wantErr string
+	}{
+		{
+			name: "parent traversal",
+			entries: []tarFixtureEntry{
+				{name: "Vrooli/../../escape", body: "bad", mode: 0o644},
+			},
+			wantErr: "escapes the extraction root",
+		},
+		{
+			name: "absolute symlink",
+			entries: []tarFixtureEntry{
+				{name: "Vrooli/go.mod", body: "module github.com/vrooli/vrooli\n", mode: 0o644},
+				{name: "Vrooli/link", linkname: "/etc/passwd", typeflag: tar.TypeSymlink},
+			},
+			wantErr: "absolute target",
+		},
+		{
+			name: "escaping symlink",
+			entries: []tarFixtureEntry{
+				{name: "Vrooli/go.mod", body: "module github.com/vrooli/vrooli\n", mode: 0o644},
+				{name: "Vrooli/link", linkname: "../../outside", typeflag: tar.TypeSymlink},
+			},
+			wantErr: "escapes the extraction root",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			archive := filepath.Join(t.TempDir(), "source.tar.gz")
+			writeSourceArchive(t, archive, tc.entries)
+			stage := t.TempDir()
+			if _, err := extractSourceArchive(archive, stage); err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("extractSourceArchive error = %v, want %q", err, tc.wantErr)
+			}
+			if _, err := os.Stat(filepath.Join(filepath.Dir(stage), "escape")); err == nil {
+				t.Fatal("archive wrote outside extraction stage")
+			}
+		})
+	}
+}
+
+func TestSafeAssetNameAndManifestValidation(t *testing.T) {
+	for _, safe := range []string{"vrooli_linux_amd64", "SHA256SUMS", "vault_linux_amd64", "vrooli-bridge-agent_windows_arm64.exe"} {
+		if !SafeAssetName(safe) {
+			t.Errorf("SafeAssetName(%q) = false", safe)
+		}
+	}
+	for _, unsafe := range []string{"", ".", "..", "../evil", "a/b", `a\b`, "a..b", "name with space"} {
+		if SafeAssetName(unsafe) {
+			t.Errorf("SafeAssetName(%q) = true", unsafe)
+		}
+	}
+	manifestPath := filepath.Join(t.TempDir(), "SHA256SUMS")
+	digest := strings.Repeat("a", 64)
+	writeFixtureFile(t, manifestPath, []byte(digest+"  valid_asset\n"+digest+"  ../evil\n"), 0o644)
+	if _, err := LoadManifest(manifestPath); err == nil || !strings.Contains(err.Error(), "unsafe asset name") {
+		t.Fatalf("LoadManifest error = %v", err)
+	}
+	writeFixtureFile(t, manifestPath, []byte("not-a-digest valid\n"), 0o644)
+	if _, err := LoadManifest(manifestPath); err == nil || !strings.Contains(err.Error(), "invalid SHA-256") {
+		t.Fatalf("LoadManifest malformed error = %v", err)
+	}
+}
+
+func TestPathContainsDir(t *testing.T) {
+	dir := filepath.Join("home", "u", ".vrooli", "bin")
+	pathValue := strings.Join([]string{"/usr/bin", dir + string(filepath.Separator)}, string(filepath.ListSeparator))
+	if !pathContainsDir(pathValue, dir) {
+		t.Fatal("pathContainsDir missed normalized entry")
+	}
+	if pathContainsDir("/usr/bin:/bin", dir) {
+		t.Fatal("pathContainsDir matched unrelated path")
+	}
+}
+
+type tarFixtureEntry struct {
+	name     string
+	body     string
+	linkname string
+	mode     int64
+	typeflag byte
+}
+
+func writeSourceArchive(t *testing.T, destination string, entries []tarFixtureEntry) {
+	t.Helper()
+	var buffer bytes.Buffer
+	gz := gzip.NewWriter(&buffer)
+	tw := tar.NewWriter(gz)
+	for _, entry := range entries {
+		typeflag := entry.typeflag
+		if typeflag == 0 {
+			typeflag = tar.TypeReg
+		}
+		header := &tar.Header{
+			Name:     entry.name,
+			Mode:     entry.mode,
+			Size:     int64(len(entry.body)),
+			Typeflag: typeflag,
+			Linkname: entry.linkname,
+		}
+		if typeflag == tar.TypeSymlink {
+			header.Size = 0
+		}
+		if err := tw.WriteHeader(header); err != nil {
+			t.Fatal(err)
+		}
+		if typeflag == tar.TypeReg && entry.body != "" {
+			if _, err := tw.Write([]byte(entry.body)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	writeFixtureFile(t, destination, buffer.Bytes(), 0o644)
+}
+
+func writeFixtureFile(t *testing.T, path string, contents []byte, mode os.FileMode) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, contents, mode); err != nil {
+		t.Fatal(err)
+	}
+}

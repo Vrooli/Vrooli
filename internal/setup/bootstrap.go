@@ -24,8 +24,8 @@ const (
 	setupStageComplete             = "complete"
 )
 
-func bootstrapAwareRequirements(resolution hostreq.Resolution) hostreq.Resolution {
-	byName := make(map[string]hostreqspec.ResolvedRequirement, len(resolution.Tools)+bootstrapParameterA)
+func bootstrapAwareRequirements(resolution hostreq.Resolution, bootstrapTools []string) hostreq.Resolution {
+	byName := make(map[string]hostreqspec.ResolvedRequirement, len(resolution.Tools)+len(bootstrapTools))
 	for _, requirement := range resolution.Tools {
 		name := strings.ToLower(strings.TrimSpace(requirement.Name))
 		if name == "" || name == setupDockerTool {
@@ -33,12 +33,22 @@ func bootstrapAwareRequirements(resolution hostreq.Resolution) hostreq.Resolutio
 		}
 		byName[name] = requirement
 	}
-	for _, name := range []string{"git", "go"} {
-		if _, ok := byName[name]; ok {
-			requirement := byName[name]
-			requirement.Required = true
-			requirement.Environments = []string{"development", "production", "minimal"}
-			byName[name] = requirement
+	orderedTools := make([]string, 0, len(bootstrapTools))
+	seenTools := make(map[string]struct{}, len(bootstrapTools))
+	for _, raw := range bootstrapTools {
+		name := strings.ToLower(strings.TrimSpace(raw))
+		if name == "" {
+			continue
+		}
+		if _, duplicate := seenTools[name]; duplicate {
+			continue
+		}
+		seenTools[name] = struct{}{}
+		orderedTools = append(orderedTools, name)
+		if existing, ok := byName[name]; ok {
+			existing.Required = true
+			existing.Environments = []string{"development", "production", "minimal"}
+			byName[name] = existing
 			continue
 		}
 		byName[name] = hostreqspec.ResolvedRequirement{
@@ -54,7 +64,7 @@ func bootstrapAwareRequirements(resolution hostreq.Resolution) hostreq.Resolutio
 		}
 	}
 	ordered := make([]hostreqspec.ResolvedRequirement, 0, len(byName))
-	for _, name := range []string{"git", "go"} {
+	for _, name := range orderedTools {
 		ordered = append(ordered, byName[name])
 		delete(byName, name)
 	}
@@ -120,12 +130,21 @@ func addOnboardingApplyPrivilegeRequirement(resolution hostreq.Resolution, execu
 	return resolution
 }
 
-func ensureBootstrapHostTools(home string, opts vrooliruntime.EnsureOptions) error {
+func ensureBootstrapHostTools(home string, opts vrooliruntime.EnsureOptions, tools []string) error {
 	host := vrooliruntime.Current()
 	if err := ensureBootstrapPackageManager(host, home, opts, exec.LookPath, shell.Run); err != nil {
 		return err
 	}
-	for _, name := range []string{"git", "go"} {
+	seen := make(map[string]struct{}, len(tools))
+	for _, raw := range tools {
+		name := strings.ToLower(strings.TrimSpace(raw))
+		if name == "" {
+			continue
+		}
+		if _, duplicate := seen[name]; duplicate {
+			continue
+		}
+		seen[name] = struct{}{}
 		if opts.OnOperation != nil {
 			opts.OnOperation("Checking bootstrap tool " + name)
 		}

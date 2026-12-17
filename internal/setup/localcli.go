@@ -72,7 +72,7 @@ func BuildLocalCLI(ctx context.Context, root, outputPath string) (buildErr error
 	}
 
 	gitCommit := "unknown"
-	if output, cmdErr := shell.Output(shell.Spec{Dir: root, Name: "git", Args: []string{"rev-parse", "HEAD"}}); cmdErr == nil {
+	if output, cmdErr := shell.Output(shell.Spec{Context: ctx, Dir: root, Name: "git", Args: []string{"rev-parse", "HEAD"}}); cmdErr == nil {
 		if value := strings.TrimSpace(string(output)); value != "" {
 			gitCommit = value
 		}
@@ -80,6 +80,9 @@ func BuildLocalCLI(ctx context.Context, root, outputPath string) (buildErr error
 	stagedPath := filepath.Join(stageDir, "vrooli")
 	buildTime := time.Now().UTC().Format(time.RFC3339)
 	receipt, err := buildLocalCLIBinary(ctx, root, stageDir, stagedPath, buildEnv, goFlags, gitCommit, buildTime, io.Discard, io.Discard, false)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	if err != nil {
 		repair, repairErr := buildrepair.RecoverWithGo(ctx, root, root, err.Error(), buildEnv.goCommand, buildEnv.root)
 		if repairErr != nil {
@@ -237,7 +240,7 @@ func buildLocalCLIBinary(ctx context.Context, sourceRoot, parentDir, outputPath 
 		return buildinfo.ExecutableBuildReceipt{}, fmt.Errorf("compute root CLI build receipt: %w", err)
 	}
 	build := func(out, errOut io.Writer) error {
-		return buildLocalCLIProjectBinary(buildRoot, outputPath, "./cmd/vrooli", receipt, gitCommit, buildTime, capturedEnvironment.root, capturedEnvironment.goCommand, flags, out, errOut)
+		return buildLocalCLIProjectBinary(ctx, buildRoot, outputPath, "./cmd/vrooli", receipt, gitCommit, buildTime, capturedEnvironment.root, capturedEnvironment.goCommand, flags, out, errOut)
 	}
 	if streamSuccess {
 		if err := build(stdout, stderr); err != nil {
@@ -292,6 +295,14 @@ func ComputeLocalCLIReceipt(root string) (buildinfo.ExecutableBuildReceipt, erro
 // checks use this context; a rebuild still computes the compatibility digest
 // when it stamps the output sidecar.
 func ComputeLocalCLIContext(root string) (buildinfo.GoBuildContext, error) {
+	return ResolveLocalCLIContext(context.Background(), root)
+}
+
+// ResolveLocalCLIContext allows a canceled refresh to stop resolving the compiler closure.
+func ResolveLocalCLIContext(ctx context.Context, root string) (buildinfo.GoBuildContext, error) {
+	if err := ctx.Err(); err != nil {
+		return buildinfo.GoBuildContext{}, err
+	}
 	root, err := filepath.Abs(root)
 	if err != nil {
 		return buildinfo.GoBuildContext{}, fmt.Errorf("resolve local CLI source root: %w", err)
@@ -309,7 +320,7 @@ func ComputeLocalCLIContext(root string) (buildinfo.GoBuildContext, error) {
 	if err != nil {
 		return buildinfo.GoBuildContext{}, err
 	}
-	context, err := resolveLocalCLIContext(context.Background(), root, buildEnv, flags)
+	context, err := resolveLocalCLIContext(ctx, root, buildEnv, flags)
 	if err != nil {
 		return buildinfo.GoBuildContext{}, err
 	}

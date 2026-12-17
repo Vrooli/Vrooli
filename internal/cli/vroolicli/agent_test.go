@@ -53,7 +53,7 @@ func TestRunAgentCommandUsesTypedRunnerArguments(t *testing.T) {
 	}{
 		{runner: "claude", binary: "claude", want: "--dangerously-skip-permissions\n-p\nhello\n"},
 		{runner: "codex", binary: "codex", want: "exec\n--dangerously-skip-permissions\nhello\n"},
-		{runner: "opencode", binary: "opencode", want: "run\n--dangerously-skip-permissions\nhello\n"},
+		{runner: "opencode", binary: "opencode", want: "--standalone\nrun\n--dangerously-skip-permissions\nhello\n"},
 		{runner: "grok", binary: "grok", want: "--dangerously-skip-permissions\n-p\nhello\n"},
 		{runner: "antigravity", binary: "agy", want: "--dangerously-skip-permissions\n-p\nhello\n"},
 	} {
@@ -85,6 +85,21 @@ func TestRunAgentCommandUsesTypedRunnerArguments(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestRunAgentCommandKeepsCodexMCPSelectionWithAgentManager(t *testing.T) {
+	testenv.SetIdentityEnv(t, map[string]string{"HOME": t.TempDir()})
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	script := filepath.Join(dir, "codex")
+	if err := os.WriteFile(script, []byte(shelltest.POSIXShebang()+"exit 99\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ctx := &AppContext{Stdin: strings.NewReader(""), Stdout: &strings.Builder{}, Stderr: &strings.Builder{}}
+	err := (&App{}).runAgentCommand(ctx, []string{"launch", "--runner", "codex", "--mcp", "firecrawl", "--prompt", "hello"})
+	if err == nil || !strings.Contains(err.Error(), "Codex MCP selection requires Agent Manager's run-scoped CODEX_HOME") {
+		t.Fatalf("explicit Codex MCP selection error = %v; want run-scoped CODEX_HOME requirement", err)
 	}
 }
 

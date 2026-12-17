@@ -676,3 +676,10 @@ type aptRepositorySpec struct {
 	sourcePath         string
 	primaryFingerprint string
 }
+
+// Active reports whether setup can reuse its worker without starting sudo.
+func (s *Session) Active() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.started && !s.closed && s.broken == nil
+}

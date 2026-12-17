@@ -1,8 +1,12 @@
 package releaseauthority
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +16,7 @@ import (
 	"github.com/vrooli/vrooli/internal/credentialauthority"
 	"github.com/vrooli/vrooli/internal/securestore"
 	"github.com/vrooli/vrooli/internal/testenv"
+	component "github.com/vrooli/vrooli/packages/desktop-component"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
 
@@ -103,6 +108,112 @@ func TestSignStageProducesProductionVerifiableEnvelope(t *testing.T) {
 	}
 	if _, err := authority.SignStage(root, stage, false); err == nil {
 		t.Fatal("SignStage overwrote an existing envelope")
+	}
+}
+
+func TestSignComponentVerifiesArchiveBeforeSigningEntry(t *testing.T) {
+	authority, root := newTestAuthority(t)
+	if _, err := authority.Initialize(root, false); err != nil {
+		t.Fatal(err)
+	}
+	stage := t.TempDir()
+	tree := t.TempDir()
+	content := []byte("component payload")
+	if err := os.WriteFile(filepath.Join(tree, "server.bin"), content, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	treeDigest, err := binaryfetch.TreeDigest(tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	archivePath := filepath.Join(stage, "component.tar.gz")
+	archive, err := os.Create(archivePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := sha256.New()
+	gz := gzip.NewWriter(io.MultiWriter(archive, hash))
+	tarWriter := tar.NewWriter(gz)
+	if err = tarWriter.WriteHeader(&tar.Header{Name: "server.bin", Mode: 0o755, Size: int64(len(content)), Typeflag: tar.TypeReg}); err == nil {
+		_, err = tarWriter.Write(content)
+	}
+	if closeErr := tarWriter.Close(); err == nil {
+		err = closeErr
+	}
+	if closeErr := gz.Close(); err == nil {
+		err = closeErr
+	}
+	if closeErr := archive.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	archiveInfo, err := os.Stat(archivePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := component.Entry{
+		SchemaVersion: 1, ID: "audio-tools", Owner: "audio-tools", Version: "0.0.1", OS: "linux", Arch: "amd64",
+		HostRange: ">=0.0.1 <1.0.0", Provides: []component.Feature{{ID: "audio.processing", Service: "audio-tools--api", Port: "api"}},
+		StateClass: "stateless", License: "Vrooli source license", ArtifactURL: "https://example.invalid/audio-tools.tar.gz",
+		SHA256: hex.EncodeToString(hash.Sum(nil)), TreeSHA256: treeDigest, Size: archiveInfo.Size(),
+		Manifest: json.RawMessage(`{"app":{"scenario":"audio-tools","version":"0.0.1"},"services":[{"id":"audio-tools--api","ports":{"requested":[{"name":"api"}]},"health":{"type":"http","port_name":"api"},"readiness":{"type":"health_success"},"log_dir":"logs"}]}`),
+	}
+	entryBytes, err := json.Marshal(entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stage, "entry.json"), entryBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	signed, err := authority.SignComponent(root, stage, false)
+	if err != nil {
+		t.Fatalf("SignComponent: %v", err)
+	}
+	anchor, err := os.ReadFile(filepath.Join(root, publicPath))
+	if err != nil || signed.Verify(string(anchor)) != nil {
+		t.Fatalf("component entry did not verify against production trust anchor: %v", err)
+	}
+	if _, err := authority.SignComponent(root, stage, false); err == nil {
+		t.Fatal("SignComponent overwrote an existing signature")
+	}
+
+	t.Run("changed archive is refused before writing a signature", func(t *testing.T) {
+		stage := t.TempDir()
+		_ = os.WriteFile(filepath.Join(stage, "entry.json"), entryBytes, 0o600)
+		archiveBytes, _ := os.ReadFile(archivePath)
+		archiveBytes[len(archiveBytes)-1] ^= 0x01
+		_ = os.WriteFile(filepath.Join(stage, "component.tar.gz"), archiveBytes, 0o600)
+		if _, err := authority.SignComponent(root, stage, false); err == nil {
+			t.Fatal("modified component archive was signed")
+		}
+		if _, err := os.Stat(filepath.Join(stage, "entry.signed.json")); !os.IsNotExist(err) {
+			t.Fatal("signature was written for a mismatched archive")
+		}
+	})
+	t.Run("mismatched extracted tree is refused", func(t *testing.T) {
+		stage := t.TempDir()
+		changed := entry
+		changed.TreeSHA256 = strings.Repeat("a", 64)
+		changedBytes, _ := json.Marshal(changed)
+		_ = os.WriteFile(filepath.Join(stage, "entry.json"), changedBytes, 0o600)
+		archiveBytes, _ := os.ReadFile(archivePath)
+		_ = os.WriteFile(filepath.Join(stage, "component.tar.gz"), archiveBytes, 0o600)
+		if _, err := authority.SignComponent(root, stage, false); err == nil {
+			t.Fatal("component with a mismatched extracted tree was signed")
+		}
+		if _, err := os.Stat(filepath.Join(stage, "entry.signed.json")); !os.IsNotExist(err) {
+			t.Fatal("signature was written for a mismatched tree")
+		}
+	})
+
+	if _, err := authority.Regenerate(root); err != nil {
+		t.Fatal(err)
+	}
+	newAnchor, err := os.ReadFile(filepath.Join(root, publicPath))
+	if err != nil || signed.Verify(string(newAnchor)) == nil {
+		t.Fatal("entry signed by rotated key verified against the new trust anchor")
 	}
 }
 

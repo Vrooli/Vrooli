@@ -508,7 +508,8 @@ func (m *Manager) InstallScenarioCLI(name string) error {
 	if err != nil {
 		return err
 	}
-	return m.install(context.Background(), item)
+	_, err = m.install(context.Background(), item, reinstall)
+	return err
 }
 
 func (m *Manager) InstallResourceCLI(name string) error {
@@ -516,7 +517,8 @@ func (m *Manager) InstallResourceCLI(name string) error {
 	if err != nil {
 		return err
 	}
-	return m.install(context.Background(), item)
+	_, err = m.install(context.Background(), item, reinstall)
+	return err
 }
 
 func (m *Manager) InstallAllScenarioCLIs() error {
@@ -551,7 +553,7 @@ func (m *Manager) ResolveScenarioCLIExecutable(name string) (string, error) {
 	if err := m.ensure(context.Background(), item); err != nil {
 		return "", err
 	}
-	return cliresolve.New(m.Home).Executable(item.BinaryName)
+	return cliresolve.New(m.Home).Executable(item.installedFilename())
 }
 
 func (m *Manager) InspectScenarioCLIInstallLocation(name string, lookPath func(string) (string, error)) (InstallLocationStatus, error) {
@@ -584,13 +586,17 @@ func (m *Manager) EnsureResourceCLIContext(ctx context.Context, name string) err
 	return m.ensure(ctx, item)
 }
 
-// RefreshCLI forces one manager-discovered Go CLI install after verifying that
-// the caller's currently running executable is the canonical target for the
-// declared scenario/resource. It intentionally does not accept build argv or
-// arbitrary output paths.
+// RefreshCLI ensures the declared running CLI is current.
 func (m *Manager) RefreshCLI(ctx context.Context, kind Kind, name, runningExecutable string) error {
+	_, err := m.RefreshCLIReceipt(ctx, kind, name, runningExecutable)
+	return err
+}
+
+// RefreshCLIReceipt selects a current image under the install lock and returns
+// its source fingerprint. Only manager-discovered canonical targets qualify.
+func (m *Manager) RefreshCLIReceipt(ctx context.Context, kind Kind, name, runningExecutable string) (string, error) {
 	if m == nil {
-		return fmt.Errorf("CLI manager is unavailable")
+		return "", fmt.Errorf("CLI manager is unavailable")
 	}
 	var item InstallableCLI
 	var err error
@@ -600,22 +606,22 @@ func (m *Manager) RefreshCLI(ctx context.Context, kind Kind, name, runningExecut
 	case KindResource:
 		item, err = m.DiscoverResourceCLI(name)
 	default:
-		return fmt.Errorf("unsupported CLI refresh kind %q", kind)
+		return "", fmt.Errorf("unsupported CLI refresh kind %q", kind)
 	}
 	if err != nil {
-		return fmt.Errorf("discover declared %s CLI %q: %w", kind, name, err)
+		return "", fmt.Errorf("discover declared %s CLI %q: %w", kind, name, err)
 	}
 	if item.CLI == nil || item.CLI.Adapter.Kind != installationGoModule {
-		return fmt.Errorf("declared %s CLI %q is not a Go-module install", kind, name)
+		return "", fmt.Errorf("declared %s CLI %q is not a Go-module install", kind, name)
 	}
 	canonical := m.InstalledBinaryPath(item)
 	if !sameInstallPath(canonical, runningExecutable) {
-		return fmt.Errorf("running CLI path does not match declared %s CLI %q target", kind, name)
+		return "", fmt.Errorf("running CLI path does not match declared %s CLI %q target", kind, name)
 	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	return m.install(ctx, item)
+	return m.install(ctx, item, refreshRunning)
 }
 
 func (m *Manager) DiscoverScenarioCLI(name string) (InstallableCLI, error) {
@@ -876,8 +882,17 @@ func (m *Manager) RemoveScenarioCLIReport(name string) (ScenarioCLIRemovalReport
 	return report, nil
 }
 
+// Keep the declared command and source inputs independent of the native
+// executable suffix. Only paths on the installation host use the filename.
+func (item InstallableCLI) installedFilename() string {
+	if item.CLI != nil && item.CLI.Adapter.Kind == managerGoModule {
+		return cliutil.InstalledExecutableName(item.BinaryName)
+	}
+	return item.BinaryName
+}
+
 func (m *Manager) InstalledBinaryPath(item InstallableCLI) string {
-	return filepath.Join(m.InstallDir(), item.BinaryName)
+	return filepath.Join(m.InstallDir(), item.installedFilename())
 }
 
 // rootBinaryNames lists the vrooli wrapper binaries that share the install
@@ -909,8 +924,11 @@ func (m *Manager) InstalledScenarioCLINames() ([]string, error) {
 			continue
 		}
 		name := entry.Name()
-		if strings.HasSuffix(name, ".build.meta") || strings.HasSuffix(name, ".manifest.json") || strings.HasSuffix(name, cliutil.FreshnessManifestSuffix) {
+		if strings.HasSuffix(name, ".build.meta") || strings.HasSuffix(name, ".manifest.json") || strings.HasSuffix(name, cliutil.FreshnessManifestSuffix) || strings.HasSuffix(name, artifactlease.Suffix) {
 			continue
+		}
+		if runtime.GOOS == cliInstallWindows && strings.EqualFold(filepath.Ext(name), ".exe") {
+			name = strings.TrimSuffix(name, filepath.Ext(name))
 		}
 		if _, isRoot := rootBinaryNames[name]; isRoot {
 			continue
@@ -927,7 +945,7 @@ func (m *Manager) InstalledScenarioCLINames() ([]string, error) {
 		names = append(names, name)
 	}
 	slices.Sort(names)
-	return names, nil
+	return slices.Compact(names), nil
 }
 
 func (m *Manager) InstallMetadataPath(item InstallableCLI) string {
@@ -968,46 +986,11 @@ func (m *Manager) inspectInstallLocation(item InstallableCLI, lookPath func(stri
 }
 
 func (m *Manager) ensure(ctx context.Context, item InstallableCLI) error {
-	if _, err := os.Stat(m.InstalledBinaryPath(item)); err == nil {
-		current, fingerprintErr := m.installedBinaryCurrent(item)
-		if fingerprintErr != nil {
-			return fingerprintErr
-		}
-		if current {
-			if err := m.recordInstalledCLI(item); err != nil {
-				return err
-			}
-			// Already current: the artifact was not replaced, so this renews
-			// the lease rather than claiming a new generation.
-			m.noteOwnership(item, m.InstalledBinaryPath(item), false)
-			return nil
-		}
-	} else if err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	if err := m.install(ctx, item); err != nil {
-		return err
-	}
-	// New bytes were written to this path, so this is a claim.
-	m.noteOwnership(item, m.InstalledBinaryPath(item), true)
-	return nil
+	_, err := m.install(ctx, item, ensureCurrent)
+	return err
 }
 
-func (m *Manager) installedBinaryCurrent(item InstallableCLI) (bool, error) {
-	runnable, err := installedBinaryLooksRunnable(m.InstalledBinaryPath(item), item)
-	if err != nil {
-		return false, err
-	}
-	if !runnable {
-		return false, nil
-	}
-	meta, ok, err := m.readInstallMetadata(item)
-	if err != nil {
-		return false, err
-	}
-	if !ok {
-		return false, nil
-	}
+func (m *Manager) installedBinaryCurrent(item InstallableCLI, meta InstallMetadata, intent installIntent) (bool, error) {
 	spec, err := item.FreshnessSpec()
 	if err != nil {
 		return false, err
@@ -1016,6 +999,22 @@ func (m *Manager) installedBinaryCurrent(item InstallableCLI) (bool, error) {
 	manifest, manifestOK, manifestErr := cliutil.ReadFreshnessManifest(manifestPath)
 	if manifestErr != nil {
 		manifestOK = false
+	}
+	// A stale running CLI can only reuse a publication when the image is
+	// bound to the same source snapshot as the metadata. A legacy manifest
+	// without an image digest remains useful for ordinary setup checks.
+	bound := manifestOK && manifest.ImageSHA256 != "" && manifest.Digest == meta.Fingerprint
+	// A crash between the executable rename and sidecar publication may
+	// leave a perfectly valid native header next to the previous receipt.
+	// Never downgrade such a mismatch to the legacy metadata-only path.
+	if intent == refreshRunning || (manifestOK && manifest.ImageSHA256 != "") {
+		if !bound {
+			return false, nil
+		}
+		sha, err := cliutil.ImageSHA256(m.InstalledBinaryPath(item))
+		if err != nil || sha != manifest.ImageSHA256 {
+			return false, err
+		}
 	}
 	if manifestOK && freshnessManifestMatchesSpec(manifest, spec) && strings.TrimSpace(meta.Fingerprint) == manifest.Digest {
 		verdict, evaluateErr := cliutil.EvaluateFreshness(spec, manifest, nil)
@@ -1033,6 +1032,9 @@ func (m *Manager) installedBinaryCurrent(item InstallableCLI) (bool, error) {
 	}
 	current := strings.TrimSpace(meta.Fingerprint) == currentManifest.Digest
 	if current {
+		if bound {
+			currentManifest.ImageSHA256 = manifest.ImageSHA256
+		}
 		if writeErr := cliutil.WriteFreshnessManifest(manifestPath, currentManifest); writeErr != nil {
 			// A current binary remains safe to use if the cache cannot be written;
 			// the next check will repeat this compatibility path.
@@ -1053,6 +1055,16 @@ func freshnessManifestMatchesSpec(manifest cliutil.FreshnessManifest, spec cliut
 func installedBinaryLooksRunnable(path string, item InstallableCLI) (bool, error) {
 	if item.CLI == nil || item.CLI.Adapter.Kind != managerGoModule {
 		return true, nil
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	if !info.Mode().IsRegular() || (runtime.GOOS != cliInstallWindows && info.Mode()&tuning.PermExecuteMask == 0) {
+		return false, nil
 	}
 	file, err := os.Open(path)
 	if err != nil {

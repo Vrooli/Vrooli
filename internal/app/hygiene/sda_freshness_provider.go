@@ -114,6 +114,26 @@ func parseSDAFreshnessReport(requestedRoot string, data []byte) (sdaFreshnessRep
 	if err := json.Unmarshal(data, &freshness); err != nil {
 		return sdaFreshnessReport{}, fmt.Errorf("parse SDA freshness JSON: %v", err)
 	}
+	if err := validateSDAFreshnessIdentity(requestedRoot, freshness); err != nil {
+		return sdaFreshnessReport{}, err
+	}
+	if err := validateSDAFreshnessSummary(freshness.Summary, len(freshness.Surfaces)); err != nil {
+		return sdaFreshnessReport{}, err
+	}
+	classified, err := classifySDAFreshnessSurfaces(freshness.Surfaces)
+	if err != nil {
+		return sdaFreshnessReport{}, err
+	}
+	if err := validateSDAFreshnessClassification(freshness.Summary, classified); err != nil {
+		return sdaFreshnessReport{}, err
+	}
+	if err := validateSDAFreshnessCleanState(freshness); err != nil {
+		return sdaFreshnessReport{}, err
+	}
+	return freshness, nil
+}
+
+func validateSDAFreshnessIdentity(requestedRoot string, freshness sdaFreshnessReport) error {
 	wantRoot, wantErr := filepath.Abs(filepath.Clean(requestedRoot))
 	gotRoot, gotErr := filepath.Abs(filepath.Clean(freshness.Root))
 	rootsMatch := wantErr == nil && gotErr == nil && filepath.Clean(wantRoot) == filepath.Clean(gotRoot)
@@ -121,57 +141,87 @@ func parseSDAFreshnessReport(requestedRoot string, data []byte) (sdaFreshnessRep
 		rootsMatch = wantErr == nil && gotErr == nil && strings.EqualFold(filepath.Clean(wantRoot), filepath.Clean(gotRoot))
 	}
 	if freshness.Root == "" || requestedRoot == "" || !rootsMatch {
-		return sdaFreshnessReport{}, fmt.Errorf("SDA freshness root mismatch: requested %q, received %q", requestedRoot, freshness.Root)
+		return fmt.Errorf("SDA freshness root mismatch: requested %q, received %q", requestedRoot, freshness.Root)
 	}
 	if freshness.Mode != "touched" {
-		return sdaFreshnessReport{}, fmt.Errorf("SDA freshness mode mismatch: requested touched, received %q", freshness.Mode)
+		return fmt.Errorf("SDA freshness mode mismatch: requested touched, received %q", freshness.Mode)
 	}
-	summary := freshness.Summary
+	return nil
+}
+
+func validateSDAFreshnessSummary(summary sdaFreshnessSummary, surfaceCount int) error {
 	if summary.Checked < 0 || summary.Clean < 0 || summary.Stale < 0 || summary.Errors < 0 || summary.Skipped < 0 || summary.NeedsDownload < 0 {
-		return sdaFreshnessReport{}, fmt.Errorf("SDA freshness summary contains negative counts")
+		return fmt.Errorf("SDA freshness summary contains negative counts")
 	}
-	if summary.Checked != len(freshness.Surfaces) {
-		return sdaFreshnessReport{}, fmt.Errorf("SDA freshness surface evidence is incomplete: checked %d, received %d surfaces", summary.Checked, len(freshness.Surfaces))
+	if summary.Checked != surfaceCount {
+		return fmt.Errorf("SDA freshness surface evidence is incomplete: checked %d, received %d surfaces", summary.Checked, surfaceCount)
 	}
+	return nil
+}
+
+func classifySDAFreshnessSurfaces(surfaces []sdaFreshnessSurface) (sdaFreshnessSummary, error) {
 	classified := sdaFreshnessSummary{}
-	seenSurfaces := make(map[string]struct{}, len(freshness.Surfaces))
-	for _, surface := range freshness.Surfaces {
-		if strings.TrimSpace(surface.Scenario) == "" || strings.TrimSpace(surface.Surface) == "" || strings.TrimSpace(surface.GoModPath) == "" {
-			return sdaFreshnessReport{}, fmt.Errorf("SDA freshness surface is missing its scenario, surface, or go.mod identity")
+	seenSurfaces := make(map[string]struct{}, len(surfaces))
+	for _, surface := range surfaces {
+		if err := validateSDAFreshnessSurfaceIdentity(surface, seenSurfaces); err != nil {
+			return sdaFreshnessSummary{}, err
 		}
-		if _, exists := seenSurfaces[surface.GoModPath]; exists {
-			return sdaFreshnessReport{}, fmt.Errorf("SDA freshness report repeats surface %q", surface.GoModPath)
-		}
-		seenSurfaces[surface.GoModPath] = struct{}{}
-		switch surface.Status {
-		case "clean":
-			classified.Clean++
-		case "stale":
-			classified.Stale++
-		case "error":
-			classified.Errors++
-		case "needs_download":
-			classified.NeedsDownload++
-		case "skipped":
-			classified.Skipped++
-		default:
-			return sdaFreshnessReport{}, fmt.Errorf("SDA freshness surface has unknown status %q", surface.Status)
+		if err := countSDAFreshnessSurface(&classified, surface.Status); err != nil {
+			return sdaFreshnessSummary{}, err
 		}
 	}
+	return classified, nil
+}
+
+func validateSDAFreshnessSurfaceIdentity(surface sdaFreshnessSurface, seen map[string]struct{}) error {
+	if strings.TrimSpace(surface.Scenario) == "" || strings.TrimSpace(surface.Surface) == "" || strings.TrimSpace(surface.GoModPath) == "" {
+		return fmt.Errorf("SDA freshness surface is missing its scenario, surface, or go.mod identity")
+	}
+	if _, exists := seen[surface.GoModPath]; exists {
+		return fmt.Errorf("SDA freshness report repeats surface %q", surface.GoModPath)
+	}
+	seen[surface.GoModPath] = struct{}{}
+	return nil
+}
+
+func countSDAFreshnessSurface(summary *sdaFreshnessSummary, status string) error {
+	switch status {
+	case "clean":
+		summary.Clean++
+	case "stale":
+		summary.Stale++
+	case "error":
+		summary.Errors++
+	case "needs_download":
+		summary.NeedsDownload++
+	case "skipped":
+		summary.Skipped++
+	default:
+		return fmt.Errorf("SDA freshness surface has unknown status %q", status)
+	}
+	return nil
+}
+
+func validateSDAFreshnessClassification(summary, classified sdaFreshnessSummary) error {
 	if classified.Clean != summary.Clean || classified.Stale != summary.Stale || classified.Errors != summary.Errors || classified.NeedsDownload != summary.NeedsDownload || classified.Skipped != summary.Skipped {
-		return sdaFreshnessReport{}, fmt.Errorf("SDA freshness surface statuses do not match summary counts")
+		return fmt.Errorf("SDA freshness surface statuses do not match summary counts")
 	}
 	classifiedTotal := summary.Clean + summary.Stale + summary.Errors + summary.NeedsDownload + summary.Skipped
 	if summary.Checked != classifiedTotal {
-		return sdaFreshnessReport{}, fmt.Errorf("SDA freshness summary is incomplete: checked %d, classified %d", summary.Checked, classifiedTotal)
+		return fmt.Errorf("SDA freshness summary is incomplete: checked %d, classified %d", summary.Checked, classifiedTotal)
 	}
+	return nil
+}
+
+func validateSDAFreshnessCleanState(freshness sdaFreshnessReport) error {
+	summary := freshness.Summary
 	if freshness.Clean && (summary.Stale > 0 || summary.Errors > 0 || summary.NeedsDownload > 0 || summary.Skipped > 0) {
-		return sdaFreshnessReport{}, fmt.Errorf("SDA freshness reports clean with %d stale, %d errored, %d download-required, and %d skipped surfaces", summary.Stale, summary.Errors, summary.NeedsDownload, summary.Skipped)
+		return fmt.Errorf("SDA freshness reports clean with %d stale, %d errored, %d download-required, and %d skipped surfaces", summary.Stale, summary.Errors, summary.NeedsDownload, summary.Skipped)
 	}
 	if !freshness.Clean && summary.Stale+summary.Errors+summary.NeedsDownload+summary.Skipped == 0 {
-		return sdaFreshnessReport{}, fmt.Errorf("SDA freshness is not clean but reports no stale or errored surfaces")
+		return fmt.Errorf("SDA freshness is not clean but reports no stale or errored surfaces")
 	}
-	return freshness, nil
+	return nil
 }
 
 func (p sdaFreshnessProvider) reportUnavailable(report *Report, reason string) {

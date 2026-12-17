@@ -76,7 +76,7 @@ func stubSetupDeps(t *testing.T) *setupService {
 	t.Helper()
 	deps := defaultSetupDeps()
 	deps.syncResourceSchema = func(root string) error { return nil }
-	deps.ensureBootstrapTools = func(string, vrooliruntime.EnsureOptions) error { return nil }
+	deps.ensureBootstrapTools = func(string, vrooliruntime.EnsureOptions, []string) error { return nil }
 	deps.newCLIInstallManager = func(root, home string) (cliInstallManager, error) { return &stubCLIInstallManager{}, nil }
 	deps.recordProjectInstall = func(string, string) error { return nil }
 	// These tests exercise setup orchestration with isolated temporary homes;
